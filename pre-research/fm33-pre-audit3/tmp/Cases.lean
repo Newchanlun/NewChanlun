@@ -55,7 +55,7 @@ def checks : IO Unit := do
     let ps := FM33.Eval.pens vs
     let a := confirmedRows (traceB (ps.take 11) 0)
     let b := confirmedRows (traceB ps 0)
-    IO.println s!"k11: {repr (info a)} <+: {repr (info b)}? {a.isPrefixOf b} strict={a.length < b.length : Bool}"
+    IO.println s!"k11: {repr (info a)} <+: {repr (info b)}? {a.isPrefixOf b} strict={decide (a.length < b.length)}"
   let ps := FM33.Eval.pens tiedDrop
   if let f::xs := ps then
     let d := f.dir.flip; let tip := f.start.pivot.extreme; let L := f.stop.pivot.extreme
@@ -78,7 +78,7 @@ def checks : IO Unit := do
   let us := Regression.upper79
   let bars := klineNormalize ⟨.up⟩ (Regression.rawBarsInt [9,5,8,4,12,5,9,7,11,4,6,1])
   if let some w := winner 0 0 us then
-    let f := (us.drop w.size)[0]!
+    let some f := (us.drop w.size).head? | throw (IO.userError "missing first")
     let h := w.cut.head
     let st := (bars.drop h.start.pivot.center).take (h.stop.pivot.center-h.start.pivot.center+1)
     let ranges := (pushPens Dir.down 1 [elem f 0] ((us.drop (w.size+1)).take w.cut.extra)).map (fun n => (n.range.lo,n.range.hi))

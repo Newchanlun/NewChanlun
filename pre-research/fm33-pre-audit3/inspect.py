@@ -7,7 +7,7 @@ def decls(p):
  if not p.exists(): return {}
  s=p.read_text()
  ns=re.search(r'^namespace (.*)$',s,re.M)[1]
- return {ns+'.'+m[1]:m[0].split(':=')[0].strip() for m in re.finditer(r'^theorem (\w+)\b.*?(?= :=)',s,re.M|re.S)}
+ return {ns+'.'+m[1]:m[0].strip() for m in re.finditer(r'^theorem (\w+)\b.*?(?= :=(?: by\b|\s*\n))',s,re.M|re.S)}
 names=[]
 with open('logs/theorems.tsv','w') as out:
  for mod in mods:

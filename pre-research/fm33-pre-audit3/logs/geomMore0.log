@@ -1,0 +1,5 @@
+SAMPLE trial=1716 k=12 vs=[9, 2, 6, 0, 9, 9, 7, 7, 8, 1, 0, 3, 6, 3, 5, 5] old=[(0, 3, some 8), (3, 8, some 2)] full=[(0, 3, some 8), (3, 8, some 2)]
+SAMPLE trial=1716 k=13 vs=[9, 2, 6, 0, 9, 9, 7, 7, 8, 1, 0, 3, 6, 3, 5, 5] old=[(0, 3, some 8), (3, 8, some 2)] full=[(0, 3, some 8), (3, 8, some 2)]
+FAIL trial=8795 k=14 vs=[9, 2, 6, 0, 9, 7, 2, 2, 7, 5, 7, 1, 4, 3, 6, 4, 3, 2] nodup=false geo=true,false old=[(0, 3, some 10), (3, 8, some 5)] full=[(0, 3, some 10)]
+FAIL trial=283473 k=13 vs=[9, 2, 6, 0, 9, 8, 5, 5, 8, 4, 4, 8, 3, 3, 8, 5] nodup=false geo=false,false old=[(0, 3, some 8), (3, 8, some 4)] full=[(0, 3, some 8)]
+targeted init=32219053 kind=0 trialsLimit=400000 noGap=270348 jGe4=28170 rewrites=15387 winnerOnRewrite=261 violations=2

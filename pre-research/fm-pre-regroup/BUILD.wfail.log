@@ -1,0 +1,103 @@
+ℹ [3567/3648] Replayed Chan.Smoke
+info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+ℹ [3628/3648] Replayed ChanExplore.NineK6
+info: ChanExplore/NineK6.lean:130:0: ("Pure9",
+  [([[0, 9]], [[(0, 1)]], false), ([], [], false), ([[0, 3, 6, 9]], [[(0, 1), (0, 1), (0, 1)]], false),
+    ([[0, 9]], [[(0, 1)]], false), ([], [], false)])
+info: ChanExplore/NineK6.lean:131:0: ("LastFail9",
+  [([[0, 9]], [[(0, 3)]], false), ([], [], true), ([[0, 3, 6]], [[(0, 2), (0, 3)]], false),
+    ([[0, 9]], [[(0, 3)]], false), ([], [], true)])
+info: ChanExplore/NineK6.lean:132:0: ("General9",
+  [([[0, 7]], [[(0, 3)]], false), ([[0, 7]], [[(0, 3)]], false), ([[0, 3, 6, 9]], [[(0, 1), (0, 1), (0, 3)]], false),
+    ([[0, 7]], [[(0, 3)]], false), ([[0, 7]], [[(0, 3)]], false)])
+info: ChanExplore/NineK6.lean:133:0: ("General10",
+  [([[0, 3, 6, 9]], [[(0, 3), (0, 3), (0, 3)]], false), ([], [], true),
+    ([[0, 3, 6, 9]], [[(0, 3), (0, 3), (0, 3)]], false),
+    ([[0, 3, 6, 9], [0, 9]], [[(0, 3), (0, 3), (0, 3)], [(0, 3)]], false), ([], [], true)])
+ℹ [3630/3648] Replayed ChanExplore.Greedy
+info: ChanExplore/Greedy.lean:94:0: 'PreTower.unique_local_row' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Greedy.lean:95:0: 'PreTower.walk_exists' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Greedy.lean:199:0: 'PreTower.sameCuts_of_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Greedy.lean:399:0: 'PreTower.g3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Greedy.lean:482:0: 'PreTower.g2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Greedy.lean:483:0: 'PreTower.localSpec' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [3632/3648] Replayed ChanExplore.Rules
+info: ChanExplore/Rules.lean:248:0: 'PreTower.carry_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:249:0: 'PreTower.nocap_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:279:0: 'PreTower.sameLevel_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:280:0: 'PreTower.missing_S' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:281:0: 'PreTower.missing_C' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:282:0: 'PreTower.missing_N' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:283:0: [[], [(6, 0)], [], [(6, 0)], [], [(4, 0)]]
+ℹ [3634/3648] Replayed ChanExplore.TopZero
+info: ChanExplore/TopZero.lean:302:0: ("默认九段", [], true, false, true, [], [(6, 0)])
+info: ChanExplore/TopZero.lean:303:0: ("无上限", [], true, false, true, [], [(6, 0)])
+info: ChanExplore/TopZero.lean:304:0: ("同级别 0（委托无上限）", [], true, false, true, [], [(4, 0)])
+info: ChanExplore/TopZero.lean:305:0: ("同级别 0（委托默认九段）", [], true, false, true, [], [(4, 0)])
+info: ChanExplore/TopZero.lean:307:0: 'PreTower.TopZero.z1' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/TopZero.lean:308:0: '_private.ChanExplore.TopZero.0.PreTower.TopZero.run_of_realize_zero' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/TopZero.lean:309:0: '_private.ChanExplore.TopZero.0.PreTower.TopZero.run_of_topZero' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/TopZero.lean:310:0: 'PreTower.TopZero.z2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:311:0: '_private.ChanExplore.TopZero.0.PreTower.TopZero.construct_zero' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ChanExplore/TopZero.lean:312:0: 'PreTower.TopZero.z3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:313:0: '_private.ChanExplore.TopZero.0.PreTower.TopZero.firstSeed_ge' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/TopZero.lean:314:0: 'PreTower.TopZero.carry_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:315:0: '_private.ChanExplore.TopZero.0.PreTower.TopZero.window_start' depends on axioms: [propext]
+info: ChanExplore/TopZero.lean:316:0: '_private.ChanExplore.TopZero.0.PreTower.TopZero.scan_minThree' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/TopZero.lean:317:0: 'PreTower.TopZero.nocap_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:318:0: 'PreTower.TopZero.sameLevel_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:319:0: 'PreTower.TopZero.z4_carry_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:320:0: 'PreTower.TopZero.z4_nocap_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:321:0: 'PreTower.TopZero.z4_sameLevel_carry_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:322:0: 'PreTower.TopZero.z4_sameLevel_nocap_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:323:0: 'PreTower.TopZero.spec_topZero' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:324:0: 'PreTower.TopZero.z4_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:325:0: 'PreTower.TopZero.z4_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:326:0: 'PreTower.TopZero.z4_sameLevel' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:327:0: 'PreTower.TopZero.z4_sameLevel_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:328:0: 'PreTower.TopZero.z4_sameLevel_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:329:0: 'PreTower.TopZero.z5' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:330:0: '_private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_checks' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/TopZero.lean:331:0: '_private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: ChanExplore/TopZero.lean:332:0: 'PreTower.TopZero.z6_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:333:0: 'PreTower.TopZero.z6_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/TopZero.lean:334:0: 'PreTower.TopZero.z6_sameLevel' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [3636/3648] Replayed ChanExplore.Regroup
+info: ChanExplore/Regroup.lean:1749:0: ("G2 Pure9 regroup vs carry", ([[0, 3, 6, 9]], [[(0, 1), (0, 1), (0, 1)]], false), [[0, 9]], [[(0, 1)]], false)
+info: ChanExplore/Regroup.lean:1751:0: ("G2 Regroup11 (3+3+5) regroup vs carry", ([[0, 3, 6, 11]], [[(0, 2), (0, 3), (0, 3)]], false), [[0, 9]], [[(0, 3)]],
+  false)
+info: ChanExplore/Regroup.lean:1753:0: ("G2 K4Counterexample (3+3+5) regroup vs carry", ([[0, 3, 6, 11]], [[(0, 5), (0, 5), (0, 5)]], false), [[0, 9]],
+  [[(0, 5)]], false)
+info: ChanExplore/Regroup.lean:1755:0: ("G2 Lead1Pure9 regroup vs carry", ([[0, 4, 7, 10]], [[(0, 3), (0, 1), (0, 1)]], false), [[0, 10]], [[(0, 3)]], false)
+info: ChanExplore/Regroup.lean:1757:0: ("G5 k3dWitness regroup vs carry", ([], [], true), [[0, 9]], [[(0, 3)]], false)
+info: ChanExplore/Regroup.lean:1759:0: ("G5 k3d+10 regroup vs carry", ([], [], true), [[0, 9]], [[(0, 3)]], false)
+info: ChanExplore/Regroup.lean:1761:0: ("G5 k3dGapBreak10 regroup vs carry", ([[0, 9]], [[(0, 3)]], false), [[0, 9]], [[(0, 3)]], false)
+info: ChanExplore/Regroup.lean:1763:0: ("G5 k3dShiftBreak11 regroup vs carry", ([[0, 10]], [[(0, 5)]], false), [[0, 9]], [[(2, 5)]], false)
+ℹ [3638/3648] Replayed ChanExplore.RegroupLaws
+info: ChanExplore/RegroupLaws.lean:1089:0: ("13-seg depth2 witness regroup vs carry",
+  ([[0, 3, 6, 9, 12], [0, 9]], [[(0, 1), (0, 1), (0, 5), (2, 5)], [(0, 5)]], false), [[0, 9, 12]], [[(0, 5), (2, 5)]],
+  false)
+ℹ [3642/3648] Replayed ChanExplore.Witnesses
+info: ChanExplore/Witnesses.lean:15:0: (true, [(13, 27), (0, 27), (0, 10), (1, 15)], [], [(4, 0)], [2, 1, 4, 7, 10, 13, 0, 0])
+info: ChanExplore/Witnesses.lean:16:0: (true, [(32, 50), (24, 36), (16, 29), (8, 27)], [], [(4, 0)], [2, 1, 5, 9, 13, 17, 0, 0])
+info: ChanExplore/Witnesses.lean:30:0: [some (3, 3, true, some 6, none, some (3, true), [some 3, none, none, some 3], []),
+  some (3, 3, true, some 4, none, some (3, true), [some 3, some 3, none, some 3], []),
+  some (4, 3, true, some 4, none, some (4, true), [some 4, some 4, none, none], [])]
+info: ChanExplore/Witnesses.lean:31:0: [some (3, 3, true, some 6, none, some (3, true), [some 3, none, none, some 3], []),
+  some (3, 3, true, some 4, none, some (3, true), [some 3, some 3, none, some 3], []),
+  some (4, 3, true, some 4, none, some (4, true), [some 4, some 4, none, none], [])]
+Build completed successfully (3648 jobs).

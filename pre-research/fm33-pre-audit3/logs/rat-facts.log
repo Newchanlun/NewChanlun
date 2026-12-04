@@ -1,0 +1,2 @@
+checkFacts : rationalProbe = true
+'_private._stdin.0.checkFacts' depends on axioms: [propext, Classical.choice, Quot.sound]

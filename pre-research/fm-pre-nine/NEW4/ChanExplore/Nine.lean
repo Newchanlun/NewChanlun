@@ -163,7 +163,7 @@ theorem window?_some_iff_bounds (xs : List (Seg P)) (i j : Nat) :
         let b := xs[i + 1]'(by omega)
         let c := xs[i + 2]'(by omega)
         ∃ hseed : (seedBounds a b c).1 ≤ (seedBounds a b c).2,
-          ∀ k (hk1 : i + 3 ≤ k) (hk2 : k < j),
+          ∀ k (_ : i + 3 ≤ k) (_ : k < j),
             overlaps ⟨(seedBounds a b c).1, (seedBounds a b c).2, hseed⟩
               (xs[k]'(by omega)).range := by
   constructor
@@ -283,8 +283,10 @@ theorem window?_some_iff_bounds (xs : List (Seg P)) (i j : Nat) :
               congr 1; omega
             rw [hget_tail]
             simpa only [ha, hb, hc] using hext (i + 3 + m) hk1 hk2
-          rw [dif_pos hseed', dif_pos hext']
-          rfl
+          simp only [hseed', ↓reduceDIte]
+          split
+          · rfl
+          · contradiction
 
 /-- 窗口前缀单调性：长窗口成枢蕴含任意长度 ≥ 3 的前缀窗口成枢。 -/
 theorem window?_prefix {xs : List (Seg P)} {i j : Nat} (j' : Nat)
@@ -375,9 +377,9 @@ theorem mem_validTriSplits {n : Nat} {t : Nat × Nat × Nat} :
     have hcond : a + b + (n - a - b) = n ∧ 3 ≤ a ∧ 3 ≤ b ∧ 3 ≤ n - a - b ∧
         a % 2 = 1 ∧ b % 2 = 1 ∧ (n - a - b) % 2 = 1 := by
       rw [hc_eq]; exact ⟨hsum, ha, hb, hc, hoa, hob, hoc⟩
-    dsimp only
-    rw [if_pos hcond, hc_eq]
-    exact List.mem_singleton_self _
+    split
+    · rw [hc_eq]; exact List.mem_singleton_self _
+    · contradiction
 
 theorem validTriSplits_nodup (n : Nat) : (validTriSplits n).Nodup := by
   unfold validTriSplits
@@ -387,15 +389,14 @@ theorem validTriSplits_nodup (n : Nat) : (validTriSplits n).Nodup := by
     · intro b _
       dsimp only
       split <;> simp
-    · exact (List.nodup_range).pairwise_of_forall_ne fun b1 b2 hne t h1 h2 => by
+    · exact (List.nodup_range).pairwise_of_forall_ne fun b1 _ b2 _ hne t h1 h2 => by
         dsimp only at h1 h2
         split at h1 <;> split at h2 <;> simp_all
-  · exact (List.nodup_range).pairwise_of_forall_ne fun a1 a2 hne t h1 h2 => by
-      simp only [List.mem_flatMap] at h1 h2
-      obtain ⟨_, _, h1⟩ := h1
-      obtain ⟨_, _, h2⟩ := h2
-      dsimp only at h1 h2
-      split at h1 <;> split at h2 <;> simp_all
+  · exact (List.nodup_range).pairwise_of_forall_ne fun a1 _ a2 _ hne t h1 h2 => by
+      obtain ⟨b1, _, hb1⟩ := List.mem_flatMap.mp h1
+      obtain ⟨b2, _, hb2⟩ := List.mem_flatMap.mp h2
+      dsimp only at hb1 hb2
+      split at hb1 <;> split at hb2 <;> simp_all
 
 /-- K1(a)：`n < 9` 时无合法三分法。 -/
 theorem k1_no_split_of_lt_nine {n : Nat} (hn : n < 9) :
@@ -487,7 +488,8 @@ private theorem paramTriSplits_length (m : Nat) :
       have hstep := nat_tri_step k
       omega
   rw [List.length_flatMap]
-  simpa [Function.comp_def, List.length_map, List.length_range] using hsum
+  simp only [List.length_map, List.length_range]
+  exact hsum
 
 private theorem paramTriSplits_nodup (m : Nat) : (paramTriSplits m).Nodup := by
   unfold paramTriSplits
@@ -496,7 +498,7 @@ private theorem paramTriSplits_nodup (m : Nat) : (paramTriSplits m).Nodup := by
     exact (List.nodup_range).map fun y1 y2 h => by
       simp only [Prod.mk.injEq] at h
       omega
-  · exact (List.nodup_range).pairwise_of_forall_ne fun x1 x2 hne t h1 h2 => by
+  · exact (List.nodup_range).pairwise_of_forall_ne fun x1 _ x2 _ hne t h1 h2 => by
       simp only [List.mem_map] at h1 h2
       obtain ⟨y1, _, rfl⟩ := h1
       obtain ⟨y2, _, h2⟩ := h2
@@ -971,6 +973,7 @@ theorem k4_counterexample_no_odd_head_split :
       Center.CanSeedCenter k4Counterexample.val.items (a + b) = false := by
   intro n hn a b c hsp
   rcases hsp with ⟨hsum, ha, hb, hc, hoa, hob, hoc⟩
+  dsimp only at *
   have hab : a + b = 6 ∨ a + b = 8 := by omega
   rcases hab with h6 | h8
   · rw [h6]; exact k4_original_refuted.2.1
@@ -978,20 +981,17 @@ theorem k4_counterexample_no_odd_head_split :
 
 /-- 一般长度 `9 + 2*m` 的下楼梯反例族：顶点价位在 `0 .. 2*m + 3`。 -/
 def staircaseSeg (m i : Nat) : Seg Nat :=
-  let M := 2 * m + 3
   if i < 5 then
     if i % 2 = 0 then
-      ⟨.up,   ⟨0, M, by omega⟩, ⟨i, i + 1, by omega⟩⟩
+      ⟨.up,   ⟨0, 2 * m + 3, by omega⟩, ⟨i, i + 1, by omega⟩⟩
     else
-      ⟨.down, ⟨0, M, by omega⟩, ⟨i, i + 1, by omega⟩⟩
+      ⟨.down, ⟨0, 2 * m + 3, by omega⟩, ⟨i, i + 1, by omega⟩⟩
   else if i = 5 then
-    ⟨.down, ⟨M - 1, M, by omega⟩, ⟨5, 6, by omega⟩⟩
+    ⟨.down, ⟨2 * m + 2, 2 * m + 3, by omega⟩, ⟨5, 6, by omega⟩⟩
+  else if i % 2 = 0 then
+    ⟨.up,   ⟨2 * m + 2 - 2 * ((i - 6) / 2), 2 * m + 3 - 2 * ((i - 6) / 2), by omega⟩, ⟨i, i + 1, by omega⟩⟩
   else
-    let k := (i - 6) / 2
-    if i % 2 = 0 then
-      ⟨.up,   ⟨M - 1 - 2 * k, M - 2 * k, by omega⟩, ⟨i, i + 1, by omega⟩⟩
-    else
-      ⟨.down, ⟨M - 3 - 2 * k, M - 2 * k, by omega⟩, ⟨i, i + 1, by omega⟩⟩
+    ⟨.down, ⟨2 * m - 2 * ((i - 6) / 2), 2 * m + 3 - 2 * ((i - 6) / 2), by omega⟩, ⟨i, i + 1, by omega⟩⟩
 
 def staircaseItems (m : Nat) : List (Seg Nat) :=
   (List.range (9 + 2 * m)).map (staircaseSeg m)
@@ -1041,11 +1041,11 @@ private theorem staircase_zig (m : Nat) :
         · have hodd : ¬ (k + 1) % 2 = 0 := by omega
           simp only [hev, hodd, ↓reduceIte]
           have hdiv : (k + 1 - 6) / 2 = (k - 6) / 2 := by omega
-          simp [hdiv]
+          rw [hdiv]
         · have hev' : (k + 1) % 2 = 0 := by omega
           simp only [hev, hev', ↓reduceIte]
           have hdiv : (k + 1 - 6) / 2 = (k - 6) / 2 + 1 := by omega
-          simp only [hdiv]
+          rw [hdiv]
           omega
 
 def staircaseZigzag (m : Nat) : Zigzag Nat :=
@@ -1086,6 +1086,7 @@ theorem k4_odd_head_unbounded (m : Nat) :
       exact ⟨Nat.zero_le _, hk_lo⟩
   · intro n hn a b c hsp
     rcases hsp with ⟨hsum, ha, hb, hc, hoa, hob, hoc⟩
+    dsimp only at *
     have hlen : (staircaseZigzag m).val.items.length = 9 + 2 * m := by
       simp [staircaseZigzag, staircaseItems]
     have hab_le : a + b + 3 ≤ (staircaseZigzag m).val.items.length := by omega
@@ -1142,6 +1143,94 @@ theorem k4_five_prices_no_double_even_fail (z : Zigzag Nat)
   · exact (hd01 (ha.trans hb.symm)).elim
   · exact (hd01 (ha.trans hb.symm)).elim
 
+/-- 鸽巢推论：在价位 `0..4` 且严格非退化的 `Zigzag Nat` 上，11 段窗口成立确实蕴含
+`{(3,3,3), (3,5,3)}` 之一满足每组前三段成核且三凸包有公共交（解释起草人 `0..4` 试算 0 反例）。 -/
+theorem k4_five_prices_window11_oddHead (z : Zigzag Nat)
+    (hnondeg : ∀ s ∈ z.val.items, s.range.lo < s.range.hi)
+    (hbound : ∀ s ∈ z.val.items, s.range.hi < 5)
+    {i : Nat} (hw : (Center.window? z.val.items i (i + 11)).isSome = true) :
+    ∃ a b c, ((a, b, c) = (3, 3, 3) ∨ (a, b, c) = (3, 5, 3)) ∧
+      Center.CanSeedCenter z.val.items i = true ∧
+      Center.CanSeedCenter z.val.items (i + a) = true ∧
+      Center.CanSeedCenter z.val.items (i + a + b) = true ∧
+      triHullsOverlap z.val.items i a b c = true := by
+  have hw9 : (Center.window? z.val.items i (i + 9)).isSome = true :=
+    window?_prefix (i + 9) hw (by omega) (by omega)
+  obtain ⟨_, hlen, _⟩ := (window?_some_iff_bounds z.val.items i (i + 11)).mp hw
+  rcases k4_five_prices_no_double_even_fail z hnondeg hbound (k := i + 6) (by omega) with h6 | h8
+  · exact ⟨3, 3, 3, Or.inl rfl, (k4_nine_tri333_iff_pos6 z hw9).mpr h6⟩
+  · have hov := zigzag_window_triHulls_overlap z (i := i) (a := 3) (b := 5) (c := 3)
+      (by omega) (by omega) (by omega) (by simpa [Nat.add_assoc] using hw)
+    have htri : triHullsOverlap z.val.items i 3 5 3 = true := by
+      unfold triHullsOverlap
+      dsimp only
+      cases g1 : BlockRule.coarsen z.val.items i (i + 3) .firstSegment with
+      | none => simp [g1] at hov
+      | some x1 =>
+        cases g2 : BlockRule.coarsen z.val.items (i + 3) (i + 3 + 5) .firstSegment with
+        | none => simp [g1, g2] at hov
+        | some x2 =>
+          cases g3 : BlockRule.coarsen z.val.items (i + 3 + 5) (i + 3 + 5 + 3) .firstSegment with
+          | none => simp [g1, g2, g3] at hov
+          | some x3 =>
+            simp only [g1, g2, g3] at hov
+            exact decide_eq_true hov
+    exact ⟨3, 5, 3, Or.inr rfl, canSeedCenter_of_window? hw,
+      k3c_zigzag_mid_canSeedCenter_of_window9 z hw9, by simpa [Nat.add_assoc] using h8, htri⟩
+
+/-- 自动触核引理：在任意 `Zigzag P` 上，若九段窗口成立且位置 `i + 6` 不成核，
+只要存在第 10 段（`i + 10 ≤ len`），第 10 段必自动触核（绝不会在第 10 段脱核）。 -/
+theorem k4_zigzag_window9_pos6_false_imp_window10 (z : Zigzag P) {i : Nat}
+    (hw9 : (Center.window? z.val.items i (i + 9)).isSome = true)
+    (h6 : Center.CanSeedCenter z.val.items (i + 6) = false)
+    (hlen10 : i + 10 ≤ z.val.items.length) :
+    (Center.window? z.val.items i (i + 10)).isSome = true := by
+  obtain ⟨_, _, hseed, hext⟩ := (window?_some_iff_bounds z.val.items i (i + 9)).mp hw9
+  rw [window?_some_iff_bounds]
+  refine ⟨by omega, hlen10, hseed, ?_⟩
+  intro k hk1 hk2
+  by_cases hlt9 : k < i + 9
+  · exact hext k hk1 hlt9
+  · have hk9 : k = i + 9 := by omega
+    subst hk9
+    have hstrict := zigzag_not_canSeed_strict z (k := i + 6) (by omega) h6
+    have hd67 := zigzag_adj_dir_ne z (k := i + 6) (by omega)
+    have hd78 := zigzag_adj_dir_ne z (k := i + 7) (by omega)
+    have hd89 := zigzag_adj_dir_ne z (k := i + 8) (by omega)
+    have he89 := zigzag_adj_end_eq_start z (k := i + 8) (by omega)
+    have ht6 := overlaps_iff.mp (hext (i + 6) (by omega) (by omega))
+    have ht8 := overlaps_iff.mp (hext (i + 8) (by omega) (by omega))
+    set s6 := z.val.items[i + 6]'(by omega)
+    set s7 := z.val.items[i + 7]'(by omega)
+    set s8 := z.val.items[i + 8]'(by omega)
+    set s9 := z.val.items[i + 9]'(by omega)
+    rw [overlaps_iff]
+    cases h6d : s6.dir
+    · cases h7d : s7.dir
+      · exact (hd67 (h6d.trans h7d.symm)).elim
+      · cases h8d : s8.dir
+        · cases h9d : s9.dir
+          · exact (hd89 (h8d.trans h9d.symm)).elim
+          · -- s6=up, s8=up, s9=down: s8.hi < s6.lo <= ZG, ZD <= s8.hi = s9.hi
+            have hlt : s8.range.hi < s6.range.lo := hstrict.1 h6d
+            simp only [Seg.zigEnd, Seg.zigStart, h8d, h9d] at he89
+            refine ⟨?_, ?_⟩
+            · exact he89 ▸ ht8.1
+            · exact le_trans s9.range.ordered (he89 ▸ le_trans (le_of_lt hlt) ht6.2)
+        · exact (hd78 (h7d.trans h8d.symm)).elim
+    · cases h7d : s7.dir
+      · cases h8d : s8.dir
+        · exact (hd78 (h7d.trans h8d.symm)).elim
+        · cases h9d : s9.dir
+          · -- s6=down, s8=down, s9=up: ZD <= s6.hi < s8.lo = s9.lo <= ZG
+            have hlt : s6.range.hi < s8.range.lo := hstrict.2 h6d
+            simp only [Seg.zigEnd, Seg.zigStart, h8d, h9d] at he89
+            refine ⟨?_, ?_⟩
+            · exact le_trans ht6.1 (le_trans (le_of_lt hlt) (he89 ▸ s9.range.ordered))
+            · exact he89 ▸ ht8.2
+          · exact (hd89 (h8d.trans h9d.symm)).elim
+      · exact (hd67 (h6d.trans h7d.symm)).elim
+
 /-- K4 修正版 A（允许偶数组、保持每组前三段成核 → 九或十，`{(3,3,3), (3,4,3)}`）。 -/
 theorem k4A_zigzag_window10_triHead (z : Zigzag P) {i : Nat}
     (hw : (Center.window? z.val.items i (i + 10)).isSome = true) :
@@ -1164,6 +1253,7 @@ theorem k4A_zigzag_window10_triHead (z : Zigzag P) {i : Nat}
       (by omega) (by omega) (by omega) (by simpa [Nat.add_assoc] using hw)
     have htri : triHullsOverlap z.val.items i 3 4 3 = true := by
       unfold triHullsOverlap
+      dsimp only
       cases g1 : BlockRule.coarsen z.val.items i (i + 3) .firstSegment with
       | none => simp [g1] at hov
       | some x1 =>
@@ -1212,6 +1302,7 @@ theorem k4B_zigzag_window11_oddTriInner (z : Zigzag P) {i : Nat}
       (by omega) (by omega) (by omega) (by simpa [Nat.add_assoc] using hw)
     have htri : triHullsOverlap z.val.items i 3 3 5 = true := by
       unfold triHullsOverlap
+      dsimp only
       cases g1 : BlockRule.coarsen z.val.items i (i + 3) .firstSegment with
       | none => simp [g1] at hov
       | some x1 =>
@@ -1223,8 +1314,9 @@ theorem k4B_zigzag_window11_oddTriInner (z : Zigzag P) {i : Nat}
           | some x3 =>
             simp only [g1, g2, g3] at hov
             exact decide_eq_true hov
-    exact ⟨3, 3, 5, Or.inr rfl, ⟨rfl, le_refl 3, le_refl 3, by omega, rfl, rfl, rfl⟩,
-      hs0, hs3, hs65, htri⟩
+    have hv335 : ValidTriSplit (3 + 3 + 5) (3, 3, 5) :=
+      ⟨rfl, le_refl 3, le_refl 3, Nat.le_add_right 3 2, rfl, rfl, rfl⟩
+    exact ⟨3, 3, 5, Or.inr rfl, hv335, hs0, hs3, hs65, htri⟩
 
 end K4
 
@@ -1280,6 +1372,7 @@ theorem k5_nineAtSecond_eq_upperCanSeed (xs : List (Seg P)) (i : Nat) (dir : Coa
     nineAtSecond xs i = (coarseTri333 xs i dir).any (fun up => Center.CanSeedCenter up 0) := by
   rw [coarsen_dir_eq dir]
   unfold nineAtSecond coarseTri333
+  dsimp only
   cases BlockRule.coarsen xs i (i + 3) .firstSegment with
   | none => rfl
   | some a =>
@@ -1297,6 +1390,7 @@ theorem k5_nineAtSecond_eq_upperWindow3 (xs : List (Seg P)) (i : Nat) (dir : Coa
     nineAtSecond xs i = (coarseTri333 xs i dir).any (fun up => (Center.window? up 0 3).isSome) := by
   rw [coarsen_dir_eq dir]
   unfold nineAtSecond coarseTri333
+  dsimp only
   cases BlockRule.coarsen xs i (i + 3) .firstSegment with
   | none => rfl
   | some a =>
@@ -1315,6 +1409,43 @@ theorem k5_nineAt_eq_window9_and_upperWindow3 (xs : List (Seg P)) (i : Nat) (dir
         (coarseTri333 xs i dir).any (fun up => (Center.window? up 0 3).isSome)) := by
   rw [← k5_nineAtSecond_eq_upperWindow3 xs i dir]
   rfl
+
+/-- K5(d) 与塔升层接轨：从底层 `Stage.bottom base` 按 `[i, i+3, i+6, i+9]` 调用 `Stage.ascend`，
+所得上层段表 `up.items` 的成核判定逐位等于 `nineAtSecond base.items i`。 -/
+theorem k5_stage_bottom_ascend_eq_nineAtSecond (base : AltSeq P) {i : Nat}
+    (hlen : i + 9 ≤ base.items.length) (dir : CoarseDirPolicy) :
+    ∃ up : Stage P,
+      (Stage.bottom base).ascend dir [i, i + 3, i + 6, i + 9] = some ([i, i + 3, i + 6, i + 9], up) ∧
+      nineAtSecond base.items i = Center.CanSeedCenter up.items 0 ∧
+      nineAtSecond base.items i = (Center.window? up.items 0 3).isSome := by
+  rw [coarsen_dir_eq dir]
+  obtain ⟨g1, hg1, _⟩ := coarsen_some_and_contains base.items (i := i) (j := i + 3) (by omega) (by omega)
+  obtain ⟨g2, hg2, _⟩ := coarsen_some_and_contains base.items (i := i + 3) (j := i + 6) (by omega) (by omega)
+  obtain ⟨g3, hg3, _⟩ := coarsen_some_and_contains base.items (i := i + 6) (j := i + 9) (by omega) (by omega)
+  have hmem : ∀ k ≤ base.items.length, (List.range (base.items.length + 1)).contains k = true := by
+    intro k hk
+    simp [List.mem_range]; omega
+  have hidx : ∀ k ≤ base.items.length, (List.range (base.items.length + 1)).idxOf k = k := by
+    intro k hk
+    have hlt : k < (List.range (base.items.length + 1)).length := by simp; omega
+    have hnd : (List.range (base.items.length + 1)).Nodup := List.nodup_range
+    have hget := hnd.idxOf_getElem k hlt
+    simpa [List.getElem_range] using hget
+  refine ⟨⟨[g1, g2, g3], [i, i + 3, i + 6, i + 9]⟩, ?_, ?_, ?_⟩
+  · unfold Stage.ascend Stage.bottom
+    simp only [List.length_cons, List.length_nil, List.all_cons, List.all_nil,
+      hmem i (by omega), hmem (i + 3) (by omega), hmem (i + 6) (by omega), hmem (i + 9) (by omega),
+      Bool.and_self, Bool.not_true, Bool.or_false,
+      List.map_cons, List.map_nil,
+      hidx i (by omega), hidx (i + 3) (by omega), hidx (i + 6) (by omega), hidx (i + 9) (by omega),
+      List.tail_cons, List.zip_cons_cons, List.zip_nil_right]
+    simp [hg1, hg2, hg3]
+  · rw [k5_nineAtSecond_eq_upperCanSeed base.items i .firstSegment]
+    unfold coarseTri333
+    simp [hg1, hg2, hg3]
+  · rw [k5_nineAtSecond_eq_upperWindow3 base.items i .firstSegment]
+    unfold coarseTri333
+    simp [hg1, hg2, hg3]
 
 /-- K5 差异见证：三组各自成核且粗化后在上层成核，但九段不围绕同一个核（起草人例 `[0,1,0,1,0,1,0,3,2,3]`）。 -/
 def k5GeneralWitness : Zigzag Nat :=
@@ -1471,13 +1602,13 @@ private theorem hasOddTriInnerSplit_nine_iff (z : Zigzag P) {i : Nat}
 /-- `List.find?` 在 `List.range` 上返回唯一最小满足者（对 `m` 直接归纳）。 -/
 private theorem range_find?_eq_some_iff (m n : Nat) (p : Nat → Bool) :
     (List.range m).find? p = some n ↔ n < m ∧ p n = true ∧ ∀ k < n, p k = false := by
-  induction m with
+  induction m generalizing n with
   | zero => simp
   | succ m ih =>
     rw [List.range_succ, List.find?_append]
     cases hf : (List.range m).find? p with
     | some r =>
-      have ⟨hrm, hpr, hminr⟩ := ih.mp hf
+      have ⟨hrm, hpr, hminr⟩ := (ih r).mp hf
       simp only [Option.some_or, Option.some.injEq]
       constructor
       · rintro rfl; exact ⟨by omega, hpr, hminr⟩
@@ -1495,17 +1626,17 @@ private theorem range_find?_eq_some_iff (m n : Nat) (p : Nat → Bool) :
       simp only [Option.none_or, List.find?_cons, List.find?_nil]
       cases hpm : p m with
       | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, reduceCtorEq, false_iff]
+        simp only [reduceCtorEq, false_iff]
         rintro ⟨hnm, hpn, _⟩
         by_cases hlt : n < m
         · have := hnone n hlt; rw [hpn] at this; contradiction
         · have heq : n = m := by omega
           rw [heq, hpm] at hpn; contradiction
       | true =>
-        simp only [↓reduceIte, Option.some.injEq]
+        simp only [Option.some.injEq]
         constructor
         · rintro rfl; exact ⟨by omega, hpm, hnone⟩
-        · rintro ⟨hnm, hpn, hminn⟩
+        · rintro ⟨hnm, hpn, _⟩
           by_contra hne
           have hlt : n < m := by omega
           have := hnone n hlt; rw [hpn] at this; contradiction
@@ -1589,6 +1720,21 @@ theorem k7A_upgradeLenHead_of_window10 (z : Zigzag P) {i : Nat}
       have hc6 := (hasTriHeadSplit_nine_iff z hw9).mp (Bool.and_eq_true_iff.mp hb).2
       rw [h6] at hc6
       contradiction
+
+/-- K7-A(4) 强推论：在 `Zigzag P` 上，只要九段窗口成立且链长至少 `i + 10`，
+`upgradeLenHead?` 永远不会脱核返 `none`，必等于 `if CanSeedCenter (i+6) then some 9 else some 10`。 -/
+theorem k7A_upgradeLenHead_of_window9_len10 (z : Zigzag P) {i : Nat}
+    (hw9 : (Center.window? z.val.items i (i + 9)).isSome = true)
+    (hlen10 : i + 10 ≤ z.val.items.length) :
+    upgradeLenHead? z.val.items i =
+      if Center.CanSeedCenter z.val.items (i + 6) then some 9 else some 10 := by
+  cases h6 : Center.CanSeedCenter z.val.items (i + 6) with
+  | true =>
+    simp only [↓reduceIte]
+    exact (k7A_upgradeLenHead_eq_nine_iff z hw9).mpr h6
+  | false =>
+    have hw10 := k4_zigzag_window9_pos6_false_imp_window10 z hw9 h6 hlen10
+    simpa [h6] using k7A_upgradeLenHead_of_window10 z hw10
 
 /-- K7-B(1)：在 `Zigzag P` 上，`upgradeLenOddInner?` 的取值只能是 9 或 11。 -/
 theorem k7B_upgradeLenOddInner_values (z : Zigzag P) {i n : Nat}

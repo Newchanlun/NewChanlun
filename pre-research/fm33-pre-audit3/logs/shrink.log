@@ -1,0 +1,6 @@
+BASE [9, 2, 6, 0, 9, 7, 2, 2, 7, 5, 7, 1, 4, 3, 6, 4, 3] (14, true, true, false, false, [(0, 3, some 10), (3, 8, some 5)], [(0, 3, some 10)])
+BASE [9, 2, 6, 0, 9, 7, 2, 2, 7, 5, 7, 1, 4, 3, 6, 4, 3, 2] (14, true, true, false, false, [(0, 3, some 10), (3, 8, some 5)], [(0, 3, some 10)])
+UNIQUE i=1 [17, 3, 11, 0, 16, 15, 5, 4, 14, 10, 13, 1, 8, 6, 12, 9, 7] (14, true, true, false, true, [(0, 3, some 10), (3, 8, some 5)], [(0, 3, some 10)])
+BASE [9, 2, 6, 0, 9, 8, 5, 5, 8, 4, 4, 8, 3, 3, 8] (13, true, false, false, false, [(0, 3, some 8), (3, 8, some 4)], [(0, 3, some 8)])
+BASE [9, 2, 6, 0, 9, 8, 5, 5, 8, 4, 4, 8, 3, 3, 8, 5] (13, true, false, false, false, [(0, 3, some 8), (3, 8, some 4)], [(0, 3, some 8)])
+UNIQUE i=182 [14, 1, 9, 0, 15, 13, 8, 6, 12, 4, 5, 11, 2, 3, 10] (13, true, false, false, true, [(0, 3, some 8), (3, 8, some 4)], [(0, 3, some 8)])

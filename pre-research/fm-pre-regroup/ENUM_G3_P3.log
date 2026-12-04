@@ -1,0 +1,205 @@
+=== vmax=0..4 len=9 ===
+total=97240
+[G3 depth] carry: d0=2678 d1=94562 d2=0 d3+=0 | regroup: d0=4094 d1=93146 d2=0 d3+=0
+[G3 L1 center] carry: any=0 (at0=0) | regroup: any=72928 (at0=72928)
+[G3 diff] same=22896 diff=74344 | cat1(pure9)=72928 cat2(pure9+L1)=0 cat3a(lf_open)=1416 cat3b(lf_brk10)=0 cat3c(lf_335)=0 cat3d(lf_oth)=0 cat4(other)=0 | cat3_downstream=0
+[P3 fwd] path2=10868 (multi=0) | cons=3838 (exact=3838) nocons=7030 (lt9=6866 ge9=164)
+[P3 rev] cons_all=89352 | no_carry_walk_upg=7668 | no_any_start_upg=7416
+  ex[diff #1] ps=[0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #2] ps=[0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #3] ps=[0,1,0,1,0,1,0,1,0,3] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #4] ps=[0,1,0,1,0,1,0,1,0,4] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #5] ps=[0,1,0,1,0,1,0,2,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #1] ps=[0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #2] ps=[0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat3a #1] ps=[0,2,0,2,0,3,2,3,0,1] carry=[[0,9]] regroup=[] blk=[0,9)(len=9)
+  ex[cat3a #2] ps=[0,2,0,2,0,3,2,4,0,1] carry=[[0,9]] regroup=[] blk=[0,9)(len=9)
+  ex[p3_cons #1] ps=[0,3,2,3,0,2,0,1,0,1] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_cons #2] ps=[0,3,2,3,0,2,0,1,0,2] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_lt9 #1] ps=[0,1,0,1,0,3,2,3,0,1] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_lt9 #2] ps=[0,1,0,1,0,3,2,3,0,2] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_ge9 #1] ps=[1,0,1,0,2,0,3,2,3,2] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_ge9 #2] ps=[1,0,1,0,2,0,3,2,4,2] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_rev_walk #1] ps=[0,1,0,1,0,1,0,3,2,3] carry=[[0,7]] regroup=[[0,7]]
+  ex[p3_rev_walk #2] ps=[0,1,0,1,0,1,0,3,2,4] carry=[[0,7]] regroup=[[0,7]]
+  ex[p3_rev_any #1] ps=[0,1,0,1,0,1,0,3,2,3] carry=[[0,7]] regroup=[[0,7]]
+  ex[p3_rev_any #2] ps=[0,1,0,1,0,1,0,3,2,4] carry=[[0,7]] regroup=[[0,7]]
+=== vmax=0..4 len=10 ===
+total=279994
+[G3 depth] carry: d0=0 d1=279994 d2=0 d3+=0 | regroup: d0=1976 d1=278018 d2=0 d3+=0
+[G3 L1 center] carry: any=94 (at0=94) | regroup: any=226546 (at0=226546)
+[G3 diff] same=51566 diff=228428 | cat1(pure9)=226452 cat2(pure9+L1)=0 cat3a(lf_open)=1976 cat3b(lf_brk10)=0 cat3c(lf_335)=0 cat3d(lf_oth)=0 cat4(other)=0 | cat3_downstream=0
+[P3 fwd] path2=38300 (multi=0) | cons=18142 (exact=10330) nocons=20158 (lt9=19934 ge9=224)
+[P3 rev] cons_all=279396 | no_carry_walk_upg=12806 | no_any_start_upg=9030
+  ex[diff #1] ps=[0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #2] ps=[0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #3] ps=[0,1,0,1,0,1,0,1,0,2,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #4] ps=[0,1,0,1,0,1,0,1,0,3,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #5] ps=[0,1,0,1,0,1,0,1,0,3,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #2] ps=[0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat3a #1] ps=[0,2,0,2,0,3,2,3,0,1,0] carry=[[0,9]] regroup=[] blk=[0,9)(len=9)
+  ex[cat3a #2] ps=[0,2,0,2,0,3,2,4,0,1,0] carry=[[0,9]] regroup=[] blk=[0,9)(len=9)
+  ex[p3_cons #1] ps=[0,1,0,1,0,1,0,3,2,3,0] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_cons #2] ps=[0,1,0,1,0,1,0,3,2,3,1] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_nocons_lt9 #1] ps=[0,1,0,1,0,3,2,3,0,1,0] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_lt9 #2] ps=[0,1,0,1,0,3,2,3,0,2,0] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_ge9 #1] ps=[1,0,1,0,2,0,3,2,3,2,3] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_ge9 #2] ps=[1,0,1,0,2,0,3,2,3,2,4] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_rev_walk #1] ps=[0,1,0,3,2,3,0,1,0,1,0] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_walk #2] ps=[0,1,0,3,2,3,0,1,0,2,0] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_any #1] ps=[0,1,0,3,2,3,0,2,0,1,0] carry=[[0,3,8]] regroup=[[0,3,8]]
+  ex[p3_rev_any #2] ps=[0,1,0,3,2,3,0,2,0,2,0] carry=[[0,3]] regroup=[[0,3]]
+=== vmax=0..4 len=11 ===
+total=806208
+[G3 depth] carry: d0=0 d1=806208 d2=0 d3+=0 | regroup: d0=112 d1=806096 d2=0 d3+=0
+[G3 L1 center] carry: any=130 (at0=130) | regroup: any=654408 (at0=654408)
+[G3 diff] same=151538 diff=654670 | cat1(pure9)=647382 cat2(pure9+L1)=0 cat3a(lf_open)=112 cat3b(lf_brk10)=280 cat3c(lf_335)=6896 cat3d(lf_oth)=0 cat4(other)=0 | cat3_downstream=0
+[P3 fwd] path2=127274 (multi=0) | cons=67642 (exact=47458) nocons=59632 (lt9=58796 ge9=836)
+[P3 rev] cons_all=806126 | no_carry_walk_upg=24182 | no_any_start_upg=3948
+  ex[diff #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #3] ps=[0,1,0,1,0,1,0,1,0,1,0,3] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #4] ps=[0,1,0,1,0,1,0,1,0,1,0,4] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #5] ps=[0,1,0,1,0,1,0,1,0,2,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat3a #1] ps=[1,0,3,2,3,0,4,3,4,0,2,0] carry=[[0,10]] regroup=[] blk=[0,10)(len=10)
+  ex[cat3a #2] ps=[1,0,3,2,3,0,4,3,4,0,2,1] carry=[[0,10]] regroup=[] blk=[0,10)(len=10)
+  ex[cat3b #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1] carry=[[0,9]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[cat3b #2] ps=[0,3,2,3,0,4,3,4,1,2,0,1] carry=[[0,9]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[cat3c #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,11]] blk=[0,11)(len=11)
+  ex[cat3c #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,11]] blk=[0,11)(len=11)
+  ex[p3_cons #1] ps=[0,1,0,1,0,1,0,3,2,3,0,1] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_cons #2] ps=[0,1,0,1,0,1,0,3,2,3,0,2] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_nocons_lt9 #1] ps=[0,1,0,1,0,3,2,3,0,1,0,1] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_lt9 #2] ps=[0,1,0,1,0,3,2,3,0,1,0,2] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_ge9 #1] ps=[1,0,1,0,2,0,3,2,3,2,3,0] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_ge9 #2] ps=[1,0,1,0,2,0,3,2,3,2,3,1] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_rev_walk #1] ps=[0,1,0,3,2,3,0,1,0,1,0,1] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_walk #2] ps=[0,1,0,3,2,3,0,1,0,1,0,2] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_any #1] ps=[0,1,0,3,2,3,0,2,0,2,0,1] carry=[[0,3,10]] regroup=[[0,3,10]]
+  ex[p3_rev_any #2] ps=[0,1,0,3,2,3,0,2,0,3,0,1] carry=[[0,3,10]] regroup=[[0,3,10]]
+=== vmax=0..4 len=12 ===
+total=2321386
+[G3 depth] carry: d0=0 d1=2321386 d2=0 d3+=0 | regroup: d0=0 d1=2321386 d2=0 d3+=0
+[G3 L1 center] carry: any=1242 (at0=1242) | regroup: any=1914816 (at0=1914816)
+[G3 diff] same=407220 diff=1914166 | cat1(pure9)=1894822 cat2(pure9+L1)=0 cat3a(lf_open)=256 cat3b(lf_brk10)=336 cat3c(lf_335)=18752 cat3d(lf_oth)=0 cat4(other)=0 | cat3_downstream=0
+[P3 fwd] path2=368888 (multi=0) | cons=197620 (exact=130376) nocons=171268 (lt9=169088 ge9=2180)
+[P3 rev] cons_all=2321386 | no_carry_walk_upg=38332 | no_any_start_upg=2832
+  ex[diff #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #3] ps=[0,1,0,1,0,1,0,1,0,1,0,2,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #4] ps=[0,1,0,1,0,1,0,1,0,1,0,3,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #5] ps=[0,1,0,1,0,1,0,1,0,1,0,3,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat3a #1] ps=[0,1,0,3,2,3,0,2,0,2,0,4,3] carry=[[0,3,12]] regroup=[[0,3]] blk=[3,12)(len=9)
+  ex[cat3a #2] ps=[0,1,0,3,2,3,0,2,0,2,1,4,3] carry=[[0,3,12]] regroup=[[0,3]] blk=[3,12)(len=9)
+  ex[cat3b #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1,0] carry=[[0,9]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[cat3b #2] ps=[0,3,2,3,0,4,3,4,1,2,0,1,0] carry=[[0,9]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[cat3c #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1,0] carry=[[0,9]] regroup=[[0,3,6,11]] blk=[0,11)(len=11)
+  ex[cat3c #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2,0] carry=[[0,9]] regroup=[[0,3,6,11]] blk=[0,11)(len=11)
+  ex[p3_cons #1] ps=[0,1,0,1,0,1,0,3,2,3,0,1,0] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_cons #2] ps=[0,1,0,1,0,1,0,3,2,3,0,2,0] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_nocons_lt9 #1] ps=[0,1,0,1,0,3,2,3,0,1,0,1,0] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_lt9 #2] ps=[0,1,0,1,0,3,2,3,0,1,0,2,0] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_ge9 #1] ps=[1,0,1,0,2,0,3,2,3,2,3,0,1] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_ge9 #2] ps=[1,0,1,0,2,0,3,2,3,2,3,0,2] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_rev_walk #1] ps=[0,1,0,3,2,3,0,1,0,1,0,1,0] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_walk #2] ps=[0,1,0,3,2,3,0,1,0,1,0,2,0] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_any #1] ps=[0,1,0,3,2,3,0,2,0,2,0,1,0] carry=[[0,3,10]] regroup=[[0,3,10]]
+  ex[p3_rev_any #2] ps=[0,1,0,3,2,3,0,2,0,3,0,1,0] carry=[[0,3,10]] regroup=[[0,3,10]]
+=== vmax=0..5 len=9 ===
+total=717342
+[G3 depth] carry: d0=26110 d1=691232 d2=0 d3+=0 | regroup: d0=38118 d1=679224 d2=0 d3+=0
+[G3 L1 center] carry: any=0 (at0=0) | regroup: any=485814 (at0=485814)
+[G3 diff] same=219520 diff=497822 | cat1(pure9)=485814 cat2(pure9+L1)=0 cat3a(lf_open)=12008 cat3b(lf_brk10)=0 cat3c(lf_335)=0 cat3d(lf_oth)=0 cat4(other)=0 | cat3_downstream=0
+[P3 fwd] path2=105168 (multi=0) | cons=35354 (exact=35354) nocons=69814 (lt9=68054 ge9=1760)
+[P3 rev] cons_all=637026 | no_carry_walk_upg=68574 | no_any_start_upg=65402
+  ex[diff #1] ps=[0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #2] ps=[0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #3] ps=[0,1,0,1,0,1,0,1,0,3] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #4] ps=[0,1,0,1,0,1,0,1,0,4] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #5] ps=[0,1,0,1,0,1,0,1,0,5] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #1] ps=[0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #2] ps=[0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat3a #1] ps=[0,2,0,2,0,3,2,3,0,1] carry=[[0,9]] regroup=[] blk=[0,9)(len=9)
+  ex[cat3a #2] ps=[0,2,0,2,0,3,2,4,0,1] carry=[[0,9]] regroup=[] blk=[0,9)(len=9)
+  ex[p3_cons #1] ps=[0,1,0,2,0,3,2,5,4,5] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_cons #2] ps=[0,1,0,2,1,3,2,5,4,5] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_lt9 #1] ps=[0,1,0,1,0,3,2,3,0,1] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_lt9 #2] ps=[0,1,0,1,0,3,2,3,0,2] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_ge9 #1] ps=[0,1,0,1,0,3,2,5,4,5] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_ge9 #2] ps=[0,2,0,1,0,3,2,5,4,5] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_rev_walk #1] ps=[0,1,0,1,0,1,0,3,2,3] carry=[[0,7]] regroup=[[0,7]]
+  ex[p3_rev_walk #2] ps=[0,1,0,1,0,1,0,3,2,4] carry=[[0,7]] regroup=[[0,7]]
+  ex[p3_rev_any #1] ps=[0,1,0,1,0,1,0,3,2,3] carry=[[0,7]] regroup=[[0,7]]
+  ex[p3_rev_any #2] ps=[0,1,0,1,0,1,0,3,2,4] carry=[[0,7]] regroup=[[0,7]]
+=== vmax=0..5 len=10 ===
+total=2520286
+[G3 depth] carry: d0=0 d1=2520286 d2=0 d3+=0 | regroup: d0=22056 d1=2498230 d2=0 d3+=0
+[G3 L1 center] carry: any=1584 (at0=1584) | regroup: any=1887398 (at0=1887398)
+[G3 diff] same=612416 diff=1907870 | cat1(pure9)=1885814 cat2(pure9+L1)=0 cat3a(lf_open)=22056 cat3b(lf_brk10)=0 cat3c(lf_335)=0 cat3d(lf_oth)=0 cat4(other)=0 | cat3_downstream=0
+[P3 fwd] path2=454656 (multi=0) | cons=210014 (exact=117848) nocons=244642 (lt9=241254 ge9=3388)
+[P3 rev] cons_all=2509776 | no_carry_walk_upg=150254 | no_any_start_upg=108628
+=== vmax=0..5 len=11 ===
+total=8854588
+[G3 depth] carry: d0=0 d1=8854588 d2=0 d3+=0 | regroup: d0=2528 d1=8852060 d2=0 d3+=0
+[G3 L1 center] carry: any=3352 (at0=3352) | regroup: any=6664174 (at0=6664174)
+[G3 diff] same=2185350 diff=6669238 | cat1(pure9)=6572398 cat2(pure9+L1)=0 cat3a(lf_open)=2528 cat3b(lf_brk10)=5888 cat3c(lf_335)=88424 cat3d(lf_oth)=0 cat4(other)=0 | cat3_downstream=0
+[P3 fwd] path2=1847558 (multi=0) | cons=960254 (exact=666512) nocons=887304 (lt9=872732 ge9=14572)
+[P3 rev] cons_all=8853052 | no_carry_walk_upg=336326 | no_any_start_upg=65888
+  ex[diff #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #3] ps=[0,1,0,1,0,1,0,1,0,1,0,3] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #4] ps=[0,1,0,1,0,1,0,1,0,1,0,4] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #5] ps=[0,1,0,1,0,1,0,1,0,1,0,5] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat3a #1] ps=[1,0,3,2,3,0,4,3,4,0,2,0] carry=[[0,10]] regroup=[] blk=[0,10)(len=10)
+  ex[cat3a #2] ps=[1,0,3,2,3,0,4,3,4,0,2,1] carry=[[0,10]] regroup=[] blk=[0,10)(len=10)
+  ex[cat3b #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1] carry=[[0,9]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[cat3b #2] ps=[0,3,2,3,0,4,3,4,1,2,0,1] carry=[[0,9]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[cat3c #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1] carry=[[0,9]] regroup=[[0,3,6,11]] blk=[0,11)(len=11)
+  ex[cat3c #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2] carry=[[0,9]] regroup=[[0,3,6,11]] blk=[0,11)(len=11)
+  ex[p3_cons #1] ps=[0,1,0,1,0,1,0,3,2,3,0,1] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_cons #2] ps=[0,1,0,1,0,1,0,3,2,3,0,2] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_nocons_lt9 #1] ps=[0,1,0,1,0,3,2,3,0,1,0,1] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_lt9 #2] ps=[0,1,0,1,0,3,2,3,0,1,0,2] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_ge9 #1] ps=[0,1,0,1,0,3,2,5,4,5,0,1] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_ge9 #2] ps=[0,1,0,1,0,3,2,5,4,5,0,2] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_rev_walk #1] ps=[0,1,0,3,2,3,0,1,0,1,0,1] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_walk #2] ps=[0,1,0,3,2,3,0,1,0,1,0,2] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_any #1] ps=[0,1,0,3,2,3,0,2,0,2,0,1] carry=[[0,3,10]] regroup=[[0,3,10]]
+  ex[p3_rev_any #2] ps=[0,1,0,3,2,3,0,2,0,3,0,1] carry=[[0,3,10]] regroup=[[0,3,10]]
+=== vmax=0..5 len=12 ===
+total=31109184
+[G3 depth] carry: d0=0 d1=31109184 d2=0 d3+=0 | regroup: d0=0 d1=31109184 d2=0 d3+=0
+[G3 L1 center] carry: any=31934 (at0=31934) | regroup: any=23933380 (at0=23933380)
+[G3 diff] same=7191858 diff=23917326 | cat1(pure9)=23597150 cat2(pure9+L1)=0 cat3a(lf_open)=6784 cat3b(lf_brk10)=9096 cat3c(lf_335)=304296 cat3d(lf_oth)=0 cat4(other)=0 | cat3_downstream=0
+[P3 fwd] path2=6555984 (multi=0) | cons=3444436 (exact=2242940) nocons=3111548 (lt9=3064028 ge9=47520)
+[P3 rev] cons_all=31109138 | no_carry_walk_upg=635842 | no_any_start_upg=60570
+  ex[diff #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #3] ps=[0,1,0,1,0,1,0,1,0,1,0,2,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #4] ps=[0,1,0,1,0,1,0,1,0,1,0,3,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[diff #5] ps=[0,1,0,1,0,1,0,1,0,1,0,3,1] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] regroup=[[0,3,6,9]]
+  ex[cat3a #1] ps=[0,1,0,3,2,3,0,2,0,2,0,4,3] carry=[[0,3,12]] regroup=[[0,3]] blk=[3,12)(len=9)
+  ex[cat3a #2] ps=[0,1,0,3,2,3,0,2,0,2,0,5,3] carry=[[0,3,12]] regroup=[[0,3]] blk=[3,12)(len=9)
+  ex[cat3b #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1,0] carry=[[0,9]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[cat3b #2] ps=[0,3,2,3,0,4,3,4,1,2,0,1,0] carry=[[0,9]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[cat3c #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1,0] carry=[[0,9]] regroup=[[0,3,6,11]] blk=[0,11)(len=11)
+  ex[cat3c #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2,0] carry=[[0,9]] regroup=[[0,3,6,11]] blk=[0,11)(len=11)
+  ex[p3_cons #1] ps=[0,1,0,1,0,1,0,3,2,3,0,1,0] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_cons #2] ps=[0,1,0,1,0,1,0,3,2,3,0,2,0] carry=[[0,10]] regroup=[[0,10]] blk=[0,10)(len=10)
+  ex[p3_nocons_lt9 #1] ps=[0,1,0,1,0,3,2,3,0,1,0,1,0] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_lt9 #2] ps=[0,1,0,1,0,3,2,3,0,1,0,2,0] carry=[[0,8]] regroup=[[0,8]] blk=[0,8)(len=8)
+  ex[p3_nocons_ge9 #1] ps=[0,1,0,1,0,3,2,5,4,5,0,1,0] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_nocons_ge9 #2] ps=[0,1,0,1,0,3,2,5,4,5,0,2,0] carry=[[0,9]] regroup=[[0,9]] blk=[0,9)(len=9)
+  ex[p3_rev_walk #1] ps=[0,1,0,3,2,3,0,1,0,1,0,1,0] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_walk #2] ps=[0,1,0,3,2,3,0,1,0,1,0,2,0] carry=[[0,3,6]] regroup=[[0,3,6]]
+  ex[p3_rev_any #1] ps=[0,1,0,3,2,3,0,2,0,2,0,1,0] carry=[[0,3,10]] regroup=[[0,3,10]]
+  ex[p3_rev_any #2] ps=[0,1,0,3,2,3,0,2,0,3,0,1,0] carry=[[0,3,10]] regroup=[[0,3,10]]

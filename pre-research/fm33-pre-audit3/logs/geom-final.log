@@ -1,0 +1,4 @@
+d=down V=[8, 2, 6, 0, 8, 7, 2, 2, 7, 5, 7, 1, 4, 3, 6, 4, 3] probe(k,links,gUp,gDown,nodup,old,new)=some (14, true, true, false, false, [(0, 3, some 10), (3, 8, some 5)], [(0, 3, some 10)])
+d=up V=[9, 15, 11, 17, 9, 10, 15, 15, 10, 12, 10, 16, 13, 14, 11, 13, 14] probe=some (14, true, false, true, false, [(0, 3, some 10), (3, 8, some 5)], [(0, 3, some 10)])
+d=down V=[16, 2, 10, 0, 15, 14, 4, 3, 13, 9, 12, 1, 7, 5, 11, 8, 6] probe(k,links,gUp,gDown,nodup,old,new)=some (14, true, true, false, true, [(0, 3, some 10), (3, 8, some 5)], [(0, 3, some 10)])
+d=up V=[1, 15, 7, 17, 2, 3, 13, 14, 4, 8, 5, 16, 10, 12, 6, 9, 11] probe=some (14, true, false, true, true, [(0, 3, some 10), (3, 8, some 5)], [(0, 3, some 10)])

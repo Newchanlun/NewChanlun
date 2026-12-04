@@ -1,7 +1,20 @@
-../tmp/Cases.lean:58:105: error: expected '}'
-../tmp/Cases.lean:90:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.
-
-To attempt to evaluate anyway despite the risks, use the '#eval!' command.
+vs=[9, 5, 8, 4, 12, 5, 9, 7, 11, 4, 6, 1, 8, 3, 10, 6, 9] chain=true geometryUp=true geometryDn=true nodup=false boundary=some (3, true, true, 4, 2, some 2, true, true, true, some (7, 11)) fullB=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] A=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)]
+  rewrite step 15->16 level=3 before=[(11, 12), (12, 13), (13, 14), (14, 15)] after=[(11, 12), (12, 13), (13, 16)] BprefixOld=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] BprefixNew=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] allRowsPrefix=true
+k11: [(0, 3, some 4), (3, 8, some 2)] <+: [(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)]? true strict=true
+vs=[900, 501, 802, 403, 1204, 505, 906, 707, 1108, 409, 610, 111, 812, 313, 1014, 615, 916] chain=true geometryUp=true geometryDn=true nodup=true boundary=some (3, true, true, 4, 2, some 2, true, true, true, some (707, 1108)) fullB=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] A=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)]
+  rewrite step 15->16 level=3 before=[(11, 12), (12, 13), (13, 14), (14, 15)] after=[(11, 12), (12, 13), (13, 16)] BprefixOld=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] BprefixNew=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] allRowsPrefix=true
+k11: [(0, 3, some 4), (3, 8, some 2)] <+: [(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)]? true strict=true
+R1 chain=true geoUp=true geoDown=true vertices=[0, 2, 0, 3, 1, 2, 1, 3] fracIdx=some 6 lastByPrefix=[0, 0, 0, 0, 4, 4, 4] extra=4 result=[(0, 2), (2, 1), (1, 3)] old_i2_survives=false
+R1 in trace: [5, 1, 3, 0, 2, 0, 3, 1, 2, 1, 3] size=3 k=some 6 noGap=true extra=4
+R3 min vs=[0, 1, 0, 3, 0, 3, 1, 2, 0] winner=3 k=4 extra=2 reducedIdx=2 rawHit=[(2, 0)] reducedHit=[(2, 0)] samePen=true
+R3 real vs=[0, 6, 2, 10, 4, 10, 6, 8, 5, 7, 3] winner=3 k=4 extra=2 reducedIdx=2 rawHit=[(32, 20)] reducedHit=[(32, 20)] samePen=true
+R6 A4 twice=some (2, 6, 0, 6)
+R5/A3 upper: winner=3, k=some 4 extra=2 f=[(16, 48)]; cut=[(16, 36)]; pushFeatureRanges=[(16, 36)], validF=true validCut=false, maxIntermediate=some 48
+R10 上图: [9, 5, 8, 4, 12, 5, 9, 7, 11, 4, 6, 1]
+R10 下图: [11, 3, 6, 2, 10, 3, 7, 5, 9, 6, 8, 1]
+R10 下图改: [11, 3, 6, 2, 10, 3, 7, 5, 9, 4, 8, 1]
+R10 上图去并列甲: [9, 5, 8, 4, 12, 6, 9, 7, 11, 3, 6, 1]
+R10 上图去并列乙: [18, 10, 16, 8, 24, 11, 18, 14, 22, 9, 12, 2]
 @B3 : ∀ {P : Type} [inst : LinearOrder P] (pens : List (Pen P)) (k start : ℕ),
   List.IsChain links pens →
     (∀ (d : Dir), geometry d pens) →

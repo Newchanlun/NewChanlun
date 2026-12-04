@@ -1,0 +1,13 @@
+have this := of_decide_eq_true (id (Eq.refl true));
+this : 1 < 2
+have this := of_decide_eq_true (id (Eq.refl true));
+this : advances Dir.up 1 2 = true
+../tmp/RatProbe.lean:5:98: error: Tactic `decide` failed to reduce
+  @decide ((FM33.Absorb.Eval.pensOf [9, 5, 8, 4, 12, 5, 9, 7, 11, 4, 6, 1]).length = 11)
+    (instDecidableEqNat (FM33.Absorb.Eval.pensOf [9, 5, 8, 4, 12, 5, 9, 7, 11, 4, 6, 1]).length 11)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqBool`, `instDecidableEqNat`, `instDecidableOr`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableLE`, `Nat.decEq`, and `Rat.instDecidableLe`, reduction got stuck at
+  (FM33.Absorb.Eval.pensOf [9, 5, 8, 4, 12, 5, 9, 7, 11, 4, 6, 1]).length.beq 11
+have this := sorry;
+this : (FM33.Absorb.Eval.pensOf [9, 5, 8, 4, 12, 5, 9, 7, 11, 4, 6, 1]).length = 11

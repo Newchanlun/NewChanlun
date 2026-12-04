@@ -1,0 +1,21 @@
+笔数 chains comparisonsPerModel hit boundBad missingOrWrongPen strict multiA multiB badA badB
+3 170 680 10 0 0 0 0 0 0 0
+4 492 2460 38 0 0 0 0 0 0 0
+5 1414 8484 222 0 0 68 0 0 0 0
+6 4074 28518 742 0 0 238 0 0 0 0
+7 11728 93824 2792 0 0 1098 0 0 0 0
+8 33772 303948 8700 0 0 3480 0 0 0 0
+9 97240 972400 28840 0 0 12544 584 266 0 0
+10 279994 3079934 86806 0 0 38088 2204 1024 0 0
+11 806208 9674496 271172 0 0 124498 21348 11092 0 0
+笔数 4 .. 11 {'chains': 1234922, 'comparisonsPerModel': 14164064, 'hit': 399312, 'strict': 180014, 'multiA': 24136, 'multiB': 12382}
+笔数 3 .. 10 {'chains': 428884, 'comparisonsPerModel': 4490248, 'hit': 128150, 'strict': 55516, 'multiA': 2788, 'multiB': 1290}
+shortest: 5 pens; first two at minimum length: [([0, 1, 0, 2, 1, 2], 4, 0), ([0, 1, 0, 2, 1, 3], 4, 0)]
+随机笔数 12 .. 20 {'distinct': 20700, 'checkStart0': 351900, 'checkNonzero': 351900, 'multiA': 3847, 'multiB': 2698, 'C1hits': 5897}
+随机笔数 11 .. 19 {'distinct': 20700, 'checkStart0': 331200, 'checkNonzero': 331200, 'multiA': 3136, 'multiB': 2145, 'C1hits': 5883}
+随机笔数 11 .. 20 {'distinct': 23000, 'checkStart0': 379500, 'checkNonzero': 379500, 'multiA': 3913, 'multiB': 2734, 'C1hits': 6534}
+axioms 86 ['Classical.choice', 'Quot.sound', 'propext'] {"['propext']": 10, "['Classical.choice', 'Quot.sound', 'propext']": 36, "['Quot.sound', 'propext']": 40}
+logs/build-default.log built= 32 warnings= 0 Build completed successfully (3688 jobs).
+logs/build-wfail.log built= 32 warnings= 0 Build completed successfully (3688 jobs).
+Output matches baseline: logs/base-m4a.log True
+Output matches baseline: logs/base-m4b.log True

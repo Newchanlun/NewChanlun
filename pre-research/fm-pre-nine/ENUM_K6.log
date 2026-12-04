@@ -1,0 +1,66 @@
+=== vmax=0..4 len=9 ===
+total=97240
+[i=0] (i)win9=74344 noHull=0 midFail=0 (ii)lastFail=1416 tri333_all=89352 (iii)tri333_notWin9=16424
+[i=0] (iv) TopZero(rows>=2): carry=0 noCap=0 sl1_carry=0 sl1_noCap=0
+[i=0] (iv) LocalCanon(why=0,rows>=2): carry=0 noCap=0 sl1_carry=0 sl1_noCap=0
+[i=0] (iv-note) on (iii) l0HasUpgrade(carryClass=1): carry=8756 sl1_carry=8756
+[any-start] win9=74344 lastFail=1416 tri333_notWin9=16424 | TopZero: carry=0 noCap=0 sl1_carry=0 sl1_noCap=0 | LocalCanon: 0 0 0 0
+[K7 on i=0 win9] win10=0(lf=0) win11=0(lf=0)
+  Head(A):     9=72928 10=0 none=1416 (diffFrom9=1416)
+  OddInner(B): 9=72928 11=0 none=1416 (diffFrom9=1416)
+  OddHead(C):  9=72928 11=0 none=1416 (win11_and_none=0)
+=== vmax=0..4 len=10 ===
+total=279994
+[i=0] (i)win9=222358 noHull=0 midFail=0 (ii)lastFail=1920 tri333_all=262308 (iii)tri333_notWin9=41870
+[i=0] (iv) TopZero(rows>=2): carry=0 noCap=0 sl1_carry=94 sl1_noCap=0
+[i=0] (iv) LocalCanon(why=0,rows>=2): carry=0 noCap=0 sl1_carry=94 sl1_noCap=0
+[i=0] (iv-note) on (iii) l0HasUpgrade(carryClass=1): carry=31588 sl1_carry=31588
+[any-start] win9=242292 lastFail=6624 tri333_notWin9=60736 | TopZero: carry=0 noCap=0 sl1_carry=94 sl1_noCap=0 | LocalCanon: 0 0 94 0
+[K7 on i=0 win9] win10=211800(lf=1920) win11=0(lf=0)
+  Head(A):     9=220438 10=1920 none=0 (diffFrom9=1920)
+  OddInner(B): 9=220438 11=0 none=1920 (diffFrom9=1920)
+  OddHead(C):  9=220438 11=0 none=1920 (win11_and_none=0)
+=== vmax=0..4 len=11 ===
+total=806208
+[i=0] (i)win9=634862 noHull=0 midFail=0 (ii)lastFail=7176 tri333_all=751712 (iii)tri333_notWin9=124026
+[i=0] (iv) TopZero(rows>=2): carry=0 noCap=0 sl1_carry=130 sl1_noCap=0
+[i=0] (iv) LocalCanon(why=0,rows>=2): carry=0 noCap=0 sl1_carry=130 sl1_noCap=0
+[i=0] (iv-note) on (iii) l0HasUpgrade(carryClass=1): carry=103692 sl1_carry=103692
+[any-start] win9=719056 lastFail=26424 tri333_notWin9=208152 | TopZero: carry=0 noCap=0 sl1_carry=130 sl1_noCap=0 | LocalCanon: 0 0 130 0
+[K7 on i=0 win9] win10=621996(lf=7176) win11=580820(lf=6896)
+  Head(A):     9=627686 10=7176 none=0 (diffFrom9=7176)
+  OddInner(B): 9=627686 11=6896 none=280 (diffFrom9=7176)
+  OddHead(C):  9=627686 11=6896 none=280 (win11_and_none=0)
+=== vmax=0..5 len=9 ===
+total=717342
+[i=0] (i)win9=497822 noHull=0 midFail=0 (ii)lastFail=12008 tri333_all=637026 (iii)tri333_notWin9=151212
+[i=0] (iv) TopZero(rows>=2): carry=0 noCap=0 sl1_carry=0 sl1_noCap=0
+[i=0] (iv) LocalCanon(why=0,rows>=2): carry=0 noCap=0 sl1_carry=0 sl1_noCap=0
+[i=0] (iv-note) on (iii) l0HasUpgrade(carryClass=1): carry=82638 sl1_carry=82638
+[any-start] win9=497822 lastFail=12008 tri333_notWin9=151212 | TopZero: carry=0 noCap=0 sl1_carry=0 sl1_noCap=0 | LocalCanon: 0 0 0 0
+[K7 on i=0 win9] win10=0(lf=0) win11=0(lf=0)
+  Head(A):     9=485814 10=0 none=12008 (diffFrom9=12008)
+  OddInner(B): 9=485814 11=0 none=12008 (diffFrom9=12008)
+  OddHead(C):  9=485814 11=0 none=12008 (win11_and_none=0)
+=== vmax=0..5 len=10 ===
+total=2520286
+[i=0] (i)win9=1835716 noHull=0 midFail=0 (ii)lastFail=21008 tri333_all=2299362 (iii)tri333_notWin9=484654
+[i=0] (iv) TopZero(rows>=2): carry=0 noCap=0 sl1_carry=1584 sl1_noCap=0
+[i=0] (iv) LocalCanon(why=0,rows>=2): carry=0 noCap=0 sl1_carry=1584 sl1_noCap=0
+[i=0] (iv-note) on (iii) l0HasUpgrade(carryClass=1): carry=367082 sl1_carry=367082
+[any-start] win9=2054598 lastFail=70544 tri333_notWin9=705370 | TopZero: carry=0 noCap=0 sl1_carry=1584 sl1_noCap=0 | LocalCanon: 0 0 1584 0
+[K7 on i=0 win9] win10=1715866(lf=21008) win11=0(lf=0)
+  Head(A):     9=1814708 10=21008 none=0 (diffFrom9=21008)
+  OddInner(B): 9=1814708 11=0 none=21008 (diffFrom9=21008)
+  OddHead(C):  9=1814708 11=0 none=21008 (win11_and_none=0)
+=== vmax=0..5 len=11 ===
+total=8854588
+[i=0] (i)win9=6381862 noHull=0 midFail=0 (ii)lastFail=94312 tri333_all=8026334 (iii)tri333_notWin9=1738784
+[i=0] (iv) TopZero(rows>=2): carry=0 noCap=0 sl1_carry=3296 sl1_noCap=0
+[i=0] (iv) LocalCanon(why=0,rows>=2): carry=0 noCap=0 sl1_carry=3296 sl1_noCap=0
+[i=0] (iv-note) on (iii) l0HasUpgrade(carryClass=1): carry=1463084 sl1_carry=1463084
+[any-start] win9=7517496 lastFail=344032 tri333_notWin9=2918046 | TopZero: carry=0 noCap=0 sl1_carry=3352 sl1_noCap=0 | LocalCanon: 0 0 3352 0
+[K7 on i=0 win9] win10=6203516(lf=94312) win11=5673270(lf=88424)
+  Head(A):     9=6287550 10=94312 none=0 (diffFrom9=94312)
+  OddInner(B): 9=6287550 11=88424 none=5888 (diffFrom9=94312)
+  OddHead(C):  9=6287550 11=88280 none=6032 (win11_and_none=144)

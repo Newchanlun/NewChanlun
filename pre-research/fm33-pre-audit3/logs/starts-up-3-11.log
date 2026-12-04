@@ -1,0 +1,9 @@
+n=3 chains=10 newlyChecked=120 badA=0 badB=0
+n=4 chains=30 newlyChecked=600 badA=0 badB=0
+n=5 chains=85 newlyChecked=2550 badA=0 badB=0
+n=6 chains=246 newlyChecked=10332 badA=0 badB=0
+n=7 chains=707 newlyChecked=39592 badA=0 badB=0
+n=8 chains=2037 newlyChecked=146664 badA=0 badB=0
+n=9 chains=5864 newlyChecked=527760 badA=0 badB=0
+n=10 chains=16886 newlyChecked=1857460 badA=0 badB=0
+n=11 chains=48620 newlyChecked=6417840 badA=0 badB=0

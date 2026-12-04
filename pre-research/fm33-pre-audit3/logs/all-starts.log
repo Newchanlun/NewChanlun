@@ -1,0 +1,4 @@
+exhaustive pens 4 11 chains 1234922 all k=0..n and start=0..n; checked per model 163446180 M4a bad=0 M4b bad=0
+random pens 12 20 chains 20700 all k=0..n and start=0..n; checked per model 6120300 M4a bad=0 M4b bad=0
+exhaustive pens 3 10 chains 428884 all k=0..n and start=0..n; checked per model 47354948 M4a bad=0 M4b bad=0
+random pens 11 19 chains 20700 all k=0..n and start=0..n; checked per model 5437200 M4a bad=0 M4b bad=0
