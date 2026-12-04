@@ -1,9 +1,9 @@
 /** #1742 Docker 验收状态目录：宿主固定位置，生产路径不读环境变量、不在任何 worktree 或容器挂载内。
  * receipt / used / accepted 是准入事实，只有宿主主控进程可写；容器与工蜂 worktree 触不到这里。 */
 import { execFileSync } from "node:child_process";
-import { lstatSync, mkdirSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { userInfo } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ACCEPTANCE_DIR_NAME = join(".sandcastle-host", "docker-acceptance-1742");
@@ -38,10 +38,72 @@ export function realpathLoose(path: string): string {
   }
 }
 
+const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+const GIT_OVERRIDE_ENVS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"] as const;
+
+/** 直接从 .git 与 worktrees/<name>/gitdir 读取工作树根（无缓存，实时反映增删）；非常规配置返回 false 回退 git CLI。 */
+function collectWorktreeRootsFast(dir: string, roots: Set<string>, seenCommon: Set<string>): boolean {
+  if (GIT_OVERRIDE_ENVS.some((k) => Boolean(process.env[k]))) return false;
+  let cur: string;
+  try { cur = realpathSync(dir); } catch { return true; }
+  for (;;) {
+    if (basename(cur) === ".git") return false;
+    const dotGit = join(cur, ".git");
+    let st: ReturnType<typeof lstatSync>;
+    try { st = lstatSync(dotGit); } catch {
+      const parent = dirname(cur);
+      if (parent === cur) return true;
+      cur = parent;
+      continue;
+    }
+    if (st.isSymbolicLink()) return false;
+    let commonDir: string;
+    if (st.isDirectory()) {
+      if (!existsSync(join(dotGit, "HEAD"))) return false;
+      commonDir = dotGit;
+    } else if (st.isFile()) {
+      const text = readFileSync(dotGit, "utf8").trim();
+      if (!text.startsWith("gitdir:")) return false;
+      const gitDir = resolve(cur, text.slice("gitdir:".length).trim());
+      if (!existsSync(join(gitDir, "HEAD"))) return false;
+      const commonFile = join(gitDir, "commondir");
+      if (!existsSync(commonFile)) return false;
+      commonDir = resolve(gitDir, readFileSync(commonFile, "utf8").trim());
+    } else {
+      return false;
+    }
+    if (basename(commonDir) !== ".git" || !existsSync(join(commonDir, "HEAD"))) return false;
+    const configPath = join(commonDir, "config");
+    if (existsSync(configPath) && /^\s*bare\s*=\s*(?:true|yes|on|1)\b/im.test(readFileSync(configPath, "utf8"))) return false;
+    roots.add(cur);
+    const canonicalCommon = realpathLoose(commonDir);
+    if (seenCommon.has(canonicalCommon)) return true;
+    seenCommon.add(canonicalCommon);
+    roots.add(realpathLoose(dirname(commonDir)));
+    const wtDir = join(commonDir, "worktrees");
+    if (existsSync(wtDir)) {
+      for (const entry of readdirSync(wtDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const gdFile = join(wtDir, entry.name, "gitdir");
+        if (!existsSync(gdFile)) continue;
+        const raw = readFileSync(gdFile, "utf8").trim();
+        if (!raw) continue;
+        roots.add(realpathLoose(dirname(resolve(join(wtDir, entry.name), raw))));
+      }
+    }
+    return true;
+  }
+}
+
 /** 已知 checkout 根：本模块所在 checkout、cwd 所在 checkout，以及它们的全部 linked worktree。 */
 export function worktreeRoots(cwd: string = process.cwd()): string[] {
   const roots = new Set<string>();
-  for (const dir of [dirname(fileURLToPath(import.meta.url)), cwd]) {
+  const seenCommon = new Set<string>();
+  const dirs = cwd === MODULE_DIR ? [MODULE_DIR] : [MODULE_DIR, cwd];
+  for (const dir of dirs) {
+    try {
+      if (collectWorktreeRootsFast(dir, roots, seenCommon)) continue;
+    } catch { /* 回退 git CLI */ }
     try {
       const top = execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
       roots.add(realpathSync(top));
