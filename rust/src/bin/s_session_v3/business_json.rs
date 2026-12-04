@@ -2302,29 +2302,41 @@ pub(crate) fn render_json(
     s.render_ref(r, &mut out).map_err(|e| e.to_string())?;
     s.parse_rendered_plain(&out).map(JsonOwner::Plain)
 }
-struct StackJsonBuf {
-    buf: [u8; 256],
-    len: usize,
+enum SmallJsonBuf {
+    Stack { buf: [u8; 256], len: usize },
+    Heap(Vec<u8>),
 }
-impl StackJsonBuf {
+impl SmallJsonBuf {
     fn new() -> Self {
-        Self {
+        Self::Stack {
             buf: [0; 256],
             len: 0,
         }
     }
     fn as_slice(&self) -> &[u8] {
-        &self.buf[..self.len]
+        match self {
+            Self::Stack { buf, len } => &buf[..*len],
+            Self::Heap(v) => v.as_slice(),
+        }
     }
 }
-impl std::io::Write for StackJsonBuf {
+impl std::io::Write for SmallJsonBuf {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        let next = self.len.saturating_add(bytes.len());
-        if next > self.buf.len() {
-            return Err(std::io::Error::from(std::io::ErrorKind::WriteZero));
+        match self {
+            Self::Stack { buf, len } => {
+                let next = len.saturating_add(bytes.len());
+                if next <= buf.len() {
+                    buf[*len..next].copy_from_slice(bytes);
+                    *len = next;
+                } else {
+                    let mut v = Vec::with_capacity(next);
+                    v.extend_from_slice(&buf[..*len]);
+                    v.extend_from_slice(bytes);
+                    *self = Self::Heap(v);
+                }
+            }
+            Self::Heap(v) => v.extend_from_slice(bytes),
         }
-        self.buf[self.len..next].copy_from_slice(bytes);
-        self.len = next;
         Ok(bytes.len())
     }
     fn flush(&mut self) -> std::io::Result<()> {
@@ -2337,15 +2349,20 @@ pub(crate) fn read_i64(
     field: &str,
 ) -> Result<i64, String> {
     if s.allocation_budget().is_none() && s.codec_work().is_none() && r.kind() == sc::Kind::Number {
-        let mut out = StackJsonBuf::new();
-        if s.render_ref(r, &mut out).is_ok() {
-            if let Some(n) = std::str::from_utf8(out.as_slice())
-                .ok()
-                .and_then(|t| t.parse::<i64>().ok())
-            {
-                return Ok(n);
-            }
+        let mut out = SmallJsonBuf::new();
+        s.render_ref(r, &mut out).map_err(|e| e.to_string())?;
+        if let Some(n) = std::str::from_utf8(out.as_slice())
+            .ok()
+            .filter(|t| *t != "-0")
+            .and_then(|t| t.parse::<i64>().ok())
+        {
+            return Ok(n);
         }
+        return s
+            .parse_rendered_plain(out.as_slice())?
+            .as_ref()
+            .as_i64()
+            .ok_or_else(|| format!("StorageUnavailable：{field}不是i64"));
     }
     render_json(s, r)?
         .view()
@@ -2357,18 +2374,20 @@ pub(crate) fn read_text(
     r: sc::RefView<'_>,
 ) -> Result<TextValue, String> {
     if s.allocation_budget().is_none() && s.codec_work().is_none() && r.kind() == sc::Kind::String {
-        let mut out = StackJsonBuf::new();
-        if s.render_ref(r, &mut out).is_ok() {
-            let raw = out.as_slice();
-            if raw.len() >= 2 && raw[0] == b'"' && raw[raw.len() - 1] == b'"' {
-                let inner = &raw[1..raw.len() - 1];
-                if !inner.contains(&b'\\') {
-                    if let Ok(text) = std::str::from_utf8(inner) {
-                        return s.native_text(text);
-                    }
+        let mut out = SmallJsonBuf::new();
+        s.render_ref(r, &mut out).map_err(|e| e.to_string())?;
+        let raw = out.as_slice();
+        if raw.len() >= 2 && raw[0] == b'"' && raw[raw.len() - 1] == b'"' {
+            let inner = &raw[1..raw.len() - 1];
+            if !inner.iter().any(|&b| b == b'\\' || b == b'"' || b < 0x20) {
+                if let Ok(text) = std::str::from_utf8(inner) {
+                    return s.native_text(text);
                 }
             }
         }
+        let value = s.parse_rendered_plain(raw)?;
+        let text = value.as_ref().as_str().ok_or("StorageUnavailable：预期文本")?;
+        return s.native_text(text);
     }
     let value = render_json(s, r)?;
     let text = value

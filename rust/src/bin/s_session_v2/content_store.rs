@@ -145,9 +145,21 @@ fn read_material_reserved(
         let mut rows = stmt.query(params![&digest[..]]).map_err(storage_error)?;
         match rows.next().map_err(storage_error)? {
             Some(row) => {
+                let check_nomem = || -> Result<(), CodecError> {
+                    // SAFETY：仅查询当前连接的只读错误码以捕捉 SQLITE_NOMEM，不改连接状态。
+                    let code = unsafe { rusqlite::ffi::sqlite3_errcode(conn.handle()) };
+                    if code & 255 == rusqlite::ffi::SQLITE_NOMEM {
+                        return Err(storage_error(rusqlite::Error::SqliteFailure(
+                            rusqlite::ffi::Error::new(code),
+                            None,
+                        )));
+                    }
+                    Ok(())
+                };
                 let tag = match row.get_ref(0).map_err(storage_error)? {
                     rusqlite::types::ValueRef::Integer(v) => v,
                     other => {
+                        check_nomem()?;
                         return Err(storage_error(rusqlite::Error::InvalidColumnType(
                             0,
                             String::new(),
@@ -158,6 +170,7 @@ fn read_material_reserved(
                 let bytes = match row.get_ref(1).map_err(storage_error)? {
                     rusqlite::types::ValueRef::Blob(b) => b,
                     other => {
+                        check_nomem()?;
                         return Err(storage_error(rusqlite::Error::InvalidColumnType(
                             1,
                             String::new(),
@@ -165,14 +178,7 @@ fn read_material_reserved(
                         )));
                     }
                 };
-                // SAFETY：仅查询当前连接的只读错误码以捕捉 SQLITE_NOMEM，不改连接状态。
-                let code = unsafe { rusqlite::ffi::sqlite3_errcode(conn.handle()) };
-                if code & 255 == rusqlite::ffi::SQLITE_NOMEM {
-                    return Err(storage_error(rusqlite::Error::SqliteFailure(
-                        rusqlite::ffi::Error::new(code),
-                        None,
-                    )));
-                }
+                check_nomem()?;
                 let (body, permit) = native_body_reserved(work, bytes)?;
                 Some((tag, body, permit))
             }

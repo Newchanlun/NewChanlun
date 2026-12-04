@@ -907,9 +907,6 @@ impl<K: Eq + Hash, V> WorkMap<K, V> {
         match self {
             Self::Plain(m) => Ok(m.insert(k, v)),
             Self::Owned(m) => {
-                if m.len() < m.capacity() {
-                    return Ok(m.insert(k, v));
-                }
                 if let Some(old) = m.get_mut(&k) {
                     return Ok(Some(std::mem::replace(old, v)));
                 }
@@ -1037,9 +1034,6 @@ impl<T: Eq + Hash> WorkSet<T> {
         match self {
             Self::Plain(m) => Ok(m.insert(v)),
             Self::Owned(m) => {
-                if m.len() < m.capacity() {
-                    return Ok(m.insert(v));
-                }
                 if m.contains(&v) {
                     return Ok(false);
                 }

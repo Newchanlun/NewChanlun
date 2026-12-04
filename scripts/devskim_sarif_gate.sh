@@ -266,10 +266,13 @@ else
           current_keys="$sarif_keys"
         fi
         if [[ "$keys_ok" == 1 ]]; then
-          # Single jq pass validates baseline schema and computes set diff vs current_keys.
-          baseline_diff_filter='if (.schema == "devskim-baseline/v1"
-              and (.findings | type == "array")
-              and ([.findings[] | type == "string"] | all)) then
+          # Single jq pass validates baseline schema (exactly one JSON object) and computes set diff vs current_keys.
+          baseline_diff_filter='if (length == 1
+              and (.[0] | type == "object"
+                and .schema == "devskim-baseline/v1"
+                and (.findings | type == "array")
+                and ([.findings[] | type == "string"] | all))) then
+              .[0] |
               (reduce .findings[] as $k ({}; .[$k] = true)) as $base_set |
               (($cur_raw | split("\n") | map(select(length > 0)) | unique)) as $cur_keys |
               (reduce $cur_keys[] as $k ({}; .[$k] = true)) as $cur_set |
@@ -279,7 +282,7 @@ else
               ($new | length | tostring),
               ($new[] | "-   - `" + . + "`")
             else "invalid baseline schema\n" | halt_error(1) end'
-          if ! diff_out="$(jq -r --rawfile cur_raw <(printf '%s' "$current_keys") "$baseline_diff_filter" "$baseline_path" 2>&1)"; then
+          if ! diff_out="$(jq -rs --rawfile cur_raw <(printf '%s' "$current_keys") "$baseline_diff_filter" "$baseline_path" 2>&1)"; then
             add_error "Baseline schema mismatch or unreadable: \`$baseline_path\`."
             printf '%s\n' "$diff_out" >&2
           else

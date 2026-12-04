@@ -689,6 +689,13 @@ impl Runtime {
         let b = s.write_value_view(VV::Object(&fields)).map_err(err)?;
         Ok(built_ref(s, &b)?)
     }
+    fn can_fast_verify_witness(s: &(impl CodecStore + ?Sized)) -> bool {
+        s.audit_full_array_scan()
+            && s.native_measure().is_none()
+            && s.max_render_bytes().is_none()
+            && s.allocation_budget().is_none()
+            && s.codec_work().is_none()
+    }
     fn verify_witness_id_cached(
         &mut self,
         s: &mut (impl CodecStore + ?Sized),
@@ -698,7 +705,7 @@ impl Runtime {
         slot: i64,
         mi: i64,
     ) -> Result<(), String> {
-        if s.allocation_budget().is_some() || s.codec_work().is_some() {
+        if !Self::can_fast_verify_witness(s) {
             return verify_witness_id(s, r, id, object, slot, mi);
         }
         if mi < 0 {
@@ -746,7 +753,7 @@ impl Runtime {
         r: &(impl AuxRef + ?Sized),
         expected_wire: &RefValue,
     ) -> Result<bool, String> {
-        if s.allocation_budget().is_some() || s.codec_work().is_some() {
+        if !Self::can_fast_verify_witness(s) {
             return Ok(&self.witness_wire(s, r)? == expected_wire);
         }
         let bars = field(s, r, "raw_bars")?;

@@ -200,7 +200,7 @@ impl<'a> ScopedLegacyRecord<'a> {
         &mut self,
         field: Field,
         value_bytes: usize,
-        value: Value,
+        make_value: impl FnOnce() -> Value,
     ) -> Result<(), MixedJsonError> {
         let key = field.name();
         let work = self.work;
@@ -232,7 +232,7 @@ impl<'a> ScopedLegacyRecord<'a> {
             .value
             .as_object_mut()
             .unwrap()
-            .insert(key.to_owned(), value);
+            .insert(key.to_owned(), make_value());
         self.owner
             .child_permits
             .try_push(permit)
@@ -240,7 +240,7 @@ impl<'a> ScopedLegacyRecord<'a> {
         Ok(())
     }
     pub(crate) fn text(&mut self, field: Field, text: &str) -> Result<(), MixedJsonError> {
-        self.insert_inline_value(field, text.len(), Value::String(text.to_owned()))
+        self.insert_inline_value(field, text.len(), || Value::String(text.to_owned()))
     }
     pub(crate) fn integer(&mut self, field: Field, n: i64) -> Result<(), MixedJsonError> {
         let mut buf = [0u8; 20];
@@ -248,7 +248,7 @@ impl<'a> ScopedLegacyRecord<'a> {
         self.text(field, s)
     }
     pub(crate) fn numeric(&mut self, field: Field, n: i64) -> Result<(), MixedJsonError> {
-        self.insert_inline_value(field, 0, Value::from(n))
+        self.insert_inline_value(field, 0, || Value::from(n))
     }
     pub(crate) fn borrowed(&mut self, field: Field, value: &Value) -> Result<(), MixedJsonError> {
         let child =
@@ -256,7 +256,7 @@ impl<'a> ScopedLegacyRecord<'a> {
         self.insert(field, child)
     }
     pub(crate) fn null(&mut self, field: Field) -> Result<(), MixedJsonError> {
-        self.insert_inline_value(field, 0, Value::Null)
+        self.insert_inline_value(field, 0, || Value::Null)
     }
     pub(crate) fn insert(&mut self, field: Field, child: PlainJson) -> Result<(), MixedJsonError> {
         self.insert_legacy_key(field.name(), child)

@@ -933,10 +933,22 @@ fn authoritative_fact_inner(
         && r["fact_key"] == key
         && r["kind"] == "Recorded"
         && r["cut"]["commit_seq"] == f["recorded_seq"]
-        && f.get("b_observation").is_none()
-        && f.get("b_source_debit_proof").is_none()
-        && f.get("resolved_allocation").is_none()
-        && f.get("e_resolution_proof").is_none();
+        && [
+            "cut",
+            "e_receipt",
+            "e_domain_id",
+            "e_session_id",
+            "e_session_generation",
+            "e_commit_proof",
+            "e_resolution_proof",
+            "resolved_allocation",
+            "b_observation",
+            "b_origin_message",
+            "b_origin_request_hash",
+            "b_source_debit_proof",
+        ]
+        .iter()
+        .all(|k| f.get(*k).is_none());
     if !audited_e_match {
         verify_record(&f, config.book_rules()?)?;
     }
@@ -1014,7 +1026,7 @@ type DbFileStamp = (u64, u64, u64, i64, i64, i64, i64);
 #[cfg(unix)]
 type DbFingerprint = (
     i64,
-    Option<DbFileStamp>,
+    DbFileStamp,
     Option<DbFileStamp>,
     Option<DbFileStamp>,
 );
@@ -1037,13 +1049,14 @@ fn db_file_stamp(path: &Path) -> Option<DbFileStamp> {
 #[cfg(unix)]
 fn db_unchanged_fingerprint(c: &Connection, db: &Path) -> Option<DbFingerprint> {
     let data_version: i64 = c.query_row("PRAGMA data_version", [], |r| r.get(0)).ok()?;
+    let main_stamp = db_file_stamp(db)?;
     let mut wal = db.as_os_str().to_os_string();
     wal.push("-wal");
     let mut shm = db.as_os_str().to_os_string();
     shm.push("-shm");
     Some((
         data_version,
-        db_file_stamp(db),
+        main_stamp,
         db_file_stamp(Path::new(&wal)),
         db_file_stamp(Path::new(&shm)),
     ))

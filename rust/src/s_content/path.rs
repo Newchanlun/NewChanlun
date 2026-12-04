@@ -1696,7 +1696,10 @@ fn cmp_key_bytes(
     wanted: &[u8],
 ) -> Result<Ordering, CodecError> {
     let (bytes_root, declared) = read_string_header(source, key)?;
-    if declared <= CHUNK_BYTES as u64 && source.work_budget().is_none() {
+    if declared <= CHUNK_BYTES as u64
+        && source.work_budget().is_none()
+        && !source.preserve_sequence_read_trace()
+    {
         let (st, sbody) = source.read(&bytes_root)?;
         if st == tag::SEQ_EMPTY {
             if !sbody.is_empty() {

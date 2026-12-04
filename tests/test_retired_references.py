@@ -165,7 +165,7 @@ def _lines(f: str):
         text = (ROOT / f).read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError):
         return []
-    return text.split("\n")
+    return text.splitlines()
 
 
 def _present_genealogy() -> set[str]:
@@ -282,7 +282,7 @@ def missing_genealogy_refs(files: list[str]) -> list[str]:
             lower = text.lower()
             if "genealogy" not in lower and "settled/" not in lower:
                 continue
-        for ln, line in enumerate(text.split("\n"), 1):
+        for ln, line in enumerate(text.splitlines(), 1):
             ids = cited_ids(line)
             if not ids:
                 continue
