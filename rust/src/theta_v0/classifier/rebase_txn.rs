@@ -41,14 +41,87 @@ pub const DUMP_FILE: &str = "rebase_transform_txn.jsonl";
 
 /// FNV-1a 64 位（离线 verifier 逐字节可复现的确定性指纹）。
 pub fn fnv1a64(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in bytes {
-        h ^= *b as u64;
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    h
+    let mut h = Fnv1a64::new();
+    h.write_bytes(bytes);
+    h.finish()
 }
 
+struct Fnv1a64(u64);
+
+impl Fnv1a64 {
+    #[inline]
+    const fn new() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
+    }
+
+    #[inline]
+    fn write_bytes(&mut self, bytes: &[u8]) {
+        let mut h = self.0;
+        for &b in bytes {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        self.0 = h;
+    }
+
+    #[inline]
+    fn write_byte(&mut self, b: u8) {
+        self.0 ^= b as u64;
+        self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+
+    #[inline]
+    fn write_u64(&mut self, mut n: u64) {
+        let mut buf = [0u8; 20];
+        let mut i = 20;
+        loop {
+            i -= 1;
+            buf[i] = b'0' + (n % 10) as u8;
+            n /= 10;
+            if n == 0 {
+                break;
+            }
+        }
+        self.write_bytes(&buf[i..]);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, n: usize) {
+        self.write_u64(n as u64);
+    }
+
+    #[inline]
+    fn write_i64(&mut self, n: i64) {
+        if n < 0 {
+            self.write_byte(b'-');
+            self.write_u64(n.wrapping_neg() as u64);
+        } else {
+            self.write_u64(n as u64);
+        }
+    }
+
+    #[inline]
+    const fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn finish_hex(&self) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut out = Vec::with_capacity(16);
+        let mut v = self.0;
+        let mut buf = [0u8; 16];
+        for i in (0..16).rev() {
+            buf[i] = HEX[(v & 0xf) as usize];
+            v >>= 4;
+        }
+        out.extend_from_slice(&buf);
+        // SAFETY: HEX 仅含 ASCII 十六进制字符（0-9, a-f），恒为合法 UTF-8。
+        unsafe { String::from_utf8_unchecked(out) }
+    }
+}
+
+#[cfg(test)]
 fn digest_hex(s: &str) -> String {
     format!("{:016x}", fnv1a64(s.as_bytes()))
 }
@@ -85,6 +158,7 @@ pub struct SourceRef {
 impl SourceRef {
     /// 修订指纹规范串：`src|{level}#{ordinal}|{start}|{end}|{lo}|{hi}|{center}`，
     /// 其中 `{center}` = `-` 或 `{start_index}:{zd}:{zg}`。
+    #[cfg(test)]
     fn revision_canonical(
         id: ElementId,
         start: usize,
@@ -103,20 +177,50 @@ impl SourceRef {
         )
     }
 
+    #[inline]
+    fn hash_revision_canonical(
+        h: &mut Fnv1a64,
+        id: ElementId,
+        start: usize,
+        end: usize,
+        lo: Tick,
+        hi: Tick,
+        center_id: Option<(usize, Tick, Tick)>,
+    ) {
+        h.write_bytes(b"src|");
+        h.write_u64(u64::from(id.level));
+        h.write_byte(b'#');
+        h.write_u64(id.ordinal);
+        h.write_byte(b'|');
+        h.write_usize(start);
+        h.write_byte(b'|');
+        h.write_usize(end);
+        h.write_byte(b'|');
+        h.write_i64(lo);
+        h.write_byte(b'|');
+        h.write_i64(hi);
+        h.write_byte(b'|');
+        match center_id {
+            None => h.write_byte(b'-'),
+            Some((s, zd, zg)) => {
+                h.write_usize(s);
+                h.write_byte(b':');
+                h.write_i64(zd);
+                h.write_byte(b':');
+                h.write_i64(zg);
+            }
+        }
+    }
+
     fn from_move(m: &LeveledMove, role: &'static str) -> SourceRef {
         let lo = m.rmove.lo();
         let hi = m.rmove.hi();
         let center_id = last_center_of(m).map(|c| (c.start_index, c.zd, c.zg));
+        let mut h = Fnv1a64::new();
+        Self::hash_revision_canonical(&mut h, m.id, m.start_index, m.end_index, lo, hi, center_id);
         SourceRef {
             lineage_id: m.id,
-            revision_ref: digest_hex(&Self::revision_canonical(
-                m.id,
-                m.start_index,
-                m.end_index,
-                lo,
-                hi,
-                center_id,
-            )),
+            revision_ref: h.finish_hex(),
             start: m.start_index,
             end: m.end_index,
             lo,
@@ -159,7 +263,7 @@ pub struct TxnNode {
     pub output_ordinal: usize,
     /// 完整四边框 + source 首尾（ADR 补充十三：中枢 = 四边框）。
     pub center: Center,
-    /// 节点内容指纹（见 [`TxnNode::revision_canonical`]）。
+    /// 节点内容指纹（`node|{level}#{ordinal}|...` 规范串的 FNV-1a 64 摘要）。
     pub revision_digest: String,
     /// 产出该节点的窗口（`win_start/win_exit/read_end_src/emitted`）。
     pub win: WinMeta,
@@ -171,6 +275,7 @@ impl TxnNode {
     /// 节点指纹规范串：
     /// `node|{level}#{ordinal}|{start}|{end}|{zd}|{zg}|{dd}|{gg}|{win_start}|{win_exit}|{read_end_src|-}|{emitted}|` +
     /// 各源 `revision_canonical` 以 `,` 连接。
+    #[cfg(test)]
     fn revision_canonical(
         node_ref: ElementId,
         c: &Center,
@@ -212,6 +317,58 @@ impl TxnNode {
         s
     }
 
+    fn hash_revision_canonical(
+        node_ref: ElementId,
+        c: &Center,
+        win: &WinMeta,
+        sources: &[SourceRef],
+    ) -> String {
+        let mut h = Fnv1a64::new();
+        h.write_bytes(b"node|");
+        h.write_u64(u64::from(node_ref.level));
+        h.write_byte(b'#');
+        h.write_u64(node_ref.ordinal);
+        h.write_byte(b'|');
+        h.write_usize(c.start_index);
+        h.write_byte(b'|');
+        h.write_usize(c.end_index);
+        h.write_byte(b'|');
+        h.write_i64(c.zd);
+        h.write_byte(b'|');
+        h.write_i64(c.zg);
+        h.write_byte(b'|');
+        h.write_i64(c.dd);
+        h.write_byte(b'|');
+        h.write_i64(c.gg);
+        h.write_byte(b'|');
+        h.write_usize(win.win_start);
+        h.write_byte(b'|');
+        h.write_usize(win.win_exit);
+        h.write_byte(b'|');
+        match opt_sentinel(win.read_end_src) {
+            None => h.write_byte(b'-'),
+            Some(v) => h.write_usize(v),
+        }
+        h.write_byte(b'|');
+        h.write_usize(win.emitted);
+        h.write_byte(b'|');
+        for (i, src) in sources.iter().enumerate() {
+            if i > 0 {
+                h.write_byte(b',');
+            }
+            SourceRef::hash_revision_canonical(
+                &mut h,
+                src.lineage_id,
+                src.start,
+                src.end,
+                src.lo,
+                src.hi,
+                src.center_id,
+            );
+        }
+        h.finish_hex()
+    }
+
     /// 从一条 `LeveledMove` + 其中枢 + 其 `WinMeta` 造节点。
     ///
     /// 源 = `sub_moves`（compose 的真窗口切片：seed 三段 + 延伸吸收段，`recursive_tower::compose_level_resume`）。
@@ -222,13 +379,14 @@ impl TxnNode {
         center: &Center,
         win: WinMeta,
     ) -> TxnNode {
-        let sources: Vec<SourceRef> = m
-            .sub_moves
-            .iter()
-            .enumerate()
-            .map(|(i, s)| SourceRef::from_move(s, if i < 3 { "seed" } else { "absorbed" }))
-            .collect();
-        let revision_digest = digest_hex(&Self::revision_canonical(m.id, center, &win, &sources));
+        let mut sources = Vec::with_capacity(m.sub_moves.len());
+        for (i, s) in m.sub_moves.iter().enumerate() {
+            sources.push(SourceRef::from_move(
+                s,
+                if i < 3 { "seed" } else { "absorbed" },
+            ));
+        }
+        let revision_digest = Self::hash_revision_canonical(m.id, center, &win, &sources);
         TxnNode {
             side,
             node_ref: m.id,
@@ -845,16 +1003,20 @@ pub fn build_txn(
     let lower_map = lower.map(|(_, m)| m);
     let edges = classify_edges(&old_nodes, &new_nodes, lower_map);
     // 源序指纹：旧、新全部节点的**有序**源 lineage 串接（源顺序变化即指纹变化）。
-    let mut order = String::from("order|");
+    let mut order_h = Fnv1a64::new();
+    order_h.write_bytes(b"order|");
     for n in old_nodes.iter().chain(new_nodes.iter()) {
-        order.push_str(n.side);
-        order.push('|');
+        order_h.write_bytes(n.side.as_bytes());
+        order_h.write_byte(b'|');
         for s in &n.sources {
-            order.push_str(&format!("{}#{};", s.lineage_id.level, s.lineage_id.ordinal));
+            order_h.write_u64(u64::from(s.lineage_id.level));
+            order_h.write_byte(b'#');
+            order_h.write_u64(s.lineage_id.ordinal);
+            order_h.write_byte(b';');
         }
-        order.push('|');
+        order_h.write_byte(b'|');
     }
-    let source_order_digest = digest_hex(&order);
+    let source_order_digest = order_h.finish_hex();
 
     // 递归链接：只登记与本事务源实际相关的下级边（源 ordinal 命中即收）。
     let mut lower_edge_refs: Vec<LowerEdgeRef> = Vec::new();
@@ -902,41 +1064,64 @@ pub fn build_txn(
         txn_digest: String::new(),
     };
     // 事务指纹：头字段 + 各节点 revision_digest + 各边 + 源序指纹（不含 txn_digest 自身）。
-    let mut canon = format!(
-        "txn|{}|{}|{}|{}|{}|{}|{}|{}|",
-        txn.txn_id,
-        txn.bar,
-        txn.level,
-        txn.cause,
-        txn.cascade_reason,
-        match opt_sentinel(txn.dirty_e) {
-            None => "-".to_string(),
-            Some(v) => v.to_string(),
-        },
-        txn.resume_start,
-        txn.prefix_count,
-    );
+    let mut canon_h = Fnv1a64::new();
+    canon_h.write_bytes(b"txn|");
+    canon_h.write_u64(txn.txn_id);
+    canon_h.write_byte(b'|');
+    canon_h.write_usize(txn.bar);
+    canon_h.write_byte(b'|');
+    canon_h.write_usize(txn.level);
+    canon_h.write_byte(b'|');
+    canon_h.write_bytes(txn.cause.as_bytes());
+    canon_h.write_byte(b'|');
+    canon_h.write_bytes(txn.cascade_reason.as_bytes());
+    canon_h.write_byte(b'|');
+    match opt_sentinel(txn.dirty_e) {
+        None => canon_h.write_byte(b'-'),
+        Some(v) => canon_h.write_usize(v),
+    }
+    canon_h.write_byte(b'|');
+    canon_h.write_usize(txn.resume_start);
+    canon_h.write_byte(b'|');
+    canon_h.write_usize(txn.prefix_count);
+    canon_h.write_byte(b'|');
     for n in txn.old_nodes.iter().chain(txn.new_nodes.iter()) {
-        canon.push_str(&format!("{}:{};", n.side, n.revision_digest));
+        canon_h.write_bytes(n.side.as_bytes());
+        canon_h.write_byte(b':');
+        canon_h.write_bytes(n.revision_digest.as_bytes());
+        canon_h.write_byte(b';');
     }
-    canon.push('|');
+    canon_h.write_byte(b'|');
     for e in &txn.edges {
-        canon.push_str(&format!(
-            "{}->{}:{}:{}{}{}{};",
-            e.old_node_ref
-                .map_or("-".to_string(), |i| format!("{}#{}", i.level, i.ordinal)),
-            e.new_node_ref
-                .map_or("-".to_string(), |i| format!("{}#{}", i.level, i.ordinal)),
-            e.relation.as_str(),
-            e.functional as u8,
-            e.injective as u8,
-            e.unique as u8,
-            e.bijective as u8,
-        ));
+        match e.old_node_ref {
+            None => canon_h.write_byte(b'-'),
+            Some(i) => {
+                canon_h.write_u64(u64::from(i.level));
+                canon_h.write_byte(b'#');
+                canon_h.write_u64(i.ordinal);
+            }
+        }
+        canon_h.write_bytes(b"->");
+        match e.new_node_ref {
+            None => canon_h.write_byte(b'-'),
+            Some(i) => {
+                canon_h.write_u64(u64::from(i.level));
+                canon_h.write_byte(b'#');
+                canon_h.write_u64(i.ordinal);
+            }
+        }
+        canon_h.write_byte(b':');
+        canon_h.write_bytes(e.relation.as_str().as_bytes());
+        canon_h.write_byte(b':');
+        canon_h.write_byte(b'0' + e.functional as u8);
+        canon_h.write_byte(b'0' + e.injective as u8);
+        canon_h.write_byte(b'0' + e.unique as u8);
+        canon_h.write_byte(b'0' + e.bijective as u8);
+        canon_h.write_byte(b';');
     }
-    canon.push('|');
-    canon.push_str(&txn.source_order_digest);
-    txn.txn_digest = digest_hex(&canon);
+    canon_h.write_byte(b'|');
+    canon_h.write_bytes(txn.source_order_digest.as_bytes());
+    txn.txn_digest = canon_h.finish_hex();
     txn
 }
 
@@ -1050,11 +1235,17 @@ pub fn emit(
         let strict = continued_center_pairs(&txn.old_nodes, &txn.new_nodes, &txn.edges);
         let strict_removed = removed_center_ids(&txn.old_nodes, &txn.edges);
         let (wide, wide_removed) = if super::super::lineage_book::wide_reading() {
-            let wide_edges = classify_edges(&txn.old_nodes, &txn.new_nodes, None);
-            (
-                continued_center_pairs(&txn.old_nodes, &txn.new_nodes, &wide_edges),
-                removed_center_ids(&txn.old_nodes, &wide_edges),
-            )
+            let remap_active =
+                lower.is_some_and(|(_, m)| !m.continued.is_empty() || !m.broken.is_empty());
+            if !remap_active {
+                (strict.clone(), strict_removed.clone())
+            } else {
+                let wide_edges = classify_edges(&txn.old_nodes, &txn.new_nodes, None);
+                (
+                    continued_center_pairs(&txn.old_nodes, &txn.new_nodes, &wide_edges),
+                    removed_center_ids(&txn.old_nodes, &wide_edges),
+                )
+            }
         } else {
             (Vec::new(), Vec::new())
         };
@@ -1125,12 +1316,11 @@ pub fn snapshot_nodes(
         moves.len() == centers.len() && moves.len() == metas.len(),
         "构造证书快照：upper_moves/centers/win_meta 须 1:1 对齐"
     );
-    moves
-        .iter()
-        .zip(centers.iter())
-        .zip(metas.iter())
-        .map(|((m, c), w)| TxnNode::from_output(side, m, c, *w))
-        .collect()
+    let mut out = Vec::with_capacity(moves.len());
+    for i in 0..moves.len() {
+        out.push(TxnNode::from_output(side, &moves[i], &centers[i], metas[i]));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1672,6 +1862,49 @@ mod tests {
         );
         crate::theta_v0::lineage_book::test_set_consumer(None);
         assert!(super::enabled());
+    }
+
+    #[test]
+    fn streaming_fnv1a64_matches_canonical_strings() {
+        let mut h = Fnv1a64::new();
+        h.write_i64(i64::MIN);
+        h.write_byte(b'|');
+        h.write_i64(-1);
+        h.write_byte(b'|');
+        h.write_i64(0);
+        h.write_byte(b'|');
+        h.write_i64(i64::MAX);
+        let expected_nums = format!("{}|-1|0|{}", i64::MIN, i64::MAX);
+        assert_eq!(h.finish_hex(), digest_hex(&expected_nums));
+
+        let subs = vec![
+            seg_move(0, 0, 2, -100, 200),
+            seg_move(1, 2, 4, -50, 150),
+            seg_move(2, 4, 6, 0, 300),
+            seg_move(3, 6, 8, -20, 250),
+        ];
+        let c = center(0, 6, -50, 150, -100, 300);
+        let m = composed(7, &subs, c);
+        let win = WinMeta {
+            win_start: 0,
+            win_exit: 8,
+            read_end_src: usize::MAX,
+            emitted: 1,
+        };
+        let node = TxnNode::from_output("new", &m, &c, win);
+        for src in &node.sources {
+            let want = digest_hex(&SourceRef::revision_canonical(
+                src.lineage_id,
+                src.start,
+                src.end,
+                src.lo,
+                src.hi,
+                src.center_id,
+            ));
+            assert_eq!(src.revision_ref, want);
+        }
+        let want_node = digest_hex(&TxnNode::revision_canonical(m.id, &c, &win, &node.sources));
+        assert_eq!(node.revision_digest, want_node);
     }
 
     // Rc 未直接使用时避免 unused 警告（compose 内部持有 Rc<Vec<LeveledMove>>）。
