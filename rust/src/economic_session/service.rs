@@ -1024,12 +1024,7 @@ fn apply_allocation_with_ingress(
 type DbFileStamp = (u64, u64, u64, i64, i64, i64, i64);
 
 #[cfg(unix)]
-type DbFingerprint = (
-    i64,
-    DbFileStamp,
-    Option<DbFileStamp>,
-    Option<DbFileStamp>,
-);
+type DbFingerprint = (i64, DbFileStamp, Option<DbFileStamp>, Option<DbFileStamp>);
 
 #[cfg(unix)]
 fn db_file_stamp(path: &Path) -> Option<DbFileStamp> {

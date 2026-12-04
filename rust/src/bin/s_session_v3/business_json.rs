@@ -2386,7 +2386,10 @@ pub(crate) fn read_text(
             }
         }
         let value = s.parse_rendered_plain(raw)?;
-        let text = value.as_ref().as_str().ok_or("StorageUnavailable：预期文本")?;
+        let text = value
+            .as_ref()
+            .as_str()
+            .ok_or("StorageUnavailable：预期文本")?;
         return s.native_text(text);
     }
     let value = render_json(s, r)?;
