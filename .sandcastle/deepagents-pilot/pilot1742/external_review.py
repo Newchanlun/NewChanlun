@@ -206,8 +206,11 @@ class HeadOwnership:
     def owner(self) -> dict | None:
         return _read(self.path) if self.path.exists() else None
 
-    def take(self, run_id: str, target: dict) -> None:
-        _save(self.path, {"run_id": run_id, "target": target})
+    def take(self, run_id: str, target: dict, *, bot: str | None = None) -> None:
+        record: dict[str, Any] = {"run_id": run_id, "target": target}
+        if bot is not None:
+            record["bot"] = bot
+        _save(self.path, record)
 
 
 @contextmanager
@@ -530,7 +533,7 @@ class StatusPublisher:
                         or owner["target"]["registered_at_ns"] >= target.registered_at_ns):
                     raise Stale("同一 head 已由更新的独审 run 接管，旧 run 不能覆盖其状态")
             if state == "pending" and (not owner or owner["run_id"] != target.run_id):
-                ownership.take(target.run_id, asdict(target))
+                ownership.take(target.run_id, asdict(target), bot=self.gateway.bot)
             if journal.done(effect):
                 found = probe()
                 if found is None:
@@ -581,7 +584,7 @@ class ExternalReview:
                 if previous.review_contract != target.review_contract:
                     raise IdentityError("审查合同已变更，请用新 attempt 保留旧证据")
                 return previous
-            with self.pr_lock(target.pr_number):
+            with self._pr_lock(target.pr_number):
                 used = (self.state_root / "runs").glob(
                     f"r{target.repository_id}-p{target.pr_number}-{target.base_sha}-{target.head_sha}-*-a{attempt}/target.json")
                 if any(used):
@@ -628,27 +631,17 @@ class ExternalReview:
             return False
 
     @contextmanager
-    def pr_lock(self, number: int, *, blocking: bool = True) -> Iterator[None]:
-        """同一 PR 的登记、沿用发布与合入前复核串行化（跨进程、跨 head）。
-        blocking=True（默认）阻塞等待；blocking=False 时锁被占用立即抛出 BlockingIOError，供同步巡检循环避免阻塞。
-        合同：发布沿用 success 或合入前复核时，所依据的登记历史读于本锁内，读后到请求结束前不可能再有同 PR 的新登记。"""
+    def _pr_lock(self, number: int) -> Iterator[None]:
+        """同一 PR 的登记与沿用发布串行化（跨进程、跨 head）。
+        合同：发布沿用 success 时，所依据的登记历史读于本锁内，读后到请求结束前不可能再有同 PR 的新登记。"""
         folder = self.state_root / "pr-locks"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(folder / f"p{number}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB))
+            fcntl.flock(fd, fcntl.LOCK_EX)
             yield
         finally:
             os.close(fd)
-
-    _pr_lock = pr_lock
-
-    @contextmanager
-    def head_status_lock(self, repository_id: int, head_sha: str) -> Iterator[HeadOwnership]:
-        """与 StatusPublisher.publish 共用同一按 (repository_id, head_sha) 划分的非阻塞状态锁。
-        合入前复核与 github.merge() 持有本锁，防止同 head 的其他 PR 在复核后、合入前覆写远端 commit status。"""
-        with head_status(self.state_root / "status-locks", repository_id, head_sha) as ownership:
-            yield ownership
 
     def head_status_owner(self, repository_id: int, head_sha: str) -> dict | None:
         """只读查看该 (repository_id, head_sha) 当前持久化的状态归属（publisher.json）；不创建目录。"""
@@ -1339,7 +1332,9 @@ def latest_registered(runs: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
     return max(runs, key=lambda row: int(row["target"].get("registered_at_ns", 0)), default=None)
 
 
-def _load_identity_values(config: Path) -> dict[str, Any]:
+def load_identity(config: Path, private_key: Path) -> AppIdentity:
+    """发布状态所用的 App 身份。config 是仓库外的非秘密 JSON，字段恰为 DEFAULT_IDENTITY 的四个；
+    config 不存在时用 DEFAULT_IDENTITY；存在（含悬空符号链接）但读不了或不合格就拒绝，不回退缺省。"""
     if not config.is_absolute():
         raise IdentityError("App 身份配置必须通过绝对文件路径明确指定")
     values: Any = DEFAULT_IDENTITY
@@ -1353,20 +1348,8 @@ def _load_identity_values(config: Path) -> dict[str, Any]:
             raise IdentityError("无法读取 App 身份配置") from None
         if not isinstance(values, dict) or set(values) != set(DEFAULT_IDENTITY):
             raise IdentityError("App 身份配置字段必须恰为 " + ", ".join(sorted(DEFAULT_IDENTITY)))
-        if type(values["app_slug"]) is not str or not values["app_slug"].strip():
+        if type(values["app_slug"]) is not str:
             raise IdentityError("App slug 格式不正确")
-    return values
-
-
-def review_bot(config: Path = IDENTITY_CONFIG) -> str:
-    """返回当前配置的正式审查发布者 bot 账号（`<app_slug>[bot]`）；配置存在但损坏时直接拒绝，不回退缺省。"""
-    return f"{_load_identity_values(config)['app_slug']}[bot]"
-
-
-def load_identity(config: Path, private_key: Path) -> AppIdentity:
-    """发布状态所用的 App 身份。config 是仓库外的非秘密 JSON，字段恰为 DEFAULT_IDENTITY 的四个；
-    config 不存在时用 DEFAULT_IDENTITY；存在（含悬空符号链接）但读不了或不合格就拒绝，不回退缺省。"""
-    values = _load_identity_values(config)
     return AppIdentity(values["app_id"], values["installation_id"], REPOSITORY_ID, REPOSITORY,
                        values["app_slug"], private_key, values["installation_permissions"])
 

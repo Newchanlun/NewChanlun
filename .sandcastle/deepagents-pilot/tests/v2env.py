@@ -72,19 +72,12 @@ class V2Env(Env):
     def executor(self, unit: WorkUnit, **kw) -> TicketExecutor:
         kw.setdefault("approvals", self.approvals)
         kw.setdefault("status_locks", self.tmp / "status-locks")
-        kw.setdefault("review_identity_config", self.tmp / "absent-review-identity.json")
         return TicketExecutor(unit, self.gateway(), claims=ClaimStore(self.claims_root, lock_timeout=10),
                               workers_log=self.workers_log, **kw)
 
     def run(self, unit: WorkUnit, state_root: Path | None = None, **kw) -> PilotRun:
         crash = kw.pop("crash", None)
-        review_identity_config = kw.pop("review_identity_config", None)
-        ex_kw = {}
-        if crash:
-            ex_kw["crash"] = crash
-        if review_identity_config is not None:
-            ex_kw["review_identity_config"] = review_identity_config
-        executor = self.executor(unit, **ex_kw)
+        executor = self.executor(unit, **({"crash": crash} if crash else {}))
         return open_v2_run(state_root or self.home, unit, V2_TASK, executor, MODELS, launcher=FAKE,
                            source_repo=self.source, **kw)
 

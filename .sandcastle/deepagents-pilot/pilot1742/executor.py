@@ -16,7 +16,6 @@ from typing import Any
 
 from approval_signing.protocol import CommitTarget, Scope, spec_target
 
-from . import external_review
 from .approval import (
     ApprovalDesk,
     Approved,
@@ -68,7 +67,7 @@ from .domain import (
     parse_key_name,
     parse_sha,
 )
-from .external_review import STATUS_LOCKS, head_status, latest_status, review_bot
+from .external_review import STATUS_LOCKS, head_status, latest_status
 from .github_app import (
     WRITE_PERMISSIONS,
     AppIdentity,
@@ -207,8 +206,7 @@ class TicketExecutor:
 
     def __init__(self, unit: WorkUnit, gateway: RepoGateway, *, claims: ClaimStore, workers_log: Path = WORKERS_LOG,
                  approvals: SignedApprovals | None = None, crash: Callable[[str], None] = _no_crash,
-                 cutover: CutoverStore | None = None, status_locks: Path = STATUS_LOCKS,
-                 review_identity_config: Path | None = None):
+                 cutover: CutoverStore | None = None, status_locks: Path = STATUS_LOCKS):
         self.unit = unit
         self.gateway = gateway
         self.claims = claims
@@ -217,7 +215,6 @@ class TicketExecutor:
         self.crash = crash
         self.cutover = cutover or CutoverStore()
         self.status_locks = status_locks
-        self.review_identity_config = review_identity_config
 
     def _marker(self, kind: str, run_id: str, generation: int, head: str) -> str:
         return marker(kind, ticket=self.unit.ticket, run_id=run_id, generation=generation, head=head)
@@ -567,26 +564,30 @@ class TicketExecutor:
 
     def _publish_status(self, journal: Journal, head: Sha, description: str) -> None:
         effect = f"status-{head}"
-        review_creator = review_bot(self.review_identity_config or external_review.IDENTITY_CONFIG)
         with head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
             owner = ownership.owner()
-            formal = latest_status(self.gateway, head, creator=review_creator)
-            if formal is not None and formal.get("state") != "success":
-                raise Stale(f"status_latest:{formal.get('state')}")
-            if formal is not None and journal.done(effect):
-                # 已有更新的 v3 正式审查（由已配置的审查 App 发出）为 success 且本 run 已完成交付：
-                # 旧上下文 deepagents/review 若仅留有历史审查 App 或旧审查 run 的非 success，不得把已成功的交付误判为 stale。
-                own_latest = self._own_delivery_latest(head)
-                if own_latest is None or own_latest.get("state") == "success":
+            if owner is not None and owner["run_id"] != self.unit.run_id:
+                owner_bot = owner.get("bot")
+                formal = (latest_status(self.gateway, head, creator=owner_bot)
+                          if isinstance(owner_bot, str) and owner_bot else None)
+                if formal is not None and formal.get("state") != "success":
+                    raise Stale(f"status_latest:{formal.get('state')}")
+                if formal is not None and journal.done(effect):
+                    # 已有更新的 v3 正式审查（由接管本 head 锁的审查发布者发出）为 success 且本 run 已完成交付：
+                    # 旧上下文 deepagents/review 若仅留有历史审查非 success，不得把已成功的交付误判为 stale。
+                    own_latest = self._own_delivery_latest(head)
+                    if own_latest is None or own_latest.get("state") == "success":
+                        return
+                    raise Stale(f"status_latest:{own_latest.get('state')}")
+                latest = latest_status(self.gateway, head, context=STATUS_CONTEXT)
+                if latest is not None and latest.get("state") != "success":
+                    raise Stale(f"status_latest:{latest.get('state')}")
+                if formal is None and latest is not None and journal.done(effect):
                     return
-                raise Stale(f"status_latest:{own_latest.get('state')}")
+                raise Stale(f"status_owner:{owner['run_id']}")
             latest = latest_status(self.gateway, head, context=STATUS_CONTEXT)
             if latest is not None and latest.get("state") != "success":
                 raise Stale(f"status_latest:{latest.get('state')}")
-            if owner is not None and owner["run_id"] != self.unit.run_id:
-                if latest is not None and journal.done(effect):
-                    return
-                raise Stale(f"status_owner:{owner['run_id']}")
             if latest is not None and self._own_success(latest, head, description) is None:
                 raise Stale("status_latest:foreign_success")
             if owner is None:

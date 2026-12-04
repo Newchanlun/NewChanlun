@@ -210,34 +210,16 @@ def test_delivered_executor_replay_still_stale_when_legacy_review_error_has_no_v
     assert posts(v2, rf".*/statuses/{head}") == sent
 
 
-def _write_review_identity(tmp_path):
-    import json
-    cfg = tmp_path / "review-app-identity.json"
-    cfg.write_text(json.dumps({
-        "app_id": 5664795,
-        "installation_id": 179776757,
-        "app_slug": "newchanlun-review-gate",
-        "installation_permissions": {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"},
-    }), encoding="utf-8")
-    return cfg
-
-
-def test_formal_v3_spoofed_success_cannot_hide_review_app_failure_or_legacy_error(v2, tmp_path):
-    """非审查专用 App 发布的同名 deepagents/review/v3=success 既不能遮蔽审查 App 的 failure，
-    也不能用来覆盖旧上下文 deepagents/review 的历史 error。"""
-    cfg = _write_review_identity(tmp_path)
+def test_formal_v3_spoofed_success_cannot_hide_review_app_failure(v2):
+    """接管本 head 锁的正式审查发布者发布 deepagents/review/v3=failure 后，
+    任意其他身份写入同名 success 必须被忽略，重放仍报 stale。"""
     unit = v2.register()
-    run = v2.run(unit, review_identity_config=cfg)
+    run = v2.run(unit)
     head = v2.to_pass(run)
     assert run.publish_candidate()["ok"]
-    # 审查专用 App 发布 v3 failure，之后任意其他身份写入同名 v3 success。
-    v2.github.statuses.setdefault(head, []).insert(0, {
-        "id": 999101,
-        "context": "deepagents/review/v3",
-        "state": "failure",
-        "description": "run=real-v3 b=old h=old failure",
-        "creator": {"login": "newchanlun-review-gate[bot]", "type": "Bot"},
-    })
+    review = external(v2, 1)
+    review.publish("pending")
+    review.publish("failure")
     v2.github.statuses[head].insert(0, {
         "id": 999102,
         "context": "deepagents/review/v3",
@@ -248,12 +230,16 @@ def test_formal_v3_spoofed_success_cannot_hide_review_app_failure_or_legacy_erro
     assert run.publish_candidate().get("decision") == "stale"
 
 
-def test_formal_v3_spoofed_failure_ignored_when_review_app_published_success(v2, tmp_path):
-    """审查专用 App 已在 deepagents/review/v3 发布 success 时，其他身份伪造的同名 failure 必须被忽略，
-    已完成交付的重放仍返回 ok。"""
-    cfg = _write_review_identity(tmp_path)
+def test_formal_v3_spoofed_failure_ignored_and_broken_identity_config_does_not_affect_executor(v2, tmp_path, monkeypatch):
+    """1. 损坏的 IDENTITY_CONFIG 不影响执行器交付（EXTERNAL-REVIEW.md：执行器不读该文件）。
+    2. 正式审查发布者已在 deepagents/review/v3 发布 success 时，其他身份伪造的同名 failure 被忽略，
+       且旧上下文 deepagents/review 的历史 error 不把已完成交付误判为 stale。"""
+    broken = tmp_path / "broken-app-identity.json"
+    broken.write_text("{not-json", encoding="utf-8")
+    monkeypatch.setattr(external_review, "IDENTITY_CONFIG", broken)
+
     unit = v2.register()
-    run = v2.run(unit, review_identity_config=cfg)
+    run = v2.run(unit)
     head = v2.to_pass(run)
     assert run.publish_candidate()["ok"]
     v2.github.statuses.setdefault(head, []).insert(0, {
@@ -263,13 +249,9 @@ def test_formal_v3_spoofed_failure_ignored_when_review_app_published_success(v2,
         "description": "run=legacy-v2 b=old h=old error",
         "creator": {"login": "newchanlun-review-gate[bot]", "type": "Bot"},
     })
-    v2.github.statuses[head].insert(0, {
-        "id": 999202,
-        "context": "deepagents/review/v3",
-        "state": "success",
-        "description": "run=real-v3 b=old h=old success",
-        "creator": {"login": "newchanlun-review-gate[bot]", "type": "Bot"},
-    })
+    review = external(v2, 1)
+    review.publish("pending")
+    review.publish("success")
     v2.github.statuses[head].insert(0, {
         "id": 999203,
         "context": "deepagents/review/v3",
@@ -282,12 +264,11 @@ def test_formal_v3_spoofed_failure_ignored_when_review_app_published_success(v2,
     assert posts(v2, rf".*/statuses/{head}") == sent
 
 
-def test_formal_v3_spoofed_success_alone_cannot_override_legacy_review_error(v2, tmp_path):
-    """仅有旧上下文 deepagents/review=error，加上非审查 App 伪造的 deepagents/review/v3=success，
+def test_formal_v3_spoofed_success_without_review_owner_cannot_override_legacy_error(v2):
+    """没有正式审查接管 head 锁时，其他身份伪造的 deepagents/review/v3=success 无法覆盖旧上下文 error，
     重放仍须报告 stale。"""
-    cfg = _write_review_identity(tmp_path)
     unit = v2.register()
-    run = v2.run(unit, review_identity_config=cfg)
+    run = v2.run(unit)
     head = v2.to_pass(run)
     assert run.publish_candidate()["ok"]
     v2.github.statuses.setdefault(head, []).insert(0, {
