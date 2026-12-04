@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { CodexTranscript, outputProtocol, workerOutputSchema, workerOutputInstruction, PROMPT_JSON_MODELS, PROVIDER_DEFINITION, snapshotCheckout } from "./codex-child.ts";
+import { assertRoute, CodexTranscript, outputProtocol, workerOutputSchema, workerOutputInstruction, PROMPT_JSON_MODELS, PROVIDER_DEFINITION, snapshotCheckout } from "./codex-child.ts";
 import { assertContainerIsolationContract, hardenProvider } from "./docker-isolation.mts";
 
 const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
@@ -37,6 +37,8 @@ process.once("SIGTERM", () => {
   })();
 });
 try {
+  if (typeof request.model !== "string" || !request.model.trim()) throw new Error("Boat 请求缺少有效模型");
+  assertRoute(request.model);
   const protocol = outputProtocol(request.output_protocol);
   if (request.output_protocol !== undefined) record.output_protocol = protocol;
   if (!/^sha256:[a-f0-9]{64}$/.test(request.image)) throw new Error("Docker image identity invalid");

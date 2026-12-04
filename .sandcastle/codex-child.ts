@@ -1,5 +1,5 @@
 // #1456：原生 Codex 子代理管理一个外部 Sandcastle/Codex 工蜂；一次运行，不取票、不合入。
-import { useScheduler } from "./scheduler-config.mts";
+import { EXTERNAL_REVIEW_ONLY_MODELS, useScheduler } from "./scheduler-config.mts";
 import type { AgentProvider, NoSandboxHandle } from "@ai-hero/sandcastle";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
@@ -17,13 +17,30 @@ const scheduler = useScheduler("codex-child", ["childEffort", "opusModel", "chil
 
 /** 与主控同型，经本机 CLIProxyLocal 的 OAuth 订阅路由；不带中转前缀（#1617）。缺省调用者使用它。 */
 export const MODEL = MAIN_MODEL;
-/** deepagents/review 的两位审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
+/** deepagents/review 的正式审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
  *  单列出来，主模型被 SANDCASTLE_MAIN_MODEL 换成别的值时审查员仍能派发。 */
-export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["kimi-k3.1-pro", "claude-opus-5-5"];
-const PILOT_ALLOWED_MODELS = ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5"] as const;
-/** #1742：调用者可显式选的模型；缺省仍是 MODEL。GPT 作者配 Opus 独审需要两个家族同走本入口。 */
+export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["gemini-4-neon-xhigh"];
+/** 仅在正式独审入口配置了专属基础指令的模型，不向通用工蜂入口开放（唯一来源见 scheduler-config.mts）。 */
+export { EXTERNAL_REVIEW_ONLY_MODELS };
+const PILOT_ALLOWED_MODELS = [
+  "gpt-6.1-sol",
+  "gpt-6-astra",
+  "gpt-6.2-sol",
+  "gpt-6.2-astra",
+  "claude-fable-5-2",
+  "claude-sonnet-5-5",
+] as const;
+/** #1742：通用工蜂可显式选的模型；缺省仍是 MODEL。保留历史显式模型，仅限独审的模型不进本表。 */
 export const ALLOWED_MODELS: readonly string[] = [
-  ...new Set([MODEL, scheduler.opusModel, ...EXTERNAL_REVIEW_MODELS, ...PILOT_ALLOWED_MODELS]),
+  ...new Set([
+    MODEL,
+    scheduler.opusModel,
+    "kimi-k3.1-pro",
+    "claude-opus-5-5",
+    ...EXTERNAL_REVIEW_MODELS,
+    ...PILOT_ALLOWED_MODELS,
+    "grok-4.7",
+  ].filter((model) => !EXTERNAL_REVIEW_ONLY_MODELS.has(model))),
 ];
 export type ChildModel = string;
 export const EFFORT = scheduler.childEffort;
@@ -153,7 +170,7 @@ export const DEEPAGENTS_OUTPUT_SCHEMA = {
 } as const;
 
 /** #1968：精确模型使用提示词 JSON，不传 --output-schema；结果仍由 CodexTranscript 严格消费。 */
-export const PROMPT_JSON_MODELS: ReadonlySet<string> = new Set(["kimi-k3.1-pro"]);
+export const PROMPT_JSON_MODELS: ReadonlySet<string> = new Set(["kimi-k3.1-pro", "grok-4.7"]);
 
 export function workerOutputInstruction(protocol: OutputProtocol = "legacy"): string {
   return "\n最终消息只输出一个 JSON 对象，不加 Markdown 代码围栏、不加其它文字。"
@@ -244,16 +261,25 @@ export function preflightCheckout(options: ChildOptions): CheckoutSnapshot {
 }
 
 /** 失败即停：模型不得带中转前缀，provider 只能是本机 CLIProxy。 */
-export function assertRoute(model: string = MODEL, provider: string = MODEL_PROVIDER): void {
+export function assertRoute(model: string = MODEL, provider: string = MODEL_PROVIDER,
+  options?: { externalReview?: boolean }): void {
   if (model.includes("/")) throw new Error("模型名不得含 /：禁止 mf/、yd/ 等中转前缀，只接受 CLIProxy 的 OAuth 直连模型名");
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(model)) throw new Error("模型名格式无效");
   if (provider !== "cliproxy-local") throw new Error("model_provider 只能是 cliproxy-local");
-  if (!(ALLOWED_MODELS as readonly string[]).includes(model)) throw new Error(`模型只能是 ${ALLOWED_MODELS.join("、")}`);
+  const allowed = options?.externalReview
+    ? [...new Set([...ALLOWED_MODELS, ...EXTERNAL_REVIEW_MODELS, ...EXTERNAL_REVIEW_ONLY_MODELS])]
+    : ALLOWED_MODELS;
+  if (!allowed.includes(model)) {
+    if (!options?.externalReview && EXTERNAL_REVIEW_ONLY_MODELS.has(model)) {
+      throw new Error(`模型 ${model} 仅限正式独审入口使用`);
+    }
+    throw new Error(`模型只能是 ${allowed.join("、")}`);
+  }
 }
 
 /** --ignore-user-config 下给 Codex 的 provider 覆盖项；只含变量名，不含密钥值。 */
-export function providerOverrides(): string[] {
-  assertRoute();
+export function providerOverrides(model: string = MODEL, options?: { externalReview?: boolean }): string[] {
+  assertRoute(model, MODEL_PROVIDER, options);
   const toml = (value: string | boolean) => typeof value === "boolean" ? String(value) : JSON.stringify(value);
   return [
     `model_provider=${toml(MODEL_PROVIDER)}`,
@@ -296,10 +322,12 @@ export function providerEnvironment(env: Record<string, string>, lookup: KeyLook
 }
 
 /** SDK 0.12 的 codex() 忽略 dangerouslySkipPermissions=false；在调用边界做精确、失败即停的适配。 */
-export async function boundedCodex(mode: ChildMode, schemaPath: string, env = workerEnvironment(), model: ChildModel = MODEL): Promise<AgentProvider> {
+export async function boundedCodex(mode: ChildMode, schemaPath: string, env = workerEnvironment(),
+  model: ChildModel = MODEL, protocol: OutputProtocol = "legacy") {
   // 根 package 为 CommonJS、Sandcastle 只导出 ESM；显式动态导入，不改变全仓模块制。
   assertRoute(model);
-  const overrides = providerOverrides();
+  const promptJson = PROMPT_JSON_MODELS.has(model);
+  const overrides = providerOverrides(model);
   const { codex } = await import("@ai-hero/sandcastle");
   const provider = codex(model, {
     effort: EFFORT,
@@ -309,17 +337,18 @@ export async function boundedCodex(mode: ChildMode, schemaPath: string, env = wo
     ...provider,
     buildPrintCommand(options) {
       if (options.resumeSession || options.forkSession) throw new Error("一次性工蜂入口不允许隐式 resume/fork");
-      const built = provider.buildPrintCommand({ ...options, dangerouslySkipPermissions: false });
+      const prompt = options.prompt + (promptJson ? workerOutputInstruction(protocol) : "");
+      const built = provider.buildPrintCommand({ ...options, prompt, dangerouslySkipPermissions: false });
       const bypass = " --dangerously-bypass-approvals-and-sandbox";
       if (!built.command.startsWith("codex exec --json ") || built.command.split(bypass).length !== 2
-        || !built.command.includes(` -m ${shellQuote(model)}`) || built.stdin !== options.prompt) {
+        || !built.command.includes(` -m ${shellQuote(model)}`) || built.stdin !== prompt) {
         throw new Error("Sandcastle codex() 命令契约已变，拒绝猜测权限替换");
       }
       const sandbox = mode === "review" ? "read-only" : "workspace-write";
       const command = built.command
         .replace("codex exec", "codex -a never exec")
         .replace(bypass, ` --sandbox ${sandbox} --ignore-user-config --color never`)
-        + ` --output-schema ${shellQuote(schemaPath)}`
+        + (promptJson ? "" : ` --output-schema ${shellQuote(schemaPath)}`)
         + ` -c 'sandbox_workspace_write.network_access=false' -c 'web_search="disabled"'`
         + ` -c 'shell_environment_policy.inherit="core"'`
         // --ignore-user-config 不读用户的 apps=false，而 codex 默认开启 Apps 与 plugins，会把无关工具 schema 带进每次请求（#1764）。
@@ -330,7 +359,7 @@ export async function boundedCodex(mode: ChildMode, schemaPath: string, env = wo
       if (/(^|[\s'"])(mf|yd)\//.test(command)) throw new Error("命令出现中转前缀，拒绝运行");
       return { command, stdin: built.stdin };
     },
-  };
+  } satisfies AgentProvider;
 }
 
 /** 模型偶尔把最终 JSON 整段包进一个 ```json 围栏（#1912 run 75aad755）。只剥这一种整段包裹；
@@ -659,19 +688,17 @@ export async function runCodexChild(
     locked = true;
     record.checkout_before = preflightCheckout(options);
     const prompt = runPrompt(options, readPrompt(options.promptFile));
-    record.prompt_sha256 = createHash("sha256").update(prompt).digest("hex");
-    writeFileSync(join(outputDir, "prompt.md"), prompt, { flag: "wx", mode: 0o600 });
     const schemaPath = join(outputDir, "output.schema.json");
     writeFileSync(schemaPath, JSON.stringify(workerOutputSchema(options.outputProtocol)), { flag: "wx", mode: 0o600 });
-    // 密钥缺失在任何进程启动前失败；env 只交给子进程，不进入 record。
-    // 覆盖白名单透传的宿主 CODEX_HOME，确保进程与 sessionStorage 使用同一隔离 home。
-    const env = providerEnvironment({
-      ...workerEnvironment(control.env ?? process.env),
-      CODEX_HOME: codexHome,
-    }, control.keyLookup);
-    provider = await boundedCodex(options.mode, schemaPath, env, record.model);
-    transcript = new CodexTranscript(provider, options.outputProtocol);
-    const command = provider.buildPrintCommand({ prompt, dangerouslySkipPermissions: false });
+    // 进程与 sessionStorage 使用同一隔离 home；密钥只交给子进程，不进入 record。
+    const workerEnv = { ...workerEnvironment(control.env ?? process.env), CODEX_HOME: codexHome };
+    const worker = await boundedCodex(options.mode, schemaPath, workerEnv, record.model, options.outputProtocol);
+    provider = worker;
+    transcript = new CodexTranscript(worker, options.outputProtocol);
+    const command = worker.buildPrintCommand({ prompt, dangerouslySkipPermissions: false });
+    record.prompt_sha256 = createHash("sha256").update(command.stdin).digest("hex");
+    writeFileSync(join(outputDir, "prompt.md"), command.stdin, { flag: "wx", mode: 0o600 });
+    const env = providerEnvironment(workerEnv, control.keyLookup);
     // 最后一次预检紧邻 spawn；不以最初快照代替当前状态。
     preflightCheckout(options);
     handle = await supervisedNoSandbox(checkout, {

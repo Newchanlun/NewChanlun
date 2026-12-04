@@ -9,7 +9,7 @@ import {
   ALLOWED_MODELS, assertRoute, boundedCodex, CodexTranscript, EXTERNAL_REVIEW_MODELS, unwrapJsonFence, MODEL, MODEL_PROVIDER,
   preflightCheckout, providerEnvironment,
   providerOverrides, PROVIDER_KEY_ENV, runCodexChild, snapshotCheckout, workerEnvironment,
-  DEEPAGENTS_OUTPUT_PROTOCOL, outputProtocol, workerOutputSchema, type OutputProtocol,
+  DEEPAGENTS_OUTPUT_PROTOCOL, PROMPT_JSON_MODELS, outputProtocol, workerOutputInstruction, workerOutputSchema, type OutputProtocol,
   type ChildOptions,
 } from "./codex-child.ts";
 import { gitEnvironment } from "./git-environment.ts";
@@ -80,6 +80,7 @@ test("SDK bypass 被精确收紧，prompt 不进入 argv，模型、推理档与
     assert.ok(command.command.startsWith("codex -a never exec --json --sandbox "));
     assert.ok(command.command.includes(mode === "review" ? "--sandbox read-only" : "--sandbox workspace-write"));
     assert.ok(command.command.includes("--ignore-user-config"));
+    assert.match(command.command, /(?:^|\s)--output-schema\s/);
     assert.ok(command.command.includes(" -m 'gpt-6.1-sol'"));
     assert.ok(command.command.includes('model_reasoning_effort="xhigh"'));
     assert.ok(command.command.includes("network_access=false"));
@@ -102,6 +103,19 @@ test("SDK bypass 被精确收紧，prompt 不进入 argv，模型、推理档与
   }
 });
 
+test("宿主提示词 JSON 模型不传 --output-schema，约束只追加到 stdin", async () => {
+  const prompt = "审查候选修改";
+  assert.deepEqual([...PROMPT_JSON_MODELS], ["kimi-k3.1-pro", "grok-4.7"]);
+  for (const model of ["grok-4.7", "kimi-k3.1-pro"]) {
+    const provider = await boundedCodex("review", "/tmp/schema.json", undefined, model);
+    const { command, stdin } = provider.buildPrintCommand({ prompt, dangerouslySkipPermissions: false });
+    assert.ok(command.includes(` -m '${model}'`));
+    assert.doesNotMatch(command, /(?:^|\s)--output-schema(?:\s|$)/);
+    assert.equal(stdin, prompt + workerOutputInstruction());
+    assert.ok(!command.includes(prompt));
+  }
+});
+
 test("认证沿用目录，环境只留白名单与 CLIProxy 密钥变量，不转发其他密钥或自动续跑配置", () => {
   const env = workerEnvironment({ PATH: "/bin", HOME: "/home/u", CODEX_HOME: "/auth-location", GH_TOKEN: "fixture", OPENAI_API_KEY: "fixture", CODEX_THREAD_ID: "another", BASH_ENV: "/unsafe", CLIPROXY_LOCAL_KEY: fixtureKey });
   assert.deepEqual(env, { PATH: "/bin", HOME: "/home/u", CODEX_HOME: "/auth-location", CLIPROXY_LOCAL_KEY: fixtureKey, NO_COLOR: "1" });
@@ -120,34 +134,48 @@ test("路由门：模型不得带 mf/、yd/ 等中转前缀，provider 只能是
   assert.ok(providerOverrides().every((item) => !item.includes(fixtureKey)));
 });
 
-test("#2334 现役模型可显式派发，不重复且不改变固定独审名单", () => {
-  for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5"]) {
+test("#2334 现役模型可显式派发，不重复且不改变固定独审名单", async () => {
+  for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5", "grok-4.7"]) {
     assert.ok(ALLOWED_MODELS.includes(model), model);
     assert.doesNotThrow(() => assertRoute(model));
   }
+  assert.ok(!ALLOWED_MODELS.includes("gemini-4-neon-xhigh"));
+  assert.throws(() => assertRoute("gemini-4-neon-xhigh"), /仅限正式独审入口使用/);
+  await assert.rejects(() => boundedCodex("review", "/tmp/schema.json", undefined, "gemini-4-neon-xhigh"), /仅限正式独审入口使用/);
+  assert.doesNotThrow(() => assertRoute("gemini-4-neon-xhigh", undefined, { externalReview: true }));
   assert.equal(ALLOWED_MODELS.length, new Set(ALLOWED_MODELS).size);
-  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["kimi-k3.1-pro", "claude-opus-5-5"]);
+  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["gemini-4-neon-xhigh"]);
 });
 
-test("deepagents/review 审查员与控制器 MODELS 相同、两家族不同，且无论主模型是否被覆盖都能派发", () => {
+test("deepagents/review 审查员与控制器 MODELS 相同，且无论主模型是否被覆盖都能派发", () => {
   const source = readFileSync(join(__dirname, "deepagents-pilot/pilot1742/external_review.py"), "utf8");
-  const declared = /^MODELS = \(([^)]*)\)$/m.exec(source)?.[1].split(",").map((item) => item.trim().replace(/^"|"$/g, ""));
+  const declared = /^MODELS = \(([^)]*)\)$/m.exec(source)?.[1].split(",").map((item) => item.trim().replace(/^"|"$/g, "")).filter(Boolean);
   assert.deepEqual(declared, [...EXTERNAL_REVIEW_MODELS]);
-  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["kimi-k3.1-pro", "claude-opus-5-5"]);
+  assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["gemini-4-neon-xhigh"]);
   assert.ok(ALLOWED_MODELS.includes(MODEL) && ALLOWED_MODELS.length === new Set(ALLOWED_MODELS).size);
   const code = `
     import assert from "node:assert/strict";
     import {assertRoute, MODEL} from "./.sandcastle/codex-child.ts";
-    import {codexWorker} from "./.sandcastle/codex-route.mts";
+    import {codexWorker, externalReviewCodexWorker} from "./.sandcastle/codex-route.mts";
     import {modelFamily} from "./.sandcastle/docker-acceptance.mts";
+    import {claudeArgs} from "./.sandcastle/decision-claimer.mts";
     assert.deepEqual(["kimi-k3.1-pro", "claude-opus-5-5"].map(modelFamily), ["moonshot", "anthropic"]);
-    for (const model of ["kimi-k3.1-pro", "claude-opus-5-5", MODEL]) {
-      assert.doesNotThrow(() => assertRoute(model));
-      const built = codexWorker({docker: true, model}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
+    assert.deepEqual(["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh"].map(modelFamily), ["openai", "openai", "google"]);
+    assert.throws(() => codexWorker({model: "gemini-4-neon-xhigh"}), /仅限正式独审入口使用/);
+    assert.throws(() => codexWorker({docker: true, model: "gemini-4-neon-xhigh"}), /仅限正式独审入口使用/);
+    assert.throws(() => externalReviewCodexWorker({model: "gemini-4-neon-xhigh"}), /专属基础指令文件/);
+    assert.throws(() => externalReviewCodexWorker({model: "gpt-6.2-sol", baseInstructionsFile: "/tmp/external-review-instructions.md"}), /不得携带 baseInstructionsFile/);
+    assert.throws(() => claudeArgs({model: "gemini-4-neon-xhigh", prompt: "x", cwd: "."}), /仅限正式独审入口使用/);
+    for (const model of [...new Set(["kimi-k3.1-pro", "claude-opus-5-5", "gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", MODEL])]) {
+      assert.doesNotThrow(() => assertRoute(model, undefined, {externalReview: true}));
+      const baseInstructionsFile = model === "gemini-4-neon-xhigh" ? "/tmp/external-review-instructions.md" : undefined;
+      const built = externalReviewCodexWorker({model, baseInstructionsFile}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
       assert.ok(built.command.includes(" -m '" + model + "'") && built.command.includes('model_provider="cliproxy-local"'));
+      assert.ok(built.command.includes("host.docker.internal:8318/v1") && !built.command.includes("workspace-write"));
+      assert.equal(built.command.includes('model_instructions_file="/tmp/external-review-instructions.md"'), model === "gemini-4-neon-xhigh");
     }
-    for (const model of ["mf/kimi-k3.1-pro", "yd/kimi-k3.1-pro", "moonshot/kimi-k3.1-pro"]) assert.throws(() => assertRoute(model), /中转前缀/);
-    for (const provider of ["openai", "kimi", "moonshot"]) assert.throws(() => assertRoute("kimi-k3.1-pro", provider), /cliproxy-local/);
+    for (const model of ["mf/gpt-6.2-sol", "yd/gemini-4-neon-xhigh", "ag/gemini-4-neon-xhigh"]) assert.throws(() => assertRoute(model, undefined, {externalReview: true}), /中转前缀/);
+    for (const provider of ["openai", "kimi", "google"]) assert.throws(() => assertRoute("gpt-6.2-sol", provider), /cliproxy-local/);
     assert.throws(() => assertRoute("kimi-k3.1-pro-highspeed"), /模型只能是/);
     console.log(MODEL);
   `;
@@ -159,6 +187,38 @@ test("deepagents/review 审查员与控制器 MODELS 相同、两家族不同，
       { cwd: join(__dirname, ".."), encoding: "utf8", env });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), main ?? "gpt-6.1-sol");
+  }
+  const rejectedEnv: NodeJS.ProcessEnv = { ...process.env, SANDCASTLE_MAIN_MODEL: "gemini-4-neon-xhigh" };
+  const rejected = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e",
+    `import "./.sandcastle/decision-claimer.mts";`], { cwd: join(__dirname, ".."), encoding: "utf8", env: rejectedEnv });
+  assert.notEqual(rejected.status, 0, "SANDCASTLE_MAIN_MODEL=gemini-4-neon-xhigh 必须在配置边界被拒绝");
+  assert.match(rejected.stderr, /SANDCASTLE_MAIN_MODEL|mainModel/);
+});
+
+test("Python domain.py 冻结的角色模型集与 codex-child/boat-worker 白名单一致，仅限独审模型仍被拒绝", () => {
+  const pilotDir = join(__dirname, "deepagents-pilot/pilot1742");
+  const raw = execFileSync("python3", ["-c",
+    "import importlib.util, json, pathlib, sys; "
+    + "spec = importlib.util.spec_from_file_location('domain', pathlib.Path(sys.argv[1]) / 'domain.py'); "
+    + "mod = importlib.util.module_from_spec(spec); sys.modules['domain'] = mod; spec.loader.exec_module(mod); "
+    + "print(json.dumps({'roles': sorted(mod.ROLE_MODELS), 'only': sorted(mod.EXTERNAL_REVIEW_ONLY_MODELS)}))",
+    pilotDir], { encoding: "utf8" });
+  const { roles, only } = JSON.parse(raw) as { roles: string[]; only: string[] };
+  assert.ok(roles.includes("gpt-6-astra") && roles.includes("gpt-6.1-sol"));
+  assert.ok(only.includes("gemini-4-neon-xhigh"));
+  const check = `
+    import assert from "node:assert/strict";
+    import {assertRoute} from "./.sandcastle/codex-child.ts";
+    for (const m of ${JSON.stringify(roles)}) assert.doesNotThrow(() => assertRoute(m));
+    for (const m of ${JSON.stringify(only)}) assert.throws(() => assertRoute(m), /仅限正式独审入口使用/);
+  `;
+  for (const main of [undefined, "kimi-k3.1-pro"]) {
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    delete env.SANDCASTLE_MAIN_MODEL;
+    if (main) env.SANDCASTLE_MAIN_MODEL = main;
+    const proc = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", check],
+      { cwd: join(__dirname, ".."), encoding: "utf8", env });
+    assert.equal(proc.status, 0, proc.stderr);
   }
 });
 
@@ -762,12 +822,16 @@ test("Deep Agents 独立六键协议不放宽默认四键协议", async () => {
   assert.throws(() => outputProtocol("unknown"), /未知/);
 });
 
-test("显式 Deep Agents 协议固定到 schema 与最终回执", async () => {
+test("Grok 的 Deep Agents 协议固定到实际 stdin、schema 与最终回执", async () => {
   const f = fixture();
   const output = { ...goodResult, confidence: "medium", caveats: ["不能核实生产"] };
   try {
     f.fake(`session(); complete(${JSON.stringify(output)});`);
-    const result = await runCodexChild({ ...f.options, outputProtocol: DEEPAGENTS_OUTPUT_PROTOCOL }, { env: f.env });
+    const result = await runCodexChild({ ...f.options, model: "grok-4.7", outputProtocol: DEEPAGENTS_OUTPUT_PROTOCOL }, { env: f.env });
+    const sent = readFileSync(join(f.dir, "received-prompt.md"), "utf8");
+    assert.ok(sent.endsWith(workerOutputInstruction(DEEPAGENTS_OUTPUT_PROTOCOL)));
+    assert.equal(readFileSync(join(f.options.outputDir, "prompt.md"), "utf8"), sent);
+    assert.equal(result.prompt_sha256, createHash("sha256").update(sent).digest("hex"));
     assert.equal(result.status, "completed", result.failure_reason ?? "");
     assert.equal(result.output_protocol, DEEPAGENTS_OUTPUT_PROTOCOL);
     assert.deepEqual(result.result, output);

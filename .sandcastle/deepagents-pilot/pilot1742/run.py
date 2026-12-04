@@ -34,6 +34,7 @@ from .domain import (
     LEGACY_CAVEAT,
     MODEL_FAMILY,
     ROLE_MODE,
+    ROLE_MODELS,
     TICKET,
     TRAILER_KEY,
     V2_TRAILER_KEY,
@@ -193,7 +194,8 @@ def plan_roles(text: str) -> RolePlan:
     author, reviewer, brain = (parse_model(rows[name][0])
                                for name in ("feature, refactoring", "judgment and prose", "hardest tasks"))
     runners = [parse_model(m) for m in rows["architect runners"][:2]]
-    judges = [m for m in rows["arena cross-judge pool"] if MODEL_FAMILY.get(m) not in (None, MODEL_FAMILY[brain])]
+    judges = [m for m in rows["arena cross-judge pool"]
+              if m in ROLE_MODELS and MODEL_FAMILY.get(m) not in (None, MODEL_FAMILY[brain])]
     if MODEL_FAMILY[author] == MODEL_FAMILY[reviewer]:
         raise ValueError("pstack-models 的作者与独审是同一家族，不能构成异家族独审")
     if len(runners) < 2 or MODEL_FAMILY[runners[0]] == MODEL_FAMILY[runners[1]]:

@@ -28,6 +28,7 @@ def parse_run_id(raw: str) -> RunId:
 ModelSlug = Literal[
     "gpt-6.1-sol", "gpt-6-astra", "gpt-6.2-sol", "gpt-6.2-astra",
     "claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5", "kimi-k3.1-pro",
+    "grok-4.7",
 ]
 MODEL_FAMILY: dict[str, str] = {
     "gpt-6.1-sol": "gpt",
@@ -38,12 +39,18 @@ MODEL_FAMILY: dict[str, str] = {
     "claude-fable-5-2": "claude",
     "claude-sonnet-5-5": "claude",
     "kimi-k3.1-pro": "moonshot",
+    "grok-4.7": "xai",
+    "gemini-4-neon-xhigh": "google",
 }
+EXTERNAL_REVIEW_ONLY_MODELS: frozenset[str] = frozenset({"gemini-4-neon-xhigh"})
+ROLE_MODELS: frozenset[str] = frozenset(m for m in MODEL_FAMILY if m not in EXTERNAL_REVIEW_ONLY_MODELS)
 
 
 def parse_model(raw: object) -> ModelSlug:
-    if raw not in MODEL_FAMILY:
-        raise ValueError(f"模型不在白名单 {sorted(MODEL_FAMILY)}：{raw!r}")
+    if raw in EXTERNAL_REVIEW_ONLY_MODELS:
+        raise ValueError(f"模型 {raw!r} 仅限正式独审入口使用，不可用于通用角色")
+    if raw not in ROLE_MODELS:
+        raise ValueError(f"模型不在白名单 {sorted(ROLE_MODELS)}：{raw!r}")
     return cast(ModelSlug, raw)
 
 

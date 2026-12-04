@@ -9,6 +9,8 @@ const timerSeconds = (v: unknown): v is number => positiveFinite(v) && v * 1000 
 type Effort = "low" | "medium" | "high" | "xhigh";
 const effort = (v: unknown): v is Effort => typeof v === "string" && ["low", "medium", "high", "xhigh"].includes(v);
 const modelName = (v: unknown): v is string => typeof v === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(v);
+/** 仅在正式独审入口配置了专属基础指令的模型，不得作为主控或通用工蜂模型。 */
+export const EXTERNAL_REVIEW_ONLY_MODELS: ReadonlySet<string> = new Set(["gemini-4-neon-xhigh"]);
 const fields = {
   childKillGraceMs: timerMs,
   childExitPollMs: timerMs,
@@ -23,7 +25,7 @@ const fields = {
   dockerModelProcessTimeoutMs: positive,
   frontierQueryLimit: positive,
   backlogQueryLimit: positive,
-  mainModel: modelName,
+  mainModel: (v: unknown): v is string => modelName(v) && !EXTERNAL_REVIEW_ONLY_MODELS.has(v),
   opusModel: (v: unknown): v is string => modelName(v) && v.startsWith("claude-"),
   workerEffort: effort,
   childEffort: effort,
