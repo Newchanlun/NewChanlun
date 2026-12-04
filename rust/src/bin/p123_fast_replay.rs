@@ -130,7 +130,7 @@
 //!
 //! ── M3 全量双跑协议（本里程碑只备不跑；由编排者在 v3 全量完成后执行）──
 //! A) 慢版对照（同 worktree 同码）：
-//!    `cargo run --release --bin p116_turnpoint_anchor_existence -- analysis/data_cache/btc_1m_full.json`
+//!    `cargo run --release --features research_probes --bin p116_turnpoint_anchor_existence -- analysis/data_cache/btc_1m_full.json`
 //!    （P116_MAX_BARS 不设=全量；P116_DUMP=/tmp/p116_full_dump_v3.txt；P116_CKPT 不设）。
 //!    快版：本 bin 全量（P116_DUMP=/tmp/p123_full_dump.txt；P116_CKPT 不设）。
 //!    stdout 正规化后 diff=0（白名单仅 views=）；dump 的 CERT/DIV/TERM/TURN/TURN_CLASS/FALLBACK
