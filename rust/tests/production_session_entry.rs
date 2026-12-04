@@ -20,6 +20,7 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 const SESSION: &str = "s-session-testonly-001";
@@ -58,18 +59,21 @@ fn write_json(path: &Path, value: &Value) -> PathBuf {
     path.to_path_buf()
 }
 
-struct Space(tempfile::TempDir);
+struct Space {
+    _dir: tempfile::TempDir,
+    root: PathBuf,
+}
 impl Space {
     fn new() -> Self {
-        Self(
-            tempfile::Builder::new()
-                .prefix("pse")
-                .tempdir_in("/tmp")
-                .unwrap(),
-        )
+        let dir = tempfile::Builder::new()
+            .prefix("pse")
+            .tempdir_in("/tmp")
+            .unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        Self { _dir: dir, root }
     }
     fn path(&self, name: &str) -> PathBuf {
-        self.0.path().canonicalize().unwrap().join(name)
+        self.root.join(name)
     }
     /// S 库独占子目录：S admission 固定并核对库所在目录本身的身份（含 mtime），与 E/B/X 同目录时
     /// 它们并发建文件会使 S 以 SourceIdentityChanged 拒启。
@@ -132,7 +136,7 @@ fn run_refusal(cmd: &mut Command) -> Output {
             let _ = child.wait();
             panic!("拒启门失效：进程 60s 内未退出（应以拒绝退出），已杀掉");
         }
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(5));
     };
     Output {
         status,
@@ -141,8 +145,12 @@ fn run_refusal(cmd: &mut Command) -> Output {
     }
 }
 
-/// v3 init（可带结构源声明）。
-fn s_init_v3(space: &Space, declared: Option<&Value>) -> PathBuf {
+struct InitDbTemplate {
+    db_bytes: Vec<u8>,
+    wal_bytes: Option<Vec<u8>>,
+}
+
+fn s_init_v3_raw(space: &Space, declared: Option<&Value>) -> PathBuf {
     let db = space.s_db();
     let mut c = Command::new(s_bin());
     c.args(["init", "--protocol-revision", "s-session/3", "--db"])
@@ -164,6 +172,41 @@ fn s_init_v3(space: &Space, declared: Option<&Value>) -> PathBuf {
         "S v3 init: {}",
         String::from_utf8_lossy(&out.stderr)
     );
+    db
+}
+
+fn build_init_template(declared: Option<&Value>) -> InitDbTemplate {
+    let space = Space::new();
+    let db = s_init_v3_raw(&space, declared);
+    let shm = PathBuf::from(format!("{}-shm", db.display()));
+    assert!(!shm.exists(), "S v3 init 不应残留 -shm");
+    let wal = PathBuf::from(format!("{}-wal", db.display()));
+    InitDbTemplate {
+        db_bytes: std::fs::read(&db).unwrap(),
+        wal_bytes: wal.exists().then(|| std::fs::read(&wal).unwrap()),
+    }
+}
+
+/// v3 init（可带结构源声明）。相同参数的初始库字节与路径无关，按参数复用一次性模板复制进独立目录。
+fn s_init_v3(space: &Space, declared: Option<&Value>) -> PathBuf {
+    static UNDECLARED_TEMPLATE: OnceLock<InitDbTemplate> = OnceLock::new();
+    static DECLARED_TEMPLATE: OnceLock<InitDbTemplate> = OnceLock::new();
+    let template = match declared {
+        None => Some(UNDECLARED_TEMPLATE.get_or_init(|| build_init_template(None))),
+        Some(d) if *d == declaration("TestOnlyStructure", DECLARED_NS) => {
+            Some(DECLARED_TEMPLATE.get_or_init(|| build_init_template(Some(d))))
+        }
+        Some(_) => None,
+    };
+    let Some(tpl) = template else {
+        return s_init_v3_raw(space, declared);
+    };
+    clock_plan(space);
+    let db = space.s_db();
+    std::fs::write(&db, &tpl.db_bytes).unwrap();
+    if let Some(wal_bytes) = &tpl.wal_bytes {
+        std::fs::write(format!("{}-wal", db.display()), wal_bytes).unwrap();
+    }
     db
 }
 
@@ -311,7 +354,7 @@ fn s_serve(space: &Space, db: &Path, limits: &Path) -> Child {
             panic!("S serve 提前退出 {status}：{}", launcher_stderr(&mut child));
         }
         assert!(Instant::now() < deadline, "S socket 未就绪");
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(5));
     }
     child
 }
@@ -387,18 +430,37 @@ fn exe_name(pid: u32) -> String {
 fn environ(pid: u32) -> String {
     String::from_utf8_lossy(&std::fs::read(format!("/proc/{pid}/environ")).unwrap()).into_owned()
 }
-/// launcher 直接子进程：域名 → pid。
+/// launcher 直接子进程：域名 → pid。优先读 `/proc/<launcher>/task/*/children`（O(子进程数)），
+/// 不可读时退回全 `/proc` 扫描。
 fn domain_children(launcher: u32) -> Vec<(String, u32)> {
     let mut out = Vec::new();
-    for entry in std::fs::read_dir("/proc").unwrap().flatten() {
-        let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
-            continue;
-        };
-        if ppid(pid) == Some(launcher) {
-            out.push((exe_name(pid), pid));
+    let mut read_children_file = false;
+    if let Ok(tasks) = std::fs::read_dir(format!("/proc/{launcher}/task")) {
+        for entry in tasks.flatten() {
+            if let Ok(text) = std::fs::read_to_string(entry.path().join("children")) {
+                read_children_file = true;
+                for tok in text.split_whitespace() {
+                    if let Ok(pid) = tok.parse::<u32>() {
+                        if ppid(pid) == Some(launcher) {
+                            out.push((exe_name(pid), pid));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if !read_children_file {
+        for entry in std::fs::read_dir("/proc").unwrap().flatten() {
+            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
+                continue;
+            };
+            if ppid(pid) == Some(launcher) {
+                out.push((exe_name(pid), pid));
+            }
         }
     }
     out.sort();
+    out.dedup();
     out
 }
 const DOMAINS: [&str; 4] = [
@@ -429,7 +491,7 @@ fn wait_domains(launcher: &mut Child) -> Vec<(String, u32)> {
             return kids;
         }
         assert!(Instant::now() < deadline, "域进程未全部就绪：{kids:?}");
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -443,7 +505,7 @@ fn eventually(what: &str, ready: impl Fn() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(30);
     while !ready() {
         assert!(Instant::now() < deadline, "{what} 未就绪");
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(5));
     }
 }
 
@@ -600,7 +662,7 @@ fn production_profile_without_tb09_fingerprint_refuses_send() {
             break serde_json::from_slice::<Value>(&out.stdout).unwrap();
         }
         assert!(Instant::now() < deadline, "X 查询不可用");
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(10));
     };
     assert_eq!(state["send_state"], "refused");
     assert_eq!(state["send_refusal_reason"], "MissingTb09Fingerprint");
@@ -779,7 +841,7 @@ fn assert_source_listens(fault: &str, explicit: bool) {
             child.wait().unwrap();
             panic!("S socket 未就绪");
         }
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(5));
     }
     assert_lock_held(&db);
     child.kill().unwrap();
@@ -873,7 +935,7 @@ fn production_session_new_s_init_and_serve_share_source_declaration() {
             stop(&mut launcher);
             panic!("新 S 库未监听");
         }
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(stop(&mut launcher).code(), Some(0));
     let stderr = launcher_stderr(&mut launcher);
@@ -939,7 +1001,7 @@ fn s_keeps_committing_while_x_is_stopped() {
             Instant::now() < deadline,
             "X 停止期间 S generation 未增加：{reply}"
         );
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(10));
     }
     assert!(
         meta(&s_db, "SELECT value FROM meta WHERE key='structure_cut'").is_some(),
@@ -994,7 +1056,7 @@ fn signed_synthetic_s_serve_starts_without_testonly_opt_in() {
             );
         }
         assert!(Instant::now() < deadline, "S socket 未就绪");
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(5));
     }
     assert!(
         !environ(s.id()).contains(&format!("{}=", THETA_DIAGNOSTIC.0)),
