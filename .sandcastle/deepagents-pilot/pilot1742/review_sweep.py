@@ -61,7 +61,7 @@ app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS�
 撤销本身也超时就停下、下轮再撤。写本身超时记 write-unknown，余下的写不做。本轮中止前已做的动作随异常带出，照常写日志。补对象的 fetch 另有 FETCH_TIMEOUT_SECONDS，
 一轮里失败一次后其余 PR 不再 fetch。
 追平只给队首（CI 节流：同一时刻只让一个 PR 占一整轮 CI）。队首是按 PR 号排第一个仍可能合入的 PR；冲突（dirty）、本 head
-已有失败的独审结论（已证实只属旧契约的除外）、审查卡在要操作员处理的状态（STUCK_REVIEW）、不落后却有合入检查失败、或不落后且三项检查全绿
+当前契约的终态待对账或无效、已有失败的独审结论（已证实只属旧契约的除外）、审查卡在要操作员处理的状态（STUCK_REVIEW）、不落后却有合入检查失败、或不落后且三项检查全绿
 却仍不可合入（mergeable_state 停在 blocked/unknown 等，例如 main 另有未满足的保护规则）的 PR 不占队首。远端检查全绿
 但当前审查契约未通过，且没有在途或排队的新审时，也让出队首。队首落后、且本地没有它的在途审查（活进程或本轮刚派出）
 时追平，用 expected_head_sha 绑定 head（服务端 422 拒绝不符）；队首不落后（在等审查或 CI）时，其他落后的 PR 一律不追平。
@@ -940,6 +940,10 @@ class Sweep:
             state = remote_status.get("state")
             if state in ("failure", "error") or (state == "pending" and remote_status.get("source") == "check_run"):
                 return False
+        return self._local_current_run_clear(number, head)
+
+    def _local_current_run_clear(self, number: int, head: str) -> bool:
+        """队首与追平均不能跳过当前契约最新 run 的终态或待对账证据。"""
         try:
             latest = self._latest_current_run(self._registered_head_runs(number, head))
             if latest is None:
@@ -995,11 +999,12 @@ class Sweep:
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        # 不落后时，检查失败或三项全绿仍不可合入的 PR 让出队首。
+        # 不落后时，本地终态有阻断、检查失败或三项全绿仍不可合入的 PR 让出队首。
         all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
         candidate = (not supervisor_blocked and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
                      and not any(checks.get(name) == "failure" for name in MERGE_CHECKS)
-                     and (not all_green or state["mergeable_state"] in ("clean", "unstable")))
+                     and (not all_green or state["mergeable_state"] in ("clean", "unstable"))
+                     and self._local_current_run_clear(number, head))
         is_head = candidate and head_free
         merge_ready = gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green
         if merge_ready and not reviewing_now and not supervisor_blocked and app_id is not None:
@@ -1016,12 +1021,13 @@ class Sweep:
                 **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, None
 
     def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:
-        """失败关闭：撤掉原生 auto-merge。armed 为真（挂着或不知道挂没挂）才撤；撤失败如实记下，不影响其他 PR。"""
+        """已挂或挂载状态不明时撤原生 auto-merge。撤销超时则停止本轮写入，其他失败逐 PR 记录。"""
         if not armed:
             return {}
         try:
             self.github.disable_auto_merge(number)
-        except SourceUnreadable:
+        except SourceUnreadable as error:
+            error.withdrawal_timed_out = True  # 撤销超时后，本轮不能再发任何写请求。
             raise
         except Exception as error:
             return {"auto_merge_withdrawn": False, "withdraw_error": f"{type(error).__name__}: {error}"}
@@ -1053,14 +1059,15 @@ class Sweep:
                                states: dict[int, dict[str, Any]], withdrawn: set[int],
                                actions: list[dict[str, Any]]) -> None:
         """仓库设置失去保证后，重读同轮其他活动 PR 的挂载状态。任一次读到已挂或不明都撤。"""
-        for pr in pulls:
+        peers = [pr for pr in pulls if pr["number"] != current and pr["number"] not in withdrawn
+                 and not self._eligible(pr)]
+        for index, pr in enumerate(peers):
             number = pr["number"]
-            if number == current or number in withdrawn or self._eligible(pr):
-                continue
             try:
                 fresh = self.github.pr(number)
             except SourceUnreadable:
-                states.setdefault(number, {})["auto_merge"] = True  # 交给外层失败关闭，不能再相信旧的 False。
+                for pending in peers[index:]:  # 复读中止，尚未复核的 PR 都不能再信旧的 False。
+                    states.setdefault(pending["number"], {})["auto_merge"] = True
                 raise
             except Exception:
                 armed = True
@@ -1074,7 +1081,6 @@ class Sweep:
                 result = self._withdraw(number, True)
             except SourceUnreadable as error:
                 actions.append({**entry, "auto_merge_withdrawn": False, "withdraw_error": str(error)})
-                error.withdrawal_timed_out = True
                 raise
             if result.get("auto_merge_withdrawn"):
                 withdrawn.add(number)
@@ -1243,6 +1249,7 @@ class Sweep:
                         if record.get("auto_merge_withdrawn"):
                             withdrawn.add(number)
                     except SourceUnreadable as withdraw_timeout:
+                        error.withdrawal_timed_out = True
                         record.update(auto_merge_withdrawn=False, withdraw_error=str(withdraw_timeout))
                 actions.append(record)
                 raise
@@ -1257,8 +1264,6 @@ class Sweep:
                     except SourceUnreadable as timeout:  # 撤销也超时：这一行先记下再整轮作废
                         actions.append({**entry, **result, "auto_merge_withdrawn": False,
                                         "withdraw_error": str(timeout)})
-                        if native_recheck:
-                            timeout.withdrawal_timed_out = True
                         raise
             actions.append({**entry, **result})
             if native_recheck and write in ("merge", "update"):

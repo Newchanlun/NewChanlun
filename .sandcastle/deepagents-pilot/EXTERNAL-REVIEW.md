@@ -44,7 +44,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 `registered_at_ns` 必须是正整数。先核对同 PR 的完整登记与目录键，再按 head 过滤；错放的登记不能靠改成另一 head 跳过。分配队首前，巡检独立核查登记，即使本地已有在途审查进程。当前契约的最新登记时间并列时，巡检不再派审、不合入、不追平，也不让该 PR 占队首。发布和派核实器时，本 run 与另一同 head run 的登记时间并列即转人工对账；同补丁历史存在并列登记时间时不沿用，退回双审。
 
-落后 PR 先追平，再审新 head。分支保护未启用 strict 或 enforce_admins、缺少必需检查，或审查检查未绑定审查专用 App 时，巡检不合入、不追平。追平既不占队首，也不发出写请求。分配队首前，巡检核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或已有终态写入记录却无法把 `outcome.json` 绑定到该 run 时，不追平，也不占队首。远端显示 `pending` 或 `success` 不改变这条规则。
+落后 PR 先追平，再审新 head。分支保护未启用 strict 或 enforce_admins、缺少必需检查，或审查检查未绑定审查专用 App 时，巡检不合入、不追平，落后 PR 也不占队首。
+
+无论 PR 是否落后，分配队首前，巡检都核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或当前登记、裁决、终态 journal 损坏时，PR 不占队首，也不追平。已有终态写入记录却无法将 `outcome.json` 绑定到该 run 时，同样处理。远端显示 `pending` 或 `success`、CI 尚未完成或审查正在排队，都不改变这条规则。
 
 已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。
 
@@ -62,7 +64,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护读取失败、仓库设置无法确认或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 的原生 auto-merge，即使计划时未挂。
 
-复核发现 `allow_auto_merge=true` 或设置读取出错时，巡检取消本轮剩余的合入与追平。只要读取未超时，巡检还会重读同轮其他活动 PR，撤掉其中已挂原生 auto-merge 或挂载状态不明的 PR。读取超时则停止复读，由失败关闭流程按已读到的状态撤销；如果撤销超时，记录失败并下轮再处理剩余 PR。
+复核发现 `allow_auto_merge=true` 或设置读取出错时，巡检取消本轮剩余的合入与追平。只要读取未超时，巡检还会重读同轮其他活动 PR，撤掉其中已挂原生 auto-merge 或挂载状态不明的 PR。复读某个 PR 超时，巡检停止复读。失败关闭流程将该 PR 和所有尚未复读的活动 PR 视为挂载状态不明并尝试撤销，包括需要人工确认的 PR。
+
+任何撤销请求超时后，巡检记录超时并立即停止本轮写入，不重试该 PR，也不再撤其他 PR。剩余 PR 留到下轮处理。
 
 写入门仍满足时，巡检使用新读到的绑定复核：
 
@@ -196,9 +200,11 @@ HOST 切换步骤：
 
 ### 沿用旧 PASS
 
-新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。并发合同：同一 PR 的登记（写 target.json）与沿用发布用同一把跨进程 PR 锁串行化。写登记时在锁内分配 `registered_at_ns`，取当前时间与该 PR 历史最大登记值加 1 中的较大者，冻结先后或墙钟回拨不会改变登记顺序；部署准入在锁外先做，锁内重读历史、确认来源仍是同一个 run 后才发布，所以发布时所依据的历史在读后不可能再出现同 PR 的新登记；历史变了就退回双审（补做总准入）。这时新 run 在新 head 上先写 pending 再写 success，描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。
+新 head 可以沿用旧 PASS，不调用模型。条件：同 PR 某个旧 head 的两位发现者均为 PASS、未派核实器且已发布 success；`patch_id`、`policy_version`、`review_contract`、`controller_code_head` 都相同；并且沿用前通过与正式派发同一组的部署准入（`external-review-worker.mts --admission-only`：controller 已提交且 head 相符、当前镜像和隔离合同有 accepted 记录），且原 run 两份回执的 `image_id` 和 `isolation_contract` 都与本次准入一致。
 
-对未发送的沿用结果，控制器先核对当前 run，再重做部署准入，并持 PR 锁重验来源、复核当前 run。沿用结果的 `reviews` 须为空列表，`verifier` 须为 `null`，`dispatched_slots` 须缺省或为空列表，且不得有 `worker_digests`。如果任一槽位有派发痕迹或 `prepare.json`、run 目录有 `effects` 以外的符号链接，或该 run 有残留 checkout，控制器保留原 `outcome.json` 等待人工对账，不发布也不记 `STALE`。发现仍有活动监督时也停止续发。没有这些冲突时，只有裁决、分级明细和来源记录与重验一致，控制器才用本次准入记录发布 `success`；否则另存原裁决为 `outcome.reuse-invalidated-*.json`，并把当前结果记为 `STALE`。
+同一 PR 的登记和沿用发布共用同一把跨进程 PR 锁。控制器在锁内分配 `registered_at_ns`，取当前时间与该 PR 历史最大登记值加 1 中的较大者。冻结顺序或墙钟回拨不改变登记顺序。控制器在锁外做部署准入，再持 PR 锁核对本次 `target.json` 与冻结目标完全匹配，并确认同 head 没有更晚登记的 attempt。登记缺失、损坏或不匹配时，停止发布并等待人工对账；更晚登记取代本次 attempt 时，记 `STALE`，不发状态。首次沿用在登记通过后重读历史。来源已变则补做总准入，退回双审；来源未变则先发 `pending`，再发 `success`。状态描述带 `reuse=<原 run_id> p=<patch_id 前 12 位>`，`outcome.json` 的 `reused_from` 留原 run 的 SHA、patch_id、双审结论、原发布记录和本次准入。
+
+对未发送的沿用结果，控制器重做部署准入，在同一把 PR 锁内复核登记并重验来源。登记待对账时保留原裁决；被取代时另存原裁决为 `outcome.reuse-invalidated-*.json`，并记 `STALE`。沿用结果的 `reviews` 须为空列表，`verifier` 须为 `null`，`dispatched_slots` 须缺省或为空列表，且不得有 `worker_digests`。如果任一槽位有派发痕迹或 `prepare.json`、run 目录有 `effects` 以外的符号链接，或该 run 有残留 checkout，控制器保留原 `outcome.json` 等待人工对账，不发布也不记 `STALE`。发现仍有活动监督时也停止续发。没有这些冲突时，只有裁决、分级明细和来源记录与重验一致，控制器才用本次准入记录发布 `success`。否则另存原裁决，并记 `STALE`。
 
 以下情况照常双审：同一 head 上已有其他 run；补丁不同或无法核实原补丁身份；policy、模型、提示词或 controller 有变；当前 run 目录不是真实目录，或除 `target.json`、`owner.lock`、`effects` 外还有其他条目；部署准入不通过，或回执的镜像或隔离合同摘要缺失或不符。
 

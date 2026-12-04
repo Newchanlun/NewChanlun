@@ -2784,6 +2784,54 @@ def test_resumed_reuse_does_not_publish_after_newer_same_head_attempt(lane, env,
     assert result["verdict"] != "PASS" and "success" not in lane.gateway.sent[len(sent):]
 
 
+@pytest.mark.parametrize("resuming", [False, True], ids=["首次沿用", "沿用续发"])
+@pytest.mark.parametrize("change", ["缺登记", "目标不符", "更新的同头登记"])
+def test_reuse_rechecks_current_registration_after_admission(lane, env, monkeypatch, resuming, change):
+    if resuming:
+        folder = _interrupt_before_reuse_success(lane, env, monkeypatch)
+    else:
+        lane.review_pr(1810)
+        _advance_main(lane, env)
+        registered = lane.target(1810, 1)
+        assert registered.reuse_planned
+        folder = lane.state_root / "runs" / registered.key
+    path = folder / "target.json"
+    frozen = ReviewTarget(**module._read(path))
+    outcome = folder / "outcome.json"
+    original = outcome.read_bytes() if resuming else None
+    sent = lane.gateway.sent.copy()
+    real = lane.reuse_admission
+
+    def admit(target, source):
+        assert target == frozen
+        result = real(target, source)
+        assert result is not None
+        if change == "缺登记":
+            path.unlink()
+        elif change == "目标不符":
+            module._save(path, asdict(replace(target, registered_at_ns=target.registered_at_ns + 1)))
+        else:
+            assert lane.target(1810, 2).registered_at_ns > target.registered_at_ns
+            # 被取代的首次沿用须在锁内直接停止，不能退回双审的空间准入。
+            monkeypatch.setattr(lane, "admit_space", lambda _: pytest.fail("被取代的 run 不再准入"))
+        return result
+
+    monkeypatch.setattr(lane, "reuse_admission", admit)
+    if change == "更新的同头登记":
+        result = lane.review_pr(1810)
+        assert result["verdict"] == "STALE" and "更晚登记" in result["reason"]
+        if resuming:
+            assert (folder / result["invalidated_reuse"]["history"]).read_bytes() == original
+    else:
+        with pytest.raises(EffectPending, match="当前 run"):
+            lane.review_pr(1810)
+        if resuming:
+            assert outcome.read_bytes() == original
+        else:
+            assert not outcome.exists()
+    assert lane.gateway.sent == sent
+
+
 def test_resumed_reuse_does_not_publish_after_admission_lost(lane, env, monkeypatch):
     """同一序列的另一反例：恢复前部署准入失效，不得发布沿用 success。"""
     _interrupt_before_reuse_success(lane, env, monkeypatch)

@@ -2213,8 +2213,8 @@ class ExternalReview:
 
     def _resume_publication(self, target: ReviewTarget, folder: Path, publisher: StatusPublisher, saved: dict) -> dict:
         """outcome 已存在时：终态已发布的只对账（不重新判定、不改写）；尚未发布的按来源分别过门——
-        真实双审重验工蜂证据和裁决后走 _publish_final；沿用结果重做准入，在 PR 锁内重验来源和本轮派发证据。
-        派发冲突保留原裁决待对账；准入、来源或裁决不符则记 STALE，原裁决另存。"""
+        真实双审重验工蜂证据和裁决后走 _publish_final；沿用结果重做准入，在 PR 锁内复核登记、来源和派发证据。
+        登记不可核实或派发冲突时保留原裁决待对账；被取代或准入、来源、裁决不符时记 STALE，原裁决另存。"""
         publication = publisher.claim_terminal(saved)
         if publication is not None:
             sent_state = publication["state"]
@@ -2250,7 +2250,8 @@ class ExternalReview:
         source = self.reuse_source(target, saved_reuse=saved) if isinstance(source_id, str) and source_id else None
         admission = self.reuse_admission(target, source) if source is not None and source["run_id"] == source_id else None
         with self._pr_lock(target.pr_number):
-            current = self.reuse_source(target, saved_reuse=saved) if admission is not None else None
+            superseded = self._superseded_on_head(target)
+            current = self.reuse_source(target, saved_reuse=saved) if not superseded and admission is not None else None
             self._check_unpublished_reuse_activity(target, folder, saved)
             if admission is not None and current is not None and current == source:
                 expected = _reuse_outcome(target, current, admission)
@@ -2267,7 +2268,9 @@ class ExternalReview:
                     return expected
             history = f"outcome.reuse-invalidated-{time.time_ns()}.json"
             _save(folder / history, saved)
-            result = {**saved, "verdict": "STALE", "reason": "沿用在恢复时未通过准入、来源重验或裁决核对，未发布 success",
+            reason = ("同 head 已有更晚登记的 attempt，未续发沿用 success" if superseded else
+                      "沿用在恢复时未通过准入、来源重验或裁决核对，未发布 success")
+            result = {**saved, "verdict": "STALE", "reason": reason,
                       "invalidated_reuse": {"history": history}}
             _save(folder / "outcome.json", result)
             return result
@@ -2363,7 +2366,9 @@ class ExternalReview:
                 if reuse is not None:
                     source, admission = reuse
                     with self._pr_lock(target.pr_number):
-                        # 部署准入在锁外，可能耗时；锁内重读历史，来源记录未变才发布。
+                        # 部署准入在锁外；锁内复核本次登记未被取代，且沿用来源未变，才发布。
+                        if self._superseded_on_head(target):
+                            raise Stale("同 head 已有更晚登记的 attempt，本 run 不再派发")
                         current = self.reuse_source(target)
                         if current is not None and current == source:
                             return self._publish_reuse(target, folder, publisher, source, admission)
