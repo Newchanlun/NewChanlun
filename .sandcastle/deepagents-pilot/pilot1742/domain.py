@@ -28,7 +28,7 @@ def parse_run_id(raw: str) -> RunId:
 ModelSlug = Literal[
     "gpt-6.1-sol", "gpt-6-astra", "gpt-6.2-sol", "gpt-6.2-astra",
     "claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5", "kimi-k3.1-pro",
-    "grok-4.7",
+    "grok-4.7", "gemini-4-neon-xhigh",
 ]
 MODEL_FAMILY: dict[str, str] = {
     "gpt-6.1-sol": "gpt",
@@ -40,6 +40,7 @@ MODEL_FAMILY: dict[str, str] = {
     "claude-sonnet-5-5": "claude",
     "kimi-k3.1-pro": "moonshot",
     "grok-4.7": "xai",
+    "gemini-4-neon-xhigh": "google",
 }
 
 

@@ -179,6 +179,11 @@ def test_grok_is_an_xai_model():
     assert MODEL_FAMILY["grok-4.7"] == "xai"
 
 
+def test_gemini_neon_is_a_google_model():
+    assert parse_model("gemini-4-neon-xhigh") == "gemini-4-neon-xhigh"
+    assert MODEL_FAMILY["gemini-4-neon-xhigh"] == "google"
+
+
 @pytest.mark.parametrize("model", ["gpt-6-astra-x", "gpt-unknown", "claude-unknown"])
 def test_parse_model_rejects_unknown_models(model):
     with pytest.raises(ValueError):

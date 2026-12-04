@@ -18,7 +18,9 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 审阅冻结 base、head 和 merge-base，范围为 `merge_base..head` 的完整修改，不只审最后一次提交。对象必须已在当前 controller 的本地对象库；缺失时返回 `needs_source_sync`，由原 owner 按其既有同步授权补齐。入口和 reviewer 都不 fetch。
 
-两位 reviewer 固定请求 `external_review.MODELS` 中的两个模型（常规为 `gpt-6.1-sol`、`claude-opus-5-5`；当前是下节的临时组合 `kimi-k3.1-pro`、`claude-opus-5-5`），各自独立 checkout、进程和新 session，不要求作者自报模型。模型字段记录 launcher 所选路由；实际上游模型身份仍须由独立路由证据确认。
+正式 reviewer 固定请求 `external_review.MODELS` 中的三个模型（`gpt-6.2-sol`、`gpt-6.2-astra`、`gemini-4-neon-xhigh`，`POLICY = "external-pr-v3-gpt62-neon"`，跨 OpenAI 与 Google 两个家族），各自独立 checkout、进程和新 session，全部 PASS 才发 `success`，不要求作者自报模型。模型字段记录 launcher 所选路由；实际上游模型身份仍须由独立路由证据确认。
+
+`gemini-4-neon-xhigh` 在 Antigravity 后端上收到 Codex 默认约 17 KB 的 base instructions 时会返回 `429 RESOURCE_EXHAUSTED`。`external-review-worker.mts` 通过 `CUSTOM_INSTRUCTIONS_MODELS` 为表内模型写入精简只读审阅指令 `/tmp/external-review-instructions.md` 并附加 `-c 'model_instructions_file="/tmp/external-review-instructions.md"'`，照常带 `--output-schema` 与只读工具调用。
 
 ## 指定 Docker context
 

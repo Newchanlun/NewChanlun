@@ -212,8 +212,8 @@ test("准入锁：持有者活着时后来者等到超时，超时不释放别�
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("显式两家族模型保留旧默认并拒绝路由外模型", () => {
-  for (const model of ["gpt-6.1-sol", "claude-opus-5-5"] as const) {
+test("正式三审模型独立建会话；历史显式模型仍可用", () => {
+  for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", "gpt-6.1-sol", "claude-opus-5-5"] as const) {
     const a = codexWorker({ docker: true, model });
     const b = codexWorker({ docker: true, model });
     const options = { prompt: "只审不修", dangerouslySkipPermissions: false };
@@ -234,11 +234,14 @@ const modes = ["PASS", "BLOCK", "failed", "missing-log", "missing-completed", "w
   "reconnect-429-recovers"] as const;
 const RECONNECT_429 = "Reconnecting... 1/5 (exceeded retry limit, last status: 429 Too Many Requests)";
 for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
+  ["PASS", "gpt-6.2-sol"], ["PASS", "gpt-6.2-astra"], ["PASS", "gemini-4-neon-xhigh"], ["BLOCK", "gemini-4-neon-xhigh"],
   ["PASS", "grok-4.7"],
   ["PASS", "kimi-k3.1-pro"], ["BLOCK", "kimi-k3.1-pro"], ["PASS", "claude-opus-5-5"]] as const) {
   test(`宿主监督 ${model} ${mode} 不把缺证据转为通过`, async () => {
     const f = fixture(model); const session = randomUUID();
     const schemaless = model === "kimi-k3.1-pro" || model === "grok-4.7";
+    const customInst = model === "gemini-4-neon-xhigh";
+    const copiedIn: string[] = [];
     let closed = false, creates = 0;
     let modelCommand = "";
     const fake = fakeVolumes({ removeFails: mode === "volume-remove-fails", mismatch: mode === "volume-mismatch" });
@@ -256,6 +259,8 @@ for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
         }
         modelCommand = command;
         assert.equal(command.includes("--output-schema"), !schemaless);
+        assert.equal(command.includes('model_instructions_file="/tmp/external-review-instructions.md"'), customInst);
+        assert.equal(copiedIn.includes("/tmp/external-review-instructions.md"), customInst);
         assert(command.includes("--disable multi_agent"));
         assert.equal(options?.stdin, schemaless ? f.launch.prompt + PROMPT_JSON_INSTRUCTION : f.launch.prompt);
         if (mode === "timeout-reject") {
@@ -313,7 +318,7 @@ for (const [mode, model] of [...modes.map((m) => [m, "gpt-6.1-sol"] as const),
         if (mode === "write") writeFileSync(join(f.checkout, "changed"), "write simulated");
         return { stdout: "", stderr: "", exitCode: mode === "failed" ? 1 : 0 };
       },
-      async copyFileIn() {},
+      async copyFileIn(_src, dest) { copiedIn.push(dest); },
       async copyFileOut(_src, dest) {
         if (mode === "missing-log") throw new Error("missing session");
         mkdirSync(dirname(dest), { recursive: true });

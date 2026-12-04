@@ -24,6 +24,10 @@ export { PROMPT_JSON_MODELS };
 export const PROMPT_JSON_INSTRUCTION = "\n最终消息只输出一个 JSON 对象，不加 Markdown 代码围栏、不加其它文字。"
   + "键恰为 status、summary、findings、validation：status 取 completed、blocked、failed 之一；"
   + "summary 为字符串；findings、validation 为字符串数组。";
+/** Antigravity 后端上的 gemini-4-neon-xhigh 遇到 Codex 默认 17 KB base instructions 会返回 429 RESOURCE_EXHAUSTED；
+ *  通过 model_instructions_file 改为精简只读审阅指令后可正常执行 shell 命令、遵循 --output-schema 并落盘 session。 */
+export const CUSTOM_INSTRUCTIONS_MODELS: ReadonlySet<string> = new Set(["gemini-4-neon-xhigh"]);
+export const REVIEW_BASE_INSTRUCTIONS = "You are a read-only code reviewer. Use shell commands to inspect git diff and relevant source files, then return the requested JSON object.\n";
 const inside = (root: string, path: string) => path === root || path.startsWith(root + sep);
 
 export function readLaunch(folder: string): ReviewLaunch {
@@ -363,6 +367,13 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     writeFileSync(schema, JSON.stringify(OUTPUT_SCHEMA), { mode: 0o600 });
     await handle.copyFileIn(schema, "/tmp/external-review-schema.json");
     if (cancelled) throw new Error("监督已取消");
+    const customInstructions = CUSTOM_INSTRUCTIONS_MODELS.has(launch.model);
+    if (customInstructions) {
+      const instructions = join(folder, "review-instructions.md");
+      writeFileSync(instructions, REVIEW_BASE_INSTRUCTIONS, { mode: 0o600 });
+      await handle.copyFileIn(instructions, "/tmp/external-review-instructions.md");
+      if (cancelled) throw new Error("监督已取消");
+    }
     const promptJson = PROMPT_JSON_MODELS.has(launch.model);
     record.output_contract = promptJson ? "prompt" : "schema";
     const prompt = promptJson ? launch.prompt + PROMPT_JSON_INSTRUCTION : launch.prompt;
@@ -371,7 +382,9 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     // project_doc_max_bytes=0：不把候选仓 AGENTS.md 当指令自动注入每次请求（实测约 13k 字符，随每轮请求重发）；
     // 候选 AGENTS 本就是不可信审阅材料，审查员需要时可用 cat 读取。
     const command = built.command + " --skip-git-repo-check"
-      + (promptJson ? "" : " --output-schema /tmp/external-review-schema.json") + " -c 'features.apps=false' -c 'features.plugins=false'"
+      + (promptJson ? "" : " --output-schema /tmp/external-review-schema.json")
+      + (customInstructions ? " -c 'model_instructions_file=\"/tmp/external-review-instructions.md\"'" : "")
+      + " -c 'features.apps=false' -c 'features.plugins=false'"
       + " -c 'web_search=\"disabled\"' -c 'shell_environment_policy.inherit=\"core\"' -c 'project_doc_max_bytes=0' -";
     const transcript = new CodexTranscript(provider);
     const events = openSync(join(folder, "events.jsonl"), "wx", 0o600);
