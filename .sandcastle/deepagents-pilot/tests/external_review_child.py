@@ -1,4 +1,5 @@
 """独审监督进程替身。只生成测试协议，不发模型请求。"""
+import hashlib
 import json
 import os
 import subprocess
@@ -43,7 +44,10 @@ events = [{"type": "thread.started", "thread_id": session}, *tool,
           {"type": "turn.completed"}]
 (folder / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n")
 (folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": {"id": session}}) + "\n")
-record = {**launch, "status": "completed", "sandbox": "docker-read-only", "exit_code": 0, "container_closed": True,
+receipt_base = {k: v for k, v in launch.items() if k != "base_instructions"}
+if isinstance(launch.get("base_instructions"), str):
+    receipt_base["base_instructions_sha256"] = hashlib.sha256(launch["base_instructions"].encode("utf-8")).hexdigest()
+record = {**receipt_base, "status": "completed", "sandbox": "docker-read-only", "exit_code": 0, "container_closed": True,
           "image_id": "sha256:" + "1" * 64, "isolation_contract": isolation_contract, "container_id": "a" * 64,
           "filesystem": {"source_write": "EROFS", "git_write": "EROFS", "host_read": "ENOENT", "state_write": "ENOENT"},
           "session_id": session, "turn_completed": True, "result": output,

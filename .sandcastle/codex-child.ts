@@ -1,5 +1,5 @@
 // #1456：原生 Codex 子代理管理一个外部 Sandcastle/Codex 工蜂；一次运行，不取票、不合入。
-import { useScheduler } from "./scheduler-config.mts";
+import { EXTERNAL_REVIEW_ONLY_MODELS, useScheduler } from "./scheduler-config.mts";
 import type { AgentProvider, NoSandboxHandle } from "@ai-hero/sandcastle";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
@@ -17,13 +17,23 @@ const scheduler = useScheduler("codex-child", ["childEffort", "opusModel", "chil
 
 /** 与主控同型，经本机 CLIProxyLocal 的 OAuth 订阅路由；不带中转前缀（#1617）。缺省调用者使用它。 */
 export const MODEL = MAIN_MODEL;
-/** deepagents/review 的两位审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
+/** deepagents/review 的正式审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
  *  单列出来，主模型被 SANDCASTLE_MAIN_MODEL 换成别的值时审查员仍能派发。 */
 export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["kimi-k3.1-pro", "claude-opus-5-5"];
+/** 仅在正式独审入口配置了专属基础指令的模型，不向通用工蜂入口开放（唯一来源见 scheduler-config.mts）。 */
+export { EXTERNAL_REVIEW_ONLY_MODELS };
 const PILOT_ALLOWED_MODELS = ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5"] as const;
-/** #1742：调用者可显式选的模型；缺省仍是 MODEL。GPT 作者配 Opus 独审需要两个家族同走本入口。 */
+/** #1742：通用工蜂可显式选的模型；缺省仍是 MODEL。保留历史显式模型，仅限独审的模型不进本表。 */
 export const ALLOWED_MODELS: readonly string[] = [
-  ...new Set([MODEL, scheduler.opusModel, ...EXTERNAL_REVIEW_MODELS, ...PILOT_ALLOWED_MODELS, "grok-4.7"]),
+  ...new Set([
+    MODEL,
+    scheduler.opusModel,
+    "kimi-k3.1-pro",
+    "claude-opus-5-5",
+    ...EXTERNAL_REVIEW_MODELS,
+    ...PILOT_ALLOWED_MODELS,
+    "grok-4.7",
+  ].filter((model) => !EXTERNAL_REVIEW_ONLY_MODELS.has(model))),
 ];
 export type ChildModel = string;
 export const EFFORT = scheduler.childEffort;
@@ -244,16 +254,25 @@ export function preflightCheckout(options: ChildOptions): CheckoutSnapshot {
 }
 
 /** 失败即停：模型不得带中转前缀，provider 只能是本机 CLIProxy。 */
-export function assertRoute(model: string = MODEL, provider: string = MODEL_PROVIDER): void {
+export function assertRoute(model: string = MODEL, provider: string = MODEL_PROVIDER,
+  options?: { externalReview?: boolean }): void {
   if (model.includes("/")) throw new Error("模型名不得含 /：禁止 mf/、yd/ 等中转前缀，只接受 CLIProxy 的 OAuth 直连模型名");
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(model)) throw new Error("模型名格式无效");
   if (provider !== "cliproxy-local") throw new Error("model_provider 只能是 cliproxy-local");
-  if (!(ALLOWED_MODELS as readonly string[]).includes(model)) throw new Error(`模型只能是 ${ALLOWED_MODELS.join("、")}`);
+  const allowed = options?.externalReview
+    ? [...new Set([...ALLOWED_MODELS, ...EXTERNAL_REVIEW_MODELS, ...EXTERNAL_REVIEW_ONLY_MODELS])]
+    : ALLOWED_MODELS;
+  if (!allowed.includes(model)) {
+    if (!options?.externalReview && EXTERNAL_REVIEW_ONLY_MODELS.has(model)) {
+      throw new Error(`模型 ${model} 仅限正式独审入口使用`);
+    }
+    throw new Error(`模型只能是 ${allowed.join("、")}`);
+  }
 }
 
 /** --ignore-user-config 下给 Codex 的 provider 覆盖项；只含变量名，不含密钥值。 */
-export function providerOverrides(): string[] {
-  assertRoute();
+export function providerOverrides(model: string = MODEL, options?: { externalReview?: boolean }): string[] {
+  assertRoute(model, MODEL_PROVIDER, options);
   const toml = (value: string | boolean) => typeof value === "boolean" ? String(value) : JSON.stringify(value);
   return [
     `model_provider=${toml(MODEL_PROVIDER)}`,
@@ -301,7 +320,7 @@ export async function boundedCodex(mode: ChildMode, schemaPath: string, env = wo
   // 根 package 为 CommonJS、Sandcastle 只导出 ESM；显式动态导入，不改变全仓模块制。
   assertRoute(model);
   const promptJson = PROMPT_JSON_MODELS.has(model);
-  const overrides = providerOverrides();
+  const overrides = providerOverrides(model);
   const { codex } = await import("@ai-hero/sandcastle");
   const provider = codex(model, {
     effort: EFFORT,

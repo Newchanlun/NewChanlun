@@ -2411,3 +2411,76 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
     assert bool(destructive) == (context != "missing-context")
     if destructive:
         assert [row["args"] for row in destructive] == [["rm", "-f", "a" * 64], ["volume", "rm", volume]]
+
+
+def test_review_contract_keeps_legacy_digest_without_custom_instructions_and_binds_neon(monkeypatch):
+    """现役 MODELS 不含自定义基础指令模型时合同摘要与旧版逐字节一致；加入 Neon 后自动纳入基础指令。"""
+    legacy = "sha256:" + hashlib.sha256(json.dumps([module.POLICY, module.MODELS, module.PROMPT]).encode()).hexdigest()
+    assert module.REVIEW_CONTRACT == legacy
+    three = ("gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh")
+    without_inst = "sha256:" + hashlib.sha256(json.dumps(["external-pr-v3-gpt62-neon", three, module.PROMPT]).encode()).hexdigest()
+    with_inst = module.review_contract("external-pr-v3-gpt62-neon", three)
+    assert with_inst != without_inst
+    monkeypatch.setitem(module.CUSTOM_BASE_INSTRUCTIONS, "gemini-4-neon-xhigh", "changed\n")
+    assert module.review_contract("external-pr-v3-gpt62-neon", three) != with_inst
+
+
+def test_validate_review_enforces_custom_base_instructions_and_receipt_digest(lane, monkeypatch):
+    """自定义基础指令模型必须携带精确 launch.base_instructions 及匹配的回执 sha256；普通模型不得携带。"""
+    models = ("gpt-6.2-sol", "gemini-4-neon-xhigh")
+    monkeypatch.setattr(module, "MODELS", models)
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", module.review_contract(module.POLICY, models))
+    result = lane.review_pr(1810)
+    assert result["verdict"] == "PASS"
+    target = ReviewTarget(**result["target"])
+
+    neon_folder = lane.state_root / "runs" / target.key / "gemini-4-neon-xhigh"
+    neon_launch = json.loads((neon_folder / "launch.json").read_text())
+    neon_receipt = json.loads((neon_folder / "receipt.json").read_text())
+    assert neon_launch["base_instructions"] == module.CUSTOM_BASE_INSTRUCTIONS["gemini-4-neon-xhigh"]
+    assert validate_review(target, neon_launch, neon_receipt, neon_folder, lane.source).verdict == "PASS"
+
+    missing_digest = {k: v for k, v in neon_receipt.items() if k != "base_instructions_sha256"}
+    assert validate_review(target, neon_launch, missing_digest, neon_folder, lane.source).verdict == "FAILED"
+    wrong_digest = {**neon_receipt, "base_instructions_sha256": "0" * 64}
+    assert validate_review(target, neon_launch, wrong_digest, neon_folder, lane.source).verdict == "FAILED"
+    missing_launch_inst = {k: v for k, v in neon_launch.items() if k != "base_instructions"}
+    assert validate_review(target, missing_launch_inst, neon_receipt, neon_folder, lane.source).verdict == "FAILED"
+
+    sol_folder = lane.state_root / "runs" / target.key / "gpt-6.2-sol"
+    sol_launch = json.loads((sol_folder / "launch.json").read_text())
+    sol_receipt = json.loads((sol_folder / "receipt.json").read_text())
+    assert "base_instructions" not in sol_launch
+    assert validate_review(target, sol_launch, sol_receipt, sol_folder, lane.source).verdict == "PASS"
+    extra_digest = {**sol_receipt, "base_instructions_sha256": "a" * 64}
+    assert validate_review(target, sol_launch, extra_digest, sol_folder, lane.source).verdict == "FAILED"
+
+
+def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
+    """目录内实际派发了另一个模型的 launch 时，recover_stale 与 migrate_stale 都必须拒绝。"""
+    folder = _legacy_auth_stale(lane)
+    second_dir = folder / MODELS[1]
+    launch_path = second_dir / "launch.json"
+    receipt_path = second_dir / "receipt.json"
+    outcome_path = folder / "outcome.json"
+
+    launch_data = json.loads(launch_path.read_text())
+    receipt_data = json.loads(receipt_path.read_text())
+    outcome_data = json.loads(outcome_path.read_text())
+    launch_data["model"] = MODELS[0]
+    receipt_data["model"] = MODELS[0]
+    for item in outcome_data["reviews"]:
+        if item["model"] == MODELS[1]:
+            item["model"] = MODELS[0]
+    launch_path.write_text(json.dumps(launch_data, ensure_ascii=False, indent=2) + "\n")
+    receipt_path.write_text(json.dumps(receipt_data, ensure_ascii=False, indent=2) + "\n")
+    outcome_path.write_text(json.dumps(outcome_data, ensure_ascii=False, indent=2) + "\n")
+
+    recovered = lane.review_pr(1810, 1)
+    assert recovered["verdict"] == "STALE" and "recovery_refused" in recovered
+    assert "publication" not in recovered
+
+    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed for model-mismatch check")
+    with pytest.raises(IdentityError, match="模型、提示词或基础指令不同"):
+        lane.migrate_stale(1810, 1)
+    assert "publication" not in json.loads(outcome_path.read_text())

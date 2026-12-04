@@ -1509,15 +1509,31 @@ def test_generated_go_receipts_consumed_by_python():
     if not root:
         pytest.skip("需要 cliproxy/build.py 导出的离线生产者收据")
     root = Path(root)
-    expected = {"success": [("claude", "api.anthropic.com")] * 2,
-                "other": [("claude", "api.anthropic.com"), ("other", "other")],
-                "native-kimi": [("kimi", "api.kimi.com")] * 2,
-                "native-claude": [("claude", "api.anthropic.com")] * 2,
-                "native-claude-eof": [("claude", "api.anthropic.com")] * 2}
-    for name, routes in expected.items():
-        payload = json.loads((root / name / RECEIPT_SESSION / "receipt.json").read_text())
+    expected = {
+        "success": (RECEIPT_SESSION, [("claude", "api.anthropic.com")] * 2, None),
+        "other": (RECEIPT_SESSION, [("claude", "api.anthropic.com"), ("other", "other")], None),
+        "native-kimi": (RECEIPT_SESSION, [("kimi", "api.kimi.com")] * 2, "kimi-k3.1-pro"),
+        "native-claude": (RECEIPT_SESSION, [("claude", "api.anthropic.com")] * 2, "claude-opus-5-5"),
+        "native-claude-eof": (RECEIPT_SESSION, [("claude", "api.anthropic.com")] * 2, "claude-opus-5-5"),
+        "native-codex-sol": ("preflight-12345678-1234-4234-8234-123456789abd", [("codex", "chatgpt.com")] * 2, "gpt-6.2-sol"),
+        "native-codex-astra": ("preflight-12345678-1234-4234-8234-123456789abe", [("codex", "chatgpt.com")] * 2, "gpt-6.2-astra"),
+        "native-antigravity-neon": (
+            "preflight-12345678-1234-4234-8234-123456789abf",
+            [("antigravity", "daily-cloudcode-pa.googleapis.com")] * 2,
+            "gemini-4-neon-xhigh",
+        ),
+    }
+    covered_official = set()
+    for name, (session, routes, model) in expected.items():
+        payload = json.loads((root / name / session / "receipt.json").read_text())
         since = payload["started_ns"] / 1e9
-        assert preflight.route_from_host_receipt(str(root / name), RECEIPT_SESSION, since, 1, preflight.Deadline(3)) == routes
+        got = preflight.route_from_host_receipt(str(root / name), session, since, 1, preflight.Deadline(3))
+        assert got == routes
+        if model is not None:
+            assert all(route in preflight.ROUTES[model] for route in got)
+            if model in preflight.MODELS:
+                covered_official.add(model)
+    assert covered_official == set(preflight.MODELS)
     for name in ("unfinished", "forgery-tail", "native-claude-disconnect"):
         assert preflight.route_from_host_receipt(str(root / name), RECEIPT_SESSION, time.time(), 0.1, preflight.Deadline(3)) is None
 
@@ -1551,19 +1567,24 @@ def test_receipt_container_backend_is_explicit_and_bounded(tmp_path, monkeypatch
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("routes,ok", [
-    (["claude@api.anthropic.com", "claude@api.anthropic.com"], True),
-    (["claude@api.anthropic.com", "antigravity@daily-cloudcode-pa.googleapis.com"], False),
-    (["other", "claude@api.anthropic.com"], False),
+@pytest.mark.parametrize("model,routes,ok", [
+    ("gpt-6.2-sol", ["codex@chatgpt.com", "codex@chatgpt.com"], True),
+    ("gpt-6.2-sol", ["codex@chatgpt.com", "antigravity@daily-cloudcode-pa.googleapis.com"], False),
+    ("gpt-6.2-astra", ["codex@chatgpt.com"], True),
+    ("gemini-4-neon-xhigh", ["antigravity@daily-cloudcode-pa.googleapis.com"], True),
+    ("gemini-4-neon-xhigh", ["codex@chatgpt.com"], False),
+    (OPUS, ["claude@api.anthropic.com", "claude@api.anthropic.com"], True),
+    (OPUS, ["claude@api.anthropic.com", "antigravity@daily-cloudcode-pa.googleapis.com"], False),
+    (OPUS, ["other", "claude@api.anthropic.com"], False),
 ])
-def test_receipt_probe_checks_every_attempt(tmp_path, monkeypatch, routes, ok):
+def test_receipt_probe_checks_every_attempt(tmp_path, monkeypatch, model, routes, ok):
     from types import SimpleNamespace
 
     _receipt(tmp_path, routes=routes)
     monkeypatch.setattr(preflight.uuid, "uuid4", lambda: RECEIPT_SESSION.removeprefix("preflight-"))
     monkeypatch.setattr(preflight, "round_trip", lambda *a: {"ok": True})
     args = SimpleNamespace(proxy_receipt_dir=str(tmp_path), proxy_url=LOCAL)
-    checks = preflight.probe_model(args, OPUS, "offline", preflight.Deadline(4))
+    checks = preflight.probe_model(args, model, "offline", preflight.Deadline(4))
     assert checks[0]["ok"] is ok
     assert checks[0]["detail"]["actual"] == routes
 

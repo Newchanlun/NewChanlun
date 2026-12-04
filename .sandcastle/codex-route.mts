@@ -17,10 +17,10 @@ export function codexRouteEnv(lookup?: KeyLookup): Record<string, string> {
   return { CLIPROXY_LOCAL_KEY: env.CLIPROXY_LOCAL_KEY };
 }
 
-export function codexWorker(options: { docker?: boolean; model?: ChildModel; effort?: "low" | "medium" | "high" | "xhigh" } = {}): AgentProvider {
+export function codexWorker(options: { docker?: boolean; model?: ChildModel; effort?: "low" | "medium" | "high" | "xhigh"; externalReview?: boolean } = {}): AgentProvider {
   const docker = options.docker;
   const model = options.model ?? MAIN_MODEL;
-  assertRoute(model);
+  assertRoute(model, undefined, { externalReview: options.externalReview });
   const home = mkdtempSync(join(tmpdir(), "sandcastle-codex-"));
   const workerHome = docker ? `/tmp/${home.split("/").at(-1)}` : home;
   const sessions = join(home, "sessions");
@@ -33,7 +33,7 @@ export function codexWorker(options: { docker?: boolean; model?: ChildModel; eff
     effort: options.effort ?? scheduler.workerEffort,
     sessionStorage: { hostSessionsDir: sessions, sandboxSessionsDir: `${workerHome}/sessions` },
   });
-  const overrides = providerOverrides().map((entry) => docker
+  const overrides = providerOverrides(model, { externalReview: options.externalReview }).map((entry) => docker
     ? entry.replace("http://127.0.0.1:8318/v1", "http://host.docker.internal:8318/v1") : entry);
   return {
     ...provider,

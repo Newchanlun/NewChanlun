@@ -1,7 +1,7 @@
 import type { BindMountSandboxHandle, SandboxProvider } from "@ai-hero/sandcastle";
 import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CodexTranscript, OUTPUT_SCHEMA, PROMPT_JSON_MODELS, assertRoute, type ChildModel } from "./codex-child.ts";
@@ -15,7 +15,7 @@ import { gitEnvironment } from "./git-environment.ts";
 export interface ReviewLaunch {
   run_id: string; launch_id: string; pr_number: number; model: ChildModel;
   base_sha: string; merge_base_sha: string; head_sha: string; controller_code_head: string;
-  checkout: string; prompt: string; mode: "review";
+  checkout: string; prompt: string; mode: "review"; base_instructions?: string;
 }
 export const REVIEW_IMAGE = "sandcastle:newchanlun";
 /** #1968：kimi 在 codex exec --output-schema 下把开场白当成终答、零工具调用就结束（PR #1966 实测 3/3）；
@@ -24,19 +24,36 @@ export { PROMPT_JSON_MODELS };
 export const PROMPT_JSON_INSTRUCTION = "\n最终消息只输出一个 JSON 对象，不加 Markdown 代码围栏、不加其它文字。"
   + "键恰为 status、summary、findings、validation：status 取 completed、blocked、failed 之一；"
   + "summary 为字符串；findings、validation 为字符串数组。";
+/** Antigravity 后端上的 gemini-4-neon-xhigh 遇到 Codex 默认 17 KB base instructions 会返回 429 RESOURCE_EXHAUSTED；
+ *  通过 model_instructions_file 改为精简只读审阅指令后可正常执行 shell 命令、遵循 --output-schema 并落盘 session。 */
+export const CUSTOM_INSTRUCTIONS_MODELS: ReadonlySet<string> = new Set(["gemini-4-neon-xhigh"]);
+export const REVIEW_BASE_INSTRUCTIONS = "You are a read-only code reviewer. Use shell commands to inspect git diff and relevant source files, then return the requested JSON object.\n";
 const inside = (root: string, path: string) => path === root || path.startsWith(root + sep);
 
 export function readLaunch(folder: string): ReviewLaunch {
   const path = join(folder, "launch.json");
   if (!lstatSync(path).isFile() || lstatSync(path).isSymbolicLink()) throw new Error("launch intent 不是普通文件");
   const launch = JSON.parse(readFileSync(path, "utf8")) as ReviewLaunch;
-  assertRoute(launch.model);
+  if (!launch || typeof launch !== "object" || Array.isArray(launch)) throw new Error("launch intent 不是对象");
+  if (typeof launch.model !== "string" || !launch.model.trim()) throw new Error("launch intent 缺少 model");
+  assertRoute(launch.model, undefined, { externalReview: true });
   for (const sha of [launch.base_sha, launch.merge_base_sha, launch.head_sha, launch.controller_code_head]) {
     if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("launch SHA 无效");
   }
   if (!/^[a-f0-9-]{36}$/.test(launch.run_id) || !/^[a-f0-9-]{36}$/.test(launch.launch_id)
     || !Number.isSafeInteger(launch.pr_number) || launch.pr_number <= 0 || launch.mode !== "review"
-    || typeof launch.prompt !== "string" || !launch.prompt.trim()) throw new Error("launch intent 不完整");
+    || typeof launch.prompt !== "string" || !launch.prompt.trim()
+    || (launch.base_instructions !== undefined && (typeof launch.base_instructions !== "string" || !launch.base_instructions.trim()))) {
+    throw new Error("launch intent 不完整");
+  }
+  const expectsCustomInstructions = CUSTOM_INSTRUCTIONS_MODELS.has(launch.model);
+  if (expectsCustomInstructions) {
+    if (launch.base_instructions !== REVIEW_BASE_INSTRUCTIONS) {
+      throw new Error("launch 基础指令缺失或与 worker 合同不一致");
+    }
+  } else if (launch.base_instructions !== undefined) {
+    throw new Error("非自定义基础指令模型不得携带 base_instructions");
+  }
   if (realpathSync(launch.checkout) !== launch.checkout || !lstatSync(join(launch.checkout, ".git")).isDirectory()) {
     throw new Error("只接受独立无凭据 clone，不接受 linked worktree");
   }
@@ -307,7 +324,7 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
   process.once("SIGTERM", cancel); process.once("SIGINT", cancel);
   try {
     launch = readLaunch(folder);
-    Object.assign(record, launch, { prompt: undefined });
+    Object.assign(record, launch, { prompt: undefined, base_instructions: undefined });
     record.phase = "lock";
     const lock = openSync(join(folder, "supervisor.lock"), "wx", 0o600);
     ownsLock = true;
@@ -358,11 +375,22 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     record.filesystem = await probeReviewFilesystem(handle, folder);
     save(folder, "supervisor.json", record);
     record.phase = "provider";
-    const provider = codexWorker({ docker: true, model: launch.model, effort: "xhigh" });
+    const provider = codexWorker({ docker: true, model: launch.model, effort: "xhigh", externalReview: true });
     const schema = join(folder, "output-schema.json");
     writeFileSync(schema, JSON.stringify(OUTPUT_SCHEMA), { mode: 0o600 });
     await handle.copyFileIn(schema, "/tmp/external-review-schema.json");
     if (cancelled) throw new Error("监督已取消");
+    const customInstructions = CUSTOM_INSTRUCTIONS_MODELS.has(launch.model);
+    if (customInstructions) {
+      if (launch.base_instructions !== REVIEW_BASE_INSTRUCTIONS) {
+        throw new Error("launch 基础指令缺失或与 worker 合同不一致");
+      }
+      const instructions = join(folder, "review-instructions.md");
+      writeFileSync(instructions, launch.base_instructions, { mode: 0o600 });
+      await handle.copyFileIn(instructions, "/tmp/external-review-instructions.md");
+      record.base_instructions_sha256 = createHash("sha256").update(launch.base_instructions).digest("hex");
+      if (cancelled) throw new Error("监督已取消");
+    }
     const promptJson = PROMPT_JSON_MODELS.has(launch.model);
     record.output_contract = promptJson ? "prompt" : "schema";
     const prompt = promptJson ? launch.prompt + PROMPT_JSON_INSTRUCTION : launch.prompt;
@@ -371,7 +399,9 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     // project_doc_max_bytes=0：不把候选仓 AGENTS.md 当指令自动注入每次请求（实测约 13k 字符，随每轮请求重发）；
     // 候选 AGENTS 本就是不可信审阅材料，审查员需要时可用 cat 读取。
     const command = built.command + " --skip-git-repo-check"
-      + (promptJson ? "" : " --output-schema /tmp/external-review-schema.json") + " -c 'features.apps=false' -c 'features.plugins=false'"
+      + (promptJson ? "" : " --output-schema /tmp/external-review-schema.json")
+      + (customInstructions ? " -c 'model_instructions_file=\"/tmp/external-review-instructions.md\"'" : "")
+      + " -c 'features.apps=false' -c 'features.plugins=false'"
       + " -c 'web_search=\"disabled\"' -c 'shell_environment_policy.inherit=\"core\"' -c 'project_doc_max_bytes=0' -";
     const transcript = new CodexTranscript(provider);
     const events = openSync(join(folder, "events.jsonl"), "wx", 0o600);

@@ -161,6 +161,13 @@ def test_narrow_admission_rejects_other_new_models(slug):
         parse_model(slug)
 
 
+def test_plan_roles_rejects_external_review_only_model_and_skips_it_in_judge_pool():
+    with pytest.raises(ValueError, match='仅限正式独审入口使用'):
+        plan_roles(MODELS.replace('gpt-6.1-sol', 'gemini-4-neon-xhigh', 1))
+    plan = plan_roles(MODELS.replace('arena cross-judge pool: ', 'arena cross-judge pool: gemini-4-neon-xhigh, '))
+    assert plan.judge != 'gemini-4-neon-xhigh'
+
+
 def test_v1_cli_source_and_existing_run_ignore_new_source(env, tmp_path, monkeypatch):
     from pilot1742 import cli
 

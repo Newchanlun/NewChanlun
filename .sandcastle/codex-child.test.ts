@@ -134,11 +134,15 @@ test("路由门：模型不得带 mf/、yd/ 等中转前缀，provider 只能是
   assert.ok(providerOverrides().every((item) => !item.includes(fixtureKey)));
 });
 
-test("#2334 现役模型可显式派发，不重复且不改变固定独审名单", () => {
+test("#2334 现役模型可显式派发，不重复且不改变固定独审名单", async () => {
   for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5", "grok-4.7"]) {
     assert.ok(ALLOWED_MODELS.includes(model), model);
     assert.doesNotThrow(() => assertRoute(model));
   }
+  assert.ok(!ALLOWED_MODELS.includes("gemini-4-neon-xhigh"));
+  assert.throws(() => assertRoute("gemini-4-neon-xhigh"), /仅限正式独审入口使用/);
+  await assert.rejects(() => boundedCodex("review", "/tmp/schema.json", undefined, "gemini-4-neon-xhigh"), /仅限正式独审入口使用/);
+  assert.doesNotThrow(() => assertRoute("gemini-4-neon-xhigh", undefined, { externalReview: true }));
   assert.equal(ALLOWED_MODELS.length, new Set(ALLOWED_MODELS).size);
   assert.deepEqual(EXTERNAL_REVIEW_MODELS, ["kimi-k3.1-pro", "claude-opus-5-5"]);
 });
@@ -154,14 +158,18 @@ test("deepagents/review 审查员与控制器 MODELS 相同、两家族不同，
     import {assertRoute, MODEL} from "./.sandcastle/codex-child.ts";
     import {codexWorker} from "./.sandcastle/codex-route.mts";
     import {modelFamily} from "./.sandcastle/docker-acceptance.mts";
+    import {claudeArgs} from "./.sandcastle/decision-claimer.mts";
     assert.deepEqual(["kimi-k3.1-pro", "claude-opus-5-5"].map(modelFamily), ["moonshot", "anthropic"]);
-    for (const model of ["kimi-k3.1-pro", "claude-opus-5-5", MODEL]) {
-      assert.doesNotThrow(() => assertRoute(model));
-      const built = codexWorker({docker: true, model}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
+    assert.deepEqual(["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh"].map(modelFamily), ["openai", "openai", "google"]);
+    assert.throws(() => codexWorker({docker: true, model: "gemini-4-neon-xhigh"}), /仅限正式独审入口使用/);
+    assert.throws(() => claudeArgs({model: "gemini-4-neon-xhigh", prompt: "x", cwd: "."}), /仅限正式独审入口使用/);
+    for (const model of [...new Set(["kimi-k3.1-pro", "claude-opus-5-5", "gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", MODEL])]) {
+      assert.doesNotThrow(() => assertRoute(model, undefined, {externalReview: true}));
+      const built = codexWorker({docker: true, model, externalReview: true}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
       assert.ok(built.command.includes(" -m '" + model + "'") && built.command.includes('model_provider="cliproxy-local"'));
     }
-    for (const model of ["mf/kimi-k3.1-pro", "yd/kimi-k3.1-pro", "moonshot/kimi-k3.1-pro"]) assert.throws(() => assertRoute(model), /中转前缀/);
-    for (const provider of ["openai", "kimi", "moonshot"]) assert.throws(() => assertRoute("kimi-k3.1-pro", provider), /cliproxy-local/);
+    for (const model of ["mf/gpt-6.2-sol", "yd/gemini-4-neon-xhigh", "ag/gemini-4-neon-xhigh"]) assert.throws(() => assertRoute(model, undefined, {externalReview: true}), /中转前缀/);
+    for (const provider of ["openai", "kimi", "google"]) assert.throws(() => assertRoute("gpt-6.2-sol", provider), /cliproxy-local/);
     assert.throws(() => assertRoute("kimi-k3.1-pro-highspeed"), /模型只能是/);
     console.log(MODEL);
   `;
@@ -174,6 +182,11 @@ test("deepagents/review 审查员与控制器 MODELS 相同、两家族不同，
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), main ?? "gpt-6.1-sol");
   }
+  const rejectedEnv: NodeJS.ProcessEnv = { ...process.env, SANDCASTLE_MAIN_MODEL: "gemini-4-neon-xhigh" };
+  const rejected = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e",
+    `import "./.sandcastle/decision-claimer.mts";`], { cwd: join(__dirname, ".."), encoding: "utf8", env: rejectedEnv });
+  assert.notEqual(rejected.status, 0, "SANDCASTLE_MAIN_MODEL=gemini-4-neon-xhigh 必须在配置边界被拒绝");
+  assert.match(rejected.stderr, /SANDCASTLE_MAIN_MODEL|mainModel/);
 });
 
 test("#1742 显式模型只接白名单：gpt-6.1-sol 进入 -m，白名单外与中转前缀在建目录前失败", async () => {
