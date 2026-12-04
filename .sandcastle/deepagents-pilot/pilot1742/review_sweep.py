@@ -605,46 +605,47 @@ class Sweep:
                                        "本地也缺对象") from None
         return sorted(p for p in raw.decode().split("\0") if p)
 
-    def _latest_review_state(self, number: int, head: str, remote_review: str | None) -> str:
-        """比对本 PR、本 head 本地最新登记 run 与远端 deepagents/review 状态及描述，返回四态之一：
-        - ready：本地最新 run 属当前审查合同、已发布 PASS，且远端为 success 且非空描述与本地发布回执逐字一致；
+    def _latest_review_info(self, number: int, head: str, remote_review: str | None) -> tuple[str, str | None, int | None]:
+        """比对本 PR、本 head 本地最新登记 run、head 归属与远端 deepagents/review 状态及描述，
+        返回 (state, run_id, repository_id)，其中 state 为四态之一：
+        - ready：本地最新 run 属当前审查合同、已发布 PASS、head 持久化归属指向同一 run_id，且远端为 success 且非空描述逐字一致；
         - blocked：本地最新 run 已发布非 PASS（BLOCK/FAILED），且远端一致为 failure；
-        - reconcile：本地最新 run 已到已发布终态（decide 会返回 done，不再自动派审），但远端状态或描述与之不符（含缺失）；
+        - reconcile：本地最新 run 已到已发布终态（decide 会返回 done，不再自动派审），但远端状态、描述或 head 归属与之不符；
         - pending：尚无本地记录、未到已发布终态或仅存旧合同 PASS（待新审）。"""
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
         latest = latest_registered(runs)
         if latest is None:
-            return "pending"
+            return "pending", None, None
         outcome = latest["outcome"]
         if not outcome or outcome.get("verdict") == "STALE" or "publication" not in outcome:
-            return "pending"
+            return "pending", None, None
         verdict = outcome.get("verdict")
         if verdict != "PASS":
-            return "blocked" if remote_review == "failure" else "reconcile"
+            return ("blocked" if remote_review == "failure" else "reconcile"), None, None
         if not self._matches_current_contract(latest):
-            return "pending"
+            return "pending", None, None
+        target = latest["target"]
+        run_id = target.get("run_id")
+        repo_id = target.get("repository_id")
         publication = outcome.get("publication")
         expected_desc = publication.get("description") if isinstance(publication, dict) else None
-        if (not isinstance(publication, dict) or publication.get("state") != "success"
+        if (not isinstance(run_id, str) or not run_id or type(repo_id) is not int
+                or not isinstance(publication, dict) or publication.get("state") != "success"
                 or not isinstance(expected_desc, str) or not expected_desc):
-            return "reconcile"
+            return "reconcile", None, None
+        owner = self.lane.head_status_owner(repo_id, head)
+        if not isinstance(owner, dict) or owner.get("run_id") != run_id:
+            return "reconcile", None, None
         remote_desc = self.github.review_description(head)
         if remote_review != "success" or not isinstance(remote_desc, str) or not remote_desc or remote_desc != expected_desc:
-            return "reconcile"
-        return "ready"
+            return "reconcile", None, None
+        return "ready", run_id, repo_id
+
+    def _latest_review_state(self, number: int, head: str, remote_review: str | None) -> str:
+        return self._latest_review_info(number, head, remote_review)[0]
 
     def _latest_review_ready(self, number: int, head: str, remote_review: str | None = "success") -> bool:
         return self._latest_review_state(number, head, remote_review) == "ready"
-
-    def _latest_repo_id(self, number: int, head: str, pr: dict[str, Any]) -> int | None:
-        runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
-        latest = latest_registered(runs)
-        if latest is not None:
-            repo_id = latest["target"].get("repository_id")
-            if type(repo_id) is int:
-                return repo_id
-        fallback = ((pr.get("base") or {}).get("repo") or {}).get("id")
-        return fallback if type(fallback) is int else None
 
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
@@ -664,6 +665,9 @@ class Sweep:
         except Exception as error:
             raise EvidenceInsufficient(f"复核 head 失败：{type(error).__name__}: {error}") from None
         armed = bool(state["auto_merge"] or again["auto_merge"])
+        if armed:
+            # 将第二次读取观测到的原生 auto-merge 同步回 states，确保后续读取超时进入 fail_closed 时同样撤销。
+            state["auto_merge"] = True
         if again["head"] != head:
             return ({"action": "head-moved", "classified": head, "now": again["head"]}, False,
                     "disable" if armed else None)
@@ -679,7 +683,7 @@ class Sweep:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
         review = checks.get("deepagents/review")
         behind = state["mergeable_state"] == "behind"
-        review_state = self._latest_review_state(number, head, review)
+        review_state, run_id, repo_id = self._latest_review_info(number, head, review)
         review_ready = review_state == "ready"
         if review_action == "done" and review_state == "reconcile":
             # 本 head 本地审查已发布终态（decide 返回 done，不会再自动派审），但远端状态或描述与本地记录不一致：
@@ -711,6 +715,8 @@ class Sweep:
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
         if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green:
+            assert run_id is not None and repo_id is not None
+            self._merge_bindings[number] = (run_id, repo_id)
             return {"action": "merged"}, candidate, "merge"
         return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                 "mergeable_state": state["mergeable_state"], "queue_head": is_head,
@@ -798,7 +804,8 @@ class Sweep:
             if unsafe:  # 执行器自写的 success 会满足必需检查，正式审查可能还没跑完就合入：本轮不合入
                 gate_ok = False
                 actions.append({"action": "auto-merge-unsafe", "reason": unsafe})
-        plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool, int | None]] = []
+        self._merge_bindings: dict[int, tuple[str, int]] = {}
+        plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool, tuple[str, int] | None]] = []
         head_free = True
         for pr in pulls:  # 与 tick 同序（PR 号升序）：队首是第一个仍可能合入的 PR
             number = pr["number"]
@@ -808,129 +815,142 @@ class Sweep:
                 continue
             if number not in states:
                 continue
-            armed = states[number].get("auto_merge") is not False
             claimed = False
             write: str | None
+            expected: tuple[str, int] | None = None
             try:
                 result, claimed, write = self._plan_one(pr, states[number], gate_ok, head_free and evidence_ok,
                                                         number in reviewing_now, review_actions.get(number), bindings)
+                if write == "merge":
+                    expected = self._merge_bindings.get(number)
+                    if expected is None:
+                        raise EvidenceInsufficient("合入前缺少本地审查 run_id 或仓库 ID")
                 if (result["action"] not in ("head-moved", "needs-human-confirm", "needs-reconcile")
                         and result.get("review_ready", True)):
                     clean.add(number)
             except SourceUnreadable:
                 raise
             except Exception as error:  # 单个 PR 隔离；不明即不合入，并撤原生 auto-merge（失败关闭）
+                armed = states[number].get("auto_merge") is not False
                 kind = "evidence-insufficient" if isinstance(error, EvidenceInsufficient) else "error"
                 reason = str(error) if kind == "evidence-insufficient" else f"{type(error).__name__}: {error}"
                 result, write = {"action": kind, "reason": reason}, ("disable" if armed else None)
+            armed = states[number].get("auto_merge") is not False
             head_free = head_free and not claimed
-            repo_id = self._latest_repo_id(number, entry["head"], pr) if write == "merge" else None
-            plan.append((entry, result, write, armed, repo_id))
-        # 仍在只读阶段：先为所有待合入 PR 拿非阻塞 PR 锁 + head 状态锁并在锁内复核远端检查与本地记录，
-        # 全部复核完成后才进入写循环，确保任何复核读超时都发生在首次写之前，且双锁一直持到合入结束。
-        with ExitStack() as round_locks:
-            held: dict[int, ExitStack] = {}
-            prepared: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
-            for entry, result, write, armed, repo_id in plan:
-                if write != "merge":
-                    prepared.append((entry, result, write, armed))
-                    continue
-                number, head = entry["pr"], entry["head"]
-                if repo_id is None:
-                    clean.discard(number)
-                    prepared.append((entry, {
-                        "action": "evidence-insufficient",
-                        "reason": "缺少仓库 ID，无法获取 head 状态锁进行合入前复核",
-                        "review_ready": False,
-                    }, "disable" if armed else None, armed))
-                    continue
-                pr_stack = ExitStack()
-                try:
-                    pr_stack.enter_context(self.lane.pr_lock(number, blocking=False))
-                    pr_stack.enter_context(self.lane.head_status_lock(repo_id, head))
-                except (BlockingIOError, EffectPending):
-                    pr_stack.close()
-                    clean.discard(number)
-                    prepared.append((entry, {
-                        "action": "waiting",
-                        "reason": "PR 审查锁或 head 状态锁正被其他进程持有，下一轮再复核合入",
-                        "checks": {name: "success" for name in MERGE_CHECKS},
-                        "mergeable_state": states[number]["mergeable_state"],
-                        "queue_head": True,
-                        "review_ready": False,
-                    }, "disable" if armed else None, armed))
-                    continue
-                try:
-                    live_checks = self.github.checks(head, bindings)
-                    live_state = self._latest_review_state(number, head, live_checks.get("deepagents/review"))
-                except SourceUnreadable:
-                    pr_stack.close()
-                    raise
-                except Exception as error:
-                    pr_stack.close()
-                    clean.discard(number)
-                    prepared.append((entry, {"action": "error", "reason": f"{type(error).__name__}: {error}"},
-                                     "disable" if armed else None, armed))
-                    continue
-                live_ready = live_state == "ready"
-                if live_state == "reconcile":
-                    pr_stack.close()
-                    clean.discard(number)
-                    prepared.append((entry, {
-                        "action": "needs-reconcile",
-                        "reason": "合入前复核发现远端 deepagents/review 状态或描述与本地当前合同发布记录不一致",
-                        "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
-                        "mergeable_state": states[number]["mergeable_state"],
-                        "queue_head": False,
-                        "review_ready": False,
-                    }, "disable" if armed else None, armed))
-                elif not all(live_checks.get(name) == "success" for name in MERGE_CHECKS) or not live_ready:
-                    pr_stack.close()
-                    if not live_ready:
-                        clean.discard(number)
-                    prepared.append((entry, {
-                        "action": "waiting",
-                        "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
-                        "mergeable_state": states[number]["mergeable_state"],
-                        "queue_head": True,
-                        **({} if live_ready else {"review_ready": False}),
-                    }, "disable" if (armed and not live_ready) else None, armed))
-                else:
-                    round_locks.push(pr_stack)
-                    held[number] = pr_stack
-                    prepared.append((entry, result, write, armed))
-            for entry, result, write, armed in prepared:
-                number, head = entry["pr"], entry["head"]
-                write_started = False
-                try:
-                    if write == "merge":
-                        write_started = True
-                        self.github.merge(number, head)
-                    elif write == "update":
-                        write_started = True
-                        self.github.update_branch(number, head)
-                    elif write == "disable":
-                        write_started = True
-                        result = {**result, **self._withdraw(number, True)}
-                        if result.get("auto_merge_withdrawn"):
-                            withdrawn.add(number)
-                except SourceUnreadable as error:  # 写超时：结果不明，本轮余下的写不再做
-                    if write_started:
-                        actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
-                    raise
-                except Exception as error:  # 写失败：不明即撤原生 auto-merge
-                    result = {"action": "error", "reason": f"{type(error).__name__}: {error}"}
-                    if write != "disable":
+            plan.append((entry, result, write, armed, expected))
+        for entry, result, write, armed, expected in plan:
+            number, head = entry["pr"], entry["head"]
+            write_started = False
+            try:
+                if write == "merge":
+                    assert expected is not None
+                    expected_run_id, repo_id = expected
+                    with ExitStack() as lock_stack:
                         try:
-                            result.update(self._withdraw(number, armed))
-                        except SourceUnreadable as timeout:  # 撤销也超时：这一行先记下再整轮作废
-                            actions.append({**entry, **result, "auto_merge_withdrawn": False,
-                                            "withdraw_error": str(timeout)})
-                            raise
-                finally:
-                    if number in held:
-                        held.pop(number).close()
-                actions.append({**entry, **result})
+                            lock_stack.enter_context(self.lane.pr_lock(number, blocking=False))
+                            ownership = lock_stack.enter_context(self.lane.head_status_lock(repo_id, head))
+                        except (BlockingIOError, EffectPending):
+                            lock_stack.close()
+                            clean.discard(number)
+                            result = {
+                                "action": "waiting",
+                                "reason": "PR 审查锁或 head 状态锁正被其他进程持有，下一轮再复核合入",
+                                "checks": {name: "success" for name in MERGE_CHECKS},
+                                "mergeable_state": states[number]["mergeable_state"],
+                                "queue_head": True,
+                                "review_ready": False,
+                            }
+                            if armed:
+                                write = "disable"
+                                write_started = True
+                                result.update(self._withdraw(number, True))
+                                if result.get("auto_merge_withdrawn"):
+                                    withdrawn.add(number)
+                        except Exception as error:
+                            # 单 PR 的锁目录权限/属主/IO 异常隔离在本 PR 内，先释放已取得锁再撤 auto-merge，不中断其余 PR。
+                            lock_stack.close()
+                            clean.discard(number)
+                            result = {
+                                "action": "evidence-insufficient",
+                                "reason": f"获取合入审查锁失败：{type(error).__name__}: {error}",
+                                "review_ready": False,
+                            }
+                            if armed:
+                                write = "disable"
+                                write_started = True
+                                result.update(self._withdraw(number, True))
+                                if result.get("auto_merge_withdrawn"):
+                                    withdrawn.add(number)
+                        else:
+                            # 在非阻塞 PR 锁 + (repo, head) 状态锁内只读核对本地登记历史与持久化 head 归属
+                            # （零网络读，不破坏“读超时在首次写之前”与单次检查语义），双锁持续持有到 merge 返回。
+                            owner = ownership.owner()
+                            latest = latest_registered(
+                                [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+                            )
+                            latest_outcome = latest["outcome"] if latest is not None else None
+                            latest_pub = latest_outcome.get("publication") if isinstance(latest_outcome, dict) else None
+                            if not isinstance(owner, dict) or owner.get("run_id") != expected_run_id:
+                                lock_stack.close()
+                                clean.discard(number)
+                                result = {
+                                    "action": "needs-reconcile",
+                                    "reason": "head 状态归属已被其他审查 run 接管或缺失，禁止按旧回执合入",
+                                    "checks": {name: "success" for name in MERGE_CHECKS},
+                                    "mergeable_state": states[number]["mergeable_state"],
+                                    "queue_head": False,
+                                    "review_ready": False,
+                                }
+                                if armed:
+                                    write = "disable"
+                                    write_started = True
+                                    result.update(self._withdraw(number, True))
+                                    if result.get("auto_merge_withdrawn"):
+                                        withdrawn.add(number)
+                            elif (latest is None or latest["target"].get("run_id") != expected_run_id
+                                    or not self._matches_current_contract(latest)
+                                    or not isinstance(latest_outcome, dict) or latest_outcome.get("verdict") != "PASS"
+                                    or not isinstance(latest_pub, dict) or latest_pub.get("state") != "success"):
+                                lock_stack.close()
+                                clean.discard(number)
+                                result = {
+                                    "action": "waiting",
+                                    "checks": {name: "success" for name in MERGE_CHECKS},
+                                    "mergeable_state": states[number]["mergeable_state"],
+                                    "queue_head": True,
+                                    "review_ready": False,
+                                }
+                                if armed:
+                                    write = "disable"
+                                    write_started = True
+                                    result.update(self._withdraw(number, True))
+                                    if result.get("auto_merge_withdrawn"):
+                                        withdrawn.add(number)
+                            else:
+                                write_started = True
+                                self.github.merge(number, head)
+                elif write == "update":
+                    write_started = True
+                    self.github.update_branch(number, head)
+                elif write == "disable":
+                    write_started = True
+                    result = {**result, **self._withdraw(number, True)}
+                    if result.get("auto_merge_withdrawn"):
+                        withdrawn.add(number)
+            except SourceUnreadable as error:  # 写超时：结果不明，本轮余下的写不再做
+                if write_started:
+                    actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
+                raise
+            except Exception as error:  # 写失败：不明即撤原生 auto-merge
+                result = {"action": "error", "reason": f"{type(error).__name__}: {error}"}
+                if write != "disable":
+                    try:
+                        result.update(self._withdraw(number, armed))
+                    except SourceUnreadable as timeout:  # 撤销也超时：这一行先记下再整轮作废
+                        actions.append({**entry, **result, "auto_merge_withdrawn": False,
+                                        "withdraw_error": str(timeout)})
+                        raise
+            actions.append({**entry, **result})
         return actions
 
 

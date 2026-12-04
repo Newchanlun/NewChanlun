@@ -630,6 +630,14 @@ class ExternalReview:
         with head_status(self.state_root / "status-locks", repository_id, head_sha) as ownership:
             yield ownership
 
+    def head_status_owner(self, repository_id: int, head_sha: str) -> dict | None:
+        """只读查看该 (repository_id, head_sha) 当前持久化的状态归属（publisher.json）；不创建目录。"""
+        folder = self.state_root / "status-locks" / f"r{repository_id}-{head_sha}"
+        path = folder / "publisher.json"
+        if not path.exists():
+            return None
+        return _read(path)
+
     def recent_input_tokens(self, window_seconds: int = 86400) -> int:
         """近 window 内结束的 reviewer 回执里记下的输入 token 合计（worker 写入 receipt.usage）。读不了的回执跳过；
         没有 usage 字段的旧回执（本闸上线前）记 0。用量未报的（usage.reported 为 false：被关停的独审）按命令数估算，

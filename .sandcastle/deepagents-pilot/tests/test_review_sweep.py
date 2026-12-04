@@ -139,6 +139,8 @@ def seed_published_pass(lane, number, head, *, base="0" * 40, ended=None, github
     }
     ext._save(folder / "target.json", target)
     ext._save(folder / "outcome.json", outcome)
+    ext._save(lane.state_root / "status-locks" / f"r1150335160-{head}" / "publisher.json",
+              {"run_id": target["run_id"], "target": target})
     if ended is not None:
         os.utime(folder / "outcome.json", (ended, ended))
     if github is not None:
@@ -337,7 +339,7 @@ def test_merge_rechecks_latest_attempt_under_pr_lock_against_toctou_registration
     assert calls["planned_merge"] is True
     assert acts(actions) == ["done", "waiting"]
     assert github.calls == []
-    assert calls["checks"] == 2
+    assert calls["checks"] == 1
     assert next(a for a in actions if a["action"] == "waiting")["review_ready"] is False
 
     # 确认真正合入时持有与登记相同的 p{number}.lock（非阻塞排他锁探针必须报 BlockingIOError）。
@@ -495,13 +497,89 @@ def test_native_auto_merge_withdrawn_when_old_success_or_diverged_and_ci_pending
     assert github.calls == [("disable", 1810)]
 
 
-def test_second_pr_recheck_timeout_aborts_before_any_merge_in_round(lane, capsys):
-    """同轮两个 PR 都计划合入时，第二个 PR 在锁内二次复核检查时超时：本轮一个 PR 也不得合入（读超时在首次写之前），
-    写 round-skipped 并释放第一个 PR 已拿的锁。"""
+def test_second_pr_read_auto_merge_persists_to_fail_closed_on_later_timeout(lane, capsys, monkeypatch):
+    """第一次读 PR 时 auto_merge=False、第二次复核读 PR 时发现已挂上原生 auto-merge 且当前合同尚未放行；
+    后续另一个 PR 读阶段超时进入 fail_closed 时，兜底必须看到最新挂载状态并撤销原生 auto-merge。"""
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1811])
+    with monkeypatch.context() as legacy:
+        _external_review._use_contract(legacy, _external_review.LEGACY_MODELS, _external_review.LEGACY_POLICY)
+        a1 = lane.review_pr(1810, 1)
+    green(github, head, **{"ci-ok": "pending"})
+    github.review_descriptions[head] = a1["publication"]["description"]
+
+    reads_1810 = {"n": 0}
+    original_pr = github.pr
+
+    def pr_with_late_arm_and_peer_timeout(number):
+        if number == 1810:
+            reads_1810["n"] += 1
+            state = original_pr(number)
+            # tick 阶段第一次读为 False；_plan_one 第二次复核读时已挂上原生 auto-merge。
+            state["auto_merge"] = reads_1810["n"] >= 2
+            return state
+        return original_pr(number)
+
+    original_checks = github.checks
+
+    def checks_hang_on_1811(h, bindings):
+        if h == f"{1811:040d}":
+            _hang()
+        return original_checks(h, bindings)
+
+    github.pr = pr_with_late_arm_and_peer_timeout
+    github.checks = checks_hang_on_1811
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    assert ServeRound(sweep, clock=Clock())() is None
+    assert github.calls == [("disable", 1810)]
+    lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
+    assert any(a.get("pr") == 1810 and a["action"] == "fail-closed-withdraw" and a["auto_merge_withdrawn"] is True for a in lines)
+    assert lines[-1]["action"] == "round-skipped"
+
+
+def test_head_ownership_taken_by_peer_pr_blocks_merge_even_when_github_still_shows_old_success(lane):
+    """两个 PR 共享同一 SHA：对端 PR 接管 head 持久化归属（如发送未明状态请求后放锁），即使 GitHub 仍返回
+    本 PR 的旧 success 与描述，锁内归属校验也必须拦下合入并转为 needs-reconcile。"""
+    from pilot1742 import external_review as ext
+
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+    green(github, head)
+    repo_id = a1["target"]["repository_id"]
+    owner_file = lane.state_root / "status-locks" / f"r{repo_id}-{head}" / "publisher.json"
+
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    original_plan_one = sweep._plan_one
+
+    def plan_one_then_peer_takes_head(*args, **kwargs):
+        result, claimed, write = original_plan_one(*args, **kwargs)
+        assert write == "merge"
+        ext._save(owner_file, {"run_id": "peer-run-on-same-head", "target": {**a1["target"], "pr_number": 1811}})
+        return result, claimed, write
+
+    sweep._plan_one = plan_one_then_peer_takes_head
+    actions = sweep.tick()
+    assert acts(actions, 1810) == ["done", "needs-reconcile"]
+    assert github.calls == []
+    rec = next(a for a in actions if a["action"] == "needs-reconcile")
+    assert rec["queue_head"] is False and rec["review_ready"] is False
+
+    # 下一轮在规划阶段即识别归属不符，直接标 needs-reconcile 并释放队首。
+    sweep._plan_one = original_plan_one
+    actions_next = sweep.tick()
+    assert acts(actions_next, 1810) == ["done", "needs-reconcile"] and github.calls == []
+
+
+def test_single_pr_lock_identity_error_is_isolated_and_does_not_abort_round(lane):
+    """单个 PR 的状态锁目录权限异常（IdentityError）必须隔离在该 PR 内：释放已拿到的 PR 锁、
+    记录 evidence-insufficient，不影响同轮其余 PR 正常合入与撤销原生 auto-merge。"""
     import fcntl
 
     github = FakeGitHub(lane)
-    _more_pulls(lane, github, [1805])
+    _more_pulls(lane, github, [1805, 1811])
     head_1805 = f"{1805:040d}"
     head_1810 = lane.gateway.pr["head"]["sha"]
     green(github, head_1805)
@@ -509,33 +587,27 @@ def test_second_pr_recheck_timeout_aborts_before_any_merge_in_round(lane, capsys
     seed_published_pass(lane, 1805, head_1805, github=github)
     a1 = lane.review_pr(1810, 1)
     assert a1["verdict"] == "PASS"
+    github.files[1811] = [{"filename": ".env", "status": "modified", "changes": 1}]
+    github.states[1811] = {"auto_merge": True}
 
-    seen_1810 = {"n": 0}
-    original_checks = github.checks
+    bad_dir = lane.state_root / "status-locks" / f"r1150335160-{head_1805}"
+    os.chmod(bad_dir, 0o755)
+    try:
+        sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+        actions = sweep.tick()
+    finally:
+        os.chmod(bad_dir, 0o700)
 
-    def checks_timeout_on_second_1810(h, bindings):
-        if h == head_1810:
-            seen_1810["n"] += 1
-            if seen_1810["n"] == 2:
-                _hang()
-        return original_checks(h, bindings)
-
-    github.checks = checks_timeout_on_second_1810
-    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
-    assert ServeRound(sweep, clock=Clock())() is None
-    assert [c for c in github.calls if c[0] == "merge"] == []
-    lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
-    assert lines[-1]["action"] == "round-skipped"
-    # 第一个 PR 1805 在复核阶段拿过的 PR 锁与 head 状态锁在异常退出时必须已全部释放。
-    for lock_path in (
-        lane.state_root / "pr-locks" / "p1805.lock",
-        lane.state_root / "status-locks" / f"r1150335160-{head_1805}" / "owner.lock",
-    ):
-        fd = os.open(lock_path, os.O_RDONLY)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        finally:
-            os.close(fd)
+    assert "evidence-insufficient" in acts(actions, 1805)
+    assert ("merge", 1805, head_1805) not in github.calls
+    assert ("merge", 1810, head_1810) in github.calls
+    assert ("disable", 1811) in github.calls
+    # PR 1805 的 pr_lock 必须已释放。
+    fd = os.open(lane.state_root / "pr-locks" / "p1805.lock", os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        os.close(fd)
 
 
 def test_merge_serializes_with_same_head_peer_pr_status_publication(lane):
