@@ -435,16 +435,25 @@ class BoatExecution(WorkerExecution):
             if json.loads((local / ".complete.json").read_text()) != binding.identity:
                 raise ExecutionUnknown("完整工蜂包身份不符")
             request_path = local / "request.json"
-            if request_path.exists():
-                req_model = json.loads(request_path.read_text()).get("model")
-                try:
-                    parsed_req = str(parse_model(req_model)) if isinstance(req_model, str) else ""
-                except ValueError as exc:
-                    raise ExecutionUnknown(f"Boat 已封包请求含非法模型：{exc}") from None
-                if not parsed_req or parsed_req != expected_model:
-                    raise ExecutionUnknown(f"Boat 已封包模型 {req_model!r} 与冻结角色模型 {expected_model!r} 不符，拒绝复用")
+            if not request_path.is_file() or request_path.is_symlink():
+                raise ExecutionUnknown("Boat 已封包缺少 request.json，拒绝复用")
+            try:
+                cached_req = json.loads(request_path.read_text())
+            except (OSError, json.JSONDecodeError) as exc:
+                raise ExecutionUnknown(f"Boat 已封包 request.json 不可读：{exc}") from None
+            if not isinstance(cached_req, dict):
+                raise ExecutionUnknown("Boat 已封包 request.json 格式无效，拒绝复用")
+            req_model = cached_req.get("model")
+            try:
+                parsed_req = str(parse_model(req_model)) if isinstance(req_model, str) else ""
+            except ValueError as exc:
+                raise ExecutionUnknown(f"Boat 已封包请求含非法模型：{exc}") from None
+            if not parsed_req or parsed_req != expected_model:
+                raise ExecutionUnknown(f"Boat 已封包模型 {req_model!r} 与冻结角色模型 {expected_model!r} 不符，拒绝复用")
             return local
         intent = json.loads((self.run.dir / "intents" / f"{key.name}.json").read_text())
+        if not isinstance(intent, dict):
+            raise ExecutionUnknown("Boat intent 格式无效，拒绝封包")
         raw_model = intent.get("model")
         try:
             intent_model = str(parse_model(raw_model)) if isinstance(raw_model, str) else ""

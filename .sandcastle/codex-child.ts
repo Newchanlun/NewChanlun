@@ -22,7 +22,14 @@ export const MODEL = MAIN_MODEL;
 export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["kimi-k3.1-pro", "claude-opus-5-5"];
 /** 仅在正式独审入口配置了专属基础指令的模型，不向通用工蜂入口开放（唯一来源见 scheduler-config.mts）。 */
 export { EXTERNAL_REVIEW_ONLY_MODELS };
-const PILOT_ALLOWED_MODELS = ["gpt-6.2-sol", "gpt-6.2-astra", "claude-fable-5-2", "claude-sonnet-5-5"] as const;
+const PILOT_ALLOWED_MODELS = [
+  "gpt-6.1-sol",
+  "gpt-6-astra",
+  "gpt-6.2-sol",
+  "gpt-6.2-astra",
+  "claude-fable-5-2",
+  "claude-sonnet-5-5",
+] as const;
 /** #1742：通用工蜂可显式选的模型；缺省仍是 MODEL。保留历史显式模型，仅限独审的模型不进本表。 */
 export const ALLOWED_MODELS: readonly string[] = [
   ...new Set([

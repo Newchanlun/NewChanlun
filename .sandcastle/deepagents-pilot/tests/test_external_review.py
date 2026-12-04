@@ -1750,10 +1750,21 @@ def test_pass_message_quoting_block_is_not_block_evidence(lane, env):
     """D5 f19adb21 Sol P2：合法 PASS 在说明里提到 VERDICT: BLOCK，不得被当成 BLOCK 证据。"""
     first = lane.review_pr(1810)
     worker = lane.state_root / "runs" / ReviewTarget(**first["target"]).key / MODELS[0]
-    text = json.dumps({"status": "completed", "summary": "VERDICT: PASS\n未发现会导致 VERDICT: BLOCK 的问题",
-                       "findings": [], "validation": ["检查过 VERDICT: BLOCK 的触发条件"]})
-    (worker / "events.jsonl").write_text(json.dumps({"type": "item.completed",
-                                                     "item": {"type": "agent_message", "text": text}}) + "\n")
+    payload = {"status": "completed", "summary": "VERDICT: PASS\n未发现会导致 VERDICT: BLOCK 的问题",
+               "findings": [], "validation": ["检查过 VERDICT: BLOCK 的触发条件"]}
+    text = json.dumps(payload)
+    events_path = worker / "events.jsonl"
+    updated_lines = []
+    for raw in events_path.read_text().splitlines():
+        item = json.loads(raw)
+        if item.get("type") == "item.completed" and (item.get("item") or {}).get("type") == "agent_message":
+            item["item"]["text"] = text
+        updated_lines.append(json.dumps(item))
+    events_path.write_text("\n".join(updated_lines) + "\n")
+    receipt_path = worker / "receipt.json"
+    receipt = json.loads(receipt_path.read_text())
+    receipt["result"] = payload
+    receipt_path.write_text(json.dumps(receipt))
     _advance_main(lane, env)
     assert lane.review_pr(1810)["reused_from"]["run_id"] == first["run_id"]
 
@@ -2572,3 +2583,45 @@ def test_reuse_admission_revalidates_per_model_receipt_launch_and_instructions(l
     second = lane.review_pr(1810)
     assert "reused_from" not in second and second["verdict"] == "PASS"
     assert [r["model"] for r in second["reviews"]] == list(models)
+
+
+def test_neon_failed_receipt_preserves_failure_code_over_missing_digest(lane, monkeypatch):
+    """Neon 遇到超时或限流失败时回执不含 base_instructions_sha256；validate_review 须先报告 failure_code 而非误报摘要不符。"""
+    models = ("gpt-6.2-sol", "gemini-4-neon-xhigh")
+    monkeypatch.setattr(module, "MODELS", models)
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", module.review_contract(module.POLICY, models))
+    result = lane.review_pr(1810)
+    target = ReviewTarget(**result["target"])
+    neon_folder = lane.state_root / "runs" / target.key / "gemini-4-neon-xhigh"
+    neon_launch = json.loads((neon_folder / "launch.json").read_text())
+    neon_receipt = json.loads((neon_folder / "receipt.json").read_text())
+    failed_receipt = {
+        **neon_receipt,
+        "status": "failed",
+        "exit_code": 1,
+        "turn_completed": False,
+        "failure_code": "rate_limit",
+    }
+    failed_receipt.pop("base_instructions_sha256", None)
+    outcome = validate_review(target, neon_launch, failed_receipt, neon_folder, lane.source)
+    assert outcome.verdict == "FAILED"
+    assert "failure_code=rate_limit" in outcome.reason
+    assert "基础指令摘要" not in outcome.reason
+
+
+@pytest.mark.parametrize("damaged", ["session-null", "events-null", "launch-null", "receipt-null"])
+def test_damaged_non_dict_history_evidence_vetoes_reuse_without_crashing(lane, env, damaged):
+    """历史 session/events/launch/receipt 为合法非对象 JSON（如 null）时，不得抛出 AttributeError 中断新审阅登记。"""
+    first = lane.review_pr(1810)
+    worker = lane.state_root / "runs" / ReviewTarget(**first["target"]).key / MODELS[0]
+    target_file = {
+        "session-null": "session.jsonl",
+        "events-null": "events.jsonl",
+        "launch-null": "launch.json",
+        "receipt-null": "receipt.json",
+    }[damaged]
+    (worker / target_file).write_text("null\n")
+    _advance_main(lane, env)
+    second = lane.review_pr(1810)
+    assert "reused_from" not in second and second["verdict"] == "PASS"
+    assert [r["model"] for r in second["reviews"]] == list(MODELS)

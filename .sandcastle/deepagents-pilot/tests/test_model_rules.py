@@ -224,6 +224,21 @@ def test_boat_build_rejects_tampered_intent_with_external_review_only_or_mismatc
         with pytest.raises(ExecutionUnknown, match=match):
             exec_obj._build(key, binding)
 
+    cached_pkg = run.dir / 'boat/packages' / binding.package_id
+    cached_pkg.mkdir(parents=True, exist_ok=True)
+    (cached_pkg / '.complete.json').write_text(json.dumps(binding.identity))
+    with pytest.raises(ExecutionUnknown, match='缺少 request.json'):
+        exec_obj._build(key, binding)
+    (cached_pkg / 'request.json').write_text('null')
+    with pytest.raises(ExecutionUnknown, match='格式无效'):
+        exec_obj._build(key, binding)
+    (cached_pkg / 'request.json').write_text(json.dumps({'model': 'gemini-4-neon-xhigh'}))
+    with pytest.raises(ExecutionUnknown, match='仅限正式独审入口使用'):
+        exec_obj._build(key, binding)
+    (cached_pkg / 'request.json').write_text(json.dumps({'model': 'gpt-6.1-sol'}))
+    with pytest.raises(ExecutionUnknown, match='冻结角色模型'):
+        exec_obj._build(key, binding)
+
 
 def test_v1_cli_source_and_existing_run_ignore_new_source(env, tmp_path, monkeypatch):
     from pilot1742 import cli

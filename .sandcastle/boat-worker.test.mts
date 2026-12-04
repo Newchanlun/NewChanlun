@@ -22,6 +22,7 @@ const cases = [
   { name: "拒绝模型漂移", output: valid, actual: "claude-opus-5-5" },
   { name: "历史四键协议", output: legacy, protocol: "legacy", success: true },
   { name: "Opus 保留 schema", output: valid, model: "claude-opus-5-5", success: true },
+  { name: "历史角色模型 gpt-6-astra 兼容", output: valid, model: "gpt-6-astra", success: true },
 ];
 
 for (const sample of cases) test(sample.name, () => {

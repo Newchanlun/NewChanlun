@@ -195,6 +195,33 @@ test("deepagents/review 审查员与控制器 MODELS 相同、两家族不同，
   assert.match(rejected.stderr, /SANDCASTLE_MAIN_MODEL|mainModel/);
 });
 
+test("Python domain.py 冻结的角色模型集与 codex-child/boat-worker 白名单一致，仅限独审模型仍被拒绝", () => {
+  const pilotDir = join(__dirname, "deepagents-pilot/pilot1742");
+  const raw = execFileSync("python3", ["-c",
+    "import importlib.util, json, pathlib, sys; "
+    + "spec = importlib.util.spec_from_file_location('domain', pathlib.Path(sys.argv[1]) / 'domain.py'); "
+    + "mod = importlib.util.module_from_spec(spec); sys.modules['domain'] = mod; spec.loader.exec_module(mod); "
+    + "print(json.dumps({'roles': sorted(mod.ROLE_MODELS), 'only': sorted(mod.EXTERNAL_REVIEW_ONLY_MODELS)}))",
+    pilotDir], { encoding: "utf8" });
+  const { roles, only } = JSON.parse(raw) as { roles: string[]; only: string[] };
+  assert.ok(roles.includes("gpt-6-astra") && roles.includes("gpt-6.1-sol"));
+  assert.ok(only.includes("gemini-4-neon-xhigh"));
+  const check = `
+    import assert from "node:assert/strict";
+    import {assertRoute} from "./.sandcastle/codex-child.ts";
+    for (const m of ${JSON.stringify(roles)}) assert.doesNotThrow(() => assertRoute(m));
+    for (const m of ${JSON.stringify(only)}) assert.throws(() => assertRoute(m), /仅限正式独审入口使用/);
+  `;
+  for (const main of [undefined, "kimi-k3.1-pro"]) {
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    delete env.SANDCASTLE_MAIN_MODEL;
+    if (main) env.SANDCASTLE_MAIN_MODEL = main;
+    const proc = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", check],
+      { cwd: join(__dirname, ".."), encoding: "utf8", env });
+    assert.equal(proc.status, 0, proc.stderr);
+  }
+});
+
 test("#1742 显式模型只接白名单：gpt-6.1-sol 进入 -m，白名单外与中转前缀在建目录前失败", async () => {
   const provider = await boundedCodex("execute", "/tmp/schema.json", undefined, "gpt-6.1-sol");
   const command = provider.buildPrintCommand({ prompt: "x", dangerouslySkipPermissions: false }).command;

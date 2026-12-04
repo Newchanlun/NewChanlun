@@ -381,36 +381,43 @@ def frozen_patch(source: Path, target: ReviewTarget) -> FrozenPatch:
 
 
 def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: Path, source: Path) -> ReviewOutcome:
+    if not isinstance(launch, dict) or not isinstance(launch.get("model"), str):
+        return ReviewOutcome("", "FAILED", None, "launch intent 格式无效")
     model = launch["model"]
     def failed(reason: str) -> ReviewOutcome:
         return ReviewOutcome(model, "FAILED", None, reason)
+    if not isinstance(receipt, dict):
+        return failed("监督回执格式无效")
     binding = {"run_id": target.run_id, "model": model, "head_sha": target.head_sha,
                "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
-               "controller_code_head": target.controller_code_head, "launch_id": launch["launch_id"]}
+               "controller_code_head": target.controller_code_head, "launch_id": launch.get("launch_id")}
     if any(receipt.get(k) != v for k, v in binding.items()):
         return failed("监督回执与本次 launch intent 不符")
     expected_instructions = launch.get("base_instructions")
     if expected_instructions != CUSTOM_BASE_INSTRUCTIONS.get(model):
         return failed("launch 基础指令与当前审查合同不符")
+    image_id = receipt.get("image_id")
+    container_id = receipt.get("container_id")
+    if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
+            or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
+            or not receipt.get("turn_completed")
+            or not isinstance(image_id, str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", image_id)
+            or not isinstance(container_id, str) or not re.fullmatch(r"[a-f0-9]{12,64}", container_id)):
+        code = receipt.get("failure_code")
+        return failed("监督失败、取消或证据不完整" + (f"（failure_code={code}）" if isinstance(code, str) else ""))
     if expected_instructions is not None:
         expected_digest = hashlib.sha256(expected_instructions.encode("utf-8")).hexdigest()
         if receipt.get("base_instructions_sha256") != expected_digest:
             return failed("监督回执基础指令摘要与 launch intent 不符")
     elif receipt.get("base_instructions_sha256") is not None:
         return failed("监督回执携带未声明的基础指令摘要")
-    if (receipt.get("status") != "completed" or receipt.get("mode") != "review"
-            or receipt.get("sandbox") != "docker-read-only" or receipt.get("exit_code") != 0
-            or not receipt.get("turn_completed") or not re.fullmatch(r"sha256:[a-f0-9]{64}", receipt.get("image_id", ""))
-            or not re.fullmatch(r"[a-f0-9]{12,64}", receipt.get("container_id", ""))):
-        code = receipt.get("failure_code")
-        return failed("监督失败、取消或证据不完整" + (f"（failure_code={code}）" if isinstance(code, str) else ""))
     for phase in ("before", "after"):
-        snapshot = receipt.get(phase) or {}
-        if (snapshot.get("head") != target.head_sha or snapshot.get("status") != ""
-                or snapshot.get("branch") != "HEAD"):
+        snapshot = receipt.get(phase)
+        if (not isinstance(snapshot, dict) or snapshot.get("head") != target.head_sha
+                or snapshot.get("status") != "" or snapshot.get("branch") != "HEAD"):
             return failed("review checkout 发生漂移或写入")
-    fs = receipt.get("filesystem") or {}
-    if (fs.get("source_write") != "EROFS" or fs.get("git_write") != "EROFS"
+    fs = receipt.get("filesystem")
+    if (not isinstance(fs, dict) or fs.get("source_write") != "EROFS" or fs.get("git_write") != "EROFS"
             or fs.get("host_read") not in ("ENOENT", "EACCES")
             or fs.get("state_write") not in ("ENOENT", "EACCES", "EROFS")):
         return failed("文件隔离物理探针缺失或未通过")
@@ -420,15 +427,20 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
     try:
         with open(folder / "session.jsonl", opener=lambda p, f: os.open(p, f | os.O_NOFOLLOW)) as stream:
             first = json.loads(stream.readline())
-        if first.get("type") != "session_meta" or first.get("payload", {}).get("id") != session:
+        if not isinstance(first, dict):
+            return failed("session 日志首行格式无效")
+        payload = first.get("payload")
+        if first.get("type") != "session_meta" or not isinstance(payload, dict) or payload.get("id") != session:
             return failed("session 日志与 stdout 身份不符")
         if expected_instructions is not None:
-            effective = (first.get("payload") or {}).get("base_instructions")
+            effective = payload.get("base_instructions")
             if not isinstance(effective, dict) or effective.get("text") != expected_instructions:
                 return failed("session 实际生效基础指令与 launch intent 不符")
         if not (folder / "events.jsonl").is_file() or (folder / "events.jsonl").is_symlink():
             return failed("缺少宿主 stdout 日志")
         events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines() if line.strip()]
+        if any(not isinstance(event, dict) for event in events):
+            return failed("stdout 日志含非对象记录")
         turn_completed = False
         final_text = None
         patch_reads = 0
@@ -436,9 +448,12 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         for event in events:
             kind = event.get("type")
             if kind == "error":
+                msg = event.get("message", "")
+                if not isinstance(msg, str):
+                    return failed("stdout 有失败终态")
                 reconnect = re.fullmatch(
                     r"Reconnecting\.\.\. ([1-9]\d*)/([1-9]\d*) \([^\r\n]+\)",  # 原因可为限流、401 等（#1913 run f19adb21）
-                    event.get("message", ""), re.ASCII)
+                    msg, re.ASCII)
                 if not reconnect or int(reconnect[1]) > int(reconnect[2]):
                     return failed("stdout 有失败终态")
                 turn_completed, final_text = False, None
@@ -446,14 +461,17 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 return failed("stdout 有失败终态")
             elif kind == "turn.completed":
                 turn_completed = True
-            elif kind == "item.completed" and event.get("item", {}).get("type") == "agent_message":
-                text = event["item"].get("text")
-                final_text = text if isinstance(text, str) else None  # 非字符串最终消息不可比对，按不符失败
-            elif kind == "item.completed" and event.get("item", {}).get("type") == "command_execution":
-                item = event["item"]
-                patch_reads += (item.get("status") == "completed" and item.get("exit_code") == 0
-                                and reads_candidate_patch(str(item.get("command", "")),
-                                                          str(item.get("aggregated_output") or ""), patch))
+            elif kind == "item.completed":
+                item = event.get("item")
+                if not isinstance(item, dict):
+                    continue
+                if item.get("type") == "agent_message":
+                    text = item.get("text")
+                    final_text = text if isinstance(text, str) else None  # 非字符串最终消息不可比对，按不符失败
+                elif item.get("type") == "command_execution":
+                    patch_reads += (item.get("status") == "completed" and item.get("exit_code") == 0
+                                    and reads_candidate_patch(str(item.get("command", "")),
+                                                              str(item.get("aggregated_output") or ""), patch))
         if not turn_completed:
             return failed("stdout 缺少重连后 turn.completed")
         sessions = {e.get("thread_id") for e in events if e.get("type") == "thread.started"}
@@ -466,7 +484,7 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
             return failed("审查员未读取冻结候选补丁（无成功的 git diff/show 指名 head 并在输出里出现冻结补丁内容），"
                           "PASS/BLOCK 均不采信")
         output = receipt["result"]
-        if final_text is None or json.loads(unwrap_json_fence(final_text)) != output:
+        if not isinstance(output, dict) or final_text is None or json.loads(unwrap_json_fence(final_text)) != output:
             return failed("结果与监督 stdout 不符")
         if (set(output) != {"status", "summary", "findings", "validation"}
                 or not isinstance(output["summary"], str)
@@ -829,7 +847,10 @@ class ExternalReview:
         if admission is None:
             return None
         try:
-            old_target = ReviewTarget(**source["target"])
+            raw_target = source.get("target") if isinstance(source, dict) else None
+            if not isinstance(raw_target, dict):
+                return None
+            old_target = ReviewTarget(**raw_target)
             old_folder = self.state_root / "runs" / old_target.key
             images: set[Any] = set()
             contracts: set[Any] = set()
@@ -837,9 +858,11 @@ class ExternalReview:
             for model in MODELS:
                 worker = old_folder / model
                 old_launch = _read(worker / "launch.json")
-                if old_launch.get("model") != model:
+                if not isinstance(old_launch, dict) or old_launch.get("model") != model:
                     return None
                 old_receipt = _read(worker / "receipt.json")
+                if not isinstance(old_receipt, dict):
+                    return None
                 outcome = validate_review(old_target, old_launch, old_receipt, worker, self.source)
                 if outcome.verdict != "PASS" or not outcome.session_id:
                     return None
