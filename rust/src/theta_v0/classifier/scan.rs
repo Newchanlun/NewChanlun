@@ -29,10 +29,9 @@
 
 use super::super::types::{Center, Direction, MoveKind, Segment, Side, Stroke, Tick};
 use super::cand_event::{self, CandidateKind, CandidateObservation};
-use super::decompose::{
-    center_block_kind, center_block_kind_at, center_block_lift_at, center_own_dir_at, decompose,
-    MoveBlock,
-};
+use super::decompose::{center_block_kind, decompose, MoveBlock};
+#[cfg(feature = "issue1087_parity")]
+use super::decompose::{center_block_kind_at, center_own_dir_at};
 use super::divergence::{
     departure_move_c_start, locate_departure_move_a, move_range_envelope, DivergenceGauge,
 };
@@ -436,7 +435,103 @@ pub(crate) mod issue1087_probe {
 
 /// A 段区间 + b 包络缓存（键 = 最近 confirmed 中枢下标 c_idx；值 = I(A) span 与其包络）。
 /// 热点②：趋势 τ 下多段共享同一 (prev_center, last_center) 对 ⟹ 每 c_idx 至多算一次。
-type ASegCache = HashMap<usize, Option<((usize, usize), (Tick, Tick))>>;
+type ASegEntry = Option<((usize, usize), (Tick, Tick))>;
+
+struct ASegCache {
+    inline: [(usize, ASegEntry); 4],
+    len: usize,
+    overflow: Option<HashMap<usize, ASegEntry>>,
+}
+
+impl ASegCache {
+    #[inline(always)]
+    fn new() -> Self {
+        Self {
+            inline: [(0, None); 4],
+            len: 0,
+            overflow: None,
+        }
+    }
+
+    #[inline(always)]
+    fn get_or_insert_with(&mut self, key: usize, f: impl FnOnce() -> ASegEntry) -> ASegEntry {
+        for &(k, v) in &self.inline[..self.len] {
+            if k == key {
+                return v;
+            }
+        }
+        if let Some(map) = &mut self.overflow {
+            return *map.entry(key).or_insert_with(f);
+        }
+        let val = f();
+        if self.len < 4 {
+            self.inline[self.len] = (key, val);
+            self.len += 1;
+        } else {
+            let mut map = HashMap::with_capacity(8);
+            map.insert(key, val);
+            self.overflow = Some(map);
+        }
+        val
+    }
+}
+
+/// 合并查询 `center_own_dir_at` + `center_block_kind_at` + `center_block_lift_at`，单次二分。
+#[inline(always)]
+fn center_gate_and_consol_at(
+    blocks: &[MoveBlock],
+    c_idx: usize,
+    any_trend: bool,
+    any_consol: bool,
+) -> (Option<(usize, Direction)>, bool) {
+    if !any_trend && !any_consol {
+        return (None, false);
+    }
+    if c_idx == 0 {
+        let kind_consol = any_consol
+            && blocks
+                .first()
+                .is_some_and(|b| b.kind == MoveKind::Consolidation && b.level_lift == 0);
+        return (None, kind_consol);
+    }
+    let mut lo = 0usize;
+    let mut hi = blocks.len();
+    while lo < hi {
+        let mid = lo + ((hi - lo) >> 1);
+        if blocks[mid].end_center < c_idx {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    if let Some(b) = blocks.get(lo) {
+        if b.start_center < c_idx {
+            let gate_dir = if any_trend {
+                b.dir.map(|d| (c_idx, d))
+            } else {
+                None
+            };
+            let kind_consol = any_consol && b.kind == MoveKind::Consolidation && b.level_lift == 0;
+            return (gate_dir, kind_consol);
+        }
+    }
+    (None, false)
+}
+
+#[inline(always)]
+fn center_partition_end_le(centers: &[Center], start_index: usize) -> usize {
+    let mut lo = 0usize;
+    let mut hi = centers.len();
+    while lo < hi {
+        let mid = lo + ((hi - lo) >> 1);
+        if centers[mid].end_index <= start_index {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
+}
 
 /// 合并扫描四件产出（SPEC #1077 T1：BSP 三投影 + 候选观察逐字段零改动）。
 pub(crate) struct MergedScanOutput {
@@ -473,21 +568,15 @@ fn issue1087_scan_sink_emissions(
     let any_consol = blocks
         .iter()
         .any(|block| block.kind == MoveKind::Consolidation && block.level_lift == 0);
-    let mut a_seg_cache: ASegCache = HashMap::new();
+    let mut a_seg_cache = ASegCache::new();
     let mut emissions = Vec::with_capacity(segments.len());
     for (index, segment) in segments.iter().enumerate() {
         let Some(center_index) = signal::nearest_confirmed_center_idx(centers, segment.start_index)
         else {
             continue;
         };
-        let gate_dir = if any_trend {
-            center_own_dir_at(blocks, center_index).map(|direction| (center_index, direction))
-        } else {
-            None
-        };
-        let kind_consol = any_consol
-            && center_block_kind_at(blocks, center_index) == Some(MoveKind::Consolidation)
-            && center_block_lift_at(blocks, center_index) == Some(0);
+        let (gate_dir, kind_consol) =
+            center_gate_and_consol_at(blocks, center_index, any_trend, any_consol);
         let mut points = Vec::new();
         let mut pan_divs = Vec::new();
         let mut grades = Vec::new();
@@ -496,6 +585,7 @@ fn issue1087_scan_sink_emissions(
             index,
             segment,
             center_index,
+            None,
             gate_dir,
             kind_consol,
             segments,
@@ -572,37 +662,55 @@ pub(crate) fn merged_scan_resume(
         centers.windows(2).all(|w| w[0].end_index < w[1].end_index),
         "resume 入口假设 centers end_index 严格递增（非重叠扫描恒真 ⟹ 三元组唯一 ⟹ pos==c_idx）"
     );
-    let anchors_self: Vec<Option<Direction>> = segments.iter().map(|s| Some(s.direction)).collect();
-    let anchors: &[Option<Direction>] = anchor_dirs.unwrap_or(&anchors_self);
-    debug_assert_eq!(
-        anchors.len(),
-        segments.len(),
-        "anchor_dirs 与 segments 必等长"
-    );
+    let anchors_self_owned: Vec<Option<Direction>>;
+    let anchors: &[Option<Direction>] = if let Some(ad) = anchor_dirs {
+        debug_assert_eq!(ad.len(), segments.len(), "anchor_dirs 与 segments 必等长");
+        debug_assert!(
+            ad.iter()
+                .zip(segments.iter())
+                .all(|(a, s)| *a == Some(s.direction)),
+            "生产路径 anchor_dirs 须 ≡ 结构方向锚（resume 热路径契约）"
+        );
+        ad
+    } else {
+        anchors_self_owned = segments.iter().map(|s| Some(s.direction)).collect();
+        &anchors_self_owned
+    };
+    let anchors_self = anchors;
     debug_assert!(
         departure_ends.is_none_or(|d| d.len() == segments.len()),
         "departure_ends 与 segments 必等长（#1028 平行数组）"
     );
-    // 生产契约：anchor_dirs 恒为结构方向锚（L0=None ⟹ 回退 self；L≥1=单元结构方向）。本入口
-    // 候选域与 BSP 第一类同用 `anchors_self`（与全量候选神谕的 `anchor_dirs` 在生产路径逐位一致）。
-    debug_assert!(
-        anchors
-            .iter()
-            .zip(anchors_self.iter())
-            .all(|(a, s)| *a == *s),
-        "生产路径 anchor_dirs 须 ≡ 结构方向锚（resume 热路径契约）"
-    );
 
-    let any_trend = blocks.iter().any(|b| b.kind == MoveKind::Trend);
-    // #898：本级盘背只认本级别盘整块（lift==0）——扩展折出的高一级盘整块不算。
-    let any_consol = blocks
-        .iter()
-        .any(|b| b.kind == MoveKind::Consolidation && b.level_lift == 0);
+    let mut any_trend = false;
+    let mut any_consol = false;
+    for b in blocks {
+        if b.kind == MoveKind::Trend {
+            any_trend = true;
+        } else if b.kind == MoveKind::Consolidation && b.level_lift == 0 {
+            any_consol = true;
+        }
+        if any_trend && any_consol {
+            break;
+        }
+    }
 
     // 冻结边界 e_src → 可封段数 stable_seg（segments 按 start 升序 ∧ 非重叠 ⟹ end 亦升序 ⟹
-    // partition_point 二分）。公式由 `freeze_boundary_src` 单一持有。
+    // 二分）。公式由 `freeze_boundary_src` 单一持有。
     let e_src = signal::freeze_boundary_src(centers, prefix_count, dirty_e);
-    let stable_seg = segments.partition_point(|s| s.end_index < e_src);
+    let stable_seg = {
+        let mut lo = 0usize;
+        let mut hi = segments.len();
+        while lo < hi {
+            let mid = lo + ((hi - lo) >> 1);
+            if segments[mid].end_index < e_src {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
+    };
 
     // #1080 S2 Phase 3：只在显式捕获会话内复制进入回缩守卫前的四缓存。关闭时为 None，
     // 不分配、不克隆，也不改变下面任何缓存推进/排序语义。
@@ -633,7 +741,6 @@ pub(crate) fn merged_scan_resume(
     );
 
     // 逐段判定核（advance 与 tail 共享）：pointwise 解析门/类别后共享 per-segment 素材喂两域 sink。
-    let mut a_seg_cache: ASegCache = HashMap::new();
     let scan_range = |from: usize,
                       to: usize,
                       pts: &mut Vec<BspPoint>,
@@ -641,30 +748,49 @@ pub(crate) fn merged_scan_resume(
                       grades: &mut Vec<FirstClassGradeRecord>,
                       legs: &mut Vec<CandidateObservation>,
                       a_cache: &mut ASegCache| {
-        for i in from..to {
-            let seg = &segments[i];
-            let Some(c_idx) = signal::nearest_confirmed_center_idx(centers, seg.start_index) else {
-                continue;
-            };
-            // pos==c_idx（end_index 严格递增 ⟹ 三元组唯一）；门 = pointwise ownership 方向。
-            let gate_dir = if any_trend {
-                center_own_dir_at(blocks, c_idx).map(|d| (c_idx, d))
+        if from >= to || centers.is_empty() {
+            return;
+        }
+        let mut c_cursor = center_partition_end_le(centers, segments[from].start_index);
+        let mut prev_c_idx = if from > 0 {
+            let p = center_partition_end_le(centers, segments[from - 1].start_index);
+            if p > 0 {
+                Some(p - 1)
             } else {
                 None
-            };
-            // #898：本级盘背只认本级别盘整块（lift==0）。
-            let kind_consol = any_consol
-                && center_block_kind_at(blocks, c_idx) == Some(MoveKind::Consolidation)
-                && center_block_lift_at(blocks, c_idx) == Some(0);
+            }
+        } else {
+            None
+        };
+        let mut cached_c_idx = usize::MAX;
+        let mut cached_gate_dir: Option<(usize, Direction)> = None;
+        let mut cached_kind_consol = false;
+        for i in from..to {
+            let seg = &segments[i];
+            while c_cursor < centers.len() && centers[c_cursor].end_index <= seg.start_index {
+                c_cursor += 1;
+            }
+            if c_cursor == 0 {
+                prev_c_idx = None;
+                continue;
+            }
+            let c_idx = c_cursor - 1;
+            if c_idx != cached_c_idx {
+                let (gd, kc) = center_gate_and_consol_at(blocks, c_idx, any_trend, any_consol);
+                cached_c_idx = c_idx;
+                cached_gate_dir = gd;
+                cached_kind_consol = kc;
+            }
             merged_judge_segment(
                 i,
                 seg,
                 c_idx,
-                gate_dir,
-                kind_consol,
+                Some(prev_c_idx),
+                cached_gate_dir,
+                cached_kind_consol,
                 segments,
                 anchors,
-                &anchors_self,
+                anchors_self,
                 centers,
                 a_cache,
                 hist,
@@ -680,11 +806,13 @@ pub(crate) fn merged_scan_resume(
                 grades,
                 legs,
             );
+            prev_c_idx = Some(c_idx);
         }
     };
 
     // 推进：新晋 confirmed 的段 [cached_count..stable_seg) 一次性判入缓存（一生一算，push 序）。
     if *cached_count < stable_seg {
+        let mut a_seg_cache = ASegCache::new();
         scan_range(
             *cached_count,
             stable_seg,
@@ -725,16 +853,18 @@ pub(crate) fn merged_scan_resume(
     let tail_base_lengths = (points.len(), pan_divs.len(), grades.len(), legs.len());
     // tail 的 a_seg_cache 独立（advance 已消耗，tail 段最近中枢多在 frontier）——新建，与 full
     // 路径每调用一份 a_seg_cache 同语义（key=c_idx，命中即复用；跨 advance/tail 不复用不影响 bit）。
-    let mut tail_a_cache: ASegCache = HashMap::new();
-    scan_range(
-        stable_seg,
-        segments.len(),
-        &mut points,
-        &mut pan_divs,
-        &mut grades,
-        &mut legs,
-        &mut tail_a_cache,
-    );
+    if stable_seg < segments.len() {
+        let mut tail_a_cache = ASegCache::new();
+        scan_range(
+            stable_seg,
+            segments.len(),
+            &mut points,
+            &mut pan_divs,
+            &mut grades,
+            &mut legs,
+            &mut tail_a_cache,
+        );
+    }
     let capture_tail = capture_cache_before.as_ref().map(|_| {
         super::diag::s2_mirror_capture::ScanEmissionCapture {
             points: points[tail_base_lengths.0..].to_vec(),
@@ -745,9 +875,24 @@ pub(crate) fn merged_scan_resume(
         }
     });
 
-    points.sort_by_key(|p: &BspPoint| p.source_index);
-    pan_divs.sort_by_key(|p: &PanDivCert| p.source_index);
-    grades.sort_by_key(|g: &FirstClassGradeRecord| g.source_index);
+    if !points
+        .windows(2)
+        .all(|w| w[0].source_index <= w[1].source_index)
+    {
+        points.sort_by_key(|p: &BspPoint| p.source_index);
+    }
+    if !pan_divs
+        .windows(2)
+        .all(|w| w[0].source_index <= w[1].source_index)
+    {
+        pan_divs.sort_by_key(|p: &PanDivCert| p.source_index);
+    }
+    if !grades
+        .windows(2)
+        .all(|w| w[0].source_index <= w[1].source_index)
+    {
+        grades.sort_by_key(|g: &FirstClassGradeRecord| g.source_index);
+    }
 
     // 候选域归约层（merged/首证钟/state）留在扫描之后：prefix+tail 腿全量重跑归约（O(observations)
     // 轻量），再并入 Pan 域投影（从 BSP pan_div 证书投影，不重判结构或力度），统一 (interval,key) 排序。
@@ -758,7 +903,12 @@ pub(crate) fn merged_scan_resume(
         super::diag::s2_mirror_capture::record_reduction(level, captured_legs, &observations);
     }
     observations.extend(cand_event::pan_observations_for_level(level, &pan_divs));
-    observations.sort_by_key(|observation| (observation.interval, observation.key));
+    if !observations
+        .windows(2)
+        .all(|w| (w[0].interval, w[0].key) <= (w[1].interval, w[1].key))
+    {
+        observations.sort_by_key(|observation| (observation.interval, observation.key));
+    }
 
     #[cfg(feature = "issue1087_parity")]
     if issue1087_probe::active() {
@@ -911,6 +1061,7 @@ fn merged_judge_segment(
     i: usize,
     seg: &Segment,
     c_idx: usize,
+    prev_c_idx_hint: Option<Option<usize>>,
     gate_dir: Option<(usize, Direction)>,
     kind_consol: bool,
     sorted: &[Segment],
@@ -941,7 +1092,7 @@ fn merged_judge_segment(
         // 热点②修复：A 区间按 last_center_idx=c_idx 缓存（逐点口径 pos==c_idx ⟹ prev_center=
         // centers[c_idx-1]）。首次 miss 才调 `locate_departure_move_a` O(窗口)，后续 hit O(1)。
         // ★p117 037:20（裁定 T3）：b 包络（`move_range_envelope`，单一来源）随 I(A) 同槽缓存。
-        let a_seg_entry = *a_seg_cache.entry(c_idx).or_insert_with(|| {
+        let a_seg_entry = a_seg_cache.get_or_insert_with(c_idx, || {
             locate_departure_move_a(sorted, anchors_self, prev_center, c, dir)
                 .and_then(|span| move_range_envelope(sorted, span).map(|env| (span, env)))
         });
@@ -1000,9 +1151,11 @@ fn merged_judge_segment(
     // 第三类：当前段作 retest，前一段作 leave。
     if i > 0 {
         let leave_seg = &sorted[i - 1];
-        if let Some(c_leave_idx) =
-            signal::nearest_confirmed_center_idx(centers_sorted, leave_seg.start_index)
-        {
+        let leave_center_idx = match prev_c_idx_hint {
+            Some(hint) => hint,
+            None => signal::nearest_confirmed_center_idx(centers_sorted, leave_seg.start_index),
+        };
+        if let Some(c_leave_idx) = leave_center_idx {
             let c_leave = &centers_sorted[c_leave_idx];
             let first_retrace_pair = i == 1 || sorted[i - 2].start_index < c_leave.end_index;
             if first_retrace_pair {
@@ -1145,7 +1298,7 @@ pub(crate) fn project_cand_delta_events(
         .any(|b| b.kind == MoveKind::Consolidation && b.level_lift == 0);
 
     // ── 生产合并扫描逐段素材（同一 single-judgment 核 merged_judge_segment，判据零分叉） ──
-    let mut a_seg_cache: ASegCache = HashMap::new();
+    let mut a_seg_cache = ASegCache::new();
     let mut materials: Vec<Option<SegmentScanMaterial>> = Vec::with_capacity(sorted.len());
     for (i, seg) in sorted.iter().enumerate() {
         let Some(c_idx) = signal::nearest_confirmed_center_idx(centers_sorted, seg.start_index)
@@ -1153,14 +1306,8 @@ pub(crate) fn project_cand_delta_events(
             materials.push(None);
             continue;
         };
-        let gate_dir = if any_trend {
-            center_own_dir_at(&blocks, c_idx).map(|d| (c_idx, d))
-        } else {
-            None
-        };
-        let kind_consol = any_consol_lift0
-            && center_block_kind_at(&blocks, c_idx) == Some(MoveKind::Consolidation)
-            && center_block_lift_at(&blocks, c_idx) == Some(0);
+        let (gate_dir, kind_consol) =
+            center_gate_and_consol_at(&blocks, c_idx, any_trend, any_consol_lift0);
         let mut points = Vec::new();
         let mut pan_divs = Vec::new();
         let mut grades = Vec::new();
@@ -1169,6 +1316,7 @@ pub(crate) fn project_cand_delta_events(
             i,
             seg,
             c_idx,
+            None,
             gate_dir,
             kind_consol,
             sorted,
