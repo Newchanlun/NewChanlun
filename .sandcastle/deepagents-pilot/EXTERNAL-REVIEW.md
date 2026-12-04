@@ -42,7 +42,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 巡检按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只用该 run 的裁决和终态记录决定是否完成或续跑。裁决归属、明细、发布回执和终态 journal 必须相符；证据损坏或终态 journal 挂起时，先转人工对账，再考虑进程名额。合法发布、裁决不是 `STALE` 且 base 不变时，巡检记为 `done`。终态 journal 已为 `done` 且回执匹配、但尚未回填 `publication`，或裁决转为带有效发布证据的 `STALE` 时，同 base 续跑一次，只读认领或回填；已耗尽续跑机会则先转人工对账。main 前移后，待认领的旧 base 终态与已发布终态一样：未落后则按新 base 派审；落后时，只允许有效的旧 PASS 追平，已发布的 BLOCK 或 FAILED 仍阻止追平。旧 base 的 PASS 不允许合入。启用自动合入时，派审、计划及双锁内的追平复核均以当次 PR 详情返回的 base 为准。最新未发布终态若绑定旧 base 或已用完续跑机会，保留原 head 转人工对账：不排队、不占队首、不追平。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审。旧 head 或旧契约的裁决损坏不影响派审。
 
-新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。派发绑定 head 和 base；续跑另外绑定已登记的 run ID，不创建新 run。巡检子进程和冻结登记入口分别核对预期 SHA。审查与发布续跑共用 `p<PR>-<head>-<base>-a<attempt>-<run-id>.resumes`，旧 base 的标记不占用新 base 的机会。
+新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。派发绑定 head 和 base；续跑另外绑定已登记的 run ID，不创建新 run。巡检子进程和冻结登记入口分别核对预期 SHA。审查与发布续跑共用 `p<PR>-<head>-<base>-a<attempt>-<run-id>.resumes`，旧 base 的标记不占用新 base 的机会。发布续跑前先确认本地有 base 和 head 提交；缺对象或同步失败时保留这次续跑机会，待对象补齐后再派发。
 
 巡检先核对同 PR 的登记字段与目录键，再按 head 过滤。仓库 ID、PR 号、`attempt` 和 `registered_at_ns` 必须为正整数；分支名和策略版本必须是非空字符串；run ID 按 `parse_run_id` 校验：首位是小写字母或数字，其余只允许小写字母、数字或连字符，总长不超过 41 位。base、head、merge base 和 controller SHA 必须是 40 位小写十六进制。`reuse_planned` 必须是布尔值。`review_contract` 和 `patch_id` 必须采用 `sha256:` 加 64 位小写十六进制的格式；只有旧策略允许空契约，只有非当前分级契约允许空补丁标识。即使 run 尚无裁决，登记损坏也会阻止合入、追平和占据队首。
 
@@ -50,7 +50,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 落后 PR 先追平，再审新 head。分支保护未启用 strict 或 enforce_admins、缺少必需检查，或审查检查未绑定审查专用 App 时，巡检不合入、不追平，落后 PR 也不占队首。
 
-无论 PR 是否落后，分配队首前，巡检都核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或当前登记、裁决、终态 journal 损坏时，PR 不占队首，也不追平。已有终态写入记录却无法将 `outcome.json` 绑定到该 run 时，同样处理。远端显示 `pending` 或 `success`、CI 尚未完成或审查正在排队，都不改变这条规则。
+无论 PR 是否落后，分配队首前，巡检都核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或当前登记、裁决、终态 journal 损坏时，PR 不占队首，也不追平。已有终态写入记录却无法将 `outcome.json` 绑定到该 run 时，同样处理。未发布终态保留原 head：即使是同 base、续发排队或缺少 Git 对象，计划和双锁内复核都不允许追平。未发布的 `BLOCK` 和 `FAILED` 不占队首；仅同 base、尚可续发且未落后的 `PASS` 可以保留队首资格。远端显示 `pending` 或 `success`、CI 尚未完成或审查正在排队，都不放宽这些条件。
 
 已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。
 
@@ -66,7 +66,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 合入与追平使用同一套分级 PASS 校验；已发布 PASS 即使后来改记 `STALE`，追平也照此校验。认领当前契约的非沿用终态时，控制器从保存的 `reviews` 和 `verifier` 重算 PASS 或 BLOCK。工蜂结论缺失或重算结果与 `graded_round` 不一致时，保留 `outcome.json`，转人工对账，不发状态。重算沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `graded_round.verified == {}`。沿用结果不能含本轮派发证据，判据与续发、终态认领和沿用来源核对相同（见「沿用旧 PASS」）。
 
-计划阶段发现 `allow_auto_merge=true` 或设置读取失败时，巡检本轮不合入、不追平。对于可读的 PR 详情，只有显式 `auto_merge: null` 表示未挂载；缺字段表示状态不明。初读或分类复读发现已挂载或缺字段时，即使仓库设置先前为 `false`，巡检也取消本轮合入和追平，记录一次 `native-auto-merge-enabled`，撤销该 PR 并复读同轮其他活动 PR。已观测到挂载、缺字段或仓库设置失守后，若后续证据读取超时（包括读取门禁或计划时超时），失败关闭流程不再信任其他活动 PR 的旧分类或未挂载快照，尝试撤销所有尚未撤销的活动 PR。
+计划阶段发现 `allow_auto_merge=true` 或设置读取失败时，巡检本轮不合入、不追平。对于可读的 PR 详情，只有显式 `auto_merge: null` 表示未挂载；缺字段表示状态不明。开放 PR 列表中的 `auto_merge` 对象也算明确的挂载观测，即使详情读取失败或返回未挂载。列表已观测到挂载，或详情初读、分类复读发现已挂载或缺字段时，即使仓库设置先前为 `false`，巡检也取消本轮合入和追平，记录一次 `native-auto-merge-enabled`，撤销该 PR 并复读同轮其他活动 PR。已观测到挂载、缺字段或仓库设置失守后，若后续证据读取超时（包括读取门禁或计划时超时），失败关闭流程不再信任其他活动 PR 的旧分类或未挂载快照，尝试撤销所有尚未撤销的活动 PR。
 
 单张 PR 详情、文件清单或检查遭遇非超时读取错误（例如 HTTP 502），按单 PR 故障隔离：记 `evidence-insufficient`，仅对该 PR 在已挂载或无法确认未挂载时尝试撤销原生 auto-merge。若门禁仍安全，此错误不触发全轮 `native-auto-merge-enabled`，不阻断其他 PR；其他 PR 写入前仍各自在双锁内重核 `allow_auto_merge` 和实时 PR 状态。若本轮门禁已不安全，相关读取错误仍按挂载状态不明处理。
 

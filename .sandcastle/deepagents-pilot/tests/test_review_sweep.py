@@ -1882,6 +1882,62 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
     assert acts(sweep.tick()) == ["needs-reconcile"]
 
 
+@pytest.mark.parametrize("terminal", ["未发布", "已发布的 STALE", "已完成但未回填的 journal"])
+@pytest.mark.parametrize("missing", ["base", "head"])
+@pytest.mark.parametrize("sync_result", ["未注入", "首次失败", "当轮补齐"])
+def test_resume_publish_waits_for_git_objects(lane, tmp_path, terminal, missing, sync_result):
+    source = lane.source
+    _advance_main_mid_flight(lane)  # base 与 head 分叉，能分别让其中一个对象缺失。
+    target = published_pass(lane)
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    saved = review._read(path)
+    if terminal == "已发布的 STALE":
+        saved.update(verdict="STALE", stale_from_verdict="PASS")
+    else:
+        publication = saved.pop("publication")
+        if terminal == "已完成但未回填的 journal":
+            review._save(path.parent / "effects" / "status-success.json", {"state": "done", "result": publication})
+    review._save(path, saved)
+    local = tmp_path / "巡检源"
+    git(tmp_path, "init", "-q", str(local))
+    base, head = target.base_sha, target.head_sha
+    present, absent = (base, head) if missing == "head" else (head, base)
+    git(local, "fetch", "-q", str(source), present)
+    lane.source = local
+    sweep, host, _ = make(lane, run=False)
+    marker = sweep._resumes(target)
+    sweep._backoff = {"action": "rate-limit-backoff"}  # 续发不受限流退避或 behind 阻断。
+    sync_calls = []
+
+    def sync(number, expected_base, expected_head):
+        assert (number, expected_base, expected_head) == (target.pr_number, base, head)
+        assert not marker.exists()
+        sync_calls.append(number)
+        if sync_result == "首次失败" and len(sync_calls) == 1:
+            raise OSError("补对象失败")
+        git(local, "fetch", "-q", str(source), absent)
+
+    if sync_result != "未注入":
+        sweep.sync = sync
+    assert sweep._has_commits(present) and not sweep._has_commits(absent)
+    if sync_result != "当轮补齐":
+        action, record = sweep.decide(lane.gateway.pr, set(), 0, True)
+        assert action == ("source-unreadable" if sync_result == "首次失败" else "needs-source-sync")
+        if sync_result == "首次失败":
+            assert record["reason"] == "OSError: 补对象失败"
+            sweep._sync_failed = False  # 下一轮 tick 会重置 fetch 失败标记。
+        else:
+            assert record is None
+            git(local, "fetch", "-q", str(source), absent)
+        assert not marker.exists() and not host.spawned
+
+    assert sweep.decide(lane.gateway.pr, set(), 0, True)[0] == "resume-publish"
+    assert sweep._has_commits(base, head) and marker.is_file()
+    assert host.spawned == [(target.pr_number, target.attempt, head)]
+    assert host.bindings == [(base, target.run_id)]
+    assert len(sync_calls) == {"未注入": 0, "首次失败": 2, "当轮补齐": 1}[sync_result]
+
+
 @pytest.mark.parametrize("new_base", [False, True], ids=["同一 base", "新 base"])
 @pytest.mark.parametrize("damage", [
     "publication 为 null", "publication 畸形", "ID 类型错误", "SHA 不符", "沿用描述不符", "裁决归属不符",
@@ -1996,20 +2052,11 @@ def test_same_base_claims_confirmed_terminal_before_merging(lane, stale, has_pub
     assert github.calls == [("merge", number, head)]
 
 
-@pytest.mark.parametrize("stale", [False, True], ids=["原裁决", "已记STALE"])
-@pytest.mark.parametrize("verdict", ["PASS", "BLOCK", "FAILED"])
-def test_old_base_done_journal_only_allows_catchup_for_pass(lane, stale, verdict):
-    sweep, host, github = make(lane, run=False, auto_merge=True)
-    target = published_pass(lane, github=github)
-    number, head = target.pr_number, target.head_sha
-    folder = lane.state_root / "runs" / target.key
-    path = folder / "outcome.json"
+def _unpublished_terminal(path, verdict):
     saved = review._read(path)
     publication = saved.pop("publication")
     state = {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}[verdict]
-    saved.update(verdict="STALE" if stale else verdict, state=state)
-    if stale:
-        saved["stale_from_verdict"] = verdict
+    saved.update(verdict=verdict, state=state)
     if verdict == "BLOCK":
         _damage_saved_pass_round(saved, "核实成立")
         _, _, decision, _ = review._adjudicate_round(
@@ -2021,6 +2068,21 @@ def test_old_base_done_journal_only_allows_catchup_for_pass(lane, stale, verdict
     elif verdict == "FAILED":
         saved["graded_round"] = None
         saved["reviews"][0].update(verdict="FAILED", reason="审阅失败")
+    return saved, publication
+
+
+@pytest.mark.parametrize("stale", [False, True], ids=["原裁决", "已记STALE"])
+@pytest.mark.parametrize("verdict", ["PASS", "BLOCK", "FAILED"])
+def test_old_base_done_journal_only_allows_catchup_for_pass(lane, stale, verdict):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    saved, publication = _unpublished_terminal(path, verdict)
+    state = saved["state"]
+    if stale:
+        saved.update(verdict="STALE", stale_from_verdict=verdict)
     review._save(path, saved)
     publication.update(state=state, description=review._status_description(target, state))
     review._save(folder / "effects" / f"status-{state}.json", {"state": "done", "result": publication})
@@ -2036,6 +2098,56 @@ def test_old_base_done_journal_only_allows_catchup_for_pass(lane, stale, verdict
     assert acts(sweep.tick(), number) == ["behind-awaiting-update", "update-branch" if allowed else "behind-waiting"]
     assert github.calls == ([("update", number, head)] if allowed else [])
     assert not host.spawned
+
+
+@pytest.mark.parametrize("verdict", ["PASS", "BLOCK", "FAILED"])
+@pytest.mark.parametrize("phase", ["计划追平", "双锁复核", "计划队首", "缺对象", "同步失败"])
+def test_same_base_unpublished_terminal_protects_head(lane, monkeypatch, verdict, phase):
+    sweep, host, github = make(lane, run=False, auto_merge=True,
+                               max_running=1 if phase in ("缺对象", "同步失败") else 0)
+    target = published_pass(lane)
+    number, head = target.pr_number, target.head_sha
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    saved, _ = _unpublished_terminal(path, verdict)
+    if verdict == "BLOCK":
+        _settled_worker(path.parent, target, review._verifier_slot())
+    review._save(path, saved)
+    assert sweep._supervisor_activity(number, head, []) == "none"
+    assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, True) == ("queued", None)
+    github.review_statuses[head] = {"sha": head, "state": "pending", "source": "status"}
+    github.states[number] = {"mergeable_state": "clean" if phase == "计划队首" else "behind"}
+    gate_reads = []
+    if phase == "双锁复核":
+        path.unlink()  # 计划时只有登记；写前复核才读到同 base 未发布裁决。
+
+        def read_gate():
+            gate_reads.append(None)
+            if len(gate_reads) == 2:
+                _assert_review_write_locks_held(lane, number, head)
+                review._save(path, saved)
+            return False
+
+        monkeypatch.setattr(github, "allow_auto_merge", read_gate)
+    if phase == "计划队首":
+        _more_pulls(lane, github, [number + 1])
+        github.states[number + 1] = {"mergeable_state": "behind"}
+    if phase in ("缺对象", "同步失败"):
+        monkeypatch.setattr(sweep, "_has_commits", lambda *_: False)
+        if phase == "同步失败":
+            sweep.sync = lambda *_: _raise()
+
+    actions = sweep.tick()
+
+    expected = {"缺对象": "needs-source-sync", "同步失败": "source-unreadable"}.get(phase, "queued")
+    waiting = "waiting" if phase == "计划队首" else "behind-waiting"
+    assert acts(actions, number) == [expected, waiting]
+    queue_head = phase == "计划队首" and verdict == "PASS"
+    assert next(a for a in actions if a.get("pr") == number and a["action"] == waiting)["queue_head"] is queue_head
+    calls = [("update", number + 1, github._pr(number + 1)["head"]["sha"])] if phase == "计划队首" and not queue_head else []
+    assert github.calls == calls and not host.spawned and not sweep._resumes(target).exists()
+    assert github.pr(number)["head"] == head
+    if phase == "双锁复核":
+        assert len(gate_reads) == 2
 
 
 @pytest.mark.parametrize("blocker", ["旧 base", "列表 base 落后于详情", "续跑已用尽"])
@@ -2084,8 +2196,8 @@ def test_queued_unpublished_terminal_cannot_lose_its_head(lane, monkeypatch, pha
         marker.touch()
     elif phase != "双锁后 base 变动":
         _advance_main_mid_flight(lane)
-    if phase == "双锁后读到旧终态":
-        path.unlink()  # 计划时只看到登记，双锁内才看到这份裁决落盘。
+    if phase.startswith("双锁"):
+        path.unlink()  # 计划时只有登记，待发布裁决已落盘时不会进入双锁。
     gate_reads = []
     if phase.startswith("双锁"):
         def read_gate():
@@ -2094,8 +2206,7 @@ def test_queued_unpublished_terminal_cannot_lose_its_head(lane, monkeypatch, pha
                 _assert_review_write_locks_held(lane, number, head)
                 if phase == "双锁后 base 变动":
                     _advance_main_mid_flight(lane)
-                else:
-                    review._save(path, saved)
+                review._save(path, saved)
             return False
 
         monkeypatch.setattr(github, "allow_auto_merge", read_gate)
@@ -2574,6 +2685,66 @@ def test_one_prs_failure_does_not_stop_others(lane):
     assert acts(actions, 1805) == ["error", "evidence-insufficient"]   # 状态读不到：失败关闭
     assert ("disable", 1805) in github.calls
     assert "merged" in acts(actions, 1810)
+
+
+@pytest.mark.parametrize(("listed", "details"), [(True, "502"), (True, "未挂载"), (False, "502")])
+@pytest.mark.parametrize("write", ["merge", "update"])
+def test_listed_auto_merge_blocks_other_writes(lane, monkeypatch, listed, details, write):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    first, trigger, peer = 1810, 1811, 1812
+    _more_pulls(lane, github, [trigger, peer])
+    github._pr(trigger)["auto_merge"] = {"merge_method": "merge"} if listed else None
+    if details == "502":
+        github.fail[trigger] = {"pr"}
+    head = lane.gateway.pr["head"]["sha"]
+    if write == "merge":
+        green(github, published_pass(lane, github=github).head_sha)
+    else:
+        github.states[first] = {"mergeable_state": "behind"}
+    read, disable = github.pr, github.disable_auto_merge
+    reads_after_withdrawal = []
+
+    def read_pr(number):
+        if ("disable", trigger) in github.calls:
+            reads_after_withdrawal.append(number)
+        return read(number)
+
+    def withdraw(number):
+        if number == trigger and listed:
+            github.states[peer] = {"auto_merge": True}  # 对照：只在撤销后的复读能看到。
+        disable(number)
+
+    monkeypatch.setattr(github, "pr", read_pr)
+    monkeypatch.setattr(github, "disable_auto_merge", withdraw)
+    actions = sweep.tick()
+
+    observations = [a for a in actions if a["action"] == "native-auto-merge-enabled"]
+    if listed:
+        assert len(observations) == 1 and f"#{trigger}" in observations[0]["reason"]
+        assert acts(actions, first)[-1] == ("waiting" if write == "merge" else "behind-waiting")
+        assert github.calls == [("disable", trigger), ("disable", peer)]
+        assert reads_after_withdrawal == [first, peer]
+    else:
+        assert not observations and ("disable", trigger) in github.calls
+        assert (write, first, head) in github.calls
+        assert acts(actions, trigger) == ["error", "evidence-insufficient"]
+
+
+@pytest.mark.parametrize("stage", ["required_checks", "allow_auto_merge"])
+def test_listed_auto_merge_is_kept_when_gate_times_out(lane, monkeypatch, stage):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    first, trigger = 1810, 1811
+    _more_pulls(lane, github, [trigger])
+    github._pr(trigger)["auto_merge"] = {"merge_method": "merge"}
+    github.fail[trigger] = {"pr"}
+    monkeypatch.setattr(github, stage, _hang)
+
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+
+    observations = [a for a in caught.value.actions if a["action"] == "native-auto-merge-enabled"]
+    assert len(observations) == 1 and f"#{trigger}" in observations[0]["reason"]
+    assert github.calls == [("disable", first), ("disable", trigger)]
 
 
 def test_main_loop_survives_tick_errors(monkeypatch, capsys):

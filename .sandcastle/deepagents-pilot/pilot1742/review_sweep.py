@@ -16,7 +16,7 @@ head 提交早于 48 小时的垫底；只改先后，不改派不派。合入�
 限流退避：最近 2 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，30 分钟内不派新审查
 （launch、resume-review），每轮记一行 rate-limit-backoff；发布续跑、追平、合入与撤原生 auto-merge 照常。
 派发绑定决策时的 head 和 base；续跑另绑定已登记的 run ID。冻结登记时再次核对，不符就不审。
-启用合入时，strict 下落后的 PR 先追平、再审新 head（不审一个合入前必然被替换的 head）。
+启用合入时，strict 下落后的 PR 通常先追平、再审新 head；有未发布终态则保留原 head。
 发起前 base、head 提交须已在宿主对象库（EXTERNAL-REVIEW.md：入口和 reviewer 都不 fetch）；缺失时调用 owner 注入的
 sync(number, base, head)，未注入报 needs-source-sync。
 
@@ -582,6 +582,10 @@ def _valid_graded_pass_outcome(outcome: dict[str, Any], folder: Path, target: Re
         return False, None
 
 
+def _has_observed_auto_merge(pr: dict[str, Any], state: dict[str, Any] | None) -> bool:
+    return isinstance(pr.get("auto_merge"), dict) or (state is not None and state.get("auto_merge") is not False)
+
+
 class Sweep:
     def __init__(self, github: GitHubPort, lane: ExternalReview, spawn: Spawn, *,
                  state_root: Path = STATE_ROOT, max_running: int = 2, rows: Callable[[], Rows] = _sweep_ps_rows,
@@ -689,6 +693,24 @@ class Sweep:
             return False
         return True
 
+    def _ensure_commits(self, number: int, base: str, head: str) -> tuple[str, dict | None] | None:
+        if self._has_commits(base, head):
+            return None
+        if self.sync is None:
+            return "needs-source-sync", None
+        source = f"git fetch {REPO} main pull/{number}/head"
+        if self._sync_failed:  # 一轮里 fetch 失败过就不再试，免得超时逐个累加
+            return "source-unreadable", {"unreadable": source, "reason": "本轮 fetch 已失败过，下轮再试"}
+        try:
+            self.sync(number, base, head)
+        except Exception as error:
+            self._sync_failed = True
+            detail = getattr(error, "stderr", b"") or b""
+            detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
+            return "source-unreadable", {"unreadable": source,
+                                         "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
+        return None if self._has_commits(base, head) else ("needs-source-sync", None)
+
     def _launch(self, number: int, head: str, attempt: int, base: str, run_id: str | None = None) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log",
@@ -737,6 +759,9 @@ class Sweep:
                     return "needs-reconcile", None
                 if running >= self.max_running:
                     return "queued", None
+                # 子进程认领终态前仍须冻结补丁；缺对象时不能消耗唯一的续跑机会。
+                if (source_problem := self._ensure_commits(number, base, head)) is not None:
+                    return source_problem
                 return self._resume_once(latest_target, "publish")
         if running >= self.max_running:
             return "queued", None
@@ -744,22 +769,8 @@ class Sweep:
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
             return "review-backoff", None
-        if not self._has_commits(base, head):
-            if self.sync is None:
-                return "needs-source-sync", None
-            source = f"git fetch {REPO} main pull/{number}/head"
-            if self._sync_failed:  # 一轮里 fetch 失败过就不再试，免得超时逐个累加
-                return "source-unreadable", {"unreadable": source, "reason": "本轮 fetch 已失败过，下轮再试"}
-            try:
-                self.sync(number, base, head)
-            except Exception as error:  # 读不到对象：不派审、不算通过，写明读不到哪个源
-                self._sync_failed = True
-                detail = getattr(error, "stderr", b"") or b""
-                detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
-                return "source-unreadable", {"unreadable": source,
-                                             "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
-            if not self._has_commits(base, head):
-                return "needs-source-sync", None
+        if (source_problem := self._ensure_commits(number, base, head)) is not None:
+            return source_problem
         if latest_target is not None and outcome is None and latest_target.base_sha == base:
             return self._resume_once(latest_target, "review")
         attempt = max((target.attempt for _, target in all_targets if target.base_sha == base), default=0) + 1
@@ -1058,9 +1069,10 @@ class Sweep:
             state = remote_status.get("state")
             if state in ("failure", "error") or (state == "pending" and remote_status.get("source") == "check_run"):
                 return False
-        return self._local_current_run_clear(number, head, base=base)
+        return self._local_current_run_clear(number, head, base=base, for_update=True)
 
-    def _local_current_run_clear(self, number: int, head: str, *, base: str | None = None) -> bool:
+    def _local_current_run_clear(self, number: int, head: str, *, base: str | None = None,
+                                 for_update: bool = False) -> bool:
         """队首与追平均不能跳过当前契约最新 run 的终态或待对账证据。"""
         try:
             latest = self._latest_current_run(self._registered_head_runs(number, head))
@@ -1068,10 +1080,12 @@ class Sweep:
                 return True
             folder, target, outcome = latest
             disposition = _run_disposition(folder, target, outcome, self.lane.checkout_root)
-            if disposition == "conflict" or (
-                    disposition == "unpublished" and self._unpublished_needs_reconcile(target, base)) or (
-                    disposition == "claimable" and base is not None and target.base_sha == base
-                    and self._resumes(target).exists()):
+            if disposition == "conflict":
+                return False
+            if disposition == "unpublished":
+                return (not for_update and not self._unpublished_needs_reconcile(target, base)
+                        and outcome is not None and outcome.get("verdict") == "PASS")
+            if disposition == "claimable" and target.base_sha == base and self._resumes(target).exists():
                 return False
             return not _has_published_failure(folder, target, outcome, self.lane.checkout_root)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
@@ -1163,11 +1177,7 @@ class Sweep:
         撤销本身也超时就停止本轮写入，下轮重试。"""
         actions: list[dict[str, Any]] = []
         active = [pr for pr in pulls if not self._eligible(pr)]
-        native = any(
-            ((state := states.get(pr["number"])) is not None and state.get("auto_merge") is not False)
-            or isinstance(pr.get("auto_merge"), dict)
-            for pr in active
-        )
+        native = any(_has_observed_auto_merge(pr, states.get(pr["number"])) for pr in active)
         if native:
             clean.clear()
         for pr in active:
@@ -1209,7 +1219,7 @@ class Sweep:
                 armed = True
             else:
                 armed = (fresh.get("auto_merge") is not False
-                         or (number not in prior_withdrawn and states.get(number, {}).get("auto_merge") is not False))
+                         or (number not in prior_withdrawn and _has_observed_auto_merge(pr, states.get(number, {}))))
             if not armed:
                 continue
             states.setdefault(number, {})["auto_merge"] = True
@@ -1284,23 +1294,23 @@ class Sweep:
             return {"action": "native-auto-merge-enabled", "reason":
                     f"发现 PR #{number} 原生 auto-merge 已挂载或状态不明"}
 
-        pre_native_pr = next((pr["number"] for pr in pulls
-                              if pr["number"] in states and pr["number"] not in unreadable and not self._eligible(pr)
-                              and states[pr["number"]].get("auto_merge") is not False), None)
+        pre_native_pr = next((pr for pr in pulls if not self._eligible(pr)
+                              and _has_observed_auto_merge(pr, states.get(pr["number"]))), None)
         if pre_native_pr is not None:
             clean.clear()
         try:
             gate_ok, evidence_ok, bindings, gate_actions, native = self._read_merge_gate()
         except SourceUnreadable:
             if pre_native_pr is not None:
-                actions.append(native_observation(pre_native_pr))
+                actions.append(native_observation(pre_native_pr["number"]))
             raise
         actions.extend(gate_actions)
         plan_native_pr = None
 
-        def observe_native(number: int) -> None:
+        def observe_native(pr: dict[str, Any]) -> None:
             nonlocal native, gate_ok, evidence_ok, plan_native_pr
-            if plan_native_pr is not None or states[number].get("auto_merge") is False:
+            number = pr["number"]
+            if plan_native_pr is not None or not _has_observed_auto_merge(pr, states.get(number)):
                 return
             if not native:
                 actions.append(native_observation(number))
@@ -1323,7 +1333,7 @@ class Sweep:
                 continue
             if number not in states:
                 continue
-            armed = states[number].get("auto_merge") is not False
+            armed = _has_observed_auto_merge(pr, states[number])
             claimed = False
             write: str | None
             try:
@@ -1332,11 +1342,11 @@ class Sweep:
                     pr, states[number], gate_ok, head_free and evidence_ok,
                     number in active_prs or sup_state == "live", review_actions.get(number), bindings,
                     supervisor_blocked=sup_state == "blocked")
-                observe_native(number)
+                observe_native(pr)
                 if not native and result["action"] not in ("head-moved", "needs-human-confirm"):
                     clean.add(number)
             except SourceUnreadable:
-                observe_native(number)
+                observe_native(pr)
                 if native:
                     clean.clear()
                     for other in pulls:
@@ -1344,7 +1354,7 @@ class Sweep:
                             states.setdefault(other["number"], {})["auto_merge"] = True
                 raise
             except Exception as error:  # 单个 PR 隔离；不明即不合入，并撤原生 auto-merge（失败关闭）
-                observe_native(number)
+                observe_native(pr)
                 if native:
                     states[number]["auto_merge"] = True
                 armed = armed or states[number].get("auto_merge") is not False
