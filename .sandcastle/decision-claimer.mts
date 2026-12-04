@@ -23,7 +23,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import type { Nodes } from "mdast";
-import { useScheduler } from "./scheduler-config.mts";
+import { EXTERNAL_REVIEW_ONLY_MODELS, useScheduler } from "./scheduler-config.mts";
 import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -595,6 +595,7 @@ export type ClaudeOnce = (c: ModelCall, token: string, timeoutMs: number, sessio
 
 /** 会话参数：start 用本次尝试的新 id 建会话，resume 按 id 续接；无会话一律不持久化。 */
 export function claudeArgs(c: ModelCall, sessionId?: string): string[] {
+  if (EXTERNAL_REVIEW_ONLY_MODELS.has(c.model)) throw new Error(`模型 ${c.model} 仅限正式独审入口使用`);
   if (c.session && !sessionId) throw new Error("会话调用缺少会话 id");
   const session = !c.session ? ["--no-session-persistence"] : c.session.kind === "resume" ? ["--resume", sessionId!] : ["--session-id", sessionId!];
   return ["-p", "--bare", "--model", c.model, "--output-format", "json", ...session, ...toolArgs()];
