@@ -784,7 +784,9 @@ def test_verifier_dispatch_without_launch_is_settled_without_redispatch(lane, mo
         for name in ("events.jsonl", "session.jsonl", "supervisor.json", "supervisor.lock", "supervisor.log"):
             (worker / name).unlink(missing_ok=True)
     if lost in ("finder", "finder-launch"):
-        (worker / "process.json").unlink()
+        # 保留进程绑定以确认已退出；容器未确认关闭时仍不得回收 checkout。
+        path = worker / "receipt.json"
+        review._save(path, {**review._read(path), "container_closed": False})
 
     def no_quota():
         pytest.fail("已有核实器派发痕迹，不得检查发现者派发额度")
@@ -811,7 +813,7 @@ def test_verifier_dispatch_without_launch_is_settled_without_redispatch(lane, mo
         assert not (lane.checkout_root / target.run_id / _VERIFIER).exists()
 
 
-@pytest.mark.parametrize("marker", ["receipt.json", "supervisor.log", "悬空链接"])
+@pytest.mark.parametrize("marker", ["绑定回执", "孤立回执", "supervisor.log", "悬空链接"])
 def test_dispatched_finders_without_launch_are_adopted_without_redispatch(lane, monkeypatch, marker):
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -821,9 +823,10 @@ def test_dispatched_finders_without_launch_are_adopted_without_redispatch(lane, 
         worker = folder / model
         receipts[model] = (worker / "receipt.json").read_bytes()
         (worker / "launch.json").unlink()
-        (worker / "process.json").unlink()
+        if marker != "绑定回执":
+            (worker / "process.json").unlink()
     first, second = (folder / model for model in review.MODELS)
-    if marker != "receipt.json":
+    if marker in ("supervisor.log", "悬空链接"):
         for name in (*review._DISPATCH_MARKERS, "checkout-cleanup.json"):
             if name != "supervisor.log":
                 (second / name).unlink(missing_ok=True)
@@ -842,7 +845,7 @@ def test_dispatched_finders_without_launch_are_adopted_without_redispatch(lane, 
     monkeypatch.setattr(lane, "admit_quota", no_new_work)
     monkeypatch.setattr(review, "prepare_review", no_new_work)
     monkeypatch.setattr(review, "_ps_rows", lambda: [])
-    if marker == "receipt.json":
+    if marker == "绑定回执":
         result = lane.review_pr(1810)
         assert result["publication"]["state"] == "error"
         assert [(r["model"], r["verdict"], r["reason"]) for r in result["reviews"]] == [
@@ -850,10 +853,13 @@ def test_dispatched_finders_without_launch_are_adopted_without_redispatch(lane, 
         ]
         assert (second / "receipt.json").read_bytes() == receipts[second.name]
     else:
+        assert lane._dispatched_unfinished(folder, target=target) == list(review.MODELS)
         with pytest.raises(EffectPending, match="监督进程未见终态"):
             lane.review_pr(1810)
         assert not (folder / "outcome.json").exists()
         assert lane.gateway.sent == ["pending"]
+        if marker == "孤立回执":
+            assert (second / "receipt.json").read_bytes() == receipts[second.name]
     assert (first / "receipt.json").read_bytes() == receipts[first.name]
     assert not any((worker / "launch.json").exists() for worker in (first, second))
     assert _launches(lane) == list(review.MODELS)
@@ -1379,7 +1385,8 @@ def test_first_verifier_dispatch_rechecks_current_target_and_attempt(lane, monke
     assert not (folder / _VERIFIER / "launch.json").exists() and lane.gateway.sent == ["pending"]
 
 
-@pytest.mark.parametrize("contract", [None, "不同的合同"])
+@pytest.mark.parametrize("contract", [None, "无效合同", "sha256:" + "f" * 64],
+                         ids=["缺失", "格式无效", "另一合同"])
 @pytest.mark.parametrize("has_outcome", [False, True])
 def test_current_policy_rejects_incompatible_contract_before_launch_or_resume(lane, monkeypatch, contract, has_outcome):
     target = lane.target(1810, 1)
@@ -1411,9 +1418,16 @@ def test_current_policy_rejects_incompatible_contract_before_launch_or_resume(la
         path = folder / "outcome.json"
         review._save(path, {**review._read(path), "target": registration})
 
-    result = lane.review_pr(1810)
-    assert result["verdict"] == "STALE" and "分级审查合同不符" in result["reason"]
-    assert review._read(folder / "outcome.json") == result and "publication" not in result
+    path = folder / "outcome.json"
+    if contract is None or contract == "无效合同":
+        before = path.read_bytes() if has_outcome else None
+        with pytest.raises(review.IdentityError, match="冻结目标登记字段无效"):
+            lane.review_pr(1810)
+        assert (path.read_bytes() if path.exists() else None) == before
+    else:
+        result = lane.review_pr(1810)
+        assert result["verdict"] == "STALE" and "分级审查合同不符" in result["reason"]
+        assert review._read(path) == result and "publication" not in result
     assert lane.gateway.sent == (["pending"] if has_outcome else [])
     assert (folder / _VERIFIER / "launch.json").exists() == has_outcome
 
@@ -2623,9 +2637,11 @@ def test_sent_pass_is_only_reconciled_even_if_evidence_changed(lane, monkeypatch
     assert journal.load("status-success")["state"] == journal_state
     (folder / _VERIFIER / "events.jsonl").unlink()
     registration = review._read(folder / "target.json")
-    review._save(folder / "target.json", {**registration, "review_contract": ""})
+    registration["review_contract"] = "sha256:" + "f" * 64
+    review._save(folder / "target.json", registration)
     saved = review._read(folder / "outcome.json")
-    del saved["target"]["review_contract"]  # 历史 outcome 省略默认值，仍属于当前 run。
+    saved["target"]["review_contract"] = registration["review_contract"]
+    del saved["target"]["reuse_planned"]  # 历史 outcome 省略默认值，仍属于当前 run。
     if missing_state:
         saved.pop("publication", None)
         del saved["state"]

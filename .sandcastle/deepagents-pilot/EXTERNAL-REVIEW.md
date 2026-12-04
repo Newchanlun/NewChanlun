@@ -40,9 +40,9 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 按其登记、裁决和磁盘上的派发槽位核对回执，不补入当前 `MODELS`；退役发现者与核实器留下的派发和 BLOCK 证据仍计入完结与否决判断。核实器模型名取自槽位的 `verifier-` 前缀之后，不取当前配置。
 
-巡检先读 `target.json`，按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只读该 run 的 `outcome.json`，再判定完成、续跑审查或补发结论。旧 head 或旧契约的裁决损坏不影响派审。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审。已发布终态只有匹配当前 base 才记为 `done`。若 main 前移、同一 head 仍不落后，已发布的旧 base 裁决需要重审；旧 base 终态尚未发布则转人工对账。新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。
+巡检先读 `target.json`，按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只读该 run 的 `outcome.json`，再判定完成、续跑审查或补发结论。旧 head 或旧契约的裁决损坏不影响派审。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审。已发布终态只有匹配当前 base 才记为 `done`。若 main 前移、同一 head 仍不落后，已发布的旧 base 裁决需要重审；旧 base 终态尚未发布则转人工对账。新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。一次自动续跑按冻结 run 计数，审查续跑和发布续跑共用 `p<PR>-<head>-<base>-a<attempt>-<run-id>.resumes`；旧 base 的标记不占用新 base 的次数。
 
-巡检先核对同 PR 的登记字段与目录键，再按 head 过滤。仓库 ID、PR 号、`attempt` 和 `registered_at_ns` 必须为正整数；分支名、run ID 和策略版本必须是非空字符串。base、head、merge base 和 controller SHA 必须是 40 位小写十六进制。`reuse_planned` 必须是布尔值。`review_contract` 和 `patch_id` 必须采用 `sha256:` 加 64 位小写十六进制的格式；只有旧策略允许空契约，只有非当前分级契约允许空补丁标识。即使 run 尚无裁决，登记损坏也会阻止合入、追平和占据队首。
+巡检先核对同 PR 的登记字段与目录键，再按 head 过滤。仓库 ID、PR 号、`attempt` 和 `registered_at_ns` 必须为正整数；分支名和策略版本必须是非空字符串；run ID 按 `parse_run_id` 校验：首位是小写字母或数字，其余只允许小写字母、数字或连字符，总长不超过 41 位。base、head、merge base 和 controller SHA 必须是 40 位小写十六进制。`reuse_planned` 必须是布尔值。`review_contract` 和 `patch_id` 必须采用 `sha256:` 加 64 位小写十六进制的格式；只有旧策略允许空契约，只有非当前分级契约允许空补丁标识。即使 run 尚无裁决，登记损坏也会阻止合入、追平和占据队首。
 
 分配队首前，巡检独立核查登记，即使本地已有在途审查进程。当前契约的最新登记时间并列时，巡检不再派审、不合入、不追平，也不让该 PR 占队首。发布和派核实器时，本 run 与另一同 head run 的登记时间并列即转人工对账；同补丁历史存在并列登记时间时不沿用，退回双审。
 
@@ -64,7 +64,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 合入与追平使用同一套分级 PASS 校验；已发布 PASS 即使后来改记 `STALE`，追平也照此校验。认领当前契约的非沿用终态时，控制器从保存的 `reviews` 和 `verifier` 重算 PASS 或 BLOCK。工蜂结论缺失或重算结果与 `graded_round` 不一致时，保留 `outcome.json`，转人工对账，不发状态。重算沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `graded_round.verified == {}`。沿用结果不能含本轮派发证据，判据与续发、终态认领和沿用来源核对相同（见「沿用旧 PASS」）。
 
-计划阶段发现 `allow_auto_merge=true` 或设置读取失败时，巡检本轮不合入、不追平。巡检为已挂原生 auto-merge 或挂载状态不明的 PR 安排撤销，包括只在等审查或 CI 的普通 PR。文件清单或 PR 复读失败时，即使初读显示未挂，巡检也按挂载状态不明处理。计划中途超时则停止读证据，由失败关闭流程尝试撤销当前 PR 和尚未复核的活动 PR。
+计划阶段发现 `allow_auto_merge=true` 或设置读取失败时，巡检本轮不合入、不追平。巡检为已挂原生 auto-merge 或挂载状态不明的 PR 安排撤销，包括只在等审查或 CI 的普通 PR。门禁不安全时，文件清单或 PR 复读失败也按挂载状态不明处理。可读 PR 在初读或分类复读时显示已挂载或挂载状态不明，即使仓库设置先前读到 `false`，也视为门禁失守。巡检取消此前和此后的合入、追平计划，只记录一次 `native-auto-merge-enabled`，撤销该 PR 并复读同轮其他活动 PR，即使没有任何待合入或待追平的计划。发现挂载后若读证据超时，失败关闭流程不再信任先前分类或挂载快照。
 
 合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护读取失败、仓库设置无法确认或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 的原生 auto-merge，即使计划时未挂。
 
@@ -81,7 +81,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 - 合入要求 `mergeable_state` 为 `clean` 或 `unstable`。`MERGE_CHECKS` 中的 `deepagents/review`、`ci-ok` 和 `DevSkim` 均须为 `success`。审查 App 的状态明细须与本地当前契约的 PASS 一致，且该 PASS 的冻结目标须匹配实时 PR 的目标分支、base SHA 和两个仓库 ID。即使分支保护不要求 `DevSkim`，它仍须通过。
 - 追平要求 `mergeable_state=behind`。绑定检查、`review_status`、本地登记和终态 journal 均不得触发上述追平限制。
 
-巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。先从进程表查同 head 已登记 run 下的独立监督，再查磁盘派发痕迹和 `outcome.json` 记载的派发槽位。即使槽位目录已丢失，监督命令仍在运行时也会被发现。已派发槽位若缺回执，只能靠确认绑定 PID 全部退出放行。若 `receipt.json` 存在但损坏、身份不符或尚未到终态，即使 PID 全部退出也不放行，续发和派发收尾也将该槽位视为未完成。
+巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。先从进程表查同 head 已登记 run 下的独立监督，再查磁盘派发痕迹和 `outcome.json` 记载的派发槽位。即使槽位目录已丢失，监督命令仍在运行时也会被发现。已派发槽位若缺回执，只能靠确认绑定 PID 全部退出放行。若 `receipt.json` 存在但损坏、缺少派发绑定、身份不符或尚未到终态，即使 PID 全部退出也不放行，续发和派发收尾也将该槽位视为未完成。
 
 当前契约的最新裁决，以及它在同 head 上的沿用来源，若裁决不可读或与登记不符，都阻止合入和追平。其他已被取代的裁决损坏时，巡检不把该 run 当作已结案，但也不单凭损坏阻止写入。巡检仍检查这些 run 的活动进程、符号链接、派发身份和回执。已结案且槽位有有效终态回执时，旧 PID 被无关进程复用不阻止写入；改记为 STALE 且保留 `stale_from_verdict` 时同样判断。每次读取进程表限时 15 秒。派发排序检查历史 run 能否沿用时，使用本轮起始的进程表快照。双锁内读取失败记为 `evidence-insufficient`，停止本轮后续合入和追平，按失败关闭规则处理原生 auto-merge。
 
@@ -249,7 +249,7 @@ HOST 切换步骤：
 
 等待、最终校验和 checkout 回收都核对回执与冻结目标的六个字段：`run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head`。终态回执须是属主和权限符合要求的常规 JSON 对象，`status` 为 `completed`、`failed` 或 `cancelled`，`launch_id` 为非空字符串，且 `model` 对应该槽位。最终校验还要求 `launch.json` 的 `launch_id` 和 `model` 都是非空字符串，并与回执一致。
 
-等待或回收 checkout 时，控制器始终核对 `launch.json`、`process.json` 和 `supervisor.json`，不因 `launch.json` 已匹配而跳过其他记录。前两份记录的非空派发身份和已有的冻结目标字段不能冲突；若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配。任一冲突或监督记录不完整时，拒绝回执；派发身份冲突或不明时转人工对账。三份记录任一可提供匹配绑定。没有记录能绑定派发且未见活动监督时，控制器可用原回执结束等待，但不凭该回执回收 checkout。缺少有效的 `launch.json` 仍记 `FAILED`，原回执保留。
+等待或回收 checkout 时，控制器始终核对 `launch.json`、`process.json` 和 `supervisor.json`，不因 `launch.json` 已匹配而跳过其他记录。前两份记录的非空派发身份和已有的冻结目标字段不能冲突；若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配。任一冲突或监督记录不完整时，拒绝回执；派发身份冲突或不明时转人工对账。三份记录任一可提供匹配绑定。三份记录均不能绑定派发时，即使进程表没有活动监督，孤立回执也不能结束等待、汇总裁决或回收 checkout；保留现场，转人工对账。若仍有其他记录能绑定派发，但缺少有效的 `launch.json`，则在确认监督退出后记 `FAILED`，原回执保留。
 
 控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段。不满足这些条件时，控制器不能仅凭启动器 PID 确认退出。回执文件缺失时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执。
 
@@ -302,7 +302,7 @@ HOST 切换步骤：
 
 登记 attempt（以有效的 `target.json` 是否存在为准，不以目录是否存在为准，目录建好但 target.json 未写时中断也要重新准入）之前先做总准入：单份快照需要导入对象未压缩大小、head 文件大小再加 256 MiB 余量，乘以 reviewer 数（目前是 2，按并发同时存在两份计算），与 checkout_root 所在卷的可用空间比较。不够就不登记 attempt、不写任何状态，报出总需求、单份需求和可用字节数。能沿用旧 PASS 时不建快照，跳过准入，并把「登记时判定可沿用」记进 target.json 的 `reuse_planned`；派发时只在它为真时才考虑沿用，若尚无工蜂状态且已不能沿用，先补做总准入再双审。每位 reviewer 在 prepare 前仍按单份需求复查一次，模型启动前再核对 256 MiB 余量，防止排队期间空间被占用；复查不通过时明确失败，不启动模型。审阅卷占的是 VM 磁盘（Colima 的 `/var/lib/docker`，在 macOS 系统盘的稀疏镜像上），不是 AgentStorage：监督建卷前在一次性容器里读 VM 磁盘可用空间，不够「宿主 checkout 大小 + 2 GiB」（`VM_SPACE_RESERVE`）就不建卷、不启动模型，回执记失败。并发的监督（同一 run 的两位 reviewer、别的 PR 的 run）从读 df 到灌完卷持有同一把跨进程锁（`<checkout_root>/.vm-volume-admission.lock` 上的内核 `flock`，由监督起的一个 `python3` 子进程持有；放锁就是结束这个子进程，监督被 SIGKILL 时管道断开、子进程退出，内核随之释放锁；锁文件从不删除，没有陈旧锁接管），后来者读到的可用空间已扣掉前者的卷，不会两份都按同一个余量通过。
 
-宿主先保存 `prepare.json`，再构造 checkout。续跑或派发前，槽位即使没有派发记录，也要核对活动监督和残留 checkout；仍有活动监督，或 checkout 存在却没有 `prepare.json` 时，保留现场并转人工对账。若仅是 prepare 中断，则按原准备记录回收本 run 的未启动 checkout 并重建。已有派发痕迹则走收养协议，不自动重复派工。监督在读取 launch、获取锁等启动阶段失败也保存失败终态。已记录的监督进程退出却未写终态时，controller 生成 FAILED 记录并发布 error，不永久停留在 pending。
+恢复已有 `target.json` 时，宿主先核对登记字段与目录键；同 attempt 续跑还须确认 controller 未变。宿主先确认 run ID 和槽位分别是合法路径段，checkout 根、run 目录和槽位都不经符号链接越界，才写 `prepare.json` 并构造 checkout。回收也复用同一边界检查。续跑或派发前，槽位即使没有派发记录，也要核对活动监督和残留 checkout；仍有活动监督，或 checkout 存在却没有 `prepare.json` 时，保留现场并转人工对账。若仅是 prepare 中断，则按原准备记录回收本 run 的未启动 checkout 并重建。已有派发痕迹则走收养协议，不自动重复派工。监督在读取 launch、获取锁等启动阶段失败也保存失败终态。已记录的监督进程退出却未写终态时，controller 生成 FAILED 记录并发布 error，不永久停留在 pending。
 
 监督在等待容器创建期间收到 SIGTERM 或 SIGINT 时，创建返回后立即关闭容器并记录 `cancelled`，不执行容器命令或启动模型；模型启动前也会再次检查取消。创建结果不明时保留 `container_closed: false`。
 

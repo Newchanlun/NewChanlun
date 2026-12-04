@@ -204,6 +204,10 @@ def _graded_contract(target: ReviewTarget) -> bool:
 
 def _valid_target_contract(target: ReviewTarget) -> bool:
     """登记字段有效后，才可把不匹配的契约视为历史契约。"""
+    try:
+        _validated_run_id(target)
+    except IdentityError:
+        return False
     ids = (target.repository_id, target.pr_number, target.base_repository_id, target.head_repository_id)
     refs = (target.base_ref, target.head_ref)
     shas = (target.base_sha, target.head_sha, target.merge_base_sha, target.controller_code_head)
@@ -219,8 +223,28 @@ def _valid_target_contract(target: ReviewTarget) -> bool:
                  or (not _graded_contract(target) and target.patch_id == ""))
             and type(target.attempt) is int and target.attempt > 0
             and type(target.registered_at_ns) is int and target.registered_at_ns > 0
-            and type(target.reuse_planned) is bool
-            and isinstance(target.run_id, str) and bool(target.run_id))
+            and type(target.reuse_planned) is bool)
+
+
+def _validated_run_id(target: ReviewTarget) -> str:
+    if isinstance(target.run_id, str):
+        try:
+            return parse_run_id(target.run_id)
+        except ValueError:
+            pass
+    raise IdentityError("冻结目标的 run-id 无效")
+
+
+def _checkout_run_dir(checkout_root: Path, target: ReviewTarget) -> Path:
+    run_dir = checkout_root / _validated_run_id(target)
+    try:
+        root, resolved = checkout_root.resolve(), run_dir.resolve()
+        if (root == checkout_root.absolute() and not checkout_root.is_symlink() and not run_dir.is_symlink()
+                and resolved != root and resolved.is_relative_to(root)):
+            return run_dir
+    except (OSError, RuntimeError) as error:
+        raise IdentityError("无法核查审阅 checkout 根目录") from error
+    raise IdentityError("审阅 checkout 根目录或 run 目录含符号链接或越界")
 
 
 def _expected_dispatched_slots(saved: dict) -> set[str]:
@@ -404,9 +428,9 @@ def _reuse_dispatch_conflict(outcome: dict, folder: Path, target: ReviewTarget, 
     if any(os.path.lexists(folder / slot / "prepare.json") for slot in slots):
         return "沿用目录存在准备记录"
     # 已退役槽位的 checkout 可能没有对应的工蜂目录。
-    checkouts = checkout_root / parse_run_id(target.run_id)
+    checkouts = _checkout_run_dir(checkout_root, target)
     try:
-        if checkouts.is_symlink() or next(checkouts.iterdir(), None) is not None:
+        if next(checkouts.iterdir(), None) is not None:
             return "沿用 run 已有审阅 checkout"
     except FileNotFoundError:
         pass
@@ -611,7 +635,7 @@ def _read_dispatch_records(worker: Path, launch: dict | None) -> tuple[dict, dic
 
 def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispatch_binding: bool = False,
                            rows: list[tuple[int, int, str, str]] | None = None) -> dict | None:
-    """读取本槽位的终态回执。无法绑定派发时，回执只能用于已退出监督的收尾。"""
+    """读取本槽位的终态回执；生产路径要求回执绑定本次派发。"""
     receipt = _read_worker_record(worker / "receipt.json")
     if receipt is None:
         return None
@@ -677,17 +701,22 @@ def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
     return tuple(dict.fromkeys(bound_pids)), binding_extra
 
 
-def _read_valid_registered_target(folder: Path) -> ReviewTarget | None:
+def _read_registered_target(folder: Path) -> ReviewTarget:
     try:
-        if folder.resolve() != folder.absolute():
-            return None
-        target = _target_from_record(_read_worker_record(folder / "target.json"))
-    except (OSError, RuntimeError):
-        return None
+        target = _target_from_record(_read(folder / "target.json"))
+    except (OSError, ValueError, RuntimeError) as error:
+        raise IdentityError("无法读取冻结目标登记") from error
     if (target is not None and _valid_target_contract(target) and target.repository_id == REPOSITORY_ID
             and folder.name == target.key):
         return target
-    return None
+    raise IdentityError("冻结目标登记字段无效或与目录不符")
+
+
+def _read_valid_registered_target(folder: Path) -> ReviewTarget | None:
+    try:
+        return _read_registered_target(folder)
+    except IdentityError:
+        return None
 
 
 def _reaper_supervisor_state(worker: Path, launch: dict, live_pids: Collection[int]) -> Literal[
@@ -1378,7 +1407,7 @@ class ExternalReview:
             planned = plan_registration()
         with _lock(folder):
             if os.path.lexists(folder / "target.json"):
-                previous = ReviewTarget(**_read(folder / "target.json"))
+                previous = _read_registered_target(folder)
                 if previous.controller_code_head != target.controller_code_head:
                     raise IdentityError("controller 已变更，请用新 attempt 保留旧证据")
                 return previous
@@ -1537,7 +1566,8 @@ class ExternalReview:
                 unfinished.append(model)
                 continue
             record = None if missing else (
-                _read_terminal_receipt(worker, target, rows=rows) if target is not None else _read_worker_record(receipt))
+                _read_terminal_receipt(worker, target, require_dispatch_binding=True, rows=rows)
+                if target is not None else _read_worker_record(receipt))
             if (not missing and record is None) or supervisor_alive(worker, rows):
                 unfinished.append(model)
             elif target is not None:
@@ -1555,7 +1585,7 @@ class ExternalReview:
         """沿用前确认历史 run 的已派发槽位都有绑定终态回执，且监督已退出。"""
         target = _target_from_record(row.get("target"))
         outcome = row.get("outcome")
-        if target is None or not isinstance(outcome, dict) or not outcome:
+        if target is None or not _valid_target_contract(target) or not isinstance(outcome, dict) or not outcome:
             return False
         registered = self.state_root / "runs" / target.key
         if folder is None:
@@ -1605,7 +1635,10 @@ class ExternalReview:
         if saved.get("verdict") == "BLOCK" or any(r.get("verdict") == "BLOCK" for r in saved.get("reviews", [])):
             return True
         if folder is None:
-            folder = self.state_root / "runs" / ReviewTarget(**row["target"]).key
+            target = _target_from_record(row["target"])
+            if target is None or not _valid_target_contract(target):
+                return True
+            folder = self.state_root / "runs" / target.key
         for model in self._reviewers(folder):
             worker = folder / model
             try:
@@ -1706,11 +1739,8 @@ class ExternalReview:
         self._check_run_registrations(target.pr_number, exclude=current_folder)
         entries = []
         for scanned_folder, row in self._status_entries(target.pr_number):
-            try:
-                old_target = ReviewTarget(**row["target"])
-            except TypeError:
-                return None
-            if (old_target.repository_id != target.repository_id or old_target.pr_number != target.pr_number
+            old_target = _target_from_record(row["target"])
+            if (old_target is None or old_target.repository_id != target.repository_id or old_target.pr_number != target.pr_number
                     or not _valid_target_contract(old_target)
                     or scanned_folder != runs / old_target.key):
                 return None
@@ -1811,8 +1841,9 @@ class ExternalReview:
     def reuse_admission(self, target: ReviewTarget, source: dict) -> dict | None:
         """沿用前重做部署准入：原 run 两份回执的镜像和隔离合同都须一致，缺失或不符则照常双审。"""
         try:
-            source_target = ReviewTarget(**source["target"])
-            if source_target.repository_id != target.repository_id or source_target.pr_number != target.pr_number:
+            source_target = _target_from_record(source["target"])
+            if (source_target is None or not _valid_target_contract(source_target)
+                    or source_target.repository_id != target.repository_id or source_target.pr_number != target.pr_number):
                 return None
             old_folder = self.state_root / "runs" / source_target.key
             if not _matches_registered_outcome(old_folder, source_target, source):
@@ -1831,7 +1862,22 @@ class ExternalReview:
             return None
         return admission
 
+    def _checkout_path(self, target: ReviewTarget, slot: str) -> Path:
+        if (_valid_id(slot) is None or slot in (".", "..") or "/" in slot or "\\" in slot
+                or "\0" in slot or Path(slot).name != slot):
+            raise IdentityError("审阅槽位必须是单一路径段")
+        run_dir = _checkout_run_dir(self.checkout_root, target)
+        checkout = run_dir / slot
+        try:
+            resolved = checkout.resolve()
+            if not checkout.is_symlink() and resolved != run_dir.absolute() and resolved.is_relative_to(run_dir.absolute()):
+                return checkout
+        except (OSError, RuntimeError) as error:
+            raise IdentityError("无法核查审阅 checkout 槽位目录") from error
+        raise IdentityError("审阅 checkout 槽位含符号链接或越界")
+
     def cleanup_checkout(self, target: ReviewTarget, model: str, folder: Path, *, preparing: bool = False) -> bool:
+        checkout = self._checkout_path(target, model)
         worker = folder / model
         intent = worker / "prepare.json"
         if not intent.exists():
@@ -1839,11 +1885,8 @@ class ExternalReview:
         if preparing and _worker_dispatched(worker):
             raise EffectPending("已有派发痕迹，不能按未派工 prepare 回收")
         owned = _read(intent)
-        checkout = self.checkout_root / target.run_id / model
         if owned.get("run_id") != target.run_id or owned.get("checkout") != str(checkout):
             raise IdentityError("checkout 不属于本次 prepare intent")
-        if checkout.is_symlink() or checkout.parent.resolve() != checkout.parent.absolute():
-            raise IdentityError("checkout 回收路径含符号链接")
         receipt = None if preparing else _read_terminal_receipt(worker, target, require_dispatch_binding=True)
         launch = _read_worker_record(worker / "launch.json")
         pids, _ = _recorded_supervisor_pids(worker, target, launch)
@@ -2023,6 +2066,7 @@ class ExternalReview:
         return replace(outcome, evidence_digests=(*evidence_digests, *outcome.evidence_digests))
 
     def _check_untracked_slot_activity(self, target: ReviewTarget, folder: Path, slot: str) -> None:
+        checkout = self._checkout_path(target, slot)
         worker = folder / slot
         if _worker_dispatched(worker):
             return
@@ -2032,13 +2076,13 @@ class ExternalReview:
             raise EffectPending("无法核查监督进程表，须人工对账") from error
         if supervisor_alive(worker, rows):
             raise EffectPending("该槽位仍有活动监督进程但缺少本地派发记录，须人工对账，不重复派工")
-        checkout = self.checkout_root / target.run_id / slot
         if os.path.lexists(checkout) and not (worker / "prepare.json").exists():
             raise EffectPending("该槽位已有审阅 checkout 但缺少本地派发或准备记录，须人工对账，不重复派工")
 
     def _run_worker(self, target: ReviewTarget, model: str, slot: str, folder: Path, *,
                     role: ReviewRole, prompt: str | None,
                     pre_launch_check: Callable[[], None] | None = None) -> ReviewOutcome:
+        checkout = self._checkout_path(target, slot)
         worker = folder / slot
         if worker.is_symlink():
             raise IdentityError("工蜂目录不能是符号链接")
@@ -2046,7 +2090,6 @@ class ExternalReview:
         if not _worker_dispatched(worker):
             self._check_untracked_slot_activity(target, folder, slot)
             env = _review_worker_env(("CLIPROXY_LOCAL_KEY",))
-            checkout = self.checkout_root / target.run_id / slot
             # 每次派发前回收已死 launch 的孤儿卷与容器（VM 磁盘在 macOS 系统盘上）；回收失败不挡派发。
             try:
                 self.reap_review_volumes()
@@ -2097,16 +2140,16 @@ class ExternalReview:
         """等待已派发的监督进程；确认退出而无回执时补记失败，再按原规则回收 checkout。"""
         worker = folder / slot
         receipt = worker / "receipt.json"
-        while _read_terminal_receipt(worker, target) is None:
+        while _read_terminal_receipt(worker, target, require_dispatch_binding=True) is None:
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
             rows = _ps_rows()
             launch = _read_worker_record(worker / "launch.json")
             pids, binding_extra = _recorded_supervisor_pids(worker, target, launch)
-            if pids is None and _read_terminal_receipt(worker, target) is None:
+            if pids is None and _read_terminal_receipt(worker, target, require_dispatch_binding=True, rows=rows) is None:
                 raise EffectPending("监督进程未见终态，派发身份冲突或不明，须人工对账")
             if not supervisor_alive(worker, rows):
-                if _read_terminal_receipt(worker, target) is not None:
+                if _read_terminal_receipt(worker, target, require_dispatch_binding=True, rows=rows) is not None:
                     break
                 if process is not None and process.poll() is None:
                     time.sleep(self.poll_seconds)
@@ -2125,6 +2168,7 @@ class ExternalReview:
                             binding.update(binding_extra)
                         _save(receipt, {**binding, "status": "failed",
                               "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
+                    # PID 只证明退出；若保留了无效回执，汇总和续发仍会转人工对账。
                     break
                 raise EffectPending("监督进程未见终态，请核本次 launch；重试使用新 attempt")
             time.sleep(self.poll_seconds)
@@ -2139,7 +2183,7 @@ class ExternalReview:
 
     def _wait_adopted_exit(self, worker: Path, target: ReviewTarget) -> None:
         """收养时也等监督退出；监督写终态回执后还可能在回收 VM 磁盘。"""
-        record = _read_terminal_receipt(worker, target)
+        record = _read_terminal_receipt(worker, target, require_dispatch_binding=True)
         if (record is not None and record.get("status") == "failed"
                 and record.get("failure_reason") == "SupervisorExitedWithoutReceipt"):
             return  # 宿主补记前已确认退出，不等后来复用相同 PID 的进程。
@@ -2425,7 +2469,7 @@ class ExternalReview:
                         raise
                     except Exception as error:
                         if _worker_dispatched(worker):
-                            if _read_terminal_receipt(worker, target) is None:
+                            if _read_terminal_receipt(worker, target, require_dispatch_binding=True) is None:
                                 raise EffectPending("核实器仍在途，暂无法观察进程") from error
                             if (worker / "launch.json").exists():
                                 verifier = self._validate_worker(target, VERIFIER_MODEL, worker, role="verifier",
@@ -2476,17 +2520,17 @@ class ExternalReview:
                     worker = folder / slot
                     try:
                         if (worker / "prepare.json").exists():
-                            if _read_terminal_receipt(worker, target) is not None:
+                            if _read_terminal_receipt(worker, target, require_dispatch_binding=True) is not None:
                                 self.cleanup_checkout(target, slot, folder)
                             elif not _worker_dispatched(worker):
                                 self.cleanup_checkout(target, slot, folder, preparing=True)
                     except Exception:
                         pass  # 无法确认可回收时保留现场，不覆盖结果或在途异常。
-                run_checkouts = self.checkout_root / target.run_id
                 try:
-                    if run_checkouts.is_dir() and not run_checkouts.is_symlink() and not any(run_checkouts.iterdir()):
+                    run_checkouts = _checkout_run_dir(self.checkout_root, target)
+                    if run_checkouts.is_dir() and not any(run_checkouts.iterdir()):
                         run_checkouts.rmdir()
-                except OSError:
+                except (OSError, IdentityError):
                     pass
 
     def _worker_digests(self, folder: Path, required_slots: Collection[str] = ()) -> dict[str, dict[str, str]]:
@@ -2642,7 +2686,7 @@ class ExternalReview:
         if len(matches) != 1:
             raise IdentityError("当前 PR base/head 下找不到唯一的该 attempt 旧 run")
         folder = matches[0].parent
-        target = ReviewTarget(**_read(folder / "target.json"))
+        target = _read_registered_target(folder)
         publisher_head = check_controller()
         if publisher_head == target.controller_code_head:
             return self.review_pr(number, attempt)  # controller 未变：普通的同 controller 恢复

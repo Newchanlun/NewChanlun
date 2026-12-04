@@ -541,8 +541,6 @@ def test_merge_rereads_latest_status_under_head_lock(lane, monkeypatch, change):
     target = published_pass(lane, github=github)
     head, number = target.head_sha, target.pr_number
     green(github, head)
-    if change == "读回失败":
-        github.states[number] = {"auto_merge": True}
     status, merge = github.review_status, github.merge
     locks = lane.state_root / "status-locks"
     reads = []
@@ -589,8 +587,7 @@ def test_merge_rereads_latest_status_under_head_lock(lane, monkeypatch, change):
             assert actions[-1]["review_contract"] == "合入前复核发现新审查或状态变更"
         elif change == "读回失败":
             assert acts(actions) == ["done", "evidence-insufficient"]
-            assert "HTTP 502" in actions[-1]["reason"] and actions[-1]["auto_merge_withdrawn"]
-            assert github.calls == [("disable", number)]
+            assert "HTTP 502" in actions[-1]["reason"] and not github.calls
         else:
             assert acts(actions) == ["done", "merged"] and github.calls == [("merge", number, head)]
     assert reads == [head, head]
@@ -636,14 +633,8 @@ def test_locked_ps_failure_aborts_remaining_writes_and_calls_fail_closed(lane, m
     number, head = first.pr_number, first.head_sha
     if behind:
         github.states[number] = {"mergeable_state": "behind"}
-    github.states[1812] = {"auto_merge": True}
-    # 该 PR 的分类证据读不到，计划中的撤销须由 fail_closed 执行。
-    files = github.pr_files
-
-    def read_files(n):
-        if n == 1812:
-            raise OSError("文件清单不可读")
-        return files(n)
+    # 1812 的状态初读失败；未观测到挂载，不触发整轮门禁，但须由 fail_closed 撤销。
+    github.fail[1812] = {"pr"}
 
     reads = []
 
@@ -655,7 +646,6 @@ def test_locked_ps_failure_aborts_remaining_writes_and_calls_fail_closed(lane, m
             raise error
         return []
 
-    monkeypatch.setattr(github, "pr_files", read_files)
     monkeypatch.setattr(sweep, "rows", read_rows)
     with pytest.raises(SourceUnreadable) as failed:
         sweep.tick()
@@ -689,13 +679,7 @@ def test_locked_gate_failure_withdraws_auto_merge_armed_after_planning(lane, mon
         green(github, target.head_sha)
     number, head = first.pr_number, first.head_sha
     github.states[number] = {"mergeable_state": "behind"}
-    github.states[1812] = {"auto_merge": True}
-    files = github.pr_files
-
-    def read_files(n):
-        if n == 1812:
-            raise OSError("文件清单不可读")
-        return files(n)
+    github.fail[1812] = {"pr"}
 
     gate = getattr(github, endpoint)
     read_timeout = SourceUnreadable(endpoint, subprocess.TimeoutExpired([endpoint], 1))
@@ -724,7 +708,6 @@ def test_locked_gate_failure_withdraws_auto_merge_armed_after_planning(lane, mon
             raise withdraw_timeout
 
     monkeypatch.setattr(github, endpoint, read_gate)
-    monkeypatch.setattr(github, "pr_files", read_files)
     monkeypatch.setattr(github, "disable_auto_merge", withdraw)
     if "撤销" in fault:
         monkeypatch.setattr(sweep, "fail_closed", lambda *_: pytest.fail("撤销超时后不得再进入失败关闭流程"))
@@ -812,8 +795,6 @@ def test_locked_native_gate_withdraws_other_pulls_and_latches_for_round(lane, mo
     if behind:
         github.states[1810] = {"mergeable_state": "behind"}
     github.states[1813] = {"mergeable_state": "behind"}
-    github.states[1814] = {"auto_merge": True}
-    github.files[1814] = [{"filename": "credentials.json"}]  # 已经排了撤销。
     github._pr(1815)["draft"] = True
     reads, rechecked = [], []
     read_pr = github.pr
@@ -824,6 +805,7 @@ def test_locked_native_gate_withdraws_other_pulls_and_latches_for_round(lane, mo
             return False
         _assert_review_write_locks_held(lane, first.pr_number, first.head_sha)
         github.states[1811] = {"auto_merge": True}  # 等待审查的 PR 在计划之后挂上。
+        github.states[1814] = {"auto_merge": True}
         if setting == "unreadable":
             raise OSError("仓库设置不可读")
         return True
@@ -1001,6 +983,30 @@ def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slo
             assert actions[0]["reviewing"] is True
         else:
             assert actions[0]["review_contract"] == "审查仍在进行"
+
+
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_published_pass_with_unbound_receipt_blocks_write(lane, behind):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    worker = lane.state_root / "runs" / target.key / MODELS[0]
+    pulls = github.open_pulls()
+    state = github.pr(number)
+    assert sweep._supervisor_activity(number, head, host.rows) == "none"
+    sweep.merge_actions(pulls, {number: state})
+    assert github.calls == [("update" if behind else "merge", number, head)]
+    github.calls.clear()
+
+    for name in ("launch.json", "process.json", "supervisor.json"):
+        (worker / name).unlink(missing_ok=True)
+    assert (worker / "receipt.json").is_file()
+    assert sweep._supervisor_activity(number, head, host.rows) == "blocked"
+    actions = sweep.merge_actions(pulls, {number: state})
+    assert acts(actions, number) == ["behind-waiting" if behind else "waiting"] and not github.calls
 
 
 def test_detached_supervisor_does_not_prevent_resume_review(lane):
@@ -1868,6 +1874,33 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
     assert acts(sweep.tick()) == ["needs-reconcile"]
 
 
+@pytest.mark.parametrize(("action", "exhausted"), [("review", "needs-operator"), ("publish", "needs-reconcile")])
+def test_new_base_gets_its_own_resume_budget(lane, action, exhausted):
+    sweep, host, _ = make(lane, run=False)
+    old = lane.target(1810, 1)
+    assert acts(sweep.tick()) == ["resume-review"]
+    host.rows.clear()
+    lane.review_pr(1810, 1)
+    assert acts(sweep.tick()) == ["done"]
+
+    _advance_main_mid_flight(lane)
+    assert acts(sweep.tick()) == ["launch"]
+    host.rows.clear()
+    current = lane.target(1810, 1)
+    assert current.head_sha == old.head_sha and current.base_sha != old.base_sha
+    if action == "publish":
+        folder = lane.state_root / "runs" / current.key
+        review._save(folder / "outcome.json", {"run_id": current.run_id, "target": asdict(current),
+                                               "verdict": "PASS", "state": "success"})
+    assert acts(sweep.tick()) == [f"resume-{action}"]
+    assert host.spawned == [(1810, 1, current.head_sha)] * 3
+    host.rows.clear()
+    assert acts(sweep.tick()) == [exhausted]
+    assert {p.name for p in sweep.folder.glob("*.resumes")} == {
+        f"p{t.pr_number}-{t.head_sha}-{t.base_sha}-a{t.attempt}-{t.run_id}.resumes" for t in (old, current)
+    }
+
+
 def test_explicit_reattempt_by_operator_is_left_alone(lane):
     sweep, host, _ = make(lane)
     sweep.tick()
@@ -2005,14 +2038,15 @@ def test_backoff_skips_deep_json_receipt_and_continues_sweep(lane):
     assert receipt.read_text() == _external_review._deep_json()
 
 
-def test_merges_and_withdrawals_continue_during_rate_limit_backoff(lane):
+@pytest.mark.parametrize("armed", [False, True], ids=["可合入", "门禁失守只撤销"])
+def test_merge_gate_remains_in_force_during_rate_limit_backoff(lane, armed):
     github = FakeGitHub(lane)
     head = lane.gateway.pr["head"]["sha"]
     gated = copy.deepcopy(lane.gateway.pr)
     gated["number"] = 1811
     github.extra_pulls = [gated]
     github.files[1811] = [{"filename": ".env", "status": "modified", "changes": 1}]
-    github.states[1811] = {"auto_merge": True}
+    github.states[1811] = {"auto_merge": armed}
     sweep, host, _ = make(lane, run=False, github=github, auto_merge=True,
                           now=lambda: datetime.fromtimestamp(T0, timezone.utc))
     green(github, head)
@@ -2023,8 +2057,8 @@ def test_merges_and_withdrawals_continue_during_rate_limit_backoff(lane):
     finished_run(lane, "02", T0 - 300)
     actions = sweep.tick()
     assert any(a["action"] == "rate-limit-backoff" for a in actions) and host.spawned == []
-    assert "merged" in acts(actions, 1810) and "needs-human-confirm" in acts(actions, 1811)
-    assert github.calls == [("merge", 1810, head), ("disable", 1811)]
+    assert ("merged" in acts(actions, 1810)) is not armed and "needs-human-confirm" in acts(actions, 1811)
+    assert github.calls == ([("disable", 1811)] if armed else [("merge", 1810, head)])
 
 
 @pytest.mark.parametrize("change", ["draft", "foreign", "stale"])
@@ -3406,6 +3440,8 @@ def test_required_checks_read_failure_still_withdraws_and_never_merges_or_update
     github.states[1811] = {"mergeable_state": "behind"}
     green(github, f"{1812:040d}")
     github.required_checks = _raise
+    github.checks = lambda head, bindings: {name: state for name, state in github.checks_by_head.get(head, {}).items()
+                                            if name in bindings}
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
     actions = sweep.tick()
     assert any(a["action"] == "evidence-insufficient" and "必需检查" in a["reason"] for a in actions)
@@ -3535,7 +3571,8 @@ def test_timeout_withdraws_native_auto_merge_and_merges_nothing(lane, capsys, wh
     assert lines[-1]["action"] == "round-skipped"
     assert {"pr": 1810, "action": "fail-closed-withdraw", "auto_merge_withdrawn": True}.items() <= next(
         a for a in lines if a.get("pr") == 1810 and a["action"] == "fail-closed-withdraw").items()
-    assert github.calls == [("disable", 1810)]          # 只撤 auto-merge；1805 也没合入
+    expected = [("disable", 1805)] if where in ("pr_files", "checks") else []
+    assert github.calls == expected + [("disable", 1810)]  # 计划已观测到挂载时，旧的未挂载快照也不再可信。
 
 
 def test_auto_merge_state_missing_from_pull_list_counts_as_armed(lane):
@@ -3721,6 +3758,87 @@ def test_initial_native_gate_withdraws_armed_waiting_pulls(lane, setting):
     assert [a["pr"] for a in actions if a.get("auto_merge_withdrawn")] == [1810, 1811]
 
 
+@pytest.mark.parametrize(("first_write", "mount"), [
+    (None, "初读"), (None, "复读开启"), (None, "复读不明"), (None, "仓库已开启"),
+    ("merge", "复读开启"), ("update", "复读开启"),
+])
+def test_planning_native_observation_cancels_all_writes_and_rechecks_waiting_peers(
+        lane, monkeypatch, first_write, mount):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    first = lane.gateway.pr["number"]
+    trigger, following = first + 1, first + 2
+    _more_pulls(lane, github, [trigger, following])
+    if mount == "仓库已开启":
+        github.allow_auto_merge = lambda: True
+    if first_write == "merge":
+        green(github, published_pass(lane, github=github).head_sha)
+    elif first_write == "update":
+        github.states[first] = {"mergeable_state": "behind"}
+    if first_write is not None:
+        green(github, published_pass(lane, github._pr(following), github).head_sha)
+    read, disable, plan = github.pr, github.disable_auto_merge, sweep._plan_one
+    reads = {n: 0 for n in (first, trigger, following)}
+    first_plan = []
+
+    def read_pr(n):
+        reads[n] += 1
+        state = read(n)
+        if n == trigger and reads[n] == (1 if mount == "初读" else 2):
+            state["auto_merge"] = None if mount == "复读不明" else True
+        return state
+
+    def remember_plan(pr, *args, **kwargs):
+        result = plan(pr, *args, **kwargs)
+        if pr["number"] == first:
+            first_plan.append(result[2])
+        return result
+
+    def withdraw(n):
+        if n == trigger:
+            # 其他 PR 分类已完成，计划中的挂载快照都是 False。
+            for peer in (first, following):
+                github.states.setdefault(peer, {})["auto_merge"] = True
+        disable(n)
+
+    monkeypatch.setattr(github, "pr", read_pr)
+    monkeypatch.setattr(github, "disable_auto_merge", withdraw)
+    monkeypatch.setattr(sweep, "_plan_one", remember_plan)
+    actions = sweep.tick()
+
+    assert first_plan == [first_write] and reads == {first: 3, trigger: 2, following: 3}
+    assert [a["action"] for a in actions if "pr" not in a] == ["native-auto-merge-enabled"]
+    assert github.calls == [("disable", n) for n in (trigger, first, following)]
+    assert acts(actions, trigger)[-1] == "waiting"
+    assert acts(actions, first)[1] == ("behind-waiting" if first_write == "update" else "waiting")
+    assert next(a for a in actions if a.get("pr") == first and "gate" in a)[
+        "gate"] == "本轮未能确认 allow_auto_merge=false"
+
+
+def test_planning_native_observation_invalidates_earlier_snapshots_on_timeout(lane, monkeypatch):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    first, trigger = lane.gateway.pr["number"], 1811
+    _more_pulls(lane, github, [trigger])
+    read, checks, files = github.pr, github.checks, github.pr_files
+
+    def read_files(n):
+        if n == trigger:
+            github.states[trigger] = {"auto_merge": True}
+        return files(n)
+
+    def read_checks(head, bindings):
+        if head == github._pr(trigger)["head"]["sha"]:
+            _hang()
+        return checks(head, bindings)
+
+    monkeypatch.setattr(github, "pr_files", read_files)
+    monkeypatch.setattr(github, "checks", read_checks)
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+    assert read(first)["auto_merge"] is False
+    assert any(a["action"] == "native-auto-merge-enabled" for a in caught.value.actions)
+    assert github.calls == [("disable", first), ("disable", trigger)]
+
+
 def test_initial_native_gate_keeps_armed_waiting_pull_in_fail_closed(lane, monkeypatch):
     sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
     _more_pulls(lane, github, [1811])
@@ -3865,7 +3983,7 @@ def test_unknown_review_bot_blocks_catchup(lane, monkeypatch, late):
     _more_pulls(lane, github, [1811])
     number, head = lane.gateway.pr["number"], lane.gateway.pr["head"]["sha"]
     other_head = github._pr(1811)["head"]["sha"]
-    github.states[number] = {"mergeable_state": "behind", "auto_merge": True}
+    github.states[number] = {"mergeable_state": "behind"}
     github.states[1811] = {"mergeable_state": "behind"}
     cli = module.GhCli("Newchanlun/NewChanlun")
     app_id = github.required[review.CONTEXT]
@@ -3892,8 +4010,7 @@ def test_unknown_review_bot_blocks_catchup(lane, monkeypatch, late):
     assert reads == [head] * (2 if late else 1)
     assert acts(actions, number) == ["evidence-insufficient"]
     assert "无法核实审查 App" in actions[0]["reason"]
-    assert actions[0]["auto_merge_withdrawn"]
-    assert github.calls == [("disable", number)] + ([] if late else [("update", 1811, other_head)])
+    assert github.calls == ([] if late else [("update", 1811, other_head)])
 
 
 BINDINGS = {"deepagents/review": 5486877, "ci-ok": 15368, "DevSkim": 15368}
@@ -4405,8 +4522,7 @@ def test_merge_gate_is_read_again_under_both_write_locks(lane, monkeypatch, behi
     target = published_pass(lane, github=github)
     number, head = target.pr_number, target.head_sha
     green(github, head)
-    github.states[number] = {"mergeable_state": "behind" if behind else "clean",
-                             "auto_merge": change in ("required unreadable", "native unreadable", "gate timeout")}
+    github.states[number] = {"mergeable_state": "behind" if behind else "clean"}
     required, checks, status, plan_one = github.required_checks, github.checks, github.review_status, sweep._plan_one
     ready = False
 
@@ -4490,8 +4606,6 @@ def test_locked_native_gate_rechecks_previously_withdrawn_peer(lane, monkeypatch
     _more_pulls(lane, github, [1811, 1812])
     target = published_pass(lane, github._pr(1811), github)
     green(github, target.head_sha)
-    github.files[peer] = [{"filename": "rust/src/trading/order.rs"}]
-    github.states[peer] = {"auto_merge": True}
     read_pr, withdraw = github.pr, github.disable_auto_merge
     gate_reads, peer_reads = [], []
 
@@ -4512,6 +4626,8 @@ def test_locked_native_gate_rechecks_previously_withdrawn_peer(lane, monkeypatch
         return True
 
     def read(number):
+        if number == peer and len(gate_reads) < 2:
+            raise OSError("计划阶段 PR 状态不可读，须先撤销")
         if len(gate_reads) == 2 and number != target.pr_number:
             peer_reads.append(number)
             if peer_state == "read timeout" and number == peer:
@@ -4671,9 +4787,8 @@ def test_write_rechecks_live_pr_binding_under_both_locks(lane, monkeypatch, writ
     target = published_pass(lane, github=github)
     number, head = target.pr_number, target.head_sha
     green(github, head)
-    planned_armed = isinstance(change, dict) or change == "missing draft"
-    github.states[number] = {"mergeable_state": "behind" if write == "update" else "clean",
-                             "auto_merge": planned_armed}
+    moved = isinstance(change, dict) or change == "missing draft"
+    github.states[number] = {"mergeable_state": "behind" if write == "update" else "clean"}
     pulls = github.open_pulls()
     states = {number: github.pr(number)}
     plan_one, read = sweep._plan_one, github.pr
@@ -4697,8 +4812,6 @@ def test_write_rechecks_live_pr_binding_under_both_locks(lane, monkeypatch, writ
             _hang()
         if change == "read error":
             raise OSError("PR 状态不可读")
-        # 实时挂载已撤，单独检验实时目标校验；取消写入时仍按初读的挂载状态再尝试撤销。
-        live["auto_merge"] = False
         if change == "missing draft":
             live.pop("draft")
         elif isinstance(change, dict):
@@ -4712,11 +4825,12 @@ def test_write_rechecks_live_pr_binding_under_both_locks(lane, monkeypatch, writ
             sweep.merge_actions(pulls, states)
     else:
         actions = sweep.merge_actions(pulls, states)
-        if planned_armed:
+        if moved:
             assert acts(actions, number) == ["evidence-insufficient"]
             assert "PR 目标或可合入状态已变化" in actions[-1]["reason"]
     assert read_locked == [number]
-    assert github.calls == ([(write, number, head)] if change == "unchanged" else [("disable", number)])
+    expected = [(write, number, head)] if change == "unchanged" else [] if moved else [("disable", number)]
+    assert github.calls == expected
 
 
 @pytest.mark.parametrize("mode", ["launch", "backoff", "queued", "unpublished"])

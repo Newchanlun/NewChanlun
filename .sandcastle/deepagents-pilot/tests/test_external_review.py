@@ -411,7 +411,7 @@ def test_current_bad_registration_time_blocks_finders(lane, value):
     folder = lane.state_root / "runs" / target.key
     module._save(folder / "target.json", {**asdict(target), "registered_at_ns": value})
 
-    with pytest.raises(EffectPending, match="当前 run 登记时间无效"):
+    with pytest.raises(IdentityError, match="冻结目标登记字段无效"):
         lane.review_pr(1810)
 
     assert not lane.gateway.sent and not _launches(lane)
@@ -447,13 +447,95 @@ def test_review_preserves_dangling_run_record(lane, name):
     path.unlink(missing_ok=True)
     path.symlink_to("missing.json")
 
-    with pytest.raises(OSError) as refused:
-        lane.review_pr(1810)
+    if name == "target.json":
+        with pytest.raises(IdentityError, match="无法读取冻结目标登记") as refused:
+            lane.review_pr(1810)
+        assert isinstance(refused.value.__cause__, OSError)
+        assert refused.value.__cause__.filename == str(path)
+    else:
+        with pytest.raises(OSError) as refused_outcome:
+            lane.review_pr(1810)
+        assert refused_outcome.value.filename == str(path)
 
-    assert refused.value.filename == str(path)
     assert path.readlink() == Path("missing.json") and not path.exists()
     assert not (folder / "effects").exists()
     assert not lane.gateway.sent and not _launches(lane)
+
+
+@pytest.mark.parametrize("run_id", ["/审查根外", "../outside", "two/parts", "bad_id", "a" * 42, 42])
+def test_review_target_contract_requires_valid_run_id(lane, run_id):
+    target = lane.target(1810, 1)
+    assert module._valid_target_contract(target)
+    assert not module._valid_target_contract(replace(target, run_id=run_id))
+
+
+@pytest.mark.parametrize("entry", ["target", "review_pr", "migrate_stale"])
+@pytest.mark.parametrize("damage", ["绝对路径", "上级路径", "登记键"])
+def test_corrupt_target_rejected_before_checkout(lane, entry, damage):
+    target = lane.target(1810, 1)
+    path = lane.state_root / "runs" / target.key / "target.json"
+    outside = lane.checkout_root.with_name("outside")
+    outside.mkdir()
+    lane.checkout_root.mkdir()
+    change = {"绝对路径": {"run_id": str(outside)}, "上级路径": {"run_id": "../outside"},
+              "登记键": {"attempt": target.attempt + 1}}[damage]
+    module._save(path, {**asdict(target), **change})
+
+    with pytest.raises(IdentityError, match="冻结目标登记字段无效或与目录不符"):
+        getattr(lane, entry)(1810, 1)
+
+    assert outside.is_dir() and not list(outside.iterdir())
+    assert not list(lane.checkout_root.iterdir())
+    assert not lane.gateway.sent and not _launches(lane)
+
+
+@pytest.mark.parametrize("slot", ["", ".", "..", "a/b", "a\\b", "a\0b"])
+def test_cleanup_rejects_illegal_checkout_slot_before_reading_intent(lane, slot):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    with pytest.raises(IdentityError, match="槽位必须是单一路径段"):
+        lane.cleanup_checkout(target, slot, folder)
+    assert not lane.checkout_root.exists()
+
+
+@pytest.mark.parametrize("absolute", [False, True], ids=["上级路径", "绝对路径"])
+def test_cleanup_rejects_illegal_run_id_before_reading_intent(lane, absolute):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    outside = lane.checkout_root.with_name("outside")
+    outside.mkdir()
+    run_id = str(outside) if absolute else "../outside"
+    with pytest.raises(IdentityError, match="run-id 无效"):
+        lane.cleanup_checkout(replace(target, run_id=run_id), MODELS[0], folder)
+    assert outside.is_dir() and not list(outside.iterdir())
+
+
+@pytest.mark.parametrize("level", ["根", "祖先", "run", "槽位"])
+def test_checkout_paths_reject_symlinks_before_use(lane, level):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    outside = lane.checkout_root.with_name("outside")
+    outside.mkdir()
+    if level == "根":
+        link = lane.checkout_root
+    elif level == "祖先":
+        link = lane.checkout_root
+        lane.checkout_root = link / "clones"
+    elif level == "run":
+        link = lane.checkout_root / target.run_id
+    else:
+        link = lane.checkout_root / target.run_id / MODELS[0]
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(IdentityError, match="含符号链接或越界"):
+        lane.cleanup_checkout(target, MODELS[0], folder)
+    with pytest.raises(IdentityError, match="含符号链接或越界"):
+        lane.run_review(target, MODELS[0], folder)
+    with pytest.raises(IdentityError, match="含符号链接或越界"):
+        lane.review_pr(1810)
+    assert outside.is_dir() and not list(outside.iterdir()) and link.is_symlink()
+    assert not (folder / MODELS[0]).exists() and not lane.gateway.sent
 
 
 def test_pending_preserves_dangling_publisher_record(lane):
@@ -3187,7 +3269,7 @@ def test_migration_rejects_current_policy_without_contract(lane):
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed")
     before = list(lane.gateway.sent)
 
-    with pytest.raises(IdentityError, match="合同"):
+    with pytest.raises(IdentityError, match="冻结目标登记字段无效"):
         lane.migrate_stale(1810, 1)
     assert lane.gateway.sent == before and module._read(folder / "outcome.json") == stale
 

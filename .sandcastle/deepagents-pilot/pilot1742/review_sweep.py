@@ -630,8 +630,9 @@ class Sweep:
         return {"action": "rate-limit-backoff", "runs": [run for _, run, _ in found],
                 "until": datetime.fromtimestamp(until, timezone.utc).isoformat()}
 
-    def _resumes(self, number: int, head: str, attempt: int) -> Path:
-        return self.folder / f"p{number}-{head}-a{attempt}.resumes"
+    def _resumes(self, target: ReviewTarget) -> Path:
+        return self.folder / (f"p{target.pr_number}-{target.head_sha}-{target.base_sha}"
+                              f"-a{target.attempt}-{parse_run_id(target.run_id)}.resumes")
 
     def _has_commits(self, *shas: str) -> bool:
         try:
@@ -645,13 +646,14 @@ class Sweep:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log")
 
-    def _resume_once(self, number: int, head: str, attempt: int, action: str) -> tuple[str, dict | None]:
-        marker = self._resumes(number, head, attempt)
+    def _resume_once(self, target: ReviewTarget, action: str) -> tuple[str, dict | None]:
+        marker = self._resumes(target)
         if marker.exists():
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         marker.write_text(str(time.time()))
-        return f"resume-{action}", {"pid": self._launch(number, head, attempt), "attempt": attempt}
+        return f"resume-{action}", {"pid": self._launch(target.pr_number, target.head_sha, target.attempt),
+                                    "attempt": target.attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
@@ -669,7 +671,7 @@ class Sweep:
             # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
             if latest_target.base_sha != base:
                 return "needs-reconcile", None
-            return self._resume_once(number, head, latest_target.attempt, "publish")
+            return self._resume_once(latest_target, "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
@@ -691,7 +693,7 @@ class Sweep:
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
         if latest_target is not None and not outcome and latest_target.base_sha == base:
-            return self._resume_once(number, head, latest_target.attempt, "review")
+            return self._resume_once(latest_target, "review")
         attempt = max((target.attempt for _, target in all_targets if target.base_sha == base), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
@@ -806,7 +808,9 @@ class Sweep:
         runs = self.lane.state_root / "runs"
         entries = []
         for path in sorted(runs.glob(f"r*-p{number}-*/target.json")):
-            target = ReviewTarget(**_external_review._read(path))
+            target = _external_review._target_from_record(_external_review._read(path))
+            if target is None:
+                raise ValueError("run 登记与目录不符或登记字段无效")
             if type(target.registered_at_ns) is not int or target.registered_at_ns <= 0:
                 raise ValueError("run 登记时间必须是正整数")
             if (target.repository_id != _external_review.REPOSITORY_ID or target.pr_number != number
@@ -883,7 +887,8 @@ class Sweep:
                     blocked = True
                     continue
                 receipt_present = os.path.lexists(worker / "receipt.json")
-                record = _external_review._read_terminal_receipt(worker, target, rows=rows)
+                record = _external_review._read_terminal_receipt(
+                    worker, target, require_dispatch_binding=True, rows=rows)
                 if (receipt_present or not pids) and record is None:
                     blocked = True
                     continue
@@ -1185,6 +1190,26 @@ class Sweep:
         review_actions = review_actions or {}
         gate_ok, evidence_ok, bindings, gate_actions, native = self._read_merge_gate()
         actions.extend(gate_actions)
+        plan_native_pr = None
+
+        def observe_native(number: int) -> None:
+            nonlocal native, gate_ok, evidence_ok, plan_native_pr
+            if plan_native_pr is not None or states[number].get("auto_merge") is False:
+                return
+            if not native:
+                actions.append({"action": "native-auto-merge-enabled", "reason":
+                                f"计划阶段发现 PR #{number} 原生 auto-merge 已挂载或状态不明"})
+            native = True
+            gate_ok = evidence_ok = False
+            clean.clear()
+            plan_native_pr = number
+
+        # 初读快照已经在手；不能因为更早一张 PR 的分类读超时而忽略其中的挂载观测。
+        for pr in pulls:
+            number = pr["number"]
+            if number in states and number not in unreadable:
+                observe_native(number)
+
         plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
         head_free = True
         for index, pr in enumerate(pulls):  # 与 tick 同序（PR 号升序）：队首是第一个仍可能合入的 PR
@@ -1205,31 +1230,41 @@ class Sweep:
                     pr, states[number], gate_ok, head_free and evidence_ok,
                     number in active_prs or sup_state == "live", review_actions.get(number), bindings,
                     supervisor_blocked=sup_state == "blocked")
-                armed = armed or states[number].get("auto_merge") is not False
-                if native and armed and write is None:
-                    write = "disable"
+                observe_native(number)
                 if not native and result["action"] not in ("head-moved", "needs-human-confirm"):
                     clean.add(number)
             except SourceUnreadable:
+                observe_native(number)
                 if native:
-                    for pending in pulls[index:]:
+                    pending_pulls = pulls if plan_native_pr is not None else pulls[index:]
+                    for pending in pending_pulls:
                         pending_num = pending["number"]
-                        if pending_num not in withdrawn and not self._eligible(pending):
+                        if not self._eligible(pending) and (plan_native_pr is not None or pending_num not in withdrawn):
+                            withdrawn.discard(pending_num)
                             states.setdefault(pending_num, {})["auto_merge"] = True
                 raise
             except Exception as error:  # 单个 PR 隔离；不明即不合入，并撤原生 auto-merge（失败关闭）
+                observe_native(number)
                 if native:
                     states[number]["auto_merge"] = True
                 armed = armed or states[number].get("auto_merge") is not False
                 kind = "evidence-insufficient" if isinstance(error, EvidenceInsufficient) else "error"
                 reason = str(error) if kind == "evidence-insufficient" else f"{type(error).__name__}: {error}"
                 result, write = {"action": kind, "reason": reason}, ("disable" if armed else None)
+            armed = armed or states[number].get("auto_merge") is not False
             head_free = head_free and not claimed
             plan.append((pr, result, write, armed))
         native_recheck = False
         for pr, result, write, armed in plan:
             number, head = pr["number"], pr["head"]["sha"]
             entry = {"pr": number, "head": head}
+            if native:  # 若计划中途失守，先改写已排好的写动作，不能进入合入或追平的双锁。
+                if write in ("merge", "update"):
+                    result["action"] = "waiting" if write == "merge" else "behind-waiting"
+                if result["action"] in ("waiting", "behind-waiting"):
+                    result.update(queue_head=False, gate="本轮未能确认 allow_auto_merge=false")
+                if write in (None, "merge", "update"):
+                    write = "disable" if armed else None
             write_started = False
             try:
                 if write in ("merge", "update"):
@@ -1344,7 +1379,7 @@ class Sweep:
                                         "withdraw_error": str(timeout)})
                         raise
             actions.append({**entry, **result})
-            if native_recheck and write in ("merge", "update"):
+            if number == plan_native_pr or (native_recheck and write in ("merge", "update")):
                 self._withdraw_native_peers(pulls, number, states, withdrawn, actions)
         return actions
 
