@@ -499,6 +499,8 @@ def evidence_sources(tables, mode, deadline=None):
         nodes[node_id] = (kind, payload, row["expanded_length"])
     by_key, seen, touched = {}, set(), set()
     frame_cache = _EvidenceFrames()
+    const_cap = max(0, min(_EVIDENCE_FRAMES_MAX_BYTES, 8 * 1024 * 1024))
+    const_cache = ({}, [0], const_cap) if const_cap > 0 else None
     delta_generations = set()
     if mode == EVIDENCE_GRAPH_FORMAT:
         delta_generations = {row["generation"] for row in tables.get("structure_deltas", ())}
@@ -540,7 +542,9 @@ def evidence_sources(tables, mode, deadline=None):
                 raise ValueError("证据图根参数槽必须指向存在的叶节点")
             slots.append(slot[1])
             touched.add(slot_id)
-        expanded = _evidence_expand(nodes, row["node_id"], slots, touched, deadline, frame_cache)
+        expanded = _evidence_expand(
+            nodes, row["node_id"], slots, touched, deadline, frame_cache, const_cache
+        )
         if len(expanded) != row["expanded_length"]:
             raise ValueError("证据图根展开长度与登记不符")
         digest = hashlib.sha256(expanded).hexdigest()
@@ -621,24 +625,27 @@ class _EvidenceFrames:
             return cached
         frames, index = [], 0
         charge = sys.getsizeof({None: None}) + sys.getsizeof(node_id)
-        while index < len(payload):
-            _deadline(deadline)
+        has_deadline = deadline is not None
+        payload_len = len(payload)
+        while index < payload_len:
+            if has_deadline:
+                _deadline(deadline)
             marker = payload[index]
             if marker == 0:
-                if index + 5 > len(payload):
+                if index + 5 > payload_len:
                     raise ValueError("证据图字面分量长度字段截断")
                 size = int.from_bytes(payload[index + 1:index + 5], "big")
-                if index + 5 + size > len(payload):
+                if index + 5 + size > payload_len:
                     raise ValueError("证据图字面分量内容截断")
                 frame = ("lit", payload[index + 5:index + 5 + size])
                 index += 5 + size
             elif marker == 1:
-                if index + 33 > len(payload):
+                if index + 33 > payload_len:
                     raise ValueError("证据图引用分量截断")
                 frame = ("node", payload[index + 1:index + 33])
                 index += 33
             elif marker == 2:
-                if index + 3 > len(payload):
+                if index + 3 > payload_len:
                     raise ValueError("证据图参数槽分量截断")
                 frame = ("slot", int.from_bytes(payload[index + 1:index + 3], "big"))
                 index += 3
@@ -654,28 +661,44 @@ class _EvidenceFrames:
         return frames
 
 
-def _evidence_expand(nodes, root, slots, touched, deadline=None, frame_cache=None):
+def _evidence_expand(nodes, root, slots, touched, deadline=None, frame_cache=None, const_cache=None):
     """逐节点核不含参数槽的长度；实际根字节另按当前槽值核完整长度和 Hash。"""
-    out, slot_bytes = bytearray(), 0
+    out, slot_bytes, slot_uses = bytearray(), 0, 0
     if frame_cache is None:
         frame_cache = _EvidenceFrames()
+    has_deadline = deadline is not None
+    const_dict, const_used, const_cap = const_cache if const_cache is not None else (None, None, 0)
+    slots_len = len(slots)
     stack = [("node", root)]
     while stack:
-        _deadline(deadline)
+        if has_deadline:
+            _deadline(deadline)
         tag, value = stack.pop()
         if tag == "lit":
             out += value
         elif tag == "slot":
-            if value >= len(slots):
+            if value >= slots_len:
                 raise ValueError("证据图参数槽越界")
-            out += slots[value]
-            slot_bytes += len(slots[value])
+            slot_val = slots[value]
+            out += slot_val
+            slot_bytes += len(slot_val)
+            slot_uses += 1
         elif tag == "close":
-            node_id, start, slots_at_open = value
+            node_id, start, slots_at_open, uses_at_open = value
             without_slots = len(out) - start - (slot_bytes - slots_at_open)
             if without_slots != nodes[node_id][2]:
                 raise ValueError("证据图节点声明长度与不含参数槽的实际展开不符")
+            if (const_dict is not None and slot_uses == uses_at_open
+                    and node_id not in const_dict and without_slots <= 65536
+                    and const_used[0] + without_slots <= const_cap):
+                const_dict[node_id] = bytes(out[start:])
+                const_used[0] += without_slots
         else:
+            if const_dict is not None:
+                cached_bytes = const_dict.get(value)
+                if cached_bytes is not None:
+                    out += cached_bytes
+                    continue
             node = nodes.get(value)
             if node is None:
                 raise ValueError("证据图节点缺失")
@@ -685,7 +708,7 @@ def _evidence_expand(nodes, root, slots, touched, deadline=None, frame_cache=Non
                 out += payload
                 continue
             frames = frame_cache.decode(value, payload, deadline)
-            stack.append(("close", (value, len(out), slot_bytes)))
+            stack.append(("close", (value, len(out), slot_bytes, slot_uses)))
             stack.extend(reversed(frames))
     return bytes(out)
 
@@ -896,11 +919,14 @@ def _record_set(records, h, name, *, _verified_previous=None):
             previous = active.get(oid)
             previous_key = active_keys.get(oid)
             if previous is not None and previous_key is not None:
-                try:
-                    same_record = record == previous
-                except RecursionError:
-                    # 无新增限深：仅优化比较失败，仍执行同一原完整编码。
-                    same_record = False
+                if record is previous:
+                    same_record = True
+                else:
+                    try:
+                        same_record = record == previous
+                    except RecursionError:
+                        # 无新增限深：仅优化比较失败，仍执行同一原完整编码。
+                        same_record = False
                 if same_record:
                     key = previous_key
         if key is None:
@@ -1011,8 +1037,13 @@ def _sealed_generation(row, entry, gen, frontier, meta, binding, active, observa
             relations.append({"subject": item["identity_key"]+"@"+item["revision"], "relation_type": "supersedes",
                               "object": item["identity_key"]+"@"+item["supersedes_revision"]})
     if not changes_only:
-        _same_keys(sets["witnesses"], _intern_set(witnesses, h, "witnesses/batch", pool), "witnesses/batch")
-        _same_keys(sets["relations"], _intern_set(relations, h, "relations/batch", pool), "relations/batch")
+        witness_keys = _intern_set(witnesses, h, "witnesses/batch", pool)
+        relation_keys = _intern_set(relations, h, "relations/batch", pool)
+        _same_keys(sets["witnesses"], witness_keys, "witnesses/batch")
+        _same_keys(sets["relations"], relation_keys, "relations/batch")
+    else:
+        witness_keys = _intern_set(witnesses, h, "witnesses/封存原件", pool)
+        relation_keys = _intern_set(relations, h, "relations/封存原件及派生边", pool)
     firsts, records = {}, []
     for ob in batch["observations"]:
         oid = h["_observation_id"](ob)
@@ -1026,14 +1057,16 @@ def _sealed_generation(row, entry, gen, frontier, meta, binding, active, observa
         # 本代 Delta 只含本代首次封存的观察；旧观察保留首次 batch（records 仍是完整首版集）。
         _same_keys(sets["observations"], _intern_set(firsts.values(), h, "observations/本代首次", pool),
                    "observations/本代首次")
+        observation_keys = _intern_set(records, h, "observations/封存原件", pool)
     else:
-        _same_keys(sets["observations"], _intern_set(records, h, "observations/首封存版本", pool), "observations/首封存版本")
+        observation_keys = _intern_set(records, h, "observations/首封存版本", pool)
+        _same_keys(sets["observations"], observation_keys, "observations/首封存版本")
     return {"header": header, "sets": sets, "first_observations": firsts,
             "batch_object_keys": batch_object_keys,
             "batch_family_keys": {
-                "witnesses": _intern_set(witnesses, h, "witnesses/封存原件", pool),
-                "relations": _intern_set(relations, h, "relations/封存原件及派生边", pool),
-                "observations": _intern_set(records, h, "observations/封存原件", pool),
+                "witnesses": witness_keys,
+                "relations": relation_keys,
+                "observations": observation_keys,
             },
             "delta_upserts": delta["upserts"] if changes_only else [],
             "delta_withdrawals": delta["withdrawals"] if changes_only else [],
@@ -1479,6 +1512,7 @@ def _verify_image(image, h, deadline, memo, _parse_pool):
         for item in raw[prev_frontier+1:frontier+1]:
             effective_sources[item["source_coord"]] = {key: item[key] for key in tb02.REF_FIELDS}
         base_active = dict(active)  # 本代开始前的完整活动集（供 Delta 腿独立重建）
+        base_active_keys = dict(active_keys)
         for obj in births[gen]:
             if obj["kind"] in tb02.KINDS:
                 by_source, source_bars = tb02.validate_sources(obj, effective_sources)
@@ -1542,12 +1576,20 @@ def _verify_image(image, h, deadline, memo, _parse_pool):
             for withdrawal in certificate["delta_withdrawals"]:
                 if delta_state.pop(withdrawal["object_id"], None) is None:
                     raise ValueError("Delta 撤回无活动前件")
-            _same_keys(_intern_set(list(delta_state.values()), h, "objects/Delta活动集", pool),
-                       current_objects, "objects/Delta活动集")
-            born_keys = _intern_set(
-                [dict(obj, withdrawn_generation=None, withdrawal_reason=None, superseded_by=None,
-                      lifecycle="active") for obj in births[gen]],
-                h, "objects/本代首次", pool)
+            _same_keys(
+                _intern_set(
+                    list(delta_state.values()),
+                    h,
+                    "objects/Delta活动集",
+                    pool,
+                    _verified_previous=(base_active, base_active_keys),
+                ),
+                current_objects,
+                "objects/Delta活动集",
+            )
+            born_keys = frozenset(active_keys[obj["object_id"]] for obj in births[gen])
+            if len(born_keys) != len(births[gen]):
+                raise ValueError("objects/本代首次 含重复成员")
             _same_keys(sets["upserts"], born_keys, "upserts/本代首次")
         else:
             _same_keys(sets["upserts"], current_objects, "objects/独立索引")
