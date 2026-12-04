@@ -344,9 +344,13 @@ def stamp(seconds):
 def prepared_engine(env, monkeypatch, cli, submission='creating', sandbox_id=None):
     run, engine, key, binding = adapter(env, cli, submission)
     engine._store(key, replace(binding, sandbox_id=sandbox_id, deadline=None))
-    package = run.dir / 'pkg'
-    package.mkdir()
-    (package / 'request.json').write_text('{}')
+    package = run.dir / 'boat/packages' / binding.package_id
+    package.mkdir(parents=True, exist_ok=True)
+    (package / '.complete.json').write_text(json.dumps(binding.identity))
+    (package / 'request.json').write_text(json.dumps({
+        'identity': binding.identity, 'package_id': binding.package_id,
+        'model': str(run.spec.model_for(key.role)),
+    }))
     monkeypatch.setattr(engine, '_build', lambda key, binding: package)
     provisioned = []
     monkeypatch.setattr(engine, '_provision_key', lambda binding: provisioned.append(binding.sandbox_id))
@@ -470,6 +474,13 @@ def history_engine(env, submission, history):
     cli = FakeBoat(info={'state': 'running'}, history=[{'commands': history}],
                    detach=lambda *a: launches.append(a) or [{'commandId': 'cmd_new', 'processId': 9}])
     run, engine, key, binding = adapter(env, cli, submission)
+    package = run.dir / 'boat/packages' / binding.package_id
+    package.mkdir(parents=True, exist_ok=True)
+    (package / '.complete.json').write_text(json.dumps(binding.identity))
+    (package / 'request.json').write_text(json.dumps({
+        'identity': binding.identity, 'package_id': binding.package_id,
+        'model': str(run.spec.model_for(key.role)),
+    }))
     cli.handlers['exec'] = lambda command: {'identity': binding.identity, 'package_id': 'p1', 'state': 'unclaimed'}
     return run, engine, key, binding, launches
 

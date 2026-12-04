@@ -334,6 +334,7 @@ class BoatExecution(WorkerExecution):
             self._upload(key, binding)
             binding = self._store(key, replace(binding, submission="prepared"))
         self._require_package_spec(binding)
+        self._require_package_model(key, binding)
         deadline = self._admit(cast(str, binding.sandbox_id))
         self._provision_key(binding)
         self._launch(key, self._store(key, replace(binding, submission="submitting", deadline=deadline)))
@@ -432,24 +433,7 @@ class BoatExecution(WorkerExecution):
         expected_model = str(self.run.spec.model_for(key.role))
         local = self.run.dir / "boat/packages" / binding.package_id
         if (local / ".complete.json").exists():
-            if json.loads((local / ".complete.json").read_text()) != binding.identity:
-                raise ExecutionUnknown("完整工蜂包身份不符")
-            request_path = local / "request.json"
-            if not request_path.is_file() or request_path.is_symlink():
-                raise ExecutionUnknown("Boat 已封包缺少 request.json，拒绝复用")
-            try:
-                cached_req = json.loads(request_path.read_text())
-            except (OSError, json.JSONDecodeError) as exc:
-                raise ExecutionUnknown(f"Boat 已封包 request.json 不可读：{exc}") from None
-            if not isinstance(cached_req, dict):
-                raise ExecutionUnknown("Boat 已封包 request.json 格式无效，拒绝复用")
-            req_model = cached_req.get("model")
-            try:
-                parsed_req = str(parse_model(req_model)) if isinstance(req_model, str) else ""
-            except ValueError as exc:
-                raise ExecutionUnknown(f"Boat 已封包请求含非法模型：{exc}") from None
-            if not parsed_req or parsed_req != expected_model:
-                raise ExecutionUnknown(f"Boat 已封包模型 {req_model!r} 与冻结角色模型 {expected_model!r} 不符，拒绝复用")
+            self._require_package_model(key, binding)
             return local
         intent = json.loads((self.run.dir / "intents" / f"{key.name}.json").read_text())
         if not isinstance(intent, dict):
@@ -572,11 +556,44 @@ class BoatExecution(WorkerExecution):
         if problem is not None:
             raise ExecutionUnknown(problem)
 
+    def _require_package_model(self, key: WorkerKey, binding: BoatBinding) -> None:
+        """封包请求中的身份与模型必须匹配当前绑定及冻结角色模型；首次派工、prepared 恢复与 submitting 重提共用。"""
+        expected_model = str(self.run.spec.model_for(key.role))
+        local = self.run.dir / "boat/packages" / binding.package_id
+        complete = local / ".complete.json"
+        if not complete.is_file() or complete.is_symlink():
+            raise ExecutionUnknown("Boat 已封包缺少 .complete.json，拒绝复用或派工")
+        try:
+            complete_identity = json.loads(complete.read_text())
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ExecutionUnknown(f"Boat 已封包 .complete.json 不可读：{exc}") from None
+        if complete_identity != binding.identity:
+            raise ExecutionUnknown("完整工蜂包身份不符")
+        request_path = local / "request.json"
+        if not request_path.is_file() or request_path.is_symlink():
+            raise ExecutionUnknown("Boat 已封包缺少 request.json，拒绝复用或派工")
+        try:
+            cached_req = json.loads(request_path.read_text())
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ExecutionUnknown(f"Boat 已封包 request.json 不可读：{exc}") from None
+        if not isinstance(cached_req, dict):
+            raise ExecutionUnknown("Boat 已封包 request.json 格式无效，拒绝复用或派工")
+        if cached_req.get("identity") != binding.identity or cached_req.get("package_id") != binding.package_id:
+            raise ExecutionUnknown("Boat 已封包 request.json 身份或包 ID 不符，拒绝复用或派工")
+        req_model = cached_req.get("model")
+        try:
+            parsed_req = str(parse_model(req_model)) if isinstance(req_model, str) else ""
+        except ValueError as exc:
+            raise ExecutionUnknown(f"Boat 已封包请求含非法模型：{exc}") from None
+        if not parsed_req or parsed_req != expected_model:
+            raise ExecutionUnknown(f"Boat 已封包模型 {req_model!r} 与冻结角色模型 {expected_model!r} 不符，拒绝复用或派工")
+
     def _launch(self, key: WorkerKey, binding: BoatBinding) -> None:
         from .run import require_free_space
 
         require_free_space(self.run.dir)
         self._require_package_spec(binding)
+        self._require_package_model(key, binding)
         launch = self.cli.call("exec", cast(str, binding.sandbox_id), "--detach", "--", "bash", "-lc",
                                self._command(binding, "submit") + " " + str(int(cast(float, binding.deadline))))[-1]
         self.run._crash("after_boat_submit_before_record")

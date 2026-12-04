@@ -388,9 +388,12 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
         return ReviewOutcome(model, "FAILED", None, reason)
     if not isinstance(receipt, dict):
         return failed("监督回执格式无效")
+    launch_id = launch.get("launch_id")
+    if not isinstance(launch_id, str) or not launch_id.strip():
+        return failed("launch intent 缺少有效 launch_id")
     binding = {"run_id": target.run_id, "model": model, "head_sha": target.head_sha,
                "base_sha": target.base_sha, "merge_base_sha": target.merge_base_sha,
-               "controller_code_head": target.controller_code_head, "launch_id": launch.get("launch_id")}
+               "controller_code_head": target.controller_code_head, "launch_id": launch_id}
     if any(receipt.get(k) != v for k, v in binding.items()):
         return failed("监督回执与本次 launch intent 不符")
     expected_instructions = launch.get("base_instructions")
@@ -793,8 +796,10 @@ class ExternalReview:
             return int(row["target"].get("registered_at_ns", 0))
         for row in sorted(rows, key=registered, reverse=True):
             saved, old = row["outcome"], row["target"]
-            if (not saved or not self._settled(row) or old["run_id"] == target.run_id
+            if (not isinstance(saved, dict) or not self._settled(row) or old["run_id"] == target.run_id
                     or old["repository_id"] != target.repository_id
+                    or saved.get("run_id") != old.get("run_id")
+                    or saved.get("target") != old
                     or saved.get("verdict") != "PASS" or saved.get("state") != "success" or "reused_from" in saved
                     or "migrated" in saved
                     or (saved.get("publication") or {}).get("state") != "success"
@@ -851,7 +856,16 @@ class ExternalReview:
             if not isinstance(raw_target, dict):
                 return None
             old_target = ReviewTarget(**raw_target)
+            if (source.get("run_id") != old_target.run_id
+                    or old_target.repository_id != target.repository_id
+                    or old_target.controller_code_head != target.controller_code_head
+                    or old_target.policy_version != target.policy_version
+                    or old_target.review_contract != target.review_contract
+                    or old_target.patch_id != target.patch_id):
+                return None
             old_folder = self.state_root / "runs" / old_target.key
+            if _read(old_folder / "target.json") != raw_target:
+                return None
             images: set[Any] = set()
             contracts: set[Any] = set()
             sessions: list[str] = []

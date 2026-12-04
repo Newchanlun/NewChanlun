@@ -2625,3 +2625,40 @@ def test_damaged_non_dict_history_evidence_vetoes_reuse_without_crashing(lane, e
     second = lane.review_pr(1810)
     assert "reused_from" not in second and second["verdict"] == "PASS"
     assert [r["model"] for r in second["reviews"]] == list(MODELS)
+
+
+def test_missing_launch_id_on_both_launch_and_receipt_is_rejected_and_not_reused(lane, env):
+    """launch.json 与 receipt.json 都缺少 launch_id 时不得按 None == None 通过复核或沿用。"""
+    first = lane.review_pr(1810)
+    target = ReviewTarget(**first["target"])
+    worker = lane.state_root / "runs" / target.key / MODELS[0]
+    launch = json.loads((worker / "launch.json").read_text())
+    receipt = json.loads((worker / "receipt.json").read_text())
+    launch.pop("launch_id", None)
+    receipt.pop("launch_id", None)
+    (worker / "launch.json").write_text(json.dumps(launch))
+    (worker / "receipt.json").write_text(json.dumps(receipt))
+    outcome = validate_review(target, launch, receipt, worker, lane.source)
+    assert outcome.verdict == "FAILED" and "launch_id" in outcome.reason
+    _advance_main(lane, env)
+    second = lane.review_pr(1810)
+    assert "reused_from" not in second and second["verdict"] == "PASS"
+
+
+def test_cross_run_outcome_target_mismatch_is_rejected_for_reuse(lane, env):
+    """A 轮目录的 outcome.json 被替换成 B 轮有效 PASS 时，reuse_source 与 reuse_admission 都必须拒绝沿用。"""
+    run_b = lane.review_pr(1810)
+    assert run_b["verdict"] == "PASS"
+    # 新提交产生不同补丁 A，但将 A 目录里的 outcome.json 换成 B 的有效 PASS
+    _advance_main(lane, env, rewrite="patch-a\n")
+    run_a = lane.review_pr(1810)
+    assert run_a["target"]["patch_id"] != run_b["target"]["patch_id"]
+    folder_a = lane.state_root / "runs" / ReviewTarget(**run_a["target"]).key
+    (folder_a / "outcome.json").write_text(json.dumps(run_b))
+    _advance_main(lane, env, rewrite="patch-a\n")
+    target_new = lane.target(1810, 1)
+    assert target_new.patch_id == run_a["target"]["patch_id"]
+    assert lane.reuse_source(target_new) is None
+    assert lane.reuse_admission(target_new, run_b) is None
+    fresh = lane.review_pr(1810, 1)
+    assert "reused_from" not in fresh and fresh["verdict"] == "PASS"

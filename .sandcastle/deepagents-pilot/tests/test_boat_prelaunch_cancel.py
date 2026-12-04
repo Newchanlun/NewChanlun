@@ -246,7 +246,7 @@ def test_agent_status_resumes_preparation_through_dispatch_without_new_vm(env, l
     monkeypatch.setattr(boat_execution, "BoatCLI", lambda: cli)
     resumed = env.reopen()
     engine = resumed.execution
-    monkeypatch.setattr(engine, "_build", lambda *_: resumed.dir / "pkg")
+    monkeypatch.setattr(engine, "_build", lambda *_: resumed.dir / "boat/packages" / binding.package_id)
     provisioned = []
     monkeypatch.setattr(engine, "_provision_key", lambda b: provisioned.append(b.sandbox_id))
     engine.fork_api = SimpleNamespace(fork=lambda _: pytest.fail("恢复创建了新 VM"))

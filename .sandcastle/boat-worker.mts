@@ -37,6 +37,7 @@ process.once("SIGTERM", () => {
   })();
 });
 try {
+  if (typeof request.model !== "string" || !request.model.trim()) throw new Error("Boat 请求缺少有效模型");
   assertRoute(request.model);
   const protocol = outputProtocol(request.output_protocol);
   if (request.output_protocol !== undefined) record.output_protocol = protocol;

@@ -232,12 +232,53 @@ def test_boat_build_rejects_tampered_intent_with_external_review_only_or_mismatc
     (cached_pkg / 'request.json').write_text('null')
     with pytest.raises(ExecutionUnknown, match='格式无效'):
         exec_obj._build(key, binding)
-    (cached_pkg / 'request.json').write_text(json.dumps({'model': 'gemini-4-neon-xhigh'}))
+    (cached_pkg / 'request.json').write_text(json.dumps({
+        'identity': binding.identity, 'package_id': binding.package_id, 'model': 'gemini-4-neon-xhigh',
+    }))
     with pytest.raises(ExecutionUnknown, match='仅限正式独审入口使用'):
         exec_obj._build(key, binding)
-    (cached_pkg / 'request.json').write_text(json.dumps({'model': 'gpt-6.1-sol'}))
+    (cached_pkg / 'request.json').write_text(json.dumps({
+        'identity': binding.identity, 'package_id': binding.package_id, 'model': 'gpt-6.1-sol',
+    }))
     with pytest.raises(ExecutionUnknown, match='冻结角色模型'):
         exec_obj._build(key, binding)
+
+
+def test_boat_prepared_resume_and_submitting_relaunch_enforce_frozen_role_model(env, monkeypatch):
+    """prepared 恢复派工与 submitting 未认领重提都不得绕过冻结角色模型校验，并在发放模型凭据前拦下。"""
+    import json
+    from dataclasses import replace
+
+    from test_boat import FakeBoat, history_engine, prepared_engine, stamp
+
+    from pilot1742.boat_execution import ExecutionUnknown
+
+    cli = FakeBoat(info={'state': 'running', 'archiveAfter': stamp(1700)})
+    run, engine, key, provisioned = prepared_engine(env, monkeypatch, cli, 'prepared', 'bx_abc')
+    try:
+        binding = engine.load(key)
+        req_path = run.dir / 'boat/packages' / binding.package_id / 'request.json'
+        req = json.loads(req_path.read_text())
+        req['model'] = 'claude-opus-5-5'  # 白名单内但与冻结 author 模型不符
+        req_path.write_text(json.dumps(req))
+        with pytest.raises(ExecutionUnknown, match='冻结角色模型'):
+            engine.submit(key)
+        assert provisioned == [] and cli.calls == []
+    finally:
+        run.release()
+
+    run2, engine2, key2, binding2, launches = history_engine(env, 'submitting', [])
+    try:
+        req_path2 = run2.dir / 'boat/packages' / binding2.package_id / 'request.json'
+        req2 = json.loads(req_path2.read_text())
+        req2['model'] = 'claude-opus-5-5'
+        req_path2.write_text(json.dumps(req2))
+        engine2._store(key2, replace(binding2, submission='submitting'))
+        fact = engine2.observe(key2)
+        assert launches == []
+        assert getattr(fact, 'reason', '') and '冻结角色模型' in fact.reason
+    finally:
+        run2.release()
 
 
 def test_v1_cli_source_and_existing_run_ignore_new_source(env, tmp_path, monkeypatch):
