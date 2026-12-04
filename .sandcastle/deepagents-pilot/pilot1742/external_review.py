@@ -564,9 +564,13 @@ class StatusPublisher:
                             matched_self.append(item)
                         if head_info["sha"] == target.head_sha:
                             same_head.append(item)
-                    if not matched_self or any(item["head"]["sha"] != target.head_sha for item in matched_self):
-                        raise Stale("发布 success 前开放 PR 列表显示目标 PR 已关闭或 head 已漂移")
+                    # 先按精确 PR 接口核对目标是否真的关闭或漂移；仅在精确读取确认未漂移但分页列表漏项时
+                    # 判 EffectPending（保留本地 PASS 与原 attempt 稍后重试），避免并发翻页偏移误伤为 STALE。
                     fresh_pr = self.check_current()
+                    if any(item["head"]["sha"] != target.head_sha for item in matched_self):
+                        raise Stale("发布 success 前开放 PR 列表显示目标 PR 的 head 已漂移")
+                    if not matched_self:
+                        raise EffectPending("发布 success 前开放 PR 分页列表未包含目标 PR，证据不完整，暂不发布 success")
                     for item in (fresh_pr, *same_head):
                         if "auto_merge" not in item or item["auto_merge"] is not None:
                             raise EffectPending(
@@ -705,21 +709,37 @@ class ExternalReview:
 
     @contextmanager
     def _in_flight_intent(self, number: int) -> Iterator[None]:
-        """在空间准入与 target.json 落盘之前对单 PR 锁文件持有共享 flock（多个并发 attempt 可同时持有，
-        进程崩溃或 SIGKILL 由内核自动释放，无建文件与删文件竞态），供 review_sweep 在不依赖 ps 文本解析的
-        前提下可靠识别尚未登记的重审或迁移。"""
+        """在空间准入与 target.json 落盘之前登记单 PR 共享 flock（与合入排他锁互斥）及按进程区分的
+        预加锁令牌（先锁隐藏临时文件再原子 rename 为可见锁文件，退出时先 unlink 再 close，全程无未加锁可见窗口），
+        供 review_sweep 精确互斥与按进程计数。"""
         folder = self._in_flight_dir(create=True)
         assert folder is not None
-        path = folder / f"p{number}.lock"
-        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        pr_path = folder / f"p{number}.lock"
+        pr_fd = os.open(pr_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        proc_fd: int | None = None
+        proc_path: Path | None = None
+        tmp_path: Path | None = None
         try:
-            info = os.fstat(fd)
+            info = os.fstat(pr_fd)
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
                 raise IdentityError("在途审查锁文件必须是当前用户私有的普通文件")
-            fcntl.flock(fd, fcntl.LOCK_SH)
+            fcntl.flock(pr_fd, fcntl.LOCK_SH)
+            nonce = uuid.uuid4().hex[:8]
+            tmp_path = folder / f".tmp.{os.getpid()}.{nonce}"
+            proc_fd = os.open(tmp_path, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            fcntl.flock(proc_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            proc_path = folder / f"p{number}.{os.getpid()}.{nonce}.lock"
+            os.replace(tmp_path, proc_path)
+            tmp_path = None
             yield
         finally:
-            os.close(fd)
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+            if proc_path is not None:
+                proc_path.unlink(missing_ok=True)
+            if proc_fd is not None:
+                os.close(proc_fd)
+            os.close(pr_fd)
 
     @contextmanager
     def in_flight_exclusive_lock(self, number: int, *, blocking: bool = False) -> Iterator[None]:
@@ -739,20 +759,10 @@ class ExternalReview:
         finally:
             os.close(fd)
 
-    def has_in_flight_review(self, number: int) -> bool:
-        """非阻塞试探单 PR 在途审查共享锁：只要任一进程持有 LOCK_SH，LOCK_EX|LOCK_NB 返回 BlockingIOError（在途）。"""
-        folder = self._in_flight_dir(create=False)
-        if folder is None:
-            return False
-        path = folder / f"p{number}.lock"
-        if not os.path.lexists(path):
-            return False
+    def _probe_lock_file(self, path: Path) -> bool:
         if path.is_symlink():
             raise IdentityError("在途审查锁文件不能是符号链接")
-        try:
-            fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
-        except FileNotFoundError:
-            return False
+        fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
@@ -764,20 +774,61 @@ class ExternalReview:
             os.close(fd)
         return False
 
-    def in_flight_reviews(self) -> set[int]:
-        """扫描在途审查锁目录，返回本机所有正持有共享锁的 PR 号集合（供全局并发计数补齐 ps 未识别的在途审查）。"""
+    def has_in_flight_review(self, number: int) -> bool:
+        """非阻塞试探单 PR 在途审查共享锁：只要任一进程持有 LOCK_SH，LOCK_EX|LOCK_NB 返回 BlockingIOError（在途）。"""
         folder = self._in_flight_dir(create=False)
         if folder is None:
-            return set()
-        active: set[int] = set()
-        for path in folder.iterdir():
-            match = re.fullmatch(r"p([1-9][0-9]*)\.lock", path.name)
-            if match is None:
+            return False
+        path = folder / f"p{number}.lock"
+        if not os.path.lexists(path):
+            return False
+        try:
+            return self._probe_lock_file(path)
+        except FileNotFoundError:
+            return False
+
+    def in_flight_processes(self) -> tuple[list[tuple[int, int]], set[int], set[int]]:
+        """扫描在途审查锁目录，返回 (active_procs, lock_only_prs, broken_prs)：
+        - active_procs：按可见预加锁令牌识别的活进程列表 [(pid, pr_number), ...]（同一 PR 多个并发 attempt 各计一条）；
+        - lock_only_prs：仅持有单 PR 共享锁 p<n>.lock 而无进程令牌的 PR 号集合；
+        - broken_prs：单个锁文件权限/属主/符号链接异常的 PR 号集合（逐 PR 隔离，不中断其他 PR 的巡检）。"""
+        folder = self._in_flight_dir(create=False)
+        if folder is None:
+            return [], set(), set()
+        active_procs: list[tuple[int, int]] = []
+        pr_locks: set[int] = set()
+        broken_prs: set[int] = set()
+        for path in sorted(folder.iterdir(), key=lambda p: p.name):
+            proc_match = re.fullmatch(r"p([1-9][0-9]*)\.([1-9][0-9]*)\.[0-9a-f]+\.lock", path.name)
+            if proc_match is not None:
+                number, pid = int(proc_match.group(1)), int(proc_match.group(2))
+                try:
+                    if self._probe_lock_file(path):
+                        active_procs.append((pid, number))
+                    else:
+                        path.unlink(missing_ok=True)
+                except FileNotFoundError:
+                    continue
+                except (OSError, IdentityError):
+                    broken_prs.add(number)
                 continue
-            number = int(match.group(1))
-            if self.has_in_flight_review(number):
-                active.add(number)
-        return active
+            pr_match = re.fullmatch(r"p([1-9][0-9]*)\.lock", path.name)
+            if pr_match is not None:
+                number = int(pr_match.group(1))
+                try:
+                    if self._probe_lock_file(path):
+                        pr_locks.add(number)
+                except FileNotFoundError:
+                    continue
+                except (OSError, IdentityError):
+                    broken_prs.add(number)
+        covered_prs = {number for _, number in active_procs}
+        return active_procs, pr_locks - covered_prs, broken_prs
+
+    def in_flight_reviews(self) -> set[int]:
+        """返回本机当前存在在途审查锁的 PR 号集合（含共享锁与进程令牌）。"""
+        procs, lock_only, _ = self.in_flight_processes()
+        return {number for _, number in procs} | lock_only
 
     def head_status_owner(self, repository_id: int, head_sha: str) -> dict | None:
         """只读查看该 (repository_id, head_sha) 当前持久化的状态归属（publisher.json）；不创建目录。"""
@@ -1412,7 +1463,7 @@ class ExternalReview:
         target = ReviewTarget(**_read(folder / "target.json"))
         publisher_head = check_controller()
         if publisher_head == target.controller_code_head:
-            return self.review_pr(number, attempt)  # controller 未变：普通的同 controller 恢复
+            return self._review_pr_in_flight(number, attempt)  # controller 未变：同进程已在 _in_flight_intent 内，直接走常规恢复
         admission = self._deployment_admission(publisher_head)
         if admission is None:
             raise IdentityError("当前发布者未通过部署准入，不迁移")

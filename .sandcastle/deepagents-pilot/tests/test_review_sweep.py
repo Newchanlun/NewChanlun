@@ -23,10 +23,18 @@ lane = _external_review.lane  # 复用真实审查 lane 与 PR 替身
 
 class FakeGitHub:
     """GitHub 端口替身：PR、检查、文件与写操作记录。"""
-    def __init__(self, lane, *, required=(REVIEW_CONTEXT, "ci-ok"), review_app=5664795, ci_app=15368):
+    def __init__(self, lane, *, required=(REVIEW_CONTEXT, "ci-ok", "DevSkim"),
+                 review_app=5664795, ci_app=15368, devskim_app=15368):
         self.lane = lane
-        self.required = {name: {REVIEW_CONTEXT: review_app, "ci-ok": ci_app, "deepagents/review": review_app}[name]
-                         for name in required}
+        self.required = {
+            name: {
+                REVIEW_CONTEXT: review_app,
+                "ci-ok": ci_app,
+                "DevSkim": devskim_app,
+                "deepagents/review": review_app,
+            }[name]
+            for name in required
+        }
         self.extra_pulls = []
         self.states, self.checks_by_head, self.files, self.calls, self.fail = {}, {}, {}, [], {}
         self.review_descriptions = {}
@@ -2569,6 +2577,7 @@ def test_in_flight_kernel_lock_blocks_decide_and_merge_without_ps_match(lane):
     [
         ({"base_ref": "release"}, "target-moved"),
         ({"base_repo": "other/NewChanlun"}, "target-moved"),
+        ({"base": "b" * 40}, "target-moved"),
         ({"state": "closed"}, "target-moved"),
         ({"draft": True}, "target-moved"),
         ({"head": "d" * 40}, "head-moved"),
@@ -2648,11 +2657,134 @@ def test_flock_only_in_flight_review_counts_toward_global_max_running_without_do
         assert acts(actions, 1811) == ["queued"]
         assert host.spawned == []
 
-        # 场景 2：PR 1810 同时在 ps 中出现且持 flock，max_running=2 时只占 1 个名额，PR 1811 应正常启动。
-        host.rows.append((9001, 9001, "S", "python3 -m pilot1742.external_review review-pr --pr 1810 --private-key /k"))
+        # 场景 2：PR 1810 同时在 ps 中出现（同 PID）且持 flock，max_running=2 时只占 1 个名额，PR 1811 应正常启动。
+        host.rows.append((os.getpid(), os.getpid(), "S", "python3 -m pilot1742.external_review review-pr --pr 1810 --private-key /k"))
         sweep2, host2, _ = make(lane, run=False, github=github, max_running=2)
         host2.rows.extend(host.rows)
         actions2 = sweep2.tick()
         assert acts(actions2, 1810) == ["running"]
         assert acts(actions2, 1811) == ["launch"]
         assert [n for n, _, _ in host2.spawned] == [1811]
+
+
+def test_devskim_must_be_required_and_bound_to_github_actions(lane):
+    """DevSkim 不在 main 必需检查中或绑定了非 GitHub Actions App 时，必须记 auto-merge-unsafe 且不合入、不追平。"""
+    head = lane.gateway.pr["head"]["sha"]
+    for kwargs in ({"required": (REVIEW_CONTEXT, "ci-ok")}, {"devskim_app": 99999}):
+        github = FakeGitHub(lane, **kwargs)
+        seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+        green(github, head)
+        sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+        actions = sweep.tick()
+        assert any(a["action"] == "auto-merge-unsafe" for a in actions)
+        assert github.calls == []
+
+
+def test_phase2_late_armed_auto_merge_withdrawn_by_fail_closed_on_merge_timeout(lane, capsys):
+    """规划时 auto_merge=False（进入 clean），Phase 2 锁内首次读到 auto_merge=True 后紧接着 merge() 超时，
+    必须先清除 clean，确保 fail_closed 撤掉原生 auto-merge。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    green(github, head)
+    original, reads = github.pr, []
+
+    def pr(number):
+        reads.append(number)
+        state = original(number)
+        if len(reads) >= 3:
+            state["auto_merge"] = True
+        return state
+
+    github.pr = pr
+    github.merge = lambda number, sha: _hang()
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    assert ServeRound(sweep, clock=Clock())() is None
+    lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
+    assert any(a.get("pr") == 1810 and a["action"] == "write-unknown" for a in lines)
+    assert any(a.get("pr") == 1810 and a["action"] == "fail-closed-withdraw" and a.get("auto_merge_withdrawn") is True
+               for a in lines)
+    assert github.calls == [("disable", 1810)]
+
+
+@pytest.mark.parametrize("override", [{"base_ref": "release"}, {"base_repo": "other/NewChanlun"}, {"draft": True}])
+def test_phase2_update_branch_rechecks_target_before_write(lane, override):
+    """追平分支在 Phase 2 写前也须重读目标；若规划后改投 release/跨仓或转草稿，必须取消 update_branch 并撤原生 auto-merge。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    github.states[1810] = {"mergeable_state": "behind"}
+    green(github, head)
+    original, reads = github.pr, []
+
+    def pr(number):
+        reads.append(number)
+        state = original(number)
+        if len(reads) >= 3:
+            state.update(override, auto_merge=True)
+        return state
+
+    github.pr = pr
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert any(a.get("pr") == 1810 and a["action"] == "target-moved" and a.get("auto_merge_withdrawn") is True
+               for a in actions)
+    assert github.calls == [("disable", 1810)]
+
+
+def test_single_broken_in_flight_lock_isolates_to_that_pr_and_does_not_abort_tick(lane):
+    """单个 PR（含已关闭 PR #999）的在途锁权限/符号链接异常不得中断整轮 tick，其余 PR 照常派审与合入；
+    受影响开放 PR 本身则失败关闭、拒绝放行。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    green(github, head)
+    folder = lane.state_root / "in-flight"
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    bad = folder / "p999.lock"
+    bad.write_text("")
+    bad.chmod(0o644)  # 权限过宽的无关旧锁
+
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert acts(actions, 1810) == ["done", "merged"]
+    assert github.calls == [("merge", 1810, head)]
+
+
+def test_two_unrecognized_attempts_on_same_pr_count_as_two_toward_max_running(lane):
+    """同一 PR 的两个不同 PID 在途进程令牌（均未被 ps 识别）须在全局 max_running 计数中各占 1 个名额。"""
+    import fcntl
+
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1811])
+    github.extra_pulls[0]["head"]["sha"] = lane.gateway.pr["head"]["sha"]
+    folder = lane.state_root / "in-flight"
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fds = []
+    paths = []
+    try:
+        for pid, nonce in ((70001, "aaaa1111"), (70002, "bbbb2222")):
+            p = folder / f"p1810.{pid}.{nonce}.lock"
+            fd = os.open(p, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fds.append(fd)
+            paths.append(p)
+        # 场景 1：两个 PID 均未在 ps 中出现，max_running=2 时应占满 2 个名额，PR 1811 排队。
+        sweep, host, _ = make(lane, run=False, github=github, max_running=2)
+        actions = sweep.tick()
+        assert acts(actions, 1810) == ["running"]
+        assert acts(actions, 1811) == ["queued"]
+        assert host.spawned == []
+
+        # 场景 2：其中一个 PID (70001) 在 ps 中出现，另一个 (70002) 未被 ps 识别，仍合计占 2 个名额，PR 1811 仍排队。
+        sweep2, host2, _ = make(lane, run=False, github=github, max_running=2)
+        host2.rows.append((70001, 70001, "S", "python3 -m pilot1742.external_review review-pr --pr 1810 --private-key /k"))
+        actions2 = sweep2.tick()
+        assert acts(actions2, 1810) == ["running"]
+        assert acts(actions2, 1811) == ["queued"]
+        assert host2.spawned == []
+    finally:
+        for p in paths:
+            p.unlink(missing_ok=True)
+        for fd in fds:
+            os.close(fd)

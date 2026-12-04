@@ -2637,14 +2637,36 @@ def test_publish_success_refused_on_same_head_peer_pr_or_list_error_and_resumes(
     assert (lane.state_root / "runs" / "launches").read_text() == launches_before
 
 
-@pytest.mark.parametrize("drift", ["head_changed_in_list", "closed_absent_from_list"])
-def test_publish_success_aborts_stale_before_write_if_open_pulls_shows_target_drift(lane, drift):
-    """发送 success 前读取的开放 PR 列表若显示目标 PR 已换 head 或已关闭不在列表中，必须直接判 STALE、
-    绝不先往旧 SHA 发出 v3 绿灯。"""
+def test_publish_success_aborts_stale_on_real_drift_and_pauses_effect_pending_on_pagination_miss(lane):
+    """发送 success 前读取的开放 PR 列表若显示目标 PR 已换 head，直接判 STALE、绝不发 v3 绿灯；
+    若目标 PR 实际已关闭，精确 check_current() 判 STALE；若目标 PR 实际仍开放未变而仅翻页漏项，
+    则判 EffectPending 保留本地 PASS 与原 attempt，稍后重试补发，不误伤重跑三审。"""
+    real_open_pulls = lane.gateway.open_pulls
+
+    # 场景 1：列表漏项但精确 PR 仍未漂移 -> EffectPending，保留本地 PASS，列表恢复后同一 attempt 补发且不重跑模型。
+    lane.gateway.open_pulls = lambda: []
+    with pytest.raises(EffectPending, match="分页列表未包含目标 PR"):
+        lane.review_pr(1810, 1)
+    assert lane.gateway.sent == ["pending"]
+    launches_before = (lane.state_root / "runs" / "launches").read_text()
+    row = lane.status(1810)[-1]
+    assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+
+    lane.gateway.open_pulls = real_open_pulls
+    resumed = lane.review_pr(1810, 1)
+    assert resumed["verdict"] == "PASS" and resumed["publication"]["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"]
+    assert (lane.state_root / "runs" / "launches").read_text() == launches_before
+
+
+@pytest.mark.parametrize("drift", ["head_changed_in_list", "closed_actually"])
+def test_publish_success_aborts_stale_before_write_on_target_drift_or_close(lane, drift):
+    """发送 success 前若列表显示 head 漂移或精确 PR 已关闭，必须判 STALE、绝不往旧 SHA 发出 v3 绿灯。"""
     real_open_pulls = lane.gateway.open_pulls
 
     def drifted_open_pulls():
-        if drift == "closed_absent_from_list":
+        if drift == "closed_actually":
+            lane.gateway.pr["state"] = "closed"
             return []
         moved = copy.deepcopy(lane.gateway.pr)
         moved["head"]["sha"] = "e" * 40

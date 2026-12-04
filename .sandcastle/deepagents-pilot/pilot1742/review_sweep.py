@@ -22,7 +22,7 @@ sync(number, base, head)，未注入报 needs-source-sync。
 
 合入（--auto-merge，用宿主 gh 凭据；本模块不构造 App 身份，审查身份归 external_review）：不预先挂 auto-merge。
 只有同时满足下列条件才合入，用 REST PUT /pulls/{n}/merge 并带 sha=<该 head>，由 GitHub 服务端拒绝 head 不符（409）：
-- main 的分支保护 strict 开着，且必需检查同时含 deepagents/review/v3 与 ci-ok，两者都绑定了来源 app（ci-ok 须为 GitHub Actions 15368；没绑定的谁都能发同名 success）；
+- main 的分支保护 strict 开着，且必需检查同时含 deepagents/review/v3、ci-ok 与 DevSkim，三者都绑定了来源 app（ci-ok 与 DevSkim 须为 GitHub Actions 15368；没绑定的谁都能发同名 success）；
 - deepagents/review/v3 绑定的是 IDENTITY_CONFIG 配的审查专用 App，且不是执行器 App 5486877（执行器交付时自写
   deepagents/review=success，不满足正式三审必需检查；绑定执行器 App 时将失去来源隔离）；
   不满足或身份文件缺失、读不了时记 auto-merge-unsafe，本轮不合入；
@@ -49,16 +49,17 @@ draft、跨仓）均撤销其原生 auto-merge（不以正式审查是否通过�
 每个 gh 调用都有 GH_TIMEOUT_SECONDS 上限；超时按输入源读不到处理（SourceUnreadable），整轮作废、下轮重试，
 读阶段最多卡一个超时；之后 fail_closed 撤 auto-merge 时最多再卡一个，补对象的 fetch 另有自己的上限，
 所以一轮的耗时有界，不会无限期拖住 executor serve 的派票循环。
-检查结论绑定发布来源：必需检查只认 main 分支保护为它绑定的 app_id（status 按该 App 的 bot 账号、check run 按
-app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS）；同名但出自别的 App 的结论一律不算。
-分支保护须 strict 与 enforce_admins 都开、两项必需检查都绑定了 app，否则本轮不合入、不追平。
-分类绑定到读到的那个 head SHA 与目标分支 main：文件清单接口不按 SHA 取，所以读完清单后再读一次 PR，head、base_ref=main
-与 base_repo 未变才算数；开放 PR 列表、实时状态与复核三者有任何不一致都报 head-moved / target-moved，不合入、不追平，并撤掉
-原生 auto-merge（新 head 或新目标没分类过）。写阶段在持续持有单 PR 在途排他锁、PR 锁与 (repo, head) 状态锁的前提下，
-合入前再次实时读取 PR 确认 state=open、非 draft、base_ref=main、base_repo、head 与 mergeable_state 未漂移后才发合入请求。
-写操作里合入带 sha、追平带 expected_head_sha，由 GitHub 服务端拒绝 head 不符；GitHub REST `PUT /pulls/{n}/merge`（及
-GraphQL `mergePullRequest`）不提供服务端 `base` 断言参数，最后一次实时读取与合入请求之间的亚秒级窗口为 GitHub API 边界，
-其他需防误合的分支须由自身分支保护/规则集把关。撤 auto-merge 的接口不收 SHA，它只会让 PR 更难合入，任何 head 上撤都安全。
+检查结论绑定发布来源：三项必需检查（deepagents/review/v3、ci-ok、DevSkim）均只认 main 分支保护为它绑定的 app_id（status 按该
+App 的 bot 账号、check run 按 app.id）；同名但出自别的 App 的结论一律不算。
+分支保护须 strict 与 enforce_admins 都开、三项必需检查都绑定了预期来源 app，否则本轮不合入、不追平。
+分类绑定到读到的那个 head SHA、base SHA 与目标分支 main：文件清单接口不按 SHA 取，所以读完清单后再读一次 PR，head、base、
+base_ref=main、base_repo、state=open 与非 draft 未变才算数；开放 PR 列表、实时状态与复核三者有任何不一致都报 head-moved /
+target-moved，不合入、不追平，并撤掉原生 auto-merge（新 head、新 base 或新目标没分类过）。写阶段在合入前持续持有单 PR 在途
+排他锁、PR 锁与 (repo, head) 状态锁，并在发合入请求前再次实时读取 PR 确认 state=open、非 draft、base_ref=main、base_repo、
+base、head 与 mergeable_state 未漂移；追平（update-branch）前同样实时复核目标与状态未漂移。
+写操作里合入带 sha、追平带 expected_head_sha，由 GitHub 服务端拒绝 head 不符，且三项必需检查均由 main 分支保护服务端原子校验；
+GitHub REST `PUT /pulls/{n}/merge`（及 GraphQL `mergePullRequest`）不提供服务端 `base` 断言参数，最后一次实时读取与写请求之间的
+亚秒级窗口为 GitHub API 边界，其他需防误合的分支须由自身分支保护/规则集把关。撤 auto-merge 的接口不收 SHA，它只会让 PR 更难合入，任何 head 上撤都安全。
 补对象的 fetch 失败（网络、超时、无权限）记 source-unreadable 并写明读不到的源，这个 PR 本轮不派审、不算通过，
 也不占队首。读阶段超时发生在任何写之前，本轮一个 PR 也不合入、
 不追平；随后对每个本轮未成功合入且未撤销、又挂着（或不知道挂没挂）原生 auto-merge 的开放 PR（含活动窗外、draft、跨仓）尽力撤掉（fail_closed），
@@ -110,7 +111,7 @@ from .workunit import REPO
 Rows = list[tuple[int, int, str, str]]
 Spawn = Callable[[int, int, str, Path], int]
 Sync = Callable[[int, str, str], None]
-GATE = frozenset({REVIEW_CONTEXT, "ci-ok"})
+GATE = frozenset({REVIEW_CONTEXT, "ci-ok", "DevSkim"})
 LAUNCH_BACKOFF_SECONDS = 600
 # 限流退避：最近 RATE_LIMIT_RUNS 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，自最后一个完结起
 # RATE_LIMIT_BACKOFF_SECONDS 内不派新审查（不派 launch、不续跑 resume-review）；发布续跑、合入、撤 auto-merge 照常。
@@ -123,7 +124,7 @@ MERGE_CHECKS = (REVIEW_CONTEXT, "ci-ok", "DevSkim")
 FILES_CAP = 3000
 FETCH_TIMEOUT_SECONDS = 120
 GITHUB_ACTIONS_APP_ID = 15368
-# 不在分支保护里、但合入前也要看的检查：只认这里登记的来源 App（DevSkim 由 GitHub Actions 跑）。
+# 三项检查均在分支保护 GATE 内；当必需检查暂缺或读失败时仍按此表核对来源 App（DevSkim 由 GitHub Actions 跑）。
 GATED_APP_IDS = {"DevSkim": GITHUB_ACTIONS_APP_ID}
 # 发 commit status 的 App 在接口里只露出 bot 账号，不露 app_id：按已知 slug 求 bot 账号，并用 GET /apps/{slug}
 # 现场核对 id；不在表里的 App 发的 status 一律不算（失败关闭）。
@@ -569,13 +570,17 @@ class Sweep:
         except Exception as error:  # 不知道谁在审就不能派审：整轮作废
             raise SourceUnreadable("host process table", error) from error
         try:
-            lock_busy = self.lane.in_flight_reviews()
-        except Exception as error:  # 在途审查锁目录不可读/异常时同样整轮失败关闭
+            lock_procs, lock_only_prs, broken_lock_prs = self.lane.in_flight_processes()
+        except Exception as error:  # 整个在途审查锁目录不可读/异常时才整轮失败关闭；单文件故障已按 PR 隔离进 broken_lock_prs
             raise SourceUnreadable("host in-flight review locks", error) from error
+        ps_pids = {pid for pid, _, stat, command in rows if not stat.startswith("Z") and _review_pr_number(command) is not None}
         ps_busy = reviewing(rows)
+        lock_busy = {number for _, number in lock_procs} | lock_only_prs
         busy = ps_busy | lock_busy  # 单 PR 去重：ps 进程或受管在途锁任一活跃都不再派
-        # 并发上限：按活进程数，再补上仅通过受管 flock 识别到的在途审查（按 PR 去重，不与 ps 重复计数）。
-        running = reviewer_processes(rows) + len(lock_busy - ps_busy)
+        # 并发上限：按活进程数，再补上仅通过受管进程令牌（按 PID 去重，支持同 PR 多 attempt）或单 PR 共享锁识别的在途审查。
+        running = (reviewer_processes(rows)
+                   + sum(1 for pid, _ in lock_procs if pid not in ps_pids)
+                   + len(lock_only_prs - ps_busy))
         # 追平只看本地真实在途（活进程或本轮刚派出），不信 GitHub 上的 pending：审查进行中 main 前进时终态判 Stale，
         # GitHub 上该 head 会一直停在 pending；若以它为准，decide 等追平、合入等审查，两边互等。中断后残留的
         # 无结论 run 审的是旧 base，追平后自然作废，也不挡追平。
@@ -621,11 +626,19 @@ class Sweep:
                     except Exception:  # 状态读不到：不派审，合入阶段按失败关闭处理（撤原生 auto-merge）
                         unreadable.add(pr["number"])
                         raise
-                    if states[pr["number"]].get("base_ref") != "main" or states[pr["number"]].get("base_repo") != REPO:
+                    if (states[pr["number"]].get("base_ref") != "main"
+                            or states[pr["number"]].get("base_repo") != REPO
+                            or states[pr["number"]].get("state", "open") != "open"
+                            or states[pr["number"]].get("draft", False)):
                         action = "target-moved"
                         actions.append({**entry, "action": action,
                                         "base_ref": states[pr["number"]].get("base_ref"),
                                         "base_repo": states[pr["number"]].get("base_repo")})
+                        review_actions[pr["number"]] = action
+                        continue
+                    if pr["number"] in broken_lock_prs:
+                        action = "evidence-insufficient"
+                        actions.append({**entry, "action": action, "reason": "该 PR 的在途审查锁文件异常，暂停派审"})
                         review_actions[pr["number"]] = action
                         continue
                     behind = (states[pr["number"]]["mergeable_state"] == "behind") if self.auto_merge else False
@@ -658,7 +671,7 @@ class Sweep:
                                 "held": [n for n, a in review_actions.items() if a == "review-backoff"]})
             if self.auto_merge:
                 self.merge_actions(pulls, states, reviewing_now, review_actions, unreadable, skipped,
-                                   busy=busy, native_auto_merge=native_auto_merge,
+                                   busy=busy, broken_locks=broken_lock_prs, native_auto_merge=native_auto_merge,
                                    out=actions, clean=clean, withdrawn=withdrawn)
         except SourceUnreadable as error:
             # 超时（或整轮输入源读不到）：本轮不再合入、不再追平；凡不能确认不触及两类的 PR 都撤原生 auto-merge，
@@ -752,14 +765,15 @@ class Sweep:
         """只读、不写：返回（动作，是否占队首，要做的写：merge / update / disable / None）。
         只有 head_free（前面没有 PR 占队首）且本 PR 仍可能合入时才可能追平。"""
         number, head = pr["number"], pr["head"]["sha"]
-        if state.get("base_ref") != "main" or state.get("base_repo") != REPO:
+        if (state.get("base_ref") != "main" or state.get("base_repo") != REPO
+                or state.get("state", "open") != "open" or state.get("draft", False)):
             return ({"action": "target-moved", "base_ref": state.get("base_ref"), "base_repo": state.get("base_repo")},
                     False, "disable" if state["auto_merge"] else None)
         if state["head"] != head:  # 列表上的 head 与实时状态不符：新 head 没分类过，挂着的原生 auto-merge 撤掉
             return ({"action": "head-moved", "listed": head, "now": state["head"]}, False,
                     "disable" if state["auto_merge"] else None)
         files = self.complete_files(number, state)  # 证据不足抛出，由 merge_actions 失败关闭
-        # 文件清单接口不按 SHA 取：读完后再读一次 PR，head 与目标分支/仓库未变才算这份清单属于它。
+        # 文件清单接口不按 SHA 取：读完后再读一次 PR，head、base 与目标分支/仓库/状态未变才算这份清单属于它。
         try:
             again = self.github.pr(number)
         except SourceUnreadable:
@@ -770,8 +784,11 @@ class Sweep:
         if armed:
             # 将第二次读取观测到的原生 auto-merge 同步回 states，确保后续读取超时进入 fail_closed 时同样撤销。
             state["auto_merge"] = True
-        if again.get("base_ref") != "main" or again.get("base_repo") != REPO:
-            return ({"action": "target-moved", "base_ref": again.get("base_ref"), "base_repo": again.get("base_repo")},
+        if (again.get("base_ref") != "main" or again.get("base_repo") != REPO
+                or again.get("base") != state["base"]
+                or again.get("state", "open") != "open" or again.get("draft", False)):
+            return ({"action": "target-moved", "base_ref": again.get("base_ref"), "base_repo": again.get("base_repo"),
+                     "base": again.get("base")},
                     False, "disable" if armed else None)
         if again["head"] != head:
             return ({"action": "head-moved", "classified": head, "now": again["head"]}, False,
@@ -809,9 +826,8 @@ class Sweep:
         will_merge = (not behind and not in_flight_review and gate_ok
                       and state["mergeable_state"] in ("clean", "unstable") and all_green)
         if armed and not will_merge:
-            # 只要 PR 仍挂着 GitHub 原生 auto-merge 且本轮不会由 sweep 立即带 sha 合入，一律撤销原生 auto-merge：
-            # DevSkim 不在分支保护必需检查内，即使本地三审已通过、或仓库误开 allow_auto_merge，保留原生 auto-merge
-            # 仍可能在 ci-ok 转绿后绕过 DevSkim 或人工确认门禁。
+            # 只要 PR 仍挂着 GitHub 原生 auto-merge 且本轮不会由 sweep 立即带 sha 合入，一律撤销原生 auto-merge，
+            # 防止检查转绿后由 GitHub 绕过人工确认门禁或在门禁异常时自行合入。
             if behind:
                 return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                         "queue_head": is_head,
@@ -874,6 +890,7 @@ class Sweep:
                       unreadable: set[int] | frozenset[int] = frozenset(),
                       skipped: dict[int, str] | None = None, *,
                       busy: set[int] | frozenset[int] | None = None,
+                      broken_locks: set[int] | frozenset[int] = frozenset(),
                       native_auto_merge: tuple[bool, str] | None = None,
                       out: list[dict[str, Any]] | None = None, clean: set[int] | None = None,
                       withdrawn: set[int] | None = None) -> list[dict[str, Any]]:
@@ -922,6 +939,8 @@ class Sweep:
             unsafe = self._review_binding_unsafe(required[REVIEW_CONTEXT])
             if unsafe is None and required["ci-ok"] != GITHUB_ACTIONS_APP_ID:
                 unsafe = f"必需检查 ci-ok 绑定 App {required['ci-ok']}，不是 GitHub Actions ({GITHUB_ACTIONS_APP_ID})，不合入"
+            if unsafe is None and required["DevSkim"] != GITHUB_ACTIONS_APP_ID:
+                unsafe = f"必需检查 DevSkim 绑定 App {required['DevSkim']}，不是 GitHub Actions ({GITHUB_ACTIONS_APP_ID})，不合入"
             if unsafe:  # 来源绑定不符：本轮不合入、不追平
                 gate_ok = False
                 actions.append({"action": "auto-merge-unsafe", "reason": unsafe})
@@ -945,6 +964,8 @@ class Sweep:
             write: str | None
             expected: tuple[str, int] | None = None
             try:
+                if number in broken_locks:
+                    raise EvidenceInsufficient("该 PR 的在途审查锁文件异常，拒绝合入")
                 in_flight_now = number in in_flight or self.lane.has_in_flight_review(number)
                 result, claimed, write = self._plan_one(pr, states[number], gate_ok, head_free and evidence_ok and gate_ok,
                                                         number in reviewing_now or in_flight_now,
@@ -1079,18 +1100,20 @@ class Sweep:
                                     if result.get("auto_merge_withdrawn"):
                                         withdrawn.add(number)
                             else:
+                                clean.discard(number)
                                 live = self.github.pr(number)
                                 armed = bool(armed or live.get("auto_merge"))
                                 if armed:
                                     states[number]["auto_merge"] = True
                                 if (live.get("base_ref") != "main" or live.get("base_repo") != REPO
+                                        or live.get("base") != states[number]["base"]
                                         or live.get("state", "open") != "open" or live.get("draft", False)):
                                     lock_stack.close()
-                                    clean.discard(number)
                                     result = {
                                         "action": "target-moved",
                                         "base_ref": live.get("base_ref"),
                                         "base_repo": live.get("base_repo"),
+                                        "base": live.get("base"),
                                         "state": live.get("state", "open"),
                                         "draft": bool(live.get("draft", False)),
                                         "review_ready": False,
@@ -1103,7 +1126,6 @@ class Sweep:
                                             withdrawn.add(number)
                                 elif live.get("head") != head:
                                     lock_stack.close()
-                                    clean.discard(number)
                                     result = {
                                         "action": "head-moved",
                                         "classified": head,
@@ -1118,7 +1140,6 @@ class Sweep:
                                             withdrawn.add(number)
                                 elif live.get("mergeable_state") not in ("clean", "unstable"):
                                     lock_stack.close()
-                                    clean.discard(number)
                                     result = {
                                         "action": "waiting",
                                         "checks": {name: "success" for name in MERGE_CHECKS},
@@ -1137,8 +1158,69 @@ class Sweep:
                                     self.github.merge(number, head)
                                     clean.add(number)
                 elif write == "update":
-                    write_started = True
-                    self.github.update_branch(number, head)
+                    clean.discard(number)
+                    live = self.github.pr(number)
+                    armed = bool(armed or live.get("auto_merge"))
+                    if armed:
+                        states[number]["auto_merge"] = True
+                    if (live.get("base_ref") != "main" or live.get("base_repo") != REPO
+                            or live.get("state", "open") != "open" or live.get("draft", False)):
+                        result = {
+                            "action": "target-moved",
+                            "base_ref": live.get("base_ref"),
+                            "base_repo": live.get("base_repo"),
+                            "state": live.get("state", "open"),
+                            "draft": bool(live.get("draft", False)),
+                            "review_ready": False,
+                        }
+                        if armed:
+                            write = "disable"
+                            write_started = True
+                            result.update(self._withdraw(number, True))
+                            if result.get("auto_merge_withdrawn"):
+                                withdrawn.add(number)
+                    elif live.get("head") != head:
+                        result = {
+                            "action": "head-moved",
+                            "classified": head,
+                            "now": live.get("head"),
+                            "review_ready": False,
+                        }
+                        if armed:
+                            write = "disable"
+                            write_started = True
+                            result.update(self._withdraw(number, True))
+                            if result.get("auto_merge_withdrawn"):
+                                withdrawn.add(number)
+                    elif live.get("mergeable_state") != "behind":
+                        result = {
+                            "action": "waiting",
+                            "mergeable_state": live.get("mergeable_state"),
+                            "queue_head": False,
+                            "review_ready": False,
+                        }
+                        if armed:
+                            write = "disable"
+                            write_started = True
+                            result.update(self._withdraw(number, True))
+                            if result.get("auto_merge_withdrawn"):
+                                withdrawn.add(number)
+                    elif armed:
+                        result = {
+                            "action": "behind-waiting",
+                            "mergeable_state": live.get("mergeable_state"),
+                            "queue_head": True,
+                            "review_ready": False,
+                        }
+                        write = "disable"
+                        write_started = True
+                        result.update(self._withdraw(number, True))
+                        if result.get("auto_merge_withdrawn"):
+                            withdrawn.add(number)
+                    else:
+                        write_started = True
+                        self.github.update_branch(number, head)
+                        clean.add(number)
                 elif write == "disable":
                     write_started = True
                     result = {**result, **self._withdraw(number, True)}

@@ -90,7 +90,7 @@ main 的正式审查必需检查由主控另行执行，保留已有保护。现
 
 `external-pr-v3-gpt62-neon` 将正式审查状态名升级为 `CONTEXT = "deepagents/review/v3"`（与执行器交付状态 `deepagents/review` 彻底分离），使历史上旧双审在任意 SHA（含开放 PR、已关闭后重开 PR 或手工合入）留下的 `deepagents/review=success` 在 GitHub 分支保护层面无法满足新合同。HOST 切换与上线一律按以下唯一无窗口顺序执行：
 
-1. **先加服务端门禁**：在切换控制器之前，先由主控在 `main` 分支保护必需检查中**新增** `deepagents/review/v3`（绑定审查专用 App `5664795`），保留 `strict: true`、`enforce_admins: true` 与 `ci-ok`（App `15368`），暂留旧检查 `deepagents/review`。自此服务端即冻结一切仅持有历史 `deepagents/review=success` 的手动与自动合入（含 UI、API 与重开旧 PR）。改 branch protection 不由本 CLI 做。
+1. **先加服务端门禁**：在切换控制器之前，先由主控在 `main` 分支保护必需检查中**新增** `deepagents/review/v3`（绑定审查专用 App `5664795`），保留 `strict: true`、`enforce_admins: true`、`ci-ok`（App `15368`）与 `DevSkim`（App `15368`），暂留旧检查 `deepagents/review`。自此服务端即冻结一切仅持有历史 `deepagents/review=success` 的手动与自动合入（含 UI、API 与重开旧 PR）。改 branch protection 不由本 CLI 做。
 2. **排空旧在途审查并核对审查 App 凭据**：先停掉 `review_sweep` 循环（或 `executor serve --review-sweep`），等待旧控制器在途 run 收尾（`status` 无 pending 状态写或活跃 reviewer）。确认审查 App `5664795`（installation `179776757`，安装范围仅本仓且权限恰为上面四项）已写入 `IDENTITY_CONFIG`，且所有审查入口（手动 `review-pr`、`migrate-stale`、`review_sweep --private-key`、`executor serve --review-sweep --review-private-key`）均指向 `~/.config/newchanlun-review-gate/` 下的审查 App 600/400 私钥（同目录的 `app.json` 字段格式不同，不能当身份文件用）。身份文件存在而 `executor serve --review-sweep` 未传 `--review-private-key` 时，serve 以退出码 2 失败关闭。
 3. **部署新控制器并验真读回**：将 HOST 切至通过部署准入的新 controller（发布 `deepagents/review/v3`），选一张非执行器拥有的 PR（优先选 `(base, head)` 从未在本机登记过的新 head；若该 `(base, head)` 已有旧合同 run，须先用 `status --pr <PR号>` 查明已用 attempt，再显式传 `--attempt <下一个未用编号>`，避免默认 `attempt=1` 因旧合同占用而被拒绝）跑完至少一次真实三模型审查：
 
@@ -101,9 +101,9 @@ main 的正式审查必需检查由主控另行执行，保留已有保护。现
    ```
 
    入口先核验 App 身份与权限集，任一不符即退出码 2、不发状态。成功后在该 head 上读回 `deepagents/review/v3`，确认状态为 `success` 且 `creator.login` 为 `newchanlun-review-gate[bot]`（App `5664795`）。
-4. **移除旧检查并恢复合入**：确认新状态生效后，由主控从 `main` 分支保护必需检查中移除旧的 `deepagents/review`（保留 `deepagents/review/v3` 绑定 `5664795` 与 `ci-ok` 绑定 `15368`、`strict: true`、`enforce_admins: true`）。然后重启 `executor serve --review-sweep --review-sweep-auto-merge`（不与独立 `review_sweep` 循环并跑，二者共用 `sweep/*.launched`），确认它派出的下一次审查同样由 `newchanlun-review-gate[bot]` 发布 `deepagents/review/v3`。
+4. **移除旧检查并恢复合入**：确认新状态生效后，由主控从 `main` 分支保护必需检查中移除旧的 `deepagents/review`（保留 `deepagents/review/v3` 绑定 `5664795`、`ci-ok` 绑定 `15368` 与 `DevSkim` 绑定 `15368`、`strict: true`、`enforce_admins: true`）。然后重启 `executor serve --review-sweep --review-sweep-auto-merge`（不与独立 `review_sweep` 循环并跑，二者共用 `sweep/*.launched`），确认它派出的下一次审查同样由 `newchanlun-review-gate[bot]` 发布 `deepagents/review/v3`。
 
-现行回退（不降回执行器 App `5486877`）：如需回退至上一版已验收的旧双审 controller，先在 `main` 分支保护中加回 `deepagents/review`（绑定审查专用 App `5664795`），再将 HOST 切回上一版 controller 并验证读回 `deepagents/review` 生效，最后再移除 `deepagents/review/v3`；全程保留 `strict: true`、`enforce_admins: true`、`ci-ok` 与指向 `5664795` 的 `IDENTITY_CONFIG`。
+现行回退（不降回执行器 App `5486877`）：如需回退至上一版已验收的旧双审 controller，先在 `main` 分支保护中加回 `deepagents/review`（绑定审查专用 App `5664795`），再将 HOST 切回上一版 controller 并验证读回 `deepagents/review` 生效，最后再移除 `deepagents/review/v3`；全程保留 `strict: true`、`enforce_admins: true`、`ci-ok`、`DevSkim` 与指向 `5664795` 的 `IDENTITY_CONFIG`。
 
 ### 历史记录：旧 `deepagents/review` 口径的初版 App 切换（已退役）
 
