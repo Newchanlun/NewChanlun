@@ -973,15 +973,14 @@ class ExternalReview:
                     process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
                                                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
                 except OSError:
-                    _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
+                    fallback = {k: v for k, v in launch.items() if k != "base_instructions"}
+                    _save(worker / "receipt.json", {**fallback, "prompt": None, "status": "failed",
                           "failure_reason": "SupervisorNotStarted", "container_closed": True})
                     raise
             _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
         else:
             process = None
         launch = _read(worker / "launch.json")
-        if launch.get("model") != model:
-            return ReviewOutcome(model, "FAILED", None, "launch.json 模型与审查目录不符")
         while not (worker / "receipt.json").exists():
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
@@ -996,13 +995,17 @@ class ExternalReview:
                 exited = process is not None and process.returncode is not None
                 if exited or (recorded and not any(p == recorded["pid"] and not state.startswith("Z")
                                                   for p, _, state, _ in rows)):
-                    _save(worker / "receipt.json", {**launch, "prompt": None, "status": "failed",
+                    fallback = {k: v for k, v in launch.items() if k != "base_instructions"}
+                    _save(worker / "receipt.json", {**fallback, "prompt": None, "status": "failed",
                           "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
                     break
                 raise EffectPending("监督进程未见终态，请核本次 launch；重试使用新 attempt")
             time.sleep(self.poll_seconds)
         if process is not None:
             process.wait()
+        if launch.get("model") != model:
+            self.cleanup_checkout(target, model, folder)
+            return ReviewOutcome(model, "FAILED", None, "launch.json 模型与审查目录不符")
         outcome = validate_review(target, launch, _read(worker / "receipt.json"), worker, self.source)
         self.cleanup_checkout(target, model, folder)
         return outcome

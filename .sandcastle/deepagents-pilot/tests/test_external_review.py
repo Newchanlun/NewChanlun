@@ -2484,3 +2484,46 @@ def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
     with pytest.raises(IdentityError, match="模型、提示词或基础指令不同"):
         lane.migrate_stale(1810, 1)
     assert "publication" not in json.loads(outcome_path.read_text())
+
+
+def test_dead_supervisor_with_mismatched_launch_model_writes_terminal_receipt_without_instructions(lane, monkeypatch):
+    """恢复时若 launch.json 模型与目录不符且监督已死、无回执，仍须先写终态失败回执（且不含 base_instructions 原文/伪摘要），
+    避免被 _dispatched_unfinished 卡死在 pending。"""
+    models = ("gpt-6.2-sol", "gemini-4-neon-xhigh")
+    monkeypatch.setattr(module, "MODELS", models)
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", module.review_contract(module.POLICY, models))
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    neon_dir = folder / "gemini-4-neon-xhigh"
+    neon_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    (neon_dir / "launch.json").write_text(json.dumps({
+        "run_id": target.run_id, "launch_id": str(uuid.uuid4()), "pr_number": 1810,
+        "model": "gpt-6.2-sol", "head_sha": target.head_sha, "base_sha": target.base_sha,
+        "merge_base_sha": target.merge_base_sha, "controller_code_head": target.controller_code_head,
+        "checkout": str(lane.checkout_root / target.run_id / "gemini-4-neon-xhigh"),
+        "prompt": "p", "mode": "review",
+        "base_instructions": module.CUSTOM_BASE_INSTRUCTIONS["gemini-4-neon-xhigh"],
+    }))
+    (neon_dir / "process.json").write_text(json.dumps({"pid": 999999, "launch_id": "x"}))
+    monkeypatch.setattr(module, "_ps_rows", lambda: [])
+    result = lane.review_pr(1810, 1)
+    assert result["verdict"] == "FAILED" and result["state"] == "error"
+    assert (neon_dir / "receipt.json").exists()
+    receipt = json.loads((neon_dir / "receipt.json").read_text())
+    assert receipt["failure_reason"] == "SupervisorExitedWithoutReceipt"
+    assert "base_instructions" not in receipt and "base_instructions_sha256" not in receipt
+
+
+def test_supervisor_not_started_fallback_receipt_omits_base_instructions(lane, monkeypatch):
+    """监督进程启动失败时，兜底失败回执不保留 base_instructions 原文，也不伪造 base_instructions_sha256。"""
+    models = ("gpt-6.2-sol", "gemini-4-neon-xhigh")
+    monkeypatch.setattr(module, "MODELS", models)
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", module.review_contract(module.POLICY, models))
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    lane.launcher = ["/nonexistent-supervisor-binary-for-test"]
+    with pytest.raises(OSError):
+        lane.run_review(target, "gemini-4-neon-xhigh", folder)
+    receipt = json.loads((folder / "gemini-4-neon-xhigh" / "receipt.json").read_text())
+    assert receipt["failure_reason"] == "SupervisorNotStarted"
+    assert "base_instructions" not in receipt and "base_instructions_sha256" not in receipt

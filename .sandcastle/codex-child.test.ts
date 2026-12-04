@@ -156,17 +156,23 @@ test("deepagents/review 审查员与控制器 MODELS 相同、两家族不同，
   const code = `
     import assert from "node:assert/strict";
     import {assertRoute, MODEL} from "./.sandcastle/codex-child.ts";
-    import {codexWorker} from "./.sandcastle/codex-route.mts";
+    import {codexWorker, externalReviewCodexWorker} from "./.sandcastle/codex-route.mts";
     import {modelFamily} from "./.sandcastle/docker-acceptance.mts";
     import {claudeArgs} from "./.sandcastle/decision-claimer.mts";
     assert.deepEqual(["kimi-k3.1-pro", "claude-opus-5-5"].map(modelFamily), ["moonshot", "anthropic"]);
     assert.deepEqual(["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh"].map(modelFamily), ["openai", "openai", "google"]);
+    assert.throws(() => codexWorker({model: "gemini-4-neon-xhigh"}), /仅限正式独审入口使用/);
     assert.throws(() => codexWorker({docker: true, model: "gemini-4-neon-xhigh"}), /仅限正式独审入口使用/);
+    assert.throws(() => externalReviewCodexWorker({model: "gemini-4-neon-xhigh"}), /专属基础指令文件/);
+    assert.throws(() => externalReviewCodexWorker({model: "gpt-6.2-sol", baseInstructionsFile: "/tmp/external-review-instructions.md"}), /不得携带 baseInstructionsFile/);
     assert.throws(() => claudeArgs({model: "gemini-4-neon-xhigh", prompt: "x", cwd: "."}), /仅限正式独审入口使用/);
     for (const model of [...new Set(["kimi-k3.1-pro", "claude-opus-5-5", "gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", MODEL])]) {
       assert.doesNotThrow(() => assertRoute(model, undefined, {externalReview: true}));
-      const built = codexWorker({docker: true, model, externalReview: true}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
+      const baseInstructionsFile = model === "gemini-4-neon-xhigh" ? "/tmp/external-review-instructions.md" : undefined;
+      const built = externalReviewCodexWorker({model, baseInstructionsFile}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
       assert.ok(built.command.includes(" -m '" + model + "'") && built.command.includes('model_provider="cliproxy-local"'));
+      assert.ok(built.command.includes("host.docker.internal:8318/v1") && !built.command.includes("workspace-write"));
+      assert.equal(built.command.includes('model_instructions_file="/tmp/external-review-instructions.md"'), model === "gemini-4-neon-xhigh");
     }
     for (const model of ["mf/gpt-6.2-sol", "yd/gemini-4-neon-xhigh", "ag/gemini-4-neon-xhigh"]) assert.throws(() => assertRoute(model, undefined, {externalReview: true}), /中转前缀/);
     for (const provider of ["openai", "kimi", "google"]) assert.throws(() => assertRoute("gpt-6.2-sol", provider), /cliproxy-local/);

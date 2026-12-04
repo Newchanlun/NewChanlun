@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { codexWorker } from "./codex-route.mts";
+import { codexWorker, externalReviewCodexWorker } from "./codex-route.mts";
 import { contractDigest } from "./docker-acceptance.mts";
 import { CUSTOM_INSTRUCTIONS_MODELS, PROMPT_JSON_INSTRUCTION, REVIEW_BASE_INSTRUCTIONS, REVIEW_IMAGE, REVIEW_VOLUME_LABEL, VM_SPACE_RESERVE, VOLUME_SNAPSHOT, checkReviewAdmission, dockerReviewVolumes, rateLimitSignal, readLaunch, trimVmDisk, VM_TRIM_SCRIPT, reviewMounts, reviewSandbox, reviewVolumeName, runExternalReview, snapshot, verifyReviewAdmission, withVolumeAdmissionLock, type ReviewLaunch, type ReviewVolumes, type WorkerDependencies } from "./external-review-worker.mts";
 import type { BindMountSandboxHandle } from "@ai-hero/sandcastle";
@@ -214,15 +214,20 @@ test("准入锁：持有者活着时后来者等到超时，超时不释放别�
 });
 
 test("正式三审模型独立建会话；历史显式模型仍可用", () => {
+  assert.throws(() => codexWorker({ model: "gemini-4-neon-xhigh" }), /仅限正式独审入口使用/);
   assert.throws(() => codexWorker({ docker: true, model: "gemini-4-neon-xhigh" }), /仅限正式独审入口使用/);
+  assert.throws(() => externalReviewCodexWorker({ model: "gemini-4-neon-xhigh" }), /专属基础指令文件/);
   for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", "gpt-6.1-sol", "claude-opus-5-5"] as const) {
-    const a = codexWorker({ docker: true, model, externalReview: true });
-    const b = codexWorker({ docker: true, model, externalReview: true });
+    const baseInstructionsFile = CUSTOM_INSTRUCTIONS_MODELS.has(model) ? "/tmp/external-review-instructions.md" : undefined;
+    const a = externalReviewCodexWorker({ model, baseInstructionsFile });
+    const b = externalReviewCodexWorker({ model, baseInstructionsFile });
     const options = { prompt: "只审不修", dangerouslySkipPermissions: false };
     const command = a.buildPrintCommand(options);
     assert.match(command.command, new RegExp(model));
     assert.match(command.command, /host.docker.internal:8318/);
+    assert.doesNotMatch(command.command, /workspace-write/);
     assert.doesNotMatch(command.command, /--skip-git-repo-check/);
+    assert.equal(command.command.includes('model_instructions_file="/tmp/external-review-instructions.md"'), CUSTOM_INSTRUCTIONS_MODELS.has(model));
     assert.notEqual(command.command, b.buildPrintCommand(options).command);
     assert.equal(command.stdin, options.prompt);
   }

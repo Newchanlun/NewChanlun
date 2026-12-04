@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CodexTranscript, OUTPUT_SCHEMA, PROMPT_JSON_MODELS, assertRoute, type ChildModel } from "./codex-child.ts";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
-import { codexWorker } from "./codex-route.mts";
+import { externalReviewCodexWorker } from "./codex-route.mts";
 import { assertSwarmExecutionReady, dockerCliProxyEnv } from "./swarm-route.mts";
 import { IMAGE_ID, codeIdentity, contractDigest, type Admission } from "./docker-acceptance.mts";
 import { containerEnvLeaks, declaredContainerEnv, type MountSpec } from "./docker-isolation.mts";
@@ -375,22 +375,24 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     record.filesystem = await probeReviewFilesystem(handle, folder);
     save(folder, "supervisor.json", record);
     record.phase = "provider";
-    const provider = codexWorker({ docker: true, model: launch.model, effort: "xhigh", externalReview: true });
     const schema = join(folder, "output-schema.json");
     writeFileSync(schema, JSON.stringify(OUTPUT_SCHEMA), { mode: 0o600 });
     await handle.copyFileIn(schema, "/tmp/external-review-schema.json");
     if (cancelled) throw new Error("监督已取消");
     const customInstructions = CUSTOM_INSTRUCTIONS_MODELS.has(launch.model);
+    let baseInstructionsFile: string | undefined;
     if (customInstructions) {
       if (launch.base_instructions !== REVIEW_BASE_INSTRUCTIONS) {
         throw new Error("launch 基础指令缺失或与 worker 合同不一致");
       }
       const instructions = join(folder, "review-instructions.md");
       writeFileSync(instructions, launch.base_instructions, { mode: 0o600 });
-      await handle.copyFileIn(instructions, "/tmp/external-review-instructions.md");
+      baseInstructionsFile = "/tmp/external-review-instructions.md";
+      await handle.copyFileIn(instructions, baseInstructionsFile);
       record.base_instructions_sha256 = createHash("sha256").update(launch.base_instructions).digest("hex");
       if (cancelled) throw new Error("监督已取消");
     }
+    const provider = externalReviewCodexWorker({ model: launch.model, effort: "xhigh", baseInstructionsFile });
     const promptJson = PROMPT_JSON_MODELS.has(launch.model);
     record.output_contract = promptJson ? "prompt" : "schema";
     const prompt = promptJson ? launch.prompt + PROMPT_JSON_INSTRUCTION : launch.prompt;
@@ -400,7 +402,6 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     // 候选 AGENTS 本就是不可信审阅材料，审查员需要时可用 cat 读取。
     const command = built.command + " --skip-git-repo-check"
       + (promptJson ? "" : " --output-schema /tmp/external-review-schema.json")
-      + (customInstructions ? " -c 'model_instructions_file=\"/tmp/external-review-instructions.md\"'" : "")
       + " -c 'features.apps=false' -c 'features.plugins=false'"
       + " -c 'web_search=\"disabled\"' -c 'shell_environment_policy.inherit=\"core\"' -c 'project_doc_max_bytes=0' -";
     const transcript = new CodexTranscript(provider);
