@@ -4,6 +4,7 @@ import json
 import shlex
 import subprocess
 import sys
+import time
 import uuid
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -142,6 +143,7 @@ def test_missing_source_objects_fail_before_pending(lane):
     with pytest.raises(IdentityError, match="needs_source_sync"):
         lane.review_pr(1810)
     assert not lane.gateway.sent
+    assert not (lane.state_root / "source-sync").exists()
 
 
 def _loose_object(source, rev):
@@ -151,6 +153,57 @@ def _loose_object(source, rev):
 
 def _loose_patch_blob(source, head):
     return _loose_object(source, f"{head}:changed-1")
+
+
+@pytest.mark.parametrize("phase", ["freeze", "snapshot"])
+def test_source_sync_receipt_is_bound_and_outside_the_run(lane, phase):
+    target = lane.target(1810, 1)
+    rev = "changed-1" if phase == "freeze" else "README"
+    obj = _loose_object(lane.source, f"{target.head_sha}:{rev}")
+    backup = obj.read_bytes()
+    obj.unlink()
+    arguments = {"expect_run_id": target.run_id, "expect_head": target.head_sha, "expect_base": target.base_sha}
+    before = time.time_ns()
+    with pytest.raises(module._SourceObjectsMissing, match="needs_source_sync"):
+        lane.review_pr(1810, **arguments)
+
+    folder = lane.state_root / "runs" / target.key
+    receipt = lane.state_root / "source-sync" / f"{target.run_id}.json"
+    record = lane._read_source_sync_needed(target)
+    assert record is not None
+    assert record == {"run_id": target.run_id, "pr_number": 1810, "attempt": 1,
+                      "head_sha": target.head_sha, "base_sha": target.base_sha,
+                      "at_ns": record["at_ns"], "reason": "needs_source_sync"}
+    assert before <= record["at_ns"] <= time.time_ns()
+    assert receipt.stat().st_mode & 0o777 == 0o600
+    assert not (folder / "outcome.json").exists() and not list(folder.rglob(receipt.name))
+
+    obj.write_bytes(backup)
+    assert lane.review_pr(1810, **arguments)["verdict"] == "PASS"
+    assert not receipt.exists()
+
+
+@pytest.mark.parametrize("unsafe", ["file", "symlink", "writable"])
+def test_unusable_source_sync_directory_preserves_missing_objects_exception(lane, tmp_path, unsafe):
+    target = lane.target(1810, 1)
+    directory = lane.state_root / "source-sync"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    if unsafe == "file":
+        directory.write_text("keep")
+    elif unsafe == "symlink":
+        directory.symlink_to(outside, target_is_directory=True)
+    else:
+        directory.mkdir()
+        directory.chmod(0o770)
+    _loose_patch_blob(lane.source, target.head_sha).unlink()
+    with pytest.raises(module._SourceObjectsMissing, match="needs_source_sync"):
+        lane.review_pr(1810, expect_run_id=target.run_id, expect_head=target.head_sha, expect_base=target.base_sha)
+    assert lane._source_sync_path("../unsafe") is None
+    assert lane._read_source_sync_needed(target) is None
+    assert not list(outside.iterdir())
+    if unsafe == "file":
+        assert directory.read_text() == "keep"
 
 
 @pytest.mark.parametrize("phase", ["finder", "verifier", "adopted-verifier", "fallback-verifier"])

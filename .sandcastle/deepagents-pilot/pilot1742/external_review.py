@@ -173,6 +173,17 @@ class ReviewTarget:
                 f"-{self.policy_version}-a{self.attempt}")
 
 
+def _resume_binding(target: ReviewTarget) -> dict[str, str | int]:
+    return {"run_id": target.run_id, "pr_number": target.pr_number, "attempt": target.attempt,
+            "head_sha": target.head_sha, "base_sha": target.base_sha}
+
+
+def _resume_record_matches(record: dict, target: ReviewTarget) -> bool:
+    return (all(type(record.get(key)) is type(value) and record[key] == value
+                for key, value in _resume_binding(target).items())
+            and type(record.get("at_ns")) is int and record["at_ns"] > 0)
+
+
 @dataclass(frozen=True)
 class FrozenReviewInput:
     checkout: Path
@@ -859,13 +870,17 @@ def _evidence_digest(raw: bytes) -> str:
 
 def _save(path: Path, value: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    with open(tmp, "w", opener=lambda p, f: os.open(p, f, 0o600)) as stream:
-        json.dump(value, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(tmp, path)
+    # mkstemp 独占创建 0600 文件，不会打开预置的同名文件或符号链接。
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(value, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
 
 
 @contextmanager
@@ -1564,6 +1579,53 @@ class ExternalReview:
         self.poll_seconds = poll_seconds
         self.adopted_exit_timeout = adopted_exit_timeout
         self._stop = threading.Event()
+
+    def _source_sync_path(self, run_id: str) -> Path | None:
+        try:
+            name = parse_run_id(run_id)
+            directory = self.state_root / "source-sync"
+            if directory.resolve() != directory.absolute():
+                return None
+            try:
+                info = directory.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+                    return None
+            return directory / f"{name}.json"
+        except (OSError, ValueError, TypeError, RuntimeError):
+            return None
+
+    def _record_source_sync_needed(self, run_id: str, pr_number: int, attempt: int,
+                                   head_sha: str, base_sha: str) -> None:
+        path = self._source_sync_path(run_id)
+        if path is None:
+            return
+        try:
+            _save(path, {"run_id": run_id, "pr_number": pr_number, "attempt": attempt,
+                         "head_sha": parse_sha(head_sha), "base_sha": parse_sha(base_sha),
+                         "at_ns": time.time_ns(), "reason": "needs_source_sync"})
+        except (OSError, ValueError):
+            pass  # 回执写不了时不恢复续跑名额，且不覆盖原缺对象异常。
+
+    def _clear_source_sync_needed(self, run_id: str) -> None:
+        path = self._source_sync_path(run_id)
+        try:
+            if path is not None and not path.is_symlink():
+                path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def _read_source_sync_needed(self, target: ReviewTarget) -> dict | None:
+        path = self._source_sync_path(target.run_id)
+        if path is None:
+            return None
+        try:
+            record = _read(path)
+        except (OSError, ValueError, IdentityError, RuntimeError):
+            return None
+        return record if record.get("reason") == "needs_source_sync" and _resume_record_matches(record, target) else None
 
     def target(self, number: int, attempt: int, *, expect_head: str | None = None,
                expect_base: str | None = None, expect_run_id: str | None = None) -> ReviewTarget:
@@ -2627,13 +2689,26 @@ class ExternalReview:
 
     def review_pr(self, number: int, attempt: int = 1, *, expect_head: str | None = None,
                   expect_base: str | None = None, expect_run_id: str | None = None) -> dict:
-        target = self.target(number, attempt, expect_head=expect_head, expect_base=expect_base,
-                             expect_run_id=expect_run_id)
+        target = None
+        try:
+            target = self.target(number, attempt, expect_head=expect_head, expect_base=expect_base,
+                                 expect_run_id=expect_run_id)
+            return self._review_registered(target, expect_run_id)
+        except _SourceObjectsMissing:
+            if target is not None:
+                self._record_source_sync_needed(target.run_id, target.pr_number, target.attempt,
+                                                target.head_sha, target.base_sha)
+            elif expect_run_id and expect_head and expect_base:
+                self._record_source_sync_needed(expect_run_id, number, attempt, expect_head, expect_base)
+            raise
+
+    def _review_registered(self, target: ReviewTarget, expect_run_id: str | None) -> dict:
         assert self.gateway is not None
         folder = self.state_root / "runs" / target.key
         with _lock(folder, create=expect_run_id is None):
             if expect_run_id is not None and _read_registered_target(folder) != target:
                 raise IdentityError("启动续跑前登记已变化")
+            self._clear_source_sync_needed(target.run_id)
             outcome_path = folder / "outcome.json"
             has_outcome = os.path.lexists(outcome_path)
             if not has_outcome and _sent_terminal_states(folder):

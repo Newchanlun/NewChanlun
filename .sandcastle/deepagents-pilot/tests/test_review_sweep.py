@@ -2160,6 +2160,209 @@ def _interrupted_rebased_reuse(lane, env, monkeypatch, tmp_path):
     return folder, target
 
 
+def _unpublished_review_pass(lane, monkeypatch):
+    send = lane.gateway.set_status
+
+    def withhold_success(sha, context, state, description):
+        if state == "success":
+            raise RequestNotSent("暂未发布")
+        return send(sha, context, state, description)
+
+    target = lane.target(1810, 1)
+    with monkeypatch.context() as scoped:
+        scoped.setattr(lane.gateway, "set_status", withhold_success)
+        with pytest.raises(RequestNotSent):
+            lane.review_pr(1810)
+    assert lane.gateway.sent == ["pending"]
+    return lane.state_root / "runs" / target.key, target
+
+
+def _review_upstream(lane, tmp_path):
+    base, head = (lane.gateway.pr[key]["sha"] for key in ("base", "head"))
+    upstream = tmp_path / "upstream.git"
+    git(tmp_path, "init", "-q", "--bare", str(upstream))
+    git(lane.source, "push", "-q", str(upstream), f"{base}:refs/heads/main", f"{head}:refs/pull/1810/head")
+    git(lane.source, "update-ref", "refs/remotes/origin/main", base)
+    git(lane.source, "update-ref", "refs/remotes/origin/pr", head)
+    return upstream
+
+
+@pytest.mark.parametrize(("stage", "revision"), [
+    ("launch", "^{tree}"),
+    ("resume-review", ":README"),
+    ("resume-publish", ":changed-1"),
+])
+def test_fetcher_refetches_missing_objects_of_locally_referenced_tips(lane, tmp_path, monkeypatch, stage, revision):
+    if stage == "resume-review":
+        lane.target(1810, 1)
+    elif stage == "resume-publish":
+        _unpublished_review_pass(lane, monkeypatch)
+    upstream = _review_upstream(lane, tmp_path)
+    source = lane.source
+    head = lane.gateway.pr["head"]["sha"]
+    obj_id = git(source, "rev-parse", f"{head}{revision}")
+    _external_review._loose_object(source, obj_id).unlink()
+    refs = git(source, "for-each-ref")
+    branch = git(source, "symbolic-ref", "HEAD")
+
+    subprocess.run(module.fetch_command(source, str(upstream), 1810), env=module.fetch_environment(),
+                   capture_output=True, check=False)
+    with pytest.raises(subprocess.CalledProcessError):
+        git(source, "cat-file", "-e", obj_id)
+
+    sweep, host, _ = make(lane, sync=module.fetcher(source, str(upstream)))
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == stage
+    git(source, "cat-file", "-e", obj_id)
+    assert git(source, "for-each-ref") == refs and git(source, "symbolic-ref", "HEAD") == branch
+    assert git(source, "status", "--porcelain") == ""
+    assert host.spawned == [(1810, 1, head)] and lane.gateway.sent == ["pending", "success"]
+    assert _external_review._launches(lane) == len(MODELS)
+
+
+@pytest.mark.parametrize("phase", ["review-freeze", "review-snapshot", "publish-graded", "publish-reused"])
+def test_resume_retries_only_after_child_reports_missing_objects(lane, env, tmp_path, monkeypatch, phase):
+    reused = phase == "publish-reused"
+    action = "publish" if phase.startswith("publish-") else "review"
+    if reused:
+        folder, target = _interrupted_rebased_reuse(lane, env, monkeypatch, tmp_path)
+    elif action == "publish":
+        folder, target = _unpublished_review_pass(lane, monkeypatch)
+    else:
+        target = lane.target(1810, 1)
+        folder = lane.state_root / "runs" / target.key
+    outcome = folder / "outcome.json"
+    before = outcome.read_bytes() if outcome.exists() else None
+    upstream = _review_upstream(lane, tmp_path) if not reused else None
+    rev = (review._read(outcome)["reused_from"]["head_sha"] if reused else
+           f"{target.head_sha}:README" if phase == "review-snapshot" else f"{target.head_sha}:changed-1")
+    obj = _external_review._loose_object(lane.source, rev)
+    backup = obj.read_bytes()
+    sent = lane.gateway.sent.copy()
+    sweep, host, _ = make(lane)
+    marker = sweep._resumes(target)
+    reverify = lane._reverify_graded
+
+    def lose_before_reverify(*args):
+        obj.unlink()  # 当前补丁已冻结；下一步才读已保存的双审补丁。
+        return reverify(*args)
+
+    def race(*args):
+        with monkeypatch.context() as scoped:
+            if phase == "publish-graded":
+                scoped.setattr(lane, "_reverify_graded", lose_before_reverify)
+            else:
+                obj.unlink()  # sweep 预检通过后，子进程启动前。
+            with pytest.raises(review._SourceObjectsMissing, match="needs_source_sync"):
+                host.spawn(*args)
+        return host.next_pid
+
+    sweep.spawn = race
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == f"resume-{action}"
+    assert (outcome.read_bytes() if outcome.exists() else None) == before
+    assert lane.gateway.sent == (["pending"] if phase == "review-snapshot" else sent)
+    if action == "publish":
+        assert sweep._local_current_run_clear(target.pr_number, target.head_sha, base=target.base_sha)
+        assert not sweep._local_current_run_clear(target.pr_number, target.head_sha, base=target.base_sha, for_update=True)
+    record = lane._read_source_sync_needed(target)
+    assert record is not None
+    assert record["at_ns"] >= review._read(marker)["at_ns"] and not sweep._resume_consumed(target)
+    assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("needs-source-sync", None)
+    assert len(host.spawned) == 1
+
+    if upstream is None:
+        obj.write_bytes(backup)  # 旧 head 不在当前两个远端 ref 的历史中。
+    else:
+        sweep.sync = module.fetcher(lane.source, str(upstream))
+    sweep.spawn = host.spawn
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == f"resume-{action}"
+    assert host.bindings == [(target.base_sha, target.run_id)] * 2
+    result = review._read(outcome)
+    assert result["verdict"] == "PASS" and result["publication"]["state"] == "success"
+    assert lane._read_source_sync_needed(target) is None and sweep._resume_consumed(target)
+    assert review._read(marker)["at_ns"] > record["at_ns"]
+    assert _external_review._launches(lane) == len(MODELS)
+    assert lane.gateway.sent == ([*sent, "success"] if action == "publish" else ["pending", "success"])
+
+
+@pytest.mark.parametrize(("action", "fault", "previous_sync"), [
+    ("review", review.IdentityError, False),
+    ("review", KeyboardInterrupt, True),
+    ("publish", review.EffectPending, False),
+    ("publish", SystemExit, True),
+])
+def test_resume_other_child_failures_consume_opportunity(lane, monkeypatch, action, fault, previous_sync):
+    target = (_unpublished_review_pass(lane, monkeypatch)[1] if action == "publish" else lane.target(1810, 1))
+    sweep, host, _ = make(lane)
+    marker = sweep._resumes(target)
+    receipt = lane.state_root / "source-sync" / f"{target.run_id}.json"
+    binding = review._resume_binding(target)
+    previous = {**binding, "at_ns": 201, "reason": "needs_source_sync"}
+    if previous_sync:
+        review._save(marker, {**binding, "at_ns": 200})
+        review._save(receipt, previous)
+        assert not sweep._resume_consumed(target)
+
+    def fail(*_):
+        raise fault("子进程续跑中止")
+
+    def spawn(*args):
+        assert not os.path.lexists(receipt)  # 先清旧回执，再派子进程。
+        with pytest.raises(fault, match="子进程续跑中止"):
+            host.spawn(*args)
+        return host.next_pid
+
+    sweep.spawn = spawn
+    monkeypatch.setattr(review.StatusPublisher, "check_current", fail)
+    monkeypatch.setattr(module.time, "time_ns", lambda: 100)  # 即使时钟回拨也不能重放前次回执。
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == f"resume-{action}"
+    assert not os.path.lexists(receipt)
+    assert review._read(marker)["at_ns"] == (202 if previous_sync else 100)
+    stop = "needs-reconcile" if action == "publish" else "needs-operator"
+    assert sweep.decide(lane.gateway.pr, set(), 0, False) == (stop, None)
+    if previous_sync:
+        review._save(receipt, previous)
+        assert sweep.decide(lane.gateway.pr, set(), 0, False) == (stop, None)
+    assert len(host.spawned) == 1
+
+
+@pytest.mark.parametrize(("side", "field", "value"), [
+    ("receipt", "run_id", "another-run"), ("receipt", "head_sha", "a" * 40),
+    ("receipt", "base_sha", "b" * 40), ("receipt", "pr_number", 1), ("receipt", "attempt", True),
+    ("receipt", "reason", "other"), ("receipt", "at_ns", 9), ("receipt", "at_ns", "11"),
+    ("receipt", "mode", 0o620), ("receipt", "symlink", None),
+    ("marker", "at_ns", 0), ("marker", "attempt", 2), ("marker", "legacy", None),
+    ("marker", "symlink", None),
+])
+def test_resume_consumption_rejects_invalid_records_without_writing(lane, side, field, value):
+    target = lane.target(1810, 1)
+    sweep, host, _ = make(lane)
+    marker = sweep._resumes(target)
+    receipt = lane.state_root / "source-sync" / f"{target.run_id}.json"
+    binding = review._resume_binding(target)
+    review._save(marker, {**binding, "at_ns": 10})
+    review._save(receipt, {**binding, "at_ns": 10, "reason": "needs_source_sync"})
+    assert not sweep._resume_consumed(target)  # 相等的时钟采样也有效。
+    path = receipt if side == "receipt" else marker
+    if field == "symlink":
+        other = path.with_suffix(".elsewhere")
+        path.rename(other)
+        path.symlink_to(other)
+    elif field == "mode":
+        path.chmod(value)
+    elif field == "legacy":
+        path.write_text("1")
+    else:
+        review._save(path, {**review._read(path), field: value})
+
+    def evidence(p):
+        info = p.lstat()
+        return p.read_bytes(), info.st_ino, info.st_mtime_ns, info.st_mode
+
+    before = [evidence(p) for p in (marker, receipt)]
+    assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("needs-operator", None)
+    assert not host.spawned and [evidence(p) for p in (marker, receipt)] == before
+
+
 @pytest.mark.parametrize("missing", ["source-head", "source-tree", "source-blob", "other-head"])
 def test_unpublished_reuse_preflights_historical_objects_before_resume(lane, env, monkeypatch, tmp_path, missing):
     other_head = None
@@ -4818,14 +5021,16 @@ def test_fetch_failure_is_an_unreadable_source_and_never_reviewed(lane, tmp_path
 def test_fetch_authenticates_with_the_hosts_gh_credential_helper(monkeypatch, tmp_path):
     """kimi 第四轮：私有仓也要取得到。fetch 只挂 gh 自己的凭据助手（先清空其他助手），与 sweep 其余 GitHub 读写
     同一份宿主 gh 登录；保留 120 秒超时；环境只多 HOME/GH_CONFIG_DIR 让 gh 找到登录状态，不带任何 token 变量。"""
-    seen = {}
+    calls = []
     def run(command, **kwargs):
-        seen.update(command=command, **kwargs)
-    monkeypatch.setattr(module.subprocess, "run", run)
+        calls.append({"command": command, **kwargs})
+    # 只拦截 sweep 的 fetch；提交预检仍走 external_review 的真实本地 git。
+    monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=run, CalledProcessError=subprocess.CalledProcessError))
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("GH_TOKEN", "must-not-leak")
     monkeypatch.setenv("GITHUB_TOKEN", "must-not-leak")
     module.fetcher(tmp_path, "https://github.com/Newchanlun/NewChanlun.git")(7, "a" * 40, "b" * 40)
+    seen, = calls
     command = seen["command"]
     helpers = [command[i + 1] for i, part in enumerate(command) if part == "-c" and
                command[i + 1].startswith("credential.helper=")]
@@ -4835,6 +5040,20 @@ def test_fetch_authenticates_with_the_hosts_gh_credential_helper(monkeypatch, tm
     assert seen["timeout"] == module.FETCH_TIMEOUT_SECONDS == 120
     assert seen["env"]["HOME"] == str(tmp_path) and seen["env"]["GIT_TERMINAL_PROMPT"] == "0"
     assert not {"GH_TOKEN", "GITHUB_TOKEN"} & set(seen["env"])
+
+
+def test_fetcher_does_not_fetch_after_commit_probe_timeout(monkeypatch, tmp_path):
+    timeout = subprocess.TimeoutExpired("git cat-file", module.GIT_CHECK_TIMEOUT_SECONDS)
+
+    def stalled(*args, **kwargs):
+        assert kwargs["timeout"] == module.GIT_CHECK_TIMEOUT_SECONDS
+        raise timeout
+
+    monkeypatch.setattr(review, "_git", stalled)
+    monkeypatch.setattr(module, "fetch_command", lambda *_args, **_kwargs: pytest.fail("不应发起 fetch"))
+    with pytest.raises(subprocess.TimeoutExpired) as failure:
+        module.fetcher(tmp_path)(7, "a" * 40, "b" * 40)
+    assert failure.value is timeout
 
 
 # ---- 第五轮（9ab8a495，run ba9fcac2）：原生 auto-merge 在仓库层关掉，sweep 每轮核对 ----

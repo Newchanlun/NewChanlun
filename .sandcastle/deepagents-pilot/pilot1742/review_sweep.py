@@ -107,6 +107,7 @@ from .external_review import (
     head_status,
     parse_positive_int,
 )
+from .github_app import IdentityError
 from .review_round import normalize_graded_round
 from .run import supervisor_alive
 from .workunit import REPO
@@ -713,6 +714,19 @@ class Sweep:
         return self.folder / (f"p{target.pr_number}-{target.head_sha}-{target.base_sha}"
                               f"-a{target.attempt}-{parse_run_id(target.run_id)}.resumes")
 
+    def _resume_consumed(self, target: ReviewTarget) -> bool:
+        marker = self._resumes(target)
+        if not os.path.lexists(marker):
+            return False
+        try:
+            record = _external_review._read(marker)
+        except (OSError, ValueError, IdentityError, RuntimeError):
+            return True
+        if not _external_review._resume_record_matches(record, target):
+            return True
+        sync = self.lane._read_source_sync_needed(target)
+        return sync is None or sync["at_ns"] < record["at_ns"]
+
     def _has_commits(self, *shas: str) -> bool:
         try:
             for sha in shas:
@@ -795,17 +809,19 @@ class Sweep:
                           base, run_id)
 
     def _resume_once(self, target: ReviewTarget, action: str) -> tuple[str, dict | None]:
-        marker = self._resumes(target)
-        if marker.exists():
+        if self._resume_consumed(target):
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
-        self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        marker.write_text(str(time.time()))
+        previous = self.lane._read_source_sync_needed(target)
+        started_ns = max(time.time_ns(), previous["at_ns"] + 1 if previous is not None else 0)
+        self.lane._clear_source_sync_needed(target.run_id)
+        _external_review._save(self._resumes(target), {**_external_review._resume_binding(target),
+                                                       "at_ns": started_ns})
         return f"resume-{action}", {"pid": self._launch(target.pr_number, target.head_sha, target.attempt,
                                                        target.base_sha, target.run_id),
                                     "attempt": target.attempt}
 
     def _unpublished_needs_reconcile(self, target: ReviewTarget, base: str | None) -> bool:
-        return (base is not None and target.base_sha != base) or self._resumes(target).exists()
+        return (base is not None and target.base_sha != base) or self._resume_consumed(target)
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool, *,
                base: str | None = None) -> tuple[str, dict | None]:
@@ -1209,7 +1225,7 @@ class Sweep:
             if disposition == "unpublished":
                 return (not for_update and not self._unpublished_needs_reconcile(target, base)
                         and outcome is not None and outcome.get("verdict") == "PASS")
-            if disposition == "claimable" and target.base_sha == base and (for_update or self._resumes(target).exists()):
+            if disposition == "claimable" and target.base_sha == base and (for_update or self._resume_consumed(target)):
                 return False
             return not _has_published_failure(folder, target, outcome, self.lane.checkout_root)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
@@ -1662,11 +1678,11 @@ class ServeRound:
 FETCH_CREDENTIAL = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
 
 
-def fetch_command(source: Path, url: str, number: int) -> list[str]:
+def fetch_command(source: Path, url: str, number: int, *, refetch: bool = False) -> list[str]:
     # 先清空再只挂 gh 自己的凭据助手：与 sweep 其余 GitHub 读写同一份宿主 gh 登录。仓库私有时也能取；
     # 本进程不读、不打印 token（由 gh 直接交给 git），也不引入新的密钥。
-    return ["git", "-c", "core.hooksPath=/dev/null", *FETCH_CREDENTIAL, "-C", str(source), "fetch", "--no-tags",
-            "--quiet", url, "main", f"pull/{number}/head"]
+    return ["git", "-c", "core.hooksPath=/dev/null", *FETCH_CREDENTIAL, "-C", str(source), "fetch",
+            *(["--refetch"] if refetch else []), "--no-tags", "--quiet", url, "main", f"pull/{number}/head"]
 
 
 def fetch_environment() -> dict[str, str]:
@@ -1678,10 +1694,18 @@ def fetch_environment() -> dict[str, str]:
 
 def fetcher(source: Path, url: str = f"https://github.com/{REPO}.git") -> Sync:
     """sweep 的 sync：把 main 与 PR head 取进宿主对象库，只写 FETCH_HEAD，不动 HEAD、分支与工作区（controller
-    身份不变）。认证走宿主 gh 的凭据助手（见 fetch_command）；失败由 decide 记 source-unreadable。"""
+    身份不变）。提交已在本地则跳过协商补齐对象。认证走宿主 gh 凭据助手；失败由 decide 记 source-unreadable。"""
     def sync(number: int, base: str, head: str) -> None:
-        subprocess.run(fetch_command(source, url, number), env=fetch_environment(), check=True, capture_output=True,
-                       timeout=FETCH_TIMEOUT_SECONDS)
+        refetch = True
+        try:
+            for sha in (base, head):
+                _external_review._git(source, "cat-file", "-e", f"{sha}^{{commit}}",
+                                      timeout=GIT_CHECK_TIMEOUT_SECONDS)
+        except subprocess.CalledProcessError:
+            refetch = False
+        # 提交已在本地却仍缺对象时，协商式 fetch 会把它们当成完整历史。
+        subprocess.run(fetch_command(source, url, number, refetch=refetch), env=fetch_environment(),
+                       check=True, capture_output=True, timeout=FETCH_TIMEOUT_SECONDS)
     return sync
 
 
