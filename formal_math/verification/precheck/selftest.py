@@ -21,6 +21,8 @@ import sys
 import tempfile
 import time
 
+sys.dont_write_bytecode = True
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRECHECK = os.path.join(HERE, "precheck.py")
 GREEN_LINE = re.compile(rb"^PRECHECK GREEN OK [0-9a-f]{40}(?:[0-9a-f]{24})? role=(?:decl|proof|audit|infra|-)$")
@@ -1178,7 +1180,7 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
     p = None
     try:
         try:
-            p = subprocess.Popen([sys.executable, "-I", *py, script, *argv], env=env,
+            p = subprocess.Popen([sys.executable, "-I", "-B", *py, script, *argv], env=env,
                                  start_new_session=True, preexec_fn=preexec, **kw)
         finally:
             if old_mask is not None:
@@ -1621,29 +1623,41 @@ _MAX_PROBE_LOG_BYTES = 1 * 1024 * 1024
 _MAX_PROBE_LOG_LINE_BYTES = 16384
 
 
-def _read_combined_probe_log(path, expected_ids, *, max_total_bytes=_MAX_PROBE_LOG_BYTES, max_line_bytes=_MAX_PROBE_LOG_LINE_BYTES):
-    """以 O_NOFOLLOW|O_NONBLOCK + 普通文件核验 + 总字节/单行上限安全读取并解析组合探针日志，任何异常一律归为 FAULT。"""
+def _read_combined_probe_log(path, expected_ids, *, max_total_bytes=_MAX_PROBE_LOG_BYTES, max_line_bytes=_MAX_PROBE_LOG_LINE_BYTES, started_out=None):
+    """以 O_NOFOLLOW|O_NONBLOCK + 普通文件核验 + 总字节/单行上限安全读取并解析组合探针日志；尾部截断时保留已完成前置行的诊断并把整轮判为 FAULT。"""
     raw, err = _read_bounded_reg_file(path, max_total_bytes)
     if err is not None:
         return {}, False, "读取探针日志失败：%s" % err
     if not raw:
         return {}, False, None
+    trunc_err = None
     if not raw.endswith(b"\n"):
-        return {}, False, "探针日志尾部截断或缺少换行"
+        trunc_err = "探针日志尾部截断或缺少换行"
+        last_nl = raw.rfind(b"\n")
+        raw = raw[:last_nl + 1] if last_nl >= 0 else b""
     decoded_lines = []
-    for idx, raw_ln in enumerate(raw[:-1].split(b"\n"), 1):
+    line_err = None
+    for idx, raw_ln in enumerate(raw[:-1].split(b"\n") if raw else [], 1):
         if len(raw_ln) > max_line_bytes:
-            return {}, False, "探针日志第 %d 行超过 %d 字节上限" % (idx, max_line_bytes)
+            line_err = line_err or ("探针日志第 %d 行超过 %d 字节上限" % (idx, max_line_bytes))
+            continue
         if not raw_ln or raw_ln != raw_ln.strip() or b"\r" in raw_ln:
-            return {}, False, "探针日志第 %d 行格式畸形或为空行" % idx
+            line_err = line_err or ("探针日志第 %d 行格式畸形或为空行" % idx)
+            continue
         try:
             decoded_lines.append(raw_ln.decode("utf-8"))
         except UnicodeDecodeError as exc:
-            return {}, False, "探针日志第 %d 行含非法 UTF-8 字节：%s" % (idx, exc)
-    return _parse_combined_probe_log(decoded_lines, expected_ids)
+            line_err = line_err or ("探针日志第 %d 行含非法 UTF-8 字节：%s" % (idx, exc))
+    probe_done, cleanup_confirmed, cleanup_failed_detail = _parse_combined_probe_log(
+        decoded_lines, expected_ids, started_out=started_out,
+    )
+    if line_err is not None or trunc_err is not None:
+        cleanup_confirmed = False
+        cleanup_failed_detail = cleanup_failed_detail or line_err or trunc_err
+    return probe_done, cleanup_confirmed, cleanup_failed_detail
 
 
-def _parse_combined_probe_log(lines, expected_ids):
+def _parse_combined_probe_log(lines, expected_ids, *, started_out=None):
     """解析组合探针 JSONL 日志：严格校验三元组全字符串字段、合法事件类型与每探针唯一一次 START 后接唯一一次终态的顺序，要求全部预期探针均完成 START→终态后，在末尾出现唯一 CLEANUP_DONE；缺失/重复/乱序 START、未知 ID、非字符串字段、重复终态或后置记录一律判故障。"""
     expected_set = set(expected_ids)
     valid_terminals = {"PASS", "FAIL", "TIMEOUT", "FAULT"}
@@ -1735,6 +1749,8 @@ def _parse_combined_probe_log(lines, expected_ids):
                 probe_done[pid] = ("FAULT", dup_msg)
             else:
                 probe_done[pid] = (kind, detail)
+    if started_out is not None:
+        started_out.update(probe_started)
     return probe_done, cleanup_confirmed, cleanup_failed_detail
 
 
@@ -2847,6 +2863,7 @@ raise SystemExit(exit_code)
     # R57/R58/R59：大小写不敏感文件系统上核验松散引用大小写、相对符号链接跟随、lstat/读取故障闭环、旧版 HEAD 单跳闭环与工作树私有引用归属隔离。
     case_probe = """\
 import builtins, ctypes, errno as _errno, fcntl, importlib.util as _pimportlib_util, io, json as _pjson, os, runpy, select as _pselect, selectors as _pselectors, shlex, signal, signal as _probe_sig, subprocess, sys, tempfile, time
+sys.dont_write_bytecode = True
 _st_shared_spec = _pimportlib_util.spec_from_file_location("_selftest_shared", sys.argv[7])
 _st_shared_mod = _pimportlib_util.module_from_spec(_st_shared_spec)
 _st_shared_spec.loader.exec_module(_st_shared_mod)
@@ -4253,6 +4270,7 @@ def _probe_fn_00e_probe_supervisor():
             )
             outer_script = (
                 "import importlib.util, os, subprocess, sys, time\\n"
+                "sys.dont_write_bytecode = True\\n"
                 "spec = importlib.util.spec_from_file_location('st_mod', sys.argv[1])\\n"
                 "st = importlib.util.module_from_spec(spec)\\n"
                 "spec.loader.exec_module(st)\\n"
@@ -4937,6 +4955,11 @@ def _probe_fn_00e_probe_supervisor():
                     assert _cc_x is False and _cfd_x is not None, f"_read_combined_probe_log failed to flag {_pl_p}: {(_pd_x, _cc_x, _cfd_x)!r}"
                 _pd_big, _cc_big, _cfd_big = st_mod_tb["_read_combined_probe_log"](_mk_big_res, ("p1",), max_total_bytes=4096)
                 assert _cc_big is False and _cfd_big is not None, f"_read_combined_probe_log failed to enforce max_total_bytes: {(_pd_big, _cc_big, _cfd_big)!r}"
+                _pl_part = os.path.join(_mk_td, "partial.jsonl")
+                open(_pl_part, "wb").write(b'["START","p1",""]\\n["PASS","p1",""]\\n["START","p2",""]\\n["PARTIAL')
+                _ps_part = set()
+                _pd_part, _cc_part, _cfd_part = st_mod_tb["_read_combined_probe_log"](_pl_part, ("p1", "p2", "p3"), started_out=_ps_part)
+                assert _cc_part is False and _cfd_part is not None and _pd_part == {"p1": ("PASS", "")} and _ps_part == {"p1", "p2"}, f"partial probe log lost completed/started distinction: {(_pd_part, _ps_part, _cc_part, _cfd_part)!r}"
             finally:
                 import shutil as _sh_mk
                 _sh_mk.rmtree(_mk_td, ignore_errors=True)
@@ -5799,14 +5822,30 @@ def _probe_fn_00e_probe_supervisor():
             finally:
                 globals()["_kill_and_reap_child"] = orig_kr_s
                 _unlink_quiet(rdy_f)
-        def _w_over_cap(w_sup, rdy_f):
-            try:
-                fcntl.fcntl(w_sup, 1031, 131072)
-            except OSError:
-                pass
+        # Wait until parent has actually drained >64 KiB (pipe_truncated[0] == True) BEFORE advancing the clock to trigger a controlled timeout,
+        # avoiding any deadlock when default pipe capacity is 64 KiB (or smaller) and F_SETPIPE_SZ is unavailable.
+        orig_dnp_tr = globals()["_drain_nonblock_pipe"]
+        orig_mono_tr = time.monotonic
+        seen_trunc_tr = [False]
+        def _drain_watch_trunc(fd, chunks, kept_bytes, **kw):
+            res_tr = orig_dnp_tr(fd, chunks, kept_bytes, **kw)
+            if kw.get("truncated_out") and kw["truncated_out"][0]:
+                seen_trunc_tr[0] = True
+            return res_tr
+        def _mono_after_trunc():
+            return orig_mono_tr() + (10.0 if seen_trunc_tr[0] else 0.0)
+        def _write_over_cap_then_hang():
+            w_sup = sys._getframe(1).f_locals["w_fd"]
             orig_waf_tr(w_sup, b"X" * 70000)
-            open(rdy_f, "w", encoding="ascii").write("R")
-        _run_sync_timeout_probe("t_forked_pipe_truncated_timeout", _w_over_cap, limit=0.2)
+            time.sleep(10)
+        globals()["_drain_nonblock_pipe"] = _drain_watch_trunc
+        time.monotonic = _mono_after_trunc
+        try:
+            _run_forked_probe("t_forked_pipe_truncated_timeout", _write_over_cap_then_hang, limit=5.0, log_path=sub_log)
+        finally:
+            time.monotonic = orig_mono_tr
+            globals()["_drain_nonblock_pipe"] = orig_dnp_tr
+        assert seen_trunc_tr[0], "t_forked_pipe_truncated_timeout never observed >64 KiB pipe truncation before timeout"
         # Child probe writing a complete invalid/corrupt status record to result pipe before stalling past limit must emit FAULT, never TIMEOUT.
         def _w_invalid_status(w_sup, rdy_f):
             orig_waf_tr(w_sup, b'["WEIRD", "corrupt"]\\n')
@@ -5906,18 +5945,28 @@ def _probe_fn_00e_probe_supervisor():
                     raise _ProbeFault(f"sub-probe {spid} ended with {got_kind}: {got_dt}")
                 return
             if got_kind != want_kind:
-                if got_kind in ("FAULT", "TIMEOUT") and want_kind not in ("FAULT", "TIMEOUT"):
+                if got_kind in ("FAULT", "TIMEOUT"):
                     raise _ProbeFault(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
                 raise AssertionError(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
             if detail_substr is not None and detail_substr not in got_dt:
                 raise AssertionError(f"sub-probe {spid} missing expected diagnostic {detail_substr!r}: {got_dt!r}")
-        # Verify _expect_sub preserves FAULT/TIMEOUT/missing on expected-PASS sub-probes as _ProbeFault (never AssertionError).
-        for _sim_tbl in ({}, {"x": ("FAULT", "boom")}, {"x": ("TIMEOUT", "hung")}):
+        # Verify _expect_sub preserves unexpected FAULT/TIMEOUT/missing (including FAULT-expected getting TIMEOUT and TIMEOUT-expected getting FAULT) as _ProbeFault (never AssertionError),
+        # so mutant evaluation returns FAULT rather than KILLED even if another target failed.
+        for _sim_want, _sim_tbl in (
+            ("PASS", {}),
+            ("PASS", {"x": ("FAULT", "boom")}),
+            ("PASS", {"x": ("TIMEOUT", "hung")}),
+            ("FAULT", {"x": ("TIMEOUT", "hung")}),
+            ("TIMEOUT", {"x": ("FAULT", "boom")}),
+        ):
             try:
-                _expect_sub("x", "PASS", _table=_sim_tbl)
-                raise AssertionError(f"_expect_sub accepted non-PASS {_sim_tbl!r}")
+                _expect_sub("x", _sim_want, _table=_sim_tbl)
+                raise AssertionError(f"_expect_sub accepted {_sim_tbl!r} for want={_sim_want}")
             except _ProbeFault:
                 pass
+        assert st_mod_tb["evaluate_mutant_result"](
+            ("c_target",), (), ["c_target"], [], fault_names=["探针:00e_probe_supervisor"]
+        )[0] == "FAULT", "evaluate_mutant_result returned non-FAULT despite sub-probe unexpected-timeout FAULT alongside target failure"
         _expect_sub("t_detached", "TIMEOUT", "sub-probe exceeded")
         _expect_sub("t_big_diag", "FAIL", "AssertionError:")
         _expect_sub("t_sigkill_inner", "FAULT", f"t_sigkill_inner killed by unexpected signal {-signal.SIGKILL}")
@@ -9768,6 +9817,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
 """
     probe_ids = ('00a_ref_case_symlink', '00b_ref_lstat_open_err', '00c_old_head_single_hop', '00d_nonstd_head_symlink', '00e_probe_supervisor', '01_git_timeout', '02_cf_query_timeout', '03_cf_stderr_trickle', '04_cf_close_wait', '05a_r64_forward_stderr_blocking', '05_full_stderr_pipe', '06_sigterm_cleanup', '07_blocking_pipe_sigalrm', '07b_r85_sigalrm_blocked_pending', '08_cli_fault_full_stderr', '09a_sigterm_popen_race', '09b_sigterm_waitpid_lock', '09c_sigterm_timeout_cleanup', '09d_dstate_wait_bound', '09e1_r101_spawn_startup_timeout', '09e2_r102_spawn_startup_sigterm', '09e_spawn_startup_bounds', '10a_nonzero_git_bg', '10b_nonzero_cf_bg', '10c_ok128_bg', '10d_cf_stdin_blk', '11a_pipe_buf_atomic', '11c_pollout_page_slot', '11d_stderr_leading_lf', '12a_prereap_killpg', '12b_repeat_itimer', '12c_nonblock_eagain', '12d_cf_close_flood', '13a_sigchld_echild', '13b_bounded_stdout_hdr', '13c_open_reg_toctou', '13d_no_sigalrm_full_stderr', '13e_setitimer_pkill_fallback', '13g_both_refused', '13g2_r106_cross_thread_pkill', '13g3a_r113_os_kill_fallback', '13g3b_r113_watchdog_dual_fail', '13g4_r114_active_proc_no_wd', '13f_pack_refs_race', '11b_steady_red_lines')
     probe_done = {}
+    probe_started = set()
     cleanup_confirmed = False
     cleanup_failed_detail = None
     with tempfile.TemporaryDirectory(prefix="precheck-probe-") as _probe_dir:
@@ -9777,16 +9827,21 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             _psf.write(case_probe)
         got_case = run(probe_script, [script, r, repo.linked_wt, green, repo.head_nonstd_symlink, probe_log, os.path.abspath(__file__)],
                        timeout=180, grace_sec=6.0)
-        if (got_case[0] == 0
-                and not getattr(got_case, "timed_out", False)
-                and not getattr(got_case, "capture_fault", None)):
-            probe_done, cleanup_confirmed, cleanup_failed_detail = _read_combined_probe_log(probe_log, probe_ids)
+        probe_done, cleanup_confirmed, cleanup_failed_detail = _read_combined_probe_log(
+            probe_log, probe_ids, started_out=probe_started,
+        )
+        if (got_case[0] != 0
+                or getattr(got_case, "timed_out", False)
+                or getattr(got_case, "capture_fault", None)):
+            cleanup_confirmed = False
     results.append(_eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_detail))
     for _pid in probe_ids:
         _cname = "探针:" + _pid
         if _pid in probe_done:
             _st, _dt = probe_done[_pid]
             results.append(_probe_result_entry(_cname, _st, _dt))
+        elif _pid in probe_started:
+            results.append((_cname, False, (125, b"", "子探针已开始但未记录终态".encode("utf-8")), "FAULT"))
         else:
             results.append((_cname, False, (125, b"", "子探针未执行".encode("utf-8")), "SKIP"))
     expect_green("R57 精确大小写松散引用 refs/heads/Release 正常放行",
