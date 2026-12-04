@@ -1252,20 +1252,22 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
 
 def _check_tmp_exec(tmp):
     """核验临时目录允许执行脚本（非 noexec 挂载），防止故障 git 包装夹具被 PATH 静默回退到系统 git。"""
-    probe = os.path.join(tmp, f".exec-probe-{os.getpid()}")
+    probe = None
     try:
-        with open(probe, "w", encoding="utf-8") as f:
-            f.write("#!/bin/sh\nexit 0\n")
-        os.chmod(probe, 0o755)
+        fd, probe = tempfile.mkstemp(prefix=".exec-probe-", dir=tmp)
+        with os.fdopen(fd, "wb") as f:
+            f.write(b"#!/bin/sh\nexit 0\n")
+        os.chmod(probe, 0o700)
         p = subprocess.run([probe], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
         return p.returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
     finally:
-        try:
-            os.unlink(probe)
-        except OSError:
-            pass
+        if probe is not None:
+            try:
+                os.unlink(probe)
+            except OSError:
+                pass
 
 
 def git_fixture(tmp, name, code):
@@ -8555,10 +8557,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        if w_sm_o is not None: os.close(w_sm_o)\\n"
                 "        if w_sm_e is not None: os.close(w_sm_e)\\n"
                 "    # R104: Transient killpg EPERM in wait_and_cleanup_group must NOT reap leader or discard ACTIVE_PROCS early so git() exception cleanup can safely retry and kill surviving background grandchild.\\n"
-                "    import tempfile as _tf_13a\\n"
-                "    bg_kpg_pid = os.path.join(_tf_13a.gettempdir(), f'precheck-kpg-bg-{os.getpid()}.pid')\\n"
-                "    try: os.unlink(bg_kpg_pid)\\n"
-                "    except OSError: pass\\n"
+                "    import shutil as _sh_13a, tempfile as _tf_13a\\n"
+                "    bg_kpg_dir = _tf_13a.mkdtemp(prefix='precheck-kpg-bg-')\\n"
+                "    bg_kpg_pid = os.path.join(bg_kpg_dir, 'bg.pid')\\n"
                 "    bg_py = f'import os, time; f=open({bg_kpg_pid!r}, chr(119)); f.write(str(os.getpid())); f.flush(); f.close(); time.sleep(30)'\\n"
                 "    bg_sh = b'\\"$1\\" -I -c \\"$2\\" </dev/null >/dev/null 2>&1 & i=0; while [ ! -s \\"$3\\" ] && [ $i -lt 100 ]; do sleep 0.02; i=$((i+1)); done; exit 0'\\n"
                 "    g['git_argv'] = lambda *a, **kw: ([b'/bin/sh', b'-c', bg_sh, b'bg-kpg', os.fsencode(sys.executable), os.fsencode(bg_py), os.fsencode(bg_kpg_pid)], True)\\n"
@@ -8596,8 +8597,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        assert bg_dead, f'background grandchild {bg_p} survived transient killpg EPERM (R104)'\\n"
                 "    finally:\\n"
                 "        g['git_argv'] = orig_argv\\n"
-                "        try: os.unlink(bg_kpg_pid)\\n"
-                "        except OSError: pass\\n"
+                "        _sh_13a.rmtree(bg_kpg_dir, ignore_errors=True)\\n"
                 "    def deny_killpg(pgid, sig): raise PermissionError(errno.EPERM, 'Operation not permitted')\\n"
                 "    g['os'].killpg = deny_killpg\\n"
                 "    try:\\n"
@@ -8652,19 +8652,29 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             # and unavailable/refused prctl(PR_SET_PDEATHSIG) must fail closed before execve; zero probe children may survive.
             res_kpg, tok_kpg = _make_inner_res(pg_dir, "13a_kpg_r92")
             kpg_body = (
-                "import ctypes, errno, os, runpy, signal, sys\\n"
+                "import ctypes, errno, os, runpy, shutil, signal, sys, tempfile\\n"
                 "m = runpy.run_path(sys.argv[1])\\n"
                 "g = m['main'].__globals__\\n"
                 "orig_killpg = g['os'].killpg\\n"
                 "orig_execve = g['os'].execve\\n"
                 "orig_kw = g['KILL_WAIT_TIMEOUT_SEC']\\n"
                 "orig_prctl = m['_get_libc_prctl']()\\n"
-                "exec_n = [0]\\n"
+                "exec_dir = tempfile.mkdtemp(prefix='precheck-kpg-r92-')\\n"
+                "exec_mark = os.path.join(exec_dir, 'exec.mark')\\n"
                 "def count_execve(p, a, e):\\n"
-                "    exec_n[0] += 1\\n"
+                "    fd_m = os.open(exec_mark, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)\\n"
+                "    try:\\n"
+                "        os.write(fd_m, b'1')\\n"
+                "    finally:\\n"
+                "        os.close(fd_m)\\n"
                 "    return orig_execve(p, a, e)\\n"
                 "g['os'].execve = count_execve\\n"
                 "try:\\n"
+                "    # Positive control: confirm cross-fork execve observer detects a real git --version execution.\\n"
+                "    rc_ctl, _ = m['git'](None, b'--version')\\n"
+                "    assert rc_ctl == 0 and os.path.exists(exec_mark) and len(open(exec_mark, 'rb').read()) >= 1, 'cross-fork execve observer did not record positive control'\\n"
+                "    os.unlink(exec_mark)\\n"
+                "    assert not os.path.exists(exec_mark), 'failed to clear exec_mark after positive control'\\n"
                 "    # (a1) killpg EPERM on all signals (caught on sig=0 before probe fork).\\n"
                 "    g['_KILLPG_VERIFIED'] = False\\n"
                 "    g['os'].killpg = lambda pg, sg: (_ for _ in ()).throw(PermissionError(errno.EPERM, 'denied'))\\n"
@@ -8674,7 +8684,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        assert fa1.args[0] == 'GIT' and fa1.args[1] == b'killpg', f'unexpected killpg EPERM fault: {fa1.args}'\\n"
                 "    else:\\n"
                 "        raise AssertionError('git() ran despite killpg EPERM')\\n"
-                "    assert exec_n[0] == 0 and not g['ACTIVE_PROCS'], f'execve or ACTIVE_PROCS leaked on killpg EPERM: exec={exec_n[0]}'\\n"
+                "    assert not os.path.exists(exec_mark) and not g['ACTIVE_PROCS'], 'execve or ACTIVE_PROCS leaked on killpg EPERM'\\n"
                 "    # (a2) killpg allows sig=0 but refuses SIGKILL -> caught by zero-workload probe before Git execve.\\n"
                 "    g['_KILLPG_VERIFIED'] = False\\n"
                 "    def deny_killpg_sigkill(pg, sg):\\n"
@@ -8687,7 +8697,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        assert fa2.args[0] == 'GIT' and fa2.args[1] == b'killpg', f'unexpected killpg SIGKILL EPERM fault: {fa2.args}'\\n"
                 "    else:\\n"
                 "        raise AssertionError('git() ran despite killpg(SIGKILL) EPERM')\\n"
-                "    assert exec_n[0] == 0 and not g['ACTIVE_PROCS'], f'execve or ACTIVE_PROCS leaked on killpg SIGKILL EPERM: exec={exec_n[0]}'\\n"
+                "    assert not os.path.exists(exec_mark) and not g['ACTIVE_PROCS'], 'execve or ACTIVE_PROCS leaked on killpg SIGKILL EPERM'\\n"
                 "    # (b) Silent no-op killpg(SIGKILL) must be detected, probe child cleanly shut down via pipe EOF, and Git refused.\\n"
                 "    g['_KILLPG_VERIFIED'] = False\\n"
                 "    g['KILL_WAIT_TIMEOUT_SEC'] = 0.1\\n"
@@ -8698,7 +8708,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        assert fb.args[0] == 'GIT' and fb.args[1] == b'killpg', f'unexpected no-op killpg fault: {fb.args}'\\n"
                 "    else:\\n"
                 "        raise AssertionError('git() ran despite no-op killpg(SIGKILL)')\\n"
-                "    assert exec_n[0] == 0 and not g['ACTIVE_PROCS'], f'execve or ACTIVE_PROCS leaked on no-op killpg: exec={exec_n[0]}'\\n"
+                "    assert not os.path.exists(exec_mark) and not g['ACTIVE_PROCS'], 'execve or ACTIVE_PROCS leaked on no-op killpg'\\n"
                 "    # (c) Unavailable or failing prctl(PR_SET_PDEATHSIG) must fail closed in spawn_process before execve.\\n"
                 "    g['os'].killpg = orig_killpg\\n"
                 "    g['KILL_WAIT_TIMEOUT_SEC'] = orig_kw\\n"
@@ -8714,12 +8724,13 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "            assert fc.args[0] == 'GIT', f'unexpected prctl fail-closed fault: {fc.args}'\\n"
                 "        else:\\n"
                 "            raise AssertionError('spawn_process executed despite unavailable/denied PR_SET_PDEATHSIG')\\n"
-                "    assert exec_n[0] == 0 and not g['ACTIVE_PROCS'], f'execve ran despite PR_SET_PDEATHSIG failure: exec={exec_n[0]}'\\n"
+                "    assert not os.path.exists(exec_mark) and not g['ACTIVE_PROCS'], 'execve ran despite PR_SET_PDEATHSIG failure'\\n"
                 "finally:\\n"
                 "    g['os'].killpg = orig_killpg\\n"
                 "    g['os'].execve = orig_execve\\n"
                 "    g['KILL_WAIT_TIMEOUT_SEC'] = orig_kw\\n"
                 "    g['_LIBC_PRCTL'] = orig_prctl\\n"
+                "    shutil.rmtree(exec_dir, ignore_errors=True)\\n"
             )
             p_kpg = subprocess.Popen(
                 [sys.executable, "-I", "-c", _wrap_assert_script(kpg_body, res_kpg, tok_kpg), sys.argv[1]],
