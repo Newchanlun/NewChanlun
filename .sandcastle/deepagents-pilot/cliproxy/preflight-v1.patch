@@ -16187,10 +16187,10 @@ index 0000000..fe3799c
 +	}
 +}
 diff --git a/sdk/preflightreceipt/receipt.go b/sdk/preflightreceipt/receipt.go
-index e69de29..7e89113 100644
+index e69de29..af81da9 100644
 --- a/sdk/preflightreceipt/receipt.go
 +++ b/sdk/preflightreceipt/receipt.go
-@@ -0,0 +1,27660 @@
+@@ -0,0 +1,27711 @@
 +// Package preflightreceipt produces bounded, body-independent admission evidence.
 +// It is enabled only for explicit preflight sessions and formal review launches, never for ordinary traffic.
 +package preflightreceipt
@@ -21034,6 +21034,12 @@ index e69de29..7e89113 100644
 +	sseWebSearchSourceSchemaKeys = map[string]struct{}{
 +		"type": {}, "url": {},
 +	}
++	sseIncompleteDetailsSchemaKeys = map[string]struct{}{
++		"reason": {},
++	}
++	sseErrorSchemaKeys = map[string]struct{}{
++		"code": {}, "message": {}, "type": {}, "param": {},
++	}
 +)
 +
 +const maxStrictJSONNodes = 32768
@@ -21507,8 +21513,19 @@ index e69de29..7e89113 100644
 +		s, has, ok := exactOptionalStringPresent(fields, key)
 +		return ok && has && strings.TrimSpace(s) != ""
 +	}
++	forbidKeys := func(keys ...string) bool {
++		for _, k := range keys {
++			if _, exists := fields[k]; exists {
++				return false
++			}
++		}
++		return true
++	}
 +	switch annType {
 +	case "url_citation":
++		if !forbidKeys("file_id", "filename", "container_id", "index") {
++			return false
++		}
 +		urlVal, hasURL, okURL := exactOptionalStringPresent(fields, "url")
 +		if !okURL || !hasURL || !isValidCitationURL(urlVal) || !checkReqStr("title") {
 +			return false
@@ -21519,6 +21536,9 @@ index e69de29..7e89113 100644
 +			return false
 +		}
 +	case "file_citation":
++		if !forbidKeys("url", "title", "start_index", "end_index", "container_id") {
++			return false
++		}
 +		if !checkReqStr("file_id") || !checkReqStr("filename") {
 +			return false
 +		}
@@ -21528,6 +21548,9 @@ index e69de29..7e89113 100644
 +			return false
 +		}
 +	case "container_file_citation":
++		if !forbidKeys("url", "title", "index") {
++			return false
++		}
 +		if !checkReqStr("container_id") || !checkReqStr("file_id") || !checkReqStr("filename") {
 +			return false
 +		}
@@ -21537,6 +21560,9 @@ index e69de29..7e89113 100644
 +			return false
 +		}
 +	case "file_path":
++		if !forbidKeys("url", "title", "start_index", "end_index", "filename", "container_id") {
++			return false
++		}
 +		if !checkReqStr("file_id") {
 +			return false
 +		}
@@ -21735,8 +21761,22 @@ index e69de29..7e89113 100644
 +	if !hasAT || !okAT || actionType == "" || strings.TrimSpace(actionType) != actionType || len(actionType) > maxStrictIdentityBytes {
 +		return false
 +	}
++	// Sol R252 P2: Reject cross-branch protocol fields (e.g. sources/query/queries on open_page
++	// or find/find_in_page, or url/pattern on search) so unvalidated fields can never be smuggled
++	// into a sealed action payload.
++	forbidActionKeys := func(keys ...string) bool {
++		for _, k := range keys {
++			if _, exists := actionFields[k]; exists {
++				return false
++			}
++		}
++		return true
++	}
 +	switch actionType {
 +	case "search":
++		if !forbidActionKeys("url", "pattern") {
++			return false
++		}
 +		// Astra R250 P2: In Responses ActionSearch, query, queries, and sources are all optional;
 +		// validate each field when present and non-null, without requiring query/queries to appear.
 +		if rawQ, exists := actionFields["query"]; exists && hasResponseError(rawQ) {
@@ -21789,12 +21829,18 @@ index e69de29..7e89113 100644
 +		}
 +		return true
 +	case "open_page":
++		if !forbidActionKeys("query", "queries", "sources", "pattern") {
++			return false
++		}
 +		u, hasU, okU := exactOptionalNullableString(actionFields, "url")
 +		if !okU {
 +			return false
 +		}
 +		return !hasU || isValidWebSearchHTTPURL(u)
 +	case "find", "find_in_page":
++		if !forbidActionKeys("query", "queries", "sources") {
++			return false
++		}
 +		u, hasU, okU := exactOptionalStringPresent(actionFields, "url")
 +		pat, hasP, okP := exactOptionalStringPresent(actionFields, "pattern")
 +		return okU && hasU && isValidWebSearchHTTPURL(u) && okP && hasP && strings.TrimSpace(pat) != ""
@@ -21877,7 +21923,7 @@ index e69de29..7e89113 100644
 +	}
 +	hasItemError := false
 +	if rawErr, exists := fields["error"]; exists && hasResponseError(rawErr) {
-+		errFields, err := decodeExactJSONObject(rawErr, nil)
++		errFields, err := decodeExactJSONObject(rawErr, sseErrorSchemaKeys)
 +		if err != nil || len(errFields) == 0 {
 +			return toolItemMeta{}, toolPayloadField{}, toolPayloadField{}, toolPayloadField{}, false
 +		}
@@ -22284,7 +22330,7 @@ index e69de29..7e89113 100644
 +	if evType == "error" {
 +		hasValidErrObj := false
 +		if rawErr, present := evFields["error"]; present && hasResponseError(rawErr) {
-+			errObj, errDecode := decodeExactJSONObject(rawErr, nil)
++			errObj, errDecode := decodeExactJSONObject(rawErr, sseErrorSchemaKeys)
 +			if errDecode != nil || len(errObj) == 0 {
 +				c.taintStreamAnomaly()
 +				return out, false
@@ -22308,7 +22354,7 @@ index e69de29..7e89113 100644
 +		// On other explicit response-level failure events, any present non-null error/message
 +		// field must still obey its JSON type rather than smuggling booleans, arrays, or blanks.
 +		if rawErr, present := evFields["error"]; present && hasResponseError(rawErr) {
-+			errObj, errDecode := decodeExactJSONObject(rawErr, nil)
++			errObj, errDecode := decodeExactJSONObject(rawErr, sseErrorSchemaKeys)
 +			if errDecode != nil || len(errObj) == 0 {
 +				c.taintStreamAnomaly()
 +				return out, false
@@ -22372,7 +22418,7 @@ index e69de29..7e89113 100644
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
-+			errObj, errDecode := decodeExactJSONObject(respErr, nil)
++			errObj, errDecode := decodeExactJSONObject(respErr, sseErrorSchemaKeys)
 +			if errDecode != nil || len(errObj) == 0 {
 +				c.taintStreamAnomaly()
 +				return out, false
@@ -22383,7 +22429,9 @@ index e69de29..7e89113 100644
 +				c.taintStreamAnomaly()
 +				return out, false
 +			}
-+			incObj, incDecode := decodeExactJSONObject(respFields["incomplete_details"], nil)
++			// Astra R252 P2: Enforce protocol schema key casing on incomplete_details so "Reason"
++			// or conflicting "reason"+"Reason" aliases taint the launch instead of bypassing validation.
++			incObj, incDecode := decodeExactJSONObject(respFields["incomplete_details"], sseIncompleteDetailsSchemaKeys)
 +			if incDecode != nil || len(incObj) == 0 {
 +				c.taintStreamAnomaly()
 +				return out, false
@@ -36312,27 +36360,30 @@ index e69de29..7e89113 100644
 +			}
 +			fi, lerr := lstatTopLevel(rootHandle, name)
 +			if lerr != nil {
-+				if isConfirmedPathInvalidErr(lerr) {
++				if errors.Is(lerr, os.ErrNotExist) {
 +					continue
 +				}
 +				return false, ErrUnavailable
 +			}
 +			if !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
-+				continue
++				return false, ErrUnavailable
 +			}
 +			subRoot, oerr := rootHandle.OpenRoot(name)
 +			if oerr != nil {
-+				if isConfirmedPathInvalidErr(oerr) {
++				if errors.Is(oerr, os.ErrNotExist) {
 +					continue
 +				}
 +				return false, ErrUnavailable
 +			}
 +			marker, okMarker, transMarker := readVerifiedProducerMarkerFullInSubdirStatus(subRoot, name)
 +			_ = subRoot.Close()
-+			if transMarker {
++			// Astra R252 P1: Fail closed whenever an existing review-* directory lacks a verifiable
++			// producer.json marker (matching ValidateConfiguredRoot) so runtime never mints a new
++			// .staging-key without proving every existing review-* entry carries no owner_tag.
++			if transMarker || !okMarker {
 +				return false, ErrUnavailable
 +			}
-+			if okMarker && marker.OwnerTag != "" {
++			if marker.OwnerTag != "" {
 +				return true, nil
 +			}
 +		}
@@ -43852,10 +43903,10 @@ index e69de29..7e89113 100644
 +	_ = syncPinnedDir(subRoot, job.directory)
 +}
 diff --git a/sdk/preflightreceipt/receipt_test.go b/sdk/preflightreceipt/receipt_test.go
-index e69de29..e1b231d 100644
+index e69de29..bbb1c37 100644
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,35936 @@
+@@ -0,0 +1,35960 @@
 +package preflightreceipt
 +
 +import (
@@ -54740,6 +54791,19 @@ index e69de29..e1b231d 100644
 +	if err := os.MkdirAll(root, 0700); err != nil {
 +		t.Fatal(err)
 +	}
++	// Initialize .staging + .staging-key on the clean root before placing a foreign regular file
++	// at launch1 (unkeyed cold-init properly fails closed if an invalid review-* entry already exists).
++	if leaseInit, lerr := acquirePrivateRootLease(root); lerr != nil {
++		t.Fatal(lerr)
++	} else {
++		stInit, serr := ensureStagingDir(leaseInit.dir, root)
++		if serr != nil {
++			leaseInit.Close()
++			t.Fatal(serr)
++		}
++		stInit.Close()
++		leaseInit.Close()
++	}
 +	launch1 := "review-f7070707-2222-4333-8444-555555555501"
 +	foreignPath := filepath.Join(root, launch1)
 +	if err := os.WriteFile(foreignPath, []byte("not-a-directory"), 0600); err != nil {
@@ -61400,14 +61464,20 @@ index e69de29..e1b231d 100644
 +		{"search_case_alias_query", `{"type":"search","query":"safe","Query":"evil"}`},
 +		{"search_wrong_case_query_only", `{"type":"search","Query":"evil"}`},
 +		{"search_source_case_alias_url", `{"type":"search","sources":[{"type":"url","url":"https://platform.openai.com/docs","URL":"javascript:alert(1)"}]}`},
++		{"search_cross_branch_url", `{"type":"search","query":"chanlun","url":"https://platform.openai.com/docs"}`},
++		{"search_cross_branch_pattern", `{"type":"search","query":"chanlun","pattern":"foo"}`},
 +		{"open_page_empty_url", `{"type":"open_page","url":""}`},
 +		{"open_page_non_string_url", `{"type":"open_page","url":123}`},
 +		{"open_page_non_http_url", `{"type":"open_page","url":"javascript:alert(1)"}`},
 +		{"open_page_port_only_host", `{"type":"open_page","url":"https://:443/"}`},
++		{"open_page_with_sources", `{"type":"open_page","url":"https://platform.openai.com/docs","sources":[{"type":"unknown"}]}`},
++		{"open_page_with_query", `{"type":"open_page","url":"https://platform.openai.com/docs","query":"chanlun"}`},
 +		{"find_missing_url", `{"type":"find","pattern":"foo"}`},
 +		{"find_missing_pattern", `{"type":"find","url":"https://example.com/a"}`},
++		{"find_with_sources", `{"type":"find","url":"https://example.com/a","pattern":"foo","sources":[{"type":"url","url":"javascript:alert(1)"}]}`},
 +		{"find_in_page_blank_pattern", `{"type":"find_in_page","url":"https://example.com/a","pattern":" "}`},
 +		{"find_in_page_port_only_host", `{"type":"find_in_page","url":"http://:80/docs","pattern":"foo"}`},
++		{"find_in_page_with_sources", `{"type":"find_in_page","url":"https://example.com/a","pattern":"foo","sources":"bad"}`},
 +	}
 +	for i, tc := range badActions {
 +		l1 := fmt.Sprintf("review-e5010101-2222-4333-8444-555555551%03d", i+1)
@@ -65131,6 +65201,9 @@ index e69de29..e1b231d 100644
 +			{"reason_null", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rnull","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":null}}}`, SealRejected},
 +			{"reason_empty", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_remp","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":""}}}`, SealRejected},
 +			{"reason_blank", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rblk","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"   "}}}`, SealRejected},
++			{"reason_wrong_case", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rwc","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"Reason":"max_output_tokens"}}}`, SealRejected},
++			{"reason_case_conflict", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_rcc","model":"gpt-6.2-sol","status":"incomplete","incomplete_details":{"reason":"max_output_tokens","Reason":"content_filter"}}}`, SealRejected},
++			{"error_case_conflict", "response.failed", `{"type":"response.failed","response":{"id":"r_ecc","model":"gpt-6.2-sol","status":"failed","error":{"message":"cut","Message":"dup"}}}`, SealRejected},
 +			{"incomplete_output_msg_searching", "response.incomplete", `{"type":"response.incomplete","response":{"id":"r_ims","model":"gpt-6.2-sol","status":"incomplete","output":[{"id":"msg_1","type":"message","role":"assistant","status":"searching","content":[]}]}}`, SealRejected},
 +			{"failed_output_empty_type", "response.failed", `{"type":"response.failed","response":{"id":"r_fet","model":"gpt-6.2-sol","status":"failed","output":[{"id":"x1","status":"failed"}]}}`, SealRejected},
 +			{"cancelled_output_fc_calling", "response.cancelled", `{"type":"response.cancelled","response":{"id":"r_cfc","model":"gpt-6.2-sol","status":"cancelled","output":[{"id":"fc_1","type":"function_call","status":"calling"}]}}`, SealRejected},
@@ -68415,6 +68488,8 @@ index e69de29..e1b231d 100644
 +				{"ee", "通过", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":-1}`, SealRejected},
 +				{"ef", "通过", `{"type":"file_path","file_id":"f1","index":-1}`, SealRejected},
 +				{"f0", "通过", `{"type":"url_citation","url":"https://example.com","URL":"https://evil.example","title":"T","start_index":0,"end_index":2}`, SealRejected},
++				{"f1", "通过", `{"type":"file_citation","file_id":"f1","filename":"a.txt","index":1,"url":"https://evil.example"}`, SealRejected},
++				{"f2", "通过", `{"type":"url_citation","url":"https://example.com","title":"T","start_index":0,"end_index":2,"file_id":"f1"}`, SealRejected},
 +			} {
 +				stSpan, _ := runDone(
 +					t,
@@ -79990,10 +80065,10 @@ index 0000000..dec4209
 +}
 diff --git a/sdk/preflightreceipt/seal_hook_enabled_test.go b/sdk/preflightreceipt/seal_hook_enabled_test.go
 new file mode 100644
-index 0000000..2a95936
+index 0000000..8208d14
 --- /dev/null
 +++ b/sdk/preflightreceipt/seal_hook_enabled_test.go
-@@ -0,0 +1,6159 @@
+@@ -0,0 +1,6216 @@
 +//go:build preflight_test_roots
 +
 +package preflightreceipt
@@ -82234,13 +82309,8 @@ index 0000000..2a95936
 +			t.Fatal(err)
 +		}
 +		defer retireCachedRootLock(root)
-+		for i := 0; i < 141; i++ {
-+			name := fmt.Sprintf("review-e26002%02x-2222-4333-8444-55555555%04x", i, i)
-+			if err := os.Mkdir(filepath.Join(root, name), 0700); err != nil {
-+				t.Fatal(err)
-+			}
-+		}
-+		// Warm .staging so proactive near-cap scan tries to spend every remaining budget unit.
++		// Warm .staging + .staging-key before seeding 141 synthetic empty review-* dirs so
++		// proactive near-cap scan tries to spend every remaining budget unit.
 +		lease, err := acquirePrivateRootLease(root)
 +		if err != nil {
 +			t.Fatal(err)
@@ -82252,6 +82322,12 @@ index 0000000..2a95936
 +		}
 +		stRoot.Close()
 +		lease.Close()
++		for i := 0; i < 141; i++ {
++			name := fmt.Sprintf("review-e26002%02x-2222-4333-8444-55555555%04x", i, i)
++			if err := os.Mkdir(filepath.Join(root, name), 0700); err != nil {
++				t.Fatal(err)
++			}
++		}
 +
 +		ctx, cancel := context.WithTimeout(WithReviewAdmissionBudget(context.Background()), 5*time.Second)
 +		defer cancel()
@@ -86150,6 +86226,62 @@ index 0000000..2a95936
 +		}
 +		if stRec, digRec := SealReviewWithDigestContext(ctxA, mmRoot, mmLaunch, mmSess); stRec != SealOK || digRec != digOrig {
 +			t.Fatalf("repeat seal after restoring matching .staging-key = (%v, %q), want (SealOK, %q)", stRec, digRec, digOrig)
++		}
++	})
++
++	// 6b. Astra R252 P1: When .staging-key is absent and an existing review-* directory's
++	//     producer.json becomes corrupt or missing after startup validation, the first runtime
++	//     request MUST fail closed (ErrUnavailable) without creating .staging-key.
++	t.Run("r252-unkeyed-root-corrupt-or-missing-producer-marker-refuses-key-init", func(t *testing.T) {
++		for _, tc := range []struct {
++			name    string
++			corrupt bool
++		}{
++			{"corrupt-producer-json", true},
++			{"missing-producer-json", false},
++		} {
++			t.Run(tc.name, func(t *testing.T) {
++				uRoot := filepath.Join(t.TempDir(), "r252-"+tc.name)
++				if err := ensurePrivateRoot(uRoot); err != nil {
++					t.Fatal(err)
++				}
++				t.Cleanup(func() { ResetReviewStateForTest(uRoot) })
++				existLn := "review-e2720252-2222-4333-8444-555555550001"
++				existDir := filepath.Join(uRoot, existLn)
++				if err := os.Mkdir(existDir, 0o700); err != nil {
++					t.Fatal(err)
++				}
++				mRaw, err := marshalReservationMarker(existLn, time.Now().UnixNano())
++				if err != nil {
++					t.Fatal(err)
++				}
++				mPath := filepath.Join(existDir, "producer.json")
++				if err := os.WriteFile(mPath, mRaw, 0o600); err != nil {
++					t.Fatal(err)
++				}
++				if err := ValidateConfiguredRoot(uRoot); err != nil {
++					t.Fatalf("ValidateConfiguredRoot before %s = %v, want nil", tc.name, err)
++				}
++				if tc.corrupt {
++					if err := os.WriteFile(mPath, []byte("{corrupt"), 0o600); err != nil {
++						t.Fatal(err)
++					}
++				} else {
++					if err := os.Remove(mPath); err != nil {
++						t.Fatal(err)
++					}
++				}
++				resU, errU := ReserveReviewContext(ctxA, uRoot, "review-e2720252-2222-4333-8444-555555550002", 0)
++				if resU != nil || !errors.Is(errU, ErrUnavailable) {
++					if resU != nil {
++						resU.Release()
++					}
++					t.Fatalf("ReserveReviewContext after %s = (%v, %v), want (nil, ErrUnavailable)", tc.name, resU, errU)
++				}
++				if _, statErr := os.Lstat(filepath.Join(uRoot, ".staging-key")); !errors.Is(statErr, os.ErrNotExist) {
++					t.Fatalf("ReserveReviewContext after %s unexpectedly created .staging-key: statErr=%v", tc.name, statErr)
++				}
++			})
 +		}
 +	})
 +}
