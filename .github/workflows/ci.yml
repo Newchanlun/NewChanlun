@@ -74,7 +74,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
           # p2m 跳过集；同 PR 复用的输入指纹也排除同一组路径。
-          SKIP_RE: '^(\.sandcastle/.+|package\.json|package-lock\.json|tsconfig\.sandcastle\.json|\.github/devskim-reviewed-1488\.json|\.github/devskim-baseline\.json|\.github/devskim/.+|\.github/workflows/devskim\.yml|scripts/devskim_[a-z_]+\.(sh|py))$'
+          SKIP_RE: '^(\.sandcastle/.+|formal_math/.+|package\.json|package-lock\.json|tsconfig\.sandcastle\.json|\.github/devskim-reviewed-1488\.json|\.github/devskim-baseline\.json|\.github/devskim/.+|\.github/workflows/devskim\.yml|scripts/devskim_[a-z_]+\.(sh|py))$'
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ]; then
@@ -1460,6 +1460,15 @@ jobs:
             done
           fi
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache formal Lake build (#1875)
+        uses: actions/cache@v4
+        with:
+          path: formal/.lake/build
+          key: formal-lake-v1-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json', 'formal/**/*.lean') }}
+          restore-keys: |
+            formal-lake-v1-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-
+            formal-lake-v1-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain') }}-
 
       - name: Build formal (lake build)
         # formal/lean-toolchain 固定 leanprover/lean4:v4.31.0，elan 首次调用自动装该工具链
