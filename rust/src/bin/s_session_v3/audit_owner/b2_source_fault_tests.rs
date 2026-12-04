@@ -462,46 +462,64 @@ fn b2_source_fault_hook(
     construction_set::take_owner_source_reuses();
     Ok(changed)
 }
+fn b2_verified_envelopes(unsettled: bool) -> &'static [Value; 4] {
+    use super::super::prepared::tests::Fixture;
+    static DEFAULT_ENVELOPES: std::sync::OnceLock<[Value; 4]> = std::sync::OnceLock::new();
+    static UNSETTLED_ENVELOPES: std::sync::OnceLock<[Value; 4]> = std::sync::OnceLock::new();
+    let slot = if unsettled {
+        &UNSETTLED_ENVELOPES
+    } else {
+        &DEFAULT_ENVELOPES
+    };
+    slot.get_or_init(|| {
+        let mut ordinary = Fixture::new();
+        let rows = if unsettled {
+            [
+                ("a", 0, 6, 12, 3, 7, 1),
+                ("b", 10, 6, 12, 3, 7, 1),
+                ("c", 20, 6, 12, 3, 7, 1),
+                ("d", 30, 6, 12, 3, 7, 1),
+            ]
+        } else {
+            [
+                ("a", 0, 6, 12, 3, 7, 1),
+                ("b", 10, 8, 16, 6, 12, 1),
+                ("c", 20, 8, 13, 4, 7, 1),
+                ("b", 10, 8, 17, 6, 12, 2),
+            ]
+        };
+        std::array::from_fn(|offset| {
+            let (id, coord, open, high, low, close, revision) = rows[offset];
+            let n = offset as i64 + 1;
+            let (envelope, plain_token) =
+                ordinary.accept_begin(n, (id, coord, open, high, low, close), revision);
+            // 先证明本轮无变异控制流可正常落库。
+            ordinary.publish(&envelope, &plain_token).unwrap();
+            envelope
+        })
+    })
+}
 fn b2_run_source_fault(fault: B2SourceFault) {
     use super::super::prepared::tests::{runtime_root_tables, Fixture};
+    let envelopes = b2_verified_envelopes(matches!(fault, B2SourceFault::UnsettledOtherGroup));
     let target = Fixture::new();
-    let mut ordinary = Fixture::new();
     let owner = AuditConnection::open(&target.db_path()).unwrap();
     let mut runtime = prepared::Runtime::with_mode(s_allocation::Mode::CapturedNative);
     let mut c = context();
     let _guard = B2FaultGuard::enter(fault);
-    let rows = if matches!(fault, B2SourceFault::UnsettledOtherGroup) {
-        [
-            ("a", 0, 6, 12, 3, 7, 1),
-            ("b", 10, 6, 12, 3, 7, 1),
-            ("c", 20, 6, 12, 3, 7, 1),
-            ("d", 30, 6, 12, 3, 7, 1),
-        ]
-    } else {
-        [
-            ("a", 0, 6, 12, 3, 7, 1),
-            ("b", 10, 8, 16, 6, 12, 1),
-            ("c", 20, 8, 13, 4, 7, 1),
-            ("b", 10, 8, 17, 6, 12, 2),
-        ]
-    };
-    for (offset, (id, coord, open, high, low, close, revision)) in rows.into_iter().enumerate() {
+    for (offset, envelope) in envelopes.iter().enumerate() {
         let n = offset as i64 + 1;
-        let (envelope, plain_token) =
-            ordinary.accept_begin(n, (id, coord, open, high, low, close), revision);
-        // 先证明本轮无变异控制流可正常落库。
-        ordinary.publish(&envelope, &plain_token).unwrap();
-        let token = b2_accept_begin(&owner, &envelope, &mut c);
+        let token = b2_accept_begin(&owner, envelope, &mut c);
         if n < 4 {
             let (_, ended) = owner
-                .publish(&mut runtime, &token, &envelope, &mut c)
+                .publish(&mut runtime, &token, envelope, &mut c)
                 .unwrap();
             owner.continue_with(ended).unwrap();
             continue;
         }
         let before = runtime_root_tables(&target.conn, true);
         runtime.set_before_native_source_for_test(Some(b2_source_fault_hook));
-        let error = match owner.publish(&mut runtime, &token, &envelope, &mut c) {
+        let error = match owner.publish(&mut runtime, &token, envelope, &mut c) {
             Err(error) => error,
             Ok(_) => panic!("{fault:?}: 真实来源坏件意外成功"),
         };
@@ -553,37 +571,53 @@ fn b2_run_source_fault(fault: B2SourceFault) {
         );
     }
 }
+fn b2_run_source_faults(faults: &[B2SourceFault]) {
+    // 先初始化共享无变异控制流，再按最多 4 路有界并发跑独立坏件。
+    let _ = b2_verified_envelopes(false);
+    let workers = faults.len().min(4);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|worker| {
+                std::thread::Builder::new()
+                    .stack_size(8 * 1024 * 1024)
+                    .spawn_scoped(scope, move || {
+                        for &fault in faults.iter().skip(worker).step_by(workers) {
+                            b2_run_source_fault(fault);
+                        }
+                    })
+                    .unwrap()
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+    });
+}
 #[test]
 fn b2_native_source_phase_errors_precede_later_bad_material() {
-    for fault in [
+    b2_run_source_faults(&[
         B2SourceFault::ObjectBeforeMissingWitness,
         B2SourceFault::ShapeBeforeBadObservations,
         B2SourceFault::StepBeforeBadRequests,
         B2SourceFault::PartitionBeforeBadWitness,
-    ] {
-        b2_run_source_fault(fault);
-    }
+    ]);
 }
 #[test]
 fn b2_native_source_global_dependencies_match_full_oracle_and_rollback() {
-    for fault in [
+    b2_run_source_faults(&[
         B2SourceFault::MissingStepRequest,
         B2SourceFault::DuplicateStepRequest,
         B2SourceFault::PendingPrefix,
         B2SourceFault::MissingWitnessSlot,
         B2SourceFault::ObservationKind,
-    ] {
-        b2_run_source_fault(fault);
-    }
+    ]);
 }
 #[test]
 fn b2_native_source_future_duplicates_preserve_earlier_actual_fault() {
-    for fault in [
+    b2_run_source_faults(&[
         B2SourceFault::DeferredGroupBeforeBadIdentity,
         B2SourceFault::WitnessRawBeforeLaterSlot,
-    ] {
-        b2_run_source_fault(fault);
-    }
+    ]);
 }
 #[test]
 fn b2_native_source_unsettled_rechecks_added_nonzero_group_before_partition() {

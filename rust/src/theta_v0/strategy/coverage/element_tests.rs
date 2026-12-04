@@ -479,3 +479,65 @@ fn element_id_deterministic_full_vs_incremental() {
 }
 
 // ── §9 环7 π_Θ：J_x + 𝒦_Θ + LexArgmin + Schedule_Θ → 唯一订单 ──────────────
+
+#[test]
+fn carrier_forest_fast_path_and_fallbacks_match_reference() {
+    // 1. Standard multi-level nested + orphan towers (fast path).
+    for tower in [two_parent_tower(), orphan_subtree_tower()] {
+        assert_eq!(
+            extract_carrier_forest(&tower),
+            extract_carrier_forest_fallback(&tower)
+        );
+    }
+
+    // 2. Non-empty L0 + L1 sharing Rc<Vec<LeveledMove>> sub_moves (fast path dedup skip).
+    let s0 = LeveledMove::from_unit(&unit(0, 4, Direction::Up, 0, 10), eid(0, 0));
+    let s1 = LeveledMove::from_unit(&unit(4, 8, Direction::Down, 3, 12), eid(0, 1));
+    let s2 = LeveledMove::from_unit(&unit(8, 12, Direction::Up, 5, 15), eid(0, 2));
+    let l1 = LeveledMove::compose(
+        &[s0.clone(), s1.clone(), s2.clone()],
+        &[ctr(0, 12)],
+        1,
+        eid(1, 0),
+    );
+    let shared_tower = rc_tower(vec![
+        vec![s0.clone(), s1.clone(), s2.clone()],
+        vec![l1.clone()],
+    ]);
+    assert_eq!(
+        extract_carrier_forest(&shared_tower),
+        extract_carrier_forest_fallback(&shared_tower)
+    );
+
+    // 3. Out-of-order root-before-child upgrade (fallback path).
+    let inverted_tower = rc_tower(vec![
+        vec![l1.clone()],
+        vec![s0.clone(), s1.clone(), s2.clone()],
+    ]);
+    assert_eq!(
+        extract_carrier_forest(&inverted_tower),
+        extract_carrier_forest_fallback(&inverted_tower)
+    );
+
+    // 4. Duplicate id with distinct sub_moves Rc allocation (fallback path).
+    let s3 = LeveledMove::from_unit(&unit(12, 16, Direction::Down, 4, 14), eid(0, 3));
+    let l1_dup_id_diff_subs = LeveledMove::compose(
+        &[s0.clone(), s1.clone(), s3.clone()],
+        &[ctr(0, 16)],
+        1,
+        eid(1, 0),
+    );
+    let diff_rc_tower = rc_tower(vec![vec![l1_dup_id_diff_subs], vec![l1.clone()]]);
+    assert_eq!(
+        extract_carrier_forest(&diff_rc_tower),
+        extract_carrier_forest_fallback(&diff_rc_tower)
+    );
+
+    // 5. Out-of-range level / ordinal exceeding fast scratch bounds (fallback path).
+    let high_id = LeveledMove::from_unit(&unit(0, 4, Direction::Up, 0, 10), eid(20, 300_000));
+    let high_tower = rc_tower(vec![vec![high_id]]);
+    assert_eq!(
+        extract_carrier_forest(&high_tower),
+        extract_carrier_forest_fallback(&high_tower)
+    );
+}

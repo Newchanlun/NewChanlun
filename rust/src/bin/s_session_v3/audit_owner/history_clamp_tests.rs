@@ -161,11 +161,42 @@ fn h1_compare_complete_history(owner: &AuditConnection) {
     let complete = owner.complete.borrow();
     let online = complete.as_ref().unwrap().audited.h1_canonical();
     // 全量原件oracle只在测试中调用；保留全部Native语义事实，不降成fingerprint。
-    let cold = state::audit_native_current(active.tx()).unwrap();
-    let expected = cold.h1_canonical();
-    let folded = state::HistoricalCertificate::cold(active.tx(), None, None, None).unwrap();
-    assert_eq!(folded.historical().h1_canonical(), expected);
-    drop(folded);
+    let db_path = owner.connection.path().map(str::to_owned);
+    let (expected, folded_canonical) = if let Some(path) = db_path.filter(|p| !p.is_empty()) {
+        std::thread::scope(|scope| {
+            let folded_handle = std::thread::Builder::new()
+                .stack_size(8 * 1024 * 1024)
+                .spawn_scoped(scope, move || {
+                    let conn = rusqlite::Connection::open_with_flags(
+                        &path,
+                        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+                            | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+                    )
+                    .unwrap();
+                    let tx = conn.unchecked_transaction().unwrap();
+                    let folded = state::HistoricalCertificate::cold(&tx, None, None, None).unwrap();
+                    let out = folded.historical().h1_canonical();
+                    drop(folded);
+                    tx.rollback().unwrap();
+                    out
+                })
+                .unwrap();
+            let cold = state::audit_native_current(active.tx()).unwrap();
+            let expected = cold.h1_canonical();
+            drop(cold);
+            let folded_canonical = folded_handle.join().unwrap();
+            (expected, folded_canonical)
+        })
+    } else {
+        let cold = state::audit_native_current(active.tx()).unwrap();
+        let expected = cold.h1_canonical();
+        let folded = state::HistoricalCertificate::cold(active.tx(), None, None, None).unwrap();
+        let folded_canonical = folded.historical().h1_canonical();
+        drop(folded);
+        drop(cold);
+        (expected, folded_canonical)
+    };
+    assert_eq!(folded_canonical, expected);
     if online != expected {
         let first = online
             .bytes()
@@ -182,7 +213,6 @@ fn h1_compare_complete_history(owner: &AuditConnection) {
             )
         );
     }
-    drop(cold);
     drop(complete);
     active.read_end().unwrap();
 }
@@ -374,58 +404,78 @@ fn h1_certified_online_consumes_source_receipt_and_matches_cold() {
     use super::super::history::tests::LAYOUT_MULTICUT_INPUTS;
     use super::super::prepared::tests::{runtime_root_tables, Fixture};
     let bounded_rule = format!("{}+bounded-layout/1", crate::V3_RULE_REVISION);
-    for rule in [crate::V3_RULE_REVISION, bounded_rule.as_str()] {
-        let mut f = Fixture::with_rule(rule);
-        let mut ordinary = Fixture::with_rule(rule);
-        let (n, row, revision) = LAYOUT_MULTICUT_INPUTS[0];
-        let (envelope, token) = f.accept_begin(n, row, revision);
-        f.publish(&envelope, &token).unwrap();
-        let (envelope, token) = ordinary.accept_begin(n, row, revision);
-        ordinary.publish(&envelope, &token).unwrap();
-        super::super::with_test_writer_rule(Some(rule), || {
-            let mut c = context();
-            let (owner, events, _) = state::traced(false, || h1_certified_owner(&f, &mut c));
-            assert!(events
-                .iter()
-                .any(|e| e["phase"] == "h1_certified_cut" && e["generation"] == 1));
-            h1_compare_complete_history(&owner);
-            let mut runtime = prepared::Runtime::with_mode(s_allocation::Mode::CapturedNative);
-            construction_set::with_source_context_negatives_for_test(|| {
-                for (n, row, revision) in LAYOUT_MULTICUT_INPUTS.into_iter().skip(1) {
-                    let (envelope, plain_token) = ordinary.accept_begin(n, row, revision);
-                    let (token, accept_events, _) =
-                        state::traced(false, || b2_accept_begin(&owner, &envelope, &mut c));
-                    h1_assert_raw_suffix_reads(&accept_events, true);
-                    h1_compare_complete_history(&owner);
-                    source_audit::reset_source_call_stats();
-                    let (result, events, _) = state::traced(false, || {
-                        owner.publish(&mut runtime, &token, &envelope, &mut c)
-                    });
-                    let (receipt, ended) = result.unwrap();
-                    h1_assert_raw_suffix_reads(&events, false);
-                    assert_eq!(receipt.generation, n);
-                    assert_eq!(
-                        source_audit::source_call_stats(),
-                        source_audit::SourceCallStats::default(),
-                        "认证在线不得完整来源重审"
-                    );
-                    assert!(events
-                        .iter()
-                        .any(|e| e["phase"] == "h1_certified_cut" && e["generation"] == n));
-                    owner.continue_with(ended).unwrap();
-                    h1_compare_complete_history(&owner);
-                    let expected = ordinary.publish(&envelope, &plain_token).unwrap();
-                    assert_eq!(receipt.snapshot, expected.snapshot);
-                    assert_eq!(receipt.delta, expected.delta);
-                    assert_eq!(
-                        runtime_root_tables(&f.conn, true),
-                        runtime_root_tables(&ordinary.conn, true)
-                    );
-                    assert!(!owner.retired.get());
-                }
-            });
-        });
-    }
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = [crate::V3_RULE_REVISION, bounded_rule.as_str()]
+            .into_iter()
+            .map(|rule| {
+                std::thread::Builder::new()
+                    .stack_size(8 * 1024 * 1024)
+                    .spawn_scoped(scope, move || {
+                        let mut f = Fixture::with_rule(rule);
+                        let mut ordinary = Fixture::with_rule(rule);
+                        let (n, row, revision) = LAYOUT_MULTICUT_INPUTS[0];
+                        let (envelope, token) = f.accept_begin(n, row, revision);
+                        f.publish(&envelope, &token).unwrap();
+                        let (envelope, token) = ordinary.accept_begin(n, row, revision);
+                        ordinary.publish(&envelope, &token).unwrap();
+                        super::super::with_test_writer_rule(Some(rule), || {
+                            let mut c = context();
+                            let (owner, events, _) =
+                                state::traced(false, || h1_certified_owner(&f, &mut c));
+                            assert!(events
+                                .iter()
+                                .any(|e| e["phase"] == "h1_certified_cut" && e["generation"] == 1));
+                            h1_compare_complete_history(&owner);
+                            let mut runtime =
+                                prepared::Runtime::with_mode(s_allocation::Mode::CapturedNative);
+                            construction_set::with_source_context_negatives_for_test(|| {
+                                for (n, row, revision) in LAYOUT_MULTICUT_INPUTS.into_iter().skip(1)
+                                {
+                                    let (envelope, plain_token) =
+                                        ordinary.accept_begin(n, row, revision);
+                                    let (token, accept_events, _) = state::traced(false, || {
+                                        b2_accept_begin(&owner, &envelope, &mut c)
+                                    });
+                                    h1_assert_raw_suffix_reads(&accept_events, true);
+                                    h1_compare_complete_history(&owner);
+                                    source_audit::reset_source_call_stats();
+                                    let (result, events, _) = state::traced(false, || {
+                                        owner.publish(&mut runtime, &token, &envelope, &mut c)
+                                    });
+                                    let (receipt, ended) = result.unwrap();
+                                    h1_assert_raw_suffix_reads(&events, false);
+                                    assert_eq!(receipt.generation, n);
+                                    assert_eq!(
+                                        source_audit::source_call_stats(),
+                                        source_audit::SourceCallStats::default(),
+                                        "认证在线不得完整来源重审"
+                                    );
+                                    assert!(events
+                                        .iter()
+                                        .any(|e| e["phase"] == "h1_certified_cut"
+                                            && e["generation"] == n));
+                                    owner.continue_with(ended).unwrap();
+                                    h1_compare_complete_history(&owner);
+                                    let expected =
+                                        ordinary.publish(&envelope, &plain_token).unwrap();
+                                    assert_eq!(receipt.snapshot, expected.snapshot);
+                                    assert_eq!(receipt.delta, expected.delta);
+                                    assert_eq!(
+                                        runtime_root_tables(&f.conn, true),
+                                        runtime_root_tables(&ordinary.conn, true)
+                                    );
+                                    assert!(!owner.retired.get());
+                                }
+                            });
+                        });
+                    })
+                    .unwrap()
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+    });
 }
 
 #[test]

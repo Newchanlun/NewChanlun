@@ -97,12 +97,24 @@ pub const UPGRADE_TOTAL_SEGMENTS: usize = 9;
 ///
 /// ## 认识论等级（formalization-validity-domain 231号）
 /// **L0**（纯结构身份）：ID 构造是确定性序号注入，不依赖经验数据。跨 bar 稳定是定义性（同前缀同 ID）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ElementId {
     /// 级别 ℓ（L0=0，逐级递增）。
     pub level: u32,
     /// 该级 compose 输出序号（同级别单调递增，全量/增量一致）。
     pub ordinal: u64,
+}
+
+impl std::hash::Hash for ElementId {
+    #[inline]
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        if self.level <= u16::MAX as u32 && self.ordinal <= (u64::MAX >> 16) {
+            state.write_u64(((self.level as u64) << 48) | self.ordinal);
+        } else {
+            state.write_u32(self.level);
+            state.write_u64(self.ordinal);
+        }
+    }
 }
 
 /// 携坐标的递归走势（坐标层包装：`RMove` 结构 + 原始 K 序坐标 + 携坐标的次级别走势侧车）。
@@ -186,6 +198,9 @@ impl LeveledMove {
     ///
     /// `id`：确定性元素身份（codex Q4）。L0 线段 ordinal = 段在 L0 序列中的索引（调用方 enumerate 注入）。
     pub fn from_unit(u: &UnitRange, id: ElementId) -> LeveledMove {
+        thread_local! {
+            static EMPTY_SUB_MOVES: Rc<Vec<LeveledMove>> = Rc::new(Vec::new());
+        }
         LeveledMove {
             rmove: RMove::Segment {
                 direction: u.direction,
@@ -194,7 +209,7 @@ impl LeveledMove {
             },
             start_index: u.start_index,
             end_index: u.end_index,
-            sub_moves: Rc::new(Vec::new()),
+            sub_moves: EMPTY_SUB_MOVES.with(Rc::clone),
             id,
         }
     }
@@ -741,28 +756,61 @@ fn debug_assert_blocks_pair(moves_len: usize, blocks: &[MoveBlock]) {
 /// - Consolidation 块 / i==0（无入边关系）⟹ 非方向性 ⟹ **endpoint 比较降级 fallback**
 ///   （[`LeveledMove::fold_direction`] 外缘占位，标注：此路径的方向不携带走势类型语义，仅结构占位
 ///   ——盘整离开腿的方向消解归小转大/区间套语境，econ 层 XZD/Nest 通道）。
+fn rmove_lo_hi(rmove: &RMove) -> (Tick, Tick) {
+    match rmove {
+        RMove::Segment { lo, hi, .. } => (*lo, *hi),
+        RMove::Compose { subs, .. } => {
+            let Some((first, rest)) = subs.split_first() else {
+                return (0, 0);
+            };
+            let (mut lo, mut hi) = rmove_lo_hi(first);
+            for sub in rest {
+                let (slo, shi) = rmove_lo_hi(sub);
+                if slo < lo {
+                    lo = slo;
+                }
+                if shi > hi {
+                    hi = shi;
+                }
+            }
+            (lo, hi)
+        }
+    }
+}
+
 pub fn project_to_units(moves: &[LeveledMove], blocks: &[MoveBlock]) -> Vec<UnitRange> {
     debug_assert_blocks_pair(moves.len(), blocks);
-    moves
-        .iter()
-        .enumerate()
-        .map(|(idx, m)| {
-            let prev = if idx == 0 {
-                None
-            } else {
-                Some(&moves[idx - 1])
-            };
-            // 全量投影是 mod.rs:1400 debug_assert 神谕的一侧——保留递归 `rmove.lo()/hi()`（非热路径，
-            // 每 bar 仅 test 编译调一次），作 envelope() O(1) 增量投影的独立 bit-exact 对照面。
-            UnitRange {
-                start_index: m.start_index,
-                end_index: m.end_index,
-                direction: center_own_dir_at(blocks, idx).unwrap_or_else(|| m.fold_direction(prev)),
-                lo: m.rmove.lo(),
-                hi: m.rmove.hi(),
+    let mut out = Vec::with_capacity(moves.len());
+    let mut bi = 0usize;
+    for (idx, m) in moves.iter().enumerate() {
+        let prev = if idx == 0 {
+            None
+        } else {
+            Some(&moves[idx - 1])
+        };
+        let own_dir = if idx == 0 {
+            None
+        } else {
+            while bi < blocks.len() && blocks[bi].end_center < idx {
+                bi += 1;
             }
-        })
-        .collect()
+            blocks
+                .get(bi)
+                .filter(|b| b.start_center < idx)
+                .and_then(|b| b.dir)
+        };
+        // 全量投影是 mod.rs:1400 debug_assert 神谕的一侧——保留独立递归遍历 `rmove`
+        // （不读取 envelope()），单趟同时求 lo/hi，作 envelope() O(1) 增量投影的独立对照面。
+        let (lo, hi) = rmove_lo_hi(&m.rmove);
+        out.push(UnitRange {
+            start_index: m.start_index,
+            end_index: m.end_index,
+            direction: own_dir.unwrap_or_else(|| m.fold_direction(prev)),
+            lo,
+            hi,
+        });
+    }
+    out
 }
 
 /// ★O(n²) 真修（#106）：增量投影——`moves` 前缀不变仅尾部 append（§16）时，复用 `cache` 前缀，

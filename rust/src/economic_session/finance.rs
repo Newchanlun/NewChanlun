@@ -907,20 +907,12 @@ fn verify_proof(config: &Config, p: &Value, domain: &str) -> Result<(), String> 
     let other = domain_config(config, domain)?;
     let r = &p["receipt"];
     let seq = positive(required(&r["cut"], "commit_seq")?, "proof seq")?;
+    let prev_root = required(p, "previous_root")?;
+    let commit_ns = required(p, "commit_ns")?;
+    let seq_root = root(&other, seq, prev_root, commit_ns, &p["image"]);
     if p["domain_id"] != domain
         || r["domain_id"] != domain
-        || r["cut"]
-            != cut(
-                &other,
-                seq,
-                &root(
-                    &other,
-                    seq,
-                    required(p, "previous_root")?,
-                    required(p, "commit_ns")?,
-                    &p["image"],
-                ),
-            )
+        || r["cut"] != cut(&other, seq, &seq_root)
     {
         return Err("IdentityConflict：原回执不属于固定 owner/实际提交根".into());
     }
@@ -928,20 +920,18 @@ fn verify_proof(config: &Config, p: &Value, domain: &str) -> Result<(), String> 
         required(&p["current_cut"], "commit_seq")?,
         "current proof seq",
     )?;
-    if cs < seq
-        || p["current_cut"]
-            != cut(
-                &other,
-                cs,
-                &root(
-                    &other,
-                    cs,
-                    required(p, "current_previous_root")?,
-                    required(p, "current_commit_ns")?,
-                    &p["current_image"],
-                ),
-            )
+    let cur_prev = required(p, "current_previous_root")?;
+    let cur_ns = required(p, "current_commit_ns")?;
+    let current_root = if cs == seq
+        && cur_prev == prev_root
+        && cur_ns == commit_ns
+        && p["current_image"] == p["image"]
     {
+        seq_root
+    } else {
+        root(&other, cs, cur_prev, cur_ns, &p["current_image"])
+    };
+    if cs < seq || p["current_cut"] != cut(&other, cs, &current_root) {
         return Err("IdentityConflict：当前权威图像证明不符".into());
     }
     let e = list(&p["image"], "history")?
@@ -1888,6 +1878,11 @@ pub(super) fn write_with_ingress(
         super::phase_trace::deadline(at);
     }
     super::phase_trace::mark("job_and_deadline", &config.domain);
+    let local_non_content = !contract(&config.manifest)?.content
+        && matches!(
+            p["op"].as_str(),
+            Some("ImportResponsibility" | "AbortDecision" | "CloseApplicants" | "ReleaseExact")
+        );
     // DeliveryUnknown 原身份优先查回，外部证据不可读不能推翻已提交结果。
     {
         let tx = immediate(c)?;
@@ -1910,6 +1905,18 @@ pub(super) fn write_with_ingress(
             )?;
             super::service::bind_message(&tx, e, &k)?;
             tx.commit().map_err(err)?;
+            return Ok(r);
+        }
+        if local_non_content {
+            if p["writer_epoch"] != epoch.to_string() {
+                return Err("StaleWriter：财务请求 writer_epoch 陈旧".into());
+            }
+            super::phase_trace::mark("identity_lookup", &config.domain);
+            let raw = pinned_raw(config)?;
+            let _ = input(config, &raw)?;
+            let w = json!({"input_raw": raw});
+            let r = persist_in_tx(tx, config, epoch, e, w, None, None)?;
+            config.pause(required(e, "message_id")?, "after_commit")?;
             return Ok(r);
         }
     }
@@ -2191,6 +2198,31 @@ fn persist_with_job(
     if let Some(r) = super::service::previous_message(&tx, e)? {
         return Ok(r);
     }
+    let r = persist_in_tx(tx, config, epoch, e, w, job.as_deref_mut(), deadline)?;
+    if let Some((grant, before, ceiling)) = final_budget {
+        super::content_store::reconcile_final(
+            c,
+            &config.db,
+            job.as_deref_mut()
+                .ok_or("DeliveryUnknown：已提交但 job 丢失")?,
+            &grant,
+            before,
+            ceiling,
+        )
+        .map_err(|e| format!("DeliveryUnknown：经济提交已发生，物理对账/回收待核：{e}"))?;
+    }
+    config.pause(required(e, "message_id")?, "after_commit")?;
+    Ok(r)
+}
+fn persist_in_tx(
+    tx: rusqlite::Transaction<'_>,
+    config: &Config,
+    epoch: i64,
+    e: &Value,
+    w: Value,
+    mut job: Option<&mut Job>,
+    deadline: Option<std::time::Instant>,
+) -> Result<Value, String> {
     let (old, prev, last, image) = latest(&tx)?;
     let seq = add(old, 1)?;
     let recovered: String = tx
@@ -2246,19 +2278,6 @@ fn persist_with_job(
     check_operation_deadline(job.as_deref_mut(), deadline)?;
     tx.commit().map_err(err)?;
     super::phase_trace::mark("commit", &config.domain);
-    if let Some((grant, before, ceiling)) = final_budget {
-        super::content_store::reconcile_final(
-            c,
-            &config.db,
-            job.as_deref_mut()
-                .ok_or("DeliveryUnknown：已提交但 job 丢失")?,
-            &grant,
-            before,
-            ceiling,
-        )
-        .map_err(|e| format!("DeliveryUnknown：经济提交已发生，物理对账/回收待核：{e}"))?;
-    }
-    config.pause(required(e, "message_id")?, "after_commit")?;
     Ok(r)
 }
 pub(super) fn query(c: &Connection, config: &Config, p: &Value) -> Result<Value, String> {
