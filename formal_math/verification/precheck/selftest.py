@@ -55,13 +55,10 @@ GENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "TMPDIR": _CA
 RUN_ENV = {"PATH": GENV["PATH"], "LC_ALL": "C.UTF-8", "TMPDIR": _CALLER_TMPDIR}
 
 
-def host_git_version():
-    out = subprocess.check_output(["git", "--version"], env=GENV).strip()
+def host_git_version(timeout=10.0):
+    out = subprocess.check_output(["git", "--version"], env=GENV, timeout=timeout).strip()
     m = re.fullmatch(rb"git version ([0-9]+)\.([0-9]+)\.([0-9]+)(?:[ .-][^\r\n]*)?", out)
     return tuple(map(int, m.groups())) if m else (0, 0, 0)
-
-
-HOST_GIT_VER = host_git_version()
 
 
 def out(text):
@@ -70,8 +67,8 @@ def out(text):
         data = data[os.write(1, data):]
 
 
-def git(repo, *args, data=None):
-    p = subprocess.run(["git", "-C", repo, *args], input=data, env=GENV, capture_output=True, check=True)
+def git(repo, *args, data=None, timeout=30.0):
+    p = subprocess.run(["git", "-C", repo, *args], input=data, env=GENV, capture_output=True, check=True, timeout=timeout)
     return p.stdout
 
 
@@ -3668,6 +3665,8 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
     pipe_io_errors = []
     pipe_truncated = [False]
     drained = True
+    leaked_descendants = False
+    leaked_desc_err = None
     try:
         old_fm = _block_cancel()
         try:
@@ -3787,6 +3786,20 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
             if child is not None and child != 0 and not child_reaped:
                 wait_st, child_reaped, _ = _kill_and_reap_child(child)
             if child is not None and child != 0:
+                if not timed_out and child_reaped:
+                    while True:
+                        try:
+                            os.waitpid(-1, os.WNOHANG)
+                        except ChildProcessError:
+                            break
+                        except InterruptedError:
+                            continue
+                        except OSError as _dexc:
+                            leaked_descendants = True
+                            leaked_desc_err = f"descendant ownership check failed ({_dexc.strerror or _dexc})"
+                            break
+                        leaked_descendants = True
+                        break
                 drained = _drain_descendants()
             if not pipe_eof:
                 kept, pipe_eof = _drain_nonblock_pipe(r_fd, chunks, kept, deadline=time.monotonic() + 0.5, io_errors=pipe_io_errors, truncated_out=pipe_truncated, until_eof=True)
@@ -3798,6 +3811,9 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
             _restore_cancel(old_cm)
     if not drained or not child_reaped:
         _probe_emit("FAULT", pid, "sub-probe descendants survived cleanup", log_path=log_path)
+        return
+    if leaked_descendants:
+        _probe_emit("FAULT", pid, leaked_desc_err or "sub-probe leaked surviving descendant(s) on exit", log_path=log_path)
         return
     if pipe_io_errors:
         _probe_emit("FAULT", pid, f"sub-probe result pipe I/O error: {'; '.join(pipe_io_errors)}", log_path=log_path)
@@ -3835,9 +3851,11 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
         if not timeout_kill_sent:
             _probe_emit("FAULT", pid, f"sub-probe timeout kill failed wait_status={wait_st}", log_path=log_path)
             return
-        if wait_st is not None and (not os.WIFEXITED(wait_st) or os.WEXITSTATUS(wait_st) != 0):
-            _probe_emit("FAULT", pid, f"sub-probe exited abnormally before timeout kill wait_status={wait_st}", log_path=log_path)
+        if wait_st is not None and os.WIFEXITED(wait_st) and os.WEXITSTATUS(wait_st) == 0:
+            _probe_emit("FAULT", pid, f"sub-probe exited cleanly after timeout kill race wait_status={wait_st}", log_path=log_path)
             return
+        _probe_emit("FAULT", pid, f"sub-probe exited abnormally before timeout kill wait_status={wait_st}", log_path=log_path)
+        return
     if wait_st is None or not os.WIFEXITED(wait_st) or os.WEXITSTATUS(wait_st) != 0:
         _probe_emit("FAULT", pid, f"sub-probe exited abnormally wait_status={wait_st}", log_path=log_path)
         return
@@ -3855,19 +3873,35 @@ def _finish_probe_cleanup(cancel_sig=None, log_path=None):
     old_f = _block_cancel()
     clean_err = None
     drained_ok = False
+    leaked_before_drain = False
     try:
         try:
             m["cleanup_active_procs"]()
         except BaseException as exc:
             clean_err = f"cleanup_active_procs {type(exc).__name__}: {exc}"
+        if cancel_sig is None:
+            while True:
+                try:
+                    os.waitpid(-1, os.WNOHANG)
+                except ChildProcessError:
+                    break
+                except InterruptedError:
+                    continue
+                except OSError as _fexc:
+                    leaked_before_drain = True
+                    if clean_err is None:
+                        clean_err = f"final descendant ownership check failed ({_fexc.strerror or _fexc})"
+                    break
+                leaked_before_drain = True
+                break
         drained_ok = bool(_drain_descendants())
         if log_path is not None or not _probe_cleanup_emitted[0]:
             if log_path is None:
                 _probe_cleanup_emitted[0] = True
-            if clean_err is None and drained_ok:
+            if clean_err is None and drained_ok and not leaked_before_drain:
                 _probe_emit("CLEANUP_DONE", "", "", log_path=log_path)
             else:
-                reason = clean_err or "descendants survived _drain_descendants()"
+                reason = clean_err or ("descendants survived _drain_descendants()" if not drained_ok else "descendants leaked before final cleanup")
                 _probe_emit("CLEANUP_FAILED", "", reason, log_path=log_path)
     finally:
         if cancel_sig is not None:
@@ -3879,7 +3913,7 @@ def _finish_probe_cleanup(cancel_sig=None, log_path=None):
             os.kill(os.getpid(), cancel_sig)
         else:
             _restore_cancel(old_f)
-    return clean_err is None and drained_ok
+    return clean_err is None and drained_ok and not leaked_before_drain
 _orig_excepthook = sys.excepthook
 def _probe_excepthook(etype, eval_obj, etb):
     if etype.__name__ == "CancelledBySignal":
@@ -4397,6 +4431,7 @@ def _probe_fn_00e_probe_supervisor():
                     p_ip.wait()
                 p_ip.stdout.close()
                 p_ip.stderr.close()
+                _drain_descendants()
         _run_forked_probe("t_inner_pipe_timeout_fault", _inner_pipe_timeout_fault, limit=3.0, log_path=sub_log)
         def _inner_kill_race_crash():
             # Inner process dies by non-core SIGUSR1 between waitid() returning None and proc.kill(): _communicate_inner must classify as _ProbeFault (FAULT), never _ProbeTimeout.
@@ -5713,6 +5748,8 @@ def _probe_fn_00e_probe_supervisor():
                         p_wf3.wait()
                     p_wf3.stdout.close()
                     p_wf3.stderr.close()
+                    if not _drain_descendants():
+                        raise _ProbeFault("silent descendant survived cleanup")
             finally:
                 os.close(r_bp_w)
                 if w_bp_w is not None:
@@ -5995,6 +6032,44 @@ def _probe_fn_00e_probe_supervisor():
         def _raw_timeout_expired_probe():
             raise subprocess.TimeoutExpired(["git"], 1.0)
         _run_forked_probe("t_raw_timeout_expired_fault", _raw_timeout_expired_probe, limit=3.0, log_path=sub_log)
+        # R99: Once _run_forked_probe enters timed_out kill path, a racing clean exit(0) with PASS payload must emit FAULT (never PASS or FAIL).
+        orig_kr_r99 = globals()["_kill_and_reap_child"]
+        orig_mono_r99 = time.monotonic
+        rdy_r99 = os.path.join(td, f"r99-race-{os.getpid()}.ok")
+        _unlink_quiet(rdy_r99)
+        def _mono_jump_after_ready():
+            return orig_mono_r99() + (10.0 if os.path.exists(rdy_r99) else 0.0)
+        def _race_exit0_kill(cpid, wait_sec=2.0):
+            end_r99 = orig_mono_r99() + 3.0
+            while orig_mono_r99() < end_r99:
+                try:
+                    wp, wst = os.waitpid(cpid, os.WNOHANG)
+                except InterruptedError:
+                    continue
+                if wp == cpid:
+                    return wst, True, True
+                time.sleep(0.005)
+            return orig_kr_r99(cpid, wait_sec=wait_sec)
+        def _exit0_after_ready_probe():
+            with open(rdy_r99, "w", encoding="ascii") as _f_r99:
+                _f_r99.write("R")
+            time.sleep(0.25)
+        globals()["_kill_and_reap_child"] = _race_exit0_kill
+        time.monotonic = _mono_jump_after_ready
+        try:
+            _run_forked_probe("t_forked_exit0_timeout_race", _exit0_after_ready_probe, limit=5.0, log_path=sub_log)
+        finally:
+            globals()["_kill_and_reap_child"] = orig_kr_r99
+            time.monotonic = orig_mono_r99
+            _unlink_quiet(rdy_r99)
+        # R99: A sub-probe that exits normally (PASS) while leaving a surviving background descendant must be cleaned AND emit FAULT, never PASS.
+        def _leak_descendant_and_pass():
+            subprocess.Popen(
+                [sys.executable, "-I", "-c", "import time; time.sleep(30)"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        _run_forked_probe("t_normal_exit_leaked_descendant", _leak_descendant_and_pass, limit=3.0, log_path=sub_log)
         sub_started = set()
         sub_done = {}
         _sub_raw = _read_inner_res(sub_log, max_bytes=1024 * 1024)
@@ -6039,7 +6114,11 @@ def _probe_fn_00e_probe_supervisor():
                     else:
                         fails.append(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
                 elif detail_substr is not None and detail_substr not in got_dt:
-                    fails.append(f"sub-probe {spid} missing expected diagnostic {detail_substr!r}: {got_dt!r}")
+                    msg = f"sub-probe {spid} missing expected diagnostic {detail_substr!r}: {got_dt!r}"
+                    if got_kind in ("FAULT", "TIMEOUT"):
+                        faults.append(msg)
+                    else:
+                        fails.append(msg)
             if started is not None:
                 for spid in sorted(started - set(table)):
                     if spid not in expected_ids:
@@ -6051,19 +6130,53 @@ def _probe_fn_00e_probe_supervisor():
             if fails:
                 raise AssertionError("; ".join(fails))
         # Verify _evaluate_sub_expectations classifies ALL sub-probes before aggregating with FAULT > FAIL priority:
-        # single unexpected FAULT/TIMEOUT/missing AND mixed-order earlier FAIL + later unexpected TIMEOUT/FAULT (or extra_fails + unexpected TIMEOUT) must all raise _ProbeFault (never short-circuit on AssertionError),
-        # while pure FAIL without any FAULT/TIMEOUT still raises AssertionError, and evaluate_mutant_result returns FAULT rather than KILLED even if another target failed.
+        # single unexpected FAULT/TIMEOUT/missing, FAULT/TIMEOUT with unexpected diagnostic reason, AND mixed-order earlier FAIL + later unexpected TIMEOUT/FAULT (or extra_fails + unexpected TIMEOUT)
+        # must all raise _ProbeFault (never short-circuit on AssertionError), while pure FAIL without any FAULT/TIMEOUT still raises AssertionError, and evaluate_mutant_result returns FAULT rather than KILLED even if another target failed.
+        # Also verify importing selftest.py performs ZERO subprocess spawns and host_git_version() passes a finite timeout.
         try:
-            for _sim_want, _sim_tbl in (
-                ("PASS", {}),
-                ("PASS", {"x": ("FAULT", "boom")}),
-                ("PASS", {"x": ("TIMEOUT", "hung")}),
-                ("FAULT", {"x": ("TIMEOUT", "hung")}),
-                ("TIMEOUT", {"x": ("FAULT", "boom")}),
+            _imp_calls = []
+            _orig_co = subprocess.check_output
+            _orig_run = subprocess.run
+            _orig_po = subprocess.Popen
+            def _ban_imp(name):
+                def _fn(*a, **kw):
+                    _imp_calls.append((name, a, kw))
+                    raise RuntimeError(f"unexpected import-time subprocess.{name}: {a!r}")
+                return _fn
+            subprocess.check_output = _ban_imp("check_output")
+            subprocess.run = _ban_imp("run")
+            subprocess.Popen = _ban_imp("Popen")
+            try:
+                _imp_mod = runpy.run_path(sys.argv[7])
+            finally:
+                subprocess.check_output = _orig_co
+                subprocess.run = _orig_run
+                subprocess.Popen = _orig_po
+            assert not _imp_calls and "HOST_GIT_VER" not in _imp_mod, f"selftest import ran subprocess or defined eager HOST_GIT_VER: {_imp_calls!r}"
+            _hv_to = []
+            _imp_g = _imp_mod["host_git_version"].__globals__
+            _orig_hv_co = _imp_g["subprocess"].check_output
+            def _rec_hv_co(*a, **kw):
+                _hv_to.append(kw.get("timeout"))
+                return b"git version 2.43.0\\n"
+            _imp_g["subprocess"].check_output = _rec_hv_co
+            try:
+                assert _imp_mod["host_git_version"]() == (2, 43, 0), "host_git_version parsed version incorrectly"
+            finally:
+                _imp_g["subprocess"].check_output = _orig_hv_co
+            assert _hv_to and isinstance(_hv_to[0], (int, float)) and _hv_to[0] > 0, f"host_git_version lacked finite timeout: {_hv_to!r}"
+            for _sim_want, _sim_diag, _sim_tbl in (
+                ("PASS", None, {}),
+                ("PASS", None, {"x": ("FAULT", "boom")}),
+                ("PASS", None, {"x": ("TIMEOUT", "hung")}),
+                ("FAULT", None, {"x": ("TIMEOUT", "hung")}),
+                ("TIMEOUT", None, {"x": ("FAULT", "boom")}),
+                ("FAULT", "expected signal", {"x": ("FAULT", "unrelated infra boom")}),
+                ("TIMEOUT", "sub-probe exceeded", {"x": ("TIMEOUT", "unrelated hang")}),
             ):
                 try:
-                    _evaluate_sub_expectations((("x", _sim_want, None),), _sim_tbl)
-                    raise AssertionError(f"_evaluate_sub_expectations accepted {_sim_tbl!r} for want={_sim_want}")
+                    _evaluate_sub_expectations((("x", _sim_want, _sim_diag),), _sim_tbl)
+                    raise AssertionError(f"_evaluate_sub_expectations accepted {_sim_tbl!r} for want={(_sim_want, _sim_diag)!r}")
                 except _ProbeFault:
                     pass
             _mix_specs = (("t_outer_cleanup", "PASS", None), ("t_run_grace_crash", "PASS", None))
@@ -6080,6 +6193,18 @@ def _probe_fn_00e_probe_supervisor():
                     assert "t_run_grace_crash" in str(_pf_mix), f"mixed scenario {_mix_label} raised _ProbeFault without later sub-probe detail: {_pf_mix}"
                 except AssertionError as _ae_mix:
                     raise AssertionError(f"mixed scenario {_mix_label} short-circuited on earlier FAIL instead of raising _ProbeFault: {_ae_mix}")
+            for _rm_kind, _rm_want_sub, _rm_got_dt in (
+                ("FAULT", "killed by unexpected signal", "unrelated infra boom"),
+                ("TIMEOUT", "sub-probe exceeded", "unrelated hang"),
+            ):
+                try:
+                    _evaluate_sub_expectations(
+                        (("t_outer_cleanup", "PASS", None), ("t_reason_mismatch", _rm_kind, _rm_want_sub)),
+                        {"t_outer_cleanup": ("FAIL", "AssertionError: boom"), "t_reason_mismatch": (_rm_kind, _rm_got_dt)},
+                    )
+                    raise AssertionError(f"_evaluate_sub_expectations accepted FAIL + mismatched {_rm_kind} reason")
+                except _ProbeFault as _pf_rm:
+                    assert "t_reason_mismatch" in str(_pf_rm), f"mismatched {_rm_kind} reason missing sub-probe detail: {_pf_rm}"
             try:
                 _evaluate_sub_expectations(
                     (("t_big_diag", "FAIL", "AssertionError:"), ("t_run_grace_crash", "PASS", None)),
@@ -6140,6 +6265,8 @@ def _probe_fn_00e_probe_supervisor():
             ("t_probe_no_lf_before_timeout", "FAULT", "sub-probe status malformed"),
             ("t_probe_pass_before_timeout", "FAULT", "sub-probe emitted status 'PASS' before SIGKILL timeout"),
             ("t_probe_fail_before_timeout", "FAULT", "sub-probe emitted status 'FAIL' before SIGKILL timeout"),
+            ("t_forked_exit0_timeout_race", "FAULT", "sub-probe exited cleanly after timeout kill race"),
+            ("t_normal_exit_leaked_descendant", "FAULT", "sub-probe leaked surviving descendant(s) on exit"),
         )
         _evaluate_sub_expectations(_sub_specs, sub_done, started=sub_started, extra_fails=inline_fails)
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=30.0)
@@ -6178,6 +6305,22 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 return line.split(":", 1)[1].lstrip().startswith(("Z", "X"))
         return False
 
+    def _reap_owned_pid(gpid, timeout_sec=0.5):
+        if gpid in reaped_pids:
+            return
+        end_rp = time.monotonic() + timeout_sec
+        while time.monotonic() < end_rp:
+            try:
+                wpid, _ = os.waitpid(gpid, os.WNOHANG)
+            except ChildProcessError:
+                return
+            except InterruptedError:
+                continue
+            if wpid == gpid:
+                reaped_pids.add(gpid)
+                return
+            time.sleep(0.01)
+
     def wait_dead(pid_path, label):
         raw_b, rerr = _st_shared_mod._read_bounded_reg_file(pid_path, 64)
         if rerr is not None:
@@ -6190,6 +6333,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         gpid = int(raw_pid)
         for _ in range(50):
             if is_gone_or_zombie(gpid):
+                _reap_owned_pid(gpid)
                 return
             time.sleep(0.02)
         if gpid not in reaped_pids and _probe_owned_child(gpid) == "alive":
@@ -6197,6 +6341,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.kill(gpid, signal.SIGKILL)
             except OSError:
                 pass
+        _reap_owned_pid(gpid)
+        _drain_descendants()
         raise AssertionError(f"grandchild process survived timeout: {label} pid={gpid}")
 
     def _stop_inner(p):
@@ -7618,6 +7764,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                             assert f"{tok_k4d}:CLEANUP_RETRY" in k4d_lines, f"R91 cancel cleanup retry was skipped (SIG_DFL handoff with ACTIVE_PROCS): {k4d_lines!r}"
                             assert out_k4d == b"", f"R91 active procs cancel leaked stdout: {out_k4d!r}"
                             wait_dead(pid_k4d, "r91-active-procs-sigdfl-bypass")
+                        except (AssertionError, _ProbeTimeout):
+                            _stop_inner(p_k4d)
+                            _drain_descendants()
+                            raise
                         finally:
                             _stop_inner(p_k4d)
                             _unlink_quiet(res_k4d)
@@ -7783,6 +7933,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 win_out, win_err = _communicate_inner(p_win, 3.0, "09a_sigterm_popen_race", "09a_sigterm_popen_race inner process hung")
                 _verify_runner_res(p_win.returncode, "09a_sigterm_popen_race", res_win, tok_win, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=win_err, out_bytes=win_out)
                 wait_dead(pid_win, "sigterm-spawn-window")
+            except (AssertionError, _ProbeTimeout):
+                _stop_inner(p_win)
+                _drain_descendants()
+                raise
             finally:
                 _stop_inner(p_win)
                 _unlink_quiet(res_win)
@@ -7850,6 +8004,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 lock_out, lock_err = _communicate_inner(p_lock, 3.0, "09b_sigterm_waitpid_lock", "09b_sigterm_waitpid_lock inner process hung")
                 _verify_runner_res(p_lock.returncode, "09b_sigterm_waitpid_lock", res_lock, tok_lock, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=lock_err, out_bytes=lock_out)
                 wait_dead(pid_lock, "sigterm-waitpid-lock")
+            except (AssertionError, _ProbeTimeout):
+                _stop_inner(p_lock)
+                _drain_descendants()
+                raise
             finally:
                 _stop_inner(p_lock)
                 _unlink_quiet(res_lock)
@@ -7913,6 +8071,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 tc_out, tc_err = _communicate_inner(p_tc, 3.0, "09c_sigterm_timeout_cleanup", "09c_sigterm_timeout_cleanup inner process hung")
                 _verify_runner_res(p_tc.returncode, "09c_sigterm_timeout_cleanup", res_tc, tok_tc, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=tc_err, out_bytes=tc_out)
                 wait_dead(pid_tc, "sigterm-timeout-overlap")
+            except (AssertionError, _ProbeTimeout):
+                _stop_inner(p_tc)
+                _drain_descendants()
+                raise
             finally:
                 _stop_inner(p_tc)
                 _unlink_quiet(res_tc)
@@ -8441,6 +8603,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     chunks.append(blk)
                 payload = b"".join(chunks)[remain_filler:]
                 assert payload.endswith(b"\\n"), f"truncated line without trailing LF: {payload[-40:]!r}"
+                assert _InnerStdoutProtocolValid(payload, allow_green=False, allow_red=True, require_nonempty=True), f"invalid RED stdout protocol payload: {payload[:256]!r}"
                 lines = payload.splitlines()
                 assert len(lines) == emitted_ok, f"partial line leaked: {len(lines)} vs {emitted_ok}"
                 for ln in lines:
@@ -9025,6 +9188,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             try:
                 chld_out, chld_err = _communicate_inner(p_chld, 5.0, "13a_sigchld_echild", "13a_sigchld_echild timed out")
                 _verify_assert_res(p_chld.returncode, "13a_sigchld_echild", res_chld, tok_chld, chld_err, out_bytes=chld_out)
+            except (AssertionError, _ProbeTimeout):
+                if p_chld.poll() is None:
+                    p_chld.kill()
+                    p_chld.wait()
+                _drain_descendants()
+                raise
             finally:
                 if p_chld.poll() is None:
                     p_chld.kill()
@@ -9123,6 +9292,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             try:
                 kpg_out, kpg_err = _communicate_inner(p_kpg, 5.0, "13a_r92_killpg_preflight", "13a_r92_killpg_preflight timed out")
                 _verify_assert_res(p_kpg.returncode, "13a_r92_killpg_preflight", res_kpg, tok_kpg, kpg_err, out_bytes=kpg_out)
+            except (AssertionError, _ProbeTimeout):
+                if p_kpg.poll() is None:
+                    p_kpg.kill()
+                    p_kpg.wait()
+                _drain_descendants()
+                raise
             finally:
                 if p_kpg.poll() is None:
                     p_kpg.kill()
@@ -9165,6 +9340,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 pd_out, pd_err = _communicate_inner(p_pd, 5.0, "13a_r92_pdeathsig_eperm", "13a_r92_pdeathsig_eperm timed out")
                 _verify_runner_res(p_pd.returncode, "13a_r92_pdeathsig_eperm", res_pd, tok_pd, expected_rc=2, expected_fault_code="GIT", require_enter=True, require_armed=True, err_bytes=pd_err, out_bytes=pd_out)
                 wait_dead(pid_pd, "r92-pdeathsig-persistent-eperm")
+            except (AssertionError, _ProbeTimeout):
+                _stop_inner(p_pd)
+                _drain_descendants()
+                raise
             finally:
                 _stop_inner(p_pd)
                 _unlink_quiet(res_pd)
@@ -9383,7 +9562,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     pass
                 fcntl.fcntl(r_ti_out, fcntl.F_SETFL, fcntl.fcntl(r_ti_out, fcntl.F_GETFL) & ~os.O_NONBLOCK)
                 got_ti_green = b"".join(got_ti_chunks)[pre_ti:]
-                assert got_ti_green.startswith(b"PRECHECK GREEN OK "), f"missing GREEN line on last-page pipe: {got_ti_green!r}"
+                expected_ti_green = b"PRECHECK GREEN OK " + want + b" role=proof\\n"
+                assert got_ti_green == expected_ti_green, f"unexpected GREEN line on last-page pipe: got={got_ti_green!r} want={expected_ti_green!r}"
                 # (2) Shared-pipe TOCTOU: stdout starts EMPTY (writable), then another writer fills it right before _raw_write_once(w_ti_out, ...).
                 orig_raw_r73 = g["_raw_write_once"]
                 raced_once = [False]
@@ -9407,8 +9587,17 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     g["_raw_write_once"] = orig_raw_r73
                 assert rc_ti == 2, f"expected rc=2 OUTPUT fault on shared-pipe TOCTOU when setitimer fails, got rc={rc_ti}"
                 os.close(w_ti_err); w_ti_err = None
-                got_ti_err = os.read(r_ti_err, 4096)
-                assert b"PRECHECK FAULT OUTPUT stdout " in got_ti_err, f"missing FAULT diagnostic when setitimer fails: {got_ti_err!r}"
+                err_ti_chunks = []
+                while True:
+                    _et_b = os.read(r_ti_err, 65536)
+                    if not _et_b:
+                        break
+                    err_ti_chunks.append(_et_b)
+                got_ti_err = b"".join(err_ti_chunks)
+                _sc_ti = _InnerStderrProtocolScanner()
+                _sc_ti.feed(got_ti_err)
+                _sc_ti.finish()
+                assert _sc_ti.summary() == (len(got_ti_err), 1, "OUTPUT", False) and got_ti_err.startswith(b"PRECHECK FAULT OUTPUT stdout ") and got_ti_err.endswith(b"\\n") and got_ti_err.count(b"\\n") == 1, f"invalid FAULT diagnostic when setitimer fails: proto={_sc_ti.summary()!r} err={got_ti_err!r}"
                 # Drain stdout AFTER timeout and verify no late PRECHECK GREEN line was written.
                 fl_r_ti = fcntl.fcntl(r_ti_out, fcntl.F_GETFL)
                 fcntl.fcntl(r_ti_out, fcntl.F_SETFL, fl_r_ti | os.O_NONBLOCK)
@@ -11110,12 +11299,11 @@ MUTANTS = [
      '    if raw.startswith(b"ref: "):\n        target = raw[5:].strip()',
      ('探针:00c_old_head_single_hop',),
      ()),
-    *([('R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV',
-        '        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))',
-        '        rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))',
-        ('R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）',),
-        ('R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞',))]
-      if HOST_GIT_VER >= (2, 39, 0) else []),
+    ('R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV',
+     '        rc, out = git(gitdir, b"symbolic-ref", b"--no-recurse", b"--quiet", b"HEAD", ok=(0, 1))',
+     '        rc, out = git(gitdir, b"symbolic-ref", b"--quiet", b"HEAD", ok=(0, 1))',
+     ('R41 HEAD 经链式符号引用指向已删除分支报 GIT（单跳保留直接目标）',),
+     ('R63 真实 Git：HEAD 指向 FIFO 引用时解析 HEAD 在核验阶段即报 GIT 不阻塞',)),
     ('R40 HFS 忽略集多收 U+00AD 误拒合法根树名',
      '        if pos + 3 <= n and name[pos:pos + 3] in HFS_IGNORABLE_BYTES:\n            pos += 3\n            continue\n',
      '        if pos + 3 <= n and name[pos:pos + 3] in HFS_IGNORABLE_BYTES:\n            pos += 3\n            continue\n        if pos + 2 <= n and name[pos:pos + 2] == b"\\xc2\\xad":\n            pos += 2\n            continue\n',
@@ -11255,7 +11443,7 @@ MUTANTS = [
      '        out, err = _communicate_unreaped(proc, data, deadline, capture_err=capture_err)\n        wait_and_cleanup_group(proc, deadline)\n',
      '        out, err = _communicate_unreaped(proc, data, time.monotonic() + 3600, capture_err=capture_err)\n        wait_and_cleanup_group(proc, time.monotonic() + 3600)\n',
      ('探针:01_git_timeout',),
-     ('探针:01_git_timeout', '探针:09b_sigterm_waitpid_lock', '探针:09c_sigterm_timeout_cleanup')),
+     ('探针:01_git_timeout', '探针:09b_sigterm_waitpid_lock', '探针:09c_sigterm_timeout_cleanup', '探针:13a_sigchld_echild')),
     ('R63 超时或中止时只杀外层壳进程不清理进程组导致孙子进程残留',
      '            reaped = False\n            pg_cleared = False\n            if owned:\n                try:\n                    os.killpg(proc.pid, signal.SIGKILL)\n                    pg_cleared = True\n                except OSError as e:\n',
      '            reaped = False\n            pg_cleared = False\n            if owned:\n                try:\n                    proc.kill()\n                    pg_cleared = True\n                except OSError as e:\n',
@@ -11723,13 +11911,21 @@ MUTANTS = [
      ()),
 ]
 MUTANT_TARGETS = {name: (exp, ato) for name, _, _, exp, ato in MUTANTS}
+_MUTANT_MIN_GIT_VER = {
+    'R41 HEAD 递归解析把链式失效符号引用误报为 BAD_REV': (2, 39, 0),
+}
 
 
 def mutants(tmp):
+    host_ver = host_git_version()
+    active_mutants = [
+        entry for entry in MUTANTS
+        if host_ver >= _MUTANT_MIN_GIT_VER.get(entry[0], (0, 0, 0))
+    ]
     source = open(PRECHECK, encoding="utf-8").read()
     fixture = build(os.path.join(tmp, "fixture"))
     ok = True
-    for i, (name, old, new, expected_cases, allowed_timeouts) in enumerate([("未改弱的副本", "", "", (), ())] + MUTANTS):
+    for i, (name, old, new, expected_cases, allowed_timeouts) in enumerate([("未改弱的副本", "", "", (), ())] + active_mutants):
         if old and source.count(old) != 1:
             out("MUTANT %s：改弱点在源码里不唯一或不存在\n" % name)
             ok = False
