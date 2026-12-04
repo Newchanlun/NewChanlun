@@ -864,19 +864,22 @@ class _RunResult(tuple):
         return obj
 
 
-def _repack_run(got, *, stdout=None, stderr=None):
-    cap_fault = getattr(got, "capture_fault", None)
+def _repack_run(got, *, stdout=None, stderr=None, err_proto=None, capture_fault=None):
+    cap_fault = capture_fault if capture_fault is not None else getattr(got, "capture_fault", None)
     if cap_fault is None and b"SELFTEST_FAULT:" in got[2]:
         cap_fault = "preserved SELFTEST_FAULT from original run"
     new_err = got[2] if stderr is None else stderr
+    if cap_fault is None and b"SELFTEST_FAULT:" in new_err:
+        cap_fault = "SELFTEST_FAULT in repacked stderr"
     if stderr is not None and cap_fault and b"SELFTEST_FAULT:" not in new_err:
         new_err = new_err + b"\nSELFTEST_FAULT: " + cap_fault.encode("utf-8", "replace") + b"\n"
+    new_proto = err_proto if err_proto is not None else (getattr(got, "err_proto", None) if stderr is None else None)
     return _RunResult(
         got[0],
         got[1] if stdout is None else stdout,
         new_err,
         timed_out=getattr(got, "timed_out", False),
-        err_proto=getattr(got, "err_proto", None) if stderr is None else None,
+        err_proto=new_proto,
         capture_fault=cap_fault,
     )
 
@@ -1486,8 +1489,9 @@ def _eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_deta
 
 
 def _parse_combined_probe_log(lines, expected_ids):
-    """解析组合探针 JSONL 日志：要求全部预期探针各自进入唯一终态后，在末尾出现唯一 CLEANUP_DONE；提前、重复、后置记录、未知 ID 或重复终态一律判故障。"""
+    """解析组合探针 JSONL 日志：严格校验三元组全字符串字段与合法事件类型，要求全部预期探针各自进入唯一终态后，在末尾出现唯一 CLEANUP_DONE；提前、重复、后置记录、未知 ID、非字符串字段或重复终态一律判故障。"""
     expected_set = set(expected_ids)
+    valid_terminals = {"PASS", "FAIL", "TIMEOUT", "FAULT"}
     probe_done = {}
     cleanup_confirmed = False
     cleanup_done_seen = False
@@ -1504,14 +1508,17 @@ def _parse_combined_probe_log(lines, expected_ids):
             if not isinstance(rec, list) or len(rec) != 3:
                 raise ValueError("invalid probe log record")
             kind, pid, detail = rec
-            if not isinstance(kind, str) or not isinstance(pid, str):
+            if not isinstance(kind, str) or not isinstance(pid, str) or not isinstance(detail, str):
                 raise ValueError("invalid probe log record types")
         except Exception:
             cleanup_confirmed = False
             cleanup_failed_detail = cleanup_failed_detail or ("探针日志损坏：%r" % ln[:120])
             continue
         if kind == "CLEANUP_DONE":
-            if cleanup_done_seen:
+            if pid != "" or detail != "":
+                cleanup_confirmed = False
+                cleanup_failed_detail = cleanup_failed_detail or ("探针日志 CLEANUP_DONE 字段非法：pid=%r detail=%r" % (pid, detail[:80]))
+            elif cleanup_done_seen:
                 cleanup_confirmed = False
                 cleanup_failed_detail = cleanup_failed_detail or "探针日志重复记录 CLEANUP_DONE"
             elif cleanup_failed_detail is not None:
@@ -1524,15 +1531,24 @@ def _parse_combined_probe_log(lines, expected_ids):
             cleanup_done_seen = True
         elif kind == "CLEANUP_FAILED":
             cleanup_confirmed = False
-            cleanup_failed_detail = cleanup_failed_detail or (detail if isinstance(detail, str) else repr(detail))
+            if pid != "":
+                cleanup_failed_detail = cleanup_failed_detail or ("探针日志 CLEANUP_FAILED 字段非法：pid=%r" % (pid,))
+            else:
+                cleanup_failed_detail = cleanup_failed_detail or (detail or "cleanup failed")
         elif kind == "START":
-            if pid not in expected_set:
+            if pid not in expected_set or detail != "":
                 cleanup_confirmed = False
-                cleanup_failed_detail = cleanup_failed_detail or ("探针日志含未知 START ID：%r" % pid)
+                cleanup_failed_detail = cleanup_failed_detail or ("探针日志 START 记录非法：pid=%r detail=%r" % (pid, detail[:80]))
         else:
             if pid not in expected_set:
                 cleanup_confirmed = False
                 cleanup_failed_detail = cleanup_failed_detail or ("探针日志含未知终态 ID：%r (%r)" % (pid, kind))
+                continue
+            if kind not in valid_terminals:
+                bad_msg = "探针日志含未知终态类型 %s：%r" % (pid, kind)
+                cleanup_confirmed = False
+                cleanup_failed_detail = cleanup_failed_detail or bad_msg
+                probe_done[pid] = ("FAULT", bad_msg)
                 continue
             if pid in probe_done:
                 dup_msg = "探针日志重复终态 %s：%r vs %r" % (pid, probe_done[pid][0], kind)
@@ -2563,16 +2579,33 @@ raise SystemExit(exit_code)
         win_nb_marker = _mf2.name
     os.unlink(win_nb_marker)
     r_nl, w_nl = os.pipe()
+    r_nl_f = os.fdopen(r_nl, "rb", buffering=0)
     try:
         import fcntl as _nl_fcntl
         _nl_fcntl.fcntl(w_nl, _nl_fcntl.F_SETFL, _nl_fcntl.fcntl(w_nl, _nl_fcntl.F_GETFL) | os.O_NONBLOCK)
         got_nl = run(win_nb_marker, [script, r, base, green, "proof/x"], py=("-c", non_linux), stderr=w_nl)
         os.close(w_nl); w_nl = None
-        nl_err = os.read(r_nl, 65536)
-        got = _repack_run(got_nl, stderr=nl_err)
+        nl_chunks = []
+        nl_scan = [b"", False]
+        nl_io_errs = []
+        nl_proto = _StderrProtocolScanner()
+        _drain_stream_bounded(
+            r_nl_f, nl_chunks, 0, scan_state=nl_scan, until_eof=True,
+            io_errors_out=nl_io_errs, proto_scanner=nl_proto, stream_tag="stderr",
+        )
+        nl_proto.finish()
+        nl_err = b"".join(nl_chunks)
+        if nl_scan[1] and not any(mk in nl_err for mk in _OUTER_FAULT_MARKERS):
+            nl_err = nl_err + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
+        if nl_io_errs:
+            nl_err = nl_err + b"\nSELFTEST_FAULT: custom stderr drain failed: " + "; ".join(nl_io_errs).encode("utf-8", "replace") + b"\n"
+        nl_cap_fault = getattr(got_nl, "capture_fault", None)
+        if nl_cap_fault is None and nl_io_errs:
+            nl_cap_fault = "; ".join(nl_io_errs)
+        got = _repack_run(got_nl, stderr=nl_err, err_proto=nl_proto.summary(), capture_fault=nl_cap_fault)
         win_nb_launched = os.path.exists(win_nb_marker)
     finally:
-        os.close(r_nl)
+        r_nl_f.close()
         if w_nl is not None:
             os.close(w_nl)
         try:
@@ -2666,9 +2699,13 @@ def _make_inner_res(base_dir, label):
     return path, tok
 def _read_inner_res(path):
     try:
-        return open(path, "r", encoding="utf-8", errors="replace").read()
+        raw = open(path, "rb").read()
     except OSError:
         return ""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise _ProbeFault(f"inner result file {path} contains invalid UTF-8: {exc}")
 def _unlink_quiet(path):
     try:
         os.unlink(path)
@@ -3062,10 +3099,12 @@ def _wrap_main_runner(res_path, tok, setup_lines, argv_expr="[sys.argv[1], sys.a
         "    raise SystemExit(125)\\n"
         "raise SystemExit(_rc)\\n"
     )
-def _verify_assert_res(rc, label, res_path, tok, err_bytes=b""):
+def _verify_assert_res(rc, label, res_path, tok, err_bytes=b"", out_bytes=None, allow_fault_lines=0):
     _check_inner_rc(rc, label, allowed_rcs=(0, 10))
     if b"Traceback (most recent call last):" in err_bytes or b"SELFTEST_FAULT:" in err_bytes:
         raise _ProbeFault(f"{label} inner script emitted fault diagnostic rc={rc} stderr={err_bytes[:256]!r}")
+    if out_bytes:
+        raise _ProbeFault(f"{label} inner script emitted unexpected stdout rc={rc} stdout={out_bytes[:256]!r}")
     err_proto = getattr(err_bytes, "err_proto", None)
     if err_proto is None:
         _sc_a = _InnerStderrProtocolScanner()
@@ -3074,6 +3113,8 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b""):
         err_proto = _sc_a.summary()
     if err_proto[3]:
         raise _ProbeFault(f"{label} inner script emitted malformed PRECHECK record on stderr proto={err_proto!r} stderr={err_bytes[:256]!r}")
+    if err_proto[1] > allow_fault_lines:
+        raise _ProbeFault(f"{label} inner script emitted unexpected PRECHECK FAULT on stderr (count={err_proto[1]}, allowed={allow_fault_lines}) proto={err_proto!r} stderr={err_bytes[:256]!r}")
     txt = _read_inner_res(res_path).strip()
     if rc == 0 and txt == f"{tok}:PASS":
         return
@@ -3502,7 +3543,7 @@ def _run_forked_probe(pid, fn, limit=8.0, log_path=None):
     parsed = None
     if raw:
         try:
-            _obj = _pjson.loads(raw.decode("utf-8", "replace"))
+            _obj = _pjson.loads(raw.decode("utf-8"))
             if isinstance(_obj, list) and len(_obj) == 2 and isinstance(_obj[0], str) and isinstance(_obj[1], str):
                 parsed = (_obj[0], _obj[1])
         except Exception:
@@ -3860,8 +3901,8 @@ def _probe_fn_00e_probe_supervisor():
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, e1_err = p_e1.communicate(timeout=2.0)
-                _verify_assert_res(p_e1.returncode, "t_inner_exit1_no_marker", r_p, r_t, e1_err)
+                e1_out, e1_err = p_e1.communicate(timeout=2.0)
+                _verify_assert_res(p_e1.returncode, "t_inner_exit1_no_marker", r_p, r_t, e1_err, out_bytes=e1_out)
             finally:
                 _unlink_quiet(r_p)
                 p_e1.stdout.close()
@@ -3996,8 +4037,8 @@ def _probe_fn_00e_probe_supervisor():
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, oc_err = p_oc.communicate(timeout=8.0)
-                _verify_assert_res(p_oc.returncode, "t_outer_cleanup", res_oc, tok_oc, oc_err)
+                oc_out, oc_err = p_oc.communicate(timeout=8.0)
+                _verify_assert_res(p_oc.returncode, "t_outer_cleanup", res_oc, tok_oc, oc_err, out_bytes=oc_out)
             finally:
                 if p_oc.poll() is None:
                     p_oc.kill()
@@ -4209,8 +4250,8 @@ def _probe_fn_00e_probe_supervisor():
             rp_ea, tk_ea = _make_inner_res(td, "ea")
             p_ea = subprocess.Popen([sys.executable, "-I", "-c", _wrap_assert_script("assert False", rp_ea, tk_ea)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             try:
-                _, ea_err = _communicate_inner(p_ea, 2.0, "t_empty_assert_fail", "t_empty_assert_fail hung")
-                _verify_assert_res(p_ea.returncode, "t_empty_assert_fail", rp_ea, tk_ea, ea_err)
+                ea_out, ea_err = _communicate_inner(p_ea, 2.0, "t_empty_assert_fail", "t_empty_assert_fail hung")
+                _verify_assert_res(p_ea.returncode, "t_empty_assert_fail", rp_ea, tk_ea, ea_err, out_bytes=ea_out)
             finally:
                 _unlink_quiet(rp_ea)
                 p_ea.stdout.close()
@@ -4336,6 +4377,35 @@ def _probe_fn_00e_probe_supervisor():
             try:
                 _verify_assert_res(0, "t_verify_pass_with_tb", rp_tb, tk_tb, b"Traceback (most recent call last):\\nRuntimeError: boom\\n")
                 raise AssertionError("_verify_assert_res accepted PASS despite stderr Traceback")
+            except _ProbeFault:
+                pass
+            try:
+                _verify_assert_res(0, "t_verify_pass_with_pfault", rp_tb, tk_tb, b"PRECHECK FAULT GIT x unexpected\\n")
+                raise AssertionError("_verify_assert_res accepted PASS despite stderr PRECHECK FAULT")
+            except _ProbeFault:
+                pass
+            try:
+                _verify_assert_res(0, "t_verify_pass_with_out", rp_tb, tk_tb, b"", out_bytes=b"unexpected stdout\\n")
+                raise AssertionError("_verify_assert_res accepted PASS despite unexpected stdout")
+            except _ProbeFault:
+                pass
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:FAIL:some assert\\n")
+            try:
+                _verify_assert_res(10, "t_verify_fail_with_pfault", rp_tb, tk_tb, b"PRECHECK FAULT GIT x unexpected\\n")
+                raise AssertionError("_verify_assert_res accepted FAIL despite stderr PRECHECK FAULT")
+            except _ProbeFault:
+                pass
+            try:
+                _verify_assert_res(10, "t_verify_fail_with_out", rp_tb, tk_tb, b"", out_bytes=b"unexpected stdout\\n")
+                raise AssertionError("_verify_assert_res accepted FAIL despite unexpected stdout")
+            except _ProbeFault:
+                pass
+            with open(rp_tb, "wb") as _f_tb:
+                _f_tb.write(tk_tb.encode("ascii") + b":PASS:" + bytes([0xFF, 0xFE]) + b"\\n")
+            try:
+                _read_inner_res(rp_tb)
+                raise AssertionError("_read_inner_res silently replaced invalid UTF-8 instead of raising _ProbeFault")
             except _ProbeFault:
                 pass
             with open(rp_tb, "w", encoding="utf-8") as _f_tb:
@@ -5006,13 +5076,8 @@ def _probe_fn_00e_probe_supervisor():
                         p_wf1.kill()
                         p_wf1.wait()
                     p_wf1.stderr.close()
-                buf_w = bytearray()
-                while True:
-                    ch_w = os.read(r_bp_w, 65536)
-                    if not ch_w:
-                        break
-                    buf_w.extend(ch_w)
-                assert len(buf_w) == filled_w, f"intentional backpressure pipe mutated: got={len(buf_w)} want={filled_w}"
+                extra_w = _drain_custom_pipe_eof(r_bp_w, b"B" * filled_w, "t_comm_inner_flood_ok")
+                assert extra_w == b"", f"intentional backpressure pipe mutated: extra={extra_w[:64]!r}"
                 flood_tb = "import sys\\nsys.stderr.buffer.write(b'D' * 131072 + b'Traceback (most recent call last):' + bytes([10]) + b'RuntimeError: late' + bytes([10]))\\nsys.stderr.buffer.flush()\\n"
                 p_wf2 = subprocess.Popen([sys.executable, "-I", "-c", flood_tb], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 try:
@@ -5172,7 +5237,7 @@ def _probe_fn_00e_probe_supervisor():
                 out_g, err_g = _communicate_inner(p_iog, 2.0, "t_inner_devnull_stderr_out_eio", "hung")
                 assert b"SELFTEST_FAULT: capture I/O error:" in err_g, f"missing stdout capture fault diagnostic with non-PIPE stderr: {err_g!r}"
                 try:
-                    _verify_assert_res(p_iog.returncode, "t_inner_devnull_stderr_out_eio", rp_g, tk_g, err_g)
+                    _verify_assert_res(p_iog.returncode, "t_inner_devnull_stderr_out_eio", rp_g, tk_g, err_g, out_bytes=out_g)
                     raise AssertionError("_verify_assert_res accepted PASS despite stdout capture I/O error")
                 except _ProbeFault:
                     pass
@@ -5231,6 +5296,17 @@ def _probe_fn_00e_probe_supervisor():
             orig_waf_tr(w_sup, b"NOT_JSON\\n")
             time.sleep(10)
         _run_forked_probe("t_probe_corrupt_json_before_timeout", _write_corrupt_json_then_hang, limit=0.15, log_path=sub_log)
+        # Child probe writing invalid UTF-8 to result pipe (exiting cleanly or stalling past limit) must emit FAULT, never PASS/TIMEOUT with silent U+FFFD replacement.
+        def _write_bad_utf8_then_exit():
+            w_sup = sys._getframe(1).f_locals["w_fd"]
+            orig_waf_tr(w_sup, b'["PASS", "' + bytes([0xFF, 0xFE]) + b'"]\\n')
+            os._exit(0)
+        _run_forked_probe("t_forked_pipe_bad_utf8_fault", _write_bad_utf8_then_exit, limit=2.0, log_path=sub_log)
+        def _write_bad_utf8_then_hang():
+            w_sup = sys._getframe(1).f_locals["w_fd"]
+            orig_waf_tr(w_sup, bytes([0xFF, 0xFE]) + b"\\n")
+            time.sleep(10)
+        _run_forked_probe("t_probe_bad_utf8_before_timeout", _write_bad_utf8_then_hang, limit=0.15, log_path=sub_log)
         # Child probe that already wrote a complete JSON ["FAULT", ...] record to its result pipe before stalling past limit must emit FAULT, never TIMEOUT.
         orig_waf_ft = globals()["_write_all_fd"]
         def _stall_after_fault_write(fd, data):
@@ -5287,6 +5363,8 @@ def _probe_fn_00e_probe_supervisor():
         assert sub_done.get("t_forked_pipe_truncated_timeout", (None,))[0] == "FAULT", f"truncated >64 KiB result pipe before timeout was masked as TIMEOUT: {sub_done.get('t_forked_pipe_truncated_timeout')!r}"
         assert sub_done.get("t_probe_invalid_record_before_timeout", (None,))[0] == "FAULT", f"invalid status record before timeout was masked as TIMEOUT: {sub_done.get('t_probe_invalid_record_before_timeout')!r}"
         assert sub_done.get("t_probe_corrupt_json_before_timeout", (None,))[0] == "FAULT", f"corrupt JSON record before timeout was masked as TIMEOUT: {sub_done.get('t_probe_corrupt_json_before_timeout')!r}"
+        assert sub_done.get("t_forked_pipe_bad_utf8_fault", (None,))[0] == "FAULT", f"invalid UTF-8 result pipe was not classified as FAULT: {sub_done.get('t_forked_pipe_bad_utf8_fault')!r}"
+        assert sub_done.get("t_probe_bad_utf8_before_timeout", (None,))[0] == "FAULT", f"invalid UTF-8 result pipe before timeout was masked as TIMEOUT: {sub_done.get('t_probe_bad_utf8_before_timeout')!r}"
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=25.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -5898,8 +5976,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, ins_err = _communicate_inner(p_ins, 3.0, "06_sigterm_install_fail", "06_sigterm_install_fail hung")
-                _verify_assert_res(p_ins.returncode, "06_sigterm_install_fail", res_ins, tok_ins, ins_err)
+                ins_out, ins_err = _communicate_inner(p_ins, 3.0, "06_sigterm_install_fail", "06_sigterm_install_fail hung")
+                _verify_assert_res(p_ins.returncode, "06_sigterm_install_fail", res_ins, tok_ins, ins_err, out_bytes=ins_out)
             finally:
                 _stop_inner(p_ins)
                 _unlink_quiet(res_ins)
@@ -5997,8 +6075,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, c59_err = _communicate_inner(p_c59, 8.0, "06_sigterm_r59_cancel", "06_sigterm_r59_cancel hung")
-                _verify_assert_res(p_c59.returncode, "06_sigterm_r59_cancel", res_c59, tok_c59, c59_err)
+                c59_out, c59_err = _communicate_inner(p_c59, 8.0, "06_sigterm_r59_cancel", "06_sigterm_r59_cancel hung")
+                _verify_assert_res(p_c59.returncode, "06_sigterm_r59_cancel", res_c59, tok_c59, c59_err, out_bytes=c59_out)
             finally:
                 _stop_inner(p_c59)
                 _unlink_quiet(res_c59)
@@ -7311,8 +7389,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, fd_err = _communicate_inner(p_fd, 3.0, "09e_close_nonstd_fds", "09e_close_nonstd_fds hung")
-                _verify_assert_res(p_fd.returncode, "09e_close_nonstd_fds", res_fd, tok_fd, fd_err)
+                fd_out, fd_err = _communicate_inner(p_fd, 3.0, "09e_close_nonstd_fds", "09e_close_nonstd_fds hung")
+                _verify_assert_res(p_fd.returncode, "09e_close_nonstd_fds", res_fd, tok_fd, fd_err, out_bytes=fd_out)
             finally:
                 _stop_inner(p_fd)
                 _unlink_quiet(res_fd)
@@ -7620,7 +7698,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     p_rep, 2.0, "12b_repeat_itimer",
                     "blocking os.write hung when first SIGALRM fired before write(2) (one-shot timer bug)",
                 )
-                _verify_assert_res(p_rep.returncode, "12b_repeat_itimer", res_rep, tok_rep, rep_err)
+                _verify_assert_res(p_rep.returncode, "12b_repeat_itimer", res_rep, tok_rep, rep_err, out_bytes=rep_out)
             finally:
                 _unlink_quiet(res_rep)
                 p_rep.stdout.close()
@@ -8019,8 +8097,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, chld_err = _communicate_inner(p_chld, 5.0, "13a_sigchld_echild", "13a_sigchld_echild timed out")
-                _verify_assert_res(p_chld.returncode, "13a_sigchld_echild", res_chld, tok_chld, chld_err)
+                chld_out, chld_err = _communicate_inner(p_chld, 5.0, "13a_sigchld_echild", "13a_sigchld_echild timed out")
+                _verify_assert_res(p_chld.returncode, "13a_sigchld_echild", res_chld, tok_chld, chld_err, out_bytes=chld_out)
             finally:
                 if p_chld.poll() is None:
                     p_chld.kill()
@@ -8122,11 +8200,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, t_err = _communicate_inner(
+                t_out, t_err = _communicate_inner(
                     p_toctou, 2.0, "13c_open_reg_toctou",
                     "R72 TOCTOU FIFO open(2) blocked without O_NONBLOCK + fstat",
                 )
-                _verify_assert_res(p_toctou.returncode, "13c_open_reg_toctou", res_toc, tok_toc, t_err)
+                _verify_assert_res(p_toctou.returncode, "13c_open_reg_toctou", res_toc, tok_toc, t_err, out_bytes=t_out)
             finally:
                 _unlink_quiet(res_toc)
                 p_toctou.stdout.close()
@@ -8179,8 +8257,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         p_wf, 2.0, "13d_no_sigalrm_full_stderr",
                         "no-SIGALRM platform hung writing FAULT to full stderr pipe",
                     )
-                    _verify_assert_res(p_wf.returncode, "13d_no_sigalrm_full_stderr", res_wf, tok_wf, wf_err)
-                    assert not wf_out, f"expected empty stdout on no-SIGALRM full stderr, got out={wf_out!r}"
+                    _verify_assert_res(p_wf.returncode, "13d_no_sigalrm_full_stderr", res_wf, tok_wf, wf_err, out_bytes=wf_out)
                 finally:
                     _unlink_quiet(res_wf)
                     p_wf.stdout.close()
@@ -8405,11 +8482,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, br_err = _communicate_inner(
+                br_out, br_err = _communicate_inner(
                     p_br, 3.0, "13g_both_refused",
                     "R75 blocked in os.write when both setitimer and pthread_kill were refused",
                 )
-                _verify_assert_res(p_br.returncode, "13g_both_refused", res_br, tok_br, br_err)
+                _verify_assert_res(p_br.returncode, "13g_both_refused", res_br, tok_br, br_err, out_bytes=br_out)
             finally:
                 _unlink_quiet(res_br)
                 p_br.stdout.close()
@@ -8460,17 +8537,17 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, err_106 = _communicate_inner(p_106, 2.5, "13g2_r106_cross_thread_pkill", "R106 cross-thread pthread_kill hung")
-                _verify_assert_res(p_106.returncode, "13g2_r106_cross_thread_pkill", res_106, tok_106, err_106)
+                out_106, err_106 = _communicate_inner(p_106, 2.5, "13g2_r106_cross_thread_pkill", "R106 cross-thread pthread_kill hung")
+                _verify_assert_res(p_106.returncode, "13g2_r106_cross_thread_pkill", res_106, tok_106, err_106, out_bytes=out_106)
             finally:
                 _unlink_quiet(res_106)
                 p_106.stdout.close()
                 p_106.stderr.close()
 
         _run_forked_probe('13g2_r106_cross_thread_pkill', _probe_fn_13g2_r106_cross_thread_pkill, limit=4.0)
-        def _probe_fn_13g3_r113_watchdog_dual_fail():
-            # 13g3) R113: Dedicated isolated probe proving runtime watchdog pthread_kill EPERM falls back to os.kill(pid, SIGALRM), and dual failure exits 2 cleanly instead of hanging.
-            res_113a, tok_113a = _make_inner_res(pg_dir, "13g3_r113a")
+        def _probe_fn_13g3a_r113_os_kill_fallback():
+            # 13g3a) R113(a): Dedicated single-scenario probe proving runtime watchdog pthread_kill EPERM falls back to os.kill(pid, SIGALRM).
+            res_113a, tok_113a = _make_inner_res(pg_dir, "13g3a_r113")
             r113a_body = (
                 "import errno, fcntl, os, runpy, signal, sys, time\\n"
                 "m = runpy.run_path(sys.argv[1])\\n"
@@ -8506,15 +8583,18 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, err_113a = _communicate_inner(p_113a, 2.0, "13g3_r113a", "R113(a) watchdog os.kill fallback hung")
-                _verify_assert_res(p_113a.returncode, "13g3_r113a", res_113a, tok_113a, err_113a)
+                out_113a, err_113a = _communicate_inner(p_113a, 2.0, "13g3a_r113_os_kill_fallback", "R113(a) watchdog os.kill fallback hung")
+                _verify_assert_res(p_113a.returncode, "13g3a_r113_os_kill_fallback", res_113a, tok_113a, err_113a, out_bytes=out_113a)
             finally:
                 _unlink_quiet(res_113a)
                 p_113a.stdout.close()
                 p_113a.stderr.close()
-            # R113(b): When BOTH watchdog pthread_kill and os.kill(pid, SIGALRM) fail after probe succeeded, CLI subprocess on full stdout must fail closed with rc=2 (if it hangs, _communicate_inner raises supervisor-verified _ProbeTimeout).
+
+        _run_forked_probe('13g3a_r113_os_kill_fallback', _probe_fn_13g3a_r113_os_kill_fallback, limit=3.5)
+        def _probe_fn_13g3b_r113_watchdog_dual_fail():
+            # 13g3b) R113(b): Dedicated single-scenario probe proving dual watchdog pthread_kill + os.kill(pid, SIGALRM) failure fails closed with rc=2.
             r_w2, w_w2 = os.pipe()
-            res_w2, tok_w2 = _make_inner_res(pg_dir, "13g_r113")
+            res_w2, tok_w2 = _make_inner_res(pg_dir, "13g3b_r113")
             try:
                 fl_w2 = fcntl.fcntl(w_w2, fcntl.F_GETFL)
                 fcntl.fcntl(w_w2, fcntl.F_SETFL, fl_w2 | os.O_NONBLOCK)
@@ -8551,8 +8631,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 )
                 os.close(w_w2); w_w2 = None
                 try:
-                    extra_w2, err_w2 = _communicate_inner_custom_out(p_w2, 1.5, "13g3_r113_watchdog_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)", r_w2, b"K" * filled_w2)
-                    _verify_runner_res(p_w2.returncode, "13g3_r113_watchdog_dual_fail", res_w2, tok_w2, expected_rc=2, allow_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=err_w2, out_bytes=extra_w2)
+                    extra_w2, err_w2 = _communicate_inner_custom_out(p_w2, 1.5, "13g3b_r113_watchdog_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)", r_w2, b"K" * filled_w2)
+                    _verify_runner_res(p_w2.returncode, "13g3b_r113_watchdog_dual_fail", res_w2, tok_w2, expected_rc=2, allow_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=err_w2, out_bytes=extra_w2)
                     assert extra_w2 == b"", f"watchdog dual failure leaked stdout (R113): {extra_w2[:128]!r}"
                 finally:
                     _stop_inner(p_w2)
@@ -8562,7 +8642,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(r_w2)
                 if w_w2 is not None: os.close(w_w2)
 
-        _run_forked_probe('13g3_r113_watchdog_dual_fail', _probe_fn_13g3_r113_watchdog_dual_fail, limit=5.0)
+        _run_forked_probe('13g3b_r113_watchdog_dual_fail', _probe_fn_13g3b_r113_watchdog_dual_fail, limit=3.5)
         def _probe_fn_13g4_r114_active_proc_no_wd():
             # 13g4) R114: Dedicated isolated probe proving ACTIVE_PROCS non-empty refuses pthread_kill watchdog fallback immediately (ETIMEDOUT) without spawning threads.
             res_114, tok_114 = _make_inner_res(pg_dir, "13g4_r114")
@@ -8601,8 +8681,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                _, err_114 = _communicate_inner(p_114, 2.5, "13g4_r114_active_proc_no_wd", "R114 active-proc no-watchdog hung")
-                _verify_assert_res(p_114.returncode, "13g4_r114_active_proc_no_wd", res_114, tok_114, err_114)
+                out_114, err_114 = _communicate_inner(p_114, 2.5, "13g4_r114_active_proc_no_wd", "R114 active-proc no-watchdog hung")
+                _verify_assert_res(p_114.returncode, "13g4_r114_active_proc_no_wd", res_114, tok_114, err_114, out_bytes=out_114)
             finally:
                 _unlink_quiet(res_114)
                 p_114.stdout.close()
@@ -8690,7 +8770,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         if not _finish_probe_cleanup(None):
             raise SystemExit(125)
 """
-    probe_ids = ('00a_ref_case_symlink', '00b_ref_lstat_open_err', '00c_old_head_single_hop', '00d_nonstd_head_symlink', '00e_probe_supervisor', '01_git_timeout', '02_cf_query_timeout', '03_cf_stderr_trickle', '04_cf_close_wait', '05a_r64_forward_stderr_blocking', '05_full_stderr_pipe', '06_sigterm_cleanup', '07_blocking_pipe_sigalrm', '07b_r85_sigalrm_blocked_pending', '08_cli_fault_full_stderr', '09a_sigterm_popen_race', '09b_sigterm_waitpid_lock', '09c_sigterm_timeout_cleanup', '09d_dstate_wait_bound', '09e1_r101_spawn_startup_timeout', '09e2_r102_spawn_startup_sigterm', '09e_spawn_startup_bounds', '10a_nonzero_git_bg', '10b_nonzero_cf_bg', '10c_ok128_bg', '10d_cf_stdin_blk', '11a_pipe_buf_atomic', '11c_pollout_page_slot', '11d_stderr_leading_lf', '12a_prereap_killpg', '12b_repeat_itimer', '12c_nonblock_eagain', '12d_cf_close_flood', '13a_sigchld_echild', '13b_bounded_stdout_hdr', '13c_open_reg_toctou', '13d_no_sigalrm_full_stderr', '13e_setitimer_pkill_fallback', '13g_both_refused', '13g2_r106_cross_thread_pkill', '13g3_r113_watchdog_dual_fail', '13g4_r114_active_proc_no_wd', '13f_pack_refs_race', '11b_steady_red_lines')
+    probe_ids = ('00a_ref_case_symlink', '00b_ref_lstat_open_err', '00c_old_head_single_hop', '00d_nonstd_head_symlink', '00e_probe_supervisor', '01_git_timeout', '02_cf_query_timeout', '03_cf_stderr_trickle', '04_cf_close_wait', '05a_r64_forward_stderr_blocking', '05_full_stderr_pipe', '06_sigterm_cleanup', '07_blocking_pipe_sigalrm', '07b_r85_sigalrm_blocked_pending', '08_cli_fault_full_stderr', '09a_sigterm_popen_race', '09b_sigterm_waitpid_lock', '09c_sigterm_timeout_cleanup', '09d_dstate_wait_bound', '09e1_r101_spawn_startup_timeout', '09e2_r102_spawn_startup_sigterm', '09e_spawn_startup_bounds', '10a_nonzero_git_bg', '10b_nonzero_cf_bg', '10c_ok128_bg', '10d_cf_stdin_blk', '11a_pipe_buf_atomic', '11c_pollout_page_slot', '11d_stderr_leading_lf', '12a_prereap_killpg', '12b_repeat_itimer', '12c_nonblock_eagain', '12d_cf_close_flood', '13a_sigchld_echild', '13b_bounded_stdout_hdr', '13c_open_reg_toctou', '13d_no_sigalrm_full_stderr', '13e_setitimer_pkill_fallback', '13g_both_refused', '13g2_r106_cross_thread_pkill', '13g3a_r113_os_kill_fallback', '13g3b_r113_watchdog_dual_fail', '13g4_r114_active_proc_no_wd', '13f_pack_refs_race', '11b_steady_red_lines')
     probe_log = None
     probe_script = None
     probe_done = {}
@@ -8705,8 +8785,13 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         got_case = run(probe_script, [script, r, repo.linked_wt, green, repo.head_nonstd_symlink, probe_log, os.path.abspath(__file__)],
                        timeout=180, grace_sec=6.0)
         if os.path.exists(probe_log):
-            with open(probe_log, encoding="utf-8", errors="replace") as _rf:
-                probe_done, cleanup_confirmed, cleanup_failed_detail = _parse_combined_probe_log(_rf, probe_ids)
+            try:
+                with open(probe_log, "r", encoding="utf-8") as _rf:
+                    probe_done, cleanup_confirmed, cleanup_failed_detail = _parse_combined_probe_log(_rf, probe_ids)
+            except UnicodeDecodeError as _ude:
+                probe_done = {}
+                cleanup_confirmed = False
+                cleanup_failed_detail = "探针日志含非法 UTF-8 字节：%s" % _ude
     finally:
         for _tmp_p in (probe_log, probe_script):
             if _tmp_p:
@@ -9103,6 +9188,43 @@ def _verify_mutant_evaluator():
         json.dumps(["CLEANUP_DONE", "", ""]),
     ], ("p1",))
     ftd_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), ftd_cl, ftd_err)
+    # 组合探针日志字段契约：非字符串 detail、未知终态 kind、CLEANUP_DONE/CLEANUP_FAILED/START 附带非法字段一律判 FAULT。
+    nonstr_done, nonstr_cl, nonstr_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["FAIL", "p1", None]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+    ], ("p1",))
+    nonstr_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), nonstr_cl, nonstr_err)
+    intdet_done, intdet_cl, intdet_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["PASS", "p1", 123]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+    ], ("p1",))
+    intdet_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), intdet_cl, intdet_err)
+    badcd_done, badcd_cl, badcd_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["CLEANUP_DONE", "p1", "extra"]),
+    ], ("p1",))
+    badcd_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), badcd_cl, badcd_err)
+    badcf_done, badcf_cl, badcf_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["CLEANUP_FAILED", "p1", "leaked"]),
+    ], ("p1",))
+    badcf_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), badcf_cl, badcf_err)
+    badst_done, badst_cl, badst_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", "extra"]),
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+    ], ("p1",))
+    badst_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), badst_cl, badst_err)
+    badkd_done, badkd_cl, badkd_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["WEIRD", "p1", ""]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+    ], ("p1",))
+    badkd_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), badkd_cl, badkd_err)
     # allow_unescaped_red_obj 仅放行已知单个对象名内部的未转义换行且拒绝额外记录、其他对象与不良 stderr。
     _nl_obj = F + b"Chan/Thm/A\nB.lean"
     nl_valid, nl_extra, nl_other, nl_trunc, nl_bad_err = [], [], [], [], []
@@ -9126,6 +9248,12 @@ def _verify_mutant_evaluator():
         early_cl is False and early_err is not None and early_runner[3] == "FAULT",
         after_cl is False and after_err is not None and after_runner[3] == "FAULT",
         ftd_cl is False and ftd_err is not None and ftd_runner[3] == "FAULT",
+        nonstr_err is not None and nonstr_done.get("p1", (None,))[0] != "FAIL" and nonstr_runner[3] == "FAULT",
+        intdet_err is not None and intdet_done.get("p1", (None,))[0] != "PASS" and intdet_runner[3] == "FAULT",
+        badcd_cl is False and badcd_err is not None and badcd_runner[3] == "FAULT",
+        badcf_cl is False and badcf_err is not None and badcf_runner[3] == "FAULT",
+        badst_err is not None and badst_runner[3] == "FAULT",
+        badkd_err is not None and badkd_done.get("p1", (None,))[0] == "FAULT" and badkd_runner[3] == "FAULT",
         _classify_results(to_fault_out) == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), ("c1",), *_classify_results(to_fault_out))[0] == "FAULT",
         _classify_results(to_fault_err) == ([], [], ["c1"], []),
@@ -9842,7 +9970,7 @@ MUTANTS = [
      'import errno\nimport os\nimport re\n',
      'import errno\nimport os\nimport re\nimport resource\n',
      ('R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）阻塞 stderr 直接退 2 且不启动 Git', '探针:13d_no_sigalrm_full_stderr'),
-     ('探针:13d_no_sigalrm_full_stderr',)),
+     ()),
     ('R57 未核对松散引用真实大小写',
      '    verify_loose_ref_case(gitdir, ref, orig, git_ver)\n',
      '    pass\n',
@@ -10057,7 +10185,7 @@ MUTANTS = [
      '                        signal.setitimer(itimer, max(0.001, rem), _WRITE_ALARM_REPEAT_SEC)\n',
      '                        pass\n',
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
-     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:05a_r64_forward_stderr_blocking', '探针:05_full_stderr_pipe', '探针:07_blocking_pipe_sigalrm', '探针:08_cli_fault_full_stderr', '探针:11a_pipe_buf_atomic', '探针:12b_repeat_itimer', '探针:13e_setitimer_pkill_fallback', '探针:13g_both_refused', '探针:13g3_r113_watchdog_dual_fail')),
+     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:05a_r64_forward_stderr_blocking', '探针:05_full_stderr_pipe', '探针:07_blocking_pipe_sigalrm', '探针:08_cli_fault_full_stderr', '探针:11a_pipe_buf_atomic', '探针:12b_repeat_itimer', '探针:13e_setitimer_pkill_fallback', '探针:13g_both_refused', '探针:13g3a_r113_os_kill_fallback', '探针:13g3b_r113_watchdog_dual_fail')),
     ('R65 spawn_process 启动与登记期间未屏蔽取消信号导致刚启动进程组残留',
      '        if CANCEL_SIGNALS:\n            try:\n                old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)\n            except OSError as e:\n                raise Fault("GIT", b"sigmask", "运行环境拒绝屏蔽取消信号（%s），拒绝启动 Git 子进程" % (e.strerror or e))\n',
      '        old_mask = None\n',
@@ -10087,12 +10215,12 @@ MUTANTS = [
      '    alrm = getattr(signal, "SIGALRM", None)\n',
      '    alrm = signal.SIGALRM\n',
      ('探针:13d_no_sigalrm_full_stderr',),
-     ('探针:13d_no_sigalrm_full_stderr',)),
+     ()),
     ('R66 stdout 输出未设无进展有界时限导致满管道阻塞',
      '        for code, obj, msg in sorted(reds):\n            if emit(OUT_FD, b"RED", code, obj, msg, idle_timeout=STDOUT_WRITE_TIMEOUT_SEC) is not None:\n                break\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"),\n                       idle_timeout=STDOUT_WRITE_TIMEOUT_SEC, commit_on_full_write=True)\n',
      '        for code, obj, msg in sorted(reds):\n            emit(OUT_FD, b"RED", code, obj, msg)\n        if fault is None and not reds:\n            err = emit(OUT_FD, b"GREEN", "OK", head, "role=" + (role.decode() if role else "-"))\n',
      ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2',),
-     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback', '探针:13g3_r113_watchdog_dual_fail')),
+     ('R66 绿例遇已满阻塞 stdout 管道超时按 OUTPUT 退 2', 'R66 红例遇已满阻塞 stdout 管道保留退 1 不阻塞', 'R66 红项加故障例遇已满阻塞 stdout 管道仍到达 FAULT 退 2', '探针:13e_setitimer_pkill_fallback', '探针:13g3b_r113_watchdog_dual_fail')),
     ('R117 _close_nonstd_fds 优先采信可能不完整的 /proc/self/fd 而跳过内核 close_range',
      '    fn = _get_libc_close_range()\n    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n',
      '    try:\n        cand0 = os.listdir("/proc/self/fd")\n        if str(keep_fd) in cand0:\n            for n0 in cand0:\n                try:\n                    fd0 = int(n0)\n                except ValueError:\n                    continue\n                if fd0 >= 3 and fd0 != keep_fd:\n                    try:\n                        os.close(fd0)\n                    except OSError as e0:\n                        if e0.errno != errno.EBADF:\n                            raise\n            return\n    except OSError:\n        pass\n    fn = _get_libc_close_range()\n    if fn is None:\n        raise OSError(errno.ENOSYS, "运行环境缺少内核 close_range(2)，无法保证完整关闭子进程非标准描述符，拒绝继续启动子进程")\n',
@@ -10262,12 +10390,12 @@ MUTANTS = [
      '                    if not pkill_verified:\n                        # 先从独立工作线程实测一次跨线程 pthread_kill(main_tid, SIGALRM)，确认运行环境既允许建线程又允许跨线程发信号后再进入阻塞写。\n                        probe_ok = [False]\n\n                        def _probe_pkill(_tid=main_tid):\n                            try:\n                                signal.pthread_kill(_tid, alrm)\n                                probe_ok[0] = True\n                            except Exception:\n                                pass\n\n                        pt = threading.Thread(target=_probe_pkill, daemon=True)\n                        try:\n                            pt.start()\n                        except RuntimeError:\n                            can_pkill = False\n                            result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                            break\n                        pt.join()\n                        time.monotonic()\n                        if not probe_ok[0]:\n                            can_pkill = False\n                            result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                            break\n                        pkill_verified = True\n',
      '                    if not pkill_verified:\n                        try:\n                            signal.pthread_kill(main_tid, alrm)\n                            time.monotonic()\n                            pkill_verified = True\n                        except OSError:\n                            can_pkill = False\n                            result_err = OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))\n                            break\n',
      ('探针:13g2_r106_cross_thread_pkill',),
-     ('探针:13g2_r106_cross_thread_pkill',)),
+     ()),
     ('R113 看门狗运行期 pthread_kill 失败直接退出导致主线程永久阻塞满管道',
      '                    def _watch(_tid=main_tid, _ev=stop_ev, _wait=wd_wait):\n                        alrm_blocked = False\n                        if hasattr(signal, "pthread_sigmask"):\n                            try:\n                                signal.pthread_sigmask(signal.SIG_BLOCK, {alrm, *CANCEL_SIGNALS})\n                                alrm_blocked = True\n                            except OSError:\n                                pass\n                        if not _ev.wait(_wait):\n                            while not _ev.is_set():\n                                delivered = False\n                                try:\n                                    signal.pthread_kill(_tid, alrm)\n                                    delivered = True\n                                except OSError:\n                                    if alrm_blocked:\n                                        try:\n                                            os.kill(os.getpid(), alrm)\n                                            delivered = True\n                                        except OSError:\n                                            delivered = False\n                                if not delivered:\n                                    if _ev.is_set() or ACTIVE_PROCS:\n                                        return\n                                    # 仅在 ACTIVE_PROCS 为空（无活跃 Git 子进程）时允许进入看门狗回退；若两种唤醒原语均失效且主线程仍阻塞超时，直接退 2 失败闭合，绝不挂起或遗留子进程。\n                                    os._exit(2)\n                                _ev.wait(_WRITE_ALARM_REPEAT_SEC)\n',
      '                    def _watch(_tid=main_tid, _ev=stop_ev, _wait=wd_wait):\n                        if not _ev.wait(_wait):\n                            while not _ev.is_set():\n                                try:\n                                    signal.pthread_kill(_tid, alrm)\n                                except OSError:\n                                    return\n                                _ev.wait(_WRITE_ALARM_REPEAT_SEC)\n',
-     ('探针:13g3_r113_watchdog_dual_fail',),
-     ('探针:13g3_r113_watchdog_dual_fail',)),
+     ('探针:13g3a_r113_os_kill_fallback', '探针:13g3b_r113_watchdog_dual_fail'),
+     ('探针:13g3a_r113_os_kill_fallback', '探针:13g3b_r113_watchdog_dual_fail')),
     ('R73 松散引用在 lstat 与 scandir 间并发打包消失误判大小写不一致报 BAD_REV',
      '        if not exact_hit:\n            try:\n                os.lstat(nxt)\n            except OSError as e:\n                if e.errno in (errno.ENOENT, errno.ENOTDIR):\n                    return None\n                raise Fault("GIT", ref, "检查松散引用失败：%s" % (e.strerror or e))\n            case_mismatch = True\n',
      '        if not exact_hit:\n            case_mismatch = True\n',
