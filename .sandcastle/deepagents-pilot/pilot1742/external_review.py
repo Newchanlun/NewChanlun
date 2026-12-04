@@ -340,9 +340,17 @@ def prepare_review(target: ReviewTarget, source: Path, checkout: Path) -> Frozen
     merge_base = _git(checkout, "merge-base", target.base_sha, target.head_sha).decode().strip()
     if merge_base != target.merge_base_sha:
         raise IdentityError("merge-base 不符")
-    names = tuple(x.decode() for x in _git(checkout, "diff", "--name-only", "-z", "--no-ext-diff",
-                                          target.merge_base_sha, target.head_sha).split(b"\0") if x)
+    names = _changed_names(checkout, target)
     return FrozenReviewInput(checkout, names, review_prompt(target, names))
+
+
+def _changed_names(repo: Path, target: ReviewTarget) -> tuple[str, ...]:
+    """生成与仓库本地 diff.* 配置无关的变更文件清单，确保派发与复核的审查提示词逐字一致。"""
+    raw = _git(repo, "-c", "diff.renames=true", "-c", "diff.renameLimit=0",
+               "-c", "diff.submodule=short", "-c", "diff.relative=false",
+               "diff", f"-O{os.devnull}", "--name-only", "-z", "--no-ext-diff", "--no-textconv",
+               target.merge_base_sha, target.head_sha)
+    return tuple(x.decode() for x in raw.split(b"\0") if x)
 
 
 def _review_worker_env(extra: tuple[str, ...] = ()) -> dict[str, str]:
@@ -774,9 +782,7 @@ class ExternalReview:
             return None
 
     def _expected_prompt(self, target: ReviewTarget) -> str:
-        names = tuple(x.decode() for x in _git(self.source, "diff", "--name-only", "-z", "--no-ext-diff",
-                                              target.merge_base_sha, target.head_sha).split(b"\0") if x)
-        return review_prompt(target, names)
+        return review_prompt(target, _changed_names(self.source, target))
 
     def _launch_matches_contract(self, launch: object, model: str, expected_prompt: str) -> bool:
         return (isinstance(launch, dict)
@@ -784,17 +790,24 @@ class ExternalReview:
                 and launch.get("prompt") == expected_prompt
                 and launch.get("base_instructions") == CUSTOM_BASE_INSTRUCTIONS.get(model))
 
-    def _record_prelaunch_error(self, target: ReviewTarget, worker: Path, model: str, reason: str) -> None:
-        if (worker / "launch.json").exists():
+    @staticmethod
+    def _prelaunch_error_path(folder: Path, model: str) -> Path:
+        return folder / f"prelaunch-error-{model}.json"
+
+    def _record_prelaunch_error(self, target: ReviewTarget, folder: Path, model: str, reason: str) -> None:
+        worker = folder / model
+        if worker.is_dir() and not worker.is_symlink() and (worker / "launch.json").exists():
             return
-        worker.mkdir(mode=0o700, exist_ok=True)
-        _save(worker / "prelaunch_error.json", {"run_id": target.run_id, "model": model, "reason": reason})
+        _save(self._prelaunch_error_path(folder, model),
+              {"run_id": target.run_id, "model": model, "reason": reason})
 
     def _reuse_source(self, target: ReviewTarget) -> dict | None:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
         # 本 run 已有任何 worker 状态：双审已经开始，只能恢复双审，不能改走沿用。
-        if any((self.state_root / "runs" / target.key / model).exists() for model in MODELS):
+        run_folder = self.state_root / "runs" / target.key
+        if any((run_folder / model).exists() or self._prelaunch_error_path(run_folder, model).exists()
+               for model in MODELS):
             return None
         # 校验扫描目录名与 target.json 声明的键及 PR 号一致，防止错放他 PR 的 target+outcome 被当作本 PR 历史。
         for p in sorted((self.state_root / "runs").glob(f"r*-p{target.pr_number}-*/target.json")):
@@ -1064,7 +1077,7 @@ class ExternalReview:
                       "checkout": str(checkout), "prompt": frozen.prompt, "mode": "review"}
             if model in CUSTOM_BASE_INSTRUCTIONS:
                 launch["base_instructions"] = CUSTOM_BASE_INSTRUCTIONS[model]
-            (worker / "prelaunch_error.json").unlink(missing_ok=True)
+            self._prelaunch_error_path(folder, model).unlink(missing_ok=True)
             _save(worker / "launch.json", launch)
             with open(worker / "supervisor.log", "ab", opener=lambda p, f: os.open(p, f, 0o600)) as log:
                 try:
@@ -1159,10 +1172,11 @@ class ExternalReview:
             outcomes: list[ReviewOutcome] = []
             for model in MODELS:
                 worker = folder / model
-                has_launch = (worker / "launch.json").exists()
-                has_receipt = (worker / "receipt.json").exists()
+                is_link = worker.is_symlink()
+                has_launch = not is_link and (worker / "launch.json").exists()
+                has_receipt = not is_link and (worker / "receipt.json").exists()
                 if not has_launch and not has_receipt:
-                    pre_path = worker / "prelaunch_error.json"
+                    pre_path = self._prelaunch_error_path(folder, model)
                     if pre_path.exists():
                         try:
                             pre = _read(pre_path)
@@ -1234,10 +1248,12 @@ class ExternalReview:
         已有任何 worker 状态即为恢复，按原顺序串行：第一位 FAILED 后不再派发新的 reviewer，但已派发的照样收养到终态
         （否则会在另一位仍在运行时写出 outcome）；待对账立即上抛。"""
         self._stop.clear()  # 同一实例上次被中断后，恢复不能卡在旧的停止标志上
-        if any((folder / model).exists() for model in MODELS):
+        if any((folder / model).exists() or self._prelaunch_error_path(folder, model).exists() for model in MODELS):
             outcomes: list[ReviewOutcome] = []
             for model in MODELS:
-                if any(o.verdict == "FAILED" for o in outcomes) and not (folder / model / "launch.json").exists():
+                worker = folder / model
+                has_launch = not worker.is_symlink() and (worker / "launch.json").exists()
+                if any(o.verdict == "FAILED" for o in outcomes) and not has_launch:
                     continue
                 try:
                     outcomes.append(self.run_review(target, model, folder))
@@ -1245,7 +1261,7 @@ class ExternalReview:
                     raise
                 except Exception as error:
                     reason = str(error).strip() or type(error).__name__
-                    self._record_prelaunch_error(target, folder / model, model, reason)
+                    self._record_prelaunch_error(target, folder, model, reason)
                     outcomes.append(ReviewOutcome(model, "FAILED", None, reason))
             return outcomes
         with ThreadPoolExecutor(max_workers=len(MODELS)) as pool:
@@ -1264,7 +1280,7 @@ class ExternalReview:
                 raise failure  # 与串行一致：待对账和中断不折算成 FAILED。
             if failure is not None:
                 reason = str(failure).strip() or type(failure).__name__
-                self._record_prelaunch_error(target, folder / model, model, reason)
+                self._record_prelaunch_error(target, folder, model, reason)
                 outcomes.append(ReviewOutcome(model, "FAILED", None, reason))
             else:
                 outcomes.append(future.result())

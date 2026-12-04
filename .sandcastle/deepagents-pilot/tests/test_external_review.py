@@ -2794,14 +2794,14 @@ def test_resume_publication_publishes_error_for_first_reviewer_prelaunch_failure
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
     assert not (folder / MODELS[0] / "launch.json").exists()
-    assert (folder / MODELS[0] / "prelaunch_error.json").exists()
+    assert (folder / f"prelaunch-error-{MODELS[0]}.json").exists()
     # 清除挂起 effect 模拟崩溃发生在请求发出前，然后恢复发布
     (folder / "effects" / "status-error.json").unlink(missing_ok=True)
     resumed = lane.review_pr(1810, 1)
     assert resumed["verdict"] == "FAILED" and resumed["state"] == "error"
     assert resumed["publication"]["state"] == "error"
 
-    # 若篡改未发布 outcome.json 为 PASS，含 prelaunch_error.json 时必须拒绝为 STALE
+    # 若篡改未发布 outcome.json 为 PASS，含 prelaunch-error 时必须拒绝为 STALE
     forged = dict(resumed)
     forged.pop("publication", None)
     forged["verdict"] = "PASS"
@@ -2812,3 +2812,30 @@ def test_resume_publication_publishes_error_for_first_reviewer_prelaunch_failure
     rejected = lane.review_pr(1810, 1)
     assert rejected["verdict"] == "STALE"
     assert lane.gateway.sent == sent_before
+
+
+def test_symlink_worker_prelaunch_error_stays_inside_run_folder_and_orderfile_does_not_break_review(lane, tmp_path):
+    """符号链接 worker 目录失败时启动前错误必须落在受管 run 目录内、不写出外部目录；
+    宿主源仓库存在本地 diff.orderFile 时，派发与复核的审查提示词仍须逐字一致。"""
+    # 1. 宿主源仓库配置反转文件顺序的 diff.orderFile：仍应正常 PASS 且 _expected_prompt 逐字匹配
+    order_file = tmp_path / "order.txt"
+    order_file.write_text("changed-1\nchanged-0\n")
+    subprocess.run(["git", "-C", str(lane.source), "config", "diff.orderFile", str(order_file)], check=True)
+    passed = lane.review_pr(1810, 1)
+    assert passed["verdict"] == "PASS"
+    passed_target = ReviewTarget(**passed["target"])
+    passed_folder = lane.state_root / "runs" / passed_target.key
+    for model in MODELS:
+        launch = json.loads((passed_folder / model / "launch.json").read_text())
+        assert launch["prompt"] == lane._expected_prompt(passed_target)
+
+    # 2. attempt 2 的首个 worker 为指向受管目录外的符号链接：不得写出外部目录，且失败回执留在 run 目录内
+    outside = tmp_path / "outside-target"
+    outside.mkdir()
+    target2 = lane.target(1810, 2)
+    folder2 = lane.state_root / "runs" / target2.key
+    (folder2 / MODELS[0]).symlink_to(outside)
+    failed = lane.review_pr(1810, 2)
+    assert failed["verdict"] == "FAILED" and failed["state"] == "error"
+    assert list(outside.iterdir()) == []
+    assert (folder2 / f"prelaunch-error-{MODELS[0]}.json").exists()
