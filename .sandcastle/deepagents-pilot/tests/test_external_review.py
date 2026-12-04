@@ -2548,3 +2548,23 @@ def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
     with pytest.raises(IdentityError, match="模型、提示词或基础指令不同"):
         lane.migrate_stale(1810, 1)
     assert "publication" not in json.loads(outcome_path.read_text())
+
+
+def test_status_description_carries_contract_tag_within_140_chars(lane, env):
+    """正式审查与沿用发布的 success 状态描述都携带当前合同短签 c=<8 hex> 且不超过 140 字符。"""
+    first = lane.review_pr(1810)
+    assert first["verdict"] == "PASS"
+    first_desc = first["publication"]["description"]
+    assert module.status_contract_tag() in first_desc.split()
+    assert module.status_matches_contract(first_desc)
+    assert not module.status_matches_contract(first_desc, "sha256:" + "0" * 64)
+    assert len(first_desc) <= 140
+
+    _advance_main(lane, env)
+    reused = lane.review_pr(1810)
+    assert "reused_from" in reused
+    reused_desc = reused["publication"]["description"]
+    assert module.status_contract_tag() in reused_desc.split()
+    assert module.status_matches_contract(reused_desc)
+    assert f"reuse={first['run_id']} p={first['target']['patch_id'][7:19]}" in reused_desc
+    assert len(reused_desc) <= 140

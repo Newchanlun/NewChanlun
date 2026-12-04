@@ -38,7 +38,7 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 `gemini-4-neon-xhigh` 仅限正式独审入口使用（`EXTERNAL_REVIEW_ONLY_MODELS`），不作为主控或通用工蜂模型。Codex 默认 17 KB 的基础系统指令会触发 Antigravity `429 RESOURCE_EXHAUSTED`，因此控制器在 `launch.json` 显式下发 `CUSTOM_BASE_INSTRUCTIONS["gemini-4-neon-xhigh"]`（与 `../external-review-worker.mts` 的 `REVIEW_BASE_INSTRUCTIONS` 逐字节一致），由监督进程通过 `model_instructions_file` 传入并在 `receipt.json` 记录 `base_instructions_sha256` 供控制器逐项校验。
 
-POLICY、模型名单、提示词与 `CUSTOM_BASE_INSTRUCTIONS` 均进入 `REVIEW_CONTRACT`：换组合或改基础指令后，旧合同下的 PASS 不能沿用，旧合同下的 STALE 也不能 `migrate-stale`，都须在新合同下重审。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍计入完结与否决判断：控制器按 run 目录里实有的 worker 读，不只读当前 `MODELS`。
+POLICY、模型名单、提示词与 `CUSTOM_BASE_INSTRUCTIONS` 均进入 `REVIEW_CONTRACT`：换组合或改基础指令后，旧合同下的 PASS 不能沿用，旧合同下的 STALE 也不能 `migrate-stale`，都须在新合同下重审。状态 `description` 携带当前合同短签 `c=<REVIEW_CONTRACT 前 8 位 hex>`（含沿用描述仍不超过 GitHub 140 字符上限）；`review_sweep` 读取 `deepagents/review=success` 时核对该合同短签，未携带当前短签的旧合同绿灯不放行自动合入，且只续跑当前合同的 attempt，对旧合同的已完成或未完成记录均保留原证并分配新 attempt 编号发起三审。残余边界：GitHub 分支保护本身只校验状态名与来源 App、不校验 `description`；切换部署后旧合同绿灯 PR 由 `review_sweep` 派发三审并写 `pending` 覆盖旧状态，期间不得绕过 sweep 手动合入未经三审的旧绿灯 PR。旧 run 里已退役 reviewer 留下的派发与 BLOCK 证据仍计入完结与否决判断：控制器按 run 目录里实有的 worker 读，不只读当前 `MODELS`。
 
 部署后照常先跑 `review_preflight.py`，它探测的就是当前三位正式审查员；审查员派发不依赖 `SANDCASTLE_MAIN_MODEL` 取值，`.sandcastle/codex-child.ts` 的 `EXTERNAL_REVIEW_MODELS` 中除 `EXTERNAL_REVIEW_ONLY_MODELS` 外的模型进入 `ALLOWED_MODELS`，仅限独审的模型（`gemini-4-neon-xhigh`）仅在正式独审入口单独准入。若后续需要切换正式组合，须同步修改三处并保持一致（测试核对）：`pilot1742/external_review.py`、`review_preflight.py` 与 `../codex-child.ts` 的 `EXTERNAL_REVIEW_MODELS`。
 

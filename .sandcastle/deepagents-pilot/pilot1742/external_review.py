@@ -100,6 +100,22 @@ REVIEW_CONTRACT = "sha256:" + hashlib.sha256(
 ).hexdigest()
 
 
+def status_contract_tag(contract: str | None = None) -> str:
+    """commit status 描述中的审查合同短签（c=<REVIEW_CONTRACT 前 8 位 hex>），兼容 140 字符上限与 reuse 描述。"""
+    value = REVIEW_CONTRACT if contract is None else contract
+    return f"c={value.removeprefix('sha256:')[:8]}"
+
+
+def status_matches_contract(description: str | None, contract: str | None = None) -> bool:
+    """检查 commit status 描述是否携带精确的审查合同短签（按空白分词全词匹配）。"""
+    if not isinstance(description, str):
+        return False
+    value = REVIEW_CONTRACT if contract is None else contract
+    if not value.removeprefix("sha256:"):
+        return False
+    return status_contract_tag(value) in description.split()
+
+
 @dataclass(frozen=True)
 class ReviewTarget:
     repository_id: int
@@ -495,7 +511,8 @@ class StatusPublisher:
 
     def publish(self, state: str, reused_from: str | None = None) -> dict:
         target = self.target
-        description = f"run={target.run_id} b={target.base_sha[:12]} h={target.head_sha[:12]} {state}"
+        tag = status_contract_tag(target.review_contract or REVIEW_CONTRACT)
+        description = f"run={target.run_id} b={target.base_sha[:8]} h={target.head_sha[:8]} {tag} {state}"
         if reused_from:
             description += f" reuse={reused_from} p={target.patch_id[7:19]}"
         def probe() -> dict | None:
@@ -1265,7 +1282,7 @@ class ExternalReview:
             publisher = StatusPublisher(self.gateway, target, folder, self.state_root / "status-locks",
                                         controller=publisher_head)
             migration = {"review_controller": target.controller_code_head, "publisher_controller": publisher_head,
-                         "publisher_admission": admission}
+                         "publisher_admission": admission, "verified_review_contract": REVIEW_CONTRACT}
             try:
                 return self.recover_stale(target, folder, publisher, saved, migration)
             except Stale as error:

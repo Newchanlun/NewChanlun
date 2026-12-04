@@ -79,6 +79,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
+from . import external_review
 from .external_review import (
     DEFAULT_IDENTITY,
     IDENTITY_CONFIG,
@@ -235,15 +236,23 @@ class GhCli:
 
     def checks(self, head: str, bindings: dict[str, int]) -> dict[str, str]:
         """该 head 上每个受绑定检查名的最新结论（success / failure / pending），只认 bindings 给出的来源 App；
-        同名但出自别的 App 的 status 或 check run 不算，没有绑定 App 的结论就当没有。"""
+        同名但出自别的 App 的 status 或 check run 不算，没有绑定 App 的结论就当没有。
+        对正式审查状态（external_review.CONTEXT），success 还必须携带当前审查合同短签（c=<8 hex>），
+        旧合同发布的同名绿灯不视为通过，也不回落读取更早的历史状态。"""
         result: dict[str, str] = {}
+        seen_statuses: set[str] = set()
         statuses = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/statuses?per_page=100",
                                     "--jq", ".[] | @json")
         for item in statuses:  # 列表接口新的在前：每个名字只取绑定 App 发的最新一条
             name = item["context"]
-            if name in bindings and name not in result and \
+            if name in bindings and name not in seen_statuses and \
                     (item.get("creator") or {}).get("login") == self._bot(bindings[name]):
-                result[name] = {"success": "success", "pending": "pending"}.get(item["state"], "failure")
+                seen_statuses.add(name)
+                state = {"success": "success", "pending": "pending"}.get(item["state"], "failure")
+                if name == external_review.CONTEXT and state == "success" and \
+                        not external_review.status_matches_contract(item.get("description")):
+                    continue
+                result[name] = state
         runs = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/check-runs?per_page=100",
                                 "--jq", ".check_runs[] | @json")
         for run in sorted(runs, key=lambda r: (r.get("started_at") or "", r["id"])):  # 重跑时后者覆盖前者
@@ -416,21 +425,36 @@ class Sweep:
         marker.write_text(str(time.time()))
         return f"resume-{action}", {"pid": self._launch(number, head, attempt), "attempt": attempt}
 
+    @staticmethod
+    def _matches_contract(row: dict[str, Any]) -> bool:
+        target = row["target"]
+        if target.get("policy_version") != external_review.POLICY:
+            return False
+        recorded = target.get("review_contract", "")
+        if recorded == external_review.REVIEW_CONTRACT:
+            return True
+        outcome = row.get("outcome") or {}
+        migrated = outcome.get("migrated")
+        return (recorded == "" and isinstance(migrated, dict)
+                and migrated.get("verified_review_contract") == external_review.REVIEW_CONTRACT)
+
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy:
             return "running", None
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
-        final = [r for r in runs if r["outcome"] and r["outcome"].get("verdict") != "STALE"]
-        if any("publication" in r["outcome"] for r in final):
-            return "done", None
+        contract_runs = [r for r in runs if self._matches_contract(r)]
+        latest = max(contract_runs, key=lambda r: int(r["target"].get("registered_at_ns", 0)), default=None)
+        if latest is not None and latest["outcome"] and latest["outcome"].get("verdict") != "STALE":
+            if "publication" in latest["outcome"]:
+                return "done", None
+            if running >= self.max_running:
+                return "queued", None
+            if latest["target"].get("base_sha") != base:
+                return "needs-reconcile", None
+            return self._resume_once(number, head, latest["target"]["attempt"], "publish")
         if running >= self.max_running:
             return "queued", None
-        if final:  # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
-            row = max(final, key=lambda r: r["target"]["registered_at_ns"])
-            if row["target"].get("base_sha") != base:
-                return "needs-reconcile", None
-            return self._resume_once(number, head, row["target"]["attempt"], "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
@@ -451,11 +475,10 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        current = [r for r in runs if r["target"].get("base_sha") == base]
-        live = [r for r in current if not r["outcome"]]
-        if live:  # 中断：同一 attempt 续跑一次
-            return self._resume_once(number, head, max(r["target"]["attempt"] for r in live), "review")
-        attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
+        if latest is not None and not latest["outcome"] and latest["target"].get("base_sha") == base:
+            return self._resume_once(number, head, latest["target"]["attempt"], "review")
+        all_base = [r for r in runs if r["target"].get("base_sha") == base]
+        attempt = max((r["target"]["attempt"] for r in all_base), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
         marker = self.folder / f"p{number}-{head}-{base}-a{attempt}.launched"

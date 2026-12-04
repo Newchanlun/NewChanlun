@@ -1459,8 +1459,12 @@ def _gh_fake(statuses, runs, apps=None):
     return gh
 
 
-def _status(context, state, login):
-    return {"context": context, "state": state, "creator": {"login": login, "type": "Bot"}}
+def _status(context, state, login, description=None):
+    from pilot1742 import external_review
+    if description is None and context == external_review.CONTEXT and state == "success":
+        description = f"run=test b=00000000 h=00000000 {external_review.status_contract_tag()} success"
+    return {"context": context, "state": state, "creator": {"login": login, "type": "Bot"},
+            **({"description": description} if description is not None else {})}
 
 
 def _run(name, conclusion, app_id, run_id=1):
@@ -1619,3 +1623,119 @@ def test_manual_loop_logs_actions_taken_before_a_timeout(lane, monkeypatch, caps
     assert module.main(["--private-key", "/k"]) == 0
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [a["action"] for a in lines] == ["merged", "round-skipped"]
+
+
+def test_legacy_contract_status_success_does_not_count_or_fall_back(monkeypatch):
+    """旧合同或无合同短签的 deepagents/review=success 不算通过，且最新一条不匹配时不回落读取更早的绿灯。"""
+    from pilot1742 import external_review
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    apps = {"newchanlun-review-gate": 5664795, "github-actions": 15368}
+    bindings = {"deepagents/review": 5664795, "ci-ok": 15368, "DevSkim": 15368}
+    runs = [_run("DevSkim", "success", 15368, 1), _run("ci-ok", "success", 15368, 2)]
+
+    # 1. 旧双审无 c= 短签的 success 不算
+    legacy_no_tag = [_status("deepagents/review", "success", "newchanlun-review-gate[bot]",
+                             description="run=old b=111111111111 h=222222222222 success")]
+    monkeypatch.setattr(cli, "_gh", _gh_fake(legacy_no_tag, runs, apps))
+    assert cli.checks("a" * 40, bindings) == {"ci-ok": "success", "DevSkim": "success"}
+
+    # 2. 携带旧合同 c= 短签的 success 不算，且不回落到更早一条带当前短签的 success
+    stale_over_current = [
+        _status("deepagents/review", "success", "newchanlun-review-gate[bot]",
+                description="run=old b=11111111 h=22222222 c=00000000 success"),
+        _status("deepagents/review", "success", "newchanlun-review-gate[bot]",
+                description=f"run=cur b=11111111 h=22222222 {external_review.status_contract_tag()} success"),
+    ]
+    monkeypatch.setattr(cli, "_gh", _gh_fake(stale_over_current, runs, apps))
+    assert cli.checks("a" * 40, bindings) == {"ci-ok": "success", "DevSkim": "success"}
+
+    # 3. 绑定 App 带当前合同短签的 success 通过；伪造来源即便带同样短签仍被拒
+    spoof_over_current = [
+        _status("deepagents/review", "success", "someone-else[bot]",
+                description=f"run=spoof b=11111111 h=22222222 {external_review.status_contract_tag()} success"),
+        _status("deepagents/review", "success", "newchanlun-review-gate[bot]",
+                description=f"run=cur b=11111111 h=22222222 {external_review.status_contract_tag()} success"),
+    ]
+    monkeypatch.setattr(cli, "_gh", _gh_fake(spoof_over_current, runs, apps))
+    assert cli.checks("a" * 40, bindings) == {name: "success" for name in bindings}
+
+
+def test_sweep_rejects_legacy_green_and_merges_only_after_current_contract_passes(lane, monkeypatch):
+    """同一 head 保留旧双审绿灯时：sweep 不判 done、不合入，派新编号三审；三审发带当前短签的 success 后才合入。"""
+    from pilot1742 import external_review
+    head = lane.gateway.pr["head"]["sha"]
+    lane.gateway.bot = "newchanlun-review-gate[bot]"
+    with monkeypatch.context() as mp:
+        mp.setattr(external_review, "MODELS", ("gpt-6.2-sol", "gpt-6.2-astra"))
+        mp.setattr(external_review, "POLICY", "external-pr-v2-gpt62")
+        mp.setattr(external_review, "REVIEW_CONTRACT", "sha256:" + "1" * 64)
+        old_result = lane.review_pr(1810, 1)
+    assert old_result["verdict"] == "PASS"
+
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    apps = {"newchanlun-review-gate": 5664795, "github-actions": 15368}
+    runs = [_run("DevSkim", "success", 15368, 1), _run("ci-ok", "success", 15368, 2)]
+
+    def live_checks(sha, bindings):
+        # FakeGateway.statuses(sha) 已经按最新在前返回真实 StatusPublisher 写出的 statuses
+        statuses = lane.gateway.statuses(sha)
+        monkeypatch.setattr(cli, "_gh", _gh_fake(statuses, runs, apps))
+        return cli.checks(sha, bindings)
+
+    github = FakeGitHub(lane)
+    github.checks = live_checks
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert acts(actions) == ["launch", "waiting"]
+    assert host.spawned == [(1810, 2, head)]
+    assert github.calls == []
+
+    # 完成三模型 attempt=2 后，下一轮判 done 并合入
+    host.rows.clear()
+    new_result = lane.review_pr(1810, 2)
+    assert new_result["verdict"] == "PASS" and [r["model"] for r in new_result["reviews"]] == list(MODELS)
+    actions2 = sweep.tick()
+    assert acts(actions2) == ["done", "merged"]
+    assert ("merge", 1810, head) in github.calls
+
+
+@pytest.mark.parametrize("kind", ["unfinished", "unpublished"])
+def test_legacy_unfinished_or_unpublished_attempt_launches_new_attempt_without_stalling(lane, monkeypatch, kind):
+    """旧合同未完成或未发布的 attempt 不应续跑或卡死在 needs-operator/needs-reconcile，
+    sweep 须保留旧证据并分配大于历史编号的新 attempt 发起当前合同审查。"""
+    from pilot1742 import external_review
+    head = lane.gateway.pr["head"]["sha"]
+    with monkeypatch.context() as mp:
+        mp.setattr(external_review, "MODELS", ("gpt-6.2-sol", "gpt-6.2-astra"))
+        mp.setattr(external_review, "POLICY", "external-pr-v2-gpt62")
+        mp.setattr(external_review, "REVIEW_CONTRACT", "sha256:" + "2" * 64)
+        if kind == "unfinished":
+            old_target = lane.target(1810, 1)
+            old_dir = lane.state_root / "runs" / old_target.key
+        else:
+            old_res = lane.review_pr(1810, 1)
+            old_dir = lane.state_root / "runs" / ReviewTarget(**old_res["target"]).key
+            outcome_path = old_dir / "outcome.json"
+            saved = json.loads(outcome_path.read_text())
+            saved.pop("publication", None)
+            outcome_path.write_text(json.dumps(saved))
+
+    sweep, host, _ = make(lane)
+    first = sweep.tick()
+    assert acts(first) == ["launch"]
+    assert host.spawned == [(1810, 2, head)]
+    assert (old_dir / "target.json").exists()  # 旧合同记录保留
+    assert acts(sweep.tick()) == ["done"]
+
+
+def test_current_contract_published_a1_does_not_shadow_newer_interrupted_a2(lane):
+    """同一 head 上当前合同 A1 已发布，而更新登记的当前合同 A2 中断未写 outcome 时，
+    sweep 必须恢复 A2 而不能被 A1 遮蔽并返回 done。"""
+    head = lane.gateway.pr["head"]["sha"]
+    assert lane.review_pr(1810, 1)["verdict"] == "PASS"
+    lane.target(1810, 2)  # 当前合同 A2 登记后中断（无 outcome）
+
+    sweep, host, _ = make(lane, run=False)
+    actions = sweep.tick()
+    assert acts(actions) == ["resume-review"]
+    assert host.spawned == [(1810, 2, head)]
