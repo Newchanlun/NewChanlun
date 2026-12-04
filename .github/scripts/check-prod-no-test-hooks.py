@@ -305,7 +305,7 @@ _IDENT_FAST = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _WS_RUN = re.compile(r"\s+")
 _PATH_ATTR_RE = re.compile(r'#\[path = "')
 _ENV_READ_TOK = [("ident", "env"), ("punct", ":"), ("punct", ":")]
-_HAS_MOD_RE = re.compile(r"\bmod\s+[A-Za-z_][A-Za-z0-9_]*\s*;|\bmod\s*/\*")
+_HAS_MOD_RE = re.compile(r"\bmod\b")
 _HAS_ENV_RE = re.compile(r"\benv\b")
 _HAS_VAR_RE = re.compile(r"\bvar(?:_os)?\b")
 

@@ -393,7 +393,6 @@ required-features = ["research_probes"]
 [[bin]]
 name = "p123_fast_replay"
 path = "src/bin/p123_fast_replay.rs"
-required-features = ["research_probes"]
 
 [[bin]]
 name = "p124_merge"

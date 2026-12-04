@@ -154,6 +154,19 @@ class ProdHookCheckerTests(unittest.TestCase):
                  patch.object(gen._checker, "ROOTS", ("src",)):
                 self.assertEqual(checker.env_violations(root), [])
 
+    def test_env_axis_traverses_mod_with_comment_before_semicolon(self):
+        gen = checker.load_gen()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "src").mkdir()
+            (root / "src/lib.rs").write_text("mod child /* inline comment */;\n", encoding="utf-8")
+            (root / "src/child.rs").write_text('fn f() { let _ = std::env::var("S_UNLISTED_COMMENT_MOD"); }\n',
+                                               encoding="utf-8")
+            with patch.object(gen, "CRATE_ROOTS", ("src/lib.rs",)), \
+                 patch.object(gen._checker, "ROOTS", ("src",)):
+                violations = checker.env_violations(root)
+                self.assertTrue(any("S_UNLISTED_COMMENT_MOD" in v for v in violations), violations)
+
     def test_roots_cover_pr_write_set_and_exist(self):
         root = Path(__file__).resolve().parents[2]
         self.assertIn("rust/src/bin/s_structure_session.rs", checker.ROOTS)

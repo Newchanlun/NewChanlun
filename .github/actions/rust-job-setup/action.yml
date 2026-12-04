@@ -135,7 +135,14 @@ runs:
       shell: bash
       run: |
         if [ "${CI_SKIP_DEP_OPT2:-}" = 1 ]; then
-          echo "dep_opt_level=0 (CI_SKIP_DEP_OPT2=1)"
+          orig_home="${CARGO_HOME:-$HOME/.cargo}"
+          job_home="$RUNNER_TEMP/cargo-home-no-dep-opt2"
+          mkdir -p "$orig_home/registry" "$orig_home/git" "$job_home"
+          ln -sfn "$orig_home/registry" "$job_home/registry"
+          ln -sfn "$orig_home/git" "$job_home/git"
+          printf '[profile.dev.package."*"]\nopt-level = 0\n' > "$job_home/config.toml"
+          echo "CARGO_HOME=$job_home" >> "$GITHUB_ENV"
+          echo "dep_opt_level=0 (CI_SKIP_DEP_OPT2=1, isolated CARGO_HOME=$job_home)"
           exit 0
         fi
         cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"

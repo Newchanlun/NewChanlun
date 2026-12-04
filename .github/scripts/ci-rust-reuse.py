@@ -93,27 +93,41 @@ class _GitHubHTTPSClient:
                 pass
             self._local.conn = None
 
-    def get_json(self, path: str, timeout: float):
+    def get_json(self, path: str, end: float, clock):
         req_path = path if path.startswith("/") else "/" + path
         for attempt in range(2):
-            conn = self._conn(timeout)
+            left = end - clock()
+            if left <= 0:
+                raise TimeoutError("reuse lookup deadline exceeded")
+            conn = self._conn(min(60.0, left))
             try:
                 conn.request("GET", req_path, headers=self._headers)
                 resp = conn.getresponse()
-                body = resp.read()
+                chunks: list[bytes] = []
+                while True:
+                    left = end - clock()
+                    if left <= 0:
+                        raise TimeoutError("reuse lookup deadline exceeded")
+                    if conn.sock is not None:
+                        conn.sock.settimeout(min(60.0, left))
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                body = b"".join(chunks)
                 encoding = (resp.getheader("Content-Encoding") or "").lower()
                 status = resp.status
                 reason = resp.reason
             except (http.client.RemoteDisconnected, http.client.BadStatusLine, BrokenPipeError, ConnectionResetError):
                 self._reset()
-                if attempt == 0:
+                if attempt == 0 and end - clock() > 0:
                     continue
                 raise
             except Exception:
                 self._reset()
                 raise
             if status != 200:
-                if status >= 500 and attempt == 0:
+                if status >= 500 and attempt == 0 and end - clock() > 0:
                     self._reset()
                     continue
                 raise RuntimeError(f"GitHub API HTTP {status} {reason} for {req_path}")
@@ -121,6 +135,20 @@ class _GitHubHTTPSClient:
                 body = gzip.decompress(body)
             return json.loads(body)
         raise RuntimeError(f"GitHub API retry exhausted for {req_path}")
+
+
+def _remaining(api) -> float | None:
+    rem = getattr(api, "_remaining", None)
+    return None if rem is None else rem()
+
+
+def _await_future(api, fut):
+    left = _remaining(api)
+    if left is None:
+        return fut.result()
+    if left <= 0:
+        raise TimeoutError("reuse lookup deadline exceeded")
+    return fut.result(timeout=left)
 
 
 def deadline_api(seconds: float = DEADLINE_SECONDS, clock=time.monotonic, call=None):
@@ -137,12 +165,13 @@ def deadline_api(seconds: float = DEADLINE_SECONDS, clock=time.monotonic, call=N
         if call is not None:
             return call(path)
         if http_client is not None:
-            return http_client.get_json(path, min(60.0, left))
+            return http_client.get_json(path, end, clock)
         out = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True,
                              timeout=min(60, left)).stdout
         return json.loads(out)
 
     api._concurrent_ok = (call is None)
+    api._remaining = lambda: end - clock()
     return api
 
 
@@ -199,11 +228,14 @@ def branch_only_targets_main(api, repo: str, branch: str) -> bool:
         if pr["base"]["ref"] != "main" or pr["base"]["repo"]["id"] != pr["head"]["repo"]["id"]:
             return False
     if _concurrent_ok(api) and len(prs) > 1:
-        with ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(prs))) as pool:
+        pool = ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(prs)))
+        try:
             futs = [pool.submit(pages, api, f"repos/{repo}/issues/{pr['number']}/events") for pr in prs]
             for fut in futs:
-                if any(e.get("event") in BASE_CHANGE_EVENTS for e in fut.result()):
+                if any(e.get("event") in BASE_CHANGE_EVENTS for e in _await_future(api, fut)):
                     return False
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
         return True
     for pr in prs:
         if any(e.get("event") in BASE_CHANGE_EVENTS for e in pages(api, f"repos/{repo}/issues/{pr['number']}/events")):
@@ -233,10 +265,13 @@ def created(run) -> datetime.datetime:
 
 def _verify_candidate(api, repo: str, run: dict, ours_github: str, base: str, skip: re.Pattern) -> bool:
     if _concurrent_ok(api):
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        pool = ThreadPoolExecutor(max_workers=2)
+        try:
             f_tree = pool.submit(tree_entries, api, repo, run["head_sha"], skip)
             f_cmp = pool.submit(base_side_touches_github, api, repo, run["head_sha"], base, skip)
-            return github_part(f_tree.result()) == ours_github and not f_cmp.result()
+            return github_part(_await_future(api, f_tree)) == ours_github and not _await_future(api, f_cmp)
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
     return (github_part(tree_entries(api, repo, run["head_sha"], skip)) == ours_github
             and not base_side_touches_github(api, repo, run["head_sha"], base, skip))
 
@@ -264,13 +299,16 @@ def find_reuse(api, repo: str, branch: str, run_id: int, key: str, ours_github: 
         rest = older[1:]
         if not rest:
             return None
-        with ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(rest))) as pool:
+        pool = ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(rest)))
+        try:
             green_futs = [pool.submit(green_job, api, repo, run["id"], key) for run in rest]
             for run, fut in zip(rest, green_futs):
-                if not fut.result():
+                if not _await_future(api, fut):
                     continue
                 if _verify_candidate(api, repo, run, ours_github, base, skip):
                     return run["html_url"]
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
         return None
     for run in older:
         if not green_job(api, repo, run["id"], key):
@@ -282,7 +320,8 @@ def find_reuse(api, repo: str, branch: str, run_id: int, key: str, ours_github: 
 
 def decide(api, repo: str, sha: str, branch: str, run_id: int, skip: re.Pattern) -> dict:
     if _concurrent_ok(api):
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        pool = ThreadPoolExecutor(max_workers=4)
+        try:
             f_tree = pool.submit(tree_entries, api, repo, sha, skip)
             f_base = pool.submit(base_of, api, repo, sha)
             f_branch = pool.submit(branch_only_targets_main, api, repo, branch)
@@ -292,22 +331,24 @@ def decide(api, repo: str, sha: str, branch: str, run_id: int, skip: re.Pattern)
                 f"&branch={urllib.parse.quote(branch, safe='')}&per_page=50",
             )
             try:
-                entries = f_tree.result()
+                entries = _await_future(api, f_tree)
                 if not entries:
                     raise RuntimeError("empty tree")
                 key = digest(entries)
             except Exception as e:  # noqa: BLE001 — 算不出指纹就全跑，也不出凭据
                 return {"rust": "true", "rust_key": "", "reuse": f"no key: {e}"}
             try:
-                base = f_base.result()
-                branch_ok = f_branch.result()
-                runs = f_runs.result()["workflow_runs"] if branch_ok else []
+                base = _await_future(api, f_base)
+                branch_ok = _await_future(api, f_branch)
+                runs = _await_future(api, f_runs)["workflow_runs"] if branch_ok else []
                 url = find_reuse(
                     api, repo, branch, run_id, key, github_part(entries), base, skip,
                     _prefetched=(branch_ok, runs),
                 )
             except Exception as e:  # noqa: BLE001 — 查询出错全跑
                 return {"rust": "true", "rust_key": key, "reuse": f"lookup failed: {e}"}
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
     else:
         try:
             entries = tree_entries(api, repo, sha, skip)

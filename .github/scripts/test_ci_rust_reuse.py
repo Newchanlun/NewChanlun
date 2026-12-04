@@ -201,45 +201,6 @@ class ReuseTest(unittest.TestCase):
 
     def test_concurrent_mode_preserves_newest_first_order(self):
         """并发预查 green_job 时仍按 newest-first 返回最新命中的合法 run。"""
-        runs = [
-            {"id": 19, "created_at": "2026-12-03T00:00:00Z", "head_sha": "h19", "html_url": "https://u/19",
-             "repository": {"id": 1}, "head_repository": {"id": 1}},
-            {"id": 18, "created_at": "2026-12-03T00:00:00Z", "head_sha": "h18", "html_url": "https://u/18",
-             "repository": {"id": 1}, "head_repository": {"id": 1}},
-            {"id": 17, "created_at": "2026-12-03T00:00:00Z", "head_sha": "h17", "html_url": "https://u/17",
-             "repository": {"id": 1}, "head_repository": {"id": 1}},
-        ]
-        routes = {
-            f"repos/{REPO}/git/trees/{MERGE}?recursive=1": self.tree,
-            f"repos/{REPO}/git/commits/{MERGE}": {"parents": [{"sha": BASE}, {"sha": "cur"}]},
-            f"repos/{REPO}/pulls?head=o:br&state=all&per_page=100&page=1": [
-                {"number": 1, "base": {"ref": "main", "repo": {"id": 1}}, "head": {"repo": {"id": 1}}}
-            ],
-            f"repos/{REPO}/issues/1/events?per_page=100&page=1": [],
-            f"repos/{REPO}/actions/workflows/ci.yml/runs?event=pull_request&status=success&branch=br&per_page=50": {
-                "workflow_runs": runs
-            },
-            f"repos/{REPO}/actions/runs/19/jobs?filter=latest&per_page=100": {
-                "total_count": 1, "jobs": [{"name": "rust-green other", "conclusion": "success"}]
-            },
-            f"repos/{REPO}/actions/runs/18/jobs?filter=latest&per_page=100": {
-                "total_count": 1, "jobs": [{"name": "rust-green " + self.key, "conclusion": "success"}]
-            },
-            f"repos/{REPO}/actions/runs/17/jobs?filter=latest&per_page=100": {
-                "total_count": 1, "jobs": [{"name": "rust-green " + self.key, "conclusion": "success"}]
-            },
-            f"repos/{REPO}/git/trees/h18?recursive=1": self.tree,
-            f"repos/{REPO}/compare/h18...{BASE}?per_page=100": {"files": [], "total_commits": 1},
-            f"repos/{REPO}/git/trees/h17?recursive=1": self.tree,
-            f"repos/{REPO}/compare/h17...{BASE}?per_page=100": {"files": [], "total_commits": 1},
-        }
-        api = reuse.deadline_api(call=routes.__getitem__)
-        api._concurrent_ok = True
-        d = reuse.decide(api, REPO, MERGE, "br", 20, SKIP)
-        self.assertEqual(d, {"rust": "false", "rust_key": self.key, "reuse": "https://u/18"})
-
-    def test_concurrent_mode_preserves_newest_first_order(self):
-        """并发预查 green_job 时仍按 newest-first 返回最新命中的合法 run。"""
         trees = dict(self.trees)
         trees["H2"] = self.trees["H1"]
         trees["H3"] = self.trees["H1"]
@@ -257,6 +218,23 @@ class ReuseTest(unittest.TestCase):
         api._concurrent_ok = True
         d = M.decide(api, R, "M", "br", 20, SKIP)
         self.assertEqual(d, {"rust": "false", "rust_key": self.key, "reuse": "u/18"})
+
+    def test_concurrent_mode_falls_back_promptly_on_deadline(self):
+        """并发查询超时时直接回退全跑，不因线程池等待卡死 changes 作业。"""
+        import threading
+        import time
+        release = threading.Event()
+        def slow_call(path):
+            release.wait(timeout=5.0)
+            return {}
+        api = M.deadline_api(seconds=0.05, call=slow_call)
+        api._concurrent_ok = True
+        t0 = time.monotonic()
+        d = M.decide(api, R, "M", "br", 20, SKIP)
+        elapsed = time.monotonic() - t0
+        release.set()
+        self.assertEqual(d["rust"], "true")
+        self.assertLess(elapsed, 1.0)
 
 
 class WorkflowConsistencyTest(unittest.TestCase):

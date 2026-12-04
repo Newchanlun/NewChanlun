@@ -181,12 +181,18 @@ jobs:
           key: uv-${{ runner.os }}-py313-${{ hashFiles('pyproject.toml') }}
           restore-keys: uv-${{ runner.os }}-py313-
 
+      - name: Compute newchan_rust wheel cache key
+        id: newchan-rust-wheel-key
+        run: |
+          fp=$(printf '%s\n%s\n' "$(rustc -vV)" "$(python --version)" | sha256sum | cut -c1-16)
+          echo "env_fp=$fp" >> "$GITHUB_OUTPUT"
+
       - name: Cache newchan_rust wheel
         id: newchan-rust-wheel-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/newchan-rust-wheel
-          key: newchan-rust-wheel-${{ runner.os }}-py313-dev1-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/pyproject.toml', 'rust/src/**') }}
+          key: newchan-rust-wheel-${{ runner.os }}-py313-${{ steps.newchan-rust-wheel-key.outputs.env_fp }}-dev-dbg0-opt1-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/pyproject.toml', 'rust/build.rs', 'rust/src/**') }}
 
       # #297：newchan_rust 是本仓 rust/ 的 PyO3 扩展（maturin backend，
       #   rust/Cargo.toml crate-type = ["cdylib","rlib"]）。默认 feature 的依赖树只有
@@ -861,9 +867,9 @@ jobs:
 
       # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
       #   Cargo.toml 的 release profile 不设 strip，符号表保留。
-      # #1875：原在 economic 组（dev opt-level 1）从零冷编 release（约 190 s）；迁到本作业紧随纯生产 --release 步之后，
-      #   直接复用已编好的 release 依赖图（同机 4 核 Boat 实测 117.14 → 68.60 s，-41.4%，nm 7 项与禁串 1663 项逐项一致），
-      #   同时把 economic 组缩短约 190 s。本作业与 extras 共享同一 changes.outputs.rust 门控，同入 ci-ok / rust-green。
+      # #1875：原在 economic 组（dev opt-level 1）从零冷编 release（约 190 s）；迁到本作业紧随纯生产 --release 步之后
+      #   （本步保持 Cargo.toml 默认 release opt-level=3 产物以匹配真实生产二进制，不沿用前两步的 opt-level=0 覆盖），
+      #   将 economic 组缩短约 190 s，并与 extras 共享同一 changes.outputs.rust 门控，同入 ci-ok / rust-green。
       - name: 生产增量 release 产物无测试钩子（#1640）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         timeout-minutes: 30
@@ -1465,10 +1471,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: formal/.lake/build
-          key: formal-lake-v1-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json', 'formal/**/*.lean') }}
+          # VersionedSelectorTests / VersionedTangencyTests 在编译期读取 rust/src/theta_v0/policy_records/*.json，
+          # 须纳入主键与全部 restore-keys 前缀，确保策略 JSON 变动时绝不恢复旧 .olean 跳过编译期断言。
+          key: formal-lake-v2-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json', 'rust/src/theta_v0/policy_records/**/*.json') }}-${{ hashFiles('formal/**/*.lean') }}
           restore-keys: |
-            formal-lake-v1-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json') }}-
-            formal-lake-v1-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain') }}-
+            formal-lake-v2-${{ runner.os }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/lake-manifest.json', 'rust/src/theta_v0/policy_records/**/*.json') }}-
 
       - name: Build formal (lake build)
         # formal/lean-toolchain 固定 leanprover/lean4:v4.31.0，elan 首次调用自动装该工具链

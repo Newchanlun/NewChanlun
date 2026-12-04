@@ -1233,8 +1233,9 @@ def select_binary(log: str, rust: Path, target_dir: Path, target: str, mode: str
     binary = Path(artifact["executable"]).resolve()
     if not binary.is_relative_to(target_dir.resolve()) or not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError("测试 executable 不存在、不可执行或不属本 job target")
-    digest = sha256(binary)
-    _VERIFIED_BINARY_STATS[(str(binary), digest)] = _stat_signature(binary)
+    digest, sig = _hash_and_stat(binary)
+    if sig is not None:
+        _VERIFIED_BINARY_STATS[(str(binary), digest)] = sig
     return {"path": str(binary), "sha256": digest,
             "features": artifact["features"], "fresh": artifact.get("fresh"),
             "target": meta, "manifest_path": artifact["manifest_path"]}
@@ -1261,9 +1262,28 @@ def require_passed(log: str, name: str) -> None:
 _VERIFIED_BINARY_STATS: dict[tuple[str, str], tuple[int, int, int, int, int]] = {}
 
 
-def _stat_signature(path: Path) -> tuple[int, int, int, int, int]:
-    st = path.stat()
+def _stat_tuple(st: os.stat_result) -> tuple[int, int, int, int, int]:
     return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def _stat_signature(path: Path) -> tuple[int, int, int, int, int]:
+    return _stat_tuple(path.stat())
+
+
+def _hash_and_stat(path: Path) -> tuple[str, tuple[int, int, int, int, int] | None]:
+    """在同一打开的文件句柄上计算 SHA-256 并核对读写前后 fstat 与路径 inode 一致，防止 TOCTOU 绑定错文件。"""
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        before = _stat_tuple(os.fstat(f.fileno()))
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+        after = _stat_tuple(os.fstat(f.fileno()))
+    digest = h.hexdigest()
+    try:
+        current = _stat_signature(path)
+    except OSError:
+        return digest, None
+    return digest, (before if before == after == current else None)
 
 
 def same_binary(binary: dict) -> None:
@@ -1273,9 +1293,11 @@ def same_binary(binary: dict) -> None:
     sig = _stat_signature(path)
     if _VERIFIED_BINARY_STATS.get(key) == sig:
         return
-    if sha256(path) != expected:
+    digest, fresh_sig = _hash_and_stat(path)
+    if digest != expected:
         raise ValueError("列举/执行之间测试二进制已改变")
-    _VERIFIED_BINARY_STATS[key] = sig
+    if fresh_sig is not None:
+        _VERIFIED_BINARY_STATS[key] = fresh_sig
 
 
 def run_logged(argv: list[str], cwd: Path, log_path: Path, receipts: list[dict]) -> int:
