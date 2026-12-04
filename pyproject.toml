@@ -23,6 +23,9 @@ dependencies = [
     "anthropic>=0.40",
     "openai>=2.0",
     "mcp>=2.0,<3.0",
+    # fastapi 0.165.1 _native_telemetry calls opentelemetry._logs.get_logger with 3 positional args,
+    # which breaks under opentelemetry-api 1.46.0 (released 2026-12-04T17:20Z, pulled transitively by mcp).
+    "opentelemetry-api>=1.28.0,<1.46",
     "networkx>=3.0",
     "persim>=0.3",
     "akshare>=1.14",
