@@ -33,7 +33,7 @@ export function codexWorker(options: { docker?: boolean; model?: ChildModel; eff
     effort: options.effort ?? scheduler.workerEffort,
     sessionStorage: { hostSessionsDir: sessions, sandboxSessionsDir: `${workerHome}/sessions` },
   });
-  const overrides = providerOverrides().map((entry) => docker
+  const overrides = providerOverrides(model, { externalReview: options.externalReview }).map((entry) => docker
     ? entry.replace("http://127.0.0.1:8318/v1", "http://host.docker.internal:8318/v1") : entry);
   return {
     ...provider,

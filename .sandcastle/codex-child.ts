@@ -271,8 +271,8 @@ export function assertRoute(model: string = MODEL, provider: string = MODEL_PROV
 }
 
 /** --ignore-user-config 下给 Codex 的 provider 覆盖项；只含变量名，不含密钥值。 */
-export function providerOverrides(): string[] {
-  assertRoute();
+export function providerOverrides(model: string = MODEL, options?: { externalReview?: boolean }): string[] {
+  assertRoute(model, MODEL_PROVIDER, options);
   const toml = (value: string | boolean) => typeof value === "boolean" ? String(value) : JSON.stringify(value);
   return [
     `model_provider=${toml(MODEL_PROVIDER)}`,
@@ -320,7 +320,7 @@ export async function boundedCodex(mode: ChildMode, schemaPath: string, env = wo
   // 根 package 为 CommonJS、Sandcastle 只导出 ESM；显式动态导入，不改变全仓模块制。
   assertRoute(model);
   const promptJson = PROMPT_JSON_MODELS.has(model);
-  const overrides = providerOverrides();
+  const overrides = providerOverrides(model);
   const { codex } = await import("@ai-hero/sandcastle");
   const provider = codex(model, {
     effort: EFFORT,

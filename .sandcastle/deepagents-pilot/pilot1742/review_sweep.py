@@ -6,7 +6,7 @@
 
 审查（按 head 判定，不按 base；main 前进不会把已审完的同一 head 拉回 pending）：
 - 这个 PR 已有审查进程在跑：等待（同一 PR 同时只跑一个，与 head 无关，免得重复派发）；
-- 本 head 上有已发布终态（非 STALE 且有 publication）：完成；
+- 本 head 上最新登记的 run 为当前合同已发布终态，或旧合同已发布非 PASS 终态：完成（旧合同已发布 PASS 不放行，保留旧证据并为当前合同派新 attempt）；
 - 本 head 上有结论但没发布（outcome 已存、publication 缺失）：同一 attempt 续跑一次走受管对账与发布，再不成交操作员；
 - 本 head 上有登记、无结论、进程已不在（中断）：同一 attempt 续跑一次，再不成交操作员；
 - 其余（没有 run，或本 head 上只有 STALE）：派发下一个 attempt；子进程登记前就退出的同一 attempt 退避 10 分钟再派。
@@ -441,12 +441,15 @@ class Sweep:
         latest = latest_registered(runs)
         if latest is not None and latest["outcome"] and latest["outcome"].get("verdict") != "STALE":
             if "publication" in latest["outcome"]:
-                return "done", None
-            if running >= self.max_running:
-                return "queued", None
-            if latest["target"].get("base_sha") != base or not self._resumable(latest):
-                return "needs-reconcile", None
-            return self._resume_once(number, head, latest["target"]["attempt"], "publish")
+                if self._resumable(latest) or latest["outcome"].get("verdict") != "PASS":
+                    return "done", None
+                # 旧合同下已发布的 PASS 不能替代当前审查合同：保留旧证据，进入下方为当前合同派发新 attempt。
+            else:
+                if running >= self.max_running:
+                    return "queued", None
+                if latest["target"].get("base_sha") != base or not self._resumable(latest):
+                    return "needs-reconcile", None
+                return self._resume_once(number, head, latest["target"]["attempt"], "publish")
         if running >= self.max_running:
             return "queued", None
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
@@ -587,11 +590,13 @@ class Sweep:
         return sorted(p for p in raw.decode().split("\0") if p)
 
     def _latest_review_ready(self, number: int, head: str) -> bool:
-        """若本 head 存在本地登记 run，确认远端 deepagents/review=success 属于最新登记的那一轮。"""
+        """若本 head 存在本地登记 run，确认最新登记的那一轮属于当前审查合同、已发布 PASS 且与远端状态描述一致。"""
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
         latest = latest_registered(runs)
         if latest is None:
             return True
+        if not self._resumable(latest):
+            return False
         outcome = latest["outcome"]
         if not outcome or outcome.get("verdict") != "PASS":
             return False
@@ -765,17 +770,34 @@ class Sweep:
             plan.append((entry, result, write, armed))
         for entry, result, write, armed in plan:
             number, head = entry["pr"], entry["head"]
+            write_started = False
             try:
                 if write == "merge":
-                    self.github.merge(number, head)
+                    with self.lane.pr_lock(number):
+                        live_checks = self.github.checks(head, bindings)
+                        if (not all(live_checks.get(name) == "success" for name in MERGE_CHECKS)
+                                or not self._latest_review_ready(number, head)):
+                            result = {
+                                "action": "waiting",
+                                "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
+                                "mergeable_state": states[number]["mergeable_state"],
+                                "queue_head": True,
+                                "review_ready": False,
+                            }
+                        else:
+                            write_started = True
+                            self.github.merge(number, head)
                 elif write == "update":
+                    write_started = True
                     self.github.update_branch(number, head)
                 elif write == "disable":
+                    write_started = True
                     result = {**result, **self._withdraw(number, True)}
                     if result.get("auto_merge_withdrawn"):
                         withdrawn.add(number)
             except SourceUnreadable as error:  # 写超时：结果不明，本轮余下的写不再做
-                actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
+                if write_started:
+                    actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
                 raise
             except Exception as error:  # 写失败：不明即撤原生 auto-merge
                 result = {"action": "error", "reason": f"{type(error).__name__}: {error}"}

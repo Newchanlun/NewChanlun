@@ -160,7 +160,11 @@ test("deepagents/review 审查员与控制器 MODELS 相同、跨 OpenAI/Google 
     import {modelFamily} from "./.sandcastle/docker-acceptance.mts";
     assert.deepEqual(["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh"].map(modelFamily), ["openai", "openai", "google"]);
     assert.throws(() => codexWorker({docker: true, model: "gemini-4-neon-xhigh"}), /仅限正式独审入口使用/);
-    for (const model of ["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", MODEL]) {
+    if (MODEL === "gemini-4-neon-xhigh") {
+      assert.throws(() => assertRoute(), /仅限正式独审入口使用/);
+      assert.throws(() => codexWorker({docker: true}), /仅限正式独审入口使用/);
+    }
+    for (const model of [...new Set(["gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh", MODEL])]) {
       assert.doesNotThrow(() => assertRoute(model, undefined, {externalReview: true}));
       const built = codexWorker({docker: true, model, externalReview: true}).buildPrintCommand({prompt: "x", dangerouslySkipPermissions: true});
       assert.ok(built.command.includes(" -m '" + model + "'") && built.command.includes('model_provider="cliproxy-local"'));
@@ -170,7 +174,7 @@ test("deepagents/review 审查员与控制器 MODELS 相同、跨 OpenAI/Google 
     assert.throws(() => assertRoute("kimi-k3.1-pro-highspeed"), /模型只能是/);
     console.log(MODEL);
   `;
-  for (const main of [undefined, "kimi-k3.1-pro"]) {
+  for (const main of [undefined, "kimi-k3.1-pro", "gemini-4-neon-xhigh"]) {
     const env: NodeJS.ProcessEnv = { ...process.env };
     delete env.SANDCASTLE_MAIN_MODEL;
     if (main) env.SANDCASTLE_MAIN_MODEL = main;

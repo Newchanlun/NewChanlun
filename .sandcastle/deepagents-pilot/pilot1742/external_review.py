@@ -600,9 +600,9 @@ class ExternalReview:
             return False
 
     @contextmanager
-    def _pr_lock(self, number: int) -> Iterator[None]:
-        """同一 PR 的登记与沿用发布串行化（跨进程、跨 head、阻塞等待）。
-        合同：发布沿用 success 时，所依据的历史读于本锁内，读后到发布前不可能再有同 PR 的新登记。"""
+    def pr_lock(self, number: int) -> Iterator[None]:
+        """同一 PR 的登记、沿用发布与合入前复核串行化（跨进程、跨 head、阻塞等待）。
+        合同：发布沿用 success 或合入前复核时，所依据的登记历史读于本锁内，读后到请求结束前不可能再有同 PR 的新登记。"""
         folder = self.state_root / "pr-locks"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(folder / f"p{number}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
@@ -611,6 +611,8 @@ class ExternalReview:
             yield
         finally:
             os.close(fd)
+
+    _pr_lock = pr_lock
 
     def recent_input_tokens(self, window_seconds: int = 86400) -> int:
         """近 window 内结束的 reviewer 回执里记下的输入 token 合计（worker 写入 receipt.usage）。读不了的回执跳过；

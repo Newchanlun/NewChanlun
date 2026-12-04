@@ -235,6 +235,95 @@ def test_old_contract_unpublished_a1_does_not_shadow_resumable_new_contract_a2(l
     assert (a1_folder / "outcome.json").read_text() == a1_outcome_before
 
 
+def test_old_contract_published_pass_without_a2_launches_new_contract_and_blocks_merge(lane, monkeypatch):
+    """升级到三审后，旧双审已发布的 PASS 既不能返回 done，也不能被自动合入采信；须保留旧证据并派新 attempt。"""
+    import test_external_review as _external_review
+
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    green(github, head)
+    with monkeypatch.context() as legacy:
+        _external_review._use_contract(legacy, _external_review.LEGACY_MODELS, _external_review.LEGACY_POLICY)
+        a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS" and a1["publication"]["state"] == "success"
+    a1_folder = lane.state_root / "runs" / ReviewTarget(**a1["target"]).key
+    a1_outcome_before = (a1_folder / "outcome.json").read_text()
+    github.review_description = lambda h: a1["publication"]["description"] if h == head else None
+
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert acts(actions) == ["launch", "waiting"]
+    assert [(n, a) for n, a, _ in host.spawned] == [(1810, 2)]
+    assert github.calls == []
+    assert next(a for a in actions if a["action"] == "waiting")["review_ready"] is False
+    assert (a1_folder / "outcome.json").read_text() == a1_outcome_before
+
+
+def test_merge_rechecks_latest_attempt_under_pr_lock_against_toctou_registration(lane):
+    """规划合入后、真正发出 merge 请求前，若有新 attempt 登记在同一 head 上，合入必须在 PR 锁内复核并中止。"""
+    import fcntl
+
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+    green(github, head)
+    a1_desc = a1["publication"]["description"]
+    github.review_description = lambda h: a1_desc if h == head else None
+
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    original_plan_one = sweep._plan_one
+    original_checks = github.checks
+    calls = {"checks": 0, "planned_merge": False}
+
+    def counting_checks(h, bindings):
+        calls["checks"] += 1
+        return original_checks(h, bindings)
+
+    def plan_one_then_register_a2(*args, **kwargs):
+        result, claimed, write = original_plan_one(*args, **kwargs)
+        assert write == "merge"
+        calls["planned_merge"] = True
+        # 模拟 _plan_one 规划出 write="merge" 之后、写阶段拿锁合入之前，新 attempt 2 已登记但尚未发 pending。
+        lane.target(1810, 2)
+        return result, claimed, write
+
+    github.checks = counting_checks
+    sweep._plan_one = plan_one_then_register_a2
+    actions = sweep.tick()
+    assert calls["planned_merge"] is True
+    assert acts(actions) == ["done", "waiting"]
+    assert github.calls == []
+    assert calls["checks"] == 2
+    assert next(a for a in actions if a["action"] == "waiting")["review_ready"] is False
+
+    # 确认真正合入时持有与登记相同的 p{number}.lock（非阻塞排他锁探针必须报 BlockingIOError）。
+    a2 = lane.review_pr(1810, 2)
+    a2_desc = a2["publication"]["description"]
+    github.review_description = lambda h: a2_desc if h == head else None
+    github.checks = original_checks
+    sweep._plan_one = original_plan_one
+    lock_held = {"ok": False}
+
+    def merge_checking_lock(number, sha):
+        lock_file = lane.state_root / "pr-locks" / f"p{number}.lock"
+        fd = os.open(lock_file, os.O_RDONLY)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock_held["ok"] = True
+        finally:
+            os.close(fd)
+        github.calls.append(("merge", number, sha))
+
+    github.merge = merge_checking_lock
+    actions = sweep.tick()
+    assert acts(actions) == ["done", "merged"]
+    assert lock_held["ok"] is True
+    assert github.calls == [("merge", 1810, head)]
+
+
 def test_old_contract_published_a1_does_not_shadow_or_auto_merge_before_new_a2(lane, monkeypatch):
     """旧双审 A1 已发 success，新三审 A2 登记后在发 pending 前中断：
     sweep 必须恢复 A2，且自动合入在 A2 发布 success 前不得按 A1 的旧 success 合入。"""
