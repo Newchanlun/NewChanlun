@@ -336,7 +336,9 @@ fn run() -> Result<i32, String> {
                 failed |= sup.critical;
             }
         }
-        std::thread::sleep(Duration::from_millis(100));
+        if !STOP.load(Ordering::SeqCst) && !failed {
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     // ── 回收：先 SIGTERM，宽限期后 SIGKILL；全部 wait ──
@@ -347,20 +349,32 @@ fn run() -> Result<i32, String> {
         }
     }
     let deadline = Instant::now() + STOP_GRACE;
-    for sup in children.iter_mut() {
-        while sup.status.is_none() {
+    loop {
+        let mut remaining = false;
+        for sup in children.iter_mut() {
+            if sup.status.is_some() {
+                continue;
+            }
             match sup.child.try_wait() {
                 Ok(Some(status)) => sup.status = Some(status),
-                Ok(None) if Instant::now() < deadline => {
-                    std::thread::sleep(Duration::from_millis(50))
-                }
-                _ => {
+                Ok(None) => remaining = true,
+                Err(_) => {
                     let _ = sup.child.kill();
                     sup.status = sup.child.wait().ok();
-                    break;
                 }
             }
         }
+        if !remaining {
+            break;
+        }
+        if Instant::now() >= deadline {
+            for sup in children.iter_mut().filter(|c| c.status.is_none()) {
+                let _ = sup.child.kill();
+                sup.status = sup.child.wait().ok();
+            }
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
     }
     spawned?;
     log("stopped", json!({"failed": failed}));
