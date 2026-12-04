@@ -24,7 +24,7 @@ v2 新执行器（登记、持有、运行、精确发布与释放）用法见 [
 
 ## 合入已交付的 PR
 
-主控按 [Shipping](../../.agents/playbooks/shipping.md) 派非作者验证者并合入。旧的 [外部 PR 审查入口](EXTERNAL-REVIEW.md) 已退出合入流程，等待 #2433 Wave 2 移除。
+主控按 [Shipping](../../.agents/playbooks/shipping.md) 派非作者验证者并合入。
 
 ## 准备环境
 

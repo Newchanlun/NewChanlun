@@ -2,7 +2,7 @@
 """#1875 同 PR 内复用 Rust 作业结果。
 
 PR run 的 Rust 输入（检出树去掉跳过集里的路径）与本 PR 分支上一次全绿 run 完全相同时，本次不再跑 Rust 作业。
-典型场景：main 只合入了 .sandcastle 改动，列车把 main 追平进 PR。
+典型场景：main 只 squash 合入了跳过集内的改动，随后 PR 追平 main。
 
 凭据是那次 run 里名为 `rust-green <指纹>` 且结论为 success 的作业（ci.yml 的 rust-green 作业）：
   - 作业名由 GitHub 服务端渲染，指纹取自 changes 作业的输出；changes 作业只执行 .github/scripts 下的本脚本，其他作业里的
@@ -261,6 +261,7 @@ def github_part(entries: list) -> str:
 
 
 def base_of(api, repo: str, sha: str) -> str:
+    """取本次 PR 检出的合并提交的第一父，不限制 main 上该提交的父节点数。"""
     parents = api(f"repos/{repo}/git/commits/{sha}")["parents"]
     if len(parents) != 2:
         raise RuntimeError(f"{sha} is not a PR merge commit")

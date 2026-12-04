@@ -144,7 +144,7 @@ executor run --run-id t<票号>-1 --private-key "$PEM"
 
 ## 身份与发布方式
 
-执行器只用 App installation token，权限为 metadata 读，contents、issues、pull_requests、statuses 写，限定到本仓库。token 只在控制进程内存，工蜂的环境是白名单，不含任何 GitHub 凭据。队列、准入和发布不调用 gh、git 凭据、SSH 或 keychain。`cutover verify/record` 的运维屏障单独调用只读 `gh variable get` 核对冻结变量，记录来源为 `user-token-readonly`，不生成批准、不执行 GitHub 写，也不在 App 失败时改用用户身份。#2433 已退役 `review_sweep` 的合入职责，不再使用旧的 `--review-sweep` 或 `--review-sweep-auto-merge` 路径（待 Wave 2 移除）。
+执行器只用 App installation token，权限为 metadata 读，contents、issues、pull_requests、statuses 写，限定到本仓库。token 只在控制进程内存，工蜂的环境是白名单，不含任何 GitHub 凭据。队列、准入和发布不调用 gh、git 凭据、SSH 或 keychain。`cutover verify/record` 的运维屏障单独调用只读 `gh variable get` 核对冻结变量，记录来源为 `user-token-readonly`，不生成批准、不执行 GitHub 写，也不在 App 失败时改用用户身份。
 
 推送不走 `git push`。执行器经 GitHub git 数据 API 逐个重建 `base..h` 的 blob、tree 与 commit，每个返回的 SHA 必须等于本地 SHA，全部对上才非强推地创建分支 ref。v2 的本地提交用 UTC 时间且不签名，以便原样重建。重建对不上时不创建任何 ref，报 `Unpublishable`。
 
@@ -206,7 +206,3 @@ launchd 模板在 `.sandcastle/launchd/com.newchanlun.deepagents-executor.plist`
 `tests/test_spec_ruling.py` 和队列 release 测试直接导入 `scripts/wayfinder_engine.mts`。默认检查当前检出；需要对另一版本的 engine 对拍时，可将 `WAYFINDER_ENGINE_PATH` 指向从精确提交导出的真实 engine，连同其实际导入文件。不能用协议副本替代生产源码。
 
 从 `.sandcastle/deepagents-pilot` 运行 `python -m pytest -q tests/test_spec_ruling.py tests/test_queue.py`。队列测试保留 SIGKILL 后同 run 恢复与精确交付断言；运行记录须注明生产者 SHA、消费者 SHA 和共享策略来源。
-
-### 退役的附带审查
-
-#2433 取消了 `review_sweep` 的合入职责。不要为新 PR 启用 `--review-sweep` 或 `--review-sweep-auto-merge`。旧代码和部署配置留待 Wave 2 移除。旧收据的读法见 [外部 PR 审查记录](EXTERNAL-REVIEW.md)，现行流程见 [Shipping](../../.agents/playbooks/shipping.md)。

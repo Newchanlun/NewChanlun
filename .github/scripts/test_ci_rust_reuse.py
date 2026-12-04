@@ -29,17 +29,18 @@ def run(i=7, head="H1", head_repo_id=1, age_days=0):
 
 
 class Fake:
-    def __init__(self, trees, runs, jobs, prs, events=None, base_files=()):
+    def __init__(self, trees, runs, jobs, prs, events=None, base_files=(), base="B"):
         self.trees, self.runs, self.jobs, self.prs = trees, runs, jobs, prs
         self.events = events or {}
         self.base_files = list(base_files)
+        self.base = base
         self.compare = None
 
     def __call__(self, path):
         if "/git/trees/" in path:
             return self.trees[path.split("/git/trees/")[1].split("?")[0]]
-        if "/git/commits/" in path:
-            return {"parents": [{"sha": "B"}, {"sha": "H"}]}
+        if path == f"repos/{R}/git/commits/M":
+            return {"parents": [{"sha": self.base}, {"sha": "H"}]}
         if "/compare/" in path:
             self.compare = path
             return {"total_commits": 1, "files": [{"filename": f} for f in self.base_files]}
@@ -154,6 +155,22 @@ class ReuseTest(unittest.TestCase):
         fake = self.fake(base_files=[".sandcastle/x.ts", ".github/workflows/ci.yml"])
         self.assertEqual(self.decide(fake)["rust"], "true")
         self.assertIn("/compare/H1...B", fake.compare)
+
+    def test_main_squash_compares_base_without_requiring_two_parents(self):
+        for files, expected in (([".sandcastle/x.ts"], "false"), ([".github/workflows/ci.yml"], "true")):
+            with self.subTest(files=files):
+                fake = self.fake(base_files=files, base="SQUASH")
+                requests = []
+
+                def api(path):
+                    requests.append(path)
+                    if path == f"repos/{R}/git/commits/SQUASH":
+                        return {"parents": [{"sha": "B"}]}
+                    return fake(path)
+
+                self.assertEqual(self.decide(api)["rust"], expected)
+                self.assertIn("/compare/H1...SQUASH", fake.compare)
+                self.assertNotIn(f"repos/{R}/git/commits/SQUASH", requests)
 
     def test_base_side_check_uses_fullmatch(self):
         """base 一侧改了名为 '.github/devskim/x\\n' 之外的 .github 文件：用 match 会被 $ 在换行前匹配误判为跳过集。"""

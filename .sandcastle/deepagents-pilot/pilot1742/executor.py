@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -67,7 +68,6 @@ from .domain import (
     parse_key_name,
     parse_sha,
 )
-from .external_review import STATUS_LOCKS, head_status, latest_status
 from .github_app import (
     WRITE_PERMISSIONS,
     AppIdentity,
@@ -76,6 +76,7 @@ from .github_app import (
     LocalConfigError,
 )
 from .run import (
+    DEFAULT_HOME,
     SOURCE_REPO,
     Busy,
     Halted,
@@ -107,7 +108,9 @@ from .workunit import (
 
 DEFAULT_STATE_ROOT = Path("/Volumes/AgentStorage/deepagents-exec")
 WORKERS_LOG = Path("/Users/silencehan/Projects/NewChanlun/.sandcastle/logs/workers.jsonl")
+# 保留已交付 run 的状态名与锁目录，继续识别旧回执和发布者。
 STATUS_CONTEXT = "deepagents/review"
+STATUS_LOCKS = DEFAULT_HOME / "external-review" / "status-locks"
 V2_CRASH_POINTS = ("after_label_before_receipt", "after_claim_before_receipt", "after_push_before_receipt",
                    "after_pr_before_receipt", "after_status_before_receipt", "after_deliver_before_receipt")
 EXECUTOR_ERRORS = (ClaimRefused, Fenced, LockTimeout, EffectPending, IdentityError, Unpublishable)
@@ -183,6 +186,73 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     os.replace(tmp, path)
+
+
+def _read_status_owner(path: Path) -> dict:
+    if path.parent.resolve() != path.parent.absolute():
+        raise IdentityError("宿主回执目录含符号链接")
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor) as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            raise IdentityError("宿主回执文件类型、持有人或权限不符")
+        value = json.load(stream)
+    if not isinstance(value, dict):
+        raise IdentityError("宿主回执不是对象")
+    return value
+
+
+def _save_status_owner(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "w", opener=lambda p, f: os.open(p, f, 0o600)) as stream:
+        json.dump(value, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(tmp, path)
+
+
+@contextmanager
+def _status_lock(folder: Path):
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if folder.is_symlink() or folder.resolve() != folder.absolute():
+        raise IdentityError("宿主状态目录不能经过符号链接")
+    info = folder.stat()
+    if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise IdentityError("宿主状态目录必须归当前用户且权限为 0700")
+    fd = os.open(folder / "owner.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise EffectPending("已有宿主控制进程持锁") from None
+        yield
+    finally:
+        os.close(fd)
+
+
+@dataclass(frozen=True)
+class _HeadOwnership:
+    path: Path
+
+    def owner(self) -> dict | None:
+        return _read_status_owner(self.path) if self.path.exists() else None
+
+    def take(self, run_id: str, target: dict) -> None:
+        _save_status_owner(self.path, {"run_id": run_id, "target": target})
+
+
+@contextmanager
+def head_status(locks: Path, repository_id: int, head_sha: str) -> Iterator[_HeadOwnership]:
+    folder = locks / f"r{repository_id}-{head_sha}"
+    with _status_lock(folder):
+        yield _HeadOwnership(folder / "publisher.json")
+
+
+def latest_status(gateway: RepoGateway, sha: str) -> dict | None:
+    """GitHub 返回最新在前。"""
+    return next((s for s in gateway.statuses(sha) if s.get("context") == STATUS_CONTEXT), None)
 
 
 @dataclass
@@ -819,43 +889,6 @@ def _sigkill_at(point: str | None) -> Callable[[str], None]:
     return crash
 
 
-def review_sweep_key(executor_key: Path, review_key: Path | None) -> Path | None:
-    """serve --review-sweep 交给审查子进程的私钥。给了 --review-private-key 就用它。没给时：审查身份文件不存在，
-    审查本来就用执行器 App 签名（external_review 的缺省），沿用执行器私钥并记一行；身份文件存在（已换审查专用
-    App），执行器私钥签不出审查 App 的 JWT，每次派审都会退出码 2，于是失败关闭：记一行，返回 None。"""
-    from . import external_review
-    if review_key is not None:
-        return review_key
-    if external_review.IDENTITY_CONFIG.exists():
-        print("review-sweep " + json.dumps({
-            "action": "refused-no-review-key",
-            "reason": f"{external_review.IDENTITY_CONFIG} 指定了审查专用 App，serve 须给 --review-private-key"},
-            ensure_ascii=False), flush=True)
-        return None
-    print("review-sweep " + json.dumps({
-        "action": "review-key-fallback",
-        "reason": "未给 --review-private-key 且没有审查身份文件：审查沿用执行器 App"}, ensure_ascii=False), flush=True)
-    return executor_key
-
-
-def _ignore_orphan_sweep_flags(args: argparse.Namespace) -> None:
-    """关审查只删 --review-sweep 时，留在 plist 里的 sweep 子参数不能让 serve 起不来（launchd 会反复重启、派票停摆）：
-    记一行警告并忽略。有 --review-sweep 时只补默认值。"""
-    orphans = []
-    if not args.review_sweep:
-        if args.review_sweep_auto_merge:
-            orphans.append("--review-sweep-auto-merge")
-        if args.review_sweep_max_running is not None:
-            orphans.append("--review-sweep-max-running")
-        args.review_sweep_auto_merge, args.review_sweep_max_running = False, None
-    if args.review_sweep_max_running is None:
-        args.review_sweep_max_running = 1
-    if orphans:
-        print("review-sweep " + json.dumps({"action": "ignored-without-review-sweep", "flags": orphans,
-                                            "reason": "没有 --review-sweep，这些参数不生效"}, ensure_ascii=False),
-              flush=True)
-
-
 def _client(args: argparse.Namespace) -> GitHubAppClient:
     """登记只要读权限；run 与 release（摘镜像）才申请写权限。两者都先核 App、安装与仓库身份。"""
     identity = AppIdentity(5486877, 179444545, 1150335160, REPO, "newchanlun-deepagents-1742", args.private_key)
@@ -868,8 +901,7 @@ def _client(args: argparse.Namespace) -> GitHubAppClient:
     return client
 
 
-def _serve(args: argparse.Namespace, store: ClaimStore, cutover_store: CutoverStore, source_repo: Path,
-           review_key: Path | None = None) -> int:
+def _serve(args: argparse.Namespace, store: ClaimStore, cutover_store: CutoverStore, source_repo: Path) -> int:
     """队列轮询。读不到 GitHub（含启动时的 App 身份核验）：
     `--once` 让 IdentityError 照旧冒到 main → 退出码 2（runbook 拿它当检查步骤）；
     `--loop` 写明哪个源读不到、标到状态页，等一个轮询间隔再从头核身份，进程不退出（launchd 不重启）。
@@ -885,11 +917,6 @@ def _serve(args: argparse.Namespace, store: ClaimStore, cutover_store: CutoverSt
             command.extend(["--model-rules", str(args.model_rules.resolve())])
         return subprocess.run(command, check=False).returncode
 
-    sweep_round = None
-    if args.review_sweep and review_key is not None:
-        from .review_sweep import serve_round
-        sweep_round = serve_round(review_key, auto_merge=args.review_sweep_auto_merge,
-                                  max_running=args.review_sweep_max_running)
     client: GitHubAppClient | None = None
     try:
         while True:
@@ -898,8 +925,6 @@ def _serve(args: argparse.Namespace, store: ClaimStore, cutover_store: CutoverSt
             except CutoverError as error:
                 print(f"queue inactive: {error}")
                 return 0
-            if sweep_round is not None:  # 排在派票前、App 核身份前：派票子进程再久、App 再读不到，sweep 也已跑过
-                sweep_round()
             try:
                 if client is None:
                     client = _client(args)
@@ -957,17 +982,6 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--poll-seconds", type=float, default=60)
     serve.add_argument("--workers-log", type=Path, default=WORKERS_LOG)
     serve.add_argument("--private-key", type=Path, required=True)
-    serve.add_argument("--review-sweep", action="store_true",
-                       help="每轮附带一次 review_sweep：给非 draft 的开放 PR 派正式审查（宿主 gh 凭据；"
-                            "HOST 上同时在跑的审查数见 --review-sweep-max-running）")
-    serve.add_argument("--review-private-key", type=Path,
-                       help="审查 App 私钥，只原样转给 sweep 派的 review-pr；不复用 --private-key（执行器 App）。"
-                            "审查身份文件（external_review.IDENTITY_CONFIG）存在时必须给")
-    serve.add_argument("--review-sweep-auto-merge", action="store_true",
-                       help="review_sweep 追平队首，并在精确 head 双门全绿时带 sha 合入；没有 --review-sweep 时记一行警告并忽略")
-    serve.add_argument("--review-sweep-max-running", type=int, default=None,
-                       help="HOST 上同时在跑的审查上限（默认 1；操作员手动起的 review-pr 也算）；"
-                            "没有 --review-sweep 时记一行警告并忽略")
     cutover = sub.add_parser("cutover", help="全局冻结排空证据；不执行生产切换")
     cutover.add_argument("operation", choices=("snapshot", "pending", "audit-release", "verify", "record"))
     cutover.add_argument("--snapshot", type=Path)
@@ -1016,20 +1030,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "serve":
             if args.poll_seconds <= 0:
                 raise ValueError("poll-seconds 须为正数")
-            _ignore_orphan_sweep_flags(args)
-            if args.review_sweep_max_running < 1:
-                raise ValueError("--review-sweep-max-running 须为正整数")
-            review_key = None
-            if args.review_sweep:
-                review_key = review_sweep_key(args.private_key, args.review_private_key)
-                if review_key is None:
-                    return 2
             try:
                 cutover_store.load()
             except CutoverError as error:
                 print(f"queue inactive: {error}")
                 return 0
-            return _serve(args, store, cutover_store, source_repo, review_key)
+            return _serve(args, store, cutover_store, source_repo)
         if args.command == "cutover":
             snapshot_path = args.snapshot or args.state_root / "cutover-snapshot.json"
             if args.operation == "pending":

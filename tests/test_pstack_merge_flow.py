@@ -56,6 +56,10 @@ SECRET_PATTERNS = (
 DIRECTIVE = r"\*\*(?:After|Before|Replace|In)\*\*"
 ANCHOR = re.compile(rf'^ {{0,3}}(?:[-*]|\d+\.) +{DIRECTIVE} +"([^"]+)"(?:\s|$)')
 RETIRED = re.compile(r"deepagents/review|review[_-]sweep", re.I)
+RETIRED_FILES = re.compile(
+    r"(?:external_review|review_sweep|review_preflight|_review_preflight_log|review_policy|vm_trim)\.py"
+    r"|(?:EXTERNAL-REVIEW|REVIEW-PREFLIGHT)\.md|external-review-worker\.mts"
+)
 RETIREMENT = re.compile(
     r"(?:#2433\s*)?(?:已退役|已取消|取消了)\s*(?:`deepagents/review`\s*和\s*)?`review_sweep`\s*的合入职责|"
     r"(?:不要为新 PR 启用|不再使用旧的)\s*`--review-sweep`"
@@ -155,7 +159,9 @@ def assert_repository_merge_contract() -> None:
     assert_shipping_structure((ROOT / PLAYBOOK).read_text(encoding="utf-8"))
     for path in ACTIVE_FILES:
         try:
-            assert_merge_wording((ROOT / path).read_text(encoding="utf-8"))
+            document = (ROOT / path).read_text(encoding="utf-8")
+            assert not RETIRED_FILES.search(document), "仍引用已移除的审查入口"
+            assert_merge_wording(document)
         except AssertionError as exc:
             raise AssertionError(f"{path}: {exc}") from exc
 
