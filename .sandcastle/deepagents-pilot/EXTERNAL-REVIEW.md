@@ -48,26 +48,30 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。
 
-未发送终态且无 `publication` 时，归属有效的中途 `STALE` 不挡追平。已有的 `verdict`、`stale_from_verdict` 和 `state` 必须有效且相容。当前分级契约下，如果 `STALE` 保留原 `PASS` 或 `BLOCK`，或裁决本身是 `PASS` 或 `BLOCK`，则须有完整自洽的 `graded_round`。非沿用裁决的分级明细还须与 `reviews` 和 `verifier` 重算的结果一致。未发布的沿用裁决仍须通过沿用证据校验。登记、当前契约裁决或当前契约终态 journal 损坏时，落后的 PR 不追平，也不占队首。
+未发送终态且无 `publication` 时，归属有效的中途 `STALE` 不挡追平。已有的 `verdict`、`stale_from_verdict` 和 `state` 必须有效且相容。`STALE` 缺少 `stale_from_verdict` 时，从 `state` 推断原裁决：`success` 对应 `PASS`，`failure` 对应 `BLOCK`。当前分级契约下，原裁决或当前裁决是 `PASS` 或 `BLOCK` 时，须有完整自洽的 `graded_round`。非沿用裁决的分级明细还须与 `reviews` 和 `verifier` 重算的结果一致。未发布的沿用裁决仍须通过沿用证据校验。登记、当前契约裁决或当前契约终态 journal 损坏时，落后的 PR 不追平，也不占队首。
 
 读取绑定 App 的审查状态时，失败或在途的最新同名 check run 优先。若 check run 成功，则保留现有的 commit status（含 ID 和描述），无论该 status 成功或失败；没有 commit status 时，成功的 check run 不能代替合入所需的发布回执。同名 check run 有 `started_at` 时按开始时间取最新，同一时间按 ID 决胜；缺少有效 `started_at` 的记录中取最大 ID，若该记录仍在途或 ID 更新，就不让旧记录覆盖它。
 
-远端 `deepagents/review` 检查失败、状态为 `failure` 或 `error`，或最新 check run 仍在途时，巡检不自动追平，也不让该 PR 占队首。旧契约的远端失败也阻止追平。若远端未显示失败且已有绑定 App 的审查检查，计划阶段读取 `review_status`；尚无绑定检查时，计划阶段只查本地证据。已发布的本地失败、无法核对的终态记录，以及未发布的沿用裁决与派发或 checkout 证据冲突，都会阻止追平。
+远端 `deepagents/review` 检查失败、状态为 `failure` 或 `error`，或最新 check run 仍在途时，巡检不自动追平，也不让该 PR 占队首。旧契约的远端失败也阻止追平。即使检查列表没有审查结果，计划与写前复核也须读取绑定 App 的 `review_status`。无法核实该 App 的 Bot 身份时，按证据不足处理，不追平、不占队首。已发布的本地失败、无法核对的终态记录，以及未发布的沿用裁决与派发或 checkout 证据冲突，都会阻止追平。
 
 自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。旧 head 或旧契约的裁决不能作为合入凭据。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
 
 合入与追平使用同一套分级 PASS 校验；已发布 PASS 即使后来改记 `STALE`，追平也照此校验。认领当前契约的非沿用终态时，控制器从保存的 `reviews` 和 `verifier` 重算 PASS 或 BLOCK。工蜂结论缺失或重算结果与 `graded_round` 不一致时，保留 `outcome.json`，转人工对账，不发状态。重算沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `graded_round.verified == {}`。沿用结果不能含本轮派发证据，判据与续发、终态认领和沿用来源核对相同（见「沿用旧 PASS」）。
 
-计划阶段发现 `allow_auto_merge=true` 或无法确认该设置时，巡检本轮不合入、不追平。已挂原生 auto-merge 或挂载状态不明的 PR 在本轮安排撤销，包括只在等审查或 CI 的普通 PR。若计划中途超时，这些 PR 仍纳入失败关闭的撤销范围。
+计划阶段发现 `allow_auto_merge=true` 或无法确认该设置时，巡检本轮不合入、不追平。已挂原生 auto-merge 或挂载状态不明的 PR 在本轮安排撤销，包括只在等审查或 CI 的普通 PR。复读 PR 时看到已挂或状态不明，巡检更新该 PR 的挂载记录；计划中途超时也用更新后的记录撤销。
 
-合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护读取失败、仓库设置无法确认或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 的原生 auto-merge，即使计划时未挂。复核读源超时时，巡检先尽力撤当前 PR 的原生 auto-merge，在同条日志记录撤销结果，再中止后续合入和追平。外层失败关闭流程处理尚未确认安全的 PR。写入门仍满足时，巡检使用新读到的绑定复核：
+合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护读取失败、仓库设置无法确认或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 的原生 auto-merge，即使计划时未挂。
+
+复核发现 `allow_auto_merge=true` 或设置读取出错时，巡检取消本轮剩余的合入与追平。只要读取未超时，巡检还会重读同轮其他活动 PR，撤掉其中已挂原生 auto-merge 或挂载状态不明的 PR。读取超时则停止复读，由失败关闭流程按已读到的状态撤销；如果撤销超时，记录失败并下轮再处理剩余 PR。
+
+写入门仍满足时，巡检使用新读到的绑定复核：
 
 - 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。三项均须为 `success`，且状态明细须与本地当前契约的 PASS 一致。即使分支保护不要求 `DevSkim`，它仍须通过。
 - 追平前，重读绑定检查和一次 `review_status`，再核对本地登记和终态 journal。任一证据触发上述追平限制，就取消写入。
 
 巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。先从进程表查同 head 已登记 run 下的独立监督，再查磁盘派发痕迹和 `outcome.json` 记载的派发槽位。即使槽位目录已丢失，监督命令仍在运行时也会被发现。已派发槽位若缺回执，只能靠确认绑定 PID 全部退出放行。若 `receipt.json` 存在但损坏、身份不符或尚未到终态，即使 PID 全部退出也不放行，续发和派发收尾也将该槽位视为未完成。
 
-当前契约的最新裁决，以及它在同 head 上的沿用来源，若裁决不可读或与登记不符，都阻止合入和追平。其他已被取代的裁决损坏时，巡检不把该 run 当作已结案，但也不单凭损坏阻止写入。巡检仍检查这些 run 的活动进程、符号链接、派发身份和回执。已结案且槽位有有效终态回执时，旧 PID 被无关进程复用不阻止写入；改记为 STALE 且保留 `stale_from_verdict` 时同样判断。每次读取进程表限时 15 秒。双锁内读取失败记为 `evidence-insufficient`，停止本轮后续合入和追平，按失败关闭规则处理原生 auto-merge。
+当前契约的最新裁决，以及它在同 head 上的沿用来源，若裁决不可读或与登记不符，都阻止合入和追平。其他已被取代的裁决损坏时，巡检不把该 run 当作已结案，但也不单凭损坏阻止写入。巡检仍检查这些 run 的活动进程、符号链接、派发身份和回执。已结案且槽位有有效终态回执时，旧 PID 被无关进程复用不阻止写入；改记为 STALE 且保留 `stale_from_verdict` 时同样判断。每次读取进程表限时 15 秒。派发排序检查历史 run 能否沿用时，使用本轮起始的进程表快照。双锁内读取失败记为 `evidence-insufficient`，停止本轮后续合入和追平，按失败关闭规则处理原生 auto-merge。
 
 即使还没有 `target.json`，巡检也按进程参数识别 `run-review`、`review-pr` 和 `migrate-stale`。巡检按空白切分 `ps` 展平的命令行，先定位审查模块和子命令。模块名可单独写在 `-m` 后，也可紧连写成 `-m<模块>`，或与其他 Python 短选项合写，如 `-um<模块>`。找到子命令后，巡检逐词提取 `--pr N` 和 `--pr=N` 的 ASCII 正整数候选，不把路径中的引号当作分隔符，不在 `--` 处截断，也不跳过看起来像其他选项的词。即使路径贡献了额外候选，也把所有候选 PR 视为在途。CLI 仍独立校验参数，包括 `--pr` 和 `--attempt`。并发上限按进程计数，一个进程只占一个名额。
 

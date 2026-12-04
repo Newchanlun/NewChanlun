@@ -1399,12 +1399,12 @@ class ExternalReview:
                             attempt=attempt, policy_version=POLICY, controller_code_head=head,
                             registered_at_ns=time.time_ns(), patch_id=patch, review_contract=REVIEW_CONTRACT)
 
-    def would_reuse(self, data: dict[str, Any]) -> bool:
+    def would_reuse(self, data: dict[str, Any], *, rows: Sequence[tuple[int, int, str, str]] | None = None) -> bool:
         """这个 head 现在登记新 attempt 时，reuse_source 能否找到可沿用的 PASS（同 patch_id、policy、contract）。
         只读：不登记、不跑部署准入，供 sweep 排派发先后；沿不沿用仍由子进程登记与发布时判定。
         对象不在本机库、controller 不干净或任何读失败都返回 False。"""
         try:
-            return self.reuse_source(self._frozen(data, 0)) is not None  # attempt 0 从不登记，撞不上已有 run 目录
+            return self.reuse_source(self._frozen(data, 0), rows=rows) is not None  # attempt 0 从不登记
         except (OSError, ValueError, KeyError, TypeError, IdentityError, subprocess.CalledProcessError):
             return False
 
@@ -1534,7 +1534,8 @@ class ExternalReview:
                     unfinished.append(model)
         return unfinished
 
-    def _settled(self, row: dict, *, folder: Path | None = None) -> bool:
+    def _settled(self, row: dict, *, folder: Path | None = None,
+                 rows: Sequence[tuple[int, int, str, str]] | None = None) -> bool:
         """沿用前确认历史 run 的已派发槽位都有绑定终态回执，且监督已退出。"""
         target = _target_from_record(row.get("target"))
         outcome = row.get("outcome")
@@ -1547,7 +1548,10 @@ class ExternalReview:
             return False
         try:
             expected = _expected_dispatched_slots(outcome)
-            rows = _ps_rows()
+            if rows is None:
+                rows = _ps_rows()
+            elif not isinstance(rows, list):
+                rows = list(rows)  # 监督检查接收列表；巡检传入的列表无需复制。
         except (EffectPending, OSError, subprocess.SubprocessError, ValueError):
             return False
         live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
@@ -1618,18 +1622,19 @@ class ExternalReview:
         recorded = old.get("patch_id")
         return None if recorded and recorded != computed else computed
 
-    def reuse_source(self, target: ReviewTarget, *, saved_reuse: dict | None = None) -> dict | None:
+    def reuse_source(self, target: ReviewTarget, *, saved_reuse: dict | None = None,
+                     rows: Sequence[tuple[int, int, str, str]] | None = None) -> dict | None:
         """同 PR 中可沿用的正式 PASS 原件；规则见模块文档。只认真实双审，不认沿用产生的 success。
         同一补丁有过 BLOCK 或历史不可读时，不沿用 PASS；是否可派发双审由登记检查另行决定。"""
         try:
             if saved_reuse is None:
-                return self._reuse_source(target)
+                return self._reuse_source(target, rows=rows)
             folder = self.state_root / "runs" / target.key
             if ("reused_from" not in saved_reuse or not self._allows_reuse(folder, resuming=True)
                     or _reuse_dispatch_conflict(saved_reuse, folder, target, self.checkout_root) is not None
                     or not _matches_registered_outcome(folder, target, saved_reuse)):
                 return None
-            return self._reuse_source_from_history(target, folder)
+            return self._reuse_source_from_history(target, folder, rows=rows)
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return None
 
@@ -1670,14 +1675,15 @@ class ExternalReview:
             allowed.add("outcome.json")
         return all(entry.name in allowed for entry in folder.iterdir())
 
-    def _reuse_source(self, target: ReviewTarget) -> dict | None:
+    def _reuse_source(self, target: ReviewTarget, *, rows: Sequence[tuple[int, int, str, str]] | None = None) -> dict | None:
         current_folder = self.state_root / "runs" / target.key
         # 任意非登记条目（包括退役槽位）都阻止首次沿用。
         if not self._allows_reuse(current_folder):
             return None
-        return self._reuse_source_from_history(target, current_folder)
+        return self._reuse_source_from_history(target, current_folder, rows=rows)
 
-    def _reuse_source_from_history(self, target: ReviewTarget, current_folder: Path) -> dict | None:
+    def _reuse_source_from_history(self, target: ReviewTarget, current_folder: Path, *,
+                                   rows: Sequence[tuple[int, int, str, str]] | None = None) -> dict | None:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
         runs = current_folder.parent
@@ -1709,7 +1715,7 @@ class ExternalReview:
                 continue
             if (row["outcome"] is None
                     or not _matches_registered_outcome(scanned_folder, old_target, row["outcome"])
-                    or not self._settled(row, folder=scanned_folder)
+                    or not self._settled(row, folder=scanned_folder, rows=rows)
                     or self._reviewer_blocked(row, folder=scanned_folder)):
                 return None
             same.append((scanned_folder, row, old_target))
