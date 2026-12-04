@@ -1521,8 +1521,8 @@ def _combine_r47_results(name, got_closed, got_r47_c, r47_status, r47_green):
     )
     if r47_status and not valid_r47_status:
         parts.append(("r47_canary_state", False, (125, got_r47_c[1], b"SELFTEST_FAULT: unexpected r47 canary state " + r47_status[:256]), "FAULT"))
-    elif got_r47_c[0] == 0 and not r47_status:
-        parts.append(("r47_canary_missing", False, (125, got_r47_c[1], b"SELFTEST_FAULT: r47 canary marker missing"), "FAULT"))
+    elif got_r47_c[0] in (0, 1, 2) and not r47_status:
+        parts.append(("r47_canary_missing", False, (125, got_r47_c[1], b"SELFTEST_FAULT: r47 canary marker missing (rc=%d)" % got_r47_c[0]), "FAULT"))
     prio = {"FAULT": 3, "TIMEOUT": 2, "FAIL": 1, "PASS": 0}
     worst = max(parts, key=lambda e: prio.get(e[3], 3))
     return (name, worst[1], worst[2], worst[3])
@@ -4126,11 +4126,13 @@ def _probe_fn_00e_probe_supervisor():
         _run_forked_probe("t_big_diag", _fail_big_diag, limit=2.0, log_path=sub_log)
         def _sigkill_inner():
             p_k = subprocess.Popen(
-                [sys.executable, "-I", "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"],
+                [sys.executable, "-I", "-c", "import os, signal, sys; sys.stdout.buffer.write(b'STARTED'); sys.stdout.buffer.flush(); os.kill(os.getpid(), signal.SIGKILL)"],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
-                p_k.communicate(timeout=2.0)
+                k_out, _ = p_k.communicate(timeout=2.0)
+                assert k_out == b"STARTED", f"t_sigkill_inner child did not start cleanly: out={k_out!r} rc={p_k.returncode}"
+                assert p_k.returncode == -signal.SIGKILL, f"t_sigkill_inner child did not die by SIGKILL: rc={p_k.returncode}"
                 _check_inner_rc(p_k.returncode, "t_sigkill_inner")
                 assert p_k.returncode == 0
             finally:
@@ -4171,7 +4173,7 @@ def _probe_fn_00e_probe_supervisor():
         def _early_sigkill_ready():
             never_pid = os.path.join(td, "never-created.pid")
             p_es = subprocess.Popen(
-                [sys.executable, "-I", "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"],
+                [sys.executable, "-I", "-c", "import os, signal, sys; sys.stdout.buffer.write(b'STARTED'); sys.stdout.buffer.flush(); os.kill(os.getpid(), signal.SIGKILL)"],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
@@ -4179,6 +4181,8 @@ def _probe_fn_00e_probe_supervisor():
                 for _ in range(50):
                     rc_es = p_es.poll()
                     if rc_es is not None:
+                        es_out = p_es.stdout.read(64)
+                        assert es_out == b"STARTED" and rc_es == -signal.SIGKILL, f"t_early_sigkill_ready unexpected exit: out={es_out!r} rc={rc_es}"
                         raise _ProbeFault(f"inner process exited before ready rc={rc_es}")
                     if os.path.exists(never_pid):
                         ready_es = True
@@ -4909,6 +4913,9 @@ def _probe_fn_00e_probe_supervisor():
                     assert _r47_bad_eval[3] == "FAULT" and _r47_bad_eval[1] is False, f"_combine_r47_results did not classify malformed marker {_bad_r47_m!r} as FAULT: {_r47_bad_eval!r}"
                 _r47_leak_eval = st_mod_tb["_combine_r47_results"]("r47_leak_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), b"LEAKED:warning\\n", _r47_ok_g)
                 assert _r47_leak_eval[3] == "FAIL" and _r47_leak_eval[1] is False, f"_combine_r47_results did not classify real non-empty LEAKED as FAIL: {_r47_leak_eval!r}"
+                for _miss_rc in (1, 2):
+                    _r47_miss_eval = st_mod_tb["_combine_r47_results"](f"r47_rc{_miss_rc}_missing", (0, _r47_ok_g, b""), (_miss_rc, b"", b""), b"", _r47_ok_g)
+                    assert _r47_miss_eval[3] == "FAULT" and _r47_miss_eval[1] is False, f"_combine_r47_results did not classify rc={_miss_rc} missing marker as FAULT: {_r47_miss_eval!r}"
                 # _read_inner_res must reject FIFO, symlink, and >cap files immediately as _ProbeFault.
                 _mk_big_res = os.path.join(_mk_td, "big-res.txt")
                 open(_mk_big_res, "wb").write(b"A" * 70000 + b"\\n")
@@ -5455,45 +5462,39 @@ def _probe_fn_00e_probe_supervisor():
                 p_soi.stdout.close()
                 p_soi.stderr.close()
             # (l) Descendant holding stderr write end open past timeout cleanup must prevent EOF and raise _ProbeFault (never _ProbeTimeout); outer _drain_stream_bounded(until_eof=True) must likewise record non-EOF error.
-            gc_pid_file = os.path.join(td, f"noeof-gc-{os.getpid()}.pid")
-            _unlink_quiet(gc_pid_file)
+            gc_rdy_file = os.path.join(td, f"noeof-gc-{os.getpid()}.rdy")
+            _unlink_quiet(gc_rdy_file)
             c_noeof = (
                 "import os, subprocess, sys, time\\n"
-                f"gc = subprocess.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(30)'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=None, start_new_session=True)\\n"
-                f"with open({gc_pid_file!r}, 'w', encoding='ascii') as _f: _f.write(str(gc.pid))\\n"
+                "subprocess.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(30)'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=None, start_new_session=True)\\n"
+                f"with open({gc_rdy_file!r}, 'w', encoding='ascii') as _f: _f.write('R')\\n"
                 "time.sleep(30)\\n"
             )
             p_ne = subprocess.Popen([sys.executable, "-I", "-c", c_noeof], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             try:
                 we_ne = time.monotonic() + 3.0
                 while time.monotonic() < we_ne:
-                    if os.path.exists(gc_pid_file) and open(gc_pid_file, encoding="ascii").read().strip().isdigit():
+                    if os.path.exists(gc_rdy_file):
                         break
                     if p_ne.poll() is not None:
                         break
                     time.sleep(0.005)
-                assert os.path.exists(gc_pid_file), "no-EOF grandchild did not start"
+                assert os.path.exists(gc_rdy_file), "no-EOF grandchild did not start"
                 try:
                     _communicate_inner(p_ne, 0.1, "t_inner_cleanup_no_eof", "unexpected inner timeout when descendant holds stderr open")
                     raise AssertionError("_communicate_inner returned instead of raising _ProbeFault when stderr never reached EOF")
                 except _ProbeFault as _pf_ne:
                     assert "did not reach EOF" in str(_pf_ne), f"expected non-EOF _ProbeFault, got: {_pf_ne}"
             finally:
-                try:
-                    if os.path.exists(gc_pid_file):
-                        _gpid = int(open(gc_pid_file, encoding="ascii").read().strip())
-                        try:
-                            os.kill(_gpid, signal.SIGKILL)
-                        except OSError:
-                            pass
-                except (OSError, ValueError):
-                    pass
-                _unlink_quiet(gc_pid_file)
                 if p_ne.poll() is None:
                     p_ne.kill()
                     p_ne.wait()
                 p_ne.stdout.close()
                 p_ne.stderr.close()
+                _unlink_quiet(gc_rdy_file)
+                # Kill and reap reparented grandchild exclusively via kernel-verified subreaper ownership (never raw os.kill from PID file).
+                if not st_mod_sp["_drain_outer_descendants"](timeout_sec=3.0):
+                    raise _ProbeFault("no-EOF grandchild survived subreaper cleanup")
             r_oe, w_oe = os.pipe()
             f_oe = os.fdopen(r_oe, "rb", buffering=0)
             try:
@@ -5875,56 +5876,89 @@ def _probe_fn_00e_probe_supervisor():
         sub_done = {}
         _sub_raw = _read_inner_res(sub_log, max_bytes=1024 * 1024)
         for ln in (_sub_raw[:-1].split("\\n") if _sub_raw else []):
-            kind, spid, dt = _pjson.loads(ln)
-            assert isinstance(kind, str) and isinstance(spid, str) and isinstance(dt, str), f"non-string record in sub_log: {(kind, spid, dt)!r}"
+            try:
+                _srec = _pjson.loads(ln)
+            except Exception as _sje:
+                raise _ProbeFault(f"invalid JSON in sub_log: {_sje} line={ln[:120]!r}")
+            if not (isinstance(_srec, list) and len(_srec) == 3 and all(isinstance(_x, str) for _x in _srec)):
+                raise _ProbeFault(f"non-string or malformed record in sub_log: {_srec!r}")
+            kind, spid, dt = _srec
             if kind == "START":
-                assert spid not in sub_started and spid not in sub_done and dt == "", f"invalid/duplicate START in sub_log for {spid}: {dt!r}"
+                if spid in sub_started or spid in sub_done or dt != "":
+                    raise _ProbeFault(f"invalid/duplicate START in sub_log for {spid}: {dt!r}")
                 sub_started.add(spid)
             elif kind not in ("CLEANUP_DONE", "CLEANUP_FAILED"):
-                assert spid in sub_started, f"terminal record without prior START in sub_log for {spid}: {(kind, dt)!r}"
-                assert spid not in sub_done, f"duplicate terminal record in sub_log for {spid}: {sub_done[spid]!r} vs {(kind, dt)!r}"
+                if spid not in sub_started:
+                    raise _ProbeFault(f"terminal record without prior START in sub_log for {spid}: {(kind, dt)!r}")
+                if spid in sub_done:
+                    raise _ProbeFault(f"duplicate terminal record in sub_log for {spid}: {sub_done[spid]!r} vs {(kind, dt)!r}")
                 sub_done[spid] = (kind, dt)
-        assert sub_done.get("t_detached", (None,))[0] == "TIMEOUT", f"unexpected t_detached status: {sub_done.get('t_detached')!r}"
-        assert sub_done.get("t_big_diag", (None,))[0] == "FAIL", f"unexpected t_big_diag status: {sub_done.get('t_big_diag')!r}"
-        assert sub_done.get("t_sigkill_inner", (None,))[0] == "FAULT", f"unexpected t_sigkill_inner status: {sub_done.get('t_sigkill_inner')!r}"
-        assert sub_done.get("t_oserror_eagain", (None,))[0] == "FAULT", f"unexpected t_oserror_eagain status: {sub_done.get('t_oserror_eagain')!r}"
-        assert sub_done.get("t_inner_exit1_no_marker", (None,))[0] == "FAULT", f"unexpected t_inner_exit1_no_marker status: {sub_done.get('t_inner_exit1_no_marker')!r}"
-        assert sub_done.get("t_runner_exit1_no_marker", (None,))[0] == "FAULT", f"unexpected t_runner_exit1_no_marker status: {sub_done.get('t_runner_exit1_no_marker')!r}"
-        assert sub_done.get("t_early_sigkill_ready", (None,))[0] == "FAULT", f"unexpected t_early_sigkill_ready status: {sub_done.get('t_early_sigkill_ready')!r}"
-        assert sub_done.get("t_outer_cleanup", (None,))[0] == "PASS", f"unexpected t_outer_cleanup status: {sub_done.get('t_outer_cleanup')!r}"
-        assert sub_done.get("t_cleanup_failed", (None,))[0] == "PASS", f"unexpected t_cleanup_failed status: {sub_done.get('t_cleanup_failed')!r}"
-        assert sub_done.get("t_timeout_cleanup_fault", (None,))[0] == "FAULT", f"unexpected t_timeout_cleanup_fault status: {sub_done.get('t_timeout_cleanup_fault')!r}"
-        assert sub_done.get("t_pipe_flood", (None,))[0] == "FAULT" and "exceeded 64 KiB cap" in str(sub_done.get("t_pipe_flood", (None, ""))[1]), f"unexpected t_pipe_flood status: {sub_done.get('t_pipe_flood')!r}"
-        assert sub_done.get("t_inner_pipe_timeout_fault", (None,))[0] == "FAULT", f"unexpected t_inner_pipe_timeout_fault status: {sub_done.get('t_inner_pipe_timeout_fault')!r}"
-        assert sub_done.get("t_inner_kill_race_crash", (None,))[0] == "FAULT" and f"rc={-signal.SIGUSR1}" in str(sub_done.get("t_inner_kill_race_crash", (None, ""))[1]), f"unexpected t_inner_kill_race_crash status: {sub_done.get('t_inner_kill_race_crash')!r}"
-        assert sub_done.get("t_crash_at_deadline", (None,))[0] == "FAULT", f"unexpected t_crash_at_deadline status (non-SIGKILL exit masked as TIMEOUT): {sub_done.get('t_crash_at_deadline')!r}"
-        assert sub_done.get("t_run_grace_crash", (None,))[0] == "PASS", f"unexpected t_run_grace_crash status: {sub_done.get('t_run_grace_crash')!r}"
-        assert sub_done.get("t_run_send_fail_fault", (None,))[0] == "PASS", f"unexpected t_run_send_fail_fault status: {sub_done.get('t_run_send_fail_fault')!r}"
-        assert sub_done.get("t_empty_assert_fail", (None,))[0] == "FAIL", f"empty AssertionError misclassified instead of FAIL: {sub_done.get('t_empty_assert_fail')!r}"
-        assert sub_done.get("t_inner_kill_send_fail", (None,))[0] == "FAULT", f"failed proc.kill() misclassified external SIGKILL as TIMEOUT: {sub_done.get('t_inner_kill_send_fail')!r}"
-        assert sub_done.get("t_inner_ext_sigkill_before_poll", (None,))[0] == "FAULT", f"pre-poll external SIGKILL misclassified as TIMEOUT: {sub_done.get('t_inner_ext_sigkill_before_poll')!r}"
-        assert sub_done.get("t_inner_kill_noop_preexited", (None,))[0] == "FAULT", f"silent Popen.kill no-op after external SIGKILL misclassified as TIMEOUT: {sub_done.get('t_inner_kill_noop_preexited')!r}"
-        assert sub_done.get("t_forked_kill_send_fail", (None,))[0] == "FAULT", f"failed forked kill misclassified external SIGKILL as TIMEOUT: {sub_done.get('t_forked_kill_send_fail')!r}"
-        assert sub_done.get("t_forked_ext_sigkill_before_kill", (None,))[0] == "FAULT", f"external SIGKILL zombie before timeout kill misclassified as TIMEOUT: {sub_done.get('t_forked_ext_sigkill_before_kill')!r}"
-        assert sub_done.get("t_raw_timeout_expired_fault", (None,))[0] == "FAULT", f"raw uncaught subprocess.TimeoutExpired misclassified instead of FAULT: {sub_done.get('t_raw_timeout_expired_fault')!r}"
-        assert sub_done.get("t_probe_fault_before_timeout", (None,))[0] == "FAULT" and "injected pre-timeout probe fault" in str(sub_done.get("t_probe_fault_before_timeout", (None, ""))[1]), f"pre-timeout FAULT record masked as TIMEOUT: {sub_done.get('t_probe_fault_before_timeout')!r}"
-        assert sub_done.get("t_run_cleanup_fault_not_timeout", (None,))[0] == "PASS", f"unexpected t_run_cleanup_fault_not_timeout status: {sub_done.get('t_run_cleanup_fault_not_timeout')!r}"
-        assert sub_done.get("t_stdout_cap_exact_and_plus1", (None,))[0] == "PASS", f"unexpected t_stdout_cap_exact_and_plus1 status: {sub_done.get('t_stdout_cap_exact_and_plus1')!r}"
-        assert sub_done.get("t_stderr_precheck_past_64k", (None,))[0] == "PASS", f"unexpected t_stderr_precheck_past_64k status: {sub_done.get('t_stderr_precheck_past_64k')!r}"
-        assert sub_done.get("t_comm_inner_stderr_flood", (None,))[0] == "PASS", f"unexpected t_comm_inner_stderr_flood status: {sub_done.get('t_comm_inner_stderr_flood')!r}"
-        assert sub_done.get("t_capture_io_error_fault", (None,))[0] == "PASS", f"unexpected t_capture_io_error_fault status: {sub_done.get('t_capture_io_error_fault')!r}"
-        assert sub_done.get("t_forked_pipe_io_error", (None,))[0] == "FAULT", f"result pipe EIO after PASS was not classified as FAULT: {sub_done.get('t_forked_pipe_io_error')!r}"
-        assert sub_done.get("t_forked_pipe_io_error_timeout", (None,))[0] == "FAULT", f"result pipe EIO before timeout was masked as TIMEOUT: {sub_done.get('t_forked_pipe_io_error_timeout')!r}"
-        assert sub_done.get("t_forked_pipe_truncated_fault", (None,))[0] == "FAULT", f"truncated >64 KiB result pipe with PASS prefix was not classified as FAULT: {sub_done.get('t_forked_pipe_truncated_fault')!r}"
-        assert sub_done.get("t_forked_pipe_truncated_timeout", (None,))[0] == "FAULT", f"truncated >64 KiB result pipe before timeout was masked as TIMEOUT: {sub_done.get('t_forked_pipe_truncated_timeout')!r}"
-        assert sub_done.get("t_probe_invalid_record_before_timeout", (None,))[0] == "FAULT", f"invalid status record before timeout was masked as TIMEOUT: {sub_done.get('t_probe_invalid_record_before_timeout')!r}"
-        assert sub_done.get("t_probe_corrupt_json_before_timeout", (None,))[0] == "FAULT", f"corrupt JSON record before timeout was masked as TIMEOUT: {sub_done.get('t_probe_corrupt_json_before_timeout')!r}"
-        assert sub_done.get("t_forked_pipe_bad_utf8_fault", (None,))[0] == "FAULT", f"invalid UTF-8 result pipe was not classified as FAULT: {sub_done.get('t_forked_pipe_bad_utf8_fault')!r}"
-        assert sub_done.get("t_probe_bad_utf8_before_timeout", (None,))[0] == "FAULT", f"invalid UTF-8 result pipe before timeout was masked as TIMEOUT: {sub_done.get('t_probe_bad_utf8_before_timeout')!r}"
-        assert sub_done.get("t_forked_pipe_no_lf_fault", (None,))[0] == "FAULT", f"missing trailing LF on result pipe was not classified as FAULT: {sub_done.get('t_forked_pipe_no_lf_fault')!r}"
-        assert sub_done.get("t_probe_no_lf_before_timeout", (None,))[0] == "FAULT", f"missing trailing LF before timeout was masked as TIMEOUT: {sub_done.get('t_probe_no_lf_before_timeout')!r}"
-        assert sub_done.get("t_probe_pass_before_timeout", (None,))[0] == "FAULT", f"PASS record before SIGKILL timeout was masked as TIMEOUT: {sub_done.get('t_probe_pass_before_timeout')!r}"
-        assert sub_done.get("t_probe_fail_before_timeout", (None,))[0] == "FAULT", f"FAIL record before SIGKILL timeout was masked as TIMEOUT: {sub_done.get('t_probe_fail_before_timeout')!r}"
+        def _expect_sub(spid, want_kind, detail_substr=None, *, _table=None):
+            tbl = sub_done if _table is None else _table
+            rec = tbl.get(spid)
+            if rec is None:
+                raise _ProbeFault(f"sub-probe {spid} did not produce a terminal record")
+            got_kind, got_dt = rec
+            if want_kind == "PASS":
+                if got_kind == "FAIL":
+                    raise AssertionError(f"sub-probe {spid} failed: {got_dt}")
+                if got_kind != "PASS":
+                    raise _ProbeFault(f"sub-probe {spid} ended with {got_kind}: {got_dt}")
+                return
+            if got_kind != want_kind:
+                if got_kind in ("FAULT", "TIMEOUT") and want_kind not in ("FAULT", "TIMEOUT"):
+                    raise _ProbeFault(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
+                raise AssertionError(f"sub-probe {spid} expected {want_kind}, got {got_kind}: {got_dt}")
+            if detail_substr is not None and detail_substr not in got_dt:
+                raise AssertionError(f"sub-probe {spid} missing expected diagnostic {detail_substr!r}: {got_dt!r}")
+        # Verify _expect_sub preserves FAULT/TIMEOUT/missing on expected-PASS sub-probes as _ProbeFault (never AssertionError).
+        for _sim_tbl in ({}, {"x": ("FAULT", "boom")}, {"x": ("TIMEOUT", "hung")}):
+            try:
+                _expect_sub("x", "PASS", _table=_sim_tbl)
+                raise AssertionError(f"_expect_sub accepted non-PASS {_sim_tbl!r}")
+            except _ProbeFault:
+                pass
+        _expect_sub("t_detached", "TIMEOUT", "sub-probe exceeded")
+        _expect_sub("t_big_diag", "FAIL", "AssertionError:")
+        _expect_sub("t_sigkill_inner", "FAULT", f"t_sigkill_inner killed by unexpected signal {-signal.SIGKILL}")
+        _expect_sub("t_oserror_eagain", "FAULT", "Resource temporarily unavailable")
+        _expect_sub("t_inner_exit1_no_marker", "FAULT", "t_inner_exit1_no_marker exited with unexpected rc=1")
+        _expect_sub("t_runner_exit1_no_marker", "FAULT", "t_runner_exit1_no_marker exited (rc=1) before trigger armed")
+        _expect_sub("t_early_sigkill_ready", "FAULT", f"inner process exited before ready rc={-signal.SIGKILL}")
+        _expect_sub("t_outer_cleanup", "PASS")
+        _expect_sub("t_cleanup_failed", "PASS")
+        _expect_sub("t_timeout_cleanup_fault", "FAULT", "cleanup RuntimeError: cleanup boom after timeout")
+        _expect_sub("t_pipe_flood", "FAULT", "exceeded 64 KiB cap")
+        _expect_sub("t_inner_pipe_timeout_fault", "FAULT", "t_inner_pipe_timeout_fault inner process exited before pipe timeout rc=1")
+        _expect_sub("t_inner_kill_race_crash", "FAULT", f"rc={-signal.SIGUSR1}")
+        _expect_sub("t_crash_at_deadline", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGUSR1)}")
+        _expect_sub("t_run_grace_crash", "PASS")
+        _expect_sub("t_run_send_fail_fault", "PASS")
+        _expect_sub("t_empty_assert_fail", "FAIL", "AssertionError:")
+        _expect_sub("t_inner_kill_send_fail", "FAULT", "t_inner_kill_send_fail inner timeout kill failed err=PermissionError")
+        _expect_sub("t_inner_ext_sigkill_before_poll", "FAULT", f"t_inner_ext_sigkill_before_poll inner process exited before pipe timeout rc={-signal.SIGKILL}")
+        _expect_sub("t_inner_kill_noop_preexited", "FAULT", f"t_inner_kill_noop_preexited inner process exited before pipe timeout rc={-signal.SIGKILL}")
+        _expect_sub("t_forked_kill_send_fail", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGKILL)}")
+        _expect_sub("t_forked_ext_sigkill_before_kill", "FAULT", f"sub-probe timeout kill failed wait_status={int(signal.SIGKILL)}")
+        _expect_sub("t_raw_timeout_expired_fault", "FAULT", "TimeoutExpired:")
+        _expect_sub("t_probe_fault_before_timeout", "FAULT", "injected pre-timeout probe fault")
+        _expect_sub("t_run_cleanup_fault_not_timeout", "PASS")
+        _expect_sub("t_stdout_cap_exact_and_plus1", "PASS")
+        _expect_sub("t_stderr_precheck_past_64k", "PASS")
+        _expect_sub("t_comm_inner_stderr_flood", "PASS")
+        _expect_sub("t_capture_io_error_fault", "PASS")
+        _expect_sub("t_forked_pipe_io_error", "FAULT", "sub-probe result pipe I/O error")
+        _expect_sub("t_forked_pipe_io_error_timeout", "FAULT", "sub-probe result pipe I/O error")
+        _expect_sub("t_forked_pipe_truncated_fault", "FAULT", "exceeded 64 KiB cap")
+        _expect_sub("t_forked_pipe_truncated_timeout", "FAULT", "exceeded 64 KiB cap")
+        _expect_sub("t_probe_invalid_record_before_timeout", "FAULT", "sub-probe status malformed")
+        _expect_sub("t_probe_corrupt_json_before_timeout", "FAULT", "sub-probe status malformed")
+        _expect_sub("t_forked_pipe_bad_utf8_fault", "FAULT", "sub-probe status malformed")
+        _expect_sub("t_probe_bad_utf8_before_timeout", "FAULT", "sub-probe status malformed")
+        _expect_sub("t_forked_pipe_no_lf_fault", "FAULT", "sub-probe status malformed")
+        _expect_sub("t_probe_no_lf_before_timeout", "FAULT", "sub-probe status malformed")
+        _expect_sub("t_probe_pass_before_timeout", "FAULT", "sub-probe emitted status 'PASS' before SIGKILL timeout")
+        _expect_sub("t_probe_fail_before_timeout", "FAULT", "sub-probe emitted status 'FAIL' before SIGKILL timeout")
 _run_forked_probe('00e_probe_supervisor', _probe_fn_00e_probe_supervisor, limit=25.0)
 orig_timeout, orig_argv = g["GIT_TIMEOUT_SEC"], g["git_argv"]
 g["GIT_TIMEOUT_SEC"] = 0.4
@@ -5962,21 +5996,23 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         return False
 
     def wait_dead(pid_path, label):
-        if not os.path.exists(pid_path):
+        raw_b, rerr = _st_shared_mod._read_bounded_reg_file(pid_path, 64)
+        if rerr is not None:
+            raise _ProbeFault(f"child pid file read failed ({rerr}): {label}")
+        if not raw_b:
             raise _ProbeFault(f"child pid file missing: {label}")
-        raw_pid = open(pid_path, "r", encoding="ascii").read().strip()
-        if not raw_pid.isdigit():
+        raw_pid = raw_b.decode("ascii", "replace").strip()
+        if not raw_pid.isdigit() or int(raw_pid) <= 0:
             raise _ProbeFault(f"invalid child pid {raw_pid!r}: {label}")
         gpid = int(raw_pid)
         for _ in range(50):
             if is_gone_or_zombie(gpid):
                 return
             time.sleep(0.02)
-        if gpid not in reaped_pids:
+        if gpid not in reaped_pids and _probe_owned_child(gpid) == "alive":
             try:
-                if os.waitpid(gpid, os.WNOHANG) == (0, 0):
-                    os.kill(gpid, signal.SIGKILL)
-            except (ChildProcessError, OSError):
+                os.kill(gpid, signal.SIGKILL)
+            except OSError:
                 pass
         raise AssertionError(f"grandchild process survived timeout: {label} pid={gpid}")
 
@@ -9932,11 +9968,20 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         "    try:\n"
         "        return orig_check(*a, **kw)\n"
         "    finally:\n"
-        "        os.close(2)\n"
-        "        leaked = os.read(rc_p, 4096)\n"
-        "        os.close(rc_p)\n"
-        "        with open(mark, 'wb') as mf:\n"
-        "            mf.write(b'LEAKED:' + leaked if leaked else b'CLEAN\\n')\n"
+        "        try:\n"
+        "            os.close(2)\n"
+        "            leaked = os.read(rc_p, 4096)\n"
+        "            os.close(rc_p)\n"
+        "            payload = b'LEAKED:' + leaked if leaked else b'CLEAN\\n'\n"
+        "            fd_m = os.open(mark, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)\n"
+        "            try:\n"
+        "                pos = 0\n"
+        "                while pos < len(payload):\n"
+        "                    pos += os.write(fd_m, payload[pos:])\n"
+        "            finally:\n"
+        "                os.close(fd_m)\n"
+        "        except BaseException:\n"
+        "            os._exit(125)\n"
         "g['check'] = _wrapped_check\n"
         "raise SystemExit(m['main'](sys.argv[2:]))\n"
     )
