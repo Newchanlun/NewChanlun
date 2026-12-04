@@ -2873,6 +2873,66 @@ def test_unbound_terminal_receipt_uses_supplied_process_snapshot(lane, monkeypat
     assert module._read_terminal_receipt(worker, target, rows=rows) is None
 
 
+def test_review_process_table_has_timeout(monkeypatch):
+    def run(args, *, check, capture_output, text, timeout):
+        assert args == ["ps", "-axww", "-o", "pid=,pgid=,stat=,command="]
+        assert check and capture_output and text and timeout == module.PS_TIMEOUT_SECONDS == 15.0
+        return subprocess.CompletedProcess(args, 0, "  42  17 S  监督 进程\n", "")
+
+    monkeypatch.setattr(module.subprocess, "run", run)
+    assert module._ps_rows() == [(42, 17, "S", "监督 进程")]
+
+
+@pytest.mark.parametrize("stage", ["收养退出", "已派发未终结", "未登记槽位", "回收 checkout", "回收卷"])
+def test_review_process_table_timeout_preserves_evidence(lane, monkeypatch, stage):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    slot = MODELS[0]
+    worker = folder / slot
+    checkout = lane.checkout_root / target.run_id / slot
+    checkout.mkdir(parents=True)
+    marker = checkout / "审阅快照"
+    marker.write_text("保留")
+    binding = _bind_test_receipt(worker, target, container_closed=True)
+    receipt = worker / "receipt.json"
+    if stage == "已派发未终结":
+        module._save(receipt, {**binding, "status": "running"})
+    module._save(worker / "prepare.json", {"run_id": target.run_id, "checkout": str(checkout)})
+    module._save(worker / "process.json", {"pid": 4100, "launch_id": binding["launch_id"]})
+    volume = module.REVIEW_VOLUME_PREFIX + binding["launch_id"]
+    lane.docker = FakeDocker({volume: binding["launch_id"]}, {"审阅容器": (binding["launch_id"], volume)})
+    if stage == "收养退出":
+        for other in (MODELS[1], module._verifier_slot()):
+            _bind_test_receipt(folder / other, target)
+    calls = []
+
+    def rows():
+        calls.append(None)
+        if len(calls) == 1:
+            raise subprocess.TimeoutExpired("ps", 15.0)
+        return []  # 即使退出清理时重新可读，本次待对账也须保留 checkout。
+
+    before = receipt.read_bytes()
+    monkeypatch.setattr(module, "_ps_rows", rows)
+    with pytest.raises(EffectPending, match="无法核查监督进程表") as error:
+        if stage == "收养退出":
+            lane.review_pr(1810)
+        elif stage == "已派发未终结":
+            lane._settle_dispatched(target, slot, folder)
+        elif stage == "未登记槽位":
+            lane._check_untracked_slot_activity(target, folder, MODELS[1])
+        elif stage == "回收 checkout":
+            lane.cleanup_checkout(target, slot, folder)
+        else:
+            lane.reap_review_volumes()
+    assert isinstance(error.value.__cause__, subprocess.TimeoutExpired)
+    assert len(calls) == 1 and receipt.read_bytes() == before and marker.read_text() == "保留"
+    assert lane.gateway.sent == (["pending"] if stage == "收养退出" else [])
+    assert not (folder / "outcome.json").exists()
+    assert lane.docker.volumes == {volume: binding["launch_id"]}
+    assert lane.docker.containers == {"审阅容器": (binding["launch_id"], volume)}
+
+
 @pytest.mark.parametrize("result_id", [1001, 2002, None])
 def test_claim_terminal_requires_done_journal_publication_id(lane, result_id):
     saved = lane.review_pr(1810)
@@ -3653,9 +3713,12 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
     ("process.json", "json"), ("process.json", "link"), ("process.json", "permissions"),
     ("process.json", "pid"), ("process.json", "launch_id"), ("launch.json", "json"),
     ("launch.json", "link"), ("launch.json", "permissions"), ("launch.json", "launch_id"),
+    *((name, {"model": value}) for name in ("launch.json", "process.json") for value in ("", None, 123)),
+    ("launch.json", {"pr_number": True}), ("process.json", {"pr_number": True}),
 ])
 def test_r41_invalid_dispatch_record_retains_checkout_and_docker_objects(lane, monkeypatch, filename, damage):
-    target = lane.target(1810, 1)
+    lane.gateway.pr["number"] = 1  # True 与 1 的值相等，但不能代表同一个 PR 身份。
+    target = lane.target(1, 1)
     folder = lane.state_root / "runs" / target.key
     slot = MODELS[0]
     worker = folder / slot
@@ -3682,7 +3745,9 @@ def test_r41_invalid_dispatch_record_retains_checkout_and_docker_objects(lane, m
         path.chmod(0o622)
     else:
         record = module._read(path)
-        if damage == "pid":
+        if isinstance(damage, dict):
+            record.update(damage)
+        elif damage == "pid":
             record["pid"] = True
         else:
             del record[damage]
@@ -3701,6 +3766,19 @@ def test_r41_invalid_dispatch_record_retains_checkout_and_docker_objects(lane, m
     assert entries[0]["reason"] == "supervisor_identity_conflict"
     assert lane.docker.volumes == {volume: launch_id}
     assert lane.docker.containers == {"reviewer": (launch_id, volume)}
+
+
+def test_terminal_receipt_requires_exact_pr_type_but_accepts_legacy_process_record(lane):
+    lane.gateway.pr["number"] = 1
+    target = lane.target(1, 1)
+    worker = lane.state_root / "runs" / target.key / MODELS[0]
+    binding = _bind_test_receipt(worker, target)
+    module._save(worker / "process.json", {"pid": 4100, "launch_id": binding["launch_id"]})
+    (worker / "launch.json").unlink()  # 历史 process 只有 PID 和派发 ID，也能提供绑定。
+    assert module._recorded_supervisor_pids(worker, target, None)[0] == (4100,)
+    assert module._read_terminal_receipt(worker, target, require_dispatch_binding=True) is not None
+    module._save(worker / "receipt.json", {**binding, "status": "failed", "pr_number": True})
+    assert module._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
 
 
 def _r41_terminal_publisher(lane, target, folder, saved, state, *, pending=False):

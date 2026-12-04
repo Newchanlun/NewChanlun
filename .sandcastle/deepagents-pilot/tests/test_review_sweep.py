@@ -1946,21 +1946,96 @@ def test_decide_reconciles_invalid_terminal_evidence(lane, damage, new_base):
     assert not host.spawned
 
 
-@pytest.mark.parametrize("stale", [False, True])
-def test_decide_accepts_valid_published_terminal(lane, stale):
+def test_decide_accepts_valid_published_terminal(lane):
     sweep, host, _ = make(lane, run=False)
     target = published_pass(lane, reused=True)
     path = lane.state_root / "runs" / target.key / "outcome.json"
     saved = review._read(path)
-    if stale:
-        saved.update(verdict="STALE", stale_from_verdict="PASS")
-        review._save(path, saved)
     review._save(path.parent / "effects" / "status-success.json", {"state": "done", "result": saved["publication"]})
 
     assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, False) == ("done", None)
     _advance_main_mid_flight(lane)
     assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == "launch"
     assert host.bindings == [(lane.gateway.pr["base"]["sha"], None)]
+
+
+@pytest.mark.parametrize(("stale", "has_publication"), [(False, False), (True, False), (True, True)])
+def test_same_base_claims_confirmed_terminal_before_merging(lane, stale, has_publication):
+    saved = lane.review_pr(1810)
+    target = ReviewTarget(**saved["target"])
+    number, head = target.pr_number, target.head_sha
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    publication = saved["publication"]
+    if not has_publication:
+        del saved["publication"]
+    if stale:
+        saved.update(verdict="STALE", stale_from_verdict="PASS", reason="PR 曾短暂关闭")
+    review._save(path, saved)
+    sweep, host, github = make(lane, auto_merge=True)
+    green(github, head)
+
+    assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, False) == ("queued", None)
+    marker = sweep._resumes(target)
+    marker.parent.mkdir(parents=True)
+    marker.touch()
+    assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, False) == ("needs-reconcile", None)
+    assert not sweep._can_update_branch(number, head, publication, base=target.base_sha)
+    marker.unlink()
+    assert sweep._can_update_branch(number, head, publication, base=target.base_sha)
+    assert not sweep._current_contract_passed(number, head, publication, live=github.pr(number))
+    launches = (folder.parent / "launches").read_text()
+
+    assert acts(sweep.tick(), number) == ["resume-publish", "waiting"]
+    assert not github.calls and host.spawned == [(number, target.attempt, head)]
+    assert host.bindings == [(target.base_sha, target.run_id)]
+    restored = review._read(path)
+    assert restored["verdict"] == "PASS" and restored["publication"] == publication
+    assert (folder.parent / "launches").read_text() == launches and lane.gateway.sent == ["pending", "success"]
+    assert acts(sweep.tick(), number) == ["done", "merged"]
+    assert github.calls == [("merge", number, head)]
+
+
+@pytest.mark.parametrize("stale", [False, True], ids=["原裁决", "已记STALE"])
+@pytest.mark.parametrize("verdict", ["PASS", "BLOCK", "FAILED"])
+def test_old_base_done_journal_only_allows_catchup_for_pass(lane, stale, verdict):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    publication = saved.pop("publication")
+    state = {"PASS": "success", "BLOCK": "failure", "FAILED": "error"}[verdict]
+    saved.update(verdict="STALE" if stale else verdict, state=state)
+    if stale:
+        saved["stale_from_verdict"] = verdict
+    if verdict == "BLOCK":
+        _damage_saved_pass_round(saved, "核实成立")
+        _, _, decision, _ = review._adjudicate_round(
+            [review.ReviewOutcome(**row) for row in saved["reviews"]],
+            review.ReviewOutcome(**saved["verifier"]),
+        )
+        assert decision is not None and decision.verdict == "BLOCK"
+        saved["graded_round"] = review.serialize_graded_round(decision)
+    elif verdict == "FAILED":
+        saved["graded_round"] = None
+        saved["reviews"][0].update(verdict="FAILED", reason="审阅失败")
+    review._save(path, saved)
+    publication.update(state=state, description=review._status_description(target, state))
+    review._save(folder / "effects" / f"status-{state}.json", {"state": "done", "result": publication})
+    # 新 base 不受旧 base 续跑次数限制；远端先返回绿灯，单独验证本地失败 journal 的否决。
+    marker = sweep._resumes(target)
+    marker.parent.mkdir(parents=True)
+    marker.touch()
+    _advance_main_mid_flight(lane)
+    green(github, head)
+    github.states[number] = {"mergeable_state": "behind"}
+
+    allowed = verdict == "PASS"
+    assert acts(sweep.tick(), number) == ["behind-awaiting-update", "update-branch" if allowed else "behind-waiting"]
+    assert github.calls == ([("update", number, head)] if allowed else [])
+    assert not host.spawned
 
 
 @pytest.mark.parametrize("blocker", ["旧 base", "列表 base 落后于详情", "续跑已用尽"])
@@ -5093,7 +5168,7 @@ def test_write_rechecks_live_pr_binding_under_both_locks(lane, monkeypatch, writ
     assert github.calls == expected
 
 
-@pytest.mark.parametrize("mode", ["launch", "backoff", "queued", "unpublished"])
+@pytest.mark.parametrize("mode", ["launch", "backoff", "queued", "unpublished", "done", "stale-done"])
 def test_merge_cannot_use_current_contract_pass_for_different_base(lane, monkeypatch, mode):
     sweep, host, github = make(lane, run=True, auto_merge=True)
     target = ReviewTarget(**lane.review_pr(1810)["target"])
@@ -5109,10 +5184,14 @@ def test_merge_cannot_use_current_contract_pass_for_different_base(lane, monkeyp
         monkeypatch.setattr(sweep, "rate_limit_backoff", lambda: {"action": "rate-limit-backoff"})
     elif mode == "queued":
         sweep.max_running = 0
-    elif mode == "unpublished":
+    elif mode in ("unpublished", "done", "stale-done"):
         path = lane.state_root / "runs" / target.key / "outcome.json"
         outcome = review._read(path)
         outcome.pop("publication")
+        if mode == "unpublished":
+            (path.parent / "effects" / "status-success.json").unlink()
+        elif mode == "stale-done":
+            outcome.update(verdict="STALE", stale_from_verdict="PASS")
         review._save(path, outcome)
 
     actions = sweep.tick()
@@ -5120,9 +5199,10 @@ def test_merge_cannot_use_current_contract_pass_for_different_base(lane, monkeyp
     expected = {"backoff": "review-backoff", "queued": "queued", "unpublished": "needs-reconcile"}
     assert acts(actions, number) == [expected.get(mode, "launch"), "waiting"]
     waiting = next(a for a in actions if a.get("pr") == number and a["action"] == "waiting")
-    assert waiting["queue_head"] is (mode in ("launch", "queued"))
-    assert waiting["review_contract"] == ("审查仍在进行" if mode == "launch" else "当前审查契约未通过")
-    if mode == "launch":
+    launched = mode in ("launch", "done", "stale-done")
+    assert waiting["queue_head"] is (launched or mode == "queued")
+    assert waiting["review_contract"] == ("审查仍在进行" if launched else "当前审查契约未通过")
+    if launched:
         assert host.spawned == [(number, 1, head)] and not github.calls
         _, latest, outcome = sweep._latest_current_run(sweep._registered_head_runs(number, head))
         assert latest.base_sha == new_base and outcome["publication"]["state"] == "success"

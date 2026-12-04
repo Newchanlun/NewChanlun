@@ -1433,7 +1433,7 @@ def test_current_policy_rejects_incompatible_contract_before_launch_or_resume(la
 
 
 @pytest.mark.parametrize("receipt_ready", [False, True])
-def test_poll_error_adopts_live_verifier_or_revalidates_written_receipt(lane, monkeypatch, receipt_ready):
+def test_poll_error_preserves_verifier_until_same_attempt_resume(lane, monkeypatch, receipt_ready):
     _important(lane)
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -1459,12 +1459,14 @@ def test_poll_error_adopts_live_verifier_or_revalidates_written_receipt(lane, mo
 
     monkeypatch.setattr(review, "_ps_rows", fail_once)
     try:
-        if not receipt_ready:
-            with pytest.raises(EffectPending, match="核实器仍在途"):
-                lane.review_pr(1810)
-            assert failed and (worker / "launch.json").exists() and not (worker / "receipt.json").exists()
-            assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
-            hold.unlink()
+        with pytest.raises(EffectPending, match="无法核查监督进程表"):
+            lane.review_pr(1810)
+        assert failed and (worker / "launch.json").exists()
+        if receipt_ready:
+            assert (worker / "receipt.json").exists()
+        assert (lane.checkout_root / target.run_id / _VERIFIER).is_dir()
+        assert not (folder / "outcome.json").exists() and lane.gateway.sent == ["pending"]
+        hold.unlink(missing_ok=True)
         result = lane.review_pr(1810)
         assert failed and (result["verdict"], result["verifier"]["verdict"]) == ("BLOCK", "VERIFIED")
         assert result["verifier"]["session_id"] == review._read(worker / "receipt.json")["session_id"]
@@ -1572,7 +1574,7 @@ def test_invalid_receipt_does_not_settle_worker_even_after_exit(lane, monkeypatc
                     return run_verifier(*args, **kwargs)
 
             scoped.setattr(lane, "run_verifier", lose_process_table_during_verification)
-            with pytest.raises(EffectPending, match="核实器仍在途"):
+            with pytest.raises(EffectPending, match="无法核查监督进程表"):
                 lane.review_pr(1810)
     assert lane._dispatched_unfinished(folder, target=target) == [slot]
     assert slot not in cleanups

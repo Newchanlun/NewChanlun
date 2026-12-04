@@ -483,7 +483,7 @@ def _outcome_details_conflict(folder: Path, target: ReviewTarget, outcome: dict,
 
 
 def _run_disposition(folder: Path, target: ReviewTarget, outcome: dict | None,
-                     checkout_root: Path) -> Literal["retry", "published", "unpublished", "conflict"]:
+                     checkout_root: Path) -> Literal["retry", "published", "claimable", "unpublished", "conflict"]:
     """判定最新 run 的本地证据是否允许续跑、重审或跳过。"""
     sent = _external_review._sent_terminal_states(folder)
     if outcome is None:
@@ -493,8 +493,8 @@ def _run_disposition(folder: Path, target: ReviewTarget, outcome: dict | None,
         return "conflict"
     published = "publication" in outcome
     verdict = outcome["verdict"]
-    if verdict == "STALE" and not published:
-        return "conflict" if sent else "retry"
+    if verdict == "STALE" and not published and not sent:
+        return "retry"
     effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
     state = outcome.get("state")
     if (not isinstance(state, str) or state not in _external_review._TERMINAL_VERDICTS
@@ -508,11 +508,14 @@ def _run_disposition(folder: Path, target: ReviewTarget, outcome: dict | None,
                   if journal is not None and journal["state"] == "done" else None)
     if published:
         publication_id = _external_review._publication_id(target, outcome["publication"], state, description)
-        return ("published" if publication_id is not None and (journal is None or journal_id == publication_id)
-                else "conflict")
+        if publication_id is None or (journal is not None and journal_id != publication_id):
+            return "conflict"
+        return "claimable" if verdict == "STALE" else "published"
     if journal is not None and journal["state"] != "reconciled_not_applied" and journal_id is None:
         return "conflict"
-    return "unpublished"
+    if journal_id is not None:
+        return "claimable"
+    return "conflict" if verdict == "STALE" else "unpublished"
 
 
 def _has_published_failure(folder: Path, target: ReviewTarget, outcome: dict | None, checkout_root: Path) -> bool:
@@ -728,7 +731,7 @@ class Sweep:
                 return "needs-reconcile", None
             if disposition == "published" and latest_target.base_sha == base:
                 return "done", None
-            if disposition == "unpublished":
+            if disposition == "unpublished" or (disposition == "claimable" and latest_target.base_sha == base):
                 # 对账不占进程槽；只有同 base、还可续跑的发布才排队。
                 if self._unpublished_needs_reconcile(latest_target, base):
                     return "needs-reconcile", None
@@ -1066,7 +1069,9 @@ class Sweep:
             folder, target, outcome = latest
             disposition = _run_disposition(folder, target, outcome, self.lane.checkout_root)
             if disposition == "conflict" or (
-                    disposition == "unpublished" and self._unpublished_needs_reconcile(target, base)):
+                    disposition == "unpublished" and self._unpublished_needs_reconcile(target, base)) or (
+                    disposition == "claimable" and base is not None and target.base_sha == base
+                    and self._resumes(target).exists()):
                 return False
             return not _has_published_failure(folder, target, outcome, self.lane.checkout_root)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):

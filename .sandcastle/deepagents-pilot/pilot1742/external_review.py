@@ -63,7 +63,7 @@ from .review_round import (
     serialize_graded_round,
     verifier_prompt,
 )
-from .run import DEFAULT_HOME, SOURCE_REPO, _ps_rows, supervisor_alive
+from .run import DEFAULT_HOME, SOURCE_REPO, supervisor_alive
 from .vm_trim import DOCKER_ENV, trim_vm_disk
 
 # 宿主准入与监督需识别起草模型；Docker 回收仍使用原白名单。
@@ -99,6 +99,7 @@ STATUS_LOCKS = STATE_ROOT / "status-locks"
 CHECKOUT_ROOT = DEFAULT_HOME / "checkouts" / "external-review"
 SPACE_RESERVE = 256 * 1024 * 1024
 ADOPTED_EXIT_GRACE_SECONDS = 90.0
+PS_TIMEOUT_SECONDS = 15.0
 # #1986：监督把 checkout 经 docker cp 灌进 VM 内的命名卷再只读挂载（不经 virtiofs），卷名与 worker 的 reviewVolumeName 一致。
 REVIEW_VOLUME_PREFIX = "newchanlun-external-review-"
 # worker 给每次 launch 起的卷和容器（辅助、快照、df）都打这个标签，值是 launch_id；reaper 按它回收孤儿。
@@ -612,13 +613,37 @@ def _valid_id(value: Any) -> str | None:
     return value if isinstance(value, str) and bool(value) else None
 
 
+def _ps_rows() -> list[tuple[int, int, str, str]]:
+    out = subprocess.run(["ps", "-axww", "-o", "pid=,pgid=,stat=,command="], check=True, capture_output=True,
+                         text=True, timeout=PS_TIMEOUT_SECONDS).stdout
+    rows = []
+    for line in out.splitlines():
+        parts = line.split(None, 3)
+        if len(parts) == 4:
+            rows.append((int(parts[0]), int(parts[1]), parts[2], parts[3]))
+    return rows
+
+
+class _ProcessTableUnavailable(EffectPending):
+    """进程表不可读时保留本轮 checkout，交由后续对账。"""
+
+
+def _checked_ps_rows() -> list[tuple[int, int, str, str]]:
+    try:
+        return _ps_rows()
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        raise _ProcessTableUnavailable("无法核查监督进程表，须人工对账") from error
+
+
 def _receipt_matches_target(record: dict, target: ReviewTarget) -> bool:
-    return all(record.get(key) == getattr(target, key) for key in _TARGET_RECEIPT_FIELDS)
+    return all(key in record and type(record[key]) is type(expected := getattr(target, key))
+               and record[key] == expected for key in _TARGET_RECEIPT_FIELDS)
 
 
 def _dispatch_target_conflicts(record: dict, target: ReviewTarget, model: str) -> bool:
-    return (_valid_id(record.get("model")) not in (None, model)
-            or any(key in record and record[key] != getattr(target, key) for key in _TARGET_RECEIPT_FIELDS))
+    return (("model" in record and (type(record["model"]) is not str or record["model"] != model))
+            or any(key in record and (type(record[key]) is not type(expected := getattr(target, key))
+                                      or record[key] != expected) for key in _TARGET_RECEIPT_FIELDS))
 
 
 def _read_dispatch_records(worker: Path, launch: dict | None) -> tuple[dict, dict] | None:
@@ -668,7 +693,7 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
                 or supervisor.get("model") != expected_model or not _receipt_matches_target(supervisor, target)):
             return None
         bound = True
-    if not bound and (require_dispatch_binding or supervisor_alive(worker, _ps_rows() if rows is None else rows)):
+    if not bound and (require_dispatch_binding or supervisor_alive(worker, _checked_ps_rows() if rows is None else rows)):
         return None
     return receipt
 
@@ -1568,10 +1593,7 @@ class ExternalReview:
                                expected_dispatched: Collection[str] = ()) -> list[str]:
         """可容许回执消失的槽位仍须凭绑定 PID 确认退出；有回执也核查监督活动和派发身份。"""
         unfinished = []
-        try:
-            rows = _ps_rows()
-        except (OSError, subprocess.CalledProcessError, ValueError) as error:
-            raise EffectPending("无法核查监督进程表，须人工对账") from error
+        rows = _checked_ps_rows()
         live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
         folder_prefix = f" --output-dir {folder}/"
         active_slots = {suffix.split(maxsplit=1)[0] for _, _, state, command in rows
@@ -1923,7 +1945,7 @@ class ExternalReview:
         unstarted = (receipt is not None and receipt.get("status") == "failed"
                      and receipt.get("failure_reason") == "SupervisorNotStarted"
                      and not os.path.lexists(worker / "process.json") and not os.path.lexists(worker / "supervisor.json"))
-        rows = _ps_rows()
+        rows = _checked_ps_rows()
         active = pids is None or (not pids and not (preparing or unstarted)) or supervisor_alive(worker, rows) or any(
             not state.startswith("Z") and (str(checkout) in command or process in pids)
             for process, _, state, command in rows)
@@ -2002,7 +2024,7 @@ class ExternalReview:
                     owned.setdefault(launch_id.strip(), {"volumes": [], "containers": []})[kind].append(name.strip())
         if not owned:
             return []
-        rows = _ps_rows()
+        rows = _checked_ps_rows()
         live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
         workers = self._launch_owners()
         entries: list[dict[str, Any]] = []
@@ -2100,10 +2122,7 @@ class ExternalReview:
         worker = folder / slot
         if _worker_dispatched(worker):
             return
-        try:
-            rows = _ps_rows()
-        except (OSError, subprocess.CalledProcessError, ValueError) as error:
-            raise EffectPending("无法核查监督进程表，须人工对账") from error
+        rows = _checked_ps_rows()
         if supervisor_alive(worker, rows):
             raise EffectPending("该槽位仍有活动监督进程但缺少本地派发记录，须人工对账，不重复派工")
         if os.path.lexists(checkout) and not (worker / "prepare.json").exists():
@@ -2173,7 +2192,7 @@ class ExternalReview:
         while _read_terminal_receipt(worker, target, require_dispatch_binding=True) is None:
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
-            rows = _ps_rows()
+            rows = _checked_ps_rows()
             launch = _read_worker_record(worker / "launch.json")
             pids, binding_extra = _recorded_supervisor_pids(worker, target, launch)
             if pids is None and _read_terminal_receipt(worker, target, require_dispatch_binding=True, rows=rows) is None:
@@ -2219,10 +2238,7 @@ class ExternalReview:
             return  # 宿主补记前已确认退出，不等后来复用相同 PID 的进程。
         unmatched_since = None
         while not self._stop.is_set():
-            try:
-                rows = _ps_rows()
-            except (OSError, subprocess.CalledProcessError, ValueError) as error:
-                raise EffectPending("无法核查监督进程表，须人工对账") from error
+            rows = _checked_ps_rows()
             launch = _read_worker_record(worker / "launch.json")
             pids, _ = _recorded_supervisor_pids(worker, target, launch)
             if pids is None:
@@ -2442,6 +2458,7 @@ class ExternalReview:
                 publisher._check_outcome_identity(saved)  # 漂移处理可能写 STALE，先确认本地结果的归属。
             outcomes: list[ReviewOutcome] | None = None
             expected_slots: set[str] = set()
+            cleanup_allowed = True
             try:
                 publisher.check_current()
                 if saved is not None:
@@ -2537,6 +2554,9 @@ class ExternalReview:
                           **_round_evidence(outcomes, verifier, decision, failure, digests)}
                 _save(folder / "outcome.json", result)
                 return self._publish_final(target, folder, publisher, result)
+            except _ProcessTableUnavailable:
+                cleanup_allowed = False
+                raise
             except Stale as error:
                 result = _read(folder / "outcome.json") if os.path.lexists(folder / "outcome.json") else {}
                 if not result and outcomes is not None:
@@ -2549,7 +2569,8 @@ class ExternalReview:
                 _save(folder / "outcome.json", result)
                 return result
             finally:
-                for slot in self._reviewers(folder):
+                # 进程表本轮已失读时不再尝试清理，避免短暂恢复后删掉待对账的现场。
+                for slot in self._reviewers(folder) if cleanup_allowed else ():
                     worker = folder / slot
                     try:
                         if (worker / "prepare.json").exists():

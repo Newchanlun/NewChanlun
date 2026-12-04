@@ -40,7 +40,7 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 按其登记、裁决和磁盘上的派发槽位核对回执，不补入当前 `MODELS`；退役发现者与核实器留下的派发和 BLOCK 证据仍计入完结与否决判断。核实器模型名取自槽位的 `verifier-` 前缀之后，不取当前配置。
 
-巡检按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只用该 run 的裁决和终态记录决定是否完成或续跑。裁决归属、明细、发布回执和终态 journal 必须相符；证据损坏或终态 journal 挂起时，先转人工对账，再考虑进程名额。合法发布且 base 不变才记为 `done`；main 前移而同一 head 仍不落后时，已合法发布的旧 base 裁决重新派审。启用自动合入时，派审、计划及双锁内的追平复核均以当次 PR 详情返回的 base 为准。最新未发布终态若绑定旧 base 或已用完续跑机会，保留原 head 转人工对账：不排队、不占队首、不追平。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审。旧 head 或旧契约的裁决损坏不影响派审。
+巡检按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只用该 run 的裁决和终态记录决定是否完成或续跑。裁决归属、明细、发布回执和终态 journal 必须相符；证据损坏或终态 journal 挂起时，先转人工对账，再考虑进程名额。合法发布、裁决不是 `STALE` 且 base 不变时，巡检记为 `done`。终态 journal 已为 `done` 且回执匹配、但尚未回填 `publication`，或裁决转为带有效发布证据的 `STALE` 时，同 base 续跑一次，只读认领或回填；已耗尽续跑机会则先转人工对账。main 前移后，待认领的旧 base 终态与已发布终态一样：未落后则按新 base 派审；落后时，只允许有效的旧 PASS 追平，已发布的 BLOCK 或 FAILED 仍阻止追平。旧 base 的 PASS 不允许合入。启用自动合入时，派审、计划及双锁内的追平复核均以当次 PR 详情返回的 base 为准。最新未发布终态若绑定旧 base 或已用完续跑机会，保留原 head 转人工对账：不排队、不占队首、不追平。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审。旧 head 或旧契约的裁决损坏不影响派审。
 
 新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。派发绑定 head 和 base；续跑另外绑定已登记的 run ID，不创建新 run。巡检子进程和冻结登记入口分别核对预期 SHA。审查与发布续跑共用 `p<PR>-<head>-<base>-a<attempt>-<run-id>.resumes`，旧 base 的标记不占用新 base 的机会。
 
@@ -253,9 +253,9 @@ HOST 切换步骤：
 
 等待、最终校验和 checkout 回收都核对回执与冻结目标的六个字段：`run_id`、`pr_number`、`head_sha`、`base_sha`、`merge_base_sha`、`controller_code_head`。终态回执须是属主和权限符合要求的常规 JSON 对象，`status` 为 `completed`、`failed` 或 `cancelled`，`launch_id` 为非空字符串，且 `model` 对应该槽位。最终校验还要求 `launch.json` 的 `launch_id` 和 `model` 都是非空字符串，并与回执一致。
 
-等待或回收 checkout 时，控制器始终核对 `launch.json`、`process.json` 和 `supervisor.json`，不因 `launch.json` 已匹配而跳过其他记录。前两份记录的非空派发身份和已有的冻结目标字段不能冲突；若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配。任一冲突或监督记录不完整时，拒绝回执；派发身份冲突或不明时转人工对账。三份记录任一可提供匹配绑定。三份记录均不能绑定派发时，即使进程表没有活动监督，孤立回执也不能结束等待、汇总裁决或回收 checkout；保留现场，转人工对账。若仍有其他记录能绑定派发，但缺少有效的 `launch.json`，则在确认监督退出后记 `FAILED`，原回执保留。
+等待或回收 checkout 时，控制器始终核对 `launch.json`、`process.json` 和 `supervisor.json`，不因 `launch.json` 已匹配而跳过其他记录。前两份记录可以没有 `model` 键；若存在，必须是与槽位匹配的字符串，空串和 `null` 均无效。已有的冻结目标字段必须类型和值都匹配；若存在 `supervisor.json`，它必须可读，`launch_id` 必须匹配回执，`model` 必须匹配槽位，且上述六个冻结目标字段必须全部匹配。任一冲突或监督记录不完整时，拒绝回执；派发身份冲突或不明时转人工对账。三份记录任一可提供匹配绑定。三份记录均不能绑定派发时，即使进程表没有活动监督，孤立回执也不能结束等待、汇总裁决或回收 checkout；保留现场，转人工对账。若仍有其他记录能绑定派发，但缺少有效的 `launch.json`，则在确认监督退出后记 `FAILED`，原回执保留。
 
-控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有非空 `launch_id` 必须一致，非空 `model` 必须匹配槽位，已有的冻结目标字段必须匹配本 run。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段。不满足这些条件时，控制器不能仅凭启动器 PID 确认退出。回执文件缺失时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执。
+控制器用 PID 确认退出前，同时读取 `process.json` 和 `supervisor.json`，并与 `launch.json` 核对。所有已记录的 `launch_id` 必须一致，模型和冻结目标字段沿用上段的核对规则。控制器分别核验 `process.json` 中的 `tsx` 启动器 PID 和 `supervisor.json` 中的 Node 监督进程 PID，两者可以不同。存在 `supervisor.json` 时，记录必须可读，Node PID 必须为正整数并绑定派发、槽位和全部六个冻结目标字段。不满足这些条件时，控制器不能仅凭启动器 PID 确认退出。回执文件缺失时，控制器必须至少找到一个已绑定 PID，并确认所有已绑定 PID 均已退出，才能结束等待。身份冲突或无法确认退出时，转人工对账，不补记回执。每次读取进程表最多等待 15 秒；超时即停止本次等待并保留回执和 checkout，不回收无法确认退出的审阅卷。进程表可读时，记录的 PID 持续存活但命令行不匹配的等待上限仍为 90 秒。
 
 确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。
 
