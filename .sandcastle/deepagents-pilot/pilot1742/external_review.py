@@ -34,7 +34,7 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, replace
 from itertools import combinations
 from pathlib import Path
-from typing import Any, BinaryIO, Literal, cast
+from typing import Any, BinaryIO, Literal, TypeGuard, cast
 
 from .delivery import EffectPending, Journal, RepoGateway, Stale
 from .domain import MODEL_FAMILY, parse_run_id, parse_sha
@@ -445,12 +445,34 @@ def _reuse_dispatch_conflict(outcome: dict, folder: Path, target: ReviewTarget, 
     return None
 
 
+_REUSE_PATCH_FIELDS = ("head_sha", "base_sha", "merge_base_sha", "patch_id")
+
+
+def _valid_reuse_admission(admission: Any, controller: str) -> TypeGuard[dict[str, Any]]:
+    return (isinstance(admission, dict) and admission.get("controller_code_head") == controller
+            and isinstance(image := admission.get("image_id"), str)
+            and re.fullmatch(r"sha256:[a-f0-9]{64}", image) is not None
+            and isinstance(contract := admission.get("isolation_contract"), str)
+            and re.fullmatch(r"[a-f0-9]{64}", contract) is not None)
+
+
+def _reused_from_matches_source(reused: Any, source_target: ReviewTarget, source_outcome: dict, *,
+                                controller_code_head: str | None = None) -> bool:
+    return (isinstance(reused, dict) and isinstance(old := source_outcome.get("target"), dict)
+            and all(key in reused and key in source_outcome and reused[key] == source_outcome[key]
+                    for key in ("run_id", "reviews", "publication"))
+            and _matching_success_publication(source_target, reused["publication"], source_outcome["publication"], None)
+            and all(key in reused and key in old and reused[key] == old[key] == getattr(source_target, key)
+                    for key in _REUSE_PATCH_FIELDS)
+            and (controller_code_head is None or _valid_reuse_admission(reused.get("admission"), controller_code_head)))
+
+
 def _reuse_outcome(target: ReviewTarget, source: dict, admission: dict) -> dict[str, Any]:
     graded_round = _reuse_graded_round(source)
     old = source["target"]
     reused_from = {"run_id": source["run_id"], "reviews": source["reviews"],
                    "publication": source["publication"], "admission": admission,
-                   **{k: old[k] for k in ("head_sha", "base_sha", "merge_base_sha", "patch_id")}}
+                   **{k: old[k] for k in _REUSE_PATCH_FIELDS}}
     return {"run_id": target.run_id, "verdict": "PASS", "state": "success",
             "target": asdict(target), "reviews": [], "reused_from": reused_from,
             "verifier": None, "graded_round": graded_round}
@@ -892,14 +914,17 @@ def latest_status(gateway: RepoGateway, sha: str) -> dict | None:
 def git_environment() -> dict[str, str]:
     env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMPDIR") if k in os.environ}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT="0",
-               GIT_OPTIONAL_LOCKS="0", GIT_NO_REPLACE_OBJECTS="1")
+               GIT_OPTIONAL_LOCKS="0", GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
     return env
 
 
-def _git(root: Path, *args: str, data: bytes | None = None, timeout: float | None = None) -> bytes:
-    return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-                           "-C", str(root), *args], env=git_environment(), input=data,
-                          check=True, capture_output=True, timeout=timeout).stdout
+def _git(root: Path, *args: str, data: bytes | None = None, timeout: float | None = None,
+         stdin: BinaryIO | None = None, stdout: BinaryIO | None = None) -> bytes:
+    done = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+                           "-C", str(root), *args], env=git_environment(), input=data, stdin=stdin,
+                          stdout=subprocess.PIPE if stdout is None else stdout, stderr=subprocess.PIPE,
+                          check=True, timeout=timeout)
+    return done.stdout if stdout is None else b""
 
 
 def check_controller(expected: str | None = None, *, timeout: float | None = None) -> str:
@@ -968,28 +993,72 @@ def _patch_identity_and_check_blobs(source: Path, merge_base: str, head: str, *,
     return identity
 
 
+def _snapshot_tip_objects(source: Path, base: str, merge_base: str, head: str, *,
+                          timeout: float | None = None) -> set[bytes]:
+    return set(_git(source, "rev-list", "--objects", "--no-object-names", "--no-walk",
+                    base, head, merge_base, timeout=timeout).splitlines())
+
+
+def _check_snapshot_objects(source: Path, base: str, merge_base: str, head: str, *,
+                            timeout: float | None = None) -> None:
+    """巡检只核实建快照所需的本地对象类型，不读取 blob 内容。"""
+    try:
+        tips = _snapshot_tip_objects(source, base, merge_base, head, timeout=timeout)
+        with tempfile.TemporaryFile() as ids, tempfile.TemporaryFile() as types:
+            # rev-list 已去重，且其历史含三个快照提交；历史和类型输出走临时文件，内存只随快照大小增长。
+            tips.difference_update(sha.encode() for sha in (base, merge_base, head))
+            _git(source, "rev-list", base, head, stdout=ids, timeout=timeout)
+            ids.seek(0)
+            expected = sum(1 for _ in ids) + len(tips)
+            if not expected:
+                raise _SourceObjectsMissing("needs_source_sync")
+            ids.writelines(oid + b"\n" for oid in tips)
+            ids.seek(0)
+            _git(source, "cat-file", "--batch-check=%(objecttype)", stdin=ids, stdout=types, timeout=timeout)
+            types.seek(0)
+            actual = 0
+            for kind in types:
+                if kind not in (b"commit\n", b"tree\n", b"blob\n", b"tag\n"):
+                    raise _SourceObjectsMissing("needs_source_sync")
+                actual += 1
+            if actual != expected:
+                raise _SourceObjectsMissing("needs_source_sync")
+    except subprocess.CalledProcessError:
+        raise _SourceObjectsMissing("needs_source_sync") from None
+
+
 def snapshot_plan(source: Path, target: ReviewTarget) -> tuple[bytes, int]:
     """单份审阅快照的对象清单与所需字节：对象未压缩大小 + head 文件大小 + SPACE_RESERVE。"""
-    for sha in (target.base_sha, target.head_sha, target.merge_base_sha):
-        try:
+    try:
+        for sha in (target.base_sha, target.head_sha, target.merge_base_sha):
             _git(source, "cat-file", "-e", f"{sha}^{{commit}}")
-        except subprocess.CalledProcessError:
-            raise IdentityError("needs_source_sync") from None
-    snapshots = (target.base_sha, target.head_sha, target.merge_base_sha)
-    objects = {line.split(b" ", 1)[0] for line in
-               _git(source, "rev-list", "--objects", "--no-walk", *snapshots).splitlines()}
-    # merge-base 需要祖先 commit，不需要祖先版本的树和 blob。
-    objects.update(_git(source, "rev-list", target.base_sha, target.head_sha).splitlines())
-    object_ids = b"\n".join(sorted(objects)) + b"\n"
-    sizes = _git(source, "cat-file", "--batch-check=%(objectsize)", data=object_ids).splitlines()
-    head_files = _git(source, "ls-tree", "-rl", target.head_sha).splitlines()
-    worktree_bytes = sum(int(line.split(b"\t", 1)[0].split()[-1]) for line in head_files
-                         if line.split()[1] == b"blob")
+        objects = _snapshot_tip_objects(source, target.base_sha, target.merge_base_sha, target.head_sha)
+        # merge-base 需要祖先 commit，不需要祖先版本的树和 blob。
+        objects.update(_git(source, "rev-list", target.base_sha, target.head_sha).splitlines())
+        if not objects:
+            raise _SourceObjectsMissing("needs_source_sync")
+        object_ids = b"\n".join(sorted(objects)) + b"\n"
+        sizes = _git(source, "cat-file", "--batch-check=%(objectsize)", data=object_ids).splitlines()
+        head_files = _git(source, "ls-tree", "-rl", target.head_sha).splitlines()
+    except subprocess.CalledProcessError:
+        raise _SourceObjectsMissing("needs_source_sync") from None
+    if len(sizes) != object_ids.count(b"\n") or any(not size.isdigit() for size in sizes):
+        raise _SourceObjectsMissing("needs_source_sync")
+    worktree_bytes = 0
+    for line in head_files:
+        fields = line.split(b"\t", 1)[0].split()
+        if fields[1] == b"blob":
+            if not fields[-1].isdigit():
+                raise _SourceObjectsMissing("needs_source_sync")
+            worktree_bytes += int(fields[-1])
     return object_ids, sum(int(size) for size in sizes) + worktree_bytes + SPACE_RESERVE
 
 
 def _changed_files(source: Path, target: ReviewTarget) -> tuple[str, ...]:
-    raw = _git(source, "diff-tree", "-r", "-M", "--name-only", "-z", target.merge_base_sha, target.head_sha)
+    try:
+        raw = _git(source, "diff-tree", "-r", "-M", "--name-only", "-z", target.merge_base_sha, target.head_sha)
+    except subprocess.CalledProcessError:
+        raise _SourceObjectsMissing("needs_source_sync") from None
     return tuple(name.decode() for name in raw.split(b"\0") if name)
 
 
@@ -1016,7 +1085,7 @@ def prepare_review(target: ReviewTarget, source: Path, checkout: Path, *, prompt
             finally:
                 pack.stdout.close()
             if pack.wait() != 0 or indexed.returncode != 0:
-                raise IdentityError("needs_source_sync：审阅快照对象不完整")
+                raise _SourceObjectsMissing("needs_source_sync：审阅快照对象不完整")
     _git(checkout, "checkout", "-q", "--detach", target.head_sha)
     if (checkout / ".codex" / "config.toml").exists():
         raise IdentityError("候选含项目 .codex/config.toml，不能加载其工具或权限配置")
@@ -1187,8 +1256,10 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
                 or (not _graded_contract(target) and output["status"] == "completed")):
             return ReviewOutcome(model, "BLOCK", session, output["summary"], findings, container_id, evidence_digests)
         return failed("审阅未完成或 VERDICT 不符")
+    except _SourceObjectsMissing:
+        raise  # 文件清单读不到是源对象问题，不能归咎于已派发工蜂。
     except subprocess.CalledProcessError:
-        if patch is not None:  # 重验时，连文件清单也读不到不能归咎于工蜂证据。
+        if patch is not None:
             raise _SourceObjectsMissing("needs_source_sync") from None
         # 来源对象库取不出冻结补丁（如旧 run 的 head 已被 gc）：证不了审查员读过补丁，记 FAILED，不中断流程
         return failed("取不出冻结候选补丁，无法核验审查员是否读取")
@@ -1802,12 +1873,17 @@ class ExternalReview:
                 return True  # 证据读不了（含 _read 的权限、属主、符号链接拒绝）按 BLOCK 处理
         return False
 
-    def _patch_of(self, old: dict, *, timeout: float | None = None) -> str | None:
+    def _patch_of(self, old: dict, *, timeout: float | None = None, raise_missing: bool = False) -> str | None:
         """按冻结 SHA 重算旧 run 的补丁身份。算不出或与登记冲突时返回 None。"""
         try:
-            computed = patch_identity(self.source, parse_sha(old["merge_base_sha"]), parse_sha(old["head_sha"]),
-                                      timeout=timeout)
-        except (subprocess.CalledProcessError, KeyError, TypeError, ValueError):
+            merge_base, head = parse_sha(old["merge_base_sha"]), parse_sha(old["head_sha"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        try:
+            computed = patch_identity(self.source, merge_base, head, timeout=timeout)
+        except subprocess.CalledProcessError:
+            if raise_missing:
+                raise _SourceObjectsMissing("needs_source_sync") from None
             return None
         recorded = old.get("patch_id")
         return None if recorded and recorded != computed else computed
@@ -1824,7 +1900,7 @@ class ExternalReview:
                     or _reuse_dispatch_conflict(saved_reuse, folder, target, self.checkout_root) is not None
                     or not _matches_registered_outcome(folder, target, saved_reuse)):
                 return None
-            return self._reuse_source_from_history(target, folder, rows=rows)
+            return self._reuse_source_from_history(target, folder, rows=rows, preserve_missing_objects=True)
         except _SourceObjectsMissing:
             if saved_reuse is not None:
                 raise
@@ -1897,7 +1973,7 @@ class ExternalReview:
 
     def _reuse_source_from_history(self, target: ReviewTarget, current_folder: Path, *,
                                    rows: Sequence[tuple[int, int, str, str]] | None = None,
-                                   verify_evidence: bool = True) -> dict | None:
+                                   verify_evidence: bool = True, preserve_missing_objects: bool = False) -> dict | None:
         if not target.patch_id or target.review_contract != REVIEW_CONTRACT:
             return None
         runs = current_folder.parent
@@ -1920,7 +1996,7 @@ class ExternalReview:
         for scanned_folder, row, old_target in entries:
             if scanned_folder == current_folder:
                 continue
-            patch = self._patch_of(row["target"], timeout=timeout)
+            patch = self._patch_of(row["target"], timeout=timeout, raise_missing=preserve_missing_objects)
             if patch is None and old_target.patch_id:
                 return None
             if patch is not None and patch != target.patch_id:
@@ -1980,13 +2056,10 @@ class ExternalReview:
             admission = json.loads(done.stdout) if done.returncode == 0 else None
         except (OSError, subprocess.TimeoutExpired, ValueError, RecursionError, TypeError, IdentityError):
             return None
-        if (not isinstance(admission, dict) or admission.get("controller_code_head") != controller
-                or not re.fullmatch(r"sha256:[a-f0-9]{64}", str(admission.get("image_id", "")))):
+        if not _valid_reuse_admission(admission, controller):
             return None
-        contract = admission.get("isolation_contract")
-        if not isinstance(contract, str) or not re.fullmatch(r"[a-f0-9]{64}", contract):
-            return None
-        return {"controller_code_head": controller, "image_id": admission["image_id"], "isolation_contract": contract}
+        return {"controller_code_head": controller, "image_id": admission["image_id"],
+                "isolation_contract": admission["isolation_contract"]}
 
     def reuse_admission(self, target: ReviewTarget, source: dict) -> dict | None:
         """沿用前重做部署准入：原 run 两份回执的镜像和隔离合同都须一致，缺失或不符则照常双审。"""
@@ -2467,15 +2540,16 @@ class ExternalReview:
             superseded = self._superseded_on_head(target)
             current = self.reuse_source(target, saved_reuse=saved) if not superseded and admission is not None else None
             self._check_unpublished_reuse_activity(target, folder, saved)
-            if admission is not None and current is not None and current == source:
+            source_target = _target_from_record(current["target"]) if current is not None else None
+            if admission is not None and current is not None and current == source and source_target is not None:
                 expected = _reuse_outcome(target, current, admission)
                 fields = ["run_id", "verdict", "state", "reviews", "verifier", "failure_reason", "target", "worker_digests"]
                 if _graded_contract(target):
                     fields.append("graded_round")
+                # 未发布记录不用旧准入作证，发布前写回由当前部署与来源回执重新核实的准入。
                 if (all(saved.get(k) == expected.get(k) for k in fields)
                         and saved.get("dispatched_slots", []) == expected.get("dispatched_slots", [])
-                        and all(reused.get(k) == value for k, value in expected["reused_from"].items()
-                                if k != "admission")):
+                        and _reused_from_matches_source(reused, source_target, current)):
                     _save(folder / "outcome.json", expected)
                     expected["publication"] = publisher.publish("success", current["run_id"])
                     _save(folder / "outcome.json", expected)
@@ -2523,7 +2597,7 @@ class ExternalReview:
                             outcomes.append(ReviewOutcome(model, "FAILED", None, "核实器已派发但发现者派发记录缺失"))
                     else:
                         outcomes.append(self.run_review(target, model, folder))
-                except EffectPending:
+                except (EffectPending, _SourceObjectsMissing):
                     raise
                 except Exception as error:
                     outcomes.append(ReviewOutcome(model, "FAILED", None, str(error)))
@@ -2538,12 +2612,14 @@ class ExternalReview:
                 wait(futures)
                 raise
         failures = [future.exception() for future in futures]
-        for failure in failures:
-            if isinstance(failure, _ProcessTableUnavailable):
-                raise failure  # 不能让另一位发现者的待对账遮住本轮禁止清理的依据。
+        # 进程表不可读禁止清理；待对账和缺对象必须保留 run，不写 FAILED。
+        for priority in (_ProcessTableUnavailable, EffectPending):
+            for failure in failures:
+                if isinstance(failure, priority):
+                    raise failure
         outcomes = []
         for model, future, failure in zip(MODELS, futures, failures, strict=True):
-            if isinstance(failure, EffectPending) or (failure is not None and not isinstance(failure, Exception)):
+            if isinstance(failure, _SourceObjectsMissing) or (failure is not None and not isinstance(failure, Exception)):
                 raise failure  # 与串行一致：待对账和中断不折算成 FAILED。
             outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))
         return outcomes
@@ -2627,7 +2703,7 @@ class ExternalReview:
                             raise Stale("同 head 已有更晚登记的 attempt，不再派发核实器")
                     try:
                         verifier = self.run_verifier(target, folder, important, pre_launch_check=publisher.check_current)
-                    except (EffectPending, Stale):
+                    except (EffectPending, Stale, _SourceObjectsMissing):
                         raise
                     except Exception as error:
                         if _worker_dispatched(worker):

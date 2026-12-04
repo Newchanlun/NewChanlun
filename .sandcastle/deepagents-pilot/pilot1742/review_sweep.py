@@ -17,7 +17,7 @@ head 提交早于 48 小时的垫底；只改先后，不改派不派。合入�
 （launch、resume-review），每轮记一行 rate-limit-backoff；发布续跑、追平、合入与撤原生 auto-merge 照常。
 派发绑定决策时的 head 和 base；续跑另绑定已登记的 run ID。冻结登记时再次核对，不符就不审。
 启用合入时，strict 下落后的 PR 通常先追平、再审新 head；有未发布终态则保留原 head。
-发起前确认宿主对象库能读取 base、head、共同祖先及冻结补丁所需对象；缺对象时调用 owner 注入的
+发起前确认宿主对象库能读取 base、head、共同祖先及冻结补丁所需对象；派发审查前还检查完整快照。缺对象时调用 owner 注入的
 sync(number, base, head)，未注入或同步后仍不全则报 needs-source-sync，不占用续跑机会。
 
 合入（--auto-merge，用宿主 gh 凭据；本模块不构造 App 身份，审查身份归 external_review）：不预先挂 auto-merge。
@@ -92,6 +92,7 @@ from .external_review import (
     DEFAULT_IDENTITY,
     GIT_CHECK_TIMEOUT_SECONDS,
     IDENTITY_CONFIG,
+    MODELS,
     STATE_ROOT,
     EffectPending,
     ExternalReview,
@@ -315,11 +316,13 @@ class GhCli:
             if (name in bindings and name not in result and (bot := self._bot(bindings[name])) is not None
                     and (item.get("creator") or {}).get("login") == bot):
                 result[name] = {"success": "success", "pending": "pending"}.get(item["state"], "failure")
-        result.update((name, self._check_run_state(run)) for name, run in self._bound_check_runs(head, bindings).items())
+        for name, run in self._bound_check_runs(head, bindings).items():
+            states = (result.get(name), self._check_run_state(run))
+            result[name] = next(state for state in ("failure", "pending", "success") if state in states)
         return result
 
     def review_status(self, head: str, app_id: int) -> dict[str, Any] | None:
-        """失败或在途的同名 check run 优先；成功时保留带 run 绑定描述的 commit status。"""
+        """失败优先于在途，任一未绿都拦截；双绿时保留带 run 绑定描述的 commit status。"""
         bot = self._bot(app_id)
         if bot is None:
             raise EvidenceInsufficient(f"无法核实审查 App {app_id} 的 Bot 身份，不能确认 {head[:12]} 的审查状态")
@@ -335,7 +338,8 @@ class GhCli:
         run = self._bound_check_runs(head, {CONTEXT: app_id}).get(CONTEXT)
         if run is not None:
             run_state = self._check_run_state(run)
-            if run_state != "success" or status is None:
+            status_failed = status is not None and status.get("state") not in ("success", "pending")
+            if status is None or (run_state != "success" and not status_failed):
                 return {"id": run["id"], "sha": head, "state": run_state, "description": "", "source": "check_run"}
         return status
 
@@ -583,6 +587,27 @@ def _valid_graded_pass_outcome(outcome: dict[str, Any], folder: Path, target: Re
         return False, None
 
 
+def _source_receipt_matches_pass(slot: str, record: dict, review_row: dict, admission: dict) -> bool:
+    if (record.get("status") != "completed" or type(record.get("exit_code")) is not int
+            or record["exit_code"] != 0 or record.get("turn_completed") is not True
+            or record.get("model") != slot or review_row.get("verdict") != "PASS"
+            or record.get("session_id") != review_row.get("session_id")
+            or record.get("container_id") != review_row.get("container_id")
+            or record.get("image_id") != admission.get("image_id")
+            or record.get("isolation_contract") != admission.get("isolation_contract")):
+        return False
+    # result 是发现者自己的输出，PASS 的状态与 validate_review 一样为 completed。
+    if (not isinstance(result := record.get("result"), dict) or result.get("status") != "completed"
+            or not isinstance(summary := result.get("summary"), str) or summary.splitlines()[:1] != ["VERDICT: PASS"]
+            or summary != review_row.get("reason") or not isinstance(findings := result.get("findings"), list)
+            or not all(isinstance(finding, str) for finding in findings) or findings != review_row.get("findings")):
+        return False
+    try:
+        return not _external_review.important_candidates(_external_review.parse_finder_findings(slot, "PASS", findings))
+    except _external_review.PolicyProtocolError:
+        return False
+
+
 def _has_observed_auto_merge(pr: dict[str, Any], state: dict[str, Any] | None) -> bool:
     return isinstance(pr.get("auto_merge"), dict) or (state is not None and state.get("auto_merge") is not False)
 
@@ -694,7 +719,7 @@ class Sweep:
             return False
         return True
 
-    def _has_source_objects(self, base: str, head: str) -> bool:
+    def _has_source_objects(self, base: str, head: str, *, full_snapshot: bool = False) -> bool:
         if not self._has_commits(base, head):
             return False
         source = self.lane.source
@@ -706,13 +731,17 @@ class Sweep:
             if len(ancestors) == 1:
                 _external_review._patch_identity_and_check_blobs(
                     source, ancestors[0], head, timeout=GIT_CHECK_TIMEOUT_SECONDS)
+                if full_snapshot:
+                    _external_review._check_snapshot_objects(
+                        source, base, ancestors[0], head, timeout=GIT_CHECK_TIMEOUT_SECONDS)
         except (subprocess.CalledProcessError, _external_review._SourceObjectsMissing):
             return False
         return True  # 共同祖先不唯一由冻结入口判定，fetch 不能解决歧义。
 
-    def _ensure_commits(self, number: int, base: str, head: str) -> tuple[str, dict | None] | None:
+    def _ensure_commits(self, number: int, base: str, head: str, *,
+                        full_snapshot: bool = False) -> tuple[str, dict | None] | None:
         try:
-            if self._has_source_objects(base, head):
+            if self._has_source_objects(base, head, full_snapshot=full_snapshot):
                 return None
             if self.sync is None:
                 return "needs-source-sync", None
@@ -727,7 +756,7 @@ class Sweep:
                 detail = detail.decode(errors="replace") if isinstance(detail, bytes) else str(detail)
                 return "source-unreadable", {"unreadable": source,
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
-            return None if self._has_source_objects(base, head) else ("needs-source-sync", None)
+            return None if self._has_source_objects(base, head, full_snapshot=full_snapshot) else ("needs-source-sync", None)
         except subprocess.TimeoutExpired:
             return "source-unreadable", {"unreadable": "本地 Git 对象", "reason": "Git 对象检查超时"}
 
@@ -789,7 +818,7 @@ class Sweep:
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
             return "review-backoff", None
-        if (source_problem := self._ensure_commits(number, base, head)) is not None:
+        if (source_problem := self._ensure_commits(number, base, head, full_snapshot=True)) is not None:
             return source_problem
         if latest_target is not None and outcome is None and latest_target.base_sha == base:
             return self._resume_once(latest_target, "review")
@@ -972,20 +1001,35 @@ class Sweep:
             is_source = folder == source_folder
             outcome_invalid = is_source  # 沿用来源必须有可核对的裁决。
             expected_dispatched: set[str] = set()
+            source_reviews: dict[str, dict] = {}
+            source_admission: dict = {}
             outcome_path = folder / "outcome.json"
             if os.path.lexists(outcome_path):
                 try:
                     outcome = _external_review._read(outcome_path)
                     if is_source:
-                        valid = (latest_target is not None
+                        valid = (latest_target is not None and latest_outcome is not None
                                  and self.lane._matches_direct_reuse_source(folder, target, outcome, latest_target)
                                  and _run_disposition(folder, target, outcome, self.lane.checkout_root) == "published"
-                                 and _external_review._has_valid_reuse_source_journal(folder, target, outcome))
+                                 and _external_review._has_valid_reuse_source_journal(folder, target, outcome)
+                                 and _external_review._reused_from_matches_source(
+                                     latest_outcome.get("reused_from"), target, outcome,
+                                     controller_code_head=latest_target.controller_code_head)
+                                 and (not _external_review._graded_contract(latest_target)
+                                      or latest_outcome.get("graded_round") == _external_review._reuse_graded_round(outcome))
+                                 and isinstance(digests := outcome.get("worker_digests"), dict)
+                                 and set(digests) == set(MODELS)
+                                 and self.lane._worker_digests(folder, set(MODELS)) == digests)
+                        if valid and latest_outcome is not None:
+                            source_reviews = {row["model"]: row for row in outcome["reviews"]}
+                            source_admission = latest_outcome["reused_from"]["admission"]
                     else:
                         valid = _external_review._matches_registered_outcome(folder, target, outcome)
                     if valid:
                         outcome_invalid = False
                         expected_dispatched = _external_review._expected_dispatched_slots(outcome)
+                        if is_source:
+                            expected_dispatched.update(MODELS)
                         verdict = outcome.get("verdict")
                         effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
                         finalized = effective_verdict in ("PASS", "BLOCK", "FAILED")
@@ -1029,7 +1073,8 @@ class Sweep:
                 # 已结案且回执完整时，旧 PID 单独出现不等于监督仍在运行。
                 if (record is None or not finalized) and not observed_exit and live_pids.intersection(pids):
                     return live
-                if is_source and record is None:
+                if is_source and (slot not in source_reviews or record is None
+                                  or not _source_receipt_matches_pass(slot, record, source_reviews[slot], source_admission)):
                     blocked = True
         return "blocked" if blocked else "none"
 
@@ -1179,7 +1224,7 @@ class Sweep:
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        # 不落后时也要排除远端审查失败：checks 的成功 check run 可能盖住失败的 commit status。
+        # 不落后时也须对账精确发布回执，不能拿同名检查代替绑定的审查状态。
         all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
         candidate = (not supervisor_blocked and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
                      and not any(checks.get(name) == "failure" for name in MERGE_CHECKS)

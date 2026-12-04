@@ -143,9 +143,96 @@ def test_missing_source_objects_fail_before_pending(lane):
     assert not lane.gateway.sent
 
 
-def _loose_patch_blob(source, head):
-    oid = git(source, "rev-parse", f"{head}:changed-1")
+def _loose_object(source, rev):
+    oid = git(source, "rev-parse", rev)
     return source / ".git" / "objects" / oid[:2] / oid[2:]
+
+
+def _loose_patch_blob(source, head):
+    return _loose_object(source, f"{head}:changed-1")
+
+
+@pytest.mark.parametrize("phase", ["并发发现者", "串行恢复", "核实器"])
+def test_snapshot_object_loss_keeps_attempt_retryable(lane, monkeypatch, phase):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    blob = _loose_object(lane.source, f"{target.head_sha}:README")
+    blob_data = blob.read_bytes()
+    if phase == "串行恢复":
+        (folder / MODELS[0]).mkdir()
+    if phase == "核实器":
+        _modes(lane, **{MODELS[0]: "BLOCK"})
+    receipt_data = {}
+    with monkeypatch.context() as scoped:
+        if phase == "核实器":
+            run_verifier = lane.run_verifier
+
+            def prepare_verifier(*args, **kwargs):
+                for slot in MODELS:
+                    path = folder / slot / "receipt.json"
+                    receipt_data[path] = path.read_bytes()
+                blob.unlink()
+                return run_verifier(*args, **kwargs)
+
+            scoped.setattr(lane, "run_verifier", prepare_verifier)
+        else:
+            blob.unlink()
+        with pytest.raises(module._SourceObjectsMissing, match="needs_source_sync"):
+            lane.review_pr(1810, expect_run_id=target.run_id)
+    assert lane.gateway.sent == ["pending"]
+    assert not (folder / "outcome.json").exists()
+    preparations = list(folder.glob("*/prepare.json"))
+    assert preparations and all(module._read(path.parent / "checkout-cleanup.json")["state"] == "removed"
+                                for path in preparations)
+    assert not list(lane.checkout_root.glob("*/*"))
+    assert all(path.read_bytes() == data for path, data in receipt_data.items())
+    assert _launches(lane) == (len(MODELS) if phase == "核实器" else 0)
+
+    blob.write_bytes(blob_data)
+    result = lane.review_pr(1810, expect_run_id=target.run_id)
+    assert result["run_id"] == target.run_id and result["verdict"] in ("PASS", "BLOCK")
+    assert lane.gateway.sent == ["pending", result["state"]]
+    assert _launches(lane) == len(MODELS) + (phase == "核实器")
+
+
+def test_incomplete_snapshot_pack_does_not_publish_error(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    blob = _loose_object(lane.source, f"{target.head_sha}:README")
+    blob_data = blob.read_bytes()
+    (folder / MODELS[0]).mkdir()  # 单个准备者，隔离对象检查和打包间的竞态。
+    plan = module.snapshot_plan
+
+    def after_object_check(*args):
+        snapshot = plan(*args)
+        blob.unlink()
+        return snapshot
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(module, "snapshot_plan", after_object_check)
+        with pytest.raises(module._SourceObjectsMissing, match="审阅快照对象不完整"):
+            lane.review_pr(1810, expect_run_id=target.run_id)
+    assert not (folder / "outcome.json").exists() and not list(lane.checkout_root.glob("*/*"))
+    assert lane.gateway.sent == ["pending"]
+    blob.write_bytes(blob_data)
+    assert lane.review_pr(1810, expect_run_id=target.run_id)["verdict"] == "PASS"
+
+
+@pytest.mark.parametrize("higher_priority", [EffectPending, module._ProcessTableUnavailable, KeyboardInterrupt])
+def test_parallel_finders_preserve_concurrent_stop_reason(lane, monkeypatch, higher_priority):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+
+    def dispatch(_target, model, _folder):
+        if model == MODELS[0] and higher_priority is not KeyboardInterrupt:
+            raise module._SourceObjectsMissing("needs_source_sync")
+        if model == MODELS[0] or higher_priority is not KeyboardInterrupt:
+            raise higher_priority("后续对账")
+        raise module._SourceObjectsMissing("needs_source_sync")
+
+    monkeypatch.setattr(lane, "run_review", dispatch)
+    with pytest.raises(higher_priority, match="后续对账"):
+        lane.run_reviewers(target, folder)
 
 
 @pytest.mark.parametrize("field", ["head", "base"])
@@ -2132,6 +2219,31 @@ def _interrupt_before_aggregation(lane, monkeypatch):
     return real
 
 
+def test_missing_source_file_list_does_not_invalidate_completed_receipts(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    with monkeypatch.context() as scoped:
+        _interrupt_before_aggregation(lane, scoped)
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810, expect_run_id=target.run_id)
+    receipts = {slot: (folder / slot / "receipt.json").read_bytes() for slot in MODELS}
+    source_git = module._git
+
+    def missing_file_list(root, *args, **kwargs):
+        if args[:2] == ("diff-tree", "-r") and "--name-only" in args:
+            raise subprocess.CalledProcessError(128, args)
+        return source_git(root, *args, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(module, "_git", missing_file_list)
+        with pytest.raises(module._SourceObjectsMissing, match="needs_source_sync"):
+            lane.review_pr(1810, expect_run_id=target.run_id)
+    assert lane.gateway.sent == ["pending"] and not (folder / "outcome.json").exists()
+    assert all((folder / slot / "receipt.json").read_bytes() == receipt for slot, receipt in receipts.items())
+    assert lane.review_pr(1810, expect_run_id=target.run_id)["verdict"] == "PASS"
+    assert _launches(lane) == len(MODELS)
+
+
 def _modes(lane, **by_model):
     runs = lane.state_root / "runs"
     runs.mkdir(parents=True, exist_ok=True)
@@ -3075,10 +3187,10 @@ def test_stale_recovery_is_decided_by_reverification_not_reason_text(lane):
     assert lane.review_pr(1810)["verdict"] == "PASS"
 
 
-def _interrupt_before_reuse_success(lane, env, monkeypatch):
+def _interrupt_before_reuse_success(lane, env, monkeypatch, *, advance=_advance_main):
     """沿用路径：pending 已发、outcome 已存（PASS，reused_from），success 发布前被杀。"""
     lane.review_pr(1810)
-    _advance_main(lane, env)
+    advance(lane, env)
     real = module.StatusPublisher.publish
     def publish(self, state, *args):
         if state == "success":
@@ -3103,6 +3215,59 @@ def test_resumed_reuse_does_not_publish_after_newer_same_head_attempt(lane, env,
     sent = list(lane.gateway.sent)
     result = lane.review_pr(1810, 1)
     assert result["verdict"] != "PASS" and "success" not in lane.gateway.sent[len(sent):]
+
+
+@pytest.mark.parametrize("object_kind", ["历史提交", "历史树", "补丁摘要冲突"])
+def test_unpublished_reuse_waits_for_historical_objects(lane, env, monkeypatch, tmp_path, object_kind):
+    controller = tmp_path / "controller"
+    git(tmp_path, "init", "-q", str(controller))
+    git(controller, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+        "commit", "--allow-empty", "-qm", "审查控制器")
+    monkeypatch.setattr(module, "SOURCE_REPO", controller)
+
+    def advance_without_old_head(lane, env):
+        _advance_main(lane, env)
+        pr = lane.gateway.pr
+        tree = git(lane.source, "rev-parse", pr["head"]["sha"] + "^{tree}")
+        pr["head"]["sha"] = git(lane.source, "commit-tree", tree, "-p", pr["base"]["sha"], "-m", "rebase")
+
+    folder = _interrupt_before_reuse_success(lane, env, monkeypatch, advance=advance_without_old_head)
+    path = folder / "outcome.json"
+    original = path.read_bytes()
+    saved = module._read(path)
+    reused = saved["reused_from"]
+    sent = lane.gateway.sent.copy()
+    if object_kind == "补丁摘要冲突":
+        source_folder = next(p.parent for p in folder.parent.glob("*/target.json")
+                             if module._read(p)["run_id"] == reused["run_id"])
+        source = module._read(source_folder / "outcome.json")
+        source["target"]["patch_id"] = "sha256:" + "f" * 64
+        module._save(source_folder / "target.json", source["target"])
+        module._save(source_folder / "outcome.json", source)
+        result = lane.review_pr(1810, expect_run_id=saved["run_id"])
+        assert result["verdict"] == "STALE"
+        assert (folder / result["invalidated_reuse"]["history"]).read_bytes() == original
+        assert lane.gateway.sent == sent
+        return
+
+    rev = reused["head_sha"] + ("^{tree}" if object_kind == "历史树" else "")
+    obj = _loose_object(lane.source, rev)
+    backup = obj.read_bytes()
+    obj.unlink()
+    target = ReviewTarget(**saved["target"])
+    module.snapshot_plan(lane.source, target)  # 当前快照完整；只缺旧沿用来源。
+    assert lane._patch_of(reused) is None
+    with pytest.raises(module._SourceObjectsMissing, match="needs_source_sync"):
+        lane.review_pr(1810, expect_run_id=saved["run_id"])
+    assert path.read_bytes() == original
+    assert not list(folder.glob("outcome.reuse-invalidated-*"))
+    assert lane.gateway.sent == sent
+
+    obj.write_bytes(backup)
+    result = lane.review_pr(1810, expect_run_id=saved["run_id"])
+    assert result["verdict"] == "PASS" and result["reused_from"] == reused
+    assert result["publication"]["state"] == "success" and lane.gateway.sent == [*sent, "success"]
+    assert _launches(lane) == len(MODELS)
 
 
 @pytest.mark.parametrize("resuming", [False, True], ids=["首次沿用", "沿用续发"])

@@ -30,6 +30,8 @@ from pilot1742.review_sweep import (
 
 lane = _external_review.lane  # 复用真实审查 lane 与 PR 替身
 _OLD_CONTRACT = "sha256:" + "0" * 64
+_REVIEW_IMAGE = "sha256:" + "1" * 64
+_ISOLATION_CONTRACT = "1" * 64
 _MIGRATE_COMMANDS = [
     "python -m pilot1742.external_review migrate-stale --pr {pr} --attempt 2",
     "python -umpilot1742.external_review migrate-stale --attempt 2 --pr={pr}",
@@ -148,6 +150,7 @@ def published_pass(lane, pr=None, github=None, *, reused=False, attempt=1):
         registered_at_ns=time.time_ns(), patch_id="sha256:" + "a" * 64, review_contract=review.REVIEW_CONTRACT,
     )
     folder = lane.state_root / "runs" / target.key
+    review._save(folder / "target.json", asdict(target))
     source_id = None
     if reused:
         old_pr = copy.deepcopy(pr)
@@ -155,28 +158,21 @@ def published_pass(lane, pr=None, github=None, *, reused=False, attempt=1):
         source = published_pass(lane, old_pr)
         source_id = source.run_id
         source_folder = lane.state_root / "runs" / source.key
-        record = review._read(source_folder / "outcome.json")["publication"]
-        review._save(source_folder / "effects" / "status-success.json", {"state": "done", "result": record})
+        source_outcome = review._read(source_folder / "outcome.json")
+        review._save(source_folder / "effects" / "status-success.json",
+                     {"state": "done", "result": source_outcome["publication"]})
+        outcome = review._reuse_outcome(target, source_outcome, {
+            "controller_code_head": target.controller_code_head,
+            "image_id": _REVIEW_IMAGE, "isolation_contract": _ISOLATION_CONTRACT,
+        })
+    else:
+        reviews = [_settled_worker(folder, target, slot) for slot in MODELS]
+        outcome = {"run_id": target.run_id, "target": asdict(target), "verdict": "PASS", "state": "success",
+                   "dispatched_slots": list(MODELS), "graded_round": _external_review._empty_pass_round(),
+                   "reviews": reviews, "verifier": None, "worker_digests": lane._worker_digests(folder, set(MODELS))}
     publication = {"id": 10_001, "sha": target.head_sha, "state": "success",
                    "description": review._status_description(target, "success", source_id)}
-    review._save(folder / "target.json", asdict(target))
-    slots = [] if reused else list(MODELS)
-    for slot in slots:
-        _settled_worker(folder, target, slot)
-    review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
-                                           "verdict": "PASS", "state": "success", "publication": publication,
-                                           "dispatched_slots": slots,
-                                           **({"reused_from": {"run_id": source_id}} if reused else {}),
-                                           "graded_round": {
-                                               "verdict": "PASS", "description": "无核实成立的重要发现",
-                                               "confirmed_important": [], "non_blocking": [], "verified": {},
-                                           },
-                                           "reviews": [
-                                               {"model": model, "verdict": "PASS", "session_id": f"session-{i}",
-                                                "reason": "VERDICT: PASS", "findings": [], "container_id": f"{i + 1:x}" * 12}
-                                               for i, model in enumerate(slots)
-                                           ],
-                                           "verifier": None})
+    review._save(folder / "outcome.json", {**outcome, "publication": publication})
     if github is not None:
         github.review_statuses[target.head_sha] = dict(publication)
     return target
@@ -188,8 +184,26 @@ def _settled_worker(folder, target, slot):
               "launch_id": str(uuid.uuid4()), "model": review._slot_model(slot), "mode": "review",
               "checkout": str(folder / "fixtures" / slot), "prompt": "仅用于巡检测试"}
     review._save(worker / "launch.json", launch)
-    review._save(worker / "receipt.json", {**launch, "prompt": None, "status": "completed"})
+    identity = {"session_id": str(uuid.uuid4()), "container_id": uuid.uuid4().hex}
+    verdict = "PASS" if slot in MODELS else "VERIFIED"
+    result = {"status": "completed", "summary": f"VERDICT: {verdict}", "findings": [], "validation": []}
+    snapshot = {"head": target.head_sha, "branch": "HEAD", "status": ""}
+    review._save(worker / "receipt.json", {
+        **launch, **identity, "prompt": None, "status": "completed", "sandbox": "docker-read-only",
+        "exit_code": 0, "container_closed": True, "turn_completed": True, "result": result,
+        "image_id": _REVIEW_IMAGE, "isolation_contract": _ISOLATION_CONTRACT,
+        "filesystem": {"source_write": "EROFS", "git_write": "EROFS", "host_read": "ENOENT", "state_write": "ENOENT"},
+        "before": snapshot, "after": snapshot,
+    })
+    events = [{"type": "thread.started", "thread_id": identity["session_id"]},
+              {"type": "item.completed", "item": {"type": "agent_message", "text": json.dumps(result)}},
+              {"type": "turn.completed"}]
+    (worker / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
+    (worker / "session.jsonl").write_text(json.dumps({
+        "type": "session_meta", "payload": {"id": identity["session_id"]},
+    }) + "\n")
     assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is not None
+    return {**identity, "model": launch["model"], "verdict": verdict, "reason": result["summary"], "findings": []}
 
 
 def test_migrated_current_contract_pass_allows_merge(lane):
@@ -1271,7 +1285,13 @@ def test_missing_registered_slot_yields_queue_and_blocks_write(lane, monkeypatch
     "监督仍活跃", "来源未登记", "来源重复", "来源同 head", "来源 ID 非法", "终态 journal 丢失", "双锁内终态 journal 丢失",
 ])
 def test_cross_head_reuse_requires_settled_source(lane, env, monkeypatch, behind, damage):
+    # 原始 findings 是 JSON 字符串列表，分级裁决另存结构化发现；有效非阻断项也须允许沿用。
+    lane.target(1810, 1)
+    (lane.state_root / "runs" / "fake-findings").write_text(json.dumps([
+        json.dumps({"severity": "细节", "location": "changed-0:1", "category": "正确性", "scenario": "非阻断建议"}),
+    ]))
     first = lane.review_pr(1810)
+    assert first["graded_round"]["non_blocking"]
     source = ReviewTarget(**first["target"])
     source_folder = lane.state_root / "runs" / source.key
     _external_review._advance_main(lane, env)
@@ -1356,6 +1376,106 @@ def test_cross_head_reuse_requires_settled_source(lane, env, monkeypatch, behind
         assert next(a for a in actions if a.get("pr") == number)["queue_head"] is False
         assert acts(actions, 1811) == ["update-branch"]
         assert github.calls == [("update", 1811, github.pr(1811)["head"])]
+
+
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+@pytest.mark.parametrize(("damage", "late"), [
+    ("publication", False), ("publication", True), ("publication.id type", False), ("reviews", False), ("patch_id", False),
+    ("head_sha", False), ("base_sha", False), ("merge_base_sha", False), ("graded_round", False),
+    ("admission.controller_code_head", False), ("admission.image_id", False), ("admission.isolation_contract", False),
+    ("launch.json", False), ("events.jsonl", True), ("session.jsonl", False), ("receipt.json", False),
+    ("missing digests", False), ("extra slot", False),
+    ("failed", True), ("cancelled", False), ("exit_code", False), ("turn_completed", False),
+    ("session_id", False), ("container_id", False), ("result.status", False), ("result.summary", False),
+    ("result.findings", False),
+])
+def test_reused_pass_rechecks_source_binding_and_evidence(lane, monkeypatch, damage, late, behind):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github, reused=True)
+    number, head = target.pr_number, target.head_sha
+    green(github, head)
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    runs = lane.state_root / "runs"
+    path = runs / target.key / "outcome.json"
+    outcome = review._read(path)
+    binding = outcome["reused_from"]
+    source_dir = next(p.parent for p in runs.glob("*/target.json") if review._read(p)["run_id"] == binding["run_id"])
+    source_path = source_dir / "outcome.json"
+    worker = source_dir / MODELS[0]
+
+    def change_evidence():
+        if damage in binding:
+            if damage == "publication":
+                binding["publication"]["id"] += 1
+            else:
+                del binding[damage]
+            review._save(path, outcome)
+        elif damage == "publication.id type":
+            binding["publication"]["id"] = float(binding["publication"]["id"])
+            review._save(path, outcome)
+        elif damage == "graded_round":
+            findings = review.parse_finder_findings(MODELS[0], "PASS", [
+                '{"severity":"细节","location":"changed-0:1","category":"正确性","scenario":"仅用于对账"}',
+            ])
+            decision = review.evaluate_round(review.SINGLE_ROUND, review.merge_and_dedupe_findings([findings]), {})
+            review._save(path, {**outcome, "graded_round": review.serialize_graded_round(decision)})
+        elif damage.startswith("admission."):
+            field = damage.split(".")[1]
+            binding["admission"][field] = {"controller_code_head": "f" * 40, "image_id": "sha256:" + "2" * 64,
+                                           "isolation_contract": "invalid"}[field]
+            review._save(path, outcome)
+        elif damage in review._EVIDENCE_FILES:
+            file = worker / damage
+            file.write_bytes(file.read_bytes() + b"\n")
+        else:
+            source = review._read(source_path)
+            if damage == "missing digests":
+                del source["worker_digests"]
+            else:
+                receipt_path = worker / "receipt.json"
+                receipt = review._read(receipt_path)
+                if damage == "extra slot":
+                    source_target = ReviewTarget(**source["target"])
+                    _settled_worker(source_dir, source_target, review._verifier_slot())
+                elif damage.startswith("result."):
+                    field = damage.split(".")[1]
+                    receipt["result"][field] = {
+                        "status": "blocked", "summary": "VERDICT: BLOCK",
+                        "findings": ['{"severity":"细节","location":"changed-0:1","category":"正确性","scenario":"非原裁决"}'],
+                    }[field]
+                elif damage in ("failed", "cancelled"):
+                    receipt["status"] = damage
+                else:
+                    receipt[damage] = {"exit_code": 1, "turn_completed": False, "session_id": "other-session",
+                                       "container_id": "a" * 12}[damage]
+                review._save(receipt_path, receipt)
+                # 摘要一致也不能采信失败、取消或与 PASS 矛盾的逐位回执。
+                source["worker_digests"] = lane._worker_digests(source_dir, set(MODELS))
+            review._save(source_path, source)
+
+    assert sweep._supervisor_activity(number, head, []) == "none"
+    reads = []
+    if late:
+        status = github.review_status
+
+        def locked_read(sha, app_id):
+            reads.append(sha)
+            if len(reads) == 2:
+                _assert_review_write_locks_held(lane, number, head)
+                change_evidence()
+            return status(sha, app_id)
+
+        monkeypatch.setattr(github, "review_status", locked_read)
+    else:
+        change_evidence()
+    actions = sweep.merge_actions(github.open_pulls(), {number: github.pr(number)})
+    assert acts(actions) == (["behind-waiting"] if behind else ["waiting"]) and not github.calls
+    assert sweep._supervisor_activity(number, head, []) == "blocked"
+    if late:
+        assert reads == [head, head] and "前复核" in actions[0]["review_contract"]
+    else:
+        assert actions[0]["queue_head"] is False
 
 
 @pytest.mark.parametrize("bad_outcome", ["空对象", "非对象", "其他 run"])
@@ -2139,9 +2259,86 @@ def test_source_object_probe_skips_gitlinks_and_checks_packed_blobs(lane, monkey
     git(source, "repack", "-ad")
     sweep, _, _ = make(lane, run=False)
     calls = _watch_host_git(monkeypatch)
-    assert sweep._has_source_objects(base, head)
+    assert sweep._has_source_objects(base, head, full_snapshot=True)
     assert [args[0] for args in calls].count("diff-tree") == 1
     assert ("cat-file", "--batch-check=%(objecttype)") in calls
+
+
+@pytest.mark.parametrize("stage", ["launch", "resume-review", "resume-publish"])
+def test_snapshot_probe_only_gates_actions_that_prepare_a_checkout(lane, monkeypatch, stage):
+    number, base, head = 1810, lane.gateway.pr["base"]["sha"], lane.gateway.pr["head"]["sha"]
+    if stage == "resume-review":
+        lane.target(number, 1)
+    elif stage == "resume-publish":
+        send = lane.gateway.set_status
+
+        def withhold_success(sha, context, state, description):
+            if state == "success":
+                raise RequestNotSent("暂未发布")
+            return send(sha, context, state, description)
+
+        with monkeypatch.context() as scoped:
+            scoped.setattr(lane.gateway, "set_status", withhold_success)
+            with pytest.raises(RequestNotSent):
+                lane.review_pr(number)
+
+    blob = _external_review._loose_object(lane.source, f"{head}:README")
+    backup = blob.read_bytes()
+    blob.unlink()
+    sweep, host, _ = make(lane, run=False)
+    with monkeypatch.context() as scoped:
+        calls = _watch_host_git(scoped)
+        assert sweep._has_source_objects(base, head)
+        action, _ = sweep.decide(lane.gateway.pr, set(), 0, False)
+        scanned_snapshot = any(args[0] == "rev-list" for args in calls)
+    if stage == "resume-publish":
+        assert action == stage and not scanned_snapshot
+        assert len(list(sweep.folder.glob("*.resumes"))) == 1
+    else:
+        assert action == "needs-source-sync" and scanned_snapshot
+        assert not list(sweep.folder.glob("*.resumes")) and not list(sweep.folder.glob("*.launched"))
+        assert not host.spawned
+        blob.write_bytes(backup)
+        assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == stage
+    assert host.spawned == [(number, 1, head)]
+
+
+def test_snapshot_probe_timeout_preserves_review_resume(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    real_git = review._git
+
+    def source_git(root, *args, timeout=None, **kwargs):
+        assert timeout == 15.0
+        if args[0] == "rev-list":
+            raise subprocess.TimeoutExpired(args, timeout)
+        return real_git(root, *args, timeout=timeout, **kwargs)
+
+    monkeypatch.setattr(review, "_git", source_git)
+    sweep, host, _ = make(lane, run=False)
+    assert sweep.decide(lane.gateway.pr, set(), 0, False) == (
+        "source-unreadable", {"unreadable": "本地 Git 对象", "reason": "Git 对象检查超时"},
+    )
+    assert not sweep._resumes(target).exists() and not host.spawned
+
+
+def test_snapshot_probe_rejects_incomplete_metadata_batch(lane, monkeypatch):
+    target = lane.target(1810, 1)
+    real_git = review._git
+
+    def short_batch(root, *args, **kwargs):
+        result = real_git(root, *args, **kwargs)
+        if args == ("cat-file", "--batch-check=%(objecttype)") and kwargs.get("stdin") is not None:
+            output = kwargs["stdout"]
+            output.seek(0)
+            first_line = output.readline()
+            assert output.readline()
+            output.truncate(len(first_line))
+        return result
+
+    monkeypatch.setattr(review, "_git", short_batch)
+    sweep, host, _ = make(lane, run=False)
+    assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("needs-source-sync", None)
+    assert not sweep._resumes(target).exists() and not host.spawned
 
 
 @pytest.mark.parametrize("new_base", [False, True], ids=["同一 base", "新 base"])
@@ -4918,6 +5115,13 @@ def test_gh_review_status_bound_check_run_overrides_commit_status(lane, monkeypa
     ("pending", "success", False, False),
     ("success", "failure", False, False),
     ("success", "error", False, False),
+    ("failure", "failure", False, False),
+    ("failure", "error", False, False),
+    ("pending", "pending", False, False),
+    ("failure", "pending", False, False),
+    ("success", "pending", False, True),
+    ("pending", None, False, False),
+    ("failure", None, False, False),
     ("success", None, False, True),
 ])
 def test_review_status_combines_bound_check_run_and_commit_receipt(
@@ -4939,7 +5143,7 @@ def test_review_status_combines_bound_check_run_and_commit_receipt(
     monkeypatch.setattr(github, "review_status", cli.review_status)
 
     remote = cli.review_status(head, app_id)
-    if run_state != "success" or commit_state is None:
+    if commit_state is None or (commit_state in ("pending", "success") and run_state != "success"):
         assert remote == {"id": run["id"], "sha": head, "state": run_state, "description": "", "source": "check_run"}
     else:
         assert remote == commit
@@ -5073,22 +5277,33 @@ def test_behind_queue_uses_effective_bound_review_status(lane, monkeypatch, chec
         assert github.calls == [("update", 1811, other_head)]
 
 
-@pytest.mark.parametrize("state", ["failure", "error", "unknown-bot"])
-def test_current_pr_waiting_for_ci_yields_queue_head_on_bound_review_failure(lane, monkeypatch, state):
+@pytest.mark.parametrize(("state", "run_status", "behind"), [
+    ("failure", "completed", False), ("error", "completed", False), ("unknown-bot", "completed", False),
+    ("failure", "in_progress", False), ("error", "queued", False),
+    ("failure", "queued", True), ("error", "in_progress", True),
+])
+def test_current_pr_waiting_for_ci_yields_queue_head_on_bound_review_failure(lane, monkeypatch, state, run_status, behind):
     sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
     _more_pulls(lane, github, [1811])
     number, head = lane.gateway.pr["number"], lane.gateway.pr["head"]["sha"]
     github.states[1811] = {"mergeable_state": "behind"}
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
     app_id, slug = github.required[review.CONTEXT], "newchanlun-review-gate"
     resolved = state != "unknown-bot"
     cli = module.GhCli("Newchanlun/NewChanlun")
     statuses = [{**_status(review.CONTEXT, state if resolved else "failure", f"{slug}[bot]"), "id": 1001, "sha": head}]
-    runs = [_run(review.CONTEXT, "success", app_id),
+    runs = [{**_run(review.CONTEXT, "success" if run_status == "completed" else None, app_id), "status": run_status},
             {**_run("ci-ok", None, 15368), "status": "in_progress"},
             _run("DevSkim", "success", 15368)]
     monkeypatch.setattr(cli, "_gh", _gh_fake(statuses, runs, {slug: app_id if resolved else 1}))
     bindings = {**github.required, "DevSkim": 15368}
-    assert cli.checks(head, bindings) == {review.CONTEXT: "success", "ci-ok": "pending", "DevSkim": "success"}
+    assert cli.checks(head, bindings) == {
+        review.CONTEXT: "failure" if resolved else "success", "ci-ok": "pending", "DevSkim": "success",
+    }
+    if resolved:
+        status = cli.review_status(head, app_id)
+        assert status is not None and status["state"] == state and status["id"] == 1001 and "source" not in status
     reads = []
 
     def read_review_status(sha, app):
@@ -5103,11 +5318,11 @@ def test_current_pr_waiting_for_ci_yields_queue_head_on_bound_review_failure(lan
     monkeypatch.setattr(github, "review_status", read_review_status)
     actions = sweep.tick()
 
-    assert reads == [head]
+    assert reads == ([] if resolved else [head])
     front = actions[-2]
     assert front["pr"] == number
     if resolved:
-        assert front["action"] == "waiting" and front["queue_head"] is False
+        assert front["action"] == ("behind-waiting" if behind else "waiting") and front["queue_head"] is False
     else:
         assert front["action"] == "evidence-insufficient" and "无法核实审查 App" in front["reason"]
     assert acts(actions, 1811)[-1] == "update-branch"
