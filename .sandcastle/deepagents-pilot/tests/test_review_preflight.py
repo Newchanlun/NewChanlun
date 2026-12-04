@@ -21,13 +21,16 @@ SHORT_VALID = "short7k"  # 正式 worker 接受的 7 字符 key
 OTHER_VALID = f"outer-{KEY}-tail"  # 含 KEY：两把 key 互为子串
 # 与报告字段名、枚举值相同或是其子串的合法 key（_clean_key 允许任意可见 ASCII）
 PROTOCOL_LIKE_KEYS = ("ok", "ready", "completed", "re", "name", "codex")
-KIMI, OPUS = "kimi-k3.1-pro", "claude-opus-5-5"
-OFFICIAL = {KIMI: ("kimi", "https://api.kimi.com/coding/v1/responses"),
-            OPUS: ("claude", "https://api.anthropic.com/v1/messages")}
+KIMI, OPUS, NEON = "kimi-k3.1-pro", "claude-opus-5-5", "gemini-4-neon-xhigh"
 ANTIGRAVITY = ("antigravity", "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent")
+OFFICIAL = {KIMI: ("kimi", "https://api.kimi.com/coding/v1/responses"),
+            OPUS: ("claude", "https://api.anthropic.com/v1/messages"),
+            NEON: ANTIGRAVITY}
 MODELFLARE = ("openai-compatible-modelflare-codex", "https://modelflare.dev/v1/responses")
 LOCAL = "http://localhost:9"  # DevSkim: ignore DS162092 有意使用本机回环（本地 CLIProxy / 测试假服务），非调试残留
-LEGACY_ROUTE_FAILURES = {f"route:{model}" for model in (KIMI, OPUS)}
+LEGACY_ROUTE_FAILURES = {f"route:{model}" for model in preflight.MODELS}
+LEGACY_KIMI_OPUS_FAILURES = {f"route:{model}" for model in (KIMI, OPUS)}
+ACTIVE_ROUNDTRIP_FAILURES = {f"roundtrip:{model}" for model in preflight.MODELS}
 Usage = namedtuple("Usage", "total used free")
 
 
@@ -240,7 +243,7 @@ def test_healthy_environment_without_trusted_route_evidence_still_blocks(env, ca
     assert code == 2 and not report["ready"] and failing(report) == LEGACY_ROUTE_FAILURES
     assert report["is_review_result"] is False and report["kind"] == "review-preflight"
     assert KEY not in out
-    assert sorted(r["body"]["model"] for r in proxy.requests) == sorted([KIMI, OPUS])
+    assert sorted(r["body"]["model"] for r in proxy.requests) == sorted(preflight.MODELS)
     assert all(r["body"]["tool_choice"] == "auto" and r["body"]["tools"] for r in proxy.requests)
     assert all(r["auth"] == f"Bearer {KEY}" for r in proxy.requests)
 
@@ -248,10 +251,11 @@ def test_healthy_environment_without_trusted_route_evidence_still_blocks(env, ca
 def test_space_below_two_snapshots_blocks(env, capsys, repo, monkeypatch):
     root, base, head = repo
     per = preflight.snapshot_bytes(root, base, head, base)
-    monkeypatch.setattr(preflight.shutil, "disk_usage", lambda _: Usage(0, 0, 2 * per - 1))
+    count = len(preflight.MODELS)
+    monkeypatch.setattr(preflight.shutil, "disk_usage", lambda _: Usage(0, 0, count * per - 1))
     code, report, *_ = env(capsys=capsys)
     assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES | {"checkout_root_free_space"}
-    monkeypatch.setattr(preflight.shutil, "disk_usage", lambda _: Usage(0, 0, 2 * per))
+    monkeypatch.setattr(preflight.shutil, "disk_usage", lambda _: Usage(0, 0, count * per))
     assert check(env(capsys=capsys)[1], "checkout_root_free_space")["ok"]
 
 
@@ -375,35 +379,40 @@ def test_no_probe_dir_is_left_when_credentials_use_up_the_deadline(tmp_path, rep
 
 # ---------------- 路由与往返：PR1883 A1 ----------------
 
-def test_opus_on_antigravity_with_upstream_400_blocks(env, capsys):
+def test_opus_on_antigravity_with_upstream_400_blocks(env, capsys, monkeypatch):
+    monkeypatch.setattr(preflight, "MODELS", (KIMI, OPUS))
     code, report, *_ = env(routes={**OFFICIAL, OPUS: ANTIGRAVITY}, status={OPUS: 400}, capsys=capsys)
-    assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES | {f"roundtrip:{OPUS}"}
+    assert code == 2 and failing(report) == LEGACY_KIMI_OPUS_FAILURES | {f"roundtrip:{OPUS}"}
     assert check(report, f"route:{OPUS}")["detail"]["actual"] == []
     assert check(report, f"roundtrip:{OPUS}")["detail"]["error"]["class"] == "tool_choice_unsupported"
 
 
-def test_wrong_provider_blocks_even_when_round_trip_succeeds(env, capsys):
+def test_wrong_provider_blocks_even_when_round_trip_succeeds(env, capsys, monkeypatch):
+    monkeypatch.setattr(preflight, "MODELS", (KIMI, OPUS))
     code, report, *_ = env(routes={**OFFICIAL, OPUS: ANTIGRAVITY}, capsys=capsys)
-    assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES
+    assert code == 2 and failing(report) == LEGACY_KIMI_OPUS_FAILURES
 
 
-def test_kimi_on_third_party_route_blocks(env, capsys):
+def test_kimi_on_third_party_route_blocks(env, capsys, monkeypatch):
+    monkeypatch.setattr(preflight, "MODELS", (KIMI, OPUS))
     code, report, *_ = env(routes={**OFFICIAL, KIMI: MODELFLARE}, status={KIMI: 403}, capsys=capsys)
-    assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES | {f"roundtrip:{KIMI}"}
+    assert code == 2 and failing(report) == LEGACY_KIMI_OPUS_FAILURES | {f"roundtrip:{KIMI}"}
 
 
-def test_kimi_international_upstream_is_an_official_route(env, capsys):
+def test_kimi_international_upstream_is_an_official_route(env, capsys, monkeypatch):
     """CLIProxy 在国内 kimi 与国际 kimi-ai 之间按同型号候选池切换，两条都是正式路线。"""
+    monkeypatch.setattr(preflight, "MODELS", (KIMI, OPUS))
     code, report, *_ = env(routes={**OFFICIAL, KIMI: ("kimi-ai", "https://api.kimi.ai/coding/v1/responses")}, capsys=capsys)
-    assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES
+    assert code == 2 and failing(report) == LEGACY_KIMI_OPUS_FAILURES
     assert check(report, f"route:{KIMI}")["detail"]["actual"] == []
     assert check(report, f"route:{KIMI}")["detail"]["expected"] == ["kimi-ai@api.kimi.ai", "kimi@api.kimi.com"]
 
 
-def test_kimi_routed_to_codex_blocks(env, capsys):
+def test_kimi_routed_to_codex_blocks(env, capsys, monkeypatch):
+    monkeypatch.setattr(preflight, "MODELS", (KIMI, OPUS))
     code, report, *_ = env(routes={**OFFICIAL, KIMI: ("codex", "https://chatgpt.com/backend-api/codex/responses")},
                            capsys=capsys)
-    assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES
+    assert code == 2 and failing(report) == LEGACY_KIMI_OPUS_FAILURES
 
 
 def test_preflight_probes_the_controller_reviewer_pair():
@@ -413,7 +422,7 @@ def test_preflight_probes_the_controller_reviewer_pair():
 
 def test_route_unknown_without_request_log_blocks(env, capsys):
     code, report, *_ = env(write_log=False, capsys=capsys, extra=("--deadline", "6"))
-    assert code == 2 and failing(report) == {f"route:{KIMI}", f"route:{OPUS}"}
+    assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES
     assert all(not c["detail"]["log_found"] for c in report["checks"] if c["name"].startswith("route:"))
 
 
@@ -449,7 +458,7 @@ def test_vanishing_legacy_log_does_not_crash(env, capsys, tmp_path, monkeypatch)
 def test_unreadable_log_dir_does_not_crash(env, capsys, monkeypatch):
     monkeypatch.setattr(preflight.Path, "glob", lambda self, pattern: (_ for _ in ()).throw(PermissionError(13, "denied")))
     code, report, *_ = env(capsys=capsys, extra=("--deadline", "6"))
-    assert code == 2 and {f"route:{KIMI}", f"route:{OPUS}"} <= failing(report)
+    assert code == 2 and LEGACY_ROUTE_FAILURES <= failing(report)
 
 
 def test_non_utf8_legacy_log_is_not_route_evidence(tmp_path):
@@ -577,7 +586,7 @@ def test_roundtrip_requires_stream_cleanup_after_terminal(monkeypatch, tail):
 def test_completed_event_with_failed_status_is_not_success(env, capsys):
     bad = b'data: {"type":"response.completed","response":{"status":"failed","error":{"message":"overloaded"}}}\n\n'
     code, report, *_ = env(terminal=bad, capsys=capsys)
-    assert code == 2 and {f"roundtrip:{KIMI}", f"roundtrip:{OPUS}"} <= failing(report)
+    assert code == 2 and ACTIVE_ROUNDTRIP_FAILURES <= failing(report)
 
 
 def test_incomplete_without_error_passes_roundtrip_not_route_proof(env, capsys):
@@ -591,20 +600,20 @@ def test_terminal_without_eof_is_cut_at_deadline(env, capsys):
     start = time.monotonic()
     code, report, *_ = env(terminal_tail_delay=3.0, extra=("--deadline", "2"), capsys=capsys)
     assert time.monotonic() - start < 4
-    assert code == 2 and {f"roundtrip:{KIMI}", f"roundtrip:{OPUS}"} <= failing(report)
+    assert code == 2 and ACTIVE_ROUNDTRIP_FAILURES <= failing(report)
 
 
 def test_hanging_upstream_is_cut_at_deadline(env, capsys, monkeypatch):
     start = time.monotonic()
     code, report, *_ = env(hang=True, extra=("--deadline", "2"), capsys=capsys)
     assert time.monotonic() - start < 4
-    assert code == 2 and {f"roundtrip:{KIMI}", f"roundtrip:{OPUS}"} <= failing(report)
+    assert code == 2 and ACTIVE_ROUNDTRIP_FAILURES <= failing(report)
 
 
 def test_proxy_down_blocks_without_waiting_out_the_log_window(env, capsys):
     start = time.monotonic()
     code, report, *_ = env(capsys=capsys, extra=("--proxy-url", LOCAL))  # 后给的 --proxy-url 覆盖假 proxy
-    assert code == 2 and {f"roundtrip:{KIMI}", f"roundtrip:{OPUS}"} <= failing(report)
+    assert code == 2 and ACTIVE_ROUNDTRIP_FAILURES <= failing(report)
     assert time.monotonic() - start < 2
 
 
@@ -624,7 +633,7 @@ def test_env_key_provider_without_variable_blocks_before_any_probe(env, capsys, 
         '[model_providers.cliproxy-local]\nbase_url = "http://127.0.0.1:8318/v1"\nenv_key = "CLIPROXY_LOCAL_KEY"\n')  # DevSkim: ignore DS162092 有意使用本机回环（本地 CLIProxy / 测试假服务），非调试残留
     monkeypatch.setenv("CLIPROXY_LOCAL_KEY", KEY)  # 预检进程里有也不算：宿主进程里没有
     code, report, out, proxy = env(capsys=capsys)
-    assert code == 2 and failing(report) == {"credential:codex-host", f"roundtrip:{KIMI}", f"roundtrip:{OPUS}"}
+    assert code == 2 and failing(report) == {"credential:codex-host", *ACTIVE_ROUNDTRIP_FAILURES}
     assert "Missing environment variable: CLIPROXY_LOCAL_KEY" in check(report, "credential:codex-host")["detail"]["error"]
     assert KEY not in out and proxy.requests == []
 
@@ -698,7 +707,7 @@ def test_late_legacy_log_within_deadline_still_lacks_trusted_evidence(env, capsy
 def test_host_key_rejected_by_proxy_blocks(env, capsys, tmp_path):
     (tmp_path / "key.txt").write_text("revoked-key\n")
     code, report, *_ = env(capsys=capsys)
-    assert code == 2 and {f"roundtrip:{KIMI}", f"roundtrip:{OPUS}"} <= failing(report)
+    assert code == 2 and ACTIVE_ROUNDTRIP_FAILURES <= failing(report)
 
 
 def _auth_command(tmp_path, command: str, args: list[str], timeout_ms: int = 5000) -> None:
@@ -724,8 +733,8 @@ def test_credential_helper_timeout_does_not_leak_its_arguments(env, capsys, tmp_
 
 
 def test_key_echoed_by_upstream_error_is_redacted(env, capsys):
-    code, report, out, _ = env(status={OPUS: 400}, echo_auth=True, capsys=capsys)
-    trip = check(report, f"roundtrip:{OPUS}")["detail"]
+    code, report, out, _ = env(status={NEON: 400}, echo_auth=True, capsys=capsys)
+    trip = check(report, f"roundtrip:{NEON}")["detail"]
     # 上游正文不进报告：只有分类、长度和摘要
     assert code == 2 and KEY not in out and set(trip["error"]) == {"class", "length", "sha256_12"}
 
@@ -737,7 +746,7 @@ def test_key_crossing_the_truncation_point_leaves_no_prefix(env, capsys):
         pad = 290 - len(head) - len("Bearer ")  # 让 key 从第 290 个字符开始，跨过 300 的截断点
         return head + "x" * pad + auth + ' tail"}}'
     assert body(f"Bearer {KEY}").index(KEY) == 290
-    code, report, out, _ = env(status={OPUS: 400}, error_body=body, capsys=capsys)
+    code, report, out, _ = env(status={NEON: 400}, error_body=body, capsys=capsys)
     assert code == 2 and KEY[:8] not in out
 
 
@@ -752,7 +761,7 @@ def test_nested_keys_echoed_by_upstream_never_split_each_other(env, capsys, monk
     """请求用短 key（宿主），错误正文却回显包含它的长 key（环境变量）；只按短 key 先脱敏会把长 key 拆开。"""
     monkeypatch.setenv("CLIPROXY_LOCAL_KEY", OTHER_VALID)
     body = lambda auth: json.dumps({"error": {"message": f"other credential {OTHER_VALID} rejected"}})  # noqa: E731
-    code, report, out, _ = env(status={KIMI: 400}, error_body=body, capsys=capsys)
+    code, report, out, _ = env(status={NEON: 400}, error_body=body, capsys=capsys)
     assert code == 2 and KEY not in out and "outer-" not in out and "-tail" not in out
 
 
@@ -774,7 +783,7 @@ def test_short_valid_key_passes_in_a_healthy_environment(env, capsys, tmp_path):
     """7 字符的有效 key 在健康环境不能被误拦，也不能出现在输出里。"""
     (tmp_path / "key.txt").write_text(SHORT_VALID + "\n")
     code, report, out, proxy = env(capsys=capsys)
-    assert code == 2 and len(proxy.requests) == 2 and SHORT_VALID not in out
+    assert code == 2 and len(proxy.requests) == len(preflight.MODELS) and SHORT_VALID not in out
     assert check(report, "credential:codex-host")["ok"]
 
 
@@ -1330,7 +1339,7 @@ print(open(src + args[-1].removeprefix('/checkouts')).read(), end='')
             "--proxy-container-log-dir", str(tmp_path / "logs"), "--review-docker-context", "review-colima"))
     assert code == 2 and failing(report) == LEGACY_ROUTE_FAILURES
     calls = [json.loads(line) for line in (tmp_path / "commands.jsonl").read_text().splitlines()]
-    assert sum(c[:3] == ["--context", "proxy-orbstack", "exec"] for c in calls) == 2
+    assert sum(c[:3] == ["--context", "proxy-orbstack", "exec"] for c in calls) == len(preflight.MODELS)
     assert any(c[:3] == ["--context", "review-colima", "rm"] for c in calls)
     assert any(c[:3] == ["--context", "review-colima", "run"] for c in calls)
 
@@ -1594,6 +1603,8 @@ def test_receipt_probe_checks_every_attempt(tmp_path, monkeypatch, model, routes
 @pytest.mark.parametrize("start_error", (False, True))
 def test_run_checks_reaps_http_workers_and_closes_connections(monkeypatch, phase, mount_error, start_error):
     from types import SimpleNamespace
+
+    monkeypatch.setattr(preflight, "MODELS", (KIMI, OPUS))
 
     connections = []
     release = threading.Event()

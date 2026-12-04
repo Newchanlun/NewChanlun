@@ -19,7 +19,7 @@ const scheduler = useScheduler("codex-child", ["childEffort", "opusModel", "chil
 export const MODEL = MAIN_MODEL;
 /** deepagents/review 的正式审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
  *  单列出来，主模型被 SANDCASTLE_MAIN_MODEL 换成别的值时审查员仍能派发。 */
-export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["kimi-k3.1-pro", "claude-opus-5-5"];
+export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["gemini-4-neon-xhigh"];
 /** 仅在正式独审入口配置了专属基础指令的模型，不向通用工蜂入口开放（唯一来源见 scheduler-config.mts）。 */
 export { EXTERNAL_REVIEW_ONLY_MODELS };
 const PILOT_ALLOWED_MODELS = [

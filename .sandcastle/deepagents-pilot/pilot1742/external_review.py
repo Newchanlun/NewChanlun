@@ -48,10 +48,9 @@ from .vm_trim import DOCKER_ENV, trim_vm_disk
 # 宿主准入与监督需识别起草模型；Docker 回收仍使用原白名单。
 REVIEW_WORKER_ENV = (*DOCKER_ENV, "SANDCASTLE_MAIN_MODEL", "SANDCASTLE_CONFIG_FILE")
 
-# Codex 上游额度耗尽期间的临时组合（EXTERNAL-REVIEW.md「Codex 额度耗尽时的临时组合」）；
-# 常规组合为 ("gpt-6.1-sol", "claude-opus-5-5") 与 POLICY "external-pr-v1"。两位须属不同家族。
-MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
-POLICY = "external-pr-v1-kimi"
+# #1742 用户拍板：外部 PR 独审采用单模型 gemini-4-neon-xhigh（不再跑 gpt-6.2-sol / gpt-6.2-astra 双审）。
+MODELS = ("gemini-4-neon-xhigh",)
+POLICY = "external-pr-v3-neon"
 CONTEXT = "deepagents/review"
 TOKEN_PERMISSIONS = {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"}
 REPOSITORY_ID = 1150335160

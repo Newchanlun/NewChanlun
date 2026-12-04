@@ -85,11 +85,20 @@ def lane(env, monkeypatch):
                           launcher=[sys.executable, str(Path(__file__).with_name("external_review_child.py"))])
 
 
+@pytest.fixture
+def dual_models(monkeypatch):
+    pair = ("kimi-k3.1-pro", "claude-opus-5-5")
+    monkeypatch.setattr(module, "MODELS", pair)
+    monkeypatch.setattr(sys.modules[__name__], "MODELS", pair)
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", module.review_contract(module.POLICY, pair))
+    return pair
+
+
 def test_business_owner_multi_commit_pr_and_idempotent_resume(lane):
     result = lane.review_pr(1810)
     assert result["verdict"] == "PASS"
     assert [r["model"] for r in result["reviews"]] == list(MODELS)
-    assert len({r["session_id"] for r in result["reviews"]}) == 2
+    assert len({r["session_id"] for r in result["reviews"]}) == len(MODELS)
     assert lane.gateway.sent == ["pending", "success"]
     target = ReviewTarget(**result["target"])
     for model in MODELS:
@@ -221,7 +230,10 @@ def test_reconnect_protocol_matches_child_supervision(lane, scenario):
     events = [{"type": "thread.started", "thread_id": session},
               _command(f"git diff {target.merge_base_sha} {target.head_sha}"), *scenario["events"]]
     (folder / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n")
-    (folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": {"id": session}}) + "\n")
+    meta_payload: dict = {"id": session}
+    if MODELS[0] in module.CUSTOM_BASE_INSTRUCTIONS:
+        meta_payload["base_instructions"] = {"text": module.CUSTOM_BASE_INSTRUCTIONS[MODELS[0]]}
+    (folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": meta_payload}) + "\n")
     receipt.update(session_id=session, result=scenario["result"], exit_code=scenario["exit_code"])
     outcome = validate_review(target, launch, receipt, folder, lane.source)
     assert outcome.verdict == scenario["verdict"], outcome.reason
@@ -506,12 +518,12 @@ def test_stale_publication_preserves_completed_reviews(lane):
     lane.gateway.after_write = drift_after_success
     result = lane.review_pr(1810)
     assert result["verdict"] == "STALE"
-    assert [r["verdict"] for r in result["reviews"]] == ["PASS", "PASS"]
+    assert [r["verdict"] for r in result["reviews"]] == ["PASS"] * len(MODELS)
 
 
 def test_low_space_refuses_registration_before_attempt_or_status(lane, monkeypatch):
     monkeypatch.setattr(module.shutil, "disk_usage", lambda path: SimpleNamespace(free=1))
-    with pytest.raises(IdentityError, match="空间不足：2 份并发快照共需 .*可用 1 bytes；未登记 attempt"):
+    with pytest.raises(IdentityError, match=f"空间不足：{len(MODELS)} 份并发快照共需 .*可用 1 bytes；未登记 attempt"):
         lane.review_pr(1810)
     assert not list((lane.state_root / "runs").glob("*/target.json"))
     assert lane.gateway.sent == []
@@ -642,7 +654,7 @@ def test_reaper_removes_dead_launch_volume_and_containers_before_next_dispatch(l
     receipt = module._read(lane.state_root / "runs" / first.key / MODELS[0] / "receipt.json")
     assert "volume" not in receipt and receipt["container_closed"] is False
     # 存活 launch：别的 run 正在跑的监督（进程表里有它的 --output-dir）；未登记的 launch_id 不属于本 state_root。
-    live_worker = lane.state_root / "runs" / "live-run" / MODELS[1]
+    live_worker = lane.state_root / "runs" / "live-run" / MODELS[-1]
     live_worker.mkdir(parents=True)
     live = str(uuid.uuid4())
     module._save(live_worker / "launch.json", {"launch_id": live})
@@ -860,13 +872,12 @@ def test_non_pass_conclusion_is_not_reused(lane, env, first_verdict):
 @pytest.mark.parametrize("claim", ["PASS", "BLOCK"])
 def test_zero_tool_conclusion_is_error_not_verdict(lane, claim):
     """#1968：没跑过任何命令的审查员说 PASS 不能放行，说 BLOCK 也不能否决；两种都只能是 error。"""
-    _modes(lane, **{MODELS[0]: f"{claim}:notool", MODELS[1]: "PASS"})
+    _modes(lane, **{MODELS[0]: f"{claim}:notool"})
     result = lane.review_pr(1810)
     assert result["verdict"] == "FAILED" and result["state"] == "error"
     assert lane.gateway.sent == ["pending", "error"]
-    kimi, opus = result["reviews"]
-    assert kimi["verdict"] == "FAILED" and "未读取冻结候选补丁" in kimi["reason"]
-    assert opus["verdict"] == "PASS"
+    first = result["reviews"][0]
+    assert first["verdict"] == "FAILED" and "未读取冻结候选补丁" in first["reason"]
 
 
 # lane 的冻结补丁在审查员日志里的样子（git diff merge-base head 的输出）
@@ -1404,14 +1415,14 @@ def _second_opinion(lane, env, monkeypatch, verdicts, *, stale=False):
     return first, second
 
 
-def test_reviewer_block_hidden_by_failed_run_still_vetoes_reuse(lane, env, monkeypatch):
+def test_reviewer_block_hidden_by_failed_run_still_vetoes_reuse(dual_models, lane, env, monkeypatch):
     _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK", "FAILED"])
     assert second["verdict"] == "FAILED"
     result = lane.review_pr(1810)
     assert "reused_from" not in result and len(result["reviews"]) == len(MODELS)
 
 
-def test_reviewer_block_hidden_by_stale_run_still_vetoes_reuse(lane, env, monkeypatch):
+def test_reviewer_block_hidden_by_stale_run_still_vetoes_reuse(dual_models, lane, env, monkeypatch):
     _, second = _second_opinion(lane, env, monkeypatch, ["PASS", "BLOCK"], stale=True)
     assert second["verdict"] == "STALE" and [r["verdict"] for r in second["reviews"]] == ["PASS", "BLOCK"]
     result = lane.review_pr(1810)
@@ -1419,7 +1430,7 @@ def test_reviewer_block_hidden_by_stale_run_still_vetoes_reuse(lane, env, monkey
 
 
 def test_block_on_legacy_run_without_patch_id_still_vetoes_reuse(lane, env, monkeypatch):
-    _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK", "BLOCK"])
+    _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK"] * len(MODELS))
     path = lane.state_root / "runs" / ReviewTarget(**second["target"]).key / "target.json"
     legacy = json.loads(path.read_text())
     legacy.pop("patch_id"), legacy.pop("review_contract")
@@ -1471,7 +1482,7 @@ def test_reuse_requires_both_receipts_to_match_isolation_contract(lane, env, mon
         monkeypatch.delenv("SANDCASTLE_APPARMOR_ABSENT")
     else:
         old = ReviewTarget(**first["target"])
-        path = lane.state_root / "runs" / old.key / MODELS[1] / "receipt.json"
+        path = lane.state_root / "runs" / old.key / MODELS[-1] / "receipt.json"
         receipt = json.loads(path.read_text())
         del receipt["isolation_contract"]
         path.write_text(json.dumps(receipt))
@@ -1516,7 +1527,7 @@ def _clear_modes(lane):
         p.unlink()
 
 
-def test_seq_sol_interrupted_reattempt_with_unaggregated_block_vetoes_reuse(lane, env, monkeypatch):
+def test_seq_sol_interrupted_reattempt_with_unaggregated_block_vetoes_reuse(dual_models, lane, env, monkeypatch):
     """D5 c24b9537 Sol：同补丁双 PASS 后显式重审得 [FAILED, BLOCK]，汇总前中断；新 head 不得沿用。"""
     lane.review_pr(1810)
     _modes(lane, **{MODELS[0]: "failed", MODELS[1]: "BLOCK"})
@@ -1559,7 +1570,7 @@ def test_seq_opus_in_flight_reattempt_of_same_patch_vetoes_reuse(lane, env):
 
 def test_block_run_with_unknown_patch_vetoes_reuse(lane, env, monkeypatch):
     """补丁身份算不出的 BLOCK run 按同补丁处理（fail closed）。"""
-    _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK", "BLOCK"])
+    _, second = _second_opinion(lane, env, monkeypatch, ["BLOCK"] * len(MODELS))
     path = lane.state_root / "runs" / ReviewTarget(**second["target"]).key / "target.json"
     legacy = json.loads(path.read_text())
     legacy.pop("patch_id"), legacy.pop("review_contract")
@@ -1573,7 +1584,7 @@ def test_block_only_in_events_of_failed_receipt_vetoes_reuse(lane, env):
     """#1912 run 75aad755 的形状：receipt 停在 transcript 失败、result=None，BLOCK 只在 events 的最终消息里。"""
     first = lane.review_pr(1810)
     second = lane.target(1810, 2)
-    worker = lane.state_root / "runs" / second.key / MODELS[1]
+    worker = lane.state_root / "runs" / second.key / MODELS[-1]
     worker.mkdir(parents=True)
     (worker / "receipt.json").write_text(json.dumps({"status": "failed", "phase": "transcript", "result": None}))
     message = "```json\n" + json.dumps({"status": "blocked", "summary": "VERDICT: BLOCK\nx"}) + "\n```"
@@ -1609,8 +1620,8 @@ def test_ctrl_c_during_concurrent_review_returns_without_waiting_for_receipts(la
     def interrupted(futures):
         calls.append(1)
         if len(calls) == 1:
-            deadline = clock.monotonic() + 30  # 等两位都已派发（有 launch.json），不靠固定 sleep
-            while clock.monotonic() < deadline and len(list((lane.state_root / "runs").glob("*/*/launch.json"))) < 2:
+            deadline = clock.monotonic() + 30  # 等全部审查员都已派发（有 launch.json），不靠固定 sleep
+            while clock.monotonic() < deadline and len(list((lane.state_root / "runs").glob("*/*/launch.json"))) < len(MODELS):
                 clock.sleep(0.05)
             raise KeyboardInterrupt
         return real_wait(futures)
@@ -1636,7 +1647,7 @@ def _dispatched_without_receipt(folder, model, run_id):
     (worker / "process.json").write_text(json.dumps({"pid": 2 ** 22 + 7, "launch_id": "x"}))  # 监督进程已不在
 
 
-def test_interleave_resume_adopts_dispatched_second_reviewer_after_first_failed(lane, monkeypatch):
+def test_interleave_resume_adopts_dispatched_second_reviewer_after_first_failed(dual_models, lane, monkeypatch):
     """D5 9842a6d5 Sol：恢复时首位 FAILED、次位已派发未出回执，不得提前聚合；次位须收养到终态再汇总。"""
     target = lane.target(1810, 1)
     folder = lane.state_root / "runs" / target.key
@@ -1657,7 +1668,7 @@ def test_interleave_resume_adopts_dispatched_second_reviewer_after_first_failed(
     assert result["verdict"] == "FAILED" and (folder / MODELS[1] / "receipt.json").exists()
 
 
-def test_interleave_outcome_with_unfinished_dispatched_reviewer_never_counts_as_settled(lane, env):
+def test_interleave_outcome_with_unfinished_dispatched_reviewer_never_counts_as_settled(dual_models, lane, env):
     """旧聚合可能在次位仍运行时写出 outcome：这样的 run 不算完结，同补丁新 head 不沿用；次位之后补出 BLOCK 也不沿用。"""
     first = lane.review_pr(1810)
     second = lane.target(1810, 2)
@@ -1675,7 +1686,7 @@ def test_interleave_outcome_with_unfinished_dispatched_reviewer_never_counts_as_
     assert "reused_from" not in later and len(later["reviews"]) == len(MODELS)
 
 
-def test_prepared_but_never_dispatched_reviewer_does_not_keep_run_unsettled(lane):
+def test_prepared_but_never_dispatched_reviewer_does_not_keep_run_unsettled(dual_models, lane):
     first = lane.review_pr(1810)
     second = lane.target(1810, 2)
     folder = lane.state_root / "runs" / second.key
@@ -1692,7 +1703,8 @@ def test_prepared_but_never_dispatched_reviewer_does_not_keep_run_unsettled(lane
 @pytest.mark.parametrize("ending", ["FAILED", "STALE"])
 def test_superseding_reattempt_without_block_keeps_old_pass_from_reviving(lane, env, monkeypatch, ending):
     """D5 d47722cf Opus：同补丁显式重审以 FAILED/STALE 收场且无 BLOCK，更早的 PASS 不得在追平后复活。"""
-    _, second = _second_opinion(lane, env, monkeypatch, ["FAILED", "FAILED"] if ending == "FAILED" else ["PASS", "PASS"],
+    _, second = _second_opinion(lane, env, monkeypatch,
+                                ["FAILED"] * len(MODELS) if ending == "FAILED" else ["PASS"] * len(MODELS),
                                 stale=ending == "STALE")
     assert second["verdict"] == ending
     result = lane.review_pr(1810)
@@ -2246,7 +2258,7 @@ LEGACY_POLICY = "external-pr-v1"
 
 
 def _contract(policy, models):
-    return "sha256:" + hashlib.sha256(json.dumps([policy, models, module.PROMPT]).encode()).hexdigest()
+    return module.review_contract(policy, models)
 
 
 def _use_contract(monkeypatch, models, policy):
@@ -2256,9 +2268,8 @@ def _use_contract(monkeypatch, models, policy):
 
 
 def test_fallback_pair_is_two_families_under_its_own_contract():
-    assert MODELS == ("kimi-k3.1-pro", "claude-opus-5-5")
-    assert len({model.split("-")[0] for model in MODELS}) == len(MODELS) == 2
-    assert module.POLICY == "external-pr-v1-kimi" != LEGACY_POLICY
+    assert MODELS == ("gemini-4-neon-xhigh",)
+    assert module.POLICY == "external-pr-v3-neon" != LEGACY_POLICY
     assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS)
 
 
@@ -2271,7 +2282,7 @@ def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkey
     _advance_main(lane, env)
     result = lane.review_pr(1810)
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
-    assert result["target"]["policy_version"] == "external-pr-v1-kimi"
+    assert result["target"]["policy_version"] == "external-pr-v3-neon"
     assert sorted((lane.state_root / "runs" / "launches").read_text().splitlines()[2:]) == sorted(MODELS)
 
 
@@ -2414,7 +2425,7 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
     assert lane.remove_review_volume(volume) == (context != "missing-context")
     rows = [json.loads(line) for line in trace.read_text().splitlines()]
     assert {row["context"] for row in rows} == {selected}
-    assert sum(row["args"] == ["info"] for row in rows) == 3  # 准入一次、两位监督各一次
+    assert sum(row["args"] == ["info"] for row in rows) == len(MODELS) + 1  # 准入一次、每位监督各一次
     cleanup = [row for row in rows if row["args"] != ["info"]]  # 全部经真实 Python docker_cli
     assert cleanup and all(not row["has_main_model"] and not row["has_config_file"] for row in cleanup)
     assert all(row["has_main_model"] and row["has_config_file"] for row in rows if row["args"] == ["info"])
@@ -2425,15 +2436,15 @@ runpy.run_path({lane.launcher[1]!r}, run_name="__main__")
 
 
 def test_review_contract_keeps_legacy_digest_without_custom_instructions_and_binds_neon(monkeypatch):
-    """现役 MODELS 不含自定义基础指令模型时合同摘要与旧版逐字节一致；加入 Neon 后自动纳入基础指令。"""
-    legacy = "sha256:" + hashlib.sha256(json.dumps([module.POLICY, module.MODELS, module.PROMPT]).encode()).hexdigest()
-    assert module.REVIEW_CONTRACT == legacy
-    three = ("gpt-6.2-sol", "gpt-6.2-astra", "gemini-4-neon-xhigh")
-    without_inst = "sha256:" + hashlib.sha256(json.dumps(["external-pr-v3-gpt62-neon", three, module.PROMPT]).encode()).hexdigest()
-    with_inst = module.review_contract("external-pr-v3-gpt62-neon", three)
-    assert with_inst != without_inst
+    """不含自定义基础指令模型时合同摘要与旧版逐字节一致；加入 Neon 后自动纳入基础指令。"""
+    legacy_pair = ("kimi-k3.1-pro", "claude-opus-5-5")
+    legacy = "sha256:" + hashlib.sha256(json.dumps(["external-pr-v1-kimi", legacy_pair, module.PROMPT]).encode()).hexdigest()
+    assert module.review_contract("external-pr-v1-kimi", legacy_pair) == legacy
+    without_inst = "sha256:" + hashlib.sha256(json.dumps([module.POLICY, module.MODELS, module.PROMPT]).encode()).hexdigest()
+    assert module.REVIEW_CONTRACT != without_inst
+    with_inst = module.REVIEW_CONTRACT
     monkeypatch.setitem(module.CUSTOM_BASE_INSTRUCTIONS, "gemini-4-neon-xhigh", "changed\n")
-    assert module.review_contract("external-pr-v3-gpt62-neon", three) != with_inst
+    assert module.review_contract(module.POLICY, module.MODELS) != with_inst
 
 
 def test_validate_review_enforces_custom_base_instructions_and_receipt_digest(lane, monkeypatch):
@@ -2481,7 +2492,9 @@ def test_validate_review_enforces_custom_base_instructions_and_receipt_digest(la
 def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
     """目录内实际派发了另一个模型的 launch 时，recover_stale 与 migrate_stale 都必须拒绝。"""
     folder = _legacy_auth_stale(lane)
-    second_dir = folder / MODELS[1]
+    target_model = MODELS[-1]
+    wrong_model = "gpt-6.2-sol" if target_model != "gpt-6.2-sol" else "claude-opus-5-5"
+    second_dir = folder / target_model
     launch_path = second_dir / "launch.json"
     receipt_path = second_dir / "receipt.json"
     outcome_path = folder / "outcome.json"
@@ -2489,11 +2502,11 @@ def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
     launch_data = json.loads(launch_path.read_text())
     receipt_data = json.loads(receipt_path.read_text())
     outcome_data = json.loads(outcome_path.read_text())
-    launch_data["model"] = MODELS[0]
-    receipt_data["model"] = MODELS[0]
+    launch_data["model"] = wrong_model
+    receipt_data["model"] = wrong_model
     for item in outcome_data["reviews"]:
-        if item["model"] == MODELS[1]:
-            item["model"] = MODELS[0]
+        if item["model"] == target_model:
+            item["model"] = wrong_model
     launch_path.write_text(json.dumps(launch_data, ensure_ascii=False, indent=2) + "\n")
     receipt_path.write_text(json.dumps(receipt_data, ensure_ascii=False, indent=2) + "\n")
     outcome_path.write_text(json.dumps(outcome_data, ensure_ascii=False, indent=2) + "\n")
@@ -2668,7 +2681,7 @@ def test_newer_failed_run_with_forged_pass_outcome_still_supersedes_older_pass(l
     """同补丁较新重审以 FAILED 收场后，即便其 outcome.json 被错放为另一轮 PASS，旧 PASS 也不得复活。"""
     old_pass = lane.review_pr(1810, 1)
     assert old_pass["verdict"] == "PASS"
-    _modes(lane, **{MODELS[0]: "failed", MODELS[1]: "PASS"})
+    _modes(lane, **{MODELS[0]: "failed"})
     newer_fail = lane.review_pr(1810, 2)
     assert newer_fail["verdict"] == "FAILED"
     _clear_modes(lane)
@@ -2709,7 +2722,7 @@ def test_unpublished_forged_outcome_on_resume_is_rejected_without_publishing(lan
     """同一 attempt 中断在未发布终态时，若 outcome.json 被替换为他轮 PASS，恢复必须拒绝发布并标 STALE。"""
     other_pass = lane.review_pr(1810, 1)
     assert other_pass["verdict"] == "PASS"
-    _modes(lane, **{MODELS[0]: "BLOCK", MODELS[1]: "PASS"})
+    _modes(lane, **{MODELS[0]: "BLOCK"})
     blocked = lane.review_pr(1810, 2)
     assert blocked["verdict"] == "BLOCK"
     _clear_modes(lane)
