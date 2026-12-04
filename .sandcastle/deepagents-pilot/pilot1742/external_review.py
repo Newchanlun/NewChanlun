@@ -226,6 +226,12 @@ def _valid_target_contract(target: ReviewTarget) -> bool:
             and type(target.reuse_planned) is bool)
 
 
+def _same_valid_target(raw: Any, target: ReviewTarget) -> bool:
+    parsed = _target_from_record(raw)
+    return (parsed is not None and _valid_target_contract(parsed) and _valid_target_contract(target)
+            and parsed == target)
+
+
 def _validated_run_id(target: ReviewTarget) -> str:
     if isinstance(target.run_id, str):
         try:
@@ -596,9 +602,9 @@ def _read_worker_record(path: Path) -> dict | None:
 
 
 def _matches_registered_outcome(folder: Path, target: ReviewTarget, outcome: dict) -> bool:
-    return (isinstance(outcome, dict) and outcome.get("run_id") == target.run_id and _valid_target_contract(target)
-            and _target_from_record(outcome.get("target")) == target and folder == folder.parent / target.key
-            and _target_from_record(_read(folder / "target.json")) == target
+    return (isinstance(outcome, dict) and outcome.get("run_id") == target.run_id
+            and _same_valid_target(outcome.get("target"), target) and folder == folder.parent / target.key
+            and _same_valid_target(_read(folder / "target.json"), target)
             and _read(folder / "outcome.json") == outcome)
 
 
@@ -787,8 +793,9 @@ def _save(path: Path, value: dict) -> None:
 
 
 @contextmanager
-def _lock(folder: Path):
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+def _lock(folder: Path, *, create: bool = True):
+    if create:
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     if folder.is_symlink() or folder.resolve() != folder.absolute():
         raise IdentityError("宿主状态目录不能经过符号链接")
     info = folder.stat()
@@ -1113,12 +1120,16 @@ def _status_description(target: ReviewTarget, state: str, reused_from: str | Non
     return description
 
 
-def _success_publication_id(target: ReviewTarget, result: Any, description: str) -> int | None:
+def _publication_id(target: ReviewTarget, result: Any, state: str, description: str) -> int | None:
     if (not isinstance(result, dict) or type(result.get("id")) is not int or result["id"] <= 0
-            or result.get("sha") != target.head_sha or result.get("state") != "success"
+            or result.get("sha") != target.head_sha or result.get("state") != state
             or result.get("description") != description):
         return None
     return result["id"]
+
+
+def _success_publication_id(target: ReviewTarget, result: Any, description: str) -> int | None:
+    return _publication_id(target, result, "success", description)
 
 
 def _matching_success_publication(target: ReviewTarget, publication: Any, recorded: Any,
@@ -1219,7 +1230,7 @@ class StatusPublisher:
             raise EffectPending("远端本 run 终态已生效，与本地未生效对账记录冲突，须人工对账")
 
     def _check_outcome_identity(self, saved: dict) -> None:
-        if saved.get("run_id") == self.target.run_id and _target_from_record(saved.get("target")) == self.target:
+        if saved.get("run_id") == self.target.run_id and _same_valid_target(saved.get("target"), self.target):
             return
         raise EffectPending("outcome 与当前 run 不符，须人工对账，不发送新终态")
 
@@ -1258,9 +1269,7 @@ class StatusPublisher:
                                    state: str, reused_from: str | None) -> None:
         if publication is None:
             return
-        if (not isinstance(publication, dict) or type(publication.get("id")) is not int or publication["id"] <= 0
-                or publication.get("sha") != self.target.head_sha or publication.get("state") != state
-                or publication.get("description") != self._description(state, reused_from)
+        if (_publication_id(self.target, publication, state, self._description(state, reused_from)) is None
                 or (remote is not None and (
                     type(remote.get("id")) is not int or remote["id"] != publication["id"]
                     or remote.get("sha", self.target.head_sha) != publication["sha"]
@@ -1384,13 +1393,27 @@ class ExternalReview:
         self.adopted_exit_timeout = adopted_exit_timeout
         self._stop = threading.Event()
 
-    def target(self, number: int, attempt: int) -> ReviewTarget:
+    def target(self, number: int, attempt: int, *, expect_head: str | None = None,
+               expect_base: str | None = None, expect_run_id: str | None = None) -> ReviewTarget:
         if type(attempt) is not int or attempt <= 0:
             raise ValueError("attempt 必须为正整数")
         if self.gateway is None:
             raise IdentityError("在线独审需要宿主 App 客户端")
-        target = self._frozen(load_target(self.gateway, number), attempt)
+        if expect_run_id is not None:
+            try:
+                parse_run_id(expect_run_id)
+            except ValueError as error:
+                raise IdentityError("预期续跑的 run-id 无效") from error
+        data = load_target(self.gateway, number)
+        if expect_head is not None and data["head_sha"] != expect_head:
+            raise IdentityError("PR head 已变化，不登记或续跑")
+        if expect_base is not None and data["base_sha"] != expect_base:
+            raise IdentityError("PR base 已变化，不登记或续跑")
+        target = self._frozen(data, attempt)
         folder = self.state_root / "runs" / target.key
+        registration = folder / "target.json"
+        if expect_run_id is not None and not os.path.lexists(registration):
+            raise IdentityError("预期续跑的 target.json 不存在")
 
         def plan_registration() -> bool:
             planned = self.reusable(target) is not None
@@ -1400,17 +1423,24 @@ class ExternalReview:
 
         planned = None
         # 空目录或只有锁文件仍须准入；已有运行证据或目录异常时，直接交给持锁检查。
-        if not os.path.lexists(folder / "target.json") and (
+        if expect_run_id is None and not os.path.lexists(registration) and (
                 not os.path.lexists(folder)
                 or (not folder.is_symlink() and folder.is_dir()
                     and all(entry.name == "owner.lock" for entry in folder.iterdir()))):
             planned = plan_registration()
-        with _lock(folder):
-            if os.path.lexists(folder / "target.json"):
+        with _lock(folder, create=expect_run_id is None):
+            if os.path.lexists(registration):
                 previous = _read_registered_target(folder)
+                if expect_run_id is not None and previous.run_id != expect_run_id:
+                    raise IdentityError("登记的 run-id 与预期续跑不符")
+                if ((expect_head is not None and previous.head_sha != expect_head)
+                        or (expect_base is not None and previous.base_sha != expect_base)):
+                    raise IdentityError("登记的 head 或 base 与预期不符")
                 if previous.controller_code_head != target.controller_code_head:
                     raise IdentityError("controller 已变更，请用新 attempt 保留旧证据")
                 return previous
+            if expect_run_id is not None:
+                raise IdentityError("预期续跑的 target.json 不存在")
             if any(entry.name != "owner.lock" for entry in folder.iterdir()):
                 raise EffectPending("该 attempt 目录已有运行证据但缺少 target.json，须人工对账，不生成新身份")
             if planned is None:
@@ -1426,7 +1456,7 @@ class ExternalReview:
                     if type(registered) is int and registered > 0:
                         previous_max = max(previous_max, registered)
                 target = replace(target, reuse_planned=planned, registered_at_ns=max(time.time_ns(), previous_max + 1))
-                _save(folder / "target.json", asdict(target))
+                _save(registration, asdict(target))
         return target
 
     def _frozen(self, data: dict[str, Any], attempt: int) -> ReviewTarget:
@@ -2224,8 +2254,7 @@ class ExternalReview:
             record = _read(current_path)
         except (OSError, ValueError, IdentityError) as error:
             raise EffectPending("当前 run 登记不可读，须人工对账") from error
-        current_target = _target_from_record(record)
-        if current_target is None or current_target != target or not _valid_target_contract(current_target):
+        if not _same_valid_target(record, target):
             raise EffectPending("当前 run 登记与冻结目标不符或无效，须人工对账")
         try:
             self._check_run_registrations(target.pr_number)
@@ -2393,11 +2422,15 @@ class ExternalReview:
             outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))
         return outcomes
 
-    def review_pr(self, number: int, attempt: int = 1) -> dict:
-        target = self.target(number, attempt)
+    def review_pr(self, number: int, attempt: int = 1, *, expect_head: str | None = None,
+                  expect_base: str | None = None, expect_run_id: str | None = None) -> dict:
+        target = self.target(number, attempt, expect_head=expect_head, expect_base=expect_base,
+                             expect_run_id=expect_run_id)
         assert self.gateway is not None
         folder = self.state_root / "runs" / target.key
-        with _lock(folder):
+        with _lock(folder, create=expect_run_id is None):
+            if expect_run_id is not None and _read_registered_target(folder) != target:
+                raise IdentityError("启动续跑前登记已变化")
             outcome_path = folder / "outcome.json"
             has_outcome = os.path.lexists(outcome_path)
             if not has_outcome and _sent_terminal_states(folder):
@@ -2800,6 +2833,9 @@ def main(argv: list[str] | None = None) -> int:
     review = sub.add_parser("review-pr")
     review.add_argument("--pr", required=True, type=_positive)
     review.add_argument("--attempt", type=_positive, default=1)
+    review.add_argument("--expect-head")
+    review.add_argument("--expect-base")
+    review.add_argument("--expect-run-id")
     review.add_argument("--private-key", required=True, type=Path)
     migrate = sub.add_parser("migrate-stale", help="新部署对账旧 STALE run 的终态，未发送的经重验后补发")
     migrate.add_argument("--pr", required=True, type=_positive)
@@ -2818,7 +2854,9 @@ def main(argv: list[str] | None = None) -> int:
             with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS) as client:
                 client.verify()
                 lane = ExternalReview(RepoGateway(client))
-                result = (lane.review_pr(args.pr, args.attempt) if args.command == "review-pr"
+                result = (lane.review_pr(args.pr, args.attempt, expect_head=args.expect_head,
+                                         expect_base=args.expect_base, expect_run_id=args.expect_run_id)
+                          if args.command == "review-pr"
                           else lane.migrate_stale(args.pr, args.attempt))
         else:
             lane = ExternalReview(None)  # 本地 status、对账不获取或读取任何凭据。

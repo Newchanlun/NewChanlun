@@ -143,6 +143,56 @@ def test_missing_source_objects_fail_before_pending(lane):
     assert not lane.gateway.sent
 
 
+@pytest.mark.parametrize("field", ["head", "base"])
+def test_expected_pr_identity_must_match_before_registration(lane, field):
+    pr = lane.gateway.pr
+    expected = {f"expect_{name}": pr[name]["sha"] for name in ("head", "base")}
+    pr[field]["sha"] = git(lane.source, "rev-parse", "HEAD^")
+
+    with pytest.raises(IdentityError, match=f"PR {field} 已变化"):
+        lane.review_pr(pr["number"], **expected)
+
+    assert not (lane.state_root / "runs").exists() and not lane.gateway.sent
+
+
+@pytest.mark.parametrize("registration", ["缺失", "仅空目录", "错误的 run-id", "非法 run-id"])
+def test_expected_run_cannot_create_or_adopt_another_registration(lane, registration):
+    pr = lane.gateway.pr
+    number = pr["number"]
+    data = load_target(lane.gateway, number)
+    folder = lane.state_root / "runs" / lane._frozen(data, 1).key
+    if registration == "错误的 run-id":
+        lane.target(number, 1)
+    elif registration == "仅空目录":
+        folder.mkdir(parents=True, mode=0o700)
+    before = {p.relative_to(lane.state_root): p.read_bytes() for p in lane.state_root.rglob("*") if p.is_file()}
+    expected_id = "../无效" if registration == "非法 run-id" else str(uuid.uuid4())
+
+    with pytest.raises(IdentityError, match="target.json 不存在|run-id.*不符|run-id 无效"):
+        lane.review_pr(number, expect_head=data["head_sha"], expect_base=data["base_sha"], expect_run_id=expected_id)
+
+    assert not lane.gateway.sent
+    assert {p.relative_to(lane.state_root): p.read_bytes() for p in lane.state_root.rglob("*") if p.is_file()} == before
+    assert folder.exists() is (registration in ("仅空目录", "错误的 run-id"))
+
+
+@pytest.mark.parametrize(("field", "value"), [("attempt", True), ("reuse_planned", 0)])
+def test_outcome_identity_requires_exact_target_field_types(lane, field, value):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    saved = {"run_id": target.run_id, "target": {**asdict(target), field: value}}
+    module._save(folder / "outcome.json", saved)
+    publisher = StatusPublisher(lane.gateway, target, folder, lane.state_root / "locks")
+
+    assert saved["target"] == asdict(target)
+    assert not module._matches_registered_outcome(folder, target, saved)
+    with pytest.raises(EffectPending, match="outcome 与当前 run 不符"):
+        publisher.claim_terminal(saved)
+    with pytest.raises(EffectPending, match="outcome 与当前 run 不符"):
+        lane.review_pr(1810, expect_run_id=target.run_id)
+    assert not lane.gateway.sent
+
+
 def test_complete_block_maps_failure_and_is_not_retried(lane):
     lane.target(1810, 1)
     (lane.state_root / "runs" / "fake-mode").write_text("BLOCK")

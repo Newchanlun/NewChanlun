@@ -103,15 +103,18 @@ class Host:
     """进程表与子进程替身。run=True 时 spawn 在进程内同步跑完 review_pr，模拟审查子进程结束。"""
     def __init__(self, lane, *, run=True):
         self.lane, self.run, self.rows, self.spawned, self.next_pid = lane, run, [], [], 4000
+        self.bindings = []
 
-    def spawn(self, number, attempt, head, log):
+    def spawn(self, number, attempt, head, log, base, run_id=None):
         self.next_pid += 1
         self.spawned.append((number, attempt, head))
+        self.bindings.append((base, run_id))
         if self.run:
-            self.lane.review_pr(number, attempt)
+            self.lane.review_pr(number, attempt, expect_head=head, expect_base=base, expect_run_id=run_id)
         else:
+            command = module.run_review_command(number, attempt, head, "/k", base=base, run_id=run_id)
             self.rows.append((self.next_pid, self.next_pid, "S",
-                              " ".join(module.run_review_command(number, attempt, head, "/k")[1:])))
+                              " ".join(command[1:])))
         return self.next_pid
 
 
@@ -492,7 +495,7 @@ def test_merge_rechecks_under_registration_lock(lane, monkeypatch, change, numbe
             registered = lane.target(target.pr_number, 2)
             assert registered.head_sha == target.head_sha and not lane.gateway.sent
         elif change == "新进程":
-            host.spawn(target.pr_number, 2, target.head_sha, None)
+            host.spawn(target.pr_number, 2, target.head_sha, None, target.base_sha)
         elif change.startswith("手动重审"):
             pr_option = (f"--pr {target.pr_number}" if change == "手动重审参数换序" else f"--pr={target.pr_number}")
             interpreter, key = ("python", "/k")
@@ -1426,7 +1429,7 @@ def test_merge_rejects_inconsistent_pass(lane, field, value):
     review._save(path, {**review._read(path), field: value})
     green(github, head)
     assert not sweep._current_contract_passed(target.pr_number, head, github.review_status(head, 5664795))
-    assert acts(sweep.tick()) == ["done", "waiting"] and not github.calls
+    assert acts(sweep.tick()) == ["needs-reconcile", "waiting"] and not github.calls
 
 
 def _damage_saved_pass_round(outcome, fault):
@@ -1487,7 +1490,7 @@ def test_merge_rejects_pass_without_matching_round_evidence(lane, fault):
     review._save(path, outcome)
     green(github, head)
     assert not sweep._current_contract_passed(target.pr_number, head, github.review_status(head, 5664795))
-    assert acts(sweep.tick()) == ["done", "waiting"] and not github.calls
+    assert acts(sweep.tick()) == ["needs-reconcile", "waiting"] and not github.calls
 
 
 @pytest.mark.parametrize("stale", [False, True], ids=["已发布PASS", "已发布PASS后转STALE"])
@@ -1750,7 +1753,8 @@ def test_merge_requires_remote_status_bound_to_latest_publication(lane, fault):
     github.review_statuses[target.head_sha] = remote
     review._save(lane.state_root / "runs" / target.key / "outcome.json", latest)
     actions = sweep.tick()
-    assert acts(actions) == ["done", "waiting"] and not github.calls
+    expected = "needs-reconcile" if fault in ("只有状态", "前一轮发布", "无效沿用来源") else "done"
+    assert acts(actions) == [expected, "waiting"] and not github.calls
     assert actions[-1]["review_contract"] == "当前审查契约未通过"
 
 
@@ -1785,15 +1789,19 @@ def test_misfiled_other_head_cannot_hide_latest_run(lane):
 @pytest.mark.parametrize("action", ["review", "publish"])
 def test_decide_resumes_latest_run_instead_of_older_published_pass(lane, action):
     published_pass(lane)
-    target = lane.target(1810, 2)
-    if action == "publish":
-        folder = lane.state_root / "runs" / target.key
-        review._save(folder / "outcome.json", {"run_id": target.run_id, "target": asdict(target),
-                                               "verdict": "PASS", "state": "success"})
+    if action == "review":
+        target = lane.target(1810, 2)
+    else:
+        target = published_pass(lane, attempt=2)
+        path = lane.state_root / "runs" / target.key / "outcome.json"
+        saved = review._read(path)
+        saved.pop("publication")
+        review._save(path, saved)
     sweep, host, _ = make(lane, run=False)
     decision, record = sweep.decide(lane.gateway.pr, set(), 0, False)
     assert decision == f"resume-{action}" and record["attempt"] == 2
     assert host.spawned == [(1810, 2, target.head_sha)]
+    assert host.bindings == [(target.base_sha, target.run_id)]
 
 
 # ---- 审查派发 ----
@@ -1838,15 +1846,15 @@ def test_review_only_sweep_uses_new_base_for_same_head(lane):
 
 def test_only_stale_on_head_is_reviewed_again_with_next_attempt(lane):
     sweep, host, _ = make(lane)
-    sweep.tick()
-    row = lane.status(1810)[0]
-    path = lane.state_root / "runs" / ReviewTarget(**row["target"]).key / "outcome.json"
+    target = published_pass(lane)  # 只准备本地裁决，不写终态 journal。
+    path = lane.state_root / "runs" / target.key / "outcome.json"
     stale = json.loads(path.read_text())
     stale["verdict"] = "STALE"
     stale.pop("publication")
     path.write_text(json.dumps(stale))
     actions = sweep.tick()
     assert acts(actions) == ["launch"] and actions[0]["attempt"] == 2
+    assert host.bindings == [(target.base_sha, None)]
 
 
 def test_interrupted_review_resumes_same_attempt_once_then_needs_operator(lane):
@@ -1874,6 +1882,113 @@ def test_unpublished_outcome_is_resumed_once_then_needs_reconcile(lane):
     assert acts(sweep.tick()) == ["needs-reconcile"]
 
 
+@pytest.mark.parametrize("new_base", [False, True], ids=["同一 base", "新 base"])
+@pytest.mark.parametrize("damage", [
+    "publication 为 null", "publication 畸形", "ID 类型错误", "SHA 不符", "沿用描述不符", "裁决归属不符",
+    "attempt 类型错误", "裁决明细损坏", "裁决状态不符", "journal 挂起", "journal 未生效", "journal 回执冲突",
+    "其他终态已发送", "STALE 发布冲突", "STALE 无发布但终态挂起", "无裁决但终态已发送", "裁决不是对象",
+])
+def test_decide_reconciles_invalid_terminal_evidence(lane, damage, new_base):
+    sweep, host, _ = make(lane, run=False)
+    target = published_pass(lane, reused=damage == "沿用描述不符")
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    publication = saved["publication"]
+    journal = None
+    if damage == "publication 为 null":
+        saved["publication"] = None
+    elif damage == "publication 畸形":
+        saved["publication"] = [publication]
+    elif damage == "ID 类型错误":
+        publication["id"] = True
+    elif damage == "SHA 不符":
+        publication["sha"] = "0" * 40
+    elif damage == "沿用描述不符":
+        publication["description"] = review._status_description(target, "success")
+    elif damage == "裁决归属不符":
+        saved["run_id"] = str(uuid.uuid4())
+    elif damage == "attempt 类型错误":
+        saved["target"]["attempt"] = True
+    elif damage == "裁决明细损坏":
+        saved["graded_round"] = None
+    elif damage == "裁决状态不符":
+        saved["state"] = "failure"
+    elif damage == "journal 挂起":
+        journal = {"state": "pending"}
+    elif damage == "journal 未生效":
+        journal = {"state": "reconciled_not_applied"}
+    elif damage == "journal 回执冲突":
+        journal = {"state": "done", "result": {**publication, "id": publication["id"] + 1}}
+    elif damage == "其他终态已发送":
+        review._save(folder / "effects" / "status-error.json", {"state": "done"})
+    elif damage == "STALE 发布冲突":
+        saved.update(verdict="STALE", stale_from_verdict="PASS", publication=None)
+    elif damage == "STALE 无发布但终态挂起":
+        saved.update(verdict="STALE", stale_from_verdict="PASS")
+        saved.pop("publication")
+        journal = {"state": "pending"}
+    elif damage == "无裁决但终态已发送":
+        journal = {"state": "done", "result": publication}
+    if journal is not None:
+        review._save(folder / "effects" / "status-success.json", journal)
+    if damage == "无裁决但终态已发送":
+        path.unlink()
+    elif damage == "裁决不是对象":
+        path.write_text("[]")
+    else:
+        review._save(path, saved)
+    if new_base:
+        _advance_main_mid_flight(lane)
+
+    assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("needs-reconcile", None)
+    assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, False) == ("needs-reconcile", None)
+    assert not host.spawned
+
+
+@pytest.mark.parametrize("stale", [False, True])
+def test_decide_accepts_valid_published_terminal(lane, stale):
+    sweep, host, _ = make(lane, run=False)
+    target = published_pass(lane, reused=True)
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    saved = review._read(path)
+    if stale:
+        saved.update(verdict="STALE", stale_from_verdict="PASS")
+        review._save(path, saved)
+    review._save(path.parent / "effects" / "status-success.json", {"state": "done", "result": saved["publication"]})
+
+    assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, False) == ("done", None)
+    _advance_main_mid_flight(lane)
+    assert sweep.decide(lane.gateway.pr, set(), 0, False)[0] == "launch"
+    assert host.bindings == [(lane.gateway.pr["base"]["sha"], None)]
+
+
+@pytest.mark.parametrize("blocker", ["旧 base", "续跑已用尽"])
+def test_queued_capacity_cannot_hide_unpublished_terminal_conflict(lane, blocker):
+    sweep, host, github = make(lane, run=False, auto_merge=True, max_running=1)
+    target = published_pass(lane)
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    saved = review._read(path)
+    saved.pop("publication")
+    review._save(path, saved)
+    number, head = target.pr_number, target.head_sha
+    if blocker == "旧 base":
+        _advance_main_mid_flight(lane)
+    else:
+        assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, False) == ("queued", None)
+        marker = sweep._resumes(target)
+        marker.parent.mkdir(parents=True)
+        marker.touch()
+    github.states[number] = {"mergeable_state": "behind"}
+    github.review_statuses[head] = {"sha": head, "state": "pending", "source": "status"}
+    host.rows.append((4201, 1, "S", "python -m pilot1742.external_review review-pr --pr 42"))
+
+    assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, True) == ("needs-reconcile", None)
+    actions = sweep.tick()
+    assert acts(actions) == ["needs-reconcile", "behind-waiting"]
+    assert actions[-1]["queue_head"] is False and not github.calls and not host.spawned
+
+
 @pytest.mark.parametrize(("action", "exhausted"), [("review", "needs-operator"), ("publish", "needs-reconcile")])
 def test_new_base_gets_its_own_resume_budget(lane, action, exhausted):
     sweep, host, _ = make(lane, run=False)
@@ -1891,9 +2006,10 @@ def test_new_base_gets_its_own_resume_budget(lane, action, exhausted):
     if action == "publish":
         folder = lane.state_root / "runs" / current.key
         review._save(folder / "outcome.json", {"run_id": current.run_id, "target": asdict(current),
-                                               "verdict": "PASS", "state": "success"})
+                                               "verdict": "FAILED", "state": "error"})
     assert acts(sweep.tick()) == [f"resume-{action}"]
     assert host.spawned == [(1810, 1, current.head_sha)] * 3
+    assert host.bindings == [(old.base_sha, old.run_id), (current.base_sha, None), (current.base_sha, current.run_id)]
     host.rows.clear()
     assert acts(sweep.tick()) == [exhausted]
     assert {p.name for p in sweep.folder.glob("*.resumes")} == {
@@ -2152,7 +2268,7 @@ def test_review_cli_and_processes_share_positive_integer_syntax(monkeypatch, val
         SimpleNamespace(verify=lambda: None, identity=SimpleNamespace(repository=review.REPOSITORY),
                         bot_login="reviewer[bot]")))
     monkeypatch.setattr(review, "ExternalReview", lambda gateway: SimpleNamespace(
-        review_pr=lambda pr, attempt: reviewed.append((pr, attempt)) or {"verdict": "PASS"}))
+        review_pr=lambda pr, attempt, **binding: reviewed.append((pr, attempt, binding)) or {"verdict": "PASS"}))
     github = SimpleNamespace(pr=lambda pr: looked_up.append(pr) or {"head": head})
 
     expected = 7 if value == "07" else None
@@ -2170,7 +2286,9 @@ def test_review_cli_and_processes_share_positive_integer_syntax(monkeypatch, val
         assert reviewed == looked_up == []
     else:
         assert review.main(["review-pr", *common]) == module.run_review(run_args, github) == 0
-        assert reviewed == [(7, int(values["--attempt"]))] * 2 and looked_up == [7]
+        assert reviewed == [(7, int(values["--attempt"]), {"expect_head": expected_head, "expect_base": None,
+                                                          "expect_run_id": None}) for expected_head in (None, head)]
+        assert looked_up == [7]
 
 
 def test_run_review_refuses_when_head_moved(monkeypatch):
@@ -2185,7 +2303,29 @@ def test_run_review_refuses_when_head_moved(monkeypatch):
     assert called == []
     assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k"],
                              GitHub()) == 0
-    assert called == [["review-pr", "--pr", "5", "--attempt", "1", "--private-key", "/k"]]
+    assert called == [["review-pr", "--pr", "5", "--attempt", "1", "--private-key", "/k",
+                       "--expect-head", "b" * 40]]
+
+
+def test_run_review_checks_base_and_forwards_frozen_identity(lane, monkeypatch, capsys):
+    target = lane.target(1810, 1)
+    run_command = module.run_review_command(
+        target.pr_number, target.attempt, target.head_sha, "/k", base=target.base_sha, run_id=target.run_id)
+    called = []
+    monkeypatch.setattr(review, "main", lambda argv: called.append(argv) or 0)
+    github = FakeGitHub(lane)
+
+    assert module.run_review(run_command[4:], github) == 0
+    expected = ["--expect-head", target.head_sha, "--expect-base", target.base_sha, "--expect-run-id", target.run_id]
+    assert called == [["review-pr", "--pr", "1810", "--attempt", "1", "--private-key", "/k", *expected]]
+    rows = [(10, 1, "S", " ".join(run_command)), (11, 1, "S", " ".join(["python", "-m",
+             "pilot1742.external_review", *called[0]]))]
+    assert reviewing(rows) == {target.pr_number} and module.reviewer_processes(rows) == 2
+
+    _advance_main_mid_flight(lane)
+    assert module.run_review(run_command[4:], github) == 3
+    assert json.loads(capsys.readouterr().out)["action"] == "base-moved-not-reviewed"
+    assert len(called) == 1 and [row["target"]["run_id"] for row in lane.status(target.pr_number)] == [target.run_id]
 
 
 def test_behind_head_is_caught_up_before_review(lane):
@@ -2931,7 +3071,8 @@ def test_current_pr_waiting_for_ci_yields_queue_head_when_local_outcome_blocks(l
 
     actions = sweep.tick()
 
-    assert acts(actions, 1810) == ["queued", "waiting"] and not host.spawned
+    expected = "queued" if local in ("有效 PASS", "仅登记", "未登记") else "needs-reconcile"
+    assert acts(actions, 1810) == [expected, "waiting"] and not host.spawned
     front = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")
     allowed = local in ("有效 PASS", "仅登记", "未登记")
     assert front["checks"]["ci-ok"] == "pending" and front["queue_head"] is allowed
@@ -3275,10 +3416,10 @@ def test_space_admission_refusal_holds_with_concurrency(lane, monkeypatch):
     monkeypatch.setattr(lane, "admit_space", no_space)
     host = Host(lane)
 
-    def child(number, attempt, head, log):  # 子进程：review-pr 失败即退出，sweep 只拿到 pid
+    def child(number, attempt, head, log, base, run_id):  # 子进程失败即退出，巡检只拿到 PID。
         host.spawned.append((number, attempt, head))
         with pytest.raises(IdentityError):
-            lane.review_pr(number, attempt)
+            lane.review_pr(number, attempt, expect_head=head, expect_base=base, expect_run_id=run_id)
         return 4000 + len(host.spawned)
     sweep = Sweep(FakeGitHub(lane), lane, child, state_root=lane.state_root, rows=lambda: [], max_running=3)
     assert acts(sweep.tick()) == ["launch"]
@@ -3760,7 +3901,8 @@ def test_initial_native_gate_withdraws_armed_waiting_pulls(lane, setting):
 
 @pytest.mark.parametrize(("first_write", "mount"), [
     (None, "初读"), (None, "复读开启"), (None, "复读不明"), (None, "仓库已开启"),
-    ("merge", "复读开启"), ("update", "复读开启"),
+    ("merge", "复读开启"), ("update", "复读开启"), ("merge", "复读不明"), ("update", "复读不明"),
+    ("merge", "初读不明"), ("update", "初读不明"),
 ])
 def test_planning_native_observation_cancels_all_writes_and_rechecks_waiting_peers(
         lane, monkeypatch, first_write, mount):
@@ -3777,15 +3919,25 @@ def test_planning_native_observation_cancels_all_writes_and_rechecks_waiting_pee
     if first_write is not None:
         green(github, published_pass(lane, github._pr(following), github).head_sha)
     read, disable, plan = github.pr, github.disable_auto_merge, sweep._plan_one
+    cli = module.GhCli()
     reads = {n: 0 for n in (first, trigger, following)}
     first_plan = []
 
-    def read_pr(n):
+    def raw_response(method, endpoint):
+        n = int(endpoint.rsplit("/", 1)[1])
+        assert (method, endpoint) == ("api", f"repos/{cli.repository}/pulls/{n}")
         reads[n] += 1
         state = read(n)
-        if n == trigger and reads[n] == (1 if mount == "初读" else 2):
-            state["auto_merge"] = None if mount == "复读不明" else True
-        return state
+        raw = {**state,
+               "head": {"sha": state["head"], "repo": {"id": state["head_repo_id"]}},
+               "base": {"sha": state["base"], "ref": state["base_ref"], "repo": {"id": state["base_repo_id"]}},
+               "auto_merge": {"merge_method": "squash"} if state["auto_merge"] else None}
+        if n == trigger and reads[n] == (1 if mount.startswith("初读") else 2):
+            if mount.endswith("不明"):
+                raw.pop("auto_merge")
+            else:
+                raw["auto_merge"] = {"merge_method": "squash"}
+        return json.dumps(raw)
 
     def remember_plan(pr, *args, **kwargs):
         result = plan(pr, *args, **kwargs)
@@ -3800,12 +3952,14 @@ def test_planning_native_observation_cancels_all_writes_and_rechecks_waiting_pee
                 github.states.setdefault(peer, {})["auto_merge"] = True
         disable(n)
 
-    monkeypatch.setattr(github, "pr", read_pr)
+    monkeypatch.setattr(cli, "_gh", raw_response)
+    monkeypatch.setattr(github, "pr", cli.pr)
     monkeypatch.setattr(github, "disable_auto_merge", withdraw)
     monkeypatch.setattr(sweep, "_plan_one", remember_plan)
     actions = sweep.tick()
 
-    assert first_plan == [first_write] and reads == {first: 3, trigger: 2, following: 3}
+    planned = None if mount == "初读不明" else first_write
+    assert first_plan == [planned] and reads == {first: 3, trigger: 2, following: 3}
     assert [a["action"] for a in actions if "pr" not in a] == ["native-auto-merge-enabled"]
     assert github.calls == [("disable", n) for n in (trigger, first, following)]
     assert acts(actions, trigger)[-1] == "waiting"
@@ -4735,17 +4889,20 @@ def test_initial_native_gate_withdraws_when_pr_classification_cannot_finish(lane
         assert github.calls == [("disable", number)]
 
 
-def test_gh_pr_reads_target_binding_from_single_response(monkeypatch):
+@pytest.mark.parametrize(("mount", "armed"), [
+    ({"auto_merge": None}, False), ({"auto_merge": {"merge_method": "squash"}}, True), ({}, None),
+])
+def test_gh_pr_reads_target_binding_from_single_response(monkeypatch, mount, armed):
     cli = module.GhCli()
     calls = []
     payload = {
         "head": {"sha": "a" * 40, "repo": None}, "base": {"sha": "b" * 40, "ref": "main", "repo": {"id": 42}},
-        "state": "open", "draft": False, "changed_files": 1, "mergeable_state": "behind", "auto_merge": None,
+        "state": "open", "draft": False, "changed_files": 1, "mergeable_state": "behind", **mount,
     }
     monkeypatch.setattr(cli, "_gh", lambda *args: calls.append(args) or json.dumps(payload))
     assert cli.pr(1810) == {
         "head": "a" * 40, "base": "b" * 40, "base_ref": "main", "base_repo_id": 42, "head_repo_id": None,
-        "state": "open", "draft": False, "changed_files": 1, "mergeable_state": "behind", "auto_merge": False,
+        "state": "open", "draft": False, "changed_files": 1, "mergeable_state": "behind", "auto_merge": armed,
     }
     assert calls == [("api", f"repos/{cli.repository}/pulls/1810")]
 

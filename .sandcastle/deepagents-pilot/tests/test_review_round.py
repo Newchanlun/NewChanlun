@@ -2762,7 +2762,7 @@ def test_foreign_outcome_cannot_be_claimed_or_relabeled(lane, monkeypatch, stale
     if source == "未发终态":
         lane.gateway.rows.pop(0)
     if source == "当前目标已漂移":
-        monkeypatch.setattr(lane, "target", lambda *_: target)
+        monkeypatch.setattr(lane, "target", lambda *_, **__: target)
         lane.gateway.pr["head"]["sha"] = "f" * 40
     if source != "远端终态":
         saved["target"] = asdict(other)
@@ -3634,7 +3634,7 @@ def test_stale_claims_sent_pass_before_revalidating_evidence(lane, monkeypatch, 
             if journal_state == "reconciled_not_applied":
                 journal.reconcile_not_applied("status-success", "远端未应用")
             # 直接使用原登记目标，避免因新 head 而登记另一轮。
-            scoped.setattr(lane, "target", lambda *_: target)
+            scoped.setattr(lane, "target", lambda *_, **__: target)
             stale = lane.review_pr(1810)
     assert stale["verdict"] == "STALE" and stale["stale_from_verdict"] == "PASS"
     assert "publication" not in stale and review._read(folder / "outcome.json") == stale

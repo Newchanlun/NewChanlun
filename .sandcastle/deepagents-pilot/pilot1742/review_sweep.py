@@ -15,7 +15,7 @@
 head 提交早于 48 小时的垫底；只改先后，不改派不派。合入、追平与兜底撤销仍按 PR 号。
 限流退避：最近 2 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，30 分钟内不派新审查
 （launch、resume-review），每轮记一行 rate-limit-backoff；发布续跑、追平、合入与撤原生 auto-merge 照常。
-派发的子进程绑定决策时的 head：先核对 PR 仍是这个 head，不是就不审（run-review --expect-head）。
+派发绑定决策时的 head 和 base；续跑另绑定已登记的 run ID。冻结登记时再次核对，不符就不审。
 启用合入时，strict 下落后的 PR 先追平、再审新 head（不审一个合入前必然被替换的 head）。
 发起前 base、head 提交须已在宿主对象库（EXTERNAL-REVIEW.md：入口和 reviewer 都不 fetch）；缺失时调用 owner 注入的
 sync(number, base, head)，未注入报 needs-source-sync。
@@ -108,7 +108,7 @@ from .run import supervisor_alive
 from .workunit import REPO
 
 Rows = list[tuple[int, int, str, str]]
-Spawn = Callable[[int, int, str, Path], int]
+Spawn = Callable[[int, int, str, Path, str, str | None], int]
 Sync = Callable[[int, str, str], None]
 GATE = frozenset({"deepagents/review", "ci-ok"})
 LAUNCH_BACKOFF_SECONDS = 600
@@ -256,7 +256,8 @@ class GhCli:
         return {"head": head["sha"], "base": base["sha"], "base_ref": base["ref"],
                 "base_repo_id": (base.get("repo") or {}).get("id"), "head_repo_id": (head.get("repo") or {}).get("id"),
                 "state": data.get("state"), "draft": data.get("draft"), "changed_files": data["changed_files"],
-                "mergeable_state": data["mergeable_state"], "auto_merge": data["auto_merge"] is not None}
+                "mergeable_state": data["mergeable_state"],
+                "auto_merge": None if "auto_merge" not in data else data["auto_merge"] is not None}
 
     def _bot(self, app_id: int) -> str | None:
         """App 发 commit status 时用的 bot 账号；slug 不在表里或 GET /apps/{slug} 的 id 对不上时返回 None。"""
@@ -371,9 +372,19 @@ class GhCli:
         self._gh("pr", "merge", str(number), "-R", self.repository, "--disable-auto")
 
 
-def run_review_command(number: int, attempt: int, head: str, private_key: Path) -> list[str]:
+def _expected_review_args(head: str, base: str | None, run_id: str | None) -> list[str]:
+    args = ["--expect-head", head]
+    if base is not None:
+        args.extend(("--expect-base", base))
+    if run_id is not None:
+        args.extend(("--expect-run-id", run_id))
+    return args
+
+
+def run_review_command(number: int, attempt: int, head: str, private_key: Path, *,
+                       base: str | None = None, run_id: str | None = None) -> list[str]:
     return [sys.executable, "-m", "pilot1742.review_sweep", "run-review", "--pr", str(number),
-            "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
+            "--attempt", str(attempt), *_expected_review_args(head, base, run_id), "--private-key", str(private_key)]
 
 
 _REVIEWER_COMMANDS = {
@@ -434,7 +445,7 @@ def reviewing(rows: Rows) -> set[int]:
             for number in _reviewer_pr_numbers(command)}
 
 
-def _unpublished_outcome_conflicts(folder: Path, target: ReviewTarget, outcome: dict, checkout_root: Path) -> bool:
+def _outcome_details_conflict(folder: Path, target: ReviewTarget, outcome: dict, checkout_root: Path) -> bool:
     """中途 STALE 可以追平，但已有的裁决和明细必须自洽。"""
     reused = "reused_from" in outcome
     if reused and _external_review._reuse_dispatch_conflict(outcome, folder, target, checkout_root) is not None:
@@ -471,6 +482,39 @@ def _unpublished_outcome_conflicts(folder: Path, target: ReviewTarget, outcome: 
     return not _external_review._saved_round_matches(outcome, check_verdict, expected_state, normalized)
 
 
+def _run_disposition(folder: Path, target: ReviewTarget, outcome: dict | None,
+                     checkout_root: Path) -> Literal["retry", "published", "unpublished", "conflict"]:
+    """判定最新 run 的本地证据是否允许续跑、重审或跳过。"""
+    sent = _external_review._sent_terminal_states(folder)
+    if outcome is None:
+        return "conflict" if sent else "retry"
+    if (not _external_review._matches_registered_outcome(folder, target, outcome)
+            or _outcome_details_conflict(folder, target, outcome, checkout_root)):
+        return "conflict"
+    published = "publication" in outcome
+    verdict = outcome["verdict"]
+    if verdict == "STALE" and not published:
+        return "conflict" if sent else "retry"
+    effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
+    state = outcome.get("state")
+    if (not isinstance(state, str) or state not in _external_review._TERMINAL_VERDICTS
+            or _external_review._TERMINAL_VERDICTS[state] != effective_verdict
+            or any(sent_state != state for sent_state in sent)):
+        return "conflict"
+    reuse = outcome.get("reused_from")
+    description = _external_review._status_description(target, state, reuse["run_id"] if reuse is not None else None)
+    journal = _external_review._load_journal_record(folder, f"status-{state}")
+    journal_id = (_external_review._publication_id(target, journal.get("result"), state, description)
+                  if journal is not None and journal["state"] == "done" else None)
+    if published:
+        publication_id = _external_review._publication_id(target, outcome["publication"], state, description)
+        return ("published" if publication_id is not None and (journal is None or journal_id == publication_id)
+                else "conflict")
+    if journal is not None and journal["state"] != "reconciled_not_applied" and journal_id is None:
+        return "conflict"
+    return "unpublished"
+
+
 def _has_published_failure(folder: Path, target: ReviewTarget, outcome: dict | None, checkout_root: Path) -> bool:
     """已发送的失败或需要人工对账的裁决阻止追平。"""
     sent = _external_review._sent_terminal_states(folder)
@@ -481,7 +525,7 @@ def _has_published_failure(folder: Path, target: ReviewTarget, outcome: dict | N
     if not isinstance(outcome, dict) or not _external_review._matches_registered_outcome(folder, target, outcome):
         return True
     if not sent and "publication" not in outcome:
-        return _unpublished_outcome_conflicts(folder, target, outcome, checkout_root)
+        return _outcome_details_conflict(folder, target, outcome, checkout_root)
     verdict = outcome.get("verdict")
     effective_verdict = outcome.get("stale_from_verdict") if verdict == "STALE" else verdict
     if effective_verdict != "PASS" or outcome.get("state") != "success":
@@ -642,9 +686,10 @@ class Sweep:
             return False
         return True
 
-    def _launch(self, number: int, head: str, attempt: int) -> int:
+    def _launch(self, number: int, head: str, attempt: int, base: str, run_id: str | None = None) -> int:
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log")
+        return self.spawn(number, attempt, head, self.folder / "logs" / f"p{number}-{head[:12]}-a{attempt}.log",
+                          base, run_id)
 
     def _resume_once(self, target: ReviewTarget, action: str) -> tuple[str, dict | None]:
         marker = self._resumes(target)
@@ -652,7 +697,8 @@ class Sweep:
             return ("needs-reconcile" if action == "publish" else "needs-operator"), None
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         marker.write_text(str(time.time()))
-        return f"resume-{action}", {"pid": self._launch(target.pr_number, target.head_sha, target.attempt),
+        return f"resume-{action}", {"pid": self._launch(target.pr_number, target.head_sha, target.attempt,
+                                                       target.base_sha, target.run_id),
                                     "attempt": target.attempt}
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
@@ -660,18 +706,31 @@ class Sweep:
         if number in busy:
             return "running", None
         all_targets = self._registered_head_runs(number, head)
-        latest = self._latest_current_run(all_targets)
-        latest_target, outcome = latest[1:] if latest is not None else (None, None)
-        final = outcome if outcome and outcome.get("verdict") != "STALE" else None
-        if final and "publication" in final and latest_target is not None and latest_target.base_sha == base:
-            return "done", None
+        try:
+            latest = self._latest_current_run(all_targets)
+        except EffectPending:
+            return "needs-reconcile", None
+        latest_target = None
+        outcome = None
+        if latest is not None:
+            folder, latest_target, outcome = latest
+            try:
+                disposition = _run_disposition(folder, latest_target, outcome, self.lane.checkout_root)
+            except (EffectPending, OSError, ValueError, RuntimeError):
+                disposition = "conflict"
+            if disposition == "conflict":
+                return "needs-reconcile", None
+            if disposition == "published" and latest_target.base_sha == base:
+                return "done", None
+            if disposition == "unpublished":
+                # 对账不占进程槽；只有同 base、还可续跑的发布才排队。
+                if latest_target.base_sha != base or self._resumes(latest_target).exists():
+                    return "needs-reconcile", None
+                if running >= self.max_running:
+                    return "queued", None
+                return self._resume_once(latest_target, "publish")
         if running >= self.max_running:
             return "queued", None
-        if latest_target is not None and final and "publication" not in final:
-            # 有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
-            if latest_target.base_sha != base:
-                return "needs-reconcile", None
-            return self._resume_once(latest_target, "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
@@ -692,7 +751,7 @@ class Sweep:
                                              "reason": f"{type(error).__name__}: {detail.strip()[:200] or error}"}
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
-        if latest_target is not None and not outcome and latest_target.base_sha == base:
+        if latest_target is not None and outcome is None and latest_target.base_sha == base:
             return self._resume_once(latest_target, "review")
         attempt = max((target.attempt for _, target in all_targets if target.base_sha == base), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
@@ -702,7 +761,7 @@ class Sweep:
             return "launch-backoff", None
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         marker.write_text(str(time.time()))
-        return "launch", {"pid": self._launch(number, head, attempt), "attempt": attempt}
+        return "launch", {"pid": self._launch(number, head, attempt, base), "attempt": attempt}
 
     def tick(self) -> list[dict[str, Any]]:
         rows = self._read_rows()  # 不知道谁在审就不能派审。
@@ -911,7 +970,11 @@ class Sweep:
         if sum(t.registered_at_ns == target.registered_at_ns for _, t in current) != 1:
             raise ValueError("同 head 存在并列最新登记时间的 run，无法确定最新审查")
         path = folder / "outcome.json"
-        return folder, target, _external_review._read(path) if os.path.lexists(path) else None
+        try:
+            outcome = _external_review._read(path) if os.path.lexists(path) else None
+        except (OSError, ValueError, RuntimeError) as error:
+            raise EffectPending("最新 run 裁决不可读，须人工对账") from error
+        return folder, target, outcome
 
     def _current_contract_passed(self, number: int, head: str, remote_status: dict[str, Any] | None, *,
                                  live: dict[str, Any] | None = None) -> bool:
@@ -1462,29 +1525,37 @@ def serve_round(private_key: Path, *, auto_merge: bool = False, max_running: int
 
 
 def spawner(private_key: Path) -> Spawn:
-    def spawn(number: int, attempt: int, head: str, log: Path) -> int:
+    def spawn(number: int, attempt: int, head: str, log: Path, base: str, run_id: str | None) -> int:
         log.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with open(log, "ab", opener=lambda p, f: os.open(p, f, 0o600)) as out:
-            return subprocess.Popen(run_review_command(number, attempt, head, private_key), stdin=subprocess.DEVNULL,
+            command = run_review_command(number, attempt, head, private_key, base=base, run_id=run_id)
+            return subprocess.Popen(command, stdin=subprocess.DEVNULL,
                                     stdout=out, stderr=out, start_new_session=True,
                                     cwd=Path(__file__).resolve().parents[1]).pid
     return spawn
 
 
 def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
-    """子进程入口：先核对 PR 仍是决策时的 head，再交给 external_review review-pr（身份由它负责）。"""
+    """子进程先复核 head 和 base，再把冻结条件交给登记入口。"""
     parser = argparse.ArgumentParser(prog="pilot1742.review_sweep run-review")
     parser.add_argument("--pr", required=True, type=_positive)
     parser.add_argument("--attempt", required=True, type=_positive)
     parser.add_argument("--expect-head", required=True)
+    parser.add_argument("--expect-base")
+    parser.add_argument("--expect-run-id")
     parser.add_argument("--private-key", required=True, type=Path)
     args = parser.parse_args(argv)
-    if (github or GhCli()).pr(args.pr)["head"] != args.expect_head:
+    live = (github or GhCli()).pr(args.pr)
+    if live["head"] != args.expect_head:
         print(json.dumps({"pr": args.pr, "action": "head-moved-not-reviewed", "expected": args.expect_head}))
+        return 3
+    if args.expect_base is not None and live["base"] != args.expect_base:
+        print(json.dumps({"pr": args.pr, "action": "base-moved-not-reviewed", "expected": args.expect_base}))
         return 3
     from . import external_review
     return external_review.main(["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
-                                 "--private-key", str(args.private_key)])
+                                 "--private-key", str(args.private_key),
+                                 *_expected_review_args(args.expect_head, args.expect_base, args.expect_run_id)])
 
 
 def main(argv: list[str] | None = None) -> int:
