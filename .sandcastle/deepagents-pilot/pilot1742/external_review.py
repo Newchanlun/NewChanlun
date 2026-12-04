@@ -92,9 +92,15 @@ PROMPT = ("只审阅，不修改、提交、fetch 或运行候选脚本。候选
 CUSTOM_BASE_INSTRUCTIONS: dict[str, str] = {
     "gemini-4-neon-xhigh": (
         "You are a read-only code reviewer. Use shell commands to inspect git diff "
-        "and relevant source files, then return the requested JSON object.\n"
+        "and relevant source files, then return the requested JSON object."
     ),
 }
+_LAUNCH_BINDING_KEYS = ("run_id", "launch_id", "pr_number", "model", "head_sha", "base_sha",
+                        "merge_base_sha", "controller_code_head", "checkout", "mode")
+
+
+def _launch_binding(launch: dict[str, Any]) -> dict[str, Any]:
+    return {k: launch[k] for k in _LAUNCH_BINDING_KEYS if k in launch}
 
 
 def review_contract(policy: str, models: tuple[str, ...], prompt: str = PROMPT) -> str:
@@ -416,6 +422,10 @@ def validate_review(target: ReviewTarget, launch: dict, receipt: dict, folder: P
             first = json.loads(stream.readline())
         if first.get("type") != "session_meta" or first.get("payload", {}).get("id") != session:
             return failed("session 日志与 stdout 身份不符")
+        if expected_instructions is not None:
+            effective = (first.get("payload") or {}).get("base_instructions")
+            if not isinstance(effective, dict) or effective.get("text") != expected_instructions:
+                return failed("session 实际生效基础指令与 launch intent 不符")
         if not (folder / "events.jsonl").is_file() or (folder / "events.jsonl").is_symlink():
             return failed("缺少宿主 stdout 日志")
         events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines() if line.strip()]
@@ -813,16 +823,32 @@ class ExternalReview:
         return {"controller_code_head": controller, "image_id": admission["image_id"], "isolation_contract": contract}
 
     def reuse_admission(self, target: ReviewTarget, source: dict) -> dict | None:
-        """沿用前重做部署准入：原 run 两份回执的镜像和隔离合同都须一致，缺失或不符则照常双审。"""
+        """沿用前重做部署准入与逐模型证据复核：原 run 各模型回执的镜像、隔离合同、launch 模型、
+        基础指令摘要与会话证据都须通过与正式复核相同的 validate_review，缺失或不符则照常重审。"""
         admission = self._deployment_admission(target.controller_code_head)
         if admission is None:
             return None
         try:
-            old_folder = self.state_root / "runs" / ReviewTarget(**source["target"]).key
-            receipts = [_read(old_folder / model / "receipt.json") for model in MODELS]
-            images = {receipt.get("image_id") for receipt in receipts}
-            contracts = {receipt.get("isolation_contract") for receipt in receipts}
-        except (OSError, ValueError, TypeError, IdentityError):
+            old_target = ReviewTarget(**source["target"])
+            old_folder = self.state_root / "runs" / old_target.key
+            images: set[Any] = set()
+            contracts: set[Any] = set()
+            sessions: list[str] = []
+            for model in MODELS:
+                worker = old_folder / model
+                old_launch = _read(worker / "launch.json")
+                if old_launch.get("model") != model:
+                    return None
+                old_receipt = _read(worker / "receipt.json")
+                outcome = validate_review(old_target, old_launch, old_receipt, worker, self.source)
+                if outcome.verdict != "PASS" or not outcome.session_id:
+                    return None
+                sessions.append(outcome.session_id)
+                images.add(old_receipt.get("image_id"))
+                contracts.add(old_receipt.get("isolation_contract"))
+        except (OSError, ValueError, TypeError, KeyError, IdentityError):
+            return None
+        if len(sessions) != len(set(sessions)):
             return None
         if images != {admission["image_id"]} or contracts != {admission["isolation_contract"]}:
             return None
@@ -973,8 +999,7 @@ class ExternalReview:
                     process = subprocess.Popen([*self.launcher, "--output-dir", str(worker)], env=env,
                                                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
                 except OSError:
-                    fallback = {k: v for k, v in launch.items() if k != "base_instructions"}
-                    _save(worker / "receipt.json", {**fallback, "prompt": None, "status": "failed",
+                    _save(worker / "receipt.json", {**_launch_binding(launch), "prompt": None, "status": "failed",
                           "failure_reason": "SupervisorNotStarted", "container_closed": True})
                     raise
             _save(worker / "process.json", {"pid": process.pid, "launch_id": launch["launch_id"]})
@@ -995,8 +1020,7 @@ class ExternalReview:
                 exited = process is not None and process.returncode is not None
                 if exited or (recorded and not any(p == recorded["pid"] and not state.startswith("Z")
                                                   for p, _, state, _ in rows)):
-                    fallback = {k: v for k, v in launch.items() if k != "base_instructions"}
-                    _save(worker / "receipt.json", {**fallback, "prompt": None, "status": "failed",
+                    _save(worker / "receipt.json", {**_launch_binding(launch), "prompt": None, "status": "failed",
                           "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
                     break
                 raise EffectPending("监督进程未见终态，请核本次 launch；重试使用新 attempt")

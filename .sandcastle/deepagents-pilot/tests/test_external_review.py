@@ -2447,6 +2447,17 @@ def test_validate_review_enforces_custom_base_instructions_and_receipt_digest(la
     missing_launch_inst = {k: v for k, v in neon_launch.items() if k != "base_instructions"}
     assert validate_review(target, missing_launch_inst, neon_receipt, neon_folder, lane.source).verdict == "FAILED"
 
+    # session.jsonl 实际生效的基础指令与 launch 不符时，即使 receipt 摘要相符也必须判 FAILED。
+    session_path = neon_folder / "session.jsonl"
+    orig_session = session_path.read_text()
+    drifted = json.loads(orig_session)
+    drifted["payload"]["base_instructions"]["text"] = "drifted effective instructions"
+    session_path.write_text(json.dumps(drifted) + "\n")
+    try:
+        assert validate_review(target, neon_launch, neon_receipt, neon_folder, lane.source).verdict == "FAILED"
+    finally:
+        session_path.write_text(orig_session)
+
     sol_folder = lane.state_root / "runs" / target.key / "gpt-6.2-sol"
     sol_launch = json.loads((sol_folder / "launch.json").read_text())
     sol_receipt = json.loads((sol_folder / "receipt.json").read_text())
@@ -2503,6 +2514,7 @@ def test_dead_supervisor_with_mismatched_launch_model_writes_terminal_receipt_wi
         "checkout": str(lane.checkout_root / target.run_id / "gemini-4-neon-xhigh"),
         "prompt": "p", "mode": "review",
         "base_instructions": module.CUSTOM_BASE_INSTRUCTIONS["gemini-4-neon-xhigh"],
+        "base_instructions_sha256": "f" * 64,
     }))
     (neon_dir / "process.json").write_text(json.dumps({"pid": 999999, "launch_id": "x"}))
     monkeypatch.setattr(module, "_ps_rows", lambda: [])
@@ -2527,3 +2539,36 @@ def test_supervisor_not_started_fallback_receipt_omits_base_instructions(lane, m
     receipt = json.loads((folder / "gemini-4-neon-xhigh" / "receipt.json").read_text())
     assert receipt["failure_reason"] == "SupervisorNotStarted"
     assert "base_instructions" not in receipt and "base_instructions_sha256" not in receipt
+
+
+@pytest.mark.parametrize("tamper", ["missing-digest", "wrong-digest", "drifted-session", "swapped-model"])
+def test_reuse_admission_revalidates_per_model_receipt_launch_and_instructions(lane, env, monkeypatch, tamper):
+    """沿用旧 PASS 前必须逐模型复核 launch 模型、回执摘要与 session 生效指令；任一被篡改时拒绝沿用并重新独审。"""
+    models = ("gpt-6.2-sol", "gemini-4-neon-xhigh")
+    monkeypatch.setattr(module, "MODELS", models)
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", module.review_contract(module.POLICY, models))
+    first = lane.review_pr(1810)
+    assert first["verdict"] == "PASS"
+    old_folder = lane.state_root / "runs" / ReviewTarget(**first["target"]).key
+    neon_dir = old_folder / "gemini-4-neon-xhigh"
+    receipt_path = neon_dir / "receipt.json"
+    receipt = json.loads(receipt_path.read_text())
+    if tamper == "missing-digest":
+        receipt.pop("base_instructions_sha256", None)
+        receipt_path.write_text(json.dumps(receipt))
+    elif tamper == "wrong-digest":
+        receipt["base_instructions_sha256"] = "0" * 64
+        receipt_path.write_text(json.dumps(receipt))
+    elif tamper == "drifted-session":
+        session_path = neon_dir / "session.jsonl"
+        meta = json.loads(session_path.read_text())
+        meta["payload"]["base_instructions"]["text"] = "drifted"
+        session_path.write_text(json.dumps(meta) + "\n")
+    elif tamper == "swapped-model":
+        sol_dir = old_folder / "gpt-6.2-sol"
+        for name in ("launch.json", "receipt.json", "session.jsonl", "events.jsonl"):
+            (neon_dir / name).write_bytes((sol_dir / name).read_bytes())
+    _advance_main(lane, env)
+    second = lane.review_pr(1810)
+    assert "reused_from" not in second and second["verdict"] == "PASS"
+    assert [r["model"] for r in second["reviews"]] == list(models)

@@ -168,6 +168,63 @@ def test_plan_roles_rejects_external_review_only_model_and_skips_it_in_judge_poo
     assert plan.judge != 'gemini-4-neon-xhigh'
 
 
+def test_boat_build_rejects_tampered_intent_with_external_review_only_or_mismatched_model(tmp_path):
+    import json
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from conftest import git
+
+    from pilot1742.boat_execution import (
+        BoatConfig,
+        BoatExecution,
+        BoatRun,
+        ExecutionUnknown,
+    )
+    from pilot1742.domain import WorkerKey
+
+    v2 = V2Env(tmp_path)
+    # 写一份最小化 runtime 所需文件进 repo 并提交
+    for rel in (
+        'package.json', 'package-lock.json', '.sandcastle/boat-worker.mts', '.sandcastle/codex-child.ts',
+        '.sandcastle/docker-isolation.mts', '.sandcastle/acceptance-dir.mts', '.sandcastle/git-environment.ts',
+        '.sandcastle/main-model.mts', '.sandcastle/deepagents-pilot/pilot1742/boat_remote.py',
+    ):
+        p = v2.source / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('{}')
+    git(v2.source, 'add', '.')
+    git(v2.source, 'commit', '-qm', 'boat runtime fixture')
+    runtime_head = git(v2.source, 'rev-parse', 'HEAD')
+    v2.base = runtime_head
+    git(v2.source, 'push', '-q', str(v2.bare), 'main')
+
+    unit = v2.register()
+    run = v2.run(unit)
+    key = WorkerKey(run.spec.run_id, 'review', runtime_head)
+    (run.dir / 'intents').mkdir(parents=True, exist_ok=True)
+    prompt_file = run.dir / 'p.md'
+    prompt_file.write_text('review')
+    config = BoatConfig(
+        endpoint='https://fixture.invalid/v1', image='sha256:' + 'a' * 64,
+        base_sandbox='bx_base1', key_source_sandbox='bx_key1', key_source_path='/k',
+        pstack_source=str(tmp_path / 'pstack'), model_rules='rules.md', ttl=1200, max_standard_seconds=100,
+    )
+    (tmp_path / 'pstack').mkdir()
+    run.spec = replace(run.spec, execution=BoatRun(config, runtime_head))
+    exec_obj = BoatExecution(run, cli=SimpleNamespace())
+    binding = SimpleNamespace(
+        package_id='pkg-1', remote_root='/workspace/pkg-1',
+        identity={'run_id': run.spec.run_id, 'target_head': runtime_head},
+    )
+    for bad_model, match in [('gemini-4-neon-xhigh', '仅限正式独审入口使用'), ('gpt-6.1-sol', '冻结角色模型')]:
+        (run.dir / 'intents' / f'{key.name}.json').write_text(json.dumps({
+            'model': bad_model, 'mode': 'review', 'prompt_file': str(prompt_file),
+        }))
+        with pytest.raises(ExecutionUnknown, match=match):
+            exec_obj._build(key, binding)
+
+
 def test_v1_cli_source_and_existing_run_ignore_new_source(env, tmp_path, monkeypatch):
     from pilot1742 import cli
 

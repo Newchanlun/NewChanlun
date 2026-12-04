@@ -29,7 +29,15 @@ from .cloud_package import (
     git,
     safe_path,
 )
-from .domain import EffectUnknown, NotStarted, Running, Terminal, WorkerFact, WorkerKey
+from .domain import (
+    EffectUnknown,
+    NotStarted,
+    Running,
+    Terminal,
+    WorkerFact,
+    WorkerKey,
+    parse_model,
+)
 
 ADMISSION_SECONDS = 900
 CONTROL_EXEC_SECONDS = 30
@@ -421,11 +429,29 @@ class BoatExecution(WorkerExecution):
         raise ExecutionUnknown("Boat VM等待hydrated超时，保留原sandbox")
 
     def _build(self, key: WorkerKey, binding: BoatBinding) -> Path:
+        expected_model = str(self.run.spec.model_for(key.role))
         local = self.run.dir / "boat/packages" / binding.package_id
         if (local / ".complete.json").exists():
             if json.loads((local / ".complete.json").read_text()) != binding.identity:
                 raise ExecutionUnknown("完整工蜂包身份不符")
+            request_path = local / "request.json"
+            if request_path.exists():
+                req_model = json.loads(request_path.read_text()).get("model")
+                try:
+                    parsed_req = str(parse_model(req_model)) if isinstance(req_model, str) else ""
+                except ValueError as exc:
+                    raise ExecutionUnknown(f"Boat 已封包请求含非法模型：{exc}") from None
+                if not parsed_req or parsed_req != expected_model:
+                    raise ExecutionUnknown(f"Boat 已封包模型 {req_model!r} 与冻结角色模型 {expected_model!r} 不符，拒绝复用")
             return local
+        intent = json.loads((self.run.dir / "intents" / f"{key.name}.json").read_text())
+        raw_model = intent.get("model")
+        try:
+            intent_model = str(parse_model(raw_model)) if isinstance(raw_model, str) else ""
+        except ValueError as exc:
+            raise ExecutionUnknown(f"Boat 封包拒绝非法 intent 模型：{exc}") from None
+        if not intent_model or intent_model != expected_model:
+            raise ExecutionUnknown(f"Boat intent 模型 {raw_model!r} 与冻结角色模型 {expected_model!r} 不符，拒绝封包")
         if local.exists():
             shutil.rmtree(local)
         staging = local.with_name(f".{local.name}.{uuid4()}.tmp")
@@ -453,7 +479,6 @@ class BoatExecution(WorkerExecution):
                     runtime_sources[name] = show(".sandcastle/" + name)
             for name, source in runtime_sources.items():
                 (staging / "runtime/.sandcastle" / name).write_bytes(source)
-            intent = json.loads((self.run.dir / "intents" / f"{key.name}.json").read_text())
             prompt = (Path(intent["prompt_file"]).read_text().replace(self.config.pstack_source, "/opt/newchanlun/pstack")
                       .replace(str(self.run.source_repo), "/workspace/repo"))
             spec = self.run.signed_spec()

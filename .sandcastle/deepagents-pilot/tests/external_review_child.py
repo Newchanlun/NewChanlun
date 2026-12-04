@@ -43,7 +43,10 @@ events = [{"type": "thread.started", "thread_id": session}, *tool,
           {"type": "item.completed", "item": {"type": "agent_message", "text": text}},
           {"type": "turn.completed"}]
 (folder / "events.jsonl").write_text("\n".join(json.dumps(e) for e in events) + "\n")
-(folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": {"id": session}}) + "\n")
+session_payload = {"id": session}
+if isinstance(launch.get("base_instructions"), str):
+    session_payload["base_instructions"] = {"text": launch["base_instructions"], "provenance": {"type": "custom"}}
+(folder / "session.jsonl").write_text(json.dumps({"type": "session_meta", "payload": session_payload}) + "\n")
 receipt_base = {k: v for k, v in launch.items() if k != "base_instructions"}
 if isinstance(launch.get("base_instructions"), str):
     receipt_base["base_instructions_sha256"] = hashlib.sha256(launch["base_instructions"].encode("utf-8")).hexdigest()

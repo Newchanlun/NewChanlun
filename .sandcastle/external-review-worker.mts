@@ -27,7 +27,11 @@ export const PROMPT_JSON_INSTRUCTION = "\n最终消息只输出一个 JSON 对�
 /** Antigravity 后端上的 gemini-4-neon-xhigh 遇到 Codex 默认 17 KB base instructions 会返回 429 RESOURCE_EXHAUSTED；
  *  通过 model_instructions_file 改为精简只读审阅指令后可正常执行 shell 命令、遵循 --output-schema 并落盘 session。 */
 export const CUSTOM_INSTRUCTIONS_MODELS: ReadonlySet<string> = new Set(["gemini-4-neon-xhigh"]);
-export const REVIEW_BASE_INSTRUCTIONS = "You are a read-only code reviewer. Use shell commands to inspect git diff and relevant source files, then return the requested JSON object.\n";
+export const REVIEW_BASE_INSTRUCTIONS = "You are a read-only code reviewer. Use shell commands to inspect git diff and relevant source files, then return the requested JSON object.";
+const LAUNCH_BINDING_KEYS = ["run_id", "launch_id", "pr_number", "model", "head_sha", "base_sha", "merge_base_sha",
+  "controller_code_head", "checkout", "mode"] as const;
+const pickLaunchBinding = (launch: ReviewLaunch): Record<string, unknown> => Object.fromEntries(
+  LAUNCH_BINDING_KEYS.map((key) => [key, launch[key]]));
 const inside = (root: string, path: string) => path === root || path.startsWith(root + sep);
 
 export function readLaunch(folder: string): ReviewLaunch {
@@ -35,6 +39,7 @@ export function readLaunch(folder: string): ReviewLaunch {
   if (!lstatSync(path).isFile() || lstatSync(path).isSymbolicLink()) throw new Error("launch intent 不是普通文件");
   const launch = JSON.parse(readFileSync(path, "utf8")) as ReviewLaunch;
   if (!launch || typeof launch !== "object" || Array.isArray(launch)) throw new Error("launch intent 不是对象");
+  if ("base_instructions_sha256" in launch) throw new Error("launch intent 不得预填 base_instructions_sha256");
   if (typeof launch.model !== "string" || !launch.model.trim()) throw new Error("launch intent 缺少 model");
   assertRoute(launch.model, undefined, { externalReview: true });
   for (const sha of [launch.base_sha, launch.merge_base_sha, launch.head_sha, launch.controller_code_head]) {
@@ -324,7 +329,7 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
   process.once("SIGTERM", cancel); process.once("SIGINT", cancel);
   try {
     launch = readLaunch(folder);
-    Object.assign(record, launch, { prompt: undefined, base_instructions: undefined });
+    Object.assign(record, pickLaunchBinding(launch));
     record.phase = "lock";
     const lock = openSync(join(folder, "supervisor.lock"), "wx", 0o600);
     ownsLock = true;
@@ -389,7 +394,6 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
       writeFileSync(instructions, launch.base_instructions, { mode: 0o600 });
       baseInstructionsFile = "/tmp/external-review-instructions.md";
       await handle.copyFileIn(instructions, baseInstructionsFile);
-      record.base_instructions_sha256 = createHash("sha256").update(launch.base_instructions).digest("hex");
       if (cancelled) throw new Error("监督已取消");
     }
     const provider = externalReviewCodexWorker({ model: launch.model, effort: "xhigh", baseInstructionsFile });
@@ -462,6 +466,13 @@ export async function runExternalReview(folder: string, deps: WorkerDependencies
     if (!log) throw new Error("缺少真实 session 日志");
     const first = JSON.parse(log.split("\n")[0]!);
     if (first.type !== "session_meta" || first.payload?.id !== transcript.sessionId) throw new Error("session 日志身份不符");
+    if (customInstructions) {
+      const effectiveText = first.payload?.base_instructions?.text;
+      if (typeof effectiveText !== "string" || effectiveText !== launch.base_instructions) {
+        throw new Error("session 实际生效基础指令与 launch intent 不符");
+      }
+      record.base_instructions_sha256 = createHash("sha256").update(effectiveText).digest("hex");
+    }
     writeFileSync(join(folder, "session.jsonl"), log, { mode: 0o600, flag: "wx" });
     record.phase = "checkout-after";
     record.after = deps.volumes.snapshot(volume, image, launch.launch_id);
