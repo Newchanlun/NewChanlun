@@ -1282,19 +1282,19 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
     return _RunResult(p.returncode, stdout or b"", err_out, err_proto=err_proto, capture_fault=cap_fault)
 
 
-def _read_private_marker(path, max_bytes=8192):
-    """安全读取自测私有目录内的标记文件（O_NOFOLLOW|O_NONBLOCK + 普通文件核验 + 有界读取），绝不跟随符号链接、阻塞于 FIFO 或无界读入。"""
+def _read_bounded_reg_file(path, max_bytes):
+    """以 O_NOFOLLOW|O_NONBLOCK 打开并核验普通文件后有界读取，返回 (bytes_or_None, err_str_or_None)；文件不存在返回 (b'', None)。"""
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
         fd = os.open(path, flags)
     except FileNotFoundError:
-        return b""
+        return b"", None
     except OSError as exc:
-        return f"SELFTEST_FAULT: marker open failed ({exc.strerror or exc})".encode("utf-8", "replace")
+        return None, f"open failed ({exc.strerror or exc})"
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
-            return b"SELFTEST_FAULT: non-regular marker file"
+            return None, "non-regular file"
         chunks, total = [], 0
         while total < max_bytes + 1:
             ch = os.read(fd, max_bytes + 1 - total)
@@ -1303,12 +1303,20 @@ def _read_private_marker(path, max_bytes=8192):
             chunks.append(ch)
             total += len(ch)
         if total > max_bytes:
-            return b"SELFTEST_FAULT: marker file exceeded cap"
-        return b"".join(chunks)
+            return None, f"exceeded {max_bytes} byte cap"
+        return b"".join(chunks), None
     except OSError as exc:
-        return f"SELFTEST_FAULT: marker read failed ({exc.strerror or exc})".encode("utf-8", "replace")
+        return None, f"read failed ({exc.strerror or exc})"
     finally:
         os.close(fd)
+
+
+def _read_private_marker(path, max_bytes=8192):
+    """安全读取自测私有目录内的标记文件（O_NOFOLLOW|O_NONBLOCK + 普通文件核验 + 有界读取），绝不跟随符号链接、阻塞于 FIFO 或无界读入。"""
+    raw, err = _read_bounded_reg_file(path, max_bytes)
+    if err is not None:
+        return f"SELFTEST_FAULT: marker {err}".encode("utf-8", "replace")
+    return raw
 
 
 def _check_tmp_exec(tmp):
@@ -1508,8 +1516,11 @@ def _combine_r47_results(name, got_closed, got_r47_c, r47_status, r47_green):
         _repack_run(got_r47_c, stderr=b""),
         allow_empty_fault=True,
     )
-    if r47_status and not r47_status.startswith((b"CLEAN", b"LEAKED:")):
-        parts.append(("r47_canary_state", False, (125, got_r47_c[1], b"SELFTEST_FAULT: unexpected r47 canary state " + r47_status), "FAULT"))
+    valid_r47_status = (r47_status == b"CLEAN\n") or (
+        r47_status.startswith(b"LEAKED:") and len(r47_status) > len(b"LEAKED:")
+    )
+    if r47_status and not valid_r47_status:
+        parts.append(("r47_canary_state", False, (125, got_r47_c[1], b"SELFTEST_FAULT: unexpected r47 canary state " + r47_status[:256]), "FAULT"))
     elif got_r47_c[0] == 0 and not r47_status:
         parts.append(("r47_canary_missing", False, (125, got_r47_c[1], b"SELFTEST_FAULT: r47 canary marker missing"), "FAULT"))
     prio = {"FAULT": 3, "TIMEOUT": 2, "FAIL": 1, "PASS": 0}
@@ -1606,6 +1617,32 @@ def _eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_deta
     return ("探针:runner", True, (0, b"", b""), "PASS")
 
 
+_MAX_PROBE_LOG_BYTES = 1 * 1024 * 1024
+_MAX_PROBE_LOG_LINE_BYTES = 16384
+
+
+def _read_combined_probe_log(path, expected_ids, *, max_total_bytes=_MAX_PROBE_LOG_BYTES, max_line_bytes=_MAX_PROBE_LOG_LINE_BYTES):
+    """以 O_NOFOLLOW|O_NONBLOCK + 普通文件核验 + 总字节/单行上限安全读取并解析组合探针日志，任何异常一律归为 FAULT。"""
+    raw, err = _read_bounded_reg_file(path, max_total_bytes)
+    if err is not None:
+        return {}, False, "读取探针日志失败：%s" % err
+    if not raw:
+        return {}, False, None
+    if not raw.endswith(b"\n"):
+        return {}, False, "探针日志尾部截断或缺少换行"
+    decoded_lines = []
+    for idx, raw_ln in enumerate(raw[:-1].split(b"\n"), 1):
+        if len(raw_ln) > max_line_bytes:
+            return {}, False, "探针日志第 %d 行超过 %d 字节上限" % (idx, max_line_bytes)
+        if not raw_ln or raw_ln != raw_ln.strip() or b"\r" in raw_ln:
+            return {}, False, "探针日志第 %d 行格式畸形或为空行" % idx
+        try:
+            decoded_lines.append(raw_ln.decode("utf-8"))
+        except UnicodeDecodeError as exc:
+            return {}, False, "探针日志第 %d 行含非法 UTF-8 字节：%s" % (idx, exc)
+    return _parse_combined_probe_log(decoded_lines, expected_ids)
+
+
 def _parse_combined_probe_log(lines, expected_ids):
     """解析组合探针 JSONL 日志：严格校验三元组全字符串字段、合法事件类型与每探针唯一一次 START 后接唯一一次终态的顺序，要求全部预期探针均完成 START→终态后，在末尾出现唯一 CLEANUP_DONE；缺失/重复/乱序 START、未知 ID、非字符串字段、重复终态或后置记录一律判故障。"""
     expected_set = set(expected_ids)
@@ -1616,6 +1653,10 @@ def _parse_combined_probe_log(lines, expected_ids):
     cleanup_done_seen = False
     cleanup_failed_detail = None
     for raw_ln in lines:
+        if len(raw_ln) > _MAX_PROBE_LOG_LINE_BYTES:
+            cleanup_confirmed = False
+            cleanup_failed_detail = cleanup_failed_detail or ("探针日志单行超过 %d 字符上限" % _MAX_PROBE_LOG_LINE_BYTES)
+            continue
         ln = raw_ln.strip()
         if not ln:
             continue
@@ -2837,11 +2878,11 @@ def _make_inner_res(base_dir, label):
     except OSError:
         pass
     return path, tok
-def _read_inner_res(path):
-    try:
-        raw = open(path, "rb").read()
-    except OSError:
-        return ""
+_INNER_RES_MAX_BYTES = 65536
+def _read_inner_res(path, max_bytes=_INNER_RES_MAX_BYTES):
+    raw, err = _st_shared_mod._read_bounded_reg_file(path, max_bytes)
+    if err is not None:
+        raise _ProbeFault(f"inner result file {path} {err}")
     if raw and not raw.endswith(b"\\n"):
         raise _ProbeFault(f"inner result file {path} truncated or missing trailing newline: {raw[:256]!r}")
     try:
@@ -4282,7 +4323,8 @@ def _probe_fn_00e_probe_supervisor():
             finally:
                 globals()["_drain_descendants"] = orig_drain
             assert ok_cl is False, "incomplete _drain_descendants unexpectedly returned True"
-            recs = [_pjson.loads(ln) for ln in open(fail_log, encoding="utf-8")]
+            _fail_raw = _read_inner_res(fail_log)
+            recs = [_pjson.loads(ln) for ln in (_fail_raw[:-1].split("\\n") if _fail_raw else [])]
             assert any(r[0] == "CLEANUP_FAILED" for r in recs), f"missing CLEANUP_FAILED record: {recs!r}"
             assert not any(r[0] == "CLEANUP_DONE" for r in recs), f"emitted CLEANUP_DONE despite drain failure: {recs!r}"
         _run_forked_probe("t_cleanup_failed", _cleanup_failed_check, limit=2.0, log_path=sub_log)
@@ -4841,7 +4883,7 @@ def _probe_fn_00e_probe_supervisor():
                 st_g_tb["out"] = orig_st_out
                 import shutil as _sh_ne
                 _sh_ne.rmtree(_noexec_td, ignore_errors=True)
-            # R94: _read_private_marker must never follow symlinks, block on FIFOs, or read unbounded bytes; non-regular/oversized markers become FAULT.
+            # R94/R95: _read_private_marker, _read_inner_res, _read_combined_probe_log, and _combine_r47_results must reject FIFOs, symlinks, oversized files/lines, and malformed R47 markers as FAULT (never hang or count as KILLED).
             _mk_td = os.path.join(td, "marker-probe-dir")
             os.makedirs(_mk_td, exist_ok=True)
             try:
@@ -4852,7 +4894,7 @@ def _probe_fn_00e_probe_supervisor():
                 _mk_fifo = os.path.join(_mk_td, "fifo.mark")
                 os.mkfifo(_mk_fifo)
                 _fifo_res = st_mod_tb["_read_private_marker"](_mk_fifo)
-                assert _fifo_res.startswith(b"SELFTEST_FAULT: non-regular"), f"_read_private_marker did not reject FIFO without blocking: {_fifo_res!r}"
+                assert _fifo_res.startswith(b"SELFTEST_FAULT: marker non-regular"), f"_read_private_marker did not reject FIFO without blocking: {_fifo_res!r}"
                 _mk_sym = os.path.join(_mk_td, "sym.mark")
                 os.symlink(_mk_reg, _mk_sym)
                 _sym_res = st_mod_tb["_read_private_marker"](_mk_sym)
@@ -4860,10 +4902,34 @@ def _probe_fn_00e_probe_supervisor():
                 _mk_big = os.path.join(_mk_td, "big.mark")
                 open(_mk_big, "wb").write(b"X" * 9000)
                 _big_res = st_mod_tb["_read_private_marker"](_mk_big, max_bytes=8192)
-                assert _big_res.startswith(b"SELFTEST_FAULT: marker file exceeded cap"), f"_read_private_marker did not cap oversized file: {_big_res!r}"
+                assert _big_res.startswith(b"SELFTEST_FAULT: marker exceeded"), f"_read_private_marker did not cap oversized file: {_big_res!r}"
                 _r47_ok_g = b"PRECHECK GREEN OK " + (b"a" * 40) + b" role=proof\\n"
-                _r47_fifo_eval = st_mod_tb["_combine_r47_results"]("r47_fifo_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), _fifo_res, _r47_ok_g)
-                assert _r47_fifo_eval[3] == "FAULT" and _r47_fifo_eval[1] is False, f"_combine_r47_results did not classify FIFO marker as FAULT: {_r47_fifo_eval!r}"
+                for _bad_r47_m in (_fifo_res, b"CLEAN", b"CLEAN\\nextra", b"CLEAN_CORRUPT", b"LEAKED:", b""):
+                    _r47_bad_eval = st_mod_tb["_combine_r47_results"]("r47_bad_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), _bad_r47_m, _r47_ok_g)
+                    assert _r47_bad_eval[3] == "FAULT" and _r47_bad_eval[1] is False, f"_combine_r47_results did not classify malformed marker {_bad_r47_m!r} as FAULT: {_r47_bad_eval!r}"
+                _r47_leak_eval = st_mod_tb["_combine_r47_results"]("r47_leak_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), b"LEAKED:warning\\n", _r47_ok_g)
+                assert _r47_leak_eval[3] == "FAIL" and _r47_leak_eval[1] is False, f"_combine_r47_results did not classify real non-empty LEAKED as FAIL: {_r47_leak_eval!r}"
+                # _read_inner_res must reject FIFO, symlink, and >cap files immediately as _ProbeFault.
+                _mk_big_res = os.path.join(_mk_td, "big-res.txt")
+                open(_mk_big_res, "wb").write(b"A" * 70000 + b"\\n")
+                for _bad_ir_p in (_mk_fifo, _mk_sym, _mk_big_res):
+                    try:
+                        _read_inner_res(_bad_ir_p)
+                        raise AssertionError(f"_read_inner_res accepted invalid/oversized path: {_bad_ir_p}")
+                    except _ProbeFault:
+                        pass
+                # _read_combined_probe_log must reject FIFO, symlink, oversized total, oversized line, truncated no-LF, and bad UTF-8 as cleanup_failed_detail (FAULT).
+                _pl_nolf = os.path.join(_mk_td, "nolf.jsonl")
+                open(_pl_nolf, "wb").write(b'["START","p1",""]')
+                _pl_badutf8 = os.path.join(_mk_td, "badutf8.jsonl")
+                open(_pl_badutf8, "wb").write(bytes([0xFF, 0xFE]) + b"\\n")
+                _pl_longln = os.path.join(_mk_td, "longln.jsonl")
+                open(_pl_longln, "wb").write(b'["PASS","p1","' + b"A" * 20000 + b'"]\\n')
+                for _pl_p in (_mk_fifo, _mk_sym, _pl_nolf, _pl_badutf8, _pl_longln):
+                    _pd_x, _cc_x, _cfd_x = st_mod_tb["_read_combined_probe_log"](_pl_p, ("p1",))
+                    assert _cc_x is False and _cfd_x is not None, f"_read_combined_probe_log failed to flag {_pl_p}: {(_pd_x, _cc_x, _cfd_x)!r}"
+                _pd_big, _cc_big, _cfd_big = st_mod_tb["_read_combined_probe_log"](_mk_big_res, ("p1",), max_total_bytes=4096)
+                assert _cc_big is False and _cfd_big is not None, f"_read_combined_probe_log failed to enforce max_total_bytes: {(_pd_big, _cc_big, _cfd_big)!r}"
             finally:
                 import shutil as _sh_mk
                 _sh_mk.rmtree(_mk_td, ignore_errors=True)
@@ -5807,7 +5873,8 @@ def _probe_fn_00e_probe_supervisor():
         _run_forked_probe("t_raw_timeout_expired_fault", _raw_timeout_expired_probe, limit=3.0, log_path=sub_log)
         sub_started = set()
         sub_done = {}
-        for ln in open(sub_log, encoding="utf-8"):
+        _sub_raw = _read_inner_res(sub_log, max_bytes=1024 * 1024)
+        for ln in (_sub_raw[:-1].split("\\n") if _sub_raw else []):
             kind, spid, dt = _pjson.loads(ln)
             assert isinstance(kind, str) and isinstance(spid, str) and isinstance(dt, str), f"non-string record in sub_log: {(kind, spid, dt)!r}"
             if kind == "START":
@@ -9674,28 +9741,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             _psf.write(case_probe)
         got_case = run(probe_script, [script, r, repo.linked_wt, green, repo.head_nonstd_symlink, probe_log, os.path.abspath(__file__)],
                        timeout=180, grace_sec=6.0)
-        try:
-            _pfd = os.open(probe_log, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
-        except FileNotFoundError:
-            _pfd = None
-        except OSError as _poe:
-            _pfd = None
-            cleanup_failed_detail = "打开探针日志失败：%s" % (_poe.strerror or _poe)
-        if _pfd is not None:
-            try:
-                if not stat.S_ISREG(os.fstat(_pfd).st_mode):
-                    cleanup_failed_detail = "探针日志不是普通文件"
-                else:
-                    with os.fdopen(_pfd, "r", encoding="utf-8") as _rf:
-                        _pfd = None
-                        probe_done, cleanup_confirmed, cleanup_failed_detail = _parse_combined_probe_log(_rf, probe_ids)
-            except UnicodeDecodeError as _ude:
-                probe_done = {}
-                cleanup_confirmed = False
-                cleanup_failed_detail = "探针日志含非法 UTF-8 字节：%s" % _ude
-            finally:
-                if _pfd is not None:
-                    os.close(_pfd)
+        if (got_case[0] == 0
+                and not getattr(got_case, "timed_out", False)
+                and not getattr(got_case, "capture_fault", None)):
+            probe_done, cleanup_confirmed, cleanup_failed_detail = _read_combined_probe_log(probe_log, probe_ids)
     results.append(_eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_detail))
     for _pid in probe_ids:
         _cname = "探针:" + _pid
