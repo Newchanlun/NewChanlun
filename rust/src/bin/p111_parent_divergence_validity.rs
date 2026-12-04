@@ -23,7 +23,7 @@
 //!   Pan→nearest_confirmed_center_idx 等价复刻 signal.rs:208），不进任何生产真值。
 //!
 //! 用法：
-//! `cargo run --release --features research_probes --bin p111_parent_divergence_validity -- <btc_1m_full.json> [p92_ckpt_dump.txt]`
+//! `cargo run --release --bin p111_parent_divergence_validity -- <btc_1m_full.json> [p92_ckpt_dump.txt]`
 //! 冒烟：`P111_MAX_BARS=250000 ...`
 
 use newchan_rust::theta_v0::classifier::classify;

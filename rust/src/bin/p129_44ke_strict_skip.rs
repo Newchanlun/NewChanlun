@@ -50,7 +50,7 @@
 //!
 //! ## 用法
 //!
-//! `cargo run --release --features research_probes --bin p129_44ke_strict_skip -- <btc_1m_full.json>`
+//! `cargo run --release --bin p129_44ke_strict_skip -- <btc_1m_full.json>`
 
 use newchan_rust::theta_v0::classifier::cand_event::{
     interval_is_sub, intervals_are_disjoint, CandidateEvent, CandidateKey,

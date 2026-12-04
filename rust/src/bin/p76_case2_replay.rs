@@ -1,7 +1,7 @@
 //! task #76：#56 例2在 D1 投影 + D2 自动配对后的只读 C2 重放探针。
 //!
 //! 用法：
-//! `cargo run --release --features research_probes --bin p76_case2_replay -- <btc_1m_full.json> <as_of>`
+//! `cargo run --release --bin p76_case2_replay -- <btc_1m_full.json> <as_of>`
 
 use newchan_rust::theta_v0::classifier::classify;
 use newchan_rust::theta_v0::classifier::decompose;

@@ -37,7 +37,7 @@
 //!   进终态账本）——差值即 flap 上限，如实上报。
 //!
 //! 用法：
-//! `cargo run --release --features research_probes --bin p116_turnpoint_anchor_existence -- <btc_1m_full.json>`
+//! `cargo run --release --bin p116_turnpoint_anchor_existence -- <btc_1m_full.json>`
 //! env：`P116_DUMP`（dump 路径）、`P116_MAX_BARS`（截断重放长度）、`P116_CKPT`（每 K bar
 //! 检查点全量证书快照，同 p92 的 P92_CKPT 语义）。
 

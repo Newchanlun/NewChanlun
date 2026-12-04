@@ -333,7 +333,7 @@ python3 .chanlun/review-results/scripts/fetch_issue940.py
 python3 .chanlun/review-results/scripts/prep_issue940.py
 
 # 2. 跑探针（10 标的 × 2 档 × (A/B/C + 3 噪声臂)，秒级）
-cd rust && cargo build --release --features research_probes --bin p944_bsp_layer_mismatch
+cd rust && cargo build --release --bin p944_bsp_layer_mismatch
 ./target/release/p944_bsp_layer_mismatch \
     ../.chanlun/review-results/data/issue940_inputs.json \
     ../.chanlun/review-results/issue944-bsp-metrics-20260808.json

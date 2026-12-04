@@ -29,7 +29,7 @@
 //! S3 未破 ZG/ZD → S4 A 段不可配 → S5 BSP 取段面积 C≥A → S6 全通（复现缝隙，须为 0）。
 //!
 //! 用法：
-//! `cargo run --release --features backtest_bin,research_probes --bin p112_trend_predicate_caseaudit -- \
+//! `cargo run --release --features backtest_bin --bin p112_trend_predicate_caseaudit -- \
 //!    <btc_1m_full.json>`
 //! 冒烟：`P112_MAX_BARS=250000 ...`（硬锚仅全量有效）。
 

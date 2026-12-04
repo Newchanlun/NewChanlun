@@ -1,7 +1,7 @@
 //! task #102 归因探针：B 口径 Long 侧多级（top≥2, exec=1）nest 证书 0 张。
 //!
 //! 用法：
-//! `cargo run --release --features research_probes --bin p102_b_long_zero_probe -- <btc_1m_full.json>`
+//! `cargo run --release --bin p102_b_long_zero_probe -- <btc_1m_full.json>`
 //!
 //! 只读复核，不改任何生产源码。从原始 bar 重建终态候选事件集（与 p92 终态同管线），
 //! 然后独立回答三件事：

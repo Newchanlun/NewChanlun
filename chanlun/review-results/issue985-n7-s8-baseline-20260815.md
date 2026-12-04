@@ -107,7 +107,7 @@ P985_S8_NON_CLOSED_REJECTED checked=48 rejected_no_consumption=48 unexpected=0
 cd /tmp/wt-n7-s8/rust
 cargo check --features backtest_bin            # 验收 1
 cargo fmt --check                              # Standards 1
-cargo run --features research_probes --bin p985_s8_consume_baseline -- \
+cargo run --bin p985_s8_consume_baseline -- \
   /Users/silencehan/Projects/NewChanlun/analysis/data_cache/btc_1m_full.json 300000 5000
-# release 亦可：cargo run --release --features backtest_bin,research_probes --bin p985_s8_consume_baseline -- <json> 300000 5000
+# release 亦可：cargo run --release --features backtest_bin --bin p985_s8_consume_baseline -- <json> 300000 5000
 ```

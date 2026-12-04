@@ -11,7 +11,7 @@
 //! A = 生产 V2（`project_extended_windows`，InvalidSeed fail-closed）；
 //! B = V3（`project_extended_windows_carried_only`，携带核收复 + `CarriedOnly` 打标）。
 //! 只读消费；不改塔、不生成信号、不执行裁决。
-//! 用法：`cargo run --release --features research_probes --bin p95_carriedonly_ab -- <btc_1m_full.json>`
+//! 用法：`cargo run --release --bin p95_carriedonly_ab -- <btc_1m_full.json>`
 
 use newchan_rust::theta_v0::classifier::classify;
 use newchan_rust::theta_v0::classifier::decompose;

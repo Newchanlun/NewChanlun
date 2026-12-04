@@ -45,7 +45,7 @@
 //!
 //! env：`P409_MAX_BARS`（截断重放）、`P409_VERIFY=1`（稀疏对拍）、`P409_DUMP=<path>`
 //! （逐 entry JSONL）、`P409_PROGRESS`（进度行间隔 bar 数，默认 50000）。
-//! 用法：`cargo run --release --features research_probes --bin p409_pan_live_probe -- <bars.json>`
+//! 用法：`cargo run --release --bin p409_pan_live_probe -- <bars.json>`
 
 use newchan_rust::theta_v0::classifier::divergence::segments_diverge_or;
 use newchan_rust::theta_v0::classifier::level_view::{

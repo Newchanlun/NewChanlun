@@ -95,7 +95,7 @@
 //! ```
 //!
 //! 用法（p116 重放完结后由他人执行；冒烟 `P119_MAX_BARS=250000 ...`）：
-//! `cargo run --release --features research_probes --bin p119_l5_decompose -- /Users/silencehan/Projects/NewChanlun/analysis/data_cache/btc_1m_full.json`
+//! `cargo run --release --bin p119_l5_decompose -- /Users/silencehan/Projects/NewChanlun/analysis/data_cache/btc_1m_full.json`
 
 use newchan_rust::theta_v0::classifier;
 use newchan_rust::theta_v0::classifier::decompose::{self, MoveBlock, MoveStatus};

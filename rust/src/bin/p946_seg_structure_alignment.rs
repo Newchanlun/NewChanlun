@@ -3,7 +3,7 @@
 //!
 //! 用法：
 //! ```text
-//! cargo run --release --features backtest_bin,research_probes --bin p946_seg_structure_alignment -- \
+//! cargo run --release --features backtest_bin --bin p946_seg_structure_alignment -- \
 //!     ../.chanlun/review-results/data/issue946_inputs.json \
 //!     ../.chanlun/review-results/issue946-seg-structure-metrics-20260817.json
 //! ```

@@ -20,7 +20,7 @@
 //! 与两端 `first_provable_at` 值，供编排者钉因。
 //!
 //! 分桶：窗口 × 级别对（`child_level → parent_level`）× 方向（`CandidateKey.side`）。
-//! 用法：`cargo run --release --features research_probes --bin p126_d3_descending_clock -- <btc_1m_full.json> [w1,w2,...]`
+//! 用法：`cargo run --release --bin p126_d3_descending_clock -- <btc_1m_full.json> [w1,w2,...]`
 //! （窗口默认 `20000,100000,300000`，#641 电池窗口口径同款）。
 
 use newchan_rust::theta_v0::classifier::cand_event::{

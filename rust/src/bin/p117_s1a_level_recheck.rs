@@ -58,7 +58,7 @@
 //! ```
 //!
 //! 用法（p116 重放完成后）：
-//! `cargo run --release --features research_probes --bin p117_s1a_level_recheck -- <btc_1m_full.json>`
+//! `cargo run --release --bin p117_s1a_level_recheck -- <btc_1m_full.json>`
 //! env：`P117_MAX_BARS`（截断重放长度；硬锚 37 案配对仅全量有效）。
 //!
 //! 输出（stdout）：逐案一行（任务书格式）

@@ -2,7 +2,7 @@
 //!
 //! 用法：
 //! ```text
-//! cargo run --release --features research_probes --bin p940_struct_input_abc -- \
+//! cargo run --release --bin p940_struct_input_abc -- \
 //!     ../.chanlun/review-results/data/issue940_inputs.json \
 //!     ../.chanlun/review-results/issue940-metrics-20260807.json
 //! ```

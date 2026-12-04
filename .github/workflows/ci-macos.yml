@@ -100,11 +100,11 @@ jobs:
       #   sqlite_memory_used、finance_tests 的 macOS 分支等）此前未经告警门。与 ci.yml「s_session feature」
       #   档同一条命令（另加 --locked，与本作业其余步一致），在 macOS 上再过一遍。RUSTFLAGS 与测试步不同，
       #   产物不复用、多一轮 check 编译。本作业不跑 PR，故这是合入 main 后（或手动触发）的门。
-      - name: cargo check — s_session + research_probes feature，-D warnings（macOS 专属路径告警门，#1635）
+      - name: cargo check — s_session feature，-D warnings（macOS 专属路径告警门，#1635）
         if: matrix.group == 'financial'
         env:
           RUSTFLAGS: "-D warnings"
-        run: cargo check --locked --all-targets --features s_session,research_probes
+        run: cargo check --locked --all-targets --features s_session
 
       - name: cargo test — v3::financial_session（macOS 保留量读数与 peer uid，#1394 根裁定 A）
         if: ${{ !cancelled() && matrix.group == 'financial' }}

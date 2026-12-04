@@ -288,7 +288,7 @@ python3 .chanlun/review-results/scripts/fetch_issue940.py
 python3 .chanlun/review-results/scripts/prep_issue940.py
 
 # 3. 跑探针（两个笔档位 × 10 标的 × 3 臂 + 两组对照，秒级）
-cd rust && cargo build --release --features research_probes --bin p940_struct_input_abc
+cd rust && cargo build --release --bin p940_struct_input_abc
 ./target/release/p940_struct_input_abc \
     ../.chanlun/review-results/data/issue940_inputs.json \
     ../.chanlun/review-results/issue940-metrics-20260807.json

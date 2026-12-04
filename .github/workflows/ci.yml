@@ -288,7 +288,7 @@ jobs:
         if: needs.changes.outputs.formal_math_only != 'true'
         run: |
           export UV_CACHE_DIR="$HOME/.cache/uv"
-          if ! ls "$HOME/.cache/newchan-rust-wheel"/newchan_rust-*.whl >/dev/null 2>&1; then
+          if [ "${{ steps.newchan-rust-wheel-cache.outputs.cache-hit }}" != "true" ] || ! ls "$HOME/.cache/newchan-rust-wheel"/newchan_rust-*.whl >/dev/null 2>&1; then
             rm -rf "$HOME/.cache/newchan-rust-wheel"
             mkdir -p "$HOME/.cache/newchan-rust-wheel"
             if [ -d "$HOME/.cache/newchan-rust-target" ]; then
@@ -430,12 +430,7 @@ jobs:
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
 
-      - name: cargo check — research_probes feature（#1875：校验独立开启研究探针门控无告警）
-        env:
-          RUSTFLAGS: "-D warnings"
-        run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features research_probes
-
-      - name: cargo check — backtest_bin,research_probes feature（#438/#1875：闭合 required-features 及双特性探针盲区）
+      - name: cargo check — backtest_bin feature（#438：闭合 required-features 盲区）
         env:
           RUSTFLAGS: "-D warnings"
         run: |
@@ -443,7 +438,7 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
-          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features backtest_bin,research_probes
+          cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features backtest_bin
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
@@ -531,18 +526,11 @@ jobs:
       - *rust-checkout
 
       - uses: ./.github/actions/rust-job-setup
-        id: setup
 
       # #1563：--no-fail-fast——lib 目标的既有红（m3_partition_synthetic_holds，归 #1487/#1493）
       # 不再让其后的 bin / tests 目标被跳过；本步仍按任一失败判红，不掩盖。
       - name: cargo test — default targets
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --all-targets --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
-
-      # #1875：research_probes 门控的 38 个历史探针中，仅这 5 个 bin 含直接 #[test] 或经 #[path] 引入测试模块；
-      #   与默认测试同属 #1563 --no-fail-fast 语义：只要环境 setup 成功且作业未取消，即便上步默认测试失败也照常执行。
-      - name: cargo test — research_probes tested probe bins (#1875)
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --features research_probes --bin issue550_event_battery --bin p124_shard_replay --bin p940_struct_input_abc --bin p944_bsp_layer_mismatch --bin p946_seg_structure_alignment --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
 
   # #1370：s_session 的 required-features 不在 default/backtest_bin 中启用。
   # 运行正式 S bin 的回归测试，不能只编译或以默认目标的通过代替。

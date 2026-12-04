@@ -32,7 +32,7 @@
 //! - 冒烟口径：P125_MAX_BARS 截断时计数与全量（1213/877 对账数）不等属预期，P125_XCHECK
 //!   行如实标注。
 //!
-//! 用法：`cargo run --release --features research_probes --bin p125_endorsement_audit -- <btc_1m_full.json> <p125_877_cases.tsv>`
+//! 用法：`cargo run --release --bin p125_endorsement_audit -- <btc_1m_full.json> <p125_877_cases.tsv>`
 //!   env：`P125_MAX_BARS`（截断重放长度；全量对账 1213 仅在不截断时有效）。
 //!   877 坐标文件生成：`python3 /tmp/p125_extract_877.py`（复刻 /tmp/p114_ceiling.py 解析，
 //!   从 /tmp/p109_full2.txt 提取 terminal@1 全 pan 池 877 链 1166 基例条目）。

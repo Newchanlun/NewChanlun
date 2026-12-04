@@ -319,14 +319,6 @@ def created(run) -> datetime.datetime:
 
 
 def _verify_candidate(api, repo: str, run: dict, ours_github: str, base: str, skip: re.Pattern) -> bool:
-    if _concurrent_ok(api):
-        pool = _DaemonPool(max_workers=2)
-        try:
-            f_tree = pool.submit(tree_entries, api, repo, run["head_sha"], skip)
-            f_cmp = pool.submit(base_side_touches_github, api, repo, run["head_sha"], base, skip)
-            return github_part(_await_future(api, f_tree)) == ours_github and not _await_future(api, f_cmp)
-        finally:
-            pool.cancel()
     return (github_part(tree_entries(api, repo, run["head_sha"], skip)) == ours_github
             and not base_side_touches_github(api, repo, run["head_sha"], base, skip))
 

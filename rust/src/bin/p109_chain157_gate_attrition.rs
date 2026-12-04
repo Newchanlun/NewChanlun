@@ -13,7 +13,7 @@
 //! 终端快照证书集须与 /tmp/p92_ckpt_dump.txt 的 66 行 CERT 双向 diff=0。
 //!
 //! 用法：
-//! `cargo run --release --features research_probes --bin p109_chain157_gate_attrition -- <btc_1m_full.json> [p92_ckpt_dump.txt]`
+//! `cargo run --release --bin p109_chain157_gate_attrition -- <btc_1m_full.json> [p92_ckpt_dump.txt]`
 //! 冒烟：`P109_MAX_BARS=250000 ...`
 
 use newchan_rust::theta_v0::classifier::classify;

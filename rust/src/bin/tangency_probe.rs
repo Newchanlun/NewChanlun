@@ -7,7 +7,7 @@
 //!   (c) `TANGENT_WINDOW` 窗口桥：前 2000 笔覆盖的 bar 前缀长度（§5 下游对拍的
 //!       P116_MAX_BARS 截断口径，编排者 2026-07-25 收窄裁定）。
 //!
-//! 用法：`cargo run --release --features research_probes --bin tangency_probe -- <oklo_json_path> <segments_out.jsonl>`
+//! 用法：`cargo run --release --bin tangency_probe -- <oklo_json_path> <segments_out.jsonl>`
 //! 改前/改后各跑一遍（改前 = 旧口径副本 /tmp/rust-tangency-before），diff 两份 JSONL。
 //!
 //! ── 数据加载口径（自含，逐字抄 p123_fast_replay.rs:1543-1619 `load_bars`/`BarsJson`/
