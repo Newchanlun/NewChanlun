@@ -541,14 +541,48 @@ class StatusPublisher:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
                 result = found
             else:
-                if state == "success" and ("auto_merge" not in pr or pr["auto_merge"] is not None):
-                    raise EffectPending(
-                        "PR 已挂载 GitHub 原生 auto-merge 或状态无法确认，保留本地 PASS 结论、暂不发布 success；"
-                        "请先关闭原生 auto-merge 后用同一 attempt 恢复发布"
-                    )
-                result = journal.converge(effect, probe,
+                def verify_no_native_auto_merge() -> None:
+                    try:
+                        repo = self.gateway.repo_info()
+                    except Exception as error:
+                        raise EffectPending(
+                            f"发布 success 前读取仓库 allow_auto_merge 失败：{type(error).__name__}: {error}"
+                        ) from None
+                    if not isinstance(repo, dict) or repo.get("allow_auto_merge") is not False:
+                        raise EffectPending(
+                            "仓库设置 allow_auto_merge 未明确关闭，保留本地 PASS 结论、暂不发布 success；"
+                            "请关闭仓库 allow_auto_merge 后用同一 attempt 恢复发布"
+                        )
+                    try:
+                        open_prs = self.gateway.open_pulls()
+                    except Exception as error:
+                        raise EffectPending(
+                            f"发布 success 前读取同 SHA 开放 PR 失败：{type(error).__name__}: {error}"
+                        ) from None
+                    if not isinstance(open_prs, list) or not all(isinstance(item, dict) for item in open_prs):
+                        raise EffectPending("发布 success 前开放 PR 列表格式无效，暂不发布 success")
+                    same_head = [pr]
+                    for item in open_prs:
+                        head_info = item.get("head")
+                        if not isinstance(head_info, dict) or not isinstance(head_info.get("sha"), str):
+                            raise EffectPending("发布 success 前开放 PR 缺少有效 head.sha，暂不发布 success")
+                        if head_info["sha"] == target.head_sha:
+                            same_head.append(item)
+                    for item in same_head:
+                        if "auto_merge" not in item or item["auto_merge"] is not None:
+                            raise EffectPending(
+                                f"PR #{item.get('number')}（同 head {target.head_sha[:12]}）已挂载 GitHub 原生 auto-merge 或状态无法确认，"
+                                "保留本地 PASS 结论、暂不发布 success；请关闭原生 auto-merge 后用同一 attempt 恢复发布"
+                            )
+
+                result = journal.converge(
+                    effect,
+                    probe,
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
-                    idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})
+                    idempotent=False,
+                    what={"target": asdict(target), "context": CONTEXT, "state": state},
+                    prepare=verify_no_native_auto_merge if state == "success" else None,
+                )
             self.check_current()
             return result
 
@@ -656,6 +690,62 @@ class ExternalReview:
         """与 StatusPublisher.publish 共用同一按 (repository_id, head_sha) 划分的非阻塞状态锁。"""
         with head_status(self.state_root / "status-locks", repository_id, head_sha) as ownership:
             yield ownership
+
+    def _in_flight_dir(self, *, create: bool) -> Path | None:
+        folder = self.state_root / "in-flight"
+        if create:
+            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        elif not os.path.lexists(folder):
+            return None
+        if folder.is_symlink() or folder.resolve() != folder.absolute():
+            raise IdentityError("在途审查目录不能经过符号链接")
+        info = folder.stat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise IdentityError("在途审查目录必须归当前用户且权限为 0700")
+        return folder
+
+    @contextmanager
+    def _in_flight_intent(self, number: int) -> Iterator[None]:
+        """在空间准入与 target.json 落盘之前对单 PR 锁文件持有共享 flock（多个并发 attempt 可同时持有，
+        进程崩溃或 SIGKILL 由内核自动释放，无建文件与删文件竞态），供 review_sweep 在不依赖 ps 文本解析的
+        前提下可靠识别尚未登记的重审或迁移。"""
+        folder = self._in_flight_dir(create=True)
+        assert folder is not None
+        path = folder / f"p{number}.lock"
+        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise IdentityError("在途审查锁文件必须是当前用户私有的普通文件")
+            fcntl.flock(fd, fcntl.LOCK_SH)
+            yield
+        finally:
+            os.close(fd)
+
+    def has_in_flight_review(self, number: int) -> bool:
+        """非阻塞试探单 PR 在途审查共享锁：只要任一进程持有 LOCK_SH，LOCK_EX|LOCK_NB 返回 BlockingIOError（在途）。"""
+        folder = self._in_flight_dir(create=False)
+        if folder is None:
+            return False
+        path = folder / f"p{number}.lock"
+        if not os.path.lexists(path):
+            return False
+        if path.is_symlink():
+            raise IdentityError("在途审查锁文件不能是符号链接")
+        try:
+            fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            return False
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise IdentityError("在途审查锁文件必须是当前用户私有的普通文件")
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        finally:
+            os.close(fd)
+        return False
 
     def head_status_owner(self, repository_id: int, head_sha: str) -> dict | None:
         """只读查看该 (repository_id, head_sha) 当前持久化的状态归属（publisher.json）；不创建目录。"""
@@ -1163,6 +1253,10 @@ class ExternalReview:
         return outcomes
 
     def review_pr(self, number: int, attempt: int = 1) -> dict:
+        with self._in_flight_intent(number):
+            return self._review_pr_in_flight(number, attempt)
+
+    def _review_pr_in_flight(self, number: int, attempt: int = 1) -> dict:
         target = self.target(number, attempt)
         assert self.gateway is not None
         folder = self.state_root / "runs" / target.key
@@ -1272,6 +1366,10 @@ class ExternalReview:
         """显式受管迁移：新部署的 controller 补发旧 controller 下双审完整却未发布终态的 STALE run。
         发布者身份取正在执行的代码（干净、已通过部署准入），与原审查 controller 分开记录，不冒充旧 controller；
         重验全部回执、当前 PR 与取代关系后补发，不重跑模型。迁移出的结论不作为沿用来源。"""
+        with self._in_flight_intent(number):
+            return self._migrate_stale_in_flight(number, attempt)
+
+    def _migrate_stale_in_flight(self, number: int, attempt: int) -> dict:
         assert self.gateway is not None
         current = load_target(self.gateway, number)
         matches = [p for p in (self.state_root / "runs").glob(

@@ -192,7 +192,8 @@ class FakeGitHub:
                 {"id": ident.repository_id, "full_name": self.repo}]})
         prefix = f"/repos/{self.repo}"
         if path == prefix:
-            return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo})
+            return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo,
+                                             "allow_auto_merge": getattr(self, "allow_auto_merge", False)})
         rel = path.removeprefix(prefix)
         for pattern, handler in self._routes():
             match = re.fullmatch(pattern, f"{method} {rel}")
@@ -324,8 +325,13 @@ class FakeGitHub:
         return httpx.Response(201, json={"ref": ref, "object": {"sha": sha, "type": "commit"}})
 
     def _list_pulls(self, request, body):
+        state = request.url.params.get("state", "open")
+        if "head" not in request.url.params:
+            assert state in ("open", "all")
+            return self._paged(request, [self._pr_json(p) for p in self.pulls.values()
+                                         if state == "all" or p["state"] == state])
         owner, _, branch = request.url.params["head"].partition(":")
-        assert owner == self.repo.split("/")[0] and request.url.params["state"] == "all"
+        assert owner == self.repo.split("/")[0] and state == "all"
         return self._paged(request, [self._pr_json(p) for p in self.pulls.values() if p["branch"] == branch])
 
     def _create_pull(self, request, body):

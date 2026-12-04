@@ -46,8 +46,9 @@ class FakeGitHub:
         if "pr" in self.fail.get(number, ()):
             raise RuntimeError("HTTP 502")
         p = self._pr(number)
-        state = {"head": p["head"]["sha"], "base": p["base"]["sha"], "changed_files": 1,
-                 "mergeable_state": "clean", "auto_merge": False}
+        state = {"head": p["head"]["sha"], "base": p["base"]["sha"],
+                 "base_ref": p["base"]["ref"], "base_repo": module.REPO,
+                 "changed_files": 1, "mergeable_state": "clean", "auto_merge": False}
         state.update(self.states.get(number, {}))
         return state
 
@@ -2489,3 +2490,74 @@ def test_manual_loop_logs_actions_taken_before_a_timeout(lane, monkeypatch, caps
     assert module.main(["--private-key", "/k"]) == 0
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [a["action"] for a in lines] == ["merged", "round-skipped"]
+
+
+@pytest.mark.parametrize("when", ["first", "recheck"])
+@pytest.mark.parametrize("override", [{"base_ref": "release"}, {"base_repo": "other/NewChanlun"}])
+def test_target_moved_blocks_merge_and_withdraws_auto_merge(lane, when, override):
+    """PR 实时目标分支不再是 main 或目标仓库变更时，报 target-moved、不派审、不合入，并撤掉原生 auto-merge。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    green(github, head)
+    if when == "first":
+        github.states[1810] = {"auto_merge": True, **override}
+    else:
+        github.states[1810] = {"auto_merge": True}
+        original, reads = github.pr, []
+
+        def pr(number):
+            reads.append(number)
+            state = original(number)
+            if len(reads) > 1:
+                state.update(override)
+            return state
+
+        github.pr = pr
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    moved = [a for a in actions if a.get("pr") == 1810 and a["action"] == "target-moved"]
+    assert moved and moved[-1]["auto_merge_withdrawn"] is True
+    assert host.spawned == []
+    assert github.calls == [("disable", 1810)]
+
+
+def test_review_pr_number_handles_unquoted_ps_single_quotes_and_migrate_stale():
+    """ps 扁平输出不含 shell 引号转义；含字面单引号的路径不能吞掉后续 --pr，且 migrate-stale 也算在途审查。"""
+    rows = [
+        (101, 1, "S", "/tmp/o'reilly/python3 -m pilot1742.external_review review-pr --private-key /tmp/a'b/k.pem --pr +1810"),
+        (102, 1, "S", "/usr/bin/python3 -m pilot1742.external_review migrate-stale --pr 1811 --private-key /tmp/k.pem"),
+    ]
+    assert reviewing(rows) == {1810, 1811}
+    assert module.reviewer_processes(rows) == 2
+
+
+def test_in_flight_kernel_lock_blocks_decide_and_merge_without_ps_match(lane):
+    """即使进程表未匹配到命令行（例如刚进 review_pr 正在 admit_space，或路径特殊），受管在途 flock 锁仍须
+    同时挡住 decide 重复派发与合入（含撤销原生 auto-merge）；退出后下一轮正常合入。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    green(github, head)
+    github.states[1810] = {"auto_merge": True}
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    assert host.rows == []
+
+    with lane._in_flight_intent(1810):
+        actions = sweep.tick()
+        assert host.spawned == []
+        assert ("merge", 1810, head) not in github.calls
+        assert github.calls == [("disable", 1810)]
+        assert any(a.get("pr") == 1810 and a["action"] == "waiting" and a["auto_merge_withdrawn"] is True for a in actions)
+
+        # 未挂 auto_merge 时 decide 应返回 running，且 Phase 1/2 仍挡住合入。
+        github.calls.clear()
+        github.states[1810] = {"auto_merge": False}
+        actions2 = sweep.tick()
+        assert acts(actions2) == ["running", "waiting"]
+        assert github.calls == []
+
+    # 退出在途锁后正常合入。
+    actions3 = sweep.tick()
+    assert acts(actions3) == ["done", "merged"]
+    assert github.calls == [("merge", 1810, head)]

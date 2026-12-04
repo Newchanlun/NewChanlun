@@ -325,3 +325,18 @@ def test_jwt_claims_are_taken_after_blocking_key_read(identity, monkeypatch):
         with pytest.raises(Signed):
             client._ensure_token()
     assert signed == [{"iat": 1_003_540, "exp": 1_004_140, "iss": str(identity.app_id)}]
+
+
+def test_api_allows_exact_repo_get_and_rejects_repo_root_writes_or_sibling_repo(identity):
+    fixture = GitHubFixture(identity)
+    with GitHubAppClient(identity, transport=httpx.MockTransport(fixture)) as client:
+        client.verify()
+        response = client.api("GET", f"/repos/{identity.repository}")
+        assert response.status == 200 and response.data["id"] == identity.repository_id
+        for method, path in (
+            ("PATCH", f"/repos/{identity.repository}"),
+            ("DELETE", f"/repos/{identity.repository}"),
+            ("GET", f"/repos/{identity.repository}-sibling/issues"),
+        ):
+            with pytest.raises(IdentityError, match="只访问已核验的仓库"):
+                client.api(method, path)

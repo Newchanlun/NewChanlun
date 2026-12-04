@@ -75,7 +75,6 @@ import json
 import math
 import os
 import re
-import shlex
 import subprocess
 import sys
 import time
@@ -240,7 +239,10 @@ class GhCli:
 
     def pr(self, number: int) -> dict[str, Any]:
         data = json.loads(self._gh("api", f"repos/{self.repository}/pulls/{number}"))
-        return {"head": data["head"]["sha"], "base": data["base"]["sha"], "changed_files": data["changed_files"],
+        return {"head": data["head"]["sha"], "base": data["base"]["sha"],
+                "base_ref": data["base"]["ref"],
+                "base_repo": (data["base"].get("repo") or {}).get("full_name"),
+                "changed_files": data["changed_files"],
                 "mergeable_state": data["mergeable_state"], "auto_merge": data["auto_merge"] is not None}
 
     def _bot(self, app_id: int) -> str | None:
@@ -335,24 +337,23 @@ def _make_review_pr_parser(subcommand: str) -> argparse.ArgumentParser:
 
 _REVIEW_CLI_PARSERS = {
     "review-pr": _make_review_pr_parser("review-pr"),
+    "migrate-stale": _make_review_pr_parser("migrate-stale"),
     "run-review": _make_review_pr_parser("run-review"),
 }
 
 
 def _review_pr_number(command: str) -> int | None:
-    """识别活着的 run-review / review-pr 命令行并返回目标 PR 号；复用与审查 CLI 相同的 argparse 语义
-    （支持任意选项顺序、--pr=<号>、正号整数、重复参数取末值及 -mpilot1742.* 写法）。"""
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        tokens = command.split()
+    """识别活着的 run-review / review-pr / migrate-stale 命令行并返回目标 PR 号；ps 输出不含 shell 引号转义，
+    按空白切词后复用与审查 CLI 相同的 argparse 语义（支持任意选项顺序、--pr=<号>、正号整数、重复参数取末值及 -mpilot1742.*）。"""
+    tokens = command.split()
     sub: tuple[str, int] | None = None
     for idx, tok in enumerate(tokens):
         if tok in ("pilot1742.review_sweep", "-mpilot1742.review_sweep") and idx + 1 < len(tokens) and tokens[idx + 1] == "run-review":
             sub = ("run-review", idx + 2)
             break
-        if tok in ("pilot1742.external_review", "-mpilot1742.external_review") and idx + 1 < len(tokens) and tokens[idx + 1] == "review-pr":
-            sub = ("review-pr", idx + 2)
+        if (tok in ("pilot1742.external_review", "-mpilot1742.external_review")
+                and idx + 1 < len(tokens) and tokens[idx + 1] in ("review-pr", "migrate-stale")):
+            sub = (tokens[idx + 1], idx + 2)
             break
     if sub is None:
         return None
@@ -505,7 +506,7 @@ class Sweep:
 
     def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
-        if number in busy:
+        if number in busy or self.lane.has_in_flight_review(number):
             return "running", None
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
         latest = latest_registered(runs)
@@ -609,6 +610,13 @@ class Sweep:
                     except Exception:  # 状态读不到：不派审，合入阶段按失败关闭处理（撤原生 auto-merge）
                         unreadable.add(pr["number"])
                         raise
+                    if states[pr["number"]].get("base_ref") != "main" or states[pr["number"]].get("base_repo") != REPO:
+                        action = "target-moved"
+                        actions.append({**entry, "action": action,
+                                        "base_ref": states[pr["number"]].get("base_ref"),
+                                        "base_repo": states[pr["number"]].get("base_repo")})
+                        review_actions[pr["number"]] = action
+                        continue
                     behind = (states[pr["number"]]["mergeable_state"] == "behind") if self.auto_merge else False
                     # 无论是否开启 --auto-merge，确认仓库层未开 allow_auto_merge 且本 PR 未挂原生 auto-merge 后，
                     # 才允许派审或续发状态：否则沿用 PASS 或续发子进程可能补齐最后一项必需检查，触发 GitHub 绕过 DevSkim 或人工确认自行合入。
@@ -733,11 +741,14 @@ class Sweep:
         """只读、不写：返回（动作，是否占队首，要做的写：merge / update / disable / None）。
         只有 head_free（前面没有 PR 占队首）且本 PR 仍可能合入时才可能追平。"""
         number, head = pr["number"], pr["head"]["sha"]
+        if state.get("base_ref") != "main" or state.get("base_repo") != REPO:
+            return ({"action": "target-moved", "base_ref": state.get("base_ref"), "base_repo": state.get("base_repo")},
+                    False, "disable" if state["auto_merge"] else None)
         if state["head"] != head:  # 列表上的 head 与实时状态不符：新 head 没分类过，挂着的原生 auto-merge 撤掉
             return ({"action": "head-moved", "listed": head, "now": state["head"]}, False,
                     "disable" if state["auto_merge"] else None)
         files = self.complete_files(number, state)  # 证据不足抛出，由 merge_actions 失败关闭
-        # 文件清单接口不按 SHA 取：读完后再读一次 PR，head 仍是读之前那个才算这份清单属于它（分类绑定到这个 SHA）。
+        # 文件清单接口不按 SHA 取：读完后再读一次 PR，head 与目标分支/仓库未变才算这份清单属于它。
         try:
             again = self.github.pr(number)
         except SourceUnreadable:
@@ -748,6 +759,9 @@ class Sweep:
         if armed:
             # 将第二次读取观测到的原生 auto-merge 同步回 states，确保后续读取超时进入 fail_closed 时同样撤销。
             state["auto_merge"] = True
+        if again.get("base_ref") != "main" or again.get("base_repo") != REPO:
+            return ({"action": "target-moved", "base_ref": again.get("base_ref"), "base_repo": again.get("base_repo")},
+                    False, "disable" if armed else None)
         if again["head"] != head:
             return ({"action": "head-moved", "classified": head, "now": again["head"]}, False,
                     "disable" if armed else None)
@@ -920,16 +934,18 @@ class Sweep:
             write: str | None
             expected: tuple[str, int] | None = None
             try:
+                in_flight_now = number in in_flight or self.lane.has_in_flight_review(number)
                 result, claimed, write = self._plan_one(pr, states[number], gate_ok, head_free and evidence_ok and gate_ok,
-                                                        number in reviewing_now, review_actions.get(number), bindings,
-                                                        in_flight_review=number in in_flight)
+                                                        number in reviewing_now or in_flight_now,
+                                                        review_actions.get(number), bindings,
+                                                        in_flight_review=in_flight_now)
                 if write == "merge":
                     expected = self._merge_bindings.get(number)
                     if expected is None:
                         raise EvidenceInsufficient("合入前缺少本地审查 run_id 或仓库 ID")
                 if (write != "disable"
                         and states[number].get("auto_merge") is False
-                        and result["action"] not in ("head-moved", "needs-human-confirm", "needs-reconcile")
+                        and result["action"] not in ("head-moved", "target-moved", "needs-human-confirm", "needs-reconcile")
                         and result.get("review_ready", True)):
                     clean.add(number)
             except SourceUnreadable:
@@ -986,9 +1002,9 @@ class Sweep:
                                 if result.get("auto_merge_withdrawn"):
                                     withdrawn.add(number)
                         else:
-                            # 在非阻塞 PR 锁 + (repo, head) 状态锁内只读核对本机进程表、本地登记历史与持久化 head 归属
+                            # 在非阻塞 PR 锁 + (repo, head) 状态锁内只读核对受管在途锁、本机进程表、本地登记历史与持久化 head 归属
                             # （零网络读，不破坏“读超时在首次写之前”与单次检查语义），双锁持续持有到 merge 返回。
-                            live_reviewing = number in reviewing(self.rows())
+                            live_reviewing = number in reviewing(self.rows()) or self.lane.has_in_flight_review(number)
                             owner = ownership.owner()
                             latest = latest_registered(
                                 [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
