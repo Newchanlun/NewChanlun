@@ -22,6 +22,7 @@ const cases = [
   { name: "拒绝模型漂移", output: valid, actual: "claude-opus-5-5" },
   { name: "历史四键协议", output: legacy, protocol: "legacy", success: true },
   { name: "Opus 保留 schema", output: valid, model: "claude-opus-5-5", success: true },
+  { name: "历史角色模型 gpt-6-astra 兼容", output: valid, model: "gpt-6-astra", success: true },
 ];
 
 let seedRepo: { root: string; repo: string; head: string } | undefined;
@@ -118,5 +119,78 @@ for (const sample of cases) test(sample.name, async () => {
     assert.deepEqual(receipt.files, []);
     assert.equal(readFileSync(join(root, "closed"), "utf8"), "yes");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test("Boat 工蜂边界拒绝仅限正式独审的模型 gemini-4-neon-xhigh（建容器前失败）", async () => {
+  const seed = getSeedRepo();
+  const dir = mkdtempSync(join(tmpdir(), "boat-neon-reject-"));
+  try {
+    const root = join(dir, "package"), repo = join(root, "repo"), claim = join(root, "claim");
+    mkdirSync(root, { recursive: true }); mkdirSync(claim); mkdirSync(join(dir, "private"));
+    cpSync(seed.repo, repo, { recursive: true });
+    const head = seed.head;
+    writeFileSync(join(dir, "private/model-key"), "fixture-only");
+    writeFileSync(join(root, "request.json"), JSON.stringify({
+      root, model: "gemini-4-neon-xhigh", mode: "review", ticket: 1911, image: "sha256:" + "a".repeat(64),
+      endpoint: "https://fixture.invalid/v1", identity: { run_id: "t1911-1", target_head: head },
+      package_id: "fixture", allowed_prefixes: ["demo/"], prompt: "完成离线任务",
+      output_protocol: DEEPAGENTS_OUTPUT_PROTOCOL,
+    }));
+    const docker = `export const docker = () => ({create: async () => { throw new Error("should not create container"); }});`;
+    const modules = {
+      "@ai-hero/sandcastle/sandboxes/docker": docker,
+      "./docker-isolation.mts": "export const assertContainerIsolationContract = () => ({}); export const hardenProvider = x => x;",
+    };
+    const loader = join(dir, "loader.mjs");
+    writeFileSync(loader, `import {registerHooks} from 'node:module'; const modules=${JSON.stringify(modules)};
+      registerHooks({resolve(s,c,next) {return c.parentURL?.endsWith('/boat-worker.mts') && s in modules
+        ? {url:'data:text/javascript,'+encodeURIComponent(modules[s]),shortCircuit:true} : next(s,c)}});`);
+    const child = await runWorker(["--import", "tsx", "--import", loader,
+      resolve(".sandcastle/boat-worker.mts"), join(root, "request.json")]);
+    assert.equal(child.status, 0, child.stderr);
+    const receipt = JSON.parse(readFileSync(join(claim, "receipt.json"), "utf8"));
+    assert.equal(receipt.state, "unknown");
+    assert.equal(receipt.exit_code, null);
+    assert.equal(receipt.record.status, "failed");
+    assert.match(receipt.record.failure_reason, /仅限正式独审入口使用/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("Boat 工蜂边界拒绝缺失或空字符串的 request.model（建容器前失败）", async () => {
+  const seed = getSeedRepo();
+  for (const badModel of [undefined, "", "   "]) {
+    const dir = mkdtempSync(join(tmpdir(), "boat-missing-model-"));
+    try {
+      const root = join(dir, "package"), repo = join(root, "repo"), claim = join(root, "claim");
+      mkdirSync(root, { recursive: true }); mkdirSync(claim); mkdirSync(join(dir, "private"));
+      cpSync(seed.repo, repo, { recursive: true });
+      const head = seed.head;
+      writeFileSync(join(dir, "private/model-key"), "fixture-only");
+      const req: Record<string, unknown> = {
+        root, mode: "review", ticket: 1911, image: "sha256:" + "a".repeat(64),
+        endpoint: "https://fixture.invalid/v1", identity: { run_id: "t1911-1", target_head: head },
+        package_id: "fixture", allowed_prefixes: ["demo/"], prompt: "完成离线任务",
+        output_protocol: DEEPAGENTS_OUTPUT_PROTOCOL,
+      };
+      if (badModel !== undefined) req.model = badModel;
+      writeFileSync(join(root, "request.json"), JSON.stringify(req));
+      const docker = `export const docker = () => ({create: async () => { throw new Error("should not create container"); }});`;
+      const modules = {
+        "@ai-hero/sandcastle/sandboxes/docker": docker,
+        "./docker-isolation.mts": "export const assertContainerIsolationContract = () => ({}); export const hardenProvider = x => x;",
+      };
+      const loader = join(dir, "loader.mjs");
+      writeFileSync(loader, `import {registerHooks} from 'node:module'; const modules=${JSON.stringify(modules)};
+        registerHooks({resolve(s,c,next) {return c.parentURL?.endsWith('/boat-worker.mts') && s in modules
+          ? {url:'data:text/javascript,'+encodeURIComponent(modules[s]),shortCircuit:true} : next(s,c)}});`);
+      const child = await runWorker(["--import", "tsx", "--import", loader,
+        resolve(".sandcastle/boat-worker.mts"), join(root, "request.json")]);
+      assert.equal(child.status, 0, child.stderr);
+      const receipt = JSON.parse(readFileSync(join(claim, "receipt.json"), "utf8"));
+      assert.equal(receipt.state, "unknown");
+      assert.equal(receipt.exit_code, null);
+      assert.equal(receipt.record.status, "failed");
+      assert.match(receipt.record.failure_reason, /缺少有效模型/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
 });
 });

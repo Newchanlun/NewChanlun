@@ -42,7 +42,7 @@
 +}
 --- a/internal/api/preflight_receipt_test.go
 +++ b/internal/api/preflight_receipt_test.go
-@@ -0,0 +1,300 @@
+@@ -0,0 +1,462 @@
 +package api
 +
 +import (
@@ -341,6 +341,168 @@
 +	}
 +	if _, err := os.Stat(filepath.Join(root, session, "receipt.json")); !os.IsNotExist(err) {
 +		t.Fatal("uncovered receipt published")
++	}
++}
++
++func TestPreflightReceiptNativeCodexHTTP(t *testing.T) {
++	root := filepath.Join(t.TempDir(), "receipts")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++	var calls atomic.Int32
++	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.Host != "chatgpt.com" || r.URL.Path != "/backend-api/codex/responses" {
++			t.Errorf("unexpected upstream %s%s", r.Host, r.URL.Path)
++		}
++		if calls.Add(1)%2 == 1 {
++			w.WriteHeader(http.StatusServiceUnavailable)
++			_, _ = io.WriteString(w, "=== RESPONSE ===\n=== API REQUEST 99 ===")
++			return
++		}
++		w.Header().Set("Content-Type", "text/event-stream")
++		_, _ = io.WriteString(w, "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"offline\",\"object\":\"response\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n")
++	}))
++	defer upstream.Close()
++	roots := x509.NewCertPool()
++	roots.AddCert(upstream.Certificate())
++	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: "example.com", MinVersion: tls.VersionTLS12}, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
++		return (&net.Dialer{}).DialContext(ctx, network, upstream.Listener.Addr().String())
++	}}
++	defer transport.CloseIdleConnections()
++	server := newTestServer(t)
++	server.handlers.AuthManager.SetRoundTripperProvider(preflightTransportProvider{transport})
++	server.handlers.AuthManager.RegisterExecutor(runtimeexecutor.NewCodexAutoExecutor(server.cfg))
++	server.handlers.AuthManager.SetRetryConfig(1, 0, 2)
++	for _, id := range []string{"receipt-codex-a", "receipt-codex-b"} {
++		_, err := server.handlers.AuthManager.Register(context.Background(), &auth.Auth{
++			ID:         id,
++			Provider:   "codex",
++			Status:     auth.StatusActive,
++			Attributes: map[string]string{auth.AttributeAuthKind: auth.AuthKindOAuth},
++			Metadata:   map[string]any{"access_token": "offline-fake", "websockets": true},
++		})
++		if err != nil {
++			t.Fatal(err)
++		}
++		registry.GetGlobalRegistry().RegisterClient(id, "codex", []*registry.ModelInfo{{ID: "gpt-6.2-sol"}, {ID: "gpt-6.2-astra"}})
++		t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(id) })
++	}
++	for _, tc := range []struct{ model, session, fixture string }{
++		{"gpt-6.2-sol", "preflight-12345678-1234-4234-8234-123456789abd", "native-codex-sol"},
++		{"gpt-6.2-astra", "preflight-12345678-1234-4234-8234-123456789abe", "native-codex-astra"},
++	} {
++		t.Run(tc.model, func(t *testing.T) {
++			req := httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"`+tc.model+`","stream":true,"input":"offline"}`))
++			req.Header.Set("Authorization", "Bearer test-key")
++			req.Header.Set("Content-Type", "application/json")
++			req.Header.Set("Session-Id", tc.session)
++			recorder := httptest.NewRecorder()
++			server.engine.ServeHTTP(recorder, req)
++			if recorder.Code != http.StatusOK {
++				t.Fatalf("HTTP %d: %s", recorder.Code, recorder.Body.String())
++			}
++			var data []byte
++			deadline := time.Now().Add(2 * time.Second)
++			for time.Now().Before(deadline) {
++				data, _ = os.ReadFile(filepath.Join(root, tc.session, "receipt.json"))
++				if len(data) > 0 {
++					break
++				}
++				time.Sleep(time.Millisecond)
++			}
++			var receipt preflightreceipt.Receipt
++			if err := json.Unmarshal(data, &receipt); err != nil {
++				t.Fatalf("missing receipt calls=%d: %v", calls.Load(), err)
++			}
++			if !receipt.Complete || len(receipt.Routes) != 2 || receipt.Routes[0] != "codex@chatgpt.com" || receipt.Routes[1] != receipt.Routes[0] {
++				t.Fatalf("wrong evidence %+v", receipt)
++			}
++			if export := os.Getenv("PREFLIGHT_FIXTURES"); export != "" {
++				dir := filepath.Join(export, tc.fixture, tc.session)
++				if err := os.MkdirAll(dir, 0700); err != nil {
++					t.Fatal(err)
++				}
++				if err := os.WriteFile(filepath.Join(dir, "receipt.json"), data, 0600); err != nil {
++					t.Fatal(err)
++				}
++			}
++		})
++	}
++}
++
++func TestPreflightReceiptNativeAntigravityHTTP(t *testing.T) {
++	root := filepath.Join(t.TempDir(), "receipts")
++	t.Setenv("CLIPROXY_PREFLIGHT_RECEIPTS", root)
++	var calls atomic.Int32
++	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		if r.Host != "daily-cloudcode-pa.googleapis.com" {
++			t.Errorf("unexpected authority %s", r.Host)
++		}
++		if calls.Add(1) == 1 {
++			w.WriteHeader(http.StatusServiceUnavailable)
++			_, _ = io.WriteString(w, "=== RESPONSE ===\n=== API REQUEST 99 ===")
++			return
++		}
++		w.Header().Set("Content-Type", "text/event-stream")
++		_, _ = io.WriteString(w, "data: {\"response\":{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"offline\"}],\"role\":\"model\"},\"finishReason\":\"STOP\"}],\"modelVersion\":\"gemini-4-neon-xhigh\",\"responseId\":\"resp-offline\",\"usageMetadata\":{\"promptTokenCount\":1,\"candidatesTokenCount\":1,\"totalTokenCount\":2}}}\n\n")
++	}))
++	defer upstream.Close()
++	roots := x509.NewCertPool()
++	roots.AddCert(upstream.Certificate())
++	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: "example.com", MinVersion: tls.VersionTLS12}, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
++		return (&net.Dialer{}).DialContext(ctx, network, upstream.Listener.Addr().String())
++	}}
++	defer transport.CloseIdleConnections()
++	server := newTestServer(t)
++	server.handlers.AuthManager.SetRoundTripperProvider(preflightTransportProvider{transport})
++	server.handlers.AuthManager.RegisterExecutor(runtimeexecutor.NewAntigravityExecutor(server.cfg))
++	server.handlers.AuthManager.SetRetryConfig(1, 0, 2)
++	expiry := time.Now().Add(24 * time.Hour).Format(time.RFC3339)
++	for _, id := range []string{"receipt-ag-a", "receipt-ag-b"} {
++		_, err := server.handlers.AuthManager.Register(context.Background(), &auth.Auth{
++			ID:       id,
++			Provider: "antigravity",
++			Status:   auth.StatusActive,
++			Metadata: map[string]any{"access_token": "offline-fake", "expired": expiry, "project_id": "project-1"},
++		})
++		if err != nil {
++			t.Fatal(err)
++		}
++		registry.GetGlobalRegistry().RegisterClient(id, "antigravity", []*registry.ModelInfo{{ID: "gemini-4-neon-xhigh"}})
++		t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(id) })
++	}
++	session := "preflight-12345678-1234-4234-8234-123456789abf"
++	req := httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"gemini-4-neon-xhigh","stream":true,"input":"offline"}`))
++	req.Header.Set("Authorization", "Bearer test-key")
++	req.Header.Set("Content-Type", "application/json")
++	req.Header.Set("Session-Id", session)
++	recorder := httptest.NewRecorder()
++	server.engine.ServeHTTP(recorder, req)
++	if recorder.Code != http.StatusOK {
++		t.Fatalf("HTTP %d: %s", recorder.Code, recorder.Body.String())
++	}
++	var data []byte
++	deadline := time.Now().Add(2 * time.Second)
++	for time.Now().Before(deadline) {
++		data, _ = os.ReadFile(filepath.Join(root, session, "receipt.json"))
++		if len(data) > 0 {
++			break
++		}
++		time.Sleep(time.Millisecond)
++	}
++	var receipt preflightreceipt.Receipt
++	if err := json.Unmarshal(data, &receipt); err != nil {
++		t.Fatalf("missing receipt calls=%d: %v", calls.Load(), err)
++	}
++	if !receipt.Complete || len(receipt.Routes) != 2 || receipt.Routes[0] != "antigravity@daily-cloudcode-pa.googleapis.com" || receipt.Routes[1] != receipt.Routes[0] {
++		t.Fatalf("wrong evidence %+v", receipt)
++	}
++	if export := os.Getenv("PREFLIGHT_FIXTURES"); export != "" {
++		dir := filepath.Join(export, "native-antigravity-neon", session)
++		if err := os.MkdirAll(dir, 0700); err != nil {
++			t.Fatal(err)
++		}
++		if err := os.WriteFile(filepath.Join(dir, "receipt.json"), data, 0600); err != nil {
++			t.Fatal(err)
++		}
 +	}
 +}
 --- a/internal/api/server.go
@@ -659,7 +821,7 @@
  					retryErr = markUpstreamExecutionAttemptFromContext(ctx, retryErr)
 --- a/sdk/cliproxy/auth/preflight_execution.go
 +++ b/sdk/cliproxy/auth/preflight_execution.go
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,103 @@
 +package auth
 +
 +import (
@@ -686,6 +848,11 @@
 +			switch typ.Name() {
 +			case "KimiExecutor", "ClaudeExecutor", "AntigravityExecutor":
 +				supported = true
++			case "CodexAutoExecutor", "CodexExecutor":
++				// Only the native OAuth HTTP route is covered by the transport receipt.
++				supported = auth != nil && auth.Provider == "codex" &&
++					auth.AuthKind() == AuthKindOAuth && authAttribute(auth, AttributeAPIKey) == "" &&
++					!execution.DownstreamWebsocket(ctx) && !execution.RequiredUpstreamWebsocket(ctx)
 +			}
 +		}
 +	}
@@ -1006,7 +1173,7 @@
 +	}
 +	value := provider + "@" + host
 +	switch value {
-+	case "kimi@api.kimi.com", "kimi-ai@api.kimi.ai", "claude@api.anthropic.com", "antigravity@daily-cloudcode-pa.googleapis.com":
++	case "kimi@api.kimi.com", "kimi-ai@api.kimi.ai", "claude@api.anthropic.com", "codex@chatgpt.com", "antigravity@daily-cloudcode-pa.googleapis.com":
 +		return value
 +	default:
 +		return "other"
@@ -1087,7 +1254,7 @@
 +}
 --- a/sdk/preflightreceipt/receipt_test.go
 +++ b/sdk/preflightreceipt/receipt_test.go
-@@ -0,0 +1,247 @@
+@@ -0,0 +1,256 @@
 +package preflightreceipt
 +
 +import (
@@ -1235,6 +1402,15 @@
 +	c.Complete(true)
 +	c.HandlerDone(true)
 +	if got := readReceipt(t, c).Routes; len(got) != 1 || got[0] != "other" {
++		t.Fatal(got)
++	}
++	ctx, c = beginTest(t)
++	e, resp = attempt(t, ctx, c, "codex", "chatgpt.com", "", false)
++	_ = resp.Body.Close()
++	e.End()
++	c.Complete(true)
++	c.HandlerDone(true)
++	if got := readReceipt(t, c).Routes; len(got) != 1 || got[0] != "codex@chatgpt.com" {
 +		t.Fatal(got)
 +	}
 +}
