@@ -698,6 +698,30 @@ def _read_terminal_receipt(worker: Path, target: ReviewTarget, *, require_dispat
     return receipt
 
 
+def _read_unbound_launch_failure_receipt(worker: Path, receipt: Path) -> dict | None:
+    """只识别监督尚未读入 launch、未取得锁时保存的失败回执。"""
+    if any(os.path.lexists(worker / name) for name in ("supervisor.lock", "supervisor.json")):
+        return None
+    raw = _read_worker_record(receipt)
+    if raw is None or any(key in raw for key in (
+            "launch_id", "model", "volume", "container_id", *_TARGET_RECEIPT_FIELDS)):
+        return None
+    if (raw.get("status") == "failed" and raw.get("phase") == "launch" and raw.get("mode") == "review"
+            and raw.get("sandbox") == "docker-read-only"
+            and all(key in raw and raw[key] is None for key in ("exit_code", "session_id", "result"))
+            and raw.get("turn_completed") is False and raw.get("container_closed") is True
+            and type(pid := raw.get("process_pid")) is int and pid > 0
+            and _valid_id(raw.get("failure_reason")) is not None):
+        return raw
+    return None
+
+
+def _host_observed_exit(record: dict | None) -> bool:
+    return (record is not None and record.get("status") == "failed"
+            and (record.get("failure_reason") == "SupervisorExitedWithoutReceipt"
+                 or record.get("host_observed_exit") is True))
+
+
 def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
                               launch: dict | None) -> tuple[tuple[int, ...] | None, dict | None]:
     """返回已绑定 PID 和补记回执所需的派发身份。None 表示身份冲突或监督记录不可信，空元组表示无绑定 PID。"""
@@ -1625,9 +1649,7 @@ class ExternalReview:
             elif target is not None:
                 pids, _ = _recorded_supervisor_pids(worker, target, _read_worker_record(worker / "launch.json"))
                 # 宿主补记回执前已确认监督退出；之后单凭 PID 复用不判在途。
-                observed_exit = (record is not None and record.get("status") == "failed"
-                                 and record.get("failure_reason") == "SupervisorExitedWithoutReceipt")
-                if (pids is None or (not observed_exit and any(pid in live_pids for pid in pids))
+                if (pids is None or (not _host_observed_exit(record) and any(pid in live_pids for pid in pids))
                         or (not pids and record is None)):
                     unfinished.append(model)
         return unfinished
@@ -1755,7 +1777,7 @@ class ExternalReview:
             if stat.S_ISLNK(mode):
                 raise IdentityError("run 目录不能是符号链接")
             if not stat.S_ISDIR(mode):
-                continue
+                raise IdentityError("run 登记路径不是目录")
             try:
                 mode = (folder / "target.json").lstat().st_mode
             except FileNotFoundError:
@@ -2186,7 +2208,7 @@ class ExternalReview:
 
     def _settle_dispatched(self, target: ReviewTarget, slot: str, folder: Path,
                            process: subprocess.Popen[bytes] | None = None) -> None:
-        """等待已派发的监督进程；确认退出而无回执时补记失败，再按原规则回收 checkout。"""
+        """确认已派发监督退出后补记缺失回执或绑定启动失败，再按原规则回收 checkout。"""
         worker = folder / slot
         receipt = worker / "receipt.json"
         while _read_terminal_receipt(worker, target, require_dispatch_binding=True) is None:
@@ -2206,18 +2228,25 @@ class ExternalReview:
                 exited_launcher = process.pid if process is not None and process.returncode is not None else None
                 live_pids = {pid for pid, _, state, _ in rows if not state.startswith("Z")}
                 if pids and all(pid == exited_launcher or pid not in live_pids for pid in pids):
-                    if not os.path.lexists(receipt):
+                    missing = not os.path.lexists(receipt)
+                    launch_failure = None if missing else _read_unbound_launch_failure_receipt(worker, receipt)
+                    if missing or launch_failure is not None:
                         model = _slot_model(slot)
                         binding = {key: getattr(target, key) for key in _TARGET_RECEIPT_FIELDS}
                         binding["model"] = model
+                        launch_fields = {}
                         if (launch is not None and _valid_id(launch.get("launch_id")) is not None
                                 and launch.get("model") == model):
-                            binding.update(launch, prompt=None)
+                            binding["launch_id"] = launch["launch_id"]
+                            launch_fields = {**launch, "prompt": None}
                         elif binding_extra is not None:
                             binding.update(binding_extra)
-                        _save(receipt, {**binding, "status": "failed",
-                              "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
-                    # PID 只证明退出；若保留了无效回执，汇总和续发仍会转人工对账。
+                        if missing:
+                            _save(receipt, {**launch_fields, **binding, "status": "failed",
+                                  "failure_reason": "SupervisorExitedWithoutReceipt", "container_closed": False})
+                        elif launch_failure is not None and _valid_id(binding.get("launch_id")) is not None:
+                            _save(receipt, {**launch_failure, **binding, "host_observed_exit": True})
+                    # PID 只证明退出；其他无效回执保留原样，汇总和续发仍转人工对账。
                     break
                 raise EffectPending("监督进程未见终态，请核本次 launch；重试使用新 attempt")
             time.sleep(self.poll_seconds)
@@ -2227,14 +2256,15 @@ class ExternalReview:
             self._wait_adopted_exit(worker, target)
         try:
             self.cleanup_checkout(target, slot, folder)
+        except _ProcessTableUnavailable:
+            raise
         except Exception:
             pass  # 保留现场；回执校验不依赖 checkout 清理。
 
     def _wait_adopted_exit(self, worker: Path, target: ReviewTarget) -> None:
         """收养时也等监督退出；监督写终态回执后还可能在回收 VM 磁盘。"""
         record = _read_terminal_receipt(worker, target, require_dispatch_binding=True)
-        if (record is not None and record.get("status") == "failed"
-                and record.get("failure_reason") == "SupervisorExitedWithoutReceipt"):
+        if _host_observed_exit(record):
             return  # 宿主补记前已确认退出，不等后来复用相同 PID 的进程。
         unmatched_since = None
         while not self._stop.is_set():
@@ -2430,9 +2460,12 @@ class ExternalReview:
                 self._stop.set()
                 wait(futures)
                 raise
+        failures = [future.exception() for future in futures]
+        for failure in failures:
+            if isinstance(failure, _ProcessTableUnavailable):
+                raise failure  # 不能让另一位发现者的待对账遮住本轮禁止清理的依据。
         outcomes = []
-        for model, future in zip(MODELS, futures, strict=True):
-            failure = future.exception()
+        for model, future, failure in zip(MODELS, futures, failures, strict=True):
             if isinstance(failure, EffectPending) or (failure is not None and not isinstance(failure, Exception)):
                 raise failure  # 与串行一致：待对账和中断不折算成 FAILED。
             outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))

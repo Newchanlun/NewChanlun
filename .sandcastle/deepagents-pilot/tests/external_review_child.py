@@ -31,6 +31,15 @@ with open(runs / "launches", "a") as log:
 per_model = runs / f"fake-mode-{launch['model']}"  # 按模型覆盖，造混合结论
 mode_file = per_model if (per_model.exists() or verifier) else runs / "fake-mode"
 mode, _, flag = (mode_file.read_text().strip() if mode_file.exists() else "VERIFIED" if verifier else "PASS").partition(":")
+if mode == "read-launch-failure":
+    # 对齐真实监督器 readLaunch() 失败时尚未合并 launch 的回执。
+    record = {"status": "failed", "mode": "review", "sandbox": "docker-read-only", "phase": "launch",
+              "exit_code": None, "turn_completed": False, "session_id": None, "result": None,
+              "container_closed": True, "process_pid": os.getpid(), "failure_reason": "无法读取 checkout",
+              "started_at": "2026-12-04T00:00:00.000Z", "ended_at": "2026-12-04T00:00:01.000Z"}
+    (folder / "receipt.tmp").write_text(json.dumps(record))
+    os.replace(folder / "receipt.tmp", folder / "receipt.json")
+    sys.exit(1)
 if mode == "unbound-failure":
     (folder / "receipt.tmp").write_text(json.dumps({"status": "failed", "failure_reason": "监督未绑定派发"}))
     os.replace(folder / "receipt.tmp", folder / "receipt.json")

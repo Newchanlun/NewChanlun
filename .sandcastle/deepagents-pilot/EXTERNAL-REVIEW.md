@@ -50,7 +50,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 落后 PR 先追平，再审新 head。分支保护未启用 strict 或 enforce_admins、缺少必需检查，或审查检查未绑定审查专用 App 时，巡检不合入、不追平，落后 PR 也不占队首。
 
-无论 PR 是否落后，分配队首前，巡检都核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或当前登记、裁决、终态 journal 损坏时，PR 不占队首，也不追平。已有终态写入记录却无法将 `outcome.json` 绑定到该 run 时，同样处理。未发布终态保留原 head：即使是同 base、续发排队或缺少 Git 对象，计划和双锁内复核都不允许追平。未发布的 `BLOCK` 和 `FAILED` 不占队首；仅同 base、尚可续发且未落后的 `PASS` 可以保留队首资格。远端显示 `pending` 或 `success`、CI 尚未完成或审查正在排队，都不放宽这些条件。
+无论 PR 是否落后，分配队首前，巡检都核对本地登记和当前契约最新 run 的终态。任一终态 journal 为 `pending`、失败或错误 journal 为 `done`，或当前登记、裁决、终态 journal 损坏时，PR 不占队首，也不追平。已有终态写入记录却无法将 `outcome.json` 绑定到该 run 时，同样处理。未发布终态和同 base 待认领终态都保留原 head：即使续跑排队或缺少 Git 对象，计划和双锁内复核也不允许追平。未发布的 `BLOCK` 和 `FAILED` 不占队首；仅同 base、尚可续发且未落后的 `PASS` 可以保留队首资格。远端显示 `pending` 或 `success`、CI 尚未完成或审查正在排队，都不放宽这些条件。
 
 已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。
 
@@ -62,9 +62,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 上述远端失败状态也阻止追平，包括旧契约的远端失败。落后的 PR 若最新 check run 仍在途，也不占队首、不追平。已发布的本地失败、无法核对的终态记录，以及未发布的沿用裁决与派发或 checkout 证据冲突，同样阻止追平。
 
-自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。计划阶段和双锁内复核都要求 PASS 的 base SHA、目标分支和两个仓库 ID 匹配当次 PR 读数。若检查已全绿，但只有旧 base PASS 且重审未开始也未排队，PR 不占队首。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
+自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。计划和双锁内复核用同一套裁决与发布校验，并要求 PASS 的 base SHA、目标分支和两个仓库 ID 匹配当次 PR 读数。若检查已全绿，但只有旧 base PASS 且重审未开始也未排队，PR 不占队首。匹配本 PR 登记名的路径不是目录时，按登记损坏处理。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
 
-合入与追平使用同一套分级 PASS 校验；已发布 PASS 即使后来改记 `STALE`，追平也照此校验。认领当前契约的非沿用终态时，控制器从保存的 `reviews` 和 `verifier` 重算 PASS 或 BLOCK。工蜂结论缺失或重算结果与 `graded_round` 不一致时，保留 `outcome.json`，转人工对账，不发状态。重算沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `graded_round.verified == {}`。沿用结果不能含本轮派发证据，判据与续发、终态认领和沿用来源核对相同（见「沿用旧 PASS」）。
+合入与追平使用同一套分级 PASS 校验；旧 base 的已发布 PASS 即使后来改记 `STALE`，追平也照此校验。认领当前契约的非沿用终态时，控制器从保存的 `reviews` 和 `verifier` 重算 PASS 或 BLOCK。工蜂结论缺失或重算结果与 `graded_round` 不一致时，保留 `outcome.json`，转人工对账，不发状态。重算沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `graded_round.verified == {}`。沿用结果不能含本轮派发证据，判据与续发、终态认领和沿用来源核对相同（见「沿用旧 PASS」）。
 
 计划阶段发现 `allow_auto_merge=true` 或设置读取失败时，巡检本轮不合入、不追平。对于可读的 PR 详情，只有显式 `auto_merge: null` 表示未挂载；缺字段表示状态不明。开放 PR 列表中的 `auto_merge` 对象也算明确的挂载观测，即使详情读取失败或返回未挂载。列表已观测到挂载，或详情初读、分类复读发现已挂载或缺字段时，即使仓库设置先前为 `false`，巡检也取消本轮合入和追平，记录一次 `native-auto-merge-enabled`，撤销该 PR 并复读同轮其他活动 PR。已观测到挂载、缺字段或仓库设置失守后，若后续证据读取超时（包括读取门禁或计划时超时），失败关闭流程不再信任其他活动 PR 的旧分类或未挂载快照，尝试撤销所有尚未撤销的活动 PR。
 
@@ -259,7 +259,9 @@ HOST 切换步骤：
 
 确认退出且 `receipt.json` 不存在时，控制器补记 `SupervisorExitedWithoutReceipt` 和 `container_closed: false`。补记回执保存冻结目标、槽位 `model` 及已核对的 `launch_id`，下次续跑可识别该终态，即使原 PID 已被复用。
 
-若 `receipt.json` 已存在，但文件损坏、JSON 嵌套过深、状态非终态或无法通过 `_read_terminal_receipt` 的派发校验，即使监督已退出，控制器仍把该槽位判为未完成。控制器保留原回执和 `pending` 状态，等待人工对账，不汇总、不发布 `error`。
+监督若在读取 launch 时失败，会写出尚未绑定派发身份的启动失败回执。只有未见监督锁或监督登记、回执明确显示在启动阶段失败且未创建容器、并已凭派发记录确认所有绑定 PID 退出时，控制器才补齐回执的派发身份。控制器保留失败原因和原时间，记录 `host_observed_exit: true`，整轮记 `FAILED` 并发布 `error`；之后原 PID 被无关进程复用不算在途。
+
+其余无法通过 `_read_terminal_receipt` 派发校验的既有回执（如孤立、损坏、非终态或身份冲突），即使监督已退出，也仍判为未完成。控制器保留原回执和 `pending` 状态，等待人工对账，不汇总、不发布 `error`。
 
 若回执已绑定本次派发且到达终态，但其中的审查结果或审阅日志（`events.jsonl`、`session.jsonl`）格式无效、JSON 嵌套过深或隔离证据不符，控制器在确认监督退出后保留原证据，整轮记 `FAILED` 并发布 `error`。
 
@@ -310,7 +312,7 @@ HOST 切换步骤：
 
 监督在等待容器创建期间收到 SIGTERM 或 SIGINT 时，创建返回后立即关闭容器并记录 `cancelled`，不执行容器命令或启动模型；模型启动前也会再次检查取消。创建结果不明时保留 `container_closed: false`。
 
-派发后，只有终态回执绑定本次派发、`container_closed` 为 `true`、派发身份无冲突且未见活动进程，宿主才回收本 run 创建的 checkout。即使 `launch.json` 和终态回执一致，`process.json` 或 `supervisor.json` 的派发身份冲突仍会阻止回收。任一条件不满足时，宿主保留 checkout，在 `checkout-cleanup.json` 记为 `retained`，原因是 `activity_or_container_unknown`。证据目录不动。同键重跑会再次尝试安全回收。旧版本没有 prepare intent 的 checkout 不自动回收。
+派发后，只有终态回执绑定本次派发、`container_closed` 为 `true`、派发身份无冲突且未见活动进程，宿主才回收本 run 创建的 checkout。即使 `launch.json` 和终态回执一致，`process.json` 或 `supervisor.json` 的派发身份冲突仍会阻止回收。任一条件不满足时，宿主保留 checkout，在 `checkout-cleanup.json` 记为 `retained`，原因是 `activity_or_container_unknown`。若结算时回收 checkout 遇到进程表不可读，本轮转人工对账，不发布终态，也不在退出时重试回收。证据目录不动。同键重跑会再次尝试安全回收。旧版本没有 prepare intent 的 checkout 不自动回收。
 
 源码和 Git 全只读进容器，但不直接挂宿主 checkout（#1986）。Colima 经 virtiofs 共享宿主目录，VM 会为容器读过的每个文件一直开着宿主句柄：容器删了、宿主删了 checkout 也不关，在容器里删也不关，空间只有重启 VM 才还（实测每轮约 1.3–2.6 GiB）。所以监督每次 launch 建一个 Docker 命名卷 `newchanlun-external-review-<launch_id>`，用 `docker cp` 把 checkout（含 `.git`）经 Docker API 灌进卷，把属主改成容器用户，再把这一个卷只读挂到 `/review`。容器 inspect 必须恰有这一个只读卷挂载。卷的 head、分支和 `git status` 在另起的一次性容器里读（`--network none`、卷 `:ro`、`/bin/sh`、`/usr/bin/env -i`、`/usr/bin/git` 全用绝对路径），不在审查员容器里读：审查员容器的 PATH 前几段可被审查员写入，在那里取的 `after` 可以伪造。建审查容器前先读一次，与宿主 checkout 的快照一致才继续；模型结束后再读一次作 `after`。
 

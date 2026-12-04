@@ -973,8 +973,7 @@ class Sweep:
                 if (receipt_present or not pids) and record is None:
                     blocked = True
                     continue
-                observed_exit = (not outcome_invalid and record is not None and record.get("status") == "failed"
-                                 and record.get("failure_reason") == "SupervisorExitedWithoutReceipt")
+                observed_exit = not outcome_invalid and _external_review._host_observed_exit(record)
                 # 已结案且回执完整时，旧 PID 单独出现不等于监督仍在运行。
                 if (record is None or not finalized) and not observed_exit and live_pids.intersection(pids):
                     return "live"
@@ -1010,7 +1009,8 @@ class Sweep:
                                      or target.base_repository_id != live["base_repo_id"]
                                      or target.head_repository_id != live["head_repo_id"]):
                 return False
-            if outcome is None or outcome.get("verdict") != "PASS" or outcome.get("state") != "success":
+            if (_run_disposition(folder, target, outcome, self.lane.checkout_root) != "published"
+                    or outcome is None or outcome.get("verdict") != "PASS" or outcome.get("state") != "success"):
                 return False
             valid, reused_from = _valid_graded_pass_outcome(outcome, folder, target, self.lane.checkout_root)
             if not valid:
@@ -1018,14 +1018,6 @@ class Sweep:
             pub = outcome.get("publication")
             if not (isinstance(remote_status, dict) and remote_status.get("source") != "check_run"
                     and _external_review._matching_success_publication(target, pub, remote_status, reused_from)):
-                return False
-            sent = _external_review._sent_terminal_states(folder)
-            if "failure" in sent or "error" in sent:
-                return False
-            success_journal = _external_review._load_journal_record(folder, "status-success")
-            if success_journal is not None and (
-                    success_journal["state"] != "done" or not _external_review._matching_success_publication(
-                        target, pub, success_journal.get("result"), reused_from)):
                 return False
             return _external_review._matches_registered_outcome(folder, target, outcome)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
@@ -1085,7 +1077,7 @@ class Sweep:
             if disposition == "unpublished":
                 return (not for_update and not self._unpublished_needs_reconcile(target, base)
                         and outcome is not None and outcome.get("verdict") == "PASS")
-            if disposition == "claimable" and target.base_sha == base and self._resumes(target).exists():
+            if disposition == "claimable" and target.base_sha == base and (for_update or self._resumes(target).exists()):
                 return False
             return not _has_published_failure(folder, target, outcome, self.lane.checkout_root)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):

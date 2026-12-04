@@ -6,6 +6,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, replace
@@ -747,6 +748,150 @@ def test_dispatched_verifier_with_lost_evidence_finishes_without_redispatch(lane
         assert not (folder / review.MODELS[0]).exists()
     assert (worker / "receipt.json").read_bytes() == receipt
     assert review._read(folder / "outcome.json") == result
+
+
+@pytest.mark.parametrize("slot", [review.MODELS[0], _VERIFIER], ids=["发现者", "核实器"])
+@pytest.mark.parametrize("resume", ["同步", "重启", "仅进程登记"])
+def test_read_launch_failure_is_bound_after_exit(lane, monkeypatch, slot, resume):
+    if slot == _VERIFIER:
+        _important(lane)
+    _modes(lane, **{review._slot_model(slot): "read-launch-failure"})
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / slot
+    settle = lane._settle_dispatched
+    captured = {}
+
+    def capture(target, current, folder, process=None):
+        if current == slot and process is not None:
+            assert process.wait(timeout=10) == 1
+            captured.update(review._read(worker / "receipt.json"))
+            assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
+            if resume != "同步":
+                raise KeyboardInterrupt
+        return settle(target, current, folder, process)
+
+    monkeypatch.setattr(lane, "_settle_dispatched", capture)
+    if resume != "同步":
+        with pytest.raises(KeyboardInterrupt):
+            lane.review_pr(1810)
+        assert lane.gateway.sent == ["pending"] and not (folder / "outcome.json").exists()
+        launches = sorted(_launches(lane))
+        if resume == "仅进程登记":
+            (worker / "launch.json").unlink()
+    result = lane.review_pr(1810)
+
+    assert (result["verdict"], result["publication"]["state"]) == ("FAILED", "error")
+    assert lane.gateway.sent == ["pending", "error"]
+    if resume != "同步":
+        assert sorted(_launches(lane)) == launches
+    failed = result["verifier"] if slot == _VERIFIER else result["reviews"][0]
+    assert failed["verdict"] == "FAILED"
+    process = review._read(worker / "process.json")
+    receipt = review._read_terminal_receipt(worker, target, require_dispatch_binding=True)
+    assert receipt == {
+        **captured, **{field: getattr(target, field) for field in review._TARGET_RECEIPT_FIELDS},
+        "launch_id": process["launch_id"], "model": review._slot_model(slot), "host_observed_exit": True,
+    }
+    monkeypatch.setattr(review, "_ps_rows", lambda: [(process["pid"], 1, "S", "无关进程")])
+    lane.adopted_exit_timeout = 0
+    lane._wait_adopted_exit(worker, target)
+    assert lane._dispatched_unfinished(folder, target=target) == []
+
+
+@pytest.mark.parametrize("damage", [
+    "其他阶段", "成功状态", "已有监督锁", "已有监督登记", "错误派发ID", "错误模型",
+    "带目标字段", "带卷名", "带容器ID", "非安全权限", "孤立回执",
+])
+def test_read_launch_failure_keeps_unverified_receipt(lane, monkeypatch, damage):
+    slot = review.MODELS[0]
+    _modes(lane, **{slot: "read-launch-failure"})
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / slot
+    path = worker / "receipt.json"
+    settle = lane._settle_dispatched
+    captured = []
+
+    def damage_receipt(target, current, folder, process=None):
+        if current == slot:
+            assert process is not None and process.wait(timeout=10) == 1
+            receipt = review._read(path)
+            receipt.update({
+                "其他阶段": {"phase": "controller"}, "成功状态": {"status": "completed"},
+                "错误派发ID": {"launch_id": "其他派发"}, "错误模型": {"model": "其他模型"},
+                "带目标字段": {"run_id": target.run_id}, "带卷名": {"volume": None},
+                "带容器ID": {"container_id": None},
+            }.get(damage, {}))
+            review._save(path, receipt)
+            if damage == "已有监督锁":
+                (worker / "supervisor.lock").touch()
+            elif damage == "已有监督登记":
+                review._save(worker / "supervisor.json", {
+                    **review._read(worker / "launch.json"), "process_pid": process.pid,
+                })
+            elif damage == "非安全权限":
+                path.chmod(0o666)
+            elif damage == "孤立回执":
+                (worker / "process.json").unlink()
+                (worker / "launch.json").unlink()
+            captured.append(path.read_bytes())
+        return settle(target, current, folder, process)
+
+    monkeypatch.setattr(lane, "_settle_dispatched", damage_receipt)
+    with pytest.raises(EffectPending):
+        lane.review_pr(1810)
+    assert captured == [path.read_bytes()]
+    assert review._read_terminal_receipt(worker, target, require_dispatch_binding=True) is None
+    assert lane.gateway.sent == ["pending"] and not (folder / "outcome.json").exists()
+    assert (lane.checkout_root / target.run_id / slot).is_dir()
+
+
+@pytest.mark.parametrize("slot", [review.MODELS[0], review.MODELS[1], _VERIFIER],
+                         ids=["并行发现者", "同时有其他待对账的发现者", "核实器"])
+def test_settle_checkout_ps_timeout_stops_publication_and_final_cleanup(lane, monkeypatch, slot):
+    if slot == _VERIFIER:
+        _important(lane)
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    cleanup = lane.cleanup_checkout
+    rows = review._ps_rows
+    context = threading.local()
+    reads = []
+
+    if slot == review.MODELS[1]:
+        run_review = lane.run_review
+
+        def review_with_other_pending(target, model, folder):
+            if model == review.MODELS[0]:
+                raise EffectPending("第一位发现者另有待对账事项")
+            return run_review(target, model, folder)
+
+        monkeypatch.setattr(lane, "run_review", review_with_other_pending)
+
+    def checkout_cleanup(target, current, folder, **kwargs):
+        context.affected = current == slot
+        try:
+            return cleanup(target, current, folder, **kwargs)
+        finally:
+            context.affected = False
+
+    def read_rows():
+        if getattr(context, "affected", False):
+            reads.append(None)
+            if len(reads) == 1:
+                raise subprocess.TimeoutExpired("ps", 15.0)
+        return rows()
+
+    monkeypatch.setattr(lane, "cleanup_checkout", checkout_cleanup)
+    monkeypatch.setattr(review, "_ps_rows", read_rows)
+    with pytest.raises(EffectPending, match="无法核查监督进程表") as caught:
+        lane.review_pr(1810)
+    assert isinstance(caught.value.__cause__, subprocess.TimeoutExpired)
+    assert len(reads) == 1 and lane.gateway.sent == ["pending"]
+    assert not (folder / "outcome.json").exists()
+    assert (folder / slot / "receipt.json").is_file()
+    assert (lane.checkout_root / target.run_id / slot / "changed-0").read_text() == "0"
 
 
 @pytest.mark.parametrize("lost", ["finder", "finder-launch", "verifier-receipt", None])

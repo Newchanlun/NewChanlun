@@ -455,6 +455,26 @@ def test_bad_same_head_registration_blocks_finders(lane, bad):
     assert not (folder / "outcome.json").exists()
 
 
+def test_non_directory_registration_blocks_new_verdict_and_reuse(lane, env):
+    first = lane.review_pr(1810)
+    assert first["publication"]["state"] == "success"
+    second = lane.target(1810, 2)
+    path = lane.state_root / "runs" / second.key
+    path.rename(lane.state_root / "原第二轮登记")
+    path.write_text("损坏的登记目录")
+
+    with pytest.raises(IdentityError, match="run 登记路径不是目录"):
+        lane._check_run_registrations(1810)
+    with pytest.raises(EffectPending, match="无法确认登记先后"):
+        lane.review_pr(1810, 3)
+    _advance_main(lane, env)
+    current = lane._frozen(load_target(lane.gateway, 1810), 1)
+    assert current.patch_id == first["target"]["patch_id"]
+    assert lane.reuse_source(current) is None
+    assert lane.gateway.sent == ["pending", "success"] and _launches(lane) == len(MODELS)
+    assert path.read_text() == "损坏的登记目录"
+
+
 @pytest.mark.parametrize("value", _BAD_REGISTRATION_TIMES)
 def test_current_bad_registration_time_blocks_finders(lane, value):
     target = lane.target(1810, 1)

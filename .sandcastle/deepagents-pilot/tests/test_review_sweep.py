@@ -1025,7 +1025,7 @@ def test_detached_supervisor_does_not_prevent_resume_review(lane):
     assert host.spawned == [(number, target.attempt, head)] and not github.calls
 
 
-@pytest.mark.parametrize("exited", ["空进程表", "僵尸", "宿主已确认退出"])
+@pytest.mark.parametrize("exited", ["空进程表", "僵尸", "宿主补记缺失回执", "宿主绑定启动失败"])
 def test_interrupted_run_with_dead_supervisor_can_catch_up(lane, exited):
     sweep, host, github = make(lane, run=False, auto_merge=True)
     pr = lane.gateway.pr
@@ -1034,9 +1034,15 @@ def test_interrupted_run_with_dead_supervisor_can_catch_up(lane, exited):
     worker, launch, row = _detached_supervisor(lane, target, MODELS[0], pid_only=True)
     if exited == "僵尸":
         host.rows.append((*row[:2], "Z", f"node --output-dir {worker}"))
-    elif exited == "宿主已确认退出":
+    elif exited == "宿主补记缺失回执":
         review._save(worker / "receipt.json", {
             **launch, "status": "failed", "failure_reason": "SupervisorExitedWithoutReceipt",
+        })
+        host.rows.append(row)
+    elif exited == "宿主绑定启动失败":
+        review._save(worker / "receipt.json", {
+            **launch, "status": "failed", "phase": "launch", "failure_reason": "无法读取 checkout",
+            "container_closed": True, "host_observed_exit": True,
         })
         host.rows.append(row)
     github.states[number] = {"mergeable_state": "behind"}
@@ -1504,10 +1510,12 @@ def test_update_requires_same_graded_pass_evidence_in_plan_and_under_both_locks(
     valid = review._read(path)
     if stale:
         valid.update(verdict="STALE", stale_from_verdict="PASS")
+        # 同 base 待认领终态不追平；在旧 base 上核验 STALE 的分级 PASS。
+        _advance_main_mid_flight(lane)
     review._save(path, valid)
     green(github, head)
     github.states[number] = {"mergeable_state": "behind"}
-    assert sweep._can_update_branch(number, head, github.review_statuses[head])
+    assert sweep._can_update_branch(number, head, github.review_statuses[head], base=github.pr(number)["base"])
     if fault.startswith("正常"):
         assert acts(sweep.merge_actions([lane.gateway.pr], {number: github.pr(number)})) == ["update-branch"]
         assert github.calls == [("update", number, head)]
@@ -2037,8 +2045,10 @@ def test_same_base_claims_confirmed_terminal_before_merging(lane, stale, has_pub
     marker.touch()
     assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, False) == ("needs-reconcile", None)
     assert not sweep._can_update_branch(number, head, publication, base=target.base_sha)
+    assert not sweep._local_current_run_clear(number, head, base=target.base_sha)
     marker.unlink()
-    assert sweep._can_update_branch(number, head, publication, base=target.base_sha)
+    assert not sweep._can_update_branch(number, head, publication, base=target.base_sha)
+    assert sweep._local_current_run_clear(number, head, base=target.base_sha)
     assert not sweep._current_contract_passed(number, head, publication, live=github.pr(number))
     launches = (folder.parent / "launches").read_text()
 
@@ -2050,6 +2060,107 @@ def test_same_base_claims_confirmed_terminal_before_merging(lane, stale, has_pub
     assert (folder.parent / "launches").read_text() == launches and lane.gateway.sent == ["pending", "success"]
     assert acts(sweep.tick(), number) == ["done", "merged"]
     assert github.calls == [("merge", number, head)]
+
+
+@pytest.mark.parametrize("evidence", ["完成写入未回填", "有发布回执的STALE"])
+@pytest.mark.parametrize("phase", ["同base计划", "同base双锁", "旧base对照"])
+def test_queued_claimable_pass_protects_same_base_head(lane, monkeypatch, evidence, phase):
+    sweep, host, github = make(lane, run=False, auto_merge=True, max_running=1)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    folder = lane.state_root / "runs" / target.key
+    path = folder / "outcome.json"
+    saved = review._read(path)
+    publication = saved["publication"]
+    if evidence == "完成写入未回填":
+        del saved["publication"]
+    else:
+        saved.update(verdict="STALE", stale_from_verdict="PASS")
+    host.rows.append((4201, 1, "S", "python -m pilot1742.external_review review-pr --pr 42"))
+    github.states[number] = {"mergeable_state": "behind"}
+    green(github, head)
+    locked = []
+
+    def write_claimable():
+        if evidence == "完成写入未回填":
+            review._save(folder / "effects" / "status-success.json", {"state": "done", "result": publication})
+        review._save(path, saved)
+        assert module._run_disposition(folder, target, saved, lane.checkout_root) == "claimable"
+
+    if phase == "同base双锁":
+        path.unlink()
+        remote = github.review_status
+
+        def read_status(sha, app):
+            locked.append(sha)
+            if len(locked) == 2:
+                _assert_review_write_locks_held(lane, number, head)
+                write_claimable()
+            return remote(sha, app)
+
+        monkeypatch.setattr(github, "review_status", read_status)
+    else:
+        write_claimable()
+        if phase == "旧base对照":
+            _advance_main_mid_flight(lane)
+
+    assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, True) == ("queued", None)
+    actions = sweep.tick()
+    allowed = phase == "旧base对照"
+    assert acts(actions, number) == ["queued", "update-branch" if allowed else "behind-waiting"]
+    assert github.calls == ([("update", number, head)] if allowed else [])
+    assert not host.spawned and not sweep._resumes(target).exists()
+    if not allowed:
+        assert github.pr(number)["head"] == head
+    if phase == "同base双锁":
+        assert locked == [head, head]
+
+
+def test_locked_merge_rejects_late_conflicting_verdict(lane, monkeypatch):
+    sweep, _, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    green(github, head)
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    saved = review._read(path)
+    remote = github.review_status
+    reads = []
+
+    def read_status(sha, app):
+        reads.append(sha)
+        if len(reads) == 2:
+            _assert_review_write_locks_held(lane, number, head)
+            review._save(path, {**saved, "stale_from_verdict": "BLOCK"})
+        return remote(sha, app)
+
+    monkeypatch.setattr(github, "review_status", read_status)
+    actions = sweep.tick()
+    assert reads == [head, head]
+    assert acts(actions, number) == ["done", "waiting"] and not github.calls
+    assert actions[-1]["review_contract"] == "合入前复核发现新审查或状态变更"
+
+
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+def test_non_directory_registration_protects_head_and_yields_queue(lane, behind):
+    sweep, host, github = make(lane, run=False, auto_merge=True)
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    shadowed = published_pass(lane, attempt=2)
+    path = lane.state_root / "runs" / shadowed.key
+    path.rename(lane.state_root / "原第二轮登记")
+    path.write_text("损坏的登记目录")
+    _more_pulls(lane, github, [number + 1])
+    if behind:
+        github.states[number] = {"mergeable_state": "behind"}
+    github.states[number + 1] = {"mergeable_state": "behind"}
+    green(github, head)
+    pulls = github.open_pulls()
+
+    actions = sweep.merge_actions(pulls, {p["number"]: github.pr(p["number"]) for p in pulls})
+
+    assert acts(actions, number) == ["behind-waiting" if behind else "waiting"]
+    assert actions[0]["queue_head"] is False and not host.spawned
+    assert github.calls == [("update", number + 1, github._pr(number + 1)["head"]["sha"])]
 
 
 def _unpublished_terminal(path, verdict):
