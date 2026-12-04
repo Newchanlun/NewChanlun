@@ -15,6 +15,7 @@ import selectors
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -652,6 +653,31 @@ def _drain_outer_descendants(timeout_sec=3.0):
             time.sleep(0.01)
 
 
+def _check_no_surviving_descendants():
+    """在 run() 正常退出后核验本进程下无任何遗留后代（运行中或未回收僵尸）：未启用 subreaper 或处于 Linux PID 1 报故障；发现残留后代先兜底清扫再按故障上报。"""
+    if not _SUBREAPER_ARMED or os.getpid() == 1:
+        return False, "outer subreaper not armed for descendant ownership check"
+    leaked = False
+    while True:
+        try:
+            os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            break
+        except InterruptedError:
+            continue
+        except OSError as exc:
+            _drain_outer_descendants()
+            return False, f"descendant ownership check failed ({exc.strerror or exc})"
+        leaked = True
+        break
+    if not leaked:
+        return True, None
+    drained = _drain_outer_descendants()
+    if not drained:
+        return False, "surviving descendant(s) detected after process exit and cleanup failed"
+    return False, "surviving descendant(s) detected after process exit"
+
+
 _OUTER_FAULT_MARKERS = (b"Traceback (most recent call last):", b"SELFTEST_FAULT:")
 _OUTER_FAULT_OVERLAP = max(len(m) for m in _OUTER_FAULT_MARKERS) - 1
 
@@ -1246,8 +1272,43 @@ def run(script, argv, env=RUN_ENV, py=(), **kw):
         except OSError:
             pass
     err_out = stderr or b""
+    desc_ok, desc_err = _check_no_surviving_descendants()
+    if not desc_ok:
+        err_out = err_out + (b"\n" if err_out and not err_out.endswith(b"\n") else b"") + (
+            f"SELFTEST_FAULT: {desc_err}\n".encode("utf-8")
+        )
+        return _RunResult(125, stdout or b"", err_out, err_proto=err_proto, capture_fault=desc_err)
     cap_fault = "capture fault in stderr" if b"SELFTEST_FAULT:" in err_out else None
     return _RunResult(p.returncode, stdout or b"", err_out, err_proto=err_proto, capture_fault=cap_fault)
+
+
+def _read_private_marker(path, max_bytes=8192):
+    """安全读取自测私有目录内的标记文件（O_NOFOLLOW|O_NONBLOCK + 普通文件核验 + 有界读取），绝不跟随符号链接、阻塞于 FIFO 或无界读入。"""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(path, flags)
+    except FileNotFoundError:
+        return b""
+    except OSError as exc:
+        return f"SELFTEST_FAULT: marker open failed ({exc.strerror or exc})".encode("utf-8", "replace")
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return b"SELFTEST_FAULT: non-regular marker file"
+        chunks, total = [], 0
+        while total < max_bytes + 1:
+            ch = os.read(fd, max_bytes + 1 - total)
+            if not ch:
+                break
+            chunks.append(ch)
+            total += len(ch)
+        if total > max_bytes:
+            return b"SELFTEST_FAULT: marker file exceeded cap"
+        return b"".join(chunks)
+    except OSError as exc:
+        return f"SELFTEST_FAULT: marker read failed ({exc.strerror or exc})".encode("utf-8", "replace")
+    finally:
+        os.close(fd)
 
 
 def _check_tmp_exec(tmp):
@@ -2639,18 +2700,14 @@ if launched[0]:
     raise SystemExit(10)
 raise SystemExit(exit_code)
 """
-    # 真实阻塞标准错误路径（无 SIGALRM 平台拒进无保护阻塞写，按契约静默退 2 且不启动 Git、不挂起、无 Traceback；独立标记文件断言零启动）。
-    with tempfile.NamedTemporaryFile(prefix="precheck-win-blk-", suffix=".mark", delete=False) as _mf1:
-        win_blk_marker = _mf1.name
-    os.unlink(win_blk_marker)
-    try:
+    # 真实阻塞标准错误路径（无 SIGALRM 平台拒进无保护阻塞写，按契约静默退 2 且不启动 Git、不挂起、无 Traceback；私有目录标记文件断言零启动）。
+    with tempfile.TemporaryDirectory(prefix="precheck-win-blk-") as _nl_dir1:
+        win_blk_marker = os.path.join(_nl_dir1, "blk.mark")
         got_blk = run(win_blk_marker, [script, r, base, green, "proof/x"], py=("-c", non_linux))
-        win_blk_launched = os.path.exists(win_blk_marker)
-    finally:
-        try:
-            os.unlink(win_blk_marker)
-        except OSError:
-            pass
+        win_blk_mark = _read_private_marker(win_blk_marker)
+        if win_blk_mark.startswith(b"SELFTEST_FAULT:"):
+            got_blk = _repack_run(got_blk, capture_fault=win_blk_mark.decode("utf-8", "replace"))
+        win_blk_launched = bool(win_blk_mark)
     _record_cli_result(
         results,
         "R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）阻塞 stderr 直接退 2 且不启动 Git",
@@ -2659,43 +2716,41 @@ raise SystemExit(exit_code)
         allow_rcs=(10,) if _is_clean_selftest_fail(got_blk) else (),
     )
     # 即使调用方提供已设 O_NONBLOCK 的共享标准错误管道，无 SIGALRM 平台也不得走免定时快路径，仍按契约拒进无保护写并静默退 2 且不启动 Git。
-    with tempfile.NamedTemporaryFile(prefix="precheck-win-nb-", suffix=".mark", delete=False) as _mf2:
-        win_nb_marker = _mf2.name
-    os.unlink(win_nb_marker)
-    r_nl, w_nl = os.pipe()
-    r_nl_f = os.fdopen(r_nl, "rb", buffering=0)
-    try:
-        import fcntl as _nl_fcntl
-        _nl_fcntl.fcntl(w_nl, _nl_fcntl.F_SETFL, _nl_fcntl.fcntl(w_nl, _nl_fcntl.F_GETFL) | os.O_NONBLOCK)
-        got_nl = run(win_nb_marker, [script, r, base, green, "proof/x"], py=("-c", non_linux), stderr=w_nl)
-        os.close(w_nl); w_nl = None
-        nl_chunks = []
-        nl_scan = [b"", False]
-        nl_io_errs = []
-        nl_proto = _StderrProtocolScanner()
-        _drain_stream_bounded(
-            r_nl_f, nl_chunks, 0, scan_state=nl_scan, until_eof=True,
-            io_errors_out=nl_io_errs, proto_scanner=nl_proto, stream_tag="stderr",
-        )
-        nl_proto.finish()
-        nl_err = b"".join(nl_chunks)
-        if nl_scan[1] and not any(mk in nl_err for mk in _OUTER_FAULT_MARKERS):
-            nl_err = nl_err + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
-        if nl_io_errs:
-            nl_err = nl_err + b"\nSELFTEST_FAULT: custom stderr drain failed: " + "; ".join(nl_io_errs).encode("utf-8", "replace") + b"\n"
-        nl_cap_fault = getattr(got_nl, "capture_fault", None)
-        if nl_cap_fault is None and nl_io_errs:
-            nl_cap_fault = "; ".join(nl_io_errs)
-        got = _repack_run(got_nl, stderr=nl_err, err_proto=nl_proto.summary(), capture_fault=nl_cap_fault)
-        win_nb_launched = os.path.exists(win_nb_marker)
-    finally:
-        r_nl_f.close()
-        if w_nl is not None:
-            os.close(w_nl)
+    with tempfile.TemporaryDirectory(prefix="precheck-win-nb-") as _nl_dir2:
+        win_nb_marker = os.path.join(_nl_dir2, "nb.mark")
+        r_nl, w_nl = os.pipe()
+        r_nl_f = os.fdopen(r_nl, "rb", buffering=0)
         try:
-            os.unlink(win_nb_marker)
-        except OSError:
-            pass
+            import fcntl as _nl_fcntl
+            _nl_fcntl.fcntl(w_nl, _nl_fcntl.F_SETFL, _nl_fcntl.fcntl(w_nl, _nl_fcntl.F_GETFL) | os.O_NONBLOCK)
+            got_nl = run(win_nb_marker, [script, r, base, green, "proof/x"], py=("-c", non_linux), stderr=w_nl)
+            os.close(w_nl); w_nl = None
+            nl_chunks = []
+            nl_scan = [b"", False]
+            nl_io_errs = []
+            nl_proto = _StderrProtocolScanner()
+            _drain_stream_bounded(
+                r_nl_f, nl_chunks, 0, scan_state=nl_scan, until_eof=True,
+                io_errors_out=nl_io_errs, proto_scanner=nl_proto, stream_tag="stderr",
+            )
+            nl_proto.finish()
+            nl_err = b"".join(nl_chunks)
+            if nl_scan[1] and not any(mk in nl_err for mk in _OUTER_FAULT_MARKERS):
+                nl_err = nl_err + b"\nSELFTEST_FAULT: fault diagnostic seen beyond retained stderr cap\n"
+            if nl_io_errs:
+                nl_err = nl_err + b"\nSELFTEST_FAULT: custom stderr drain failed: " + "; ".join(nl_io_errs).encode("utf-8", "replace") + b"\n"
+            nl_cap_fault = getattr(got_nl, "capture_fault", None)
+            if nl_cap_fault is None and nl_io_errs:
+                nl_cap_fault = "; ".join(nl_io_errs)
+            win_nb_mark = _read_private_marker(win_nb_marker)
+            if nl_cap_fault is None and win_nb_mark.startswith(b"SELFTEST_FAULT:"):
+                nl_cap_fault = win_nb_mark.decode("utf-8", "replace")
+            got = _repack_run(got_nl, stderr=nl_err, err_proto=nl_proto.summary(), capture_fault=nl_cap_fault)
+            win_nb_launched = bool(win_nb_mark)
+        finally:
+            r_nl_f.close()
+            if w_nl is not None:
+                os.close(w_nl)
     _record_cli_result(
         results,
         "R57/R66 非 Linux 平台共享 O_NONBLOCK stderr 管道不跳过定时保护且直接退 2 不启动 Git",
@@ -2733,17 +2788,13 @@ if launched[0]:
     raise SystemExit(10)
 raise SystemExit(exit_code)
 """
-    with tempfile.NamedTemporaryFile(prefix="precheck-dar-", suffix=".mark", delete=False) as _mf3:
-        dar_marker = _mf3.name
-    os.unlink(dar_marker)
-    try:
+    with tempfile.TemporaryDirectory(prefix="precheck-dar-") as _nl_dir3:
+        dar_marker = os.path.join(_nl_dir3, "dar.mark")
         got_dar = run(dar_marker, [script, r, base, green, "proof/x"], py=("-c", darwin_sim))
-        dar_launched = os.path.exists(dar_marker)
-    finally:
-        try:
-            os.unlink(dar_marker)
-        except OSError:
-            pass
+        dar_mark = _read_private_marker(dar_marker)
+        if dar_mark.startswith(b"SELFTEST_FAULT:"):
+            got_dar = _repack_run(got_dar, capture_fault=dar_mark.decode("utf-8", "replace"))
+        dar_launched = bool(dar_mark)
     expect("R57 非 Linux 平台（模拟 darwin 含 SIGALRM）输出 prlimit GIT 故障并退 2 且不启动 Git",
            got_dar, 2, {"GIT"}, not got_dar[1] and b"prlimit" in got_dar[2] and b"Traceback" not in got_dar[2] and not dar_launched,
            allow_rcs=(10,) if _is_clean_selftest_fail(got_dar) else ())
@@ -4107,10 +4158,12 @@ def _probe_fn_00e_probe_supervisor():
             gc_grace_done = os.path.join(td, "outer-grace.done")
             gc_kill_pid = os.path.join(td, "outer-kill-gc.pid")
             gc_crash_pid = os.path.join(td, "outer-crash-gc.pid")
+            gc_leak_pid = os.path.join(td, "outer-leak-gc.pid")
             gc_script = os.path.join(td, "gc_sleep.py")
             mid_grace_py = os.path.join(td, "mid_grace.py")
             mid_wedged_py = os.path.join(td, "mid_wedged.py")
             mid_crash_py = os.path.join(td, "mid_crash.py")
+            mid_leak_py = os.path.join(td, "mid_leak.py")
             open(gc_script, "w", encoding="ascii").write(
                 "import os, sys, time\\n"
                 "f = open(sys.argv[1], 'w', encoding='ascii')\\n"
@@ -4144,6 +4197,15 @@ def _probe_fn_00e_probe_supervisor():
                 "    time.sleep(0.01)\\n"
                 "raise RuntimeError('crashed before pipe timeout')\\n"
             )
+            open(mid_leak_py, "w", encoding="ascii").write(
+                "import os, subprocess, sys, time\\n"
+                "subprocess.Popen([sys.executable, '-I', sys.argv[1], sys.argv[2]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)\\n"
+                "for _ in range(100):\\n"
+                "    if os.path.exists(sys.argv[2]) and open(sys.argv[2]).read().strip().isdigit(): break\\n"
+                "    time.sleep(0.01)\\n"
+                "sys.stdout.buffer.write(b'PRECHECK GREEN OK ' + (b'a' * 40) + b' role=proof' + bytes([10]))\\n"
+                "sys.stdout.buffer.flush()\\n"
+            )
             outer_script = (
                 "import importlib.util, os, subprocess, sys, time\\n"
                 "spec = importlib.util.spec_from_file_location('st_mod', sys.argv[1])\\n"
@@ -4151,7 +4213,7 @@ def _probe_fn_00e_probe_supervisor():
                 "spec.loader.exec_module(st)\\n"
                 "assert st._drain_outer_descendants() is False, 'unarmed subreaper falsely reported drained'\\n"
                 "assert st._arm_subreaper(), 'outer _arm_subreaper failed'\\n"
-                "gc_py, mg_py, mw_py, gc_g, done_g, gc_k, mc_py, gc_c = sys.argv[2:10]\\n"
+                "gc_py, mg_py, mw_py, gc_g, done_g, gc_k, mc_py, gc_c, ml_py, gc_l = sys.argv[2:12]\\n"
                 "p1 = subprocess.Popen([sys.executable, '-I', mg_py, gc_py, gc_g, done_g], start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\\n"
                 "for _ in range(100):\\n"
                 "    if os.path.exists(gc_g) and open(gc_g).read().strip().isdigit(): break\\n"
@@ -4183,11 +4245,21 @@ def _probe_fn_00e_probe_supervisor():
                 "try:\\n"
                 "    os.kill(gpid3, 0); raise AssertionError('crash pipe-holder grandchild survived')\\n"
                 "except ProcessLookupError: pass\\n"
+                "got_lk = st.run(ml_py, [gc_py, gc_l], timeout=3.0)\\n"
+                "assert got_lk[0] == 125 and getattr(got_lk, 'capture_fault', None), f'normal exit with detached descendant was not flagged as FAULT (R94): {got_lk!r}'\\n"
+                "assert b'SELFTEST_FAULT: surviving descendant(s) detected after process exit' in got_lk[2], f'missing surviving descendant diagnostic: {got_lk[2]!r}'\\n"
+                "rec_lk = []\\n"
+                "st._record_cli_result(rec_lk, 'c_lk', True, got_lk)\\n"
+                "assert st.evaluate_mutant_result(('c_lk',), (), *st._classify_results(rec_lk))[0] == 'FAULT', f'leaked descendant on normal exit not classified as FAULT: {rec_lk!r}'\\n"
+                "gpid4 = int(open(gc_l).read().strip())\\n"
+                "try:\\n"
+                "    os.kill(gpid4, 0); raise AssertionError('detached descendant survived run() fallback cleanup')\\n"
+                "except ProcessLookupError: pass\\n"
             )
             res_oc, tok_oc = _make_inner_res(td, "outer_cleanup")
             p_oc = subprocess.Popen(
                 [sys.executable, "-I", "-c", _wrap_assert_script(outer_script, res_oc, tok_oc),
-                 sys.argv[7], gc_script, mid_grace_py, mid_wedged_py, gc_grace_pid, gc_grace_done, gc_kill_pid, mid_crash_py, gc_crash_pid],
+                 sys.argv[7], gc_script, mid_grace_py, mid_wedged_py, gc_grace_pid, gc_grace_done, gc_kill_pid, mid_crash_py, gc_crash_pid, mid_leak_py, gc_leak_pid],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
@@ -4769,6 +4841,32 @@ def _probe_fn_00e_probe_supervisor():
                 st_g_tb["out"] = orig_st_out
                 import shutil as _sh_ne
                 _sh_ne.rmtree(_noexec_td, ignore_errors=True)
+            # R94: _read_private_marker must never follow symlinks, block on FIFOs, or read unbounded bytes; non-regular/oversized markers become FAULT.
+            _mk_td = os.path.join(td, "marker-probe-dir")
+            os.makedirs(_mk_td, exist_ok=True)
+            try:
+                _mk_reg = os.path.join(_mk_td, "reg.mark")
+                open(_mk_reg, "wb").write(b"CLEAN\\n")
+                assert st_mod_tb["_read_private_marker"](_mk_reg) == b"CLEAN\\n", "_read_private_marker failed on regular file"
+                assert st_mod_tb["_read_private_marker"](os.path.join(_mk_td, "missing.mark")) == b"", "_read_private_marker failed on missing file"
+                _mk_fifo = os.path.join(_mk_td, "fifo.mark")
+                os.mkfifo(_mk_fifo)
+                _fifo_res = st_mod_tb["_read_private_marker"](_mk_fifo)
+                assert _fifo_res.startswith(b"SELFTEST_FAULT: non-regular"), f"_read_private_marker did not reject FIFO without blocking: {_fifo_res!r}"
+                _mk_sym = os.path.join(_mk_td, "sym.mark")
+                os.symlink(_mk_reg, _mk_sym)
+                _sym_res = st_mod_tb["_read_private_marker"](_mk_sym)
+                assert _sym_res.startswith(b"SELFTEST_FAULT: marker open failed"), f"_read_private_marker followed symlink: {_sym_res!r}"
+                _mk_big = os.path.join(_mk_td, "big.mark")
+                open(_mk_big, "wb").write(b"X" * 9000)
+                _big_res = st_mod_tb["_read_private_marker"](_mk_big, max_bytes=8192)
+                assert _big_res.startswith(b"SELFTEST_FAULT: marker file exceeded cap"), f"_read_private_marker did not cap oversized file: {_big_res!r}"
+                _r47_ok_g = b"PRECHECK GREEN OK " + (b"a" * 40) + b" role=proof\\n"
+                _r47_fifo_eval = st_mod_tb["_combine_r47_results"]("r47_fifo_test", (0, _r47_ok_g, b""), (0, _r47_ok_g, b""), _fifo_res, _r47_ok_g)
+                assert _r47_fifo_eval[3] == "FAULT" and _r47_fifo_eval[1] is False, f"_combine_r47_results did not classify FIFO marker as FAULT: {_r47_fifo_eval!r}"
+            finally:
+                import shutil as _sh_mk
+                _sh_mk.rmtree(_mk_td, ignore_errors=True)
             # Missing trailing newline, extra whitespace, or unwritable result file must raise _ProbeFault, never PASS; unexpected INTERNAL fault in runner must raise _ProbeFault, never AssertionError.
             for _bad_pass_raw in (f"{tk_tb}:PASS", f" {tk_tb}:PASS\\n", f"{tk_tb}:PASS\\n\\n"):
                 with open(rp_tb, "w", encoding="utf-8") as _f_tb:
@@ -9566,34 +9664,38 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             raise SystemExit(125)
 """
     probe_ids = ('00a_ref_case_symlink', '00b_ref_lstat_open_err', '00c_old_head_single_hop', '00d_nonstd_head_symlink', '00e_probe_supervisor', '01_git_timeout', '02_cf_query_timeout', '03_cf_stderr_trickle', '04_cf_close_wait', '05a_r64_forward_stderr_blocking', '05_full_stderr_pipe', '06_sigterm_cleanup', '07_blocking_pipe_sigalrm', '07b_r85_sigalrm_blocked_pending', '08_cli_fault_full_stderr', '09a_sigterm_popen_race', '09b_sigterm_waitpid_lock', '09c_sigterm_timeout_cleanup', '09d_dstate_wait_bound', '09e1_r101_spawn_startup_timeout', '09e2_r102_spawn_startup_sigterm', '09e_spawn_startup_bounds', '10a_nonzero_git_bg', '10b_nonzero_cf_bg', '10c_ok128_bg', '10d_cf_stdin_blk', '11a_pipe_buf_atomic', '11c_pollout_page_slot', '11d_stderr_leading_lf', '12a_prereap_killpg', '12b_repeat_itimer', '12c_nonblock_eagain', '12d_cf_close_flood', '13a_sigchld_echild', '13b_bounded_stdout_hdr', '13c_open_reg_toctou', '13d_no_sigalrm_full_stderr', '13e_setitimer_pkill_fallback', '13g_both_refused', '13g2_r106_cross_thread_pkill', '13g3a_r113_os_kill_fallback', '13g3b_r113_watchdog_dual_fail', '13g4_r114_active_proc_no_wd', '13f_pack_refs_race', '11b_steady_red_lines')
-    probe_log = None
-    probe_script = None
     probe_done = {}
     cleanup_confirmed = False
     cleanup_failed_detail = None
-    try:
-        with tempfile.NamedTemporaryFile(prefix="precheck-probe-", suffix=".jsonl", delete=False) as _pf:
-            probe_log = _pf.name
-        with tempfile.NamedTemporaryFile(prefix="precheck-probe-", suffix=".py", mode="w", encoding="utf-8", delete=False) as _psf:
+    with tempfile.TemporaryDirectory(prefix="precheck-probe-") as _probe_dir:
+        probe_log = os.path.join(_probe_dir, "probe.jsonl")
+        probe_script = os.path.join(_probe_dir, "probe.py")
+        with open(probe_script, "w", encoding="utf-8") as _psf:
             _psf.write(case_probe)
-            probe_script = _psf.name
         got_case = run(probe_script, [script, r, repo.linked_wt, green, repo.head_nonstd_symlink, probe_log, os.path.abspath(__file__)],
                        timeout=180, grace_sec=6.0)
-        if os.path.exists(probe_log):
+        try:
+            _pfd = os.open(probe_log, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        except FileNotFoundError:
+            _pfd = None
+        except OSError as _poe:
+            _pfd = None
+            cleanup_failed_detail = "打开探针日志失败：%s" % (_poe.strerror or _poe)
+        if _pfd is not None:
             try:
-                with open(probe_log, "r", encoding="utf-8") as _rf:
-                    probe_done, cleanup_confirmed, cleanup_failed_detail = _parse_combined_probe_log(_rf, probe_ids)
+                if not stat.S_ISREG(os.fstat(_pfd).st_mode):
+                    cleanup_failed_detail = "探针日志不是普通文件"
+                else:
+                    with os.fdopen(_pfd, "r", encoding="utf-8") as _rf:
+                        _pfd = None
+                        probe_done, cleanup_confirmed, cleanup_failed_detail = _parse_combined_probe_log(_rf, probe_ids)
             except UnicodeDecodeError as _ude:
                 probe_done = {}
                 cleanup_confirmed = False
                 cleanup_failed_detail = "探针日志含非法 UTF-8 字节：%s" % _ude
-    finally:
-        for _tmp_p in (probe_log, probe_script):
-            if _tmp_p:
-                try:
-                    os.unlink(_tmp_p)
-                except OSError:
-                    pass
+            finally:
+                if _pfd is not None:
+                    os.close(_pfd)
     results.append(_eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_detail))
     for _pid in probe_ids:
         _cname = "探针:" + _pid
@@ -9762,9 +9864,6 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                      env=repo.warn_show_ref, py=("-c", close_in_err),
                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     # 实测 fd 2 启动关闭后被复用为可写管道时，forward_stderr 绝不得向 fd 2 写出任何 Git 警告字节（直接验杀 R47）。
-    with tempfile.NamedTemporaryFile(prefix="precheck-r47-", suffix=".mark", delete=False) as _r47f:
-        r47_mark = _r47f.name
-    os.unlink(r47_mark)
     r47_canary = (
         "import fcntl, os, runpy, sys\n"
         "mark = sys.argv[1]\n"
@@ -9792,16 +9891,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
         "g['check'] = _wrapped_check\n"
         "raise SystemExit(m['main'](sys.argv[2:]))\n"
     )
-    try:
+    with tempfile.TemporaryDirectory(prefix="precheck-r47-") as _r47_dir:
+        r47_mark = os.path.join(_r47_dir, "r47.mark")
         got_r47_c = run(r47_mark, [script, repo.warn_config_repo, base, green, "proof/x"],
                         env=repo.warn_show_ref, py=("-c", r47_canary),
                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        r47_status = open(r47_mark, "rb").read() if os.path.exists(r47_mark) else b""
-    finally:
-        try:
-            os.unlink(r47_mark)
-        except OSError:
-            pass
+        r47_status = _read_private_marker(r47_mark)
     r47_green = b"PRECHECK GREEN OK %s role=proof\n" % green.encode()
     results.append(_combine_r47_results(
         "R47 标准输入与标准错误均关闭时 Git 警告不写入复用的 fd 2 管道（绿例仍退 0）",
