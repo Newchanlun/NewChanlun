@@ -28,7 +28,6 @@ use crate::content_store::{ReadSnapshot, SnapshotQuery};
     allow(unused_imports, reason = "#1488 再合 #1608：仅测试使用")
 )]
 use crate::{canonical_json, content_manifest, content_manifest::ManifestMetadata, tb02a};
-use newchan_rust::s_content::path::path_code;
 #[cfg(test)]
 use newchan_rust::s_content::path::{lookup_path, PathStep};
 use newchan_rust::s_content::{
@@ -132,16 +131,6 @@ fn scalar_ref(
     }
     bj::render_json(s, child.view()).map_err(err)
 }
-fn is_field_shape_error(error: &sc::CodecError) -> bool {
-    matches!(
-        error.code(),
-        path_code::PATH_FIELD_MISSING
-            | path_code::PATH_INDEX_RANGE
-            | sc::code::SEQUENCE_SHAPE
-            | sc::code::OBJECT_KEY_ORDER
-            | sc::code::DUPLICATE_KEY
-    )
-}
 
 fn parse_plain_json_string(bytes: &[u8]) -> Option<&str> {
     if bytes.len() < 2 || bytes[0] != b'"' || bytes[bytes.len() - 1] != b'"' {
@@ -222,6 +211,13 @@ fn text_from_ref_view(
         if let Some(text) = parse_plain_json_string(bytes.bytes()) {
             return s.native_text(text).map_err(err);
         }
+        let value = s.parse_rendered_plain(bytes.bytes()).map_err(err)?;
+        drop(bytes);
+        let text = value
+            .as_ref()
+            .as_str()
+            .ok_or_else(|| err(format!("{key} 不是文本")))?;
+        return s.native_text(text).map_err(err);
     }
     let value = bj::render_json(s, child).map_err(err)?;
     let text = value
@@ -245,16 +241,7 @@ fn lookup_exact_fields<'a>(
     root: sc::RefView<'_>,
     names: &[&'a str],
 ) -> Result<super::audit_store::RefFields<'a>, String> {
-    match s.lookup_fields_ref(root, names) {
-        Ok(fields) => Ok(fields),
-        Err(error) if is_field_shape_error(&error) => {
-            for key in names {
-                field_ref(s, root, key)?;
-            }
-            Err(err(error))
-        }
-        Err(error) => Err(err(error)),
-    }
+    s.lookup_fields_ref(root, names).map_err(err)
 }
 
 fn lookup_subset_fields<'a>(
@@ -262,16 +249,7 @@ fn lookup_subset_fields<'a>(
     root: sc::RefView<'_>,
     names: &[&'a str],
 ) -> Result<super::audit_store::RefFields<'a>, String> {
-    match s.lookup_subset_ref(root, names) {
-        Ok(fields) => Ok(fields),
-        Err(error) if is_field_shape_error(&error) => {
-            for key in names {
-                field_ref(s, root, key)?;
-            }
-            Err(err(error))
-        }
-        Err(error) => Err(err(error)),
-    }
+    s.lookup_subset_ref(root, names).map_err(err)
 }
 
 fn get_field<'a>(

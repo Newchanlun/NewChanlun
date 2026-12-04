@@ -1069,137 +1069,6 @@ pub(super) fn catalog_axes_admitted<'a, 'objects, 'changes>(
     let raw = raw.into();
     let withdrawals = withdrawals.into();
     let replaces = replaces.into();
-    // Zero-alloc canonical fast-path for request_id of the form ["<kind>"...] or [["<kind>"...]...].
-    // Returns None on any escape, whitespace, or unexpected syntax so caller falls back to full parse().
-    fn fast_request_kind(raw: &str) -> Option<&str> {
-        let bytes = raw.as_bytes();
-        let start = if bytes.starts_with(b"[\"") {
-            2
-        } else if bytes.starts_with(b"[[\"") {
-            3
-        } else {
-            return None;
-        };
-        let mut i = start;
-        while i < bytes.len() {
-            let b = bytes[i];
-            if b == b'"' {
-                let next = *bytes.get(i + 1)?;
-                if next == b',' || next == b']' {
-                    return Some(&raw[start..i]);
-                }
-                return None;
-            }
-            if b == b'\\' || b < 0x20 {
-                return None;
-            }
-            i += 1;
-        }
-        None
-    }
-    // Zero-alloc top-level JSON object scanner for canonical step payload_json "comparisons" field.
-    // Returns Some(true) if top-level "comparisons" is [], Some(false) if non-empty array, None on fallback.
-    fn fast_top_level_comparisons_empty(raw: &str) -> Option<bool> {
-        let b = raw.as_bytes();
-        let mut i = 0usize;
-        let skip_ws = |idx: &mut usize| {
-            while *idx < b.len() && matches!(b[*idx], b' ' | b'\t' | b'\n' | b'\r') {
-                *idx += 1;
-            }
-        };
-        skip_ws(&mut i);
-        if *b.get(i)? != b'{' {
-            return None;
-        }
-        i += 1;
-        loop {
-            skip_ws(&mut i);
-            match *b.get(i)? {
-                b'}' => return None,
-                b'"' => {}
-                _ => return None,
-            }
-            i += 1;
-            let key_start = i;
-            let mut has_escape = false;
-            while i < b.len() {
-                match b[i] {
-                    b'\\' => {
-                        has_escape = true;
-                        i += 2;
-                    }
-                    b'"' => break,
-                    _ => i += 1,
-                }
-            }
-            if i >= b.len() {
-                return None;
-            }
-            let key = &raw[key_start..i];
-            i += 1;
-            skip_ws(&mut i);
-            if *b.get(i)? != b':' {
-                return None;
-            }
-            i += 1;
-            skip_ws(&mut i);
-            if !has_escape && key == "comparisons" {
-                if *b.get(i)? != b'[' {
-                    return None;
-                }
-                i += 1;
-                skip_ws(&mut i);
-                return match *b.get(i)? {
-                    b']' => Some(true),
-                    _ => Some(false),
-                };
-            }
-            // Skip arbitrary JSON value at current depth.
-            let mut depth = 0usize;
-            loop {
-                match *b.get(i)? {
-                    b'"' => {
-                        i += 1;
-                        while i < b.len() {
-                            match b[i] {
-                                b'\\' => i += 2,
-                                b'"' => {
-                                    i += 1;
-                                    break;
-                                }
-                                _ => i += 1,
-                            }
-                        }
-                        if depth == 0 {
-                            break;
-                        }
-                    }
-                    b'{' | b'[' => {
-                        depth += 1;
-                        i += 1;
-                    }
-                    b'}' | b']' => {
-                        if depth == 0 {
-                            break;
-                        }
-                        depth -= 1;
-                        i += 1;
-                        if depth == 0 {
-                            break;
-                        }
-                    }
-                    b',' if depth == 0 => break,
-                    _ => i += 1,
-                }
-            }
-            skip_ws(&mut i);
-            match *b.get(i)? {
-                b',' => i += 1,
-                b'}' => return None,
-                _ => return None,
-            }
-        }
-    }
     let knowledge = objects
         .iter()
         .find(|o| field(*o, "kind").as_str() == Some("CC-054.knowledge_state"))
@@ -1241,18 +1110,12 @@ pub(super) fn catalog_axes_admitted<'a, 'objects, 'changes>(
             })
         }) {
             if matches!(axis, "CC-001" | "CC-002" | "CC-003") {
-                let payload_text = field(o, "payload_json").as_str().unwrap();
-                let empty = match fast_top_level_comparisons_empty(payload_text) {
-                    Some(is_empty) => is_empty,
-                    None => {
-                        let payload = parse(store, payload_text)?;
-                        field(payload.view(), "comparisons")
-                            .as_array()
-                            .unwrap()
-                            .is_empty()
-                    }
-                };
-                if empty {
+                let payload = parse(store, field(o, "payload_json").as_str().unwrap())?;
+                if field(payload.view(), "comparisons")
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+                {
                     continue;
                 }
             }
@@ -1279,25 +1142,19 @@ pub(super) fn catalog_axes_admitted<'a, 'objects, 'changes>(
                 }
             } else if !matches!(axis, "CC-001" | "CC-002" | "CC-003" | "CC-056") {
                 for request in field(k.view(), "requests").as_array().unwrap().iter() {
-                    let req_id = field(request, "request_id").as_str().unwrap();
-                    let matched = match fast_request_kind(req_id) {
-                        Some(first) => first == kind,
-                        None => {
-                            let key = parse(store, req_id)?;
-                            let first = key
-                                .view()
-                                .as_array()
-                                .and_then(|a| a.get(0))
-                                .unwrap_or(JsonView::Null);
-                            first.as_str() == Some(kind)
-                                || first
-                                    .as_array()
-                                    .and_then(|a| a.get(0))
-                                    .and_then(|v| v.as_str())
-                                    == Some(kind)
-                        }
-                    };
-                    if matched {
+                    let key = parse(store, field(request, "request_id").as_str().unwrap())?;
+                    let first = key
+                        .view()
+                        .as_array()
+                        .and_then(|a| a.get(0))
+                        .unwrap_or(JsonView::Null);
+                    if first.as_str() == Some(kind)
+                        || first
+                            .as_array()
+                            .and_then(|a| a.get(0))
+                            .and_then(|v| v.as_str())
+                            == Some(kind)
+                    {
                         for r in field(request, "reasons").as_array().unwrap().iter() {
                             add_reason(r)?;
                         }

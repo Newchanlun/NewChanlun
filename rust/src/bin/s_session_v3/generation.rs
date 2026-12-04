@@ -2339,7 +2339,12 @@ fn typed_kind(
             return native_text(store, text);
         }
     }
-    let value = bj::render_json(store, kind.view())?;
+    let value = bj::legacy_json_owner_admitted(
+        &bytes[..],
+        store.allocation_budget().as_ref(),
+        store.codec_work(),
+    )?;
+    drop(bytes);
     let text = value
         .view()
         .as_str()

@@ -35,6 +35,33 @@ fn identity(v: &Value, field: &str) -> Result<String, String> {
         .to_string())
 }
 
+/// 严格 JSON 值相等（区分 `-0.0` 与 `0.0` 及整型与浮点），确保短路比较与 `canonical_json` 口径一致。
+fn strict_json_eq(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::Number(x), Value::Number(y)) => {
+            if x.is_f64() || y.is_f64() {
+                x.is_f64()
+                    && y.is_f64()
+                    && x.as_f64().map(f64::to_bits) == y.as_f64().map(f64::to_bits)
+            } else {
+                x == y
+            }
+        }
+        (Value::String(x), Value::String(y)) => x == y,
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(u, v)| strict_json_eq(u, v))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(k, v1)| y.get(k).is_some_and(|v2| strict_json_eq(v1, v2)))
+        }
+        _ => false,
+    }
+}
+
 /// 共享不可变投影的**唯一保留量**记账：同一份原件（同一个 `Arc`）只算一次规范源字节，
 /// 不按持有视图的个数重复计费。
 fn account_unique(seen: &mut BTreeSet<usize>, total: &mut usize, value: &std::sync::Arc<Value>) {
@@ -168,7 +195,7 @@ impl Family {
             let already_seen = self.seen.contains(&id);
             if *born > g
                 || (!already_seen && *born != g)
-                || (stored.as_ref() != record
+                || (!strict_json_eq(stored.as_ref(), record)
                     && *canonical != canonical_json(&legacy_payload_projection(record)))
             {
                 return Err(format!(
@@ -199,7 +226,7 @@ impl Family {
             };
             if *born > g
                 || (!std::sync::Arc::ptr_eq(record, stored)
-                    && stored.as_ref() != record.as_ref()
+                    && !strict_json_eq(stored.as_ref(), record.as_ref())
                     && *canonical != canonical_json(&legacy_payload_projection(record)))
             {
                 return Err(format!(
@@ -504,7 +531,7 @@ impl AuditWalk {
                 }
                 Some(old) if !mode.changes_only() => {
                     // 旧 full 域：完整活动集重发，既有身份必须逐字段一致（同 ID 异内容不得吞掉）。
-                    if old.as_ref() != o
+                    if !strict_json_eq(old.as_ref(), o)
                         && canonical_json(&legacy_payload_projection(old))
                             != canonical_json(&legacy_payload_projection(o))
                     {
@@ -550,7 +577,9 @@ impl AuditWalk {
                 .iter()
                 .zip(index_next.iter())
                 .all(|((k1, v1), (k2, v2))| {
-                    k1 == k2 && (std::sync::Arc::ptr_eq(v1, v2) || v1.as_ref() == v2.as_ref())
+                    k1 == k2
+                        && (std::sync::Arc::ptr_eq(v1, v2)
+                            || strict_json_eq(v1.as_ref(), v2.as_ref()))
                 });
         if !delta_matches_index {
             let actual = normalize_record_iter(
@@ -652,7 +681,7 @@ impl AuditWalk {
                     first["observation_id"] = json!(slot.key());
                     first["batch_id"] = delta["index_frontier"].clone();
                     let original = project_observation_wire(&first)?;
-                    if stored.as_ref() != &original {
+                    if !strict_json_eq(stored.as_ref(), &original) {
                         same_record_iters(
                             std::iter::once(stored.as_ref()),
                             std::iter::once(&original),

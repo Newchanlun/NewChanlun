@@ -967,10 +967,7 @@ pub(crate) fn reproject_stored_wire_view(
                         }
                     }
                 }
-                Err(error) if !is_field_shape_error(&error) => {
-                    return Err(RecordError::Codec(error));
-                }
-                Err(_) => {}
+                Err(error) => return Err(RecordError::Codec(error)),
             }
         }
         let id_ref = store.lookup_field_ref(birth, "object_id")?;
@@ -1107,16 +1104,9 @@ fn check_wire_input_refs(
             });
         }
         const WIRE_GROUP_FIELDS: [&str; 3] = ["merged_index", "raw_refs", "dependency_refs"];
-        let group_fields = match store.lookup_subset_ref(group.view(), &WIRE_GROUP_FIELDS) {
-            Ok(fields) => fields,
-            Err(error) if is_field_shape_error(&error) => {
-                for name in WIRE_GROUP_FIELDS {
-                    resolve_field(store, group.view(), what, name)?;
-                }
-                return Err(RecordError::Codec(error));
-            }
-            Err(error) => return Err(RecordError::Codec(error)),
-        };
+        let group_fields = store
+            .lookup_subset_ref(group.view(), &WIRE_GROUP_FIELDS)
+            .map_err(|error| map_field_lookup_error(error, what))?;
         let merged = field_view(&group_fields, "merged_index", what)?;
         if merged.kind() != Kind::String {
             return Err(RecordError::Source {
@@ -1336,20 +1326,26 @@ fn index_path(index: u64) -> Vec<PathStep> {
     vec![PathStep::Index(index)]
 }
 
+/// 失败时直接映射当前 `CodecError`，绝不吞错后再次查询同一 `store`（保护 `WorkScope` 首次 Err 短路契约）。
+fn map_field_lookup_error(error: CodecError, what: &'static str) -> RecordError {
+    match error.code() {
+        path_code::PATH_FIELD_MISSING | path_code::PATH_INDEX_RANGE => RecordError::Source {
+            what,
+            detail: format!("{error}"),
+        },
+        sc::code::SEQUENCE_SHAPE if error.detail() == "字段序列长度与清单不符" => {
+            RecordError::Source {
+                what,
+                detail: format!("{error}"),
+            }
+        }
+        _ => RecordError::Codec(error),
+    }
+}
+
 /// 对象字段集 exact 核：字段数相等 + 每个声明键可定位。
 ///
 /// 对象键唯一（§5.2）⟹ 计数相等且全键在场即无缺无多；本函数不展开任何子图。
-fn is_field_shape_error(error: &CodecError) -> bool {
-    matches!(
-        error.code(),
-        path_code::PATH_FIELD_MISSING
-            | path_code::PATH_INDEX_RANGE
-            | sc::code::SEQUENCE_SHAPE
-            | sc::code::OBJECT_KEY_ORDER
-            | sc::code::DUPLICATE_KEY
-    )
-}
-
 fn expect_object_fields<'a>(
     store: &mut (impl CodecRead + ?Sized),
     root: sc::RefView<'_>,
@@ -1377,16 +1373,9 @@ fn expect_object_fields<'a>(
             })
         }
     }
-    match store.lookup_subset_ref(root, fields) {
-        Ok(values) => Ok(values),
-        Err(error) if is_field_shape_error(&error) => {
-            for name in fields {
-                resolve_field(store, root, what, name)?;
-            }
-            Err(RecordError::Codec(error))
-        }
-        Err(error) => Err(RecordError::Codec(error)),
-    }
+    store
+        .lookup_subset_ref(root, fields)
+        .map_err(|error| map_field_lookup_error(error, what))
 }
 
 fn field_view<'a>(
@@ -1441,6 +1430,21 @@ fn read_wire_text_view(
                 .native_text(text)
                 .map_err(|detail| RecordError::Source { what, detail });
         }
+        let value = super::business_json::legacy_json_owner_admitted(
+            bytes.bytes(),
+            store.allocation_budget().as_ref(),
+            store.codec_work(),
+        )
+        .map_err(|detail| RecordError::Source { what, detail })?;
+        drop(bytes);
+        let view = value.view();
+        let text = view.as_str().ok_or_else(|| RecordError::Source {
+            what,
+            detail: "StorageUnavailable：预期文本".to_string(),
+        })?;
+        return store
+            .native_text(text)
+            .map_err(|detail| RecordError::Source { what, detail });
     }
     crate::v3::business_json::read_text(store, target)
         .map_err(|detail| RecordError::Source { what, detail })
