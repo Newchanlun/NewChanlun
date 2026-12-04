@@ -168,3 +168,5 @@ python3 manual20.py > manual20.txt
 **未覆盖**：清单 1–10 指定的检查均已完成。未覆盖的是更强的外推：清单 5 的全量 Lean 复算限 0..4、9–12 段；0..5 的数值与 0..4 的 13 段来自独立有限价位枚举，未冒充任意价格、任意长度或含退化段的穷尽证明。清单 2 的稳定定理不作任意长度的全塔重算保证。没有替作者补一般定理。
 
 **镜像**：唯一同步入口为 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "fm-pre-nine-audit"`。提交自身的 SHA 在提交后才可读取；本地交付本据脚本回执补记，不为回填 SHA 另推一次。
+
+同步回执：已推送 `wip/fm-pre-research-mirror`，新 commit SHA：`550be5e8c8b8950ab95c8b650634dd88fe28071e`（MIRROR.log）。

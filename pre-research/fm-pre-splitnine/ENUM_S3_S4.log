@@ -1,0 +1,149 @@
+=== vmax=0..4 len=9 ===
+total=97240
+[S3 depth] carry: d0=2678 d1=94562 d2=0 d3+=0 | split: d0=2678 d1=94562 d2=0 d3+=0 | reg: d0=4094 d1=93146 d2=0 d3+=0
+[S3 L1 center] carry: any=0 (at0=0) | split: any=74344 (at0=74344) | extra_split=74344 (lastUnseeded=1416) | extra_carry=0 | all_split_lastUnseeded=1416 (in_splitL1=1416)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=95824 diff=1416 (l0same_l1diff=0 depth_diff=1416) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=1416 seedCap9Brk=0 seedCap9Long=0 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,2,0,2,0,3,2,3,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,2,0,2,0,3,2,4,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,2,0,2,0,4,2,3,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[0,2,0,2,0,3,2,3,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_open #2] ps=[0,2,0,2,0,3,2,4,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_depth_diff #1] ps=[0,2,0,2,0,3,2,3,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_depth_diff #2] ps=[0,2,0,2,0,3,2,4,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+=== vmax=0..4 len=10 ===
+total=279994
+[S3 depth] carry: d0=0 d1=279994 d2=0 d3+=0 | split: d0=0 d1=279994 d2=0 d3+=0 | reg: d0=1976 d1=278018 d2=0 d3+=0
+[S3 L1 center] carry: any=94 (at0=94) | split: any=228522 (at0=228522) | extra_split=228428 (lastUnseeded=1976) | extra_carry=0 | all_split_lastUnseeded=1976 (in_splitL1=1976)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=278018 diff=1976 (l0same_l1diff=0 depth_diff=1976) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=1976 seedCap9Brk=0 seedCap9Long=0 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,2,0,2,0,3,2,3,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,2,0,2,0,3,2,4,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,2,0,2,0,4,2,3,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[0,2,0,2,0,3,2,3,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_open #2] ps=[0,2,0,2,0,3,2,4,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_depth_diff #1] ps=[0,2,0,2,0,3,2,3,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_depth_diff #2] ps=[0,2,0,2,0,3,2,4,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+=== vmax=0..4 len=11 ===
+total=806208
+[S3 depth] carry: d0=0 d1=806208 d2=0 d3+=0 | split: d0=0 d1=806208 d2=0 d3+=0 | reg: d0=112 d1=806096 d2=0 d3+=0
+[S3 L1 center] carry: any=130 (at0=130) | split: any=654800 (at0=654800) | extra_split=654670 (lastUnseeded=7288) | extra_carry=0 | all_split_lastUnseeded=7288 (in_splitL1=7288)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=798920 diff=7288 (l0same_l1diff=0 depth_diff=112) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=112 seedCap9Brk=280 seedCap9Long=6896 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,2,0,2,0,3,2,3,0,1,0,3] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[1,0,3,2,3,0,4,3,4,0,2,0] carry=[[0,10]] split=[[0,4,7,10]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_open #2] ps=[1,0,3,2,3,0,4,3,4,0,2,1] carry=[[0,10]] split=[[0,4,7,10]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_brk #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_brk #2] ps=[0,3,2,3,0,4,3,4,1,2,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+  ex[s4_depth_diff #1] ps=[1,0,3,2,3,0,4,3,4,0,2,0] carry=[[0,10]] split=[[0,4,7,10]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_depth_diff #2] ps=[1,0,3,2,3,0,4,3,4,0,2,1] carry=[[0,10]] split=[[0,4,7,10]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+=== vmax=0..4 len=12 ===
+total=2321386
+[S3 depth] carry: d0=0 d1=2321386 d2=0 d3+=0 | split: d0=0 d1=2321386 d2=0 d3+=0 | reg: d0=0 d1=2321386 d2=0 d3+=0
+[S3 L1 center] carry: any=1242 (at0=1242) | split: any=1915408 (at0=1915408) | extra_split=1914166 (lastUnseeded=19344) | extra_carry=0 | all_split_lastUnseeded=19344 (in_splitL1=19344)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=2302042 diff=19344 (l0same_l1diff=0 depth_diff=0) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=256 seedCap9Brk=336 seedCap9Long=18752 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,1,0,3,2,3,0,2,0,2,0,4,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,1,0,3,2,3,0,2,0,2,1,4,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,1,0,3,2,3,0,2,1,2,0,4,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[0,1,0,3,2,3,0,2,0,2,0,4,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=3)
+  ex[s4_seed_open #2] ps=[0,1,0,3,2,3,0,2,0,2,1,4,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=3)
+  ex[s4_seed_cap9_brk #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_brk #2] ps=[0,3,2,3,0,4,3,4,1,2,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+=== vmax=0..4 len=13 ===
+total=6684162
+[S3 depth] carry: d0=0 d1=6684162 d2=0 d3+=0 | split: d0=0 d1=6684162 d2=0 d3+=0 | reg: d0=0 d1=6684162 d2=0 d3+=0
+[S3 L1 center] carry: any=2314 (at0=2314) | split: any=5508102 (at0=5508102) | extra_split=5505788 (lastUnseeded=56904) | extra_carry=0 | all_split_lastUnseeded=56904 (in_splitL1=56904)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=6627258 diff=56904 (l0same_l1diff=0 depth_diff=0) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=256 seedCap9Brk=1176 seedCap9Long=55472 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,1,0,3,2,3,0,2,0,2,0,4,3,4] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,1,0,3,2,3,0,2,0,2,1,4,3,4] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,1,0,3,2,3,0,2,1,2,0,4,3,4] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[0,1,0,3,2,3,0,2,0,2,0,4,3,4] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=3)
+  ex[s4_seed_open #2] ps=[0,1,0,3,2,3,0,2,0,2,1,4,3,4] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=3)
+  ex[s4_seed_cap9_brk #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_brk #2] ps=[0,3,2,3,0,4,3,4,0,2,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #2] ps=[0,2,0,2,0,3,2,3,0,1,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+=== vmax=0..5 len=9 ===
+total=717342
+[S3 depth] carry: d0=26110 d1=691232 d2=0 d3+=0 | split: d0=26110 d1=691232 d2=0 d3+=0 | reg: d0=38118 d1=679224 d2=0 d3+=0
+[S3 L1 center] carry: any=0 (at0=0) | split: any=497822 (at0=497822) | extra_split=497822 (lastUnseeded=12008) | extra_carry=0 | all_split_lastUnseeded=12008 (in_splitL1=12008)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=705334 diff=12008 (l0same_l1diff=0 depth_diff=12008) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=12008 seedCap9Brk=0 seedCap9Long=0 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,2,0,2,0,3,2,3,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,2,0,2,0,3,2,4,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,2,0,2,0,3,2,5,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[0,2,0,2,0,3,2,3,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_open #2] ps=[0,2,0,2,0,3,2,4,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_depth_diff #1] ps=[0,2,0,2,0,3,2,3,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_depth_diff #2] ps=[0,2,0,2,0,3,2,4,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+=== vmax=0..5 len=10 ===
+total=2520286
+[S3 depth] carry: d0=0 d1=2520286 d2=0 d3+=0 | split: d0=0 d1=2520286 d2=0 d3+=0 | reg: d0=22056 d1=2498230 d2=0 d3+=0
+[S3 L1 center] carry: any=1584 (at0=1584) | split: any=1909454 (at0=1909454) | extra_split=1907870 (lastUnseeded=22056) | extra_carry=0 | all_split_lastUnseeded=22056 (in_splitL1=22056)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=2498230 diff=22056 (l0same_l1diff=0 depth_diff=22056) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=22056 seedCap9Brk=0 seedCap9Long=0 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,2,0,2,0,3,2,3,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,2,0,2,0,3,2,4,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,2,0,2,0,3,2,5,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[0,2,0,2,0,3,2,3,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_open #2] ps=[0,2,0,2,0,3,2,4,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_depth_diff #1] ps=[0,2,0,2,0,3,2,3,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_depth_diff #2] ps=[0,2,0,2,0,3,2,4,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+=== vmax=0..5 len=11 ===
+total=8854588
+[S3 depth] carry: d0=0 d1=8854588 d2=0 d3+=0 | split: d0=0 d1=8854588 d2=0 d3+=0 | reg: d0=2528 d1=8852060 d2=0 d3+=0
+[S3 L1 center] carry: any=3352 (at0=3352) | split: any=6672590 (at0=6672590) | extra_split=6669238 (lastUnseeded=96840) | extra_carry=0 | all_split_lastUnseeded=96840 (in_splitL1=96840)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=8757748 diff=96840 (l0same_l1diff=0 depth_diff=2528) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=2528 seedCap9Brk=5888 seedCap9Long=88424 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,2,0,2,0,3,2,3,0,1,0,3] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[1,0,3,2,3,0,4,3,4,0,2,0] carry=[[0,10]] split=[[0,4,7,10]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_open #2] ps=[1,0,3,2,3,0,4,3,4,0,2,1] carry=[[0,10]] split=[[0,4,7,10]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_brk #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_brk #2] ps=[0,3,2,3,0,4,3,4,1,2,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+  ex[s4_depth_diff #1] ps=[1,0,3,2,3,0,4,3,4,0,2,0] carry=[[0,10]] split=[[0,4,7,10]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_depth_diff #2] ps=[1,0,3,2,3,0,4,3,4,0,2,1] carry=[[0,10]] split=[[0,4,7,10]] regroup=[] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+=== vmax=0..5 len=12 ===
+total=31109184
+[S3 depth] carry: d0=0 d1=31109184 d2=0 d3+=0 | split: d0=0 d1=31109184 d2=0 d3+=0 | reg: d0=0 d1=31109184 d2=0 d3+=0
+[S3 L1 center] carry: any=31934 (at0=31934) | split: any=23949260 (at0=23949260) | extra_split=23917326 (lastUnseeded=320176) | extra_carry=0 | all_split_lastUnseeded=320176 (in_splitL1=320176)
+[S3 collapse] l0_collapse_diff=0 | tower_collapse_diff=0 (depth_diff=0)
+[S4 split vs regroup] same=30789008 diff=320176 (l0same_l1diff=0 depth_diff=0) | wholeWin=0 leadSeg=0 conf=0 cap9Pure=0 | seedOpen=6784 seedCap9Brk=9096 seedCap9Long=304296 seedOther=0 | other=0
+  ex[extra_l1 #1] ps=[0,1,0,1,0,1,0,1,0,1,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1 #2] ps=[0,1,0,1,0,1,0,1,0,1,0,2,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,9]] (cL1=0 sL1=1 rL1=1 lastUnseeded=0 diffAt=-1)
+  ex[extra_l1_unseeded #1] ps=[0,1,0,3,2,3,0,2,0,2,0,4,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #2] ps=[0,1,0,3,2,3,0,2,0,2,0,5,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[extra_l1_unseeded #3] ps=[0,1,0,3,2,3,0,2,0,2,1,4,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=-1)
+  ex[s4_seed_open #1] ps=[0,1,0,3,2,3,0,2,0,2,0,4,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=3)
+  ex[s4_seed_open #2] ps=[0,1,0,3,2,3,0,2,0,2,0,5,3] carry=[[0,3,12]] split=[[0,3,6,9,12]] regroup=[[0,3]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=3)
+  ex[s4_seed_cap9_brk #1] ps=[0,3,2,3,0,4,3,4,0,2,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_brk #2] ps=[0,3,2,3,0,4,3,4,1,2,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,10]] (cL1=0 sL1=1 rL1=0 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #1] ps=[0,2,0,2,0,3,2,3,0,1,0,1,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
+  ex[s4_seed_cap9_long #2] ps=[0,2,0,2,0,3,2,3,0,1,0,2,0] carry=[[0,9]] split=[[0,3,6,9]] regroup=[[0,3,6,11]] (cL1=0 sL1=1 rL1=1 lastUnseeded=1 diffAt=0)
