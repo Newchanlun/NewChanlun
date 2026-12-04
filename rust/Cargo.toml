@@ -502,12 +502,10 @@ required-features = ["research_probes"]
 [[bin]]
 name = "s2_lean_mirror_extract"
 path = "src/bin/s2_lean_mirror_extract.rs"
-required-features = ["research_probes"]
 
 [[bin]]
 name = "strict_nest_check"
 path = "src/bin/strict_nest_check.rs"
-required-features = ["research_probes"]
 
 [[bin]]
 name = "tangency_probe"
@@ -517,4 +515,3 @@ required-features = ["research_probes"]
 [[test]]
 name = "issue533_p123_byte_guardrail"
 path = "tests/issue533_p123_byte_guardrail.rs"
-required-features = ["research_probes"]

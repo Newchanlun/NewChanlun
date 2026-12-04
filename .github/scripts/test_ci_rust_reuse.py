@@ -236,6 +236,78 @@ class ReuseTest(unittest.TestCase):
         self.assertEqual(d["rust"], "true")
         self.assertLess(elapsed, 1.0)
 
+    def test_https_client_enforces_total_deadline_on_slow_drip_body(self):
+        """响应体持续慢滴时，get_json 必须按整段硬截止时间中止，不得被 socket 空闲超时续命。"""
+        import http.client
+        import http.server
+        import threading
+        import time
+
+        stop = threading.Event()
+
+        class DripHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "1024")
+                self.end_headers()
+                try:
+                    for _ in range(1024):
+                        if stop.is_set():
+                            break
+                        self.wfile.write(b" ")
+                        self.wfile.flush()
+                        time.sleep(0.03)
+                except OSError:
+                    pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), DripHandler)  # DevSkim: ignore DS162092 本地回环慢滴超时测试
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_port
+            client = M._GitHubHTTPSClient(
+                "tok", conn_factory=lambda timeout: http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)  # DevSkim: ignore DS162092 本地回环慢滴超时测试
+            )
+            t0 = time.monotonic()
+            with self.assertRaises(TimeoutError):
+                client.get_json("/repos/x/y", time.monotonic() + 0.15, time.monotonic)
+            self.assertLess(time.monotonic() - t0, 1.0)
+        finally:
+            stop.set()
+            server.shutdown()
+            server.server_close()
+
+    def test_cli_exits_promptly_when_background_threads_hang(self):
+        """真实子进程退出：后台并发线程永不返回时，CLI 仍必须在总时限内打印 rust=true 并退出进程。"""
+        import subprocess
+        import sys
+        import time
+
+        script = pathlib.Path(__file__).with_name("ci-rust-reuse.py")
+        driver = "\n".join([
+            "import importlib.util, sys, threading",
+            f"spec = importlib.util.spec_from_file_location('m', {str(script)!r})",
+            "m = importlib.util.module_from_spec(spec)",
+            "spec.loader.exec_module(m)",
+            "m.DEADLINE_SECONDS = 0.15",
+            "hang = threading.Event()",
+            "real_da = m.deadline_api",
+            "def fake_da(seconds=0.15):",
+            "    api = real_da(seconds=seconds, call=lambda p: hang.wait(30.0) or {})",
+            "    api._concurrent_ok = True",
+            "    return api",
+            "m.deadline_api = fake_da",
+            "sys.exit(m.main(['ci-rust-reuse.py', 'o/r', 'M', 'br', '20', '^skip$']))",
+        ])
+        t0 = time.monotonic()
+        proc = subprocess.run([sys.executable, "-c", driver], capture_output=True, text=True, timeout=5)
+        elapsed = time.monotonic() - t0
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("rust=true", proc.stdout.splitlines())
+        self.assertLess(elapsed, 1.5)
+
 
 class WorkflowConsistencyTest(unittest.TestCase):
     """rust-green 必须依赖 ci-ok 认定的全部 Rust 作业（#2018 删 rust-test-backtest-bin 时 needs 悬空过）。"""

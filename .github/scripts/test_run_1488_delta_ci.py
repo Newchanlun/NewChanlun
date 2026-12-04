@@ -202,3 +202,39 @@ class EaccesRetryLogTest(unittest.TestCase):
         rust, target, failed, ok = self._fixture()
         with self.assertRaisesRegex(ValueError, "未唯一声明成功完成"):
             SELECT_BINARY("\n".join([failed, ok]), rust, target, "bin", "Plain")
+
+
+class SameBinaryFailClosedTest(unittest.TestCase):
+    """#1875：散列期间路径被替换或身份不稳定（sig is None）时必须拒绝继续，而非跳过缓存放行。"""
+
+    def test_same_binary_rejects_unstable_identity_even_when_fd_digest_matches(self):
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = pathlib.Path(tmp) / "s_structure_session"
+            exe.write_bytes(b"original-binary")
+            expected = MODULE.sha256(exe)
+            binary = {"path": str(exe), "sha256": expected}
+            MODULE._VERIFIED_BINARY_STATS.clear()
+            with mock.patch.object(MODULE, "_hash_and_stat", return_value=(expected, None)):
+                with self.assertRaisesRegex(ValueError, "已改变"):
+                    MODULE.same_binary(binary)
+            self.assertNotIn((str(exe), expected), MODULE._VERIFIED_BINARY_STATS)
+
+    def test_same_binary_caches_stable_identity_and_rechecks_on_change(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = pathlib.Path(tmp) / "s_structure_session"
+            exe.write_bytes(b"original-binary")
+            expected = MODULE.sha256(exe)
+            binary = {"path": str(exe), "sha256": expected}
+            MODULE._VERIFIED_BINARY_STATS.clear()
+            MODULE.same_binary(binary)
+            self.assertIn((str(exe), expected), MODULE._VERIFIED_BINARY_STATS)
+            # 替换文件内容：stat 变化触发重新散列并拒绝
+            exe.write_bytes(b"replaced-binary-different-len")
+            with self.assertRaisesRegex(ValueError, "已改变"):
+                MODULE.same_binary(binary)
+            self.assertNotIn((str(exe), expected), MODULE._VERIFIED_BINARY_STATS)

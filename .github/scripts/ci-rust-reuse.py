@@ -34,7 +34,7 @@ push 去重只认 rust-green 作业 success 的 PR run，兜的是复用判定�
 用法：ci-rust-reuse.py <仓库> <检出 commit> <PR 分支> <本次 run id> <跳过集正则>
 标准输出逐行打印 key=value（rust、rust_key、reuse），调用方追加进 GITHUB_OUTPUT。指纹算不出时 rust_key 为空。
 """
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future
 import datetime
 import gzip
 import hashlib
@@ -58,10 +58,45 @@ API_HOST = "api.github.com"
 MAX_WORKERS = 6
 
 
+class _DaemonPool:
+    """仅使用 daemon 线程的有界并发池：总时限到期后 main() 退出时不会被仍在阻塞的请求线程拖住。"""
+
+    def __init__(self, max_workers: int):
+        self._sem = threading.Semaphore(max(1, max_workers))
+        self._cancelled = threading.Event()
+
+    def submit(self, fn, *args) -> Future:
+        fut: Future = Future()
+
+        def worker() -> None:
+            acquired = False
+            try:
+                if self._cancelled.is_set() or not fut.set_running_or_notify_cancel():
+                    return
+                self._sem.acquire()
+                acquired = True
+                if self._cancelled.is_set():
+                    fut.set_exception(TimeoutError("reuse lookup cancelled"))
+                    return
+                fut.set_result(fn(*args))
+            except BaseException as exc:  # noqa: BLE001
+                if not fut.done():
+                    fut.set_exception(exc)
+            finally:
+                if acquired:
+                    self._sem.release()
+
+        threading.Thread(target=worker, daemon=True).start()
+        return fut
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+
+
 class _GitHubHTTPSClient:
     """线程局部复用的 GitHub REST HTTPS 客户端（Keep-Alive + gzip），避免每次查询冷起 gh 进程与重复 TLS 握手。"""
 
-    def __init__(self, token: str):
+    def __init__(self, token: str, *, conn_factory=None):
         self._headers = {
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
@@ -71,12 +106,15 @@ class _GitHubHTTPSClient:
             "Connection": "keep-alive",
         }
         self._ssl_ctx = ssl.create_default_context()
+        self._conn_factory = conn_factory or (
+            lambda timeout: http.client.HTTPSConnection(API_HOST, timeout=timeout, context=self._ssl_ctx)
+        )
         self._local = threading.local()
 
-    def _conn(self, timeout: float) -> http.client.HTTPSConnection:
+    def _conn(self, timeout: float) -> http.client.HTTPConnection:
         conn = getattr(self._local, "conn", None)
         if conn is None:
-            conn = http.client.HTTPSConnection(API_HOST, timeout=timeout, context=self._ssl_ctx)
+            conn = self._conn_factory(timeout)
             self._local.conn = conn
         elif conn.sock is not None:
             conn.sock.settimeout(timeout)
@@ -102,6 +140,11 @@ class _GitHubHTTPSClient:
             conn = self._conn(min(60.0, left))
             try:
                 conn.request("GET", req_path, headers=self._headers)
+                left = end - clock()
+                if left <= 0:
+                    raise TimeoutError("reuse lookup deadline exceeded")
+                if conn.sock is not None:
+                    conn.sock.settimeout(min(60.0, left))
                 resp = conn.getresponse()
                 chunks: list[bytes] = []
                 while True:
@@ -110,10 +153,12 @@ class _GitHubHTTPSClient:
                         raise TimeoutError("reuse lookup deadline exceeded")
                     if conn.sock is not None:
                         conn.sock.settimeout(min(60.0, left))
-                    chunk = resp.read(65536)
+                    chunk = resp.read1(65536)
                     if not chunk:
                         break
                     chunks.append(chunk)
+                    if end - clock() <= 0:
+                        raise TimeoutError("reuse lookup deadline exceeded")
                 body = b"".join(chunks)
                 encoding = (resp.getheader("Content-Encoding") or "").lower()
                 status = resp.status
@@ -265,13 +310,13 @@ def created(run) -> datetime.datetime:
 
 def _verify_candidate(api, repo: str, run: dict, ours_github: str, base: str, skip: re.Pattern) -> bool:
     if _concurrent_ok(api):
-        pool = ThreadPoolExecutor(max_workers=2)
+        pool = _DaemonPool(max_workers=2)
         try:
             f_tree = pool.submit(tree_entries, api, repo, run["head_sha"], skip)
             f_cmp = pool.submit(base_side_touches_github, api, repo, run["head_sha"], base, skip)
             return github_part(_await_future(api, f_tree)) == ours_github and not _await_future(api, f_cmp)
         finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+            pool.cancel()
     return (github_part(tree_entries(api, repo, run["head_sha"], skip)) == ours_github
             and not base_side_touches_github(api, repo, run["head_sha"], base, skip))
 
@@ -299,7 +344,7 @@ def find_reuse(api, repo: str, branch: str, run_id: int, key: str, ours_github: 
         rest = older[1:]
         if not rest:
             return None
-        pool = ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(rest)))
+        pool = _DaemonPool(max_workers=min(MAX_WORKERS, len(rest)))
         try:
             green_futs = [pool.submit(green_job, api, repo, run["id"], key) for run in rest]
             for run, fut in zip(rest, green_futs):
@@ -308,7 +353,7 @@ def find_reuse(api, repo: str, branch: str, run_id: int, key: str, ours_github: 
                 if _verify_candidate(api, repo, run, ours_github, base, skip):
                     return run["html_url"]
         finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+            pool.cancel()
         return None
     for run in older:
         if not green_job(api, repo, run["id"], key):
@@ -320,7 +365,7 @@ def find_reuse(api, repo: str, branch: str, run_id: int, key: str, ours_github: 
 
 def decide(api, repo: str, sha: str, branch: str, run_id: int, skip: re.Pattern) -> dict:
     if _concurrent_ok(api):
-        pool = ThreadPoolExecutor(max_workers=4)
+        pool = _DaemonPool(max_workers=4)
         try:
             f_tree = pool.submit(tree_entries, api, repo, sha, skip)
             f_base = pool.submit(base_of, api, repo, sha)
@@ -348,7 +393,7 @@ def decide(api, repo: str, sha: str, branch: str, run_id: int, skip: re.Pattern)
             except Exception as e:  # noqa: BLE001 — 查询出错全跑
                 return {"rust": "true", "rust_key": key, "reuse": f"lookup failed: {e}"}
         finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+            pool.cancel()
     else:
         try:
             entries = tree_entries(api, repo, sha, skip)
@@ -366,13 +411,36 @@ def decide(api, repo: str, sha: str, branch: str, run_id: int, skip: re.Pattern)
     return {"rust": "false", "rust_key": key, "reuse": url}
 
 
+def _decide_with_hard_deadline(api, repo: str, sha: str, branch: str, run_id: int, skip: re.Pattern,
+                               timeout: float) -> dict:
+    """在进程边界对整个 decide() 施加硬截止时间；超时后 daemon 线程不阻塞解释器退出。"""
+    box: dict[str, dict] = {}
+    done = threading.Event()
+
+    def runner() -> None:
+        try:
+            box["result"] = decide(api, repo, sha, branch, run_id, skip)
+        except Exception as e:  # noqa: BLE001 — 任何未捕获异常按全跑回退
+            box["result"] = {"rust": "true", "rust_key": "", "reuse": f"lookup failed: {e}"}
+        finally:
+            done.set()
+
+    threading.Thread(target=runner, daemon=True).start()
+    if done.wait(timeout=max(0.0, timeout)) and "result" in box:
+        return box["result"]
+    return {"rust": "true", "rust_key": "", "reuse": "lookup failed: reuse lookup deadline exceeded"}
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 6:
         print(__doc__, file=sys.stderr)
         return 64
     repo, sha, branch, run_id, skip = argv[1:]
-    for k, v in decide(deadline_api(), repo, sha, branch, int(run_id), re.compile(skip)).items():
-        print(f"{k}={' '.join(str(v).split())}")  # 单行，避免写坏 GITHUB_OUTPUT
+    result = _decide_with_hard_deadline(
+        deadline_api(DEADLINE_SECONDS), repo, sha, branch, int(run_id), re.compile(skip), DEADLINE_SECONDS
+    )
+    for k, v in result.items():
+        print(f"{k}={' '.join(str(v).split())}", flush=True)  # 单行，避免写坏 GITHUB_OUTPUT
     return 0
 
 

@@ -1234,8 +1234,9 @@ def select_binary(log: str, rust: Path, target_dir: Path, target: str, mode: str
     if not binary.is_relative_to(target_dir.resolve()) or not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError("测试 executable 不存在、不可执行或不属本 job target")
     digest, sig = _hash_and_stat(binary)
-    if sig is not None:
-        _VERIFIED_BINARY_STATS[(str(binary), digest)] = sig
+    if sig is None:
+        raise ValueError("测试 executable 散列期间身份不稳定或已替换")
+    _VERIFIED_BINARY_STATS[(str(binary), digest)] = sig
     return {"path": str(binary), "sha256": digest,
             "features": artifact["features"], "fresh": artifact.get("fresh"),
             "target": meta, "manifest_path": artifact["manifest_path"]}
@@ -1294,10 +1295,10 @@ def same_binary(binary: dict) -> None:
     if _VERIFIED_BINARY_STATS.get(key) == sig:
         return
     digest, fresh_sig = _hash_and_stat(path)
-    if digest != expected:
+    if digest != expected or fresh_sig is None:
+        _VERIFIED_BINARY_STATS.pop(key, None)
         raise ValueError("列举/执行之间测试二进制已改变")
-    if fresh_sig is not None:
-        _VERIFIED_BINARY_STATS[key] = fresh_sig
+    _VERIFIED_BINARY_STATS[key] = fresh_sig
 
 
 def run_logged(argv: list[str], cwd: Path, log_path: Path, receipts: list[dict]) -> int:
