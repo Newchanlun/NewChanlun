@@ -130,10 +130,11 @@ export function preflightDelivery(repo: string, input: unknown): DeliveryResult 
   }
   const manifest = parsed.data;
   Object.assign(result, { ticket: manifest.ticket, base: manifest.base, head: manifest.head });
-  const git = (...args: string[]) => execFileSync("git", ["--no-replace-objects", "--literal-pathspecs", "-c", "core.filemode=true", "-c", "core.fsmonitor=false", "-C", repo, ...args], {
-    encoding: "buffer", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024,
+  const gitWithInput = (input: Buffer | undefined, ...args: string[]) => execFileSync("git", ["--no-replace-objects", "--literal-pathspecs", "-c", "core.filemode=true", "-c", "core.fsmonitor=false", "-C", repo, ...args], {
+    encoding: "buffer", stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], ...(input === undefined ? {} : { input }), maxBuffer: 64 * 1024 * 1024,
     env: gitEnvironment(),
   });
+  const git = (...args: string[]) => gitWithInput(undefined, ...args);
   const text = (...args: string[]) => git(...args).toString("utf8").trim();
   try {
     if (realpathSync(repo) !== realpathSync(text("rev-parse", "--show-toplevel"))) {
@@ -153,26 +154,79 @@ export function preflightDelivery(repo: string, input: unknown): DeliveryResult 
       .filter(entry => /^[a-zS] /.test(entry));
     if (hidden.length) fail("INDEX_FLAGS_HIDE_DIRTY", `索引标志可隐藏工作树改动；先检查并清除 assume-unchanged/skip-worktree 后重新冻结：${hidden.join("; ")}`);
 
-    const treeEntry = (ref: string, path: string) => {
-      const entry = git("ls-tree", "-z", ref, "--", path).toString("utf8").split("\0").filter(Boolean);
-      return entry.find(line => line.slice(line.indexOf("\t") + 1) === path);
+    const treeCache = new Map<string, Map<string, string>>();
+    const treeMap = (ref: string): Map<string, string> => {
+      let cached = treeCache.get(ref);
+      if (!cached) {
+        cached = new Map();
+        const entries = git("ls-tree", "-r", "-t", "-z", ref).toString("utf8").split("\0").filter(Boolean);
+        for (const line of entries) {
+          const tab = line.indexOf("\t");
+          if (tab !== -1) cached.set(line.slice(tab + 1), line);
+        }
+        treeCache.set(ref, cached);
+      }
+      return cached;
+    };
+    const treeEntry = (ref: string, path: string) => treeMap(ref).get(path);
+    const blobOid = (entry: string): string | null => {
+      if (!/^[0-7]{6} blob /.test(entry)) return null;
+      const tab = entry.indexOf("\t");
+      return tab === -1 ? null : entry.slice(12, tab);
+    };
+    const blobShaCache = new Map<string, string>();
+    const prefetchBlobs = (oids: Iterable<string>) => {
+      const missing: string[] = [];
+      const seen = new Set<string>();
+      for (const oid of oids) {
+        if (!blobShaCache.has(oid) && !seen.has(oid)) {
+          seen.add(oid);
+          missing.push(oid);
+        }
+      }
+      if (!missing.length) return;
+      const raw = gitWithInput(Buffer.from(missing.join("\n") + "\n", "utf8"), "cat-file", "--batch");
+      let offset = 0;
+      for (const oid of missing) {
+        const nl = raw.indexOf(0x0a, offset);
+        if (nl === -1) throw new Error(`cat-file --batch 响应截断: ${oid}`);
+        const header = raw.subarray(offset, nl).toString("utf8").split(" ");
+        if (header[1] !== "blob") throw new Error(`cat-file --batch 非 blob 响应: ${header.join(" ")}`);
+        const size = Number(header[2]);
+        const start = nl + 1;
+        blobShaCache.set(oid, sha256(raw.subarray(start, start + size)));
+        offset = start + size + 1;
+      }
     };
     const blobHash = (ref: string, path: string): string | null => {
       const entry = treeEntry(ref, path);
       if (!entry) return null;
-      if (!/^[0-7]{6} blob /.test(entry)) {
+      const oid = blobOid(entry);
+      if (!oid) {
         fail("UNSUPPORTED_PRODUCT_FILE", "差异包含子模块或非文件 Git 对象；须另行审查固定目标，此预检不作自动就绪判断。", path);
         return null;
       }
-      return sha256(git("show", `${ref}:${path}`));
+      prefetchBlobs([oid]);
+      return blobShaCache.get(oid) ?? null;
     };
-    const changes = (base: string, head: string): ProductChange[] =>
-      git("diff", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", base, head, "--").toString("utf8")
-        .split("\0").filter(Boolean).map(path => ({
-          path, beforeSha256: blobHash(base, path), afterSha256: blobHash(head, path),
-          beforeMode: treeEntry(base, path)?.slice(0, 6) ?? null,
-          afterMode: treeEntry(head, path)?.slice(0, 6) ?? null,
-        }));
+    const changes = (base: string, head: string): ProductChange[] => {
+      const paths = git("diff", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", base, head, "--").toString("utf8")
+        .split("\0").filter(Boolean);
+      const oids: string[] = [];
+      for (const path of paths) {
+        for (const ref of [base, head]) {
+          const entry = treeEntry(ref, path);
+          const oid = entry ? blobOid(entry) : null;
+          if (oid) oids.push(oid);
+        }
+      }
+      prefetchBlobs(oids);
+      return paths.map(path => ({
+        path, beforeSha256: blobHash(base, path), afterSha256: blobHash(head, path),
+        beforeMode: treeEntry(base, path)?.slice(0, 6) ?? null,
+        afterMode: treeEntry(head, path)?.slice(0, 6) ?? null,
+      }));
+    };
 
     const unique = (paths: string[], label: string) => {
       const seen = new Set<string>();
@@ -243,6 +297,19 @@ export function preflightDelivery(repo: string, input: unknown): DeliveryResult 
       if (!reportPaths.has(required)) fail("MISSING_REPORT_DECLARATION", "必需实体报告未列入 reports。", required);
     }
     if (!manifest.reports.length && !manifest.noReportsReason) fail("REPORT_DECLARATION_REQUIRED", "须列出实体报告，或明确声明无报告及理由。");
+    {
+      const reportOids: string[] = [];
+      for (const item of manifest.reports) {
+        if (!("storage" in item) && safePath(item.path)) {
+          const entry = treeEntry(manifest.head, item.path);
+          if (entry && /^100(644|755) blob /.test(entry)) {
+            const oid = blobOid(entry);
+            if (oid) reportOids.push(oid);
+          }
+        }
+      }
+      prefetchBlobs(reportOids);
+    }
     for (const item of manifest.reports) verifyArtifact(item);
 
     // 报告只在专属目录且为数据格式时不计产品；不能把源码改名为“报告”逃避覆盖。
