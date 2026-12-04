@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { execFileSync } from "node:child_process";
-import { after, describe, test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +48,6 @@ const joint = (cls: string, arch: string) => {
   return a && typeof a === "object" ? fence({ ...obj(c), ...obj(a) }) : `${cls}\n${arch}`;
 };
 
-describe("decision-claimer", { concurrency: 6 }, () => {
 test("parseArgs 默认 dry-run，--live 才写", () => {
   assert.equal(parseArgs([]).mode, "dry-run");
   const a = parseArgs(["--live", "--ticket", "#1531,1532", "--concurrency", "9"]);
@@ -3494,6 +3493,4 @@ test("资金与权限硬门：分级、起草、独审三处提示同口径，�
   assert.match(rp, /R2 [^\n]*草稿给硬门事项写出签署值（不是照引票上编排账号首行「退回：签署」评论里的签署），或把代理裁定记成 UserSigned，判 BLOCK/);
   assert.ok(tri.includes(SIGN_LINE_FORMAT), "分级提示写出签署行的固定格式");
   assert.match(rp, /R8 [^\n]*硬门事项交还用户签署是正确结论，不判 BLOCK/);
-});
-
 });
