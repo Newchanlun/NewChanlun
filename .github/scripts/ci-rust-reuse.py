@@ -157,22 +157,27 @@ class _GitHubHTTPSClient:
                     conn.sock.settimeout(min(60.0, left))
                 resp = conn.getresponse()
                 chunks: list[bytes] = []
-                while True:
-                    left = end - clock()
-                    if left <= 0:
-                        raise TimeoutError("reuse lookup deadline exceeded")
-                    if conn.sock is not None:
-                        conn.sock.settimeout(min(60.0, left))
-                    chunk = resp.read1(65536)
-                    if not chunk:
-                        break
-                    chunks.append(chunk)
-                    if end - clock() <= 0:
-                        raise TimeoutError("reuse lookup deadline exceeded")
-                body = b"".join(chunks)
-                encoding = (resp.getheader("Content-Encoding") or "").lower()
-                status = resp.status
-                reason = resp.reason
+                try:
+                    while True:
+                        left = end - clock()
+                        if left <= 0:
+                            raise TimeoutError("reuse lookup deadline exceeded")
+                        if conn.sock is not None:
+                            conn.sock.settimeout(min(60.0, left))
+                        chunk = resp.read1(65536)
+                        if not chunk:
+                            break
+                        chunks.append(chunk)
+                        if end - clock() <= 0:
+                            raise TimeoutError("reuse lookup deadline exceeded")
+                    body = b"".join(chunks)
+                    if not resp.chunked and resp.length not in (None, 0):
+                        raise http.client.IncompleteRead(body, resp.length)
+                    encoding = (resp.getheader("Content-Encoding") or "").lower()
+                    status = resp.status
+                    reason = resp.reason
+                finally:
+                    resp.close()
             except (http.client.RemoteDisconnected, http.client.BadStatusLine, BrokenPipeError, ConnectionResetError):
                 self._reset()
                 if attempt == 0 and end - clock() > 0:

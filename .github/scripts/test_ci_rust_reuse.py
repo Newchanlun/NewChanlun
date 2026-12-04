@@ -292,6 +292,118 @@ class ReuseTest(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_https_client_reuses_keepalive_connection_across_content_length_requests(self):
+        """HTTP/1.1 Keep-Alive + Content-Length 连续多次请求必须关闭上一次响应并复用同一连接，不得抛 ResponseNotReady。"""
+        import gzip
+        import http.client
+        import http.server
+        import json
+        import threading
+        import time
+
+        accepted = []
+
+        class KeepAliveHandler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def setup(self):
+                super().setup()
+                accepted.append(self.client_address)
+
+            def do_GET(self):
+                payload = json.dumps({"path": self.path}).encode()
+                use_gzip = self.path.endswith("/gz")
+                if use_gzip:
+                    payload = gzip.compress(payload)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                if use_gzip:
+                    self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                self.wfile.write(payload)
+                self.wfile.flush()
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), KeepAliveHandler)  # DevSkim: ignore DS162092 本地回环 Keep-Alive 复用测试
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        client = None
+        try:
+            port = server.server_port
+            created = []
+
+            def factory(timeout):
+                created.append(timeout)
+                return http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)  # DevSkim: ignore DS162092 本地回环 Keep-Alive 复用测试
+
+            client = M._GitHubHTTPSClient("tok", conn_factory=factory)
+            end = time.monotonic() + 5.0
+            r1 = client.get_json("/repos/x/y/1", end, time.monotonic)
+            r2 = client.get_json("/repos/x/y/gz", end, time.monotonic)
+            r3 = client.get_json("/repos/x/y/3", end, time.monotonic)
+            self.assertEqual(r1, {"path": "/repos/x/y/1"})
+            self.assertEqual(r2, {"path": "/repos/x/y/gz"})
+            self.assertEqual(r3, {"path": "/repos/x/y/3"})
+            self.assertEqual(len(created), 1)
+            self.assertEqual(len(accepted), 1)
+        finally:
+            if client is not None:
+                client._reset()
+            server.shutdown()
+            server.server_close()
+
+    def test_https_client_rejects_truncated_content_length_body(self):
+        """非 chunked 响应提前 EOF 时必须抛 IncompleteRead 并重置连接，后续正常请求可恢复。"""
+        import http.client
+        import http.server
+        import threading
+        import time
+
+        class TruncatingHandler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                if self.path == "/truncated":
+                    self.send_response(200)
+                    self.send_header("Content-Length", "100")
+                    self.send_header("Connection", "keep-alive")
+                    self.end_headers()
+                    self.wfile.write(b'{"ok":true}')
+                    self.wfile.flush()
+                    self.close_connection = True
+                    return
+                payload = b'{"recovered":true}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                self.wfile.write(payload)
+                self.wfile.flush()
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), TruncatingHandler)  # DevSkim: ignore DS162092 本地回环截断响应测试
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        client = None
+        try:
+            port = server.server_port
+            client = M._GitHubHTTPSClient(
+                "tok", conn_factory=lambda timeout: http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)  # DevSkim: ignore DS162092 本地回环截断响应测试
+            )
+            end = time.monotonic() + 5.0
+            with self.assertRaises(http.client.IncompleteRead):
+                client.get_json("/truncated", end, time.monotonic)
+            self.assertEqual(client.get_json("/ok", end, time.monotonic), {"recovered": True})
+        finally:
+            if client is not None:
+                client._reset()
+            server.shutdown()
+            server.server_close()
+
     def test_cli_exits_promptly_when_background_threads_hang(self):
         """真实子进程退出：后台并发线程永不返回时，CLI 仍必须在总时限内打印 rust=true 并退出进程。"""
         import subprocess

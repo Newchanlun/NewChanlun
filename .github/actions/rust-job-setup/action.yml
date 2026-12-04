@@ -179,7 +179,7 @@ runs:
     # 仅 main push 读写编译好的第三方依赖缓存；PR 作业不在 PR 缓存作用域恢复编译产物，避免同 PR 历史提交污染构建结果。
     - name: Cache compiled third-party Cargo dependencies (dev, main only) (#1875)
       id: cargo-deps-dev-cache
-      if: runner.environment != 'self-hosted' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v4
       with:
         path: |
