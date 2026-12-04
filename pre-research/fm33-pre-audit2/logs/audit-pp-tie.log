@@ -1,0 +1,3 @@
+preferEarlier: pivs=[(0, 0), (4, 10), (12, 0)] pens=2 valid=true
+preferLater:   pivs=[(0, 0), (8, 10), (12, 0)] pens=2 valid=true
+different=true

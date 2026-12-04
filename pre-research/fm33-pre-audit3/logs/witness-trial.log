@@ -1,0 +1,42 @@
+vs=[9, 5, 8, 4, 12, 5, 9, 7, 11, 4, 6, 1, 8, 3, 10, 6, 9, 5, 7, 4, 8, 3, 7, 1, 10, 3, 7, 5, 9, 6, 8, 1, 8, 3, 10, 4, 8, 2] chain=true geometryUp=true geometryDn=true nodup=false boundary=some (3, true, true, 4, 2, some 2, true, true, true, some (7, 11)) fullB=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2), (11, 24, some 6)] A=[(0, 3, some 4),
+ (3, 8, some 2),
+ (8, 11, some 2),
+ (11, 14, some 2),
+ (14, 23, some 4),
+ (23, 28, some 2),
+ (28, 31, some 2),
+ (31, 34, some 2)]
+  rewrite step 15->16 level=3 before=[(11, 12), (12, 13), (13, 14), (14, 15)] after=[(11, 12), (12, 13), (13, 16)] BprefixOld=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] BprefixNew=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] allRowsPrefix=true
+  rewrite step 17->18 level=3 before=[(11, 12), (12, 13), (13, 16), (16, 17)] after=[(11, 12), (12, 13), (13, 18)] BprefixOld=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] BprefixNew=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] allRowsPrefix=true
+  rewrite step 32->33 level=4 before=[(24, 29), (29, 30), (30, 31), (31, 32)] after=[(24, 29), (29, 30), (30, 33)] BprefixOld=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2), (11, 24, some 6)] BprefixNew=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2), (11, 24, some 6)] allRowsPrefix=true
+vs=[900, 501, 802, 403, 1204, 505, 906, 707, 1108, 409, 610, 111, 812, 313, 1014, 615, 916, 517, 718, 419, 820, 321, 722, 123, 1024, 325, 726, 527, 928, 629, 830, 131, 832, 333, 1034, 435, 836, 237] chain=true geometryUp=true geometryDn=true nodup=true boundary=some (3, true, true, 4, 2, some 2, true, true, true, some (707, 1108)) fullB=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2), (11, 20, some 2), (20, 23, some 4), (23, 34, some 2)] A=[(0, 3, some 4),
+ (3, 8, some 2),
+ (8, 11, some 2),
+ (11, 14, some 2),
+ (14, 23, some 4),
+ (23, 28, some 2),
+ (28, 31, some 2),
+ (31, 34, some 2)]
+  rewrite step 15->16 level=3 before=[(11, 12), (12, 13), (13, 14), (14, 15)] after=[(11, 12), (12, 13), (13, 16)] BprefixOld=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] BprefixNew=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] allRowsPrefix=true
+  rewrite step 17->18 level=3 before=[(11, 12), (12, 13), (13, 16), (16, 17)] after=[(11, 12), (12, 13), (13, 18)] BprefixOld=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] BprefixNew=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2)] allRowsPrefix=true
+  rewrite step 29->30 level=5 before=[(23, 26), (26, 27), (27, 28), (28, 29)] after=[(23, 26), (26, 27), (27, 30)] BprefixOld=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2), (11, 20, some 2), (20, 23, some 4)] BprefixNew=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 2), (11, 20, some 2), (20, 23, some 4)] allRowsPrefix=true
+vs=[11, 3, 6, 2, 10, 3, 7, 5, 9, 6, 8, 1, 10, 2, 8, 4, 7, 3, 9, 2, 7, 1, 10, 3, 7, 5, 9, 6, 8, 1, 10, 3, 9, 4, 8, 2] chain=true geometryUp=true geometryDn=true nodup=false boundary=some (3, true, true, 4, 2, some 2, true, true, true, some (5, 9)) fullB=[(0, 3, some 4), (3, 12, some 4), (12, 21, some 4), (21, 30, some 4)] A=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 6), (11, 18, some 2), (18, 21, some 4), (21, 26, some 2)]
+  rewrite step 9->10 level=1 before=[(3, 6), (6, 7), (7, 8), (8, 9)] after=[(3, 6), (6, 7), (7, 10)] BprefixOld=[(0, 3, some 4)] BprefixNew=[(0, 3, some 4)] allRowsPrefix=true
+  rewrite step 27->28 level=3 before=[(21, 24), (24, 25), (25, 26), (26, 27)] after=[(21, 24), (24, 25), (25, 28)] BprefixOld=[(0, 3, some 4), (3, 12, some 4), (12, 21, some 4)] BprefixNew=[(0, 3, some 4), (3, 12, some 4), (12, 21, some 4)] allRowsPrefix=true
+vs=[1100, 301, 602, 203, 1004, 305, 706, 507, 908, 609, 810, 111, 1012, 213, 814, 415, 716, 317, 918, 219, 720, 121, 1022, 323, 724, 525, 926, 627, 828, 129, 1030, 331, 932, 433, 834, 235] chain=true geometryUp=true geometryDn=true nodup=true boundary=some (3, true, true, 4, 2, some 2, true, true, true, some (507, 908)) fullB=[(0, 3, some 4), (3, 12, some 4), (12, 21, some 4), (21, 30, some 4)] A=[(0, 3, some 4), (3, 8, some 2), (8, 11, some 6), (11, 18, some 2), (18, 21, some 4), (21, 26, some 2)]
+  rewrite step 9->10 level=1 before=[(3, 6), (6, 7), (7, 8), (8, 9)] after=[(3, 6), (6, 7), (7, 10)] BprefixOld=[(0, 3, some 4)] BprefixNew=[(0, 3, some 4)] allRowsPrefix=true
+  rewrite step 27->28 level=3 before=[(21, 24), (24, 25), (25, 26), (26, 27)] after=[(21, 24), (24, 25), (25, 28)] BprefixOld=[(0, 3, some 4), (3, 12, some 4), (12, 21, some 4)] BprefixNew=[(0, 3, some 4), (3, 12, some 4), (12, 21, some 4)] allRowsPrefix=true
+@B3 : ∀ {P : Type} [inst : LinearOrder P] (pens : List (Pen P)) (k start : ℕ),
+  List.IsChain links pens →
+    (∀ (d : Dir), geometry d pens) →
+      (starts pens).Nodup → confirmedRows (traceB (List.take k pens) start) <+: confirmedRows (traceB pens start)
+@B3_ties : ∀ {P : Type} [inst : LinearOrder P] (pens : List (Pen P)) (k start : ℕ),
+  List.IsChain links pens →
+    (∀ (d : Dir), geometry d pens) →
+      confirmedRows (traceB (List.take k pens) start) <+: confirmedRows (traceB pens start)
+fun {P} [LinearOrder P] ps k start ch hg x =>
+  B3_ties ps k start ch
+    hg : ∀ {P : Type} [inst : LinearOrder P] (ps : List (Pen P)) (k start : ℕ),
+  List.IsChain links ps →
+    (∀ (d : Dir), geometry d ps) →
+      (starts ps).Nodup → confirmedRows (traceB (List.take k ps) start) <+: confirmedRows (traceB ps start)

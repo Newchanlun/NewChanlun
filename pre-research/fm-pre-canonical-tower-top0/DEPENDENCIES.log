@@ -1,0 +1,8 @@
+目标：Chan.Defs.Level.IsLocalCanonical（扫描 36 个模块、3632 个常量）
+Chan.Defs.Level.Canonical	Chan.Defs.Level.IsCanonical	直接	Chan.Defs.Level.IsLocalCanonical
+Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	间接	Chan.Defs.Level.IsCanonical
+Chan.Defs.Level.Canonical	Chan.Defs.Level.isLocalCanonical_eq_of_sameCuts	直接	Chan.Defs.Level.IsLocalCanonical
+引用者共 3 个（不计目标自身）
+目标：Chan.Defs.Limits.CanonicalUniqueSpec（扫描 36 个模块、3632 个常量）
+引用者共 0 个（不计目标自身）
+ChanExplore.TopZero：59 个定理常量，传递闭包 3517 个常量，未发现 partial、unsafe 或白名单外公理

@@ -1,0 +1,14 @@
+[AUDIT-INPUT 上图] pens=11 endpoints+dir=true range=true chain=true ValidPenPair=true
+[AUDIT-INPUT 下图] pens=11 endpoints+dir=true range=true chain=true ValidPenPair=true
+[AUDIT-INPUT W] pens=13 endpoints+dir=true range=true chain=true ValidPenPair=true
+[AUDIT-INPUT laterPrices(realParsePens)] pens=15 endpoints+dir=true range=true chain=true ValidPenPair=true
+[AUDIT-INPUT short(realParsePens)] pens=12 endpoints+dir=true range=true chain=true ValidPenPair=true
+[AUDIT-INPUT tied(realParsePens)] pens=4 endpoints+dir=true range=true chain=true ValidPenPair=true
+[AUDIT-REAL-TRACE later] take10=[(0, 7)] full15=[(0, 3), (3, 9)]
+[AUDIT-REAL-TRACE short] take10=[(0, 7)] full12=[(0, 3)]
+[AUDIT-DIFF tied@1] prod=some .noGap Pre079.observeBreakFractal=some .noGap FM33.observeBreakFractal=none
+[AUDIT-079-CMP 上图] Pre079_hit=(some 7) FM33_hit=(some 7)
+[AUDIT-079-CMP 下图] Pre079_hit=(some 7) FM33_hit=(some 7)
+[AUDIT-079-CMP 下图改] Pre079_hit=(some 7) FM33_hit=(some 7)
+[AUDIT-079-CMP 上图去并列 A] Pre079_hit=(some 7) FM33_hit=(some 7)
+[AUDIT-079-CMP 上图去并列 B（×2）] Pre079_hit=(some 7) FM33_hit=(some 7)

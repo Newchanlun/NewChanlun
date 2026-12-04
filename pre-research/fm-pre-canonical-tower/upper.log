@@ -1,0 +1,38 @@
+W -1 r2 n4 k0 i1 j4 rows 1:0-0 -1:0-2 1:1-1 -1:0-2 
+W -1 r3 n4 k0 i1 j4 rows 1:0-0 -1:0-2 1:1-1 -1:0-2 
+W -1 r0 n5 k0 i1 j4 rows -1:0-2 -1:0-2 -1:0-2 1:0-0 1:1-1 
+W -1 r4 n5 k0 i1 j4 rows -1:0-2 -1:0-2 -1:0-2 1:0-0 1:1-1 
+W -1 r1 n6 k0 i1 j5 rows -1:0-2 -1:0-2 -1:0-2 1:1-1 -1:0-2 1:0-0 
+W -1 r5 n6 k0 i1 j5 rows -1:0-2 -1:0-2 -1:0-2 1:1-1 -1:0-2 1:0-0 
+H -1 f1 n7 i0 seed0 k3 e3 next4 side1 dep-1 cut3 online3 fixed-1 -1:0-2 -1:0-2 1:0-0 1:1-1 -1:0-2 -1:0-2 1:1-1 
+H -1 f2 n7 i0 seed0 k3 e4 next4 side-1 dep-1 cut4 online4 fixed-1 -1:0-2 -1:0-2 1:1-1 -1:0-2 1:2-2 -1:0-2 -1:0-2 
+H -1 f0 n9 i0 seed0 k3 e3 next6 side1 dep-1 cut3 online3 fixed-1 -1:0-2 -1:0-2 1:0-0 1:1-1 -1:0-2 1:1-1 1:2-2 -1:0-2 -1:0-2 
+total 349504
+LEN 3 64
+LEN 4 256
+LEN 5 1024
+LEN 6 4096
+LEN 7 16384
+LEN 8 65536
+LEN 9 262144
+R0 348316 0 1188
+R1 335085 0 14419
+R2 173908 0 175596
+R3 173908 0 175596
+R4 348316 0 1188
+R5 335085 0 14419
+F0 ctxTie 0 ctxTop 1188 off 48 on 48 ends 48 tower 48
+F1 ctxTie 0 ctxTop 14419 off 12794 on 12794 ends 12794 tower 11985
+F2 ctxTie 0 ctxTop 175596 off 3300 on 3300 ends 3207 tower 2856
+leadEnds 235788
+existFix 0 0 14
+existFix 1 1171 1567
+existFix 2 497 459
+S2 f0 changed 213876 recovered 175596 lost 0
+S2 f1 changed 175596 recovered 175596 lost 0
+S3 f0 changed 213876 recovered 175596 lost 0
+S3 f1 changed 175596 recovered 175596 lost 0
+S4 f0 changed 0 recovered 0 lost 0
+S4 f1 changed 1188 recovered 1188 lost 0
+S5 f0 changed 0 recovered 0 lost 0
+S5 f1 changed 14419 recovered 14419 lost 0

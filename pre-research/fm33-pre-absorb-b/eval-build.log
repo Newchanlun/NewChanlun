@@ -1,0 +1,91 @@
+ℹ [1300/1495] Replayed ChanExplore.Stability
+info: ChanExplore/Stability.lean:8:0: '_private.ChanExplore.Stability.0.FM33.same' does not depend on any axioms
+info: ChanExplore/Stability.lean:12:0: '_private.ChanExplore.Stability.0.FM33.branch' does not depend on any axioms
+info: ChanExplore/Stability.lean:27:0: 'FM33.observe_append' depends on axioms: [propext]
+info: ChanExplore/Stability.lean:51:0: 'FM33.segmentBreak_append' depends on axioms: [propext, Quot.sound]
+⚠ [1306/1495] Replayed ChanExplore.ByTime
+warning: ChanExplore/ByTime.lean: imports `Mathlib.Data.List.Infix` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+info: ChanExplore/ByTime.lean:29:0: 'FM33.Stable.idx_project' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ByTime.lean:52:0: 'FM33.Stable.next_time_persists' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ByTime.lean:87:0: 'FM33.Stable.walk_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/ByTime.lean:94:0: 'FM33.Stable.S1' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [1307/1495] Ran ChanExplore.ByTime:irArts
+warning: ChanExplore/ByTime.lean: imports `Mathlib.Data.List.Infix` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+ℹ [1308/1495] Replayed ChanExplore.Closed
+info: ChanExplore/Closed.lean:28:0: 'FM33.single_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:39:0: 'FM33.forward_fits' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:48:0: 'FM33.valid_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:63:0: 'FM33.connected_valid_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:72:0: 'FM33.main_latched' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Closed.lean:84:0: '_private.ChanExplore.Closed.0.FM33.step_of_pen' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:131:0: '_private.ChanExplore.Closed.0.FM33.fracAux' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:142:0: 'FM33.T2' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1310/1495] Replayed ChanExplore.Compare
+info: ChanExplore/Compare.lean:11:0: 'FM33.mainIdx_spec' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:18:0: 'FM33.fracIdx_spec' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:30:0: 'FM33.mainIdx_lower' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:65:0: '_private.ChanExplore.Compare.0.FM33.earlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Compare.lean:71:0: 'FM33.T3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Compare.lean:105:0: '_private.ChanExplore.Compare.0.FM33.agree' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Compare.lean:113:0: 'FM33.T4' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Compare.lean:128:0: '_private.ChanExplore.Compare.0.FM33.no_opposite' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:145:0: 'FM33.one_opposite' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1312/1495] Replayed ChanExplore.RawMain
+info: ChanExplore/RawMain.lean:30:0: '_private.ChanExplore.RawMain.0.FM33.rawStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/RawMain.lean:68:0: '_private.ChanExplore.RawMain.0.FM33.rawAux' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/RawMain.lean:76:0: 'FM33.T1' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1316/1495] Replayed ChanExplore.AbsorbProof
+info: ChanExplore/AbsorbProof.lean:10:0: 'FM33.Absorb.pen_sep' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:17:0: 'FM33.Absorb.dir_next' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:21:0: 'FM33.Absorb.other_dir' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:26:0: 'FM33.Absorb.lift_stop' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:71:0: 'FM33.Absorb.locate' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:83:0: 'FM33.Absorb.splice_ready' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:102:0: 'FM33.Absorb.cut_located' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:119:0: 'FM33.Absorb.A1_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:130:0: 'FM33.Absorb.idx_shift' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:150:0: 'FM33.Absorb.A1_reverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:155:0: 'FM33.Absorb.cap_fits' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:188:0: 'FM33.Absorb.A2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:238:0: 'FM33.Absorb.fold_before' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:266:0: 'FM33.Absorb.A3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:281:0: 'FM33.Absorb.third_fixed' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:306:0: 'FM33.Absorb.A4' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:319:0: 'FM33.Absorb.open_empty' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:344:0: 'FM33.Absorb.walk_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:350:0: 'FM33.Absorb.A5' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [1490/1495] Replayed ChanTest.AbsorbEval
+warning: ChanTest/AbsorbEval.lean: imports `Mathlib.Algebra.Order.Ring.Rat` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+info: ChanTest/AbsorbEval.lean:38:0: 上图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+下图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+下图改 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列甲 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列乙 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+⚠ [1491/1495] Ran ChanTest.AbsorbEval:irArts
+warning: ChanTest/AbsorbEval.lean: imports `Mathlib.Algebra.Order.Ring.Rat` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+✔ [1492/1495] Built ChanExplore.AbsorbB (1.0s)
+✖ [1494/1495] Building ChanTest.AbsorbBEval (973ms)
+trace: .> LEAN_PATH=/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/Cli/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/batteries/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/Qq/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/aesop/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/proofwidgets/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/importGraph/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/LeanSearchClient/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/plausible/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm33-pre-absorb-b/NEW4/.lake/build/lib/lean /Users/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /Volumes/AgentStorage/fm/tmp/fm33-pre-absorb-b/NEW4/ChanTest/AbsorbBEval.lean -o /Volumes/AgentStorage/fm/tmp/fm33-pre-absorb-b/NEW4/.lake/build/lib/lean/ChanTest/AbsorbBEval.olean -i /Volumes/AgentStorage/fm/tmp/fm33-pre-absorb-b/NEW4/.lake/build/lib/lean/ChanTest/AbsorbBEval.ilean -c /Volumes/AgentStorage/fm/tmp/fm33-pre-absorb-b/NEW4/.lake/build/ir/ChanTest/AbsorbBEval.c --setup /Volumes/AgentStorage/fm/tmp/fm33-pre-absorb-b/NEW4/.lake/build/ir/ChanTest/AbsorbBEval.setup.json --json
+error: ChanTest/AbsorbBEval.lean:10:5: Invalid field notation: Type of
+  r
+is not known; cannot resolve field `seg`
+
+Hint: Consider replacing the field projection `.seg` with a call to the function `Row.seg`.
+error: ChanTest/AbsorbBEval.lean:10:20: Invalid field notation: Type of
+  r
+is not known; cannot resolve field `endVertex`
+
+Hint: Consider replacing the field projection `.endVertex` with a call to the function `Row.endVertex`.
+error: ChanTest/AbsorbBEval.lean:10:32: Invalid field notation: Type of
+  r
+is not known; cannot resolve field `confirmIdx`
+
+Hint: Consider replacing the field projection `.confirmIdx` with a call to the function `Row.confirmIdx`.
+error: ChanTest/AbsorbBEval.lean:10:47: Invalid field notation: Type of
+  r
+is not known; cannot resolve field `seg`
+
+Hint: Consider replacing the field projection `.seg` with a call to the function `Row.seg`.
+Some required targets logged failures:
+- ChanTest.AbsorbBEval
+error: build failed

@@ -1,0 +1,11 @@
+n=3 total=190 dp=190 invalid=0 changed=0 simultaneous=0
+n=4 total=671 dp=671 invalid=0 changed=0 simultaneous=0
+n=5 total=2353 dp=2353 invalid=0 changed=0 simultaneous=0
+n=6 total=8272 dp=8272 invalid=0 changed=0 simultaneous=0
+n=7 total=29056 dp=29056 invalid=0 changed=0 simultaneous=0
+n=8 total=102091 dp=102091 invalid=0 changed=0 simultaneous=0
+n=9 total=358671 dp=358671 invalid=0 changed=25 simultaneous=25
+shortest [0, 1, 0, 3, 2, 3, 0, 2, 1, 4] old=[(0, 9, "O")] new=[(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] 同时：候选顶点 3，笔 9，4 越过 3
+shortest [0, 1, 0, 3, 2, 3, 0, 2, 1, 5] old=[(0, 9, "O")] new=[(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] 同时：候选顶点 3，笔 9，5 越过 3
+shortest [0, 1, 0, 4, 2, 3, 0, 2, 1, 5] old=[(0, 9, "O")] new=[(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] 同时：候选顶点 3，笔 9，5 越过 4
+TOTAL total=501304 changed=25 simultaneous=25 other=0

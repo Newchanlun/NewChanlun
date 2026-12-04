@@ -1,0 +1,3 @@
+ChanExplore/AbsorbBProof.lean:118:81: warning: Unused tactic linter: `congr 1` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`

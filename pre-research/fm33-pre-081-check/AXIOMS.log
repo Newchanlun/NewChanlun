@@ -1,0 +1,2 @@
+'FM33.Lesson81.main_case1g_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Lesson81.main_case2g_one' depends on axioms: [propext, Classical.choice, Quot.sound]

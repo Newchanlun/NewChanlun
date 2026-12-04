@@ -1,0 +1,5 @@
+上图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+下图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 10, none, 3)]
+下图改 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列甲 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列乙 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]

@@ -1,0 +1,6 @@
+[nonGeo 0..3 len=3] total=256 nt&!geo=122 (hit=15) | errA1=0 errA4=0 | obs!=scan=5 (first=some [2, 1, 0, 1]) | A3fail=0 (first=none)
+[nonGeo 0..3 len=4] total=1024 nt&!geo=488 (hit=60) | errA1=0 errA4=0 | obs!=scan=20 (first=some [2, 1, 0, 1, 0]) | A3fail=0 (first=none)
+[nonGeo 0..3 len=5] total=4096 nt&!geo=1804 (hit=476) | errA1=0 errA4=0 | obs!=scan=104 (first=some [1, 0, 0, 1, 0, 0]) | A3fail=144 (first=some [1, 0, 0, 1, 0, 0])
+[FM33 vs Pre079 observeBreakFractal 0..5 len=3..6] noTie: 6565 (diff=0) | tied: 4921 (diff=3143)
+[trace 0..4 len=8] total=16886 hasClosed=1598 multiSeg=0 absorbed=279 swallowConfirmPen=75 a5Err=0
+  firstAbs=some [0, 1, 0, 3, 0, 2, 1, 2, 0] firstSwallow=some [0, 1, 0, 3, 0, 3, 1, 2, 0]

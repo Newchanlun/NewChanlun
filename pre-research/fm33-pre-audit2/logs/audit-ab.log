@@ -1,0 +1,72 @@
+'FM33.Absorb.pen_sep' depends on axioms: [propext]
+'FM33.Absorb.dir_next' depends on axioms: [propext]
+'FM33.Absorb.other_dir' depends on axioms: [propext]
+'FM33.Absorb.lift_stop' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.locate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.splice_ready' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.cut_located' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.A1_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.idx_shift' depends on axioms: [propext]
+'FM33.Absorb.A1_reverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.cap_fits' depends on axioms: [propext]
+'FM33.Absorb.A2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.fold_before' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.A3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.third_fixed' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.A4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.open_empty' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.walk_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.A5' depends on axioms: [propext, Classical.choice, Quot.sound]
+=== E1: Detailed verification of Lesson 79 five inputs ===
+[上图] raw=47 pens=11 vertsMatch=true dirs=[D, U, D, U, D, U, D, U, D, U, D]
+  rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)] obs@3=(FM33:some .noGap, Pre079:some .noGap)
+  at v3: noTie(full xs)=false noTie(confirm prefix)=true fracIdx=some 4 reduce.extra=some 2 mainIdx=some 2
+    row: firstPen=0 endVertex=3 confirmIdx=some 4 endedBy=some .noGap segPens=[(9, 5), (5, 8), (8, 4)]
+    row: firstPen=3 endVertex=8 confirmIdx=some 2 endedBy=some .noGap segPens=[(4, 9), (9, 7), (7, 11)]
+    row: firstPen=8 endVertex=11 confirmIdx=none endedBy=none segPens=[(11, 4), (4, 6), (6, 1)]
+[下图] raw=47 pens=11 vertsMatch=true dirs=[D, U, D, U, D, U, D, U, D, U, D]
+  rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)] obs@3=(FM33:some .noGap, Pre079:some .noGap)
+  at v3: noTie(full xs)=true noTie(confirm prefix)=true fracIdx=some 4 reduce.extra=some 2 mainIdx=some 2
+    row: firstPen=0 endVertex=3 confirmIdx=some 4 endedBy=some .noGap segPens=[(11, 3), (3, 6), (6, 2)]
+    row: firstPen=3 endVertex=8 confirmIdx=some 2 endedBy=some .noGap segPens=[(2, 7), (7, 5), (5, 9)]
+    row: firstPen=8 endVertex=11 confirmIdx=none endedBy=none segPens=[(9, 6), (6, 8), (8, 1)]
+[下图改] raw=47 pens=11 vertsMatch=true dirs=[D, U, D, U, D, U, D, U, D, U, D]
+  rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)] obs@3=(FM33:some .noGap, Pre079:some .noGap)
+  at v3: noTie(full xs)=true noTie(confirm prefix)=true fracIdx=some 4 reduce.extra=some 2 mainIdx=some 2
+    row: firstPen=0 endVertex=3 confirmIdx=some 4 endedBy=some .noGap segPens=[(11, 3), (3, 6), (6, 2)]
+    row: firstPen=3 endVertex=8 confirmIdx=some 2 endedBy=some .noGap segPens=[(2, 7), (7, 5), (5, 9)]
+    row: firstPen=8 endVertex=11 confirmIdx=none endedBy=none segPens=[(9, 4), (4, 8), (8, 1)]
+[上图去并列甲] raw=47 pens=11 vertsMatch=true dirs=[D, U, D, U, D, U, D, U, D, U, D]
+  rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)] obs@3=(FM33:some .noGap, Pre079:some .noGap)
+  at v3: noTie(full xs)=true noTie(confirm prefix)=true fracIdx=some 4 reduce.extra=some 2 mainIdx=some 2
+    row: firstPen=0 endVertex=3 confirmIdx=some 4 endedBy=some .noGap segPens=[(9, 5), (5, 8), (8, 4)]
+    row: firstPen=3 endVertex=8 confirmIdx=some 2 endedBy=some .noGap segPens=[(4, 9), (9, 7), (7, 11)]
+    row: firstPen=8 endVertex=11 confirmIdx=none endedBy=none segPens=[(11, 3), (3, 6), (6, 1)]
+[上图去并列乙] raw=47 pens=11 vertsMatch=true dirs=[D, U, D, U, D, U, D, U, D, U, D]
+  rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)] obs@3=(FM33:some .noGap, Pre079:some .noGap)
+  at v3: noTie(full xs)=true noTie(confirm prefix)=true fracIdx=some 4 reduce.extra=some 2 mainIdx=some 2
+    row: firstPen=0 endVertex=3 confirmIdx=some 4 endedBy=some .noGap segPens=[(18, 10), (10, 16), (16, 8)]
+    row: firstPen=3 endVertex=8 confirmIdx=some 2 endedBy=some .noGap segPens=[(8, 18), (18, 14), (14, 22)]
+    row: firstPen=8 endVertex=11 confirmIdx=none endedBy=none segPens=[(22, 9), (9, 12), (12, 2)]
+
+=== Adversarial Test A1: tieSwallowPrices [10,4,10,6,8,5] ===
+  obs=some .noGap fracIdx=some 4 reduce.extra=4 c.head=(10->5) (c.apply xs).len=1 mainIdx=none
+
+=== Adversarial Test A2: tieA4FailPrices [10,4,10,6,8,5,9,7,8,4] ===
+  fracIdx=some 4 r1.extra=4 r1.head=(10->5) mainIdx=some 4 r2.extra=some 2 r2.head=some (10, 7)
+
+=== Adversarial Test A3: trace swallowing confirming pen on full parsePens tied input ===
+  vertsMatch=true pens=10
+    row: firstPen=0 endVertex=3 confirmIdx=some 4 endedBy=some .noGap segPens=[(0, 6), (6, 2), (2, 10)]
+    row: firstPen=3 endVertex=10 confirmIdx=none endedBy=none segPens=[(10, 5), (5, 7), (7, 3)]
+  winner@0: size=3 endVertex=3 confirmIdx=some 4 cut.extra=4 cut.head=(10->5) (confirmIdx==cut.extra: confirming pen 8->5 was SWALLOWED!)
+
+=== Adversarial Test B: D1 fails without geometry on [4,1,2,3,2,1] ===
+  ch=true hr=true nt=true geo=false fracIdx=some 4 extra=2 mainIdx=some 2
+  pushed.ranges=[(2, 4)] vs c.head.range=(3, 4)
+
+=== Adversarial Test C: Full segmentBreak gap-creation on [0,6,2,10,5,9,7,8,4] ===
+  vertsMatch=true noTie=true extra=2 c.head=(10->7)
+  observer(.noGap): FM33.observeBreakFractal=some .noGap, prod observeBreak(reduced)=some .noGap
+  full segmentBreak: breakPure(orig)=some .noGap, segmentBreak.main(orig)=some .noGap, segmentBreak.main(reduced)=none
+  hasFeatureGap with l=some (2, 6): orig=some false, reduced=some true

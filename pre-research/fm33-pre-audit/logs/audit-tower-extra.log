@@ -1,0 +1,13 @@
+'AuditTower.new4_eq_expandB' depends on axioms: [propext]
+'AuditTower.bS_zigzag' depends on axioms: [propext, Quot.sound]
+'AuditTower.bC_zigzag' depends on axioms: [propext, Quot.sound]
+'AuditTower.bN_zigzag' depends on axioms: [propext, Quot.sound]
+[AUDIT-THIRD-OPP] extRun=3 firstSeedFrom(4)=(some 5) r(reqThird=true)=(some (3, true)) r(reqThird=false)=(some (3, true))
+  z.core=[2,2] z.zZone.hull=[0,4] w.core=[1,1] isExpansionDown=true thirdAtUp3=true
+[AUDIT-THIRD-SKIP] extRun=3 win36=true firstSeedFrom(4)=(some 7) r(reqThird=true)=(some (3, true))
+[AUDIT-LEAN-Z4 len=3] cnt=170 failC=0 failN=0 failS0=0
+[AUDIT-LEAN-Z4 len=4] cnt=492 failC=0 failN=0 failS0=14
+[AUDIT-LEAN-Z4 len=5] cnt=1414 failC=0 failN=0 failS0=52
+[AUDIT-LEAN-Z4 len=6] cnt=4074 failC=0 failN=0 failS0=136
+[AUDIT-LEAN-Z4 len=7] cnt=11728 failC=184 failN=222 failS0=404
+[AUDIT-LEAN-Z4 len 3..7] total=17878 C(fail=184,tie=0) N(fail=222,tie=0) S0(fail=606,tie=0)

@@ -1,0 +1,28 @@
+# Pre-Research Mirror Index
+
+Source: `/Volumes/AgentStorage/fm/tmp/{fm-pre-*,fm33-pre-*}` (text/source only; `.lake/`, build artifacts, binaries, and files >1 MiB excluded).
+This orphan branch has no `.github/` workflows and never merges into `main`.
+
+| Directory | Files | Lean Files | Bytes |
+|---|---:|---:|---:|
+| `fm-pre-block-extreme` | 11 | 0 | 488306 |
+| `fm-pre-canonical-tower` | 68 | 50 | 995936 |
+| `fm-pre-canonical-tower-top0` | 122 | 103 | 1239842 |
+| `fm-pre-nine` | 57 | 52 | 675795 |
+| `fm-pre-tower-audit` | 121 | 104 | 1287953 |
+| `fm-pre-tower-empty` | 6 | 1 | 27240 |
+| `fm33-pre-079-check` | 58 | 48 | 583856 |
+| `fm33-pre-079-figread` | 1 | 0 | 7365 |
+| `fm33-pre-081-check` | 95 | 79 | 772509 |
+| `fm33-pre-081-read` | 1 | 0 | 7091 |
+| `fm33-pre-absorb` | 79 | 68 | 696426 |
+| `fm33-pre-absorb-b` | 94 | 75 | 754528 |
+| `fm33-pre-absorb-c` | 92 | 79 | 844599 |
+| `fm33-pre-audit` | 299 | 221 | 3141202 |
+| `fm33-pre-audit2` | 165 | 130 | 1469290 |
+| `fm33-pre-audit3` | 204 | 154 | 1530193 |
+| `fm33-pre-closed-form` | 67 | 55 | 624563 |
+| `fm33-pre-parsepens` | 64 | 56 | 611593 |
+| `fm33-pre-read079-r2` | 3 | 0 | 78171 |
+| `fm33-pre-stability` | 80 | 63 | 720783 |
+| **TOTAL** | **1687** | **1338** | **16557241** |

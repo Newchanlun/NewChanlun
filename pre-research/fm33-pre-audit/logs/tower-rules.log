@@ -1,0 +1,7 @@
+'PreTower.carry_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.nocap_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.sameLevel_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.missing_S' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.missing_C' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.missing_N' depends on axioms: [propext, Classical.choice, Quot.sound]
+[[], [(6, 0)], [], [(6, 0)], [], [(4, 0)]]

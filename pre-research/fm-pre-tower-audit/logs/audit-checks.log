@@ -1,0 +1,46 @@
+'AuditChecks.levelTower_eq_of_sameCuts' depends on axioms: [propext]
+'AuditChecks.topZeroDecomp_eq_of_sameCuts' depends on axioms: [propext]
+'AuditChecks.coarseDirPolicy_eq' does not depend on any axioms
+'AuditChecks.spec_trivial_empty' depends on axioms: [propext, Quot.sound]
+'AuditChecks.emptyTower_rejected' depends on axioms: [propext, Quot.sound]
+'AuditChecks.topZero_nonempty_of_ends' depends on axioms: [propext, Quot.sound]
+'AuditChecks.pos_checks_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.pos_checks_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.pos_checks_sameLevel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.sameLevel0_no_nonempty_recovered' depends on axioms: [propext, Classical.choice, Quot.sound]
+("S1C top", true, [], [(4, 0)])
+("S1N top", true, [], [(4, 0)])
+("C22 top", true, [], [(5, 0)])
+("N28 top", true, [], [(5, 0)])
+'AuditChecks.recovered_S1C' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.recovered_S1N' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.recovered_C22' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.recovered_N28' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.sameLevel_succ_empty_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.g2_counterexample_C' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.g2_counterexample_N' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditChecks.g2_counterexample_S' depends on axioms: [propext, Classical.choice, Quot.sound]
+("T8-C", [], true, false, true, [], [(6, 0)])
+("T8-N", [], true, false, true, [], [(6, 0)])
+("T8-S0(N)", [], true, false, true, [], [(4, 0)])
+("T8-S0(C)", [], true, false, true, [], [(4, 0)])
+'PreTower.TopZero.z1' depends on axioms: [propext, Quot.sound]
+'PreTower.TopZero.z2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.carry_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.nocap_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.sameLevel_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_carry_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_nocap_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel_carry_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel_nocap_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.spec_topZero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z5' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z6_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z6_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z6_sameLevel' depends on axioms: [propext, Classical.choice, Quot.sound]

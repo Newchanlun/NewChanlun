@@ -1,0 +1,19 @@
+'FM33.penPivots_chain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.parsePens_T2_preconditions' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.parsePens_T2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.parsePens_follows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.parsePens_T1' depends on axioms: [propext, Classical.choice, Quot.sound]
+[shangtu] raw=47 norm=47
+  rule=old tie=preferEarlier pivs=12 pens=11 valid=true links=true follows=true geo=(true,true) T1ok=true(none) T2ok=true(some .noGap)
+  rule=old tie=preferLater pivs=12 pens=11 valid=true links=true follows=true geo=(true,true) T1ok=true(none) T2ok=true(some .noGap)
+  rule=new tie=preferEarlier pivs=12 pens=11 valid=true links=true follows=true geo=(true,true) T1ok=true(none) T2ok=true(some .noGap)
+  rule=new tie=preferLater pivs=12 pens=11 valid=true links=true follows=true geo=(true,true) T1ok=true(none) T2ok=true(some .noGap)
+  rule=sixBar tie=preferEarlier pivs=2 pens=1 valid=true links=true follows=true geo=(true,true) T1ok=true(empty) T2ok=true(empty)
+  rule=sixBar tie=preferLater pivs=2 pens=1 valid=true links=true follows=true geo=(true,true) T1ok=true(empty) T2ok=true(empty)
+  rule=disjointNew tie=preferEarlier pivs=12 pens=11 valid=true links=true follows=true geo=(true,true) T1ok=true(none) T2ok=true(some .noGap)
+  rule=disjointNew tie=preferLater pivs=12 pens=11 valid=true links=true follows=true geo=(true,true) T1ok=true(none) T2ok=true(some .noGap)
+  rule=custom(2,1,false) tie=preferEarlier pivs=12 pens=11 valid=true links=true follows=true geo=(true,true) T1ok=true(none) T2ok=true(some .noGap)
+  rule=custom(2,1,false) tie=preferLater pivs=12 pens=11 valid=true links=true follows=true geo=(true,true) T1ok=true(none) T2ok=true(some .noGap)
+[nonFreeBars] IsInclusionFree=false hasAnyInclusion=true pens=6 data=[("up", 1, 10), ("down", 10, 2), ("up", 2, 8), ("down", 8, 4), ("up", 4, 9), ("down", 9, 1)]
+  [nonFreeBars slice@1 d=up] f=(10->2) T1: obs=some .noGap scan=some .noGap | T2: obs=some .noGap scan=some .noGap
+[tieBars] earlier=1 ([(0, 7)]) later=1 ([(0, 7)])

@@ -1,0 +1,36 @@
+("默认九段", [], true, false, true, [], [(6, 0)])
+("无上限", [], true, false, true, [], [(6, 0)])
+("同级别 0（委托无上限）", [], true, false, true, [], [(4, 0)])
+("同级别 0（委托默认九段）", [], true, false, true, [], [(4, 0)])
+'PreTower.TopZero.z1' depends on axioms: [propext, Quot.sound]
+'_private.ChanExplore.TopZero.0.PreTower.TopZero.run_of_realize_zero' depends on axioms: [propext, Quot.sound]
+'_private.ChanExplore.TopZero.0.PreTower.TopZero.run_of_topZero' depends on axioms: [propext, Quot.sound]
+'PreTower.TopZero.z2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ChanExplore.TopZero.0.PreTower.TopZero.construct_zero' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PreTower.TopZero.z3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ChanExplore.TopZero.0.PreTower.TopZero.firstSeed_ge' depends on axioms: [propext, Quot.sound]
+'PreTower.TopZero.carry_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ChanExplore.TopZero.0.PreTower.TopZero.window_start' depends on axioms: [propext]
+'_private.ChanExplore.TopZero.0.PreTower.TopZero.scan_minThree' depends on axioms: [propext, Quot.sound]
+'PreTower.TopZero.nocap_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.sameLevel_minThree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_carry_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_nocap_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel_carry_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel_nocap_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.spec_topZero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z4_sameLevel_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z5' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_checks' depends on axioms: [propext, Quot.sound]
+'_private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PreTower.TopZero.z6_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z6_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.TopZero.z6_sameLevel' depends on axioms: [propext, Classical.choice, Quot.sound]

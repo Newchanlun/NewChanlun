@@ -1,0 +1,69 @@
+ℹ [1300/1323] Replayed ChanExplore.Stability
+info: ChanExplore/Stability.lean:8:0: '_private.ChanExplore.Stability.0.FM33.same' does not depend on any axioms
+info: ChanExplore/Stability.lean:12:0: '_private.ChanExplore.Stability.0.FM33.branch' does not depend on any axioms
+info: ChanExplore/Stability.lean:27:0: 'FM33.observe_append' depends on axioms: [propext]
+info: ChanExplore/Stability.lean:51:0: 'FM33.segmentBreak_append' depends on axioms: [propext, Quot.sound]
+⚠ [1308/1323] Building ChanExplore.ByTime (899ms)
+warning: ChanExplore/ByTime.lean: imports `Mathlib.Data.List.Infix` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+trace: .> LEAN_PATH=/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/Cli/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/batteries/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/Qq/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/aesop/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/proofwidgets/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/importGraph/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/LeanSearchClient/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/plausible/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/lib/lean /Users/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/ChanExplore/ByTime.lean -o /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/lib/lean/ChanExplore/ByTime.olean -i /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/lib/lean/ChanExplore/ByTime.ilean -c /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/ir/ChanExplore/ByTime.c --setup /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/ir/ChanExplore/ByTime.setup.json --json
+info: ChanExplore/ByTime.lean:29:0: 'FM33.Stable.idx_project' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ByTime.lean:52:0: 'FM33.Stable.next_time_persists' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ByTime.lean:87:0: 'FM33.Stable.walk_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/ByTime.lean:94:0: 'FM33.Stable.S1' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [1309/1323] Running ChanExplore.ByTime:irArts
+warning: ChanExplore/ByTime.lean: imports `Mathlib.Data.List.Infix` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+✔ [1310/1323] Built ChanTest.StabilityEval (1.1s)
+ℹ [1312/1323] Built ChanExplore.Extreme (1.7s)
+info: ChanExplore/Extreme.lean:21:0: 'FM33.Stable.observe_wall' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Extreme.lean:37:0: 'FM33.Stable.seg_facts' depends on axioms: [propext]
+info: ChanExplore/Extreme.lean:60:0: 'FM33.Stable.cand_facts' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Extreme.lean:74:0: 'FM33.Stable.newer_tip' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Extreme.lean:88:0: 'FM33.Stable.break_wall' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Extreme.lean:107:0: 'FM33.Stable.wall_after_f' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Extreme.lean:140:0: 'FM33.Stable.freeze_at_vertex' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Extreme.lean:149:0: 'FM33.Stable.extreme_freeze' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [1314/1323] Building ChanExplore.Position (943ms)
+trace: .> LEAN_PATH=/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/Cli/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/batteries/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/Qq/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/aesop/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/proofwidgets/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/importGraph/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/LeanSearchClient/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/plausible/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/lib/lean /Users/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/ChanExplore/Position.lean -o /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/lib/lean/ChanExplore/Position.olean -i /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/lib/lean/ChanExplore/Position.ilean -c /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/ir/ChanExplore/Position.c --setup /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/build/ir/ChanExplore/Position.setup.json --json
+info: ChanExplore/Position.lean:36:0: 'FM33.Stable.range_winner' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Position.lean:46:0: 'FM33.Stable.next_display' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Position.lean:60:0: 'FM33.Stable.find_of_next' depends on axioms: [propext, Quot.sound]
+warning: ChanExplore/Position.lean:70:18: This simp argument is unused:
+  ite_false
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [gate]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+info: ChanExplore/Position.lean:76:0: 'FM33.Stable.cand_append' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Position.lean:99:0: 'FM33.Stable.next_extreme_persists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Position.lean:108:0: 'FM33.Stable.original_walk' depends on axioms: [propext]
+info: ChanExplore/Position.lean:116:0: 'FM33.Stable.S2' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1316/1323] Built ChanExplore.ClockSpec (997ms)
+info: ChanExplore/ClockSpec.lean:13:0: 'FM33.Stable.inits_clock' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ClockSpec.lean:33:0: 'FM33.Stable.idx_first_iff' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ClockSpec.lean:45:0: 'FM33.Stable.time_winner_iff' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ClockSpec.lean:65:0: 'FM33.Stable.pos_at_time' depends on axioms: [propext, Quot.sound]
+ℹ [1318/1323] Built ChanExplore.Race (1.1s)
+info: ChanExplore/Race.lean:15:0: 'FM33.Stable.cand_length' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Race.lean:52:0: 'FM33.Stable.step_race' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Race.lean:88:0: 'FM33.Stable.walk_race' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Race.lean:95:0: 'FM33.Stable.S3' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1320/1323] Built ChanExplore.Minimum (1.3s)
+info: ChanExplore/Minimum.lean:18:0: 'FM33.Stable.cand_room' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Minimum.lean:47:0: 'FM33.Stable.race_nine' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Minimum.lean:53:0: 'FM33.Stable.S5_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1322/1323] Built ChanTest.StabilityWitnesses (1.7s)
+info: ChanTest/StabilityWitnesses.lean:18:0: 'FM33.Study.first_first' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:26:0: 'FM33.Study.short_views' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:30:0: 'FM33.Study.diff8_views' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:36:0: 'FM33.Study.shadowed' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:42:0: 'FM33.Study.bare_nine' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:45:0: 'FM33.Study.bare_not_prefix' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:52:0: 'FM33.Study.two_gates_alone' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:59:0: 'FM33.Study.S5_bare_min' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:63:0: 'FM33.Study.S5_line_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+Some required targets logged failures:
+- ChanExplore.ByTime
+- ChanExplore.ByTime:irArts
+- ChanExplore.Position
+error: build failed

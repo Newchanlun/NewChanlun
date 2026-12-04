@@ -1,0 +1,226 @@
+=== CENSUS 1: Chan/ (36 modules) ===
+[Chan36] target=Chan.Defs.Level.IsLocalCanonical (modules=36, constants=3632)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.IsCanonical	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	indirect	via=[Chan.Defs.Level.IsCanonical]
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.isLocalCanonical_eq_of_sameCuts	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  => total referrers = 3
+[Chan36] target=Chan.Defs.Level.IsCanonical (modules=36, constants=3632)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	direct	via=[Chan.Defs.Level.IsCanonical]
+  => total referrers = 1
+[Chan36] target=Chan.Defs.Level.LocalCanonicalDecomp (modules=36, constants=3632)
+  => total referrers = 0
+[Chan36] target=Chan.Defs.Limits.CanonicalUniqueSpec (modules=36, constants=3632)
+  => total referrers = 0
+[Chan36] target=Chan.Defs.Level.CanonicalDecomp (modules=36, constants=3632)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	direct	via=[Chan.Defs.Level.CanonicalDecomp]
+  Chan.Defs.Limits.Liveness	Chan.Defs.Limits.CanonicalUniqueSpec	direct	via=[Chan.Defs.Level.CanonicalDecomp]
+  => total referrers = 2
+=== CENSUS 2: Chan + ChanTest + ChanDyn + ChanChallenge ===
+[AllNonExplore] target=Chan.Defs.Level.IsLocalCanonical (modules=44, constants=3738)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.IsCanonical	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	indirect	via=[Chan.Defs.Level.IsCanonical]
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.isLocalCanonical_eq_of_sameCuts	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  => total referrers = 3
+[AllNonExplore] target=Chan.Defs.Level.IsCanonical (modules=44, constants=3738)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	direct	via=[Chan.Defs.Level.IsCanonical]
+  => total referrers = 1
+[AllNonExplore] target=Chan.Defs.Level.LocalCanonicalDecomp (modules=44, constants=3738)
+  => total referrers = 0
+[AllNonExplore] target=Chan.Defs.Limits.CanonicalUniqueSpec (modules=44, constants=3738)
+  => total referrers = 0
+[AllNonExplore] target=Chan.Defs.Level.CanonicalDecomp (modules=44, constants=3738)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	direct	via=[Chan.Defs.Level.CanonicalDecomp]
+  Chan.Defs.Limits.Liveness	Chan.Defs.Limits.CanonicalUniqueSpec	direct	via=[Chan.Defs.Level.CanonicalDecomp]
+  => total referrers = 2
+=== CENSUS 3: ALL modules including ChanExplore ===
+[AllIncludingExplore] target=Chan.Defs.Level.IsLocalCanonical (modules=51, constants=4058)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.IsCanonical	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	indirect	via=[Chan.Defs.Level.IsCanonical]
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.isLocalCanonical_eq_of_sameCuts	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  ChanExplore.Greedy	Chan.Defs.Level.IsLocalCanonical.eq_1	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  ChanExplore.Greedy	PreTower.g2	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp, Chan.Defs.Level.IsLocalCanonical, Chan.Defs.Level.IsCanonical]
+  ChanExplore.Greedy	PreTower.g3	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp, Chan.Defs.Level.IsLocalCanonical, PreTower.sameCuts_of_local, Chan.Defs.Level.IsCanonical]
+  ChanExplore.Greedy	PreTower.localSpec	direct	via=[Chan.Defs.Level.IsLocalCanonical, PreTower.g3]
+  ChanExplore.Greedy	PreTower.run_of_canonical	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  ChanExplore.Greedy	PreTower.sameCuts_of_local	indirect	via=[Chan.Defs.Level.LocalCanonicalDecomp, Chan.Defs.Level.IsCanonical, PreTower.run_of_canonical]
+  ChanExplore.Rules	PreTower.badTop_empty	indirect	via=[Chan.Defs.Level.LocalCanonicalDecomp, Chan.Defs.Level.IsCanonical, PreTower.g2]
+  ChanExplore.Rules	PreTower.missing_C	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.missing_N	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.missing_S	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.TopZero	PreTower.TopZero.z1	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  ChanExplore.TopZero	PreTower.TopZero.z5	direct	via=[PreTower.TopZero.z1, Chan.Defs.Level.IsLocalCanonical]
+  ChanExplore.TopZero	_private.ChanExplore.TopZero.0.PreTower.TopZero.readWitness	direct	via=[Chan.Defs.Level.IsLocalCanonical]
+  => total referrers = 16
+[AllIncludingExplore] target=Chan.Defs.Level.IsCanonical (modules=51, constants=4058)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	direct	via=[Chan.Defs.Level.IsCanonical]
+  ChanExplore.Greedy	PreTower.g2	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp, Chan.Defs.Level.IsCanonical]
+  ChanExplore.Greedy	PreTower.g3	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp, PreTower.sameCuts_of_local, Chan.Defs.Level.IsCanonical]
+  ChanExplore.Greedy	PreTower.localSpec	indirect	via=[PreTower.g3]
+  ChanExplore.Greedy	PreTower.sameCuts_of_local	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp, Chan.Defs.Level.IsCanonical]
+  ChanExplore.Rules	PreTower.badTop_empty	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp, Chan.Defs.Level.IsCanonical, PreTower.g2]
+  ChanExplore.Rules	PreTower.missing_C	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.missing_N	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.missing_S	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  => total referrers = 9
+[AllIncludingExplore] target=Chan.Defs.Level.LocalCanonicalDecomp (modules=51, constants=4058)
+  ChanExplore.Greedy	PreTower.g2	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Greedy	PreTower.g3	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp, PreTower.sameCuts_of_local]
+  ChanExplore.Greedy	PreTower.localSpec	indirect	via=[PreTower.g3]
+  ChanExplore.Greedy	PreTower.sameCuts_of_local	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.badTop_empty	direct	via=[Chan.Defs.Level.LocalCanonicalDecomp, PreTower.g2]
+  ChanExplore.Rules	PreTower.missing_C	direct	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.missing_N	direct	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.missing_S	direct	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  => total referrers = 8
+[AllIncludingExplore] target=Chan.Defs.Limits.CanonicalUniqueSpec (modules=51, constants=4058)
+  ChanExplore.Greedy	PreTower.localSpec	direct	via=[Chan.Defs.Limits.CanonicalUniqueSpec]
+  ChanExplore.TopZero	PreTower.TopZero.spec_topZero	direct	via=[Chan.Defs.Limits.CanonicalUniqueSpec]
+  ChanExplore.TopZero	PreTower.TopZero.z4_carry	direct	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.spec_topZero]
+  ChanExplore.TopZero	PreTower.TopZero.z4_nocap	direct	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.spec_topZero]
+  ChanExplore.TopZero	PreTower.TopZero.z4_sameLevel	direct	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.spec_topZero]
+  ChanExplore.TopZero	PreTower.TopZero.z4_sameLevel_carry	direct	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.z4_sameLevel]
+  ChanExplore.TopZero	PreTower.TopZero.z4_sameLevel_nocap	direct	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.z4_sameLevel]
+  => total referrers = 7
+[AllIncludingExplore] target=Chan.Defs.Level.CanonicalDecomp (modules=51, constants=4058)
+  Chan.Defs.Level.Canonical	Chan.Defs.Level.LocalCanonicalDecomp	direct	via=[Chan.Defs.Level.CanonicalDecomp]
+  Chan.Defs.Limits.Liveness	Chan.Defs.Limits.CanonicalUniqueSpec	direct	via=[Chan.Defs.Level.CanonicalDecomp]
+  ChanExplore.Greedy	PreTower.g2	indirect	via=[Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Greedy	PreTower.g3	indirect	via=[Chan.Defs.Level.LocalCanonicalDecomp, PreTower.sameCuts_of_local]
+  ChanExplore.Greedy	PreTower.localSpec	indirect	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.g3]
+  ChanExplore.Greedy	PreTower.sameCuts_of_local	indirect	via=[Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.badTop_empty	indirect	via=[Chan.Defs.Level.LocalCanonicalDecomp, PreTower.g2]
+  ChanExplore.Rules	PreTower.missing_C	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.missing_N	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.Rules	PreTower.missing_S	indirect	via=[PreTower.badTop_empty, Chan.Defs.Level.LocalCanonicalDecomp]
+  ChanExplore.TopZero	PreTower.TopZero.TopZeroDecomp	direct	via=[Chan.Defs.Level.CanonicalDecomp]
+  ChanExplore.TopZero	PreTower.TopZero.TopZeroUnique	indirect	via=[PreTower.TopZero.TopZeroDecomp]
+  ChanExplore.TopZero	PreTower.TopZero.spec_topZero	indirect	via=[PreTower.TopZero.z3, Chan.Defs.Limits.CanonicalUniqueSpec]
+  ChanExplore.TopZero	PreTower.TopZero.z3	indirect	via=[PreTower.TopZero.TopZeroDecomp]
+  ChanExplore.TopZero	PreTower.TopZero.z4_carry	indirect	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.spec_topZero]
+  ChanExplore.TopZero	PreTower.TopZero.z4_carry_all	indirect	via=[PreTower.TopZero.z3, PreTower.TopZero.TopZeroUnique]
+  ChanExplore.TopZero	PreTower.TopZero.z4_nocap	indirect	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.spec_topZero]
+  ChanExplore.TopZero	PreTower.TopZero.z4_nocap_all	indirect	via=[PreTower.TopZero.z3, PreTower.TopZero.TopZeroUnique]
+  ChanExplore.TopZero	PreTower.TopZero.z4_sameLevel	indirect	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.spec_topZero]
+  ChanExplore.TopZero	PreTower.TopZero.z4_sameLevel_carry	indirect	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.z4_sameLevel]
+  ChanExplore.TopZero	PreTower.TopZero.z4_sameLevel_carry_all	indirect	via=[PreTower.TopZero.z3, PreTower.TopZero.TopZeroUnique]
+  ChanExplore.TopZero	PreTower.TopZero.z4_sameLevel_nocap	indirect	via=[Chan.Defs.Limits.CanonicalUniqueSpec, PreTower.TopZero.z4_sameLevel]
+  ChanExplore.TopZero	PreTower.TopZero.z4_sameLevel_nocap_all	indirect	via=[PreTower.TopZero.z3, PreTower.TopZero.TopZeroUnique]
+  ChanExplore.TopZero	PreTower.TopZero.z6_carry	indirect	via=[PreTower.TopZero.TopZeroDecomp, _private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_unique]
+  ChanExplore.TopZero	PreTower.TopZero.z6_nocap	indirect	via=[PreTower.TopZero.TopZeroDecomp, _private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_unique]
+  ChanExplore.TopZero	PreTower.TopZero.z6_sameLevel	indirect	via=[PreTower.TopZero.TopZeroDecomp, _private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_unique]
+  ChanExplore.TopZero	_private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_unique	indirect	via=[PreTower.TopZero.TopZeroDecomp]
+  => total referrers = 27
+=== ChanExplore.TopZero declarations: total=72, thm=59, non-private-non-internal thm=26 ===
+  [thm] Chan.Defs.Alt.NestedCuts.mk.congr_simp (private=false)
+  [thm] Chan.Defs.Level.LevelTower.cuts.eq_1 (private=false)
+  [thm] Chan.Defs.Level.LevelTower.mk.congr_simp (private=false)
+  [thm] Chan.Defs.Level.LevelTower.stages?.eq_1 (private=false)
+  [def] PreTower.TopZero.IsTopZeroCanonical (private=false)
+  [thm] PreTower.TopZero.IsTopZeroCanonical.eq_1 (private=false)
+  [def] PreTower.TopZero.IsTopZeroCanonical.match_1 (private=false)
+  [def] PreTower.TopZero.MinThree (private=false)
+  [def] PreTower.TopZero.TopZeroDecomp (private=false)
+  [def] PreTower.TopZero.TopZeroUnique (private=false)
+  [thm] PreTower.TopZero.carry_minThree (private=false)
+  [def] PreTower.TopZero.emptyTower (private=false)
+  [thm] PreTower.TopZero.emptyTower._proof_1 (private=false)
+  [thm] PreTower.TopZero.emptyTower._proof_2 (private=false)
+  [thm] PreTower.TopZero.emptyTower._proof_3 (private=false)
+  [thm] PreTower.TopZero.emptyTower.eq_1 (private=false)
+  [thm] PreTower.TopZero.nocap_minThree (private=false)
+  [thm] PreTower.TopZero.nocap_minThree._simp_1_1 (private=false)
+  [thm] PreTower.TopZero.sameLevel_minThree (private=false)
+  [thm] PreTower.TopZero.sameLevel_minThree._proof_1_1 (private=false)
+  [thm] PreTower.TopZero.spec_topZero (private=false)
+  [thm] PreTower.TopZero.z1 (private=false)
+  [thm] PreTower.TopZero.z1._proof_1_1 (private=false)
+  [thm] PreTower.TopZero.z2 (private=false)
+  [thm] PreTower.TopZero.z3 (private=false)
+  [thm] PreTower.TopZero.z3._proof_1_2 (private=false)
+  [thm] PreTower.TopZero.z3._simp_1_1 (private=false)
+  [thm] PreTower.TopZero.z3._simp_1_4 (private=false)
+  [thm] PreTower.TopZero.z4_carry (private=false)
+  [thm] PreTower.TopZero.z4_carry_all (private=false)
+  [thm] PreTower.TopZero.z4_nocap (private=false)
+  [thm] PreTower.TopZero.z4_nocap_all (private=false)
+  [thm] PreTower.TopZero.z4_sameLevel (private=false)
+  [thm] PreTower.TopZero.z4_sameLevel_carry (private=false)
+  [thm] PreTower.TopZero.z4_sameLevel_carry_all (private=false)
+  [thm] PreTower.TopZero.z4_sameLevel_nocap (private=false)
+  [thm] PreTower.TopZero.z4_sameLevel_nocap_all (private=false)
+  [thm] PreTower.TopZero.z5 (private=false)
+  [thm] PreTower.TopZero.z6_carry (private=false)
+  [thm] PreTower.TopZero.z6_nocap (private=false)
+  [thm] PreTower.TopZero.z6_sameLevel (private=false)
+  [thm] _private.ChanExplore.TopZero.0.Chan.Defs.Center.window?.match_1.eq_1 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.Chan.Defs.Center.window?.match_1.eq_2 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.Chan.Defs.Level.carryClass.match_1.eq_1 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.Chan.Defs.Level.carryClass.match_1.eq_2 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.Chan.Defs.Level.firstBreakOrExpand?.match_1.eq_1 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.Chan.Defs.Level.firstBreakOrExpand?.match_1.eq_2 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.IsTopZeroCanonical.match_1.eq_1 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.IsTopZeroCanonical.match_1.eq_2 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.construct_zero (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.construct_zero._proof_1_1 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.construct_zero._unary (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_checks (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.emptyTower_unique (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.firstSeed_ge (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.firstSeed_ge._proof_1_1 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.run_of_realize_zero (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.run_of_realize_zero._simp_1_1 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.run_of_topZero (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.scan_minThree (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.scan_minThree._proof_1_2 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.scan_minThree._proof_1_3 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.scan_minThree._proof_1_4 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.scan_minThree._proof_1_5 (private=true)
+  [thm] _private.ChanExplore.TopZero.0.PreTower.TopZero.window_start (private=true)
+=== Transitive closure of ALL ChanExplore.TopZero decls: 3520 constants ===
+  axioms (3): #[Classical.choice, Quot.sound, propext]
+  isPartial (0): #[]
+  isUnsafe (0): #[]
+  nonSafeDefs (0): #[]
+  opaques (2): #[Lean.opaqueId, String.Internal.append]
+  implemented_by (12): #[(Bool.ctorIdx, Bool.ctorIdx._impl), (Chan.Defs.Alt.Dir.ctorIdx, Chan.Defs.Alt.Dir.ctorIdx._impl), (Chan.Defs.Level.EntryPolicy.ctorIdx, Chan.Defs.Level.EntryPolicy.ctorIdx._impl), (Chan.Defs.Level.TimingPolicy.ctorIdx, Chan.Defs.Level.TimingPolicy.ctorIdx._impl), (Chan.Defs.Order.RelPos.ctorIdx, Chan.Defs.Order.RelPos.ctorIdx._impl), (Lean.Name.anonymous, Lean.Name.anonymous._override), (Lean.Name.num, Lean.Name.num._override), (Lean.Name.str, Lean.Name.str._override), (List.ctorIdx, List.ctorIdx._impl), (Nat.repr, Nat.reprFast), (Option.ctorIdx, Option.ctorIdx._impl), (Ordering.ctorIdx, Ordering.ctorIdx._impl)]
+  extern (51): #[Array.emptyWithCapacity, Array.mk, Array.push, Array.size, Array.toList, ByteArray.emptyWithCapacity, ByteArray.mk, ByteArray.push, ByteArray.size, Char.ofNatAux, Int.add, Int.decEq, Int.decLe, Int.decLt, Int.decNonneg, Int.ediv, Int.emod, Int.mul, Int.natAbs, Int.neg, Int.negSucc, Int.ofNat, Int.sub, Nat.add, Nat.beq, Nat.ble, Nat.decEq, Nat.decLe, Nat.decLt, Nat.div, Nat.gcd, Nat.gcd._unary, Nat.land, Nat.mod, Nat.modCore, Nat.mul, Nat.pow, Nat.pred, Nat.shiftRight, Nat.sub, String.Internal.append, String.ofByteArray, String.ofList, String.toByteArray, String.utf8ByteSize, UInt32.ofBitVec, UInt32.toBitVec, UInt32.toNat, UInt8.ofBitVec, UInt8.ofNat, panicCore]
+=== Transitive closure of ChanExplore.TopZero THMS ONLY: 3517 constants ===
+  axioms (3): #[Classical.choice, Quot.sound, propext]
+  opaques (2): #[Lean.opaqueId, String.Internal.append]
+  nonSafeDefs (0): #[]
+=== Constants in Chan.Defs.Level.Canonical ===
+  Chan.Defs.Level.CanonicalDecomp
+  Chan.Defs.Level.GlobalPref
+  Chan.Defs.Level.GlobalPrefLaws
+  Chan.Defs.Level.GlobalPrefLaws.casesOn
+  Chan.Defs.Level.GlobalPrefLaws.irrefl
+  Chan.Defs.Level.GlobalPrefLaws.mirrorEquivariant
+  Chan.Defs.Level.GlobalPrefLaws.mk
+  Chan.Defs.Level.GlobalPrefLaws.mk._flat_ctor
+  Chan.Defs.Level.GlobalPrefLaws.orderInvariant
+  Chan.Defs.Level.GlobalPrefLaws.rec
+  Chan.Defs.Level.GlobalPrefLaws.recOn
+  Chan.Defs.Level.GlobalPrefLaws.trans
+  Chan.Defs.Level.IsCanonical
+  Chan.Defs.Level.IsGlobalCanonical
+  Chan.Defs.Level.IsGlobalCanonicalBy
+  Chan.Defs.Level.IsLocalCanonical
+  Chan.Defs.Level.LocalCanonicalDecomp
+  Chan.Defs.Level.ValidDecomp
+  Chan.Defs.Level.ValidDecomp.match_1
+  Chan.Defs.Level.ValidDecomp.match_3
+  Chan.Defs.Level.isLocalCanonical_eq_of_sameCuts
+  Chan.Defs.Level.validDecomp_eq_of_sameCuts
+=== Key signatures & universe params ===
+  Chan.Defs.Level.IsLocalCanonical : levelParams=[u]
+    type=forall {P : Type.{u}} [inst._@.Chan.Defs.Level.Canonical.3535061059._hygCtx._hyg.3 : LinearOrder.{u} P] {r : Chan.Defs.Level.BlockRule.{u}} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq.{u} P inst._@.Chan.Defs.Level.Canonical.3535061059._hygCtx._hyg.3}, (Chan.Defs.Level.LevelTower.{u, u} P inst._@.Chan.Defs.Level.Canonical.3535061059._hygCtx._hyg.3 r dir base) -> Bool
+  PreTower.TopZero.IsTopZeroCanonical : levelParams=[u]
+    type=forall {P : Type.{u}} [inst._@.ChanExplore.TopZero.2439913850._hygCtx._hyg.3 : LinearOrder.{u} P] {r : Chan.Defs.Level.BlockRule.{u}} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq.{u} P inst._@.ChanExplore.TopZero.2439913850._hygCtx._hyg.3}, (Chan.Defs.Level.LevelTower.{u, u} P inst._@.ChanExplore.TopZero.2439913850._hygCtx._hyg.3 r dir base) -> Bool
+  Chan.Defs.Level.carryNineRule : levelParams=[u_1]
+    type=Chan.Defs.Level.CarryNineParams -> Chan.Defs.Level.BlockRule.{u_1}
+  Chan.Defs.Level.noCapRule : levelParams=[]
+    type=Chan.Defs.Level.BlockRule.{0}
+  Chan.Defs.Level.sameLevelRule : levelParams=[u_1]
+    type=(optParam.{1} Nat (OfNat.ofNat.{0} Nat 0 (instOfNatNat 0))) -> Chan.Defs.Level.BlockRule.{u_1} -> Chan.Defs.Level.BlockRule.{u_1}
+  Chan.Defs.Limits.CanonicalUniqueSpec : levelParams=[u]
+    type=forall {P : Type.{u}} [inst._@.Chan.Defs.Limits.Liveness.927460310._hygCtx._hyg.4 : LinearOrder.{u} P] (rule : Chan.Defs.Level.BlockRule.{u}) (dir : Chan.Defs.Level.CoarseDirPolicy) (extractBase : (Chan.Defs.Path.History.{u} P) -> (Chan.Defs.Alt.AltSeq.{u} P inst._@.Chan.Defs.Limits.Liveness.927460310._hygCtx._hyg.4)), (forall (h : Chan.Defs.Path.History.{u} P), (Chan.Defs.Level.LevelTower.{u, u} P inst._@.Chan.Defs.Limits.Liveness.927460310._hygCtx._hyg.4 rule dir (extractBase h)) -> Prop) -> Prop

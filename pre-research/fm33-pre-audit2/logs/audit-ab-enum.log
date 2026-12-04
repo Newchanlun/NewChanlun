@@ -1,0 +1,30 @@
+=== Exhaustive enumeration: prices 0..5, lengths 2..8 pens (d = .up, f = .down) ===
+len=2 dir=up total=55 noTie=55 (hit=0, absorbed=0) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=0 (A1fail:0 [fwd:0, rev:0], swallow:0, A4fail:0)
+len=3 dir=up total=190 noTie=135 (hit=15, absorbed=0) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=55 (A1fail:20 [fwd:0, rev:20], swallow:0, A4fail:0)
+  witnesses: rev=some [2, 1, 2, 0] fwd=none A4=none
+len=4 dir=up total=671 noTie=481 (hit=69, absorbed=0) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=190 (A1fail:85 [fwd:0, rev:85], swallow:0, A4fail:0)
+  witnesses: rev=some [2, 1, 2, 0, 1] fwd=none A4=none
+len=5 dir=up total=2353 noTie=1313 (hit=219, absorbed=70) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=1040 (A1fail:377 [fwd:146, rev:231], swallow:21, A4fail:0)
+  witnesses: rev=some [2, 1, 2, 0, 2, 0] fwd=some [2, 1, 2, 0, 1, 0] A4=none
+len=6 dir=up total=8272 noTie=4636 (hit=896, absorbed=323) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=3636 (A1fail:1443 [fwd:631, rev:812], swallow:91, A4fail:0)
+  witnesses: rev=some [2, 1, 2, 0, 2, 0, 1] fwd=some [2, 1, 2, 0, 1, 0, 1] A4=none
+len=7 dir=up total=29056 noTie=12970 (hit=2319, absorbed=1017) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=16086 (A1fail:5632 [fwd:3308, rev:2324], swallow:631, A4fail:0)
+  witnesses: rev=some [2, 1, 2, 0, 3, 0, 1, 0] fwd=some [2, 1, 2, 0, 1, 0, 1, 0] A4=none
+len=8 dir=up total=102091 noTie=45573 (hit=9060, absorbed=4185) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=56518 (A1fail:20642 [fwd:12759, rev:7883], swallow:2407, A4fail:0)
+  witnesses: rev=some [2, 1, 2, 0, 3, 0, 1, 0, 1] fwd=some [2, 1, 2, 0, 1, 0, 1, 0, 1] A4=none
+
+=== Dual direction spot check: prices 0..5, lengths 2..6 pens (d = .down, f = .up) ===
+len=2 dir=down total=55 noTie=55 (hit=0, absorbed=0) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=0 (A1fail:0 [fwd:0, rev:0], swallow:0, A4fail:0)
+len=3 dir=down total=190 noTie=135 (hit=15, absorbed=0) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=55 (A1fail:20 [fwd:0, rev:20], swallow:0, A4fail:0)
+  witnesses: rev=some [0, 1, 0, 2] fwd=none A4=none
+len=4 dir=down total=671 noTie=481 (hit=69, absorbed=0) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=190 (A1fail:85 [fwd:0, rev:85], swallow:0, A4fail:0)
+  witnesses: rev=some [0, 1, 0, 2, 0] fwd=none A4=none
+len=5 dir=down total=2353 noTie=1313 (hit=219, absorbed=70) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=1040 (A1fail:377 [fwd:146, rev:231], swallow:21, A4fail:0)
+  witnesses: rev=some [0, 1, 0, 2, 0, 1] fwd=some [0, 1, 0, 2, 1, 2] A4=none
+len=6 dir=down total=8272 noTie=4636 (hit=896, absorbed=323) | noTieErrs=(redNone:0, fwd:0, rev:0, none:0, A2:0, A3:0, A4:0, obsEq:0) | tied=3636 (A1fail:1443 [fwd:631, rev:812], swallow:91, A4fail:0)
+  witnesses: rev=some [0, 1, 0, 2, 0, 1, 0] fwd=some [0, 1, 0, 2, 1, 2, 0] A4=none
+
+=== Trace & A5 exhaustive check ===
+[trace 0..4 len=6] total=2037 hasClosed=59 absorbed=0 swallowConfirmPen=0 a5Err=0 firstSwallow=none
+[trace 0..4 len=7] total=5864 hasClosed=223 absorbed=0 swallowConfirmPen=0 a5Err=0 firstSwallow=none
+[trace 0..5 len=6] total=8272 hasClosed=340 absorbed=0 swallowConfirmPen=0 a5Err=0 firstSwallow=none

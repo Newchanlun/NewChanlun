@@ -1,0 +1,170 @@
+/Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/ExpandBranchProof.lean:297:101: error: Tactic `rfl` failed: The left-hand side
+  some (if decide (z.leavesUp leave) = true then k else k + 1, true)
+is not definitionally equal to the right-hand side
+  Option.map (fun h => (h.cutEnd, h.hasExp))
+    (if (!req && decide (z.core.hi < leave.range.hi) && hasExpansionAfter xs z k) = true then
+      some
+        { z := z, k := k, side := Dir.up, cutEnd := if decide (z.leavesUp leave) = true then k else k + 1,
+          hasExp := true, branch := CloseBranch.viaExpand }
+    else none)
+
+case neg.e_f.some.some.up.isFalse.isTrue
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+req : Bool
+z : Center P
+next : Seg P
+hext : ¬decide (z.extendsWith next) = true
+k : ℕ
+leave back : Seg P
+h✝¹ : ¬z.thirdAt Dir.up xs k = true
+h✝ :
+  (!req && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) && decide (z.core.hi < leave.range.hi) &&
+      hasExpansionAfter xs z k) =
+    true
+⊢ some (if decide (z.leavesUp leave) = true then k else k + 1, true) =
+    Option.map (fun h => (h.cutEnd, h.hasExp))
+      (if (!req && decide (z.core.hi < leave.range.hi) && hasExpansionAfter xs z k) = true then
+        some
+          { z := z, k := k, side := Dir.up, cutEnd := if decide (z.leavesUp leave) = true then k else k + 1,
+            hasExp := true, branch := CloseBranch.viaExpand }
+      else none)
+/Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/ExpandBranchProof.lean:297:101: error: Tactic `rfl` failed: The left-hand side
+  none
+is not definitionally equal to the right-hand side
+  Option.map (fun h => (h.cutEnd, h.hasExp))
+    (if (!req && decide (z.core.hi < leave.range.hi) && hasExpansionAfter xs z k) = true then
+      some
+        { z := z, k := k, side := Dir.up, cutEnd := if decide (z.leavesUp leave) = true then k else k + 1,
+          hasExp := true, branch := CloseBranch.viaExpand }
+    else none)
+
+case neg.e_f.some.some.up.isFalse.isFalse
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+req : Bool
+z : Center P
+next : Seg P
+hext : ¬decide (z.extendsWith next) = true
+k : ℕ
+leave back : Seg P
+h✝¹ : ¬z.thirdAt Dir.up xs k = true
+h✝ :
+  ¬(!req && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) && decide (z.core.hi < leave.range.hi) &&
+        hasExpansionAfter xs z k) =
+      true
+⊢ none =
+    Option.map (fun h => (h.cutEnd, h.hasExp))
+      (if (!req && decide (z.core.hi < leave.range.hi) && hasExpansionAfter xs z k) = true then
+        some
+          { z := z, k := k, side := Dir.up, cutEnd := if decide (z.leavesUp leave) = true then k else k + 1,
+            hasExp := true, branch := CloseBranch.viaExpand }
+      else none)
+/Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/ExpandBranchProof.lean:297:101: error: Tactic `rfl` failed: The left-hand side
+  some (if decide (z.leavesDown leave) = true then k else k + 1, true)
+is not definitionally equal to the right-hand side
+  Option.map (fun h => (h.cutEnd, h.hasExp))
+    (if (!req && decide (leave.range.lo < z.core.lo) && hasExpansionAfter xs z k) = true then
+      some
+        { z := z, k := k, side := Dir.down, cutEnd := if decide (z.leavesDown leave) = true then k else k + 1,
+          hasExp := true, branch := CloseBranch.viaExpand }
+    else none)
+
+case neg.e_f.some.some.down.isFalse.isTrue
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+req : Bool
+z : Center P
+next : Seg P
+hext : ¬decide (z.extendsWith next) = true
+k : ℕ
+leave back : Seg P
+h✝¹ : ¬z.thirdAt Dir.down xs k = true
+h✝ :
+  (!req && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) && decide (leave.range.lo < z.core.lo) &&
+      hasExpansionAfter xs z k) =
+    true
+⊢ some (if decide (z.leavesDown leave) = true then k else k + 1, true) =
+    Option.map (fun h => (h.cutEnd, h.hasExp))
+      (if (!req && decide (leave.range.lo < z.core.lo) && hasExpansionAfter xs z k) = true then
+        some
+          { z := z, k := k, side := Dir.down, cutEnd := if decide (z.leavesDown leave) = true then k else k + 1,
+            hasExp := true, branch := CloseBranch.viaExpand }
+      else none)
+/Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/ExpandBranchProof.lean:297:101: error: Tactic `rfl` failed: The left-hand side
+  none
+is not definitionally equal to the right-hand side
+  Option.map (fun h => (h.cutEnd, h.hasExp))
+    (if (!req && decide (leave.range.lo < z.core.lo) && hasExpansionAfter xs z k) = true then
+      some
+        { z := z, k := k, side := Dir.down, cutEnd := if decide (z.leavesDown leave) = true then k else k + 1,
+          hasExp := true, branch := CloseBranch.viaExpand }
+    else none)
+
+case neg.e_f.some.some.down.isFalse.isFalse
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+req : Bool
+z : Center P
+next : Seg P
+hext : ¬decide (z.extendsWith next) = true
+k : ℕ
+leave back : Seg P
+h✝¹ : ¬z.thirdAt Dir.down xs k = true
+h✝ :
+  ¬(!req && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) && decide (leave.range.lo < z.core.lo) &&
+        hasExpansionAfter xs z k) =
+      true
+⊢ none =
+    Option.map (fun h => (h.cutEnd, h.hasExp))
+      (if (!req && decide (leave.range.lo < z.core.lo) && hasExpansionAfter xs z k) = true then
+        some
+          { z := z, k := k, side := Dir.down, cutEnd := if decide (z.leavesDown leave) = true then k else k + 1,
+            hasExp := true, branch := CloseBranch.viaExpand }
+      else none)
+'ExpandBranchProof.firstBreakOrExpand_eq_scanHit' depends on axioms: [propext, sorryAx, Quot.sound]
+'ExpandBranchProof.firstBreakOrExpandA_eq_scanHitA' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.firstBreakOrExpandB_eq_scanHitB' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.T_tier_unchanged_A' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.T_tier_unchanged_B' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.T_tier_online_unchanged_A' depends on axioms: [propext]
+'ExpandBranchProof.T_tier_online_unchanged_B' depends on axioms: [propext]
+'ExpandBranchProof.prop1b_A' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.prop1b_B' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.prop2_A' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.prop2_B' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.prop6_B' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.expandB_unreachable_on_zigzag' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.prop1_zigzag_B' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.prop3_zigzag_B' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.prop7_zigzag_B' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.prop4_S0' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.prop4_A' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.prop4_B' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.prop5_S0' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'ExpandBranchProof.prop5_A' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.prop5_B' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.not_prop1_S0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.not_prop1b_S0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.not_prop2_S0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ExpandBranchProof.not_prop1_A' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop1_B' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop1_B_on_alt' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop3_S0' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop3_zigzag_S0' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop3_A' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop3_zigzag_A' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop3_B' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop6_S0' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop6_A' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop7_S0' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop7_A' depends on axioms: [propext, Quot.sound]
+'ExpandBranchProof.not_prop7_B' depends on axioms: [propext, Quot.sound]

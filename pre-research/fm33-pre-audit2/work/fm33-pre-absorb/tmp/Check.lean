@@ -1,0 +1,14 @@
+import ChanExplore.Absorb
+#check List.twoStepInduction
+#check List.isChain_cons_cons
+#check List.getElem?_append_right
+#check List.drop_append
+#check List.isChain_append
+#check List.IsChain.imp
+#check List.isChain_iff_getElem
+#check List.IsChain.rel_get_of_lt
+#check List.IsChain.pairwise
+#check List.IsChain.tail
+#check List.IsChain.suffix
+#check List.getElem?_append
+#check List.findSome?_eq_none_iff

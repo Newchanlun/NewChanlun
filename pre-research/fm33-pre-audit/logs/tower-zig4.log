@@ -1,0 +1,36 @@
+W 4 r2 n4 k0 i1 j4 rows -1:0-1 1:0-3 -1:2-3 1:2-3 
+W 4 r3 n4 k0 i1 j4 rows -1:0-1 1:0-3 -1:2-3 1:2-3 
+W 4 r1 n7 k0 i1 j6 rows 1:0-1 -1:0-1 1:0-3 -1:2-3 1:2-3 -1:0-3 1:0-1 
+W 4 r5 n7 k0 i1 j6 rows 1:0-1 -1:0-1 1:0-3 -1:2-3 1:2-3 -1:0-3 1:0-1 
+W 4 r0 n7 k0 i1 j6 rows 1:0-2 -1:0-2 1:0-3 -1:2-3 1:2-3 -1:0-3 1:0-1 
+W 4 r4 n7 k0 i1 j6 rows 1:0-2 -1:0-2 1:0-3 -1:2-3 1:2-3 -1:0-3 1:0-1 
+total 428884
+LEN 3 170
+LEN 4 492
+LEN 5 1414
+LEN 6 4074
+LEN 7 11728
+LEN 8 33772
+LEN 9 97240
+LEN 10 279994
+R0 427924 0 960
+R1 407744 0 21140
+R2 414246 0 14638
+R3 414246 0 14638
+R4 427924 0 960
+R5 407744 0 21140
+F0 ctxTie 0 ctxTop 960 off 0 on 0 ends 0 tower 0
+F1 ctxTie 0 ctxTop 21140 off 0 on 0 ends 0 tower 0
+F2 ctxTie 0 ctxTop 14638 off 0 on 0 ends 0 tower 0
+leadEnds 52000
+existFix 0 0 0
+existFix 1 0 0
+existFix 2 0 0
+S2 f0 changed 24396 recovered 14638 lost 0
+S2 f1 changed 14638 recovered 14638 lost 0
+S3 f0 changed 24396 recovered 14638 lost 0
+S3 f1 changed 14638 recovered 14638 lost 0
+S4 f0 changed 0 recovered 0 lost 0
+S4 f1 changed 960 recovered 960 lost 0
+S5 f0 changed 0 recovered 0 lost 0
+S5 f1 changed 21140 recovered 21140 lost 0

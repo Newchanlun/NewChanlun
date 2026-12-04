@@ -1,0 +1,4 @@
+ChanTest/AbsorbBWitness.lean:24:81: error: failed to synthesize
+  Decidable (endpoint = some (3, 10, none, Dir.up, some 8, 8, 9) ∧ 8 < 9)
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.

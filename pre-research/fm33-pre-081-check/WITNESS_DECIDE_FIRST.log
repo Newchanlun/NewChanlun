@@ -1,0 +1,16 @@
+ChanTest/Lesson81Witnesses.lean:8:60: error: Tactic `decide` failed to reduce
+  @decide ((segmentTrace SegRuleConfig.main (pensOf case1g) 0).length = 1)
+    (instDecidableEqNat (segmentTrace SegRuleConfig.main (pensOf case1g) 0).length 1)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqBool`, `instDecidableEqNat`, `instDecidableOr`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableLE`, `Nat.decEq`, and `Rat.instDecidableLe`, reduction got stuck at
+  (segmentTrace SegRuleConfig.main (pensOf case1g) 0).length.beq 1
+ChanTest/Lesson81Witnesses.lean:11:60: error: Tactic `decide` failed to reduce
+  @decide ((segmentTrace SegRuleConfig.main (pensOf case2g) 0).length = 1)
+    (instDecidableEqNat (segmentTrace SegRuleConfig.main (pensOf case2g) 0).length 1)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqBool`, `instDecidableEqNat`, `instDecidableOr`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableLE`, `Nat.decEq`, and `Rat.instDecidableLe`, reduction got stuck at
+  (segmentTrace SegRuleConfig.main (pensOf case2g) 0).length.beq 1
+'FM33.Lesson81.main_case1g_one' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'FM33.Lesson81.main_case2g_one' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]

@@ -1,0 +1,110 @@
+ℹ [1300/1497] Replayed ChanExplore.Stability
+info: ChanExplore/Stability.lean:8:0: '_private.ChanExplore.Stability.0.FM33.same' does not depend on any axioms
+info: ChanExplore/Stability.lean:12:0: '_private.ChanExplore.Stability.0.FM33.branch' does not depend on any axioms
+info: ChanExplore/Stability.lean:27:0: 'FM33.observe_append' depends on axioms: [propext]
+info: ChanExplore/Stability.lean:51:0: 'FM33.segmentBreak_append' depends on axioms: [propext, Quot.sound]
+⚠ [1306/1497] Replayed ChanExplore.ByTime
+warning: ChanExplore/ByTime.lean: imports `Mathlib.Data.List.Infix` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+info: ChanExplore/ByTime.lean:29:0: 'FM33.Stable.idx_project' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ByTime.lean:52:0: 'FM33.Stable.next_time_persists' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ByTime.lean:87:0: 'FM33.Stable.walk_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/ByTime.lean:94:0: 'FM33.Stable.S1' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [1307/1497] Ran ChanExplore.ByTime:irArts
+warning: ChanExplore/ByTime.lean: imports `Mathlib.Data.List.Infix` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+ℹ [1308/1497] Replayed ChanExplore.Closed
+info: ChanExplore/Closed.lean:28:0: 'FM33.single_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:39:0: 'FM33.forward_fits' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:48:0: 'FM33.valid_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:63:0: 'FM33.connected_valid_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:72:0: 'FM33.main_latched' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Closed.lean:84:0: '_private.ChanExplore.Closed.0.FM33.step_of_pen' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:131:0: '_private.ChanExplore.Closed.0.FM33.fracAux' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:142:0: 'FM33.T2' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1310/1497] Replayed ChanExplore.Compare
+info: ChanExplore/Compare.lean:11:0: 'FM33.mainIdx_spec' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:18:0: 'FM33.fracIdx_spec' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:30:0: 'FM33.mainIdx_lower' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:65:0: '_private.ChanExplore.Compare.0.FM33.earlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Compare.lean:71:0: 'FM33.T3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Compare.lean:105:0: '_private.ChanExplore.Compare.0.FM33.agree' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Compare.lean:113:0: 'FM33.T4' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Compare.lean:128:0: '_private.ChanExplore.Compare.0.FM33.no_opposite' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:145:0: 'FM33.one_opposite' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [1312/1497] Replayed ChanExplore.RawMain
+info: ChanExplore/RawMain.lean:30:0: '_private.ChanExplore.RawMain.0.FM33.rawStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/RawMain.lean:68:0: '_private.ChanExplore.RawMain.0.FM33.rawAux' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/RawMain.lean:76:0: 'FM33.T1' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [1490/1497] Replayed ChanTest.AbsorbEval
+warning: ChanTest/AbsorbEval.lean: imports `Mathlib.Algebra.Order.Ring.Rat` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+info: ChanTest/AbsorbEval.lean:38:0: 上图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+下图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+下图改 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列甲 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列乙 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+⚠ [1491/1497] Ran ChanTest.AbsorbEval:irArts
+warning: ChanTest/AbsorbEval.lean: imports `Mathlib.Algebra.Order.Ring.Rat` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+✔ [1494/1497] Built ChanTest.Lesson81Inspect (8.7s)
+ℹ [1496/1497] Built ChanTest.Lesson81Eval (1.4s)
+info: ChanTest/Lesson81Eval.lean:40:0: 1g segmentBreak=O segmentBreak81=F
+  l=(2, 2, 1, 3) f=(4, 4, 6, 9) tip=9 base=6
+  pen=5 price=8 advances=false currentFractal=false
+    incoming=([(4, 4, 6, 9)], [], false, false) updated=([(4, 4, 6, 9)], [(5, 5, 6, 8)], false, false) atPen=O/O
+  pen=6 price=5 advances=false currentFractal=false
+    incoming=([(4, 4, 6, 9)], [(5, 5, 6, 8)], false, false) updated=([(6, 6, 5, 8), (4, 4, 6, 9)], [(5, 5, 6, 8)], true, false) atPen=O/O
+  pen=7 price=7 advances=false currentFractal=false
+    incoming=([(6, 6, 5, 8), (4, 4, 6, 9)], [(5, 5, 6, 8)], true, false) updated=([(6, 6, 5, 8), (4, 4, 6, 9)], [(7, 7, 5, 7), (5, 5, 6, 8)], true, false) atPen=O/O
+  pen=8 price=6 advances=false currentFractal=false
+    incoming=([(6, 6, 5, 8), (4, 4, 6, 9)], [(7, 7, 5, 7), (5, 5, 6, 8)], true, false) updated=([(4, 8, 6, 9)], [(7, 7, 5, 7), (5, 5, 6, 8)], true, false) atPen=O/O
+  pen=9 price=10 advances=true currentFractal=true
+    incoming=([(4, 8, 6, 9)], [(7, 7, 5, 7), (5, 5, 6, 8)], true, false) updated=([(4, 8, 6, 9)], [(9, 9, 6, 10), (7, 7, 5, 7), (5, 5, 6, 8)], true, true) atPen=O/F
+  old=[(0, 9, "O")] variant=[(0, 3, "F"), (3, 6, "N"), (6, 9, "O")]
+info: ChanTest/Lesson81Eval.lean:41:0: 2g segmentBreak=O segmentBreak81=F
+  l=(2, 2, 1, 3) f=(4, 4, 5, 8) tip=8 base=5
+  pen=5 price=7 advances=false currentFractal=false
+    incoming=([(4, 4, 5, 8)], [], false, false) updated=([(4, 4, 5, 8)], [(5, 5, 5, 7)], false, false) atPen=O/O
+  pen=6 price=3 advances=false currentFractal=false
+    incoming=([(4, 4, 5, 8)], [(5, 5, 5, 7)], false, false) updated=([(6, 6, 3, 7), (4, 4, 5, 8)], [(5, 5, 5, 7)], true, false) atPen=O/O
+  pen=7 price=6 advances=false currentFractal=false
+    incoming=([(6, 6, 3, 7), (4, 4, 5, 8)], [(5, 5, 5, 7)], true, false) updated=([(6, 6, 3, 7), (4, 4, 5, 8)], [(7, 7, 3, 6), (5, 5, 5, 7)], true, false) atPen=O/O
+  pen=8 price=5 advances=false currentFractal=false
+    incoming=([(6, 6, 3, 7), (4, 4, 5, 8)], [(7, 7, 3, 6), (5, 5, 5, 7)], true, false) updated=([(4, 8, 5, 8)], [(7, 7, 3, 6), (5, 5, 5, 7)], true, false) atPen=O/O
+  pen=9 price=9 advances=true currentFractal=true
+    incoming=([(4, 8, 5, 8)], [(7, 7, 3, 6), (5, 5, 5, 7)], true, false) updated=([(4, 8, 5, 8)], [(9, 9, 5, 9), (7, 7, 3, 6), (5, 5, 5, 7)], true, true) atPen=O/F
+  old=[(0, 9, "O")] variant=[(0, 3, "F"), (3, 6, "N"), (6, 9, "O")]
+info: ChanTest/Lesson81Eval.lean:42:0: 1a variant: 1 [(0, 9, "O")] match=true
+1b variant: 1 [(0, 9, "O")] match=true
+1c variant: 1 [(0, 9, "O")] match=true
+1d variant: 1 [(0, 9, "O")] match=true
+1e variant: 1 [(0, 9, "O")] match=true
+1f variant: 1 [(0, 9, "O")] match=true
+1g variant: 3 [(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] match=true
+1h variant: 3 [(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] match=true
+1i variant: 3 [(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] match=true
+2a variant: 1 [(0, 9, "O")] match=true
+2b variant: 1 [(0, 9, "O")] match=true
+2c variant: 1 [(0, 9, "O")] match=true
+2d variant: 1 [(0, 9, "O")] match=true
+2e variant: 1 [(0, 9, "O")] match=true
+2f variant: 1 [(0, 9, "O")] match=true
+2g variant: 3 [(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] match=true
+2h variant: 3 [(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] match=true
+2i variant: 3 [(0, 3, "F"), (3, 6, "N"), (6, 9, "O")] match=true
+79 上图: raw=47 pens=11 exact=true old=[(0, 11, "O")] variant=[(0, 11, "O")] eq=true
+79 下图: raw=47 pens=11 exact=true old=[(0, 11, "O")] variant=[(0, 11, "O")] eq=true
+79 下图改: raw=47 pens=11 exact=true old=[(0, 11, "O")] variant=[(0, 11, "O")] eq=true
+79 上图去并列甲: raw=47 pens=11 exact=true old=[(0, 11, "O")] variant=[(0, 11, "O")] eq=true
+79 上图去并列乙: raw=47 pens=11 exact=true old=[(0, 11, "O")] variant=[(0, 11, "O")] eq=true
+info: ChanTest/Lesson81Eval.lean:43:0: 078:52 segmentBreak=O segmentBreak81=O
+  l=(2, 2, 1, 2) f=(4, 4, 5, 7) tip=7 base=5
+  pen=5 price=6 advances=false currentFractal=false
+    incoming=([(4, 4, 5, 7)], [], false, false) updated=([(4, 4, 5, 7)], [(5, 5, 5, 6)], false, false) atPen=O/O
+  pen=6 price=3 advances=false currentFractal=false
+    incoming=([(4, 4, 5, 7)], [(5, 5, 5, 6)], false, false) updated=([(6, 6, 3, 6), (4, 4, 5, 7)], [(5, 5, 5, 6)], true, false) atPen=O/O
+  pen=7 price=7 advances=false currentFractal=false
+    incoming=([(6, 6, 3, 6), (4, 4, 5, 7)], [(5, 5, 5, 6)], true, false) updated=([(6, 6, 3, 6), (4, 4, 5, 7)], [(5, 7, 3, 6)], true, false) atPen=O/O
+  pen=8 price=5 advances=false currentFractal=false
+    incoming=([(6, 6, 3, 6), (4, 4, 5, 7)], [(5, 7, 3, 6)], true, false) updated=([(8, 8, 5, 7), (6, 6, 3, 6), (4, 4, 5, 7)], [(5, 7, 3, 6)], true, false) atPen=O/O
+  pen=9 price=8 advances=true currentFractal=false
+    incoming=([(8, 8, 5, 7), (6, 6, 3, 6), (4, 4, 5, 7)], [(5, 7, 3, 6)], true, false) updated=([(8, 8, 5, 7), (6, 6, 3, 6), (4, 4, 5, 7)], [(9, 9, 5, 8), (5, 7, 3, 6)], true, false) atPen=O/O
+  old=[(0, 9, "O")] variant=[(0, 9, "O")]
+Build completed successfully (1497 jobs).

@@ -1,0 +1,83 @@
+✔ [3532/3636] Built ChanTest.Probe (1.3s)
+✔ [3535/3636] Built ChanDyn.BuildAnchor (1.3s)
+✔ [3537/3636] Built ChanChallenge.BuildAnchor (1.2s)
+✔ [3540/3636] Built ChanExplore (1.2s)
+✔ [3542/3636] Built ChanExplore.BuildAnchor (1.3s)
+✔ [3544/3636] Built Chan.Audit.Literal.PenAndSegment (1.5s)
+✔ [3546/3636] Built Chan.Audit.Literal.SignalsAndLevels (1.5s)
+✔ [3548/3636] Built Chan.Audit.Literal.DynamicsAndAudit (1.5s)
+✔ [3550/3636] Built Chan.Audit.Literal.OrderAndCenter (1.7s)
+✔ [3552/3636] Built Chan.Defs.Order.Bar (3.5s)
+✔ [3554/3636] Built Chan.Defs.Alt.CutChain (3.5s)
+✔ [3556/3636] Built Chan.Defs.Path.History (3.5s)
+✔ [3558/3636] Built Chan.Proxy.MaArea (3.5s)
+✔ [3560/3636] Built ChanDyn.Agents (3.4s)
+✔ [3562/3636] Built Chan.Proxy.Ema (3.6s)
+✔ [3564/3636] Built Chan.Defs.Order.IntervalAlg (1.1s)
+✔ [3566/3636] Built ChanDyn.Well (1.2s)
+✔ [3568/3636] Built Chan.Proxy.Macd (1.2s)
+✔ [3570/3636] Built ChanDyn.Field (1.4s)
+✔ [3572/3636] Built Chan.Defs.Path.Symmetry (1.4s)
+ℹ [3574/3636] Built Chan.Smoke (5.2s)
+info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+✔ [3576/3636] Built Chan (199ms)
+✔ [3578/3636] Built ChanDyn.Thrust (881ms)
+✔ [3581/3636] Built Chan.Defs.Alt.Basic (839ms)
+✔ [3583/3636] Built Chan.Defs.Alt.Zigzag (885ms)
+✔ [3585/3636] Built Chan.Defs.Center.Center (1.0s)
+✔ [3587/3636] Built Chan.Defs.Base.Kline (945ms)
+✔ [3589/3636] Built Chan.Defs.Level.Rule (828ms)
+✔ [3591/3636] Built Chan.Defs.Base.Fractal (864ms)
+✔ [3593/3636] Built Chan.Defs.Level.Tower (987ms)
+✔ [3595/3636] Built Chan.Defs.Level.SameLevel (953ms)
+✔ [3597/3636] Built Chan.Defs.Level.CarryNine (1.2s)
+✔ [3599/3636] Built Chan.Defs.Base.Pen (1.2s)
+✔ [3601/3636] Built Chan.Defs.Level.Canonical (1.0s)
+✔ [3603/3636] Built Chan.Defs.Level.TrendType (1.1s)
+✔ [3605/3636] Built Chan.Defs.Level.NoCap (1.0s)
+✔ [3607/3636] Built Chan.Defs.Base.Segment (1.1s)
+✔ [3609/3636] Built Chan.Defs.Signal.Phase (951ms)
+✔ [3611/3636] Built Chan.Defs.Base.Instance (806ms)
+✔ [3613/3636] Built Chan.Defs.Limits.Liveness (920ms)
+✔ [3615/3636] Built Chan.Defs.Dynamics.Potential (896ms)
+✔ [3617/3636] Built Chan.Defs.Signal.Points (970ms)
+✔ [3619/3636] Built Chan.Hypotheses.Dynamics (988ms)
+✔ [3621/3636] Built Chan.Defs.Dynamics.ForceSpec (967ms)
+✔ [3623/3636] Built ChanExplore.Oracle (3.2s)
+✔ [3625/3636] Built Chan.Defs.Dynamics.StructImpulse (897ms)
+✔ [3627/3636] Built Chan.Defs.Dynamics.Divergence (1.2s)
+ℹ [3630/3636] Built ChanExplore.Greedy (2.7s)
+info: ChanExplore/Greedy.lean:94:0: 'PreTower.unique_local_row' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Greedy.lean:95:0: 'PreTower.walk_exists' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Greedy.lean:199:0: 'PreTower.sameCuts_of_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Greedy.lean:399:0: 'PreTower.g3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Greedy.lean:482:0: 'PreTower.g2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Greedy.lean:483:0: 'PreTower.localSpec' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [3632/3636] Built ChanExplore.Witnesses (1.5s)
+info: ChanExplore/Witnesses.lean:15:0: (true, [(13, 27), (0, 27), (0, 10), (1, 15)], [], [(4, 0)], [2, 1, 4, 7, 10, 13, 0, 0])
+info: ChanExplore/Witnesses.lean:16:0: (true, [(32, 50), (24, 36), (16, 29), (8, 27)], [], [(4, 0)], [2, 1, 5, 9, 13, 17, 0, 0])
+info: ChanExplore/Witnesses.lean:30:0: [some (3, 3, true, some 6, none, some (3, true), [some 3, none, none, some 3], []),
+  some (3, 3, true, some 4, none, some (3, true), [some 3, some 3, none, some 3], []),
+  some (4, 3, true, some 4, none, some (4, true), [some 4, some 4, none, none], [])]
+info: ChanExplore/Witnesses.lean:31:0: [some (3, 3, true, some 6, none, some (3, true), [some 3, none, none, some 3], []),
+  some (3, 3, true, some 4, none, some (3, true), [some 3, some 3, none, some 3], []),
+  some (4, 3, true, some 4, none, some (4, true), [some 4, some 4, none, none], [])]
+ℹ [3634/3636] Built ChanExplore.Rules (2.0s)
+info: ChanExplore/Rules.lean:248:0: 'PreTower.carry_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:249:0: 'PreTower.nocap_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:279:0: 'PreTower.sameLevel_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:280:0: 'PreTower.missing_S' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:281:0: 'PreTower.missing_C' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:282:0: 'PreTower.missing_N' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Rules.lean:283:0: [[], [(6, 0)], [], [(6, 0)], [], [(4, 0)]]
+Build completed successfully (3636 jobs).

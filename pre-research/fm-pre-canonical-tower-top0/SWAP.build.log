@@ -1,0 +1,56 @@
+✔ [3532/3623] Built ChanTest.Probe (1.1s)
+✔ [3535/3623] Built ChanDyn.BuildAnchor (1.1s)
+✔ [3537/3623] Built ChanChallenge.BuildAnchor (1.1s)
+✔ [3540/3623] Built Chan.Audit.Literal.PenAndSegment (1.3s)
+✔ [3542/3623] Built Chan.Audit.Literal.SignalsAndLevels (1.4s)
+✔ [3544/3623] Built Chan.Audit.Literal.DynamicsAndAudit (1.4s)
+✔ [3546/3623] Built Chan.Audit.Literal.OrderAndCenter (1.5s)
+✔ [3548/3623] Built Chan.Defs.Order.Bar (1.0s)
+✔ [3550/3623] Built Chan.Defs.Alt.CutChain (2.0s)
+✔ [3552/3623] Built Chan.Defs.Path.History (2.0s)
+✔ [3554/3623] Built Chan.Proxy.MaArea (2.4s)
+✔ [3556/3623] Built ChanDyn.Agents (2.3s)
+✔ [3558/3623] Built Chan.Proxy.Ema (2.5s)
+✔ [3560/3623] Built Chan.Defs.Order.IntervalAlg (887ms)
+✔ [3562/3623] Built Chan.Defs.Path.Symmetry (1.0s)
+✔ [3564/3623] Built ChanDyn.Well (994ms)
+✔ [3566/3623] Built ChanDyn.Field (1.0s)
+✔ [3568/3623] Built Chan.Proxy.Macd (826ms)
+✔ [3570/3623] Built Chan.Defs.Alt.Basic (761ms)
+✔ [3572/3623] Built ChanDyn.Thrust (765ms)
+ℹ [3575/3623] Built Chan.Smoke (4.0s)
+info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+✔ [3577/3623] Built Chan (195ms)
+✔ [3579/3623] Built Chan.Defs.Alt.Zigzag (857ms)
+✔ [3581/3623] Built Chan.Defs.Center.Center (985ms)
+✔ [3583/3623] Built Chan.Defs.Base.Kline (912ms)
+✔ [3585/3623] Built Chan.Defs.Base.Fractal (724ms)
+✔ [3587/3623] Built Chan.Defs.Level.Rule (679ms)
+✔ [3589/3623] Built Chan.Defs.Level.Tower (793ms)
+✔ [3591/3623] Built Chan.Defs.Level.SameLevel (753ms)
+✔ [3593/3623] Built Chan.Defs.Level.CarryNine (934ms)
+✔ [3595/3623] Built Chan.Defs.Base.Pen (1.0s)
+✔ [3597/3623] Built Chan.Defs.Level.Canonical (795ms)
+✔ [3599/3623] Built Chan.Defs.Level.TrendType (850ms)
+✔ [3601/3623] Built Chan.Defs.Level.NoCap (771ms)
+✔ [3603/3623] Built Chan.Defs.Base.Segment (937ms)
+✔ [3605/3623] Built Chan.Defs.Signal.Phase (892ms)
+✔ [3607/3623] Built Chan.Defs.Base.Instance (778ms)
+✔ [3609/3623] Built Chan.Defs.Limits.Liveness (812ms)
+✔ [3611/3623] Built Chan.Defs.Dynamics.Potential (812ms)
+✔ [3613/3623] Built Chan.Defs.Signal.Points (886ms)
+✔ [3615/3623] Built Chan.Hypotheses.Dynamics (817ms)
+✔ [3617/3623] Built Chan.Defs.Dynamics.ForceSpec (793ms)
+✔ [3619/3623] Built Chan.Defs.Dynamics.StructImpulse (718ms)
+✔ [3621/3623] Built Chan.Defs.Dynamics.Divergence (969ms)
+Build completed successfully (3623 jobs).

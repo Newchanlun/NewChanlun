@@ -1,0 +1,35 @@
+✖ [1722/1723] Building ChanExplore.Greedy (2.8s)
+trace: .> LEAN_PATH=/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/Cli/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/batteries/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/Qq/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/aesop/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/proofwidgets/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/importGraph/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/LeanSearchClient/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/plausible/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/packages/mathlib/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/build/lib/lean /Users/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/ChanExplore/Greedy.lean -o /Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/build/lib/lean/ChanExplore/Greedy.olean -i /Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/build/lib/lean/ChanExplore/Greedy.ilean -c /Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/build/ir/ChanExplore/Greedy.c --setup /Volumes/AgentStorage/fm/tmp/fm-pre-tower-audit/scratch-swap/.lake/build/ir/ChanExplore/Greedy.setup.json --json
+info: ChanExplore/Greedy.lean:94:0: 'PreTower.unique_local_row' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Greedy.lean:95:0: 'PreTower.walk_exists' depends on axioms: [propext, Quot.sound]
+error: ChanExplore/Greedy.lean:194:67: Type mismatch: After simplification, term
+  (Bool.and_eq_true_iff.mp hc).right
+ has type
+  r.ends lv.length top.items [] 0 = []
+but is expected to have type
+  ∀ x < top.items.length, r.ends lv.length top.items [] x = []
+info: ChanExplore/Greedy.lean:199:0: 'PreTower.sameCuts_of_local' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+error: ChanExplore/Greedy.lean:396:18: Type mismatch: After simplification, term
+  htop
+ has type
+  ∀ x < top.items.length, r.ends lv.length top.items [] x = []
+but is expected to have type
+  r.ends lv.length top.items [] 0 = []
+info: ChanExplore/Greedy.lean:399:0: 'PreTower.g3' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+error: ChanExplore/Greedy.lean:463:74: Type mismatch: After simplification, term
+  (Bool.and_eq_true_iff.mp h).right
+ has type
+  r.ends lv.length top.items [] 0 = []
+but is expected to have type
+  ∀ x < top.items.length, r.ends lv.length top.items [] x = []
+error: ChanExplore/Greedy.lean:474:20: Type mismatch: After simplification, term
+  ht
+ has type
+  ∀ x < top.items.length, r.ends lv.length top.items [] x = []
+but is expected to have type
+  r.ends lv.length top.items [] 0 = []
+info: ChanExplore/Greedy.lean:482:0: 'PreTower.g2' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+info: ChanExplore/Greedy.lean:483:0: 'PreTower.localSpec' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+Some required targets logged failures:
+- ChanExplore.Greedy
+error: build failed

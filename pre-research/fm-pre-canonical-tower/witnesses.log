@@ -1,0 +1,8 @@
+(true, [(13, 27), (0, 27), (0, 10), (1, 15)], [], [(4, 0)], [2, 1, 4, 7, 10, 13, 0, 0])
+(true, [(32, 50), (24, 36), (16, 29), (8, 27)], [], [(4, 0)], [2, 1, 5, 9, 13, 17, 0, 0])
+[some (3, 3, true, some 6, none, some (3, true), [some 3, none, none, some 3], []),
+  some (3, 3, true, some 4, none, some (3, true), [some 3, some 3, none, some 3], []),
+  some (4, 3, true, some 4, none, some (4, true), [some 4, some 4, none, none], [])]
+[some (3, 3, true, some 6, none, some (3, true), [some 3, none, none, some 3], []),
+  some (3, 3, true, some 4, none, some (3, true), [some 3, some 3, none, some 3], []),
+  some (4, 3, true, some 4, none, some (4, true), [some 4, some 4, none, none], [])]

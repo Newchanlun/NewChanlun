@@ -1,0 +1,8 @@
+Z3 5.1.0 QF_LIA/order ranks; up, integer prices incl. nonadjacent equality
+6 pens, 0 triples: unsat
+7 pens, 0 triples: unsat
+8 pens, 0 triples: unsat
+9 pens, 1 triples: unsat
+10 pens, 2 triples: unsat
+11 pens, 5 triples: unsat
+12 pens, 8 triples: sat witness [4, 5, 4, 6, 1, 4, 3, 5, 2, 5, 1, 5, 0] [(3, 7, 10), (3, 7, 11)]

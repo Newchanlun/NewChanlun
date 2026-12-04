@@ -1,0 +1,16 @@
+ChanExplore/AbsorbProof current 30 baseline 19 shared unchanged statement 10 new name 14
+removed FM33.Absorb.fold_before
+removed FM33.Absorb.locate
+removed FM33.Absorb.third_fixed
+ChanExplore/AbsorbBProof current 10 baseline 10 shared unchanged statement 9 new name 0
+ChanExplore/AbsorbBStable current 24 baseline 16 shared unchanged statement 16 new name 8
+ChanExplore/AbsorbBStableTies current 6 baseline 0 shared unchanged statement 0 new name 6
+ChanTest/AbsorbBoundary current 3 baseline 3 shared unchanged statement 3 new name 0
+ChanTest/AbsorbBWitness current 6 baseline 4 shared unchanged statement 3 new name 2
+ChanTest/AbsorbRegression current 7 baseline 0 shared unchanged statement 0 new name 7
+Unique public names in named modules: 86 missing/extra vs author log: set() set()
+Whole NEW4 text declares public theorem lines: 171
+Defs reference 27
+Defs candidate 27
+Direct byte inequality: []
+Exact manifest equal: True
