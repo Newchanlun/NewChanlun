@@ -199,6 +199,240 @@ class ReuseTest(unittest.TestCase):
         d = self.decide(boom)
         self.assertEqual((d["rust"], d["rust_key"]), ("true", self.key))
 
+    def test_concurrent_mode_preserves_newest_first_order(self):
+        """并发预查 green_job 时仍按 newest-first 返回最新命中的合法 run。"""
+        trees = dict(self.trees)
+        trees["H2"] = self.trees["H1"]
+        trees["H3"] = self.trees["H1"]
+        fake = Fake(
+            trees,
+            [run(19, "H3"), run(18, "H2"), run(17, "H1")],
+            {
+                19: [{"name": M.GREEN_JOB + "other", "conclusion": "success"}],
+                18: [{"name": M.GREEN_JOB + self.key, "conclusion": "success"}],
+                17: [{"name": M.GREEN_JOB + self.key, "conclusion": "success"}],
+            },
+            [pr()],
+        )
+        api = M.deadline_api(call=fake)
+        api._concurrent_ok = True
+        d = M.decide(api, R, "M", "br", 20, SKIP)
+        self.assertEqual(d, {"rust": "false", "rust_key": self.key, "reuse": "u/18"})
+
+    def test_concurrent_mode_multi_pr_branch_uses_daemon_pool(self):
+        """同分支存在多条 PR 历史时，并发校验使用 _DaemonPool 正常放行/拒绝，不触发 NameError。"""
+        fake_ok = self.fake(prs=[pr(1), pr(2)])
+        api_ok = M.deadline_api(call=fake_ok)
+        api_ok._concurrent_ok = True
+        self.assertEqual(M.decide(api_ok, R, "M", "br", 20, SKIP),
+                         {"rust": "false", "rust_key": self.key, "reuse": "u/7"})
+
+        fake_bad = self.fake(prs=[pr(1), pr(2)], events={2: [{"event": "base_ref_changed"}]})
+        api_bad = M.deadline_api(call=fake_bad)
+        api_bad._concurrent_ok = True
+        self.assertEqual(M.decide(api_bad, R, "M", "br", 20, SKIP)["rust"], "true")
+
+    def test_concurrent_mode_falls_back_promptly_on_deadline(self):
+        """并发查询超时时直接回退全跑，不因线程池等待卡死 changes 作业。"""
+        import threading
+        import time
+        release = threading.Event()
+        def slow_call(path):
+            release.wait(timeout=5.0)
+            return {}
+        api = M.deadline_api(seconds=0.05, call=slow_call)
+        api._concurrent_ok = True
+        t0 = time.monotonic()
+        d = M.decide(api, R, "M", "br", 20, SKIP)
+        elapsed = time.monotonic() - t0
+        release.set()
+        self.assertEqual(d["rust"], "true")
+        self.assertLess(elapsed, 1.0)
+
+    def test_https_client_enforces_total_deadline_on_slow_drip_body(self):
+        """响应体持续慢滴时，get_json 必须按整段硬截止时间中止，不得被 socket 空闲超时续命。"""
+        import http.client
+        import http.server
+        import threading
+        import time
+
+        stop = threading.Event()
+
+        class DripHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "1024")
+                self.end_headers()
+                try:
+                    for _ in range(1024):
+                        if stop.is_set():
+                            break
+                        self.wfile.write(b" ")
+                        self.wfile.flush()
+                        time.sleep(0.03)
+                except OSError:
+                    pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), DripHandler)  # DevSkim: ignore DS162092 本地回环慢滴超时测试
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_port
+            client = M._GitHubHTTPSClient(
+                "tok", conn_factory=lambda timeout: http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)  # DevSkim: ignore DS162092 本地回环慢滴超时测试
+            )
+            t0 = time.monotonic()
+            with self.assertRaises(TimeoutError):
+                client.get_json("/repos/x/y", time.monotonic() + 0.15, time.monotonic)
+            self.assertLess(time.monotonic() - t0, 1.0)
+        finally:
+            stop.set()
+            server.shutdown()
+            server.server_close()
+
+    def test_https_client_reuses_keepalive_connection_across_content_length_requests(self):
+        """HTTP/1.1 Keep-Alive + Content-Length 连续多次请求必须关闭上一次响应并复用同一连接，不得抛 ResponseNotReady。"""
+        import gzip
+        import http.client
+        import http.server
+        import json
+        import threading
+        import time
+
+        accepted = []
+
+        class KeepAliveHandler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def setup(self):
+                super().setup()
+                accepted.append(self.client_address)
+
+            def do_GET(self):
+                payload = json.dumps({"path": self.path}).encode()
+                use_gzip = self.path.endswith("/gz")
+                if use_gzip:
+                    payload = gzip.compress(payload)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                if use_gzip:
+                    self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                self.wfile.write(payload)
+                self.wfile.flush()
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), KeepAliveHandler)  # DevSkim: ignore DS162092 本地回环 Keep-Alive 复用测试
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        client = None
+        try:
+            port = server.server_port
+            created = []
+
+            def factory(timeout):
+                created.append(timeout)
+                return http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)  # DevSkim: ignore DS162092 本地回环 Keep-Alive 复用测试
+
+            client = M._GitHubHTTPSClient("tok", conn_factory=factory)
+            end = time.monotonic() + 5.0
+            r1 = client.get_json("/repos/x/y/1", end, time.monotonic)
+            r2 = client.get_json("/repos/x/y/gz", end, time.monotonic)
+            r3 = client.get_json("/repos/x/y/3", end, time.monotonic)
+            self.assertEqual(r1, {"path": "/repos/x/y/1"})
+            self.assertEqual(r2, {"path": "/repos/x/y/gz"})
+            self.assertEqual(r3, {"path": "/repos/x/y/3"})
+            self.assertEqual(len(created), 1)
+            self.assertEqual(len(accepted), 1)
+        finally:
+            if client is not None:
+                client._reset()
+            server.shutdown()
+            server.server_close()
+
+    def test_https_client_rejects_truncated_content_length_body(self):
+        """非 chunked 响应提前 EOF 时必须抛 IncompleteRead 并重置连接，后续正常请求可恢复。"""
+        import http.client
+        import http.server
+        import threading
+        import time
+
+        class TruncatingHandler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                if self.path == "/truncated":
+                    self.send_response(200)
+                    self.send_header("Content-Length", "100")
+                    self.send_header("Connection", "keep-alive")
+                    self.end_headers()
+                    self.wfile.write(b'{"ok":true}')
+                    self.wfile.flush()
+                    self.close_connection = True
+                    return
+                payload = b'{"recovered":true}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                self.wfile.write(payload)
+                self.wfile.flush()
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), TruncatingHandler)  # DevSkim: ignore DS162092 本地回环截断响应测试
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        client = None
+        try:
+            port = server.server_port
+            client = M._GitHubHTTPSClient(
+                "tok", conn_factory=lambda timeout: http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)  # DevSkim: ignore DS162092 本地回环截断响应测试
+            )
+            end = time.monotonic() + 5.0
+            with self.assertRaises(http.client.IncompleteRead):
+                client.get_json("/truncated", end, time.monotonic)
+            self.assertEqual(client.get_json("/ok", end, time.monotonic), {"recovered": True})
+        finally:
+            if client is not None:
+                client._reset()
+            server.shutdown()
+            server.server_close()
+
+    def test_cli_exits_promptly_when_background_threads_hang(self):
+        """真实子进程退出：后台并发线程永不返回时，CLI 仍必须在总时限内打印 rust=true 并退出进程。"""
+        import subprocess
+        import sys
+        import time
+
+        script = pathlib.Path(__file__).with_name("ci-rust-reuse.py")
+        driver = "\n".join([
+            "import importlib.util, sys, threading",
+            f"spec = importlib.util.spec_from_file_location('m', {str(script)!r})",
+            "m = importlib.util.module_from_spec(spec)",
+            "spec.loader.exec_module(m)",
+            "m.DEADLINE_SECONDS = 0.15",
+            "hang = threading.Event()",
+            "real_da = m.deadline_api",
+            "def fake_da(seconds=0.15):",
+            "    api = real_da(seconds=seconds, call=lambda p: hang.wait(30.0) or {})",
+            "    api._concurrent_ok = True",
+            "    return api",
+            "m.deadline_api = fake_da",
+            "sys.exit(m.main(['ci-rust-reuse.py', 'o/r', 'M', 'br', '20', '^skip$']))",
+        ])
+        t0 = time.monotonic()
+        proc = subprocess.run([sys.executable, "-c", driver], capture_output=True, text=True, timeout=5)
+        elapsed = time.monotonic() - t0
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("rust=true", proc.stdout.splitlines())
+        self.assertLess(elapsed, 1.5)
+
 
 class WorkflowConsistencyTest(unittest.TestCase):
     """rust-green 必须依赖 ci-ok 认定的全部 Rust 作业（#2018 删 rust-test-backtest-bin 时 needs 悬空过）。"""
