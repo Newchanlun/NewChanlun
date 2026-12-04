@@ -26,7 +26,14 @@ from urllib.parse import unquote
 
 import pytest
 
+from tests.test_pstack_merge_flow import assert_repository_merge_contract
+
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_pstack_merge_contract_on_formal_math_fast_path():
+    assert_repository_merge_contract()
+
 
 CODE_EXT = {".py", ".rs", ".lean", ".sh", ".ts", ".mts"}
 DOC_EXT = {".md", ".html"}
