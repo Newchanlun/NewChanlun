@@ -37,7 +37,7 @@ jobs:
   #   Rust 侧只有行内 `devskim: ignore` 注释）的 PR 跳过 Rust 作业。Sandcastle PR 常顺带登记误报。
   #   依据（2026-11-07 全量核对）：rust/、s_session/、.github/scripts 与 Rust 作业步骤不引用这些路径；
   #   遍历目录的测试只遍历 rust/src、formal/Origin、s_session。docs/、.chanlun/ 有 Rust 测试读取，不在跳过集。
-  #   手动触发总是全跑；重命名同时计旧路径；文件数达到 API 上限（3000）按需跑处理。
+  #   手动触发总是全跑；PR 侧改用本次检出不可变合并提交（HEAD == GITHUB_SHA）的 git diff --no-renames HEAD^1..HEAD 判定（重命名同时计新旧路径，无 API 页限）；检出/差异异常或空清单按全跑处理。
   # #1875 push 去重：合入 main 的 merge commit 若与 PR head（第二父）同树，且 PR 在该 head 上已有成功的 ci.yml run，
   #   push 不再重跑 Rust 作业。strict 下 PR run 检出的 refs/pull/N/merge 与 head 同树，所以那次 run 测的正是这棵树。
   #   rust/Cargo.lock 有变时仍全跑，让 main 作用域写入新的 cargo 缓存（PR 作用域的缓存别的 PR 读不到）。
@@ -58,23 +58,30 @@ jobs:
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
       rust_key: ${{ steps.filter.outputs.rust_key }}
+      formal_math_only: ${{ steps.filter.outputs.formal_math_only }}
     steps:
       # 稀疏检出 .github/scripts，供同 PR 复用判定（ci-rust-reuse.py）使用。
       #   检出失败不让本作业失败：脚本不存在时下面按全跑处理。
-      - uses: actions/checkout@v4
+      - id: checkout
+        uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
         continue-on-error: true
         with:
+          fetch-depth: 2
           sparse-checkout: .github/scripts
           persist-credentials: false
       - id: filter
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          PR: ${{ github.event.pull_request.number }}
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
           HEAD_REF: ${{ github.head_ref }}
           # p2m 跳过集；同 PR 复用的输入指纹也排除同一组路径。
           SKIP_RE: '^(\.sandcastle/.+|formal_math/.+|package\.json|package-lock\.json|tsconfig\.sandcastle\.json|\.github/devskim-reviewed-1488\.json|\.github/devskim-baseline\.json|\.github/devskim/.+|\.github/workflows/devskim\.yml|scripts/devskim_[a-z_]+\.(sh|py))$'
+          # PR 仅改 formal_math/（或 DevSkim 审定表）时：除 tests/test_retired_references.py、
+          # s_session/tests/test_tb02c_node_stdin.py 与独立 DevSkim 外，Rust 与其余 4 个非 Rust 作业均不触及
+          # formal_math/；test 作业运行上述两项全仓轻量守卫以零损失保留全部现有覆盖。push 始终 formal_math_only=false。
+          FORMAL_ONLY_RE: '^(formal_math/.+|\.github/devskim-reviewed-1488\.json)$'
         run: |
           set -euo pipefail
           if [ "$EVENT" = push ]; then
@@ -114,31 +121,62 @@ jobs:
               echo "PR run on same tree that ran Rust: $run"
             }
             if dedup; then rust=false; else rust=true; fi
-            echo "push dedup: rust=$rust"
-            echo "rust=$rust" >> "$GITHUB_OUTPUT"; exit 0
+            echo "push dedup: rust=$rust formal_math_only=false"
+            echo "rust=$rust" >> "$GITHUB_OUTPUT"
+            echo "formal_math_only=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if [ "$EVENT" != pull_request ]; then echo rust=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          # 改动清单取不到（如超大 PR：GitHub 422「diff is taking too long to generate」，#1945 run 42654260412）
-          #   或 changed_files 查询失败时按全跑，不让 changes 失败而连带 ci-ok 变红（#2038）。
-          if ! gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" \
-            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files"; then
-            echo "changed-file list unavailable: rust=true"; echo "rust=true" >> "$GITHUB_OUTPUT"; exit 0
+          fail_full() {
+            echo "$1: rust=true formal_math_only=false"
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "formal_math_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ "$EVENT" != pull_request ]; then fail_full "event=$EVENT"; fi
+          # 绑定本次运行检出的不可变 PR 合并提交（HEAD == GITHUB_SHA，含第一/第二父提交）计算变更清单：
+          #   避免按 PR 编号查 GitHub API 时重跑旧提交读到 PR 新 head 的文件清单，也不受 API 300/3000 页限截断。
+          #   用 python3 -I 隔离当前检出目录并以数据读取（不用 eval）；任何检出/差异/解析失败均直接全跑退出，不进复用判定。
+          [ "$CHECKOUT_OUTCOME" = success ] || fail_full "checkout outcome=$CHECKOUT_OUTCOME"
+          [ "$(git rev-parse HEAD 2>/dev/null || true)" = "$GITHUB_SHA" ] || fail_full "HEAD != GITHUB_SHA"
+          git rev-parse --verify --quiet HEAD^1 >/dev/null 2>&1 || fail_full "missing HEAD^1"
+          git rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1 || fail_full "missing HEAD^2"
+          git -c core.quotePath=false diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/files-z" || fail_full "git diff failed"
+          if ! cls_out=$(python3 -I - "$RUNNER_TEMP/files-z" <<'PY'
+          import os, re, sys
+          raw = open(sys.argv[1], "rb").read()
+          paths = [p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p]
+          skip_re = re.compile(os.environ["SKIP_RE"])
+          formal_re = re.compile(os.environ["FORMAL_ONLY_RE"])
+          n = len(paths)
+          other = sum(1 for p in paths if not skip_re.fullmatch(p))
+          non_formal = sum(1 for p in paths if not formal_re.fullmatch(p))
+          rust = "false" if (n > 0 and other == 0) else "true"
+          formal = "true" if (rust == "false" and non_formal == 0) else "false"
+          print(n, other, non_formal, rust, formal)
+          PY
+          ); then
+            fail_full "commit-bound diff classifier failed"
           fi
-          if ! total=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .changed_files); then
-            echo "changed_files unavailable: rust=true"; echo "rust=true" >> "$GITHUB_OUTPUT"; exit 0
+          read -r changed other non_formal rust formal_math_only <<< "$cls_out"
+          if ! [[ "$changed" =~ ^[0-9]+$ ]] || { [ "$rust" != true ] && [ "$rust" != false ]; } || { [ "$formal_math_only" != true ] && [ "$formal_math_only" != false ]; }; then
+            fail_full "unexpected classifier output"
           fi
-          other=$(grep -c -v -E "$SKIP_RE" "$RUNNER_TEMP/files" || true)
-          if [ "$total" -ge 3000 ] || [ ! -s "$RUNNER_TEMP/files" ] || [ "$other" -ne 0 ]; then rust=true; else rust=false; fi
-          echo "changed=$total other=$other rust=$rust"
-          if [ "$rust" = false ]; then echo "rust=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ "$changed" -gt 0 ] || fail_full "empty diff"
+          echo "commit-bound diff: changed=$changed other=$other non_formal=$non_formal rust=$rust formal_math_only=$formal_math_only"
+          if [ "$rust" = false ]; then
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+            echo "formal_math_only=$formal_math_only" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # 同 PR 复用：Rust 输入与本分支上一次全绿 run 相同就不重跑；出错按全跑（脚本只会输出 rust=true）。
-          python3 .github/scripts/ci-rust-reuse.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$HEAD_REF" "$GITHUB_RUN_ID" "$SKIP_RE" \
+          python3 -I .github/scripts/ci-rust-reuse.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$HEAD_REF" "$GITHUB_RUN_ID" "$SKIP_RE" \
             > "$RUNNER_TEMP/reuse" || echo "rust=true" > "$RUNNER_TEMP/reuse"
           cat "$RUNNER_TEMP/reuse"
           { echo "### 同 PR Rust 复用（#1875）"; sed 's/^/- /' "$RUNNER_TEMP/reuse"; } >> "$GITHUB_STEP_SUMMARY"
           grep -E '^(rust|rust_key)=' "$RUNNER_TEMP/reuse" >> "$GITHUB_OUTPUT"
+          echo "formal_math_only=false" >> "$GITHUB_OUTPUT"
 
   test:
+    needs: changes
     runs-on: ubuntu-latest
 
     steps:
@@ -151,6 +189,7 @@ jobs:
         #   缓存命中时 pull 零下载，仅缓存 miss（LFS 指针变更）时才走一次 125 MB。
 
       - name: Cache Git LFS objects
+        if: needs.changes.outputs.formal_math_only != 'true'
         uses: actions/cache@v4
         with:
           path: .git/lfs
@@ -159,12 +198,14 @@ jobs:
           restore-keys: lfs-${{ runner.os }}-
 
       - name: Fetch LFS objects
+        if: needs.changes.outputs.formal_math_only != 'true'
         # pull 失败时 relations.jsonl 停留为 pointer；tests/conftest.py 的
         # real_relations_usable 守卫会显式 skip 并打印原因，不会静默通过。
         continue-on-error: true
         run: git lfs pull
 
       - name: Grep gate — window-binding artifacts banned (G1)
+        if: needs.changes.outputs.formal_math_only != 'true'
         run: '! grep -rn "P101_TAG\|P101_MULTI\|cert_bsp_tag" rust/src/theta_v0/'
 
       - name: Set up Python 3.13
@@ -173,6 +214,7 @@ jobs:
           python-version: "3.13"
 
       - name: Cache uv
+        if: needs.changes.outputs.formal_math_only != 'true'
         # #297：nautilus_trader 的 manylinux wheel 单体 182.5 MB，冷装占安装段大头。
         #   uv cache 兜住所有 wheel 并在同盘硬链安装，二次跑起安装段从 ~52 s 降到数秒。
         uses: actions/cache@v4
@@ -182,12 +224,14 @@ jobs:
           restore-keys: uv-${{ runner.os }}-py313-
 
       - name: Compute newchan_rust wheel cache key
+        if: needs.changes.outputs.formal_math_only != 'true'
         id: newchan-rust-wheel-key
         run: |
           fp=$(printf '%s\n%s\n' "$(rustc -vV)" "$(python --version)" | sha256sum | cut -c1-16)
           echo "env_fp=$fp" >> "$GITHUB_OUTPUT"
 
       - name: Cache newchan_rust wheel
+        if: needs.changes.outputs.formal_math_only != 'true'
         id: newchan-rust-wheel-cache
         uses: actions/cache@v4
         with:
@@ -201,7 +245,7 @@ jobs:
       #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
       #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
       - name: Cache cargo (registry + newchan_rust target)
-        if: steps.newchan-rust-wheel-cache.outputs.cache-hit != 'true'
+        if: needs.changes.outputs.formal_math_only != 'true' && steps.newchan-rust-wheel-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -214,6 +258,7 @@ jobs:
             cargo-${{ runner.os }}-
 
       - name: Install dependencies
+        if: needs.changes.outputs.formal_math_only != 'true'
         # #297 collection error 双真因（票体误并为一因，这里分列）：
         #   (1) tests/test_trading_system_skeleton.py
         #       → trading_system/execution/__init__.py → lmt_executor.py:18 顶层
@@ -238,6 +283,7 @@ jobs:
           uv pip install --system --python "$(command -v python)" -e ".[test]" pytest-xdist "nautilus_trader==1.229.0"
 
       - name: Build and install newchan_rust extension
+        if: needs.changes.outputs.formal_math_only != 'true'
         run: |
           export UV_CACHE_DIR="$HOME/.cache/uv"
           if ! ls "$HOME/.cache/newchan-rust-wheel"/newchan_rust-*.whl >/dev/null 2>&1; then
@@ -248,6 +294,7 @@ jobs:
           uv pip install --system --python "$(command -v python)" --no-deps "$HOME/.cache/newchan-rust-wheel"/newchan_rust-*.whl
 
       - name: Run tests with coverage
+        if: needs.changes.outputs.formal_math_only != 'true'
         # -rs 是 #324 的 090 要求：显式打印 skip 原因。
         # #1875：-n 4 与托管 runner 4 核一致；--dist=worksteal 消除慢用例集中在单 worker 的长尾。
         #   Boat 4 核实测 -n 4（73.88 s）→ -n 4 --dist=worksteal（38.24 s，1.93×），通过/跳过/失败集合逐项相同。
@@ -255,11 +302,24 @@ jobs:
         run: pytest -m "not slow" -n 4 --dist=worksteal --tb=short -q -rs --cov=newchan --cov-report=term-missing --cov-report=xml:coverage.xml
 
       - name: Upload coverage report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.formal_math_only != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
           path: coverage.xml
+
+      - name: Set up Node 22 for repo-wide stdin guard (formal_math-only fast-path)
+        if: needs.changes.outputs.formal_math_only == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run repo-wide guards (formal_math-only fast-path)
+        if: needs.changes.outputs.formal_math_only == 'true'
+        run: |
+          python -m pip install "pytest>=8.0"
+          pytest -q -rs tests/test_retired_references.py
+          python -B -m unittest discover -s s_session/tests -p 'test_tb02c_node_stdin.py' -v
 
   # #438：`cargo check --all-targets` 对 `required-features = ["backtest_bin"]`
   # 的 9 个 bin 是静默跳过（不报错不警告），曾造成合并后终态验证"全绿"却掩盖
@@ -1354,6 +1414,8 @@ jobs:
 
   s-observer:
     # #1372：执行只读观察、生命周期和取证边界回归；完整160输入/浏览器验收另存具名证据。
+    needs: changes
+    if: needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -1431,6 +1493,8 @@ jobs:
     # formal 无 Mathlib（lakefile.toml packages=[]），构建轻：本机 macOS arm64 实测
     # 冷启动 lake build 12.2s（090 照实：CI ubuntu 未实测，预期分钟级，大头是
     # elan 工具链下载，已由 cache 兜住；若实测超 10 分钟需加 formal/.lake/build 缓存）。
+    needs: changes
+    if: needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -1490,6 +1554,8 @@ jobs:
     # #1588：Sandcastle 编排层（.sandcastle/*.ts|mts）类型检查与 node:test 单测。
     # 含评审提示体积闸（review-context）与本机 cargo 垫片（cargo-guard）回归；
     # 此前这些测试只在本机跑，CI 不覆盖。nc-remote 静态核在 runner 上无该脚本时 skip。
+    needs: changes
+    if: needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -1508,6 +1574,8 @@ jobs:
         run: npx tsx --test --test-concurrency=4 scripts/wayfinder_engine*.test.mts .sandcastle/*.test.ts .sandcastle/*.test.mts
 
   deepagents-pilot:
+    needs: changes
+    if: needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1594,16 +1662,22 @@ jobs:
           import json, os, sys
           needs = json.loads(os.environ["RESULTS"])
           results = {name: job["result"] for name, job in needs.items()}
-          rust = (needs.get("changes") or {}).get("outputs", {}).get("rust")
-          # 只有 Rust 作业可以 skipped，且必须是 changes 明确判定 rust=false。
+          outputs = (needs.get("changes") or {}).get("outputs", {})
+          rust = outputs.get("rust")
+          formal_math_only = outputs.get("formal_math_only")
+          # Rust 作业仅在 rust=false 时允许 skipped；其余 4 个非 Rust 作业仅在 rust=false 且 formal_math_only=true 时
+          # 允许 skipped；test（含 test_retired_references.py 与 test_tb02c_node_stdin.py）始终要求 success。
           rust_jobs = {"rust-check", "rust-test-default", "rust-test-s-session", "rust-test-s-session-coverage",
                        "rust-test-s-session-extra-groups", "rust-test-production-session",
                        "s-sequence-1488", "s-fields-native-1488"}
+          formal_skip_non_rust = {"s-observer", "fixture-drift", "sandcastle-ts", "deepagents-pilot"}
           bad = {name: r for name, r in results.items()
-                 if not (r == "success" or (r == "skipped" and name in rust_jobs and rust == "false"))}
-          print(json.dumps({"rust": rust, "results": results}, indent=1, sort_keys=True))
-          if bad or results.get("changes") != "success" or rust not in ("true", "false"):
-              sys.exit(f"CI 未通过：{bad}，changes={results.get('changes')}，rust={rust}")
+                 if not (r == "success"
+                         or (r == "skipped" and name in rust_jobs and rust == "false")
+                         or (r == "skipped" and name in formal_skip_non_rust and rust == "false" and formal_math_only == "true"))}
+          print(json.dumps({"rust": rust, "formal_math_only": formal_math_only, "results": results}, indent=1, sort_keys=True))
+          if bad or results.get("changes") != "success" or rust not in ("true", "false") or formal_math_only not in ("true", "false"):
+              sys.exit(f"CI 未通过：{bad}，changes={results.get('changes')}，rust={rust}，formal_math_only={formal_math_only}")
           PY
 
   # #1875 同 PR 复用的凭据：Rust 作业全部成功（不是 skipped）时才会运行；作业名带本次 Rust 输入指纹，由 GitHub 服务端渲染，
