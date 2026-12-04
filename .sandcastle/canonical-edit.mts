@@ -81,12 +81,26 @@ export function readCanonicalTarget(root: string, target: string): string | null
   return text;
 }
 
+const CANONICAL_DIFF_CACHE_MAX = 128;
+const CANONICAL_DIFF_CACHE_MAX_CHARS = 262_144;
+const canonicalDiffCache = new Map<string, string>();
+
 export function canonicalDiff(target: string, before: string | null, after: string): string {
+  const cacheable = target.length + (before?.length ?? 0) + after.length <= CANONICAL_DIFF_CACHE_MAX_CHARS;
+  const cacheKey = cacheable ? JSON.stringify([target, before, after]) : "";
+  if (cacheable) {
+    const cached = canonicalDiffCache.get(cacheKey);
+    if (cached !== undefined) {
+      canonicalDiffCache.delete(cacheKey);
+      canonicalDiffCache.set(cacheKey, cached);
+      return cached;
+    }
+  }
   const dir = mkdtempSync(join(tmpdir(), "canonical-diff-"));
   const old = join(dir, "before");
   const next = join(dir, "after");
   try {
-    writeFileSync(old, before ?? "");
+    if (before !== null) writeFileSync(old, before);
     writeFileSync(next, after);
     let diff: string;
     try { diff = execFileSync("git", ["diff", "--no-index", "--no-ext-diff", "--no-color", "--", before === null ? "/dev/null" : "before", "after"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); }
@@ -95,12 +109,20 @@ export function canonicalDiff(target: string, before: string | null, after: stri
       if (failure.status !== 1 || typeof failure.stdout !== "string") throw e;
       diff = failure.stdout;
     }
-    return diff.split("\n").map((line) => {
+    const result = diff.split("\n").map((line) => {
       if (line === "diff --git a/before b/after" || line === "diff --git a/after b/after") return `diff --git a/${target} b/${target}`;
       if (line === "--- a/before") return `--- a/${target}`;
       if (line === "+++ b/after") return `+++ b/${target}`;
       return line;
     }).join("\n");
+    if (cacheable) {
+      if (canonicalDiffCache.size >= CANONICAL_DIFF_CACHE_MAX) {
+        const oldest = canonicalDiffCache.keys().next().value;
+        if (oldest !== undefined) canonicalDiffCache.delete(oldest);
+      }
+      canonicalDiffCache.set(cacheKey, result);
+    }
+    return result;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
