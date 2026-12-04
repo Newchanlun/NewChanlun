@@ -166,7 +166,7 @@ class FakeGitHub:
             assert claims["iss"] == str(self.identity.app_id)
             return
         permissions = self.tokens[bearer]
-        if method != "GET":
+        if method != "GET" and path != "/graphql":
             area = ("contents" if "/git/" in path else "pull_requests" if "/pulls" in path
                     else "statuses" if "/statuses/" in path else "issues")
             assert permissions.get(area) == "write", f"token lacks {area}:write"
@@ -190,6 +190,12 @@ class FakeGitHub:
         if path == "/installation/repositories":
             return httpx.Response(200, json={"total_count": 1, "repositories": [
                 {"id": ident.repository_id, "full_name": self.repo}]})
+        if method == "POST" and path == "/graphql":
+            return httpx.Response(200, json={"data": {"repository": {
+                "databaseId": ident.repository_id,
+                "nameWithOwner": self.repo,
+                "autoMergeAllowed": getattr(self, "allow_auto_merge", False),
+            }}})
         prefix = f"/repos/{self.repo}"
         if path == prefix:
             return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo})

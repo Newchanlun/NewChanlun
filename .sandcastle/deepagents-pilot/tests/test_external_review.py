@@ -47,12 +47,15 @@ class Gateway:
                    "base": {"repo": {"id": 1150335160}, "ref": "main", "sha": env.base},
                    "head": {"repo": {"id": 1150335160}, "ref": "feature/business", "sha": git(env.source, "rev-parse", "HEAD")}}
         self.extra_pulls = []
+        self.repo_allow_auto_merge = False
         self.commit_pulls_has_next = False
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
     def get_pr(self, number):
         assert number == 1810
         return copy.deepcopy(self.pr)
+    def allow_auto_merge(self):
+        return self.repo_allow_auto_merge
     def commit_pulls(self, sha):
         return copy.deepcopy([self.pr, *self.extra_pulls]), self.commit_pulls_has_next
     def statuses(self, sha):
@@ -2603,12 +2606,18 @@ def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
     assert "publication" not in json.loads(outcome_path.read_text())
 
 
-@pytest.mark.parametrize("reason", ["commit_pulls_error", "has_next_truncated", "peer_armed", "peer_missing"])
+@pytest.mark.parametrize("reason", ["repo_true", "repo_error", "commit_pulls_error", "has_next_truncated", "peer_armed", "peer_missing"])
 def test_publish_success_refused_on_same_head_peer_pr_or_incomplete_list_and_resumes(lane, reason):
-    """同 head 的另一开放 PR 挂着原生 auto-merge、缺字段，或单页关联 PR 列表读取失败/超过单页上限时，
-    共享的 success 发布入口必须保留本地 PASS 结论、拒绝发送 success，条件恢复后同一 attempt 补发且不重跑模型。"""
+    """仓库级 allow_auto_merge 未关闭或读取失败、同 head 的另一开放 PR 挂着原生 auto-merge/缺字段，
+    或单页关联 PR 列表读取失败/超过单页上限时，共享的 success 发布入口必须保留本地 PASS 结论、拒绝发送 success，
+    条件恢复后同一 attempt 补发且不重跑模型。"""
+    real_allow = lane.gateway.allow_auto_merge
     real_commit_pulls = lane.gateway.commit_pulls
-    if reason == "commit_pulls_error":
+    if reason == "repo_true":
+        lane.gateway.repo_allow_auto_merge = True
+    elif reason == "repo_error":
+        lane.gateway.allow_auto_merge = lambda: (_ for _ in ()).throw(RuntimeError("HTTP 502"))
+    elif reason == "commit_pulls_error":
         lane.gateway.commit_pulls = lambda sha: (_ for _ in ()).throw(RuntimeError("HTTP 502"))
     elif reason == "has_next_truncated":
         lane.gateway.commit_pulls_has_next = True
@@ -2631,6 +2640,8 @@ def test_publish_success_refused_on_same_head_peer_pr_or_incomplete_list_and_res
     assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
 
     # 恢复前置条件后同一 attempt 直接补发 success，不重跑模型。
+    lane.gateway.allow_auto_merge = real_allow
+    lane.gateway.repo_allow_auto_merge = False
     lane.gateway.commit_pulls = real_commit_pulls
     lane.gateway.commit_pulls_has_next = False
     for peer in lane.gateway.extra_pulls:
@@ -2641,13 +2652,24 @@ def test_publish_success_refused_on_same_head_peer_pr_or_incomplete_list_and_res
     assert (lane.state_root / "runs" / "launches").read_text() == launches_before
 
 
-def test_publish_success_aborts_stale_on_real_drift_and_pauses_effect_pending_on_index_miss(lane):
-    """发送 success 前读取的关联 PR 列表若暂缺本 PR 而精确 PR 仍开放未漂移，
-    则判 EffectPending 保留本地 PASS 与原 attempt，稍后重试补发，不误伤重跑三审。"""
+@pytest.mark.parametrize("stale_kind", ["absent_from_index", "stale_closed_in_index", "stale_head_in_index"])
+def test_publish_success_pauses_effect_pending_when_commit_pulls_index_conflicts_with_fresh_pr(lane, stale_kind):
+    """精确 PR 接口确认目标仍开放未漂移时，关联索引暂缺或返回过期状态/旧 head 只能判 EffectPending
+    保留本地 PASS 与原 attempt，不能误判为 STALE 导致重跑三审。"""
     real_commit_pulls = lane.gateway.commit_pulls
 
-    lane.gateway.commit_pulls = lambda sha: ([], False)
-    with pytest.raises(EffectPending, match="关联 PR 索引未包含目标 PR"):
+    def stale_index(sha):
+        if stale_kind == "absent_from_index":
+            return [], False
+        item = copy.deepcopy(lane.gateway.pr)
+        if stale_kind == "stale_closed_in_index":
+            item["state"] = "closed"
+        else:
+            item["head"]["sha"] = "e" * 40
+        return [item], False
+
+    lane.gateway.commit_pulls = stale_index
+    with pytest.raises(EffectPending, match="关联 PR 索引"):
         lane.review_pr(1810, 1)
     assert lane.gateway.sent == ["pending"]
     launches_before = (lane.state_root / "runs" / "launches").read_text()
@@ -2661,24 +2683,47 @@ def test_publish_success_aborts_stale_on_real_drift_and_pauses_effect_pending_on
     assert (lane.state_root / "runs" / "launches").read_text() == launches_before
 
 
-@pytest.mark.parametrize("drift", ["head_changed_in_list", "closed_actually"])
-def test_publish_success_aborts_stale_before_write_on_target_drift_or_close(lane, drift):
-    """发送 success 前若关联列表显示 head 漂移或精确 PR 已关闭，必须判 STALE、绝不往旧 SHA 发出 v3 绿灯。"""
-    real_commit_pulls = lane.gateway.commit_pulls
+def test_publish_success_aborts_stale_before_write_when_exact_pr_closed(lane):
+    """发送 success 前若精确 PR 接口确认目标已关闭，必须判 STALE、绝不往旧 SHA 发出 v3 绿灯。"""
+    real_allow = lane.gateway.allow_auto_merge
 
-    def drifted_commit_pulls(sha):
-        if drift == "closed_actually":
-            lane.gateway.pr["state"] = "closed"
-            return [], False
-        moved = copy.deepcopy(lane.gateway.pr)
-        moved["head"]["sha"] = "e" * 40
-        return [moved], False
+    def close_before_check():
+        lane.gateway.pr["state"] = "closed"
+        return False
 
-    lane.gateway.commit_pulls = drifted_commit_pulls
+    lane.gateway.allow_auto_merge = close_before_check
     result = lane.review_pr(1810, 1)
     assert result["verdict"] == "STALE" and "publication" not in result
     assert lane.gateway.sent == ["pending"]
-    lane.gateway.commit_pulls = real_commit_pulls
+    lane.gateway.allow_auto_merge = real_allow
+
+
+def test_expect_head_validated_inside_target_without_registering_or_launching(lane):
+    """--expect-head 必须在进入在途锁并读取冻结目标时校验；head 已变化时直接抛 HeadMoved，不落 target.json、不派模型。"""
+    with pytest.raises(module.HeadMoved):
+        lane.review_pr(1810, 1, expect_head="e" * 40)
+    assert lane.status(1810) == [] and lane.gateway.sent == []
+
+    head = lane.gateway.pr["head"]["sha"]
+    result = lane.review_pr(1810, 1, expect_head=head)
+    assert result["verdict"] == "PASS" and result["target"]["head_sha"] == head
+
+
+def test_pending_update_blocks_review_on_old_head_and_clears_when_head_changes(lane, env):
+    """记录待完成追平标记后，旧 head 上的手动 review_pr 必须抛 EffectPending 不登记；head 变化后自动清理放行。"""
+    old_head = lane.gateway.pr["head"]["sha"]
+    lane.record_pending_update(1810, old_head, lane.gateway.pr["base"]["sha"])
+    with pytest.raises(EffectPending, match="update-branch"):
+        lane.review_pr(1810, 1)
+    assert lane.status(1810) == [] and lane.gateway.sent == []
+
+    # 模拟 GitHub 异步完成追平、产生新 head 后自动放行。
+    (env.source / "after-update.txt").write_text("updated")
+    git(env.source, "add", ".")
+    git(env.source, "commit", "-qm", "after-update")
+    lane.gateway.pr["head"]["sha"] = git(env.source, "rev-parse", "HEAD")
+    res = lane.review_pr(1810, 1)
+    assert res["verdict"] == "PASS" and lane.pending_update_blocks(1810, old_head) is False
 
 
 def test_publish_success_readback_adopts_applied_status_even_if_auto_merge_re_armed(lane):

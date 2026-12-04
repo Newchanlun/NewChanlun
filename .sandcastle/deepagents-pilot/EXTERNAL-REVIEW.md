@@ -84,7 +84,7 @@ main 的正式审查必需检查由主控另行执行，保留已有保护。现
 
 核验时 GitHub 读回的安装权限必须与 `installation_permissions` 逐项相等，宽了、窄了、同名升级都拒绝，不发任何状态。仓库固定为 `Newchanlun/NewChanlun`（id `1150335160`），文件改不了。私钥规则不变（仓库外、属主为当前用户、权限 600 或 400）。身份文件只决定用哪个 App 签名，私钥仍由各入口的 `--private-key` 给出，两者必须属于同一个 App：身份文件指向审查 App 时，所有审查入口都要给审查 App 私钥，否则 GitHub 拒绝 JWT，入口退出码 2，不发状态。
 
-发布 `success` 前，入口会按审查 App 的 `pull_requests:read` 权限经单页 `GET /commits/{sha}/pulls` 复核当前 PR 未漂移且所有同 `head_sha` 的开放 PR 均未挂 GitHub 原生 `auto_merge`（若超过单页上限、关联索引暂缺或任一同 head 开放 PR 挂载原生 `auto_merge`，则保留本地 PASS 结论、暂停发布并退出码 2）。由于审查 App 按最小权限原则不持有 `administration:read` / `contents:write`，GitHub REST 的 `GET /repos/{owner}/{repo}` 不会向该 App 返回仓库级 `allow_auto_merge` 字段；仓库级 `allow_auto_merge=false` 由 `review_sweep` 经宿主 `gh` 强制核验，手动执行 `review-pr` 前须保持仓库 `allow_auto_merge=false`。
+发布 `success` 前，入口会按审查 App 权限先经 GraphQL 只读查询 `repository.autoMergeAllowed` 强制核验仓库级 `allow_auto_merge=false`（含 `databaseId` 与 `nameWithOwner` 身份绑定；读取失败或非 `false` 一律保留本地 PASS、暂停发布），再按精确 `GET /pulls/{number}` 核对目标未漂移，并经单页 `GET /commits/{sha}/pulls` 纵深复核同 `head_sha` 的开放 PR 均未挂 GitHub 原生 `auto_merge`（任一项不满足、超过单页上限或索引与精确读数不一致均保留本地 PASS、暂停发布并退出码 2）。
 
 ### 现行切换与上线步骤：版本化必需检查 `deepagents/review/v3`
 
@@ -103,7 +103,7 @@ main 的正式审查必需检查由主控另行执行，保留已有保护。现
    入口先核验 App 身份与权限集，任一不符即退出码 2、不发状态。成功后在该 head 上读回 `deepagents/review/v3`，确认状态为 `success` 且 `creator.login` 为 `newchanlun-review-gate[bot]`（App `5664795`）。
 4. **移除旧检查并恢复合入**：确认新状态生效后，由主控从 `main` 分支保护必需检查中移除旧的 `deepagents/review`（保留 `deepagents/review/v3` 绑定 `5664795`、`ci-ok` 绑定 `15368` 与 `DevSkim` 绑定 `15368`、`strict: true`、`enforce_admins: true`）。然后重启 `executor serve --review-sweep --review-sweep-auto-merge`（不与独立 `review_sweep` 循环并跑，二者共用 `sweep/*.launched`），确认它派出的下一次审查同样由 `newchanlun-review-gate[bot]` 发布 `deepagents/review/v3`。
 
-现行回退（不降回执行器 App `5486877`）：如需回退至上一版已验收的旧双审 controller，先在 `main` 分支保护中加回 `deepagents/review`（绑定审查专用 App `5664795`），再将 HOST 切回上一版 controller 并验证读回 `deepagents/review` 生效，最后再移除 `deepagents/review/v3`；全程保留 `strict: true`、`enforce_admins: true`、`ci-ok`、`DevSkim` 与指向 `5664795` 的 `IDENTITY_CONFIG`。
+现行回退（不降回执行器 App `5486877`）：如需回退至上一版已验收的旧双审 controller，先在 `main` 分支保护中加回 `deepagents/review`（绑定审查专用 App `5664795`），再将 HOST 切回上一版 controller 并对目标开放 PR 逐一核验——由于旧版 `review_sweep` 不区分合同，会把本 head 上仅有 `deepagents/review/v3` 已发布记录的开放 PR 误判为 `done` 而不再自动派审，回退时须枚举所有指向 `main` 且当前 head 缺少 `newchanlun-review-gate[bot]` 所发 `deepagents/review=success` 的开放 PR，先用 `status --pr <PR号>` 查明已用 attempt，再在旧 controller 下显式执行 `review-pr --pr <PR号> --attempt <未用attempt编号>` 并逐个读回确认 `deepagents/review=success` 生效，最后再移除 `deepagents/review/v3`；全程保留 `strict: true`、`enforce_admins: true`、`ci-ok`、`DevSkim` 与指向 `5664795` 的 `IDENTITY_CONFIG`。
 
 ### 历史记录：旧 `deepagents/review` 口径的初版 App 切换（已退役）
 

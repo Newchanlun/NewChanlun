@@ -66,6 +66,12 @@ IDENTITY_CONFIG = STATE_ROOT / "app-identity.json"
 STATUS_LOCKS = STATE_ROOT / "status-locks"
 CHECKOUT_ROOT = DEFAULT_HOME / "checkouts" / "external-review"
 SPACE_RESERVE = 256 * 1024 * 1024
+# GitHub update-branch 接口异步返回 202 Accepted：记录待完成的追平操作，在远端 head 变化前或超时前阻止对旧 head 派审。
+PENDING_UPDATE_TTL_SECONDS = 120.0
+
+
+class HeadMoved(IdentityError):
+    """PR 当前 head 与调用方 --expect-head 不符，未登记、未派发。"""
 # #1986：监督把 checkout 经 docker cp 灌进 VM 内的命名卷再只读挂载（不经 virtiofs），卷名与 worker 的 reviewVolumeName 一致。
 REVIEW_VOLUME_PREFIX = "newchanlun-external-review-"
 # worker 给每次 launch 起的卷和容器（辅助、快照、df）都打这个标签，值是 launch_id；reaper 按它回收孤儿。
@@ -542,11 +548,23 @@ class StatusPublisher:
                 result = found
             else:
                 def verify_no_native_auto_merge() -> None:
-                    # 审查专用 App 按最小权限原则不持有 administration:read / contents:write，GitHub REST 的
-                    # GET /repos/{owner}/{repo} 对该 App 不返回 allow_auto_merge；仓库级 allow_auto_merge=false
-                    # 由 review_sweep 经宿主 gh 强制核验，并作为手动 review-pr 的运维前置条件（EXTERNAL-REVIEW.md）。
-                    # 本处用单页 GET /commits/{sha}/pulls（不跨页翻页，避免并发开关 PR 导致页边界漏项；超过单页上限
-                    # 即失败关闭）核验同 head 全部开放 PR 均未挂原生 auto-merge，并按精确 PR 接口核对目标未漂移。
+                    # 1. 强制核验仓库级 allow_auto_merge 已明确关闭（经 GraphQL repository.autoMergeAllowed，
+                    #    对最小权限审查 App 明确可读；失败或非 False 一律保留本地 PASS、暂停发布）。
+                    try:
+                        repo_allows = self.gateway.allow_auto_merge()
+                    except Exception as error:
+                        raise EffectPending(
+                            f"发布 success 前读取仓库 allow_auto_merge 失败：{type(error).__name__}: {error}"
+                        ) from None
+                    if repo_allows is not False:
+                        raise EffectPending(
+                            "仓库设置 allow_auto_merge 未明确关闭，保留本地 PASS 结论、暂不发布 success；"
+                            "请关闭仓库 allow_auto_merge 后用同一 attempt 恢复发布"
+                        )
+                    # 2. 按精确 PR 接口核对冻结目标未漂移/未关闭（仅此精确读回可判 STALE）。
+                    fresh_pr = self.check_current()
+                    # 3. 纵深防御：单页核验同 commit 关联开放 PR 均未挂原生 auto-merge；关联索引若暂缺、
+                    #    超过单页上限或与精确 PR 读数冲突，一律判 EffectPending（保留本地 PASS 与原 attempt）。
                     try:
                         associated, has_next = self.gateway.commit_pulls(target.head_sha)
                     except Exception as error:
@@ -571,14 +589,13 @@ class StatusPublisher:
                             matched_self.append(item)
                         if state_val == "open" and head_info["sha"] == target.head_sha:
                             same_head.append(item)
-                    # 先按精确 PR 接口核对目标是否真的关闭或漂移；若精确读取确认未漂移但关联索引暂缺本 PR，
-                    # 判 EffectPending（保留本地 PASS 与原 attempt 稍后重试），不误伤为 STALE。
-                    fresh_pr = self.check_current()
-                    if any(item.get("state") != "open" or item["head"]["sha"] != target.head_sha
-                           for item in matched_self):
-                        raise Stale("发布 success 前关联 PR 列表显示目标 PR 已关闭或 head 已漂移")
-                    if not matched_self:
-                        raise EffectPending("发布 success 前同 commit 关联 PR 索引未包含目标 PR，证据不完整，暂不发布 success")
+                    if not matched_self or any(
+                        item.get("state") != "open" or item["head"]["sha"] != target.head_sha
+                        for item in matched_self
+                    ):
+                        raise EffectPending(
+                            "发布 success 前同 commit 关联 PR 索引与当前 PR 读数不一致或暂缺，保留本地 PASS、暂不发布 success"
+                        )
                     for item in (fresh_pr, *same_head):
                         if "auto_merge" not in item or item["auto_merge"] is not None:
                             raise EffectPending(
@@ -614,12 +631,19 @@ class ExternalReview:
         self.poll_seconds = poll_seconds
         self._stop = threading.Event()
 
-    def target(self, number: int, attempt: int) -> ReviewTarget:
+    def target(self, number: int, attempt: int, *, expect_head: str | None = None) -> ReviewTarget:
         if type(attempt) is not int or attempt <= 0:
             raise ValueError("attempt 必须为正整数")
         if self.gateway is None:
             raise IdentityError("在线独审需要宿主 App 客户端")
-        target = self._frozen(load_target(self.gateway, number), attempt)
+        data = load_target(self.gateway, number)
+        if expect_head is not None and data["head_sha"] != str(parse_sha(expect_head)):
+            raise HeadMoved(f"PR #{number} head 已变更（期望 {expect_head}，实际 {data['head_sha']}），不登记不派发")
+        if self.pending_update_blocks(number, data["head_sha"]):
+            raise EffectPending(
+                f"PR #{number} 在旧 head {data['head_sha'][:12]} 上有刚受理的 update-branch 追平请求，等待远端 head 更新后再审查"
+            )
+        target = self._frozen(data, attempt)
         folder = self.state_root / "runs" / target.key
         # 以有效 target.json 判断是否已登记：_lock 会先建目录，建目录后、写 target.json 前中断时仍须准入。
         if not (folder / "target.json").exists():
@@ -636,6 +660,10 @@ class ExternalReview:
                     raise IdentityError("审查合同已变更，请用新 attempt 保留旧证据")
                 return previous
             with self.pr_lock(target.pr_number):
+                if self.pending_update_blocks(target.pr_number, target.head_sha):
+                    raise EffectPending(
+                        f"PR #{target.pr_number} 在旧 head {target.head_sha[:12]} 上有刚受理的 update-branch 追平请求，等待远端 head 更新后再审查"
+                    )
                 used = (self.state_root / "runs").glob(
                     f"r{target.repository_id}-p{target.pr_number}-{target.base_sha}-{target.head_sha}-*-a{attempt}/target.json")
                 if any(used):
@@ -695,6 +723,36 @@ class ExternalReview:
             os.close(fd)
 
     _pr_lock = pr_lock
+
+    def _pending_update_path(self, number: int) -> Path:
+        return self.state_root / "pr-locks" / f"p{number}.pending-update.json"
+
+    def record_pending_update(self, number: int, head_sha: str, base_sha: str) -> None:
+        """在 pr_lock 内记录刚受理（HTTP 202 异步）的 update-branch 追平请求，阻止在远端 head 更新前对旧 head 派审。"""
+        _save(self._pending_update_path(number), {
+            "pr_number": number,
+            "head_sha": head_sha,
+            "base_sha": base_sha,
+            "requested_at": time.time(),
+        })
+
+    def clear_pending_update(self, number: int) -> None:
+        self._pending_update_path(number).unlink(missing_ok=True)
+
+    def pending_update_blocks(self, number: int, head_sha: str) -> bool:
+        """检查该 PR 在当前 head 上是否仍有未到期的待完成追平请求；head 已变或超时自动清理。"""
+        path = self._pending_update_path(number)
+        if not os.path.lexists(path):
+            return False
+        data = _read(path)
+        recorded_head = data.get("head_sha")
+        requested_at = data.get("requested_at")
+        if (recorded_head != head_sha
+                or not isinstance(requested_at, (int, float))
+                or time.time() - float(requested_at) >= PENDING_UPDATE_TTL_SECONDS):
+            path.unlink(missing_ok=True)
+            return False
+        return True
 
     @contextmanager
     def head_status_lock(self, repository_id: int, head_sha: str) -> Iterator[HeadOwnership]:
@@ -1343,12 +1401,12 @@ class ExternalReview:
             outcomes.append(future.result() if failure is None else ReviewOutcome(model, "FAILED", None, str(failure)))
         return outcomes
 
-    def review_pr(self, number: int, attempt: int = 1) -> dict:
+    def review_pr(self, number: int, attempt: int = 1, *, expect_head: str | None = None) -> dict:
         with self._in_flight_intent(number):
-            return self._review_pr_in_flight(number, attempt)
+            return self._review_pr_in_flight(number, attempt, expect_head=expect_head)
 
-    def _review_pr_in_flight(self, number: int, attempt: int = 1) -> dict:
-        target = self.target(number, attempt)
+    def _review_pr_in_flight(self, number: int, attempt: int = 1, *, expect_head: str | None = None) -> dict:
+        target = self.target(number, attempt, expect_head=expect_head)
         assert self.gateway is not None
         folder = self.state_root / "runs" / target.key
         with _lock(folder):
@@ -1570,6 +1628,7 @@ def main(argv: list[str] | None = None) -> int:
     review = sub.add_parser("review-pr")
     review.add_argument("--pr", required=True, type=_positive)
     review.add_argument("--attempt", type=_positive, default=1)
+    review.add_argument("--expect-head", default=None)
     review.add_argument("--private-key", required=True, type=Path)
     migrate = sub.add_parser("migrate-stale", help="新部署补发旧 controller 下双审完整却未发布终态的 STALE run")
     migrate.add_argument("--pr", required=True, type=_positive)
@@ -1588,13 +1647,18 @@ def main(argv: list[str] | None = None) -> int:
             with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS) as client:
                 client.verify()
                 lane = ExternalReview(RepoGateway(client))
-                result = (lane.review_pr(args.pr, args.attempt) if args.command == "review-pr"
+                result = (lane.review_pr(args.pr, args.attempt, expect_head=args.expect_head)
+                          if args.command == "review-pr"
                           else lane.migrate_stale(args.pr, args.attempt))
         else:
             lane = ExternalReview(None)  # 本地 status、对账不获取或读取任何凭据。
             result = lane.status(args.pr) if args.command == "status" else lane.reconcile(args.run_id, args.note)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if not isinstance(result, dict) or result.get("verdict", "PASS") == "PASS" else 1
+    except HeadMoved as error:
+        print(json.dumps({"pr": args.pr, "action": "head-moved-not-reviewed",
+                          "expected": args.expect_head, "reason": str(error)}, ensure_ascii=False))
+        return 3
     except (IdentityError, EffectPending, ValueError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 2

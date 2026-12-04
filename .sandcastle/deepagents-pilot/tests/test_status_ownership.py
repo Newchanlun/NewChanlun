@@ -37,6 +37,9 @@ class ExternalGateway:
         pr["head"]["repo"]["id"] = repo
         return pr
 
+    def allow_auto_merge(self):
+        return self.inner.allow_auto_merge()
+
     def commit_pulls(self, sha):
         return self.inner.commit_pulls(sha)
 

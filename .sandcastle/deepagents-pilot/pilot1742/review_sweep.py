@@ -278,8 +278,9 @@ class GhCli:
         for run in sorted(runs, key=lambda r: (r.get("started_at") or "", r["id"])):  # 重跑时后者覆盖前者
             if run["name"] not in bindings or (run.get("app") or {}).get("id") != bindings[run["name"]]:
                 continue
+            ok_conclusions = ("success",) if run["name"] == "DevSkim" else ("success", "skipped", "neutral")
             result[run["name"]] = ("pending" if run["status"] != "completed" else
-                                   "success" if run["conclusion"] in ("success", "skipped", "neutral") else "failure")
+                                   "success" if run["conclusion"] in ok_conclusions else "failure")
             if run["name"] == REVIEW_CONTEXT:
                 self._review_descriptions[head] = ""
         return result
@@ -336,7 +337,7 @@ def _make_review_pr_parser(subcommand: str) -> argparse.ArgumentParser:
     parser.add_argument("--pr", required=True, type=_positive)
     parser.add_argument("--attempt", type=_positive, default=1)
     parser.add_argument("--private-key")
-    if subcommand == "run-review":
+    if subcommand in ("run-review", "review-pr"):
         parser.add_argument("--expect-head")
     return parser
 
@@ -514,6 +515,8 @@ class Sweep:
         number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
         if number in busy or self.lane.has_in_flight_review(number):
             return "running", None
+        if self.lane.pending_update_blocks(number, head):
+            return "behind-awaiting-update", None
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
         latest = latest_registered(runs)
         if latest is not None and latest["outcome"] and latest["outcome"].get("verdict") != "STALE":
@@ -567,8 +570,16 @@ class Sweep:
     def tick(self) -> list[dict[str, Any]]:
         try:
             rows = self.rows()
-        except Exception as error:  # 不知道谁在审就不能派审：整轮作废
-            raise SourceUnreadable("host process table", error) from error
+        except Exception as error:  # 不知道谁在审就不能派审/追平/合入；但启用 auto_merge 时仍尽力枚举开放 PR 并撤原生 auto-merge
+            unreadable_err = SourceUnreadable("host process table", error)
+            if self.auto_merge:
+                try:
+                    pulls_for_withdraw = sorted(self.open_pulls(), key=lambda pr: pr["number"])
+                except Exception:
+                    pulls_for_withdraw = []
+                if pulls_for_withdraw:
+                    unreadable_err.actions = self.fail_closed(pulls_for_withdraw, {}, set(), set())
+            raise unreadable_err from error
         in_flight_dir_error: str | None = None
         try:
             lock_procs, lock_only_prs, broken_lock_prs = self.lane.in_flight_processes()
@@ -1284,8 +1295,17 @@ class Sweep:
                                     if result.get("auto_merge_withdrawn"):
                                         withdrawn.add(number)
                                 else:
+                                    # 在持锁状态下先写待完成追平标记，再发异步 202 的 update-branch：
+                                    # 成功或写超时都保留标记阻止对旧 head 派审；确定失败（非超时异常）则清除。
+                                    self.lane.record_pending_update(number, head, states[number]["base"])
                                     write_started = True
-                                    self.github.update_branch(number, head)
+                                    try:
+                                        self.github.update_branch(number, head)
+                                    except SourceUnreadable:
+                                        raise
+                                    except Exception:
+                                        self.lane.clear_pending_update(number)
+                                        raise
                                     clean.add(number)
                 elif write == "disable":
                     write_started = True
@@ -1410,7 +1430,7 @@ def run_review(argv: list[str], github: GitHubPort | None = None) -> int:
         return 3
     from . import external_review
     return external_review.main(["review-pr", "--pr", str(args.pr), "--attempt", str(args.attempt),
-                                 "--private-key", str(args.private_key)])
+                                 "--expect-head", args.expect_head, "--private-key", str(args.private_key)])
 
 
 def main(argv: list[str] | None = None) -> int:

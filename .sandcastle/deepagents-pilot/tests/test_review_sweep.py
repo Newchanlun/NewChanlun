@@ -1192,7 +1192,7 @@ def test_run_review_refuses_when_head_moved(monkeypatch):
     assert called == []
     assert module.run_review(["--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k"],
                              GitHub()) == 0
-    assert called == [["review-pr", "--pr", "5", "--attempt", "1", "--private-key", "/k"]]
+    assert called == [["review-pr", "--pr", "5", "--attempt", "1", "--expect-head", "b" * 40, "--private-key", "/k"]]
 
 
 def test_behind_head_is_caught_up_before_review(lane):
@@ -2867,3 +2867,48 @@ def test_broken_in_flight_directory_still_withdraws_native_auto_merge_without_di
         assert github.calls == [("disable", 1810)]
     finally:
         folder.chmod(0o700)
+
+
+@pytest.mark.parametrize("conclusion", ["skipped", "neutral"])
+def test_devskim_skipped_or_neutral_maps_to_failure_not_success(monkeypatch, conclusion):
+    """DevSkim 未实际执行扫描（skipped/neutral）不得被当作 success 放行。"""
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    runs = [_run("DevSkim", conclusion, 15368, 1), _run("ci-ok", "success", 15368, 2)]
+    apps = {"newchanlun-review-gate": 5664795, "github-actions": 15368}
+    monkeypatch.setattr(cli, "_gh", _gh_fake([], runs, apps))
+    assert cli.checks("a" * 40, {**BINDINGS, REVIEW_CONTEXT: 5664795}) == {"DevSkim": "failure", "ci-ok": "success"}
+
+
+def test_rows_read_failure_still_withdraws_armed_native_auto_merge(lane, capsys):
+    """本机进程表读取失败时，不得派审/追平/合入，但启用 auto_merge 时仍须读取开放 PR 并撤销原生 auto-merge。"""
+    github = FakeGitHub(lane)
+    lane.gateway.pr["auto_merge"] = {"merge_method": "merge"}
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    sweep.rows = lambda: (_ for _ in ()).throw(OSError("ps failed"))
+    assert ServeRound(sweep, clock=Clock())() is None
+    lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
+    assert any(a.get("pr") == 1810 and a["action"] == "fail-closed-withdraw" and a.get("auto_merge_withdrawn") is True
+               for a in lines)
+    assert lines[-1]["action"] == "round-skipped" and lines[-1]["unreadable"] == "host process table"
+    assert host.spawned == [] and github.calls == [("disable", 1810)]
+
+
+def test_update_branch_records_pending_update_blocking_old_head_review_until_head_changes(lane):
+    """update_branch（GitHub 异步 202）返回后须记待完成追平标记，在远端 head 变化前同时挡住 decide 与手动 review_pr。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    github.states[1810] = {"mergeable_state": "behind"}
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert acts(actions, 1810) == ["behind-awaiting-update", "update-branch"]
+    assert github.calls == [("update", 1810, head)]
+    assert lane.pending_update_blocks(1810, head) is True
+
+    # 下一轮即使 mergeable_state 不再是 behind，只要 head 仍是旧 SHA，decide 与手动 review_pr 均不得对旧 head 派审。
+    github.calls.clear()
+    github.states[1810] = {"mergeable_state": "clean"}
+    actions2 = sweep.tick()
+    assert acts(actions2, 1810)[0] == "behind-awaiting-update"
+    assert host.spawned == []
+    with pytest.raises(module.EffectPending, match="update-branch"):
+        lane.review_pr(1810, 1)
