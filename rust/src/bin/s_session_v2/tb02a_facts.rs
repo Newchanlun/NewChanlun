@@ -1570,7 +1570,7 @@ fn parse_bar_axis<'a>(bar: &'a Value, axis: &str) -> (&'a str, i64) {
     (price_str, price_str.parse::<i64>().unwrap())
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod units_cache_tests {
     use super::*;
 
@@ -1811,7 +1811,7 @@ fn catalog_axes_oracle<'a, 'objects, 'changes>(
     Value::Object(axes)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod catalog_axis_owner_tests {
     use super::*;
     #[cfg_attr(
