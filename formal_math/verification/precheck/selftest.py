@@ -1427,6 +1427,34 @@ def _combine_r47_results(name, got_closed, got_r47_c, r47_status, r47_green):
     return (name, worst[1], worst[2], worst[3])
 
 
+def _is_clean_selftest_fail(got):
+    """严格核验外层断言脚本退出 10 的失败协议：零 stdout、无捕获/协议故障、无 Traceback/SELFTEST_FAULT/SELFTEST_PASS、完整换行且每行均为合法 UTF-8 的 SELFTEST_FAIL: 记录。"""
+    rc, out_b, err_b = got
+    if rc != 10 or out_b != b"":
+        return False
+    if getattr(got, "capture_fault", None) or getattr(got, "timed_out", False):
+        return False
+    err_proto = getattr(got, "err_proto", None)
+    if err_proto is None:
+        sc = _StderrProtocolScanner()
+        sc.feed(err_b)
+        sc.finish()
+        err_proto = sc.summary()
+    _, p_fault_lines, _, p_invalid = err_proto
+    if p_invalid or p_fault_lines > 0:
+        return False
+    if b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b or b"SELFTEST_PASS" in err_b:
+        return False
+    if not err_b.endswith(b"\n"):
+        return False
+    try:
+        txt = err_b.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    lines = txt.splitlines()
+    return bool(lines) and all(ln.startswith("SELFTEST_FAIL:") for ln in lines)
+
+
 def _record_assert_script_result(results, name, got):
     rc, out_b, err_b = got
     err_proto = getattr(got, "err_proto", None)
@@ -1441,19 +1469,19 @@ def _record_assert_script_result(results, name, got):
         results.append((name, False, (125, out_b, detail), "FAULT"))
         return
     if getattr(got, "timed_out", False):
-        if out_b:
-            detail = b"SCRIPT_FAULT(unexpected stdout before timeout, rc=%d): %s" % (rc, out_b[:512])
+        if out_b or err_b:
+            detail = b"SCRIPT_FAULT(unexpected output before timeout, rc=%d): %s" % (rc, (err_b or out_b)[:512])
             results.append((name, False, (125, out_b, detail), "FAULT"))
             return
         results.append((name, False, got, "TIMEOUT"))
         return
-    if rc == 0 and out_b == b"SELFTEST_PASS\n":
+    if rc == 0 and out_b == b"SELFTEST_PASS\n" and err_b == b"":
         results.append((name, True, got, "PASS"))
         return
-    if rc == 10 and b"SELFTEST_FAIL:" in err_b:
+    if _is_clean_selftest_fail(got):
         results.append((name, False, got, "FAIL"))
         return
-    detail = b"SCRIPT_FAULT(missing assertion marker, rc=%d): %s" % (rc, (err_b or out_b)[:512])
+    detail = b"SCRIPT_FAULT(invalid or contradictory assertion protocol, rc=%d): %s" % (rc, (err_b or out_b)[:512])
     results.append((name, False, (125, out_b, detail), "FAULT"))
 
 
@@ -1489,9 +1517,10 @@ def _eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_deta
 
 
 def _parse_combined_probe_log(lines, expected_ids):
-    """解析组合探针 JSONL 日志：严格校验三元组全字符串字段与合法事件类型，要求全部预期探针各自进入唯一终态后，在末尾出现唯一 CLEANUP_DONE；提前、重复、后置记录、未知 ID、非字符串字段或重复终态一律判故障。"""
+    """解析组合探针 JSONL 日志：严格校验三元组全字符串字段、合法事件类型与每探针唯一一次 START 后接唯一一次终态的顺序，要求全部预期探针均完成 START→终态后，在末尾出现唯一 CLEANUP_DONE；缺失/重复/乱序 START、未知 ID、非字符串字段、重复终态或后置记录一律判故障。"""
     expected_set = set(expected_ids)
     valid_terminals = {"PASS", "FAIL", "TIMEOUT", "FAULT"}
+    probe_started = set()
     probe_done = {}
     cleanup_confirmed = False
     cleanup_done_seen = False
@@ -1523,9 +1552,9 @@ def _parse_combined_probe_log(lines, expected_ids):
                 cleanup_failed_detail = cleanup_failed_detail or "探针日志重复记录 CLEANUP_DONE"
             elif cleanup_failed_detail is not None:
                 cleanup_confirmed = False
-            elif set(probe_done.keys()) != expected_set:
+            elif probe_started != expected_set or set(probe_done.keys()) != expected_set:
                 cleanup_confirmed = False
-                cleanup_failed_detail = "探针日志在全部预期探针结束前提前记录 CLEANUP_DONE"
+                cleanup_failed_detail = "探针日志在全部预期探针完成 START 与终态前提前记录 CLEANUP_DONE"
             else:
                 cleanup_confirmed = True
             cleanup_done_seen = True
@@ -1539,6 +1568,18 @@ def _parse_combined_probe_log(lines, expected_ids):
             if pid not in expected_set or detail != "":
                 cleanup_confirmed = False
                 cleanup_failed_detail = cleanup_failed_detail or ("探针日志 START 记录非法：pid=%r detail=%r" % (pid, detail[:80]))
+            elif pid in probe_done:
+                ord_msg = "探针日志在终态之后重复出现 START：%s" % pid
+                cleanup_confirmed = False
+                cleanup_failed_detail = cleanup_failed_detail or ord_msg
+                probe_done[pid] = ("FAULT", ord_msg)
+            elif pid in probe_started:
+                dup_s_msg = "探针日志重复记录 START：%s" % pid
+                cleanup_confirmed = False
+                cleanup_failed_detail = cleanup_failed_detail or dup_s_msg
+                probe_done[pid] = ("FAULT", dup_s_msg)
+            else:
+                probe_started.add(pid)
         else:
             if pid not in expected_set:
                 cleanup_confirmed = False
@@ -1549,6 +1590,12 @@ def _parse_combined_probe_log(lines, expected_ids):
                 cleanup_confirmed = False
                 cleanup_failed_detail = cleanup_failed_detail or bad_msg
                 probe_done[pid] = ("FAULT", bad_msg)
+                continue
+            if pid not in probe_started:
+                ns_msg = "探针日志缺失前置 START 即出现终态 %s：%r" % (pid, kind)
+                cleanup_confirmed = False
+                cleanup_failed_detail = cleanup_failed_detail or ns_msg
+                probe_done[pid] = ("FAULT", ns_msg)
                 continue
             if pid in probe_done:
                 dup_msg = "探针日志重复终态 %s：%r vs %r" % (pid, probe_done[pid][0], kind)
@@ -2530,11 +2577,13 @@ for attr in ("SIGALRM", "ITIMER_REAL", "setitimer", "getitimer", "pthread_sigmas
     if hasattr(signal, attr):
         delattr(signal, attr)
 launched = [0]
+class _LaunchedFail(BaseException):
+    pass
 def boom(*a, **kw):
     launched[0] += 1
     with open(marker_path, "a", encoding="ascii") as mf:
         mf.write("LAUNCHED\\n")
-    raise AssertionError("git should not be launched on non-linux")
+    raise _LaunchedFail("git should not be launched on non-linux")
 subprocess.run = boom
 subprocess.Popen = boom
 if hasattr(os, "fork"):
@@ -2545,6 +2594,9 @@ try:
     runpy.run_path(sys.argv[0], run_name="__main__")
 except SystemExit as se:
     exit_code = se.code if isinstance(se.code, int) else 1
+except _LaunchedFail:
+    sys.stderr.write(f"SELFTEST_FAIL: git launched {launched[0]} time(s) on non-linux\\n")
+    raise SystemExit(10)
 except ModuleNotFoundError as exc:
     if exc.name == "resource":
         sys.stderr.write(f"SELFTEST_FAIL: resource imported at top level: {exc}\\n")
@@ -2572,7 +2624,7 @@ raise SystemExit(exit_code)
         "R57/R66 非 Linux 平台（模拟无 resource/poll/SIGALRM 的 Windows）阻塞 stderr 直接退 2 且不启动 Git",
         got_blk[0] == 2 and not got_blk[1] and not got_blk[2] and not win_blk_launched,
         got_blk,
-        allow_rcs=(10,) if b"SELFTEST_FAIL:" in got_blk[2] else (),
+        allow_rcs=(10,) if _is_clean_selftest_fail(got_blk) else (),
     )
     # 即使调用方提供已设 O_NONBLOCK 的共享标准错误管道，无 SIGALRM 平台也不得走免定时快路径，仍按契约拒进无保护写并静默退 2 且不启动 Git。
     with tempfile.NamedTemporaryFile(prefix="precheck-win-nb-", suffix=".mark", delete=False) as _mf2:
@@ -2617,18 +2669,20 @@ raise SystemExit(exit_code)
         "R57/R66 非 Linux 平台共享 O_NONBLOCK stderr 管道不跳过定时保护且直接退 2 不启动 Git",
         got[0] == 2 and not getattr(got, "capture_fault", None) and not got[1] and not got[2] and not win_nb_launched,
         got,
-        allow_rcs=(10,) if b"SELFTEST_FAIL:" in got[2] else (),
+        allow_rcs=(10,) if _is_clean_selftest_fail(got) else (),
     )
     darwin_sim = """\
 import os, runpy, subprocess, sys
 marker_path = sys.argv[1]
 sys.platform = "darwin"
 launched = [0]
+class _LaunchedFail(BaseException):
+    pass
 def boom(*a, **kw):
     launched[0] += 1
     with open(marker_path, "a", encoding="ascii") as mf:
         mf.write("LAUNCHED\\n")
-    raise AssertionError("git should not be launched on non-linux")
+    raise _LaunchedFail("git should not be launched on non-linux")
 subprocess.run = boom
 subprocess.Popen = boom
 if hasattr(os, "fork"):
@@ -2639,6 +2693,9 @@ try:
     runpy.run_path(sys.argv[0], run_name="__main__")
 except SystemExit as se:
     exit_code = se.code if isinstance(se.code, int) else 1
+except _LaunchedFail:
+    sys.stderr.write(f"SELFTEST_FAIL: git launched {launched[0]} time(s) on darwin\\n")
+    raise SystemExit(10)
 if launched[0]:
     sys.stderr.write(f"SELFTEST_FAIL: git launched {launched[0]} time(s) on darwin\\n")
     raise SystemExit(10)
@@ -2657,7 +2714,7 @@ raise SystemExit(exit_code)
             pass
     expect("R57 非 Linux 平台（模拟 darwin 含 SIGALRM）输出 prlimit GIT 故障并退 2 且不启动 Git",
            got_dar, 2, {"GIT"}, not got_dar[1] and b"prlimit" in got_dar[2] and b"Traceback" not in got_dar[2] and not dar_launched,
-           allow_rcs=(10,) if b"SELFTEST_FAIL:" in got_dar[2] else ())
+           allow_rcs=(10,) if _is_clean_selftest_fail(got_dar) else ())
     # R57：基线提交头损坏且非祖先时，须在祖先关系判定前即报 GIT 而非 NOT_ANCESTOR。
     got = run(script, [r, repo.bad_parent_self, sibling, "proof/x"])
     expect("R57 坏 parent 基线遇非祖先候选报 GIT 而非 NOT_ANCESTOR", got, 2, {"GIT"}, not got[1])
@@ -3122,7 +3179,7 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b"", out_bytes=None, 
         msg = txt[len(tok) + 6:] if txt.startswith(f"{tok}:FAIL:") else "(empty assertion message)"
         raise AssertionError(f"{label} failed: {msg}")
     raise _ProbeFault(f"{label} exited without valid assertion marker rc={rc} res={txt!r} stderr={err_bytes[:256]!r}")
-def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=None, require_armed=False, require_enter=False, err_bytes=b"", out_bytes=None, allowed_sigs=(), allow_direct_exit_rcs=(), allow_atexit_cancel_tb=False, expected_fault_code=None, allow_empty_fault=False):
+def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=None, require_armed=False, require_enter=False, err_bytes=b"", out_bytes=None, allowed_sigs=(), require_direct_exit_rcs=(), allow_atexit_cancel_tb=False, expected_fault_code=None, allow_empty_fault=False):
     _check_inner_rc(rc, label, expected_sig=expected_sig, allowed_sigs=allowed_sigs, allowed_rcs=(0, 1, 2))
     if b"SELFTEST_FAULT:" in err_bytes or (
         b"Traceback (most recent call last):" in err_bytes
@@ -3154,9 +3211,14 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
         if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=True, allow_red=True):
             raise _ProbeFault(f"{label} emitted malformed or misplaced stdout record on signal {rc} stdout={out_bytes[:256]!r}")
     else:
-        if f"{tok}:MAIN_RC:{rc}" not in lines:
-            if not (rc in set(allow_direct_exit_rcs) and f"{tok}:ENTER" in lines):
-                raise _ProbeFault(f"{label} exited without valid main() marker rc={rc} lines={lines!r} stderr={err_bytes[:256]!r}")
+        direct_rcs = set(require_direct_exit_rcs)
+        if rc in direct_rcs:
+            if f"{tok}:ENTER" not in lines:
+                raise _ProbeFault(f"{label} exited (rc={rc}) before entering main lines={lines!r} stderr={err_bytes[:256]!r}")
+            if f"{tok}:MAIN_RC:{rc}" in lines:
+                raise AssertionError(f"{label} returned normally from main() with MAIN_RC:{rc} instead of direct exit lines={lines!r}")
+        elif f"{tok}:MAIN_RC:{rc}" not in lines:
+            raise _ProbeFault(f"{label} exited without valid main() marker rc={rc} lines={lines!r} stderr={err_bytes[:256]!r}")
         if rc == 2:
             if p_fault_lines != 1 and not (allow_empty_fault and p_fault_lines == 0 and p_err_total == 0):
                 raise _ProbeFault(f"{label} invalid rc=2 protocol: expected 1 PRECHECK FAULT, got {p_fault_lines} (proto={err_proto!r}) stderr={err_bytes[:256]!r}")
@@ -4494,6 +4556,17 @@ def _probe_fn_00e_probe_supervisor():
                 raise AssertionError("_verify_runner_res accepted wrong fault code OUTPUT when GIT expected")
             except AssertionError as _ae_wc:
                 assert "expected PRECHECK FAULT GIT" in str(_ae_wc), f"unexpected AssertionError on wrong fault code: {_ae_wc}"
+            # require_direct_exit_rcs=(2,) must reject normal MAIN_RC:2 return and accept direct os._exit(2) only when ENTER+ARMED are recorded.
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n")
+            try:
+                _verify_runner_res(2, "t_verify_direct_exit_rejects_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted MAIN_RC:2 when direct exit was required")
+            except AssertionError as _ae_de:
+                assert "instead of direct exit" in str(_ae_de), f"unexpected AssertionError on direct exit check: {_ae_de}"
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n")
+            _verify_runner_res(2, "t_verify_direct_exit_ok", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
         finally:
             _unlink_quiet(rp_tb)
         cpr_tb = st_mod_tb["_eval_combined_probe_runner"]((0, b"", b"Error in atexit:\\nTraceback (most recent call last):\\nRuntimeError: boom\\n"), True, None)
@@ -5322,10 +5395,16 @@ def _probe_fn_00e_probe_supervisor():
         def _raw_timeout_expired_probe():
             raise subprocess.TimeoutExpired(["git"], 1.0)
         _run_forked_probe("t_raw_timeout_expired_fault", _raw_timeout_expired_probe, limit=3.0, log_path=sub_log)
+        sub_started = set()
         sub_done = {}
         for ln in open(sub_log, encoding="utf-8"):
             kind, spid, dt = _pjson.loads(ln)
-            if kind not in ("START", "CLEANUP_DONE", "CLEANUP_FAILED"):
+            assert isinstance(kind, str) and isinstance(spid, str) and isinstance(dt, str), f"non-string record in sub_log: {(kind, spid, dt)!r}"
+            if kind == "START":
+                assert spid not in sub_started and spid not in sub_done and dt == "", f"invalid/duplicate START in sub_log for {spid}: {dt!r}"
+                sub_started.add(spid)
+            elif kind not in ("CLEANUP_DONE", "CLEANUP_FAILED"):
+                assert spid in sub_started, f"terminal record without prior START in sub_log for {spid}: {(kind, dt)!r}"
                 assert spid not in sub_done, f"duplicate terminal record in sub_log for {spid}: {sub_done[spid]!r} vs {(kind, dt)!r}"
                 sub_done[spid] = (kind, dt)
         assert sub_done.get("t_detached", (None,))[0] == "TIMEOUT", f"unexpected t_detached status: {sub_done.get('t_detached')!r}"
@@ -6829,6 +6908,13 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     "try:\\n"
                     "    import runpy, sys\\n"
                     "    m = runpy.run_path(sys.argv[1])\\n"
+                    "    g = m['main'].__globals__\\n"
+                    "    _orig_wbf = g['write_bounded_fd']\\n"
+                    "    def _track_wbf(fd, data, *a, **kw):\\n"
+                    "        if fd == 2 and b'PRECHECK FAULT BAD_REV ' in data:\\n"
+                    "            _w('ARMED')\\n"
+                    "        return _orig_wbf(fd, data, *a, **kw)\\n"
+                    "    g['write_bounded_fd'] = _track_wbf\\n"
                     "    _rc = m['main'](sys.argv[1:])\\n"
                     "    _w('MAIN_RC', str(_rc))\\n"
                     "except BaseException as _exc:\\n"
@@ -6845,7 +6931,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 finally:
                     _stop_inner(p_cli)
                     p_cli.stdout.close()
-                _verify_runner_res(p_cli.returncode, "08_cli_fault_full_stderr", res_cli, tok_cli, expected_rc=2, allow_empty_fault=True, err_bytes=cli_err, out_bytes=cli_out)
+                _verify_runner_res(p_cli.returncode, "08_cli_fault_full_stderr", res_cli, tok_cli, expected_rc=2, require_armed=True, allow_empty_fault=True, err_bytes=cli_err, out_bytes=cli_out)
+                assert cli_out == b"", f"08_cli_fault_full_stderr emitted unexpected stdout: {cli_out[:128]!r}"
                 assert (fcntl.fcntl(w_cli, fcntl.F_GETFL) & os.O_NONBLOCK) == 0, "CLI modified O_NONBLOCK on stderr"
             finally:
                 _unlink_quiet(res_cli)
@@ -8192,6 +8279,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "            assert f2.args[0] == 'GIT', f2.args\\n"
                 "        else:\\n"
                 "            raise AssertionError('loose ref TOCTOU FIFO not rejected')\\n"
+                "        assert cd in swapped and refp in swapped, f'TOCTOU FIFO swap hooks did not fire: {swapped!r}'\\n"
                 "    finally:\\n"
                 "        g['os'].lstat = real_lstat\\n"
             )
@@ -8385,11 +8473,18 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "import errno, fcntl, os, pty, runpy, signal, sys, tempfile, threading, time\\n"
                 "m = runpy.run_path(sys.argv[1])\\n"
                 "g = m['main'].__globals__\\n"
-                "def deny(*a, **kw): raise PermissionError(errno.EPERM, 'denied')\\n"
+                "itimer_cnt = [0]\\n"
+                "pkill_cnt = [0]\\n"
+                "def deny_it(*a, **kw):\\n"
+                "    itimer_cnt[0] += 1\\n"
+                "    raise PermissionError(errno.EPERM, 'denied')\\n"
+                "def deny_pk(*a, **kw):\\n"
+                "    pkill_cnt[0] += 1\\n"
+                "    raise PermissionError(errno.EPERM, 'denied')\\n"
                 "orig_setitimer = g['signal'].setitimer\\n"
                 "orig_pkill = g['signal'].pthread_kill\\n"
-                "g['signal'].setitimer = deny\\n"
-                "g['signal'].pthread_kill = deny\\n"
+                "g['signal'].setitimer = deny_it\\n"
+                "g['signal'].pthread_kill = deny_pk\\n"
                 "r_fd, w_fd = os.pipe()\\n"
                 "try:\\n"
                 "    fl = fcntl.fcntl(w_fd, fcntl.F_GETFL)\\n"
@@ -8458,8 +8553,12 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    g['spawn_process'] = orig_spawn_br\\n"
                 "    st_br.close(check_eof=False)\\n"
                 "g['signal'].pthread_kill = orig_pkill\\n"
+                "assert itimer_cnt[0] >= 1 and pkill_cnt[0] >= 1, f'both-refused hooks did not fire: itimer={itimer_cnt[0]} pkill={pkill_cnt[0]}'\\n"
                 "orig_tstart = threading.Thread.start\\n"
-                "def fail_tstart(self): raise RuntimeError('can not start new thread')\\n"
+                "tstart_cnt = [0]\\n"
+                "def fail_tstart(self):\\n"
+                "    tstart_cnt[0] += 1\\n"
+                "    raise RuntimeError('can not start new thread')\\n"
                 "threading.Thread.start = fail_tstart\\n"
                 "try:\\n"
                 "    g['check'] = lambda *a, **kw: (b'0' * 40, b'proof')\\n"
@@ -8472,6 +8571,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        except RuntimeError as e_rt:\\n"
                 "            raise AssertionError(f'Thread.start RuntimeError escaped main(): {e_rt}')\\n"
                 "        assert rc_rt == 2, f'expected rc=2 on Thread.start RuntimeError, got {rc_rt}'\\n"
+                "        assert tstart_cnt[0] >= 1, 'Thread.start hook did not fire'\\n"
                 "    finally:\\n"
                 "        os.close(r_rt); os.close(w_rt)\\n"
                 "finally:\\n"
@@ -8504,9 +8604,11 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "orig_pkill = g['signal'].pthread_kill\\n"
                 "g['signal'].setitimer = deny\\n"
                 "main_tid_13g = threading.get_ident()\\n"
+                "ct_denied = [0]\\n"
                 "def self_only_pkill(tid, sig):\\n"
                 "    if threading.get_ident() == main_tid_13g:\\n"
                 "        return orig_pkill(tid, sig)\\n"
+                "    ct_denied[0] += 1\\n"
                 "    raise PermissionError(errno.EPERM, 'cross-thread denied')\\n"
                 "g['signal'].pthread_kill = self_only_pkill\\n"
                 "try:\\n"
@@ -8529,6 +8631,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        assert time.monotonic() - t_ct < 0.5, 'cross-thread pthread_kill EPERM hung on full pipe (R106)'\\n"
                 "    finally:\\n"
                 "        os.close(r_ct); os.close(w_ct)\\n"
+                "    assert ct_denied[0] >= 1, 'cross-thread pthread_kill probe did not execute (R106)'\\n"
                 "finally:\\n"
                 "    g['signal'].pthread_kill = orig_pkill\\n"
             )
@@ -8554,14 +8657,21 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "g = m['main'].__globals__\\n"
                 "def deny(*a, **kw): raise PermissionError(errno.EPERM, 'denied')\\n"
                 "orig_pkill = g['signal'].pthread_kill\\n"
+                "orig_okill = g['os'].kill\\n"
                 "g['signal'].setitimer = deny\\n"
                 "pk_calls_113 = [0]\\n"
+                "ok_alrm_113 = [0]\\n"
                 "def probe_ok_wd_fail(tid, sig):\\n"
                 "    pk_calls_113[0] += 1\\n"
                 "    if pk_calls_113[0] == 1:\\n"
                 "        return orig_pkill(tid, sig)\\n"
                 "    raise PermissionError(errno.EPERM, 'watchdog pthread_kill failed')\\n"
+                "def track_os_kill(pid, sig):\\n"
+                "    if pid == os.getpid() and sig == signal.SIGALRM:\\n"
+                "        ok_alrm_113[0] += 1\\n"
+                "    return orig_okill(pid, sig)\\n"
                 "g['signal'].pthread_kill = probe_ok_wd_fail\\n"
+                "g['os'].kill = track_os_kill\\n"
                 "r_w1, w_w1 = os.pipe()\\n"
                 "try:\\n"
                 "    fl_w1 = fcntl.fcntl(w_w1, fcntl.F_GETFL)\\n"
@@ -8574,8 +8684,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    err_w1 = m['write_bounded_fd'](w_w1, b'PRECHECK GREEN OK x' + bytes([10]), idle_timeout=0.06)\\n"
                 "    assert err_w1 is not None and err_w1.errno == errno.ETIMEDOUT, f'watchdog pthread_kill fallback did not wake via os.kill (R113): {err_w1!r}'\\n"
                 "    assert time.monotonic() - t_w1 < 0.8, 'watchdog pthread_kill fallback hung (R113)'\\n"
+                "    assert pk_calls_113[0] >= 2 and ok_alrm_113[0] >= 1, f'watchdog os.kill fallback hooks did not fire (R113): pk={pk_calls_113[0]} os_kill={ok_alrm_113[0]}'\\n"
                 "finally:\\n"
                 "    g['signal'].pthread_kill = orig_pkill\\n"
+                "    g['os'].kill = orig_okill\\n"
                 "    os.close(r_w1); os.close(w_w1)\\n"
             )
             p_113a = subprocess.Popen(
@@ -8592,7 +8704,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
 
         _run_forked_probe('13g3a_r113_os_kill_fallback', _probe_fn_13g3a_r113_os_kill_fallback, limit=3.5)
         def _probe_fn_13g3b_r113_watchdog_dual_fail():
-            # 13g3b) R113(b): Dedicated single-scenario probe proving dual watchdog pthread_kill + os.kill(pid, SIGALRM) failure fails closed with rc=2.
+            # 13g3b) R113(b): Dedicated single-scenario probe proving dual watchdog pthread_kill + os.kill(pid, SIGALRM) failure fails closed via direct os._exit(2).
             r_w2, w_w2 = os.pipe()
             res_w2, tok_w2 = _make_inner_res(pg_dir, "13g3b_r113")
             try:
@@ -8611,17 +8723,23 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     "g = m['main'].__globals__",
                     "g['STDOUT_WRITE_TIMEOUT_SEC'] = 0.06",
                     "g['check'] = lambda *a, **kw: (os.fsencode(sys.argv[3]), b'proof')",
-                    "g['signal'].setitimer = lambda *a, **kw: (_ for _ in ()).throw(PermissionError(errno.EPERM, 'no itimer'))",
+                    "def deny_itimer_113(*a, **kw):",
+                    "    _w_res('ARMED')",
+                    "    raise PermissionError(errno.EPERM, 'no itimer')",
+                    "g['signal'].setitimer = deny_itimer_113",
                     "orig_pk = g['signal'].pthread_kill",
                     "cnt = [0]",
                     "def pk_fail_after_probe(tid, sig):",
                     "    cnt[0] += 1",
                     "    if cnt[0] == 1: return orig_pk(tid, sig)",
+                    "    _w_res('WD_PK_FAIL')",
                     "    raise PermissionError(errno.EPERM, 'wd pk fail')",
                     "g['signal'].pthread_kill = pk_fail_after_probe",
                     "orig_ok = g['os'].kill",
                     "def ok_deny_alrm(pid, sig):",
-                    "    if sig == signal.SIGALRM: raise PermissionError(errno.EPERM, 'wd kill fail')",
+                    "    if pid == os.getpid() and sig == signal.SIGALRM:",
+                    "        _w_res('WD_KILL_FAIL')",
+                    "        raise PermissionError(errno.EPERM, 'wd kill fail')",
                     "    return orig_ok(pid, sig)",
                     "g['os'].kill = ok_deny_alrm",
                 ])
@@ -8632,7 +8750,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(w_w2); w_w2 = None
                 try:
                     extra_w2, err_w2 = _communicate_inner_custom_out(p_w2, 1.5, "13g3b_r113_watchdog_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)", r_w2, b"K" * filled_w2)
-                    _verify_runner_res(p_w2.returncode, "13g3b_r113_watchdog_dual_fail", res_w2, tok_w2, expected_rc=2, allow_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=err_w2, out_bytes=extra_w2)
+                    _verify_runner_res(p_w2.returncode, "13g3b_r113_watchdog_dual_fail", res_w2, tok_w2, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=err_w2, out_bytes=extra_w2)
+                    w2_lines = [ln.strip() for ln in _read_inner_res(res_w2).splitlines() if ln.strip()]
+                    assert f"{tok_w2}:WD_PK_FAIL" in w2_lines and f"{tok_w2}:WD_KILL_FAIL" in w2_lines, f"watchdog dual-fail hooks did not fire (R113): {w2_lines!r}"
+                    assert err_w2 == b"", f"watchdog dual failure emitted unexpected stderr (R113): {err_w2[:128]!r}"
                     assert extra_w2 == b"", f"watchdog dual failure leaked stdout (R113): {extra_w2[:128]!r}"
                 finally:
                     _stop_inner(p_w2)
@@ -8650,7 +8771,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "import errno, os, runpy, sys, threading\\n"
                 "m = runpy.run_path(sys.argv[1])\\n"
                 "g = m['main'].__globals__\\n"
-                "def deny(*a, **kw): raise PermissionError(errno.EPERM, 'denied')\\n"
+                "itimer_denied_ac = [0]\\n"
+                "def deny(*a, **kw):\\n"
+                "    itimer_denied_ac[0] += 1\\n"
+                "    raise PermissionError(errno.EPERM, 'denied')\\n"
                 "orig_setitimer = g['signal'].setitimer\\n"
                 "g['signal'].setitimer = deny\\n"
                 "live_p = m['spawn_process']([os.fsencode(sys.executable), b'-I', b'-c', b'import time; time.sleep(30)'])\\n"
@@ -8665,6 +8789,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    assert live_p in g['ACTIVE_PROCS']\\n"
                 "    err_ac = m['write_bounded_fd'](w_ac, b'diag' + bytes([10]), idle_timeout=0.05)\\n"
                 "    assert err_ac is not None and err_ac.errno == errno.ETIMEDOUT, f'active-proc setitimer EPERM did not fail fast with ETIMEDOUT (R114): {err_ac!r}'\\n"
+                "    assert itimer_denied_ac[0] >= 1, 'setitimer hook did not fire (R114)'\\n"
                 "    assert wd_started_ac[0] == 0, f'active-proc setitimer EPERM spawned watchdog thread (R114): {wd_started_ac[0]}'\\n"
                 "finally:\\n"
                 "    g['signal'].setitimer = orig_setitimer\\n"
@@ -8711,13 +8836,16 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     except m["Fault"] as f_pr1:
                         raise AssertionError(f"concurrent pack-refs lstat->scandir raised Fault: {f_pr1.args}")
                     assert res_pr is None, f"concurrent pack-refs lstat->scandir disappearance misclassified as {res_pr!r}"
+                    assert removed_pr[0], "pack-refs lstat->scandir hook did not fire"
                 finally:
                     g["os"].lstat = real_lstat_pr
                 # Now test scandir->open disappearance during verify_loose_ref_case.
                 open(pr_ref, "wb").write(want + bytes([10]))
                 real_open_pr = builtins.open
+                removed_open_pr = [False]
                 def pack_remove_open(p, *a, **kw):
                     if p == pr_ref:
+                        removed_open_pr[0] = True
                         os.unlink(p)
                     return real_open_pr(p, *a, **kw)
                 builtins.open = pack_remove_open
@@ -8726,6 +8854,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         m["verify_loose_ref_case"](pr_gd, b"refs/heads/main", b"refs/heads/main", (2, 40, 0))
                     except m["Fault"] as f_pr2:
                         raise AssertionError(f"concurrent pack-refs scandir->open raised Fault: {f_pr2.args}")
+                    assert removed_open_pr[0], "pack-refs scandir->open hook did not fire"
                 finally:
                     builtins.open = real_open_pr
 
@@ -9020,9 +9149,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     ascii_env = {"PATH": RUN_ENV["PATH"], "LC_ALL": "C"}
     got = run(script, [r, base, green, "proof/x"], env=ascii_env, py=("-X", "utf8=0"))
     expect("ASCII locale 绿行", got, 0, set(),
-           got[1].decode("utf-8") == "PRECHECK GREEN OK %s role=proof\n" % green)
+           got[1] == b"PRECHECK GREEN OK %s role=proof\n" % green.encode("ascii"))
     got = run(script, [r, base, red, "decl/x"], env=ascii_env, py=("-X", "utf8=0"))
-    expect("ASCII locale 红行", got, 1, {"PATH_SCOPE"}, "decl 角色不得改此路径" in got[1].decode("utf-8"))
+    expect("ASCII locale 红行", got, 1, {"PATH_SCOPE"}, "decl 角色不得改此路径".encode("utf-8") in got[1])
     got = run(script, [r, base, heads["含换行路径"], "proof/x"])
     expect("红行里换行被转义", got, 1, {"PATH_GRAMMAR"}, got[1].count(b"\n") == 1 and b"A\\x0aB" in got[1],
            allow_unescaped_red_obj=F + b"Chan/Thm/A\nB.lean")
@@ -9225,6 +9354,37 @@ def _verify_mutant_evaluator():
         json.dumps(["CLEANUP_DONE", "", ""]),
     ], ("p1",))
     badkd_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), badkd_cl, badkd_err)
+    # 缺失 START、重复 START、先终态后 START 均须判日志与该探针 FAULT，绝不判整组通过。
+    nost_done, nost_cl, nost_err = _parse_combined_probe_log([
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+    ], ("p1",))
+    nost_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), nost_cl, nost_err)
+    dupst_done, dupst_cl, dupst_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+    ], ("p1",))
+    dupst_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), dupst_cl, dupst_err)
+    ordst_done, ordst_cl, ordst_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+    ], ("p1",))
+    ordst_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), ordst_cl, ordst_err)
+    # 外层断言脚本 SELFTEST_PASS 与 SELFTEST_FAIL: 必须完整且严格互斥，任何矛盾或多余输出均归 FAULT。
+    as_recs = []
+    _record_assert_script_result(as_recs, "p_ok", (0, b"SELFTEST_PASS\n", b""))
+    _record_assert_script_result(as_recs, "p_fail_err", (0, b"SELFTEST_PASS\n", b"SELFTEST_FAIL: boom\n"))
+    _record_assert_script_result(as_recs, "p_stray_err", (0, b"SELFTEST_PASS\n", b"stray\n"))
+    _record_assert_script_result(as_recs, "f_ok", (10, b"", b"SELFTEST_FAIL: boom\n"))
+    _record_assert_script_result(as_recs, "f_pass_out", (10, b"SELFTEST_PASS\n", b"SELFTEST_FAIL: boom\n"))
+    _record_assert_script_result(as_recs, "f_stray_out", (10, b"extra\n", b"SELFTEST_FAIL: boom\n"))
+    _record_assert_script_result(as_recs, "f_mixed_err", (10, b"", b"noise\nSELFTEST_FAIL: boom\n"))
+    _record_assert_script_result(as_recs, "f_bad_utf8", (10, b"", b"SELFTEST_FAIL: \xff\n"))
+    as_map = {e[0]: (e[1], e[3]) for e in as_recs}
     # allow_unescaped_red_obj 仅放行已知单个对象名内部的未转义换行且拒绝额外记录、其他对象与不良 stderr。
     _nl_obj = F + b"Chan/Thm/A\nB.lean"
     nl_valid, nl_extra, nl_other, nl_trunc, nl_bad_err = [], [], [], [], []
@@ -9254,6 +9414,19 @@ def _verify_mutant_evaluator():
         badcf_cl is False and badcf_err is not None and badcf_runner[3] == "FAULT",
         badst_err is not None and badst_runner[3] == "FAULT",
         badkd_err is not None and badkd_done.get("p1", (None,))[0] == "FAULT" and badkd_runner[3] == "FAULT",
+        nost_cl is False and nost_err is not None and nost_done.get("p1", (None,))[0] == "FAULT" and nost_runner[3] == "FAULT",
+        dupst_cl is False and dupst_err is not None and dupst_done.get("p1", (None,))[0] == "FAULT" and dupst_runner[3] == "FAULT",
+        ordst_cl is False and ordst_err is not None and ordst_done.get("p1", (None,))[0] == "FAULT" and ordst_runner[3] == "FAULT",
+        as_map == {
+            "p_ok": (True, "PASS"),
+            "p_fail_err": (False, "FAULT"),
+            "p_stray_err": (False, "FAULT"),
+            "f_ok": (False, "FAIL"),
+            "f_pass_out": (False, "FAULT"),
+            "f_stray_out": (False, "FAULT"),
+            "f_mixed_err": (False, "FAULT"),
+            "f_bad_utf8": (False, "FAULT"),
+        },
         _classify_results(to_fault_out) == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), ("c1",), *_classify_results(to_fault_out))[0] == "FAULT",
         _classify_results(to_fault_err) == ([], [], ["c1"], []),
