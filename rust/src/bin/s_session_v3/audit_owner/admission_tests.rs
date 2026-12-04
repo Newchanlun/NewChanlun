@@ -157,89 +157,94 @@ fn h1_admission_publish(
 fn h1_admission_cold_prefixes_match_full_canonical() {
     // 原升序追加场景保留；第二场景先修订旧来源，再在已发布坐标之间插入历史。
     // 不构造坐标互换：正式接纳禁止同一业务身份换源位置，不能绕过该门造历史。
-    for (scenario, through) in [("append", 3), ("revision-and-insert", 5)] {
-        let f = H1AdmissionFixture::new();
-        // 每次冷开都由正式 Driver 一起构造 owner、Runtime 与启动账，不能把前一
-        // owner 的生成器序列记忆接到没有该 construction 资格的新 owner 上。
-        let mut driver = h1_admission_driver(&f, "1").unwrap();
-        for n in 0..=through {
-            if n > 0 {
-                let envelope = if scenario == "append" {
-                    b2_envelope(n)
-                } else {
-                    let (row, revision) = match n {
-                        1 => (("a", 0, 6, 12, 3, 7), 1),
-                        2 => (("b", 20, 14, 20, 10, 15), 1),
-                        // 同身份、同坐标、更高 revision，OHLC 也真实改变。
-                        3 => (("a", 0, 4, 9, 1, 6), 2),
-                        // 新身份落在 0 与 20 之间，不能退化为升序追加。
-                        4 => (("c", 10, 6, 12, 3, 7), 1),
-                        // g4 冷 seed 已包含修订和插入；随后再真实追加一代。
-                        5 => (("d", 30, 14, 21, 10, 15), 1),
-                        _ => unreachable!(),
+    h1_admission_run_scoped(
+        &[("append", 3), ("revision-and-insert", 5)],
+        |(scenario, through)| {
+            let f = H1AdmissionFixture::new();
+            // 每次冷开都由正式 Driver 一起构造 owner、Runtime 与启动账，不能把前一
+            // owner 的生成器序列记忆接到没有该 construction 资格的新 owner 上。
+            let mut driver = h1_admission_driver(&f, "1").unwrap();
+            for n in 0..=through {
+                if n > 0 {
+                    let envelope = if scenario == "append" {
+                        b2_envelope(n)
+                    } else {
+                        let (row, revision) = match n {
+                            1 => (("a", 0, 6, 12, 3, 7), 1),
+                            2 => (("b", 20, 14, 20, 10, 15), 1),
+                            // 同身份、同坐标、更高 revision，OHLC 也真实改变。
+                            3 => (("a", 0, 4, 9, 1, 6), 2),
+                            // 新身份落在 0 与 20 之间，不能退化为升序追加。
+                            4 => (("c", 10, 6, 12, 3, 7), 1),
+                            // g4 冷 seed 已包含修订和插入；随后再真实追加一代。
+                            5 => (("d", 30, 14, 21, 10, 15), 1),
+                            _ => unreachable!(),
+                        };
+                        h1_admission_revision_envelope(n, row, revision, "1")
                     };
-                    h1_admission_revision_envelope(n, row, revision, "1")
-                };
-                let before = state::full_audit_calls_for_test();
-                let receipt = driver.handle(envelope).unwrap();
-                assert_eq!(receipt["kind"], "Committed", "{scenario} 第 {n} 代");
-                assert_eq!(state::full_audit_calls_for_test(), before);
-                assert_eq!(meta_i64(&f.conn(), "generation").unwrap(), n);
-            }
-            if scenario == "revision-and-insert" && n == 4 {
-                let conn = f.conn();
-                let mut statement = conn
-                    .prepare("SELECT event_id,revision,source_coord FROM raw_events ORDER BY seq")
-                    .unwrap();
-                let raw = statement
-                    .query_map([], |row| {
-                        Ok((
-                            row.get::<_, String>(0)?,
-                            row.get::<_, i64>(1)?,
-                            row.get::<_, String>(2)?,
-                        ))
-                    })
-                    .unwrap()
-                    .collect::<Result<Vec<_>, _>>()
-                    .unwrap();
+                    let before = state::full_audit_calls_for_test();
+                    let receipt = driver.handle(envelope).unwrap();
+                    assert_eq!(receipt["kind"], "Committed", "{scenario} 第 {n} 代");
+                    assert_eq!(state::full_audit_calls_for_test(), before);
+                    assert_eq!(meta_i64(&f.conn(), "generation").unwrap(), n);
+                }
+                if scenario == "revision-and-insert" && n == 4 {
+                    let conn = f.conn();
+                    let mut statement = conn
+                        .prepare(
+                            "SELECT event_id,revision,source_coord FROM raw_events ORDER BY seq",
+                        )
+                        .unwrap();
+                    let raw = statement
+                        .query_map([], |row| {
+                            Ok((
+                                row.get::<_, String>(0)?,
+                                row.get::<_, i64>(1)?,
+                                row.get::<_, String>(2)?,
+                            ))
+                        })
+                        .unwrap()
+                        .collect::<Result<Vec<_>, _>>()
+                        .unwrap();
+                    assert_eq!(
+                        raw,
+                        vec![
+                            ("a".to_string(), 1, "0".to_string()),
+                            ("b".to_string(), 1, "20".to_string()),
+                            ("a".to_string(), 2, "0".to_string()),
+                            ("c".to_string(), 1, "10".to_string()),
+                        ],
+                        "冷点之前必须持久保留真实修订链和历史插入"
+                    );
+                }
+                let expected = f.full_canonical();
                 assert_eq!(
-                    raw,
-                    vec![
-                        ("a".to_string(), 1, "0".to_string()),
-                        ("b".to_string(), 1, "20".to_string()),
-                        ("a".to_string(), 2, "0".to_string()),
-                        ("c".to_string(), 1, "10".to_string()),
-                    ],
-                    "冷点之前必须持久保留真实修订链和历史插入"
+                    h1_admission_canonical(driver.h1_owner_for_test()).as_bytes(),
+                    expected.as_bytes(),
+                    "{scenario} 在线前缀 {n}"
+                );
+                drop(driver);
+                let before = state::full_audit_calls_for_test();
+                let (cold, events, _) = state::traced(false, || h1_admission_driver(&f, "1"));
+                driver = cold.unwrap();
+                assert_eq!(
+                    state::full_audit_calls_for_test(),
+                    before,
+                    "{scenario} 冷准入不可回落旧审计"
+                );
+                assert_eq!(
+                    h1_qualified_cuts(&events),
+                    (1..=n).collect::<Vec<_>>(),
+                    "{scenario} 冷从 g1 起逐代用同一 Δ 步"
+                );
+                assert_eq!(
+                    h1_admission_canonical(driver.h1_owner_for_test()).as_bytes(),
+                    expected.as_bytes(),
+                    "{scenario} 冷前缀 {n}"
                 );
             }
-            let expected = f.full_canonical();
-            assert_eq!(
-                h1_admission_canonical(driver.h1_owner_for_test()).as_bytes(),
-                expected.as_bytes(),
-                "{scenario} 在线前缀 {n}"
-            );
-            drop(driver);
-            let before = state::full_audit_calls_for_test();
-            let (cold, events, _) = state::traced(false, || h1_admission_driver(&f, "1"));
-            driver = cold.unwrap();
-            assert_eq!(
-                state::full_audit_calls_for_test(),
-                before,
-                "{scenario} 冷准入不可回落旧审计"
-            );
-            assert_eq!(
-                h1_qualified_cuts(&events),
-                (1..=n).collect::<Vec<_>>(),
-                "{scenario} 冷从 g1 起逐代用同一 Δ 步"
-            );
-            assert_eq!(
-                h1_admission_canonical(driver.h1_owner_for_test()).as_bytes(),
-                expected.as_bytes(),
-                "{scenario} 冷前缀 {n}"
-            );
-        }
-    }
+        },
+    );
 }
 
 fn h1_admission_error_class(error: &str) -> &str {
@@ -269,53 +274,56 @@ fn h1_admission_damage(conn: &Connection, case: &str) {
 }
 #[test]
 fn h1_admission_cold_negative_classes_match_full_oracle() {
-    for case in [
-        "node-bad",
-        "node-missing",
-        "same-id-new-content",
-        "index",
-        "clock",
-        "manifest",
-    ] {
-        let f = H1AdmissionFixture::new();
-        let mut runtime = f.runtime();
-        let mut c = context();
-        let owner = f.open(&runtime, &mut c).unwrap();
-        h1_admission_publish(&owner, &mut runtime, &mut c, 1);
-        assert_eq!(h1_admission_canonical(&owner), f.full_canonical());
-        drop(owner);
-        h1_admission_damage(&f.conn(), case);
-        let conn = f.conn();
-        let tx = conn.unchecked_transaction().unwrap();
-        let ordinary = state::audit(&tx).err().expect("旧完整审计必须拒绝负例");
-        let native = state::audit_native_current(&tx)
-            .err()
-            .expect("Native 完整 oracle 必须拒绝负例");
-        tx.rollback().unwrap();
-        drop(conn);
-        c = context();
-        let before = state::full_audit_calls_for_test();
-        let cold = f
-            .open(&runtime, &mut c)
-            .err()
-            .expect("正式冷准入必须拒绝负例");
-        assert_eq!(
-            state::full_audit_calls_for_test(),
-            before,
-            "{case} 失败不得重判"
-        );
-        assert_eq!(
-            h1_admission_error_class(&cold),
-            h1_admission_error_class(&native),
-            "{case}: cold={cold}; native={native}"
-        );
-        assert_eq!(
-            h1_admission_error_class(&cold),
-            h1_admission_error_class(&ordinary),
-            "{case}: cold={cold}; ordinary={ordinary}"
-        );
-        assert!(!c.has_slot(), "拒绝不留下准入 slot：{case}");
-    }
+    h1_admission_run_scoped(
+        &[
+            "node-bad",
+            "node-missing",
+            "same-id-new-content",
+            "index",
+            "clock",
+            "manifest",
+        ],
+        |case| {
+            let f = H1AdmissionFixture::new();
+            let mut runtime = f.runtime();
+            let mut c = context();
+            let owner = f.open(&runtime, &mut c).unwrap();
+            h1_admission_publish(&owner, &mut runtime, &mut c, 1);
+            assert_eq!(h1_admission_canonical(&owner), f.full_canonical());
+            drop(owner);
+            h1_admission_damage(&f.conn(), case);
+            let conn = f.conn();
+            let tx = conn.unchecked_transaction().unwrap();
+            let ordinary = state::audit(&tx).err().expect("旧完整审计必须拒绝负例");
+            let native = state::audit_native_current(&tx)
+                .err()
+                .expect("Native 完整 oracle 必须拒绝负例");
+            tx.rollback().unwrap();
+            drop(conn);
+            c = context();
+            let before = state::full_audit_calls_for_test();
+            let cold = f
+                .open(&runtime, &mut c)
+                .err()
+                .expect("正式冷准入必须拒绝负例");
+            assert_eq!(
+                state::full_audit_calls_for_test(),
+                before,
+                "{case} 失败不得重判"
+            );
+            assert_eq!(
+                h1_admission_error_class(&cold),
+                h1_admission_error_class(&native),
+                "{case}: cold={cold}; native={native}"
+            );
+            assert_eq!(
+                h1_admission_error_class(&cold),
+                h1_admission_error_class(&ordinary),
+                "{case}: cold={cold}; ordinary={ordinary}"
+            );
+            assert!(!c.has_slot(), "拒绝不留下准入 slot：{case}");
+        },
+    );
 }
 
 #[test]
@@ -345,36 +353,39 @@ fn h1_admission_online_own_commits_match_full_canonical() {
 
 #[test]
 fn h1_admission_foreign_sqlite_changes_retire_writer() {
-    for case in [
-        "node-bad",
-        "node-missing",
-        "same-id-new-content",
-        "index",
-        "clock",
-        "manifest",
-    ] {
-        let f = H1AdmissionFixture::new();
-        let mut runtime = f.runtime();
-        let mut c = context();
-        let owner = f.open(&runtime, &mut c).unwrap();
-        h1_admission_publish(&owner, &mut runtime, &mut c, 1);
-        // conn 与 owner.connection 是不同 SQLite 连接，真实 COMMIT 必须打断 U-A 生涯。
-        h1_admission_damage(&f.conn(), case);
-        let before = state::full_audit_calls_for_test();
-        let error = owner
-            .identity("1", &f.clock, Some(&mut c))
-            .err()
-            .expect("外连接写入后的正式 identity 必须拒绝");
-        assert!(!error.is_empty());
-        assert!(owner.retired.get(), "stale 必须粘住：{case}");
-        assert!(owner.complete.borrow().is_none());
-        assert!(owner.summary("meta", "1", &f.clock).is_err());
-        assert_eq!(
-            state::full_audit_calls_for_test(),
-            before,
-            "{case} stale 后不得旧审计"
-        );
-    }
+    h1_admission_run_scoped(
+        &[
+            "node-bad",
+            "node-missing",
+            "same-id-new-content",
+            "index",
+            "clock",
+            "manifest",
+        ],
+        |case| {
+            let f = H1AdmissionFixture::new();
+            let mut runtime = f.runtime();
+            let mut c = context();
+            let owner = f.open(&runtime, &mut c).unwrap();
+            h1_admission_publish(&owner, &mut runtime, &mut c, 1);
+            // conn 与 owner.connection 是不同 SQLite 连接，真实 COMMIT 必须打断 U-A 生涯。
+            h1_admission_damage(&f.conn(), case);
+            let before = state::full_audit_calls_for_test();
+            let error = owner
+                .identity("1", &f.clock, Some(&mut c))
+                .err()
+                .expect("外连接写入后的正式 identity 必须拒绝");
+            assert!(!error.is_empty());
+            assert!(owner.retired.get(), "stale 必须粘住：{case}");
+            assert!(owner.complete.borrow().is_none());
+            assert!(owner.summary("meta", "1", &f.clock).is_err());
+            assert_eq!(
+                state::full_audit_calls_for_test(),
+                before,
+                "{case} stale 后不得旧审计"
+            );
+        },
+    );
 }
 
 #[test]
@@ -423,7 +434,8 @@ fn h1_admission_cold_handoff_foreign_sqlite_commit_rejects() {
     }
 
     // 既覆盖源核验的直接拒绝，也覆盖begin固定SQL先被外部schema提交打断的拒绝。
-    for drop_meta in [false, true] {
+    let _ = h1_admission_seed_three_bytes();
+    h1_admission_run_scoped(&[false, true], |drop_meta| {
         DROP_META.with(|choice| choice.set(drop_meta));
         let f = H1AdmissionFixture::new();
         h1_admission_seed_three(&f);
@@ -453,7 +465,7 @@ fn h1_admission_cold_handoff_foreign_sqlite_commit_rejects() {
                 "外写之后的拒绝不得再写源库/WAL"
             );
         });
-    }
+    });
 }
 
 #[cfg(test)]
@@ -618,20 +630,21 @@ fn h1_admission_driver_cold_recover_rebuilds_ledger_bitwise_body() {
         before,
         "正式 Driver 空库接纳也不得旧审计"
     );
+    let mut historical3 = String::new();
     for (n, row) in [
         (1, ("a", 0, 6, 12, 3, 7)),
         (2, ("b", 1, 14, 20, 10, 15)),
         (3, ("c", 2, 6, 12, 3, 7)),
     ] {
         h1_admission_driver_commit(&mut driver, n, row, 1, "1");
+        historical3 = f.full_canonical();
         assert_eq!(
             h1_admission_canonical(driver.h1_owner_for_test()),
-            f.full_canonical()
+            historical3
         );
     }
     let path = h1_admission_ledger_path(&f.db);
     let online3 = audit_ledger::tests::dump(&path);
-    let historical3 = f.full_canonical();
     drop(driver);
     // 不只重新开 H1 前沿：旧台账已不是 SQLite，启动仍必须只读内容原件确定重建。
     std::fs::write(&path, b"#1481 discarded stale ledger").unwrap();
@@ -639,12 +652,12 @@ fn h1_admission_driver_cold_recover_rebuilds_ledger_bitwise_body() {
     // 冷起步之后继续真实修订/撤回，锁住来源状态必须回交 Runtime；不能下一代退回全量 cover。
     h1_admission_driver_commit(&mut driver, 4, ("b", 1, 14, 21, 10, 15), 2, "1");
     h1_admission_driver_commit(&mut driver, 5, ("c", 2, 26, 30, 22, 27), 2, "1");
+    let historical5 = f.full_canonical();
     assert_eq!(
         h1_admission_canonical(driver.h1_owner_for_test()),
-        f.full_canonical()
+        historical5
     );
     let online5 = audit_ledger::tests::dump(&path);
-    let historical5 = f.full_canonical();
     drop(driver);
     // 第二轮冷重建必须包含上一轮冷起步之后产生的 Δ，覆盖 raw/cover/node/cert 的折叠摘要。
     let driver = h1_admission_driver_cold(&f, "1", 5, &online5, &historical5);
@@ -727,28 +740,22 @@ fn h1_admission_driver_cold_recover_rebuilds_ledger_bitwise_body() {
         meta_get_opt(&f.conn(), "advance_state").unwrap().as_deref(),
         Some("idle")
     );
+    let historical6 = f.full_canonical();
     assert_eq!(
         h1_admission_canonical(driver.h1_owner_for_test()),
-        f.full_canonical()
+        historical6
     );
     let online6 = audit_ledger::tests::dump(&path);
-    let historical6 = f.full_canonical();
     drop(driver);
     drop(h1_admission_driver_cold(&f, "2", 6, &online6, &historical6));
 }
 
 #[test]
 fn h1_admission_driver_cold_preserves_original_node_record_gates() {
-    for field in ["max_total_nodes", "max_total_records"] {
+    let _ = h1_admission_seed_three_bytes();
+    h1_admission_run_scoped(&["max_total_nodes", "max_total_records"], |field| {
         let f = H1AdmissionFixture::new();
-        let mut runtime = f.runtime();
-        let mut c = context();
-        let owner = f.open(&runtime, &mut c).unwrap();
-        for n in 1..=3 {
-            h1_admission_publish(&owner, &mut runtime, &mut c, n);
-        }
-        drop(owner);
-        drop(runtime);
+        h1_admission_seed_three(&f);
         // 先用正式 owner 写入历史，再首次签发短门原件；已有锚会令测试 helper 复用旧门。
         let mut owner_path = f.db.as_os_str().to_os_string();
         owner_path.push(".control-owner.json");
@@ -790,16 +797,53 @@ fn h1_admission_driver_cold_preserves_original_node_record_gates() {
             Some("idle"),
             "拒绝冷准入后不接受请求或 Begin"
         );
-    }
+    });
+}
+
+fn h1_admission_run_scoped<T: Copy + Sync>(items: &[T], run: impl Fn(T) + Sync) {
+    let workers = items.len().min(4);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|worker| {
+                let run = &run;
+                std::thread::Builder::new()
+                    .stack_size(8 * 1024 * 1024)
+                    .spawn_scoped(scope, move || {
+                        for &item in items.iter().skip(worker).step_by(workers) {
+                            run(item);
+                        }
+                    })
+                    .unwrap()
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+    });
+}
+
+fn h1_admission_seed_three_bytes() -> &'static [u8] {
+    static SEED_THREE_DB: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    SEED_THREE_DB
+        .get_or_init(|| {
+            let f = H1AdmissionFixture::new();
+            let mut runtime = f.runtime();
+            let mut c = context();
+            let owner = f.open(&runtime, &mut c).unwrap();
+            for n in 1..=3 {
+                h1_admission_publish(&owner, &mut runtime, &mut c, n);
+            }
+            drop(owner);
+            drop(runtime);
+            h1_admission_assert_clean_close(&f.db);
+            std::fs::read(&f.db).unwrap()
+        })
+        .as_slice()
 }
 
 fn h1_admission_seed_three(f: &H1AdmissionFixture) {
-    let mut runtime = f.runtime();
-    let mut c = context();
-    let owner = f.open(&runtime, &mut c).unwrap();
-    for n in 1..=3 {
-        h1_admission_publish(&owner, &mut runtime, &mut c, n);
-    }
+    h1_admission_assert_clean_close(&f.db);
+    std::fs::write(&f.db, h1_admission_seed_three_bytes()).unwrap();
 }
 
 fn h1_admission_source_bytes(db: &Path) -> (Vec<u8>, Option<Vec<u8>>) {
@@ -876,7 +920,8 @@ fn h1_admission_cold_real_wire_short_budget_rejects_before_write() {
 #[cfg(test)]
 #[test]
 fn h1_admission_prepolicy_bad_history_rejected_before_migration() {
-    for case in ["node-bad", "manifest"] {
+    let _ = h1_admission_seed_three_bytes();
+    h1_admission_run_scoped(&["node-bad", "manifest"], |case| {
         let f = H1AdmissionFixture::new();
         h1_admission_seed_three(&f);
         f.conn()
@@ -958,7 +1003,7 @@ fn h1_admission_prepolicy_bad_history_rejected_before_migration() {
             f.full_canonical().as_bytes(),
             "{case}：认证后迁移的正式历史仍须与完整 oracle 逐字节相等"
         );
-    }
+    });
 }
 
 fn h1_admission_assert_clean_close(db: &Path) {
