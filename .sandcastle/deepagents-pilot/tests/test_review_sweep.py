@@ -10,6 +10,7 @@ from conftest import git
 from pilot1742 import review_sweep as module
 from pilot1742.external_review import MODELS, ReviewTarget
 from pilot1742.review_sweep import (
+    REVIEW_CONTEXT,
     ServeRound,
     SourceUnreadable,
     Sweep,
@@ -22,9 +23,10 @@ lane = _external_review.lane  # 复用真实审查 lane 与 PR 替身
 
 class FakeGitHub:
     """GitHub 端口替身：PR、检查、文件与写操作记录。"""
-    def __init__(self, lane, *, required=("deepagents/review", "ci-ok"), review_app=5664795):
+    def __init__(self, lane, *, required=(REVIEW_CONTEXT, "ci-ok"), review_app=5664795):
         self.lane = lane
-        self.required = {name: {"deepagents/review": review_app, "ci-ok": 15368}[name] for name in required}
+        self.required = {name: {REVIEW_CONTEXT: review_app, "ci-ok": 15368, "deepagents/review": review_app}[name]
+                         for name in required}
         self.extra_pulls = []
         self.states, self.checks_by_head, self.files, self.calls, self.fail = {}, {}, {}, [], {}
         self.review_descriptions = {}
@@ -56,7 +58,7 @@ class FakeGitHub:
     def review_description(self, head):
         if head in self.review_descriptions:
             return self.review_descriptions[head]
-        row = next((r for r in self.lane.gateway.statuses(head) if r.get("context") == "deepagents/review"), None)
+        row = next((r for r in self.lane.gateway.statuses(head) if r.get("context") == REVIEW_CONTEXT), None)
         return row.get("description") if row else None
 
     def required_checks(self):
@@ -107,7 +109,7 @@ def acts(actions, pr=1810):
 
 
 def green(github, head, **override):
-    github.checks_by_head[head] = {"deepagents/review": "success", "ci-ok": "success", "DevSkim": "success", **override}
+    github.checks_by_head[head] = {REVIEW_CONTEXT: "success", "ci-ok": "success", "DevSkim": "success", **override}
 
 
 def seed_published_pass(lane, number, head, *, base="0" * 40, ended=None, github=None):
@@ -962,7 +964,7 @@ def test_behind_head_is_caught_up_before_review(lane):
 # ---- 合入 ----
 
 def test_no_merge_unless_ci_ok_is_required(lane):
-    github = FakeGitHub(lane, required=("deepagents/review",))
+    github = FakeGitHub(lane, required=(REVIEW_CONTEXT,))
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     green(github, lane.gateway.pr["head"]["sha"])
     actions = sweep.tick()
@@ -1090,7 +1092,7 @@ def test_main_loop_survives_tick_errors(monkeypatch, capsys):
 def test_behind_pr_with_failed_or_inflight_review_is_not_caught_up(lane):
     github = FakeGitHub(lane)
     github.states[1810] = {"mergeable_state": "behind"}
-    github.checks_by_head[lane.gateway.pr["head"]["sha"]] = {"deepagents/review": "failure"}
+    github.checks_by_head[lane.gateway.pr["head"]["sha"]] = {REVIEW_CONTEXT: "failure"}
     sweep, _, _ = make(lane, github=github, auto_merge=True)
     assert "behind-waiting" in acts(sweep.tick()) and github.calls == []
 
@@ -1148,7 +1150,7 @@ def _stale_mid_flight(lane, github, **kwargs):
     assert "launch" in acts(sweep.tick())
     lane.gateway.after_write = None
     assert lane.gateway.sent == ["pending"] and lane.status(1810)[-1]["outcome"]["verdict"] == "STALE"
-    github.checks_by_head[head] = {"deepagents/review": "pending", "ci-ok": "success", "DevSkim": "success"}
+    github.checks_by_head[head] = {REVIEW_CONTEXT: "pending", "ci-ok": "success", "DevSkim": "success"}
     github.states[1810] = {"mergeable_state": "behind"}
     return sweep, host, head
 
@@ -1171,14 +1173,14 @@ def test_live_local_reviewer_still_blocks_catch_up(lane):
     assert result["reviewing"] is True and github.calls == []
 
 
-BOUND = [{"context": "deepagents/review", "app_id": 5486877}, {"context": "ci-ok", "app_id": 15368}]
+BOUND = [{"context": REVIEW_CONTEXT, "app_id": 5486877}, {"context": "ci-ok", "app_id": 15368}]
 
 
 @pytest.mark.parametrize(("rules", "trusted"), [
-    ({"strict": True, "checks": BOUND}, {"deepagents/review": 5486877, "ci-ok": 15368}),
+    ({"strict": True, "checks": BOUND}, {REVIEW_CONTEXT: 5486877, "ci-ok": 15368}),
     ({"strict": False, "checks": BOUND}, {}),
     ({"strict": True, "checks": [BOUND[0], {"context": "ci-ok", "app_id": None}, {"context": "x", "app_id": -1}]},
-     {"deepagents/review": 5486877}),
+     {REVIEW_CONTEXT: 5486877}),
 ])
 @pytest.mark.parametrize("enforce_admins", [True, False])
 def test_required_checks_count_only_strict_enforced_and_app_bound(monkeypatch, rules, trusted, enforce_admins):
@@ -1300,7 +1302,7 @@ def test_stuck_pr_does_not_hold_the_queue_head(lane, stuck):
     github.states[1811] = {"mergeable_state": "behind"}
     github.states[1810] = {"mergeable_state": {"review-failure": "behind", "dirty": "dirty"}.get(stuck, "blocked")}
     if stuck == "review-failure":
-        github.checks_by_head[head] = {"deepagents/review": "failure"}
+        github.checks_by_head[head] = {REVIEW_CONTEXT: "failure"}
     elif stuck == "ci-failure":
         github.checks_by_head[head] = {"ci-ok": "failure"}
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
@@ -1315,8 +1317,8 @@ def test_never_merges_without_both_required_checks_green_on_exact_head(lane):
     github = FakeGitHub(lane)
     head = lane.gateway.pr["head"]["sha"]
     sweep, _, _ = make(lane, github=github, auto_merge=True)
-    for missing in ({"ci-ok": "pending"}, {"ci-ok": None}, {"deepagents/review": "pending"},
-                    {"deepagents/review": None}):
+    for missing in ({"ci-ok": "pending"}, {"ci-ok": None}, {REVIEW_CONTEXT: "pending"},
+                    {REVIEW_CONTEXT: None}):
         green(github, head, **missing)
         github.checks_by_head[head] = {k: v for k, v in github.checks_by_head[head].items() if v is not None}
         assert "merged" not in acts(sweep.tick())
@@ -2091,25 +2093,25 @@ def _run(name, conclusion, app_id, run_id=1):
             "id": run_id, "started_at": f"2026-11-09T00:00:0{run_id}Z"}
 
 
-BINDINGS = {"deepagents/review": 5486877, "ci-ok": 15368, "DevSkim": 15368}
+BINDINGS = {REVIEW_CONTEXT: 5486877, "ci-ok": 15368, "DevSkim": 15368}
 
 
 def test_spoofed_same_name_checks_from_other_apps_do_not_count(monkeypatch):
-    """opus 中：同仓 PR 可加一个叫 deepagents/review 或 DevSkim 的 job、或用别的身份发同名 status。
+    """opus 中：同仓 PR 可加一个叫 REVIEW_CONTEXT 或 DevSkim 的 job、或用别的身份发同名 status。
     只认分支保护（DevSkim 为 GATED_APP_IDS）绑定的来源 App，同名伪造的 success 不算。"""
     cli = module.GhCli("Newchanlun/NewChanlun")
-    statuses = [_status("deepagents/review", "success", "someone-else[bot]"),   # 最新一条是伪造
-                _status("deepagents/review", "failure", "newchanlun-deepagents-1742[bot]")]
-    runs = [_run("deepagents/review", "success", 15368, 1),   # Actions 里的同名 job
+    statuses = [_status(REVIEW_CONTEXT, "success", "someone-else[bot]"),   # 最新一条是伪造
+                _status(REVIEW_CONTEXT, "failure", "newchanlun-deepagents-1742[bot]")]
+    runs = [_run(REVIEW_CONTEXT, "success", 15368, 1),   # Actions 里的同名 job
             _run("DevSkim", "success", 99999, 2),             # 别的 App 跑的 DevSkim
             _run("ci-ok", "success", 15368, 3)]
     monkeypatch.setattr(cli, "_gh", _gh_fake(statuses, runs))
-    assert cli.checks("a" * 40, BINDINGS) == {"deepagents/review": "failure", "ci-ok": "success"}
+    assert cli.checks("a" * 40, BINDINGS) == {REVIEW_CONTEXT: "failure", "ci-ok": "success"}
 
 
 def test_genuine_checks_from_bound_apps_count(monkeypatch):
     cli = module.GhCli("Newchanlun/NewChanlun")
-    statuses = [_status("deepagents/review", "success", "newchanlun-deepagents-1742[bot]")]
+    statuses = [_status(REVIEW_CONTEXT, "success", "newchanlun-deepagents-1742[bot]")]
     runs = [_run("DevSkim", "success", 15368, 1), _run("ci-ok", "success", 15368, 2)]
     monkeypatch.setattr(cli, "_gh", _gh_fake(statuses, runs))
     assert cli.checks("a" * 40, BINDINGS) == {name: "success" for name in BINDINGS}
@@ -2119,16 +2121,19 @@ def test_genuine_checks_from_bound_apps_count(monkeypatch):
 def test_status_from_unknown_or_mismatched_app_slug_fails_closed(monkeypatch, apps):
     """status 只露 bot 账号：bot 由 APP_SLUGS 推出并经 GET /apps/{slug} 核对 id；对不上或不在表里都不算。"""
     cli = module.GhCli("Newchanlun/NewChanlun")
-    statuses = [_status("deepagents/review", "success", "newchanlun-deepagents-1742[bot]")]
+    statuses = [_status(REVIEW_CONTEXT, "success", "newchanlun-deepagents-1742[bot]")]
     monkeypatch.setattr(cli, "_gh", _gh_fake(statuses, [], apps))
-    bindings = BINDINGS if apps else {**BINDINGS, "deepagents/review": 424242}
-    assert "deepagents/review" not in cli.checks("a" * 40, bindings)
+    bindings = BINDINGS if apps else {**BINDINGS, REVIEW_CONTEXT: 424242}
+    assert REVIEW_CONTEXT not in cli.checks("a" * 40, bindings)
 
 
-@pytest.mark.parametrize("missing", ["enforce_admins", "strict", "binding"])
+@pytest.mark.parametrize("missing", ["enforce_admins", "strict", "binding", "legacy-context"])
 def test_protection_mismatch_never_merges(lane, missing):
-    """分支保护任一不符（enforce_admins 关、strict 关、必需检查没绑定 app）：失败关闭，不合入、不追平。"""
-    github = FakeGitHub(lane, required=() if missing != "binding" else ("deepagents/review",))
+    """分支保护任一不符（enforce_admins 关、strict 关、必需检查没绑定 app、或仍只要求旧检查名）：失败关闭，不合入、不追平。"""
+    required = (() if missing in ("enforce_admins", "strict")
+                else (REVIEW_CONTEXT,) if missing == "binding"
+                else ("deepagents/review", "ci-ok"))
+    github = FakeGitHub(lane, required=required)
     green(github, lane.gateway.pr["head"]["sha"])
     if missing != "binding":
         github.checks = lambda head, bindings: dict(github.checks_by_head.get(head, {}))
@@ -2164,13 +2169,17 @@ def test_reviewer_app_binding_merges_when_green(lane):
 
 
 def test_executor_app_status_alone_does_not_satisfy_reviewer_binding(monkeypatch):
-    """绑定审查 App 5664795 时，执行器 App 发的 deepagents/review=success 不算（合入看的检查只认绑定来源）。"""
+    """绑定审查 App 5664795 时，执行器 App 发的或旧上下文 deepagents/review=success 都不算。"""
     cli = module.GhCli("Newchanlun/NewChanlun")
-    statuses = [_status("deepagents/review", "success", "newchanlun-deepagents-1742[bot]")]
+    statuses = [
+        _status(REVIEW_CONTEXT, "success", "newchanlun-deepagents-1742[bot]"),
+        _status("deepagents/review", "success", "newchanlun-review-gate[bot]"),
+    ]
     runs = [_run("DevSkim", "success", 15368, 1), _run("ci-ok", "success", 15368, 2)]
     apps = {"newchanlun-deepagents-1742": 5486877, "newchanlun-review-gate": 5664795, "github-actions": 15368}
     monkeypatch.setattr(cli, "_gh", _gh_fake(statuses, runs, apps))
-    assert cli.checks("a" * 40, {**BINDINGS, "deepagents/review": 5664795}) == {"ci-ok": "success", "DevSkim": "success"}
+    assert cli.checks("a" * 40, {**BINDINGS, REVIEW_CONTEXT: 5664795}) == {"ci-ok": "success", "DevSkim": "success"}
+    assert cli.review_description("a" * 40) is None
 
 
 def test_configured_review_app_reads_identity_file(tmp_path):

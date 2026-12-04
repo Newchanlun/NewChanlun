@@ -81,6 +81,9 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .external_review import (
+    CONTEXT as REVIEW_CONTEXT,
+)
+from .external_review import (
     DEFAULT_IDENTITY,
     IDENTITY_CONFIG,
     POLICY,
@@ -98,7 +101,7 @@ from .workunit import REPO
 Rows = list[tuple[int, int, str, str]]
 Spawn = Callable[[int, int, str, Path], int]
 Sync = Callable[[int, str, str], None]
-GATE = frozenset({"deepagents/review", "ci-ok"})
+GATE = frozenset({REVIEW_CONTEXT, "ci-ok"})
 LAUNCH_BACKOFF_SECONDS = 600
 # 限流退避：最近 RATE_LIMIT_RUNS 个已完结的审查 run 都有 reviewer 以 failure_code=rate_limited 失败时，自最后一个完结起
 # RATE_LIMIT_BACKOFF_SECONDS 内不派新审查（不派 launch、不续跑 resume-review）；发布续跑、合入、撤 auto-merge 照常。
@@ -107,7 +110,7 @@ RATE_LIMIT_BACKOFF_SECONDS = 1800
 MIN_LOOP_SECONDS = 180
 # 派发先后：head 提交早于这么久的 PR 排在最后（只在没有更新的 PR 等着时才轮到）。
 STALE_PUSH = timedelta(hours=48)
-MERGE_CHECKS = ("deepagents/review", "ci-ok", "DevSkim")
+MERGE_CHECKS = (REVIEW_CONTEXT, "ci-ok", "DevSkim")
 FILES_CAP = 3000
 FETCH_TIMEOUT_SECONDS = 120
 # 不在分支保护里、但合入前也要看的检查：只认这里登记的来源 App（DevSkim 由 GitHub Actions 跑）。
@@ -252,7 +255,7 @@ class GhCli:
             if name in bindings and name not in result and \
                     (item.get("creator") or {}).get("login") == self._bot(bindings[name]):
                 result[name] = {"success": "success", "pending": "pending"}.get(item["state"], "failure")
-                if name == "deepagents/review":
+                if name == REVIEW_CONTEXT:
                     self._review_descriptions[head] = str(item.get("description") or "")
         runs = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/check-runs?per_page=100",
                                 "--jq", ".check_runs[] | @json")
@@ -261,7 +264,7 @@ class GhCli:
                 continue
             result[run["name"]] = ("pending" if run["status"] != "completed" else
                                    "success" if run["conclusion"] in ("success", "skipped", "neutral") else "failure")
-            if run["name"] == "deepagents/review":
+            if run["name"] == REVIEW_CONTEXT:
                 self._review_descriptions[head] = ""
         return result
 
@@ -572,7 +575,7 @@ class Sweep:
         return actions
 
     def _review_binding_unsafe(self, bound: int) -> str | None:
-        """必需检查 deepagents/review 须绑定审查专用 App（IDENTITY_CONFIG 配的那个），且它不是执行器 App。
+        """必需检查 REVIEW_CONTEXT 须绑定审查专用 App（IDENTITY_CONFIG 配的那个），且它不是执行器 App。
         绑定执行器 App 时，执行器交付时自写的 success 就能满足必需检查：draft 一标 ready，sweep 可能在同一轮
         刚派出正式审查、还没发 pending 时就合入。"""
         try:
@@ -580,9 +583,9 @@ class Sweep:
         except Exception:  # 读不了审查身份：不知道绑定对不对，按不安全处理
             reviewer = None
         if bound == EXECUTOR_APP_ID:
-            return f"必需检查 deepagents/review 绑定执行器 App {bound}：执行器交付时自写的 success 会被当成正式审查，不合入"
+            return f"必需检查 {REVIEW_CONTEXT} 绑定执行器 App {bound}：执行器交付时自写的 success 会被当成正式审查，不合入"
         if reviewer is None or bound != reviewer:
-            return (f"必需检查 deepagents/review 绑定 App {bound}，与审查身份文件配的审查 App {reviewer} 不符"
+            return (f"必需检查 {REVIEW_CONTEXT} 绑定 App {bound}，与审查身份文件配的审查 App {reviewer} 不符"
                     "（或身份文件缺失、读不了），不合入")
         return None
 
@@ -681,7 +684,7 @@ class Sweep:
             raise
         except Exception as error:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
-        review = checks.get("deepagents/review")
+        review = checks.get(REVIEW_CONTEXT)
         behind = state["mergeable_state"] == "behind"
         review_state, run_id, repo_id = self._latest_review_info(number, head, review)
         review_ready = review_state == "ready"
@@ -689,7 +692,7 @@ class Sweep:
             # 本 head 本地审查已发布终态（decide 返回 done，不会再自动派审），但远端状态或描述与本地记录不一致：
             # 标为待对账并释放队首，若挂着 GitHub 原生 auto-merge 必须撤销，避免旧 success 绕过当前审查合同。
             return {"action": "needs-reconcile",
-                    "reason": "本地审查已终态，但远端 deepagents/review 状态或描述与本地当前合同发布记录不一致",
+                    "reason": f"本地审查已终态，但远端 {REVIEW_CONTEXT} 状态或描述与本地当前合同发布记录不一致",
                     "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                     "mergeable_state": state["mergeable_state"],
                     "queue_head": False, "review_ready": False}, False, ("disable" if armed else None)
@@ -801,7 +804,7 @@ class Sweep:
             actions.append({"action": "auto-merge-unsafe",
                             "reason": f"main 须 strict、enforce_admins 且必需检查含绑定来源 app 的 {sorted(GATE)}，不合入"})
         elif gate_ok:
-            unsafe = self._review_binding_unsafe(required["deepagents/review"])
+            unsafe = self._review_binding_unsafe(required[REVIEW_CONTEXT])
             if unsafe:  # 执行器自写的 success 会满足必需检查，正式审查可能还没跑完就合入：本轮不合入
                 gate_ok = False
                 actions.append({"action": "auto-merge-unsafe", "reason": unsafe})

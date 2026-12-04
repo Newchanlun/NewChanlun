@@ -2234,21 +2234,24 @@ def test_prompt_asks_for_standalone_diff_that_patch_read_accepts():
 
 LEGACY_MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
 LEGACY_POLICY = "external-pr-v1-kimi"
+LEGACY_CONTEXT = "deepagents/review"
 
 
-def _contract(policy, models, base_instructions=None):
+def _contract(policy, models, base_instructions=None, context=None):
     instructions = module.CUSTOM_BASE_INSTRUCTIONS if base_instructions is None else base_instructions
+    ctx = module.CONTEXT if context is None else context
     return "sha256:" + hashlib.sha256(
-        json.dumps([policy, models, module.PROMPT, instructions], sort_keys=True).encode()
+        json.dumps([policy, ctx, models, module.PROMPT, instructions], sort_keys=True).encode()
     ).hexdigest()
 
 
-def _use_contract(monkeypatch, models, policy, base_instructions=None):
+def _use_contract(monkeypatch, models, policy, base_instructions=None, context=LEGACY_CONTEXT):
     monkeypatch.setattr(module, "MODELS", models)
     monkeypatch.setattr(module, "POLICY", policy)
+    monkeypatch.setattr(module, "CONTEXT", context)
     if base_instructions is not None:
         monkeypatch.setattr(module, "CUSTOM_BASE_INSTRUCTIONS", base_instructions)
-    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models, base_instructions))
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models, base_instructions, context))
 
 
 def test_formal_review_roster_spans_two_families_under_its_own_contract():
@@ -2256,9 +2259,11 @@ def test_formal_review_roster_spans_two_families_under_its_own_contract():
     assert len(set(MODELS)) == len(MODELS) == 3
     assert {model.split("-")[0] for model in MODELS} == {"gpt", "gemini"}
     assert module.POLICY == "external-pr-v3-gpt62-neon" != LEGACY_POLICY
+    assert module.CONTEXT == "deepagents/review/v3" != LEGACY_CONTEXT
     assert set(module.CUSTOM_BASE_INSTRUCTIONS) == {"gemini-4-neon-xhigh"}
-    assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS)
+    assert module.REVIEW_CONTRACT == _contract(module.POLICY, MODELS) != _contract(LEGACY_POLICY, LEGACY_MODELS, context=LEGACY_CONTEXT)
     assert module.REVIEW_CONTRACT != _contract(module.POLICY, MODELS, {"gemini-4-neon-xhigh": "changed\n"})
+    assert module.REVIEW_CONTRACT != _contract(module.POLICY, MODELS, context=LEGACY_CONTEXT)
 
 
 def test_custom_base_instructions_bound_in_launch_contract_and_migrate_stale(lane, env, monkeypatch):
@@ -2548,51 +2553,3 @@ def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
     with pytest.raises(IdentityError, match="模型、提示词或基础指令不同"):
         lane.migrate_stale(1810, 1)
     assert "publication" not in json.loads(outcome_path.read_text())
-
-
-def test_invalidate_legacy_sets_pending_confirms_readback_blocks_legacy_and_allows_new_attempt(lane, monkeypatch):
-    """合同升级切流：invalidate-legacy 将旧合同残留的远端 success 置回 pending 并读回确认，
-    阻止旧 run 回写 success，同时允许新合同 attempt 正常接管并发布 PASS，且不覆盖已有当前合同 PASS。"""
-    head = lane.gateway.pr["head"]["sha"]
-    with monkeypatch.context() as legacy:
-        _use_contract(legacy, LEGACY_MODELS, LEGACY_POLICY)
-        a1 = lane.review_pr(1810, 1)
-    assert a1["verdict"] == "PASS" and a1["publication"]["state"] == "success"
-
-    # 部署准入不通过时拒绝失效旧状态。
-    (lane.source / ".git" / "fake-admission").write_text("fail")
-    with pytest.raises(IdentityError, match="部署准入"):
-        lane.invalidate_legacy(1810)
-    (lane.source / ".git" / "fake-admission").unlink()
-
-    inv = lane.invalidate_legacy(1810)
-    assert inv["action"] == "invalidated" and inv["state"] == "pending"
-    assert module.latest_status(lane.gateway, head)["state"] == "pending"
-    # 幂等：再次调用返回 noop-not-success。
-    assert lane.invalidate_legacy(1810)["action"] == "noop-not-success"
-
-    # 旧合同 A1 不能把状态重新覆写回 success。
-    a1_target = ReviewTarget(**a1["target"])
-    a1_folder = lane.state_root / "runs" / a1_target.key
-    old_pub = module.StatusPublisher(lane.gateway, a1_target, a1_folder, lane.state_root / "status-locks",
-                                     controller=a1_target.controller_code_head)
-    with pytest.raises(module.Stale, match="更新的独审 run 接管"):
-        old_pub.publish("success")
-
-    # 新合同 attempt 2 登记时间严格晚于 invalidation stamp，能正常接管并发布三审 PASS。
-    a2 = lane.review_pr(1810, 2)
-    assert a2["verdict"] == "PASS" and a2["publication"]["state"] == "success"
-    owner = lane.head_status_owner(a2["target"]["repository_id"], head)
-    assert owner is not None and owner["run_id"] == a2["run_id"]
-    # 已有当前合同已发布 PASS 时原样跳过，不覆盖绿灯。
-    assert lane.invalidate_legacy(1810)["action"] == "noop-current-contract"
-    assert module.latest_status(lane.gateway, head)["state"] == "success"
-
-    # 读回未确认 pending 时必须失败关闭（EffectPending）。
-    with monkeypatch.context() as future:
-        future.setattr(module, "REVIEW_CONTRACT", "future-contract-v4")
-        lane.gateway.after_write = lambda: setattr(lane.gateway, "hide", True)
-        with pytest.raises(EffectPending, match="读回未确认"):
-            lane.invalidate_legacy(1810)
-        lane.gateway.after_write = None
-        lane.gateway.hide = False

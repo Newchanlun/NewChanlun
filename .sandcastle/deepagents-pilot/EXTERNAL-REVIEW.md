@@ -18,7 +18,7 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
 
 审阅冻结 base、head 和 merge-base，范围为 `merge_base..head` 的完整修改，不只审最后一次提交。对象必须已在当前 controller 的本地对象库；缺失时返回 `needs_source_sync`，由原 owner 按其既有同步授权补齐。入口和 reviewer 都不 fetch。
 
-正式 reviewer 固定请求 `external_review.MODELS` 中的三个模型（`gpt-6.2-sol`、`gpt-6.2-astra`、`gemini-4-neon-xhigh`，`POLICY = "external-pr-v3-gpt62-neon"`，跨 OpenAI 与 Google 两个家族），各自独立 checkout、进程和新 session，全部 PASS 才发 `success`，不要求作者自报模型。模型字段记录 launcher 所选路由；实际上游模型身份仍须由独立路由证据确认。
+正式 reviewer 固定请求 `external_review.MODELS` 中的三个模型（`gpt-6.2-sol`、`gpt-6.2-astra`、`gemini-4-neon-xhigh`，`POLICY = "external-pr-v3-gpt62-neon"`，`CONTEXT = "deepagents/review/v3"`，跨 OpenAI 与 Google 两个家族），各自独立 checkout、进程和新 session，全部 PASS 才发 `success`，不要求作者自报模型。模型字段记录 launcher 所选路由；实际上游模型身份仍须由独立路由证据确认。
 
 `gemini-4-neon-xhigh` 在 Antigravity 后端上收到 Codex 默认约 17 KB 的 base instructions 时会返回 `429 RESOURCE_EXHAUSTED`。本仓将其限定在正式独审入口（`EXTERNAL_REVIEW_ONLY_MODELS`，不向通用 `codex-child` 开放）：控制器将其精简只读审阅指令写入 `REVIEW_CONTRACT` 与 `launch.json`，`external-review-worker.mts` 严格校验后写入 `/tmp/external-review-instructions.md`、附加 `-c 'model_instructions_file="/tmp/external-review-instructions.md"'` 并在回执记录 `base_instructions_sha256` 供控制器复核，照常带 `--output-schema` 与只读工具调用。
 
@@ -104,20 +104,13 @@ HOST 切换步骤：
 
 回退：删掉 `IDENTITY_CONFIG` 文件，审查入口的 `--private-key` 换回执行器私钥，并把必需检查来源改回 `5486877`。
 
-### 合同切换：失效旧合同 `success`（`invalidate-legacy`）
+### 合同切换：版本化必需检查 `deepagents/review/v3`
 
-当审查策略升级（例如切至 `external-pr-v3-gpt62-neon`）而必需检查名仍保持 `deepagents/review` 时，已有旧合同 `success` 且 head 未变的开放 PR 在新审尚未发出 `pending` 之前（例如并发已满或限流退避），GitHub 分支保护仍会认旧 `success`。切换上线须按以下顺序执行：
+`external-pr-v3-gpt62-neon` 将正式审查状态名升级为 `CONTEXT = "deepagents/review/v3"`，使历史上旧双审在任意 SHA（含开放 PR、已关闭后重开 PR 或手工合入）留下的 `deepagents/review=success` 在 GitHub 分支保护层面天然无法满足新合同。上线顺序与上节切换审查专用 App 相同：
 
-1. 暂停自动合入与人工合入（`review_sweep` 不带 `--auto-merge` 或暂不放行合入），将 HOST 切至通过部署准入的新 controller；
-2. 对所有开放且当前 head 挂着旧合同 `deepagents/review=success` 的 PR 逐个运行：
-
-   ```sh
-   "$VENV/bin/python" -m pilot1742.external_review invalidate-legacy \
-     --pr <PR号> --private-key <审查App私钥绝对路径>
-   ```
-
-   该命令持有 PR 锁与 `(repo, head)` 状态锁，核对当前 head 尚未取得当前合同已发布 PASS（也不覆盖同 head 其他 PR 已取得的当前合同 PASS），把远端状态置回 `pending`、接管持久化 head 归属（阻止旧合同 run 回写 `success`），并读回 GitHub 最新状态确认 `state == "pending"`（读回未确认时以退出码 2 失败关闭）；
-3. 全部受影响开放 PR 确认回读为 `pending` 后，再恢复自动合入与手动合入。
+1. 将 HOST 切至通过部署准入的新 controller（发布 `deepagents/review/v3`）；在分支保护切换完成前，`review_sweep --auto-merge` 会因 `main` 必需检查尚不含 `deepagents/review/v3` 而自动报 `auto-merge-unsafe`、暂停自动合入，操作员亦不得按旧 `deepagents/review` 手动合入；
+2. 选一张非执行器拥有的 PR 跑完至少一次真实三模型审查，读回确认 `deepagents/review/v3` 由 `newchanlun-review-gate[bot]`（App `5664795`）发出；
+3. 将 `main` 分支保护的必需检查由 `deepagents/review` 切换为 `deepagents/review/v3`（继续绑定 App `5664795`，保留 `strict: true`、`enforce_admins: true` 与 `ci-ok`），之后恢复合入。
 
 ## 看结果与恢复
 
