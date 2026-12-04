@@ -760,17 +760,45 @@ fn native_n1_s2_audit_keeps_original_missing_budget_adapter_rejection() {
     assert!(matches!(session.close(&mut errors), Teardown::Destroyed(_)));
 }
 
+const NATIVE_S3_TEMPLATE_ENV: &str = "NEWCHAN_N1_S3_TEMPLATE_DB";
+
+fn native_s3_template_bytes() -> &'static [u8] {
+    static BYTES: OnceLock<Vec<u8>> = OnceLock::new();
+    BYTES.get_or_init(|| {
+        let files = crate::tests::TestFiles::new();
+        let mut producer = crate::v3::prepared::tests::Fixture::new();
+        let (envelope, token) = producer.accept_begin(1, ("a", 0, 6, 12, 3, 7), 1);
+        producer.publish(&envelope, &token).unwrap();
+        // 用真实 S3 写者生成一代，再以 SQLite 快照复制到待准入源；不是手填计费节点。
+        let db = files.db();
+        producer
+            .conn
+            .execute("VACUUM INTO ?1", [db.to_str().unwrap()])
+            .unwrap();
+        std::fs::read(&db).unwrap()
+    })
+}
+
+fn native_s3_template_file() -> &'static Path {
+    static FILE: OnceLock<(crate::tests::TestFiles, PathBuf)> = OnceLock::new();
+    &FILE
+        .get_or_init(|| {
+            let files = crate::tests::TestFiles::new();
+            let path = files.db();
+            std::fs::write(&path, native_s3_template_bytes()).unwrap();
+            (files, path)
+        })
+        .1
+}
+
 fn native_s3_fixture() -> crate::tests::TestFiles {
     let files = crate::tests::TestFiles::new();
-    let mut producer = crate::v3::prepared::tests::Fixture::new();
-    let (envelope, token) = producer.accept_begin(1, ("a", 0, 6, 12, 3, 7), 1);
-    producer.publish(&envelope, &token).unwrap();
-    // 用真实 S3 写者生成一代，再以 SQLite 快照复制到待准入源；不是手填计费节点。
     let db = files.db();
-    producer
-        .conn
-        .execute("VACUUM INTO ?1", [db.to_str().unwrap()])
-        .unwrap();
+    if let Ok(template) = std::env::var(NATIVE_S3_TEMPLATE_ENV) {
+        std::fs::copy(template, &db).unwrap();
+    } else {
+        std::fs::write(&db, native_s3_template_bytes()).unwrap();
+    }
     files
 }
 
@@ -1458,11 +1486,21 @@ fn native_child(name: &str) -> bool {
     if std::env::var("NEWCHAN_32D_CHILD").ok().as_deref() == Some(name) {
         return true;
     }
-    let output = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([name, "--nocapture"])
-        .env("NEWCHAN_32D_CHILD", name)
-        .output()
-        .unwrap();
+    let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+    cmd.args([
+        "--exact",
+        &format!("v3::admission_anchor::native_n1::tests::{name}"),
+        "--nocapture",
+    ])
+    .env("NEWCHAN_32D_CHILD", name);
+    if matches!(
+        name,
+        "native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job"
+            | "native_n1_vfs32f_failed_first_seal_cleanup_keep_priority_on_real_connection"
+    ) {
+        cmd.env(NATIVE_S3_TEMPLATE_ENV, native_s3_template_file());
+    }
+    let output = cmd.output().unwrap();
     assert!(
         output.status.success(),
         "{}\n{}",

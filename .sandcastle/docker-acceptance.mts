@@ -26,8 +26,10 @@ export const MAX_CHECKPOINTS = 16;
 
 export const CONTRACT_ID = "1742-docker-plan-b-v4-frozen-deployment-v1";
 export const BINDING_RULES = ["receipt-purpose-v1", "frozen-row13-fresh-branch-v1", "merge-plan-sealed-v1", "merge-run-admission-then-conflict-v1", "row-recovery-checkpoint-v1"] as const;
+let cachedContractDigest: string | undefined;
 /** 合同摘要：改任一项（受保护路径、内层沙箱模式、AppArmor 策略、cap 上界、探针脚本、无 security 选项、容器 env 白名单、绑定规则版本）即新合同，旧 receipt 作废。 */
 export function contractDigest(): string {
+  if (cachedContractDigest !== undefined) return cachedContractDigest;
   const canonical = JSON.stringify({
     id: CONTRACT_ID, protectedSubpaths: PROTECTED_SUBPATHS, innerSandbox: DOCKER_INNER_SANDBOX,
     // 缺省 enforce 不进摘要，已有 receipt 不受影响；放宽为 absent-accepted 即新合同，必须重新验收。
@@ -35,7 +37,8 @@ export function contractDigest(): string {
     capMask: DEFAULT_CAP_MASK.toString(16), securityOpts: [], containerEnvAllow: CONTAINER_ENV_ALLOW, imageIdBound: true, probe: PROBE_SCRIPT,
     receiptSchema: 3, bindingRules: BINDING_RULES,
   });
-  return createHash("sha256").update(canonical).digest("hex");
+  cachedContractDigest = createHash("sha256").update(canonical).digest("hex");
+  return cachedContractDigest;
 }
 
 /** 镜像 Id（`sha256:<64 hex>`）：receipt 绑定 Id 而非仅 tag，tag 被重指或镜像被重建即漂移。 */
@@ -112,11 +115,120 @@ export function parseMergeBinding(binding: string): MergeCheckpoint {
 }
 const bindingHash = (binding: string) => createHash("sha256").update(binding).digest("hex").slice(0, 16);
 
+const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+interface RepoMeta { top: string; commonDir: string; gitChecks: Array<[string, string | null]> }
+interface WorktreeCacheEntry { fingerprint: string; roots: string[] }
+const repoMetaCache = new Map<string, RepoMeta>();
+const worktreeListCache = new Map<string, WorktreeCacheEntry>();
+
+function statKey(path: string): string | null {
+  try {
+    const st = lstatSync(path);
+    return `${st.dev}:${st.ino}:${st.mode}:${st.size}:${st.mtimeMs}:${st.ctimeMs}`;
+  } catch {
+    return null;
+  }
+}
+
+function collectGitChecks(dir: string, top: string): Array<[string, string | null]> {
+  const checks: Array<[string, string | null]> = [];
+  let cur: string;
+  try { cur = realpathSync(dir); } catch { cur = dir; }
+  for (let i = 0; i < 64; i++) {
+    const p = join(cur, ".git");
+    checks.push([p, statKey(p)]);
+    if (cur === top) break;
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  const topGit = join(top, ".git");
+  if (!checks.some(([p]) => p === topGit)) checks.push([topGit, statKey(topGit)]);
+  return checks;
+}
+
+function resolveRepoMeta(dir: string): RepoMeta | null {
+  const cached = repoMetaCache.get(dir);
+  if (cached) {
+    if (cached.gitChecks.every(([p, key]) => statKey(p) === key)) return cached;
+    repoMetaCache.delete(dir);
+  }
+  try {
+    const out = execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel", "--git-common-dir"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+    const nl = out.indexOf("\n");
+    if (nl < 0) return null;
+    const top = realpathSync(out.slice(0, nl).trim());
+    const commonRaw = out.slice(nl + 1).trim();
+    const commonDir = realpathSync(commonRaw.startsWith("/") ? commonRaw : join(dir, commonRaw));
+    const gitChecks = collectGitChecks(dir, top);
+    const meta: RepoMeta = { top, commonDir, gitChecks };
+    if (gitChecks.some(([p, k]) => p === join(top, ".git") && k !== null)) {
+      if (repoMetaCache.size >= 64) repoMetaCache.clear();
+      repoMetaCache.set(dir, meta);
+    }
+    return meta;
+  } catch {
+    return null;
+  }
+}
+
+function worktreeFingerprint(commonDir: string): string {
+  const cfg = statKey(join(commonDir, "config")) ?? "none";
+  const wtDir = join(commonDir, "worktrees");
+  const wtStat = statKey(wtDir);
+  if (wtStat === null) return `${cfg}|none`;
+  let entries: string[];
+  try { entries = readdirSync(wtDir).sort(); } catch { return `${cfg}|err:${randomUUID()}`; }
+  const parts = [cfg, wtStat];
+  for (const name of entries) parts.push(`${name}=${statKey(join(wtDir, name, "gitdir")) ?? "missing"}`);
+  return parts.join("|");
+}
+
+function cachedWorktreeRoots(cwd: string = process.cwd()): string[] {
+  const roots = new Set<string>();
+  const seenCommon = new Set<string>();
+  for (const dir of [MODULE_DIR, cwd]) {
+    const meta = resolveRepoMeta(dir);
+    if (!meta) continue;
+    roots.add(meta.top);
+    if (seenCommon.has(meta.commonDir)) continue;
+    seenCommon.add(meta.commonDir);
+    const fingerprint = worktreeFingerprint(meta.commonDir);
+    const cached = worktreeListCache.get(meta.commonDir);
+    if (cached && cached.fingerprint === fingerprint) {
+      for (const r of cached.roots) roots.add(r);
+      continue;
+    }
+    try {
+      const list = execFileSync("git", ["-C", meta.top, "worktree", "list", "--porcelain"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const parsed: string[] = [];
+      for (const line of list.split("\n")) {
+        if (line.startsWith("worktree ")) {
+          const wt = line.slice(9);
+          parsed.push(wt);
+          roots.add(wt);
+        }
+      }
+      if (worktreeListCache.size >= 64) worktreeListCache.clear();
+      worktreeListCache.set(meta.commonDir, { fingerprint, roots: parsed });
+    } catch { /* 非 git 目录：没有可比较的 worktree */ }
+  }
+  return [...roots];
+}
+
 /** 被执行的代码身份：本模块所在 checkout 的 HEAD，以及 .sandcastle 下未提交/未跟踪改动（有则不精确）。 */
-export function codeIdentity(dir: string = dirname(fileURLToPath(import.meta.url))): CodeIdentity {
+export function codeIdentity(dir: string = MODULE_DIR): CodeIdentity {
   const git = (args: string[]) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  const root = git(["rev-parse", "--show-toplevel"]);
-  return { head: git(["rev-parse", "HEAD"]), dirty: git(["status", "--porcelain", "--", join(root, ".sandcastle")]) };
+  const lines = git(["rev-parse", "--show-toplevel", "HEAD"]).split(/\r?\n/);
+  const root = lines[0]!.trim();
+  const head = lines[1]!.trim();
+  return { head, dirty: git(["status", "--porcelain", "--", join(root, ".sandcastle")]) };
 }
 
 // ── 目录与文件 ────────────────────────────────────────────────────────────────
@@ -125,7 +237,7 @@ export interface AdmissionContext { imageIdOf?: ImageIdOf; dir?: string; env?: N
 /** 生产路径只用宿主固定目录；dir 仅供单元测试与主控 CLI 的显式参数，且同样经过 controlledDir 校验。 */
 export function resolveDir(ctx: { dir?: string; roots?: readonly string[] } = {}, create = false): string {
   if (ctx.dir === undefined) assertHomeNotRedirected(); // 默认（生产）路径：HOME 被重定向即拒绝
-  return controlledDir(ctx.dir ?? acceptanceRoot(), { create, roots: ctx.roots });
+  return controlledDir(ctx.dir ?? acceptanceRoot(), { create, roots: ctx.roots ?? cachedWorktreeRoots() });
 }
 const receiptPath = (dir: string) => join(dir, "receipt.json");
 const acceptedPath = (dir: string) => join(dir, "accepted.json");
@@ -510,7 +622,9 @@ export function parseSelection(raw: { ticket?: string; head?: string; nonce?: st
   return { ticket, head: raw.head!, nonce: raw.nonce!, row: rowOf(raw.row) };
 }
 
-export function moduleRepo(dir: string = dirname(fileURLToPath(import.meta.url))): string {
+export function moduleRepo(dir: string = MODULE_DIR): string {
+  const meta = resolveRepoMeta(dir);
+  if (meta) return meta.top;
   return realpathSync(execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim());
 }
 const repoGit = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -575,7 +689,7 @@ export function loadFrozenRound(sel: DeploymentSelection, ctx: RoundContext = {}
   if (realpathSync(ctx.repo ?? moduleRepo()) !== round.purpose.repo) throw new Error("执行仓库不是本轮绑定仓库");
   if (imageIdOf(ctx, receipt.image) !== receipt.imageId) throw new Error("镜像 Id 漂移");
   if ((ctx.now ?? new Date()).getTime() >= Date.parse(receipt.expiresAt)) throw new Error("冻结验收 receipt 已过期");
-  controlledDir(round.roundDir, { roots: ctx.roots });
+  controlledDir(round.roundDir, { roots: ctx.roots ?? cachedWorktreeRoots() });
   return round;
 }
 
@@ -732,7 +846,7 @@ export async function issueFrozenReceipt(o: FrozenIssueOptions): Promise<Accepta
     };
     if (existsSync(receiptPath(dir))) throw new Error("当前已有未退役 receipt，须先 retire");
     mkdirSync(roundDirOf(dir, receipt.nonce), { recursive: true, mode: 0o700 });
-    controlledDir(join(dir, "rounds"), { roots: o.roots });
+    controlledDir(join(dir, "rounds"), { roots: o.roots ?? cachedWorktreeRoots() });
     publishOnce(receiptPath(dir), receipt);
     return receipt;
   }, { generation: o.generation, control: controlLockPath(dir), controlMode: "ex", root: o.drainRoot });
