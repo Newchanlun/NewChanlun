@@ -138,10 +138,13 @@ while IFS=$'\t' read -r idx cfg test_flag; do
   run_one "$idx" "$cfg" "$test_flag" &
   pids+=("$!")
 done < "$CN1394_WORK_DIR/jobs.tsv"
+failed=0
 for pid in "${pids[@]}"; do
-  wait "$pid" || true
+  wait "$pid" || failed=1
 done
-touch "$CN1394_WORK_DIR/captured_ok"
+if [ "$failed" -eq 0 ]; then
+  touch "$CN1394_WORK_DIR/captured_ok"
+fi
 exit 99
 WRAPPER_EOF
 chmod +x "$WRAPPER"
@@ -163,8 +166,14 @@ fi
 validate() {
   local idx="$1" cfg="$2" file="$3" start="$4" codes="${5:-E0308}" expected="${6:-}"
   local out rc
-  out=$(cat "$WORK_DIR/out_${idx}")
-  rc=$(cat "$WORK_DIR/rc_${idx}")
+  if [ ! -f "$WORK_DIR/out_${idx}" ] || [ ! -f "$WORK_DIR/rc_${idx}" ]; then
+    echo "FAIL ${cfg}: 缺少编译输出或退出码记录（idx=${idx}）"; return 1
+  fi
+  out=$(cat "$WORK_DIR/out_${idx}") || return 1
+  rc=$(cat "$WORK_DIR/rc_${idx}") || return 1
+  if ! [[ "$rc" =~ ^[0-9]+$ ]]; then
+    echo "FAIL ${cfg}: 退出码记录无效（rc='${rc}'）"; return 1
+  fi
   if [ "$rc" -eq 0 ]; then
     echo "FAIL ${cfg}: 负例编译通过，类型边界不再拒绝旧写法"; return 1
   fi

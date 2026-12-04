@@ -41,6 +41,7 @@ import hashlib
 import http.client
 import json
 import os
+import queue
 import re
 import ssl
 import subprocess
@@ -59,38 +60,47 @@ MAX_WORKERS = 6
 
 
 class _DaemonPool:
-    """仅使用 daemon 线程的有界并发池：总时限到期后 main() 退出时不会被仍在阻塞的请求线程拖住。"""
+    """固定数量的 daemon 工作线程池：限制最大线程数，且总时限到期后 main() 退出不会被阻塞请求拖住。"""
 
     def __init__(self, max_workers: int):
-        self._sem = threading.Semaphore(max(1, max_workers))
+        self._max_workers = max(1, max_workers)
+        self._queue: queue.SimpleQueue[tuple[Future, object, tuple] | None] = queue.SimpleQueue()
         self._cancelled = threading.Event()
+        self._workers = 0
+        self._lock = threading.Lock()
 
-    def submit(self, fn, *args) -> Future:
-        fut: Future = Future()
-
-        def worker() -> None:
-            acquired = False
+    def _run_worker(self) -> None:
+        while True:
+            item = self._queue.get()
+            if item is None:
+                return
+            fut, fn, args = item
             try:
                 if self._cancelled.is_set() or not fut.set_running_or_notify_cancel():
-                    return
-                self._sem.acquire()
-                acquired = True
-                if self._cancelled.is_set():
-                    fut.set_exception(TimeoutError("reuse lookup cancelled"))
-                    return
-                fut.set_result(fn(*args))
+                    continue
+                fut.set_result(fn(*args))  # type: ignore[operator]
             except BaseException as exc:  # noqa: BLE001
                 if not fut.done():
                     fut.set_exception(exc)
-            finally:
-                if acquired:
-                    self._sem.release()
 
-        threading.Thread(target=worker, daemon=True).start()
+    def submit(self, fn, *args) -> Future:
+        fut: Future = Future()
+        if self._cancelled.is_set():
+            fut.set_exception(TimeoutError("reuse lookup cancelled"))
+            return fut
+        self._queue.put((fut, fn, args))
+        with self._lock:
+            if self._workers < self._max_workers:
+                self._workers += 1
+                threading.Thread(target=self._run_worker, daemon=True).start()
         return fut
 
     def cancel(self) -> None:
         self._cancelled.set()
+        with self._lock:
+            n = self._workers
+        for _ in range(n):
+            self._queue.put(None)
 
 
 class _GitHubHTTPSClient:

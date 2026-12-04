@@ -230,6 +230,8 @@ jobs:
         run: |
           fp=$(printf '%s\n%s\n' "$(rustc -vV)" "$(python --version)" | sha256sum | cut -c1-16)
           echo "env_fp=$fp" >> "$GITHUB_OUTPUT"
+          # 绑定 rust/ 目录的 Git tree OID（含所有文件名、权限与内容），避免 include_str! 文件改名命中旧 wheel。
+          echo "rust_tree=$(git rev-parse HEAD:rust)" >> "$GITHUB_OUTPUT"
 
       - name: Cache newchan_rust wheel (main only)
         if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -237,7 +239,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/newchan-rust-wheel
-          key: newchan-rust-wheel-${{ runner.os }}-py313-${{ steps.newchan-rust-wheel-key.outputs.env_fp }}-pep517-release-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/pyproject.toml', 'rust/build.rs', 'rust/src/**') }}
+          key: newchan-rust-wheel-v2-${{ runner.os }}-py313-${{ steps.newchan-rust-wheel-key.outputs.env_fp }}-pep517-release-${{ steps.newchan-rust-wheel-key.outputs.rust_tree }}
 
       # #297：newchan_rust 是本仓 rust/ 的 PyO3 扩展（maturin PEP 517 release backend，
       #   rust/Cargo.toml crate-type = ["cdylib","rlib"]）。默认 feature 的依赖树只有
@@ -920,9 +922,6 @@ jobs:
       #   （入口、重启、S 唯一授权、epoch2 拒绝、首次初始化原子），文件 cfg 为 production_session，同在纯生产构建执行。
       - name: cargo test — production_session_entry / history_simulation_entry（纯生产构建）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        env:
-          CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "256"
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --features production_session --test production_session_entry --test history_simulation_entry --jobs "${CI_CARGO_JOBS:-1}" -- --test-threads 1
 
       # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
