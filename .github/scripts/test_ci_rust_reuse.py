@@ -199,6 +199,67 @@ class ReuseTest(unittest.TestCase):
         d = self.decide(boom)
         self.assertEqual((d["rust"], d["rust_key"]), ("true", self.key))
 
+    def test_concurrent_mode_preserves_newest_first_order(self):
+        """并发预查 green_job 时仍按 newest-first 返回最新命中的合法 run。"""
+        trees = dict(self.trees)
+        trees["H2"] = self.trees["H1"]
+        trees["H3"] = self.trees["H1"]
+        fake = Fake(
+            trees,
+            [run(19, "H3"), run(18, "H2"), run(17, "H1")],
+            {
+                19: [{"name": M.GREEN_JOB + "other", "conclusion": "success"}],
+                18: [{"name": M.GREEN_JOB + self.key, "conclusion": "success"}],
+                17: [{"name": M.GREEN_JOB + self.key, "conclusion": "success"}],
+            },
+            [pr()],
+        )
+        api = M.deadline_api(call=fake)
+        api._concurrent_ok = True
+        d = M.decide(api, R, "M", "br", 20, SKIP)
+        self.assertEqual(d, {"rust": "false", "rust_key": self.key, "reuse": "u/18"})
+
+    def test_concurrent_deadline_does_not_wait_for_hung_worker(self):
+        """并发工作线程卡死超过总时限时，decide 立即回退 rust=true，不阻塞在线程池退出。"""
+        import threading, time
+        release = threading.Event()
+        def slow_call(path):
+            if "git/trees/" in path:
+                return self.trees["M"]
+            release.wait(timeout=5.0)
+            return {}
+        api = M.deadline_api(seconds=0.15, call=slow_call)
+        api._concurrent_ok = True
+        t0 = time.monotonic()
+        try:
+            d = M.decide(api, R, "M", "br", 20, SKIP)
+            elapsed = time.monotonic() - t0
+        finally:
+            release.set()
+        self.assertEqual(d["rust"], "true")
+        self.assertLess(elapsed, 1.5)
+
+    def test_https_client_enforces_overall_deadline_on_retry_and_read(self):
+        """HTTPS 客户端在重试与分块读取间重新扣减剩余预算，超时即抛 TimeoutError。"""
+        now = [100.0]
+        client = M._GitHubHTTPSClient("tok")
+        class FakeResp:
+            status = 200
+            reason = "OK"
+            def getheader(self, _k): return ""
+            def read(self, _n=-1):
+                now[0] += 5.0
+                return b"x"
+        class FakeConn:
+            sock = None
+            timeout = 1.0
+            def request(self, *_a, **_kw): pass
+            def getresponse(self): return FakeResp()
+            def close(self): pass
+        client._local.conn = FakeConn()
+        with self.assertRaises(TimeoutError):
+            client.get_json("repos/o/r", end=103.0, clock=lambda: now[0])
+
 
 class WorkflowConsistencyTest(unittest.TestCase):
     """rust-green 必须依赖 ci-ok 认定的全部 Rust 作业（#2018 删 rust-test-backtest-bin 时 needs 悬空过）。"""

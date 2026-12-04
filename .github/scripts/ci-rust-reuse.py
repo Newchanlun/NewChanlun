@@ -34,12 +34,18 @@ push 去重只认 rust-green 作业 success 的 PR run，兜的是复用判定�
 用法：ci-rust-reuse.py <仓库> <检出 commit> <PR 分支> <本次 run id> <跳过集正则>
 标准输出逐行打印 key=value（rust、rust_key、reuse），调用方追加进 GITHUB_OUTPUT。指纹算不出时 rust_key 为空。
 """
+from concurrent.futures import ThreadPoolExecutor
 import datetime
+import gzip
 import hashlib
+import http.client
 import json
+import os
 import re
+import ssl
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 
@@ -48,11 +54,116 @@ BASE_CHANGE_EVENTS = {"base_ref_changed", "automatic_base_change_succeeded", "au
 DEADLINE_SECONDS = 120
 MAX_CANDIDATES = 20
 MAX_AGE = datetime.timedelta(days=7)  # stable 工具链不在指纹里：凭据只管 7 天
+API_HOST = "api.github.com"
+MAX_WORKERS = 6
+
+
+class _GitHubHTTPSClient:
+    """线程局部复用的 GitHub REST HTTPS 客户端（Keep-Alive + gzip），严格服从全局截止时刻。"""
+
+    def __init__(self, token: str):
+        self._headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "Accept-Encoding": "gzip",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "NewChanlun-ci-rust-reuse",
+            "Connection": "keep-alive",
+        }
+        self._ssl_ctx = ssl.create_default_context()
+        self._local = threading.local()
+        self._lock = threading.Lock()
+        self._conns: set[http.client.HTTPSConnection] = set()
+
+    def _conn(self, timeout: float) -> http.client.HTTPSConnection:
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = http.client.HTTPSConnection(API_HOST, timeout=timeout, context=self._ssl_ctx)
+            self._local.conn = conn
+            with self._lock:
+                self._conns.add(conn)
+        elif conn.sock is not None:
+            conn.sock.settimeout(timeout)
+        else:
+            conn.timeout = timeout
+        return conn
+
+    def _reset(self) -> None:
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            with self._lock:
+                self._conns.discard(conn)
+            try:
+                conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self._local.conn = None
+
+    def close_all(self) -> None:
+        with self._lock:
+            conns = list(self._conns)
+            self._conns.clear()
+        for conn in conns:
+            try:
+                conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def get_json(self, path: str, end: float, clock=time.monotonic):
+        req_path = path if path.startswith("/") else "/" + path
+        for attempt in range(2):
+            left = end - clock()
+            if left <= 0:
+                raise TimeoutError("reuse lookup deadline exceeded")
+            conn = self._conn(min(60.0, left))
+            try:
+                conn.request("GET", req_path, headers=self._headers)
+                left = end - clock()
+                if left <= 0:
+                    raise TimeoutError("reuse lookup deadline exceeded")
+                if conn.sock is not None:
+                    conn.sock.settimeout(min(60.0, left))
+                resp = conn.getresponse()
+                chunks = []
+                while True:
+                    left = end - clock()
+                    if left <= 0:
+                        raise TimeoutError("reuse lookup deadline exceeded")
+                    if conn.sock is not None:
+                        conn.sock.settimeout(min(60.0, left))
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                body = b"".join(chunks)
+                encoding = (resp.getheader("Content-Encoding") or "").lower()
+                status = resp.status
+                reason = resp.reason
+            except (http.client.RemoteDisconnected, http.client.BadStatusLine, BrokenPipeError, ConnectionResetError):
+                self._reset()
+                if attempt == 0 and (end - clock()) > 0:
+                    continue
+                raise
+            except Exception:
+                self._reset()
+                raise
+            if status != 200:
+                if status >= 500 and attempt == 0 and (end - clock()) > 0:
+                    self._reset()
+                    continue
+                raise RuntimeError(f"GitHub API HTTP {status} {reason} for {req_path}")
+            if encoding == "gzip":
+                body = gzip.decompress(body)
+            return json.loads(body)
+        raise RuntimeError(f"GitHub API retry exhausted for {req_path}")
 
 
 def deadline_api(seconds: float = DEADLINE_SECONDS, clock=time.monotonic, call=None):
-    """gh api 调用，整体超过 seconds 秒即抛错（调用方按全跑处理）。clock / call 供测试注入。"""
+    """GitHub API 调用，整体超过 seconds 秒即抛错（调用方按全跑处理）。clock / call 供测试注入。"""
     end = clock() + seconds
+    has_proxy = bool(os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"))
+    token = (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip() if (call is None and not has_proxy) else ""
+    http_client = _GitHubHTTPSClient(token) if (call is None and token) else None
 
     def api(path: str):
         left = end - clock()
@@ -60,23 +171,53 @@ def deadline_api(seconds: float = DEADLINE_SECONDS, clock=time.monotonic, call=N
             raise TimeoutError("reuse lookup deadline exceeded")
         if call is not None:
             return call(path)
+        if http_client is not None:
+            return http_client.get_json(path, end, clock=clock)
         out = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True,
                              timeout=min(60, left)).stdout
         return json.loads(out)
+
+    api._concurrent_ok = (call is None)
+    api._deadline_left = lambda: end - clock()
+    api._close_all = http_client.close_all if http_client is not None else (lambda: None)
     return api
+
+
+def _concurrent_ok(api) -> bool:
+    return bool(getattr(api, "_concurrent_ok", False))
+
+
+def _await(api, fut):
+    left_fn = getattr(api, "_deadline_left", None)
+    if left_fn is None:
+        return fut.result()
+    left = left_fn()
+    if left <= 0:
+        raise TimeoutError("reuse lookup deadline exceeded")
+    return fut.result(timeout=left)
+
+
+def _close_api(api) -> None:
+    close_fn = getattr(api, "_close_all", None)
+    if close_fn is not None:
+        close_fn()
 
 
 def tree_entries(api, repo: str, sha: str, skip: re.Pattern) -> list:
     listing = api(f"repos/{repo}/git/trees/{sha}?recursive=1")
     if listing.get("truncated"):
         raise RuntimeError("tree listing truncated")
-    return sorted([e["path"], e["mode"], e["type"], e["sha"]]
-                  for e in listing["tree"] if e["type"] != "tree" and not skip.fullmatch(e["path"]))
+    fullmatch = skip.fullmatch
+    entries = [[e["path"], e["mode"], e["type"], e["sha"]]
+               for e in listing["tree"] if e["type"] != "tree" and not fullmatch(e["path"])]
+    entries.sort()
+    return entries
 
 
 def digest(entries: list) -> str:
     # 每个条目单独 JSON 编码：路径里可以合法地含换行、制表符，拼接编码会有歧义（#2027 独审）。
-    return hashlib.sha256("\n".join(json.dumps(e, ensure_ascii=False) for e in entries).encode()).hexdigest()
+    dumps = json.dumps
+    return hashlib.sha256("\n".join(dumps(e, ensure_ascii=False) for e in entries).encode()).hexdigest()
 
 
 def github_part(entries: list) -> str:
@@ -93,8 +234,9 @@ def base_of(api, repo: str, sha: str) -> str:
 def pages(api, path: str, limit: int = 10) -> list:
     """逐页取完；超过 limit 页当作查不全，抛错（调用方按全跑处理）。"""
     out = []
+    sep = "&" if "?" in path else "?"
     for page in range(1, limit + 1):
-        items = api(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
+        items = api(f"{path}{sep}per_page=100&page={page}")
         out += items
         if len(items) < 100:
             return out
@@ -109,6 +251,17 @@ def branch_only_targets_main(api, repo: str, branch: str) -> bool:
     for pr in prs:
         if pr["base"]["ref"] != "main" or pr["base"]["repo"]["id"] != pr["head"]["repo"]["id"]:
             return False
+    if _concurrent_ok(api) and len(prs) > 1:
+        pool = ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(prs)))
+        try:
+            futs = [pool.submit(pages, api, f"repos/{repo}/issues/{pr['number']}/events") for pr in prs]
+            for fut in futs:
+                if any(e.get("event") in BASE_CHANGE_EVENTS for e in _await(api, fut)):
+                    return False
+            return True
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+    for pr in prs:
         if any(e.get("event") in BASE_CHANGE_EVENTS for e in pages(api, f"repos/{repo}/issues/{pr['number']}/events")):
             return False
     return True
@@ -134,39 +287,107 @@ def created(run) -> datetime.datetime:
     return datetime.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
 
 
+def _verify_candidate(api, repo: str, run: dict, ours_github: str, base: str, skip: re.Pattern) -> bool:
+    if _concurrent_ok(api):
+        pool = ThreadPoolExecutor(max_workers=2)
+        try:
+            f_tree = pool.submit(tree_entries, api, repo, run["head_sha"], skip)
+            f_cmp = pool.submit(base_side_touches_github, api, repo, run["head_sha"], base, skip)
+            return github_part(_await(api, f_tree)) == ours_github and not _await(api, f_cmp)
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+    return (github_part(tree_entries(api, repo, run["head_sha"], skip)) == ours_github
+            and not base_side_touches_github(api, repo, run["head_sha"], base, skip))
+
+
 def find_reuse(api, repo: str, branch: str, run_id: int, key: str, ours_github: str, base: str, skip: re.Pattern,
-               now: datetime.datetime | None = None):
+               now: datetime.datetime | None = None, *, _prefetched=None):
     now = now or datetime.datetime.now(datetime.timezone.utc)
-    if not branch_only_targets_main(api, repo, branch):
-        return None
-    runs = api(f"repos/{repo}/actions/workflows/ci.yml/runs?event=pull_request&status=success"
-               f"&branch={urllib.parse.quote(branch, safe='')}&per_page=50")["workflow_runs"]
+    if _prefetched is not None:
+        branch_ok, runs = _prefetched
+        if not branch_ok:
+            return None
+    else:
+        if not branch_only_targets_main(api, repo, branch):
+            return None
+        runs = api(f"repos/{repo}/actions/workflows/ci.yml/runs?event=pull_request&status=success"
+                   f"&branch={urllib.parse.quote(branch, safe='')}&per_page=50")["workflow_runs"]
     # 只认比本次早创建的 run（run id 单调递增；重跑沿用原 id），本仓库分支上的。
     older = [r for r in runs if r["id"] < run_id and now - created(r) <= MAX_AGE
              and (r.get("head_repository") or {}).get("id") == r["repository"]["id"]][:MAX_CANDIDATES]
+    if _concurrent_ok(api) and len(older) >= 1:
+        # 先查最新一次 run（最常命中）；未命中时再并发查其余候选，按原倒序依次核验。
+        first = older[0]
+        if green_job(api, repo, first["id"], key) and _verify_candidate(api, repo, first, ours_github, base, skip):
+            return first["html_url"]
+        rest = older[1:]
+        if not rest:
+            return None
+        pool = ThreadPoolExecutor(max_workers=min(MAX_WORKERS, len(rest)))
+        try:
+            green_futs = [pool.submit(green_job, api, repo, run["id"], key) for run in rest]
+            for run, fut in zip(rest, green_futs):
+                if not _await(api, fut):
+                    continue
+                if _verify_candidate(api, repo, run, ours_github, base, skip):
+                    return run["html_url"]
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        return None
     for run in older:
         if not green_job(api, repo, run["id"], key):
             continue
-        if github_part(tree_entries(api, repo, run["head_sha"], skip)) != ours_github:
-            continue
-        if base_side_touches_github(api, repo, run["head_sha"], base, skip):
-            continue
-        return run["html_url"]
+        if _verify_candidate(api, repo, run, ours_github, base, skip):
+            return run["html_url"]
     return None
 
 
 def decide(api, repo: str, sha: str, branch: str, run_id: int, skip: re.Pattern) -> dict:
-    try:
-        entries = tree_entries(api, repo, sha, skip)
-        if not entries:
-            raise RuntimeError("empty tree")
-        key = digest(entries)
-    except Exception as e:  # noqa: BLE001 — 算不出指纹就全跑，也不出凭据
-        return {"rust": "true", "rust_key": "", "reuse": f"no key: {e}"}
-    try:
-        url = find_reuse(api, repo, branch, run_id, key, github_part(entries), base_of(api, repo, sha), skip)
-    except Exception as e:  # noqa: BLE001 — 查询出错全跑
-        return {"rust": "true", "rust_key": key, "reuse": f"lookup failed: {e}"}
+    if _concurrent_ok(api):
+        pool = ThreadPoolExecutor(max_workers=4)
+        try:
+            f_tree = pool.submit(tree_entries, api, repo, sha, skip)
+            f_base = pool.submit(base_of, api, repo, sha)
+            f_branch = pool.submit(branch_only_targets_main, api, repo, branch)
+            f_runs = pool.submit(
+                api,
+                f"repos/{repo}/actions/workflows/ci.yml/runs?event=pull_request&status=success"
+                f"&branch={urllib.parse.quote(branch, safe='')}&per_page=50",
+            )
+            try:
+                entries = _await(api, f_tree)
+                if not entries:
+                    raise RuntimeError("empty tree")
+                key = digest(entries)
+            except Exception as e:  # noqa: BLE001 — 算不出指纹就全跑，也不出凭据
+                _close_api(api)
+                return {"rust": "true", "rust_key": "", "reuse": f"no key: {e}"}
+            try:
+                base = _await(api, f_base)
+                branch_ok = _await(api, f_branch)
+                runs = _await(api, f_runs)["workflow_runs"] if branch_ok else []
+                url = find_reuse(
+                    api, repo, branch, run_id, key, github_part(entries), base, skip,
+                    _prefetched=(branch_ok, runs),
+                )
+            except Exception as e:  # noqa: BLE001 — 查询出错全跑
+                _close_api(api)
+                return {"rust": "true", "rust_key": key, "reuse": f"lookup failed: {e}"}
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+            _close_api(api)
+    else:
+        try:
+            entries = tree_entries(api, repo, sha, skip)
+            if not entries:
+                raise RuntimeError("empty tree")
+            key = digest(entries)
+        except Exception as e:  # noqa: BLE001 — 算不出指纹就全跑，也不出凭据
+            return {"rust": "true", "rust_key": "", "reuse": f"no key: {e}"}
+        try:
+            url = find_reuse(api, repo, branch, run_id, key, github_part(entries), base_of(api, repo, sha), skip)
+        except Exception as e:  # noqa: BLE001 — 查询出错全跑
+            return {"rust": "true", "rust_key": key, "reuse": f"lookup failed: {e}"}
     if url is None:
         return {"rust": "true", "rust_key": key, "reuse": "none"}
     return {"rust": "false", "rust_key": key, "reuse": url}
