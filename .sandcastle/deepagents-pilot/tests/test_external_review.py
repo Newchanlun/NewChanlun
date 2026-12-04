@@ -2245,13 +2245,14 @@ def _contract(policy, models, base_instructions=None, context=None):
     ).hexdigest()
 
 
-def _use_contract(monkeypatch, models, policy, base_instructions=None, context=LEGACY_CONTEXT):
+def _use_contract(monkeypatch, models, policy, base_instructions=None, context=None):
+    ctx = module.CONTEXT if context is None else context
     monkeypatch.setattr(module, "MODELS", models)
     monkeypatch.setattr(module, "POLICY", policy)
-    monkeypatch.setattr(module, "CONTEXT", context)
+    monkeypatch.setattr(module, "CONTEXT", ctx)
     if base_instructions is not None:
         monkeypatch.setattr(module, "CUSTOM_BASE_INSTRUCTIONS", base_instructions)
-    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models, base_instructions, context))
+    monkeypatch.setattr(module, "REVIEW_CONTRACT", _contract(policy, models, base_instructions, ctx))
 
 
 def test_formal_review_roster_spans_two_families_under_its_own_contract():
@@ -2304,23 +2305,27 @@ def test_migrate_stale_rejects_mismatched_base_instructions(lane):
 
 
 def test_pass_under_legacy_contract_is_not_reused_after_switch(lane, env, monkeypatch):
-    current = (module.MODELS, module.POLICY)
-    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
+    current = (module.MODELS, module.POLICY, module.CONTEXT)
+    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY, context=LEGACY_CONTEXT)
+    first_head = lane.gateway.pr["head"]["sha"]
     first = lane.review_pr(1810)
     assert first["verdict"] == "PASS" and [r["model"] for r in first["reviews"]] == list(LEGACY_MODELS)
-    _use_contract(monkeypatch, *current)
+    assert {s["context"] for s in lane.gateway.statuses(first_head)} == {LEGACY_CONTEXT}
+    _use_contract(monkeypatch, current[0], current[1], context=current[2])
     _advance_main(lane, env)
+    second_head = lane.gateway.pr["head"]["sha"]
     result = lane.review_pr(1810)
     assert "reused_from" not in result and [r["model"] for r in result["reviews"]] == list(MODELS)
     assert result["target"]["policy_version"] == "external-pr-v3-gpt62-neon"
+    assert {s["context"] for s in lane.gateway.statuses(second_head)} == {"deepagents/review/v3"}
     assert sorted((lane.state_root / "runs" / "launches").read_text().splitlines()[len(LEGACY_MODELS):]) == sorted(MODELS)
 
 
 def test_same_attempt_under_changed_contract_is_rejected(lane, monkeypatch):
-    current = (module.MODELS, module.POLICY)
-    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
+    current = (module.MODELS, module.POLICY, module.CONTEXT)
+    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY, context=LEGACY_CONTEXT)
     lane.target(1810, 1)
-    _use_contract(monkeypatch, *current)
+    _use_contract(monkeypatch, current[0], current[1], context=current[2])
     with pytest.raises(IdentityError, match="旧合同占用"):
         lane.target(1810, 1)
     assert lane.target(1810, 2).policy_version == "external-pr-v3-gpt62-neon"
@@ -2328,14 +2333,14 @@ def test_same_attempt_under_changed_contract_is_rejected(lane, monkeypatch):
 
 @pytest.mark.parametrize("recorded_contract", [True, False])
 def test_legacy_contract_stale_is_not_migrated(lane, monkeypatch, recorded_contract):
-    current = (module.MODELS, module.POLICY)
-    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
+    current = (module.MODELS, module.POLICY, module.CONTEXT)
+    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY, context=LEGACY_CONTEXT)
     folder = _legacy_auth_stale(lane)
     if not recorded_contract:  # 旧 controller 登记的 target 未记合同
         target = json.loads((folder / "target.json").read_text())
         target["review_contract"] = ""
         (folder / "target.json").write_text(json.dumps(target))
-    _use_contract(monkeypatch, *current)
+    _use_contract(monkeypatch, current[0], current[1], context=current[2])
     git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed with fallback pair")
     sent = list(lane.gateway.sent)
     with pytest.raises(IdentityError, match="policy"):
@@ -2346,15 +2351,15 @@ def test_legacy_contract_stale_is_not_migrated(lane, monkeypatch, recorded_contr
 
 def test_block_left_by_retired_reviewer_still_vetoes_reuse(lane, env, monkeypatch):
     """换组合后，旧 run 里已退役 reviewer 留下的 BLOCK 证据仍算同补丁 BLOCK。"""
-    current = (module.MODELS, module.POLICY)
-    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY)
+    current = (module.MODELS, module.POLICY, module.CONTEXT)
+    _use_contract(monkeypatch, LEGACY_MODELS, LEGACY_POLICY, context=LEGACY_CONTEXT)
     _modes(lane, **{LEGACY_MODELS[0]: "BLOCK"})
     legacy = lane.review_pr(1810)
     _clear_modes(lane)
     folder = lane.state_root / "runs" / ReviewTarget(**legacy["target"]).key
     assert (folder / LEGACY_MODELS[0] / "receipt.json").exists()
     (folder / "outcome.json").write_text(json.dumps({**legacy, "verdict": "FAILED", "state": "error", "reviews": []}))
-    _use_contract(monkeypatch, *current)
+    _use_contract(monkeypatch, current[0], current[1], context=current[2])
     assert lane.review_pr(1810, 2)["verdict"] == "PASS"
     _advance_main(lane, env)
     result = lane.review_pr(1810)

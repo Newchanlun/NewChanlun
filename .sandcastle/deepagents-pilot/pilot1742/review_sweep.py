@@ -1,12 +1,13 @@
 """#1742 正式审查的自动触发与（可选）合入。常驻入口是 executor serve 的每轮钩子（ServeRound，
 `serve --review-sweep [--review-sweep-auto-merge]`）；本模块的 main 只供手动单跑。
 
-每轮 tick 列出指向 main 的开放 PR（max_age 内有活动、非草稿、同仓），逐个隔离处理，单个 PR 的异常不影响其他 PR，
+每轮 tick 列出指向 main 的开放 PR（max_age 内有活动、非草稿、同仓才派审/追平/合入；超出活动窗、草稿或跨仓的开放 PR
+若挂着原生 auto-merge 仍照常撤销），逐个隔离处理，单个 PR 的异常不影响其他 PR，
 主循环遇到异常也不退出。整轮的输入源（GitHub 开放 PR 列表、本机进程表）读不到时抛 SourceUnreadable，写明是哪个源。
 
 审查（按 head 判定，不按 base；main 前进不会把已审完的同一 head 拉回 pending）：
 - 这个 PR 已有审查进程在跑：等待（同一 PR 同时只跑一个，与 head 无关，免得重复派发）；
-- 本 head 上有当前合同的已发布终态（非 STALE 且有 publication）：完成（旧合同已发布终态不阻止当前合同派发新 attempt）；
+- 本 head 上最新登记的 run 为当前合同已发布终态，或旧合同已发布非 PASS 终态：完成（旧合同已发布 PASS 不放行，保留旧证据并为当前合同派新 attempt）；
 - 本 head 上有结论但没发布（outcome 已存、publication 缺失）：同一 attempt 续跑一次走受管对账与发布，再不成交操作员；
 - 本 head 上有登记、无结论、进程已不在（中断）：同一 attempt 续跑一次，再不成交操作员；
 - 其余（没有 run，或本 head 上只有 STALE）：派发下一个 attempt；子进程登记前就退出的同一 attempt 退避 10 分钟再派。
@@ -24,14 +25,18 @@ sync(number, base, head)，未注入报 needs-source-sync。
 - main 的分支保护 strict 开着，且必需检查同时含 deepagents/review/v3 与 ci-ok，两者都绑定了来源 app（ci-ok 须为 GitHub Actions 15368；没绑定的谁都能发同名 success）；
 - deepagents/review/v3 绑定的是 IDENTITY_CONFIG 配的审查专用 App，且不是执行器 App 5486877（执行器交付时自写
   deepagents/review=success，不满足正式三审必需检查；绑定执行器 App 时将失去来源隔离）；
-  不满足或身份文件缺失、读不了时记 auto-merge-unsafe，本轮不合入、不追平；
+  不满足或身份文件缺失、读不了时记 auto-merge-unsafe，本轮不合入；
 - 该精确 head 上 deepagents/review/v3、ci-ok、DevSkim 都是 success，且 GitHub 判定可合入（clean/unstable）；
 - 该 head 的完整改动清单可判定且不触及人工确认两类（HUMAN_GATED：实盘下单或资金、密钥或凭证）。
 两类的出处：用户裁定留痕 https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631
 唯一的自动合入路径是本模块带 sha 的 REST 合入：仓库设置 allow_auto_merge 已关（GET /repos/{owner}/{repo} 的
 allow_auto_merge=false，2026-11-09 由主控关闭），GitHub 原生 auto-merge 根本挂不上，所以有写权限的人也不能在两轮之间给
-触及两类的 PR 挂原生 auto-merge、等检查转绿由 GitHub 自己合入。sweep 每轮读这个设置：为 true 或读不到时本轮一律不合入、
-不追平，记 native-auto-merge-enabled；撤原生 auto-merge 的逻辑保留，作为纵深防御。
+触及两类的 PR 挂原生 auto-merge、等检查转绿由 GitHub 自己合入。sweep 无论是否开启 --auto-merge，每轮在派审前都先读
+这个设置及各 PR 的 auto_merge 状态：仓库允许（或读不到）allow_auto_merge 时本轮一律不派审、不续发、不合入、不追平，记
+native-auto-merge-enabled；对挂着（或未知是否挂着）原生 auto-merge 的 PR 同样暂不派审或续发（开启 --auto-merge 时先撤销），
+凡本轮不会由 sweep 立即带 sha 合入、却观测到挂着（或未知是否挂着）原生 auto-merge 的开放 PR（含活动窗外、
+draft、跨仓）均撤销其原生 auto-merge（不以正式审查是否通过为条件），防止绕过 DevSkim 或人工确认门禁。本机观测到仍有该 PR
+的在途审查进程时同样不合入。
 合入在代码里默认关；只给 --review-sweep 时只派审。#1915 合入后（main 的合入不设人工批准），部署模板加了
 --review-sweep-auto-merge；关掉的方法见 EXECUTOR.md「附带正式审查」。
 完整清单：files 接口最多 3000 个且需与 changed_files 相符；否则用本地精确 diff；两者都拿不到报 evidence-insufficient
@@ -53,7 +58,7 @@ app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS�
 它只会让 PR 更难合入，任何 head 上撤都安全。
 补对象的 fetch 失败（网络、超时、无权限）记 source-unreadable 并写明读不到的源，这个 PR 本轮不派审、不算通过，
 也不占队首。读阶段超时发生在任何写之前，本轮一个 PR 也不合入、
-不追平；随后对每个本轮没能确认不触及两类、又挂着（或不知道挂没挂）原生 auto-merge 的 PR 尽力撤掉（fail_closed），
+不追平；随后对每个本轮未成功合入且未撤销、又挂着（或不知道挂没挂）原生 auto-merge 的开放 PR（含活动窗外、draft、跨仓）尽力撤掉（fail_closed），
 撤销本身也超时就停下、下轮再撤。写本身超时记 write-unknown，余下的写不做。本轮中止前已做的动作随异常带出，照常写日志。补对象的 fetch 另有 FETCH_TIMEOUT_SECONDS，
 一轮里失败一次后其余 PR 不再 fetch。
 追平只给队首（CI 节流：同一时刻只让一个 PR 占一整轮 CI）。队首是按 PR 号排第一个仍可能合入的 PR；冲突（dirty）、本 head
@@ -70,11 +75,13 @@ import json
 import math
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
 import traceback
 from collections.abc import Callable
+from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol
@@ -88,9 +95,11 @@ from .external_review import (
     POLICY,
     REVIEW_CONTRACT,
     STATE_ROOT,
+    EffectPending,
     ExternalReview,
     _git,
     git_environment,
+    latest_registered,
 )
 from .run import _ps_rows
 from .workunit import REPO
@@ -189,6 +198,7 @@ class GitHubPort(Protocol):
     def committed_at(self, head: str) -> str: ...
     def pr(self, number: int) -> dict[str, Any]: ...
     def checks(self, head: str, bindings: dict[str, int]) -> dict[str, str]: ...
+    def review_description(self, head: str) -> str | None: ...
     def required_checks(self) -> dict[str, int]: ...
     def allow_auto_merge(self) -> bool: ...
     def pr_files(self, number: int) -> list[dict[str, Any]]: ...
@@ -202,6 +212,7 @@ class GhCli:
         self.repository, self.timeout = repository, timeout
         self._bots: dict[int, str | None] = {}
         self._committed: dict[str, str] = {}
+        self._review_descriptions: dict[str, str] = {}
 
     def committed_at(self, head: str) -> str:
         """head 提交的 committer 时间（ISO 8601）。同一 SHA 的提交不可变，按 SHA 缓存，每个新 head 只读一次接口。"""
@@ -243,6 +254,7 @@ class GhCli:
         """该 head 上每个受绑定检查名的最新结论（success / failure / pending），只认 bindings 给出的来源 App；
         同名但出自别的 App 的 status 或 check run 不算，没有绑定 App 的结论就当没有。"""
         result: dict[str, str] = {}
+        self._review_descriptions.pop(head, None)
         statuses = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/statuses?per_page=100",
                                     "--jq", ".[] | @json")
         for item in statuses:  # 列表接口新的在前：每个名字只取绑定 App 发的最新一条
@@ -250,6 +262,8 @@ class GhCli:
             if name in bindings and name not in result and \
                     (item.get("creator") or {}).get("login") == self._bot(bindings[name]):
                 result[name] = {"success": "success", "pending": "pending"}.get(item["state"], "failure")
+                if name == REVIEW_CONTEXT:
+                    self._review_descriptions[head] = str(item.get("description") or "")
         runs = self._json_lines("api", "--paginate", f"repos/{self.repository}/commits/{head}/check-runs?per_page=100",
                                 "--jq", ".check_runs[] | @json")
         for run in sorted(runs, key=lambda r: (r.get("started_at") or "", r["id"])):  # 重跑时后者覆盖前者
@@ -257,7 +271,12 @@ class GhCli:
                 continue
             result[run["name"]] = ("pending" if run["status"] != "completed" else
                                    "success" if run["conclusion"] in ("success", "skipped", "neutral") else "failure")
+            if run["name"] == REVIEW_CONTEXT:
+                self._review_descriptions[head] = ""
         return result
+
+    def review_description(self, head: str) -> str | None:
+        return self._review_descriptions.get(head)
 
     def required_checks(self) -> dict[str, int]:
         """main 上可信的必需检查及其绑定的来源 app_id。strict（要求 PR 先与 base 追平）或 enforce_admins 关着就
@@ -298,18 +317,52 @@ def run_review_command(number: int, attempt: int, head: str, private_key: Path) 
             "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
 
 
-_REVIEWER = re.compile(r"pilot1742\.(review_sweep run-review|external_review review-pr) --pr (\d+) ")
+def _review_pr_number(command: str) -> int | None:
+    """识别活着的 run-review / review-pr 命令行并返回目标 PR 号；支持 argparse 接受的任意选项顺序、
+    --pr=<号> 与 -mpilot1742.* 写法。"""
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        tokens = command.split()
+    sub = None
+    for idx, tok in enumerate(tokens):
+        if tok in ("pilot1742.review_sweep", "-mpilot1742.review_sweep") and idx + 1 < len(tokens) and tokens[idx + 1] == "run-review":
+            sub = idx + 2
+            break
+        if tok in ("pilot1742.external_review", "-mpilot1742.external_review") and idx + 1 < len(tokens) and tokens[idx + 1] == "review-pr":
+            sub = idx + 2
+            break
+    if sub is None:
+        return None
+    rest = tokens[sub:]
+    i = 0
+    while i < len(rest):
+        tok = rest[i]
+        if tok == "--":
+            break
+        if tok == "--pr" and i + 1 < len(rest) and rest[i + 1].isdigit():
+            value = int(rest[i + 1])
+            return value if value > 0 else None
+        if tok.startswith("--pr=") and tok[5:].isdigit():
+            value = int(tok[5:])
+            return value if value > 0 else None
+        # run-review 与 review-pr 的选项均带 1 个值，跳过其他选项的参数，避免把路径值误当选项名。
+        if tok.startswith("-") and "=" not in tok and tok not in ("-h", "--help"):
+            i += 2
+            continue
+        i += 1
+    return None
 
 
 def reviewer_processes(rows: Rows) -> int:
     """活着（非僵尸）的审查进程数：并发上限按进程数算，同一 PR 的多个 attempt/head 各占一个名额（kimi 审 aa117154）。"""
-    return sum(1 for _, _, stat, command in rows if not stat.startswith("Z") and _REVIEWER.search(command + " "))
+    return sum(1 for _, _, stat, command in rows if not stat.startswith("Z") and _review_pr_number(command) is not None)
 
 
 def reviewing(rows: Rows) -> set[int]:
     """正在审查的 PR 号：活着（非僵尸）的 run-review 或 review-pr 进程，含操作员手动起的 review-pr。"""
-    return {int(m.group(2)) for _, _, stat, command in rows if not stat.startswith("Z")
-            for m in [_REVIEWER.search(command + " ")] if m}
+    return {number for _, _, stat, command in rows if not stat.startswith("Z")
+            for number in [_review_pr_number(command)] if number is not None}
 
 
 class Sweep:
@@ -423,12 +476,12 @@ class Sweep:
         return f"resume-{action}", {"pid": self._launch(number, head, attempt), "attempt": attempt}
 
     @staticmethod
-    def _resumable(row: dict[str, Any]) -> bool:
+    def _resumable(row: dict) -> bool:
         target = row["target"]
         return target.get("policy_version") == POLICY and target.get("review_contract") == REVIEW_CONTRACT
 
     @classmethod
-    def _matches_current_contract(cls, row: dict[str, Any]) -> bool:
+    def _matches_current_contract(cls, row: dict) -> bool:
         """原生当前合同 run，或经 migrate_stale 按当前合同逐项重验并发布的无合同旧 run。"""
         if cls._resumable(row):
             return True
@@ -445,17 +498,20 @@ class Sweep:
         if number in busy:
             return "running", None
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
-        final = [r for r in runs if r["outcome"] and r["outcome"].get("verdict") != "STALE"]
-        if any("publication" in r["outcome"] and self._matches_current_contract(r) for r in final):
-            return "done", None
+        latest = latest_registered(runs)
+        if latest is not None and latest["outcome"] and latest["outcome"].get("verdict") != "STALE":
+            if "publication" in latest["outcome"]:
+                if self._matches_current_contract(latest) or latest["outcome"].get("verdict") != "PASS":
+                    return "done", None
+                # 旧合同下已发布的 PASS 不能替代当前审查合同：保留旧证据，进入下方为当前合同派发新 attempt。
+            else:
+                if running >= self.max_running:
+                    return "queued", None
+                if latest["target"].get("base_sha") != base or not self._resumable(latest):
+                    return "needs-reconcile", None
+                return self._resume_once(number, head, latest["target"]["attempt"], "publish")
         if running >= self.max_running:
             return "queued", None
-        resumable_final = [r for r in final if self._resumable(r)]
-        if resumable_final:  # 当前合同有结论没发布：受管对账与发布（同一 attempt，key 要求 base 未变）
-            row = max(resumable_final, key=lambda r: r["target"]["registered_at_ns"])
-            if row["target"].get("base_sha") != base:
-                return "needs-reconcile", None
-            return self._resume_once(number, head, row["target"]["attempt"], "publish")
         if behind:  # 先追平再审：不审一个合入前必然被替换的 head
             return "behind-awaiting-update", None
         if self._backoff is not None:  # 限流退避：不派新审查（含续跑审查），本轮汇总一行日志
@@ -477,9 +533,10 @@ class Sweep:
             if not self._has_commits(base, head):
                 return "needs-source-sync", None
         current = [r for r in runs if r["target"].get("base_sha") == base]
-        live = [r for r in current if not r["outcome"] and self._resumable(r)]
-        if live:  # 当前合同中断：同一 attempt 续跑一次
-            return self._resume_once(number, head, max(r["target"]["attempt"] for r in live), "review")
+        if latest is not None and latest["outcome"] is None and latest["target"].get("base_sha") == base:
+            if not self._resumable(latest):
+                return "needs-operator", None
+            return self._resume_once(number, head, latest["target"]["attempt"], "review")
         attempt = max((r["target"]["attempt"] for r in current), default=0) + 1
         # 子进程在登记前就退出（读 PR 失败、App 身份未就绪、controller 不干净）时同一 attempt 会原样再派；
         # 退避一段时间，免得每轮都派一个必死的子进程。
@@ -509,28 +566,52 @@ class Sweep:
         self._backoff = self.rate_limit_backoff()
         actions: list[dict[str, Any]] = []
         states: dict[int, dict[str, Any]] = {}
+        skipped: dict[int, str] = {}
         unreadable: set[int] = set()
         review_actions: dict[int, str] = {}
-        clean: set[int] = set()       # 本轮已确认不触及两类的 PR
+        clean: set[int] = set()       # 本轮已确认无原生 auto-merge 或已合入的 PR
         withdrawn: set[int] = set()   # 本轮已撤掉原生 auto-merge 的 PR
         try:
-            for pr in self.launch_order(pulls, busy):  # 审查按 launch_order；合入、追平、兜底撤销仍按 PR 号
+            try:
+                native = self.github.allow_auto_merge()
+            except SourceUnreadable:
+                raise
+            except Exception as error:
+                native, why = True, f"读取仓库设置 allow_auto_merge 失败：{type(error).__name__}: {error}"
+            else:
+                why = "仓库设置 allow_auto_merge=true：原生 auto-merge 可在两轮之间被挂上，绕过人工确认两类与 DevSkim"
+            native_auto_merge = (native, why)
+            if native and not self.auto_merge:
+                actions.append({"action": "native-auto-merge-enabled", "reason": why})
+            ordered = pulls if native else self.launch_order(pulls, busy)
+            for pr in ordered:  # 审查按 launch_order；合入、追平、兜底撤销仍按 PR 号
                 entry: dict[str, Any] = {"pr": pr["number"], "head": pr["head"]["sha"]}
                 try:
                     skip = self._eligible(pr)
-                    if skip:  # 闲置超过活动窗的 PR 整个跳过：不读接口、不追平（不在闲置分支上压合并提交、触发整套 CI）
+                    if skip:  # 闲置超过活动窗、draft 或跨仓 PR 不派审、不追平、不合入；但若列表挂着原生 auto-merge 仍撤销
+                        skipped[pr["number"]] = skip
                         actions.append({**entry, "action": skip})
                         continue
-                    behind = False
-                    if self.auto_merge:
-                        try:
-                            states[pr["number"]] = self.github.pr(pr["number"])
-                        except SourceUnreadable:
-                            raise
-                        except Exception:  # 状态读不到：不派审，合入阶段按失败关闭处理（撤原生 auto-merge）
-                            unreadable.add(pr["number"])
-                            raise
-                        behind = states[pr["number"]]["mergeable_state"] == "behind"
+                    try:
+                        states[pr["number"]] = self.github.pr(pr["number"])
+                    except SourceUnreadable:
+                        raise
+                    except Exception:  # 状态读不到：不派审，合入阶段按失败关闭处理（撤原生 auto-merge）
+                        unreadable.add(pr["number"])
+                        raise
+                    behind = (states[pr["number"]]["mergeable_state"] == "behind") if self.auto_merge else False
+                    # 无论是否开启 --auto-merge，确认仓库层未开 allow_auto_merge 且本 PR 未挂原生 auto-merge 后，
+                    # 才允许派审或续发状态：否则沿用 PASS 或续发子进程可能补齐最后一项必需检查，触发 GitHub 绕过 DevSkim 或人工确认自行合入。
+                    if native:
+                        action = "native-auto-merge-hold"
+                        actions.append({**entry, "action": action})
+                        review_actions[pr["number"]] = action
+                        continue
+                    if states[pr["number"]].get("auto_merge") is not False:
+                        action = "auto-merge-disarm-pending"
+                        actions.append({**entry, "action": action})
+                        review_actions[pr["number"]] = action
+                        continue
                     action, record = self.decide(pr, busy, running, behind)
                     started = action in ("launch", "resume-review", "resume-publish")
                     running += started
@@ -547,7 +628,8 @@ class Sweep:
                 actions.append({**self._backoff,
                                 "held": [n for n, a in review_actions.items() if a == "review-backoff"]})
             if self.auto_merge:
-                self.merge_actions(pulls, states, reviewing_now, review_actions, unreadable,
+                self.merge_actions(pulls, states, reviewing_now, review_actions, unreadable, skipped,
+                                   busy=busy, native_auto_merge=native_auto_merge,
                                    out=actions, clean=clean, withdrawn=withdrawn)
         except SourceUnreadable as error:
             # 超时（或整轮输入源读不到）：本轮不再合入、不再追平；凡不能确认不触及两类的 PR 都撤原生 auto-merge，
@@ -560,7 +642,8 @@ class Sweep:
 
     def _review_binding_unsafe(self, bound: int) -> str | None:
         """必需检查 REVIEW_CONTEXT 须绑定审查专用 App（IDENTITY_CONFIG 配的那个），且它不是执行器 App。
-        绑定执行器 App 时，将失去与执行器交付状态的来源隔离。"""
+        绑定执行器 App 时，执行器交付时自写的 success 就能满足必需检查：draft 一标 ready，sweep 可能在同一轮
+        刚派出正式审查、还没发 pending 时就合入。"""
         try:
             reviewer = self.review_app()
         except Exception:  # 读不了审查身份：不知道绑定对不对，按不安全处理
@@ -591,9 +674,52 @@ class Sweep:
                                        "本地也缺对象") from None
         return sorted(p for p in raw.decode().split("\0") if p)
 
+    def _latest_review_info(self, number: int, head: str, remote_review: str | None) -> tuple[str, str | None, int | None]:
+        """比对本 PR、本 head 本地最新登记 run、head 归属与远端 deepagents/review/v3 状态及描述，
+        返回 (state, run_id, repository_id)，其中 state 为四态之一：
+        - ready：本地最新 run 属当前审查合同、已发布 PASS、head 持久化归属指向同一 run_id，且远端为 success 且非空描述逐字一致；
+        - blocked：本地最新 run 已发布非 PASS（BLOCK/FAILED），且远端一致为 failure；
+        - reconcile：本地最新 run 已到已发布终态（decide 会返回 done，不再自动派审），但远端状态、描述或 head 归属与之不符；
+        - pending：尚无本地记录、未到已发布终态或仅存旧合同 PASS（待新审）。"""
+        runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+        latest = latest_registered(runs)
+        if latest is None:
+            return "pending", None, None
+        outcome = latest["outcome"]
+        if not outcome or outcome.get("verdict") == "STALE" or "publication" not in outcome:
+            return "pending", None, None
+        verdict = outcome.get("verdict")
+        if verdict != "PASS":
+            return ("blocked" if remote_review == "failure" else "reconcile"), None, None
+        if not self._matches_current_contract(latest):
+            return "pending", None, None
+        target = latest["target"]
+        run_id = target.get("run_id")
+        repo_id = target.get("repository_id")
+        publication = outcome.get("publication")
+        expected_desc = publication.get("description") if isinstance(publication, dict) else None
+        if (not isinstance(run_id, str) or not run_id or type(repo_id) is not int
+                or not isinstance(publication, dict) or publication.get("state") != "success"
+                or not isinstance(expected_desc, str) or not expected_desc):
+            return "reconcile", None, None
+        owner = self.lane.head_status_owner(repo_id, head)
+        if not isinstance(owner, dict) or owner.get("run_id") != run_id:
+            return "reconcile", None, None
+        remote_desc = self.github.review_description(head)
+        if remote_review != "success" or not isinstance(remote_desc, str) or not remote_desc or remote_desc != expected_desc:
+            return "reconcile", None, None
+        return "ready", run_id, repo_id
+
+    def _latest_review_state(self, number: int, head: str, remote_review: str | None) -> str:
+        return self._latest_review_info(number, head, remote_review)[0]
+
+    def _latest_review_ready(self, number: int, head: str, remote_review: str | None = "success") -> bool:
+        return self._latest_review_state(number, head, remote_review) == "ready"
+
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
-                  bindings: dict[str, int] | None = None) -> tuple[dict[str, Any], bool, str | None]:
+                  bindings: dict[str, int] | None = None,
+                  in_flight_review: bool = False) -> tuple[dict[str, Any], bool, str | None]:
         """只读、不写：返回（动作，是否占队首，要做的写：merge / update / disable / None）。
         只有 head_free（前面没有 PR 占队首）且本 PR 仍可能合入时才可能追平。"""
         number, head = pr["number"], pr["head"]["sha"]
@@ -608,13 +734,17 @@ class Sweep:
             raise
         except Exception as error:
             raise EvidenceInsufficient(f"复核 head 失败：{type(error).__name__}: {error}") from None
+        armed = bool(state["auto_merge"] or again["auto_merge"])
+        if armed:
+            # 将第二次读取观测到的原生 auto-merge 同步回 states，确保后续读取超时进入 fail_closed 时同样撤销。
+            state["auto_merge"] = True
         if again["head"] != head:
             return ({"action": "head-moved", "classified": head, "now": again["head"]}, False,
-                    "disable" if state["auto_merge"] or again["auto_merge"] else None)
+                    "disable" if armed else None)
         gated = human_gated(files)
         if gated:
             return ({"action": "needs-human-confirm", "gated": gated}, False,
-                    "disable" if state["auto_merge"] or again["auto_merge"] else None)
+                    "disable" if armed else None)
         try:
             checks = self.github.checks(head, bindings or {})
         except SourceUnreadable:
@@ -623,22 +753,50 @@ class Sweep:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
         review = checks.get(REVIEW_CONTEXT)
         behind = state["mergeable_state"] == "behind"
-        all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
+        review_state, run_id, repo_id = self._latest_review_info(number, head, review)
+        review_ready = review_state == "ready"
+        if review_action == "done" and review_state == "reconcile":
+            # 本 head 本地审查已发布终态（decide 返回 done，不会再自动派审），但远端状态或描述与本地记录不一致：
+            # 标为待对账并释放队首，若挂着 GitHub 原生 auto-merge 必须撤销，避免旧 success 绕过当前审查合同。
+            return {"action": "needs-reconcile",
+                    "reason": f"本地审查已终态，但远端 {REVIEW_CONTEXT} 状态或描述与本地当前合同发布记录不一致",
+                    "checks": {name: checks.get(name) for name in MERGE_CHECKS},
+                    "mergeable_state": state["mergeable_state"],
+                    "queue_head": False, "review_ready": False}, False, ("disable" if armed else None)
+        remote_all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
+        all_green = remote_all_green and review_ready
         # 本 head 已发布失败结论（BLOCK/error）时追平只会换来注定被拦的重审；落后时其余检查失败可能是旧 base 造成的，
-        # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、三项全绿却不可合入（blocked/unknown 等）的也不占队首。
+        # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、远端三项全绿却不可合入（blocked/unknown 等）的也不占队首。
         candidate = (review != "failure" and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
                      and (behind or not any(checks.get(name) == "failure" for name in MERGE_CHECKS))
-                     and (behind or not all_green or state["mergeable_state"] in ("clean", "unstable")))
+                     and (behind or not remote_all_green or state["mergeable_state"] in ("clean", "unstable")))
         is_head = candidate and head_free
+        will_merge = (not behind and not in_flight_review and gate_ok
+                      and state["mergeable_state"] in ("clean", "unstable") and all_green)
+        if armed and not will_merge:
+            # 只要 PR 仍挂着 GitHub 原生 auto-merge 且本轮不会由 sweep 立即带 sha 合入，一律撤销原生 auto-merge：
+            # DevSkim 不在分支保护必需检查内，即使本地三审已通过、或仓库误开 allow_auto_merge，保留原生 auto-merge
+            # 仍可能在 ci-ok 转绿后绕过 DevSkim 或人工确认门禁。
+            if behind:
+                return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
+                        "queue_head": is_head,
+                        **({} if review_ready else {"review_ready": False})}, candidate, "disable"
+            return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
+                    "mergeable_state": state["mergeable_state"], "queue_head": is_head,
+                    **({} if review_ready else {"review_ready": False}),
+                    **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, "disable"
         if behind:
             if is_head and not reviewing_now:  # 本地有在途审查时不追平
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green:
+        if will_merge:
+            assert run_id is not None and repo_id is not None
+            self._merge_bindings[number] = (run_id, repo_id)
             return {"action": "merged"}, candidate, "merge"
         return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                 "mergeable_state": state["mergeable_state"], "queue_head": is_head,
+                **({} if review_ready else {"review_ready": False}),
                 **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, None
 
     def _withdraw(self, number: int, armed: bool) -> dict[str, Any]:
@@ -655,12 +813,12 @@ class Sweep:
 
     def fail_closed(self, pulls: list[dict[str, Any]], states: dict[int, dict[str, Any]], clean: set[int],
                     withdrawn: set[int]) -> list[dict[str, Any]]:
-        """本轮中途超时后的兜底：对每个仍在活动窗内、本轮没能确认不触及两类、且挂着（或不知道挂没挂）原生
-        auto-merge 的 PR 尽力撤掉，每个一行日志。撤销本身也超时就停下（GitHub 不通，后面的照样会超时），下轮重试。"""
+        """本轮中途超时后的兜底：对每个本轮未成功合入且未撤销、又挂着（或不知道挂没挂）原生 auto-merge 的
+        开放 PR（含活动窗外、draft、跨仓 PR）尽力撤掉，每个一行日志。撤销本身也超时就停下（GitHub 不通，后面的照样会超时），下轮重试。"""
         actions: list[dict[str, Any]] = []
         for pr in pulls:
             number = pr["number"]
-            if number in clean or number in withdrawn or self._eligible(pr):
+            if number in clean or number in withdrawn:
                 continue
             state = states.get(number)
             armed = bool(state["auto_merge"]) if state else pr.get("auto_merge", True) is not None
@@ -678,7 +836,10 @@ class Sweep:
     def merge_actions(self, pulls: list[dict[str, Any]], states: dict[int, dict[str, Any]],
                       reviewing_now: set[int] | frozenset[int] = frozenset(),
                       review_actions: dict[int, str] | None = None,
-                      unreadable: set[int] | frozenset[int] = frozenset(), *,
+                      unreadable: set[int] | frozenset[int] = frozenset(),
+                      skipped: dict[int, str] | None = None, *,
+                      busy: set[int] | frozenset[int] | None = None,
+                      native_auto_merge: tuple[bool, str] | None = None,
                       out: list[dict[str, Any]] | None = None, clean: set[int] | None = None,
                       withdrawn: set[int] | None = None) -> list[dict[str, Any]]:
         """两段：先把每个 PR 的证据读完并定好动作（只读），全部读完才按序执行写（合入、追平、撤 auto-merge）。
@@ -687,6 +848,8 @@ class Sweep:
         clean = set() if clean is None else clean
         withdrawn = set() if withdrawn is None else withdrawn
         review_actions = review_actions or {}
+        skipped = skipped or {}
+        in_flight = reviewing_now if busy is None else busy
         evidence_ok = True
         required: dict[str, int] = {}
         try:
@@ -703,14 +866,17 @@ class Sweep:
             app = required.get(name, GATED_APP_IDS.get(name))
             if app is not None:
                 bindings[name] = app
-        try:
-            native = self.github.allow_auto_merge()
-        except SourceUnreadable:
-            raise
-        except Exception as error:
-            native, why = True, f"读取仓库设置 allow_auto_merge 失败：{type(error).__name__}: {error}"
+        if native_auto_merge is not None:
+            native, why = native_auto_merge
         else:
-            why = "仓库设置 allow_auto_merge=true：原生 auto-merge 可在两轮之间被挂上，绕过人工确认两类"
+            try:
+                native = self.github.allow_auto_merge()
+            except SourceUnreadable:
+                raise
+            except Exception as error:
+                native, why = True, f"读取仓库设置 allow_auto_merge 失败：{type(error).__name__}: {error}"
+            else:
+                why = "仓库设置 allow_auto_merge=true：原生 auto-merge 可在两轮之间被挂上，绕过人工确认两类与 DevSkim"
         if native:  # 本轮不合入、不追平；撤原生 auto-merge 照常做
             gate_ok = evidence_ok = False
             actions.append({"action": "native-auto-merge-enabled", "reason": why})
@@ -724,47 +890,172 @@ class Sweep:
             if unsafe:  # 来源绑定不符：本轮不合入、不追平
                 gate_ok = False
                 actions.append({"action": "auto-merge-unsafe", "reason": unsafe})
-        plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
+        self._merge_bindings: dict[int, tuple[str, int]] = {}
+        plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool, tuple[str, int] | None]] = []
         head_free = True
         for pr in pulls:  # 与 tick 同序（PR 号升序）：队首是第一个仍可能合入的 PR
             number = pr["number"]
             entry = {"pr": number, "head": pr["head"]["sha"]}
             if number in unreadable:  # 状态读不到，不知道挂没挂原生 auto-merge：照撤
-                plan.append((entry, {"action": "evidence-insufficient", "reason": "读取 PR 状态失败"}, "disable", True))
+                plan.append((entry, {"action": "evidence-insufficient", "reason": "读取 PR 状态失败"}, "disable", True, None))
                 continue
             if number not in states:
+                # 活动窗外、draft 或跨仓 PR 不派审、不追平、不合入；但只要开放 PR 列表显示挂着（或缺少字段未知是否挂着）
+                # GitHub 原生 auto-merge，仍须撤销，防止必需检查转绿后绕过 DevSkim 或人工确认门禁。
+                if pr.get("auto_merge", True) is not None:
+                    plan.append((entry, {"action": "ineligible-withdraw", "reason": skipped.get(number, "ineligible")},
+                                 "disable", True, None))
                 continue
-            armed = states[number].get("auto_merge") is not False
             claimed = False
             write: str | None
+            expected: tuple[str, int] | None = None
             try:
                 result, claimed, write = self._plan_one(pr, states[number], gate_ok, head_free and evidence_ok and gate_ok,
-                                                        number in reviewing_now, review_actions.get(number), bindings)
-                if result["action"] not in ("head-moved", "needs-human-confirm"):
+                                                        number in reviewing_now, review_actions.get(number), bindings,
+                                                        in_flight_review=number in in_flight)
+                if write == "merge":
+                    expected = self._merge_bindings.get(number)
+                    if expected is None:
+                        raise EvidenceInsufficient("合入前缺少本地审查 run_id 或仓库 ID")
+                if (write != "disable"
+                        and states[number].get("auto_merge") is False
+                        and result["action"] not in ("head-moved", "needs-human-confirm", "needs-reconcile")
+                        and result.get("review_ready", True)):
                     clean.add(number)
             except SourceUnreadable:
                 raise
             except Exception as error:  # 单个 PR 隔离；不明即不合入，并撤原生 auto-merge（失败关闭）
+                armed = states[number].get("auto_merge") is not False
                 kind = "evidence-insufficient" if isinstance(error, EvidenceInsufficient) else "error"
                 reason = str(error) if kind == "evidence-insufficient" else f"{type(error).__name__}: {error}"
                 result, write = {"action": kind, "reason": reason}, ("disable" if armed else None)
+            armed = states[number].get("auto_merge") is not False
             head_free = head_free and not claimed
-            plan.append((entry, result, write, armed))
-        for entry, result, write, armed in plan:
+            plan.append((entry, result, write, armed, expected))
+        for entry, result, write, armed, expected in plan:
             number, head = entry["pr"], entry["head"]
+            write_started = False
             try:
                 if write == "merge":
-                    self.github.merge(number, head)
+                    assert expected is not None
+                    expected_run_id, repo_id = expected
+                    with ExitStack() as lock_stack:
+                        try:
+                            lock_stack.enter_context(self.lane.pr_lock(number, blocking=False))
+                            ownership = lock_stack.enter_context(self.lane.head_status_lock(repo_id, head))
+                        except (BlockingIOError, EffectPending):
+                            lock_stack.close()
+                            clean.discard(number)
+                            result = {
+                                "action": "waiting",
+                                "reason": "PR 审查锁或 head 状态锁正被其他进程持有，下一轮再复核合入",
+                                "checks": {name: "success" for name in MERGE_CHECKS},
+                                "mergeable_state": states[number]["mergeable_state"],
+                                "queue_head": True,
+                                "review_ready": False,
+                            }
+                            if armed:
+                                write = "disable"
+                                write_started = True
+                                result.update(self._withdraw(number, True))
+                                if result.get("auto_merge_withdrawn"):
+                                    withdrawn.add(number)
+                        except Exception as error:
+                            # 单 PR 的锁目录权限/属主/IO 异常隔离在本 PR 内，先释放已取得锁再撤 auto-merge，不中断其余 PR。
+                            lock_stack.close()
+                            clean.discard(number)
+                            result = {
+                                "action": "evidence-insufficient",
+                                "reason": f"获取合入审查锁失败：{type(error).__name__}: {error}",
+                                "review_ready": False,
+                            }
+                            if armed:
+                                write = "disable"
+                                write_started = True
+                                result.update(self._withdraw(number, True))
+                                if result.get("auto_merge_withdrawn"):
+                                    withdrawn.add(number)
+                        else:
+                            # 在非阻塞 PR 锁 + (repo, head) 状态锁内只读核对本机进程表、本地登记历史与持久化 head 归属
+                            # （零网络读，不破坏“读超时在首次写之前”与单次检查语义），双锁持续持有到 merge 返回。
+                            live_reviewing = number in reviewing(self.rows())
+                            owner = ownership.owner()
+                            latest = latest_registered(
+                                [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
+                            )
+                            latest_outcome = latest["outcome"] if latest is not None else None
+                            latest_pub = latest_outcome.get("publication") if isinstance(latest_outcome, dict) else None
+                            if live_reviewing:
+                                lock_stack.close()
+                                clean.discard(number)
+                                result = {
+                                    "action": "waiting",
+                                    "reason": "本机仍有该 PR 的在途审查进程，禁止按旧回执合入",
+                                    "checks": {name: "success" for name in MERGE_CHECKS},
+                                    "mergeable_state": states[number]["mergeable_state"],
+                                    "queue_head": True,
+                                    "review_ready": False,
+                                }
+                                if armed:
+                                    write = "disable"
+                                    write_started = True
+                                    result.update(self._withdraw(number, True))
+                                    if result.get("auto_merge_withdrawn"):
+                                        withdrawn.add(number)
+                            elif not isinstance(owner, dict) or owner.get("run_id") != expected_run_id:
+                                lock_stack.close()
+                                clean.discard(number)
+                                result = {
+                                    "action": "needs-reconcile",
+                                    "reason": "head 状态归属已被其他审查 run 接管或缺失，禁止按旧回执合入",
+                                    "checks": {name: "success" for name in MERGE_CHECKS},
+                                    "mergeable_state": states[number]["mergeable_state"],
+                                    "queue_head": False,
+                                    "review_ready": False,
+                                }
+                                if armed:
+                                    write = "disable"
+                                    write_started = True
+                                    result.update(self._withdraw(number, True))
+                                    if result.get("auto_merge_withdrawn"):
+                                        withdrawn.add(number)
+                            elif (latest is None or latest["target"].get("run_id") != expected_run_id
+                                    or not self._matches_current_contract(latest)
+                                    or not isinstance(latest_outcome, dict) or latest_outcome.get("verdict") != "PASS"
+                                    or not isinstance(latest_pub, dict) or latest_pub.get("state") != "success"):
+                                lock_stack.close()
+                                clean.discard(number)
+                                result = {
+                                    "action": "waiting",
+                                    "checks": {name: "success" for name in MERGE_CHECKS},
+                                    "mergeable_state": states[number]["mergeable_state"],
+                                    "queue_head": True,
+                                    "review_ready": False,
+                                }
+                                if armed:
+                                    write = "disable"
+                                    write_started = True
+                                    result.update(self._withdraw(number, True))
+                                    if result.get("auto_merge_withdrawn"):
+                                        withdrawn.add(number)
+                            else:
+                                write_started = True
+                                self.github.merge(number, head)
+                                clean.add(number)
                 elif write == "update":
+                    write_started = True
                     self.github.update_branch(number, head)
                 elif write == "disable":
+                    write_started = True
                     result = {**result, **self._withdraw(number, True)}
                     if result.get("auto_merge_withdrawn"):
                         withdrawn.add(number)
             except SourceUnreadable as error:  # 写超时：结果不明，本轮余下的写不再做
-                actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
+                if write_started:
+                    actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
                 raise
-            except Exception as error:  # 写失败：不明即撤原生 auto-merge
+            except Exception as error:  # 写失败或锁内复核异常：清除 clean，不明即撤原生 auto-merge
+                clean.discard(number)
                 result = {"action": "error", "reason": f"{type(error).__name__}: {error}"}
                 if write != "disable":
                     try:

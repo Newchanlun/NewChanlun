@@ -584,7 +584,7 @@ class ExternalReview:
                 if previous.review_contract != target.review_contract:
                     raise IdentityError("审查合同已变更，请用新 attempt 保留旧证据")
                 return previous
-            with self._pr_lock(target.pr_number):
+            with self.pr_lock(target.pr_number):
                 used = (self.state_root / "runs").glob(
                     f"r{target.repository_id}-p{target.pr_number}-{target.base_sha}-{target.head_sha}-*-a{attempt}/target.json")
                 if any(used):
@@ -631,17 +631,25 @@ class ExternalReview:
             return False
 
     @contextmanager
-    def _pr_lock(self, number: int) -> Iterator[None]:
-        """同一 PR 的登记与沿用发布串行化（跨进程、跨 head）。
-        合同：发布沿用 success 时，所依据的登记历史读于本锁内，读后到请求结束前不可能再有同 PR 的新登记。"""
+    def pr_lock(self, number: int, *, blocking: bool = True) -> Iterator[None]:
+        """同一 PR 的登记、沿用发布与合入前复核串行化（跨进程、跨 head）。
+        blocking=True（默认）阻塞等待；blocking=False 时锁被占用立即抛出 BlockingIOError，供同步巡检循环避免阻塞。"""
         folder = self.state_root / "pr-locks"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(folder / f"p{number}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            fcntl.flock(fd, fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB))
             yield
         finally:
             os.close(fd)
+
+    _pr_lock = pr_lock
+
+    @contextmanager
+    def head_status_lock(self, repository_id: int, head_sha: str) -> Iterator[HeadOwnership]:
+        """与 StatusPublisher.publish 共用同一按 (repository_id, head_sha) 划分的非阻塞状态锁。"""
+        with head_status(self.state_root / "status-locks", repository_id, head_sha) as ownership:
+            yield ownership
 
     def head_status_owner(self, repository_id: int, head_sha: str) -> dict | None:
         """只读查看该 (repository_id, head_sha) 当前持久化的状态归属（publisher.json）；不创建目录。"""
@@ -1086,7 +1094,7 @@ class ExternalReview:
         admission = self.reuse_admission(target, source) if source is not None else None
         valid = source is not None and admission is not None and source["run_id"] == reused.get("run_id")
         if valid:
-            with self._pr_lock(target.pr_number):
+            with self.pr_lock(target.pr_number):
                 current = self.reuse_source(target)
                 if current is not None and current["run_id"] == reused.get("run_id"):
                     saved["publication"] = publisher.publish("success", reused["run_id"])
@@ -1165,7 +1173,7 @@ class ExternalReview:
                 reuse = self.reusable(target) if target.reuse_planned else None
                 if reuse is not None:
                     source, admission = reuse
-                    with self._pr_lock(target.pr_number):
+                    with self.pr_lock(target.pr_number):
                         # 部署准入在锁外，可能耗时；锁内重读历史，来源仍是同一个才发布。
                         current = self.reuse_source(target)
                         if current is not None and current["run_id"] == source["run_id"]:
