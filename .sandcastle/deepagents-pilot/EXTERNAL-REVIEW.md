@@ -52,9 +52,11 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 未发送终态且无 `publication` 时，归属有效的中途 `STALE` 不挡追平。已有的 `verdict`、`stale_from_verdict` 和 `state` 必须有效且相容。`STALE` 缺少 `stale_from_verdict` 时，从 `state` 推断原裁决：`success` 对应 `PASS`，`failure` 对应 `BLOCK`。当前分级契约下，原裁决或当前裁决是 `PASS` 或 `BLOCK` 时，须有完整自洽的 `graded_round`。非沿用裁决的分级明细还须与 `reviews` 和 `verifier` 重算的结果一致。未发布的沿用裁决仍须通过沿用证据校验。登记、当前契约裁决或当前契约终态 journal 损坏时，落后的 PR 不追平，也不占队首。
 
-读取绑定 App 的审查状态时，失败或在途的最新同名 check run 优先。若 check run 成功，则保留现有的 commit status（含 ID 和描述），无论该 status 成功或失败；没有 commit status 时，成功的 check run 不能代替合入所需的发布回执。同名 check run 有 `started_at` 时按开始时间取最新，同一时间按 ID 决胜；缺少有效 `started_at` 的记录中取最大 ID，若该记录仍在途或 ID 更新，就不让旧记录覆盖它。
+读取绑定 App 的审查状态时，失败或在途的最新同名 check run 优先。若 check run 成功，则保留现有的 commit status（含 ID 和描述），无论该 status 成功或失败。没有 commit status 时，成功的 check run 不能代替合入所需的发布回执。巡检将带时区的有效 ISO 8601 `started_at` 转为 UTC 比较。同一时刻按 ID 取最新。缺失、无时区或无法解析的时间按无开始时间处理。这组记录取最大 ID。如果该记录仍在途或 ID 比按时间选出的记录更新，就优先采用它。
 
-远端 `deepagents/review` 检查失败、状态为 `failure` 或 `error`，或最新 check run 仍在途时，巡检不自动追平，也不让该 PR 占队首。旧契约的远端失败也阻止追平。即使检查列表没有审查结果，计划与写前复核也须读取绑定 App 的 `review_status`。无法核实该 App 的 Bot 身份时，按证据不足处理，不追平、不占队首。已发布的本地失败、无法核对的终态记录，以及未发布的沿用裁决与派发或 checkout 证据冲突，都会阻止追平。
+远端 `deepagents/review` 检查失败，或绑定 App 的 `review_status` 为 `failure` 或 `error` 时，PR 不占队首。即使 CI 未完成、检查列表没有审查结果，或同名 check run 已成功，巡检也会在分配队首前核对绑定 App 的 `review_status`。无法核实该 App 的 Bot 身份时，按证据不足处理，不占队首。
+
+上述远端失败状态也阻止追平，包括旧契约的远端失败。落后的 PR 若最新 check run 仍在途，也不占队首、不追平。已发布的本地失败、无法核对的终态记录，以及未发布的沿用裁决与派发或 checkout 证据冲突，同样阻止追平。
 
 自动合入要求远端检查全绿、本地无在途审查，且当前 head、当前契约下最新登记的 run 已发布 PASS。旧 head 或旧契约的裁决不能作为合入凭据。登记损坏、错放，或最新 run 未完结、非 PASS、证据不可读时，不回退到旧绿灯。
 
@@ -64,7 +66,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护读取失败、仓库设置无法确认或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 的原生 auto-merge，即使计划时未挂。
 
-复核发现 `allow_auto_merge=true` 或设置读取出错时，巡检取消本轮剩余的合入与追平。只要读取未超时，巡检还会重读同轮其他活动 PR，撤掉其中已挂原生 auto-merge 或挂载状态不明的 PR。复读某个 PR 超时，巡检停止复读。失败关闭流程将该 PR 和所有尚未复读的活动 PR 视为挂载状态不明并尝试撤销，包括需要人工确认的 PR。
+复核发现 `allow_auto_merge=true` 或设置读取出错时，巡检取消本轮剩余的合入与追平。只要读取未超时，巡检还会重读同轮其他活动 PR，撤掉其中已挂原生 auto-merge 或挂载状态不明的 PR。复读某个 PR 超时，巡检停止复读。失败关闭流程将该 PR 和所有尚未复读的活动 PR 视为挂载状态不明并尝试撤销。
+
+双锁内重读分支保护或 `allow_auto_merge` 超时时，巡检先尝试撤销当前 PR 的原生 auto-merge，并作废计划阶段的分类和挂载状态。失败关闭流程随后尝试撤销其余未撤销的活动 PR，包括普通 PR、需要人工确认的 PR 和计划时未挂载的 PR。
 
 任何撤销请求超时后，巡检记录超时并立即停止本轮写入，不重试该 PR，也不再撤其他 PR。剩余 PR 留到下轮处理。
 
@@ -113,7 +117,11 @@ kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「�
 
 FIFO、符号链接和损坏的 `receipt.json` 都不算回执。监督进程仍在运行时，控制器继续等，不汇总、不发 `error`。确认进程退出后，若回执路径不存在，控制器补记失败；若路径存在但回执无效，则保留现场，由工蜂校验拒绝。
 
-卷和容器回收（`reap_review_volumes`）与 checkout 回收共用已绑定 PID 和身份核验。已登记派发后，没有可核验的已绑定 PID 就保留 checkout，不补删卷；只有终态回执是 `SupervisorNotStarted` 且 `process.json`、`supervisor.json` 均不存在时，才可按未启动回收 checkout。卷与容器回收须有有效的 `target.json`，目标目录键一致，且至少有一个已绑定的监督 PID、所有已绑定 PID 均已退出。仅剩有效的 `launch.json` 时记 `supervisor_state_unknown` 并保留资源。已存在的 `launch.json` 或 `process.json` 不可读、缺少有效派发 ID，或 `process.json` 缺少正整数 PID 时，视为派发身份冲突，而非记录不存在。即使其他 PID 已退出且回执显示容器已关闭，也保留 checkout、容器和卷。
+卷和容器回收（`reap_review_volumes`）与 checkout 回收共用已绑定 PID 和身份核验。已登记派发后，没有可核验的已绑定 PID 就保留 checkout，不补删卷。只有终态回执是 `SupervisorNotStarted` 且 `process.json`、`supervisor.json` 均不存在时，才可按未启动回收 checkout。
+
+回收卷和容器前，控制器确认 `target.json` 满足登记契约，仓库 ID 为 `REPOSITORY_ID`，PR 号与 `registered_at_ns` 为正整数，且目录名与目标的键一致。登记无效或没有绑定 PID 时，记 `supervisor_state_unknown` 并保留资源。登记有效且所有已绑定 PID 均退出时，才可回收。
+
+已存在的 `launch.json` 或 `process.json` 不可读、缺少有效派发 ID，或 `process.json` 缺少正整数 PID 时，视为派发身份冲突，而非记录不存在。即使其他 PID 已退出且回执显示容器已关闭，也保留 checkout、容器和卷。
 
 `outcome.json` 的 `worker_digests` 绑定校验实际读取的 `launch.json`、`receipt.json`、`events.jsonl` 和 `session.jsonl` 原始字节 SHA-256；校验与摘要读取只接受常规文件，并使用 `O_NOFOLLOW | O_NONBLOCK`。正常续跑时，当前策略合同不符则记 `STALE`，不派发新审，也不续发未发送的终态。续发、`STALE` 恢复和跨部署迁移均独立扫描 `status-{success,failure,error}` 三种终态 journal。只有一条为 `pending` 或 `done` 时，控制器只读认领，不覆盖远端状态。有多条发送记录、缺少对应的 `outcome.json`，或分级裁决与 journal 冲突时，转人工对账。
 

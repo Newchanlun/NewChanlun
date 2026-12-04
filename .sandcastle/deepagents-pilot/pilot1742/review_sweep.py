@@ -47,7 +47,7 @@ allow_auto_merge=false，2026-11-09 由主控关闭），GitHub 原生 auto-merg
 持双锁读远端之前和发出写请求之前，均复核控制器及已登记的独立监督进程。ps 读取限时 PS_TIMEOUT_SECONDS。
 每个 gh 调用都有 GH_TIMEOUT_SECONDS 上限；超时按输入源读不到处理（SourceUnreadable），整轮作废、下轮重试，
 读阶段遇到第一个超时就中止。写前复核超时时，先尽力撤当前 PR 的原生 auto-merge，再由 fail_closed 处理其余未确认的 PR。
-fail_closed 自身遇到第一个撤销超时便停下。补对象的 fetch 另有自己的上限。
+写前重读合入门超时还会作废所有未撤销活动 PR 的计划分类与挂载快照。任一撤销超时便停下。补对象的 fetch 另有自己的上限。
 检查结论绑定发布来源：必需检查只认 main 分支保护为它绑定的 app_id（status 按该 App 的 bot 账号、check run 按
 app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS）；同名但出自别的 App 的结论一律不算。
 分支保护须 strict 与 enforce_admins 都开、两项必需检查都绑定了 app，否则本轮不合入、不追平。
@@ -61,7 +61,7 @@ app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS�
 撤销本身也超时就停下、下轮再撤。写本身超时记 write-unknown，余下的写不做。本轮中止前已做的动作随异常带出，照常写日志。补对象的 fetch 另有 FETCH_TIMEOUT_SECONDS，
 一轮里失败一次后其余 PR 不再 fetch。
 追平只给队首（CI 节流：同一时刻只让一个 PR 占一整轮 CI）。队首是按 PR 号排第一个仍可能合入的 PR；冲突（dirty）、本 head
-当前契约的终态待对账或无效、已有失败的独审结论（已证实只属旧契约的除外）、审查卡在要操作员处理的状态（STUCK_REVIEW）、不落后却有合入检查失败、或不落后且三项检查全绿
+当前契约的终态待对账或无效、绑定 App 的有效审查状态为 failure 或 error、审查卡在要操作员处理的状态（STUCK_REVIEW）、不落后却有合入检查失败、或不落后且三项检查全绿
 却仍不可合入（mergeable_state 停在 blocked/unknown 等，例如 main 另有未满足的保护规则）的 PR 不占队首。远端检查全绿
 但当前审查契约未通过，且没有在途或排队的新审时，也让出队首。队首落后、且本地没有它的在途审查（活进程或本轮刚派出）
 时追平，用 expected_head_sha 绑定 head（服务端 422 拒绝不符）；队首不落后（在等审查或 CI）时，其他落后的 PR 一律不追平。
@@ -211,6 +211,16 @@ class GitHubPort(Protocol):
     def disable_auto_merge(self, number: int) -> None: ...
 
 
+def _parse_iso_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str) or "T" not in value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo is not None else None
+    except (ValueError, OverflowError):
+        return None
+
+
 class GhCli:
     def __init__(self, repository: str = REPO, timeout: float = GH_TIMEOUT_SECONDS):
         self.repository, self.timeout = repository, timeout
@@ -264,12 +274,15 @@ class GhCli:
 
         latest = {}
         for name, group in groups.items():
-            with_started: list[dict[str, Any]] = []
+            with_started: list[tuple[datetime, dict[str, Any]]] = []
             without_started: list[dict[str, Any]] = []
             for run in group:
-                bucket = with_started if isinstance(run.get("started_at"), str) and run["started_at"] else without_started
-                bucket.append(run)
-            best_started = max(with_started, key=lambda r: (r["started_at"], r["id"]), default=None)
+                if (started := _parse_iso_timestamp(run.get("started_at"))) is None:
+                    without_started.append(run)
+                else:
+                    with_started.append((started, run))
+            newest = max(with_started, key=lambda item: (item[0], item[1]["id"]), default=None)
+            best_started = newest[1] if newest is not None else None
             best_unstarted = max(without_started, key=lambda r: r["id"], default=None)
             # 无法按开始时间排除的在途检查，以及更新 ID 的记录，都不能被旧完成记录覆盖。
             if best_unstarted is not None and (
@@ -999,18 +1012,22 @@ class Sweep:
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        # 不落后时，本地终态有阻断、检查失败或三项全绿仍不可合入的 PR 让出队首。
+        # 不落后时也要排除远端审查失败：checks 的成功 check run 可能盖住失败的 commit status。
         all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
         candidate = (not supervisor_blocked and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
                      and not any(checks.get(name) == "failure" for name in MERGE_CHECKS)
                      and (not all_green or state["mergeable_state"] in ("clean", "unstable"))
                      and self._local_current_run_clear(number, head))
+        remote_status = None
+        if candidate and app_id is not None:
+            remote_status = self._read_review_status(head, app_id)
+            if remote_status is not None and remote_status.get("state") in ("failure", "error"):
+                candidate = False
         is_head = candidate and head_free
         merge_ready = gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green
-        if merge_ready and not reviewing_now and not supervisor_blocked and app_id is not None:
-            remote_status = self._read_review_status(head, app_id)
-            if self._current_contract_passed(number, head, remote_status):
-                return {"action": "merged"}, candidate, "merge"
+        if (candidate and merge_ready and not reviewing_now and app_id is not None
+                and self._current_contract_passed(number, head, remote_status)):
+            return {"action": "merged"}, candidate, "merge"
         review_pending = reviewing_now or review_action in ("queued", "launch", "resume-review", "resume-publish", "running")
         if merge_ready and not review_pending:
             candidate = is_head = False
@@ -1198,7 +1215,12 @@ class Sweep:
                                             self._read_merge_gate()
                                         )
                                     except SourceUnreadable:
-                                        clean.clear()  # 门禁读取超时，失败关闭不能跳过计划阶段已分类的 PR。
+                                        # 门禁超时后，计划阶段的分类和未挂载快照均不再可信。
+                                        clean.clear()
+                                        for other in pulls:
+                                            other_num = other["number"]
+                                            if other_num not in withdrawn and not self._eligible(other):
+                                                states.setdefault(other_num, {})["auto_merge"] = True
                                         raise
                                     if latest_native:
                                         native_recheck = True

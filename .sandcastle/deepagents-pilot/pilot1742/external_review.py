@@ -678,7 +678,8 @@ def _reaper_supervisor_state(worker: Path, launch: dict, live_pids: Collection[i
         target = ReviewTarget(**target_raw)
     except TypeError:
         return "supervisor_state_unknown"
-    if worker.parent.name != target.key:
+    if (not _valid_target_contract(target) or target.repository_id != REPOSITORY_ID
+            or type(target.pr_number) is not int or target.pr_number <= 0 or worker.parent.name != target.key):
         return "supervisor_state_unknown"
     pids, _ = _recorded_supervisor_pids(worker, target, launch)
     if pids is None:

@@ -730,14 +730,15 @@ def test_locked_gate_failure_withdraws_auto_merge_armed_after_planning(lane, mon
             sweep.tick()
         assert caught.value is (withdraw_timeout if fault.startswith("读取失败") else read_timeout)
         actions = caught.value.actions
-        assert acts(actions, 1811) == ["done"]
         if "撤销" in fault:
+            assert acts(actions, 1811) == ["done"]
             assert github.calls == [("disable", number)]  # 不重试当前 PR，也不撤尚未分类的 PR。
             assert caught.value.withdrawal_timed_out
             assert not any(a["action"] == "fail-closed-withdraw" for a in actions)
         else:
+            assert acts(actions, 1811) == ["done", "fail-closed-withdraw"]
             assert acts(actions, 1812)[-1] == "fail-closed-withdraw"
-            assert github.calls == [("disable", number), ("disable", 1812)]
+            assert github.calls == [("disable", number), ("disable", 1811), ("disable", 1812)]
     else:
         actions = sweep.tick()
         assert github.calls[0] == ("disable", number)
@@ -746,6 +747,54 @@ def test_locked_gate_failure_withdraws_auto_merge_armed_after_planning(lane, mon
     assert record["auto_merge_withdrawn"] is ("撤销" not in fault)
     if "撤销" in fault:
         assert record["withdraw_error"] == str(withdraw_timeout)
+
+
+@pytest.mark.parametrize("endpoint", ["required_checks", "allow_auto_merge"])
+@pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
+@pytest.mark.parametrize("withdraw_times_out", [False, True], ids=["已撤销", "撤销超时"])
+def test_locked_gate_timeout_invalidates_unarmed_peer_snapshots(lane, monkeypatch, endpoint, behind, withdraw_times_out):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    _more_pulls(lane, github, [1811, 1812, 1813])
+    target = published_pass(lane, github=github)
+    number, head = target.pr_number, target.head_sha
+    green(github, head)
+    github.states[number] = {"mergeable_state": "behind" if behind else "clean"}
+    github.files[1812] = [{"filename": "credentials.json"}]
+    github._pr(1813)["draft"] = True
+    gate, disable = getattr(github, endpoint), github.disable_auto_merge
+    gate_timeout = SourceUnreadable(endpoint, subprocess.TimeoutExpired(["gh"], 1))
+    withdraw_timeout = SourceUnreadable("disable_auto_merge", subprocess.TimeoutExpired(["gh"], 1))
+    reads = 0
+
+    def read_gate():
+        nonlocal reads
+        reads += 1
+        if reads == 1:
+            return gate()
+        _assert_review_write_locks_held(lane, number, head)
+        for n in (1811, 1812, 1813):
+            assert github.pr(n)["auto_merge"] is False
+            github.states[n] = {"auto_merge": True}
+        raise gate_timeout
+
+    def withdraw(n):
+        disable(n)
+        if n == number and withdraw_times_out:
+            raise withdraw_timeout
+
+    monkeypatch.setattr(github, endpoint, read_gate)
+    monkeypatch.setattr(github, "disable_auto_merge", withdraw)
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+
+    assert reads == 2 and caught.value is gate_timeout
+    assert caught.value.withdrawal_timed_out is withdraw_times_out
+    assert github.calls == [("disable", number)] + ([] if withdraw_times_out else [("disable", 1811), ("disable", 1812)])
+    actions = caught.value.actions
+    record = next(a for a in actions if a.get("pr") == number and a["action"] == "evidence-insufficient")
+    assert record["auto_merge_withdrawn"] is not withdraw_times_out
+    assert [a["pr"] for a in actions if a["action"] == "fail-closed-withdraw"] == (
+        [] if withdraw_times_out else [1811, 1812])
 
 
 @pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
@@ -939,7 +988,8 @@ def test_detached_supervisor_blocks_plan_and_locked_write(lane, monkeypatch, slo
     actions = sweep.merge_actions([pr], {number: github.pr(number)})
     assert acts(actions, number) == ["behind-waiting" if behind else "waiting"] and not github.calls
     assert sweep._supervisor_activity(number, head, host.rows) == ("blocked" if evidence == "仅派发登记" else "live")
-    plan_read = stage != "计划" or (behind and evidence != "仅派发登记")
+    # 存活监督阻止写入，但仍要核对绑定 App 的状态，才能确定正在等审查的 PR 是否占队首。
+    plan_read = stage != "计划" or evidence != "仅派发登记"
     assert len(reads) == int(plan_read) + int(stage == "写请求前")
     if stage == "计划":
         if evidence == "仅派发登记":
@@ -3909,6 +3959,11 @@ def test_review_status_combines_bound_check_run_and_commit_receipt(
     ("queued", 2, 7, 2, "pending"),
     ("completed", 8, None, 8, "failure"),
     ("completed", 2, None, 4, "success"),
+    ("queued", 8, "0", 8, "pending"),
+    ("in_progress", 8, "not-a-time", 8, "pending"),
+    ("completed", 2, "not-a-time", 4, "success"),
+    ("completed", 8, "2026-11-09T00:00:01", 8, "failure"),
+    ("completed", 8, "2026-11-09", 8, "failure"),
 ])
 def test_gh_bound_check_run_without_start_time(monkeypatch, status, run_id, started_at, winner, state):
     head, app_id, slug = "a" * 40, 5664795, "newchanlun-review-gate"
@@ -3925,8 +3980,31 @@ def test_gh_bound_check_run_without_start_time(monkeypatch, status, run_id, star
     }
 
 
+@pytest.mark.parametrize(("utc", "offset", "winner", "state"), [
+    ("2026-11-09T01:00:00Z", "2026-11-09T08:59:59+08:00", 4, "success"),
+    ("2026-11-09T01:00:00Z", "2026-11-08T17:00:01-08:00", 8, "failure"),
+    ("2026-11-09T01:00:00Z", "2026-11-08T17:00:00-08:00", 8, "failure"),
+])
+def test_gh_bound_check_run_orders_by_instant(monkeypatch, utc, offset, winner, state):
+    head, app_id, slug = "a" * 40, 5664795, "newchanlun-review-gate"
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    runs = [
+        {**_run(review.CONTEXT, "success", app_id, 4), "started_at": utc},
+        {**_run(review.CONTEXT, "failure", app_id, 8), "started_at": offset},
+    ]
+    bindings = {review.CONTEXT: app_id}
+    monkeypatch.setattr(cli, "_gh", _gh_fake([], runs, {slug: app_id}))
+
+    assert cli._bound_check_runs(head, bindings)[review.CONTEXT]["id"] == winner
+    assert cli.checks(head, bindings) == {review.CONTEXT: state}
+    assert cli.review_status(head, app_id) == {
+        "id": winner, "sha": head, "state": state, "description": "", "source": "check_run",
+    }
+
+
 @pytest.mark.parametrize("behind", [False, True], ids=["合入", "追平"])
-def test_queued_check_without_start_time_blocks_write_under_both_locks(lane, monkeypatch, behind):
+@pytest.mark.parametrize("started_at", [None, "0"])
+def test_queued_check_without_start_time_blocks_write_under_both_locks(lane, monkeypatch, behind, started_at):
     sweep, _, github = make(lane, run=False, auto_merge=True)
     target = published_pass(lane, github=github)
     number, head = target.pr_number, target.head_sha
@@ -3944,7 +4022,7 @@ def test_queued_check_without_start_time_blocks_write_under_both_locks(lane, mon
     def read_status(sha, app):
         if reads:
             _assert_review_write_locks_held(lane, number, head)
-            runs.append({**_run(review.CONTEXT, None, app_id, 8), "status": "queued", "started_at": None})
+            runs.append({**_run(review.CONTEXT, None, app_id, 8), "status": "queued", "started_at": started_at})
         remote = cli.review_status(sha, app)
         reads.append(remote)
         return remote
@@ -3992,6 +4070,47 @@ def test_behind_queue_uses_effective_bound_review_status(lane, monkeypatch, chec
         assert actions[0]["queue_head"] is False and "review_contract" not in actions[0]
         assert acts(actions, 1811) == ["update-branch"]
         assert github.calls == [("update", 1811, other_head)]
+
+
+@pytest.mark.parametrize("state", ["failure", "error", "unknown-bot"])
+def test_current_pr_waiting_for_ci_yields_queue_head_on_bound_review_failure(lane, monkeypatch, state):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    _more_pulls(lane, github, [1811])
+    number, head = lane.gateway.pr["number"], lane.gateway.pr["head"]["sha"]
+    github.states[1811] = {"mergeable_state": "behind"}
+    app_id, slug = github.required[review.CONTEXT], "newchanlun-review-gate"
+    resolved = state != "unknown-bot"
+    cli = module.GhCli("Newchanlun/NewChanlun")
+    statuses = [{**_status(review.CONTEXT, state if resolved else "failure", f"{slug}[bot]"), "id": 1001, "sha": head}]
+    runs = [_run(review.CONTEXT, "success", app_id),
+            {**_run("ci-ok", None, 15368), "status": "in_progress"},
+            _run("DevSkim", "success", 15368)]
+    monkeypatch.setattr(cli, "_gh", _gh_fake(statuses, runs, {slug: app_id if resolved else 1}))
+    bindings = {**github.required, "DevSkim": 15368}
+    assert cli.checks(head, bindings) == {review.CONTEXT: "success", "ci-ok": "pending", "DevSkim": "success"}
+    reads = []
+
+    def read_review_status(sha, app):
+        if sha == head:
+            reads.append(sha)
+            remote = cli.review_status(sha, app)
+            assert remote is not None and remote["state"] == state
+            return remote
+        return None
+
+    monkeypatch.setattr(github, "checks", lambda sha, bound: cli.checks(sha, bound) if sha == head else {})
+    monkeypatch.setattr(github, "review_status", read_review_status)
+    actions = sweep.tick()
+
+    assert reads == [head]
+    front = actions[-2]
+    assert front["pr"] == number
+    if resolved:
+        assert front["action"] == "waiting" and front["queue_head"] is False
+    else:
+        assert front["action"] == "evidence-insufficient" and "无法核实审查 App" in front["reason"]
+    assert acts(actions, 1811)[-1] == "update-branch"
+    assert github.calls == [("update", 1811, github._pr(1811)["head"]["sha"])]
 
 
 def test_spoofed_same_name_checks_from_other_apps_do_not_count(monkeypatch):

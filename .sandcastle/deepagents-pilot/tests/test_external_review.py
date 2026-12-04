@@ -984,6 +984,41 @@ def test_reaper_requires_bound_supervisor_exit(lane, monkeypatch, vm_trims, scen
                                   "volumes": [volume], "containers": ["reviewer"]}
 
 
+@pytest.mark.parametrize(("field", "value"), [
+    ("registered_at_ns", 0),
+    ("registered_at_ns", -1),
+    ("registered_at_ns", "1"),
+    ("review_contract", "无效契约"),
+    ("attempt", 0),
+    ("repository_id", module.REPOSITORY_ID + 1),
+    ("pr_number", 0),
+])
+def test_reaper_retains_bound_resources_when_registration_is_invalid(lane, monkeypatch, vm_trims, field, value):
+    target = lane.target(1810, 1)
+    invalid = replace(target, **{field: value})
+    folder = lane.state_root / "runs" / invalid.key
+    worker = folder / MODELS[0]
+    launch_id = str(uuid.uuid4())
+    volume = module.REVIEW_VOLUME_PREFIX + launch_id
+    launch = {"launch_id": launch_id, "model": worker.name,
+              **{key: getattr(invalid, key) for key in module._TARGET_RECEIPT_FIELDS}}
+    module._save(folder / "target.json", asdict(invalid))
+    module._save(worker / "launch.json", launch)
+    module._save(worker / "process.json", {"pid": 4100, "launch_id": launch_id})
+    monkeypatch.setattr(module, "_ps_rows", list)
+    lane.docker = FakeDocker({volume: launch_id}, {"reviewer": (launch_id, volume)})
+
+    assert module._reaper_supervisor_state(worker, launch, set()) == "supervisor_state_unknown"
+    entries = lane.reap_review_volumes()
+
+    assert entries[0] == {"action": "retained", "reason": "supervisor_state_unknown", "launch_id": launch_id,
+                          "volumes": [volume], "containers": ["reviewer"]}
+    assert len(lane.docker.calls) == 2  # 只允许列举卷和容器。
+    assert lane.docker.volumes == {volume: launch_id}
+    assert lane.docker.containers == {"reviewer": (launch_id, volume)}
+    assert vm_trims == []
+
+
 def test_reaper_trims_vm_only_after_removing_a_volume(lane, vm_trims):
     """#1986：本轮删掉了卷才 trim，trim 以 checkout_root 为节流根、结果记进 reaper 日志；没删卷不 trim。"""
     dead, name = _dead_launch(lane, 1)
