@@ -21,17 +21,18 @@ sync(number, base, head)，未注入报 needs-source-sync。
 
 合入（--auto-merge，用宿主 gh 凭据；本模块不构造 App 身份，审查身份归 external_review）：不预先挂 auto-merge。
 只有同时满足下列条件才合入，用 REST PUT /pulls/{n}/merge 并带 sha=<该 head>，由 GitHub 服务端拒绝 head 不符（409）：
-- main 的分支保护 strict 开着，且必需检查同时含 deepagents/review 与 ci-ok，两者都绑定了来源 app（没绑定的谁都能发同名 success）；
-- deepagents/review 绑定的是 IDENTITY_CONFIG 配的审查专用 App，且不是执行器 App 5486877（执行器交付时自写
-  deepagents/review=success；绑定它时 draft 一标 ready，同一轮刚派出的正式审查还没发 pending 就会被合入）；
+- main 的分支保护 strict 开着，且必需检查同时含 deepagents/review/v3 与 ci-ok，两者都绑定了来源 app（没绑定的谁都能发同名 success）；
+- deepagents/review/v3 绑定的是 IDENTITY_CONFIG 配的审查专用 App，且不是执行器 App 5486877（执行器交付时自写
+  deepagents/review=success，不满足正式三审必需检查；绑定执行器 App 时将失去来源隔离）；
   不满足或身份文件缺失、读不了时记 auto-merge-unsafe，本轮不合入；
-- 该精确 head 上 deepagents/review、ci-ok、DevSkim 都是 success，且 GitHub 判定可合入（clean/unstable）；
+- 该精确 head 上 deepagents/review/v3、ci-ok、DevSkim 都是 success，且 GitHub 判定可合入（clean/unstable）；
 - 该 head 的完整改动清单可判定且不触及人工确认两类（HUMAN_GATED：实盘下单或资金、密钥或凭证）。
 两类的出处：用户裁定留痕 https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631
 唯一的自动合入路径是本模块带 sha 的 REST 合入：仓库设置 allow_auto_merge 已关（GET /repos/{owner}/{repo} 的
 allow_auto_merge=false，2026-11-09 由主控关闭），GitHub 原生 auto-merge 根本挂不上，所以有写权限的人也不能在两轮之间给
 触及两类的 PR 挂原生 auto-merge、等检查转绿由 GitHub 自己合入。sweep 每轮读这个设置：为 true 或读不到时本轮一律不合入、
-不追平，记 native-auto-merge-enabled；撤原生 auto-merge 的逻辑保留，作为纵深防御。
+不追平，记 native-auto-merge-enabled；凡本轮不会由 sweep 立即带 sha 合入、却观测到挂着（或未知是否挂着）原生 auto-merge
+的开放 PR，均撤销其原生 auto-merge（不以正式审查是否通过为条件），防止绕过 DevSkim 或人工确认门禁。
 合入在代码里默认关；只给 --review-sweep 时只派审。#1915 合入后（main 的合入不设人工批准），部署模板加了
 --review-sweep-auto-merge；关掉的方法见 EXECUTOR.md「附带正式审查」。
 完整清单：files 接口最多 3000 个且需与 changed_files 相符；否则用本地精确 diff；两者都拿不到报 evidence-insufficient
@@ -119,7 +120,7 @@ GATED_APP_IDS = {"DevSkim": 15368}
 # 现场核对 id；不在表里的 App 发的 status 一律不算（失败关闭）。
 APP_SLUGS = {5486877: "newchanlun-deepagents-1742", 5664795: "newchanlun-review-gate", 15368: "github-actions"}
 GH_TIMEOUT_SECONDS = 60
-# 执行器 App：交付时在冻结 head 上自写 deepagents/review=success（作者侧独审，不是正式非作者双审）。
+# 执行器 App：交付时在冻结 head 上自写 deepagents/review=success（作者侧交付状态，不是正式非作者三审）。
 EXECUTOR_APP_ID = DEFAULT_IDENTITY["app_id"]
 
 
@@ -136,7 +137,7 @@ def configured_review_app(config: Path = IDENTITY_CONFIG) -> int | None:
 #   https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631
 # CI 与分支保护配置（workflows、actions、DevSkim 门脚本、基线与误报清单）不再交人工确认。已接受的风险：改 CI 的 PR
 # 在自己的合并 ref 上运行自己定义的 ci-ok 与 DevSkim，必需检查的 app 绑定挡不住它把这两项改成恒成功或放宽扫描准入，
-# 所以对这类 PR 只剩精确 head 上的双模型非作者独审（deepagents/review）。审查提示词（external_review.PROMPT）是通用
+# 所以对这类 PR 只剩精确 head 上的三模型非作者独审（deepagents/review/v3）。审查提示词（external_review.PROMPT）是通用
 # 审阅提示，没有专门要求拦截放宽必需检查或 DevSkim 基线的改动；原来按内容判基线放宽的检测随 CI 类一起删掉，没有替代。
 # 这是接受的风险，不是已实现的缓解：要补，须改审查提示词（会改变 REVIEW_CONTRACT，旧结论不能沿用），不在本模块。
 # 两类的边界按仓库实际入口定（2026-11-07 逐个核对用途），不按名字猜；新增同类入口时更新本表。
@@ -609,7 +610,7 @@ class Sweep:
         return sorted(p for p in raw.decode().split("\0") if p)
 
     def _latest_review_info(self, number: int, head: str, remote_review: str | None) -> tuple[str, str | None, int | None]:
-        """比对本 PR、本 head 本地最新登记 run、head 归属与远端 deepagents/review 状态及描述，
+        """比对本 PR、本 head 本地最新登记 run、head 归属与远端 deepagents/review/v3 状态及描述，
         返回 (state, run_id, repository_id)，其中 state 为四态之一：
         - ready：本地最新 run 属当前审查合同、已发布 PASS、head 持久化归属指向同一 run_id，且远端为 success 且非空描述逐字一致；
         - blocked：本地最新 run 已发布非 PASS（BLOCK/FAILED），且远端一致为 failure；
@@ -704,21 +705,25 @@ class Sweep:
                      and (behind or not any(checks.get(name) == "failure" for name in MERGE_CHECKS))
                      and (behind or not remote_all_green or state["mergeable_state"] in ("clean", "unstable")))
         is_head = candidate and head_free
-        if not review_ready and armed:
-            # 本地审查未在当前合同下放行而 PR 仍挂着 GitHub 原生 auto-merge：先撤掉原生 auto-merge，
-            # 防止远端残留旧 attempt/其他 PR 的 success 在其余 CI 转绿后被 GitHub 自行合入。
+        will_merge = not behind and gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green
+        if armed and not will_merge:
+            # 只要 PR 仍挂着 GitHub 原生 auto-merge 且本轮不会由 sweep 立即带 sha 合入，一律撤销原生 auto-merge：
+            # DevSkim 不在分支保护必需检查内，即使本地三审已通过、或仓库误开 allow_auto_merge，保留原生 auto-merge
+            # 仍可能在 ci-ok 转绿后绕过 DevSkim 或人工确认门禁。
             if behind:
                 return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
-                        "queue_head": is_head, "review_ready": False}, candidate, "disable"
+                        "queue_head": is_head,
+                        **({} if review_ready else {"review_ready": False})}, candidate, "disable"
             return {"action": "waiting", "checks": {name: checks.get(name) for name in MERGE_CHECKS},
-                    "mergeable_state": state["mergeable_state"], "queue_head": is_head, "review_ready": False,
+                    "mergeable_state": state["mergeable_state"], "queue_head": is_head,
+                    **({} if review_ready else {"review_ready": False}),
                     **({} if gate_ok else {"gate": "ci-ok 未设为必需检查"})}, candidate, "disable"
         if behind:
             if is_head and not reviewing_now:  # 本地有在途审查时不追平
                 return {"action": "update-branch"}, True, "update"
             return {"action": "behind-waiting", "review": review, "reviewing": reviewing_now,
                     "queue_head": is_head}, candidate, None
-        if gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green:
+        if will_merge:
             assert run_id is not None and repo_id is not None
             self._merge_bindings[number] = (run_id, repo_id)
             return {"action": "merged"}, candidate, "merge"
@@ -829,7 +834,9 @@ class Sweep:
                     expected = self._merge_bindings.get(number)
                     if expected is None:
                         raise EvidenceInsufficient("合入前缺少本地审查 run_id 或仓库 ID")
-                if (result["action"] not in ("head-moved", "needs-human-confirm", "needs-reconcile")
+                if (write != "disable"
+                        and states[number].get("auto_merge") is False
+                        and result["action"] not in ("head-moved", "needs-human-confirm", "needs-reconcile")
                         and result.get("review_ready", True)):
                     clean.add(number)
             except SourceUnreadable:
@@ -933,6 +940,7 @@ class Sweep:
                             else:
                                 write_started = True
                                 self.github.merge(number, head)
+                                clean.add(number)
                 elif write == "update":
                     write_started = True
                     self.github.update_branch(number, head)

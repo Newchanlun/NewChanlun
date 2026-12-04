@@ -499,6 +499,74 @@ def test_native_auto_merge_withdrawn_when_old_success_or_diverged_and_ci_pending
     assert github.calls == [("disable", 1810)]
 
 
+@pytest.mark.parametrize("allow_mode", ["enabled", "unreadable", "disabled"])
+def test_armed_native_auto_merge_withdrawn_even_when_v3_review_ready_and_devskim_not_green(lane, allow_mode):
+    """即使当前 v3 三审已 PASS（review_ready=True），只要 PR 挂着原生 auto-merge 且本轮不会由 sweep 立即合入
+    （例如 DevSkim 失败/等待、ci-ok 未完成或仓库允许原生 auto-merge），必须立即撤销原生 auto-merge，
+    防止 ci-ok 转绿后 GitHub 绕过不在分支保护必需检查内的 DevSkim 自行合入。"""
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    if allow_mode == "enabled":
+        github.allow_auto_merge = lambda: True
+    elif allow_mode == "unreadable":
+        github.allow_auto_merge = _raise
+    github.states[1810] = {"auto_merge": True}
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS" and a1["publication"]["state"] == "success"
+    green(github, head, **{"ci-ok": "pending", "DevSkim": "failure"})
+    github.review_descriptions[head] = a1["publication"]["description"]
+
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    waiting = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")
+    assert waiting.get("review_ready", True) is True
+    assert waiting["auto_merge_withdrawn"] is True
+    assert github.calls == [("disable", 1810)]
+
+
+def test_armed_native_auto_merge_withdrawn_on_behind_pr_even_when_v3_review_ready(lane):
+    """落后 main 的 PR 即使当前 v3 三审已 PASS，挂着原生 auto-merge 时先撤销而非保留着去追平或等待。"""
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    github.states[1810] = {"mergeable_state": "behind", "auto_merge": True}
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+    green(github, head)
+    github.review_descriptions[head] = a1["publication"]["description"]
+
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    waiting = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "behind-waiting")
+    assert waiting["auto_merge_withdrawn"] is True
+    assert github.calls == [("disable", 1810)]
+
+
+def test_armed_waiting_pr_with_v3_review_ready_still_withdrawn_by_fail_closed_on_later_timeout(lane, capsys):
+    """PR 1805 已通过当前 v3 三审但 DevSkim 失败且挂着原生 auto-merge；同轮后续 PR 1810 在读阶段超时，
+    fail_closed 绝不可因 review_ready=True 把 1805 记入 clean 而跳过撤销。"""
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1805])
+    head_1805 = f"{1805:040d}"
+    seed_published_pass(lane, 1805, head_1805, github=github)
+    green(github, head_1805, **{"ci-ok": "pending", "DevSkim": "failure"})
+    github.states[1805] = {"auto_merge": True}
+
+    original_checks = github.checks
+
+    def checks_hang_on_1810(h, bindings):
+        if h == lane.gateway.pr["head"]["sha"]:
+            _hang()
+        return original_checks(h, bindings)
+
+    github.checks = checks_hang_on_1810
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    assert ServeRound(sweep, clock=Clock())() is None
+    assert github.calls == [("disable", 1805)]
+    lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
+    assert any(a.get("pr") == 1805 and a["action"] == "fail-closed-withdraw" and a["auto_merge_withdrawn"] is True for a in lines)
+    assert lines[-1]["action"] == "round-skipped"
+
+
 def test_second_pr_read_auto_merge_persists_to_fail_closed_on_later_timeout(lane, capsys, monkeypatch):
     """第一次读 PR 时 auto_merge=False、第二次复核读 PR 时发现已挂上原生 auto-merge 且当前合同尚未放行；
     后续另一个 PR 读阶段超时进入 fail_closed 时，兜底必须看到最新挂载状态并撤销原生 auto-merge。"""
