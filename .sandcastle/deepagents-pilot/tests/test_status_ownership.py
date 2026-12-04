@@ -286,3 +286,24 @@ def test_formal_v3_spoofed_success_without_review_owner_cannot_override_legacy_e
         "creator": {"login": "other-bot[bot]", "type": "Bot"},
     })
     assert run.publish_candidate().get("decision") == "stale"
+
+
+def test_new_v3_owner_without_own_status_does_not_reuse_previous_v3_run_success(v2):
+    """A1 发布 v3 success 后，新 attempt A2 接管 head 锁但在写入 pending 前失败：
+    远端最新 v3 状态仍是同一 bot 的 A1 success。执行器重放必须核对 owner run_id，
+    不得把 A1 的 success 误认为 A2 的结果而返回 ok。"""
+    unit = v2.register()
+    run = v2.run(unit)
+    head = v2.to_pass(run)
+    assert run.publish_candidate()["ok"]
+    a1 = external(v2, 1)
+    a1.publish("pending")
+    a1.publish("success")
+    # 模拟 A2 接管了 head 锁并持久化 owner（含 bot），但其 pending 尚未写到远端。
+    a2 = external(v2, 2)
+    with external_review.head_status(v2.tmp / "status-locks", a2.target.repository_id, head) as ownership:
+        ownership.take(a2.target.run_id, {"head_sha": head, "registered_at_ns": a2.target.registered_at_ns},
+                       bot=a2.gateway.bot)
+    sent = posts(v2, rf".*/statuses/{head}")
+    assert run.publish_candidate().get("decision") == "stale"
+    assert posts(v2, rf".*/statuses/{head}") == sent

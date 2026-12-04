@@ -42,7 +42,8 @@ class Gateway:
     bot = "newchanlun-deepagents-1742[bot]"
     def __init__(self, env):
         self.client = SimpleNamespace(identity=SimpleNamespace(repository_id=1150335160))
-        self.pr = {"number": 1810, "state": "open", "draft": False, "user": {"login": "business-owner"},
+        self.pr = {"number": 1810, "state": "open", "draft": False, "auto_merge": None,
+                   "user": {"login": "business-owner"},
                    "base": {"repo": {"id": 1150335160}, "ref": "main", "sha": env.base},
                    "head": {"repo": {"id": 1150335160}, "ref": "feature/business", "sha": git(env.source, "rev-parse", "HEAD")}}
         self.rows, self.sent = [], []
@@ -1656,6 +1657,44 @@ def test_interleave_resume_adopts_dispatched_second_reviewer_after_first_failed(
     result = lane.review_pr(1810)
     assert [r["model"] for r in result["reviews"]] == list(MODELS)
     assert result["verdict"] == "FAILED" and (folder / MODELS[1] / "receipt.json").exists()
+
+
+def test_interleave_resume_adopts_only_dispatched_reviewers_and_skips_undispatched_third(lane):
+    """中断恢复时仅前两位已派发（首位 FAILED、次位有 launch 无回执、第三位从未派发）：
+    恢复逻辑只收养已派发的次位，不得启动未派发的第三位。"""
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    _modes(lane, **{MODELS[0]: "failed"})
+    lane.run_review(target, MODELS[0], folder)
+    _dispatched_without_receipt(folder, MODELS[1], target.run_id)
+    assert not (folder / MODELS[2]).exists()
+    result = lane.review_pr(1810)
+    assert [r["model"] for r in result["reviews"]] == list(MODELS[:2])
+    assert result["verdict"] == "FAILED" and (folder / MODELS[1] / "receipt.json").exists()
+    assert not (folder / MODELS[2]).exists()
+
+
+@pytest.mark.parametrize("auto_merge_value", [{"merge_method": "merge"}, "missing"])
+def test_publish_success_refused_when_pr_has_native_auto_merge_or_unknown_and_resumes_when_cleared(lane, auto_merge_value):
+    """共享的 success 发布入口在 PR 挂载原生 auto-merge 或缺少 auto_merge 字段时必须保留本地 PASS 结论、
+    暂不发布 success（抛出 EffectPending）；关闭原生 auto-merge 后用同一 attempt 重跑即补发，不重跑模型。"""
+    if auto_merge_value == "missing":
+        lane.gateway.pr.pop("auto_merge", None)
+    else:
+        lane.gateway.pr["auto_merge"] = auto_merge_value
+    with pytest.raises(module.EffectPending, match="auto-merge"):
+        lane.review_pr(1810, 1)
+    assert lane.gateway.sent == ["pending"]
+    launches_before = (lane.state_root / "runs" / "launches").read_text()
+    row = lane.status(1810)[-1]
+    assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
+
+    # 关闭原生 auto-merge 后同一 attempt 恢复，只补发 success，不重跑模型。
+    lane.gateway.pr["auto_merge"] = None
+    resumed = lane.review_pr(1810, 1)
+    assert resumed["verdict"] == "PASS" and resumed["publication"]["state"] == "success"
+    assert lane.gateway.sent == ["pending", "success"]
+    assert (lane.state_root / "runs" / "launches").read_text() == launches_before
 
 
 def test_interleave_outcome_with_unfinished_dispatched_reviewer_never_counts_as_settled(lane, env):

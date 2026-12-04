@@ -493,7 +493,7 @@ class StatusPublisher:
         self.gateway, self.target, self.folder, self.locks = gateway, target, folder, locks
         self.controller = controller or target.controller_code_head
 
-    def check_current(self) -> None:
+    def check_current(self) -> dict[str, Any]:
         try:
             check_controller(self.controller)
         except IdentityError as error:
@@ -509,6 +509,7 @@ class StatusPublisher:
             raise Stale(str(error)) from error
         if any(getattr(self.target, key) != value for key, value in current.items()):
             raise Stale("PR base、head 或目标已漂移")
+        return pr
 
     def publish(self, state: str, reused_from: str | None = None) -> dict:
         target = self.target
@@ -524,7 +525,7 @@ class StatusPublisher:
                 return {"id": latest["id"], "sha": target.head_sha, "state": state, "description": description}
             return None
         with head_status(self.locks, target.repository_id, target.head_sha) as ownership:
-            self.check_current()
+            pr = self.check_current()
             journal = Journal(self.folder / "effects")
             effect = f"status-{state}"
             owner = ownership.owner()
@@ -540,6 +541,11 @@ class StatusPublisher:
                     raise EffectPending("该 run 的状态已被覆盖，不能复用旧 done 或重写")
                 result = found
             else:
+                if state == "success" and ("auto_merge" not in pr or pr["auto_merge"] is not None):
+                    raise EffectPending(
+                        "PR 已挂载 GitHub 原生 auto-merge 或状态无法确认，保留本地 PASS 结论、暂不发布 success；"
+                        "请先关闭原生 auto-merge 后用同一 attempt 恢复发布"
+                    )
                 result = journal.converge(effect, probe,
                     lambda: self.gateway.set_status(target.head_sha, CONTEXT, state, description),
                     idempotent=False, what={"target": asdict(target), "context": CONTEXT, "state": state})

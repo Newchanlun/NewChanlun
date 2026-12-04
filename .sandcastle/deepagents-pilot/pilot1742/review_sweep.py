@@ -98,6 +98,7 @@ from .external_review import (
     EffectPending,
     ExternalReview,
     _git,
+    _positive,
     git_environment,
     latest_registered,
 )
@@ -317,41 +318,50 @@ def run_review_command(number: int, attempt: int, head: str, private_key: Path) 
             "--attempt", str(attempt), "--expect-head", head, "--private-key", str(private_key)]
 
 
+class _SilentParser(argparse.ArgumentParser):
+    def error(self, message: str):
+        raise ValueError(message)
+
+
+def _make_review_pr_parser(subcommand: str) -> argparse.ArgumentParser:
+    parser = _SilentParser(prog=subcommand, add_help=False, exit_on_error=False)
+    parser.add_argument("--pr", required=True, type=_positive)
+    parser.add_argument("--attempt", type=_positive, default=1)
+    parser.add_argument("--private-key")
+    if subcommand == "run-review":
+        parser.add_argument("--expect-head")
+    return parser
+
+
+_REVIEW_CLI_PARSERS = {
+    "review-pr": _make_review_pr_parser("review-pr"),
+    "run-review": _make_review_pr_parser("run-review"),
+}
+
+
 def _review_pr_number(command: str) -> int | None:
-    """识别活着的 run-review / review-pr 命令行并返回目标 PR 号；支持 argparse 接受的任意选项顺序、
-    --pr=<号> 与 -mpilot1742.* 写法。"""
+    """识别活着的 run-review / review-pr 命令行并返回目标 PR 号；复用与审查 CLI 相同的 argparse 语义
+    （支持任意选项顺序、--pr=<号>、正号整数、重复参数取末值及 -mpilot1742.* 写法）。"""
     try:
         tokens = shlex.split(command)
     except ValueError:
         tokens = command.split()
-    sub = None
+    sub: tuple[str, int] | None = None
     for idx, tok in enumerate(tokens):
         if tok in ("pilot1742.review_sweep", "-mpilot1742.review_sweep") and idx + 1 < len(tokens) and tokens[idx + 1] == "run-review":
-            sub = idx + 2
+            sub = ("run-review", idx + 2)
             break
         if tok in ("pilot1742.external_review", "-mpilot1742.external_review") and idx + 1 < len(tokens) and tokens[idx + 1] == "review-pr":
-            sub = idx + 2
+            sub = ("review-pr", idx + 2)
             break
     if sub is None:
         return None
-    rest = tokens[sub:]
-    i = 0
-    while i < len(rest):
-        tok = rest[i]
-        if tok == "--":
-            break
-        if tok == "--pr" and i + 1 < len(rest) and rest[i + 1].isdigit():
-            value = int(rest[i + 1])
-            return value if value > 0 else None
-        if tok.startswith("--pr=") and tok[5:].isdigit():
-            value = int(tok[5:])
-            return value if value > 0 else None
-        # run-review 与 review-pr 的选项均带 1 个值，跳过其他选项的参数，避免把路径值误当选项名。
-        if tok.startswith("-") and "=" not in tok and tok not in ("-h", "--help"):
-            i += 2
-            continue
-        i += 1
-    return None
+    subcommand, start = sub
+    try:
+        parsed, _ = _REVIEW_CLI_PARSERS[subcommand].parse_known_args(tokens[start:])
+    except (ValueError, argparse.ArgumentError, SystemExit):
+        return None
+    return parsed.pr if isinstance(parsed.pr, int) and parsed.pr > 0 else None
 
 
 def reviewer_processes(rows: Rows) -> int:

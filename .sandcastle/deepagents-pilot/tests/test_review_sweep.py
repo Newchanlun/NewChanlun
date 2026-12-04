@@ -529,8 +529,9 @@ def test_armed_native_auto_merge_disarmed_before_launch_or_resume_publish(lane):
     "python -m pilot1742.external_review review-pr --pr 1810 --attempt 2",
     "python -m pilot1742.external_review review-pr --attempt 2 --pr 1810 --private-key /k",
     "python -m pilot1742.external_review review-pr --private-key /tmp/--pr --pr=1810 --attempt=2",
-    "python -mpilot1742.external_review review-pr --pr=1810",
-    "python -m pilot1742.review_sweep run-review --attempt 2 --expect-head abc --pr=1810 --private-key /k",
+    "python -mpilot1742.external_review review-pr --pr=+1810",
+    "python -m pilot1742.external_review review-pr --pr 999 --pr 1810 --attempt 2",
+    "python -m pilot1742.review_sweep run-review --attempt 2 --expect-head abc --pr=999 --pr +1810 --private-key /k",
 ])
 def test_in_flight_unregistered_re_review_blocks_merge_on_earlier_pass(lane, cmdline):
     """同一 head 上 A1 已发布 PASS 且三项全绿，但操作员手动启动的 A2 重审进程尚在空间准入阶段（尚未写 target.json、
@@ -1956,6 +1957,7 @@ def test_auto_merge_is_off_unless_explicitly_enabled(monkeypatch, tmp_path):
 # ---- 第二轮独审（9f0876cf，run dbd3c612）：证据读失败一律失败关闭；gh 调用有超时 ----
 
 def _sensitive_armed(lane, github):
+    lane.gateway.pr["auto_merge"] = {"merge_method": "merge"}
     github.states[1810] = {"auto_merge": True}
     github.files[1810] = [{"filename": "rust/src/trading/order.rs", "status": "modified", "changes": 1}]
     green(github, lane.gateway.pr["head"]["sha"])
@@ -2113,6 +2115,7 @@ def test_timeout_withdraws_native_auto_merge_and_merges_nothing(lane, capsys, wh
 
 
 def test_auto_merge_state_missing_from_pull_list_counts_as_armed(lane):
+    lane.gateway.pr.pop("auto_merge", None)
     github = FakeGitHub(lane)
     github.states[1810] = {}
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
