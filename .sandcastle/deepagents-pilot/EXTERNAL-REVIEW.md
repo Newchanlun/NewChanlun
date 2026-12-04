@@ -84,13 +84,13 @@ main 的正式审查必需检查由主控另行执行，保留已有保护。现
 
 核验时 GitHub 读回的安装权限必须与 `installation_permissions` 逐项相等，宽了、窄了、同名升级都拒绝，不发任何状态。仓库固定为 `Newchanlun/NewChanlun`（id `1150335160`），文件改不了。私钥规则不变（仓库外、属主为当前用户、权限 600 或 400）。身份文件只决定用哪个 App 签名，私钥仍由各入口的 `--private-key` 给出，两者必须属于同一个 App：身份文件指向审查 App 时，所有审查入口都要给审查 App 私钥，否则 GitHub 拒绝 JWT，入口退出码 2，不发状态。
 
-发布 `success` 前，入口会按审查 App 的 `pull_requests:read` 权限复核当前 PR 未漂移且所有同 `head_sha` 的开放 PR 均未挂 GitHub 原生 `auto_merge`（否则保留本地 PASS 结论、暂停发布并退出码 2）。由于审查 App 按最小权限原则不持有 `administration:read` / `contents:write`，GitHub REST 的 `GET /repos/{owner}/{repo}` 不会向该 App 返回仓库级 `allow_auto_merge` 字段；仓库级 `allow_auto_merge=false` 由 `review_sweep` 经宿主 `gh` 强制核验，手动执行 `review-pr` 前须保持仓库 `allow_auto_merge=false`。
+发布 `success` 前，入口会按审查 App 的 `pull_requests:read` 权限经单页 `GET /commits/{sha}/pulls` 复核当前 PR 未漂移且所有同 `head_sha` 的开放 PR 均未挂 GitHub 原生 `auto_merge`（若超过单页上限、关联索引暂缺或任一同 head 开放 PR 挂载原生 `auto_merge`，则保留本地 PASS 结论、暂停发布并退出码 2）。由于审查 App 按最小权限原则不持有 `administration:read` / `contents:write`，GitHub REST 的 `GET /repos/{owner}/{repo}` 不会向该 App 返回仓库级 `allow_auto_merge` 字段；仓库级 `allow_auto_merge=false` 由 `review_sweep` 经宿主 `gh` 强制核验，手动执行 `review-pr` 前须保持仓库 `allow_auto_merge=false`。
 
 ### 现行切换与上线步骤：版本化必需检查 `deepagents/review/v3`
 
 `external-pr-v3-gpt62-neon` 将正式审查状态名升级为 `CONTEXT = "deepagents/review/v3"`（与执行器交付状态 `deepagents/review` 彻底分离），使历史上旧双审在任意 SHA（含开放 PR、已关闭后重开 PR 或手工合入）留下的 `deepagents/review=success` 在 GitHub 分支保护层面无法满足新合同。HOST 切换与上线一律按以下唯一无窗口顺序执行：
 
-1. **先加服务端门禁**：在切换控制器之前，先由主控在 `main` 分支保护必需检查中**新增** `deepagents/review/v3`（绑定审查专用 App `5664795`），保留 `strict: true`、`enforce_admins: true`、`ci-ok`（App `15368`）与 `DevSkim`（App `15368`），暂留旧检查 `deepagents/review`。自此服务端即冻结一切仅持有历史 `deepagents/review=success` 的手动与自动合入（含 UI、API 与重开旧 PR）。改 branch protection 不由本 CLI 做。
+1. **先加服务端门禁**：在切换控制器之前，先由主控在 `main` 分支保护必需检查中**新增** `deepagents/review/v3`（绑定审查专用 App `5664795`），并核对 `DevSkim` 是否已在必需检查中——若当前基线尚未将其设为必需检查，须一并**新增** `DevSkim` 并读回确认其绑定 GitHub Actions App `15368`（否则新 `review_sweep` 会报 `auto-merge-unsafe` 拒绝合入，且 GitHub UI/API 在 `DevSkim` 失败时仍可放行）；同时保留 `strict: true`、`enforce_admins: true` 与 `ci-ok`（App `15368`），暂留旧检查 `deepagents/review`。自此服务端即冻结一切仅持有历史 `deepagents/review=success` 或 `DevSkim` 未通过的手动与自动合入（含 UI、API 与重开旧 PR）。改 branch protection 不由本 CLI 做。
 2. **排空旧在途审查并核对审查 App 凭据**：先停掉 `review_sweep` 循环（或 `executor serve --review-sweep`），等待旧控制器在途 run 收尾（`status` 无 pending 状态写或活跃 reviewer）。确认审查 App `5664795`（installation `179776757`，安装范围仅本仓且权限恰为上面四项）已写入 `IDENTITY_CONFIG`，且所有审查入口（手动 `review-pr`、`migrate-stale`、`review_sweep --private-key`、`executor serve --review-sweep --review-private-key`）均指向 `~/.config/newchanlun-review-gate/` 下的审查 App 600/400 私钥（同目录的 `app.json` 字段格式不同，不能当身份文件用）。身份文件存在而 `executor serve --review-sweep` 未传 `--review-private-key` 时，serve 以退出码 2 失败关闭。
 3. **部署新控制器并验真读回**：将 HOST 切至通过部署准入的新 controller（发布 `deepagents/review/v3`），选一张非执行器拥有的 PR（优先选 `(base, head)` 从未在本机登记过的新 head；若该 `(base, head)` 已有旧合同 run，须先用 `status --pr <PR号>` 查明已用 attempt，再显式传 `--attempt <下一个未用编号>`，避免默认 `attempt=1` 因旧合同占用而被拒绝）跑完至少一次真实三模型审查：
 

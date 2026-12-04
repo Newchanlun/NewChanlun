@@ -37,8 +37,8 @@ class ExternalGateway:
         pr["head"]["repo"]["id"] = repo
         return pr
 
-    def open_pulls(self):
-        return self.inner.open_pulls()
+    def commit_pulls(self, sha):
+        return self.inner.commit_pulls(sha)
 
     def statuses(self, sha):
         return self.inner.statuses(sha)

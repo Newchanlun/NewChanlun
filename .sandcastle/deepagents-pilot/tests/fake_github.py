@@ -221,6 +221,7 @@ class FakeGitHub:
             (r"GET /pulls/(\d+)", self._get_pull),
             (r"POST /statuses/([0-9a-f]{40})", self._create_status),
             (r"GET /commits/([0-9a-f]{40})/statuses", self._list_statuses),
+            (r"GET /commits/([0-9a-f]{40})/pulls", self._commit_pulls),
         ]
 
     def _issue(self, number: str) -> dict[str, Any] | None:
@@ -356,3 +357,7 @@ class FakeGitHub:
 
     def _list_statuses(self, request, body, sha):
         return self._paged(request, self.statuses.get(sha, []))
+
+    def _commit_pulls(self, request, body, sha):
+        matched = [self._pr_json(p) for p in self.pulls.values() if self._pr_json(p)["head"]["sha"] == sha]
+        return self._paged(request, matched)

@@ -569,10 +569,14 @@ class Sweep:
             rows = self.rows()
         except Exception as error:  # 不知道谁在审就不能派审：整轮作废
             raise SourceUnreadable("host process table", error) from error
+        in_flight_dir_error: str | None = None
         try:
             lock_procs, lock_only_prs, broken_lock_prs = self.lane.in_flight_processes()
-        except Exception as error:  # 整个在途审查锁目录不可读/异常时才整轮失败关闭；单文件故障已按 PR 隔离进 broken_lock_prs
-            raise SourceUnreadable("host in-flight review locks", error) from error
+        except Exception as error:
+            # 整个在途锁目录不可读/权限不合规时：禁止本轮派审、追平和合入，但仍须读取开放 PR 列表
+            # 并在启用 auto_merge 时撤销已挂原生 auto-merge（不让本地锁目录故障跳过远端撤销兜底）。
+            lock_procs, lock_only_prs, broken_lock_prs = [], set(), set()
+            in_flight_dir_error = f"读取本机在途审查锁目录失败：{type(error).__name__}: {error}"
         ps_pids = {pid for pid, _, stat, command in rows if not stat.startswith("Z") and _review_pr_number(command) is not None}
         ps_busy = reviewing(rows)
         lock_busy = {number for _, number in lock_procs} | lock_only_prs
@@ -598,6 +602,11 @@ class Sweep:
         review_actions: dict[int, str] = {}
         clean: set[int] = set()       # 本轮已确认无原生 auto-merge 或已合入的 PR
         withdrawn: set[int] = set()   # 本轮已撤掉原生 auto-merge 的 PR
+        if in_flight_dir_error is not None:
+            actions.append({"action": "evidence-insufficient", "reason": in_flight_dir_error})
+            if self.auto_merge:
+                actions += self.fail_closed(pulls, states, clean, withdrawn)
+            return actions
         try:
             try:
                 native = self.github.allow_auto_merge()
@@ -1159,68 +1168,125 @@ class Sweep:
                                     clean.add(number)
                 elif write == "update":
                     clean.discard(number)
-                    live = self.github.pr(number)
-                    armed = bool(armed or live.get("auto_merge"))
-                    if armed:
-                        states[number]["auto_merge"] = True
-                    if (live.get("base_ref") != "main" or live.get("base_repo") != REPO
-                            or live.get("state", "open") != "open" or live.get("draft", False)):
-                        result = {
-                            "action": "target-moved",
-                            "base_ref": live.get("base_ref"),
-                            "base_repo": live.get("base_repo"),
-                            "state": live.get("state", "open"),
-                            "draft": bool(live.get("draft", False)),
-                            "review_ready": False,
-                        }
-                        if armed:
-                            write = "disable"
-                            write_started = True
-                            result.update(self._withdraw(number, True))
-                            if result.get("auto_merge_withdrawn"):
-                                withdrawn.add(number)
-                    elif live.get("head") != head:
-                        result = {
-                            "action": "head-moved",
-                            "classified": head,
-                            "now": live.get("head"),
-                            "review_ready": False,
-                        }
-                        if armed:
-                            write = "disable"
-                            write_started = True
-                            result.update(self._withdraw(number, True))
-                            if result.get("auto_merge_withdrawn"):
-                                withdrawn.add(number)
-                    elif live.get("mergeable_state") != "behind":
-                        result = {
-                            "action": "waiting",
-                            "mergeable_state": live.get("mergeable_state"),
-                            "queue_head": False,
-                            "review_ready": False,
-                        }
-                        if armed:
-                            write = "disable"
-                            write_started = True
-                            result.update(self._withdraw(number, True))
-                            if result.get("auto_merge_withdrawn"):
-                                withdrawn.add(number)
-                    elif armed:
-                        result = {
-                            "action": "behind-waiting",
-                            "mergeable_state": live.get("mergeable_state"),
-                            "queue_head": True,
-                            "review_ready": False,
-                        }
-                        write = "disable"
-                        write_started = True
-                        result.update(self._withdraw(number, True))
-                        if result.get("auto_merge_withdrawn"):
-                            withdrawn.add(number)
-                    else:
-                        write_started = True
-                        self.github.update_branch(number, head)
-                        clean.add(number)
+                    with ExitStack() as lock_stack:
+                        try:
+                            # 与合入/审查入口共用同一锁序（in_flight -> pr_lock）并持续持有至 update_branch 返回：
+                            # 防止追平把正在运行或刚进入准入的三模型审查的冻结 head 推走。
+                            lock_stack.enter_context(self.lane.in_flight_exclusive_lock(number, blocking=False))
+                            lock_stack.enter_context(self.lane.pr_lock(number, blocking=False))
+                        except (BlockingIOError, EffectPending):
+                            lock_stack.close()
+                            result = {
+                                "action": "behind-waiting",
+                                "reason": "PR 在途审查锁或 PR 锁正被其他进程持有，推迟追平",
+                                "reviewing": True,
+                                "queue_head": True,
+                                "review_ready": False,
+                            }
+                            if armed:
+                                write = "disable"
+                                write_started = True
+                                result.update(self._withdraw(number, True))
+                                if result.get("auto_merge_withdrawn"):
+                                    withdrawn.add(number)
+                        except Exception as error:
+                            lock_stack.close()
+                            result = {
+                                "action": "evidence-insufficient",
+                                "reason": f"获取追平审查锁失败：{type(error).__name__}: {error}",
+                                "review_ready": False,
+                            }
+                            if armed:
+                                write = "disable"
+                                write_started = True
+                                result.update(self._withdraw(number, True))
+                                if result.get("auto_merge_withdrawn"):
+                                    withdrawn.add(number)
+                        else:
+                            if number in reviewing(self.rows()):
+                                lock_stack.close()
+                                result = {
+                                    "action": "behind-waiting",
+                                    "reason": "本机仍有该 PR 的在途审查进程，推迟追平",
+                                    "reviewing": True,
+                                    "queue_head": True,
+                                    "review_ready": False,
+                                }
+                                if armed:
+                                    write = "disable"
+                                    write_started = True
+                                    result.update(self._withdraw(number, True))
+                                    if result.get("auto_merge_withdrawn"):
+                                        withdrawn.add(number)
+                            else:
+                                live = self.github.pr(number)
+                                armed = bool(armed or live.get("auto_merge"))
+                                if armed:
+                                    states[number]["auto_merge"] = True
+                                if (live.get("base_ref") != "main" or live.get("base_repo") != REPO
+                                        or live.get("base") != states[number]["base"]
+                                        or live.get("state", "open") != "open" or live.get("draft", False)):
+                                    lock_stack.close()
+                                    result = {
+                                        "action": "target-moved",
+                                        "base_ref": live.get("base_ref"),
+                                        "base_repo": live.get("base_repo"),
+                                        "base": live.get("base"),
+                                        "state": live.get("state", "open"),
+                                        "draft": bool(live.get("draft", False)),
+                                        "review_ready": False,
+                                    }
+                                    if armed:
+                                        write = "disable"
+                                        write_started = True
+                                        result.update(self._withdraw(number, True))
+                                        if result.get("auto_merge_withdrawn"):
+                                            withdrawn.add(number)
+                                elif live.get("head") != head:
+                                    lock_stack.close()
+                                    result = {
+                                        "action": "head-moved",
+                                        "classified": head,
+                                        "now": live.get("head"),
+                                        "review_ready": False,
+                                    }
+                                    if armed:
+                                        write = "disable"
+                                        write_started = True
+                                        result.update(self._withdraw(number, True))
+                                        if result.get("auto_merge_withdrawn"):
+                                            withdrawn.add(number)
+                                elif live.get("mergeable_state") != "behind":
+                                    lock_stack.close()
+                                    result = {
+                                        "action": "waiting",
+                                        "mergeable_state": live.get("mergeable_state"),
+                                        "queue_head": False,
+                                        "review_ready": False,
+                                    }
+                                    if armed:
+                                        write = "disable"
+                                        write_started = True
+                                        result.update(self._withdraw(number, True))
+                                        if result.get("auto_merge_withdrawn"):
+                                            withdrawn.add(number)
+                                elif armed:
+                                    lock_stack.close()
+                                    result = {
+                                        "action": "behind-waiting",
+                                        "mergeable_state": live.get("mergeable_state"),
+                                        "queue_head": True,
+                                        "review_ready": False,
+                                    }
+                                    write = "disable"
+                                    write_started = True
+                                    result.update(self._withdraw(number, True))
+                                    if result.get("auto_merge_withdrawn"):
+                                        withdrawn.add(number)
+                                else:
+                                    write_started = True
+                                    self.github.update_branch(number, head)
+                                    clean.add(number)
                 elif write == "disable":
                     write_started = True
                     result = {**result, **self._withdraw(number, True)}

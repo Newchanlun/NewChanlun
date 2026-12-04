@@ -2707,7 +2707,7 @@ def test_phase2_late_armed_auto_merge_withdrawn_by_fail_closed_on_merge_timeout(
     assert github.calls == [("disable", 1810)]
 
 
-@pytest.mark.parametrize("override", [{"base_ref": "release"}, {"base_repo": "other/NewChanlun"}, {"draft": True}])
+@pytest.mark.parametrize("override", [{"base_ref": "release"}, {"base_repo": "other/NewChanlun"}, {"base": "b" * 40}, {"draft": True}])
 def test_phase2_update_branch_rechecks_target_before_write(lane, override):
     """追平分支在 Phase 2 写前也须重读目标；若规划后改投 release/跨仓或转草稿，必须取消 update_branch 并撤原生 auto-merge。"""
     github = FakeGitHub(lane)
@@ -2788,3 +2788,82 @@ def test_two_unrecognized_attempts_on_same_pr_count_as_two_toward_max_running(la
             p.unlink(missing_ok=True)
         for fd in fds:
             os.close(fd)
+
+
+def test_phase2_update_branch_holds_exclusive_in_flight_lock_and_defers_on_late_review(lane):
+    """追平写阶段必须持有单 PR 在途排他锁直至 update_branch() 返回；若规划后、写入前出现新在途审查则推迟追平。"""
+    import fcntl
+
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    github.states[1810] = {"mergeable_state": "behind"}
+    green(github, head)
+    observed = {}
+    real_update = github.update_branch
+
+    def update_checking_lock(number, sha):
+        path = lane.state_root / "in-flight" / f"p{number}.lock"
+        fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                observed["shared_blocked_during_update"] = True
+            else:
+                observed["shared_blocked_during_update"] = False
+        finally:
+            os.close(fd)
+        real_update(number, sha)
+
+    github.update_branch = update_checking_lock
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert any(a.get("pr") == 1810 and a["action"] == "update-branch" for a in actions)
+    assert observed == {"shared_blocked_during_update": True}
+    assert github.calls == [("update", 1810, head)]
+
+    # 场景 2：规划阶段尚无在途审查，在 Phase 1 结束后、Phase 2 获取锁前手动审查进入共享锁，追平必须退回 behind-waiting。
+    github.calls.clear()
+    github.update_branch = real_update
+    real_checks = github.checks
+    held = []
+
+    def checks_then_start_review(sha, bindings):
+        res = real_checks(sha, bindings)
+        if not held:
+            ctx = lane._in_flight_intent(1810)
+            ctx.__enter__()
+            held.append(ctx)
+        return res
+
+    github.checks = checks_then_start_review
+    try:
+        actions2 = sweep.tick()
+    finally:
+        for ctx in held:
+            ctx.__exit__(None, None, None)
+    assert any(a.get("pr") == 1810 and a["action"] == "behind-waiting" and a.get("reviewing") is True for a in actions2)
+    assert github.calls == []
+
+
+def test_broken_in_flight_directory_still_withdraws_native_auto_merge_without_dispatch_or_merge(lane):
+    """整个 in-flight 目录权限不合规时，本轮必须禁止派审、追平和合入，但仍须读取开放 PR 并撤销已挂原生 auto-merge。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    lane.gateway.pr["auto_merge"] = {"merge_method": "merge"}
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    green(github, head)
+    folder = lane.state_root / "in-flight"
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    folder.chmod(0o755)  # 整个在途锁目录权限不合规
+    try:
+        sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+        actions = sweep.tick()
+        assert any(a["action"] == "evidence-insufficient" for a in actions)
+        assert any(a.get("pr") == 1810 and a["action"] == "fail-closed-withdraw" and a.get("auto_merge_withdrawn") is True
+                   for a in actions)
+        assert host.spawned == []
+        assert github.calls == [("disable", 1810)]
+    finally:
+        folder.chmod(0o700)

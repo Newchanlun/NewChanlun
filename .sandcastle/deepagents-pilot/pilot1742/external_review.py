@@ -545,32 +545,40 @@ class StatusPublisher:
                     # 审查专用 App 按最小权限原则不持有 administration:read / contents:write，GitHub REST 的
                     # GET /repos/{owner}/{repo} 对该 App 不返回 allow_auto_merge；仓库级 allow_auto_merge=false
                     # 由 review_sweep 经宿主 gh 强制核验，并作为手动 review-pr 的运维前置条件（EXTERNAL-REVIEW.md）。
-                    # 本处核验 App 权限内可观测的全部同 head 开放 PR 与当前 PR 目标，防止发送前已漂移或同 SHA 旁路合入。
+                    # 本处用单页 GET /commits/{sha}/pulls（不跨页翻页，避免并发开关 PR 导致页边界漏项；超过单页上限
+                    # 即失败关闭）核验同 head 全部开放 PR 均未挂原生 auto-merge，并按精确 PR 接口核对目标未漂移。
                     try:
-                        open_prs = self.gateway.open_pulls()
+                        associated, has_next = self.gateway.commit_pulls(target.head_sha)
                     except Exception as error:
                         raise EffectPending(
-                            f"发布 success 前读取同 SHA 开放 PR 失败：{type(error).__name__}: {error}"
+                            f"发布 success 前读取同 SHA 关联 PR 失败：{type(error).__name__}: {error}"
                         ) from None
-                    if not isinstance(open_prs, list) or not all(isinstance(item, dict) for item in open_prs):
-                        raise EffectPending("发布 success 前开放 PR 列表格式无效，暂不发布 success")
+                    if has_next:
+                        raise EffectPending(
+                            "发布 success 前同 commit 关联 PR 超过单页上限，无法证明同 head 集合完整，暂不发布 success"
+                        )
+                    if not isinstance(associated, list) or not all(isinstance(item, dict) for item in associated):
+                        raise EffectPending("发布 success 前关联 PR 列表格式无效，暂不发布 success")
                     matched_self: list[dict[str, Any]] = []
                     same_head: list[dict[str, Any]] = []
-                    for item in open_prs:
+                    for item in associated:
                         head_info = item.get("head")
-                        if not isinstance(head_info, dict) or not isinstance(head_info.get("sha"), str):
-                            raise EffectPending("发布 success 前开放 PR 缺少有效 head.sha，暂不发布 success")
+                        state_val = item.get("state")
+                        if (not isinstance(head_info, dict) or not isinstance(head_info.get("sha"), str)
+                                or not isinstance(state_val, str)):
+                            raise EffectPending("发布 success 前关联 PR 缺少有效 head.sha 或 state，暂不发布 success")
                         if item.get("number") == target.pr_number:
                             matched_self.append(item)
-                        if head_info["sha"] == target.head_sha:
+                        if state_val == "open" and head_info["sha"] == target.head_sha:
                             same_head.append(item)
-                    # 先按精确 PR 接口核对目标是否真的关闭或漂移；仅在精确读取确认未漂移但分页列表漏项时
-                    # 判 EffectPending（保留本地 PASS 与原 attempt 稍后重试），避免并发翻页偏移误伤为 STALE。
+                    # 先按精确 PR 接口核对目标是否真的关闭或漂移；若精确读取确认未漂移但关联索引暂缺本 PR，
+                    # 判 EffectPending（保留本地 PASS 与原 attempt 稍后重试），不误伤为 STALE。
                     fresh_pr = self.check_current()
-                    if any(item["head"]["sha"] != target.head_sha for item in matched_self):
-                        raise Stale("发布 success 前开放 PR 列表显示目标 PR 的 head 已漂移")
+                    if any(item.get("state") != "open" or item["head"]["sha"] != target.head_sha
+                           for item in matched_self):
+                        raise Stale("发布 success 前关联 PR 列表显示目标 PR 已关闭或 head 已漂移")
                     if not matched_self:
-                        raise EffectPending("发布 success 前开放 PR 分页列表未包含目标 PR，证据不完整，暂不发布 success")
+                        raise EffectPending("发布 success 前同 commit 关联 PR 索引未包含目标 PR，证据不完整，暂不发布 success")
                     for item in (fresh_pr, *same_head):
                         if "auto_merge" not in item or item["auto_merge"] is not None:
                             raise EffectPending(

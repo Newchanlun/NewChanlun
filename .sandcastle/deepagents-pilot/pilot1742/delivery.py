@@ -235,8 +235,13 @@ class RepoGateway:
     def get_pr(self, number: int) -> dict[str, Any]:
         return self.client.api("GET", self._p(f"/pulls/{number}")).data
 
-    def open_pulls(self) -> list[dict[str, Any]]:
-        return self.client.paginate(self._p("/pulls"), {"state": "open"})
+    def commit_pulls(self, sha: str) -> tuple[list[dict[str, Any]], bool]:
+        """单页读取与指定 commit SHA 关联的 PR 列表，返回 (items, has_next)。
+        不跨页翻页：避免并发开关 PR 导致跨页漏项；若 has_next 为真由调用方按证据不完整失败关闭。"""
+        result = self.client.api("GET", self._p(f"/commits/{sha}/pulls"), params={"per_page": 100})
+        if not isinstance(result.data, list):
+            raise IdentityError("关联 PR 列表格式无效")
+        return result.data, result.has_next
 
     def statuses(self, sha: str) -> list[dict[str, Any]]:
         return self.client.paginate(self._p(f"/commits/{sha}/statuses"))
