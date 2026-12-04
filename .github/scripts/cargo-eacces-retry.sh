@@ -38,9 +38,9 @@ eacces_diag() {
   dir="$(dirname -- "$path")"
   echo "::group::Boat EACCES diagnostics ${path}"
   for c in "ls -l --full-time" "stat" "lsattr" "getfattr -d -m -" "fuser -v"; do
-    echo "\$ $c"; timeout -k 1 5 $c "$path" 2>&1 | head -n 20
+    echo "\$ $c"; timeout -k 1 5 $c -- "$path" 2>&1 | head -n 20
   done
-  echo "\$ ls -ld; findmnt -T"; timeout -k 1 5 ls -ld --full-time "$dir" 2>&1; timeout -k 1 5 findmnt -T "$dir" 2>&1
+  echo "\$ ls -ld; findmnt -T"; timeout -k 1 5 ls -ld --full-time -- "$dir" 2>&1; timeout -k 1 5 findmnt -T "$dir" 2>&1
   echo "\$ id"; id
   echo "\$ dmesg（只取权限拒绝相关行）"
   timeout -k 1 5 sudo -n dmesg 2>/dev/null | grep -Ei 'denied|apparmor|selinux|audit|exec|lsm|EACCES' | tail -n 20

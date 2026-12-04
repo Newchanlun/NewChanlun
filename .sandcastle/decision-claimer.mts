@@ -2185,7 +2185,7 @@ async function landT(t: TicketContext, draft: string, target: string, dir: strin
       }
       if (!s.committedSha) {
         if (existsSync(wt)) d.git(d.repoRoot, ["worktree", "remove", "--force", wt]);
-        d.git(d.repoRoot, ["worktree", "add", "-B", branch, wt, MAIN_REF]);
+        d.git(d.repoRoot, ["worktree", "add", "-B", branch, wt, mainSha]);
         if (readCanonicalTarget(wt, target) !== plan.before) throw new Error("正本目标原件已漂移，必须重新起草和独审");
         s.commitBase = mainSha;
         verifiedBeforeSha = mainSha;

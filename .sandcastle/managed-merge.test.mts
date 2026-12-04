@@ -169,7 +169,7 @@ test("冻结 SHA 不追随来源分支移动；归并模块无 tracker 关票或
   assert.equal(r.entries[0]!.sha, f.shas[0]);
   assert.equal(f.git("rev-parse", "sandcastle/issue-1"), f.base);
   const source = readFileSync(new URL("./managed-merge.mts", import.meta.url), "utf8");
-  assert.ok(!source.includes('execFileSync("gh"'));
+  assert.ok(!/execFile(?:Sync|Async)?\s*\(\s*["']gh["']/.test(source));
   assert.ok(!source.includes('"push"')); assert.ok(!source.includes('"checkout"'));
 });
 

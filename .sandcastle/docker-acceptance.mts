@@ -8,7 +8,7 @@ import { closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openS
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { acceptanceRoot, assertHomeNotRedirected, controlledDir } from "./acceptance-dir.mts";
+import { acceptanceRoot, assertHomeNotRedirected, controlledDir, worktreeRoots } from "./acceptance-dir.mts";
 import { APPARMOR_POLICY, CONTAINER_ENV_ALLOW, DEFAULT_CAP_MASK, DOCKER_INNER_SANDBOX, PROBE_SCRIPT, PROTECTED_SUBPATHS, imageEnvSecrets } from "./docker-isolation.mts";
 import { DrainFrozenError, withFileLock, withFrozenAdmission } from "./drain-control.mts";
 import { MAIN_MODEL } from "./main-model.mts";
@@ -116,111 +116,6 @@ export function parseMergeBinding(binding: string): MergeCheckpoint {
 const bindingHash = (binding: string) => createHash("sha256").update(binding).digest("hex").slice(0, 16);
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
-interface RepoMeta { top: string; commonDir: string; gitChecks: Array<[string, string | null]> }
-interface WorktreeCacheEntry { fingerprint: string; roots: string[] }
-const repoMetaCache = new Map<string, RepoMeta>();
-const worktreeListCache = new Map<string, WorktreeCacheEntry>();
-
-function statKey(path: string): string | null {
-  try {
-    const st = lstatSync(path);
-    return `${st.dev}:${st.ino}:${st.mode}:${st.size}:${st.mtimeMs}:${st.ctimeMs}`;
-  } catch {
-    return null;
-  }
-}
-
-function collectGitChecks(dir: string, top: string): Array<[string, string | null]> {
-  const checks: Array<[string, string | null]> = [];
-  let cur: string;
-  try { cur = realpathSync(dir); } catch { cur = dir; }
-  for (let i = 0; i < 64; i++) {
-    const p = join(cur, ".git");
-    checks.push([p, statKey(p)]);
-    if (cur === top) break;
-    const parent = dirname(cur);
-    if (parent === cur) break;
-    cur = parent;
-  }
-  const topGit = join(top, ".git");
-  if (!checks.some(([p]) => p === topGit)) checks.push([topGit, statKey(topGit)]);
-  return checks;
-}
-
-function resolveRepoMeta(dir: string): RepoMeta | null {
-  const cached = repoMetaCache.get(dir);
-  if (cached) {
-    if (cached.gitChecks.every(([p, key]) => statKey(p) === key)) return cached;
-    repoMetaCache.delete(dir);
-  }
-  try {
-    const out = execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel", "--git-common-dir"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
-    const nl = out.indexOf("\n");
-    if (nl < 0) return null;
-    const top = realpathSync(out.slice(0, nl).trim());
-    const commonRaw = out.slice(nl + 1).trim();
-    const commonDir = realpathSync(commonRaw.startsWith("/") ? commonRaw : join(dir, commonRaw));
-    const gitChecks = collectGitChecks(dir, top);
-    const meta: RepoMeta = { top, commonDir, gitChecks };
-    if (gitChecks.some(([p, k]) => p === join(top, ".git") && k !== null)) {
-      if (repoMetaCache.size >= 64) repoMetaCache.clear();
-      repoMetaCache.set(dir, meta);
-    }
-    return meta;
-  } catch {
-    return null;
-  }
-}
-
-function worktreeFingerprint(commonDir: string): string {
-  const cfg = statKey(join(commonDir, "config")) ?? "none";
-  const wtDir = join(commonDir, "worktrees");
-  const wtStat = statKey(wtDir);
-  if (wtStat === null) return `${cfg}|none`;
-  let entries: string[];
-  try { entries = readdirSync(wtDir).sort(); } catch { return `${cfg}|err:${randomUUID()}`; }
-  const parts = [cfg, wtStat];
-  for (const name of entries) parts.push(`${name}=${statKey(join(wtDir, name, "gitdir")) ?? "missing"}`);
-  return parts.join("|");
-}
-
-function cachedWorktreeRoots(cwd: string = process.cwd()): string[] {
-  const roots = new Set<string>();
-  const seenCommon = new Set<string>();
-  for (const dir of [MODULE_DIR, cwd]) {
-    const meta = resolveRepoMeta(dir);
-    if (!meta) continue;
-    roots.add(meta.top);
-    if (seenCommon.has(meta.commonDir)) continue;
-    seenCommon.add(meta.commonDir);
-    const fingerprint = worktreeFingerprint(meta.commonDir);
-    const cached = worktreeListCache.get(meta.commonDir);
-    if (cached && cached.fingerprint === fingerprint) {
-      for (const r of cached.roots) roots.add(r);
-      continue;
-    }
-    try {
-      const list = execFileSync("git", ["-C", meta.top, "worktree", "list", "--porcelain"], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      const parsed: string[] = [];
-      for (const line of list.split("\n")) {
-        if (line.startsWith("worktree ")) {
-          const wt = line.slice(9);
-          parsed.push(wt);
-          roots.add(wt);
-        }
-      }
-      if (worktreeListCache.size >= 64) worktreeListCache.clear();
-      worktreeListCache.set(meta.commonDir, { fingerprint, roots: parsed });
-    } catch { /* 非 git 目录：没有可比较的 worktree */ }
-  }
-  return [...roots];
-}
 
 /** 被执行的代码身份：本模块所在 checkout 的 HEAD，以及 .sandcastle 下未提交/未跟踪改动（有则不精确）。 */
 export function codeIdentity(dir: string = MODULE_DIR): CodeIdentity {
@@ -237,7 +132,7 @@ export interface AdmissionContext { imageIdOf?: ImageIdOf; dir?: string; env?: N
 /** 生产路径只用宿主固定目录；dir 仅供单元测试与主控 CLI 的显式参数，且同样经过 controlledDir 校验。 */
 export function resolveDir(ctx: { dir?: string; roots?: readonly string[] } = {}, create = false): string {
   if (ctx.dir === undefined) assertHomeNotRedirected(); // 默认（生产）路径：HOME 被重定向即拒绝
-  return controlledDir(ctx.dir ?? acceptanceRoot(), { create, roots: ctx.roots ?? cachedWorktreeRoots() });
+  return controlledDir(ctx.dir ?? acceptanceRoot(), { create, roots: ctx.roots ?? worktreeRoots() });
 }
 const receiptPath = (dir: string) => join(dir, "receipt.json");
 const acceptedPath = (dir: string) => join(dir, "accepted.json");
@@ -623,8 +518,6 @@ export function parseSelection(raw: { ticket?: string; head?: string; nonce?: st
 }
 
 export function moduleRepo(dir: string = MODULE_DIR): string {
-  const meta = resolveRepoMeta(dir);
-  if (meta) return meta.top;
   return realpathSync(execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim());
 }
 const repoGit = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -689,7 +582,7 @@ export function loadFrozenRound(sel: DeploymentSelection, ctx: RoundContext = {}
   if (realpathSync(ctx.repo ?? moduleRepo()) !== round.purpose.repo) throw new Error("执行仓库不是本轮绑定仓库");
   if (imageIdOf(ctx, receipt.image) !== receipt.imageId) throw new Error("镜像 Id 漂移");
   if ((ctx.now ?? new Date()).getTime() >= Date.parse(receipt.expiresAt)) throw new Error("冻结验收 receipt 已过期");
-  controlledDir(round.roundDir, { roots: ctx.roots ?? cachedWorktreeRoots() });
+  controlledDir(round.roundDir, { roots: ctx.roots ?? worktreeRoots() });
   return round;
 }
 
@@ -846,7 +739,7 @@ export async function issueFrozenReceipt(o: FrozenIssueOptions): Promise<Accepta
     };
     if (existsSync(receiptPath(dir))) throw new Error("当前已有未退役 receipt，须先 retire");
     mkdirSync(roundDirOf(dir, receipt.nonce), { recursive: true, mode: 0o700 });
-    controlledDir(join(dir, "rounds"), { roots: o.roots ?? cachedWorktreeRoots() });
+    controlledDir(join(dir, "rounds"), { roots: o.roots ?? worktreeRoots() });
     publishOnce(receiptPath(dir), receipt);
     return receipt;
   }, { generation: o.generation, control: controlLockPath(dir), controlMode: "ex", root: o.drainRoot });

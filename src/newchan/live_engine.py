@@ -213,7 +213,7 @@ class ReconnectingLiveEngine:
         self._reconnect_count = 0
         self._last_disconnect: datetime | None = None
         self._gaps: list[GapInfo] = []
-        self._active_wait_task: asyncio.Task[Any] | None = None
+        self._active_wait_task: asyncio.Future[Any] | None = None
 
     @property
     def engine(self) -> LiveEngine:
@@ -324,7 +324,7 @@ class ReconnectingLiveEngine:
                 aiter = bar_stream.__aiter__()
                 try:
                     while self._running:
-                        next_task: asyncio.Task[Any] = asyncio.create_task(
+                        next_task: asyncio.Future[Any] = asyncio.ensure_future(
                             aiter.__anext__()
                         )
                         self._active_wait_task = next_task

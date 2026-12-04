@@ -1,6 +1,6 @@
 /* #1394 generated browser dependencies begin */
 if (typeof module !== 'object' || !module.exports) {
-/* exact source s-content-v3.js SHA256 5e16e969c3b53d833c9a65643dce0642482dfd1caf545db339e399751c23c90a */
+/* exact source s-content-v3.js SHA256 42bb45a33de8a7b1942f943128be25ec44bf0e1e0ea97efc7cba56c3d7614add */
 /* s-content/1: portable, dependency-free content codec and proof reader.
  * Transport references are explicit edges. This module proves content only;
  * publication/cut authority, business semantics and resource budgets belong to callers.
@@ -1349,7 +1349,7 @@ if (typeof module !== 'object' || !module.exports) {
           stack.push({ s: "]" }); for (let i = v.length - 1; i >= 0; i--) { stack.push({ v: v[i] }); if (i) stack.push({ s: "," }); } parts.push("[");
         } else {
           if (Object.getPrototypeOf(v) !== Object.prototype) fail("control JSON object");
-          const keys = Object.keys(v).sort(compareText); stack.push({ s: "}" });
+          const keys = Object.keys(v); if (keys.length > 1) keys.sort(compareText); else if (keys.length === 1) checkUtf8(keys[0]); stack.push({ s: "}" });
           for (let i = keys.length - 1; i >= 0; i--) { stack.push({ v: v[keys[i]] }, { s: JSON.stringify(keys[i]) + ":" }); if (i) stack.push({ s: "," }); } parts.push("{");
         }
       } else fail("control JSON type");
@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 4746a233f477c083fad2fcd1a2e7deb01b57e0043bf0e2d0912cbce5466942ff */
+/* exact source q3-values.js SHA256 eb7d57222b93d0037d0715fb926d9c6b27ba3813acf9d7e07381656912a68cbb */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -2144,6 +2144,7 @@ if (typeof module !== 'object' || !module.exports) {
     const ak = a.kind; if (ak !== b.kind) return false;
     if (ak === "null" || ak === "bool" || ak === "string" || ak === "number") { const x = a.reader ? await a.reader.scalar(a) : a.plain, y = b.reader ? await b.reader.scalar(b) : b.plain; return ak === "number" ? x.token === y.token : x === y; }
     if (ak === "json_text") return equal(await a.reader.inner(a), await b.reader.inner(b));
+    need(["array", "object"].includes(ak), "要求完整容器");
     const alen = a.reader ? BigInt(a.ref.extent) : BigInt(Array.isArray(a.plain) ? a.plain.length : Object.keys(a.plain).length);
     const blen = b.reader ? BigInt(b.ref.extent) : BigInt(Array.isArray(b.plain) ? b.plain.length : Object.keys(b.plain).length);
     if (alen !== blen) return false;

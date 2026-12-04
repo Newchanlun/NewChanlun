@@ -38,6 +38,17 @@ class DrainHelperClient {
   constructor(pythonBin: string, onDead: () => void) {
     this.onDead = onDead;
     this.child = spawn(pythonBin, [HELPER, "serve"], { stdio: ["pipe", "pipe", "pipe"] });
+    const fail = (err: Error) => {
+      if (this.closed) return;
+      this.closed = true;
+      this.onDead();
+      for (const [, w] of this.pending) w.reject(err);
+      this.pending.clear();
+      this.syncRef();
+    };
+    this.child.stdin.on("error", (err) => fail(new DrainFrozenError(err.message || "drain-control helper stdin error")));
+    this.child.stdout.on("error", (err) => fail(new DrainFrozenError(err.message || "drain-control helper stdout error")));
+    this.child.stderr.on("error", (err) => fail(new DrainFrozenError(err.message || "drain-control helper stderr error")));
     this.child.stderr.on("data", (d) => { this.stderr += String(d); });
     this.child.stdout.on("data", (d) => {
       this.buf += String(d);
@@ -46,7 +57,13 @@ class DrainHelperClient {
         const line = this.buf.slice(0, nl).trim();
         this.buf = this.buf.slice(nl + 1);
         if (line) {
-          const reply = JSON.parse(line) as ServeReply;
+          let reply: ServeReply;
+          try {
+            reply = JSON.parse(line) as ServeReply;
+          } catch (err) {
+            fail(new DrainFrozenError(`drain-control helper invalid reply: ${err instanceof Error ? err.message : String(err)}`));
+            return;
+          }
           const wait = this.pending.get(reply.id);
           if (wait) {
             this.pending.delete(reply.id);
@@ -57,13 +74,6 @@ class DrainHelperClient {
       }
       this.syncRef();
     });
-    const fail = (err: Error) => {
-      if (this.closed) return;
-      this.closed = true;
-      this.onDead();
-      for (const [, w] of this.pending) w.reject(err);
-      this.pending.clear();
-    };
     this.child.once("error", fail);
     this.child.once("exit", () => fail(new DrainFrozenError(this.stderr.trim() || "drain-control helper exited")));
     this.syncRef();

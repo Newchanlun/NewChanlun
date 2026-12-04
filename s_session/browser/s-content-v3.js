@@ -1346,7 +1346,7 @@
           stack.push({ s: "]" }); for (let i = v.length - 1; i >= 0; i--) { stack.push({ v: v[i] }); if (i) stack.push({ s: "," }); } parts.push("[");
         } else {
           if (Object.getPrototypeOf(v) !== Object.prototype) fail("control JSON object");
-          const keys = Object.keys(v).sort(compareText); stack.push({ s: "}" });
+          const keys = Object.keys(v); if (keys.length > 1) keys.sort(compareText); else if (keys.length === 1) checkUtf8(keys[0]); stack.push({ s: "}" });
           for (let i = keys.length - 1; i >= 0; i--) { stack.push({ v: v[keys[i]] }, { s: JSON.stringify(keys[i]) + ":" }); if (i) stack.push({ s: "," }); } parts.push("{");
         }
       } else fail("control JSON type");

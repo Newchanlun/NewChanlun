@@ -108,14 +108,14 @@ esac
   }
 }
 
-for (const shape of ["up-to-date", "clean", "conflict"] as const) {
-  test(`#1617 update-branch 入口在 ${shape} 路径先退役，再接触 Git`, () => {
-    runEntrypoint(shape);
-  });
-}
-
 describe("update-branch-entry", { concurrency: 4 }, () => {
-test("update-branch 显式 DeepSeek legacy 路线不被退役默认吞掉", async () => {
-  await runEntrypoint("up-to-date", true);
-});
+  for (const shape of ["up-to-date", "clean", "conflict"] as const) {
+    test(`#1617 update-branch 入口在 ${shape} 路径先退役，再接触 Git`, async () => {
+      await runEntrypoint(shape);
+    });
+  }
+
+  test("update-branch 显式 DeepSeek legacy 路线不被退役默认吞掉", async () => {
+    await runEntrypoint("up-to-date", true);
+  });
 });

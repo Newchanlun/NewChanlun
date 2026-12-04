@@ -244,6 +244,7 @@
     const ak = a.kind; if (ak !== b.kind) return false;
     if (ak === "null" || ak === "bool" || ak === "string" || ak === "number") { const x = a.reader ? await a.reader.scalar(a) : a.plain, y = b.reader ? await b.reader.scalar(b) : b.plain; return ak === "number" ? x.token === y.token : x === y; }
     if (ak === "json_text") return equal(await a.reader.inner(a), await b.reader.inner(b));
+    need(["array", "object"].includes(ak), "要求完整容器");
     const alen = a.reader ? BigInt(a.ref.extent) : BigInt(Array.isArray(a.plain) ? a.plain.length : Object.keys(a.plain).length);
     const blen = b.reader ? BigInt(b.ref.extent) : BigInt(Array.isArray(b.plain) ? b.plain.length : Object.keys(b.plain).length);
     if (alen !== blen) return false;

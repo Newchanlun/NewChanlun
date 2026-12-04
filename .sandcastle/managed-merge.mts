@@ -51,12 +51,12 @@ function fileImage(cwd: string, file: string): string {
 }
 async function snapshot(cwd: string, extra: string[] = []): Promise<Snapshot> {
   const [othersRaw, headRaw, mergeHead, index, diff, status] = await Promise.all([
-    git(cwd, ["ls-files", "--others", "--exclude-standard", "-z"]),
+    git(cwd, ["--no-optional-locks", "ls-files", "--others", "--exclude-standard", "-z"]),
     git(cwd, ["rev-parse", "HEAD"]),
     optionalRef(cwd, "MERGE_HEAD"),
-    git(cwd, ["ls-files", "--stage", "-z"]),
-    git(cwd, ["diff", "--binary", "HEAD"]),
-    git(cwd, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]),
+    git(cwd, ["--no-optional-locks", "ls-files", "--stage", "-z"]),
+    git(cwd, ["--no-optional-locks", "diff", "--binary", "HEAD"]),
+    git(cwd, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"]),
   ]);
   const files = list(othersRaw);
   return {

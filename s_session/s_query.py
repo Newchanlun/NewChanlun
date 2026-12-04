@@ -559,7 +559,7 @@ def watch_page(proof, request, resources, h, leases, *, projection_provider=None
     if reason is not None:
         output["gap"] = {"requested_identity": cursor, "reason": reason, "missing_range": missing_range,
                          "rebuild": _clone_json(current["fixed_cut"]),
-                         "snapshot_token": _token(current, digest, proof["capture_digest"], resources["max_page_size"], 0, audit)}
+                         "snapshot_token": _clone_json(_token(current, digest, proof["capture_digest"], resources["max_page_size"], 0, audit))}
         return output
     limit = min(head, after + maximum)
     if after < limit:
