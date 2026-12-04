@@ -701,8 +701,14 @@ class Sweep:
                                                        target.base_sha, target.run_id),
                                     "attempt": target.attempt}
 
-    def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool) -> tuple[str, dict | None]:
-        number, head, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
+    def _unpublished_needs_reconcile(self, target: ReviewTarget, base: str | None) -> bool:
+        return (base is not None and target.base_sha != base) or self._resumes(target).exists()
+
+    def decide(self, pr: dict[str, Any], busy: set[int], running: int, behind: bool, *,
+               base: str | None = None) -> tuple[str, dict | None]:
+        number, head = pr["number"], pr["head"]["sha"]
+        if base is None:
+            base = pr["base"]["sha"]
         if number in busy:
             return "running", None
         all_targets = self._registered_head_runs(number, head)
@@ -724,7 +730,7 @@ class Sweep:
                 return "done", None
             if disposition == "unpublished":
                 # 对账不占进程槽；只有同 base、还可续跑的发布才排队。
-                if latest_target.base_sha != base or self._resumes(latest_target).exists():
+                if self._unpublished_needs_reconcile(latest_target, base):
                     return "needs-reconcile", None
                 if running >= self.max_running:
                     return "queued", None
@@ -792,16 +798,18 @@ class Sweep:
                         actions.append({**entry, "action": skip})
                         continue
                     behind = False
+                    base = None
                     if self.auto_merge:
                         try:
-                            states[pr["number"]] = self.github.pr(pr["number"])
+                            state = states[pr["number"]] = self.github.pr(pr["number"])
                         except SourceUnreadable:
                             raise
                         except Exception:  # 状态读不到：不派审，合入阶段按失败关闭处理（撤原生 auto-merge）
                             unreadable.add(pr["number"])
                             raise
-                        behind = states[pr["number"]]["mergeable_state"] == "behind"
-                    action, record = self.decide(pr, busy, running, behind)
+                        behind = state["mergeable_state"] == "behind"
+                        base = state["base"]
+                    action, record = self.decide(pr, busy, running, behind, base=base)
                     started = action in ("launch", "resume-review", "resume-publish")
                     running += started
                     if started:
@@ -1041,20 +1049,25 @@ class Sweep:
         except Exception as error:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
 
-    def _can_update_branch(self, number: int, head: str, remote_status: dict[str, Any] | None) -> bool:
+    def _can_update_branch(self, number: int, head: str, remote_status: dict[str, Any] | None, *,
+                           base: str | None = None) -> bool:
         if remote_status is not None:
             state = remote_status.get("state")
             if state in ("failure", "error") or (state == "pending" and remote_status.get("source") == "check_run"):
                 return False
-        return self._local_current_run_clear(number, head)
+        return self._local_current_run_clear(number, head, base=base)
 
-    def _local_current_run_clear(self, number: int, head: str) -> bool:
+    def _local_current_run_clear(self, number: int, head: str, *, base: str | None = None) -> bool:
         """队首与追平均不能跳过当前契约最新 run 的终态或待对账证据。"""
         try:
             latest = self._latest_current_run(self._registered_head_runs(number, head))
             if latest is None:
                 return True
             folder, target, outcome = latest
+            disposition = _run_disposition(folder, target, outcome, self.lane.checkout_root)
+            if disposition == "conflict" or (
+                    disposition == "unpublished" and self._unpublished_needs_reconcile(target, base)):
+                return False
             return not _has_published_failure(folder, target, outcome, self.lane.checkout_root)
         except (EffectPending, OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
             return False
@@ -1094,7 +1107,7 @@ class Sweep:
                 can_update = False
             else:
                 remote = self._read_review_status(head, app_id)
-                can_update = self._can_update_branch(number, head, remote)
+                can_update = self._can_update_branch(number, head, remote, base=base)
             candidate = can_update and review_action not in STUCK_REVIEW
             is_head = candidate and head_free
             if is_head and not reviewing_now:  # 本地有在途审查时不追平
@@ -1106,7 +1119,7 @@ class Sweep:
         candidate = (not supervisor_blocked and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
                      and not any(checks.get(name) == "failure" for name in MERGE_CHECKS)
                      and (not all_green or state["mergeable_state"] in ("clean", "unstable"))
-                     and self._local_current_run_clear(number, head))
+                     and self._local_current_run_clear(number, head, base=base))
         remote_status = None
         if candidate and app_id is not None:
             remote_status = self._read_review_status(head, app_id)
@@ -1141,15 +1154,25 @@ class Sweep:
 
     def fail_closed(self, pulls: list[dict[str, Any]], states: dict[int, dict[str, Any]], clean: set[int],
                     withdrawn: set[int]) -> list[dict[str, Any]]:
-        """本轮中途超时后的兜底：对每个仍在活动窗内、本轮没能确认不触及两类、且挂着（或不知道挂没挂）原生
-        auto-merge 的 PR 尽力撤掉，每个一行日志。撤销本身也超时就停下（GitHub 不通，后面的照样会超时），下轮重试。"""
+        """超时后撤销活动 PR 的原生 auto-merge。已观测到门禁失守时，其他 PR 的旧分类和未挂载快照不再可信。
+        撤销本身也超时就停止本轮写入，下轮重试。"""
         actions: list[dict[str, Any]] = []
-        for pr in pulls:
+        active = [pr for pr in pulls if not self._eligible(pr)]
+        native = any(
+            ((state := states.get(pr["number"])) is not None and state.get("auto_merge") is not False)
+            or isinstance(pr.get("auto_merge"), dict)
+            for pr in active
+        )
+        if native:
+            clean.clear()
+        for pr in active:
             number = pr["number"]
-            if number in clean or number in withdrawn or self._eligible(pr):
+            if number in clean or number in withdrawn:
                 continue
             state = states.get(number)
-            armed = state.get("auto_merge") is not False if state is not None else pr.get("auto_merge", True) is not None
+            armed = native or (
+                state.get("auto_merge") is not False if state is not None else pr.get("auto_merge", True) is not None
+            )
             if not armed:
                 continue
             entry = {"pr": number, "head": pr["head"]["sha"], "action": "fail-closed-withdraw"}
@@ -1251,7 +1274,22 @@ class Sweep:
         clean = set() if clean is None else clean
         withdrawn = set() if withdrawn is None else withdrawn
         review_actions = review_actions or {}
-        gate_ok, evidence_ok, bindings, gate_actions, native = self._read_merge_gate()
+
+        def native_observation(number: int) -> dict[str, Any]:
+            return {"action": "native-auto-merge-enabled", "reason":
+                    f"发现 PR #{number} 原生 auto-merge 已挂载或状态不明"}
+
+        pre_native_pr = next((pr["number"] for pr in pulls
+                              if pr["number"] in states and pr["number"] not in unreadable and not self._eligible(pr)
+                              and states[pr["number"]].get("auto_merge") is not False), None)
+        if pre_native_pr is not None:
+            clean.clear()
+        try:
+            gate_ok, evidence_ok, bindings, gate_actions, native = self._read_merge_gate()
+        except SourceUnreadable:
+            if pre_native_pr is not None:
+                actions.append(native_observation(pre_native_pr))
+            raise
         actions.extend(gate_actions)
         plan_native_pr = None
 
@@ -1260,22 +1298,18 @@ class Sweep:
             if plan_native_pr is not None or states[number].get("auto_merge") is False:
                 return
             if not native:
-                actions.append({"action": "native-auto-merge-enabled", "reason":
-                                f"计划阶段发现 PR #{number} 原生 auto-merge 已挂载或状态不明"})
+                actions.append(native_observation(number))
             native = True
             gate_ok = evidence_ok = False
             clean.clear()
             plan_native_pr = number
 
-        # 初读快照已经在手；不能因为更早一张 PR 的分类读超时而忽略其中的挂载观测。
-        for pr in pulls:
-            number = pr["number"]
-            if number in states and number not in unreadable:
-                observe_native(number)
+        if pre_native_pr is not None:
+            observe_native(pre_native_pr)
 
         plan: list[tuple[dict[str, Any], dict[str, Any], str | None, bool]] = []
         head_free = True
-        for index, pr in enumerate(pulls):  # 与 tick 同序（PR 号升序）：队首是第一个仍可能合入的 PR
+        for pr in pulls:  # 与 tick 同序（PR 号升序）：队首是第一个仍可能合入的 PR
             number, head = pr["number"], pr["head"]["sha"]
             if number in unreadable:  # 状态读不到，不知道挂没挂原生 auto-merge：照撤
                 if native:
@@ -1299,12 +1333,10 @@ class Sweep:
             except SourceUnreadable:
                 observe_native(number)
                 if native:
-                    pending_pulls = pulls if plan_native_pr is not None else pulls[index:]
-                    for pending in pending_pulls:
-                        pending_num = pending["number"]
-                        if not self._eligible(pending) and (plan_native_pr is not None or pending_num not in withdrawn):
-                            withdrawn.discard(pending_num)
-                            states.setdefault(pending_num, {})["auto_merge"] = True
+                    clean.clear()
+                    for other in pulls:
+                        if not self._eligible(other):
+                            states.setdefault(other["number"], {})["auto_merge"] = True
                 raise
             except Exception as error:  # 单个 PR 隔离；不明即不合入，并撤原生 auto-merge（失败关闭）
                 observe_native(number)
@@ -1396,7 +1428,8 @@ class Sweep:
                                                                                        live=live))
                                         else:
                                             ready = (latest_checks.get(CONTEXT) != "failure"
-                                                     and self._can_update_branch(number, head, latest_remote))
+                                                     and self._can_update_branch(number, head, latest_remote,
+                                                                                 base=live["base"]))
                                         if ready and not self._pr_review_active(number, head, self._read_rows()):
                                             write_started = True
                                             if write == "merge":

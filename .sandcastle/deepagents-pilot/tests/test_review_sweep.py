@@ -1963,8 +1963,8 @@ def test_decide_accepts_valid_published_terminal(lane, stale):
     assert host.bindings == [(lane.gateway.pr["base"]["sha"], None)]
 
 
-@pytest.mark.parametrize("blocker", ["旧 base", "续跑已用尽"])
-def test_queued_capacity_cannot_hide_unpublished_terminal_conflict(lane, blocker):
+@pytest.mark.parametrize("blocker", ["旧 base", "列表 base 落后于详情", "续跑已用尽"])
+def test_queued_capacity_cannot_hide_unpublished_terminal_conflict(lane, monkeypatch, blocker):
     sweep, host, github = make(lane, run=False, auto_merge=True, max_running=1)
     target = published_pass(lane)
     path = lane.state_root / "runs" / target.key / "outcome.json"
@@ -1972,8 +1972,12 @@ def test_queued_capacity_cannot_hide_unpublished_terminal_conflict(lane, blocker
     saved.pop("publication")
     review._save(path, saved)
     number, head = target.pr_number, target.head_sha
-    if blocker == "旧 base":
+    if blocker != "续跑已用尽":
+        listed = github.open_pulls()
         _advance_main_mid_flight(lane)
+        if blocker == "列表 base 落后于详情":
+            assert listed[0]["base"]["sha"] == target.base_sha != github.pr(number)["base"]
+            monkeypatch.setattr(github, "open_pulls", lambda: listed)
     else:
         assert sweep.decide(lane.gateway.pr, set(), sweep.max_running, False) == ("queued", None)
         marker = sweep._resumes(target)
@@ -1987,6 +1991,53 @@ def test_queued_capacity_cannot_hide_unpublished_terminal_conflict(lane, blocker
     actions = sweep.tick()
     assert acts(actions) == ["needs-reconcile", "behind-waiting"]
     assert actions[-1]["queue_head"] is False and not github.calls and not host.spawned
+
+
+@pytest.mark.parametrize("phase", ["计划追平", "计划队首", "双锁后 base 变动", "双锁后读到旧终态", "同 base 续跑已用尽"])
+def test_queued_unpublished_terminal_cannot_lose_its_head(lane, monkeypatch, phase):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    target = published_pass(lane)
+    number, head = target.pr_number, target.head_sha
+    path = lane.state_root / "runs" / target.key / "outcome.json"
+    saved = review._read(path)
+    saved.pop("publication")
+    review._save(path, saved)
+    assert sweep.decide(lane.gateway.pr, set(), 0, False) == ("queued", None)
+    if phase == "同 base 续跑已用尽":
+        marker = sweep._resumes(target)
+        marker.parent.mkdir(parents=True)
+        marker.touch()
+    elif phase != "双锁后 base 变动":
+        _advance_main_mid_flight(lane)
+    if phase == "双锁后读到旧终态":
+        path.unlink()  # 计划时只看到登记，双锁内才看到这份裁决落盘。
+    gate_reads = []
+    if phase.startswith("双锁"):
+        def read_gate():
+            gate_reads.append(None)
+            if len(gate_reads) == 2:
+                _assert_review_write_locks_held(lane, number, head)
+                if phase == "双锁后 base 变动":
+                    _advance_main_mid_flight(lane)
+                else:
+                    review._save(path, saved)
+            return False
+
+        monkeypatch.setattr(github, "allow_auto_merge", read_gate)
+    github.states[number] = {"mergeable_state": "clean" if phase == "计划队首" else "behind"}
+    actions = sweep.merge_actions(github.open_pulls(), {number: github.pr(number)},
+                                  review_actions={number: "queued"})
+
+    assert not github.calls
+    assert github.pr(number)["head"] == head == saved["target"]["head_sha"]
+    if phase == "双锁后 base 变动":
+        assert acts(actions) == ["evidence-insufficient"]
+        assert len(gate_reads) == 2
+    else:
+        assert actions[-1]["queue_head"] is False
+        assert acts(actions) == ["waiting" if phase == "计划队首" else "behind-waiting"]
+        if phase == "双锁后读到旧终态":
+            assert len(gate_reads) == 2
 
 
 @pytest.mark.parametrize(("action", "exhausted"), [("review", "needs-operator"), ("publish", "needs-reconcile")])
@@ -3094,8 +3145,8 @@ def test_stuck_pr_does_not_hold_the_queue_head(lane, stuck):
         github.checks_by_head[head] = {"ci-ok": "failure"}
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
     if stuck == "needs-operator":
-        sweep.decide = lambda pr, *rest: (("needs-operator", None) if pr["number"] == 1810
-                                          else ("behind-awaiting-update", None))
+        sweep.decide = lambda pr, *rest, base=None: (("needs-operator", None) if pr["number"] == 1810
+                                                    else ("behind-awaiting-update", None))
     sweep.tick()
     assert updates(github) == [("update", 1811, f"{1811:040d}")]
 
@@ -3712,8 +3763,7 @@ def test_timeout_withdraws_native_auto_merge_and_merges_nothing(lane, capsys, wh
     assert lines[-1]["action"] == "round-skipped"
     assert {"pr": 1810, "action": "fail-closed-withdraw", "auto_merge_withdrawn": True}.items() <= next(
         a for a in lines if a.get("pr") == 1810 and a["action"] == "fail-closed-withdraw").items()
-    expected = [("disable", 1805)] if where in ("pr_files", "checks") else []
-    assert github.calls == expected + [("disable", 1810)]  # 计划已观测到挂载时，旧的未挂载快照也不再可信。
+    assert github.calls == [("disable", 1805), ("disable", 1810)]  # 列表已观测到挂载，旧的未挂载快照不可信。
 
 
 def test_auto_merge_state_missing_from_pull_list_counts_as_armed(lane):
@@ -4006,6 +4056,59 @@ def test_initial_native_gate_keeps_armed_waiting_pull_in_fail_closed(lane, monke
     assert acts(caught.value.actions, 1810)[-1] == "fail-closed-withdraw"
     assert acts(caught.value.actions, 1811)[-1] == "fail-closed-withdraw"
     assert github.calls == [("disable", 1810), ("disable", 1811)]
+
+
+@pytest.mark.parametrize("stage", ["required_checks", "allow_auto_merge", "下一张详情"])
+@pytest.mark.parametrize("mount", [True, None], ids=["已挂载", "状态不明"])
+def test_initial_native_observation_and_timeout_withdraw_all_active_pulls(lane, monkeypatch, stage, mount):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    first, trigger, last = 1810, 1811, 1812
+    _more_pulls(lane, github, [trigger, last] if stage == "下一张详情" else [trigger])
+    github.states[trigger] = {"auto_merge": mount}
+    assert github.pr(first)["auto_merge"] is False
+    if stage == "下一张详情":
+        read = github.pr
+        monkeypatch.setattr(github, "pr", lambda number: _hang() if number == last else read(number))
+    else:
+        monkeypatch.setattr(github, stage, _hang)
+
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+
+    expected = [first, trigger, last] if stage == "下一张详情" else [first, trigger]
+    assert github.calls == [("disable", number) for number in expected]
+    if stage != "下一张详情":
+        assert [a["action"] for a in caught.value.actions if "pr" not in a] == ["native-auto-merge-enabled"]
+
+
+def test_enabled_native_gate_and_planning_timeout_withdraw_earlier_unarmed_pull(lane, monkeypatch):
+    sweep, _, github = make(lane, run=False, auto_merge=True, max_running=0)
+    first, last = 1810, 1811
+    _more_pulls(lane, github, [last])
+    files = github.pr_files
+    classified = []
+
+    def read_files(number):
+        if number == last:
+            assert classified == [first]
+            _hang()
+        return files(number)
+
+    plan = sweep._plan_one
+
+    def remember_plan(pr, *args, **kwargs):
+        result = plan(pr, *args, **kwargs)
+        classified.append(pr["number"])
+        return result
+
+    monkeypatch.setattr(github, "allow_auto_merge", lambda: True)
+    monkeypatch.setattr(github, "pr_files", read_files)
+    monkeypatch.setattr(sweep, "_plan_one", remember_plan)
+    with pytest.raises(SourceUnreadable) as caught:
+        sweep.tick()
+
+    assert github.calls == [("disable", first), ("disable", last)]
+    assert [a["action"] for a in caught.value.actions if "pr" not in a] == ["native-auto-merge-enabled"]
 
 
 @pytest.mark.parametrize("checks", ["正常", "读取失败", "读取超时"])

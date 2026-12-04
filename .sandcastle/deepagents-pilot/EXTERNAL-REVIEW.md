@@ -40,7 +40,7 @@ Python 控制器通过 `REVIEW_WORKER_ENV` 向宿主准入和监督进程透传 
 
 POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不能沿用，旧组合的 STALE 也不能 `migrate-stale`，都须在新组合下重审。旧 run 按其登记、裁决和磁盘上的派发槽位核对回执，不补入当前 `MODELS`；退役发现者与核实器留下的派发和 BLOCK 证据仍计入完结与否决判断。核实器模型名取自槽位的 `verifier-` 前缀之后，不取当前配置。
 
-巡检按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只用该 run 的裁决和终态记录决定是否完成或续跑。裁决归属、明细、发布回执和终态 journal 必须相符；证据损坏或终态 journal 挂起时，先转人工对账，再考虑进程名额。合法发布且 base 不变才记为 `done`；main 前移而同一 head 仍不落后时，已合法发布的旧 base 裁决重新派审。未发布终态若 base 已变或用完续跑机会，直接转人工对账，不排队、不追平。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审。旧 head 或旧契约的裁决损坏不影响派审。
+巡检按当前 `POLICY` 和 `REVIEW_CONTRACT` 选取同 head 上最新登记的 run，只用该 run 的裁决和终态记录决定是否完成或续跑。裁决归属、明细、发布回执和终态 journal 必须相符；证据损坏或终态 journal 挂起时，先转人工对账，再考虑进程名额。合法发布且 base 不变才记为 `done`；main 前移而同一 head 仍不落后时，已合法发布的旧 base 裁决重新派审。启用自动合入时，派审、计划及双锁内的追平复核均以当次 PR 详情返回的 base 为准。最新未发布终态若绑定旧 base 或已用完续跑机会，保留原 head 转人工对账：不排队、不占队首、不追平。只有旧契约记录时，即使 GitHub 检查全绿也须重新派审。旧 head 或旧契约的裁决损坏不影响派审。
 
 新 attempt 从同 base、同 head 的全部历史（含旧契约）往后编号。派发绑定 head 和 base；续跑另外绑定已登记的 run ID，不创建新 run。巡检子进程和冻结登记入口分别核对预期 SHA。审查与发布续跑共用 `p<PR>-<head>-<base>-a<attempt>-<run-id>.resumes`，旧 base 的标记不占用新 base 的机会。
 
@@ -66,7 +66,9 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 合入与追平使用同一套分级 PASS 校验；已发布 PASS 即使后来改记 `STALE`，追平也照此校验。认领当前契约的非沿用终态时，控制器从保存的 `reviews` 和 `verifier` 重算 PASS 或 BLOCK。工蜂结论缺失或重算结果与 `graded_round` 不一致时，保留 `outcome.json`，转人工对账，不发状态。重算沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `graded_round.verified == {}`。沿用结果不能含本轮派发证据，判据与续发、终态认领和沿用来源核对相同（见「沿用旧 PASS」）。
 
-计划阶段发现 `allow_auto_merge=true` 或设置读取失败时，巡检本轮不合入、不追平。PR 响应中只有显式 `auto_merge: null` 表示未挂载；字段缺失表示状态不明。门禁不安全时，文件清单或 PR 复读失败也按挂载状态不明处理。初读或分类复读发现已挂载或状态不明时，即使仓库设置先前为 `false`，巡检也取消本轮合入和追平计划，只记录一次 `native-auto-merge-enabled`，撤销该 PR 并复读同轮其他活动 PR。发现挂载后若读证据超时，失败关闭流程不再信任先前分类或挂载快照。
+计划阶段发现 `allow_auto_merge=true` 或设置读取失败时，巡检本轮不合入、不追平。对于可读的 PR 详情，只有显式 `auto_merge: null` 表示未挂载；缺字段表示状态不明。初读或分类复读发现已挂载或缺字段时，即使仓库设置先前为 `false`，巡检也取消本轮合入和追平，记录一次 `native-auto-merge-enabled`，撤销该 PR 并复读同轮其他活动 PR。已观测到挂载、缺字段或仓库设置失守后，若后续证据读取超时（包括读取门禁或计划时超时），失败关闭流程不再信任其他活动 PR 的旧分类或未挂载快照，尝试撤销所有尚未撤销的活动 PR。
+
+单张 PR 详情、文件清单或检查遭遇非超时读取错误（例如 HTTP 502），按单 PR 故障隔离：记 `evidence-insufficient`，仅对该 PR 在已挂载或无法确认未挂载时尝试撤销原生 auto-merge。若门禁仍安全，此错误不触发全轮 `native-auto-merge-enabled`，不阻断其他 PR；其他 PR 写入前仍各自在双锁内重核 `allow_auto_merge` 和实时 PR 状态。若本轮门禁已不安全，相关读取错误仍按挂载状态不明处理。
 
 合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护读取失败、仓库设置无法确认或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 的原生 auto-merge，即使计划时未挂。
 
