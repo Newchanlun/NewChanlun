@@ -23,9 +23,25 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRECHECK = os.path.join(HERE, "precheck.py")
 GREEN_LINE = re.compile(rb"^PRECHECK GREEN OK [0-9a-f]{40}(?:[0-9a-f]{24})? role=(?:decl|proof|audit|infra|-)$")
-RED_LINE = re.compile(rb"^PRECHECK RED ([A-Z0-9_]+) [!-~]+ .+$")
-FAULT_LINE = re.compile(rb"^PRECHECK FAULT ([A-Z0-9_]+) [!-~]+ .+$")
+_OBJ_TOKEN = rb"(?:[!-\[\]-~]|\\x(?:[01][0-9a-f]|20|5c|7f|[89a-f][0-9a-f]))+"
+RED_LINE = re.compile(rb"^PRECHECK RED ([A-Z0-9_]+) (" + _OBJ_TOKEN + rb") ([^\r\n]+)$")
+FAULT_LINE = re.compile(rb"^PRECHECK FAULT ([A-Z0-9_]+) (" + _OBJ_TOKEN + rb") ([^\r\n]+)$")
 MAX_RECORD_BYTES = 4096
+
+
+def _match_diag_line(pattern, body):
+    """核验 RED/FAULT 单行记录：对象栏只允许规范可见 ASCII 与规范小写 \\xNN 转义（绝不放行裸反斜杠），说明栏须为无 NUL 的合法 UTF-8。"""
+    m = pattern.fullmatch(body)
+    if not m:
+        return None
+    msg_b = m.group(3)
+    if b"\x00" in msg_b:
+        return None
+    try:
+        msg_b.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    return m
 FM = "formal_math/"
 _CALLER_TMPDIR = tempfile.gettempdir()
 GENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C", "TMPDIR": _CALLER_TMPDIR,
@@ -916,7 +932,7 @@ class _StderrProtocolScanner:
                 self.invalid_precheck = True
             else:
                 line = bytes(self._buf) + (b"\r" if had_cr else b"")
-                m = FAULT_LINE.fullmatch(line)
+                m = _match_diag_line(FAULT_LINE, line)
                 if not m:
                     self.invalid_precheck = True
                 else:
@@ -986,7 +1002,7 @@ def _is_valid_stdout_protocol(out_b, *, allow_green=False, allow_red=True, requi
         body = raw[:-1]
         if allow_green and GREEN_LINE.fullmatch(body):
             green_lines += 1
-        elif allow_red and RED_LINE.fullmatch(body):
+        elif allow_red and _match_diag_line(RED_LINE, body):
             red_lines += 1
         else:
             return False
@@ -1256,7 +1272,7 @@ def codes(rc, stdout, stderr, *, allow_empty_red=False, allow_empty_fault=False,
         for raw_out in out_lines:
             if not raw_out.endswith(b"\n") or len(raw_out) > MAX_RECORD_BYTES:
                 return None
-            m = RED_LINE.fullmatch(raw_out[:-1])
+            m = _match_diag_line(RED_LINE, raw_out[:-1])
             if not m:
                 return None
             red_codes.add(m.group(1).decode())
@@ -1276,7 +1292,7 @@ def codes(rc, stdout, stderr, *, allow_empty_red=False, allow_empty_fault=False,
             continue
         if rc != 2 or not raw.endswith(b"\n") or len(raw) > MAX_RECORD_BYTES:
             return None
-        m = FAULT_LINE.fullmatch(raw[:-1])
+        m = _match_diag_line(FAULT_LINE, raw[:-1])
         if not m:
             return None
         fault_code = m.group(1).decode()
@@ -1333,8 +1349,8 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=Fals
                 return False
         if b"\n" not in allow_unescaped_red_obj:
             return False
-        pat = rb"^PRECHECK RED [A-Z0-9_]+ " + re.escape(allow_unescaped_red_obj) + rb" [^\r\n]+$"
-        return re.fullmatch(pat, out_b[:-1]) is not None
+        pat = rb"^PRECHECK RED ([A-Z0-9_]+) (" + re.escape(allow_unescaped_red_obj) + rb") ([^\r\n]+)$"
+        return _match_diag_line(re.compile(pat), out_b[:-1]) is not None
     return False
 
 
@@ -1410,7 +1426,14 @@ def _combine_r47_results(name, got_closed, got_r47_c, r47_status, r47_green):
 
 def _record_assert_script_result(results, name, got):
     rc, out_b, err_b = got
-    if getattr(got, "capture_fault", None) or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
+    err_proto = getattr(got, "err_proto", None)
+    if err_proto is None:
+        sc = _StderrProtocolScanner()
+        sc.feed(err_b)
+        sc.finish()
+        err_proto = sc.summary()
+    _, p_fault_lines, _, p_invalid = err_proto
+    if getattr(got, "capture_fault", None) or p_invalid or p_fault_lines > 0 or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
         detail = b"SCRIPT_FAULT(crashed or faulted, rc=%d): %s" % (rc, (err_b or out_b)[:512])
         results.append((name, False, (125, out_b, detail), "FAULT"))
         return
@@ -1432,19 +1455,33 @@ def _record_assert_script_result(results, name, got):
 
 
 def _eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_detail):
-    """归整外层组合探针运行器终态：先拦截 stderr 故障诊断与超时，再核对退出码 0 与 CLEANUP_DONE。"""
+    """归整外层组合探针运行器终态：先拦截全量 stderr 协议摘要（含超出 64 KiB 上限的 PRECHECK FAULT/畸形行）、故障诊断、意外 stdout 与超时，再核对退出码 0 与 CLEANUP_DONE。"""
+    out_b = got_case[1] or b""
     err_b = got_case[2] or b""
+    err_proto = getattr(got_case, "err_proto", None)
+    if err_proto is None:
+        sc = _StderrProtocolScanner()
+        sc.feed(err_b)
+        sc.finish()
+        err_proto = sc.summary()
+    _, p_fault_lines, _, p_invalid = err_proto
+    proto_bad = bool(p_invalid or p_fault_lines > 0)
     if (getattr(got_case, "capture_fault", None)
+            or proto_bad or bool(out_b)
             or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b
             or getattr(got_case, "timed_out", False)
             or got_case[0] != 0 or not cleanup_confirmed or cleanup_failed_detail is not None):
         if getattr(got_case, "capture_fault", None) or b"Traceback (most recent call last):" in err_b or b"SELFTEST_FAULT:" in err_b:
             detail = err_b or str(getattr(got_case, "capture_fault", "")).encode("utf-8", "replace")
+        elif proto_bad:
+            detail = err_b or ("组合探针运行器 stderr 含非法或意外 PRECHECK 协议记录 proto=%r" % (err_proto,)).encode("utf-8")
+        elif out_b:
+            detail = ("组合探针运行器产生意外 stdout：%r" % (out_b[:256],)).encode("utf-8")
         elif cleanup_failed_detail is not None:
             detail = cleanup_failed_detail.encode("utf-8")
         else:
             detail = err_b or ("组合探针运行器异常退出、清理失败或总超时 rc=%d" % got_case[0]).encode("utf-8")
-        return ("探针:runner", False, (125, got_case[1], detail), "FAULT")
+        return ("探针:runner", False, (125, out_b, detail), "FAULT")
     return ("探针:runner", True, (0, b"", b""), "PASS")
 
 
@@ -2334,17 +2371,19 @@ except BaseException as exc:
     expect_green("R36 单引用查询精确命中完整下级引用",
                  run(script, [r, base, "refs/heads/prefix-only/child", "proof/x"], env=repo.no_for_each_ref), green)
     for rname, rhead in repo.reserved_roots.items():
+        esc_rname = b"".join(bytes([c]) if 0x21 <= c < 0x7F and c != 0x5C else b"\\x%02x" % c for c in rname)
+        got_rn = run(script, [r, base, rhead, "main"])
         expect("R37 候选根树含 Git 保留名 " + rname.decode("utf-8", "replace"),
-               run(script, [r, base, rhead, "main"]), 1, {"TREE_FORM"})
+               got_rn, 1, {"TREE_FORM"}, b"PRECHECK RED TREE_FORM " + esc_rname + b" " in got_rn[1])
     expect("R37 基线根树含 Git 保留名 .git 报 BASE_FORM",
            run(script, [r, repo.reserved_roots[b".git"], repo.reserved_base_head, "main"]),
            2, {"BASE_FORM"})
     expect("R38 基线根树含 Git 保留名变体 .git. 报 BASE_FORM",
            run(script, [r, repo.reserved_roots[b".git."], repo.reserved_dot_base_head, "main"]),
            2, {"BASE_FORM"})
+    got_r39_bs = run(script, [r, repo.reserved_roots[b"foo\\.git"], repo.reserved_backslash_base_head, "main"])
     expect("R39 基线根树含反斜杠保留名 foo\\.git 报 BASE_FORM",
-           run(script, [r, repo.reserved_roots[b"foo\\.git"], repo.reserved_backslash_base_head, "main"]),
-           2, {"BASE_FORM"})
+           got_r39_bs, 2, {"BASE_FORM"}, b"PRECHECK FAULT BASE_FORM foo\\x5c.git " in got_r39_bs[2])
     expect_green("R39 根树合法文件名 git~2 不得误拒",
                  run(script, [r, base, repo.legit_git2, "main"]), repo.legit_git2, role="-")
     expect_green("R40 根树含 U+00AD 软连字符的合法文件名 .g\\u00adit 不得误拒",
@@ -2968,6 +3007,16 @@ def _drain_custom_pipe_eof(r_fd, expected_prefix, label, timeout=0.5, max_extra=
     if len(buf) < len(expected_prefix) or bytes(buf[:len(expected_prefix)]) != expected_prefix:
         raise _ProbeFault(f"{label} custom stdout pipe prefill mismatch len={len(buf)} want_prefix={len(expected_prefix)}")
     return bytes(buf[len(expected_prefix):])
+def _communicate_inner_custom_out(proc, timeout, label, timeout_msg, r_fd, prefill):
+    try:
+        _, err_b = _communicate_inner(proc, timeout, label, timeout_msg)
+    except _ProbeTimeout:
+        extra_to = _drain_custom_pipe_eof(r_fd, prefill, label)
+        if not _InnerStdoutProtocolValid(extra_to, allow_green=False, allow_red=True):
+            raise _ProbeFault(f"{label} custom stdout emitted invalid or misplaced record before timeout extra={extra_to[:256]!r}")
+        raise
+    extra = _drain_custom_pipe_eof(r_fd, prefill, label)
+    return extra, err_b
 def _wrap_assert_script(body_code, res_path, tok):
     indented = "\\n".join(("    " + ln if ln else "") for ln in body_code.splitlines())
     return (
@@ -3017,6 +3066,14 @@ def _verify_assert_res(rc, label, res_path, tok, err_bytes=b""):
     _check_inner_rc(rc, label, allowed_rcs=(0, 10))
     if b"Traceback (most recent call last):" in err_bytes or b"SELFTEST_FAULT:" in err_bytes:
         raise _ProbeFault(f"{label} inner script emitted fault diagnostic rc={rc} stderr={err_bytes[:256]!r}")
+    err_proto = getattr(err_bytes, "err_proto", None)
+    if err_proto is None:
+        _sc_a = _InnerStderrProtocolScanner()
+        _sc_a.feed(err_bytes)
+        _sc_a.finish()
+        err_proto = _sc_a.summary()
+    if err_proto[3]:
+        raise _ProbeFault(f"{label} inner script emitted malformed PRECHECK record on stderr proto={err_proto!r} stderr={err_bytes[:256]!r}")
     txt = _read_inner_res(res_path).strip()
     if rc == 0 and txt == f"{tok}:PASS":
         return
@@ -4604,12 +4661,15 @@ def _probe_fn_00e_probe_supervisor():
             )
             got_d = st_mod_sp["run"]("-", [], py=("-c", c_d), timeout=3.0)
             assert got_d[0] == 2 and st_mod_sp["codes"](got_d[0], got_d[1], got_d[2], err_proto=got_d.err_proto) is None, f"duplicate late PRECHECK FAULT on rc=2 escaped validation: proto={got_d.err_proto!r}"
-            # (e) 1-byte chunk parity check between _StderrProtocolScanner and codes() across LF, CRLF, lone CR, and EOF without LF.
+            # (e) 1-byte chunk parity check between _StderrProtocolScanner and codes() across LF, CRLF, lone CR, EOF without LF, bare backslash, non-canonical escape, and invalid UTF-8 detail.
             for sample in (
                 b"ok\\r\\nPRECHECK FAULT GIT a m\\r\\n",
                 b"ok\\rPRECHECK FAULT GIT a m\\rnext\\n",
                 b"PRECHECK FAULT GIT a m",
                 b"xPRECHECK FAULT GIT a m\\nPRECHECK FAULT BASE_FORM b n\\n",
+                b"PRECHECK FAULT GIT foo\\\\bar m\\n",
+                b"PRECHECK FAULT GIT \\\\x41 m\\n",
+                b"PRECHECK FAULT GIT x \\xff\\n",
             ):
                 sc = st_mod_sp["_StderrProtocolScanner"]()
                 for idx in range(len(sample)):
@@ -4874,7 +4934,53 @@ def _probe_fn_00e_probe_supervisor():
             finally:
                 f_oe.close()
                 os.close(w_oe)
-        _run_forked_probe("t_stderr_precheck_past_64k", _stderr_precheck_past_64k_check, limit=10.0, log_path=sub_log)
+            # (m) _communicate_inner_custom_out must drain and validate custom stdout pipe BEFORE re-raising _ProbeTimeout:
+            # partial/misplaced record on custom stdout followed by hang -> _ProbeFault (never _ProbeTimeout); untouched prefill + hang -> _ProbeTimeout.
+            for tag_co, write_code, expect_fault_co in (
+                ("partial_out", "sys.stdout.buffer.write(b'PRECHECK GREEN partial'); sys.stdout.buffer.flush()", True),
+                ("fault_out", "sys.stdout.buffer.write(b'PRECHECK FAULT GIT x bad' + bytes([10])); sys.stdout.buffer.flush()", True),
+                ("clean_hang", "pass", False),
+            ):
+                r_co, w_co = os.pipe()
+                co_rdy = os.path.join(td, f"co-rdy-{tag_co}-{os.getpid()}.ok")
+                _unlink_quiet(co_rdy)
+                try:
+                    os.write(w_co, b"Z" * 16)
+                    c_co = (
+                        "import sys, time\\n"
+                        f"{write_code}\\n"
+                        f"with open({co_rdy!r}, 'w', encoding='ascii') as _f: _f.write('R')\\n"
+                        "time.sleep(10)\\n"
+                    )
+                    p_co = subprocess.Popen([sys.executable, "-I", "-c", c_co], stdout=w_co, stderr=subprocess.PIPE)
+                    os.close(w_co); w_co = None
+                    try:
+                        we_co = time.monotonic() + 3.0
+                        while time.monotonic() < we_co:
+                            if os.path.exists(co_rdy) or p_co.poll() is not None:
+                                break
+                            time.sleep(0.005)
+                        assert os.path.exists(co_rdy), f"custom-out timeout child {tag_co} not ready"
+                        try:
+                            _communicate_inner_custom_out(p_co, 0.1, f"t_custom_out_{tag_co}", "custom out hung", r_co, b"Z" * 16)
+                            raise AssertionError(f"_communicate_inner_custom_out unexpectedly returned for {tag_co}")
+                        except _ProbeFault:
+                            if not expect_fault_co:
+                                raise
+                        except _ProbeTimeout:
+                            if expect_fault_co:
+                                raise AssertionError(f"_communicate_inner_custom_out masked custom stdout protocol fault ({tag_co}) as _ProbeTimeout")
+                    finally:
+                        if p_co.poll() is None:
+                            p_co.kill()
+                            p_co.wait()
+                        p_co.stderr.close()
+                finally:
+                    _unlink_quiet(co_rdy)
+                    os.close(r_co)
+                    if w_co is not None:
+                        os.close(w_co)
+        _run_forked_probe("t_stderr_precheck_past_64k", _stderr_precheck_past_64k_check, limit=12.0, log_path=sub_log)
         # _communicate_inner must concurrently drain captured stderr=PIPE (>64 KiB without deadlock) while leaving intentional non-PIPE backpressure fds untouched,
         # detect late Traceback past 64 KiB, AND raise _ProbeFault (never returning early success) if a silent descendant holds stderr open past deadline.
         def _comm_inner_stderr_flood_check():
@@ -5974,8 +6080,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         assert os.read(r_rd, 1) == b"R", f"backpressure child ({mode}) did not reach emit(GREEN)"
                         time.sleep(0.05)
                         os.kill(p_bp.pid, signal.SIGTERM)
-                        _, bp_err = _communicate_inner(p_bp, 3.0, f"06_r98_{mode}", f"backpressure SIGTERM ({mode}) hung without cancelling (R98)")
-                        extra_bp = _drain_custom_pipe_eof(r_bp, b"Z" * filled_bp, f"06_r98_{mode}")
+                        extra_bp, bp_err = _communicate_inner_custom_out(p_bp, 3.0, f"06_r98_{mode}", f"backpressure SIGTERM ({mode}) hung without cancelling (R98)", r_bp, b"Z" * filled_bp)
                         _verify_runner_res(p_bp.returncode, f"06_r98_{mode}", res_bp, tok_bp, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=bp_err, out_bytes=extra_bp)
                         assert extra_bp == b"", f"backpressure SIGTERM ({mode}) leaked stdout (R98): {extra_bp[:128]!r}"
                     finally:
@@ -6385,8 +6490,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                     time.sleep(0.03)
                                     os.kill(p_k2.pid, signal.SIGTERM)
                                     if not drain_concurrent:
-                                        _, err_k2 = _communicate_inner(p_k2, 3.0, "07_r109_k2a", "blocked-reader SIGTERM hung without cancelling (R109 k2a)")
-                                        extra_k2 = _drain_custom_pipe_eof(r_k2, b"Z" * filled_k2, "07_r109_k2a")
+                                        extra_k2, err_k2 = _communicate_inner_custom_out(p_k2, 3.0, "07_r109_k2a", "blocked-reader SIGTERM hung without cancelling (R109 k2a)", r_k2, b"Z" * filled_k2)
                                     else:
                                         time.sleep(0.002)
                                         fl_rk2 = fcntl.fcntl(r_k2, fcntl.F_GETFL)
@@ -6426,7 +6530,17 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                                 fcntl.fcntl(r_k2, fcntl.F_SETFL, fl_rk2)
                                             except (OSError, ValueError):
                                                 pass
-                                        _, err_k2 = _communicate_inner(p_k2, 3.0 if got_k2_eof else 0.05, "07_r109_k2b", "concurrent-drain SIGTERM hung without cancelling (R109 k2b)")
+                                        try:
+                                            _, err_k2 = _communicate_inner(p_k2, 3.0 if got_k2_eof else 0.05, "07_r109_k2b", "concurrent-drain SIGTERM hung without cancelling (R109 k2b)")
+                                        except _ProbeTimeout:
+                                            if not got_k2_eof:
+                                                got_k2.extend(_drain_custom_pipe_eof(r_k2, b"", "07_r109_k2b"))
+                                            if len(got_k2) < filled_k2 or bytes(got_k2[:filled_k2]) != b"Z" * filled_k2:
+                                                raise _ProbeFault(f"07_r109_k2b custom stdout pipe prefill mismatch before timeout len={len(got_k2)} want_prefix={filled_k2}")
+                                            extra_to = bytes(got_k2[filled_k2:])
+                                            if not _InnerStdoutProtocolValid(extra_to, allow_green=False, allow_red=True):
+                                                raise _ProbeFault(f"07_r109_k2b custom stdout emitted invalid or misplaced record before timeout extra={extra_to[:256]!r}")
+                                            raise
                                         if not got_k2_eof:
                                             got_k2.extend(_drain_custom_pipe_eof(r_k2, b"", "07_r109_k2b"))
                                         if len(got_k2) < filled_k2 or bytes(got_k2[:filled_k2]) != b"Z" * filled_k2:
@@ -8437,8 +8551,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 )
                 os.close(w_w2); w_w2 = None
                 try:
-                    _, err_w2 = _communicate_inner(p_w2, 1.5, "13g3_r113_watchdog_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)")
-                    extra_w2 = _drain_custom_pipe_eof(r_w2, b"K" * filled_w2, "13g3_r113_watchdog_dual_fail")
+                    extra_w2, err_w2 = _communicate_inner_custom_out(p_w2, 1.5, "13g3_r113_watchdog_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)", r_w2, b"K" * filled_w2)
                     _verify_runner_res(p_w2.returncode, "13g3_r113_watchdog_dual_fail", res_w2, tok_w2, expected_rc=2, allow_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=err_w2, out_bytes=extra_w2)
                     assert extra_w2 == b"", f"watchdog dual failure leaked stdout (R113): {extra_w2[:128]!r}"
                 finally:
@@ -8688,7 +8801,16 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                     codes(2, b"", b"PRECHECK FAULT GIT a m\nPRECHECK FAULT GIT a m\n") is None and
                     codes(2, b"PRECHECK RED MODE x m\n", b"PRECHECK FAULT BASE_FORM y m\n") == ({"MODE"}, "BASE_FORM") and
                     codes(2, b"PRECHECK RED BASE_FORM x m\n", b"PRECHECK FAULT MODE y m\n") == ({"BASE_FORM"}, "MODE") and
-                    codes(2, b"PRECHECK RED BASE_FORM x m\n", b"PRECHECK FAULT MODE y m\n") != _expect_codes(2, ({"MODE"}, "BASE_FORM")), None))
+                    codes(2, b"PRECHECK RED BASE_FORM x m\n", b"PRECHECK FAULT MODE y m\n") != _expect_codes(2, ({"MODE"}, "BASE_FORM")) and
+                    codes(1, b"PRECHECK RED PATH_GRAMMAR foo\\bar msg\n", b"") is None and
+                    codes(2, b"", b"PRECHECK FAULT BASE_FORM foo\\.git msg\n") is None and
+                    codes(1, b"PRECHECK RED PATH_GRAMMAR \\x41 msg\n", b"") is None and
+                    codes(1, b"PRECHECK RED PATH_GRAMMAR \\x5C msg\n", b"") is None and
+                    codes(1, b"PRECHECK RED PATH_GRAMMAR x \xff\n", b"") is None and
+                    codes(2, b"", b"PRECHECK FAULT GIT x \xff\n") is None and
+                    codes(1, b"PRECHECK RED PATH_GRAMMAR x a\x00b\n", b"") is None and
+                    codes(1, b"PRECHECK RED PATH_GRAMMAR A\\x20B\\x5cC msg\n", b"") == ({"PATH_GRAMMAR"}, None) and
+                    codes(2, b"", b"PRECHECK FAULT BASE_FORM foo\\x5c.git msg\n") == (set(), "BASE_FORM"), None))
     wrong = heads["目录条目指向内容恰似树的 blob"]
     expect("R4 超限 blob 冒充目录：只读元数据", run(script, [r, base, wrong, "proof/x"], env=repo.blob_metadata),
            1, {"TREE_FORM", "EMPTY_TREE"})
@@ -8949,6 +9071,15 @@ def _verify_mutant_evaluator():
         json.dumps(["CLEANUP_DONE", "", ""]),
     ], ("p1",))
     ok_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), ok_cl, ok_err)
+    # 组合探针运行器必须核验完整 stderr 协议摘要（含超出 64 KiB 上限的 PRECHECK FAULT/畸形行）与意外 stdout。
+    runner_past64_fault = _eval_combined_probe_runner(_RunResult(0, b"", b"", err_proto=(70000, 1, "GIT", False)), ok_cl, ok_err)
+    runner_past64_bad = _eval_combined_probe_runner(_RunResult(0, b"", b"", err_proto=(70000, 0, None, True)), ok_cl, ok_err)
+    runner_err_fault = _eval_combined_probe_runner(_RunResult(0, b"", b"PRECHECK FAULT GIT x late\n"), ok_cl, ok_err)
+    runner_out_leak = _eval_combined_probe_runner(_RunResult(0, b"unexpected\n", b""), ok_cl, ok_err)
+    # 裸反斜杠对象名与非法 UTF-8 说明必须归 FAULT。
+    bad_bs_rec, bad_utf8_rec = [], []
+    _record_cli_result(bad_bs_rec, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR foo\\bar msg\n", b""))
+    _record_cli_result(bad_utf8_rec, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR x \xff\n", b""))
     # 提前出现的 CLEANUP_DONE、CLEANUP_DONE 后置记录以及 CLEANUP_FAILED 后追写 CLEANUP_DONE 一律判 FAULT。
     early_done, early_cl, early_err = _parse_combined_probe_log([
         json.dumps(["START", "p1", ""]),
@@ -8986,6 +9117,12 @@ def _verify_mutant_evaluator():
     _record_cli_result(to_fault_err, "c1", False, _RunResult(124, b"", b"PRECHECK FAULT GIT x wrong\n", timed_out=True))
     _record_cli_result(to_valid_red, "c1", False, _RunResult(124, b"PRECHECK RED PATH_SCOPE x bad\n", b"", timed_out=True))
     checks = [
+        runner_past64_fault[3] == "FAULT" and runner_past64_fault[1] is False,
+        runner_past64_bad[3] == "FAULT" and runner_past64_bad[1] is False,
+        runner_err_fault[3] == "FAULT" and runner_err_fault[1] is False,
+        runner_out_leak[3] == "FAULT" and runner_out_leak[1] is False,
+        _classify_results(bad_bs_rec) == ([], [], ["c1"], []),
+        _classify_results(bad_utf8_rec) == ([], [], ["c1"], []),
         early_cl is False and early_err is not None and early_runner[3] == "FAULT",
         after_cl is False and after_err is not None and after_runner[3] == "FAULT",
         ftd_cl is False and ftd_err is not None and ftd_runner[3] == "FAULT",
@@ -9105,6 +9242,13 @@ def expected_role(branch):
     return m.group(1) if m else b"-"
 
 
+_EXACT_CASE_OBJ_PREFIX = {
+    "非 ASCII 路径": b"PRECHECK RED PATH_GRAMMAR formal_math/Chan/Thm/\\xc3\\x84.lean ",
+    "含空格路径": b"PRECHECK RED PATH_GRAMMAR formal_math/Chan/Thm/A\\x20B.lean ",
+    "含换行路径": b"PRECHECK RED PATH_GRAMMAR formal_math/Chan/Thm/A\\x0aB.lean ",
+}
+
+
 def suite_detail(script, tmp, verbose, fixture=None):
     """fixture 是 build() 的结果；返回 (用例总数, 实际失败用例名列表, 超时用例名列表, 异常进程故障列表, 未执行探针列表, 全部用例名集合)。"""
     repo, base, heads, parents = fixture or build(tmp)
@@ -9114,7 +9258,9 @@ def suite_detail(script, tmp, verbose, fixture=None):
         got = run(script, (["--trusted-change-approved"] if approved else []) + argv)
         green_line = got[0] != 0 or got[1] == b"PRECHECK GREEN OK %s role=%s\n" % (heads[name].encode(),
                                                                                      expected_role(branch))
-        ok = got[0] == rc and codes(got[0], got[1], got[2], err_proto=getattr(got, "err_proto", None)) == _expect_codes(rc, want) and bool(green_line)
+        obj_want = _EXACT_CASE_OBJ_PREFIX.get(name)
+        obj_ok = obj_want is None or obj_want in got[1]
+        ok = got[0] == rc and codes(got[0], got[1], got[2], err_proto=getattr(got, "err_proto", None)) == _expect_codes(rc, want) and bool(green_line) and obj_ok
         _record_cli_result(results, name, ok, got)
     results += special(script, repo, base, heads) + tables(script)
     all_names = {entry[0] for entry in results}
