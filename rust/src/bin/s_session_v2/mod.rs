@@ -4015,6 +4015,33 @@ mod tests {
                 clock,
             }
         }
+        fn checkpoint(&self) {
+            let conn = open_db(&self.db).unwrap();
+            let _: (i64, i64, i64) = conn
+                .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                })
+                .unwrap();
+        }
+        fn clone_from(&self) -> Self {
+            let dir = std::env::temp_dir().join(format!(
+                "tb01c-v2-{}-{}-{}",
+                std::process::id(),
+                now_nanos(),
+                N.fetch_add(1, Ordering::SeqCst)
+            ));
+            std::fs::create_dir(&dir).unwrap();
+            let db = dir.join("s.sqlite");
+            std::fs::copy(&self.db, &db).unwrap();
+            let cp = dir.join("clock.json");
+            std::fs::copy(self.dir.join("clock.json"), &cp).unwrap();
+            Self {
+                dir,
+                db,
+                profile: self.profile.clone(),
+                clock: self.clock.clone(),
+            }
+        }
         fn message(&self, i: i64) -> Value {
             let prices = [10000, 14000, 19000, 12000, 16000, 11000, 18000, 13000];
             let price = (prices[i as usize % 8] + i).to_string();
@@ -4412,7 +4439,7 @@ mod tests {
     }
     #[test]
     fn v2_warm_cache_cross_connection_damage_stops_all_writes() {
-        for sql in [
+        let cases = [
             "UPDATE raw_events SET price='+1' WHERE seq=0",
             "UPDATE raw_events SET source_coord='-1' WHERE seq=0",
             "UPDATE raw_events SET identity_key='foreign' WHERE seq=0",
@@ -4449,41 +4476,72 @@ mod tests {
             "UPDATE s_storage_format SET storage_format='legacy-full/0'",
             "DELETE FROM s_storage_format",
             "INSERT INTO writer_epoch_history VALUES(1,'bad','2',4,'idle','bad')",
-        ] {
-            cache::configure(268435456);
-            let f = Fixture::new(8, 2);
-            for i in 0..4 {
-                f.ingest(i);
-            }
-            let healthy = open_db(&f.db).unwrap();
-            verify_reachable_root(&healthy).unwrap();
-            assert_eq!(cache::last_resumed(), 4);
-            cache::evict_full_handles_for_test();
-            let other = open_db(&f.db).unwrap();
-            other.execute_batch(sql).unwrap();
-            drop(other);
-            let before = f.dump();
-            assert!(verify_reachable_root(&healthy).is_err(), "{sql}");
-            let c = InputContext {
-                envelope: f.message(4),
-                clock: f.clock.clone(),
-            };
-            for refused in [
-                accept_core(
-                    &f.db,
-                    &canonical_json(&c.envelope["payload"]["raw_input"]),
-                    &f.profile,
-                    "1",
-                    Some(&c),
-                )
-                .is_err(),
-                advance_core_fixture(&f.db, "1", Some(&c)).is_err(),
-                recover_core(&f.db, "2", Some((&f.clock, "recover-1"))).is_err(),
-            ] {
-                assert!(refused, "{sql}");
-            }
-            assert_eq!(before, f.dump(), "{sql}");
+        ];
+        let template = Fixture::new(8, 2);
+        for i in 0..4 {
+            template.ingest(i);
         }
+        template.checkpoint();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let workers = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .clamp(1, 4)
+            .min(cases.len());
+        std::thread::scope(|scope| {
+            let mut handles = Vec::with_capacity(workers);
+            for _ in 0..workers {
+                handles.push(
+                    std::thread::Builder::new()
+                        .stack_size(8 * 1024 * 1024)
+                        .spawn_scoped(scope, || {
+                            loop {
+                                let idx = next.fetch_add(1, Ordering::Relaxed);
+                                let Some(&sql) = cases.get(idx) else {
+                                    break;
+                                };
+                                cache::configure(268435456);
+                                let f = template.clone_from();
+                                let healthy = open_db(&f.db).unwrap();
+                                verify_reachable_root(&healthy).unwrap();
+                                verify_reachable_root(&healthy).unwrap();
+                                assert_eq!(cache::last_resumed(), 4);
+                                cache::evict_full_handles_for_test();
+                                let other = open_db(&f.db).unwrap();
+                                other.execute_batch(sql).unwrap();
+                                drop(other);
+                                let before = f.dump();
+                                assert!(verify_reachable_root(&healthy).is_err(), "{sql}");
+                                let c = InputContext {
+                                    envelope: f.message(4),
+                                    clock: f.clock.clone(),
+                                };
+                                for refused in [
+                                    accept_core(
+                                        &f.db,
+                                        &canonical_json(&c.envelope["payload"]["raw_input"]),
+                                        &f.profile,
+                                        "1",
+                                        Some(&c),
+                                    )
+                                    .is_err(),
+                                    advance_core_fixture(&f.db, "1", Some(&c)).is_err(),
+                                    recover_core(&f.db, "2", Some((&f.clock, "recover-1")))
+                                        .is_err(),
+                                ] {
+                                    assert!(refused, "{sql}");
+                                }
+                                assert_eq!(before, f.dump(), "{sql}");
+                            }
+                            cache::configure(0);
+                        })
+                        .unwrap(),
+                );
+            }
+            for handle in handles {
+                handle.join().unwrap();
+            }
+        });
         cache::configure(0);
     }
     #[test]
@@ -4874,26 +4932,43 @@ mod tests {
     #[test]
     fn v2_fresh_audit_rejects_birth_drift_in_every_cumulative_family() {
         // 所有行仍在 1..G；错误不能只靠未来行门发现，也不能由后代重复发布掩盖。
-        for table in ["witnesses", "relations", "observations"] {
-            let f = Fixture::new(8, 2);
-            for i in 0..4 {
-                f.ingest(i);
-            }
-            let conn = open_db(&f.db).unwrap();
-            let sql=format!("UPDATE {table} SET published_generation=CASE WHEN published_generation=1 THEN 2 ELSE 1 END");
-            assert!(conn.execute(&sql, []).unwrap() > 0);
-            let before = f.dump();
-            assert!(verify_reachable_root(&conn).is_err(), "{table}");
-            assert!(
-                handle_fixture(&f.db, &f.profile, "1", &f.clock, &f.message(4)).is_err(),
-                "{table}"
-            );
-            assert!(
-                recover_core(&f.db, "2", Some((&f.clock, "recover-1"))).is_err(),
-                "{table}"
-            );
-            assert_eq!(before, f.dump(), "{table}");
+        let template = Fixture::new(8, 2);
+        for i in 0..4 {
+            template.ingest(i);
         }
+        template.checkpoint();
+        let template = &template;
+        std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for table in ["witnesses", "relations", "observations"] {
+                handles.push(
+                    std::thread::Builder::new()
+                        .stack_size(8 * 1024 * 1024)
+                        .spawn_scoped(scope, move || {
+                            let f = template.clone_from();
+                            let conn = open_db(&f.db).unwrap();
+                            let sql = format!("UPDATE {table} SET published_generation=CASE WHEN published_generation=1 THEN 2 ELSE 1 END");
+                            assert!(conn.execute(&sql, []).unwrap() > 0);
+                            let before = f.dump();
+                            assert!(verify_reachable_root(&conn).is_err(), "{table}");
+                            assert!(
+                                handle_fixture(&f.db, &f.profile, "1", &f.clock, &f.message(4))
+                                    .is_err(),
+                                "{table}"
+                            );
+                            assert!(
+                                recover_core(&f.db, "2", Some((&f.clock, "recover-1"))).is_err(),
+                                "{table}"
+                            );
+                            assert_eq!(before, f.dump(), "{table}");
+                        })
+                        .unwrap(),
+                );
+            }
+            for handle in handles {
+                handle.join().unwrap();
+            }
+        });
     }
     #[test]
     fn v2_same_generation_pending_damage_is_not_hidden_by_previous_healthy_audit() {
