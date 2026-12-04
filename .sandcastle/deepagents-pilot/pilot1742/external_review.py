@@ -217,10 +217,22 @@ def head_status(locks: Path, repository_id: int, head_sha: str) -> Iterator[Head
         yield HeadOwnership(folder / "publisher.json")
 
 
-def latest_status(gateway: RepoGateway, sha: str, *, context: str | None = None) -> dict | None:
-    """GitHub 返回最新在前。未指定 context 时按当前正式审查状态名 CONTEXT 过滤。"""
+def latest_status(gateway: RepoGateway, sha: str, *, context: str | None = None,
+                  creator: str | None = None) -> dict | None:
+    """GitHub 返回最新在前。未指定 context 时按当前正式审查状态名 CONTEXT 过滤；
+    指定 creator 时只认该发布者（若含 creator.type 则须为 Bot）发出的最新状态。"""
     expected = CONTEXT if context is None else context
-    return next((s for s in gateway.statuses(sha) if s.get("context") == expected), None)
+    for item in gateway.statuses(sha):
+        if item.get("context") != expected:
+            continue
+        if creator is not None:
+            author = item.get("creator") or {}
+            if author.get("login") != creator:
+                continue
+            if "type" in author and author.get("type") != "Bot":
+                continue
+        return item
+    return None
 
 
 def git_environment() -> dict[str, str]:
@@ -1327,9 +1339,7 @@ def latest_registered(runs: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
     return max(runs, key=lambda row: int(row["target"].get("registered_at_ns", 0)), default=None)
 
 
-def load_identity(config: Path, private_key: Path) -> AppIdentity:
-    """发布状态所用的 App 身份。config 是仓库外的非秘密 JSON，字段恰为 DEFAULT_IDENTITY 的四个；
-    config 不存在时用 DEFAULT_IDENTITY；存在（含悬空符号链接）但读不了或不合格就拒绝，不回退缺省。"""
+def _load_identity_values(config: Path) -> dict[str, Any]:
     if not config.is_absolute():
         raise IdentityError("App 身份配置必须通过绝对文件路径明确指定")
     values: Any = DEFAULT_IDENTITY
@@ -1343,8 +1353,20 @@ def load_identity(config: Path, private_key: Path) -> AppIdentity:
             raise IdentityError("无法读取 App 身份配置") from None
         if not isinstance(values, dict) or set(values) != set(DEFAULT_IDENTITY):
             raise IdentityError("App 身份配置字段必须恰为 " + ", ".join(sorted(DEFAULT_IDENTITY)))
-        if type(values["app_slug"]) is not str:
+        if type(values["app_slug"]) is not str or not values["app_slug"].strip():
             raise IdentityError("App slug 格式不正确")
+    return values
+
+
+def review_bot(config: Path = IDENTITY_CONFIG) -> str:
+    """返回当前配置的正式审查发布者 bot 账号（`<app_slug>[bot]`）；配置存在但损坏时直接拒绝，不回退缺省。"""
+    return f"{_load_identity_values(config)['app_slug']}[bot]"
+
+
+def load_identity(config: Path, private_key: Path) -> AppIdentity:
+    """发布状态所用的 App 身份。config 是仓库外的非秘密 JSON，字段恰为 DEFAULT_IDENTITY 的四个；
+    config 不存在时用 DEFAULT_IDENTITY；存在（含悬空符号链接）但读不了或不合格就拒绝，不回退缺省。"""
+    values = _load_identity_values(config)
     return AppIdentity(values["app_id"], values["installation_id"], REPOSITORY_ID, REPOSITORY,
                        values["app_slug"], private_key, values["installation_permissions"])
 

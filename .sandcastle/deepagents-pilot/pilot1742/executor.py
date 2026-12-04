@@ -16,6 +16,7 @@ from typing import Any
 
 from approval_signing.protocol import CommitTarget, Scope, spec_target
 
+from . import external_review
 from .approval import (
     ApprovalDesk,
     Approved,
@@ -67,7 +68,7 @@ from .domain import (
     parse_key_name,
     parse_sha,
 )
-from .external_review import STATUS_LOCKS, head_status, latest_status
+from .external_review import STATUS_LOCKS, head_status, latest_status, review_bot
 from .github_app import (
     WRITE_PERMISSIONS,
     AppIdentity,
@@ -206,7 +207,8 @@ class TicketExecutor:
 
     def __init__(self, unit: WorkUnit, gateway: RepoGateway, *, claims: ClaimStore, workers_log: Path = WORKERS_LOG,
                  approvals: SignedApprovals | None = None, crash: Callable[[str], None] = _no_crash,
-                 cutover: CutoverStore | None = None, status_locks: Path = STATUS_LOCKS):
+                 cutover: CutoverStore | None = None, status_locks: Path = STATUS_LOCKS,
+                 review_identity_config: Path | None = None):
         self.unit = unit
         self.gateway = gateway
         self.claims = claims
@@ -215,6 +217,7 @@ class TicketExecutor:
         self.crash = crash
         self.cutover = cutover or CutoverStore()
         self.status_locks = status_locks
+        self.review_identity_config = review_identity_config
 
     def _marker(self, kind: str, run_id: str, generation: int, head: str) -> str:
         return marker(kind, ticket=self.unit.ticket, run_id=run_id, generation=generation, head=head)
@@ -564,14 +567,15 @@ class TicketExecutor:
 
     def _publish_status(self, journal: Journal, head: Sha, description: str) -> None:
         effect = f"status-{head}"
+        review_creator = review_bot(self.review_identity_config or external_review.IDENTITY_CONFIG)
         with head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
             owner = ownership.owner()
-            formal = latest_status(self.gateway, head)
+            formal = latest_status(self.gateway, head, creator=review_creator)
             if formal is not None and formal.get("state") != "success":
                 raise Stale(f"status_latest:{formal.get('state')}")
             if formal is not None and journal.done(effect):
-                # 已有更新的 v3 正式审查为 success 且本 run 已完成交付：旧上下文 deepagents/review 若仅留有
-                # 历史审查 App 或旧审查 run 的非 success，不得把已成功的交付误判为 stale。
+                # 已有更新的 v3 正式审查（由已配置的审查 App 发出）为 success 且本 run 已完成交付：
+                # 旧上下文 deepagents/review 若仅留有历史审查 App 或旧审查 run 的非 success，不得把已成功的交付误判为 stale。
                 own_latest = self._own_delivery_latest(head)
                 if own_latest is None or own_latest.get("state") == "success":
                     return

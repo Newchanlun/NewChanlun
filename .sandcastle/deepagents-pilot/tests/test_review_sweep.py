@@ -465,13 +465,13 @@ def test_merge_defers_without_blocking_when_pr_lock_is_held(lane):
 
 
 def test_native_auto_merge_withdrawn_when_old_success_or_diverged_and_ci_pending(lane, monkeypatch):
-    """即使仓库开了 allow_auto_merge 且 CI 尚未完成，只要远端挂着旧合同/不匹配的 success 而本地未在当前合同下放行，
-    PR 挂着的 GitHub 原生 auto-merge 必须立即撤销，防止 CI 转绿后被 GitHub 自行合入。"""
+    """仓库开了 allow_auto_merge 或 PR 挂着原生 auto-merge 时，不得先派审或续发状态；必须先撤销原生 auto-merge，
+    防止子进程在撤销前补齐必需检查触发 GitHub 自行合入。解除后对账不一致则报 needs-reconcile 并释放队首。"""
     head = lane.gateway.pr["head"]["sha"]
     github = FakeGitHub(lane)
     github.allow_auto_merge = lambda: True
     github.states[1810] = {"auto_merge": True}
-    # 场景 A：旧双审已发 success，ci-ok 仍在 pending，PR 已挂原生 auto-merge。
+    # 场景 A：旧双审已发 success，ci-ok 仍在 pending，仓库开 allow_auto_merge 且 PR 已挂原生 auto-merge。
     with monkeypatch.context() as legacy:
         _external_review._use_contract(legacy, _external_review.LEGACY_MODELS, _external_review.LEGACY_POLICY)
         a1 = lane.review_pr(1810, 1)
@@ -481,22 +481,73 @@ def test_native_auto_merge_withdrawn_when_old_success_or_diverged_and_ci_pending
 
     sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
     actions = sweep.tick()
-    assert acts(actions, 1810) == ["launch", "waiting"]
+    assert acts(actions, 1810) == ["native-auto-merge-hold", "waiting"]
+    assert host.spawned == []
     assert ("disable", 1810) in github.calls and ("merge", 1810, head) not in github.calls
     waiting = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")
     assert waiting["review_ready"] is False and waiting["auto_merge_withdrawn"] is True
 
-    # 场景 B：当前合同 A2 已发布 PASS，但远端仍保留 A1 的旧 description（needs-reconcile），CI 仍在 pending，PR 挂原生 auto-merge。
+    # 场景 B：关掉仓库 allow_auto_merge 且 PR 已撤原生 auto-merge；当前合同 A2 已发布 PASS，但远端仍留 A1 旧 description。
     a2 = lane.review_pr(1810, 2)
     assert a2["verdict"] == "PASS"
     github.calls.clear()
     host.rows.clear()
+    github.allow_auto_merge = lambda: False
+    github.states[1810] = {"auto_merge": False}
     github.review_descriptions[head] = a1["publication"]["description"]
     actions_b = sweep.tick()
     assert acts(actions_b, 1810) == ["done", "needs-reconcile"]
     rec = next(a for a in actions_b if a.get("pr") == 1810 and a["action"] == "needs-reconcile")
-    assert rec["queue_head"] is False and rec["review_ready"] is False and rec["auto_merge_withdrawn"] is True
+    assert rec["queue_head"] is False and rec["review_ready"] is False
+    assert github.calls == []
+
+
+def test_armed_native_auto_merge_disarmed_before_launch_or_resume_publish(lane):
+    """即使仓库设置 allow_auto_merge=false，只要某 PR 仍挂着历史原生 auto-merge，巡检必须先撤销它，
+    不得先派发能发布 v3 success 的 launch 或 resume-publish（否则在 ci-ok 已绿、DevSkim 失败时会被 GitHub 自行合入）。"""
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    github.states[1810] = {"auto_merge": True}
+    # 构造已完结但未发布状态的 PASS outcome，使 decide 本会走 resume-publish。
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+    run_dir = next((lane.state_root / "runs").glob(f"*-p1810-*-{head}-*-a1"))
+    outcome_path = run_dir / "outcome.json"
+    outcome = json.loads(outcome_path.read_text())
+    outcome.pop("publication", None)
+    outcome_path.write_text(json.dumps(outcome))
+    green(github, head, **{REVIEW_CONTEXT: "pending", "DevSkim": "failure"})
+
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert host.spawned == []
+    assert acts(actions, 1810) == ["auto-merge-disarm-pending", "waiting"]
     assert github.calls == [("disable", 1810)]
+
+
+def test_in_flight_unregistered_re_review_blocks_merge_on_earlier_pass(lane):
+    """同一 head 上 A1 已发布 PASS 且三项全绿，但操作员手动启动的 A2 重审进程尚在空间准入阶段（尚未写 target.json、
+    也未持有 PR 锁）；巡检已在进程表观测到活审查进程（reviewing_now），必须阻止本轮按 A1 合入并撤销挂着的原生 auto-merge。"""
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+    green(github, head)
+    github.review_descriptions[head] = a1["publication"]["description"]
+
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True)
+    # 模拟 A2 活进程正在空间准入中（磁盘上尚无 a2/target.json）。
+    host.rows.append((9912, 9912, "S", "python -m pilot1742.external_review review-pr --pr 1810 --attempt 2"))
+    actions = sweep.tick()
+    assert acts(actions, 1810) == ["running", "waiting"]
+    assert ("merge", 1810, head) not in github.calls
+
+    # 若同时挂着原生 auto-merge，本轮同样不得合入且须撤销原生 auto-merge。
+    github.states[1810] = {"auto_merge": True}
+    actions_armed = sweep.tick()
+    assert ("merge", 1810, head) not in github.calls
+    assert ("disable", 1810) in github.calls
+    assert any(a.get("pr") == 1810 and a["action"] == "waiting" and a["auto_merge_withdrawn"] is True for a in actions_armed)
 
 
 @pytest.mark.parametrize("allow_mode", ["enabled", "unreadable", "disabled"])

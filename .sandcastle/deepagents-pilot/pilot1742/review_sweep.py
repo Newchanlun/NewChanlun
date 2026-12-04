@@ -31,9 +31,11 @@ sync(number, base, head)，未注入报 needs-source-sync。
 两类的出处：用户裁定留痕 https://github.com/Newchanlun/NewChanlun/issues/1742#issuecomment-6719202631
 唯一的自动合入路径是本模块带 sha 的 REST 合入：仓库设置 allow_auto_merge 已关（GET /repos/{owner}/{repo} 的
 allow_auto_merge=false，2026-11-09 由主控关闭），GitHub 原生 auto-merge 根本挂不上，所以有写权限的人也不能在两轮之间给
-触及两类的 PR 挂原生 auto-merge、等检查转绿由 GitHub 自己合入。sweep 每轮读这个设置：为 true 或读不到时本轮一律不合入、
-不追平，记 native-auto-merge-enabled；凡本轮不会由 sweep 立即带 sha 合入、却观测到挂着（或未知是否挂着）原生 auto-merge
-的开放 PR，均撤销其原生 auto-merge（不以正式审查是否通过为条件），防止绕过 DevSkim 或人工确认门禁。
+触及两类的 PR 挂原生 auto-merge、等检查转绿由 GitHub 自己合入。sweep 每轮在派审前先读这个设置：为 true 或读不到时本轮
+一律不派审、不续发、不合入、不追平，记 native-auto-merge-enabled；对挂着（或未知是否挂着）原生 auto-merge 的开放 PR 同样先撤销、
+不先派审或续发，凡本轮不会由 sweep 立即带 sha 合入、却观测到挂着（或未知是否挂着）原生 auto-merge 的开放 PR（含活动窗外、
+draft、跨仓）均撤销其原生 auto-merge（不以正式审查是否通过为条件），防止绕过 DevSkim 或人工确认门禁。本机观测到仍有该 PR
+的在途审查进程时同样不合入。
 合入在代码里默认关；只给 --review-sweep 时只派审。#1915 合入后（main 的合入不设人工批准），部署模板加了
 --review-sweep-auto-merge；关掉的方法见 EXECUTOR.md「附带正式审查」。
 完整清单：files 接口最多 3000 个且需与 changed_files 相符；否则用本地精确 diff；两者都拿不到报 evidence-insufficient
@@ -533,7 +535,19 @@ class Sweep:
         clean: set[int] = set()       # 本轮已确认无原生 auto-merge 或已合入的 PR
         withdrawn: set[int] = set()   # 本轮已撤掉原生 auto-merge 的 PR
         try:
-            for pr in self.launch_order(pulls, busy):  # 审查按 launch_order；合入、追平、兜底撤销仍按 PR 号
+            native_auto_merge: tuple[bool, str] | None = None
+            if self.auto_merge:
+                try:
+                    native = self.github.allow_auto_merge()
+                except SourceUnreadable:
+                    raise
+                except Exception as error:
+                    native, why = True, f"读取仓库设置 allow_auto_merge 失败：{type(error).__name__}: {error}"
+                else:
+                    why = "仓库设置 allow_auto_merge=true：原生 auto-merge 可在两轮之间被挂上，绕过人工确认两类与 DevSkim"
+                native_auto_merge = (native, why)
+            ordered = pulls if (native_auto_merge is not None and native_auto_merge[0]) else self.launch_order(pulls, busy)
+            for pr in ordered:  # 审查按 launch_order；合入、追平、兜底撤销仍按 PR 号
                 entry: dict[str, Any] = {"pr": pr["number"], "head": pr["head"]["sha"]}
                 try:
                     skip = self._eligible(pr)
@@ -551,6 +565,18 @@ class Sweep:
                             unreadable.add(pr["number"])
                             raise
                         behind = states[pr["number"]]["mergeable_state"] == "behind"
+                        # 确认仓库层未开 allow_auto_merge 且本 PR 未挂原生 auto-merge 后，才允许派审或续发状态：
+                        # 否则沿用 PASS 或续发子进程可能在撤销前补齐最后一项必需检查，触发 GitHub 绕过 DevSkim 或人工确认自行合入。
+                        if native_auto_merge is not None and native_auto_merge[0]:
+                            action = "native-auto-merge-hold"
+                            actions.append({**entry, "action": action})
+                            review_actions[pr["number"]] = action
+                            continue
+                        if states[pr["number"]].get("auto_merge") is not False:
+                            action = "auto-merge-disarm-pending"
+                            actions.append({**entry, "action": action})
+                            review_actions[pr["number"]] = action
+                            continue
                     action, record = self.decide(pr, busy, running, behind)
                     started = action in ("launch", "resume-review", "resume-publish")
                     running += started
@@ -568,6 +594,7 @@ class Sweep:
                                 "held": [n for n, a in review_actions.items() if a == "review-backoff"]})
             if self.auto_merge:
                 self.merge_actions(pulls, states, reviewing_now, review_actions, unreadable, skipped,
+                                   busy=busy, native_auto_merge=native_auto_merge,
                                    out=actions, clean=clean, withdrawn=withdrawn)
         except SourceUnreadable as error:
             # 超时（或整轮输入源读不到）：本轮不再合入、不再追平；凡不能确认不触及两类的 PR 都撤原生 auto-merge，
@@ -656,7 +683,8 @@ class Sweep:
 
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
-                  bindings: dict[str, int] | None = None) -> tuple[dict[str, Any], bool, str | None]:
+                  bindings: dict[str, int] | None = None,
+                  in_flight_review: bool = False) -> tuple[dict[str, Any], bool, str | None]:
         """只读、不写：返回（动作，是否占队首，要做的写：merge / update / disable / None）。
         只有 head_free（前面没有 PR 占队首）且本 PR 仍可能合入时才可能追平。"""
         number, head = pr["number"], pr["head"]["sha"]
@@ -708,7 +736,8 @@ class Sweep:
                      and (behind or not any(checks.get(name) == "failure" for name in MERGE_CHECKS))
                      and (behind or not remote_all_green or state["mergeable_state"] in ("clean", "unstable")))
         is_head = candidate and head_free
-        will_merge = not behind and gate_ok and state["mergeable_state"] in ("clean", "unstable") and all_green
+        will_merge = (not behind and not in_flight_review and gate_ok
+                      and state["mergeable_state"] in ("clean", "unstable") and all_green)
         if armed and not will_merge:
             # 只要 PR 仍挂着 GitHub 原生 auto-merge 且本轮不会由 sweep 立即带 sha 合入，一律撤销原生 auto-merge：
             # DevSkim 不在分支保护必需检查内，即使本地三审已通过、或仓库误开 allow_auto_merge，保留原生 auto-merge
@@ -774,6 +803,8 @@ class Sweep:
                       review_actions: dict[int, str] | None = None,
                       unreadable: set[int] | frozenset[int] = frozenset(),
                       skipped: dict[int, str] | None = None, *,
+                      busy: set[int] | frozenset[int] | None = None,
+                      native_auto_merge: tuple[bool, str] | None = None,
                       out: list[dict[str, Any]] | None = None, clean: set[int] | None = None,
                       withdrawn: set[int] | None = None) -> list[dict[str, Any]]:
         """两段：先把每个 PR 的证据读完并定好动作（只读），全部读完才按序执行写（合入、追平、撤 auto-merge）。
@@ -783,6 +814,7 @@ class Sweep:
         withdrawn = set() if withdrawn is None else withdrawn
         review_actions = review_actions or {}
         skipped = skipped or {}
+        in_flight = reviewing_now if busy is None else busy
         evidence_ok = True
         required: dict[str, int] = {}
         try:
@@ -799,14 +831,17 @@ class Sweep:
             app = required.get(name, GATED_APP_IDS.get(name))
             if app is not None:
                 bindings[name] = app
-        try:
-            native = self.github.allow_auto_merge()
-        except SourceUnreadable:
-            raise
-        except Exception as error:
-            native, why = True, f"读取仓库设置 allow_auto_merge 失败：{type(error).__name__}: {error}"
+        if native_auto_merge is not None:
+            native, why = native_auto_merge
         else:
-            why = "仓库设置 allow_auto_merge=true：原生 auto-merge 可在两轮之间被挂上，绕过人工确认两类"
+            try:
+                native = self.github.allow_auto_merge()
+            except SourceUnreadable:
+                raise
+            except Exception as error:
+                native, why = True, f"读取仓库设置 allow_auto_merge 失败：{type(error).__name__}: {error}"
+            else:
+                why = "仓库设置 allow_auto_merge=true：原生 auto-merge 可在两轮之间被挂上，绕过人工确认两类与 DevSkim"
         if native:  # 本轮不合入、不追平；撤原生 auto-merge 照常做
             gate_ok = evidence_ok = False
             actions.append({"action": "native-auto-merge-enabled", "reason": why})
@@ -839,7 +874,8 @@ class Sweep:
             expected: tuple[str, int] | None = None
             try:
                 result, claimed, write = self._plan_one(pr, states[number], gate_ok, head_free and evidence_ok and gate_ok,
-                                                        number in reviewing_now, review_actions.get(number), bindings)
+                                                        number in reviewing_now, review_actions.get(number), bindings,
+                                                        in_flight_review=number in in_flight)
                 if write == "merge":
                     expected = self._merge_bindings.get(number)
                     if expected is None:
@@ -903,15 +939,33 @@ class Sweep:
                                 if result.get("auto_merge_withdrawn"):
                                     withdrawn.add(number)
                         else:
-                            # 在非阻塞 PR 锁 + (repo, head) 状态锁内只读核对本地登记历史与持久化 head 归属
+                            # 在非阻塞 PR 锁 + (repo, head) 状态锁内只读核对本机进程表、本地登记历史与持久化 head 归属
                             # （零网络读，不破坏“读超时在首次写之前”与单次检查语义），双锁持续持有到 merge 返回。
+                            live_reviewing = number in reviewing(self.rows())
                             owner = ownership.owner()
                             latest = latest_registered(
                                 [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
                             )
                             latest_outcome = latest["outcome"] if latest is not None else None
                             latest_pub = latest_outcome.get("publication") if isinstance(latest_outcome, dict) else None
-                            if not isinstance(owner, dict) or owner.get("run_id") != expected_run_id:
+                            if live_reviewing:
+                                lock_stack.close()
+                                clean.discard(number)
+                                result = {
+                                    "action": "waiting",
+                                    "reason": "本机仍有该 PR 的在途审查进程，禁止按旧回执合入",
+                                    "checks": {name: "success" for name in MERGE_CHECKS},
+                                    "mergeable_state": states[number]["mergeable_state"],
+                                    "queue_head": True,
+                                    "review_ready": False,
+                                }
+                                if armed:
+                                    write = "disable"
+                                    write_started = True
+                                    result.update(self._withdraw(number, True))
+                                    if result.get("auto_merge_withdrawn"):
+                                        withdrawn.add(number)
+                            elif not isinstance(owner, dict) or owner.get("run_id") != expected_run_id:
                                 lock_stack.close()
                                 clean.discard(number)
                                 result = {

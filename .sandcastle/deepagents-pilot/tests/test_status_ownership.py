@@ -208,3 +208,100 @@ def test_delivered_executor_replay_still_stale_when_legacy_review_error_has_no_v
     sent = posts(v2, rf".*/statuses/{head}")
     assert run.publish_candidate().get("decision") == "stale"
     assert posts(v2, rf".*/statuses/{head}") == sent
+
+
+def _write_review_identity(tmp_path):
+    import json
+    cfg = tmp_path / "review-app-identity.json"
+    cfg.write_text(json.dumps({
+        "app_id": 5664795,
+        "installation_id": 179776757,
+        "app_slug": "newchanlun-review-gate",
+        "installation_permissions": {"metadata": "read", "contents": "read", "pull_requests": "read", "statuses": "write"},
+    }), encoding="utf-8")
+    return cfg
+
+
+def test_formal_v3_spoofed_success_cannot_hide_review_app_failure_or_legacy_error(v2, tmp_path):
+    """非审查专用 App 发布的同名 deepagents/review/v3=success 既不能遮蔽审查 App 的 failure，
+    也不能用来覆盖旧上下文 deepagents/review 的历史 error。"""
+    cfg = _write_review_identity(tmp_path)
+    unit = v2.register()
+    run = v2.run(unit, review_identity_config=cfg)
+    head = v2.to_pass(run)
+    assert run.publish_candidate()["ok"]
+    # 审查专用 App 发布 v3 failure，之后任意其他身份写入同名 v3 success。
+    v2.github.statuses.setdefault(head, []).insert(0, {
+        "id": 999101,
+        "context": "deepagents/review/v3",
+        "state": "failure",
+        "description": "run=real-v3 b=old h=old failure",
+        "creator": {"login": "newchanlun-review-gate[bot]", "type": "Bot"},
+    })
+    v2.github.statuses[head].insert(0, {
+        "id": 999102,
+        "context": "deepagents/review/v3",
+        "state": "success",
+        "description": "spoofed success",
+        "creator": {"login": "other-actor", "type": "User"},
+    })
+    assert run.publish_candidate().get("decision") == "stale"
+
+
+def test_formal_v3_spoofed_failure_ignored_when_review_app_published_success(v2, tmp_path):
+    """审查专用 App 已在 deepagents/review/v3 发布 success 时，其他身份伪造的同名 failure 必须被忽略，
+    已完成交付的重放仍返回 ok。"""
+    cfg = _write_review_identity(tmp_path)
+    unit = v2.register()
+    run = v2.run(unit, review_identity_config=cfg)
+    head = v2.to_pass(run)
+    assert run.publish_candidate()["ok"]
+    v2.github.statuses.setdefault(head, []).insert(0, {
+        "id": 999201,
+        "context": "deepagents/review",
+        "state": "error",
+        "description": "run=legacy-v2 b=old h=old error",
+        "creator": {"login": "newchanlun-review-gate[bot]", "type": "Bot"},
+    })
+    v2.github.statuses[head].insert(0, {
+        "id": 999202,
+        "context": "deepagents/review/v3",
+        "state": "success",
+        "description": "run=real-v3 b=old h=old success",
+        "creator": {"login": "newchanlun-review-gate[bot]", "type": "Bot"},
+    })
+    v2.github.statuses[head].insert(0, {
+        "id": 999203,
+        "context": "deepagents/review/v3",
+        "state": "failure",
+        "description": "spoofed failure",
+        "creator": {"login": "other-bot[bot]", "type": "Bot"},
+    })
+    sent = posts(v2, rf".*/statuses/{head}")
+    assert run.publish_candidate()["ok"] is True
+    assert posts(v2, rf".*/statuses/{head}") == sent
+
+
+def test_formal_v3_spoofed_success_alone_cannot_override_legacy_review_error(v2, tmp_path):
+    """仅有旧上下文 deepagents/review=error，加上非审查 App 伪造的 deepagents/review/v3=success，
+    重放仍须报告 stale。"""
+    cfg = _write_review_identity(tmp_path)
+    unit = v2.register()
+    run = v2.run(unit, review_identity_config=cfg)
+    head = v2.to_pass(run)
+    assert run.publish_candidate()["ok"]
+    v2.github.statuses.setdefault(head, []).insert(0, {
+        "id": 999301,
+        "context": "deepagents/review",
+        "state": "error",
+        "description": "run=legacy-v2 b=old h=old error",
+        "creator": {"login": "newchanlun-review-gate[bot]", "type": "Bot"},
+    })
+    v2.github.statuses[head].insert(0, {
+        "id": 999302,
+        "context": "deepagents/review/v3",
+        "state": "success",
+        "description": "spoofed success",
+        "creator": {"login": "other-bot[bot]", "type": "Bot"},
+    })
+    assert run.publish_candidate().get("decision") == "stale"
