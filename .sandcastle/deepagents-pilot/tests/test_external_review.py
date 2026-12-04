@@ -2515,3 +2515,36 @@ def test_registered_at_ns_is_strictly_monotonic_in_pr_lock_order(lane, monkeypat
     assert module.latest_registered(lane.status(1810))["target"]["attempt"] == 2
     assert lane._superseded_on_head(ReviewTarget(**a1["target"])) is True
     assert lane._superseded_on_head(a2) is False
+
+
+def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
+    """astra 目录内实际派发了第二个 sol（会话独立、提示词与基础指令一致，且 outcome 如实记了两个 sol）时，
+    migrate_stale 与 recover_stale 都必须拒绝，不能把缺位审查员的旧记录标为当前合同已验 PASS。"""
+    folder = _legacy_auth_stale(lane)
+    astra_dir = folder / "gpt-6.2-astra"
+    launch_path = astra_dir / "launch.json"
+    receipt_path = astra_dir / "receipt.json"
+    outcome_path = folder / "outcome.json"
+
+    launch_data = json.loads(launch_path.read_text())
+    receipt_data = json.loads(receipt_path.read_text())
+    outcome_data = json.loads(outcome_path.read_text())
+    launch_data["model"] = "gpt-6.2-sol"
+    receipt_data["model"] = "gpt-6.2-sol"
+    for item in outcome_data["reviews"]:
+        if item["model"] == "gpt-6.2-astra":
+            item["model"] = "gpt-6.2-sol"
+    launch_path.write_text(json.dumps(launch_data, ensure_ascii=False, indent=2) + "\n")
+    receipt_path.write_text(json.dumps(receipt_data, ensure_ascii=False, indent=2) + "\n")
+    outcome_path.write_text(json.dumps(outcome_data, ensure_ascii=False, indent=2) + "\n")
+
+    # 同 controller 走 recover_stale：拒绝恢复并保持 STALE，不发终态。
+    recovered = lane.review_pr(1810, 1)
+    assert recovered["verdict"] == "STALE" and "recovery_refused" in recovered
+    assert "publication" not in recovered
+
+    # 新 controller 走 migrate_stale：同样拒绝迁移，不得写出 verified_review_contract。
+    git(lane.source, "commit", "--allow-empty", "-qm", "controller redeployed for model-mismatch check")
+    with pytest.raises(IdentityError, match="模型、提示词或基础指令不同"):
+        lane.migrate_stale(1810, 1)
+    assert "publication" not in json.loads(outcome_path.read_text())

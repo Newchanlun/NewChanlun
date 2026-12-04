@@ -34,6 +34,8 @@ export function readLaunch(folder: string): ReviewLaunch {
   const path = join(folder, "launch.json");
   if (!lstatSync(path).isFile() || lstatSync(path).isSymbolicLink()) throw new Error("launch intent 不是普通文件");
   const launch = JSON.parse(readFileSync(path, "utf8")) as ReviewLaunch;
+  if (!launch || typeof launch !== "object" || Array.isArray(launch)) throw new Error("launch intent 不是对象");
+  if (typeof launch.model !== "string" || !launch.model.trim()) throw new Error("launch intent 缺少 model");
   assertRoute(launch.model, undefined, { externalReview: true });
   for (const sha of [launch.base_sha, launch.merge_base_sha, launch.head_sha, launch.controller_code_head]) {
     if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("launch SHA 无效");

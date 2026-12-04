@@ -620,6 +620,16 @@ test("自定义基础指令与 Python 审查合同逐字节一致，且 launch.b
     assert.throws(() => readLaunch(fNeon.folder), /基础指令缺失或与 worker 合同不一致/);
     writeFileSync(join(fSol.folder, "launch.json"), JSON.stringify({ ...fSol.launch, base_instructions: REVIEW_BASE_INSTRUCTIONS }), { mode: 0o600 });
     assert.throws(() => readLaunch(fSol.folder), /不得携带 base_instructions/);
+    const { model: _missingModel, ...withoutModel } = fSol.launch;
+    writeFileSync(join(fSol.folder, "launch.json"), JSON.stringify(withoutModel), { mode: 0o600 });
+    const prevMain = process.env.SANDCASTLE_MAIN_MODEL;
+    process.env.SANDCASTLE_MAIN_MODEL = "gemini-4-neon-xhigh";
+    try {
+      assert.throws(() => readLaunch(fSol.folder), /缺少 model/);
+    } finally {
+      if (prevMain === undefined) delete process.env.SANDCASTLE_MAIN_MODEL;
+      else process.env.SANDCASTLE_MAIN_MODEL = prevMain;
+    }
   } finally {
     rmSync(fNeon.root, { recursive: true, force: true });
     rmSync(fSol.root, { recursive: true, force: true });

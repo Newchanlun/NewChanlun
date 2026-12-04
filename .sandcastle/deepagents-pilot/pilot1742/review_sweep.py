@@ -186,6 +186,7 @@ class GitHubPort(Protocol):
     def committed_at(self, head: str) -> str: ...
     def pr(self, number: int) -> dict[str, Any]: ...
     def checks(self, head: str, bindings: dict[str, int]) -> dict[str, str]: ...
+    def review_description(self, head: str) -> str | None: ...
     def required_checks(self) -> dict[str, int]: ...
     def allow_auto_merge(self) -> bool: ...
     def pr_files(self, number: int) -> list[dict[str, Any]]: ...
@@ -602,23 +603,36 @@ class Sweep:
                                        "本地也缺对象") from None
         return sorted(p for p in raw.decode().split("\0") if p)
 
-    def _latest_review_ready(self, number: int, head: str) -> bool:
-        """确认本 PR、本 head 上最新登记的 run 属于当前审查合同、已发布 PASS 且与远端状态描述一致；缺少本地证据时 fail-closed。"""
+    def _latest_review_state(self, number: int, head: str, remote_review: str | None) -> str:
+        """比对本 PR、本 head 本地最新登记 run 与远端 deepagents/review 状态及描述，返回四态之一：
+        - ready：本地最新 run 属当前审查合同、已发布 PASS，且远端为 success 且非空描述与本地发布回执逐字一致；
+        - blocked：本地最新 run 已发布非 PASS（BLOCK/FAILED），且远端一致为 failure；
+        - reconcile：本地最新 run 已到已发布终态（decide 会返回 done，不再自动派审），但远端状态或描述与之不符（含缺失）；
+        - pending：尚无本地记录、未到已发布终态或仅存旧合同 PASS（待新审）。"""
         runs = [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
         latest = latest_registered(runs)
-        if latest is None or not self._matches_current_contract(latest):
-            return False
+        if latest is None:
+            return "pending"
         outcome = latest["outcome"]
-        if not outcome or outcome.get("verdict") != "PASS":
-            return False
+        if not outcome or outcome.get("verdict") == "STALE" or "publication" not in outcome:
+            return "pending"
+        verdict = outcome.get("verdict")
+        if verdict != "PASS":
+            return "blocked" if remote_review == "failure" else "reconcile"
+        if not self._matches_current_contract(latest):
+            return "pending"
         publication = outcome.get("publication")
-        if not isinstance(publication, dict) or publication.get("state") != "success":
-            return False
-        desc_getter = getattr(self.github, "review_description", None)
-        remote_desc = desc_getter(head) if callable(desc_getter) else None
-        if remote_desc is not None and remote_desc != publication.get("description"):
-            return False
-        return True
+        expected_desc = publication.get("description") if isinstance(publication, dict) else None
+        if (not isinstance(publication, dict) or publication.get("state") != "success"
+                or not isinstance(expected_desc, str) or not expected_desc):
+            return "reconcile"
+        remote_desc = self.github.review_description(head)
+        if remote_review != "success" or not isinstance(remote_desc, str) or not remote_desc or remote_desc != expected_desc:
+            return "reconcile"
+        return "ready"
+
+    def _latest_review_ready(self, number: int, head: str, remote_review: str | None = "success") -> bool:
+        return self._latest_review_state(number, head, remote_review) == "ready"
 
     def _plan_one(self, pr: dict[str, Any], state: dict[str, Any], gate_ok: bool, head_free: bool,
                   reviewing_now: bool = False, review_action: str | None = None,
@@ -652,7 +666,16 @@ class Sweep:
             raise EvidenceInsufficient(f"读取 {head[:12]} 的检查失败：{type(error).__name__}: {error}") from None
         review = checks.get("deepagents/review")
         behind = state["mergeable_state"] == "behind"
-        review_ready = self._latest_review_ready(number, head)
+        review_state = self._latest_review_state(number, head, review)
+        review_ready = review_state == "ready"
+        if review_action == "done" and review_state == "reconcile":
+            # 本 head 本地审查已发布终态（decide 返回 done，不会再自动派审），但远端状态或描述与本地记录不一致：
+            # 标为待对账并释放队首，既不合入也不阻塞后续 PR 追平。
+            return {"action": "needs-reconcile",
+                    "reason": "本地审查已终态，但远端 deepagents/review 状态或描述与本地当前合同发布记录不一致",
+                    "checks": {name: checks.get(name) for name in MERGE_CHECKS},
+                    "mergeable_state": state["mergeable_state"],
+                    "queue_head": False, "review_ready": False}, False, None
         all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS) and review_ready
         # 本 head 已发布失败结论（BLOCK/error）时追平只会换来注定被拦的重审；落后时其余检查失败可能是旧 base 造成的，
         # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、三项全绿却不可合入（blocked/unknown 等）的也不占队首。
@@ -784,20 +807,42 @@ class Sweep:
             write_started = False
             try:
                 if write == "merge":
-                    with self.lane.pr_lock(number):
-                        live_checks = self.github.checks(head, bindings)
-                        live_ready = self._latest_review_ready(number, head)
-                        if not all(live_checks.get(name) == "success" for name in MERGE_CHECKS) or not live_ready:
-                            result = {
-                                "action": "waiting",
-                                "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
-                                "mergeable_state": states[number]["mergeable_state"],
-                                "queue_head": True,
-                                **({} if live_ready else {"review_ready": False}),
-                            }
-                        else:
-                            write_started = True
-                            self.github.merge(number, head)
+                    try:
+                        with self.lane.pr_lock(number, blocking=False):
+                            live_checks = self.github.checks(head, bindings)
+                            live_state = self._latest_review_state(number, head, live_checks.get("deepagents/review"))
+                            live_ready = live_state == "ready"
+                            if live_state == "reconcile":
+                                result = {
+                                    "action": "needs-reconcile",
+                                    "reason": "合入前复核发现远端 deepagents/review 状态或描述与本地当前合同发布记录不一致",
+                                    "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
+                                    "mergeable_state": states[number]["mergeable_state"],
+                                    "queue_head": False,
+                                    "review_ready": False,
+                                }
+                            elif not all(live_checks.get(name) == "success" for name in MERGE_CHECKS) or not live_ready:
+                                result = {
+                                    "action": "waiting",
+                                    "checks": {name: live_checks.get(name) for name in MERGE_CHECKS},
+                                    "mergeable_state": states[number]["mergeable_state"],
+                                    "queue_head": True,
+                                    **({} if live_ready else {"review_ready": False}),
+                                }
+                            else:
+                                write_started = True
+                                self.github.merge(number, head)
+                    except BlockingIOError:
+                        if write_started:
+                            raise
+                        result = {
+                            "action": "waiting",
+                            "reason": "PR 审查锁正被其他进程持有，下一轮再复核合入",
+                            "checks": {name: "success" for name in MERGE_CHECKS},
+                            "mergeable_state": states[number]["mergeable_state"],
+                            "queue_head": True,
+                            "review_ready": False,
+                        }
                 elif write == "update":
                     write_started = True
                     self.github.update_branch(number, head)

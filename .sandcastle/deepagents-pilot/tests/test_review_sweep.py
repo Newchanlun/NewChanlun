@@ -27,6 +27,7 @@ class FakeGitHub:
         self.required = {name: {"deepagents/review": review_app, "ci-ok": 15368}[name] for name in required}
         self.extra_pulls = []
         self.states, self.checks_by_head, self.files, self.calls, self.fail = {}, {}, {}, [], {}
+        self.review_descriptions = {}
         self.committed = {}  # head → committer 时间；没登记的 head 都按建替身时刚推送（同一时刻，按号码排）
         self.pushed = datetime.now(timezone.utc).isoformat()
 
@@ -51,6 +52,12 @@ class FakeGitHub:
     def checks(self, head, bindings):
         assert bindings.get("DevSkim") == 15368 and all(bindings.get(k) == v for k, v in self.required.items())
         return dict(self.checks_by_head.get(head, {}))
+
+    def review_description(self, head):
+        if head in self.review_descriptions:
+            return self.review_descriptions[head]
+        row = next((r for r in self.lane.gateway.statuses(head) if r.get("context") == "deepagents/review"), None)
+        return row.get("description") if row else None
 
     def required_checks(self):
         return dict(self.required)
@@ -103,7 +110,7 @@ def green(github, head, **override):
     github.checks_by_head[head] = {"deepagents/review": "success", "ci-ok": "success", "DevSkim": "success", **override}
 
 
-def seed_published_pass(lane, number, head, *, base="0" * 40, ended=None):
+def seed_published_pass(lane, number, head, *, base="0" * 40, ended=None, github=None):
     """为指定 (PR, head) 写入一份当前审查合同下已发布 PASS 的本地 run 记录（供 run=False 纯合入测试前置）。"""
     from pilot1742 import external_review as ext
 
@@ -128,12 +135,14 @@ def seed_published_pass(lane, number, head, *, base="0" * 40, ended=None):
         "state": "success",
         "target": target,
         "reviews": [{"model": m, "verdict": "PASS"} for m in MODELS],
-        "publication": {"state": "success", "description": "deepagents/review: PASS"},
+        "publication": {"state": "success", "description": f"run={target['run_id']} b={base[:12]} h={head[:12]} success"},
     }
     ext._save(folder / "target.json", target)
     ext._save(folder / "outcome.json", outcome)
     if ended is not None:
         os.utime(folder / "outcome.json", (ended, ended))
+    if github is not None:
+        github.review_descriptions[head] = outcome["publication"]["description"]
     return folder
 
 
@@ -384,17 +393,70 @@ def test_old_contract_published_a1_does_not_shadow_or_auto_merge_before_new_a2(l
     waiting = next(a for a in actions if a["action"] == "waiting")
     assert waiting["review_ready"] is False
 
-    # 即使 A2 最终落盘 PASS 但远端状态仍是 A1 的旧 description，也不合入；匹配 A2 的 description 后才合入。
+    # 即使 A2 最终落盘 PASS 但远端状态仍是 A1 的旧 description，也不合入；标为 needs-reconcile 并释放队首，匹配 A2 的 description 后才合入。
     a2_done = lane.review_pr(1810, 2)
     assert a2_done["verdict"] == "PASS"
     host.rows.clear()
     actions = sweep.tick()
-    assert acts(actions) == ["done", "waiting"] and github.calls == []
+    assert acts(actions) == ["done", "needs-reconcile"] and github.calls == []
+    reconcile = next(a for a in actions if a["action"] == "needs-reconcile")
+    assert reconcile["queue_head"] is False and reconcile["review_ready"] is False
 
     a2_desc = a2_done["publication"]["description"]
     github.review_description = lambda h: a2_desc if h == head else None
     actions = sweep.tick()
     assert acts(actions) == ["done", "merged"]
+    assert github.calls == [("merge", 1810, head)]
+
+
+@pytest.mark.parametrize("remote_desc", [None, "", "run=other-pr-on-same-sha success"])
+def test_remote_description_missing_or_mismatched_fails_closed_and_releases_queue_head(lane, remote_desc):
+    """本地最新当前合同 PASS 已发布（decide 返回 done），但远端描述缺失、为空或属于别的 run 时：
+    合入闸必须 fail-closed 不合入、标为 needs-reconcile 并释放队首，使后续落后 PR 照常追平。"""
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1811])
+    github.states[1811] = {"mergeable_state": "behind"}
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS" and a1["publication"]["state"] == "success"
+    green(github, head)
+    github.review_descriptions[head] = remote_desc
+
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert acts(actions, 1810) == ["done", "needs-reconcile"]
+    rec = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "needs-reconcile")
+    assert rec["queue_head"] is False and rec["review_ready"] is False
+    assert ("merge", 1810, head) not in github.calls
+    assert updates(github) == [("update", 1811, f"{1811:040d}")]
+
+
+def test_merge_defers_without_blocking_when_pr_lock_is_held(lane):
+    """合入前复核非阻塞获取 PR 锁：锁被其他进程持有时立即跳过本轮合入而不卡住 sweep 循环，放锁后下一轮合入。"""
+    import fcntl
+
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+    green(github, head)
+
+    lock_dir = lane.state_root / "pr-locks"
+    lock_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(lock_dir / "p1810.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+        actions = sweep.tick()
+        assert acts(actions) == ["done", "waiting"]
+        assert github.calls == []
+        waiting = next(a for a in actions if a["action"] == "waiting")
+        assert waiting["review_ready"] is False and "审查锁" in waiting["reason"]
+    finally:
+        os.close(fd)
+
+    actions_after = sweep.tick()
+    assert acts(actions_after) == ["done", "merged"]
     assert github.calls == [("merge", 1810, head)]
 
 
@@ -607,7 +669,7 @@ def test_merges_and_withdrawals_continue_during_rate_limit_backoff(lane):
     sweep, host, _ = make(lane, run=False, github=github, auto_merge=True,
                           now=lambda: datetime.fromtimestamp(T0, timezone.utc))
     green(github, head)
-    seed_published_pass(lane, 1810, head, ended=T0 - 900)
+    seed_published_pass(lane, 1810, head, ended=T0 - 900, github=github)
     finished_run(lane, "01", T0 - 600)
     finished_run(lane, "02", T0 - 300)
     actions = sweep.tick()
@@ -1524,7 +1586,7 @@ def test_green_but_unmergeable_pr_does_not_hold_the_queue_head(lane):
     github.states[1811] = {"mergeable_state": "behind"}
     head = lane.gateway.pr["head"]["sha"]
     green(github, head)
-    seed_published_pass(lane, 1810, head)
+    seed_published_pass(lane, 1810, head, github=github)
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
     actions = sweep.tick()
     assert updates(github) == [("update", 1811, f"{1811:040d}")]
@@ -1614,8 +1676,8 @@ def test_actions_done_before_a_timeout_are_still_logged(lane, capsys):
     head = lane.gateway.pr["head"]["sha"]
     green(github, f"{1805:040d}")
     green(github, head)
-    seed_published_pass(lane, 1805, f"{1805:040d}")
-    seed_published_pass(lane, 1810, head)
+    seed_published_pass(lane, 1805, f"{1805:040d}", github=github)
+    seed_published_pass(lane, 1810, head, github=github)
     merges = []
     def merge(number, head):
         if number == 1810:

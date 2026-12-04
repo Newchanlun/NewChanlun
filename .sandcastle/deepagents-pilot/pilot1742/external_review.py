@@ -608,14 +608,15 @@ class ExternalReview:
             return False
 
     @contextmanager
-    def pr_lock(self, number: int) -> Iterator[None]:
-        """同一 PR 的登记、沿用发布与合入前复核串行化（跨进程、跨 head、阻塞等待）。
+    def pr_lock(self, number: int, *, blocking: bool = True) -> Iterator[None]:
+        """同一 PR 的登记、沿用发布与合入前复核串行化（跨进程、跨 head）。
+        blocking=True（默认）阻塞等待；blocking=False 时锁被占用立即抛出 BlockingIOError，供同步巡检循环避免阻塞。
         合同：发布沿用 success 或合入前复核时，所依据的登记历史读于本锁内，读后到请求结束前不可能再有同 PR 的新登记。"""
         folder = self.state_root / "pr-locks"
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(folder / f"p{number}.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            fcntl.flock(fd, fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB))
             yield
         finally:
             os.close(fd)
@@ -988,6 +989,8 @@ class ExternalReview:
         else:
             process = None
         launch = _read(worker / "launch.json")
+        if launch.get("model") != model:
+            return ReviewOutcome(model, "FAILED", None, "launch.json 模型与审查目录不符")
         while not (worker / "receipt.json").exists():
             if self._stop.is_set():
                 raise EffectPending("控制器中断：已派发的 reviewer 留待按 launch 收养")
@@ -1201,9 +1204,12 @@ class ExternalReview:
             worker = folder / model
             if not (worker / "launch.json").exists() or not (worker / "receipt.json").exists():
                 return refuse(f"{model} 缺少 launch.json 或 receipt.json，无法重验")
-            outcomes.append(validate_review(target, _read(worker / "launch.json"), _read(worker / "receipt.json"), worker,
+            launch_data = _read(worker / "launch.json")
+            if launch_data.get("model") != model:
+                return refuse(f"{model} 的 launch.json 模型与目录不符，无法重验")
+            outcomes.append(validate_review(target, launch_data, _read(worker / "receipt.json"), worker,
                                             self.source))
-        if [(o.model, o.verdict) for o in outcomes] != recorded:
+        if [o.model for o in outcomes] != list(MODELS) or [(o.model, o.verdict) for o in outcomes] != recorded:
             return refuse("重验结果与原记录不一致")
         sessions = [o.session_id for o in outcomes if o.session_id]
         if len(sessions) != len(set(sessions)):
@@ -1248,7 +1254,8 @@ class ExternalReview:
             if not launch.exists():
                 raise IdentityError("原审查不是在当前审查合同下产生（模型、提示词或基础指令不同），须新审，不迁移")
             launch_data = _read(launch)
-            if (launch_data.get("prompt") != expected_prompt
+            if (launch_data.get("model") != model
+                    or launch_data.get("prompt") != expected_prompt
                     or launch_data.get("base_instructions") != CUSTOM_BASE_INSTRUCTIONS.get(model)):
                 raise IdentityError("原审查不是在当前审查合同下产生（模型、提示词或基础指令不同），须新审，不迁移")
         with _lock(folder):
