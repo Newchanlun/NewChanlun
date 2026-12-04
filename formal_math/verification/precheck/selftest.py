@@ -972,10 +972,10 @@ class _StderrProtocolScanner:
         return (self.total_bytes, self.fault_lines, self.fault_code, self.invalid_precheck)
 
 
-def _is_valid_stdout_protocol(out_b, *, allow_green=False, allow_red=True):
-    """核验 stdout 已捕获字节是否只含当前状态下允许的完整 PRECHECK 协议记录；任何 PRECHECK FAULT、畸形/未换行/超长、非协议文本或非法混出均返回 False。"""
+def _is_valid_stdout_protocol(out_b, *, allow_green=False, allow_red=True, require_nonempty=False):
+    """核验 stdout 已捕获字节是否只含当前状态下允许的完整 PRECHECK 协议记录；require_nonempty=True 时拒绝空输出，任何 PRECHECK FAULT、畸形/未换行/超长、非协议文本或非法混出均返回 False。"""
     if not out_b:
-        return True
+        return not require_nonempty
     if not out_b.endswith(b"\n"):
         return False
     green_lines = 0
@@ -1305,7 +1305,7 @@ def _expect_codes(rc, want):
     raise ValueError("不支持的退出码期望：%r" % (rc,))
 
 
-def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_unescaped_red_nl=False):
+def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_unescaped_red_obj=None):
     """区分有效预检协议输出（或显式声明的非 0/1/2 预期异常退出）与进程崩溃/无记录退出；退出码 0/1/2 始终校验协议，不得被 allow_rcs 或前缀绕过。"""
     if got is None:
         return True
@@ -1318,8 +1318,8 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=Fals
     if codes(rc, out_b, err_b, allow_empty_red=allow_empty_red, allow_empty_fault=allow_empty_fault,
              err_proto=err_proto) is not None:
         return True
-    if allow_unescaped_red_nl and rc == 1 and out_b.endswith(b"\n") and len(out_b) <= MAX_RECORD_BYTES:
-        # 仅放行「红行对象名未转义换行」导致的单条拆行；仍强制完整校验 stderr 协议（零 PRECHECK FAULT、零畸形 PRECHECK）。
+    if allow_unescaped_red_obj is not None and rc == 1 and out_b.endswith(b"\n") and len(out_b) <= MAX_RECORD_BYTES:
+        # 仅放行夹具中已知单个对象名内部的未转义换行（单条完整红行，绝不放行额外记录或跳过 stderr 协议校验）。
         if err_proto is not None:
             _, p_fault_lines, _, p_invalid = err_proto
             if p_invalid or p_fault_lines > 0:
@@ -1331,7 +1331,10 @@ def _is_valid_cli_protocol(got, *, allow_empty_red=False, allow_empty_fault=Fals
             _, p_fault_lines, _, p_invalid = sc.summary()
             if p_invalid or p_fault_lines > 0:
                 return False
-        return RED_LINE.fullmatch(out_b[:-1].replace(b"\n", b"\\x0a")) is not None
+        if b"\n" not in allow_unescaped_red_obj:
+            return False
+        pat = rb"^PRECHECK RED [A-Z0-9_]+ " + re.escape(allow_unescaped_red_obj) + rb" [^\r\n]+$"
+        return re.fullmatch(pat, out_b[:-1]) is not None
     return False
 
 
@@ -1351,7 +1354,7 @@ def _is_valid_timeout_cli_output(got):
     return not p_invalid and p_fault_lines == 0
 
 
-def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_unescaped_red_nl=False):
+def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_empty_fault=False, allow_rcs=(), allow_unescaped_red_obj=None):
     if got is not None and (getattr(got, "capture_fault", None) or b"Traceback (most recent call last):" in got[2] or b"SELFTEST_FAULT:" in got[2]):
         detail = b"CLI_FAULT(uncaught Python Traceback, rc=%d): %s" % (got[0], got[2][:512])
         results.append((name, False, (125, got[1], detail), "FAULT"))
@@ -1374,7 +1377,7 @@ def _record_cli_result(results, name, ok, got, *, allow_empty_red=False, allow_e
         results.append((name, False, got, "FAULT"))
         return
     if _is_valid_cli_protocol(got, allow_empty_red=allow_empty_red, allow_empty_fault=allow_empty_fault,
-                              allow_rcs=allow_rcs, allow_unescaped_red_nl=allow_unescaped_red_nl):
+                              allow_rcs=allow_rcs, allow_unescaped_red_obj=allow_unescaped_red_obj):
         results.append((name, False, got, "FAIL"))
         return
     detail = b"CLI_FAULT(missing or invalid PRECHECK protocol, rc=%d): %s" % (rc, (got[2] or got[1])[:512])
@@ -1446,15 +1449,19 @@ def _eval_combined_probe_runner(got_case, cleanup_confirmed, cleanup_failed_deta
 
 
 def _parse_combined_probe_log(lines, expected_ids):
-    """解析组合探针 JSONL 日志：要求每个预期探针 ID 最多出现一条终态且无未知 ID 或重复 CLEANUP_DONE，重复终态一律判日志与该探针故障而非覆盖。"""
+    """解析组合探针 JSONL 日志：要求全部预期探针各自进入唯一终态后，在末尾出现唯一 CLEANUP_DONE；提前、重复、后置记录、未知 ID 或重复终态一律判故障。"""
     expected_set = set(expected_ids)
     probe_done = {}
     cleanup_confirmed = False
+    cleanup_done_seen = False
     cleanup_failed_detail = None
     for raw_ln in lines:
         ln = raw_ln.strip()
         if not ln:
             continue
+        if cleanup_done_seen:
+            cleanup_confirmed = False
+            cleanup_failed_detail = cleanup_failed_detail or ("探针日志在 CLEANUP_DONE 之后仍出现记录：%r" % ln[:120])
         try:
             rec = json.loads(ln)
             if not isinstance(rec, list) or len(rec) != 3:
@@ -1463,23 +1470,36 @@ def _parse_combined_probe_log(lines, expected_ids):
             if not isinstance(kind, str) or not isinstance(pid, str):
                 raise ValueError("invalid probe log record types")
         except Exception:
+            cleanup_confirmed = False
             cleanup_failed_detail = cleanup_failed_detail or ("探针日志损坏：%r" % ln[:120])
             continue
         if kind == "CLEANUP_DONE":
-            if cleanup_confirmed:
+            if cleanup_done_seen:
+                cleanup_confirmed = False
                 cleanup_failed_detail = cleanup_failed_detail or "探针日志重复记录 CLEANUP_DONE"
-            cleanup_confirmed = True
+            elif cleanup_failed_detail is not None:
+                cleanup_confirmed = False
+            elif set(probe_done.keys()) != expected_set:
+                cleanup_confirmed = False
+                cleanup_failed_detail = "探针日志在全部预期探针结束前提前记录 CLEANUP_DONE"
+            else:
+                cleanup_confirmed = True
+            cleanup_done_seen = True
         elif kind == "CLEANUP_FAILED":
-            cleanup_failed_detail = detail if isinstance(detail, str) else repr(detail)
+            cleanup_confirmed = False
+            cleanup_failed_detail = cleanup_failed_detail or (detail if isinstance(detail, str) else repr(detail))
         elif kind == "START":
             if pid not in expected_set:
+                cleanup_confirmed = False
                 cleanup_failed_detail = cleanup_failed_detail or ("探针日志含未知 START ID：%r" % pid)
         else:
             if pid not in expected_set:
+                cleanup_confirmed = False
                 cleanup_failed_detail = cleanup_failed_detail or ("探针日志含未知终态 ID：%r (%r)" % (pid, kind))
                 continue
             if pid in probe_done:
                 dup_msg = "探针日志重复终态 %s：%r vs %r" % (pid, probe_done[pid][0], kind)
+                cleanup_confirmed = False
                 cleanup_failed_detail = cleanup_failed_detail or dup_msg
                 probe_done[pid] = ("FAULT", dup_msg)
             else:
@@ -2091,11 +2111,11 @@ def special(script, repo, base, heads):
     r = repo.path
     results = []
 
-    def expect(name, got, rc, want, extra=True, *, allow_empty_red=False, allow_rcs=(), allow_unescaped_red_nl=False):
+    def expect(name, got, rc, want, extra=True, *, allow_empty_red=False, allow_rcs=(), allow_unescaped_red_obj=None):
         ok = got[0] == rc and codes(got[0], got[1], got[2], allow_empty_red=allow_empty_red,
                                     err_proto=getattr(got, "err_proto", None)) == _expect_codes(rc, want) and extra
         _record_cli_result(results, name, ok, got, allow_empty_red=allow_empty_red,
-                           allow_rcs=allow_rcs, allow_unescaped_red_nl=allow_unescaped_red_nl)
+                           allow_rcs=allow_rcs, allow_unescaped_red_obj=allow_unescaped_red_obj)
 
     def expect_green(name, got, sha, role="proof"):
         expect(name, got, 0, set(), got[1] == b"PRECHECK GREEN OK %s role=%s\n" % (sha.encode(), role.encode()))
@@ -2898,6 +2918,56 @@ def _read_nonblock_stream(stream, max_keep=65536, *, seed=b"", scan_fault=True, 
             io_errors_out.extend(local_io_errors)
         out = out + f"\\nSELFTEST_FAULT: cleanup {stream_tag} I/O error: ".encode("utf-8") + "; ".join(local_io_errors).encode("utf-8", "replace") + b"\\n"
     return out
+def _drain_custom_pipe_eof(r_fd, expected_prefix, label, timeout=0.5, max_extra=4 * 1024 * 1024):
+    fl = None
+    sel = None
+    buf = bytearray()
+    got_eof = False
+    end_t = time.monotonic() + timeout
+    cap = len(expected_prefix) + max_extra
+    try:
+        fl = fcntl.fcntl(r_fd, fcntl.F_GETFL)
+        fcntl.fcntl(r_fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+        sel = _pselectors.DefaultSelector()
+        sel.register(r_fd, _pselectors.EVENT_READ)
+        while time.monotonic() < end_t:
+            try:
+                ch = os.read(r_fd, 65536)
+            except BlockingIOError:
+                rem = end_t - time.monotonic()
+                if rem <= 0:
+                    break
+                try:
+                    sel.select(min(rem, 0.05))
+                except InterruptedError:
+                    pass
+                continue
+            except InterruptedError:
+                continue
+            except OSError as exc:
+                raise _ProbeFault(f"{label} custom stdout pipe read failed: {exc}")
+            if not ch:
+                got_eof = True
+                break
+            if len(buf) + len(ch) > cap:
+                raise _ProbeFault(f"{label} custom stdout pipe exceeded bounded capture cap")
+            buf.extend(ch)
+    finally:
+        if sel is not None:
+            try:
+                sel.close()
+            except (OSError, ValueError):
+                pass
+        if fl is not None:
+            try:
+                fcntl.fcntl(r_fd, fcntl.F_SETFL, fl)
+            except (OSError, ValueError):
+                pass
+    if not got_eof:
+        raise _ProbeFault(f"{label} custom stdout pipe drain did not reach EOF before deadline")
+    if len(buf) < len(expected_prefix) or bytes(buf[:len(expected_prefix)]) != expected_prefix:
+        raise _ProbeFault(f"{label} custom stdout pipe prefill mismatch len={len(buf)} want_prefix={len(expected_prefix)}")
+    return bytes(buf[len(expected_prefix):])
 def _wrap_assert_script(body_code, res_path, tok):
     indented = "\\n".join(("    " + ln if ln else "") for ln in body_code.splitlines())
     return (
@@ -2997,7 +3067,7 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
         else:
             if p_fault_lines > 0:
                 raise _ProbeFault(f"{label} emitted unexpected PRECHECK FAULT on rc={rc} proto={err_proto!r}")
-            if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=(rc == 0), allow_red=(rc == 1)):
+            if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=(rc == 0), allow_red=(rc == 1), require_nonempty=True):
                 raise _ProbeFault(f"{label} invalid rc={rc} stdout protocol stdout={out_bytes[:256]!r}")
     if expected_sig is not None:
         if rc == -expected_sig:
@@ -4233,11 +4303,36 @@ def _probe_fn_00e_probe_supervisor():
                 pass
             with open(rp_tb, "w", encoding="utf-8") as _f_tb:
                 _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:0\\n")
+            _green_ok_tb = b"PRECHECK GREEN OK " + want + b" role=proof\\n"
             try:
-                _verify_runner_res(0, "t_verify_runner_armed_rc0", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True)
+                _verify_runner_res(0, "t_verify_runner_armed_rc0", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True, out_bytes=_green_ok_tb)
                 raise AssertionError("_verify_runner_res accepted armed MAIN_RC:0 when SIGTERM expected")
             except AssertionError as _ae_ar:
                 assert "main() returned 0" in str(_ae_ar), f"unexpected AssertionError on armed MAIN_RC:0: {_ae_ar}"
+            # Captured empty stdout on rc=0 or rc=1 violates README protocol and must raise _ProbeFault (never AssertionError/KILLED);
+            # misplaced or truncated stdout on signal termination must also raise _ProbeFault.
+            try:
+                _verify_runner_res(0, "t_verify_runner_rc0_empty_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_armed=True, out_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted rc=0 with captured empty stdout instead of raising _ProbeFault")
+            except _ProbeFault:
+                pass
+            try:
+                _verify_runner_res(-signal.SIGTERM, "t_verify_runner_sig_misplaced_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"PRECHECK FAULT GIT x wrong\\n")
+                raise AssertionError("_verify_runner_res accepted misplaced PRECHECK FAULT on stdout for -SIGTERM")
+            except _ProbeFault:
+                pass
+            try:
+                _verify_runner_res(-signal.SIGTERM, "t_verify_runner_sig_trunc_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"PRECHECK GREEN OK partial")
+                raise AssertionError("_verify_runner_res accepted truncated stdout for -SIGTERM")
+            except _ProbeFault:
+                pass
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:1\\n")
+            try:
+                _verify_runner_res(1, "t_verify_runner_rc1_empty_out", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, out_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted rc=1 with captured empty stdout instead of raising _ProbeFault")
+            except _ProbeFault:
+                pass
             # Protocol validity for actual rc must be checked BEFORE expected_rc/expected_sig comparison:
             # - actual rc=1 + PRECHECK FAULT on stderr (even when expected_rc=2) -> _ProbeFault (never AssertionError/KILLED);
             # - actual rc=2 + MAIN_RC:2 + missing PRECHECK FAULT (writable stderr, allow_empty_fault=False) -> _ProbeFault (never AssertionError/KILLED);
@@ -5571,8 +5666,8 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "    _w('MAIN_RC', str(_rc))\\n"
                 "except BaseException as _exc:\\n"
                 "    if _exc.__class__.__name__ == 'CancelledBySignal':\\n"
-                "        _w('MAIN_RC', '1')\\n"
-                "        raise SystemExit(1)\\n"
+                "        _w('FAIL_CANCEL')\\n"
+                "        raise SystemExit(10)\\n"
                 "    _w('FAULT', f'{type(_exc).__name__}: {_exc}')\\n"
                 "    raise SystemExit(125)\\n"
                 "raise SystemExit(_rc)\\n"
@@ -5583,6 +5678,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 init_out, init_err = _communicate_inner(p_init, 3.0, "06_sigterm_init", "06_sigterm_init inner process hung")
+                if p_init.returncode == 10:
+                    _ilines = [ln.strip() for ln in _read_inner_res(res_init).splitlines() if ln.strip()]
+                    _iep = getattr(init_err, "err_proto", None)
+                    if (f"{tok_init}:ARMED" in _ilines and f"{tok_init}:FAIL_CANCEL" in _ilines
+                            and not init_out and b"Traceback (most recent call last):" not in init_err and b"SELFTEST_FAULT:" not in init_err
+                            and (_iep is None or (_iep[1] == 0 and not _iep[3]))):
+                        raise AssertionError("06_sigterm_init: CancelledBySignal escaped main() during init (R90)")
+                    raise _ProbeFault(f"06_sigterm_init exited rc=10 without valid FAIL_CANCEL state lines={_ilines!r} out={init_out[:128]!r} err={init_err[:256]!r}")
                 _verify_runner_res(p_init.returncode, "06_sigterm_init", res_init, tok_init, expected_sig=signal.SIGTERM, require_armed=True, err_bytes=init_err, out_bytes=init_out)
             finally:
                 _stop_inner(p_init)
@@ -5613,11 +5716,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 "        raise AssertionError('SIGTERM did not interrupt check')\\n"
                 "    g['check'] = trigger_cancel\\n"
                 "    _rc = m['main'](sys.argv[1:])\\n"
-                "    _w('MAIN_RC', str(0 if _rc is None else _rc))\\n"
+                "    if _rc is None:\\n"
+                "        _w('FAIL_NONE')\\n"
+                "    else:\\n"
+                "        _w('MAIN_RC', str(_rc))\\n"
                 "except BaseException as _exc:\\n"
                 "    _w('FAULT', f'{type(_exc).__name__}: {_exc}')\\n"
                 "    raise SystemExit(125)\\n"
-                "raise SystemExit(_rc)\\n"
+                "raise SystemExit(10 if _rc is None else _rc)\\n"
             )
             p_ub = subprocess.Popen(
                 [sys.executable, "-I", "-c", unblock_runner, sys.argv[1], sys.argv[2], sys.argv[4], sys.argv[4], "proof/x"],
@@ -5625,6 +5731,14 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             )
             try:
                 ub_out, ub_err = _communicate_inner(p_ub, 3.0, "06_sigterm_unblock_fail", "06_sigterm_unblock_fail hung")
+                if p_ub.returncode == 10:
+                    _ulines = [ln.strip() for ln in _read_inner_res(res_ub).splitlines() if ln.strip()]
+                    _uep = getattr(ub_err, "err_proto", None)
+                    if (f"{tok_ub}:FAIL_NONE" in _ulines and not ub_out
+                            and b"Traceback (most recent call last):" not in ub_err and b"SELFTEST_FAULT:" not in ub_err
+                            and (_uep is None or (_uep[1] == 0 and not _uep[3]))):
+                        raise AssertionError("06_sigterm_unblock_fail: main() returned implicit None on SIG_UNBLOCK failure (R91)")
+                    raise _ProbeFault(f"06_sigterm_unblock_fail exited rc=10 without valid FAIL_NONE state lines={_ulines!r} out={ub_out[:128]!r} err={ub_err[:256]!r}")
                 _verify_runner_res(p_ub.returncode, "06_sigterm_unblock_fail", res_ub, tok_ub, expected_rc=2, expected_fault_code="GIT", err_bytes=ub_err, out_bytes=ub_out)
                 assert ub_out == b"", f"unexpected stdout on SIG_UNBLOCK cancel fallback: {ub_out!r}"
                 assert b"PRECHECK FAULT GIT cancel " in ub_err, f"missing GIT cancel FAULT on SIG_UNBLOCK failure: {ub_err!r}"
@@ -5825,9 +5939,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 try:
                     fl = fcntl.fcntl(w_bp, fcntl.F_GETFL)
                     fcntl.fcntl(w_bp, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+                    filled_bp = 0
                     try:
                         while True:
-                            os.write(w_bp, b"Z" * 4096)
+                            filled_bp += os.write(w_bp, b"Z" * 4096)
                     except BlockingIOError:
                         pass
                     fcntl.fcntl(w_bp, fcntl.F_SETFL, fl)
@@ -5860,14 +5975,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         time.sleep(0.05)
                         os.kill(p_bp.pid, signal.SIGTERM)
                         _, bp_err = _communicate_inner(p_bp, 3.0, f"06_r98_{mode}", f"backpressure SIGTERM ({mode}) hung without cancelling (R98)")
-                        _verify_runner_res(p_bp.returncode, f"06_r98_{mode}", res_bp, tok_bp, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=bp_err)
-                        buf = bytearray()
-                        while True:
-                            ch = os.read(r_bp, 65536)
-                            if not ch:
-                                break
-                            buf.extend(ch)
-                        assert b"PRECHECK GREEN" not in buf, f"backpressure SIGTERM ({mode}) emitted GREEN (R98): {bytes(buf[-128:])!r}"
+                        extra_bp = _drain_custom_pipe_eof(r_bp, b"Z" * filled_bp, f"06_r98_{mode}")
+                        _verify_runner_res(p_bp.returncode, f"06_r98_{mode}", res_bp, tok_bp, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=bp_err, out_bytes=extra_bp)
+                        assert extra_bp == b"", f"backpressure SIGTERM ({mode}) leaked stdout (R98): {extra_bp[:128]!r}"
                     finally:
                         _stop_inner(p_bp)
                         p_bp.stderr.close()
@@ -6276,20 +6386,56 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                                     os.kill(p_k2.pid, signal.SIGTERM)
                                     if not drain_concurrent:
                                         _, err_k2 = _communicate_inner(p_k2, 3.0, "07_r109_k2a", "blocked-reader SIGTERM hung without cancelling (R109 k2a)")
+                                        extra_k2 = _drain_custom_pipe_eof(r_k2, b"Z" * filled_k2, "07_r109_k2a")
                                     else:
                                         time.sleep(0.002)
-                                    got_k2 = bytearray()
-                                    while True:
-                                        ch_k2 = os.read(r_k2, 65536)
-                                        if not ch_k2:
-                                            break
-                                        got_k2.extend(ch_k2)
-                                    if drain_concurrent:
-                                        _, err_k2 = _communicate_inner(p_k2, 3.0, "07_r109_k2b", "concurrent-drain SIGTERM hung without cancelling (R109 k2b)")
-                                    _verify_runner_res(p_k2.returncode, f"07_r109_k2_{drain_concurrent}", res_k2, tok_k2, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k2)
+                                        fl_rk2 = fcntl.fcntl(r_k2, fcntl.F_GETFL)
+                                        sel_rk2 = _pselectors.DefaultSelector()
+                                        got_k2 = bytearray()
+                                        got_k2_eof = False
+                                        k2_cap = filled_k2 + 4 * 1024 * 1024
+                                        try:
+                                            fcntl.fcntl(r_k2, fcntl.F_SETFL, fl_rk2 | os.O_NONBLOCK)
+                                            sel_rk2.register(r_k2, _pselectors.EVENT_READ)
+                                            k2_end = time.monotonic() + 3.0
+                                            while time.monotonic() < k2_end:
+                                                try:
+                                                    ch_k2 = os.read(r_k2, 65536)
+                                                except BlockingIOError:
+                                                    rem_k2 = k2_end - time.monotonic()
+                                                    if rem_k2 <= 0:
+                                                        break
+                                                    try:
+                                                        sel_rk2.select(min(rem_k2, 0.05))
+                                                    except InterruptedError:
+                                                        pass
+                                                    continue
+                                                except InterruptedError:
+                                                    continue
+                                                except OSError as exc_k2:
+                                                    raise _ProbeFault(f"07_r109_k2b custom stdout pipe read failed: {exc_k2}")
+                                                if not ch_k2:
+                                                    got_k2_eof = True
+                                                    break
+                                                if len(got_k2) + len(ch_k2) > k2_cap:
+                                                    raise _ProbeFault("07_r109_k2b custom stdout pipe exceeded bounded capture cap")
+                                                got_k2.extend(ch_k2)
+                                        finally:
+                                            sel_rk2.close()
+                                            try:
+                                                fcntl.fcntl(r_k2, fcntl.F_SETFL, fl_rk2)
+                                            except (OSError, ValueError):
+                                                pass
+                                        _, err_k2 = _communicate_inner(p_k2, 3.0 if got_k2_eof else 0.05, "07_r109_k2b", "concurrent-drain SIGTERM hung without cancelling (R109 k2b)")
+                                        if not got_k2_eof:
+                                            got_k2.extend(_drain_custom_pipe_eof(r_k2, b"", "07_r109_k2b"))
+                                        if len(got_k2) < filled_k2 or bytes(got_k2[:filled_k2]) != b"Z" * filled_k2:
+                                            raise _ProbeFault(f"07_r109_k2b custom stdout pipe prefill mismatch len={len(got_k2)} want_prefix={filled_k2}")
+                                        extra_k2 = bytes(got_k2[filled_k2:])
+                                    _verify_runner_res(p_k2.returncode, f"07_r109_k2_{drain_concurrent}", res_k2, tok_k2, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k2, out_bytes=extra_k2)
                                     assert b"PRECHECK FAULT" not in err_k2, f"backpressure SIGTERM (drain={drain_concurrent}) emitted FAULT: {err_k2!r}"
                                     if not drain_concurrent:
-                                        assert len(got_k2) == filled_k2 and b"PRECHECK GREEN" not in got_k2, f"blocked-reader SIGTERM leaked GREEN (R109 k2a): extra={bytes(got_k2[filled_k2:])!r}"
+                                        assert extra_k2 == b"", f"blocked-reader SIGTERM leaked stdout (R109 k2a): extra={extra_k2!r}"
                                 finally:
                                     _stop_inner(p_k2)
                                     p_k2.stderr.close()
@@ -8258,9 +8404,10 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
             try:
                 fl_w2 = fcntl.fcntl(w_w2, fcntl.F_GETFL)
                 fcntl.fcntl(w_w2, fcntl.F_SETFL, fl_w2 | os.O_NONBLOCK)
+                filled_w2 = 0
                 try:
                     while True:
-                        os.write(w_w2, b"K" * 4096)
+                        filled_w2 += os.write(w_w2, b"K" * 4096)
                 except BlockingIOError:
                     pass
                 fcntl.fcntl(w_w2, fcntl.F_SETFL, fl_w2)
@@ -8291,7 +8438,9 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                 os.close(w_w2); w_w2 = None
                 try:
                     _, err_w2 = _communicate_inner(p_w2, 1.5, "13g3_r113_watchdog_dual_fail", "watchdog dual signal failure hung instead of failing closed with rc=2 (R113)")
-                    _verify_runner_res(p_w2.returncode, "13g3_r113_watchdog_dual_fail", res_w2, tok_w2, expected_rc=2, allow_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=err_w2)
+                    extra_w2 = _drain_custom_pipe_eof(r_w2, b"K" * filled_w2, "13g3_r113_watchdog_dual_fail")
+                    _verify_runner_res(p_w2.returncode, "13g3_r113_watchdog_dual_fail", res_w2, tok_w2, expected_rc=2, allow_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=err_w2, out_bytes=extra_w2)
+                    assert extra_w2 == b"", f"watchdog dual failure leaked stdout (R113): {extra_w2[:128]!r}"
                 finally:
                     _stop_inner(p_w2)
                     p_w2.stderr.close()
@@ -8669,7 +8818,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
     expect("ASCII locale 红行", got, 1, {"PATH_SCOPE"}, "decl 角色不得改此路径" in got[1].decode("utf-8"))
     got = run(script, [r, base, heads["含换行路径"], "proof/x"])
     expect("红行里换行被转义", got, 1, {"PATH_GRAMMAR"}, got[1].count(b"\n") == 1 and b"A\\x0aB" in got[1],
-           allow_unescaped_red_nl=True)
+           allow_unescaped_red_obj=F + b"Chan/Thm/A\nB.lean")
     return results
 
 
@@ -8800,17 +8949,46 @@ def _verify_mutant_evaluator():
         json.dumps(["CLEANUP_DONE", "", ""]),
     ], ("p1",))
     ok_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), ok_cl, ok_err)
-    # allow_unescaped_red_nl 仅放行未转义换行的完整红行且绝不跳过 stderr 协议校验。
-    nl_valid, nl_trunc, nl_bad_err = [], [], []
-    _record_cli_result(nl_valid, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR formal_math/A\nB bad\n", b""), allow_unescaped_red_nl=True)
-    _record_cli_result(nl_trunc, "c1", False, (1, b"PRECHECK ", b""), allow_unescaped_red_nl=True)
-    _record_cli_result(nl_bad_err, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR formal_math/A\nB bad\n", b"PRECHECK FAULT GIT x wrong\n"), allow_unescaped_red_nl=True)
+    # 提前出现的 CLEANUP_DONE、CLEANUP_DONE 后置记录以及 CLEANUP_FAILED 后追写 CLEANUP_DONE 一律判 FAULT。
+    early_done, early_cl, early_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+        json.dumps(["START", "p2", ""]),
+        json.dumps(["PASS", "p2", ""]),
+    ], ("p1", "p2"))
+    early_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), early_cl, early_err)
+    after_done, after_cl, after_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+        json.dumps(["START", "p1", ""]),
+    ], ("p1",))
+    after_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), after_cl, after_err)
+    ftd_done, ftd_cl, ftd_err = _parse_combined_probe_log([
+        json.dumps(["START", "p1", ""]),
+        json.dumps(["PASS", "p1", ""]),
+        json.dumps(["CLEANUP_FAILED", "", "leaked"]),
+        json.dumps(["CLEANUP_DONE", "", ""]),
+    ], ("p1",))
+    ftd_runner = _eval_combined_probe_runner(_RunResult(0, b"", b""), ftd_cl, ftd_err)
+    # allow_unescaped_red_obj 仅放行已知单个对象名内部的未转义换行且拒绝额外记录、其他对象与不良 stderr。
+    _nl_obj = F + b"Chan/Thm/A\nB.lean"
+    nl_valid, nl_extra, nl_other, nl_trunc, nl_bad_err = [], [], [], [], []
+    _record_cli_result(nl_valid, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR " + _nl_obj + b" bad\n", b""), allow_unescaped_red_obj=_nl_obj)
+    _record_cli_result(nl_extra, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR " + _nl_obj + b" bad\nEXTRA\n", b""), allow_unescaped_red_obj=_nl_obj)
+    _record_cli_result(nl_other, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR formal_math/X\nY.lean bad\n", b""), allow_unescaped_red_obj=_nl_obj)
+    _record_cli_result(nl_trunc, "c1", False, (1, b"PRECHECK ", b""), allow_unescaped_red_obj=_nl_obj)
+    _record_cli_result(nl_bad_err, "c1", False, (1, b"PRECHECK RED PATH_GRAMMAR " + _nl_obj + b" bad\n", b"PRECHECK FAULT GIT x wrong\n"), allow_unescaped_red_obj=_nl_obj)
     # TIMEOUT 结果同样先核验已捕获 stdout/stderr 协议：错位 PRECHECK FAULT、终端 GREEN 或 stderr PRECHECK FAULT 挂起必须归 FAULT，仅合法 RED 挂起保留 TIMEOUT。
     to_fault_out, to_fault_err, to_valid_red = [], [], []
     _record_cli_result(to_fault_out, "c1", False, _RunResult(124, b"PRECHECK FAULT GIT x wrong\n", b"", timed_out=True))
     _record_cli_result(to_fault_err, "c1", False, _RunResult(124, b"", b"PRECHECK FAULT GIT x wrong\n", timed_out=True))
     _record_cli_result(to_valid_red, "c1", False, _RunResult(124, b"PRECHECK RED PATH_SCOPE x bad\n", b"", timed_out=True))
     checks = [
+        early_cl is False and early_err is not None and early_runner[3] == "FAULT",
+        after_cl is False and after_err is not None and after_runner[3] == "FAULT",
+        ftd_cl is False and ftd_err is not None and ftd_runner[3] == "FAULT",
         _classify_results(to_fault_out) == ([], [], ["c1"], []),
         evaluate_mutant_result(("c1",), ("c1",), *_classify_results(to_fault_out))[0] == "FAULT",
         _classify_results(to_fault_err) == ([], [], ["c1"], []),
@@ -8818,6 +8996,8 @@ def _verify_mutant_evaluator():
         _classify_results(to_valid_red) == (["c1"], ["c1"], [], []),
         evaluate_mutant_result(("c1",), ("c1",), *_classify_results(to_valid_red))[0] == "KILLED",
         _classify_results(nl_valid) == (["c1"], [], [], []),
+        _classify_results(nl_extra) == ([], [], ["c1"], []),
+        _classify_results(nl_other) == ([], [], ["c1"], []),
         _classify_results(nl_trunc) == ([], [], ["c1"], []),
         _classify_results(nl_bad_err) == ([], [], ["c1"], []),
         dup_err is not None and dup_done.get("p1", (None,))[0] == "FAULT" and dup_runner[3] == "FAULT",
