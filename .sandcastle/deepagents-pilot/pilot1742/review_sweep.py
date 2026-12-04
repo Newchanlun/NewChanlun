@@ -823,7 +823,7 @@ class Sweep:
             write: str | None
             expected: tuple[str, int] | None = None
             try:
-                result, claimed, write = self._plan_one(pr, states[number], gate_ok, head_free and evidence_ok,
+                result, claimed, write = self._plan_one(pr, states[number], gate_ok, head_free and evidence_ok and gate_ok,
                                                         number in reviewing_now, review_actions.get(number), bindings)
                 if write == "merge":
                     expected = self._merge_bindings.get(number)

@@ -557,11 +557,14 @@ class TicketExecutor:
         effect = f"status-{head}"
         with head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
             owner = ownership.owner()
-            latest = latest_status(self.gateway, head)
+            formal = latest_status(self.gateway, head)
+            if formal is not None and formal.get("state") != "success":
+                raise Stale(f"status_latest:{formal.get('state')}")
+            latest = latest_status(self.gateway, head, context=STATUS_CONTEXT)
             if latest is not None and latest.get("state") != "success":
                 raise Stale(f"status_latest:{latest.get('state')}")
             if owner is not None and owner["run_id"] != self.unit.run_id:
-                if latest is not None and journal.done(effect):
+                if (formal is not None or latest is not None) and journal.done(effect):
                     return
                 raise Stale(f"status_owner:{owner['run_id']}")
             if latest is not None and self._own_success(latest, head, description) is None:
@@ -570,7 +573,8 @@ class TicketExecutor:
                 ownership.take(self.unit.run_id, {"ticket": self.unit.ticket, "head_sha": head,
                                                   "registered_at_ns": time.time_ns()})
             journal.converge(
-                effect, lambda: self._own_success(latest_status(self.gateway, head), head, description),
+                effect,
+                lambda: self._own_success(latest_status(self.gateway, head, context=STATUS_CONTEXT), head, description),
                 lambda: self.gateway.create_status(head, STATUS_CONTEXT, description),
                 idempotent=False, what={"kind": "status", "sha": head, "context": STATUS_CONTEXT}, crash=self.crash)
 

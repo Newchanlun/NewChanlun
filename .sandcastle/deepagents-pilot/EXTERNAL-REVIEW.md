@@ -1,6 +1,6 @@
 # #1742：审阅已有 PR 并发布 App 状态
 
-原业务、harvest 或人工创建 PR 后，用此入口审阅整个 PR。原 owner 继续拥有代码、分支和 PR；入口不认领票、不提交、不 push、不改 PR，也不合入 main（合入由分支保护的必需检查 `deepagents/review` 与 `ci-ok` 把关，见 `.sandcastle/docs/graph-engineering.md`「main 的合入」）。
+原业务、harvest 或人工创建 PR 后，用此入口审阅整个 PR。原 owner 继续拥有代码、分支和 PR；入口不认领票、不提交、不 push、不改 PR，也不合入 main（合入由分支保护的必需检查 `deepagents/review/v3` 与 `ci-ok` 把关，见 `.sandcastle/docs/graph-engineering.md`「main 的合入」；执行器交付状态仍为 `deepagents/review`，不满足正式必需检查）。
 
 ## 部署后审一张 PR
 
@@ -12,7 +12,7 @@ export PYTHONPATH=.sandcastle/approval-signing:.sandcastle/deepagents-pilot
   --pr <PR号> --private-key <仓库外PEM绝对路径>
 ```
 
-发布 `deepagents/review` 用哪个 App 由 `IDENTITY_CONFIG` 文件决定（见「换用审查专用 App」），`--private-key` 必须是该 App 的私钥。本文其余命令示例同理。
+发布 `deepagents/review/v3` 用哪个 App 由 `IDENTITY_CONFIG` 文件决定（见「换用审查专用 App」），`--private-key` 必须是该 App 的私钥。本文其余命令示例同理。
 
 入口读取固定仓库 `Newchanlun/NewChanlun` 的 PR 身份，接受以 main 为目标的同仓库 open PR，包括 draft 和非 App 作者。fork 返回 `unsupported_head_repository`。
 
@@ -46,9 +46,9 @@ POLICY、模型、提示词与模型基础指令均进入 `REVIEW_CONTRACT`，�
 
 `PROMPT_JSON_MODELS` 机制仍保留：kimi 不带 `--output-schema`（#1968）。带 schema 时它把开场白（「我先读 diff」）当成终答，零工具调用就结束回合；PR #1966 上实测带 schema 3/3 零调用，不带 schema、提示词要求只输出 JSON 时 3/3 执行 9–17 条只读命令并给出可解析的结论。名单统一在 `../codex-child.ts` 的 `PROMPT_JSON_MODELS`（`external-review-worker.mts` 保留再导出），包含 `kimi-k3.1-pro` 和 `grok-4.7`。对表内模型，宿主和 Boat 工蜂在提示词末尾追加 `workerOutputInstruction`，独审监督追加 `PROMPT_JSON_INSTRUCTION`；独审回执的 `output_contract` 记 `prompt` 或 `schema`。最终消息若整段恰好是一个 ```json（或无语言标注）围栏，先剥掉围栏再解析，TS（`unwrapJsonFence`）与 Python（`unwrap_json_fence`）同一规则；围栏外有其他文字、有多个围栏或 text 不是字符串，仍记 FAILED（fail closed）。
 
-后续如调整正式审查员组合，须同步保持这三处一致（测试核对）：
+后续如调整正式审查员组合或合同（`POLICY`、`MODELS`、`PROMPT`、`CUSTOM_BASE_INSTRUCTIONS`），须同步升级版本化状态名 `CONTEXT` 并执行分支保护切换，同时保持这三处一致（测试核对）：
 
-- `pilot1742/external_review.py`：`MODELS`、`POLICY` 与 `CUSTOM_BASE_INSTRUCTIONS`；
+- `pilot1742/external_review.py`：`MODELS`、`POLICY`、`CONTEXT` 与 `CUSTOM_BASE_INSTRUCTIONS`（`review_sweep.py` 自动从此处导入 `REVIEW_CONTEXT`）；
 - `review_preflight.py`：`MODELS` 与 `ROUTES`；
 - `../codex-child.ts` 与 `../external-review-worker.mts`：`EXTERNAL_REVIEW_MODELS`、`CUSTOM_INSTRUCTIONS_MODELS` 与 `REVIEW_BASE_INSTRUCTIONS`。
 
@@ -106,11 +106,11 @@ HOST 切换步骤：
 
 ### 合同切换：版本化必需检查 `deepagents/review/v3`
 
-`external-pr-v3-gpt62-neon` 将正式审查状态名升级为 `CONTEXT = "deepagents/review/v3"`，使历史上旧双审在任意 SHA（含开放 PR、已关闭后重开 PR 或手工合入）留下的 `deepagents/review=success` 在 GitHub 分支保护层面天然无法满足新合同。上线顺序与上节切换审查专用 App 相同：
+`external-pr-v3-gpt62-neon` 将正式审查状态名升级为 `CONTEXT = "deepagents/review/v3"`（与执行器交付状态 `deepagents/review` 彻底分离），使历史上旧双审在任意 SHA（含开放 PR、已关闭后重开 PR 或手工合入）留下的 `deepagents/review=success` 在 GitHub 分支保护层面无法满足新合同。切换上线须按以下无窗口顺序执行：
 
-1. 将 HOST 切至通过部署准入的新 controller（发布 `deepagents/review/v3`）；在分支保护切换完成前，`review_sweep --auto-merge` 会因 `main` 必需检查尚不含 `deepagents/review/v3` 而自动报 `auto-merge-unsafe`、暂停自动合入，操作员亦不得按旧 `deepagents/review` 手动合入；
-2. 选一张非执行器拥有的 PR 跑完至少一次真实三模型审查，读回确认 `deepagents/review/v3` 由 `newchanlun-review-gate[bot]`（App `5664795`）发出；
-3. 将 `main` 分支保护的必需检查由 `deepagents/review` 切换为 `deepagents/review/v3`（继续绑定 App `5664795`，保留 `strict: true`、`enforce_admins: true` 与 `ci-ok`），之后恢复合入。
+1. **先加服务端门禁**：在切换控制器之前，先在 `main` 分支保护的必需检查中**新增** `deepagents/review/v3`（绑定审查专用 App `5664795`，同时保留 `strict: true`、`enforce_admins: true` 与 `ci-ok`，暂留旧检查 `deepagents/review`）。自此服务端即冻结一切仅持有旧 `deepagents/review=success` 的手动与自动合入（含 UI 与 API）；
+2. **部署并验真**：将 HOST 切至通过部署准入的新 controller（发布 `deepagents/review/v3`），选一张非执行器拥有的 PR 跑完至少一次真实三模型审查，读回确认 `deepagents/review/v3=success` 由 `newchanlun-review-gate[bot]`（App `5664795`）发出；
+3. **移除旧检查恢复合入**：确认新状态生效后，从 `main` 分支保护必需检查中移除旧的 `deepagents/review`（保留 `deepagents/review/v3` 绑定 `5664795` 与 `ci-ok` 绑定 `15368`、`strict: true`、`enforce_admins: true`），之后恢复合入。
 
 ## 看结果与恢复
 

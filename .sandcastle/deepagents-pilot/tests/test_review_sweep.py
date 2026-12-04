@@ -613,8 +613,10 @@ def test_single_pr_lock_identity_error_is_isolated_and_does_not_abort_round(lane
 
 
 def test_in_lock_review_read_error_discards_clean_so_fail_closed_still_withdraws_auto_merge(lane, capsys):
-    """锁内重读本地审查记录抛异常进入通用异常分支时，必须清除规划阶段写上的 clean 标记；
+    """写阶段持锁复核时读取归属/记录抛异常进入通用异常分支，必须清除规划阶段写上的 clean 标记；
     即使当场撤销原生 auto-merge 超时，外层 fail_closed 仍须对该 PR 兜底撤销。"""
+    from contextlib import contextmanager
+
     head = lane.gateway.pr["head"]["sha"]
     github = FakeGitHub(lane)
     a1 = lane.review_pr(1810, 1)
@@ -623,15 +625,18 @@ def test_in_lock_review_read_error_discards_clean_so_fail_closed_still_withdraws
     github.states[1810] = {"auto_merge": True}
 
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
-    original_status = lane.status
-    status_calls = {"n": 0}
+    original_lock = lane.head_status_lock
+    entered_phase2 = {"ok": False}
 
-    def status_boom_in_phase2(number):
-        status_calls["n"] += 1
-        # 第 1 次在 decide，第 2 次在 _plan_one；第 3 次位于写阶段锁内复核，模拟磁盘读取故障。
-        if status_calls["n"] == 3:
-            raise OSError("transient status read failure")
-        return original_status(number)
+    class FailingOwnership:
+        def owner(self):
+            entered_phase2["ok"] = True
+            raise OSError("transient ownership read failure inside merge lock")
+
+    @contextmanager
+    def lock_with_failing_owner(repo_id, sha):
+        with original_lock(repo_id, sha):
+            yield FailingOwnership()
 
     disable_calls = {"n": 0}
 
@@ -641,9 +646,10 @@ def test_in_lock_review_read_error_discards_clean_so_fail_closed_still_withdraws
             _hang()
         github.calls.append(("disable", number))
 
-    lane.status = status_boom_in_phase2
+    lane.head_status_lock = lock_with_failing_owner
     github.disable_auto_merge = disable_timeout_then_succeed
     assert ServeRound(sweep, clock=Clock())() is None
+    assert entered_phase2["ok"] is True
     assert disable_calls["n"] == 2
     assert github.calls == [("disable", 1810)]
     lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
@@ -2127,17 +2133,19 @@ def test_status_from_unknown_or_mismatched_app_slug_fails_closed(monkeypatch, ap
     assert REVIEW_CONTEXT not in cli.checks("a" * 40, bindings)
 
 
+@pytest.mark.parametrize("mergeable_state", ["clean", "behind"])
 @pytest.mark.parametrize("missing", ["enforce_admins", "strict", "binding", "legacy-context"])
-def test_protection_mismatch_never_merges(lane, missing):
+def test_protection_mismatch_never_merges(lane, missing, mergeable_state):
     """分支保护任一不符（enforce_admins 关、strict 关、必需检查没绑定 app、或仍只要求旧检查名）：失败关闭，不合入、不追平。"""
     required = (() if missing in ("enforce_admins", "strict")
                 else (REVIEW_CONTEXT,) if missing == "binding"
                 else ("deepagents/review", "ci-ok"))
     github = FakeGitHub(lane, required=required)
+    github.states[1810] = {"mergeable_state": mergeable_state}
     green(github, lane.gateway.pr["head"]["sha"])
     if missing != "binding":
         github.checks = lambda head, bindings: dict(github.checks_by_head.get(head, {}))
-    sweep, _, _ = make(lane, github=github, auto_merge=True)
+    sweep, _, _ = make(lane, run=(mergeable_state == "clean"), github=github, auto_merge=True)
     actions = sweep.tick()
     assert any(a["action"] == "auto-merge-unsafe" for a in actions) and github.calls == []
 

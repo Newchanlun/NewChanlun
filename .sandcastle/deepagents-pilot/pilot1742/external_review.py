@@ -217,9 +217,10 @@ def head_status(locks: Path, repository_id: int, head_sha: str) -> Iterator[Head
         yield HeadOwnership(folder / "publisher.json")
 
 
-def latest_status(gateway: RepoGateway, sha: str) -> dict | None:
-    """GitHub 返回最新在前。"""
-    return next((s for s in gateway.statuses(sha) if s.get("context") == CONTEXT), None)
+def latest_status(gateway: RepoGateway, sha: str, *, context: str | None = None) -> dict | None:
+    """GitHub 返回最新在前。未指定 context 时按当前正式审查状态名 CONTEXT 过滤。"""
+    expected = CONTEXT if context is None else context
+    return next((s for s in gateway.statuses(sha) if s.get("context") == expected), None)
 
 
 def git_environment() -> dict[str, str]:
