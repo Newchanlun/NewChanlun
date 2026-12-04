@@ -667,19 +667,25 @@ def _recorded_supervisor_pids(worker: Path, target: ReviewTarget,
     return tuple(dict.fromkeys(bound_pids)), binding_extra
 
 
+def _read_valid_registered_target(folder: Path) -> ReviewTarget | None:
+    try:
+        if folder.resolve() != folder.absolute():
+            return None
+        target = _target_from_record(_read_worker_record(folder / "target.json"))
+    except (OSError, RuntimeError):
+        return None
+    if (target is not None and _valid_target_contract(target) and target.repository_id == REPOSITORY_ID
+            and type(target.pr_number) is int and target.pr_number > 0 and folder.name == target.key):
+        return target
+    return None
+
+
 def _reaper_supervisor_state(worker: Path, launch: dict, live_pids: Collection[int]) -> Literal[
         "dead", "live", "supervisor_identity_conflict", "supervisor_state_unknown"]:
     if worker.resolve() != worker.absolute():
         return "supervisor_state_unknown"
-    target_raw = _read_worker_record(worker.parent / "target.json")
-    if target_raw is None:
-        return "supervisor_state_unknown"
-    try:
-        target = ReviewTarget(**target_raw)
-    except TypeError:
-        return "supervisor_state_unknown"
-    if (not _valid_target_contract(target) or target.repository_id != REPOSITORY_ID
-            or type(target.pr_number) is not int or target.pr_number <= 0 or worker.parent.name != target.key):
+    target = _read_valid_registered_target(worker.parent)
+    if target is None:
         return "supervisor_state_unknown"
     pids, _ = _recorded_supervisor_pids(worker, target, launch)
     if pids is None:
@@ -1184,7 +1190,7 @@ class StatusPublisher:
         verdict = saved.get("verdict")
         if verdict == "STALE":
             verdict = saved.get("stale_from_verdict")
-        if saved.get("state") not in (None, terminal_state) or verdict not in (None, expected_verdict):
+        if ("state" in saved and saved["state"] != terminal_state) or verdict not in (None, expected_verdict):
             raise EffectPending("本 run 终态与 outcome 不符，须人工对账，不发送新终态")
         reused = "reused_from" in saved
         if reused:
@@ -1851,7 +1857,9 @@ class ExternalReview:
             if volume != REVIEW_VOLUME_PREFIX + receipt["launch_id"]:
                 raise IdentityError("回执里的审阅卷不属于本次 launch")
             removed = False
-            if (pids and launch is not None and launch.get("launch_id") == receipt["launch_id"]
+            if _read_valid_registered_target(worker.parent) != target:
+                cleanup["volume_reason"] = "target_registration_unverified"
+            elif (pids and launch is not None and launch.get("launch_id") == receipt["launch_id"]
                     and worker.parent == self.state_root / "runs" / target.key):
                 try:
                     matches = self._launch_owners().get(receipt["launch_id"], [])

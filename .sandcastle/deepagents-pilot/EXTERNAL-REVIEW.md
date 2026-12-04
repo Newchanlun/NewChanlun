@@ -50,7 +50,7 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 已发送或已发布的裁决只有原裁决为 `PASS` 且状态为 `success` 时才允许追平。`publication` 和 `done` journal 的 `result` 均须含正整数 ID，SHA、状态和描述须匹配登记的 run；两份记录并存时，ID 也须一致。沿用 PASS 的描述还须绑定 `reused_from` 的来源。若 journal 已记为 `reconciled_not_applied` 却仍有 `publication`，须先人工对账。
 
-未发送终态且无 `publication` 时，归属有效的中途 `STALE` 不挡追平。已有的 `verdict`、`stale_from_verdict` 和 `state` 必须有效且相容。`STALE` 缺少 `stale_from_verdict` 时，从 `state` 推断原裁决：`success` 对应 `PASS`，`failure` 对应 `BLOCK`。当前分级契约下，原裁决或当前裁决是 `PASS` 或 `BLOCK` 时，须有完整自洽的 `graded_round`。非沿用裁决的分级明细还须与 `reviews` 和 `verifier` 重算的结果一致。未发布的沿用裁决仍须通过沿用证据校验。登记、当前契约裁决或当前契约终态 journal 损坏时，落后的 PR 不追平，也不占队首。
+未发送终态且无 `publication` 时，归属有效的中途 `STALE` 不挡追平。已有的 `verdict`、`stale_from_verdict` 和 `state` 必须有效且相容。`state` 可以缺省，显式 `null` 则视为损坏。若 `STALE` 没有 `stale_from_verdict` 但有 `state`，巡检按状态推断原裁决：`success` 对应 `PASS`，`failure` 对应 `BLOCK`，`error` 对应 `FAILED`。当前分级契约下，原裁决或当前裁决是 `PASS` 或 `BLOCK` 时，须有完整自洽的 `graded_round`。非沿用裁决的分级明细还须与 `reviews` 和 `verifier` 重算的结果一致。未发布的沿用裁决仍须通过沿用证据校验。登记、当前契约裁决或当前契约终态 journal 损坏时，落后的 PR 不追平，也不占队首。
 
 读取绑定 App 的审查状态时，失败或在途的最新同名 check run 优先。若 check run 成功，则保留现有的 commit status（含 ID 和描述），无论该 status 成功或失败。没有 commit status 时，成功的 check run 不能代替合入所需的发布回执。巡检将带时区的有效 ISO 8601 `started_at` 转为 UTC 比较。同一时刻按 ID 取最新。缺失、无时区或无法解析的时间按无开始时间处理。这组记录取最大 ID。如果该记录仍在途或 ID 比按时间选出的记录更新，就优先采用它。
 
@@ -62,20 +62,22 @@ POLICY 与模型都进了 `REVIEW_CONTRACT`，换组合后旧组合的 PASS 不�
 
 合入与追平使用同一套分级 PASS 校验；已发布 PASS 即使后来改记 `STALE`，追平也照此校验。认领当前契约的非沿用终态时，控制器从保存的 `reviews` 和 `verifier` 重算 PASS 或 BLOCK。工蜂结论缺失或重算结果与 `graded_round` 不一致时，保留 `outcome.json`，转人工对账，不发状态。重算沿用首次回执校验的格式：容器 ID 为 12–64 位小写十六进制，session ID 为 1–100 位 ASCII 字母、数字或连字符。沿用的 PASS 须有自洽的分级裁决和可解析的来源 run ID，并满足 `graded_round.verified == {}`。沿用结果不能含本轮派发证据，判据与续发、终态认领和沿用来源核对相同（见「沿用旧 PASS」）。
 
-计划阶段发现 `allow_auto_merge=true` 或无法确认该设置时，巡检本轮不合入、不追平。已挂原生 auto-merge 或挂载状态不明的 PR 在本轮安排撤销，包括只在等审查或 CI 的普通 PR。复读 PR 时看到已挂或状态不明，巡检更新该 PR 的挂载记录；计划中途超时也用更新后的记录撤销。
+计划阶段发现 `allow_auto_merge=true` 或设置读取失败时，巡检本轮不合入、不追平。巡检为已挂原生 auto-merge 或挂载状态不明的 PR 安排撤销，包括只在等审查或 CI 的普通 PR。文件清单或 PR 复读失败时，即使初读显示未挂，巡检也按挂载状态不明处理。计划中途超时则停止读证据，由失败关闭流程尝试撤销当前 PR 和尚未复核的活动 PR。
 
 合入和追平前，巡检非阻塞地先取 PR 登记锁，再取发布者共用的 head 状态锁。任一锁被占用就跳过该 PR，下轮再试。持双锁后，巡检先确认没有在途审查，再重读分支保护、`allow_auto_merge` 和审查 App 绑定。strict 或 enforce_admins 关闭、必需检查缺失，或审查 App 绑定不符时，巡检取消写入。分支保护读取失败、仓库设置无法确认或 `allow_auto_merge` 已打开时，巡检按证据不足处理，并尝试撤掉当前 PR 的原生 auto-merge，即使计划时未挂。
 
-复核发现 `allow_auto_merge=true` 或设置读取出错时，巡检取消本轮剩余的合入与追平。只要读取未超时，巡检还会重读同轮其他活动 PR，撤掉其中已挂原生 auto-merge 或挂载状态不明的 PR。复读某个 PR 超时，巡检停止复读。失败关闭流程将该 PR 和所有尚未复读的活动 PR 视为挂载状态不明并尝试撤销。
+复核发现 `allow_auto_merge=true` 或设置读取出错时，巡检取消本轮剩余的合入与追平。只要读取未超时，巡检还会复读同轮所有其他活动 PR，包括先前已撤销的 PR。对先前已撤销的 PR，只有复读明确确认仍未挂载才不再撤销。对其余 PR，计划或复读任一次发现已挂载或挂载状态不明，巡检就尝试撤销。复读超时时，失败关闭流程把该 PR 和尚未复读的活动 PR 都视为挂载状态不明，也重试其中先前撤销过的 PR。
 
-双锁内重读分支保护或 `allow_auto_merge` 超时时，巡检先尝试撤销当前 PR 的原生 auto-merge，并作废计划阶段的分类和挂载状态。失败关闭流程随后尝试撤销其余未撤销的活动 PR，包括普通 PR、需要人工确认的 PR 和计划时未挂载的 PR。
+双锁内重读分支保护或 `allow_auto_merge` 超时时，巡检先尝试撤销当前 PR 的原生 auto-merge，并作废计划阶段的分类和挂载状态。失败关闭流程随后尝试撤销其余活动 PR，不沿用先前的撤销结果。
 
 任何撤销请求超时后，巡检记录超时并立即停止本轮写入，不重试该 PR，也不再撤其他 PR。剩余 PR 留到下轮处理。
 
-写入门仍满足时，巡检使用新读到的绑定复核：
+读文件清单前后，巡检核对 PR 仍是同仓、同 head、指向 `main`，且 base SHA 与初读一致。PR 关闭、转为草稿或目标漂移时，巡检记 `head-moved`、不采用该清单。若已挂原生 auto-merge 或挂载状态不明，巡检尝试撤销。
 
-- 合入前，重读 `MERGE_CHECKS` 中全部绑定检查（`deepagents/review`、`ci-ok`、`DevSkim`）和审查 App 的 `deepagents/review` 状态明细。三项均须为 `success`，且状态明细须与本地当前契约的 PASS 一致。即使分支保护不要求 `DevSkim`，它仍须通过。
-- 追平前，重读绑定检查和一次 `review_status`，再核对本地登记和终态 journal。任一证据触发上述追平限制，就取消写入。
+写入门仍满足时，巡检在双锁内重读绑定检查、`review_status` 和 PR。实时 PR 须仍开放、不是草稿，目标分支须为 `main`。源仓库和目标仓库的 ID、base SHA 及 head SHA 均须与计划一致。目标或可合入状态漂移时，巡检取消写入，并在已挂原生 auto-merge 或挂载状态不明时尝试撤销。读不到实时 PR 时，巡检同样取消写入，并按挂载状态不明处理。
+
+- 合入要求 `mergeable_state` 为 `clean` 或 `unstable`。`MERGE_CHECKS` 中的 `deepagents/review`、`ci-ok` 和 `DevSkim` 均须为 `success`。审查 App 的状态明细须与本地当前契约的 PASS 一致，且该 PASS 的冻结目标须匹配实时 PR 的目标分支、base SHA 和两个仓库 ID。即使分支保护不要求 `DevSkim`，它仍须通过。
+- 追平要求 `mergeable_state=behind`。绑定检查、`review_status`、本地登记和终态 journal 均不得触发上述追平限制。
 
 巡检在计划阶段、持双锁后读远端之前、发出写请求之前都检查在途审查。先从进程表查同 head 已登记 run 下的独立监督，再查磁盘派发痕迹和 `outcome.json` 记载的派发槽位。即使槽位目录已丢失，监督命令仍在运行时也会被发现。已派发槽位若缺回执，只能靠确认绑定 PID 全部退出放行。若 `receipt.json` 存在但损坏、身份不符或尚未到终态，即使 PID 全部退出也不放行，续发和派发收尾也将该槽位视为未完成。
 
@@ -316,7 +318,9 @@ HOST 切换步骤：
 - 失败只记录：colima 不在、`sudo` 要密码、超时（colima 60 s、`docker context show` 10 s，超时杀整个进程组）都记 `failed`，不改回执、结论和退出码，不挡派发。只记返回码和 fstrim 的一行回收量，不记 stderr（ssh 报错可能带 VM 登录密钥路径）。
 - 节流：`<checkout_root>/.vm-trim.lock` 上非阻塞 `flock`，拿不到记 `busy`（另一个 trim 正在跑，监督和 reaper 共用这把锁）；拿到后看 `<checkout_root>/.vm-trim.stamp` 的时间，距上次尝试不足 10 分钟记 `throttled`。时间戳在尝试前写，失败也算一次，免得每轮都去撞坏掉的 VM。两个审查并发结束时只有一个真正 trim。
 
-宿主回收 checkout 时，若回执写着 `volume_removed=false`，只有卷名与 `launch.json` 中的 `launch_id` 对应、已确认绑定 PID 退出、目标与目录键一致，且上述归属核验指向唯一的本槽位，才补删该卷。卷不能确认归属时，checkout 仍可按自己的回收条件删除，卷保留并在 `checkout-cleanup.json` 记 `volume_state=retained`。宿主 home、PEM、GitHub token、状态和 session 目录不挂入。session 从容器临时目录经 SDK 收取，不给 reviewer 可写宿主回执目录。
+宿主回收 checkout 时，若回执写着 `volume_removed=false`，只有卷名与 `launch.json` 中的 `launch_id` 对应、已确认绑定 PID 退出，且上述归属核验指向唯一的本槽位，才考虑补删该卷。补删与 reaper 共用 `_read_valid_registered_target()`，从磁盘读取 `target.json` 并核对目标合同、仓库 ID、正整数 PR 号及目录键。补删还要求这份登记与内存中的冻结目标完全一致。登记缺失、损坏或不一致时，卷和引用它的容器均保留，`checkout-cleanup.json` 记 `volume_state=retained` 和 `volume_reason=target_registration_unverified`。checkout 仍按自己的条件回收。
+
+宿主 home、PEM、GitHub token、状态和 session 目录不挂入。session 从容器临时目录经 SDK 收取，不给 reviewer 可写宿主回执目录。
 
 App token 只申请 metadata/read、contents/read、pull_requests/read、statuses/write（审查专用 App 的安装权限也正是这四项）；token 留在宿主发布进程内存。GitHub 的 statuses/write 不按 context 缩权，宿主发布器及 OS 因此属于受信边界。
 

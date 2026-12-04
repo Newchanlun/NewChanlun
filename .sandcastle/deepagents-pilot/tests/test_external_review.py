@@ -791,6 +791,47 @@ class FakeDocker:
         raise AssertionError(args)
 
 
+@pytest.mark.parametrize("registration", ["matching", "missing", "invalid JSON", "zero timestamp", "other run"])
+def test_checkout_volume_cleanup_requires_matching_disk_registration(lane, monkeypatch, registration):
+    target = lane.target(1810, 1)
+    folder = lane.state_root / "runs" / target.key
+    worker = folder / MODELS[0]
+    checkout = lane.checkout_root / target.run_id / worker.name
+    checkout.mkdir(parents=True)
+    launch_id = str(uuid.uuid4())
+    volume = module.REVIEW_VOLUME_PREFIX + launch_id
+    launch = {**{key: getattr(target, key) for key in module._TARGET_RECEIPT_FIELDS},
+              "launch_id": launch_id, "model": worker.name}
+    module._save(worker / "prepare.json", {"run_id": target.run_id, "checkout": str(checkout)})
+    module._save(worker / "launch.json", launch)
+    module._save(worker / "process.json", {"launch_id": launch_id, "pid": 4100})
+    module._save(worker / "receipt.json", {**launch, "status": "completed", "container_closed": True,
+                                          "volume": volume, "volume_removed": False})
+    path = folder / "target.json"
+    if registration == "missing":
+        path.unlink()
+    elif registration == "invalid JSON":
+        path.write_text("{")
+    elif registration == "zero timestamp":
+        module._save(path, {**asdict(target), "registered_at_ns": 0})
+    elif registration == "other run":
+        module._save(path, {**asdict(target), "run_id": str(uuid.uuid4())})
+    monkeypatch.setattr(module, "_ps_rows", lambda: [])
+    lane.docker = FakeDocker({volume: launch_id}, {"holder": (launch_id, volume)})
+
+    assert lane.cleanup_checkout(target, worker.name, folder) and not checkout.exists()
+    result = module._read(worker / "checkout-cleanup.json")
+    if registration == "matching":
+        assert result["volume_state"] == "removed"
+        assert not lane.docker.volumes and not lane.docker.containers
+        assert ["rm", "-f", "holder"] in lane.docker.calls and ["volume", "rm", volume] in lane.docker.calls
+    else:
+        assert result["volume_state"] == "retained"
+        assert lane.docker.volumes == {volume: launch_id} and lane.docker.containers == {"holder": (launch_id, volume)}
+        assert not lane.docker.calls
+        assert result["volume_reason"] == "target_registration_unverified"
+
+
 @pytest.mark.parametrize("record", ["launch.json", "process.json", "supervisor.json"])
 def test_checkout_and_reaper_keep_volume_with_two_launch_owners(lane, monkeypatch, record):
     target = lane.target(1810, 1)
@@ -3565,6 +3606,22 @@ def test_terminal_claim_cannot_recover_when_reviews_are_missing(lane, state, pen
     saved.pop("reviews")
     module._save(folder / "outcome.json", saved)
     _r41_assert_terminal_pending(lane, target, folder, saved, state, publisher)
+
+
+@pytest.mark.parametrize("pending", [False, True])
+def test_terminal_claim_rejects_null_state_but_allows_missing_state(lane, pending):
+    saved = lane.review_pr(1810)
+    target = ReviewTarget(**saved["target"])
+    folder = lane.state_root / "runs" / target.key
+    (folder / "effects" / "status-success.json").unlink()
+    saved.pop("publication")
+    saved.update(verdict="STALE", stale_from_verdict="PASS", state=None)
+    publisher = _r41_terminal_publisher(lane, target, folder, saved, "success", pending=pending)
+    _r41_assert_terminal_pending(lane, target, folder, saved, "success", publisher)
+
+    del saved["state"]
+    module._save(folder / "outcome.json", saved)
+    assert publisher.claim_terminal(saved)["state"] == "success"
 
 
 def test_dispatched_unfinished_without_target_rejects_unreadable_receipt(lane, monkeypatch):
