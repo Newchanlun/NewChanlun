@@ -525,7 +525,7 @@ class StatusPublisher:
                 return {"id": latest["id"], "sha": target.head_sha, "state": state, "description": description}
             return None
         with head_status(self.locks, target.repository_id, target.head_sha) as ownership:
-            pr = self.check_current()
+            self.check_current()
             journal = Journal(self.folder / "effects")
             effect = f"status-{state}"
             owner = ownership.owner()
@@ -542,17 +542,10 @@ class StatusPublisher:
                 result = found
             else:
                 def verify_no_native_auto_merge() -> None:
-                    try:
-                        repo = self.gateway.repo_info()
-                    except Exception as error:
-                        raise EffectPending(
-                            f"发布 success 前读取仓库 allow_auto_merge 失败：{type(error).__name__}: {error}"
-                        ) from None
-                    if not isinstance(repo, dict) or repo.get("allow_auto_merge") is not False:
-                        raise EffectPending(
-                            "仓库设置 allow_auto_merge 未明确关闭，保留本地 PASS 结论、暂不发布 success；"
-                            "请关闭仓库 allow_auto_merge 后用同一 attempt 恢复发布"
-                        )
+                    # 审查专用 App 按最小权限原则不持有 administration:read / contents:write，GitHub REST 的
+                    # GET /repos/{owner}/{repo} 对该 App 不返回 allow_auto_merge；仓库级 allow_auto_merge=false
+                    # 由 review_sweep 经宿主 gh 强制核验，并作为手动 review-pr 的运维前置条件（EXTERNAL-REVIEW.md）。
+                    # 本处核验 App 权限内可观测的全部同 head 开放 PR 与当前 PR 目标，防止发送前已漂移或同 SHA 旁路合入。
                     try:
                         open_prs = self.gateway.open_pulls()
                     except Exception as error:
@@ -561,14 +554,20 @@ class StatusPublisher:
                         ) from None
                     if not isinstance(open_prs, list) or not all(isinstance(item, dict) for item in open_prs):
                         raise EffectPending("发布 success 前开放 PR 列表格式无效，暂不发布 success")
-                    same_head = [pr]
+                    matched_self: list[dict[str, Any]] = []
+                    same_head: list[dict[str, Any]] = []
                     for item in open_prs:
                         head_info = item.get("head")
                         if not isinstance(head_info, dict) or not isinstance(head_info.get("sha"), str):
                             raise EffectPending("发布 success 前开放 PR 缺少有效 head.sha，暂不发布 success")
+                        if item.get("number") == target.pr_number:
+                            matched_self.append(item)
                         if head_info["sha"] == target.head_sha:
                             same_head.append(item)
-                    for item in same_head:
+                    if not matched_self or any(item["head"]["sha"] != target.head_sha for item in matched_self):
+                        raise Stale("发布 success 前开放 PR 列表显示目标 PR 已关闭或 head 已漂移")
+                    fresh_pr = self.check_current()
+                    for item in (fresh_pr, *same_head):
                         if "auto_merge" not in item or item["auto_merge"] is not None:
                             raise EffectPending(
                                 f"PR #{item.get('number')}（同 head {target.head_sha[:12]}）已挂载 GitHub 原生 auto-merge 或状态无法确认，"
@@ -722,6 +721,24 @@ class ExternalReview:
         finally:
             os.close(fd)
 
+    @contextmanager
+    def in_flight_exclusive_lock(self, number: int, *, blocking: bool = False) -> Iterator[None]:
+        """以排他 flock 锁定单 PR 在途审查锁并持续持有至上下文结束，与 review_pr/migrate_stale 的共享锁互斥：
+        若任一在途审查已进入（含空间准入、尚未写 target.json 阶段）则立即抛出 BlockingIOError；持有期间新重审
+        将在进入 _in_flight_intent 时阻塞，无法在合入复核与 merge 之间插入。"""
+        folder = self._in_flight_dir(create=True)
+        assert folder is not None
+        path = folder / f"p{number}.lock"
+        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise IdentityError("在途审查锁文件必须是当前用户私有的普通文件")
+            fcntl.flock(fd, fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB))
+            yield
+        finally:
+            os.close(fd)
+
     def has_in_flight_review(self, number: int) -> bool:
         """非阻塞试探单 PR 在途审查共享锁：只要任一进程持有 LOCK_SH，LOCK_EX|LOCK_NB 返回 BlockingIOError（在途）。"""
         folder = self._in_flight_dir(create=False)
@@ -746,6 +763,21 @@ class ExternalReview:
         finally:
             os.close(fd)
         return False
+
+    def in_flight_reviews(self) -> set[int]:
+        """扫描在途审查锁目录，返回本机所有正持有共享锁的 PR 号集合（供全局并发计数补齐 ps 未识别的在途审查）。"""
+        folder = self._in_flight_dir(create=False)
+        if folder is None:
+            return set()
+        active: set[int] = set()
+        for path in folder.iterdir():
+            match = re.fullmatch(r"p([1-9][0-9]*)\.lock", path.name)
+            if match is None:
+                continue
+            number = int(match.group(1))
+            if self.has_in_flight_review(number):
+                active.add(number)
+        return active
 
     def head_status_owner(self, repository_id: int, head_sha: str) -> dict | None:
         """只读查看该 (repository_id, head_sha) 当前持久化的状态归属（publisher.json）；不创建目录。"""

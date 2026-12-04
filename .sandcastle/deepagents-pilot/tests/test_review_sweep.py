@@ -48,6 +48,7 @@ class FakeGitHub:
         p = self._pr(number)
         state = {"head": p["head"]["sha"], "base": p["base"]["sha"],
                  "base_ref": p["base"]["ref"], "base_repo": module.REPO,
+                 "state": p.get("state", "open"), "draft": bool(p.get("draft", False)),
                  "changed_files": 1, "mergeable_state": "clean", "auto_merge": False}
         state.update(self.states.get(number, {}))
         return state
@@ -2561,3 +2562,97 @@ def test_in_flight_kernel_lock_blocks_decide_and_merge_without_ps_match(lane):
     actions3 = sweep.tick()
     assert acts(actions3) == ["done", "merged"]
     assert github.calls == [("merge", 1810, head)]
+
+
+@pytest.mark.parametrize(
+    ("override", "expected_action"),
+    [
+        ({"base_ref": "release"}, "target-moved"),
+        ({"base_repo": "other/NewChanlun"}, "target-moved"),
+        ({"state": "closed"}, "target-moved"),
+        ({"draft": True}, "target-moved"),
+        ({"head": "d" * 40}, "head-moved"),
+        ({"mergeable_state": "behind"}, "waiting"),
+    ],
+)
+def test_phase2_merge_rechecks_live_target_under_locks_before_merge(lane, override, expected_action):
+    """规划阶段的两次 PR 读取均正常，但进入 Phase 2 写阶段在发 merge 前实时重读发现目标分支/仓库、状态、
+    草稿、head 或可合入态漂移时，必须取消合入，并在晚挂原生 auto-merge 时撤销。"""
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    green(github, head)
+    original, reads = github.pr, []
+
+    def pr(number):
+        reads.append(number)
+        state = original(number)
+        if len(reads) >= 3:  # 第 3 次读位于 Phase 2 锁内、merge 之前
+            state.update(override, auto_merge=True)
+        return state
+
+    github.pr = pr
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert len(reads) == 3
+    assert any(a.get("pr") == 1810 and a["action"] == expected_action and a.get("auto_merge_withdrawn") is True
+               for a in actions)
+    assert github.calls == [("disable", 1810)]
+
+
+def test_phase2_merge_holds_exclusive_in_flight_lock_until_merge_returns(lane):
+    """合入写阶段必须持续持有单 PR 在途排他锁直至 merge() 返回，阻断并发重审在复核后插入。"""
+    import fcntl
+
+    github = FakeGitHub(lane)
+    head = lane.gateway.pr["head"]["sha"]
+    seed_published_pass(lane, 1810, head, base=lane.gateway.pr["base"]["sha"], github=github)
+    green(github, head)
+    observed = {}
+    real_merge = github.merge
+
+    def merge_checking_lock(number, sha):
+        path = lane.state_root / "in-flight" / f"p{number}.lock"
+        fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                observed["shared_blocked_during_merge"] = True
+            else:
+                observed["shared_blocked_during_merge"] = False
+        finally:
+            os.close(fd)
+        real_merge(number, sha)
+
+    github.merge = merge_checking_lock
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    actions = sweep.tick()
+    assert acts(actions) == ["done", "merged"]
+    assert observed == {"shared_blocked_during_merge": True}
+    assert lane.has_in_flight_review(1810) is False
+
+
+def test_flock_only_in_flight_review_counts_toward_global_max_running_without_double_counting(lane):
+    """仅由受管 flock 识别（ps 命令行未匹配）的在途审查也计入全局 max_running 并发上限，且与 ps 进程不重复计数。"""
+    github = FakeGitHub(lane)
+    _more_pulls(lane, github, [1811])
+    github.extra_pulls[0]["head"]["sha"] = lane.gateway.pr["head"]["sha"]
+    sweep, host, _ = make(lane, run=False, github=github, max_running=1)
+    assert host.rows == []
+
+    # 场景 1：PR 1810 仅持 flock（无 ps 行），max_running=1 时 PR 1811 必须排队而非启动。
+    with lane._in_flight_intent(1810):
+        actions = sweep.tick()
+        assert acts(actions, 1810) == ["running"]
+        assert acts(actions, 1811) == ["queued"]
+        assert host.spawned == []
+
+        # 场景 2：PR 1810 同时在 ps 中出现且持 flock，max_running=2 时只占 1 个名额，PR 1811 应正常启动。
+        host.rows.append((9001, 9001, "S", "python3 -m pilot1742.external_review review-pr --pr 1810 --private-key /k"))
+        sweep2, host2, _ = make(lane, run=False, github=github, max_running=2)
+        host2.rows.extend(host.rows)
+        actions2 = sweep2.tick()
+        assert acts(actions2, 1810) == ["running"]
+        assert acts(actions2, 1811) == ["launch"]
+        assert [n for n, _, _ in host2.spawned] == [1811]

@@ -235,12 +235,6 @@ class RepoGateway:
     def get_pr(self, number: int) -> dict[str, Any]:
         return self.client.api("GET", self._p(f"/pulls/{number}")).data
 
-    def repo_info(self) -> dict[str, Any]:
-        data = self.client.api("GET", self._p("")).data
-        if not isinstance(data, dict):
-            raise IdentityError("仓库配置读回不完整")
-        return data
-
     def open_pulls(self) -> list[dict[str, Any]]:
         return self.client.paginate(self._p("/pulls"), {"state": "open"})
 

@@ -220,7 +220,7 @@ Sandcastle 宿主 `NewChanlun-sandcastle-host` 开启 `SANDCASTLE_HOST_AUTO_UPDA
 2. 裁决面 live：一张 T 类票走完分级、起草、独审、分支落文档、PR。
 3. 执行面：claim-loop 派出的实施工蜂实际产生输出（上下文非 0、有 commit 或明确 blocked 结论）。
 4. health-monitor 发现停摆能变 _red_ 并自愈，进度页可看。
-5. 以上改动经 PR 合入 main（分支保护的 `deepagents/review` 与 `ci-ok` 满足后由代理合入）。
+5. 以上改动经 PR 合入 main（分支保护的 `deepagents/review/v3` 与 `ci-ok` 满足后由代理合入）。
 
 ### Codex 单票阶段交付（#1617，2026-10-25）
 

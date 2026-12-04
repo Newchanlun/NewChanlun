@@ -192,8 +192,7 @@ class FakeGitHub:
                 {"id": ident.repository_id, "full_name": self.repo}]})
         prefix = f"/repos/{self.repo}"
         if path == prefix:
-            return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo,
-                                             "allow_auto_merge": getattr(self, "allow_auto_merge", False)})
+            return httpx.Response(200, json={"id": ident.repository_id, "full_name": self.repo})
         rel = path.removeprefix(prefix)
         for pattern, handler in self._routes():
             match = re.fullmatch(pattern, f"{method} {rel}")

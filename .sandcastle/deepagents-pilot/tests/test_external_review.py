@@ -46,15 +46,12 @@ class Gateway:
                    "user": {"login": "business-owner"},
                    "base": {"repo": {"id": 1150335160}, "ref": "main", "sha": env.base},
                    "head": {"repo": {"id": 1150335160}, "ref": "feature/business", "sha": git(env.source, "rev-parse", "HEAD")}}
-        self.repo = {"id": 1150335160, "full_name": module.REPOSITORY, "allow_auto_merge": False}
         self.extra_pulls = []
         self.rows, self.sent = [], []
         self.fault, self.hide, self.after_write = False, False, None
     def get_pr(self, number):
         assert number == 1810
         return copy.deepcopy(self.pr)
-    def repo_info(self):
-        return copy.deepcopy(self.repo)
     def open_pulls(self):
         return copy.deepcopy([self.pr, *self.extra_pulls])
     def statuses(self, sha):
@@ -2605,17 +2602,13 @@ def test_migrate_and_recover_reject_launch_model_mismatch_for_directory(lane):
     assert "publication" not in json.loads(outcome_path.read_text())
 
 
-@pytest.mark.parametrize("reason", ["repo_true", "repo_missing", "repo_error", "peer_armed", "peer_missing"])
-def test_publish_success_refused_on_repo_auto_merge_or_same_head_peer_pr_and_resumes(lane, reason):
-    """仓库 allow_auto_merge 未明确关闭、读取失败，或同 head 的另一开放 PR 挂着原生 auto-merge 时，
+@pytest.mark.parametrize("reason", ["open_pulls_error", "peer_armed", "peer_missing"])
+def test_publish_success_refused_on_same_head_peer_pr_or_list_error_and_resumes(lane, reason):
+    """同 head 的另一开放 PR 挂着原生 auto-merge、缺字段，或开放 PR 列表读取失败时，
     共享的 success 发布入口必须保留本地 PASS 结论、拒绝发送 success，条件恢复后同一 attempt 补发且不重跑模型。"""
-    real_repo_info = lane.gateway.repo_info
-    if reason == "repo_true":
-        lane.gateway.repo["allow_auto_merge"] = True
-    elif reason == "repo_missing":
-        lane.gateway.repo.pop("allow_auto_merge", None)
-    elif reason == "repo_error":
-        lane.gateway.repo_info = lambda: (_ for _ in ()).throw(RuntimeError("HTTP 502"))
+    real_open_pulls = lane.gateway.open_pulls
+    if reason == "open_pulls_error":
+        lane.gateway.open_pulls = lambda: (_ for _ in ()).throw(RuntimeError("HTTP 502"))
     elif reason == "peer_armed":
         peer = copy.deepcopy(lane.gateway.pr)
         peer["number"] = 1811
@@ -2635,8 +2628,7 @@ def test_publish_success_refused_on_repo_auto_merge_or_same_head_peer_pr_and_res
     assert row["outcome"]["verdict"] == "PASS" and "publication" not in row["outcome"]
 
     # 恢复前置条件后同一 attempt 直接补发 success，不重跑模型。
-    lane.gateway.repo_info = real_repo_info
-    lane.gateway.repo["allow_auto_merge"] = False
+    lane.gateway.open_pulls = real_open_pulls
     for peer in lane.gateway.extra_pulls:
         peer["auto_merge"] = None
     resumed = lane.review_pr(1810, 1)
@@ -2645,9 +2637,29 @@ def test_publish_success_refused_on_repo_auto_merge_or_same_head_peer_pr_and_res
     assert (lane.state_root / "runs" / "launches").read_text() == launches_before
 
 
-def test_publish_success_readback_adopts_applied_status_even_if_allow_auto_merge_re_enabled(lane):
+@pytest.mark.parametrize("drift", ["head_changed_in_list", "closed_absent_from_list"])
+def test_publish_success_aborts_stale_before_write_if_open_pulls_shows_target_drift(lane, drift):
+    """发送 success 前读取的开放 PR 列表若显示目标 PR 已换 head 或已关闭不在列表中，必须直接判 STALE、
+    绝不先往旧 SHA 发出 v3 绿灯。"""
+    real_open_pulls = lane.gateway.open_pulls
+
+    def drifted_open_pulls():
+        if drift == "closed_absent_from_list":
+            return []
+        moved = copy.deepcopy(lane.gateway.pr)
+        moved["head"]["sha"] = "e" * 40
+        return [moved]
+
+    lane.gateway.open_pulls = drifted_open_pulls
+    result = lane.review_pr(1810, 1)
+    assert result["verdict"] == "STALE" and "publication" not in result
+    assert lane.gateway.sent == ["pending"]
+    lane.gateway.open_pulls = real_open_pulls
+
+
+def test_publish_success_readback_adopts_applied_status_even_if_auto_merge_re_armed(lane):
     """若上次发布 success 已送达 GitHub 但本地 journal 停在 pending（中断后未落 done），恢复时应先走只读 probe
-    认领远端已生效的 success，不受事后开启的 allow_auto_merge 或 PR auto_merge 阻断，且不重发写请求。"""
+    认领远端已生效的 success，不受事后挂上的 PR auto_merge 阻断，且不重发写请求。"""
     def fail_after_success():
         if lane.gateway.sent[-1] == "success":
             lane.gateway.hide = True  # 写后断连且读回未见效，使 status-success journal 停在 pending
@@ -2660,23 +2672,27 @@ def test_publish_success_readback_adopts_applied_status_even_if_allow_auto_merge
     row = lane.status(1810)[-1]
     assert "publication" not in row["outcome"]
 
-    # 远端 success 已真实落地；即使此时仓库 allow_auto_merge 被打开且 PR 挂上原生 auto-merge，
-    # 恢复只做只读认领，不发新写请求。
+    # 远端 success 已真实落地；即使此时 PR 挂上原生 auto-merge，恢复只做只读认领，不发新写请求。
     lane.gateway.after_write = None
     lane.gateway.hide = False
-    lane.gateway.repo["allow_auto_merge"] = True
     lane.gateway.pr["auto_merge"] = {"merge_method": "merge"}
     recovered = lane.review_pr(1810, 1)
     assert recovered["verdict"] == "PASS" and recovered["publication"]["state"] == "success"
     assert lane.gateway.sent == ["pending", "success"]
 
 
-def test_in_flight_intent_shared_flock_supports_overlapping_attempts_and_releases(lane):
-    """单 PR 在途意图锁使用共享 flock：并发 attempt 可同时持有，全部退出后立即释放。"""
-    assert lane.has_in_flight_review(1810) is False
+def test_in_flight_intent_shared_and_exclusive_flocks_are_mutually_exclusive(lane):
+    """单 PR 在途意图锁的共享锁支持并发 attempt 重叠，并与合入阶段持有的排他锁严格互斥。"""
+    assert lane.has_in_flight_review(1810) is False and lane.in_flight_reviews() == set()
     with lane._in_flight_intent(1810):
-        assert lane.has_in_flight_review(1810) is True
+        assert lane.has_in_flight_review(1810) is True and lane.in_flight_reviews() == {1810}
+        with pytest.raises(BlockingIOError):
+            with lane.in_flight_exclusive_lock(1810, blocking=False):
+                pass
         with lane._in_flight_intent(1810):
             assert lane.has_in_flight_review(1810) is True
+        assert lane.has_in_flight_review(1810) is True
+    assert lane.has_in_flight_review(1810) is False and lane.in_flight_reviews() == set()
+    with lane.in_flight_exclusive_lock(1810, blocking=False):
         assert lane.has_in_flight_review(1810) is True
     assert lane.has_in_flight_review(1810) is False

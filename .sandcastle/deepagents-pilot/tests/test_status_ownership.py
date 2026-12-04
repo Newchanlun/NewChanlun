@@ -37,9 +37,6 @@ class ExternalGateway:
         pr["head"]["repo"]["id"] = repo
         return pr
 
-    def repo_info(self):
-        return self.inner.repo_info()
-
     def open_pulls(self):
         return self.inner.open_pulls()
 

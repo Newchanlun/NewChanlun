@@ -52,10 +52,13 @@ draft、跨仓）均撤销其原生 auto-merge（不以正式审查是否通过�
 检查结论绑定发布来源：必需检查只认 main 分支保护为它绑定的 app_id（status 按该 App 的 bot 账号、check run 按
 app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS）；同名但出自别的 App 的结论一律不算。
 分支保护须 strict 与 enforce_admins 都开、两项必需检查都绑定了 app，否则本轮不合入、不追平。
-分类绑定到读到的那个 head SHA：文件清单接口不按 SHA 取，所以读完清单后再读一次 PR，head 未变才算数；开放 PR 列表、
-实时状态与复核三者的 head 有任何不一致都报 head-moved，不合入、不追平，并撤掉原生 auto-merge（新 head 没分类过）。
-写操作里合入带 sha、追平带 expected_head_sha，由 GitHub 服务端拒绝 head 不符；撤 auto-merge 的接口不收 SHA，
-它只会让 PR 更难合入，任何 head 上撤都安全。
+分类绑定到读到的那个 head SHA 与目标分支 main：文件清单接口不按 SHA 取，所以读完清单后再读一次 PR，head、base_ref=main
+与 base_repo 未变才算数；开放 PR 列表、实时状态与复核三者有任何不一致都报 head-moved / target-moved，不合入、不追平，并撤掉
+原生 auto-merge（新 head 或新目标没分类过）。写阶段在持续持有单 PR 在途排他锁、PR 锁与 (repo, head) 状态锁的前提下，
+合入前再次实时读取 PR 确认 state=open、非 draft、base_ref=main、base_repo、head 与 mergeable_state 未漂移后才发合入请求。
+写操作里合入带 sha、追平带 expected_head_sha，由 GitHub 服务端拒绝 head 不符；GitHub REST `PUT /pulls/{n}/merge`（及
+GraphQL `mergePullRequest`）不提供服务端 `base` 断言参数，最后一次实时读取与合入请求之间的亚秒级窗口为 GitHub API 边界，
+其他需防误合的分支须由自身分支保护/规则集把关。撤 auto-merge 的接口不收 SHA，它只会让 PR 更难合入，任何 head 上撤都安全。
 补对象的 fetch 失败（网络、超时、无权限）记 source-unreadable 并写明读不到的源，这个 PR 本轮不派审、不算通过，
 也不占队首。读阶段超时发生在任何写之前，本轮一个 PR 也不合入、
 不追平；随后对每个本轮未成功合入且未撤销、又挂着（或不知道挂没挂）原生 auto-merge 的开放 PR（含活动窗外、draft、跨仓）尽力撤掉（fail_closed），
@@ -242,6 +245,8 @@ class GhCli:
         return {"head": data["head"]["sha"], "base": data["base"]["sha"],
                 "base_ref": data["base"]["ref"],
                 "base_repo": (data["base"].get("repo") or {}).get("full_name"),
+                "state": data.get("state"),
+                "draft": bool(data.get("draft")),
                 "changed_files": data["changed_files"],
                 "mergeable_state": data["mergeable_state"], "auto_merge": data["auto_merge"] is not None}
 
@@ -563,8 +568,14 @@ class Sweep:
             rows = self.rows()
         except Exception as error:  # 不知道谁在审就不能派审：整轮作废
             raise SourceUnreadable("host process table", error) from error
-        busy = reviewing(rows)  # 单 PR 去重：已在审的 PR 不再派
-        running = reviewer_processes(rows)  # 并发上限：按进程数，不按 PR 数
+        try:
+            lock_busy = self.lane.in_flight_reviews()
+        except Exception as error:  # 在途审查锁目录不可读/异常时同样整轮失败关闭
+            raise SourceUnreadable("host in-flight review locks", error) from error
+        ps_busy = reviewing(rows)
+        busy = ps_busy | lock_busy  # 单 PR 去重：ps 进程或受管在途锁任一活跃都不再派
+        # 并发上限：按活进程数，再补上仅通过受管 flock 识别到的在途审查（按 PR 去重，不与 ps 重复计数）。
+        running = reviewer_processes(rows) + len(lock_busy - ps_busy)
         # 追平只看本地真实在途（活进程或本轮刚派出），不信 GitHub 上的 pending：审查进行中 main 前进时终态判 Stale，
         # GitHub 上该 head 会一直停在 pending；若以它为准，decide 等追平、合入等审查，两边互等。中断后残留的
         # 无结论 run 审的是旧 base，追平后自然作废，也不挡追平。
@@ -967,6 +978,9 @@ class Sweep:
                     expected_run_id, repo_id = expected
                     with ExitStack() as lock_stack:
                         try:
+                            # 按与 ExternalReview 相同的锁序（in_flight -> pr_lock -> head_status_lock）非阻塞全拿，
+                            # 持续持有至 merge 返回：既拒绝已进入空间准入的在途审查，也阻断合入期间新启动的重审。
+                            lock_stack.enter_context(self.lane.in_flight_exclusive_lock(number, blocking=False))
                             lock_stack.enter_context(self.lane.pr_lock(number, blocking=False))
                             ownership = lock_stack.enter_context(self.lane.head_status_lock(repo_id, head))
                         except (BlockingIOError, EffectPending):
@@ -974,7 +988,7 @@ class Sweep:
                             clean.discard(number)
                             result = {
                                 "action": "waiting",
-                                "reason": "PR 审查锁或 head 状态锁正被其他进程持有，下一轮再复核合入",
+                                "reason": "PR 在途审查锁、PR 锁或 head 状态锁正被其他进程持有，下一轮再复核合入",
                                 "checks": {name: "success" for name in MERGE_CHECKS},
                                 "mergeable_state": states[number]["mergeable_state"],
                                 "queue_head": True,
@@ -1002,9 +1016,9 @@ class Sweep:
                                 if result.get("auto_merge_withdrawn"):
                                     withdrawn.add(number)
                         else:
-                            # 在非阻塞 PR 锁 + (repo, head) 状态锁内只读核对受管在途锁、本机进程表、本地登记历史与持久化 head 归属
-                            # （零网络读，不破坏“读超时在首次写之前”与单次检查语义），双锁持续持有到 merge 返回。
-                            live_reviewing = number in reviewing(self.rows()) or self.lane.has_in_flight_review(number)
+                            # 在持续持有的三把非阻塞排他锁内复核本机进程表、本地登记历史、持久化 head 归属，
+                            # 并在最终发送 merge 前再次实时核对 PR 目标分支/仓库、状态、head 与可合入态。
+                            live_reviewing = number in reviewing(self.rows())
                             owner = ownership.owner()
                             latest = latest_registered(
                                 [row for row in self.lane.status(number) if row["target"].get("head_sha") == head]
@@ -1065,9 +1079,63 @@ class Sweep:
                                     if result.get("auto_merge_withdrawn"):
                                         withdrawn.add(number)
                             else:
-                                write_started = True
-                                self.github.merge(number, head)
-                                clean.add(number)
+                                live = self.github.pr(number)
+                                armed = bool(armed or live.get("auto_merge"))
+                                if armed:
+                                    states[number]["auto_merge"] = True
+                                if (live.get("base_ref") != "main" or live.get("base_repo") != REPO
+                                        or live.get("state", "open") != "open" or live.get("draft", False)):
+                                    lock_stack.close()
+                                    clean.discard(number)
+                                    result = {
+                                        "action": "target-moved",
+                                        "base_ref": live.get("base_ref"),
+                                        "base_repo": live.get("base_repo"),
+                                        "state": live.get("state", "open"),
+                                        "draft": bool(live.get("draft", False)),
+                                        "review_ready": False,
+                                    }
+                                    if armed:
+                                        write = "disable"
+                                        write_started = True
+                                        result.update(self._withdraw(number, True))
+                                        if result.get("auto_merge_withdrawn"):
+                                            withdrawn.add(number)
+                                elif live.get("head") != head:
+                                    lock_stack.close()
+                                    clean.discard(number)
+                                    result = {
+                                        "action": "head-moved",
+                                        "classified": head,
+                                        "now": live.get("head"),
+                                        "review_ready": False,
+                                    }
+                                    if armed:
+                                        write = "disable"
+                                        write_started = True
+                                        result.update(self._withdraw(number, True))
+                                        if result.get("auto_merge_withdrawn"):
+                                            withdrawn.add(number)
+                                elif live.get("mergeable_state") not in ("clean", "unstable"):
+                                    lock_stack.close()
+                                    clean.discard(number)
+                                    result = {
+                                        "action": "waiting",
+                                        "checks": {name: "success" for name in MERGE_CHECKS},
+                                        "mergeable_state": live.get("mergeable_state"),
+                                        "queue_head": False,
+                                        "review_ready": False,
+                                    }
+                                    if armed:
+                                        write = "disable"
+                                        write_started = True
+                                        result.update(self._withdraw(number, True))
+                                        if result.get("auto_merge_withdrawn"):
+                                            withdrawn.add(number)
+                                else:
+                                    write_started = True
+                                    self.github.merge(number, head)
+                                    clean.add(number)
                 elif write == "update":
                     write_started = True
                     self.github.update_branch(number, head)
