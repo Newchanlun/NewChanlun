@@ -121,7 +121,7 @@ cd .chanlun/review-results/scripts
 python3 fetch_issue940.py            # 重取 Yahoo + Hyperliquid（Binance 臂可选）
 python3 prep_issue946_clamp.py       # 钳到 #944 窗口 → ../data/issue946_inputs.json
 cd ../../../rust
-cargo build --release --features backtest_bin --bin p946_seg_structure_alignment
+cargo build --release --features backtest_bin,research_probes --bin p946_seg_structure_alignment
 ./target/release/p946_seg_structure_alignment     ../.chanlun/review-results/data/issue946_inputs.json     ../.chanlun/review-results/issue946-seg-structure-metrics-20260817.json
 ```
 

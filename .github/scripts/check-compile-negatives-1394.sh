@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # #1608：执行 #1394 的两个编译负例，断言它们仍然「编译失败，且失败在负例块本身」。
 # 负例只在 `--cfg` 打开时编译，普通构建和 cargo test 都不会碰到；没有本入口时，负例是否仍被拒绝无人检查。
-# 判据：rustc 退出非 0；至少一条 error；每条 error 的编号都在该负例允许的集合内（默认 E0308），且落在负例块（cfg 行起 20 行内）。
+# 判据：rustc 退出码为 1（正常编译错误，非 0 且非崩溃/信号终止）；至少一条 error；每条 error 的编号都在该负例允许的集合内（默认 E0308），且落在负例块（cfg 行起 20 行内）。
 # #1890：只读快照负例另允许 E0599（无此方法）、E0616（私有字段）；白名单负例只允许 E0451（私有字段构造），
 #   并要求错误条数恰好等于负例行数（第 5 参数），防止一行被拒就掩盖其余几行意外编译通过。
 # 任一不满足即失败：负例意外编译通过，或因别处的无关错误失败，都不能当作「边界仍然拒绝」。
@@ -11,7 +11,14 @@ set -uo pipefail
 # 四条负例共享同一 s_structure_session 依赖图：用 --profile test 复用前步 cargo test 已编好的
 # libnewchan_rust，并在 RUSTC_WRAPPER 拦截最终 bin 的 rustc 命令行后并发执行 4 路 --emit=metadata
 # 类型检查（各用独立 --out-dir，零污染 target/），校验与输出顺序与串行版逐字一致。
-WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/compile-negatives-1394.XXXXXX")
+WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/compile-negatives-1394.XXXXXX") || {
+  echo "FAIL check-compile-negatives-1394: mktemp -d 创建临时目录失败" >&2
+  exit 1
+}
+if [ -z "$WORK_DIR" ] || [ ! -d "$WORK_DIR" ]; then
+  echo "FAIL check-compile-negatives-1394: 临时目录无效" >&2
+  exit 1
+fi
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 CFGS=(
@@ -176,6 +183,10 @@ validate() {
   fi
   if [ "$rc" -eq 0 ]; then
     echo "FAIL ${cfg}: 负例编译通过，类型边界不再拒绝旧写法"; return 1
+  fi
+  if [ "$rc" -ne 1 ]; then
+    printf '%s\n' "$out" | tail -40
+    echo "FAIL ${cfg}: rustc 异常退出（rc=${rc}，预期编译错误退出码 1）"; return 1
   fi
   local errors locations
   errors=$(printf '%s\n' "$out" | grep -E '^error(\[E[0-9]+\])?: ' | grep -v '^error: could not compile' | grep -v '^error: aborting due to ' || true)

@@ -247,7 +247,7 @@ jobs:
       #   main push 仅在 wheel 缓存未命中时恢复 cargo target 缓存；PR 始终按原 PEP 517 release 路径从源码重建。
       #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
       #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
-      - name: Cache cargo (registry + newchan_rust target, main only)
+      - name: Cache cargo (registry + third-party deps target, main only)
         if: needs.changes.outputs.formal_math_only != 'true' && steps.newchan-rust-wheel-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
         with:
@@ -255,9 +255,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/newchan-rust-target
-          key: cargo-release-main-v2-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: cargo-release-deps-main-v3-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
           restore-keys: |
-            cargo-release-main-v2-${{ runner.os }}-
+            cargo-release-deps-main-v3-${{ runner.os }}-
 
       - name: Install dependencies
         if: needs.changes.outputs.formal_math_only != 'true'
@@ -291,7 +291,15 @@ jobs:
           if ! ls "$HOME/.cache/newchan-rust-wheel"/newchan_rust-*.whl >/dev/null 2>&1; then
             rm -rf "$HOME/.cache/newchan-rust-wheel"
             mkdir -p "$HOME/.cache/newchan-rust-wheel"
+            if [ -d "$HOME/.cache/newchan-rust-target" ]; then
+              # 只复用第三方依赖编译产物，强制从当前源码重编本仓 crate，避免并发 main push 按 mtime 复用旧产物。
+              CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml -p newchan_rust
+              CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml --release -p newchan_rust
+            fi
             CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" python -m pip wheel --no-deps --wheel-dir "$HOME/.cache/newchan-rust-wheel" ./rust
+            # 缓存保存前清理本仓 crate 产物，确保 target 缓存仅含第三方依赖。
+            CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml -p newchan_rust
+            CARGO_TARGET_DIR="$HOME/.cache/newchan-rust-target" cargo clean --manifest-path rust/Cargo.toml --release -p newchan_rust
           fi
           uv pip install --system --python "$(command -v python)" --no-deps "$HOME/.cache/newchan-rust-wheel"/newchan_rust-*.whl
 
@@ -422,7 +430,7 @@ jobs:
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
 
-      - name: cargo check — backtest_bin feature（#438：闭合 required-features 盲区）
+      - name: cargo check — backtest_bin,research_probes feature（#438/#1875：闭合 required-features 及双特性探针盲区）
         env:
           RUSTFLAGS: "-D warnings"
         run: |
@@ -430,7 +438,7 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
-          cargo check --all-targets --features backtest_bin
+          cargo check --all-targets --features backtest_bin,research_probes
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
