@@ -553,6 +553,15 @@ class TicketExecutor:
             return {"id": latest.get("id"), "context": STATUS_CONTEXT, "sha": head}
         return None
 
+    def _own_delivery_latest(self, head: Sha) -> dict[str, Any] | None:
+        return next(
+            (s for s in self.gateway.statuses(head)
+             if s.get("context") == STATUS_CONTEXT
+             and (s.get("creator") or {}).get("login") == self.gateway.bot
+             and not str(s.get("description") or "").startswith("run=")),
+            None,
+        )
+
     def _publish_status(self, journal: Journal, head: Sha, description: str) -> None:
         effect = f"status-{head}"
         with head_status(self.status_locks, self.gateway.client.identity.repository_id, head) as ownership:
@@ -560,11 +569,18 @@ class TicketExecutor:
             formal = latest_status(self.gateway, head)
             if formal is not None and formal.get("state") != "success":
                 raise Stale(f"status_latest:{formal.get('state')}")
+            if formal is not None and journal.done(effect):
+                # 已有更新的 v3 正式审查为 success 且本 run 已完成交付：旧上下文 deepagents/review 若仅留有
+                # 历史审查 App 或旧审查 run 的非 success，不得把已成功的交付误判为 stale。
+                own_latest = self._own_delivery_latest(head)
+                if own_latest is None or own_latest.get("state") == "success":
+                    return
+                raise Stale(f"status_latest:{own_latest.get('state')}")
             latest = latest_status(self.gateway, head, context=STATUS_CONTEXT)
             if latest is not None and latest.get("state") != "success":
                 raise Stale(f"status_latest:{latest.get('state')}")
             if owner is not None and owner["run_id"] != self.unit.run_id:
-                if (formal is not None or latest is not None) and journal.done(effect):
+                if latest is not None and journal.done(effect):
                     return
                 raise Stale(f"status_owner:{owner['run_id']}")
             if latest is not None and self._own_success(latest, head, description) is None:

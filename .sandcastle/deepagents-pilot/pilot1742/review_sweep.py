@@ -1,7 +1,8 @@
 """#1742 正式审查的自动触发与（可选）合入。常驻入口是 executor serve 的每轮钩子（ServeRound，
 `serve --review-sweep [--review-sweep-auto-merge]`）；本模块的 main 只供手动单跑。
 
-每轮 tick 列出指向 main 的开放 PR（max_age 内有活动、非草稿、同仓），逐个隔离处理，单个 PR 的异常不影响其他 PR，
+每轮 tick 列出指向 main 的开放 PR（max_age 内有活动、非草稿、同仓才派审/追平/合入；超出活动窗、草稿或跨仓的开放 PR
+若挂着原生 auto-merge 仍照常撤销），逐个隔离处理，单个 PR 的异常不影响其他 PR，
 主循环遇到异常也不退出。整轮的输入源（GitHub 开放 PR 列表、本机进程表）读不到时抛 SourceUnreadable，写明是哪个源。
 
 审查（按 head 判定，不按 base；main 前进不会把已审完的同一 head 拉回 pending）：
@@ -54,7 +55,7 @@ app.id），DevSkim 不是必需检查，只认 GitHub Actions（GATED_APP_IDS�
 它只会让 PR 更难合入，任何 head 上撤都安全。
 补对象的 fetch 失败（网络、超时、无权限）记 source-unreadable 并写明读不到的源，这个 PR 本轮不派审、不算通过，
 也不占队首。读阶段超时发生在任何写之前，本轮一个 PR 也不合入、
-不追平；随后对每个本轮没能确认不触及两类、又挂着（或不知道挂没挂）原生 auto-merge 的 PR 尽力撤掉（fail_closed），
+不追平；随后对每个本轮未成功合入且未撤销、又挂着（或不知道挂没挂）原生 auto-merge 的开放 PR（含活动窗外、draft、跨仓）尽力撤掉（fail_closed），
 撤销本身也超时就停下、下轮再撤。写本身超时记 write-unknown，余下的写不做。本轮中止前已做的动作随异常带出，照常写日志。补对象的 fetch 另有 FETCH_TIMEOUT_SECONDS，
 一轮里失败一次后其余 PR 不再 fetch。
 追平只给队首（CI 节流：同一时刻只让一个 PR 占一整轮 CI）。队首是按 PR 号排第一个仍可能合入的 PR；冲突（dirty）、本 head
@@ -526,16 +527,18 @@ class Sweep:
         self._backoff = self.rate_limit_backoff()
         actions: list[dict[str, Any]] = []
         states: dict[int, dict[str, Any]] = {}
+        skipped: dict[int, str] = {}
         unreadable: set[int] = set()
         review_actions: dict[int, str] = {}
-        clean: set[int] = set()       # 本轮已确认不触及两类的 PR
+        clean: set[int] = set()       # 本轮已确认无原生 auto-merge 或已合入的 PR
         withdrawn: set[int] = set()   # 本轮已撤掉原生 auto-merge 的 PR
         try:
             for pr in self.launch_order(pulls, busy):  # 审查按 launch_order；合入、追平、兜底撤销仍按 PR 号
                 entry: dict[str, Any] = {"pr": pr["number"], "head": pr["head"]["sha"]}
                 try:
                     skip = self._eligible(pr)
-                    if skip:  # 闲置超过活动窗的 PR 整个跳过：不读接口、不追平（不在闲置分支上压合并提交、触发整套 CI）
+                    if skip:  # 闲置超过活动窗、draft 或跨仓 PR 不派审、不追平、不合入；但若列表挂着原生 auto-merge 仍撤销
+                        skipped[pr["number"]] = skip
                         actions.append({**entry, "action": skip})
                         continue
                     behind = False
@@ -564,7 +567,7 @@ class Sweep:
                 actions.append({**self._backoff,
                                 "held": [n for n, a in review_actions.items() if a == "review-backoff"]})
             if self.auto_merge:
-                self.merge_actions(pulls, states, reviewing_now, review_actions, unreadable,
+                self.merge_actions(pulls, states, reviewing_now, review_actions, unreadable, skipped,
                                    out=actions, clean=clean, withdrawn=withdrawn)
         except SourceUnreadable as error:
             # 超时（或整轮输入源读不到）：本轮不再合入、不再追平；凡不能确认不触及两类的 PR 都撤原生 auto-merge，
@@ -746,12 +749,12 @@ class Sweep:
 
     def fail_closed(self, pulls: list[dict[str, Any]], states: dict[int, dict[str, Any]], clean: set[int],
                     withdrawn: set[int]) -> list[dict[str, Any]]:
-        """本轮中途超时后的兜底：对每个仍在活动窗内、本轮没能确认不触及两类、且挂着（或不知道挂没挂）原生
-        auto-merge 的 PR 尽力撤掉，每个一行日志。撤销本身也超时就停下（GitHub 不通，后面的照样会超时），下轮重试。"""
+        """本轮中途超时后的兜底：对每个本轮未成功合入且未撤销、又挂着（或不知道挂没挂）原生 auto-merge 的
+        开放 PR（含活动窗外、draft、跨仓 PR）尽力撤掉，每个一行日志。撤销本身也超时就停下（GitHub 不通，后面的照样会超时），下轮重试。"""
         actions: list[dict[str, Any]] = []
         for pr in pulls:
             number = pr["number"]
-            if number in clean or number in withdrawn or self._eligible(pr):
+            if number in clean or number in withdrawn:
                 continue
             state = states.get(number)
             armed = bool(state["auto_merge"]) if state else pr.get("auto_merge", True) is not None
@@ -769,7 +772,8 @@ class Sweep:
     def merge_actions(self, pulls: list[dict[str, Any]], states: dict[int, dict[str, Any]],
                       reviewing_now: set[int] | frozenset[int] = frozenset(),
                       review_actions: dict[int, str] | None = None,
-                      unreadable: set[int] | frozenset[int] = frozenset(), *,
+                      unreadable: set[int] | frozenset[int] = frozenset(),
+                      skipped: dict[int, str] | None = None, *,
                       out: list[dict[str, Any]] | None = None, clean: set[int] | None = None,
                       withdrawn: set[int] | None = None) -> list[dict[str, Any]]:
         """两段：先把每个 PR 的证据读完并定好动作（只读），全部读完才按序执行写（合入、追平、撤 auto-merge）。
@@ -778,6 +782,7 @@ class Sweep:
         clean = set() if clean is None else clean
         withdrawn = set() if withdrawn is None else withdrawn
         review_actions = review_actions or {}
+        skipped = skipped or {}
         evidence_ok = True
         required: dict[str, int] = {}
         try:
@@ -823,6 +828,11 @@ class Sweep:
                 plan.append((entry, {"action": "evidence-insufficient", "reason": "读取 PR 状态失败"}, "disable", True, None))
                 continue
             if number not in states:
+                # 活动窗外、draft 或跨仓 PR 不派审、不追平、不合入；但只要开放 PR 列表显示挂着（或缺少字段未知是否挂着）
+                # GitHub 原生 auto-merge，仍须撤销，防止必需检查转绿后绕过 DevSkim 或人工确认门禁。
+                if pr.get("auto_merge", True) is not None:
+                    plan.append((entry, {"action": "ineligible-withdraw", "reason": skipped.get(number, "ineligible")},
+                                 "disable", True, None))
                 continue
             claimed = False
             write: str | None

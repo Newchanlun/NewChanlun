@@ -567,6 +567,45 @@ def test_armed_waiting_pr_with_v3_review_ready_still_withdrawn_by_fail_closed_on
     assert lines[-1]["action"] == "round-skipped"
 
 
+@pytest.mark.parametrize("ineligible", ["stale-pr", "draft", "foreign-head"])
+def test_ineligible_open_pr_with_armed_native_auto_merge_is_withdrawn_in_normal_and_timeout_paths(lane, capsys, ineligible):
+    """活动窗外、draft 或跨仓 PR 不派审、不追平、不合入，但开放 PR 列表显示其挂着 GitHub 原生 auto-merge 时，
+    正常巡检路径与超时 fail_closed 路径都必须撤销原生 auto-merge；明确为 auto_merge=None 的则不额外调用接口。"""
+    github = FakeGitHub(lane)
+    github.allow_auto_merge = lambda: True
+    stale_disarmed = copy.deepcopy(lane.gateway.pr)
+    stale_disarmed["number"] = 1811
+    stale_disarmed["head"]["sha"] = f"{1811:040d}"
+    stale_disarmed["updated_at"] = "2026-01-01T00:00:00Z"
+    stale_disarmed["auto_merge"] = None
+    github.extra_pulls = [stale_disarmed]
+
+    lane.gateway.pr["auto_merge"] = {"merge_method": "merge"}
+    if ineligible == "stale-pr":
+        lane.gateway.pr["updated_at"] = "2026-01-01T00:00:00Z"
+    elif ineligible == "draft":
+        lane.gateway.pr["draft"] = True
+    else:
+        lane.gateway.pr["head"]["repo"]["id"] = 1
+
+    sweep, host, _ = make(lane, run=False, github=github, auto_merge=True,
+                          now=lambda: datetime(2026, 11, 7, tzinfo=timezone.utc))
+    actions = sweep.tick()
+    assert host.spawned == []
+    assert any(a.get("pr") == 1810 and a["action"] == "ineligible-withdraw"
+               and a["reason"] == ineligible and a["auto_merge_withdrawn"] is True for a in actions)
+    assert github.calls == [("disable", 1810)]
+
+    # 超时路径（required_checks 超时）下，fail_closed 同样必须撤销 1810 且不触碰 auto_merge=None 的 1811。
+    github.calls.clear()
+    github.required_checks = _hang
+    assert ServeRound(sweep, clock=Clock())() is None
+    assert github.calls == [("disable", 1810)]
+    lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
+    assert any(a.get("pr") == 1810 and a["action"] == "fail-closed-withdraw" and a["auto_merge_withdrawn"] is True for a in lines)
+    assert not any(a.get("pr") == 1811 and a["action"] == "fail-closed-withdraw" for a in lines)
+
+
 def test_second_pr_read_auto_merge_persists_to_fail_closed_on_later_timeout(lane, capsys, monkeypatch):
     """第一次读 PR 时 auto_merge=False、第二次复核读 PR 时发现已挂上原生 auto-merge 且当前合同尚未放行；
     后续另一个 PR 读阶段超时进入 fail_closed 时，兜底必须看到最新挂载状态并撤销原生 auto-merge。"""

@@ -165,3 +165,46 @@ def test_newer_external_success_keeps_delivered_executor_replay_quiet(v2):
     sent = posts(v2, rf".*/statuses/{head}")
     assert run.publish_candidate()["ok"]
     assert posts(v2, rf".*/statuses/{head}") == sent and states(v2, head) == ["success", "pending", "success"]
+
+
+def test_delivered_executor_replay_succeeds_when_v3_success_supersedes_legacy_review_error(v2):
+    """切换前审查专用 App 在旧上下文 deepagents/review 留下 error，随后新 v3 正式审查在
+    deepagents/review/v3 发布 success；执行器重放已完成交付时必须返回 ok，不得误判为 stale。"""
+    unit = v2.register()
+    run = v2.run(unit)
+    head = v2.to_pass(run)
+    assert run.publish_candidate()["ok"]
+    # 模拟切换前审查专用 App（newchanlun-review-gate[bot]）在旧上下文 deepagents/review 写入 error。
+    v2.github.statuses.setdefault(head, []).insert(0, {
+        "id": 999001,
+        "context": "deepagents/review",
+        "state": "error",
+        "description": "run=legacy-v2 b=old h=old error",
+        "creator": {"login": "newchanlun-review-gate[bot]"},
+    })
+    # 新 v3 正式审查接管 head 并发布 deepagents/review/v3 = success。
+    review = external(v2, 1)
+    review.publish("pending")
+    review.publish("success")
+    sent_after = posts(v2, rf".*/statuses/{head}")
+    replay = run.publish_candidate()
+    assert replay["ok"] is True
+    assert posts(v2, rf".*/statuses/{head}") == sent_after
+
+
+def test_delivered_executor_replay_still_stale_when_legacy_review_error_has_no_v3_success(v2):
+    """若尚无 v3 正式 success 取代旧上下文 deepagents/review 的 error，执行器重放仍须报告 stale。"""
+    unit = v2.register()
+    run = v2.run(unit)
+    head = v2.to_pass(run)
+    assert run.publish_candidate()["ok"]
+    v2.github.statuses.setdefault(head, []).insert(0, {
+        "id": 999002,
+        "context": "deepagents/review",
+        "state": "error",
+        "description": "run=legacy-v2 b=old h=old error",
+        "creator": {"login": "newchanlun-review-gate[bot]"},
+    })
+    sent = posts(v2, rf".*/statuses/{head}")
+    assert run.publish_candidate().get("decision") == "stale"
+    assert posts(v2, rf".*/statuses/{head}") == sent
