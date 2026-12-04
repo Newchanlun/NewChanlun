@@ -610,6 +610,44 @@ def test_single_pr_lock_identity_error_is_isolated_and_does_not_abort_round(lane
         os.close(fd)
 
 
+def test_in_lock_review_read_error_discards_clean_so_fail_closed_still_withdraws_auto_merge(lane, capsys):
+    """锁内重读本地审查记录抛异常进入通用异常分支时，必须清除规划阶段写上的 clean 标记；
+    即使当场撤销原生 auto-merge 超时，外层 fail_closed 仍须对该 PR 兜底撤销。"""
+    head = lane.gateway.pr["head"]["sha"]
+    github = FakeGitHub(lane)
+    a1 = lane.review_pr(1810, 1)
+    assert a1["verdict"] == "PASS"
+    green(github, head)
+    github.states[1810] = {"auto_merge": True}
+
+    sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
+    original_status = lane.status
+    status_calls = {"n": 0}
+
+    def status_boom_in_phase2(number):
+        status_calls["n"] += 1
+        # 第 1 次在 decide，第 2 次在 _plan_one；第 3 次位于写阶段锁内复核，模拟磁盘读取故障。
+        if status_calls["n"] == 3:
+            raise OSError("transient status read failure")
+        return original_status(number)
+
+    disable_calls = {"n": 0}
+
+    def disable_timeout_then_succeed(number):
+        disable_calls["n"] += 1
+        if disable_calls["n"] == 1:
+            _hang()
+        github.calls.append(("disable", number))
+
+    lane.status = status_boom_in_phase2
+    github.disable_auto_merge = disable_timeout_then_succeed
+    assert ServeRound(sweep, clock=Clock())() is None
+    assert disable_calls["n"] == 2
+    assert github.calls == [("disable", 1810)]
+    lines = [json.loads(line.removeprefix("review-sweep ")) for line in capsys.readouterr().out.splitlines()]
+    assert any(a.get("pr") == 1810 and a["action"] == "fail-closed-withdraw" and a["auto_merge_withdrawn"] is True for a in lines)
+
+
 def test_merge_serializes_with_same_head_peer_pr_status_publication(lane):
     """两个 PR 共享同一 head SHA 时，合入前复核与 github.merge 必须共同持有 (repo, head) 状态锁：
     对端 PR 持状态锁发布时本 PR 不合入也不阻塞；本 PR 合入期间，对端 PR 无法拿到同一 head 的状态锁覆写描述。"""
@@ -1765,19 +1803,24 @@ def test_timeout_mid_round_skips_the_round_without_merging(lane, capsys, where):
     assert "merged" in [a["action"] for a in hook()]
 
 
-def test_green_but_unmergeable_pr_does_not_hold_the_queue_head(lane):
-    """opus 低：不落后、三项全绿却停在 blocked（main 另有未满足的规则）的 PR 不占队首，下一个落后的照常追平。"""
+def test_green_but_unmergeable_pr_does_not_hold_the_queue_head(lane, monkeypatch):
+    """opus 低：不落后、远端三项全绿却停在 blocked（main 另有未满足的规则）的 PR 不占队首，
+    即使本地只有旧合同 PASS（当前合同未就绪）也不得卡住后续落后 PR 追平。"""
     github = FakeGitHub(lane)
     _more_pulls(lane, github, [1811])
     github.states[1810] = {"mergeable_state": "blocked"}
     github.states[1811] = {"mergeable_state": "behind"}
     head = lane.gateway.pr["head"]["sha"]
+    with monkeypatch.context() as legacy:
+        _external_review._use_contract(legacy, _external_review.LEGACY_MODELS, _external_review.LEGACY_POLICY)
+        a1 = lane.review_pr(1810, 1)
     green(github, head)
-    seed_published_pass(lane, 1810, head, github=github)
+    github.review_descriptions[head] = a1["publication"]["description"]
     sweep, _, _ = make(lane, run=False, github=github, auto_merge=True)
     actions = sweep.tick()
     assert updates(github) == [("update", 1811, f"{1811:040d}")]
-    assert next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")["queue_head"] is False
+    waiting = next(a for a in actions if a.get("pr") == 1810 and a["action"] == "waiting")
+    assert waiting["queue_head"] is False and waiting["review_ready"] is False
 
 
 def test_failed_fetch_is_tried_once_per_round(lane):

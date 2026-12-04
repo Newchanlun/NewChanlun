@@ -693,12 +693,13 @@ class Sweep:
                     "checks": {name: checks.get(name) for name in MERGE_CHECKS},
                     "mergeable_state": state["mergeable_state"],
                     "queue_head": False, "review_ready": False}, False, ("disable" if armed else None)
-        all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS) and review_ready
+        remote_all_green = all(checks.get(name) == "success" for name in MERGE_CHECKS)
+        all_green = remote_all_green and review_ready
         # 本 head 已发布失败结论（BLOCK/error）时追平只会换来注定被拦的重审；落后时其余检查失败可能是旧 base 造成的，
-        # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、三项全绿却不可合入（blocked/unknown 等）的也不占队首。
+        # 追平给一次新 CI；不落后时检查失败要作者处理；不落后、远端三项全绿却不可合入（blocked/unknown 等）的也不占队首。
         candidate = (review != "failure" and state["mergeable_state"] != "dirty" and review_action not in STUCK_REVIEW
                      and (behind or not any(checks.get(name) == "failure" for name in MERGE_CHECKS))
-                     and (behind or not all_green or state["mergeable_state"] in ("clean", "unstable")))
+                     and (behind or not remote_all_green or state["mergeable_state"] in ("clean", "unstable")))
         is_head = candidate and head_free
         if not review_ready and armed:
             # 本地审查未在当前合同下放行而 PR 仍挂着 GitHub 原生 auto-merge：先撤掉原生 auto-merge，
@@ -941,7 +942,8 @@ class Sweep:
                 if write_started:
                     actions.append({**entry, "action": "write-unknown", "write": write, "reason": str(error)})
                 raise
-            except Exception as error:  # 写失败：不明即撤原生 auto-merge
+            except Exception as error:  # 写失败或锁内复核异常：清除 clean，不明即撤原生 auto-merge
+                clean.discard(number)
                 result = {"action": "error", "reason": f"{type(error).__name__}: {error}"}
                 if write != "disable":
                     try:

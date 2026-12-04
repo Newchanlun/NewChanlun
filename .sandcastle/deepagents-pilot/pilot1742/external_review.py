@@ -578,6 +578,12 @@ class ExternalReview:
                         prev_max = max(prev_max, int(_read(existing).get("registered_at_ns", 0)))
                     except (OSError, ValueError, TypeError, IdentityError):
                         continue
+                try:
+                    owner = self.head_status_owner(target.repository_id, target.head_sha)
+                    if isinstance(owner, dict) and isinstance(owner.get("target"), dict):
+                        prev_max = max(prev_max, int(owner["target"].get("registered_at_ns", 0)))
+                except (OSError, ValueError, TypeError, IdentityError):
+                    pass
                 # 登记顺序必须在 PR 锁内实际落盘前分配并严格递增，确保与 _superseded_on_head / latest_registered 一致。
                 target = replace(target, registered_at_ns=max(time.time_ns(), prev_max + 1))
                 _save(folder / "target.json", asdict(target))
@@ -1292,6 +1298,91 @@ class ExternalReview:
                 _save(folder / "outcome.json", refused)  # 已写下的迁移结论作废，磁盘回到 STALE
                 return refused
 
+    @staticmethod
+    def _is_current_contract_pass(row: dict | None) -> bool:
+        if row is None:
+            return False
+        target = row.get("target") or {}
+        outcome = row.get("outcome") or {}
+        if outcome.get("verdict") != "PASS":
+            return False
+        pub = outcome.get("publication")
+        if not isinstance(pub, dict) or pub.get("state") != "success":
+            return False
+        if target.get("policy_version") == POLICY and target.get("review_contract") == REVIEW_CONTRACT:
+            return True
+        migrated = outcome.get("migrated")
+        return (isinstance(migrated, dict)
+                and migrated.get("verified_policy_version") == POLICY
+                and migrated.get("verified_review_contract") == REVIEW_CONTRACT)
+
+    def invalidate_legacy(self, number: int) -> dict:
+        """合同切换上线步骤：将尚未取得当前审查合同已发布 PASS、但 GitHub 远端仍残留本审查 App 旧 success
+        的 PR head 显式置回 pending 并读回确认，防止分支保护继续接受旧合同绿灯。
+        幂等；若本 PR 或同 head 归属方已持有当前合同已发布 PASS，则原样跳过不覆盖。"""
+        if number <= 0:
+            raise ValueError("PR 号必须是正整数")
+        if self.gateway is None:
+            raise IdentityError("失效旧审查状态需要宿主 App 客户端")
+        controller_head = check_controller()
+        if self._deployment_admission(controller_head) is None:
+            raise IdentityError("当前发布者未通过部署准入，不失效旧状态")
+        current = load_target(self.gateway, number)
+        repo_id, head_sha = current["repository_id"], current["head_sha"]
+        with self.pr_lock(number):
+            with self.head_status_lock(repo_id, head_sha) as ownership:
+                runs = [row for row in self.status(number) if row["target"].get("head_sha") == head_sha]
+                latest = latest_registered(runs)
+                if self._is_current_contract_pass(latest):
+                    return {"action": "noop-current-contract", "pr": number, "head_sha": head_sha}
+                remote = latest_status(self.gateway, head_sha)
+                if (not remote or remote.get("state") != "success"
+                        or (remote.get("creator") or {}).get("login") != self.gateway.bot):
+                    return {"action": "noop-not-success", "pr": number, "head_sha": head_sha,
+                            "remote_state": remote.get("state") if remote else None}
+                owner = ownership.owner()
+                if isinstance(owner, dict) and isinstance(owner.get("target"), dict):
+                    owner_pr = owner["target"].get("pr_number")
+                    owner_run_id = owner.get("run_id")
+                    if type(owner_pr) is int and owner_pr > 0 and isinstance(owner_run_id, str):
+                        owner_row = next(
+                            (r for r in self.status(owner_pr)
+                             if r["target"].get("head_sha") == head_sha and r["target"].get("run_id") == owner_run_id),
+                            None,
+                        )
+                        if (self._is_current_contract_pass(owner_row)
+                                and owner_row is not None
+                                and (owner_row["outcome"] or {}).get("publication", {}).get("description")
+                                == remote.get("description")):
+                            return {"action": "noop-current-contract-owner", "pr": number,
+                                    "owner_pr": owner_pr, "head_sha": head_sha}
+                prev_max = 0
+                for existing in (self.state_root / "runs").glob(f"r*-p{number}-*/target.json"):
+                    try:
+                        prev_max = max(prev_max, int(_read(existing).get("registered_at_ns", 0)))
+                    except (OSError, ValueError, TypeError, IdentityError):
+                        continue
+                if isinstance(owner, dict) and isinstance(owner.get("target"), dict):
+                    try:
+                        prev_max = max(prev_max, int(owner["target"].get("registered_at_ns", 0)))
+                    except (ValueError, TypeError):
+                        pass
+                invalidate_ns = max(time.time_ns(), prev_max + 1)
+                description = f"policy={POLICY} contract={REVIEW_CONTRACT[:12]} h={head_sha[:12]} pending"
+                ownership.take(f"invalidate-{POLICY}-{head_sha[:12]}", {
+                    "repository_id": repo_id, "pr_number": number, "head_sha": head_sha,
+                    "policy_version": POLICY, "review_contract": REVIEW_CONTRACT,
+                    "registered_at_ns": invalidate_ns, "controller_code_head": controller_head,
+                })
+                self.gateway.set_status(head_sha, CONTEXT, "pending", description)
+                confirmed = latest_status(self.gateway, head_sha)
+                if (not confirmed or confirmed.get("state") != "pending"
+                        or confirmed.get("description") != description
+                        or (confirmed.get("creator") or {}).get("login") != self.gateway.bot):
+                    raise EffectPending("旧合同状态置回 pending 后读回未确认，禁止恢复合入")
+                return {"action": "invalidated", "pr": number, "head_sha": head_sha,
+                        "state": "pending", "description": description, "confirmed_id": confirmed.get("id")}
+
     def status(self, number: int) -> list[dict]:
         if number <= 0:
             raise ValueError("PR 号必须是正整数")
@@ -1359,6 +1450,9 @@ def main(argv: list[str] | None = None) -> int:
     migrate.add_argument("--pr", required=True, type=_positive)
     migrate.add_argument("--attempt", type=_positive, default=1)
     migrate.add_argument("--private-key", required=True, type=Path)
+    inv = sub.add_parser("invalidate-legacy", help="合同切换上线时将旧合同遗留的 success 状态置回 pending 并读回确认")
+    inv.add_argument("--pr", required=True, type=_positive)
+    inv.add_argument("--private-key", required=True, type=Path)
     status_cmd = sub.add_parser("status")
     status_cmd.add_argument("--pr", required=True, type=_positive)
     reconcile = sub.add_parser("reconcile")
@@ -1367,13 +1461,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     result: dict | list[dict]
     try:
-        if args.command in ("review-pr", "migrate-stale"):
+        if args.command in ("review-pr", "migrate-stale", "invalidate-legacy"):
             identity = load_identity(IDENTITY_CONFIG, args.private_key)
             with GitHubAppClient(identity, permissions=TOKEN_PERMISSIONS) as client:
                 client.verify()
                 lane = ExternalReview(RepoGateway(client))
                 result = (lane.review_pr(args.pr, args.attempt) if args.command == "review-pr"
-                          else lane.migrate_stale(args.pr, args.attempt))
+                          else lane.migrate_stale(args.pr, args.attempt) if args.command == "migrate-stale"
+                          else lane.invalidate_legacy(args.pr))
         else:
             lane = ExternalReview(None)  # 本地 status、对账不获取或读取任何凭据。
             result = lane.status(args.pr) if args.command == "status" else lane.reconcile(args.run_id, args.note)
