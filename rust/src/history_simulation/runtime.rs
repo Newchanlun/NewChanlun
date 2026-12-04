@@ -2,7 +2,9 @@ use super::{
     model::{Batch, Change, Model},
     store,
 };
-use crate::session_protocol::{canonical_json, reply_envelope, sha256_hex};
+#[cfg(test)]
+use crate::session_protocol::canonical_json;
+use crate::session_protocol::{reply_envelope, sha256_hex};
 use crate::session_transport::{
     read_frame, serve_unix, write_frame_observed, NoObserver, TransportBounds,
 };
@@ -15,8 +17,50 @@ use std::time::{Duration, Instant};
 
 pub const WIRE: &str = "x-exact-simulation/1";
 pub const AUTHORITY_WIRE: &str = "x-exact-authority/1";
+fn canonical_json_into(v: &Value, buf: &mut Vec<u8>) {
+    match v {
+        Value::Object(map) => {
+            buf.push(b'{');
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            for (i, k) in keys.iter().enumerate() {
+                if i > 0 {
+                    buf.push(b',');
+                }
+                serde_json::to_writer(&mut *buf, k).unwrap();
+                buf.push(b':');
+                canonical_json_into(&map[*k], buf);
+            }
+            buf.push(b'}');
+        }
+        Value::Array(arr) => {
+            buf.push(b'[');
+            for (i, item) in arr.iter().enumerate() {
+                if i > 0 {
+                    buf.push(b',');
+                }
+                canonical_json_into(item, buf);
+            }
+            buf.push(b']');
+        }
+        Value::String(s) => serde_json::to_writer(&mut *buf, s).unwrap(),
+        Value::Number(n) => serde_json::to_writer(&mut *buf, n).unwrap(),
+        Value::Bool(b) => buf.extend_from_slice(if *b { b"true" } else { b"false" }),
+        Value::Null => buf.extend_from_slice(b"null"),
+    }
+}
+fn canonical_json_fast(v: &Value) -> String {
+    let mut buf = Vec::with_capacity(256);
+    canonical_json_into(v, &mut buf);
+    String::from_utf8(buf).expect("valid utf8 json")
+}
+fn hash_value(v: &Value) -> String {
+    let mut buf = Vec::with_capacity(256);
+    canonical_json_into(v, &mut buf);
+    sha256_hex(&buf)
+}
 fn hash<T: Serialize>(v: &T) -> String {
-    sha256_hex(canonical_json(&serde_json::to_value(v).expect("integer domain")).as_bytes())
+    hash_value(&serde_json::to_value(v).expect("integer domain"))
 }
 fn error(e: impl std::fmt::Display) -> String {
     format!("InvalidDomain：{e}")
@@ -188,6 +232,12 @@ pub struct ExactCommand {
 }
 impl ExactCommand {
     fn validate(&self, p: &Profile, epoch: i64) -> Result<(), String> {
+        self.validate_inner(p, epoch, None)
+    }
+    fn validate_with_value(&self, p: &Profile, epoch: i64, value: &Value) -> Result<(), String> {
+        self.validate_inner(p, epoch, Some(value))
+    }
+    fn validate_inner(&self, p: &Profile, epoch: i64, value: Option<&Value>) -> Result<(), String> {
         if self.session_id != p.session_id
             || self.session_generation != p.session_generation
             || self.x_id != p.x_id
@@ -212,9 +262,14 @@ impl ExactCommand {
             || family != &self.logical_order_family
             || command.is_empty()
             || family.is_empty()
-            || self.plan_hash != hash(&self.change)
-            || self.certificate_hash != hash(&self.certificate)
         {
+            return Err("IdentityConflict：精确命令身份/计划/条件摘要不符".into());
+        }
+        let (plan_hash, cert_hash) = match value {
+            Some(v) => (hash_value(&v["change"]), hash_value(&v["certificate"])),
+            None => (hash(&self.change), hash(&self.certificate)),
+        };
+        if self.plan_hash != plan_hash || self.certificate_hash != cert_hash {
             return Err("IdentityConflict：精确命令身份/计划/条件摘要不符".into());
         }
         if matches!(&self.change,Change::Submit{order}|Change::Replace{order} if order.projection_manifest.is_empty())
@@ -293,33 +348,7 @@ fn validate_accept_clock(clock: &AcceptClock, release_commit_ns: i64) -> Result<
     }
     Ok(())
 }
-fn audit_accepts(c: &Connection, p: &Profile) -> Result<(), String> {
-    let mut q = c
-        .prepare("SELECT accept_clock,release_evidence,command FROM x_exact_commands")
-        .map_err(error)?;
-    let rows = q
-        .query_map([], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-            ))
-        })
-        .map_err(error)?;
-    for row in rows {
-        let (clock, release, command) = row.map_err(error)?;
-        let clock: AcceptClock = serde_json::from_str(&clock).map_err(error)?;
-        let release: AuthorityReply = serde_json::from_str(&release).map_err(error)?;
-        if canonical_json(&serde_json::to_value(&release.command).map_err(error)?) != command {
-            return Err("IdentityConflict：恢复交付与命令不符".into());
-        }
-        let command: ExactCommand = serde_json::from_str(&command).map_err(error)?;
-        validate_authority_reply(p, &p.e, "QueryReleasedExact", &command, None, &release)?;
-        validate_accept_clock(&clock, release.commit_ns)?;
-    }
-    Ok(())
-}
-fn audit_execution(c: &Connection, p: &Profile) -> Result<(), String> {
+fn audit_commands(c: &Connection, p: &Profile) -> Result<(), String> {
     let pending = store::pending_batch(c)?;
     let mut required = std::collections::BTreeMap::new();
     let mut q = c
@@ -340,7 +369,7 @@ fn audit_execution(c: &Connection, p: &Profile) -> Result<(), String> {
         let b: Batch = serde_json::from_str(raw).map_err(error)?;
         let mut normal = b.clone();
         normal.normalize();
-        if canonical_json(&serde_json::to_value(normal).map_err(error)?) != *raw
+        if canonical_json_fast(&serde_json::to_value(normal).map_err(error)?) != *raw
             || store::replay_batch(c, &b)?.is_some()
         {
             return Err("IdentityConflict：pending内容非法或已提交".into());
@@ -353,7 +382,9 @@ fn audit_execution(c: &Connection, p: &Profile) -> Result<(), String> {
             }
         }
     }
-    let mut q=c.prepare("SELECT id,command,release_receipt,state,attempt_batch,execute_evidence,release_evidence FROM x_exact_commands").map_err(error)?;
+    let mut q = c
+        .prepare("SELECT id,command,release_receipt,state,attempt_batch,accept_clock,release_evidence,execute_evidence FROM x_exact_commands")
+        .map_err(error)?;
     let rows = q
         .query_map([], |r| {
             Ok((
@@ -362,16 +393,34 @@ fn audit_execution(c: &Connection, p: &Profile) -> Result<(), String> {
                 r.get::<_, String>(2)?,
                 r.get::<_, String>(3)?,
                 r.get::<_, Option<String>>(4)?,
-                r.get::<_, Option<String>>(5)?,
+                r.get::<_, String>(5)?,
                 r.get::<_, String>(6)?,
+                r.get::<_, Option<String>>(7)?,
             ))
         })
         .map_err(error)?;
     for row in rows {
-        let (id, raw, release, state, attempt, evidence, released) = row.map_err(error)?;
-        let command: ExactCommand = serde_json::from_str(&raw).map_err(error)?;
-        command.validate(p, command.x_epoch)?;
+        let (id, raw, release, state, attempt, clock, released, evidence) = row.map_err(error)?;
+        let clock: AcceptClock = serde_json::from_str(&clock).map_err(error)?;
         let released: AuthorityReply = serde_json::from_str(&released).map_err(error)?;
+        let command: ExactCommand = serde_json::from_str(&raw).map_err(error)?;
+        let command_val = serde_json::to_value(&command).map_err(error)?;
+        let command_canonical = canonical_json_fast(&command_val);
+        if released.command != command || command_canonical != raw {
+            return Err("IdentityConflict：恢复交付与命令不符".into());
+        }
+        let command_hash = sha256_hex(command_canonical.as_bytes());
+        validate_authority_reply_hashed(
+            p,
+            &p.e,
+            "QueryReleasedExact",
+            &command,
+            &command_hash,
+            None,
+            &released,
+        )?;
+        validate_accept_clock(&clock, released.commit_ns)?;
+        command.validate_with_value(p, command.x_epoch, &command_val)?;
         if id != command.command_id || released.receipt_id != release {
             return Err("IdentityConflict：接纳身份或交付引用不符".into());
         }
@@ -405,7 +454,7 @@ fn audit_execution(c: &Connection, p: &Profile) -> Result<(), String> {
                     evidence.as_deref().ok_or("IdentityConflict：执行缺S原件")?,
                 )
                 .map_err(error)?;
-                validate_execution_record(p, &command, &release, &evidence)?;
+                validate_execution_record_hashed(p, &command, &command_hash, &release, &evidence)?;
             }
         } else if state != "Accepted" || attempt.is_some() || evidence.is_some() {
             return Err("IdentityConflict：游离执行命令".into());
@@ -423,12 +472,24 @@ fn validate_execution_record(
     release: &str,
     evidence: &Value,
 ) -> Result<AuthorityReply, String> {
+    let command_hash = hash(command);
+    validate_execution_record_hashed(p, command, &command_hash, release, evidence)
+}
+
+fn validate_execution_record_hashed(
+    p: &Profile,
+    command: &ExactCommand,
+    command_hash: &str,
+    release: &str,
+    evidence: &Value,
+) -> Result<AuthorityReply, String> {
     let reply: AuthorityReply = serde_json::from_value(evidence["reply"].clone()).map_err(error)?;
-    validate_authority_reply(
+    validate_authority_reply_hashed(
         p,
         &p.s,
         "RequestConditionalExecution",
         command,
+        command_hash,
         Some(release),
         &reply,
     )?;
@@ -474,9 +535,10 @@ fn authority_frame(
     release: Option<&str>,
 ) -> Result<AuthorityFrame, String> {
     let payload = json!({"op":op,"protocol":AUTHORITY_WIRE,"session_id":p.session_id,"session_generation":p.session_generation,"authority_id":a.authority_id,"authority_epoch":a.authority_epoch,"command_id":command.command_id,"command_hash":hash(command),"command":command,"release_receipt_id":release});
-    let payload_hash = sha256_hex(canonical_json(&payload).as_bytes());
+    let payload_hash = hash_value(&payload);
     let envelope = json!({"schema_revision":a.schema_revision,"session_id":p.session_id,"session_generation":p.session_generation,"source_namespace":p.source_namespace,"source_epoch":p.source_epoch,"message_id":format!("x-authority-{payload_hash}"),"producer_id":p.x_id,"producer_epoch":epoch.to_string(),"payload_hash":payload_hash,"causal_refs":[],"payload":payload});
-    let mut bytes = canonical_json(&envelope).into_bytes();
+    let mut bytes = Vec::with_capacity(512);
+    canonical_json_into(&envelope, &mut bytes);
     bytes.push(b'\n');
     if bytes.len() > p.max_frame_bytes {
         return Err("Unsupported：权威请求超过帧界".into());
@@ -548,13 +610,26 @@ fn validate_authority_reply(
     release: Option<&str>,
     r: &AuthorityReply,
 ) -> Result<(), String> {
+    let command_hash = hash(command);
+    validate_authority_reply_hashed(p, a, op, command, &command_hash, release, r)
+}
+
+fn validate_authority_reply_hashed(
+    p: &Profile,
+    a: &Authority,
+    op: &str,
+    command: &ExactCommand,
+    command_hash: &str,
+    release: Option<&str>,
+    r: &AuthorityReply,
+) -> Result<(), String> {
     if r.protocol != AUTHORITY_WIRE
         || r.session_id != p.session_id
         || r.session_generation != p.session_generation
         || r.authority_id != a.authority_id
         || r.authority_epoch != a.authority_epoch
         || r.command_id != command.command_id
-        || r.command_hash != hash(command)
+        || r.command_hash != command_hash
         || r.command != *command
         || r.receipt_id.is_empty()
     {
@@ -621,14 +696,15 @@ fn accept(
         return Err("PendingBatch：未完成批次只允许同内容恢复或只读".into());
     }
     let received_ns = logical_now(c)?;
-    let raw = canonical_json(&serde_json::to_value(&command).map_err(error)?);
+    let command_val = serde_json::to_value(&command).map_err(error)?;
+    let raw = canonical_json_fast(&command_val);
     if let Some((old, _, _, _)) = get(c, &command.command_id)? {
         if raw != old {
             return Err("IdentityConflict：同 command_id 改变内容/epoch".into());
         }
         return query_command(c, p, &command.command_id);
     }
-    command.validate(p, epoch)?;
+    command.validate_with_value(p, epoch, &command_val)?;
     let released = authority(p, &p.e, epoch, "QueryReleasedExact", &command, None)?;
     let clock = AcceptClock {
         received_ns,
@@ -636,7 +712,7 @@ fn accept(
         commit_ns: received_ns,
     };
     validate_accept_clock(&clock, released.commit_ns)?;
-    c.execute("INSERT INTO x_exact_commands(id,command,release_receipt,state,attempt_batch,accept_clock,release_evidence) VALUES(?1,?2,?3,'Accepted',NULL,?4,?5)",params![command.command_id,raw,released.receipt_id,canonical_json(&serde_json::to_value(&clock).map_err(error)?),canonical_json(&serde_json::to_value(&released).map_err(error)?)]).map_err(error)?;
+    c.execute("INSERT INTO x_exact_commands(id,command,release_receipt,state,attempt_batch,accept_clock,release_evidence) VALUES(?1,?2,?3,'Accepted',NULL,?4,?5)",params![command.command_id,raw,released.receipt_id,canonical_json_fast(&serde_json::to_value(&clock).map_err(error)?),canonical_json_fast(&serde_json::to_value(&released).map_err(error)?)]).map_err(error)?;
     query_command(c, p, &command.command_id)
 }
 fn command_id(change: &Change) -> &str {
@@ -647,7 +723,7 @@ fn command_id(change: &Change) -> &str {
 }
 fn execute(c: &mut Connection, p: &Profile, epoch: i64, mut batch: Batch) -> Result<Value, String> {
     batch.normalize();
-    let encoded = canonical_json(&serde_json::to_value(&batch).map_err(error)?);
+    let encoded = canonical_json_fast(&serde_json::to_value(&batch).map_err(error)?);
     if store::pending_batch(c)?.is_some_and(|old| old != encoded) {
         return Err("PendingBatch：未完成批次不得由另一批推进".into());
     }
@@ -669,8 +745,7 @@ fn execute(c: &mut Connection, p: &Profile, epoch: i64, mut batch: Batch) -> Res
             && !((state == "MayHaveCalled"
                 || state == "ExecutionReady"
                 || state == "ExecutionRequested")
-                && attempt.as_deref()
-                    == Some(canonical_json(&serde_json::to_value(&batch).map_err(error)?).as_str()))
+                && attempt.as_deref() == Some(encoded.as_str()))
         {
             return Err("IdentityConflict：该 command 已作用于另一批次".into());
         }
@@ -708,8 +783,10 @@ fn execute(c: &mut Connection, p: &Profile, epoch: i64, mut batch: Batch) -> Res
                     c.execute("UPDATE x_exact_commands SET state='ExecutionRequested',attempt_batch=?2 WHERE id=?1 AND state='Accepted'",params![command.command_id,encoded]).map_err(error)?;
                     // 测试钩：把这次持久写拉长到超过对端期限，复现慢盘。
                     #[cfg(test)]
-                    if std::env::var("ISSUE1381_TEST_SLOW_CLAIM").is_ok() {
-                        std::thread::sleep(Duration::from_millis(p.timeout_ms + 200));
+                    if let Ok(target) = std::env::var("ISSUE1381_TEST_SLOW_CLAIM") {
+                        if target == "1" || target == command.command_id {
+                            std::thread::sleep(Duration::from_millis(p.timeout_ms + 200));
+                        }
                     }
                 }
                 authority_exchange(p, &p.s, op, &command, Some(&release), connection, &frame)?
@@ -740,13 +817,14 @@ fn execute(c: &mut Connection, p: &Profile, epoch: i64, mut batch: Batch) -> Res
             return Err("InvalidDomain：X 调用占有早于 S 持久提交".into());
         }
         let evidence = json!({"reply":executed,"claimed_ns":claimed_ns});
-        c.execute("UPDATE x_exact_commands SET state='ExecutionReady',attempt_batch=?2,execute_evidence=COALESCE(execute_evidence,?3) WHERE id=?1 AND state IN ('ExecutionRequested','ExecutionReady')",params![command.command_id,encoded,canonical_json(&evidence)]).map_err(error)?;
-        executed_records.push((command.command_id, evidence));
+        let evidence_json = canonical_json_fast(&evidence);
+        c.execute("UPDATE x_exact_commands SET state='ExecutionReady',attempt_batch=?2,execute_evidence=COALESCE(execute_evidence,?3) WHERE id=?1 AND state IN ('ExecutionRequested','ExecutionReady')",params![command.command_id,encoded,&evidence_json]).map_err(error)?;
+        executed_records.push((command.command_id, evidence_json));
     }
     let tx = c.transaction().map_err(error)?;
     tx.execute("INSERT INTO x_sim_meta(k,v) VALUES('pending_batch',?1) ON CONFLICT(k) DO UPDATE SET v=excluded.v",[&encoded]).map_err(error)?;
-    for (id, evidence) in &executed_records {
-        let changed=tx.execute("UPDATE x_exact_commands SET state='MayHaveCalled',attempt_batch=?2,execute_evidence=COALESCE(execute_evidence,?3) WHERE id=?1 AND (state='ExecutionReady' OR (state='MayHaveCalled' AND attempt_batch=?2))",params![id,encoded,canonical_json(evidence)]).map_err(error)?;
+    for (id, evidence_json) in &executed_records {
+        let changed=tx.execute("UPDATE x_exact_commands SET state='MayHaveCalled',attempt_batch=?2,execute_evidence=COALESCE(execute_evidence,?3) WHERE id=?1 AND (state='ExecutionReady' OR (state='MayHaveCalled' AND attempt_batch=?2))",params![id,encoded,evidence_json]).map_err(error)?;
         if changed != 1 {
             return Err("IdentityConflict：X 同命令调用占有冲突".into());
         }
@@ -806,7 +884,7 @@ pub fn validate_existing(c: &Connection, p: &Profile, epoch: i64) -> Result<(), 
             })
             .optional()
             .map_err(error)?;
-        let expected = canonical_json(
+        let expected = canonical_json_fast(
             &json!({"model":p.model,"source_namespace":p.source_namespace,"source_epoch":p.source_epoch}),
         );
         if frozen.as_ref().is_some_and(|s| s != &expected) {
@@ -820,15 +898,14 @@ pub fn validate_existing(c: &Connection, p: &Profile, epoch: i64) -> Result<(), 
             )
             .optional()
             .map_err(error)?;
-        let binding = canonical_json(&serde_json::to_value(p).map_err(error)?);
+        let binding = canonical_json_fast(&serde_json::to_value(p).map_err(error)?);
         if prior.as_ref() != Some(&binding) {
             return Err("IdentityConflict：X 权威端点合同已冻结".into());
         }
     }
     let commands:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='x_exact_commands')",[],|r|r.get(0)).map_err(error)?;
     if commands {
-        audit_accepts(c, p)?;
-        audit_execution(c, p)?;
+        audit_commands(c, p)?;
     } else if exists {
         return Err("IdentityConflict：模拟历史缺命令权威表".into());
     }
@@ -857,7 +934,9 @@ pub fn initialize_in_transaction(
     c.execute_batch("CREATE TABLE x_exact_commands(id TEXT PRIMARY KEY,command TEXT NOT NULL,release_receipt TEXT NOT NULL,state TEXT NOT NULL,attempt_batch TEXT,accept_clock TEXT NOT NULL,release_evidence TEXT NOT NULL,execute_evidence TEXT) STRICT;").map_err(error)?;
     c.execute(
         "INSERT INTO x_sim_meta VALUES('authority_profile',?1)",
-        [canonical_json(&serde_json::to_value(p).map_err(error)?)],
+        [canonical_json_fast(
+            &serde_json::to_value(p).map_err(error)?,
+        )],
     )
     .map_err(error)?;
     Ok(())
