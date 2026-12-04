@@ -2137,12 +2137,24 @@ export function flowSectionsIn(text: string): string[] {
   return [CITATION_SECTION, ARCH_SECTION].filter((h) => new RegExp(`^#{1,6}\\s*(?:\\d+[.、]\\s*)?${h}\\s*$`, "m").test(text));
 }
 
+function readGitBlob(cwd: string, rev: string, target: string, git: Deps["git"], expectPresent: boolean): string | null {
+  if (expectPresent) {
+    try {
+      return git(cwd, ["show", `${rev}:${target}`]);
+    } catch (e) {
+      if (!git(cwd, ["ls-tree", "-z", rev, "--", target])) return null;
+      throw e;
+    }
+  }
+  const entry = git(cwd, ["ls-tree", "-z", rev, "--", target]);
+  return entry ? git(cwd, ["show", `${rev}:${target}`]) : null;
+}
+
 export function prepareCanonicalPlan(draft: string, target: string, d: Pick<Deps, "srcDir" | "git">): CanonicalPlan {
   const edit = parseCanonicalEdit(draft, target);
   const sourceCommit = d.git(d.srcDir, ["rev-parse", "HEAD"]).trim();
   const before = readCanonicalTarget(d.srcDir, target);
-  const entry = d.git(d.srcDir, ["ls-tree", "-z", sourceCommit, "--", target]);
-  const original = entry ? d.git(d.srcDir, ["show", `${sourceCommit}:${target}`]) : null;
+  const original = readGitBlob(d.srcDir, sourceCommit, target, d.git, before !== null);
   if (before !== original) throw new Error("起草检出与固定 Git 原件不一致");
   const after = applyCanonicalEdit(edit, before);
   const leaked = flowSectionsIn(after);
@@ -2159,8 +2171,9 @@ async function landT(t: TicketContext, draft: string, target: string, dir: strin
     const plan = s.canonicalPlan!;
     validateCanonicalPlan(plan, parseCanonicalEdit(draft, target));
     const wt = join(dir, "land-wt");
+    let verifiedBeforeSha = "";
     if (!s.committedSha) {
-      fetchMain(d.repoRoot, d.git);
+      const mainSha = fetchMain(d.repoRoot, d.git);
       if (s.commitBase) {
         const head = d.git(d.repoRoot, ["rev-parse", `refs/heads/${branch}`]).trim();
         if (head !== s.commitBase) {
@@ -2173,7 +2186,8 @@ async function landT(t: TicketContext, draft: string, target: string, dir: strin
         if (existsSync(wt)) d.git(d.repoRoot, ["worktree", "remove", "--force", wt]);
         d.git(d.repoRoot, ["worktree", "add", "-B", branch, wt, MAIN_REF]);
         if (readCanonicalTarget(wt, target) !== plan.before) throw new Error("正本目标原件已漂移，必须重新起草和独审");
-        s.commitBase = d.git(wt, ["rev-parse", "HEAD"]).trim();
+        s.commitBase = mainSha;
+        verifiedBeforeSha = mainSha;
         persist();
         writeCanonicalPlan(wt, plan);
         const changed = d.git(wt, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]).split("\0").filter(Boolean).map(line => line.slice(3));
@@ -2190,10 +2204,11 @@ async function landT(t: TicketContext, draft: string, target: string, dir: strin
     verifyDecisionCommit(t, s, sha, plan, d);
     const remote = d.git(d.repoRoot, ["ls-remote", FETCH_URL, `refs/heads/${branch}`]).trim().split(/\s+/)[0];
     if (remote !== sha) {
-      fetchMain(d.repoRoot, d.git);
-      const entry = d.git(d.repoRoot, ["ls-tree", "-z", MAIN_REF, "--", target]);
-      const before = entry ? d.git(d.repoRoot, ["show", `${MAIN_REF}:${target}`]) : null;
-      if (before !== plan.before) throw new Error("正本目标原件已漂移，必须重新起草和独审");
+      const latestMain = fetchMain(d.repoRoot, d.git);
+      if (latestMain !== verifiedBeforeSha) {
+        const before = readGitBlob(d.repoRoot, MAIN_REF, target, d.git, plan.before !== null);
+        if (before !== plan.before) throw new Error("正本目标原件已漂移，必须重新起草和独审");
+      }
       d.git(d.repoRoot, ["push", FETCH_URL, `${sha}:refs/heads/${branch}`]);
     }
     s.landedSha = sha;
@@ -2206,10 +2221,12 @@ async function landT(t: TicketContext, draft: string, target: string, dir: strin
 
 function verifyDecisionCommit(t: TicketContext, s: Summary, sha: string, plan: CanonicalPlan, d: Deps): void {
   if (!/^[a-f0-9]{40,64}$/.test(sha) || !s.commitBase) throw new Error("待推送提交身份缺失");
-  const parent = d.git(d.repoRoot, ["rev-parse", `${sha}^`]).trim();
-  const paths = d.git(d.repoRoot, ["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha]).split("\0").filter(Boolean);
+  const meta = d.git(d.repoRoot, ["diff-tree", "--format=%P%x00%B", "--name-only", "-r", "-z", sha]);
+  const parts = meta.split("\0");
+  const parent = (parts[0] ?? "").trim();
+  const message = parts[1] ?? "";
+  const paths = parts.slice(2).map((p, i) => (i === 0 ? p.replace(/^\n/, "") : p)).filter(Boolean);
   const body = d.git(d.repoRoot, ["show", `${sha}:${plan.edit.path}`]);
-  const message = d.git(d.repoRoot, ["show", "-s", "--format=%B", sha]);
   if (parent !== s.commitBase || paths.length !== 1 || paths[0] !== plan.edit.path || body !== plan.after || message.trimEnd() !== decisionCommitMessage(t, s).trimEnd()) throw new Error("待恢复 decision 分支与获审提交不一致");
 }
 
