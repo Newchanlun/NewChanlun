@@ -29,16 +29,17 @@ import tomllib
 # 与 pilot1742.external_review.SPACE_RESERVE 相同；预检不导入控制器，避免改变其加载面。
 SPACE_RESERVE = 256 * 1024 * 1024
 # 与 pilot1742.external_review.MODELS 相同（测试核对）。
-MODELS = ("kimi-k3.1-pro", "claude-opus-5-5")
+MODELS = ("gemini-4-neon-xhigh",)
 CLIPROXY_LOG_DIR = Path.home() / "Library/Application Support/CLIProxyLocal/auth/logs"
-# 每个模型可接受的上游路线。Sol 走 Codex OAuth（chatgpt.com）；Kimi 走国内 kimi（api.kimi.com）或国际 kimi-ai
-# （api.kimi.ai），CLIProxy 在两者间按同型号候选池切换（CLIProxyLocal ROUTING-KIMI-1696.md）；Opus 走 Claude OAuth。
-ROUTES = {"gpt-6.1-sol": {("codex", "chatgpt.com")},
+# 每个模型可接受的上游路线。Sol/Astra 走 Codex OAuth（chatgpt.com）；Neon 走 Antigravity；历史模型保留供兼容单测。
+ROUTES = {"gpt-6.2-sol": {("codex", "chatgpt.com")},
+          "gpt-6.2-astra": {("codex", "chatgpt.com")},
+          "gemini-4-neon-xhigh": {("antigravity", "daily-cloudcode-pa.googleapis.com")},
+          "gpt-6.1-sol": {("codex", "chatgpt.com")},
           "kimi-k3.1-pro": {("kimi", "api.kimi.com"), ("kimi-ai", "api.kimi.ai")},
           "claude-opus-5-5": {("claude", "api.anthropic.com")}}
 # 报告里只回显这些已知路由，其余记作 "other"：日志字段来自上游，不能原样进报告
-KNOWN_ROUTES = {*(route for routes in ROUTES.values() for route in routes),
-                ("antigravity", "daily-cloudcode-pa.googleapis.com")}
+KNOWN_ROUTES = {*(route for routes in ROUTES.values() for route in routes)}
 PROVIDER = "cliproxy-local"
 SCRUBBED_ENV = "CLIPROXY_LOCAL_KEY"
 SHA_RE = re.compile(r"[0-9a-f]{40}")
