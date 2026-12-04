@@ -2049,10 +2049,6 @@ def shape_entry(path, mode, seen, red):
     if too_long:
         red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %
             (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))
-    if bad_mode:
-        return
-    kind = TREE if mode == TREE_MODE else BLOB
-    if too_long:
         return
     if not all(SEGMENT.fullmatch(s) for s in parts):
         red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")
@@ -2060,6 +2056,9 @@ def shape_entry(path, mode, seen, red):
     twin = seen.setdefault(rel.lower(), rel)
     if twin != rel:
         red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())
+    if bad_mode:
+        return
+    kind = TREE if mode == TREE_MODE else BLOB
     if len(parts) == 1:
         if TOP.get(rel) != kind:
             red("TOP_LEVEL", path, "formal_math 顶层不许此名字或此类型")

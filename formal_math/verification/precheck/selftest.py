@@ -397,6 +397,10 @@ CASES = [
     ("R1-B4 sources 下 lakefile.lean", {F + b"sources/lakefile.lean": X}, "decl/x", False, 1, {"LAKE_FILE"}),
     ("R55 sources 下可执行 lakefile.toml 同时报 MODE 与 LAKE_FILE",
      {F + b"sources/lakefile.toml": EXEC}, "decl/x", False, 1, {"MODE", "LAKE_FILE"}),
+    ("R89 可执行文件含空格路径同时报 MODE 与 PATH_GRAMMAR",
+     {F + b"Chan/Thm/A B.lean": (b"100755", MOD)}, "proof/x", False, 1, {"MODE", "PATH_GRAMMAR"}),
+    ("R89 可执行文件与既有文件仅差大小写同时报 MODE 与 PATH_GRAMMAR",
+     {F + b"Chan/Thm/b.lean": (b"100755", MOD)}, "proof/x", False, 1, {"MODE", "PATH_GRAMMAR"}),
     ("R1-B4 blueprint 深层 lakefile.lean", {F + b"blueprint/sub/lakefile.lean": X}, "decl/x", False, 1,
      {"LAKE_FILE"}),
     ("R1-B4 门禁目录内 lakefile.lean", {F + b"verification/lakefile.lean": X}, "infra/x", True, 1, {"LAKE_FILE"}),
@@ -3208,6 +3212,7 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
     if require_armed and f"{tok}:ARMED" not in lines:
         raise _ProbeFault(f"{label} exited (rc={rc}) before trigger armed lines={lines!r} stderr={err_bytes[:256]!r}")
     main_rcs = [ln[len(tok) + 9:] for ln in lines if ln.startswith(f"{tok}:MAIN_RC:")]
+    direct_rcs = set(require_direct_exit_rcs)
     if rc < 0:
         if allow_atexit_cancel_tb:
             if main_rcs != ["0"]:
@@ -3216,15 +3221,18 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
             raise _ProbeFault(f"{label} emitted contradictory MAIN_RC={main_rcs!r} on signal {rc} lines={lines!r}")
         if p_fault_lines > 0:
             raise _ProbeFault(f"{label} emitted contradictory PRECHECK FAULT (count={p_fault_lines}, code={p_fault_code}) on signal {rc} proto={err_proto!r}")
-        if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=True, allow_red=True):
-            raise _ProbeFault(f"{label} emitted malformed or misplaced stdout record on signal {rc} stdout={out_bytes[:256]!r}")
+        if out_bytes is not None:
+            if allow_atexit_cancel_tb:
+                if not _InnerStdoutProtocolValid(out_bytes, allow_green=True, allow_red=False, require_nonempty=True):
+                    raise _ProbeFault(f"{label} atexit signal exit missing valid GREEN stdout stdout={out_bytes[:256]!r}")
+            elif not _InnerStdoutProtocolValid(out_bytes, allow_green=True, allow_red=True):
+                raise _ProbeFault(f"{label} emitted malformed or misplaced stdout record on signal {rc} stdout={out_bytes[:256]!r}")
     else:
-        direct_rcs = set(require_direct_exit_rcs)
         if rc in direct_rcs:
             if f"{tok}:ENTER" not in lines:
                 raise _ProbeFault(f"{label} exited (rc={rc}) before entering main lines={lines!r} stderr={err_bytes[:256]!r}")
-            if main_rcs:
-                raise AssertionError(f"{label} returned normally from main() with MAIN_RC={main_rcs!r} instead of direct exit lines={lines!r}")
+            if main_rcs and main_rcs != [str(rc)]:
+                raise _ProbeFault(f"{label} exited with mismatched MAIN_RC={main_rcs!r} for rc={rc} lines={lines!r} stderr={err_bytes[:256]!r}")
         elif main_rcs != [str(rc)]:
             raise _ProbeFault(f"{label} exited without unique matching main() marker rc={rc} main_rcs={main_rcs!r} lines={lines!r} stderr={err_bytes[:256]!r}")
         if rc == 2:
@@ -3237,6 +3245,8 @@ def _verify_runner_res(rc, label, res_path, tok, expected_sig=None, expected_rc=
                 raise _ProbeFault(f"{label} emitted unexpected PRECHECK FAULT on rc={rc} proto={err_proto!r}")
             if out_bytes is not None and not _InnerStdoutProtocolValid(out_bytes, allow_green=(rc == 0), allow_red=(rc == 1), require_nonempty=True):
                 raise _ProbeFault(f"{label} invalid rc={rc} stdout protocol stdout={out_bytes[:256]!r}")
+        if rc in direct_rcs and main_rcs:
+            raise AssertionError(f"{label} returned normally from main() with MAIN_RC={main_rcs!r} instead of direct exit lines={lines!r}")
     if expected_sig is not None:
         if rc == -expected_sig:
             return
@@ -4197,6 +4207,17 @@ def _probe_fn_00e_probe_supervisor():
         orig_wp = os.waitpid
         def _race_kill_reap(cpid, wait_sec=2.0):
             in_kill_reap[0] = True
+            if hasattr(os, "waitid") and hasattr(os, "P_PID") and hasattr(os, "WEXITED") and hasattr(os, "WNOWAIT"):
+                w_end = time.monotonic() + 2.0
+                while time.monotonic() < w_end:
+                    try:
+                        if os.waitid(os.P_PID, cpid, os.WEXITED | os.WNOWAIT | os.WNOHANG) is not None:
+                            break
+                    except InterruptedError:
+                        continue
+                    except OSError:
+                        break
+                    time.sleep(0.005)
             return orig_kr(cpid, wait_sec=wait_sec)
         def _delay_once_waitpid(cpid, flags):
             if flags == os.WNOHANG and not in_kill_reap[0]:
@@ -4564,15 +4585,35 @@ def _probe_fn_00e_probe_supervisor():
                 raise AssertionError("_verify_runner_res accepted wrong fault code OUTPUT when GIT expected")
             except AssertionError as _ae_wc:
                 assert "expected PRECHECK FAULT GIT" in str(_ae_wc), f"unexpected AssertionError on wrong fault code: {_ae_wc}"
-            # require_direct_exit_rcs=(2,) must reject ANY MAIN_RC:* (including MAIN_RC:0 or MAIN_RC:2), normal exit must require unique matching MAIN_RC, and signal exit must reject MAIN_RC.
-            for _bad_mrc in ("MAIN_RC:2", "MAIN_RC:0"):
-                with open(rp_tb, "w", encoding="utf-8") as _f_tb:
-                    _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:{_bad_mrc}\\n")
+            # require_direct_exit_rcs=(2,) must check protocol & marker consistency BEFORE raising AssertionError:
+            # - MAIN_RC:2 + valid protocol -> AssertionError;
+            # - MAIN_RC:2 + malformed stdout or MAIN_RC:0 with rc=2 -> _ProbeFault;
+            # - atexit signal exit with empty or RED-only stdout -> _ProbeFault.
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:2\\n")
+            try:
+                _verify_runner_res(2, "t_verify_direct_exit_rejects_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
+                raise AssertionError("_verify_runner_res accepted MAIN_RC:2 when direct exit was required")
+            except AssertionError as _ae_de:
+                assert "instead of direct exit" in str(_ae_de), f"unexpected AssertionError on direct exit check: {_ae_de}"
+            try:
+                _verify_runner_res(2, "t_verify_direct_exit_bad_stdout_fault", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"GARBAGE\\n")
+                raise AssertionError("_verify_runner_res failed to raise _ProbeFault on MAIN_RC:2 with malformed stdout")
+            except _ProbeFault:
+                pass
+            with open(rp_tb, "w", encoding="utf-8") as _f_tb:
+                _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:ARMED\\n{tk_tb}:MAIN_RC:0\\n")
+            try:
+                _verify_runner_res(2, "t_verify_direct_exit_mismatched_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
+                raise AssertionError("_verify_runner_res failed to raise _ProbeFault on rc=2 with MAIN_RC:0")
+            except _ProbeFault:
+                pass
+            for _atexit_bad_out in (b"", b"PRECHECK RED PATH_SCOPE x bad\\n"):
                 try:
-                    _verify_runner_res(2, "t_verify_direct_exit_rejects_main_rc", rp_tb, tk_tb, expected_rc=2, require_enter=True, require_armed=True, require_direct_exit_rcs=(2,), allow_empty_fault=True, err_bytes=b"", out_bytes=b"")
-                    raise AssertionError(f"_verify_runner_res accepted {_bad_mrc} when direct exit was required")
-                except AssertionError as _ae_de:
-                    assert "instead of direct exit" in str(_ae_de), f"unexpected AssertionError on direct exit check: {_ae_de}"
+                    _verify_runner_res(-signal.SIGTERM, "t_verify_atexit_missing_green", rp_tb, tk_tb, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=b"", out_bytes=_atexit_bad_out, allow_atexit_cancel_tb=True)
+                    raise AssertionError(f"_verify_runner_res accepted atexit signal exit with non-GREEN stdout: {_atexit_bad_out!r}")
+                except _ProbeFault:
+                    pass
             with open(rp_tb, "w", encoding="utf-8") as _f_tb:
                 _f_tb.write(f"{tk_tb}:ENTER\\n{tk_tb}:MAIN_RC:0\\n{tk_tb}:MAIN_RC:2\\n")
             try:
@@ -4779,11 +4820,14 @@ def _probe_fn_00e_probe_supervisor():
                 st_mod_sc["subprocess"].Popen = orig_popen_sc
                 _unlink_quiet(sc_rdy)
             assert got_sc_to[0] == 125 and not getattr(got_sc_to, "timed_out", False) and b"SELFTEST_FAULT: stdout exceeded bounded capture cap" in got_sc_to[2], f"cleanup-phase outer stdout truncation masked as TIMEOUT: rc={got_sc_to[0]} to={getattr(got_sc_to, 'timed_out', None)} err={got_sc_to[2][:256]!r}"
-            # Inner _communicate_inner() with buffered stdout crossing max_out on cleanup drain must raise _ProbeFault, never _ProbeTimeout.
+            # Inner _communicate_inner() with valid protocol stdout reaching exact cap then crossing max_out on cleanup drain must raise _ProbeFault specifically via out_trunc=True (with out_bad=False), never _ProbeTimeout.
+            _valid_red_64 = b"PRECHECK RED PATH_SCOPE x " + (b"a" * 37) + bytes([10])
+            assert len(_valid_red_64) == 64
+            _valid_red_1024 = _valid_red_64 * 16
             orig_cbi_sc = globals()["_communicate_bounded_inner"]
             def _sim_inner_cleanup_out_trunc(proc, to, **kw):
-                raise _BoundedInnerTimeout(b"A" * 1024, b"", [b"", False], out_truncated=False, io_fault=False, err_proto=_InnerStderrProtocolScanner(), out_kept=1024, max_out=1024)
-            p_io_tr = subprocess.Popen([sys.executable, "-I", "-c", "import sys, time\\nsys.stdout.buffer.write(b'B' * 64); sys.stdout.buffer.flush(); time.sleep(10)\\n"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                raise _BoundedInnerTimeout(_valid_red_1024, b"", [b"", False], out_truncated=False, io_fault=False, err_proto=_InnerStderrProtocolScanner(), out_kept=1024, max_out=1024)
+            p_io_tr = subprocess.Popen([sys.executable, "-I", "-c", f"import sys, time\\nsys.stdout.buffer.write({_valid_red_64!r}); sys.stdout.buffer.flush(); time.sleep(10)\\n"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             globals()["_communicate_bounded_inner"] = _sim_inner_cleanup_out_trunc
             try:
                 rd_tr, _, _ = _pselect.select([p_io_tr.stdout.fileno()], [], [], 3.0)
@@ -4791,8 +4835,8 @@ def _probe_fn_00e_probe_supervisor():
                 try:
                     _communicate_inner(p_io_tr, 0.1, "t_inner_cleanup_out_trunc", "unexpected inner timeout on cleanup stdout cap")
                     raise AssertionError("_communicate_inner returned instead of raising _ProbeFault on cleanup stdout truncation")
-                except _ProbeFault:
-                    pass
+                except _ProbeFault as _pf_tr:
+                    assert "out_trunc=True" in str(_pf_tr) and "out_bad=False" in str(_pf_tr), f"cleanup stdout truncation did not trigger out_trunc=True cleanly: {_pf_tr}"
             finally:
                 globals()["_communicate_bounded_inner"] = orig_cbi_sc
                 if p_io_tr.poll() is None:
@@ -5383,45 +5427,76 @@ def _probe_fn_00e_probe_supervisor():
             _run_forked_probe("t_forked_pipe_truncated_fault", lambda: None, limit=2.0, log_path=sub_log)
         finally:
             globals()["_write_all_fd"] = orig_waf_tr
-        def _write_over_cap_then_hang():
-            w_sup = sys._getframe(1).f_locals["w_fd"]
+        def _run_sync_timeout_probe(name, write_fn, limit=0.15):
+            rdy_f = os.path.join(td, f"sync-{name}-{os.getpid()}.ok")
+            _unlink_quiet(rdy_f)
+            orig_kr_s = globals()["_kill_and_reap_child"]
+            def _wait_rdy_then_kr(cpid, wait_sec=2.0):
+                w_end = time.monotonic() + 2.0
+                while time.monotonic() < w_end and not os.path.exists(rdy_f):
+                    time.sleep(0.005)
+                return orig_kr_s(cpid, wait_sec=wait_sec)
+            def _wrapped_probe():
+                w_sup = sys._getframe(1).f_locals["w_fd"]
+                write_fn(w_sup, rdy_f)
+                time.sleep(10)
+            globals()["_kill_and_reap_child"] = _wait_rdy_then_kr
+            try:
+                _run_forked_probe(name, _wrapped_probe, limit=limit, log_path=sub_log)
+            finally:
+                globals()["_kill_and_reap_child"] = orig_kr_s
+                _unlink_quiet(rdy_f)
+        def _w_over_cap(w_sup, rdy_f):
+            try:
+                fcntl.fcntl(w_sup, 1031, 131072)
+            except OSError:
+                pass
             orig_waf_tr(w_sup, b"X" * 70000)
-            time.sleep(10)
-        _run_forked_probe("t_forked_pipe_truncated_timeout", _write_over_cap_then_hang, limit=0.2, log_path=sub_log)
+            open(rdy_f, "w", encoding="ascii").write("R")
+        _run_sync_timeout_probe("t_forked_pipe_truncated_timeout", _w_over_cap, limit=0.2)
         # Child probe writing a complete invalid/corrupt status record to result pipe before stalling past limit must emit FAULT, never TIMEOUT.
-        def _write_invalid_status_then_hang():
-            w_sup = sys._getframe(1).f_locals["w_fd"]
+        def _w_invalid_status(w_sup, rdy_f):
             orig_waf_tr(w_sup, b'["WEIRD", "corrupt"]\\n')
-            time.sleep(10)
-        _run_forked_probe("t_probe_invalid_record_before_timeout", _write_invalid_status_then_hang, limit=0.15, log_path=sub_log)
-        def _write_corrupt_json_then_hang():
-            w_sup = sys._getframe(1).f_locals["w_fd"]
+            open(rdy_f, "w", encoding="ascii").write("R")
+        _run_sync_timeout_probe("t_probe_invalid_record_before_timeout", _w_invalid_status)
+        def _w_corrupt_json(w_sup, rdy_f):
             orig_waf_tr(w_sup, b"NOT_JSON\\n")
-            time.sleep(10)
-        _run_forked_probe("t_probe_corrupt_json_before_timeout", _write_corrupt_json_then_hang, limit=0.15, log_path=sub_log)
+            open(rdy_f, "w", encoding="ascii").write("R")
+        _run_sync_timeout_probe("t_probe_corrupt_json_before_timeout", _w_corrupt_json)
         # Child probe writing invalid UTF-8 to result pipe (exiting cleanly or stalling past limit) must emit FAULT, never PASS/TIMEOUT with silent U+FFFD replacement.
         def _write_bad_utf8_then_exit():
             w_sup = sys._getframe(1).f_locals["w_fd"]
             orig_waf_tr(w_sup, b'["PASS", "' + bytes([0xFF, 0xFE]) + b'"]\\n')
             os._exit(0)
         _run_forked_probe("t_forked_pipe_bad_utf8_fault", _write_bad_utf8_then_exit, limit=2.0, log_path=sub_log)
-        def _write_bad_utf8_then_hang():
-            w_sup = sys._getframe(1).f_locals["w_fd"]
+        def _w_bad_utf8(w_sup, rdy_f):
             orig_waf_tr(w_sup, bytes([0xFF, 0xFE]) + b"\\n")
-            time.sleep(10)
-        _run_forked_probe("t_probe_bad_utf8_before_timeout", _write_bad_utf8_then_hang, limit=0.15, log_path=sub_log)
+            open(rdy_f, "w", encoding="ascii").write("R")
+        _run_sync_timeout_probe("t_probe_bad_utf8_before_timeout", _w_bad_utf8)
         # Child probe that already wrote a complete JSON ["FAULT", ...] record to its result pipe before stalling past limit must emit FAULT, never TIMEOUT.
         orig_waf_ft = globals()["_write_all_fd"]
+        rdy_ft = os.path.join(td, f"sync-ft-{os.getpid()}.ok")
+        _unlink_quiet(rdy_ft)
+        orig_kr_ft = globals()["_kill_and_reap_child"]
+        def _wait_ft_then_kr(cpid, wait_sec=2.0):
+            w_end = time.monotonic() + 2.0
+            while time.monotonic() < w_end and not os.path.exists(rdy_ft):
+                time.sleep(0.005)
+            return orig_kr_ft(cpid, wait_sec=wait_sec)
         def _stall_after_fault_write(fd, data):
             orig_waf_ft(fd, data)
+            open(rdy_ft, "w", encoding="ascii").write("R")
             time.sleep(10)
         def _fault_then_stall_probe():
             raise RuntimeError("injected pre-timeout probe fault")
         globals()["_write_all_fd"] = _stall_after_fault_write
+        globals()["_kill_and_reap_child"] = _wait_ft_then_kr
         try:
             _run_forked_probe("t_probe_fault_before_timeout", _fault_then_stall_probe, limit=0.15, log_path=sub_log)
         finally:
             globals()["_write_all_fd"] = orig_waf_ft
+            globals()["_kill_and_reap_child"] = orig_kr_ft
+            _unlink_quiet(rdy_ft)
         def _raw_timeout_expired_probe():
             raise subprocess.TimeoutExpired(["git"], 1.0)
         _run_forked_probe("t_raw_timeout_expired_fault", _raw_timeout_expired_probe, limit=3.0, log_path=sub_log)
@@ -6817,7 +6892,7 @@ with tempfile.TemporaryDirectory(prefix="precheck-pg-") as pg_dir:
                         try:
                             out_k4, err_k4 = _communicate_inner(p_k4, 3.0, "07_r115_atexit_sigdfl", "R115 atexit subprocess hung")
                             _verify_runner_res(p_k4.returncode, "07_r115_atexit_sigdfl", res_k4, tok_k4, expected_sig=signal.SIGTERM, require_enter=True, err_bytes=err_k4, out_bytes=out_k4, allow_atexit_cancel_tb=True)
-                            assert b"NOT_SIG_DFL" not in err_k4 and b"atexit" not in err_k4 and b"PRECHECK FAULT" not in err_k4, f"atexit SIGTERM handler handoff failed (R115): err={err_k4!r}"
+                            assert out_k4 == want_green_105 and err_k4 == b"", f"atexit SIGTERM unexpected output (R115): out={out_k4!r} err={err_k4!r}"
                         finally:
                             _stop_inner(p_k4)
                             _unlink_quiet(res_k4)
@@ -10025,8 +10100,8 @@ MUTANTS = [
      ('R19 祖先头：扩展头续行仅为换页符',),
      ()),
     ('R55 模式违规时跳过 LAKE_FILE 检查',
-     '    if parts[-1].lower() in LAKE_NAMES and (mode != FILE_MODE or path not in LAKE_ALLOWED):\n        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")\n    too_long = len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)\n    if too_long:\n        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n    if bad_mode:\n        return\n',
-     '    too_long = len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)\n    if too_long:\n        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n    if bad_mode:\n        return\n    if parts[-1].lower() in LAKE_NAMES and (mode != FILE_MODE or path not in LAKE_ALLOWED):\n        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")\n',
+     '    if parts[-1].lower() in LAKE_NAMES and (mode != FILE_MODE or path not in LAKE_ALLOWED):\n        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")\n    too_long = len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)\n    if too_long:\n        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n        return\n    if not all(SEGMENT.fullmatch(s) for s in parts):\n        red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")\n        return\n    twin = seen.setdefault(rel.lower(), rel)\n    if twin != rel:\n        red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())\n    if bad_mode:\n        return\n',
+     '    too_long = len(path) > MAX_REL_PATH_BYTES or any(len(seg) > MAX_SEGMENT_BYTES for seg in parts)\n    if too_long:\n        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n        return\n    if not all(SEGMENT.fullmatch(s) for s in parts):\n        red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")\n        return\n    twin = seen.setdefault(rel.lower(), rel)\n    if twin != rel:\n        red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())\n    if bad_mode:\n        return\n    if parts[-1].lower() in LAKE_NAMES and (mode != FILE_MODE or path not in LAKE_ALLOWED):\n        red("LAKE_FILE", path, "formal_math 下此位置不许出现 Lake 配置名")\n',
      ('R55 sources 下可执行 lakefile.toml 同时报 MODE 与 LAKE_FILE',),
      ()),
     ('R54 扩展头名过窄拒绝 HG:extra',
@@ -10191,9 +10266,14 @@ MUTANTS = [
      ('R49 base 的 parent 头畸形且 head 为正常子提交时报 GIT',),
      ()),
     ('R49 模式违规时跳过超长路径检查',
-     '    if too_long:\n        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n    if bad_mode:\n        return\n',
-     '    if bad_mode:\n        return\n    if too_long:\n        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n',
+     '    if too_long:\n        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n        return\n    if not all(SEGMENT.fullmatch(s) for s in parts):\n        red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")\n        return\n    twin = seen.setdefault(rel.lower(), rel)\n    if twin != rel:\n        red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())\n    if bad_mode:\n        return\n',
+     '    if bad_mode:\n        return\n    if too_long:\n        red("PATH_GRAMMAR", path, "路径超过 %d 字节或路径段超过 %d 字节" %\n            (MAX_REL_PATH_BYTES, MAX_SEGMENT_BYTES))\n        return\n    if not all(SEGMENT.fullmatch(s) for s in parts):\n        red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")\n        return\n    twin = seen.setdefault(rel.lower(), rel)\n    if twin != rel:\n        red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())\n',
      ('R49 非规范模式超长目录剪枝时同时报告 MODE 与 PATH_GRAMMAR',),
+     ()),
+    ('R89 模式违规时跳过路径文法与大小写冲突检查',
+     '    if not all(SEGMENT.fullmatch(s) for s in parts):\n        red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")\n        return\n    twin = seen.setdefault(rel.lower(), rel)\n    if twin != rel:\n        red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())\n    if bad_mode:\n        return\n',
+     '    if bad_mode:\n        return\n    if not all(SEGMENT.fullmatch(s) for s in parts):\n        red("PATH_GRAMMAR", path, "路径段不合 ASCII 白名单文法")\n        return\n    twin = seen.setdefault(rel.lower(), rel)\n    if twin != rel:\n        red("PATH_GRAMMAR", path, "与 %s 只差大小写" % twin.decode())\n',
+     ('R89 可执行文件含空格路径同时报 MODE 与 PATH_GRAMMAR', 'R89 可执行文件与既有文件仅差大小写同时报 MODE 与 PATH_GRAMMAR'),
      ()),
     ('R8 Git 不经 prlimit',
      '    argv = [PRLIMIT, b"--as=%d:%d" % (eff_soft, eff_hard), b"--", *argv]\n    return argv, True',
