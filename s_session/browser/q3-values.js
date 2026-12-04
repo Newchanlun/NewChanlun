@@ -38,16 +38,16 @@
     return encoder.encode(s);
   }
   function cmp(a, b) {
-    const x = utf8(a),
-      y = utf8(b);
-    for (let i = 0; i < Math.min(x.length, y.length); i++)
-      if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
-    return Math.sign(x.length - y.length);
+    wellFormed(a); wellFormed(b); let ai = 0, bi = 0; const al = a.length, bl = b.length;
+    while (ai < al && bi < bl) {
+      let ca = a.charCodeAt(ai), cb = b.charCodeAt(bi);
+      if (ca >= 0xd800 && ca <= 0xdbff) { ca = ((ca - 0xd800) << 10) + (a.charCodeAt(ai + 1) - 0xdc00) + 0x10000; ai += 2; } else ai++;
+      if (cb >= 0xd800 && cb <= 0xdbff) { cb = ((cb - 0xd800) << 10) + (b.charCodeAt(bi + 1) - 0xdc00) + 0x10000; bi += 2; } else bi++;
+      if (ca !== cb) return ca < cb ? -1 : 1;
+    }
+    return ai < al ? 1 : bi < bl ? -1 : 0;
   }
-  function quote(s) {
-    utf8(s);
-    return JSON.stringify(s);
-  }
+  function quote(s) { wellFormed(s); return JSON.stringify(s); }
   class Value {
     constructor(plain, reader = null, ref = null, path = []) {
       this.plain = plain;
@@ -114,7 +114,7 @@
       }
       let previous = null;
       for (const key of Object.keys(this.plain).sort(cmp)) {
-        utf8(key);
+        wellFormed(key);
         need(
           previous === null || cmp(previous, key) < 0,
           "对象键重复/顺序错误",
@@ -136,7 +136,7 @@
       }
     }
     async field(key) {
-      utf8(key);
+      wellFormed(key);
       if (!this.reader) {
         // #1394 整合（根裁定 A）：普通值按自有属性直接取字段。旧路径每取一个字段都经 entries() 把全部键
         // 按 UTF-8 重排、每次比较都编码（剖析：TextEncoder.encode 53%、cmp 12%）。JS 对象键不会重复，
@@ -181,7 +181,7 @@
   }
   async function S(v) {
     const s = await of(v).scalar();
-    utf8(s);
+    wellFormed(s);
     return s;
   }
   async function T(v) {
@@ -220,35 +220,35 @@
     for await (const item of of(v).items()) a.push(await item.scalar());
     return a;
   }
+  function equalPlain(ap, bp) {
+    if (ap instanceof Value) { if (ap.reader) return null; ap = ap.plain; }
+    if (bp instanceof Value) { if (bp.reader) return null; bp = bp.plain; }
+    const ak = ap === null ? "null" : isNumber(ap) ? "number" : Array.isArray(ap) ? "array" : typeof ap === "object" ? "object" : typeof ap === "boolean" ? "bool" : typeof ap === "string" ? "string" : "invalid";
+    const bk = bp === null ? "null" : isNumber(bp) ? "number" : Array.isArray(bp) ? "array" : typeof bp === "object" ? "object" : typeof bp === "boolean" ? "bool" : typeof bp === "string" ? "string" : "invalid";
+    if (ak !== bk) return false;
+    if (ak === "null" || ak === "bool" || ak === "string") return ap === bp;
+    if (ak === "number") return ap.token === bp.token;
+    if (ak === "invalid") need(false, "要求完整容器");
+    if (ak === "array") {
+      if (ap.length !== bp.length) return false;
+      for (let i = 0; i < ap.length; i++) { need(Object.hasOwn(ap, i) && Object.hasOwn(bp, i), "稀疏数组"); const r = equalPlain(ap[i], bp[i]); if (r === null) return null; if (!r) return false; } return true;
+    }
+    const akeys = Object.keys(ap), bkeys = Object.keys(bp); if (akeys.length !== bkeys.length) return false;
+    if (akeys.length > 1) akeys.sort(cmp); else if (akeys.length === 1) wellFormed(akeys[0]);
+    if (bkeys.length > 1) bkeys.sort(cmp); else if (bkeys.length === 1) wellFormed(bkeys[0]);
+    for (let i = 0; i < akeys.length; i++) { if (akeys[i] !== bkeys[i]) return false; const r = equalPlain(ap[akeys[i]], bp[bkeys[i]]); if (r === null) return null; if (!r) return false; } return true;
+  }
   async function equal(a, b) {
-    a = of(a);
-    b = of(b);
-    await a.check();
-    await b.check();
-    if (a.kind !== b.kind) return false;
-    if (["null", "bool", "string", "number"].includes(a.kind)) {
-      const x = await a.scalar(),
-        y = await b.scalar();
-      return a.kind === "number" ? x.token === y.token : x === y;
-    }
-    if (a.kind === "json_text") {
-      return equal(await a.reader.inner(a), await b.reader.inner(b));
-    }
-    if ((await a.length()) !== (await b.length())) return false;
-    const ai = a.kind === "object" ? a.entries() : a.items(),
-      bi = b.kind === "object" ? b.entries() : b.items();
-    while (true) {
-      const x = await ai.next(),
-        y = await bi.next();
-      if (x.done || y.done) return x.done === y.done;
-      if (a.kind === "object") {
-        if (
-          x.value.key !== y.value.key ||
-          !(await equal(x.value.value, y.value.value))
-        )
-          return false;
-      } else if (!(await equal(x.value, y.value))) return false;
-    }
+    const fast = equalPlain(a, b); if (fast !== null) return fast;
+    a = of(a); b = of(b); if (a.reader) a.reader.check(); if (b.reader) b.reader.check();
+    const ak = a.kind; if (ak !== b.kind) return false;
+    if (ak === "null" || ak === "bool" || ak === "string" || ak === "number") { const x = a.reader ? await a.reader.scalar(a) : a.plain, y = b.reader ? await b.reader.scalar(b) : b.plain; return ak === "number" ? x.token === y.token : x === y; }
+    if (ak === "json_text") return equal(await a.reader.inner(a), await b.reader.inner(b));
+    const alen = a.reader ? BigInt(a.ref.extent) : BigInt(Array.isArray(a.plain) ? a.plain.length : Object.keys(a.plain).length);
+    const blen = b.reader ? BigInt(b.ref.extent) : BigInt(Array.isArray(b.plain) ? b.plain.length : Object.keys(b.plain).length);
+    if (alen !== blen) return false;
+    const ai = ak === "object" ? a.entries() : a.items(), bi = ak === "object" ? b.entries() : b.items();
+    while (true) { const x = await ai.next(), y = await bi.next(); if (x.done || y.done) return x.done === y.done; if (ak === "object") { if (x.value.key !== y.value.key || !(await equal(x.value.value, y.value.value))) return false; } else if (!(await equal(x.value, y.value))) return false; }
   }
   async function* canonicalChunks(v) {
     v = of(v);
@@ -561,7 +561,7 @@
         });
         this.check();
         need(
-          await equal(proof.target_ref, ref),
+          equalPlain(proof.target_ref, ref) === true,
           "片段目标与已取得字段header不同",
         );
         for (const node of reply.nodes) {
@@ -569,7 +569,7 @@
           await this.accept(node);
           this.check();
           const old = this.cache.get(node.root);
-          need(!old || (await equal(old, node)), "缓存相同根不同原件");
+          need(!old || equalPlain(old, node) === true, "缓存相同根不同原件");
           if (!old) {
             await this.store(node);
             this.check();
