@@ -1,0 +1,3 @@
+("s=1", true, true, some (3, 3, 3), none)
+("forced", some (0, 2))
+("actual", ([], [], true), [])

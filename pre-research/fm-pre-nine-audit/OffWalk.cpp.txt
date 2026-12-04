@@ -1,0 +1,16 @@
+#define main census_main
+#include "Census.cpp.txt"
+#undef main
+void seek2(Price&p,int k,int n){
+ if(k==n){
+  D d{};d.n=d.endRaw=n;for(int i=0;i<n;i++)d.x[i]={bar(p[i],p[i+1]),p[i]<p[i+1],i};d.init();
+  for(int s=1;s+9<=n;s++)if(d.end[s]>=s+9&&d.seed[s+6]){
+   T r=walk(d,true);if(r.seed1)continue;for(int i=0;i<=n;i++)printf("%d,",p[i]);printf(" seed=%d tower=",s);
+   for(auto&row:r.rows){for(int j:row)printf(" %d",j);}puts("");exit(0);
+  }return;
+ }
+ for(int v=0;v<5;v++)if(k<1|| (p[k-1]<p[k]&&v<p[k])||(p[k-1]>p[k]&&v>p[k])){
+  p[k+1]=v;seek2(p,k+1,n);
+ }
+}
+int main(){Price p{};for(int n=10;n<=13;n++)for(int a=0;a<5;a++){p[0]=a;seek2(p,0,n);}return 1;}

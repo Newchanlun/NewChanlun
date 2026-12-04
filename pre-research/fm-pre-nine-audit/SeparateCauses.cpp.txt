@@ -1,0 +1,33 @@
+#define main census_main
+#include "Census.cpp.txt"
+#undef main
+struct F {long long total=0,shortB=0,missingSeed=0,onlyHull=0;};
+void splitWhy(const Price& p,int n,F& f){
+ D d{};d.n=d.endRaw=n;for(int u=0;u<n;u++)d.x[u]={bar(p[u],p[u+1]),p[u]<p[u+1],u};d.init();
+ for(int i=0;i<n;){
+  auto bs=choices(d,i,false);if(bs.empty())return;B b=bs.front();i=b.j;
+  if(b.kind!=2)continue;f.total++;
+  if(b.j-b.i<9){f.shortB++;continue;}
+  bool seeds=false,all=false;
+  for(int l=b.i;l+9<=b.j;l++)for(int a=3;l+a+6<=b.j;a+=2)for(int m=3;l+a+m+3<=b.j;m+=2)for(int c=3;l+a+m+c<=b.j;c+=2){
+   int v=l+a,w=v+m,t=w+c;if(d.first(l,v)<0||d.first(v,w)<0||d.first(w,t)<0)continue;seeds=true;
+   if(d.hull[l][v]&d.hull[v][w]&d.hull[w][t])all=true;
+  }
+  if(!all){if(seeds)f.onlyHull++;else f.missingSeed++;}
+ }
+}
+void gen(Price&p,int k,int v,array<F,13>&out){
+ if(k>=9)splitWhy(p,k,out[k]);if(k==12)return;
+ for(int c=0;c<=v;c++)if((p[k-1]<p[k]&&c<p[k])||(p[k-1]>p[k]&&c>p[k])){
+ p[k+1]=c;gen(p,k+1,v,out);}
+}
+int main(){
+ puts("v n path2 short no_seeded_partition_ge9 has_seeded_partition_but_no_common_hull");
+ for(int v:{4,5}){
+  vector<array<F,13>> result(v+1);vector<thread>w;for(int a=0;a<=v;a++)w.emplace_back([&,a]{
+   Price p{};p[0]=a;for(int b=0;b<=v;b++)if(a!=b){p[1]=b;gen(p,1,v,result[a]);}
+  });for(auto&t:w)t.join();for(int n=9;n<=12;n++){F f;for(auto&r:result){
+   f.total+=r[n].total;f.shortB+=r[n].shortB;f.missingSeed+=r[n].missingSeed;f.onlyHull+=r[n].onlyHull;}
+   printf("%d %d %lld %lld %lld %lld\n",v,n,f.total,f.shortB,f.missingSeed,f.onlyHull);}
+ }
+}

@@ -1,0 +1,8 @@
+--nine--
+./REPORT.md:401:   - 零 `sorry`、零 `sorryAx`、零自定义 `axiom`、零 `native_decide`、`partial def` 零出现。
+./REPORT.md:410:- **任务目标 K1–K7 已全部完成并核验**，无残留 `sorry` 或未证草稿文件。
+./NEW4/ChanExplore/NineK6.lean:10:本模块只用全终止递归（无 `partial def`）对四条规则在代表性输入上求值并由内核验证。
+--regroup--
+./REPORT.md:427:   - 全文件静态检索 `sorry` / `sorryAx` / `axiom` / `native_decide` / `partial def` 命中数为 **0**。
+./REPORT.md:441:- **本任务三部分（G1–G5、P1a–P1d、构造与排除判据双向测量）全部完成**，无未证 `sorry` 或搁置项。
+./NEW4/ChanExplore/NineK6.lean:10:本模块只用全终止递归（无 `partial def`）对四条规则在代表性输入上求值并由内核验证。

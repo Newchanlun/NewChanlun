@@ -1,0 +1,3 @@
+some ("coresOverlap", false)
+some ("expansionDown", true)
+some ("expansionUp", true)

@@ -1,0 +1,31 @@
+("pure towers", ([[0, 3, 6, 9]], [[(0, 1), (0, 1), (0, 1)]], false), [[0, 9]], [[(0, 1)]], false)
+("pure bottom",
+  [(true, 0, 1, 0, 1), (false, 0, 1, 1, 2), (true, 0, 1, 2, 3), (false, 0, 1, 3, 4), (true, 0, 1, 4, 5),
+    (false, 0, 1, 5, 6), (true, 0, 1, 6, 7), (false, 0, 1, 7, 8), (true, 0, 1, 8, 9)])
+("pure carry top", some [(true, 0, 1, 0, 9)])
+("13 towers", ([[0, 3, 6, 9, 12], [0, 9]], [[(0, 1), (0, 1), (0, 5), (2, 5)], [(0, 5)]], false), [[0, 9, 12]],
+  [[(0, 5), (2, 5)]], false)
+("history/reversed", [(9, 2)], [])
+("t=8,9,13",
+  [[(none, none, false, false), (none, none, false, false), (none, none, false, false)],
+    [(some 1, some 2, true, true), (some 1, some 2, true, true), (some 1, some 2, true, true)],
+    [(some 1, some 2, true, true), (some 1, some 2, true, true), (some 1, some 2, true, true)]])
+("confirm any end t<9",
+  [[false, false, false], [false, false, false], [false, false, false], [false, false, false], [false, false, false],
+    [false, false, false], [false, false, false], [false, false, false], [false, false, false]])
+("ordinary to path2", (some 0, some 0, true, false), (some 0, some 0, false, false), (some 1, some 2, true, true),
+  (some 1, some 2, true, true), true, none, true)
+("three internal seeds", [true, true, true], [true, true, true, false, true])
+("N2 gap", true, false)
+("k3d / N5",
+  [(true, true, false, none, none), (true, true, false, some 11, some (3, 3, 5)),
+    (true, true, true, some 9, some (3, 3, 3))])
+("k3d carry vs fresh", some 1, (none, none, false, false), ([], [], true), [(8, 0)])
+("beyond cap before break", [(9, 2)], [(10, 0)])
+("G2 fixed hulls and intersection",
+  some ([(true, 0, 1, 0, 3), (false, 0, 1, 3, 6), (true, 0, 5, 6, 9)], some ((0, 1), 0, 5)))
+("G2 off walk", some ((0, 1), 0, 1), true, some (some ((0, 1), 0, 1)), [[0, 3, 6, 9]], [[(0, 1), (0, 1), (0, 1)]],
+  false)
+("G1 constructive without single core", true, none, none, [[0, 7]], [[(0, 3)]], false)
+("lead first actual block", some 1, some (3, 3, 3), [[0, 4, 7, 10]], [[(0, 3), (0, 1), (0, 1)]], false)
+("P1d fourth", [some ((0, 1), 0, 1), some ((1, 2), 0, 3), some ((0, 1), 0, 2), none])

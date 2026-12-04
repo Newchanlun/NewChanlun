@@ -1,0 +1,8 @@
+([[0, 3, 6, 9]], true, true)
+([[0, 3, 6, 9, 12], [0, 9]], true, true)
+([], true, true, false)
+(10, some 0, false, false)
+(some 0, true, none, false)
+("12 premise", some (2, 3), some (3, 3, 3), [[0, 3, 6, 9, 12]], [[(0, 3), (0, 3), (0, 2), (0, 2)]], false)
+(false, false)
+(false, true, none)

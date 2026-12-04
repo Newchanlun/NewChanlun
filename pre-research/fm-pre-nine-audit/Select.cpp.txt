@@ -1,0 +1,20 @@
+#define main census_main
+#include "Census.cpp.txt"
+#undef main
+#include <random>
+#include <set>
+int main(){
+ std::mt19937 mt(20261204);int bins[4]={};set<vector<int>> seen;
+ for(int trial=0;trial<7000000;trial++){
+  int n=9+mt()%4,v=4+mt()%2;Price p{};p[0]=mt()%(v+1);do{p[1]=mt()%(v+1);}while(p[0]==p[1]);
+  for(int i=2;i<=n;i++){int b=p[i-1];p[i]=p[i-2]<b?mt()%b:b+1+mt()%(v-b);}
+  D d{};d.n=d.endRaw=n;for(int i=0;i<n;i++)d.x[i]={bar(p[i],p[i+1]),p[i]<p[i+1],i};d.init();
+  for(B b:walk(d,false).base){
+   if(b.kind!=2||d.subform(b.i,b.j))continue;
+   int bin=min(3,max(0,b.j-b.i-8));if(bins[bin]>=5||!seen.insert(vector<int>(p.begin()+b.i,p.begin()+b.j+1)).second)continue;bins[bin]++;
+   printf("%d %d %d ",bin,b.i,b.j);for(int k=0;k<=n;k++)printf("%s%d",k?",":"",p[k]);puts("");
+  }
+  if(bins[0]+bins[1]+bins[2]+bins[3]==20)return 0;
+ }
+ return 1;
+}

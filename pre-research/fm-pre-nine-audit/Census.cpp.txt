@@ -1,0 +1,160 @@
+// 两个有限价位域的独立对照：位图表示价格闭区间；不调用作者的枚举器。
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <bit>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <thread>
+#include <vector>
+using namespace std;
+using M=unsigned;
+M bar(int a,int b){if(a>b)swap(a,b);return ((1u<<(b-a+1))-1)<<a;}
+M closeRange(M m){return m?bar(countr_zero(m),bit_width(m)-1):0;}
+int hi(M m){return bit_width(m)-1;}
+int lo(M m){return countr_zero(m);}
+struct S{M v; bool up;int raw;};
+struct D{
+ int n; array<S,16> x; int endRaw;
+ M seed[16]{},hull[16][17]{},zHull[16][17]{};int end[16]{};
+ void init(){
+  for(int i=0;i<n;i++){
+   M u=0,z=0; seed[i]= i+3<=n?(x[i].v & x[i+1].v & x[i+2].v):0;
+   end[i]=i;
+   if(seed[i]){end[i]=i+3;while(end[i]<n && (x[end[i]].v&seed[i])) ++end[i];}
+   for(int j=i;j<n;j++){
+    u|=x[j].v;if(x[j].up==x[i].up)z|=x[j].v;
+    hull[i][j+1]=closeRange(u);zHull[i][j+1]=closeRange(z);
+   }
+  }
+ }
+ int first(int l,int r)const{for(int k=l;k+3<=r;k++)if(seed[k])return k;return -1;}
+ bool inner(int l,int a,int b,int c)const{
+  int q=l+a,r=q+b,t=r+c;
+  return first(l,q)>=0 && first(q,r)>=0 && first(r,t)>=0 && (hull[l][q]&hull[q][r]&hull[r][t]);
+ }
+ bool form(int l,int r)const{
+  for(int a=3;l+a+6<=r;a+=2)for(int b=3;l+a+b+3<=r;b+=2){
+   int c=r-l-a-b;if((c%2) && inner(l,a,b,c)) return true;
+  }return false;
+ }
+ bool subform(int l,int r)const{
+  for(int i=l;i+9<=r;i++)for(int j=i+9;j<=r;j+=2)if(form(i,j))return true;
+  return false;
+ }
+ array<int,3> split(int s)const{
+  for(int j=s+9;j<=end[s];j+=2)for(int a=3;s+a+6<=j;a+=2)for(int b=3;s+a+b+3<=j;b+=2){
+   int c=j-s-a-b;if(inner(s,a,b,c))return {s+a,s+a+b,j};
+  }return {};
+ }
+ bool p2(int i,int j,int s)const{
+  for(int e=s+3;e<=min({end[s],s+9,j});e++){
+   int dep=-1;
+   for(bool up:{true,false}){
+    for(int k=e-1;k<=e && k+1<j;k++){
+     bool gap=up? lo(x[k].v)>hi(seed[s]):hi(x[k].v)<lo(seed[s]);
+     bool cross=up? hi(x[k].v)>hi(seed[s]):lo(x[k].v)<lo(seed[s]);
+     bool back=up? lo(x[k+1].v)>hi(seed[s]):hi(x[k+1].v)<lo(seed[s]);
+     if((k==e-1||gap) && cross && x[k+1].up!=up && back){
+      if(k>=s+3)dep=k;break; // 同方向只取 firstShapeIndex
+     }
+    }if(dep>=0)break;
+   }
+   if(dep<0)continue;
+   int t=first(dep+1,j);
+   if(t<0||j>end[t]||j-t>9)continue;
+   if((seed[s]&seed[t])||!(zHull[s][e]&zHull[t][j]))continue;
+   bool bound=true;for(int k=i;k<j;k++)if(min(end[k],j)>k+9)bound=false;
+   if(bound)return true;
+  }return false;
+ }
+ bool nine(int s)const{return end[s]>=s+9 && (hull[s][s+3]&hull[s+3][s+6]&hull[s+6][s+9]);}
+};
+struct B{int i,j,s,kind;}; // 0 普通、1 旧九、2 途径二、3 新三块
+struct T {vector<vector<int>> rows;vector<B> base;bool seed1=false;};
+vector<B> choices(const D& d,int i,bool reg){
+ int s=d.first(i,d.n);if(s<0)return {};
+ if(reg){auto t=d.split(s);if(t[0])return {{i,t[0],s,3},{t[0],t[1],s,3},{t[1],t[2],s,3}};}
+ int ord=0;
+ for(int j=s+3;j<=d.n;j++){
+  if(!reg && j>=s+9 && d.end[s]>=s+9){
+   if(j==s+9){if(d.nine(s))return {{i,j,s,1}};ord=j;}
+  }else if(d.p2(i,j,s))return {{i,j,s,2}};
+  else if((reg||j<s+9) && j==d.end[s] && j<d.n)ord=j;
+ }
+ if(ord)return {{i,ord,s,0}};return {};
+}
+T walk(D const &input,bool reg){
+ T out;D d=input;
+ while(d.n>=3){
+  vector<B> blocks;
+  for(int i=0;i<d.n;){auto q=choices(d,i,reg);if(q.empty())break;blocks.insert(blocks.end(),q.begin(),q.end());i=q.back().j;}
+  if(blocks.empty())break;
+  D next;next.n=0;vector<int> raw{d.x[0].raw};
+  for(auto [i,j,s,k]:blocks){
+   next.x[next.n++]={d.hull[i][j],d.x[i].up,d.x[i].raw};raw.push_back(j==d.n?d.endRaw:d.x[j].raw);
+  }
+  next.endRaw=raw.back();next.init();
+  if(out.rows.empty()){out.base=blocks;out.seed1=next.first(0,next.n)>=0;}
+  out.rows.push_back(raw);d=next;
+ }return out;
+}
+struct Count {long long all=0,c=0,r=0,same=0,diff=0,split=0,last=0,other=0,deep=0,gap=0,gapOther=0,p2=0,no=0,cons=0,walkNo=0,anyNo=0;};
+using Price=array<int,16>;
+void visit(const Price& ps,int n,Count& a){
+ D d;d.n=d.endRaw=n;
+ for(int i=0;i<n;i++)d.x[i]={bar(ps[i],ps[i+1]),ps[i]<ps[i+1],i};d.init();
+ T c=walk(d,false),r=walk(d,true);
+ a.all++;a.c+=c.seed1;a.r+=r.seed1;a.deep+=r.rows.size()>=2;
+ if(c.rows==r.rows)a.same++;else{
+  a.diff++;vector<int> exp{0};int lf=-1;
+  for(B b:c.base){if(b.kind==1){if(!d.seed[b.s+6])lf=b.i;
+   exp.push_back(b.s+3);exp.push_back(b.s+6);}exp.push_back(b.j);}
+  if(!r.rows.empty() && r.rows[0]==exp && c.rows.size()==r.rows.size() && equal(c.rows.begin()+1,c.rows.end(),r.rows.begin()+1))a.split++;
+  else if(lf>=0){
+   // 要求此前逐块相同、此后两条链均没有多出的块，上层也不能多一行。
+   vector<int> before,actual;for(B b:c.base)if(b.i<lf)before.push_back(b.j);
+   vector<int> tail;for(B b:r.base){if(b.i<lf)actual.push_back(b.j);else tail.push_back(b.j);}
+   B b=c.base.back();int s=b.s;
+   bool local=(b.i==lf && b.kind==1 && before==actual && c.rows.size()==1 && r.rows.size()<=1 &&
+     (tail.empty() || tail==vector<int>{s+10} || tail==vector<int>{s+3,s+6,s+11}));
+   if(local)a.last++;else a.other++;
+  }else a.other++;
+ }
+ if(r.rows.empty()&&!c.rows.empty()){
+  a.gap++;int s=d.first(0,n);
+  if(s<0||!d.nine(s)||d.seed[s+6]||d.end[s]!=n)a.gapOther++;
+ }
+ bool up=false;
+ for(B b:c.base){
+  if(b.kind==2){a.p2++;if(!d.subform(b.i,b.j))a.no++;}
+  up |= b.kind!=0;
+ }
+ if(d.subform(0,n)){
+  a.cons++;if(!up){a.walkNo++;bool any=false;
+   for(int i=0;i<n;i++){auto q=choices(d,i,false);if(!q.empty()&&q.front().kind!=0){any=true;break;}}
+   if(!any)a.anyNo++;
+  }
+ }
+}
+void dfs(Price& ps,int k,int v,int maxN,array<Count,14>& c){
+ if(k>=9)visit(ps,k,c[k]);if(k==maxN)return;
+ for(int x=0;x<=v;x++)if((ps[k-1]<ps[k] && x<ps[k])||(ps[k-1]>ps[k] && x>ps[k])){
+  ps[k+1]=x;dfs(ps,k+1,v,maxN,c);
+ }
+}
+int main(int argc,char** argv){
+ int v=atoi(argv[1]),limit=atoi(argv[2]);vector<pair<int,int>> starts;for(int a=0;a<=v;a++)for(int b=0;b<=v;b++)if(a!=b)starts.emplace_back(a,b);
+ vector<array<Count,14>> res(starts.size());atomic<unsigned> idx=0;vector<thread> w;
+ for(int k=0;k<6;k++)w.emplace_back([&]{for(;;){unsigned j=idx++;if(j>=starts.size())return;
+  auto [a,b]=starts[j];Price p{};p[0]=a;p[1]=b;dfs(p,1,v,limit,res[j]);
+ }});for(auto &t:w)t.join();
+ for(int n=9;n<=limit;n++){
+  Count a{};for(auto& r:res){
+#define ADD(f) a.f+=r[n].f
+    ADD(all);ADD(c);ADD(r);ADD(same);ADD(diff);ADD(split);ADD(last);ADD(other);ADD(deep);ADD(gap);ADD(gapOther);ADD(p2);ADD(no);ADD(cons);ADD(walkNo);ADD(anyNo);
+  }
+  printf("%d %d %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld\n",v,n,a.all,a.c,a.r,a.same,a.diff,a.split,a.last,a.other,a.deep,a.gap,a.gapOther,a.p2,a.no,a.cons,a.walkNo,a.anyNo);
+ }
+}

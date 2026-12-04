@@ -1,0 +1,3 @@
+("forged 0->1 after a break", none, true)
+("seed+6 alone", true, false, none)
+("zero-price-range admitted", true)

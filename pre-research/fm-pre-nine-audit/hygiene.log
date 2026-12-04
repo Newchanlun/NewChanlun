@@ -1,0 +1,12 @@
+nine definitions 27 exact originals True
+nine whole first-party Lean sources (incl verification and axiom drivers) 55 text hits 1
+NEW4/ChanExplore/NineK6.lean:10: 本模块只用全终止递归（无 `partial def`）对四条规则在代表性输入上求值并由内核验证。
+nine [('Nine', 65), ('NineK6', 5)] 70 print results 70 exact names True axioms ['Classical.choice', 'Quot.sound', 'propext']
+author #print inventory difference set()
+sample replay LEAN_ORACLE_OK: verified 84 samples (meta + K7 A/B/C + 4 rule towers, exact match).
+regroup definitions 27 exact originals True
+regroup whole first-party Lean sources (incl verification and axiom drivers) 58 text hits 1
+NEW4/ChanExplore/NineK6.lean:10: 本模块只用全终止递归（无 `partial def`）对四条规则在代表性输入上求值并由内核验证。
+regroup [('Regroup', 18), ('RegroupLaws', 4), ('Trichotomy', 22)] 44 print results 44 exact names True axioms ['Classical.choice', 'Quot.sound', 'propext']
+author #print inventory difference set()
+sample replay LEAN_ORACLE_OK: verified 176 samples (carryDef + regroupRule towers, DeterministicBlocks, L1 seed, Path2, constructive, exact match).

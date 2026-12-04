@@ -1,0 +1,9 @@
+170 个互斥四顶点前缀，每个分片均完成 9、10、11、12 段。
+n total carryL1 regL1 same diff invalid regEmptyCarryNonempty emptyOther changedChains earlierConfirmedBlockChecks Ncounter depth2
+9 97240 0 72928 22896 74344 0 1416 0 0 10996 0 0
+10 279994 94 226546 51566 228428 0 1976 0 0 723526 0 0
+11 806208 130 654408 151538 654670 0 112 0 0 4113604 0 0
+12 2321386 1242 1914816 407220 1914166 0 0 0 0 17925050 0 0
+INPUTS 3504828 CONFIRMED_BLOCK_COMPARISONS 22773176
+independent finite census agreement on all four metrics and empty-gap counts
+no counterexample emitted
