@@ -2662,3 +2662,76 @@ def test_cross_run_outcome_target_mismatch_is_rejected_for_reuse(lane, env):
     assert lane.reuse_admission(target_new, run_b) is None
     fresh = lane.review_pr(1810, 1)
     assert "reused_from" not in fresh and fresh["verdict"] == "PASS"
+
+
+def test_newer_failed_run_with_forged_pass_outcome_still_supersedes_older_pass(lane, env):
+    """同补丁较新重审以 FAILED 收场后，即便其 outcome.json 被错放为另一轮 PASS，旧 PASS 也不得复活。"""
+    old_pass = lane.review_pr(1810, 1)
+    assert old_pass["verdict"] == "PASS"
+    _modes(lane, **{MODELS[0]: "failed", MODELS[1]: "PASS"})
+    newer_fail = lane.review_pr(1810, 2)
+    assert newer_fail["verdict"] == "FAILED"
+    _clear_modes(lane)
+    newer_folder = lane.state_root / "runs" / ReviewTarget(**newer_fail["target"]).key
+    (newer_folder / "outcome.json").write_text(json.dumps(old_pass))
+    _advance_main(lane, env)
+    target_new = lane.target(1810, 1)
+    assert lane.reuse_source(target_new) is None
+    fresh = lane.review_pr(1810, 1)
+    assert "reused_from" not in fresh and fresh["verdict"] == "PASS"
+
+
+def test_cross_pr_pass_and_tampered_prompt_are_rejected_for_reuse(lane, env):
+    """不同 PR 号的 PASS（含放错目录）或被篡改提示词的历史 PASS 均不得沿用。"""
+    from dataclasses import replace
+
+    first = lane.review_pr(1810)
+    assert first["verdict"] == "PASS"
+    old_target_dict = dict(first["target"])
+    old_folder = lane.state_root / "runs" / ReviewTarget(**old_target_dict).key
+    # 篡改历史 launch.prompt → reuse_admission 必须拒绝
+    worker = old_folder / MODELS[0]
+    launch_path = worker / "launch.json"
+    orig_launch = launch_path.read_text()
+    tampered_launch = json.loads(orig_launch)
+    tampered_launch["prompt"] = "只审一个文件"
+    launch_path.write_text(json.dumps(tampered_launch))
+    _advance_main(lane, env)
+    target_new = lane.target(1810, 1)
+    assert lane.reuse_admission(target_new, first) is None
+    launch_path.write_text(orig_launch)
+    # 跨 PR 号：伪造 PR 9999 的目标（同仓库同补丁），reuse_admission 必须按 PR 号拒绝
+    other_pr_target = replace(target_new, pr_number=9999)
+    assert lane.reuse_admission(other_pr_target, first) is None
+
+
+def test_unpublished_forged_outcome_on_resume_is_rejected_without_publishing(lane, env):
+    """同一 attempt 中断在未发布终态时，若 outcome.json 被替换为他轮 PASS，恢复必须拒绝发布并标 STALE。"""
+    other_pass = lane.review_pr(1810, 1)
+    assert other_pass["verdict"] == "PASS"
+    _modes(lane, **{MODELS[0]: "BLOCK", MODELS[1]: "PASS"})
+    blocked = lane.review_pr(1810, 2)
+    assert blocked["verdict"] == "BLOCK"
+    _clear_modes(lane)
+    folder = lane.state_root / "runs" / ReviewTarget(**blocked["target"]).key
+    # 模拟尚未写过 status-success journal 的未发布终态，并将 outcome.json 错放为 other_pass
+    (folder / "outcome.json").write_text(json.dumps(other_pass))
+    sent_before = list(lane.gateway.sent)
+    resumed = lane.review_pr(1810, 2)
+    assert resumed["verdict"] == "STALE"
+    assert lane.gateway.sent == sent_before
+
+
+def test_corrupted_null_item_completed_after_pass_is_rejected(lane):
+    """events.jsonl 中在合法 PASS 消息之后出现 item 为 null 的损坏 item.completed 时必须判 FAILED。"""
+    first = lane.review_pr(1810)
+    target = ReviewTarget(**first["target"])
+    worker = lane.state_root / "runs" / target.key / MODELS[0]
+    launch = json.loads((worker / "launch.json").read_text())
+    receipt = json.loads((worker / "receipt.json").read_text())
+    ev_path = worker / "events.jsonl"
+    lines = ev_path.read_text().splitlines()
+    lines.insert(-1, json.dumps({"type": "item.completed", "item": None}))
+    ev_path.write_text("\n".join(lines) + "\n")
+    outcome = validate_review(target, launch, receipt, worker, lane.source)
+    assert outcome.verdict == "FAILED" and "item.completed" in outcome.reason

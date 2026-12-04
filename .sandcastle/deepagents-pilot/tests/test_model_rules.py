@@ -281,6 +281,43 @@ def test_boat_prepared_resume_and_submitting_relaunch_enforce_frozen_role_model(
         run2.release()
 
 
+def test_boat_remote_request_digest_mismatch_blocks_key_provision_and_remote_launch(env, monkeypatch, tmp_path):
+    """远端 request.json 摘要与本地已核验封包不符时，控制端在发放凭据前拒绝；boat_remote.run 也拒绝启动并擦除凭据。"""
+    import json
+    import time
+
+    from test_boat import FakeBoat, prepared_engine, stamp
+
+    from pilot1742 import boat_remote
+    from pilot1742.boat_execution import ExecutionUnknown
+
+    cli = FakeBoat(info={'state': 'running', 'archiveAfter': stamp(1700)})
+    run, engine, key, provisioned = prepared_engine(env, monkeypatch, cli, 'prepared', 'bx_abc')
+    try:
+        cli.handlers['exec'] = lambda command: {'request_sha256': '0' * 64}
+        with pytest.raises(ExecutionUnknown, match='远端 request.json 摘要'):
+            engine.submit(key)
+        assert provisioned == []
+    finally:
+        run.release()
+
+    root = tmp_path / 'pkg'
+    root.mkdir()
+    (tmp_path / 'private').mkdir()
+    key_file = tmp_path / 'private/model-key'
+    key_file.write_text('fixture-only')
+    req_data = {'root': str(root), 'identity': {'run_id': 'r1'}, 'package_id': 'p1', 'image': 'sha256:' + 'a' * 64}
+    req_path = root / 'request.json'
+    req_path.write_text(json.dumps(req_data))
+    monkeypatch.setattr(boat_remote, 'process_start', lambda pid: '1')
+    monkeypatch.setattr(boat_remote, 'stage', lambda *a, **k: pytest.fail('摘要不符时不得进入远端准备或启动工蜂'))
+    res = boat_remote.run(req_data, req_path, time.time() + 60, expected_request_sha='f' * 64)
+    assert res['state'] == 'receipt'
+    assert not key_file.exists()
+    receipt = json.loads((root / 'claim/receipt.json').read_text())
+    assert '摘要与派工绑定不符' in receipt['reason']
+
+
 def test_v1_cli_source_and_existing_run_ignore_new_source(env, tmp_path, monkeypatch):
     from pilot1742 import cli
 

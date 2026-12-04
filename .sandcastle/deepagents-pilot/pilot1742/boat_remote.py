@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -100,7 +101,8 @@ def stage(claim: Path, request_path: Path, argv: list[str], cwd: Path, log_name:
     return code
 
 
-def run(request: dict, request_path: Path, deadline: float) -> dict:
+def run(request: dict, request_path: Path, deadline: float,
+        expected_request_sha: str | None = None, raw_bytes: bytes | None = None) -> dict:
     root = Path(request["root"])
     claim = root / "claim"
     if not claim_atomically(root, "state.json", {**identity(request), "pid": os.getpid(),
@@ -109,6 +111,11 @@ def run(request: dict, request_path: Path, deadline: float) -> dict:
     runtime = root / "runtime"
     failure = {**identity(request), "state": "unknown", "exit_code": None}
     try:
+        if expected_request_sha is not None:
+            actual_bytes = raw_bytes if raw_bytes is not None else request_path.read_bytes()
+            if hashlib.sha256(actual_bytes).hexdigest() != expected_request_sha:
+                failure["reason"] = "远端 request.json 摘要与派工绑定不符，拒绝启动工蜂"
+                raise ValueError(failure["reason"])
         if code := stage(claim, request_path, ["sh", "-c", CHECK_IMAGE, "check-image", request["image"]], runtime, "image.log", deadline):
             raise subprocess.CalledProcessError(code, "frozen docker image missing")
         if code := stage(claim, request_path, ["npm", "ci", "--ignore-scripts"], runtime, "setup.log", deadline):
@@ -121,9 +128,14 @@ def run(request: dict, request_path: Path, deadline: float) -> dict:
             if code := stage(claim, request_path, ["bun", "install", "--frozen-lockfile", "--ignore-scripts"], manifest.parent,
                              "skills-install.log", deadline):
                 raise subprocess.CalledProcessError(code, "bun install")
+        if expected_request_sha is not None and hashlib.sha256(request_path.read_bytes()).hexdigest() != expected_request_sha:
+            failure["reason"] = "远端 request.json 在准备阶段发生变更，拒绝启动工蜂"
+            raise ValueError(failure["reason"])
         code = stage(claim, request_path, ["node", "--import", "tsx", ".sandcastle/boat-worker.mts", str(request_path)],
                      runtime, "runner.log", deadline)
         failure.update(exit_code=code, reason="工蜂执行未交业务回执，保留日志不重派")
+    except ValueError:
+        pass
     except Cancelled:
         failure.update(exit_code=143, reason="管理者取消；未产生成功业务回执")
     except DeadlineReached:
@@ -162,9 +174,11 @@ def cancel(request: dict, request_path: Path) -> dict:
 if __name__ == "__main__":
     action, raw_path, *rest = sys.argv[1:]
     path = Path(raw_path)
-    request = json.loads(path.read_text())
+    raw_bytes = path.read_bytes()
+    request = json.loads(raw_bytes)
     if action == "submit":
-        result = run(request, path, float(rest[0]))
+        expected_sha = rest[1] if len(rest) > 1 else None
+        result = run(request, path, float(rest[0]), expected_request_sha=expected_sha, raw_bytes=raw_bytes)
     else:
         result = {"observe": observe, "cancel": cancel}[action](request, path)
     print(json.dumps(result, ensure_ascii=False))
