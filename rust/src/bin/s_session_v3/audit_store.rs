@@ -611,6 +611,15 @@ pub(crate) trait CodecStore: CodecRead + NodeSink {
         sc::path::replace_batch_placeholder_native(self.generic_store(), r, p, batch)
             .map(RefValue::Plain)
     }
+    fn replace_field_edge_ref(
+        &mut self,
+        r: sc::RefView<'_>,
+        field: &str,
+        edge: NodeDigest,
+    ) -> Result<RefValue, CodecError> {
+        sc::path::replace_object_field_edge_native(self.generic_store(), r, field, edge)
+            .map(RefValue::Plain)
+    }
     fn write_value_view(&mut self, v: sc::ValueView<'_>) -> Result<sc::Built, CodecError> {
         sc::write_value_view(self.generic_store(), v)
     }

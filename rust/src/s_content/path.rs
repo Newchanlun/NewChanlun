@@ -2154,6 +2154,57 @@ mod fixed_fields_tests {
         .is_err());
     }
 
+    #[test]
+    fn replace_object_field_edge_native_matches_rebuilt_object_and_rejects_bad_inputs() {
+        let mut nodes = MemoryNodes::new();
+        let orig = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("alpha".into(), Value::String("old".into())),
+                ("beta".into(), Value::Null),
+                ("gamma".into(), Value::Bool(true)),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let replacement = write_value(&mut nodes, &Value::String("new".into())).unwrap();
+        let expected = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("alpha".into(), Value::String("old".into())),
+                ("beta".into(), Value::String("new".into())),
+                ("gamma".into(), Value::Bool(true)),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let actual = replace_object_field_edge_native(
+            &mut nodes,
+            (&orig).into(),
+            "beta",
+            replacement.digest,
+        )
+        .unwrap();
+        assert_eq!(&*actual, &expected);
+        assert!(replace_object_field_edge_native(
+            &mut nodes,
+            (&orig).into(),
+            "missing",
+            replacement.digest,
+        )
+        .is_err());
+        let arr = write_value(&mut nodes, &Value::Array(vec![Value::Null]))
+            .unwrap()
+            .content_ref();
+        assert!(replace_object_field_edge_native(
+            &mut nodes,
+            (&arr).into(),
+            "beta",
+            replacement.digest,
+        )
+        .is_err());
+    }
+
     #[cfg(feature = "s_allocation_json_testonly")]
     #[test]
     fn fixed_fields_owner_full_capacity_has_zero_global_allocations_and_zero_ledger_delta() {
@@ -2233,6 +2284,61 @@ pub fn replace_batch_placeholder_native(
     batch: &str,
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
     replace_output(&mut CodecContext::Store(store), reference, path, batch)
+}
+
+#[doc(hidden)]
+pub fn replace_object_field_edge_native(
+    store: &mut dyn NodeStore,
+    reference: RefView<'_>,
+    field_name: &str,
+    new_value_digest: NodeDigest,
+) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
+    struct SingleField<'a>(&'a str);
+    impl PathView for SingleField<'_> {
+        fn len(&self) -> usize {
+            1
+        }
+        fn step(&self, index: usize) -> Option<PathStepView<'_>> {
+            (index == 0).then_some(PathStepView::Field(self.0))
+        }
+    }
+    let mut ctx = CodecContext::Store(store);
+    let operation_work = ctx.work_budget();
+    let result = (|| {
+        let descent = navigate_path_view(&mut ctx, reference, &SingleField(field_name), true)?;
+        if descent.ancestors.len() != 1 {
+            return Err(CodecError::new(
+                code::VALUE_KIND,
+                "top-level field replace depth mismatch".to_string(),
+            ));
+        }
+        let Ancestor::Object {
+            declared,
+            branches,
+            key,
+        } = &descent.ancestors[0]
+        else {
+            return Err(CodecError::new(
+                code::VALUE_KIND,
+                "top-level target must be an object".to_string(),
+            ));
+        };
+        let mut field_body = [0u8; 64];
+        field_body[..32].copy_from_slice(key);
+        field_body[32..].copy_from_slice(&new_value_digest);
+        let field = ctx.emit(tag::OBJECT_FIELD, &field_body)?;
+        let leaf = ctx.emit(tag::SEQ_LEAF, &field)?;
+        let fields = rebuild_sequence(&mut ctx, branches, leaf)?;
+        let mut body = [0u8; 40];
+        body[..8].copy_from_slice(&checked_frame_len(*declared)?);
+        body[8..].copy_from_slice(&fields);
+        let digest = ctx.emit(tag::OBJECT, &body)?;
+        native_reference(&mut ctx, Kind::Object, digest, Some(*declared))
+    })();
+    if let Some(work) = operation_work {
+        work.observe(&result);
+    }
+    result
 }
 
 pub fn lookup_fields_native(

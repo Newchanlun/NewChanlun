@@ -410,6 +410,20 @@ const PUBLICATION_FIELD_NAMES: &[&str] = &[
     "superseded_by",
     "lifecycle",
 ];
+const ORDINARY_OBJECT_FIELD_NAMES: &[&str] = &[
+    "object_id",
+    "kind",
+    "object_revision",
+    "first_known_generation",
+    "first_known_cut",
+    "published_generation",
+    "withdrawn_generation",
+    "withdrawal_reason",
+    "superseded_by",
+    "lifecycle",
+    "batch_id",
+];
+const ORDINARY_OBS_FIELD_NAMES: &[&str] = &["observation_id", "kind", "batch_id"];
 enum PublicationFields {
     Ordinary(std::rc::Rc<RefFields<'static>>),
     Direct(RefFields<'static>),
@@ -625,13 +639,14 @@ fn resolve_indexed_templates_pending_core(
     let objects = objects?;
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_births_observations");
-    let observations = observation_births(tx, &metadata, store);
+    let observations = observation_births(tx, &metadata, store, projection.as_deref_mut());
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_births_observations", &observations);
     let observations = observations?;
     let mut snapshot = ref_value(store, roots.publication_template)?;
     let mut delta = ref_value(store, roots.delta_template)?;
     check_resolution_header(store, &snapshot, &delta, metadata, previous_frontier)?;
+    let mut replaced_records = std::collections::HashMap::<PublicationKey, NodeDigest>::new();
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_active");
     let resolved_family = resolve_objects(
@@ -644,6 +659,7 @@ fn resolve_indexed_templates_pending_core(
         ObjectFamily::Active,
         memo.as_deref_mut(),
         projection.as_deref_mut(),
+        &mut replaced_records,
     );
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_active", &resolved_family);
@@ -660,6 +676,7 @@ fn resolve_indexed_templates_pending_core(
         ObjectFamily::Withdrawn,
         memo.as_deref_mut(),
         projection.as_deref_mut(),
+        &mut replaced_records,
     );
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_withdrawn", &resolved_family);
@@ -676,6 +693,7 @@ fn resolve_indexed_templates_pending_core(
         ObjectFamily::Born,
         memo.as_deref_mut(),
         projection.as_deref_mut(),
+        &mut replaced_records,
     );
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_born", &resolved_family);
@@ -689,14 +707,24 @@ fn resolve_indexed_templates_pending_core(
         &metadata,
         batch_id,
         false,
+        projection.as_deref_mut(),
+        &mut replaced_records,
     );
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_snapshot", &resolved_family);
     resolved_family?;
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_delta");
-    let resolved_family =
-        resolve_observations(store, &mut delta, &observations, &metadata, batch_id, true);
+    let resolved_family = resolve_observations(
+        store,
+        &mut delta,
+        &observations,
+        &metadata,
+        batch_id,
+        true,
+        projection.as_deref_mut(),
+        &mut replaced_records,
+    );
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_delta", &resolved_family);
     resolved_family?;
@@ -1196,6 +1224,7 @@ fn observation_births(
     tx: &Transaction<'_>,
     m: &MetadataView<'_>,
     store: &(impl CodecStore + ?Sized),
+    mut projection: Option<&mut PublicationProjection<'_, '_>>,
 ) -> Result<NativeTree<NodeDigest, ObservationBirth>, String> {
     let mut out = NativeTree::default();
     let latest = generation_admitted(tx, store)?.max(m.generation);
@@ -1217,7 +1246,10 @@ fn observation_births(
         if b.first > m.generation {
             continue;
         }
-        let digest = hash_view(store, VV::String(&id))?;
+        let digest = match projection.as_deref_mut() {
+            Some(p) => p.string_digest(store, &id)?,
+            None => hash_view(store, VV::String(&id))?,
+        };
         out.insert_admitted(digest, b, store).map_err(err)?;
     }
     stmt.finalize().map_err(err)?;
@@ -1318,35 +1350,9 @@ fn resolve_record_batch(
     m: &MetadataView<'_>,
     batch: &str,
 ) -> Result<(), String> {
-    resolve_record_batch_projected(
-        store,
-        root,
-        path,
-        record,
-        first,
-        stored_batch,
-        m,
-        batch,
-        None,
-    )
-}
-fn resolve_record_batch_projected(
-    store: &mut (impl CodecStore + ?Sized),
-    root: &mut RefValue,
-    path: &[PathStep],
-    record: &RefValue,
-    first: i64,
-    stored_batch: &str,
-    m: &MetadataView<'_>,
-    batch: &str,
-    mut projection: Option<&mut PublicationProjection<'_, '_>>,
-) -> Result<(), String> {
-    let value = match projection.as_deref_mut() {
-        Some(p) => p.read_batch(store, record.view())?,
-        None => store
-            .lookup_field_ref(record.view(), "batch_id")
-            .map_err(err)?,
-    };
+    let value = store
+        .lookup_field_ref(record.view(), "batch_id")
+        .map_err(err)?;
     if first == m.generation {
         if stored_batch != batch || value.kind() != Kind::TemplateBatch {
             return Err(err("本批出生索引/占位不符"));
@@ -1368,10 +1374,7 @@ fn resolve_record_batch_projected(
         if stored_batch == batch {
             return Err(err("旧出生记录不得换成本批身份"));
         }
-        let expected_digest = match projection {
-            Some(p) => p.batch_digest(store, stored_batch)?,
-            None => hash_view(store, VV::String(stored_batch))?,
-        };
+        let expected_digest = hash_view(store, VV::String(stored_batch))?;
         if value.digest().map_err(err)? != expected_digest {
             return Err(err("batch_id 与独立记录不同"));
         }
@@ -1394,6 +1397,23 @@ pub(crate) fn record_resolver_counts() -> [u64; 3] {
         NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(std::cell::Cell::get) as u64,
     ]
 }
+fn resolve_record_batch_digest_in_cut(
+    store: &mut (impl CodecStore + ?Sized),
+    replaced_records: &mut std::collections::HashMap<PublicationKey, NodeDigest>,
+    record: sc::RefView<'_>,
+    batch: &str,
+    batch_step: &[PathStep],
+) -> Result<NodeDigest, String> {
+    let key = publication_key(record);
+    if let Some(&resolved) = replaced_records.get(&key) {
+        return Ok(resolved);
+    }
+    let updated = store.replace_ref(record, batch_step, batch).map_err(err)?;
+    let resolved = updated.digest().map_err(err)?;
+    replaced_records.insert(key, resolved);
+    Ok(resolved)
+}
+
 fn resolve_objects(
     store: &mut (impl CodecStore + ?Sized),
     root: &mut RefValue,
@@ -1404,6 +1424,7 @@ fn resolve_objects(
     family: ObjectFamily,
     mut memo: Option<&mut NativePublicationMemo<'_>>,
     mut projection: Option<&mut PublicationProjection<'_, '_>>,
+    replaced_records: &mut std::collections::HashMap<PublicationKey, NodeDigest>,
 ) -> Result<(), String> {
     #[cfg(test)]
     RECORD_RESOLVERS.with(|v| {
@@ -1428,14 +1449,15 @@ fn resolve_objects(
     } else {
         None
     };
+    let batch_replace_mode = projection.is_some() && memo.is_none();
+    let batch_step = batch_replace_mode.then(|| [PathStep::Field("batch_id".into())]);
+    let mut updated_elems = if batch_replace_mode {
+        Vec::<VV<'_>>::with_capacity(n as usize)
+    } else {
+        Vec::new()
+    };
+    let mut any_replaced = false;
     for i in 0..n {
-        let path = PublicationPath::new(
-            store,
-            [
-                sc::path::PathStepView::Field(name),
-                sc::path::PathStepView::Index(i),
-            ],
-        )?;
         let record = if let Some(cursor) = &mut cursor {
             store.next_array_member(cursor).map_err(err)?
         } else if let Some(items) = &items {
@@ -1522,17 +1544,63 @@ fn resolve_objects(
                 return Err(err(format!("{k} 与独立记录不同")));
             }
         }
-        resolve_record_batch_projected(
-            store,
-            root,
-            &path.steps,
-            &record,
-            b.first,
-            &b.batch,
-            m,
-            batch,
-            projection.as_deref_mut(),
-        )?;
+        if let (Some(p), Some(step)) = (projection.as_deref_mut(), batch_step.as_ref()) {
+            let value = match fields.get_admitted(store, "batch_id")? {
+                Some(v) => v,
+                None => store
+                    .lookup_field_ref(record.view(), "batch_id")
+                    .map_err(err)?,
+            };
+            if b.first == m.generation {
+                if b.batch.as_str() != batch || value.kind() != Kind::TemplateBatch {
+                    return Err(err("本批出生索引/占位不符"));
+                }
+                let resolved = resolve_record_batch_digest_in_cut(
+                    store,
+                    replaced_records,
+                    record.view(),
+                    batch,
+                    step,
+                )?;
+                updated_elems.push(VV::Edge(resolved));
+                any_replaced = true;
+            } else {
+                if b.batch.as_str() == batch {
+                    return Err(err("旧出生记录不得换成本批身份"));
+                }
+                let expected_digest = p.batch_digest(store, &b.batch)?;
+                if value.digest().map_err(err)? != expected_digest {
+                    return Err(err("batch_id 与独立记录不同"));
+                }
+                updated_elems.push(VV::Edge(record.digest().map_err(err)?));
+            }
+        } else {
+            let path = PublicationPath::new(
+                store,
+                [
+                    sc::path::PathStepView::Field(name),
+                    sc::path::PathStepView::Index(i),
+                ],
+            )?;
+            resolve_record_batch(
+                store,
+                root,
+                &path.steps,
+                &record,
+                b.first,
+                &b.batch,
+                m,
+                batch,
+            )?;
+        }
+    }
+    if any_replaced {
+        let built = store
+            .write_template_view(VV::Array(&updated_elems))
+            .map_err(err)?;
+        *root = store
+            .replace_field_edge_ref(root.view(), name, built.digest)
+            .map_err(err)?;
     }
     Ok(())
 }
@@ -1543,6 +1611,8 @@ fn resolve_observations(
     m: &MetadataView<'_>,
     batch: &str,
     delta: bool,
+    mut projection: Option<&mut PublicationProjection<'_, '_>>,
+    replaced_records: &mut std::collections::HashMap<PublicationKey, NodeDigest>,
 ) -> Result<(), String> {
     #[cfg(test)]
     RECORD_RESOLVERS.with(|v| {
@@ -1566,7 +1636,85 @@ fn resolve_observations(
     }
     let mut seen = NativeSet::default();
     let mut cursor = store.array_cursor(array.view()).map_err(err)?;
+    let items = if cursor.is_none() && store.audit_full_array_scan() {
+        Some(store.lookup_array_ref(array.view()).map_err(err)?)
+    } else {
+        None
+    };
+    let batch_replace_mode = projection.is_some();
+    let batch_step = batch_replace_mode.then(|| [PathStep::Field("batch_id".into())]);
+    let mut updated_elems = if batch_replace_mode {
+        Vec::<VV<'_>>::with_capacity(n as usize)
+    } else {
+        Vec::new()
+    };
+    let mut any_replaced = false;
     for i in 0..n {
+        if let (Some(p), Some(step)) = (projection.as_deref_mut(), batch_step.as_ref()) {
+            let record = if let Some(cursor) = &mut cursor {
+                store.next_array_member(cursor).map_err(err)?
+            } else if let Some(items) = &items {
+                store.native_ref_clone(&items[i as usize]).map_err(err)?
+            } else {
+                store
+                    .lookup_ref(array.view(), &[PathStep::Index(i)])
+                    .map_err(err)?
+            };
+            let fields = p.read_obs_fields(store, record.view())?;
+            let id = match fields.get("observation_id") {
+                Some(v) => v.digest().map_err(err)?,
+                None => store
+                    .lookup_field_ref(record.view(), "observation_id")
+                    .map_err(err)?
+                    .digest()
+                    .map_err(err)?,
+            };
+            if !expected.contains(&id) || !seen.insert_admitted(id, store).map_err(err)? {
+                return Err(err("观察有越界/重复身份"));
+            }
+            let b = &births[&id];
+            let actual_kind = match fields.get("kind") {
+                Some(v) => v.digest().map_err(err)?,
+                None => store
+                    .lookup_field_ref(record.view(), "kind")
+                    .map_err(err)?
+                    .digest()
+                    .map_err(err)?,
+            };
+            if actual_kind != p.string_digest(store, &b.kind)? {
+                return Err(err("kind 与独立记录不同"));
+            }
+            let batch_val = match fields.get_admitted(store, "batch_id")? {
+                Some(v) => v,
+                None => store
+                    .lookup_field_ref(record.view(), "batch_id")
+                    .map_err(err)?,
+            };
+            if b.first == m.generation {
+                if b.batch.as_str() != batch || batch_val.kind() != Kind::TemplateBatch {
+                    return Err(err("本批出生索引/占位不符"));
+                }
+                let resolved = resolve_record_batch_digest_in_cut(
+                    store,
+                    replaced_records,
+                    record.view(),
+                    batch,
+                    step,
+                )?;
+                updated_elems.push(VV::Edge(resolved));
+                any_replaced = true;
+            } else {
+                if b.batch.as_str() == batch {
+                    return Err(err("旧出生记录不得换成本批身份"));
+                }
+                let expected_digest = p.batch_digest(store, &b.batch)?;
+                if batch_val.digest().map_err(err)? != expected_digest {
+                    return Err(err("batch_id 与独立记录不同"));
+                }
+                updated_elems.push(VV::Edge(record.digest().map_err(err)?));
+            }
+            continue;
+        }
         let path = PublicationPath::new(
             store,
             [
@@ -1580,6 +1728,8 @@ fn resolve_observations(
                 .map_err(err)?
                 .map(RefValue::Plain)
                 .ok_or_else(|| err("数组游标提前结束"))?
+        } else if let Some(items) = &items {
+            store.native_ref_clone(&items[i as usize]).map_err(err)?
         } else {
             store.lookup_ref(root.view(), &path.steps).map_err(err)?
         };
@@ -1603,6 +1753,14 @@ fn resolve_observations(
             m,
             batch,
         )?;
+    }
+    if any_replaced {
+        let built = store
+            .write_template_view(VV::Array(&updated_elems))
+            .map_err(err)?;
+        *root = store
+            .replace_field_edge_ref(root.view(), "observations", built.digest)
+            .map_err(err)?;
     }
     Ok(())
 }
@@ -2207,7 +2365,7 @@ mod tests {
         let foreign_reader = HashReader::ordinary_publication_reader_for_test(&mut foreign_source);
         assert!(projection.check(&tx, &foreign_reader).is_err());
         projection.commit_cut();
-        assert!(projection.previous.is_empty() && projection.batch_previous.is_empty());
+        assert!(projection.previous.is_empty() && projection.obs_previous.is_empty());
         drop(projection);
         assert_eq!(ORDINARY_PUBLICATION_BYTES.with(|s| s.get().0), 0);
         let heap = crate::v3::audit_owner::allocation_probe::Window::start();
@@ -3157,14 +3315,31 @@ pub(crate) struct PublicationProjection<'scope, 'tx> {
     reader: *const (),
     previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
-    batch_previous: std::collections::HashMap<PublicationKey, ContentRef>,
-    batch_current: std::collections::HashMap<PublicationKey, ContentRef>,
+    obs_previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
+    obs_current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     batch_digests: std::collections::HashMap<String, NodeDigest>,
     peak_bytes: usize,
 }
-type PublicationKey = (String, String, &'static str, Option<u64>);
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum PublicationKey {
+    Canonical(NodeDigest, &'static str, Option<u64>),
+    Raw(String, String, &'static str, Option<u64>),
+}
+impl PublicationKey {
+    fn heap_bytes(&self) -> usize {
+        match self {
+            Self::Canonical(..) => 0,
+            Self::Raw(f, r, ..) => f.capacity() + r.capacity(),
+        }
+    }
+}
 fn publication_key(record: sc::RefView<'_>) -> PublicationKey {
-    (
+    if record.format() == sc::CONTENT_FORMAT {
+        if let Ok(digest) = record.digest() {
+            return PublicationKey::Canonical(digest, record.kind().name(), record.extent());
+        }
+    }
+    PublicationKey::Raw(
         record.format().into(),
         record.root().into(),
         record.kind().name(),
@@ -3186,8 +3361,8 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             reader: store as *const _ as *const (),
             previous: Default::default(),
             current: Default::default(),
-            batch_previous: Default::default(),
-            batch_current: Default::default(),
+            obs_previous: Default::default(),
+            obs_current: Default::default(),
             batch_digests: Default::default(),
             peak_bytes: 0,
         })
@@ -3204,8 +3379,8 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             reader: store as *const _ as *const (),
             previous: Default::default(),
             current: Default::default(),
-            batch_previous: Default::default(),
-            batch_current: Default::default(),
+            obs_previous: Default::default(),
+            obs_current: Default::default(),
             batch_digests: Default::default(),
             peak_bytes: 0,
         })
@@ -3225,37 +3400,43 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         r: sc::RefView<'_>,
     ) -> Result<PublicationFields, String> {
         let k = publication_key(r);
-        let fields = match self.current.get(&k).or_else(|| self.previous.get(&k)) {
+        if let Some(fields) = self.current.get(&k) {
+            return Ok(PublicationFields::Ordinary(std::rc::Rc::clone(fields)));
+        }
+        let fields = match self.previous.get(&k) {
             Some(fields) => std::rc::Rc::clone(fields),
-            None => std::rc::Rc::new(read_publication_fields(store, r)?),
+            None => {
+                #[cfg(test)]
+                NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.set(v.get() + 1));
+                std::rc::Rc::new(
+                    store
+                        .lookup_subset_ref(r, ORDINARY_OBJECT_FIELD_NAMES)
+                        .map_err(err)?,
+                )
+            }
         };
         self.current.insert(k, std::rc::Rc::clone(&fields));
         Ok(PublicationFields::Ordinary(fields))
     }
-    fn read_batch(
+    fn read_obs_fields(
         &mut self,
         store: &mut (impl CodecStore + ?Sized),
         r: sc::RefView<'_>,
-    ) -> Result<RefValue, String> {
+    ) -> Result<PublicationFields, String> {
         let k = publication_key(r);
-        let value = match self
-            .batch_current
-            .get(&k)
-            .or_else(|| self.batch_previous.get(&k))
-        {
-            Some(value) => value.clone(),
-            None => {
-                let value = store.lookup_field_ref(r, "batch_id").map_err(err)?;
-                ContentRef {
-                    format: value.view().format().into(),
-                    root: value.root().into(),
-                    kind: value.kind(),
-                    extent: value.extent(),
-                }
-            }
+        if let Some(fields) = self.obs_current.get(&k) {
+            return Ok(PublicationFields::Ordinary(std::rc::Rc::clone(fields)));
+        }
+        let fields = match self.obs_previous.get(&k) {
+            Some(fields) => std::rc::Rc::clone(fields),
+            None => std::rc::Rc::new(
+                store
+                    .lookup_subset_ref(r, ORDINARY_OBS_FIELD_NAMES)
+                    .map_err(err)?,
+            ),
         };
-        self.batch_current.insert(k, value.clone());
-        Ok(value.into())
+        self.obs_current.insert(k, std::rc::Rc::clone(&fields));
+        Ok(PublicationFields::Ordinary(fields))
     }
     fn string_digest(
         &mut self,
@@ -3279,8 +3460,8 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
     pub(crate) fn commit_cut(&mut self) {
         self.measure();
         self.previous = std::mem::take(&mut self.current);
-        self.batch_previous = std::mem::take(&mut self.batch_current);
-        if self.previous.is_empty() && self.batch_previous.is_empty() {
+        self.obs_previous = std::mem::take(&mut self.obs_current);
+        if self.previous.is_empty() && self.obs_previous.is_empty() {
             self.batch_digests.clear();
         }
         self.measure();
@@ -3288,11 +3469,16 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
     fn measure(&mut self) {
         let mut pointers = std::collections::HashSet::new();
         let mut bytes = 0usize;
-        for map in [&self.previous, &self.current] {
+        for map in [
+            &self.previous,
+            &self.current,
+            &self.obs_previous,
+            &self.obs_current,
+        ] {
             bytes += map.capacity()
                 * (std::mem::size_of::<(PublicationKey, std::rc::Rc<RefFields<'static>>)>() + 1);
             for (k, fields) in map {
-                bytes += k.0.capacity() + k.1.capacity();
+                bytes += k.heap_bytes();
                 if pointers.insert(std::rc::Rc::as_ptr(fields)) {
                     if let RefFields::Plain(fields) = &**fields {
                         bytes += fields
@@ -3303,15 +3489,6 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                     }
                 }
             }
-        }
-        for map in [&self.batch_previous, &self.batch_current] {
-            bytes += map.capacity() * (std::mem::size_of::<(PublicationKey, ContentRef)>() + 1);
-            bytes += map
-                .iter()
-                .map(|(k, r)| {
-                    k.0.capacity() + k.1.capacity() + r.format.capacity() + r.root.capacity()
-                })
-                .sum::<usize>();
         }
         self.peak_bytes = self.peak_bytes.max(bytes);
         #[cfg(test)]

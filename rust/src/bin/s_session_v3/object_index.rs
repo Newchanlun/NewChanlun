@@ -1662,6 +1662,34 @@ fn plan_from_candidates(
     })
 }
 
+fn str_node_digest(text: &str) -> NodeDigest {
+    let b = text.as_bytes();
+    let root = sc::bytes_root(b);
+    let mut body = [0u8; 40];
+    body[..8].copy_from_slice(&(b.len() as u64).to_be_bytes());
+    body[8..].copy_from_slice(&root);
+    sc::frame(sc::tag::STRING, &body)
+}
+
+fn num_node_digest(v: i64) -> NodeDigest {
+    let dec = bj::Decimal::new(v);
+    let b = dec.text().as_bytes();
+    let root = sc::bytes_root(b);
+    let mut body = [0u8; 40];
+    body[..8].copy_from_slice(&(b.len() as u64).to_be_bytes());
+    body[8..].copy_from_slice(&root);
+    sc::frame(sc::tag::NUMBER, &body)
+}
+
+fn is_canonical_batch3_id(batch_id: &str) -> bool {
+    batch_id.strip_prefix("batch3-").is_some_and(|hex| {
+        hex.len() == 64
+            && hex
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+}
+
 /// 对持久三种记录逐字段对拍，不展开 payload/input_refs/source_coords 大载荷。
 fn bind_originals(
     s: &mut (impl CodecStore + ?Sized),
@@ -1669,6 +1697,7 @@ fn bind_originals(
     leaf_bindings: &mut Option<ShapeLeafBindings<'_>>,
     ordinary_leaves: Option<&mut std::collections::HashSet<[NodeDigest; 2]>>,
 ) -> Result<(), String> {
+    let ordinary_fast = ordinary_leaves.is_some();
     let shape = e.slot.is_shape();
     let generated_ref = built_ref(s, &e.generated)?;
     let internal_ref = built_ref(s, &e.internal)?;
@@ -1814,8 +1843,61 @@ fn bind_originals(
     if r.immutable_for_check(s, shape)? != e.immutable {
         return Err(err("不可变内容根不符"));
     }
-    if wire_at(s, e, e.life.first_known_generation)? != e.birth_wire {
-        return Err(err("出生公开元数据与独立记录不同"));
+    let fast_birth_wire_ok = if ordinary_fast
+        && e.birth_wire.view().format() == sc::CONTENT_FORMAT
+        && e.birth_wire.kind() == Kind::Object
+        && e.birth_wire.extent()
+            == Some(if shape {
+                object_records::SHAPE_WIRE_FIELDS.len() as u64
+            } else {
+                object_records::TYPED_WIRE_FIELDS.len() as u64
+            }) {
+        if let BatchView::Existing(saved_batch) = e.life.view().batch {
+            if is_canonical_batch3_id(saved_batch) {
+                let birth_life = effective_life(e, e.life.first_known_generation)?;
+                object_records::validate_life_view(
+                    birth_life,
+                    e.life.first_known_generation,
+                    e.id.as_str(),
+                )
+                .map_err(err)?;
+                let check_str = |key: &str, expected: &str| -> Result<bool, String> {
+                    let Some(v) = w.0.get(key) else {
+                        return Ok(false);
+                    };
+                    Ok(v.kind() == Kind::String
+                        && v.digest().map_err(err)? == str_node_digest(expected))
+                };
+                let check_null =
+                    |key: &str| -> bool { w.0.get(key).is_some_and(|v| v.kind() == Kind::Null) };
+                let first_s = bj::Decimal::new(e.life.first_known_generation);
+                let pub_s = bj::Decimal::new(e.life.published_generation);
+                let matched = check_str("batch_id", saved_batch)?
+                    && check_str("first_known_generation", first_s.text())?
+                    && check_str("first_known_cut", e.life.first_known_cut.as_str())?
+                    && check_str("published_generation", pub_s.text())?
+                    && check_null("withdrawn_generation")
+                    && check_null("withdrawal_reason")
+                    && check_null("superseded_by")
+                    && check_str("lifecycle", "active")?;
+                Some(matched)
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    match fast_birth_wire_ok {
+        Some(true) => {}
+        Some(false) => return Err(err("出生公开元数据与独立记录不同")),
+        None => {
+            if wire_at(s, e, e.life.first_known_generation)? != e.birth_wire {
+                return Err(err("出生公开元数据与独立记录不同"));
+            }
+        }
     }
     Ok(())
 }
@@ -2217,9 +2299,17 @@ fn load_in_store(
         bind_originals(s, e, &mut leaf_bindings, ordinary_leaves.as_mut())?;
         #[cfg(test)]
         super::state::trace_event("object_index_wire_at", Some(e.life.first_known_generation));
-        let wire = wire_at(s, e, latest)?;
-        if let Some(cache) = preloaded_withdrawn.as_deref_mut() {
-            cache.push(e.life.withdrawn_generation.map(|_| wire));
+        if ordinary_leaves.is_some() && e.life.withdrawn_generation.is_none() {
+            let life = effective_life(e, latest)?;
+            object_records::validate_life_view(life, latest, e.id.as_str()).map_err(err)?;
+            if let Some(cache) = preloaded_withdrawn.as_deref_mut() {
+                cache.push(None);
+            }
+        } else {
+            let wire = wire_at(s, e, latest)?;
+            if let Some(cache) = preloaded_withdrawn.as_deref_mut() {
+                cache.push(e.life.withdrawn_generation.map(|_| wire));
+            }
         }
         validate_withdrawal_target(e, &out, &by_id)?;
     }
@@ -3225,6 +3315,9 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
     } else {
         None
     };
+    let fast_member_scan = sweep.is_none() && allocation.is_none() && s.codec_work().is_none();
+    let expected_gen_num = num_node_digest(g);
+    let expected_cut_str = str_node_digest(&format!("cut-{}", cut_number.text()));
     for n in 0..objects.extent().ok_or_else(|| err("生成集缺长度"))? {
         let object = if let Some(cursor) = &mut cursor {
             s.next_array_member(cursor).map_err(err)?
@@ -3234,7 +3327,27 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
             s.lookup_ref(objects.view(), &[PathStep::Index(n)])
                 .map_err(err)?
         };
-        let id = text_ref(s, object.view(), "object_id")?;
+        let preloaded = if fast_member_scan && object.kind() == Kind::Object {
+            match object.extent() {
+                Some(15) => {
+                    OwnerFields::read(s, object.view(), &object_records::SHAPE_SEALED_FIELDS)
+                        .ok()
+                        .map(|f| (true, f))
+                }
+                Some(10) => {
+                    OwnerFields::read(s, object.view(), &object_records::TYPED_SEALED_FIELDS)
+                        .ok()
+                        .map(|f| (false, f))
+                }
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let id = match &preloaded {
+            Some((_, fields)) => fields.text(s, "object_id")?,
+            None => text_ref(s, object.view(), "object_id")?,
+        };
         s.native_map_room(&mut seen).map_err(err)?;
         if seen
             .insert(s.native_text(id.as_str())?, ())
@@ -3258,13 +3371,52 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
         } else {
             &object_records::TYPED_SEALED_FIELDS
         };
-        let fields = OwnerFields::read(s, object.view(), names)?;
-        if object.kind() != Kind::Object
-            || object.extent() != Some(if e.slot.is_shape() { 15 } else { 10 })
-            || fields.integer(s, "first_known_generation")? != g
-            || fields.integer(s, "published_generation")? != g
-            || fields.text(s, "first_known_cut")?.strip_prefix("cut-") != Some(cut_number.text())
-        {
+        let fields = match preloaded {
+            Some((is_shape, f)) if is_shape == e.slot.is_shape() => f,
+            _ => OwnerFields::read(s, object.view(), names)?,
+        };
+        let meta_ok = if fast_member_scan {
+            let fg_ok = match fields.0.get("first_known_generation") {
+                Some(v)
+                    if v.kind() == Kind::Number && v.digest().map_err(err)? == expected_gen_num =>
+                {
+                    true
+                }
+                _ => fields.integer(s, "first_known_generation")? == g,
+            };
+            let pg_ok = match fields.0.get("published_generation") {
+                Some(v)
+                    if v.kind() == Kind::Number && v.digest().map_err(err)? == expected_gen_num =>
+                {
+                    true
+                }
+                _ => fields.integer(s, "published_generation")? == g,
+            };
+            let cut_ok = match fields.0.get("first_known_cut") {
+                Some(v)
+                    if v.kind() == Kind::String && v.digest().map_err(err)? == expected_cut_str =>
+                {
+                    true
+                }
+                _ => {
+                    fields.text(s, "first_known_cut")?.strip_prefix("cut-")
+                        == Some(cut_number.text())
+                }
+            };
+            object.kind() == Kind::Object
+                && object.extent() == Some(if e.slot.is_shape() { 15 } else { 10 })
+                && fg_ok
+                && pg_ok
+                && cut_ok
+        } else {
+            object.kind() == Kind::Object
+                && object.extent() == Some(if e.slot.is_shape() { 15 } else { 10 })
+                && fields.integer(s, "first_known_generation")? == g
+                && fields.integer(s, "published_generation")? == g
+                && fields.text(s, "first_known_cut")?.strip_prefix("cut-")
+                    == Some(cut_number.text())
+        };
+        if !meta_ok {
             return Err(err("生成对象字段/当代元数据不符"));
         }
         if fields.immutable_for_check(s, e.slot.is_shape())? != e.immutable {
