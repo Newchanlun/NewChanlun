@@ -109,7 +109,9 @@ pub(super) fn resolve_current_births_with_workspace(
     manifest: &UnpublishedManifest,
     workspace: Option<content_manifest::PreparedManifestWorkspace>,
 ) -> Result<ResolvedTemplates, String> {
-    resolve_current_births_with_workspace_admitted(tx, token, m, roots, manifest, workspace, None)
+    resolve_current_births_with_workspace_admitted(
+        tx, token, m, roots, manifest, workspace, None, false,
+    )
 }
 #[cfg(feature = "s_incremental")]
 pub(super) fn resolve_current_births_with_workspace_admitted(
@@ -120,9 +122,10 @@ pub(super) fn resolve_current_births_with_workspace_admitted(
     manifest: &UnpublishedManifest,
     workspace: Option<content_manifest::PreparedManifestWorkspace>,
     work: Option<&WorkScope>,
+    allow_tx_material_cache: bool,
 ) -> Result<ResolvedTemplates, String> {
     let Some(workspace) = workspace else {
-        if work.is_none() {
+        if allow_tx_material_cache && work.is_none() {
             verify_current_begin_admitted(tx, token, m.view(), None)?;
             let computed = {
                 let mut store = content_store::TxMaterialStore::new(tx).map_err(err)?;

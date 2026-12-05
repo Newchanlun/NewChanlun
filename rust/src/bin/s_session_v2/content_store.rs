@@ -1147,15 +1147,19 @@ impl<'a, 'conn> TxMaterialStore<'a, 'conn> {
         let mut insert_can_preserve = false;
         let mut data_version = None;
         if enabled {
-            let iso: Vec<i64> =
-                native_pragma_rows(tx, "PRAGMA read_uncommitted", &["read_uncommitted"], |r| {
-                    r.get(0)
-                })?;
-            if iso.as_slice() != [0] {
-                enabled = false;
-            } else {
-                insert_can_preserve = native_insert_can_preserve(tx)?;
-                if !insert_can_preserve {
+            // 仅缓存资格探测失败（如授权器拒绝/忽略 PRAGMA）时降级禁用缓存，不中止普通业务事务。
+            match native_pragma_rows(tx, "PRAGMA read_uncommitted", &["read_uncommitted"], |r| {
+                r.get::<_, i64>(0)
+            }) {
+                Ok(iso) if iso.as_slice() == [0] => match native_insert_can_preserve(tx) {
+                    Ok(true) => {
+                        insert_can_preserve = true;
+                    }
+                    Ok(false) | Err(_) => {
+                        enabled = false;
+                    }
+                },
+                Ok(_) | Err(_) => {
                     enabled = false;
                 }
             }
@@ -1979,7 +1983,11 @@ impl NodeSource for ReadStore<'_> {
                 )
                 .map(Some);
             }
-            frames.frames.len() < SNAPSHOT_FRAME_ENTRIES && frames.bytes < SNAPSHOT_FRAME_BYTES
+            frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
+                && frames
+                    .bytes
+                    .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
+                    <= SNAPSHOT_FRAME_BYTES
         } else {
             false
         };
@@ -2898,20 +2906,44 @@ mod tests {
         let mut tx = conn.transaction().unwrap();
         init_schema(&tx).unwrap();
         let a = s_content::frame(s_content::tag::BYTES_CHUNK, b"alpha");
-        TxStore::new(&tx)
-            .unwrap()
-            .put(a, s_content::tag::BYTES_CHUNK, b"alpha")
-            .unwrap();
+        let b = s_content::frame(s_content::tag::BYTES_CHUNK, b"beta");
+        let c = s_content::frame(s_content::tag::BYTES_CHUNK, b"gamma");
+        {
+            let mut seed = TxStore::new(&tx).unwrap();
+            seed.put(a, s_content::tag::BYTES_CHUNK, b"alpha").unwrap();
+            seed.put(b, s_content::tag::BYTES_CHUNK, b"beta").unwrap();
+        }
         {
             let mut store = TxMaterialStore::new(&mut tx).unwrap();
             assert!(store.checked_read(&a).unwrap().is_some());
-            // 错误 put（摘要不符）必须清空缓存，下次读取重新走 SQL。
+            assert!(store.checked_read(&b).unwrap().is_some());
+            // 错误 put（摘要不符）必须清空整张缓存，而不仅是驱逐目标摘要 b：回读另一已缓存摘要 a 必须走 SQL。
             assert!(store
-                .put(a, s_content::tag::BYTES_CHUNK, b"tampered")
+                .put(b, s_content::tag::BYTES_CHUNK, b"tampered")
                 .is_err());
             let sql0 = sql_reads_on_thread();
             assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
             assert_eq!(sql_reads_on_thread() - sql0, 1);
+        }
+        // 授权器仅拒绝/忽略 PRAGMA 时，缓存探针应降级关闭缓存而非中止普通读写。
+        use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+        for decision in [Authorization::Deny, Authorization::Ignore] {
+            tx.authorizer(Some(move |ctx: AuthContext<'_>| match ctx.action {
+                AuthAction::Pragma { .. } => decision,
+                _ => Authorization::Allow,
+            }))
+            .unwrap();
+            {
+                let mut store = TxMaterialStore::new(&mut tx).unwrap();
+                assert!(!store.enabled);
+                let sql0 = sql_reads_on_thread();
+                assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+                assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+                assert_eq!(sql_reads_on_thread() - sql0, 2);
+                store.put(c, s_content::tag::BYTES_CHUNK, b"gamma").unwrap();
+            }
+            tx.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
+                .unwrap();
         }
         // TEMP 遮蔽 s_content_nodes 时不得启用缓存，照实返回 None。
         tx.execute_batch(

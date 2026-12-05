@@ -100,6 +100,8 @@ pub(super) fn publish_borrowed(
         None,
         #[cfg(feature = "s_incremental")]
         None,
+        #[cfg(feature = "s_incremental")]
+        false,
     )
 }
 #[cfg(all(test, feature = "s_incremental"))]
@@ -130,6 +132,7 @@ pub(super) fn publish_borrowed_staged(
         workspace,
         work,
         source_manifest,
+        false,
     )
 }
 #[cfg(feature = "s_incremental")]
@@ -156,6 +159,7 @@ pub(super) fn publish_borrowed_with_workspace(
         workspace,
         None,
         None,
+        false,
     )
 }
 #[cfg(feature = "s_incremental")]
@@ -171,6 +175,7 @@ pub(super) fn publish_borrowed_with_workspace_admitted(
     #[cfg(feature = "s_incremental")] source_manifest: Option<
         content_manifest::ManifestSourceReceipt,
     >,
+    allow_tx_material_cache: bool,
 ) -> Result<CommitReceipt, String> {
     publish_prepared_inner(
         tx,
@@ -186,6 +191,7 @@ pub(super) fn publish_borrowed_with_workspace_admitted(
         workspace,
         work,
         source_manifest,
+        allow_tx_material_cache,
     )
 }
 fn publish_prepared_inner(
@@ -204,6 +210,7 @@ fn publish_prepared_inner(
     #[cfg(feature = "s_incremental")] source_manifest: Option<
         content_manifest::ManifestSourceReceipt,
     >,
+    #[cfg(feature = "s_incremental")] allow_tx_material_cache: bool,
 ) -> Result<CommitReceipt, String> {
     let m = metadata;
     let (count, head): (i64, i64) = tx
@@ -236,6 +243,7 @@ fn publish_prepared_inner(
             manifest,
             workspace,
             work,
+            allow_tx_material_cache,
         )?,
     };
     #[cfg(all(not(test), feature = "s_incremental"))]
@@ -247,6 +255,7 @@ fn publish_prepared_inner(
         manifest,
         workspace,
         work,
+        allow_tx_material_cache,
     )?;
     #[cfg(not(feature = "s_incremental"))]
     let resolved =

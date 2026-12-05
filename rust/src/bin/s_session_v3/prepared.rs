@@ -777,6 +777,7 @@ impl Runtime {
                 prepared.workspace,
                 work,
                 prepared.source_manifest,
+                prepared.allow_tx_material_cache,
             );
             #[cfg(not(feature = "s_incremental"))]
             commit::publish_borrowed(
@@ -1172,6 +1173,7 @@ impl Runtime {
                 policy_records,
                 workspace,
                 source_manifest,
+                allow_tx_material_cache: false,
             });
         }
         let effective = super::business_json::effective(audited.raw.view(), None)?;
@@ -1310,21 +1312,25 @@ impl Runtime {
                 policy_records,
                 workspace,
                 source_manifest,
+                allow_tx_material_cache: false,
             });
         }
         let _ = use_lease;
         drop(control);
         #[cfg(feature = "s_incremental")]
-        let use_tx_mat = work.is_none() && audited.budget.is_none() && {
-            #[cfg(test)]
-            {
-                stage.is_none()
-            }
-            #[cfg(not(test))]
-            {
-                true
-            }
-        };
+        let use_tx_mat = matches!(self.mode, s_allocation::Mode::Ordinary)
+            && work.is_none()
+            && audited.budget.is_none()
+            && {
+                #[cfg(test)]
+                {
+                    stage.is_none()
+                }
+                #[cfg(not(test))]
+                {
+                    true
+                }
+            };
         #[cfg(feature = "s_incremental")]
         let products = if use_tx_mat {
             // 仅在 object_index::plan_for_layout（#1488 候选字段 SQL 对拍锁）之后再启用独占事务读缓存，
@@ -1489,6 +1495,8 @@ impl Runtime {
             workspace,
             #[cfg(feature = "s_incremental")]
             source_manifest,
+            #[cfg(feature = "s_incremental")]
+            allow_tx_material_cache: use_tx_mat,
         })
     }
     fn generate_node_products<'raw, S: NodeStore>(
@@ -1913,6 +1921,8 @@ struct Prepared {
     workspace: Option<content_manifest::PreparedManifestWorkspace>,
     #[cfg(feature = "s_incremental")]
     source_manifest: Option<content_manifest::ManifestSourceReceipt>,
+    #[cfg(feature = "s_incremental")]
+    allow_tx_material_cache: bool,
 }
 fn err(e: impl std::fmt::Display) -> String {
     format!("S3PrepareInvalid：{e}")
