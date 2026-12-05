@@ -75,6 +75,7 @@ pub struct MacdSeries {
 /// `out[0]=src[0]`；`out[i]=α*src[i]+(1-α)*out[i-1]`，`α=2/(period+1)`。
 /// bit-exact：α 与递推按固定顺序计算（先 `α*src[i]`，再 `(1-α)*prev`，最后相加）。
 /// 边界条件：`src` 为空 ⟹ 空序列；`period=0` 在 config 校验层拒绝（此处假设 >=1）。
+#[cfg(test)]
 fn ema(src: &[f64], period: u32) -> Vec<f64> {
     let mut out = Vec::with_capacity(src.len());
     if src.is_empty() {
@@ -96,18 +97,40 @@ fn ema(src: &[f64], period: u32) -> Vec<f64> {
 /// `closes` 是逐 bar 收盘价（已量化的 tick 转 f64——MACD 在浮点域，但输入来自整数 tick
 /// 的确定转换，无额外浮点引入）。返回 DIF/DEA/hist 三序列（等长 = closes 长度）。
 pub fn compute_macd(closes: &[f64], cfg: &MacdConfig) -> MacdSeries {
-    let ema_fast = ema(closes, cfg.fast);
-    let ema_slow = ema(closes, cfg.slow);
-    // DIF = EMA_fast - EMA_slow（逐 bar，等长）。
-    let dif: Vec<f64> = ema_fast
-        .iter()
-        .zip(ema_slow.iter())
-        .map(|(f, s)| f - s)
-        .collect();
-    // DEA = EMA(DIF, signal)，首值取首 DIF。
-    let dea = ema(&dif, cfg.signal);
-    // hist = DIF - DEA。
-    let hist: Vec<f64> = dif.iter().zip(dea.iter()).map(|(d, e)| d - e).collect();
+    let n = closes.len();
+    let mut dif = Vec::with_capacity(n);
+    let mut dea = Vec::with_capacity(n);
+    let mut hist = Vec::with_capacity(n);
+    if n == 0 {
+        return MacdSeries { dif, dea, hist };
+    }
+    let alpha_fast = 2.0 / (cfg.fast as f64 + 1.0);
+    let alpha_slow = 2.0 / (cfg.slow as f64 + 1.0);
+    let alpha_signal = 2.0 / (cfg.signal as f64 + 1.0);
+    let one_minus_fast = 1.0 - alpha_fast;
+    let one_minus_slow = 1.0 - alpha_slow;
+    let one_minus_signal = 1.0 - alpha_signal;
+
+    let mut ema_fast = closes[0];
+    let mut ema_slow = closes[0];
+    let d0 = ema_fast - ema_slow;
+    let mut dea_val = d0;
+    dif.push(d0);
+    dea.push(dea_val);
+    hist.push(d0 - dea_val);
+
+    let mut i = 1;
+    while i < n {
+        let c = closes[i];
+        ema_fast = alpha_fast * c + one_minus_fast * ema_fast;
+        ema_slow = alpha_slow * c + one_minus_slow * ema_slow;
+        let d = ema_fast - ema_slow;
+        dea_val = alpha_signal * d + one_minus_signal * dea_val;
+        dif.push(d);
+        dea.push(dea_val);
+        hist.push(d - dea_val);
+        i += 1;
+    }
     MacdSeries { dif, dea, hist }
 }
 
@@ -307,11 +330,25 @@ pub fn same_color_area(hist: &[f64], lo: usize, hi: usize, side: Side) -> f64 {
         return 0.0;
     }
     let mut area = 0.0;
-    for &h in &hist[lo..=hi] {
-        match side {
-            Side::Long if h < 0.0 => area += h.abs(),
-            Side::Short if h > 0.0 => area += h,
-            _ => {}
+    let mut i = lo;
+    match side {
+        Side::Long => {
+            while i <= hi {
+                let h = hist[i];
+                if h < 0.0 {
+                    area += h.abs();
+                }
+                i += 1;
+            }
+        }
+        Side::Short => {
+            while i <= hi {
+                let h = hist[i];
+                if h > 0.0 {
+                    area += h;
+                }
+                i += 1;
+            }
         }
     }
     area
@@ -325,18 +362,24 @@ pub fn same_dir_hist_peak(hist: &[f64], lo: usize, hi: usize, side: Side) -> f64
     if lo > hi || hi >= hist.len() {
         return 0.0;
     }
+    let mut i = lo;
     match side {
-        Side::Long => hist[lo..=hi]
-            .iter()
-            .copied()
-            .fold(f64::INFINITY, f64::min)
-            .min(0.0)
-            .abs(),
-        Side::Short => hist[lo..=hi]
-            .iter()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max)
-            .max(0.0),
+        Side::Long => {
+            let mut acc = f64::INFINITY;
+            while i <= hi {
+                acc = acc.min(hist[i]);
+                i += 1;
+            }
+            acc.min(0.0).abs()
+        }
+        Side::Short => {
+            let mut acc = f64::NEG_INFINITY;
+            while i <= hi {
+                acc = acc.max(hist[i]);
+                i += 1;
+            }
+            acc.max(0.0)
+        }
     }
 }
 
@@ -653,21 +696,26 @@ pub fn segment_dif_peak(dif: &[f64], start: usize, end: usize, direction: Direct
     if start > end || end >= dif.len() {
         return 0.0;
     }
-    let slice = &dif[start..=end];
+    let mut i = start;
     match direction {
         // 向上段：黄白线正峰（max）。缠师顶背驰看黄白线新高与否。
-        Direction::Up => slice
-            .iter()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max)
-            .max(0.0),
+        Direction::Up => {
+            let mut acc = f64::NEG_INFINITY;
+            while i <= end {
+                acc = acc.max(dif[i]);
+                i += 1;
+            }
+            acc.max(0.0)
+        }
         // 向下段：黄白线负峰（|min|）。底背驰看黄白线新低。
-        Direction::Down => slice
-            .iter()
-            .copied()
-            .fold(f64::INFINITY, f64::min)
-            .min(0.0)
-            .abs(),
+        Direction::Down => {
+            let mut acc = f64::INFINITY;
+            while i <= end {
+                acc = acc.min(dif[i]);
+                i += 1;
+            }
+            acc.min(0.0).abs()
+        }
     }
 }
 
@@ -822,6 +870,35 @@ impl AbcDivergence {
 ///
 /// 返回 A 区间 `(λ_A, ρ_A)`（source_index 闭区间）；无匹配段/最后回中枢段之后无同向段 ⟹ None。
 /// 离开走势方向 = 趋势方向（向下趋势=向下离开=底背驰候选；向上趋势=顶背驰候选）。
+#[inline]
+fn seg_start_lower_bound(segments: &[Segment], target: usize) -> usize {
+    let mut lo = 0usize;
+    let mut hi = segments.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if segments[mid].start_index < target {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
+}
+
+#[inline]
+fn seg_start_upper_bound_from(segments: &[Segment], mut lo: usize, target: usize) -> usize {
+    let mut hi = segments.len();
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if segments[mid].start_index <= target {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
+}
+
 pub fn locate_departure_move_a(
     segments: &[Segment],
     anchors: &[Option<Direction>],
@@ -829,24 +906,44 @@ pub fn locate_departure_move_a(
     last_center: &Center,
     trend_dir: Direction,
 ) -> Option<(usize, usize)> {
-    let lo = segments.partition_point(|s| s.start_index < prev_center.end_index);
-    let hi = segments.partition_point(|s| s.start_index < last_center.end_index);
+    let lo = seg_start_lower_bound(segments, prev_center.end_index);
+    let hi = if last_center.end_index < prev_center.end_index {
+        seg_start_lower_bound(segments, last_center.end_index)
+    } else {
+        let mut l = lo;
+        let mut r = segments.len();
+        while l < r {
+            let mid = l + (r - l) / 2;
+            if segments[mid].start_index < last_center.end_index {
+                l = mid + 1;
+            } else {
+                r = mid;
+            }
+        }
+        l
+    };
+    if lo >= hi {
+        return None;
+    }
     let win = &segments[lo..hi];
     let awin = &anchors[lo..hi];
     let lambda_a = episode_start_in(win, awin, prev_center, trend_dir)?;
-    // ★Q7-#1 裁定C：A 段候选筛选用 anchor 方向——fallback 单元不作 A 段方向锚（仍是区间成员）。
-    // ★p117（686 窄域授权，终端背书裁定 T2）：生产第一类调用方（judge_segment）改传结构方向锚
-    // （self），本过滤在该路径退化为结构同向筛选（行程方向=τ）；provenance 锚实参仅余
-    // CandDelta 诊断 provider（recursive_tower）与探针仪器消费——判据函数体未动。
-    let mut it = win
-        .iter()
-        .zip(awin)
-        .filter(|(s, a)| **a == Some(trend_dir) && s.start_index >= lambda_a)
-        .map(|(s, _)| s);
-    let first = it.next()?;
-    let last = it.last().unwrap_or(first);
+    let target_anchor = Some(trend_dir);
+    let mut first_start = None;
+    let mut last_end = 0usize;
+    let mut i = 0;
+    while i < win.len() {
+        let s = &win[i];
+        if awin[i] == target_anchor && s.start_index >= lambda_a {
+            if first_start.is_none() {
+                first_start = Some(s.start_index);
+            }
+            last_end = s.end_index;
+        }
+        i += 1;
+    }
     // I(A) = [episode 首段起点, episode 末同向段终点]（Q5：多段时含中间反向段 bar）。
-    Some((first.start_index, last.end_index))
+    Some((first_start?, last_end))
 }
 
 /// 当前离开 episode 的起点 λ（Q5 + codex ac4 审查 #1/#2 修复的共享定界原语）。
@@ -875,22 +972,41 @@ pub fn episode_start_in(
     c: &Center,
     dir: Direction,
 ) -> Option<usize> {
-    let reenters = |s: &Segment| {
-        s.direction != dir
-            && match dir {
-                Direction::Down => s.end_price >= c.zd,
-                Direction::Up => s.end_price <= c.zg,
+    let mut boundary = 0usize;
+    let mut rev_i = win.len();
+    match dir {
+        Direction::Down => {
+            while rev_i > 0 {
+                rev_i -= 1;
+                let s = &win[rev_i];
+                if s.direction != Direction::Down && s.end_price >= c.zd {
+                    boundary = s.end_index;
+                    break;
+                }
             }
-    };
-    let boundary = win
-        .iter()
-        .rev()
-        .find(|s| reenters(s))
-        .map_or(0, |r| r.end_index);
-    win.iter()
-        .zip(anchors)
-        .find(|(s, a)| **a == Some(dir) && s.start_index >= boundary)
-        .map(|(s, _)| s.start_index)
+        }
+        Direction::Up => {
+            while rev_i > 0 {
+                rev_i -= 1;
+                let s = &win[rev_i];
+                if s.direction != Direction::Up && s.end_price <= c.zg {
+                    boundary = s.end_index;
+                    break;
+                }
+            }
+        }
+    }
+    let target_anchor = Some(dir);
+    let len = win.len().min(anchors.len());
+    let mut i = 0;
+    while i < len {
+        let s = &win[i];
+        if s.start_index >= boundary && anchors[i] == target_anchor {
+            return Some(s.start_index);
+        }
+        i += 1;
+    }
+    None
 }
 
 /// λ_C（Q5 + codex ac4 审查 #2 修复）：离开中枢 `c` 的**当前** episode 首同向段起点，窗口截至
@@ -907,8 +1023,14 @@ pub fn departure_move_c_start(
     dir: Direction,
     until_start: usize,
 ) -> Option<usize> {
-    let lo = segments.partition_point(|s| s.start_index < c.end_index);
-    let hi = segments.partition_point(|s| s.start_index <= until_start);
+    if until_start < c.end_index {
+        return None;
+    }
+    let lo = seg_start_lower_bound(segments, c.end_index);
+    let hi = seg_start_upper_bound_from(segments, lo, until_start);
+    if lo >= hi {
+        return None;
+    }
     episode_start_in(&segments[lo..hi], &anchors[lo..hi], c, dir)
 }
 
@@ -927,17 +1049,27 @@ pub(crate) fn move_range_envelope(
     segments: &[Segment],
     span: (usize, usize),
 ) -> Option<(Tick, Tick)> {
-    segments
-        .iter()
-        .filter(|segment| segment.start_index >= span.0 && segment.end_index <= span.1)
-        .fold(None, |acc, segment| {
+    if span.0 > span.1 {
+        return None;
+    }
+    let mut i = seg_start_lower_bound(segments, span.0);
+    let mut acc: Option<(Tick, Tick)> = None;
+    while i < segments.len() {
+        let segment = &segments[i];
+        if segment.start_index > span.1 {
+            break;
+        }
+        if segment.end_index <= span.1 {
             let lo = segment.start_price.min(segment.end_price);
             let hi = segment.start_price.max(segment.end_price);
-            Some(match acc {
+            acc = Some(match acc {
                 None => (lo, hi),
                 Some((old_lo, old_hi)) => (old_lo.min(lo), old_hi.max(hi)),
-            })
-        })
+            });
+        }
+        i += 1;
+    }
+    acc
 }
 
 #[cfg(test)]

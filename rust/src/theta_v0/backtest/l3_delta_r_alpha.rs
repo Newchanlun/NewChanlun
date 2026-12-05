@@ -272,6 +272,18 @@ pub fn build_mu_from_bars(
     config: &ThetaConfig,
     time_block_base: u32,
 ) -> (MuEstimator, Vec<ResidualTrade>) {
+    // ── G4：生产 π fill loop 产 typed ledger（唯一状态机——interpret/AncOK/KThetaRiskGate/
+    //    censored Hold；τ^reverse 平行简化状态机已删除）。──
+    let ledger = super::runner::typed_ledger_from_bars(bars, config);
+    build_mu_from_ledger(bars, config, time_block_base, &ledger)
+}
+
+fn build_mu_from_ledger(
+    bars: &[Bar],
+    config: &ThetaConfig,
+    time_block_base: u32,
+    ledger: &[super::runner::TypedTrade],
+) -> (MuEstimator, Vec<ResidualTrade>) {
     let n = bars.len();
     let stats = research_stats();
     let fee_rate =
@@ -280,13 +292,9 @@ pub fn build_mu_from_bars(
     // 因果 B̂ 估计锚：slice 内首个可交易 bar（价/索引）。ĝ=(P_entry−P_first)/(entry−first) 只用过去信息。
     let first_tradable = (0..n).find(|&j| !bars[j].untradable && bars[j].close > 0);
 
-    // ── G4：生产 π fill loop 产 typed ledger（唯一状态机——interpret/AncOK/KThetaRiskGate/
-    //    censored Hold；τ^reverse 平行简化状态机已删除）。──
-    let ledger = super::runner::typed_ledger_from_bars(bars, config);
-
     let mut est = MuEstimator::new();
-    let mut records: Vec<ResidualTrade> = Vec::new();
-    for t in &ledger {
+    let mut records: Vec<ResidualTrade> = Vec::with_capacity(ledger.len());
+    for t in ledger {
         // M3 穷尽守恒（TARGET_STRATEGY_MAXFULL.md §M3 `𝒳=⊔C_z`）：ledger 每笔的入 records
         // 判定单源经 [`ledger_disposition`]——两处「静默 continue」显式化为记账排除类，使
         // `|ledger| = kept + Σ排除类`（穷尽账本，assert_ledger_records_conservation 验）。
@@ -398,25 +406,40 @@ fn delta_r_stats(
     };
 
     // ΔR 序列 block bootstrap（H0：mean ≤ 0）——seed 冻结，块长保留 bar 级自相关。
-    let mut rng = SplitMix64::new(PREREG_SEED);
     let n_resample = stats.delta_r_n_resample;
     let block = stats.delta_r_block_len;
-    let mut n_le_0 = 0usize;
-    for _ in 0..n_resample {
-        let mut total = 0.0;
-        let mut filled = 0usize;
-        while filled < n {
-            let start = rng.next_below(n);
-            let take = block.min(n - filled);
-            for k in 0..take {
-                total += dr_norm[(start + k) % n];
+    let n_le_0 = if dr_norm.iter().all(|&d| d == 0.0) {
+        n_resample
+    } else {
+        let mut rng = SplitMix64::new(PREREG_SEED);
+        let mut count = 0usize;
+        for _ in 0..n_resample {
+            let mut total = 0.0;
+            let mut filled = 0usize;
+            while filled < n {
+                let start = rng.next_below(n);
+                let take = block.min(n - filled);
+                let end = start + take;
+                if end <= n {
+                    for &x in &dr_norm[start..end] {
+                        total += x;
+                    }
+                } else {
+                    for &x in &dr_norm[start..] {
+                        total += x;
+                    }
+                    for &x in &dr_norm[..end - n] {
+                        total += x;
+                    }
+                }
+                filled += take;
             }
-            filled += take;
+            if total <= 0.0 {
+                count += 1;
+            }
         }
-        if total <= 0.0 {
-            n_le_0 += 1;
-        }
-    }
+        count
+    };
     let boot_pvalue = n_le_0 as f64 / n_resample as f64;
     let _ = nav0; // mean/sharpe 在归一化口径上，nav0 仅文档语义
 
@@ -2700,7 +2723,7 @@ mod tests {
         let cfg = ThetaConfig::default();
         let ds = synthetic_martingale(3000, 20260704, 100);
         let ledger = typed_ledger_from_bars(&ds.bars, &cfg);
-        let (_est, records) = build_mu_from_bars(&ds.bars, &cfg, 0);
+        let (_est, records) = build_mu_from_ledger(&ds.bars, &cfg, 0, &ledger);
         assert!(
             !ledger.is_empty(),
             "合成鞅 3000 bar 产非空 ledger（否则测试空转）"

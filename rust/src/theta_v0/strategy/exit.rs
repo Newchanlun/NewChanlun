@@ -225,6 +225,31 @@ use std::collections::{HashMap, HashSet};
 /// 防御性上界：链步数 > |A| ⟹ 判 false（fail-closed——parent_id 级别严格递增保证无环，
 /// 环只能来自数据损坏，不假设不变量成立）。
 pub fn anc_subset_of_active(active: &[ActiveLeg]) -> bool {
+    if active.is_empty() {
+        return true;
+    }
+    if active.len() <= 16 {
+        return active.iter().all(|leg| {
+            let mut cur = leg;
+            let mut steps = 0usize;
+            loop {
+                if cur.is_boundary_root {
+                    return true; // 根锚：链在 A 内完整终止
+                }
+                steps += 1;
+                if steps > active.len() {
+                    return false; // 环/损坏 ⟹ fail-closed
+                }
+                match cur
+                    .parent_id
+                    .and_then(|p| active.iter().rev().find(|l| l.id == p))
+                {
+                    Some(parent) => cur = parent,
+                    None => return false, // 父不在 A ⟹ Anc(v)⊄A（孤儿）
+                }
+            }
+        });
+    }
     let by_id: HashMap<ElementId, &ActiveLeg> = active.iter().map(|l| (l.id, l)).collect();
     active.iter().all(|leg| {
         let mut cur = leg;
@@ -281,6 +306,9 @@ fn generation_depth(
 ///   父在 A 的既有路径（restore 复活被关父命中种子同清，#183 归一机制）零改。
 /// - 不可变：不 mutate 输入，产新 Vec。
 pub fn subtree_close(active: &[ActiveLeg], seeds: &[ActiveLeg]) -> Vec<ActiveLeg> {
+    if active.is_empty() || seeds.is_empty() {
+        return Vec::new();
+    }
     let by_id: HashMap<ElementId, &ActiveLeg> = active.iter().map(|l| (l.id, l)).collect();
     let seed_ids: HashSet<ElementId> = seeds.iter().map(|l| l.id).collect();
     let bound = active.len();
@@ -328,30 +356,88 @@ pub fn step_active_set_with_subtree_close(
     seeds: &[ActiveLeg],
     opened: &[ActiveLeg],
 ) -> Vec<ActiveLeg> {
-    let closed_ids: HashSet<ElementId> =
-        subtree_close(active, seeds).iter().map(|l| l.id).collect();
+    if active.is_empty() && opened.is_empty() {
+        return Vec::new();
+    }
     // (A_t ∖ 𝒟_x^†) ∪ ℬ_x（id 去重，保序：存量在前、新开在后）。
-    let mut raw: Vec<ActiveLeg> = active
-        .iter()
-        .filter(|l| !closed_ids.contains(&l.id))
-        .copied()
-        .collect();
-    // ★#752（issue752-bx-dup-guard-20260729.md）：下方 `raw_ids.insert` 对 `opened`（调用方
-    // `step.rs` 的 B_x 段）的静默去重，在 main 生产路径上对合法输入恒为 no-op——`step.rs`
-    // open 循环的 `#216` 判重（`open_pushed` 按 ElementId 键判重/湮灭 + `already_in_raw`
-    // 门禁，见 `held.rs::restore_ancestor_chain_from_registry`）已在推入 `raw` 之前逐点
-    // 拦截同 id 重复，B_x 段本身结构性不可能含重复 ElementId（穷举 B_x 段全部推入点得到
-    // 的排他性证明，见报告）。此处保留去重是防御性纵深（防未来调用点/测试用例误传重复
-    // `opened`），不是当前唯一防线，故不为其单独补 release 硬门。
-    let mut raw_ids: HashSet<ElementId> = raw.iter().map(|l| l.id).collect();
-    for &b in opened {
-        if raw_ids.insert(b.id) {
-            raw.push(b);
+    let mut raw: Vec<ActiveLeg> = if active.is_empty() {
+        Vec::with_capacity(opened.len())
+    } else if seeds.is_empty() {
+        let mut v = Vec::with_capacity(active.len() + opened.len());
+        v.extend_from_slice(active);
+        v
+    } else {
+        let closed = subtree_close(active, seeds);
+        if closed.is_empty() {
+            let mut v = Vec::with_capacity(active.len() + opened.len());
+            v.extend_from_slice(active);
+            v
+        } else if closed.len() <= 16 {
+            active
+                .iter()
+                .filter(|l| !closed.iter().any(|c| c.id == l.id))
+                .copied()
+                .collect()
+        } else {
+            let closed_ids: HashSet<ElementId> = closed.iter().map(|l| l.id).collect();
+            active
+                .iter()
+                .filter(|l| !closed_ids.contains(&l.id))
+                .copied()
+                .collect()
+        }
+    };
+    // ★#752（issue752-bx-dup-guard-20260729.md）：下方去重对 `opened`（调用方
+    // `step.rs` 的 B_x 段）在 main 生产路径上对合法输入恒为 no-op，保留作防御性纵深。
+    if !opened.is_empty() {
+        if raw.len() + opened.len() <= 16 {
+            for &b in opened {
+                if !raw.iter().any(|r| r.id == b.id) {
+                    raw.push(b);
+                }
+            }
+        } else {
+            let mut raw_ids: HashSet<ElementId> = raw.iter().map(|l| l.id).collect();
+            for &b in opened {
+                if raw_ids.insert(b.id) {
+                    raw.push(b);
+                }
+            }
         }
     }
+    if raw.is_empty() {
+        return raw;
+    }
     // 声部层 AncOK：全链检查（单遍充分，剪除单调——见函数级 L0 注记）。
-    let by_id: HashMap<ElementId, ActiveLeg> = raw.iter().map(|l| (l.id, *l)).collect();
     let bound = raw.len();
+    if bound <= 16 {
+        let mut out = Vec::with_capacity(bound);
+        for &leg in &raw {
+            let mut cur = leg;
+            let mut steps = 0usize;
+            let ok = loop {
+                if cur.is_boundary_root {
+                    break true;
+                }
+                steps += 1;
+                if steps > bound {
+                    break false;
+                }
+                match cur
+                    .parent_id
+                    .and_then(|p| raw.iter().rev().find(|l| l.id == p))
+                {
+                    Some(parent) => cur = *parent,
+                    None => break false,
+                }
+            };
+            if ok {
+                out.push(leg);
+            }
+        }
+        return out;
+    }
+    let by_id: HashMap<ElementId, ActiveLeg> = raw.iter().map(|l| (l.id, *l)).collect();
     raw.into_iter()
         .filter(|leg| {
             let mut cur = *leg;

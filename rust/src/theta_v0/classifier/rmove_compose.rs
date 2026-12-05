@@ -68,7 +68,7 @@
 #[cfg(test)]
 use super::super::types::Direction; // #913：仅测试消费
 use super::super::types::{Center, Side, Tick};
-use super::descend::{descend, sub_level_type1, RMove};
+use super::descend::{descend, RMove};
 
 /// ★RMove::Compose 组装构造（port `RMoveCompose.composeMove`，组装算子，descend 的逆）。
 ///
@@ -209,23 +209,44 @@ pub fn find_second_type_structure(
     divergence_of: impl Fn(&RMove) -> bool,
 ) -> Option<SecondTypeStructure> {
     let subs = descend(parent);
-    // 第一类离开走势 i1：破中枢 ∧ 背驰（次级别完整第一类）。
-    for i1 in 0..subs.len() {
+    if subs.len() < 2 {
+        return None;
+    }
+    // 第一类离开走势 i1：破中枢 ∧ 背驰（次级别完整第一类）。末段无后继回拉段，无需检查。
+    for i1 in 0..subs.len() - 1 {
         let m1 = &subs[i1];
-        if !sub_level_type1(side, m1, &center_of(m1), divergence_of(m1)) {
+        let c = center_of(m1);
+        let (m1_ext, broke) = match side {
+            Side::Long => {
+                let lo = m1.lo();
+                (lo, lo < c.zd)
+            }
+            Side::Short => {
+                let hi = m1.hi();
+                (hi, c.zg < hi)
+            }
+        };
+        if !broke || !divergence_of(m1) {
             continue;
         }
         // 回拉段 = 第一类离开之后的首个后继走势（i2 = i1 + 1；B-2① 构成形：次级别一类点 +
-        // 次级别回拉段；**不问**新不新低——#816 B-2②）。无后继 ⟹ 无回拉段 ⟹ 无第二类结构。
-        if i1 + 1 >= subs.len() {
-            return None;
-        }
+        // 次级别回拉段；**不问**新不新低——#816 B-2②）。
         let m2 = &subs[i1 + 1];
+        let (second_point, retrace_breaks_extreme) = match side {
+            Side::Long => {
+                let m2_lo = m2.lo();
+                (m2_lo, m2_lo < m1_ext)
+            }
+            Side::Short => {
+                let m2_hi = m2.hi();
+                (m2_hi, m2_hi > m1_ext)
+            }
+        };
         return Some(SecondTypeStructure {
             i1,
             i2: i1 + 1,
-            second_point: second_point_price(side, m2),
-            retrace_breaks_extreme: !retrace_no_break(side, m1, m2),
+            second_point,
+            retrace_breaks_extreme,
         });
     }
     None
