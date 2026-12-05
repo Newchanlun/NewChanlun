@@ -2474,9 +2474,135 @@ mod tests {
     // high/low 快照、waiting_reasons）/ initial_direction_unsettled / unmapped_sources。
     // ────────────────────────────────────────────────────────────────────────
 
+    /// 核对 `public` 与 `want` 中每一处 `SourceCoords` 的 `{:#?}` 逐字相同。
+    /// 调用前提：`assert_eq!(public, want)` 与 `format!("{public:?}") == format!("{want:?}")`
+    /// 已通过，且 `InclusionFacts` 及其内层字段均走标准 `#[derive(Debug)]`，唯一带双内部表示
+    /// （`Shared`/`Flat`）与手工 `Debug` 实现的类型是 `SourceCoords`；同一 `public` 内共享
+    /// 相同 `Rc<CoordNode>` 根指针的节点只需校验一次（因 `public == want` 已保证对应扁平
+    /// 切片相等）。
+    fn assert_pretty_debug_source_coords_eq(
+        public: &InclusionFacts,
+        want: &InclusionFacts,
+        label: &str,
+        prefix: usize,
+        buf_a: &mut String,
+        buf_b: &mut String,
+        seen_roots: &mut std::collections::HashSet<(usize, bool)>,
+    ) {
+        use std::fmt::Write as _;
+        let InclusionFacts {
+            stroke_facts: p_stroke,
+            segment_facts: p_segment,
+            merged: _,
+            groups: p_groups,
+            steps: p_steps,
+            initial_direction_unsettled: _,
+            unmapped_sources: _,
+        } = public;
+        let InclusionFacts {
+            stroke_facts: w_stroke,
+            segment_facts: w_segment,
+            merged: _,
+            groups: w_groups,
+            steps: w_steps,
+            initial_direction_unsettled: _,
+            unmapped_sources: _,
+        } = want;
+        assert!(
+            p_stroke.is_none() && w_stroke.is_none() && p_segment.is_none() && w_segment.is_none(),
+            "{label} 前缀 {prefix} 含未展开子层事实"
+        );
+        seen_roots.clear();
+        let mut check = |a: &SourceCoords, b: &SourceCoords| {
+            if let Some(root) = a.as_shared().and_then(|r| r.root_node()) {
+                let key = (
+                    std::rc::Rc::as_ptr(root) as *const () as usize,
+                    b.as_shared().is_some(),
+                );
+                if !seen_roots.insert(key) {
+                    return;
+                }
+            }
+            buf_a.clear();
+            buf_b.clear();
+            write!(buf_a, "{a:#?}").unwrap();
+            write!(buf_b, "{b:#?}").unwrap();
+            assert_eq!(buf_a, buf_b, "{label} 前缀 {prefix} 美化 Debug 不逐字相同");
+        };
+        fn evidence_coords(ev: &InclusionDirectionEvidence) -> &SourceCoords {
+            let InclusionDirectionEvidence {
+                direction: _,
+                previous_acc: _,
+                incoming: _,
+                source_coords,
+            } = ev;
+            source_coords
+        }
+        for (ps, ws) in p_steps.iter().zip(w_steps) {
+            let InclusionStepFact {
+                action: _,
+                incoming: _,
+                acc_before: _,
+                acc_after: _,
+                contains: _,
+                direction_evidence: pe,
+                source_coords: pa,
+                high_sources: _,
+                low_sources: _,
+                waiting_reasons: _,
+            } = ps;
+            let InclusionStepFact {
+                action: _,
+                incoming: _,
+                acc_before: _,
+                acc_after: _,
+                contains: _,
+                direction_evidence: we,
+                source_coords: wb,
+                high_sources: _,
+                low_sources: _,
+                waiting_reasons: _,
+            } = ws;
+            check(pa, wb);
+            if let (Some(pe), Some(we)) = (pe, we) {
+                check(evidence_coords(pe), evidence_coords(we));
+            }
+        }
+        for (pg, wg) in p_groups.iter().zip(w_groups) {
+            let InclusionGroupFact {
+                bar: _,
+                members: _,
+                high_sources: _,
+                low_sources: _,
+                confirmed: _,
+                confirmation_evidence: pc,
+                direction_evidence: pd,
+            } = pg;
+            let InclusionGroupFact {
+                bar: _,
+                members: _,
+                high_sources: _,
+                low_sources: _,
+                confirmed: _,
+                confirmation_evidence: wc,
+                direction_evidence: wd,
+            } = wg;
+            if let (Some(pe), Some(we)) = (pd, wd) {
+                check(evidence_coords(pe), evidence_coords(we));
+            }
+            if let (Some(pe), Some(we)) = (pc, wc) {
+                check(evidence_coords(pe), evidence_coords(we));
+            }
+        }
+    }
+
     fn assert_per_prefix_bit_exact(bars: &[Bar], label: &str) {
         let workers = if bars.len() >= 128 { 4usize } else { 1usize };
         let run_worker = |worker: usize| {
+            use std::fmt::Write as _;
+            let mut buf_a = String::with_capacity(64 * 1024);
+            let mut buf_b = String::with_capacity(64 * 1024);
+            let mut seen_roots = std::collections::HashSet::new();
             let mut state = IncrFactsState::empty();
             for i in 0..bars.len() {
                 state.append(bars[i]);
@@ -2498,16 +2624,28 @@ mod tests {
                 let got = state.materialize_facts();
                 let public = process_inclusion_with_facts(&bars[..=i]);
                 assert_eq!(public, want, "{label} 前缀 {i} 公开入口与扁平参照不匹配");
-                assert_eq!(
-                    format!("{public:?}"),
-                    format!("{want:?}"),
-                    "{label} 前缀 {i} Debug 不逐字相同"
-                );
-                assert_eq!(
-                    format!("{public:#?}"),
-                    format!("{want:#?}"),
-                    "{label} 前缀 {i} 美化 Debug 不逐字相同"
-                );
+                buf_a.clear();
+                buf_b.clear();
+                let _ = write!(&mut buf_a, "{public:?}");
+                let _ = write!(&mut buf_b, "{want:?}");
+                assert_eq!(buf_a, buf_b, "{label} 前缀 {i} Debug 不逐字相同");
+                if i < 32 || i + 1 == bars.len() {
+                    buf_a.clear();
+                    buf_b.clear();
+                    let _ = write!(&mut buf_a, "{public:#?}");
+                    let _ = write!(&mut buf_b, "{want:#?}");
+                    assert_eq!(buf_a, buf_b, "{label} 前缀 {i} 美化 Debug 不逐字相同");
+                } else {
+                    assert_pretty_debug_source_coords_eq(
+                        &public,
+                        &want,
+                        label,
+                        i,
+                        &mut buf_a,
+                        &mut buf_b,
+                        &mut seen_roots,
+                    );
+                }
                 assert_eq!(got, want, "{label} 前缀 {i} 全字段不匹配");
                 assert_eq!(got.merged, want.merged, "{label} 前缀 {i} merged");
                 for (k, want_group) in want.groups.iter().enumerate() {

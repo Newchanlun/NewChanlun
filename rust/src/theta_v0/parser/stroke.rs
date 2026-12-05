@@ -1596,41 +1596,91 @@ mod tests {
     /// 笔与确认证书）的 `PartialEq`、`Debug`（紧凑与美化）与 JSON 序列化全部对拍。
     #[test]
     fn shared_full_facts_match_flat_reference_for_every_prefix() {
+        use std::fmt::Write as _;
+        use std::sync::atomic::{AtomicUsize, Ordering};
         let config = ParseConfig::default();
-        for (seed, stride) in [
+        let datasets: Vec<(u64, Vec<Bar>)> = [
             (0x2545_F491_4F6C_DD1D_u64, 1usize),
             (0x9E37_79B9_7F4A_7C15, 5),
-        ] {
-            let raw = lcg_bars(900, seed, stride);
-            for n in (1..=raw.len()).filter(|n| n % 29 == 0 || *n == raw.len() || *n < 12) {
-                let shared = process_inclusion_with_facts(&raw[..n]);
-                let flat = super::super::inclusion::process_inclusion_with_facts_flat(&raw[..n]);
-                assert_eq!(shared, flat, "seed {seed:x} 前缀 {n}：包含事实");
-                assert!(
-                    shared
-                        .steps
-                        .iter()
-                        .all(|s| s.source_coords.as_shared().is_some()),
-                    "seed {seed:x} 前缀 {n}：严格递增输入的步骤坐标应为共享形态"
-                );
-                let got = build_stroke_facts(&shared, &config);
-                let want = build_stroke_facts(&flat, &config);
-                assert_eq!(got, want, "seed {seed:x} 前缀 {n}：新笔事实");
-                assert_eq!(format!("{got:?}"), format!("{want:?}"));
-                assert_eq!(format!("{got:#?}"), format!("{want:#?}"));
-                assert_eq!(
-                    serde_json::to_string(&got).unwrap(),
-                    serde_json::to_string(&want).unwrap(),
-                    "seed {seed:x} 前缀 {n}：JSON"
-                );
-                assert!(
-                    got.endpoints.iter().all(
-                        |e| e.source_coords.as_shared().is_some() || e.source_coords.is_empty()
-                    ),
-                    "seed {seed:x} 前缀 {n}：端点坐标应走共享构造"
-                );
+        ]
+        .into_iter()
+        .map(|(seed, stride)| (seed, lcg_bars(900, seed, stride)))
+        .collect();
+        let tasks: Vec<(usize, usize)> = datasets
+            .iter()
+            .enumerate()
+            .flat_map(|(di, (_, raw))| {
+                (1..=raw.len())
+                    .filter(move |n| n % 29 == 0 || *n == raw.len() || *n < 12)
+                    .map(move |n| (di, n))
+            })
+            .collect();
+        let next = AtomicUsize::new(0);
+        let workers = 4usize.min(tasks.len());
+        std::thread::scope(|scope| {
+            let datasets = &datasets;
+            let tasks = &tasks;
+            let next = &next;
+            let config = &config;
+            let handles: Vec<_> = (0..workers)
+                .map(|_| {
+                    scope.spawn(move || {
+                        let mut buf_a = String::with_capacity(256 * 1024);
+                        let mut buf_b = String::with_capacity(256 * 1024);
+                        loop {
+                            let idx = next.fetch_add(1, Ordering::Relaxed);
+                            if idx >= tasks.len() {
+                                break;
+                            }
+                            let (di, n) = tasks[idx];
+                            let (seed, ref raw) = datasets[di];
+                            let shared = process_inclusion_with_facts(&raw[..n]);
+                            let flat = super::super::inclusion::process_inclusion_with_facts_flat(
+                                &raw[..n],
+                            );
+                            assert_eq!(shared, flat, "seed {seed:x} 前缀 {n}：包含事实");
+                            assert!(
+                                shared
+                                    .steps
+                                    .iter()
+                                    .all(|s| s.source_coords.as_shared().is_some()),
+                                "seed {seed:x} 前缀 {n}：严格递增输入的步骤坐标应为共享形态"
+                            );
+                            let got = build_stroke_facts(&shared, config);
+                            let want = build_stroke_facts(&flat, config);
+                            assert_eq!(got, want, "seed {seed:x} 前缀 {n}：新笔事实");
+                            buf_a.clear();
+                            buf_b.clear();
+                            let _ = write!(&mut buf_a, "{got:?}");
+                            let _ = write!(&mut buf_b, "{want:?}");
+                            assert_eq!(buf_a, buf_b);
+                            buf_a.clear();
+                            buf_b.clear();
+                            let _ = write!(&mut buf_a, "{got:#?}");
+                            let _ = write!(&mut buf_b, "{want:#?}");
+                            assert_eq!(buf_a, buf_b);
+                            assert_eq!(
+                                serde_json::to_string(&got).unwrap(),
+                                serde_json::to_string(&want).unwrap(),
+                                "seed {seed:x} 前缀 {n}：JSON"
+                            );
+                            assert!(
+                                got.endpoints.iter().all(|e| {
+                                    e.source_coords.as_shared().is_some()
+                                        || e.source_coords.is_empty()
+                                }),
+                                "seed {seed:x} 前缀 {n}：端点坐标应走共享构造"
+                            );
+                        }
+                    })
+                })
+                .collect();
+            for h in handles {
+                if let Err(payload) = h.join() {
+                    std::panic::resume_unwind(payload);
+                }
             }
-        }
+        });
     }
 
     /// #1597 留存形状锁：完整事实里全部来源坐标集合的**不同共享节点数**近线性
