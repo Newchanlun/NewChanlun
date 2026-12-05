@@ -109,7 +109,9 @@ pub(super) fn resolve_current_births_with_workspace(
     manifest: &UnpublishedManifest,
     workspace: Option<content_manifest::PreparedManifestWorkspace>,
 ) -> Result<ResolvedTemplates, String> {
-    resolve_current_births_with_workspace_admitted(tx, token, m, roots, manifest, workspace, None)
+    resolve_current_births_with_workspace_admitted(
+        tx, token, m, roots, manifest, workspace, None, false,
+    )
 }
 #[cfg(feature = "s_incremental")]
 pub(super) fn resolve_current_births_with_workspace_admitted(
@@ -120,8 +122,54 @@ pub(super) fn resolve_current_births_with_workspace_admitted(
     manifest: &UnpublishedManifest,
     workspace: Option<content_manifest::PreparedManifestWorkspace>,
     work: Option<&WorkScope>,
+    allow_tx_material_cache: bool,
 ) -> Result<ResolvedTemplates, String> {
     let Some(workspace) = workspace else {
+        if allow_tx_material_cache && work.is_none() {
+            verify_current_begin_admitted(tx, token, m.view(), None)?;
+            let computed = {
+                let mut store = content_store::TxMaterialStore::new(tx).map_err(err)?;
+                content_manifest::assemble_unpublished(&mut store, m, roots).map_err(err)?
+            };
+            if computed.batch_id != manifest.batch_id
+                || computed.value.digest != manifest.value.digest
+                || computed.value.kind != manifest.value.kind
+                || computed.value.extent != manifest.value.extent
+            {
+                return Err("IdentityConflict：manifest 与当前三个根/上下文不符".into());
+            }
+            let previous_frontier = parse_canonical_i64(
+                &meta_admitted(tx, "last_advance_frontier", None)?,
+                "last_advance_frontier",
+            )?;
+            let pending = {
+                #[cfg(all(test, feature = "s_incremental"))]
+                let mut store = content_store::TxStore::new_with_stage(tx, None).map_err(err)?;
+                #[cfg(not(all(test, feature = "s_incremental")))]
+                let mut store = content_store::TxStore::new(tx).map_err(err)?;
+                resolve_indexed_templates_pending(
+                    tx,
+                    &mut store,
+                    m,
+                    roots,
+                    &manifest.batch_id,
+                    previous_frontier,
+                )?
+            };
+            {
+                let mut store = content_store::TxMaterialStore::new(tx).map_err(err)?;
+                store
+                    .verify_many_ref_fresh(
+                        [(&pending.snapshot).into(), (&pending.delta).into()],
+                        sc::Mode::Public,
+                    )
+                    .map_err(err)?;
+            }
+            return Ok(ResolvedTemplates {
+                snapshot: pending.snapshot,
+                delta: pending.delta,
+            });
+        }
         return resolve_current_births_inner(
             tx,
             token,

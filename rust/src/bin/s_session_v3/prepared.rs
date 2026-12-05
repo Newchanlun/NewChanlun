@@ -777,6 +777,7 @@ impl Runtime {
                 prepared.workspace,
                 work,
                 prepared.source_manifest,
+                prepared.allow_tx_material_cache,
             );
             #[cfg(not(feature = "s_incremental"))]
             commit::publish_borrowed(
@@ -1172,6 +1173,7 @@ impl Runtime {
                 policy_records,
                 workspace,
                 source_manifest,
+                allow_tx_material_cache: false,
             });
         }
         let effective = super::business_json::effective(audited.raw.view(), None)?;
@@ -1310,9 +1312,115 @@ impl Runtime {
                 policy_records,
                 workspace,
                 source_manifest,
+                allow_tx_material_cache: false,
             });
         }
         let _ = use_lease;
+        drop(control);
+        #[cfg(feature = "s_incremental")]
+        let use_tx_mat = matches!(self.mode, s_allocation::Mode::Ordinary)
+            && work.is_none()
+            && audited.budget.is_none()
+            && {
+                #[cfg(test)]
+                {
+                    stage.is_none()
+                }
+                #[cfg(not(test))]
+                {
+                    true
+                }
+            };
+        #[cfg(feature = "s_incremental")]
+        let products = if use_tx_mat {
+            // 仅在 object_index::plan_for_layout（#1488 候选字段 SQL 对拍锁）之后再启用独占事务读缓存，
+            // 保持候选字段路径的真实 SQL 读数对拍不变，同时覆盖后续 source_audit 与 finish_node_products。
+            let (generated, objects) = {
+                let mut plain_store = BusinessTxStore {
+                    #[cfg(test)]
+                    inner: content_store::TxStore::new_with_stage(tx, stage)
+                        .map_err(err)?
+                        .with_work(work),
+                    #[cfg(not(test))]
+                    inner: content_store::TxStore::new(tx)
+                        .map_err(err)?
+                        .with_work(work),
+                    budget: None,
+                };
+                self.generate_objects_for_layout(
+                    &mut plain_store,
+                    None,
+                    &input,
+                    &audited,
+                    &metadata,
+                    &scope_value,
+                    generation,
+                )?
+            };
+            let mut store = BusinessTxStore {
+                inner: content_store::TxMaterialStore::new(tx).map_err(err)?,
+                budget: None,
+            };
+            self.finish_generated_products(
+                &mut store,
+                None,
+                workspace_budget,
+                token,
+                generated,
+                objects,
+                &audited,
+                &metadata,
+                previous,
+                generation,
+                frontier,
+            )?
+        } else {
+            let mut store = BusinessTxStore {
+                #[cfg(test)]
+                inner: content_store::TxStore::new_with_stage(tx, stage)
+                    .map_err(err)?
+                    .with_work(work),
+                #[cfg(not(test))]
+                inner: content_store::TxStore::new(tx)
+                    .map_err(err)?
+                    .with_work(work),
+                budget: audited.budget.clone(),
+            };
+            self.generate_node_products(
+                &mut store,
+                None,
+                workspace_budget,
+                token,
+                &input,
+                &audited,
+                &metadata,
+                &scope_value,
+                previous,
+                generation,
+                frontier,
+            )?
+        };
+        #[cfg(not(feature = "s_incremental"))]
+        let products = {
+            let mut store = BusinessTxStore {
+                inner: content_store::TxStore::new(tx)
+                    .map_err(err)?
+                    .with_work(work),
+                budget: audited.budget.clone(),
+            };
+            self.generate_node_products(
+                &mut store,
+                None,
+                token,
+                &input,
+                &audited,
+                &metadata,
+                &scope_value,
+                previous,
+                generation,
+                frontier,
+            )?
+        };
         let mut store = BusinessTxStore {
             #[cfg(all(test, feature = "s_incremental"))]
             inner: content_store::TxStore::new_with_stage(tx, stage)
@@ -1338,20 +1446,7 @@ impl Runtime {
             workspace,
             #[cfg(feature = "s_incremental")]
             source_manifest,
-        } = self.generate_node_products(
-            &mut store,
-            None,
-            #[cfg(feature = "s_incremental")]
-            workspace_budget,
-            token,
-            &input,
-            &audited,
-            &metadata,
-            &scope_value,
-            previous,
-            generation,
-            frontier,
-        )?;
+        } = products;
         let policy_records = generated.policy_records.clone();
         #[cfg(test)]
         state::trace_stage("stage_indexes", "full", generation);
@@ -1400,6 +1495,8 @@ impl Runtime {
             workspace,
             #[cfg(feature = "s_incremental")]
             source_manifest,
+            #[cfg(feature = "s_incremental")]
+            allow_tx_material_cache: use_tx_mat,
         })
     }
     fn generate_node_products<'raw, S: NodeStore>(
@@ -1418,6 +1515,40 @@ impl Runtime {
         generation: i64,
         frontier: i64,
     ) -> Result<NodeProducts<'raw>, String> {
+        let (generated, objects) = self.generate_objects_for_layout(
+            store,
+            native,
+            input,
+            audited,
+            metadata,
+            scope_value,
+            generation,
+        )?;
+        self.finish_generated_products(
+            store,
+            native,
+            #[cfg(feature = "s_incremental")]
+            workspace_budget,
+            token,
+            generated,
+            objects,
+            audited,
+            metadata,
+            previous,
+            generation,
+            frontier,
+        )
+    }
+    fn generate_objects_for_layout<'raw, S: NodeStore>(
+        &mut self,
+        store: &mut BusinessTxStore<S>,
+        native: Option<&NativeGeneration>,
+        input: &GenerationInput<'raw>,
+        audited: &state::AuditedState,
+        metadata: &ManifestMetadata,
+        scope_value: &V,
+        generation: i64,
+    ) -> Result<(generation::Generated<'raw>, object_index::Plan), String> {
         sc::write_value(store, scope_value).map_err(err)?;
         let generator = self.generator.as_mut().ok_or_else(|| err("生成器未绑定"))?;
         #[cfg(test)]
@@ -1434,7 +1565,7 @@ impl Runtime {
             state::trace_birth(self.birth_entry, generation);
             self.birth_entry = "steady";
         }
-        let mut generated = match native {
+        let generated = match native {
             Some(native) => generator.generate_native_lease(store, input, native)?,
             None => generator.generate_with_allocation(store, input, audited.budget.as_ref())?,
         };
@@ -1467,6 +1598,30 @@ impl Runtime {
             &audited.objects,
             generation,
         )?;
+        Ok((generated, objects))
+    }
+    fn finish_generated_products<'raw, S: NodeStore>(
+        &mut self,
+        store: &mut BusinessTxStore<S>,
+        native: Option<&NativeGeneration>,
+        #[cfg(feature = "s_incremental")] workspace_budget: Option<
+            request_audit::ManifestWorkspaceBudget,
+        >,
+        token: &str,
+        mut generated: generation::Generated<'raw>,
+        objects: object_index::Plan,
+        audited: &state::AuditedState,
+        metadata: &ManifestMetadata,
+        previous: i64,
+        generation: i64,
+        frontier: i64,
+    ) -> Result<NodeProducts<'raw>, String> {
+        #[cfg(test)]
+        let path = if native.is_some() {
+            "full_lease"
+        } else {
+            "full"
+        };
         generated.finish_axes(store, previous, &objects.withdrawals, &objects.replaces)?;
         let axes = store
             .native_plain_ref(
@@ -1766,6 +1921,8 @@ struct Prepared {
     workspace: Option<content_manifest::PreparedManifestWorkspace>,
     #[cfg(feature = "s_incremental")]
     source_manifest: Option<content_manifest::ManifestSourceReceipt>,
+    #[cfg(feature = "s_incremental")]
+    allow_tx_material_cache: bool,
 }
 fn err(e: impl std::fmt::Display) -> String {
     format!("S3PrepareInvalid：{e}")

@@ -683,6 +683,18 @@ impl CodecStore for crate::content_store::TxStore<'_, '_> {
         self
     }
 }
+#[cfg(feature = "s_incremental")]
+impl CodecRead for crate::content_store::TxMaterialStore<'_, '_> {
+    fn generic_source(&mut self) -> &mut dyn NodeSource {
+        self
+    }
+}
+#[cfg(feature = "s_incremental")]
+impl CodecStore for crate::content_store::TxMaterialStore<'_, '_> {
+    fn generic_store(&mut self) -> &mut dyn NodeStore {
+        self
+    }
+}
 impl CodecRead for crate::content_store::ReadStore<'_> {
     fn generic_source(&mut self) -> &mut dyn NodeSource {
         self
