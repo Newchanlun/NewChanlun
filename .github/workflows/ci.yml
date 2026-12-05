@@ -343,11 +343,10 @@ jobs:
   # PR run 39382771454 落在 EPYC 9V45，tb02w 1755s、job 31 分钟；PR run 39386754336 落在 EPYC 7763，tb02w 3877s、job 67 分钟。
   # 拆前 timeout 150（7e914f1e55，容纳单 job 全程）；拆后按各 job 实测分别设上限，仍兼作 #1406 挂死保护。
   rust-check:
-    # #1875：20 并发托管上限下，rust-check（~208 s）与 s-sequence-1488 错峰排在 s-observer（~45 s）之后，
-    #   把 t=10 s 的首批并发压回 ≤20，消除关键路径 native-a/b、economic、shard 3 的 +30–64 s 排队；
-    #   rust=true 时 s-observer 必跑（formal_math_only=false），即使 s-observer 失败本作业仍照常执行。
-    needs: [changes, s-observer]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    # #1875：#2466 合并 native-a/b 为单次预编译并错峰 base-list 后，首批并发为 19（含 DevSkim），
+    #   空出的 1 个槽位直接给 rust-check，不再等待 s-observer（省 ~55–60 s 墙钟）。
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     # #1406 防遥测采样进程挂死的上限；本 job 拆后只剩检查类步骤，正常约 3 分钟。
     timeout-minutes: 30
