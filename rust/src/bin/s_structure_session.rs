@@ -2037,20 +2037,22 @@ fn table_col_has_plain_equality(
     col: &str,
     expected_type: &str,
 ) -> bool {
-    let temp_exists = conn
-        .prepare_cached("SELECT 1 FROM sqlite_temp_master WHERE name=?1 LIMIT 1")
-        .and_then(|mut s| s.query_row(params![table], |_| Ok(())).optional())
-        .ok()
-        .flatten()
-        .is_some();
-    if temp_exists {
-        return false;
+    let temp_check = conn
+        .prepare_cached("SELECT 1 FROM sqlite_temp_master WHERE name=?1 COLLATE NOCASE LIMIT 1")
+        .and_then(|mut s| s.query_row(params![table], |_| Ok(())).optional());
+    match temp_check {
+        Ok(None) => {}
+        _ => return false,
     }
-    let ddl: Option<String> = conn
-        .prepare_cached("SELECT sql FROM sqlite_master WHERE type='table' AND name=?1")
+    let ddl: Option<String> = match conn
+        .prepare_cached(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?1 COLLATE NOCASE",
+        )
         .and_then(|mut s| s.query_row(params![table], |r| r.get(0)).optional())
-        .ok()
-        .flatten();
+    {
+        Ok(v) => v,
+        Err(_) => return false,
+    };
     let Some(ddl) = ddl else {
         return false;
     };
@@ -2070,18 +2072,23 @@ fn table_col_has_plain_equality(
     let Ok(mut rows) = stmt.query([]) else {
         return false;
     };
-    while let Ok(Some(r)) = rows.next() {
-        let Ok(name) = r.get::<_, String>(1) else {
-            return false;
-        };
-        if name.eq_ignore_ascii_case(col) {
-            let Ok(col_type) = r.get::<_, String>(2) else {
-                return false;
-            };
-            return col_type.trim().eq_ignore_ascii_case(expected_type);
+    loop {
+        match rows.next() {
+            Ok(Some(r)) => {
+                let Ok(name) = r.get::<_, String>(1) else {
+                    return false;
+                };
+                if name.eq_ignore_ascii_case(col) {
+                    let Ok(col_type) = r.get::<_, String>(2) else {
+                        return false;
+                    };
+                    return col_type.trim().eq_ignore_ascii_case(expected_type);
+                }
+            }
+            Ok(None) => return false,
+            Err(_) => return false,
         }
     }
-    false
 }
 
 fn load_plain_text_counts(
@@ -2089,30 +2096,24 @@ fn load_plain_text_counts(
     table: &str,
     col: &str,
     select_sql: &str,
-    err_prefix: &str,
-) -> Result<Option<std::collections::HashMap<String, usize>>, String> {
+) -> Option<std::collections::HashMap<String, usize>> {
     if !table_col_has_plain_equality(conn, table, col, "TEXT") {
-        return Ok(None);
+        return None;
     }
-    let mut stmt = conn
-        .prepare_cached(select_sql)
-        .map_err(|e| format!("{err_prefix}{e}"))?;
-    let mut rows = stmt.query([]).map_err(|e| format!("{err_prefix}{e}"))?;
+    let mut stmt = conn.prepare_cached(select_sql).ok()?;
+    let mut rows = stmt.query([]).ok()?;
     let mut map = std::collections::HashMap::new();
-    while let Some(r) = rows.next().map_err(|e| format!("{err_prefix}{e}"))? {
-        match r.get_ref(0).map_err(|e| format!("{err_prefix}{e}"))? {
+    while let Some(r) = rows.next().ok()? {
+        match r.get_ref(0).ok()? {
             rusqlite::types::ValueRef::Text(b) => {
-                if let Ok(s) = std::str::from_utf8(b) {
-                    *map.entry(s.to_string()).or_insert(0) += 1;
-                } else {
-                    return Ok(None);
-                }
+                let s = std::str::from_utf8(b).ok()?;
+                *map.entry(s.to_string()).or_insert(0) += 1;
             }
             rusqlite::types::ValueRef::Null => {}
-            _ => return Ok(None),
+            _ => return None,
         }
     }
-    Ok(Some(map))
+    Some(map)
 }
 
 fn load_plain_int_counts(
@@ -2120,26 +2121,23 @@ fn load_plain_int_counts(
     table: &str,
     col: &str,
     select_sql: &str,
-    err_prefix: &str,
-) -> Result<Option<std::collections::HashMap<i64, usize>>, String> {
+) -> Option<std::collections::HashMap<i64, usize>> {
     if !table_col_has_plain_equality(conn, table, col, "INTEGER") {
-        return Ok(None);
+        return None;
     }
-    let mut stmt = conn
-        .prepare_cached(select_sql)
-        .map_err(|e| format!("{err_prefix}{e}"))?;
-    let mut rows = stmt.query([]).map_err(|e| format!("{err_prefix}{e}"))?;
+    let mut stmt = conn.prepare_cached(select_sql).ok()?;
+    let mut rows = stmt.query([]).ok()?;
     let mut map = std::collections::HashMap::new();
-    while let Some(r) = rows.next().map_err(|e| format!("{err_prefix}{e}"))? {
-        match r.get_ref(0).map_err(|e| format!("{err_prefix}{e}"))? {
+    while let Some(r) = rows.next().ok()? {
+        match r.get_ref(0).ok()? {
             rusqlite::types::ValueRef::Integer(n) => {
                 *map.entry(n).or_insert(0) += 1;
             }
             rusqlite::types::ValueRef::Null => {}
-            _ => return Ok(None),
+            _ => return None,
         }
     }
-    Ok(Some(map))
+    Some(map)
 }
 
 fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
@@ -2201,8 +2199,7 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                                 "batches",
                                 "batch_id",
                                 "SELECT batch_id FROM batches",
-                                "StorageUnavailable：核私有根批次行失败：",
-                            )?),
+                            )),
                         };
                         match cached {
                             Some(map) => map.get(record).copied().unwrap_or(0) as i64,
@@ -2257,8 +2254,7 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                                 "structure_deltas",
                                 "generation",
                                 "SELECT generation FROM structure_deltas",
-                                "StorageUnavailable：核 Delta 根行失败：",
-                            )?),
+                            )),
                         };
                         match cached {
                             Some(map) => map.get(&generation).copied().unwrap_or(0) as i64,
@@ -2311,8 +2307,7 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                                 "structure_facts",
                                 "object_id",
                                 "SELECT object_id FROM structure_facts",
-                                "StorageUnavailable：核结构事实根行失败：",
-                            )?),
+                            )),
                         };
                         match cached {
                             Some(map) => map.get(record).copied().unwrap_or(0) as i64,
@@ -12274,23 +12269,16 @@ mod staged_graph_audit_regressions {
         let staged = evidence_store::stage_complete(&json!({"batch_id":"abc"}), &[]).unwrap();
         let tx = conn.unchecked_transaction().unwrap();
         evidence_store::publish_refs(&tx, "batch/abc", &staged).unwrap();
-        assert!(load_plain_text_counts(
-            &tx,
-            "batches",
-            "batch_id",
-            "SELECT batch_id FROM batches",
-            "err:"
-        )
-        .unwrap()
-        .is_none());
+        assert!(
+            load_plain_text_counts(&tx, "batches", "batch_id", "SELECT batch_id FROM batches",)
+                .is_none()
+        );
         assert!(load_plain_text_counts(
             &tx,
             "structure_facts",
             "object_id",
             "SELECT object_id FROM structure_facts",
-            "err:"
         )
-        .unwrap()
         .is_none());
         // 事务内捕获必须回退原 SQL，因 COLLATE NOCASE 下 COUNT(*)=2 而拒绝 batch/abc。
         let err = capture_reachable_batches(&tx)
@@ -12299,12 +12287,13 @@ mod staged_graph_audit_regressions {
         assert!(err.contains("没有对应批次行"), "{err}");
         drop(tx);
 
-        // 标准 BINARY TEXT 表走映射；同名 TEMP 表遮蔽时回退。
+        // 标准 BINARY TEXT 表走映射；大小写不同的 TEMP.Batches 遮蔽时必须回退原 SQL 并按 COUNT(*)=2 拒绝。
         let conn2 = Connection::open_in_memory().unwrap();
         conn2
             .execute_batch(
-                "CREATE TABLE batches(batch_id TEXT PRIMARY KEY);
-                 INSERT INTO batches VALUES ('abc'), ('ABC');",
+                "CREATE TABLE batches(batch_id TEXT PRIMARY KEY, canonical_bytes BLOB NOT NULL, byte_len INTEGER NOT NULL);
+                 CREATE TABLE structure_deltas(generation INTEGER PRIMARY KEY, index_frontier TEXT NOT NULL);
+                 INSERT INTO batches VALUES ('abc', X'', 0), ('ABC', X'', 0);",
             )
             .unwrap();
         let map = load_plain_text_counts(
@@ -12312,24 +12301,31 @@ mod staged_graph_audit_regressions {
             "batches",
             "batch_id",
             "SELECT batch_id FROM batches",
-            "err:",
         )
-        .unwrap()
         .expect("plain TEXT PRIMARY KEY table must use lazy count map");
         assert_eq!(map.get("abc").copied(), Some(1));
         assert_eq!(map.get("ABC").copied(), Some(1));
+        evidence_store::declare_new(&conn2).unwrap();
+        let staged2 = evidence_store::stage_complete(&json!({"batch_id":"abc"}), &[]).unwrap();
         conn2
-            .execute_batch("CREATE TEMP TABLE batches(batch_id TEXT);")
+            .execute_batch(
+                "CREATE TEMP TABLE Batches(batch_id TEXT COLLATE NOCASE, canonical_bytes BLOB NOT NULL, byte_len INTEGER NOT NULL);
+                 INSERT INTO temp.Batches VALUES ('abc', X'', 0), ('ABC', X'', 0);",
+            )
             .unwrap();
+        let tx2 = conn2.unchecked_transaction().unwrap();
+        evidence_store::publish_refs(&tx2, "batch/abc", &staged2).unwrap();
         assert!(load_plain_text_counts(
-            &conn2,
+            &tx2,
             "batches",
             "batch_id",
             "SELECT batch_id FROM batches",
-            "err:",
         )
-        .unwrap()
         .is_none());
+        let err2 = capture_reachable_batches(&tx2)
+            .err()
+            .expect("mixed-case TEMP.Batches COLLATE NOCASE shadow must be rejected");
+        assert!(err2.contains("没有对应批次行"), "{err2}");
     }
 
     /// 把库从 `evidence-graph/3` 退成**真正的** `evidence-graph/2`：Delta 与结构事实三列大原件
