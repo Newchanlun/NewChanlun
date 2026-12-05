@@ -2028,118 +2028,6 @@ fn try_keep_preverified_bytes<T: AsRef<[u8]>>(used: &mut usize, cap: usize, byte
     Some(bytes)
 }
 
-/// 仅当目标表位于 `main`（无同名 temp 遮蔽）、非虚拟表、建表 DDL 不含任何 `COLLATE` 子句、
-/// 且目标列声明类型恰为 `expected_type`（`TEXT` / `INTEGER`）时，才允许在事务内以
-/// Rust 精确等值计数表替代逐根 `SELECT COUNT(*) WHERE col=?1`；否则回退原 SQL。
-fn table_col_has_plain_equality(
-    conn: &Connection,
-    table: &str,
-    col: &str,
-    expected_type: &str,
-) -> bool {
-    let temp_check = conn
-        .prepare_cached("SELECT 1 FROM sqlite_temp_master WHERE name=?1 COLLATE NOCASE LIMIT 1")
-        .and_then(|mut s| s.query_row(params![table], |_| Ok(())).optional());
-    match temp_check {
-        Ok(None) => {}
-        _ => return false,
-    }
-    let ddl: Option<String> = match conn
-        .prepare_cached(
-            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?1 COLLATE NOCASE",
-        )
-        .and_then(|mut s| s.query_row(params![table], |r| r.get(0)).optional())
-    {
-        Ok(v) => v,
-        Err(_) => return false,
-    };
-    let Some(ddl) = ddl else {
-        return false;
-    };
-    let lower = ddl.trim_start().to_ascii_lowercase();
-    if lower.starts_with("create virtual ") || lower.contains("collate") {
-        return false;
-    }
-    let pragma_sql = match table {
-        "batches" => "PRAGMA main.table_info(batches)",
-        "structure_deltas" => "PRAGMA main.table_info(structure_deltas)",
-        "structure_facts" => "PRAGMA main.table_info(structure_facts)",
-        _ => return false,
-    };
-    let Ok(mut stmt) = conn.prepare(pragma_sql) else {
-        return false;
-    };
-    let Ok(mut rows) = stmt.query([]) else {
-        return false;
-    };
-    loop {
-        match rows.next() {
-            Ok(Some(r)) => {
-                let Ok(name) = r.get::<_, String>(1) else {
-                    return false;
-                };
-                if name.eq_ignore_ascii_case(col) {
-                    let Ok(col_type) = r.get::<_, String>(2) else {
-                        return false;
-                    };
-                    return col_type.trim().eq_ignore_ascii_case(expected_type);
-                }
-            }
-            Ok(None) => return false,
-            Err(_) => return false,
-        }
-    }
-}
-
-fn load_plain_text_counts(
-    conn: &Connection,
-    table: &str,
-    col: &str,
-    select_sql: &str,
-) -> Option<std::collections::HashMap<String, usize>> {
-    if !table_col_has_plain_equality(conn, table, col, "TEXT") {
-        return None;
-    }
-    let mut stmt = conn.prepare_cached(select_sql).ok()?;
-    let mut rows = stmt.query([]).ok()?;
-    let mut map = std::collections::HashMap::new();
-    while let Some(r) = rows.next().ok()? {
-        match r.get_ref(0).ok()? {
-            rusqlite::types::ValueRef::Text(b) => {
-                let s = std::str::from_utf8(b).ok()?;
-                *map.entry(s.to_string()).or_insert(0) += 1;
-            }
-            rusqlite::types::ValueRef::Null => {}
-            _ => return None,
-        }
-    }
-    Some(map)
-}
-
-fn load_plain_int_counts(
-    conn: &Connection,
-    table: &str,
-    col: &str,
-    select_sql: &str,
-) -> Option<std::collections::HashMap<i64, usize>> {
-    if !table_col_has_plain_equality(conn, table, col, "INTEGER") {
-        return None;
-    }
-    let mut stmt = conn.prepare_cached(select_sql).ok()?;
-    let mut rows = stmt.query([]).ok()?;
-    let mut map = std::collections::HashMap::new();
-    while let Some(r) = rows.next().ok()? {
-        match r.get_ref(0).ok()? {
-            rusqlite::types::ValueRef::Integer(n) => {
-                *map.entry(n).or_insert(0) += 1;
-            }
-            rusqlite::types::ValueRef::Null => {}
-            _ => return None,
-        }
-    }
-    Some(map)
-}
-
 fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
     // #1394 第二段（2D）：每次仍在当前一致性读集中取得**全部可达根**（批次、Delta 原件、结构
     // 事实三列原件）、全部独立索引行与每个**唯一节点的当前原行**；同一捕获内共享依赖只读一次。
@@ -2183,38 +2071,14 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
     // 闭包完整（缺节点/坏字节/坏长度、未 Commit 的 after_batch 批次都在此核验），且库内每个节点
     // 都落在某个根的闭包内。命名空间与物理域必须一致：graph/2 只声明 batch 域。
     if format.graph() {
-        let in_tx = !conn.is_autocommit();
-        let mut batch_counts: Option<Option<std::collections::HashMap<String, usize>>> = None;
-        let mut delta_counts: Option<Option<std::collections::HashMap<i64, usize>>> = None;
-        let mut fact_counts: Option<Option<std::collections::HashMap<String, usize>>> = None;
         for key in evidence_store::root_keys(conn)? {
             let (kind, record) = evidence_store::root_kind(&key)?;
             match kind {
                 evidence_store::RootKind::Batch => {
-                    let present: i64 = if in_tx {
-                        let cached = match &batch_counts {
-                            Some(c) => c,
-                            None => batch_counts.insert(load_plain_text_counts(
-                                conn,
-                                "batches",
-                                "batch_id",
-                                "SELECT batch_id FROM batches",
-                            )),
-                        };
-                        match cached {
-                            Some(map) => map.get(record).copied().unwrap_or(0) as i64,
-                            None => conn
-                                .prepare_cached("SELECT COUNT(*) FROM batches WHERE batch_id=?1")
-                                .and_then(|mut s| s.query_row(params![record], |r| r.get(0)))
-                                .map_err(|e| {
-                                    format!("StorageUnavailable：核私有根批次行失败：{e}")
-                                })?,
-                        }
-                    } else {
-                        conn.prepare_cached("SELECT COUNT(*) FROM batches WHERE batch_id=?1")
-                            .and_then(|mut s| s.query_row(params![record], |r| r.get(0)))
-                            .map_err(|e| format!("StorageUnavailable：核私有根批次行失败：{e}"))?
-                    };
+                    let present: i64 = conn
+                        .prepare_cached("SELECT COUNT(*) FROM batches WHERE batch_id=?1")
+                        .and_then(|mut s| s.query_row(params![record], |r| r.get(0)))
+                        .map_err(|e| format!("StorageUnavailable：核私有根批次行失败：{e}"))?;
                     if present != 1 {
                         return Err(format!(
                             "StorageUnavailable：私有根 `{key}` 没有对应批次行（不可达残留），拒绝写入"
@@ -2246,34 +2110,10 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     let generation = record.parse::<i64>().map_err(|_| {
                         format!("StorageUnavailable：Delta 根 `{key}` 代数非规范十进制")
                     })?;
-                    let present: i64 = if in_tx {
-                        let cached = match &delta_counts {
-                            Some(c) => c,
-                            None => delta_counts.insert(load_plain_int_counts(
-                                conn,
-                                "structure_deltas",
-                                "generation",
-                                "SELECT generation FROM structure_deltas",
-                            )),
-                        };
-                        match cached {
-                            Some(map) => map.get(&generation).copied().unwrap_or(0) as i64,
-                            None => conn
-                                .prepare_cached(
-                                    "SELECT COUNT(*) FROM structure_deltas WHERE generation=?1",
-                                )
-                                .and_then(|mut s| s.query_row(params![generation], |r| r.get(0)))
-                                .map_err(|e| {
-                                    format!("StorageUnavailable：核 Delta 根行失败：{e}")
-                                })?,
-                        }
-                    } else {
-                        conn.prepare_cached(
-                            "SELECT COUNT(*) FROM structure_deltas WHERE generation=?1",
-                        )
+                    let present: i64 = conn
+                        .prepare_cached("SELECT COUNT(*) FROM structure_deltas WHERE generation=?1")
                         .and_then(|mut s| s.query_row(params![generation], |r| r.get(0)))
-                        .map_err(|e| format!("StorageUnavailable：核 Delta 根行失败：{e}"))?
-                    };
+                        .map_err(|e| format!("StorageUnavailable：核 Delta 根行失败：{e}"))?;
                     if present != 1 {
                         return Err(format!(
                             "StorageUnavailable：私有根 `{key}` 没有对应 Delta 行（不可达残留），拒绝写入"
@@ -2299,34 +2139,10 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                             format.tag()
                         ));
                     }
-                    let present: i64 = if in_tx {
-                        let cached = match &fact_counts {
-                            Some(c) => c,
-                            None => fact_counts.insert(load_plain_text_counts(
-                                conn,
-                                "structure_facts",
-                                "object_id",
-                                "SELECT object_id FROM structure_facts",
-                            )),
-                        };
-                        match cached {
-                            Some(map) => map.get(record).copied().unwrap_or(0) as i64,
-                            None => conn
-                                .prepare_cached(
-                                    "SELECT COUNT(*) FROM structure_facts WHERE object_id=?1",
-                                )
-                                .and_then(|mut s| s.query_row(params![record], |r| r.get(0)))
-                                .map_err(|e| {
-                                    format!("StorageUnavailable：核结构事实根行失败：{e}")
-                                })?,
-                        }
-                    } else {
-                        conn.prepare_cached(
-                            "SELECT COUNT(*) FROM structure_facts WHERE object_id=?1",
-                        )
+                    let present: i64 = conn
+                        .prepare_cached("SELECT COUNT(*) FROM structure_facts WHERE object_id=?1")
                         .and_then(|mut s| s.query_row(params![record], |r| r.get(0)))
-                        .map_err(|e| format!("StorageUnavailable：核结构事实根行失败：{e}"))?
-                    };
+                        .map_err(|e| format!("StorageUnavailable：核结构事实根行失败：{e}"))?;
                     if present != 1 {
                         return Err(format!(
                             "StorageUnavailable：私有根 `{key}` 没有对应结构事实行（不可达残留），拒绝写入"
@@ -12253,79 +12069,6 @@ mod staged_graph_audit_regressions {
         let mut near_max = usize::MAX - 2;
         assert!(try_keep_preverified_bytes(&mut near_max, usize::MAX, vec![4; 3]).is_none());
         assert_eq!(near_max, usize::MAX - 2);
-    }
-
-    #[test]
-    fn graph3_lazy_counts_reject_collate_nocase_and_temp_shadow_tables() {
-        let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(
-            "CREATE TABLE batches(batch_id TEXT COLLATE NOCASE, canonical_bytes BLOB NOT NULL, byte_len INTEGER NOT NULL);
-             CREATE TABLE structure_deltas(generation INTEGER PRIMARY KEY, index_frontier TEXT NOT NULL);
-             CREATE TABLE structure_facts(object_id TEXT COLLATE NOCASE);
-             INSERT INTO batches VALUES ('abc', X'', 0), ('ABC', X'', 0);",
-        )
-        .unwrap();
-        evidence_store::declare_new(&conn).unwrap();
-        let staged = evidence_store::stage_complete(&json!({"batch_id":"abc"}), &[]).unwrap();
-        let tx = conn.unchecked_transaction().unwrap();
-        evidence_store::publish_refs(&tx, "batch/abc", &staged).unwrap();
-        assert!(
-            load_plain_text_counts(&tx, "batches", "batch_id", "SELECT batch_id FROM batches",)
-                .is_none()
-        );
-        assert!(load_plain_text_counts(
-            &tx,
-            "structure_facts",
-            "object_id",
-            "SELECT object_id FROM structure_facts",
-        )
-        .is_none());
-        // 事务内捕获必须回退原 SQL，因 COLLATE NOCASE 下 COUNT(*)=2 而拒绝 batch/abc。
-        let err = capture_reachable_batches(&tx)
-            .err()
-            .expect("COLLATE NOCASE duplicate batch_id must be rejected");
-        assert!(err.contains("没有对应批次行"), "{err}");
-        drop(tx);
-
-        // 标准 BINARY TEXT 表走映射；大小写不同的 TEMP.Batches 遮蔽时必须回退原 SQL 并按 COUNT(*)=2 拒绝。
-        let conn2 = Connection::open_in_memory().unwrap();
-        conn2
-            .execute_batch(
-                "CREATE TABLE batches(batch_id TEXT PRIMARY KEY, canonical_bytes BLOB NOT NULL, byte_len INTEGER NOT NULL);
-                 CREATE TABLE structure_deltas(generation INTEGER PRIMARY KEY, index_frontier TEXT NOT NULL);
-                 INSERT INTO batches VALUES ('abc', X'', 0), ('ABC', X'', 0);",
-            )
-            .unwrap();
-        let map = load_plain_text_counts(
-            &conn2,
-            "batches",
-            "batch_id",
-            "SELECT batch_id FROM batches",
-        )
-        .expect("plain TEXT PRIMARY KEY table must use lazy count map");
-        assert_eq!(map.get("abc").copied(), Some(1));
-        assert_eq!(map.get("ABC").copied(), Some(1));
-        evidence_store::declare_new(&conn2).unwrap();
-        let staged2 = evidence_store::stage_complete(&json!({"batch_id":"abc"}), &[]).unwrap();
-        conn2
-            .execute_batch(
-                "CREATE TEMP TABLE Batches(batch_id TEXT COLLATE NOCASE, canonical_bytes BLOB NOT NULL, byte_len INTEGER NOT NULL);
-                 INSERT INTO temp.Batches VALUES ('abc', X'', 0), ('ABC', X'', 0);",
-            )
-            .unwrap();
-        let tx2 = conn2.unchecked_transaction().unwrap();
-        evidence_store::publish_refs(&tx2, "batch/abc", &staged2).unwrap();
-        assert!(load_plain_text_counts(
-            &tx2,
-            "batches",
-            "batch_id",
-            "SELECT batch_id FROM batches",
-        )
-        .is_none());
-        let err2 = capture_reachable_batches(&tx2)
-            .err()
-            .expect("mixed-case TEMP.Batches COLLATE NOCASE shadow must be rejected");
-        assert!(err2.contains("没有对应批次行"), "{err2}");
     }
 
     /// 把库从 `evidence-graph/3` 退成**真正的** `evidence-graph/2`：Delta 与结构事实三列大原件
