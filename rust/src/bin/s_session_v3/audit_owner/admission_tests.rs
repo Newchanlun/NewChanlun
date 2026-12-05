@@ -550,7 +550,7 @@ fn h1_admission_revision_envelope(
     epoch: &str,
 ) -> Value {
     let mut envelope = b2_envelope(n);
-    let mut raw = crate::tests::located_ohlc_input(&[row]);
+    let mut raw = crate::test_input_helpers::located_ohlc_input(&[row]);
     raw["events"][0]["revision"] = json!(revision.to_string());
     envelope["payload"]["raw_input"] = raw;
     envelope["payload"]["writer_epoch"] = json!(epoch);

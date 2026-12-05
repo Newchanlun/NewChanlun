@@ -3444,7 +3444,7 @@ pub fn retained_watch(conn: &Connection, after: i64) -> Result<Option<Value>, St
     ))
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::*;
 
@@ -5444,7 +5444,7 @@ impl ControlFacts {
 
 pub(crate) mod mixed_control;
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 pub(crate) fn with_mixed_control_fixture(run: impl FnOnce(&Connection)) {
     tests::with_mixed_control_fixture(run)
 }

@@ -782,7 +782,7 @@ impl AuditWalk {
 #[path = "audit/mixed_profile.rs"]
 pub(crate) mod mixed_profile;
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod resume_tests {
     use super::*;
 

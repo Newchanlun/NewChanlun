@@ -2030,9 +2030,178 @@ fn templates(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+pub(crate) mod s4_snapshot_helpers {
     use super::*;
-    use crate::tests::located_ohlc_input;
+
+    #[derive(Debug, PartialEq, Eq)]
+    pub(crate) enum RuntimeRootCell {
+        Null,
+        Integer(i64),
+        RealBits(u64),
+        Text(Vec<u8>),
+        Blob(Vec<u8>),
+    }
+
+    pub(crate) fn runtime_root_tables(
+        conn: &Connection,
+        include_nodes: bool,
+    ) -> Vec<(String, Vec<Vec<RuntimeRootCell>>)> {
+        use rusqlite::types::ValueRef;
+        let tables = conn
+            .prepare("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name")
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        tables
+            .into_iter()
+            .filter(|t| include_nodes || t != "s_content_nodes")
+            .map(|table| {
+                let order = if table == "s_content_nodes" {
+                    "digest"
+                } else {
+                    "rowid"
+                };
+                let mut stmt = conn
+                    .prepare(&format!("SELECT * FROM {table} ORDER BY {order}"))
+                    .unwrap();
+                let count = stmt.column_count();
+                let rows = stmt
+                    .query_map([], |row| {
+                        (0..count)
+                            .map(|i| {
+                                Ok(match row.get_ref(i)? {
+                                    ValueRef::Null => RuntimeRootCell::Null,
+                                    ValueRef::Integer(v) => RuntimeRootCell::Integer(v),
+                                    ValueRef::Real(v) => RuntimeRootCell::RealBits(v.to_bits()),
+                                    ValueRef::Text(v) => RuntimeRootCell::Text(v.to_vec()),
+                                    ValueRef::Blob(v) => RuntimeRootCell::Blob(v.to_vec()),
+                                })
+                            })
+                            .collect::<rusqlite::Result<Vec<_>>>()
+                    })
+                    .unwrap()
+                    .collect::<Result<Vec<_>, _>>()
+                    .unwrap();
+                (table, rows)
+            })
+            .collect()
+    }
+
+    #[cfg(feature = "s_incremental")]
+    pub(crate) struct FastReachableSnapshot {
+        pub(crate) roots: Vec<[u8; 32]>,
+        pub(crate) nodes: std::collections::HashMap<[u8; 32], (u8, Vec<u8>)>,
+        pub(crate) unreachable: std::collections::HashSet<[u8; 32]>,
+    }
+
+    #[cfg(feature = "s_incremental")]
+    pub(crate) fn runtime_root_fast_reachable_snapshot(conn: &Connection) -> FastReachableSnapshot {
+        use std::collections::HashMap;
+        let mut all: HashMap<[u8; 32], (u8, Vec<u8>)> = conn
+            .prepare("SELECT digest,tag,body FROM s_content_nodes")
+            .unwrap()
+            .query_map([], |r| {
+                let digest = <[u8; 32]>::try_from(r.get::<_, Vec<u8>>(0)?).unwrap();
+                Ok((digest, (r.get::<_, u8>(1)?, r.get::<_, Vec<u8>>(2)?)))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let mut root_list: Vec<[u8; 32]> = Vec::new();
+        for (table, columns) in [
+            (
+                "s_content_publications",
+                &["manifest_root", "snapshot_root", "delta_root"][..],
+            ),
+            (
+                "s_content_objects",
+                &[
+                    "generated_root",
+                    "internal_root",
+                    "immutable_root",
+                    "birth_wire_root",
+                ][..],
+            ),
+            ("s_content_witnesses", &["generated_root", "wire_root"][..]),
+            ("s_content_relations", &["generated_root"][..]),
+            (
+                "s_content_observations",
+                &["generated_root", "birth_wire_root"][..],
+            ),
+        ] {
+            for &column in columns {
+                for digest in conn
+                    .prepare(&format!("SELECT {column} FROM {table}"))
+                    .unwrap()
+                    .query_map([], |r| r.get::<_, Vec<u8>>(0))
+                    .unwrap()
+                    .collect::<Result<Vec<_>, _>>()
+                    .unwrap()
+                {
+                    root_list.push(<[u8; 32]>::try_from(digest).unwrap());
+                }
+            }
+        }
+        for (table, column) in [
+            ("structure_deltas", "delta_json"),
+            ("structure_deltas", "catalog_evidence_json"),
+            ("catalog", "evidence_json"),
+        ] {
+            for raw in conn
+                .prepare(&format!("SELECT {column} FROM {table}"))
+                .unwrap()
+                .query_map([], |r| r.get::<_, String>(0))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+            {
+                let value = strict_json(raw.as_bytes()).unwrap();
+                if value == json!({}) {
+                    continue;
+                }
+                let r = sc::TransportRef::from_json_view((&value).into()).unwrap();
+                root_list.push(r.digest().unwrap());
+            }
+        }
+        let mut todo = root_list.clone();
+        let mut reachable = HashMap::with_capacity(all.len());
+        while let Some(root) = todo.pop() {
+            if reachable.contains_key(&root) {
+                continue;
+            }
+            let (tag, body) = all.remove(&root).expect("持久根可达节点缺失");
+            let offsets: &[usize] = match tag {
+                3 | 4 | 5 | 6 => &[8],
+                7 | 18 => &[0],
+                19 => &[8, 40],
+                20 => &[0, 32],
+                _ => &[],
+            };
+            for &offset in offsets {
+                todo.push(body[offset..offset + 32].try_into().unwrap());
+            }
+            reachable.insert(root, (tag, body));
+        }
+        let unreachable = all.into_keys().collect();
+        FastReachableSnapshot {
+            roots: root_list,
+            nodes: reachable,
+            unreachable,
+        }
+    }
+}
+
+#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
+pub(crate) mod tests {
+    pub(crate) use super::s4_snapshot_helpers::runtime_root_tables;
+    #[cfg(feature = "s_incremental")]
+    pub(crate) use super::s4_snapshot_helpers::{
+        runtime_root_fast_reachable_snapshot, RuntimeRootCell,
+    };
+    use super::*;
+    use crate::test_input_helpers::located_ohlc_input;
     use std::sync::atomic::{AtomicU64, Ordering};
     #[cfg(feature = "s_incremental")]
     use std::sync::OnceLock;
@@ -3901,60 +4070,6 @@ pub(crate) mod tests {
         std::fs::write(out.join("RUNTIME-ROOTS.json"),serde_json::to_vec_pretty(&json!({"testonly":true,"formal_driver_network_path":false,"large_frozen_105_runtime_reconstructed":false,"scope":"existing real S3 fixture accept/Begin/Runtime.commit; full audit and real generation/publication unchanged; ordinary exact comparison","stages":reports,"revision_withdrawals":withdrawn,"manual_cache_discard_or_GC":false,"root_exclusions":{"aux.raw_wires.key":"canonical JSON SHA memo fingerprint, not a content node root","bi.RawCoords.empty":"uninitialized empty sequence sentinel is omitted; after normal error cleanup visitor is empty","producer.fractal_histories.union_tail":"integer coordinate tree, no content digest","ArrayCache.tree":"Rc coordinate tree and address key, no content digest","producer.raw_tokens/prepared_raw_keys":"identity tokens and raw logical key strings, no content roots","aux.observation_ids.value":"observation identifier string, not a content pointer","generation.lane_key":"facts lane holds ordinary typed facts, no s-content roots"}})).unwrap()).unwrap();
     }
 
-    #[derive(Debug, PartialEq, Eq)]
-    pub(crate) enum RuntimeRootCell {
-        Null,
-        Integer(i64),
-        RealBits(u64),
-        Text(Vec<u8>),
-        Blob(Vec<u8>),
-    }
-    pub(crate) fn runtime_root_tables(
-        conn: &Connection,
-        include_nodes: bool,
-    ) -> Vec<(String, Vec<Vec<RuntimeRootCell>>)> {
-        use rusqlite::types::ValueRef;
-        let tables = conn
-            .prepare("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name")
-            .unwrap()
-            .query_map([], |r| r.get::<_, String>(0))
-            .unwrap()
-            .collect::<Result<Vec<_>, _>>()
-            .unwrap();
-        tables
-            .into_iter()
-            .filter(|t| include_nodes || t != "s_content_nodes")
-            .map(|table| {
-                let order = if table == "s_content_nodes" {
-                    "digest"
-                } else {
-                    "rowid"
-                };
-                let mut stmt = conn
-                    .prepare(&format!("SELECT * FROM {table} ORDER BY {order}"))
-                    .unwrap();
-                let count = stmt.column_count();
-                let rows = stmt
-                    .query_map([], |row| {
-                        (0..count)
-                            .map(|i| {
-                                Ok(match row.get_ref(i)? {
-                                    ValueRef::Null => RuntimeRootCell::Null,
-                                    ValueRef::Integer(v) => RuntimeRootCell::Integer(v),
-                                    ValueRef::Real(v) => RuntimeRootCell::RealBits(v.to_bits()),
-                                    ValueRef::Text(v) => RuntimeRootCell::Text(v.to_vec()),
-                                    ValueRef::Blob(v) => RuntimeRootCell::Blob(v.to_vec()),
-                                })
-                            })
-                            .collect::<rusqlite::Result<Vec<_>>>()
-                    })
-                    .unwrap()
-                    .collect::<Result<Vec<_>, _>>()
-                    .unwrap();
-                (table, rows)
-            })
-            .collect()
-    }
     #[cfg(feature = "s_incremental")]
     fn runtime_root_reachable_snapshot(conn: &Connection) -> ReachableSnapshot {
         use std::collections::{BTreeMap, BTreeSet};
@@ -4051,107 +4166,6 @@ pub(crate) mod tests {
             reachable.insert(root, (*tag, body.clone()));
         }
         (root_list, reachable)
-    }
-    #[cfg(feature = "s_incremental")]
-    pub(crate) struct FastReachableSnapshot {
-        pub(crate) roots: Vec<[u8; 32]>,
-        pub(crate) nodes: std::collections::HashMap<[u8; 32], (u8, Vec<u8>)>,
-        pub(crate) unreachable: std::collections::HashSet<[u8; 32]>,
-    }
-    #[cfg(feature = "s_incremental")]
-    pub(crate) fn runtime_root_fast_reachable_snapshot(conn: &Connection) -> FastReachableSnapshot {
-        use std::collections::HashMap;
-        let mut all: HashMap<[u8; 32], (u8, Vec<u8>)> = conn
-            .prepare("SELECT digest,tag,body FROM s_content_nodes")
-            .unwrap()
-            .query_map([], |r| {
-                let digest = <[u8; 32]>::try_from(r.get::<_, Vec<u8>>(0)?).unwrap();
-                Ok((digest, (r.get::<_, u8>(1)?, r.get::<_, Vec<u8>>(2)?)))
-            })
-            .unwrap()
-            .collect::<Result<_, _>>()
-            .unwrap();
-        let mut root_list: Vec<[u8; 32]> = Vec::new();
-        for (table, columns) in [
-            (
-                "s_content_publications",
-                &["manifest_root", "snapshot_root", "delta_root"][..],
-            ),
-            (
-                "s_content_objects",
-                &[
-                    "generated_root",
-                    "internal_root",
-                    "immutable_root",
-                    "birth_wire_root",
-                ][..],
-            ),
-            ("s_content_witnesses", &["generated_root", "wire_root"][..]),
-            ("s_content_relations", &["generated_root"][..]),
-            (
-                "s_content_observations",
-                &["generated_root", "birth_wire_root"][..],
-            ),
-        ] {
-            for &column in columns {
-                for digest in conn
-                    .prepare(&format!("SELECT {column} FROM {table}"))
-                    .unwrap()
-                    .query_map([], |r| r.get::<_, Vec<u8>>(0))
-                    .unwrap()
-                    .collect::<Result<Vec<_>, _>>()
-                    .unwrap()
-                {
-                    root_list.push(<[u8; 32]>::try_from(digest).unwrap());
-                }
-            }
-        }
-        for (table, column) in [
-            ("structure_deltas", "delta_json"),
-            ("structure_deltas", "catalog_evidence_json"),
-            ("catalog", "evidence_json"),
-        ] {
-            for raw in conn
-                .prepare(&format!("SELECT {column} FROM {table}"))
-                .unwrap()
-                .query_map([], |r| r.get::<_, String>(0))
-                .unwrap()
-                .collect::<Result<Vec<_>, _>>()
-                .unwrap()
-            {
-                let value = strict_json(raw.as_bytes()).unwrap();
-                if value == json!({}) {
-                    continue;
-                }
-                let r = sc::TransportRef::from_json_view((&value).into()).unwrap();
-                root_list.push(r.digest().unwrap());
-            }
-        }
-        let mut todo = root_list.clone();
-        let mut reachable = HashMap::with_capacity(all.len());
-        while let Some(root) = todo.pop() {
-            if reachable.contains_key(&root) {
-                continue;
-            }
-            let (tag, body) = all.remove(&root).expect("持久根可达节点缺失");
-            let offsets: &[usize] = match tag {
-                3 | 4 | 5 | 6 => &[8],
-                7 | 18 => &[0],
-                19 => &[8, 40],
-                20 => &[0, 32],
-                _ => &[],
-            };
-            for &offset in offsets {
-                todo.push(body[offset..offset + 32].try_into().unwrap());
-            }
-            reachable.insert(root, (tag, body));
-        }
-        let unreachable = all.into_keys().collect();
-        FastReachableSnapshot {
-            roots: root_list,
-            nodes: reachable,
-            unreachable,
-        }
     }
     #[cfg(feature = "s_incremental")]
     pub(crate) fn runtime_root_compare_reachable_bytes(left: &Connection, right: &Connection) {

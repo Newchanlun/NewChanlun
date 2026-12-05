@@ -6348,7 +6348,31 @@ fn main() {
 }
 
 #[cfg(test)]
+pub(crate) mod test_input_helpers {
+    use super::*;
+
+    /// 显式 (event_id, source_coord, open, high, low, close) 的 OHLC 输入；业务身份由 event_id
+    /// 固定，历史插入不改旧身份，故不得按数组下标命名。
+    pub(crate) fn located_ohlc_input(rows: &[(&str, i64, i64, i64, i64, i64)]) -> Value {
+        let events: Vec<Value> = rows
+            .iter()
+            .map(|(id, coord, open, high, low, close)| {
+                json!({"event_id":id,"revision":"1","seq":coord.to_string(),
+                    "received_at":"2026-09-13T00:00:00Z","raw_text":format!("{low}/{high}"),
+                    "open":open.to_string(),"high":high.to_string(),
+                    "low":low.to_string(),"close":close.to_string(),
+                    "timestamp":coord.to_string(),"volume":"1"})
+            })
+            .collect();
+        json!({"schema_revision":"s-ohlc/1","session_id":"s-session-testonly-001",
+            "source_namespace":"testonly.ohlc","source_epoch":"1","instrument":"TEST.OHLC",
+            "profile":tb02a::PROFILE,"events":events})
+    }
+}
+
+#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
 mod tests {
+    pub(super) use super::test_input_helpers::located_ohlc_input;
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -7019,24 +7043,6 @@ mod tests {
             final_results(base.last().unwrap()),
             "恢复后续接输入，结论不变"
         );
-    }
-
-    /// 显式 (event_id, source_coord, open, high, low, close) 的 OHLC 输入；业务身份由 event_id
-    /// 固定，历史插入不改旧身份，故不得按数组下标命名。
-    pub(super) fn located_ohlc_input(rows: &[(&str, i64, i64, i64, i64, i64)]) -> Value {
-        let events: Vec<Value> = rows
-            .iter()
-            .map(|(id, coord, open, high, low, close)| {
-                json!({"event_id":id,"revision":"1","seq":coord.to_string(),
-                    "received_at":"2026-09-13T00:00:00Z","raw_text":format!("{low}/{high}"),
-                    "open":open.to_string(),"high":high.to_string(),
-                    "low":low.to_string(),"close":close.to_string(),
-                    "timestamp":coord.to_string(),"volume":"1"})
-            })
-            .collect();
-        json!({"schema_revision":"s-ohlc/1","session_id":"s-session-testonly-001",
-            "source_namespace":"testonly.ohlc","source_epoch":"1","instrument":"TEST.OHLC",
-            "profile":tb02a::PROFILE,"events":events})
     }
 
     fn bi_object(snap: &Value, entity: &str) -> Option<Value> {

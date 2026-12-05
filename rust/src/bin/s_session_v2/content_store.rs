@@ -123,7 +123,7 @@ fn read_material(
     )
 }
 /// 无 scope 节点读的缓存语句文本；#1890 只读快照的第 4 道门按它找同文语句。
-const READ_NODE_SQL: &str = "SELECT tag, body FROM s_content_nodes WHERE digest=?1";
+pub(crate) const READ_NODE_SQL: &str = "SELECT tag, body FROM s_content_nodes WHERE digest=?1";
 fn read_material_reserved(
     conn: &Connection,
     digest: &NodeDigest,

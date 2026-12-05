@@ -1533,7 +1533,7 @@ impl Ledger {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
 pub(super) mod tests {
     use super::*;
     pub(crate) fn delta(

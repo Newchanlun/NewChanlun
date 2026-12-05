@@ -959,17 +959,17 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 
 #[cfg(all(test, not(feature = "s_h1_lock_subset_testonly")))]
-mod tests {
+mod s4_shared {
     use super::*;
-    use crate::tests::located_ohlc_input;
+    use crate::test_input_helpers::located_ohlc_input;
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    struct Fixture {
-        path: PathBuf,
-        db: PathBuf,
-        profile: PathBuf,
-        clock: v2::ClockPlan,
-        preserve: bool,
+    pub(super) struct Fixture {
+        pub(super) path: PathBuf,
+        pub(super) db: PathBuf,
+        pub(super) profile: PathBuf,
+        pub(super) clock: v2::ClockPlan,
+        pub(super) preserve: bool,
     }
     impl Drop for Fixture {
         fn drop(&mut self) {
@@ -979,7 +979,7 @@ mod tests {
         }
     }
     impl Fixture {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             Self::with_clock(
                 json!({"schema_revision":"s-clock-plan/1","clock_plan_id":"s3-driver","origin_utc":"2026-09-18T00:00:00Z","unit":"ns","events":{
                 "input-1":{"accept_ns":"10","attempts":[{"begin_ns":"11","commit_ns":"12"},{"begin_ns":"14","commit_ns":"15"}]},
@@ -988,11 +988,12 @@ mod tests {
                 "recover-1":{"recover_ns":"13"},"recover-2":{"recover_ns":"23"}}}),
             )
         }
-        fn with_clock(clock_value: Value) -> Self {
+        pub(super) fn with_clock(clock_value: Value) -> Self {
             Self::with_clock_declared(clock_value, None)
         }
         /// #1769：带结构源声明建库（默认三输入时钟）。
-        fn declared(namespace: &str) -> Self {
+        #[cfg(not(feature = "s_s4_lock_subset_testonly"))]
+        pub(super) fn declared(namespace: &str) -> Self {
             let source = newchan_rust::structure_source::Declaration::parse(
                 &json!({"category":"TestOnlyStructure","namespaces":[namespace]}),
             )
@@ -1004,7 +1005,7 @@ mod tests {
                 Some(&source),
             )
         }
-        fn with_clock_declared(
+        pub(super) fn with_clock_declared(
             clock_value: Value,
             source: Option<&newchan_rust::structure_source::Declaration>,
         ) -> Self {
@@ -1043,12 +1044,13 @@ mod tests {
             }
         }
         /// #1769：真实 System 时钟描述（固定三键）；读数由 `v2::system_clock_test` 注入。
-        fn system() -> Self {
+        #[cfg(not(feature = "s_s4_lock_subset_testonly"))]
+        pub(super) fn system() -> Self {
             Self::with_clock(
                 json!({"schema_revision":"s-clock-system/1","clock_id":"s3-driver-system","unit":"ns"}),
             )
         }
-        fn open(&self, epoch: &str) -> Result<Driver, String> {
+        pub(super) fn open(&self, epoch: &str) -> Result<Driver, String> {
             Driver::open(
                 &self.db,
                 &self.profile,
@@ -1057,7 +1059,8 @@ mod tests {
                 crate::v3::admission_anchor::test_prepare(&self.db).into(),
             )
         }
-        fn open_with_config(
+        #[cfg(not(feature = "s_s4_lock_subset_testonly"))]
+        pub(super) fn open_with_config(
             &self,
             epoch: &str,
             theta_config: ThetaConfig,
@@ -1075,7 +1078,8 @@ mod tests {
                 crate::v3::admission_anchor::test_prepare(&self.db).into(),
             )
         }
-        fn ingest(n: i64) -> Value {
+        #[cfg(not(feature = "s_s4_lock_subset_testonly"))]
+        pub(super) fn ingest(n: i64) -> Value {
             let row = match n {
                 1 => ("a", 0, 6, 12, 3, 7),
                 2 => ("b", 10, 8, 16, 6, 12),
@@ -1089,19 +1093,340 @@ mod tests {
             )
         }
     }
-    fn envelope(id: &str, payload: Value) -> Value {
+    pub(super) fn envelope(id: &str, payload: Value) -> Value {
         json!({"schema_revision":"s-session/3","session_id":"s-session-testonly-001","session_generation":"1","source_namespace":"testonly.ohlc","source_epoch":"1","message_id":id,"producer_id":"driver-fixture","producer_epoch":"1","payload_hash":sha256_hex(canonical_json(&payload).as_bytes()),"causal_refs":[],"payload":payload})
     }
-    fn receipt_request(e: &Value) -> Value {
+    pub(super) fn receipt_request(e: &Value) -> Value {
         envelope(
             "receipt-query",
             json!({"op":"receipt","original_source_namespace":e["source_namespace"],"original_source_epoch":e["source_epoch"],"original_message_id":e["message_id"],"original_payload_hash":e["payload_hash"]}),
         )
     }
-    fn count(c: &Connection, t: &str) -> i64 {
+    pub(super) fn count(c: &Connection, t: &str) -> i64 {
         c.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0))
             .unwrap()
     }
+
+    // ── #1488 S4（主控 D4/D6，#799/#804）：整代六阶段读量/Δ_R 与 增量≡冷全量 对拍 ──
+
+    /// S4 输入一步：`rows` 为 (event_id, seq, open, high, low, close)，`revision` 覆盖全部事件修订号。
+    #[cfg(feature = "s_incremental")]
+    pub(super) struct S4Step {
+        pub(super) kind: &'static str,
+        pub(super) rows: Vec<(String, i64, i64, i64, i64, i64)>,
+        pub(super) revision: &'static str,
+    }
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn s4_message(k: usize, step: &S4Step) -> Value {
+        let rows: Vec<_> = step
+            .rows
+            .iter()
+            .map(|(id, seq, o, h, l, c)| (id.as_str(), *seq, *o, *h, *l, *c))
+            .collect();
+        let mut raw = located_ohlc_input(&rows);
+        for event in raw["events"].as_array_mut().unwrap() {
+            event["revision"] = json!(step.revision);
+        }
+        envelope(
+            &format!("s4-message-{k}"),
+            json!({"op":"ingest","target_session_id":"s-session-testonly-001","target_session_generation":"1","writer_epoch":"1","clock_event_id":format!("s4-input-{k}"),"raw_input":raw}),
+        )
+    }
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn s4_clock(steps: usize) -> Value {
+        let mut plan = Fixture::new().clock.value.clone();
+        for k in 1..=steps {
+            let t = (k as i64) * 100;
+            plan["events"][format!("s4-input-{k}")] = json!({"accept_ns":t.to_string(),"attempts":[{"begin_ns":(t+1).to_string(),"commit_ns":(t+2).to_string()}]});
+        }
+        plan
+    }
+    /// 三角波 + 抖动：足以产生分型/笔的合法 OHLC（low < open,close < high）。
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn s4_bar(n: i64, bump: i64) -> (String, i64, i64, i64, i64, i64) {
+        let phase = n % 10;
+        let high = 30 + 4 * phase.min(10 - phase) + (n % 3) + bump;
+        (format!("b{n}"), n * 10, high - 2, high, high - 5, high - 3)
+    }
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn s4_default_steps() -> Vec<S4Step> {
+        let one = |kind, bar| S4Step {
+            kind,
+            rows: vec![bar],
+            revision: "1",
+        };
+        let mut steps: Vec<S4Step> = (1..=20).map(|n| one("append", s4_bar(n, 0))).collect();
+        // 中段修订（同 event_id/seq，revision 2）：生效账从第 8 根起脏。
+        steps.push(S4Step {
+            kind: "revision_mid",
+            rows: vec![s4_bar(8, 7)],
+            revision: "2",
+        });
+        // 中段插入（seq 落在 120 与 130 之间）。
+        steps.push(one("insert_mid", ("i1".into(), 125, 40, 43, 37, 41)));
+        // ingest 协议一事件一包（多根包被 InvalidDomain 拒绝），故中段扰动后接连续单根追加。
+        steps.extend((21..=23).map(|n| one("append", s4_bar(n, 0))));
+        // 末根修订。
+        steps.push(S4Step {
+            kind: "revision_tail",
+            rows: vec![s4_bar(23, -6)],
+            revision: "2",
+        });
+        steps.extend((24..=25).map(|n| one("append", s4_bar(n, 0))));
+        steps
+    }
+    /// 冷全量臂：每代新开普通 Driver（新 Runtime/GenerationRuntime），清线程车道并强制 oracle。
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn s4_cold_handle(o: &Fixture, e: &Value) -> (Driver, Value, Vec<Value>) {
+        s_fact_cache::warm_lane_reset();
+        s_fact_cache::set_oracle(true);
+        super::super::admission_private::s4_read_trace::enable();
+        let opened = o.open("1");
+        let coverage = super::super::admission_private::s4_read_trace::finish();
+        let mut cold = opened.unwrap();
+        assert_eq!(
+            coverage[1],
+            coverage[0] * 3,
+            "完整cold须消费每代source/catalog的三个Public根"
+        );
+        let probe = cold.conn.sql_read_probe();
+        let (reply, events, _) = state::traced(true, || cold.handle(e.clone()));
+        drop(probe);
+        s_fact_cache::set_oracle(false);
+        s_fact_cache::warm_lane_reset();
+        (cold, reply.unwrap(), events)
+    }
+    /// 跑 S4 序列；`cold` 为 false 时只跑增量臂（S5 大样本测量）。返回每代 JSON 行。
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn s4_run(steps: &[S4Step], cold: bool) -> Vec<Value> {
+        let plan = s4_clock(steps.len());
+        let f = Fixture::with_clock(plan.clone());
+        let o = Fixture::with_clock(plan);
+        // complete_driver 的 512 MiB 源保留预算在本序列第 25 代（约 11.2 万节点）报
+        // 「publication父工作域尾检失败」(BudgetExceeded)；S4 只测对拍与读量，预算放宽为
+        // S4_CACHE_BYTES（缺省 4 GiB），预算随 N 增长本身记入 REPORT 交 S5/#1491。
+        let cache_bytes = std::env::var("S4_CACHE_BYTES")
+            .map_or(4usize << 30, |v| v.parse().expect("S4_CACHE_BYTES"));
+        let mut native = Driver::open_for_serve_with_mode(
+            &f.db,
+            &f.profile,
+            "1",
+            f.clock.clone(),
+            cache_bytes,
+            s_allocation::Mode::CapturedNative,
+            crate::v3::admission_anchor::test_prepare(&f.db).into(),
+        )
+        .unwrap();
+        // #1640 D4：增量臂按 `/2` 切帽（第八门＝同一预算，第七门只计 legacy）。
+        native.incremental_retention_bytes = Some(cache_bytes);
+        let full_births = |events: &[Value]| {
+            events
+                .iter()
+                .filter(|e| e["phase"] == "generate_full_birth")
+                .map(|e| e["entry"].clone())
+                .collect::<Vec<_>>()
+        };
+        let ready = envelope("establish-q", json!({"op":"ready"}));
+        let ready_reply = native.handle(ready.clone()).unwrap();
+        if cold {
+            let mut ordinary = o.open("1").unwrap();
+            assert_eq!(ordinary.handle(ready).unwrap(), ready_reply);
+        }
+        let mut prior: std::collections::HashSet<[u8; 32]> =
+            prepared::s4_snapshot_helpers::runtime_root_fast_reachable_snapshot(&native.conn)
+                .nodes
+                .into_keys()
+                .collect();
+        let mut rows = Vec::new();
+        // #1875/#1890：冷臂（每代新 Runtime 冷全量重算，约占 S4 的 63%）在独立线程逐代推进，与本线程的增量臂和
+        //   只读 native 的两项对拍并行；每代在双边对拍前汇合，冷臂线程等到下一代消息才再写冷库。
+        //   冷链数据来源不变（第 k 代冷算只消费冷库第 k−1 代），对拍内容与次数不变。Driver 含 Rc 不能跨线程，
+        //   冷臂线程只交回回复、事件与回执；双边对拍由本线程另开普通连接读停在第 k 代的冷库。
+        std::thread::scope(|scope| {
+            // 通道建在 scope 闭包内：本线程断言失败展开时先丢掉发送端，冷臂线程的接收循环随即结束，scope 才能汇合，
+            //   测试立即报出断言而不是挂到超时；冷臂线程 panic 时它的发送端被丢，本线程 recv 立即失败。
+            let (to_cold, cold_inbox) = std::sync::mpsc::channel::<Value>();
+            let (cold_outbox, from_cold) = std::sync::mpsc::channel::<(Value, Vec<Value>, Value)>();
+            if cold {
+                let o = &o;
+                scope.spawn(move || {
+                    for e in cold_inbox {
+                        let (mut reader, expected, cold_events) = s4_cold_handle(o, &e);
+                        let receipt = reader.handle(receipt_request(&e)).unwrap();
+                        drop(reader);
+                        if cold_outbox.send((expected, cold_events, receipt)).is_err() {
+                            break;
+                        }
+                    }
+                });
+            } else {
+                drop((cold_inbox, cold_outbox));
+            }
+            for (index, step) in steps.iter().enumerate() {
+                let k = index + 1;
+                let e = s4_message(k, step);
+                if cold {
+                    to_cold.send(e.clone()).unwrap();
+                }
+                let nodes_before = count(&native.conn, "s_content_nodes");
+                let probe = native.conn.sql_read_probe();
+                let (actual, events, work) = state::traced(true, || native.handle(e.clone()));
+                drop(probe);
+                let actual = actual.unwrap();
+                let generation = meta_i64(&native.conn, "generation").unwrap();
+                assert_eq!(generation, k as i64, "每步须恰好新发布一代：{actual}");
+                let delta = state::stage_rows(&events);
+                assert_eq!(
+                    delta["paths"],
+                    json!(["-", "delta"]),
+                    "warm owner 第{k}代必须走 delta 增量车道：{delta}"
+                );
+                // #1640 路径断言：s_incremental 构建的增量臂稳态代不得进入完整分支（出生锁 D2）。
+                assert!(
+                    full_births(&events).is_empty(),
+                    "第{k}代增量臂调用了完整分支：{:?}",
+                    full_births(&events)
+                );
+                for name in state::S4_STAGES {
+                    assert_eq!(
+                        delta["stages"][name]["segments"], 1,
+                        "第{k}代阶段{name}缺标记：{delta}"
+                    );
+                }
+                let native_snap =
+                    prepared::s4_snapshot_helpers::runtime_root_fast_reachable_snapshot(
+                        &native.conn,
+                    );
+                let delta_r = native_snap
+                    .nodes
+                    .keys()
+                    .filter(|k| !prior.contains(*k))
+                    .count();
+                let new_nodes = count(&native.conn, "s_content_nodes") - nodes_before;
+                let workspace = events.iter().any(|e| e["phase"] == "s4_manifest_workspace");
+                let mut row = json!({"generation":generation,"kind":step.kind,"bars_in_message":step.rows.len(),
+                "manifest_workspace":workspace,
+                "raw_events":count(&native.conn, "raw_events"),"delta_r":delta_r,"reachable":native_snap.nodes.len(),
+                "new_stored_nodes":new_nodes,"delta":delta,"work":work});
+                if cold {
+                    // 单线程时冷臂进入与退出都会清本线程的热车道，时点在增量臂之后、native 侧对拍之前；这里在同一时点清，
+                    //   保持增量臂与对拍所见的车道状态不变（冷臂线程里的两次清只作用于该线程）。
+                    s_fact_cache::warm_lane_reset();
+                    // complete 全量对拍 + 来源审计跨代增量状态（不进入产物）与独立全量来源审计 Counts 六字段对拍；
+                    // 两者在同一只读快照上共用一次冷 state::audit（#1890 / #2032）。只读 native，与冷臂线程并行。
+                    let counts =
+                        super::super::audit_owner::s4_audit_helpers::assert_complete_and_b2_counts(
+                            &native.conn,
+                        );
+                    let native_receipt = native.handle(receipt_request(&e)).unwrap();
+                    let native_tables =
+                        prepared::s4_snapshot_helpers::runtime_root_tables(&native.conn, false);
+                    assert!(native.conn.is_autocommit());
+                    native
+                        .conn
+                        .release_memory()
+                        .expect("SQLite idle pager reclaim");
+                    let (expected, cold_events, cold_receipt) = from_cold.recv().unwrap();
+                    // 回复、回执、全表（含全部节点）逐位相同；owner complete 与冷审计一致。
+                    assert_eq!(actual, expected, "第{k}代回复分叉");
+                    let full = state::stage_rows(&cold_events);
+                    assert_eq!(full["paths"], json!(["-", "full"]), "冷臂须走完整路径");
+                    // 冷臂每代新 Runtime：恰一次完整分支，入口为 startup。
+                    assert_eq!(
+                        full_births(&cold_events),
+                        [json!("startup")],
+                        "第{k}代冷臂完整分支入口"
+                    );
+                    assert_eq!(native_receipt, cold_receipt, "第{k}代回执分叉");
+                    let reader = Connection::open(&o.db).unwrap();
+                    // 非节点表逐表逐位；节点表按公共根可达闭包逐位（存储了但不可达的节点
+                    // 不是产物，只记差集计数供诊断）。
+                    let tables = prepared::s4_snapshot_helpers::runtime_root_tables(&reader, false);
+                    for (left, right) in native_tables.iter().zip(&tables) {
+                        assert_eq!(left.0, right.0, "第{k}代表集分叉");
+                        assert!(
+                            left == right,
+                            "第{k}代({})表{}增量≠冷全量",
+                            step.kind,
+                            left.0
+                        );
+                    }
+                    let cold_snap =
+                        prepared::s4_snapshot_helpers::runtime_root_fast_reachable_snapshot(
+                            &reader,
+                        );
+                    assert_eq!(native_snap.roots, cold_snap.roots, "第{k}代持久根列表分叉");
+                    assert_eq!(
+                        native_snap.nodes, cold_snap.nodes,
+                        "第{k}代可达节点闭包分叉"
+                    );
+                    row["stored_only_delta"] = json!(native_snap
+                        .unreachable
+                        .difference(&cold_snap.unreachable)
+                        .count());
+                    row["stored_only_cold"] = json!(cold_snap
+                        .unreachable
+                        .difference(&native_snap.unreachable)
+                        .count());
+                    row["source_counts"] = json!(format!("{counts:?}"));
+                    drop(reader);
+                    row["full"] = full;
+                }
+                prior = native_snap.nodes.into_keys().collect();
+                eprintln!("S4_STAGE_ROW {row}");
+                rows.push(row);
+            }
+            drop(to_cold);
+        });
+        rows
+    }
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn s4_write_rows(rows: &[Value]) {
+        if let Ok(path) = std::env::var("S4_STAGE_JSON") {
+            std::fs::write(&path, serde_json::to_string_pretty(&rows).unwrap()).unwrap();
+            eprintln!("S4_STAGE_JSON written {path}");
+        }
+    }
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn s4_run_lock() {
+        let rows = s4_run(&s4_default_steps(), true);
+        assert_eq!(rows.len(), 28);
+        // Δ_R 为本代全根可达集新增；新写节点只可能多于（未被根引用的不计）而非少于它。
+        for row in &rows {
+            assert!(row["delta_r"].as_u64().unwrap() > 0, "{row}");
+            assert!(
+                row["new_stored_nodes"].as_i64().unwrap() >= row["delta_r"].as_i64().unwrap(),
+                "{row}"
+            );
+        }
+        s4_write_rows(&rows);
+    }
+}
+
+#[cfg(all(
+    test,
+    feature = "s_s4_lock_subset_testonly",
+    not(feature = "s_h1_lock_subset_testonly")
+))]
+mod tests {
+    /// S4 锁：同输入 28 代（追加/中段修订/中段插入/末根修订），每代 warm owner delta 产物（回复、回执、非节点表、根可达节点闭包）
+    /// 与「新 Runtime + 清车道 + oracle」冷全量重算逐位相同；六阶段标记逐代齐全。
+    #[cfg(feature = "s_incremental")]
+    #[test]
+    #[ignore = "release-only: run via cargo test --release --locked --features s_session,s_incremental --bin s_structure_session -- --ignored --exact v3::driver::tests::s4_generation_incremental_matches_cold_full_six_stages"]
+    fn s4_generation_incremental_matches_cold_full_six_stages() {
+        super::s4_shared::s4_run_lock();
+    }
+}
+
+#[cfg(all(
+    test,
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_s4_lock_subset_testonly")
+))]
+mod tests {
+    use super::s4_shared::*;
+    use super::*;
 
     /// #1769：带声明的库经正式写入口（handle → accept_events）只接纳声明内 namespace；
     /// 声明外的同形 bar 以 InvalidDomain 拒收且不落行。
@@ -8378,93 +8703,6 @@ mod tests {
 
     // ── #1488 S4（主控 D4/D6，#799/#804）：整代六阶段读量/Δ_R 与 增量≡冷全量 对拍 ──
 
-    /// S4 输入一步：`rows` 为 (event_id, seq, open, high, low, close)，`revision` 覆盖全部事件修订号。
-    #[cfg(feature = "s_incremental")]
-    struct S4Step {
-        kind: &'static str,
-        rows: Vec<(String, i64, i64, i64, i64, i64)>,
-        revision: &'static str,
-    }
-    #[cfg(feature = "s_incremental")]
-    fn s4_message(k: usize, step: &S4Step) -> Value {
-        let rows: Vec<_> = step
-            .rows
-            .iter()
-            .map(|(id, seq, o, h, l, c)| (id.as_str(), *seq, *o, *h, *l, *c))
-            .collect();
-        let mut raw = located_ohlc_input(&rows);
-        for event in raw["events"].as_array_mut().unwrap() {
-            event["revision"] = json!(step.revision);
-        }
-        envelope(
-            &format!("s4-message-{k}"),
-            json!({"op":"ingest","target_session_id":"s-session-testonly-001","target_session_generation":"1","writer_epoch":"1","clock_event_id":format!("s4-input-{k}"),"raw_input":raw}),
-        )
-    }
-    #[cfg(feature = "s_incremental")]
-    fn s4_clock(steps: usize) -> Value {
-        let mut plan = Fixture::new().clock.value.clone();
-        for k in 1..=steps {
-            let t = (k as i64) * 100;
-            plan["events"][format!("s4-input-{k}")] = json!({"accept_ns":t.to_string(),"attempts":[{"begin_ns":(t+1).to_string(),"commit_ns":(t+2).to_string()}]});
-        }
-        plan
-    }
-    /// 三角波 + 抖动：足以产生分型/笔的合法 OHLC（low < open,close < high）。
-    #[cfg(feature = "s_incremental")]
-    fn s4_bar(n: i64, bump: i64) -> (String, i64, i64, i64, i64, i64) {
-        let phase = n % 10;
-        let high = 30 + 4 * phase.min(10 - phase) + (n % 3) + bump;
-        (format!("b{n}"), n * 10, high - 2, high, high - 5, high - 3)
-    }
-    #[cfg(feature = "s_incremental")]
-    fn s4_default_steps() -> Vec<S4Step> {
-        let one = |kind, bar| S4Step {
-            kind,
-            rows: vec![bar],
-            revision: "1",
-        };
-        let mut steps: Vec<S4Step> = (1..=20).map(|n| one("append", s4_bar(n, 0))).collect();
-        // 中段修订（同 event_id/seq，revision 2）：生效账从第 8 根起脏。
-        steps.push(S4Step {
-            kind: "revision_mid",
-            rows: vec![s4_bar(8, 7)],
-            revision: "2",
-        });
-        // 中段插入（seq 落在 120 与 130 之间）。
-        steps.push(one("insert_mid", ("i1".into(), 125, 40, 43, 37, 41)));
-        // ingest 协议一事件一包（多根包被 InvalidDomain 拒绝），故中段扰动后接连续单根追加。
-        steps.extend((21..=23).map(|n| one("append", s4_bar(n, 0))));
-        // 末根修订。
-        steps.push(S4Step {
-            kind: "revision_tail",
-            rows: vec![s4_bar(23, -6)],
-            revision: "2",
-        });
-        steps.extend((24..=25).map(|n| one("append", s4_bar(n, 0))));
-        steps
-    }
-    /// 冷全量臂：每代新开普通 Driver（新 Runtime/GenerationRuntime），清线程车道并强制 oracle。
-    #[cfg(feature = "s_incremental")]
-    fn s4_cold_handle(o: &Fixture, e: &Value) -> (Driver, Value, Vec<Value>) {
-        s_fact_cache::warm_lane_reset();
-        s_fact_cache::set_oracle(true);
-        super::admission_private::s4_read_trace::enable();
-        let opened = o.open("1");
-        let coverage = super::admission_private::s4_read_trace::finish();
-        let mut cold = opened.unwrap();
-        assert_eq!(
-            coverage[1],
-            coverage[0] * 3,
-            "完整cold须消费每代source/catalog的三个Public根"
-        );
-        let probe = cold.conn.sql_read_probe();
-        let (reply, events, _) = state::traced(true, || cold.handle(e.clone()));
-        drop(probe);
-        s_fact_cache::set_oracle(false);
-        s_fact_cache::warm_lane_reset();
-        (cold, reply.unwrap(), events)
-    }
     #[cfg(feature = "s_incremental")]
     #[test]
     fn ordinary_proof_multicut_complete_outputs_match_frozen_oracle() {
@@ -8639,192 +8877,6 @@ mod tests {
         eprintln!("ORDINARY_MATERIAL_WIRE cuts=14 baseline_sql={} candidate_sql={} baseline_bytes={:?} candidate_bytes={:?} coverage={:?} {material:?}", old.0, new.0, old.1, new.1, new.2);
     }
 
-    /// 跑 S4 序列；`cold` 为 false 时只跑增量臂（S5 大样本测量）。返回每代 JSON 行。
-    #[cfg(feature = "s_incremental")]
-    fn s4_run(steps: &[S4Step], cold: bool) -> Vec<Value> {
-        let plan = s4_clock(steps.len());
-        let f = Fixture::with_clock(plan.clone());
-        let o = Fixture::with_clock(plan);
-        // complete_driver 的 512 MiB 源保留预算在本序列第 25 代（约 11.2 万节点）报
-        // 「publication父工作域尾检失败」(BudgetExceeded)；S4 只测对拍与读量，预算放宽为
-        // S4_CACHE_BYTES（缺省 4 GiB），预算随 N 增长本身记入 REPORT 交 S5/#1491。
-        let cache_bytes = std::env::var("S4_CACHE_BYTES")
-            .map_or(4usize << 30, |v| v.parse().expect("S4_CACHE_BYTES"));
-        let mut native = Driver::open_for_serve_with_mode(
-            &f.db,
-            &f.profile,
-            "1",
-            f.clock.clone(),
-            cache_bytes,
-            s_allocation::Mode::CapturedNative,
-            crate::v3::admission_anchor::test_prepare(&f.db).into(),
-        )
-        .unwrap();
-        // #1640 D4：增量臂按 `/2` 切帽（第八门＝同一预算，第七门只计 legacy）。
-        native.incremental_retention_bytes = Some(cache_bytes);
-        let full_births = |events: &[Value]| {
-            events
-                .iter()
-                .filter(|e| e["phase"] == "generate_full_birth")
-                .map(|e| e["entry"].clone())
-                .collect::<Vec<_>>()
-        };
-        let ready = envelope("establish-q", json!({"op":"ready"}));
-        let ready_reply = native.handle(ready.clone()).unwrap();
-        if cold {
-            let mut ordinary = o.open("1").unwrap();
-            assert_eq!(ordinary.handle(ready).unwrap(), ready_reply);
-        }
-        let mut prior: std::collections::HashSet<[u8; 32]> =
-            prepared::tests::runtime_root_fast_reachable_snapshot(&native.conn)
-                .nodes
-                .into_keys()
-                .collect();
-        let mut rows = Vec::new();
-        // #1875/#1890：冷臂（每代新 Runtime 冷全量重算，约占 S4 的 63%）在独立线程逐代推进，与本线程的增量臂和
-        //   只读 native 的两项对拍并行；每代在双边对拍前汇合，冷臂线程等到下一代消息才再写冷库。
-        //   冷链数据来源不变（第 k 代冷算只消费冷库第 k−1 代），对拍内容与次数不变。Driver 含 Rc 不能跨线程，
-        //   冷臂线程只交回回复、事件与回执；双边对拍由本线程另开普通连接读停在第 k 代的冷库。
-        std::thread::scope(|scope| {
-            // 通道建在 scope 闭包内：本线程断言失败展开时先丢掉发送端，冷臂线程的接收循环随即结束，scope 才能汇合，
-            //   测试立即报出断言而不是挂到超时；冷臂线程 panic 时它的发送端被丢，本线程 recv 立即失败。
-            let (to_cold, cold_inbox) = std::sync::mpsc::channel::<Value>();
-            let (cold_outbox, from_cold) = std::sync::mpsc::channel::<(Value, Vec<Value>, Value)>();
-            if cold {
-                let o = &o;
-                scope.spawn(move || {
-                    for e in cold_inbox {
-                        let (mut reader, expected, cold_events) = s4_cold_handle(o, &e);
-                        let receipt = reader.handle(receipt_request(&e)).unwrap();
-                        drop(reader);
-                        if cold_outbox.send((expected, cold_events, receipt)).is_err() {
-                            break;
-                        }
-                    }
-                });
-            } else {
-                drop((cold_inbox, cold_outbox));
-            }
-            for (index, step) in steps.iter().enumerate() {
-                let k = index + 1;
-                let e = s4_message(k, step);
-                if cold {
-                    to_cold.send(e.clone()).unwrap();
-                }
-                let nodes_before = count(&native.conn, "s_content_nodes");
-                let probe = native.conn.sql_read_probe();
-                let (actual, events, work) = state::traced(true, || native.handle(e.clone()));
-                drop(probe);
-                let actual = actual.unwrap();
-                let generation = meta_i64(&native.conn, "generation").unwrap();
-                assert_eq!(generation, k as i64, "每步须恰好新发布一代：{actual}");
-                let delta = state::stage_rows(&events);
-                assert_eq!(
-                    delta["paths"],
-                    json!(["-", "delta"]),
-                    "warm owner 第{k}代必须走 delta 增量车道：{delta}"
-                );
-                // #1640 路径断言：s_incremental 构建的增量臂稳态代不得进入完整分支（出生锁 D2）。
-                assert!(
-                    full_births(&events).is_empty(),
-                    "第{k}代增量臂调用了完整分支：{:?}",
-                    full_births(&events)
-                );
-                for name in state::S4_STAGES {
-                    assert_eq!(
-                        delta["stages"][name]["segments"], 1,
-                        "第{k}代阶段{name}缺标记：{delta}"
-                    );
-                }
-                let native_snap =
-                    prepared::tests::runtime_root_fast_reachable_snapshot(&native.conn);
-                let delta_r = native_snap
-                    .nodes
-                    .keys()
-                    .filter(|k| !prior.contains(*k))
-                    .count();
-                let new_nodes = count(&native.conn, "s_content_nodes") - nodes_before;
-                let workspace = events.iter().any(|e| e["phase"] == "s4_manifest_workspace");
-                let mut row = json!({"generation":generation,"kind":step.kind,"bars_in_message":step.rows.len(),
-                "manifest_workspace":workspace,
-                "raw_events":count(&native.conn, "raw_events"),"delta_r":delta_r,"reachable":native_snap.nodes.len(),
-                "new_stored_nodes":new_nodes,"delta":delta,"work":work});
-                if cold {
-                    // 单线程时冷臂进入与退出都会清本线程的热车道，时点在增量臂之后、native 侧对拍之前；这里在同一时点清，
-                    //   保持增量臂与对拍所见的车道状态不变（冷臂线程里的两次清只作用于该线程）。
-                    s_fact_cache::warm_lane_reset();
-                    // complete 全量对拍 + 来源审计跨代增量状态（不进入产物）与独立全量来源审计 Counts 六字段对拍；
-                    // 两者在同一只读快照上共用一次冷 state::audit（#1890 / #2032）。只读 native，与冷臂线程并行。
-                    let counts =
-                        super::super::audit_owner::construction_tests::assert_complete_and_b2_counts(
-                            &native.conn,
-                        );
-                    let native_receipt = native.handle(receipt_request(&e)).unwrap();
-                    let native_tables = prepared::tests::runtime_root_tables(&native.conn, false);
-                    assert!(native.conn.is_autocommit());
-                    native
-                        .conn
-                        .release_memory()
-                        .expect("SQLite idle pager reclaim");
-                    let (expected, cold_events, cold_receipt) = from_cold.recv().unwrap();
-                    // 回复、回执、全表（含全部节点）逐位相同；owner complete 与冷审计一致。
-                    assert_eq!(actual, expected, "第{k}代回复分叉");
-                    let full = state::stage_rows(&cold_events);
-                    assert_eq!(full["paths"], json!(["-", "full"]), "冷臂须走完整路径");
-                    // 冷臂每代新 Runtime：恰一次完整分支，入口为 startup。
-                    assert_eq!(
-                        full_births(&cold_events),
-                        [json!("startup")],
-                        "第{k}代冷臂完整分支入口"
-                    );
-                    assert_eq!(native_receipt, cold_receipt, "第{k}代回执分叉");
-                    let reader = Connection::open(&o.db).unwrap();
-                    // 非节点表逐表逐位；节点表按公共根可达闭包逐位（存储了但不可达的节点
-                    // 不是产物，只记差集计数供诊断）。
-                    let tables = prepared::tests::runtime_root_tables(&reader, false);
-                    for (left, right) in native_tables.iter().zip(&tables) {
-                        assert_eq!(left.0, right.0, "第{k}代表集分叉");
-                        assert!(
-                            left == right,
-                            "第{k}代({})表{}增量≠冷全量",
-                            step.kind,
-                            left.0
-                        );
-                    }
-                    let cold_snap = prepared::tests::runtime_root_fast_reachable_snapshot(&reader);
-                    assert_eq!(native_snap.roots, cold_snap.roots, "第{k}代持久根列表分叉");
-                    assert_eq!(
-                        native_snap.nodes, cold_snap.nodes,
-                        "第{k}代可达节点闭包分叉"
-                    );
-                    row["stored_only_delta"] = json!(native_snap
-                        .unreachable
-                        .difference(&cold_snap.unreachable)
-                        .count());
-                    row["stored_only_cold"] = json!(cold_snap
-                        .unreachable
-                        .difference(&native_snap.unreachable)
-                        .count());
-                    row["source_counts"] = json!(format!("{counts:?}"));
-                    drop(reader);
-                    row["full"] = full;
-                }
-                prior = native_snap.nodes.into_keys().collect();
-                eprintln!("S4_STAGE_ROW {row}");
-                rows.push(row);
-            }
-            drop(to_cold);
-        });
-        rows
-    }
-    #[cfg(feature = "s_incremental")]
-    fn s4_write_rows(rows: &[Value]) {
-        if let Ok(path) = std::env::var("S4_STAGE_JSON") {
-            std::fs::write(&path, serde_json::to_string_pretty(&rows).unwrap()).unwrap();
-            eprintln!("S4_STAGE_JSON written {path}");
-        }
-    }
-
     /// S4 锁：同输入 28 代（追加/中段修订/中段插入/末根修订），每代 warm owner delta 产物（回复、回执、非节点表、根可达节点闭包）
     /// 与「新 Runtime + 清车道 + oracle」冷全量重算逐位相同；六阶段标记逐代齐全。
     ///
@@ -8835,17 +8887,7 @@ mod tests {
     #[test]
     #[ignore = "release-only: run via cargo test --release --locked --features s_session,s_incremental --bin s_structure_session -- --ignored --exact v3::driver::tests::s4_generation_incremental_matches_cold_full_six_stages"]
     fn s4_generation_incremental_matches_cold_full_six_stages() {
-        let rows = s4_run(&s4_default_steps(), true);
-        assert_eq!(rows.len(), 28);
-        // Δ_R 为本代全根可达集新增；新写节点只可能多于（未被根引用的不计）而非少于它。
-        for row in &rows {
-            assert!(row["delta_r"].as_u64().unwrap() > 0, "{row}");
-            assert!(
-                row["new_stored_nodes"].as_i64().unwrap() >= row["delta_r"].as_i64().unwrap(),
-                "{row}"
-            );
-        }
-        s4_write_rows(&rows);
+        s4_run_lock();
     }
 
     /// S5 测量面（ignored）：`S4_BARS` 指向 [[open,high,low,close],…] JSON，`S4_GENERATIONS`

@@ -1337,7 +1337,11 @@ impl AuditConnection {
                         clock.require_planned(event, "begin", 0)?;
                         clock.require_planned(event, "commit", 0)?;
                         // #1488：仅测试选择已审 owner 原型；所有正式准入与实际 Accept/COMMIT 原样执行。
-                        #[cfg(all(test, feature = "s_incremental"))]
+                        #[cfg(all(
+                            test,
+                            feature = "s_incremental",
+                            not(feature = "s_s4_lock_subset_testonly")
+                        ))]
                         construction_tests::select_for_formal_accept(&active, context)?;
                         active.before_fixed_write(FixedOperation::Accept, Some(context))?;
                         let accepted = raw_input::accept_events(tx, &input, volume_unit)?;
@@ -3772,7 +3776,11 @@ impl AuditConnection {
     }
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn audit_owner_ended_cannot_promote_earlier_context_or_fixture_life() {
     let mut f = prepared::tests::Fixture::new();
@@ -4687,21 +4695,27 @@ impl AuditConnection {
             if sql.is_null() {
                 return 0;
             }
-            let sql = unsafe { std::ffi::CStr::from_ptr(sql) }.to_string_lossy();
-            let class = if sql.contains("raw_events") || sql.contains("raw_ohlc") {
+            #[inline]
+            fn has_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+                haystack.windows(needle.len()).any(|w| w == needle)
+            }
+            let sql = unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes();
+            let class = if sql == crate::content_store::READ_NODE_SQL.as_bytes() {
+                3
+            } else if has_bytes(sql, b"raw_events") || has_bytes(sql, b"raw_ohlc") {
                 0
             } else if [
-                "s_input_messages",
-                "s_clock_events",
-                "s_protocol_meta",
-                "writer_epoch_history",
-                "s_delivery",
+                b"s_input_messages".as_slice(),
+                b"s_clock_events".as_slice(),
+                b"s_protocol_meta".as_slice(),
+                b"writer_epoch_history".as_slice(),
+                b"s_delivery".as_slice(),
             ]
             .iter()
-            .any(|t| sql.contains(t))
+            .any(|t| has_bytes(sql, t))
             {
                 1
-            } else if sql.contains("s_content_nodes") {
+            } else if has_bytes(sql, b"s_content_nodes") {
                 3
             } else {
                 2
@@ -4734,7 +4748,11 @@ impl AuditConnection {
     }
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn audit_owner_q_itemized_normal_cold_growth_and_typed_limit() {
     use super::audit_retention::Retained;
@@ -4836,7 +4854,11 @@ fn audit_owner_q_itemized_normal_cold_growth_and_typed_limit() {
     );
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn r13_cold_candidate_and_q_share_parent_and_preserve_complete_output() {
     use super::audit_retention::Retained;
@@ -4946,7 +4968,11 @@ fn r13_cold_candidate_and_q_share_parent_and_preserve_complete_output() {
     );
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn r13_optional_sql_rows_share_parent_without_changing_cells() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -4985,7 +5011,11 @@ fn r13_optional_sql_rows_share_parent_without_changing_cells() {
 /// 共少127,974B（527,048→399,074）=111,334B（上述来源许可）+16,640B（NativeNode去掉
 /// Option<NativeReservation>后索引槽变窄的布局连带，=1040槽×(241−225)B；#1488 P2-β，r14逐项锁定）。
 /// 以上为#1405前合同串下的数值；#1488 0053起r14按tb02b合同串长推导①与527,048基准（#1405后+27/+54）。
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 fn seal_census_check(
     seal: &[native::CensusEvent],
     residual: usize,
@@ -5095,7 +5125,11 @@ fn seal_census_check(
 /// #1488 P2-4负控：在真实封存路径（finish_source_keeper→retain_completed_admitted→
 /// build_bounded_counts_admitted 的同一工作域）注入重复许可；live差额恒等式对重复许可
 /// 自洽而照样通过，逐许可普查必须识别。无注入的对照组普查通过。
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn p2_4_seal_census_flags_duplicate_permit_on_real_seal_path() {
     use cross_request_source_cache::{SealFault, SEAL_FAULT};
@@ -5219,7 +5253,11 @@ fn p2_4_seal_census_flags_duplicate_permit_on_real_seal_path() {
 /// 大于池合同额）；请求n+1入口discard候选（生产 held>keeper_cap 分支）后重新分区——K须按其物理
 /// live只计一次（含M_K），不能只按合同额。冻结后T的物理占用 E+K物理live+A 不超过T；旧口径
 /// （O只含合同额）多放出的A=物理−合同，在此定量复现并锁住。随后请求n+1沿生产路径继续，keeper照常命中。
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn p1_2_keeper_pool_on_other_ledger_counts_physical_live_after_discard() {
     let mut f = prepared::tests::Fixture::new();
@@ -5325,7 +5363,11 @@ fn p1_2_keeper_pool_on_other_ledger_counts_physical_live_after_discard() {
 /// 请求n+1首次分区失败 → discard → 二次分区必须仍拒绝：discard不改K的live，静止点读数只能由
 /// 析构实际归还量下调，不得把x+s重读为新基准；s不得吸收进U、不得以该池冻结成功。
 /// 生产入口序列（`entry_old_pool_partition`，driver原样调用）最终只能丢可选池。
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn p1_alpha_stray_on_keeper_ledger_survives_discard_retry_and_is_rejected() {
     let mut f = prepared::tests::Fixture::new();
@@ -5393,7 +5435,11 @@ fn p1_alpha_stray_on_keeper_ledger_survives_discard_retry_and_is_rejected() {
     );
 }
 
-#[cfg(all(test, feature = "s_capture_native_testonly"))]
+#[cfg(all(
+    test,
+    feature = "s_capture_native_testonly",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn r14_source_keeper_seal_and_next_request_share_explicit_parent() {
     fn complete(a: &state::AuditedState) -> Value {
@@ -5719,7 +5765,69 @@ fn r14_source_keeper_seal_and_next_request_share_explicit_parent() {
 }
 
 #[cfg(all(test, feature = "s_incremental"))]
+pub(super) mod s4_audit_helpers {
+    use super::*;
+
+    /// 同一只读快照上先做 complete 全量对拍、再做 b2 独立来源审计对拍；两者的冷 `state::audit`
+    /// 在同一事务里必然相同，只算一次（#1890：S4 每代省约 8%）。两套对拍的内容不变。
+    pub(in crate::v3) fn assert_complete_and_b2_counts(
+        owner: &AuditConnection,
+    ) -> source_audit::Counts {
+        let active = owner.begin(TransactionBehavior::Deferred).unwrap();
+        let audited = state::audit(active.tx()).unwrap();
+        owner.assert_complete_matches_audited(active.tx(), &audited);
+        let actual = b2_assert_counts_match_audited(owner, active.tx(), &audited);
+        drop(audited);
+        active.read_end().unwrap();
+        actual
+    }
+
+    pub(super) fn b2_assert_counts_match_audited(
+        owner: &AuditConnection,
+        tx: &Transaction<'_>,
+        audited: &state::AuditedState,
+    ) -> source_audit::Counts {
+        let actual = owner
+            .construction
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .source_counts()
+            .unwrap();
+        let cut = audited.cuts.last().unwrap();
+        let snap = crate::content_store::ReadSnapshot::new(tx);
+        let mut source = snap.store().unwrap();
+        source.enable_audit_same_material();
+        let mut reader = super::super::history::HashReader::new(&mut source);
+        let expected = source_audit::audit_generated_for_audit(
+            &mut reader,
+            cut.roots.generated_state.view(),
+            audited
+                .raw
+                .view()
+                .prefix(cut.metadata.input_frontier as usize + 1)
+                .unwrap(),
+            &cut.metadata.profile_id,
+            &cut.metadata.rule_revision,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(actual, expected, "来源Counts六字段逐项对拍");
+        drop(reader);
+        drop(source);
+        drop(snap);
+        actual
+    }
+}
+
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 pub(super) mod construction_tests {
+    pub(in crate::v3) use super::s4_audit_helpers::assert_complete_and_b2_counts;
     use super::*;
 
     #[cfg(not(feature = "s_lock_subset_testonly"))]
@@ -5813,7 +5921,7 @@ pub(super) mod construction_tests {
     }
 
     fn formal_input(revision: bool) -> Value {
-        use crate::tests::located_ohlc_input;
+        use crate::test_input_helpers::located_ohlc_input;
         let mut raw = if revision {
             located_ohlc_input(&[("owner-raw", 0, 6, 13, 3, 7)])
         } else {
@@ -6060,7 +6168,7 @@ pub(super) mod construction_tests {
         } else {
             (identity.as_str(), n * 10, 8, 14, 4, 7)
         };
-        let raw = crate::tests::located_ohlc_input(&[row]);
+        let raw = crate::test_input_helpers::located_ohlc_input(&[row]);
         let payload = json!({"op":"ingest","target_session_id":"s-session-testonly-001",
             "target_session_generation":"1","writer_epoch":"1","clock_event_id":format!("input-{n}"),"raw_input":raw});
         json!({"schema_revision":"s-session/3","session_id":"s-session-testonly-001",
@@ -6153,55 +6261,6 @@ pub(super) mod construction_tests {
             "Begin不能使A2或S漏过本次raw变化"
         );
         begun.token
-    }
-
-    /// 同一只读快照上先做 complete 全量对拍、再做 b2 独立来源审计对拍；两者的冷 `state::audit`
-    /// 在同一事务里必然相同，只算一次（#1890：S4 每代省约 8%）。两套对拍的内容不变。
-    pub(in crate::v3) fn assert_complete_and_b2_counts(
-        owner: &AuditConnection,
-    ) -> source_audit::Counts {
-        let active = owner.begin(TransactionBehavior::Deferred).unwrap();
-        let audited = state::audit(active.tx()).unwrap();
-        owner.assert_complete_matches_audited(active.tx(), &audited);
-        let actual = b2_assert_counts_match_audited(owner, active.tx(), &audited);
-        drop(audited);
-        active.read_end().unwrap();
-        actual
-    }
-
-    fn b2_assert_counts_match_audited(
-        owner: &AuditConnection,
-        tx: &Transaction<'_>,
-        audited: &state::AuditedState,
-    ) -> source_audit::Counts {
-        let actual = owner
-            .construction
-            .borrow()
-            .as_ref()
-            .unwrap()
-            .source_counts()
-            .unwrap();
-        let cut = audited.cuts.last().unwrap();
-        let mut source = crate::content_store::TxStore::new(tx).unwrap();
-        let mut reader = super::super::history::HashReader::new(&mut source);
-        let expected = source_audit::audit_generated_for_audit(
-            &mut reader,
-            cut.roots.generated_state.view(),
-            audited
-                .raw
-                .view()
-                .prefix(cut.metadata.input_frontier as usize + 1)
-                .unwrap(),
-            &cut.metadata.profile_id,
-            &cut.metadata.rule_revision,
-            None,
-            None,
-        )
-        .unwrap();
-        assert_eq!(actual, expected, "来源Counts六字段逐项对拍");
-        drop(reader);
-        drop(source);
-        actual
     }
 
     #[test]

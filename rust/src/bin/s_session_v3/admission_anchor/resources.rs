@@ -108,7 +108,7 @@ fn invalid(message: &str) -> CodecError {
     CodecError::new("admission_resource_contract", message)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::*;
     use serde_json::json;
