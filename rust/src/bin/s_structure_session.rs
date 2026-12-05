@@ -2028,6 +2028,120 @@ fn try_keep_preverified_bytes<T: AsRef<[u8]>>(used: &mut usize, cap: usize, byte
     Some(bytes)
 }
 
+/// 仅当目标表位于 `main`（无同名 temp 遮蔽）、非虚拟表、建表 DDL 不含任何 `COLLATE` 子句、
+/// 且目标列声明类型恰为 `expected_type`（`TEXT` / `INTEGER`）时，才允许在事务内以
+/// Rust 精确等值计数表替代逐根 `SELECT COUNT(*) WHERE col=?1`；否则回退原 SQL。
+fn table_col_has_plain_equality(
+    conn: &Connection,
+    table: &str,
+    col: &str,
+    expected_type: &str,
+) -> bool {
+    let temp_exists = conn
+        .prepare_cached("SELECT 1 FROM sqlite_temp_master WHERE name=?1 LIMIT 1")
+        .and_then(|mut s| s.query_row(params![table], |_| Ok(())).optional())
+        .ok()
+        .flatten()
+        .is_some();
+    if temp_exists {
+        return false;
+    }
+    let ddl: Option<String> = conn
+        .prepare_cached("SELECT sql FROM sqlite_master WHERE type='table' AND name=?1")
+        .and_then(|mut s| s.query_row(params![table], |r| r.get(0)).optional())
+        .ok()
+        .flatten();
+    let Some(ddl) = ddl else {
+        return false;
+    };
+    let lower = ddl.trim_start().to_ascii_lowercase();
+    if lower.starts_with("create virtual ") || lower.contains("collate") {
+        return false;
+    }
+    let pragma_sql = match table {
+        "batches" => "PRAGMA main.table_info(batches)",
+        "structure_deltas" => "PRAGMA main.table_info(structure_deltas)",
+        "structure_facts" => "PRAGMA main.table_info(structure_facts)",
+        _ => return false,
+    };
+    let Ok(mut stmt) = conn.prepare(pragma_sql) else {
+        return false;
+    };
+    let Ok(mut rows) = stmt.query([]) else {
+        return false;
+    };
+    while let Ok(Some(r)) = rows.next() {
+        let Ok(name) = r.get::<_, String>(1) else {
+            return false;
+        };
+        if name.eq_ignore_ascii_case(col) {
+            let Ok(col_type) = r.get::<_, String>(2) else {
+                return false;
+            };
+            return col_type.trim().eq_ignore_ascii_case(expected_type);
+        }
+    }
+    false
+}
+
+fn load_plain_text_counts(
+    conn: &Connection,
+    table: &str,
+    col: &str,
+    select_sql: &str,
+    err_prefix: &str,
+) -> Result<Option<std::collections::HashMap<String, usize>>, String> {
+    if !table_col_has_plain_equality(conn, table, col, "TEXT") {
+        return Ok(None);
+    }
+    let mut stmt = conn
+        .prepare_cached(select_sql)
+        .map_err(|e| format!("{err_prefix}{e}"))?;
+    let mut rows = stmt.query([]).map_err(|e| format!("{err_prefix}{e}"))?;
+    let mut map = std::collections::HashMap::new();
+    while let Some(r) = rows.next().map_err(|e| format!("{err_prefix}{e}"))? {
+        match r.get_ref(0).map_err(|e| format!("{err_prefix}{e}"))? {
+            rusqlite::types::ValueRef::Text(b) => {
+                if let Ok(s) = std::str::from_utf8(b) {
+                    *map.entry(s.to_string()).or_insert(0) += 1;
+                } else {
+                    return Ok(None);
+                }
+            }
+            rusqlite::types::ValueRef::Null => {}
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(map))
+}
+
+fn load_plain_int_counts(
+    conn: &Connection,
+    table: &str,
+    col: &str,
+    select_sql: &str,
+    err_prefix: &str,
+) -> Result<Option<std::collections::HashMap<i64, usize>>, String> {
+    if !table_col_has_plain_equality(conn, table, col, "INTEGER") {
+        return Ok(None);
+    }
+    let mut stmt = conn
+        .prepare_cached(select_sql)
+        .map_err(|e| format!("{err_prefix}{e}"))?;
+    let mut rows = stmt.query([]).map_err(|e| format!("{err_prefix}{e}"))?;
+    let mut map = std::collections::HashMap::new();
+    while let Some(r) = rows.next().map_err(|e| format!("{err_prefix}{e}"))? {
+        match r.get_ref(0).map_err(|e| format!("{err_prefix}{e}"))? {
+            rusqlite::types::ValueRef::Integer(n) => {
+                *map.entry(n).or_insert(0) += 1;
+            }
+            rusqlite::types::ValueRef::Null => {}
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(map))
+}
+
 fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
     // #1394 第二段（2D）：每次仍在当前一致性读集中取得**全部可达根**（批次、Delta 原件、结构
     // 事实三列原件）、全部独立索引行与每个**唯一节点的当前原行**；同一捕获内共享依赖只读一次。
@@ -2082,40 +2196,13 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     let present: i64 = if in_tx {
                         let cached = match &batch_counts {
                             Some(c) => c,
-                            None => {
-                                let mut stmt = conn
-                                    .prepare_cached("SELECT batch_id FROM batches")
-                                    .map_err(|e| {
-                                        format!("StorageUnavailable：核私有根批次行失败：{e}")
-                                    })?;
-                                let mut rows = stmt.query([]).map_err(|e| {
-                                    format!("StorageUnavailable：核私有根批次行失败：{e}")
-                                })?;
-                                let mut map = std::collections::HashMap::new();
-                                let mut all_text = true;
-                                while let Some(r) = rows.next().map_err(|e| {
-                                    format!("StorageUnavailable：核私有根批次行失败：{e}")
-                                })? {
-                                    match r.get_ref(0).map_err(|e| {
-                                        format!("StorageUnavailable：核私有根批次行失败：{e}")
-                                    })? {
-                                        rusqlite::types::ValueRef::Text(b) => {
-                                            if let Ok(s) = std::str::from_utf8(b) {
-                                                *map.entry(s.to_string()).or_insert(0) += 1;
-                                            } else {
-                                                all_text = false;
-                                                break;
-                                            }
-                                        }
-                                        rusqlite::types::ValueRef::Null => {}
-                                        _ => {
-                                            all_text = false;
-                                            break;
-                                        }
-                                    }
-                                }
-                                batch_counts.insert(all_text.then_some(map))
-                            }
+                            None => batch_counts.insert(load_plain_text_counts(
+                                conn,
+                                "batches",
+                                "batch_id",
+                                "SELECT batch_id FROM batches",
+                                "StorageUnavailable：核私有根批次行失败：",
+                            )?),
                         };
                         match cached {
                             Some(map) => map.get(record).copied().unwrap_or(0) as i64,
@@ -2165,35 +2252,13 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     let present: i64 = if in_tx {
                         let cached = match &delta_counts {
                             Some(c) => c,
-                            None => {
-                                let mut stmt = conn
-                                    .prepare_cached("SELECT generation FROM structure_deltas")
-                                    .map_err(|e| {
-                                        format!("StorageUnavailable：核 Delta 根行失败：{e}")
-                                    })?;
-                                let mut rows = stmt.query([]).map_err(|e| {
-                                    format!("StorageUnavailable：核 Delta 根行失败：{e}")
-                                })?;
-                                let mut map = std::collections::HashMap::new();
-                                let mut all_int = true;
-                                while let Some(r) = rows.next().map_err(|e| {
-                                    format!("StorageUnavailable：核 Delta 根行失败：{e}")
-                                })? {
-                                    match r.get_ref(0).map_err(|e| {
-                                        format!("StorageUnavailable：核 Delta 根行失败：{e}")
-                                    })? {
-                                        rusqlite::types::ValueRef::Integer(g) => {
-                                            *map.entry(g).or_insert(0) += 1;
-                                        }
-                                        rusqlite::types::ValueRef::Null => {}
-                                        _ => {
-                                            all_int = false;
-                                            break;
-                                        }
-                                    }
-                                }
-                                delta_counts.insert(all_int.then_some(map))
-                            }
+                            None => delta_counts.insert(load_plain_int_counts(
+                                conn,
+                                "structure_deltas",
+                                "generation",
+                                "SELECT generation FROM structure_deltas",
+                                "StorageUnavailable：核 Delta 根行失败：",
+                            )?),
                         };
                         match cached {
                             Some(map) => map.get(&generation).copied().unwrap_or(0) as i64,
@@ -2241,40 +2306,13 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     let present: i64 = if in_tx {
                         let cached = match &fact_counts {
                             Some(c) => c,
-                            None => {
-                                let mut stmt = conn
-                                    .prepare_cached("SELECT object_id FROM structure_facts")
-                                    .map_err(|e| {
-                                        format!("StorageUnavailable：核结构事实根行失败：{e}")
-                                    })?;
-                                let mut rows = stmt.query([]).map_err(|e| {
-                                    format!("StorageUnavailable：核结构事实根行失败：{e}")
-                                })?;
-                                let mut map = std::collections::HashMap::new();
-                                let mut all_text = true;
-                                while let Some(r) = rows.next().map_err(|e| {
-                                    format!("StorageUnavailable：核结构事实根行失败：{e}")
-                                })? {
-                                    match r.get_ref(0).map_err(|e| {
-                                        format!("StorageUnavailable：核结构事实根行失败：{e}")
-                                    })? {
-                                        rusqlite::types::ValueRef::Text(b) => {
-                                            if let Ok(s) = std::str::from_utf8(b) {
-                                                *map.entry(s.to_string()).or_insert(0) += 1;
-                                            } else {
-                                                all_text = false;
-                                                break;
-                                            }
-                                        }
-                                        rusqlite::types::ValueRef::Null => {}
-                                        _ => {
-                                            all_text = false;
-                                            break;
-                                        }
-                                    }
-                                }
-                                fact_counts.insert(all_text.then_some(map))
-                            }
+                            None => fact_counts.insert(load_plain_text_counts(
+                                conn,
+                                "structure_facts",
+                                "object_id",
+                                "SELECT object_id FROM structure_facts",
+                                "StorageUnavailable：核结构事实根行失败：",
+                            )?),
                         };
                         match cached {
                             Some(map) => map.get(record).copied().unwrap_or(0) as i64,
@@ -12220,6 +12258,78 @@ mod staged_graph_audit_regressions {
         let mut near_max = usize::MAX - 2;
         assert!(try_keep_preverified_bytes(&mut near_max, usize::MAX, vec![4; 3]).is_none());
         assert_eq!(near_max, usize::MAX - 2);
+    }
+
+    #[test]
+    fn graph3_lazy_counts_reject_collate_nocase_and_temp_shadow_tables() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE batches(batch_id TEXT COLLATE NOCASE, canonical_bytes BLOB NOT NULL, byte_len INTEGER NOT NULL);
+             CREATE TABLE structure_deltas(generation INTEGER PRIMARY KEY, index_frontier TEXT NOT NULL);
+             CREATE TABLE structure_facts(object_id TEXT COLLATE NOCASE);
+             INSERT INTO batches VALUES ('abc', X'', 0), ('ABC', X'', 0);",
+        )
+        .unwrap();
+        evidence_store::declare_new(&conn).unwrap();
+        let staged = evidence_store::stage_complete(&json!({"batch_id":"abc"}), &[]).unwrap();
+        let tx = conn.unchecked_transaction().unwrap();
+        evidence_store::publish_refs(&tx, "batch/abc", &staged).unwrap();
+        assert!(load_plain_text_counts(
+            &tx,
+            "batches",
+            "batch_id",
+            "SELECT batch_id FROM batches",
+            "err:"
+        )
+        .unwrap()
+        .is_none());
+        assert!(load_plain_text_counts(
+            &tx,
+            "structure_facts",
+            "object_id",
+            "SELECT object_id FROM structure_facts",
+            "err:"
+        )
+        .unwrap()
+        .is_none());
+        // 事务内捕获必须回退原 SQL，因 COLLATE NOCASE 下 COUNT(*)=2 而拒绝 batch/abc。
+        let err = capture_reachable_batches(&tx)
+            .err()
+            .expect("COLLATE NOCASE duplicate batch_id must be rejected");
+        assert!(err.contains("没有对应批次行"), "{err}");
+        drop(tx);
+
+        // 标准 BINARY TEXT 表走映射；同名 TEMP 表遮蔽时回退。
+        let conn2 = Connection::open_in_memory().unwrap();
+        conn2
+            .execute_batch(
+                "CREATE TABLE batches(batch_id TEXT PRIMARY KEY);
+                 INSERT INTO batches VALUES ('abc'), ('ABC');",
+            )
+            .unwrap();
+        let map = load_plain_text_counts(
+            &conn2,
+            "batches",
+            "batch_id",
+            "SELECT batch_id FROM batches",
+            "err:",
+        )
+        .unwrap()
+        .expect("plain TEXT PRIMARY KEY table must use lazy count map");
+        assert_eq!(map.get("abc").copied(), Some(1));
+        assert_eq!(map.get("ABC").copied(), Some(1));
+        conn2
+            .execute_batch("CREATE TEMP TABLE batches(batch_id TEXT);")
+            .unwrap();
+        assert!(load_plain_text_counts(
+            &conn2,
+            "batches",
+            "batch_id",
+            "SELECT batch_id FROM batches",
+            "err:",
+        )
+        .unwrap()
+        .is_none());
     }
 
     /// 把库从 `evidence-graph/3` 退成**真正的** `evidence-graph/2`：Delta 与结构事实三列大原件

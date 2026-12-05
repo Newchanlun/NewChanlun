@@ -540,6 +540,9 @@ impl AuditWalk {
         self.relations.seen = old.relations.seen.clone();
         self.observations.seen = old.observations.seen.clone();
         self.original_observations = old.original_observations.clone();
+        // 续跑后 self.active 来自旧缓存对象投影而非本次 self.objects，清空 raw_object_json
+        // 强制后续 verify 走严格比对 index_next 的标准慢路径，防止符号零等差异被绕过。
+        self.raw_object_json.clear();
         true
     }
     pub(super) fn source_bytes(&self) -> usize {
@@ -1150,5 +1153,148 @@ mod resume_tests {
             None,
             &delta_batch
         ));
+    }
+
+    #[test]
+    fn resume_from_clears_raw_object_json_so_signed_zero_shape_mismatch_is_still_rejected() {
+        let make_shape_stored = |d: f64| {
+            std::sync::Arc::new(json!({
+                "object_id": "shape-1",
+                "object_revision": "1",
+                "kind": "CC-006.local_shape",
+                "batch_id": "batch-1",
+                "branch": "up",
+                "dir_ab": "up",
+                "dir_bc": "down",
+                "window_start": "0",
+                "window_mid": "1",
+                "window_end": "2",
+                "comparisons": [{"d": d}],
+                "input_refs": [],
+                "source_coords": [],
+                "first_known_generation": "1",
+                "first_known_cut": "cut-1",
+                "published_generation": "1",
+                "withdrawn_generation": null,
+                "withdrawal_reason": null,
+                "superseded_by": null,
+                "lifecycle": "active",
+            }))
+        };
+        let empty_family = |name: &'static str| Family {
+            name,
+            records: BTreeMap::new(),
+            born: BTreeMap::new(),
+            seen: BTreeSet::new(),
+        };
+        let old_shape = make_shape_stored(-0.0);
+        let mut old_active = BTreeMap::new();
+        old_active.insert("shape-1".to_string(), old_shape.clone());
+        let mut old_objects = BTreeMap::new();
+        old_objects.insert("shape-1".to_string(), old_shape);
+        let old = AuditWalk {
+            active: old_active,
+            births: BTreeMap::new(),
+            deaths: BTreeMap::new(),
+            witnesses: empty_family("witnesses"),
+            relations: empty_family("relations"),
+            observations: empty_family("observations"),
+            original_observations: BTreeMap::new(),
+            raw: Vec::new(),
+            objects: old_objects,
+            raw_object_json: std::collections::HashMap::new(),
+        };
+
+        let fresh_shape = make_shape_stored(0.0);
+        let mut fresh_objects = BTreeMap::new();
+        fresh_objects.insert("shape-1".to_string(), fresh_shape);
+        let mut fresh_raw = std::collections::HashMap::new();
+        fresh_raw.insert(
+            "shape-1".to_string(),
+            [
+                r#"[{"d":0.0}]"#.to_string(),
+                "[]".to_string(),
+                "[]".to_string(),
+            ],
+        );
+        let mut fresh = AuditWalk {
+            active: BTreeMap::new(),
+            births: BTreeMap::new(),
+            deaths: BTreeMap::new(),
+            witnesses: empty_family("witnesses"),
+            relations: empty_family("relations"),
+            observations: empty_family("observations"),
+            original_observations: BTreeMap::new(),
+            raw: Vec::new(),
+            objects: fresh_objects,
+            raw_object_json: fresh_raw,
+        };
+        assert!(fresh.resume_from(&old, 1));
+        assert!(fresh.raw_object_json.is_empty());
+
+        let scope = json!({"structure": "CompleteCut", "economic": "not_started"});
+        let delta = json!({
+            "index_frontier": "batch-2",
+            "next_cut": "cut-2",
+            "input_frontier": "-1",
+            "catalog_run_status": "run",
+            "seq_range": {"from": "0", "to": "-1"},
+            "upserts": [],
+            "withdrawals": [],
+            "replaces": [],
+            "witnesses": [],
+            "relations": [],
+            "observations": [],
+            "raw_history_added": [],
+            "catalog_evidence": {
+                "scope": scope,
+                "profile_id": "test-profile",
+                "profile_hash": "h",
+                "rule_revision": "r1",
+                "batch_id": "batch-2",
+                "structure_cut": "cut-2",
+                "classified_objects": 1,
+                "windows_total": 0,
+                "merged_bars": 0,
+                "effective_source_positions": 0,
+                "withdrawals": 0,
+                "replaces": 0,
+                "insufficient_knowledge": 0,
+                "domain_not_satisfied": 0,
+            },
+        });
+        let batch = json!({
+            "batch_id": "batch-2",
+            "scope": {"structure": "CompleteCut", "economic": "not_started"},
+            "profile_id": "test-profile",
+            "profile_hash": "h",
+            "rule_revision": "r1",
+            "objects": [{
+                "object_id": "shape-1",
+                "object_revision": 1,
+                "kind": "CC-006.local_shape",
+                "branch": "up",
+                "dir_ab": "up",
+                "dir_bc": "down",
+                "window_start": 0,
+                "window_mid": 1,
+                "window_end": 2,
+                "comparisons_json": r#"[{"d":0.0}]"#,
+                "input_refs_json": "[]",
+                "source_coords_json": "[]",
+                "first_known_generation": 1,
+                "first_known_cut": "cut-1",
+                "published_generation": 1,
+            }],
+            "witnesses": [],
+            "relations": [],
+            "observations": [],
+            "raw_events": [],
+            "catalog_evidence": {},
+        });
+        let err = fresh
+            .verify(&delta, 2, &batch, delta_storage::Mode::ChangesOnly)
+            .expect_err("resumed -0.0 active object must reject 0.0 batch record");
+        assert!(err.contains("objects/独立索引活动集"), "{err}");
     }
 }
