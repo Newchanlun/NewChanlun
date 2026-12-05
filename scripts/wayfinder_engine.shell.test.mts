@@ -6,10 +6,10 @@
  * 做法：临时目录里放一个假 gh（首 N 次调用 exit 1 模拟 timeout，之后对 issue list 返回 []），
  * 把该目录前置进 PATH，子进程跑 --once --dry-run 一轮，断言重试日志与一轮收尾都出现。
  */
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,27 @@ import { specRulingBody, specBodyDigest, isSpecApproved } from "./wayfinder_engi
 import { MAIN_MODEL } from "../.sandcastle/main-model.mts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ZERO_DEP_FILES = [
+  "scripts/wayfinder_engine.mts", ".sandcastle/cliproxy-env.mts", ".sandcastle/main-model.mts",
+  ".sandcastle/scheduler-config.mts", ".sandcastle/scheduler-config.json", ".sandcastle/drain-control.mts",
+  ".sandcastle/drain-control.py", ".sandcastle/deepagents-cutover.mts", ".sandcastle/queue-policy.json",
+].map(file => [file, readFileSync(join(repoRoot, file), "utf8")] as const);
+const LIVE_LOOP_FILES = [
+  ...ZERO_DEP_FILES,
+  [".sandcastle/deepagents-pilot/pilot1742/cutover.py", readFileSync(join(repoRoot, ".sandcastle/deepagents-pilot/pilot1742/cutover.py"), "utf8")] as const,
+];
+
+function spawnAsync(cmd: string, args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv; timeout: number }) {
+  return new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    const child = spawn(cmd, args, { cwd: opts.cwd, env: opts.env, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "", stderr = "";
+    const timer = setTimeout(() => { child.kill("SIGKILL"); }, opts.timeout);
+    child.stdout.on("data", d => { stdout += String(d); });
+    child.stderr.on("data", d => { stderr += String(d); });
+    child.once("error", err => { clearTimeout(timer); reject(err); });
+    child.once("close", status => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+  });
+}
 
 // 放行只认当前获审 SPEC 计划内、带当前发布凭据的票；壳层夹具用一张已发布的计划票。
 const PLAN_SPEC = '<!-- wayfinder-split -->\n```json\n{"tickets":[{"id":"S1","title":"shell fixture"}]}\n```';
@@ -40,7 +61,7 @@ exit 0
 `;
 }
 
-function runEngine(failCount: number, maxAttempts: number): string {
+async function runEngine(failCount: number, maxAttempts: number): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "wfe-shell-test-"));
   const stateFile = join(dir, "state");
   const ghPath = join(dir, "gh");
@@ -57,10 +78,10 @@ function runEngine(failCount: number, maxAttempts: number): string {
   };
   try {
     // 重试日志走 console.error（stderr），一轮收尾走 stdout，两路合并后一起断言。
-    const r = spawnSync(
+    const r = await spawnAsync(
       process.execPath,
       ["--experimental-strip-types", "scripts/wayfinder_engine.mts", "--once", "--dry-run"],
-      { cwd: repoRoot, env, encoding: "utf8", timeout: 30_000 },
+      { cwd: repoRoot, env, timeout: 30_000 },
     );
     if (r.status !== 0) {
       throw new Error(
@@ -73,104 +94,13 @@ function runEngine(failCount: number, maxAttempts: number): string {
   }
 }
 
-test("壳：注入一次 gh timeout → 重试后自动恢复并走完一轮", () => {
-  const out = runEngine(1, 3);
-  assert.equal(out.includes("gh 查询失败（第 1/3 次"), true);
-  assert.equal(out.includes("一轮结束"), true);
-  assert.equal(out.includes("open 的 wayfinder:map 共 0 张"), true);
-});
-
-test("壳：空队列无 timeout → 正常走完一轮（不退出）", () => {
-  const out = runEngine(0, 3);
-  assert.equal(out.includes("gh 查询失败"), false);
-  assert.equal(out.includes("扫描集（ready-for-agent ∪ wayfinder:impl）0 张"), true);
-  assert.equal(out.includes("一轮结束"), true);
-});
-
-test("无 node_modules：Node 原生类型剥离可 import engine 与主控模型配置", () => {
-  const dir = mkdtempSync(join(tmpdir(), "wfe-zero-deps-"));
-  try {
-    mkdirSync(join(dir, "scripts"), { recursive: true });
-    mkdirSync(join(dir, ".sandcastle"), { recursive: true });
-    for (const [source, target] of [
-      ["scripts/wayfinder_engine.mts", "scripts/wayfinder_engine.mts"],
-      [".sandcastle/cliproxy-env.mts", ".sandcastle/cliproxy-env.mts"],
-      [".sandcastle/main-model.mts", ".sandcastle/main-model.mts"],
-      [".sandcastle/scheduler-config.mts", ".sandcastle/scheduler-config.mts"],
-      [".sandcastle/scheduler-config.json", ".sandcastle/scheduler-config.json"],
-      // #1742 冻结准入门同样零依赖：engine 的 import 闭包含 drain-control，运行时由它拉起同目录的 .py 助手。
-      [".sandcastle/drain-control.mts", ".sandcastle/drain-control.mts"],
-      [".sandcastle/drain-control.py", ".sandcastle/drain-control.py"],
-      [".sandcastle/deepagents-cutover.mts", ".sandcastle/deepagents-cutover.mts"],
-      [".sandcastle/queue-policy.json", ".sandcastle/queue-policy.json"],
-    ]) copyFileSync(join(repoRoot, source), join(dir, target));
-    const result = spawnSync(process.execPath, [
-      "--experimental-strip-types", "--input-type=module", "--eval",
-      "const m = await import('./scripts/wayfinder_engine.mts'); " +
-      `if (m.DEFAULT_SPEC_MODEL !== '${MAIN_MODEL}') throw new Error('wrong model'); ` +
-      "console.log(m.DEFAULT_SPEC_MODEL);",
-    ], { cwd: dir, encoding: "utf8", timeout: 30_000 });
-    assert.equal(result.status, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
-    assert.equal(result.stdout.trim(), MAIN_MODEL);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("切流壳：draining 下引擎向假 gh 发出新队列标签，不经过旧准入", () => {
-  const root = mkdtempSync(join(tmpdir(), "wfe-cutover-shell-"));
-  try {
-    const state = join(root, "exec"), drain = join(root, "drain"), log = join(root, "writes");
-    mkdirSync(state); mkdirSync(drain);
-    writeFileSync(join(drain, "state.json"), JSON.stringify({ v: 1, mode: "draining", generation: 1 }));
-    writeFileSync(join(state, "cutover.json"), JSON.stringify({ v: 1, drain_generation: 1, frozen_at: "fixture",
-      legacy_snapshot: [], workers_log_length: 0, workers_log_path: "/fixture/workers.jsonl", open_claims: [], remote_jobs_idle: true, remote_freeze_var: "1",
-      variable_source: "user-token-readonly", release_label: "deepagents:queue", engine_head: "a".repeat(40),
-      legacy_services_unloaded: ["com.newchanlun.sandcastle-claimer", "com.newchanlun.sandcastle-harvest"] }));
-    writeFileSync(join(root, "gh"), `#!/usr/bin/env bash
-if [ "$1 $2 $3" = "issue view 2" ]; then
-  cat "$D6_FIXTURE_LOG.spec"
-elif [ "$1 $2" = "api --paginate" ]; then
-  cat "$D6_FIXTURE_LOG.comments"
-elif [ "$1 $2" = "issue view" ]; then
-  cat "$D6_FIXTURE_LOG.ticket"
-elif [ "$1 $2" = "issue edit" ]; then
-  printf '%s\\n' "$*" >> "$D6_FIXTURE_LOG"
-else
-  exit 71
-fi
-`, { mode: 0o755 });
-    writeFileSync(log + ".comments", JSON.stringify([{ user: { login: "fixture" }, created_at: "2026-11-07",
-      body: specRulingBody({ specNumber: 2, verdict: "PASS", author: "draft", reviewer: "review", digest: specBodyDigest(PLAN_SPEC), evidence: "/fixture/review.json" }) }]));
-    writeFileSync(log + ".spec", JSON.stringify({ number: 2, title: "SPEC: fixture", body: PLAN_SPEC, state: "OPEN" }));
-    writeFileSync(log + ".ticket", JSON.stringify({ title: "[impl] S1 shell fixture", body: planTicketBody(2), state: "OPEN", labels: [], assignees: [] }));
-    const script = `import {execFileSync} from 'node:child_process';
-      const m = await import(process.argv[1]);
-      const roots = {stateRoot: process.argv[2], drainRoot: process.argv[3]};
-      const io = {read: args => execFileSync('gh', args.split(' '), {encoding:'utf8'}),
-                  write: args => execFileSync('gh', args.split(' '), {encoding:'utf8'})};
-      await m.withEngineAdmission(() => m.releaseTicket(99, {specs:[2], orchestrator:"fixture", via:"plan"}, io, m.releaseLabel(roots.stateRoot, roots.drainRoot)), roots);`;
-    const result = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", script,
-      new URL("./wayfinder_engine.mts", import.meta.url).href, state, drain], {
-      cwd: repoRoot, env: { ...process.env, PATH: `${root}:${process.env.PATH}`, D6_FIXTURE_LOG: log },
-      encoding: "utf8", timeout: 10_000,
-    });
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(log, "utf8").trim(), "issue edit 99 --add-label deepagents:queue");
-  } finally { rmSync(root, { recursive: true, force: true }); }
-});
-
 async function runLiveLoop(record: "valid" | "missing" | "malformed" | "stale", once = false) {
   const root = mkdtempSync(join(tmpdir(), "wfe-live-loop-"));
   const state = join(root, "exec"), drain = join(root, "drain"), log = join(root, "writes");
   try {
     for (const path of [state, drain, join(root, "scripts"), join(root, ".sandcastle/deepagents-pilot/pilot1742")])
       mkdirSync(path, { recursive: true });
-    for (const file of ["scripts/wayfinder_engine.mts", ".sandcastle/cliproxy-env.mts",
-      ".sandcastle/main-model.mts", ".sandcastle/scheduler-config.mts", ".sandcastle/scheduler-config.json",
-      ".sandcastle/drain-control.mts", ".sandcastle/drain-control.py", ".sandcastle/deepagents-cutover.mts",
-      ".sandcastle/queue-policy.json", ".sandcastle/deepagents-pilot/pilot1742/cutover.py"]) {
-      const source = readFileSync(join(repoRoot, file), "utf8");
+    for (const [file, source] of LIVE_LOOP_FILES) {
       const content = file === ".sandcastle/drain-control.mts"
         ? source.replace('"/Volumes/AgentStorage/newchanlun-legacy-drain"', JSON.stringify(drain))
         : file === ".sandcastle/deepagents-cutover.mts"
@@ -250,6 +180,84 @@ esac
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
+describe("wayfinder_engine.shell", { concurrency: 6 }, () => {
+test("壳：注入一次 gh timeout → 重试后自动恢复并走完一轮", async () => {
+  const out = await runEngine(1, 3);
+  assert.equal(out.includes("gh 查询失败（第 1/3 次"), true);
+  assert.equal(out.includes("一轮结束"), true);
+  assert.equal(out.includes("open 的 wayfinder:map 共 0 张"), true);
+});
+
+test("壳：空队列无 timeout → 正常走完一轮（不退出）", async () => {
+  const out = await runEngine(0, 3);
+  assert.equal(out.includes("gh 查询失败"), false);
+  assert.equal(out.includes("扫描集（ready-for-agent ∪ wayfinder:impl）0 张"), true);
+  assert.equal(out.includes("一轮结束"), true);
+});
+
+test("无 node_modules：Node 原生类型剥离可 import engine 与主控模型配置", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "wfe-zero-deps-"));
+  try {
+    mkdirSync(join(dir, "scripts"), { recursive: true });
+    mkdirSync(join(dir, ".sandcastle"), { recursive: true });
+    // #1742 冻结准入门同样零依赖：engine 的 import 闭包含 drain-control，运行时由它拉起同目录的 .py 助手。
+    for (const [file, source] of ZERO_DEP_FILES) writeFileSync(join(dir, file), source);
+    const result = await spawnAsync(process.execPath, [
+      "--experimental-strip-types", "--input-type=module", "--eval",
+      "const m = await import('./scripts/wayfinder_engine.mts'); " +
+      `if (m.DEFAULT_SPEC_MODEL !== '${MAIN_MODEL}') throw new Error('wrong model'); ` +
+      "console.log(m.DEFAULT_SPEC_MODEL);",
+    ], { cwd: dir, timeout: 30_000 });
+    assert.equal(result.status, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+    assert.equal(result.stdout.trim(), MAIN_MODEL);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("切流壳：draining 下引擎向假 gh 发出新队列标签，不经过旧准入", async () => {
+  const root = mkdtempSync(join(tmpdir(), "wfe-cutover-shell-"));
+  try {
+    const state = join(root, "exec"), drain = join(root, "drain"), log = join(root, "writes");
+    mkdirSync(state); mkdirSync(drain);
+    writeFileSync(join(drain, "state.json"), JSON.stringify({ v: 1, mode: "draining", generation: 1 }));
+    writeFileSync(join(state, "cutover.json"), JSON.stringify({ v: 1, drain_generation: 1, frozen_at: "fixture",
+      legacy_snapshot: [], workers_log_length: 0, workers_log_path: "/fixture/workers.jsonl", open_claims: [], remote_jobs_idle: true, remote_freeze_var: "1",
+      variable_source: "user-token-readonly", release_label: "deepagents:queue", engine_head: "a".repeat(40),
+      legacy_services_unloaded: ["com.newchanlun.sandcastle-claimer", "com.newchanlun.sandcastle-harvest"] }));
+    writeFileSync(join(root, "gh"), `#!/usr/bin/env bash
+if [ "$1 $2 $3" = "issue view 2" ]; then
+  cat "$D6_FIXTURE_LOG.spec"
+elif [ "$1 $2" = "api --paginate" ]; then
+  cat "$D6_FIXTURE_LOG.comments"
+elif [ "$1 $2" = "issue view" ]; then
+  cat "$D6_FIXTURE_LOG.ticket"
+elif [ "$1 $2" = "issue edit" ]; then
+  printf '%s\\n' "$*" >> "$D6_FIXTURE_LOG"
+else
+  exit 71
+fi
+`, { mode: 0o755 });
+    writeFileSync(log + ".comments", JSON.stringify([{ user: { login: "fixture" }, created_at: "2026-11-07",
+      body: specRulingBody({ specNumber: 2, verdict: "PASS", author: "draft", reviewer: "review", digest: specBodyDigest(PLAN_SPEC), evidence: "/fixture/review.json" }) }]));
+    writeFileSync(log + ".spec", JSON.stringify({ number: 2, title: "SPEC: fixture", body: PLAN_SPEC, state: "OPEN" }));
+    writeFileSync(log + ".ticket", JSON.stringify({ title: "[impl] S1 shell fixture", body: planTicketBody(2), state: "OPEN", labels: [], assignees: [] }));
+    const script = `import {execFileSync} from 'node:child_process';
+      const m = await import(process.argv[1]);
+      const roots = {stateRoot: process.argv[2], drainRoot: process.argv[3]};
+      const io = {read: args => execFileSync('gh', args.split(' '), {encoding:'utf8'}),
+                  write: args => execFileSync('gh', args.split(' '), {encoding:'utf8'})};
+      await m.withEngineAdmission(() => m.releaseTicket(99, {specs:[2], orchestrator:"fixture", via:"plan"}, io, m.releaseLabel(roots.stateRoot, roots.drainRoot)), roots);`;
+    const result = await spawnAsync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", script,
+      new URL("./wayfinder_engine.mts", import.meta.url).href, state, drain], {
+      cwd: repoRoot, env: { ...process.env, PATH: `${root}:${process.env.PATH}`, D6_FIXTURE_LOG: log },
+      timeout: 10_000,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(log, "utf8").trim(), "issue edit 99 --add-label deepagents:queue");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("常驻入口：有效切流记录放行新队列并持续轮询，冻结代次变化后退出", async () => {
   const result = await runLiveLoop("valid");
   assert.equal(result.writes, "issue edit 99 --add-label deepagents:queue\n", result.out);
@@ -274,7 +282,7 @@ test("单轮入口：有效切流记录仍放行新队列且只运行一轮", as
 });
 
 
-test("SPEC CLI：真实读取审查文件，只比较所审摘要，不改写绑定或调用模型", () => {
+test("SPEC CLI：真实读取审查文件，只比较所审摘要，不改写绑定或调用模型", async () => {
   const root = mkdtempSync(join(tmpdir(), "wfe-spec-review-"));
   try {
     const body = "SPEC v1\n";
@@ -286,32 +294,34 @@ test("SPEC CLI：真实读取审查文件，只比较所审摘要，不改写绑
 if [ "$1 $2 $3" != "issue view 7" ]; then exit 71; fi
 cat "$WFE_FIXTURE/body.json"
 `, { mode: 0o755 });
-    const run = () => spawnSync(process.execPath, ["--experimental-strip-types", "scripts/wayfinder_engine.mts",
+    const run = () => spawnAsync(process.execPath, ["--experimental-strip-types", "scripts/wayfinder_engine.mts",
       "--spec-ruling", "7", "--review-file", reviewPath], {
       cwd: repoRoot, env: { ...process.env, PATH: `${root}:${process.env.PATH}`, WFE_FIXTURE: root },
-      encoding: "utf8", timeout: 10_000,
+      timeout: 10_000,
     });
-    const pass = run();
+    const pass = await run();
     assert.equal(pass.status, 0, pass.stderr);
     assert.match(pass.stdout, /SPEC 独审裁定：PASS/);
     assert.ok(pass.stdout.includes(`证据：${reviewPath}`));
     assert.equal(isSpecApproved({ number: 7, title: "SPEC: test", body, state: "OPEN", labels: [], assignees: [], blockedBy: 0,
       comments: [{ author: "fixture", body: pass.stdout, createdAt: "2026-11-07T00:00:00Z" }] }, "fixture"), true);
     writeFileSync(join(root, "body.json"), JSON.stringify({ body: body + "v2" }));
-    const stale = run();
+    const stale = await run();
     assert.notEqual(stale.status, 0);
     assert.equal(stale.stdout, "");
     assert.match(stale.stderr, /正文已在独审后改动/);
     assert.deepEqual(JSON.parse(readFileSync(reviewPath, "utf8")), review);
     writeFileSync(join(root, "body.json"), JSON.stringify({ body }));
     writeFileSync(reviewPath, JSON.stringify({ ...review, verdict: "BLOCK" }));
-    const block = run();
+    const block = await run();
     assert.equal(block.status, 0, block.stderr);
     assert.match(block.stdout, /SPEC 独审裁定：BLOCK/);
     rmSync(reviewPath);
-    const missing = run();
+    const missing = await run();
     assert.notEqual(missing.status, 0);
     assert.equal(missing.stdout, "");
     assert.match(missing.stderr, /ENOENT/);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 });

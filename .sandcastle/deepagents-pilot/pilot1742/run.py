@@ -806,8 +806,52 @@ class PilotRun:
             _write_once(log_dir / f"{key.name}.{child.pid}.json", {"pid": child.pid, "argv": argv, "at": _now()})
         self.trail("dispatched", key=key.name, supervisor_pid=child.pid, model=intent["model"])
 
+    def _wait_local_children(self, keys: list[WorkerKey], done: dict[WorkerKey, WorkerReceipt],
+                             reaped: set[str], timeout: float) -> None:
+        pending = []
+        newly_exited = False
+        for key in keys:
+            if key in done or key.name in reaped:
+                continue
+            child = self._children.get(key.name)
+            if child is None:
+                continue
+            if child.poll() is not None:
+                reaped.add(key.name)
+                newly_exited = True
+            else:
+                pending.append((key.name, child))
+        if newly_exited:
+            return
+        if not pending:
+            time.sleep(timeout)
+            return
+        if len(pending) == 1:
+            name, child = pending[0]
+            try:
+                child.wait(timeout=timeout)
+                reaped.add(name)
+            except subprocess.TimeoutExpired:
+                pass
+            return
+        deadline = time.monotonic() + timeout
+        delay = 0.01
+        while True:
+            for name, child in pending:
+                if child.poll() is not None:
+                    reaped.add(name)
+                    newly_exited = True
+            if newly_exited:
+                return
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(delay, remaining))
+            delay = min(delay * 2, 0.1)
+
     def _drive_all(self, keys: list[WorkerKey]) -> list[WorkerReceipt]:
         launched: set[str] = set()
+        reaped: set[str] = set()
         while True:
             rows = [] if self.execution is not None else _ps_rows()
             done: dict[WorkerKey, WorkerReceipt] = {}
@@ -835,9 +879,15 @@ class PilotRun:
                     self.trail("terminal", key=key.name, status=receipt.status, model=receipt.model,
                                session=receipt.external_session_id)
                 return [done[key] for key in keys]
-            for child in self._children.values():
-                child.poll()
-            time.sleep(2 if self.execution is None else 15)
+            if self.execution is None:
+                for key_name, child in self._children.items():
+                    if key_name in reaped:
+                        child.poll()
+                self._wait_local_children(keys, done, reaped, 2.0)
+            else:
+                for child in self._children.values():
+                    child.poll()
+                time.sleep(15)
 
     def _proven_terminal(self, key: WorkerKey) -> bool:
         assert self.execution is not None

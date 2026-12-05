@@ -1,8 +1,8 @@
-import { test } from "node:test";
+import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import {
@@ -23,14 +23,13 @@ function git(root: string, ...args: string[]): string {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
-function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), "sandcastle-codex-child-test-"));
+let checkoutTemplate: { dir: string; checkout: string; head: string } | undefined;
+after(() => { if (checkoutTemplate) rmSync(checkoutTemplate.dir, { recursive: true, force: true }); });
+function getCheckoutTemplate() {
+  if (checkoutTemplate) return checkoutTemplate;
+  const dir = mkdtempSync(join(tmpdir(), "sandcastle-codex-child-tpl-"));
   const checkout = join(dir, "worker");
-  const controller = join(dir, "controller");
-  const bin = join(dir, "bin");
-  const home = join(dir, "home");
-  const codexHome = join(home, ".codex");
-  for (const path of [checkout, controller, bin, codexHome]) mkdirSync(path, { recursive: true });
+  mkdirSync(checkout, { recursive: true });
   git(checkout, "init", "-b", "codex/1456-fixture");
   git(checkout, "config", "user.name", "Fixture");
   git(checkout, "config", "user.email", "fixture@example.invalid");
@@ -38,12 +37,26 @@ function fixture() {
   writeFileSync(join(checkout, ".gitignore"), ".env\n.sandcastle/.env\n");
   git(checkout, "add", ".");
   git(checkout, "commit", "-qm", "fixture");
+  checkoutTemplate = { dir, checkout, head: git(checkout, "rev-parse", "HEAD") };
+  return checkoutTemplate;
+}
+
+function fixture() {
+  const tpl = getCheckoutTemplate();
+  const dir = mkdtempSync(join(tmpdir(), "sandcastle-codex-child-test-"));
+  const checkout = join(dir, "worker");
+  const controller = join(dir, "controller");
+  const bin = join(dir, "bin");
+  const home = join(dir, "home");
+  const codexHome = join(home, ".codex");
+  for (const path of [controller, bin, codexHome]) mkdirSync(path, { recursive: true });
+  cpSync(tpl.checkout, checkout, { recursive: true });
   const promptFile = join(dir, "task.md");
   writeFileSync(promptFile, "审阅 source.txt；仅报告实际结果。\n");
   const options: ChildOptions = {
     ticket: 1456, parentThreadId: "parent-thread-123", managerAgentId: "/root/sandcastle_manager",
-    checkout, controllerCheckout: controller, expectedHead: git(checkout, "rev-parse", "HEAD"),
-    mode: "review", promptFile, outputDir: join(dir, "output"), idleTimeoutSeconds: 2, timeoutSeconds: 10,
+    checkout, controllerCheckout: controller, expectedHead: tpl.head,
+    mode: "review", promptFile, outputDir: join(dir, "output"), idleTimeoutSeconds: 10, timeoutSeconds: 15,
   };
   // 测试不依赖宿主密钥：显式给夹具值，宿主真实值不会流入夹具进程。
   const env: Record<string, string> = {
@@ -72,6 +85,7 @@ function assertStoppedAndUnlocked(result: Awaited<ReturnType<typeof runCodexChil
   assert.ok(!existsSync(lock));
 }
 
+describe("codex-child", { concurrency: 4 }, () => {
 test("SDK bypass 被精确收紧，prompt 不进入 argv，模型、推理档与 CLIProxy provider 固定", async () => {
   for (const mode of ["review", "execute"] as const) {
     const provider = await boundedCodex(mode, "/tmp/schema's.json");
@@ -737,41 +751,6 @@ test("git 环境只留白名单：不含 CLIProxy 密钥、API/GitHub 密钥与�
   assert.deepEqual(env, { PATH: "/bin", HOME: "/home/u", LANG: "C.UTF-8", GIT_OPTIONAL_LOCKS: "0" });
 });
 
-test("预检 git 子进程拿不到 CLIProxy 密钥及其他凭据变量（#1588 A1）", () => {
-  const f = fixture();
-  const names = [PROVIDER_KEY_ENV, "GH_TOKEN", "OPENAI_API_KEY", "PATH"] as const;
-  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
-  try {
-    // 包一层 git：只记录收到的变量名（不记值），再转交真实 git。
-    const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
-    const gitBin = join(f.dir, "git-bin");
-    const log = join(f.dir, "git-env.jsonl");
-    mkdirSync(gitBin);
-    writeFileSync(join(gitBin, "git"), `#!${process.execPath}\n`
-      + `require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(Object.keys(process.env)) + '\\n');\n`
-      + `const r = require('node:child_process').spawnSync(${JSON.stringify(realGit)}, process.argv.slice(2), { stdio: 'inherit' });\n`
-      + `process.exit(r.status ?? 1);\n`);
-    chmodSync(join(gitBin, "git"), 0o700);
-    process.env.PATH = gitBin + ":" + saved.PATH;
-    process.env[PROVIDER_KEY_ENV] = fixtureKey;
-    process.env.GH_TOKEN = "fixture";
-    process.env.OPENAI_API_KEY = "fixture";
-    preflightCheckout(f.options);
-    const calls = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string[]);
-    assert.ok(calls.length >= 5, `预检应至少调用 5 次 git，实际 ${calls.length}`);
-    for (const keys of calls) {
-      for (const name of [PROVIDER_KEY_ENV, "GH_TOKEN", "OPENAI_API_KEY"]) assert.ok(!keys.includes(name), `git 环境含 ${name}`);
-      assert.ok(keys.includes("GIT_OPTIONAL_LOCKS"));
-    }
-  } finally {
-    for (const name of names) {
-      if (saved[name] === undefined) delete process.env[name];
-      else process.env[name] = saved[name];
-    }
-    f.clean();
-  }
-});
-
 test("snapshotCheckout keeps the status column of the first porcelain line", () => {
   const f = fixture();
   writeFileSync(join(f.options.checkout, "source.txt"), "changed\n");
@@ -852,4 +831,41 @@ test("最终结果只剥整段一个 json 围栏，围栏外有文字或多个�
   prose.accept(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "结论如下\n```json\n" + JSON.stringify(goodResult) + "\n```" } }));
   prose.accept(JSON.stringify({ type: "turn.completed" }));
   assert.throws(() => prose.output(), /不是有效 JSON/);
+});
+
+});
+
+test("预检 git 子进程拿不到 CLIProxy 密钥及其他凭据变量（#1588 A1）", () => {
+  const f = fixture();
+  const names = [PROVIDER_KEY_ENV, "GH_TOKEN", "OPENAI_API_KEY", "PATH"] as const;
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  try {
+    // 包一层 git：只记录收到的变量名（不记值），再转交真实 git。
+    const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const gitBin = join(f.dir, "git-bin");
+    const log = join(f.dir, "git-env.jsonl");
+    mkdirSync(gitBin);
+    writeFileSync(join(gitBin, "git"), `#!${process.execPath}\n`
+      + `require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(Object.keys(process.env)) + '\\n');\n`
+      + `const r = require('node:child_process').spawnSync(${JSON.stringify(realGit)}, process.argv.slice(2), { stdio: 'inherit' });\n`
+      + `process.exit(r.status ?? 1);\n`);
+    chmodSync(join(gitBin, "git"), 0o700);
+    process.env.PATH = gitBin + ":" + saved.PATH;
+    process.env[PROVIDER_KEY_ENV] = fixtureKey;
+    process.env.GH_TOKEN = "fixture";
+    process.env.OPENAI_API_KEY = "fixture";
+    preflightCheckout(f.options);
+    const calls = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as string[]);
+    assert.ok(calls.length >= 5, `预检应至少调用 5 次 git，实际 ${calls.length}`);
+    for (const keys of calls) {
+      for (const name of [PROVIDER_KEY_ENV, "GH_TOKEN", "OPENAI_API_KEY"]) assert.ok(!keys.includes(name), `git 环境含 ${name}`);
+      assert.ok(keys.includes("GIT_OPTIONAL_LOCKS"));
+    }
+  } finally {
+    for (const name of names) {
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+    }
+    f.clean();
+  }
 });
