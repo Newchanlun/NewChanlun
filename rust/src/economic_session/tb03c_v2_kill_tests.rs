@@ -137,54 +137,113 @@ fn apply_payload(r: &Value) -> Value {
     json!({"op":"ApplyAllocation","fact_key":r["fact_key"],"allocation_id":r["allocation_id"],"expected_fact_hash":r["fact_hash"]})
 }
 
-/// 公共只读查询：各域 ReadView，加每个事实 QueryFact，B 另加每个 allocation QueryAllocation。
+fn public_one(c: &store::Config) -> Value {
+    let (mut db, _) = store::open(&c.db, true).unwrap();
+    let epoch: i64 = store::meta(&db, "writer_epoch").unwrap().parse().unwrap();
+    let keys = |db: &rusqlite::Connection, table: &str| {
+        db.prepare(&format!("SELECT k FROM {table} ORDER BY k"))
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect::<Vec<_>>()
+    };
+    let mut payloads = vec![json!({"op":"ReadView","cut":null,"as_known_ns":null})];
+    payloads.extend(
+        keys(&db, "facts")
+            .into_iter()
+            .map(|k| json!({"op":"QueryFact","fact_key":k})),
+    );
+    if c.domain != "E" {
+        payloads.extend(
+            keys(&db, "applications")
+                .into_iter()
+                .map(|k| json!({"op":"QueryAllocation","allocation_id":k})),
+        );
+    }
+    Value::Array(
+        payloads
+            .into_iter()
+            .map(|p| {
+                let r = service::handle(
+                    &mut db,
+                    c,
+                    epoch,
+                    epoch,
+                    &json!({}),
+                    &envelope("public-query", p),
+                )["payload"]
+                    .clone();
+                assert_ne!(r["kind"], "Error", "{r}");
+                r
+            })
+            .collect(),
+    )
+}
+
+/// 公共只读查询：各域独立 DB 并行执行 ReadView / QueryFact / QueryAllocation。
 fn public(configs: &[store::Config]) -> Vec<Value> {
-    configs
-        .iter()
-        .map(|c| {
-            let (mut db, _) = store::open(&c.db, true).unwrap();
-            let epoch: i64 = store::meta(&db, "writer_epoch").unwrap().parse().unwrap();
-            let keys = |db: &rusqlite::Connection, table: &str| {
-                db.prepare(&format!("SELECT k FROM {table} ORDER BY k"))
-                    .unwrap()
-                    .query_map([], |r| r.get::<_, String>(0))
-                    .unwrap()
-                    .map(Result::unwrap)
-                    .collect::<Vec<_>>()
-            };
-            let mut payloads = vec![json!({"op":"ReadView","cut":null,"as_known_ns":null})];
-            payloads.extend(
-                keys(&db, "facts")
-                    .into_iter()
-                    .map(|k| json!({"op":"QueryFact","fact_key":k})),
-            );
-            if c.domain != "E" {
-                payloads.extend(
-                    keys(&db, "applications")
-                        .into_iter()
-                        .map(|k| json!({"op":"QueryAllocation","allocation_id":k})),
-                );
-            }
-            Value::Array(
-                payloads
-                    .into_iter()
-                    .map(|p| {
-                        let r = service::handle(
-                            &mut db,
-                            c,
-                            epoch,
-                            epoch,
-                            &json!({}),
-                            &envelope("public-query", p),
-                        )["payload"]
-                            .clone();
-                        assert_ne!(r["kind"], "Error", "{r}");
-                        r
-                    })
-                    .collect(),
-            )
-        })
-        .collect()
+    if configs.len() <= 1 {
+        return configs.iter().map(public_one).collect();
+    }
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = configs
+            .iter()
+            .map(|c| scope.spawn(move || public_one(c)))
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    })
+}
+
+fn parallel_audit_and_dumps(configs: &[store::Config]) -> Vec<Value> {
+    if configs.len() <= 1 {
+        audit_all(configs);
+        return dumps(configs);
+    }
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = configs
+            .iter()
+            .map(|c| {
+                scope.spawn(move || {
+                    let (db, _) = store::open(&c.db, true).unwrap();
+                    store::audit(&db, c).unwrap();
+                    drop(db);
+                    dump(&c.db)
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    })
+}
+
+fn parallel_audit_dumps_public(configs: &[store::Config]) -> (Vec<Value>, Vec<Value>) {
+    if configs.len() <= 1 {
+        audit_all(configs);
+        return (dumps(configs), public(configs));
+    }
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = configs
+            .iter()
+            .map(|c| {
+                scope.spawn(move || {
+                    let (db, _) = store::open(&c.db, true).unwrap();
+                    store::audit(&db, c).unwrap();
+                    drop(db);
+                    let tbl = dump(&c.db);
+                    let q = public_one(c);
+                    (tbl, q)
+                })
+            })
+            .collect();
+        let mut tables = Vec::with_capacity(configs.len());
+        let mut queries = Vec::with_capacity(configs.len());
+        for h in handles {
+            let (t, q) = h.join().unwrap();
+            tables.push(t);
+            queries.push(q);
+        }
+        (tables, queries)
+    })
 }
 
 /// 终态对 C8 签署黄金值（FUNDING-ORACLE.json）逐值：各域 meta 为 `/2`；每重 B 书账的本金 = 开局批 = ⌈Q/L⌉、
@@ -249,11 +308,17 @@ fn tb03c_v2_kill_child() {
         .append(true)
         .open(job["progress"].as_str().unwrap())
         .unwrap();
-    // 每步回复落盘并 fsync 后才执行下一步；被杀时文件里恰是已返回的步骤。
+    // 被杀子进程每步回复落盘并 fsync 后才执行下一步；非被杀子进程正常退出前统一落盘。
+    let sync_each_step = job
+        .get("sync_each_step")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     let mut emit = |line: Value| {
         out.write_all(format!("{}\n", canonical_json(&line)).as_bytes())
             .unwrap();
-        out.sync_data().unwrap();
+        if sync_each_step {
+            out.sync_data().unwrap();
+        }
     };
     if job["action"] == "recover" {
         let owner = job["owner"].as_u64().unwrap() as usize;
@@ -310,7 +375,7 @@ fn run(work: &Path, label: &str, epochs: &[i64], steps: &[Value]) -> Vec<Value> 
         spawn(
             work,
             label,
-            json!({"action":"run","epochs":epochs,"steps":steps}),
+            json!({"action":"run","epochs":epochs,"steps":steps,"sync_each_step":false}),
         ),
         work,
         label,
@@ -494,13 +559,11 @@ fn build_reference(plan: &Plan) -> Reference {
         for (i, line) in lines.iter().enumerate() {
             assert_eq!(line["reply"], plan.replies[i], "参照新进程第 {i} 步");
         }
-        let tables = dumps(&configs);
+        let (tables, queries) = parallel_audit_dumps_public(&configs);
         for (d, t) in tables.iter().enumerate() {
             assert_eq!(business(t), plan.snapshots.last().unwrap()[d]);
         }
-        audit_all(&configs);
         golden(plan.id, &tables);
-        let queries = public(&configs);
         let digest = book::hash(&json!(tables));
         println!(
             "V2-REPLAY {}",
@@ -616,7 +679,7 @@ fn kill_and_recover(plan: &Plan, target: usize, phase: &str, work: &Path) -> Kil
                 break v;
             }
         }
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(Duration::from_millis(1));
     };
     assert_eq!(
         marker,
@@ -633,7 +696,7 @@ fn kill_and_recover(plan: &Plan, target: usize, phase: &str, work: &Path) -> Kil
     assert!(progress(work, "a").is_empty(), "目标消息不得有回复");
     // 持久边界：提交前被杀 = 目标前快照（事务内已写的全部行均未落盘）；提交后被杀 = 目标后快照。
     let boundary = if committed { target + 1 } else { target };
-    let at_kill = dumps(&configs);
+    let at_kill = parallel_audit_and_dumps(&configs);
     for d in 0..n {
         assert_eq!(
             business(&at_kill[d]),
@@ -641,7 +704,6 @@ fn kill_and_recover(plan: &Plan, target: usize, phase: &str, work: &Path) -> Kil
             "{phase} 被杀后域 {d} 业务表"
         );
     }
-    audit_all(&configs);
     let kill_seq = at_kill[owner]["commits"]
         .as_array()
         .unwrap()
@@ -656,7 +718,11 @@ fn kill_and_recover(plan: &Plan, target: usize, phase: &str, work: &Path) -> Kil
     }
 
     finish(
-        spawn(work, "recover", json!({"action":"recover","owner":owner})),
+        spawn(
+            work,
+            "recover",
+            json!({"action":"recover","owner":owner,"sync_each_step":false}),
+        ),
         work,
         "recover",
     );
@@ -693,7 +759,7 @@ fn kill_and_recover(plan: &Plan, target: usize, phase: &str, work: &Path) -> Kil
 /// 终态各域全表（除 meta/epochs）与公开查询对不崩溃参照：规范化逐值比较（返回第一处差异）。
 fn final_diff(plan: &Plan, k: &Killed, clock: &Clock) -> Result<(Vec<Value>, Vec<Value>), String> {
     let reference = reference(plan.id);
-    let finals = dumps(&k.configs);
+    let (finals, queries) = parallel_audit_dumps_public(&k.configs);
     for (d, t) in finals.iter().enumerate() {
         compare(
             &without(t, &["meta", "epochs"]),
@@ -702,7 +768,6 @@ fn final_diff(plan: &Plan, k: &Killed, clock: &Clock) -> Result<(Vec<Value>, Vec
         )
         .map_err(|e| format!("终态域 {d}：{e}"))?;
     }
-    let queries = public(&k.configs);
     for (d, q) in queries.iter().enumerate() {
         compare(q, clock, &reference.norm_public[d]).map_err(|e| format!("公开查询域 {d}：{e}"))?;
     }
@@ -732,13 +797,19 @@ fn run_once(plan: &Plan, target: usize, phase: &str, work: &Path) -> Value {
     // #1621：E 恢复后，后续 B 也须由新进程 recover 并升 epoch 2；
     // 否则 B 的首次获知早于 E 的重送提交，违反 E→B 时钟因果锁。
     if owner == 0 {
-        for b_owner in 1..k.configs.len() {
-            let label = format!("recover-b{b_owner}");
-            finish(
-                spawn(work, &label, json!({"action":"recover","owner":b_owner})),
-                work,
-                &label,
-            );
+        let children: Vec<(String, Child)> = (1..k.configs.len())
+            .map(|b_owner| {
+                let label = format!("recover-b{b_owner}");
+                let child = spawn(
+                    work,
+                    &label,
+                    json!({"action":"recover","owner":b_owner,"sync_each_step":false}),
+                );
+                (label, child)
+            })
+            .collect();
+        for (label, child) in children {
+            finish(child, work, &label);
             let recovered = progress(work, &label)[0]["recovered"].clone();
             assert_eq!(recovered["kind"], "Recovered");
             assert_eq!(recovered["writer_epoch"], "2");
@@ -788,7 +859,6 @@ fn run_once(plan: &Plan, target: usize, phase: &str, work: &Path) -> Value {
             "续跑第 {i} 步"
         );
     }
-    audit_all(&k.configs);
     let (finals, queries) = final_diff(plan, &k, &clock).unwrap();
     let reference = reference(plan.id);
     for d in 0..plan.domains() {

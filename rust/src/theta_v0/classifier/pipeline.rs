@@ -679,7 +679,6 @@ fn classify_incremental_inner(
     Vec<operation::OperationSequence>,
     TowerTermination,
 ) {
-    let mounts: std::collections::BTreeSet<u32> = operating_levels.iter().copied().collect();
     let mut operations: Vec<operation::OperationSequence> = Vec::new();
     let min_parts = config.level.min_parts_per_level as usize;
     let l_max = config.level.l_max as usize;
@@ -749,7 +748,10 @@ fn classify_incremental_inner(
         stage_profile::time("00b_l0_units_clone", || Rc::clone(&cache.l0_units_cache));
 
     // DIAG(frontier-bit-exact): 对拍复用版 l0_units_cache vs 全量 segment_to_unit（隔离 L0 units 前缀复用是否陈旧）。
-    if std::env::var(super::super::env_registry::DIAG_L0UNITS).is_ok() {
+    static DIAG_L0UNITS_ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *DIAG_L0UNITS_ON
+        .get_or_init(|| std::env::var(super::super::env_registry::DIAG_L0UNITS).is_ok())
+    {
         let full: Vec<UnitRange> = l0.segments.iter().map(segment_to_unit).collect();
         if *l0_units != full {
             let m = l0_units.len().min(full.len());
@@ -846,6 +848,9 @@ fn classify_incremental_inner(
         }
     };
     stage_profile::time("01_l0_tower_rebuild", || {
+        if !forest_dirty_l0 {
+            return;
+        }
         let reuse = l0.segments_confirmed_len.min(cache.moves_tower_l0.len());
         let m = Rc::make_mut(&mut cache.moves_tower_l0);
         m.truncate(reuse);
@@ -1200,6 +1205,8 @@ fn classify_incremental_inner(
         // 时 popped_upper 空 ⟹ 变更 ⟺ tail_upper 非空（纯追加，=E2）。捕获 pop 掉的 upper 尾段以供比对。
         let mut popped_upper: Vec<LeveledMove> = Vec::new();
         let mut popped_cp: Vec<CpScanOwnership> = Vec::new();
+        let mut popped_centers: Vec<Center> = Vec::new();
+        let mut popped_metas: Vec<recursive_tower::WinMeta> = Vec::new();
         if had_emitted_window {
             // pop 最后成立窗口的**全部**产出（frontier 域 = 整窗，重扫从窗口起点重产）——
             // ★#148 升级重切后一窗可产 k 个子中枢（`last_window_emitted`），只 pop 1 会残留旧
@@ -1209,19 +1216,12 @@ fn classify_incremental_inner(
                 pop_n >= 1 && lc.centers.len() >= pop_n && lc.upper_moves.len() >= pop_n,
                 "had_emitted_window ⟹ 末窗口产出（pop_n={pop_n}）可回退"
             );
-            // ★#543 D1a 产出点①（旧开放整窗 pop，truncate 前只读快照）：现有代码只捕获
-            // `popped_upper`，会丢掉对应的 old `WinMeta`/`Center`（调研 §5.2 第 1 点明列）。
-            // 旧节点按 output_ordinal 升序排列——pop 掉的整窗在 cascade 丢弃的后缀之前。
+            // ★#543 D1a 产出点①（旧开放整窗 pop，truncate 前保留只读切片；仅在下方真实重基时才
+            // 构造 TxnNode 快照，避免在 ~99.2% 未变化 bar 上白算 FNV 修订串后直接丢弃）。
             if txn_on {
                 let keep = lc.upper_moves.len().saturating_sub(pop_n);
-                let mut popped_nodes = rebase_txn::snapshot_nodes(
-                    "old",
-                    &lc.upper_moves[keep..],
-                    &lc.centers[keep..],
-                    &lc.win_meta[keep..],
-                );
-                popped_nodes.append(&mut txn_old_nodes);
-                txn_old_nodes = popped_nodes;
+                popped_centers.extend_from_slice(&lc.centers[keep..]);
+                popped_metas.extend_from_slice(&lc.win_meta[keep..]);
                 if txn_cause == "append" {
                     txn_cause = "frontier_pop";
                 }
@@ -1257,7 +1257,7 @@ fn classify_incremental_inner(
         // ⟹ 口径 S 分解随 resume/frontier 增量维护（旁路只读 `units`、不回流主干，与 #881
         // 全量钩同位）。`dirty_from` = 本级 units 不可变前缀（§2.4 证书），frontier 弹窗/
         // 回卷由 `operation_decompose_resume` 内部按同一证书处理。
-        if mounts.contains(&(level_idx as u32)) {
+        if operating_levels.contains(&(level_idx as u32)) {
             let op_build: fn(&UnitRange, &UnitRange, &UnitRange) -> Option<Center> = if is_l0 {
                 center::center_from_segments
             } else {
@@ -1365,16 +1365,30 @@ fn classify_incremental_inner(
         // == popped_upper）时**不置 dirty**——这是把 bump 率从 did_extend 的 ~96% 压回 forest 真变率
         // 0.78% 的机制（实证订正：初版 `|=!tail_upper.is_empty()` 对每 bar 重扫复现的相同窗口误 bump）。
         // over-invalidate 保留：长度或任一值不等即 dirty。O(tail) 比对，非全塔。
-        forest_dirty |= tail_upper != popped_upper;
+        let tail_changed = tail_upper != popped_upper;
+        forest_dirty |= tail_changed;
         // ★#543 D1a 产出点②③⑤（新 tail 已由 `compose_level_resume` 返回，old/new 完整、写回前的
         // 自然 emit 点——调研 §5.2 第 2/3 点；一窗产 k 个子中枢的关系由 `WinMeta.emitted` 带进事务，
         // 第 5 点）。**纯观测**：只读 tail 与上面的旧快照，不改任何状态、不回馈决策。
         // 平凡事务不产出——判据与上一行 `forest_dirty` 同源（pop 后重扫复现同一整窗 ⟹ 无重基），
         // 否则每 bar 每级都会刷一条无信息行。
+        let has_old_nodes = !txn_old_nodes.is_empty() || !popped_centers.is_empty();
         if txn_on
-            && (txn_cascade_dropped || tail_upper != popped_upper)
-            && !(txn_old_nodes.is_empty() && tail_upper.is_empty())
+            && (txn_cascade_dropped || tail_changed)
+            && (has_old_nodes || !tail_upper.is_empty())
         {
+            let old_nodes = if !popped_centers.is_empty() {
+                let mut popped_nodes = rebase_txn::snapshot_nodes(
+                    "old",
+                    &popped_upper,
+                    &popped_centers,
+                    &popped_metas,
+                );
+                popped_nodes.append(&mut txn_old_nodes);
+                popped_nodes
+            } else {
+                std::mem::take(&mut txn_old_nodes)
+            };
             let new_nodes =
                 rebase_txn::snapshot_nodes("new", &tail_upper, &tail_centers, &tail_metas);
             let ctx = rebase_txn::TxnContext {
@@ -1391,8 +1405,7 @@ fn classify_incremental_inner(
                 .as_ref()
                 .filter(|(lv, _, _)| level_idx > 0 && *lv + 1 == level_idx)
                 .map(|(_, id, map)| (*id, map));
-            let (txn_id, lower_map) =
-                rebase_txn::emit(ctx, std::mem::take(&mut txn_old_nodes), new_nodes, lower);
+            let (txn_id, lower_map) = rebase_txn::emit(ctx, old_nodes, new_nodes, lower);
             txn_lower = Some((level_idx, txn_id, lower_map));
         }
         stage_profile::time("06_extend_centers_upper", || {
@@ -1750,15 +1763,6 @@ fn classify_incremental_inner(
         units = stage_profile::time("10_projected_units_clone", || {
             Rc::clone(&lc.projected_units)
         });
-        // Q7-#1 裁定C：锚资格与投影同源同步派生（deterministic 于 (moves, len) ⟹ resume bit-exact：
-        // 全量与增量在同一 (pb, units.len()) 上得同一锚数组，无缓存陈旧面）。
-        units_anchors = {
-            let pb = &levels.last().expect("本级 LevelState 已 push").moves;
-            (0..units.len())
-                .map(|i| decompose::center_own_dir_at(pb, i))
-                .collect()
-        };
-
         // ★A3 §2.4：本级 prefix_count 是下一级 units 的不可变前缀（父 confirmed 前缀投影稳定）。
         dirty_from = prefix_count;
 
@@ -1771,6 +1775,14 @@ fn classify_incremental_inner(
             stopped_naturally = true;
             break;
         }
+        // Q7-#1 裁定C：锚资格与投影同源同步派生（deterministic 于 (moves, len) ⟹ resume bit-exact：
+        // 全量与增量在同一 (pb, units.len()) 上得同一锚数组，无缓存陈旧面）。
+        units_anchors = {
+            let pb = &levels.last().expect("本级 LevelState 已 push").moves;
+            (0..units.len())
+                .map(|i| decompose::center_own_dir_at(pb, i))
+                .collect()
+        };
         // ★O(n) 重构：moves_tower = Rc::clone(&lc.upper_moves) —— O(1) 引用计数，消除 per-bar 全塔
         // 深拷贝（旧 `lc.upper_moves.clone()` 是 O(n²) 热点①根因）。下一级 line 832 借 &moves_tower[..]
         // 只读，line 854 move 入 snapshots。lc.upper_moves 跨 bar 持久于 cache；extend（line 843）经

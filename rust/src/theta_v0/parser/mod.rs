@@ -179,12 +179,85 @@ impl ParseLayer {
 /// （`inclusion.rs:768-774` 的 `dense_annotation` 全前缀扫描 + 逐步 `source_coords` 展开）⟹
 /// 逐前缀调用退化为 O(n²) 与历史深拷贝。完整 facts 入口**未改**（观察/证据请求仍走
 /// [`parse_layer_with_inclusion_facts`]）。
-pub fn parse_layer(bars: &[Bar], config: &ThetaConfig) -> ParseLayer {
+const PARSE_LAYER_PREFIX_CACHE_MAX_BARS: usize = 16_384;
+
+struct ParseLayerInclusionCache {
+    bars: Vec<Bar>,
+    state: inclusion::IncrFactsState,
+}
+
+thread_local! {
+    static PARSE_LAYER_INCLUSION_CACHE: std::cell::RefCell<Option<ParseLayerInclusionCache>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[inline]
+fn bar_bit_eq(a: &Bar, b: &Bar) -> bool {
+    a.source_index == b.source_index
+        && a.timestamp == b.timestamp
+        && a.open == b.open
+        && a.high == b.high
+        && a.low == b.low
+        && a.close == b.close
+        && a.volume.to_bits() == b.volume.to_bits()
+        && a.untradable == b.untradable
+}
+
+fn parse_layer_uncached(bars: &[Bar], config: &super::config::ParseConfig) -> ParseLayer {
     let mut state = inclusion::IncrFactsState::empty();
     for bar in bars {
         state.append(*bar);
     }
-    parse_layer_from_inclusion_state(&state, &config.parse)
+    parse_layer_from_inclusion_state(&state, config)
+}
+
+pub fn parse_layer(bars: &[Bar], config: &ThetaConfig) -> ParseLayer {
+    if bars.is_empty() || bars.len() > PARSE_LAYER_PREFIX_CACHE_MAX_BARS {
+        return parse_layer_uncached(bars, &config.parse);
+    }
+    PARSE_LAYER_INCLUSION_CACHE.with(|cell| {
+        let Ok(mut slot) = cell.try_borrow_mut() else {
+            return parse_layer_uncached(bars, &config.parse);
+        };
+        if let Some(cache) = slot.as_mut() {
+            let prev_len = cache.bars.len();
+            let prefix_matches = prev_len > 0
+                && bars.len() >= prev_len
+                && bar_bit_eq(&cache.bars[prev_len - 1], &bars[prev_len - 1])
+                && bar_bit_eq(&cache.bars[0], &bars[0])
+                && cache
+                    .bars
+                    .iter()
+                    .zip(bars.iter())
+                    .all(|(a, b)| bar_bit_eq(a, b));
+            if prefix_matches {
+                if bars.len() > prev_len {
+                    for bar in &bars[prev_len..] {
+                        cache.state.append(*bar);
+                    }
+                    cache.bars.extend_from_slice(&bars[prev_len..]);
+                }
+                return parse_layer_from_inclusion_state(&cache.state, &config.parse);
+            }
+            cache.bars.clear();
+            cache.bars.extend_from_slice(bars);
+            cache.state = inclusion::IncrFactsState::empty();
+            for bar in bars {
+                cache.state.append(*bar);
+            }
+            return parse_layer_from_inclusion_state(&cache.state, &config.parse);
+        }
+        let mut state = inclusion::IncrFactsState::empty();
+        for bar in bars {
+            state.append(*bar);
+        }
+        let layer = parse_layer_from_inclusion_state(&state, &config.parse);
+        *slot = Some(ParseLayerInclusionCache {
+            bars: bars.to_vec(),
+            state,
+        });
+        layer
+    })
 }
 
 /// #1392：紧凑包含状态 → `ParseLayer` 的**唯一**装配（与 [`parse_layer_from_facts`] 同形）。
@@ -209,11 +282,10 @@ fn parse_layer_from_inclusion_state(
         config,
     );
     let strokes = stroke_facts.production_strokes();
-    let (segments, pending_start) = segment::divide_segments_with_tail(&strokes, config);
-    // #1581：`divide_segments_with_tail` 不带门失败标记（非观测核）；标记取同一段判定的增量核
-    // 一次全扫（`IncrSegments::append` 与 `divide_segments_with_tail` 逐位同核，#804）。段与尾部
-    // 仍取自 `divide_segments_with_tail`，故无门失败时本层输出与改前逐位相同。代价：批量入口多一次段扫描。
+    // #1581/#804：`IncrSegments::empty().append` 与 `divide_segments_with_tail` 逐位同核，
+    // 一次扫描同时产出 `(segments, pending_start)` 与门失败/尾窗标记，避免批量入口重复扫描。
     let full_scan = segment::IncrSegments::empty().append(&strokes, config);
+    let (segments, pending_start) = full_scan.to_result_rc();
     let invalid_from = full_scan.parse_invalid_from();
     let resource_bound_from = full_scan.resource_bound_from();
     let tail = tail::build_tail(
@@ -231,7 +303,7 @@ fn parse_layer_from_inclusion_state(
         segments_earliest_unsealed: None,
         fractals: Rc::new(fractals),
         strokes: Rc::new(strokes),
-        segments: Rc::new(segments),
+        segments,
         tail: Rc::new(tail),
         segments_parse_invalid_from: invalid_from,
         segments_resource_bound_from: resource_bound_from,
@@ -429,16 +501,21 @@ fn parse_layer_from_compact_facts(
         std::mem::replace(incr_fractals, fractal::IncrFractals::empty()).append(merged);
     let fractals = incr_fractals.to_result_rc();
     // 旧段缓存只接受“旧末笔之前不变”的输入。撤尾或更深回退明确使其失效，
-    // 不以新旧长度/末笔碰巧相等冒充整段输入相同。
-    let can_reuse_segments = strokes.len() >= previous_strokes_len
-        && stable_strokes >= previous_strokes_len.saturating_sub(1);
-    let previous_segments = std::mem::replace(incr_segments, segment::IncrSegments::empty());
-    let segments_state = if can_reuse_segments {
-        previous_segments
-    } else {
-        segment::IncrSegments::empty()
-    };
-    *incr_segments = segments_state.append(&strokes, config);
+    // 不以新旧长度/末笔碰巧相等冒充整段输入相同。笔序列完全未变时直接复用现有段状态，
+    // 省去每 bar 构造临时空 IncrSegments 的 Rc 分配。
+    let strokes_unchanged =
+        strokes.len() == previous_strokes_len && stable_strokes == previous_strokes_len;
+    if !strokes_unchanged {
+        let can_reuse_segments = strokes.len() >= previous_strokes_len
+            && stable_strokes >= previous_strokes_len.saturating_sub(1);
+        let previous_segments = std::mem::replace(incr_segments, segment::IncrSegments::empty());
+        let segments_state = if can_reuse_segments {
+            previous_segments
+        } else {
+            segment::IncrSegments::empty()
+        };
+        *incr_segments = segments_state.append(&strokes, config);
+    }
     let (segments, pending_start) = incr_segments.to_result_rc();
     let invalid_from = incr_segments.parse_invalid_from();
     let tail = tail::build_tail(

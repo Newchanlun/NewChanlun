@@ -19,6 +19,7 @@ fn audit_summary(audited: &state::AuditedState) -> Value {
 
 fn run_normal(scenario: &'static str, rows: [Row; 4]) {
     let mut fixture = Fixture::new();
+    let mut final_ordinary: Option<Value> = None;
     for (offset, (id, coord, open, high, low, close, revision)) in rows.into_iter().enumerate() {
         let step = offset + 1;
         let (envelope, token) =
@@ -74,34 +75,70 @@ fn run_normal(scenario: &'static str, rows: [Row; 4]) {
             "{scenario} step={step} publish+ordinary OK root={}",
             audited.cuts.last().unwrap().roots.generated_state.root()
         );
+        if step == 4 {
+            final_ordinary = Some(audit_summary(&audited));
+        }
     }
-    let tx = fixture.conn.transaction().unwrap();
-    let ordinary = state::audit(&tx).unwrap();
-    #[cfg(feature = "s_incremental")]
+    let ordinary_summary = final_ordinary.expect("step 4 ordinary audit");
+    #[cfg(any(feature = "s_incremental", feature = "s_allocation_json_testonly"))]
     {
-        let native = state::audit_native_current(&tx).unwrap();
-        assert_eq!(audit_summary(&ordinary), audit_summary(&native));
+        const STACK: usize = 8 * 1024 * 1024;
+        let db_path = fixture.db_path();
+        std::thread::scope(|scope| {
+            #[cfg(feature = "s_incremental")]
+            let native_handle = std::thread::Builder::new()
+                .stack_size(STACK)
+                .spawn_scoped(scope, || {
+                    let mut conn = open_db(&db_path).unwrap();
+                    let tx = conn.transaction().unwrap();
+                    let native = state::audit_native_current(&tx).unwrap();
+                    assert_eq!(ordinary_summary, audit_summary(&native));
+                })
+                .expect("spawn pending_source native audit");
+            #[cfg(feature = "s_allocation_json_testonly")]
+            let owned_handle = std::thread::Builder::new()
+                .stack_size(STACK)
+                .spawn_scoped(scope, || {
+                    let mut conn = open_db(&db_path).unwrap();
+                    let tx = conn.transaction().unwrap();
+                    let profile = super::super::q_allocation::Profile {
+                        budget: sc::capture_allocation::OwnedBudget::new(50 * 1024 * 1024),
+                        overlay_slots: 32768,
+                        overlay_bytes: 1_000_000,
+                    };
+                    let (owned, source) =
+                        state::audit_bounded_with_allocation(&tx, None, None, &profile).unwrap();
+                    assert_eq!(ordinary_summary, audit_summary(&owned));
+                    assert!(profile.budget.snapshot().live_requested_layout_bytes > 0);
+                    drop(owned);
+                    drop(source);
+                    let meter = profile.budget.snapshot();
+                    assert_eq!(meter.live_requested_layout_bytes, 0);
+                    assert_eq!(meter.allocated_layouts, meter.released_layouts);
+                })
+                .expect("spawn pending_source owned audit");
+            // 同一已发布原件再次冷读，验证 replay 结果不依赖上次审计或临时索引。
+            let tx = fixture.conn.transaction().unwrap();
+            let replay = state::audit(&tx).unwrap();
+            assert_eq!(ordinary_summary, audit_summary(&replay));
+            drop(tx);
+            #[cfg(feature = "s_incremental")]
+            native_handle
+                .join()
+                .expect("pending_source native audit panicked");
+            #[cfg(feature = "s_allocation_json_testonly")]
+            owned_handle
+                .join()
+                .expect("pending_source owned audit panicked");
+        });
     }
-    #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(any(feature = "s_incremental", feature = "s_allocation_json_testonly")))]
     {
-        let profile = super::super::q_allocation::Profile {
-            budget: sc::capture_allocation::OwnedBudget::new(50 * 1024 * 1024),
-            overlay_slots: 32768,
-            overlay_bytes: 1_000_000,
-        };
-        let (owned, source) =
-            state::audit_bounded_with_allocation(&tx, None, None, &profile).unwrap();
-        assert_eq!(audit_summary(&ordinary), audit_summary(&owned));
-        assert!(profile.budget.snapshot().live_requested_layout_bytes > 0);
-        drop(owned);
-        drop(source);
-        let meter = profile.budget.snapshot();
-        assert_eq!(meter.live_requested_layout_bytes, 0);
-        assert_eq!(meter.allocated_layouts, meter.released_layouts);
+        // 同一已发布原件再次冷读，验证 replay 结果不依赖上次审计或临时索引。
+        let tx = fixture.conn.transaction().unwrap();
+        let replay = state::audit(&tx).unwrap();
+        assert_eq!(ordinary_summary, audit_summary(&replay));
     }
-    // 同一已发布原件再次冷读，验证 replay 结果不依赖上次审计或临时索引。
-    let replay = state::audit(&tx).unwrap();
-    assert_eq!(audit_summary(&ordinary), audit_summary(&replay));
 }
 
 #[test]

@@ -25,6 +25,7 @@
 //! 调用方必须停止；本模块**没有**备用值，也不回退到任何旧常数。
 
 use serde_json::Value;
+use std::sync::OnceLock;
 
 use super::config::{LevelConfig, MacdConfig, Tangency, TowerBase};
 use crate::trading::positional::TrendScope;
@@ -157,8 +158,62 @@ pub(crate) fn invalid(id: &'static str, field: &str, reason: impl Into<String>) 
     }
 }
 
+#[inline]
+fn is_static_json(text: Option<&str>, active: &'static str) -> bool {
+    matches!(
+        text,
+        Some(s) if s.len() == active.len() && std::ptr::eq(s.as_ptr(), active.as_ptr())
+    )
+}
+
 /// 解析记录头：`id` 必须等于期望 id，`version` 必须是正整数。返回 (`PolicyRef`, `fields` 对象)。
 pub(crate) fn parse_header(
+    id: &'static str,
+    text: Option<&str>,
+) -> Result<(PolicyRef, serde_json::Map<String, Value>), PolicyError> {
+    if id == RESEARCH_STATS_ID && is_static_json(text, ACTIVE_RESEARCH_STATS_JSON) {
+        static CACHE: OnceLock<Result<(PolicyRef, serde_json::Map<String, Value>), PolicyError>> =
+            OnceLock::new();
+        return CACHE
+            .get_or_init(|| {
+                parse_header_uncached(RESEARCH_STATS_ID, Some(ACTIVE_RESEARCH_STATS_JSON))
+            })
+            .clone();
+    }
+    if id == EVIDENCE_GATE_ID && is_static_json(text, ACTIVE_EVIDENCE_GATE_JSON) {
+        static CACHE: OnceLock<Result<(PolicyRef, serde_json::Map<String, Value>), PolicyError>> =
+            OnceLock::new();
+        return CACHE
+            .get_or_init(|| {
+                parse_header_uncached(EVIDENCE_GATE_ID, Some(ACTIVE_EVIDENCE_GATE_JSON))
+            })
+            .clone();
+    }
+    if id == L3_PROBE_PROFILE_ID && is_static_json(text, ACTIVE_L3_PROBE_PROFILE_JSON) {
+        static CACHE: OnceLock<Result<(PolicyRef, serde_json::Map<String, Value>), PolicyError>> =
+            OnceLock::new();
+        return CACHE
+            .get_or_init(|| {
+                parse_header_uncached(L3_PROBE_PROFILE_ID, Some(ACTIVE_L3_PROBE_PROFILE_JSON))
+            })
+            .clone();
+    }
+    if id == NO_FLOOR_PROBE_PROFILE_ID && is_static_json(text, ACTIVE_NO_FLOOR_PROBE_PROFILE_JSON) {
+        static CACHE: OnceLock<Result<(PolicyRef, serde_json::Map<String, Value>), PolicyError>> =
+            OnceLock::new();
+        return CACHE
+            .get_or_init(|| {
+                parse_header_uncached(
+                    NO_FLOOR_PROBE_PROFILE_ID,
+                    Some(ACTIVE_NO_FLOOR_PROBE_PROFILE_JSON),
+                )
+            })
+            .clone();
+    }
+    parse_header_uncached(id, text)
+}
+
+fn parse_header_uncached(
     id: &'static str,
     text: Option<&str>,
 ) -> Result<(PolicyRef, serde_json::Map<String, Value>), PolicyError> {
@@ -326,14 +381,28 @@ pub(super) fn read_f64_array<const N: usize>(
 /// 解析 `tower-level-budget` 记录。`min_parts_per_level` 不在本记录里：它是中枢定义的三段下限
 /// （#1586 C-13 判 O，原文定义），不是自由度。
 pub fn parse_tower_level_budget(text: Option<&str>) -> Result<TowerLevelBudget, PolicyError> {
-    let (record, fields) = parse_header(TOWER_LEVEL_BUDGET_ID, text)?;
+    if is_static_json(text, ACTIVE_TOWER_LEVEL_BUDGET_JSON) {
+        return active_tower_level_budget();
+    }
+    parse_tower_level_budget_uncached(text)
+}
+
+fn parse_tower_level_budget_uncached(text: Option<&str>) -> Result<TowerLevelBudget, PolicyError> {
+    let (record, fields) = parse_header_uncached(TOWER_LEVEL_BUDGET_ID, text)?;
     let l_max = read_u32(TOWER_LEVEL_BUDGET_ID, &fields, "l_max")?;
     Ok(TowerLevelBudget { record, l_max })
 }
 
 /// 解析 `macd-force` 记录。合法性：三者为正整数且 `fast < slow`。
 pub fn parse_macd_force(text: Option<&str>) -> Result<MacdConfig, PolicyError> {
-    let (record, fields) = parse_header(MACD_FORCE_ID, text)?;
+    if is_static_json(text, ACTIVE_MACD_FORCE_JSON) {
+        return active_macd_force();
+    }
+    parse_macd_force_uncached(text)
+}
+
+fn parse_macd_force_uncached(text: Option<&str>) -> Result<MacdConfig, PolicyError> {
+    let (record, fields) = parse_header_uncached(MACD_FORCE_ID, text)?;
     let fast = read_u32(MACD_FORCE_ID, &fields, "fast")?;
     let slow = read_u32(MACD_FORCE_ID, &fields, "slow")?;
     let signal = read_u32(MACD_FORCE_ID, &fields, "signal")?;
@@ -359,7 +428,14 @@ pub fn parse_macd_force(text: Option<&str>) -> Result<MacdConfig, PolicyError> {
 
 /// 解析 `arm-sub-expiry` 记录（#1601，#1586 C-22）。合法性：正整数 bar 数。
 pub fn parse_arm_sub_expiry(text: Option<&str>) -> Result<ArmSubExpiry, PolicyError> {
-    let (record, fields) = parse_header(ARM_SUB_EXPIRY_ID, text)?;
+    if is_static_json(text, ACTIVE_ARM_SUB_EXPIRY_JSON) {
+        return active_arm_sub_expiry();
+    }
+    parse_arm_sub_expiry_uncached(text)
+}
+
+fn parse_arm_sub_expiry_uncached(text: Option<&str>) -> Result<ArmSubExpiry, PolicyError> {
+    let (record, fields) = parse_header_uncached(ARM_SUB_EXPIRY_ID, text)?;
     let bars = read_u32(ARM_SUB_EXPIRY_ID, &fields, "sub_expiry_bars")?;
     if bars == 0 {
         return Err(invalid(
@@ -380,7 +456,10 @@ pub struct ArmSubExpiry {
 
 /// 当前生效记录的 `arm-sub-expiry`。
 pub fn active_arm_sub_expiry() -> Result<ArmSubExpiry, PolicyError> {
-    parse_arm_sub_expiry(Some(ACTIVE_ARM_SUB_EXPIRY_JSON))
+    static CACHE: OnceLock<Result<ArmSubExpiry, PolicyError>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| parse_arm_sub_expiry_uncached(Some(ACTIVE_ARM_SUB_EXPIRY_JSON)))
+        .clone()
 }
 
 /// `tower-level-budget` 记录的解析结果。
@@ -392,12 +471,18 @@ pub struct TowerLevelBudget {
 
 /// 当前生效记录的 `tower-level-budget`。
 pub fn active_tower_level_budget() -> Result<TowerLevelBudget, PolicyError> {
-    parse_tower_level_budget(Some(ACTIVE_TOWER_LEVEL_BUDGET_JSON))
+    static CACHE: OnceLock<Result<TowerLevelBudget, PolicyError>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| parse_tower_level_budget_uncached(Some(ACTIVE_TOWER_LEVEL_BUDGET_JSON)))
+        .clone()
 }
 
 /// 当前生效记录的 MACD 力度参数。
 pub fn active_macd_force() -> Result<MacdConfig, PolicyError> {
-    parse_macd_force(Some(ACTIVE_MACD_FORCE_JSON))
+    static CACHE: OnceLock<Result<MacdConfig, PolicyError>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| parse_macd_force_uncached(Some(ACTIVE_MACD_FORCE_JSON)))
+        .clone()
 }
 
 /// `second-seq-scan-budget` 记录的解析结果（C-04）。两个窗口都是 0 = 不设上限。
@@ -413,7 +498,14 @@ pub struct ScanBudget {
 /// 解析 `second-seq-scan-budget` 记录。v1 只是 S 线形里的 token、没有记录文件，故 `version < 2`
 /// 的记录判非法（v1 没有 `tail_window` 字段，不能拿它补值）。
 pub fn parse_second_seq_scan_budget(text: Option<&str>) -> Result<ScanBudget, PolicyError> {
-    let (record, fields) = parse_header(SECOND_SEQ_SCAN_BUDGET_ID, text)?;
+    if is_static_json(text, ACTIVE_SECOND_SEQ_SCAN_BUDGET_JSON) {
+        return active_second_seq_scan_budget();
+    }
+    parse_second_seq_scan_budget_uncached(text)
+}
+
+fn parse_second_seq_scan_budget_uncached(text: Option<&str>) -> Result<ScanBudget, PolicyError> {
+    let (record, fields) = parse_header_uncached(SECOND_SEQ_SCAN_BUDGET_ID, text)?;
     if record.version == PolicyVersion::Signed(1) {
         return Err(invalid(
             SECOND_SEQ_SCAN_BUDGET_ID,
@@ -439,7 +531,16 @@ pub struct SegmentConstruction {
 
 /// 解析 `segment-second` 记录。`tangency` 只认 `closed` / `open`，其余判非法。
 pub fn parse_segment_construction(text: Option<&str>) -> Result<SegmentConstruction, PolicyError> {
-    let (record, fields) = parse_header(SEGMENT_CONSTRUCTION_ID, text)?;
+    if is_static_json(text, ACTIVE_SEGMENT_CONSTRUCTION_JSON) {
+        return active_segment_construction();
+    }
+    parse_segment_construction_uncached(text)
+}
+
+fn parse_segment_construction_uncached(
+    text: Option<&str>,
+) -> Result<SegmentConstruction, PolicyError> {
+    let (record, fields) = parse_header_uncached(SEGMENT_CONSTRUCTION_ID, text)?;
     let raw = read_str(SEGMENT_CONSTRUCTION_ID, &fields, "tangency")?;
     let tangency = Tangency::from_token(&raw).ok_or_else(|| {
         invalid(
@@ -453,12 +554,20 @@ pub fn parse_segment_construction(text: Option<&str>) -> Result<SegmentConstruct
 
 /// 当前生效记录的特征序列扫描预算。
 pub fn active_second_seq_scan_budget() -> Result<ScanBudget, PolicyError> {
-    parse_second_seq_scan_budget(Some(ACTIVE_SECOND_SEQ_SCAN_BUDGET_JSON))
+    static CACHE: OnceLock<Result<ScanBudget, PolicyError>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            parse_second_seq_scan_budget_uncached(Some(ACTIVE_SECOND_SEQ_SCAN_BUDGET_JSON))
+        })
+        .clone()
 }
 
 /// 当前生效记录的线段构造规则。
 pub fn active_segment_construction() -> Result<SegmentConstruction, PolicyError> {
-    parse_segment_construction(Some(ACTIVE_SEGMENT_CONSTRUCTION_JSON))
+    static CACHE: OnceLock<Result<SegmentConstruction, PolicyError>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| parse_segment_construction_uncached(Some(ACTIVE_SEGMENT_CONSTRUCTION_JSON)))
+        .clone()
 }
 
 /// 趋势作用域的 profile 键。生产模式串只选择这个键，实际值由记录给出。
@@ -500,7 +609,17 @@ pub fn parse_trend_scope_for_profile(
     profile: TrendScopeProfile,
     text: Option<&str>,
 ) -> Result<TrendScopePolicy, PolicyError> {
-    let (record, fields) = parse_header(TREND_SCOPE_ID, text)?;
+    if is_static_json(text, ACTIVE_TREND_SCOPE_JSON) {
+        return active_trend_scope_for_profile(profile);
+    }
+    parse_trend_scope_for_profile_uncached(profile, text)
+}
+
+fn parse_trend_scope_for_profile_uncached(
+    profile: TrendScopeProfile,
+    text: Option<&str>,
+) -> Result<TrendScopePolicy, PolicyError> {
+    let (record, fields) = parse_header_uncached(TREND_SCOPE_ID, text)?;
     let field = profile.field();
     let raw = read_str(TREND_SCOPE_ID, &fields, field)?;
     let value = match raw.as_str() {
@@ -530,7 +649,18 @@ pub fn parse_trend_scope_for_profile(
 pub fn active_trend_scope_for_profile(
     profile: TrendScopeProfile,
 ) -> Result<TrendScopePolicy, PolicyError> {
-    parse_trend_scope_for_profile(profile, Some(ACTIVE_TREND_SCOPE_JSON))
+    static DEFAULT_CACHE: OnceLock<Result<TrendScopePolicy, PolicyError>> = OnceLock::new();
+    static HOLD26_CACHE: OnceLock<Result<TrendScopePolicy, PolicyError>> = OnceLock::new();
+    static FUSION_CACHE: OnceLock<Result<TrendScopePolicy, PolicyError>> = OnceLock::new();
+    let slot = match profile {
+        TrendScopeProfile::Default => &DEFAULT_CACHE,
+        TrendScopeProfile::Hold26Anc => &HOLD26_CACHE,
+        TrendScopeProfile::FusionTa => &FUSION_CACHE,
+    };
+    slot.get_or_init(|| {
+        parse_trend_scope_for_profile_uncached(profile, Some(ACTIVE_TREND_SCOPE_JSON))
+    })
+    .clone()
 }
 
 /// 塔底记录及其当前值。
@@ -542,7 +672,14 @@ pub struct TowerBasePolicy {
 
 /// 解析塔底记录。三种合法值均可解析；是否具备实际构件由 [`try_level_config_from`] 另行拒绝。
 pub fn parse_tower_base(text: Option<&str>) -> Result<TowerBasePolicy, PolicyError> {
-    let (record, fields) = parse_header(TOWER_BASE_ID, text)?;
+    if is_static_json(text, ACTIVE_TOWER_BASE_JSON) {
+        return active_tower_base();
+    }
+    parse_tower_base_uncached(text)
+}
+
+fn parse_tower_base_uncached(text: Option<&str>) -> Result<TowerBasePolicy, PolicyError> {
+    let (record, fields) = parse_header_uncached(TOWER_BASE_ID, text)?;
     let raw = read_str(TOWER_BASE_ID, &fields, "tower_base")?;
     let value = match raw.as_str() {
         "segment" => TowerBase::Segment,
@@ -561,7 +698,10 @@ pub fn parse_tower_base(text: Option<&str>) -> Result<TowerBasePolicy, PolicyErr
 
 /// 当前生效的塔底记录。
 pub fn active_tower_base() -> Result<TowerBasePolicy, PolicyError> {
-    parse_tower_base(Some(ACTIVE_TOWER_BASE_JSON))
+    static CACHE: OnceLock<Result<TowerBasePolicy, PolicyError>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| parse_tower_base_uncached(Some(ACTIVE_TOWER_BASE_JSON)))
+        .clone()
 }
 
 /// 由预算与塔底记录组装 [`LevelConfig`]。当前只有 `segment` 具备真实构件；其它合法值
