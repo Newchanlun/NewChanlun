@@ -141,22 +141,35 @@ pub(super) fn resolve_current_births_with_workspace_admitted(
                 &meta_admitted_in_tx_material(&store, "last_advance_frontier")?,
                 "last_advance_frontier",
             )?;
-            let latest = generation_admitted_in_tx_material(&store)?.max(m.generation);
-            let objects = {
+            // 保留原 TxStore::new 边界的格式复核，防止 assemble_unpublished 补写触发器篡改格式后改变首错次序。
+            store.recheck_format().map_err(err)?;
+            #[cfg(test)]
+            store.trace_s4_window("ord_pub_births_objects", None);
+            let objects = (|| {
+                let latest = generation_admitted_in_tx_material(&store)?.max(m.generation);
                 let stmt = store
                     .prepare_readonly(content_store::SnapshotQuery::OBJECT_BIRTHS)
                     .map_err(err)?;
-                object_births_from_stmt(stmt, latest, &m.view(), &store, None)?
-            };
-            let observations = {
+                object_births_from_stmt(stmt, latest, &m.view(), &store, None)
+            })();
+            #[cfg(test)]
+            store.trace_s4_window("ord_pub_births_objects", Some(objects.is_ok()));
+            let objects = objects?;
+            #[cfg(test)]
+            store.trace_s4_window("ord_pub_births_observations", None);
+            let observations = (|| {
+                let latest = generation_admitted_in_tx_material(&store)?.max(m.generation);
                 let stmt = store
                     .prepare_readonly(content_store::SnapshotQuery::OBSERVATION_BIRTHS)
                     .map_err(err)?;
-                observation_births_from_stmt(stmt, latest, &m.view(), &store, None)?
-            };
+                observation_births_from_stmt(stmt, latest, &m.view(), &store, None)
+            })();
+            #[cfg(test)]
+            store.trace_s4_window("ord_pub_births_observations", Some(observations.is_ok()));
+            let observations = observations?;
             let pending_ref = resolve_indexed_templates_with_births(
                 #[cfg(test)]
-                None,
+                |s, boundary, ok| s.trace_s4_window(boundary, ok),
                 &mut store,
                 m.view(),
                 roots.view(),
@@ -175,6 +188,8 @@ pub(super) fn resolve_current_births_with_workspace_admitted(
                     .native_plain_ref(pending_ref.delta.view())
                     .map_err(err)?,
             };
+            // 保留原最终核验前 TxMaterialStore::new 边界的格式复核。
+            store.recheck_format().map_err(err)?;
             store
                 .verify_many_ref_fresh(
                     [(&pending.snapshot).into(), (&pending.delta).into()],
@@ -661,7 +676,15 @@ fn resolve_indexed_templates_pending_core(
     let observations = observations?;
     resolve_indexed_templates_with_births(
         #[cfg(test)]
-        Some(tx),
+        |_, boundary, ok| match ok {
+            None => crate::v3::diagnostic_s4_read_trace::begin(tx, boundary),
+            Some(is_ok) => crate::v3::diagnostic_s4_read_trace::audit_window(
+                tx,
+                boundary,
+                "end",
+                if is_ok { "ok" } else { "error" },
+            ),
+        },
         store,
         metadata,
         roots,
@@ -675,9 +698,9 @@ fn resolve_indexed_templates_pending_core(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn resolve_indexed_templates_with_births(
-    #[cfg(test)] trace_tx: Option<&Transaction<'_>>,
-    store: &mut (impl CodecStore + ?Sized),
+fn resolve_indexed_templates_with_births<S: CodecStore + ?Sized>(
+    #[cfg(test)] trace: impl Fn(&S, &'static str, Option<bool>),
+    store: &mut S,
     metadata: MetadataView<'_>,
     roots: RootsView<'_>,
     batch_id: &str,
@@ -692,9 +715,7 @@ fn resolve_indexed_templates_with_births(
     check_resolution_header(store, &snapshot, &delta, metadata, previous_frontier)?;
     let mut replaced_records = std::collections::HashMap::<PublicationKey, NodeDigest>::new();
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_active");
-    }
+    trace(store, "ord_pub_resolve_active", None);
     let resolved_family = resolve_objects(
         store,
         &mut snapshot,
@@ -708,14 +729,14 @@ fn resolve_indexed_templates_with_births(
         &mut replaced_records,
     );
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_active", &resolved_family);
-    }
+    trace(
+        store,
+        "ord_pub_resolve_active",
+        Some(resolved_family.is_ok()),
+    );
     resolved_family?;
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_withdrawn");
-    }
+    trace(store, "ord_pub_resolve_withdrawn", None);
     let resolved_family = resolve_objects(
         store,
         &mut snapshot,
@@ -729,14 +750,14 @@ fn resolve_indexed_templates_with_births(
         &mut replaced_records,
     );
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_withdrawn", &resolved_family);
-    }
+    trace(
+        store,
+        "ord_pub_resolve_withdrawn",
+        Some(resolved_family.is_ok()),
+    );
     resolved_family?;
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_born");
-    }
+    trace(store, "ord_pub_resolve_born", None);
     let resolved_family = resolve_objects(
         store,
         &mut delta,
@@ -750,14 +771,10 @@ fn resolve_indexed_templates_with_births(
         &mut replaced_records,
     );
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_born", &resolved_family);
-    }
+    trace(store, "ord_pub_resolve_born", Some(resolved_family.is_ok()));
     resolved_family?;
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_snapshot");
-    }
+    trace(store, "ord_pub_resolve_obs_snapshot", None);
     let resolved_family = resolve_observations(
         store,
         &mut snapshot,
@@ -769,18 +786,14 @@ fn resolve_indexed_templates_with_births(
         &mut replaced_records,
     );
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::end(
-            tx,
-            "ord_pub_resolve_obs_snapshot",
-            &resolved_family,
-        );
-    }
+    trace(
+        store,
+        "ord_pub_resolve_obs_snapshot",
+        Some(resolved_family.is_ok()),
+    );
     resolved_family?;
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_delta");
-    }
+    trace(store, "ord_pub_resolve_obs_delta", None);
     let resolved_family = resolve_observations(
         store,
         &mut delta,
@@ -792,14 +805,14 @@ fn resolve_indexed_templates_with_births(
         &mut replaced_records,
     );
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_delta", &resolved_family);
-    }
+    trace(
+        store,
+        "ord_pub_resolve_obs_delta",
+        Some(resolved_family.is_ok()),
+    );
     resolved_family?;
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_replace");
-    }
+    trace(store, "ord_pub_replace", None);
     for root in [&mut snapshot, &mut delta] {
         let frontier =
             PublicationPath::new(store, [sc::path::PathStepView::Field("index_frontier")])?;
@@ -817,9 +830,7 @@ fn resolve_indexed_templates_with_births(
         }
     }
     #[cfg(test)]
-    if let Some(tx) = trace_tx {
-        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_replace", &Ok::<(), ()>(()));
-    }
+    trace(store, "ord_pub_replace", Some(true));
     Ok(PendingRefTemplates { snapshot, delta })
 }
 

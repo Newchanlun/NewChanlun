@@ -1333,6 +1333,24 @@ impl<'a, 'conn> TxMaterialStore<'a, 'conn> {
     ) -> rusqlite::Result<newchan_rust::sqlite_checked::CheckedStatement<'_>> {
         newchan_rust::sqlite_checked::CheckedStatement::prepare(self.tx, query.sql)
     }
+
+    /// 复用同一事务缓存跨越阶段边界时，按原 `TxStore::new` / `TxMaterialStore::new` 边界复核格式登记。
+    pub(super) fn recheck_format(&self) -> Result<(), CodecError> {
+        ensure_format(self.tx)
+    }
+
+    #[cfg(test)]
+    pub(super) fn trace_s4_window(&self, boundary: &'static str, ok: Option<bool>) {
+        match ok {
+            None => crate::v3::diagnostic_s4_read_trace::begin(self.tx, boundary),
+            Some(is_ok) => crate::v3::diagnostic_s4_read_trace::audit_window(
+                self.tx,
+                boundary,
+                "end",
+                if is_ok { "ok" } else { "error" },
+            ),
+        }
+    }
 }
 
 #[cfg(feature = "s_incremental")]
@@ -2957,6 +2975,35 @@ mod tests {
         assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
         assert_eq!(sql_reads_on_thread() - sql5, 0);
         assert_eq!(s_content::frame_calls_on_thread() - f5, 1);
+        // 阶段边界复核格式登记正常通过时不失效已缓存原件；若格式被破坏则立即拒绝。
+        store.recheck_format().unwrap();
+        let sql6 = sql_reads_on_thread();
+        let f6 = s_content::frame_calls_on_thread();
+        assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+        assert_eq!(sql_reads_on_thread() - sql6, 0);
+        assert_eq!(s_content::frame_calls_on_thread() - f6, 1);
+        drop(store);
+        tx.execute(
+            "UPDATE s_content_meta SET content_format = 'bad-format'",
+            [],
+        )
+        .unwrap();
+        let bad = TxMaterialStore::new(&mut tx);
+        assert!(bad.is_err());
+        // 同事务内中途被触发器破坏格式时，已有 TxMaterialStore 的 recheck_format 必须立即报错。
+        tx.execute(
+            "UPDATE s_content_meta SET content_format = ?1",
+            params![s_content::CONTENT_FORMAT],
+        )
+        .unwrap();
+        tx.execute_batch(
+            "CREATE TRIGGER tamper_format AFTER INSERT ON s_content_nodes BEGIN UPDATE s_content_meta SET content_format = 'bad-format'; END;",
+        )
+        .unwrap();
+        let c = s_content::frame(s_content::tag::BYTES_CHUNK, b"gamma");
+        let mut store = TxMaterialStore::new(&mut tx).unwrap();
+        store.put(c, s_content::tag::BYTES_CHUNK, b"gamma").unwrap();
+        assert!(store.recheck_format().is_err());
     }
 
     #[cfg(feature = "s_incremental")]
