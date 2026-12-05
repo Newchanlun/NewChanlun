@@ -4009,8 +4009,8 @@ fn advance_core_with_config(
     }
     // #1420：同一 K1 游标簿跨 cut/恢复续扫，oracle 与共享证据路径消费同一检查点；上一 cut 的 K1 游标
     // 经已发布对象带入（续扫与恢复同一路径）。
-    // Begin 之后到 persist_batch 之间无任何写库或暂停点，只读一次已存对象快照供游标恢复、tb02b、tb02c 与
-    // catalog_axes 共享；commit 事务内（after_batch 暂停点之后）仍重新读取新鲜已存对象。
+    // after_begin 暂停点之后到 persist_batch_before_publish 之间无本连接写库或暂停点，只读一次已存对象
+    // 快照供游标恢复、tb02b、tb02c 与 catalog_axes 共享；commit 事务内（after_batch 暂停点之后）仍重新读取新鲜已存对象。
     let mut second_store = tb02c::second_store(&config.parse);
     let stored_before_publish = if is_ohlc {
         let stored = read_stored_objects(&conn)?;
