@@ -6350,6 +6350,53 @@ fn main() {
 #[cfg(test)]
 pub(crate) mod test_input_helpers {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    static NEXT_TEST_DIR: AtomicU64 = AtomicU64::new(0);
+
+    pub(crate) struct TestFiles(pub(crate) std::path::PathBuf);
+
+    impl TestFiles {
+        pub(crate) fn new() -> Self {
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let number = NEXT_TEST_DIR.fetch_add(1, Ordering::Relaxed);
+            let path =
+                std::env::temp_dir().join(format!("s1371-{}-{stamp}-{number}", std::process::id()));
+            std::fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+
+        pub(crate) fn db(&self) -> std::path::PathBuf {
+            self.0.join("结构 ?#%.sqlite")
+        }
+    }
+
+    impl Drop for TestFiles {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    pub(crate) fn fixture(path: &str) -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("s_session")
+            .join(path)
+    }
+
+    pub(crate) fn init_test_db(files: &TestFiles) {
+        cmd_init(
+            &files.db(),
+            "s-session-testonly-001",
+            &fixture("catalog/signed-catalog.json"),
+        )
+        .unwrap();
+    }
 
     /// 显式 (event_id, source_coord, open, high, low, close) 的 OHLC 输入；业务身份由 event_id
     /// 固定，历史插入不改旧身份，故不得按数组下标命名。
@@ -6370,57 +6417,12 @@ pub(crate) mod test_input_helpers {
     }
 }
 
-#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
-    pub(super) use super::test_input_helpers::located_ohlc_input;
+    pub(super) use super::test_input_helpers::{
+        fixture, init_test_db, located_ohlc_input, TestFiles,
+    };
     use super::*;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    static NEXT_TEST_DIR: AtomicU64 = AtomicU64::new(0);
-
-    pub(super) struct TestFiles(std::path::PathBuf);
-
-    impl TestFiles {
-        pub(super) fn new() -> Self {
-            let stamp = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let number = NEXT_TEST_DIR.fetch_add(1, Ordering::Relaxed);
-            let path =
-                std::env::temp_dir().join(format!("s1371-{}-{stamp}-{number}", std::process::id()));
-            std::fs::create_dir(&path).unwrap();
-            Self(path)
-        }
-
-        pub(super) fn db(&self) -> std::path::PathBuf {
-            self.0.join("结构 ?#%.sqlite")
-        }
-    }
-
-    impl Drop for TestFiles {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
-    pub(super) fn fixture(path: &str) -> std::path::PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .join("s_session")
-            .join(path)
-    }
-
-    pub(super) fn init_test_db(files: &TestFiles) {
-        cmd_init(
-            &files.db(),
-            "s-session-testonly-001",
-            &fixture("catalog/signed-catalog.json"),
-        )
-        .unwrap();
-    }
 
     fn set_test_begin(conn: &Connection) {
         meta_set(conn, "writer_epoch", DEFAULT_WRITER_EPOCH).unwrap();

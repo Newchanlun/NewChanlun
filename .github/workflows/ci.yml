@@ -667,10 +667,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # #1875：基准 s_session --bin 测试名列表单独以 -O0 轻量生成（~60s），错峰排在 s-observer 之后不占 t=8s 槽位，
-  #   仍比 rust-build-s-native-bin 早 ~80s 结束。
+  # #1875：基准 s_session --bin 测试名列表单独以 -O0 轻量生成（~74s），错峰排在 fixture-drift（~58s，
+  #   随 s-observer 结束起步）之后，把 t=68s 的 Wave-2 首槽留给更长的 s-sequence-1488（Owned/Plain 157–169s），
+  #   自身仍在 ~202s 内完成、早于 rust-build-s-native-bin（~227s）；rust=true 时 fixture-drift 必跑，失败亦照常执行。
   rust-build-s-session-base-list:
-    needs: [changes, s-observer]
+    needs: [changes, fixture-drift]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: rust-build-s-session-base-list
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
@@ -1575,11 +1576,12 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-  # #1488/#1875：Native --lib 锁（native-path + 23 条 lib A/B/C 具名锁）独立于上方 bin 作业并错峰排在 s-observer 之后，
+  # #1488/#1875：Native --lib 锁（native-path + 23 条 lib A/B/C 具名锁）独立于上方 bin 作业并错峰排在 fixture-drift 之后
+  #   （~91s，无下游作业，~219s 内结束），释放 t=68s Wave-2 首槽给 s-sequence-1488（Owned/Plain），
   #   统一以 -O0 编译本仓 lib（debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
   #   只读恢复同键 1488-native-deps-v1（主写入者仍唯一为 s-fields-native-1488）；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
   s-fields-native-1488-lib:
-    needs: [changes, s-observer]
+    needs: [changes, fixture-drift]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: "#1488 固定字段共享核 (Native lib)"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
