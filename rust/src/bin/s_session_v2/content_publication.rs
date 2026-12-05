@@ -127,10 +127,9 @@ pub(super) fn resolve_current_births_with_workspace_admitted(
     let Some(workspace) = workspace else {
         if allow_tx_material_cache && work.is_none() {
             verify_current_begin_admitted(tx, token, m.view(), None)?;
-            let computed = {
-                let mut store = content_store::TxMaterialStore::new(tx).map_err(err)?;
-                content_manifest::assemble_unpublished(&mut store, m, roots).map_err(err)?
-            };
+            let mut store = content_store::TxMaterialStore::new(tx).map_err(err)?;
+            let computed =
+                content_manifest::assemble_unpublished(&mut store, m, roots).map_err(err)?;
             if computed.batch_id != manifest.batch_id
                 || computed.value.digest != manifest.value.digest
                 || computed.value.kind != manifest.value.kind
@@ -139,32 +138,49 @@ pub(super) fn resolve_current_births_with_workspace_admitted(
                 return Err("IdentityConflict：manifest 与当前三个根/上下文不符".into());
             }
             let previous_frontier = parse_canonical_i64(
-                &meta_admitted(tx, "last_advance_frontier", None)?,
+                &meta_admitted_in_tx_material(&store, "last_advance_frontier")?,
                 "last_advance_frontier",
             )?;
-            let pending = {
-                #[cfg(all(test, feature = "s_incremental"))]
-                let mut store = content_store::TxStore::new_with_stage(tx, None).map_err(err)?;
-                #[cfg(not(all(test, feature = "s_incremental")))]
-                let mut store = content_store::TxStore::new(tx).map_err(err)?;
-                resolve_indexed_templates_pending(
-                    tx,
-                    &mut store,
-                    m,
-                    roots,
-                    &manifest.batch_id,
-                    previous_frontier,
-                )?
-            };
-            {
-                let mut store = content_store::TxMaterialStore::new(tx).map_err(err)?;
-                store
-                    .verify_many_ref_fresh(
-                        [(&pending.snapshot).into(), (&pending.delta).into()],
-                        sc::Mode::Public,
-                    )
+            let latest = generation_admitted_in_tx_material(&store)?.max(m.generation);
+            let objects = {
+                let stmt = store
+                    .prepare_readonly(content_store::SnapshotQuery::OBJECT_BIRTHS)
                     .map_err(err)?;
-            }
+                object_births_from_stmt(stmt, latest, &m.view(), &store, None)?
+            };
+            let observations = {
+                let stmt = store
+                    .prepare_readonly(content_store::SnapshotQuery::OBSERVATION_BIRTHS)
+                    .map_err(err)?;
+                observation_births_from_stmt(stmt, latest, &m.view(), &store, None)?
+            };
+            let pending_ref = resolve_indexed_templates_with_births(
+                #[cfg(test)]
+                None,
+                &mut store,
+                m.view(),
+                roots.view(),
+                &manifest.batch_id,
+                previous_frontier,
+                objects,
+                observations,
+                None,
+                None,
+            )?;
+            let pending = PendingTemplates {
+                snapshot: store
+                    .native_plain_ref(pending_ref.snapshot.view())
+                    .map_err(err)?,
+                delta: store
+                    .native_plain_ref(pending_ref.delta.view())
+                    .map_err(err)?,
+            };
+            store
+                .verify_many_ref_fresh(
+                    [(&pending.snapshot).into(), (&pending.delta).into()],
+                    sc::Mode::Public,
+                )
+                .map_err(err)?;
             return Ok(ResolvedTemplates {
                 snapshot: pending.snapshot,
                 delta: pending.delta,
@@ -628,7 +644,7 @@ fn resolve_indexed_templates_pending_core(
     roots: RootsView<'_>,
     batch_id: &str,
     previous_frontier: i64,
-    mut memo: Option<&mut NativePublicationMemo<'_>>,
+    memo: Option<&mut NativePublicationMemo<'_>>,
     mut projection: Option<&mut PublicationProjection<'_, '_>>,
 ) -> Result<PendingRefTemplates, String> {
     #[cfg(test)]
@@ -643,12 +659,42 @@ fn resolve_indexed_templates_pending_core(
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_births_observations", &observations);
     let observations = observations?;
+    resolve_indexed_templates_with_births(
+        #[cfg(test)]
+        Some(tx),
+        store,
+        metadata,
+        roots,
+        batch_id,
+        previous_frontier,
+        objects,
+        observations,
+        memo,
+        projection,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_indexed_templates_with_births(
+    #[cfg(test)] trace_tx: Option<&Transaction<'_>>,
+    store: &mut (impl CodecStore + ?Sized),
+    metadata: MetadataView<'_>,
+    roots: RootsView<'_>,
+    batch_id: &str,
+    previous_frontier: i64,
+    objects: NativeTree<NodeDigest, ObjectBirth>,
+    observations: NativeTree<NodeDigest, ObservationBirth>,
+    mut memo: Option<&mut NativePublicationMemo<'_>>,
+    mut projection: Option<&mut PublicationProjection<'_, '_>>,
+) -> Result<PendingRefTemplates, String> {
     let mut snapshot = ref_value(store, roots.publication_template)?;
     let mut delta = ref_value(store, roots.delta_template)?;
     check_resolution_header(store, &snapshot, &delta, metadata, previous_frontier)?;
     let mut replaced_records = std::collections::HashMap::<PublicationKey, NodeDigest>::new();
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_active");
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_active");
+    }
     let resolved_family = resolve_objects(
         store,
         &mut snapshot,
@@ -662,10 +708,14 @@ fn resolve_indexed_templates_pending_core(
         &mut replaced_records,
     );
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_active", &resolved_family);
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_active", &resolved_family);
+    }
     resolved_family?;
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_withdrawn");
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_withdrawn");
+    }
     let resolved_family = resolve_objects(
         store,
         &mut snapshot,
@@ -679,10 +729,14 @@ fn resolve_indexed_templates_pending_core(
         &mut replaced_records,
     );
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_withdrawn", &resolved_family);
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_withdrawn", &resolved_family);
+    }
     resolved_family?;
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_born");
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_born");
+    }
     let resolved_family = resolve_objects(
         store,
         &mut delta,
@@ -696,10 +750,14 @@ fn resolve_indexed_templates_pending_core(
         &mut replaced_records,
     );
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_born", &resolved_family);
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_born", &resolved_family);
+    }
     resolved_family?;
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_snapshot");
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_snapshot");
+    }
     let resolved_family = resolve_observations(
         store,
         &mut snapshot,
@@ -711,10 +769,18 @@ fn resolve_indexed_templates_pending_core(
         &mut replaced_records,
     );
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_snapshot", &resolved_family);
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::end(
+            tx,
+            "ord_pub_resolve_obs_snapshot",
+            &resolved_family,
+        );
+    }
     resolved_family?;
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_delta");
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_delta");
+    }
     let resolved_family = resolve_observations(
         store,
         &mut delta,
@@ -726,10 +792,14 @@ fn resolve_indexed_templates_pending_core(
         &mut replaced_records,
     );
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_delta", &resolved_family);
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_delta", &resolved_family);
+    }
     resolved_family?;
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_replace");
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_replace");
+    }
     for root in [&mut snapshot, &mut delta] {
         let frontier =
             PublicationPath::new(store, [sc::path::PathStepView::Field("index_frontier")])?;
@@ -747,7 +817,9 @@ fn resolve_indexed_templates_pending_core(
         }
     }
     #[cfg(test)]
-    crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_replace", &Ok::<(), ()>(()));
+    if let Some(tx) = trace_tx {
+        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_replace", &Ok::<(), ()>(()));
+    }
     Ok(PendingRefTemplates { snapshot, delta })
 }
 
@@ -809,13 +881,11 @@ fn match_field_view(
     Ok(())
 }
 // 固定 SELECT 和原列类型判据；checked 行先拒 NOMEM，业务文本随后才准入复制。
-fn query_one<T>(
-    tx: &Transaction<'_>,
-    sql: &CStr,
+fn query_one_stmt<T>(
+    mut statement: CheckedStatement<'_>,
     bind: impl FnOnce(&mut CheckedStatement<'_>) -> rusqlite::Result<()>,
     read: impl FnOnce(&mut CheckedRow<'_>) -> rusqlite::Result<T>,
 ) -> rusqlite::Result<T> {
-    let mut statement = CheckedStatement::prepare(tx, sql)?;
     bind(&mut statement)?;
     let value = {
         let mut row = statement
@@ -825,6 +895,14 @@ fn query_one<T>(
     };
     statement.finalize()?;
     Ok(value)
+}
+fn query_one<T>(
+    tx: &Transaction<'_>,
+    sql: &CStr,
+    bind: impl FnOnce(&mut CheckedStatement<'_>) -> rusqlite::Result<()>,
+    read: impl FnOnce(&mut CheckedRow<'_>) -> rusqlite::Result<T>,
+) -> rusqlite::Result<T> {
+    query_one_stmt(CheckedStatement::prepare(tx, sql)?, bind, read)
 }
 fn row_text_admitted(
     row: &mut CheckedRow<'_>,
@@ -879,6 +957,37 @@ fn generation_admitted(
     store: &(impl CodecRead + ?Sized),
 ) -> Result<i64, String> {
     let value = meta_optional_admitted(tx, "generation", store.codec_work())?
+        .ok_or_else(|| "StorageUnavailable：meta.generation 缺失".to_owned())?;
+    parse_canonical_i64(&value, "meta.generation").map_err(|e| format!("StorageUnavailable：{e}"))
+}
+#[cfg(feature = "s_incremental")]
+fn meta_optional_in_tx_material(
+    store: &content_store::TxMaterialStore<'_, '_>,
+    key: &str,
+) -> Result<Option<NativeValue<String>>, String> {
+    let statement = store
+        .prepare_readonly(content_store::SnapshotQuery::META_VALUE)
+        .map_err(|e| format!("读 meta.{key} 失败：{e}"))?;
+    query_one_stmt(
+        statement,
+        |statement| statement.bind_text(1, key),
+        |row| row_text_admitted(row, 0, &NativeAdmission(None)),
+    )
+    .optional()
+    .map_err(|e| format!("读 meta.{key} 失败：{e}"))
+}
+#[cfg(feature = "s_incremental")]
+fn meta_admitted_in_tx_material(
+    store: &content_store::TxMaterialStore<'_, '_>,
+    key: &str,
+) -> Result<NativeValue<String>, String> {
+    meta_optional_in_tx_material(store, key)?.ok_or_else(|| err(format!("缺 meta.{key}")))
+}
+#[cfg(feature = "s_incremental")]
+fn generation_admitted_in_tx_material(
+    store: &content_store::TxMaterialStore<'_, '_>,
+) -> Result<i64, String> {
+    let value = meta_optional_in_tx_material(store, "generation")?
         .ok_or_else(|| "StorageUnavailable：meta.generation 缺失".to_owned())?;
     parse_canonical_i64(&value, "meta.generation").map_err(|e| format!("StorageUnavailable：{e}"))
 }
@@ -1157,12 +1266,22 @@ fn object_births(
     tx: &Transaction<'_>,
     m: &MetadataView<'_>,
     store: &(impl CodecStore + ?Sized),
+    projection: Option<&mut PublicationProjection<'_, '_>>,
+) -> Result<NativeTree<NodeDigest, ObjectBirth>, String> {
+    let latest = generation_admitted(tx, store)?.max(m.generation);
+    let stmt = CheckedStatement::prepare(tx, content_store::SnapshotQuery::OBJECT_BIRTHS.sql())
+        .map_err(err)?;
+    object_births_from_stmt(stmt, latest, m, store, projection)
+}
+fn object_births_from_stmt(
+    mut stmt: CheckedStatement<'_>,
+    latest: i64,
+    m: &MetadataView<'_>,
+    store: &(impl CodecStore + ?Sized),
     mut projection: Option<&mut PublicationProjection<'_, '_>>,
 ) -> Result<NativeTree<NodeDigest, ObjectBirth>, String> {
     let mut out = NativeTree::default();
-    let latest = generation_admitted(tx, store)?.max(m.generation);
     {
-        let mut stmt = CheckedStatement::prepare(tx, c"SELECT object_id,object_revision,kind,batch_id,first_known_generation,first_known_cut,published_generation,withdrawn_generation,withdrawal_reason,superseded_by FROM s_content_objects").map_err(err)?;
         while let Some(mut r) = stmt.next().map_err(err)? {
             let id = row_text_admitted(&mut r, 0, store).map_err(err)?;
             let mut b = ObjectBirth {
@@ -1224,15 +1343,22 @@ fn observation_births(
     tx: &Transaction<'_>,
     m: &MetadataView<'_>,
     store: &(impl CodecStore + ?Sized),
+    projection: Option<&mut PublicationProjection<'_, '_>>,
+) -> Result<NativeTree<NodeDigest, ObservationBirth>, String> {
+    let latest = generation_admitted(tx, store)?.max(m.generation);
+    let stmt =
+        CheckedStatement::prepare(tx, content_store::SnapshotQuery::OBSERVATION_BIRTHS.sql())
+            .map_err(err)?;
+    observation_births_from_stmt(stmt, latest, m, store, projection)
+}
+fn observation_births_from_stmt(
+    mut stmt: CheckedStatement<'_>,
+    latest: i64,
+    m: &MetadataView<'_>,
+    store: &(impl CodecStore + ?Sized),
     mut projection: Option<&mut PublicationProjection<'_, '_>>,
 ) -> Result<NativeTree<NodeDigest, ObservationBirth>, String> {
     let mut out = NativeTree::default();
-    let latest = generation_admitted(tx, store)?.max(m.generation);
-    let mut stmt = CheckedStatement::prepare(
-        tx,
-        c"SELECT observation_id,kind,batch_id,published_generation FROM s_content_observations",
-    )
-    .map_err(err)?;
     while let Some(mut r) = stmt.next().map_err(err)? {
         let id = row_text_admitted(&mut r, 0, store).map_err(err)?;
         let b = ObservationBirth {

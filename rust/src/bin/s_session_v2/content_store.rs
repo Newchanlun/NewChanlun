@@ -1325,6 +1325,14 @@ impl<'a, 'conn> TxMaterialStore<'a, 'conn> {
         self.frames.insert(*digest, (tag, body));
         self.bytes += bytes;
     }
+
+    /// 只执行白名单里的固定只读 SQL；不暴露 `&Transaction`，仍经 `CheckedStatement::prepare` 核 `sqlite3_stmt_readonly`。
+    pub(super) fn prepare_readonly(
+        &self,
+        query: SnapshotQuery,
+    ) -> rusqlite::Result<newchan_rust::sqlite_checked::CheckedStatement<'_>> {
+        newchan_rust::sqlite_checked::CheckedStatement::prepare(self.tx, query.sql)
+    }
 }
 
 #[cfg(feature = "s_incremental")]
@@ -1341,7 +1349,7 @@ impl NodeSource for TxMaterialStore<'_, '_> {
         &mut self,
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
-        if self.gate_ok() {
+        if !self.frames.is_empty() && self.gate_ok() {
             if let Some((tag, body)) = self.frames.get(digest) {
                 let frame = s_content::job::CheckedFrame::checked(digest, *tag, body.clone())?;
                 return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
@@ -1458,8 +1466,7 @@ pub(super) struct SnapshotQuery {
     sql: &'static std::ffi::CStr,
 }
 impl SnapshotQuery {
-    #[cfg(test)]
-    pub(super) fn sql(self) -> &'static std::ffi::CStr {
+    pub(super) const fn sql(self) -> &'static std::ffi::CStr {
         self.sql
     }
     pub(super) const META_VALUE: Self = Self {
@@ -1501,8 +1508,15 @@ impl SnapshotQuery {
     pub(super) const OBSERVATIONS: Self = Self {
         sql: c"SELECT observation_id,kind,window_start,batch_id,generated_root,birth_wire_root,published_generation FROM s_content_observations ORDER BY rowid",
     };
+    pub(super) const OBJECT_BIRTHS: Self = Self {
+        sql: c"SELECT object_id,object_revision,kind,batch_id,first_known_generation,first_known_cut,published_generation,withdrawn_generation,withdrawal_reason,superseded_by FROM s_content_objects",
+    };
+    pub(super) const OBSERVATION_BIRTHS: Self = Self {
+        sql:
+            c"SELECT observation_id,kind,batch_id,published_generation FROM s_content_observations",
+    };
     #[cfg(test)]
-    pub(super) const ALL: [Self; 13] = [
+    pub(super) const ALL: [Self; 15] = [
         Self::META_VALUE,
         Self::CATALOG_ALL,
         Self::CATALOG_ROW,
@@ -1516,6 +1530,8 @@ impl SnapshotQuery {
         Self::WITNESSES,
         Self::RELATIONS,
         Self::OBSERVATIONS,
+        Self::OBJECT_BIRTHS,
+        Self::OBSERVATION_BIRTHS,
     ];
 }
 
@@ -2884,6 +2900,11 @@ mod tests {
         let mut conn = database("s-session/3");
         let mut tx = conn.transaction().unwrap();
         init_schema(&tx).unwrap();
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+             INSERT OR REPLACE INTO meta(key, value) VALUES('protocol_revision', 's-session/3');",
+        )
+        .unwrap();
         let a = s_content::frame(s_content::tag::BYTES_CHUNK, b"alpha");
         let b = s_content::frame(s_content::tag::BYTES_CHUNK, b"beta");
         TxStore::new(&tx)
@@ -2924,6 +2945,18 @@ mod tests {
         assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
         assert_eq!(sql_reads_on_thread() - sql4, 0);
         assert_eq!(s_content::frame_calls_on_thread() - f4, 1);
+        // 白名单只读查询（SnapshotQuery）不失效已缓存原件，命中仍为 0 SQL + 1 F。
+        let mut stmt = store.prepare_readonly(SnapshotQuery::META_VALUE).unwrap();
+        stmt.bind_text(1, "protocol_revision").unwrap();
+        let mut row = stmt.next().unwrap().unwrap();
+        assert_eq!(row.text(0).unwrap(), "s-session/3");
+        drop(row);
+        stmt.finalize().unwrap();
+        let sql5 = sql_reads_on_thread();
+        let f5 = s_content::frame_calls_on_thread();
+        assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+        assert_eq!(sql_reads_on_thread() - sql5, 0);
+        assert_eq!(s_content::frame_calls_on_thread() - f5, 1);
     }
 
     #[cfg(feature = "s_incremental")]
