@@ -202,7 +202,10 @@ class NativePrebuiltBinTest(unittest.TestCase):
             unpacked = root / "unpacked/s_structure_session"
             fake_git = ("a" * 40, "b" * 40)
 
-            with mock.patch.object(MODULE, "git_identity", return_value=fake_git):
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
                 self.assertEqual(
                     MODULE.main(
                         [
@@ -235,7 +238,10 @@ class NativePrebuiltBinTest(unittest.TestCase):
                 )
 
             # 1. Git SHA mismatch rejected
-            with mock.patch.object(MODULE, "git_identity", return_value=("c" * 40, "b" * 40)):
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=("c" * 40, "b" * 40)),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
                 self.assertEqual(
                     MODULE.main(
                         [
@@ -256,7 +262,10 @@ class NativePrebuiltBinTest(unittest.TestCase):
             # 2. manifest_dir mismatch rejected
             other_rust = root / "other/rust"
             other_rust.mkdir(parents=True)
-            with mock.patch.object(MODULE, "git_identity", return_value=fake_git):
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
                 self.assertEqual(
                     MODULE.main(
                         [
@@ -274,10 +283,15 @@ class NativePrebuiltBinTest(unittest.TestCase):
                     1,
                 )
 
-            # 2b. runner_environment mismatch rejected
+            # 2b. runner_environment mismatch rejected regardless of host RUNNER_ENVIRONMENT
+            import contextlib
+            import io
+
+            err = io.StringIO()
             with (
                 mock.patch.object(MODULE, "git_identity", return_value=fake_git),
                 mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False),
+                contextlib.redirect_stderr(err),
             ):
                 self.assertEqual(
                     MODULE.main(
@@ -295,11 +309,15 @@ class NativePrebuiltBinTest(unittest.TestCase):
                     ),
                     1,
                 )
+            self.assertIn("runner_environment mismatch", err.getvalue())
 
             # 3. bin.feature tamper rejected
             orig_feature = (bin_art / "bin.feature").read_text(encoding="utf-8")
             (bin_art / "bin.feature").write_text(orig_feature + "n::tampered\n", encoding="utf-8")
-            with mock.patch.object(MODULE, "git_identity", return_value=fake_git):
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
                 self.assertEqual(
                     MODULE.main(
                         [
