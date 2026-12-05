@@ -1459,6 +1459,17 @@ fn resolve_objects(
     };
     let mut any_replaced = false;
     for i in 0..n {
+        let path = if !batch_replace_mode {
+            Some(PublicationPath::new(
+                store,
+                [
+                    sc::path::PathStepView::Field(name),
+                    sc::path::PathStepView::Index(i),
+                ],
+            )?)
+        } else {
+            None
+        };
         let record = if let Some(cursor) = &mut cursor {
             store.next_array_member(cursor).map_err(err)?
         } else if let Some(items) = &items {
@@ -1576,13 +1587,7 @@ fn resolve_objects(
                 updated_elems.push(VV::Edge(record.digest().map_err(err)?));
             }
         } else {
-            let path = PublicationPath::new(
-                store,
-                [
-                    sc::path::PathStepView::Field(name),
-                    sc::path::PathStepView::Index(i),
-                ],
-            )?;
+            let path = path.as_ref().expect("non-batch path constructed");
             resolve_record_batch(
                 store,
                 root,
@@ -1636,13 +1641,13 @@ fn resolve_observations(
         return Err(err("观察与独立索引成员数不符"));
     }
     let mut seen = NativeSet::default();
+    let batch_replace_mode = projection.is_some() && store.ordinary_unmetered_fast_qualified();
     let mut cursor = store.array_cursor(array.view()).map_err(err)?;
-    let items = if cursor.is_none() && store.audit_full_array_scan() {
+    let items = if batch_replace_mode && cursor.is_none() && store.audit_full_array_scan() {
         Some(store.lookup_array_ref(array.view()).map_err(err)?)
     } else {
         None
     };
-    let batch_replace_mode = projection.is_some() && store.ordinary_unmetered_fast_qualified();
     let batch_step = batch_replace_mode.then(|| [PathStep::Field("batch_id".into())]);
     let mut updated_elems = if batch_replace_mode {
         Vec::<VV<'_>>::with_capacity(n as usize)

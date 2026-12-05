@@ -2581,7 +2581,7 @@ pub(super) fn load(
                     .get("raw_bars")
                     .ok_or_else(|| err("原件缺raw_bars"))?;
                 if raw_bars.kind() != Kind::Array {
-                    return Err(err("期望数组"));
+                    return Err(err("预期数组"));
                 }
                 let bar_items = s.lookup_array_ref(raw_bars).map_err(err)?;
                 rt.verify_witness_id_from_bars(s, &bar_items, &id, &object_id, slot, merged_index)?;

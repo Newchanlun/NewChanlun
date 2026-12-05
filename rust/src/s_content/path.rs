@@ -2224,6 +2224,62 @@ mod fixed_fields_tests {
             &replacement,
         )
         .is_err());
+        let missing_built = super::super::Built {
+            digest: [0xee; 32],
+            kind: Kind::Null,
+            extent: None,
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "beta",
+            &missing_built,
+        )
+        .is_err());
+        let leaf_digest = super::super::frame(tag::SEQ_LEAF, &replacement.digest);
+        super::super::NodeSink::put(
+            &mut guarded.nodes,
+            leaf_digest,
+            tag::SEQ_LEAF,
+            &replacement.digest,
+        )
+        .unwrap();
+        let spoofed_leaf = super::super::Built {
+            digest: leaf_digest,
+            kind: Kind::String,
+            extent: replacement.extent,
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "beta",
+            &spoofed_leaf,
+        )
+        .is_err());
+        let wrong_kind = super::super::Built {
+            digest: replacement.digest,
+            kind: Kind::Null,
+            extent: None,
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "beta",
+            &wrong_kind,
+        )
+        .is_err());
+        let wrong_extent = super::super::Built {
+            digest: replacement.digest,
+            kind: Kind::String,
+            extent: Some(99),
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "beta",
+            &wrong_extent,
+        )
+        .is_err());
         assert_eq!(guarded.puts, 0, "no puts");
 
         let mut failing = CountingStore {
@@ -2357,6 +2413,13 @@ pub fn replace_object_field_edge_native(
                 "top-level target must be an object".to_string(),
             ));
         };
+        let (actual_kind, actual_extent) = reference_header(&mut ctx, &new_value.digest)?;
+        if actual_kind != new_value.kind || actual_extent != new_value.extent {
+            return Err(CodecError::new(
+                code::VALUE_KIND,
+                "replacement built header mismatch".to_string(),
+            ));
+        }
         let mut field_body = [0u8; 64];
         field_body[..32].copy_from_slice(key);
         field_body[32..].copy_from_slice(&new_value.digest);
