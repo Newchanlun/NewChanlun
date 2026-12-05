@@ -16,3 +16,21 @@
 'PreTower.Existence.pos_checks_sameLevel' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PreTower.Existence.ends1_witnesses_proved' depends on axioms: [propext, Quot.sound]
 'PreTower.Existence.ruleSide_bS_candidates_eval' depends on axioms: [propext, Quot.sound]
+'PreTower.Existence.ruleSide_absorbLead_depth1_missing_old' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.carry_param_satisfies_all_five' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.sameLevel_carry_param_satisfies_all_five' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.closed_unique_from_fixed_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.closed_unique_from_fixed_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.closed_unique_from_fixed_sameLevel_carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.closed_unique_from_fixed_sameLevel_nocap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.localCanonical_fails_specs_sameLevel_succ_carry' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PreTower.Existence.localCanonical_fails_specs_sameLevel_succ_nocap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PreTower.Existence.old_local_exists_carry_seeded_searchLead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.missing_carry_seeded_noLead' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.Existence.badNoLawsRule_not_interfaceLaws' depends on axioms: [propext, Quot.sound]
+'PreTower.Existence.spec_implTopZero_outer_iff_inner' depends on axioms: [propext, Quot.sound]
+'PreTower.Existence.badNoLawsRule_inner_vacuous_vs_outer_rejects' depends on axioms: [propext, Quot.sound]

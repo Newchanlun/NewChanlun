@@ -1,0 +1,11 @@
+TOTAL_LOCK_ENTRIES=3424
+MATCHED_EXACT=3422
+CHANGED_COUNT=2
+REMOVED_COUNT=0
+ADDED_COUNT=0
+  CHANGED Chan.Defs.Level.IsLocalCanonical (mod=Chan.Defs.Level.Canonical)
+    old=3be646b61d05c043a36699d0a1e181c1b80069b06a94f430421f367e7f1bd186
+    new=12dc193918fd10b894ba8fa57a27b99e0fbff37a671e8eb5fffd591f17695333
+  CHANGED Chan.Defs.Limits.CanonicalUniqueSpec (mod=Chan.Defs.Limits.Liveness)
+    old=7fc9852ade655f6b376e0143cee26ccf308824581756b4fdff0f7180f02971c0
+    new=51b6cceb854d92f685e3506fa09f9d71eec09f00e107894f5519dfd1d426bd94

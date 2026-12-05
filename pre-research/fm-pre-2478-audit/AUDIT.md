@@ -213,4 +213,4 @@
 镜像分支：`wip/fm-pre-research-mirror`，目录：`pre-research/fm-pre-2478-audit/`。
 镜像提交 SHA 可通过 `git log -1 --format=%H --fixed-strings --grep='mirror(pre-research): 2478-audit'` 在镜像分支查得；本次同步回执与提交 SHA 见本地 `logs/MIRROR.log` 与下方回填行。
 
-本次镜像提交 SHA：待同步回填。
+本次镜像提交 SHA：`7a1558583656afc80197af014c1f90685ff6a945`（分支 `wip/fm-pre-research-mirror`，回执见 `logs/MIRROR.log`）。

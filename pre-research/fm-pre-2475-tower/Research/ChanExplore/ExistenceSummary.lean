@@ -470,7 +470,266 @@ theorem ruleSide_bS_candidates_eval :
     IsTopZeroCanonical tBS04 = true := by
   decide +kernel
 
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 2000000 in
+/-- 候选 E-B（吸收前导段）在目标深度 `d = 1`（委托默认九段）时对 `bC` 仍无旧规范塔；
+说明规则侧前导吸收只对深度 0 恢复旧规范存在性，不能替代规范侧顶层条款修改。 -/
+theorem ruleSide_absorbLead_depth1_missing_old (dir : CoarseDirPolicy) :
+    ¬ Nonempty (LocalCanonicalDecomp (sameLevelAbsorbLeadRule 1 D) dir bC) := by
+  have heq0 : (sameLevelAbsorbLeadRule 1 D).ends 0 bC.items [] 0 = D.ends 0 bC.items [] 0 := by
+    simp [BlockRule.ends, sameLevelAbsorbLeadRule]
+  have heq1 : (sameLevelAbsorbLeadRule 1 D).ends 0 bC.items [] 1 = D.ends 0 bC.items [] 1 := by
+    simp [BlockRule.ends, sameLevelAbsorbLeadRule]
+  have h0 : D.ends 0 bC.items [] 0 = [] := by decide +kernel
+  have h1 : D.ends 0 bC.items [] 1 ≠ [] := by decide +kernel
+  exact badTop_empty (i := 1) ⟨heq0.trans h0, by decide +kernel, by rw [heq1]; exact h1⟩ dir
+
 end RuleSideCandidates
+
+/-! ## 第四部分：全参数与接口律闭环、下界内外置对照及九段旧规范参数分水岭 -/
+
+section Extensions
+
+/-- 任意 `CarryNineParams` 均满足 A 项全部五种下界规格。 -/
+theorem carry_param_satisfies_all_five (p : CarryNineParams) (extract : History P → AltSeq P) :
+    CanonicalUniqueSpec_FixedTopZero (carryNineRule p) dir extract ∧
+    CanonicalUniqueSpec_IffTopZero (carryNineRule p) dir extract
+      (fun _ t => IsTopZeroCanonical t = true) ∧
+    CanonicalUniqueSpec_ImplTopZero (carryNineRule p) dir extract
+      (fun _ t => IsTopZeroCanonical t = true) ∧
+    CanonicalUniqueSpec_LayerExhaust (carryNineRule p) dir extract
+      (fun _ t => IsTopZeroCanonical t = true) ∧
+    CanonicalUniqueSpec_TopProgress (carryNineRule p) dir extract
+      (fun _ t => IsTopZeroCanonical t = true) :=
+  ⟨topZero_satisfies_fixed extract (carry_det_param p) (carry_minThree_param p),
+   topZero_satisfies_iffTopZero extract (carry_det_param p) (carry_minThree_param p),
+   topZero_satisfies_implTopZero extract (carry_det_param p) (carry_minThree_param p),
+   topZero_satisfies_layerExhaust extract (carry_det_param p) (carry_minThree_param p),
+   topZero_satisfies_topProgress extract (carry_det_param p) (carry_minThree_param p)⟩
+
+theorem sameLevel_carry_param_satisfies_all_five (d : Nat) (p : CarryNineParams)
+    (extract : History P → AltSeq P) :
+    CanonicalUniqueSpec_FixedTopZero (sameLevelRule d (carryNineRule p)) dir extract ∧
+    CanonicalUniqueSpec_IffTopZero (sameLevelRule d (carryNineRule p)) dir extract
+      (fun _ t => IsTopZeroCanonical t = true) ∧
+    CanonicalUniqueSpec_ImplTopZero (sameLevelRule d (carryNineRule p)) dir extract
+      (fun _ t => IsTopZeroCanonical t = true) ∧
+    CanonicalUniqueSpec_LayerExhaust (sameLevelRule d (carryNineRule p)) dir extract
+      (fun _ t => IsTopZeroCanonical t = true) ∧
+    CanonicalUniqueSpec_TopProgress (sameLevelRule d (carryNineRule p)) dir extract
+      (fun _ t => IsTopZeroCanonical t = true) :=
+  ⟨topZero_satisfies_fixed extract (sameLevel_det d _ (carry_det_param p))
+     (sameLevel_minThree d _ (carry_minThree_param p)),
+   topZero_satisfies_iffTopZero extract (sameLevel_det d _ (carry_det_param p))
+     (sameLevel_minThree d _ (carry_minThree_param p)),
+   topZero_satisfies_implTopZero extract (sameLevel_det d _ (carry_det_param p))
+     (sameLevel_minThree d _ (carry_minThree_param p)),
+   topZero_satisfies_layerExhaust extract (sameLevel_det d _ (carry_det_param p))
+     (sameLevel_minThree d _ (carry_minThree_param p)),
+   topZero_satisfies_topProgress extract (sameLevel_det d _ (carry_det_param p))
+     (sameLevel_minThree d _ (carry_minThree_param p))⟩
+
+/-- D 项 `InterfaceLaws` 与 A 项写法四B 闭环：三条现行规则经规格直接无前件取出唯一规范塔。 -/
+theorem closed_unique_from_fixed_carry (p : CarryNineParams) (extract : History P → AltSeq P)
+    (h : History P) :
+    ∃ a : TopZeroDecomp (carryNineRule p) dir (extract h),
+      ∀ b : TopZeroDecomp (carryNineRule p) dir (extract h), a = b := by
+  obtain ⟨a, huniq⟩ := (carry_param_satisfies_all_five (dir := dir) p extract).1
+    (carryNine_interfaceLaws p) h
+  exact ⟨a, fun b => topZeroDecomp_eq_of_sameCuts (huniq b)⟩
+
+theorem closed_unique_from_fixed_nocap {A : Type} [LinearOrder A]
+    (extract : History A → AltSeq A) (h : History A) :
+    ∃ a : TopZeroDecomp noCapRule dir (extract h),
+      ∀ b : TopZeroDecomp noCapRule dir (extract h), a = b := by
+  obtain ⟨a, huniq⟩ := (nocap_satisfies_all_five (dir := dir) extract).1
+    nocap_interfaceLaws h
+  exact ⟨a, fun b => topZeroDecomp_eq_of_sameCuts (huniq b)⟩
+
+theorem closed_unique_from_fixed_sameLevel_carry (d : Nat) (p : CarryNineParams)
+    (extract : History P → AltSeq P) (h : History P) :
+    ∃ a : TopZeroDecomp (sameLevelRule d (carryNineRule p)) dir (extract h),
+      ∀ b : TopZeroDecomp (sameLevelRule d (carryNineRule p)) dir (extract h), a = b := by
+  obtain ⟨a, huniq⟩ := (sameLevel_carry_param_satisfies_all_five (dir := dir) d p extract).1
+    (sameLevel_carry_interfaceLaws d p) h
+  exact ⟨a, fun b => topZeroDecomp_eq_of_sameCuts (huniq b)⟩
+
+theorem closed_unique_from_fixed_sameLevel_nocap {A : Type} [LinearOrder A]
+    (d : Nat) (extract : History A → AltSeq A) (h : History A) :
+    ∃ a : TopZeroDecomp (sameLevelRule d noCapRule) dir (extract h),
+      ∀ b : TopZeroDecomp (sameLevelRule d noCapRule) dir (extract h), a = b := by
+  obtain ⟨a, huniq⟩ := (sameLevel_nocap_satisfies_all_five (dir := dir) extract d).1
+    (sameLevel_nocap_interfaceLaws d) h
+  exact ⟨a, fun b => topZeroDecomp_eq_of_sameCuts (huniq b)⟩
+
+/-- 任意目标深度 `d + 1 ≥ 1` 的同级别规则上，现行 `IsLocalCanonical` 也不满足现行及一至四A 规格。 -/
+theorem localCanonical_fails_specs_sameLevel_succ_carry (d : Nat) (dir : CoarseDirPolicy) :
+    ¬ CanonicalUniqueSpec (sameLevelRule (d + 1) D) dir (fun _ => bC) (fun _ t => IsLocalCanonical t = true) ∧
+    ¬ CanonicalUniqueSpec_TopProgress (sameLevelRule (d + 1) D) dir (fun _ => bC) (fun _ t => IsLocalCanonical t = true) ∧
+    ¬ CanonicalUniqueSpec_LayerExhaust (sameLevelRule (d + 1) D) dir (fun _ => bC) (fun _ t => IsLocalCanonical t = true) ∧
+    ¬ CanonicalUniqueSpec_ImplTopZero (sameLevelRule (d + 1) D) dir (fun _ => bC) (fun _ t => IsLocalCanonical t = true) ∧
+    ¬ CanonicalUniqueSpec_IffTopZero (sameLevelRule (d + 1) D) dir (fun _ => bC) (fun _ t => IsLocalCanonical t = true) := by
+  have hcur : ¬ CanonicalUniqueSpec (sameLevelRule (d + 1) D) dir (fun _ => bC)
+      (fun _ t => IsLocalCanonical t = true) := by
+    intro hspec
+    obtain ⟨a, _⟩ := hspec (sameLevel_carry_interfaceLaws (d + 1) CarryNineParams.default) []
+    exact (sameLevel_succ_empty_carry d dir).1 ⟨a⟩
+  refine ⟨hcur,
+    fun h => hcur (spec_current_of_topProgress h),
+    fun h => hcur (spec_current_of_topProgress (spec_topProgress_of_layerExhaust h)),
+    fun h => hcur (spec_current_of_topProgress (spec_topProgress_of_layerExhaust (spec_layerExhaust_of_implTopZero h))),
+    fun h => hcur (spec_current_of_topProgress (spec_topProgress_of_layerExhaust (spec_layerExhaust_of_implTopZero
+      ((spec_implTopZero_iff_iffTopZero _ _ _ _).mpr h))))⟩
+
+theorem localCanonical_fails_specs_sameLevel_succ_nocap (d : Nat) (dir : CoarseDirPolicy) :
+    ¬ CanonicalUniqueSpec (sameLevelRule (d + 1) noCapRule) dir (fun _ => bN) (fun _ t => IsLocalCanonical t = true) ∧
+    ¬ CanonicalUniqueSpec_TopProgress (sameLevelRule (d + 1) noCapRule) dir (fun _ => bN) (fun _ t => IsLocalCanonical t = true) ∧
+    ¬ CanonicalUniqueSpec_LayerExhaust (sameLevelRule (d + 1) noCapRule) dir (fun _ => bN) (fun _ t => IsLocalCanonical t = true) ∧
+    ¬ CanonicalUniqueSpec_ImplTopZero (sameLevelRule (d + 1) noCapRule) dir (fun _ => bN) (fun _ t => IsLocalCanonical t = true) ∧
+    ¬ CanonicalUniqueSpec_IffTopZero (sameLevelRule (d + 1) noCapRule) dir (fun _ => bN) (fun _ t => IsLocalCanonical t = true) := by
+  have hcur : ¬ CanonicalUniqueSpec (sameLevelRule (d + 1) noCapRule) dir (fun _ => bN)
+      (fun _ t => IsLocalCanonical t = true) := by
+    intro hspec
+    obtain ⟨a, _⟩ := hspec (sameLevel_nocap_interfaceLaws (d + 1)) []
+    exact (sameLevel_succ_empty_nocap d dir).1 ⟨a⟩
+  refine ⟨hcur,
+    fun h => hcur (spec_current_of_topProgress h),
+    fun h => hcur (spec_current_of_topProgress (spec_topProgress_of_layerExhaust h)),
+    fun h => hcur (spec_current_of_topProgress (spec_topProgress_of_layerExhaust (spec_layerExhaust_of_implTopZero h))),
+    fun h => hcur (spec_current_of_topProgress (spec_topProgress_of_layerExhaust (spec_layerExhaust_of_implTopZero
+      ((spec_implTopZero_iff_iffTopZero _ _ _ _).mpr h))))⟩
+
+/-- 九段规则旧规范参数分水岭（正例分支）：当 `p.timing = .seeded` 且 `p.searchLead = true` 时，
+`carryNineRule p` 满足全起点顶层封闭性，因而在现行 `IsLocalCanonical` 下对所有输入全称存在唯一规范塔。 -/
+theorem old_local_exists_carry_seeded_searchLead (p : CarryNineParams)
+    (htim : p.timing = .seeded) (hlead : p.searchLead = true) :
+    ∃ a : LocalCanonicalDecomp (carryNineRule p) dir base,
+      ∀ b : LocalCanonicalDecomp (carryNineRule p) dir base, a.val.sameCuts b.val := by
+  refine g3 (carryNineRule p) dir (carry_det_param p) ?_ (carry_minThree_param p (A := P))
+  intro k xs h0 i
+  have hno_seed0 : firstSeedFrom xs (carryStart p 0) = none := by
+    cases hs : firstSeedFrom xs (carryStart p 0) with
+    | none => rfl
+    | some seed =>
+      exfalso
+      have hinfo := firstSeedFrom_info hs
+      obtain ⟨z, hz⟩ := Option.isSome_iff_exists.mp hinfo.2.1
+      have hle : seed + 3 ≤ xs.length := (window?_le_len hz).2
+      have hstart : 0 ≤ carryStart p 0 := Nat.zero_le _
+      have hcs : carrySeed? p xs (carryStart p 0) = some seed := by
+        simp [carrySeed?, hlead, hs]
+      have hcls_some : (carryClass p xs [] 0 (seed + 3)).isSome = true := by
+        unfold carryClass
+        simp only [hcs, Option.bind_eq_bind, Option.bind_some,
+          show ¬ (seed + 3 > xs.length) by omega,
+          show ¬ (seed + 3 < seed + 3) by omega,
+          decide_false, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
+          show ¬ (seed + 9 ≤ seed + 3) by omega, Bool.false_and]
+        split
+        · rfl
+        · simp [htim]
+      obtain ⟨cls, hcls⟩ := Option.isSome_iff_exists.mp hcls_some
+      have hsc_some : ∃ sc, carryScore p xs [] 0 (seed + 3) = some sc := by
+        unfold carryScore
+        rw [hcls]
+        have hcls01 : cls = 0 ∨ cls = 1 := by
+          unfold carryClass at hcls
+          simp only [hcs, Option.bind_eq_bind, Option.bind_some,
+            show ¬ (seed + 3 > xs.length) by omega,
+            show ¬ (seed + 3 < seed + 3) by omega,
+            decide_false, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
+            show ¬ (seed + 9 ≤ seed + 3) by omega, Bool.false_and] at hcls
+          split at hcls
+          · simp at hcls; exact Or.inr hcls.symm
+          · simp [htim] at hcls; exact Or.inl hcls.symm
+        rcases hcls01 with rfl | rfl
+        · exact ⟨0, rfl⟩
+        · exact ⟨_, rfl⟩
+      obtain ⟨sc, hsc⟩ := hsc_some
+      have hmem : (seed + 3, sc) ∈ (carryNineRule p).ends k xs [] 0 :=
+        ranked_mem (carryNineRule p) (by omega) hle hsc
+      rw [h0] at hmem
+      simp at hmem
+  have hno_seedi : firstSeedFrom xs (carryStart p i) = none := by
+    cases hsi : firstSeedFrom xs (carryStart p i) with
+    | none => rfl
+    | some seed =>
+      exfalso
+      have hinfo := firstSeedFrom_info hsi
+      obtain ⟨z, hz⟩ := Option.isSome_iff_exists.mp hinfo.2.1
+      have hle : seed + 3 ≤ xs.length := (window?_le_len hz).2
+      have hst_le : carryStart p 0 ≤ carryStart p i := by
+        unfold carryStart; split <;> omega
+      have hmem_range : seed ∈ (List.range (xs.length - carryStart p 0)).map (carryStart p 0 + ·) :=
+        List.mem_map.mpr ⟨seed - carryStart p 0, List.mem_range.mpr (by omega), by omega⟩
+      have hnone := List.find?_eq_none.mp hno_seed0 seed hmem_range
+      rw [hinfo.2.1] at hnone
+      contradiction
+  by_contra hne
+  obtain ⟨⟨j, sc⟩, hm⟩ := List.exists_mem_of_ne_nil _ hne
+  have hr := (mem_ends (carryNineRule p) k xs hm).2.2
+  change carryScore p xs [] i j = some sc at hr
+  simp [carryScore, carryClass, carrySeed?, hlead, hno_seedi] at hr
+
+/-- 九段规则旧规范参数分水岭（关闭前导搜索时）：`searchLead = false` 在 `bS` 上同样无旧规范塔。 -/
+theorem missing_carry_seeded_noLead (dir : CoarseDirPolicy) :
+    ¬ Nonempty (LocalCanonicalDecomp
+      (carryNineRule ⟨.seeded, .afterNine, .mayIncludeFirst, false⟩) dir bS) :=
+  badTop_empty (i := 1) (by unfold BadTop; decide +kernel) dir
+
+/-- 对比下界置于 `InterfaceLaws` 之外的变体（写法三外置版）：连不满足 `InterfaceLaws` 的规则也排除平凡谓词。 -/
+def CanonicalUniqueSpec_ImplTopZero_Outer (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
+    (extractBase : History P → AltSeq P)
+    (canonical : (h : History P) → LevelTower rule dir (extractBase h) → Prop) : Prop :=
+  (∀ h t, canonical h t → IsTopZeroCanonical t = true) ∧
+  (InterfaceLaws rule →
+    ∀ h, ∃ a : CanonicalDecomp rule dir (extractBase h) (canonical h),
+      ∀ b : CanonicalDecomp rule dir (extractBase h) (canonical h), a.val.sameCuts b.val)
+
+/-- 当规则满足 `InterfaceLaws` 时（三条现行规则全部成立），下界外置与内置完全逻辑等价。 -/
+theorem spec_implTopZero_outer_iff_inner {rule : BlockRule.{u}} {dir : CoarseDirPolicy}
+    {extractBase : History P → AltSeq P}
+    {canonical : (h : History P) → LevelTower rule dir (extractBase h) → Prop}
+    (hlaws : InterfaceLaws rule) :
+    CanonicalUniqueSpec_ImplTopZero_Outer rule dir extractBase canonical ↔
+      CanonicalUniqueSpec_ImplTopZero rule dir extractBase canonical := by
+  constructor
+  · intro ⟨h1, h2⟩ _
+    exact ⟨h1, h2 hlaws⟩
+  · intro h
+    obtain ⟨h1, h2⟩ := h hlaws
+    exact ⟨h1, fun _ => h2⟩
+
+/-- 故意违反 `InterfaceLaws`（1 段即合法，违背 `seeded`）的坏规则。 -/
+def badNoLawsRule : BlockRule.{0} where
+  rank _ xs _ i j := if i < j && j ≤ xs.length then some 0 else none
+  confirmed _ _ _ _ _ := false
+
+theorem badNoLawsRule_not_interfaceLaws : ¬ InterfaceLaws badNoLawsRule := by
+  intro hlaws
+  have hcheck := hlaws 0 bPos.items bPos.items ⟨id, fun _ _ => Iff.rfl⟩ [] 0 1
+  have hfalse : checkStageInterfaceLaws badNoLawsRule 0 bPos.items bPos.items
+      ⟨id, fun _ _ => Iff.rfl⟩ [] 0 1 = false := by decide +kernel
+  rw [hfalse] at hcheck
+  contradiction
+
+/-- 在不满足 `InterfaceLaws` 的规则上，下界内置版仍会因假前件空虚放行平凡谓词 `cuts = []`，
+而外置版无需 `InterfaceLaws` 即可拒绝平凡谓词。 -/
+theorem badNoLawsRule_inner_vacuous_vs_outer_rejects (dir : CoarseDirPolicy) :
+    CanonicalUniqueSpec_ImplTopZero badNoLawsRule dir extractPos (fun _ t => t.cuts = []) ∧
+    ¬ CanonicalUniqueSpec_ImplTopZero_Outer badNoLawsRule dir extractPos (fun _ t => t.cuts = []) := by
+  constructor
+  · intro hlaws
+    exact False.elim (badNoLawsRule_not_interfaceLaws hlaws)
+  · intro ⟨himpl, _⟩
+    have htz := himpl [] (emptyTower badNoLawsRule dir bPos) rfl
+    have hprog := topZeroExhaust_of_topZero _ htz
+    unfold TopZeroExhaust emptyTower LevelTower.stages? LevelTower.cuts at hprog
+    simp only [List.map_nil, realize, List.length_nil, Stage.bottom] at hprog
+    have hne : badNoLawsRule.ends 0 bPos.items [] 0 ≠ [] := by decide +kernel
+    exact hne hprog
+
+end Extensions
 
 #print axioms carry_minThree_param
 #print axioms carry_det_param
@@ -490,5 +749,19 @@ end RuleSideCandidates
 #print axioms pos_checks_sameLevel
 #print axioms ends1_witnesses_proved
 #print axioms ruleSide_bS_candidates_eval
+#print axioms ruleSide_absorbLead_depth1_missing_old
+#print axioms carry_param_satisfies_all_five
+#print axioms sameLevel_carry_param_satisfies_all_five
+#print axioms closed_unique_from_fixed_carry
+#print axioms closed_unique_from_fixed_nocap
+#print axioms closed_unique_from_fixed_sameLevel_carry
+#print axioms closed_unique_from_fixed_sameLevel_nocap
+#print axioms localCanonical_fails_specs_sameLevel_succ_carry
+#print axioms localCanonical_fails_specs_sameLevel_succ_nocap
+#print axioms old_local_exists_carry_seeded_searchLead
+#print axioms missing_carry_seeded_noLead
+#print axioms badNoLawsRule_not_interfaceLaws
+#print axioms spec_implTopZero_outer_iff_inner
+#print axioms badNoLawsRule_inner_vacuous_vs_outer_rejects
 
 end PreTower.Existence

@@ -105,15 +105,11 @@ abbrev candC13StopSameSide (xs : List (Seg P)) (seed : Nat) (req : Bool) :=
 abbrev candC123All (xs : List (Seg P)) (seed : Nat) (req : Bool) :=
   scanHitCand? .fromStop .requireThird true xs seed req
 
-/-- 辅助：`hasExpFrom false` 等价于 `hasExpansionAfter`。 -/
 theorem hasExpFrom_false_eq (xs : List (Seg P)) (z : Center P) (side : Dir) (k : Nat) :
-    hasExpFrom false xs z side (k + 1) = hasExpansionAfter xs z k := by
-  rfl
+    hasExpFrom false xs z side (k + 1) = hasExpansionAfter xs z k := rfl
 
-/-- 辅助：`hasExpFrom true` 等价于 `hasSameSideExpansionAfter`。 -/
 theorem hasExpFrom_true_eq (xs : List (Seg P)) (z : Center P) (side : Dir) (k : Nat) :
-    hasExpFrom true xs z side (k + 1) = hasSameSideExpansionAfter xs z side k := by
-  rfl
+    hasExpFrom true xs z side (k + 1) = hasSameSideExpansionAfter xs z side k := rfl
 
 /-- 基线参数化实例与生产 `scanHitB?` 逐点相等。 -/
 theorem candBaseline_eq_scanHitB (xs : List (Seg P)) (seed : Nat) (req : Bool) :
@@ -130,23 +126,81 @@ theorem candBaseline_eq_scanHitB (xs : List (Seg P)) (seed : Nat) (req : Bool) :
       · simp [hext]
       · simp only [decide_eq_false hext, Bool.false_eq_true, ↓reduceIte]
         congr 1
-        funext k
-        unfold scanStepCand scanStep expSearchStart hasExpFrom hasExpansionAfter
-        rfl
 
 /-- 基线参数化在线实例与 `onlineScanHitB?` 逐点相等。 -/
 theorem candBaseline_online_eq (xs : List (Seg P)) (seed : Nat) (req : Bool) :
     onlineScanHitCand? .afterK .current false xs seed req = onlineScanHitB? xs seed req := by
-  unfold onlineScanHitCand? onlineScanHitB? onlineScanHitWith?
-  congr 1
-  funext t
-  have h := candBaseline_eq_scanHitB (xs.take t) seed req
-  unfold candBaseline scanHitB? at h
-  rw [h]
+  rfl
 
-/-- 辅助引理：在 `Alternating xs ∧ Joined xs` 上，对任意 `z = window? xs seed (seed + extRun xs seed)`、
-    `next = xs[z.stop]` 不延伸 `z`，在任何 `k ≥ z.stop - 1` 处，
-    `gateB z k && crosses` 与 `thirdAt = false` 不能同时成立（与 `hasExpFrom` 无关）。 -/
+private theorem cand_window_props {xs : List (Seg P)} {i j : Nat} {z : Center P}
+    (hw : Center.window? xs i j = some z) :
+    z.start = i ∧ z.stop = j ∧ j ≤ xs.length ∧ xs.extract i j = z.cover := by
+  unfold Center.window? at hw
+  by_cases hgt : j > xs.length
+  · simp [hgt] at hw
+  · simp only [hgt, ↓reduceIte] at hw
+    cases hex : xs.extract i j with
+    | nil => simp [hex] at hw
+    | cons a l1 =>
+      cases l1 with
+      | nil => simp [hex] at hw
+      | cons b l2 =>
+        cases l2 with
+        | nil => simp [hex] at hw
+        | cons c tail =>
+          simp only [hex] at hw
+          split at hw
+          · split at hw
+            · simp at hw; subst hw
+              have hlen : (a :: b :: c :: tail).length = j - i := by
+                rw [← hex]; simp [List.extract_eq_take_drop]; omega
+              have hstop : i + (tail.length + 1 + 1 + 1) = j := by simp at hlen; omega
+              exact ⟨rfl, by unfold Center.stop Center.cover; simpa using hstop, by omega, rfl⟩
+            · cases hw
+          · cases hw
+
+private theorem cand_cover_overlaps {z : Center P} {s : Seg P} (hm : s ∈ z.cover) :
+    overlaps z.core s.range := by
+  simp only [Center.cover, List.mem_cons] at hm
+  rcases hm with heq | heq | heq | hm
+  · rw [heq]; unfold overlaps Center.core Center.seedBounds
+    rw [max_eq_left (le_trans (le_max_left _ _) (le_max_left _ _)),
+        min_eq_left (le_trans (min_le_left _ _) (min_le_left _ _))]; exact z.seed
+  · rw [heq]; unfold overlaps Center.core Center.seedBounds
+    rw [max_eq_left (le_trans (le_max_right _ _) (le_max_left _ _)),
+        min_eq_left (le_trans (min_le_left _ _) (min_le_right _ _))]; exact z.seed
+  · rw [heq]; unfold overlaps Center.core Center.seedBounds
+    rw [max_eq_left (le_max_right _ _), min_eq_left (min_le_right _ _)]; exact z.seed
+  · exact z.extension s hm
+
+private theorem scanStepCand_cases {sp : ExpStartPolicy} {allow sameSide : Bool}
+    {xs : List (Seg P)} {z : Center P} {k : Nat} {hit : ScanHit P}
+    (hs : scanStepCand sp allow sameSide xs z k = some hit) :
+    ∃ leave back, xs[k]? = some leave ∧ xs[k + 1]? = some back ∧
+      hit.z = z ∧ hit.k = k ∧ hit.side = back.dir.flip ∧
+      ((hit.branch = .viaThird ∧ z.thirdAt hit.side xs k = true) ∨
+       (hit.branch = .viaExpand ∧ z.thirdAt hit.side xs k = false ∧
+          allow = true ∧ gateB z k = true ∧
+          hasExpFrom sameSide xs z hit.side (expSearchStart sp z k hit.cutEnd) = true)) := by
+  unfold scanStepCand at hs
+  cases hk : xs[k]? with
+  | none => simp [hk] at hs
+  | some leave =>
+    cases hk1 : xs[k + 1]? with
+    | none => simp [hk, hk1] at hs
+    | some back =>
+      simp only [hk, hk1, bind, Option.bind] at hs
+      cases ht : z.thirdAt back.dir.flip xs k with
+      | true =>
+        simp only [ht, ↓reduceIte, Option.some.injEq] at hs
+        subst hs
+        exact ⟨leave, back, rfl, rfl, rfl, rfl, rfl, Or.inl ⟨rfl, ht⟩⟩
+      | false =>
+        simp only [ht, Bool.false_eq_true, ↓reduceIte] at hs
+        simp at hs
+        obtain ⟨⟨⟨⟨ha, hgate⟩, _⟩, hexp⟩, rfl⟩ := hs
+        exact ⟨leave, back, rfl, rfl, rfl, rfl, rfl, Or.inr ⟨rfl, ht, ha, hgate, hexp⟩⟩
+
 private theorem no_cand_expand_step_on_zigzag {xs : List (Seg P)} {seed k : Nat} {z : Center P}
     {next leave back : Seg P}
     (halt : Alternating xs) (hjoin : Joined xs)
@@ -161,73 +215,27 @@ private theorem no_cand_expand_step_on_zigzag {xs : List (Seg P)} {seed k : Nat}
     False := by
   have hkle : k ≤ z.stop := of_decide_eq_true (Bool.and_eq_true_iff.mp hgate).1
   have hge3 : z.start + 3 ≤ k := of_decide_eq_true (Bool.and_eq_true_iff.mp hgate).2
-  -- Extract window properties directly
-  have hwin : z.start = seed ∧ z.stop = seed + extRun xs seed ∧ z.stop ≤ xs.length ∧
-      xs.extract z.start z.stop = z.cover := by
-    unfold Center.window? at hw
-    by_cases hgt : seed + extRun xs seed > xs.length
-    · simp [hgt] at hw
-    · simp only [hgt, ↓reduceIte] at hw
-      cases hex : xs.extract seed (seed + extRun xs seed) with
-      | nil => simp [hex] at hw
-      | cons a l1 =>
-        cases l1 with
-        | nil => simp [hex] at hw
-        | cons b l2 =>
-          cases l2 with
-          | nil => simp [hex] at hw
-          | cons c tail =>
-            simp only [hex] at hw
-            split at hw
-            · split at hw
-              · simp at hw; subst hw
-                have hlen : (a :: b :: c :: tail).length = seed + extRun xs seed - seed := by
-                  rw [← hex]; simp [List.extract_eq_take_drop]; omega
-                simp [Center.stop, Center.cover] at hlen ⊢
-                refine ⟨by omega, by omega, by simpa [show seed + (tail.length + 1 + 1 + 1) = seed + extRun xs seed by omega] using hex⟩
-              · cases hw
-            · cases hw
-  obtain ⟨_, _, hlelen, hcov⟩ := hwin
+  obtain ⟨hstart, hstop, hlelen, hcov⟩ := cand_window_props hw
+  rw [← hstop, ← hstart] at hcov
   have hstop_ge : 3 ≤ z.stop := by unfold Center.stop Center.cover; simp; omega
   have hprev_lt : z.stop - 1 < xs.length := by omega
   have hprev : xs[z.stop - 1]? = some xs[z.stop - 1] := List.getElem?_eq_getElem hprev_lt
   set prev := xs[z.stop - 1]
   have hprev_mem : prev ∈ z.cover := by
     rw [← hcov]
-    have hget_ex : (xs.extract z.start z.stop)[z.stop - 1 - z.start]? = some prev := by
-      rw [List.extract_eq_take_drop, List.getElem?_take_of_lt (by unfold Center.stop Center.cover; simp; omega),
-        List.getElem?_drop]
-      have : z.start + (z.stop - 1 - z.start) = z.stop - 1 := by unfold Center.stop Center.cover; simp; omega
-      rw [this, hprev]
     have hlt_ex : z.stop - 1 - z.start < (xs.extract z.start z.stop).length := by
       simp [List.extract_eq_take_drop]; unfold Center.stop Center.cover at *; simp at *; omega
+    have hget_ex : (xs.extract z.start z.stop)[z.stop - 1 - z.start]? = some prev := by
+      rw [List.extract_eq_take_drop, List.getElem?_take_of_lt (by unfold Center.stop Center.cover; simp),
+        List.getElem?_drop]
+      have : z.start + (z.stop - 1 - z.start) = z.stop - 1 := by unfold Center.stop Center.cover; simp
+      rw [this, hprev]
     have hmem' := List.getElem_mem hlt_ex
     have heq' : (xs.extract z.start z.stop)[z.stop - 1 - z.start] = prev := by
       have := List.getElem?_eq_getElem hlt_ex
       rw [hget_ex] at this; exact (Option.some.inj this).symm
     rw [← heq']; exact hmem'
-  have hprev_ov : overlaps z.core prev.range := by
-    simp only [Center.cover, List.mem_cons] at hprev_mem
-    rcases hprev_mem with rfl | rfl | rfl | hm
-    · unfold overlaps Center.core Center.seedBounds
-      have h1 : z.a.range.lo ≤ max (max z.a.range.lo z.b.range.lo) z.c.range.lo :=
-        le_trans (le_max_left _ _) (le_max_left _ _)
-      have h2 : min (min z.a.range.hi z.b.range.hi) z.c.range.hi ≤ z.a.range.hi :=
-        le_trans (min_le_left _ _) (min_le_left _ _)
-      rw [max_eq_left h1, min_eq_left h2]; exact z.seed
-    · unfold overlaps Center.core Center.seedBounds
-      have h1 : z.b.range.lo ≤ max (max z.a.range.lo z.b.range.lo) z.c.range.lo :=
-        le_trans (le_max_right _ _) (le_max_left _ _)
-      have h2 : min (min z.a.range.hi z.b.range.hi) z.c.range.hi ≤ z.b.range.hi :=
-        le_trans (min_le_left _ _) (min_le_right _ _)
-      rw [max_eq_left h1, min_eq_left h2]; exact z.seed
-    · unfold overlaps Center.core Center.seedBounds
-      have h1 : z.c.range.lo ≤ max (max z.a.range.lo z.b.range.lo) z.c.range.lo :=
-        le_max_right _ _
-      have h2 : min (min z.a.range.hi z.b.range.hi) z.c.range.hi ≤ z.c.range.hi :=
-        min_le_right _ _
-      rw [max_eq_left h1, min_eq_left h2]; exact z.seed
-    · exact z.extension prev hm
+  have hprev_ov : overlaps z.core prev.range := cand_cover_overlaps hprev_mem
   have hidx_eq : z.stop - 1 + 1 = z.stop := by omega
   have hseam : prev.zigEnd = next.zigStart := hjoin hprev (by rwa [hidx_eq])
   have halt_seam : prev.dir ≠ next.dir := halt hprev (by rwa [hidx_eq])
@@ -263,8 +271,7 @@ private theorem no_cand_expand_step_on_zigzag {xs : List (Seg P)} {seed k : Nat}
     · rw [hk1] at hleave hback hnot3 hge3
       have hlp : leave = prev := Option.some.inj (hleave.symm.trans hprev)
       have hbn : back = next := Option.some.inj (hback.symm.trans (by rwa [hidx_eq]))
-      rw [hlp, hbn] at hcross
-      rw [hbn] at hnot3
+      rw [hlp, hbn] at hcross; rw [hbn] at hnot3
       have hflip : next.dir.flip = .up := by simp [hnext_dn, Dir.flip]
       rw [hflip] at hcross hnot3
       have hshape : z.thirdShapeAt .up xs (z.stop - 1) = true := by
@@ -303,8 +310,7 @@ private theorem no_cand_expand_step_on_zigzag {xs : List (Seg P)} {seed k : Nat}
     · rw [hk1] at hleave hback hnot3 hge3
       have hlp : leave = prev := Option.some.inj (hleave.symm.trans hprev)
       have hbn : back = next := Option.some.inj (hback.symm.trans (by rwa [hidx_eq]))
-      rw [hlp, hbn] at hcross
-      rw [hbn] at hnot3
+      rw [hlp, hbn] at hcross; rw [hbn] at hnot3
       have hflip : next.dir.flip = .down := by simp [hnext_up, Dir.flip]
       rw [hflip] at hcross hnot3
       have hshape : z.thirdShapeAt .down xs (z.stop - 1) = true := by
@@ -328,7 +334,6 @@ private theorem no_cand_expand_step_on_zigzag {xs : List (Seg P)} {seed k : Nat}
       have : next.range.hi < z.core.hi := lt_of_lt_of_le hdn z.core.ordered
       exact not_lt.mpr (le_of_lt this) hcross
 
-/-- 辅助：`sameSideExpands` 蕴含 `expandsWith`。 -/
 private theorem expandsWith_of_sameSideExpands {side : Dir} {z nxt : Center P}
     (h : sameSideExpands side z nxt = true) : expandsWith z nxt = true := by
   unfold sameSideExpands at h
@@ -342,7 +347,6 @@ theorem cand_eq_scanHitB_on_zigzag (sp : ExpStartPolicy) (cp : ClosurePolicy) (s
     {xs : List (Seg P)} {seed : Nat} {req : Bool}
     (halt : Alternating xs) (hjoin : Joined xs) :
     scanHitCand? sp cp sameSide xs seed req = scanHitB? xs seed req := by
-  -- 关键：在 Zigzag 上，对每个 k ≥ z.stop - 1，scanStepCand sp allow sameSide xs z k = scanStep gateB xs z req k！
   have hstep_eq : ∀ {z : Center P} {next : Seg P} (allow : Bool),
       Center.window? xs seed (seed + extRun xs seed) = some z →
       xs[z.stop]? = some next → ¬ z.extendsWith next →
@@ -359,9 +363,8 @@ theorem cand_eq_scanHitB_on_zigzag (sp : ExpStartPolicy) (cp : ClosurePolicy) (s
         simp only [bind, Option.bind]
         cases ht : z.thirdAt back.dir.flip xs k with
         | false =>
-          -- 两边都不可能走 .viaExpand！
-          simp only [ht, Bool.false_eq_true, ↓reduceIte]
-          have hfalse_cand : (allow && gateB z k &&
+          simp only [Bool.false_eq_true, ↓reduceIte]
+          have hne_cand : (allow && gateB z k &&
               (match back.dir.flip with
                 | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
                 | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
@@ -369,218 +372,150 @@ theorem cand_eq_scanHitB_on_zigzag (sp : ExpStartPolicy) (cp : ClosurePolicy) (s
                 (expSearchStart sp z k (if (match back.dir.flip with
                   | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
                   | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 then k else k + 1))) = false := by
-            cases hc : (allow && gateB z k &&
-              (match back.dir.flip with
-                | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
-                | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
-              hasExpFrom sameSide xs z back.dir.flip
-                (expSearchStart sp z k (if (match back.dir.flip with
-                  | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
-                  | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 then k else k + 1))) with
-            | false => rfl
-            | true =>
-              exfalso
-              simp only [Bool.and_eq_true] at hc
-              have hgate := hc.1.1.2
-              have hcr : match back.dir.flip with
-                | .up => z.core.hi < leave.range.hi
-                | .down => leave.range.lo < z.core.lo := by
-                cases hd : back.dir.flip <;> simp [hd] at hc
-                · exact hc.1.2
-                · exact hc.1.2
-              exact no_cand_expand_step_on_zigzag halt hjoin hw hnext hnoext hk_ge hgate hk hk1 ht hcr
-          have hfalse_base : ((!req) && gateB z k &&
+            by_contra hnt
+            have hc := Bool.eq_true_of_not_eq_false hnt
+            simp only [Bool.and_eq_true] at hc
+            have hcr : match back.dir.flip with
+              | .up => z.core.hi < leave.range.hi
+              | .down => leave.range.lo < z.core.lo := by
+              cases hd : back.dir.flip <;> simp [hd] at hc
+              · exact hc.1.2
+              · exact hc.1.2
+            exact no_cand_expand_step_on_zigzag halt hjoin hw hnext hnoext hk_ge hc.1.1.2 hk hk1 ht hcr
+          have hne_base : ((!req) && gateB z k &&
               (match back.dir.flip with
                 | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
                 | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
               hasExpansionAfter xs z k) = false := by
-            cases hc : ((!req) && gateB z k &&
-              (match back.dir.flip with
-                | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
-                | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
-              hasExpansionAfter xs z k) with
-            | false => rfl
-            | true =>
-              exfalso
-              simp only [Bool.and_eq_true] at hc
-              have hgate := hc.1.1.2
-              have hcr : match back.dir.flip with
-                | .up => z.core.hi < leave.range.hi
-                | .down => leave.range.lo < z.core.lo := by
-                cases hd : back.dir.flip <;> simp [hd] at hc
-                · exact hc.1.2
-                · exact hc.1.2
-              exact no_cand_expand_step_on_zigzag halt hjoin hw hnext hnoext hk_ge hgate hk hk1 ht hcr
-          simp [hfalse_cand, hfalse_base]
+            by_contra hnt
+            have hc := Bool.eq_true_of_not_eq_false hnt
+            simp only [Bool.and_eq_true] at hc
+            have hcr : match back.dir.flip with
+              | .up => z.core.hi < leave.range.hi
+              | .down => leave.range.lo < z.core.lo := by
+              cases hd : back.dir.flip <;> simp [hd] at hc
+              · exact hc.1.2
+              · exact hc.1.2
+            exact no_cand_expand_step_on_zigzag halt hjoin hw hnext hnoext hk_ge hc.1.1.2 hk hk1 ht hcr
+          simp only [hne_cand, Bool.false_eq_true, ↓reduceIte]
+          cases hfl : back.dir.flip <;> simp only [hfl] at hne_base ⊢
+          · simp [hne_base]
+          · simp [hne_base]
         | true =>
-          -- 在 Zigzag 上，thirdAt = true 推出 k + 1 = z.stop，且 gap = false，故 expSearchStart = z.stop = k + 1，
-          -- 且 hasSameSideExpansionAfter = hasExpansionAfter！
-          simp only [ht, ↓reduceIte]
-          -- 先构造 scanHitB? 命中以复用 zigzag_hit_props！
-          have hhit_z : scanHitB? xs seed true = some ⟨z, k, back.dir.flip,
-              (if (match back.dir.flip with
+          simp only [↓reduceIte]
+          -- 构造 scanHitB? xs seed true 命中以复用 zigzag_hit_props
+          have hdep_k : pullbackDep? xs seed = some k := by
+            unfold pullbackDep?
+            rw [hw]; simp only [Option.bind_some]
+            cases hd : back.dir.flip with
+            | up => rw [hd] at ht; rw [departureIndex?_eq_some_of_thirdAt ht]; rfl
+            | down =>
+              rw [hd] at ht
+              have hup_none : z.departureIndex? .up xs = none := by
+                cases hu : z.departureIndex? .up xs with
+                | none => rfl
+                | some k' => exact False.elim (thirdAt_dir_exclusive (thirdAt_of_departureIndex?_eq_some hu) ht)
+              rw [hup_none, departureIndex?_eq_some_of_thirdAt ht]; rfl
+          have hsome := scanHitB?_isSome_of_pullbackDep (req := true) hdep_k
+          cases hres : scanHitB? xs seed true with
+          | none => rw [hres] at hsome; cases hsome
+          | some hit' =>
+            have ⟨hbr', hk'_stop, hsame_imp⟩ := zigzag_hit_props halt hjoin hres
+            have hdep' := viaThird_eq_pullbackDep hres hbr'
+            rw [hdep_k] at hdep'
+            have hk_eq : hit'.k = k := Option.some.inj hdep'.symm
+            -- 由 hres 与 hw 推出 hit'.z = z 且 hit'.side = back.dir.flip 且 hit'.hasExp = hasExpansionAfter xs z k
+            have hhit'_eq : hit'.z = z ∧ hit'.side = back.dir.flip ∧ hit'.hasExp = hasExpansionAfter xs z k := by
+              unfold scanHitB? scanHitWith? at hres
+              simp only [hw, bind, Option.bind, hnext, decide_eq_false hnoext, Bool.false_eq_true, ↓reduceIte] at hres
+              obtain ⟨_, k', _, _, hst', _⟩ := List.findSome?_eq_some_iff.mp hres
+              have hcand_st : scanStepCand .afterK false false xs z k' = some hit' := hst'
+              obtain ⟨l', b', hl', hb', hzz, hkk, hsd', hcs⟩ := scanStepCand_cases hcand_st
+              have hk'k : k' = k := hkk.symm.trans hk_eq
+              subst hk'k
+              rw [hk1] at hb'; cases hb'
+              unfold scanStep at hst'
+              simp only [hk, hk1, bind, Option.bind, ht, ↓reduceIte, Option.some.injEq] at hst'
+              rw [← hst']
+              exact ⟨rfl, rfl, rfl⟩
+            have hk_stop : k + 1 = z.stop := by rw [← hk_eq, ← hhit'_eq.1]; exact hk'_stop
+            have hsame_k : hasExpansionAfter xs z k = true → hasSameSideExpansionAfter xs z back.dir.flip k = true := by
+              intro hex
+              have h1 := hsame_imp (hhit'_eq.2.2.trans hex)
+              rwa [hhit'_eq.1, hhit'_eq.2.1, hk_eq] at h1
+            -- 因为 k + 1 = z.stop，xs[k] = leave ∈ z.cover，故 gap = false
+            have hgap_false : (match back.dir.flip with
                 | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
-                | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 then k else k + 1),
-              hasExpansionAfter xs z k, .viaThird⟩ := by
-            -- 若 k = z.stop - 1，首项即命中；若 k > z.stop - 1，k 必为 z.stop 且 z.stop - 1 处 thirdAt 为假
-            have hstep_k : scanStep gateB xs z true k = some ⟨z, k, back.dir.flip,
-                (if (match back.dir.flip with
-                  | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
-                  | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 then k else k + 1),
-                hasExpansionAfter xs z k, .viaThird⟩ := by
-              unfold scanStep; simp [hk, hk1, ht]
-            -- 直接用 thirdAt 推 k + 1 = z.stop 即可！实际上只需从 scanHitB? xs seed true 非空并证明唯一命中
-            have hdep_k : pullbackDep? xs seed = some k := by
-              unfold pullbackDep?
-              rw [hw]; simp only [Option.bind_some]
-              cases hd : back.dir.flip with
-              | up => rw [hd] at ht; rw [departureIndex?_eq_some_of_thirdAt ht]; rfl
-              | down =>
-                rw [hd] at ht
-                have hup_none : z.departureIndex? .up xs = none := by
-                  cases hu : z.departureIndex? .up xs with
-                  | none => rfl
-                  | some k' => exact False.elim (thirdAt_dir_exclusive (thirdAt_of_departureIndex?_eq_some hu) ht)
-                rw [hup_none, departureIndex?_eq_some_of_thirdAt ht]; rfl
-            have hsome := scanHitB?_isSome_of_pullbackDep (req := true) hdep_k
-            cases hres : scanHitB? xs seed true with
-            | none => rw [hres] at hsome; cases hsome
-            | some hit' =>
-              have ⟨hbr', _, _⟩ := zigzag_hit_props halt hjoin hres
-              have hdep' := viaThird_eq_pullbackDep hres hbr'
-              rw [hdep_k] at hdep'
-              have hk_eq : hit'.k = k := Option.some.inj hdep'.symm
-              -- extract hit'.z = z and scanStep at hit'.k = some hit'
-              have hzh : hit'.z = z := by
-                unfold scanHitB? scanHitWith? at hres
-                rw [hw] at hres; simp only [bind, Option.bind, hnext, decide_eq_false hnoext, Bool.false_eq_true, ↓reduceIte] at hres
-                have hst := List.findSome?_eq_some_iff.mp hres
-                obtain ⟨_, _, _, _, hstep'⟩ := hst
-                unfold scanStep at hstep'
-                cases h1 : xs[_]? <;> simp [h1] at hstep'
-                cases h2 : xs[_ + 1]? <;> simp [h2] at hstep'
-                split at hstep' <;> simp at hstep'
-                · exact (hstep'.symm ▸ rfl)
-                · split at hstep' <;> simp at hstep'
-              -- Simpler: by scanStep at k, hit' = target!
-              have hhit'_step : scanStep gateB xs z true k = some hit' := by
-                unfold scanHitB? scanHitWith? at hres
-                rw [hw] at hres; simp only [bind, Option.bind, hnext, decide_eq_false hnoext, Bool.false_eq_true, ↓reduceIte] at hres
-                have hst := List.findSome?_eq_some_iff.mp hres
-                obtain ⟨l1, k', l2, _, hstep'⟩ := hst
-                -- Show k' = hit'.k = k
-                have hk'_eq : k' = k := by
-                  unfold scanStep at hstep'
-                  cases h1 : xs[k']? <;> simp [h1] at hstep'
-                  cases h2 : xs[k' + 1]? <;> simp [h2] at hstep'
-                  split at hstep'
-                  · simp at hstep'; rw [← hstep'] at hk_eq; exact hk_eq
-                  · simp at hstep'
-                rw [hk'_eq] at hstep'
-                exact hstep'
-              rw [hstep_k] at hhit'_step
-              cases hhit'_step
-              exact hres
-          have ⟨_, hk_stop, hsame_imp⟩ := zigzag_hit_props halt hjoin hhit_z
-          -- 因为 k + 1 = z.stop，xs[k] 属于 z.cover 与 z.core 重叠，故 gap = false，cutEnd = k + 1 = z.stop！
-          have hgap_false : (match back.dir.flip with
-              | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
-              | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 = false := by
-            -- leave = xs[z.stop - 1] ∈ z.cover，故 overlaps z.core leave.range
-            have hcov : xs.extract z.start z.stop = z.cover := by
-              unfold Center.window? at hw
-              by_cases hgt : seed + extRun xs seed > xs.length
-              · simp [hgt] at hw
-              · simp only [hgt, ↓reduceIte] at hw
-                cases hex : xs.extract seed (seed + extRun xs seed) with
-                | nil => simp [hex] at hw
-                | cons a l1 => cases l1 with | nil => simp [hex] at hw | cons b l2 => cases l2 with | nil => simp [hex] at hw | cons c tail =>
-                  simp only [hex] at hw
-                  split at hw; · split at hw; · simp at hw; subst hw; have hlen : (a :: b :: c :: tail).length = seed + extRun xs seed - seed := by rw [← hex]; simp [List.extract_eq_take_drop]; omega
-                                                  simpa [Center.stop, Center.cover, show seed + (tail.length + 1 + 1 + 1) = seed + extRun xs seed by omega] using hex
-                                              · cases hw
-                               · cases hw
-            have hmem_leave : leave ∈ z.cover := by
-              rw [← hcov]
+                | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 = false := by
+              obtain ⟨hstart, hstop_eq, hlelen, hcov⟩ := cand_window_props hw
+              rw [← hstop_eq, ← hstart] at hcov
+              have hk_ge3 : z.start + 3 ≤ k := by
+                unfold Center.thirdAt at ht; exact of_decide_eq_true (Bool.and_eq_true_iff.mp ht).1
               have hlt_ex : k - z.start < (xs.extract z.start z.stop).length := by
-                have hk_ge3 : z.start + 3 ≤ k := by
-                  unfold Center.thirdAt at ht; exact of_decide_eq_true (Bool.and_eq_true_iff.mp ht).1
-                have hle : z.stop ≤ xs.length := by
-                  have := List.getElem?_eq_some_iff.mp hnext; omega
                 simp [List.extract_eq_take_drop]; omega
               have hget_ex : (xs.extract z.start z.stop)[k - z.start]? = some leave := by
-                have hk_ge3 : z.start + 3 ≤ k := by
-                  unfold Center.thirdAt at ht; exact of_decide_eq_true (Bool.and_eq_true_iff.mp ht).1
                 rw [List.extract_eq_take_drop, List.getElem?_take_of_lt (by omega), List.getElem?_drop]
                 have : z.start + (k - z.start) = k := by omega
                 rw [this, hk]
-              have hmem' := List.getElem_mem hlt_ex
-              have heq' : (xs.extract z.start z.stop)[k - z.start] = leave := by
-                have := List.getElem?_eq_getElem hlt_ex
-                rw [hget_ex] at this; exact (Option.some.inj this).symm
-              rw [← heq']; exact hmem'
-            have hov : overlaps z.core leave.range := by
-              simp only [Center.cover, List.mem_cons] at hmem_leave
-              rcases hmem_leave with rfl | rfl | rfl | hm
-              · unfold overlaps Center.core Center.seedBounds
-                rw [max_eq_left (le_trans (le_max_left _ _) (le_max_left _ _)),
-                    min_eq_left (le_trans (min_le_left _ _) (min_le_left _ _))]; exact z.seed
-              · unfold overlaps Center.core Center.seedBounds
-                rw [max_eq_left (le_trans (le_max_right _ _) (le_max_left _ _)),
-                    min_eq_left (le_trans (min_le_left _ _) (min_le_right _ _))]; exact z.seed
-              · unfold overlaps Center.core Center.seedBounds
-                rw [max_eq_left (le_max_right _ _), min_eq_left (min_le_right _ _)]; exact z.seed
-              · exact z.extension leave hm
-            cases hd : back.dir.flip with
-            | up =>
-              simp only [decide_eq_false_iff_not]
-              intro hlu
-              have h1 : leave.range.lo ≤ z.core.hi := le_trans (le_max_right _ _) (le_trans hov (min_le_left _ _))
-              exact not_lt_of_ge h1 hlu
-            | down =>
-              simp only [decide_eq_false_iff_not]
-              intro hld
-              have h1 : z.core.lo ≤ leave.range.hi := le_trans (le_max_left _ _) (le_trans hov (min_le_right _ _))
-              exact not_lt_of_ge h1 hld
-          have hstart_eq : expSearchStart sp z k (if (match back.dir.flip with
-              | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
-              | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 then k else k + 1) = k + 1 := by
-            rw [hgap_false]; simp only [Bool.false_eq_true, ↓reduceIte]
-            cases sp with
-            | afterK => rfl
-            | fromStop => exact hk_stop.symm
-            | fromCutEnd => rfl
-          have hhexp_eq : hasExpFrom sameSide xs z back.dir.flip (k + 1) = hasExpansionAfter xs z k := by
-            cases sameSide with
-            | false => rfl
-            | true =>
-              rw [hasExpFrom_true_eq]
-              cases hraw : hasExpansionAfter xs z k with
-              | true => exact hsame_imp hraw
-              | false =>
-                cases hs : hasSameSideExpansionAfter xs z back.dir.flip k with
-                | false => rfl
-                | true =>
-                  exfalso
-                  unfold hasSameSideExpansionAfter at hs
-                  unfold hasExpansionAfter at hraw
-                  cases hfs : firstSeedFrom xs (k + 1) with
-                  | none => rw [hfs] at hs; cases hs
-                  | some n =>
-                    rw [hfs] at hs hraw
-                    simp only [List.any_eq_true, List.mem_range] at hs
-                    obtain ⟨extra, hex, hw_any⟩ := hs
-                    cases hwn : Center.window? xs n (n + 3 + extra) with
-                    | none => rw [hwn] at hw_any; cases hw_any
-                    | some nxt =>
-                      rw [hwn] at hw_any; simp only [Option.any_some] at hw_any
-                      have htrue : (List.range (extRun xs n - 2)).any (fun e =>
-                          (Center.window? xs n (n + 3 + e)).any (expandsWith z)) = true := by
-                        simp only [List.any_eq_true, List.mem_range]
-                        exact ⟨extra, hex, by rw [hwn]; exact expandsWith_of_sameSideExpands hw_any⟩
-                      rw [htrue] at hraw; cases hraw
-          simp only [hstart_eq, hhexp_eq]
-  -- Now compare scanHitCand? vs scanHitB?
+              have hmem_leave : leave ∈ z.cover := by
+                rw [← hcov]
+                have hmem' := List.getElem_mem hlt_ex
+                have heq' : (xs.extract z.start z.stop)[k - z.start] = leave := by
+                  have := List.getElem?_eq_getElem hlt_ex
+                  rw [hget_ex] at this; exact (Option.some.inj this).symm
+                rw [← heq']; exact hmem'
+              have hov := cand_cover_overlaps hmem_leave
+              cases hd : back.dir.flip with
+              | up =>
+                simp only [decide_eq_false_iff_not]
+                intro hlu
+                have h1 : leave.range.lo ≤ z.core.hi := le_trans (le_max_right _ _) (le_trans hov (min_le_left _ _))
+                exact not_lt_of_ge h1 hlu
+              | down =>
+                simp only [decide_eq_false_iff_not]
+                intro hld
+                have h1 : z.core.lo ≤ leave.range.hi := le_trans (le_max_left _ _) (le_trans hov (min_le_right _ _))
+                exact not_lt_of_ge h1 hld
+            have hstart_eq : expSearchStart sp z k (if (match back.dir.flip with
+                | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 then k else k + 1) = k + 1 := by
+              rw [hgap_false]; simp only [Bool.false_eq_true, ↓reduceIte]
+              cases sp with
+              | afterK => rfl
+              | fromStop => exact hk_stop.symm
+              | fromCutEnd => rfl
+            have hhexp_eq : hasExpFrom sameSide xs z back.dir.flip (k + 1) = hasExpansionAfter xs z k := by
+              cases sameSide with
+              | false => rfl
+              | true =>
+                rw [hasExpFrom_true_eq]
+                cases hraw : hasExpansionAfter xs z k with
+                | true => exact hsame_k hraw
+                | false =>
+                  cases hs : hasSameSideExpansionAfter xs z back.dir.flip k with
+                  | false => rfl
+                  | true =>
+                    exfalso
+                    unfold hasSameSideExpansionAfter at hs
+                    unfold hasExpansionAfter at hraw
+                    cases hfs : firstSeedFrom xs (k + 1) with
+                    | none => rw [hfs] at hs; cases hs
+                    | some n =>
+                      rw [hfs] at hs hraw
+                      simp only [List.any_eq_true, List.mem_range] at hs
+                      obtain ⟨extra, hex, hw_any⟩ := hs
+                      cases hwn : Center.window? xs n (n + 3 + extra) with
+                      | none => rw [hwn] at hw_any; cases hw_any
+                      | some nxt =>
+                        rw [hwn] at hw_any; simp only [Option.any_some] at hw_any
+                        have htrue : (List.range (extRun xs n - 2)).any (fun e =>
+                            (Center.window? xs n (n + 3 + e)).any (expandsWith z)) = true := by
+                          simp only [List.any_eq_true, List.mem_range]
+                          exact ⟨extra, hex, by rw [hwn]; exact expandsWith_of_sameSideExpands hw_any⟩
+                        simp only at hraw
+                        rw [htrue] at hraw; cases hraw
+            rw [hstart_eq, hhexp_eq]
+            rfl
   unfold scanHitCand? scanHitB? scanHitWith?
   cases hw : Center.window? xs seed (seed + extRun xs seed) with
   | none => rfl
@@ -623,7 +558,9 @@ theorem cand_eq_scanHitB_on_zigzag (sp : ExpStartPolicy) (cp : ClosurePolicy) (s
           | some v => rfl
           | none =>
             by_cases hr : (!req) = true
-            · simp only [hr, ↓reduceIte, Option.none_orElse]
+            · simp only [hr, ↓reduceIte]
+              change ((List.range (xs.length - (z.stop - 1))).map ((z.stop - 1) + ·)).findSome?
+                (scanStepCand sp true sameSide xs z) = none
               rw [hfind_eq true, h1]
             · simp [hr]
 
@@ -638,7 +575,7 @@ theorem cand_online_eq_on_zigzag (sp : ExpStartPolicy) (cp : ClosurePolicy) (sam
   have halt_t : Alternating (xs.take t) := by
     intro n a b ha hb
     have hlt : n + 1 < t := by
-      have := List.getElem?_eq_some_iff.mp hb
+      have := (List.getElem?_eq_some_iff.mp hb).1
       rw [List.length_take] at this; omega
     rw [List.getElem?_take_of_lt (by omega)] at ha
     rw [List.getElem?_take_of_lt hlt] at hb
@@ -646,7 +583,7 @@ theorem cand_online_eq_on_zigzag (sp : ExpStartPolicy) (cp : ClosurePolicy) (sam
   have hjoin_t : Joined (xs.take t) := by
     intro n a b ha hb
     have hlt : n + 1 < t := by
-      have := List.getElem?_eq_some_iff.mp hb
+      have := (List.getElem?_eq_some_iff.mp hb).1
       rw [List.length_take] at this; omega
     rw [List.getElem?_take_of_lt (by omega)] at ha
     rw [List.getElem?_take_of_lt hlt] at hb
@@ -655,11 +592,11 @@ theorem cand_online_eq_on_zigzag (sp : ExpStartPolicy) (cp : ClosurePolicy) (sam
   unfold scanHitB? at h
   rw [h]
 
-/-- **C 项结构性质 1（`C1-1` `fromStop` 在一般段列上恢复 `Prop1_ConsecutiveCenters`）**：
+/-- **C 项结构性质 1（`C1-1` `fromStop` 在一般段列上恢复严版无跳枢性质）**：
     使用 `.fromStop` 时，无论 `.viaThird` 还是 `.viaExpand`，绝不会跳过 `[z.stop, n)` 内的任何三段中枢。 -/
 theorem cand_fromStop_no_skip_center (cp : ClosurePolicy) (sameSide : Bool)
     {xs : List (Seg P)} {seed n m : Nat} {req : Bool} {hit : ScanHit P}
-    (h : scanHitCand? .fromStop cp sameSide xs seed req = some hit)
+    (_h : scanHitCand? .fromStop cp sameSide xs seed req = some hit)
     (hfs : firstSeedFrom xs hit.z.stop = some n)
     (hm_ge : hit.z.stop ≤ m) (hm_lt : m < n) :
     (Center.window? xs m (m + 3)).isNone = true := by
@@ -701,13 +638,11 @@ theorem cand_requireThird_no_expand (sp : ExpStartPolicy) (sameSide : Bool)
       by_cases hext : z.extendsWith next
       · simp [hext] at h
       · simp only [decide_eq_false hext, Bool.false_eq_true, ↓reduceIte] at h
-        obtain ⟨_, k, _, _, hstep⟩ := List.findSome?_eq_some_iff.mp h
-        unfold scanStepCand at hstep
-        cases h1 : xs[k]? <;> simp [h1] at hstep
-        cases h2 : xs[k + 1]? <;> simp [h2] at hstep
-        split at hstep
-        · simp at hstep; rw [← hstep]
-        · simp at hstep
+        obtain ⟨_, k, _, _, hstep, _⟩ := List.findSome?_eq_some_iff.mp h
+        obtain ⟨_, _, _, _, _, _, _, hcs⟩ := scanStepCand_cases hstep
+        rcases hcs with ⟨hbr, _⟩ | ⟨_, _, hfalse, _, _⟩
+        · exact hbr
+        · cases hfalse
 
 /-- **C 项结构性质 3（`C3-1` `sameSide = true` 在一般段列上恢复 `Prop7_SameSideExpansion`）**： -/
 theorem cand_sameSide_prop7 (cp : ClosurePolicy)
@@ -715,85 +650,61 @@ theorem cand_sameSide_prop7 (cp : ClosurePolicy)
     (h : scanHitCand? .afterK cp true xs seed req = some hit)
     (hbr : hit.branch = .viaExpand) :
     hasSameSideExpansionAfter xs hit.z hit.side hit.k = true := by
-  have extractStep : ∃ k, scanStepCand .afterK true true xs hit.z k = some hit := by
-    unfold scanHitCand? at h
-    cases hw : Center.window? xs seed (seed + extRun xs seed) with
-    | none => simp [hw] at h
-    | some z =>
-      simp only [hw, bind, Option.bind] at h
-      cases hnx : xs[z.stop]? with
-      | none => simp [hnx] at h
-      | some next =>
-        simp only [hnx] at h
-        by_cases hext : z.extendsWith next
-        · simp [hext] at h
-        · simp only [decide_eq_false hext, Bool.false_eq_true, ↓reduceIte] at h
-          cases cp with
-          | requireThird =>
-            exfalso
-            have := cand_requireThird_no_expand .afterK true (by unfold scanHitCand?; simp [hw, hnx, decide_eq_false hext, h])
-            rw [hbr] at this; cases this
-          | current =>
-            obtain ⟨_, k, _, _, hstep⟩ := List.findSome?_eq_some_iff.mp h
-            unfold scanStepCand at hstep
-            cases h1 : xs[k]? <;> simp [h1] at hstep
-            cases h2 : xs[k + 1]? <;> simp [h2] at hstep
-            split at hstep
-            · simp at hstep; rw [← hstep] at hbr; cases hbr
-            · split at hstep
-              · rename_i hcond
-                simp at hstep
-                have hreq_f : req = false := by
-                  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hcond
-                  exact hcond.1.1.1
-                subst hreq_f
-                have hzz : z = hit.z := by rw [← hstep]
-                subst hzz
-                refine ⟨k, ?_⟩
-                unfold scanStepCand; simp [h1, h2, hcond, hstep]
-              · cases hstep
-          | thirdFirst =>
-            cases hfirst : ((List.range (xs.length - (z.stop - 1))).map ((z.stop - 1) + ·)).findSome?
-                (scanStepCand .afterK false true xs z) with
-            | some hit0 =>
-              rw [hfirst] at h
-              change some hit0 = some hit at h; cases h
-              exfalso
-              have := cand_requireThird_no_expand .afterK true (by unfold scanHitCand?; simp [hw, hnx, decide_eq_false hext, hfirst])
-              rw [hbr] at this; cases this
-            | none =>
-              rw [hfirst] at h
-              simp only [Option.none_orElse] at h
-              by_cases hr : (!req) = true
-              · simp only [hr, ↓reduceIte] at h
-                obtain ⟨_, k, _, _, hstep⟩ := List.findSome?_eq_some_iff.mp h
-                have hzz : z = hit.z := by
-                  unfold scanStepCand at hstep
-                  cases h1 : xs[k]? <;> simp [h1] at hstep
-                  cases h2 : xs[k + 1]? <;> simp [h2] at hstep
-                  split at hstep <;> simp at hstep
-                  · rw [← hstep]
-                  · rw [← hstep.2]
-                subst hzz
-                exact ⟨k, hstep⟩
-              · simp [hr] at h
-  obtain ⟨k, hstep⟩ := extractStep
-  unfold scanStepCand at hstep
-  cases h1 : xs[k]? <;> simp [h1] at hstep
-  cases h2 : xs[k + 1]? <;> simp [h2] at hstep
-  split at hstep
-  · simp at hstep; rw [← hstep] at hbr; cases hbr
-  · simp at hstep
-    obtain ⟨⟨⟨_, _⟩, hexp⟩, hhit⟩ := hstep
-    rw [← hhit]
-    exact hexp
+  unfold scanHitCand? at h
+  cases hw : Center.window? xs seed (seed + extRun xs seed) with
+  | none => simp [hw] at h
+  | some z =>
+    simp only [hw, bind, Option.bind] at h
+    cases hnx : xs[z.stop]? with
+    | none => simp [hnx] at h
+    | some next =>
+      simp only [hnx] at h
+      by_cases hext : z.extendsWith next
+      · simp [hext] at h
+      · simp only [decide_eq_false hext, Bool.false_eq_true, ↓reduceIte] at h
+        cases cp with
+        | requireThird =>
+          obtain ⟨_, k, _, _, hstep, _⟩ := List.findSome?_eq_some_iff.mp h
+          obtain ⟨_, _, _, _, _, _, _, hcs⟩ := scanStepCand_cases hstep
+          rcases hcs with ⟨hb3, _⟩ | ⟨_, _, hf, _, _⟩
+          · rw [hbr] at hb3; cases hb3
+          · cases hf
+        | current =>
+          obtain ⟨_, k, _, _, hstep, _⟩ := List.findSome?_eq_some_iff.mp h
+          obtain ⟨_, _, _, _, hzz, hkk, _, hcs⟩ := scanStepCand_cases hstep
+          rcases hcs with ⟨hb3, _⟩ | ⟨_, _, _, _, hexp⟩
+          · rw [hbr] at hb3; cases hb3
+          · rw [hzz, hkk]; exact hexp
+        | thirdFirst =>
+          cases hfirst : ((List.range (xs.length - (z.stop - 1))).map ((z.stop - 1) + ·)).findSome?
+              (scanStepCand .afterK false true xs z) with
+          | some hit0 =>
+            rw [hfirst] at h
+            change some hit0 = some hit at h; cases h
+            obtain ⟨_, k, _, _, hstep, _⟩ := List.findSome?_eq_some_iff.mp hfirst
+            obtain ⟨_, _, _, _, _, _, _, hcs⟩ := scanStepCand_cases hstep
+            rcases hcs with ⟨hb3, _⟩ | ⟨_, _, hf, _, _⟩
+            · rw [hbr] at hb3; cases hb3
+            · cases hf
+          | none =>
+            rw [hfirst] at h
+            change (if !req then ((List.range (xs.length - (z.stop - 1))).map ((z.stop - 1) + ·)).findSome?
+              (scanStepCand .afterK true true xs z) else none) = some hit at h
+            by_cases hr : (!req) = true
+            · simp only [hr, ↓reduceIte] at h
+              obtain ⟨_, k, _, _, hstep, _⟩ := List.findSome?_eq_some_iff.mp h
+              obtain ⟨_, _, _, _, hzz, hkk, _, hcs⟩ := scanStepCand_cases hstep
+              rcases hcs with ⟨hb3, _⟩ | ⟨_, _, _, _, hexp⟩
+              · rw [hbr] at hb3; cases hb3
+              · rw [hzz, hkk]; exact hexp
+            · simp [hr] at h
 
 /-- **C 项结构性质 4（所有候选均保持在线单调性 `Prop4_OnlineMonotone`）**： -/
 theorem cand_online_monotone (sp : ExpStartPolicy) (cp : ClosurePolicy) (sameSide : Bool) :
     Prop4_OnlineMonotone (fun xs seed req => firstOnlineBreakOrExpandCand? sp cp sameSide xs seed req) := by
   intro P _ xs tail seed req res hres
+  dsimp only at hres ⊢
   unfold firstOnlineBreakOrExpandCand? onlineScanHitCand? at hres ⊢
-  -- Prefix xs <+: xs ++ tail preserves (xs ++ tail).take t = xs.take t for all t ≤ xs.length!
   have htake : ∀ t ≤ xs.length, (xs ++ tail).take t = xs.take t := by
     intro t ht; rw [List.take_append_of_le_length ht]
   have hrange : List.range ((xs ++ tail).length + 1) =

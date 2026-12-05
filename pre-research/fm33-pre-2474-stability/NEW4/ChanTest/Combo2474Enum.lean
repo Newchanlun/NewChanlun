@@ -10,6 +10,9 @@ open FM33.Absorb (Row confirmedRows)
 open FM33.Combo (traceB81)
 open FM33.Combo.Variants (traceD1 traceD2 traceD3)
 
+def fmtDir (d : Dir) : String :=
+  if d = .up then "up" else "down"
+
 def fmtKind : Option SegTermKind → String
   | none => "O"
   | some .noGap => "N"
@@ -27,16 +30,17 @@ def checkSegExtrema (ps : Array (Pen Int)) (r : Row Int) : Bool × Bool := Id.ru
   let hiIdx := r.endVertex
   if loIdx >= hiIdx || hiIdx > ps.size then
     return (false, false)
-  let pFirst := ps[loIdx]!
-  let pLast := ps[hiIdx - 1]!
+  let some pFirst := ps[loIdx]? | return (false, false)
+  let some pLast := ps[hiIdx - 1]? | return (false, false)
   let vStart := pFirst.start.pivot.extreme
   let vEnd := pLast.stop.pivot.extreme
   let mut minV := pFirst.range.lo
   let mut maxV := pFirst.range.hi
   for idx in [loIdx + 1 : hiIdx] do
-    let rng := ps[idx]!.range
-    if rng.lo < minV then minV := rng.lo
-    if rng.hi > maxV then maxV := rng.hi
+    if let some p := ps[idx]? then
+      let rng := p.range
+      if rng.lo < minV then minV := rng.lo
+      if rng.hi > maxV then maxV := rng.hi
   if r.seg.a.dir == .up then
     return (vStart == minV, vEnd == maxV)
   else
@@ -49,6 +53,7 @@ structure VarStat where
   firstSegFull : Option (Dir × List Int × List SegRow × List SegRow) := none
   firstSegConf : Option (Dir × List Int × List SegRow × List SegRow) := none
   firstRowFull : Option (Dir × List Int × List SegRow × List SegRow) := none
+  deriving Inhabited
 
 def VarStat.record (st : VarStat) (dir : Dir) (xs : List Int)
     (rc rv : List (Row Int)) (sc sv : List SegRow) : VarStat :=
@@ -81,6 +86,7 @@ structure ExtremaStat where
   firstViol : Option (Dir × List Int × SegRow × Bool × Bool) := none
   firstStartViol : Option (Dir × List Int × SegRow) := none
   firstEndViol : Option (Dir × List Int × SegRow) := none
+  deriving Inhabited
 
 def ExtremaStat.merge (a b : ExtremaStat) : ExtremaStat :=
   { chainsWithSeg := a.chainsWithSeg + b.chainsWithSeg
@@ -104,6 +110,7 @@ structure LenStat where
   d1 : VarStat := {}
   d2 : VarStat := {}
   d3 : VarStat := {}
+  deriving Inhabited
 
 def LenStat.merge (a b : LenStat) : LenStat :=
   { total := a.total + b.total
@@ -116,7 +123,7 @@ def LenStat.merge (a b : LenStat) : LenStat :=
     d2 := a.d2.merge b.d2
     d3 := a.d3.merge b.d3 }
 
-def isPrefixList [BEq α] : List α → List α → Bool
+def isPrefixList {α : Type _} [BEq α] : List α → List α → Bool
   | [], _ => true
   | _ :: _, [] => false
   | a :: as, b :: bs => a == b && isPrefixList as bs
@@ -217,24 +224,24 @@ def run26Cases : IO Unit := do
 def showVar (label : String) (v : VarStat) : IO Unit := do
   IO.println s!"  {label}: diffSegFull={v.diffSegFull} diffSegConf={v.diffSegConf} diffRowFull={v.diffRowFull}"
   if let some (d, xs, sc, sv) := v.firstSegFull then
-    IO.println s!"    shortestSegFull (dir={repr d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
+    IO.println s!"    shortestSegFull (dir={fmtDir d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
   if let some (d, xs, sc, sv) := v.firstSegConf then
-    IO.println s!"    shortestSegConf (dir={repr d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
+    IO.println s!"    shortestSegConf (dir={fmtDir d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
   if let some (d, xs, sc, sv) := v.firstRowFull then
-    IO.println s!"    shortestRowFull (dir={repr d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
+    IO.println s!"    shortestRowFull (dir={fmtDir d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
 
 def showExt (label : String) (e : ExtremaStat) : IO Unit := do
   IO.println s!"  {label}: chainsWithSeg={e.chainsWithSeg} violChains={e.violChains} totalSegs={e.totalSegs} violSegs={e.violSegs} (start={e.violStartSegs}, end={e.violEndSegs}, both={e.violBothSegs})"
   if let some (d, xs, sr, sOk, eOk) := e.firstViol then
-    IO.println s!"    firstViol (dir={repr d}, n={xs.length - 1}, startOk={sOk}, endOk={eOk}): {xs} seg={fmtSegRows [sr]}"
+    IO.println s!"    firstViol (dir={fmtDir d}, n={xs.length - 1}, startOk={sOk}, endOk={eOk}): {xs} seg={fmtSegRows [sr]}"
   if let some (d, xs, sr) := e.firstStartViol then
-    IO.println s!"    firstStartViol (dir={repr d}, n={xs.length - 1}): {xs} seg={fmtSegRows [sr]}"
+    IO.println s!"    firstStartViol (dir={fmtDir d}, n={xs.length - 1}): {xs} seg={fmtSegRows [sr]}"
   if let some (d, xs, sr) := e.firstEndViol then
-    IO.println s!"    firstEndViol (dir={repr d}, n={xs.length - 1}): {xs} seg={fmtSegRows [sr]}"
+    IO.println s!"    firstEndViol (dir={fmtDir d}, n={xs.length - 1}): {xs} seg={fmtSegRows [sr]}"
 
 def runDirEnum (dir : Dir) (maxN : Nat) : IO (Array LenStat) := do
   let firstUp := dir == .up
-  let tasks := (List.range 6).map fun x =>
+  let tasks ← (List.range 6).mapM fun x =>
     IO.asTask (prio := .dedicated) do
       let init := Array.replicate (maxN + 1) ({} : LenStat)
       pure (dfs dir maxN 0 x firstUp [Int.ofNat x] [] init)
@@ -247,7 +254,7 @@ def runDirEnum (dir : Dir) (maxN : Nat) : IO (Array LenStat) := do
     let dp := totalByDP firstUp n
     let s := merged[n]!
     unless s.total == dp && s.invalid == 0 do
-      throw (IO.userError s!"ENUM CHECK FAILED dir={repr dir} n={n} total={s.total} dp={dp} invalid={s.invalid}")
+      throw (IO.userError s!"ENUM CHECK FAILED dir={fmtDir dir} n={n} total={s.total} dp={dp} invalid={s.invalid}")
   return merged
 
 def nextSeed (s : Nat) : Nat := (48271 * s) % 2147483647
@@ -325,8 +332,10 @@ def runRandomSamples (perLen : Nat) (maxP : Nat) (minN maxN : Nat) : IO Unit := 
 
 def runAll (maxN : Nat) : IO Unit := do
   run26Cases
-  let upArr ← runDirEnum .up maxN
-  let dnArr ← runDirEnum .down maxN
+  let upTask ← IO.asTask (prio := .dedicated) (runDirEnum .up maxN)
+  let dnTask ← IO.asTask (prio := .dedicated) (runDirEnum .down maxN)
+  let upArr ← IO.ofExcept upTask.get
+  let dnArr ← IO.ofExcept dnTask.get
   let mut grandUp : LenStat := {}
   let mut grandDn : LenStat := {}
   IO.println s!"=== EXHAUSTIVE ENUM (prices 0..5, n=1..{maxN}, both dirs) ==="
