@@ -1,0 +1,32 @@
+'_private._stdin.0.FM33.ComboHull.sizes_mem_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.segmentOfPens_firstPen' depends on axioms: [propext]
+'_private._stdin.0.FM33.ComboHull.openRow_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.breakPure81_after_len' depends on axioms: [propext]
+'_private._stdin.0.FM33.ComboHull.cutAt_extra_le' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.atTime81_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.winner81_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.sweep_len' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.edit_len' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.reduceB_len' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.shift_valid' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.walkB81_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.segmentOfPens_endedBy' depends on axioms: [propext]
+'_private._stdin.0.FM33.ComboHull.segmentOfPens_hull_eq_toSeg' depends on axioms: [propext]
+'_private._stdin.0.FM33.ComboHull.openRow_endedBy_none' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.mark_zero_or_ge_two' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.breakPure81_after_head_s' depends on axioms: [propext]
+'_private._stdin.0.FM33.ComboHull.sweep_extra_cases' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.edit_extra_cases' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.atTime81_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.prefix_take_eq' depends on axioms: [propext, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.prefix_drop_head_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.winner81_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.ComboHull.walkB81_no_confirmed_of_lt_six' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.ComboHull.walkB81_confirmed_eq_orig_of_le_seven' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.ComboHull.walkB81_confirmed_eq_orig_of_le_ten' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

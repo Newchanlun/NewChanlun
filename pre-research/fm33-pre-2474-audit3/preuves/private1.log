@@ -1,0 +1,28 @@
+'_private._stdin.0.FM33.Reconcile7179.third_contained_when_unbroken' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.Reconcile7179.appendFeature_segDir' depends on axioms: [propext]
+'_private._stdin.0.FM33.Reconcile7179.appendFeature_preserves_killed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.Reconcile7179.oldCase1Loop_false_of_killed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.Reconcile7179.oldCase1Loop_iff_scanMain_aux' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.Reconcile7179.markForward_eq_mark_of_fracIdx' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.Reconcile7179.firstBreak_eq_firstBreakNoTie_of_noTie' depends on axioms: [propext]
+'_private._stdin.0.FM33.Reconcile7179.firstBreakNoTie_skips' depends on axioms: [propext]
+'_private._stdin.0.FM33.Reconcile7179.firstBreakNoTie_false_of_fracIdx_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.Reconcile7179.markForward_none_aux' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private._stdin.0.FM33.Reconcile7179.rule71AfterNoTie_false_of_firstBreakNoTie_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private._stdin.0.FM33.Reconcile7179.rule71After_false_of_firstBreak_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

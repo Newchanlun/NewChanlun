@@ -1,0 +1,13 @@
+tmp/formal_math/Chan/Defs/Base/Instance.lean:57:  build xs := ⟨parseSegments cfg (parsePens r (klineNormalize policy xs)) start⟩
+tmp/formal_math/Chan/Defs/Base/Segment.lean:70:        MergedBar.mk x.range x.penSpan x.penSpan.first x.penSpan.first
+tmp/formal_math/Chan/Defs/Base/Segment.lean:85:  | some i => norm (xs.takeWhile (·.penSpan.first < i)) ++ norm (xs.dropWhile (·.penSpan.first < i))
+tmp/formal_math/Chan/Defs/Base/Segment.lean:182:def Segment.penSpan (s : Segment P) : Span :=
+tmp/formal_math/Chan/Defs/Base/Segment.lean:183:  ⟨s.firstPen, s.firstPen + 2 + s.more.length, by omega⟩
+tmp/formal_math/Chan/Defs/Base/Segment.lean:188:def Segment.toSeg (s : Segment P) : Seg P :=
+tmp/formal_math/Chan/Defs/Base/Segment.lean:196:def standardizeSegment (s : Segment P) : P × P :=
+tmp/formal_math/Chan/Defs/Base/Segment.lean:203:def segmentOfPens (i : Nat) (reason : Option SegTermKind) : List (Pen P) → Option (Segment P)
+tmp/formal_math/Chan/Defs/Base/Segment.lean:225:def nextSegment (cfg : SegRuleConfig) (i : Nat) (pens : List (Pen P)) : Option (Segment P) :=
+tmp/formal_math/Chan/Defs/Base/Segment.lean:242:def segmentTrace (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : List (Segment P) :=
+tmp/formal_math/Chan/Defs/Base/Segment.lean:248:  walk (rule : SegRuleConfig) (i : Nat) (rest : List (Pen P)) : Nat → List (Segment P)
+tmp/formal_math/Chan/Defs/Base/Segment.lean:280:def parseSegments (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : AltSeq P :=
+tmp/formal_math/Chan/Defs/Base/Segment.lean:281:  match (segmentTrace cfg pens start).map Segment.toSeg with

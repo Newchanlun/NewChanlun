@@ -1,0 +1,111 @@
+'FM33.Table2474.Fields.lesson79_zero_confirmed_one_open' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.lesson81_first_break_kind_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c5' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c6' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_orig_c8b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c5' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c6' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.Fields.score_all26_c8b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.firstBreak_iff_scanMain' depends on axioms: [propext]
+'FM33.Reconcile7179.rule71After_iff_scanMain' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.rule71After_iff_observeBreak_noGap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.rule71_iff_segmentBreak_main_noGap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.rule71After_iff_oldCase1Single' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.observeBreakFractal81_noGap_eq' depends on axioms: [propext]
+'FM33.Reconcile7179.breakPure81_noGap_eq_scanFractal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.cutForward_eq_reduce_of_fracIdx' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.fracIdx_some_implies_rule71_reduced' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.combo_noGap_implies_rule71_reduced' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.combo_noGap_iff_rule71_reduce_noTie' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.combo_noGap_iff_rule71_cutForward_noTie' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.combo_noGap_iff_rule71NoTie_reduced' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.Witnesses.lesson79_upper_reconcile_at3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.Witnesses.lesson79_lower_reconcile_at3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.Witnesses.lesson79_lower_mod_reconcile_at3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Reconcile7179.Witnesses.lesson79_upper_nt1_reconcile_at3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Reconcile7179.Witnesses.lesson79_upper_nt2_reconcile_at3' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Reconcile7179.Witnesses.counterexample_tie_6_bare' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.Witnesses.counterexample_tie_6_real' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.Witnesses.counterexample_absorb_tie_8_real' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Reconcile7179.Witnesses.counterexample_sweep_8_bare' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.Witnesses.counterexample_sweep_8_real' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Reconcile7179.Witnesses.counterexample_sweep_strict_8_real' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Reconcile7179.Witnesses.witness_multi_absorb_and_tie_real' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.ComboHull.traceHull_rows_eq_combo' depends on axioms: [propext, Quot.sound]
+'FM33.ComboHull.traceHull_cuts_eq_combo' depends on axioms: [propext, Quot.sound]
+'FM33.ComboHull.hullInterval_extrema' depends on axioms: [propext]
+'FM33.ComboHull.hullOfPens_extrema' depends on axioms: [propext, Quot.sound]
+'FM33.ComboHull.traceHull_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.ComboHull.traceHull_actualRange_extrema' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.ComboHull.traceHull_toSeg_extrema' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.ComboHull.traceHull_confirmed_eq_reduced_of_le_ten' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_79_upper' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_79_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_all_79_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_79_lower_mod' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_79_upper_nt1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_79_upper_nt2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1a' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1c' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1d' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1e' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1f' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1g' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1h' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_1i' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2a' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2c' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2d' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2e' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2f' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2g' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2h' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_81_2i' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_78_52' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_67_28_up' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_67_28_down' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullCases.hull_confirmed_all26_counts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Table2474.ComboHullWitnesses.shortest_confirmed_hull_diff_11_up_bare' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Table2474.ComboHullWitnesses.shortest_confirmed_hull_diff_11_up_real' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Table2474.ComboHullWitnesses.shortest_confirmed_hull_diff_11_dn_sweep_bare' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Table2474.ComboHullWitnesses.shortest_confirmed_hull_diff_11_dn_sweep_real' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Table2474.ComboHullWitnesses.shortest_open_hull_diff_8_up_bare' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'FM33.Table2474.ComboHullWitnesses.shortest_open_hull_diff_8_up_real' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

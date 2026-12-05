@@ -1,0 +1,97 @@
+'ChanExplore.BlockExtreme.card_allBlockClasses' does not depend on any axioms
+'ChanExplore.BlockExtreme.card_possibleClasses' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.card_impossibleClasses' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.mem_allBlockClasses' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.nodup_allBlockClasses' does not depend on any axioms
+'ChanExplore.BlockExtreme.classifyBlock_exhaustive_and_exclusive' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.coarseDirPolicy_eq_firstSegment' does not depend on any axioms
+'ChanExplore.BlockExtreme.coarsen_whole_eq_blockHull' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.coarseMatchesNet_iff_aligned' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.coarseCompatibleDirected_iff_ne_reversed' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.seg_mem_blockHull' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.alternating_dir_at' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.last_dir_of_alternating' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.start_lt_hi_of_head_up' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.lo_lt_start_of_head_down' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.lo_lt_end_of_last_up' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.end_lt_hi_of_last_down' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.start_end_in_blockHull' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.validBaseBlock_classify_possible' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.validBaseBlock_impossible_of_not_possible' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.odd_never_bothEnds' depends on axioms: [propext, Quot.sound]
+'ChanExplore.BlockExtreme.length_three_seeded_not_reversed' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.sameLevel0_block_reachable_subset' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.validBaseBlock_of_bool' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.canonical_tower_of_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.shared24_covers_all_possible' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.carryNine_reaches_all_24_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.noCap_reaches_all_24_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.carryNine_reaches_all_24' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.noCap_reaches_all_24' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.sl0_covers_all_10_odd_nonreversed' depends on axioms: [propext]
+'ChanExplore.BlockExtreme.sameLevel0_reaches_all_10_check' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.sameLevel0_reaches_all_10' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.BlockExtreme.degenerate_flat_block_outside_24' depends on axioms: [propext, Quot.sound]
+'ChanExplore.UpperStage.seamMonotone_of_joined' depends on axioms: [propext, Quot.sound]
+'ChanExplore.UpperStage.adjOverlap_of_seamMonotone' depends on axioms: [propext]
+'ChanExplore.UpperStage.pairwiseSeam_of_adjOverlap' depends on axioms: [propext]
+'ChanExplore.UpperStage.adjOverlap_of_joined' depends on axioms: [propext, Quot.sound]
+'ChanExplore.UpperStage.cutRow_upper_dir_and_contains' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.coarsen_alternating_iff_oddNonfinal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.allOdd_implies_alternating_of_alt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.coarsen_preserves_adjOverlap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.coarsen_adjOverlap_of_joined' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.coarsen_seamMonotone_of_noReversed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.coarsen_joined_of_hullAtEnds' depends on axioms: [propext, Quot.sound]
+'ChanExplore.UpperStage.coarsen_seamMonotone_of_le_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.not_seamMonotone_of_mid_down_jump' depends on axioms: [propext]
+'ChanExplore.UpperStage.not_seamMonotone_of_mid_up_drop' depends on axioms: [propext]
+'ChanExplore.UpperStage.wit_B1_odd_joined_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B1_odd_joined_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B1_odd_not_joined_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B1_odd_not_joined_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B1_odd_break_sm_NC_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B1_odd_break_sm_NC_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B1_odd_break_sm_C9_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B1_odd_break_sm_C9_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B1_depth1_allOdd_breaks_d2_alt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.even_seeded_min_lengths' depends on axioms: [propext, Quot.sound]
+'ChanExplore.UpperStage.wit_B2_min5_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B2_alt_C9_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B2_alt_NC_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B2_worst_C9_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_B2_worst_NC_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.m1a_joined_and_seam_of_noReversed' depends on axioms: [propext, Quot.sound]
+'ChanExplore.UpperStage.m1b_always_joined_and_seamMonotone' depends on axioms: [propext, Quot.sound]
+'ChanExplore.UpperStage.m2a_always_actualJoined_and_alt_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.m2b_always_actualJoined_and_directed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_M1_loses_hull' depends on axioms: [propext, Quot.sound]
+'ChanExplore.UpperStage.wit_M1b_M2b_break_alt_even_allOdd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.UpperStage.wit_M2a_breaks_directed_and_M1a_breaks_joined' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SmallToLarge.reversed_block_disjoint_divFrame' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SmallToLarge.reversed_block_disjoint_smallDiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SmallToLarge.smallDiv_false_at_big_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.SmallToLarge.smallDiv_and_reverseThird_false_of_empty_tail' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SmallToLarge.wit_C3_smallDiv_not_implies_reverseThird' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SmallToLarge.wit_C3_smallDiv_and_reverseThird_both_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SmallToLarge.wit_C3_reverseThird_not_implies_smallDiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SmallToLarge.nonreversed_18_cooccurs_smallDiv_by_append' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SmallToLarge.nonreversed18_specs_valid' depends on axioms: [propext, Quot.sound]
+'ChanExplore.SmallToLarge.all_18_nonreversed_intersect_smallDiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.SmallToLarge.wit_C2_smallDiv_all_standard_endpoints' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

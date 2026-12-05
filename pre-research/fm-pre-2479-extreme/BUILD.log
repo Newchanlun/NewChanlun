@@ -1,0 +1,8 @@
+=== Full Clean Build (warningAsError=true) ===
+2026-12-05T23:21:42Z
+--- Building ChanExplore/BlockExtremeClass.lean ---
+EXIT_BlockExtremeClass=0
+--- Building ChanExplore/UpperStageShape.lean ---
+EXIT_UpperStageShape=0
+--- Building ChanExplore/SmallToLargeRel.lean ---
+EXIT_SmallToLargeRel=0

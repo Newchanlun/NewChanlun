@@ -624,7 +624,484 @@ def segIntToRat (s : Seg Int) : Seg ℚ :=
   ⟨s.dir, ⟨(s.range.lo : ℚ), (s.range.hi : ℚ), by exact_mod_cast s.range.ordered⟩, s.source⟩
 
 /-- 价格点序列 `List Int` 对应的有理数前缀（长度 = 顶点数 = 段数 + 1）。 -/
-def ptsToRat (ps : List Int) : List ℚ := ps.map (fun x => (x : ℚ))
+def ptsToRat (ps : List Int) : List ℚ := List.map (fun (x : Int) => (x : ℚ)) ps
+
+
+private theorem endpoints_cast_entry {α : Type} [LinearOrder α] {s1 s2 : Seg α}
+    (h : s1 = s2) (ep : Endpoints s1) :
+    (h ▸ ep).entry = ep.entry := by
+  cases h; rfl
+
+private theorem endpoints_cast_exit {α : Type} [LinearOrder α] {s1 s2 : Seg α}
+    (h : s1 = s2) (ep : Endpoints s1) :
+    (h ▸ ep).exit = ep.exit := by
+  cases h; rfl
+
+private theorem list_min?_exists_rat (a : ℚ) (rest : List ℚ) :
+    ∃ m, (a :: rest).min? = some m ∧ m ∈ (a :: rest) ∧ ∀ x ∈ (a :: rest), m ≤ x := by
+  induction rest generalizing a with
+  | nil => exact ⟨a, rfl, List.mem_cons_self, fun x hx => by simp at hx; subst hx; exact le_refl _⟩
+  | cons c r2 ih =>
+    obtain ⟨m3, hm3, hmem3, hle3⟩ := ih c
+    simp only [List.min?_cons, hm3, Option.elim]
+    by_cases hac : a ≤ m3
+    · refine ⟨a, by simp [min_eq_left hac], List.mem_cons_self, fun x hx => ?_⟩
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact le_refl _
+      · exact le_trans hac (hle3 x hx')
+    · have hma : m3 ≤ a := le_of_not_ge hac
+      refine ⟨m3, by simp [min_eq_right hma], List.mem_cons_of_mem a hmem3, fun x hx => ?_⟩
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact hma
+      · exact hle3 x hx'
+
+private theorem list_min?_eq_some_rat (xs : List ℚ) (m : ℚ)
+    (hmem : m ∈ xs) (hle : ∀ x ∈ xs, m ≤ x) : xs.min? = some m := by
+  cases xs with
+  | nil => simp at hmem
+  | cons a rest =>
+    obtain ⟨m2, hm2, hmem2, hle2⟩ := list_min?_exists_rat a rest
+    have h1 : m ≤ m2 := hle m2 hmem2
+    have h2 : m2 ≤ m := hle2 m hmem
+    rw [hm2, le_antisymm h2 h1]
+
+private theorem list_max?_exists_rat (a : ℚ) (rest : List ℚ) :
+    ∃ m, (a :: rest).max? = some m ∧ m ∈ (a :: rest) ∧ ∀ x ∈ (a :: rest), x ≤ m := by
+  induction rest generalizing a with
+  | nil => exact ⟨a, rfl, List.mem_cons_self, fun x hx => by simp at hx; subst hx; exact le_refl _⟩
+  | cons c r2 ih =>
+    obtain ⟨m3, hm3, hmem3, hge3⟩ := ih c
+    simp only [List.max?_cons, hm3, Option.elim]
+    by_cases hac : a ≤ m3
+    · refine ⟨m3, by simp [max_eq_right hac], List.mem_cons_of_mem a hmem3, fun x hx => ?_⟩
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact hac
+      · exact hge3 x hx'
+    · have hma : m3 ≤ a := le_of_not_ge hac
+      refine ⟨a, by simp [max_eq_left hma], List.mem_cons_self, fun x hx => ?_⟩
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact le_refl _
+      · exact le_trans (hge3 x hx') hma
+
+private theorem list_max?_eq_some_rat (xs : List ℚ) (m : ℚ)
+    (hmem : m ∈ xs) (hge : ∀ x ∈ xs, x ≤ m) : xs.max? = some m := by
+  cases xs with
+  | nil => simp at hmem
+  | cons a rest =>
+    obtain ⟨m2, hm2, hmem2, hge2⟩ := list_max?_exists_rat a rest
+    have h1 : m2 ≤ m := hge m2 hmem2
+    have h2 : m ≤ m2 := hge2 m hmem
+    rw [hm2, le_antisymm h1 h2]
+
+private theorem hullInterval_cons_eq (x y : Bar Int) (ys : List (Bar Int)) :
+    (hullInterval x (y :: ys)).lo = min x.lo (hullInterval y ys).lo ∧
+    (hullInterval x (y :: ys)).hi = max x.hi (hullInterval y ys).hi := by
+  have hstep : ∀ (a1 a2 : Bar Int) (zs : List (Bar Int)),
+      (zs.foldl (fun (u v : Bar Int) => (⟨min u.lo v.lo, max u.hi v.hi,
+        le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩ : Bar Int))
+        (⟨min a1.lo a2.lo, max a1.hi a2.hi,
+          le_trans (min_le_left _ _) (le_trans a1.ordered (le_max_left _ _))⟩ : Bar Int)).lo =
+        min a1.lo (zs.foldl (fun (u v : Bar Int) => (⟨min u.lo v.lo, max u.hi v.hi,
+          le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩ : Bar Int)) a2).lo ∧
+      (zs.foldl (fun (u v : Bar Int) => (⟨min u.lo v.lo, max u.hi v.hi,
+        le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩ : Bar Int))
+        (⟨min a1.lo a2.lo, max a1.hi a2.hi,
+          le_trans (min_le_left _ _) (le_trans a1.ordered (le_max_left _ _))⟩ : Bar Int)).hi =
+        max a1.hi (zs.foldl (fun (u v : Bar Int) => (⟨min u.lo v.lo, max u.hi v.hi,
+          le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩ : Bar Int)) a2).hi := by
+    intro a1 a2 zs
+    induction zs generalizing a1 a2 with
+    | nil => exact ⟨rfl, rfl⟩
+    | cons z rest' ih' =>
+      simp only [List.foldl_cons]
+      have h1 := ih' a1 (⟨min a2.lo z.lo, max a2.hi z.hi,
+        le_trans (min_le_left _ _) (le_trans a2.ordered (le_max_left _ _))⟩ : Bar Int)
+      have hlo : min (min a1.lo a2.lo) z.lo = min a1.lo (min a2.lo z.lo) := min_assoc _ _ _
+      have hhi : max (max a1.hi a2.hi) z.hi = max a1.hi (max a2.hi z.hi) := max_assoc _ _ _
+      simpa [hlo, hhi] using h1
+  exact hstep x y ys
+
+private theorem polyI_go_props (n : Nat) (l : List Int) (hl : 2 ≤ l.length) :
+    let segs := polyI.go n l
+    ∃ (hneS : segs ≠ []),
+      (segs.head hneS).source.first = n ∧
+      (segs.getLast hneS).source.last = n + (l.length - 1) ∧
+      (segs.head hneS).zigStart = l[0]'(by omega) ∧
+      (segs.getLast hneS).zigEnd = l[l.length - 1]'(by omega) ∧
+      (∀ x ∈ l, (blockHull segs hneS).lo ≤ x ∧ x ≤ (blockHull segs hneS).hi) ∧
+      ((blockHull segs hneS).lo ∈ l ∧ (blockHull segs hneS).hi ∈ l) := by
+  induction l generalizing n with
+  | nil => simp at hl
+  | cons u rest ih =>
+    cases rest with
+    | nil => simp at hl
+    | cons v tl =>
+      cases tl with
+      | nil =>
+        refine ⟨by simp [polyI.go], ?_, ?_, ?_, ?_, ?_, ?_⟩
+        · by_cases huv : u ≤ v
+          · simp [polyI.go, huv, mkSegI]
+          · have hvu : v ≤ u := by omega
+            simp [polyI.go, huv, hvu, mkSegI]
+        · by_cases huv : u ≤ v
+          · simp [polyI.go, huv, mkSegI]
+          · have hvu : v ≤ u := by omega
+            simp [polyI.go, huv, hvu, mkSegI]
+        · by_cases huv : u ≤ v
+          · simp [polyI.go, huv, mkSegI, Seg.zigStart]
+          · have hvu : v ≤ u := by omega
+            simp [polyI.go, huv, hvu, mkSegI, Seg.zigStart]
+        · by_cases huv : u ≤ v
+          · simp [polyI.go, huv, mkSegI, Seg.zigEnd]
+          · have hvu : v ≤ u := by omega
+            simp [polyI.go, huv, hvu, mkSegI, Seg.zigEnd]
+        · intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with hx1 | hx2
+          · rw [hx1]
+            by_cases huv : u ≤ v
+            · simp [polyI.go, huv, mkSegI, blockHull, hullInterval]
+            · have hvu : v ≤ u := by omega
+              simp [polyI.go, huv, hvu, mkSegI, blockHull, hullInterval]
+          · rw [hx2]
+            by_cases huv : u ≤ v
+            · simp [polyI.go, huv, mkSegI, blockHull, hullInterval]
+            · have hvu : v ≤ u := by omega
+              simp [polyI.go, huv, hvu, mkSegI, blockHull, hullInterval]
+        · by_cases huv : u ≤ v
+          · simp [polyI.go, huv, mkSegI, blockHull, hullInterval]
+          · have hvu : v ≤ u := by omega
+            simp [polyI.go, huv, hvu, mkSegI, blockHull, hullInterval]
+      | cons w tl2 =>
+        obtain ⟨hneT, hfT, hlT, hsT, heT, hmemT, hexT⟩ := ih (n + 1) (by simp)
+        let s0 : Seg Int := if u ≤ v then mkSegI .up u v n else mkSegI .down v u n
+        have hgo : polyI.go n (u :: v :: w :: tl2) = s0 :: polyI.go (n + 1) (v :: w :: tl2) := rfl
+        have hne_all : polyI.go n (u :: v :: w :: tl2) ≠ [] := by simp [hgo]
+        have hh_aux : ∀ (ts : List (Seg Int)) (hneTs : ts ≠ []),
+            (blockHull (s0 :: ts) (List.cons_ne_nil _ _)).lo = min s0.range.lo (blockHull ts hneTs).lo ∧
+            (blockHull (s0 :: ts) (List.cons_ne_nil _ _)).hi = max s0.range.hi (blockHull ts hneTs).hi := by
+          intro ts hneTs
+          cases ts with
+          | nil => exact False.elim (hneTs rfl)
+          | cons t0 tRest =>
+            have hhc := hullInterval_cons_eq s0.range t0.range (tRest.map Seg.range)
+            simpa [blockHull, List.map_cons] using hhc
+        have hh_lo : (blockHull (polyI.go n (u :: v :: w :: tl2)) hne_all).lo =
+            min s0.range.lo (blockHull (polyI.go (n + 1) (v :: w :: tl2)) hneT).lo :=
+          (hh_aux (polyI.go (n + 1) (v :: w :: tl2)) hneT).1
+        have hh_hi : (blockHull (polyI.go n (u :: v :: w :: tl2)) hne_all).hi =
+            max s0.range.hi (blockHull (polyI.go (n + 1) (v :: w :: tl2)) hneT).hi :=
+          (hh_aux (polyI.go (n + 1) (v :: w :: tl2)) hneT).2
+        have hs0_uv : (s0.range.lo = u ∧ s0.range.hi = v) ∨ (s0.range.lo = v ∧ s0.range.hi = u) := by
+          by_cases huv : u ≤ v
+          · left; simp [s0, huv, mkSegI]
+          · right; have hvu : v ≤ u := by omega
+            simp [s0, huv, hvu, mkSegI]
+        refine ⟨hne_all, ?_, ?_, ?_, ?_, ?_, ?_⟩
+        · by_cases huv : u ≤ v
+          · simp [hgo, s0, huv, mkSegI]
+          · have hvu : v ≤ u := by omega
+            simp [hgo, s0, huv, hvu, mkSegI]
+        · simp only [hgo, List.getLast_cons hneT, hlT, List.length_cons]; omega
+        · by_cases huv : u ≤ v
+          · simp [hgo, s0, huv, mkSegI, Seg.zigStart]
+          · have hvu : v ≤ u := by omega
+            simp [hgo, s0, huv, hvu, mkSegI, Seg.zigStart]
+        · simpa [hgo, List.getLast_cons hneT] using heT
+        · intro x hx
+          rw [hh_lo, hh_hi]
+          rcases List.mem_cons.mp hx with hxu | hx'
+          · rw [hxu]
+            rcases hs0_uv with ⟨hl0, hh0⟩ | ⟨hl0, hh0⟩
+            · have huv : u ≤ v := by rw [← hl0, ← hh0]; exact s0.range.ordered
+              exact ⟨by rw [hl0]; exact min_le_left _ _, le_trans huv (by rw [hh0]; exact le_max_left _ _)⟩
+            · have hvu : v ≤ u := by rw [← hl0, ← hh0]; exact s0.range.ordered
+              exact ⟨le_trans (min_le_left _ _) (by rw [hl0]; exact hvu), by rw [hh0]; exact le_max_left _ _⟩
+          · have hm := hmemT x hx'
+            exact ⟨le_trans (min_le_right _ _) hm.1, le_trans hm.2 (le_max_right _ _)⟩
+        · rw [hh_lo, hh_hi]
+          constructor
+          · rcases min_choice s0.range.lo (blockHull (polyI.go (n + 1) (v :: w :: tl2)) hneT).lo with h | h
+            · rw [h]; rcases hs0_uv with ⟨hl0, _⟩ | ⟨hl0, _⟩ <;> simp [hl0]
+            · rw [h]; exact List.mem_cons_of_mem u hexT.1
+          · rcases max_choice s0.range.hi (blockHull (polyI.go (n + 1) (v :: w :: tl2)) hneT).hi with h | h
+            · rw [h]; rcases hs0_uv with ⟨_, hh0⟩ | ⟨_, hh0⟩ <;> simp [hh0]
+            · rw [h]; exact List.mem_cons_of_mem u hexT.2
+
+private theorem polyI_go_src (n : Nat) (l : List Int) (m : Nat) (hm : m < (polyI.go n l).length) :
+    ((polyI.go n l)[m]'hm).source = ⟨n + m, n + m + 1, by omega⟩ := by
+  induction l generalizing n m with
+  | nil => simp [polyI.go] at hm
+  | cons u rest ih =>
+    cases rest with
+    | nil => simp [polyI.go] at hm
+    | cons v tl =>
+      cases m with
+      | zero =>
+        by_cases huv : u ≤ v
+        · simp [polyI.go, huv, mkSegI]
+        · have hvu : v ≤ u := by omega
+          simp [polyI.go, huv, hvu, mkSegI]
+      | succ m' =>
+        have hm' : m' < (polyI.go (n + 1) (v :: tl)).length := by
+          simpa [polyI.go] using hm
+        have hrec := ih (n + 1) m' hm'
+        simp only [polyI.go, List.getElem_cons_succ, hrec]
+        congr 1 <;> omega
+
+private theorem foldl_join_bounds (acc : Span) (ys : List (Seg ℚ)) (hne_y : ys ≠ [])
+    (hle_f : ∀ y ∈ ys, acc.first ≤ y.source.first)
+    (k : Nat) (hlast_k : (ys.getLast hne_y).source.last = k)
+    (hle_k : ∀ y ∈ ys, y.source.last ≤ k) (hacc_k : acc.last ≤ k) :
+    (ys.foldl (fun src s => src.join s.source) acc).first = acc.first ∧
+    (ys.foldl (fun src s => src.join s.source) acc).last = k := by
+  induction ys generalizing acc with
+  | nil => exact False.elim (hne_y rfl)
+  | cons y rest ih =>
+    cases rest with
+    | nil =>
+      simp only [List.foldl_cons, List.foldl_nil, Span.join]
+      have hf1 := hle_f y List.mem_cons_self
+      have hl1 : y.source.last = k := by simpa using hlast_k
+      exact ⟨min_eq_left hf1, by rw [hl1]; exact max_eq_right hacc_k⟩
+    | cons y2 r2 =>
+      simp only [List.foldl_cons]
+      have hf1 := hle_f y List.mem_cons_self
+      have hstep := ih (acc.join y.source) (by simp)
+        (fun z hz => by
+          simp only [Span.join, min_eq_left hf1]
+          exact hle_f z (List.mem_cons_of_mem y hz))
+        (by simpa using hlast_k)
+        (fun z hz => hle_k z (List.mem_cons_of_mem y hz))
+        (by
+          simp only [Span.join]
+          exact max_le hacc_k (hle_k y List.mem_cons_self))
+      simpa [Span.join, min_eq_left hf1] using hstep
+
+/-- 辅助构造定理：将任意观测完备且位于 `fullW1` 之后（起止坐标 `17..17+stop`）的新段 `uExt` 追加到 `frame1_fullW1` 末尾，所得扩展分析器仍满足 `SmallDivTriggersBigTurn = true`。 -/
+private theorem append_uExt_preserves_smallDiv
+    (pBlock : List ℚ) (stop : Nat) (uExt : Seg ℚ) (huExt_ep : Endpoints uExt)
+    (hlen_pB : pBlock.length = stop + 1)
+    (huExt_src : uExt.source = ⟨fullW1.length, fullW1.length + stop, by omega⟩)
+    (hbounds_pBlock : DivGeometry.bounds? (hW1 ++ (tailW1 ++ pBlock)) uExt.source =
+      some (uExt.range.lo, uExt.range.hi))
+    (huExt_start_eq : (hW1 ++ (tailW1 ++ pBlock))[uExt.source.first]? = some huExt_ep.entry)
+    (huExt_end_eq : (hW1 ++ (tailW1 ++ pBlock))[uExt.source.last]? = some huExt_ep.exit) :
+    ∃ (analyse : DivAnalysis anySeededRule)
+      (g : DivFrame anySeededRule 1 (hW1 ++ (tailW1 ++ pBlock)))
+      (idx : Fin g.stage.steps.length),
+      SmallDivTriggersBigTurn anySeededRule analyse 0 1 0 12 hW1 (tailW1 ++ pBlock) .up specW1 .strict = true ∧
+      analyse 1 (hW1 ++ (tailW1 ++ pBlock)) = some g ∧
+      g.stage.steps[idx.val] = uExt := by
+  let fullExt : List ℚ := hW1 ++ (tailW1 ++ pBlock)
+  have hfullExt_eq : fullExt = fullW1 ++ pBlock := by simp [fullExt, fullW1, List.append_assoc]
+  let steps1_ext : List (Seg ℚ) := steps1_fullW1 ++ [uExt]
+  have hlen_s1 : steps1_fullW1.length = 11 := rfl
+  have hprefix_obs : ∀ (w : Span), w.last < fullW1.length →
+      DivGeometry.bounds? fullExt w = DivGeometry.bounds? fullW1 w := by
+    intro w hw
+    unfold DivGeometry.bounds? DivGeometry.samples
+    have hw_ext : w.last < fullExt.length := by rw [hfullExt_eq, List.length_append]; omega
+    simp only [show ¬ (w.last ≥ fullExt.length) by omega, show ¬ (w.last ≥ fullW1.length) by omega, ↓reduceIte]
+    have hex_eq : fullExt.extract w.first (w.last + 1) = fullW1.extract w.first (w.last + 1) := by
+      rw [hfullExt_eq, List.extract_eq_take_drop, List.extract_eq_take_drop]
+      rw [List.drop_append_of_le_length (by have := w.ordered; omega)]
+      rw [List.take_append_of_le_length (by simp [List.length_drop]; omega)]
+    rw [hex_eq]
+  have hprefix_get : ∀ (k : Nat), k < fullW1.length → fullExt[k]? = fullW1[k]? := by
+    intro k hk; rw [hfullExt_eq, List.getElem?_append_left hk]
+  have hex_steps1 : ∀ a b, b ≤ steps1_fullW1.length →
+      steps1_ext.extract a b = steps1_fullW1.extract a b := by
+    intro a b hb
+    simp only [steps1_ext, List.extract_eq_take_drop]
+    by_cases ha : a ≤ steps1_fullW1.length
+    · rw [List.drop_append_of_le_length ha, List.take_append_of_le_length (by simp [List.length_drop]; omega)]
+    · have h0 : b - a = 0 := by omega
+      simp [h0]
+  have hseed_steps1 : ∀ k, k + 3 ≤ steps1_fullW1.length →
+      Center.CanSeedCenter steps1_ext k = Center.CanSeedCenter steps1_fullW1 k := by
+    intro k hk
+    unfold Center.CanSeedCenter
+    simp only [steps1_ext, List.getElem?_append_left (by omega : k < steps1_fullW1.length),
+      List.getElem?_append_left (by omega : k + 1 < steps1_fullW1.length),
+      List.getElem?_append_left (by omega : k + 2 < steps1_fullW1.length)]
+  let finA_ext : Finished steps1_ext :=
+    ⟨0, 8, by simp [steps1_ext, hlen_s1], [zA_W1, zB_W1],
+      by intro z hz; have hi := finA_W1.inside z hz
+         refine ⟨hi.1, hi.2.1, ?_⟩
+         rw [hex_steps1 _ _ (by have := hi.2.1; simp [finA_W1] at this; omega)]
+         exact hi.2.2,
+      finA_W1.ordered,
+      by intro i hi hge hle hseed
+         have hi11 : i + 3 ≤ steps1_fullW1.length := by rw [hlen_s1]; omega
+         rw [hseed_steps1 i hi11] at hseed
+         exact finA_W1.accounted i hi hge hle hseed⟩
+  let finB_ext : Finished steps1_ext :=
+    ⟨8, 11, by simp [steps1_ext, hlen_s1], [zC_W1],
+      by intro z hz; have hi := finB_W1.inside z hz
+         refine ⟨hi.1, hi.2.1, ?_⟩
+         rw [hex_steps1 _ _ (by have := hi.2.1; simp [finB_W1] at this; omega)]
+         exact hi.2.2,
+      finB_W1.ordered,
+      by intro i hi hge hle hseed
+         have hi11 : i + 3 ≤ steps1_fullW1.length := by rw [hlen_s1]; omega
+         rw [hseed_steps1 i hi11] at hseed
+         exact finB_W1.accounted i hi hge hle hseed⟩
+  let price_ext : ∀ i : Fin steps1_ext.length, Endpoints (steps1_ext[i.val]) := fun i =>
+    if hi : i.val < steps1_fullW1.length then
+      (List.getElem_append_left hi : steps1_ext[i.val] = steps1_fullW1[i.val]'hi).symm ▸
+        ledger1_fullW1.price ⟨i.val, hi⟩
+    else
+      (show steps1_ext[i.val] = uExt by
+        have heq : i.val = steps1_fullW1.length := by have := i.isLt; simp [steps1_ext] at this; omega
+        simp [steps1_ext, heq]).symm ▸ huExt_ep
+  let ledger1_ext : StageLedger anySeededRule 1 steps1_ext [0, 8, 11] :=
+    ⟨by simp [steps1_ext, hlen_s1],
+     price_ext,
+     by intro p hp
+        simp only [List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.zipIdx_cons,
+          List.zipIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl
+        · simp only [anySeededRule, Option.isSome_ite]
+          refine ⟨by decide, by simp [steps1_ext, hlen_s1], ?_⟩
+          refine List.any_eq_true.mpr ⟨0, by decide, ?_⟩
+          rw [hseed_steps1 0 (by omega)]; decide
+        · simp only [anySeededRule, Option.isSome_ite]
+          refine ⟨by decide, by simp [steps1_ext, hlen_s1], ?_⟩
+          refine List.any_eq_true.mpr ⟨0, by decide, ?_⟩
+          rw [hseed_steps1 8 (by omega)]; decide,
+     [finA_ext, finB_ext], rfl,
+     [zA_W1, zB_W1, zC_W1], ledger1_fullW1.chronological,
+     by intro z hz
+        have ha := ledger1_fullW1.actual z hz
+        refine ⟨by simp [steps1_ext]; omega, ?_⟩
+        rw [hex_steps1 _ _ ha.1]; exact ha.2,
+     ledger1_fullW1.respectsCuts,
+     by intro b hb
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+        rcases hb with rfl | rfl
+        · exact ledger1_fullW1.accounts finA_W1 (by simp [ledger1_fullW1])
+        · exact ledger1_fullW1.accounts finB_W1 (by simp [ledger1_fullW1]),
+     0, by simp⟩
+  let frame1_ext : DivFrame anySeededRule 1 fullExt :=
+    ⟨⟨1, anySeededRule, steps1_ext, [0, 8, 11], ledger1_ext,
+        fun i => steps1_ext[i]?.map Seg.dir, fun h => by simp at h⟩,
+     rfl, rfl,
+     fun i => by
+       by_cases hi : i.val < steps1_fullW1.length
+       · have hget : steps1_ext[i.val]'i.isLt = steps1_fullW1[i.val]'hi := List.getElem_append_left hi
+         have hobs0 := frame1_fullW1.observed ⟨i.val, hi⟩
+         have hlt_w : (steps1_fullW1[i.val]'hi).source.last < fullW1.length := hobs0.1
+         have hlt_f : (steps1_fullW1[i.val]'hi).source.first < fullW1.length :=
+           lt_of_le_of_lt (steps1_fullW1[i.val]'hi).source.ordered hlt_w
+         have hep_e : (price_ext i).entry = (ledger1_fullW1.price ⟨i.val, hi⟩).entry := by
+           simp only [price_ext, hi, ↓reduceDIte]
+           exact endpoints_cast_entry _ _
+         have hep_x : (price_ext i).exit = (ledger1_fullW1.price ⟨i.val, hi⟩).exit := by
+           simp only [price_ext, hi, ↓reduceDIte]
+           exact endpoints_cast_exit _ _
+         change (steps1_ext[i.val]'i.isLt).source.last < fullExt.length ∧
+           DivGeometry.bounds? fullExt (steps1_ext[i.val]'i.isLt).source =
+             some ((steps1_ext[i.val]'i.isLt).range.lo, (steps1_ext[i.val]'i.isLt).range.hi) ∧
+           fullExt[(steps1_ext[i.val]'i.isLt).source.first]? = some (price_ext i).entry ∧
+           fullExt[(steps1_ext[i.val]'i.isLt).source.last]? = some (price_ext i).exit
+         rw [hep_e, hep_x, hget]
+         exact ⟨by have hle_fe : fullExt.length = fullW1.length + pBlock.length := by rw [hfullExt_eq, List.length_append]
+                   omega,
+           by rw [hprefix_obs _ hlt_w]; exact hobs0.2.1,
+           by rw [hprefix_get _ hlt_f]; exact hobs0.2.2.1,
+           by rw [hprefix_get _ hlt_w]; exact hobs0.2.2.2⟩
+       · have hget : steps1_ext[i.val]'i.isLt = uExt := by
+           have heq : i.val = steps1_fullW1.length := by
+             have := i.isLt; simp [steps1_ext] at this; omega
+           simp [steps1_ext, heq]
+         have hep_e : (price_ext i).entry = huExt_ep.entry := by
+           simp only [price_ext, hi, ↓reduceDIte]
+           exact endpoints_cast_entry _ _
+         have hep_x : (price_ext i).exit = huExt_ep.exit := by
+           simp only [price_ext, hi, ↓reduceDIte]
+           exact endpoints_cast_exit _ _
+         change (steps1_ext[i.val]'i.isLt).source.last < fullExt.length ∧
+           DivGeometry.bounds? fullExt (steps1_ext[i.val]'i.isLt).source =
+             some ((steps1_ext[i.val]'i.isLt).range.lo, (steps1_ext[i.val]'i.isLt).range.hi) ∧
+           fullExt[(steps1_ext[i.val]'i.isLt).source.first]? = some (price_ext i).entry ∧
+           fullExt[(steps1_ext[i.val]'i.isLt).source.last]? = some (price_ext i).exit
+         rw [hep_e, hep_x, hget]
+         exact ⟨by rw [huExt_src, hfullExt_eq, List.length_append, hlen_pB]; dsimp; omega,
+           hbounds_pBlock, huExt_start_eq, huExt_end_eq⟩,
+     by
+       rw [List.pairwise_append]
+       refine ⟨frame1_fullW1.chronological, by simp, ?_⟩
+       intro a ha b hb
+       simp only [List.mem_singleton] at hb; subst hb
+       rw [huExt_src]; dsimp
+       obtain ⟨m, hm, rfl⟩ := List.getElem_of_mem ha
+       have hobs_m : (steps1_fullW1[m]'hm).source.last < fullW1.length := (frame1_fullW1.observed ⟨m, hm⟩).1
+       omega,
+     none, by intro j hj; simp at hj⟩
+  let frame0_ext : DivFrame anySeededRule 0 fullExt :=
+    ⟨frame0_fullW1.stage, rfl, rfl,
+     fun i => by
+       have hobs0 := frame0_fullW1.observed i
+       have hlt_w : frame0_fullW1.stage.steps[i.val].source.last < fullW1.length := hobs0.1
+       have hlt_f : frame0_fullW1.stage.steps[i.val].source.first < fullW1.length :=
+         lt_of_le_of_lt frame0_fullW1.stage.steps[i.val].source.ordered hlt_w
+       refine ⟨by rw [hfullExt_eq, List.length_append]; omega,
+         by rw [hprefix_obs _ hlt_w]; exact hobs0.2.1,
+         by rw [hprefix_get _ hlt_f]; exact hobs0.2.2.1,
+         by rw [hprefix_get _ hlt_w]; exact hobs0.2.2.2⟩,
+     frame0_fullW1.chronological, none, by intro j hj; simp at hj⟩
+  let analyseExt : DivAnalysis anySeededRule := fun depth h =>
+    if h0 : depth = 0 ∧ h = hW1 then some (h0.1 ▸ h0.2 ▸ frame0_hW1)
+    else if h0f : depth = 0 ∧ h = fullExt then some (h0f.1 ▸ h0f.2 ▸ frame0_ext)
+    else if h1f : depth = 1 ∧ h = fullExt then some (h1f.1 ▸ h1f.2 ▸ frame1_ext)
+    else none
+  have hlen_fullExt_ne : fullExt ≠ hW1 := by
+    intro heq
+    have := congrArg List.length heq
+    rw [hfullExt_eq, List.length_append] at this
+    have : hW1.length = 13 := rfl
+    have : fullW1.length = 17 := rfl
+    omega
+  have ha0_f : analyseExt 0 fullExt = some frame0_ext := by simp [analyseExt, hlen_fullExt_ne]
+  have ha1_f : analyseExt 1 fullExt = some frame1_ext := by simp [analyseExt]
+  have hsd : SmallDivTriggersBigTurn anySeededRule analyseExt 0 1 0 12 hW1 (tailW1 ++ pBlock) .up specW1 .strict = true := by
+    unfold SmallDivTriggersBigTurn
+    have hdiv0 : DivConfirmed anySeededRule analyseExt 0 0 hW1 ((tailW1 ++ pBlock).take 1) .up specW1 .strict = true := by
+      have ht1 : (tailW1 ++ pBlock).take 1 = tailW1.take 1 := rfl
+      rw [ht1]
+      have hW1_div : DivConfirmed anySeededRule analyseW1 0 0 hW1 (tailW1.take 1) .up specW1 .strict = true := by
+        decide +kernel
+      have hsame0 : analyseExt 0 hW1 = analyseW1 0 hW1 := by simp [analyseExt, analyseW1]
+      unfold DivConfirmed DivCrossedCore DivGeometry.confirmedBy DivOnline TrendDiv ConsolDiv at hW1_div ⊢
+      rw [hsame0]
+      exact hW1_div
+    have hany_div : (List.range (tailW1 ++ pBlock).length).any (fun n =>
+        DivConfirmed anySeededRule analyseExt 0 0 hW1 ((tailW1 ++ pBlock).take (n + 1)) .up specW1 .strict) = true :=
+      List.any_eq_true.mpr ⟨0, by simp [tailW1], hdiv0⟩
+    have hold : DivGeometry.oldTrend? frame1_ext.stage .up 12 = some ⟨0, 12, by decide⟩ := by
+      have hW1_old : DivGeometry.oldTrend? frame1_fullW1.stage .up 12 = some ⟨0, 12, by decide⟩ := by
+        decide +kernel
+      unfold DivGeometry.oldTrend? at hW1_old ⊢
+      have hget7 : steps1_ext[7]? = steps1_fullW1[7]? := by simp [steps1_ext, steps1_fullW1, steps1_hW1]
+      have hca : classifyTrend finA_ext = classifyTrend finA_W1 := rfl
+      have hcb : classifyTrend finB_ext = classifyTrend finB_W1 := rfl
+      dsimp only [frame1_ext, frame1_fullW1, ledger1_ext, ledger1_fullW1] at hW1_old ⊢
+      simp only [List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.find?_cons, List.find?_nil,
+        finA_ext, finB_ext, finA_W1, finB_W1, hca, hcb, hget7] at hW1_old ⊢
+      exact hW1_old
+    have hsub : DivGeometry.subBreak frame0_ext.stage ⟨0, 12, by decide⟩ (hW1.length - 1) .down true = true := by
+      change DivGeometry.subBreak frame0_fullW1.stage ⟨0, 12, by decide⟩ (hW1.length - 1) .down true = true
+      decide +kernel
+    have ha1_f' : analyseExt 1 (hW1 ++ (tailW1 ++ pBlock)) = some frame1_ext := ha1_f
+    have ha0_f' : analyseExt (1 - 1) (hW1 ++ (tailW1 ++ pBlock)) = some frame0_ext := ha0_f
+    rw [hany_div, ha1_f', ha0_f']
+    simp only [hold, Option.any_some, Dir.flip, hsub]
+    decide
+  let idx : Fin frame1_ext.stage.steps.length := ⟨steps1_fullW1.length, by simp [frame1_ext, steps1_ext]⟩
+  have hstep_get : frame1_ext.stage.steps[idx.val] = uExt := by
+    simp [frame1_ext, steps1_ext, idx]
+  exact ⟨analyseExt, frame1_ext, idx, hsd, ha1_f, hstep_get⟩
 
 /-- 在 `fullW1`（下标 0..16）后追加任意非逆向块 `ps`（顶点数 ≥ 4），将其坐标对齐后的粗化段作为附加已完成段载入大级 `DivFrame` 的末位，同时保持 `SmallDivTriggersBigTurn = true`！ -/
 theorem nonreversed_18_cooccurs_smallDiv_by_append
@@ -642,15 +1119,15 @@ theorem nonreversed_18_cooccurs_smallDiv_by_append
       analyse 1 (hExt ++ tailExt) = some g ∧
       classifyBlock blkQ (by intro h; have := hvQ.len_ge; simp [h] at this) = target ∧
       StepFromCoarsenedBlock g idx blkQ (by intro h; have := hvQ.len_ge; simp [h] at this) .firstSegment := by
-  -- 展开前提与块属性
   obtain ⟨hvb, hcls, hnrev, hps_len, hstop_ge⟩ := hspec
   have hvI : ValidBaseBlock ((polyI ps).extract 0 stop) := validBaseBlock_of_bool hvb
   have hneI : (polyI ps).extract 0 stop ≠ [] := by intro h; have := hvI.len_ge; simp [h] at this
-  have hneQ : ((polyI ps).extract 0 stop).map segIntToRat ≠ [] := by simp [hneI]
-  -- 为简化索引与避免重复，下面直接从 `blkI` 构造 `blkQ` 并核验全部性质
+  have hneQ : ((polyI ps).extract 0 stop).map segIntToRat ≠ [] := by
+    intro h; exact hneI (List.map_eq_nil_iff.mp h)
   set blkI := (polyI ps).extract 0 stop
   set blkQ := blkI.map segIntToRat
-  set pBlock := ptsToRat (ps.take (stop + 1))
+  dsimp only
+  let pBlock := ptsToRat (ps.take (stop + 1))
   have hlen_blkI : blkI.length = stop := by
     have hplen : (polyI ps).length = ps.length - 1 := by
       have : ∀ n (l : List Int), (polyI.go n l).length = l.length - 1 := by
@@ -663,18 +1140,16 @@ theorem nonreversed_18_cooccurs_smallDiv_by_append
           | cons b tl => simp [polyI.go, ih]
       exact this 0 ps
     simp [blkI, hplen]; omega
-  -- 1. 证明 `hvQ : ValidBaseBlock blkQ`
+  -- 1. `ValidBaseBlock blkQ`
   have hvQ : ValidBaseBlock blkQ := by
     refine ⟨by simp [blkQ, hvI.len_ge], ?_, ?_, ?_, ?_⟩
     · intro n a b ha hb
       simp only [blkQ, List.getElem?_map, Option.map_eq_some_iff] at ha hb
-      obtain ⟨a', ha', rfl⟩ := ha
-      obtain ⟨b', hb', rfl⟩ := hb
+      obtain ⟨a', ha', rfl⟩ := ha; obtain ⟨b', hb', rfl⟩ := hb
       exact hvI.alt ha' hb'
     · intro n a b ha hb
       simp only [blkQ, List.getElem?_map, Option.map_eq_some_iff] at ha hb
-      obtain ⟨a', ha', rfl⟩ := ha
-      obtain ⟨b', hb', rfl⟩ := hb
+      obtain ⟨a', ha', rfl⟩ := ha; obtain ⟨b', hb', rfl⟩ := hb
       have heq := hvI.joined ha' hb'
       cases ha'd : a'.dir <;> cases hb'd : b'.dir <;>
         simp [segIntToRat, Seg.zigEnd, Seg.zigStart, ha'd, hb'd] at heq ⊢ <;>
@@ -682,7 +1157,8 @@ theorem nonreversed_18_cooccurs_smallDiv_by_append
     · intro s hs
       obtain ⟨a', ha', rfl⟩ := List.mem_map.mp hs
       have hlt := hvI.strict a' ha'
-      simpa [segIntToRat] using (Int.cast_lt (R := ℚ)).mpr hlt
+      change ((a'.range.lo : Int) : ℚ) < ((a'.range.hi : Int) : ℚ)
+      exact_mod_cast hlt
     · obtain ⟨k, hk_le, hseed⟩ := hvI.seeded
       refine ⟨k, by simp [blkQ]; exact hk_le, ?_⟩
       unfold Center.CanSeedCenter at hseed ⊢
@@ -691,19 +1167,21 @@ theorem nonreversed_18_cooccurs_smallDiv_by_append
       have hc : blkI[k + 2]? = some blkI[k + 2] := List.getElem?_eq_getElem (by omega)
       rw [ha, hb, hc] at hseed
       simp only [blkQ, List.getElem?_map, ha, hb, hc, Option.map_some, decide_eq_true_eq] at hseed ⊢
-      unfold Center.seedBounds at hseed ⊢
-      simp only [segIntToRat]
-      exact_mod_cast hseed
-  -- 2. 证明 `blockHull` 与 `classifyBlock` 在 `Int → ℚ` 提升下完全保持
+      have hle_c : ∀ (x y : Int), x ≤ y → (x : ℚ) ≤ (y : ℚ) := fun _ _ h => by exact_mod_cast h
+      simp only [Center.seedBounds, segIntToRat, max_le_iff, le_min_iff] at hseed ⊢
+      exact ⟨⟨⟨⟨hle_c _ _ hseed.1.1.1.1, hle_c _ _ hseed.1.1.1.2⟩, hle_c _ _ hseed.1.1.2⟩,
+              ⟨⟨hle_c _ _ hseed.1.2.1.1, hle_c _ _ hseed.1.2.1.2⟩, hle_c _ _ hseed.1.2.2⟩⟩,
+             ⟨⟨hle_c _ _ hseed.2.1.1, hle_c _ _ hseed.2.1.2⟩, hle_c _ _ hseed.2.2⟩⟩
+  -- 2. `Int → ℚ` 提升保持 `blockHull` / `blockStart` / `blockEnd` / `classifyBlock`
   have hcast_hull : (blockHull blkQ hneQ).lo = ((blockHull blkI hneI).lo : ℚ) ∧
       (blockHull blkQ hneQ).hi = ((blockHull blkI hneI).hi : ℚ) := by
     have hfold : ∀ (acc : Bar Int) (bs : List (Bar Int)),
-        let fI := bs.foldl (fun x y => ⟨min x.lo y.lo, max x.hi y.hi,
+        let fI : Bar Int := bs.foldl (fun x y => ⟨min x.lo y.lo, max x.hi y.hi,
           le_trans (min_le_left _ _) (le_trans x.ordered (le_max_left _ _))⟩) acc
-        let fQ := (bs.map (fun b => (⟨(b.lo : ℚ), (b.hi : ℚ), by exact_mod_cast b.ordered⟩ : Bar ℚ))).foldl
-          (fun x y => ⟨min x.lo y.lo, max x.hi y.hi,
-            le_trans (min_le_left _ _) (le_trans x.ordered (le_max_left _ _))⟩)
-          ⟨(acc.lo : ℚ), (acc.hi : ℚ), by exact_mod_cast acc.ordered⟩
+        let fQ : Bar ℚ := (bs.map (fun b => (⟨(b.lo : ℚ), (b.hi : ℚ), by exact_mod_cast b.ordered⟩ : Bar ℚ))).foldl
+          (fun (x y : Bar ℚ) => (⟨min x.lo y.lo, max x.hi y.hi,
+            le_trans (min_le_left _ _) (le_trans x.ordered (le_max_left _ _))⟩ : Bar ℚ))
+          (⟨(acc.lo : ℚ), (acc.hi : ℚ), by exact_mod_cast acc.ordered⟩ : Bar ℚ)
         fQ.lo = (fI.lo : ℚ) ∧ fQ.hi = (fI.hi : ℚ) := by
       intro acc bs
       induction bs generalizing acc with
@@ -711,48 +1189,65 @@ theorem nonreversed_18_cooccurs_smallDiv_by_append
       | cons b rest ih =>
         have hstep := ih ⟨min acc.lo b.lo, max acc.hi b.hi,
           le_trans (min_le_left _ _) (le_trans acc.ordered (le_max_left _ _))⟩
-        have hmin : min (acc.lo : ℚ) (b.lo : ℚ) = ((min acc.lo b.lo : Int) : ℚ) := by exact_mod_cast rfl
-        have hmax : max (acc.hi : ℚ) (b.hi : ℚ) = ((max acc.hi b.hi : Int) : ℚ) := by exact_mod_cast rfl
+        have hmin : min (acc.lo : ℚ) (b.lo : ℚ) = ((min acc.lo b.lo : Int) : ℚ) := by
+          by_cases h : acc.lo ≤ b.lo
+          · have hq : (acc.lo : ℚ) ≤ (b.lo : ℚ) := by exact_mod_cast h
+            simp [min_eq_left h, min_eq_left hq]
+          · have h' : b.lo ≤ acc.lo := by omega
+            have hq : (b.lo : ℚ) ≤ (acc.lo : ℚ) := by exact_mod_cast h'
+            simp [min_eq_right h', min_eq_right hq]
+        have hmax : max (acc.hi : ℚ) (b.hi : ℚ) = ((max acc.hi b.hi : Int) : ℚ) := by
+          by_cases h : acc.hi ≤ b.hi
+          · have hq : (acc.hi : ℚ) ≤ (b.hi : ℚ) := by exact_mod_cast h
+            simp [max_eq_right h, max_eq_right hq]
+          · have h' : b.hi ≤ acc.hi := by omega
+            have hq : (b.hi : ℚ) ≤ (acc.hi : ℚ) := by exact_mod_cast h'
+            simp [max_eq_left h', max_eq_left hq]
         simpa [List.foldl, List.map, hmin, hmax] using hstep
-    cases hb : blkI with
-    | nil => exact False.elim (hneI hb)
-    | cons a tail =>
-      have hmap : (a :: tail).map segIntToRat = segIntToRat a :: tail.map segIntToRat := rfl
-      have hmap_r : (tail.map segIntToRat).map Seg.range =
-          (tail.map Seg.range).map (fun b => ⟨(b.lo : ℚ), (b.hi : ℚ), by exact_mod_cast b.ordered⟩) := by
-        simp [List.map_map, Function.comp_def, segIntToRat]
-      have hf := hfold a.range (tail.map Seg.range)
-      simpa [blkQ, hb, blockHull, hullInterval, hmap, hmap_r, segIntToRat] using hf
+    have haux : ∀ (l : List (Seg Int)) (hl : l ≠ []),
+        (blockHull (l.map segIntToRat) (fun h => hl (List.map_eq_nil_iff.mp h))).lo = ((blockHull l hl).lo : ℚ) ∧
+        (blockHull (l.map segIntToRat) (fun h => hl (List.map_eq_nil_iff.mp h))).hi = ((blockHull l hl).hi : ℚ) := by
+      intro l hl
+      cases l with
+      | nil => exact False.elim (hl rfl)
+      | cons a tail =>
+        have hmap_r : (tail.map segIntToRat).map Seg.range =
+            (tail.map Seg.range).map (fun b => (⟨(b.lo : ℚ), (b.hi : ℚ), by exact_mod_cast b.ordered⟩ : Bar ℚ)) := by
+          simp [List.map_map, Function.comp_def, segIntToRat]
+        simp only [List.map_cons]
+        simpa [blockHull, hullInterval, hmap_r, segIntToRat] using hfold a.range (tail.map Seg.range)
+    exact haux blkI hneI
   have hcast_start : blockStart blkQ hneQ = ((blockStart blkI hneI : Int) : ℚ) := by
-    cases hb : blkI with
-    | nil => exact False.elim (hneI hb)
-    | cons a tail =>
-      cases hd : a.dir <;> simp [blkQ, hb, blockStart, segIntToRat, Seg.zigStart, hd]
+    have haux : ∀ (l : List (Seg Int)) (hl : l ≠ []),
+        blockStart (l.map segIntToRat) (fun h => hl (List.map_eq_nil_iff.mp h)) = ((blockStart l hl : Int) : ℚ) := by
+      intro l hl
+      cases l with
+      | nil => exact False.elim (hl rfl)
+      | cons a tail => cases hd : a.dir <;> simp [blockStart, segIntToRat, Seg.zigStart, hd]
+    exact haux blkI hneI
   have hcast_end : blockEnd blkQ hneQ = ((blockEnd blkI hneI : Int) : ℚ) := by
-    have hgl : blkQ.getLast hneQ = segIntToRat (blkI.getLast hneI) := by
-      simp [blkQ, List.getLast_map]
-    unfold blockEnd
-    rw [hgl]
+    have hgl : blkQ.getLast hneQ = segIntToRat (blkI.getLast hneI) := by simp [blkQ, List.getLast_map]
+    unfold blockEnd; rw [hgl]
     cases hd : (blkI.getLast hneI).dir <;> simp [segIntToRat, Seg.zigEnd, hd]
   have hcast_dir : (blkQ.head hneQ).dir = (blkI.head hneI).dir := by
-    cases hb : blkI with
-    | nil => exact False.elim (hneI hb)
-    | cons a tail => simp [blkQ, hb, segIntToRat]
+    have haux : ∀ (l : List (Seg Int)) (hl : l ≠ []),
+        ((l.map segIntToRat).head (fun h => hl (List.map_eq_nil_iff.mp h))).dir = (l.head hl).dir := by
+      intro l hl; cases l with | nil => exact False.elim (hl rfl) | cons a tail => rfl
+    exact haux blkI hneI
   have hclsQ : classifyBlock blkQ hneQ = classifyBlock blkI hneI := by
     unfold classifyBlock
     have hlenQ : blkQ.length = blkI.length := List.length_map _
+    have heq_iff : ∀ (a b : Int), ((a : ℚ) = (b : ℚ)) ↔ a = b := fun _ _ => by exact_mod_cast Iff.rfl
+    have hlt_iff : ∀ (a b : Int), ((a : ℚ) < (b : ℚ)) ↔ a < b := fun _ _ => by exact_mod_cast Iff.rfl
     have hext : ∀ (a b c : Int), extLocOf (a : ℚ) (b : ℚ) (c : ℚ) = extLocOf a b c := by
-      intro a b c
-      unfold extLocOf
-      by_cases h1 : a = c <;> by_cases h2 : b = c <;> simp [h1, h2]
+      intro a b c; unfold extLocOf
+      by_cases h1 : a = c <;> by_cases h2 : b = c <;> simp [h1, h2, heq_iff]
     have hnr : ∀ (d : Dir) (a b : Int), netRelOf d (a : ℚ) (b : ℚ) = netRelOf d a b := by
-      intro d a b
-      unfold netRelOf
+      intro d a b; unfold netRelOf
       by_cases h1 : a = b
       · simp [h1]
-      · cases d <;> by_cases h2 : a < b <;> by_cases h3 : b < a <;> simp [h1, h2, h3]
+      · cases d <;> by_cases h2 : a < b <;> by_cases h3 : b < a <;> simp [h1, h2, h3, heq_iff, hlt_iff]
     simp [hlenQ, hcast_dir, hcast_hull.1, hcast_hull.2, hcast_start, hcast_end, hext, hnr]
-  -- 与 `target` 对齐
   have hpoly_take : ∀ (n : Nat) (l : List Int) (k : Nat),
       polyI.go n (l.take (k + 1)) = (polyI.go n l).take k := by
     intro n l k
@@ -778,286 +1273,123 @@ theorem nonreversed_18_cooccurs_smallDiv_by_append
     · rename_i hne'
       have h1 : classifyBlock (polyI (ps.take (stop + 1))) hne' = target := Option.some.inj hcls
       have htrans : ∀ (l1 l2 : List (Seg Int)) (h1 : l1 ≠ []) (h2 : l2 ≠ []),
-          l1 = l2 → classifyBlock l1 h1 = classifyBlock l2 h2 := by
-        intro l1 l2 h1 h2 h; subst h; rfl
+          l1 = l2 → classifyBlock l1 h1 = classifyBlock l2 h2 := by intro l1 l2 h1 h2 h; subst h; rfl
       exact (htrans _ _ hneI hne' hblkI_eq).trans h1
     · rename_i hneg; exact False.elim (hneg hne_t)
   have hclsQ_target : classifyBlock blkQ hneQ = target := hclsQ.trans hclsI
-  -- 3. 构造 `hExt ++ tailExt` 的坐标对齐的 `blkQ_shifted`（把 `source` 平移到 `17..17+stop`）
-  let baseOff : Nat := fullW1.length  -- 17
-  have hbaseOff : baseOff = 17 := rfl
+  -- 3. 构造平移后的 `blkQ'` 及其粗化段 `uExt`
+  let baseOff : Nat := fullW1.length
   let shiftSeg : Seg ℚ → Seg ℚ := fun s =>
     ⟨s.dir, s.range, ⟨s.source.first + baseOff, s.source.last + baseOff, by have := s.source.ordered; omega⟩⟩
   let blkQ' := blkQ.map shiftSeg
-  have hneQ' : blkQ' ≠ [] := by simp [blkQ', hneQ]
-  -- 证明 `polyI (ps.take (stop + 1))` 的端点、极值与 `pBlock` 完全一致
-  have hpoly_props : ∀ (n : Nat) (l : List Int) (hl : 2 ≤ l.length),
-      let segs := polyI.go n l
-      ∃ (hneS : segs ≠ []),
-        (segs.head hneS).source.first = n ∧
-        (segs.getLast hneS).source.last = n + (l.length - 1) ∧
-        (segs.head hneS).zigStart = l[0]'(by omega) ∧
-        (segs.getLast hneS).zigEnd = l[l.length - 1]'(by omega) ∧
-        (∀ x ∈ l, (blockHull segs hneS).lo ≤ x ∧ x ≤ (blockHull segs hneS).hi) ∧
-        ((blockHull segs hneS).lo ∈ l ∧ (blockHull segs hneS).hi ∈ l) := by
-    intro n l hl
-    induction l generalizing n with
-    | nil => simp at hl
-    | cons a rest ih =>
-      cases rest with
-      | nil => simp at hl
-      | cons b tl =>
-        cases tl with
-        | nil =>
-          refine ⟨by simp [polyI.go], ?_, ?_, ?_, ?_, ?_, ?_⟩
-          · by_cases hab : a ≤ b <;> simp [polyI.go, hab, mkSegI]
-          · by_cases hab : a ≤ b <;> simp [polyI.go, hab, mkSegI]
-          · by_cases hab : a ≤ b
-            · simp [polyI.go, hab, mkSegI, Seg.zigStart]
-            · have hba : b ≤ a := by omega
-              simp [polyI.go, hab, hba, mkSegI, Seg.zigStart]
-          · by_cases hab : a ≤ b
-            · simp [polyI.go, hab, mkSegI, Seg.zigEnd]
-            · have hba : b ≤ a := by omega
-              simp [polyI.go, hab, hba, mkSegI, Seg.zigEnd]
-          · intro x hx
-            simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-            rcases hx with rfl | rfl
-            · by_cases hab : a ≤ b
-              · simp [polyI.go, hab, mkSegI, blockHull, hullInterval]
-              · have hba : b ≤ a := by omega
-                simp [polyI.go, hab, hba, mkSegI, blockHull, hullInterval]
-            · by_cases hab : a ≤ b
-              · simp [polyI.go, hab, mkSegI, blockHull, hullInterval]
-              · have hba : b ≤ a := by omega
-                simp [polyI.go, hab, hba, mkSegI, blockHull, hullInterval]
-          · by_cases hab : a ≤ b
-            · simp [polyI.go, hab, mkSegI, blockHull, hullInterval]
-            · have hba : b ≤ a := by omega
-              simp [polyI.go, hab, hba, mkSegI, blockHull, hullInterval]
-        | cons c tl2 =>
-          obtain ⟨hneT, hfT, hlT, hsT, heT, hmemT, hexT⟩ := ih (n + 1) (by simp)
-          let s0 : Seg Int := if a ≤ b then mkSegI .up a b n else mkSegI .down b a n
-          have hgo : polyI.go n (a :: b :: c :: tl2) = s0 :: polyI.go (n + 1) (b :: c :: tl2) := rfl
-          have hne_all : polyI.go n (a :: b :: c :: tl2) ≠ [] := by simp [hgo]
-          -- 计算 hull(s0 :: tail) 与 hull(tail) 的关系
-          have hhull_cons : ∀ (x : Bar Int) (y : Bar Int) (ys : List (Bar Int)),
-              (hullInterval x (y :: ys)).lo = min x.lo (hullInterval y ys).lo ∧
-              (hullInterval x (y :: ys)).hi = max x.hi (hullInterval y ys).hi := by
-            intro x y ys
-            have hstep : ∀ (a1 a2 : Bar Int) (zs : List (Bar Int)),
-                (zs.foldl (fun u v => ⟨min u.lo v.lo, max u.hi v.hi,
-                  le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩)
-                  ⟨min a1.lo a2.lo, max a1.hi a2.hi,
-                    le_trans (min_le_left _ _) (le_trans a1.ordered (le_max_left _ _))⟩).lo =
-                  min a1.lo (zs.foldl (fun u v => ⟨min u.lo v.lo, max u.hi v.hi,
-                    le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩) a2).lo ∧
-                (zs.foldl (fun u v => ⟨min u.lo v.lo, max u.hi v.hi,
-                  le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩)
-                  ⟨min a1.lo a2.lo, max a1.hi a2.hi,
-                    le_trans (min_le_left _ _) (le_trans a1.ordered (le_max_left _ _))⟩).hi =
-                  max a1.hi (zs.foldl (fun u v => ⟨min u.lo v.lo, max u.hi v.hi,
-                    le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩) a2).hi := by
-              intro a1 a2 zs
-              induction zs generalizing a1 a2 with
-              | nil => exact ⟨rfl, rfl⟩
-              | cons z rest' ih' =>
-                simp only [List.foldl_cons]
-                have h1 := ih' a1 ⟨min a2.lo z.lo, max a2.hi z.hi,
-                  le_trans (min_le_left _ _) (le_trans a2.ordered (le_max_left _ _))⟩
-                have hlo : min (min a1.lo a2.lo) z.lo = min a1.lo (min a2.lo z.lo) := min_assoc _ _ _
-                have hhi : max (max a1.hi a2.hi) z.hi = max a1.hi (max a2.hi z.hi) := max_assoc _ _ _
-                simpa [hlo, hhi] using h1
-            exact hstep x y ys
-          cases htail : polyI.go (n + 1) (b :: c :: tl2) with
-          | nil => exact False.elim (hneT htail)
-          | cons t0 tRest =>
-            have hhc := hhull_cons s0.range t0.range (tRest.map Seg.range)
-            have hh_lo : (blockHull (polyI.go n (a :: b :: c :: tl2)) hne_all).lo =
-                min s0.range.lo (blockHull (polyI.go (n + 1) (b :: c :: tl2)) hneT).lo := by
-              simpa [hgo, htail, blockHull] using hhc.1
-            have hh_hi : (blockHull (polyI.go n (a :: b :: c :: tl2)) hne_all).hi =
-                max s0.range.hi (blockHull (polyI.go (n + 1) (b :: c :: tl2)) hneT).hi := by
-              simpa [hgo, htail, blockHull] using hhc.2
-            have hs0_ab : (s0.range.lo = a ∧ s0.range.hi = b) ∨ (s0.range.lo = b ∧ s0.range.hi = a) := by
-              by_cases hab : a ≤ b
-              · left; simp [s0, hab, mkSegI]
-              · right; have hba : b ≤ a := by omega; simp [s0, hab, hba, mkSegI]
-            refine ⟨hne_all, ?_, ?_, ?_, ?_, ?_, ?_⟩
-            · by_cases hab : a ≤ b <;> simp [hgo, s0, hab, mkSegI]
-            · simp only [hgo, List.getLast_cons hneT, hlT, List.length_cons]; omega
-            · by_cases hab : a ≤ b
-              · simp [hgo, s0, hab, mkSegI, Seg.zigStart]
-              · have hba : b ≤ a := by omega
-                simp [hgo, s0, hab, hba, mkSegI, Seg.zigStart]
-            · simpa [hgo, List.getLast_cons hneT] using heT
-            · intro x hx
-              rw [hh_lo, hh_hi]
-              simp only [List.mem_cons] at hx
-              rcases hx with rfl | hx'
-              · rcases hs0_ab with ⟨hl0, hh0⟩ | ⟨hl0, hh0⟩
-                · exact ⟨by rw [hl0]; exact min_le_left _ _, by rw [hh0]; exact le_max_left _ _⟩
-                · have hba : b ≤ a := by rw [← hl0, ← hh0]; exact s0.range.ordered
-                  exact ⟨le_trans (min_le_left _ _) (by rw [hl0]; exact hba), by rw [hh0]; exact le_max_left _ _⟩
-              · have hm := hmemT x hx'
-                exact ⟨le_trans (min_le_right _ _) hm.1, le_trans hm.2 (le_max_right _ _)⟩
-            · rw [hh_lo, hh_hi]
-              constructor
-              · rcases min_choice s0.range.lo (blockHull (polyI.go (n + 1) (b :: c :: tl2)) hneT).lo with h | h
-                · rw [h]; rcases hs0_ab with ⟨hl0, _⟩ | ⟨hl0, _⟩ <;> simp [hl0]
-                · rw [h]; exact List.mem_cons_of_mem a hexT.1
-              · rcases max_choice s0.range.hi (blockHull (polyI.go (n + 1) (b :: c :: tl2)) hneT).hi with h | h
-                · rw [h]; rcases hs0_ab with ⟨_, hh0⟩ | ⟨_, hh0⟩ <;> simp [hh0]
-                · rw [h]; exact List.mem_cons_of_mem a hexT.2
-  -- 应用 `hpoly_props` 到 `ps.take (stop + 1)`
+  have hneQ' : blkQ' ≠ [] := fun h => hneQ (List.map_eq_nil_iff.mp h)
   have hlen_take : (ps.take (stop + 1)).length = stop + 1 := by simp; omega
   obtain ⟨hneP, hfirstP, hlastP, hstartP, hendP, hmemP, hexP⟩ :=
-    hpoly_props 0 (ps.take (stop + 1)) (by omega)
-  -- 由此构造 `uExt : Seg ℚ` = `BlockRule.coarsen blkQ' 0 blkQ'.length .firstSegment`
-  -- 注：`blkQ'` 与 `blkQ` 有完全相同的 `dir`、`range`、`blockStart`、`blockEnd` 与 `classifyBlock`，仅 `source` 平移了 `baseOff = 17`！
+    polyI_go_props 0 (ps.take (stop + 1)) (by omega)
   obtain ⟨uExt, huExt_coar, huExt_dir, huExt_range⟩ := coarsen_whole_eq_blockHull blkQ' hneQ' .firstSegment
-  -- 算出 `uExt.source = ⟨baseOff, baseOff + stop, _⟩`
   have huExt_src : uExt.source = ⟨baseOff, baseOff + stop, by omega⟩ := by
-    have hfold_join : ∀ (acc : Span) (ys : List (Seg ℚ)) (hne_y : ys ≠ []),
-        (∀ y ∈ ys, acc.first ≤ y.source.first) →
-        ∀ (k : Nat), (ys.getLast hne_y).source.last = k →
-        (∀ y ∈ ys, y.source.last ≤ k) → acc.last ≤ k →
-        (ys.foldl (fun src s => src.join s.source) acc).first = acc.first ∧
-        (ys.foldl (fun src s => src.join s.source) acc).last = k := by
-      intro acc ys hne_y hle_f k hlast_k hle_k hacc_k
-      induction ys generalizing acc with
-      | nil => exact False.elim (hne_y rfl)
-      | cons y rest ih =>
-        cases rest with
-        | nil =>
-          simp only [List.foldl_cons, List.foldl_nil, Span.join]
-          have hf1 := hle_f y (List.mem_cons_self)
-          have hl1 : y.source.last = k := by simpa using hlast_k
-          exact ⟨min_eq_left hf1, by rw [hl1]; exact max_eq_right hacc_k⟩
-        | cons y2 r2 =>
-          simp only [List.foldl_cons]
-          have hf1 := hle_f y (List.mem_cons_self)
-          have hstep := ih (acc.join y.source) (by simp)
-            (fun z hz => by
-              simp only [Span.join, min_eq_left hf1]
-              exact hle_f z (List.mem_cons_of_mem y hz))
-            (by simpa using hlast_k)
-            (fun z hz => hle_k z (List.mem_cons_of_mem y hz))
-            (by
-              simp only [Span.join]
-              exact max_le hacc_k (hle_k y List.mem_cons_self))
-          simpa [Span.join, min_eq_left hf1] using hstep
-    -- 检查 `polyI.go` 第 `m` 段的 `source` 恰为 `⟨m, m + 1⟩`
-    have hgo_src : ∀ (n : Nat) (l : List Int) (m : Nat) (hm : m < (polyI.go n l).length),
-        ((polyI.go n l)[m]'hm).source = ⟨n + m, n + m + 1, by omega⟩ := by
-      intro n l
-      induction l generalizing n with
-      | nil => intro m hm; simp [polyI.go] at hm
-      | cons a rest ih =>
-        cases rest with
-        | nil => intro m hm; simp [polyI.go] at hm
-        | cons b tl =>
-          intro m hm
-          cases m with
-          | zero =>
-            by_cases hab : a ≤ b
-            · simp [polyI.go, hab, mkSegI]
-            · have hba : b ≤ a := by omega
-              simp [polyI.go, hab, hba, mkSegI]
-          | succ m' =>
-            have hm' : m' < (polyI.go (n + 1) (b :: tl)).length := by
-              simpa [polyI.go] using hm
-            have hrec := ih (n + 1) m' hm'
-            simp only [polyI.go, List.getElem_cons_succ, hrec]
-            congr 1 <;> omega
     have hblkQ'_src : ∀ (m : Nat) (hm : m < blkQ'.length),
         (blkQ'[m]'hm).source = ⟨baseOff + m, baseOff + m + 1, by omega⟩ := by
       intro m hm
       have hmI : m < blkI.length := by simpa [blkQ', blkQ] using hm
       have hmP : m < (polyI (ps.take (stop + 1))).length := hblkI_eq ▸ hmI
-      have hget : blkI[m]'hmI = (polyI (ps.take (stop + 1)))[m]'hmP := by grind
-      have hsrcP := hgo_src 0 (ps.take (stop + 1)) m hmP
-      simp only [blkQ', blkQ, List.getElem_map, shiftSeg, segIntToRat, hget, polyI] at *
-      rw [hsrcP]; dsimp
-      congr 1 <;> omega
-    cases hb' : blkQ' with
-    | nil => exact False.elim (hneQ' hb')
-    | cons a' tail' =>
-      have hlen' : (a' :: tail').length = stop := by
-        have : blkQ'.length = stop := by simp [blkQ', blkQ, hlen_blkI]
-        rw [← hb', this]
-      have hlen_tail' : tail'.length = stop - 1 := by simp at hlen'; omega
-      have hne_tail' : tail' ≠ [] := by intro ht; rw [ht] at hlen_tail'; simp at hlen_tail'; omega
-      have ha'_src : a'.source = ⟨baseOff, baseOff + 1, by omega⟩ := by
-        have h0 := hblkQ'_src 0 (by rw [hb']; simp)
-        simpa [hb'] using h0
-      have htail_le_f : ∀ y ∈ tail', a'.source.first ≤ y.source.first := by
-        intro y hy
-        obtain ⟨m, hm, rfl⟩ := List.getElem_of_mem hy
-        have hget := hblkQ'_src (m + 1) (by rw [hb']; simp; omega)
-        have : tail'[m]'hm = blkQ'[m + 1]'(by rw [hb']; simp; omega) := by simp [hb']
-        rw [this, hget, ha'_src]; dsimp; omega
-      have htail_le_k : ∀ y ∈ tail', y.source.last ≤ baseOff + stop := by
-        intro y hy
-        obtain ⟨m, hm, rfl⟩ := List.getElem_of_mem hy
-        have hget := hblkQ'_src (m + 1) (by rw [hb']; simp; omega)
-        have : tail'[m]'hm = blkQ'[m + 1]'(by rw [hb']; simp; omega) := by simp [hb']
-        rw [this, hget]; dsimp; omega
-      have htail_last : (tail'.getLast hne_tail').source.last = baseOff + stop := by
-        have hidx : tail'.length - 1 < tail'.length := by omega
-        rw [List.getLast_eq_getElem hne_tail']
-        have hget := hblkQ'_src (tail'.length) (by rw [hb']; simp)
-        have hidx_eq : tail'.length - 1 + 1 = tail'.length := by omega
-        have hget2 : tail'[tail'.length - 1]'hidx = blkQ'[tail'.length]'(by rw [hb']; simp) := by
-          have : (a' :: tail')[tail'.length]'(by simp) = tail'[tail'.length - 1]'hidx := by
-            cases htl : tail'.length with
-            | zero => omega
-            | succ k => simp
-          simpa [hb'] using this.symm
-        rw [hget2, hget]; dsimp; omega
-      have hres := hfold_join a'.source tail' hne_tail' htail_le_f (baseOff + stop)
-        htail_last htail_le_k (by rw [ha'_src]; dsimp; omega)
-      -- 对比 `huExt_coar`
-      unfold BlockRule.coarsen at huExt_coar
-      have hlt0 : 0 < blkQ'.length ∧ blkQ'.length ≤ blkQ'.length := ⟨by rw [hb']; simp, le_refl _⟩
-      have hex_self : blkQ'.extract 0 blkQ'.length = a' :: tail' := by
-        simp [List.extract_eq_take_drop, hb']
-      simp only [hlt0, and_self, ↓reduceIte, hex_self, Option.some.injEq] at huExt_coar
-      rw [← huExt_coar]
-      cases hspan : tail'.foldl (fun source s => source.join s.source) a'.source with
+      have hlist_get : ∀ (l1 l2 : List (Seg Int)) (heq : l1 = l2) (i : Nat) (h1 : i < l1.length) (h2 : i < l2.length),
+          l1[i]'h1 = l2[i]'h2 := by intro l1 l2 heq; subst heq; intros; rfl
+      have hget : blkI[m]'hmI = (polyI (ps.take (stop + 1)))[m]'hmP :=
+        hlist_get blkI (polyI (ps.take (stop + 1))) hblkI_eq m hmI hmP
+      have hsrcP : ((blkI[m]'hmI).source) = ⟨m, m + 1, by omega⟩ := by
+        rw [hget]
+        have hs := polyI_go_src 0 (ps.take (stop + 1)) m hmP
+        simp only [Nat.zero_add] at hs
+        exact hs
+      have hsrc_fst : (blkQ'[m]'hm).source.first = baseOff + m := by
+        have h1 : (blkQ'[m]'hm).source.first = (blkI[m]'hmI).source.first + baseOff := by
+          simp [blkQ', blkQ, shiftSeg, segIntToRat]
+        rw [h1, hsrcP]; dsimp; omega
+      have hsrc_lst : (blkQ'[m]'hm).source.last = baseOff + m + 1 := by
+        have h1 : (blkQ'[m]'hm).source.last = (blkI[m]'hmI).source.last + baseOff := by
+          simp [blkQ', blkQ, shiftSeg, segIntToRat]
+        rw [h1, hsrcP]; dsimp; omega
+      cases hsp : (blkQ'[m]'hm).source with
       | mk fst lst ord =>
-        simp only [hspan] at hres
-        have hf_eq : fst = baseOff := hres.1.trans (by rw [ha'_src])
-        have hl_eq : lst = baseOff + stop := hres.2
-        subst hf_eq; subst hl_eq; rfl
-  -- 4. 构造附加了 `uExt` 的大级全历史帧 `g1_ext`
-  let fullExt : List ℚ := hW1 ++ (tailW1 ++ pBlock)
-  have hfullExt_eq : fullExt = fullW1 ++ pBlock := by simp [fullExt, fullW1, List.append_assoc]
-  let steps1_ext : List (Seg ℚ) := steps1_fullW1 ++ [uExt]
-  have hbounds_pBlock : DivGeometry.bounds? fullExt uExt.source = some (uExt.range.lo, uExt.range.hi) := by
-    rw [huExt_src, huExt_range]
-    have hhullQ'_eq : blockHull blkQ' hneQ' = blockHull blkQ hneQ := by
-      cases hb : blkQ with
-      | nil => exact False.elim (hneQ hb)
+        rw [hsp] at hsrc_fst hsrc_lst
+        dsimp at hsrc_fst hsrc_lst
+        subst hsrc_fst; subst hsrc_lst; rfl
+    have haux_src : ∀ (l : List (Seg ℚ)) (hl : l ≠ []),
+        l.length = stop →
+        (∀ m (hm : m < l.length), (l[m]'hm).source = ⟨baseOff + m, baseOff + m + 1, by omega⟩) →
+        ∀ (u : Seg ℚ), BlockRule.coarsen l 0 l.length .firstSegment = some u →
+        u.source = ⟨baseOff, baseOff + stop, by omega⟩ := by
+      intro l hl hlen_l hsrc_l u hu_coar
+      cases l with
+      | nil => exact False.elim (hl rfl)
+      | cons a' tail' =>
+        have hlen_tail' : tail'.length = stop - 1 := by simp at hlen_l; omega
+        have hne_tail' : tail' ≠ [] := by intro ht; rw [ht] at hlen_tail'; simp at hlen_tail'; omega
+        have ha'_src : a'.source = ⟨baseOff, baseOff + 1, by omega⟩ := by
+          have h0 := hsrc_l 0 (by simp)
+          simpa using h0
+        have htail_le_f : ∀ y ∈ tail', a'.source.first ≤ y.source.first := by
+          intro y hy
+          obtain ⟨m, hm, rfl⟩ := List.getElem_of_mem hy
+          have hget := hsrc_l (m + 1) (by simp; omega)
+          simp only [List.getElem_cons_succ] at hget
+          rw [hget, ha'_src]; dsimp; omega
+        have htail_le_k : ∀ y ∈ tail', y.source.last ≤ baseOff + stop := by
+          intro y hy
+          obtain ⟨m, hm, rfl⟩ := List.getElem_of_mem hy
+          have hget := hsrc_l (m + 1) (by simp; omega)
+          simp only [List.getElem_cons_succ] at hget
+          rw [hget]; dsimp; omega
+        have htail_last : (tail'.getLast hne_tail').source.last = baseOff + stop := by
+          have hidx : tail'.length - 1 < tail'.length := by omega
+          rw [List.getLast_eq_getElem hne_tail']
+          have hget := hsrc_l (tail'.length - 1 + 1) (by simp; omega)
+          simp only [List.getElem_cons_succ] at hget
+          rw [hget]; dsimp; omega
+        have hres := foldl_join_bounds a'.source tail' hne_tail' htail_le_f (baseOff + stop)
+          htail_last htail_le_k (by rw [ha'_src]; dsimp; omega)
+        unfold BlockRule.coarsen at hu_coar
+        have hlt0 : 0 < (a' :: tail').length ∧ (a' :: tail').length ≤ (a' :: tail').length := ⟨by simp, le_refl _⟩
+        have hex_self : (a' :: tail').extract 0 (a' :: tail').length = a' :: tail' := by
+          simp [List.extract_eq_take_drop]
+        simp only [hlt0, and_self, ↓reduceIte, hex_self, Option.some.injEq] at hu_coar
+        rw [← hu_coar]
+        cases hspan : tail'.foldl (fun source s => source.join s.source) a'.source with
+        | mk fst lst ord =>
+          simp only [hspan] at hres
+          have hf_eq : fst = baseOff := hres.1.trans (by rw [ha'_src])
+          have hl_eq : lst = baseOff + stop := hres.2
+          subst hf_eq; subst hl_eq; rfl
+    exact haux_src blkQ' hneQ' (by simp [blkQ', blkQ, hlen_blkI]) hblkQ'_src uExt huExt_coar
+  have hhullQ'_eq : blockHull blkQ' hneQ' = blockHull blkQ hneQ := by
+    have haux : ∀ (l : List (Seg ℚ)) (hl : l ≠ []),
+        blockHull (l.map shiftSeg) (fun h => hl (List.map_eq_nil_iff.mp h)) = blockHull l hl := by
+      intro l hl
+      cases l with
+      | nil => exact False.elim (hl rfl)
       | cons a tail =>
-        have hmap : (a :: tail).map shiftSeg = shiftSeg a :: tail.map shiftSeg := rfl
         have hmr : (tail.map shiftSeg).map Seg.range = tail.map Seg.range := by
           simp [List.map_map, Function.comp_def, shiftSeg]
-        simp [blkQ', hb, blockHull, hmap, hmr, shiftSeg]
-    rw [hhullQ'_eq]
+        simp only [List.map_cons]
+        simp [blockHull, hmr, shiftSeg]
+    exact haux blkQ hneQ
+  have hlen_pB : pBlock.length = stop + 1 := by
+    dsimp only [pBlock, ptsToRat]; rw [List.length_map, hlen_take]
+  have hfullExt_eq : hW1 ++ (tailW1 ++ pBlock) = fullW1 ++ pBlock := by
+    simp [fullW1, List.append_assoc]
+  have hbounds_pBlock : DivGeometry.bounds? (hW1 ++ (tailW1 ++ pBlock)) uExt.source =
+      some (uExt.range.lo, uExt.range.hi) := by
+    rw [huExt_src, huExt_range, hhullQ'_eq]
     unfold DivGeometry.bounds? DivGeometry.samples
-    have hlen_ext : fullExt.length = baseOff + (stop + 1) := by
-      rw [hfullExt_eq, List.length_append]
-      have : pBlock.length = stop + 1 := by simp [pBlock, ptsToRat, hlen_take]
-      rw [this]
-    have hlt_last : ¬ (baseOff + stop ≥ fullExt.length) := by omega
+    have hlen_ext : (hW1 ++ (tailW1 ++ pBlock)).length = baseOff + (stop + 1) := by
+      rw [hfullExt_eq, List.length_append, hlen_pB]
+    have hlt_last : ¬ (baseOff + stop ≥ (hW1 ++ (tailW1 ++ pBlock)).length) := by omega
     simp only [hlt_last, ↓reduceIte]
-    have hex_pB : fullExt.extract baseOff (baseOff + stop + 1) = pBlock := by
+    have hex_pB : (hW1 ++ (tailW1 ++ pBlock)).extract baseOff (baseOff + stop + 1) = pBlock := by
       rw [hfullExt_eq, List.extract_eq_take_drop]
-      have hdrop : (fullW1 ++ pBlock).drop baseOff = pBlock := by
-        simp [baseOff]
+      have hdrop : (fullW1 ++ pBlock).drop baseOff = pBlock := by simp [baseOff]
       rw [hdrop]
-      have hlen_pB : pBlock.length = stop + 1 := by simp [pBlock, ptsToRat, hlen_take]
       have hsub : baseOff + stop + 1 - baseOff = pBlock.length := by omega
       rw [hsub, List.take_length]
     rw [hex_pB]
@@ -1072,294 +1404,84 @@ theorem nonreversed_18_cooccurs_smallDiv_by_append
           l1 = l2 → blockHull l1 h1 = blockHull l2 h2 := by intro l1 l2 h1 h2 h; subst h; rfl
       rw [htrans blkI (polyI (ps.take (stop + 1))) hneI hneP hblkI_eq]
     have hmin_eq : pBlock.min? = some (blockHull blkQ hneQ).lo := by
-      rw [hlo_eq, List.min?_eq_some_iff]
-      refine ⟨List.mem_map.mpr ⟨_, hexP.1, rfl⟩, ?_⟩
-      intro y hy
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
-      exact_mod_cast (hmemP x hx).1
+      rw [hlo_eq]
+      apply list_min?_eq_some_rat
+      · dsimp only [pBlock, ptsToRat]; exact List.mem_map.mpr ⟨_, hexP.1, rfl⟩
+      · intro y hy
+        dsimp only [pBlock, ptsToRat] at hy
+        obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
+        exact_mod_cast (hmemP x hx).1
     have hmax_eq : pBlock.max? = some (blockHull blkQ hneQ).hi := by
-      rw [hhi_eq, List.max?_eq_some_iff]
-      refine ⟨List.mem_map.mpr ⟨_, hexP.2, rfl⟩, ?_⟩
-      intro y hy
-      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
-      exact_mod_cast (hmemP x hx).2
+      rw [hhi_eq]
+      apply list_max?_eq_some_rat
+      · dsimp only [pBlock, ptsToRat]; exact List.mem_map.mpr ⟨_, hexP.2, rfl⟩
+      · intro y hy
+        dsimp only [pBlock, ptsToRat] at hy
+        obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
+        exact_mod_cast (hmemP x hx).2
     simp [hmin_eq, hmax_eq]
-  -- 验证 `uExt` 真实起止价满足 `DirectedEndpoints`（用 `hnrev : target.netRel ≠ .reversed`）
   have hcomp_dir : coarseCompatibleDirected .firstSegment blkQ hneQ = true :=
     (coarseCompatibleDirected_iff_ne_reversed .firstSegment blkQ hneQ).mpr (hclsQ_target.symm ▸ hnrev)
-  have huExt_start_eq : fullExt[uExt.source.first]? = some (blockStart blkQ hneQ) := by
-    rw [huExt_src, hfullExt_eq, List.getElem?_append_right (le_refl _)]
-    have h0 : baseOff - baseOff = 0 := Nat.sub_self _
-    rw [h0]
+  have huExt_start_eq : (hW1 ++ (tailW1 ++ pBlock))[uExt.source.first]? = some (blockStart blkQ hneQ) := by
+    rw [huExt_src, hfullExt_eq]
+    change (fullW1 ++ pBlock)[baseOff]? = some (blockStart blkQ hneQ)
+    rw [List.getElem?_append_right (le_refl _), Nat.sub_self]
     have h0_lt : 0 < (ps.take (stop + 1)).length := by omega
-    simp only [pBlock, ptsToRat, List.getElem?_map, List.getElem?_eq_getElem h0_lt, Option.map_some,
-      Option.some.injEq]
-    rw [hcast_start]
+    have hget0 : pBlock[0]? = some (((ps.take (stop + 1))[0]'h0_lt : Int) : ℚ) := by
+      dsimp only [pBlock, ptsToRat]
+      rw [List.getElem?_map, List.getElem?_eq_getElem h0_lt]; rfl
+    rw [hget0, hcast_start]
     have htrans : ∀ (l1 l2 : List (Seg Int)) (h1 : l1 ≠ []) (h2 : l2 ≠ []),
         l1 = l2 → blockStart l1 h1 = blockStart l2 h2 := by intro l1 l2 h1 h2 h; subst h; rfl
     rw [htrans blkI (polyI (ps.take (stop + 1))) hneI hneP hblkI_eq]
     unfold blockStart
-    rw [hstartP]
-  have huExt_end_eq : fullExt[uExt.source.last]? = some (blockEnd blkQ hneQ) := by
-    rw [huExt_src, hfullExt_eq, List.getElem?_append_right (by omega)]
-    have hs_eq : baseOff + stop - baseOff = stop := by omega
+    exact congrArg (fun z : Int => some (z : ℚ)) hstartP.symm
+  have huExt_end_eq : (hW1 ++ (tailW1 ++ pBlock))[uExt.source.last]? = some (blockEnd blkQ hneQ) := by
+    rw [huExt_src, hfullExt_eq]
+    change (fullW1 ++ pBlock)[baseOff + stop]? = some (blockEnd blkQ hneQ)
+    rw [List.getElem?_append_right (by omega : fullW1.length ≤ baseOff + stop)]
+    have hs_eq : baseOff + stop - fullW1.length = stop := by simp [baseOff]
     rw [hs_eq]
     have hs_lt : stop < (ps.take (stop + 1)).length := by omega
-    simp only [pBlock, ptsToRat, List.getElem?_map, List.getElem?_eq_getElem hs_lt, Option.map_some,
-      Option.some.injEq]
-    rw [hcast_end]
+    have hgets : pBlock[stop]? = some (((ps.take (stop + 1))[stop]'hs_lt : Int) : ℚ) := by
+      dsimp only [pBlock, ptsToRat]
+      rw [List.getElem?_map, List.getElem?_eq_getElem hs_lt]; rfl
+    rw [hgets, hcast_end]
     have htrans : ∀ (l1 l2 : List (Seg Int)) (h1 : l1 ≠ []) (h2 : l2 ≠ []),
         l1 = l2 → blockEnd l1 h1 = blockEnd l2 h2 := by intro l1 l2 h1 h2 h; subst h; rfl
     rw [htrans blkI (polyI (ps.take (stop + 1))) hneI hneP hblkI_eq]
     unfold blockEnd
-    have he' : (polyI (ps.take (stop + 1))).getLast hneP |>.zigEnd = (ps.take (stop + 1))[stop]'hs_lt := by
-      simpa [hlen_take] using hendP
-    rw [he']
-  have huExt_ep : Endpoints uExt := by
+    have he' : ((polyI (ps.take (stop + 1))).getLast hneP).zigEnd = (ps.take (stop + 1))[stop]'hs_lt := by
+      have hidx_eq : (ps.take (stop + 1)).length - 1 = stop := by omega
+      have hget_eq : (ps.take (stop + 1))[(ps.take (stop + 1)).length - 1]'(by omega) =
+          (ps.take (stop + 1))[stop]'hs_lt := by congr 1
+      exact hendP.trans hget_eq
+    exact congrArg (fun z : Int => some (z : ℚ)) he'.symm
+  let huExt_ep : Endpoints uExt := by
     have hse := start_end_in_blockHull hneQ
     have hdirQ' : uExt.dir = (blkQ.head hneQ).dir := by
-      have : (blkQ'.head hneQ').dir = (blkQ.head hneQ).dir := by
-        cases hb : blkQ with | nil => exact False.elim (hneQ hb) | cons a tl => simp [blkQ', hb, shiftSeg]
-      exact huExt_dir.trans this
-    have hrangeQ' : uExt.range = blockHull blkQ hneQ := by
-      rw [huExt_range]
-      cases hb : blkQ with
-      | nil => exact False.elim (hneQ hb)
-      | cons a tl =>
-        have hmr : (tl.map shiftSeg).map Seg.range = tl.map Seg.range := by
-          simp [List.map_map, Function.comp_def, shiftSeg]
-        simp [blkQ', hb, blockHull, hmr, shiftSeg]
+      have haux : ∀ (l : List (Seg ℚ)) (hl : l ≠ []),
+          ((l.map shiftSeg).head (fun h => hl (List.map_eq_nil_iff.mp h))).dir = (l.head hl).dir := by
+        intro l hl; cases l with | nil => exact False.elim (hl rfl) | cons a tl => rfl
+      exact huExt_dir.trans (haux blkQ hneQ)
+    have hrangeQ' : uExt.range = blockHull blkQ hneQ := huExt_range.trans hhullQ'_eq
     refine ⟨blockStart blkQ hneQ, blockEnd blkQ hneQ,
       by rw [hrangeQ']; exact ⟨hse.1, hse.2.1⟩,
       by rw [hrangeQ']; exact ⟨hse.2.2.1, hse.2.2.2⟩, ?_⟩
     rw [hdirQ']
     unfold coarseCompatibleDirected CoarseDirPolicy.dirOf at hcomp_dir
     cases hd : (blkQ.head hneQ).dir <;> simpa [hd] using hcomp_dir
-  -- 构造 `g1_ext` 与 `sub_ext`（将原有 `steps1_fullW1` 保留在下标 0..10，`uExt` 放在下标 11）
-  have hprefix_obs : ∀ (w : Span), w.last < fullW1.length →
-      DivGeometry.bounds? fullExt w = DivGeometry.bounds? fullW1 w := by
-    intro w hw
-    unfold DivGeometry.bounds? DivGeometry.samples
-    have hw_ext : w.last < fullExt.length := by rw [hfullExt_eq, List.length_append]; omega
-    simp only [show ¬ (w.last ≥ fullExt.length) by omega, show ¬ (w.last ≥ fullW1.length) by omega, ↓reduceIte]
-    have hex_eq : fullExt.extract w.first (w.last + 1) = fullW1.extract w.first (w.last + 1) := by
-      rw [hfullExt_eq, List.extract_eq_take_drop, List.extract_eq_take_drop]
-      rw [List.drop_append_of_le_length (by have := w.ordered; omega)]
-      rw [List.take_append_of_le_length (by simp [List.length_drop]; omega)]
-    rw [hex_eq]
-  have hprefix_get : ∀ (k : Nat), k < fullW1.length → fullExt[k]? = fullW1[k]? := by
-    intro k hk; rw [hfullExt_eq, List.getElem?_append_left hk]
-  -- 复用 `finA_W1` / `finB_W1` 到 `steps1_ext`（长度 12）
-  have hex_steps1 : ∀ a b, b ≤ steps1_fullW1.length →
-      steps1_ext.extract a b = steps1_fullW1.extract a b := by
-    intro a b hb
-    simp only [steps1_ext, List.extract_eq_take_drop]
-    by_cases ha : a ≤ steps1_fullW1.length
-    · rw [List.drop_append_of_le_length ha, List.take_append_of_le_length (by simp [List.length_drop]; omega)]
-    · have h0 : b - a = 0 := by omega
-      simp [h0]
-  have hseed_steps1 : ∀ k, k + 3 ≤ steps1_fullW1.length →
-      Center.CanSeedCenter steps1_ext k = Center.CanSeedCenter steps1_fullW1 k := by
-    intro k hk
-    unfold Center.CanSeedCenter
-    simp only [steps1_ext, List.getElem?_append_left (by omega : k < steps1_fullW1.length),
-      List.getElem?_append_left (by omega : k + 1 < steps1_fullW1.length),
-      List.getElem?_append_left (by omega : k + 2 < steps1_fullW1.length)]
-  let finA_ext : Finished steps1_ext :=
-    ⟨0, 8, by simp [steps1_ext, steps1_fullW1, steps1_hW1], [zA_W1, zB_W1],
-      by intro z hz; have hi := finA_W1.inside z hz
-         refine ⟨hi.1, hi.2.1, ?_⟩
-         rw [hex_steps1 _ _ (by have := hi.2.1; simp [steps1_fullW1, steps1_hW1] at this ⊢; omega)]
-         exact hi.2.2,
-      finA_W1.ordered,
-      by intro i hi hge hle hseed
-         rw [hseed_steps1 i (by simp [steps1_fullW1, steps1_hW1]; omega)] at hseed
-         exact finA_W1.accounted i hi hge hle hseed⟩
-  let finB_ext : Finished steps1_ext :=
-    ⟨8, 11, by simp [steps1_ext, steps1_fullW1, steps1_hW1], [zC_W1],
-      by intro z hz; have hi := finB_W1.inside z hz
-         refine ⟨hi.1, hi.2.1, ?_⟩
-         rw [hex_steps1 _ _ (by have := hi.2.1; simp [steps1_fullW1, steps1_hW1] at this ⊢; omega)]
-         exact hi.2.2,
-      finB_W1.ordered,
-      by intro i hi hge hle hseed
-         rw [hseed_steps1 i (by simp [steps1_fullW1, steps1_hW1]; omega)] at hseed
-         exact finB_W1.accounted i hi hge hle hseed⟩
-  let ledger1_ext : StageLedger anySeededRule 1 steps1_ext [0, 8, 11] :=
-    ⟨by simp [steps1_ext, steps1_fullW1, steps1_hW1],
-     fun i =>
-       if hi : i.val < steps1_fullW1.length then
-         have hget : steps1_ext[i.val] = steps1_fullW1[i.val]'hi := by
-           simp [steps1_ext, List.getElem_append_left hi]
-         hget ▸ ledger1_fullW1.price ⟨i.val, hi⟩
-       else
-         have hget : steps1_ext[i.val] = uExt := by
-           have heq : i.val = steps1_fullW1.length := by
-             have := i.isLt; simp [steps1_ext] at this; omega
-           simp [steps1_ext, heq]
-         hget ▸ huExt_ep,
-     by intro p hp
-        simp only [List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.zipIdx_cons,
-          List.zipIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
-        rcases hp with rfl | rfl
-        · simp only [anySeededRule, Option.isSome_ite, decide_eq_true_eq]
-          refine ⟨by decide, by simp [steps1_ext, steps1_fullW1, steps1_hW1], ?_⟩
-          refine List.any_eq_true.mpr ⟨0, by decide, ?_⟩
-          rw [hseed_steps1 0 (by decide)]; decide
-        · simp only [anySeededRule, Option.isSome_ite, decide_eq_true_eq]
-          refine ⟨by decide, by simp [steps1_ext, steps1_fullW1, steps1_hW1], ?_⟩
-          refine List.any_eq_true.mpr ⟨0, by decide, ?_⟩
-          rw [hseed_steps1 8 (by decide)]; decide,
-     [finA_ext, finB_ext], rfl,
-     [zA_W1, zB_W1, zC_W1], ledger1_fullW1.chronological,
-     by intro z hz
-        have ha := ledger1_fullW1.actual z hz
-        refine ⟨by simp [steps1_ext]; omega, ?_⟩
-        rw [hex_steps1 _ _ ha.1]; exact ha.2,
-     ledger1_fullW1.respectsCuts,
-     by intro b hb
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-        rcases hb with rfl | rfl
-        · exact ledger1_fullW1.accounts finA_W1 (by simp [ledger1_fullW1])
-        · exact ledger1_fullW1.accounts finB_W1 (by simp [ledger1_fullW1]),
-     0, by simp⟩
-  let frame1_ext : DivFrame anySeededRule 1 fullExt :=
-    ⟨⟨1, anySeededRule, steps1_ext, [0, 8, 11], ledger1_ext,
-        fun i => steps1_ext[i]?.map Seg.dir, fun h => by simp at h⟩,
-     rfl, rfl,
-     fun i => by
-       by_cases hi : i.val < steps1_fullW1.length
-       · have hget : steps1_ext[i.val] = steps1_fullW1[i.val]'hi := by
-           simp [steps1_ext, List.getElem_append_left hi]
-         have hobs0 := frame1_fullW1.observed ⟨i.val, hi⟩
-         have hlt_w : (steps1_fullW1[i.val]'hi).source.last < fullW1.length := hobs0.1
-         have hlt_f : (steps1_fullW1[i.val]'hi).source.first < fullW1.length :=
-           lt_of_le_of_lt (steps1_fullW1[i.val]'hi).source.ordered hlt_w
-         have hep_e : (ledger1_ext.price i).entry = (ledger1_fullW1.price ⟨i.val, hi⟩).entry := by
-           simp only [ledger1_ext, hi, ↓reduceDIte]
-           cases hget; rfl
-         have hep_x : (ledger1_ext.price i).exit = (ledger1_fullW1.price ⟨i.val, hi⟩).exit := by
-           simp only [ledger1_ext, hi, ↓reduceDIte]
-           cases hget; rfl
-         refine ⟨?_, ?_, ?_, ?_⟩
-         · change (steps1_ext[i.val]).source.last < fullExt.length
-           rw [hget, hfullExt_eq, List.length_append]; omega
-         · change DivGeometry.bounds? fullExt (steps1_ext[i.val]).source =
-             some ((steps1_ext[i.val]).range.lo, (steps1_ext[i.val]).range.hi)
-           rw [hget, hprefix_obs _ hlt_w]; exact hobs0.2.1
-         · change fullExt[(steps1_ext[i.val]).source.first]? = some (ledger1_ext.price i).entry
-           rw [hget, hprefix_get _ hlt_f, hep_e]; exact hobs0.2.2.1
-         · change fullExt[(steps1_ext[i.val]).source.last]? = some (ledger1_ext.price i).exit
-           rw [hget, hprefix_get _ hlt_w, hep_x]; exact hobs0.2.2.2
-       · have hget : steps1_ext[i.val] = uExt := by
-           have heq : i.val = steps1_fullW1.length := by
-             have := i.isLt; simp [steps1_ext] at this; omega
-           simp [steps1_ext, heq]
-         have hep_e : (ledger1_ext.price i).entry = huExt_ep.entry := by
-           simp only [ledger1_ext, hi, ↓reduceDIte]
-           cases hget; rfl
-         have hep_x : (ledger1_ext.price i).exit = huExt_ep.exit := by
-           simp only [ledger1_ext, hi, ↓reduceDIte]
-           cases hget; rfl
-         refine ⟨?_, ?_, ?_, ?_⟩
-         · change (steps1_ext[i.val]).source.last < fullExt.length
-           rw [hget, huExt_src, hfullExt_eq, List.length_append]
-           have : pBlock.length = stop + 1 := by simp [pBlock, ptsToRat, hlen_take]
-           rw [this]; dsimp; omega
-         · change DivGeometry.bounds? fullExt (steps1_ext[i.val]).source =
-             some ((steps1_ext[i.val]).range.lo, (steps1_ext[i.val]).range.hi)
-           rw [hget]; exact hbounds_pBlock
-         · change fullExt[(steps1_ext[i.val]).source.first]? = some (ledger1_ext.price i).entry
-           rw [hget, hep_e]; exact huExt_start_eq
-         · change fullExt[(steps1_ext[i.val]).source.last]? = some (ledger1_ext.price i).exit
-           rw [hget, hep_x]; exact huExt_end_eq,
-     by
-       rw [List.pairwise_append]
-       refine ⟨frame1_fullW1.chronological, by simp, ?_⟩
-       intro a ha b hb
-       simp only [List.mem_singleton] at hb; subst hb
-       rw [huExt_src]; dsimp
-       obtain ⟨m, hm, rfl⟩ := List.getElem_of_mem ha
-       have := (frame1_fullW1.observed ⟨m, hm⟩).1
-       omega,
-     none, by intro j hj; simp at hj⟩
-  -- 复用 `frame0_fullW1` 到 `fullExt`（所有段坐标 < 17）
-  let frame0_ext : DivFrame anySeededRule 0 fullExt :=
-    ⟨frame0_fullW1.stage, rfl, rfl,
-     fun i => by
-       have hobs0 := frame0_fullW1.observed i
-       have hlt_w : frame0_fullW1.stage.steps[i.val].source.last < fullW1.length := hobs0.1
-       have hlt_f : frame0_fullW1.stage.steps[i.val].source.first < fullW1.length :=
-         lt_of_le_of_lt frame0_fullW1.stage.steps[i.val].source.ordered hlt_w
-       refine ⟨by rw [hfullExt_eq, List.length_append]; omega,
-         by rw [hprefix_obs _ hlt_w]; exact hobs0.2.1,
-         by rw [hprefix_get _ hlt_f]; exact hobs0.2.2.1,
-         by rw [hprefix_get _ hlt_w]; exact hobs0.2.2.2⟩,
-     frame0_fullW1.chronological, none, by intro j hj; simp at hj⟩
-  let analyseExt : DivAnalysis anySeededRule := fun depth h =>
-    if h0 : depth = 0 ∧ h = hW1 then some (h0.1 ▸ h0.2 ▸ frame0_hW1)
-    else if h0f : depth = 0 ∧ h = fullExt then some (h0f.1 ▸ h0f.2 ▸ frame0_ext)
-    else if h1f : depth = 1 ∧ h = fullExt then some (h1f.1 ▸ h1f.2 ▸ frame1_ext)
-    else none
-  have hlen_fullExt_ne : fullExt ≠ hW1 := by
-    intro heq
-    have := congrArg List.length heq
-    rw [hfullExt_eq, List.length_append] at this
-    have : hW1.length = 13 := rfl
-    have : fullW1.length = 17 := rfl
-    omega
-  have ha0_h : analyseExt 0 hW1 = some frame0_hW1 := by simp [analyseExt]
-  have ha0_f : analyseExt 0 fullExt = some frame0_ext := by
-    simp [analyseExt, hlen_fullExt_ne]
-  have ha1_f : analyseExt 1 fullExt = some frame1_ext := by
-    simp [analyseExt]
-  -- 证明 `SmallDivTriggersBigTurn = true`
-  have hsd : SmallDivTriggersBigTurn anySeededRule analyseExt 0 1 0 12 hW1 (tailW1 ++ pBlock) .up specW1 .strict = true := by
-    unfold SmallDivTriggersBigTurn
-    have hdiv0 : DivConfirmed anySeededRule analyseExt 0 0 hW1 ((tailW1 ++ pBlock).take 1) .up specW1 .strict = true := by
-      have ht1 : (tailW1 ++ pBlock).take 1 = tailW1.take 1 := by rfl
-      rw [ht1]
-      have hW1_div : DivConfirmed anySeededRule analyseW1 0 0 hW1 (tailW1.take 1) .up specW1 .strict = true := by
-        decide +kernel
-      have hsame0 : analyseExt 0 hW1 = analyseW1 0 hW1 := by simp [analyseExt, analyseW1]
-      unfold DivConfirmed DivCrossedCore DivGeometry.confirmedBy DivOnline TrendDiv ConsolDiv at hW1_div ⊢
-      rw [hsame0]
-      exact hW1_div
-    have hany_div : (List.range (tailW1 ++ pBlock).length).any (fun n =>
-        DivConfirmed anySeededRule analyseExt 0 0 hW1 ((tailW1 ++ pBlock).take (n + 1)) .up specW1 .strict) = true :=
-      List.any_eq_true.mpr ⟨0, by simp [tailW1], hdiv0⟩
-    have hold : DivGeometry.oldTrend? frame1_ext.stage .up 12 = some ⟨0, 12, by decide⟩ := by
-      have hW1_old : DivGeometry.oldTrend? frame1_fullW1.stage .up 12 = some ⟨0, 12, by decide⟩ := by
-        decide +kernel
-      unfold DivGeometry.oldTrend? at hW1_old ⊢
-      have hca : classifyTrend finA_ext = classifyTrend finA_W1 := rfl
-      have hcb : classifyTrend finB_ext = classifyTrend finB_W1 := rfl
-      have hget0 : steps1_ext[0]? = steps1_fullW1[0]? := by
-        simp [steps1_ext, steps1_fullW1, steps1_hW1]
-      have hget7 : steps1_ext[7]? = steps1_fullW1[7]? := by
-        simp [steps1_ext, steps1_fullW1, steps1_hW1]
-      simpa [frame1_ext, frame1_fullW1, ledger1_ext, ledger1_fullW1, hca, hcb, hget0, hget7] using hW1_old
-    have hsub : DivGeometry.subBreak frame0_ext.stage ⟨0, 12, by decide⟩ (hW1.length - 1) .down true = true := by
-      change DivGeometry.subBreak frame0_fullW1.stage ⟨0, 12, by decide⟩ (hW1.length - 1) .down true = true
-      decide +kernel
-    change (decide (0 < 1) && decide (hW1.length - 1 ≤ 12) &&
-      (List.range (tailW1 ++ pBlock).length).any (fun n =>
-        DivConfirmed anySeededRule analyseExt 0 0 hW1 ((tailW1 ++ pBlock).take (n + 1)) .up specW1 .strict) &&
-      match analyseExt 1 fullExt, analyseExt 0 fullExt with
-      | some g, some sub =>
-        (DivGeometry.oldTrend? g.stage .up 12).any (fun span =>
-          decide (span.first ≤ specW1.window.later.first) &&
-          DivGeometry.subBreak sub.stage span (hW1.length - 1) Dir.up.flip true)
-      | _, _ => false) = true
-    rw [hany_div, ha1_f, ha0_f, hold]
-    simp [hsub, hW1, specW1, Dir.flip]
-  -- 5. 证明 `blkQ'` 满足 `ValidBaseBlock`、分类仍为 `target`，且与 `frame1_ext` 的第 11 段构成 `StepFromCoarsenedBlock`
+  -- 4. 调用 `append_uExt_preserves_smallDiv` 获得 `analyseExt`, `frame1_ext`, `idx`
+  obtain ⟨analyseExt, frame1_ext, idx, hsd, ha1_f, hstep_get⟩ :=
+    append_uExt_preserves_smallDiv pBlock stop uExt huExt_ep hlen_pB huExt_src hbounds_pBlock
+      huExt_start_eq huExt_end_eq
+  -- 5. `ValidBaseBlock blkQ'`、`classifyBlock blkQ' = target` 与 `StepFromCoarsenedBlock`
   have hvQ' : ValidBaseBlock blkQ' := by
     refine ⟨by simp [blkQ', hvQ.len_ge], ?_, ?_, ?_, ?_⟩
     · intro n a b ha hb
       simp only [blkQ', List.getElem?_map, Option.map_eq_some_iff] at ha hb
       obtain ⟨a', ha', rfl⟩ := ha; obtain ⟨b', hb', rfl⟩ := hb
-      exact hvQ.alt ha' hb'
+      simpa [shiftSeg] using hvQ.alt ha' hb'
     · intro n a b ha hb
       simp only [blkQ', List.getElem?_map, Option.map_eq_some_iff] at ha hb
       obtain ⟨a', ha', rfl⟩ := ha; obtain ⟨b', hb', rfl⟩ := hb
@@ -1378,33 +1500,28 @@ theorem nonreversed_18_cooccurs_smallDiv_by_append
       rw [ha, hb, hc] at hseed
       simpa [blkQ', List.getElem?_map, ha, hb, hc, Center.seedBounds, shiftSeg] using hseed
   have hstartQ' : blockStart blkQ' hneQ' = blockStart blkQ hneQ := by
-    cases hb : blkQ with
-    | nil => exact False.elim (hneQ hb)
-    | cons a tl => cases hd : a.dir <;> simp [blkQ', hb, blockStart, shiftSeg, Seg.zigStart, hd]
+    have haux : ∀ (l : List (Seg ℚ)) (hl : l ≠ []),
+        blockStart (l.map shiftSeg) (fun h => hl (List.map_eq_nil_iff.mp h)) = blockStart l hl := by
+      intro l hl
+      cases l with
+      | nil => exact False.elim (hl rfl)
+      | cons a tl => cases hd : a.dir <;> simp [blockStart, shiftSeg, Seg.zigStart, hd]
+    exact haux blkQ hneQ
   have hendQ' : blockEnd blkQ' hneQ' = blockEnd blkQ hneQ := by
     have hgl : blkQ'.getLast hneQ' = shiftSeg (blkQ.getLast hneQ) := by simp [blkQ', List.getLast_map]
     unfold blockEnd; rw [hgl]
     cases hd : (blkQ.getLast hneQ).dir <;> simp [shiftSeg, Seg.zigEnd, hd]
-  have hhullQ' : blockHull blkQ' hneQ' = blockHull blkQ hneQ := by
-    cases hb : blkQ with
-    | nil => exact False.elim (hneQ hb)
-    | cons a tl =>
-      have hmr : (tl.map shiftSeg).map Seg.range = tl.map Seg.range := by
-        simp [List.map_map, Function.comp_def, shiftSeg]
-      simp [blkQ', hb, blockHull, hmr, shiftSeg]
   have hdirQ' : (blkQ'.head hneQ').dir = (blkQ.head hneQ).dir := by
-    cases hb : blkQ with
-    | nil => exact False.elim (hneQ hb)
-    | cons a tl => simp [blkQ', hb, shiftSeg]
+    have haux : ∀ (l : List (Seg ℚ)) (hl : l ≠ []),
+        ((l.map shiftSeg).head (fun h => hl (List.map_eq_nil_iff.mp h))).dir = (l.head hl).dir := by
+      intro l hl; cases l with | nil => exact False.elim (hl rfl) | cons a tl => rfl
+    exact haux blkQ hneQ
   have hclsQ' : classifyBlock blkQ' hneQ' = target := by
     have hlenQ' : blkQ'.length = blkQ.length := List.length_map _
     have hsame : classifyBlock blkQ' hneQ' = classifyBlock blkQ hneQ := by
       unfold classifyBlock
-      rw [hlenQ', hdirQ', hhullQ', hstartQ', hendQ']
+      rw [hlenQ', hdirQ', hhullQ'_eq, hstartQ', hendQ']
     exact hsame.trans hclsQ_target
-  let idx : Fin frame1_ext.stage.steps.length := ⟨steps1_fullW1.length, by simp [frame1_ext, steps1_ext]⟩
-  have hstep_get : frame1_ext.stage.steps[idx.val] = uExt := by
-    simp [frame1_ext, steps1_ext, idx]
   have hstep : StepFromCoarsenedBlock frame1_ext idx blkQ' hneQ' .firstSegment :=
     ⟨by rw [hstep_get]; exact huExt_coar,
      by rw [hstep_get, hstartQ']; exact huExt_start_eq,

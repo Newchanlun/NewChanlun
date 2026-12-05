@@ -1,0 +1,17 @@
+固定 Defs 27 ([], [])
+既有源码与新增文件 98 (['ChanExplore/Reconcile7179.lean', 'ChanExplore/ComboHull.lean', 'ChanTest/Reconcile7179Witnesses.lean', 'ChanTest/ComboHullCases.lean', 'ChanTest/Table2474Fields.lean', 'ChanTest/ComboHullWitnesses.lean', 'ChanTest/ComboHullEnum.lean'], [PosixPath('ChanExplore/ComboVariants.lean'), PosixPath('ChanExplore/ComboWellFormed.lean'), PosixPath('ChanExplore/ComboStable.lean'), PosixPath('ChanExplore/ComboVariantsAgree.lean'), PosixPath('ChanTest/Axioms2474Stability.lean'), PosixPath('ChanTest/ComboVariantsWitness.lean'), PosixPath('ChanTest/ComboExtremaWitness.lean'), PosixPath('ChanTest/Combo2474Enum.lean'), PosixPath('ChanTest/ComboVariantsTable26.lean')])
+sorry []
+admit []
+native_decide []
+axiom []
+unsafe []
+implemented_by []
+extern []
+Reconcile7179.lean 13 12
+ComboHull.lean 8 26
+Reconcile7179Witnesses.lean 12 0
+ComboHullCases.lean 28 0
+Table2474Fields.lean 20 0
+ComboHullWitnesses.lean 6 0
+ComboHullEnum.lean 0 0
+公开/私有/作者清单/无重复齐全 87 38 87 True
