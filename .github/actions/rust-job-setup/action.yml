@@ -242,10 +242,31 @@ runs:
     - name: Record cache result and post-cache resources (#1141)
       shell: bash
       working-directory: rust
+      env:
+        DEV_CACHE_OUTCOME: ${{ steps.cargo-deps-dev-cache.outcome }}
+        DEV_CACHE_HIT: ${{ steps.cargo-deps-dev-cache.outputs.cache-hit }}
+        DEV_RESTORE_OUTCOME: ${{ steps.cargo-deps-dev-restore.outcome }}
+        DEV_RESTORE_HIT: ${{ steps.cargo-deps-dev-restore.outputs.cache-hit }}
+        REL_CACHE_OUTCOME: ${{ steps.cargo-deps-release-cache.outcome }}
+        REL_CACHE_HIT: ${{ steps.cargo-deps-release-cache.outputs.cache-hit }}
+        REL_RESTORE_OUTCOME: ${{ steps.cargo-deps-release-restore.outcome }}
+        REL_RESTORE_HIT: ${{ steps.cargo-deps-release-restore.outputs.cache-hit }}
       run: |
+        cache_state() {
+          local cache_outcome="$1" cache_hit="$2" restore_outcome="$3" restore_hit="$4"
+          if [ "$cache_outcome" != "skipped" ] && [ -n "$cache_outcome" ]; then
+            [ "$cache_hit" = "true" ] && echo "true" || echo "false"
+          elif [ "$restore_outcome" != "skipped" ] && [ -n "$restore_outcome" ]; then
+            [ "$restore_hit" = "true" ] && echo "true" || echo "false"
+          else
+            echo "skipped"
+          fi
+        }
+        deps_dev_hit=$(cache_state "$DEV_CACHE_OUTCOME" "$DEV_CACHE_HIT" "$DEV_RESTORE_OUTCOME" "$DEV_RESTORE_HIT")
+        deps_rel_hit=$(cache_state "$REL_CACHE_OUTCOME" "$REL_CACHE_HIT" "$REL_RESTORE_OUTCOME" "$REL_RESTORE_HIT")
         echo "cache_primary_key=${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-${{ hashFiles('rust/Cargo.lock') }}"
         echo "cache_hit=${{ steps.cargo-cache.outputs.cache-hit }}"
-        echo "deps_dev_hit=${{ steps.cargo-deps-dev-cache.outputs.cache-hit || steps.cargo-deps-dev-restore.outputs.cache-hit || 'skipped' }} deps_rel_hit=${{ steps.cargo-deps-release-cache.outputs.cache-hit || steps.cargo-deps-release-restore.outputs.cache-hit || 'skipped' }}"
+        echo "deps_dev_hit=$deps_dev_hit deps_rel_hit=$deps_rel_hit"
         mkdir -p target
         free -b
         df -B1 -T .
