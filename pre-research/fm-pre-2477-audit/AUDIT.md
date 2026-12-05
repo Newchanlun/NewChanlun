@@ -127,3 +127,5 @@ C0 精确取 `afterK/current/false`。`candBaseline_eq_scanHitB`（115）与 `ca
 |博文四步逐字比对|`citations.py`、`logs/citations.log`；#2320、旧教义的固定出处见 R7|
 
 镜像分支 `wip/fm-pre-research-mirror`，报告对象路径 `pre-research/fm-pre-2477-audit/AUDIT.md`。归档提交的完整 SHA 以本次镜像脚本成功回执为准。
+
+本地归档回执：镜像提交 SHA 为 `20040c2167a72e4ff39b6642ad86d65a64ea54fd`。该提交已核对包含上述报告正文与日志；本回执行在推送后补记。

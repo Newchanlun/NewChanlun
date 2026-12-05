@@ -2,6 +2,7 @@ import ChanExplore.CommonLaws
 import ChanExplore.DropNine
 import ChanExplore.LevelRelations
 import ChanExplore.ExpandUpper
+import ChanExplore.ParityAlt
 import ChanExplore.SplitNineLaws
 import ChanExplore.RegroupLaws
 
@@ -105,3 +106,12 @@ import ChanExplore.RegroupLaws
 #print axioms ChanExplore.ExpandUpper.expandThree_not_minThree
 #print axioms ChanExplore.ExpandUpper.expandThree_not_seeded
 #print axioms ChanExplore.ExpandUpper.expandThree_not_stable
+
+-- 7. G 项偶数长块与第 1 层方向交替（新增）
+#print axioms ChanExplore.ParityAlt.g_l1_alternates_iff_nonlast_blocks_odd
+#print axioms ChanExplore.ParityAlt.g_tower_l1_alternates_iff
+#print axioms ChanExplore.ParityAlt.g_no_even_block_of_len_le_four
+#print axioms ChanExplore.ParityAlt.g_no_l1_non_alt_of_len_le_seven
+#print axioms ChanExplore.ParityAlt.g_shortest_even_block_5
+#print axioms ChanExplore.ParityAlt.g_shortest_l1_non_alt_8
+#print axioms ChanExplore.ParityAlt.g_mechanism_witnesses

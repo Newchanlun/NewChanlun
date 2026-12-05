@@ -309,10 +309,7 @@ private theorem appendFeature_preserves_killed (d : Dir) (a b : OldFeatElem P)
     unfold appendFeature
     rw [hrev]
     dsimp only
-    split_ifs <;> first
-      | exact ⟨c, (d0 :: ds) ++ [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd]; done, hpeak⟩
-      | exact ⟨c, d0 :: ds, hstd, hpeak⟩
-      | exact ⟨c, (d0 :: ds).dropLast ++ [_], by simp; done, hpeak⟩
+    split_ifs <;> (simp only [hstd, List.reverse_reverse, List.cons_append]; exact ⟨c, _, rfl, hpeak⟩)
 
 private theorem oldCase1Loop_false_of_killed (d : Dir) (a b : OldFeatElem P) (cursor : Nat)
     (st : FirstState P) (xs : List (Pen P))

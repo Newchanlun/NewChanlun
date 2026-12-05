@@ -765,12 +765,14 @@ theorem D2GapUnchanged_of_hasGap (d : Dir) (l m₀ : FeatureElem P) (tip : P) (i
       · exact ⟨m, by simp only [u', ite_eq_right hrev]; exact hm, hfar⟩
     cases hrev_u : u'.reverse with
     | nil =>
+      dsimp only
       by_cases ha : advances d tip p.stop.pivot.extreme = true
       · rw [ite_eq_left ha]; trivial
       · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hfar'⟩
     | cons m1 rest =>
       cases rest with
       | nil =>
+        dsimp only
         by_cases ha : advances d tip p.stop.pivot.extreme = true
         · rw [ite_eq_left ha]; trivial
         · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hfar'⟩
@@ -779,7 +781,8 @@ theorem D2GapUnchanged_of_hasGap (d : Dir) (l m₀ : FeatureElem P) (tip : P) (i
           have h1 : u'.reverse.head? = u'.getLast? := List.head?_reverse
           rw [hrev_u, hm'] at h1
           exact Option.some.inj h1
-        subst hm1_eq
+        subst m1
+        dsimp only
         by_cases hturn : (if d = .up then Bar.strictDown m'.range r.range else Bar.strictUp m'.range r.range)
         · rw [ite_eq_left hturn]
           have hgp : hasFeatureGap l m' := by
@@ -833,12 +836,14 @@ theorem D2GapUnchanged_of_no_cross (d : Dir) (l m₀ : FeatureElem P) (tip : P) 
       fun q hq => hys q (List.mem_cons_of_mem _ hq)
     cases hrev_u : u'.reverse with
     | nil =>
+      dsimp only
       by_cases ha : advances d tip p.stop.pivot.extreme = true
       · rw [ite_eq_left ha]; trivial
       · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hnear'⟩ hall' hps
     | cons m1 rest =>
       cases rest with
       | nil =>
+        dsimp only
         by_cases ha : advances d tip p.stop.pivot.extreme = true
         · rw [ite_eq_left ha]; trivial
         · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hnear'⟩ hall' hps
@@ -847,7 +852,8 @@ theorem D2GapUnchanged_of_no_cross (d : Dir) (l m₀ : FeatureElem P) (tip : P) 
           have h1 : u'.reverse.head? = u'.getLast? := List.head?_reverse
           rw [hrev_u, hm'] at h1
           exact Option.some.inj h1
-        subst hm1_eq
+        subst m1
+        dsimp only
         by_cases hturn : (if d = .up then Bar.strictDown m'.range r.range else Bar.strictUp m'.range r.range)
         · rw [ite_eq_left hturn]
           have hm'_mem : m' ∈ u' := List.mem_of_getLast? hm'
