@@ -665,7 +665,7 @@ jobs:
           path: ${{ runner.temp }}/s-native-bin-artifact
           overwrite: true
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
 
   # #1875：基准 s_session --bin 测试名列表单独以 -O0 轻量生成（~60s），错峰排在 s-observer 之后不占 t=8s 槽位，
   #   仍比 rust-build-s-native-bin 早 ~80s 结束。
@@ -699,10 +699,12 @@ jobs:
           path: ${{ runner.temp }}/s-session-base-list-artifact
           overwrite: true
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
 
   # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 4 片并行执行，直接复跑 rust-build-s-native-bin 产物。
-  #   每片检出源码、校验 SHA/tree/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt 去重清单执行；
+  #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt 去重清单执行；
+  #   产物保留 30 天覆盖失败分片单独重跑窗口；解包至 $HOME/s-native-prebuilt（避开 Boat _work/_temp 执行限制）；
+  #   跨 runner 类型（Boat vs 托管）重跑由 unpack-and-verify 显式拒绝，需全量重跑以在目标 runner 重建。
   #   与 s-fields-native-1488 保持相同的 needs.changes.outputs.rust == 'true' 门控。
   rust-test-s-native:
     needs: [changes, rust-build-s-native-bin, rust-build-s-session-base-list]
@@ -746,18 +748,19 @@ jobs:
       - name: Verify prebuilt binary and run s_capture_native_testonly delta shard (#1394/#1875)
         run: |
           set -euo pipefail
+          prebuilt_bin="$HOME/s-native-prebuilt/s_structure_session"
           python3 ../.github/scripts/native-prebuilt-bin.py unpack-and-verify \
             --bin-artifact "$RUNNER_TEMP/s-native-bin" \
             --base-artifact "$RUNNER_TEMP/s-session-base-list" \
             --rust-dir . \
-            --out-bin "$RUNNER_TEMP/s_structure_session"
+            --out-bin "$prebuilt_bin"
           python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
             | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
             > "$RUNNER_TEMP/native-1488-locks.txt"
           echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
           CI_DELTA_TARGETS=bin \
           CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
-          CI_DELTA_PREBUILT_BIN="$RUNNER_TEMP/s_structure_session" \
+          CI_DELTA_PREBUILT_BIN="$prebuilt_bin" \
           CI_DELTA_BASE_LIST="$RUNNER_TEMP/s-session-base-list/bin.base" \
           CI_DELTA_FEATURE_LIST="$RUNNER_TEMP/s-native-bin/bin.feature" \
             ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
@@ -1572,8 +1575,9 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-  # #1488/#1875：Native --lib 锁（native-path + 9 条 lib A/B/C 具名锁）独立于上方 bin 作业并错峰排在 s-observer 之后，
-  #   只读恢复同键 1488-native-deps-v1（主写入者仍唯一为 s-fields-native-1488）；两作业并集逐条等于原单作业全部 103 锁。
+  # #1488/#1875：Native --lib 锁（native-path + 23 条 lib A/B/C 具名锁）独立于上方 bin 作业并错峰排在 s-observer 之后，
+  #   统一以 -O0 编译本仓 lib（debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
+  #   只读恢复同键 1488-native-deps-v1（主写入者仍唯一为 s-fields-native-1488）；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
   s-fields-native-1488-lib:
     needs: [changes, s-observer]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'

@@ -274,6 +274,28 @@ class NativePrebuiltBinTest(unittest.TestCase):
                     1,
                 )
 
+            # 2b. runner_environment mismatch rejected
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                        ]
+                    ),
+                    1,
+                )
+
             # 3. bin.feature tamper rejected
             orig_feature = (bin_art / "bin.feature").read_text(encoding="utf-8")
             (bin_art / "bin.feature").write_text(orig_feature + "n::tampered\n", encoding="utf-8")

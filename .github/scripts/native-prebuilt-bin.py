@@ -186,6 +186,7 @@ def cmd_package_bin(args: argparse.Namespace) -> int:
         "github_sha": head,
         "git_tree": tree,
         "manifest_dir": str(rust_dir),
+        "runner_environment": os.environ.get("RUNNER_ENVIRONMENT", ""),
         "features": selected["features"],
         "test_count": len(names),
         "list_file": "bin.feature",
@@ -268,6 +269,11 @@ def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
                 f"artifact=({meta.get('github_sha')}, {meta.get('git_tree')}) vs checkout=({head}, {tree})"
             )
 
+    if bin_meta.get("runner_environment", "") != os.environ.get("RUNNER_ENVIRONMENT", ""):
+        raise ValueError(
+            f"runner_environment mismatch: built on {bin_meta.get('runner_environment')!r}, "
+            f"runner is {os.environ.get('RUNNER_ENVIRONMENT', '')!r} (re-run all jobs to rebuild on this runner type)"
+        )
     if bin_meta.get("manifest_dir") != str(rust_dir):
         raise ValueError(
             f"manifest_dir mismatch: built at {bin_meta.get('manifest_dir')!r}, "
