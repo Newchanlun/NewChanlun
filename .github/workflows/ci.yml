@@ -687,11 +687,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # #1875：基准 s_session --bin 测试名列表单独以 -O0 轻量生成（~75s），错峰排在 deepagents-pilot（Wave-1，~116s）之后，
-  #   既把 t=56s 的 Wave-2 首槽留给更长的 s-sequence-1488（Owned/Plain 156–169s），又使本作业在 ~204s 内完成、
-  #   不再拖慢 rust-test-s-native；rust=true 时 deepagents-pilot 必跑，失败亦照常执行。
+  # #1875：基准 s_session --bin 测试名列表单独以 -O0 轻量生成（~98s），排在 s-observer（Wave-1，~55s）之后，
+  #   比 rust-build-s-native-bin（~181s）更早收尾（~155s），避免拖慢 rust-test-s-native 4 片；
+  #   rust=true 时 s-observer 必跑（formal_math_only=false），失败亦照常执行。
   rust-build-s-session-base-list:
-    needs: [changes, deepagents-pilot]
+    needs: [changes, s-observer]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: rust-build-s-session-base-list
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
@@ -1843,10 +1843,10 @@ jobs:
     # formal 无 Mathlib（lakefile.toml packages=[]），构建轻：本机 macOS arm64 实测
     # 冷启动 lake build 12.2s（090 照实：CI ubuntu 未实测，预期分钟级，大头是
     # elan 工具链下载，已由 cache 兜住；若实测超 10 分钟需加 formal/.lake/build 缓存）。
-    # #1875：错峰排在 s-observer（~47 s）之后，与 rust-test-default 互换首批槽位，使含 DevSkim 与独立
-    #   admission 工作流在内的首批并发维持 ≤20；formal_math_only!=true 时 s-observer 与本作业门控相同，
-    #   即使 s-observer 失败本作业仍照常执行（非 Rust PR 上 47+62=109 s 仍短于 test/sandcastle-ts 113 s）。
-    needs: [changes, s-observer]
+    # #1875：错峰排在 sandcastle-ts（~136–147 s）之后，把 t=57 s 与 t=116 s 的 Wave-2 槽位让给
+    #   rust-build-s-session-base-list 与 s-sequence-1488（Plain/Owned），本作业 ~61 s 仍于 ~210 s 收尾、
+    #   不入关键路径；formal_math_only!=true 时 sandcastle-ts 与本作业门控相同，即使失败本作业仍照常执行。
+    needs: [changes, sandcastle-ts]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
 
