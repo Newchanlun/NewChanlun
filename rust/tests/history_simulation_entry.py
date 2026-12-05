@@ -4,7 +4,7 @@
 本文件是 X 接口的故障注入夹具（E/S 回错、帧界、回复丢失等），受控 E 只为能注入真 E 不会产生的错误回复。
 真 E 放行 → X 接纳 → S → X 占有的端到端链与 #1621 对拍在 economic_session 的 exact_x_e2e_tests.rs（#1407 C2）。
 """
-import copy, errno, hashlib, json, os, socket, sqlite3, subprocess, sys, tempfile, threading, time
+import concurrent.futures, copy, errno, hashlib, json, os, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 BIN=Path(sys.argv[1]).resolve()
 ROOT=Path(sys.argv[2]).resolve(); ROOT.mkdir(parents=True,exist_ok=True)
@@ -124,21 +124,27 @@ def run(name):
     pp=directory/'profile.json'; pp.write_text(canonical(profile)); db=directory/'x.sqlite'
     log=open(directory/'x.log','ab')
     fixture=len(sys.argv)>3 and sys.argv[3]=='runtime-fixture'
-    def argv(epoch=1):
-        return [str(BIN),'--exact','history_simulation::tests::runtime_process_fixture','--nocapture'] if fixture else [str(BIN),'serve','--db',str(db),'--profile',str(pp),'--writer-epoch',str(epoch)]
-    def env(crash=None,epoch=1):
-        e=dict(os.environ,ISSUE1381_FIXTURE_DB=str(db),ISSUE1381_FIXTURE_PROFILE=str(pp),ISSUE1381_FIXTURE_EPOCH=str(epoch))
+    def argv(epoch=1,db_path=None,profile_path=None):
+        use_db=db if db_path is None else db_path
+        use_pp=pp if profile_path is None else profile_path
+        return [str(BIN),'--exact','history_simulation::tests::runtime_process_fixture','--nocapture'] if fixture else [str(BIN),'serve','--db',str(use_db),'--profile',str(use_pp),'--writer-epoch',str(epoch)]
+    def env(crash=None,epoch=1,db_path=None,profile_path=None):
+        use_db=db if db_path is None else db_path
+        use_pp=pp if profile_path is None else profile_path
+        e=dict(os.environ,ISSUE1381_FIXTURE_DB=str(use_db),ISSUE1381_FIXTURE_PROFILE=str(use_pp),ISSUE1381_FIXTURE_EPOCH=str(epoch))
         if crash: e['ISSUE1381_TEST_CRASH_AFTER_CLAIM']=crash
         return e
     def start(crash=None,epoch=1,slow_claim=False):
         e=env(crash,epoch)
-        if slow_claim: e['ISSUE1381_TEST_SLOW_CLAIM']='1'
+        if slow_claim: e['ISSUE1381_TEST_SLOW_CLAIM']=slow_claim if isinstance(slow_claim,str) else '1'
         p=subprocess.Popen(argv(epoch),env=e,stdout=log,stderr=log)
         deadline=time.monotonic()+8
+        delay=.002
         while (refusal:=connect_probe(xp)) is None:
             assert p.poll() is None, (directory/'x.log').read_text()
             assert time.monotonic()<deadline, 'X socket timeout'
-            time.sleep(.02)
+            time.sleep(delay)
+            if delay<.01: delay=min(.01,delay*2)
         # The probe ended at the transport: it never became a request to X's handler.
         assert json.loads(refusal).get('ok') is False, refusal
         return p
@@ -158,16 +164,23 @@ def run(name):
     main_db=db
     if fixture:
         # Test-only process exits immediately before/after the real initialization transaction commit.
-        for phase,code in [('before',44),('after',45)]:
-            db=directory/('init-'+phase+'.sqlite'); init_env=env(); init_env['ISSUE1381_TEST_INIT_INTERRUPT']=phase
-            interrupted=subprocess.run(argv(),env=init_env,capture_output=True,timeout=5)
+        def run_init_interrupt(phase,code):
+            init_db=directory/('init-'+phase+'.sqlite')
+            init_env=env(db_path=init_db); init_env['ISSUE1381_TEST_INIT_INTERRUPT']=phase
+            interrupted=subprocess.run(argv(db_path=init_db),env=init_env,capture_output=True,timeout=5)
             assert interrupted.returncode==code,(phase,interrupted.stdout,interrupted.stderr)
-            with sqlite3.connect(db) as c:
+            with sqlite3.connect(init_db) as c:
                 tables={row[0] for row in c.execute("select name from sqlite_master where type='table'")}
                 if phase=='before': assert not any(t.startswith('x_sim_') or t=='x_exact_commands' for t in tables)
                 else:
                     assert {'x_sim_meta','x_sim_batches','x_sim_originals','x_sim_busts','x_exact_commands'}<=tables
                     assert json.loads(c.execute("select v from x_sim_meta where k='authority_profile'").fetchone()[0])==sim
+            return init_db
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            futs=[pool.submit(run_init_interrupt,phase,code) for phase,code in [('before',44),('after',45)]]
+            init_dbs=[f.result() for f in futs]
+        for init_db in init_dbs:
+            db=init_db
             recovered=start()
             try: assert request(xp,'QueryCommand','never-submitted')['state']=='NoRecord'
             finally: recovered.terminate(); recovered.wait(5); xp.unlink(missing_ok=True)
@@ -274,7 +287,7 @@ def run(name):
         # S socket absent is known unsent: stay Accepted, then retry against a reachable S authorizes once.
         if fixture:
             # The durable ExecutionRequested write outlasts timeout_ms; the S deadline must not include it.
-            p.terminate(); p.wait(5); xp.unlink(missing_ok=True); p=start(slow_claim=True)
+            p.terminate(); p.wait(5); xp.unlink(missing_ok=True); p=start(slow_claim='cancel-me')
         before=len(s.calls); moved=s.path.with_name('s-unavailable'); s.path.rename(moved)
         assert request(xp,'AdvanceBar',batch(3,[pending]))['kind']=='Error'
         assert request(xp,'QueryCommand','cancel-me')['state']=='Accepted'
@@ -365,63 +378,90 @@ def run(name):
         p.terminate(); p.wait(5); xp.unlink(missing_ok=True)
         # Cold recovery refuses missing authority/original evidence; exact restoration resumes.
         original_id=r7['originals'][0]['event']['source']['external_fact_id']
-        for table,key in [('x_exact_commands','a'),('x_sim_originals',original_id)]:
-            with sqlite3.connect(db) as c:
-                row=c.execute('select * from '+table+' where id=?',(key,)).fetchone()
-                c.execute('delete from '+table+' where id=?',(key,))
-            blocked=subprocess.run(argv(),env=env(),capture_output=True,timeout=5)
-            assert blocked.returncode!=0, (table,blocked.stdout,blocked.stderr)
-            with sqlite3.connect(db) as c: c.execute('insert into '+table+' values('+','.join('?' for _ in row)+')',row)
-        with sqlite3.connect(db) as c:
-            receipt=c.execute('select execute_evidence from x_exact_commands where id=?',('a',)).fetchone()[0]
-            c.execute('update x_exact_commands set execute_evidence=NULL where id=?',('a',))
-        blocked=subprocess.run(argv(),env=env(),capture_output=True,timeout=5)
-        assert blocked.returncode!=0
-        with sqlite3.connect(db) as c: c.execute('update x_exact_commands set execute_evidence=? where id=?',(receipt,'a'))
-        # Joint derived-evidence damage cannot erase obligations still present in input batches.
-        for mode in ['fee-delete','fee-modify','bust-delete']:
-            bid='b10' if mode=='bust-delete' else 'b1'
-            with sqlite3.connect(db) as c:
-                saved_result=c.execute('select result from x_sim_batches where id=?',(bid,)).fetchone()[0]
-                result=json.loads(saved_result); kind='bust' if mode=='bust-delete' else 'fee'
-                target=next(d for d in result['originals'] if d['event']['kind']==kind)
-                oid=target['event']['source']['external_fact_id']
-                saved_original=c.execute('select raw from x_sim_originals where id=?',(oid,)).fetchone()[0]
-                saved_bust=c.execute('select * from x_sim_busts where id=?',(oid,)).fetchone()
-                if mode=='fee-modify':
-                    target['event']['amount']+=1
-                    c.execute('update x_sim_originals set raw=? where id=?',(canonical(target),oid))
-                else:
-                    result['originals']=[d for d in result['originals'] if d['event']['source']['external_fact_id']!=oid]
-                    c.execute('delete from x_sim_originals where id=?',(oid,))
-                    if saved_bust: c.execute('delete from x_sim_busts where id=?',(oid,))
-                c.execute('update x_sim_batches set result=? where id=?',(canonical(result),bid))
-            blocked=subprocess.run(argv(),env=env(),capture_output=True,timeout=5)
-            assert blocked.returncode!=0,(mode,blocked.stdout,blocked.stderr)
-            with sqlite3.connect(db) as c:
-                c.execute('update x_sim_batches set result=? where id=?',(saved_result,bid))
-                c.execute('insert or replace into x_sim_originals values(?,?)',(oid,saved_original))
-                if saved_bust: c.execute('insert into x_sim_busts values(?,?,?)',saved_bust)
-        with sqlite3.connect(db) as c:
-            binding=c.execute("select v from x_sim_meta where k='authority_profile'").fetchone()[0]
-            c.execute("delete from x_sim_meta where k='authority_profile'")
         changed_profile=copy.deepcopy(profile)
         changed_profile['history_simulation']['e']['socket']=str(sockets/'wrong-e')
         changed_profile['history_simulation']['s']['socket']=str(sockets/'wrong-s')
-        for candidate in [profile,changed_profile]:
-            pp.write_text(canonical(candidate)); blocked=subprocess.run(argv(),env=env(),capture_output=True,timeout=5)
-            assert blocked.returncode!=0 and b'IdentityConflict' in blocked.stderr
-            with sqlite3.connect(db) as c: assert c.execute("select v from x_sim_meta where k='authority_profile'").fetchone() is None
-        pp.write_text(canonical(profile))
-        with sqlite3.connect(db) as c: c.execute("insert into x_sim_meta values('authority_profile',?)",(binding,))
+        dry_run_profile=copy.deepcopy(profile); dry_run_profile.pop('history_simulation'); dry_run_profile['mode']='dry-run'
+        # Checkpoint once so copying the single SQLite file captures the exact consistent state for parallel checks.
+        with sqlite3.connect(db) as c: assert c.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0]==0
+        def clone_db(tag):
+            case_dir=directory/('cold-'+tag); case_dir.mkdir()
+            case_db=case_dir/'x.sqlite'
+            shutil.copy2(db,case_db)
+            return case_dir,case_db
+        def check_delete_row(table,key):
+            case_dir,case_db=clone_db(f'del-{table}')
+            try:
+                with sqlite3.connect(case_db) as c:
+                    assert c.execute('select count(*) from '+table+' where id=?',(key,)).fetchone()==(1,)
+                    c.execute('delete from '+table+' where id=?',(key,))
+                blocked=subprocess.run(argv(db_path=case_db),env=env(db_path=case_db),capture_output=True,timeout=5)
+                assert blocked.returncode!=0,(table,blocked.stdout,blocked.stderr)
+            finally: shutil.rmtree(case_dir,ignore_errors=True)
+        def check_null_execute_evidence():
+            case_dir,case_db=clone_db('null-exec')
+            try:
+                with sqlite3.connect(case_db) as c:
+                    assert c.execute('select execute_evidence from x_exact_commands where id=?',('a',)).fetchone()[0] is not None
+                    c.execute('update x_exact_commands set execute_evidence=NULL where id=?',('a',))
+                blocked=subprocess.run(argv(db_path=case_db),env=env(db_path=case_db),capture_output=True,timeout=5)
+                assert blocked.returncode!=0
+            finally: shutil.rmtree(case_dir,ignore_errors=True)
+        def check_derived_damage(mode):
+            case_dir,case_db=clone_db('derived-'+mode)
+            try:
+                bid='b10' if mode=='bust-delete' else 'b1'
+                with sqlite3.connect(case_db) as c:
+                    saved_result=c.execute('select result from x_sim_batches where id=?',(bid,)).fetchone()[0]
+                    result=json.loads(saved_result); kind='bust' if mode=='bust-delete' else 'fee'
+                    target=next(d for d in result['originals'] if d['event']['kind']==kind)
+                    oid=target['event']['source']['external_fact_id']
+                    saved_bust=c.execute('select * from x_sim_busts where id=?',(oid,)).fetchone()
+                    if mode=='fee-modify':
+                        target['event']['amount']+=1
+                        c.execute('update x_sim_originals set raw=? where id=?',(canonical(target),oid))
+                    else:
+                        result['originals']=[d for d in result['originals'] if d['event']['source']['external_fact_id']!=oid]
+                        c.execute('delete from x_sim_originals where id=?',(oid,))
+                        if saved_bust: c.execute('delete from x_sim_busts where id=?',(oid,))
+                    c.execute('update x_sim_batches set result=? where id=?',(canonical(result),bid))
+                blocked=subprocess.run(argv(db_path=case_db),env=env(db_path=case_db),capture_output=True,timeout=5)
+                assert blocked.returncode!=0,(mode,blocked.stdout,blocked.stderr)
+            finally: shutil.rmtree(case_dir,ignore_errors=True)
+        def check_missing_authority_profile(tag,candidate):
+            case_dir,case_db=clone_db('no-auth-'+tag)
+            try:
+                case_pp=case_dir/'profile.json'; case_pp.write_text(canonical(candidate))
+                with sqlite3.connect(case_db) as c:
+                    assert c.execute("select v from x_sim_meta where k='authority_profile'").fetchone() is not None
+                    c.execute("delete from x_sim_meta where k='authority_profile'")
+                blocked=subprocess.run(argv(db_path=case_db,profile_path=case_pp),env=env(db_path=case_db,profile_path=case_pp),capture_output=True,timeout=5)
+                assert blocked.returncode!=0 and b'IdentityConflict' in blocked.stderr
+                with sqlite3.connect(case_db) as c: assert c.execute("select v from x_sim_meta where k='authority_profile'").fetchone() is None
+            finally: shutil.rmtree(case_dir,ignore_errors=True)
+        def check_dry_run_reopen():
+            case_dir,case_db=clone_db('dry-run')
+            try:
+                case_pp=case_dir/'profile.json'; case_pp.write_text(canonical(dry_run_profile))
+                blocked=subprocess.run(argv(db_path=case_db,profile_path=case_pp),env=env(db_path=case_db,profile_path=case_pp),capture_output=True,timeout=5)
+                assert blocked.returncode!=0 and (fixture or b'IdentityConflict' in blocked.stderr)
+            finally: shutil.rmtree(case_dir,ignore_errors=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            futs=[
+                pool.submit(check_delete_row,'x_exact_commands','a'),
+                pool.submit(check_delete_row,'x_sim_originals',original_id),
+                pool.submit(check_null_execute_evidence),
+                pool.submit(check_derived_damage,'fee-delete'),
+                pool.submit(check_derived_damage,'fee-modify'),
+                pool.submit(check_derived_damage,'bust-delete'),
+                pool.submit(check_missing_authority_profile,'same',profile),
+                pool.submit(check_missing_authority_profile,'changed',changed_profile),
+                pool.submit(check_dry_run_reopen),
+            ]
+            for f in futs: f.result()
         p=start(); assert request(xp,'QueryBatch','b7')==r7; assert request(xp,'QueryOriginal',original_id)==r7['originals'][0]
         assert request(xp,'QueryBatch','b10')==bust_batches[0] and request(xp,'QueryBatch','b11')==bust_batches[1]
         p.terminate(); p.wait(5); xp.unlink(missing_ok=True)
-        # Frozen namespace cannot be re-opened as venue/dry-run profile.
-        bad=copy.deepcopy(profile); bad.pop('history_simulation'); bad['mode']='dry-run'; pp.write_text(canonical(bad))
-        blocked=subprocess.run(argv(),env=env(),capture_output=True,timeout=5)
-        assert blocked.returncode!=0 and (fixture or b'IdentityConflict' in blocked.stderr)
-        pp.write_text(canonical(profile))
         # S received the frame but committed nothing: possibly sent, so stay pending and only query, never resend.
         p=start()
         stuck=dict(kind='submit',order=order('stuck',quantity=1))

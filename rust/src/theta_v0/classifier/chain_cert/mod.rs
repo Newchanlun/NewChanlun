@@ -448,22 +448,40 @@ pub(crate) struct AliveIndex {
 }
 
 impl AliveIndex {
-    /// 全量重建（终态窗口投影 / 全量重放侧）。逐条 `apply`，与增量侧同一折叠。
+    /// 全量重建（终态窗口投影 / 全量重放侧）。逐条折叠取每 key 最新 revision，与增量侧同构。
     pub(crate) fn build(streams: &CandidateStreams) -> Self {
-        let mut index = Self::default();
+        let mut latest_refs = BTreeMap::<CandidateKey, &CandidateEvent>::new();
         for stream in streams.iter() {
             for event in stream.iter() {
-                index.apply(event);
+                latest_refs.insert(event.key, event);
             }
         }
-        index
+        let mut latest = BTreeMap::new();
+        let mut alive_by_level = BTreeMap::<u32, BTreeMap<CandidateKey, CandidateEvent>>::new();
+        for (key, event) in latest_refs {
+            let owned = event.clone();
+            if owned.state != CandidateState::Invalidated {
+                alive_by_level
+                    .entry(owned.event_level)
+                    .or_default()
+                    .insert(key, owned.clone());
+            }
+            latest.insert(key, owned);
+        }
+        Self {
+            latest,
+            alive_by_level,
+        }
     }
 
     /// 增量落一条事件（`build` 的单步折叠）：`latest` last-wins，`alive_by_level` 按状态增删。
     pub(crate) fn apply(&mut self, event: &CandidateEvent) {
-        self.latest.insert(event.key, event.clone());
-        self.remove_alive(event.key);
-        self.insert_alive(event);
+        let prev = self.latest.insert(event.key, event.clone());
+        if event.state != CandidateState::Invalidated {
+            self.insert_alive(event);
+        } else if prev.is_some_and(|prior| prior.state != CandidateState::Invalidated) {
+            self.remove_alive(event.key);
+        }
     }
 
     /// 从存活集合移除某 key（终态 / 生长过渡的中间态用）；`latest` 不动。
@@ -496,18 +514,33 @@ impl AliveIndex {
             .flat_map(|bucket| bucket.values())
     }
 
-    /// 区间被 `parent` 包含的全部存活事件（`C⊆C` 成立者，含跨多级）。
-    fn contained_in(&self, parent: &CandidateEvent) -> Vec<&CandidateEvent> {
-        self.alive()
-            .filter(|child| candidate_is_sub(child, parent))
-            .collect()
+    fn alive_below(&self, level: u32) -> impl Iterator<Item = &CandidateEvent> + '_ {
+        self.alive_by_level
+            .range(..level)
+            .flat_map(|(_, bucket)| bucket.values())
     }
 
-    fn alive_at(&self, level: u32) -> Vec<&CandidateEvent> {
+    fn alive_above(&self, level: u32) -> impl Iterator<Item = &CandidateEvent> + '_ {
         self.alive_by_level
-            .get(&level)
-            .map(|bucket| bucket.values().collect())
-            .unwrap_or_default()
+            .range(level.saturating_add(1)..)
+            .flat_map(|(_, bucket)| bucket.values())
+    }
+
+    fn alive_between(&self, lo: u32, hi: u32) -> impl Iterator<Item = &CandidateEvent> + '_ {
+        let start = lo.saturating_add(1);
+        self.alive_by_level
+            .range(start..hi.max(start))
+            .flat_map(|(_, bucket)| bucket.values())
+    }
+
+    /// 区间被 `parent` 包含的全部存活事件（`C⊆C` 成立者，含跨多级）。
+    fn contained_in(&self, parent: &CandidateEvent) -> Vec<&CandidateEvent> {
+        if parent.event_level == 0 {
+            return Vec::new();
+        }
+        self.alive_below(parent.event_level)
+            .filter(|child| candidate_is_sub(child, parent))
+            .collect()
     }
 }
 
@@ -520,6 +553,10 @@ impl AliveIndex {
 fn hasse_children(index: &AliveIndex) -> BTreeMap<CandidateKey, Vec<CandidateKey>> {
     let mut table = BTreeMap::<CandidateKey, Vec<CandidateKey>>::new();
     for parent in index.alive() {
+        if parent.event_level == 0 {
+            table.insert(parent.key, Vec::new());
+            continue;
+        }
         let inside = index.contained_in(parent);
         let mut direct = Vec::new();
         for child in &inside {
@@ -699,15 +736,14 @@ impl PathDag {
             .get(&key)
             .expect("出生/生长时 key 必在 latest");
         index
-            .alive()
+            .alive_above(event.event_level)
             .filter(|parent| candidate_is_sub(event, parent))
             .filter(|parent| {
-                !index.alive().any(|middle| {
-                    middle.event_level > event.event_level
-                        && middle.event_level < parent.event_level
-                        && candidate_is_sub(event, middle)
-                        && candidate_is_sub(middle, parent)
-                })
+                !index
+                    .alive_between(event.event_level, parent.event_level)
+                    .any(|middle| {
+                        candidate_is_sub(event, middle) && candidate_is_sub(middle, parent)
+                    })
             })
             .map(|parent| parent.key)
             .collect()
@@ -719,16 +755,18 @@ impl PathDag {
             .latest()
             .get(&key)
             .expect("出生/生长时 key 必在 latest");
+        if event.event_level == 0 {
+            return Vec::new();
+        }
         index
-            .alive()
+            .alive_below(event.event_level)
             .filter(|child| candidate_is_sub(child, event))
             .filter(|child| {
-                !index.alive().any(|middle| {
-                    middle.event_level > child.event_level
-                        && middle.event_level < event.event_level
-                        && candidate_is_sub(child, middle)
-                        && candidate_is_sub(middle, event)
-                })
+                !index
+                    .alive_between(child.event_level, event.event_level)
+                    .any(|middle| {
+                        candidate_is_sub(child, middle) && candidate_is_sub(middle, event)
+                    })
             })
             .map(|child| child.key)
             .collect()
@@ -741,12 +779,11 @@ impl PathDag {
         if !candidate_is_sub(child_event, parent_event) {
             return false;
         }
-        !index.alive().any(|middle| {
-            middle.event_level > child_event.event_level
-                && middle.event_level < parent_event.event_level
-                && candidate_is_sub(child_event, middle)
-                && candidate_is_sub(middle, parent_event)
-        })
+        !index
+            .alive_between(child_event.event_level, parent_event.event_level)
+            .any(|middle| {
+                candidate_is_sub(child_event, middle) && candidate_is_sub(middle, parent_event)
+            })
     }
 
     /// 插入新存活节点（见类型文档三操作）。
@@ -854,7 +891,10 @@ fn evaluate(path: &[CandidateKey], index: &AliveIndex) -> ChainObservation {
 
     let extendable = alive_positions.last().is_some_and(|&last| {
         let leaf = &index.latest[&nodes[last].key];
-        index.alive().any(|other| candidate_is_sub(other, leaf))
+        leaf.event_level > 0
+            && index
+                .alive_below(leaf.event_level)
+                .any(|other| candidate_is_sub(other, leaf))
     });
 
     let head_confirmed = nodes[0].state == Some(CandidateState::Confirmed);
@@ -919,16 +959,20 @@ fn build_edge(
         ChainEdgeKind::Skip
     };
     let skipped_levels = (child.event_level + 1..parent.event_level)
-        .map(|level| {
-            let at_level = index.alive_at(level);
-            SkippedLevel {
+        .map(|level| match index.alive_by_level.get(&level) {
+            Some(bucket) => SkippedLevel {
                 level,
-                alive_at_level: at_level.len(),
-                inside_parent: at_level
-                    .iter()
+                alive_at_level: bucket.len(),
+                inside_parent: bucket
+                    .values()
                     .filter(|event| candidate_is_sub(event, parent))
                     .count(),
-            }
+            },
+            None => SkippedLevel {
+                level,
+                alive_at_level: 0,
+                inside_parent: 0,
+            },
         })
         .collect();
     let predicate_holds = candidate_is_sub(child, parent);
@@ -1063,6 +1107,7 @@ pub struct ChainBookSummary {
 pub struct ChainCertificateBook {
     certificates: Vec<TowerChainCertificate>,
     latest: BTreeMap<ChainKey, usize>,
+    active_keys: BTreeSet<ChainKey>,
 }
 
 impl ChainCertificateBook {
@@ -1150,16 +1195,19 @@ impl ChainCertificateBook {
         maximal_paths: &BTreeSet<Vec<CandidateKey>>,
         as_of: usize,
     ) -> Vec<TowerChainCertificate> {
-        let mut paths = maximal_paths.clone();
-        let resident: Vec<Vec<CandidateKey>> = self
-            .latest
-            .iter()
-            .filter(|(_, position)| !self.certificates[**position].status.is_terminal())
-            .map(|(key, _)| key.path.clone())
-            .collect();
-        paths.extend(resident);
-
         let mut delta = Vec::new();
+        if self.active_keys.is_empty() {
+            for path in maximal_paths {
+                if let Some(certificate) = self.apply(evaluate(path, index), as_of) {
+                    delta.push(certificate);
+                }
+            }
+            return delta;
+        }
+        let mut paths = maximal_paths.clone();
+        for key in &self.active_keys {
+            paths.insert(key.path.clone());
+        }
         for path in paths {
             if let Some(certificate) = self.apply(evaluate(&path, index), as_of) {
                 delta.push(certificate);
@@ -1173,33 +1221,45 @@ impl ChainCertificateBook {
         observation: ChainObservation,
         as_of: usize,
     ) -> Option<TowerChainCertificate> {
-        let prior = self.latest_of(&observation.key).cloned();
-        if prior
-            .as_ref()
-            .is_some_and(|certificate| certificate.status.is_terminal())
-        {
-            #[cfg(test)]
-            chain_probe::on_terminal_block();
-            return None;
+        let prior_idx = self.latest.get(&observation.key).copied();
+        if let Some(idx) = prior_idx {
+            if self.certificates[idx].status.is_terminal() {
+                #[cfg(test)]
+                chain_probe::on_terminal_block();
+                return None;
+            }
         }
         let extends = self.resolve_extends(&observation.key);
-        let next = make_revision(prior.as_ref(), observation, extends, as_of);
-        if prior
-            .as_ref()
-            .is_some_and(|certificate| certificate.projection() == next.projection())
-        {
-            #[cfg(test)]
-            chain_probe::on_idempotent_skip();
-            return None;
+        if let Some(idx) = prior_idx {
+            let prior = &self.certificates[idx];
+            if prior.extends == extends
+                && prior.root_level == observation.root_level
+                && prior.leaf_level == observation.leaf_level
+                && prior.nodes == observation.nodes
+                && prior.edges == observation.edges
+                && prior.extendable == observation.extendable
+                && prior.status == observation.status
+            {
+                #[cfg(test)]
+                chain_probe::on_idempotent_skip();
+                return None;
+            }
         }
+        let prior = prior_idx.map(|idx| &self.certificates[idx]);
+        let next = make_revision(prior, observation, extends, as_of);
         #[cfg(test)]
-        chain_probe::on_append(prior.as_ref(), &next);
+        chain_probe::on_append(prior, &next);
         self.append(next.clone());
         Some(next)
     }
 
     fn append(&mut self, certificate: TowerChainCertificate) {
         let position = self.certificates.len();
+        if certificate.status.is_terminal() {
+            self.active_keys.remove(&certificate.key);
+        } else {
+            self.active_keys.insert(certificate.key.clone());
+        }
         self.latest.insert(certificate.key.clone(), position);
         self.certificates.push(certificate);
     }

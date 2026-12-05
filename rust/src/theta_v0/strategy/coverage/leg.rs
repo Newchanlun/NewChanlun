@@ -247,15 +247,22 @@ pub(super) fn strategy_target_legs(
     // build_prev_sibling_index(contiguous=tree+overlay) O(tree)/bar=O(n²)，现 base 段 O(1) 命中。
     // bit-exact：operation_role_two_segment 双段 partition_point == 旧合并 sibling_idx partition_point
     // （base idx 全 < base_len ≤ overlay idx ⟹ 合并列表升序，分段查等价；见 two_segment 函数 doc）。
+    if active.is_empty() {
+        return Vec::new();
+    }
     let base_len = elements.base.len();
-    // overlay 段兄弟索引（全局 idx = base_len + i）。overlay 空（热循环常态）⟹ 空 HashMap，全查 base。
+    // overlay 段兄弟索引（全局 idx = base_len + i）。当所有 active 元素均在 base 段（< base_len）时，
+    // overlay 索引全部 ≥ base_len，partition_point(< e_idx) 恒为 0，免建 overlay_sibling。
     let mut overlay_sibling: std::collections::HashMap<(Option<usize>, u32), Vec<usize>> =
         std::collections::HashMap::new();
-    for (i, e) in elements.overlay.iter().enumerate() {
-        overlay_sibling
-            .entry((e.parent, e.level))
-            .or_default()
-            .push(base_len + i);
+    if let Some(max_overlay_idx) = active.iter().copied().filter(|&idx| idx >= base_len).max() {
+        let scan_end = (max_overlay_idx - base_len).min(elements.overlay.len());
+        for (i, e) in elements.overlay[..scan_end].iter().enumerate() {
+            overlay_sibling
+                .entry((e.parent, e.level))
+                .or_default()
+                .push(base_len + i);
+        }
     }
     // base 段兄弟：缓存命中复用 Rc（O(1)），缺失 fallback 现建 O(tree)（测试/无缓存路径）。
     let base_sibling_owned;

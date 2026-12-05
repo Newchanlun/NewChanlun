@@ -182,18 +182,85 @@ pub(crate) struct TwStepCtx<'a> {
 /// 复用同一 `next_ids`，若并入本 helper 需返回或重算，反增分支间耦合面，diff 更大）。
 /// prev_active 中既未被本步 risk_exit/也未被额外认领集/也未延续进 next_active 的腿 ⟹
 /// §13 结构静默剪除（AncOK/Stale prune），落 silent_drops 轨（非解释器裁决）。
+const SMALL_ID_SET_LIMIT: usize = 16;
+
+enum ActiveIdSet<'a> {
+    Small(&'a [ActiveLeg]),
+    Large(std::collections::HashSet<ElementId>),
+}
+
+impl<'a> ActiveIdSet<'a> {
+    #[inline]
+    fn from_legs(legs: &'a [ActiveLeg]) -> Self {
+        if legs.len() <= SMALL_ID_SET_LIMIT {
+            Self::Small(legs)
+        } else {
+            Self::Large(legs.iter().map(|l| l.id).collect())
+        }
+    }
+
+    #[inline]
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Small(legs) => legs.is_empty(),
+            Self::Large(set) => set.is_empty(),
+        }
+    }
+
+    #[inline]
+    fn contains(&self, id: &ElementId) -> bool {
+        match self {
+            Self::Small(legs) => legs.iter().any(|l| l.id == *id),
+            Self::Large(set) => set.contains(id),
+        }
+    }
+}
+
+enum ClosedExitMap<'a> {
+    Small(&'a [(ActiveLeg, Candidate, interp::ExitType)]),
+    Large(std::collections::HashMap<ElementId, interp::ExitType>),
+}
+
+impl<'a> ClosedExitMap<'a> {
+    #[inline]
+    fn from_closed(closed: &'a [(ActiveLeg, Candidate, interp::ExitType)]) -> Self {
+        if closed.len() <= SMALL_ID_SET_LIMIT {
+            Self::Small(closed)
+        } else {
+            Self::Large(closed.iter().map(|(l, _, e)| (l.id, *e)).collect())
+        }
+    }
+
+    #[inline]
+    fn get(&self, id: &ElementId) -> Option<interp::ExitType> {
+        match self {
+            Self::Small(rows) => rows
+                .iter()
+                .rev()
+                .find(|(l, _, _)| l.id == *id)
+                .map(|(_, _, e)| *e),
+            Self::Large(map) => map.get(id).copied(),
+        }
+    }
+}
+
 fn silent_dropped_legs(
     prev_active: &[ActiveLeg],
-    risk_exit_ids: &std::collections::HashSet<ElementId>,
-    next_ids: &std::collections::HashSet<ElementId>,
-    also_claimed: Option<&std::collections::HashSet<ElementId>>,
+    risk_exit_ids: &ActiveIdSet<'_>,
+    next_ids: &ActiveIdSet<'_>,
+    also_claimed: Option<&ActiveIdSet<'_>>,
+    closed_claimed: Option<&ClosedExitMap<'_>>,
 ) -> Vec<ActiveLeg> {
+    if prev_active.is_empty() {
+        return Vec::new();
+    }
     prev_active
         .iter()
         .filter(|l| {
             !risk_exit_ids.contains(&l.id)
                 && !next_ids.contains(&l.id)
                 && !also_claimed.is_some_and(|set| set.contains(&l.id))
+                && !closed_claimed.is_some_and(|map| map.get(&l.id).is_some())
         })
         .copied()
         .collect()
@@ -291,13 +358,16 @@ pub(crate) fn pi_theta_step_traced_with_risk_seeds(
             },
         );
     }
-    let risk_exit_ids: std::collections::HashSet<ElementId> =
-        risk_close_seeds.iter().map(|leg| leg.id).collect();
-    let risk_exits: Vec<ActiveLeg> = prev_active
-        .iter()
-        .filter(|leg| risk_exit_ids.contains(&leg.id))
-        .copied()
-        .collect();
+    let risk_exit_ids = ActiveIdSet::from_legs(risk_close_seeds);
+    let risk_exits: Vec<ActiveLeg> = if risk_exit_ids.is_empty() || prev_active.is_empty() {
+        Vec::new()
+    } else {
+        prev_active
+            .iter()
+            .filter(|leg| risk_exit_ids.contains(&leg.id))
+            .copied()
+            .collect()
+    };
     // ── TW 谓词 P2/P3/P4（#124 裁定4「真统一」：TW 三阶段进 fold，PDF §7 C_2/C_3/C_4）──
     // 优先级 P2 ≻ P3 ≻ P4 ≻ P5..P10；成立时**消耗当步裁决**（gamma 全部推迟 record 桶，屏蔽
     // P5..P10 的开/平；§13 结构剪枝 AncOK/Stale 照常——那是活动集与树的状态同步，非解释器裁决）。
@@ -335,12 +405,15 @@ pub(crate) fn pi_theta_step_traced_with_risk_seeds(
                 let p_star = pi_theta_position(p_tilde, p_t, base_units, risk, weights, gate);
                 let order = schedule_order(p_star, p_t, exec_index);
                 // §13 结构剪枝（AncOK/Stale）照常 ⟹ 被剪腿仍须外化（消费端在飞表不泄漏）。
-                let next_ids: std::collections::HashSet<ElementId> =
-                    next_active.iter().map(|l| l.id).collect();
-                let overlay_ids: std::collections::HashSet<ElementId> =
-                    overlay.iter().map(|l| l.id).collect();
-                let silent_drops =
-                    silent_dropped_legs(prev_active, &risk_exit_ids, &next_ids, Some(&overlay_ids));
+                let next_ids = ActiveIdSet::from_legs(&next_active);
+                let overlay_ids = ActiveIdSet::from_legs(&overlay);
+                let silent_drops = silent_dropped_legs(
+                    prev_active,
+                    &risk_exit_ids,
+                    &next_ids,
+                    Some(&overlay_ids),
+                    None,
+                );
                 // #201：P2 分支每持仓声部恰一枚裁决——overlay 腿 = CloseReverseOpen（与规则2
                 // 短差关闭同 typed，源头区分在 overlay_closes 桶）、保留腿 = Hold；
                 // prev_active 次序；§13 剪除腿非裁决（silent_drops 轨）。
@@ -416,9 +489,9 @@ pub(crate) fn pi_theta_step_traced_with_risk_seeds(
             let p_star = pi_theta_position(p_tilde, p_t, base_units, risk, weights, gate);
             let order = schedule_order(p_star, p_t, exec_index);
             // §13 结构剪枝（AncOK/Stale）照常 ⟹ 被剪腿仍须外化（消费端在飞表不泄漏）。
-            let next_ids: std::collections::HashSet<ElementId> =
-                next_active.iter().map(|l| l.id).collect();
-            let silent_drops = silent_dropped_legs(prev_active, &risk_exit_ids, &next_ids, None);
+            let next_ids = ActiveIdSet::from_legs(&next_active);
+            let silent_drops =
+                silent_dropped_legs(prev_active, &risk_exit_ids, &next_ids, None, None);
             // #201：P3/P4 分支消耗当步裁决（屏蔽 P5..P10）——持仓声部仍逐枚裁 Hold
             // （活动腿保持）；§13 剪除腿非裁决（silent_drops 轨）。
             let verdicts = prev_active
@@ -467,18 +540,22 @@ pub(crate) fn pi_theta_step_traced_with_risk_seeds(
         tw.and_then(|t| t.entry_v.get(&l.id).copied())
             .unwrap_or(Vertical::Ambient)
     };
-    let external_closes: Vec<(usize, Candidate)> = prev_active
-        .iter()
-        .enumerate()
-        .filter_map(|(i, l)| {
-            let entry_v = entry_v_of(l);
-            if entry_v == Vertical::ReverseOpen {
-                return None; // S 组（P4 域）：维持散装 fold 规则2 候选消费现状。
-            }
-            super::super::channel::cert_close_trigger(l.level, l.dir, entry_v, gamma)
-                .map(|(trigger, _exit)| (i, *trigger))
-        })
-        .collect();
+    let external_closes: Vec<(usize, Candidate)> = if prev_active.is_empty() || gamma.is_empty() {
+        Vec::new()
+    } else {
+        prev_active
+            .iter()
+            .enumerate()
+            .filter_map(|(i, l)| {
+                let entry_v = entry_v_of(l);
+                if entry_v == Vertical::ReverseOpen {
+                    return None; // S 组（P4 域）：维持散装 fold 规则2 候选消费现状。
+                }
+                super::super::channel::cert_close_trigger(l.level, l.dir, entry_v, gamma)
+                    .map(|(trigger, _exit)| (i, *trigger))
+            })
+            .collect()
+    };
     let (buckets, close_triggers) =
         interp::interpret_with_external_closes(gamma, prev_active, &external_closes);
     // candidate_start（候选段基址）先抓——work 即将 move 进 coverage_step_from_buckets_sep；
@@ -503,7 +580,7 @@ pub(crate) fn pi_theta_step_traced_with_risk_seeds(
     let order = schedule_order(p_star, p_t, exec_index);
 
     // ── trace 差分（决策已定，纯只读观测）──
-    let next_ids: std::collections::HashSet<ElementId> = next_active.iter().map(|l| l.id).collect();
+    let next_ids = ActiveIdSet::from_legs(&next_active);
     // #145 T1 typed 裁决（组合层单点）：entry_v 从在飞映射取；tw=None/腿不在映射 ⟹ 回退
     // Ambient（诚实语义见 `StepTrace::closed` doc——回退值不被 ledger 消费）。#202：C 组腿
     // 的 typed 与 channel 裁决同单源（reverse_exit_type(entry_v, trigger.class) 逐字同判据）。
@@ -569,36 +646,42 @@ pub(crate) fn pi_theta_step_traced_with_risk_seeds(
             l.level, l.dir
         );
     }
-    let closed_ids: std::collections::HashSet<ElementId> =
-        closed.iter().map(|(l, _, _)| l.id).collect();
     // #201：正常路径每持仓声部恰一枚显式裁决——close 桶腿携组合层单源 typed（与 closed
     // 第三分量一致），延续腿 = Hold（由隐式转显式）；prev_active 次序确定序；§13 剪除腿
     // 非裁决（silent_drops 轨，见下）。
-    let closed_typed: std::collections::HashMap<ElementId, interp::ExitType> =
-        closed.iter().map(|(l, _, e)| (l.id, *e)).collect();
-    let verdicts: Vec<VoiceVerdict> = prev_active
-        .iter()
-        .filter_map(|l| {
-            if risk_exit_ids.contains(&l.id) {
-                Some(VoiceVerdict {
-                    leg: *l,
-                    exit: interp::ExitType::RiskExit,
-                })
-            } else if let Some(&exit) = closed_typed.get(&l.id) {
-                Some(VoiceVerdict { leg: *l, exit })
-            } else if next_ids.contains(&l.id) {
-                Some(VoiceVerdict {
-                    leg: *l,
-                    exit: interp::ExitType::Hold,
-                })
-            } else {
-                None
-            }
-        })
-        .collect();
+    let closed_typed = ClosedExitMap::from_closed(&closed);
+    let verdicts: Vec<VoiceVerdict> = if prev_active.is_empty() {
+        Vec::new()
+    } else {
+        prev_active
+            .iter()
+            .filter_map(|l| {
+                if risk_exit_ids.contains(&l.id) {
+                    Some(VoiceVerdict {
+                        leg: *l,
+                        exit: interp::ExitType::RiskExit,
+                    })
+                } else if let Some(exit) = closed_typed.get(&l.id) {
+                    Some(VoiceVerdict { leg: *l, exit })
+                } else if next_ids.contains(&l.id) {
+                    Some(VoiceVerdict {
+                        leg: *l,
+                        exit: interp::ExitType::Hold,
+                    })
+                } else {
+                    None
+                }
+            })
+            .collect()
+    };
     // 静默离场：prev_active 中既未被 close 桶认领、也不在 next_active（AncOK 剪/Stale prune）。
-    let silent_drops: Vec<ActiveLeg> =
-        silent_dropped_legs(prev_active, &risk_exit_ids, &next_ids, Some(&closed_ids));
+    let silent_drops: Vec<ActiveLeg> = silent_dropped_legs(
+        prev_active,
+        &risk_exit_ids,
+        &next_ids,
+        None,
+        Some(&closed_typed),
+    );
     // ★#220 路④：真正准入的 open 候选 = 其**自身元素 idx**（candidate_start+gamma_index）出现在
     // next_active_idx（AncOK 未剪且未被 gross 零化）。旧「id ∈ next_active 即配对」在同 bar 同
     // carrier 候选对 × restore 在场形态下，把同一条 restore 腿配给两个被 #216 规则①让位的候选
@@ -620,7 +703,7 @@ pub(crate) fn pi_theta_step_traced_with_risk_seeds(
     // ★#220 机器锁定（A9 不变量断言化）：同 bar opened 不得含重复 ElementId——一条物理腿恰一条
     // 账面实例；重复 = 双重外化回归（runner open_trades.insert 覆盖 + 镜像孤儿之源）。
     debug_assert!(
-        {
+        opened.len() <= 1 || {
             let mut ids: Vec<_> = opened.iter().map(|(_, l)| l.id).collect();
             ids.sort_by_key(|id| (id.level, id.ordinal));
             ids.windows(2).all(|w| w[0] != w[1])

@@ -205,6 +205,86 @@ fn locate_pan_div_structure_allowing_unbroken_c(
     locate_pan_div_structure_with_policy(c, seg, segments, anchors_self, true)
 }
 
+fn seg_partition_start_lt(segments: &[Segment], key: usize) -> usize {
+    let mut lo = 0usize;
+    let mut hi = segments.len();
+    while lo < hi {
+        let mid = lo + ((hi - lo) >> 1);
+        if segments[mid].start_index < key {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
+}
+
+fn seg_partition_start_le(segments: &[Segment], key: usize) -> usize {
+    let mut lo = 0usize;
+    let mut hi = segments.len();
+    while lo < hi {
+        let mid = lo + ((hi - lo) >> 1);
+        if segments[mid].start_index <= key {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
+}
+
+fn map_src_range_fast(src_to_idx: &[usize], start: usize, end: usize) -> Option<(usize, usize)> {
+    if start > end {
+        return None;
+    }
+    let n = src_to_idx.len();
+    if n == 0 {
+        return None;
+    }
+    let lo =
+        if start < n && src_to_idx[start] == start && (start == 0 || src_to_idx[start - 1] < start)
+        {
+            start
+        } else {
+            let mut l = 0usize;
+            let mut r = n;
+            while l < r {
+                let m = l + ((r - l) >> 1);
+                if src_to_idx[m] < start {
+                    l = m + 1;
+                } else {
+                    r = m;
+                }
+            }
+            if l >= n {
+                return None;
+            }
+            l
+        };
+    let hi = if end < n && src_to_idx[end] == end && (end + 1 == n || src_to_idx[end + 1] > end) {
+        end
+    } else {
+        let mut l = lo;
+        let mut r = n;
+        while l < r {
+            let m = l + ((r - l) >> 1);
+            if src_to_idx[m] <= end {
+                l = m + 1;
+            } else {
+                r = m;
+            }
+        }
+        if l == 0 {
+            return None;
+        }
+        l - 1
+    };
+    if lo > hi {
+        return None;
+    }
+    Some((lo, hi))
+}
+
 fn locate_pan_div_structure_with_policy(
     c: &Center,
     seg: &Segment,
@@ -215,9 +295,6 @@ fn locate_pan_div_structure_with_policy(
     let end = seg_end(seg);
     let side = pan_div_side_with_policy(c, &end, allow_unbroken_c)?;
     let dir = end.dir;
-    let lo = segments.partition_point(|s| s.start_index < c.end_index);
-    let hi = segments.partition_point(|s| s.start_index <= seg.start_index);
-    let win = &segments[lo..hi];
     // I(C) 起点（Q5 episode 语义不变；departure_move_c_start 单一来源）。
     let lambda_c = departure_move_c_start(segments, anchors_self, c, dir, seg.start_index)?;
     // ★#1265（#1231 裁定 a）：D-3 统一取段——往回取最近同向跨界段，全仓唯一原语
@@ -230,29 +307,43 @@ fn locate_pan_div_structure_with_policy(
     let seg_a = if a_anchor.end_index <= c.start_index {
         (a_anchor.start_index, a_anchor.end_index)
     } else {
-        let reenters = |s: &Segment| {
-            s.direction != dir
-                && match dir {
-                    Direction::Down => s.end_price >= c.zd,
-                    Direction::Up => s.end_price <= c.zg,
-                }
-        };
         let lambda_a =
             departure_move_c_start(segments, anchors_self, c, dir, a_anchor.start_index)?;
+        let lo = seg_partition_start_lt(segments, c.end_index);
+        let hi = seg_partition_start_le(segments, seg.start_index);
+        let win = &segments[lo..hi];
         // episode 右界 = a_anchor 之后首个回中枢段起点；无则 lambda_c（Q5 定界原语不变）。
-        let episode_end = win
-            .iter()
-            .find(|s| reenters(s) && s.start_index >= a_anchor.end_index)
-            .map_or(lambda_c, |r| r.start_index);
-        let rho_a = win
-            .iter()
-            .rev()
-            .filter(|s| {
-                s.direction == dir && s.start_index >= lambda_a && s.end_index <= episode_end
-            })
-            .map(|s| s.end_index)
-            .next()?;
-        (lambda_a, rho_a)
+        let a_lo = seg_partition_start_lt(win, a_anchor.end_index);
+        let mut episode_end = lambda_c;
+        match dir {
+            Direction::Down => {
+                for s in &win[a_lo..] {
+                    if s.direction != dir && s.end_price >= c.zd {
+                        episode_end = s.start_index;
+                        break;
+                    }
+                }
+            }
+            Direction::Up => {
+                for s in &win[a_lo..] {
+                    if s.direction != dir && s.end_price <= c.zg {
+                        episode_end = s.start_index;
+                        break;
+                    }
+                }
+            }
+        }
+        let mut rho_a = None;
+        for s in win.iter().rev() {
+            if s.start_index < lambda_a {
+                break;
+            }
+            if s.direction == dir && s.end_index <= episode_end {
+                rho_a = Some(s.end_index);
+                break;
+            }
+        }
+        (lambda_a, rho_a?)
     };
     Some(PanDivStructure {
         source_index: end.source_index,
@@ -265,20 +356,31 @@ fn locate_pan_div_structure_with_policy(
 
 /// #92 Cand 的 Extreme 分量；不消费 MACD 力度。
 pub(crate) fn pan_div_structure_extreme(structure: &PanDivStructure, segments: &[Segment]) -> bool {
-    let envelope = |span: (usize, usize)| {
-        segments
-            .iter()
-            .filter(|segment| segment.start_index >= span.0 && segment.end_index <= span.1)
-            .fold(None, |acc: Option<(Tick, Tick)>, segment| {
-                let lo = segment.start_price.min(segment.end_price);
-                let hi = segment.start_price.max(segment.end_price);
-                Some(match acc {
-                    None => (lo, hi),
-                    Some((old_lo, old_hi)) => (old_lo.min(lo), old_hi.max(hi)),
-                })
-            })
+    let envelope = |span: (usize, usize)| -> Option<(Tick, Tick)> {
+        let mut acc: Option<(Tick, Tick)> = None;
+        let lo = seg_partition_start_lt(segments, span.0);
+        for segment in &segments[lo..] {
+            if segment.start_index > span.1 {
+                break;
+            }
+            if segment.end_index <= span.1 {
+                let (s_lo, s_hi) = if segment.start_price <= segment.end_price {
+                    (segment.start_price, segment.end_price)
+                } else {
+                    (segment.end_price, segment.start_price)
+                };
+                acc = Some(match acc {
+                    None => (s_lo, s_hi),
+                    Some((old_lo, old_hi)) => (old_lo.min(s_lo), old_hi.max(s_hi)),
+                });
+            }
+        }
+        acc
     };
-    let (Some(a), Some(c)) = (envelope(structure.seg_a), envelope(structure.seg_c)) else {
+    let Some(a) = envelope(structure.seg_a) else {
+        return false;
+    };
+    let Some(c) = envelope(structure.seg_c) else {
         return false;
     };
     match structure.side {
@@ -317,12 +419,8 @@ pub(crate) fn judge_pan_div(
     let structure = locate_pan_div_structure(c, seg, segments, anchors_self)?;
     // 4. Weak：力度或关系（027:32/026:521/025:38；is_trend=false = 盘整背驰语义）。
     let (c_span, a_span) = (structure.seg_c, structure.seg_a);
-    let (Some(c_idx), Some(a_idx)) = (
-        map_src_range_to_close_idx(src_to_idx, c_span.0, c_span.1),
-        map_src_range_to_close_idx(src_to_idx, a_span.0, a_span.1),
-    ) else {
-        return None; // 区间无法映射 closes ⟹ 无力度可读 ⟹ 不冒充背驰。
-    };
+    let c_idx = map_src_range_fast(src_to_idx, c_span.0, c_span.1)?;
+    let a_idx = map_src_range_fast(src_to_idx, a_span.0, a_span.1)?;
     if !segments_diverge_or(hist, dif, structure.side, a_idx, c_idx) {
         return None; // 各 proxy 全无衰减 ⟹ 市场事实（033:26）⟹ 非盘整背驰。
     }
@@ -362,12 +460,8 @@ pub(crate) fn judge_pan_div_observation(
 
     let structure = locate_pan_div_structure_allowing_unbroken_c(c, seg, segments, anchors_self)?;
     let (c_span, a_span) = (structure.seg_c, structure.seg_a);
-    let (Some(c_idx), Some(a_idx)) = (
-        map_src_range_to_close_idx(src_to_idx, c_span.0, c_span.1),
-        map_src_range_to_close_idx(src_to_idx, a_span.0, a_span.1),
-    ) else {
-        return None;
-    };
+    let c_idx = map_src_range_fast(src_to_idx, c_span.0, c_span.1)?;
+    let a_idx = map_src_range_fast(src_to_idx, a_span.0, a_span.1)?;
     if divergence::same_color_area(hist, c_idx.0, c_idx.1, structure.side)
         >= divergence::same_color_area(hist, a_idx.0, a_idx.1, structure.side)
     {
