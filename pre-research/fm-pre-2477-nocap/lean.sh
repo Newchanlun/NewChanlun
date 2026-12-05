@@ -4,7 +4,7 @@ ROOT="/Volumes/AgentStorage/fm/tmp/fm-pre-2477-nocap"
 SHARED="/Volumes/AgentStorage/fm/tmp/2296-source-review-new4/work_NEW4"
 BIN="$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean"
 export TMPDIR="$ROOT/tmp_work"
-export LEAN_PATH="$SHARED/.lake/build/lib/lean:$ROOT/private-lib"
+export LEAN_PATH="$ROOT/private-lib:$SHARED/.lake/build/lib/lean"
 for p in "$SHARED"/.lake/packages/*/.lake/build/lib/lean; do
   LEAN_PATH="$LEAN_PATH:$p"
 done

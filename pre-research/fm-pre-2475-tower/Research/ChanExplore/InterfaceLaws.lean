@@ -425,17 +425,17 @@ theorem window?_mapEmb (xs : List (Seg A)) (i j : Nat) :
                 exact (mapBarEmb_overlaps f _ _).2 (h t ht)
             by_cases he : ∀ s ∈ tail, overlaps ⟨(seedBounds a b c).1, (seedBounds a b c).2, hk⟩ s.range
             · have he' := hext.2 he
-              rw [dif_pos he, dif_pos he']
+              rw [dite_eq_left he, dite_eq_left he']
               rfl
             · have he' : ¬ (∀ s ∈ tail.map (Seg.mapEmb f),
                   overlaps ⟨(seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).1,
                             (seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).2, hk'⟩ s.range) :=
                 fun h => he (hext.1 h)
-              rw [dif_neg he, dif_neg he']
+              rw [dite_eq_right he, dite_eq_right he']
               rfl
           · have hk' : ¬ ((seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).1 ≤
                 (seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).2) := fun h => hk (hseed.1 h)
-            rw [dif_neg hk, dif_neg hk']
+            rw [dite_eq_right hk, dite_eq_right hk']
             rfl
 
 theorem extRun_mapEmb (xs : List (Seg A)) (start : Nat) :
@@ -487,7 +487,7 @@ theorem extRun_mapEmb (xs : List (Seg A)) (start : Nat) :
           exact htw tail
         · have h' : ¬ ((seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).1 ≤
               (seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).2) := fun x => h (hseed.1 x)
-          rw [dif_neg h, dif_neg h']
+          rw [dite_eq_right h, dite_eq_right h']
 
 theorem blockExtWithin_mapEmb (bound : Nat) (xs : List (Seg A)) :
     blockExtWithin bound (xs.map (Seg.mapEmb f)) = blockExtWithin bound xs := by
@@ -674,7 +674,6 @@ theorem firstBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool)
       · rfl
       · apply findSome?_congr
         intro k _
-        simp only [List.getElem?_map]
         cases xs[k]? with
         | none => rfl
         | some leave =>
@@ -682,10 +681,10 @@ theorem firstBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool)
           | none => rfl
           | some back =>
             simp only [Option.map_some, Option.bind_some, Seg.mapEmb, thirdAt_mapEmb,
-              hasExpansionAfter_mapEmb, centerMapEmb_stop, centerMapEmb_start]
+              hasExpansionAfter_mapEmb, centerMapEmb_start]
             cases back.dir.flip <;>
-              simp only [Center.leavesUp, Center.leavesDown, strictAbove, strictBelow,
-                centerMapEmb_core, mapBarEmb, emb_lt_iff]
+              (simp only [Center.leavesUp, Center.leavesDown, strictAbove, strictBelow,
+                centerMapEmb_core, mapBarEmb, emb_lt_iff]; rfl)
 
 theorem firstOnlineBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool) :
     firstOnlineBreakOrExpand? (xs.map (Seg.mapEmb f)) seed req =
@@ -888,16 +887,18 @@ theorem window?_dual (xs : List (Seg A)) (i j : Nat) :
                 exact (dualBar_overlaps _ _).2 (h t ht)
             by_cases he : ∀ s ∈ tail, overlaps ⟨(seedBounds a b c).1, (seedBounds a b c).2, hk⟩ s.range
             · have he' := hext.2 he
-              simp only [he, he', ↓reduceDIte, Option.map_some]
+              rw [dite_eq_left he, dite_eq_left he']
               rfl
             · have he' : ¬ (∀ s ∈ tail.map dualSeg,
                   overlaps ⟨(seedBounds (dualSeg a) (dualSeg b) (dualSeg c)).1,
                             (seedBounds (dualSeg a) (dualSeg b) (dualSeg c)).2, hk'⟩ s.range) :=
                 fun h => he (hext.1 h)
-              simp only [he, he', ↓reduceDIte, Option.map_none]
+              rw [dite_eq_right he, dite_eq_right he']
+              rfl
           · have hk' : ¬ ((seedBounds (dualSeg a) (dualSeg b) (dualSeg c)).1 ≤
                 (seedBounds (dualSeg a) (dualSeg b) (dualSeg c)).2) := fun h => hk (hseed.1 h)
-            simp [hk, hk']
+            rw [dite_eq_right hk, dite_eq_right hk']
+            rfl
 
 theorem extRun_dual (xs : List (Seg A)) (start : Nat) :
     extRun (xs.map dualSeg) start = extRun xs start := by
@@ -942,11 +943,13 @@ theorem extRun_dual (xs : List (Seg A)) (start : Nat) :
                 rw [hbar]
                 exact decide_eq_decide.mpr (dualBar_overlaps _ _)
               simp only [List.map_cons, List.takeWhile_cons, heq]
-              split <;> simp [ih]
+              split
+              · simp only [List.length_cons, ih]
+              · rfl
           exact htw tail
         · have h' : ¬ ((seedBounds (dualSeg a) (dualSeg b) (dualSeg c)).1 ≤
               (seedBounds (dualSeg a) (dualSeg b) (dualSeg c)).2) := fun x => h (hseed.1 x)
-          simp only [h, h', ↓reduceDIte]
+          rw [dite_eq_right h, dite_eq_right h']
 
 theorem blockExtWithin_dual (bound : Nat) (xs : List (Seg A)) :
     blockExtWithin bound (xs.map dualSeg) = blockExtWithin bound xs := by
@@ -978,20 +981,18 @@ theorem coarsen_dual (xs : List (Seg A)) (i j : Nat) (dir : CoarseDirPolicy) :
         | cons s ss ih => simp [dualSeg, ih]
       simp only [hmap, ← List.map_map, hfold]
       cases dir
-      simp [CoarseDirPolicy.dirOf, dualSeg, dualBar_hullInterval]
+      simp only [CoarseDirPolicy.dirOf, dualSeg, Option.some.injEq]
+      rw [dualBar_hullInterval]
   · rfl
 
 theorem nineAt_dual (xs : List (Seg A)) (i : Nat) :
     nineAt (xs.map dualSeg) i = nineAt xs i := by
   unfold nineAt
+  dsimp only
   simp only [window?_dual, Option.isSome_map, coarsen_dual]
   cases BlockRule.coarsen xs i (i + 3) .firstSegment <;>
   cases BlockRule.coarsen xs (i + 3) (i + 6) .firstSegment <;>
-  cases BlockRule.coarsen xs (i + 6) (i + 9) .firstSegment <;> try rfl
-  rename_i a b c
-  simp only [Option.map_some, dualSeg]
-  congr 1
-  exact decide_eq_decide.mpr (dualBar_overlapsList a.range [b.range, c.range])
+  cases BlockRule.coarsen xs (i + 6) (i + 9) .firstSegment <;> rfl
 
 theorem dir_flip_inj (a b : Dir) : a.flip = b.flip ↔ a = b := by
   cases a <;> cases b <;> decide
@@ -1088,7 +1089,7 @@ theorem dualSeg_inj : Function.Injective (dualSeg (P := A)) := by
   have hhi : s1.range.hi = s2.range.hi := by
     have := congrArg (fun s => OrderDual.ofDual s.range.lo) hs
     simpa [dualSeg, dualBar] using this
-  have hsp : s1.source = s2.source := congrArg Seg.source hs
+  have hsp : s1.source = s2.source := congrArg (fun s : Seg (OrderDual A) => s.source) hs
   cases s1; cases s2
   have hr := bar_ext hlo hhi
   cases hd; cases hr; cases hsp; rfl
@@ -1212,8 +1213,8 @@ theorem firstBreakOrExpand?_dual (xs : List (Seg A)) (seed : Nat) (req : Bool) :
       rw [hext]
       split
       · rfl
-      · congr 1; funext k
-        simp only [List.getElem?_map]
+      · apply findSome?_congr
+        intro k _
         cases xs[k]? with
         | none => rfl
         | some leave =>
@@ -1221,10 +1222,10 @@ theorem firstBreakOrExpand?_dual (xs : List (Seg A)) (seed : Nat) (req : Bool) :
           | none => rfl
           | some back =>
             simp only [Option.map_some, Option.bind_some, dualSeg, thirdAt_dual,
-              hasExpansionAfter_dual, dual_stop, dual_start]
-            cases hbd : back.dir <;>
-              simp [Dir.flip, Center.leavesUp, Center.leavesDown, strictAbove, strictBelow,
-                dual_core, dualBar, hbd]
+              hasExpansionAfter_dual, dual_start]
+            cases back.dir <;>
+              (simp only [Dir.flip, Center.leavesUp, Center.leavesDown, strictAbove, strictBelow,
+                dual_core, dualBar, OrderDual.toDual_lt_toDual]; rfl)
 
 theorem firstOnlineBreakOrExpand?_dual (xs : List (Seg A)) (seed : Nat) (req : Bool) :
     firstOnlineBreakOrExpand? (xs.map dualSeg) seed req =
@@ -1422,17 +1423,15 @@ theorem carryClass_eq_one_prefix {A : Type u} [LinearOrder A] {p : CarryNinePara
       | false =>
         simp only [hcap, decide_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
         rw [earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
-        split <;> simp
     · simp only [hcap, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
       rw [earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
-      split
-      · simp
-      · cases htim : p.timing with
+      by_cases he : (earlyTimingPullback xs seed t && blockExtWithin p.carryBound (xs.extract i t)) = true
+      · simp [he]
+      · simp only [he, Bool.false_eq_true, ↓reduceIte]
+        cases htim : p.timing with
         | seeded =>
-          simp only [htim]
-          split <;> simp
+          by_cases h3 : (t == seed + 3) = true <;> simp [h3]
         | coreBroken =>
-          simp only [htim]
           have hne : ∀ (zs : List (Seg A)),
               (match Center.window? zs seed t, zs[t]? with
                | some z, some leave => if decide (¬ z.extendsWith leave) then some 0 else none
@@ -1736,17 +1735,6 @@ theorem nocap_orderInvariant : LawOrderInvariant noCapRule := by
 theorem nocap_mirrorInvariant : LawMirrorInvariant noCapRule := by
   intro A _ k xs past i j
   simp [noCapRule, completesUncapped_dual]
-
-theorem findSome?_congr {α β : Type _} (l : List α) (f g : α → Option β)
-    (hfg : ∀ a ∈ l, f a = g a) : l.findSome? f = l.findSome? g := by
-  induction l with
-  | nil => rfl
-  | cons a as ih =>
-    simp only [List.findSome?_cons]
-    rw [hfg a (by simp)]
-    cases g a with
-    | none => exact ih (fun x hx => hfg x (by simp [hx]))
-    | some _ => rfl
 
 theorem firstOnlineBreakOrExpand?_prefix {A : Type} [LinearOrder A]
     {xs ys : List (Seg A)} (hpre : xs <+: ys) {seed : Nat} {req : Bool} {v : Nat × Bool}

@@ -1,0 +1,361 @@
+=== DOMAIN 0..5 LEN 6 (total=16544, time=0.00s) ===
+  CAND carry   depth(0/1/2/3+)=14156/2388/0/0 l1Seed=0
+  CAND split   depth(0/1/2/3+)=14156/2388/0/0 l1Seed=0
+  CAND regroup depth(0/1/2/3+)=14156/2388/0/0 l1Seed=0
+  CAND drop    depth(0/1/2/3+)=14156/2388/0/0 l1Seed=0
+  PAIR carry_vs_split    L0_diff=0 L1_diff=0 full_diff=0
+  PAIR carry_vs_regroup  L0_diff=0 L1_diff=0 full_diff=0
+  PAIR carry_vs_drop     L0_diff=0 L1_diff=0 full_diff=0
+  PAIR split_vs_regroup  L0_diff=0 L1_diff=0 full_diff=0
+  PAIR split_vs_drop     L0_diff=0 L1_diff=0 full_diff=0
+  PAIR regroup_vs_drop   L0_diff=0 L1_diff=0 full_diff=0
+  PART_D path2=0 (csub=0, cexact=0, fail_lt9=0, fail_ge9=0) | anyExp=0 anyConst=0 both=0 expOnly=0 constOnly=0 constNoCarryUpg=0
+=== DOMAIN 0..5 LEN 7 (total=58112, time=0.01s) ===
+  CAND carry   depth(0/1/2/3+)=46452/11660/0/0 l1Seed=0
+  CAND split   depth(0/1/2/3+)=46452/11660/0/0 l1Seed=0
+  CAND regroup depth(0/1/2/3+)=46452/11660/0/0 l1Seed=0
+  CAND drop    depth(0/1/2/3+)=46452/11660/0/0 l1Seed=0
+  PAIR carry_vs_split    L0_diff=0 L1_diff=0 full_diff=0
+  PAIR carry_vs_regroup  L0_diff=0 L1_diff=0 full_diff=0
+  PAIR carry_vs_drop     L0_diff=0 L1_diff=0 full_diff=0
+  PAIR split_vs_regroup  L0_diff=0 L1_diff=0 full_diff=0
+  PAIR split_vs_drop     L0_diff=0 L1_diff=0 full_diff=0
+  PAIR regroup_vs_drop   L0_diff=0 L1_diff=0 full_diff=0
+  PART_D path2=3366 (csub=0, cexact=0, fail_lt9=3366, fail_ge9=0) | anyExp=3366 anyConst=0 both=0 expOnly=3366 constOnly=0 constNoCarryUpg=0
+    expOnly_wit=[0,3,2,3,0,1,0,1]
+    p2_fail_lt9_wit=[0,3,2,3,0,1,0,1]
+=== DOMAIN 0..5 LEN 8 (total=204182, time=0.05s) ===
+  CAND carry   depth(0/1/2/3+)=158268/45914/0/0 l1Seed=0
+  CAND split   depth(0/1/2/3+)=158268/45914/0/0 l1Seed=0
+  CAND regroup depth(0/1/2/3+)=158268/45914/0/0 l1Seed=0
+  CAND drop    depth(0/1/2/3+)=158268/45914/0/0 l1Seed=0
+  PAIR carry_vs_split    L0_diff=0 L1_diff=0 full_diff=0
+  PAIR carry_vs_regroup  L0_diff=0 L1_diff=0 full_diff=0
+  PAIR carry_vs_drop     L0_diff=0 L1_diff=0 full_diff=0
+  PAIR split_vs_regroup  L0_diff=0 L1_diff=0 full_diff=0
+  PAIR split_vs_drop     L0_diff=0 L1_diff=0 full_diff=0
+  PAIR regroup_vs_drop   L0_diff=0 L1_diff=0 full_diff=0
+  PART_D path2=19922 (csub=0, cexact=0, fail_lt9=19922, fail_ge9=0) | anyExp=19922 anyConst=0 both=0 expOnly=19922 constOnly=0 constNoCarryUpg=0
+    expOnly_wit=[0,1,0,1,0,3,2,3,0]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0]
+=== DOMAIN 0..4 LEN 9 (total=97240, time=0.02s) ===
+  CAND carry   depth(0/1/2/3+)=2678/94562/0/0 l1Seed=0
+  CAND split   depth(0/1/2/3+)=2678/94562/0/0 l1Seed=74344
+  CAND regroup depth(0/1/2/3+)=4094/93146/0/0 l1Seed=72928
+  CAND drop    depth(0/1/2/3+)=2678/94562/0/0 l1Seed=72928
+  PAIR carry_vs_split    L0_diff=74344 L1_diff=0 full_diff=74344
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_regroup  L0_diff=74344 L1_diff=0 full_diff=74344
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_drop     L0_diff=74344 L1_diff=0 full_diff=74344
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR split_vs_regroup  L0_diff=1416 L1_diff=0 full_diff=1416
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PAIR split_vs_drop     L0_diff=1416 L1_diff=0 full_diff=1416
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PAIR regroup_vs_drop   L0_diff=1416 L1_diff=0 full_diff=1416
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PART_D path2=10868 (csub=3838, cexact=3838, fail_lt9=6866, fail_ge9=164) | anyExp=12088 anyConst=89352 both=9920 expOnly=2168 constOnly=79432 constNoCarryUpg=7668
+    expOnly_wit=[0,1,0,1,0,3,2,3,0,1]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1]
+    p2_fail_ge9_wit=[1,0,1,0,2,0,3,2,3,2]
+=== DOMAIN 0..4 LEN 10 (total=279994, time=0.07s) ===
+  CAND carry   depth(0/1/2/3+)=0/279994/0/0 l1Seed=94
+  CAND split   depth(0/1/2/3+)=0/279994/0/0 l1Seed=228522
+  CAND regroup depth(0/1/2/3+)=1976/278018/0/0 l1Seed=226546
+  CAND drop    depth(0/1/2/3+)=0/279994/0/0 l1Seed=226546
+  PAIR carry_vs_split    L0_diff=228428 L1_diff=0 full_diff=228428
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_regroup  L0_diff=228428 L1_diff=0 full_diff=228428
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_drop     L0_diff=228428 L1_diff=0 full_diff=228428
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR split_vs_regroup  L0_diff=1976 L1_diff=0 full_diff=1976
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PAIR split_vs_drop     L0_diff=1976 L1_diff=0 full_diff=1976
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PAIR regroup_vs_drop   L0_diff=1976 L1_diff=0 full_diff=1976
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PART_D path2=38300 (csub=18142, cexact=10330, fail_lt9=19934, fail_ge9=224) | anyExp=43758 anyConst=279396 both=43610 expOnly=148 constOnly=235786 constNoCarryUpg=12806
+    expOnly_wit=[0,1,0,1,0,3,2,3,2,3,2]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0]
+    p2_fail_ge9_wit=[1,0,1,0,2,0,3,2,3,2,3]
+=== DOMAIN 0..4 LEN 11 (total=806208, time=0.23s) ===
+  CAND carry   depth(0/1/2/3+)=0/806208/0/0 l1Seed=130
+  CAND split   depth(0/1/2/3+)=0/806208/0/0 l1Seed=654800
+  CAND regroup depth(0/1/2/3+)=112/806096/0/0 l1Seed=654408
+  CAND drop    depth(0/1/2/3+)=0/806208/0/0 l1Seed=647512
+  PAIR carry_vs_split    L0_diff=654670 L1_diff=0 full_diff=654670
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_regroup  L0_diff=654670 L1_diff=0 full_diff=654670
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_drop     L0_diff=654670 L1_diff=0 full_diff=654670
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR split_vs_regroup  L0_diff=7288 L1_diff=0 full_diff=7288
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PAIR split_vs_drop     L0_diff=7288 L1_diff=0 full_diff=7288
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PAIR regroup_vs_drop   L0_diff=7288 L1_diff=0 full_diff=7288
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PART_D path2=127274 (csub=67642, cexact=47458, fail_lt9=58796, fail_ge9=836) | anyExp=166564 anyConst=806126 both=166482 expOnly=82 constOnly=639644 constNoCarryUpg=24182
+    expOnly_wit=[1,0,1,0,1,0,3,2,3,2,3,2]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0,1]
+    p2_fail_ge9_wit=[1,0,1,0,2,0,3,2,3,2,3,0]
+=== DOMAIN 0..4 LEN 12 (total=2321386, time=0.75s) ===
+  CAND carry   depth(0/1/2/3+)=0/2321386/0/0 l1Seed=1242
+  CAND split   depth(0/1/2/3+)=0/2321386/0/0 l1Seed=1915408
+  CAND regroup depth(0/1/2/3+)=0/2321386/0/0 l1Seed=1914816
+  CAND drop    depth(0/1/2/3+)=0/2321386/0/0 l1Seed=1896320
+  PAIR carry_vs_split    L0_diff=1914166 L1_diff=0 full_diff=1914166
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_regroup  L0_diff=1914166 L1_diff=0 full_diff=1914166
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_drop     L0_diff=1914166 L1_diff=0 full_diff=1914166
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR split_vs_regroup  L0_diff=19344 L1_diff=0 full_diff=19344
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3]
+  PAIR split_vs_drop     L0_diff=19344 L1_diff=0 full_diff=19344
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3]
+  PAIR regroup_vs_drop   L0_diff=19344 L1_diff=0 full_diff=19344
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3]
+  PART_D path2=368888 (csub=197620, cexact=130376, fail_lt9=169088, fail_ge9=2180) | anyExp=556888 anyConst=2321386 both=556888 expOnly=0 constOnly=1764498 constNoCarryUpg=38332
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0,1,0]
+    p2_fail_ge9_wit=[1,0,1,0,2,0,3,2,3,2,3,0,1]
+=== DOMAIN 0..4 LEN 13 (total=6684162, time=2.46s) ===
+  CAND carry   depth(0/1/2/3+)=0/6684162/0/0 l1Seed=2314
+  CAND split   depth(0/1/2/3+)=0/6684162/0/0 l1Seed=5508102
+  CAND regroup depth(0/1/2/3+)=0/6684162/0/0 l1Seed=5506670
+  CAND drop    depth(0/1/2/3+)=0/6684162/0/0 l1Seed=5451454
+  PAIR carry_vs_split    L0_diff=5505788 L1_diff=0 full_diff=5505788
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_regroup  L0_diff=5505788 L1_diff=0 full_diff=5505788
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_drop     L0_diff=5505788 L1_diff=0 full_diff=5505788
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR split_vs_regroup  L0_diff=56904 L1_diff=0 full_diff=56904
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4]
+  PAIR split_vs_drop     L0_diff=56904 L1_diff=0 full_diff=56904
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4]
+  PAIR regroup_vs_drop   L0_diff=56904 L1_diff=0 full_diff=56904
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4]
+  PART_D path2=1075190 (csub=581666, cexact=381308, fail_lt9=487044, fail_ge9=6480) | anyExp=1920684 anyConst=6684162 both=1920684 expOnly=0 constOnly=4763478 constNoCarryUpg=103184
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0,1,0,1]
+    p2_fail_ge9_wit=[1,0,1,0,2,0,3,2,3,2,3,0,1,0]
+=== DOMAIN 0..4 LEN 14 (total=19246280, time=8.06s) ===
+  CAND carry   depth(0/1/2/3+)=0/19246280/0/0 l1Seed=15900
+  CAND split   depth(0/1/2/3+)=0/19246280/0/0 l1Seed=15876844
+  CAND regroup depth(0/1/2/3+)=0/19246280/0/0 l1Seed=15873820
+  CAND drop    depth(0/1/2/3+)=0/19246280/0/0 l1Seed=15744276
+  PAIR carry_vs_split    L0_diff=15860944 L1_diff=0 full_diff=15860944
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_regroup  L0_diff=15860944 L1_diff=0 full_diff=15860944
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_drop     L0_diff=15860944 L1_diff=0 full_diff=15860944
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR split_vs_regroup  L0_diff=162320 L1_diff=0 full_diff=162320
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4,0]
+  PAIR split_vs_drop     L0_diff=162320 L1_diff=0 full_diff=162320
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4,0]
+  PAIR regroup_vs_drop   L0_diff=162320 L1_diff=0 full_diff=162320
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4,0]
+  PART_D path2=3094824 (csub=1670288, cexact=1092260, fail_lt9=1406096, fail_ge9=18440) | anyExp=6161864 anyConst=19246280 both=6161864 expOnly=0 constOnly=13084416 constNoCarryUpg=290512
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0,1,0,1,0]
+    p2_fail_ge9_wit=[1,0,1,0,2,0,3,2,3,2,3,0,1,0,1]
+=== DOMAIN 0..5 LEN 9 (total=717342, time=0.18s) ===
+  CAND carry   depth(0/1/2/3+)=26110/691232/0/0 l1Seed=0
+  CAND split   depth(0/1/2/3+)=26110/691232/0/0 l1Seed=497822
+  CAND regroup depth(0/1/2/3+)=38118/679224/0/0 l1Seed=485814
+  CAND drop    depth(0/1/2/3+)=26110/691232/0/0 l1Seed=485814
+  PAIR carry_vs_split    L0_diff=497822 L1_diff=0 full_diff=497822
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_regroup  L0_diff=497822 L1_diff=0 full_diff=497822
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_drop     L0_diff=497822 L1_diff=0 full_diff=497822
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR split_vs_regroup  L0_diff=12008 L1_diff=0 full_diff=12008
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PAIR split_vs_drop     L0_diff=12008 L1_diff=0 full_diff=12008
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PAIR regroup_vs_drop   L0_diff=12008 L1_diff=0 full_diff=12008
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PART_D path2=105168 (csub=35354, cexact=35354, fail_lt9=68054, fail_ge9=1760) | anyExp=117202 anyConst=637026 both=94042 expOnly=23160 constOnly=542984 constNoCarryUpg=68574
+    expOnly_wit=[0,1,0,1,0,3,2,3,0,1]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1]
+    p2_fail_ge9_wit=[0,1,0,1,0,3,2,5,4,5]
+=== DOMAIN 0..5 LEN 10 (total=2520286, time=0.67s) ===
+  CAND carry   depth(0/1/2/3+)=0/2520286/0/0 l1Seed=1584
+  CAND split   depth(0/1/2/3+)=0/2520286/0/0 l1Seed=1909454
+  CAND regroup depth(0/1/2/3+)=22056/2498230/0/0 l1Seed=1887398
+  CAND drop    depth(0/1/2/3+)=0/2520286/0/0 l1Seed=1887398
+  PAIR carry_vs_split    L0_diff=1907870 L1_diff=0 full_diff=1907870
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_regroup  L0_diff=1907870 L1_diff=0 full_diff=1907870
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_drop     L0_diff=1907870 L1_diff=0 full_diff=1907870
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR split_vs_regroup  L0_diff=22056 L1_diff=0 full_diff=22056
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PAIR split_vs_drop     L0_diff=22056 L1_diff=0 full_diff=22056
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PAIR regroup_vs_drop   L0_diff=22056 L1_diff=0 full_diff=22056
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PART_D path2=454656 (csub=210014, cexact=117848, fail_lt9=241254, fail_ge9=3388) | anyExp=518742 anyConst=2509776 both=515790 expOnly=2952 constOnly=1993986 constNoCarryUpg=150254
+    expOnly_wit=[0,1,0,1,0,3,2,3,0,5,4]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0]
+    p2_fail_ge9_wit=[0,1,0,1,0,3,2,5,4,5,0]
+=== DOMAIN 0..5 LEN 11 (total=8854588, time=2.57s) ===
+  CAND carry   depth(0/1/2/3+)=0/8854588/0/0 l1Seed=3352
+  CAND split   depth(0/1/2/3+)=0/8854588/0/0 l1Seed=6672590
+  CAND regroup depth(0/1/2/3+)=2528/8852060/0/0 l1Seed=6664174
+  CAND drop    depth(0/1/2/3+)=0/8854588/0/0 l1Seed=6575750
+  PAIR carry_vs_split    L0_diff=6669238 L1_diff=0 full_diff=6669238
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_regroup  L0_diff=6669238 L1_diff=0 full_diff=6669238
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_drop     L0_diff=6669238 L1_diff=0 full_diff=6669238
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR split_vs_regroup  L0_diff=96840 L1_diff=0 full_diff=96840
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PAIR split_vs_drop     L0_diff=96840 L1_diff=0 full_diff=96840
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PAIR regroup_vs_drop   L0_diff=96840 L1_diff=0 full_diff=96840
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PART_D path2=1847558 (csub=960254, cexact=666512, fail_lt9=872732, fail_ge9=14572) | anyExp=2365458 anyConst=8853052 both=2363956 expOnly=1502 constOnly=6489096 constNoCarryUpg=336326
+    expOnly_wit=[0,1,0,1,0,3,2,5,4,5,2,3]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0,1]
+    p2_fail_ge9_wit=[0,1,0,1,0,3,2,5,4,5,0,1]
+=== DOMAIN 0..5 LEN 12 (total=31109184, time=10.01s) ===
+  CAND carry   depth(0/1/2/3+)=0/31109184/0/0 l1Seed=31934
+  CAND split   depth(0/1/2/3+)=0/31109184/0/0 l1Seed=23949260
+  CAND regroup depth(0/1/2/3+)=0/31109184/0/0 l1Seed=23933380
+  CAND drop    depth(0/1/2/3+)=0/31109184/0/0 l1Seed=23635868
+  PAIR carry_vs_split    L0_diff=23917326 L1_diff=0 full_diff=23917326
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_regroup  L0_diff=23917326 L1_diff=0 full_diff=23917326
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_drop     L0_diff=23917326 L1_diff=0 full_diff=23917326
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0]
+  PAIR split_vs_regroup  L0_diff=320176 L1_diff=0 full_diff=320176
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3]
+  PAIR split_vs_drop     L0_diff=320176 L1_diff=0 full_diff=320176
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3]
+  PAIR regroup_vs_drop   L0_diff=320176 L1_diff=0 full_diff=320176
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3]
+  PART_D path2=6555984 (csub=3444436, cexact=2242940, fail_lt9=3064028, fail_ge9=47520) | anyExp=9614388 anyConst=31109138 both=9614342 expOnly=46 constOnly=21494796 constNoCarryUpg=635842
+    expOnly_wit=[0,1,0,1,0,3,2,5,4,5,4,5,4]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0,1,0]
+    p2_fail_ge9_wit=[0,1,0,1,0,3,2,5,4,5,0,1,0]
+=== DOMAIN 0..5 LEN 13 (total=109297012, time=39.74s) ===
+  CAND carry   depth(0/1/2/3+)=0/109297012/0/0 l1Seed=83116
+  CAND split   depth(0/1/2/3+)=0/109296514/498/0 l1Seed=84025874
+    depth2_wit=[0,1,0,1,0,1,0,1,0,5,4,5,2,3]
+  CAND regroup depth(0/1/2/3+)=0/109296706/306/0 l1Seed=83979594
+    depth2_wit=[0,1,0,1,0,1,0,1,0,5,4,5,2,3]
+  CAND drop    depth(0/1/2/3+)=0/109296706/306/0 l1Seed=82900594
+    depth2_wit=[0,1,0,1,0,1,0,1,0,5,4,5,2,3]
+  PAIR carry_vs_split    L0_diff=83942758 L1_diff=498 full_diff=83942758
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1]
+    L1_wit=[0,1,0,1,0,1,0,1,0,5,4,5,2,3]
+  PAIR carry_vs_regroup  L0_diff=83942758 L1_diff=306 full_diff=83942758
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1]
+    L1_wit=[0,1,0,1,0,1,0,1,0,5,4,5,2,3]
+  PAIR carry_vs_drop     L0_diff=83942758 L1_diff=306 full_diff=83942758
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1]
+    L1_wit=[0,1,0,1,0,1,0,1,0,5,4,5,2,3]
+  PAIR split_vs_regroup  L0_diff=1138912 L1_diff=192 full_diff=1138912
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4]
+    L1_wit=[0,5,0,5,4,5,4,5,0,3,2,3,0,1]
+  PAIR split_vs_drop     L0_diff=1138912 L1_diff=192 full_diff=1138912
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4]
+    L1_wit=[0,5,0,5,4,5,4,5,0,3,2,3,0,1]
+  PAIR regroup_vs_drop   L0_diff=1138912 L1_diff=0 full_diff=1138912
+    L0_wit=[0,1,0,3,2,3,0,2,0,2,0,4,3,4]
+  PART_D path2=23352098 (csub=12409718, cexact=7999916, fail_lt9=10771354, fail_ge9=171026) | anyExp=39825918 anyConst=109297010 both=39825916 expOnly=2 constOnly=69471094 constNoCarryUpg=2002154
+    expOnly_wit=[4,5,4,5,4,5,2,3,0,1,0,1,0,1]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0,1,0,1]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0,1,0,1]
+    p2_fail_ge9_wit=[0,1,0,1,0,3,2,5,4,5,0,1,0,1]
+=== DOMAIN 0..6 LEN 9 (total=3794428, time=0.97s) ===
+  CAND carry   depth(0/1/2/3+)=160966/3633462/0/0 l1Seed=0
+  CAND split   depth(0/1/2/3+)=160966/3633462/0/0 l1Seed=2437216
+  CAND regroup depth(0/1/2/3+)=228694/3565734/0/0 l1Seed=2369488
+  CAND drop    depth(0/1/2/3+)=160966/3633462/0/0 l1Seed=2369488
+  PAIR carry_vs_split    L0_diff=2437216 L1_diff=0 full_diff=2437216
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_regroup  L0_diff=2437216 L1_diff=0 full_diff=2437216
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_drop     L0_diff=2437216 L1_diff=0 full_diff=2437216
+    L0_wit=[0,1,0,1,0,1,0,1,0,1]
+  PAIR split_vs_regroup  L0_diff=67728 L1_diff=0 full_diff=67728
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PAIR split_vs_drop     L0_diff=67728 L1_diff=0 full_diff=67728
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PAIR regroup_vs_drop   L0_diff=67728 L1_diff=0 full_diff=67728
+    L0_wit=[0,3,0,2,0,3,2,3,0,1]
+  PART_D path2=654342 (csub=211676, cexact=211676, fail_lt9=430256, fail_ge9=12410) | anyExp=730272 anyConst=3277588 both=574978 expOnly=155294 constOnly=2702610 constNoCarryUpg=404748
+    expOnly_wit=[0,1,0,1,0,3,2,3,0,1]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1]
+    p2_fail_ge9_wit=[0,1,0,1,0,3,2,5,4,5]
+=== DOMAIN 0..6 LEN 10 (total=15739854, time=4.28s) ===
+  CAND carry   depth(0/1/2/3+)=0/15739854/0/0 l1Seed=14832
+  CAND split   depth(0/1/2/3+)=0/15739854/0/0 l1Seed=11229318
+  CAND regroup depth(0/1/2/3+)=155632/15584222/0/0 l1Seed=11073686
+  CAND drop    depth(0/1/2/3+)=0/15739854/0/0 l1Seed=11073686
+  PAIR carry_vs_split    L0_diff=11214486 L1_diff=0 full_diff=11214486
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_regroup  L0_diff=11214486 L1_diff=0 full_diff=11214486
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR carry_vs_drop     L0_diff=11214486 L1_diff=0 full_diff=11214486
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0]
+  PAIR split_vs_regroup  L0_diff=155632 L1_diff=0 full_diff=155632
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PAIR split_vs_drop     L0_diff=155632 L1_diff=0 full_diff=155632
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PAIR regroup_vs_drop   L0_diff=155632 L1_diff=0 full_diff=155632
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0]
+  PART_D path2=3352258 (csub=1518144, cexact=842896, fail_lt9=1802158, fail_ge9=31956) | anyExp=3823284 anyConst=15638742 both=3791246 expOnly=32038 constOnly=11847496 constNoCarryUpg=1104598
+    expOnly_wit=[0,1,0,1,0,3,2,3,0,5,4]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0]
+    p2_fail_ge9_wit=[0,1,0,1,0,3,2,5,4,5,0]
+=== DOMAIN 0..6 LEN 11 (total=65290538, time=19.21s) ===
+  CAND carry   depth(0/1/2/3+)=0/65290538/0/0 l1Seed=43036
+  CAND split   depth(0/1/2/3+)=0/65290538/0/0 l1Seed=46322374
+  CAND regroup depth(0/1/2/3+)=27216/65263322/0/0 l1Seed=46235294
+  CAND drop    depth(0/1/2/3+)=0/65290538/0/0 l1Seed=45528694
+  PAIR carry_vs_split    L0_diff=46279338 L1_diff=0 full_diff=46279338
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_regroup  L0_diff=46279338 L1_diff=0 full_diff=46279338
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR carry_vs_drop     L0_diff=46279338 L1_diff=0 full_diff=46279338
+    L0_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+  PAIR split_vs_regroup  L0_diff=793680 L1_diff=0 full_diff=793680
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PAIR split_vs_drop     L0_diff=793680 L1_diff=0 full_diff=793680
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PAIR regroup_vs_drop   L0_diff=793680 L1_diff=0 full_diff=793680
+    L0_wit=[0,3,0,2,0,3,2,3,0,1,0,1]
+  PART_D path2=16105324 (csub=8224546, cexact=5657424, fail_lt9=7725392, fail_ge9=155386) | anyExp=20341814 anyConst=65273414 both=20325538 expOnly=16276 constOnly=44947876 constNoCarryUpg=2890496
+    expOnly_wit=[0,1,0,1,0,3,2,5,4,5,2,3]
+    constOnly_wit=[0,1,0,1,0,1,0,1,0,1,0,1]
+    p2_fail_lt9_wit=[0,1,0,1,0,3,2,3,0,1,0,1]
+    p2_fail_ge9_wit=[0,1,0,1,0,3,2,5,4,5,0,1]
+
+=== DIRECTED L1 PAIR SEARCH (vmax=6, len 12..16) ===
+  GLOBAL_BEST_L1 carry_vs_split : len=13 prices=[0,1,0,1,0,1,0,1,0,5,4,5,2,3] C=[[0,9,12]] S=[[0,3,6,9,12],[0,9]] R=[[0,3,6,9,12],[0,9]] D=[[0,3,6,9,12],[0,9]]
+  GLOBAL_BEST_L1 carry_vs_regroup : len=13 prices=[0,1,0,1,0,1,0,1,0,5,4,5,2,3] C=[[0,9,12]] S=[[0,3,6,9,12],[0,9]] R=[[0,3,6,9,12],[0,9]] D=[[0,3,6,9,12],[0,9]]
+  GLOBAL_BEST_L1 carry_vs_drop : len=13 prices=[0,1,0,1,0,1,0,1,0,5,4,5,2,3] C=[[0,9,12]] S=[[0,3,6,9,12],[0,9]] R=[[0,3,6,9,12],[0,9]] D=[[0,3,6,9,12],[0,9]]
+  GLOBAL_BEST_L1 split_vs_regroup : len=13 prices=[0,5,0,5,4,5,4,5,0,3,2,3,0,1] C=[[0,9,12]] S=[[0,3,6,9,12],[0,9]] R=[[0,3,6,11]] D=[[0,3,6,12]]
+  GLOBAL_BEST_L1 split_vs_drop : len=13 prices=[0,5,0,5,4,5,4,5,0,3,2,3,0,1] C=[[0,9,12]] S=[[0,3,6,9,12],[0,9]] R=[[0,3,6,11]] D=[[0,3,6,12]]
+  GLOBAL_BEST_L1 regroup_vs_drop : len=15 prices=[0,2,0,2,0,3,2,3,0,1,0,6,5,6,3,4] C=[[0,9,14]] S=[[0,3,6,9,14]] R=[[0,3,6,11,14],[0,11]] D=[[0,3,6,14]]

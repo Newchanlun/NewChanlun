@@ -265,7 +265,6 @@ theorem stepDropState_of_prefix {xs ys : List (Seg P)} (hp : xs.isPrefixOf ys = 
         have hs_ys : firstSeedFrom ys minStart = some s := firstSeedFrom_of_prefix_pub hp hs
         have hws3 : (Center.window? xs s (s + 3)).isSome = true := firstSeedFrom_window_pub hs
         simp only [hs, hs_ys] at hne ⊢
-        dsimp only at hne ⊢
         by_cases hw9 : (Center.window? xs s (s + 9)).isSome = true
         · obtain ⟨_, hlen9, _, _⟩ := (window?_some_iff_bounds xs s (s + 9)).mp hw9
           have hw9_ys : (Center.window? ys s (s + 9)).isSome = true := by
@@ -347,7 +346,7 @@ private theorem dropClass_zero_unique {xs : List (Seg P)} {past : List Nat} {i j
   by_contra hne
   have hlt : j < l := by omega
   have unpack : ∀ t, dropClass xs past i t = some 0 →
-      ∃ minStart s (z : Center P) (leave : Seg P),
+      ∃ (minStart s : Nat) (z : Center P) (leave : Seg P),
         evalDropState xs past i = .ready minStart ∧
         firstSeedFrom xs minStart = some s ∧
         Center.window? xs s t = some z ∧ xs[t]? = some leave ∧ ¬ z.extendsWith leave := by
@@ -357,8 +356,8 @@ private theorem dropClass_zero_unique {xs : List (Seg P)} {past : List Nat} {i j
     · contradiction
     · cases hst : evalDropState xs past i with
       | invalid => simp [hst] at ht
-      | emit3 e2 e3 => simp [hst] at ht; split at ht <;> simp at ht
-      | emit2 e2 nm => simp [hst] at ht; split at ht <;> simp at ht
+      | emit3 e2 e3 => simp [hst] at ht
+      | emit2 e2 nm => simp [hst] at ht
       | ready minStart =>
         simp only [hst] at ht
         split at ht
@@ -384,7 +383,7 @@ private theorem dropClass_zero_unique {xs : List (Seg P)} {past : List Nat} {i j
                         simp only [hw, hl'] at ht
                         split at ht
                         · rename_i hno
-                          exact ⟨minStart, s, z, leave, hst, hs, hw, hl', of_decide_eq_true hno⟩
+                          exact ⟨minStart, s, z, leave, rfl, hs, hw, rfl, of_decide_eq_true hno⟩
                         · contradiction
   obtain ⟨m1, s1, z1, lv1, hst1, hs1, hw1, hlv1, hno1⟩ := unpack j ha
   obtain ⟨m2, s2, z2, _, hst2, hs2, hw2, _, _⟩ := unpack l hb
@@ -817,23 +816,24 @@ theorem drop_stable (k : Nat) (xs ys : List (Seg P)) (past : List Nat) (i j : Na
             split at hc1_copy
             · exact beq_iff_eq.mp (by assumption)
             · contradiction
+          subst hje2
           have hcls_ys : ∀ t, dropClass ys past i t =
-              if t > ys.length || t ≤ i then none else if t == e2 then some 1 else none := fun t => by
+              if t > ys.length || t ≤ i then none else if t == j then some 1 else none := fun t => by
             unfold dropClass; rw [hst_ys]
           unfold dropScore
           rw [hcls_ys j]
           have hng_ys : (decide (j > ys.length) || decide (j ≤ i)) = false := by
             rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
-          simp only [hng_ys, Bool.false_eq_true, ↓reduceIte, hje2, beq_self_eq_true]
-          have hno : ((List.range e2).any fun t => dropClass ys past i t == some 1) = false := by
+          simp only [hng_ys, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true]
+          have hno : ((List.range j).any fun t => dropClass ys past i t == some 1) = false := by
             apply Bool.eq_false_iff.mpr
             intro h
             obtain ⟨t, ht, hct⟩ := List.any_eq_true.mp h
-            have htlt : t < e2 := List.mem_range.mp ht
+            have htlt : t < j := List.mem_range.mp ht
             rw [hcls_ys t] at hct
             split at hct
             · simp at hct
-            · simp [show t ≠ e2 by omega] at hct
+            · simp [show t ≠ j by omega] at hct
           rw [hno]; rfl
         | emit2 e2 nextMin =>
           have hst_ys : evalDropState ys past i = .emit2 e2 nextMin := by
@@ -843,23 +843,24 @@ theorem drop_stable (k : Nat) (xs ys : List (Seg P)) (past : List Nat) (i j : Na
             split at hc1_copy
             · exact beq_iff_eq.mp (by assumption)
             · contradiction
+          subst hje2
           have hcls_ys : ∀ t, dropClass ys past i t =
-              if t > ys.length || t ≤ i then none else if t == e2 then some 1 else none := fun t => by
+              if t > ys.length || t ≤ i then none else if t == j then some 1 else none := fun t => by
             unfold dropClass; rw [hst_ys]
           unfold dropScore
           rw [hcls_ys j]
           have hng_ys : (decide (j > ys.length) || decide (j ≤ i)) = false := by
             rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
-          simp only [hng_ys, Bool.false_eq_true, ↓reduceIte, hje2, beq_self_eq_true]
-          have hno : ((List.range e2).any fun t => dropClass ys past i t == some 1) = false := by
+          simp only [hng_ys, Bool.false_eq_true, ↓reduceIte, beq_self_eq_true]
+          have hno : ((List.range j).any fun t => dropClass ys past i t == some 1) = false := by
             apply Bool.eq_false_iff.mpr
             intro h
             obtain ⟨t, ht, hct⟩ := List.any_eq_true.mp h
-            have htlt : t < e2 := List.mem_range.mp ht
+            have htlt : t < j := List.mem_range.mp ht
             rw [hcls_ys t] at hct
             split at hct
             · simp at hct
-            · simp [show t ≠ e2 by omega] at hct
+            · simp [show t ≠ j by omega] at hct
           rw [hno]; rfl
         | ready minStart =>
           have hst_ys : evalDropState ys past i = .ready minStart := by
@@ -939,7 +940,7 @@ theorem drop_stable (k : Nat) (xs ys : List (Seg P)) (past : List Nat) (i j : Na
                     simp only [hltm, ↓reduceIte, hs, hs_ys]
                     split
                     · rfl
-                    · simp only [hw9f, hw9_ys, Bool.false_eq_true, ↓reduceIte,
+                    · simp only [hw9_ys, Bool.false_eq_true, ↓reduceIte,
                         earlyTimingPullback_of_prefix_pub hpref htlen, extract_of_prefix_pub hpref htlen]
                       split
                       · rfl
@@ -993,13 +994,13 @@ section RepresentativeChecks
 
 /-- 代表性输入上旧教义候选 `dropRule` 的内核核验（含 Pure9、k3dWitness、g2Regroup11、g2Lead1Pure9、depth2Witness13）。 -/
 theorem drop_representative_eval_check :
-    evalTower dropRule pureNine.val = ([[0, 3, 6, 9]], [[(0, 1), (0, 1), (0, 1)]], false) ∧
+    evalTower dropRule k6Pure9.val = ([[0, 3, 6, 9]], [[(0, 1), (0, 1), (0, 1)]], false) ∧
     evalTower dropRule k3dWitness.val = ([[0, 3, 6]], [[(0, 2), (0, 3)]], false) ∧
     evalTower dropRule g2Regroup11.val = ([[0, 3, 6]], [[(0, 2), (0, 3)]], false) ∧
     evalTower dropRule g2Lead1Pure9.val = ([[0, 4, 7, 10]], [[(0, 3), (0, 1), (0, 1)]], false) ∧
     evalTower dropRule depth2Witness13.val = ([[0, 3, 6, 9, 12], [0, 9]], [[(0, 1), (0, 1), (0, 5), (2, 5)], [(0, 5)]], false) ∧
-    evalTower dropRule nonZigzagWitness = ([[0, 3, 6, 9]], [[(0, 2), (2, 3), (0, 1)]], false) := by
-  decide +kernel
+    evalTower dropRule nonZigzagWitness = ([[0, 3, 6, 9]], [[(0, 2), (2, 3), (0, 1)]], false) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end RepresentativeChecks
 

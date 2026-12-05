@@ -261,3 +261,5 @@ A 至 E 均已完成。越沿项没有未定或仅退化的判定；落核不是
 | [产物 SHA-256](logs/artifacts.sha256)、[镜像版报告 SHA-256](logs/report-mirror.sha256) | 前者逐文件列源码、证据、构建脚本与日志；后者核对推送时报告的字节。二进制构建输出列在本地 [构建产物 SHA-256](logs/build-products.sha256) |
 
 **镜像分支**：`wip/fm-pre-research-mirror`，目录 `pre-research/fm-pre-2478-dyn/`。推送回执中的提交号由本地报告在单次同步后补入。镜像内可用 `git log -1 --format=%H --fixed-strings --grep='mirror(pre-research): 2478-dyn'` 取得本次发布的提交号。
+
+**本次镜像提交 SHA**：[82eb60f08c323fc272153d6aa5be58bf8e1bd150](https://github.com/Newchanlun/NewChanlun/commit/82eb60f08c323fc272153d6aa5be58bf8e1bd150)。[推送回执](logs/MIRROR.log)及[本地交付摘要](logs/receipt.sha256)随本机报告保存。

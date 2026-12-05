@@ -1,0 +1,51 @@
+[01/39] OK Chan.Audit.Literal.DynamicsAndAudit (0.32s)
+[02/39] OK Chan.Audit.Literal.OrderAndCenter (0.45s)
+[03/39] OK Chan.Audit.Literal.PenAndSegment (0.29s)
+[04/39] OK Chan.Audit.Literal.SignalsAndLevels (0.31s)
+[05/39] OK Chan.Defs.Alt.CutChain (0.64s)
+[06/39] OK Chan.Defs.Order.Bar (0.56s)
+[07/39] OK Chan.Defs.Path.History (0.76s)
+[08/39] OK Chan.Proxy.Ema (1.11s)
+[09/39] OK Chan.Proxy.MaArea (0.73s)
+[10/39] OK Chan.Smoke (3.21s)
+NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+OrderDual : Type u_1 → Type u_1
+@List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+@PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+@PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+@Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+@Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+@Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+@WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+[11/39] OK Chan.Defs.Order.IntervalAlg (0.62s)
+[12/39] OK Chan.Defs.Path.Symmetry (0.70s)
+[13/39] OK Chan.Proxy.Macd (0.75s)
+[14/39] OK Chan (0.14s)
+[15/39] OK Chan.Defs.Alt.Basic (0.69s)
+[16/39] OK Chan.Defs.Alt.Zigzag (0.66s)
+[17/39] OK Chan.Defs.Base.Kline (0.72s)
+[18/39] OK Chan.Defs.Center.Center (0.78s)
+[19/39] OK Chan.Defs.Base.Fractal (0.72s)
+[20/39] OK Chan.Audit.Separation.CenterChoice (1.00s)
+[21/39] OK Chan.Defs.Level.Rule (0.72s)
+[22/39] OK Chan.Defs.Base.Pen (0.88s)
+[23/39] OK Chan.Defs.Level.CarryNine (0.82s)
+[24/39] OK Chan.Defs.Level.SameLevel (0.65s)
+[25/39] OK Chan.Defs.Level.Tower (0.75s)
+[26/39] OK Chan.Defs.Base.Segment (0.99s)
+[27/39] OK Chan.Defs.Level.NoCap (0.75s)
+[28/39] OK Chan.Proofs.Fm10bExpandBranch (1.94s)
+[29/39] OK Chan.Defs.Level.Canonical (0.68s)
+[30/39] OK Chan.Defs.Level.TrendType (0.76s)
+[31/39] OK Chan.Defs.Base.Instance (0.80s)
+[32/39] OK Chan.Defs.Signal.Phase (0.84s)
+[33/39] OK Chan.Defs.Dynamics.Potential (0.77s)
+[34/39] OK Chan.Defs.Limits.Liveness (0.78s)
+[35/39] OK Chan.Defs.Signal.Points (0.84s)
+[36/39] OK Chan.Defs.Dynamics.ForceSpec (0.77s)
+[37/39] OK Chan.Hypotheses.Dynamics (0.90s)
+[38/39] OK Chan.Defs.Dynamics.Divergence (0.98s)
+[39/39] OK Chan.Defs.Dynamics.StructImpulse (0.71s)
+SUMMARY: total=39 compiled=39 failed=0 warnings=0 elapsed=31.48s
