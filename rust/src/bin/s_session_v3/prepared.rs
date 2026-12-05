@@ -4053,11 +4053,112 @@ pub(crate) mod tests {
         (root_list, reachable)
     }
     #[cfg(feature = "s_incremental")]
+    pub(crate) struct FastReachableSnapshot {
+        pub(crate) roots: Vec<[u8; 32]>,
+        pub(crate) nodes: std::collections::HashMap<[u8; 32], (u8, Vec<u8>)>,
+        pub(crate) unreachable: std::collections::HashSet<[u8; 32]>,
+    }
+    #[cfg(feature = "s_incremental")]
+    pub(crate) fn runtime_root_fast_reachable_snapshot(conn: &Connection) -> FastReachableSnapshot {
+        use std::collections::HashMap;
+        let mut all: HashMap<[u8; 32], (u8, Vec<u8>)> = conn
+            .prepare("SELECT digest,tag,body FROM s_content_nodes")
+            .unwrap()
+            .query_map([], |r| {
+                let digest = <[u8; 32]>::try_from(r.get::<_, Vec<u8>>(0)?).unwrap();
+                Ok((digest, (r.get::<_, u8>(1)?, r.get::<_, Vec<u8>>(2)?)))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let mut root_list: Vec<[u8; 32]> = Vec::new();
+        for (table, columns) in [
+            (
+                "s_content_publications",
+                &["manifest_root", "snapshot_root", "delta_root"][..],
+            ),
+            (
+                "s_content_objects",
+                &[
+                    "generated_root",
+                    "internal_root",
+                    "immutable_root",
+                    "birth_wire_root",
+                ][..],
+            ),
+            ("s_content_witnesses", &["generated_root", "wire_root"][..]),
+            ("s_content_relations", &["generated_root"][..]),
+            (
+                "s_content_observations",
+                &["generated_root", "birth_wire_root"][..],
+            ),
+        ] {
+            for &column in columns {
+                for digest in conn
+                    .prepare(&format!("SELECT {column} FROM {table}"))
+                    .unwrap()
+                    .query_map([], |r| r.get::<_, Vec<u8>>(0))
+                    .unwrap()
+                    .collect::<Result<Vec<_>, _>>()
+                    .unwrap()
+                {
+                    root_list.push(<[u8; 32]>::try_from(digest).unwrap());
+                }
+            }
+        }
+        for (table, column) in [
+            ("structure_deltas", "delta_json"),
+            ("structure_deltas", "catalog_evidence_json"),
+            ("catalog", "evidence_json"),
+        ] {
+            for raw in conn
+                .prepare(&format!("SELECT {column} FROM {table}"))
+                .unwrap()
+                .query_map([], |r| r.get::<_, String>(0))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap()
+            {
+                let value = strict_json(raw.as_bytes()).unwrap();
+                if value == json!({}) {
+                    continue;
+                }
+                let r = sc::TransportRef::from_json_view((&value).into()).unwrap();
+                root_list.push(r.digest().unwrap());
+            }
+        }
+        let mut todo = root_list.clone();
+        let mut reachable = HashMap::with_capacity(all.len());
+        while let Some(root) = todo.pop() {
+            if reachable.contains_key(&root) {
+                continue;
+            }
+            let (tag, body) = all.remove(&root).expect("持久根可达节点缺失");
+            let offsets: &[usize] = match tag {
+                3 | 4 | 5 | 6 => &[8],
+                7 | 18 => &[0],
+                19 => &[8, 40],
+                20 => &[0, 32],
+                _ => &[],
+            };
+            for &offset in offsets {
+                todo.push(body[offset..offset + 32].try_into().unwrap());
+            }
+            reachable.insert(root, (tag, body));
+        }
+        let unreachable = all.into_keys().collect();
+        FastReachableSnapshot {
+            roots: root_list,
+            nodes: reachable,
+            unreachable,
+        }
+    }
+    #[cfg(feature = "s_incremental")]
     pub(crate) fn runtime_root_compare_reachable_bytes(left: &Connection, right: &Connection) {
-        let (left_roots, left_nodes) = runtime_root_reachable_snapshot(left);
-        let (right_roots, right_nodes) = runtime_root_reachable_snapshot(right);
-        assert_eq!(left_roots, right_roots);
-        assert_eq!(left_nodes, right_nodes);
+        let left = runtime_root_fast_reachable_snapshot(left);
+        let right = runtime_root_fast_reachable_snapshot(right);
+        assert_eq!(left.roots, right.roots);
+        assert_eq!(left.nodes, right.nodes);
     }
     #[cfg(feature = "s_incremental")]
     fn runtime_roots_snapshot(

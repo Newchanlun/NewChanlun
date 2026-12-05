@@ -175,20 +175,26 @@ impl OrdinaryAuditMaterials {
         }
         Err(usize::MAX)
     }
-    fn hit(&mut self, digest: &NodeDigest) -> Result<Option<CheckedFrame>, CodecError> {
+    fn hit_raw(&mut self, digest: &NodeDigest) -> Option<(u8, Vec<u8>)> {
         if self.slab.is_empty() {
-            return Ok(None);
+            return None;
         }
         let Ok(at) = self.slot(digest) else {
-            return Ok(None);
+            return None;
         };
         let offset = self.u32_at(at + 33) as usize;
         let len = self.u32_at(at + 37) as usize;
         let body = self.slab[offset..offset + len].to_vec();
         self.stats.material_hits = self.stats.material_hits.saturating_add(1);
         self.stats.copied_for_return = self.stats.copied_for_return.saturating_add(len as u64);
+        Some((self.slab[at + 32], body))
+    }
+    fn hit(&mut self, digest: &NodeDigest) -> Result<Option<CheckedFrame>, CodecError> {
+        let Some((tag, body)) = self.hit_raw(digest) else {
+            return Ok(None);
+        };
         // 原件命中不意味着F/role/closure成功：每次重新执行唯一F。
-        CheckedFrame::checked(digest, self.slab[at + 32], body).map(Some)
+        CheckedFrame::checked(digest, tag, body).map(Some)
     }
     fn save(&mut self, digest: &NodeDigest, frame: &CheckedFrame) {
         if self.slab.is_empty() {
@@ -254,6 +260,25 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
         }
         self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
         let frame = self.reader.checked_read(digest)?;
+        if let Some(frame) = frame.as_ref() {
+            self.pool.save(digest, frame);
+        }
+        Ok(frame)
+    }
+    fn checked_read_observed(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut() -> Result<(), CodecError>,
+    ) -> Result<Option<CheckedFrame>, CodecError> {
+        self.pool.stats.logical_reads = self.pool.stats.logical_reads.saturating_add(1);
+        if let Some((tag, body)) = self.pool.hit_raw(digest) {
+            prepare()?;
+            return CheckedFrame::checked(digest, tag, body).map(Some);
+        }
+        self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
+        let frame = self
+            .reader
+            .checked_read_observed_with_frames(digest, prepare)?;
         if let Some(frame) = frame.as_ref() {
             self.pool.save(digest, frame);
         }

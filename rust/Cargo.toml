@@ -90,6 +90,8 @@ s_capture_native_testonly = ["s_incremental"]
 s_lock_subset_testonly = []
 # owned-h1 的 --release 步不跑 driver::tests（debug 步留给 owned 作业且不启此 feature）。
 s_h1_lock_subset_testonly = ["s_lock_subset_testonly"]
+# release-locks 的 --release 步只运行 .github/1488-uo-release-locks.txt（S4），不编译 H1 专用测试模块。
+s_s4_lock_subset_testonly = ["s_lock_subset_testonly"]
 s_session = ["dep:sha2", "dep:rusqlite", "dep:libc", "dep:allocator-api2", "dep:hashbrown"]
 # #1769（ADR 0039 迁移步骤 1）：唯一生产 launcher 与 X 执行域骨架。含 S/E/B 会话依赖；
 #   X adapter 当前只有持久化骨架（rusqlite/libc 已由 s_session 提供），不含 backtest_bin、nautilus（B11）。
