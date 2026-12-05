@@ -380,17 +380,51 @@ jobs:
       - uses: ./.github/actions/rust-job-setup
         id: setup
 
-      - name: Test cargo telemetry wrapper (#1141)
-        run: ../.github/scripts/test-run-cargo-with-telemetry.sh
+      # #1875：8 项互不依赖且不触碰 rust/target 的单线程脚本、源码机检与 rustfmt 检查并发执行
+      #   （逐项独立落日志、按固定顺序展开并逐项核退出码，任一失败即红、绝不掩盖），将串行 ~37 s 压至 ~10–12 s，
+      #   同时在 5 档 cargo check 之前更早暴露格式与生产隔离问题。
+      - name: Parallel script self-tests, #1640 source checks, and cargo fmt (#1141/#1588/#1640/#611/#1875)
+        working-directory: .
+        run: |
+          set -euo pipefail
+          log_dir="$(mktemp -d)"
+          trap 'rm -rf "$log_dir"' EXIT
+          names=(
+            "Test cargo telemetry wrapper (#1141)"
+            "Test s_session shard planner (#1588)"
+            "Test #1488 named-lock runner (#1875)"
+            "Test prebuilt Native bin helper (#1875)"
+            "生产增量构建无测试钩子（#1640）"
+            "产物禁串清单与源码一致（#1640）"
+            "生产增量构建无测试钩子检查器单测（#1640）"
+            "cargo fmt --check（#611：归零后防回潮）"
+          )
+          pids=()
+          (cd rust && ../.github/scripts/test-run-cargo-with-telemetry.sh) >"$log_dir/0.log" 2>&1 & pids+=($!)
+          (cd rust && python3 ../.github/scripts/test_test_shard.py -v) >"$log_dir/1.log" 2>&1 & pids+=($!)
+          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_run_1488_delta_ci.py' -v) >"$log_dir/2.log" 2>&1 & pids+=($!)
+          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_native_prebuilt_bin.py' -v) >"$log_dir/3.log" 2>&1 & pids+=($!)
+          python3 .github/scripts/check-prod-no-test-hooks.py >"$log_dir/4.log" 2>&1 & pids+=($!)
+          python3 .github/scripts/gen-prod-banned-literals.py --check . >"$log_dir/5.log" 2>&1 & pids+=($!)
+          python3 -m unittest discover -s .github/scripts -p 'test_check_prod_no_test_hooks*.py' >"$log_dir/6.log" 2>&1 & pids+=($!)
+          (cd rust && flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" rustup component add rustfmt && cargo fmt --all -- --check) >"$log_dir/7.log" 2>&1 & pids+=($!)
 
-      - name: Test s_session shard planner (#1588)
-        run: python3 ../.github/scripts/test_test_shard.py -v
-
-      - name: "Test #1488 named-lock runner (#1875)"
-        run: python3 -m unittest discover -s ../.github/scripts -p 'test_run_1488_delta_ci.py' -v
-
-      - name: "Test prebuilt Native bin helper (#1875)"
-        run: python3 -m unittest discover -s ../.github/scripts -p 'test_native_prebuilt_bin.py' -v
+          rc=0
+          for i in "${!names[@]}"; do
+            if wait "${pids[$i]}"; then
+              st=0
+            else
+              st=$?
+              rc=1
+            fi
+            echo "::group::${names[$i]} (rc=$st)"
+            cat "$log_dir/$i.log"
+            echo "::endgroup::"
+            if [ "$st" -ne 0 ]; then
+              echo "::error title=${names[$i]} failed::exit status $st" >&2
+            fi
+          done
+          exit "$rc"
 
       # #1608：告警清零后防回潮——三档 cargo check 以 -D warnings 运行，任何新告警即红。
       #   依赖由 cargo 以 --cap-lints 处理，不受影响。工具链未钉死：stable 新增 lint 也会在此暴露，
@@ -445,33 +479,6 @@ jobs:
         env:
           RUSTFLAGS: "-D warnings"
         run: cargo check --config 'profile.dev.package."*".opt-level=0' --all-targets --features s_session,s_capture_native_testonly
-
-      # #1640 §2.3 第 2 层：生产增量构建不含测试钩子（源码机检，不编译）。
-      - name: 生产增量构建无测试钩子（#1640）
-        working-directory: .
-        run: python3 .github/scripts/check-prod-no-test-hooks.py
-
-      # #1640 §2.3 第 3 层：入仓禁串清单须与源码同步，漂移即红（产物检查读的就是这份清单）。
-      - name: 产物禁串清单与源码一致（#1640）
-        working-directory: .
-        run: python3 .github/scripts/gen-prod-banned-literals.py --check .
-
-      # #1640 §2.3 第 2 层检查器自身的单测（cfg 求值、ROOTS、门控判定）。
-      - name: 生产增量构建无测试钩子检查器单测（#1640）
-        working-directory: .
-        run: python3 -m unittest discover -s .github/scripts -p 'test_check_prod_no_test_hooks*.py'
-
-      - name: cargo fmt --check（#611：归零后防回潮）
-        run: |
-          set -x
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
-          rustup component add rustfmt
-          cargo fmt --all -- --check
-          free -b
-          df -B1 -T .
-          du -sx -B1 target 2>/dev/null || true
 
       # #1875：原 rust-test-production-session 的 backtest_bin 库测试（窄通道走 Opt0 dev 依赖，~44s）
       #   移入 rust-check（已设 CI_SKIP_DEP_OPT2=1 并复用同组 Opt0 dev 依赖缓存），
