@@ -167,6 +167,7 @@ runs:
             printf 'dev_debug=%s\n' "${CARGO_PROFILE_DEV_DEBUG:-default}"
             if [ "${CI_SKIP_DEP_OPT2:-}" = 1 ]; then
               printf 'dep_opt_level=0\n'
+              printf 'rust_check_backtest_lib_rlib=1\n'
             else
               printf 'dep_opt_level=2\n'
               cat "$cfg" 2>/dev/null || true
