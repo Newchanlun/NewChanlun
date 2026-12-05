@@ -139,3 +139,5 @@ python3 reconcile.py all
 **未覆盖项。** 清单 1–6 无漏项。证据层次保留如下：清单 3 的五档与 S7/S8 的九档用独立 C++ 全枚举；清单 4 指定的四档另外用 Lean 原定义完整枚举，未把其他五档称作 Lean 全枚举。没有验证价位或长度域外的一般高层合并公式；清单 3 给的是反例和实测边界。清单 6 复用已克隆的第三方依赖，未做 mathlib 冷重建。
 
 **镜像。** 唯一同步入口为 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "fm-pre-splitnine-audit"`。镜像中本报告的提交即当次 SHA；脚本返回后的完整回执只补记本地，不为回填自身 SHA 再推送。
+
+同步成功（2026-12-04 03:38:42 UTC），分支 `wip/fm-pre-research-mirror`，新 commit SHA：`469f592b5e93ed30865a7575094c13e5994e4a3c`。 [原始回执](/Volumes/AgentStorage/fm/tmp/fm-pre-splitnine-audit/MIRROR.log)。
