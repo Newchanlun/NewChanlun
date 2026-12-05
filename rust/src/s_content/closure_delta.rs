@@ -47,8 +47,8 @@ impl Frontier for EmptyFrontier {
 
 /// 四根全部成功后才生成；保留原预算容器，不复制历史集合或序列 memo。
 pub struct Probe {
-    public: WorkSet<(NodeDigest, Flavor), WorkBuildHasher>,
-    template: WorkSet<(NodeDigest, Flavor), WorkBuildHasher>,
+    public: WorkSet<(NodeDigest, Flavor)>,
+    template: WorkSet<(NodeDigest, Flavor)>,
 }
 impl Probe {
     pub fn for_each_unit(&self, mut visit: impl FnMut(Unit)) {

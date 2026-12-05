@@ -1693,15 +1693,20 @@ mod native_vec_scope_tests {
         }
         let encoded_as_block = (tail | ((short.len() as u64) << 56)).to_ne_bytes();
         let encoded_raw_tail = tail.to_ne_bytes();
+        let raw_hash = |h: &WorkBuildHasher, bytes: &[u8]| {
+            let mut hasher = h.build_hasher();
+            hasher.write(bytes);
+            hasher.finish()
+        };
         let mut diff_block = false;
         let mut diff_raw = false;
         for _ in 0..8 {
             let h = WorkBuildHasher::new();
-            let hs = h.hash_one(short.as_slice());
-            if hs != h.hash_one(encoded_as_block.as_slice()) {
+            let hs = raw_hash(&h, short);
+            if hs != raw_hash(&h, &encoded_as_block) {
                 diff_block = true;
             }
-            if hs != h.hash_one(encoded_raw_tail.as_slice()) {
+            if hs != raw_hash(&h, &encoded_raw_tail) {
                 diff_raw = true;
             }
         }

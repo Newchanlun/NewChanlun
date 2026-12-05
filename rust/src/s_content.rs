@@ -2051,16 +2051,17 @@ impl LeafIter {
 #[derive(Default)]
 struct AuditMemo {
     budget: Option<WorkBudget>,
-    /// 已核过的 (摘要, 上下文)。
-    seen: WorkSet<(NodeDigest, Flavor), WorkBuildHasher>,
+    /// 已核过的 (摘要, 上下文)（核验前先插，保持标准 RandomState）。
+    seen: WorkSet<(NodeDigest, Flavor)>,
     /// 已入待核集合的 (摘要, 上下文) —— 重复子树不重复入队（核验前路径，保持标准 RandomState）。
     pushed: WorkSet<(NodeDigest, Flavor)>,
     todo: WorkVec<(NodeDigest, Flavor)>,
-    /// 实际读到的不同摘要（唯一节点计数）。
+    /// 实际读到的不同摘要（唯一节点计数；仅在 `source.read` 核完 SHA-256 后插入）。
     read_digests: WorkSet<NodeDigest, WorkBuildHasher>,
-    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg, WorkBuildHasher>,
-    elem_memo: WorkMap<(NodeDigest, Flavor), u64, WorkBuildHasher>,
-    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg, WorkBuildHasher>,
+    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg>,
+    elem_memo: WorkMap<(NodeDigest, Flavor), u64>,
+    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg>,
+    /// 键序比较缓存（仅在 `validate_string_node` 核完两侧字符串键后查插）。
     key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering, WorkBuildHasher>,
     native_seen_permit: Option<capture_allocation::scratch::NativeReservation>,
 }
@@ -5349,16 +5350,17 @@ struct Verifier<'a, 'capture> {
     closure_frontier: Option<&'a dyn closure_delta::Frontier>,
     mode: Mode,
     work: Option<WorkBudget>,
-    /// 已核过的 (摘要, 上下文)。
-    seen: WorkSet<(NodeDigest, Flavor), WorkBuildHasher>,
+    /// 已核过的 (摘要, 上下文)（核验前先插，保持标准 RandomState）。
+    seen: WorkSet<(NodeDigest, Flavor)>,
     /// 已入待核集合的 (摘要, 上下文) —— 重复子树不重复入队（核验前路径，保持标准 RandomState）。
     pushed: WorkSet<(NodeDigest, Flavor)>,
     todo: WorkVec<(NodeDigest, Flavor)>,
-    /// 实际读到的不同摘要（唯一节点计数）。
+    /// 实际读到的不同摘要（唯一节点计数；仅在 `source.read` 核完 SHA-256 后插入）。
     read_digests: WorkSet<NodeDigest, WorkBuildHasher>,
-    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg, WorkBuildHasher>,
-    elem_memo: WorkMap<(NodeDigest, Flavor), u64, WorkBuildHasher>,
-    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg, WorkBuildHasher>,
+    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg>,
+    elem_memo: WorkMap<(NodeDigest, Flavor), u64>,
+    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg>,
+    /// 键序比较缓存（仅在 `validate_string_node` 核完两侧字符串键后查插）。
     key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering, WorkBuildHasher>,
     native_seen_permit: Option<capture_allocation::scratch::NativeReservation>,
 }
