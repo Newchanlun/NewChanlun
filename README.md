@@ -5,10 +5,10 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 
 | Directory | Files | Lean Files | Bytes |
 |---|---:|---:|---:|
-| `fm-pre-2475-tower` | 74 | 59 | 1361040 |
-| `fm-pre-2476-nine` | 63 | 59 | 1110004 |
+| `fm-pre-2475-tower` | 74 | 59 | 1361520 |
+| `fm-pre-2476-nine` | 64 | 60 | 1153557 |
 | `fm-pre-2477-nocap` | 37 | 29 | 514089 |
-| `fm-pre-2478-dyn` | 30 | 8 | 441721 |
+| `fm-pre-2478-dyn` | 31 | 7 | 441929 |
 | `fm-pre-block-extreme` | 11 | 0 | 488306 |
 | `fm-pre-canonical-tower` | 68 | 50 | 995936 |
 | `fm-pre-canonical-tower-top0` | 122 | 103 | 1239842 |
@@ -34,4 +34,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **2338** | **1787** | **24521572** |
+| **TOTAL** | **2340** | **1787** | **24565813** |

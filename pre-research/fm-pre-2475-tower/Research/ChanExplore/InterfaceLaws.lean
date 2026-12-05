@@ -80,6 +80,17 @@ theorem bar_ext {a b : Bar P} (hlo : a.lo = b.lo) (hhi : a.hi = b.hi) : a = b :=
 theorem coreHull_ext {a b : CoreHull P} (hc : a.core = b.core) (hh : a.hull = b.hull) : a = b := by
   cases a; cases b; cases hc; cases hh; rfl
 
+theorem findSome?_congr {α β : Type _} (l : List α) (f g : α → Option β)
+    (hfg : ∀ a ∈ l, f a = g a) : l.findSome? f = l.findSome? g := by
+  induction l with
+  | nil => rfl
+  | cons a as ih =>
+    simp only [List.findSome?_cons]
+    rw [hfg a (by simp)]
+    cases g a with
+    | none => exact ih (fun x hx => hfg x (by simp [hx]))
+    | some _ => rfl
+
 theorem canSeedCenter_of_window3 {xs : List (Seg P)} {i : Nat}
     (h : (Center.window? xs i (i + 3)).isSome = true) :
     CanSeedCenter xs i = true := by
@@ -414,16 +425,18 @@ theorem window?_mapEmb (xs : List (Seg A)) (i j : Nat) :
                 exact (mapBarEmb_overlaps f _ _).2 (h t ht)
             by_cases he : ∀ s ∈ tail, overlaps ⟨(seedBounds a b c).1, (seedBounds a b c).2, hk⟩ s.range
             · have he' := hext.2 he
-              simp only [he, he', ↓reduceDIte, Option.map_some]
+              rw [dif_pos he, dif_pos he']
               rfl
             · have he' : ¬ (∀ s ∈ tail.map (Seg.mapEmb f),
                   overlaps ⟨(seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).1,
                             (seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).2, hk'⟩ s.range) :=
                 fun h => he (hext.1 h)
-              simp only [he, he', ↓reduceDIte, Option.map_none]
+              rw [dif_neg he, dif_neg he']
+              rfl
           · have hk' : ¬ ((seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).1 ≤
                 (seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).2) := fun h => hk (hseed.1 h)
-            simp [hk, hk']
+            rw [dif_neg hk, dif_neg hk']
+            rfl
 
 theorem extRun_mapEmb (xs : List (Seg A)) (start : Nat) :
     extRun (xs.map (Seg.mapEmb f)) start = extRun xs start := by
@@ -468,11 +481,13 @@ theorem extRun_mapEmb (xs : List (Seg A)) (start : Nat) :
                 rw [hbar]
                 exact decide_eq_decide.mpr (mapBarEmb_overlaps f _ _)
               simp only [List.map_cons, List.takeWhile_cons, heq]
-              split <;> simp [ih]
+              split
+              · simp only [List.length_cons, ih]
+              · rfl
           exact htw tail
         · have h' : ¬ ((seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).1 ≤
               (seedBounds (a.mapEmb f) (b.mapEmb f) (c.mapEmb f)).2) := fun x => h (hseed.1 x)
-          simp only [h, h', ↓reduceDIte]
+          rw [dif_neg h, dif_neg h']
 
 theorem blockExtWithin_mapEmb (bound : Nat) (xs : List (Seg A)) :
     blockExtWithin bound (xs.map (Seg.mapEmb f)) = blockExtWithin bound xs := by
@@ -504,7 +519,8 @@ theorem coarsen_mapEmb (xs : List (Seg A)) (i j : Nat) (dir : CoarseDirPolicy) :
         | cons s ss ih => simp [Seg.mapEmb, ih]
       simp only [hmap, ← List.map_map, hfold]
       cases dir
-      simp [CoarseDirPolicy.dirOf, Seg.mapEmb, mapBarEmb_hullInterval]
+      simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, Option.some.injEq]
+      rw [mapBarEmb_hullInterval]
   · rfl
 
 theorem nineAt_mapEmb (xs : List (Seg A)) (i : Nat) :
@@ -656,7 +672,8 @@ theorem firstBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool)
       rw [hext]
       split
       · rfl
-      · congr 1; funext k
+      · apply findSome?_congr
+        intro k _
         simp only [List.getElem?_map]
         cases xs[k]? with
         | none => rfl
@@ -667,7 +684,7 @@ theorem firstBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool)
             simp only [Option.map_some, Option.bind_some, Seg.mapEmb, thirdAt_mapEmb,
               hasExpansionAfter_mapEmb, centerMapEmb_stop, centerMapEmb_start]
             cases back.dir.flip <;>
-              simp [Center.leavesUp, Center.leavesDown, strictAbove, strictBelow,
+              simp only [Center.leavesUp, Center.leavesDown, strictAbove, strictBelow,
                 centerMapEmb_core, mapBarEmb, emb_lt_iff]
 
 theorem firstOnlineBreakOrExpand?_mapEmb (xs : List (Seg A)) (seed : Nat) (req : Bool) :
