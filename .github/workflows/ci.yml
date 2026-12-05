@@ -654,6 +654,19 @@ jobs:
         if: ${{ !cancelled() && matrix.group == 'content' }}
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --jobs "${CI_CARGO_JOBS:-1}"
 
+      # #1875：s_capture_native_testonly 的 --lib 新增测试（约 46 条，运行 0.02 s）移至同矩阵的 content 组单次执行，
+      #   直接复用上一步已编好的 s_session --lib，避免 native-a 与 native-b 各自重复编译一遍 --lib（每路省 ~65–80 s）。
+      #   两处同属 rust-test-s-session-extra-groups 矩阵（同一 needs/if 门控），并集覆盖与去重清单逐条不变。
+      - name: cargo test — s_capture_native_testonly 特性新增的库测试（#1394）
+        if: ${{ !cancelled() && matrix.group == 'content' }}
+        run: |
+          python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
+            | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
+            > "$RUNNER_TEMP/native-1488-locks.txt"
+          echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
+          CI_DELTA_TARGETS=lib CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
+            ../.github/scripts/run-cargo-with-telemetry.sh ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
+
       # #1394 G-1：economic_session（含 P-14 读法锁、finance、content_store、store、finance_transport）
       #   与 session_transport / session_protocol 的库测试此前没有任何 CI 步执行。2026-10-14 在 Linux
       #   （glibc 2.36 容器）实跑：74 过、7 忽略（需 HFS 载体或外部夹具）、0 败，无需 --skip；只在 macOS
@@ -678,7 +691,7 @@ jobs:
             | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
             > "$RUNNER_TEMP/native-1488-locks.txt"
           echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
-          CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
+          CI_DELTA_TARGETS=bin CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
             ../.github/scripts/run-cargo-with-telemetry.sh ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
 
       # #1640：生产增量构建的编译期模式、`/2` 资源档与出生锁在无测试钩子 feature 下另跑一遍（env 选择臂只在 testonly）。
