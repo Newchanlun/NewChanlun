@@ -1723,6 +1723,243 @@ theorem zigzag_hit_props {xs : List (Seg P)} {seed : Nat} {req : Bool} {hit : Sc
     · rw [hbr] at hc; cases hc
   exact ⟨hbr, hk_stop, hsame⟩
 
+/-- 辅助：`Zigzag P` 蕴含 `Alternating` 与 `Joined`。 -/
+theorem zigzag_alt_and_joined (z : Zigzag P) :
+    Alternating z.val.items ∧ Joined z.val.items := by
+  refine ⟨?_, ?_⟩
+  · intro n a b ha hb
+    have hch := List.isChain_iff_getElem.mp z.val.alternating
+    have hlt : n + 1 < z.val.items.length := getElem?_eq_some_lt hb
+    have ha' : z.val.items[n] = a := Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans ha)
+    have hb' : z.val.items[n + 1] = b := Option.some.inj ((List.getElem?_eq_getElem hlt).symm.trans hb)
+    rw [← ha', ← hb']
+    exact hch n hlt
+  · intro n a b ha hb
+    have hlt : n + 1 < z.val.items.length := getElem?_eq_some_lt hb
+    have hmem : (a, b) ∈ z.val.items.zip z.val.items.tail := by
+      have ha' : z.val.items[n] = a := Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans ha)
+      have hb' : z.val.items[n + 1] = b := Option.some.inj ((List.getElem?_eq_getElem hlt).symm.trans hb)
+      have hlt_zip : n < (z.val.items.zip z.val.items.tail).length := by
+        simp [List.length_zip, List.length_tail]; omega
+      have hget : (z.val.items.zip z.val.items.tail)[n] = (a, b) := by
+        simp [List.getElem_zip, List.getElem_tail, ha', hb']
+      rw [← hget]
+      exact List.getElem_mem hlt_zip
+    exact z.property (a, b) hmem
+
+private theorem idxOf_range_eq {n j : Nat} (hj : j ≤ n) :
+    (List.range (n + 1)).idxOf j = j := by
+  have hnd : (List.range (n + 1)).Nodup := List.nodup_range
+  have hlt : j < (List.range (n + 1)).length := by simp; omega
+  have hget : (List.range (n + 1))[j] = j := List.getElem_range hlt
+  have hidx := List.Nodup.idxOf_getElem hnd j hlt
+  rwa [hget] at hidx
+
+private theorem sl0_cuts_step3 {base : List (Seg P)} {cuts : List Nat} {k0 : Nat}
+    (hhead : cuts.head? = some k0)
+    (hall : ∀ p ∈ cuts.zip cuts.tail, p.2 = p.1 + 3 ∧ (Center.window? base p.1 p.2).isSome = true) :
+    ∀ i (hi : i < cuts.length), cuts[i] = k0 + 3 * i ∧
+      (i + 1 < cuts.length → (Center.window? base (k0 + 3 * i) (k0 + 3 * i + 3)).isSome = true) := by
+  induction cuts generalizing k0 with
+  | nil => simp at hhead
+  | cons c rest ih =>
+    simp only [List.head?_cons, Option.some.injEq] at hhead
+    subst hhead
+    cases rest with
+    | nil =>
+      intro i hi
+      have : i = 0 := by simp at hi; omega
+      subst this
+      refine ⟨by simp, fun hi1 => by simp at hi1⟩
+    | cons c1 rest' =>
+      have h0 : (c, c1) ∈ (c :: c1 :: rest').zip (c1 :: rest') := by simp
+      obtain ⟨hc1_eq, hw0⟩ := hall (c, c1) h0
+      dsimp only at hc1_eq hw0
+      have hrest : ∀ p ∈ (c1 :: rest').zip rest', p.2 = p.1 + 3 ∧ (Center.window? base p.1 p.2).isSome = true := by
+        intro p hp; exact hall p (by simp [hp])
+      have ih' := ih (k0 := c1) rfl hrest
+      intro i hi
+      cases i with
+      | zero =>
+        rw [hc1_eq] at hw0
+        refine ⟨by simp, fun _ => by simpa using hw0⟩
+      | succ i' =>
+        have hi' : i' < (c1 :: rest').length := by simp at hi ⊢; omega
+        obtain ⟨heq', hw'⟩ := ih' i' hi'
+        refine ⟨by simp only [List.getElem_cons_succ]; omega, ?_⟩
+        intro hi1
+        have hi1' : i' + 1 < (c1 :: rest').length := by simp at hi1 ⊢; omega
+        have hw1 := hw' hi1'
+        have ha1 : c1 + 3 * i' = c + 3 * (i' + 1) := by omega
+        rwa [ha1] at hw1
+
+private theorem canSeed_of_window?_isSome {xs : List (Seg P)} {i : Nat}
+    (h : (Center.window? xs i (i + 3)).isSome = true) :
+    Center.CanSeedCenter xs i = true ∧ i + 3 ≤ xs.length := by
+  cases hw : Center.window? xs i (i + 3) with
+  | none => rw [hw] at h; cases h
+  | some z =>
+    have ⟨_, _, hlen, _, _⟩ := window?_start_stop hw
+    refine ⟨?_, hlen⟩
+    unfold Center.window? at hw
+    have hgt : ¬ i + 3 > xs.length := by omega
+    have hex := extract_three xs (by omega : i + 2 < xs.length)
+    simp only [hgt, ↓reduceIte, hex] at hw
+    split at hw
+    · rename_i hsb
+      unfold Center.CanSeedCenter
+      rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega),
+          List.getElem?_eq_getElem (by omega)]
+      exact decide_eq_true hsb
+    · cases hw
+
+private theorem mapM_option_getElem? {α β : Type _} {f : α → Option β} {l : List α} {ys : List β}
+    (h : l.mapM f = some ys) :
+    ys.length = l.length ∧ ∀ i (hi : i < l.length), f l[i] = ys[i]? := by
+  induction l generalizing ys with
+  | nil =>
+    simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h
+    subst h
+    exact ⟨rfl, fun i hi => by simp at hi⟩
+  | cons a t ih =>
+    simp only [List.mapM_cons, bind, Option.bind] at h
+    cases hfa : f a with
+    | none => simp [hfa] at h
+    | some b =>
+      simp only [hfa] at h
+      cases hmt : t.mapM f with
+      | none => simp [hmt] at h
+      | some bs =>
+        simp only [hmt, Option.pure_def, Option.some.injEq] at h
+        subst h
+        obtain ⟨hlen, hget⟩ := ih hmt
+        refine ⟨by simp [hlen], ?_⟩
+        intro i hi
+        cases i with
+        | zero => simp [hfa]
+        | succ i' => exact hget i' (by simp at hi; omega)
+
+/-- **端到端塔桥接定理（`sameLevelRule 0` 合法塔第 1 层不变量）**：
+    对任意底层折线 `base : Zigzag P` 与任意委托子规则 `sub`，
+    任何合法的 `LevelTower (sameLevelRule 0 sub) .firstSegment base.toAltSeq` 若至少有 1 层切点，
+    其第 1 层粗化段列 `ys` 必满足 `Alternating ys ∧ SeamMonotone ys`，
+    从而直接套用 `prop1_strict_of_alt_seam` 与 `viaThird_sameSide_of_alt_seam`。 -/
+theorem sl0_tower_level1_alt_seam {P : Type} [LinearOrder P] (sub : BlockRule.{0})
+    (base : Zigzag P) (t : LevelTower (sameLevelRule 0 sub) .firstSegment base.toAltSeq)
+    (hvalid : ValidDecomp t = true)
+    {st0 top : Stage P} {cuts0 : List Nat} {rest : List (Stage P × List Nat)}
+    (hstages : t.stages? = some ((st0, cuts0) :: rest, top)) :
+    let ys := match rest with | [] => top.items | (st1, _) :: _ => st1.items
+    Alternating ys ∧ SeamMonotone ys := by
+  have ⟨halt_b, hjoin_b⟩ := zigzag_alt_and_joined base
+  have hstages_orig := hstages
+  unfold LevelTower.stages? LevelTower.cuts at hstages
+  cases hrows : t.partition.rows with
+  | nil => simp [hrows, realize] at hstages
+  | cons row0 rows' =>
+    rw [hrows] at hstages
+    simp only [List.map_cons, realize, bind, Option.bind] at hstages
+    cases hasc : (Stage.bottom base.toAltSeq).ascend .firstSegment row0.marks with
+    | none => simp [hasc] at hstages
+    | some pair1 =>
+      obtain ⟨lc0, up1⟩ := pair1
+      simp only [hasc] at hstages
+      cases hreal' : realize .firstSegment up1 (rows'.map CutChain.marks) with
+      | none => simp [hreal'] at hstages
+      | some pair2 =>
+        obtain ⟨lv', top'⟩ := pair2
+        simp only [hreal', Option.some.injEq, Prod.mk.injEq, List.cons.injEq] at hstages
+        obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩ := hstages
+        have hys_eq : (match (generalizing := false) lv' with | [] => top'.items | (st1, _) :: _ => st1.items) = up1.items := by
+          cases rows' with
+          | nil =>
+            simp [realize] at hreal'
+            obtain ⟨rfl, rfl⟩ := hreal'
+            rfl
+          | cons row1 rows'' =>
+            simp only [List.map_cons, realize, bind, Option.bind] at hreal'
+            cases ha1 : up1.ascend .firstSegment row1.marks with
+            | none => simp [ha1] at hreal'
+            | some p1 =>
+              obtain ⟨c1, u2⟩ := p1
+              simp only [ha1] at hreal'
+              cases hr2 : realize .firstSegment u2 (rows''.map CutChain.marks) with
+              | none => simp [hr2] at hreal'
+              | some p2 =>
+                obtain ⟨l2, t2⟩ := p2
+                simp only [hr2, Option.some.injEq, Prod.mk.injEq] at hreal'
+                obtain ⟨rfl, rfl⟩ := hreal'
+                rfl
+        dsimp only
+        rw [hys_eq]
+        unfold Stage.ascend Stage.bottom at hasc
+        simp only [bind, Option.bind] at hasc
+        by_cases hbad : (row0.marks.length < 2 || !(row0.marks.all fun j => (List.range (base.toAltSeq.items.length + 1)).contains j)) = true
+        · simp only [hbad, ↓reduceIte] at hasc; cases hasc
+        · simp only [hbad, Bool.false_eq_true, ↓reduceIte] at hasc
+          have hlc0 : row0.marks.map (fun j => (List.range (base.toAltSeq.items.length + 1)).idxOf j) = row0.marks := by
+            conv_rhs => rw [← List.map_id row0.marks]
+            apply List.map_congr_left
+            intro j hj
+            exact idxOf_range_eq (row0.bounded j hj)
+          rw [hlc0] at hasc
+          cases hmapM : (row0.marks.zip row0.marks.tail).mapM (fun p => BlockRule.coarsen base.toAltSeq.items p.1 p.2 .firstSegment) with
+          | none => simp [hmapM] at hasc
+          | some blocks =>
+            simp only [hmapM, Option.some.injEq, Prod.mk.injEq] at hasc
+            obtain ⟨rfl, rfl⟩ := hasc
+            unfold ValidDecomp at hvalid
+            rw [hstages_orig] at hvalid
+            simp only [List.zipIdx_cons, List.all_cons, Bool.and_eq_true] at hvalid
+            have hrow0_ok := List.all_eq_true.mp hvalid.1
+            have hall_step : ∀ p ∈ row0.marks.zip row0.marks.tail,
+                p.2 = p.1 + 3 ∧ (Center.window? base.val.items p.1 p.2).isSome = true := by
+              intro p hp
+              obtain ⟨idx, hidx, hget⟩ := List.mem_iff_getElem.mp hp
+              have hmem_z : (p, idx) ∈ (row0.marks.zip row0.marks.tail).zipIdx := by
+                have hlt_z : idx < ((row0.marks.zip row0.marks.tail).zipIdx).length := by
+                  rw [List.length_zipIdx]; exact hidx
+                have hgz : ((row0.marks.zip row0.marks.tail).zipIdx)[idx] = (p, idx) := by
+                  simp [List.getElem_zipIdx, hget]
+                rw [← hgz]; exact List.getElem_mem hlt_z
+              have hrank := hrow0_ok (p, idx) hmem_z
+              unfold sameLevelRule Stage.bottom Zigzag.toAltSeq at hrank
+              simp only [Nat.not_lt_zero, ↓reduceIte, beq_self_eq_true, Bool.true_and] at hrank
+              split at hrank
+              · rename_i hcond
+                simp only [Bool.and_eq_true, beq_iff_eq] at hcond
+                exact hcond
+              · cases hrank
+            have hanch : row0.marks.head? = some 0 := t.anchored row0 (by rw [hrows]; simp)
+            have hstep3 := sl0_cuts_step3 hanch hall_step
+            obtain ⟨hlen_b, hget_b⟩ := mapM_option_getElem? hmapM
+            have hlen_zip : (row0.marks.zip row0.marks.tail).length = row0.marks.length - 1 := by
+              simp [List.length_zip, List.length_tail]
+            have hlen_mul : blocks.length * 3 ≤ base.val.items.length := by
+              by_cases hbl : blocks.length = 0
+              · simp [hbl]
+              · have hlast_lt : blocks.length < row0.marks.length := by omega
+                have hlast_eq := (hstep3 blocks.length hlast_lt).1
+                have hlast_mem : row0.marks[blocks.length] ∈ row0.marks := List.getElem_mem hlast_lt
+                have hbd := row0.bounded _ hlast_mem
+                simp [Zigzag.toAltSeq] at hbd
+                omega
+            apply sl0_coarsen_alt_and_seamMonotone halt_b hjoin_b hlen_mul
+            intro i hi
+            have hi_zip : i < (row0.marks.zip row0.marks.tail).length := by omega
+            have hi_m : i < row0.marks.length := by omega
+            have hi1_m : i + 1 < row0.marks.length := by omega
+            have hzip_get : (row0.marks.zip row0.marks.tail)[i] = (3 * i, 3 * i + 3) := by
+              simp only [List.getElem_zip, List.getElem_tail, Prod.mk.injEq]
+              have h1 := (hstep3 i hi_m).1
+              have h2 := (hstep3 (i + 1) hi1_m).1
+              omega
+            have hcoar_i := hget_b i hi_zip
+            rw [hzip_get] at hcoar_i
+            have hwin_i := (hstep3 i hi_m).2 hi1_m
+            simp only [Nat.zero_add] at hwin_i
+            exact ⟨(canSeed_of_window?_isSome hwin_i).1, hcoar_i⟩
+
 end SameLevel0AndZigzagInvariants
 
 end ChanExplore.NoCapUpper

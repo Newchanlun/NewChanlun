@@ -1,0 +1,67 @@
+编译 Chan.Audit.Literal.DynamicsAndAudit
+编译 Chan.Audit.Literal.OrderAndCenter
+编译 Chan.Audit.Literal.PenAndSegment
+编译 Chan.Audit.Literal.SignalsAndLevels
+编译 Chan.Defs.Alt.CutChain
+编译 Chan.Defs.Path.History
+编译 Chan.Defs.Order.Bar
+编译 Chan.Proxy.Ema
+编译 Chan.Proxy.MaArea
+编译 Chan.Smoke
+NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+OrderDual : Type u_1 → Type u_1
+@List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+@PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+@PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+@Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+@Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+@Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+@WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+编译 ChanChallenge.BuildAnchor
+编译 ChanDyn.Agents
+编译 ChanDyn.BuildAnchor
+编译 ChanExplore.BuildAnchor
+编译 ChanExplore.Search
+编译 ChanTest.Probe
+编译 Chan.Defs.Order.IntervalAlg
+编译 Chan.Defs.Path.Symmetry
+编译 ChanDyn.Field
+编译 ChanDyn.Well
+编译 Chan.Proxy.Macd
+编译 Chan
+编译 ChanExplore.Examples
+编译 Chan.Defs.Alt.Basic
+编译 ChanDyn.Thrust
+编译 ChanExplore.Bench
+编译 ChanExplore
+编译 Chan.Defs.Alt.Zigzag
+编译 Chan.Defs.Base.Kline
+编译 Chan.Defs.Center.Center
+编译 Chan.Defs.Base.Fractal
+编译 Chan.Audit.Separation.CenterChoice
+编译 Chan.Defs.Level.Rule
+编译 Chan.Defs.Base.Pen
+编译 Chan.Defs.Level.CarryNine
+编译 Chan.Defs.Level.SameLevel
+编译 Chan.Defs.Level.Tower
+编译 Chan.Defs.Base.Segment
+编译 Chan.Defs.Level.NoCap
+编译 Chan.Proofs.Fm10bExpandBranch
+编译 Chan.Defs.Level.Canonical
+编译 Chan.Defs.Level.TrendType
+编译 Chan.Defs.Base.Instance
+编译 Chan.Defs.Signal.Phase
+编译 Chan.Defs.Dynamics.Potential
+编译 Chan.Defs.Limits.Liveness
+编译 Chan.Defs.Signal.Points
+编译 Chan.Defs.Dynamics.ForceSpec
+编译 Chan.Hypotheses.Dynamics
+编译 ChanTest.Fm10bChoiceSignal
+编译 Chan.Defs.Dynamics.Divergence
+编译 Chan.Defs.Dynamics.StructImpulse
+编译 ChanTest.Fm10bChoiceCases
+编译 ChanTest.Fm10bParity
+编译 ChanTest.Fm10bPerfect
+结果 55 个模块；失败 []

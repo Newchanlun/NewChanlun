@@ -1,0 +1,31 @@
+'PreTower.unique_local_row' depends on axioms: [propext, Quot.sound]
+'PreTower.walk_exists' depends on axioms: [propext, Quot.sound]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2475-audit/Research/ChanExplore/Greedy.lean:194:67: error: Type mismatch: After simplification, term
+  (Bool.and_eq_true_iff.mp hc).right
+ has type
+  r.ends lv.length top.items [] 0 = []
+but is expected to have type
+  ∀ x < top.items.length, r.ends lv.length top.items [] x = []
+'PreTower.sameCuts_of_local' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2475-audit/Research/ChanExplore/Greedy.lean:396:18: error: Type mismatch: After simplification, term
+  htop
+ has type
+  ∀ x < top.items.length, r.ends lv.length top.items [] x = []
+but is expected to have type
+  r.ends lv.length top.items [] 0 = []
+'PreTower.g3' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2475-audit/Research/ChanExplore/Greedy.lean:463:74: error: Type mismatch: After simplification, term
+  (Bool.and_eq_true_iff.mp h).right
+ has type
+  r.ends lv.length top.items [] 0 = []
+but is expected to have type
+  ∀ x < top.items.length, r.ends lv.length top.items [] x = []
+/Volumes/AgentStorage/fm/tmp/fm-pre-2475-audit/Research/ChanExplore/Greedy.lean:474:20: error: Type mismatch: After simplification, term
+  ht
+ has type
+  ∀ x < top.items.length, r.ends lv.length top.items [] x = []
+but is expected to have type
+  r.ends lv.length top.items [] 0 = []
+'PreTower.g2' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'PreTower.localSpec' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+旧规范研究文件对单改候选，退出码 1

@@ -5,9 +5,10 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 
 | Directory | Files | Lean Files | Bytes |
 |---|---:|---:|---:|
+| `fm-pre-2475-audit` | 109 | 66 | 1799506 |
 | `fm-pre-2475-tower` | 91 | 62 | 1589440 |
-| `fm-pre-2476-nine` | 67 | 61 | 1255645 |
-| `fm-pre-2477-nocap` | 40 | 32 | 667931 |
+| `fm-pre-2476-nine` | 68 | 62 | 1363771 |
+| `fm-pre-2477-nocap` | 43 | 32 | 575601 |
 | `fm-pre-2478-audit` | 27 | 8 | 449530 |
 | `fm-pre-2478-dyn` | 33 | 7 | 442749 |
 | `fm-pre-block-extreme` | 11 | 0 | 488306 |
@@ -25,8 +26,8 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-081-check` | 95 | 79 | 772509 |
 | `fm33-pre-081-read` | 1 | 0 | 7091 |
 | `fm33-pre-2474-audit` | 124 | 93 | 1351996 |
-| `fm33-pre-2474-stability` | 99 | 93 | 964498 |
-| `fm33-pre-2474-step3` | 101 | 89 | 1024078 |
+| `fm33-pre-2474-stability` | 101 | 95 | 1023852 |
+| `fm33-pre-2474-step3` | 103 | 91 | 1079675 |
 | `fm33-pre-2474-table` | 101 | 90 | 982393 |
 | `fm33-pre-absorb` | 79 | 68 | 696426 |
 | `fm33-pre-absorb-b` | 94 | 75 | 754528 |
@@ -38,4 +39,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **2716** | **2077** | **28840585** |
+| **TOTAL** | **2833** | **2148** | **30770838** |

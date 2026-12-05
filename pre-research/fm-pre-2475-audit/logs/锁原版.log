@@ -1,0 +1,5 @@
+已导入模块 55 锁数 3424 新增 [] 消失 []
+变化数 0 变化名 []
+ref Chan.Defs.Level.IsLocalCanonical Chan.Defs.Level.Canonical Chan.Defs.Level.IsCanonical True
+ref Chan.Defs.Level.IsLocalCanonical Chan.Defs.Level.Canonical Chan.Defs.Level.LocalCanonicalDecomp False
+ref Chan.Defs.Level.IsLocalCanonical Chan.Defs.Level.Canonical Chan.Defs.Level.isLocalCanonical_eq_of_sameCuts True

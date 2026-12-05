@@ -1,0 +1,16 @@
+--- /Volumes/AgentStorage/fm/tmp/fm-pre-2475-audit/src/Chan/Defs/Limits/Liveness.lean	2026-12-05 14:19:40
++++ /Volumes/AgentStorage/fm/tmp/fm-pre-2475-audit/build/both-src/Chan/Defs/Limits/Liveness.lean	2026-12-05 14:24:32
+@@ -49,10 +49,9 @@
+ 且所有这样的塔具有相同切点。
+ [101:56] 「本ID理论最牛的地方，就是把仿佛毫无头绪的股票走势，给出了唯一分解定理，也就是走势必完美，这等于引进理想数，使得代数数论升堂入室一样牛。」 -/
+ def CanonicalUniqueSpec (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
+-    (extractBase : History P → AltSeq P)
+-    (canonical : (h : History P) → LevelTower rule dir (extractBase h) → Prop) : Prop :=
+-  InterfaceLaws rule → ∀ h, ∃ a : CanonicalDecomp rule dir (extractBase h) (canonical h),
+-    ∀ b : CanonicalDecomp rule dir (extractBase h) (canonical h), a.val.sameCuts b.val
++    (extractBase : History P → AltSeq P) : Prop :=
++  InterfaceLaws rule → ∀ h, ∃ a : LocalCanonicalDecomp rule dir (extractBase h),
++    ∀ b : LocalCanonicalDecomp rule dir (extractBase h), a.val.sameCuts b.val
+ 
+ /-- 从已到达的历史取指定层的分解。账本自身记录的规则和层深必须与查询一致。
+ [101:52] 「所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。」 -/

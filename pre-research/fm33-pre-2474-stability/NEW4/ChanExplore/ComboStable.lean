@@ -41,12 +41,7 @@ theorem observeBreakFractal81_noGap_eq (d : Dir) (tip base : P) (i : Nat)
     by_cases hadv : advances d tip p.stop.pivot.extreme = true
     · simp [hadv]
     · simp only [hadv, Bool.false_eq_true, ite_false]
-      generalize (decide (p.dir ≠ d) && (a || match (if p.dir ≠ d then pushFeature d ⟨p.range, ⟨i, i, Nat.le_refl _⟩⟩ u else u).reverse with
-          | m :: r :: _ => if d = .up then decide (m.range.strictDown r.range) else decide (m.range.strictUp r.range)
-          | _ => false)) = hit
-      cases hit
-      · simpa using ih _ _ _ _ _
-      · rfl
+      rw [ih]; congr 1
 
 /-- `observeBreakFractal81` 返回的终结类型恒等于传入的 `kind`。 -/
 theorem observeBreakFractal81_kind (d : Dir) (kind r : SegTermKind) (tip base : P) (i : Nat)

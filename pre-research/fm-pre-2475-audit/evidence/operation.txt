@@ -1,0 +1,118 @@
+     1	//! 操作分解层（ADR 0011，#881 S3）：**横向旁路读法**——拿第 k 层元素用**不延伸**规则重折，
+     2	//! 产该级别操作序列（含并列盘整）。
+     3	//!
+     4	//! ## 工位定位（裁定一：一等模块，不是塔的投影）
+     5	//!
+     6	//! - **输入** = 塔第 k 层元素（`units`，级别循环内现场）+ seed 判据 `build`；
+     7	//! - **输出** = 第 k 层的不延伸分解序列 [`OperationSequence`]（中枢 + 走势类型块）；
+     8	//! - **不变式** = **分解唯一性**——`038-第38课.md:18`【正文】「一个好的分解，其分解规则下，必须
+     9	//!   保证分解的唯一性」；`038-第38课.md:28`【正文】「按照以上的同级别分解规则，用结合律很容易
+    10	//!   证明，这种分解下，其分解也是唯一的」（行号 2026-08-04 grep 本体核验）。
+    11	//!
+    12	//! 投影方案（方案 B）被 ADR 0011 否决：构造层的延伸合并是**有损**的（连续震荡被吸收成一个，
+    13	//! 摊不回去），从塔产出反推造不出被丢掉的信息。故旁路必须在级别循环**内**拿 units 现场重折——
+    14	//! 这是「接口变更而非查询函数」的落点。
+    15	//!
+    16	//! ## 不延伸规则（裁定六：规则按角色分，不按级别分）
+    17	//!
+    18	//! `038-第38课.md:22`【正文】「在这种同级别的分解中，是不需要中枢延伸或扩展的概念的……如果这
+    19	//! 5分钟次级别延伸出（延伸成）6段，那么就当成两个30分钟盘整类型的连接，在这种分解中，是允许
+    20	//! 盘整+盘整情况的」。规则差只有一处：**延伸的吸收步被摘掉**——
+    21	//!
+    22	//! - **seed 判据与主干同一**：`build` 由调用方按塔自己的级别分派传入（L0 `center_from_segments`／
+    23	//!   上级 `center_from_window`，#804 登记在案的唯一缝，Lean 背书），旁路**不另立判据**；
+    24	//! - **窗口恒 3 段、成立即跳 3**：`i += 3`，不做 `detect_centers_windowed_resume` Step2 的延伸
+    25	//!   吸收，也无 ≥9 段重切（#826 探针的「口径 S」直译转正）；
+    26	//! - **折叠不合并重叠关系**（LevelExpansion 扩展 / CoreOverlap 延伸，#898 四态）：
+    27	//!   [`decompose::fold_rel`] 的 maximal 同标签连段合并属构造
+    28	//!   （ADR 0011 裁定四），旁路不继承——相邻重叠中枢各自独立成块，**盘整+盘整**由此可表示；
+    29	//! - **趋势块仍合并**：同向（Up/Down）关系 maximal run 折成一个趋势块——「趋势 = ≥2 依次同向
+    30	//!   中枢」是走势分解定理的定义性判据，**不是延伸**（延伸管的是中枢震荡的吸收，与趋势无关）。
+    31	//!
+    32	//! ## 块序列的铺排纪律（与 decompose 的 span 语义**有意不同**，勿混用查询假设）
+    33	//!
+    34	//! - 趋势块 `[start..end]` 覆盖关系 `start..end-1`（≥2 中枢）；相邻趋势块在转折点**共享**边界
+    35	//!   中枢（与 decompose 一致）；
+    36	//! - 盘整块 = **单中枢**块 `[c..c]`（038：一个中枢就是一个盘整走势类型）；相邻两个盘整块
+    37	//!   （`[i..i],[i+1..i+1]`）即「盘整+盘整」连接，**不共享**边界中枢；
+    38	//! - 块按 `(start_center, end_center)` 升序；`start_center`/`end_center` 索引的是
+    39	//!   **本序列自己的 `centers`**（口径 S 中枢链，与主干该级中枢链**不同一份**）；
+    40	//! - 链尾块 `Active` 其余 `Completed`（沿用 decompose 的状态纪律：尾块随新元素仍可变）。
+    41	//!
+    42	//! ## ★ 旁路结果不回流主干（裁定七）
+    43	//!
+    44	//! 本模块全是纯函数：只读 `units`，不写塔的任何状态。挂载点的「主干逐位不变」由
+    45	//! `mod.rs` 的集成测试锁（`classify` vs `classify` 的 `Classification` 全等）
+    46	//! 承担，不靠本模块自觉。
+    47	//!
+    48	//! ## 现状与遗留
+    49	//!
+    50	//! - 本模块只接**全量** `classify` 族（`classify` 入口）。增量塔（TowerCache）
+    51	//!   的 per-bar 旁路维护需要 resume 版口径 S 扫描（否则 O(n²)），属后续实施票，未做。
+    52	//! - 「避开下跌类型」的筛段开关**不存在**（ADR 0011 裁定五，多空双开）——操作序列照样报
+    53	//!   上涨/下跌/盘整事实，不提供筛段开关。
+    54	
+    55	use super::super::types::{Center, Direction, MoveKind};
+    56	use super::center::{classify_relation, CenterRelation, UnitRange};
+    57	use super::decompose::{MoveBlock, MoveStatus};
+    58	
+    59	/// 第 k 层操作序列（ADR 0011 裁定一输出物）：口径 S 中枢链 + 不延伸折叠的走势类型块。
+    60	///
+    61	/// `centers[i]` 由单元窗口 `windows[i] = (a, a+2)`（unit 索引闭区间，恒 3 段）经 seed 判据
+    62	/// 真派生；`blocks` 的 `start_center`/`end_center` 索引 **`centers`**（本序列私有链）。
+    63	#[derive(Debug, Clone, PartialEq)]
+    64	pub struct OperationSequence {
+    65	    /// 挂载的操作级别 k（由挂载点盖章）。
+    66	    pub level: u32,
+    67	    /// 口径 S 中枢链：恒 3 段窗口、禁延伸——与主干该级中枢链不是同一份（延伸被摘掉的产物）。
+    68	    pub centers: Vec<Center>,
+    69	    /// 与 `centers` 1:1 的单元窗口（unit 索引闭区间，恒 `(a, a+2)`）——provenance 供测试与
+    70	    /// 下游坐标反查（窗口内的三段次级别单元即该盘整的构成件）。
+    71	    pub windows: Vec<(usize, usize)>,
+    72	    /// 操作序列本列：不延伸折叠的走势类型块（盘整+盘整可表示；铺排纪律见模块头）。
+    73	    pub blocks: Vec<MoveBlock>,
+    74	}
+    75	
+    76	/// 横向旁路读法（ADR 0011 裁定一/六）：拿第 k 层元素用不延伸规则重折。
+    77	///
+    78	/// `units`：第 k 层元素（级别循环内现场值——L0 = parser 线段规约单元，L(k≥1) = 上级走势塔的
+    79	/// `project_to_units` 投影）。`build`：塔自己的级别 seed 判据（**不另立判据**，#804 总缝规则）。
+    80	/// `level`：挂载级别盖章（纯标记，不参与判定）。
+    81	///
+    82	/// 扫描（口径 S，#826 探针直译转正）：窗口恒 3 段，`build` 成立即取中枢并 `i += 3`（三段被该
+    83	/// 盘整消费），不成立 `i += 1`（该单元不进任何中枢——趋势连接段的构成件）。
+    84	pub fn operation_decompose(
+    85	    units: &[UnitRange],
+    86	    build: fn(&UnitRange, &UnitRange, &UnitRange) -> Option<Center>,
+    87	    level: u32,
+    88	) -> OperationSequence {
+    89	    let mut centers: Vec<Center> = Vec::new();
+    90	    let mut windows: Vec<(usize, usize)> = Vec::new();
+    91	    let mut i = 0usize;
+    92	    while i + 2 < units.len() {
+    93	        if let Some(c) = build(&units[i], &units[i + 1], &units[i + 2]) {
+    94	            centers.push(c);
+    95	            windows.push((i, i + 2));
+    96	            i += 3;
+    97	        } else {
+    98	            i += 1;
+    99	        }
+   100	    }
+   101	    let blocks = fold_operation_blocks(&centers);
+   102	    OperationSequence {
+   103	        level,
+   104	        centers,
+   105	        windows,
+   106	        blocks,
+   107	    }
+   108	}
+   109	
+   110	/// 不延伸折叠（裁定六：最终产物不延伸）：口径 S 中枢链 → 操作序列块。
+   111	///
+   112	/// 关系判定 = `classify_relation`（与主干**同一判定**，#804——差异只在合并规则，不在判据）：
+   113	/// - Up/Down 关系：maximal 同向 run 折成一个趋势块（趋势定义，非延伸）；
+   114	/// - 重叠关系（LevelExpansion 扩展 / CoreOverlap 延伸，#898 四态）：**不合并**——未被
+   115	///   趋势块吸收的中枢各自成单中枢盘整块（相邻盘整块 = 盘整+盘整，`038:22`）。
+   116	fn fold_operation_blocks(centers: &[Center]) -> Vec<MoveBlock> {
+   117	    let m = centers.len();
+   118	    if m == 0 {

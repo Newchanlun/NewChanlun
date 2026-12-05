@@ -1,0 +1,7 @@
+候选与替换后谓词从 match 起至末尾逐字节相同
+ExistenceSummary.lean 同名声明 []
+Greedy.lean 同名声明 []
+InterfaceLaws.lean 同名声明 []
+LowerBound.lean 同名声明 []
+Rules.lean 同名声明 []
+TopZero.lean 同名声明 []

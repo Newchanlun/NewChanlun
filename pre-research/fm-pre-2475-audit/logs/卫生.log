@@ -1,0 +1,8 @@
+Research/ChanExplore/ExistenceSummary.lean 0
+Research/ChanExplore/Greedy.lean 0
+Research/ChanExplore/InterfaceLaws.lean 0
+Research/ChanExplore/LowerBound.lean 0
+Research/ChanExplore/Rules.lean 0
+Research/ChanExplore/TopZero.lean 0
+固定版本内容模块也已检查：55 个，零命中。
+内核定理常量 708 依赖集合及个数 {('propext', 'Quot.sound'): 363, ('propext', 'Classical.choice', 'Quot.sound'): 148, (): 51, ('propext',): 146}

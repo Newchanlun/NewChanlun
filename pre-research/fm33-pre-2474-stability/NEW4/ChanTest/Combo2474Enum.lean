@@ -241,10 +241,16 @@ def showExt (label : String) (e : ExtremaStat) : IO Unit := do
 
 def runDirEnum (dir : Dir) (maxN : Nat) : IO (Array LenStat) := do
   let firstUp := dir == .up
-  let tasks ← (List.range 6).mapM fun x =>
+  let mut pairs : List (Nat × Nat) := []
+  for x in [:6] do
+    for y in [:6] do
+      if (if firstUp then x < y else y < x) then
+        pairs := (x, y) :: pairs
+  let pairList := pairs.reverse
+  let tasks ← pairList.mapM fun (x, y) =>
     IO.asTask (prio := .dedicated) do
       let init := Array.replicate (maxN + 1) ({} : LenStat)
-      pure (dfs dir maxN 0 x firstUp [Int.ofNat x] [] init)
+      pure (dfs dir maxN 1 y (!firstUp) [Int.ofNat y, Int.ofNat x] [] init)
   let mut merged := Array.replicate (maxN + 1) ({} : LenStat)
   for t in tasks do
     let res ← IO.ofExcept t.get
@@ -277,52 +283,61 @@ def genRandom (seed : Nat) (n : Nat) (maxP : Nat) (firstUp : Bool) : Nat × List
     rev := Int.ofNat x :: rev
   return (s, rev.reverse)
 
+def runOneRandomLen (baseSeed : Nat) (perLen : Nat) (maxP : Nat) (n : Nat) : LenStat := Id.run do
+  let mut seed := baseSeed
+  let mut stN : LenStat := {}
+  for dir in [Dir.up, Dir.down] do
+    let firstUp := dir == .up
+    for _ in [:perLen] do
+      let (s', xs) := genRandom seed n maxP firstUp
+      seed := s'
+      let ps := FM33.Eval.fromDir dir xs
+      if !FM33.Eval.loyal xs ps then
+        stN := { stN with total := stN.total + 1, invalid := stN.invalid + 1 }
+        continue
+      let rc := traceB81 ps 0
+      let confFull := confirmedRows rc
+      let sc := projRows rc
+      let mut rewritten := false
+      let mut badPre : List SegRow := []
+      for k in [1 : ps.length] do
+        let preConf := confirmedRows (traceB81 (ps.take k) 0)
+        if !isPrefixList preConf confFull then
+          rewritten := true
+          badPre := projRows preConf
+          break
+      stN := { stN with total := stN.total + 1 }
+      if rewritten then
+        stN := { stN with
+          rewrites := stN.rewrites + 1
+          firstRewrite := if stN.firstRewrite.isNone then
+            some (dir, xs, badPre, projRows confFull) else stN.firstRewrite }
+      let psArr := ps.toArray
+      let openRows := rc.filter fun r => r.seg.endedBy.isNone
+      stN := { stN with
+        confExt := recordExtrema stN.confExt dir xs psArr confFull
+        openExt := recordExtrema stN.openExt dir xs psArr openRows }
+      let r1 := traceD1 ps 0
+      let r2 := traceD2 ps 0
+      let r3 := traceD3 ps 0
+      stN := { stN with
+        d1 := stN.d1.record dir xs rc r1 sc (projRows r1)
+        d2 := stN.d2.record dir xs rc r2 sc (projRows r2)
+        d3 := stN.d3.record dir xs rc r3 sc (projRows r3) }
+  return stN
+
 def runRandomSamples (perLen : Nat) (maxP : Nat) (minN maxN : Nat) : IO Unit := do
   IO.println s!"=== RANDOM SAMPLES (n={minN}..{maxN}, prices 0..{maxP}, {perLen} per len per dir) ==="
-  let mut seed : Nat := 20261205
+  let lens := (List.range (maxN - minN + 1)).map (minN + ·)
+  let tasks ← lens.mapM fun n =>
+    IO.asTask (prio := .dedicated) do
+      let seed := (20261205 + n * 1000003) % 2147483647
+      pure (n, runOneRandomLen seed perLen maxP n)
   let mut grand : LenStat := {}
-  for n in [minN : maxN + 1] do
-    let mut stN : LenStat := {}
-    for dir in [Dir.up, Dir.down] do
-      let firstUp := dir == .up
-      for _ in [:perLen] do
-        let (s', xs) := genRandom seed n maxP firstUp
-        seed := s'
-        let ps := FM33.Eval.fromDir dir xs
-        if !FM33.Eval.loyal xs ps then
-          stN := { stN with total := stN.total + 1, invalid := stN.invalid + 1 }
-          continue
-        let rc := traceB81 ps 0
-        let confFull := confirmedRows rc
-        let sc := projRows rc
-        let mut rewritten := false
-        let mut badPre : List SegRow := []
-        for k in [1 : ps.length] do
-          let preConf := confirmedRows (traceB81 (ps.take k) 0)
-          if !isPrefixList preConf confFull then
-            rewritten := true
-            badPre := projRows preConf
-            break
-        stN := { stN with total := stN.total + 1 }
-        if rewritten then
-          stN := { stN with
-            rewrites := stN.rewrites + 1
-            firstRewrite := if stN.firstRewrite.isNone then
-              some (dir, xs, badPre, projRows confFull) else stN.firstRewrite }
-        let psArr := ps.toArray
-        let openRows := rc.filter fun r => r.seg.endedBy.isNone
-        stN := { stN with
-          confExt := recordExtrema stN.confExt dir xs psArr confFull
-          openExt := recordExtrema stN.openExt dir xs psArr openRows }
-        let r1 := traceD1 ps 0
-        let r2 := traceD2 ps 0
-        let r3 := traceD3 ps 0
-        stN := { stN with
-          d1 := stN.d1.record dir xs rc r1 sc (projRows r1)
-          d2 := stN.d2.record dir xs rc r2 sc (projRows r2)
-          d3 := stN.d3.record dir xs rc r3 sc (projRows r3) }
+  for t in tasks do
+    let (n, stN) ← IO.ofExcept t.get
     grand := grand.merge stN
-    IO.println s!"[RND n={n}] total={stN.total} invalid={stN.invalid} rewrites={stN.rewrites} confViol={stN.confExt.violSegs}/{stN.confExt.totalSegs} openViol={stN.openExt.violSegs}/{stN.openExt.totalSegs} D1={stN.d1.diffSegFull} D2={stN.d2.diffSegFull} D3={stN.d3.diffSegFull}/{stN.d3.diffRowFull}"
+    IO.println s!"[RND n={n}] total={stN.total} invalid={stN.invalid} rewrites={stN.rewrites} confViol={stN.confExt.violSegs}/{stN.confExt.totalSegs}(s:{stN.confExt.violStartSegs},e:{stN.confExt.violEndSegs}) openViol={stN.openExt.violSegs}/{stN.openExt.totalSegs} D1={stN.d1.diffSegFull} D2={stN.d2.diffSegFull} D3={stN.d3.diffSegFull}/{stN.d3.diffRowFull}"
   IO.println s!"=== RANDOM GRAND TOTAL total={grand.total} invalid={grand.invalid} rewrites={grand.rewrites} ==="
   showExt "Confirmed" grand.confExt
   showExt "OpenTail" grand.openExt
@@ -353,7 +368,7 @@ def runAll (maxN : Nat) : IO Unit := do
   showVar "D1 (kline before)" grand.d1
   showVar "D2 (gap after merge)" grand.d2
   showVar "D3 (sweep1)" grand.d3
-  runRandomSamples 2000 8 11 18
+  runRandomSamples 2500 8 11 18
 
 end FM33.Combo.Enum
 

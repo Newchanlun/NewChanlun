@@ -391,6 +391,13 @@ theorem wit_NC_b2_some_behavior :
       noCapDepOnline? ys 0 == some 4) = true := by
   decide +kernel
 
+theorem wit_NC_b2_some_cands :
+    (level1Of tower_NC_b2_some).map (fun ys => evalAllCandidatesOffline ys 0) =
+    some [ some (3, 4, true, true), some (3, 4, true, true), some (3, 4, true, true),
+           some (4, 4, false, false), some (4, 4, false, false), some (4, 4, false, false),
+           some (4, 4, true, false), some (4, 4, true, false) ] := by
+  rfl
+
 -- NC-4：63 段（64 顶点）离线 `.viaThird` 严版行为 1（`k = 3 = z.stop`, `n = 6`）
 def ps_NC_b1_strict_third : List Int :=
   [38, 36, 38, 37, 38, 25, 28, 22, 24, 23, 24, 23, 24, 17, 19, 13, 19, 17, 25, 16, 23, 15, 23, 21, 24, 16, 24, 15, 20, 4, 7, 0, 11, 10, 21, 19, 22, 21, 35, 30, 35, 30, 49, 43, 50, 45, 56, 49, 56, 52, 53, 50, 54, 42, 47, 42, 48, 34, 37, 34, 35, 32, 34, 29]
@@ -415,6 +422,13 @@ theorem wit_NC_b1_strict_third_behavior :
         h.branch == .viaThird && h.hasExp && h.k == 3 && h.z.stop == 3 &&
         Center.CanSeedCenter ys 3 && firstSeedFrom ys 4 == some 6)) = true := by
   decide +kernel
+
+theorem wit_NC_b1_strict_third_cands :
+    (level1Of tower_NC_b1_strict_third).map (fun ys => evalAllCandidatesOffline ys 0) =
+    some [ some (3, 3, true, false), some (3, 3, true, false), some (3, 3, true, false),
+           some (3, 3, true, false), some (3, 3, true, false), some (3, 3, false, false),
+           some (3, 3, true, false), some (3, 3, true, false) ] := by
+  rfl
 
 -- NC-5：43 段（44 顶点）离线 `.viaThird` 行为 3（异侧后枢）
 def ps_NC_b3_third : List Int :=
@@ -556,6 +570,13 @@ theorem wit_C9_b2_some_behavior :
       noCapDepOnline? ys 0 == some 4) = true := by
   decide +kernel
 
+theorem wit_C9_b2_some_cands :
+    (level1Of tower_C9_b2_some).map (fun ys => evalAllCandidatesOffline ys 0) =
+    some [ some (3, 4, true, true), some (3, 4, true, true), some (3, 4, true, true),
+           some (4, 4, false, false), some (4, 4, false, false), some (4, 4, false, false),
+           some (4, 4, true, false), some (4, 4, true, false) ] := by
+  rfl
+
 -- C9-4：62 段（63 顶点）离线 `.viaThird` 严版行为 1（`k = 3 = z.stop`, `n = 6`）
 def ps_C9_b1_strict_third : List Int :=
   [1, 0, 5, 1, 2, 1, 17, 13, 14, 10, 22, 17, 19, 17, 19, 18, 23, 19, 26, 22, 26, 19, 24, 23, 30, 25, 28, 25, 33, 31, 33, 32, 33, 26, 28, 25, 29, 17, 20, 17, 21, 15, 16, 8, 9, 7, 11, 2, 9, 5, 7, 4, 6, 5, 13, 8, 14, 13, 16, 8, 11, 3, 14]
@@ -580,6 +601,13 @@ theorem wit_C9_b1_strict_third_behavior :
         h.branch == .viaThird && h.hasExp && h.k == 3 && h.z.stop == 3 &&
         Center.CanSeedCenter ys 3 && firstSeedFrom ys 4 == some 6)) = true := by
   decide +kernel
+
+theorem wit_C9_b1_strict_third_cands :
+    (level1Of tower_C9_b1_strict_third).map (fun ys => evalAllCandidatesOffline ys 0) =
+    some [ some (3, 3, true, false), some (3, 3, true, false), some (3, 3, true, false),
+           some (3, 3, true, false), some (3, 3, true, false), some (3, 3, false, false),
+           some (3, 3, true, false), some (3, 3, true, false) ] := by
+  rfl
 
 -- C9-5：44 段（45 顶点）离线 `.viaThird` 行为 3（异侧后枢）
 def ps_C9_b3_third : List Int :=

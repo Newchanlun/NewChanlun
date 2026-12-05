@@ -1,0 +1,12 @@
+--- /Volumes/AgentStorage/fm/tmp/fm-pre-2475-tower/src/Chan/Defs/Level/Canonical.lean	2026-12-04 23:08:20
++++ /Volumes/AgentStorage/fm/tmp/fm-pre-2475-tower/swap-experiment/src/Chan/Defs/Level/Canonical.lean	2026-12-05 14:05:13
+@@ -36,8 +36,7 @@
+   | some (levels, top) =>
+     levels.zipIdx.all (fun entry =>
+       DeterministicBlocks r entry.2 entry.1.1.items entry.1.2) &&
+-      (List.range top.items.length).all
+-        (fun i => (r.ends levels.length top.items [] i).isEmpty)
++      (r.ends levels.length top.items [] 0).isEmpty
+ 
+ /-- 固定基底、规则和方向策略时，局部规范性也只由各层切点决定。 -/
+ theorem isLocalCanonical_eq_of_sameCuts (a b : LevelTower r dir base)

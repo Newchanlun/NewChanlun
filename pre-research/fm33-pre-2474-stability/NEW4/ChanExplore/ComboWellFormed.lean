@@ -80,7 +80,7 @@ theorem cutAt_bounds (d : Dir) (f : Pen P) (xs : List (Pen P)) (k : Nat) (c : Cu
     obtain ⟨p, _, g, hsp, hceq⟩ := hc
     cases hceq
     have hst := (splice_ends hsp).1
-    exact ⟨by omega, by omega, hst, by simp only [Pen.dir, hst]⟩
+    exact ⟨by dsimp; omega, by dsimp; omega, hst, by simp only [Pen.dir, hst]⟩
 
 theorem cutAt_even_chain (d : Dir) (f : Pen P) (xs : List (Pen P)) (k : Nat) (c : Cut P)
     (ch : (f :: xs).IsChain links) (hr : f.dir ≠ d) (hc : cutAt d f xs k = some c) :
@@ -113,17 +113,9 @@ theorem cutAt_even_chain (d : Dir) (f : Pen P) (xs : List (Pen P)) (k : Nat) (c 
         rw [hj1] at hget
         simpa using hget
       have hdrop_prev : xs.drop (j - 1) = p :: q :: qs := by
+        obtain ⟨hlt, hget_eq⟩ := List.getElem?_eq_some_iff.mp hget'
         have h1 : xs.drop (j - 1) = p :: xs.drop ((j - 1) + 1) := by
-          exact List.drop_eq_getElem_cons (by
-            cases hlt : decide (j - 1 < xs.length)
-            · simp [List.getElem?_eq_none (by simp at hlt; omega)] at hget'
-            · simp at hlt; exact hlt) |>.trans (by
-              have : xs[j - 1]'(by
-                cases hlt : decide (j - 1 < xs.length)
-                · simp [List.getElem?_eq_none (by simp at hlt; omega)] at hget'
-                · simp at hlt; exact hlt) = p := by
-                rw [List.getElem?_eq_getElem] at hget'; exact Option.some.inj hget'
-              rw [this])
+          rw [List.drop_eq_getElem_cons hlt, hget_eq]
         rw [h1, ← hj1, hdrop]
       have hch_sub : (p :: q :: qs).IsChain links := by
         rw [← hdrop_prev]
@@ -253,22 +245,23 @@ private theorem atTime81_props (ps : List (Pen P)) (w : Win P)
     cases hps : ps with
     | nil => simp [hps] at hhead
     | cons p0 ps0 =>
-      rw [hps] at hhead; cases hhead
+      rw [hps] at hhead hseg; cases hhead
       cases htk : (a :: ps0).take n with
-      | nil => simp [htk] at hseg
+      | nil => rw [htk] at hseg; simp [segmentOfPens] at hseg
       | cons x1 r1 =>
         cases r1 with
-        | nil => simp [htk] at hseg
+        | nil => rw [htk] at hseg; simp [segmentOfPens] at hseg
         | cons x2 r2 =>
           cases r2 with
-          | nil => simp [htk] at hseg
+          | nil => rw [htk] at hseg; simp [segmentOfPens] at hseg
           | cons x3 r3 =>
             have hx1 : x1 = a := by
               have h1 : (a :: ps0).take n = a :: ps0.take (n - 1) := by
-                have : n = (n - 1) + 1 := by omega
-                rw [this, List.take_succ_cons]
+                cases hn' : n with
+                | zero => omega
+                | succ n' => simp
               rw [h1] at htk; exact (List.cons.inj htk).1.symm
-            rw [hps, htk] at hseg
+            rw [htk] at hseg
             simp only [segmentOfPens] at hseg
             split at hseg
             · cases hseg; exact ⟨rfl, hx1⟩
@@ -311,14 +304,14 @@ private theorem atTime81_props (ps : List (Pen P)) (w : Win P)
               have : (ps.drop n).tail = ps.drop (n + 1) := List.tail_drop
               rwa [this] at hc
             obtain ⟨hcle, _, hst, hdir⟩ := cutAt_bounds a.dir f (ps.drop (n + 1)) k c hc_tail
-            refine ⟨by omega, by omega, hn3, hseg_first.1, by simp, by simp [hseg_end],
+            refine ⟨by dsimp; omega, by dsimp; omega, hn3, hseg_first.1, by simp, by simp [hseg_end],
               a, f, k, hhead, hseg_first.2, rfl, by rw [hdrop, htail_eq], hf_dir, hk_eq, hst, hdir,
               Or.inl ⟨hseg_end, hcle, hc_tail⟩⟩
           · rw [ite_eq_right hr_ng] at hcut_all
             simp only [Option.bind_eq_some_iff] at hcut_all
             obtain ⟨c, hc, hw⟩ := hcut_all
             cases hc; cases hw
-            refine ⟨by omega, by omega, hn3, hseg_first.1, by simp, by simp [hseg_end],
+            refine ⟨by dsimp; omega, by dsimp; omega, hn3, hseg_first.1, by simp, by simp [hseg_end],
               a, f, k, hhead, hseg_first.2, rfl, by rw [hdrop, htail_eq], hf_dir, hk_eq, rfl, rfl,
               Or.inr ⟨by intro h; exact hr_ng (Option.some.inj (hseg_end.symm.trans h)), rfl⟩⟩
 
@@ -349,8 +342,9 @@ private theorem winner81_props (ps : List (Pen P)) (w : Win P)
     | cons p0 ps0 =>
       have ht_pos : 0 < t := by omega
       have htk : (p0 :: ps0).take t = p0 :: ps0.take (t - 1) := by
-        have : t = (t - 1) + 1 := by omega
-        rw [this, List.take_succ_cons]
+        cases ht' : t with
+        | zero => omega
+        | succ t' => simp
       rw [hps, htk] at hhead; simpa using hhead
   have hdrop_ps : ps.drop w.size = f :: ps.drop (w.size + 1) := by
     have h1 : (ps.drop w.size).take (t - w.size) = f :: (ps.take t).drop (w.size + 1) := by
@@ -380,15 +374,16 @@ private theorem winner81_props (ps : List (Pen P)) (w : Win P)
 theorem reduceB_len_step (ps : List (Pen P)) (w : Win P)
     (hw : winner81 0 0 ps = some w) :
     let k := w.row.confirmIdx.getD 0
-    let (qs, h) := reduceB w.cut w.row.seg.endedBy k (ps.drop (w.size + 1))
-    qs.length + w.size + w.cut.extra + h = ps.length ∧
-    qs.length + 3 ≤ ps.length := by
+    let res := reduceB w.cut w.row.seg.endedBy k (ps.drop (w.size + 1))
+    res.1.length + w.size + w.cut.extra + res.2 = ps.length ∧
+    res.1.length + 3 ≤ ps.length := by
   obtain ⟨h3, _, hn3, _, _, _, _, _, k, _, _, hci, _, _, hkle, _, _, hcut⟩ := winner81_props ps w hw
-  simp only [hci, Option.getD_some]
+  dsimp only
+  rw [hci, Option.getD_some]
   rcases hcut with ⟨hng, hcle, _⟩ | ⟨hne, hceq⟩
   · simp only [reduceB, hng, ite_true]
     have hlen := edit_len (k - w.cut.extra) (w.cut.apply (ps.drop (w.size + 1)))
-    simp only [Cut.apply, List.length_cons, List.length_drop] at hlen
+    simp only [Cut.apply, List.length_cons, List.length_drop] at hlen ⊢
     omega
   · simp only [reduceB, ite_eq_right hne, hceq, Cut.apply, List.drop_zero, List.length_cons, List.length_drop]
     omega
@@ -418,10 +413,11 @@ theorem walkB81_fuel_indep (pos : Nat → Nat) (ps : List (Pen P)) (f₁ f₂ : 
       cases hw : winner81 0 0 ps with
       | none => rfl
       | some w =>
-        have hstep := reduceB_len_step ps w hw
-        dsimp only at hstep
+        have hstep := (reduceB_len_step ps w hw).2
+        dsimp only
         congr 1
-        exact ih _ _ f₂ (by omega) (by omega)
+        exact ih _ (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0) (ps.drop (w.size + 1))).1
+          f₂ (by omega) (by omega)
 
 /-- 组合候选确定性定理：相同输入必得唯一输出，且与 `walkB81` 的任意充足燃料等价。 -/
 theorem combo_deterministic (pens : List (Pen P)) (start fuel : Nat)
@@ -464,8 +460,7 @@ private theorem posInvBase_shift {pensLen psLen n e j h qsLen : Nat} {pos : Nat 
     set gv := n + v + (if 0 < v then e else 0) + (if j < v then h else 0)
     have hguv : gu + (v - u) ≤ gv := by
       dsimp only [gu, gv]
-      by_cases hu0 : 0 < u <;> by_cases hv0 : 0 < v <;>
-        by_cases huj : j < u <;> by_cases hvj : j < v <;> simp_all <;> omega
+      split_ifs <;> omega
     have hgv_le : gv ≤ psLen := hmap_le v hv
     have h1 := hp.step gu gv (by omega) hgv_le
     omega
@@ -489,7 +484,7 @@ private theorem posInv_shift {pensLen psLen n e j h qsLen : Nat} {pos : Nat → 
     rcases hmid with ⟨rfl, rfl⟩ | hej
     · dsimp only [gv]; simp; omega
     · dsimp only [gv]
-      by_cases hv0 : 0 < v <;> by_cases hvj : j < v <;> simp_all <;> omega
+      split_ifs <;> omega
   have hstep1 := hp.step 0 g0 (Nat.zero_le _) (by omega)
   have hstep2 := hp.step g0 gv (by dsimp only [g0, gv]; split_ifs <;> omega) hgv_le
   have hp0 := hp.parity g0 (by omega)
@@ -530,7 +525,7 @@ private theorem openRow_props (ps : List (Pen P)) (r : Row P)
         simp only [segmentOfPens] at hseg
         split at hseg
         · cases hseg
-          exact ⟨by omega, by omega, by simpa [hps] using hn_le, rfl, rfl, a, rfl, rfl⟩
+          exact ⟨by dsimp; omega, by dsimp; omega, by simpa [hps] using hn_le, rfl, rfl, a, rfl, rfl⟩
         · contradiction
 
 /-- 无链前提的 `walkB81` 基础良构性质。 -/
@@ -551,30 +546,33 @@ theorem walkB81_wellformed_base (pensLen : Nat) (pos : Nat → Nat) (ps : List (
       cases ho : openRow 0 0 ps with
       | none => simp
       | some r =>
-        obtain ⟨h3, _, hle, hfp, _, _⟩ := openRow_props ps r ho
+        obtain ⟨h3, _, hle, _, _, _⟩ := openRow_props ps r ho
         have hstep := hp.step 0 r.endVertex (Nat.zero_le _) hle
         have hbd := hp.bound r.endVertex hle
         simp only [Option.toList_some, List.map_cons, List.map_nil, List.mem_singleton,
-          List.isChain_singleton, List.head?_cons, List.dropLast_singleton,
-          List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true]
-        refine ⟨?_, rfl⟩
-        rintro _ rfl
-        have heven := r.seg.evenTail
-        exact ⟨by omega, by omega, le_rfl, by simp [rowAt]; omega, by simpa [rowAt] using hbd⟩
+          List.isChain_singleton, List.head?_cons, Option.mem_def, Option.some.injEq,
+          List.dropLast_singleton, List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true]
+        refine ⟨?_, trivial, ?_⟩
+        · rintro _ rfl
+          have heven := r.seg.evenTail
+          simp only [rowAt]
+          exact ⟨by omega, by omega, le_rfl, by omega, hbd⟩
+        · rintro _ rfl; rfl
     | some w =>
       obtain ⟨h3, _, hn3, _, hev, hsome, a, f0, k, _, _, hci, _, _, hkle, _, _, hcut⟩ := winner81_props ps w hw
       have hlen := reduceB_len_step ps w hw
       dsimp only at hlen
-      set qs := (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0) (ps.drop (w.size + 1))).1
-      set h := (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0) (ps.drop (w.size + 1))).2
+      simp only [hci, Option.getD_some] at hlen ⊢
+      set qs := (reduceB w.cut w.row.seg.endedBy k (ps.drop (w.size + 1))).1
+      set h := (reduceB w.cut w.row.seg.endedBy k (ps.drop (w.size + 1))).2
       have hmid : (w.cut.extra = 0 ∧ h = 0) ∨ w.cut.extra + (k - w.cut.extra) ≤ ps.length - w.size := by
         rcases hcut with ⟨_, hcle, _⟩ | ⟨hne, hceq⟩
         · right; omega
         · left
           refine ⟨by rw [hceq], ?_⟩
-          simp only [h, hci, Option.getD_some, reduceB, ite_eq_right hne]
+          simp only [h, reduceB, ite_eq_right hne]
       have hp' : PosInvBase pensLen (shift pos w.size w.cut.extra (k - w.cut.extra) h) qs.length :=
-        posInvBase_shift hp (by simpa [qs, h, hci] using hlen.1) hmid
+        posInvBase_shift hp hlen.1 hmid
       have hshift0 : shift pos w.size w.cut.extra (k - w.cut.extra) h 0 = pos w.size := by
         simp [shift]
       have hrec := ih (shift pos w.size w.cut.extra (k - w.cut.extra) h) qs hp'
@@ -589,7 +587,8 @@ theorem walkB81_wellformed_base (pensLen : Nat) (pos : Nat → Nat) (ps : List (
       · intro r hr
         rcases List.mem_cons.mp hr with rfl | hmem
         · have heven := w.row.seg.evenTail
-          exact ⟨by omega, by omega, by simp [rowAt], by rw [hhd_eq.1, hhd_eq.2]; omega, by rw [hhd_eq.2]; exact hbd0⟩
+          refine ⟨by dsimp [rowAt]; omega, by dsimp [rowAt]; omega, by simp [rowAt],
+            by rw [hhd_eq.1, hhd_eq.2]; omega, by rw [hhd_eq.2]; exact hbd0⟩
         · obtain ⟨ha, hb, hc, hd, he⟩ := hall_tl r hmem
           rw [hshift0] at hc
           exact ⟨ha, hb, by omega, hd, he⟩
@@ -637,24 +636,23 @@ theorem walkB81_wellformed_chain (pensLen : Nat) (pos : Nat → Nat) (ps : List 
         have hbd := hp.bound r.endVertex hle
         have hpar := hp.parity r.endVertex hle
         simp only [Option.toList_some, List.map_cons, List.map_nil, List.mem_singleton,
-          List.isChain_singleton, List.head?_cons, List.dropLast_singleton,
-          List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true]
-        refine ⟨?_, ?_⟩
+          List.isChain_singleton, List.head?_cons, Option.mem_def, Option.some.injEq,
+          List.dropLast_singleton, List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true]
+        refine ⟨?_, trivial, ?_⟩
         · rintro _ rfl
           have heven := r.seg.evenTail
-          exact ⟨by omega, by omega, le_rfl, by simp [rowAt]; omega,
-            by simp only [rowAt]; omega, by simpa [rowAt] using hbd⟩
-        · intro r' hr'
-          simp only [Option.mem_def, Option.some.injEq] at hr'
-          subst hr'
+          simp only [rowAt]
+          exact ⟨by omega, by omega, le_rfl, by omega, by omega, hbd⟩
+        · rintro _ rfl
           exact ⟨rfl, by simp [rowAt, hhead, hsega]⟩
     | some w =>
       obtain ⟨h3, hodd, hn3, _, hev, hsome, a, f0, k, hhead, hsega, hci, hdrop, hfdir, hkle, hst, hdir, hcut⟩ :=
         winner81_props ps w hw
       have hlen := reduceB_len_step ps w hw
       dsimp only at hlen
-      set qs := (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0) (ps.drop (w.size + 1))).1
-      set h := (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0) (ps.drop (w.size + 1))).2
+      simp only [hci, Option.getD_some] at hlen ⊢
+      set qs := (reduceB w.cut w.row.seg.endedBy k (ps.drop (w.size + 1))).1
+      set h := (reduceB w.cut w.row.seg.endedBy k (ps.drop (w.size + 1))).2
       have hch_f : (f0 :: ps.drop (w.size + 1)).IsChain links := hdrop ▸ ch.drop w.size
       have ⟨he_even, hh_even, hch_qs, hqs_dir, hmid⟩ :
           w.cut.extra % 2 = 0 ∧ h % 2 = 0 ∧ qs.IsChain links ∧
@@ -665,19 +663,19 @@ theorem walkB81_wellformed_chain (pensLen : Nat) (pos : Nat → Nat) (ps : List 
           obtain ⟨hch_ed, hhd_ed⟩ := edit_chain (k - w.cut.extra) (w.cut.apply (ps.drop (w.size + 1))) hch_app
           have hhd_dir : qs.head?.map Pen.dir = some f0.dir := by
             have h1 : qs.head?.map Pen.start = some f0.start := by
-              simpa [qs, hci, reduceB, hng, Cut.apply, hst] using hhd_ed
+              simpa [qs, reduceB, hng, Cut.apply, hst] using hhd_ed
             have h2 := congrArg (Option.map (fun (s : RetainedFractal P) =>
               if s.pivot.kind = .bottom then Dir.up else Dir.down)) h1
             simpa [Option.map_map, Function.comp_def, Pen.dir] using h2
-          exact ⟨he2, by simpa [h, hci, reduceB, hng] using edit_even (k - w.cut.extra) _,
-            by simpa [qs, hci, reduceB, hng] using hch_ed, hhd_dir, Or.inr (by omega)⟩
+          exact ⟨he2, by simpa [h, reduceB, hng] using edit_even (k - w.cut.extra) _,
+            by simpa [qs, reduceB, hng] using hch_ed, hhd_dir, Or.inr (by omega)⟩
         · have hqs_eq : qs = f0 :: ps.drop (w.size + 1) := by
-            simp [qs, hci, reduceB, ite_eq_right hne, hceq, Cut.apply]
-          have hh_eq : h = 0 := by simp [h, hci, reduceB, ite_eq_right hne]
+            simp [qs, reduceB, ite_eq_right hne, hceq, Cut.apply]
+          have hh_eq : h = 0 := by simp [h, reduceB, ite_eq_right hne]
           exact ⟨by simp [hceq], by simp [hh_eq], hqs_eq ▸ hch_f, by simp [hqs_eq],
             Or.inl ⟨by simp [hceq], hh_eq⟩⟩
       have hp' : PosInv pensLen (shift pos w.size w.cut.extra (k - w.cut.extra) h) qs.length :=
-        posInv_shift hp (by simpa [qs, h, hci] using hlen.1) hmid he_even hh_even
+        posInv_shift hp hlen.1 hmid he_even hh_even
       have hshift0 : shift pos w.size w.cut.extra (k - w.cut.extra) h 0 = pos w.size := by
         simp [shift]
       have hrec := ih (shift pos w.size w.cut.extra (k - w.cut.extra) h) qs hch_qs hp'
@@ -694,7 +692,8 @@ theorem walkB81_wellformed_chain (pensLen : Nat) (pos : Nat → Nat) (ps : List 
       · intro r hr
         rcases List.mem_cons.mp hr with rfl | hmem
         · have heven := w.row.seg.evenTail
-          exact ⟨by omega, by omega, by simp [rowAt], by rw [hhd_eq.1, hhd_eq.2]; omega,
+          refine ⟨by dsimp [rowAt]; omega, by dsimp [rowAt]; omega, by simp [rowAt],
+            by rw [hhd_eq.1, hhd_eq.2]; omega,
             by rw [hhd_eq.1, hhd_eq.2]; exact hpar0, by rw [hhd_eq.2]; exact hbd0⟩
         · obtain ⟨ha, hb, hc, hd, he, hf'⟩ := hall_tl r hmem
           rw [hshift0] at hc
