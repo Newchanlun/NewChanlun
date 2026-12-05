@@ -176,11 +176,26 @@ runs:
         echo "fp=$fp" >> "$GITHUB_OUTPUT"
         echo "deps_cache_fp=$fp"
 
-    # 仅 main push 读写编译好的第三方依赖缓存；PR 作业不在 PR 缓存作用域恢复编译产物，避免同 PR 历史提交污染构建结果。
+    # main push 通过 actions/cache@v4 读写第三方依赖缓存；PR 与其他分支只用 actions/cache/restore@v4 按精确 key 只读恢复
+    #   main 作用域已预热的编译产物，永不写入 PR 缓存作用域，既避免同 PR 历史提交污染，又消除 PR 重复冷编第三方 crate。
     - name: Cache compiled third-party Cargo dependencies (dev, main only) (#1875)
       id: cargo-deps-dev-cache
       if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v4
+      with:
+        path: |
+          rust/target/debug/deps/lib*
+          rust/target/debug/build
+          rust/target/debug/.fingerprint/*
+          !rust/target/debug/deps/libnewchan_rust*
+          !rust/target/debug/.fingerprint/newchan_rust-*
+          !rust/target/debug/.fingerprint/newchan_rust-*/**
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-s-session-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+
+    - name: Restore compiled third-party Cargo dependencies (dev, read-only from main) (#1875)
+      id: cargo-deps-dev-restore
+      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+      uses: actions/cache/restore@v4
       with:
         path: |
           rust/target/debug/deps/lib*
@@ -205,10 +220,38 @@ runs:
           !rust/target/debug/.fingerprint/newchan_rust-*/**
         key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-prod-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
 
+    - name: Restore compiled third-party Cargo dependencies (dev, production-session, read-only from main) (#1875)
+      id: cargo-deps-dev-prod-restore
+      if: runner.environment != 'self-hosted' && github.job == 'rust-test-production-session' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          rust/target/debug/deps/lib*
+          rust/target/debug/build
+          rust/target/debug/.fingerprint/*
+          !rust/target/debug/deps/libnewchan_rust*
+          !rust/target/debug/.fingerprint/newchan_rust-*
+          !rust/target/debug/.fingerprint/newchan_rust-*/**
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-prod-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+
     - name: Cache compiled third-party Cargo dependencies (release, main only) (#1875)
       id: cargo-deps-release-cache
       if: runner.environment != 'self-hosted' && inputs.cache-release == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v4
+      with:
+        path: |
+          rust/target/release/deps/lib*
+          rust/target/release/build
+          rust/target/release/.fingerprint/*
+          !rust/target/release/deps/libnewchan_rust*
+          !rust/target/release/.fingerprint/newchan_rust-*
+          !rust/target/release/.fingerprint/newchan_rust-*/**
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v1-${{ github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+
+    - name: Restore compiled third-party Cargo dependencies (release, read-only from main) (#1875)
+      id: cargo-deps-release-restore
+      if: runner.environment != 'self-hosted' && inputs.cache-release == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+      uses: actions/cache/restore@v4
       with:
         path: |
           rust/target/release/deps/lib*
@@ -227,6 +270,7 @@ runs:
       run: |
         echo "cache_primary_key=${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-${{ hashFiles('rust/Cargo.lock') }}"
         echo "cache_hit=${{ steps.cargo-cache.outputs.cache-hit }}"
+        echo "deps_dev_hit=${{ steps.cargo-deps-dev-cache.outputs.cache-hit || steps.cargo-deps-dev-restore.outputs.cache-hit || 'skipped' }} deps_dev_prod_hit=${{ steps.cargo-deps-dev-prod-cache.outputs.cache-hit || steps.cargo-deps-dev-prod-restore.outputs.cache-hit || 'skipped' }} deps_rel_hit=${{ steps.cargo-deps-release-cache.outputs.cache-hit || steps.cargo-deps-release-restore.outputs.cache-hit || 'skipped' }}"
         mkdir -p target
         free -b
         df -B1 -T .
