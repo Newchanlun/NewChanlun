@@ -1237,6 +1237,18 @@ fn decomposable_json_text(text: &str) -> Option<Value> {
 }
 
 #[inline]
+fn row_blob<'a>(r: &'a rusqlite::Row<'_>, idx: usize) -> rusqlite::Result<&'a [u8]> {
+    match r.get_ref(idx)? {
+        rusqlite::types::ValueRef::Blob(b) => Ok(b),
+        _ => {
+            // 仅在类型异常时回退 Row::get，逐字复用 rusqlite 的列索引/列名/实际类型报错。
+            let _ = r.get::<_, Vec<u8>>(idx)?;
+            unreachable!("non-blob column cannot decode as Vec<u8>")
+        }
+    }
+}
+
+#[inline]
 fn validate_seq_tags_plain(payload: &[u8]) -> Result<bool, String> {
     let mut i = 0usize;
     let mut has_ref = false;
@@ -2878,7 +2890,7 @@ impl<'a> Reader<'a> {
             let fetched: Result<(i64, u64, Option<Vec<u8>>), String> = stmt
                 .query_row(params![&id[..]], |r| {
                     let kind: i64 = r.get(0)?;
-                    let payload = r.get_ref(1)?.as_blob()?;
+                    let payload = row_blob(r, 1)?;
                     let len: i64 = r.get(2)?;
                     match verify_node_row(id, kind, payload, len) {
                         Ok(declared) => {
@@ -3018,7 +3030,7 @@ impl<'a> Reader<'a> {
                     let outcome: Result<OpenOutcome, String> = stmt
                         .query_row(params![&id[..]], |r| {
                             let kind: i64 = r.get(0)?;
-                            let payload = r.get_ref(1)?.as_blob()?;
+                            let payload = row_blob(r, 1)?;
                             let len: i64 = r.get(2)?;
                             let declared = match verify_node_row(&id, kind, payload, len) {
                                 Ok(d) => d,
@@ -3353,7 +3365,7 @@ impl<'a> Reader<'a> {
                     let fetched: Result<(i64, Vec<u8>), String> = stmt
                         .query_row(params![&id[..]], |r| {
                             let kind: i64 = r.get(0)?;
-                            let payload = r.get_ref(1)?.as_blob()?;
+                            let payload = row_blob(r, 1)?;
                             let len: i64 = r.get(2)?;
                             match verify_node_row(id, kind, payload, len) {
                                 Ok(_declared) => {
@@ -3416,7 +3428,7 @@ impl<'a> Reader<'a> {
                     let step: Result<StepAction, String> = stmt
                         .query_row(params![&id[..]], |r| {
                             let kind: i64 = r.get(0)?;
-                            let payload = r.get_ref(1)?.as_blob()?;
+                            let payload = row_blob(r, 1)?;
                             let len: i64 = r.get(2)?;
                             let declared = match verify_node_row(&id, kind, payload, len) {
                                 Ok(d) => d,
@@ -4875,5 +4887,89 @@ mod metadata_regressions {
             .unwrap();
         assert_eq!(plain_err, retained_err);
         assert!(plain_err.contains("分量标签 `255` 未声明"), "{plain_err}");
+
+        // 非 BLOB payload（如 TEXT）时，槽叶与主闭包节点（read_root 与 expand）须与 retained 逐字同错。
+        let conn2 = Connection::open_in_memory().unwrap();
+        declare_new(&conn2).unwrap();
+        publish_shared_slotted_root(&conn2, "batch/type-slot", 7);
+        let slot_ids: Vec<u8> = conn2
+            .query_row(
+                "SELECT slot_ids FROM s_evidence_roots WHERE root_key='batch/type-slot'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let first_slot = &slot_ids[..32];
+        conn2
+            .execute(
+                "UPDATE s_evidence_nodes SET payload='bad' WHERE node_id=?1",
+                params![first_slot],
+            )
+            .unwrap();
+        let slot_row = read_root_row_typed(&conn2, "batch/type-slot", None, None)
+            .unwrap()
+            .unwrap();
+        cache::configure(1 << 20);
+        let ret_slot_root = Reader::new(&conn2, 1 << 20)
+            .read_root("batch/type-slot", false)
+            .err()
+            .unwrap();
+        let ret_slot_exp = Reader::new(&conn2, 1 << 20)
+            .expand("batch/type-slot", &slot_row)
+            .err()
+            .unwrap();
+        cache::configure(0);
+        let plain_slot_root = Reader::new(&conn2, 0)
+            .read_root("batch/type-slot", false)
+            .err()
+            .unwrap();
+        let plain_slot_exp = Reader::new(&conn2, 0)
+            .expand("batch/type-slot", &slot_row)
+            .err()
+            .unwrap();
+        assert_eq!(plain_slot_root, ret_slot_root);
+        assert_eq!(plain_slot_exp, ret_slot_exp);
+        assert!(plain_slot_root.contains("payload"), "{plain_slot_root}");
+
+        let conn3 = Connection::open_in_memory().unwrap();
+        declare_new(&conn3).unwrap();
+        publish_shared_slotted_root(&conn3, "batch/type-main", 7);
+        let main_node: Vec<u8> = conn3
+            .query_row(
+                "SELECT node_id FROM s_evidence_roots WHERE root_key='batch/type-main'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        conn3
+            .execute(
+                "UPDATE s_evidence_nodes SET payload='bad' WHERE node_id=?1",
+                params![&main_node[..]],
+            )
+            .unwrap();
+        let main_row = read_root_row_typed(&conn3, "batch/type-main", None, None)
+            .unwrap()
+            .unwrap();
+        cache::configure(1 << 20);
+        let ret_main_root = Reader::new(&conn3, 1 << 20)
+            .read_root("batch/type-main", false)
+            .err()
+            .unwrap();
+        let ret_main_exp = Reader::new(&conn3, 1 << 20)
+            .expand("batch/type-main", &main_row)
+            .err()
+            .unwrap();
+        cache::configure(0);
+        let plain_main_root = Reader::new(&conn3, 0)
+            .read_root("batch/type-main", false)
+            .err()
+            .unwrap();
+        let plain_main_exp = Reader::new(&conn3, 0)
+            .expand("batch/type-main", &main_row)
+            .err()
+            .unwrap();
+        assert_eq!(plain_main_root, ret_main_root);
+        assert_eq!(plain_main_exp, ret_main_exp);
+        assert!(plain_main_root.contains("payload"), "{plain_main_root}");
     }
 }

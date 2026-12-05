@@ -2012,6 +2012,19 @@ struct Reachable {
 }
 
 /// 本次捕获读到的全部根与独立索引（供根审计与失败前拒绝共用）。
+/// 零缓存同事务复用的瞬时累计字节上限（不进入持久保留缓存）：超限仅放弃复用，由既有 miss 分支重读。
+const PREVERIFIED_REUSE_MAX_BYTES: usize = 16 * 1024 * 1024;
+
+#[inline]
+fn try_keep_preverified_bytes<T: AsRef<[u8]>>(used: &mut usize, cap: usize, bytes: T) -> Option<T> {
+    let next = used.checked_add(bytes.as_ref().len())?;
+    if next > cap {
+        return None;
+    }
+    *used = next;
+    Some(bytes)
+}
+
 fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
     // #1394 第二段（2D）：每次仍在当前一致性读集中取得**全部可达根**（批次、Delta 原件、结构
     // 事实三列原件）、全部独立索引行与每个**唯一节点的当前原行**；同一捕获内共享依赖只读一次。
@@ -2043,6 +2056,7 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
     let mut preverified_batches = std::collections::HashMap::new();
     let mut preverified_deltas = std::collections::HashMap::new();
     let mut preverified_facts = std::collections::HashMap::new();
+    let mut preverified_bytes = 0usize;
     let keep_preverified_batches =
         format.graph() && !cache::retention_enabled() && !conn.is_autocommit();
     let keep_preverified =
@@ -2070,7 +2084,13 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                             load_batch_with(conn, &mut reader, record, false)?;
                         originals.insert(key.clone(), root_cert);
                         if keep_preverified_batches {
-                            preverified_batches.insert(record.to_string(), bytes);
+                            if let Some(kept) = try_keep_preverified_bytes(
+                                &mut preverified_bytes,
+                                PREVERIFIED_REUSE_MAX_BYTES,
+                                bytes,
+                            ) {
+                                preverified_batches.insert(record.to_string(), kept);
+                            }
                         }
                     }
                 }
@@ -2097,7 +2117,13 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     roots.insert(key.clone(), verified.closure);
                     originals.insert(key.clone(), verified.root_cert);
                     if keep_preverified {
-                        preverified_deltas.insert(generation, verified.bytes);
+                        if let Some(kept) = try_keep_preverified_bytes(
+                            &mut preverified_bytes,
+                            PREVERIFIED_REUSE_MAX_BYTES,
+                            verified.bytes,
+                        ) {
+                            preverified_deltas.insert(generation, kept);
+                        }
                     }
                 }
                 evidence_store::RootKind::Fact => {
@@ -2120,7 +2146,13 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     roots.insert(key.clone(), verified.closure);
                     originals.insert(key.clone(), verified.root_cert);
                     if keep_preverified {
-                        preverified_facts.insert(record.to_string(), verified.bytes);
+                        if let Some(kept) = try_keep_preverified_bytes(
+                            &mut preverified_bytes,
+                            PREVERIFIED_REUSE_MAX_BYTES,
+                            verified.bytes,
+                        ) {
+                            preverified_facts.insert(record.to_string(), kept);
+                        }
                     }
                 }
             }
@@ -11923,6 +11955,26 @@ mod staged_graph_audit_regressions {
         accept_business_file, accept_ohlc, advance_business, fixture, graph_digest, init_test_db,
         located_ohlc_input, recover_business, tb02b_oracle_rows, write_input, TestFiles,
     };
+
+    #[test]
+    fn graph3_preverified_reuse_respects_transient_byte_cap() {
+        let mut used = 0usize;
+        assert_eq!(
+            try_keep_preverified_bytes(&mut used, 10, vec![1; 6]).map(|v| v.len()),
+            Some(6)
+        );
+        assert_eq!(used, 6);
+        assert!(try_keep_preverified_bytes(&mut used, 10, vec![2; 5]).is_none());
+        assert_eq!(used, 6);
+        assert_eq!(
+            try_keep_preverified_bytes(&mut used, 10, vec![3; 4]).map(|v| v.len()),
+            Some(4)
+        );
+        assert_eq!(used, 10);
+        let mut near_max = usize::MAX - 2;
+        assert!(try_keep_preverified_bytes(&mut near_max, usize::MAX, vec![4; 3]).is_none());
+        assert_eq!(near_max, usize::MAX - 2);
+    }
 
     /// 把库从 `evidence-graph/3` 退成**真正的** `evidence-graph/2`：Delta 与结构事实三列大原件
     /// 写回行内整块列，撤掉 delta/fact 根（节点按不可达清理），再把登记行改成 v2。
