@@ -140,9 +140,18 @@ def totalByDP (firstUp : Bool) (n : Nat) : Nat := Id.run do
 
 def runDirAtN (firstDir : Dir) (n : Nat) : IO Stats := do
   let up := firstDir = .up
-  let tasks := (List.range 6).map fun x =>
-    Task.spawn (prio := .dedicated) fun _ =>
-      visit firstDir n x up [Int.ofNat x] {}
+  let tasks : List (Task Stats) :=
+    if n < 2 then
+      (List.range 6).map fun x =>
+        Task.spawn (prio := .dedicated) fun _ =>
+          visit firstDir n x up [Int.ofNat x] {}
+    else
+      (List.range 6).flatMap fun x =>
+        (List.range 6).filterMap fun y =>
+          if (if up then x < y else y < x) then
+            some (Task.spawn (prio := .dedicated) fun _ =>
+              visit firstDir (n - 1) y (!up) [Int.ofNat y, Int.ofNat x] {})
+          else none
   let mut acc : Stats := {}
   for t in tasks do
     acc := acc.merge t.get

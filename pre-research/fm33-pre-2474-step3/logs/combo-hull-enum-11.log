@@ -1,0 +1,12 @@
+[UP] n=11 chains=4427294 confSegs=1267654 mismatchConf=732 chainsWithMisConf=732 openSegs=4187315 mismatchOpen=158995
+[DN] n=11 chains=4427294 confSegs=1267654 mismatchConf=732 chainsWithMisConf=732 openSegs=4187315 mismatchOpen=158995
+=== UP TOTAL (n=11..11) ===: chains=4427294 chainsWithConf=1179404 confSegs=1267654 mismatchConf=732 (noGap=732, secFrac=0) chainsWithMisConf=732 openSegs=4187315 mismatchOpen=158995
+  shortestConf: dir=UP n=11 v=[0, 1, 0, 4, 0, 3, 2, 3, 1, 4, 2, 5] seg=(3→8 down N) red=[1,4] act=[0,4] trace=[(0→3 N), (3→8 N), (8→11 O)]
+  shortestOpen: dir=UP n=11 v=[0, 1, 0, 1, 0, 3, 1, 2, 0, 2, 1, 2] seg=(5→10 down O) red=[1,3] act=[0,3] trace=[(0→5 N), (5→10 O)]
+=== DN TOTAL (n=11..11) ===: chains=4427294 chainsWithConf=1179404 confSegs=1267654 mismatchConf=732 (noGap=732, secFrac=0) chainsWithMisConf=732 openSegs=4187315 mismatchOpen=158995
+  shortestConf: dir=DN n=11 v=[2, 1, 2, 0, 3, 2, 5, 2, 4, 1, 2, 0] seg=(3→8 up N) red=[0,4] act=[0,5] trace=[(0→3 N), (3→8 N), (8→11 O)]
+  shortestOpen: dir=DN n=11 v=[1, 0, 2, 1, 3, 0, 2, 1, 3, 1, 2, 0] seg=(5→10 up O) red=[0,2] act=[0,3] trace=[(0→5 N), (5→10 O)]
+=== BOTH DIRS TOTAL (n=11..11) ===: chains=8854588 chainsWithConf=2358808 confSegs=2535308 mismatchConf=1464 (noGap=1464, secFrac=0) chainsWithMisConf=1464 openSegs=8374630 mismatchOpen=317990
+  shortestConf: dir=UP n=11 v=[0, 1, 0, 4, 0, 3, 2, 3, 1, 4, 2, 5] seg=(3→8 down N) red=[1,4] act=[0,4] trace=[(0→3 N), (3→8 N), (8→11 O)]
+  shortestOpen: dir=UP n=11 v=[0, 1, 0, 1, 0, 3, 1, 2, 0, 2, 1, 2] seg=(5→10 down O) red=[1,3] act=[0,3] trace=[(0→5 N), (5→10 O)]
+/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/run.sh lake env lean --run    3103.83s user 4.95s system 1190% cpu 4:21.15 total

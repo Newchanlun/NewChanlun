@@ -1,2 +1,280 @@
 === 26 CASES CHECK (Combo vs D1, D2, D3) ===
 26-case match counts: Combo=26/26 D1=26/26 D2=26/26 D3=26/26
+=== EXHAUSTIVE ENUM (prices 0..5, n=1..10, both dirs) ===
+长度 1 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 1 0: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 1 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 1 2: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 1 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 1 4: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 1 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=1] total=30 (up=15,dn=15) rw=0 confViol=0/0(c:0/0,s:0,e:0) openViol=0/0(s:0,e:0) D1=0/0 D2=0/0 D3=0/0/0
+长度 2 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 2 0: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 2 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 2 2: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 2 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 2 4: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 2 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=2] total=110 (up=55,dn=55) rw=0 confViol=0/0(c:0/0,s:0,e:0) openViol=0/0(s:0,e:0) D1=0/0 D2=0/0 D3=0/0/0
+长度 3 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 3 0: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 3 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 3 2: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 3 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 3 4: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 3 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=3] total=380 (up=190,dn=190) rw=0 confViol=0/0(c:0/0,s:0,e:0) openViol=170/310(s:100,e:100) D1=0/0 D2=0/0 D3=0/0/0
+长度 4 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 4 0: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 4 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 4 2: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 4 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 4 4: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 4 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=4] total=1342 (up=671,dn=671) rw=0 confViol=0/0(c:0/0,s:0,e:0) openViol=600/1188(s:404,e:292) D1=0/0 D2=0/0 D3=0/0/0
+长度 5 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 5 0: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 5 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 5 2: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 5 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 5 4: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 5 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=5] total=4706 (up=2353,dn=2353) rw=0 confViol=0/0(c:0/0,s:0,e:0) openViol=3122/4270(s:2044,e:1890) D1=0/0 D2=0/0 D3=0/0/0
+长度 6 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 6 0: { total := 680,
+  bad := 228,
+  start := 228,
+  stop := 0,
+  both := 0,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0], 0, 3),
+  fstStop := none,
+  fstBoth := none }
+端点 6 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 6 2: { total := 1296,
+  bad := 438,
+  start := 438,
+  stop := 0,
+  both := 0,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0], 0, 3),
+  fstStop := none,
+  fstBoth := none }
+端点 6 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 6 4: { total := 1296,
+  bad := 438,
+  start := 438,
+  stop := 0,
+  both := 0,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0], 0, 3),
+  fstStop := none,
+  fstBoth := none }
+端点 6 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=6] total=16544 (up=8272,dn=8272) rw=0 confViol=228/680(c:228/680,s:228,e:0) openViol=9890/15294(s:7310,e:4902) D1=0/0 D2=0/0 D3=0/0/0
+长度 7 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 7 0: { total := 3108,
+  bad := 1038,
+  start := 1038,
+  stop := 0,
+  both := 0,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0, 1], 0, 3),
+  fstStop := none,
+  fstBoth := none }
+端点 7 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 7 2: { total := 5700,
+  bad := 1914,
+  start := 1914,
+  stop := 0,
+  both := 0,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0, 1], 0, 3),
+  fstStop := none,
+  fstBoth := none }
+端点 7 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 7 4: { total := 5700,
+  bad := 1914,
+  start := 1914,
+  stop := 0,
+  both := 0,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0, 1], 0, 3),
+  fstStop := none,
+  fstBoth := none }
+端点 7 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=7] total=58112 (up=29056,dn=29056) rw=0 confViol=1038/3108(c:1038/3108,s:1038,e:0) openViol=41542/54160(s:29246,e:25368) D1=0/0 D2=0/0 D3=0/0/0
+长度 8 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 8 0: { total := 25614,
+  bad := 9752,
+  start := 9708,
+  stop := 132,
+  both := 88,
+  fstStart := some ([1, 2, 0, 1, 0, 3, 1, 2, 0], 0, 5),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5) }
+端点 8 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 8 2: { total := 35796,
+  bad := 14264,
+  start := 14154,
+  stop := 330,
+  both := 220,
+  fstStart := some ([1, 2, 0, 1, 0, 3, 1, 2, 0], 0, 5),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5) }
+端点 8 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 8 4: { total := 35796,
+  bad := 14264,
+  start := 14154,
+  stop := 330,
+  both := 220,
+  fstStart := some ([1, 2, 0, 1, 0, 3, 1, 2, 0], 0, 5),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5) }
+端点 8 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=8] total=204182 (up=102091,dn=102091) rw=0 confViol=9752/25614(c:9752/25614,s:9708,e:132) openViol=132364/191484(s:97954,e:68642) D1=0/0 D2=232/232 D3=0/0/0
+长度 9 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 9 0: { total := 107012,
+  bad := 41032,
+  start := 40822,
+  stop := 630,
+  both := 420,
+  fstStart := some ([1, 2, 0, 1, 0, 3, 1, 2, 0, 1], 0, 5),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0, 1], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0, 1], 0, 5) }
+端点 9 1: { total := 3058, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 9 2: { total := 144162,
+  bad := 58042,
+  start := 57540,
+  stop := 1506,
+  both := 1004,
+  fstStart := some ([1, 2, 0, 1, 0, 3, 1, 2, 0, 1], 0, 5),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0, 1], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0, 1], 0, 5) }
+端点 9 3: { total := 16198, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 9 4: { total := 144212,
+  bad := 58050,
+  start := 57548,
+  stop := 1506,
+  both := 1004,
+  fstStart := some ([1, 2, 0, 1, 0, 3, 1, 2, 0, 1], 0, 5),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0, 1], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0, 1], 0, 5) }
+端点 9 5: { total := 16238, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=9] total=717342 (up=358671,dn=358671) rw=0 confViol=41032/110070(c:41032/107012,s:40822,e:630) openViol=506696/675258(s:358728,e:316808) D1=0/0 D2=960/960 D3=0/0/0
+长度 10 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点 10 0: { total := 595198,
+  bad := 250700,
+  start := 248462,
+  stop := 6788,
+  both := 4550,
+  fstStart := some ([1, 2, 0, 1, 0, 1, 0, 3, 1, 2, 0], 0, 7),
+  fstStop := some ([0, 1, 0, 5, 2, 3, 0, 4, 1, 2, 0], 0, 7),
+  fstBoth := some ([1, 4, 0, 2, 1, 2, 0, 3, 1, 2, 0], 0, 7) }
+端点 10 1: { total := 14402, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 10 2: { total := 686606,
+  bad := 308522,
+  start := 303356,
+  stop := 15516,
+  both := 10350,
+  fstStart := some ([1, 2, 0, 1, 0, 1, 0, 3, 1, 2, 0], 0, 7),
+  fstStop := some ([0, 1, 0, 5, 2, 3, 0, 4, 1, 2, 0], 0, 7),
+  fstBoth := some ([1, 2, 1, 3, 0, 1, 0, 2, 1, 2, 0], 0, 7) }
+端点 10 3: { total := 71690, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点 10 4: { total := 683738,
+  bad := 306894,
+  start := 301548,
+  stop := 15996,
+  both := 10650,
+  fstStart := some ([1, 2, 0, 1, 0, 1, 0, 3, 1, 2, 0], 0, 7),
+  fstStop := some ([0, 3, 1, 2, 0, 1, 0, 2, 1, 2, 0], 0, 7),
+  fstBoth := some ([1, 3, 1, 2, 0, 1, 0, 2, 1, 2, 0], 0, 7) }
+端点 10 5: { total := 71888, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+[n=10] total=2520286 (up=1260143,dn=1260143) rw=0 confViol=250700/609600(c:250700/595198,s:248462,e:6788) openViol=1664728/2379026(s:1157066,e:929850) D1=4352/4352 D2=11372/11372 D3=0/0/19544
+=== EXHAUSTIVE GRAND TOTAL (n=1..10, both dirs) total=3523034 rewrites=0 ===
+改写合计 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点合计 0: { total := 731612,
+  bad := 302750,
+  start := 300258,
+  stop := 7550,
+  both := 5058,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0], 0, 3),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5) }
+端点合计 1: { total := 17460, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点合计 2: { total := 873560,
+  bad := 383180,
+  start := 377402,
+  stop := 17352,
+  both := 11574,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0], 0, 3),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5) }
+端点合计 3: { total := 87888, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点合计 4: { total := 870742,
+  bad := 381560,
+  start := 375602,
+  stop := 17832,
+  both := 11874,
+  fstStart := some ([1, 2, 0, 3, 1, 2, 0], 0, 3),
+  fstStop := some ([0, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5),
+  fstBoth := some ([1, 4, 1, 2, 0, 3, 1, 2, 0], 0, 5) }
+端点合计 5: { total := 88126, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+  Confirmed: chainsWithSeg=731612 violChains=302750 totalSegs=749072 violSegs=302750 (start=300258, end=7550, both=5058)
+    firstViol (dir=up, n=6, startOk=false, endOk=true): [1, 2, 0, 3, 1, 2, 0] seg=[(0→3 N)]
+    firstStartViol (dir=up, n=6): [1, 2, 0, 3, 1, 2, 0] seg=[(0→3 N)]
+    firstEndViol (dir=up, n=8): [0, 4, 1, 2, 0, 3, 1, 2, 0] seg=[(0→5 N)]
+  OpenTail: chainsWithSeg=3320990 violChains=2359112 totalSegs=3320990 violSegs=2359112 (start=1652852, end=1347852, both=641592)
+    firstViol (dir=up, n=3, startOk=true, endOk=false): [0, 2, 0, 1] seg=[(0→3 O)]
+    firstStartViol (dir=up, n=3): [1, 2, 0, 2] seg=[(0→3 O)]
+    firstEndViol (dir=up, n=3): [0, 2, 0, 1] seg=[(0→3 O)]
+  D1 (kline before): diffSegFull=4352 diffSegConf=4352 diffRowFull=4352
+    shortestSegFull (dir=up, n=10): [0, 3, 1, 2, 0, 1, 0, 4, 2, 3, 0] Combo=[(0→7 N), (7→10 O)] Var=[(0→9 O)]
+    shortestSegConf (dir=up, n=10): [0, 3, 1, 2, 0, 1, 0, 4, 2, 3, 0] Combo=[(0→7 N), (7→10 O)] Var=[(0→9 O)]
+    shortestRowFull (dir=up, n=10): [0, 3, 1, 2, 0, 1, 0, 4, 2, 3, 0] Combo=[(0→7 N), (7→10 O)] Var=[(0→9 O)]
+  D2 (gap after merge): diffSegFull=12564 diffSegConf=12564 diffRowFull=12564
+    shortestSegFull (dir=up, n=8): [0, 1, 0, 4, 0, 3, 2, 3, 0] Combo=[(0→3 N), (3→8 O)] Var=[(0→7 O)]
+    shortestSegConf (dir=up, n=8): [0, 1, 0, 4, 0, 3, 2, 3, 0] Combo=[(0→3 N), (3→8 O)] Var=[(0→7 O)]
+    shortestRowFull (dir=up, n=8): [0, 1, 0, 4, 0, 3, 2, 3, 0] Combo=[(0→3 N), (3→8 O)] Var=[(0→7 O)]
+  D3 (sweep1): diffSegFull=0 diffSegConf=0 diffRowFull=19544
+    shortestRowFull (dir=up, n=10): [0, 1, 0, 3, 1, 2, 0, 1, 0, 1, 0] Combo=[(0→3 N), (3→10 O)] Var=[(0→3 N), (3→10 O)]
+=== RANDOM SAMPLES (n=11..18, prices 0..8, 2500 per len per dir) ===
+长样本 11 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+[RND n=11] total=5000 invalid=0 rewrites=0 confViol=632/1481(s:622,e:32) openViol=2972/4132 D1=19 D2=32 D3=6/48
+长样本 12 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+[RND n=12] total=5000 invalid=0 rewrites=0 confViol=1005/2051(s:979,e:76) openViol=2887/4178 D1=52 D2=82 D3=12/114
+长样本 13 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+[RND n=13] total=5000 invalid=0 rewrites=0 confViol=1053/2312(s:1016,e:106) openViol=2896/4200 D1=52 D2=83 D3=32/126
+长样本 14 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+[RND n=14] total=5000 invalid=0 rewrites=0 confViol=1341/2707(s:1304,e:119) openViol=2885/4211 D1=92 D2=125 D3=40/222
+长样本 15 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+[RND n=15] total=5000 invalid=0 rewrites=0 confViol=1393/3143(s:1327,e:160) openViol=2744/4204 D1=93 D2=140 D3=66/197
+长样本 16 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+[RND n=16] total=5000 invalid=0 rewrites=0 confViol=1749/3560(s:1674,e:211) openViol=2771/4195 D1=146 D2=154 D3=82/317
+长样本 17 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+[RND n=17] total=5000 invalid=0 rewrites=0 confViol=1740/3940(s:1641,e:230) openViol=2728/4214 D1=137 D2=189 D3=125/318
+长样本 18 改写 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+[RND n=18] total=5000 invalid=0 rewrites=0 confViol=2101/4513(s:1977,e:272) openViol=2692/4231 D1=177 D2=220 D3=144/419
+=== RANDOM GRAND TOTAL total=40000 invalid=0 rewrites=0 ===
+改写合计 #[0, 0, 0, 0] 见证 #[none, none, none, none]
+端点合计 0: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点合计 1: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点合计 2: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点合计 3: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点合计 4: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+端点合计 5: { total := 0, bad := 0, start := 0, stop := 0, both := 0, fstStart := none, fstStop := none, fstBoth := none }
+  Confirmed: chainsWithSeg=18707 violChains=10860 totalSegs=23707 violSegs=11014 (start=10540, end=1206, both=732)
+    firstViol (dir=up, n=11, startOk=false, endOk=true): [5, 7, 4, 7, 6, 8, 7, 8, 2, 6, 5, 8] seg=[(0→5 N)]
+    firstStartViol (dir=up, n=11): [5, 7, 4, 7, 6, 8, 7, 8, 2, 6, 5, 8] seg=[(0→5 N)]
+    firstEndViol (dir=up, n=11): [0, 7, 4, 5, 1, 5, 0, 6, 1, 3, 0, 6] seg=[(0→7 N)]
+  OpenTail: chainsWithSeg=33565 violChains=22575 totalSegs=33565 violSegs=22575 (start=13034, end=15844, both=6303)
+    firstViol (dir=up, n=11, startOk=true, endOk=false): [0, 8, 6, 7, 3, 4, 3, 6, 2, 6, 0, 5] seg=[(0→11 O)]
+    firstStartViol (dir=up, n=11): [3, 8, 6, 7, 2, 8, 3, 6, 5, 8, 7, 8] seg=[(0→11 O)]
+    firstEndViol (dir=up, n=11): [0, 8, 6, 7, 3, 4, 3, 6, 2, 6, 0, 5] seg=[(0→11 O)]
+  D1 (kline before): diffSegFull=768 diffSegConf=768 diffRowFull=768
+    shortestSegFull (dir=up, n=11): [6, 8, 2, 6, 1, 6, 4, 7, 1, 2, 0, 7] Combo=[(0→11 O)] Var=[(0→7 N), (7→10 O)]
+    shortestSegConf (dir=up, n=11): [6, 8, 2, 6, 1, 6, 4, 7, 1, 2, 0, 7] Combo=[(0→11 O)] Var=[(0→7 N), (7→10 O)]
+    shortestRowFull (dir=up, n=11): [6, 8, 2, 6, 1, 6, 4, 7, 1, 2, 0, 7] Combo=[(0→11 O)] Var=[(0→7 N), (7→10 O)]
+  D2 (gap after merge): diffSegFull=1025 diffSegConf=1025 diffRowFull=1025
+    shortestSegFull (dir=up, n=11): [1, 2, 0, 8, 0, 8, 0, 7, 4, 6, 2, 6] Combo=[(0→3 N), (3→10 O)] Var=[(0→11 O)]
+    shortestSegConf (dir=up, n=11): [1, 2, 0, 8, 0, 8, 0, 7, 4, 6, 2, 6] Combo=[(0→3 N), (3→10 O)] Var=[(0→11 O)]
+    shortestRowFull (dir=up, n=11): [1, 2, 0, 8, 0, 8, 0, 7, 4, 6, 2, 6] Combo=[(0→3 N), (3→10 O)] Var=[(0→11 O)]
+  D3 (sweep1): diffSegFull=507 diffSegConf=507 diffRowFull=1761
+    shortestSegFull (dir=up, n=11): [4, 6, 5, 8, 2, 6, 0, 3, 0, 2, 1, 6] Combo=[(0→3 N), (3→10 O)] Var=[(0→3 N), (3→8 N), (8→11 O)]
+    shortestSegConf (dir=up, n=11): [4, 6, 5, 8, 2, 6, 0, 3, 0, 2, 1, 6] Combo=[(0→3 N), (3→10 O)] Var=[(0→3 N), (3→8 N), (8→11 O)]
+    shortestRowFull (dir=up, n=11): [0, 6, 3, 8, 4, 7, 0, 2, 0, 7, 0, 6] Combo=[(0→3 N), (3→10 O)] Var=[(0→3 N), (3→10 O)]

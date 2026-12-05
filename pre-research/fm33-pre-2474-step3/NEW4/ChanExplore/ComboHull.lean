@@ -492,4 +492,389 @@ theorem traceHull_toSeg_extrema (pens : List (Pen P)) (start : Nat) :
       qs.foldl (fun sp q => sp.join q.source) p.source⟩, by simp [HullRow.toSeg?, hhull], ?_⟩
     exact hullOfPens_extrema hhull
 
+/-! ## 四、一般下界定理：至多 10 笔时已确认段的实际区间恒等于约化区间 -/
+
+private theorem segmentOfPens_endedBy {i : Nat} {r : Option SegTermKind} {xs : List (Pen P)}
+    {s : Segment P} (h : segmentOfPens i r xs = some s) : s.endedBy = r := by
+  cases xs with
+  | nil => simp [segmentOfPens] at h
+  | cons a xs =>
+    cases xs with
+    | nil => simp [segmentOfPens] at h
+    | cons b xs =>
+      cases xs with
+      | nil => simp [segmentOfPens] at h
+      | cons c xs =>
+        simp only [segmentOfPens] at h
+        split at h
+        · cases h; rfl
+        · simp at h
+
+private theorem segmentOfPens_hull_eq_toSeg {i : Nat} {r : Option SegTermKind} {xs : List (Pen P)}
+    {s : Segment P} (h : segmentOfPens i r xs = some s) :
+    (hullOfPens xs).map Prod.fst = some s.toSeg.range := by
+  cases xs with
+  | nil => simp [segmentOfPens] at h
+  | cons a xs =>
+    cases xs with
+    | nil => simp [segmentOfPens] at h
+    | cons b xs =>
+      cases xs with
+      | nil => simp [segmentOfPens] at h
+      | cons c xs =>
+        simp only [segmentOfPens] at h
+        split at h
+        · cases h; rfl
+        · simp at h
+
+private theorem openRow_endedBy_none {ps : List (Pen P)} {r : Row P}
+    (h : openRow 0 0 ps = some r) : r.seg.endedBy = none := by
+  unfold openRow at h
+  obtain ⟨n, _, hn_eq⟩ := List.exists_of_findSome?_eq_some h
+  obtain ⟨s, hs, hr⟩ := Option.map_eq_some_iff.mp hn_eq
+  subst r
+  exact segmentOfPens_endedBy hs
+
+private theorem mark_zero_or_ge_two {d : Dir} {tip L : P} {i last : Nat} {xs : List (Pen P)}
+    (hi : 2 ≤ i) (hlast : last = 0 ∨ 2 ≤ last) :
+    FM33.Absorb.mark d tip L i last xs = 0 ∨ 2 ≤ FM33.Absorb.mark d tip L i last xs := by
+  induction xs generalizing L i last with
+  | nil => exact hlast
+  | cons p ps ih =>
+    unfold FM33.Absorb.mark
+    split
+    · split
+      · exact hlast
+      · split
+        · exact ih (by omega) (Or.inr hi)
+        · exact ih (by omega) hlast
+    · exact ih (by omega) hlast
+
+private theorem breakPure81_after_head_s {d : Dir} {before after : List (Pen P)} {r : SegTermKind}
+    (h : FM33.Combo.breakPure81 d before after = some r) :
+    ∃ f s t rest, after = f :: s :: t :: rest ∧ s.dir = d := by
+  unfold FM33.Combo.breakPure81 at h
+  cases hlast : (stdFeatureSeq d (featureSeq d before)).getLast? with
+  | none => rw [hlast] at h; simp at h
+  | some l =>
+    rw [hlast] at h
+    cases after with
+    | nil => simp at h
+    | cons f rest1 =>
+      cases rest1 with
+      | nil => simp at h
+      | cons s rest2 =>
+        cases rest2 with
+        | nil => simp at h
+        | cons t rest3 =>
+          dsimp only at h
+          split at h
+          · simp at h
+          · rename_i hcond
+            refine ⟨f, s, t, rest3, rfl, ?_⟩
+            by_contra hsd
+            apply hcond
+            simp [hsd]
+
+private theorem sweep_extra_cases (a : Pen P) (xs : List (Pen P)) :
+    ((sweep a xs).extra = 0 ∧ (sweep a xs).apply xs = a :: xs) ∨ 2 ≤ (sweep a xs).extra := by
+  cases xs with
+  | nil => left; simp [sweep, Cut.apply]
+  | cons x rest =>
+    cases rest with
+    | nil => left; simp [sweep, Cut.apply]
+    | cons b bs =>
+      unfold sweep
+      split
+      · split
+        · right; dsimp only; omega
+        · left; simp [Cut.apply]
+      · left; simp [Cut.apply]
+
+private theorem edit_extra_cases (j : Nat) (as : List (Pen P)) :
+    ((edit j as).2 = 0 ∧ (edit j as).1 = as) ∨ 2 ≤ (edit j as).2 := by
+  induction j generalizing as with
+  | zero =>
+    cases as with
+    | nil => left; simp [edit]
+    | cons a xs =>
+      simp only [edit]
+      exact sweep_extra_cases a xs
+  | succ j ih =>
+    cases as with
+    | nil => left; simp [edit]
+    | cons a xs =>
+      simp only [edit]
+      rcases ih xs with ⟨h0, heq⟩ | h2
+      · left; exact ⟨h0, by rw [heq]⟩
+      · right; exact h2
+
+private theorem atTime81_exact {ps : List (Pen P)} {w : Win P}
+    (h : atTime81 0 0 ps = some w) :
+    segmentOfPens 0 w.row.seg.endedBy (ps.take w.size) = some w.row.seg ∧
+    ((w.cut.extra = 0 ∧ (ps.drop w.size).head? = some w.cut.head) ∨ 2 ≤ w.cut.extra) := by
+  unfold atTime81 at h
+  cases hhead : ps.head? with
+  | none => simp [hhead] at h
+  | some a =>
+    rw [hhead] at h
+    dsimp only [bind, Option.bind] at h
+    obtain ⟨n, hn_mem, hn_eq⟩ := List.exists_of_findSome?_eq_some h
+    cases hbr : FM33.Combo.breakPure81 a.dir (ps.take n) (ps.drop n) with
+    | none => simp [hbr] at hn_eq
+    | some r =>
+      rw [hbr] at hn_eq; dsimp only at hn_eq
+      obtain ⟨f0, s0, t0, rest0, hafter_eq, hs0_dir⟩ := breakPure81_after_head_s hbr
+      cases hseg : segmentOfPens 0 (some r) (ps.take n) with
+      | none => simp [hseg] at hn_eq
+      | some s =>
+        rw [hseg] at hn_eq; dsimp only at hn_eq
+        have hend : s.endedBy = some r := segmentOfPens_endedBy hseg
+        have haf : (ps.drop n).head? = some f0 := by rw [hafter_eq]; rfl
+        rw [haf] at hn_eq; dsimp only at hn_eq
+        by_cases hr : r = .noGap
+        · rw [ite_eq_left hr] at hn_eq
+          cases hcut : cutAt a.dir f0 (ps.drop n).tail ((ps.drop n).length - 1) with
+          | none => rw [hcut] at hn_eq; simp at hn_eq
+          | some c =>
+            rw [hcut] at hn_eq
+            simp only [Option.some.injEq, pure] at hn_eq
+            subst w
+            refine ⟨by rw [hend]; exact hseg, ?_⟩
+            unfold cutAt at hcut
+            dsimp only at hcut
+            have htk : ((ps.drop n).tail).take ((ps.drop n).length - 1) =
+                s0 :: (t0 :: rest0).take (rest0.length + 1) := by
+              rw [hafter_eq]; simp
+            have hm : FM33.Absorb.mark a.dir f0.start.pivot.extreme f0.stop.pivot.extreme 1 0
+                (((ps.drop n).tail).take ((ps.drop n).length - 1)) = 0 ∨
+                2 ≤ FM33.Absorb.mark a.dir f0.start.pivot.extreme f0.stop.pivot.extreme 1 0
+                (((ps.drop n).tail).take ((ps.drop n).length - 1)) := by
+              rw [htk]
+              unfold FM33.Absorb.mark
+              rw [ite_eq_right (not_not.mpr hs0_dir)]
+              exact mark_zero_or_ge_two (by omega) (Or.inl rfl)
+            split at hcut
+            · simp at hcut; subst c; left; exact ⟨rfl, haf⟩
+            · rename_i hne0
+              have hj2 : 2 ≤ FM33.Absorb.mark a.dir f0.start.pivot.extreme f0.stop.pivot.extreme 1 0
+                  ((ps.drop (n + 1)).take (ps.length - n - 1)) := by
+                have h2' : 2 ≤ FM33.Absorb.mark a.dir f0.start.pivot.extreme f0.stop.pivot.extreme 1 0
+                    (((ps.drop n).tail).take ((ps.drop n).length - 1)) :=
+                  hm.resolve_left hne0
+                simpa [List.tail_drop, List.length_drop] using h2'
+              simp only [List.tail_drop, List.length_drop] at hcut
+              cases hget : (f0 :: ps.drop (n + 1))[FM33.Absorb.mark a.dir f0.start.pivot.extreme f0.stop.pivot.extreme 1 0
+                  ((ps.drop (n + 1)).take (ps.length - n - 1))]? with
+              | none => rw [hget] at hcut; simp at hcut
+              | some p =>
+                rw [hget] at hcut
+                dsimp only [bind, Option.bind] at hcut
+                cases hsp : FM33.Absorb.splice? f0 p with
+                | none => rw [hsp] at hcut; simp at hcut
+                | some g =>
+                  rw [hsp] at hcut
+                  simp at hcut
+                  subst c
+                  right; exact hj2
+        · rw [ite_eq_right hr] at hn_eq
+          simp only [Option.some.injEq, pure] at hn_eq
+          subst w
+          exact ⟨by rw [hend]; exact hseg, Or.inl ⟨rfl, haf⟩⟩
+
+private theorem prefix_take_eq {α : Type _} {pref ps : List α} {n : Nat}
+    (hp : pref <+: ps) (hle : n ≤ pref.length) : pref.take n = ps.take n := by
+  obtain ⟨suf, rfl⟩ := hp
+  rw [List.take_append_of_le_length hle]
+
+private theorem prefix_drop_head_eq {α : Type _} {pref ps : List α} {n : Nat}
+    (hp : pref <+: ps) (hlt : n < pref.length) : (pref.drop n).head? = (ps.drop n).head? := by
+  obtain ⟨suf, rfl⟩ := hp
+  rw [List.drop_append_of_le_length (Nat.le_of_lt hlt)]
+  cases h : pref.drop n with
+  | nil =>
+    have : (pref.drop n).length = 0 := by rw [h]; rfl
+    simp at this
+    omega
+  | cons x xs => simp
+
+private theorem winner81_exact {ps : List (Pen P)} {w : Win P}
+    (h : winner81 0 0 ps = some w) :
+    segmentOfPens 0 w.row.seg.endedBy (ps.take w.size) = some w.row.seg ∧
+    ((w.cut.extra = 0 ∧ w.cut.apply (ps.drop (w.size + 1)) = ps.drop w.size) ∨ 2 ≤ w.cut.extra) := by
+  unfold winner81 at h
+  obtain ⟨pref, hpref_mem, hpref_eq⟩ := List.exists_of_findSome?_eq_some h
+  have hp : pref <+: ps := (List.mem_inits _ _).mp hpref_mem
+  obtain ⟨_, _, _, h3le, _, _⟩ := atTime81_bounds hpref_eq
+  obtain ⟨hseg, hcut⟩ := atTime81_exact hpref_eq
+  rw [prefix_take_eq hp (by omega)] at hseg
+  refine ⟨hseg, ?_⟩
+  rcases hcut with ⟨h0, hhd⟩ | h2
+  · left
+    refine ⟨h0, ?_⟩
+    rw [prefix_drop_head_eq hp (by omega)] at hhd
+    cases hd : ps.drop w.size with
+    | nil => rw [hd] at hhd; simp at hhd
+    | cons x xs =>
+      rw [hd] at hhd
+      simp only [List.head?_cons, Option.some.injEq] at hhd
+      subst x
+      have htail : ps.drop (w.size + 1) = xs := by
+        have := congrArg List.tail hd
+        simpa [List.tail_drop] using this
+      rw [htail]
+      simp [Cut.apply, h0]
+  · right; exact h2
+
+private theorem walkB81_no_confirmed_of_lt_six {pos : Nat → Nat} {ps : List (Pen P)} {fuel : Nat}
+    (hlen : ps.length < 6) :
+    ∀ r ∈ walkB81 pos ps fuel, r.seg.endedBy = none := by
+  cases fuel with
+  | zero => intro r hr; simp [walkB81] at hr
+  | succ fuel =>
+    intro r hr
+    unfold walkB81 at hr
+    cases hw : winner81 0 0 ps with
+    | some w =>
+      obtain ⟨_, _, h3, h3le, _, _⟩ := winner81_bounds hw
+      omega
+    | none =>
+      rw [hw] at hr
+      simp only [Option.toList, List.mem_map] at hr
+      cases ho : openRow 0 0 ps with
+      | none => rw [ho] at hr; simp at hr
+      | some o =>
+        rw [ho] at hr
+        simp only [List.mem_singleton] at hr
+        obtain ⟨x, rfl, rfl⟩ := hr
+        change x.seg.endedBy = none
+        exact openRow_endedBy_none ho
+
+private theorem walkB81_confirmed_eq_orig_of_le_seven {origPens : List (Pen P)} {off fuel : Nat}
+    (hlen : (origPens.drop off).length ≤ 7) :
+    ∀ r ∈ walkB81 (off + ·) (origPens.drop off) fuel,
+      r.seg.endedBy.isSome = true →
+      (hullOfPens ((origPens.drop r.seg.firstPen).take (r.endVertex - r.seg.firstPen))).map Prod.fst =
+        some r.seg.toSeg.range := by
+  cases fuel with
+  | zero => intro r hr; simp [walkB81] at hr
+  | succ fuel =>
+    intro r hr hconf
+    unfold walkB81 at hr
+    cases hw : winner81 0 0 (origPens.drop off) with
+    | none =>
+      rw [hw] at hr
+      cases ho : openRow 0 0 (origPens.drop off) with
+      | none => rw [ho] at hr; simp at hr
+      | some o =>
+        rw [ho] at hr
+        simp only [Option.toList, List.map_cons, List.map_nil, List.mem_singleton] at hr
+        subst r
+        have hnone := openRow_endedBy_none ho
+        simp [rowAt, hnone] at hconf
+    | some w =>
+      rw [hw] at hr
+      obtain ⟨_, hev, h3, h3le, hex, hci_le⟩ := winner81_bounds hw
+      obtain ⟨hseg, _⟩ := winner81_exact hw
+      simp only [List.mem_cons] at hr
+      rcases hr with rfl | htail
+      · have hrange : (rowAt (off + ·) w.row).seg.toSeg.range = w.row.seg.toSeg.range := rfl
+        rw [hrange]
+        simp only [rowAt, hev, Nat.add_zero, Nat.add_sub_cancel_left]
+        exact segmentOfPens_hull_eq_toSeg hseg
+      · have hex_le : w.cut.extra ≤ ((origPens.drop off).drop (w.size + 1)).length := by
+          simp only [List.length_drop] at hci_le ⊢; omega
+        have hrb := reduceB_len w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+            ((origPens.drop off).drop (w.size + 1)) hex_le
+        simp only [List.length_drop] at hrb h3le hlen
+        have hqlen : (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+            ((origPens.drop off).drop (w.size + 1))).1.length < 6 := by omega
+        have hnone := walkB81_no_confirmed_of_lt_six hqlen r htail
+        simp [hnone] at hconf
+
+private theorem walkB81_confirmed_eq_orig_of_le_ten {origPens : List (Pen P)} {off fuel : Nat}
+    (hlen : (origPens.drop off).length ≤ 10) :
+    ∀ r ∈ walkB81 (off + ·) (origPens.drop off) fuel,
+      r.seg.endedBy.isSome = true →
+      (hullOfPens ((origPens.drop r.seg.firstPen).take (r.endVertex - r.seg.firstPen))).map Prod.fst =
+        some r.seg.toSeg.range := by
+  cases fuel with
+  | zero => intro r hr; simp [walkB81] at hr
+  | succ fuel =>
+    intro r hr hconf
+    unfold walkB81 at hr
+    cases hw : winner81 0 0 (origPens.drop off) with
+    | none =>
+      rw [hw] at hr
+      cases ho : openRow 0 0 (origPens.drop off) with
+      | none => rw [ho] at hr; simp at hr
+      | some o =>
+        rw [ho] at hr
+        simp only [Option.toList, List.map_cons, List.map_nil, List.mem_singleton] at hr
+        subst r
+        have hnone := openRow_endedBy_none ho
+        simp [rowAt, hnone] at hconf
+    | some w =>
+      rw [hw] at hr
+      obtain ⟨_, hev, h3, h3le, hex, hci_le⟩ := winner81_bounds hw
+      obtain ⟨hseg, hcut⟩ := winner81_exact hw
+      simp only [List.mem_cons] at hr
+      rcases hr with rfl | htail
+      · have hrange : (rowAt (off + ·) w.row).seg.toSeg.range = w.row.seg.toSeg.range := rfl
+        rw [hrange]
+        simp only [rowAt, hev, Nat.add_zero, Nat.add_sub_cancel_left]
+        exact segmentOfPens_hull_eq_toSeg hseg
+      · have hex_le : w.cut.extra ≤ ((origPens.drop off).drop (w.size + 1)).length := by
+          simp only [List.length_drop] at hci_le ⊢; omega
+        have hrb := reduceB_len w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+            ((origPens.drop off).drop (w.size + 1)) hex_le
+        simp only [List.length_drop] at hrb h3le hlen
+        rcases hcut with ⟨he0, happ⟩ | he2
+        · have hsw : ((reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+              ((origPens.drop off).drop (w.size + 1))).2 = 0 ∧
+              (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+              ((origPens.drop off).drop (w.size + 1))).1 = (origPens.drop off).drop w.size) ∨
+              2 ≤ (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+              ((origPens.drop off).drop (w.size + 1))).2 := by
+            unfold reduceB
+            split
+            · rw [happ]
+              exact edit_extra_cases (w.row.confirmIdx.getD 0 - w.cut.extra) ((origPens.drop off).drop w.size)
+            · left; exact ⟨rfl, happ⟩
+          rcases hsw with ⟨hh0, hqeq⟩ | hh2
+          · have hshift : shift (off + ·) w.size w.cut.extra (w.row.confirmIdx.getD 0 - w.cut.extra)
+                (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+                ((origPens.drop off).drop (w.size + 1))).2 = ((off + w.size) + ·) := by
+              funext v
+              rw [hh0]
+              simp [shift, he0, Nat.add_assoc]
+            have hdrop : (origPens.drop off).drop w.size = origPens.drop (off + w.size) := by
+              rw [List.drop_drop]
+            rw [hshift, hqeq, hdrop] at htail
+            have hlen7 : (origPens.drop (off + w.size)).length ≤ 7 := by
+              simp only [List.length_drop]; omega
+            exact walkB81_confirmed_eq_orig_of_le_seven hlen7 r htail hconf
+          · have hqlen : (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+                ((origPens.drop off).drop (w.size + 1))).1.length < 6 := by omega
+            have hnone := walkB81_no_confirmed_of_lt_six hqlen r htail
+            simp [hnone] at hconf
+        · have hqlen : (reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0)
+              ((origPens.drop off).drop (w.size + 1))).1.length < 6 := by omega
+          have hnone := walkB81_no_confirmed_of_lt_six hqlen r htail
+          simp [hnone] at hconf
+
+/-- C.4 一般下界定理：对任意线性序价位 `P` 与任意满足 `(pens.drop start).length ≤ 10` 的笔列
+（无需价格范围限制，也无需交替假设），`ComboHull.traceHull pens start` 产出的每一条已确认段
+（`h.row.seg.endedBy.isSome = true`）都有 `h.actualRange = some h.row.seg.toSeg.range`。
+因此已确认段出现「约化区间 ≠ 实际区间」的理论绝对最短笔数为 11 笔（3 笔前段 + 含并入的 5 笔中段 + 3 笔确认尾）。 -/
+theorem traceHull_confirmed_eq_reduced_of_le_ten (pens : List (Pen P)) (start : Nat)
+    (hlen : (pens.drop start).length ≤ 10) :
+    ∀ h ∈ traceHull pens start,
+      h.row.seg.endedBy.isSome = true →
+      h.actualRange = some h.row.seg.toSeg.range := by
+  intro h hh hconf
+  unfold traceHull traceB81 at hh
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hh
+  exact walkB81_confirmed_eq_orig_of_le_ten hlen r hr hconf
+
 end FM33.ComboHull

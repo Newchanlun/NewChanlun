@@ -1,0 +1,27 @@
+[UP] n=1 chains=15 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=0 mismatchOpen=0
+[DN] n=1 chains=15 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=0 mismatchOpen=0
+[UP] n=2 chains=55 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=0 mismatchOpen=0
+[DN] n=2 chains=55 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=0 mismatchOpen=0
+[UP] n=3 chains=190 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=155 mismatchOpen=0
+[DN] n=3 chains=190 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=155 mismatchOpen=0
+[UP] n=4 chains=671 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=594 mismatchOpen=0
+[DN] n=4 chains=671 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=594 mismatchOpen=0
+[UP] n=5 chains=2353 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=2135 mismatchOpen=0
+[DN] n=5 chains=2353 confSegs=0 mismatchConf=0 chainsWithMisConf=0 openSegs=2135 mismatchOpen=0
+[UP] n=6 chains=8272 confSegs=340 mismatchConf=0 chainsWithMisConf=0 openSegs=7647 mismatchOpen=0
+[DN] n=6 chains=8272 confSegs=340 mismatchConf=0 chainsWithMisConf=0 openSegs=7647 mismatchOpen=0
+[UP] n=7 chains=29056 confSegs=1554 mismatchConf=0 chainsWithMisConf=0 openSegs=27080 mismatchOpen=0
+[DN] n=7 chains=29056 confSegs=1554 mismatchConf=0 chainsWithMisConf=0 openSegs=27080 mismatchOpen=0
+[UP] n=8 chains=102091 confSegs=12807 mismatchConf=0 chainsWithMisConf=0 openSegs=95742 mismatchOpen=1428
+[DN] n=8 chains=102091 confSegs=12807 mismatchConf=0 chainsWithMisConf=0 openSegs=95742 mismatchOpen=1428
+[UP] n=9 chains=358671 confSegs=55035 mismatchConf=0 chainsWithMisConf=0 openSegs=337629 mismatchOpen=4862
+[DN] n=9 chains=358671 confSegs=55035 mismatchConf=0 chainsWithMisConf=0 openSegs=337629 mismatchOpen=4862
+[UP] n=10 chains=1260143 confSegs=304800 mismatchConf=0 chainsWithMisConf=0 openSegs=1189513 mismatchOpen=46318
+[DN] n=10 chains=1260143 confSegs=304800 mismatchConf=0 chainsWithMisConf=0 openSegs=1189513 mismatchOpen=46318
+=== UP TOTAL (n=1..10) ===: chains=1761517 chainsWithConf=365806 confSegs=374536 mismatchConf=0 (noGap=0, secFrac=0) chainsWithMisConf=0 openSegs=1660495 mismatchOpen=52608
+  shortestOpen: dir=UP n=8 v=[0, 1, 0, 3, 1, 2, 0, 2, 1] seg=(3→8 down O) red=[1,3] act=[0,3] trace=[(0→3 N), (3→8 O)]
+=== DN TOTAL (n=1..10) ===: chains=1761517 chainsWithConf=365806 confSegs=374536 mismatchConf=0 (noGap=0, secFrac=0) chainsWithMisConf=0 openSegs=1660495 mismatchOpen=52608
+  shortestOpen: dir=DN n=8 v=[2, 1, 2, 0, 2, 1, 3, 1, 2] seg=(3→8 up O) red=[0,2] act=[0,3] trace=[(0→3 N), (3→8 O)]
+=== BOTH DIRS TOTAL (n=1..10) ===: chains=3523034 chainsWithConf=731612 confSegs=749072 mismatchConf=0 (noGap=0, secFrac=0) chainsWithMisConf=0 openSegs=3320990 mismatchOpen=105216
+  shortestOpen: dir=UP n=8 v=[0, 1, 0, 3, 1, 2, 0, 2, 1] seg=(3→8 down O) red=[1,3] act=[0,3] trace=[(0→3 N), (3→8 O)]
+/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/run.sh lake env lean --run    953.75s user 2.47s system 1217% cpu 1:18.54 total

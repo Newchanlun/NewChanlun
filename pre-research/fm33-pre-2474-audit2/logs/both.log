@@ -1,0 +1,2 @@
+'Audit.Both.bothDirect' depends on axioms: [propext, Quot.sound]
+'Audit.Both.bothParsed' depends on axioms: [propext, Quot.sound]

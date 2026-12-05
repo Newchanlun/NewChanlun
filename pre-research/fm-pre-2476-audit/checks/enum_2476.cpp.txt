@@ -1,0 +1,842 @@
+// c++17. Comprehensive enumerator for #2476:
+// - Compares 4 candidates: carryNineRule default, splitNineRule, regroupRule, dropRule
+// - Expanded domains: 0..4 len 9..14, 0..5 len 9..13, 0..6 len 9..11 (+ 0..5 len 6..8 for D shortest witness)
+// - Tracks all 6 pairwise L0 / L1-cut / full-tower divergences and shortest witnesses
+// - Tracks Part D (ConstructiveUpgrade vs Expansion/Path2) bidirectional disagreement counts & witnesses
+// - Dedicated directed search (len 12..17) for shortest L1-cut divergences among split / regroup / drop
+// - Exports samples_2476.txt for exact Lean oracle cross-check
+// Uses at most 2 threads to stay polite on shared machine.
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <fstream>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+using namespace std;
+
+constexpr int N = 24;
+struct S { int u, l, h; };
+struct Z { int l, h, L, H; };
+
+struct Data {
+  int n = 0;
+  S x[N];
+  int raw[N + 1], ext[N], fst[N + 1];
+  Z z[N][N + 1];
+
+  void init() {
+    fill(ext, ext + n, 0);
+    fst[n] = n;
+    for (int i = n - 1; i >= 0; --i) {
+      int l = x[i].l, h = x[i].h, L = l, H = h;
+      for (int j = i; j < n; j++) {
+        S s = x[j];
+        if (j < i + 3) { l = max(l, s.l); h = min(h, s.h); }
+        if (l > h || s.l > h || l > s.h) break;
+        if (s.u == x[i].u) { L = min(L, s.l); H = max(H, s.h); }
+        if (j >= i + 2) { z[i][j + 1] = {l, h, L, H}; ext[i] = j + 1; }
+      }
+      fst[i] = ext[i] ? i : fst[i + 1];
+    }
+  }
+
+  inline bool canSeed(int k) const { return k >= 0 && k + 3 <= n && ext[k] >= k + 3; }
+
+  inline bool hasSeedIn(int l, int r) const {
+    if (l + 3 > r) return false;
+    return fst[l] + 3 <= r;
+  }
+
+  inline bool triHullsOverlap(int i, int a, int b, int c) const {
+    if (i < 0 || a < 1 || b < 1 || c < 1 || i + a + b + c > n) return false;
+    int lo0 = x[i].l, hi0 = x[i].h;
+    for (int k = i + 1; k < i + a; k++) { lo0 = min(lo0, x[k].l); hi0 = max(hi0, x[k].h); }
+    int lo1 = x[i + a].l, hi1 = x[i + a].h;
+    for (int k = i + a + 1; k < i + a + b; k++) { lo1 = min(lo1, x[k].l); hi1 = max(hi1, x[k].h); }
+    int lo2 = x[i + a + b].l, hi2 = x[i + a + b].h;
+    for (int k = i + a + b + 1; k < i + a + b + c; k++) { lo2 = min(lo2, x[k].l); hi2 = max(hi2, x[k].h); }
+    return max({lo0, lo1, lo2}) <= min({hi0, hi1, hi2});
+  }
+
+  inline int rel(Z a, Z b) const {
+    return a.H < b.L || b.H < a.L ? 0 : (a.h < b.l ? 1 : (b.h < a.l ? -1 : 0));
+  }
+
+  inline bool shape(Z a, int e, int k, int d, int t) const {
+    if (k < 0 || k + 1 >= t) return false;
+    S v = x[k], b = x[k + 1];
+    bool gap = d == 1 ? v.l > a.h : v.h < a.l;
+    bool cross = d == 1 ? v.h > a.h : v.l < a.l;
+    return (k + 1 == e || (k == e && gap)) && cross && b.u == -d &&
+           (d == 1 ? b.l > a.h : b.h < a.l);
+  }
+
+  inline int dep(int seed, int e, int d, int t) const {
+    Z a = z[seed][e];
+    for (int k = e - 1; k <= e; k++)
+      if (shape(a, e, k, d, t)) return k >= seed + 3 ? k : -1;
+    return -1;
+  }
+
+  inline bool bound9(int i, int j) const {
+    for (int s = i; s < j; s++)
+      if (ext[s] && min(ext[s], j) - s > 9) return false;
+    return true;
+  }
+
+  bool earlyPullback(int s, int j) const {
+    int cap = s + 9;
+    int lim = min({j, cap, ext[s]});
+    for (int e = s + 3; e <= lim; e++) {
+      int k = dep(s, e, 1, j);
+      if (k < 0) k = dep(s, e, -1, j);
+      if (k >= 0) {
+        int m = fst[k + 1];
+        if (m + 3 <= j && j <= ext[m] && j - m <= 9 && rel(z[s][e], z[m][j]))
+          return true;
+      }
+    }
+    return false;
+  }
+
+  // Pure geometric expansion pair in [l, r): exists z1=[s,e] (s>=l) with departure k and next z2=[m,r] expanding z1 (no 9-cap).
+  bool hasExpansionPairInWindow(int l, int r) const {
+    int s = fst[l];
+    if (s == n || s + 3 > r) return false;
+    int lim = min(r, ext[s]);
+    for (int e = s + 3; e <= lim; e++) {
+      int k = dep(s, e, 1, r);
+      if (k < 0) k = dep(s, e, -1, r);
+      if (k >= 0) {
+        int m = fst[k + 1];
+        if (m + 3 <= r && r <= ext[m] && rel(z[s][e], z[m][r]))
+          return true;
+      }
+    }
+    return false;
+  }
+
+  bool hasAnyExpansionPair() const {
+    for (int s = 0; s + 6 <= n; s++) {
+      if (!canSeed(s)) continue;
+      for (int e = s + 3; e <= ext[s]; e++) {
+        int k = dep(s, e, 1, n);
+        if (k < 0) k = dep(s, e, -1, n);
+        if (k >= 0) {
+          int m = fst[k + 1];
+          if (m + 3 <= n) {
+            for (int r = m + 3; r <= ext[m]; r++) {
+              if (rel(z[s][e], z[m][r])) return true;
+            }
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  bool constructiveExact(int l, int r) const {
+    int len = r - l;
+    if (len < 9 || (len % 2) == 0) return false;
+    for (int a = 3; a + 6 <= len; a += 2) {
+      if (!hasSeedIn(l, l + a)) continue;
+      for (int b = 3; a + b + 3 <= len; b += 2) {
+        int c = len - a - b;
+        if (hasSeedIn(l + a, l + a + b) &&
+            hasSeedIn(l + a + b, r) &&
+            triHullsOverlap(l, a, b, c))
+          return true;
+      }
+    }
+    return false;
+  }
+
+  bool hasConstructiveSubwindow(int L, int R) const {
+    for (int l = L; l + 9 <= R; l++) {
+      for (int r = l + 9; r <= R; r += 2) {
+        if (constructiveExact(l, r)) return true;
+      }
+    }
+    return false;
+  }
+
+  int carryWinner(int i, int &outKind, int &outSeed) const {
+    outKind = -1; outSeed = -1;
+    int s = fst[i];
+    if (s == n) return -1;
+    outSeed = s;
+    int cap = s + 9;
+    int ordEnd = -1, ordKind = -1;
+    for (int j = s + 3; j <= n; j++) {
+      if (cap <= j && ext[s] >= cap) {
+        if (j == cap) {
+          if (triHullsOverlap(s, 3, 3, 3)) { outKind = 1; return j; }
+          else { ordEnd = j; ordKind = 3; }
+        }
+      } else {
+        if (earlyPullback(s, j) && bound9(i, j)) { outKind = 2; return j; }
+        if (j < cap && j == ext[s] && j < n) { ordEnd = j; ordKind = 0; }
+      }
+    }
+    if (ordEnd >= 0) { outKind = ordKind; return ordEnd; }
+    return -1;
+  }
+
+  bool findFirstRegroupSplit(int s, int &outA, int &outB, int &outC) const {
+    if (ext[s] < s + 9) return false;
+    int maxM = ext[s] - s;
+    for (int m = 9; m <= maxM; m += 2) {
+      for (int a1 = 3; a1 + 6 <= m; a1 += 2) {
+        if (!hasSeedIn(s, s + a1)) continue;
+        for (int b1 = 3; a1 + b1 + 3 <= m; b1 += 2) {
+          int c1 = m - a1 - b1;
+          if (hasSeedIn(s + a1, s + a1 + b1) &&
+              hasSeedIn(s + a1 + b1, s + m) &&
+              triHullsOverlap(s, a1, b1, c1)) {
+            outA = a1; outB = b1; outC = c1;
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+};
+
+struct TowerOut {
+  int depth = 0;
+  int rows_len[5] = {0, 0, 0, 0, 0};
+  int rows[5][N + 1];
+  bool l1HasSeed = false;
+  // For D path2 stats on L0 carry:
+  bool hasPath2 = false;
+  int p2L = -1, p2R = -1;
+  bool hasNineUpg = false;
+
+  bool rowEq(int lv, const TowerOut &o) const {
+    bool a = lv < depth, b = lv < o.depth;
+    if (a != b) return false;
+    if (!a) return true;
+    if (rows_len[lv] != o.rows_len[lv]) return false;
+    for (int i = 0; i < rows_len[lv]; i++)
+      if (rows[lv][i] != o.rows[lv][i]) return false;
+    return true;
+  }
+
+  bool fullEq(const TowerOut &o) const {
+    if (depth != o.depth) return false;
+    for (int lv = 0; lv < depth; lv++)
+      if (!rowEq(lv, o)) return false;
+    return true;
+  }
+};
+
+static inline void ascendStage(const Data &a, const int *idx, int m, Data &b, int *outRow) {
+  b.n = m - 1;
+  for (int p = 0; p < m; p++) {
+    outRow[p] = a.raw[idx[p]];
+    b.raw[p] = outRow[p];
+    if (p + 1 < m) {
+      S v = a.x[idx[p]];
+      for (int j = idx[p] + 1; j < idx[p + 1]; j++) {
+        v.l = min(v.l, a.x[j].l);
+        v.h = max(v.h, a.x[j].h);
+      }
+      b.x[p] = v;
+    }
+  }
+  b.init();
+}
+
+void runCarryTower(const Data &a, TowerOut &out, int k = 0) {
+  int idx[N + 1];
+  idx[0] = 0;
+  int m = 1;
+  for (;;) {
+    int i = idx[m - 1];
+    int kind, seed;
+    int j = a.carryWinner(i, kind, seed);
+    if (j < 0) break;
+    if (k == 0) {
+      if (kind == 1) out.hasNineUpg = true;
+      if (kind == 2 && !out.hasPath2) { out.hasPath2 = true; out.p2L = i; out.p2R = j; }
+    }
+    idx[m++] = j;
+  }
+  if (m == 1) return;
+  Data b;
+  out.rows_len[k] = m;
+  ascendStage(a, idx, m, b, out.rows[k]);
+  out.depth = k + 1;
+  if (k == 0) out.l1HasSeed = (b.fst[0] < b.n);
+  runCarryTower(b, out, k + 1);
+}
+
+void runSplitNineTower(const Data &a, TowerOut &out, int k = 0) {
+  int idx[N + 1];
+  idx[0] = 0;
+  int m = 1;
+  int st = 0; // 0=fresh, 1=mid, 2=last
+  int e2 = -1, e3 = -1;
+  for (;;) {
+    int i = idx[m - 1];
+    if (st == 1) { idx[m++] = e2; st = 2; continue; }
+    if (st == 2) { idx[m++] = e3; st = 0; continue; }
+    int s = a.fst[i];
+    if (s == a.n) break;
+    int cap = s + 9;
+    if (a.ext[s] >= cap) {
+      if (a.triHullsOverlap(s, 3, 3, 3)) {
+        idx[m++] = s + 3; e2 = s + 6; e3 = s + 9; st = 1;
+        continue;
+      } else {
+        idx[m++] = cap;
+        continue;
+      }
+    }
+    int p2 = -1;
+    for (int j = s + 3; j <= a.n; j++) {
+      if (a.earlyPullback(s, j) && a.bound9(i, j)) { p2 = j; break; }
+    }
+    if (p2 >= 0) { idx[m++] = p2; continue; }
+    if (a.ext[s] < a.n && a.ext[s] < cap) { idx[m++] = a.ext[s]; continue; }
+    break;
+  }
+  if (m == 1) return;
+  Data b;
+  out.rows_len[k] = m;
+  ascendStage(a, idx, m, b, out.rows[k]);
+  out.depth = k + 1;
+  if (k == 0) out.l1HasSeed = (b.fst[0] < b.n);
+  runSplitNineTower(b, out, k + 1);
+}
+
+void runRegroupTower(const Data &a, TowerOut &out, int k = 0) {
+  int idx[N + 1];
+  idx[0] = 0;
+  int m = 1;
+  int st = 0;
+  int e2 = -1, e3 = -1;
+  for (;;) {
+    int i = idx[m - 1];
+    if (st == 1) { idx[m++] = e2; st = 2; continue; }
+    if (st == 2) { idx[m++] = e3; st = 0; continue; }
+    int s = a.fst[i];
+    if (s == a.n) break;
+    int a1, b1, c1;
+    if (a.findFirstRegroupSplit(s, a1, b1, c1)) {
+      idx[m++] = s + a1; e2 = s + a1 + b1; e3 = s + a1 + b1 + c1; st = 1;
+      continue;
+    }
+    int p2 = -1;
+    for (int j = s + 3; j <= a.n; j++) {
+      if (a.earlyPullback(s, j) && a.bound9(i, j)) { p2 = j; break; }
+    }
+    if (p2 >= 0) { idx[m++] = p2; continue; }
+    if (a.ext[s] < a.n) { idx[m++] = a.ext[s]; continue; }
+    break;
+  }
+  if (m == 1) return;
+  Data b;
+  out.rows_len[k] = m;
+  ascendStage(a, idx, m, b, out.rows[k]);
+  out.depth = k + 1;
+  if (k == 0) out.l1HasSeed = (b.fst[0] < b.n);
+  runRegroupTower(b, out, k + 1);
+}
+
+void runDropTower(const Data &a, TowerOut &out, int k = 0) {
+  int idx[N + 1];
+  idx[0] = 0;
+  int m = 1;
+  // st: 0=ready(minStart), 1=emit3(e2,e3), 2=emit2(e2,nextMin)
+  int st = 0, minStart = 0, e2 = -1, e3 = -1, nextMin = -1;
+  for (;;) {
+    int i = idx[m - 1];
+    if (st == 1) {
+      idx[m++] = e2;
+      st = 2; e2 = e3; nextMin = e3;
+      continue;
+    }
+    if (st == 2) {
+      idx[m++] = e2;
+      st = 0; minStart = nextMin;
+      continue;
+    }
+    if (minStart < i || minStart >= a.n) break;
+    int s = a.fst[minStart];
+    if (s == a.n) break;
+    int cap = s + 9;
+    if (a.ext[s] >= cap) {
+      idx[m++] = s + 3;
+      bool c1 = a.canSeed(s + 3);
+      bool c2 = a.canSeed(s + 6);
+      if (c1 && c2) { st = 1; e2 = s + 6; e3 = s + 9; }
+      else if (c1 && !c2) { st = 2; e2 = s + 6; nextMin = s + 9; }
+      else if (!c1 && c2) { st = 2; e2 = s + 9; nextMin = s + 9; }
+      else { st = 0; minStart = s + 9; }
+      continue;
+    }
+    int p2 = -1;
+    for (int j = s + 3; j <= a.n; j++) {
+      if (a.earlyPullback(s, j) && a.bound9(i, j)) { p2 = j; break; }
+    }
+    if (p2 >= 0) { idx[m++] = p2; st = 0; minStart = p2; continue; }
+    if (a.ext[s] < a.n && a.ext[s] < cap) { idx[m++] = a.ext[s]; st = 0; minStart = a.ext[s]; continue; }
+    break;
+  }
+  if (m == 1) return;
+  Data b;
+  out.rows_len[k] = m;
+  ascendStage(a, idx, m, b, out.rows[k]);
+  out.depth = k + 1;
+  if (k == 0) out.l1HasSeed = (b.fst[0] < b.n);
+  runDropTower(b, out, k + 1);
+}
+
+static inline void buildData(const int *p, int len, Data &d) {
+  d.n = len;
+  for (int i = 0; i <= len; i++) d.raw[i] = i;
+  for (int i = 0; i < len; i++) {
+    d.x[i] = {p[i] < p[i + 1] ? 1 : -1, min(p[i], p[i + 1]), max(p[i], p[i + 1])};
+  }
+  d.init();
+}
+
+static string fmtPrices(const vector<int> &v) {
+  string s = "[";
+  for (size_t i = 0; i < v.size(); i++) {
+    if (i) s += ",";
+    s += to_string(v[i]);
+  }
+  s += "]";
+  return s;
+}
+
+static string fmtTower(const TowerOut &t) {
+  string s = "[";
+  for (int lv = 0; lv < t.depth; lv++) {
+    if (lv) s += ",";
+    s += "[";
+    for (int i = 0; i < t.rows_len[lv]; i++) {
+      if (i) s += ",";
+      s += to_string(t.rows[lv][i]);
+    }
+    s += "]";
+  }
+  s += "]";
+  return s;
+}
+
+// Pair indices among {0:carry, 1:split, 2:regroup, 3:drop}:
+// 0:(C,S), 1:(C,R), 2:(C,D), 3:(S,R), 4:(S,D), 5:(R,D)
+constexpr int PAIRS[6][2] = {{0,1},{0,2},{0,3},{1,2},{1,3},{2,3}};
+const char *PAIR_NAMES[6] = {"carry_vs_split", "carry_vs_regroup", "carry_vs_drop",
+                             "split_vs_regroup", "split_vs_drop", "regroup_vs_drop"};
+const char *CAND_NAMES[4] = {"carry", "split", "regroup", "drop"};
+
+struct Stats {
+  uint64_t total = 0;
+  uint64_t depthCnt[4][4] = {}; // cand, depth (0,1,2,3+)
+  uint64_t l1Seed[4] = {};
+  uint64_t pairL0Diff[6] = {};
+  uint64_t pairL1Diff[6] = {};
+  uint64_t pairFullDiff[6] = {};
+  vector<int> pairL0Wit[6];
+  vector<int> pairL1Wit[6];
+  // Part D stats
+  uint64_t d_path2 = 0;
+  uint64_t d_path2_csub = 0;
+  uint64_t d_path2_cexact = 0;
+  uint64_t d_path2_fail_lt9 = 0;
+  uint64_t d_path2_fail_ge9 = 0;
+  uint64_t d_anyExp = 0;
+  uint64_t d_anyConst = 0;
+  uint64_t d_exp_and_const = 0;
+  uint64_t d_exp_only = 0;
+  uint64_t d_const_only = 0;
+  uint64_t d_const_no_carry_upg = 0;
+  vector<int> d_exp_only_wit;
+  vector<int> d_const_only_wit;
+  vector<int> d_path2_fail_lt9_wit;
+  vector<int> d_path2_fail_ge9_wit;
+  vector<int> depth2Wit[4];
+
+  void mergeFrom(const Stats &o) {
+    total += o.total;
+    for (int c = 0; c < 4; c++) {
+      for (int d = 0; d < 4; d++) depthCnt[c][d] += o.depthCnt[c][d];
+      l1Seed[c] += o.l1Seed[c];
+      if (depth2Wit[c].empty() && !o.depth2Wit[c].empty()) depth2Wit[c] = o.depth2Wit[c];
+    }
+    for (int k = 0; k < 6; k++) {
+      pairL0Diff[k] += o.pairL0Diff[k];
+      pairL1Diff[k] += o.pairL1Diff[k];
+      pairFullDiff[k] += o.pairFullDiff[k];
+      if (pairL0Wit[k].empty() && !o.pairL0Wit[k].empty()) pairL0Wit[k] = o.pairL0Wit[k];
+      if (pairL1Wit[k].empty() && !o.pairL1Wit[k].empty()) pairL1Wit[k] = o.pairL1Wit[k];
+    }
+    d_path2 += o.d_path2;
+    d_path2_csub += o.d_path2_csub;
+    d_path2_cexact += o.d_path2_cexact;
+    d_path2_fail_lt9 += o.d_path2_fail_lt9;
+    d_path2_fail_ge9 += o.d_path2_fail_ge9;
+    d_anyExp += o.d_anyExp;
+    d_anyConst += o.d_anyConst;
+    d_exp_and_const += o.d_exp_and_const;
+    d_exp_only += o.d_exp_only;
+    d_const_only += o.d_const_only;
+    d_const_no_carry_upg += o.d_const_no_carry_upg;
+    if (d_exp_only_wit.empty() && !o.d_exp_only_wit.empty()) d_exp_only_wit = o.d_exp_only_wit;
+    if (d_const_only_wit.empty() && !o.d_const_only_wit.empty()) d_const_only_wit = o.d_const_only_wit;
+    if (d_path2_fail_lt9_wit.empty() && !o.d_path2_fail_lt9_wit.empty()) d_path2_fail_lt9_wit = o.d_path2_fail_lt9_wit;
+    if (d_path2_fail_ge9_wit.empty() && !o.d_path2_fail_ge9_wit.empty()) d_path2_fail_ge9_wit = o.d_path2_fail_ge9_wit;
+  }
+};
+
+void runEnum(int vmax, int len, bool doD, Stats &outStats, int nThreads = 2) {
+  vector<pair<int,int>> jobs;
+  for (int p0 = 0; p0 <= vmax; p0++)
+    for (int p1 = 0; p1 <= vmax; p1++)
+      if (p0 != p1) jobs.push_back({p0, p1});
+
+  vector<Stats> locals(nThreads);
+  mutex mtx;
+  size_t nextJob = 0;
+
+  auto worker = [&](int tid) {
+    Stats &st = locals[tid];
+    int p[N + 1];
+    Data d;
+    auto dfs = [&](auto &&self, int pos, int prevDir) -> void {
+      if (pos == len + 1) {
+        st.total++;
+        buildData(p, len, d);
+        TowerOut t[4];
+        runCarryTower(d, t[0]);
+        runSplitNineTower(d, t[1]);
+        runRegroupTower(d, t[2]);
+        runDropTower(d, t[3]);
+        for (int c = 0; c < 4; c++) {
+          int dp = min(t[c].depth, 3);
+          st.depthCnt[c][dp]++;
+          if (t[c].l1HasSeed) st.l1Seed[c]++;
+          if (t[c].depth >= 2 && st.depth2Wit[c].empty()) {
+            st.depth2Wit[c].assign(p, p + len + 1);
+          }
+        }
+        for (int k = 0; k < 6; k++) {
+          int a = PAIRS[k][0], b = PAIRS[k][1];
+          bool l0eq = t[a].rowEq(0, t[b]);
+          bool l1eq = t[a].rowEq(1, t[b]);
+          bool feq = t[a].fullEq(t[b]);
+          if (!l0eq) {
+            st.pairL0Diff[k]++;
+            if (st.pairL0Wit[k].empty()) st.pairL0Wit[k].assign(p, p + len + 1);
+          }
+          if (!l1eq) {
+            st.pairL1Diff[k]++;
+            if (st.pairL1Wit[k].empty()) st.pairL1Wit[k].assign(p, p + len + 1);
+          }
+          if (!feq) st.pairFullDiff[k]++;
+        }
+        if (doD) {
+          if (t[0].hasPath2) {
+            st.d_path2++;
+            bool csub = d.hasConstructiveSubwindow(t[0].p2L, t[0].p2R);
+            bool cexact = d.constructiveExact(t[0].p2L, t[0].p2R);
+            if (csub) st.d_path2_csub++;
+            if (cexact) st.d_path2_cexact++;
+            if (!csub) {
+              if (t[0].p2R - t[0].p2L < 9) {
+                st.d_path2_fail_lt9++;
+                if (st.d_path2_fail_lt9_wit.empty()) st.d_path2_fail_lt9_wit.assign(p, p + len + 1);
+              } else {
+                st.d_path2_fail_ge9++;
+                if (st.d_path2_fail_ge9_wit.empty()) st.d_path2_fail_ge9_wit.assign(p, p + len + 1);
+              }
+            }
+          }
+          bool hasExp = d.hasAnyExpansionPair();
+          bool hasConst = d.hasConstructiveSubwindow(0, len);
+          if (hasExp) st.d_anyExp++;
+          if (hasConst) st.d_anyConst++;
+          if (hasExp && hasConst) st.d_exp_and_const++;
+          else if (hasExp && !hasConst) {
+            st.d_exp_only++;
+            if (st.d_exp_only_wit.empty()) st.d_exp_only_wit.assign(p, p + len + 1);
+          } else if (!hasExp && hasConst) {
+            st.d_const_only++;
+            if (st.d_const_only_wit.empty()) st.d_const_only_wit.assign(p, p + len + 1);
+          }
+          if (hasConst && !t[0].hasPath2 && !t[0].hasNineUpg) st.d_const_no_carry_upg++;
+        }
+        return;
+      }
+      int prev = p[pos - 1];
+      if (prevDir == 1) {
+        for (int v = 0; v < prev; v++) { p[pos] = v; self(self, pos + 1, -1); }
+      } else {
+        for (int v = prev + 1; v <= vmax; v++) { p[pos] = v; self(self, pos + 1, 1); }
+      }
+    };
+
+    for (;;) {
+      pair<int,int> job;
+      {
+        lock_guard<mutex> lk(mtx);
+        if (nextJob >= jobs.size()) break;
+        job = jobs[nextJob++];
+      }
+      p[0] = job.first;
+      p[1] = job.second;
+      dfs(dfs, 2, p[0] < p[1] ? 1 : -1);
+    }
+  };
+
+  vector<thread> ts;
+  for (int t = 0; t < nThreads; t++) ts.emplace_back(worker, t);
+  for (auto &th : ts) th.join();
+  for (int t = 0; t < nThreads; t++) outStats.mergeFrom(locals[t]);
+}
+
+// Directed search for L1-cut divergences among split / regroup / drop (pairs 3, 4, 5)
+// Starts from prefixes where L0 triggers lastFail (e.g. k3dWitness shifted or preceded by a block)
+// and explores continuations up to len 16.
+void searchL1PairWitnesses(vector<vector<int>> &bestL1Wit, int vmax) {
+  // Base patterns that trigger lastFail in 9 segs:
+  // Pattern 1: k3dWitness [0,2,0,2,0,3,2,3,0,1] (len 9) and its upward shifts +0..+3
+  // Pattern 2: inverted k3dWitness [3,1,3,1,3,0,1,0,3,2] shifted
+  // Pattern 3: 3-seg block + k3dWitness (len 12) + continuations
+  vector<vector<int>> seeds;
+  int k3d[10] = {0,2,0,2,0,3,2,3,0,1};
+  for (int sh = 0; sh + 3 <= vmax; sh++) {
+    vector<int> v(10);
+    for (int i = 0; i < 10; i++) v[i] = k3d[i] + sh;
+    seeds.push_back(v);
+    vector<int> inv(10);
+    for (int i = 0; i < 10; i++) inv[i] = vmax - (k3d[i] + sh);
+    seeds.push_back(inv);
+  }
+  // Also prefix a 3-seg block that core-breaks right into shifted k3d!
+  if (vmax >= 5) {
+    seeds.push_back({5,4,5, 0,2,0,2,0,3,2,3,0,1});
+    seeds.push_back({0,1,0, 5,3,5,3,5,2,3,2,5,4});
+  }
+  if (vmax >= 6) {
+    seeds.push_back({6,5,6, 0,2,0,2,0,3,2,3,0,1});
+    seeds.push_back({0,1,0, 6,4,6,4,6,3,4,3,6,5});
+  }
+  // Filter out invalid seeds for vmax or non-alternating
+  vector<vector<int>> validSeeds;
+  for (auto &sv : seeds) {
+    bool ok = true;
+    for (int v : sv) if (v < 0 || v > vmax) ok = false;
+    for (size_t i = 0; i + 1 < sv.size(); i++) if (sv[i] == sv[i+1]) ok = false;
+    for (size_t i = 0; i + 2 < sv.size(); i++) {
+      int d1 = sv[i] < sv[i+1] ? 1 : -1;
+      int d2 = sv[i+1] < sv[i+2] ? 1 : -1;
+      if (d1 == d2) ok = false;
+    }
+    if (ok) validSeeds.push_back(sv);
+  }
+  seeds = std::move(validSeeds);
+
+  for (int targetLen = 12; targetLen <= 18; targetLen++) {
+    bool allFound = true;
+    for (int k = 3; k < 6; k++) if (bestL1Wit[k].empty()) allFound = false;
+    if (allFound) break;
+
+    for (const auto &seed : seeds) {
+      int slen = (int)seed.size() - 1;
+      if (slen > targetLen) continue;
+      if (targetLen - slen > 6) continue; // keep search instant (<1s)
+      int p[N + 1];
+      for (int i = 0; i <= slen; i++) p[i] = seed[i];
+      int initDir = (p[slen - 1] < p[slen]) ? 1 : -1;
+      Data d;
+      auto dfs = [&](auto &&self, int pos, int prevDir) -> void {
+        bool done = true;
+        for (int k = 3; k < 6; k++) if (bestL1Wit[k].empty()) done = false;
+        if (done) return;
+        if (pos == targetLen + 1) {
+          buildData(p, targetLen, d);
+          TowerOut t[4];
+          runSplitNineTower(d, t[1]);
+          runRegroupTower(d, t[2]);
+          runDropTower(d, t[3]);
+          for (int k = 3; k < 6; k++) {
+            if (!bestL1Wit[k].empty()) continue;
+            int a = PAIRS[k][0], b = PAIRS[k][1];
+            if (!t[a].rowEq(1, t[b])) {
+              bestL1Wit[k].assign(p, p + targetLen + 1);
+            }
+          }
+          return;
+        }
+        int prev = p[pos - 1];
+        if (prevDir == 1) {
+          for (int v = 0; v < prev; v++) { p[pos] = v; self(self, pos + 1, -1); }
+        } else {
+          for (int v = prev + 1; v <= vmax; v++) { p[pos] = v; self(self, pos + 1, 1); }
+        }
+      };
+      dfs(dfs, slen + 1, initDir);
+    }
+  }
+}
+
+void dumpSample(ofstream &sf, const string &tag, const vector<int> &ps) {
+  if (ps.empty()) return;
+  Data d;
+  int len = (int)ps.size() - 1;
+  buildData(ps.data(), len, d);
+  TowerOut t[4];
+  runCarryTower(d, t[0]);
+  runSplitNineTower(d, t[1]);
+  runRegroupTower(d, t[2]);
+  runDropTower(d, t[3]);
+  sf << tag << " | " << fmtPrices(ps)
+     << " | C=" << fmtTower(t[0])
+     << " | S=" << fmtTower(t[1])
+     << " | R=" << fmtTower(t[2])
+     << " | D=" << fmtTower(t[3])
+     << " | exp=" << (d.hasAnyExpansionPair() ? 1 : 0)
+     << " | const=" << (d.hasConstructiveSubwindow(0, len) ? 1 : 0)
+     << "\n";
+}
+
+int main(int argc, char **argv) {
+  bool quick = (argc > 1 && string(argv[1]) == "--quick");
+  string outLog = (argc > 2) ? argv[2] : "ENUM_2476.log";
+  string outSamples = (argc > 3) ? argv[3] : "samples_2476.txt";
+
+  ofstream lf(outLog);
+  ofstream sf(outSamples);
+
+  vector<tuple<int,int,bool>> runs;
+  if (quick) {
+    runs = {{4,9,true}, {4,10,true}, {5,7,true}, {5,8,true}};
+  } else {
+    runs = {
+      // Short runs for Part D minimum witnesses
+      {5, 6, true}, {5, 7, true}, {5, 8, true},
+      // 0..4 expanded to 14
+      {4, 9, true}, {4, 10, true}, {4, 11, true}, {4, 12, true}, {4, 13, true}, {4, 14, true},
+      // 0..5 expanded to 13
+      {5, 9, true}, {5, 10, true}, {5, 11, true}, {5, 12, true}, {5, 13, true},
+      // 0..6 newly added 9..11
+      {6, 9, true}, {6, 10, true}, {6, 11, true},
+    };
+  }
+
+  vector<vector<int>> globalBestL1(6);
+
+  for (auto [vmax, len, doD] : runs) {
+    auto t0 = chrono::steady_clock::now();
+    Stats st;
+    runEnum(vmax, len, doD, st, 2);
+    auto t1 = chrono::steady_clock::now();
+    double sec = chrono::duration<double>(t1 - t0).count();
+
+    char buf[512];
+    snprintf(buf, sizeof(buf), "=== DOMAIN 0..%d LEN %d (total=%llu, time=%.2fs) ===",
+             vmax, len, (unsigned long long)st.total, sec);
+    lf << buf << "\n";
+    printf("%s\n", buf);
+    fflush(stdout);
+
+    for (int c = 0; c < 4; c++) {
+      snprintf(buf, sizeof(buf), "  CAND %-7s depth(0/1/2/3+)=%llu/%llu/%llu/%llu l1Seed=%llu",
+               CAND_NAMES[c],
+               (unsigned long long)st.depthCnt[c][0], (unsigned long long)st.depthCnt[c][1],
+               (unsigned long long)st.depthCnt[c][2], (unsigned long long)st.depthCnt[c][3],
+               (unsigned long long)st.l1Seed[c]);
+      lf << buf << "\n";
+      if (!st.depth2Wit[c].empty()) {
+        lf << "    depth2_wit=" << fmtPrices(st.depth2Wit[c]) << "\n";
+        dumpSample(sf, string("d2_") + CAND_NAMES[c] + "_v" + to_string(vmax) + "_l" + to_string(len), st.depth2Wit[c]);
+      }
+    }
+    for (int k = 0; k < 6; k++) {
+      snprintf(buf, sizeof(buf), "  PAIR %-17s L0_diff=%llu L1_diff=%llu full_diff=%llu",
+               PAIR_NAMES[k],
+               (unsigned long long)st.pairL0Diff[k],
+               (unsigned long long)st.pairL1Diff[k],
+               (unsigned long long)st.pairFullDiff[k]);
+      lf << buf << "\n";
+      if (!st.pairL0Wit[k].empty()) {
+        lf << "    L0_wit=" << fmtPrices(st.pairL0Wit[k]) << "\n";
+        dumpSample(sf, string("l0_") + PAIR_NAMES[k] + "_v" + to_string(vmax) + "_l" + to_string(len), st.pairL0Wit[k]);
+      }
+      if (!st.pairL1Wit[k].empty()) {
+        lf << "    L1_wit=" << fmtPrices(st.pairL1Wit[k]) << "\n";
+        dumpSample(sf, string("l1_") + PAIR_NAMES[k] + "_v" + to_string(vmax) + "_l" + to_string(len), st.pairL1Wit[k]);
+        if (globalBestL1[k].empty() || st.pairL1Wit[k].size() < globalBestL1[k].size())
+          globalBestL1[k] = st.pairL1Wit[k];
+      }
+    }
+    if (doD) {
+      snprintf(buf, sizeof(buf),
+               "  PART_D path2=%llu (csub=%llu, cexact=%llu, fail_lt9=%llu, fail_ge9=%llu) | anyExp=%llu anyConst=%llu both=%llu expOnly=%llu constOnly=%llu constNoCarryUpg=%llu",
+               (unsigned long long)st.d_path2, (unsigned long long)st.d_path2_csub,
+               (unsigned long long)st.d_path2_cexact, (unsigned long long)st.d_path2_fail_lt9,
+               (unsigned long long)st.d_path2_fail_ge9,
+               (unsigned long long)st.d_anyExp, (unsigned long long)st.d_anyConst,
+               (unsigned long long)st.d_exp_and_const, (unsigned long long)st.d_exp_only,
+               (unsigned long long)st.d_const_only, (unsigned long long)st.d_const_no_carry_upg);
+      lf << buf << "\n";
+      if (!st.d_exp_only_wit.empty()) {
+        lf << "    expOnly_wit=" << fmtPrices(st.d_exp_only_wit) << "\n";
+        dumpSample(sf, string("d_expOnly_v") + to_string(vmax) + "_l" + to_string(len), st.d_exp_only_wit);
+      }
+      if (!st.d_const_only_wit.empty()) {
+        lf << "    constOnly_wit=" << fmtPrices(st.d_const_only_wit) << "\n";
+        dumpSample(sf, string("d_constOnly_v") + to_string(vmax) + "_l" + to_string(len), st.d_const_only_wit);
+      }
+      if (!st.d_path2_fail_lt9_wit.empty()) {
+        lf << "    p2_fail_lt9_wit=" << fmtPrices(st.d_path2_fail_lt9_wit) << "\n";
+        dumpSample(sf, string("d_p2lt9_v") + to_string(vmax) + "_l" + to_string(len), st.d_path2_fail_lt9_wit);
+      }
+      if (!st.d_path2_fail_ge9_wit.empty()) {
+        lf << "    p2_fail_ge9_wit=" << fmtPrices(st.d_path2_fail_ge9_wit) << "\n";
+        dumpSample(sf, string("d_p2ge9_v") + to_string(vmax) + "_l" + to_string(len), st.d_path2_fail_ge9_wit);
+      }
+    }
+    lf.flush();
+  }
+
+  // Directed search for pairs 3, 4, 5 L1-cut divergences
+  lf << "\n=== DIRECTED L1 PAIR SEARCH (vmax=6, len 12..16) ===\n";
+  searchL1PairWitnesses(globalBestL1, 6);
+  for (int k = 0; k < 6; k++) {
+    lf << "  GLOBAL_BEST_L1 " << PAIR_NAMES[k] << " : ";
+    if (globalBestL1[k].empty()) {
+      lf << "NOT_FOUND\n";
+    } else {
+      Data d;
+      int len = (int)globalBestL1[k].size() - 1;
+      buildData(globalBestL1[k].data(), len, d);
+      TowerOut t[4];
+      runCarryTower(d, t[0]);
+      runSplitNineTower(d, t[1]);
+      runRegroupTower(d, t[2]);
+      runDropTower(d, t[3]);
+      lf << "len=" << len << " prices=" << fmtPrices(globalBestL1[k])
+         << " C=" << fmtTower(t[0])
+         << " S=" << fmtTower(t[1])
+         << " R=" << fmtTower(t[2])
+         << " D=" << fmtTower(t[3]) << "\n";
+      dumpSample(sf, string("best_l1_") + PAIR_NAMES[k], globalBestL1[k]);
+    }
+  }
+  lf.close();
+  sf.close();
+  return 0;
+}

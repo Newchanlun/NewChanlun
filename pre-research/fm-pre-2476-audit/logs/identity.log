@@ -1,0 +1,7 @@
+split ChanExplore/SplitNine.lean 118481 逐字节相同
+split ChanExplore/SplitNineLaws.lean 53484 逐字节相同
+regroup ChanExplore/Regroup.lean 82792 逐字节相同
+regroup ChanExplore/RegroupLaws.lean 51674 逐字节相同
+2475 ChanExplore/TopZero.lean 15355 逐字节相同
+2475 ChanExplore/Rules.lean 12064 逐字节相同
+2475 ChanExplore/Greedy.lean 22242 逐字节相同

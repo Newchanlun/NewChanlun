@@ -1,0 +1,43 @@
+=== G_DOMAIN 0..5 LEN 8 (total=204182, time=0.12s) ===
+  CAND carry     hasL0=45914 hasL1Pair=658 hasEven=17336 l1NonAlt=14 iffMis=0
+    evenWit=[0,1,0,1,0,3,2,3,0] L0=[0,8]
+    nonAltWit=[1,0,1,0,5,4,5,2,3] L0=[0,4,7]
+  CAND split     hasL0=45914 hasL1Pair=658 hasEven=17336 l1NonAlt=14 iffMis=0
+    evenWit=[0,1,0,1,0,3,2,3,0] L0=[0,8]
+    nonAltWit=[1,0,1,0,5,4,5,2,3] L0=[0,4,7]
+  CAND regroup   hasL0=45914 hasL1Pair=658 hasEven=17336 l1NonAlt=14 iffMis=0
+    evenWit=[0,1,0,1,0,3,2,3,0] L0=[0,8]
+    nonAltWit=[1,0,1,0,5,4,5,2,3] L0=[0,4,7]
+  CAND drop      hasL0=45914 hasL1Pair=658 hasEven=17336 l1NonAlt=14 iffMis=0
+    evenWit=[0,1,0,1,0,3,2,3,0] L0=[0,8]
+    nonAltWit=[1,0,1,0,5,4,5,2,3] L0=[0,4,7]
+  CAND expandTwo hasL0=45914 hasL1Pair=20580 hasEven=19814 l1NonAlt=11214 iffMis=0
+    evenWit=[0,1,0,3,2,3,0,5,4] L0=[0,3,7]
+    nonAltWit=[0,3,2,3,0,1,0,1,0] L0=[0,4,7]
+=== G_DOMAIN 0..4 LEN 10 (total=279994, time=0.09s) ===
+  CAND carry     hasL0=279994 hasL1Pair=994 hasEven=29616 l1NonAlt=0 iffMis=0
+    evenWit=[0,1,0,1,0,1,0,3,2,3,0] L0=[0,10]
+  CAND split     hasL0=279994 hasL1Pair=229422 hasEven=29616 l1NonAlt=6070 iffMis=0
+    evenWit=[0,1,0,1,0,1,0,3,2,3,0] L0=[0,10]
+    nonAltWit=[1,0,3,2,3,0,2,0,2,0,2] L0=[0,4,7,10]
+  CAND regroup   hasL0=278018 hasL1Pair=227446 hasEven=29560 l1NonAlt=6014 iffMis=0
+    evenWit=[0,1,0,1,0,1,0,3,2,3,0] L0=[0,10]
+    nonAltWit=[1,0,3,2,3,0,2,0,2,0,2] L0=[0,4,7,10]
+  CAND drop      hasL0=279994 hasL1Pair=229422 hasEven=29616 l1NonAlt=6070 iffMis=0
+    evenWit=[0,1,0,1,0,1,0,3,2,3,0] L0=[0,10]
+    nonAltWit=[1,0,3,2,3,0,2,0,2,0,2] L0=[0,4,7,10]
+  CAND expandTwo hasL0=279994 hasL1Pair=39294 hasEven=36004 l1NonAlt=22344 iffMis=0
+    evenWit=[0,3,2,3,0,1,0,1,0,1,0] L0=[0,4,7]
+    nonAltWit=[0,3,2,3,0,1,0,1,0,1,0] L0=[0,4,7]
+=== G_DOMAIN 0..5 LEN 13 (total=109297012, time=55.22s) ===
+  CAND carry     hasL0=109297012 hasL1Pair=8114028 hasEven=14457096 l1NonAlt=710062 iffMis=0
+  CAND split     hasL0=109297012 hasL1Pair=86713074 hasEven=14457096 l1NonAlt=4187360 iffMis=0
+  CAND regroup   hasL0=109297012 hasL1Pair=86666794 hasEven=14490240 l1NonAlt=4184936 iffMis=0
+  CAND drop      hasL0=109297012 hasL1Pair=86713074 hasEven=14462280 l1NonAlt=4187360 iffMis=0
+  CAND expandTwo hasL0=109297012 hasL1Pair=29286990 hasEven=19789308 l1NonAlt=14496730 iffMis=0
+=== G_DOMAIN 0..4 LEN 14 (total=19246280, time=11.17s) ===
+  CAND carry     hasL0=19246280 hasL1Pair=1676950 hasEven=2791072 l1NonAlt=166348 iffMis=0
+  CAND split     hasL0=19246280 hasL1Pair=16285864 hasEven=2791072 l1NonAlt=609844 iffMis=0
+  CAND regroup   hasL0=19246280 hasL1Pair=16283680 hasEven=2764920 l1NonAlt=610460 iffMis=0
+  CAND drop      hasL0=19246280 hasL1Pair=16285864 hasEven=2762344 l1NonAlt=609844 iffMis=0
+  CAND expandTwo hasL0=19246280 hasL1Pair=4456508 hasEven=3458998 l1NonAlt=2016984 iffMis=0

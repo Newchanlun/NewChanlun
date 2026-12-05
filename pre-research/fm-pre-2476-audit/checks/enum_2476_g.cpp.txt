@@ -1,0 +1,470 @@
+// c++17. Enumerator for #2476 Part G:
+// Even-length blocks and L1 direction alternation for:
+//   carryNineRule default, splitNineRule, regroupRule, dropRule, and expandTwoRule.
+// Verifies L1 alternation iff all non-last L0 blocks have odd length.
+// Uses at most 2 threads to stay polite on shared machine.
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <fstream>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+using namespace std;
+
+constexpr int N = 24;
+struct S { int u, l, h; };
+struct Z { int l, h, L, H; };
+
+struct Data {
+  int n = 0;
+  S x[N];
+  int raw[N + 1], ext[N], fst[N + 1];
+  Z z[N][N + 1];
+
+  void init() {
+    fill(ext, ext + n, 0);
+    fst[n] = n;
+    for (int i = n - 1; i >= 0; --i) {
+      int l = x[i].l, h = x[i].h, L = l, H = h;
+      for (int j = i; j < n; j++) {
+        S s = x[j];
+        if (j < i + 3) { l = max(l, s.l); h = min(h, s.h); }
+        if (l > h || s.l > h || l > s.h) break;
+        if (s.u == x[i].u) { L = min(L, s.l); H = max(H, s.h); }
+        if (j >= i + 2) { z[i][j + 1] = {l, h, L, H}; ext[i] = j + 1; }
+      }
+      fst[i] = ext[i] ? i : fst[i + 1];
+    }
+  }
+
+  inline bool canSeed(int k) const { return k >= 0 && k + 3 <= n && ext[k] >= k + 3; }
+
+  inline bool hasSeedIn(int l, int r) const {
+    if (l + 3 > r) return false;
+    return fst[l] + 3 <= r;
+  }
+
+  inline bool triHullsOverlap(int i, int a, int b, int c) const {
+    if (i < 0 || a < 1 || b < 1 || c < 1 || i + a + b + c > n) return false;
+    int lo0 = x[i].l, hi0 = x[i].h;
+    for (int k = i + 1; k < i + a; k++) { lo0 = min(lo0, x[k].l); hi0 = max(hi0, x[k].h); }
+    int lo1 = x[i + a].l, hi1 = x[i + a].h;
+    for (int k = i + a + 1; k < i + a + b; k++) { lo1 = min(lo1, x[k].l); hi1 = max(hi1, x[k].h); }
+    int lo2 = x[i + a + b].l, hi2 = x[i + a + b].h;
+    for (int k = i + a + b + 1; k < i + a + b + c; k++) { lo2 = min(lo2, x[k].l); hi2 = max(hi2, x[k].h); }
+    return max({lo0, lo1, lo2}) <= min({hi0, hi1, hi2});
+  }
+
+  inline int rel(Z a, Z b) const {
+    return a.H < b.L || b.H < a.L ? 0 : (a.h < b.l ? 1 : (b.h < a.l ? -1 : 0));
+  }
+
+  inline bool shape(Z a, int e, int k, int d, int t) const {
+    if (k < 0 || k + 1 >= t) return false;
+    S v = x[k], b = x[k + 1];
+    bool gap = d == 1 ? v.l > a.h : v.h < a.l;
+    bool cross = d == 1 ? v.h > a.h : v.l < a.l;
+    return (k + 1 == e || (k == e && gap)) && cross && b.u == -d &&
+           (d == 1 ? b.l > a.h : b.h < a.l);
+  }
+
+  inline int dep(int seed, int e, int d, int t) const {
+    Z a = z[seed][e];
+    for (int k = e - 1; k <= e; k++)
+      if (shape(a, e, k, d, t)) return k >= seed + 3 ? k : -1;
+    return -1;
+  }
+
+  inline bool bound9(int i, int j) const {
+    for (int s = i; s < j; s++)
+      if (ext[s] && min(ext[s], j) - s > 9) return false;
+    return true;
+  }
+
+  bool firstPath2Split(int s, int j, int &outK, int &outN) const {
+    int cap = s + 9;
+    int lim = min({j, cap, ext[s]});
+    for (int e = s + 3; e <= lim; e++) {
+      int k = dep(s, e, 1, j);
+      if (k < 0) k = dep(s, e, -1, j);
+      if (k >= 0) {
+        int m = fst[k + 1];
+        if (m + 3 <= j && j <= ext[m] && j - m <= 9 && rel(z[s][e], z[m][j])) {
+          outK = k; outN = m;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  bool earlyPullback(int s, int j) const {
+    int k, m;
+    return firstPath2Split(s, j, k, m);
+  }
+
+  bool findFirstRegroupSplit(int s, int &outA, int &outB, int &outC) const {
+    if (ext[s] < s + 9) return false;
+    int maxM = ext[s] - s;
+    for (int m = 9; m <= maxM; m += 2) {
+      for (int a1 = 3; a1 + 6 <= m; a1 += 2) {
+        if (!hasSeedIn(s, s + a1)) continue;
+        for (int b1 = 3; a1 + b1 + 3 <= m; b1 += 2) {
+          int c1 = m - a1 - b1;
+          if (hasSeedIn(s + a1, s + a1 + b1) &&
+              hasSeedIn(s + a1 + b1, s + m) &&
+              triHullsOverlap(s, a1, b1, c1)) {
+            outA = a1; outB = b1; outC = c1;
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+};
+
+struct RowRes {
+  int m = 1; // number of cuts; blocks = m - 1
+  int idx[N + 1];
+  int l1Dirs[N];
+};
+
+static inline void fillDirs(const Data &a, RowRes &r) {
+  for (int p = 0; p + 1 < r.m; p++) {
+    r.l1Dirs[p] = a.x[r.idx[p]].u;
+  }
+}
+
+void runCarryL0(const Data &a, RowRes &r) {
+  r.idx[0] = 0; r.m = 1;
+  for (;;) {
+    int i = r.idx[r.m - 1];
+    int s = a.fst[i];
+    if (s == a.n) break;
+    int cap = s + 9;
+    int ordEnd = -1;
+    int win = -1;
+    for (int j = s + 3; j <= a.n; j++) {
+      if (cap <= j && a.ext[s] >= cap) {
+        if (j == cap) {
+          if (a.triHullsOverlap(s, 3, 3, 3)) { win = j; break; }
+          else ordEnd = j;
+        }
+      } else {
+        if (a.earlyPullback(s, j) && a.bound9(i, j)) { win = j; break; }
+        if (j < cap && j == a.ext[s] && j < a.n) ordEnd = j;
+      }
+    }
+    if (win < 0) win = ordEnd;
+    if (win < 0) break;
+    r.idx[r.m++] = win;
+  }
+  fillDirs(a, r);
+}
+
+void runSplitL0(const Data &a, RowRes &r) {
+  r.idx[0] = 0; r.m = 1;
+  int st = 0, e2 = -1, e3 = -1;
+  for (;;) {
+    int i = r.idx[r.m - 1];
+    if (st == 1) { r.idx[r.m++] = e2; st = 2; continue; }
+    if (st == 2) { r.idx[r.m++] = e3; st = 0; continue; }
+    int s = a.fst[i];
+    if (s == a.n) break;
+    int cap = s + 9;
+    if (a.ext[s] >= cap) {
+      if (a.triHullsOverlap(s, 3, 3, 3)) {
+        r.idx[r.m++] = s + 3; e2 = s + 6; e3 = s + 9; st = 1; continue;
+      } else {
+        r.idx[r.m++] = cap; continue;
+      }
+    }
+    int p2 = -1;
+    for (int j = s + 3; j <= a.n; j++) {
+      if (a.earlyPullback(s, j) && a.bound9(i, j)) { p2 = j; break; }
+    }
+    if (p2 >= 0) { r.idx[r.m++] = p2; continue; }
+    if (a.ext[s] < a.n && a.ext[s] < cap) { r.idx[r.m++] = a.ext[s]; continue; }
+    break;
+  }
+  fillDirs(a, r);
+}
+
+void runRegroupL0(const Data &a, RowRes &r) {
+  r.idx[0] = 0; r.m = 1;
+  int st = 0, e2 = -1, e3 = -1;
+  for (;;) {
+    int i = r.idx[r.m - 1];
+    if (st == 1) { r.idx[r.m++] = e2; st = 2; continue; }
+    if (st == 2) { r.idx[r.m++] = e3; st = 0; continue; }
+    int s = a.fst[i];
+    if (s == a.n) break;
+    int a1, b1, c1;
+    if (a.findFirstRegroupSplit(s, a1, b1, c1)) {
+      r.idx[r.m++] = s + a1; e2 = s + a1 + b1; e3 = s + a1 + b1 + c1; st = 1; continue;
+    }
+    int p2 = -1;
+    for (int j = s + 3; j <= a.n; j++) {
+      if (a.earlyPullback(s, j) && a.bound9(i, j)) { p2 = j; break; }
+    }
+    if (p2 >= 0) { r.idx[r.m++] = p2; continue; }
+    if (a.ext[s] < a.n) { r.idx[r.m++] = a.ext[s]; continue; }
+    break;
+  }
+  fillDirs(a, r);
+}
+
+void runDropL0(const Data &a, RowRes &r) {
+  r.idx[0] = 0; r.m = 1;
+  int st = 0, minStart = 0, e2 = -1, e3 = -1, nextMin = -1;
+  for (;;) {
+    int i = r.idx[r.m - 1];
+    if (st == 1) { r.idx[r.m++] = e2; st = 2; e2 = e3; nextMin = e3; continue; }
+    if (st == 2) { r.idx[r.m++] = e2; st = 0; minStart = nextMin; continue; }
+    if (minStart < i || minStart >= a.n) break;
+    int s = a.fst[minStart];
+    if (s == a.n) break;
+    int cap = s + 9;
+    if (a.ext[s] >= cap) {
+      r.idx[r.m++] = s + 3;
+      bool c1 = a.canSeed(s + 3);
+      bool c2 = a.canSeed(s + 6);
+      if (c1 && c2) { st = 1; e2 = s + 6; e3 = s + 9; }
+      else if (c1 && !c2) { st = 2; e2 = s + 6; nextMin = s + 9; }
+      else if (!c1 && c2) { st = 2; e2 = s + 9; nextMin = s + 9; }
+      else { st = 0; minStart = s + 9; }
+      continue;
+    }
+    int p2 = -1;
+    for (int j = s + 3; j <= a.n; j++) {
+      if (a.earlyPullback(s, j) && a.bound9(i, j)) { p2 = j; break; }
+    }
+    if (p2 >= 0) { r.idx[r.m++] = p2; st = 0; minStart = p2; continue; }
+    if (a.ext[s] < a.n && a.ext[s] < cap) { r.idx[r.m++] = a.ext[s]; st = 0; minStart = a.ext[s]; continue; }
+    break;
+  }
+  fillDirs(a, r);
+}
+
+void runExpandTwoL0(const Data &a, RowRes &r) {
+  r.idx[0] = 0; r.m = 1;
+  int st = 0, e2 = -1;
+  for (;;) {
+    int i = r.idx[r.m - 1];
+    if (st == 1) { r.idx[r.m++] = e2; st = 0; continue; }
+    int s = a.fst[i];
+    if (s == a.n) break;
+    int cap = s + 9;
+    if (a.ext[s] >= cap) {
+      r.idx[r.m++] = cap; continue;
+    }
+    int k0 = -1, n0 = -1, j0 = -1;
+    for (int j = s + 3; j <= a.n; j++) {
+      if (a.bound9(i, j) && a.firstPath2Split(s, j, k0, n0)) { j0 = j; break; }
+    }
+    if (j0 >= 0) { r.idx[r.m++] = n0; e2 = j0; st = 1; continue; }
+    if (a.ext[s] < a.n && a.ext[s] < cap) { r.idx[r.m++] = a.ext[s]; continue; }
+    break;
+  }
+  fillDirs(a, r);
+}
+
+static inline void buildData(const int *p, int len, Data &d) {
+  d.n = len;
+  for (int i = 0; i <= len; i++) d.raw[i] = i;
+  for (int i = 0; i < len; i++) {
+    d.x[i] = {p[i] < p[i + 1] ? 1 : -1, min(p[i], p[i + 1]), max(p[i], p[i + 1])};
+  }
+  d.init();
+}
+
+static string fmtPrices(const vector<int> &v) {
+  string s = "[";
+  for (size_t i = 0; i < v.size(); i++) {
+    if (i) s += ",";
+    s += to_string(v[i]);
+  }
+  s += "]";
+  return s;
+}
+
+static string fmtRow(const RowRes &r) {
+  if (r.m <= 1) return "[]";
+  string s = "[";
+  for (int i = 0; i < r.m; i++) {
+    if (i) s += ",";
+    s += to_string(r.idx[i]);
+  }
+  s += "]";
+  return s;
+}
+
+const char *CAND_NAMES[5] = {"carry", "split", "regroup", "drop", "expandTwo"};
+
+struct GStats {
+  uint64_t total = 0;
+  uint64_t hasL0[5] = {};
+  uint64_t hasL1Pair[5] = {};
+  uint64_t hasEvenBlock[5] = {};
+  uint64_t l1NonAlt[5] = {};
+  uint64_t iffMismatch[5] = {};
+  vector<int> evenWit[5];
+  vector<int> nonAltWit[5];
+
+  void mergeFrom(const GStats &o) {
+    total += o.total;
+    for (int c = 0; c < 5; c++) {
+      hasL0[c] += o.hasL0[c];
+      hasL1Pair[c] += o.hasL1Pair[c];
+      hasEvenBlock[c] += o.hasEvenBlock[c];
+      l1NonAlt[c] += o.l1NonAlt[c];
+      iffMismatch[c] += o.iffMismatch[c];
+      if (!o.evenWit[c].empty() && (evenWit[c].empty() || o.evenWit[c] < evenWit[c]))
+        evenWit[c] = o.evenWit[c];
+      if (!o.nonAltWit[c].empty() && (nonAltWit[c].empty() || o.nonAltWit[c] < nonAltWit[c]))
+        nonAltWit[c] = o.nonAltWit[c];
+    }
+  }
+};
+
+void runGEnum(int vmax, int len, GStats &out, int nThreads = 2) {
+  vector<pair<int,int>> jobs;
+  for (int p0 = 0; p0 <= vmax; p0++)
+    for (int p1 = 0; p1 <= vmax; p1++)
+      if (p0 != p1) jobs.push_back({p0, p1});
+
+  vector<GStats> locals(nThreads);
+  mutex mtx;
+  size_t nextJob = 0;
+
+  auto worker = [&](int tid) {
+    GStats &st = locals[tid];
+    int p[N + 1];
+    Data d;
+    auto dfs = [&](auto &&self, int pos, int prevDir) -> void {
+      if (pos == len + 1) {
+        st.total++;
+        buildData(p, len, d);
+        RowRes r[5];
+        runCarryL0(d, r[0]);
+        runSplitL0(d, r[1]);
+        runRegroupL0(d, r[2]);
+        runDropL0(d, r[3]);
+        runExpandTwoL0(d, r[4]);
+        for (int c = 0; c < 5; c++) {
+          int nb = r[c].m - 1;
+          if (nb >= 1) st.hasL0[c]++;
+          if (nb >= 2) st.hasL1Pair[c]++;
+          bool anyEven = false;
+          bool nonLastEven = false;
+          for (int k = 0; k < nb; k++) {
+            int blen = r[c].idx[k + 1] - r[c].idx[k];
+            if ((blen & 1) == 0) {
+              anyEven = true;
+              if (k + 1 < nb) nonLastEven = true;
+            }
+          }
+          bool nonAlt = false;
+          for (int k = 0; k + 1 < nb; k++) {
+            if (r[c].l1Dirs[k] == r[c].l1Dirs[k + 1]) { nonAlt = true; break; }
+          }
+          if (nonAlt != nonLastEven) st.iffMismatch[c]++;
+          if (anyEven) {
+            st.hasEvenBlock[c]++;
+            if (st.evenWit[c].empty()) st.evenWit[c].assign(p, p + len + 1);
+          }
+          if (nonAlt) {
+            st.l1NonAlt[c]++;
+            if (st.nonAltWit[c].empty()) st.nonAltWit[c].assign(p, p + len + 1);
+          }
+        }
+        return;
+      }
+      int prev = p[pos - 1];
+      if (prevDir == 1) {
+        for (int v = 0; v < prev; v++) { p[pos] = v; self(self, pos + 1, -1); }
+      } else {
+        for (int v = prev + 1; v <= vmax; v++) { p[pos] = v; self(self, pos + 1, 1); }
+      }
+    };
+    for (;;) {
+      pair<int,int> job;
+      {
+        lock_guard<mutex> lk(mtx);
+        if (nextJob >= jobs.size()) break;
+        job = jobs[nextJob++];
+      }
+      p[0] = job.first; p[1] = job.second;
+      dfs(dfs, 2, p[0] < p[1] ? 1 : -1);
+    }
+  };
+
+  vector<thread> ts;
+  for (int t = 0; t < nThreads; t++) ts.emplace_back(worker, t);
+  for (auto &th : ts) th.join();
+  for (int t = 0; t < nThreads; t++) out.mergeFrom(locals[t]);
+}
+
+int main() {
+  ofstream lf("ENUM_2476_G.log");
+  ofstream sf("samples_2476_g.txt");
+  vector<pair<int,int>> runs = {
+    {3, 4}, {3, 5}, {3, 6}, {3, 7}, {3, 8}, {3, 9},
+    {4, 5}, {4, 6}, {4, 7}, {4, 8}, {4, 9}, {4, 10}, {4, 11}, {4, 12}, {4, 13}, {4, 14},
+    {5, 7}, {5, 8}, {5, 9}, {5, 10}, {5, 11}, {5, 12}, {5, 13},
+    {6, 9}, {6, 10}, {6, 11}
+  };
+  for (auto [vmax, len] : runs) {
+    auto t0 = chrono::steady_clock::now();
+    GStats st;
+    runGEnum(vmax, len, st, 2);
+    double sec = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
+    char buf[512];
+    snprintf(buf, sizeof(buf), "=== G_DOMAIN 0..%d LEN %d (total=%llu, time=%.2fs) ===",
+             vmax, len, (unsigned long long)st.total, sec);
+    lf << buf << "\n";
+    printf("%s\n", buf);
+    fflush(stdout);
+    for (int c = 0; c < 5; c++) {
+      snprintf(buf, sizeof(buf),
+               "  CAND %-9s hasL0=%llu hasL1Pair=%llu hasEven=%llu l1NonAlt=%llu iffMis=%llu",
+               CAND_NAMES[c],
+               (unsigned long long)st.hasL0[c],
+               (unsigned long long)st.hasL1Pair[c],
+               (unsigned long long)st.hasEvenBlock[c],
+               (unsigned long long)st.l1NonAlt[c],
+               (unsigned long long)st.iffMismatch[c]);
+      lf << buf << "\n";
+      if (!st.evenWit[c].empty() && len <= 10) {
+        Data d; buildData(st.evenWit[c].data(), len, d);
+        RowRes r;
+        if (c == 0) runCarryL0(d, r);
+        else if (c == 1) runSplitL0(d, r);
+        else if (c == 2) runRegroupL0(d, r);
+        else if (c == 3) runDropL0(d, r);
+        else runExpandTwoL0(d, r);
+        lf << "    evenWit=" << fmtPrices(st.evenWit[c]) << " L0=" << fmtRow(r) << "\n";
+      }
+      if (!st.nonAltWit[c].empty() && len <= 10) {
+        Data d; buildData(st.nonAltWit[c].data(), len, d);
+        RowRes r;
+        if (c == 0) runCarryL0(d, r);
+        else if (c == 1) runSplitL0(d, r);
+        else if (c == 2) runRegroupL0(d, r);
+        else if (c == 3) runDropL0(d, r);
+        else runExpandTwoL0(d, r);
+        lf << "    nonAltWit=" << fmtPrices(st.nonAltWit[c]) << " L0=" << fmtRow(r) << "\n";
+        sf << "g_nonAlt_" << CAND_NAMES[c] << "_v" << vmax << "_l" << len
+           << " | " << fmtPrices(st.nonAltWit[c]) << " | L0=" << fmtRow(r) << "\n";
+      }
+    }
+  }
+  return 0;
+}

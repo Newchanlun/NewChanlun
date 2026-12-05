@@ -1,0 +1,15 @@
+源码数 98 禁词命中 []
+固定提交树与字节均相同： d30836a667445adfa75ea4193db4a38af032f03f 27
+与第一步逐字节相同 ChanExplore/Combo.lean
+与第一步逐字节相同 ChanExplore/Candidates2474.lean
+与第一步逐字节相同 ChanExplore/OldDoctrine.lean
+ChanExplore/ComboStable 12
+ChanExplore/ComboWellFormed 16
+ChanExplore/ComboVariants 4
+ChanExplore/ComboVariantsAgree 26
+ChanTest/ComboExtremaWitness 23
+ChanTest/ComboVariantsWitness 17
+ChanTest/ComboVariantsTable26 78
+按名核对 176 176 set() set()
+公理组合 Counter({'propext, Classical.choice, Quot.sound': 105, 'propext, Quot.sound': 65, 'propext': 6})
+26 个指定有理数输入，起点 0，三个算子，78 条完整摘要等式与候选 7 同格相同。

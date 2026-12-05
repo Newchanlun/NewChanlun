@@ -1,0 +1,59 @@
+文本命中 NEW4/ChanExplore/ExpandUpper.lean 15 本文件证明四件事（全部无 `sorry`）：
+文本命中 NEW4/ChanExplore/LevelRelations.lean 14 本文件包含三部分全部无 `sorry` 的 Lean 内核证明：
+文本命中 NEW4/ChanExplore/ParityAlt.lean 13 本文件给出 G 项的全部无 `sorry` Lean 内核证明：
+扫描文件 65 代码命中 0
+Chan.Audit.Literal.DynamicsAndAudit 66 0
+Chan.Audit.Literal.OrderAndCenter 67 0
+Chan.Audit.Literal.PenAndSegment 21 0
+Chan.Audit.Literal.SignalsAndLevels 81 0
+Chan.Defs.Alt.Basic 33 0
+Chan.Defs.Alt.CutChain 18 0
+Chan.Defs.Alt.Zigzag 1 0
+Chan.Defs.Base.Fractal 31 0
+Chan.Defs.Base.Instance 31 0
+Chan.Defs.Base.Kline 15 0
+Chan.Defs.Base.Pen 39 0
+Chan.Defs.Base.Segment 55 1
+Chan.Defs.Center.Center 24 0
+Chan.Defs.Dynamics.Divergence 15 1
+Chan.Defs.Dynamics.ForceSpec 27 0
+Chan.Defs.Dynamics.Potential 12 0
+Chan.Defs.Dynamics.StructImpulse 14 0
+Chan.Defs.Level.Canonical 6 0
+Chan.Defs.Level.CarryNine 22 0
+Chan.Defs.Level.Rule 12 0
+Chan.Defs.Level.Tower 8 0
+Chan.Defs.Level.TrendType 21 0
+Chan.Defs.Order.Bar 14 0
+Chan.Defs.Order.IntervalAlg 18 0
+Chan.Defs.Path.History 18 0
+Chan.Defs.Path.Symmetry 17 1
+Chan.Defs.Signal.Phase 32 2
+Chan.Defs.Signal.Points 6 0
+Chan.Hypotheses.Dynamics 25 0
+Chan.Proxy.Ema 48 0
+Chan.Proxy.Macd 19 0
+Chan.Smoke 2 0
+ChanDyn.Agents 6 0
+ChanDyn.Field 3 0
+ChanDyn.Thrust 6 0
+ChanDyn.Well 6 0
+ChanExplore.CommonLaws 220 33
+ChanExplore.DropNine 106 37
+ChanExplore.ExpandUpper 154 96
+ChanExplore.Greedy 62 4
+ChanExplore.LevelRelations 71 106
+ChanExplore.Nine 345 98
+ChanExplore.NineK6 15 0
+ChanExplore.Oracle 3 0
+ChanExplore.ParityAlt 57 42
+ChanExplore.Regroup 135 152
+ChanExplore.RegroupLaws 13 114
+ChanExplore.Rules 55 9
+ChanExplore.SplitNine 148 158
+ChanExplore.SplitNineLaws 32 105
+ChanExplore.TopZero 35 24
+ChanExplore.Trichotomy 55 2
+ChanExplore.Witnesses 3 0
+ChanTest.Probe 0 1
+所有项目定理常量 3334 内部名 986 ChanExplore 2489 其中内部名 980 公理 ['Classical.choice', 'Quot.sound', 'propext']
