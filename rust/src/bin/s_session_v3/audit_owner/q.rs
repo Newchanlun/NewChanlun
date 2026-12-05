@@ -930,7 +930,11 @@ fn remove_pending(pending: &mut native::Tree<(i64, i64)>, event: &str, _budget: 
     pending.remove(event);
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_lock_subset_testonly")
+))]
 #[test]
 fn pending_normal_last_remove_releases_root_before_charge() {
     let budget = Budget::new(1_048_576, 0).unwrap();
@@ -959,7 +963,7 @@ fn pending_normal_last_remove_releases_root_before_charge() {
 #[cfg(all(
     test,
     feature = "s_incremental",
-    not(feature = "s_s4_lock_subset_testonly")
+    not(feature = "s_lock_subset_testonly")
 ))]
 #[test]
 fn actual_nonempty_native_q_accept_preserves_full_raw_without_manual_double_charge() {

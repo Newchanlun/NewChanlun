@@ -2397,6 +2397,7 @@ pub(crate) mod tests {
 
     static NEXT: AtomicU64 = AtomicU64::new(0);
 
+    #[cfg(not(feature = "s_lock_subset_testonly"))]
     mod pending_source_tests {
         include!("pending_source_tests.rs");
     }

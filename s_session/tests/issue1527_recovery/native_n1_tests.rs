@@ -644,12 +644,12 @@ fn logical_rows(conn: &rusqlite::Connection) -> Vec<(String, Vec<String>)> {
 
 #[test]
 fn native_n1_accept_in_matches_original_output_and_all_persisted_rows() {
-    let old = crate::tests::TestFiles::new();
-    let owned = crate::tests::TestFiles::new();
-    crate::tests::init_test_db(&old);
-    crate::tests::init_test_db(&owned);
+    let old = crate::test_input_helpers::TestFiles::new();
+    let owned = crate::test_input_helpers::TestFiles::new();
+    crate::test_input_helpers::init_test_db(&old);
+    crate::test_input_helpers::init_test_db(&owned);
     let input = native_input();
-    let profile = crate::tests::fixture("profiles/testonly_tick_1_1_ohlc.json");
+    let profile = crate::test_input_helpers::fixture("profiles/testonly_tick_1_1_ohlc.json");
     let expected = crate::accept_core(
         &old.db(),
         &input,
@@ -674,15 +674,15 @@ fn native_n1_accept_in_matches_original_output_and_all_persisted_rows() {
 
 #[test]
 fn native_n1_accept_in_caller_rollback_discards_all_business_effects() {
-    let files = crate::tests::TestFiles::new();
-    crate::tests::init_test_db(&files);
+    let files = crate::test_input_helpers::TestFiles::new();
+    crate::test_input_helpers::init_test_db(&files);
     let mut connection = crate::open_db(&files.db()).unwrap();
     let before = logical_rows(&connection);
     let tx = connection.transaction().unwrap();
     crate::accept_in(
         &tx,
         &native_input(),
-        &crate::tests::fixture("profiles/testonly_tick_1_1_ohlc.json"),
+        &crate::test_input_helpers::fixture("profiles/testonly_tick_1_1_ohlc.json"),
         crate::DEFAULT_WRITER_EPOCH,
         None,
     )
@@ -694,8 +694,8 @@ fn native_n1_accept_in_caller_rollback_discards_all_business_effects() {
 
 #[test]
 fn native_n1_accept_in_preserves_parse_profile_and_uninitialized_error_order() {
-    let files = crate::tests::TestFiles::new();
-    let profile = crate::tests::fixture("profiles/testonly_tick_1_1_ohlc.json");
+    let files = crate::test_input_helpers::TestFiles::new();
+    let profile = crate::test_input_helpers::fixture("profiles/testonly_tick_1_1_ohlc.json");
     let missing = files.db().with_extension("missing-profile");
     for (input, selected) in [
         ("not-json".to_owned(), &missing),
@@ -740,8 +740,8 @@ fn native_n1_migrate_in_uses_caller_transaction_and_is_idempotent() {
 
 #[test]
 fn native_n1_s2_audit_keeps_original_missing_budget_adapter_rejection() {
-    let files = crate::tests::TestFiles::new();
-    crate::tests::init_test_db(&files);
+    let files = crate::test_input_helpers::TestFiles::new();
+    crate::test_input_helpers::init_test_db(&files);
     let (gate, _, _) = gate_with(60_000, 1 << 20);
     let owner =
         NativeOwner::begin(hooks(), gate, [(1, 1), (0, 1), (0, 2)], 0, identity_bound()).unwrap();
@@ -765,7 +765,7 @@ const NATIVE_S3_TEMPLATE_ENV: &str = "NEWCHAN_N1_S3_TEMPLATE_DB";
 fn native_s3_template_bytes() -> &'static [u8] {
     static BYTES: OnceLock<Vec<u8>> = OnceLock::new();
     BYTES.get_or_init(|| {
-        let files = crate::tests::TestFiles::new();
+        let files = crate::test_input_helpers::TestFiles::new();
         let mut producer = crate::v3::prepared::tests::Fixture::new();
         let (envelope, token) = producer.accept_begin(1, ("a", 0, 6, 12, 3, 7), 1);
         producer.publish(&envelope, &token).unwrap();
@@ -780,10 +780,10 @@ fn native_s3_template_bytes() -> &'static [u8] {
 }
 
 fn native_s3_template_file() -> &'static Path {
-    static FILE: OnceLock<(crate::tests::TestFiles, PathBuf)> = OnceLock::new();
+    static FILE: OnceLock<(crate::test_input_helpers::TestFiles, PathBuf)> = OnceLock::new();
     &FILE
         .get_or_init(|| {
-            let files = crate::tests::TestFiles::new();
+            let files = crate::test_input_helpers::TestFiles::new();
             let path = files.db();
             std::fs::write(&path, native_s3_template_bytes()).unwrap();
             (files, path)
@@ -791,8 +791,8 @@ fn native_s3_template_file() -> &'static Path {
         .1
 }
 
-fn native_s3_fixture() -> crate::tests::TestFiles {
-    let files = crate::tests::TestFiles::new();
+fn native_s3_fixture() -> crate::test_input_helpers::TestFiles {
+    let files = crate::test_input_helpers::TestFiles::new();
     let db = files.db();
     if let Ok(template) = std::env::var(NATIVE_S3_TEMPLATE_ENV) {
         std::fs::copy(template, &db).unwrap();
@@ -831,7 +831,7 @@ fn native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate
         .accept(
             &receipt,
             &native_input(),
-            &crate::tests::fixture("profiles/testonly_tick_1_1_ohlc.json"),
+            &crate::test_input_helpers::fixture("profiles/testonly_tick_1_1_ohlc.json"),
             crate::DEFAULT_WRITER_EPOCH,
             None,
         )
@@ -2172,7 +2172,12 @@ fn wal_existing32f(db: &Path, state: &Path) -> Existing {
     }
 }
 
-fn s3_wal32f() -> (crate::tests::TestFiles, [DevIno; 3], std::fs::File, u64) {
+fn s3_wal32f() -> (
+    crate::test_input_helpers::TestFiles,
+    [DevIno; 3],
+    std::fs::File,
+    u64,
+) {
     use std::os::unix::fs::MetadataExt;
     let files = native_s3_fixture();
     let conn = rusqlite::Connection::open(files.db()).unwrap();
@@ -2248,7 +2253,7 @@ fn native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job() {
         .accept(
             &receipt,
             &native_input(),
-            &crate::tests::fixture("profiles/testonly_tick_1_1_ohlc.json"),
+            &crate::test_input_helpers::fixture("profiles/testonly_tick_1_1_ohlc.json"),
             crate::DEFAULT_WRITER_EPOCH,
             None,
         )
