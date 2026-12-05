@@ -660,9 +660,17 @@ jobs:
     steps:
       - *rust-checkout
 
-      - uses: ./.github/actions/rust-job-setup
+      - id: setup
+        uses: ./.github/actions/rust-job-setup
         with:
           cache-release: ${{ (matrix.group == 'release-locks' || matrix.group == 'owned-h1') && 'true' || 'false' }}
+
+      # #1875：content 组前三个 cargo test 步共用 --features s_session（--bin、--lib 与 4 个 --test），
+      #   合并一次 --no-run 并行预编译重叠前端与非测试/测试 lib（4 核 Belay 同机实测 208s -> 191s），
+      #   后续三步复用产物，覆盖集合与独立失败可见性保持不变。
+      - name: cargo test — 预编译 s_session 共享测试目标（#1875）
+        if: ${{ !cancelled() && matrix.group == 'content' && steps.setup.outcome == 'success' }}
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --lib --bin s_structure_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --no-run --jobs "${CI_CARGO_JOBS:-1}"
 
       # #1404：成员来源回归单列先执行，避免已登记的默认域失败使本片新锁被跳过。
       #   #1588：该用例同时在 S bin 分片里执行（拆前即两处执行），本步保留其独立可见的信号。
@@ -854,14 +862,6 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      # #1394 整合（根裁定 A）：v3 history 的 Owned 文本/分配原型用例只在 s_allocation_json_testonly
-      #   构建编译；只编译不执行的锁按无锁计（#799），故单列一步执行。不依赖前面各步的产物。
-      # #1875：与 owned 同属 rust-test-s-session-extra-groups 矩阵，均维持 -O0 与同份 dev 第三方缓存；
-      #   迁至余量 >140s 的 content 组，将关键路径 owned（360s）缩短 ~80s，不增机、不改命令与覆盖集合。
-      - name: cargo test — v3 history Owned 分配原型（s_allocation_json_testonly，#1394）
-        if: ${{ !cancelled() && matrix.group == 'content' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_allocation_json_testonly --bin s_structure_session v3::history --jobs "${CI_CARGO_JOBS:-1}"
-
       # #1640：release-only 锁（S4 等，#[ignore = "release-only: …"]）此前只在 issue-1488-uo-iter.yml 执行，
       #   该 workflow 只在 codex/1488-uo-ci-20261019 推送时触发，PR 候选不覆盖。此处照搬其 release 步命令、
       #   清单与单测 2700 s 上限：生产增量构建 s_session,s_incremental，--release --ignored --exact 逐条执行。
@@ -1023,11 +1023,50 @@ jobs:
       - name: Fetch locked dependencies (network allowed, #1488)
         run: cargo fetch --locked
       - name: Optimize third-party dependencies in test builds (#1875)
+        id: opt2-deps
         run: |
           cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
           mkdir -p "$(dirname "$cfg")"
           flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
           echo "configured [profile.dev.package.\"*\"] opt-level = 2"
+      - name: Compute third-party dependency cache key (#1488 Sequence)
+        id: deps-cache-key
+        if: runner.environment != 'self-hosted'
+        run: |
+          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+          fp=$(
+            {
+              rustc -vV
+              python3 -V 2>&1
+              printf 'dev_debug=%s\n' "${CARGO_PROFILE_DEV_DEBUG:-default}"
+              cat "$cfg" 2>/dev/null || true
+            } | sha256sum | cut -c1-16
+          )
+          echo "fp=$fp" >> "$GITHUB_OUTPUT"
+      - name: Cache compiled third-party Cargo dependencies (#1488 Sequence, main only)
+        if: runner.environment != 'self-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.mode == 'Owned'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/1488-sequence-target/debug/deps/lib*
+            ~/1488-sequence-target/debug/build
+            ~/1488-sequence-target/debug/.fingerprint/*
+            !~/1488-sequence-target/debug/deps/libnewchan_rust*
+            !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-sequence-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Restore compiled third-party Cargo dependencies (#1488 Sequence, read-only from main)
+        if: runner.environment != 'self-hosted' && !(github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.mode == 'Owned')
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/1488-sequence-target/debug/deps/lib*
+            ~/1488-sequence-target/debug/build
+            ~/1488-sequence-target/debug/.fingerprint/*
+            !~/1488-sequence-target/debug/deps/libnewchan_rust*
+            !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-sequence-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-sequence-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Run sequence API, real memo, oracle and nonempty source locks (#1488)
         run: |
           set -euo pipefail
@@ -1208,6 +1247,16 @@ jobs:
       - name: Compile and run exact A B C locks (#1488)
         if: ${{ !cancelled() }}
         run: python3 ../.github/scripts/run-1488-delta-ci.py --mode "${{ matrix.mode }}" --output "$RUNNER_TEMP/1488-abc-${{ matrix.mode }}"
+      # #1394 整合（根裁定 A）：v3 history 的 Owned 文本/分配原型用例只在 s_allocation_json_testonly
+      #   构建编译；只编译不执行的锁按无锁计（#799），故单列一步执行。
+      # #1875：由 content 组迁至同特征 s-sequence-1488 (Owned) 作业，直接复用已编好的
+      #   s_session,s_allocation_json_testonly --bin s_structure_session（免 51s 冷编，content 缩短 ~76s）；
+      #   同属 ci-ok / rust-green 必检且在 opt2-deps 成功后不受前置测试失败跳过。
+      - name: cargo test — v3 history Owned 分配原型（s_allocation_json_testonly，#1394）
+        if: ${{ !cancelled() && matrix.mode == 'Owned' && steps.opt2-deps.outcome == 'success' }}
+        env:
+          RUST_TEST_THREADS: "4"
+        run: ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --bin s_structure_session v3::history
       - name: Upload sequence lock logs (#1488)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
