@@ -343,9 +343,8 @@ jobs:
   # PR run 39382771454 落在 EPYC 9V45，tb02w 1755s、job 31 分钟；PR run 39386754336 落在 EPYC 7763，tb02w 3877s、job 67 分钟。
   # 拆前 timeout 150（7e914f1e55，容纳单 job 全程）；拆后按各 job 实测分别设上限，仍兼作 #1406 挂死保护。
   rust-check:
-    # #1875：rust-check（~259 s）较 rust-test-default（~201 s）更慢，由 rust-check 占首批槽位、
-    #   把 rust-test-default 错峰排在 s-observer（~55 s）之后，使含 DevSkim 与独立 admission 工作流在内的
-    #   首批并发总计 ≤20（不排队），同时把 rust-check 完成时点提前 ~55–60 s。
+    # #1875：rust-check 与 rust-test-default 同占首批槽位，fixture-drift（~62 s）错峰排在 s-observer（~47 s）之后，
+    #   使含 DevSkim 与独立 admission 工作流在内的首批并发总计维持 ≤20。
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
@@ -512,10 +511,9 @@ jobs:
   # 既有 #[ignore]（theta_v0_fixture_drift、profile_*、oddeven_*_diagnosis 等
   # 需要 BTC 全量数据或 --release 的用例）维持现状，不在 #810 范围内摘除。
   rust-test-default:
-    # #1875：错峰排在 s-observer（~55 s）之后，与 rust-check 互换首批槽位，使含 DevSkim 与独立
-    #   admission 工作流在内的首批并发维持 ≤20；rust=true 时 s-observer 必跑，即使其失败本作业仍照常执行。
-    needs: [changes, s-observer]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    # #1875：回到首批槽位（与 fixture-drift 互换），消除约 64 s 错峰延迟；首批并发（含 DevSkim 与独立 admission）仍 ≤20。
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     # 拆前本步约 8.8 分钟（run 39358379553）。
     timeout-minutes: 45
@@ -1823,8 +1821,11 @@ jobs:
     # formal 无 Mathlib（lakefile.toml packages=[]），构建轻：本机 macOS arm64 实测
     # 冷启动 lake build 12.2s（090 照实：CI ubuntu 未实测，预期分钟级，大头是
     # elan 工具链下载，已由 cache 兜住；若实测超 10 分钟需加 formal/.lake/build 缓存）。
-    needs: changes
-    if: needs.changes.outputs.formal_math_only != 'true'
+    # #1875：错峰排在 s-observer（~47 s）之后，与 rust-test-default 互换首批槽位，使含 DevSkim 与独立
+    #   admission 工作流在内的首批并发维持 ≤20；formal_math_only!=true 时 s-observer 与本作业门控相同，
+    #   即使 s-observer 失败本作业仍照常执行（非 Rust PR 上 47+62=109 s 仍短于 test/sandcastle-ts 113 s）。
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
 
     steps:

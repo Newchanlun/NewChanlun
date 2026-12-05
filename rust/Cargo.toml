@@ -313,3 +313,59 @@ name = "production_session_entry"
 path = "tests/production_session_entry.rs"
 # 生产构建（production_session）跑拒绝类子集；production_session_testonly 跑全部（文件内 cfg 分流）。
 required-features = ["production_session"]
+
+# #1875：与各文件顶部 `#![cfg(feature = "...")]` 对齐，避免默认目标编译并链接 11 个空集成测试二进制。
+[[test]]
+name = "econ_oddeven_diagnosis"
+path = "tests/econ_oddeven_diagnosis.rs"
+required-features = ["backtest_bin"]
+
+[[test]]
+name = "history_simulation_entry"
+path = "tests/history_simulation_entry.rs"
+required-features = ["production_session"]
+
+[[test]]
+name = "q_owned_strict_decoder_contract"
+path = "tests/q_owned_strict_decoder_contract.rs"
+required-features = ["s_allocation_json_testonly"]
+
+[[test]]
+name = "s_content_array_scan"
+path = "tests/s_content_array_scan.rs"
+required-features = ["s_session"]
+
+[[test]]
+name = "s_content_contract"
+path = "tests/s_content_contract.rs"
+required-features = ["s_session"]
+
+[[test]]
+name = "s_content_fragment"
+path = "tests/s_content_fragment.rs"
+required-features = ["s_session"]
+
+[[test]]
+name = "s_content_job"
+path = "tests/s_content_job.rs"
+required-features = ["s_session"]
+
+[[test]]
+name = "s_content_key_subset"
+path = "tests/s_content_key_subset.rs"
+required-features = ["s_session"]
+
+[[test]]
+name = "s_content_path"
+path = "tests/s_content_path.rs"
+required-features = ["s_session"]
+
+[[test]]
+name = "s_content_sequence"
+path = "tests/s_content_sequence.rs"
+required-features = ["s_session"]
+
+[[test]]
+name = "s_content_wire"
+path = "tests/s_content_wire.rs"
+required-features = ["s_session"]
