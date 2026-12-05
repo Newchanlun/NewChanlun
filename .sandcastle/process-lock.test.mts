@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { chmodSync as chmod2, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync as sym2, writeFileSync } from "node:fs";
+import { chmodSync as chmod2, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync as sym2, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,11 +93,54 @@ test("两个并发重入争同一把残留锁：只有一个成功，另一个�
   const pid = deadPid(); await waitDead(pid);
   const script = join(d, "contend.mts");
   writeFileSync(script, `import { acquireLock } from ${JSON.stringify(here + "process-lock.mts")};
-try { const h = acquireLock(${JSON.stringify(lock)}, "/c"); console.log("WON"); setTimeout(() => { h.release(); }, 1500); } catch (e) { console.log("LOST " + (e instanceof Error ? e.message.slice(0, 80) : e)); }`);
+try {
+  const h = acquireLock(${JSON.stringify(lock)}, "/c");
+  console.log("WON");
+  let released = false;
+  const finish = () => { if (released) return; released = true; clearTimeout(timer); h.release(); process.stdin.destroy(); };
+  const timer = setTimeout(finish, 10000);
+  process.stdin.resume();
+  process.stdin.once("end", finish);
+} catch (e) {
+  console.log("LOST " + (e instanceof Error ? e.message.slice(0, 80) : e));
+}`);
   for (let round = 0; round < 3; round++) {
     write(lock, { pid, start: "Mon Jan  1 00:00:00 2024", host: hostname(), token: "old" + round, cwd: "/x" });
-    const run = () => new Promise<string>((res) => { let out = ""; const c = spawn(process.execPath, ["--import", loader, script], { stdio: ["ignore", "pipe", "inherit"] }); c.stdout.on("data", (b) => (out += b)); c.on("close", () => res(out)); });
-    const results = await Promise.all([run(), run(), run()]);
+    const children: Array<ReturnType<typeof spawn>> = [];
+    const winners: Array<ReturnType<typeof spawn>> = [];
+    let closedLosers = 0;
+    let timedOut = false;
+    const releaseWinners = () => { for (const w of winners) w.stdin?.end(); };
+    const maybeRelease = () => {
+      if (winners.length > 1 || (closedLosers >= 2 && winners.length > 0)) releaseWinners();
+    };
+    const roundTimer = setTimeout(() => {
+      timedOut = true;
+      for (const c of children) { c.stdin?.end(); if (c.exitCode === null && c.signalCode === null) c.kill("SIGKILL"); }
+    }, 15_000);
+    const run = () => new Promise<string>((res) => {
+      let out = "";
+      let isWinner = false;
+      const c = spawn(process.execPath, ["--import", loader, script], { stdio: ["pipe", "pipe", "inherit"] });
+      children.push(c);
+      c.stdout!.on("data", (b) => {
+        out += b;
+        if (!isWinner && out.startsWith("WON")) {
+          isWinner = true;
+          winners.push(c);
+          maybeRelease();
+        }
+      });
+      c.on("close", () => {
+        if (!isWinner) {
+          closedLosers++;
+          maybeRelease();
+        }
+        res(out);
+      });
+    });
+    const results = await Promise.all([run(), run(), run()]).finally(() => clearTimeout(roundTimer));
+    assert.equal(timedOut, false, `round ${round} timed out: ${JSON.stringify(results)}`);
     assert.equal(results.filter((r) => r.startsWith("WON")).length, 1, JSON.stringify(results));
     assert.equal(results.filter((r) => r.startsWith("LOST")).length, 2, JSON.stringify(results));
     assert.ok(!existsSync(`${lock}.takeover`), "守卫已释放");
@@ -107,15 +150,31 @@ try { const h = acquireLock(${JSON.stringify(lock)}, "/c"); console.log("WON"); 
 
 // —— 通过 runManagedMerge 的端到端：宿主归并（无冲突）与冲突（Docker 门禁所在回调）两条路径 ——
 const report = (files: string[]) => `<sandcastle-result>${JSON.stringify({ status: "ready", files, verification: [] })}</sandcastle-result>`;
-function fixture(conflict: boolean) {
-  const cwd = dir(); const evidence = dir();
+const fixtureTemplates = new Map<boolean, { cwd: string; base: string; shas: string[] }>();
+const templateDirs: string[] = [];
+process.on("exit", () => { for (const d of templateDirs) rmSync(d, { recursive: true, force: true }); });
+function getFixtureTemplate(conflict: boolean) {
+  let tpl = fixtureTemplates.get(conflict);
+  if (tpl) return tpl;
+  const cwd = dir();
+  templateDirs.push(cwd);
   const git = (...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
   git("init", "-b", "main"); git("config", "user.name", "T"); git("config", "user.email", "t@x");
   writeFileSync(join(cwd, "a.txt"), "base\n"); writeFileSync(join(cwd, "b.txt"), "base\n"); git("add", "."); git("commit", "-m", "base");
   const base = git("rev-parse", "HEAD"); const shas: string[] = [];
   for (const n of [1, 2]) { git("checkout", "-b", `sandcastle/issue-${n}`, base); writeFileSync(join(cwd, n === 1 || conflict ? "a.txt" : "b.txt"), `i${n}\n`); git("add", "."); git("commit", "-m", `i${n}`); shas.push(git("rev-parse", "HEAD")); }
+  git("checkout", "-b", "sandcastle/merge-lock", base);
+  tpl = { cwd, base, shas };
+  fixtureTemplates.set(conflict, tpl);
+  return tpl;
+}
+function fixture(conflict: boolean) {
+  const tpl = getFixtureTemplate(conflict);
+  const cwd = dir(); const evidence = dir();
+  cpSync(tpl.cwd, cwd, { recursive: true });
+  const git = (...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
+  const base = tpl.base; const shas = [...tpl.shas];
   const manifest: MergeManifest = { runId: "lock", branch: "sandcastle/merge-lock", base, inputs: shas.map((sha, i) => ({ issue: i + 1, branch: `sandcastle/issue-${i + 1}`, sha, acceptance: { head: sha, status: "accepted", reviewEvidence: "r", verificationEvidence: "v" } })) };
-  git("checkout", "-b", manifest.branch, base);
   return { cwd, evidence, git, base, shas, manifest, checkpoint: join(evidence, "checkpoint.json") };
 }
 function childRun(f: ReturnType<typeof fixture>, killAt: "conflict" | "verify", beforeKill = "") {
