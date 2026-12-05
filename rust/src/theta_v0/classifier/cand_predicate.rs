@@ -352,13 +352,24 @@ pub(crate) fn d3_prev_crossing_anchor<'a, T: D3Unit>(
     c: &Center,
     departure_only: bool,
 ) -> Option<&'a T> {
-    moves.iter().rfind(|m| {
-        m.direction() == Some(dir)
-            && m.end_index() <= bound
-            && (((!departure_only || m.start_index() >= c.end_index)
-                && d3_crosses_core(*m, dir, c))
-                || m.end_index() <= c.start_index)
-    })
+    let mut i = moves.len();
+    while i > 0 {
+        i -= 1;
+        let m = &moves[i];
+        let end = m.end_index();
+        if end > bound {
+            continue;
+        }
+        if m.direction() != Some(dir) {
+            continue;
+        }
+        if end <= c.start_index
+            || ((!departure_only || m.start_index() >= c.end_index) && d3_crosses_core(m, dir, c))
+        {
+            return Some(m);
+        }
+    }
+    None
 }
 
 /// DivCand^δ_{Θ,ℓ}(s,t)：背驰段候选四条件合取谓词。
@@ -434,7 +445,17 @@ pub fn div_cand_fail(input: &DivCandInput<'_>) -> Option<u8> {
         return Some(2);
     };
     // C（=s）自身须是「这次冲出中枢的那一段」（D-3 明文）；未跨界 = 中枢内震荡，非背驰段。
-    if !d3_crosses_core(s, s_dir, c) {
+    let (s_ext, crosses) = match delta {
+        Side::Long => {
+            let lo = s.rmove.lo();
+            (lo, lo < c.zd)
+        }
+        Side::Short => {
+            let hi = s.rmove.hi();
+            (hi, hi > c.zg)
+        }
+    };
+    if !crosses {
         return Some(2);
     }
     // s' = 往回最近的同方向跨界段（首次离开 = 进入段 `end_index ≤ c.start_index`；反复震荡 =
@@ -444,48 +465,50 @@ pub fn div_cand_fail(input: &DivCandInput<'_>) -> Option<u8> {
 
     // 条件3：Extreme。
     let extreme_ok = match delta {
-        Side::Long => s.rmove.lo() < s_prev.rmove.lo(), // 下跌段更低低点
-        Side::Short => s.rmove.hi() > s_prev.rmove.hi(), // 上涨段更高高点
+        Side::Long => s_ext < s_prev.rmove.lo(),  // 下跌段更低低点
+        Side::Short => s_ext > s_prev.rmove.hi(), // 上涨段更高高点
     };
     if !extreme_ok {
         return Some(3);
     }
 
     // 条件4（★#883：Weak 走 #990 收编后统一判据原语——默认 ForceL 教义档，MacdArea 对照档，
-    // 禁第二套力度引擎）。#988 同色口径：段方向 = delta 侧的反向走势（Long=下跌段 ⟹ Down
-    // 取绿柱，segments_diverge_or 同款映射）。
-    let dir = match delta {
-        Side::Long => Direction::Down,
-        Side::Short => Direction::Up,
-    };
-    // ★#1228：条件4 的 MACD 面积按 hist 坐标系取段——`close_src=Some` 时 hist 是 merged-bar 下标域
-    // （pipeline 增量路径），须把段的 source_index 区间映射到 hist 下标；`None` 时 hist 即
-    // source_index 域（econ_positive 全量路径），直读。映射失败（区间无 bar 落入）⟹ 面积 0.0。
-    let (prev_area, curr_area) = match close_src {
-        Some(src) => {
-            let prev = map_src_to_close_idx(src, s_prev.start_index, s_prev.end_index);
-            let curr = map_src_to_close_idx(src, s.start_index, s.end_index);
-            (
-                prev.map_or(0.0, |(a, b)| segment_macd_area(hist, a, b, dir)),
-                curr.map_or(0.0, |(a, b)| segment_macd_area(hist, a, b, dir)),
-            )
+    // 禁第二套力度引擎）。仅按当前 gauge 计算所需力度，无 5-proxy 源时其余档位直接判负。
+    let passed = match *gauge {
+        DivergenceGauge::ForceL => {
+            let l_c_lt_b = match (
+                segment_force_l(strokes, s_prev.start_index, s_prev.end_index),
+                segment_force_l(strokes, s.start_index, s.end_index),
+            ) {
+                (Some(lb), Some(lc)) => Some(lc < lb),
+                _ => None,
+            };
+            confirm_divergence_l(*gauge, false, None, l_c_lt_b)
         }
-        None => (
-            segment_macd_area(hist, s_prev.start_index, s_prev.end_index, dir),
-            segment_macd_area(hist, s.start_index, s.end_index, dir),
-        ),
+        DivergenceGauge::MacdArea => {
+            let dir = expected_dir;
+            let (prev_area, curr_area) = match close_src {
+                Some(src) => {
+                    let prev = map_src_to_close_idx(src, s_prev.start_index, s_prev.end_index);
+                    let curr = map_src_to_close_idx(src, s.start_index, s.end_index);
+                    (
+                        prev.map_or(0.0, |(a, b)| segment_macd_area(hist, a, b, dir)),
+                        curr.map_or(0.0, |(a, b)| segment_macd_area(hist, a, b, dir)),
+                    )
+                }
+                None => (
+                    segment_macd_area(hist, s_prev.start_index, s_prev.end_index, dir),
+                    segment_macd_area(hist, s.start_index, s.end_index, dir),
+                ),
+            };
+            let macd_c_lt_a = is_divergence(prev_area, curr_area);
+            confirm_divergence_l(*gauge, macd_c_lt_a, None, None)
+        }
+        DivergenceGauge::ThetaDom | DivergenceGauge::Conjunction | DivergenceGauge::ThetaLex => {
+            false
+        }
     };
-    let macd_c_lt_a = is_divergence(prev_area, curr_area);
-    // ForceL 教义判据 L(C)<L(B)（#873；段→笔反查 #989）：任一段区间无笔 ⟹ None ⟹ 无源不判。
-    let l_c_lt_b = match (
-        segment_force_l(strokes, s_prev.start_index, s_prev.end_index),
-        segment_force_l(strokes, s.start_index, s.end_index),
-    ) {
-        (Some(lb), Some(lc)) => Some(lc < lb),
-        _ => None,
-    };
-    // 无 5-proxy 源（ThetaDom/ThetaLex/Conjunction 档恒不判，见 DivCandInput.gauge 文档）。
-    if confirm_divergence_l(*gauge, macd_c_lt_a, None, l_c_lt_b) {
+    if passed {
         None
     } else {
         Some(4)

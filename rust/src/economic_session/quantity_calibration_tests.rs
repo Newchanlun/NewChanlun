@@ -1177,9 +1177,7 @@ fn r2_expired_q_rebase_changes_nothing_in_service() {
     m["clock"]["plan"]["messages"]["app-2"] = json!({"received_ns":late.to_string(),"first_known_ns":(late + 1).to_string(),"commit_ns":(late + 2).to_string()});
     std::fs::write(space.0.join("manifest.json"), canonical_json(&m)).unwrap();
     let cs = configs(&space.0);
-    for c in &cs {
-        store::init(c).unwrap();
-    }
+    init_all(&cs);
     let (mut e, _) = store::open(&cs[0].db, false).unwrap();
     let (mut b, _) = store::open(&cs[1].db, false).unwrap();
     let text = chain_raw(V2, "53333");
@@ -1331,20 +1329,45 @@ fn public(config: &store::Config) -> Value {
     )
 }
 
+fn init_all(cs: &[store::Config]) {
+    std::thread::scope(|s| {
+        let handles: Vec<_> = cs
+            .iter()
+            .map(|c| s.spawn(move || store::init(c).unwrap()))
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+    });
+}
+
+fn public_all(cs: &[store::Config]) -> Vec<Value> {
+    std::thread::scope(|s| {
+        let handles: Vec<_> = cs.iter().map(|c| s.spawn(move || public(c))).collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    })
+}
+
 /// 新进程恢复入口：只由 `v3_service_chain_queries_and_recovers_in_a_new_process` 以子进程调用。
 #[test]
 #[ignore = "仅供 #1715 /3 新进程恢复子进程调用"]
 fn v3_recovery_child() {
     let dir =
         PathBuf::from(std::env::var_os("TB1715_RECOVERY_WORK").expect("child work dir required"));
-    let out: Vec<Value> = configs(&dir)
-        .iter()
-        .map(|c| {
-            let recovered = store::recover(c).unwrap();
-            let (db, _) = store::open(&c.db, true).unwrap();
-            json!({"domain":c.domain,"recovered_kind":recovered["kind"],"image":store::latest(&db).unwrap().3,"public":public(c)})
-        })
-        .collect();
+    let cs = configs(&dir);
+    let out: Vec<Value> = std::thread::scope(|s| {
+        let handles: Vec<_> = cs
+            .iter()
+            .map(|c| {
+                s.spawn(move || {
+                    let recovered = store::recover(c).unwrap();
+                    let (db, _) = store::open(&c.db, true).unwrap();
+                    json!({"domain":c.domain,"recovered_kind":recovered["kind"],"image":store::latest(&db).unwrap().3,"public":public(c)})
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
     std::fs::write(
         dir.join("child.json"),
         canonical_json(&json!({"pid":std::process::id(),"domains":out})),
@@ -1358,9 +1381,7 @@ fn v3_service_chain_queries_and_recovers_in_a_new_process() {
     let m = chain_manifest(&space, true);
     std::fs::write(space.0.join("manifest.json"), canonical_json(&m)).unwrap();
     let cs = configs(&space.0);
-    for c in &cs {
-        store::init(c).unwrap();
-    }
+    init_all(&cs);
     let (mut e, _) = store::open(&cs[0].db, false).unwrap();
     let (mut b, _) = store::open(&cs[1].db, false).unwrap();
     let text = chain_raw(V2, "53333");
@@ -1413,7 +1434,7 @@ fn v3_service_chain_queries_and_recovers_in_a_new_process() {
     );
     assert_eq!(store::latest(&b).unwrap().3, image);
     // 公共查询读到同一冻结定标。
-    let before: Vec<Value> = cs.iter().map(public).collect();
+    let before: Vec<Value> = public_all(&cs);
     let view = &before[1][0];
     assert_eq!(
         view["image"]["book"]["funding"]["quantity_calibration"],
@@ -1458,9 +1479,7 @@ fn v3_unsigned_waits_in_e_and_resolve_cannot_clear_it() {
     m["chongs"][0]["funding"]["quantity_calibration"]["signature"] = json!("AwaitingPolicy");
     std::fs::write(space.0.join("manifest.json"), canonical_json(&m)).unwrap();
     let cs = configs(&space.0);
-    for c in &cs {
-        store::init(c).unwrap();
-    }
+    init_all(&cs);
     let (mut e, _) = store::open(&cs[0].db, false).unwrap();
     let (mut b, _) = store::open(&cs[1].db, false).unwrap();
     let text = chain_raw(V2, "53333");
@@ -1824,7 +1843,7 @@ fn v3_transfer_service_chain_recovers_e_and_both_b_in_a_new_process() {
     assert_eq!([0, SRC, DST].map(|o| c.commits(o)), commits);
     assert_eq!(c.image(DST), image);
     let images = [0, SRC, DST].map(|o| c.image(o));
-    let before: Vec<Value> = c.cs.iter().map(public).collect();
+    let before: Vec<Value> = public_all(&c.cs);
     assert_eq!(
         before[DST][0]["image"]["book"]["funding"]["quantity_calibration"],
         *cal
@@ -1881,7 +1900,7 @@ fn v3_transfer_service_chain_recovers_e_and_both_b_in_a_new_process() {
 /// 已提交的源扣账保持原样（沿既有转移合同，不另造回滚）。
 #[test]
 fn v3_transfer_target_rejections_change_nothing() {
-    for (tag, u_q, u_c, late, want) in [
+    let cases = [
         (
             "1715-v3-301",
             "301",
@@ -1896,28 +1915,39 @@ fn v3_transfer_target_rejections_change_nothing() {
             Some(T0 + 365 * DAY),
             "PolicyExpired：原件 known_at 2027-10-21 超过 funding-record 有效期",
         ),
-    ] {
-        let space = Space::new(tag);
-        let m = transfer_chain_manifest(&space, u_q, u_c, late);
-        let mut c = Served::new(space, &m);
-        let (source, target) = v3_transfer_documents();
-        for i in 0..5 {
-            let cap = c.capture(&format!("cap-{i}"), &source, i);
-            assert_eq!(cap["kind"], "Recorded", "{tag} S/{i}: {cap}");
-            let app = c.apply(SRC, &format!("app-{i}"), &cap);
-            assert_eq!(app["kind"], "Applied", "{tag} S/{i}: {app}");
+    ];
+    std::thread::scope(|s| {
+        let handles: Vec<_> = cases
+            .into_iter()
+            .map(|(tag, u_q, u_c, late, want)| {
+                s.spawn(move || {
+                    let space = Space::new(tag);
+                    let m = transfer_chain_manifest(&space, u_q, u_c, late);
+                    let mut c = Served::new(space, &m);
+                    let (source, target) = v3_transfer_documents();
+                    for i in 0..5 {
+                        let cap = c.capture(&format!("cap-{i}"), &source, i);
+                        assert_eq!(cap["kind"], "Recorded", "{tag} S/{i}: {cap}");
+                        let app = c.apply(SRC, &format!("app-{i}"), &cap);
+                        assert_eq!(app["kind"], "Applied", "{tag} S/{i}: {app}");
+                    }
+                    let debited = c.image(SRC);
+                    let incoming = c.capture("cap-5", &target, 0);
+                    assert_eq!(incoming["kind"], "Recorded", "{tag}: {incoming}");
+                    let before = (c.image(DST), c.commits(DST));
+                    let got = c.apply(DST, "app-5", &incoming);
+                    assert!(
+                        got["error"].as_str().is_some_and(|e| e.starts_with(want)),
+                        "{tag}: {got}"
+                    );
+                    assert_eq!((c.image(DST), c.commits(DST)), before, "{tag}");
+                    assert_eq!(c.receipts(DST), 0, "{tag}");
+                    assert_eq!(c.image(SRC), debited, "{tag}");
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
         }
-        let debited = c.image(SRC);
-        let incoming = c.capture("cap-5", &target, 0);
-        assert_eq!(incoming["kind"], "Recorded", "{tag}: {incoming}");
-        let before = (c.image(DST), c.commits(DST));
-        let got = c.apply(DST, "app-5", &incoming);
-        assert!(
-            got["error"].as_str().is_some_and(|e| e.starts_with(want)),
-            "{tag}: {got}"
-        );
-        assert_eq!((c.image(DST), c.commits(DST)), before, "{tag}");
-        assert_eq!(c.receipts(DST), 0, "{tag}");
-        assert_eq!(c.image(SRC), debited, "{tag}");
-    }
+    });
 }

@@ -168,11 +168,115 @@ impl ShadowStats {
     }
 }
 
+const SMALL_LOOKUP_LIMIT: usize = 16;
+
+struct LiveSlots {
+    inline: [(VoiceKey, Option<ActiveLeg>); SMALL_LOOKUP_LIMIT],
+    inline_len: usize,
+    overflow: Vec<(VoiceKey, Option<ActiveLeg>)>,
+}
+
+impl LiveSlots {
+    fn new() -> Self {
+        Self {
+            inline: [(
+                VoiceKey {
+                    level: 0,
+                    dir: VoiceSide::Flat,
+                },
+                None,
+            ); SMALL_LOOKUP_LIMIT],
+            inline_len: 0,
+            overflow: Vec::new(),
+        }
+    }
+
+    fn contains_key(&self, key: VoiceKey) -> bool {
+        let mut i = 0;
+        while i < self.inline_len {
+            if self.inline[i].0 == key {
+                return true;
+            }
+            i += 1;
+        }
+        self.overflow.iter().any(|(k, _)| *k == key)
+    }
+
+    fn insert_if_absent(&mut self, key: VoiceKey, leg: Option<ActiveLeg>) {
+        if self.contains_key(key) {
+            return;
+        }
+        if self.inline_len < SMALL_LOOKUP_LIMIT {
+            self.inline[self.inline_len] = (key, leg);
+            self.inline_len += 1;
+        } else {
+            self.overflow.push((key, leg));
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.inline_len == 0
+    }
+}
+
+#[derive(Debug, Default)]
+struct VoiceMap(Vec<(VoiceKey, VoiceState)>);
+
+impl VoiceMap {
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    fn position(&self, key: VoiceKey) -> Option<usize> {
+        self.0.iter().position(|(k, _)| *k == key)
+    }
+
+    fn get_at(&self, idx: usize) -> &VoiceState {
+        &self.0[idx].1
+    }
+
+    fn set_or_push(&mut self, idx: Option<usize>, key: VoiceKey, state: VoiceState) {
+        if let Some(i) = idx {
+            self.0[i].1 = state;
+        } else {
+            self.0.push((key, state));
+        }
+    }
+
+    fn retain_keys<F: FnMut(VoiceKey) -> bool>(&mut self, mut keep: F) {
+        self.0.retain(|(k, _)| keep(*k));
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    #[cfg(test)]
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    #[cfg(test)]
+    fn get(&self, key: &VoiceKey) -> Option<&VoiceState> {
+        self.0.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+}
+
+#[cfg(test)]
+impl std::ops::Index<&VoiceKey> for VoiceMap {
+    type Output = VoiceState;
+
+    fn index(&self, key: &VoiceKey) -> &Self::Output {
+        self.get(key).expect("no entry found for key")
+    }
+}
+
 /// shadow 声部簿：跨 bar 持久的每 slot [`VoiceState`]（P7 检测器/步计数连续；
 /// 腿槽每 bar 由生产活动集镜像覆写——channel 不建腿不清腿）。
 #[derive(Debug, Default)]
 pub(crate) struct ShadowVoiceBook {
-    voices: HashMap<VoiceKey, VoiceState>,
+    voices: VoiceMap,
     records: Vec<ShadowStepRecord>,
     stats: ShadowStats,
 }
@@ -191,69 +295,101 @@ impl ShadowVoiceBook {
         parent_projections: &[ParentCertificateProjection],
         trace: &StepTrace,
     ) {
+        if prev_active.is_empty() && gamma.is_empty() {
+            self.voices.clear();
+            return;
+        }
+
         // ① 本 bar slot 集：持仓 slot（活动集 (level,σ)，interp 规则3/4 slot 唯一性）∪
         //    候选 slot（gamma 可交易方向——空仓侧 P6 裁决对象，与生产喂 interpret 同一 χ 后集）。
-        let mut held: HashMap<VoiceKey, ActiveLeg> = HashMap::new();
+        let mut live_slots = LiveSlots::new();
         for leg in prev_active {
             if leg.dir == VoiceSide::Flat {
                 continue; // Flat 不应入活动集（ActiveLeg doc）——防御跳过，不冒充裁决对象。
             }
             // 同级同向多腿不应出现（slot 唯一性）；防御取首条，不多头裁决。
-            held.entry(VoiceKey {
-                level: leg.level,
-                dir: leg.dir,
-            })
-            .or_insert(*leg);
+            live_slots.insert_if_absent(
+                VoiceKey {
+                    level: leg.level,
+                    dir: leg.dir,
+                },
+                Some(*leg),
+            );
         }
-        let mut live_keys: HashSet<VoiceKey> = held.keys().copied().collect();
         for c in gamma {
             if c.dir == VoiceSide::Flat {
                 continue;
             }
-            live_keys.insert(VoiceKey {
-                level: c.level,
-                dir: c.dir,
-            });
+            live_slots.insert_if_absent(
+                VoiceKey {
+                    level: c.level,
+                    dir: c.dir,
+                },
+                None,
+            );
+        }
+        if live_slots.is_empty() {
+            self.voices.clear();
+            return;
         }
 
         // 生产事实索引（#201 阶段 B：持仓声部由 `StepTrace.verdicts` 显式裁决序列单源推导——
-        // trace/裁决层统一；CloseReverseOpen 源头区分查 `overlay_closes` 保留桶、空仓声部查
-        // `opened` 保留桶——加轨不减轨，五桶全部保留）。
-        let verdicts: HashMap<ElementId, ExitType> =
-            trace.verdicts.iter().map(|v| (v.leg.id, v.exit)).collect();
-        let overlay: HashSet<ElementId> = trace.overlay_closes.iter().map(|l| l.id).collect();
-        let opened: HashSet<VoiceKey> = trace
-            .opened
-            .iter()
-            .map(|(c, _l)| VoiceKey {
-                level: c.level,
-                dir: c.dir,
-            })
-            .collect();
+        // 小集合直接切片扫描免每 bar HashMap/HashSet 分配与 SipHash；超过阈值自动切回哈希表）。
+        let verdicts_map: Option<HashMap<ElementId, ExitType>> =
+            if trace.verdicts.len() > SMALL_LOOKUP_LIMIT {
+                Some(trace.verdicts.iter().map(|v| (v.leg.id, v.exit)).collect())
+            } else {
+                None
+            };
+        let overlay_set: Option<HashSet<ElementId>> =
+            if trace.overlay_closes.len() > SMALL_LOOKUP_LIMIT {
+                Some(trace.overlay_closes.iter().map(|l| l.id).collect())
+            } else {
+                None
+            };
+        let opened_set: Option<HashSet<VoiceKey>> = if trace.opened.len() > SMALL_LOOKUP_LIMIT {
+            Some(
+                trace
+                    .opened
+                    .iter()
+                    .map(|(c, _l)| VoiceKey {
+                        level: c.level,
+                        dir: c.dir,
+                    })
+                    .collect(),
+            )
+        } else {
+            None
+        };
 
         // ② 逐 slot：镜像构造/覆写 voice → step_voice 裁决 → 比对 → shadow_observe 推进。
-        for key in live_keys.iter().copied() {
-            let leg = held.get(&key).copied();
+        let inline_slice = &live_slots.inline[..live_slots.inline_len];
+        for &(key, leg) in inline_slice.iter().chain(live_slots.overflow.iter()) {
             let input = VoiceStepInput {
                 force_flat,
-                candidates: gamma.to_vec(), // 按声部分发 clone；谓词自带级别过滤。
+                candidates: if gamma.is_empty() {
+                    Vec::new()
+                } else {
+                    gamma.to_vec() // 按声部分发 clone；谓词自带级别过滤。
+                },
                 parent_kappa: ParentKappa::Unknown, // 票面降级（fog 在册，模块 doc）。
                 parent_projections: match &leg {
                     // P4/P7 只消费「以本声部腿为父」的投影（trigger_projection_sound 逐字段
                     // 匹配 parent_id；P7 projection_now 口径 = 本声部父投影非空；#282：P5
                     // 消费面随槽删除）。
-                    Some(l) => parent_projections
+                    Some(l) if !parent_projections.is_empty() => parent_projections
                         .iter()
                         .filter(|p| p.parent_id() == l.id)
                         .copied()
                         .collect(),
-                    None => Vec::new(), // 空仓声部无父腿 ⟹ 无投影（P7 域护栏外）。
+                    _ => Vec::new(), // 空仓声部无父腿 ⟹ 无投影（P7 域护栏外）。
                 },
             };
             // voice 状态：同 id 腿延续 ⟹ 检测器/步计数持久（腿槽覆写为生产真腿——
             // source_index 随父延伸漂移，id/lambda 稳定）；持仓边界（id 切换/空仓↔持仓）
             // ⟹ 重置（「本级持仓期间」字面边界，对齐 advance 持仓期语义）。
-            let state = match (self.voices.get(&key), leg) {
+            let existing_pos = self.voices.position(key);
+            let state = match (existing_pos.map(|idx| self.voices.get_at(idx)), leg) {
                 (Some(v), Some(l)) if v.leg.map(|x| x.id) == Some(l.id) => {
                     VoiceState { leg: Some(l), ..*v }
                 }
@@ -270,7 +406,14 @@ impl ShadowVoiceBook {
                 },
             };
             let (cid, dec) = channel::step_voice(&state, &input);
-            let fact = production_fact(leg, key, &verdicts, &overlay, &opened);
+            let fact = production_fact(
+                leg,
+                key,
+                trace,
+                verdicts_map.as_ref(),
+                overlay_set.as_ref(),
+                opened_set.as_ref(),
+            );
             let kind = classify(dec, fact);
             self.stats.bump(kind);
             if kind != DivergenceKind::Match {
@@ -286,11 +429,11 @@ impl ShadowVoiceBook {
                 });
             }
             // 推进（Hold 转移语义：只推进检测器/步计数；仓位转移由生产侧承担）。
-            self.voices
-                .insert(key, channel::shadow_observe(&state, &input));
+            let observed = channel::shadow_observe(&state, &input);
+            self.voices.set_or_push(existing_pos, key, observed);
         }
         // ③ 消失 slot（无腿且无候选）从簿清除——持仓/观测边界不跨 bar 残留。
-        self.voices.retain(|k, _| live_keys.contains(k));
+        self.voices.retain_keys(|k| live_slots.contains_key(k));
     }
 
     /// 分歧记录（仅 `kind != Match`）。
@@ -373,22 +516,46 @@ impl ShadowVoiceBook {
 fn production_fact(
     leg: Option<ActiveLeg>,
     key: VoiceKey,
-    verdicts: &HashMap<ElementId, ExitType>,
-    overlay: &HashSet<ElementId>,
-    opened: &HashSet<VoiceKey>,
+    trace: &StepTrace,
+    verdicts: Option<&HashMap<ElementId, ExitType>>,
+    overlay: Option<&HashSet<ElementId>>,
+    opened: Option<&HashSet<VoiceKey>>,
 ) -> ProductionFact {
     match leg {
-        Some(l) => match verdicts.get(&l.id) {
-            Some(ExitType::Hold) => ProductionFact::Held,
-            Some(ExitType::RiskExit) => ProductionFact::RiskExited,
-            Some(ExitType::CloseReverseOpen) if overlay.contains(&l.id) => {
-                ProductionFact::OverlayClosed
+        Some(l) => {
+            let exit = match verdicts {
+                Some(map) => map.get(&l.id).copied(),
+                None => trace
+                    .verdicts
+                    .iter()
+                    .rev()
+                    .find(|v| v.leg.id == l.id)
+                    .map(|v| v.exit),
+            };
+            match exit {
+                Some(ExitType::Hold) => ProductionFact::Held,
+                Some(ExitType::RiskExit) => ProductionFact::RiskExited,
+                Some(ExitType::CloseReverseOpen)
+                    if match overlay {
+                        Some(set) => set.contains(&l.id),
+                        None => trace.overlay_closes.iter().any(|x| x.id == l.id),
+                    } =>
+                {
+                    ProductionFact::OverlayClosed
+                }
+                Some(e) => ProductionFact::Closed(e),
+                None => ProductionFact::SilentDropped,
             }
-            Some(e) => ProductionFact::Closed(*e),
-            None => ProductionFact::SilentDropped,
-        },
+        }
         None => {
-            if opened.contains(&key) {
+            let is_opened = match opened {
+                Some(set) => set.contains(&key),
+                None => trace
+                    .opened
+                    .iter()
+                    .any(|(c, _)| c.level == key.level && c.dir == key.dir),
+            };
+            if is_opened {
                 ProductionFact::Opened
             } else {
                 ProductionFact::Idle

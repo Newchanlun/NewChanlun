@@ -54,13 +54,18 @@ impl Session {
                 store::Config::load(&path, &db, id).unwrap()
             })
             .collect();
-        let connections = configs
-            .iter()
-            .map(|c| {
-                store::init(c).unwrap();
-                store::open(&c.db, false).unwrap().0
-            })
-            .collect();
+        let connections = std::thread::scope(|s| {
+            let handles: Vec<_> = configs
+                .iter()
+                .map(|c| {
+                    s.spawn(move || {
+                        store::init(c).unwrap();
+                        store::open(&c.db, false).unwrap().0
+                    })
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap()).collect()
+        });
         Self {
             _space: space,
             configs,
@@ -98,9 +103,21 @@ impl Session {
         store::latest(&self.connections[owner]).unwrap().3
     }
     pub(super) fn audit(&self) {
-        for (c, config) in self.connections.iter().zip(&self.configs) {
-            store::audit(c, config).unwrap();
-        }
+        std::thread::scope(|s| {
+            let handles: Vec<_> = self
+                .configs
+                .iter()
+                .map(|config| {
+                    s.spawn(move || {
+                        let (db, _) = store::open(&config.db, true).unwrap();
+                        store::audit(&db, config).unwrap();
+                    })
+                })
+                .collect();
+            for h in handles {
+                h.join().unwrap();
+            }
+        });
     }
     pub(super) fn has_receipt(&self, owner: usize, allocation_id: &str) -> bool {
         store::row(&self.connections[owner], "receipts", allocation_id)
@@ -108,9 +125,16 @@ impl Session {
             .is_some()
     }
     pub(super) fn recover_all(&self) {
-        for config in &self.configs {
-            store::recover(config).unwrap();
-        }
+        std::thread::scope(|s| {
+            let handles: Vec<_> = self
+                .configs
+                .iter()
+                .map(|config| s.spawn(move || store::recover(config).unwrap()))
+                .collect();
+            for h in handles {
+                h.join().unwrap();
+            }
+        });
         self.audit();
     }
     pub(super) fn allocated(&self, owner: usize) -> u64 {
