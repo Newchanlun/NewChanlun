@@ -1247,8 +1247,8 @@ fn observation_births(
             continue;
         }
         let digest = match projection.as_deref_mut() {
-            Some(p) => p.string_digest(store, &id)?,
-            None => hash_view(store, VV::String(&id))?,
+            Some(p) if store.ordinary_unmetered_fast_qualified() => p.string_digest(store, &id)?,
+            _ => hash_view(store, VV::String(&id))?,
         };
         out.insert_admitted(digest, b, store).map_err(err)?;
     }
