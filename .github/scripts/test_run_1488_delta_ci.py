@@ -267,5 +267,71 @@ class SameBinaryFailClosedTest(unittest.TestCase):
             self.assertIn("已改变", report["targets"]["bin"].get("error", ""))
 
 
+class LibOptLevelOverrideTest(unittest.TestCase):
+    def _run_with_env(self, target: str, lib_opt: str | None):
+        import os
+        import tempfile
+        from unittest import mock
+
+        seen = []
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            out = root / "out"
+            out.mkdir()
+            exe = root / ("newchan_rust" if target == "lib" else "s_structure_session")
+            exe.write_bytes(b"bin")
+            digest = MODULE.sha256(exe)
+            lock = {"name": "m::only", "lane": "L", "target": target, "modes": ["Native"]}
+            report = {"targets": {}}
+
+            def fake_run(argv, cwd, log_path, receipts):
+                seen.append(argv)
+                if "--no-run" in argv:
+                    log_path.write_text("")
+                elif "--list" in argv:
+                    log_path.write_text("m::only: test\n")
+                else:
+                    log_path.write_text(
+                        "test m::only ... ok\n"
+                        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out\n"
+                    )
+                return 0
+
+            env_patch = {} if lib_opt is None else {"CI_1488_LIB_OPT_LEVEL": lib_opt}
+            with (
+                mock.patch.dict(os.environ, env_patch, clear=False),
+                mock.patch.object(MODULE, "required_locks", return_value=[lock]),
+                mock.patch.object(MODULE, "run_logged", side_effect=fake_run),
+                mock.patch.object(MODULE, "select_binary", return_value={"path": str(exe), "sha256": digest}),
+                mock.patch.object(MODULE, "same_binary", return_value=None),
+                mock.patch.object(MODULE, "_hash_and_stat", return_value=(digest, (1, 1, 1, 1, 1))),
+            ):
+                if lib_opt is None:
+                    os.environ.pop("CI_1488_LIB_OPT_LEVEL", None)
+                ok = MODULE.run_target(root, root, out, target, "Native", report)
+        return ok, seen, report["targets"][target]
+
+    def test_lib_opt_level_applies_only_to_lib_target(self):
+        ok_lib, seen_lib, _ = self._run_with_env("lib", "0")
+        self.assertTrue(ok_lib)
+        self.assertIn("--config", seen_lib[0])
+        self.assertIn("profile.dev.package.newchan_rust.opt-level=0", seen_lib[0])
+
+        ok_bin, seen_bin, _ = self._run_with_env("bin", "0")
+        self.assertTrue(ok_bin)
+        self.assertNotIn("--config", seen_bin[0])
+
+    def test_lib_opt_level_unset_preserves_default_command(self):
+        ok, seen, _ = self._run_with_env("lib", None)
+        self.assertTrue(ok)
+        self.assertNotIn("--config", seen[0])
+
+    def test_lib_opt_level_rejects_invalid_value(self):
+        ok, seen, result = self._run_with_env("lib", "invalid")
+        self.assertFalse(ok)
+        self.assertEqual(seen, [])
+        self.assertIn("非法 CI_1488_LIB_OPT_LEVEL", result.get("error", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

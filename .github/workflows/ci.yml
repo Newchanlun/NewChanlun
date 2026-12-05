@@ -1300,6 +1300,11 @@ jobs:
             !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
           key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
       - name: Run Native candidate fields, union and shared path locks (#1488)
+        env:
+          # #1875：4 核 GitHub 托管机上 --lib --bin 同开 -O1 竞争核数（run 47472658646 编 305s，全部 --lib 锁仅跑 0.05s）；
+          #   仅在非 self-hosted 机把 --lib 降回 -O0（debug-assertions/overflow-checks 与第三方 -O2 保持不变），
+          #   Boat 多核机维持原并行 --lib --bin -O1 预编译。
+          CI_1488_LIB_OPT_LEVEL: ${{ runner.environment != 'self-hosted' && '0' || '' }}
         run: |
           set -euo pipefail
           run_logged() {
@@ -1359,8 +1364,13 @@ jobs:
               }
             done
           }
-          # #1875：并行预编 --lib 与 --bin s_structure_session，避免后续 --lib 串行重跑 ~54s。
-          run_logged prebuild ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --lib --bin s_structure_session
+          # #1875：多核机并行预编 --lib 与 --bin s_structure_session；4 核托管机（CI_1488_LIB_OPT_LEVEL 非空）
+          #   只以 -O1 预编 --bin，--lib 单独以指定优化档编译，避免 --lib -O1 在 4 核上拖慢总墙钟。
+          if [ -n "${CI_1488_LIB_OPT_LEVEL:-}" ]; then
+            run_logged prebuild ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --bin s_structure_session
+          else
+            run_logged prebuild ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --lib --bin s_structure_session
+          fi
           run_suite native-fields native_candidate_fields --bin s_structure_session
           require_passed native-fields \
             v3::object_index::tests::native_candidate_fields_component_exact_metadata_slot_and_late_null_gates \
@@ -1370,12 +1380,18 @@ jobs:
             v3::object_index::tests::native_candidate_union_second_root_errors_have_no_put_or_future_wire_repair_and_budget_refuses \
             v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads \
             v3::prepared::tests::native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision
-          run_suite native-path s_content::path::fixed_fields_tests --lib
+          if [ -n "${CI_1488_LIB_OPT_LEVEL:-}" ]; then
+            run_suite native-path s_content::path::fixed_fields_tests --lib --config "profile.dev.package.newchan_rust.opt-level=${CI_1488_LIB_OPT_LEVEL}"
+          else
+            run_suite native-path s_content::path::fixed_fields_tests --lib
+          fi
           require_passed native-path \
             s_content::path::fixed_fields_tests::fixed_fields_exact_matches_existing_refs_and_rejects_before_read_above_bound \
             s_content::path::fixed_fields_tests::fixed_metadata_missing_errors_follow_consumption_order_not_schema_scan
       - name: Compile and run exact Native A B C locks (#1488)
         if: ${{ !cancelled() }}
+        env:
+          CI_1488_LIB_OPT_LEVEL: ${{ runner.environment != 'self-hosted' && '0' || '' }}
         run: python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --output "$RUNNER_TEMP/1488-abc-Native"
       - name: Upload Native fixed-field lock logs (#1488)
         if: ${{ !cancelled() }}
