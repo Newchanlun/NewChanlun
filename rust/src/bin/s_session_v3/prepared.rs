@@ -1877,6 +1877,141 @@ pub(crate) mod tests {
     use super::*;
     use crate::tests::located_ohlc_input;
     use std::sync::atomic::{AtomicU64, Ordering};
+    #[cfg(feature = "s_incremental")]
+    use std::sync::OnceLock;
+
+    const PREPARED_TEST_STACK_BYTES: usize = 8 * 1024 * 1024;
+
+    fn run_scoped_8m<T: Send, R: Send, F: Fn(T) -> R + Sync>(
+        items: Vec<T>,
+        max_workers: usize,
+        f: F,
+    ) -> Vec<R> {
+        let count = items.len();
+        if count <= 1 || max_workers <= 1 {
+            return items.into_iter().map(f).collect();
+        }
+        let workers = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .min(max_workers)
+            .min(count);
+        if workers <= 1 {
+            return items.into_iter().map(f).collect();
+        }
+        let queue = std::sync::Mutex::new(items.into_iter().enumerate());
+        let results: std::sync::Mutex<Vec<Option<R>>> =
+            std::sync::Mutex::new((0..count).map(|_| None).collect());
+        std::thread::scope(|scope| {
+            let mut handles = Vec::with_capacity(workers);
+            for _ in 0..workers {
+                let q = &queue;
+                let res = &results;
+                let func = &f;
+                handles.push(
+                    std::thread::Builder::new()
+                        .stack_size(PREPARED_TEST_STACK_BYTES)
+                        .spawn_scoped(scope, move || loop {
+                            let next = { q.lock().unwrap().next() };
+                            let Some((idx, item)) = next else { break };
+                            let out = func(item);
+                            res.lock().unwrap()[idx] = Some(out);
+                        })
+                        .expect("spawn prepared test worker"),
+                );
+            }
+            for h in handles {
+                h.join().expect("prepared test worker panicked");
+            }
+        });
+        results
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .map(|o| o.expect("prepared test worker missing result"))
+            .collect()
+    }
+
+    #[cfg(feature = "s_incremental")]
+    type ReachableSnapshot = (
+        Vec<Vec<u8>>,
+        std::collections::BTreeMap<Vec<u8>, (u8, Vec<u8>)>,
+    );
+
+    #[cfg(feature = "s_incremental")]
+    struct FourCommitStepBaseline {
+        batch_id: String,
+        snapshot: sc::ContentRef,
+        delta: sc::ContentRef,
+        message_receipt: Value,
+        tables: Vec<(String, Vec<Vec<RuntimeRootCell>>)>,
+        reachable: ReachableSnapshot,
+        cold_assemblies: Option<usize>,
+    }
+
+    #[cfg(feature = "s_incremental")]
+    const FOUR_COMMIT_ROWS: [(i64, (&str, i64, i64, i64, i64, i64), i64); 4] = [
+        (1, ("a", 0, 6, 12, 3, 7), 1),
+        (2, ("b", 10, 8, 16, 6, 12), 1),
+        (3, ("c", 20, 8, 13, 4, 7), 1),
+        (4, ("b", 10, 8, 17, 6, 12), 2),
+    ];
+
+    #[cfg(feature = "s_incremental")]
+    fn build_four_commit_baseline(cold_native: bool) -> Vec<FourCommitStepBaseline> {
+        let mut fixture = Fixture::new();
+        if cold_native {
+            fixture.runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
+            fixture.runtime.manifest_workspace = false;
+        }
+        let mut out = Vec::with_capacity(FOUR_COMMIT_ROWS.len());
+        for (n, row, revision) in FOUR_COMMIT_ROWS {
+            let (e, t) = fixture.accept_begin(n, row, revision);
+            let (r, cold_assemblies) = if cold_native {
+                content_manifest::take_assemble_call_reads_for_test();
+                let r = fixture.publish(&e, &t).unwrap();
+                let assemblies = content_manifest::take_assemble_call_reads_for_test().len();
+                let historical_cuts = (n - 1) as usize;
+                assert_eq!(
+                    assemblies,
+                    historical_cuts + 2,
+                    "gen{n} 无workspace须保留本次prepare和publish严格复核，不增加第三次组装"
+                );
+                (r, Some(assemblies))
+            } else {
+                (fixture.publish(&e, &t).unwrap(), None)
+            };
+            {
+                let tx = fixture.conn.transaction().unwrap();
+                let audited = state::audit(&tx).unwrap();
+                assert_eq!(audited.cuts.len(), n as usize);
+                assert_eq!(audited.raw.len(), n as usize);
+                assert!(!audited.objects.is_empty());
+            }
+            out.push(FourCommitStepBaseline {
+                batch_id: r.batch_id.as_str().to_owned(),
+                snapshot: (*r.snapshot).clone(),
+                delta: (*r.delta).clone(),
+                message_receipt: r.message_receipt,
+                tables: runtime_root_tables(&fixture.conn, true),
+                reachable: runtime_root_reachable_snapshot(&fixture.conn),
+                cold_assemblies,
+            });
+        }
+        out
+    }
+
+    #[cfg(feature = "s_incremental")]
+    fn ordinary_four_commit_baseline() -> &'static [FourCommitStepBaseline] {
+        static BASE: OnceLock<Vec<FourCommitStepBaseline>> = OnceLock::new();
+        BASE.get_or_init(|| build_four_commit_baseline(false))
+    }
+
+    #[cfg(feature = "s_incremental")]
+    fn cold_four_commit_baseline() -> &'static [FourCommitStepBaseline] {
+        static BASE: OnceLock<Vec<FourCommitStepBaseline>> = OnceLock::new();
+        BASE.get_or_init(|| build_four_commit_baseline(true))
+    }
 
     #[cfg(feature = "s_incremental")]
     #[test]
@@ -2109,8 +2244,7 @@ pub(crate) mod tests {
     #[cfg(feature = "s_incremental")]
     #[test]
     fn p6_source_partitions_real_owner_matches_originals_and_withdrawals() {
-        source_partitions_real_owner(false);
-        source_partitions_real_owner(true);
+        run_scoped_8m(vec![false, true], 2, source_partitions_real_owner);
     }
 
     #[cfg(feature = "s_incremental")]
@@ -2374,119 +2508,123 @@ pub(crate) mod tests {
             Token,
             Root(usize),
         }
-        for failure in [
-            Failure::Budget,
-            Failure::Commit,
-            Failure::Token,
-            Failure::Root(0),
-            Failure::Root(1),
-            Failure::Root(2),
-            Failure::Root(3),
-        ] {
-            let budget_refusal = failure == Failure::Budget;
-            let commit_failure = failure == Failure::Commit;
-            let fail_generation = if failure == Failure::Token { 1 } else { 3 };
-            let mut f = Fixture::new();
-            let db = f.db_path();
-            let path = db.with_file_name("source-fee-failure.sqlite");
-            let rule = meta_get_opt(&f.conn, "rule_revision").unwrap().unwrap();
-            let mut runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
-            runtime
-                .install_audit_ledger(
-                    audit_ledger::Ledger::fresh_source_partitions(
-                        &path,
-                        &db,
-                        audit_ledger::Identity {
-                            rule_revision: rule,
-                            content_identity: "TestOnly-fee-failure".into(),
-                            binary_commit: "test-only".into(),
-                        },
-                        64 * 1024 * 1024,
+        run_scoped_8m(
+            vec![
+                Failure::Budget,
+                Failure::Commit,
+                Failure::Token,
+                Failure::Root(0),
+                Failure::Root(1),
+                Failure::Root(2),
+                Failure::Root(3),
+            ],
+            4,
+            |failure| {
+                let budget_refusal = failure == Failure::Budget;
+                let commit_failure = failure == Failure::Commit;
+                let fail_generation = if failure == Failure::Token { 1 } else { 3 };
+                let mut f = Fixture::new();
+                let db = f.db_path();
+                let path = db.with_file_name("source-fee-failure.sqlite");
+                let rule = meta_get_opt(&f.conn, "rule_revision").unwrap().unwrap();
+                let mut runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
+                runtime
+                    .install_audit_ledger(
+                        audit_ledger::Ledger::fresh_source_partitions(
+                            &path,
+                            &db,
+                            audit_ledger::Identity {
+                                rule_revision: rule,
+                                content_identity: "TestOnly-fee-failure".into(),
+                                binary_commit: "test-only".into(),
+                            },
+                            64 * 1024 * 1024,
+                        )
+                        .unwrap(),
                     )
-                    .unwrap(),
-                )
-                .unwrap();
-            source_audit::source_receipt::fee_probe::start(if budget_refusal { 3 } else { -1 });
-            if failure == Failure::Token {
-                source_audit::source_receipt::fee_probe::reject_binding_at(1);
-            }
-            if let Failure::Root(root) = failure {
-                source_audit::source_receipt::fee_probe::reject_root_at(3, root);
-            }
-            for (i, row) in [
-                ("a", 0, 6, 12, 3, 7),
-                ("b", 1, 14, 20, 10, 15),
-                ("c", 2, 6, 12, 3, 7),
-            ]
-            .into_iter()
-            .take(fail_generation)
-            .enumerate()
-            {
-                let g = i as i64 + 1;
-                let (envelope, token) = f.accept_begin(g, row, 1);
-                let owner = super::super::audit_owner::AuditConnection::open(&db).unwrap();
-                let reader = Connection::open(&path).unwrap();
-                if g == fail_generation as i64 && commit_failure {
-                    reader.execute_batch("BEGIN").unwrap();
-                    reader
-                        .query_row("SELECT COUNT(*) FROM raw", [], |r| r.get::<_, i64>(0))
-                        .unwrap();
+                    .unwrap();
+                source_audit::source_receipt::fee_probe::start(if budget_refusal { 3 } else { -1 });
+                if failure == Failure::Token {
+                    source_audit::source_receipt::fee_probe::reject_binding_at(1);
                 }
-                let mut context = owner.p6_source_context_for_test();
-                let result = owner.publish(&mut runtime, &token, &envelope, &mut context);
-                if g < fail_generation as i64 {
-                    owner.continue_with(result.unwrap().1).unwrap();
-                    runtime.discard();
-                } else {
-                    let error = result.err().expect("实际来源载荷失败必须拒绝");
-                    match failure {
-                        Failure::Token => {
-                            assert!(error.contains("P6来源收据与发布请求不符"), "{error}")
-                        }
-                        Failure::Root(_) => {
-                            assert!(error.contains("P6组装证明与当前清单不同"), "{error}")
-                        }
-                        _ => {}
-                    }
-                    if commit_failure {
-                        reader.execute_batch("ROLLBACK").unwrap();
-                    }
-                    assert_eq!(
-                        meta_i64(&f.conn, "generation").unwrap(),
-                        g - i64::from(!commit_failure)
-                    );
-                    assert!(runtime
-                        .audit_ledger
-                        .as_ref()
-                        .unwrap()
-                        .partial_through()
-                        .is_err());
-                    assert_eq!(
+                if let Failure::Root(root) = failure {
+                    source_audit::source_receipt::fee_probe::reject_root_at(3, root);
+                }
+                for (i, row) in [
+                    ("a", 0, 6, 12, 3, 7),
+                    ("b", 1, 14, 20, 10, 15),
+                    ("c", 2, 6, 12, 3, 7),
+                ]
+                .into_iter()
+                .take(fail_generation)
+                .enumerate()
+                {
+                    let g = i as i64 + 1;
+                    let (envelope, token) = f.accept_begin(g, row, 1);
+                    let owner = super::super::audit_owner::AuditConnection::open(&db).unwrap();
+                    let reader = Connection::open(&path).unwrap();
+                    if g == fail_generation as i64 && commit_failure {
+                        reader.execute_batch("BEGIN").unwrap();
                         reader
                             .query_row("SELECT COUNT(*) FROM raw", [], |r| r.get::<_, i64>(0))
-                            .unwrap(),
-                        g - 1
-                    );
+                            .unwrap();
+                    }
+                    let mut context = owner.p6_source_context_for_test();
+                    let result = owner.publish(&mut runtime, &token, &envelope, &mut context);
+                    if g < fail_generation as i64 {
+                        owner.continue_with(result.unwrap().1).unwrap();
+                        runtime.discard();
+                    } else {
+                        let error = result.err().expect("实际来源载荷失败必须拒绝");
+                        match failure {
+                            Failure::Token => {
+                                assert!(error.contains("P6来源收据与发布请求不符"), "{error}")
+                            }
+                            Failure::Root(_) => {
+                                assert!(error.contains("P6组装证明与当前清单不同"), "{error}")
+                            }
+                            _ => {}
+                        }
+                        if commit_failure {
+                            reader.execute_batch("ROLLBACK").unwrap();
+                        }
+                        assert_eq!(
+                            meta_i64(&f.conn, "generation").unwrap(),
+                            g - i64::from(!commit_failure)
+                        );
+                        assert!(runtime
+                            .audit_ledger
+                            .as_ref()
+                            .unwrap()
+                            .partial_through()
+                            .is_err());
+                        assert_eq!(
+                            reader
+                                .query_row("SELECT COUNT(*) FROM raw", [], |r| r.get::<_, i64>(0))
+                                .unwrap(),
+                            g - 1
+                        );
+                    }
                 }
-            }
-            drop(runtime);
-            let fees = source_audit::source_receipt::fee_probe::finish();
-            assert_eq!(fees.len(), fail_generation);
-            let failed = fees
-                .iter()
-                .find(|f| f.generation == fail_generation as i64)
-                .unwrap();
-            assert!(failed.raw_released > 0);
-            if budget_refusal {
-                assert!(failed.refused && failed.refusal_released > 0);
-                assert_eq!(failed.business_released, 0);
-            } else {
-                assert!(!failed.refused && failed.held > 0 && failed.business_released > 0);
-                if matches!(failure, Failure::Token | Failure::Root(_)) {
-                    assert!(failed.projection_released > 0);
+                drop(runtime);
+                let fees = source_audit::source_receipt::fee_probe::finish();
+                assert_eq!(fees.len(), fail_generation);
+                let failed = fees
+                    .iter()
+                    .find(|f| f.generation == fail_generation as i64)
+                    .unwrap();
+                assert!(failed.raw_released > 0);
+                if budget_refusal {
+                    assert!(failed.refused && failed.refusal_released > 0);
+                    assert_eq!(failed.business_released, 0);
+                } else {
+                    assert!(!failed.refused && failed.held > 0 && failed.business_released > 0);
+                    if matches!(failure, Failure::Token | Failure::Root(_)) {
+                        assert!(failed.projection_released > 0);
+                    }
                 }
-            }
-        }
+            },
+        );
     }
 
     #[cfg(feature = "s_incremental")]
@@ -2898,8 +3036,7 @@ pub(crate) mod tests {
             ("b", 1, 14, 21, 10, 15, 2),
             ("c", 2, 26, 30, 22, 27, 2),
         ];
-        let mut dumps = Vec::new();
-        for round in 0..2 {
+        let dumps = run_scoped_8m(vec![0usize, 1], 2, |round| {
             let mut f = Fixture::build(5, 5, None);
             let rule = meta_get_opt(&f.conn, "rule_revision").unwrap().unwrap();
             let db = f.db_path();
@@ -2973,8 +3110,8 @@ pub(crate) mod tests {
                 .filter(|row| row.starts_with("cover:"))
                 .collect::<Vec<_>>();
             assert_eq!(dump.len(), 3);
-            dumps.push(dump);
-        }
+            dump
+        });
         assert_eq!(dumps[0], dumps[1], "丢弃重建后的 cover 逐行相同");
     }
 
@@ -3161,7 +3298,7 @@ pub(crate) mod tests {
     fn p6_production_manifest_source_receipt_consumed_without_third_assembly() {
         source_audit::source_receipt::take_publication_consumed_for_test();
         // 同一既有四代workspace/cold/Ordinary逐字对拍，包含真实workspace重绑。
-        manifest_workspace_normal_commits(false);
+        manifest_workspace_normal_commits_with_cold(false, true);
         let consumed = source_audit::source_receipt::take_publication_consumed_for_test();
         assert_eq!(
             consumed,
@@ -3662,7 +3799,7 @@ pub(crate) mod tests {
             .collect()
     }
     #[cfg(feature = "s_incremental")]
-    pub(crate) fn runtime_root_compare_reachable_bytes(left: &Connection, right: &Connection) {
+    fn runtime_root_reachable_snapshot(conn: &Connection) -> ReachableSnapshot {
         use std::collections::{BTreeMap, BTreeSet};
         let nodes = |c: &Connection| {
             c.prepare("SELECT digest,tag,body FROM s_content_nodes ORDER BY digest")
@@ -3734,17 +3871,16 @@ pub(crate) mod tests {
             }
             roots
         };
-        let a = nodes(left);
-        let b = nodes(right);
-        let mut todo = roots(left);
-        assert_eq!(todo, roots(right));
+        let all = nodes(conn);
+        let root_list = roots(conn);
+        let mut todo = root_list.clone();
         let mut seen = BTreeSet::new();
+        let mut reachable = BTreeMap::new();
         while let Some(root) = todo.pop() {
             if !seen.insert(root.clone()) {
                 continue;
             }
-            let (tag, body) = a.get(&root).unwrap();
-            assert_eq!(a.get(&root), b.get(&root));
+            let (tag, body) = all.get(&root).unwrap();
             let offsets: &[usize] = match tag {
                 3 | 4 | 5 | 6 => &[8],
                 7 | 18 => &[0],
@@ -3755,7 +3891,16 @@ pub(crate) mod tests {
             for &offset in offsets {
                 todo.push(body[offset..offset + 32].to_vec());
             }
+            reachable.insert(root, (*tag, body.clone()));
         }
+        (root_list, reachable)
+    }
+    #[cfg(feature = "s_incremental")]
+    pub(crate) fn runtime_root_compare_reachable_bytes(left: &Connection, right: &Connection) {
+        let (left_roots, left_nodes) = runtime_root_reachable_snapshot(left);
+        let (right_roots, right_nodes) = runtime_root_reachable_snapshot(right);
+        assert_eq!(left_roots, right_roots);
+        assert_eq!(left_nodes, right_nodes);
     }
     #[cfg(feature = "s_incremental")]
     fn runtime_roots_snapshot(
@@ -3851,24 +3996,75 @@ pub(crate) mod tests {
     }
 
     fn fixed_fields_four_real_commits(mode: s_allocation::Mode) {
-        let mut old = Fixture::new();
-        let mut new = Fixture::new();
-        old.runtime = Runtime::with_mode(mode.clone());
-        new.runtime = Runtime::with_mode(mode);
-        for (n, row, revision) in [
+        let rows = [
             (1, ("a", 0, 6, 12, 3, 7), 1),
             (2, ("b", 10, 8, 16, 6, 12), 1),
             (3, ("c", 20, 8, 13, 4, 7), 1),
             (4, ("b", 10, 8, 17, 6, 12), 2),
-        ] {
-            let (oe, ot) = old.accept_begin(n, row, revision);
-            let (ne, nt) = new.accept_begin(n, row, revision);
-            let expected =
-                object_index::with_legacy_candidate_fields_for_test(|| old.publish(&oe, &ot))
-                    .unwrap();
-            let before = object_index::candidate_field_reads_for_test();
-            let actual = new.publish(&ne, &nt).unwrap();
-            let after = object_index::candidate_field_reads_for_test();
+        ];
+        let run_arm = |legacy: bool, m: s_allocation::Mode| {
+            let mut f = Fixture::new();
+            f.runtime = Runtime::with_mode(m);
+            let mut steps = Vec::with_capacity(rows.len());
+            for (n, row, revision) in rows {
+                let (e, t) = f.accept_begin(n, row, revision);
+                let receipt = if legacy {
+                    object_index::with_legacy_candidate_fields_for_test(|| f.publish(&e, &t))
+                        .unwrap()
+                } else {
+                    f.publish(&e, &t).unwrap()
+                };
+                let reads = object_index::candidate_field_reads_for_test();
+                let tables = runtime_root_tables(&f.conn, true);
+                steps.push((n, receipt, reads, tables));
+            }
+            if !legacy {
+                assert!(count(&f.conn, "s_content_objects") > 0);
+                assert!(
+                    f.conn
+                        .query_row(
+                            "SELECT count(*) FROM s_content_objects WHERE kind='CC-006.local_shape'",
+                            [],
+                            |r| r.get::<_, i64>(0)
+                        )
+                        .unwrap()
+                        > 0
+                );
+                assert!(
+                    f.conn
+                        .query_row(
+                            "SELECT count(*) FROM s_content_objects WHERE kind!='CC-006.local_shape'",
+                            [],
+                            |r| r.get::<_, i64>(0)
+                        )
+                        .unwrap()
+                        > 0
+                );
+                assert!(
+                    f.conn
+                        .query_row(
+                            "SELECT count(*) FROM s_content_objects WHERE withdrawn_generation=4",
+                            [],
+                            |r| r.get::<_, i64>(0)
+                        )
+                        .unwrap()
+                        > 0
+                );
+            }
+            steps
+        };
+        let mut arms = if matches!(mode, s_allocation::Mode::Ordinary) {
+            run_scoped_8m(vec![true, false], 2, |legacy| {
+                run_arm(legacy, s_allocation::Mode::Ordinary)
+            })
+        } else {
+            vec![run_arm(true, mode.clone()), run_arm(false, mode)]
+        };
+        let new_steps = arms.pop().unwrap();
+        let old_steps = arms.pop().unwrap();
+        for ((n, expected, before, old_tables), (_, actual, after, new_tables)) in
+            old_steps.into_iter().zip(new_steps.into_iter())
+        {
             assert_eq!(
                 canonical_json(&actual.message_receipt),
                 canonical_json(&expected.message_receipt)
@@ -3876,11 +4072,7 @@ pub(crate) mod tests {
             assert_eq!(actual.snapshot, expected.snapshot);
             assert_eq!(actual.delta, expected.delta);
             assert_eq!(actual.batch_id, expected.batch_id);
-            assert_eq!(
-                runtime_root_tables(&new.conn, true),
-                runtime_root_tables(&old.conn, true),
-                "gen{n}全表/节点/四根逐字相同"
-            );
+            assert_eq!(new_tables, old_tables, "gen{n}全表/节点/四根逐字相同");
             assert!(
                 after.0 < before.0,
                 "gen{n} actual candidate SQL {} vs {}",
@@ -3898,37 +4090,6 @@ pub(crate) mod tests {
                 before.0, after.0, before.1, after.1
             );
         }
-        assert!(count(&new.conn, "s_content_objects") > 0);
-        assert!(
-            new.conn
-                .query_row(
-                    "SELECT count(*) FROM s_content_objects WHERE kind='CC-006.local_shape'",
-                    [],
-                    |r| r.get::<_, i64>(0)
-                )
-                .unwrap()
-                > 0
-        );
-        assert!(
-            new.conn
-                .query_row(
-                    "SELECT count(*) FROM s_content_objects WHERE kind!='CC-006.local_shape'",
-                    [],
-                    |r| r.get::<_, i64>(0)
-                )
-                .unwrap()
-                > 0
-        );
-        assert!(
-            new.conn
-                .query_row(
-                    "SELECT count(*) FROM s_content_objects WHERE withdrawn_generation=4",
-                    [],
-                    |r| r.get::<_, i64>(0)
-                )
-                .unwrap()
-                > 0
-        );
     }
     #[test]
     fn fixed_fields_plain_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots() {
@@ -4007,50 +4168,65 @@ pub(crate) mod tests {
     #[cfg(feature = "s_incremental")]
     #[test]
     fn native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision() {
-        let mut native = Fixture::new();
-        native.runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
-        let mut no_lease = Fixture::new();
-        no_lease.runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
-        no_lease.runtime.native_read_lease = false;
-        let mut ordinary = Fixture::new();
-        assert_eq!(
-            native
-                .conn
-                .query_row("PRAGMA read_uncommitted", [], |r| r.get::<_, i64>(0))
-                .unwrap(),
-            0,
-            "actual S config lease qualification"
-        );
-        let mut record_seeds = 0u64;
-        let mut source_hits = 0u64;
-        for (n, row, revision) in [
-            (1, ("a", 0, 6, 12, 3, 7), 1),
-            (2, ("b", 10, 8, 16, 6, 12), 1),
-            (3, ("c", 20, 8, 13, 4, 7), 1),
-            (4, ("b", 10, 8, 17, 6, 12), 2),
-        ] {
-            let (e, t) = native.accept_begin(n, row, revision);
-            let (plain, pt) = ordinary.accept_begin(n, row, revision);
-            let (same_native, nt) = no_lease.accept_begin(n, row, revision);
-            let native_sql = content_store::sql_reads_on_thread();
-            let native_f = sc::frame_calls_on_thread();
-            super::super::history::reset_native_record_field_stats();
-            let actual = native.publish(&e, &t).unwrap();
-            let records = super::super::history::native_record_field_stats();
-            record_seeds += records.full_record_seeds;
-            source_hits += records.source_subset_hits;
-            eprintln!(
-                "Native real commit gen{n}: exact_record_seeds={} source_subset_hits={}",
-                records.full_record_seeds, records.source_subset_hits
-            );
-            let native_sql = content_store::sql_reads_on_thread() - native_sql;
-            let native_f = sc::frame_calls_on_thread() - native_f;
-            let no_sql = content_store::sql_reads_on_thread();
-            let no_f = sc::frame_calls_on_thread();
-            let original_native = no_lease.publish(&same_native, &nt).unwrap();
-            let no_sql = content_store::sql_reads_on_thread() - no_sql;
-            let no_f = sc::frame_calls_on_thread() - no_f;
-            assert_eq!(actual.message_receipt, original_native.message_receipt);
+        let ordinary = ordinary_four_commit_baseline();
+        let mut arms = run_scoped_8m(vec![true, false], 2, |lease| {
+            let mut f = Fixture::new();
+            f.runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
+            f.runtime.native_read_lease = lease;
+            if lease {
+                assert_eq!(
+                    f.conn
+                        .query_row("PRAGMA read_uncommitted", [], |r| r.get::<_, i64>(0))
+                        .unwrap(),
+                    0,
+                    "actual S config lease qualification"
+                );
+            }
+            let mut record_seeds = 0u64;
+            let mut source_hits = 0u64;
+            let mut steps = Vec::with_capacity(FOUR_COMMIT_ROWS.len());
+            for (n, row, revision) in FOUR_COMMIT_ROWS {
+                let (e, t) = f.accept_begin(n, row, revision);
+                let sql0 = content_store::sql_reads_on_thread();
+                let f0 = sc::frame_calls_on_thread();
+                if lease {
+                    super::super::history::reset_native_record_field_stats();
+                }
+                let receipt = f.publish(&e, &t).unwrap();
+                if lease {
+                    let records = super::super::history::native_record_field_stats();
+                    record_seeds += records.full_record_seeds;
+                    source_hits += records.source_subset_hits;
+                    eprintln!(
+                        "Native real commit gen{n}: exact_record_seeds={} source_subset_hits={}",
+                        records.full_record_seeds, records.source_subset_hits
+                    );
+                }
+                let sql = content_store::sql_reads_on_thread() - sql0;
+                let frames = sc::frame_calls_on_thread() - f0;
+                let tables = runtime_root_tables(&f.conn, true);
+                steps.push((n, receipt.message_receipt, sql, frames, tables));
+            }
+            if lease {
+                assert!(count(&f.conn, "s_content_objects") > 0);
+                assert_eq!(meta_i64(&f.conn, "generation").unwrap(), 4);
+            }
+            (steps, record_seeds, source_hits)
+        });
+        let (no_lease_steps, _, _) = arms.pop().unwrap();
+        let (native_steps, record_seeds, source_hits) = arms.pop().unwrap();
+        for (
+            (
+                (n, actual_rcpt, native_sql, native_f, native_tables),
+                (_, no_rcpt, no_sql, no_f, no_tables),
+            ),
+            ord,
+        ) in native_steps
+            .into_iter()
+            .zip(no_lease_steps.into_iter())
+            .zip(ordinary.iter())
+        {
+            assert_eq!(actual_rcpt, no_rcpt);
             assert!(
                 native_sql < no_sql,
                 "gen{n} same-Native actual node SQL lease {native_sql} off {no_sql}"
@@ -4059,18 +4235,13 @@ pub(crate) mod tests {
                 native_f < no_f,
                 "gen{n} same-Native actual F lease {native_f} off {no_f}"
             );
+            assert_eq!(actual_rcpt, ord.message_receipt);
             assert_eq!(
-                actual.message_receipt,
-                ordinary.publish(&plain, &pt).unwrap().message_receipt
-            );
-            assert_eq!(
-                runtime_root_tables(&native.conn, true),
-                runtime_root_tables(&no_lease.conn, true),
+                native_tables, no_tables,
                 "same-Native lease only effect must be physical reads"
             );
             assert_eq!(
-                runtime_root_tables(&native.conn, true),
-                runtime_root_tables(&ordinary.conn, true),
+                native_tables, ord.tables,
                 "gen{n}真实全部持久行与节点须逐字相同"
             );
         }
@@ -4084,8 +4255,6 @@ pub(crate) mod tests {
             "四代每个完整record恰好承接kind与core两个source字段定位"
         );
         eprintln!("Native real commits record handoff: full_record_seeds={record_seeds} source_subset_hits={source_hits}");
-        assert!(count(&native.conn, "s_content_objects") > 0);
-        assert_eq!(meta_i64(&native.conn, "generation").unwrap(), 4);
     }
 
     /// Normal append/revision only. Does not call the older observation/fault entries.
@@ -4143,12 +4312,20 @@ pub(crate) mod tests {
     }
     #[cfg(feature = "s_incremental")]
     fn manifest_workspace_normal_commits(admitted: bool) {
+        manifest_workspace_normal_commits_with_cold(admitted, false);
+    }
+    #[cfg(feature = "s_incremental")]
+    fn manifest_workspace_normal_commits_with_cold(admitted: bool, run_cold_on_thread: bool) {
+        let ordinary_base = ordinary_four_commit_baseline();
+        let cold_base = (!run_cold_on_thread).then(cold_four_commit_baseline);
         let mut warm = Fixture::new();
         warm.runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
-        let mut cold = Fixture::new();
-        cold.runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
-        cold.runtime.manifest_workspace = false;
-        let mut ordinary = Fixture::new();
+        let mut cold = run_cold_on_thread.then(|| {
+            let mut f = Fixture::new();
+            f.runtime = Runtime::with_mode(s_allocation::Mode::CapturedNative);
+            f.runtime.manifest_workspace = false;
+            f
+        });
         // Explicit existing S7, never an unlimited or test-default workspace allowance.
         let total = 536_870_912;
         let mut keeper = Some(super::super::cross_request_source_cache::Keeper::new(total));
@@ -4166,8 +4343,9 @@ pub(crate) mod tests {
             (4, ("b", 10, 8, 17, 6, 12), 2),
         ] {
             let (we, wt) = warm.accept_begin(n, row, revision);
-            let (ce, ct) = cold.accept_begin(n, row, revision);
-            let (oe, ot) = ordinary.accept_begin(n, row, revision);
+            let cold_req = cold.as_mut().map(|c| c.accept_begin(n, row, revision));
+            let step_idx = (n - 1) as usize;
+            let ord = &ordinary_base[step_idx];
             let old_pool = keeper.as_ref().unwrap().retained_source_bytes();
             shared_old_pool_seen |= old_pool > 0;
             let legacy = crate::cache::retained_bytes();
@@ -4253,33 +4431,64 @@ pub(crate) mod tests {
                     <= total
             );
             let elapsed = start.elapsed();
-            content_manifest::take_assemble_call_reads_for_test();
-            let cr = cold.publish(&ce, &ct).unwrap();
-            let cold_assemblies = content_manifest::take_assemble_call_reads_for_test();
-            assert_eq!(
-                cold_assemblies.len(),
-                historical_cuts + 2,
-                "gen{n} 无workspace须保留本次prepare和publish严格复核，不增加第三次组装"
-            );
-            eprintln!(
-                "P6_ASSEMBLY generation={n} history={historical_cuts} workspace={} cold={}",
-                warm_assemblies.len(),
-                cold_assemblies.len()
-            );
-            let or = ordinary.publish(&oe, &ot).unwrap();
-            for other in [&cr, &or] {
-                assert_eq!(wr.batch_id, other.batch_id);
-                assert_eq!(wr.snapshot, other.snapshot);
-                assert_eq!(wr.delta, other.delta);
-                assert_eq!(wr.message_receipt, other.message_receipt);
-            }
             let persistent = runtime_root_tables(&warm.conn, true);
-            assert_eq!(persistent, runtime_root_tables(&cold.conn, true));
-            assert_eq!(persistent, runtime_root_tables(&ordinary.conn, true));
-            runtime_root_compare_reachable_bytes(&warm.conn, &cold.conn);
-            runtime_root_compare_reachable_bytes(&warm.conn, &ordinary.conn);
-            for fixture in [&mut warm, &mut cold, &mut ordinary] {
-                let tx = fixture.conn.transaction().unwrap();
+            let warm_reachable = runtime_root_reachable_snapshot(&warm.conn);
+            assert_eq!(wr.batch_id.as_str(), ord.batch_id);
+            assert_eq!(*wr.snapshot, ord.snapshot);
+            assert_eq!(*wr.delta, ord.delta);
+            assert_eq!(wr.message_receipt, ord.message_receipt);
+            assert_eq!(persistent, ord.tables);
+            assert_eq!(warm_reachable, ord.reachable);
+            if let (Some(cold_f), Some((ce, ct))) = (cold.as_mut(), cold_req) {
+                content_manifest::take_assemble_call_reads_for_test();
+                let cr = cold_f.publish(&ce, &ct).unwrap();
+                let cold_assemblies = content_manifest::take_assemble_call_reads_for_test();
+                assert_eq!(
+                    cold_assemblies.len(),
+                    historical_cuts + 2,
+                    "gen{n} 无workspace须保留本次prepare和publish严格复核，不增加第三次组装"
+                );
+                eprintln!(
+                    "P6_ASSEMBLY generation={n} history={historical_cuts} workspace={} cold={}",
+                    warm_assemblies.len(),
+                    cold_assemblies.len()
+                );
+                assert_eq!(wr.batch_id, cr.batch_id);
+                assert_eq!(wr.snapshot, cr.snapshot);
+                assert_eq!(wr.delta, cr.delta);
+                assert_eq!(wr.message_receipt, cr.message_receipt);
+                assert_eq!(persistent, runtime_root_tables(&cold_f.conn, true));
+                assert_eq!(
+                    warm_reachable,
+                    runtime_root_reachable_snapshot(&cold_f.conn)
+                );
+                let tx = cold_f.conn.transaction().unwrap();
+                let audited = state::audit(&tx).unwrap();
+                assert_eq!(audited.cuts.len(), n as usize);
+                assert_eq!(audited.raw.len(), n as usize);
+                assert!(!audited.objects.is_empty());
+            } else {
+                let cb = &cold_base.unwrap()[step_idx];
+                let cold_assemblies = cb.cold_assemblies.unwrap();
+                assert_eq!(
+                    cold_assemblies,
+                    historical_cuts + 2,
+                    "gen{n} 无workspace须保留本次prepare和publish严格复核，不增加第三次组装"
+                );
+                eprintln!(
+                    "P6_ASSEMBLY generation={n} history={historical_cuts} workspace={} cold={}",
+                    warm_assemblies.len(),
+                    cold_assemblies
+                );
+                assert_eq!(wr.batch_id.as_str(), cb.batch_id);
+                assert_eq!(*wr.snapshot, cb.snapshot);
+                assert_eq!(*wr.delta, cb.delta);
+                assert_eq!(wr.message_receipt, cb.message_receipt);
+                assert_eq!(persistent, cb.tables);
+                assert_eq!(warm_reachable, cb.reachable);
+            }
+            {
+                let tx = warm.conn.transaction().unwrap();
                 let audited = state::audit(&tx).unwrap();
                 assert_eq!(audited.cuts.len(), n as usize);
                 assert_eq!(audited.raw.len(), n as usize);

@@ -253,30 +253,143 @@ pub fn extract_elements(tower: &[Rc<Vec<LeveledMove>>]) -> Vec<CoverageElement> 
 /// > **认识论 L0/L1**（formalization-validity-domain 231号）：纯结构遍历（全量 tower 展开 + dedup），
 /// > 不依赖经验数据。endpoint-complete 是 K_i 定义的代数性质（L0）。是否让 π^bsp 子声部激活 >0 是
 /// > 下游解释器（含父子证书链）+ L2 经验问题，本函数只提供 host^op 宇宙，**不**蕴含子声部激活。
-pub fn extract_carrier_forest(tower: &[Rc<Vec<LeveledMove>>]) -> Vec<CoverageElement> {
+#[derive(Clone, Copy)]
+struct ForestSeenSlot {
+    epoch: u64,
+    has_parent: bool,
+    sub_ptr: *const Vec<LeveledMove>,
+}
+
+impl Default for ForestSeenSlot {
+    fn default() -> Self {
+        Self {
+            epoch: 0,
+            has_parent: false,
+            sub_ptr: std::ptr::null(),
+        }
+    }
+}
+
+struct ForestScratch {
+    epoch: u64,
+    levels: Vec<Vec<ForestSeenSlot>>,
+}
+
+impl ForestScratch {
+    fn new() -> Self {
+        Self {
+            epoch: 0,
+            levels: Vec::new(),
+        }
+    }
+
+    fn next_epoch(&mut self) -> u64 {
+        self.epoch = self.epoch.wrapping_add(1);
+        if self.epoch == 0 {
+            for lvl in &mut self.levels {
+                for slot in lvl.iter_mut() {
+                    slot.epoch = 0;
+                }
+            }
+            self.epoch = 1;
+        }
+        self.epoch
+    }
+}
+
+thread_local! {
+    static FOREST_SCRATCH: std::cell::RefCell<ForestScratch> =
+        std::cell::RefCell::new(ForestScratch::new());
+}
+
+const FAST_FOREST_MAX_LEVELS: usize = 16;
+const FAST_FOREST_MAX_ORDINAL: usize = 262_144;
+
+fn push_carrier_forest_fast(
+    scratch: &mut ForestScratch,
+    epoch: u64,
+    out: &mut Vec<CoverageElement>,
+    lm: &LeveledMove,
+    parent_idx: Option<usize>,
+    parent_dir: Option<VoiceSide>,
+    parent_id: Option<ElementId>,
+) -> bool {
+    let lvl = lm.id.level as usize;
+    let ord = lm.id.ordinal as usize;
+    if lvl >= FAST_FOREST_MAX_LEVELS || ord >= FAST_FOREST_MAX_ORDINAL {
+        return false;
+    }
+    if scratch.levels.len() <= lvl {
+        scratch.levels.resize_with(lvl + 1, Vec::new);
+    }
+    let slots = &mut scratch.levels[lvl];
+    if slots.len() <= ord {
+        slots.resize(ord + 1, ForestSeenSlot::default());
+    }
+    let slot = slots[ord];
+    let sub_ptr = Rc::as_ptr(&lm.sub_moves);
+    if slot.epoch == epoch {
+        if !slot.has_parent && parent_id.is_some() {
+            return false;
+        }
+        if lm.sub_moves.is_empty() || slot.sub_ptr == sub_ptr {
+            return true;
+        }
+        return false;
+    }
+    slots[ord] = ForestSeenSlot {
+        epoch,
+        has_parent: parent_id.is_some(),
+        sub_ptr,
+    };
+    let eps = rmove_side(&lm.rmove);
+    let my_idx = out.len();
+    out.push(CoverageElement {
+        lambda: lm.start_index,
+        rho: lm.end_index,
+        eps,
+        level: lm.rmove.level(),
+        parent: parent_idx,
+        attached_dir: parent_dir,
+        id: lm.id,
+        parent_id,
+    });
+    for sub in lm.sub_moves.iter() {
+        if !push_carrier_forest_fast(
+            scratch,
+            epoch,
+            out,
+            sub,
+            Some(my_idx),
+            Some(eps),
+            Some(lm.id),
+        ) {
+            return false;
+        }
+    }
+    true
+}
+
+fn extract_carrier_forest_fallback(tower: &[Rc<Vec<LeveledMove>>]) -> Vec<CoverageElement> {
     let mut elements: Vec<CoverageElement> = Vec::new();
-    // 遍历**所有级别**（不像 extract_elements 只 break 最高非空级），每级每个走势作根向下展开真嵌套。
     for level_moves in tower.iter().rev() {
         for lm in level_moves.iter() {
             push_element_tree(&mut elements, lm, None, None, None);
         }
     }
-    // dedup（codex NO#2）：同一 ElementId 多次出现（作低级根 + 作高级父的 sub），保带真 parent_id 者。
     let mut best_idx: std::collections::HashMap<ElementId, usize> =
         std::collections::HashMap::new();
     for (i, e) in elements.iter().enumerate() {
         match best_idx.get(&e.id) {
-            // 已有记录：仅当新出现带真 parent_id 而旧的无父时，替换（父链更全，host^op 父链所需）。
             Some(&old) if elements[old].parent_id.is_none() && e.parent_id.is_some() => {
                 best_idx.insert(e.id, i);
             }
-            Some(_) => {} // 旧已带父或新也无父 ⟹ 保旧（首次出现序）。
+            Some(_) => {}
             None => {
                 best_idx.insert(e.id, i);
             }
         }
     }
-    // 重建去重 Vec：选中元素按原 idx 升序（父在子前不变量保持），parent 索引重映射到去重后位置。
     let mut selected: Vec<usize> = best_idx.values().copied().collect();
     selected.sort_unstable();
     let pos_of: std::collections::HashMap<usize, usize> = selected
@@ -289,7 +402,6 @@ pub fn extract_carrier_forest(tower: &[Rc<Vec<LeveledMove>>]) -> Vec<CoverageEle
         .map(|&old| {
             let e = elements[old];
             CoverageElement {
-                // parent（per-bar Vec 索引）重映射：旧 parent idx → 其 id 的去重后选中位置。
                 parent: e.parent.and_then(|pidx| {
                     let pid = elements[pidx].id;
                     best_idx
@@ -300,6 +412,29 @@ pub fn extract_carrier_forest(tower: &[Rc<Vec<LeveledMove>>]) -> Vec<CoverageEle
             }
         })
         .collect()
+}
+
+pub fn extract_carrier_forest(tower: &[Rc<Vec<LeveledMove>>]) -> Vec<CoverageElement> {
+    let est: usize = tower.iter().map(|v| v.len()).sum();
+    let fast = FOREST_SCRATCH.with(|cell| {
+        let Ok(mut scratch) = cell.try_borrow_mut() else {
+            return None;
+        };
+        let epoch = scratch.next_epoch();
+        let mut out = Vec::with_capacity(est);
+        for level_moves in tower.iter().rev() {
+            for lm in level_moves.iter() {
+                if !push_carrier_forest_fast(&mut scratch, epoch, &mut out, lm, None, None, None) {
+                    return None;
+                }
+            }
+        }
+        Some(out)
+    });
+    match fast {
+        Some(out) => out,
+        None => extract_carrier_forest_fallback(tower),
+    }
 }
 
 /// ★A12 双视图双向映射一致性（648 裁决 D / 子声部.pdf §12-13 / gap-master-list P1-3）：

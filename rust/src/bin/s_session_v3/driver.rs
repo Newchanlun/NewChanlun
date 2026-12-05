@@ -958,7 +958,7 @@ fn err(e: impl std::fmt::Display) -> String {
     format!("S3DriverInvalid：{e}")
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_h1_lock_subset_testonly")))]
 mod tests {
     use super::*;
     use crate::tests::located_ohlc_input;
@@ -8839,6 +8839,11 @@ mod tests {
                         super::super::audit_owner::construction_tests::assert_complete_and_b2_counts(
                             &native.conn,
                         );
+                    assert!(native.conn.is_autocommit());
+                    native
+                        .conn
+                        .release_memory()
+                        .expect("SQLite idle pager reclaim");
                     let (expected, cold_events, cold_receipt) = from_cold.recv().unwrap();
                     // 回复、回执、全表（含全部节点）逐位相同；owner complete 与冷审计一致。
                     assert_eq!(actual, expected, "第{k}代回复分叉");

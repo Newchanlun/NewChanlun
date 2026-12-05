@@ -381,6 +381,7 @@ struct AuditTxn<'a> {
     schema_version: i64,
     transaction_id: u64,
     write_sequence: u64,
+    entry_immediate_changes: Option<u64>,
     dirty: Cell<bool>,
     #[cfg(all(feature = "s_incremental", unix))]
     history_write: std::cell::RefCell<Option<history_clamp::WriteCandidate>>,
@@ -1119,6 +1120,8 @@ impl AuditConnection {
             schema_version: 0,
             transaction_id,
             write_sequence: self.write_sequence.get(),
+            entry_immediate_changes: matches!(behavior, TransactionBehavior::Immediate)
+                .then(|| self.connection.total_changes()),
             dirty: Cell::new(false),
             #[cfg(all(feature = "s_incremental", unix))]
             history_write: Default::default(),
@@ -1393,12 +1396,13 @@ impl AuditConnection {
         let audited = if reused {
             None
         } else {
-            Some(s_allocation::audit_in_request(
-                tx,
-                mode,
-                s_allocation::Phase::Advance,
-                context,
-            )?)
+            if let Some(entry) = active.entry_immediate_changes {
+                context.set_clean_immediate(tx, entry);
+            }
+            let res =
+                s_allocation::audit_in_request(tx, mode, s_allocation::Phase::Advance, context);
+            context.clear_clean_immediate();
+            Some(res?)
         };
         verify_writer_epoch(tx, epoch)?;
         if meta_get_opt(tx, "advance_state")?.as_deref() != Some("idle") {
@@ -1601,6 +1605,7 @@ impl AuditConnection {
             Some(candidate) => (Some(&candidate.audited), candidate.capture.as_mut()),
             None => (None, None),
         };
+        let entry_immediate_changes = active.entry_immediate_changes;
         let phase = PublishPhase {
             #[cfg(feature = "s_incremental")]
             publication: parent,
@@ -1625,7 +1630,12 @@ impl AuditConnection {
         if let Some(parent) = parent {
             parent.trace("runtime");
         }
-        let receipt = runtime.publish_in_owner(phase, token, envelope, context)?;
+        if let Some(entry) = entry_immediate_changes {
+            context.set_clean_immediate(phase.transaction, entry);
+        }
+        let receipt_res = runtime.publish_in_owner(phase, token, envelope, context);
+        context.clear_clean_immediate();
+        let receipt = receipt_res?;
         #[cfg(feature = "s_incremental")]
         if has_raw {
             let source =
@@ -7444,7 +7454,11 @@ pub(super) mod construction_tests {
 }
 
 // #1488 仅测试私有构造点；NOT_RUN，本机禁止 cargo/rustc。
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_lock_subset_testonly")
+))]
 mod raw_native_move_ownership_tests {
     use super::*;
 
@@ -7871,7 +7885,11 @@ thread_local! {
     pub(super) static PUBLICATION_LEDGER_AFTER_BUDGET: Cell<bool> = const { Cell::new(false) };
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_lock_subset_testonly")
+))]
 mod publication_degrade_verdict_tests {
     use super::*;
     use newchan_rust::s_content::capture_allocation::scratch::{ScratchFailure, WorkScope};
@@ -8099,7 +8117,7 @@ thread_local! {
         const { std::cell::Cell::new(None) };
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod p6_ledger_tests {
     use super::super::audit_ledger;
     use super::*;

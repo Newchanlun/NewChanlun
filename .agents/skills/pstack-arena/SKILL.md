@@ -91,7 +91,7 @@ N 个候选会收到同一份任务 prompt，prompt 就是契约，扇出前必�
 ## Phase E：Graft（根代理亲自移植）
 
 - 把每个落选候选再走一遍，挑出值得搬进基底的东西。信号通常是每个候选 1–2 个点，不是大部分。
-- **手工折叠，不机械粘贴**；结果必须在同一个心智模型下自洽。代码产物的 graft 只能落到获授权的 Sandcastle synthesis 分支，经 PR 与分支保护的必需检查（`deepagents/review`、`ci-ok`）进入 main，不得由根代理写入共享主工作区。
+- 由根代理手工移植候选改动。代码只能落到已获授权的 Sandcastle synthesis 分支，再经 PR 按 [Shipping](../../playbooks/shipping.md) 合入 `main`。根代理不写共享主工作区。
 - 记录 graft 了什么、来自哪个候选、拒绝了什么、为什么。拒绝记录是整份 record 里信号最高的部分。
 - N 个候选收敛到同一形态 = 强一致信号：在 record 里注明收敛，直接交付共识形态，不需要 graft。N 个候选严重发散 = Phase A 规格不足：本轮停止并如实报告，不取平均，**也不得在本次 arena 中重写任务后重跑**。
 

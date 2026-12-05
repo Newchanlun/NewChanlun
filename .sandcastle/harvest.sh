@@ -10,10 +10,7 @@
 #   4. open a PR against main (body uses "Refs #n") unless the head already has a PR,
 #      then comment a delivery registration on the ticket.
 #
-# It never merges, never pushes main, never closes tickets and never deletes branches:
-# merging is gated by main's branch protection (required checks deepagents/review and ci-ok,
-# #1003 ruling 3) and a partial slice must not close its ticket
-# (.sandcastle/docs/graph-engineering.md). Build and tests run in CI; no local cargo (#1588).
+# Harvest only opens PRs. The orchestrator follows .agents/playbooks/shipping.md.
 # History: #1003 scripted gate -> #1098 rc/ancestor fixes -> #1660 PR mode (host clone,
 # no worktree on main, no auto close/merge).
 #
@@ -103,13 +100,12 @@ for br in $branches; do
   if [ "$st" != "OPEN" ]; then echo "SKIP $br (ticket $st)"; continue; fi
   if [ "$blockers" != "0" ]; then echo "SKIP $br (ticket has $blockers open blocker(s))"; continue; fi
 
-  # PR state before any push: a closed/merged PR (possibly with its head branch deleted) is a
-  # human decision; do not resurrect the branch.
+  # A terminal PR stays terminal even if a squash did not preserve its head SHA.
   prs=$(gh_ pr list --head "$br" --state all --json state,url --jq '.[] | "\(.state) \(.url)"' 2>/dev/null) || {
     note_fail "$br" "PR lookup failed"; continue; }
   open_pr=$(printf '%s\n' "$prs" | awk '$1=="OPEN"{print $2; exit}')
   if [ -z "$open_pr" ] && [ -n "$prs" ]; then
-    echo "SKIP $br (earlier PR closed or merged, needs a human decision: $(printf '%s' "$prs" | tr '\n' ' '))"
+    echo "SKIP $br (earlier PR closed or merged: $(printf '%s' "$prs" | tr '\n' ' '))"
     continue
   fi
 
@@ -174,7 +170,7 @@ for br in $branches; do
     echo
     echo "Reviewer worker: completed (see \`.sandcastle/logs/sandcastle-issue-$n-reviewer.log\` on the host). Build and tests run in CI; harvest.sh does not run cargo locally."
     echo
-    echo "Opened by harvest.sh. It does not merge and does not close tickets: merging is gated by main's branch protection (required checks deepagents/review and ci-ok), and whether this delivery completes #$n is decided at review time against the ticket's acceptance criteria."
+    echo "Harvest opens PRs without merging or closing tickets. See \`.agents/playbooks/shipping.md\` for the merge contract. Review the ticket acceptance criteria before closing #$n."
     echo
     echo "Refs #$n"
   } > "$body_file"

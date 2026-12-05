@@ -1,6 +1,6 @@
-use crate::session_protocol::{
-    canonical_json, nonnegative, parse_canonical_i64, positive, required, sha256_hex, strict_json,
-};
+#[cfg(test)]
+use crate::session_protocol::canonical_json;
+use crate::session_protocol::{nonnegative, parse_canonical_i64, positive, required, strict_json};
 use crate::theta_v0::strategy::ledger::{ledger_step_components, LedgerEvent};
 use serde_json::{json, Value};
 
@@ -52,8 +52,89 @@ pub(crate) fn rules(manifest: &Value) -> Result<Rules, String> {
 #[cfg(test)]
 pub(crate) use super::tb03c_book::growth_eligible_of;
 
+fn write_canonical_value<W: std::io::Write>(out: &mut W, v: &Value) {
+    match v {
+        Value::Object(map) => {
+            let _ = out.write_all(b"{");
+            let mut first = true;
+            if map.keys().is_sorted() {
+                for (k, val) in map {
+                    if !first {
+                        let _ = out.write_all(b",");
+                    }
+                    first = false;
+                    serde_json::to_writer(&mut *out, k).unwrap();
+                    let _ = out.write_all(b":");
+                    write_canonical_value(out, val);
+                }
+            } else {
+                let mut keys: Vec<&String> = map.keys().collect();
+                keys.sort();
+                for k in keys {
+                    if !first {
+                        let _ = out.write_all(b",");
+                    }
+                    first = false;
+                    serde_json::to_writer(&mut *out, k).unwrap();
+                    let _ = out.write_all(b":");
+                    write_canonical_value(out, &map[k]);
+                }
+            }
+            let _ = out.write_all(b"}");
+        }
+        Value::Array(arr) => {
+            let _ = out.write_all(b"[");
+            for (i, item) in arr.iter().enumerate() {
+                if i > 0 {
+                    let _ = out.write_all(b",");
+                }
+                write_canonical_value(out, item);
+            }
+            let _ = out.write_all(b"]");
+        }
+        Value::String(s) => serde_json::to_writer(&mut *out, s).unwrap(),
+        Value::Number(n) => {
+            let _ = write!(out, "{n}");
+        }
+        Value::Bool(b) => {
+            let _ = out.write_all(if *b { b"true" } else { b"false" });
+        }
+        Value::Null => {
+            let _ = out.write_all(b"null");
+        }
+    }
+}
+
+#[cfg(not(feature = "s_incremental"))]
 pub(crate) fn hash(v: &Value) -> String {
-    sha256_hex(canonical_json(v).as_bytes())
+    use sha2::{Digest, Sha256};
+    struct HashWriter(Sha256);
+    impl std::io::Write for HashWriter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.update(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut w = HashWriter(Sha256::new());
+    write_canonical_value(&mut w, v);
+    let d = w.0.finalize();
+    let mut out = [0u8; 64];
+    for (i, &byte) in d.iter().enumerate() {
+        out[i * 2] = HEX[(byte >> 4) as usize];
+        out[i * 2 + 1] = HEX[(byte & 0x0f) as usize];
+    }
+    std::str::from_utf8(&out).unwrap().to_owned()
+}
+
+#[cfg(feature = "s_incremental")]
+pub(crate) fn hash(v: &Value) -> String {
+    let mut buf = Vec::new();
+    write_canonical_value(&mut buf, v);
+    crate::session_protocol::sha256_hex(&buf)
 }
 pub(crate) fn integer(v: &Value, k: &str) -> Result<i64, String> {
     parse_canonical_i64(required(v, k)?, k)

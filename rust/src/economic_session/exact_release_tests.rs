@@ -164,8 +164,13 @@ fn query_command(f: &mut Fixture, name: &str) -> Value {
 fn snapshot(f: &Fixture) -> Vec<(i64, String, String, String)> {
     (0..3)
         .map(|n| {
-            let (s, h, ns, image) = latest(&f.dbs[n]).unwrap();
-            (s, h, ns, canonical_json(&image))
+            f.dbs[n]
+                .query_row(
+                    "SELECT seq,root,commit_ns,image FROM commits ORDER BY seq DESC LIMIT 1",
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .unwrap()
         })
         .collect()
 }
@@ -544,11 +549,20 @@ fn wire(f: &Fixture, message: &str, payload: Value) -> Value {
 
 #[test]
 fn l5_sigkill_before_and_after_commit_recovers_by_original_identity() {
-    let mut observations = vec![];
-    for op in ["MakeDispatchable", "ReleaseExact"] {
-        for phase in ["before_commit", "after_commit"] {
-            let mut two = vec![];
-            for repetition in 0..2 {
+    let pairs = [
+        ("MakeDispatchable", "before_commit"),
+        ("MakeDispatchable", "after_commit"),
+        ("ReleaseExact", "before_commit"),
+        ("ReleaseExact", "after_commit"),
+    ];
+    let per_pair: Vec<Vec<Value>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = pairs
+            .into_iter()
+            .map(|(op, phase)| {
+                scope.spawn(move || {
+                    let mut pair_observations = vec![];
+                    let mut two = vec![];
+                    for repetition in 0..2 {
                 let message = format!("{op}-alpha");
                 let mut f = fixture(Some((&message, phase)));
                 committed(&mut f);
@@ -576,7 +590,7 @@ fn l5_sigkill_before_and_after_commit_recovers_by_original_identity() {
                         "故障 marker 超时：{}",
                         f.dir.display()
                     );
-                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    std::thread::sleep(std::time::Duration::from_millis(1));
                 }
                 process.kill().unwrap();
                 let killed = process.wait().unwrap();
@@ -656,11 +670,16 @@ fn l5_sigkill_before_and_after_commit_recovers_by_original_identity() {
                 audit(&f.dbs[0], &f.configs[0]).unwrap();
                 let comparison = json!({"op":op,"phase":phase,"durable":durable,"state":state,"authority":authority,"retained_liability":liability.to_string(),"restored_writer_epoch":"2"});
                 two.push(comparison.clone());
-                observations.push(json!({"repetition":repetition,"signal":killed.signal(),"comparison":comparison,"original_receipt":original,"raw_dir":f.dir}));
-            }
-            assert_eq!(two[0], two[1]);
-        }
-    }
+                        pair_observations.push(json!({"repetition":repetition,"signal":killed.signal(),"comparison":comparison,"original_receipt":original,"raw_dir":f.dir}));
+                    }
+                    assert_eq!(two[0], two[1]);
+                    pair_observations
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let observations: Vec<Value> = per_pair.into_iter().flatten().collect();
     let root = std::env::var_os("TB03B_TEST_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);

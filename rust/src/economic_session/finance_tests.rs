@@ -978,18 +978,29 @@ fn child(dir: &Path, job: &Value, label: &str) -> std::process::Child {
 }
 #[test]
 fn transaction_before_after_sigkill_recovery_two_fresh_runs_each() {
-    let mut observations = vec![];
-    for (op, name, n) in [
-        ("PrepareDecision", "alpha", 1),
-        ("Reserve", "slot", 0),
-        ("CommitDecision", "alpha", 1),
-        ("ImportResponsibility", "existing20", 0),
-        ("AbortDecision", "alpha", 1),
-        ("CloseApplicants", "slot", 0),
-    ] {
-        for phase in ["before_commit", "after_commit"] {
-            let mut two = vec![];
-            for repetition in 0..2 {
+    let cases = [
+        ("PrepareDecision", "alpha", 1, "before_commit"),
+        ("PrepareDecision", "alpha", 1, "after_commit"),
+        ("Reserve", "slot", 0, "before_commit"),
+        ("Reserve", "slot", 0, "after_commit"),
+        ("CommitDecision", "alpha", 1, "before_commit"),
+        ("CommitDecision", "alpha", 1, "after_commit"),
+        ("ImportResponsibility", "existing20", 0, "before_commit"),
+        ("ImportResponsibility", "existing20", 0, "after_commit"),
+        ("AbortDecision", "alpha", 1, "before_commit"),
+        ("AbortDecision", "alpha", 1, "after_commit"),
+        ("CloseApplicants", "slot", 0, "before_commit"),
+        ("CloseApplicants", "slot", 0, "after_commit"),
+    ];
+    let per_chunk: Vec<Vec<Value>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = cases
+            .chunks(3)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    let mut chunk_observations = vec![];
+                    for &(op, name, n, phase) in chunk {
+                        let mut two = vec![];
+                        for repetition in 0..2 {
                 let message = format!("{op}-{name}");
                 let mut f = Fixture::with_fault("100", Some((&message, phase)));
                 if !matches!(op, "PrepareDecision" | "ImportResponsibility") {
@@ -1014,7 +1025,7 @@ fn transaction_before_after_sigkill_recovery_two_fresh_runs_each() {
                         let _ = process.wait();
                         panic!("故障 marker 超时：{}", f.dir.display())
                     }
-                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    std::thread::sleep(std::time::Duration::from_millis(1));
                 }
                 // SIGKILL 是真正子进程终止；保留 marker、job、DB/WAL/SHM 与回收状态。
                 process.kill().unwrap();
@@ -1079,11 +1090,17 @@ fn transaction_before_after_sigkill_recovery_two_fresh_runs_each() {
                 two.push(comparison.clone());
                 let evidence = json!({"scope":"local transaction seam only","repetition":repetition,"pid":pid.to_string(),"signal":killed.signal(),"semantic":semantic,"comparison":comparison,"input_sha256":f.configs[n].manifest["finance"]["input_sha256"],"original_receipt":original,"raw_dir":f.dir});
                 save(&f.dir, "fault-result.json", &evidence);
-                observations.push(evidence);
-            }
-            assert_eq!(two[0], two[1]);
-        }
-    }
+                            chunk_observations.push(evidence);
+                        }
+                        assert_eq!(two[0], two[1]);
+                    }
+                    chunk_observations
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let observations: Vec<Value> = per_chunk.into_iter().flatten().collect();
     let root = PathBuf::from(
         std::env::var_os("TB03B_TEST_ROOT")
             .unwrap_or_else(|| std::env::temp_dir().into_os_string()),
@@ -2181,7 +2198,11 @@ fn expired_cap_version_rejection_does_not_restore_credit() {
 }
 #[test]
 fn cap_activation_sigkill_recovers_whole_old_or_new_version() {
-    for phase in ["before_commit", "after_commit"] {
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = ["before_commit", "after_commit"]
+            .into_iter()
+            .map(|phase| {
+                scope.spawn(move || {
         let mut f = Fixture::v3("100", "20", true, Some(("ActivateCapPolicy-equal", phase)));
         f.prepare();
         assert_eq!(
@@ -2206,7 +2227,7 @@ fn cap_activation_sigkill_recovers_whole_old_or_new_version() {
                 let _ = process.wait();
                 panic!("故障 marker 超时：{}", f.dir.display())
             }
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
         process.kill().unwrap();
         let killed = process.wait().unwrap();
@@ -2251,12 +2272,18 @@ fn cap_activation_sigkill_recovers_whole_old_or_new_version() {
                 .unwrap_err()
                 .contains("StaleWriter"));
         }
-        save(
-            &f.dir,
-            "issue1716-cap-sigkill.json",
-            &json!({"phase":phase,"signal":killed.signal(),"committed":committed,"e_image":current.3}),
-        );
-    }
+                    save(
+                        &f.dir,
+                        "issue1716-cap-sigkill.json",
+                        &json!({"phase":phase,"signal":killed.signal(),"committed":committed,"e_image":current.3}),
+                    );
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
+    });
 }
 
 #[path = "finance_real_s_tests.rs"]
