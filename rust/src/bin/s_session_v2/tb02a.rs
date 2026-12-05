@@ -624,9 +624,19 @@ pub(crate) fn collect_fact_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Value>
         json!({"object_id":r.get::<_,String>(0)?,"object_revision":r.get::<_,i64>(1)?,"kind":r.get::<_,String>(2)?,"batch_id":r.get::<_,String>(3)?,"fact_key":r.get::<_,String>(4)?,"payload_json":r.get::<_,String>(5)?,"input_refs_json":r.get::<_,String>(6)?,"source_coords_json":r.get::<_,String>(7)?,"first_known_generation":r.get::<_,i64>(8)?,"first_known_cut":r.get::<_,String>(9)?,"published_generation":r.get::<_,i64>(10)?,"withdrawn_generation":r.get::<_,Option<i64>>(11)?,"withdrawal_reason":r.get::<_,Option<String>>(12)?,"superseded_by":r.get::<_,Option<String>>(13)?}),
     )
 }
+#[cfg(test)]
 pub(super) fn read_facts(
     conn: &Connection,
     as_of: Option<i64>,
+) -> Result<(Vec<Value>, Vec<Value>), String> {
+    read_facts_with(conn, as_of, None)
+}
+pub(super) fn read_facts_with(
+    conn: &Connection,
+    as_of: Option<i64>,
+    preverified: Option<
+        &std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+    >,
 ) -> Result<(Vec<Value>, Vec<Value>), String> {
     if !enabled(conn)? {
         return Ok((vec![], vec![]));
@@ -636,13 +646,14 @@ pub(super) fn read_facts(
     let format = evidence_store::format(conn)?;
     let mut reader = evidence_store::Reader::new(conn, crate::EVIDENCE_READ_BUDGET);
     let mut stmt = conn
-        .prepare(FACTS_READ_SQL)
+        .prepare_cached(FACTS_READ_SQL)
         .map_err(|e| crate::v3::business_json::mixed_diagnostic(format_args!("{e}")))?;
     let rows = stmt
         .query_map([], collect_fact_row)
         .map_err(|e| crate::v3::business_json::mixed_diagnostic(format_args!("{e}")))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| crate::v3::business_json::mixed_diagnostic(format_args!("{e}")))?;
+    drop(stmt);
     let mut rows = rows;
     for o in &mut rows {
         let object_id = o["object_id"].as_str().unwrap_or("").to_string();
@@ -661,7 +672,10 @@ pub(super) fn read_facts(
                 ));
             }
         }
-        let bytes = reader.read_fixed_cut(&evidence_store::fact_root_key(&object_id))?;
+        let bytes = match preverified.and_then(|map| map.get(&object_id)) {
+            Some(bytes) => bytes.clone(),
+            None => reader.read_fixed_cut(&evidence_store::fact_root_key(&object_id))?,
+        };
         let (payload, refs, coords) =
             evidence_store::split_fact_root(&bytes, &format!("事实 `{object_id}`"))?;
         o["payload_json"] = json!(payload);

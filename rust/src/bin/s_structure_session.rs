@@ -2002,10 +2002,29 @@ struct Reachable {
     /// 私有根 key → 该根**当前保留的原件证书**（本次新鲜行已逐字节比较过）。
     /// 覆盖 batch、Delta、fact；无法保留时显式记 `None`，不得漏键放行旧前缀。
     originals: cache::Originals,
+    /// 同事务无跨请求缓存路径下，本次捕获已展开核验的未提交 batch / Delta / Fact 精确原件字节，
+    /// 仅供同一事务紧随其后的核验/提交消费（捕获结束即释放，不进持久缓存）。
+    preverified_batches:
+        std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+    preverified_deltas: std::collections::HashMap<i64, crate::v3::native_shared::NativeArc<[u8]>>,
+    preverified_facts: std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
     _capture: cache::CaptureGuard,
 }
 
 /// 本次捕获读到的全部根与独立索引（供根审计与失败前拒绝共用）。
+/// 零缓存同事务复用的瞬时累计字节上限（不进入持久保留缓存）：超限仅放弃复用，由既有 miss 分支重读。
+const PREVERIFIED_REUSE_MAX_BYTES: usize = 16 * 1024 * 1024;
+
+#[inline]
+fn try_keep_preverified_bytes<T: AsRef<[u8]>>(used: &mut usize, cap: usize, bytes: T) -> Option<T> {
+    let next = used.checked_add(bytes.as_ref().len())?;
+    if next > cap {
+        return None;
+    }
+    *used = next;
+    Some(bytes)
+}
+
 fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
     // #1394 第二段（2D）：每次仍在当前一致性读集中取得**全部可达根**（批次、Delta 原件、结构
     // 事实三列原件）、全部独立索引行与每个**唯一节点的当前原行**；同一捕获内共享依赖只读一次。
@@ -2013,7 +2032,7 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
     // 不再逐代重新解析。容量超限只失去复用，判据不变。
     let ids = {
         let mut q = conn
-            .prepare("SELECT d.index_frontier FROM structure_deltas d")
+            .prepare_cached("SELECT d.index_frontier FROM structure_deltas d")
             .map_err(|e| e.to_string())?;
         let rows = q
             .query_map([], |r| r.get::<_, String>(0))
@@ -2034,6 +2053,14 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
         batches.insert(id, reference);
     }
     let mut roots: BTreeMap<String, [u8; 32]> = BTreeMap::new();
+    let mut preverified_batches = std::collections::HashMap::new();
+    let mut preverified_deltas = std::collections::HashMap::new();
+    let mut preverified_facts = std::collections::HashMap::new();
+    let mut preverified_bytes = 0usize;
+    let keep_preverified_batches =
+        format.graph() && !cache::retention_enabled() && !conn.is_autocommit();
+    let keep_preverified =
+        format.records_in_graph() && !cache::retention_enabled() && !conn.is_autocommit();
     // 不可达残留不得发布：每个私有根都必须有**唯一对应逻辑记录**（批次行 / Delta 行 / 结构事实行）、
     // 闭包完整（缺节点/坏字节/坏长度、未 Commit 的 after_batch 批次都在此核验），且库内每个节点
     // 都落在某个根的闭包内。命名空间与物理域必须一致：graph/2 只声明 batch 域。
@@ -2043,11 +2070,8 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
             match kind {
                 evidence_store::RootKind::Batch => {
                     let present: i64 = conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM batches WHERE batch_id=?1",
-                            params![record],
-                            |r| r.get(0),
-                        )
+                        .prepare_cached("SELECT COUNT(*) FROM batches WHERE batch_id=?1")
+                        .and_then(|mut s| s.query_row(params![record], |r| r.get(0)))
                         .map_err(|e| format!("StorageUnavailable：核私有根批次行失败：{e}"))?;
                     if present != 1 {
                         return Err(format!(
@@ -2056,8 +2080,18 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     }
                     if !batches.contains_key(record) {
                         // 尚未 Commit 的根也须核公开 batch_id/长度，不能只核私有根的自述摘要。
-                        let (_, _, root_cert) = load_batch_with(conn, &mut reader, record, false)?;
+                        let (bytes, _, root_cert) =
+                            load_batch_with(conn, &mut reader, record, false)?;
                         originals.insert(key.clone(), root_cert);
+                        if keep_preverified_batches {
+                            if let Some(kept) = try_keep_preverified_bytes(
+                                &mut preverified_bytes,
+                                PREVERIFIED_REUSE_MAX_BYTES,
+                                bytes,
+                            ) {
+                                preverified_batches.insert(record.to_string(), kept);
+                            }
+                        }
                     }
                 }
                 evidence_store::RootKind::Delta => {
@@ -2071,11 +2105,8 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                         format!("StorageUnavailable：Delta 根 `{key}` 代数非规范十进制")
                     })?;
                     let present: i64 = conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM structure_deltas WHERE generation=?1",
-                            params![generation],
-                            |r| r.get(0),
-                        )
+                        .prepare_cached("SELECT COUNT(*) FROM structure_deltas WHERE generation=?1")
+                        .and_then(|mut s| s.query_row(params![generation], |r| r.get(0)))
                         .map_err(|e| format!("StorageUnavailable：核 Delta 根行失败：{e}"))?;
                     if present != 1 {
                         return Err(format!(
@@ -2085,6 +2116,15 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     let verified = reader.read_root(&key, false)?;
                     roots.insert(key.clone(), verified.closure);
                     originals.insert(key.clone(), verified.root_cert);
+                    if keep_preverified {
+                        if let Some(kept) = try_keep_preverified_bytes(
+                            &mut preverified_bytes,
+                            PREVERIFIED_REUSE_MAX_BYTES,
+                            verified.bytes,
+                        ) {
+                            preverified_deltas.insert(generation, kept);
+                        }
+                    }
                 }
                 evidence_store::RootKind::Fact => {
                     if !format.records_in_graph() {
@@ -2094,11 +2134,8 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                         ));
                     }
                     let present: i64 = conn
-                        .query_row(
-                            "SELECT COUNT(*) FROM structure_facts WHERE object_id=?1",
-                            params![record],
-                            |r| r.get(0),
-                        )
+                        .prepare_cached("SELECT COUNT(*) FROM structure_facts WHERE object_id=?1")
+                        .and_then(|mut s| s.query_row(params![record], |r| r.get(0)))
                         .map_err(|e| format!("StorageUnavailable：核结构事实根行失败：{e}"))?;
                     if present != 1 {
                         return Err(format!(
@@ -2108,6 +2145,15 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                     let verified = reader.read_root(&key, false)?;
                     roots.insert(key.clone(), verified.closure);
                     originals.insert(key.clone(), verified.root_cert);
+                    if keep_preverified {
+                        if let Some(kept) = try_keep_preverified_bytes(
+                            &mut preverified_bytes,
+                            PREVERIFIED_REUSE_MAX_BYTES,
+                            verified.bytes,
+                        ) {
+                            preverified_facts.insert(record.to_string(), kept);
+                        }
+                    }
                 }
             }
         }
@@ -2131,12 +2177,41 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
         batches,
         roots,
         originals,
+        preverified_batches,
+        preverified_deltas,
+        preverified_facts,
         _capture: reader.into_capture(),
     })
 }
 
+struct VerifiedBegin {
+    preverified_batches:
+        std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+    preverified_facts: std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+}
+
 fn verify_reachable_root(conn: &Connection) -> Result<(), String> {
     verified_root_raw_events(conn).map(|_| ())
+}
+
+fn verify_reachable_root_in_existing_tx(conn: &Connection) -> Result<VerifiedBegin, String> {
+    #[cfg(test)]
+    let started = std::time::Instant::now();
+    let out = (|| -> Result<VerifiedBegin, String> {
+        let _capture = cache::begin_capture(EVIDENCE_READ_BUDGET);
+        debug_assert!(!conn.is_autocommit());
+        let reachable = capture_reachable_batches(conn)?;
+        let control = v2::prepare_control(conn, None)?;
+        verify_reachable_root_in_tx(conn, &reachable, control)
+            .map_err(|e| format!("StorageUnavailable：{e}"))?;
+        Ok(VerifiedBegin {
+            preverified_batches: reachable.preverified_batches,
+            preverified_facts: reachable.preverified_facts,
+        })
+    })();
+    #[cfg(test)]
+    cache::counter(|c| c.audit_ns += started.elapsed().as_nanos() as u64);
+    out
 }
 
 fn verified_root_raw_events(conn: &Connection) -> Result<Vec<Value>, String> {
@@ -2296,7 +2371,11 @@ fn verify_reachable_root_in_tx(
         .filter(|e| e["seq"].as_i64().is_some_and(|n| n <= published_frontier))
         .map(project_raw_event_wire)
         .collect::<Result<_, _>>()?;
-    let mut audit = audit::AuditWalk::capture(conn, &audit_raw)?;
+    let mut audit = audit::AuditWalk::capture_with(
+        conn,
+        &audit_raw,
+        (!reachable.preverified_facts.is_empty()).then_some(&reachable.preverified_facts),
+    )?;
     let identity = (
         meta_session.clone(),
         meta_cat.clone(),
@@ -2355,14 +2434,36 @@ fn verify_reachable_root_in_tx(
             continue;
         }
         // Delta 原件：图域由 `delta/<generation>` 私有根无损展开（列必须是空占位），整块域取列。
-        let delta_json = read_record_original_text(
-            conn,
-            &mut reader,
-            format,
-            &evidence_store::delta_root_key(*g),
-            delta_json,
-            &format!("delta[{g}]"),
-        )?;
+        let delta_json: std::borrow::Cow<'_, str> = if format.records_in_graph() {
+            if !delta_json.is_empty() {
+                return Err(format!(
+                    "StorageUnavailable：图域 delta[{g}] 行内仍带整块原文（与私有根混写），拒绝"
+                ));
+            }
+            match reachable.preverified_deltas.get(g) {
+                Some(bytes) => std::borrow::Cow::Borrowed(
+                    std::str::from_utf8(bytes.as_ref())
+                        .map_err(|e| format!("StorageUnavailable：delta[{g}] 非 UTF-8：{e}"))?,
+                ),
+                None => std::borrow::Cow::Owned(read_record_original_text(
+                    conn,
+                    &mut reader,
+                    format,
+                    &evidence_store::delta_root_key(*g),
+                    delta_json,
+                    &format!("delta[{g}]"),
+                )?),
+            }
+        } else {
+            std::borrow::Cow::Owned(read_record_original_text(
+                conn,
+                &mut reader,
+                format,
+                &evidence_store::delta_root_key(*g),
+                delta_json,
+                &format!("delta[{g}]"),
+            )?)
+        };
         let expect = (i + 1) as i64;
         if *g != expect {
             return Err(format!(
@@ -3399,6 +3500,14 @@ fn stored_object_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
 /// 读全部已存对象身份：不可变内容 + 四个可沿用元数据 + 撤回状态。
 /// 只读 ID 不足以宣称「同 ID 相等」——同 ID 异内容必须在此暴露，不得被后面的 DO NOTHING 吞掉。
 fn read_stored_objects(conn: &Connection) -> Result<StoredObjects, String> {
+    read_stored_objects_with(conn, None)
+}
+fn read_stored_objects_with(
+    conn: &Connection,
+    preverified_facts: Option<
+        &std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+    >,
+) -> Result<StoredObjects, String> {
     // 一次读对象集只读一次全域图原件（调用方若已有外层捕获则复用）；
     // 自动提交调用方开启只读事务，使 objects/structure_facts 同快照一致并允许单根展开复用已完成子图区间。
     let _capture = cache::begin_capture(EVIDENCE_READ_BUDGET);
@@ -3406,13 +3515,13 @@ fn read_stored_objects(conn: &Connection) -> Result<StoredObjects, String> {
         let tx = conn
             .unchecked_transaction()
             .map_err(|e| format!("开读已存对象事务失败：{e}"))?;
-        let out = read_stored_objects(&tx)?;
+        let out = read_stored_objects_with(&tx, preverified_facts)?;
         tx.commit()
             .map_err(|e| format!("结束读已存对象事务失败：{e}"))?;
         return Ok(out);
     }
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "SELECT object_id, object_revision, kind, branch, dir_ab, dir_bc,
                     window_start, window_mid, window_end,
                     comparisons_json, input_refs_json, source_coords_json,
@@ -3426,7 +3535,8 @@ fn read_stored_objects(conn: &Connection) -> Result<StoredObjects, String> {
         .map_err(|e| format!("query 已存对象失败：{e}"))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| format!("collect 已存对象失败：{e}"))?;
-    let (facts_active, facts_withdrawn) = tb02a::read_facts(conn, None)?;
+    drop(stmt);
+    let (facts_active, facts_withdrawn) = tb02a::read_facts_with(conn, None, preverified_facts)?;
     let mut active: Vec<Value> = Vec::new();
     let mut identities: BTreeMap<String, Value> = BTreeMap::new();
     let mut insert = |o: &Value| -> Result<(), String> {
@@ -3710,8 +3820,26 @@ fn verify_begin_owner(
     frontier: i64,
     configured_epoch: &str,
 ) -> Result<(), String> {
+    verify_begin_owner_verified(conn, token, gen, frontier, configured_epoch).map(|_| ())
+}
+
+fn verify_begin_owner_verified(
+    conn: &Connection,
+    token: &str,
+    gen: i64,
+    frontier: i64,
+    configured_epoch: &str,
+) -> Result<VerifiedBegin, String> {
     verify_writer_epoch(conn, configured_epoch)?;
-    verify_reachable_root(conn)?;
+    let verified = if conn.is_autocommit() {
+        verify_reachable_root(conn)?;
+        VerifiedBegin {
+            preverified_batches: std::collections::HashMap::new(),
+            preverified_facts: std::collections::HashMap::new(),
+        }
+    } else {
+        verify_reachable_root_in_existing_tx(conn)?
+    };
     let expected = format!("begun:{token}:{gen}:{frontier}");
     if meta_get_opt(conn, "advance_state")?.as_deref() != Some(expected.as_str())
         || meta_get_opt(conn, "begin_token")?.as_deref() != Some(token)
@@ -3719,7 +3847,7 @@ fn verify_begin_owner(
     {
         return Err("StaleWriter：Begin 所有权或已发布 generation 已变化".to_string());
     }
-    Ok(())
+    Ok(verified)
 }
 
 fn verify_batch_bytes(conn: &Connection, batch_id: &str, bytes: &[u8]) -> Result<(), String> {
@@ -3787,7 +3915,7 @@ fn persist_batch_before_publish_inner(
     // #1394：物理域由登记表唯一决定；图域在**同一事务**内先落不可变节点与根，再落批次行。
     let graph = evidence_store::format(&tx)?.graph();
     let stored_blob: Vec<u8> = if graph {
-        let staged = evidence_store::stage_complete(batch_value, slots)?;
+        let staged = evidence_store::stage_complete_with_canonical(batch_value, slots, bytes)?;
         evidence_store::publish_refs(&tx, &evidence_store::batch_root_key(batch_id), &staged)?;
         Vec::new()
     } else {
@@ -4394,8 +4522,18 @@ fn advance_core_with_config(
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|e| format!("开 commit 事务失败：{e}"))?;
     {
-        verify_begin_owner(&tx, &token, gen, frontier, configured_epoch)?;
-        verify_batch_bytes(&tx, &batch_id, &batch_bytes)?;
+        let verified_begin =
+            verify_begin_owner_verified(&tx, &token, gen, frontier, configured_epoch)?;
+        if let Some(stored) = verified_begin.preverified_batches.get(&batch_id) {
+            if stored.as_ref() != batch_bytes.as_slice() {
+                return Err(
+                    "IdentityConflict：不可变 batch 的规范字节或长度不符，拒绝覆写和发布"
+                        .to_string(),
+                );
+            }
+        } else {
+            verify_batch_bytes(&tx, &batch_id, &batch_bytes)?;
+        }
         let cur_frontier: i64 = tx
             .query_row("SELECT COALESCE(MAX(seq), -1) FROM raw_events", [], |r| {
                 r.get(0)
@@ -4406,8 +4544,14 @@ fn advance_core_with_config(
         } else {
             // 与既有持久身份对拍（提交事务内，原子）：同 ID 先核不可变内容，异内容即 IdentityConflict。
             // 未变化对象沿用既有 first_known（不把重发布当新获知）；新对象 first_known = 本 gen。
+            let stored_in_tx = read_stored_objects_with(
+                &tx,
+                (!verified_begin.preverified_facts.is_empty())
+                    .then_some(&verified_begin.preverified_facts),
+            )?;
+            drop(verified_begin);
             let (delta_upserts, withdrawals, replaces) =
-                compute_diff(&objects, &read_stored_objects(&tx)?, mode)?;
+                compute_diff(&objects, &stored_in_tx, mode)?;
 
             // 1) 撤回：当前视图移除，历史不删（UPDATE 生命周期，保留原身份/first_known/发生区间）。
             {
@@ -4712,7 +4856,11 @@ fn advance_core_with_config(
                     evidence_store::SlotSpec::string(&structure_cut),
                     evidence_store::SlotSpec::string(&batch_id),
                 ];
-                let staged = evidence_store::stage_complete(&delta_json, &delta_slots)?;
+                let staged = evidence_store::stage_complete_with_canonical(
+                    &delta_json,
+                    &delta_slots,
+                    delta_text.as_bytes(),
+                )?;
                 evidence_store::publish_refs(&tx, &evidence_store::delta_root_key(gen), &staged)?;
                 String::new()
             } else {
@@ -5380,6 +5528,15 @@ fn read_objects_view(
     conn: &Connection,
     as_of: Option<i64>,
 ) -> Result<(Vec<Value>, Vec<Value>), String> {
+    read_objects_view_with(conn, as_of, None)
+}
+fn read_objects_view_with(
+    conn: &Connection,
+    as_of: Option<i64>,
+    preverified_facts: Option<
+        &std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+    >,
+) -> Result<(Vec<Value>, Vec<Value>), String> {
     // 合法生命周期域：撤回代必须晚于首获知代；wg<=fkg 为持久损坏，不得被 as_of 过滤隐藏后成功。
     let invalid_lifecycle: i64 = conn
         .query_row(
@@ -5401,7 +5558,7 @@ fn read_objects_view(
     };
 
     let mut stmt = conn
-        .prepare(&active_sql)
+        .prepare_cached(active_sql)
         .map_err(|e| format!("prepare objects 失败：{e}"))?;
     let mut objects = match as_of {
         None => stmt
@@ -5415,9 +5572,10 @@ fn read_objects_view(
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("collect objects 失败：{e}"))?,
     };
+    drop(stmt);
 
     let mut wstmt = conn
-        .prepare(&withdrawn_sql)
+        .prepare_cached(withdrawn_sql)
         .map_err(|e| format!("prepare withdrawn 失败：{e}"))?;
     let mut withdrawn = match as_of {
         None => wstmt
@@ -5431,8 +5589,9 @@ fn read_objects_view(
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("collect withdrawn 失败：{e}"))?,
     };
+    drop(wstmt);
 
-    let (typed_active, typed_dead) = tb02a::read_facts(conn, as_of)?;
+    let (typed_active, typed_dead) = tb02a::read_facts_with(conn, as_of, preverified_facts)?;
     objects.extend(
         typed_active
             .iter()
@@ -11796,6 +11955,26 @@ mod staged_graph_audit_regressions {
         accept_business_file, accept_ohlc, advance_business, fixture, graph_digest, init_test_db,
         located_ohlc_input, recover_business, tb02b_oracle_rows, write_input, TestFiles,
     };
+
+    #[test]
+    fn graph3_preverified_reuse_respects_transient_byte_cap() {
+        let mut used = 0usize;
+        assert_eq!(
+            try_keep_preverified_bytes(&mut used, 10, vec![1; 6]).map(|v| v.len()),
+            Some(6)
+        );
+        assert_eq!(used, 6);
+        assert!(try_keep_preverified_bytes(&mut used, 10, vec![2; 5]).is_none());
+        assert_eq!(used, 6);
+        assert_eq!(
+            try_keep_preverified_bytes(&mut used, 10, vec![3; 4]).map(|v| v.len()),
+            Some(4)
+        );
+        assert_eq!(used, 10);
+        let mut near_max = usize::MAX - 2;
+        assert!(try_keep_preverified_bytes(&mut near_max, usize::MAX, vec![4; 3]).is_none());
+        assert_eq!(near_max, usize::MAX - 2);
+    }
 
     /// 把库从 `evidence-graph/3` 退成**真正的** `evidence-graph/2`：Delta 与结构事实三列大原件
     /// 写回行内整块列，撤掉 delta/fact 根（节点按不可达清理），再把登记行改成 v2。
