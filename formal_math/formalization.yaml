@@ -84,7 +84,7 @@
     - "Chan.Audit.Literal.b1_ruleC_sameLevelDecompLiteral"
     - "Chan.Audit.Literal.b1_ruleAAndRuleBAgreeOnLevelLiteral"
     - "Chan.Audit.Literal.b1_threeLevelRulesSeparated"
-  history_revision: "统一高一级中枢定义为三个连续本级别走势类型存在公共重叠，并在主线保留三套独立 BlockRule 实例（carryNineRule、noCapRule、sameLevelRule）。carryNineRule 将九段封顶（普通块可记 some 0）与真正升级（nineAt 三凸包共交，或途径二 Chan.Defs.Level.expandsWith 按教义外缘 Center.zZone 判定波动区间重叠）分开，并由 Chan.Defs.Level.firstBreakOrExpand? 按正式 Center.thirdAt 扫描闭合（!requireThird 的扩展闭合分支同样要求 k ≤ z.stop 且 z.start + 3 ≤ k，封死四段旁路与切点后移）。按 #2296 语义裁定第 1 项保持架构不改（塔底 AltSeq、上层 List (Seg P) 不要求交替、级别规则为 BlockRule 参数、Chan/Defs/Base/Instance.lean 四基底不变），按语义裁定第 2 项正式第三类事件取 Center.thirdAt，固定首对对照读法 F1 移出 Chan/Defs 置审计层且不与 Center.thirdAt 互相兜底。未裁事项登记（本次不改代码）：（3）规范塔存在性需要什么前提（w2-2296-semantic.md:272 语义裁定未裁），后续票占位 FM-规范塔存在性（#待开）；（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），后续票占位 FM-noCapRule 上层语义（#待开）；（9）firstBreakOrExpand? 外层循环（CarryNine.lean:91）可收紧到 [z.stop - 1, z.stop] 两个候选位置，后续票占位 FM-2296 扫描器循环收紧（#待开，decl）。"
+  history_revision: "统一高一级中枢定义为三个连续本级别走势类型存在公共重叠，并在主线保留三套独立 BlockRule 实例（carryNineRule、noCapRule、sameLevelRule），三条规则的闭合路径各自独立：carryNineRule 经 carryClass 与 carryScore 闭合，将九段封顶（单段脱核档下普通封顶块可记 some 0）与真正升级（nineAt 检验九段延伸且三段粗化三凸包共交，或未满九段时的途径二 earlyTimingPullback 经 departureIndex? / Center.thirdAt 定位离开并在块尾由 Chan.Defs.Level.expandsWith 按教义外缘 Center.zZone 判定前后枢波动区间重叠，同时校验 blockExtWithin 块内延伸界）分开，未满九段且无途径二升级时按 timing 档以单段脱核（coreBroken，¬ z.extendsWith leave）或三段成核（seeded，j = seed + 3）闭合为普通块，不调用 firstBreakOrExpand?；noCapRule 经 completesUncapped 调用在线闭合扫描器 firstOnlineBreakOrExpand?（逐前缀调用 Chan.Defs.Level.firstBreakOrExpand?，传入 requireThird = false），由正式 Center.thirdAt 或 !requireThird 的扩展闭合分支（调用 hasExpansionAfter 与 Chan.Defs.Level.expandsWith，并同样要求 k ≤ z.stop 且 z.start + 3 ≤ k 以封死四段旁路与切点后移）确定切点；sameLevelRule 在目标层深 atDepth 以三段成核（j = i + 3 且 Center.window? 非空）直接闭合，其下委托调用方指定的 subRule，其上不再分解。按 #2296 语义裁定第 1 项保持架构不改（塔底 AltSeq、上层 List (Seg P) 不要求交替、级别规则为 BlockRule 参数、Chan/Defs/Base/Instance.lean 四基底不变），按语义裁定第 2 项正式第三类事件取 Center.thirdAt，固定首对对照读法 F1 移出 Chan/Defs 置审计层且不与 Center.thirdAt 互相兜底。未裁事项登记（本次不改代码）：（3）规范塔存在性需要什么前提（w2-2296-semantic.md:272 语义裁定未裁），后续票占位 FM-规范塔存在性（#待开）；（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），后续票占位 FM-noCapRule 上层语义（#待开）；（9）firstBreakOrExpand? 外层循环（CarryNine.lean:91）可收紧到 [z.stop - 1, z.stop] 两个候选位置，后续票占位 FM-2296 扫描器循环收紧（#待开，decl）。"
 
 - id: "B-2"
   title: "答疑 019:1058 与正文 067:16 在 071:32 完整线段规则下均存在字面反例，并与充分价格条件分层"
@@ -336,7 +336,7 @@
   delivery_state: "待证反例陈述"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "线段定义在一级正文 067:48 宣称精确化定稿后仍经 71/78/81 课持续补丁与细化：（1）明确区分 067:20“同一特征序列内按一般 K 线方法做包含处理”与 071:18,40,42“假设转折点前后两元素因待定而不属同一特征序列故禁跨界包含”的适用范围差异（不将两课误写为直接文本矛盾）；在两侧共用同一方向正确追踪算法且限定合法第一种情况分界点 b6_validCase1Boundary 时，b6_case1IgnoreBoundaryBanEquivLiteral 严格比较**指定候选分界点位置 `before.length`** 上的顶分型判定（绝不扫描序列其余无关位置），以检验忽略跨界禁令与遵守分界点禁包含是否给出不同结果；（2）二级旁证答疑 067:194“第一种情况任何三笔构成破坏”与一级正文 071:30“第三笔须破第一笔终点”及答疑 081:222 待破坏顶点取法表述不一；（3）二级旁证答疑 078:206 承认划分依赖起点而无收敛证明，且缺口存在一级正文 064:26（突然逆势缺口当一段）与二级旁证 075:137（退回笔/线段内部）两种处理。待下游 Chan/Audit/Math 检验 b6_case1IgnoreBoundaryBanEquivLiteral。"
+  exact_proposition: "线段定义在一级正文 067:48 宣称精确化定稿后仍经 71/78/81 课持续补丁与细化：（1）明确区分 067:20「把每一元素看成是一K线，那么，如同一般K线图中找分型的方法，也存在所谓的包含关系，也可以对此进行非包含处理」与 071:18,40,42（概括：包含关系前提是元素同属一特征序列，假设转折点前后两元素因待定而不一定是同一特征序列，故禁跨界包含；原句见 071:42「在这假设的转折点前后那两元素，是不存在包含关系的」）的适用范围差异（不将两课误写为直接文本矛盾）；在两侧共用同一方向正确追踪算法且限定合法第一种情况分界点 b6_validCase1Boundary 时，b6_case1IgnoreBoundaryBanEquivLiteral 严格比较**指定候选分界点位置 `before.length`** 上的顶分型判定（绝不扫描序列其余无关位置），以检验忽略跨界禁令与遵守分界点禁包含是否给出不同结果；（2）二级旁证答疑 067:194“第一种情况任何三笔构成破坏”与一级正文 071:30「其中第三笔破点第一笔的结束位置，那么，新的线段一定形成，前线段一定结束」及答疑 081:222 待破坏顶点取法表述不一；（3）二级旁证答疑 078:206 承认划分依赖起点而无收敛证明，且缺口存在一级正文 064:26（突然逆势缺口当一段）与二级旁证 075:137（退回笔/线段内部）两种处理。待下游 Chan/Audit/Math 检验 b6_case1IgnoreBoundaryBanEquivLiteral。"
   citations:
     - cite: "057:30"
       tier: 1
@@ -1055,7 +1055,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "015:36 强调“没有趋势，没有背驰，在盘整中无所谓背驰”，024:34 起又把同类力度比较推广至盘整并命名为“盘整背驰”，两者对应的结构前提与后续保证不同，但原文多处仍统称“背驰”。"
+  exact_proposition: "015:36 强调「没有趋势，没有背驰。在盘整中是无所谓“背驰”的」，024:34 起又把同类力度比较推广至盘整并写为「称为盘整背弛判断」（后文亦作盘整背驰），两者对应的结构前提与后续保证不同，但原文多处仍统称“背驰”。"
   citations:
     - cite: "015:36"
       tier: 1
@@ -1083,7 +1083,7 @@
       admit_id: 444
       quote: "趋势，一定有至少两个同级别中枢，对于背驰来说，肯定不会发生在第一个中枢之后，肯定是至少是第二个中枢之后，对于那种延伸的趋势来说，很有可能在发生第100个中枢以后才背驰，当然，这种情况，一般来说，一百年见不到几次。"
   literal_lean_defs: []
-  history_revision: "在 Chan/Defs/Dynamics/Divergence.lean 分立趋势背驰 TrendDiv（需至少两中枢）与盘整背驰 ConsolDiv（围绕同一中枢两次同向离开，原草拟名 RangeDiv 实落为 ConsolDiv），共用 ForceSpec 力度比较接口并各自陈述独立结论；其中 Chan.Defs.Dynamics.DivGeometry.trendSide 检验至少两个同级别中枢并逐对按教义外缘 Center.zZone 严格同向分离（对齐 027:14）。"
+  history_revision: "在 Chan/Defs/Dynamics/Divergence.lean 分立趋势背驰 TrendDiv（需至少两中枢）与盘整背驰 ConsolDiv（原草拟名 RangeDiv 实落为 ConsolDiv），共用 ForceSpec 力度比较接口并各自陈述独立结论；其中 ConsolDiv 在单中枢内经 DivGeometry.consolWindowPair 与 consolWindows 接受两种由 spec.window 指名的比较窗，即入枢窗（ConsolDivEntry，紧邻中枢的同向入枢段与成枢后离开段）与再离窗（ConsolDivRepeat，围绕同一中枢经反向触核分隔的最近一次同侧离开段与当前离开段），真值相对调用方所选 spec.window 判定，所指名窗口失败时不换另一窗重判；Chan.Defs.Dynamics.DivGeometry.trendSide 检验至少两个同级别中枢并逐对按教义外缘 Center.zZone 严格同向分离（对齐 027:14）。"
 
 - id: "B-16"
   title: "前瞻背驰段信号与事后未被破坏确认的因果边界分离（防混用逻辑示例）"
@@ -1249,7 +1249,7 @@
       admit_id: null
       quote: "技术上，那1分钟的下跌也形成了，目前唯一需要确定的是，第二个中枢是直接第三类买点反弹上去，还是把a+A+b+B+c的c给走出来再标准背弛上去。"
   literal_lean_defs: []
-  history_revision: "区分存在 c 段时的趋势背驰（044:18 条件下第一类买卖点）与无 c 段时直接由最后中枢 B 内盘整背驰或反向第三类事件引发转折（099:162、106:186）等多种趋势终结路径（不作无据的互斥三分宣称）。主线 Chan/Defs/Dynamics/Divergence.lean 的 DivGeometry.confirmedCase? 与 trendEndClassify 按优先顺序输出单标签 .divergentExit、.internalReversal、.reverseThird，其中 .reverseThird 经反侧 departureIndex? 调用正式 Chan.Defs.Center.thirdAt，按 #2296 语义裁定第 2 项继承至少五段下界与首次几何候选口径，且不以审计层对照读法 F1 兜底。"
+  history_revision: "区分存在 c 段时的趋势背驰（044:18 条件下第一类买卖点）与无 c 段时直接由最后中枢 B 内盘整背驰或反向第三类事件引发转折（099:162、106:186）等多种趋势终结路径（不作无据的互斥三分宣称）。主线 Chan/Defs/Dynamics/Divergence.lean 中，DivGeometry.confirmedCase? 按优先顺序生成可选单标签 Option TrendEndCase（.divergentExit、.internalReversal、.reverseThird，未终结时返回 none），trendEndClassify 接收指定标签 label : TrendEndCase 并核对 confirmedCase? = some label 返回 Bool；其中 .reverseThird 支经反侧 departureIndex? 调用正式 Chan.Defs.Center.thirdAt，按 #2296 语义裁定第 2 项继承至少五段下界与首次几何候选口径，且不以审计层对照读法 F1 兜底。"
 
 - id: "B-19"
   title: "背驰比较段选择规则分散且随分解而变"
@@ -1513,7 +1513,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "原典在多处用同一术语“走势必完美”指代不同层面的陈述：活性陈述（017:22 任何走势终要完成、031:420 中枢一定形成）、已完成走势结构下界（022:686 须含三段以上次级别走势类型，且其下一句已明确说明这与“至少包含一个该级别中枢”等价，故不冒称六种两两互不等价）、操作确定性修辞（069:26/069:28）、尺度自相似性（081:44）及递归唯一分解（101:52）。主线废除多义统称，拆分为四条独立命名命题。"
+  exact_proposition: "原典在多处用同一术语“走势必完美”指代不同层面的陈述：活性陈述（017:22 任何走势终要完成、031:420 中枢一定形成）、已完成走势结构下界（022:686 须含三段以上次级别走势类型，且其下一句已明确说明这与“至少包含一个该级别中枢”等价，故不冒称六种两两互不等价）、操作确定性修辞（069:26/069:28）、尺度自相似性（081:44）及递归唯一分解（101:52）。主线废除多义统称，按不同语义层面分别归口到已定义的 Lean 规格、原典依据与项目规则。"
   citations:
     - cite: "017:22"
       tier: 1
@@ -1556,7 +1556,7 @@
       admit_id: 141
       quote: "“缠中说禅技术分析基本原理二”：任何级别任何完成的走势类型，必然包含一个以上的缠中说禅走势中枢。"
   literal_lean_defs: []
-  history_revision: "主线不再使用多义统称“走势必完美”，将其承载的不同层面陈述拆分为四个独立命名命题并在 Chan/Defs/Limits/Liveness.lean 等处以规格命题形式定义（非已证定理）：活性条件与有界终结规格（LivenessHyp、BoundedTerminationSpec）、结构下界（注 022:686 已自明三段与至少一中枢等价，017:52 要求已完成走势含至少一中枢）、级别无关性（总缝规则 #804）、规范分解唯一性规格（CanonicalUniqueSpec）。其中 Chan.Defs.Limits.DecompExistsSpec 已加强为有条件实质进展规格：对任意有限历史存在合法 LevelTower（ValidDecomp），且当起点 0 存在合法块尾（rule.ends 0 (extractBase h).items [] 0 ≠ []）时首层须从 0 切出合法首块 [0, j)，尚不可成块前缀仍允许空塔；该规格不要求 InterfaceLaws，亦不蕴含全覆盖、规范存在或唯一。"
+  history_revision: "主线不再使用多义统称“走势必完美”，将其承载的不同层面陈述分别归口，明确区分已在所列模块定义的 Lean 规格命题（均非已证定理）与仅具原典或项目规则依据、尚未在所列模块单设独立命名规格的层面。已在所列模块定义的 Lean 规格包括：活性假设与有界终结规格（Chan.Hypotheses.LivenessHyp、Chan.Defs.Limits.BoundedTerminationSpec）、分解存在性规格（Chan.Defs.Limits.DecompExistsSpec）及规范分解唯一性规格（Chan.Defs.Limits.CanonicalUniqueSpec，配合 Chan/Defs/Level/Canonical.lean 与 Chan/Defs/Level/Tower.lean 中的 LevelTower 与 ValidDecomp 等定义）；其中 Chan.Defs.Limits.DecompExistsSpec 已加强为有条件实质进展规格：对任意有限历史存在合法 LevelTower（ValidDecomp），且当起点 0 存在合法块尾（rule.ends 0 (extractBase h).items [] 0 ≠ []）时首层须从 0 切出合法首块 [0, j) 且 rank 有值，尚不可成块前缀仍允许空塔；该规格不要求 InterfaceLaws，亦不蕴含全覆盖、规范存在或唯一。另两项在所列模块中没有对应的独立命名 Lean 规格，各自标明依据如下：结构下界依据原典 017:52（已完成走势类型至少含一个同级中枢）与 022:686（已自明三段次级别与至少一中枢等价），所列模块未单设独立规格（Chan/Defs/Level/TrendType.lean 的 Finished 结构本身允许零中枢对象，此时 classifyTrend 返回 none）；级别无关性依据原典 081:44（不同级别结构自相似）与项目总缝规则 #804（同一判定在各级运行同一规则，级别差异仅由输入值体现），所列模块未单设独立规格。"
 
 - id: "B-25"
   title: "均线/MACD 辅助口径定位（含 103:32 例外恢复及 M14 非退化参数域逐点同号加强命题）"
