@@ -285,7 +285,7 @@ def build_tools(run: PilotRun) -> list:
         return json.dumps(gate_json(decision), ensure_ascii=False)
 
     @tool(description="当前候选有同 head 异家族独审 PASS 时，由宿主用 App 身份把这个冻结 SHA 精确发布到本票专属分支，开 draft PR，"
-          "写 deepagents/review 状态与票面交付标记，停在 awaiting_merge。远端出现任何其他 head 时返回 stale，不覆盖。"
+          "写提交交付状态与票面交付标记，停在 awaiting_merge。远端出现任何其他 head 时返回 stale，不覆盖。"
           "重复调用会先读回已有结果，不会重复推送、开 PR 或发评论。" + MERGE_GATE)
     def publish_candidate() -> str:
         try:

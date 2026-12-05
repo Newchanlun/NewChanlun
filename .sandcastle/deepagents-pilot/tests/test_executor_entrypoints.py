@@ -66,8 +66,14 @@ def test_launchd_template_runs_real_executor_help(cli_environment, tmp_path):
         template = template.replace(placeholder, escape(str(value)))
     config = plistlib.loads(template.encode())
     args = config['ProgramArguments']
-    assert_help(args[:args.index('pilot1742.executor') + 1] + ['--help'],
-                env | config['EnvironmentVariables'], config['WorkingDirectory'])
+    assert args[args.index('pilot1742.executor') + 1:] == [
+        'serve', '--loop', '--private-key', str(tmp_path / 'absent.pem'),
+        '--workers-log', str(REPO / '.sandcastle/logs/workers.jsonl'),
+    ]
+    child = subprocess.run(args + ['--help'], env=env | config['EnvironmentVariables'],
+                           cwd=config['WorkingDirectory'], capture_output=True, text=True, check=True, timeout=30)
+    assert 'pilot1742.executor serve' in child.stdout
+    assert '--review-' not in child.stdout
 
 
 def test_runbook_commands_run_real_executor_help(cli_environment, tmp_path):

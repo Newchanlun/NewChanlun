@@ -96,14 +96,6 @@ def legacy_boat_runtime(env):
 
 
 @pytest.fixture(autouse=True)
-def no_real_docker(monkeypatch):
-    """#1986：外部独审的孤儿卷 reaper 会调 docker；测试一律走空替身，不碰本机真实的卷和容器。"""
-    from pilot1742 import external_review
-    monkeypatch.setattr(external_review, "docker_cli",
-                        lambda args: subprocess.CompletedProcess(["docker", *args], 0, "", ""))
-
-
-@pytest.fixture(autouse=True)
 def no_operator_credential(monkeypatch):
     """测试从不读取操作员的 CLIProxy 凭据（本机 launchctl 里是真值，CI 上没有 launchctl）。
     需要构造生产模型时拿到占位值；真去调用模型会失败。"""
@@ -147,11 +139,3 @@ def local_execution_fixture(monkeypatch):
 def wayfinder_engine_path():
     return Path(os.environ.get("WAYFINDER_ENGINE_PATH", str(
         Path(__file__).resolve().parents[3] / "scripts/wayfinder_engine.mts"))).resolve()
-
-
-@pytest.fixture(autouse=True)
-def isolated_review_identity(tmp_path, monkeypatch):
-    """HOST 上可能已有真实的审查 App 身份文件；测试一律从不存在的路径起步（即缺省执行器身份）。"""
-    from pilot1742 import external_review
-
-    monkeypatch.setattr(external_review, "IDENTITY_CONFIG", tmp_path / "absent-app-identity.json")

@@ -179,9 +179,8 @@ def test_grok_is_an_xai_model():
     assert MODEL_FAMILY["grok-4.7"] == "xai"
 
 
-def test_gemini_neon_is_a_google_model_restricted_to_external_review():
-    assert MODEL_FAMILY["gemini-4-neon-xhigh"] == "google"
-    with pytest.raises(ValueError, match="仅限正式独审入口使用"):
+def test_gemini_neon_is_not_a_queued_role_model():
+    with pytest.raises(ValueError, match="白名单"):
         parse_model("gemini-4-neon-xhigh")
 
 

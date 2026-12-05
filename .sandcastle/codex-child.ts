@@ -17,11 +17,6 @@ const scheduler = useScheduler("codex-child", ["childEffort", "opusModel", "chil
 
 /** 与主控同型，经本机 CLIProxyLocal 的 OAuth 订阅路由；不带中转前缀（#1617）。缺省调用者使用它。 */
 export const MODEL = MAIN_MODEL;
-/** deepagents/review 的正式审查员，与 deepagents-pilot/pilot1742/external_review.py 的 MODELS 相同（测试核对）。
- *  单列出来，主模型被 SANDCASTLE_MAIN_MODEL 换成别的值时审查员仍能派发。 */
-export const EXTERNAL_REVIEW_MODELS: readonly string[] = ["gemini-4-neon-xhigh"];
-/** 仅在正式独审入口配置了专属基础指令的模型，不向通用工蜂入口开放（唯一来源见 scheduler-config.mts）。 */
-export { EXTERNAL_REVIEW_ONLY_MODELS };
 const PILOT_ALLOWED_MODELS = [
   "gpt-6.1-sol",
   "gpt-6-astra",
@@ -37,7 +32,6 @@ export const ALLOWED_MODELS: readonly string[] = [
     scheduler.opusModel,
     "kimi-k3.1-pro",
     "claude-opus-5-5",
-    ...EXTERNAL_REVIEW_MODELS,
     ...PILOT_ALLOWED_MODELS,
     "grok-4.7",
   ].filter((model) => !EXTERNAL_REVIEW_ONLY_MODELS.has(model))),
@@ -261,25 +255,17 @@ export function preflightCheckout(options: ChildOptions): CheckoutSnapshot {
 }
 
 /** 失败即停：模型不得带中转前缀，provider 只能是本机 CLIProxy。 */
-export function assertRoute(model: string = MODEL, provider: string = MODEL_PROVIDER,
-  options?: { externalReview?: boolean }): void {
+export function assertRoute(model: string = MODEL, provider: string = MODEL_PROVIDER): void {
   if (model.includes("/")) throw new Error("模型名不得含 /：禁止 mf/、yd/ 等中转前缀，只接受 CLIProxy 的 OAuth 直连模型名");
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(model)) throw new Error("模型名格式无效");
   if (provider !== "cliproxy-local") throw new Error("model_provider 只能是 cliproxy-local");
-  const allowed = options?.externalReview
-    ? [...new Set([...ALLOWED_MODELS, ...EXTERNAL_REVIEW_MODELS, ...EXTERNAL_REVIEW_ONLY_MODELS])]
-    : ALLOWED_MODELS;
-  if (!allowed.includes(model)) {
-    if (!options?.externalReview && EXTERNAL_REVIEW_ONLY_MODELS.has(model)) {
-      throw new Error(`模型 ${model} 仅限正式独审入口使用`);
-    }
-    throw new Error(`模型只能是 ${allowed.join("、")}`);
-  }
+  if (EXTERNAL_REVIEW_ONLY_MODELS.has(model)) throw new Error(`模型 ${model} 仅限正式独审入口使用`);
+  if (!ALLOWED_MODELS.includes(model)) throw new Error(`模型只能是 ${ALLOWED_MODELS.join("、")}`);
 }
 
 /** --ignore-user-config 下给 Codex 的 provider 覆盖项；只含变量名，不含密钥值。 */
-export function providerOverrides(model: string = MODEL, options?: { externalReview?: boolean }): string[] {
-  assertRoute(model, MODEL_PROVIDER, options);
+export function providerOverrides(model: string = MODEL): string[] {
+  assertRoute(model);
   const toml = (value: string | boolean) => typeof value === "boolean" ? String(value) : JSON.stringify(value);
   return [
     `model_provider=${toml(MODEL_PROVIDER)}`,
