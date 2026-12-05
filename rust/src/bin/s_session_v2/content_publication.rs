@@ -1350,9 +1350,36 @@ fn resolve_record_batch(
     m: &MetadataView<'_>,
     batch: &str,
 ) -> Result<(), String> {
-    let value = store
-        .lookup_field_ref(record.view(), "batch_id")
-        .map_err(err)?;
+    resolve_record_batch_projected(
+        store,
+        root,
+        path,
+        record,
+        first,
+        stored_batch,
+        m,
+        batch,
+        None,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+fn resolve_record_batch_projected(
+    store: &mut (impl CodecStore + ?Sized),
+    root: &mut RefValue,
+    path: &[PathStep],
+    record: &RefValue,
+    first: i64,
+    stored_batch: &str,
+    m: &MetadataView<'_>,
+    batch: &str,
+    mut projection: Option<&mut PublicationProjection<'_, '_>>,
+) -> Result<(), String> {
+    let value = match projection.as_deref_mut() {
+        Some(p) => p.read_batch(store, record.view())?,
+        None => store
+            .lookup_field_ref(record.view(), "batch_id")
+            .map_err(err)?,
+    };
     if first == m.generation {
         if stored_batch != batch || value.kind() != Kind::TemplateBatch {
             return Err(err("本批出生索引/占位不符"));
@@ -1374,7 +1401,10 @@ fn resolve_record_batch(
         if stored_batch == batch {
             return Err(err("旧出生记录不得换成本批身份"));
         }
-        let expected_digest = hash_view(store, VV::String(stored_batch))?;
+        let expected_digest = match projection {
+            Some(p) => p.batch_digest(store, stored_batch)?,
+            None => hash_view(store, VV::String(stored_batch))?,
+        };
         if value.digest().map_err(err)? != expected_digest {
             return Err(err("batch_id 与独立记录不同"));
         }
@@ -1588,7 +1618,7 @@ fn resolve_objects(
             }
         } else {
             let path = path.as_ref().expect("non-batch path constructed");
-            resolve_record_batch(
+            resolve_record_batch_projected(
                 store,
                 root,
                 &path.steps,
@@ -1597,6 +1627,7 @@ fn resolve_objects(
                 &b.batch,
                 m,
                 batch,
+                projection.as_deref_mut(),
             )?;
         }
     }
@@ -3326,6 +3357,8 @@ pub(crate) struct PublicationProjection<'scope, 'tx> {
     reader: *const (),
     previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
+    batch_previous: std::collections::HashMap<PublicationKey, ContentRef>,
+    batch_current: std::collections::HashMap<PublicationKey, ContentRef>,
     obs_previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     obs_current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     batch_digests: std::collections::HashMap<String, NodeDigest>,
@@ -3372,6 +3405,8 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             reader: store as *const _ as *const (),
             previous: Default::default(),
             current: Default::default(),
+            batch_previous: Default::default(),
+            batch_current: Default::default(),
             obs_previous: Default::default(),
             obs_current: Default::default(),
             batch_digests: Default::default(),
@@ -3390,6 +3425,8 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             reader: store as *const _ as *const (),
             previous: Default::default(),
             current: Default::default(),
+            batch_previous: Default::default(),
+            batch_current: Default::default(),
             obs_previous: Default::default(),
             obs_current: Default::default(),
             batch_digests: Default::default(),
@@ -3433,6 +3470,31 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         self.current.insert(k, std::rc::Rc::clone(&fields));
         Ok(PublicationFields::Ordinary(fields))
     }
+    fn read_batch(
+        &mut self,
+        store: &mut (impl CodecStore + ?Sized),
+        r: sc::RefView<'_>,
+    ) -> Result<RefValue, String> {
+        let k = publication_key(r);
+        let value = match self
+            .batch_current
+            .get(&k)
+            .or_else(|| self.batch_previous.get(&k))
+        {
+            Some(value) => value.clone(),
+            None => {
+                let value = store.lookup_field_ref(r, "batch_id").map_err(err)?;
+                ContentRef {
+                    format: value.view().format().into(),
+                    root: value.root().into(),
+                    kind: value.kind(),
+                    extent: value.extent(),
+                }
+            }
+        };
+        self.batch_current.insert(k, value.clone());
+        Ok(value.into())
+    }
     fn try_read_obs_fields(
         &mut self,
         store: &mut (impl CodecStore + ?Sized),
@@ -3471,8 +3533,12 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
     pub(crate) fn commit_cut(&mut self) {
         self.measure();
         self.previous = std::mem::take(&mut self.current);
+        self.batch_previous = std::mem::take(&mut self.batch_current);
         self.obs_previous = std::mem::take(&mut self.obs_current);
-        if self.previous.is_empty() && self.obs_previous.is_empty() {
+        if self.previous.is_empty()
+            && self.batch_previous.is_empty()
+            && self.obs_previous.is_empty()
+        {
             self.batch_digests.clear();
         }
         self.measure();
@@ -3500,6 +3566,13 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                     }
                 }
             }
+        }
+        for map in [&self.batch_previous, &self.batch_current] {
+            bytes += map.capacity() * (std::mem::size_of::<(PublicationKey, ContentRef)>() + 1);
+            bytes += map
+                .iter()
+                .map(|(k, r)| k.heap_bytes() + r.format.capacity() + r.root.capacity())
+                .sum::<usize>();
         }
         self.peak_bytes = self.peak_bytes.max(bytes);
         #[cfg(test)]

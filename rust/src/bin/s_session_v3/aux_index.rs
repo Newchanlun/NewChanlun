@@ -721,8 +721,7 @@ impl Runtime {
         Ok(built_ref(s, &b)?)
     }
     fn can_fast_verify_witness(s: &(impl CodecStore + ?Sized)) -> bool {
-        s.ordinary_unmetered_fast_qualified()
-            && s.audit_full_array_scan()
+        s.audit_full_array_scan()
             && s.native_measure().is_none()
             && s.max_render_bytes().is_none()
             && s.allocation_budget().is_none()
@@ -2514,7 +2513,7 @@ pub(super) fn load(
         s.verify_many_ref(refs.iter().map(RefValue::view), sc::Mode::Public)
             .map_err(err)?;
         drop(refs);
-        let fast_aux = Runtime::can_fast_verify_witness(s);
+        let fast_aux = Runtime::can_fast_verify_witness(s) && s.ordinary_unmetered_fast_qualified();
         const WITNESS_GEN_FIELDS: [&str; 9] = [
             "witness_id",
             "object_id",

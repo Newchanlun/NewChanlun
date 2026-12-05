@@ -2258,8 +2258,8 @@ mod fixed_fields_tests {
         .is_err());
         let wrong_kind = super::super::Built {
             digest: replacement.digest,
-            kind: Kind::Null,
-            extent: None,
+            kind: Kind::Number,
+            extent: replacement.extent,
         };
         assert!(replace_object_field_edge_native(
             &mut guarded,
