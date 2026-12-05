@@ -831,7 +831,6 @@ test("Grok 的 Deep Agents 协议固定到实际 stdin、schema 与最终回执"
   } finally { f.clean(); }
 });
 
-// 与 deepagents-pilot/tests/test_review_fence.py 同一组用例。
 const FENCE_CASES: Array<[string, string]> = [
   ['{"a":1}', '{"a":1}'],
   ['```json\n{"a":1}\n```', '{"a":1}'],

@@ -88,7 +88,7 @@ def skip_reason(api, pushed, skip):
         result = api(f"actions/runs/{run_id}/jobs?filter=latest&per_page=100")
         jobs = items(result["jobs"])
         total = result["total_count"]
-        if type(total) is not int or not 0 <= total <= len(jobs):
+        if type(total) is not int or total != len(jobs):
             raise RunRust("invalid or truncated jobs list")
         evidence = [(job["name"], job["conclusion"]) for job in jobs]
         if any(name.startswith("rust-green ") and conclusion == "success" for name, conclusion in evidence):

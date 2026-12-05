@@ -130,6 +130,8 @@ class PushDedupTest(unittest.TestCase):
     def test_truncated_or_missing_jobs_count_runs(self):
         self.responses[JOBS]["total_count"] = 101
         self.assertTrue(self.decide()[0])
+        self.responses[JOBS]["total_count"] = 0
+        self.assertTrue(self.decide()[0])
         del self.responses[JOBS]["total_count"]
         self.assertTrue(self.decide()[0])
 
