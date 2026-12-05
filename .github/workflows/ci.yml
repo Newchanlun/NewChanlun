@@ -388,6 +388,7 @@ jobs:
         run: python3 -m unittest discover -s ../.github/scripts -p 'test_run_1488_delta_ci.py' -v
 
       - uses: ./.github/actions/rust-job-setup
+        id: setup
 
       # #1608：告警清零后防回潮——三档 cargo check 以 -D warnings 运行，任何新告警即红。
       #   依赖由 cargo 以 --cap-lints 处理，不受影响。工具链未钉死：stable 新增 lint 也会在此暴露，
@@ -469,6 +470,35 @@ jobs:
           free -b
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
+
+      # #1875：原 rust-test-production-session 的 backtest_bin 库测试（全部走 Opt0 dev 依赖，~44s）
+      #   移入 rust-check（已设 CI_SKIP_DEP_OPT2=1 并复用同组 Opt0 dev 依赖与上步 backtest_bin check 产物），
+      #   将 production-session（~318s）压至全 --release 作业（~274s），不增机、不改命令与覆盖集合。
+      - name: cargo test — backtest_bin feature 新增的库测试
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        # 2026-08-16 磁盘实撞（#993 收口轮）：三轮 runner 爆盘（No space left on device）——
+        # --all-targets 在 feature 下额外编 56 个探针 bin 的 test 目标（各链 nautilus 套件，
+        # 本地实测 debug 全 target 55G ⟹ 14G 盘必爆）。改 --lib；tests/ 与 bins 由 default 步覆盖。
+        # #1875：不带特性的 3151 条库测试 rust-test-default 已跑过；开 backtest_bin 后新增的 11 条全在
+        #   theta_v0::nautilus 下（Belay 两份 --list 对比，0 条消失）。backtest-feature-scope.py 核对
+        #   nautilus/ 之外的特性门控只有不改变测试构建的两种写法时，只跑 theta_v0::nautilus；否则全跑。
+        #   只跑的那条路径上，过滤后为 0 条即失败。
+        run: |
+          set -euo pipefail
+          tel=../.github/scripts/run-cargo-with-telemetry.sh
+          args=(--locked --lib --features backtest_bin --jobs "${CI_CARGO_JOBS:-1}")
+          if ! python3 ../.github/scripts/backtest-feature-scope.py; then
+            "$tel" cargo test "${args[@]}"
+            exit 0
+          fi
+          # #1875：窄通道只执行 nautilus 具名锁；依赖编译用 Opt0，完整回退仍用原档。
+          scoped=(--config 'profile.dev.package."*".opt-level=0' test "${args[@]}")
+          "$tel" cargo "${scoped[@]}" --no-run
+          cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
+          n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)
+          echo "backtest_bin nautilus tests: $n"
+          [ "$n" -gt 0 ] || { echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2; exit 1; }
+          "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
 
   # #810：`cargo check` 只保证编译、从不执行——34 个 Lean↔Rust parity 断言与
   # `rust/tests/nest_isolation_guard.rs` 的「违规即测试红」此前只编译不运行，
@@ -825,8 +855,10 @@ jobs:
 
       # #1394 整合（根裁定 A）：v3 history 的 Owned 文本/分配原型用例只在 s_allocation_json_testonly
       #   构建编译；只编译不执行的锁按无锁计（#799），故单列一步执行。不依赖前面各步的产物。
+      # #1875：与 owned 同属 rust-test-s-session-extra-groups 矩阵，均维持 -O0 与同份 dev 第三方缓存；
+      #   迁至余量 >140s 的 content 组，将关键路径 owned（360s）缩短 ~80s，不增机、不改命令与覆盖集合。
       - name: cargo test — v3 history Owned 分配原型（s_allocation_json_testonly，#1394）
-        if: ${{ !cancelled() && matrix.group == 'owned' }}
+        if: ${{ !cancelled() && matrix.group == 'content' }}
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_allocation_json_testonly --bin s_structure_session v3::history --jobs "${CI_CARGO_JOBS:-1}"
 
       # #1640：release-only 锁（S4 等，#[ignore = "release-only: …"]）此前只在 issue-1488-uo-iter.yml 执行，
@@ -924,35 +956,6 @@ jobs:
         run: |
           ../.github/scripts/run-cargo-with-telemetry.sh cargo build --release --locked --features s_session,s_incremental --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}"
           ../.github/scripts/check-prod-artifact-hooks.sh target/release/s_structure_session
-
-      # #1875：原 rust-test-backtest-bin 作业并入本作业（各约 2 min，Boat 上每轮少起 1 台机器）。三个测试步都带
-      #   `!cancelled() && steps.setup.outcome == 'success'`：前一个测试步失败不跳过后面的（失败照样使本作业失败），
-      #   准备步骤失败时则全部跳过，不刷连带报错。托管机上合并前两作业合计 9–12 min，距 45 min 上限远。
-      - name: cargo test — backtest_bin feature 新增的库测试
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        # 2026-08-16 磁盘实撞（#993 收口轮）：三轮 runner 爆盘（No space left on device）——
-        # --all-targets 在 feature 下额外编 56 个探针 bin 的 test 目标（各链 nautilus 套件，
-        # 本地实测 debug 全 target 55G ⟹ 14G 盘必爆）。改 --lib；tests/ 与 bins 由 default 步覆盖。
-        # #1875：不带特性的 3151 条库测试 rust-test-default 已跑过；开 backtest_bin 后新增的 11 条全在
-        #   theta_v0::nautilus 下（Belay 两份 --list 对比，0 条消失）。backtest-feature-scope.py 核对
-        #   nautilus/ 之外的特性门控只有不改变测试构建的两种写法时，只跑 theta_v0::nautilus；否则全跑。
-        #   只跑的那条路径上，过滤后为 0 条即失败。
-        run: |
-          set -euo pipefail
-          tel=../.github/scripts/run-cargo-with-telemetry.sh
-          args=(--locked --lib --features backtest_bin --jobs "${CI_CARGO_JOBS:-1}")
-          if ! python3 ../.github/scripts/backtest-feature-scope.py; then
-            "$tel" cargo test "${args[@]}"
-            exit 0
-          fi
-          # #1875：窄通道只执行 nautilus 具名锁；依赖编译用 Opt0，完整回退仍用原档。
-          scoped=(--config 'profile.dev.package."*".opt-level=0' test "${args[@]}")
-          "$tel" cargo "${scoped[@]}" --no-run
-          cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
-          n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)
-          echo "backtest_bin nautilus tests: $n"
-          [ "$n" -gt 0 ] || { echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2; exit 1; }
-          "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
 
   # #1488：独立运行两种构建的序列与真实 memo 锁，不等待 rust-check 的完整回归。
   # 依赖预取单列为联网步骤；后续 --offline 只约束测试阶段，不代表全程离线。
@@ -1298,6 +1301,18 @@ jobs:
       - name: Cache compiled third-party Cargo dependencies (#1488 Native, main only)
         if: runner.environment != 'self-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
+        with:
+          path: |
+            ~/1488-native-target/debug/deps/lib*
+            ~/1488-native-target/debug/build
+            ~/1488-native-target/debug/.fingerprint/*
+            !~/1488-native-target/debug/deps/libnewchan_rust*
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Restore compiled third-party Cargo dependencies (#1488 Native, read-only from main)
+        if: runner.environment != 'self-hosted' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/1488-native-target/debug/deps/lib*
