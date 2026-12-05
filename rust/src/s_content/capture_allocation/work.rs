@@ -6,9 +6,110 @@ use allocator_api2::{
     vec::Vec as AllocVec,
 };
 use std::collections::hash_map::RandomState;
-use std::collections::{BTreeMap, HashSet as StdSet};
-use std::hash::Hash;
+use std::collections::BTreeMap;
+use std::hash::{BuildHasher, Hash, Hasher};
 use std::ops::{Deref, DerefMut, Index};
+
+#[inline(always)]
+fn fold_mul(a: u64, b: u64) -> u64 {
+    let prod = u128::from(a).wrapping_mul(u128::from(b));
+    (prod as u64) ^ ((prod >> 64) as u64)
+}
+
+std::thread_local! {
+    static WORK_HASH_SEED: std::cell::Cell<(u64, u64)> = {
+        let state = RandomState::new();
+        std::cell::Cell::new((
+            state.hash_one(0x243f_6a88_85a3_08d3_u64) | 1,
+            state.hash_one(0x1319_8a2e_0370_7344_u64) | 1,
+        ))
+    };
+}
+
+/// 每表独立随机种子（由 `RandomState` 熵派生）的 128 位折叠乘散列，替代内部工作表热路径的 SipHash。
+#[derive(Clone, Copy)]
+pub(crate) struct WorkBuildHasher {
+    k0: u64,
+    k1: u64,
+}
+
+impl WorkBuildHasher {
+    #[inline]
+    pub(crate) fn new() -> Self {
+        let (k0, k1) = WORK_HASH_SEED.with(|cell| {
+            let (a, b) = cell.get();
+            let na = a.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let nb = b.wrapping_add(0xbf58_476d_1ce4_e5b9);
+            cell.set((na, nb));
+            (fold_mul(a, b) | 1, fold_mul(na, nb) | 1)
+        });
+        Self { k0, k1 }
+    }
+}
+
+impl Default for WorkBuildHasher {
+    #[inline]
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+pub(crate) struct WorkHasher {
+    acc: u64,
+    k1: u64,
+}
+
+impl BuildHasher for WorkBuildHasher {
+    type Hasher = WorkHasher;
+    #[inline(always)]
+    fn build_hasher(&self) -> Self::Hasher {
+        WorkHasher {
+            acc: self.k0,
+            k1: self.k1,
+        }
+    }
+}
+
+impl Hasher for WorkHasher {
+    #[inline(always)]
+    fn finish(&self) -> u64 {
+        fold_mul(self.acc, self.k1)
+    }
+    #[inline(always)]
+    fn write(&mut self, mut bytes: &[u8]) {
+        let mut acc = self.acc;
+        let k1 = self.k1;
+        while bytes.len() >= 8 {
+            let chunk = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+            acc = fold_mul(acc ^ chunk, k1);
+            bytes = &bytes[8..];
+        }
+        if !bytes.is_empty() {
+            let mut tail = 0u64;
+            for &b in bytes {
+                tail = (tail << 8) | u64::from(b);
+            }
+            acc = fold_mul(acc ^ (tail | ((bytes.len() as u64) << 56)), k1);
+        }
+        self.acc = acc;
+    }
+    #[inline(always)]
+    fn write_u8(&mut self, i: u8) {
+        self.acc = fold_mul(self.acc ^ u64::from(i), self.k1);
+    }
+    #[inline(always)]
+    fn write_u64(&mut self, i: u64) {
+        self.acc = fold_mul(self.acc ^ i, self.k1);
+    }
+    #[inline(always)]
+    fn write_i64(&mut self, i: i64) {
+        self.acc = fold_mul(self.acc ^ (i as u64), self.k1);
+    }
+    #[inline(always)]
+    fn write_usize(&mut self, i: usize) {
+        self.acc = fold_mul(self.acc ^ (i as u64), self.k1);
+    }
+}
 
 pub(crate) fn allocation_error() -> CodecError {
     CodecError::static_detail(LIMIT, "codec requested Layout 超过显式实验额度或分配失败")
@@ -854,12 +955,12 @@ pub(crate) mod hashbrown_layout {
 }
 
 pub(crate) enum WorkMap<K, V> {
-    Plain(hashbrown::HashMap<K, V, RandomState, allocator_api2::alloc::Global>),
-    Owned(hashbrown::HashMap<K, V, RandomState, LedgerAllocator>),
+    Plain(hashbrown::HashMap<K, V, WorkBuildHasher, allocator_api2::alloc::Global>),
+    Owned(hashbrown::HashMap<K, V, WorkBuildHasher, LedgerAllocator>),
 }
 impl<K, V> Default for WorkMap<K, V> {
     fn default() -> Self {
-        Self::Plain(hashbrown::HashMap::with_hasher(RandomState::new()))
+        Self::Plain(hashbrown::HashMap::with_hasher(WorkBuildHasher::new()))
     }
 }
 impl<K: Eq + Hash, V> WorkMap<K, V> {
@@ -891,7 +992,7 @@ impl<K: Eq + Hash, V> WorkMap<K, V> {
         match b {
             None => Self::default(),
             Some(b) => Self::Owned(hashbrown::HashMap::with_hasher_in(
-                RandomState::new(),
+                WorkBuildHasher::new(),
                 LedgerAllocator::work(b, std::any::type_name::<(K, V)>()),
             )),
         }
@@ -986,12 +1087,12 @@ impl<K: Eq + Hash, V> WorkMap<K, V> {
     }
 }
 pub(crate) enum WorkSet<T> {
-    Plain(StdSet<T>),
-    Owned(hashbrown::HashSet<T, RandomState, LedgerAllocator>),
+    Plain(hashbrown::HashSet<T, WorkBuildHasher, allocator_api2::alloc::Global>),
+    Owned(hashbrown::HashSet<T, WorkBuildHasher, LedgerAllocator>),
 }
 impl<T> Default for WorkSet<T> {
     fn default() -> Self {
-        Self::Plain(StdSet::new())
+        Self::Plain(hashbrown::HashSet::with_hasher(WorkBuildHasher::new()))
     }
 }
 impl<T: Eq + Hash> WorkSet<T> {
@@ -1006,7 +1107,7 @@ impl<T: Eq + Hash> WorkSet<T> {
         match b {
             None => Self::default(),
             Some(b) => Self::Owned(hashbrown::HashSet::with_hasher_in(
-                RandomState::new(),
+                WorkBuildHasher::new(),
                 LedgerAllocator::work(b, std::any::type_name::<T>()),
             )),
         }

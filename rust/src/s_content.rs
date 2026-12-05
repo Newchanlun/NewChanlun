@@ -304,10 +304,8 @@ pub fn checked_frame_len(n: u64) -> Result<[u8; 8], CodecError> {
 }
 
 std::thread_local! {
-    /// 本线程内 `frame` 的实际调用次数（诊断探针，见 [`frame_calls_on_thread`]）。
-    static FRAME_CALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    #[cfg(feature = "s_incremental")]
-    static FRAME_BYTES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// 本线程内 `frame` 的实际调用次数与输入字节累计（诊断探针，见 [`frame_calls_on_thread`]）。
+    static FRAME_STATS: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
 }
 
 /// 诊断探针：**本线程**内 [`frame`] 的实际计算次数（只增；跨线程不聚合）。
@@ -317,37 +315,46 @@ std::thread_local! {
 /// 不进任何 Job 账、不参与准入或授权；它不影响 `F` 的结果，也不构成内容核验。
 #[doc(hidden)]
 pub fn frame_calls_on_thread() -> u64 {
-    FRAME_CALLS.with(std::cell::Cell::get)
+    FRAME_STATS.with(|stats| stats.get().0)
 }
 
 /// 与实际 frame 同位置累计 SHA256 输入字节，仅 Native 诊断使用。
 #[cfg(feature = "s_incremental")]
 #[doc(hidden)]
 pub fn frame_bytes_on_thread() -> u64 {
-    FRAME_BYTES.with(std::cell::Cell::get)
+    FRAME_STATS.with(|stats| stats.get().1)
 }
 
 /// F(tag, body) = SHA256(D || one_byte(tag) || U64(len(body)) || body)。
 pub fn frame(t: u8, body: &[u8]) -> NodeDigest {
-    FRAME_CALLS.with(|calls| calls.set(calls.get().wrapping_add(1)));
-    #[cfg(feature = "s_incremental")]
-    FRAME_BYTES.with(|bytes| {
-        bytes.set(
-            bytes
-                .get()
-                .wrapping_add((DOMAIN_SEPARATOR.len() + 9 + body.len()) as u64),
-        )
-    });
     const HEADER_LEN: usize = DOMAIN_SEPARATOR.len() + 9;
+    FRAME_STATS.with(|stats| {
+        let (calls, bytes) = stats.get();
+        #[cfg(feature = "s_incremental")]
+        let bytes = bytes.wrapping_add((HEADER_LEN + body.len()) as u64);
+        stats.set((calls.wrapping_add(1), bytes));
+    });
     let mut h = Sha256::new();
     if body.len() <= 128 - HEADER_LEN {
-        let mut buf = [0u8; 128];
-        buf[..DOMAIN_SEPARATOR.len()].copy_from_slice(DOMAIN_SEPARATOR);
-        buf[DOMAIN_SEPARATOR.len()] = t;
-        buf[DOMAIN_SEPARATOR.len() + 1..HEADER_LEN]
-            .copy_from_slice(&(body.len() as u64).to_be_bytes());
-        buf[HEADER_LEN..HEADER_LEN + body.len()].copy_from_slice(body);
-        h.update(&buf[..HEADER_LEN + body.len()]);
+        let mut buf = std::mem::MaybeUninit::<[u8; 128]>::uninit();
+        let total = HEADER_LEN + body.len();
+        // SAFETY: 连续写入 [0..total] 全部字节后再以只读切片传给 Sha256::update。
+        let slice = unsafe {
+            let ptr = buf.as_mut_ptr().cast::<u8>();
+            std::ptr::copy_nonoverlapping(DOMAIN_SEPARATOR.as_ptr(), ptr, DOMAIN_SEPARATOR.len());
+            *ptr.add(DOMAIN_SEPARATOR.len()) = t;
+            let len_bytes = (body.len() as u64).to_be_bytes();
+            std::ptr::copy_nonoverlapping(
+                len_bytes.as_ptr(),
+                ptr.add(DOMAIN_SEPARATOR.len() + 1),
+                8,
+            );
+            if !body.is_empty() {
+                std::ptr::copy_nonoverlapping(body.as_ptr(), ptr.add(HEADER_LEN), body.len());
+            }
+            std::slice::from_raw_parts(ptr, total)
+        };
+        h.update(slice);
     } else {
         let mut hdr = [0u8; HEADER_LEN];
         hdr[..DOMAIN_SEPARATOR.len()].copy_from_slice(DOMAIN_SEPARATOR);
@@ -5459,6 +5466,19 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     /// 字节序列 B 的折叠摘要。按 (摘要, UTF-8 进态, 数字进态) 记忆化：
     /// 规范 M 形状（含 k 规则）与哈希逐节点核，共享子树只走一次。
     fn byte_agg(&mut self, root: &NodeDigest) -> Result<ByteAgg, CodecError> {
+        #[cfg(feature = "s_incremental")]
+        if let Some(agg) = self
+            .owner_codec
+            .and_then(|p| p.bytes.get(&(*root, Utf8State::Empty, NumState::Start)))
+        {
+            return Ok(*agg);
+        }
+        if let Some(agg) = self
+            .bytes_memo
+            .get(&(*root, Utf8State::Empty, NumState::Start))
+        {
+            return Ok(*agg);
+        }
         enum Step {
             Enter {
                 digest: NodeDigest,
@@ -5638,6 +5658,13 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
 
     /// 数组元素序列：逻辑叶数折叠；叶必须是值节点，值根按 (摘要, 上下文) 入待核集合。
     fn elem_count(&mut self, root: &NodeDigest, flavor: Flavor) -> Result<u64, CodecError> {
+        #[cfg(feature = "s_incremental")]
+        if let Some(count) = self.owner_codec.and_then(|p| p.elems.get(&(*root, flavor))) {
+            return Ok(*count);
+        }
+        if let Some(count) = self.elem_memo.get(&(*root, flavor)) {
+            return Ok(*count);
+        }
         enum Step {
             Enter(NodeDigest),
             Combine { digest: NodeDigest, n: u64 },
@@ -5747,6 +5774,16 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     /// 对象字段序列：折叠 (计数, 首键, 末键)，组合处判「严格升序 + 唯一」；
     /// 键节点逐摘要核验一次，字段值按 (摘要, 上下文) 入待核集合。
     fn field_agg(&mut self, root: &NodeDigest, flavor: Flavor) -> Result<FieldAgg, CodecError> {
+        #[cfg(feature = "s_incremental")]
+        if let Some(agg) = self
+            .owner_codec
+            .and_then(|p| p.fields.get(&(*root, flavor)))
+        {
+            return Ok(*agg);
+        }
+        if let Some(agg) = self.field_memo.get(&(*root, flavor)) {
+            return Ok(*agg);
+        }
         enum Step {
             Enter(NodeDigest),
             Combine { digest: NodeDigest, n: u64 },
