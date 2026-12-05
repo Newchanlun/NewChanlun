@@ -1,0 +1,6 @@
+'PreTower.unique_local_row' depends on axioms: [propext, Quot.sound]
+'PreTower.walk_exists' depends on axioms: [propext, Quot.sound]
+'PreTower.sameCuts_of_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.g3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.g2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PreTower.localSpec' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,1 @@
+d30836a667445adfa75ea4193db4a38af032f03f:formal_math/Chan/Hypotheses/Dynamics.lean:101:def DivReturnsToCenterStmt (s : DynamicsInputs)

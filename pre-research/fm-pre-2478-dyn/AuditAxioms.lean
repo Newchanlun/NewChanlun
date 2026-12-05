@@ -1,0 +1,29 @@
+import ChanExplore.B17Suffix
+
+#print axioms ChanExplore.B17.scalar_cross
+#print axioms ChanExplore.B17.drop_four
+#print axioms ChanExplore.B17.drop_live
+#print axioms ChanExplore.B17.drop_inertia
+#print axioms ChanExplore.B17.drop_now
+#print axioms ChanExplore.B17.drop_registration
+#print axioms ChanExplore.B17.original
+#print axioms ChanExplore.B17.touch_implies_cross
+#print axioms ChanExplore.B17.mem_observed
+#print axioms ChanExplore.B17.event_online
+#print axioms ChanExplore.B17.event_recent
+#print axioms ChanExplore.B17.signal_and_registration
+#print axioms ChanExplore.B17.market_live
+#print axioms ChanExplore.B17.market_inertia
+#print axioms ChanExplore.B17.inward_pull
+#print axioms ChanExplore.B17.period_residual
+#print axioms ChanExplore.B17.matched_budget
+#print axioms ChanExplore.B17.stays_above
+#print axioms ChanExplore.B17.no_finite_budget
+#print axioms ChanExplore.B17.exhaustion_necessary
+#print axioms ChanExplore.B17.pullback_necessary
+#print axioms ChanExplore.B17.full_jump
+#print axioms ChanExplore.B17.bool_jump
+#print axioms ChanExplore.B17.event_data
+#print axioms ChanExplore.B17.touch_variants_fail
+#print axioms ChanExplore.B17.all_jump_suffixes_miss
+#print axioms ChanExplore.B17.all_high_suffixes_miss
