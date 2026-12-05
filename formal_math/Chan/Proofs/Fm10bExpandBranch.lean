@@ -7,15 +7,14 @@ public import Chan.Defs.Alt.Zigzag
 /-!
 # FM-10b 块尾扫描器扩展分支的定理与反例
 
-本模块承接 `#2296` 扩展分支形式化判定材料，对生产定义
-`Chan.Defs.Level.firstBreakOrExpand?` 与 `Chan.Defs.Level.firstOnlineBreakOrExpand?`
-（即扩展分支带 `k ≤ z.stop` 与 `z.start + 3 ≤ k` 门控的乙方案）给出一般定理与反例，
-并保留无门控对照 `S0`（`firstBreakOrExpandS0?`、`scanHitS0?`）及单门控对照甲方案
-（`firstBreakOrExpandA?`、`scanHitA?`）以刻画三者在各性质上的分离。
+本模块承接 `#2296` 的扩展分支定理与反例。乙方案的生产扫描器在扩展分支使用
+`k ≤ z.stop` 与 `z.start + 3 ≤ k`。`firstBreakOrExpandB_eq_scanHitB` 将生产定义
+`Chan.Defs.Level.firstBreakOrExpand?` 与结构化扫描结果的切点、扩展标志相连。
+扩展分支性质和反例使用保留分支标签的 `scanHitB?`；无门控 S0 与单门控甲方案仅作对照。
 
-桥接定理 `firstBreakOrExpandB_eq_scanHitB` 以及 `T_tier_unchanged_B`、
-`T_tier_online_unchanged_B`、`prop4_B`、`prop5_B` 均直接绑定生产定义
-`Chan.Defs.Level.firstBreakOrExpand?` 与 `Chan.Defs.Level.firstOnlineBreakOrExpand?`。
+`T_tier_unchanged_B` 与 `prop5_B` 的陈述直接引用生产离线扫描器；
+`T_tier_online_unchanged_B` 与 `prop4_B` 的陈述直接引用生产在线扫描器
+`Chan.Defs.Level.firstOnlineBreakOrExpand?`。
 -/
 
 @[expose] public section
@@ -160,8 +159,8 @@ def hasSameSideExpansionAfter (xs : List (Seg P)) (z : Center P) (side : Dir) (k
   | some n => (List.range (extRun xs n - 2)).any fun extra =>
     (Center.window? xs n (n + 3 + extra)).any (sameSideExpands side z)
 
-/-- 命题 1（严版，参考 `docs/chanlun/text/blog/020-第20课.md:44` 连续两个同级别中枢表述）：
-靠扩展分支闭块时，对后枢起点 `n = firstSeedFrom xs (hit.k + 1)`，不存在满足
+/-- 命题 1（严版）。`docs/chanlun/text/blog/020-第20课.md:44` 关于连续同级别中枢的论述是提出此判据的背景。
+靠扩展分支闭块且 `firstSeedFrom xs (hit.k + 1) = some n` 时，不存在满足
 `hit.z.stop ≤ m` 且 `m + 3 ≤ n` 的三段成核窗 `Center.window? xs m (m + 3)`。 -/
 def Prop1_ConsecutiveCenters (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
   ∀ {P : Type} [LinearOrder P] (xs : List (Seg P)) (seed : Nat) (hit : ScanHit P),
@@ -169,8 +168,8 @@ def Prop1_ConsecutiveCenters (scan : {P : Type} → [LinearOrder P] → List (Se
     ∀ n, firstSeedFrom xs (hit.k + 1) = some n →
     ∀ m, hit.z.stop ≤ m → m + 3 ≤ n → (Center.window? xs m (m + 3)).isNone = true
 
-/-- 命题 1 变体（离段后版，参考 `docs/chanlun/text/blog/020-第20课.md:44`）：
-靠扩展分支闭块时，对后枢起点 `n = firstSeedFrom xs (hit.k + 1)`，不存在满足
+/-- 命题 1 变体（离段后版），沿用严版的背景。
+靠扩展分支闭块且 `firstSeedFrom xs (hit.k + 1) = some n` 时，不存在满足
 `hit.z.stop < m` 且 `m + 3 ≤ n` 的三段成核窗 `Center.window? xs m (m + 3)`。 -/
 def Prop1b_NoMidStrictlyAfterStop (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
   ∀ {P : Type} [LinearOrder P] (xs : List (Seg P)) (seed : Nat) (hit : ScanHit P),
@@ -178,8 +177,9 @@ def Prop1b_NoMidStrictlyAfterStop (scan : {P : Type} → [LinearOrder P] → Lis
     ∀ n, firstSeedFrom xs (hit.k + 1) = some n →
     ∀ m, hit.z.stop < m → m + 3 ≤ n → (Center.window? xs m (m + 3)).isNone = true
 
-/-- 命题 2（第一次离开，参考 `docs/chanlun/text/blog/020-第20课.md:62`）：
-靠扩展分支闭块时，`hit.k ≤ hit.z.stop`，且满足 `hit.z.stop ≤ j < hit.k` 的段均不延伸 `hit.z`。 -/
+/-- 命题 2（离开下标上界）。`docs/chanlun/text/blog/020-第20课.md:62` 讨论的是第三类买卖点的首次回调或回抽。
+本判据只约束扩展分支：`hit.k ≤ hit.z.stop`，且满足 `hit.z.stop ≤ j < hit.k` 的段均不延伸 `hit.z`。
+后一区间由上界可知为空。 -/
 def Prop2_FirstDeparture (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
   ∀ {P : Type} [LinearOrder P] (xs : List (Seg P)) (seed : Nat) (hit : ScanHit P),
     scan xs seed false = some hit → hit.branch = .viaExpand →
@@ -210,14 +210,16 @@ def Prop5_TwoTierOrder (scan : {P : Type} → [LinearOrder P] → List (Seg P) �
   ∀ {P : Type} [LinearOrder P] (xs : List (Seg P)) (seed : Nat) (rT : Nat × Bool),
     scan xs seed true = some rT → ∃ rF, scan xs seed false = some rF ∧ rF.1 ≤ rT.1
 
-/-- 命题 6（附加，参考 `docs/chanlun/text/blog/061-第61课.md:44` 五段次级别结构表述）：
-靠扩展分支闭块时，离开段下标满足 `hit.z.start + 3 ≤ hit.k`（不早于成核前三段之后的第四段）。 -/
+/-- 命题 6（离开下标下界）。`docs/chanlun/text/blog/061-第61课.md:44` 的五段要求针对第三类买卖点。
+本判据只要求扩展分支的离开下标满足 `hit.z.start + 3 ≤ hit.k`。 -/
 def Prop6_FiveSegBound (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
   ∀ {P : Type} [LinearOrder P] (xs : List (Seg P)) (seed : Nat) (hit : ScanHit P),
     scan xs seed false = some hit → hit.branch = .viaExpand → hit.z.start + 3 ≤ hit.k
 
-/-- 命题 7（附加，参考 `docs/chanlun/text/blog/020-第20课.md:56` 与 `docs/chanlun/text/blog/020-第20课.md:58`）：
-靠扩展分支闭块时，离开后首个成核位置存在与 `hit.side` 同侧的扩展后枢（`hasSameSideExpansionAfter xs hit.z hit.side hit.k = true`）。 -/
+/-- 命题 7（同侧扩展）。`docs/chanlun/text/blog/020-第20课.md:56` 的正文讨论延伸，
+`docs/chanlun/text/blog/020-第20课.md:58` 的正文讨论前后中枢的关系。
+这里另设判据：靠扩展分支闭块时，离开后首个成核位置存在与 `hit.side` 同侧的扩展后枢
+（`hasSameSideExpansionAfter xs hit.z hit.side hit.k = true`）。 -/
 def Prop7_SameSideExpansion (scan : {P : Type} → [LinearOrder P] → List (Seg P) → Nat → Bool → Option (ScanHit P)) : Prop :=
   ∀ {P : Type} [LinearOrder P] (xs : List (Seg P)) (seed : Nat) (hit : ScanHit P),
     scan xs seed false = some hit → hit.branch = .viaExpand →
@@ -618,7 +620,7 @@ theorem T_tier_online_unchanged_B (xs : List (Seg P)) (seed : Nat) :
   unfold firstOnlineBreakOrExpand? firstOnlineBreakOrExpandS0?
   rfl
 
-/-- 命题 1 离段后版（方案甲对照）：`scanHitA?` 靠扩展分支闭块时，严格在 `hit.z.stop` 之后到 `n` 之间无三段成核窗。 -/
+/-- 命题 1 离段后版（方案甲对照）：`scanHitA?` 靠扩展分支闭块时，若离开后的首个成核下标为 `n`，则无满足 `hit.z.stop < m` 且 `m + 3 ≤ n` 的三段成核窗。 -/
 theorem prop1b_A : Prop1b_NoMidStrictlyAfterStop scanHitA? := by
   intro P _ xs seed hit hhit hbr n hseed m hm1 hm2
   obtain ⟨_, _, _, hstep⟩ := scanHitWith?_some_props hhit
@@ -626,7 +628,7 @@ theorem prop1b_A : Prop1b_NoMidStrictlyAfterStop scanHitA? := by
   have hk : hit.k ≤ hit.z.stop := of_decide_eq_true hgate
   exact firstSeedFrom_minimal hseed m (by omega) (by omega)
 
-/-- 命题 1 离段后版（生产乙方案）：`scanHitB?` 靠扩展分支闭块时，严格在 `hit.z.stop` 之后到 `n` 之间无三段成核窗。 -/
+/-- 命题 1 离段后版（生产乙方案）：`scanHitB?` 靠扩展分支闭块时，若离开后的首个成核下标为 `n`，则无满足 `hit.z.stop < m` 且 `m + 3 ≤ n` 的三段成核窗。 -/
 theorem prop1b_B : Prop1b_NoMidStrictlyAfterStop scanHitB? := by
   intro P _ xs seed hit hhit hbr n hseed m hm1 hm2
   obtain ⟨_, _, _, hstep⟩ := scanHitWith?_some_props hhit
@@ -634,7 +636,7 @@ theorem prop1b_B : Prop1b_NoMidStrictlyAfterStop scanHitB? := by
   have hk : hit.k ≤ hit.z.stop := of_decide_eq_true (Bool.and_eq_true_iff.mp hgate).1
   exact firstSeedFrom_minimal hseed m (by omega) (by omega)
 
-/-- 命题 2（方案甲对照）：`scanHitA?` 靠扩展分支闭块时满足 `hit.k ≤ hit.z.stop` 及区间无延伸条件。 -/
+/-- 命题 2（方案甲对照）：`scanHitA?` 靠扩展分支闭块时满足 `hit.k ≤ hit.z.stop`；无延伸条件所量化的区间因此为空。 -/
 theorem prop2_A : Prop2_FirstDeparture scanHitA? := by
   intro P _ xs seed hit hhit hbr
   obtain ⟨_, _, _, hstep⟩ := scanHitWith?_some_props hhit
@@ -642,7 +644,7 @@ theorem prop2_A : Prop2_FirstDeparture scanHitA? := by
   have hk : hit.k ≤ hit.z.stop := of_decide_eq_true hgate
   exact ⟨hk, fun j _ hj1 hj2 _ => by omega⟩
 
-/-- 命题 2（生产乙方案）：`scanHitB?` 靠扩展分支闭块时满足 `hit.k ≤ hit.z.stop` 及区间无延伸条件。 -/
+/-- 命题 2（生产乙方案）：`scanHitB?` 靠扩展分支闭块时满足 `hit.k ≤ hit.z.stop`；无延伸条件所量化的区间因此为空。 -/
 theorem prop2_B : Prop2_FirstDeparture scanHitB? := by
   intro P _ xs seed hit hhit hbr
   obtain ⟨_, _, _, hstep⟩ := scanHitWith?_some_props hhit
@@ -829,17 +831,17 @@ private theorem online_monotone_gen {α : Type u} {β : Type v} (f : List α →
         rw [hg] at hf; exact hf
   exact hprefix _ _ _ _ htake h
 
-/-- 命题 4（无门控对照 S0）：`firstOnlineBreakOrExpandS0?` 满足在线前缀延拓单调性。 -/
+/-- 命题 4（无门控对照 S0）：追加尾段不改变 `firstOnlineBreakOrExpandS0?` 已返回的命中结果。 -/
 theorem prop4_S0 : Prop4_OnlineMonotone firstOnlineBreakOrExpandS0? := by
   intro P _ xs tail seed req res h
   exact online_monotone_gen (fun ys => firstBreakOrExpandS0? ys seed req) xs tail res h
 
-/-- 命题 4（方案甲对照）：`firstOnlineBreakOrExpandA?` 满足在线前缀延拓单调性。 -/
+/-- 命题 4（方案甲对照）：追加尾段不改变 `firstOnlineBreakOrExpandA?` 已返回的命中结果。 -/
 theorem prop4_A : Prop4_OnlineMonotone firstOnlineBreakOrExpandA? := by
   intro P _ xs tail seed req res h
   exact online_monotone_gen (fun ys => firstBreakOrExpandA? ys seed req) xs tail res h
 
-/-- 命题 4（生产乙方案）：生产定义 `Chan.Defs.Level.firstOnlineBreakOrExpand?` 满足在线前缀延拓单调性。 -/
+/-- 命题 4（生产乙方案）：追加尾段不改变 `Chan.Defs.Level.firstOnlineBreakOrExpand?` 已返回的命中结果。 -/
 theorem prop4_B : Prop4_OnlineMonotone firstOnlineBreakOrExpand? := by
   intro P _ xs tail seed req res h
   exact online_monotone_gen (fun ys => firstBreakOrExpand? ys seed req) xs tail res h
@@ -1111,7 +1113,7 @@ private theorem joined_of_list_check {xs : List (Seg Int)}
   rw [ha', hb'] at hall
   exact of_decide_eq_true hall
 
-/-- 非共端严格交替见证：`ceAB_P1_alt` 满足 `Alternating`，但 `scanHitB?` 在 `k = z.stop = 4`
+/-- 严格交替段列上的见证：`ceAB_P1_alt` 满足 `Alternating`，但 `scanHitB?` 在 `k = z.stop = 4`
 靠扩展分支命中，`firstSeedFrom ceAB_P1_alt 5 = some 7` 且区间 `[4, 7)` 可成核。 -/
 theorem not_prop1_B_on_alt :
     Alternating ceAB_P1_alt ∧
