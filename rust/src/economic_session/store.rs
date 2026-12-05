@@ -502,6 +502,27 @@ fn filesystem(path: &Path) -> Result<String, String> {
     }
     #[cfg(not(target_os = "macos"))]
     {
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            if let Ok(cpath) = std::ffi::CString::new(target.as_os_str().as_bytes()) {
+                let mut status = std::mem::MaybeUninit::<libc::statfs>::uninit();
+                if unsafe { libc::statfs(cpath.as_ptr(), status.as_mut_ptr()) } == 0 {
+                    let f_type = unsafe { status.assume_init() }.f_type as u64;
+                    let kind = match f_type {
+                        0xEF53 => Some("ext2/ext3"),
+                        0x5846_5342 => Some("xfs"),
+                        0x9123_683E => Some("btrfs"),
+                        0x0102_1994 => Some("tmpfs"),
+                        0x794C_7630 => Some("overlayfs"),
+                        _ => None,
+                    };
+                    if let Some(k) = kind {
+                        return Ok(k.to_owned());
+                    }
+                }
+            }
+        }
         let o = Command::new("stat")
             .args(["-f", "-c", "%T"])
             .arg(target)
@@ -580,8 +601,8 @@ fn metered_rows_cached(
     c: &Connection,
     table: &str,
     budget: &mut ReadBudget<'_>,
-    raw_cache: &mut std::collections::HashMap<String, Value>,
-) -> Result<Vec<Value>, String> {
+    raw_cache: &mut std::collections::HashMap<String, std::rc::Rc<Value>>,
+) -> Result<Vec<std::rc::Rc<Value>>, String> {
     if !TABLES.contains(&table) {
         return Err("InvalidDomain：未知表".into());
     }
@@ -593,8 +614,13 @@ fn metered_rows_cached(
     let mut values = Vec::new();
     while let Some(row) = budget.next(&mut cursor)? {
         let raw: String = row.get(0).map_err(err)?;
-        let parsed = strict_json(raw.as_bytes())?;
-        raw_cache.entry(raw).or_insert_with(|| parsed.clone());
+        let parsed = if let Some(cached) = raw_cache.get(&raw) {
+            std::rc::Rc::clone(cached)
+        } else {
+            let v = std::rc::Rc::new(strict_json(raw.as_bytes())?);
+            raw_cache.insert(raw, std::rc::Rc::clone(&v));
+            v
+        };
         values.push(parsed);
     }
     Ok(values)
@@ -852,10 +878,86 @@ pub(crate) fn domain_tables(revision: &str) -> Vec<String> {
     want.sort();
     want
 }
-fn sorted(a: Vec<Value>) -> Vec<String> {
-    let mut out: Vec<String> = a.iter().map(canonical_json).collect();
-    out.sort();
-    out
+fn canonical_value_eq(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::String(x), Value::String(y)) => x == y,
+        (Value::Number(x), Value::Number(y)) => {
+            if x.is_f64() || y.is_f64() {
+                x.to_string() == y.to_string()
+            } else {
+                x == y
+            }
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| canonical_value_eq(p, q))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(k, v)| y.get(k).is_some_and(|w| canonical_value_eq(v, w)))
+        }
+        _ => false,
+    }
+}
+
+fn canonical_multiset_eq(actual: &[std::rc::Rc<Value>], expected: &[Value]) -> bool {
+    if actual.len() != expected.len() {
+        return false;
+    }
+    if actual
+        .iter()
+        .zip(expected)
+        .all(|(a, b)| canonical_value_eq(a, b))
+    {
+        return true;
+    }
+    if actual.len() <= 32 {
+        let mut used = [false; 32];
+        return actual.iter().all(|a| {
+            for (i, b) in expected.iter().enumerate() {
+                if !used[i] && canonical_value_eq(a, b) {
+                    used[i] = true;
+                    return true;
+                }
+            }
+            false
+        });
+    }
+    let mut a_sorted: Vec<String> = actual.iter().map(|v| canonical_json(v)).collect();
+    let mut b_sorted: Vec<String> = expected.iter().map(canonical_json).collect();
+    a_sorted.sort();
+    b_sorted.sort();
+    a_sorted == b_sorted
+}
+
+fn expected_schema(revision: &str) -> Result<&'static [(String, String, String)], String> {
+    static V1: std::sync::OnceLock<Vec<(String, String, String)>> = std::sync::OnceLock::new();
+    static V2: std::sync::OnceLock<Vec<(String, String, String)>> = std::sync::OnceLock::new();
+    let build = |with_content: bool| -> Result<Vec<(String, String, String)>, String> {
+        let expected = Connection::open_in_memory().map_err(err)?;
+        expected.execute_batch(SQL).map_err(err)?;
+        if with_content {
+            expected.execute_batch(CONTENT_SQL).map_err(err)?;
+        }
+        let mut q = expected
+            .prepare(
+                "SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type,name",
+            )
+            .map_err(err)?;
+        let r = q
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .map_err(err)?;
+        r.collect::<Result<_, _>>().map_err(err)
+    };
+    let slot = if revision == SCHEMA_V2 { &V2 } else { &V1 };
+    if let Some(cached) = slot.get() {
+        return Ok(cached.as_slice());
+    }
+    let built = build(revision == SCHEMA_V2)?;
+    let _ = slot.set(built);
+    Ok(slot.get().unwrap().as_slice())
 }
 /// 全域审计：表集合、meta、全历史根、来源原件、每步重放、当前物化表与永久回执关系。
 pub(crate) fn audit(c: &Connection, config: &Config) -> Result<(), String> {
@@ -952,29 +1054,13 @@ pub(super) fn audit_with_budget(
             .map_err(|e| format!("Incomplete：审计起钟：{e}"))?;
     }
     budget.before()?;
-    let expected = Connection::open_in_memory().map_err(err)?;
-    expected.execute_batch(SQL).map_err(err)?;
-    if revision == SCHEMA_V2 {
-        expected.execute_batch(CONTENT_SQL).map_err(err)?;
-    }
-    let schema_dump = |db: &Connection| -> Result<Vec<(String, String, String)>, String> {
-        let mut q = db
-            .prepare(
-                "SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type,name",
-            )
-            .map_err(err)?;
-        let r = q
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-            .map_err(err)?;
-        r.collect::<Result<_, _>>().map_err(err)
-    };
     let actual_schema: Vec<(String, String, String)> = budget.all(
         c,
         "SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type,name",
         [],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
-    if actual_schema != schema_dump(&expected)? {
+    if actual_schema.as_slice() != expected_schema(revision)? {
         return Err("StorageUnavailable：域损坏：完整schema/索引发生变化".into());
     }
     let integrity: String = budget.one(c, "PRAGMA quick_check", [], |r| r.get(0))?;
@@ -1094,10 +1180,10 @@ pub(super) fn audit_with_budget(
         .map_err(err)?;
     let mut rs = q.query([]).map_err(err)?;
     let mut previous = String::new();
-    let mut previous_image = super::finance::empty(config)?;
+    let mut previous_image = std::rc::Rc::new(super::finance::empty(config)?);
     let mut last_ns = -1;
     let mut seen = 0i64;
-    let mut commit_images: Vec<(String, Value)> = Vec::new();
+    let mut commit_images: Vec<(String, std::rc::Rc<Value>)> = Vec::new();
     while let Some(r) = budget.next(&mut rs)? {
         let (seq, prev, h, ns, raw): (i64, String, String, String, String) = (
             r.get(0).map_err(err)?,
@@ -1125,7 +1211,7 @@ pub(super) fn audit_with_budget(
             .map_err(|e| format!("StorageUnavailable：本地内容闭包审计失败：{e}"))?;
         }
         if seq == 0 {
-            if image != super::finance::empty(config)? {
+            if image != *previous_image {
                 return Err("StorageUnavailable：域损坏：创世图像非空".into());
             }
         } else if image["history"]
@@ -1211,7 +1297,7 @@ pub(super) fn audit_with_budget(
             }
             verify_original_message(c, record, config, budget)?;
             let expected = if config.domain == "E" {
-                let mut x = previous_image.clone();
+                let mut x = (*previous_image).clone();
                 x["recorded"].as_array_mut().unwrap().push(record.clone());
                 let p = super::tb03c_e::pending_entry(config, &previous_image, record, seq)?;
                 x["pending"].as_array_mut().unwrap().push(p);
@@ -1225,7 +1311,8 @@ pub(super) fn audit_with_budget(
             }
         }
         previous = h;
-        commit_images.push((raw, image.clone()));
+        let image = std::rc::Rc::new(image);
+        commit_images.push((raw, std::rc::Rc::clone(&image)));
         previous_image = image;
         last_ns = n;
         seen += 1;
@@ -1235,21 +1322,19 @@ pub(super) fn audit_with_budget(
     if seen == 0 {
         return Err("StorageUnavailable：域损坏：无创世提交".into());
     }
-    let mut raw_cache: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+    let mut raw_cache: std::collections::HashMap<String, std::rc::Rc<Value>> =
+        std::collections::HashMap::new();
     for (table, key) in [
         ("facts", "recorded"),
         ("pending", "pending"),
         ("applications", "applied"),
         ("unmatched", "unmatched"),
     ] {
-        if sorted(metered_rows_cached(c, table, budget, &mut raw_cache)?)
-            != sorted(
-                previous_image[key]
-                    .as_array()
-                    .ok_or("StorageUnavailable：域损坏：图像数组缺失")?
-                    .clone(),
-            )
-        {
+        let rows = metered_rows_cached(c, table, budget, &mut raw_cache)?;
+        let expected = previous_image[key]
+            .as_array()
+            .ok_or("StorageUnavailable：域损坏：图像数组缺失")?;
+        if !canonical_multiset_eq(&rows, expected) {
             return Err(format!("StorageUnavailable：域损坏：{table}不等于完整图像"));
         }
     }
@@ -1260,17 +1345,18 @@ pub(super) fn audit_with_budget(
     if receipt_rows.len() != (seen - 1) as usize {
         return Err("StorageUnavailable：域损坏：永久回执数不等于业务提交数".into());
     }
-    let parse_commit_image = |seq: i64, raw: &str| -> Result<Value, String> {
+    let parse_commit_image = |seq: i64, raw: &str| -> Result<std::rc::Rc<Value>, String> {
         if let Ok(idx) = usize::try_from(seq) {
             if let Some((cached_raw, cached_val)) = commit_images.get(idx) {
                 if cached_raw == raw {
-                    return Ok(cached_val.clone());
+                    return Ok(std::rc::Rc::clone(cached_val));
                 }
             }
         }
-        strict_json(raw.as_bytes())
+        Ok(std::rc::Rc::new(strict_json(raw.as_bytes())?))
     };
     for r in receipt_rows {
+        let r: &Value = &r;
         if r["kind"] == super::domain_event::WITHDRAW_RECEIPT {
             if !withdrawal {
                 return Err("StorageUnavailable：域损坏：未绑定撤回子合同的域含撤回回执".into());
@@ -1288,33 +1374,34 @@ pub(super) fn audit_with_budget(
                 .and_then(|a| a.last())
                 .ok_or("StorageUnavailable：撤回回执的实际提交缺条目")?;
             if entry["kind"] != super::domain_event::WITHDRAW_OP
-                || r != super::domain_event::withdrawal_receipt(
-                    config,
-                    entry,
-                    cut(config, seq, &actual_root),
-                )
+                || *r
+                    != super::domain_event::withdrawal_receipt(
+                        config,
+                        entry,
+                        cut(config, seq, &actual_root),
+                    )
             {
                 return Err("StorageUnavailable：撤回回执不等于实际提交".into());
             }
             continue;
         }
         if r["kind"] == "Resolved" {
-            super::tb03c_e::audit_receipt(c, config, &previous_image, &r, budget)?;
+            super::tb03c_e::audit_receipt(c, config, &previous_image, r, budget)?;
             continue;
         }
         if r["kind"] == super::sr_expansion::RECEIPT {
-            super::sr_expansion::audit_receipt(c, config, &r, budget)?;
+            super::sr_expansion::audit_receipt(c, config, r, budget)?;
             continue;
         }
         if r.get("receipt_key").is_some() {
-            super::finance::audit_receipt(c, config, &r, budget)?;
+            super::finance::audit_receipt(c, config, r, budget)?;
             continue;
         }
         if r["kind"] == "VoiceBound" {
             if config.domain == "E" {
                 return Err("StorageUnavailable：E 非法持有 Voice 回执".into());
             }
-            let record = super::voice::find_binding(&previous_image, required(&r, "binding_id")?)?
+            let record = super::voice::find_binding(&previous_image, required(r, "binding_id")?)?
                 .ok_or("StorageUnavailable：Voice 回执缺不可变对象")?;
             let seq = positive(required(&record, "commit_seq")?, "Voice actual commit seq")?;
             let (actual_root, ns, raw): (String, String, String) = budget.one(
@@ -1331,7 +1418,7 @@ pub(super) fn audit_with_budget(
             if event["kind"] != "BindVoice"
                 || event["record"] != record
                 || record["commit_ns"] != ns
-                || r != super::voice::receipt(config, &record, cut(config, seq, &actual_root))
+                || *r != super::voice::receipt(config, &record, cut(config, seq, &actual_root))
             {
                 return Err("StorageUnavailable：Voice 原回执不等于实际提交".into());
             }
@@ -1340,13 +1427,13 @@ pub(super) fn audit_with_budget(
         let f_raw: Option<String> = budget.optional(
             c,
             "SELECT json FROM facts WHERE k=?",
-            [required(&r, "fact_key")?],
+            [required(r, "fact_key")?],
             |row| row.get(0),
         )?;
         let f = match f_raw {
             Some(s) => match raw_cache.get(&s) {
-                Some(v) => v.clone(),
-                None => strict_json(s.as_bytes())?,
+                Some(v) => std::rc::Rc::clone(v),
+                None => std::rc::Rc::new(strict_json(s.as_bytes())?),
             },
             None => return Err("StorageUnavailable：域损坏：回执缺原件".into()),
         };
@@ -1361,8 +1448,8 @@ pub(super) fn audit_with_budget(
             )?;
             Some(match a_raw {
                 Some(s) => match raw_cache.get(&s) {
-                    Some(v) => v.clone(),
-                    None => strict_json(s.as_bytes())?,
+                    Some(v) => std::rc::Rc::clone(v),
+                    None => std::rc::Rc::new(strict_json(s.as_bytes())?),
                 },
                 None => return Err("StorageUnavailable：域损坏：原件缺应用".into()),
             })
@@ -1370,7 +1457,7 @@ pub(super) fn audit_with_budget(
         // #1374 owner-review：序号从事实/应用取得，不能信回执自选一个存在的历史cut。
         let seq = positive(
             required(
-                a.as_ref().unwrap_or(&f),
+                a.as_deref().unwrap_or(&f),
                 if a.is_some() {
                     "commit_seq"
                 } else {
@@ -1386,11 +1473,11 @@ pub(super) fn audit_with_budget(
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
         let image = parse_commit_image(seq, &raw)?;
-        if image["recorded"].as_array().and_then(|a| a.last()) != Some(&f) {
+        if image["recorded"].as_array().and_then(|a| a.last()) != Some(f.as_ref()) {
             return Err("StorageUnavailable：域损坏：回执指向的实际提交不含对应原事实".into());
         }
         let expected = if let Some(a) = a {
-            if image["applied"].as_array().and_then(|v| v.last()) != Some(&a)
+            if image["applied"].as_array().and_then(|v| v.last()) != Some(a.as_ref())
                 || a["commit_ns"] != ns
                 || f["b_observation"]["commit_ns"] != ns
             {
@@ -1403,7 +1490,7 @@ pub(super) fn audit_with_budget(
             }
             e_receipt(&f, cut(config, seq, &actual_root))
         };
-        if r != expected {
+        if *r != expected {
             return Err("StorageUnavailable：域损坏：永久回执完整内容与实际提交不同".into());
         }
     }
@@ -1431,7 +1518,7 @@ pub(super) fn audit_with_budget(
             let (k, s): (String, String) = (r.get(0).map_err(err)?, r.get(1).map_err(err)?);
             let parsed_fallback;
             let v: &Value = match raw_cache.get(&s) {
-                Some(cached) => cached,
+                Some(cached) => cached.as_ref(),
                 None => {
                     parsed_fallback = strict_json(s.as_bytes())?;
                     &parsed_fallback
