@@ -407,7 +407,20 @@ jobs:
           python3 .github/scripts/check-prod-no-test-hooks.py >"$log_dir/4.log" 2>&1 & pids+=($!)
           python3 .github/scripts/gen-prod-banned-literals.py --check . >"$log_dir/5.log" 2>&1 & pids+=($!)
           python3 -m unittest discover -s .github/scripts -p 'test_check_prod_no_test_hooks*.py' >"$log_dir/6.log" 2>&1 & pids+=($!)
-          (cd rust && flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" rustup component add rustfmt && cargo fmt --all -- --check) >"$log_dir/7.log" 2>&1 & pids+=($!)
+          (
+            set -x
+            cd rust
+            free -b
+            df -B1 -T .
+            du -sx -B1 target 2>/dev/null || true
+            flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" rustup component add rustfmt
+            fmt_rc=0
+            cargo fmt --all -- --check || fmt_rc=$?
+            free -b
+            df -B1 -T .
+            du -sx -B1 target 2>/dev/null || true
+            exit "$fmt_rc"
+          ) >"$log_dir/7.log" 2>&1 & pids+=($!)
 
           rc=0
           for i in "${!names[@]}"; do
