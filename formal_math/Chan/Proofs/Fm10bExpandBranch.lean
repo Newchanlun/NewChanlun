@@ -47,7 +47,7 @@ def firstBreakOrExpandS0? (xs : List (Seg P)) (seed : Nat)
         some (cutEnd, true)
       else none
 
-/-- 方案甲对照：扩展分支合取 `k ≤ z.stop`；由 `Center.window?` 所得中枢满足 `z.stop ≥ 3`，故扩展分支仅在 `z.stop - 1` 与 `z.stop` 两个候选下标判定。 -/
+/-- 方案甲对照：扫描从 `z.stop - 1` 开始。扩展分支另要求 `k ≤ z.stop`，所以只有 `k = z.stop - 1` 或 `k = z.stop` 才可能由该分支命中。 -/
 def firstBreakOrExpandA? (xs : List (Seg P)) (seed : Nat)
     (requireThird : Bool) : Option (Nat × Bool) := do
   let z ← Center.window? xs seed (seed + extRun xs seed)
