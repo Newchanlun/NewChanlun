@@ -10,7 +10,7 @@ public import Chan.Defs.Alt.Zigzag
 （塔顶层遍历全部起点 `List.range top.items.length` 均无合法块尾）作为明确的历史对照
 定义 `IsLegacyAllStartsCanonical`（不再是主干规范定义），并证明：
 
-1. 任何旧规范塔均满足主干 `IsLocalCanonical`，且与任何主干规范塔切点相同、塔对象相等。
+1. 旧规范塔满足主干 `IsLocalCanonical`。固定同一规则、粗化方向策略和底层段列时，旧规范塔与任一主干局部规范塔切点相同，且底层 `LevelTower` 对象相等。
 2. 三条现行规则在旧条款下均存在无塔反例（默认九段在 7 段 `bC`、无上限在 7 段 `bN`、
    同级别深度 0 任意子规则在 4 段 `bS`、以及正深度同级别委托默认九段或无上限）。
 3. 九段规则八组参数的旧条款充要分界 `legacy_carry_universal_iff`：固定任意粗化方向策略，
@@ -79,13 +79,13 @@ theorem localCanonical_of_legacy (t : LevelTower r dir base)
         omega
       simp [empty]
 
-/-- Z5（主干版）：若旧全起点规范塔存在，则它与任何主干 `IsLocalCanonical` 塔切点相同。 -/
+/-- 固定同一规则、粗化方向策略和底层段列时，旧规范塔与任一主干局部规范塔切点相同。 -/
 theorem sameCuts_legacy_and_localCanonical (old new : LevelTower r dir base)
     (ho : IsLegacyAllStartsCanonical old = true) (hn : IsLocalCanonical new = true) :
     old.sameCuts new :=
   sameCuts_of_localCanonical old new (localCanonical_of_legacy old ho) hn
 
-/-- 若旧全起点规范塔存在，则它与任何主干 `IsLocalCanonical` 塔对象相等。 -/
+/-- 在上述相同条件下，两座塔的 `LevelTower` 对象相等。 -/
 theorem legacy_tower_eq_of_localCanonical (old new : LevelTower r dir base)
     (ho : IsLegacyAllStartsCanonical old = true) (hn : IsLocalCanonical new = true) :
     old = new :=
@@ -267,7 +267,7 @@ section LegacyCounterexamplesAndDichotomy
 /-- 默认九段规则缩写。 -/
 abbrev defaultCarryRule : BlockRule.{u} := carryNineRule CarryNineParams.default
 
-/-- 4 段反例 `bS`（价位 `[1, 0, 3, 2, 3]`）：同级别深度 0 任意子规则及九段关闭搜索的旧无塔输入。 -/
+/-- 4 段反例 `bS`（价位 `[1, 0, 3, 2, 3]`）：深度零的同级别规则对任意委托在此无旧塔；九段规则的 `seeded / mayIncludeFirst / searchLead = false` 档在此也无旧塔。 -/
 def bS : AltSeq Nat := ⟨prices [1, 0, 3, 2, 3], by decide +kernel⟩
 
 /-- 7 段反例 `bC`（价位 `[0, 2, 0, 3, 2, 3, 0, 1]`）：默认九段与 `coreBroken / mayIncludeFirst / false` 的旧无塔输入。 -/
@@ -769,7 +769,7 @@ def strictInput (b : AltSeq Nat) : Bool :=
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 8000000 in
-/-- 本模块及活跃见证使用的 11 个具体输入均严格非退化、方向交替且相邻端点共用。 -/
+/-- 下列 11 个输入的每一段均非退化，相邻段方向交替且共用端点。 -/
 theorem inputs_strict :
     [b6, bNonPref, bC, bN, bS, bC22, bN28, bS1C, bS1N, shiftedC, shiftedS].all strictInput = true := by
   decide +kernel

@@ -259,7 +259,7 @@ theorem coarsen_exists (xs : List (Seg P)) (dir : CoarseDirPolicy) {i j : Nat}
   | nil => contradiction
   | cons a tail => exact ⟨_, rfl⟩
 
-/-- 占优行走产生的切点严格递增、不越界，且可逐段粗化出与块数等长的上层段列。 -/
+/-- 若起点 `i ≤ xs.length`，则占优行走从 `i` 起的切点严格递增且均不越界，每一块可粗化为一段。 -/
 theorem walk_geometry (k : Nat) (xs : List (Seg P)) (dir : CoarseDirPolicy) {p i tail}
     (w : Walk r k xs p i tail) (hi : i ≤ xs.length) :
     (i :: tail).IsChain (· < ·) ∧ (∀ a ∈ i :: tail, a ≤ xs.length) ∧
