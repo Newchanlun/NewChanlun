@@ -489,6 +489,33 @@ def test_t20_packages(repo, tmp):
             env=prep_env,
         )
         assert dup.returncode == 2, f"已存在输出目录应退 2，实际 {dup.returncode}\n{dup.stdout}\n{dup.stderr}"
+
+        # 含不可读 0300 子目录时，冻结遍历必须中止发布且不留 fm-dep-* 暂存目录
+        bad_stub_bin = os.path.join(prep_tmp, "bin-unreadable")
+        os.mkdir(bad_stub_bin)
+        bad_lake = os.path.join(bad_stub_bin, "lake")
+        write_text(
+            bad_lake,
+            f"#!/bin/sh\nset -eu\n"
+            f'[ "$*" = "exe cache get" ] || exit 9\n'
+            f"mkdir -p .lake/packages\n"
+            f'cp -R "{clean_pkg}" .lake/packages/sample\n'
+            f"mkdir -p .lake/packages/sample/.git/unreadable_dir\n"
+            f"printf 'writable\\n' > .lake/packages/sample/.git/unreadable_dir/f.txt\n"
+            f"chmod 0600 .lake/packages/sample/.git/unreadable_dir/f.txt\n"
+            f"chmod 0300 .lake/packages/sample/.git/unreadable_dir\n",
+        )
+        os.chmod(bad_lake, 0o755)
+        bad_out = os.path.join(out_parent, "fm-packages-unreadable")
+        bad_env = dict(os.environ, PATH=f"{bad_stub_bin}:{os.environ.get('PATH', '')}")
+        bad_res = run(
+            ["bash", prep_script, "--repo", mini_repo, "--base", base_rev, "--out", bad_out],
+            env=bad_env,
+        )
+        assert bad_res.returncode != 0, f"含 0300 不可读目录应中止发布: {bad_res.stdout}\n{bad_res.stderr}"
+        assert not os.path.lexists(bad_out), f"失败发布不得产出目标目录: {bad_out}"
+        leftovers2 = [n for n in os.listdir(out_parent) if n.startswith("fm-dep-")]
+        assert not leftovers2, f"失败清理后残留临时目录: {leftovers2}"
     finally:
         if os.path.exists(out_dir):
             for dp, dns, fns in os.walk(out_dir):
