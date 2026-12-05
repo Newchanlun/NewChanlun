@@ -36,7 +36,7 @@ fn identity(v: &Value, field: &str) -> Result<String, String> {
 }
 
 /// 严格 JSON 值相等（区分 `-0.0` 与 `0.0` 及整型与浮点），确保短路比较与 `canonical_json` 口径一致。
-fn strict_json_eq(a: &Value, b: &Value) -> bool {
+pub(super) fn strict_json_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Null, Value::Null) => true,
         (Value::Bool(x), Value::Bool(y)) => x == y,
@@ -73,7 +73,8 @@ fn account_unique(seen: &mut BTreeSet<usize>, total: &mut usize, value: &std::sy
 struct Family {
     name: &'static str,
     /// 独立索引行的**不可变原件投影**：一份记录只保留一份，按唯一保留量记账。
-    records: BTreeMap<String, (std::sync::Arc<Value>, String, i64)>,
+    /// 规范串按需惰性物化（仅在 `strict_json_eq` 失配或 `source_bytes` 记账时触发），记账字节数不变。
+    records: BTreeMap<String, (std::sync::Arc<Value>, std::sync::OnceLock<String>, i64)>,
     born: BTreeMap<i64, BTreeSet<String>>,
     seen: BTreeSet<String>,
 }
@@ -158,11 +159,11 @@ impl Family {
                 std::collections::btree_map::Entry::Vacant(slot) => {
                     result.born.entry(g).or_default().insert(slot.key().clone());
                     // relations 只含三个 String 键，legacy_payload_projection 恒等，id 已是 canonical_json(&record)。
-                    let canonical = if is_relations {
-                        slot.key().clone()
-                    } else {
-                        canonical_json(&legacy_payload_projection(&record))
-                    };
+                    // witnesses/observations 惰性按需计算规范串：常规命中 strict_json_eq，无需在 capture 阶段提前序列化。
+                    let canonical = std::sync::OnceLock::new();
+                    if is_relations {
+                        let _ = canonical.set(slot.key().clone());
+                    }
                     slot.insert((std::sync::Arc::new(record), canonical, g));
                 }
             }
@@ -196,7 +197,10 @@ impl Family {
             if *born > g
                 || (!already_seen && *born != g)
                 || (!strict_json_eq(stored.as_ref(), record)
-                    && *canonical != canonical_json(&legacy_payload_projection(record)))
+                    && canonical
+                        .get_or_init(|| canonical_json_legacy_projected(stored))
+                        .as_str()
+                        != canonical_json_legacy_projected(record))
             {
                 return Err(format!(
                     "StorageUnavailable：{} 内容/首次发布代不一致",
@@ -227,7 +231,10 @@ impl Family {
             if *born > g
                 || (!std::sync::Arc::ptr_eq(record, stored)
                     && !strict_json_eq(stored.as_ref(), record.as_ref())
-                    && *canonical != canonical_json(&legacy_payload_projection(record)))
+                    && canonical
+                        .get_or_init(|| canonical_json_legacy_projected(stored))
+                        .as_str()
+                        != canonical_json_legacy_projected(record))
             {
                 return Err(format!(
                     "StorageUnavailable：{} 封存批次内容/发布代与独立索引不一致",
@@ -340,14 +347,15 @@ impl AuditWalk {
             (&self.relations, &old.relations),
             (&self.observations, &old.observations),
         ] {
-            if previous
+            if previous.records.iter().any(|(id, (pv, _, pg))| {
+                !current
+                    .records
+                    .get(id)
+                    .is_some_and(|(cv, _, cg)| strict_json_eq(cv, pv) && cg == pg)
+            }) || current
                 .records
                 .iter()
-                .any(|(id, r)| current.records.get(id) != Some(r))
-                || current
-                    .records
-                    .iter()
-                    .any(|(id, (_, _, g))| *g <= generation && !previous.records.contains_key(id))
+                .any(|(id, (_, _, g))| *g <= generation && !previous.records.contains_key(id))
             {
                 return false;
             }
@@ -424,7 +432,8 @@ impl AuditWalk {
         for f in [&self.witnesses, &self.relations, &self.observations] {
             for (id, (v, c, _)) in &f.records {
                 account_unique(&mut seen, &mut n, v);
-                n = n.saturating_add(id.len() + c.len() + 8);
+                let c_len = c.get_or_init(|| canonical_json_legacy_projected(v)).len();
+                n = n.saturating_add(id.len() + c_len + 8);
             }
             for id in &f.seen {
                 n = n.saturating_add(id.len());
@@ -454,9 +463,8 @@ impl AuditWalk {
         // ① 正规化 full batch：同 ID 沿用既有首次元数据（batch 自身封存的是本代元数据投影）。
         let mut batch_next: Vec<Value> = Vec::new();
         for record in required_array(batch, "objects")? {
-            let mut record = record.clone();
-            record["batch_id"] = delta["index_frontier"].clone();
-            let mut wire = project_object_wire(&record)?;
+            let mut wire = project_object_wire(record)?;
+            wire["batch_id"] = delta["index_frontier"].clone();
             let wire_id = wire["object_id"]
                 .as_str()
                 .ok_or("StorageUnavailable：索引身份缺失")?;
@@ -532,8 +540,8 @@ impl AuditWalk {
                 Some(old) if !mode.changes_only() => {
                     // 旧 full 域：完整活动集重发，既有身份必须逐字段一致（同 ID 异内容不得吞掉）。
                     if !strict_json_eq(old.as_ref(), o)
-                        && canonical_json(&legacy_payload_projection(old))
-                            != canonical_json(&legacy_payload_projection(o))
+                        && canonical_json_legacy_projected(old)
+                            != canonical_json_legacy_projected(o)
                     {
                         return Err(
                             "StorageUnavailable：Delta upsert 与既有活动身份内容不一致".into()
@@ -558,20 +566,10 @@ impl AuditWalk {
         }
 
         // 三方逐字段相等（不能只核其中两方，也不能只核活动集大小）。
-        let normalized_batch_next = {
-            // 首次仍先完整规范化 actual，再规范化/查重 expected，保留原错误优先顺序。
-            let actual = normalize_record_iter(
-                index_next.values().map(|v| v.as_ref()),
-                "objects/独立索引活动集",
-            )?;
-            let expected = normalize_record_iter(&batch_next, "objects/独立索引活动集")?;
-            compare_normalized_records(&actual, &expected, "objects/独立索引活动集")?;
-            expected
-        };
-        // 只在首次完整比较成功后复用规范字符串；不再需要这份派生 Value 集合。
-        drop(batch_next);
-        // index_next 已刚通过 normalize_record_iter 与 normalized_batch_next 强相等核验；
-        // 若 delta_next 与 index_next 逐项相同（含指针相等快路径），其规范结果必然一致。
+        // 快路径：当 `batch_next` 与 `index_next` 均为对象、长度相等、`object_id` 唯一且逐条满足
+        // `strict_json_eq` 时，二者互为严格相等对象的一一映射（故两侧均无重复且规范化结果必一致）。
+        // 任一条件不成立或非 `changes_only`（需要 `normalized_batch_next` 对拍 `upserts/batch`）均走完整规范化慢路径，
+        // 保留完全相同的错误优先顺序与错误文案。
         let delta_matches_index = delta_next.len() == index_next.len()
             && delta_next
                 .iter()
@@ -581,12 +579,49 @@ impl AuditWalk {
                         && (std::sync::Arc::ptr_eq(v1, v2)
                             || strict_json_eq(v1.as_ref(), v2.as_ref()))
                 });
+        let batch_matches_index = batch_next.len() == index_next.len() && {
+            let mut seen_ids = std::collections::HashSet::with_capacity(batch_next.len());
+            batch_next.iter().all(|wire| {
+                wire.is_object()
+                    && wire
+                        .get("object_id")
+                        .and_then(Value::as_str)
+                        .is_some_and(|id| {
+                            seen_ids.insert(id)
+                                && index_next.get(id).is_some_and(|idx| {
+                                    idx.is_object() && strict_json_eq(idx.as_ref(), wire)
+                                })
+                        })
+            })
+        };
+        let normalized_batch_next =
+            if batch_matches_index && delta_matches_index && mode.changes_only() {
+                drop(batch_next);
+                None
+            } else {
+                // 首次仍先完整规范化 actual，再规范化/查重 expected，保留原错误优先顺序。
+                let actual = normalize_record_iter(
+                    index_next.values().map(|v| v.as_ref()),
+                    "objects/独立索引活动集",
+                )?;
+                let expected = normalize_record_iter(&batch_next, "objects/独立索引活动集")?;
+                compare_normalized_records(&actual, &expected, "objects/独立索引活动集")?;
+                // 只在首次完整比较成功后复用规范字符串；不再需要这份派生 Value 集合。
+                drop(batch_next);
+                Some(expected)
+            };
         if !delta_matches_index {
             let actual = normalize_record_iter(
                 delta_next.values().map(|v| v.as_ref()),
                 "objects/Delta活动集",
             )?;
-            compare_normalized_records(&actual, &normalized_batch_next, "objects/Delta活动集")?;
+            compare_normalized_records(
+                &actual,
+                normalized_batch_next
+                    .as_deref()
+                    .expect("非快路径已完整规范化 batch_next"),
+                "objects/Delta活动集",
+            )?;
         }
         same_records_against_iter(&delta["withdrawals"], &withdrawals, "withdrawals")?;
         same_records_against_iter(&delta["replaces"], &replaces, "replaces")?;
@@ -600,7 +635,13 @@ impl AuditWalk {
         } else {
             // 旧 full 域保持旧判据：Delta upserts 仍是完整活动集。
             let actual = normalize_record_array(&delta["upserts"], "upserts/batch")?;
-            compare_normalized_records(&actual, &normalized_batch_next, "upserts/batch")?;
+            compare_normalized_records(
+                &actual,
+                normalized_batch_next
+                    .as_deref()
+                    .expect("旧 full 域已完整规范化 batch_next"),
+                "upserts/batch",
+            )?;
         }
         // 此完整规范化向量仅属于本次 verify，最后一次比较后立即释放，不跨代保留。
         drop(normalized_batch_next);
@@ -635,7 +676,20 @@ impl AuditWalk {
             .iter()
             .map(project_raw_event_wire)
             .collect::<Result<Vec<_>, _>>()?;
-        same_record_iters(raw, &batch_raw, "raw_history/batch")?;
+        let raw_fast_equal = raw.len() == batch_raw.len() && {
+            let mut seen_seqs = std::collections::HashSet::with_capacity(raw.len());
+            raw.iter().zip(batch_raw.iter()).all(|(a, b)| {
+                a.is_object()
+                    && b.is_object()
+                    && a.get("seq")
+                        .and_then(Value::as_str)
+                        .is_some_and(|seq| seen_seqs.insert(seq))
+                    && strict_json_eq(a, b)
+            })
+        };
+        if !raw_fast_equal {
+            same_record_iters(raw, &batch_raw, "raw_history/batch")?;
+        }
         let from =
             usize::try_from(number(&delta["seq_range"], "from")?).map_err(|e| e.to_string())?;
         same_records_against_iter(
@@ -727,3 +781,65 @@ impl AuditWalk {
 
 #[path = "audit/mixed_profile.rs"]
 pub(crate) mod mixed_profile;
+
+#[cfg(test)]
+mod resume_tests {
+    use super::*;
+
+    fn walk_with_observation_detail(detail: Value) -> AuditWalk {
+        let mut observations = Family {
+            name: "observations",
+            records: BTreeMap::new(),
+            born: BTreeMap::new(),
+            seen: BTreeSet::new(),
+        };
+        let record = std::sync::Arc::new(json!({
+            "observation_id": "ob-1",
+            "batch_id": "b-1",
+            "kind": "diag",
+            "window_start": null,
+            "window_mid": null,
+            "window_end": null,
+            "reason": "signed-zero",
+            "detail": detail,
+        }));
+        observations
+            .records
+            .insert("ob-1".into(), (record, std::sync::OnceLock::new(), 1));
+        observations
+            .born
+            .entry(1)
+            .or_default()
+            .insert("ob-1".into());
+        AuditWalk {
+            active: BTreeMap::new(),
+            births: BTreeMap::new(),
+            deaths: BTreeMap::new(),
+            witnesses: Family {
+                name: "witnesses",
+                records: BTreeMap::new(),
+                born: BTreeMap::new(),
+                seen: BTreeSet::new(),
+            },
+            relations: Family {
+                name: "relations",
+                records: BTreeMap::new(),
+                born: BTreeMap::new(),
+                seen: BTreeSet::new(),
+            },
+            observations,
+            original_observations: BTreeMap::new(),
+            raw: Vec::new(),
+            objects: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn resume_from_rejects_signed_zero_observation_detail_change() {
+        let old = walk_with_observation_detail(json!({ "n": -0.0 }));
+        let mut same = walk_with_observation_detail(json!({ "n": -0.0 }));
+        let mut changed = walk_with_observation_detail(json!({ "n": 0.0 }));
+        assert!(same.resume_from(&old, 1));
+        assert!(!changed.resume_from(&old, 1));
+    }
+}
