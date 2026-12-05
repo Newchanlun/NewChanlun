@@ -2124,6 +2124,92 @@ mod fixed_fields_tests {
     }
 
     #[test]
+    fn verified_sorted_fields_match_native_on_exact_subset_and_error_fallbacks() {
+        let mut nodes = MemoryNodes::new();
+        let obj = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("alpha".into(), Value::String("x".into())),
+                ("first_known_cut".into(), Value::String("cut-1".into())),
+                (
+                    "first_known_generation".into(),
+                    Value::Number(super::super::NumberToken::parse("1").unwrap()),
+                ),
+                (
+                    "published_generation".into(),
+                    Value::Number(super::super::NumberToken::parse("2").unwrap()),
+                ),
+                ("zeta".into(), Value::Bool(true)),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let arr = write_value(&mut nodes, &Value::Array(vec![Value::Null]))
+            .unwrap()
+            .content_ref();
+        let exact_names = [
+            "zeta",
+            "alpha",
+            "published_generation",
+            "first_known_cut",
+            "first_known_generation",
+        ];
+        let exact_sorted = sorted_verified_field_keys(&exact_names);
+        let base_exact =
+            lookup_fields_native(&mut nodes, (&obj).into(), &exact_names, false).unwrap();
+        let fast_exact =
+            lookup_fields_verified_sorted_native(&mut nodes, (&obj).into(), &exact_sorted, false)
+                .unwrap();
+        for name in exact_names {
+            assert_eq!(fast_exact.get(name), base_exact.get(name));
+        }
+
+        let sub_names = ["zeta", "alpha"];
+        let sub_sorted = sorted_verified_field_keys(&sub_names);
+        let base_sub = lookup_fields_native(&mut nodes, (&obj).into(), &sub_names, true).unwrap();
+        let fast_sub =
+            lookup_fields_verified_sorted_native(&mut nodes, (&obj).into(), &sub_sorted, true)
+                .unwrap();
+        for name in sub_names {
+            assert_eq!(fast_sub.get(name), base_sub.get(name));
+        }
+
+        // 缺字段、多余键、非对象根均回退原判据并保持完全一致错误。
+        let missing_sub = sorted_verified_field_keys(&["alpha", "missing"]);
+        assert_eq!(
+            lookup_fields_verified_sorted_native(&mut nodes, (&obj).into(), &missing_sub, true)
+                .unwrap_err(),
+            lookup_fields_native(&mut nodes, (&obj).into(), &["alpha", "missing"], true)
+                .unwrap_err()
+        );
+        let short_exact = sorted_verified_field_keys(&["alpha", "zeta"]);
+        assert_eq!(
+            lookup_fields_verified_sorted_native(&mut nodes, (&obj).into(), &short_exact, false)
+                .unwrap_err(),
+            lookup_fields_native(&mut nodes, (&obj).into(), &["alpha", "zeta"], false).unwrap_err()
+        );
+        let wrong_exact_names = [
+            "alpha",
+            "missing",
+            "first_known_cut",
+            "first_known_generation",
+            "published_generation",
+        ];
+        let wrong_exact = sorted_verified_field_keys(&wrong_exact_names);
+        assert_eq!(
+            lookup_fields_verified_sorted_native(&mut nodes, (&obj).into(), &wrong_exact, false)
+                .unwrap_err(),
+            lookup_fields_native(&mut nodes, (&obj).into(), &wrong_exact_names, false).unwrap_err()
+        );
+        let single_alpha = sorted_verified_field_keys(&["alpha"]);
+        assert_eq!(
+            lookup_fields_verified_sorted_native(&mut nodes, (&arr).into(), &single_alpha, true)
+                .unwrap_err(),
+            lookup_fields_native(&mut nodes, (&arr).into(), &["alpha"], true).unwrap_err()
+        );
+    }
+
+    #[test]
     fn fixed_metadata_missing_errors_follow_consumption_order_not_schema_scan() {
         let mut nodes = MemoryNodes::new();
         let root = write_value(
@@ -2445,6 +2531,134 @@ pub fn lookup_fields_native(
     subset: bool,
 ) -> Result<super::capture_allocation::native_owned::NativeRefFields, CodecError> {
     object_fields_output(&mut CodecContext::Source(source), reference, names, !subset)
+}
+
+fn string_node_digest(name: &str) -> NodeDigest {
+    let b = name.as_bytes();
+    let root = super::bytes_root(b);
+    let mut body = [0u8; 40];
+    body[..8].copy_from_slice(&(b.len() as u64).to_be_bytes());
+    body[8..].copy_from_slice(&root);
+    super::frame(tag::STRING, &body)
+}
+
+fn sealed_meta_key_digests() -> &'static [NodeDigest; 3] {
+    static META: std::sync::OnceLock<[NodeDigest; 3]> = std::sync::OnceLock::new();
+    META.get_or_init(|| {
+        [
+            string_node_digest("first_known_cut"),
+            string_node_digest("first_known_generation"),
+            string_node_digest("published_generation"),
+        ]
+    })
+}
+
+#[doc(hidden)]
+pub fn sorted_verified_field_keys<const N: usize>(
+    names: &[&'static str; N],
+) -> [(&'static str, NodeDigest); N] {
+    let mut keys = *names;
+    keys.sort_unstable();
+    assert!(
+        !keys.windows(2).any(|p| p[0] == p[1]),
+        "duplicate field key"
+    );
+    std::array::from_fn(|i| (keys[i], string_node_digest(keys[i])))
+}
+
+/// 仅用于已在同一 ReadSnapshot 中完成 Public 闭包核验且无计费/预算/期限的对象字段读取。
+/// 遇到任何键失配、未知键或长度不符均回退原 object_fields_output，保持逐位一致的首报错误。
+#[doc(hidden)]
+pub fn lookup_fields_verified_sorted_native(
+    source: &mut dyn NodeSource,
+    reference: RefView<'_>,
+    sorted_keys: &[(&str, NodeDigest)],
+    subset: bool,
+) -> Result<super::capture_allocation::native_owned::NativeRefFields, CodecError> {
+    object_fields_output_verified_sorted(
+        &mut CodecContext::Source(source),
+        reference,
+        sorted_keys,
+        !subset,
+    )
+}
+
+fn object_fields_output_verified_sorted<'names>(
+    source: &mut CodecContext<'_, '_>,
+    reference: RefView<'_>,
+    sorted_keys: &[(&'names str, NodeDigest)],
+    exact: bool,
+) -> Result<super::capture_allocation::native_owned::NativeRefFields, CodecError> {
+    let fallback = |source: &mut CodecContext<'_, '_>| {
+        let names: Vec<&'names str> = sorted_keys.iter().map(|(n, _)| *n).collect();
+        object_fields_output(source, reference, &names, exact)
+    };
+    if sorted_keys.len() > 24
+        || source.work_budget().is_some()
+        || source.budget().is_some()
+        || source.preserve_sequence_read_trace()
+    {
+        return fallback(source);
+    }
+    let node = navigate_view(source, reference, &[], false)?;
+    if node.tag != tag::OBJECT {
+        return Err(step_kind_error("对象字段集", "0x06 对象", node.tag));
+    }
+    let count = framed_len(&node.body, "对象")?;
+    if exact && count != sorted_keys.len() as u64 {
+        return Err(sequence_shape_error("对象字段数与固定 exact 清单不同"));
+    }
+    let meta_digests = if !exact {
+        Some(sealed_meta_key_digests())
+    } else {
+        None
+    };
+    let mut result = super::capture_allocation::native_owned::NativeRefFields::default();
+    let mut stack = [(NodeDigest::default(), 0u64); 64];
+    let mut sp = 1usize;
+    stack[0] = (digest_at(&node.body, 8), count);
+    let mut at = 0usize;
+    while sp > 0 {
+        sp -= 1;
+        let (digest, count) = stack[sp];
+        match read_seq_node(source, &digest, count)? {
+            SeqNode::Empty => {}
+            SeqNode::Branch { k, left, right } => {
+                if sp + 2 > stack.len() {
+                    return fallback(source);
+                }
+                stack[sp] = (right, count - k);
+                stack[sp + 1] = (left, k);
+                sp += 2;
+            }
+            SeqNode::Leaf(field) => {
+                let (key, value) = read_field(source, &field)?;
+                let expected = if exact {
+                    let Some((exp_name, exp_digest)) = sorted_keys.get(at) else {
+                        return Err(sequence_shape_error("字段超出清单"));
+                    };
+                    if key != *exp_digest {
+                        return fallback(source);
+                    }
+                    *exp_name
+                } else if at < sorted_keys.len() && key == sorted_keys[at].1 {
+                    sorted_keys[at].0
+                } else if meta_digests.is_some_and(|m| m.contains(&key)) {
+                    continue;
+                } else {
+                    return fallback(source);
+                };
+                let (kind, extent) = reference_header(source, &value)?;
+                let reference = native_reference(source, kind, value, extent)?;
+                result.append_reserved(expected, reference, None, None)?;
+                at += 1;
+            }
+        }
+    }
+    if at != sorted_keys.len() {
+        return fallback(source);
+    }
+    Ok(result)
 }
 
 /// #1488 原 content_ref_ctx 共核；不经过擦除许可的旧 ContentRef 返回口。

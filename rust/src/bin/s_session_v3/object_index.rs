@@ -1690,44 +1690,110 @@ fn is_canonical_batch3_id(batch_id: &str) -> bool {
     })
 }
 
+fn shape_sealed_sorted() -> &'static [(&'static str, NodeDigest)] {
+    static S: std::sync::OnceLock<[(&'static str, NodeDigest); 15]> = std::sync::OnceLock::new();
+    S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::SHAPE_SEALED_FIELDS))
+}
+fn typed_sealed_sorted() -> &'static [(&'static str, NodeDigest)] {
+    static S: std::sync::OnceLock<[(&'static str, NodeDigest); 10]> = std::sync::OnceLock::new();
+    S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::TYPED_SEALED_FIELDS))
+}
+fn shape_record_sorted() -> &'static [(&'static str, NodeDigest)] {
+    static S: std::sync::OnceLock<[(&'static str, NodeDigest); 17]> = std::sync::OnceLock::new();
+    S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::SHAPE_RECORD_FIELDS))
+}
+fn typed_record_sorted() -> &'static [(&'static str, NodeDigest)] {
+    static S: std::sync::OnceLock<[(&'static str, NodeDigest); 13]> = std::sync::OnceLock::new();
+    S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::TYPED_RECORD_FIELDS))
+}
+fn shape_wire_sorted() -> &'static [(&'static str, NodeDigest)] {
+    static S: std::sync::OnceLock<[(&'static str, NodeDigest); 20]> = std::sync::OnceLock::new();
+    S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::SHAPE_WIRE_FIELDS))
+}
+fn typed_wire_sorted() -> &'static [(&'static str, NodeDigest)] {
+    static S: std::sync::OnceLock<[(&'static str, NodeDigest); 15]> = std::sync::OnceLock::new();
+    S.get_or_init(|| sc::path::sorted_verified_field_keys(&object_records::TYPED_WIRE_FIELDS))
+}
+
+#[derive(Default)]
+struct OrdinaryBindMemo {
+    leaves: std::collections::HashSet<[NodeDigest; 2]>,
+    groups: std::collections::HashSet<[NodeDigest; 2]>,
+    comparisons: std::collections::HashSet<[NodeDigest; 2]>,
+}
+
 /// 对持久三种记录逐字段对拍，不展开 payload/input_refs/source_coords 大载荷。
 fn bind_originals(
     s: &mut (impl CodecStore + ?Sized),
     e: &Entry,
     leaf_bindings: &mut Option<ShapeLeafBindings<'_>>,
-    ordinary_leaves: Option<&mut std::collections::HashSet<[NodeDigest; 2]>>,
+    mut ordinary_memo: Option<&mut OrdinaryBindMemo>,
 ) -> Result<(), String> {
-    let ordinary_fast = ordinary_leaves.is_some() && s.ordinary_unmetered_fast_qualified();
+    let ordinary_fast = ordinary_memo.is_some() && s.ordinary_unmetered_fast_qualified();
     let shape = e.slot.is_shape();
     let generated_ref = built_ref(s, &e.generated)?;
     let internal_ref = built_ref(s, &e.internal)?;
-    let r = OwnerFields::read(
-        s,
-        generated_ref.view(),
-        if shape {
-            &object_records::SHAPE_SEALED_FIELDS
-        } else {
-            &object_records::TYPED_SEALED_FIELDS
-        },
-    )?;
-    let i = OwnerFields::read(
-        s,
-        internal_ref.view(),
-        if shape {
-            &object_records::SHAPE_RECORD_FIELDS
-        } else {
-            &object_records::TYPED_RECORD_FIELDS
-        },
-    )?;
-    let w = OwnerFields::read(
-        s,
-        e.birth_wire.view(),
-        if shape {
-            &object_records::SHAPE_WIRE_FIELDS
-        } else {
-            &object_records::TYPED_WIRE_FIELDS
-        },
-    )?;
+    let (r, i, w) = if ordinary_fast {
+        (
+            OwnerFields::read_verified(
+                s,
+                generated_ref.view(),
+                if shape {
+                    shape_sealed_sorted()
+                } else {
+                    typed_sealed_sorted()
+                },
+            )?,
+            OwnerFields::read_verified(
+                s,
+                internal_ref.view(),
+                if shape {
+                    shape_record_sorted()
+                } else {
+                    typed_record_sorted()
+                },
+            )?,
+            OwnerFields::read_verified(
+                s,
+                e.birth_wire.view(),
+                if shape {
+                    shape_wire_sorted()
+                } else {
+                    typed_wire_sorted()
+                },
+            )?,
+        )
+    } else {
+        (
+            OwnerFields::read(
+                s,
+                generated_ref.view(),
+                if shape {
+                    &object_records::SHAPE_SEALED_FIELDS
+                } else {
+                    &object_records::TYPED_SEALED_FIELDS
+                },
+            )?,
+            OwnerFields::read(
+                s,
+                internal_ref.view(),
+                if shape {
+                    &object_records::SHAPE_RECORD_FIELDS
+                } else {
+                    &object_records::TYPED_RECORD_FIELDS
+                },
+            )?,
+            OwnerFields::read(
+                s,
+                e.birth_wire.view(),
+                if shape {
+                    &object_records::SHAPE_WIRE_FIELDS
+                } else {
+                    &object_records::TYPED_WIRE_FIELDS
+                },
+            )?,
+        )
+    };
     for key in [
         "object_id",
         "object_revision",
@@ -1782,7 +1848,24 @@ fn bind_originals(
             }
         }
         let comparison = i.get(s, "comparisons")?;
-        if let Some(work) = s.codec_work() {
+        let cmp_key = if ordinary_fast {
+            r.0.get("comparisons_json")
+                .filter(|v| {
+                    v.format() == sc::CONTENT_FORMAT
+                        && v.kind() == Kind::String
+                        && comparison.view().format() == sc::CONTENT_FORMAT
+                })
+                .and_then(|v| Some([v.digest().ok()?, comparison.view().digest().ok()?]))
+        } else {
+            None
+        };
+        let cmp_cached = cmp_key.is_some_and(|k| {
+            ordinary_memo
+                .as_deref()
+                .is_some_and(|m| m.comparisons.contains(&k))
+        });
+        if cmp_cached {
+        } else if let Some(work) = s.codec_work() {
             struct Out {
                 bytes: sc::capture_allocation::scratch::ScratchBytes,
                 error: Option<sc::CodecError>,
@@ -1817,6 +1900,9 @@ fn bind_originals(
             if r.text(s, "comparisons_json")?.as_bytes() != out {
                 return Err(err("comparisons文本与内部值不符"));
             }
+            if let (Some(k), Some(m)) = (cmp_key, ordinary_memo.as_deref_mut()) {
+                m.comparisons.insert(k);
+            }
         }
         i.equal(s, "comparisons", &w, "comparisons")?;
         let generated_refs = i.get(s, "input_refs")?;
@@ -1826,7 +1912,8 @@ fn bind_originals(
             generated_refs.view(),
             wire_refs.view(),
             leaf_bindings,
-            ordinary_leaves,
+            ordinary_memo.as_deref_mut(),
+            ordinary_fast,
         )?;
     } else {
         i.bind_json_text(s, "payload_json", "payload")?;
@@ -1910,7 +1997,7 @@ fn bind_shape_refs(
     generated: &ContentRef,
     wire: &ContentRef,
 ) -> Result<(), String> {
-    bind_shape_refs_view(s, generated.into(), wire.into(), &mut None, None)
+    bind_shape_refs_view(s, generated.into(), wire.into(), &mut None, None, false)
 }
 
 type ShapeLeafDeclaration = (NativeValue<String>, NativeValue<String>, Kind, Option<u64>);
@@ -2008,7 +2095,8 @@ fn bind_shape_refs_view(
     generated: sc::RefView<'_>,
     wire: sc::RefView<'_>,
     leaf_bindings: &mut Option<ShapeLeafBindings<'_>>,
-    mut ordinary_leaves: Option<&mut std::collections::HashSet<[NodeDigest; 2]>>,
+    mut ordinary_memo: Option<&mut OrdinaryBindMemo>,
+    ordinary_fast: bool,
 ) -> Result<(), String> {
     if generated.kind() != Kind::Array
         || generated.extent() != Some(3)
@@ -2022,6 +2110,26 @@ fn bind_shape_refs_view(
             .lookup_ref(generated, &[PathStep::Index(n)])
             .map_err(err)?;
         let b = s.lookup_ref(wire, &[PathStep::Index(n)]).map_err(err)?;
+        let grp_key = if ordinary_fast
+            && a.view().format() == sc::CONTENT_FORMAT
+            && b.view().format() == sc::CONTENT_FORMAT
+            && a.kind() == Kind::Object
+            && b.kind() == Kind::Object
+            && a.extent() == Some(3)
+            && b.extent() == Some(3)
+        {
+            Some([
+                a.view().digest().map_err(err)?,
+                b.view().digest().map_err(err)?,
+            ])
+        } else {
+            None
+        };
+        if let (Some(k), Some(m)) = (grp_key, ordinary_memo.as_deref()) {
+            if m.groups.contains(&k) {
+                continue;
+            }
+        }
         if a.extent() != Some(3)
             || b.extent() != Some(3)
             || text_ref(s, b.view(), "merged_index")?
@@ -2060,19 +2168,22 @@ fn bind_shape_refs_view(
                 };
                 if let Some(bindings) = leaf_bindings {
                     bindings.bind(s, ar.view(), br.view())?;
-                } else if let Some(seen) = ordinary_leaves.as_deref_mut() {
+                } else if let Some(memo) = ordinary_memo.as_deref_mut() {
                     let key = [
                         ar.view().digest().map_err(err)?,
                         br.view().digest().map_err(err)?,
                     ];
-                    if !seen.contains(&key) {
+                    if !memo.leaves.contains(&key) {
                         bind_shape_leaf(s, ar.view(), br.view())?;
-                        seen.insert(key);
+                        memo.leaves.insert(key);
                     }
                 } else {
                     bind_shape_leaf(s, ar.view(), br.view())?;
                 }
             }
+        }
+        if let (Some(k), Some(m)) = (grp_key, ordinary_memo.as_deref_mut()) {
+            m.groups.insert(k);
         }
     }
     Ok(())
@@ -2289,7 +2400,7 @@ fn load_in_store(
         && capture.is_none()
         && s.allocation_budget().is_none()
         && s.codec_work().is_none())
-    .then(std::collections::HashSet::<[NodeDigest; 2]>::new);
+    .then(OrdinaryBindMemo::default);
     for e in &out {
         #[cfg(test)]
         super::state::trace_event(
@@ -3294,9 +3405,47 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
     state: impl Into<sc::RefView<'a>>,
     g: i64,
     sweep: Option<&HistorySweep>,
-    mut records: Option<&mut super::history::NativeRecordFields<'_>>,
+    records: Option<&mut super::history::NativeRecordFields<'_>>,
 ) -> Result<(), String> {
-    let state = state.into();
+    verify_generated_members_swept_with_records_mode(
+        s,
+        index,
+        state.into(),
+        g,
+        sweep,
+        records,
+        false,
+    )
+}
+
+pub(super) fn verify_generated_members_swept_with_records_verified<'a>(
+    s: &mut (impl CodecStore + ?Sized),
+    index: &[Entry],
+    state: impl Into<sc::RefView<'a>>,
+    g: i64,
+    sweep: Option<&HistorySweep>,
+    records: Option<&mut super::history::NativeRecordFields<'_>>,
+) -> Result<(), String> {
+    verify_generated_members_swept_with_records_mode(
+        s,
+        index,
+        state.into(),
+        g,
+        sweep,
+        records,
+        true,
+    )
+}
+
+fn verify_generated_members_swept_with_records_mode(
+    s: &mut (impl CodecStore + ?Sized),
+    index: &[Entry],
+    state: sc::RefView<'_>,
+    g: i64,
+    sweep: Option<&HistorySweep>,
+    mut records: Option<&mut super::history::NativeRecordFields<'_>>,
+    verified_state: bool,
+) -> Result<(), String> {
     let allocation = s.allocation_budget();
     let cut_number = bj::Decimal::new(g);
     let mut by_id = bj::new_map(allocation.as_ref());
@@ -3319,6 +3468,9 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
         None
     };
     let fast_member_scan = sweep.is_none() && s.ordinary_unmetered_fast_qualified();
+    let verified_fast = fast_member_scan && verified_state;
+    let mut by_id_digest: Option<std::collections::HashMap<NodeDigest, &Entry>> = None;
+    let mut seen_digests: Option<std::collections::HashSet<NodeDigest>> = None;
     let mut expected_meta: Option<(NodeDigest, NodeDigest)> = None;
     for n in 0..objects.extent().ok_or_else(|| err("生成集缺长度"))? {
         let object = if let Some(cursor) = &mut cursor {
@@ -3331,43 +3483,93 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
         };
         let preloaded = if fast_member_scan && object.kind() == Kind::Object {
             match object.extent() {
-                Some(15) => {
+                Some(15) => if verified_fast {
+                    OwnerFields::read_verified(s, object.view(), shape_sealed_sorted())
+                } else {
                     OwnerFields::read(s, object.view(), &object_records::SHAPE_SEALED_FIELDS)
-                        .ok()
-                        .map(|f| (true, f))
                 }
-                Some(10) => {
+                .ok()
+                .map(|f| (true, f)),
+                Some(10) => if verified_fast {
+                    OwnerFields::read_verified(s, object.view(), typed_sealed_sorted())
+                } else {
                     OwnerFields::read(s, object.view(), &object_records::TYPED_SEALED_FIELDS)
-                        .ok()
-                        .map(|f| (false, f))
                 }
+                .ok()
+                .map(|f| (false, f)),
                 _ => None,
             }
         } else {
             None
         };
-        let id = match &preloaded {
-            Some((_, fields)) => fields.text(s, "object_id")?,
-            None => text_ref(s, object.view(), "object_id")?,
+        let fast_entry = if verified_fast {
+            if let Some((_, fields)) = &preloaded {
+                if let Some(id_ref) = fields.0.get("object_id") {
+                    if id_ref.format() == sc::CONTENT_FORMAT && id_ref.kind() == Kind::String {
+                        if let Ok(d) = id_ref.digest() {
+                            let map = by_id_digest.get_or_insert_with(|| {
+                                let mut m = std::collections::HashMap::with_capacity(by_id.len());
+                                for (k, v) in by_id.iter() {
+                                    m.insert(str_node_digest(k), *v);
+                                }
+                                m
+                            });
+                            map.get(&d).copied().map(|e| (d, e))
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
         };
-        s.native_map_room(&mut seen).map_err(err)?;
-        if seen
-            .insert(s.native_text(id.as_str())?, ())
-            .map_err(err)?
-            .is_some()
-        {
-            return Err(err("生成集重复对象身份"));
-        }
-        let e = match sweep {
-            Some(sweep) => sweep
-                .events
-                .by_id
-                .get(id.as_str())
-                .map(|i| &index[*i])
-                .filter(|e| e.life.first_known_generation <= g),
-            None => by_id.get(id.as_str()).copied(),
-        }
-        .ok_or_else(|| err("生成对象不在独立身份史内"))?;
+        let (id, e) = if let Some((id_digest, entry)) = fast_entry {
+            let set = seen_digests
+                .get_or_insert_with(|| std::collections::HashSet::with_capacity(by_id.len()));
+            if !set.insert(id_digest) {
+                return Err(err("生成集重复对象身份"));
+            }
+            (s.native_text(entry.id.as_str())?, entry)
+        } else {
+            let id = match &preloaded {
+                Some((_, fields)) => fields.text(s, "object_id")?,
+                None => text_ref(s, object.view(), "object_id")?,
+            };
+            if verified_fast {
+                let set = seen_digests
+                    .get_or_insert_with(|| std::collections::HashSet::with_capacity(by_id.len()));
+                if !set.insert(str_node_digest(id.as_str())) {
+                    return Err(err("生成集重复对象身份"));
+                }
+            } else {
+                s.native_map_room(&mut seen).map_err(err)?;
+                if seen
+                    .insert(s.native_text(id.as_str())?, ())
+                    .map_err(err)?
+                    .is_some()
+                {
+                    return Err(err("生成集重复对象身份"));
+                }
+            }
+            let entry = match sweep {
+                Some(sweep) => sweep
+                    .events
+                    .by_id
+                    .get(id.as_str())
+                    .map(|i| &index[*i])
+                    .filter(|e| e.life.first_known_generation <= g),
+                None => by_id.get(id.as_str()).copied(),
+            }
+            .ok_or_else(|| err("生成对象不在独立身份史内"))?;
+            (id, entry)
+        };
         let names: &[&str] = if e.slot.is_shape() {
             &object_records::SHAPE_SEALED_FIELDS
         } else {
@@ -7013,6 +7215,15 @@ impl<'a> OwnerFields<'a> {
         names: &[&'a str],
     ) -> Result<Self, String> {
         s.lookup_fields_ref(r, names).map(Self).map_err(err)
+    }
+    fn read_verified(
+        s: &mut (impl CodecStore + ?Sized),
+        r: sc::RefView<'_>,
+        sorted_keys: &[(&'a str, sc::NodeDigest)],
+    ) -> Result<Self, String> {
+        s.lookup_fields_verified_ref(r, sorted_keys)
+            .map(Self)
+            .map_err(err)
     }
     fn get(&self, s: &(impl CodecRead + ?Sized), k: &str) -> Result<RefValue, String> {
         self.0

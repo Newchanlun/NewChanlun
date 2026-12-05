@@ -1191,7 +1191,9 @@ fn read_indexed_history_inner(
     // Pending派生根在返回任何历史之前全部通过同一Public判据；非法嵌套占位仍拒绝。
     #[cfg(test)]
     snap.trace_window("resolved_public", "begin", true);
-    let resolved_result = if bound_births_qualified && manifest_coverage {
+    let resolved_result = if (bound_births_qualified || store.ordinary_unmetered_fast_qualified())
+        && manifest_coverage
+    {
         verified_templates.verify_resolved_public(snap, &mut store, &resolved_roots)
     } else {
         store.verify_many_ref(resolved_roots.iter().map(RefValue::view), sc::Mode::Public)
@@ -1404,14 +1406,26 @@ fn audit_one_published_cut<'capture>(
     if let Some(sweep) = object_sweep.as_mut() {
         sweep.advance_admitted(generation, store)?;
     }
-    let members_result = object_index::verify_generated_members_swept_with_records(
-        store,
-        objects.entries(),
-        roots.generated_state.view(),
-        generation,
-        object_sweep.as_ref(),
-        records.as_deref_mut(),
-    );
+    let members_result =
+        if verified_templates.is_some() && store.ordinary_unmetered_fast_qualified() {
+            object_index::verify_generated_members_swept_with_records_verified(
+                store,
+                objects.entries(),
+                roots.generated_state.view(),
+                generation,
+                object_sweep.as_ref(),
+                records.as_deref_mut(),
+            )
+        } else {
+            object_index::verify_generated_members_swept_with_records(
+                store,
+                objects.entries(),
+                roots.generated_state.view(),
+                generation,
+                object_sweep.as_ref(),
+                records.as_deref_mut(),
+            )
+        };
     #[cfg(test)]
     snap.trace_end("ord_obj_members", &members_result);
     members_result?;
@@ -4028,6 +4042,9 @@ impl CodecRead for HashReader<'_> {
     fn ordinary_unmetered_fast_qualified(&self) -> bool {
         HashReader::ordinary_unmetered_fast_qualified(self)
     }
+    fn has_verified_history_public_root(&self) -> bool {
+        self.history_public_roots.is_some()
+    }
     fn parse_rendered_plain(
         &self,
         bytes: &[u8],
@@ -4144,6 +4161,32 @@ impl CodecRead for HashReader<'_> {
                 .map(super::audit_store::RefFields::Owned),
             None => sc::path::lookup_fields_native(self, r, n, true)
                 .map(super::audit_store::RefFields::Plain),
+        }
+    }
+    fn lookup_fields_verified_ref<'a>(
+        &mut self,
+        r: sc::RefView<'_>,
+        n: &[(&'a str, sc::NodeDigest)],
+    ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
+        if HashReader::ordinary_unmetered_fast_qualified(self) {
+            sc::path::lookup_fields_verified_sorted_native(self, r, n, false)
+                .map(super::audit_store::RefFields::Plain)
+        } else {
+            let names: Vec<&'a str> = n.iter().map(|(k, _)| *k).collect();
+            self.lookup_fields_ref(r, &names)
+        }
+    }
+    fn lookup_subset_verified_ref<'a>(
+        &mut self,
+        r: sc::RefView<'_>,
+        n: &[(&'a str, sc::NodeDigest)],
+    ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
+        if HashReader::ordinary_unmetered_fast_qualified(self) {
+            sc::path::lookup_fields_verified_sorted_native(self, r, n, true)
+                .map(super::audit_store::RefFields::Plain)
+        } else {
+            let names: Vec<&'a str> = n.iter().map(|(k, _)| *k).collect();
+            self.lookup_subset_ref(r, &names)
         }
     }
     fn verify_history_public_root(
