@@ -191,3 +191,5 @@ ParityAlt:140 的前提是底层方向逐段交替，且某切点行按 firstSeg
 |统计分母、方向计数、样本交叉核验|checks/direct9.py、checks/census.py、checks/domains.py、checks/VerifySamples.lean|logs/direct9.log、logs/D.log、logs/G.log、logs/domains.log、logs/samples.log；155 条主记录和 36 条 G 记录均零分歧，两份合计 47 条不同端点链|
 
 镜像分支为 `wip/fm-pre-research-mirror`，目录 `pre-research/fm-pre-2476-audit/`。含本审计正文的提交以消息 `mirror(pre-research): 2476-audit` 标识；推送返回的精确 SHA 随本地回执记录。
+
+本次同步已推送。镜像提交 SHA：`2dccaf258fef726680cbfd59616e0668daeb1c57`（`MIRROR.log`）。
