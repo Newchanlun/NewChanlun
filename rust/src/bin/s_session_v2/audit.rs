@@ -36,6 +36,122 @@ fn identity(v: &Value, field: &str) -> Result<String, String> {
 }
 
 /// 严格 JSON 值相等（区分 `-0.0` 与 `0.0` 及整型与浮点），确保短路比较与 `canonical_json` 口径一致。
+#[inline]
+fn wire_int_eq_value(raw: &Value, expected: &Value) -> bool {
+    let Ok(n) = exact_wire_integer(raw) else {
+        return false;
+    };
+    expected
+        .as_str()
+        .and_then(|s| parse_canonical_i64(s, "").ok())
+        == Some(n)
+}
+
+fn batch_record_matches_stored_active(
+    record: &Value,
+    stored: &Value,
+    raw_json: &[String; 3],
+    old: Option<&Value>,
+    delta_batch_id: &Value,
+) -> bool {
+    if !record.is_object() || !stored.is_object() {
+        return false;
+    }
+    if tb02a::typed(record) != tb02a::typed(stored) {
+        return false;
+    }
+    if !record
+        .get("withdrawn_generation")
+        .is_none_or(Value::is_null)
+        || !record.get("withdrawal_reason").is_none_or(Value::is_null)
+        || !record.get("superseded_by").is_none_or(Value::is_null)
+    {
+        return false;
+    }
+    if !wire_int_eq_value(&record["object_revision"], &stored["object_revision"]) {
+        return false;
+    }
+    let expected_batch = old.map_or(delta_batch_id, |o| &o["batch_id"]);
+    if !strict_json_eq(expected_batch, &stored["batch_id"]) {
+        return false;
+    }
+    // 仍校验 record 自身首次/发布代号是合法整数，避免 old 覆盖掩盖非法数字报错。
+    if let Some(old) = old {
+        if exact_wire_integer(&record["first_known_generation"]).is_err()
+            || exact_wire_integer(&record["published_generation"]).is_err()
+            || !strict_json_eq(
+                &old["first_known_generation"],
+                &stored["first_known_generation"],
+            )
+            || !strict_json_eq(&old["first_known_cut"], &stored["first_known_cut"])
+            || !strict_json_eq(
+                &old["published_generation"],
+                &stored["published_generation"],
+            )
+        {
+            return false;
+        }
+    } else if !wire_int_eq_value(
+        &record["first_known_generation"],
+        &stored["first_known_generation"],
+    ) || !strict_json_eq(&record["first_known_cut"], &stored["first_known_cut"])
+        || !wire_int_eq_value(
+            &record["published_generation"],
+            &stored["published_generation"],
+        )
+    {
+        return false;
+    }
+    if tb02a::typed(record) {
+        if tb02a::checked_fact_kind(record).is_err() {
+            return false;
+        }
+        strict_json_eq(&record["kind"], &stored["kind"])
+            && strict_json_eq(&record["fact_key"], &stored["fact_key"])
+            && record["payload_json"].as_str() == Some(raw_json[0].as_str())
+            && record["input_refs_json"].as_str() == Some(raw_json[1].as_str())
+            && record["source_coords_json"].as_str() == Some(raw_json[2].as_str())
+    } else {
+        strict_json_eq(&record["kind"], &stored["kind"])
+            && strict_json_eq(&record["branch"], &stored["branch"])
+            && strict_json_eq(&record["dir_ab"], &stored["dir_ab"])
+            && strict_json_eq(&record["dir_bc"], &stored["dir_bc"])
+            && wire_int_eq_value(&record["window_start"], &stored["window_start"])
+            && wire_int_eq_value(&record["window_mid"], &stored["window_mid"])
+            && wire_int_eq_value(&record["window_end"], &stored["window_end"])
+            && record["comparisons_json"].as_str() == Some(raw_json[0].as_str())
+            && record["input_refs_json"].as_str() == Some(raw_json[1].as_str())
+            && record["source_coords_json"].as_str() == Some(raw_json[2].as_str())
+    }
+}
+
+fn project_batch_objects(
+    batch_objects: &[Value],
+    active: &BTreeMap<String, std::sync::Arc<Value>>,
+    delta_batch_id: &Value,
+) -> Result<Vec<Value>, String> {
+    let mut batch_next = Vec::with_capacity(batch_objects.len());
+    for record in batch_objects {
+        let mut wire = project_object_wire(record)?;
+        wire["batch_id"] = delta_batch_id.clone();
+        let wire_id = wire["object_id"]
+            .as_str()
+            .ok_or("StorageUnavailable：索引身份缺失")?;
+        if let Some(old) = active.get(wire_id) {
+            for key in [
+                "batch_id",
+                "first_known_generation",
+                "first_known_cut",
+                "published_generation",
+            ] {
+                wire[key] = old[key].clone();
+            }
+        }
+        batch_next.push(wire);
+    }
+    Ok(batch_next)
+}
+
 pub(super) fn strict_json_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Null, Value::Null) => true,
@@ -288,6 +404,10 @@ pub(super) struct AuditWalk {
     original_observations: BTreeMap<String, std::sync::Arc<Value>>,
     raw: Vec<Value>,
     objects: BTreeMap<String, std::sync::Arc<Value>>,
+    /// 同次捕获中独立索引表原始 JSON 文本列（shape: comparisons/input_refs/source_coords；
+    /// typed: payload/input_refs/source_coords），仅用于 changes_only 下无解析快对拍；
+    /// `finish` 时清空释放，不进入持久保留缓存。
+    raw_object_json: std::collections::HashMap<String, [String; 3]>,
 }
 impl AuditWalk {
     /// 一次新鲜捕获：对象与三族独立索引直接读各自的行，原始历史由调用方在同一次读集中读入。
@@ -305,7 +425,9 @@ impl AuditWalk {
             &std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
         >,
     ) -> Result<Self, String> {
-        let (objects, withdrawn) = read_objects_view_with(conn, None, preverified_facts)?;
+        let mut raw_object_json = std::collections::HashMap::new();
+        let (objects, withdrawn) =
+            read_objects_view_with_raw(conn, None, preverified_facts, Some(&mut raw_object_json))?;
         let mut result = Self {
             active: BTreeMap::new(),
             births: BTreeMap::new(),
@@ -316,6 +438,7 @@ impl AuditWalk {
             original_observations: BTreeMap::new(),
             raw: raw.to_vec(),
             objects: BTreeMap::new(),
+            raw_object_json,
         };
         for o in objects.into_iter().chain(withdrawn.into_iter()) {
             let id = identity(&o, "objects")?;
@@ -417,6 +540,9 @@ impl AuditWalk {
         self.relations.seen = old.relations.seen.clone();
         self.observations.seen = old.observations.seen.clone();
         self.original_observations = old.original_observations.clone();
+        // 续跑后 self.active 来自旧缓存对象投影而非本次 self.objects，清空 raw_object_json
+        // 强制后续 verify 走严格比对 index_next 的标准慢路径，防止符号零等差异被绕过。
+        self.raw_object_json.clear();
         true
     }
     pub(super) fn source_bytes(&self) -> usize {
@@ -471,25 +597,48 @@ impl AuditWalk {
         verify_delta_evidence(delta, batch)?;
 
         // ① 正规化 full batch：同 ID 沿用既有首次元数据（batch 自身封存的是本代元数据投影）。
-        let mut batch_next: Vec<Value> = Vec::new();
-        for record in required_array(batch, "objects")? {
-            let mut wire = project_object_wire(record)?;
-            wire["batch_id"] = delta["index_frontier"].clone();
-            let wire_id = wire["object_id"]
-                .as_str()
-                .ok_or("StorageUnavailable：索引身份缺失")?;
-            if let Some(old) = self.active.get(wire_id) {
-                for key in [
-                    "batch_id",
-                    "first_known_generation",
-                    "first_known_cut",
-                    "published_generation",
-                ] {
-                    wire[key] = old[key].clone();
+        // changes_only 快路径：若每条 record 的原始 JSON 列与标量字段均与独立索引原件逐字节一致且 ID 唯一，
+        // 则免除全量 project_object_wire 的反复 JSON 重解析与 Value 克隆；任一失配立即在 ②/③ 之前回退原慢路径，
+        // 保持错误文案与优先次序逐字一致。
+        let batch_objects = required_array(batch, "objects")?;
+        let mut fast_batch_ids: Option<std::collections::HashSet<&str>> = if mode.changes_only() {
+            let mut seen = std::collections::HashSet::with_capacity(batch_objects.len());
+            let mut all_ok = true;
+            for record in batch_objects {
+                let Some(id) = record.get("object_id").and_then(Value::as_str) else {
+                    all_ok = false;
+                    break;
+                };
+                if !seen.insert(id) {
+                    all_ok = false;
+                    break;
+                }
+                let (Some(stored), Some(raw_json)) =
+                    (self.objects.get(id), self.raw_object_json.get(id))
+                else {
+                    all_ok = false;
+                    break;
+                };
+                if !batch_record_matches_stored_active(
+                    record,
+                    stored.as_ref(),
+                    raw_json,
+                    self.active.get(id).map(std::sync::Arc::as_ref),
+                    &delta["index_frontier"],
+                ) {
+                    all_ok = false;
+                    break;
                 }
             }
-            batch_next.push(wire);
-        }
+            all_ok.then_some(seen)
+        } else {
+            None
+        };
+        let mut batch_next: Vec<Value> = if fast_batch_ids.is_none() {
+            project_batch_objects(batch_objects, &self.active, &delta["index_frontier"])?
+        } else {
+            Vec::new()
+        };
 
         // ② 新鲜独立索引的 born/death：完整 next active + 本代首次成员原记录。
         let mut index_next = self.active.clone();
@@ -589,37 +738,47 @@ impl AuditWalk {
                         && (std::sync::Arc::ptr_eq(v1, v2)
                             || strict_json_eq(v1.as_ref(), v2.as_ref()))
                 });
-        let batch_matches_index = batch_next.len() == index_next.len() && {
-            let mut seen_ids = std::collections::HashSet::with_capacity(batch_next.len());
-            batch_next.iter().all(|wire| {
-                wire.is_object()
-                    && wire
-                        .get("object_id")
-                        .and_then(Value::as_str)
-                        .is_some_and(|id| {
-                            seen_ids.insert(id)
-                                && index_next.get(id).is_some_and(|idx| {
-                                    idx.is_object() && strict_json_eq(idx.as_ref(), wire)
-                                })
-                        })
-            })
+        let batch_matches_index = if let Some(seen) = fast_batch_ids.take() {
+            seen.len() == index_next.len() && seen.iter().all(|id| index_next.contains_key(*id))
+        } else {
+            batch_next.len() == index_next.len() && {
+                let mut seen_ids = std::collections::HashSet::with_capacity(batch_next.len());
+                batch_next.iter().all(|wire| {
+                    wire.is_object()
+                        && wire
+                            .get("object_id")
+                            .and_then(Value::as_str)
+                            .is_some_and(|id| {
+                                seen_ids.insert(id)
+                                    && index_next.get(id).is_some_and(|idx| {
+                                        idx.is_object() && strict_json_eq(idx.as_ref(), wire)
+                                    })
+                            })
+                })
+            }
         };
-        let normalized_batch_next =
-            if batch_matches_index && delta_matches_index && mode.changes_only() {
-                drop(batch_next);
-                None
-            } else {
-                // 首次仍先完整规范化 actual，再规范化/查重 expected，保留原错误优先顺序。
-                let actual = normalize_record_iter(
-                    index_next.values().map(|v| v.as_ref()),
-                    "objects/独立索引活动集",
-                )?;
-                let expected = normalize_record_iter(&batch_next, "objects/独立索引活动集")?;
-                compare_normalized_records(&actual, &expected, "objects/独立索引活动集")?;
-                // 只在首次完整比较成功后复用规范字符串；不再需要这份派生 Value 集合。
-                drop(batch_next);
-                Some(expected)
-            };
+        let normalized_batch_next = if batch_matches_index
+            && delta_matches_index
+            && mode.changes_only()
+        {
+            drop(batch_next);
+            None
+        } else {
+            if batch_next.is_empty() && !batch_objects.is_empty() {
+                batch_next =
+                    project_batch_objects(batch_objects, &self.active, &delta["index_frontier"])?;
+            }
+            // 首次仍先完整规范化 actual，再规范化/查重 expected，保留原错误优先顺序。
+            let actual = normalize_record_iter(
+                index_next.values().map(|v| v.as_ref()),
+                "objects/独立索引活动集",
+            )?;
+            let expected = normalize_record_iter(&batch_next, "objects/独立索引活动集")?;
+            compare_normalized_records(&actual, &expected, "objects/独立索引活动集")?;
+            // 只在首次完整比较成功后复用规范字符串；不再需要这份派生 Value 集合。
+            drop(batch_next);
+            Some(expected)
+        };
         if !delta_matches_index {
             let actual = normalize_record_iter(
                 delta_next.values().map(|v| v.as_ref()),
@@ -779,13 +938,15 @@ impl AuditWalk {
         self.active = index_next;
         Ok(())
     }
-    pub(super) fn finish(&self) -> Result<(), String> {
+    pub(super) fn finish(&mut self) -> Result<(), String> {
         if !self.births.is_empty() || !self.deaths.is_empty() {
             return Err("StorageUnavailable：对象生灭代不可达".into());
         }
         self.witnesses.finish()?;
         self.relations.finish()?;
-        self.observations.finish()
+        self.observations.finish()?;
+        self.raw_object_json = std::collections::HashMap::new();
+        Ok(())
     }
 }
 
@@ -841,6 +1002,7 @@ mod resume_tests {
             original_observations: BTreeMap::new(),
             raw: Vec::new(),
             objects: BTreeMap::new(),
+            raw_object_json: std::collections::HashMap::new(),
         }
     }
 
@@ -851,5 +1013,288 @@ mod resume_tests {
         let mut changed = walk_with_observation_detail(json!({ "n": 0.0 }));
         assert!(same.resume_from(&old, 1));
         assert!(!changed.resume_from(&old, 1));
+    }
+
+    #[test]
+    fn batch_record_fast_match_rejects_mismatches_and_preserves_wire_validation() {
+        let raw_typed = [
+            r#"{"k":"v"}"#.to_string(),
+            r#"[{"merged_index":1}]"#.to_string(),
+            r#"[0]"#.to_string(),
+        ];
+        let typed_record = json!({
+            "object_id": "obj-1",
+            "object_revision": 1,
+            "kind": "CC-004.inclusion_step",
+            "batch_id": "batch-cur",
+            "fact_key": "fk-1",
+            "payload_json": raw_typed[0],
+            "input_refs_json": raw_typed[1],
+            "source_coords_json": raw_typed[2],
+            "first_known_generation": 1,
+            "first_known_cut": "cut-1",
+            "published_generation": 1,
+            "withdrawn_generation": null,
+            "withdrawal_reason": null,
+            "superseded_by": null,
+        });
+        let stored_typed = json!({
+            "object_id": "obj-1",
+            "object_revision": "1",
+            "kind": "CC-004.inclusion_step",
+            "batch_id": "batch-1",
+            "fact_key": "fk-1",
+            "payload": {"k": "v"},
+            "input_refs": [{"merged_index": 1}],
+            "source_coords": [0],
+            "first_known_generation": "1",
+            "first_known_cut": "cut-1",
+            "published_generation": "1",
+            "withdrawn_generation": null,
+            "withdrawal_reason": null,
+            "superseded_by": null,
+            "lifecycle": "active",
+        });
+        let delta_batch = json!("batch-1");
+        assert!(batch_record_matches_stored_active(
+            &typed_record,
+            &stored_typed,
+            &raw_typed,
+            None,
+            &delta_batch
+        ));
+        // 既有 old 覆盖首次元数据：合法 record 命中快路径；非整数代号必须回退慢路径触发校验错误。
+        let mut carried = typed_record.clone();
+        carried["first_known_generation"] = json!(2);
+        carried["published_generation"] = json!(2);
+        assert!(batch_record_matches_stored_active(
+            &carried,
+            &stored_typed,
+            &raw_typed,
+            Some(&stored_typed),
+            &json!("batch-2")
+        ));
+        let mut bad_int = carried.clone();
+        bad_int["first_known_generation"] = json!("not-an-int");
+        assert!(!batch_record_matches_stored_active(
+            &bad_int,
+            &stored_typed,
+            &raw_typed,
+            Some(&stored_typed),
+            &json!("batch-2")
+        ));
+        // 篡改 payload_json 必须回退。
+        let mut tampered_payload = typed_record.clone();
+        tampered_payload["payload_json"] = json!(r#"{"k":"x"}"#);
+        assert!(!batch_record_matches_stored_active(
+            &tampered_payload,
+            &stored_typed,
+            &raw_typed,
+            None,
+            &delta_batch
+        ));
+        // shape 对象混入 fact_key: null 导致 typed() 失配，必须回退。
+        let raw_shape = [
+            r#"[]"#.to_string(),
+            r#"[]"#.to_string(),
+            r#"[]"#.to_string(),
+        ];
+        let shape_stored = json!({
+            "object_id": "shape-1",
+            "object_revision": "1",
+            "kind": "CC-006.local_shape",
+            "batch_id": "batch-1",
+            "branch": "up",
+            "dir_ab": "up",
+            "dir_bc": "down",
+            "window_start": "0",
+            "window_mid": "1",
+            "window_end": "2",
+            "comparisons": [],
+            "input_refs": [],
+            "source_coords": [],
+            "first_known_generation": "1",
+            "first_known_cut": "cut-1",
+            "published_generation": "1",
+            "withdrawn_generation": null,
+            "withdrawal_reason": null,
+            "superseded_by": null,
+            "lifecycle": "active",
+        });
+        let mut shape_record = json!({
+            "object_id": "shape-1",
+            "object_revision": 1,
+            "kind": "CC-006.local_shape",
+            "branch": "up",
+            "dir_ab": "up",
+            "dir_bc": "down",
+            "window_start": 0,
+            "window_mid": 1,
+            "window_end": 2,
+            "comparisons_json": "[]",
+            "input_refs_json": "[]",
+            "source_coords_json": "[]",
+            "first_known_generation": 1,
+            "first_known_cut": "cut-1",
+            "published_generation": 1,
+        });
+        assert!(batch_record_matches_stored_active(
+            &shape_record,
+            &shape_stored,
+            &raw_shape,
+            None,
+            &delta_batch
+        ));
+        shape_record["fact_key"] = Value::Null;
+        assert!(!batch_record_matches_stored_active(
+            &shape_record,
+            &shape_stored,
+            &raw_shape,
+            None,
+            &delta_batch
+        ));
+    }
+
+    #[test]
+    fn resume_from_clears_raw_object_json_so_signed_zero_shape_mismatch_is_still_rejected() {
+        let make_shape_stored = |d: f64| {
+            std::sync::Arc::new(json!({
+                "object_id": "shape-1",
+                "object_revision": "1",
+                "kind": "CC-006.local_shape",
+                "batch_id": "batch-1",
+                "branch": "up",
+                "dir_ab": "up",
+                "dir_bc": "down",
+                "window_start": "0",
+                "window_mid": "1",
+                "window_end": "2",
+                "comparisons": [{"d": d}],
+                "input_refs": [],
+                "source_coords": [],
+                "first_known_generation": "1",
+                "first_known_cut": "cut-1",
+                "published_generation": "1",
+                "withdrawn_generation": null,
+                "withdrawal_reason": null,
+                "superseded_by": null,
+                "lifecycle": "active",
+            }))
+        };
+        let empty_family = |name: &'static str| Family {
+            name,
+            records: BTreeMap::new(),
+            born: BTreeMap::new(),
+            seen: BTreeSet::new(),
+        };
+        let old_shape = make_shape_stored(-0.0);
+        let mut old_active = BTreeMap::new();
+        old_active.insert("shape-1".to_string(), old_shape.clone());
+        let mut old_objects = BTreeMap::new();
+        old_objects.insert("shape-1".to_string(), old_shape);
+        let old = AuditWalk {
+            active: old_active,
+            births: BTreeMap::new(),
+            deaths: BTreeMap::new(),
+            witnesses: empty_family("witnesses"),
+            relations: empty_family("relations"),
+            observations: empty_family("observations"),
+            original_observations: BTreeMap::new(),
+            raw: Vec::new(),
+            objects: old_objects,
+            raw_object_json: std::collections::HashMap::new(),
+        };
+
+        let fresh_shape = make_shape_stored(0.0);
+        let mut fresh_objects = BTreeMap::new();
+        fresh_objects.insert("shape-1".to_string(), fresh_shape);
+        let mut fresh_raw = std::collections::HashMap::new();
+        fresh_raw.insert(
+            "shape-1".to_string(),
+            [
+                r#"[{"d":0.0}]"#.to_string(),
+                "[]".to_string(),
+                "[]".to_string(),
+            ],
+        );
+        let mut fresh = AuditWalk {
+            active: BTreeMap::new(),
+            births: BTreeMap::new(),
+            deaths: BTreeMap::new(),
+            witnesses: empty_family("witnesses"),
+            relations: empty_family("relations"),
+            observations: empty_family("observations"),
+            original_observations: BTreeMap::new(),
+            raw: Vec::new(),
+            objects: fresh_objects,
+            raw_object_json: fresh_raw,
+        };
+        assert!(fresh.resume_from(&old, 1));
+        assert!(fresh.raw_object_json.is_empty());
+
+        let scope = json!({"structure": "CompleteCut", "economic": "not_started"});
+        let delta = json!({
+            "index_frontier": "batch-2",
+            "next_cut": "cut-2",
+            "input_frontier": "-1",
+            "catalog_run_status": "run",
+            "seq_range": {"from": "0", "to": "-1"},
+            "upserts": [],
+            "withdrawals": [],
+            "replaces": [],
+            "witnesses": [],
+            "relations": [],
+            "observations": [],
+            "raw_history_added": [],
+            "catalog_evidence": {
+                "scope": scope,
+                "profile_id": "test-profile",
+                "profile_hash": "h",
+                "rule_revision": "r1",
+                "batch_id": "batch-2",
+                "structure_cut": "cut-2",
+                "classified_objects": 1,
+                "windows_total": 0,
+                "merged_bars": 0,
+                "effective_source_positions": 0,
+                "withdrawals": 0,
+                "replaces": 0,
+                "insufficient_knowledge": 0,
+                "domain_not_satisfied": 0,
+            },
+        });
+        let batch = json!({
+            "batch_id": "batch-2",
+            "scope": {"structure": "CompleteCut", "economic": "not_started"},
+            "profile_id": "test-profile",
+            "profile_hash": "h",
+            "rule_revision": "r1",
+            "objects": [{
+                "object_id": "shape-1",
+                "object_revision": 1,
+                "kind": "CC-006.local_shape",
+                "branch": "up",
+                "dir_ab": "up",
+                "dir_bc": "down",
+                "window_start": 0,
+                "window_mid": 1,
+                "window_end": 2,
+                "comparisons_json": r#"[{"d":0.0}]"#,
+                "input_refs_json": "[]",
+                "source_coords_json": "[]",
+                "first_known_generation": 1,
+                "first_known_cut": "cut-1",
+                "published_generation": 1,
+            }],
+            "witnesses": [],
+            "relations": [],
+            "observations": [],
+            "raw_events": [],
+            "catalog_evidence": {},
+        });
+        let err = fresh
+            .verify(&delta, 2, &batch, delta_storage::Mode::ChangesOnly)
+            .expect_err("resumed -0.0 active object must reject 0.0 batch record");
+        assert!(err.contains("objects/独立索引活动集"), "{err}");
     }
 }
