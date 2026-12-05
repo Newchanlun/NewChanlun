@@ -2008,12 +2008,15 @@ struct Reachable {
         std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
     preverified_deltas: std::collections::HashMap<i64, crate::v3::native_shared::NativeArc<[u8]>>,
     preverified_facts: std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+    tx_node_cache: std::cell::RefCell<Option<evidence_store::TxNodeCache>>,
     _capture: cache::CaptureGuard,
 }
 
 /// 本次捕获读到的全部根与独立索引（供根审计与失败前拒绝共用）。
 /// 零缓存同事务复用的瞬时累计字节上限（不进入持久保留缓存）：超限仅放弃复用，由既有 miss 分支重读。
 const PREVERIFIED_REUSE_MAX_BYTES: usize = 16 * 1024 * 1024;
+/// 零缓存同事务只读捕获的瞬时已验节点表上限（不进入持久保留缓存）：随同次只读捕获结束即释放。
+const TX_NODE_CACHE_MAX_BYTES: usize = 4 * 1024 * 1024;
 
 #[inline]
 fn try_keep_preverified_bytes<T: AsRef<[u8]>>(used: &mut usize, cap: usize, bytes: T) -> Option<T> {
@@ -2043,6 +2046,9 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
     };
     let format = evidence_store::format(conn)?;
     let mut reader = evidence_store::Reader::new(conn, EVIDENCE_READ_BUDGET);
+    if !conn.is_autocommit() && !cache::retention_enabled() {
+        reader.set_tx_node_cache(evidence_store::TxNodeCache::new(TX_NODE_CACHE_MAX_BYTES));
+    }
     let mut batches = BTreeMap::new();
     let mut originals = cache::Originals::new();
     for id in ids {
@@ -2173,6 +2179,7 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
             ));
         }
     }
+    let tx_node_cache = std::cell::RefCell::new(reader.take_tx_node_cache());
     Ok(Reachable {
         batches,
         roots,
@@ -2180,6 +2187,7 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
         preverified_batches,
         preverified_deltas,
         preverified_facts,
+        tx_node_cache,
         _capture: reader.into_capture(),
     })
 }
@@ -2389,6 +2397,9 @@ fn verify_reachable_root_in_tx(
     let mut prev_frontier: i64 = if resume == 0 { -1 } else { rows[resume - 1].7 };
     // 后缀核验共用一个读取器：与批次/事实共用本次捕获的节点读集与已核句柄。
     let mut reader = evidence_store::Reader::new(conn, EVIDENCE_READ_BUDGET);
+    if let Some(node_cache) = reachable.tx_node_cache.borrow_mut().take() {
+        reader.set_tx_node_cache(node_cache);
+    }
     for (
         i,
         (
@@ -5537,6 +5548,16 @@ fn read_objects_view_with(
         &std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
     >,
 ) -> Result<(Vec<Value>, Vec<Value>), String> {
+    read_objects_view_with_raw(conn, as_of, preverified_facts, None)
+}
+fn read_objects_view_with_raw(
+    conn: &Connection,
+    as_of: Option<i64>,
+    preverified_facts: Option<
+        &std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+    >,
+    mut raw_out: Option<&mut std::collections::HashMap<String, [String; 3]>>,
+) -> Result<(Vec<Value>, Vec<Value>), String> {
     // 合法生命周期域：撤回代必须晚于首获知代；wg<=fkg 为持久损坏，不得被 as_of 过滤隐藏后成功。
     let invalid_lifecycle: i64 = conn
         .query_row(
@@ -5557,59 +5578,115 @@ fn read_objects_view_with(
         Some(_) => OBJECT_DEAD_ASOF_SQL,
     };
 
+    let capture_raw = raw_out.is_some();
     let mut stmt = conn
         .prepare_cached(active_sql)
         .map_err(|e| format!("prepare objects 失败：{e}"))?;
-    let mut objects = match as_of {
-        None => stmt
-            .query_map([], |r| project_object_row(r, None))
-            .map_err(|e| format!("query objects 失败：{e}"))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| format!("collect objects 失败：{e}"))?,
-        Some(n) => stmt
-            .query_map(params![n], |r| project_object_row(r, Some(n)))
-            .map_err(|e| format!("query objects 失败：{e}"))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| format!("collect objects 失败：{e}"))?,
-    };
+    let mut objects = Vec::new();
+    {
+        let mut rows = match as_of {
+            None => stmt
+                .query([])
+                .map_err(|e| format!("query objects 失败：{e}"))?,
+            Some(n) => stmt
+                .query(params![n])
+                .map_err(|e| format!("query objects 失败：{e}"))?,
+        };
+        while let Some(r) = rows
+            .next()
+            .map_err(|e| format!("collect objects 失败：{e}"))?
+        {
+            let (v, raw_cols) = project_object_row_with_raw(r, as_of, capture_raw)
+                .map_err(|e| format!("collect objects 失败：{e}"))?;
+            if let (Some(raw_map), Some(cols)) = (raw_out.as_deref_mut(), raw_cols) {
+                if let Some(id) = v["object_id"].as_str() {
+                    raw_map.insert(id.to_string(), cols);
+                }
+            }
+            objects.push(v);
+        }
+    }
     drop(stmt);
 
     let mut wstmt = conn
         .prepare_cached(withdrawn_sql)
         .map_err(|e| format!("prepare withdrawn 失败：{e}"))?;
-    let mut withdrawn = match as_of {
-        None => wstmt
-            .query_map([], |r| project_object_row(r, None))
-            .map_err(|e| format!("query withdrawn 失败：{e}"))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| format!("collect withdrawn 失败：{e}"))?,
-        Some(n) => wstmt
-            .query_map(params![n], |r| project_object_row(r, Some(n)))
-            .map_err(|e| format!("query withdrawn 失败：{e}"))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| format!("collect withdrawn 失败：{e}"))?,
-    };
+    let mut withdrawn = Vec::new();
+    {
+        let mut rows = match as_of {
+            None => wstmt
+                .query([])
+                .map_err(|e| format!("query withdrawn 失败：{e}"))?,
+            Some(n) => wstmt
+                .query(params![n])
+                .map_err(|e| format!("query withdrawn 失败：{e}"))?,
+        };
+        while let Some(r) = rows
+            .next()
+            .map_err(|e| format!("collect withdrawn 失败：{e}"))?
+        {
+            let (v, raw_cols) = project_object_row_with_raw(r, as_of, capture_raw)
+                .map_err(|e| format!("collect withdrawn 失败：{e}"))?;
+            if let (Some(raw_map), Some(cols)) = (raw_out.as_deref_mut(), raw_cols) {
+                if let Some(id) = v["object_id"].as_str() {
+                    raw_map.insert(id.to_string(), cols);
+                }
+            }
+            withdrawn.push(v);
+        }
+    }
     drop(wstmt);
 
     let (typed_active, typed_dead) = tb02a::read_facts_with(conn, as_of, preverified_facts)?;
-    objects.extend(
-        typed_active
-            .iter()
-            .map(tb02a::project)
-            .collect::<Result<Vec<_>, _>>()?,
-    );
-    withdrawn.extend(
-        typed_dead
-            .iter()
-            .map(tb02a::project)
-            .collect::<Result<Vec<_>, _>>()?,
-    );
+    for o in &typed_active {
+        let proj = tb02a::project(o)?;
+        if let Some(raw_map) = raw_out.as_deref_mut() {
+            if let (Some(id), Some(p), Some(r), Some(c)) = (
+                o["object_id"].as_str(),
+                o["payload_json"].as_str(),
+                o["input_refs_json"].as_str(),
+                o["source_coords_json"].as_str(),
+            ) {
+                raw_map.insert(
+                    id.to_string(),
+                    [p.to_string(), r.to_string(), c.to_string()],
+                );
+            }
+        }
+        objects.push(proj);
+    }
+    for o in &typed_dead {
+        let proj = tb02a::project(o)?;
+        if let Some(raw_map) = raw_out.as_deref_mut() {
+            if let (Some(id), Some(p), Some(r), Some(c)) = (
+                o["object_id"].as_str(),
+                o["payload_json"].as_str(),
+                o["input_refs_json"].as_str(),
+                o["source_coords_json"].as_str(),
+            ) {
+                raw_map.insert(
+                    id.to_string(),
+                    [p.to_string(), r.to_string(), c.to_string()],
+                );
+            }
+        }
+        withdrawn.push(proj);
+    }
     Ok((objects, withdrawn))
 }
 
 /// 对象行 → wire 形态；as_of=Some(N) 时，若对象在 N 之后才撤回（withdrawn_generation > N），
 /// 按「当时仍活动」投影（不把后来的撤回元数据倒填到旧 cut）。
+#[cfg(test)]
 fn project_object_row(row: &rusqlite::Row<'_>, as_of: Option<i64>) -> rusqlite::Result<Value> {
+    project_object_row_with_raw(row, as_of, false).map(|(value, _)| value)
+}
+
+fn project_object_row_with_raw(
+    row: &rusqlite::Row<'_>,
+    as_of: Option<i64>,
+    capture_raw: bool,
+) -> rusqlite::Result<(Value, Option<[String; 3]>)> {
     let wg: Option<i64> = row.get(16)?;
     // 合法生命周期：撤回代必须晚于首获知代（wg > fkg）；wg<=fkg 为持久损坏，不得投影后成功。
     let fkg_raw: i64 = row.get(13)?;
@@ -5625,21 +5702,38 @@ fn project_object_row(row: &rusqlite::Row<'_>, as_of: Option<i64>) -> rusqlite::
         (Some(n), Some(w)) if w > n => None,
         _ => wg,
     };
-    Ok(json!({
-        "object_id": row.get::<_, String>(0)?,
-        "object_revision": row.get::<_, i64>(1)?.to_string(),
-        "kind": row.get::<_, String>(2)?,
-        "batch_id": row.get::<_, String>(3)?,
-        "branch": row.get::<_, String>(4)?,
-        "dir_ab": row.get::<_, String>(5)?,
-        "dir_bc": row.get::<_, String>(6)?,
-        "window_start": row.get::<_, i64>(7)?.to_string(),
-        "window_mid": row.get::<_, i64>(8)?.to_string(),
-        "window_end": row.get::<_, i64>(9)?.to_string(),
-        "comparisons": json_column(row, 10, JsonShape::Array)?,
-        "input_refs": project_input_refs(&json_column(row, 11, JsonShape::Array)?)
-            .map_err(|e| json_column_error(11, e))?,
-        "source_coords": json_column(row, 12, JsonShape::Array)?,
+    let object_id = row.get::<_, String>(0)?;
+    let object_revision = row.get::<_, i64>(1)?.to_string();
+    let kind = row.get::<_, String>(2)?;
+    let batch_id = row.get::<_, String>(3)?;
+    let branch = row.get::<_, String>(4)?;
+    let dir_ab = row.get::<_, String>(5)?;
+    let dir_bc = row.get::<_, String>(6)?;
+    let window_start = row.get::<_, i64>(7)?.to_string();
+    let window_mid = row.get::<_, i64>(8)?.to_string();
+    let window_end = row.get::<_, i64>(9)?.to_string();
+    let c10 = row.get::<_, String>(10)?;
+    let comparisons = json_shape(&c10, JsonShape::Array).map_err(|e| json_column_error(10, e))?;
+    let c11 = row.get::<_, String>(11)?;
+    let input_refs_raw =
+        json_shape(&c11, JsonShape::Array).map_err(|e| json_column_error(11, e))?;
+    let input_refs = project_input_refs(&input_refs_raw).map_err(|e| json_column_error(11, e))?;
+    let c12 = row.get::<_, String>(12)?;
+    let source_coords = json_shape(&c12, JsonShape::Array).map_err(|e| json_column_error(12, e))?;
+    let value = json!({
+        "object_id": object_id,
+        "object_revision": object_revision,
+        "kind": kind,
+        "batch_id": batch_id,
+        "branch": branch,
+        "dir_ab": dir_ab,
+        "dir_bc": dir_bc,
+        "window_start": window_start,
+        "window_mid": window_mid,
+        "window_end": window_end,
+        "comparisons": comparisons,
+        "input_refs": input_refs,
+        "source_coords": source_coords,
         "first_known_generation": row.get::<_, i64>(13)?.to_string(),
         "first_known_cut": row.get::<_, String>(14)?,
         "published_generation": row.get::<_, i64>(15)?.to_string(),
@@ -5655,7 +5749,8 @@ fn project_object_row(row: &rusqlite::Row<'_>, as_of: Option<i64>) -> rusqlite::
             None
         },
         "lifecycle": if effective_wg.is_some() { "withdrawn" } else { "active" },
-    }))
+    });
+    Ok((value, capture_raw.then_some([c10, c11, c12])))
 }
 
 /// 指定 generation 的输入前沿（该代提交后的接纳序上限）。
