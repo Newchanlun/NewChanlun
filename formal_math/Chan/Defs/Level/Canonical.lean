@@ -27,7 +27,7 @@ theorem validDecomp_eq_of_sameCuts (a b : LevelTower r dir base)
   unfold ValidDecomp LevelTower.stages?
   rw [h]
 
-/-- 规范要求每层按规则择优、局部定尾且穷尽；最高层也不能再从起点成块。
+/-- 规范要求非顶层按规则择优、局部定尾，且尾部穷尽（检查从末切点起不再成块）；塔顶只要求从起点 0 起不再成块，不要求其余非零起点也不成块。
 [038:18] 显然，一个好的分解，其分解规则下，必须保证分解的唯一性，否则这种分解就绝对不可能是好的分解。
 [099:26] 如果后面包括d+e+f延伸出9段，然后又直接上去了，划分中，必须首先保证5分钟中枢的成立。 -/
 def IsLocalCanonical (t : LevelTower r dir base) : Bool :=
@@ -36,8 +36,7 @@ def IsLocalCanonical (t : LevelTower r dir base) : Bool :=
   | some (levels, top) =>
     levels.zipIdx.all (fun entry =>
       DeterministicBlocks r entry.2 entry.1.1.items entry.1.2) &&
-      (List.range top.items.length).all
-        (fun i => (r.ends levels.length top.items [] i).isEmpty)
+      (r.ends levels.length top.items [] 0).isEmpty
 
 /-- 固定基底、规则和方向策略时，局部规范性也只由各层切点决定。 -/
 theorem isLocalCanonical_eq_of_sameCuts (a b : LevelTower r dir base)
@@ -47,6 +46,7 @@ theorem isLocalCanonical_eq_of_sameCuts (a b : LevelTower r dir base)
   rw [h]
 
 /-- #2320 裁定二：规范分解固定采用逐层局部占优；在线确认只对此层定义。
+其含义随 `IsLocalCanonical` 而定，塔顶尾部可以含有从非零起点能成块的段。
 
 [038:18] 显然，一个好的分解，其分解规则下，必须保证分解的唯一性，否则这种分解就绝对不可能是好的分解。
 [099:22] 另外，根据结合律，连接中枢的走势，并不一定是完全的趋势类型，也就是说，一个线段类上涨后，可能第二类类中枢就消融在中阴状态的那个中枢里了。也就是说，a+b+c+d+e+f= a+b+c+（d+e+f），a+b+c+d+e是一个线段类上涨，c+d+e的重合部分构成最后的一个类中枢，f是类背驰后的回调，这时候，就可以马上构成一个1分钟的中枢，然后后面直接继续上涨，构成1分钟的上涨是完全合理的。因为，最终的划分，就必须把a+b+c+d+e给拆开了。
@@ -96,7 +96,8 @@ abbrev CanonicalDecomp (r : BlockRule) (dir : CoarseDirPolicy) (base : AltSeq P)
     (canon : LevelTower r dir base → Prop) :=
   { t : LevelTower r dir base // ValidDecomp t = true ∧ canon t }
 
-/-- 以逐层局部占优和尾部穷尽为规范的合法分解。 -/
+/-- 以逐层局部占优与尾部穷尽（非顶层检查从末切点起不再成块，塔顶只检查从起点 0 起不再成块）为规范的合法分解。
+其含义随 `IsLocalCanonical` 而定，塔顶尾部可以含有从非零起点能成块的段。 -/
 abbrev LocalCanonicalDecomp (r : BlockRule) (dir : CoarseDirPolicy) (base : AltSeq P) :=
   CanonicalDecomp r dir base (fun t => IsCanonical t = true)
 

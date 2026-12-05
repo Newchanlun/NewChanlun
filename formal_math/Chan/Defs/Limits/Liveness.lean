@@ -45,14 +45,14 @@ def DecompExistsSpec (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
       ∃ j rest, t.cuts.head? = some (0 :: j :: rest) ∧
         (rule.rank 0 (extractBase h).items [] 0 j).isSome = true)
 
-/-- B-24（规范唯一）：在同一历史、规则与方向策略下，有一座满足指定规范的合法塔，
-且所有这样的塔具有相同切点。
+/-- B-24（规范唯一）：在同一历史、规则与方向策略下，有一座满足固定局部规范（`LocalCanonicalDecomp`）的合法塔，
+且所有这样的塔具有相同切点。本规格仍带 `InterfaceLaws` 前件，规则不满足接口律时命题空真；
+本规格规定的是局部规范塔的存在与切点唯一，不规定塔非空，也不能单独用来验收规则质量。
 [101:56] 「本ID理论最牛的地方，就是把仿佛毫无头绪的股票走势，给出了唯一分解定理，也就是走势必完美，这等于引进理想数，使得代数数论升堂入室一样牛。」 -/
 def CanonicalUniqueSpec (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
-    (extractBase : History P → AltSeq P)
-    (canonical : (h : History P) → LevelTower rule dir (extractBase h) → Prop) : Prop :=
-  InterfaceLaws rule → ∀ h, ∃ a : CanonicalDecomp rule dir (extractBase h) (canonical h),
-    ∀ b : CanonicalDecomp rule dir (extractBase h) (canonical h), a.val.sameCuts b.val
+    (extractBase : History P → AltSeq P) : Prop :=
+  InterfaceLaws rule → ∀ h, ∃ a : LocalCanonicalDecomp rule dir (extractBase h),
+    ∀ b : LocalCanonicalDecomp rule dir (extractBase h), a.val.sameCuts b.val
 
 /-- 从已到达的历史取指定层的分解。账本自身记录的规则和层深必须与查询一致。
 [101:52] 「所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。」 -/
