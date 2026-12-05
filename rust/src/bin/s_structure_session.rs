@@ -3399,8 +3399,18 @@ fn stored_object_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
 /// 读全部已存对象身份：不可变内容 + 四个可沿用元数据 + 撤回状态。
 /// 只读 ID 不足以宣称「同 ID 相等」——同 ID 异内容必须在此暴露，不得被后面的 DO NOTHING 吞掉。
 fn read_stored_objects(conn: &Connection) -> Result<StoredObjects, String> {
-    // 一次读对象集只读一次全域图原件（调用方若已有外层捕获则复用）。
+    // 一次读对象集只读一次全域图原件（调用方若已有外层捕获则复用）；
+    // 自动提交调用方开启只读事务，使 objects/structure_facts 同快照一致并允许单根展开复用已完成子图区间。
     let _capture = cache::begin_capture(EVIDENCE_READ_BUDGET);
+    if conn.is_autocommit() {
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|e| format!("开读已存对象事务失败：{e}"))?;
+        let out = read_stored_objects(&tx)?;
+        tx.commit()
+            .map_err(|e| format!("结束读已存对象事务失败：{e}"))?;
+        return Ok(out);
+    }
     let mut stmt = conn
         .prepare(
             "SELECT object_id, object_revision, kind, branch, dir_ab, dir_bc,
@@ -3442,11 +3452,6 @@ fn read_stored_objects(conn: &Connection) -> Result<StoredObjects, String> {
         }
     }
     Ok(StoredObjects { active, identities })
-}
-
-/// 活动对象读集（供既有调用方沿用）+ 完整身份读集。
-fn read_active_objects(conn: &Connection) -> Result<Vec<Value>, String> {
-    Ok(read_stored_objects(conn)?.active)
 }
 
 /// 同 ID 必须逐字段等价的不可变内容；四个可沿用元数据（first_known/batch/published）不在其中。
@@ -4004,10 +4009,16 @@ fn advance_core_with_config(
     }
     // #1420：同一 K1 游标簿跨 cut/恢复续扫，oracle 与共享证据路径消费同一检查点；上一 cut 的 K1 游标
     // 经已发布对象带入（续扫与恢复同一路径）。
+    // after_begin 暂停点之后到 persist_batch_before_publish 之间无本连接写库或暂停点，只读一次已存对象
+    // 快照供游标恢复、tb02b、tb02c 与 catalog_axes 共享；commit 事务内（after_batch 暂停点之后）仍重新读取新鲜已存对象。
     let mut second_store = tb02c::second_store(&config.parse);
-    if is_ohlc {
-        tb02c::restore_cursors(&read_active_objects(&conn)?, &mut second_store);
-    }
+    let stored_before_publish = if is_ohlc {
+        let stored = read_stored_objects(&conn)?;
+        tb02c::restore_cursors(&stored.active, &mut second_store);
+        Some(stored)
+    } else {
+        None
+    };
     let mut oracle_facts = None;
     let (layer, group_evidence) = if is_ohlc {
         if s_fact_cache::oracle_enabled() {
@@ -4242,11 +4253,15 @@ fn advance_core_with_config(
         s_fact_cache::phase::record("facts", started.elapsed().as_nanos());
         objects.extend(typed);
         observations.extend(waiting);
+        let stored_active = &stored_before_publish
+            .as_ref()
+            .expect("is_ohlc 已预读已存对象")
+            .active;
         let (new_bi, edges) = tb02b::build(
             &facts.stroke_facts,
             &raw_by_coord,
             &all_events,
-            &read_active_objects(&conn)?,
+            stored_active,
             gen,
             &structure_cut,
             frontier,
@@ -4259,7 +4274,7 @@ fn advance_core_with_config(
             &facts.stroke_facts,
             &raw_by_coord,
             &all_events,
-            &read_active_objects(&conn)?,
+            stored_active,
             gen,
             &structure_cut,
             frontier,
@@ -4313,8 +4328,13 @@ fn advance_core_with_config(
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(-1);
         let started = s_fact_cache::phase::begin();
-        let (_, withdrawals, replaces) =
-            compute_diff(&objects, &read_stored_objects(&conn)?, mode)?;
+        let (_, withdrawals, replaces) = compute_diff(
+            &objects,
+            stored_before_publish
+                .as_ref()
+                .expect("is_ohlc 已预读已存对象"),
+            mode,
+        )?;
         batch_json["catalog_axes"] = tb02a_facts::catalog_axes(
             tb02a_facts::CatalogAxisTable::for_rule_revision(RULE_REVISION)
                 .expect("v2 写者的规则修订必有目录轴表"),
