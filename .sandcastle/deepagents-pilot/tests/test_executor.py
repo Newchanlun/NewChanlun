@@ -369,6 +369,21 @@ def test_publish_crash_windows_recover_without_duplicates(v2, point):
     assert v2.claims() == [f"author-{v2.base}", f"review-{head}"]
 
 
+@pytest.mark.parametrize("state", ["pending", "failure", "success"])
+def test_publish_will_not_overwrite_an_existing_foreign_status(v2, state):
+    unit = v2.register()
+    run = v2.run(unit, crash=crash_at("after_pr_before_receipt"))
+    head = v2.to_pass(run)
+    with pytest.raises(SimulatedCrash):
+        run.publish_candidate()
+    run.release()
+
+    v2.gateway().set_status(head, "deepagents/review", state, "早先发布的其他交付状态")
+    result = v2.run(unit).publish_candidate()
+    assert result["decision"] == "stale"
+    assert posts(v2, rf".*/statuses/{head}") == 1 and deliveries(v2) == 0
+
+
 def test_lost_responses_are_read_back_not_resent(v2):
     run = v2.run(v2.register())
     head = v2.to_pass(run)

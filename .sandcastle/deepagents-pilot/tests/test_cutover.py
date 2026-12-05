@@ -230,14 +230,17 @@ def deployed_executor(tmp_path):
     return paths, environment, expected, marker
 
 
-def test_launchd_template_passes_boat_paths_to_executor(deployed_executor):
+def test_launchd_template_passes_boat_paths_to_queue_executor(deployed_executor):
     paths, environment, expected, _ = deployed_executor
     template = Path(__file__).resolve().parents[2] / 'launchd/com.newchanlun.deepagents-executor.plist'
     rendered = template.read_text()
     for placeholder, value in paths.items():
         rendered = rendered.replace(placeholder, escape(value))
     config = plistlib.loads(rendered.encode())
-    child = subprocess.run(config['ProgramArguments'], cwd=config['WorkingDirectory'],
+    args = config['ProgramArguments']
+    assert args[3:5] == ['serve', '--loop']
+    assert not any(arg.startswith('--review-') for arg in args)
+    child = subprocess.run(args, cwd=config['WorkingDirectory'],
                            env=environment | config['EnvironmentVariables'],
                            capture_output=True, text=True, check=True)
     assert json.loads(child.stdout) == expected

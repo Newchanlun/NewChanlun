@@ -11,7 +11,7 @@ NewChanlun 是以缠论为核心的量化交易系统。四大支柱与里程碑
 - **pstack** 提供工作方法、Babysit 和 Shipping。PR 合入使用仓内 [Shipping 扩展](.agents/playbooks/shipping.md)。持续优化走 Hillclimb，先立可重复基线，一次验证一项改动。
 - **Matt 的 wayfinder / Sandcastle** 管票、图与隔离实施。入口为 `docs/agents/wayfinder-workflow.md`、`.sandcastle/README.md`；巡航用 `/graph-run <图号>`，决策流程见 `.sandcastle/docs/graph-engineering.md`。
 
-Deep Agents 保留[队列执行](.sandcastle/deepagents-pilot/EXECUTOR.md)。#2433 已退役 `deepagents/review` 和 `review_sweep` 的合入职责。
+Deep Agents [执行队列并交付 draft PR](.sandcastle/deepagents-pilot/EXECUTOR.md)。合入由主控走 Shipping。
 
 ## 合入与人工确认
 

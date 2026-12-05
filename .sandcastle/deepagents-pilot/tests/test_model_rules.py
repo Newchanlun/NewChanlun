@@ -132,7 +132,7 @@ def test_serve_forwards_source_without_changing_environment(tmp_path, monkeypatc
     source = tmp_path / 'project.md'
     args = SimpleNamespace(state_root=tmp_path, drain_root=tmp_path, workers_log=tmp_path / 'workers',
                            private_key=tmp_path / 'unused', model_rules=source if explicit else None,
-                           review_sweep=False, once=True)
+                           once=True)
     commands = []
     class Intake:
         def __init__(self, *args):
@@ -161,8 +161,8 @@ def test_narrow_admission_rejects_other_new_models(slug):
         parse_model(slug)
 
 
-def test_plan_roles_rejects_external_review_only_model_and_skips_it_in_judge_pool():
-    with pytest.raises(ValueError, match='仅限正式独审入口使用'):
+def test_plan_roles_rejects_retired_model_and_skips_it_in_judge_pool():
+    with pytest.raises(ValueError, match='白名单'):
         plan_roles(MODELS.replace('gpt-6.1-sol', 'gemini-4-neon-xhigh', 1))
     plan = plan_roles(MODELS.replace('arena cross-judge pool: ', 'arena cross-judge pool: gemini-4-neon-xhigh, '))
     assert plan.judge != 'gemini-4-neon-xhigh'
