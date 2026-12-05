@@ -239,6 +239,54 @@ struct Proof {
     deps: Dependencies,
     output: Output,
 }
+struct EmptyGroups;
+impl GroupLookup for EmptyGroups {
+    fn get(&self, _: &i64) -> Option<&Group> {
+        None
+    }
+    fn len(&self) -> usize {
+        0
+    }
+}
+struct EmptyShapes;
+impl ShapeLookup for EmptyShapes {
+    fn get(&self, _: &str) -> Option<&Shape> {
+        None
+    }
+}
+enum Candidate {
+    Hit(Rc<Proof>),
+    Invalidated,
+    Miss,
+}
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct SemanticKey {
+    extent: u64,
+    fields: Vec<(&'static str, NodeDigest, u8, Option<u64>)>,
+}
+impl SemanticKey {
+    fn from_source_fields(
+        extent: u64,
+        names: &[&'static str],
+        f: &SourceFields<'_>,
+    ) -> Option<Self> {
+        let mut out = Vec::with_capacity(names.len());
+        for &name in names {
+            let r = f.0.get(name)?;
+            if r.format() != sc::CONTENT_FORMAT {
+                return None;
+            }
+            out.push((name, r.digest().ok()?, r.kind().tag(), r.extent()));
+        }
+        Some(Self {
+            extent,
+            fields: out,
+        })
+    }
+    fn bytes(&self) -> usize {
+        self.fields.capacity() * std::mem::size_of::<(&str, NodeDigest, u8, Option<u64>)>()
+    }
+}
 type ProofKey = (u8, Key);
 #[derive(Default, Clone, Copy, Debug)]
 pub(in crate::v3) struct ProofStats {
@@ -269,25 +317,32 @@ pub(in crate::v3) fn reset_stats() {
 pub(in crate::v3) struct OrdinaryProofs {
     previous: HashMap<ProofKey, Rc<Proof>>,
     current: HashMap<ProofKey, Rc<Proof>>,
+    semantic_previous: HashMap<(u8, SemanticKey), Rc<Proof>>,
+    semantic_current: HashMap<(u8, SemanticKey), Rc<Proof>>,
     profile: String,
     rule: String,
     object_records: HashMap<String, Key>,
+    object_semantic: HashMap<String, SemanticKey>,
     stats: ProofStats,
 }
 impl OrdinaryProofs {
     pub(in crate::v3) fn begin(&mut self, profile: &str, rule: &str) {
         if self.profile != profile || self.rule != rule {
             self.previous.clear();
+            self.semantic_previous.clear();
             self.profile = profile.into();
             self.rule = rule.into();
         }
         self.current.clear();
+        self.semantic_current.clear();
         self.object_records.clear();
+        self.object_semantic.clear();
     }
     pub(in crate::v3) fn commit(&mut self) {
         self.measure();
         let before = self.stats.retained_bytes;
         self.previous = std::mem::take(&mut self.current);
+        self.semantic_previous = std::mem::take(&mut self.semantic_current);
         self.measure();
         self.stats.released_bytes += before.saturating_sub(self.stats.retained_bytes);
         self.publish();
@@ -305,6 +360,12 @@ impl OrdinaryProofs {
                 .object_records
                 .iter()
                 .map(|(id, k)| id.capacity() + k.0.capacity() + k.1.capacity())
+                .sum::<usize>()
+            + self.object_semantic.capacity() * (std::mem::size_of::<(String, SemanticKey)>() + 1)
+            + self
+                .object_semantic
+                .iter()
+                .map(|(id, k)| id.capacity() + k.bytes())
                 .sum::<usize>();
         for map in [&self.previous, &self.current] {
             bytes += map.capacity() * (std::mem::size_of::<(ProofKey, Rc<Proof>)>() + 1);
@@ -318,10 +379,25 @@ impl OrdinaryProofs {
                 }
             }
         }
+        for map in [&self.semantic_previous, &self.semantic_current] {
+            bytes += map.capacity() * (std::mem::size_of::<((u8, SemanticKey), Rc<Proof>)>() + 1);
+            for ((_, k), p) in map {
+                bytes += k.bytes();
+                if unique.insert(Rc::as_ptr(p)) {
+                    bytes += std::mem::size_of::<Proof>()
+                        + 2 * std::mem::size_of::<usize>()
+                        + p.deps.bytes()
+                        + p.output.bytes();
+                }
+            }
+        }
         self.stats.retained_bytes = bytes;
         self.stats.peak_bytes = self.stats.peak_bytes.max(bytes);
         self.stats.entries = unique.len();
-        self.stats.map_capacity = self.previous.capacity() + self.current.capacity();
+        self.stats.map_capacity = self.previous.capacity()
+            + self.current.capacity()
+            + self.semantic_previous.capacity()
+            + self.semantic_current.capacity();
         self.publish();
     }
     fn candidate(
@@ -331,8 +407,29 @@ impl OrdinaryProofs {
         raw: &impl RawLookup,
         groups: &impl GroupLookup,
         shapes: &impl ShapeLookup,
+    ) -> Candidate {
+        let Some(p) = self.previous.get(&(phase, k.clone())) else {
+            return Candidate::Miss;
+        };
+        if p.deps.valid(raw, groups, shapes) {
+            self.stats.hits += 1;
+            self.publish();
+            Candidate::Hit(Rc::clone(p))
+        } else {
+            self.stats.invalidations += 1;
+            self.publish();
+            Candidate::Invalidated
+        }
+    }
+    fn semantic_candidate(
+        &mut self,
+        phase: u8,
+        sk: &SemanticKey,
+        raw: &impl RawLookup,
+        groups: &impl GroupLookup,
+        shapes: &impl ShapeLookup,
     ) -> Option<Rc<Proof>> {
-        let p = self.previous.get(&(phase, k.clone()))?;
+        let p = self.semantic_previous.get(&(phase, sk.clone()))?;
         if p.deps.valid(raw, groups, shapes) {
             self.stats.hits += 1;
             self.publish();
@@ -343,11 +440,12 @@ impl OrdinaryProofs {
             None
         }
     }
-    fn save(&mut self, phase: u8, k: Key, deps: Dependencies, output: Output) {
+    fn save(&mut self, phase: u8, k: Key, deps: Dependencies, output: Output) -> Rc<Proof> {
+        let proof = Rc::new(Proof { deps, output });
         self.stats.executions += 1;
-        self.current
-            .insert((phase, k), Rc::new(Proof { deps, output }));
+        self.current.insert((phase, k), Rc::clone(&proof));
         self.publish();
+        proof
     }
     fn retain(&mut self, phase: u8, k: Key, p: Rc<Proof>) {
         self.current.insert((phase, k), p);
@@ -399,9 +497,12 @@ impl OrdinaryProofs {
         budget: Option<&dyn super::super::audit_budget::Budget>,
     ) -> Result<Object, String> {
         let k = key(record.view());
-        let groups = bj::new_map::<i64, Group>(None);
-        let shapes = bj::new_map::<bj::TextValue, Shape>(None);
-        if let Some(p) = self.candidate(0, &k, raw, &groups, &shapes) {
+        let fast_sem = s.ordinary_unmetered_fast_qualified()
+            && record.view().format() == sc::CONTENT_FORMAT
+            && record.kind() == Kind::Object
+            && matches!(record.extent(), Some(10) | Some(15));
+        let exact_candidate = self.candidate(0, &k, raw, &EmptyGroups, &EmptyShapes);
+        if let Candidate::Hit(p) = exact_candidate {
             let Output::Object(o, g) = &p.output else {
                 unreachable!()
             };
@@ -416,8 +517,79 @@ impl OrdinaryProofs {
             }
             let output = o.restore(s)?;
             self.object_records.insert(o.id.clone(), k.clone());
+            if fast_sem {
+                let ext = record.extent().unwrap();
+                let names: &[&'static str] = if ext == 15 {
+                    &SHAPE_SOURCE_FIELDS
+                } else {
+                    &TYPED_SOURCE_FIELDS
+                };
+                if let Some(sk) = SemanticKey::from_source_fields(ext, names, &output.fields) {
+                    self.object_semantic.insert(o.id.clone(), sk.clone());
+                    self.semantic_current.insert((0, sk), Rc::clone(&p));
+                }
+            }
             self.retain(0, k, p);
             return Ok(output);
+        }
+        if matches!(exact_candidate, Candidate::Miss)
+            && fast_sem
+            && !self.semantic_previous.is_empty()
+        {
+            let ext = record.extent().unwrap();
+            let names: &[&'static str] = if ext == 15 {
+                &SHAPE_SOURCE_FIELDS
+            } else {
+                &TYPED_SOURCE_FIELDS
+            };
+            let sub_res = if s.has_verified_history_public_root() {
+                static SHAPE_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 12]> =
+                    std::sync::OnceLock::new();
+                static TYPED_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 7]> =
+                    std::sync::OnceLock::new();
+                let sorted: &[(&'static str, NodeDigest)] = if ext == 15 {
+                    SHAPE_SORTED
+                        .get_or_init(|| sc::path::sorted_verified_field_keys(&SHAPE_SOURCE_FIELDS))
+                } else {
+                    TYPED_SORTED
+                        .get_or_init(|| sc::path::sorted_verified_field_keys(&TYPED_SOURCE_FIELDS))
+                };
+                SourceFields::read_subset_verified(s, record.view(), sorted)
+            } else {
+                SourceFields::read_subset(s, record.view(), names)
+            };
+            if let Ok(sub) = sub_res {
+                if let Some(sk) = SemanticKey::from_source_fields(ext, names, &sub) {
+                    if let Some(p) =
+                        self.semantic_candidate(0, &sk, raw, &EmptyGroups, &EmptyShapes)
+                    {
+                        let Output::Object(o, g) = &p.output else {
+                            unreachable!()
+                        };
+                        if slots.insert_id(s, &o.id)? {
+                            return Err(err("对象身份重复或修订不符"));
+                        }
+                        if let Some((i, g)) = g {
+                            slots.reserve_group(s)?;
+                            if slots.insert_group(s, &o.id, *i, g.restore(s)?)? {
+                                return Err(err("同cut组合并序号重复"));
+                            }
+                        }
+                        let output = Object {
+                            id: s.native_text(&o.id)?,
+                            kind: s.native_text(&o.kind)?,
+                            fields: sub,
+                            refs: o.refs.clone().into(),
+                            sources: SourceCoords::Original(copy_coords(s, &o.sources)?),
+                        };
+                        self.object_records.insert(o.id.clone(), k.clone());
+                        self.object_semantic.insert(o.id.clone(), sk.clone());
+                        self.semantic_current.insert((0, sk), Rc::clone(&p));
+                        self.retain(0, k, p);
+                        return Ok(output);
+                    }
+                }
+            }
         }
         let deps = RefCell::new(Dependencies::default());
         let lookup = RawReads { raw, deps: &deps };
@@ -438,12 +610,25 @@ impl OrdinaryProofs {
         semantic_sources(&deps, &output.sources, raw);
         self.object_records
             .insert(output.id.as_str().into(), k.clone());
-        self.save(
+        let proof = self.save(
             0,
             k,
             deps.into_inner(),
             Output::Object(ObjectData::read(&output), writes.group),
         );
+        if fast_sem {
+            let ext = record.extent().unwrap();
+            let names: &[&'static str] = if ext == 15 {
+                &SHAPE_SOURCE_FIELDS
+            } else {
+                &TYPED_SOURCE_FIELDS
+            };
+            if let Some(sk) = SemanticKey::from_source_fields(ext, names, &output.fields) {
+                self.object_semantic
+                    .insert(output.id.as_str().into(), sk.clone());
+                self.semantic_current.insert((0, sk), proof);
+            }
+        }
         Ok(output)
     }
     pub(super) fn shape(
@@ -464,13 +649,33 @@ impl OrdinaryProofs {
             .get(object.id.as_str())
             .expect("ordinary object was audited")
             .clone();
-        let shapes = bj::new_map::<bj::TextValue, Shape>(None);
-        if let Some(p) = self.candidate(1, &k, raw, groups, &shapes) {
+        let sk = s
+            .ordinary_unmetered_fast_qualified()
+            .then(|| self.object_semantic.get(object.id.as_str()).cloned())
+            .flatten();
+        let exact_candidate = self.candidate(1, &k, raw, groups, &EmptyShapes);
+        if let Candidate::Hit(p) = exact_candidate {
             let Output::Shape(groups) = p.output else {
                 unreachable!()
             };
+            if let Some(sk) = sk {
+                self.semantic_current.insert((1, sk), Rc::clone(&p));
+            }
             self.retain(1, k, p);
             return Ok(Shape { groups });
+        }
+        if matches!(exact_candidate, Candidate::Miss) {
+            if let Some(sk_ref) = sk.as_ref() {
+                if let Some(p) = self.semantic_candidate(1, sk_ref, raw, groups, &EmptyShapes) {
+                    let Output::Shape(groups) = p.output else {
+                        unreachable!()
+                    };
+                    self.semantic_current
+                        .insert((1, sk_ref.clone()), Rc::clone(&p));
+                    self.retain(1, k, p);
+                    return Ok(Shape { groups });
+                }
+            }
         }
         let deps = RefCell::new(Dependencies::default());
         let output = audit_shape_record(
@@ -489,7 +694,10 @@ impl OrdinaryProofs {
             budget,
         )?;
         semantic_sources(&deps, &object.sources, raw);
-        self.save(1, k, deps.into_inner(), Output::Shape(output.groups));
+        let proof = self.save(1, k, deps.into_inner(), Output::Shape(output.groups));
+        if let Some(sk) = sk {
+            self.semantic_current.insert((1, sk), proof);
+        }
         Ok(output)
     }
     pub(super) fn witness(
@@ -503,7 +711,7 @@ impl OrdinaryProofs {
         deadline: Option<std::time::Instant>,
     ) -> Result<(), String> {
         let k = key(record.view());
-        if let Some(p) = self.candidate(2, &k, raw, groups, shapes) {
+        if let Candidate::Hit(p) = self.candidate(2, &k, raw, groups, shapes) {
             let Output::Witness(id, slot) = &p.output else {
                 unreachable!()
             };
@@ -700,25 +908,49 @@ impl OrdinaryProofs {
             .get(object.id.as_str())
             .expect("ordinary object was audited")
             .clone();
-        let groups = bj::new_map::<i64, Group>(None);
-        let shapes = bj::new_map::<bj::TextValue, Shape>(None);
-        if let Some(p) = self.candidate(3, &k, raw, &groups, &shapes) {
+        let sk = s
+            .ordinary_unmetered_fast_qualified()
+            .then(|| self.object_semantic.get(object.id.as_str()).cloned())
+            .flatten();
+        let exact_candidate = self.candidate(3, &k, raw, &EmptyGroups, &EmptyShapes);
+        if let Candidate::Hit(p) = exact_candidate {
             let Output::Step(data) = &p.output else {
                 unreachable!()
             };
             let output = (data.coord, data.restore(s, object)?);
+            if let Some(sk) = sk {
+                self.semantic_current.insert((3, sk), Rc::clone(&p));
+            }
             self.retain(3, k, p);
             return Ok(output);
+        }
+        if matches!(exact_candidate, Candidate::Miss) {
+            if let Some(sk_ref) = sk.as_ref() {
+                if let Some(p) = self.semantic_candidate(3, sk_ref, raw, &EmptyGroups, &EmptyShapes)
+                {
+                    let Output::Step(data) = &p.output else {
+                        unreachable!()
+                    };
+                    let output = (data.coord, data.restore(s, object)?);
+                    self.semantic_current
+                        .insert((3, sk_ref.clone()), Rc::clone(&p));
+                    self.retain(3, k, p);
+                    return Ok(output);
+                }
+            }
         }
         let deps = RefCell::new(Dependencies::default());
         let (coord, step) =
             source_pending::step_record(s, object, &RawReads { raw, deps: &deps }, equal)?;
-        self.save(
+        let proof = self.save(
             3,
             k,
             deps.into_inner(),
             Output::Step(StepData::read(coord, &step)),
         );
+        if let Some(sk) = sk {
+            self.semantic_current.insert((3, sk), proof);
+        }
         Ok((coord, step))
     }
     pub(super) fn observation(
@@ -1401,5 +1633,69 @@ mod tests {
         assert!(book.previous.is_empty());
         book.begin(tb02a::PROFILE, "different-rule");
         assert!(book.previous.is_empty());
+        assert!(book.semantic_previous.is_empty());
+    }
+
+    #[test]
+    fn ordinary_proof_semantic_key_reuses_across_published_generation_and_invalidates_on_raw_change(
+    ) {
+        let (mut nodes, root, raw, rule) = fixture();
+        let mut book = OrdinaryProofs::default();
+        let first = run(&mut nodes, &root, &raw, &rule, &mut book).unwrap();
+        assert_eq!(first, oracle(&mut nodes, &root, &raw, &rule).unwrap());
+        book.commit();
+        let exec_after_first = book.stats.executions;
+
+        // 仅递增所有生成对象的 published_generation（跨 cut 真实变化），全部对象根摘要改变，
+        // 但语义字段不变，应通过 semantic_previous 全量复用且与冻结 oracle 逐位一致。
+        let objects_arr = field(&mut nodes, &root, "objects").unwrap();
+        let objects = elements(&mut nodes, &objects_arr).unwrap();
+        assert!(!objects.is_empty());
+        let mut updated = Vec::with_capacity(objects.len());
+        for obj in &objects {
+            let names: &[&str] = if obj.extent() == Some(15) {
+                &super::super::super::object_records::SHAPE_SEALED_FIELDS
+            } else {
+                &super::super::super::object_records::TYPED_SEALED_FIELDS
+            };
+            let next_gen = number(&mut nodes, obj, "published_generation").unwrap() + 1;
+            let written = replace_field(
+                &mut nodes,
+                obj,
+                names,
+                "published_generation",
+                V::Number(sc::NumberToken::parse(&next_gen.to_string()).unwrap()),
+            );
+            assert_ne!(written.digest().unwrap(), obj.digest().unwrap());
+            updated.push(V::Edge(written.digest().unwrap()));
+        }
+        let next_root = replace_field(&mut nodes, &root, STATE, "objects", V::Array(updated));
+        let expected = oracle(&mut nodes, &next_root, &raw, &rule).unwrap();
+        let got = run(&mut nodes, &next_root, &raw, &rule, &mut book).unwrap();
+        assert_eq!(got, expected);
+        assert_eq!(book.stats.executions, exec_after_first);
+        assert!(book.stats.hits > 0);
+        book.commit();
+
+        // 原始依赖变更时，语义缓存必须失效并与冻结 oracle 返回完全一致的首报错误。
+        let mut changed = raw.clone();
+        changed[0]["revision"] = json!(raw[0]["revision"].as_i64().unwrap() + 1);
+        let expected_err = oracle(&mut nodes, &next_root, &changed, &rule).unwrap_err();
+        let inv_before = book.stats.invalidations;
+        let got_err = run(&mut nodes, &next_root, &changed, &rule, &mut book).unwrap_err();
+        assert_eq!(got_err, expected_err);
+        assert!(book.stats.invalidations > inv_before);
+    }
+
+    #[test]
+    fn verified_sorted_field_keys_init_uses_zero_heap_allocations() {
+        let heap = super::super::super::audit_owner::allocation_probe::Window::start();
+        let shape = sc::path::sorted_verified_field_keys(&SHAPE_SOURCE_FIELDS);
+        let typed = sc::path::sorted_verified_field_keys(&TYPED_SOURCE_FIELDS);
+        let observed = heap.finish();
+        assert_eq!(shape.len(), SHAPE_SOURCE_FIELDS.len());
+        assert_eq!(typed.len(), TYPED_SOURCE_FIELDS.len());
+        assert_eq!(observed["allocated_bytes"], 0);
+        assert_eq!(observed["live_before"], observed["live_after"]);
     }
 }

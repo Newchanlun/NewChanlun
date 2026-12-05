@@ -168,6 +168,9 @@ pub(crate) trait CodecRead: NodeSource {
     fn ordinary_unmetered_fast_qualified(&self) -> bool {
         false
     }
+    fn has_verified_history_public_root(&self) -> bool {
+        false
+    }
     #[must_use = "原许可必须由实际载荷持有至析构"]
     fn native_reservation(
         &self,
@@ -502,6 +505,22 @@ pub(crate) trait CodecRead: NodeSource {
     ) -> Result<RefFields<'a>, CodecError> {
         sc::path::lookup_fields_native(self.generic_source(), r, names, true).map(RefFields::Plain)
     }
+    fn lookup_fields_verified_ref<'a>(
+        &mut self,
+        r: sc::RefView<'_>,
+        sorted_keys: &[(&'a str, sc::NodeDigest)],
+    ) -> Result<RefFields<'a>, CodecError> {
+        let names: Vec<&'a str> = sorted_keys.iter().map(|(n, _)| *n).collect();
+        self.lookup_fields_ref(r, &names)
+    }
+    fn lookup_subset_verified_ref<'a>(
+        &mut self,
+        r: sc::RefView<'_>,
+        sorted_keys: &[(&'a str, sc::NodeDigest)],
+    ) -> Result<RefFields<'a>, CodecError> {
+        let names: Vec<&'a str> = sorted_keys.iter().map(|(n, _)| *n).collect();
+        self.lookup_subset_ref(r, &names)
+    }
     fn verify_ref(&mut self, r: sc::RefView<'_>, mode: sc::Mode) -> Result<(), CodecError> {
         sc::verify_refview(self.generic_source(), r, mode)
     }
@@ -816,6 +835,12 @@ impl CodecRead for StoreView<'_, '_> {
             Backend::Audit(s) => s.ordinary_unmetered_fast_qualified(),
         }
     }
+    fn has_verified_history_public_root(&self) -> bool {
+        match &self.backend {
+            Backend::Generic(_) => false,
+            Backend::Audit(s) => s.has_verified_history_public_root(),
+        }
+    }
     fn parse_rendered_plain(
         &self,
         bytes: &[u8],
@@ -933,6 +958,26 @@ impl CodecRead for StoreView<'_, '_> {
         match &mut self.backend {
             Backend::Generic(s) => s.lookup_subset_ref(r, n),
             Backend::Audit(s) => s.lookup_subset_ref(r, n),
+        }
+    }
+    fn lookup_fields_verified_ref<'a>(
+        &mut self,
+        r: sc::RefView<'_>,
+        n: &[(&'a str, sc::NodeDigest)],
+    ) -> Result<RefFields<'a>, CodecError> {
+        match &mut self.backend {
+            Backend::Generic(s) => s.lookup_fields_verified_ref(r, n),
+            Backend::Audit(s) => s.lookup_fields_verified_ref(r, n),
+        }
+    }
+    fn lookup_subset_verified_ref<'a>(
+        &mut self,
+        r: sc::RefView<'_>,
+        n: &[(&'a str, sc::NodeDigest)],
+    ) -> Result<RefFields<'a>, CodecError> {
+        match &mut self.backend {
+            Backend::Generic(s) => s.lookup_subset_verified_ref(r, n),
+            Backend::Audit(s) => s.lookup_subset_verified_ref(r, n),
         }
     }
     fn render_ref(&mut self, r: sc::RefView<'_>, o: &mut dyn Write) -> Result<(), CodecError> {

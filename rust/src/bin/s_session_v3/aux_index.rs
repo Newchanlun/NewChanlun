@@ -2534,12 +2534,19 @@ pub(super) fn load(
             "window_mid",
             "window_end",
         ];
+        static WITNESS_GEN_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 9]> =
+            std::sync::OnceLock::new();
+        static REL_GEN_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 3]> =
+            std::sync::OnceLock::new();
+        static OBS_GEN_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 6]> =
+            std::sync::OnceLock::new();
         for (id, object_id, slot, merged_index, generated, wire, first) in raw_w {
             exact(&generated, 9)?;
             if let Some(fields) = fast_aux
                 .then(|| {
-                    s.lookup_fields_ref(generated.view(), &WITNESS_GEN_FIELDS)
-                        .ok()
+                    let sorted = WITNESS_GEN_SORTED
+                        .get_or_init(|| sc::path::sorted_verified_field_keys(&WITNESS_GEN_FIELDS));
+                    s.lookup_fields_verified_ref(generated.view(), sorted).ok()
                 })
                 .flatten()
             {
@@ -2620,7 +2627,9 @@ pub(super) fn load(
         }
         for (id, subject, relation_type, object, generated, first) in raw_r {
             let r = if fast_aux {
-                let fields = s.lookup_fields_ref(generated.view(), &REL_GEN_FIELDS);
+                let sorted = REL_GEN_SORTED
+                    .get_or_init(|| sc::path::sorted_verified_field_keys(&REL_GEN_FIELDS));
+                let fields = s.lookup_fields_verified_ref(generated.view(), sorted);
                 let fast_match = if let Ok(fields) = fields {
                     let s_ok = fields.get("subject").is_some_and(|v| {
                         v.kind() == Kind::String
@@ -2693,7 +2702,11 @@ pub(super) fn load(
         for (id, kind, window_start, batch, generated, wire, first) in raw_o {
             exact(&generated, 6)?;
             if let Some(fields) = fast_aux
-                .then(|| s.lookup_fields_ref(generated.view(), &OBS_GEN_FIELDS).ok())
+                .then(|| {
+                    let sorted = OBS_GEN_SORTED
+                        .get_or_init(|| sc::path::sorted_verified_field_keys(&OBS_GEN_FIELDS));
+                    s.lookup_fields_verified_ref(generated.view(), sorted).ok()
+                })
                 .flatten()
             {
                 let kind_ok = match fields.get("kind") {

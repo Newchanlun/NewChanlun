@@ -422,28 +422,34 @@ pub fn seq_root(leaves: &[NodeDigest]) -> NodeDigest {
     if leaves.is_empty() {
         return frame(tag::SEQ_EMPTY, &[]);
     }
-    let mut stack: Vec<(u64, NodeDigest)> = Vec::new();
+    if leaves.len() == 1 {
+        return frame(tag::SEQ_LEAF, &leaves[0]);
+    }
+    let mut stack = [(0u64, [0u8; 32]); 65];
+    let mut len = 0usize;
     for leaf in leaves {
-        stack.push((1, frame(tag::SEQ_LEAF, leaf)));
-        while stack.len() >= 2 {
-            let (n1, d1) = stack[stack.len() - 1];
-            let (n2, d2) = stack[stack.len() - 2];
+        stack[len] = (1, frame(tag::SEQ_LEAF, leaf));
+        len += 1;
+        while len >= 2 {
+            let (n1, d1) = stack[len - 1];
+            let (n2, d2) = stack[len - 2];
             if n1 != n2 {
                 break;
             }
-            stack.truncate(stack.len() - 2);
+            len -= 2;
             let n = n1 + n2;
             let mut body = [0u8; 72];
             body[..8].copy_from_slice(&frame_len(n));
             body[8..40].copy_from_slice(&d2);
             body[40..72].copy_from_slice(&d1);
-            stack.push((n, frame(tag::SEQ_BRANCH, &body)));
+            stack[len] = (n, frame(tag::SEQ_BRANCH, &body));
+            len += 1;
         }
     }
     // 栈内计数自底向上严格递减的 2 的幂；自顶向下折叠即规范 M 的右倾分解。
-    let mut it = stack.into_iter().rev();
-    let (mut count, mut digest) = it.next().expect("leaves 非空");
-    for (left_count, left) in it {
+    let (mut count, mut digest) = stack[len - 1];
+    for idx in (0..len - 1).rev() {
+        let (left_count, left) = stack[idx];
         let total = left_count + count;
         let mut body = [0u8; 72];
         body[..8].copy_from_slice(&frame_len(total));
@@ -459,6 +465,10 @@ pub fn seq_root(leaves: &[NodeDigest]) -> NodeDigest {
 pub fn bytes_root(bytes: &[u8]) -> NodeDigest {
     if bytes.is_empty() {
         return frame(tag::SEQ_EMPTY, &[]);
+    }
+    if bytes.len() <= CHUNK_BYTES {
+        let leaf = frame(tag::BYTES_CHUNK, bytes);
+        return frame(tag::SEQ_LEAF, &leaf);
     }
     let leaves: Vec<NodeDigest> = bytes
         .chunks(CHUNK_BYTES)

@@ -226,6 +226,15 @@ impl<'names> SourceFields<'names> {
     ) -> Result<Self, String> {
         s.lookup_subset_ref(r, names).map(Self).map_err(err)
     }
+    fn read_subset_verified(
+        s: &mut (impl CodecStore + ?Sized),
+        r: sc::RefView<'_>,
+        sorted_keys: &[(&'names str, sc::NodeDigest)],
+    ) -> Result<Self, String> {
+        s.lookup_subset_verified_ref(r, sorted_keys)
+            .map(Self)
+            .map_err(err)
+    }
     #[cfg_attr(
         not(all(test, feature = "s_incremental")),
         allow(
@@ -565,6 +574,15 @@ impl SourceFieldStore for ArrayAuditSource<'_, '_, '_, '_> {
     }
 }
 impl CodecRead for ArrayAuditSource<'_, '_, '_, '_> {
+    fn ordinary_unmetered_fast_qualified(&self) -> bool {
+        self.full_arrays
+            && self.deadline.is_none()
+            && self.fields.is_none()
+            && self.source.ordinary_unmetered_fast_qualified()
+    }
+    fn has_verified_history_public_root(&self) -> bool {
+        self.source.has_verified_history_public_root()
+    }
     fn native_measure(&self) -> Option<super::audit_budget::NativeMeasure<'_>> {
         self.source.native_measure()
     }
@@ -612,6 +630,19 @@ impl CodecRead for ArrayAuditSource<'_, '_, '_, '_> {
         } else {
             sc::path::lookup_fields_native(self, r, n, false)
                 .map(super::audit_store::RefFields::Plain)
+        }
+    }
+    fn lookup_subset_verified_ref<'a>(
+        &mut self,
+        r: sc::RefView<'_>,
+        n: &[(&'a str, sc::NodeDigest)],
+    ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
+        if self.ordinary_unmetered_fast_qualified() {
+            sc::path::lookup_fields_verified_sorted_native(self, r, n, true)
+                .map(super::audit_store::RefFields::Plain)
+        } else {
+            let names: Vec<&'a str> = n.iter().map(|(k, _)| *k).collect();
+            self.lookup_subset_ref(r, &names)
         }
     }
     fn lookup_subset_ref<'a>(
