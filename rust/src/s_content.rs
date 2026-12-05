@@ -42,7 +42,7 @@ pub mod closure_delta;
 pub mod json_writer;
 mod ref_owner;
 pub use capture_allocation::work::{CodecFields, CodecVec};
-use capture_allocation::work::{WorkBudget, WorkMap, WorkSet, WorkVec};
+use capture_allocation::work::{WorkBudget, WorkBuildHasher, WorkMap, WorkSet, WorkVec};
 use closed::CodecContext;
 #[doc(hidden)]
 pub use closed::{ClosedAccess, ClosedCapturedOwner, ClosedReadObserver};
@@ -2052,16 +2052,16 @@ impl LeafIter {
 struct AuditMemo {
     budget: Option<WorkBudget>,
     /// 已核过的 (摘要, 上下文)。
-    seen: WorkSet<(NodeDigest, Flavor)>,
-    /// 已入待核集合的 (摘要, 上下文) —— 重复子树不重复入队。
+    seen: WorkSet<(NodeDigest, Flavor), WorkBuildHasher>,
+    /// 已入待核集合的 (摘要, 上下文) —— 重复子树不重复入队（核验前路径，保持标准 RandomState）。
     pushed: WorkSet<(NodeDigest, Flavor)>,
     todo: WorkVec<(NodeDigest, Flavor)>,
     /// 实际读到的不同摘要（唯一节点计数）。
-    read_digests: WorkSet<NodeDigest>,
-    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg>,
-    elem_memo: WorkMap<(NodeDigest, Flavor), u64>,
-    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg>,
-    key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering>,
+    read_digests: WorkSet<NodeDigest, WorkBuildHasher>,
+    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg, WorkBuildHasher>,
+    elem_memo: WorkMap<(NodeDigest, Flavor), u64, WorkBuildHasher>,
+    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg, WorkBuildHasher>,
+    key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering, WorkBuildHasher>,
     native_seen_permit: Option<capture_allocation::scratch::NativeReservation>,
 }
 
@@ -5350,16 +5350,16 @@ struct Verifier<'a, 'capture> {
     mode: Mode,
     work: Option<WorkBudget>,
     /// 已核过的 (摘要, 上下文)。
-    seen: WorkSet<(NodeDigest, Flavor)>,
-    /// 已入待核集合的 (摘要, 上下文) —— 重复子树不重复入队。
+    seen: WorkSet<(NodeDigest, Flavor), WorkBuildHasher>,
+    /// 已入待核集合的 (摘要, 上下文) —— 重复子树不重复入队（核验前路径，保持标准 RandomState）。
     pushed: WorkSet<(NodeDigest, Flavor)>,
     todo: WorkVec<(NodeDigest, Flavor)>,
     /// 实际读到的不同摘要（唯一节点计数）。
-    read_digests: WorkSet<NodeDigest>,
-    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg>,
-    elem_memo: WorkMap<(NodeDigest, Flavor), u64>,
-    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg>,
-    key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering>,
+    read_digests: WorkSet<NodeDigest, WorkBuildHasher>,
+    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg, WorkBuildHasher>,
+    elem_memo: WorkMap<(NodeDigest, Flavor), u64, WorkBuildHasher>,
+    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg, WorkBuildHasher>,
+    key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering, WorkBuildHasher>,
     native_seen_permit: Option<capture_allocation::scratch::NativeReservation>,
 }
 
@@ -5466,18 +5466,21 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     /// 字节序列 B 的折叠摘要。按 (摘要, UTF-8 进态, 数字进态) 记忆化：
     /// 规范 M 形状（含 k 规则）与哈希逐节点核，共享子树只走一次。
     fn byte_agg(&mut self, root: &NodeDigest) -> Result<ByteAgg, CodecError> {
-        #[cfg(feature = "s_incremental")]
-        if let Some(agg) = self
-            .owner_codec
-            .and_then(|p| p.bytes.get(&(*root, Utf8State::Empty, NumState::Start)))
-        {
-            return Ok(*agg);
-        }
-        if let Some(agg) = self
-            .bytes_memo
-            .get(&(*root, Utf8State::Empty, NumState::Start))
-        {
-            return Ok(*agg);
+        // 仅无工作预算路径跳过临时栈分配；OwnedBudget/Scratch 仍按原序计费与失败。
+        if self.work.is_none() {
+            #[cfg(feature = "s_incremental")]
+            if let Some(agg) = self
+                .owner_codec
+                .and_then(|p| p.bytes.get(&(*root, Utf8State::Empty, NumState::Start)))
+            {
+                return Ok(*agg);
+            }
+            if let Some(agg) = self
+                .bytes_memo
+                .get(&(*root, Utf8State::Empty, NumState::Start))
+            {
+                return Ok(*agg);
+            }
         }
         enum Step {
             Enter {
@@ -5658,12 +5661,14 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
 
     /// 数组元素序列：逻辑叶数折叠；叶必须是值节点，值根按 (摘要, 上下文) 入待核集合。
     fn elem_count(&mut self, root: &NodeDigest, flavor: Flavor) -> Result<u64, CodecError> {
-        #[cfg(feature = "s_incremental")]
-        if let Some(count) = self.owner_codec.and_then(|p| p.elems.get(&(*root, flavor))) {
-            return Ok(*count);
-        }
-        if let Some(count) = self.elem_memo.get(&(*root, flavor)) {
-            return Ok(*count);
+        if self.work.is_none() {
+            #[cfg(feature = "s_incremental")]
+            if let Some(count) = self.owner_codec.and_then(|p| p.elems.get(&(*root, flavor))) {
+                return Ok(*count);
+            }
+            if let Some(count) = self.elem_memo.get(&(*root, flavor)) {
+                return Ok(*count);
+            }
         }
         enum Step {
             Enter(NodeDigest),
@@ -5774,15 +5779,17 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     /// 对象字段序列：折叠 (计数, 首键, 末键)，组合处判「严格升序 + 唯一」；
     /// 键节点逐摘要核验一次，字段值按 (摘要, 上下文) 入待核集合。
     fn field_agg(&mut self, root: &NodeDigest, flavor: Flavor) -> Result<FieldAgg, CodecError> {
-        #[cfg(feature = "s_incremental")]
-        if let Some(agg) = self
-            .owner_codec
-            .and_then(|p| p.fields.get(&(*root, flavor)))
-        {
-            return Ok(*agg);
-        }
-        if let Some(agg) = self.field_memo.get(&(*root, flavor)) {
-            return Ok(*agg);
+        if self.work.is_none() {
+            #[cfg(feature = "s_incremental")]
+            if let Some(agg) = self
+                .owner_codec
+                .and_then(|p| p.fields.get(&(*root, flavor)))
+            {
+                return Ok(*agg);
+            }
+            if let Some(agg) = self.field_memo.get(&(*root, flavor)) {
+                return Ok(*agg);
+            }
         }
         enum Step {
             Enter(NodeDigest),

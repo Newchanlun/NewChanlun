@@ -1,10 +1,10 @@
 //! #1394 非 default 实验业务 JSON。节点、边、键、字符串、解析/编码栈与输出共用实际 Layout 账本。
 //! arena 内只存偏移；move 不退账，clone 复制全部 arena 且旧新并存。无 std Value 深复制兜底。
-use super::work::WorkBuildHasher;
 use super::work::{CodecVec, LedgerAllocator};
 use super::OwnedBudget;
 use crate::s_content::CodecError;
 use serde_json::{Number, Value};
+use std::collections::hash_map::RandomState;
 use std::io::Write;
 
 #[cfg(feature = "s_allocation_json_testonly")]
@@ -50,7 +50,7 @@ struct Edge {
     value: usize,
     next: Option<usize>,
 }
-type ArrayIndex = hashbrown::HashMap<(usize, usize), usize, WorkBuildHasher, LedgerAllocator>;
+type ArrayIndex = hashbrown::HashMap<(usize, usize), usize, RandomState, LedgerAllocator>;
 pub struct OwnedJson {
     nodes: CodecVec<Node>,
     edges: CodecVec<Edge>,
@@ -74,7 +74,7 @@ impl OwnedJson {
             text: CodecVec::new(Some(budget)),
             root: 0,
             array_index: ArrayIndex::with_hasher_in(
-                WorkBuildHasher::new(),
+                RandomState::new(),
                 LedgerAllocator::new_tag(budget, "JSON array indexed edges"),
             ),
             budget: budget.clone(),
@@ -142,7 +142,7 @@ impl OwnedJson {
     pub fn try_clone(&self) -> Result<Self, CodecError> {
         // Node::Number is serde_json's finite inline number under the locked std-only feature set.
         let mut array_index = ArrayIndex::with_hasher_in(
-            WorkBuildHasher::new(),
+            RandomState::new(),
             LedgerAllocator::new_tag(&self.budget, "JSON array indexed edges"),
         );
         array_index
@@ -2168,7 +2168,7 @@ impl<K: Eq + std::hash::Hash, V> BusinessMap<K, V> {
             })
             .ok_or_else(|| work.reject(ScratchFailure::Budget))?;
         let permit = work.reserve_native(bytes)?;
-        let mut replacement = hashbrown::HashMap::with_hasher(WorkBuildHasher::new());
+        let mut replacement = hashbrown::HashMap::with_hasher(RandomState::new());
         replacement
             .try_reserve(needed)
             .map_err(|_| work.reject(ScratchFailure::Allocation))?;

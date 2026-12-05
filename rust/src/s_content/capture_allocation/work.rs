@@ -16,34 +16,24 @@ fn fold_mul(a: u64, b: u64) -> u64 {
     (prod as u64) ^ ((prod >> 64) as u64)
 }
 
-std::thread_local! {
-    static WORK_HASH_SEED: std::cell::Cell<(u64, u64)> = {
-        let state = RandomState::new();
-        std::cell::Cell::new((
-            state.hash_one(0x243f_6a88_85a3_08d3_u64) | 1,
-            state.hash_one(0x1319_8a2e_0370_7344_u64) | 1,
-        ))
-    };
-}
-
-/// 每表独立随机种子（由 `RandomState` 熵派生）的 128 位折叠乘散列，替代内部工作表热路径的 SipHash。
+/// 每表独立随机种子（由 `RandomState::new()` 独立派生三把奇数密钥）的 128 位折叠乘散列，
+/// 仅用于内部受控摘要表；未核输入与业务键仍默认使用标准 `RandomState`。
 #[derive(Clone, Copy)]
 pub(crate) struct WorkBuildHasher {
     k0: u64,
     k1: u64,
+    k2: u64,
 }
 
 impl WorkBuildHasher {
     #[inline]
     pub(crate) fn new() -> Self {
-        let (k0, k1) = WORK_HASH_SEED.with(|cell| {
-            let (a, b) = cell.get();
-            let na = a.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let nb = b.wrapping_add(0xbf58_476d_1ce4_e5b9);
-            cell.set((na, nb));
-            (fold_mul(a, b) | 1, fold_mul(na, nb) | 1)
-        });
-        Self { k0, k1 }
+        let state = RandomState::new();
+        Self {
+            k0: state.hash_one(0x243f_6a88_85a3_08d3_u64) | 1,
+            k1: state.hash_one(0x1319_8a2e_0370_7344_u64) | 1,
+            k2: state.hash_one(0xa409_3822_299f_31d0_u64) | 1,
+        }
     }
 }
 
@@ -57,6 +47,7 @@ impl Default for WorkBuildHasher {
 pub(crate) struct WorkHasher {
     acc: u64,
     k1: u64,
+    k2: u64,
 }
 
 impl BuildHasher for WorkBuildHasher {
@@ -66,6 +57,7 @@ impl BuildHasher for WorkBuildHasher {
         WorkHasher {
             acc: self.k0,
             k1: self.k1,
+            k2: self.k2,
         }
     }
 }
@@ -77,7 +69,8 @@ impl Hasher for WorkHasher {
     }
     #[inline(always)]
     fn write(&mut self, mut bytes: &[u8]) {
-        let mut acc = self.acc;
+        // 先以独立密钥 k2 混入长度，再用 k1 处理 8 字节整块、k2 处理尾块，避免跨长度结构性碰撞。
+        let mut acc = fold_mul(self.acc ^ (bytes.len() as u64), self.k2);
         let k1 = self.k1;
         while bytes.len() >= 8 {
             let chunk = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
@@ -89,13 +82,13 @@ impl Hasher for WorkHasher {
             for &b in bytes {
                 tail = (tail << 8) | u64::from(b);
             }
-            acc = fold_mul(acc ^ (tail | ((bytes.len() as u64) << 56)), k1);
+            acc = fold_mul(acc ^ tail, self.k2);
         }
         self.acc = acc;
     }
     #[inline(always)]
     fn write_u8(&mut self, i: u8) {
-        self.acc = fold_mul(self.acc ^ u64::from(i), self.k1);
+        self.acc = fold_mul(self.acc ^ u64::from(i), self.k2);
     }
     #[inline(always)]
     fn write_u64(&mut self, i: u64) {
@@ -954,16 +947,16 @@ pub(crate) mod hashbrown_layout {
     }
 }
 
-pub(crate) enum WorkMap<K, V> {
-    Plain(hashbrown::HashMap<K, V, WorkBuildHasher, allocator_api2::alloc::Global>),
-    Owned(hashbrown::HashMap<K, V, WorkBuildHasher, LedgerAllocator>),
+pub(crate) enum WorkMap<K, V, S = RandomState> {
+    Plain(hashbrown::HashMap<K, V, S, allocator_api2::alloc::Global>),
+    Owned(hashbrown::HashMap<K, V, S, LedgerAllocator>),
 }
-impl<K, V> Default for WorkMap<K, V> {
+impl<K, V, S: BuildHasher + Default> Default for WorkMap<K, V, S> {
     fn default() -> Self {
-        Self::Plain(hashbrown::HashMap::with_hasher(WorkBuildHasher::new()))
+        Self::Plain(hashbrown::HashMap::with_hasher(S::default()))
     }
 }
-impl<K: Eq + Hash, V> WorkMap<K, V> {
+impl<K: Eq + Hash, V, S: BuildHasher + Default> WorkMap<K, V, S> {
     #[cfg(feature = "s_incremental")]
     pub(crate) fn try_reserve(&mut self, additional: usize) -> Result<(), CodecError> {
         match self {
@@ -992,7 +985,7 @@ impl<K: Eq + Hash, V> WorkMap<K, V> {
         match b {
             None => Self::default(),
             Some(b) => Self::Owned(hashbrown::HashMap::with_hasher_in(
-                WorkBuildHasher::new(),
+                S::default(),
                 LedgerAllocator::work(b, std::any::type_name::<(K, V)>()),
             )),
         }
@@ -1086,16 +1079,16 @@ impl<K: Eq + Hash, V> WorkMap<K, V> {
         }
     }
 }
-pub(crate) enum WorkSet<T> {
-    Plain(hashbrown::HashSet<T, WorkBuildHasher, allocator_api2::alloc::Global>),
-    Owned(hashbrown::HashSet<T, WorkBuildHasher, LedgerAllocator>),
+pub(crate) enum WorkSet<T, S = RandomState> {
+    Plain(hashbrown::HashSet<T, S, allocator_api2::alloc::Global>),
+    Owned(hashbrown::HashSet<T, S, LedgerAllocator>),
 }
-impl<T> Default for WorkSet<T> {
+impl<T, S: BuildHasher + Default> Default for WorkSet<T, S> {
     fn default() -> Self {
-        Self::Plain(hashbrown::HashSet::with_hasher(WorkBuildHasher::new()))
+        Self::Plain(hashbrown::HashSet::with_hasher(S::default()))
     }
 }
-impl<T: Eq + Hash> WorkSet<T> {
+impl<T: Eq + Hash, S: BuildHasher + Default> WorkSet<T, S> {
     #[allow(
         dead_code,
         reason = "#1608：与 WorkMap::new/CodecVec::new 对称的 OwnedBudget 入口，现调用方都走 new_work；保留待接线"
@@ -1107,7 +1100,7 @@ impl<T: Eq + Hash> WorkSet<T> {
         match b {
             None => Self::default(),
             Some(b) => Self::Owned(hashbrown::HashSet::with_hasher_in(
-                WorkBuildHasher::new(),
+                S::default(),
                 LedgerAllocator::work(b, std::any::type_name::<T>()),
             )),
         }
@@ -1686,5 +1679,41 @@ mod native_vec_scope_tests {
         assert_eq!(&*owned, &[0, 1, 99, 2, 3]);
         drop(owned);
         assert_eq!(b.snapshot().live_requested_layout_bytes, 0);
+    }
+    #[test]
+    fn work_build_hasher_separates_lengths_and_seeds_independently() {
+        let a = WorkBuildHasher::new();
+        let b = WorkBuildHasher::new();
+        assert_ne!(a.k1, b.k0);
+        // 复现整块与尾块编码域隔离：任意 1..=7 字节切片与按旧尾编码拼出的 8 字节块不得跨种子碰撞。
+        let short = b"abc";
+        let mut tail = 0u64;
+        for &byte in short {
+            tail = (tail << 8) | u64::from(byte);
+        }
+        let encoded_as_block = (tail | ((short.len() as u64) << 56)).to_ne_bytes();
+        let encoded_raw_tail = tail.to_ne_bytes();
+        let mut diff_block = false;
+        let mut diff_raw = false;
+        for _ in 0..8 {
+            let h = WorkBuildHasher::new();
+            let hs = h.hash_one(short.as_slice());
+            if hs != h.hash_one(encoded_as_block.as_slice()) {
+                diff_block = true;
+            }
+            if hs != h.hash_one(encoded_raw_tail.as_slice()) {
+                diff_raw = true;
+            }
+        }
+        assert!(diff_block && diff_raw);
+        let budget = OwnedBudget::new(4096);
+        let mut m = WorkMap::<NodeDigest, u64, WorkBuildHasher>::new(Some(&budget));
+        m.insert([7u8; 32], 1).unwrap();
+        let (actual, expected) = m.layout_vs_formula().unwrap();
+        assert_eq!(actual, expected);
+        let mut s = WorkSet::<NodeDigest, WorkBuildHasher>::new(Some(&budget));
+        s.insert([7u8; 32]).unwrap();
+        let (actual, expected) = s.layout_vs_formula().unwrap();
+        assert_eq!(actual, expected);
     }
 }
