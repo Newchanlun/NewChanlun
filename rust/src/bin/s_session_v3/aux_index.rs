@@ -721,7 +721,8 @@ impl Runtime {
         Ok(built_ref(s, &b)?)
     }
     fn can_fast_verify_witness(s: &(impl CodecStore + ?Sized)) -> bool {
-        s.audit_full_array_scan()
+        s.ordinary_unmetered_fast_qualified()
+            && s.audit_full_array_scan()
             && s.native_measure().is_none()
             && s.max_render_bytes().is_none()
             && s.allocation_budget().is_none()
@@ -2067,9 +2068,10 @@ fn verify_generated_members_in_view(
 
     let use_verified_fast =
         verified_ordinary && native.is_none() && owned_budget.is_none() && s.codec_work().is_none();
+    let use_witness_digest_fast = use_verified_fast && s.ordinary_unmetered_fast_qualified();
     let mut witness_by_id = work_map::<&str, &Witness>(owned_budget.as_ref());
     let mut witness_by_digest =
-        use_verified_fast.then(|| std::collections::HashMap::<NodeDigest, &Witness>::new());
+        use_witness_digest_fast.then(|| std::collections::HashMap::<NodeDigest, &Witness>::new());
     if let Some(owner) = native.as_ref() {
         if owner.duplicate(0, g) {
             return Err(err("见证独立索引重复身份"));
@@ -2535,22 +2537,31 @@ pub(super) fn load(
         ];
         for (id, object_id, slot, merged_index, generated, wire, first) in raw_w {
             exact(&generated, 9)?;
-            if fast_aux {
-                let fields = s
-                    .lookup_fields_ref(generated.view(), &WITNESS_GEN_FIELDS)
-                    .map_err(err)?;
+            if let Some(fields) = fast_aux
+                .then(|| {
+                    s.lookup_fields_ref(generated.view(), &WITNESS_GEN_FIELDS)
+                        .ok()
+                })
+                .flatten()
+            {
                 let wit_id_ok = match fields.get("witness_id") {
                     Some(v) if v.kind() == Kind::String => {
                         v.digest().map_err(err)? == aux_str_digest(&id)
                     }
                     _ => text(s, &generated, "witness_id")? == id,
                 };
+                if !wit_id_ok {
+                    return Err(err("见证索引与原件不符"));
+                }
                 let obj_id_ok = match fields.get("object_id") {
                     Some(v) if v.kind() == Kind::String => {
                         v.digest().map_err(err)? == aux_str_digest(&object_id)
                     }
                     _ => text(s, &generated, "object_id")? == object_id,
                 };
+                if !obj_id_ok {
+                    return Err(err("见证索引与原件不符"));
+                }
                 let slot_ok = match fields.get("slot") {
                     Some(v)
                         if v.kind() == Kind::Number
@@ -2563,7 +2574,7 @@ pub(super) fn load(
                         actual_slot == slot && (0..3).contains(&slot)
                     }
                 };
-                if !wit_id_ok || !obj_id_ok || !slot_ok {
+                if !slot_ok {
                     return Err(err("见证索引与原件不符"));
                 }
                 let raw_bars = fields
@@ -2679,10 +2690,10 @@ pub(super) fn load(
         }
         for (id, kind, window_start, batch, generated, wire, first) in raw_o {
             exact(&generated, 6)?;
-            if fast_aux {
-                let fields = s
-                    .lookup_fields_ref(generated.view(), &OBS_GEN_FIELDS)
-                    .map_err(err)?;
+            if let Some(fields) = fast_aux
+                .then(|| s.lookup_fields_ref(generated.view(), &OBS_GEN_FIELDS).ok())
+                .flatten()
+            {
                 let kind_ok = match fields.get("kind") {
                     Some(v) if v.kind() == Kind::String => {
                         v.digest().map_err(err)? == aux_str_digest(&kind)
@@ -2696,7 +2707,11 @@ pub(super) fn load(
                     if let Some(v) = fields.get(name) {
                         match v.kind() {
                             Kind::Null => return Ok(None),
-                            Kind::Number => return bj::read_i64(s, v, name).map(Some).map_err(err),
+                            Kind::Number => {
+                                if let Ok(n) = bj::read_i64(s, v, name) {
+                                    return Ok(Some(n));
+                                }
+                            }
                             _ => {}
                         }
                     }

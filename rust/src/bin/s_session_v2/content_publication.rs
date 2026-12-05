@@ -1449,7 +1449,8 @@ fn resolve_objects(
     } else {
         None
     };
-    let batch_replace_mode = projection.is_some() && memo.is_none();
+    let batch_replace_mode =
+        projection.is_some() && memo.is_none() && store.ordinary_unmetered_fast_qualified();
     let batch_step = batch_replace_mode.then(|| [PathStep::Field("batch_id".into())]);
     let mut updated_elems = if batch_replace_mode {
         Vec::<VV<'_>>::with_capacity(n as usize)
@@ -1599,7 +1600,7 @@ fn resolve_objects(
             .write_template_view(VV::Array(&updated_elems))
             .map_err(err)?;
         *root = store
-            .replace_field_edge_ref(root.view(), name, built.digest)
+            .replace_field_edge_ref(root.view(), name, &built)
             .map_err(err)?;
     }
     Ok(())
@@ -1641,7 +1642,7 @@ fn resolve_observations(
     } else {
         None
     };
-    let batch_replace_mode = projection.is_some();
+    let batch_replace_mode = projection.is_some() && store.ordinary_unmetered_fast_qualified();
     let batch_step = batch_replace_mode.then(|| [PathStep::Field("batch_id".into())]);
     let mut updated_elems = if batch_replace_mode {
         Vec::<VV<'_>>::with_capacity(n as usize)
@@ -1660,8 +1661,8 @@ fn resolve_observations(
                     .lookup_ref(array.view(), &[PathStep::Index(i)])
                     .map_err(err)?
             };
-            let fields = p.read_obs_fields(store, record.view())?;
-            let id = match fields.get("observation_id") {
+            let obs_fields = p.try_read_obs_fields(store, record.view());
+            let id = match obs_fields.as_ref().and_then(|f| f.get("observation_id")) {
                 Some(v) => v.digest().map_err(err)?,
                 None => store
                     .lookup_field_ref(record.view(), "observation_id")
@@ -1673,7 +1674,7 @@ fn resolve_observations(
                 return Err(err("观察有越界/重复身份"));
             }
             let b = &births[&id];
-            let actual_kind = match fields.get("kind") {
+            let actual_kind = match obs_fields.as_ref().and_then(|f| f.get("kind")) {
                 Some(v) => v.digest().map_err(err)?,
                 None => store
                     .lookup_field_ref(record.view(), "kind")
@@ -1684,7 +1685,12 @@ fn resolve_observations(
             if actual_kind != p.string_digest(store, &b.kind)? {
                 return Err(err("kind 与独立记录不同"));
             }
-            let batch_val = match fields.get_admitted(store, "batch_id")? {
+            let batch_val = match obs_fields
+                .as_ref()
+                .map(|f| f.get_admitted(store, "batch_id"))
+                .transpose()?
+                .flatten()
+            {
                 Some(v) => v,
                 None => store
                     .lookup_field_ref(record.view(), "batch_id")
@@ -1759,7 +1765,7 @@ fn resolve_observations(
             .write_template_view(VV::Array(&updated_elems))
             .map_err(err)?;
         *root = store
-            .replace_field_edge_ref(root.view(), "observations", built.digest)
+            .replace_field_edge_ref(root.view(), "observations", &built)
             .map_err(err)?;
     }
     Ok(())
@@ -3406,37 +3412,37 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         let fields = match self.previous.get(&k) {
             Some(fields) => std::rc::Rc::clone(fields),
             None => {
-                #[cfg(test)]
-                NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.set(v.get() + 1));
-                std::rc::Rc::new(
-                    store
-                        .lookup_subset_ref(r, ORDINARY_OBJECT_FIELD_NAMES)
-                        .map_err(err)?,
-                )
+                if store.ordinary_unmetered_fast_qualified() {
+                    if let Ok(found) = store.lookup_subset_ref(r, ORDINARY_OBJECT_FIELD_NAMES) {
+                        #[cfg(test)]
+                        NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.set(v.get() + 1));
+                        std::rc::Rc::new(found)
+                    } else {
+                        std::rc::Rc::new(read_publication_fields(store, r)?)
+                    }
+                } else {
+                    std::rc::Rc::new(read_publication_fields(store, r)?)
+                }
             }
         };
         self.current.insert(k, std::rc::Rc::clone(&fields));
         Ok(PublicationFields::Ordinary(fields))
     }
-    fn read_obs_fields(
+    fn try_read_obs_fields(
         &mut self,
         store: &mut (impl CodecStore + ?Sized),
         r: sc::RefView<'_>,
-    ) -> Result<PublicationFields, String> {
+    ) -> Option<PublicationFields> {
         let k = publication_key(r);
         if let Some(fields) = self.obs_current.get(&k) {
-            return Ok(PublicationFields::Ordinary(std::rc::Rc::clone(fields)));
+            return Some(PublicationFields::Ordinary(std::rc::Rc::clone(fields)));
         }
         let fields = match self.obs_previous.get(&k) {
             Some(fields) => std::rc::Rc::clone(fields),
-            None => std::rc::Rc::new(
-                store
-                    .lookup_subset_ref(r, ORDINARY_OBS_FIELD_NAMES)
-                    .map_err(err)?,
-            ),
+            None => std::rc::Rc::new(store.lookup_subset_ref(r, ORDINARY_OBS_FIELD_NAMES).ok()?),
         };
         self.obs_current.insert(k, std::rc::Rc::clone(&fields));
-        Ok(PublicationFields::Ordinary(fields))
+        Some(PublicationFields::Ordinary(fields))
     }
     fn string_digest(
         &mut self,

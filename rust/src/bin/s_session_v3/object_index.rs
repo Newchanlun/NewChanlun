@@ -1697,7 +1697,7 @@ fn bind_originals(
     leaf_bindings: &mut Option<ShapeLeafBindings<'_>>,
     ordinary_leaves: Option<&mut std::collections::HashSet<[NodeDigest; 2]>>,
 ) -> Result<(), String> {
-    let ordinary_fast = ordinary_leaves.is_some();
+    let ordinary_fast = ordinary_leaves.is_some() && s.ordinary_unmetered_fast_qualified();
     let shape = e.slot.is_shape();
     let generated_ref = built_ref(s, &e.generated)?;
     let internal_ref = built_ref(s, &e.internal)?;
@@ -2299,7 +2299,10 @@ fn load_in_store(
         bind_originals(s, e, &mut leaf_bindings, ordinary_leaves.as_mut())?;
         #[cfg(test)]
         super::state::trace_event("object_index_wire_at", Some(e.life.first_known_generation));
-        if ordinary_leaves.is_some() && e.life.withdrawn_generation.is_none() {
+        if ordinary_leaves.is_some()
+            && s.ordinary_unmetered_fast_qualified()
+            && e.life.withdrawn_generation.is_none()
+        {
             let life = effective_life(e, latest)?;
             object_records::validate_life_view(life, latest, e.id.as_str()).map_err(err)?;
             if let Some(cache) = preloaded_withdrawn.as_deref_mut() {
@@ -3315,7 +3318,7 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
     } else {
         None
     };
-    let fast_member_scan = sweep.is_none() && allocation.is_none() && s.codec_work().is_none();
+    let fast_member_scan = sweep.is_none() && s.ordinary_unmetered_fast_qualified();
     let expected_gen_num = num_node_digest(g);
     let expected_cut_str = str_node_digest(&format!("cut-{}", cut_number.text()));
     for n in 0..objects.extent().ok_or_else(|| err("生成集缺长度"))? {
@@ -3375,48 +3378,48 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
             Some((is_shape, f)) if is_shape == e.slot.is_shape() => f,
             _ => OwnerFields::read(s, object.view(), names)?,
         };
-        let meta_ok = if fast_member_scan {
-            let fg_ok = match fields.0.get("first_known_generation") {
-                Some(v)
-                    if v.kind() == Kind::Number && v.digest().map_err(err)? == expected_gen_num =>
-                {
-                    true
+        let meta_mismatch = if fast_member_scan {
+            object.kind() != Kind::Object
+                || object.extent() != Some(if e.slot.is_shape() { 15 } else { 10 })
+                || !match fields.0.get("first_known_generation") {
+                    Some(v)
+                        if v.kind() == Kind::Number
+                            && v.digest().map_err(err)? == expected_gen_num =>
+                    {
+                        true
+                    }
+                    _ => fields.integer(s, "first_known_generation")? == g,
                 }
-                _ => fields.integer(s, "first_known_generation")? == g,
-            };
-            let pg_ok = match fields.0.get("published_generation") {
-                Some(v)
-                    if v.kind() == Kind::Number && v.digest().map_err(err)? == expected_gen_num =>
-                {
-                    true
+                || !match fields.0.get("published_generation") {
+                    Some(v)
+                        if v.kind() == Kind::Number
+                            && v.digest().map_err(err)? == expected_gen_num =>
+                    {
+                        true
+                    }
+                    _ => fields.integer(s, "published_generation")? == g,
                 }
-                _ => fields.integer(s, "published_generation")? == g,
-            };
-            let cut_ok = match fields.0.get("first_known_cut") {
-                Some(v)
-                    if v.kind() == Kind::String && v.digest().map_err(err)? == expected_cut_str =>
-                {
-                    true
+                || !match fields.0.get("first_known_cut") {
+                    Some(v)
+                        if v.kind() == Kind::String
+                            && v.digest().map_err(err)? == expected_cut_str =>
+                    {
+                        true
+                    }
+                    _ => {
+                        fields.text(s, "first_known_cut")?.strip_prefix("cut-")
+                            == Some(cut_number.text())
+                    }
                 }
-                _ => {
-                    fields.text(s, "first_known_cut")?.strip_prefix("cut-")
-                        == Some(cut_number.text())
-                }
-            };
-            object.kind() == Kind::Object
-                && object.extent() == Some(if e.slot.is_shape() { 15 } else { 10 })
-                && fg_ok
-                && pg_ok
-                && cut_ok
         } else {
-            object.kind() == Kind::Object
-                && object.extent() == Some(if e.slot.is_shape() { 15 } else { 10 })
-                && fields.integer(s, "first_known_generation")? == g
-                && fields.integer(s, "published_generation")? == g
-                && fields.text(s, "first_known_cut")?.strip_prefix("cut-")
-                    == Some(cut_number.text())
+            object.kind() != Kind::Object
+                || object.extent() != Some(if e.slot.is_shape() { 15 } else { 10 })
+                || fields.integer(s, "first_known_generation")? != g
+                || fields.integer(s, "published_generation")? != g
+                || fields.text(s, "first_known_cut")?.strip_prefix("cut-")
+                    != Some(cut_number.text())
         };
-        if !meta_ok {
+        if meta_mismatch {
             return Err(err("生成对象字段/当代元数据不符"));
         }
         if fields.immutable_for_check(s, e.slot.is_shape())? != e.immutable {

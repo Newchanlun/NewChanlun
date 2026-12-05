@@ -164,6 +164,10 @@ pub(crate) trait CodecRead: NodeSource {
     fn native_measure(&self) -> Option<super::audit_budget::NativeMeasure<'_>> {
         None
     }
+    /// 严格限定于普通只读、无捕获、无计费/预算/期限/渲染上限的审计快速路径资格门。
+    fn ordinary_unmetered_fast_qualified(&self) -> bool {
+        false
+    }
     #[must_use = "原许可必须由实际载荷持有至析构"]
     fn native_reservation(
         &self,
@@ -615,7 +619,7 @@ pub(crate) trait CodecStore: CodecRead + NodeSink {
         &mut self,
         r: sc::RefView<'_>,
         field: &str,
-        edge: NodeDigest,
+        edge: &sc::Built,
     ) -> Result<RefValue, CodecError> {
         sc::path::replace_object_field_edge_native(self.generic_store(), r, field, edge)
             .map(RefValue::Plain)
@@ -804,6 +808,12 @@ impl CodecRead for StoreView<'_, '_> {
         match &self.backend {
             Backend::Generic(_) => None,
             Backend::Audit(s) => s.native_measure(),
+        }
+    }
+    fn ordinary_unmetered_fast_qualified(&self) -> bool {
+        match &self.backend {
+            Backend::Generic(_) => false,
+            Backend::Audit(s) => s.ordinary_unmetered_fast_qualified(),
         }
     }
     fn parse_rendered_plain(

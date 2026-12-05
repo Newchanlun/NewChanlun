@@ -2156,6 +2156,25 @@ mod fixed_fields_tests {
 
     #[test]
     fn replace_object_field_edge_native_matches_rebuilt_object_and_rejects_bad_inputs() {
+        struct CountingStore {
+            nodes: MemoryNodes,
+            puts: usize,
+            fail_on_put: Option<usize>,
+        }
+        impl NodeSource for CountingStore {
+            fn read(&mut self, d: &NodeDigest) -> Result<super::super::NodeRead, CodecError> {
+                self.nodes.read(d)
+            }
+        }
+        impl super::super::NodeSink for CountingStore {
+            fn put(&mut self, d: NodeDigest, tag: u8, body: &[u8]) -> Result<(), CodecError> {
+                self.puts += 1;
+                if self.fail_on_put == Some(self.puts) {
+                    return Err(CodecError::new("put_fail", "put err"));
+                }
+                self.nodes.put(d, tag, body)
+            }
+        }
         let mut nodes = MemoryNodes::new();
         let orig = write_value(
             &mut nodes,
@@ -2178,31 +2197,45 @@ mod fixed_fields_tests {
         )
         .unwrap()
         .content_ref();
-        let actual = replace_object_field_edge_native(
-            &mut nodes,
-            (&orig).into(),
-            "beta",
-            replacement.digest,
-        )
-        .unwrap();
+        let actual =
+            replace_object_field_edge_native(&mut nodes, (&orig).into(), "beta", &replacement)
+                .unwrap();
         assert_eq!(&*actual, &expected);
-        assert!(replace_object_field_edge_native(
-            &mut nodes,
-            (&orig).into(),
-            "missing",
-            replacement.digest,
-        )
-        .is_err());
+
         let arr = write_value(&mut nodes, &Value::Array(vec![Value::Null]))
             .unwrap()
             .content_ref();
+        let mut guarded = CountingStore {
+            nodes: nodes.clone(),
+            puts: 0,
+            fail_on_put: None,
+        };
         assert!(replace_object_field_edge_native(
-            &mut nodes,
-            (&arr).into(),
-            "beta",
-            replacement.digest,
+            &mut guarded,
+            (&orig).into(),
+            "missing",
+            &replacement,
         )
         .is_err());
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&arr).into(),
+            "beta",
+            &replacement,
+        )
+        .is_err());
+        assert_eq!(guarded.puts, 0, "no puts");
+
+        let mut failing = CountingStore {
+            nodes,
+            puts: 0,
+            fail_on_put: Some(2),
+        };
+        let err =
+            replace_object_field_edge_native(&mut failing, (&orig).into(), "beta", &replacement)
+                .unwrap_err();
+        assert_eq!(err.code, "put_fail");
+        assert_eq!(failing.puts, 2);
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
@@ -2286,12 +2319,13 @@ pub fn replace_batch_placeholder_native(
     replace_output(&mut CodecContext::Store(store), reference, path, batch)
 }
 
+/// 仅接受同 store 刚构建的 `&Built` 边替换顶层对象字段。定位与形状核验先于任何写入。
 #[doc(hidden)]
 pub fn replace_object_field_edge_native(
     store: &mut dyn NodeStore,
     reference: RefView<'_>,
     field_name: &str,
-    new_value_digest: NodeDigest,
+    new_value: &super::Built,
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
     struct SingleField<'a>(&'a str);
     impl PathView for SingleField<'_> {
@@ -2325,7 +2359,7 @@ pub fn replace_object_field_edge_native(
         };
         let mut field_body = [0u8; 64];
         field_body[..32].copy_from_slice(key);
-        field_body[32..].copy_from_slice(&new_value_digest);
+        field_body[32..].copy_from_slice(&new_value.digest);
         let field = ctx.emit(tag::OBJECT_FIELD, &field_body)?;
         let leaf = ctx.emit(tag::SEQ_LEAF, &field)?;
         let fields = rebuild_sequence(&mut ctx, branches, leaf)?;
