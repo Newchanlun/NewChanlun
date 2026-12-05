@@ -1428,11 +1428,23 @@ def run_target(rust: Path, target_dir: Path, output: Path, target: str, mode: st
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", required=True, choices=FEATURES)
+    parser.add_argument(
+        "--target",
+        choices=("all", "lib", "bin"),
+        default="all",
+        help="要执行的目标子集（默认 all = lib+bin；拆分作业时可单跑 lib 或 bin）",
+    )
     parser.add_argument("--output", type=Path)
     parser.add_argument("--print-plan", action="store_true", help="只打印具名清单，不执行Rust")
     args = parser.parse_args(argv)
-    plan = {"mode": args.mode, "features": FEATURES[args.mode],
-            "locks": [lock for lock in LOCKS if args.mode in lock["modes"]]}
+    targets = ("lib", "bin") if args.target == "all" else (args.target,)
+    plan = {
+        "mode": args.mode,
+        "features": FEATURES[args.mode],
+        "locks": [lock for lock in LOCKS if args.mode in lock["modes"] and lock["target"] in targets],
+    }
+    if args.target != "all":
+        plan["target"] = args.target
     if args.print_plan:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return 0
@@ -1458,9 +1470,9 @@ def main(argv: list[str] | None = None) -> int:
         report["run_id"] = os.environ.get("GITHUB_RUN_ID")
         report["run_attempt"] = os.environ.get("GITHUB_RUN_ATTEMPT")
         report["target_dir"] = raw_target
-        # 保留现有-j6/工作目录/feature/预算/超时；两个目标顺序构建避免额外内存峰值。
+        # 保留现有-j6/工作目录/feature/预算/超时；双目标时顺序构建避免额外内存峰值。
         passed = [run_target(rust, Path(raw_target), output, target, args.mode, report)
-                  for target in ("lib", "bin")]
+                  for target in targets]
         report["checkout_after"] = checkout_identity(repo)
         if report["checkout_after"] != before:
             raise ValueError("构建/测试期间HEAD、tree或源码发生漂移")

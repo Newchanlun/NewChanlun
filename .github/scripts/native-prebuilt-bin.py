@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""Package and verify prebuilt s_structure_session bin artifacts for CI feature-delta shards."""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+RETRY_MARKER = "::warning title=Boat transient cargo error retry::"
+
+FEATURE_CLOSURES = {
+    "base": frozenset({"default", "s_session"}),
+    "native": frozenset({"default", "s_session", "s_incremental", "s_capture_native_testonly"}),
+}
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def git_identity(repo: Path) -> tuple[str, str]:
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, text=True).strip()
+    subprocess.check_call(["git", "diff", "--quiet", "HEAD", "--"], cwd=repo)
+    expected_sha = os.environ.get("GITHUB_SHA", "").strip()
+    if expected_sha and head != expected_sha:
+        raise ValueError(f"HEAD ({head}) != GITHUB_SHA ({expected_sha})")
+    return head, tree
+
+
+def select_s_session_bin(
+    build_log: str,
+    rust_dir: Path,
+    target_dir: Path,
+    profile: str,
+) -> dict:
+    if profile not in FEATURE_CLOSURES:
+        raise ValueError(f"unknown profile: {profile!r}")
+    lines = build_log.splitlines()
+    retried = [i for i, line in enumerate(lines) if line.startswith(RETRY_MARKER)]
+    if retried:
+        lines = lines[retried[-1] + 1 :]
+    messages = []
+    for line in lines:
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            messages.append(obj)
+    finished = [m.get("success") for m in messages if m.get("reason") == "build-finished"]
+    if finished != [True]:
+        raise ValueError(f"cargo did not uniquely report build-finished success: {finished}")
+    artifacts = [
+        m
+        for m in messages
+        if m.get("reason") == "compiler-artifact"
+        and m.get("profile", {}).get("test")
+        and m.get("executable")
+    ]
+    if len(artifacts) != 1:
+        raise ValueError(f"expected 1 test executable artifact, got {len(artifacts)}")
+    art = artifacts[0]
+    meta = art.get("target", {})
+    expected_src = (rust_dir / "src/bin/s_structure_session.rs").resolve()
+    expected_manifest = (rust_dir / "Cargo.toml").resolve()
+    if (
+        meta.get("name") != "s_structure_session"
+        or set(meta.get("kind", [])) != {"bin"}
+        or Path(meta.get("src_path", "")).resolve() != expected_src
+        or Path(art.get("manifest_path", "")).resolve() != expected_manifest
+    ):
+        raise ValueError("cargo executable target/src_path/manifest_path mismatch")
+    features = sorted(set(art.get("features", [])))
+    if frozenset(features) != FEATURE_CLOSURES[profile]:
+        raise ValueError(
+            f"feature closure mismatch for {profile}: got {features}, "
+            f"expected {sorted(FEATURE_CLOSURES[profile])}"
+        )
+    binary = Path(art["executable"]).resolve()
+    if (
+        not binary.is_relative_to(target_dir.resolve())
+        or not binary.is_file()
+        or not os.access(binary, os.X_OK)
+    ):
+        raise ValueError(f"executable missing, non-executable, or outside target_dir: {binary}")
+    return {"path": binary, "features": features}
+
+
+def list_binary_tests(binary: Path, rust_dir: Path) -> list[str]:
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    env["CARGO_MANIFEST_DIR"] = str(rust_dir.resolve())
+    proc = subprocess.run(
+        [str(binary), "--list"],
+        cwd=rust_dir,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise ValueError(f"{binary} --list failed ({proc.returncode}): {proc.stderr.strip()}")
+    names = sorted(
+        line[: -len(": test")]
+        for line in proc.stdout.splitlines()
+        if line.endswith(": test")
+    )
+    if not names:
+        raise ValueError(f"{binary} --list returned 0 tests")
+    return names
+
+
+def compress_binary(src: Path, out_dir: Path, force_codec: str | None = None) -> tuple[str, str]:
+    codec = force_codec or ("zstd" if shutil.which("zstd") else "gzip")
+    if codec == "zstd":
+        name = "s_structure_session.zst"
+        dst = out_dir / name
+        subprocess.run(
+            ["zstd", "-3", "-T0", "-q", "-f", str(src), "-o", str(dst)],
+            check=True,
+        )
+        return name, "zstd"
+    if codec == "gzip":
+        name = "s_structure_session.gz"
+        dst = out_dir / name
+        with src.open("rb") as fin, gzip.open(dst, "wb", compresslevel=1) as fout:
+            shutil.copyfileobj(fin, fout, length=1 << 20)
+        return name, "gzip"
+    raise ValueError(f"unsupported codec: {codec!r}")
+
+
+def decompress_binary(archive: Path, codec: str, dst: Path) -> None:
+    if codec == "zstd":
+        if not shutil.which("zstd"):
+            raise ValueError("zstd is required to unpack this artifact but is not installed")
+        subprocess.run(
+            ["zstd", "-d", "-q", "-f", str(archive), "-o", str(dst)],
+            check=True,
+        )
+        return
+    if codec == "gzip":
+        with gzip.open(archive, "rb") as fin, dst.open("wb") as fout:
+            shutil.copyfileobj(fin, fout, length=1 << 20)
+        return
+    raise ValueError(f"unsupported codec in metadata: {codec!r}")
+
+
+def cmd_package_bin(args: argparse.Namespace) -> int:
+    rust_dir = args.rust_dir.resolve()
+    repo_dir = rust_dir.parent
+    target_dir = (args.target_dir or (rust_dir / "target")).resolve()
+    out_dir = args.out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    head, tree = git_identity(repo_dir)
+    build_log = args.build_log.read_text(encoding="utf-8")
+    selected = select_s_session_bin(build_log, rust_dir, target_dir, "native")
+    binary: Path = selected["path"]
+    binary_sha = sha256_file(binary)
+
+    names = list_binary_tests(binary, rust_dir)
+    list_path = out_dir / "bin.feature"
+    list_path.write_text("\n".join(names) + "\n", encoding="utf-8")
+    list_sha = sha256_file(list_path)
+
+    archive_name, codec = compress_binary(binary, out_dir, force_codec=args.codec)
+    archive_path = out_dir / archive_name
+    archive_sha = sha256_file(archive_path)
+
+    metadata = {
+        "schema": "s-native-prebuilt-bin/1",
+        "profile": "native",
+        "github_sha": head,
+        "git_tree": tree,
+        "manifest_dir": str(rust_dir),
+        "features": selected["features"],
+        "test_count": len(names),
+        "list_file": "bin.feature",
+        "list_sha256": list_sha,
+        "binary_sha256": binary_sha,
+        "archive_name": archive_name,
+        "archive_codec": codec,
+        "archive_sha256": archive_sha,
+    }
+    (out_dir / "metadata.json").write_text(
+        json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    print(
+        f"packaged native bin: tests={len(names)} raw_bytes={binary.stat().st_size} "
+        f"archive={archive_name} archive_bytes={archive_path.stat().st_size} "
+        f"sha256={binary_sha[:16]}"
+    )
+    return 0
+
+
+def cmd_package_list(args: argparse.Namespace) -> int:
+    rust_dir = args.rust_dir.resolve()
+    repo_dir = rust_dir.parent
+    target_dir = (args.target_dir or (rust_dir / "target")).resolve()
+    out_dir = args.out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    head, tree = git_identity(repo_dir)
+    build_log = args.build_log.read_text(encoding="utf-8")
+    selected = select_s_session_bin(build_log, rust_dir, target_dir, "base")
+    binary: Path = selected["path"]
+    binary_sha = sha256_file(binary)
+
+    names = list_binary_tests(binary, rust_dir)
+    list_path = out_dir / "bin.base"
+    list_path.write_text("\n".join(names) + "\n", encoding="utf-8")
+    list_sha = sha256_file(list_path)
+
+    metadata = {
+        "schema": "s-session-base-bin-list/1",
+        "profile": "base",
+        "github_sha": head,
+        "git_tree": tree,
+        "features": selected["features"],
+        "test_count": len(names),
+        "list_file": "bin.base",
+        "list_sha256": list_sha,
+        "binary_sha256": binary_sha,
+    }
+    (out_dir / "base-metadata.json").write_text(
+        json.dumps(metadata, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    print(f"packaged base list: tests={len(names)} sha256={list_sha[:16]}")
+    return 0
+
+
+def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
+    rust_dir = args.rust_dir.resolve()
+    repo_dir = rust_dir.parent
+    bin_artifact = args.bin_artifact.resolve()
+    base_artifact = args.base_artifact.resolve()
+    out_bin = args.out_bin.resolve()
+
+    head, tree = git_identity(repo_dir)
+
+    bin_meta = json.loads((bin_artifact / "metadata.json").read_text(encoding="utf-8"))
+    base_meta = json.loads((base_artifact / "base-metadata.json").read_text(encoding="utf-8"))
+
+    if bin_meta.get("schema") != "s-native-prebuilt-bin/1" or bin_meta.get("profile") != "native":
+        raise ValueError(f"invalid bin metadata schema/profile: {bin_meta.get('schema')}/{bin_meta.get('profile')}")
+    if base_meta.get("schema") != "s-session-base-bin-list/1" or base_meta.get("profile") != "base":
+        raise ValueError(f"invalid base metadata schema/profile: {base_meta.get('schema')}/{base_meta.get('profile')}")
+
+    for label, meta in (("native", bin_meta), ("base", base_meta)):
+        if meta.get("github_sha") != head or meta.get("git_tree") != tree:
+            raise ValueError(
+                f"{label} artifact git identity mismatch: "
+                f"artifact=({meta.get('github_sha')}, {meta.get('git_tree')}) vs checkout=({head}, {tree})"
+            )
+
+    if bin_meta.get("manifest_dir") != str(rust_dir):
+        raise ValueError(
+            f"manifest_dir mismatch: built at {bin_meta.get('manifest_dir')!r}, "
+            f"runner at {str(rust_dir)!r}"
+        )
+    if frozenset(bin_meta.get("features", [])) != FEATURE_CLOSURES["native"]:
+        raise ValueError(f"native metadata features mismatch: {bin_meta.get('features')}")
+    if frozenset(base_meta.get("features", [])) != FEATURE_CLOSURES["base"]:
+        raise ValueError(f"base metadata features mismatch: {base_meta.get('features')}")
+
+    base_list = base_artifact / "bin.base"
+    feature_list = bin_artifact / "bin.feature"
+    if sha256_file(base_list) != base_meta.get("list_sha256"):
+        raise ValueError("bin.base sha256 mismatch")
+    if sha256_file(feature_list) != bin_meta.get("list_sha256"):
+        raise ValueError("bin.feature sha256 mismatch")
+
+    archive_name = bin_meta.get("archive_name")
+    if not isinstance(archive_name, str) or "/" in archive_name or "\\" in archive_name or archive_name in ("", ".", ".."):
+        raise ValueError(f"invalid archive_name: {archive_name!r}")
+    archive_path = bin_artifact / archive_name
+    if sha256_file(archive_path) != bin_meta.get("archive_sha256"):
+        raise ValueError(f"{archive_name} sha256 mismatch")
+
+    out_bin.parent.mkdir(parents=True, exist_ok=True)
+    decompress_binary(archive_path, bin_meta.get("archive_codec", ""), out_bin)
+    out_bin.chmod(0o755)
+
+    actual_bin_sha = sha256_file(out_bin)
+    if actual_bin_sha != bin_meta.get("binary_sha256"):
+        out_bin.unlink(missing_ok=True)
+        raise ValueError(
+            f"unpacked binary sha256 mismatch: got {actual_bin_sha}, expected {bin_meta.get('binary_sha256')}"
+        )
+
+    print(
+        f"verified prebuilt native bin: sha256={actual_bin_sha[:16]} "
+        f"manifest_dir={rust_dir} base_tests={base_meta.get('test_count')} "
+        f"feature_tests={bin_meta.get('test_count')}"
+    )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_bin = sub.add_parser("package-bin", help="Package verified Native s_structure_session test binary")
+    p_bin.add_argument("--build-log", type=Path, required=True)
+    p_bin.add_argument("--rust-dir", type=Path, default=Path("."))
+    p_bin.add_argument("--target-dir", type=Path)
+    p_bin.add_argument("--out-dir", type=Path, required=True)
+    p_bin.add_argument("--codec", choices=("zstd", "gzip"), default=None)
+    p_bin.set_defaults(func=cmd_package_bin)
+
+    p_list = sub.add_parser("package-list", help="Package verified base s_session s_structure_session test list")
+    p_list.add_argument("--build-log", type=Path, required=True)
+    p_list.add_argument("--rust-dir", type=Path, default=Path("."))
+    p_list.add_argument("--target-dir", type=Path)
+    p_list.add_argument("--out-dir", type=Path, required=True)
+    p_list.set_defaults(func=cmd_package_list)
+
+    p_unpack = sub.add_parser("unpack-and-verify", help="Verify and unpack Native bin + base list artifacts")
+    p_unpack.add_argument("--bin-artifact", type=Path, required=True)
+    p_unpack.add_argument("--base-artifact", type=Path, required=True)
+    p_unpack.add_argument("--rust-dir", type=Path, default=Path("."))
+    p_unpack.add_argument("--out-bin", type=Path, required=True)
+    p_unpack.set_defaults(func=cmd_unpack_and_verify)
+
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        print(f"::error title=Native prebuilt bin verification failed::{exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -37,6 +37,49 @@ case "$targets_spec" in
     exit 64
     ;;
 esac
+
+# #1875：预构建 bin 模式（供 rust-build-s-native-bin -> rust-test-s-native 分片复跑，只编一次、多片并行执行）。
+#   三者须同时提供或同时留空，仅支持 CI_DELTA_TARGETS=bin；执行前当场重跑 prebuilt bin --list 并与
+#   CI_DELTA_FEATURE_LIST 逐字节核对，防漂移/篡改。
+readonly prebuilt_bin="${CI_DELTA_PREBUILT_BIN:-}"
+readonly prebuilt_base_list="${CI_DELTA_BASE_LIST:-}"
+readonly prebuilt_feature_list="${CI_DELTA_FEATURE_LIST:-}"
+prebuilt_mode=0
+if [[ -n "$prebuilt_bin" || -n "$prebuilt_base_list" || -n "$prebuilt_feature_list" ]]; then
+  if [[ -z "$prebuilt_bin" || -z "$prebuilt_base_list" || -z "$prebuilt_feature_list" ]]; then
+    echo "::error title=Incomplete prebuilt delta configuration::CI_DELTA_PREBUILT_BIN, CI_DELTA_BASE_LIST, and CI_DELTA_FEATURE_LIST must all be set together" >&2
+    exit 64
+  fi
+  if [[ "$targets_spec" != "bin" ]]; then
+    echo "::error title=Invalid prebuilt delta targets::prebuilt mode requires CI_DELTA_TARGETS=bin (got '$targets_spec')" >&2
+    exit 64
+  fi
+  if [[ ! -f "$prebuilt_bin" || ! -x "$prebuilt_bin" ]]; then
+    echo "::error title=Prebuilt test binary missing or not executable::$prebuilt_bin" >&2
+    exit 1
+  fi
+  if [[ ! -r "$prebuilt_base_list" || ! -s "$prebuilt_base_list" ]]; then
+    echo "::error title=Prebuilt base test list missing or empty::$prebuilt_base_list" >&2
+    exit 1
+  fi
+  if [[ ! -r "$prebuilt_feature_list" || ! -s "$prebuilt_feature_list" ]]; then
+    echo "::error title=Prebuilt feature test list missing or empty::$prebuilt_feature_list" >&2
+    exit 1
+  fi
+  prebuilt_mode=1
+fi
+
+readonly test_part_spec="${CI_TEST_PART:-0/1}"
+if ! [[ "$test_part_spec" =~ ^[0-9]+/[0-9]+$ ]]; then
+  echo "::error title=Invalid CI_TEST_PART::CI_TEST_PART must be 'i/N' (got '$test_part_spec')" >&2
+  exit 64
+fi
+IFS=/ read -r test_part_i test_part_n <<<"$test_part_spec"
+if (( 10#$test_part_n < 1 || 10#$test_part_i >= 10#$test_part_n )); then
+  echo "::error title=Invalid CI_TEST_PART::expected 0 <= i < N with N >= 1 (got '$test_part_spec')" >&2
+  exit 64
+fi
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -60,13 +103,18 @@ run_delta() {
   local target="$1"; shift
   local sel part=() part_count=0 i n k
   if [[ "$target" == lib ]]; then sel=(--lib); else sel=(--bin s_structure_session); fi
-  IFS=/ read -r i n <<<"${CI_TEST_PART:-0/1}"
+  i=$((10#$test_part_i))
+  n=$((10#$test_part_n))
   for (( k = i; k < $#; k += n )); do
     part+=("${@:k+1:1}")
     part_count=$((part_count + 1))
   done
   echo "feature_delta target=$target part=$i/$n run=$part_count of $#"
   (( part_count == 0 )) && return 0
+  if (( prebuilt_mode == 1 )); then
+    CARGO_MANIFEST_DIR="$PWD" "$prebuilt_bin" --exact "${part[@]}"
+    return $?
+  fi
   local cmd=(env)
   if [[ "$target" == bin ]]; then
     cmd+=(CARGO_PROFILE_DEV_OPT_LEVEL=1)
@@ -82,13 +130,28 @@ fi
 
 total=0
 for target in "${targets[@]}"; do
-  if [[ "$target" == lib ]]; then
-    selector=(--lib)
+  if (( prebuilt_mode == 1 )); then
+    LC_ALL=C sort "$prebuilt_base_list" >"$work/$target.base.sorted"
+    if ! cmp -s "$prebuilt_base_list" "$work/$target.base.sorted"; then
+      echo "::error title=Unsorted prebuilt base list::$prebuilt_base_list must be LC_ALL=C sorted" >&2
+      exit 1
+    fi
+    cp "$prebuilt_base_list" "$work/$target.base"
+    CARGO_MANIFEST_DIR="$PWD" "$prebuilt_bin" --list >"$work/$target.feature.raw"
+    sed -n 's/: test$//p' "$work/$target.feature.raw" | LC_ALL=C sort >"$work/$target.feature"
+    if ! cmp -s "$work/$target.feature" "$prebuilt_feature_list"; then
+      echo "::error title=Prebuilt feature list mismatch::live --list from $prebuilt_bin differs from $prebuilt_feature_list" >&2
+      exit 1
+    fi
   else
-    selector=(--bin s_structure_session)
+    if [[ "$target" == lib ]]; then
+      selector=(--lib)
+    else
+      selector=(--bin s_structure_session)
+    fi
+    list_tests "$base_features" "$work/$target.base" "${selector[@]}"
+    list_tests "$base_features,$feature" "$work/$target.feature" "${selector[@]}"
   fi
-  list_tests "$base_features" "$work/$target.base" "${selector[@]}"
-  list_tests "$base_features,$feature" "$work/$target.feature" "${selector[@]}"
   LC_ALL=C comm -13 "$work/$target.base" "$work/$target.feature" >"$work/$target.delta"
   removed="$(LC_ALL=C comm -23 "$work/$target.base" "$work/$target.feature" | wc -l | tr -d ' ')"
   count="$(wc -l <"$work/$target.delta" | tr -d ' ')"
