@@ -378,6 +378,9 @@ jobs:
             !/docs/formal-chain/
             !/*.pdf
 
+      - uses: ./.github/actions/rust-job-setup
+        id: setup
+
       - name: Test cargo telemetry wrapper (#1141)
         run: ../.github/scripts/test-run-cargo-with-telemetry.sh
 
@@ -386,9 +389,6 @@ jobs:
 
       - name: "Test #1488 named-lock runner (#1875)"
         run: python3 -m unittest discover -s ../.github/scripts -p 'test_run_1488_delta_ci.py' -v
-
-      - uses: ./.github/actions/rust-job-setup
-        id: setup
 
       # #1608：告警清零后防回潮——三档 cargo check 以 -D warnings 运行，任何新告警即红。
       #   依赖由 cargo 以 --cap-lints 处理，不受影响。工具链未钉死：stable 新增 lint 也会在此暴露，
@@ -471,9 +471,10 @@ jobs:
           df -B1 -T .
           du -sx -B1 target 2>/dev/null || true
 
-      # #1875：原 rust-test-production-session 的 backtest_bin 库测试（全部走 Opt0 dev 依赖，~44s）
-      #   移入 rust-check（已设 CI_SKIP_DEP_OPT2=1 并复用同组 Opt0 dev 依赖与上步 backtest_bin check 产物），
-      #   将 production-session（~318s）压至全 --release 作业（~274s），不增机、不改命令与覆盖集合。
+      # #1875：原 rust-test-production-session 的 backtest_bin 库测试（窄通道走 Opt0 dev 依赖，~44s）
+      #   移入 rust-check（已设 CI_SKIP_DEP_OPT2=1 并复用同组 Opt0 dev 依赖缓存），
+      #   将 production-session（~318s）压至全 --release 作业（~274s），不增机、不改覆盖集合；
+      #   setup 位于全部检查与脚本自测之前，本步带 !cancelled() && steps.setup.outcome == 'success' 保持故障隔离。
       - name: cargo test — backtest_bin feature 新增的库测试
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         # 2026-08-16 磁盘实撞（#993 收口轮）：三轮 runner 爆盘（No space left on device）——
@@ -488,10 +489,10 @@ jobs:
           tel=../.github/scripts/run-cargo-with-telemetry.sh
           args=(--locked --lib --features backtest_bin --jobs "${CI_CARGO_JOBS:-1}")
           if ! python3 ../.github/scripts/backtest-feature-scope.py; then
-            "$tel" cargo test "${args[@]}"
+            "$tel" cargo test --config 'profile.dev.package."*".opt-level=2' "${args[@]}"
             exit 0
           fi
-          # #1875：窄通道只执行 nautilus 具名锁；依赖编译用 Opt0，完整回退仍用原档。
+          # #1875：窄通道只执行 nautilus 具名锁（依赖编译用 Opt0）；完整回退显式保留第三方依赖 Opt2。
           scoped=(--config 'profile.dev.package."*".opt-level=0' test "${args[@]}")
           "$tel" cargo "${scoped[@]}" --no-run
           cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
