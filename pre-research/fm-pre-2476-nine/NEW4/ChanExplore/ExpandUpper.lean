@@ -557,38 +557,44 @@ private theorem evalExpandTwoState_valid {xs : List (Seg P)} {past : List Nat} {
     simp only [List.nil_append]
     exact trivial
   | cons a tl =>
+    rw [hrev] at hne
     rw [List.cons_append] at hne ⊢
     have hv := walkExpandTwoState_valid xs (tl ++ [i]) .fresh a trivial hne
-    have hlast : (a :: (tl ++ [i])).getLast (List.cons_ne_nil _ _) = i := by simp
-    rwa [hlast] at hv
+    simpa using hv
 
 private theorem expandTwoClass_le_one {xs : List (Seg P)} {past : List Nat} {i j c : Nat}
     (h : expandTwoClass xs past i j = some c) : c = 0 ∨ c = 1 := by
   unfold expandTwoClass at h
-  split at h
-  · contradiction
-  · cases evalExpandTwoState xs past i with
-    | invalid => simp at h
-    | second _ =>
+  by_cases hg : (decide (j > xs.length) || decide (j ≤ i)) = true
+  · simp [hg] at h
+  · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+    cases hst : evalExpandTwoState xs past i with
+    | invalid => simp [hst] at h
+    | second j0 =>
+      simp only [hst] at h
       split at h
       · cases h; exact Or.inr rfl
       · contradiction
     | fresh =>
-      cases firstSeedFrom xs i with
-      | none => simp at h
+      simp only [hst] at h
+      cases hs : firstSeedFrom xs i with
+      | none => simp [hs] at h
       | some s =>
+        simp only [hs] at h
         split at h
         · contradiction
         · split at h
           · split at h
             · split at h <;> (cases h; simp)
             · contradiction
-          · cases firstPath2Trigger? xs i s with
+          · cases htr : firstPath2Trigger? xs i s with
             | some _ =>
+              simp only [htr] at h
               split at h
               · cases h; exact Or.inr rfl
               · contradiction
             | none =>
+              simp only [htr] at h
               split at h
               · contradiction
               · cases hwj : Center.window? xs s j with
@@ -798,10 +804,11 @@ theorem expandTwo_det : DeterministicRule expandTwoRule.{u} := by
         have hng : (decide (e2 > xs.length) || decide (e2 ≤ i)) = false := by
           rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
         simp [hng]
-    · intro t h; unfold expandTwoClass at h; rw [hst] at h
-      split at h
-      · contradiction
-      · split at h
+    · intro t h; unfold expandTwoClass at h
+      by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+      · simp [hg] at h
+      · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst] at h
+        split at h
         · cases h
         · contradiction
     · omega
@@ -815,59 +822,57 @@ theorem expandTwo_det : DeterministicRule expandTwoRule.{u} := by
       · obtain ⟨_, hlen9, _⟩ := (window?_some_iff_bounds xs s (s + 9)).mp hw9
         by_cases hna : nineAt xs s = true
         · apply huniq_cls1 (s + 9)
-          · intro t; unfold expandTwoClass; rw [hst, hs]
+          · intro t; unfold expandTwoClass
             constructor
             · intro h
               by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
               · simp [hg] at h
-              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
                 split at h
                 · contradiction
-                · simp only [hw9, ↓reduceIte] at h
-                  split at h
+                · split at h
                   · exact beq_iff_eq.mp (by assumption)
                   · contradiction
             · intro ht; rw [ht]
               have hng : (decide (s + 9 > xs.length) || decide (s + 9 ≤ i)) = false := by
                 rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
-              simp [hng, hw9, hna]
-          · intro t h; unfold expandTwoClass at h; rw [hst, hs] at h
-            split at h
-            · contradiction
-            · split at h
+              simp [hng, hst, hs, hw9, hna]
+          · intro t h; unfold expandTwoClass at h
+            by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+            · simp [hg] at h
+            · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
+              split at h
               · contradiction
-              · simp only [hw9, hna, ↓reduceIte] at h
-                split at h
-                · cases h
+              · split at h
+                · simp at h
                 · contradiction
           · omega
           · exact hlen9
         · have hnaf : nineAt xs s = false := Bool.eq_false_iff.mpr hna
           apply huniq_cls0 (s + 9)
-          · intro t; unfold expandTwoClass; rw [hst, hs]
+          · intro t; unfold expandTwoClass
             constructor
             · intro h
               by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
               · simp [hg] at h
-              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
                 split at h
                 · contradiction
-                · simp only [hw9, hnaf, Bool.false_eq_true, ↓reduceIte] at h
-                  split at h
+                · split at h
                   · exact beq_iff_eq.mp (by assumption)
                   · contradiction
             · intro ht; rw [ht]
               have hng : (decide (s + 9 > xs.length) || decide (s + 9 ≤ i)) = false := by
                 rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
-              simp [hng, hw9, hnaf]
-          · intro t h; unfold expandTwoClass at h; rw [hst, hs] at h
-            split at h
-            · contradiction
-            · split at h
+              simp [hng, hst, hs, hw9, hnaf]
+          · intro t h; unfold expandTwoClass at h
+            by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+            · simp [hg] at h
+            · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
+              split at h
               · contradiction
-              · simp only [hw9, hnaf, Bool.false_eq_true, ↓reduceIte] at h
-                split at h
-                · cases h
+              · split at h
+                · simp at h
                 · contradiction
           · omega
           · exact hlen9
@@ -877,15 +882,15 @@ theorem expandTwo_det : DeterministicRule expandTwoRule.{u} := by
           rcases t with ⟨k0, n0, j1⟩
           obtain ⟨hj1le, hk0, hkn0, hn03, _⟩ := firstPath2Trigger?_spec htr
           apply huniq_cls1 n0
-          · intro t; unfold expandTwoClass; rw [hst, hs]
+          · intro t; unfold expandTwoClass
             constructor
             · intro h
               by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
               · simp [hg] at h
-              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
                 split at h
                 · contradiction
-                · simp only [hw9f, Bool.false_eq_true, ↓reduceIte, htr] at h
+                · simp only [htr] at h
                   split at h
                   · exact beq_iff_eq.mp (by assumption)
                   · contradiction
@@ -893,13 +898,14 @@ theorem expandTwo_det : DeterministicRule expandTwoRule.{u} := by
               have hng : (decide (n0 > xs.length) || decide (n0 ≤ i)) = false := by
                 rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
               have hge3 : ¬ n0 < s + 3 := by omega
-              simp [hng, hge3, hw9f, htr]
-          · intro t h; unfold expandTwoClass at h; rw [hst, hs] at h
-            split at h
-            · contradiction
-            · split at h
+              simp [hng, hst, hs, hge3, hw9f, htr]
+          · intro t h; unfold expandTwoClass at h
+            by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+            · simp [hg] at h
+            · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
+              split at h
               · contradiction
-              · simp only [hw9f, Bool.false_eq_true, ↓reduceIte, htr] at h
+              · simp only [htr] at h
                 split at h
                 · cases h
                 · contradiction
@@ -910,12 +916,12 @@ theorem expandTwo_det : DeterministicRule expandTwoRule.{u} := by
           have hno1 : ∀ t, expandTwoClass xs past i t ≠ some 1 := by
             intro t h
             unfold expandTwoClass at h
-            split at h
-            · contradiction
-            · simp only [hst, hs] at h
+            by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+            · simp [hg] at h
+            · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
               split at h
               · contradiction
-              · simp only [hw9f, Bool.false_eq_true, ↓reduceIte, htr] at h
+              · simp only [htr] at h
                 split at h
                 · contradiction
                 · cases hwj : Center.window? xs s t with
@@ -947,7 +953,7 @@ theorem expandTwo_det : DeterministicRule expandTwoRule.{u} := by
                 split at hu
                 · contradiction
                 · rename_i hge
-                  simp only [hw9f, Bool.false_eq_true, ↓reduceIte, htr] at hu
+                  simp only [htr] at hu
                   split at hu
                   · contradiction
                   · cases hw : Center.window? xs s u with
@@ -1368,13 +1374,12 @@ private theorem evalExpandTwoState_of_prefix {xs ys : List (Seg P)} (hp : xs.isP
   cases hrev : past.reverse with
   | nil => left; rfl
   | cons a tl =>
+    rw [hrev] at hne
     rw [List.cons_append] at hne ⊢
     rcases walkExpandTwoState_of_prefix hp (tl ++ [i]) .fresh a hne with heq | ⟨hfr, htf⟩
     · exact Or.inl heq
     · right
-      have hlast : (a :: (tl ++ [i])).getLast (List.cons_ne_nil _ _) = i := by simp
-      rw [hlast] at htf
-      exact ⟨hfr, htf⟩
+      exact ⟨hfr, by simpa using htf⟩
 
 /-- E1 性质 8：`stable`（已确认块在任意前缀延拓下保持得分、占优与确认）。 -/
 theorem expandTwo_stable (k : Nat) (xs ys : List (Seg P)) (past : List Nat) (i j : Nat) :
@@ -1455,11 +1460,11 @@ theorem expandTwo_stable (k : Nat) (xs ys : List (Seg P)) (past : List Nat) (i j
                   rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
                 have hy : (decide (s + 9 > ys.length) || decide (s + 9 ≤ i)) = false := by
                   rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
-                simp [hx, hy, hs, hsy, hw9, hw9y, hnay]
+                simp [hx, hy, hsy, hw9, hw9y, hnay]
               · by_cases hgx : (decide (t > xs.length) || decide (t ≤ i)) = true <;>
                 by_cases hgy : (decide (t > ys.length) || decide (t ≤ i)) = true <;>
                 by_cases ht3 : t < s + 3 <;>
-                simp [hgx, hgy, hs, hsy, ht3, hw9, hw9y, ht]
+                simp [hgx, hgy, hsy, ht3, hw9, hw9y, ht]
             · have hw9f : (Center.window? xs s (s + 9)).isSome = false := Bool.eq_false_iff.mpr hw9
               simp only [hw9f, Bool.false_eq_true, ↓reduceIte] at hcls1
               cases htr : firstPath2Trigger? xs i s with
@@ -1494,11 +1499,11 @@ theorem expandTwo_stable (k : Nat) (xs ys : List (Seg P)) (past : List Nat) (i j
                   have hy : (decide (n0 > ys.length) || decide (n0 ≤ i)) = false := by
                     rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
                   have hn0ge3 : ¬ n0 < s + 3 := by omega
-                  simp [hx, hy, hs, hsy, hn0ge3, hw9f, hw9yf, htr, htry]
+                  simp [hx, hy, hsy, hn0ge3, hw9f, hw9yf, htr, htry]
                 · by_cases hgx : (decide (t > xs.length) || decide (t ≤ i)) = true <;>
                   by_cases hgy : (decide (t > ys.length) || decide (t ≤ i)) = true <;>
                   by_cases ht3 : t < s + 3 <;>
-                  simp [hgx, hgy, hs, hsy, ht3, hw9f, hw9yf, htr, htry, ht]
+                  simp [hgx, hgy, hsy, ht3, hw9f, hw9yf, htr, htry, ht]
       have hsc_eq : ∀ t, expandTwoScore ys past i t = expandTwoScore xs past i t := by
         intro t; unfold expandTwoScore; simp only [hcls_eq]
       have hscore_le2 : ∀ (zs : List (Seg P)) (t sc : Nat),
@@ -1749,42 +1754,49 @@ private theorem evalExpandThreeState_valid {xs : List (Seg P)} {past : List Nat}
   cases hrev : past.reverse with
   | nil => exact trivial
   | cons a tl =>
+    rw [hrev] at hne
     rw [List.cons_append] at hne ⊢
     have hv := walkExpandThreeState_valid xs (tl ++ [i]) .fresh a trivial hne
-    have hlast : (a :: (tl ++ [i])).getLast (List.cons_ne_nil _ _) = i := by simp
-    rwa [hlast] at hv
+    simpa using hv
 
 private theorem expandThreeClass_le_one {xs : List (Seg P)} {past : List Nat} {i j c : Nat}
     (h : expandThreeClass xs past i j = some c) : c = 0 ∨ c = 1 := by
   unfold expandThreeClass at h
-  split at h
-  · contradiction
-  · cases evalExpandThreeState xs past i with
-    | invalid => simp at h
+  by_cases hg : (decide (j > xs.length) || decide (j ≤ i)) = true
+  · simp [hg] at h
+  · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+    cases hst : evalExpandThreeState xs past i with
+    | invalid => simp [hst] at h
     | mid _ _ =>
+      simp only [hst] at h
       split at h
       · cases h; exact Or.inr rfl
       · contradiction
     | last _ =>
+      simp only [hst] at h
       split at h
       · cases h; exact Or.inr rfl
       · contradiction
     | fresh =>
-      cases firstSeedFrom xs i with
-      | none => simp at h
+      simp only [hst] at h
+      cases hs : firstSeedFrom xs i with
+      | none => simp [hs] at h
       | some s =>
+        simp only [hs] at h
         split at h
         · contradiction
         · split at h
           · split at h
             · split at h <;> (cases h; simp)
             · contradiction
-          · cases firstPath2Trigger? xs i s with
+          · cases htr : firstPath2Trigger? xs i s with
             | some _ =>
+              simp only [htr] at h
               split at h
               · cases h; exact Or.inr rfl
               · contradiction
             | none =>
+              simp only [htr] at h
               split at h
               · contradiction
               · cases hwj : Center.window? xs s j with
@@ -2093,10 +2105,11 @@ theorem expandThree_det : DeterministicRule expandThreeRule.{u} := by
         have hng : (decide (n0 > xs.length) || decide (n0 ≤ i)) = false := by
           rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
         simp [hng]
-    · intro t h; unfold expandThreeClass at h; rw [hst] at h
-      split at h
-      · contradiction
-      · split at h
+    · intro t h; unfold expandThreeClass at h
+      by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+      · simp [hg] at h
+      · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst] at h
+        split at h
         · cases h
         · contradiction
     · exact hv1
@@ -2106,23 +2119,24 @@ theorem expandThree_det : DeterministicRule expandThreeRule.{u} := by
     rw [hst] at hv
     obtain ⟨hv1, hv2⟩ := hv
     apply huniq_cls1 j1
-    · intro t; unfold expandThreeClass; rw [hst]
+    · intro t; unfold expandThreeClass
       constructor
       · intro h
         by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
         · simp [hg] at h
-        · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+        · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst] at h
           split at h
           · exact beq_iff_eq.mp (by assumption)
           · contradiction
       · intro ht; rw [ht]
         have hng : (decide (j1 > xs.length) || decide (j1 ≤ i)) = false := by
           rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
-        simp [hng]
-    · intro t h; unfold expandThreeClass at h; rw [hst] at h
-      split at h
-      · contradiction
-      · split at h
+        simp [hng, hst]
+    · intro t h; unfold expandThreeClass at h
+      by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+      · simp [hg] at h
+      · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst] at h
+        split at h
         · cases h
         · contradiction
     · omega
@@ -2136,59 +2150,57 @@ theorem expandThree_det : DeterministicRule expandThreeRule.{u} := by
       · obtain ⟨_, hlen9, _⟩ := (window?_some_iff_bounds xs s (s + 9)).mp hw9
         by_cases hna : nineAt xs s = true
         · apply huniq_cls1 (s + 9)
-          · intro t; unfold expandThreeClass; rw [hst, hs]
+          · intro t; unfold expandThreeClass
             constructor
             · intro h
               by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
               · simp [hg] at h
-              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
                 split at h
                 · contradiction
-                · simp only [hw9, ↓reduceIte] at h
-                  split at h
+                · split at h
                   · exact beq_iff_eq.mp (by assumption)
                   · contradiction
             · intro ht; rw [ht]
               have hng : (decide (s + 9 > xs.length) || decide (s + 9 ≤ i)) = false := by
                 rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
-              simp [hng, hw9, hna]
-          · intro t h; unfold expandThreeClass at h; rw [hst, hs] at h
-            split at h
-            · contradiction
-            · split at h
+              simp [hng, hst, hs, hw9, hna]
+          · intro t h; unfold expandThreeClass at h
+            by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+            · simp [hg] at h
+            · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
+              split at h
               · contradiction
-              · simp only [hw9, hna, ↓reduceIte] at h
-                split at h
-                · cases h
+              · split at h
+                · simp at h
                 · contradiction
           · omega
           · exact hlen9
         · have hnaf : nineAt xs s = false := Bool.eq_false_iff.mpr hna
           apply huniq_cls0 (s + 9)
-          · intro t; unfold expandThreeClass; rw [hst, hs]
+          · intro t; unfold expandThreeClass
             constructor
             · intro h
               by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
               · simp [hg] at h
-              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
                 split at h
                 · contradiction
-                · simp only [hw9, hnaf, Bool.false_eq_true, ↓reduceIte] at h
-                  split at h
+                · split at h
                   · exact beq_iff_eq.mp (by assumption)
                   · contradiction
             · intro ht; rw [ht]
               have hng : (decide (s + 9 > xs.length) || decide (s + 9 ≤ i)) = false := by
                 rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
-              simp [hng, hw9, hnaf]
-          · intro t h; unfold expandThreeClass at h; rw [hst, hs] at h
-            split at h
-            · contradiction
-            · split at h
+              simp [hng, hst, hs, hw9, hnaf]
+          · intro t h; unfold expandThreeClass at h
+            by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+            · simp [hg] at h
+            · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
+              split at h
               · contradiction
-              · simp only [hw9, hnaf, Bool.false_eq_true, ↓reduceIte] at h
-                split at h
-                · cases h
+              · split at h
+                · simp at h
                 · contradiction
           · omega
           · exact hlen9
@@ -2198,15 +2210,15 @@ theorem expandThree_det : DeterministicRule expandThreeRule.{u} := by
           rcases t with ⟨k0, n0, j1⟩
           obtain ⟨hj1le, hk0, hkn0, hn03, _⟩ := firstPath2Trigger?_spec htr
           apply huniq_cls1 k0
-          · intro t; unfold expandThreeClass; rw [hst, hs]
+          · intro t; unfold expandThreeClass
             constructor
             · intro h
               by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
               · simp [hg] at h
-              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte] at h
+              · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
                 split at h
                 · contradiction
-                · simp only [hw9f, Bool.false_eq_true, ↓reduceIte, htr] at h
+                · simp only [htr] at h
                   split at h
                   · exact beq_iff_eq.mp (by assumption)
                   · contradiction
@@ -2214,13 +2226,14 @@ theorem expandThree_det : DeterministicRule expandThreeRule.{u} := by
               have hng : (decide (k0 > xs.length) || decide (k0 ≤ i)) = false := by
                 rw [decide_eq_false (by omega), decide_eq_false (by omega)]; rfl
               have hge3 : ¬ k0 < s + 3 := by omega
-              simp [hng, hge3, hw9f, htr]
-          · intro t h; unfold expandThreeClass at h; rw [hst, hs] at h
-            split at h
-            · contradiction
-            · split at h
+              simp [hng, hst, hs, hge3, hw9f, htr]
+          · intro t h; unfold expandThreeClass at h
+            by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+            · simp [hg] at h
+            · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
+              split at h
               · contradiction
-              · simp only [hw9f, Bool.false_eq_true, ↓reduceIte, htr] at h
+              · simp only [htr] at h
                 split at h
                 · cases h
                 · contradiction
@@ -2230,12 +2243,12 @@ theorem expandThree_det : DeterministicRule expandThreeRule.{u} := by
           have hno1 : ∀ t, expandThreeClass xs past i t ≠ some 1 := by
             intro t h
             unfold expandThreeClass at h
-            split at h
-            · contradiction
-            · simp only [hst, hs] at h
+            by_cases hg : (decide (t > xs.length) || decide (t ≤ i)) = true
+            · simp [hg] at h
+            · simp only [Bool.eq_false_iff.mpr hg, Bool.false_eq_true, ↓reduceIte, hst, hs] at h
               split at h
               · contradiction
-              · simp only [hw9f, Bool.false_eq_true, ↓reduceIte, htr] at h
+              · simp only [htr] at h
                 split at h
                 · contradiction
                 · cases hwj : Center.window? xs s t with
@@ -2267,7 +2280,7 @@ theorem expandThree_det : DeterministicRule expandThreeRule.{u} := by
                 split at hu
                 · contradiction
                 · rename_i hge
-                  simp only [hw9f, Bool.false_eq_true, ↓reduceIte, htr] at hu
+                  simp only [htr] at hu
                   split at hu
                   · contradiction
                   · cases hw : Center.window? xs s u with

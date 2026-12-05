@@ -1,0 +1,115 @@
+Chan.Defs.Order.Bar
+Chan.Defs.Path.Symmetry
+Chan.Defs.Alt.Basic
+Chan.Defs.Order.IntervalAlg
+Chan.Defs.Center.Center
+Chan.Defs.Alt.CutChain
+Chan.Defs.Level.Rule
+Chan.Defs.Level.CarryNine
+Chan.Defs.Level.NoCap
+Chan.Defs.Level.SameLevel
+Chan.Defs.Level.Tower
+Chan.Defs.Level.Canonical
+Chan.Defs.Alt.Zigzag
+Chan.Proofs.Fm10bExpandBranch
+ChanExplore.NoCapUpperTheorems
+ChanExplore.NoCapUpperCandidates
+ChanExplore.NoCapUpperWitnesses
+ChanExplore.AuditAxioms
+'ChanExplore.NoCapUpper.firstOnlineBreakOrExpandB_eq_onlineScanHitB' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.thirdAt_dir_exclusive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.departureIndex?_eq_some_of_thirdAt' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.thirdAt_of_departureIndex?_eq_some' depends on axioms: [propext]
+'ChanExplore.NoCapUpper.departureIndex_requires_maximal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.viaThird_eq_pullbackDep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.viaExpand_ne_pullbackDep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.scanHitB?_isSome_of_pullbackDep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.offline_dep_ne_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.online_viaThird_hasExp_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.online_agrees_whenever_dep_some' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.online_dep_ne_iff_viaExpand' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.online_dep_ne_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.dep_eq_on_zigzag_offline' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.dep_eq_on_zigzag_online' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.viaExpand_min_length_seven' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.seamMonotone_of_joined' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.no_two_consecutive_nonseed_of_alt_seam' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.firstSeedFrom_le_add_two_of_alt_seam' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.prop1_strict_of_alt_seam' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.zigzag_hit_props' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.zigzag_alt_and_joined' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.hasExpFrom_false_eq' depends on axioms: [propext]
+'ChanExplore.NoCapUpper.hasExpFrom_true_eq' depends on axioms: [propext]
+'ChanExplore.NoCapUpper.candBaseline_eq_scanHitB' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.candBaseline_online_eq' depends on axioms: [propext]
+'ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.cand_online_eq_on_zigzag' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.cand_fromStop_no_skip_center' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.cand_requireThird_no_expand' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.cand_sameSide_prop7' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.cand_online_monotone' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.layer1_b1_strict_expand' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.layer1_b1_strict_third' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.layer1_b2_dep_none' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.layer1_b2_dep_some_offline' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.layer1_b3_expand' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.layer1_b3_third' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b1_exp_canonical' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b1_exp_behavior' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b1_exp_cands' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b2_b3_exp_canonical' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b2_b3_exp_behavior' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b2_b3_exp_cands' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b2_some_canonical' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b2_some_behavior' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b2_some_cands' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b1_third_canonical' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_SL0_b1_third_behavior' depends on axioms: [propext, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b1_strict_exp_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b1_strict_exp_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b1_strict_exp_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b1_any_b2_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b1_any_b2_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b2_some_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b2_some_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b2_some_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b1_strict_third_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b1_strict_third_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b1_strict_third_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b3_third_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b3_third_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_NC_b3_third_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b1_strict_exp_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b1_strict_exp_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b1_strict_exp_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b3_exp_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b3_exp_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b3_exp_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b2_some_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b2_some_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b2_some_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b1_strict_third_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b1_strict_third_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b1_strict_third_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b3_third_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b3_third_behavior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanExplore.NoCapUpper.wit_C9_b3_third_cands' depends on axioms: [propext, Classical.choice, Quot.sound]
+Chan.Defs.Level.TrendType
+Chan.Defs.Signal.Phase
+Chan.Defs.Dynamics.Potential
+Chan.Defs.Dynamics.ForceSpec
+Chan.Defs.Dynamics.StructImpulse
+Chan.Defs.Signal.Points
+Chan.Defs.Dynamics.Divergence
+Chan.Defs.Path.History
+Chan.Defs.Limits.Liveness
+Chan.Defs.Base.Kline
+Chan.Defs.Base.Fractal
+Chan.Defs.Base.Pen
+Chan.Defs.Base.Segment
+Chan.Defs.Base.Instance
+全部通过 32

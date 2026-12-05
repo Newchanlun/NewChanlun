@@ -1,0 +1,12 @@
+字节相同 formal_math/Chan/Defs/Alt/Basic.lean 3532
+字节相同 formal_math/Chan/Defs/Alt/CutChain.lean 2220
+字节相同 formal_math/Chan/Defs/Alt/Zigzag.lean 2194
+字节相同 formal_math/Chan/Defs/Base/Fractal.lean 7763
+字节相同 formal_math/Chan/Defs/Base/Instance.lean 13036
+字节相同 formal_math/Chan/Defs/Base/Kline.lean 7080
+字节相同 formal_math/Chan/Defs/Base/Pen.lean 28759
+字节相同 formal_math/Chan/Defs/Base/Segment.lean 27611
+字节相同 formal_math/Chan/Defs/Center/Center.lean 12280
+字节相同 formal_math/Chan/Defs/Dynamics/Divergence.lean 41392
+字节相同 formal_math/Chan/Defs/Dynamics/ForceSpec.lean 10676
+字节相同 formal_math/Chan/Defs/Dynamics/Potential.lean 4269

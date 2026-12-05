@@ -31,22 +31,6 @@ def LocalBrkAgree (brk₁ brk₂ : Dir → List (Pen P) → List (Pen P) → Opt
   ∀ pre ∈ ps.inits, ∀ a, pre.head? = some a → ∀ n ∈ sizes pre.length,
     brk₁ a.dir (pre.take n) (pre.drop n) = brk₂ a.dir (pre.take n) (pre.drop n)
 
-theorem atTimeWith_congr {brk₁ brk₂ : Dir → List (Pen P) → List (Pen P) → Option SegTermKind}
-    (i carry : Nat) (ps : List (Pen P))
-    (h : ∀ a, ps.head? = some a → ∀ n ∈ sizes ps.length,
-      brk₁ a.dir (ps.take n) (ps.drop n) = brk₂ a.dir (ps.take n) (ps.drop n)) :
-    atTimeWith brk₁ i carry ps = atTimeWith brk₂ i carry ps := by
-  unfold atTimeWith
-  cases hh : ps.head? with
-  | none => rfl
-  | some a =>
-    simp only [Bind.bind, Option.bind_some]
-    congr 1
-    funext n
-    by_cases hn : n ∈ sizes ps.length
-    · rw [h a hh n hn]
-    · rfl
-
 private theorem findSome?_congr {α β : Type _} {xs : List α} {f g : α → Option β}
     (h : ∀ x ∈ xs, f x = g x) : xs.findSome? f = xs.findSome? g := by
   induction xs with
@@ -163,9 +147,9 @@ private theorem strictStep_of_nonincl (d : Dir) {a b : Bar P}
   cases d <;> simp only [strictStep, hasInclusion, Bar.contains,
     Bar.strictUp, Bar.strictDown] at hni hd ⊢ <;> grind [a.ordered, b.ordered]
 
-private theorem strictStep_merge (d : Dir) {a b c : Bar P}
-    (h : strictStep d a b) :
-    strictStep d a (mergeFeaturePair d ⟨b, ⟨0, 0, le_rfl⟩⟩ ⟨c, ⟨0, 0, le_rfl⟩⟩).range := by
+private theorem strictStep_merge (d : Dir) {a b c : FeatureElem P}
+    (h : strictStep d a.range b.range) :
+    strictStep d a.range (mergeFeaturePair d b c).range := by
   cases d <;> simp only [strictStep, mergeFeaturePair, mergePair,
     Bar.strictUp, Bar.strictDown, ite_true, ite_false, reduceCtorEq] at h ⊢ <;> grind
 
@@ -214,15 +198,11 @@ private theorem std_eq_kline_loop (d : Dir) (dir : Dir) (flipped : Bool)
       subst hdir_eq
       have hno : ∀ h ∈ doneRev.head?, ¬ hasInclusion h.range (mergeFeaturePair dir a b).range := by
         intro h hh
-        have hst := hmono hfl h hh
-        have hst' : strictStep dir h.range (mergeFeaturePair dir a b).range := by
-          simpa [mergeFeaturePair, mergePair] using strictStep_merge dir (c := b.range) hst
-        exact strictStep_not_incl dir hst'
+        exact strictStep_not_incl dir (strictStep_merge dir (hmono hfl h hh))
       rw [pushFeature_eq_merge_cons dir a b doneRev hinc hno]
       apply ih dir false doneRev (mergeFeaturePair dir a b) (fun _ => rfl)
       · intro _ h hh
-        have hst := hmono hfl h hh
-        simpa [mergeFeaturePair, mergePair] using strictStep_merge dir (c := b.range) hst
+        exact strictStep_merge dir (hmono hfl h hh)
       · exact hsafe'
     · rw [ite_eq_right hinc] at hsafe ⊢
       have hpush : pushFeature d b (a :: doneRev) = b :: a :: doneRev := by
@@ -262,8 +242,9 @@ theorem D1SafeSeq_of_len_le_two (d : Dir) (xs : List (FeatureElem P)) (hlen : xs
     | cons b xs =>
       cases xs with
       | nil =>
-        simp only [D1SafeSeq, D1SafeLoop]
-        split_ifs <;> simp [D1SafeLoop]
+        by_cases hinc : hasInclusion a.range b.range
+        · simp [D1SafeSeq, D1SafeLoop, hinc]
+        · simp [D1SafeSeq, D1SafeLoop, hinc]
       | cons _ _ => simp at hlen
 
 /-- 推论 2：相邻无包含的特征序列恒满足 `D1SafeSeq`。 -/
@@ -292,14 +273,14 @@ theorem breakPure81_short_after (d : Dir) (before after : List (Pen P)) (h : aft
     | cons b r2 =>
       cases r2 with
       | nil => simp [breakPure81, breakPure81_D1, breakPure81_D2]
-      | cons c rest => simp at h
+      | cons c rest => simp at h; omega
 
 theorem breakPure81_D1_eq_of_safe (d : Dir) (before after : List (Pen P))
     (hsafe : 3 ≤ after.length → D1SafeSeq d (featureSeq d before)) :
     breakPure81_D1 d before after = breakPure81 d before after := by
   by_cases h3 : 3 ≤ after.length
   · unfold breakPure81_D1 breakPure81
-    rw [stdFeatureSeq_eq_klineFeatureSeq d (featureSeq d before) (hsafe h3)]
+    rw [← stdFeatureSeq_eq_klineFeatureSeq d (featureSeq d before) (hsafe h3)]
   · obtain ⟨h0, h1, _⟩ := breakPure81_short_after d before after (by omega)
     rw [h0, h1]
 
@@ -321,13 +302,15 @@ theorem traceD1_eq_combo (pens : List (Pen P)) (start : Nat)
   rw [← traceBWith_combo]
   unfold traceD1 traceBWith
   apply walkBWith_congr_brk
-  set ps := pens.drop start
-  set fuel := ps.length
-  clear_value fuel
-  induction fuel generalizing ps with
-  | zero => trivial
+  suffices ∀ (fuel : Nat) (ps : List (Pen P)), D1SafeTrace ps fuel →
+      TraceBrkAgree breakPure81_D1 breakPure81 reduceB ps fuel from
+    this (pens.drop start).length (pens.drop start) hsafe
+  intro fuel
+  induction fuel with
+  | zero => intro _ _; trivial
   | succ f ih =>
-    obtain ⟨hloc, hrest⟩ := hsafe
+    intro ps hsafe'
+    obtain ⟨hloc, hrest⟩ := hsafe'
     have hagree : LocalBrkAgree breakPure81_D1 breakPure81 ps := by
       intro pre hpre a ha n hn
       exact breakPure81_D1_eq_of_safe a.dir (pre.take n) (pre.drop n) (hloc pre hpre a ha n hn)
@@ -362,8 +345,9 @@ private theorem featureSeq_len_le_half (d : Dir) (xs : List (Pen P)) (offset : N
         have hbc := (List.isChain_cons_cons.mp htail).1
         exact other_dir (dir_next hbc) hb
     have hrec := ih (offset + 2) htail.tail hbs_head
-    simp only [featureSeq, List.zipIdx_cons, List.filterMap_cons, ha, not_true_eq_false,
-      ite_false, hb, ite_true, List.length_cons] at hrec ⊢
+    have hstep : (featureSeq d (a :: b :: bs) offset).length = (featureSeq d bs (offset + 2)).length + 1 := by
+      simp [featureSeq, List.zipIdx_cons, ha, hb, Nat.add_assoc]
+    simp only [hstep, List.length_cons]
     omega
 
 /-- 辅助引理：单步 `reduceB` 保持共端链（无需几何前提）。 -/
@@ -430,7 +414,7 @@ private theorem reduceB_chain_step (ps : List (Pen P)) (w : Win P)
             have htail_take : ((ps.take t).drop (3 + 2 * m)).tail =
                 (ps.drop ((3 + 2 * m) + 1)).take (((ps.take t).drop (3 + 2 * m)).length - 1) := by
               rw [List.tail_drop, List.drop_take]; congr 1
-              simp [List.length_drop, List.length_take_of_le ht_le]
+              simp [List.length_drop, List.length_take_of_le ht_le]; omega
             have hc_full := FM33.Absorb.B.cutAt_take_eq a.dir f (ps.drop ((3 + 2 * m) + 1)) _ c (htail_take ▸ hc)
             have hch_app := (FM33.Combo.WellFormed.cutAt_even_chain a.dir f _ _ c hch_f hf_dir hc_full).2
             simp only [Option.getD_some, reduceB, hseg_end, ite_true]
@@ -449,23 +433,21 @@ theorem traceD1_eq_combo_short (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain links) (hlen : pens.length ≤ 9) :
     traceD1 pens start = traceB81 pens start := by
   apply traceD1_eq_combo
-  have hps_len : (pens.drop start).length ≤ 9 := by simp; omega
-  have hps_ch : (pens.drop start).IsChain links := ch.drop start
-  set ps := pens.drop start
-  set fuel := ps.length
-  clear_value fuel
-  induction fuel generalizing ps with
-  | zero => trivial
+  suffices ∀ (fuel : Nat) (ps : List (Pen P)), ps.length ≤ 9 → ps.IsChain links → D1SafeTrace ps fuel from
+    this (pens.drop start).length (pens.drop start) (by simp; omega) (ch.drop start)
+  intro fuel
+  induction fuel with
+  | zero => intro _ _ _; trivial
   | succ f ih =>
+    intro ps hps_len hps_ch
     refine ⟨?_, ?_⟩
     · intro pre hpre a ha n hn hdrop3
       obtain ⟨z, hz⟩ := (List.mem_inits _ _).mp hpre
       have hpre_len : pre.length ≤ 9 := by
-        have := congrArg List.length hz; simp at this; omega
-      have hpre_ch : pre.IsChain links := by
-        have := List.isChain_append.mp (hz ▸ hps_ch); exact this.1
+        have := congrArg List.length hz; simp only [List.length_append] at this; omega
+      have hpre_ch : pre.IsChain links := (List.isChain_append.mp (hz ▸ hps_ch)).1
       simp only [sizes, List.mem_map, List.mem_range] at hn
-      obtain ⟨m, hm, rfl⟩ := hn
+      obtain ⟨m, _, rfl⟩ := hn
       simp only [List.length_drop] at hdrop3
       have h5 : 3 + 2 * m ≤ 5 := by omega
       have htk_ch : (pre.take (3 + 2 * m)).IsChain links := hpre_ch.take _
@@ -474,9 +456,12 @@ theorem traceD1_eq_combo_short (pens : List (Pen P)) (start : Nat)
         | nil => simp at ha
         | cons p0 ps0 =>
           simp only [List.head?_cons, Option.some.injEq] at ha
-          subst ha
-          simp only [List.take_succ_cons, List.head?_cons, Option.mem_def, Option.some.injEq]
-          rintro _ rfl; rfl
+          cases ha
+          intro x hx
+          have hsub : 3 + 2 * m = (2 + 2 * m) + 1 := by omega
+          rw [hsub, List.take_succ_cons] at hx
+          simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hx
+          subst hx; rfl
       apply D1SafeSeq_of_len_le_two
       have hfeat := featureSeq_len_le_half a.dir (pre.take (3 + 2 * m)) 0 htk_ch htk_hd
       have htk_len : (pre.take (3 + 2 * m)).length ≤ 5 := by simp; omega
@@ -603,9 +588,8 @@ theorem observeBreakFractal81_D2_eq (d : Dir) (l : FeatureElem P) (hasGap₀ : B
         dsimp only at hgap ⊢
         by_cases hturn : (if d = .up then decide (m.range.strictDown r.range) else decide (m.range.strictUp r.range)) = true
         · have hturn_prop : (if d = .up then m.range.strictDown r.range else m.range.strictUp r.range) := by
-            cases hd : d <;> simp_all
-          rw [ite_eq_left hturn_prop] at hgap
-          rw [ite_eq_left hturn_prop]
+            cases d <;> simp_all
+          rw [ite_eq_left hturn_prop] at hgap ⊢
           dsimp only
           have hgap_eq : decide (hasFeatureGap l m) = hasGap₀ := hgap
           cases hasGap₀
@@ -631,7 +615,7 @@ theorem observeBreakFractal81_D2_eq (d : Dir) (l : FeatureElem P) (hasGap₀ : B
               · rw [ite_eq_right ha, ite_eq_right ha]
                 exact observeBreakFractal81_D2_locked_second d l tip base (i + 1) u' v' cnt ps
         · have hturn_not : ¬ (if d = .up then m.range.strictDown r.range else m.range.strictUp r.range) := by
-            cases hd : d <;> simp_all
+            cases d <;> simp_all
           have hturn_f : (if d = .up then decide (m.range.strictDown r.range) else decide (m.range.strictUp r.range)) = false :=
             Bool.eq_false_iff.mpr hturn
           rw [ite_eq_right hturn_not] at hgap ⊢
@@ -651,8 +635,7 @@ theorem observeBreakFractal81_D2_eq (d : Dir) (l : FeatureElem P) (hasGap₀ : B
               rw [ite_eq_right ha]
               exact ih (i + 1) u' v' cnt hgap
 
-/-- D2 几何不产生伪缺口条件：若原始首笔无缺口，则在后续所有反向笔上均不越过 `l` 的近端边界
-（若原始首笔已有缺口，因方向性合并只会收窄朝向 `tip`，缺口必然保持，故无需额外限制）。 -/
+/-- D2 局部缺口不变条件：对给定分界前末元素 `l` 与分界后笔列，首次形成右转时缺口判定与原始首笔一致。 -/
 def D2NoSpuriousGap (d : Dir) (before after : List (Pen P)) : Prop :=
   match (stdFeatureSeq d (featureSeq d before)).getLast?, after with
   | some l, f :: s :: t :: rest =>
@@ -679,12 +662,19 @@ theorem breakPure81_D2_eq_of_safe (d : Dir) (before after : List (Pen P))
         | nil => rfl
         | cons t rest =>
           dsimp only at hsafe ⊢
-          split_ifs
-          · rfl
-          · rfl
-          · exact observeBreakFractal81_D2_eq d l (decide (hasFeatureGap l (elem f before.length)))
-              f.start.pivot.extreme f.stop.pivot.extreme (before.length + 1)
-              [elem f before.length] [] false (s :: t :: rest) hsafe
+          by_cases hg1 : (f.dir = d || s.dir ≠ d || t.dir = d ||
+              !decide (overlapsList f.range [s.range, t.range])) = true
+          · rw [ite_eq_left hg1, ite_eq_left hg1]
+          · rw [ite_eq_right hg1, ite_eq_right hg1]
+            by_cases hg2 : (!advances d (if d = .up then l.range.hi else l.range.lo) f.start.pivot.extreme) = true
+            · rw [ite_eq_left hg2, ite_eq_left hg2]
+            · rw [ite_eq_right hg2, ite_eq_right hg2]
+              have heq := observeBreakFractal81_D2_eq d l (decide (hasFeatureGap l (elem f before.length)))
+                f.start.pivot.extreme f.stop.pivot.extreme (before.length + 1)
+                [elem f before.length] [] false (s :: t :: rest) hsafe
+              by_cases hgap : hasFeatureGap l (elem f before.length)
+              · simpa [hgap] using heq
+              · simpa [hgap] using heq
 
 /-- 若原始首笔之后至多 1 根反向笔（例如 `after.length ≤ 4` 的交替链），则不可能既先并入又后右转，
 `D2GapUnchanged` 恒成立。 -/
@@ -692,65 +682,53 @@ theorem D2GapUnchanged_of_two_pens (d : Dir) (l m₀ : FeatureElem P) (tip : P) 
     (s t : Pen P) (rest : List (Pen P))
     (hs : s.dir = d) (hrest : ∀ q ∈ rest, q.dir = d) :
     D2GapUnchanged d l (decide (hasFeatureGap l m₀)) tip i [m₀] (s :: t :: rest) := by
+  have hsingle : ∀ (m : FeatureElem P) (j : Nat) (qs : List (Pen P)),
+      (∀ q ∈ qs, q.dir = d) → D2GapUnchanged d l (decide (hasFeatureGap l m₀)) tip j [m] qs := by
+    intro m j qs hqs
+    induction qs generalizing j with
+    | nil => trivial
+    | cons q qs' ihq =>
+      have hqd := hqs q (by simp)
+      simp only [D2GapUnchanged, hqd, not_true_eq_false, ite_false, List.reverse_singleton]
+      by_cases ha : advances d tip q.stop.pivot.extreme = true
+      · rw [ite_eq_left ha]; trivial
+      · rw [ite_eq_right ha]; exact ihq (j + 1) (fun x hx => hqs x (by simp [hx]))
   simp only [D2GapUnchanged, hs, not_true_eq_false, ite_false, List.reverse_singleton]
-  split_ifs
-  · trivial
-  · simp only [D2GapUnchanged]
+  by_cases ha1 : advances d tip s.stop.pivot.extreme = true
+  · rw [ite_eq_left ha1]; trivial
+  · rw [ite_eq_right ha1]
+    simp only [D2GapUnchanged]
     set et : FeatureElem P := ⟨t.range, ⟨i + 1, i + 1, Nat.le_refl _⟩⟩
     by_cases ht : t.dir ≠ d
     · simp only [ite_eq_left ht, pushFeature]
       by_cases hinc : hasInclusion m₀.range et.range
       · simp only [ite_eq_left hinc, pushFeature, List.reverse_singleton]
-        split_ifs
-        · trivial
-        · -- 剩余笔 `rest` 全满足 `q.dir = d`，栈长始终为 1
-          set m1 : FeatureElem P := ⟨(mergePair d ⟨m₀.range, m₀.penSpan, m₀.penSpan.first, m₀.penSpan.first⟩
-            ⟨et.range, et.penSpan, et.penSpan.first, et.penSpan.first⟩).range,
-            (mergePair d ⟨m₀.range, m₀.penSpan, m₀.penSpan.first, m₀.penSpan.first⟩
-            ⟨et.range, et.penSpan, et.penSpan.first, et.penSpan.first⟩).source⟩
-          suffices ∀ j (qs : List (Pen P)), (∀ q ∈ qs, q.dir = d) →
-              D2GapUnchanged d l (decide (hasFeatureGap l m₀)) tip j [m1] qs from this (i + 2) rest hrest
-          intro j qs hqs
-          induction qs generalizing j with
-          | nil => trivial
-          | cons q qs' ihq =>
-            have hqd := hqs q (by simp)
-            simp only [D2GapUnchanged, hqd, not_true_eq_false, ite_false, List.reverse_singleton]
-            split_ifs
-            · trivial
-            · exact ihq (j + 1) (fun x hx => hqs x (by simp [hx]))
+        by_cases ha2 : advances d tip t.stop.pivot.extreme = true
+        · rw [ite_eq_left ha2]; trivial
+        · rw [ite_eq_right ha2]; exact hsingle _ (i + 2) rest hrest
       · simp only [ite_eq_right hinc, List.reverse_cons, List.reverse_singleton, List.singleton_append]
-        split_ifs
-        · rfl
-        · trivial
-        · -- 未形成右转，后续 `rest` 全满足 `q.dir = d`，栈保持 `[et, m₀]` 且仍不右转
-          rename_i hnt _
-          suffices ∀ j (qs : List (Pen P)), (∀ q ∈ qs, q.dir = d) →
-              D2GapUnchanged d l (decide (hasFeatureGap l m₀)) tip j [et, m₀] qs from this (i + 2) rest hrest
-          intro j qs hqs
-          induction qs generalizing j with
-          | nil => trivial
-          | cons q qs' ihq =>
-            have hqd := hqs q (by simp)
-            simp only [D2GapUnchanged, hqd, not_true_eq_false, ite_false,
-              List.reverse_cons, List.reverse_singleton, List.singleton_append, ite_eq_right hnt]
-            split_ifs
-            · trivial
-            · exact ihq (j + 1) (fun x hx => hqs x (by simp [hx]))
+        by_cases hturn : (if d = .up then m₀.range.strictDown et.range else m₀.range.strictUp et.range)
+        · rw [ite_eq_left hturn]
+        · rw [ite_eq_right hturn]
+          by_cases ha2 : advances d tip t.stop.pivot.extreme = true
+          · rw [ite_eq_left ha2]; trivial
+          · rw [ite_eq_right ha2]
+            suffices ∀ j (qs : List (Pen P)), (∀ q ∈ qs, q.dir = d) →
+                D2GapUnchanged d l (decide (hasFeatureGap l m₀)) tip j [et, m₀] qs from this (i + 2) rest hrest
+            intro j qs hqs
+            induction qs generalizing j with
+            | nil => trivial
+            | cons q qs' ihq =>
+              have hqd := hqs q (by simp)
+              simp only [D2GapUnchanged, hqd, not_true_eq_false, ite_false,
+                List.reverse_cons, List.reverse_singleton, List.singleton_append, ite_eq_right hturn]
+              by_cases ha3 : advances d tip q.stop.pivot.extreme = true
+              · rw [ite_eq_left ha3]; trivial
+              · rw [ite_eq_right ha3]; exact ihq (j + 1) (fun x hx => hqs x (by simp [hx]))
     · simp only [ite_eq_right ht, List.reverse_singleton]
-      split_ifs
-      · trivial
-      · suffices ∀ j (qs : List (Pen P)), (∀ q ∈ qs, q.dir = d) →
-            D2GapUnchanged d l (decide (hasFeatureGap l m₀)) tip j [m₀] qs from this (i + 2) rest hrest
-        intro j qs hqs
-        induction qs generalizing j with
-        | nil => trivial
-        | cons q qs' ihq =>
-          have hqd := hqs q (by simp)
-          simp only [D2GapUnchanged, hqd, not_true_eq_false, ite_false, List.reverse_singleton]
-          split_ifs
-          · trivial
-          · exact ihq (j + 1) (fun x hx => hqs x (by simp [hx]))
+      by_cases ha2 : advances d tip t.stop.pivot.extreme = true
+      · rw [ite_eq_left ha2]; trivial
+      · rw [ite_eq_right ha2]; exact hsingle m₀ (i + 2) rest hrest
 
 /-- D2 轨迹一致条件：沿组合候选轨迹每一步候选均满足 `D2NoSpuriousGap`。 -/
 def D2SafeTrace (ps : List (Pen P)) : Nat → Prop
@@ -770,13 +748,15 @@ theorem traceD2_eq_combo (pens : List (Pen P)) (start : Nat)
   rw [← traceBWith_combo]
   unfold traceD2 traceBWith
   apply walkBWith_congr_brk
-  set ps := pens.drop start
-  set fuel := ps.length
-  clear_value fuel
-  induction fuel generalizing ps with
-  | zero => trivial
+  suffices ∀ (fuel : Nat) (ps : List (Pen P)), D2SafeTrace ps fuel →
+      TraceBrkAgree breakPure81_D2 breakPure81 reduceB ps fuel from
+    this (pens.drop start).length (pens.drop start) hsafe
+  intro fuel
+  induction fuel with
+  | zero => intro _ _; trivial
   | succ f ih =>
-    obtain ⟨hloc, hrest⟩ := hsafe
+    intro ps hsafe'
+    obtain ⟨hloc, hrest⟩ := hsafe'
     have hagree : LocalBrkAgree breakPure81_D2 breakPure81 ps := by
       intro pre hpre a ha n hn
       exact breakPure81_D2_eq_of_safe a.dir (pre.take n) (pre.drop n) (hloc pre hpre a ha n hn)
@@ -794,21 +774,19 @@ theorem traceD2_eq_combo_short (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain links) (hlen : pens.length ≤ 7) :
     traceD2 pens start = traceB81 pens start := by
   apply traceD2_eq_combo
-  have hps_len : (pens.drop start).length ≤ 7 := by simp; omega
-  have hps_ch : (pens.drop start).IsChain links := ch.drop start
-  set ps := pens.drop start
-  set fuel := ps.length
-  clear_value fuel
-  induction fuel generalizing ps with
-  | zero => trivial
+  suffices ∀ (fuel : Nat) (ps : List (Pen P)), ps.length ≤ 7 → ps.IsChain links → D2SafeTrace ps fuel from
+    this (pens.drop start).length (pens.drop start) (by simp; omega) (ch.drop start)
+  intro fuel
+  induction fuel with
+  | zero => intro _ _ _; trivial
   | succ f ih =>
+    intro ps hps_len hps_ch
     refine ⟨?_, ?_⟩
     · intro pre hpre a ha n hn
       obtain ⟨z, hz⟩ := (List.mem_inits _ _).mp hpre
       have hpre_len : pre.length ≤ 7 := by
-        have := congrArg List.length hz; simp at this; omega
-      have hpre_ch : pre.IsChain links := by
-        have := List.isChain_append.mp (hz ▸ hps_ch); exact this.1
+        have := congrArg List.length hz; simp only [List.length_append] at this; omega
+      have hpre_ch : pre.IsChain links := (List.isChain_append.mp (hz ▸ hps_ch)).1
       simp only [sizes, List.mem_map, List.mem_range] at hn
       obtain ⟨m, _, rfl⟩ := hn
       unfold D2NoSpuriousGap
@@ -827,8 +805,6 @@ theorem traceD2_eq_combo_short (pens : List (Pen P)) (start : Nat)
               have hdrop_len : (pre.drop (3 + 2 * m)).length = rest.length + 3 := by rw [hd]; simp
               have hrest_le : rest.length ≤ 1 := by simp [List.length_drop] at hdrop_len; omega
               have hch_after : (f0 :: s0 :: t0 :: rest).IsChain links := hd ▸ hpre_ch.drop (3 + 2 * m)
-              -- 若入口门不通过，两个 breakPure 都返回 none？注意 D2NoSpuriousGap 未带入口门条件，
-              -- 需分 s0.dir = a.dir；当 pre 满足交替链且 3+2m 为奇数、首笔为 a，f0 必与 a 反向，故 s0 必与 a 同向！
               have hf0_dir : f0.dir ≠ a.dir := by
                 have hparity : ∀ (k : Nat) (xs : List (Pen P)) (p0 q : Pen P),
                     (p0 :: xs).IsChain links → (p0 :: xs)[k]? = some q →
@@ -845,13 +821,14 @@ theorem traceD2_eq_combo_short (pens : List (Pen P)) (start : Nat)
                       have hrec := ihk xs1 p1 q hch1 (by simpa using hq)
                       have hne01 := dir_next h01
                       refine ⟨fun he => ?_, fun ho => ?_⟩
-                      · exact other_dir (hrec.2 (by omega)) hne01.symm
+                      · have hq1 : q.dir ≠ p1.dir := hrec.2 (by omega)
+                        cases hqd : q.dir <;> cases hp0d : p0.dir <;> cases hp1d : p1.dir <;> simp_all
                       · rw [hrec.1 (by omega)]; exact hne01.symm
                 cases pre with
                 | nil => simp at ha
                 | cons p0 ps0 =>
                   simp only [List.head?_cons, Option.some.injEq] at ha
-                  subst ha
+                  cases ha
                   have hget : (a :: ps0)[3 + 2 * m]? = some f0 := by
                     have := congrArg List.head? hd
                     simpa [List.head?_drop] using this
@@ -901,34 +878,36 @@ theorem sweep_eq_sweep1_iff (a : Pen P) (xs : List (Pen P)) :
       | nil =>
         simp only [sweep, sweep1]
         split_ifs
-        · cases splice? a b <;> simp [sweep]
+        · cases splice? a b <;> simp
         · simp
       | cons y xs3 =>
         cases xs3 with
         | nil =>
           simp only [sweep, sweep1]
           split_ifs
-          · cases splice? a b <;> simp [sweep]
+          · cases splice? a b <;> simp
           · simp
         | cons c rest =>
           simp only [sweep, sweep1]
           by_cases hab : a.range.contains b.range
-          · simp only [ite_eq_left hab, true_implies]
+          · simp only [ite_eq_left hab]
             cases hsp1 : splice? a b with
             | none => simp
             | some g =>
               dsimp only
               by_cases hgc : g.range.contains c.range
-              · simp only [ite_eq_left hgc, true_implies]
+              · simp only [ite_eq_left hgc]
                 cases hsp2 : splice? g c with
-                | none => simp
+                | none => simp [sweep, hgc, hsp2]
                 | some g' =>
-                  simp only [reduceCtorEq, iff_false]
-                  intro heq
-                  have hex := congrArg Cut.extra heq
-                  dsimp only at hex
-                  omega
-              · simp [hgc]
+                  simp only [sweep, ite_eq_left hgc, hsp2]
+                  constructor
+                  · intro heq
+                    have hex := congrArg Cut.extra heq
+                    dsimp only at hex
+                    omega
+                  · intro h; simp at h
+              · simp [sweep, hgc]
           · simp [hab]
 
 /-- 余尾不超过 3 笔时，`sweep` 与 `sweep1` 无条件相等。 -/
@@ -1022,19 +1001,21 @@ theorem traceD3_eq_combo (pens : List (Pen P)) (start : Nat)
   rw [← traceBWith_combo]
   unfold traceD3 traceBWith
   apply walkBWith_congr_red
-  set ps := pens.drop start
-  set fuel := ps.length
-  clear_value fuel
-  induction fuel generalizing ps with
-  | zero => trivial
+  suffices ∀ (fuel : Nat) (ps : List (Pen P)), D3NoDoubleSweepTrace ps fuel →
+      TraceRedAgree breakPure81 reduceB1 reduceB ps fuel from
+    this (pens.drop start).length (pens.drop start) hsafe
+  intro fuel
+  induction fuel with
+  | zero => intro _ _; trivial
   | succ f ih =>
+    intro ps hsafe'
     simp only [TraceRedAgree, winnerWith_combo]
-    simp only [D3NoDoubleSweepTrace] at hsafe
+    simp only [D3NoDoubleSweepTrace] at hsafe'
     cases hw : winner81 0 0 ps with
     | none => trivial
     | some w =>
-      rw [hw] at hsafe
-      obtain ⟨hsw, hrest⟩ := hsafe
+      rw [hw] at hsafe'
+      obtain ⟨hsw, hrest⟩ := hsafe'
       have hred_eq : reduceB1 w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0) (ps.drop (w.size + 1)) =
           reduceB w.cut w.row.seg.endedBy (w.row.confirmIdx.getD 0) (ps.drop (w.size + 1)) := by
         unfold reduceB1 reduceB
@@ -1049,19 +1030,18 @@ theorem traceD3_eq_combo_short (pens : List (Pen P)) (start : Nat)
     (hlen : pens.length ≤ 9) :
     traceD3 pens start = traceB81 pens start := by
   apply traceD3_eq_combo
-  have hps_len : (pens.drop start).length ≤ 9 := by simp; omega
-  set ps := pens.drop start
-  set fuel := ps.length
-  clear_value fuel
-  induction fuel generalizing ps with
-  | zero => trivial
+  suffices ∀ (fuel : Nat) (ps : List (Pen P)), ps.length ≤ 9 → D3NoDoubleSweepTrace ps fuel from
+    this (pens.drop start).length (pens.drop start) (by simp; omega)
+  intro fuel
+  induction fuel with
+  | zero => intro _ _; trivial
   | succ f ih =>
+    intro ps hps_len
     simp only [D3NoDoubleSweepTrace]
     cases hw : winner81 0 0 ps with
     | none => trivial
     | some w =>
-      have hstep := FM33.Combo.WellFormed.reduceB_len_step ps w hw
-      dsimp only at hstep
+      have hstep := (FM33.Combo.WellFormed.reduceB_len_step ps w hw).2
       refine ⟨?_, ih _ (by omega)⟩
       intro hng a rest hdrop
       apply sweep_eq_sweep1_of_len_le_three
@@ -1076,16 +1056,19 @@ theorem traceD3_eq_combo_short (pens : List (Pen P)) (start : Nat)
       obtain ⟨r, hbrk, seg, hseg, f0, _, hcut_all⟩ := hcand
       have hdrop_len_ge3 : 3 ≤ ((ps.take t).drop (3 + 2 * m)).length := by
         unfold breakPure81 at hbrk
-        cases (stdFeatureSeq a0.dir (featureSeq a0.dir ((ps.take t).take (3 + 2 * m)))).getLast? <;> try contradiction
-        cases hd : (ps.take t).drop (3 + 2 * m) with
-        | nil => simp [hd] at hbrk
-        | cons _ r1 =>
-          cases r1 with
+        cases hlast : (stdFeatureSeq a0.dir (featureSeq a0.dir ((ps.take t).take (3 + 2 * m)))).getLast? with
+        | none => simp [hlast] at hbrk
+        | some l =>
+          rw [hlast] at hbrk
+          cases hd : (ps.take t).drop (3 + 2 * m) with
           | nil => simp [hd] at hbrk
-          | cons _ r2 =>
-            cases r2 with
+          | cons _ r1 =>
+            cases r1 with
             | nil => simp [hd] at hbrk
-            | cons _ _ => simp
+            | cons _ r2 =>
+              cases r2 with
+              | nil => simp [hd] at hbrk
+              | cons _ _ => simp
       have ⟨hw_size, hw_ci, hce_le⟩ : w.size = 3 + 2 * m ∧
           w.row.confirmIdx = some (((ps.take t).drop (3 + 2 * m)).length - 1) ∧
           w.cut.extra ≤ ((ps.take t).drop (3 + 2 * m)).length - 1 := by
@@ -1102,7 +1085,11 @@ theorem traceD3_eq_combo_short (pens : List (Pen P)) (start : Nat)
           cases hc; cases hw_eq
           exact ⟨rfl, rfl, Nat.zero_le _⟩
       have hlen_rest := congrArg List.length hdrop
-      simp only [Cut.apply, List.length_drop, List.length_cons, hw_size, hw_ci, Option.getD_some] at hlen_rest
+      simp only [Cut.apply, List.length_drop, List.length_cons, hw_size, hw_ci, Option.getD_some,
+        List.length_take_of_le ht_le] at hlen_rest
+      have ht_len : ((ps.take t).drop (3 + 2 * m)).length = t - (3 + 2 * m) := by
+        simp [List.length_drop, List.length_take_of_le ht_le]
+      rw [ht_len] at hdrop_len_ge3 hce_le
       omega
 
 end FM33.Combo.Variants.Agree

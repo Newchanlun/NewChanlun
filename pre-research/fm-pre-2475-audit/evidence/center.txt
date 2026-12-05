@@ -1,0 +1,14 @@
+   241	pub fn center_from_segments(a: &UnitRange, b: &UnitRange, c: &UnitRange) -> Option<Center> {
+   242	    // 支1：方向交替（§6.1，DirAlternates）。
+   243	    if !dir_alternates(a, b, c) {
+   244	        return None;
+   245	    }
+   246	    // 支2：全三段核心非空（口径 B，§6.3/§6.4——已含第三段贯穿，637号）。★#321 裁定（2026-07-26）：
+   247	    // 从严——单点核心 `zd==zg` 不成立，须严格 `zd<zg`（与 #290 裁定 B / Python 三方对齐）。
+   248	    let zd = compute_zd(a, b, c);
+   249	    let zg = compute_zg(a, b, c);
+   250	    if zd >= zg {
+   251	        return None;
+   252	    }
+   253	    // 两支全成立 ⟹ 真中枢。核心 = 全三段 [zd,zg]（口径 B）；外缘 = 三段 dd/gg。
+   254	    Some(Center {

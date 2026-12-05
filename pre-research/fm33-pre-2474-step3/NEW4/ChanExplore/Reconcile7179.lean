@@ -8,7 +8,8 @@ namespace FM33.Reconcile7179
 
 open Chan.Defs.Base Chan.Defs.Alt Chan.Defs.Order
 open FM33
-open FM33.Absorb (Cut splice? cutAt reduce)
+open FM33.Absorb (Cut splice? cutAt reduce locate_all cut_located dir_next other_dir
+  chain_first_le splice_ready not_adv_flip_iff lift_stop adv_flip_not_adv fracIdx_lower A2)
 
 variable {P : Type _} [LinearOrder P]
 
@@ -127,7 +128,7 @@ theorem rule71After_iff_scanMain (d : Dir) (f s t : Pen P) (rest : List (Pen P))
       scanMain d f.start.pivot.extreme f.stop.pivot.extreme (s :: t :: rest) = some .noGap := by
   obtain ⟨⟨hfs_dir, _⟩, hst_chain⟩ := List.isChain_cons_cons.mp hch
   obtain ⟨⟨hst_dir, hst_link⟩, _⟩ := List.isChain_cons_cons.mp hst_chain
-  have hs_dir : s.dir = d := FM33.Absorb.other_dir hfs_dir hf
+  have hs_dir : s.dir = d := other_dir hfs_dir hf
   have ht_dir : t.dir ≠ d := by
     intro heq
     exact hst_dir (hs_dir.trans heq.symm)
@@ -152,7 +153,7 @@ theorem rule71After_iff_scanMain (d : Dir) (f s t : Pen P) (rest : List (Pen P))
         simp [scanMain, hsf, hs_dir, ht1f, ht_dir, ht2f, hcont, firstBreak_iff_scanMain]
 
 /-- B.2 定理一（观察器层）：在交替共端与方向几何下，`rule71After` 与现行主线第一种情况观察器
-`observeBreak d .noGap` 完全等价（不要求无并列）。 -/
+`observeBreak d .noGap` 完全等价（有并列也等价）。 -/
 theorem rule71After_iff_observeBreak_noGap (d : Dir) (f s t : Pen P) (rest : List (Pen P))
     (i j : Nat)
     (hch : (f :: s :: t :: rest).IsChain follows)
@@ -192,13 +193,6 @@ theorem rule71_iff_segmentBreak_main_noGap (d : Dir) (pens : List (Pen P)) (pivo
         ((pens.take pivot).length + 1) [elem f (pens.take pivot).length] [] false false (s :: t :: rest) := by
     unfold segmentBreak
     rw [hl]
-    have hnot : ¬ (f.dir = d ∨ s.dir ≠ d ∨ t.dir = d ∨ ¬ overlapsList f.range [s.range, t.range]) := by
-      intro h
-      rcases h with h | h | h | h
-      · exact hf h
-      · exact h hs
-      · exact ht h
-      · exact h hov
     have hcond : (decide (f.dir = d) || decide (s.dir ≠ d) || decide (t.dir = d) ||
         !decide (overlapsList f.range [s.range, t.range])) = false := by
       simp [hf, hs, ht, hov]
@@ -239,12 +233,6 @@ def oldCase1Single (d : Dir) (a : OldFeatElem P) (f : Pen P) (pivot : Nat) (init
   let st0 : FirstState P := ⟨d, [a, b], initDir, 0, none, false, []⟩
   oldCase1Loop d a b (pivot + 1) st0 xs
 
-private def elemNear (d : Dir) (e : OldFeatElem P) : P :=
-  if d = .up then e.high else e.low
-
-private def elemFar (d : Dir) (e : OldFeatElem P) : P :=
-  if d = .up then e.low else e.high
-
 private def killedInv (d : Dir) (a b : OldFeatElem P) (st : FirstState P) : Prop :=
   st.segDir = d ∧
   ∃ c tail, st.std = a :: b :: c :: tail ∧
@@ -266,14 +254,12 @@ private theorem appendFeature_preserves_killed (d : Dir) (a b : OldFeatElem P)
     · exact ⟨c, [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
     · exact ⟨c, [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
     · exact ⟨c, [], hstd, hpeak⟩
-    · -- R3 分支：因 `peak = isPeak d b c = true`，进入 R3 必有 `gapAB = true` 且 `leftInc = true`
-      have hpeak_bc : isPeak st.segDir b c = true := by simpa [hdir] using hpeak
+    · have hpeak_bc : isPeak st.segDir b c = true := by simpa [hdir] using hpeak
       have hgap_and_left : hasGapAB d b c = true ∧ (p.range.hi ≤ c.high ∧ c.low ≤ p.range.lo) := by
         simp only [hpeak_bc, Bool.true_and, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
           Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq, decide_eq_false_iff_not,
           not_or, not_not, hdir] at hr2
-        rcases hr2 with ⟨hgap, hleft⟩
-        exact ⟨hgap, hleft⟩
+        exact hr2
       refine ⟨⟨(if st.dirState = .up then (max c.high p.range.hi, max c.low p.range.lo)
           else (min c.high p.range.hi, min c.low p.range.lo)).1,
         (if st.dirState = .up then (max c.high p.range.hi, max c.low p.range.lo)
@@ -342,9 +328,7 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
     have hgeo' : geometry d ps := fun q hq => hgeo q (List.mem_cons_of_mem _ hq)
     by_cases hp_dir : p.dir = d
     · by_cases habort : advances d f.start.pivot.extreme p.stop.pivot.extreme = true
-      · -- 顺向笔严格越过转折点 `tip`：scanMain 立刻为 none；
-        -- 若 `ps` 为空，oldCase1Loop 也为 false；若 `ps = q :: qs`，则下一笔 `q` 为反向笔且起点 = `p.stop` > `tip`，立即进入 killedInv！
-        have hscan : scanMain d f.start.pivot.extreme f.stop.pivot.extreme (p :: ps) = none := by
+      · have hscan : scanMain d f.start.pivot.extreme f.stop.pivot.extreme (p :: ps) = none := by
           simp [scanMain, habort]
         rw [hscan]
         simp only [oldCase1Loop, hp_dir, ite_true, reduceCtorEq, iff_false, Bool.not_eq_true]
@@ -354,9 +338,8 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
           obtain ⟨⟨hpq_dir, hpq_link⟩, _⟩ := List.isChain_cons_cons.mp hch'
           have hq_rev : q.dir ≠ d := by
             intro hq; exact hpq_dir (hp_dir.trans hq.symm)
-          have hq_not_d : ¬ q.dir = d := hq_rev
           unfold oldCase1Loop
-          rw [if_neg hq_not_d]
+          rw [if_neg hq_rev]
           have hpeak_bq : isPeak d ⟨f.range.hi, f.range.lo, pivot⟩ ⟨q.range.hi, q.range.lo, cursor + 1⟩ = true := by
             obtain ⟨hfn, _⟩ := hfit_f
             have hq_start : q.start.pivot.extreme = p.stop.pivot.extreme := by
@@ -371,8 +354,7 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
             dsimp only
             by_cases hinc : (decide (q.range.hi ≤ f.range.hi ∧ f.range.lo ≤ q.range.lo) ||
                 decide (f.range.hi ≤ q.range.hi ∧ q.range.lo ≤ f.range.lo)) = true
-            · -- 若互含，因 `isPeak d b q = true` 且 `q.range` 在段方向严格更极端，必为 `rightInc && moreExtreme`（R1）
-              have hr1 : decide (f.range.hi ≤ q.range.hi ∧ q.range.lo ≤ f.range.lo) = true ∧
+            · have hr1 : decide (f.range.hi ≤ q.range.hi ∧ q.range.lo ≤ f.range.lo) = true ∧
                   (if st.segDir = .up then decide (f.range.hi < q.range.hi) else decide (q.range.lo < f.range.lo)) = true := by
                 cases d <;> simp_all [isPeak] <;> grind
               simp [hinc, hr1.1, hr1.2, hb_eq]
@@ -389,8 +371,7 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
         simp only [oldCase1Loop, scanMain, hp_dir, ite_true, habort_f, Bool.false_eq_true, ite_false,
           not_true_eq_false, false_and]
         exact ih p (cursor + 1) st hb_eq hdir hpeak hnogap (fun _ => habort_f) hch' hgeo'
-    · -- `p.dir ≠ d`（反向笔）
-      have hprev_d : prev.dir = d := FM33.Absorb.other_dir hprev_dir.symm hp_dir
+    · have hprev_d : prev.dir = d := other_dir hprev_dir.symm hp_dir
       have hp_start_cap : advances d f.start.pivot.extreme p.start.pivot.extreme = false := by
         have h := hprev hprev_d
         rwa [hprev_link] at h
@@ -401,9 +382,7 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
         cases d <;> simp_all [near, far, advances] <;> grind
       have hrev_st : st.std.reverse = [⟨f.range.hi, f.range.lo, pivot⟩, a] := by simp [hb_eq]
       by_cases hbr : advances d.flip f.stop.pivot.extreme p.stop.pivot.extreme = true
-      · -- 反向笔严格破第一笔终点 `f.stop`，且起点未严格越过 `f.start`（允许并列）：
-        -- `scanMain` 返回 `some .noGap`；`appendFeature` 走 Tie1 或无包含追加 `p`，`caseOneConfirms` 为 `true`！
-        have hscan : scanMain d f.start.pivot.extreme f.stop.pivot.extreme (p :: ps) = some .noGap := by
+      · have hscan : scanMain d f.start.pivot.extreme f.stop.pivot.extreme (p :: ps) = some .noGap := by
           simp [scanMain, hp_stop_cap, hp_dir, hbr]
         rw [hscan]
         simp only [iff_true]
@@ -418,8 +397,7 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
           obtain ⟨hpn, hpf⟩ := hfit_p
           by_cases hinc : (decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo) ||
               decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo)) = true
-          · -- 必是与 `tip` 并列且破 `base`，即 `rightInc && tieExtreme && !leftInc && peak && !gapAB`（Tie1）
-            have hnot_r1 : ¬ (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) = true ∧
+          · have hnot_r1 : ¬ (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) = true ∧
                 (if st.segDir = .up then decide (f.range.hi < p.range.hi) else decide (p.range.lo < f.range.lo)) = true) := by
               cases d <;> simp_all [near, far, advances, Dir.flip] <;> grind
             have htie1 : decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) = true ∧
@@ -437,9 +415,7 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
         have hc : (appendFeature st cursor p).std[2]? = some ⟨p.range.hi, p.range.lo, cursor⟩ := by
           simp [hstd_p]
         simp [hc, hconf]
-      · -- 反向笔未破终点 `f.stop` 且未破起点 `f.start`：即 `p ⊂ f`（`leftInc = true`），
-        -- `appendFeature` 走 R2 原样返回 `st`；`scanMain` 与 `oldCase1Loop` 双双进入 `ps`！
-        have hbr_f : advances d.flip f.stop.pivot.extreme p.stop.pivot.extreme = false :=
+      · have hbr_f : advances d.flip f.stop.pivot.extreme p.stop.pivot.extreme = false :=
           Bool.eq_false_iff.mpr hbr
         have happ_eq : appendFeature st cursor p = st := by
           unfold appendFeature
@@ -503,7 +479,7 @@ theorem observeBreakFractal81_noGap_eq (d : Dir) (tip base : P) (i : Nat)
     · rfl
     · exact ih _ _ _ _ _
 
-/-- `Combo.breakPure81` 在第一种情况入口门成立时精确等于 `scanFractal`（从而等价于 `fracIdx.isSome`）。 -/
+/-- `Combo.breakPure81` 在第一种情况入口门成立时精确等于 `scanFractal`。 -/
 theorem breakPure81_noGap_eq_scanFractal (d : Dir) (before : List (Pen P))
     (f s t : Pen P) (rest : List (Pen P))
     (hgate : Case1Gate d before (f :: s :: t :: rest))
@@ -559,7 +535,7 @@ private theorem markForward_eq_mark_of_fracIdx (d : Dir) (tip L : P) (i last k :
   induction xs generalizing L i last with
   | nil => simp [fracIdx] at h
   | cons p ps ih =>
-    have hlow := FM33.Absorb.fracIdx_lower d tip L i k (p :: ps) h
+    have hlow := fracIdx_lower d tip L i k (p :: ps) h
     have hsub : k - i + 1 = (k - i) + 1 := rfl
     rw [hsub, List.take_succ_cons]
     simp only [fracIdx] at h
@@ -574,27 +550,27 @@ private theorem markForward_eq_mark_of_fracIdx (d : Dir) (tip L : P) (i last k :
         rw [ite_eq_left hhit, ite_eq_left hhit]
       · rename_i hmiss
         rw [ite_eq_right hmiss, ite_eq_right hmiss]
-        have hlow' := FM33.Absorb.fracIdx_lower d tip _ (i + 1) k ps h
+        have hlow' := fracIdx_lower d tip _ (i + 1) k ps h
         have hsub' : k - i = k - (i + 1) + 1 := by omega
         rw [hsub']
         by_cases hupd : advances d L p.stop.pivot.extreme = true ∨ p.stop.pivot.extreme = L
         · have hnotbr : advances d.flip L p.stop.pivot.extreme ≠ true :=
-            (FM33.Absorb.not_adv_flip_iff d L p.stop.pivot.extreme).mp hupd
+            (not_adv_flip_iff d L p.stop.pivot.extreme).mp hupd
           have hlift : (if advances d L p.stop.pivot.extreme = true then p.stop.pivot.extreme else L) =
-              p.stop.pivot.extreme := FM33.Absorb.lift_stop d L p.stop.pivot.extreme hnotbr
+              p.stop.pivot.extreme := lift_stop d L p.stop.pivot.extreme hnotbr
           rw [hlift] at h
           rw [ite_eq_left hupd, ite_eq_left hupd]
           exact ih p.stop.pivot.extreme (i + 1) i h
         · have hbr : advances d.flip L p.stop.pivot.extreme = true :=
-            not_not.mp ((FM33.Absorb.not_adv_flip_iff d L p.stop.pivot.extreme).not.mp hupd)
+            not_not.mp ((not_adv_flip_iff d L p.stop.pivot.extreme).not.mp hupd)
           have hna : advances d L p.stop.pivot.extreme = false :=
-            FM33.Absorb.adv_flip_not_adv d L p.stop.pivot.extreme hbr
+            adv_flip_not_adv d L p.stop.pivot.extreme hbr
           simp only [hna, Bool.false_eq_true, ite_false] at h
           rw [ite_eq_right hupd, ite_eq_right hupd]
           exact ih L (i + 1) last h
     · rename_i hsame
       rw [ite_eq_right hsame, ite_eq_right hsame]
-      have hlow' := FM33.Absorb.fracIdx_lower d tip L (i + 1) k ps h
+      have hlow' := fracIdx_lower d tip L (i + 1) k ps h
       have hsub' : k - i = k - (i + 1) + 1 := by omega
       rw [hsub']
       exact ih L (i + 1) last h
@@ -604,18 +580,48 @@ theorem cutForward_eq_reduce_of_fracIdx (d : Dir) (f : Pen P) (xs : List (Pen P)
     (hit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 xs = some k) :
     cutForward d f xs = reduce d f xs := by
   have hm := markForward_eq_mark_of_fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 0 k xs hit
-  have hlow := FM33.Absorb.fracIdx_lower d f.start.pivot.extreme f.stop.pivot.extreme 1 k xs hit
+  have hlow := fracIdx_lower d f.start.pivot.extreme f.stop.pivot.extreme 1 k xs hit
   have hk : k - 1 + 1 = k := by omega
   rw [hk] at hm
   simp [cutForward, reduce, hit, cutAt, hm]
 
-private theorem firstBreakNoTie_iff_fracIdx_aux (d : Dir) (tip L : P) (xs : List (Pen P))
-    (hnone : fracIdx d tip L 1 xs = none) :
-    ∀ L', (advances d L L' = true ∨ L' = L) → firstBreakNoTie d tip L' xs = false := by
-  induction xs generalizing L with
-  | nil => intro L' _; rfl
+private theorem firstBreak_eq_firstBreakNoTie_of_noTie (d : Dir) (tip L : P) (xs : List (Pen P))
+    (hnt : noTie d tip xs) :
+    firstBreak d tip L xs = firstBreakNoTie d tip L xs := by
+  induction xs with
+  | nil => rfl
   | cons p ps ih =>
-    intro L' hLL'
+    have hnt' : noTie d tip ps := fun q hq => hnt q (List.mem_cons_of_mem _ hq)
+    simp only [firstBreak, firstBreakNoTie]
+    by_cases h1 : advances d tip p.stop.pivot.extreme = true
+    · simp [h1]
+    · by_cases hrev : p.dir ≠ d
+      · have hne := hnt p (by simp) hrev
+        simp [h1, hrev, hne, ih hnt']
+      · simp [h1, hrev, ih hnt']
+
+private theorem firstBreakNoTie_skips (d : Dir) (tip L : P) (ms ys : List (Pen P))
+    (hsk : FM33.Absorb.skips d tip L ms) :
+    firstBreakNoTie d tip L (ms ++ ys) = firstBreakNoTie d tip L ys := by
+  induction ms with
+  | nil => rfl
+  | cons p ps ih =>
+    have ⟨hp1, hp2⟩ := hsk p (by simp)
+    have hsk' : FM33.Absorb.skips d tip L ps := fun q hq => hsk q (by simp [hq])
+    simp only [List.cons_append, firstBreakNoTie, hp1, Bool.false_eq_true, ite_false]
+    by_cases hrev : p.dir ≠ d
+    · have htie := (hp2 hrev).1
+      simp [hrev, htie, ih hsk']
+    · simp [hrev, ih hsk']
+
+private theorem firstBreakNoTie_false_of_fracIdx_none (d : Dir) (tip L B : P) (i : Nat)
+    (xs : List (Pen P))
+    (hBL : advances d.flip B L = false)
+    (hnone : fracIdx d tip L i xs = none) :
+    firstBreakNoTie d tip B xs = false := by
+  induction xs generalizing L i with
+  | nil => rfl
+  | cons p ps ih =>
     simp only [fracIdx] at hnone
     simp only [firstBreakNoTie]
     by_cases habort : advances d tip p.stop.pivot.extreme = true
@@ -625,42 +631,487 @@ private theorem firstBreakNoTie_iff_fracIdx_aux (d : Dir) (tip L : P) (xs : List
       rw [habort_f, ite_false]
       by_cases hrev : p.dir ≠ d
       · rw [ite_eq_left hrev] at hnone
-        by_cases hhitL : p.start.pivot.extreme ≠ tip ∧ advances d.flip L p.stop.pivot.extreme = true
-        · rw [ite_eq_left hhitL] at hnone; contradiction
-        · rw [ite_eq_right hhitL] at hnone
-          have hno_hitL' : ¬ (p.start.pivot.extreme ≠ tip ∧ advances d.flip L' p.stop.pivot.extreme = true) := by
+        by_cases hhit : p.start.pivot.extreme ≠ tip ∧ advances d.flip L p.stop.pivot.extreme = true
+        · rw [ite_eq_left hhit] at hnone; contradiction
+        · rw [ite_eq_right hhit] at hnone
+          have hnoB : ¬ (p.start.pivot.extreme ≠ tip ∧ advances d.flip B p.stop.pivot.extreme = true) := by
             intro h
-            apply hhitL
+            apply hhit
             refine ⟨h.1, ?_⟩
             cases d <;> simp_all [advances, Dir.flip] <;> grind
           have hcond : (decide (p.dir ≠ d) && decide (p.start.pivot.extreme ≠ tip) &&
-              advances d.flip L' p.stop.pivot.extreme) = false := by
+              advances d.flip B p.stop.pivot.extreme) = false := by
             by_cases hnt : p.start.pivot.extreme ≠ tip
-            · have hf : advances d.flip L' p.stop.pivot.extreme = false :=
-                Bool.eq_false_iff.mpr fun hb => hno_hitL' ⟨hnt, hb⟩
+            · have hf : advances d.flip B p.stop.pivot.extreme = false :=
+                Bool.eq_false_iff.mpr fun hb => hnoB ⟨hnt, hb⟩
               simp [hrev, hnt, hf]
             · simp [hrev, hnt]
           rw [hcond, ite_false]
-          have hnone1 : fracIdx d tip (if advances d L p.stop.pivot.extreme = true then p.stop.pivot.extreme else L) 1 ps = none := by
-            have hsh := (idx_shift d tip (if advances d L p.stop.pivot.extreme = true then p.stop.pivot.extreme else L) ps 1).2
-            rw [hnone] at hsh
-            cases hh : fracIdx d tip (if advances d L p.stop.pivot.extreme = true then p.stop.pivot.extreme else L) 1 ps with
-            | none => rfl
-            | some v => simp [hh] at hsh
-          -- 若 `p.stop` 更新了 `L` 使其超过 `L'`，仍不对？Wait: 我们需要 `L'` 是 `markForward` 的结果，不是任意 `L'`！
-          -- 哦！注意如果 `L` 变成比 `L'` 更大，那 `L' < L_new` 就会反过来！
-          -- 所以这条引理只需要 `L' = L`（即对 `Absorb.reduce` 恒等情形），对 `cutForward` 另写直接追踪 `markForward` 的引理！
-          sorry
+          have hBL' : advances d.flip B (if advances d L p.stop.pivot.extreme = true then p.stop.pivot.extreme else L) = false := by
+            cases d <;> simp_all [advances, Dir.flip] <;> grind
+          exact ih _ (i + 1) hBL' hnone
       · rw [ite_eq_right hrev] at hnone
-        have hcond : (decide (p.dir ≠ d) && decide (p.start.pivot.extreme ≠ tip) &&
-            advances d.flip L' p.stop.pivot.extreme) = false := by simp [hrev]
-        rw [hcond, ite_false]
-        have hnone1 : fracIdx d tip L 1 ps = none := by
-          have hsh := (idx_shift d tip L ps 1).2
-          rw [hnone] at hsh
-          cases hh : fracIdx d tip L 1 ps with
-          | none => rfl
-          | some v => simp [hh] at hsh
-        exact ih L hnone1 L' hLL'
+        simp only [hrev, decide_false, Bool.false_and, Bool.false_eq_true, ite_false]
+        exact ih L (i + 1) hBL hnone
+
+private theorem markForward_none_aux (d : Dir) (tip : P) (f b : Pen P) (pre mid xs : List (Pen P))
+    (all : List (Pen P))
+    (hall : all = pre ++ b :: (mid ++ xs))
+    (hch : (b :: (mid ++ xs)).IsChain links)
+    (hf_le : f.start.pivot.first ≤ b.start.pivot.first)
+    (hb_dir : b.dir = f.dir)
+    (hf_rev : f.dir ≠ d)
+    (hsk : FM33.Absorb.skips d tip b.stop.pivot.extreme mid)
+    (hnone : fracIdx d tip b.stop.pivot.extreme (pre.length + mid.length + 1) xs = none) :
+    ∃ (pre' : List (Pen P)) (b' : Pen P) (rest' : List (Pen P)),
+      all = pre' ++ b' :: rest' ∧
+      markForward d tip b.stop.pivot.extreme (pre.length + mid.length + 1) pre.length xs = pre'.length ∧
+      f.start.pivot.first ≤ b'.start.pivot.first ∧
+      b'.dir = f.dir ∧
+      firstBreakNoTie d tip b'.stop.pivot.extreme rest' = false := by
+  induction xs generalizing b pre mid with
+  | nil =>
+    refine ⟨pre, b, mid, by simpa using hall, rfl, hf_le, hb_dir, ?_⟩
+    simpa using firstBreakNoTie_skips d tip b.stop.pivot.extreme mid [] hsk
+  | cons p ps ih =>
+    simp only [fracIdx] at hnone
+    by_cases habort : advances d tip p.stop.pivot.extreme = true
+    · refine ⟨pre, b, mid ++ p :: ps, hall, by simp [markForward, habort], hf_le, hb_dir, ?_⟩
+      rw [firstBreakNoTie_skips d tip b.stop.pivot.extreme mid (p :: ps) hsk]
+      simp [firstBreakNoTie, habort]
+    · have habort_f : advances d tip p.stop.pivot.extreme = false := Bool.eq_false_iff.mpr habort
+      rw [ite_eq_right habort] at hnone
+      by_cases hrev : p.dir ≠ d
+      · rw [ite_eq_left hrev] at hnone
+        by_cases hhit : p.start.pivot.extreme ≠ tip ∧ advances d.flip b.stop.pivot.extreme p.stop.pivot.extreme = true
+        · rw [ite_eq_left hhit] at hnone; contradiction
+        · rw [ite_eq_right hhit] at hnone
+          by_cases hupd : advances d b.stop.pivot.extreme p.stop.pivot.extreme = true ∨
+              p.stop.pivot.extreme = b.stop.pivot.extreme
+          · have hnotbr : advances d.flip b.stop.pivot.extreme p.stop.pivot.extreme ≠ true :=
+              (not_adv_flip_iff d _ _).mp hupd
+            have hlift : (if advances d b.stop.pivot.extreme p.stop.pivot.extreme = true
+                then p.stop.pivot.extreme else b.stop.pivot.extreme) = p.stop.pivot.extreme :=
+              lift_stop d _ _ hnotbr
+            rw [hlift] at hnone
+            have hp_le : f.start.pivot.first ≤ p.start.pivot.first :=
+              hf_le.trans (chain_first_le hch p (by simp))
+            have hp_dir : p.dir = f.dir := by
+              cases hp' : p.dir <;> cases hf' : f.dir <;> cases d <;> simp_all
+            have hch_p : (p :: ([] ++ ps)).IsChain links := by
+              have hsplit : b :: (mid ++ p :: ps) = (b :: mid) ++ (p :: ps) := by simp
+              exact (List.isChain_append.mp (hsplit ▸ hch)).2.1
+            have hall_p : all = (pre ++ b :: mid) ++ p :: ([] ++ ps) := by
+              simpa [List.append_assoc] using hall
+            have hidx_eq : (pre ++ b :: mid).length + ([] : List (Pen P)).length + 1 =
+                pre.length + mid.length + 1 + 1 := by simp; omega
+            have hnone_p : fracIdx d tip p.stop.pivot.extreme
+                ((pre ++ b :: mid).length + ([] : List (Pen P)).length + 1) ps = none := by
+              simpa [hidx_eq] using hnone
+            obtain ⟨pre', b', rest', hall', hm', hle', hdir', hfb'⟩ :=
+              ih p (pre ++ b :: mid) [] hall_p hch_p hp_le hp_dir (by intro q hq; simp at hq) hnone_p
+            refine ⟨pre', b', rest', hall', ?_, hle', hdir', hfb'⟩
+            simp only [markForward, habort_f, Bool.false_eq_true, ite_false, ite_eq_left hrev,
+              ite_eq_right hhit, ite_eq_left hupd]
+            have hlen_p : (pre ++ b :: mid).length = pre.length + mid.length + 1 := by simp; omega
+            simpa [hidx_eq, hlen_p] using hm'
+          · have hbr : advances d.flip b.stop.pivot.extreme p.stop.pivot.extreme = true :=
+              not_not.mp ((not_adv_flip_iff d _ _).not.mp hupd)
+            have htie : p.start.pivot.extreme = tip := by
+              by_contra hne; exact hhit ⟨hne, hbr⟩
+            have hna : advances d b.stop.pivot.extreme p.stop.pivot.extreme = false :=
+              adv_flip_not_adv d _ _ hbr
+            simp only [hna, Bool.false_eq_true, ite_false] at hnone
+            have hsk' : FM33.Absorb.skips d tip b.stop.pivot.extreme (mid ++ [p]) := by
+              intro q hq
+              simp only [List.mem_append, List.mem_singleton] at hq
+              rcases hq with h | rfl
+              · exact hsk q h
+              · exact ⟨habort_f, fun _ => ⟨htie, hbr⟩⟩
+            have hidx_eq : pre.length + (mid ++ [p]).length + 1 = pre.length + mid.length + 1 + 1 := by
+              simp; omega
+            have hnone_p : fracIdx d tip b.stop.pivot.extreme (pre.length + (mid ++ [p]).length + 1) ps = none := by
+              simpa [hidx_eq] using hnone
+            obtain ⟨pre', b', rest', hall', hm', hle', hdir', hfb'⟩ :=
+              ih b pre (mid ++ [p]) (by simpa [List.append_assoc] using hall)
+                (by simpa [List.append_assoc] using hch) hf_le hb_dir hsk' hnone_p
+            refine ⟨pre', b', rest', hall', ?_, hle', hdir', hfb'⟩
+            simp only [markForward, habort_f, Bool.false_eq_true, ite_false, ite_eq_left hrev,
+              ite_eq_right hhit, ite_eq_right hupd]
+            simpa [hidx_eq] using hm'
+      · rw [ite_eq_right hrev] at hnone
+        have hsk' : FM33.Absorb.skips d tip b.stop.pivot.extreme (mid ++ [p]) := by
+          intro q hq
+          simp only [List.mem_append, List.mem_singleton] at hq
+          rcases hq with h | rfl
+          · exact hsk q h
+          · exact ⟨habort_f, fun hr => (hr (not_not.mp hrev)).elim⟩
+        have hidx_eq : pre.length + (mid ++ [p]).length + 1 = pre.length + mid.length + 1 + 1 := by
+          simp; omega
+        have hnone_p : fracIdx d tip b.stop.pivot.extreme (pre.length + (mid ++ [p]).length + 1) ps = none := by
+          simpa [hidx_eq] using hnone
+        obtain ⟨pre', b', rest', hall', hm', hle', hdir', hfb'⟩ :=
+          ih b pre (mid ++ [p]) (by simpa [List.append_assoc] using hall)
+            (by simpa [List.append_assoc] using hch) hf_le hb_dir hsk' hnone_p
+        refine ⟨pre', b', rest', hall', ?_, hle', hdir', hfb'⟩
+        simp only [markForward, habort_f, Bool.false_eq_true, ite_false, ite_eq_right hrev]
+        simpa [hidx_eq] using hm'
+
+private theorem rule71AfterNoTie_false_of_firstBreakNoTie_false (d : Dir) (f : Pen P)
+    (xs : List (Pen P)) (hf : f.dir ≠ d)
+    (hfb : firstBreakNoTie d f.start.pivot.extreme f.stop.pivot.extreme xs = false) :
+    rule71AfterNoTie d (f :: xs) = false := by
+  cases xs with
+  | nil => rfl
+  | cons s rest1 =>
+    cases rest1 with
+    | nil => rfl
+    | cons t rest =>
+      simp only [rule71AfterNoTie, hf, decide_false, Bool.false_or]
+      by_cases hs : s.dir = d
+      · by_cases ht : t.dir ≠ d
+        · simp only [hs, ht, decide_false, Bool.false_or, Bool.false_eq_true, ite_false]
+          simp only [firstBreakNoTie] at hfb
+          by_cases h1 : advances d f.start.pivot.extreme s.stop.pivot.extreme = true
+          · simp [h1]
+          · have h1f : advances d f.start.pivot.extreme s.stop.pivot.extreme = false :=
+              Bool.eq_false_iff.mpr h1
+            simp only [h1f, Bool.false_eq_true, ite_false, hs, not_true_eq_false, decide_false,
+              Bool.false_and] at hfb
+            by_cases h2 : advances d f.start.pivot.extreme t.stop.pivot.extreme = true
+            · simp [h1f, h2]
+            · have h2f : advances d f.start.pivot.extreme t.stop.pivot.extreme = false :=
+                Bool.eq_false_iff.mpr h2
+              simp only [h2f, Bool.false_eq_true, ite_false, ht, decide_true, Bool.true_and] at hfb
+              by_cases h3 : (decide (t.start.pivot.extreme ≠ f.start.pivot.extreme) &&
+                  advances d.flip f.stop.pivot.extreme t.stop.pivot.extreme) = true
+              · rw [if_pos h3] at hfb; contradiction
+              · rw [if_neg h3] at hfb
+                simp [h1f, h2f, h3, hfb]
+        · have ht' : t.dir = d := not_not.mp ht
+          simp [hs, ht']
+      · simp [hs]
+
+private theorem rule71After_false_of_firstBreak_false (d : Dir) (f : Pen P)
+    (xs : List (Pen P)) (hf : f.dir ≠ d)
+    (hfb : firstBreak d f.start.pivot.extreme f.stop.pivot.extreme xs = false) :
+    rule71After d (f :: xs) = false := by
+  cases xs with
+  | nil => rfl
+  | cons s rest1 =>
+    cases rest1 with
+    | nil => rfl
+    | cons t rest =>
+      simp only [rule71After, hf, decide_false, Bool.false_or]
+      by_cases hs : s.dir = d
+      · by_cases ht : t.dir ≠ d
+        · simp only [hs, ht, decide_false, Bool.false_or, Bool.false_eq_true, ite_false]
+          simp only [firstBreak] at hfb
+          by_cases h1 : advances d f.start.pivot.extreme s.stop.pivot.extreme = true
+          · simp [h1]
+          · have h1f : advances d f.start.pivot.extreme s.stop.pivot.extreme = false :=
+              Bool.eq_false_iff.mpr h1
+            simp only [h1f, Bool.false_eq_true, ite_false, hs, not_true_eq_false, decide_false,
+              Bool.false_and] at hfb
+            by_cases h2 : advances d f.start.pivot.extreme t.stop.pivot.extreme = true
+            · simp [h1f, h2]
+            · have h2f : advances d f.start.pivot.extreme t.stop.pivot.extreme = false :=
+                Bool.eq_false_iff.mpr h2
+              simp only [h2f, Bool.false_eq_true, ite_false, ht, decide_true, Bool.true_and] at hfb
+              by_cases h3 : advances d.flip f.stop.pivot.extreme t.stop.pivot.extreme = true
+              · rw [if_pos h3] at hfb; contradiction
+              · rw [if_neg h3] at hfb
+                simp only [h1f, h2f, h3, Bool.false_eq_true, ite_false]
+                split_ifs
+                · exact hfb
+                · rfl
+        · have ht' : t.dir = d := not_not.mp ht
+          simp [hs, ht']
+      · simp [hs]
+
+/-- 核心正向引理（有并列、有任意多次首笔并入皆成立）：
+只要 `fracIdx` 命中，首笔并入处方 `c`（`reduce` 与 `cutForward` 相同）必存在，
+且约化笔列 `c.apply xs` 上 `rule71After`（甚至就在第三笔即满足 `071:30`）与 `rule71AfterNoTie` 均为 `true`。 -/
+theorem fracIdx_some_implies_rule71_reduced (d : Dir) (f : Pen P) (xs : List (Pen P)) (k : Nat)
+    (hch : (f :: xs).IsChain links) (hgeo : geometry d (f :: xs)) (hf : f.dir ≠ d)
+    (hit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 xs = some k) :
+    ∃ c, reduce d f xs = some c ∧ cutForward d f xs = some c ∧
+      rule71After d (c.apply xs) = true ∧
+      rule71AfterNoTie d (c.apply xs) = true := by
+  obtain ⟨pre, b', mid', s, t, z, heq, hk, hm, hle, hdir, _, hsk, hcs, hct, hsd, htd, htnt, hbr⟩ :=
+    locate_all d f xs k hch hf hit
+  obtain ⟨c, hcut, hex, hstart, hstop⟩ :=
+    cut_located d f b' xs pre (mid' ++ s :: t :: z) k heq hm hle hdir
+  have hred : reduce d f xs = some c := by simp [reduce, hit, hcut]
+  have hfwd : cutForward d f xs = some c := by
+    rw [cutForward_eq_reduce_of_fracIdx d f xs k hit]; exact hred
+  have hdrop : xs.drop c.extra = mid' ++ s :: t :: z := by
+    have h := congrArg (List.drop (pre.length + 1)) heq
+    simpa [hex, List.drop_append, List.drop_eq_nil_of_le (show pre.length ≤ pre.length + 1 by omega)] using h
+  have hch_b' := (List.isChain_append.mp (heq ▸ hch)).2.1
+  obtain ⟨_, _, hcdir⟩ := A2 d f xs c hch hgeo hf hred
+  have hchead_rev : c.head.dir ≠ d := hcdir ▸ hf
+  refine ⟨c, hred, hfwd, ?_, ?_⟩
+  · -- `rule71After d (c.apply xs) = true`（总是在约化笔列的第三笔即刻触发 `071:30`）
+    rw [Cut.apply, hdrop]
+    cases mid' with
+    | nil =>
+      simp [rule71After, hchead_rev, hsd, htd, hstart, hstop, hcs, hct, hbr]
+    | cons u us =>
+      obtain ⟨hbu, hu⟩ := List.isChain_cons_cons.mp hch_b'
+      have hud : u.dir = d := other_dir (dir_next hbu) (hdir ▸ hf)
+      cases us with
+      | nil =>
+        obtain ⟨hus, _⟩ := List.isChain_cons_cons.mp hu
+        have hsd_bad : s.dir ≠ d := by simpa [hud, ne_comm] using dir_next hus
+        exact absurd hsd hsd_bad
+      | cons v vs =>
+        obtain ⟨huv, _⟩ := List.isChain_cons_cons.mp hu
+        have hvd : v.dir ≠ d := by simpa [hud, ne_comm] using dir_next huv
+        have hu1 := (hsk u (by simp)).1
+        have hv1 := (hsk v (by simp)).1
+        have hvbr := ((hsk v (by simp)).2 hvd).2
+        simp [rule71After, hchead_rev, hud, hvd, hstart, hstop, hu1, hv1, hvbr]
+  · -- `rule71AfterNoTie d (c.apply xs) = true`
+    rw [Cut.apply, hdrop]
+    cases mid' with
+    | nil =>
+      simp [rule71AfterNoTie, hchead_rev, hsd, htd, hstart, hstop, hcs, hct, htnt, hbr]
+    | cons u us =>
+      obtain ⟨hbu, hu⟩ := List.isChain_cons_cons.mp hch_b'
+      have hud : u.dir = d := other_dir (dir_next hbu) (hdir ▸ hf)
+      cases us with
+      | nil =>
+        obtain ⟨hus, _⟩ := List.isChain_cons_cons.mp hu
+        have hsd_bad : s.dir ≠ d := by simpa [hud, ne_comm] using dir_next hus
+        exact absurd hsd hsd_bad
+      | cons v vs =>
+        obtain ⟨huv, _⟩ := List.isChain_cons_cons.mp hu
+        have hvd : v.dir ≠ d := by simpa [hud, ne_comm] using dir_next huv
+        have hu1 := (hsk u (by simp)).1
+        have hv1 := (hsk v (by simp)).1
+        have hvtie := ((hsk v (by simp)).2 hvd).1
+        have hsk_vs : FM33.Absorb.skips d f.start.pivot.extreme b'.stop.pivot.extreme vs :=
+          fun q hq => hsk q (by simp [hq])
+        simp only [List.cons_append, rule71AfterNoTie, hchead_rev, hud, hvd, hstart, hstop,
+          decide_false, decide_true, Bool.false_or, Bool.false_eq_true, ite_false, hu1, hv1,
+          hvtie, not_true_eq_false, Bool.false_and]
+        rw [firstBreakNoTie_skips d f.start.pivot.extreme b'.stop.pivot.extreme vs (s :: t :: z) hsk_vs]
+        simp [firstBreakNoTie, hcs, hct, hsd, htd, htnt, hbr]
+
+/-- B.3 定理一（首笔并入下的无条件正向定理，有并列、有任意多次并入皆成立）：
+在第一种情况入口门成立、交替共端与方向几何下，只要组合候选在转折点确认分界，
+则首笔约化笔列（无论按 `Absorb.reduce` 还是纯前向 `cutForward`）上 `Rule71` 恒成立。 -/
+theorem combo_noGap_implies_rule71_reduced (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hcombo : FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap) :
+    ∃ c, reduce d f (s :: t :: rest) = some c ∧
+      cutForward d f (s :: t :: rest) = some c ∧
+      rule71After d (c.apply (s :: t :: rest)) = true := by
+  have hf : f.dir ≠ d := by
+    obtain ⟨_, f', _, _, _, _, heq, hf', _⟩ := hgate
+    cases heq; exact hf'
+  rw [breakPure81_noGap_eq_scanFractal d before f s t rest hgate hch hgeo] at hcombo
+  rw [← fracIdx_spec d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest)] at hcombo
+  cases hhit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest) with
+  | none => simp [hhit] at hcombo
+  | some k =>
+    obtain ⟨c, hred, hfwd, hr71, _⟩ :=
+      fracIdx_some_implies_rule71_reduced d f (s :: t :: rest) k hch hgeo hf hhit
+    exact ⟨c, hred, hfwd, hr71⟩
+
+/-- B.3 定理二（无并列前提下的双向充要调和定理，`Absorb.reduce` 版，允许任意多次首笔并入）。 -/
+theorem combo_noGap_iff_rule71_reduce_noTie (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hnt : noTie d f.start.pivot.extreme (s :: t :: rest)) :
+    FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap ↔
+      ∃ c, reduce d f (s :: t :: rest) = some c ∧
+        rule71After d (c.apply (s :: t :: rest)) = true := by
+  have hf : f.dir ≠ d := by
+    obtain ⟨_, f', _, _, _, _, heq, hf', _⟩ := hgate
+    cases heq; exact hf'
+  constructor
+  · intro hcombo
+    obtain ⟨c, hred, _, hr71⟩ := combo_noGap_implies_rule71_reduced d before f s t rest hgate hch hgeo hcombo
+    exact ⟨c, hred, hr71⟩
+  · rintro ⟨c, hred, hr71⟩
+    rw [breakPure81_noGap_eq_scanFractal d before f s t rest hgate hch hgeo]
+    rw [← fracIdx_spec d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest)]
+    cases hhit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest) with
+    | some k => simp
+    | none =>
+      simp [reduce, hhit] at hred
+      subst c
+      have hfb_nt : firstBreakNoTie d f.start.pivot.extreme f.stop.pivot.extreme (s :: t :: rest) = false :=
+        firstBreakNoTie_false_of_fracIdx_none d f.start.pivot.extreme f.stop.pivot.extreme
+          f.stop.pivot.extreme 1 (s :: t :: rest) (by cases d <;> simp [advances, Dir.flip]) hhit
+      have hfb : firstBreak d f.start.pivot.extreme f.stop.pivot.extreme (s :: t :: rest) = false := by
+        rw [firstBreak_eq_firstBreakNoTie_of_noTie d f.start.pivot.extreme f.stop.pivot.extreme _ hnt]
+        exact hfb_nt
+      have hfalse := rule71After_false_of_firstBreak_false d f (s :: t :: rest) hf hfb
+      simp [Cut.apply] at hr71
+      rw [hfalse] at hr71
+      contradiction
+
+/-- B.3 定理二'（无并列前提下的双向充要调和定理，纯前向不偷看确认结果的 `cutForward` 版，
+允许任意多次首笔并入）。 -/
+theorem combo_noGap_iff_rule71_cutForward_noTie (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hnt : noTie d f.start.pivot.extreme (s :: t :: rest)) :
+    FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap ↔
+      ∃ c, cutForward d f (s :: t :: rest) = some c ∧
+        rule71After d (c.apply (s :: t :: rest)) = true := by
+  have hf : f.dir ≠ d := by
+    obtain ⟨_, f', _, _, _, _, heq, hf', _⟩ := hgate
+    cases heq; exact hf'
+  constructor
+  · intro hcombo
+    obtain ⟨c, _, hfwd, hr71⟩ := combo_noGap_implies_rule71_reduced d before f s t rest hgate hch hgeo hcombo
+    exact ⟨c, hfwd, hr71⟩
+  · rintro ⟨c, hfwd, hr71⟩
+    rw [breakPure81_noGap_eq_scanFractal d before f s t rest hgate hch hgeo]
+    rw [← fracIdx_spec d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest)]
+    cases hhit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest) with
+    | some k => simp
+    | none =>
+      obtain ⟨pre', b', rest', hall', hm', hle', hdir', hfb_nt⟩ :=
+        markForward_none_aux d f.start.pivot.extreme f f [] [] (s :: t :: rest)
+          (f :: s :: t :: rest) rfl hch le_rfl rfl hf (by intro q hq; simp at hq) (by simpa using hhit)
+      simp only [List.length_nil, Nat.zero_add] at hm'
+      have hcut_eq : c.extra = pre'.length ∧ c.head.start = f.start ∧ c.head.stop.pivot = b'.stop.pivot := by
+        unfold cutForward at hfwd
+        rw [hm'] at hfwd
+        cases pre' with
+        | nil =>
+          simp at hall' hfwd
+          cases hall'.1
+          subst c
+          exact ⟨rfl, rfl, rfl⟩
+        | cons a ps =>
+          have hidx : (f :: s :: t :: rest)[(a :: ps).length]? = some b' := by rw [hall']; simp
+          obtain ⟨g, hg, hgs, hge⟩ := splice_ready f b' hdir' hle'
+          simp [hidx, hg] at hfwd
+          subst c
+          exact ⟨rfl, hgs, hge⟩
+      have hdrop : (s :: t :: rest).drop c.extra = rest' := by
+        have h := congrArg (List.drop (pre'.length + 1)) hall'
+        simpa [hcut_eq.1, List.drop_append, List.drop_eq_nil_of_le (show pre'.length ≤ pre'.length + 1 by omega)] using h
+      have hnt_rest : noTie d f.start.pivot.extreme rest' := by
+        intro q hq hrev
+        apply hnt q _ hrev
+        rw [← hdrop] at hq
+        exact List.mem_of_mem_drop hq
+      have hfb : firstBreak d c.head.start.pivot.extreme c.head.stop.pivot.extreme ((s :: t :: rest).drop c.extra) = false := by
+        rw [hdrop, hcut_eq.2.1, hcut_eq.2.2,
+          firstBreak_eq_firstBreakNoTie_of_noTie d f.start.pivot.extreme b'.stop.pivot.extreme rest' hnt_rest]
+        exact hfb_nt
+      have hchead_rev : c.head.dir ≠ d := by
+        have : c.head.dir = f.dir := by simp [Pen.dir, hcut_eq.2.1]
+        exact this ▸ hf
+      have hfalse := rule71After_false_of_firstBreak_false d c.head ((s :: t :: rest).drop c.extra) hchead_rev hfb
+      rw [Cut.apply] at hr71
+      rw [hfalse] at hr71
+      contradiction
+
+/-- B.3 定理三（无条件双向充要调和定理，有并列、有任意多次并入皆成立）：
+将 `Rule71` 的破终点条件加上排除与转折点并列（`rule71AfterNoTie`），
+则无论对 `Absorb.reduce` 还是纯前向 `cutForward`，无需任何 `noTie` 假设，双向充要等价恒成立。 -/
+theorem combo_noGap_iff_rule71NoTie_reduced (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest)) :
+    (FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap ↔
+      ∃ c, reduce d f (s :: t :: rest) = some c ∧
+        rule71AfterNoTie d (c.apply (s :: t :: rest)) = true) ∧
+    (FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap ↔
+      ∃ c, cutForward d f (s :: t :: rest) = some c ∧
+        rule71AfterNoTie d (c.apply (s :: t :: rest)) = true) := by
+  have hf : f.dir ≠ d := by
+    obtain ⟨_, f', _, _, _, _, heq, hf', _⟩ := hgate
+    cases heq; exact hf'
+  constructor
+  · constructor
+    · intro hcombo
+      rw [breakPure81_noGap_eq_scanFractal d before f s t rest hgate hch hgeo] at hcombo
+      rw [← fracIdx_spec d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest)] at hcombo
+      cases hhit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest) with
+      | none => simp [hhit] at hcombo
+      | some k =>
+        obtain ⟨c, hred, _, _, hr71nt⟩ :=
+          fracIdx_some_implies_rule71_reduced d f (s :: t :: rest) k hch hgeo hf hhit
+        exact ⟨c, hred, hr71nt⟩
+    · rintro ⟨c, hred, hr71nt⟩
+      rw [breakPure81_noGap_eq_scanFractal d before f s t rest hgate hch hgeo]
+      rw [← fracIdx_spec d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest)]
+      cases hhit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest) with
+      | some k => simp
+      | none =>
+        simp [reduce, hhit] at hred
+        subst c
+        have hfb_nt : firstBreakNoTie d f.start.pivot.extreme f.stop.pivot.extreme (s :: t :: rest) = false :=
+          firstBreakNoTie_false_of_fracIdx_none d f.start.pivot.extreme f.stop.pivot.extreme
+            f.stop.pivot.extreme 1 (s :: t :: rest) (by cases d <;> simp [advances, Dir.flip]) hhit
+        have hfalse := rule71AfterNoTie_false_of_firstBreakNoTie_false d f (s :: t :: rest) hf hfb_nt
+        simp [Cut.apply] at hr71nt
+        rw [hfalse] at hr71nt
+        contradiction
+  · constructor
+    · intro hcombo
+      rw [breakPure81_noGap_eq_scanFractal d before f s t rest hgate hch hgeo] at hcombo
+      rw [← fracIdx_spec d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest)] at hcombo
+      cases hhit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest) with
+      | none => simp [hhit] at hcombo
+      | some k =>
+        obtain ⟨c, _, hfwd, _, hr71nt⟩ :=
+          fracIdx_some_implies_rule71_reduced d f (s :: t :: rest) k hch hgeo hf hhit
+        exact ⟨c, hfwd, hr71nt⟩
+    · rintro ⟨c, hfwd, hr71nt⟩
+      rw [breakPure81_noGap_eq_scanFractal d before f s t rest hgate hch hgeo]
+      rw [← fracIdx_spec d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest)]
+      cases hhit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 (s :: t :: rest) with
+      | some k => simp
+      | none =>
+        obtain ⟨pre', b', rest', hall', hm', hle', hdir', hfb_nt⟩ :=
+          markForward_none_aux d f.start.pivot.extreme f f [] [] (s :: t :: rest)
+            (f :: s :: t :: rest) rfl hch le_rfl rfl hf (by intro q hq; simp at hq) (by simpa using hhit)
+        simp only [List.length_nil, Nat.zero_add] at hm'
+        have hcut_eq : c.extra = pre'.length ∧ c.head.start = f.start ∧ c.head.stop.pivot = b'.stop.pivot := by
+          unfold cutForward at hfwd
+          rw [hm'] at hfwd
+          cases pre' with
+          | nil =>
+            simp at hall' hfwd
+            cases hall'.1
+            subst c
+            exact ⟨rfl, rfl, rfl⟩
+          | cons a ps =>
+            have hidx : (f :: s :: t :: rest)[(a :: ps).length]? = some b' := by rw [hall']; simp
+            obtain ⟨g, hg, hgs, hge⟩ := splice_ready f b' hdir' hle'
+            simp [hidx, hg] at hfwd
+            subst c
+            exact ⟨rfl, hgs, hge⟩
+        have hdrop : (s :: t :: rest).drop c.extra = rest' := by
+          have h := congrArg (List.drop (pre'.length + 1)) hall'
+          simpa [hcut_eq.1, List.drop_append, List.drop_eq_nil_of_le (show pre'.length ≤ pre'.length + 1 by omega)] using h
+        have hchead_rev : c.head.dir ≠ d := by
+          have : c.head.dir = f.dir := by simp [Pen.dir, hcut_eq.2.1]
+          exact this ▸ hf
+        have hfb : firstBreakNoTie d c.head.start.pivot.extreme c.head.stop.pivot.extreme ((s :: t :: rest).drop c.extra) = false := by
+          rw [hdrop, hcut_eq.2.1, hcut_eq.2.2]
+          exact hfb_nt
+        have hfalse := rule71AfterNoTie_false_of_firstBreakNoTie_false d c.head ((s :: t :: rest).drop c.extra) hchead_rev hfb
+        rw [Cut.apply] at hr71nt
+        rw [hfalse] at hr71nt
+        contradiction
 
 end FM33.Reconcile7179
