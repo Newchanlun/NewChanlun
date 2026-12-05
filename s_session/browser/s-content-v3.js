@@ -52,28 +52,28 @@
     if (n > MAX || (positive && n === 0n)) fail("i64 extent");
     return n;
   }
-  function utf8(value) {
+  const HAS_BUFFER = typeof Buffer === "function", TAG_BUF = new Uint8Array(1), LEN_BUF = new Uint8Array(8);
+  const HEX_LUT = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0")), HEX_NIBBLE = new Uint8Array(128).fill(255);
+  for (let i = 0; i < 10; i++) HEX_NIBBLE[48 + i] = i; for (let i = 0; i < 6; i++) HEX_NIBBLE[97 + i] = 10 + i;
+  const QUOTE_ESC = { '"': '\\"', "\\": "\\\\", "\b": "\\b", "\t": "\\t", "\n": "\\n", "\f": "\\f", "\r": "\\r" };
+  function checkUtf8(value) {
     if (typeof value !== "string") fail("string");
     for (let i = 0; i < value.length; i++) {
       const c = value.charCodeAt(i);
-      if (c >= 0xd800 && c <= 0xdbff) {
-        const d = value.charCodeAt(++i);
-        if (!(d >= 0xdc00 && d <= 0xdfff)) fail("isolated surrogate");
-      } else if (c >= 0xdc00 && c <= 0xdfff) fail("isolated surrogate");
+      if (c >= 0xd800 && c <= 0xdbff) { const d = value.charCodeAt(++i); if (!(d >= 0xdc00 && d <= 0xdfff)) fail("isolated surrogate"); }
+      else if (c >= 0xdc00 && c <= 0xdfff) fail("isolated surrogate");
     }
-    return encoder.encode(value);
+    return value;
   }
+  function utf8(value) { checkUtf8(value); return encoder.encode(value); }
   function hex(bytes) {
-    let s = "";
-    for (const b of bytes) s += b.toString(16).padStart(2, "0");
-    return s;
+    if (HAS_BUFFER) return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("hex");
+    let s = ""; for (let i = 0; i < bytes.length; i++) s += HEX_LUT[bytes[i]]; return s;
   }
   function unhex(s) {
-    if (typeof s !== "string" || !HEX.test(s)) fail("hex");
-    const b = new Uint8Array(s.length / 2);
-    for (let i = 0; i < b.length; i++)
-      b[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
-    return b;
+    if (typeof s !== "string" || (s.length & 1) !== 0) fail("hex");
+    const len = s.length >>> 1, b = new Uint8Array(len);
+    for (let i = 0; i < len; i++) { const c1 = s.charCodeAt(i << 1), c2 = s.charCodeAt((i << 1) | 1); if (c1 >= 128 || c2 >= 128) fail("hex"); const h1 = HEX_NIBBLE[c1], h2 = HEX_NIBBLE[c2]; if (h1 === 255 || h2 === 255) fail("hex"); b[i] = (h1 << 4) | h2; } return b;
   }
   function concat(...parts) {
     const b = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -118,14 +118,14 @@
       new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", bytes)),
     );
   }
-  async function framedHash(tag, body) {
-    return (
-      "sc1-" +
-      (await sha256(
-        concat(DOMAIN, new Uint8Array([tag]), u64(body.length), body),
-      ))
-    );
+  function framedHashSync(tag, body) {
+    const len = body.length; if (len < 0) fail("U64 domain");
+    const h = nodeCrypto.createHash("sha256"); h.update(DOMAIN); TAG_BUF[0] = tag; h.update(TAG_BUF);
+    const hi = Math.floor(len / 0x100000000), lo = len >>> 0;
+    LEN_BUF[0] = (hi >>> 24) & 255; LEN_BUF[1] = (hi >>> 16) & 255; LEN_BUF[2] = (hi >>> 8) & 255; LEN_BUF[3] = hi & 255; LEN_BUF[4] = (lo >>> 24) & 255; LEN_BUF[5] = (lo >>> 16) & 255; LEN_BUF[6] = (lo >>> 8) & 255; LEN_BUF[7] = lo & 255;
+    h.update(LEN_BUF); h.update(body); return "sc1-" + h.digest("hex");
   }
+  async function framedHash(tag, body) { return nodeCrypto ? framedHashSync(tag, body) : "sc1-" + (await sha256(concat(DOMAIN, new Uint8Array([tag]), u64(body.length), body))); }
   function split(n) {
     let k = 1n;
     while (k << 1n < n) k <<= 1n;
@@ -137,27 +137,27 @@
     return a.length - b.length;
   }
   function compareText(a, b) {
-    return byteCompare(utf8(a), utf8(b));
+    checkUtf8(a); checkUtf8(b);
+    let ai = 0, bi = 0; const al = a.length, bl = b.length;
+    while (ai < al && bi < bl) {
+      let ca = a.charCodeAt(ai), cb = b.charCodeAt(bi);
+      if (ca >= 0xd800 && ca <= 0xdbff) { ca = ((ca - 0xd800) << 10) + (a.charCodeAt(ai + 1) - 0xdc00) + 0x10000; ai += 2; } else ai++;
+      if (cb >= 0xd800 && cb <= 0xdbff) { cb = ((cb - 0xd800) << 10) + (b.charCodeAt(bi + 1) - 0xdc00) + 0x10000; bi += 2; } else bi++;
+      if (ca !== cb) return ca < cb ? -1 : 1;
+    }
+    return ai < al ? 1 : bi < bl ? -1 : 0;
   }
   function quoteBody(s) {
     return s.replace(
       /["\\\u0000-\u001f]/g,
-      (c) =>
-        ({
-          '"': '\\"',
-          "\\": "\\\\",
-          "\b": "\\b",
-          "\t": "\\t",
-          "\n": "\\n",
-          "\f": "\\f",
-          "\r": "\\r",
-        })[c] || "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+      (c) => QUOTE_ESC[c] || "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
     );
   }
+
   function validateRef(ref) {
     exact(ref, ["format", "root", "kind", "extent"]);
     ref = { ...ref };
-    hashBytes(ref.root);
+    if (typeof ref.root !== "string" || !ROOT.test(ref.root)) fail("root");
     if (ref.format !== "s-content/1" || !kinds.includes(ref.kind))
       fail("ContentRef kind");
     if (["string", "number", "array", "object"].includes(ref.kind))
@@ -645,9 +645,9 @@
       metrics: g.metrics,
     });
   }
-  function headerFromRaw(raw) {
-    const b = unhex(raw.body_hex),
-      tag = parseInt(raw.tag, 16);
+  function headerFromRaw(raw, decodedBytes, parsedTag) {
+    const b = decodedBytes !== undefined ? decodedBytes : unhex(raw.body_hex),
+      tag = parsedTag !== undefined ? parsedTag : parseInt(raw.tag, 16);
     let n = null;
     if (tag <= 2 || tag === 8 || tag === 0x11) {
       if (b.length !== 0) fail("empty body");
@@ -753,15 +753,15 @@
         return Object.freeze({ ...input });
       });
       for (const raw of snapshot) {
-        hashBytes(raw.root);
+        if (typeof raw.root !== "string" || !ROOT.test(raw.root)) fail("root");
         if (typeof raw.tag !== "string" || !/^[0-9a-f]{2}$/.test(raw.tag))
           fail("tag");
-        const b = unhex(raw.body_hex);
+        const b = unhex(raw.body_hex), tag = parseInt(raw.tag, 16);
         if (map.has(raw.root)) fail("duplicate node/root collision");
-        if ((await framedHash(parseInt(raw.tag, 16), b)) !== raw.root)
+        if ((nodeCrypto ? framedHashSync(tag, b) : await framedHash(tag, b)) !== raw.root)
           fail("node hash");
         map.set(raw.root, raw);
-        headers.set(raw.root, headerFromRaw(raw));
+        headers.set(raw.root, headerFromRaw(raw, b, tag));
         framedBytes += BigInt(DOMAIN.length + 1 + 8 + b.length);
       }
       return new GraphView(
@@ -789,10 +789,10 @@
       return h.ref;
     }
     checkedRef(ref) {
-      ref = validateRef(ref);
-      if (!equal(this.header(ref.root), ref))
+      ref = validateRef(ref); const h = this.header(ref.root);
+      if (h.format !== ref.format || h.root !== ref.root || h.kind !== ref.kind || h.extent !== ref.extent)
         fail("ContentRef header mismatch");
-      return this.header(ref.root);
+      return h;
     }
     #get(root) {
       const h = this.#headers.get(root);
@@ -1307,58 +1307,58 @@
   }
   // Control JSON only. Numeric business content must use the typed codec above.
   function canonicalJSON(value) {
-    const parts = [],
-      active = new Set(),
-      stack = [{ v: value }];
+    const parts = [], active = new Set();
+    function emit(v, depth) {
+      if (depth > 128) return false;
+      if (v === null) { parts.push("null"); return true; }
+      if (typeof v === "boolean") { parts.push(v ? "true" : "false"); return true; }
+      if (typeof v === "string") { checkUtf8(v); parts.push(JSON.stringify(v)); return true; }
+      if (typeof v === "number") { if (!Number.isSafeInteger(v) || Object.is(v, -0)) fail("control JSON Number"); parts.push(String(v)); return true; }
+      if (v && typeof v === "object") {
+        if (active.has(v)) fail("control JSON cycle");
+        active.add(v);
+        if (Array.isArray(v)) {
+          parts.push("["); for (let i = 0; i < v.length; i++) { if (i) parts.push(","); if (!emit(v[i], depth + 1)) { active.delete(v); return false; } } parts.push("]");
+        } else {
+          if (Object.getPrototypeOf(v) !== Object.prototype) fail("control JSON object");
+          const keys = Object.keys(v); if (keys.length > 1) keys.sort(compareText); else if (keys.length === 1) checkUtf8(keys[0]);
+          parts.push("{"); for (let i = 0; i < keys.length; i++) { if (i) parts.push(","); parts.push(JSON.stringify(keys[i]) + ":"); if (!emit(v[keys[i]], depth + 1)) { active.delete(v); return false; } } parts.push("}");
+        }
+        active.delete(v); return true;
+      }
+      fail("control JSON type");
+    }
+    if (emit(value, 0)) return parts.join("");
+    parts.length = 0; active.clear(); const stack = [{ v: value }];
     while (stack.length) {
       const j = stack.pop();
-      if (j.end) {
-        active.delete(j.end);
-        continue;
-      }
-      if (Object.hasOwn(j, "s")) {
-        parts.push(j.s);
-        continue;
-      }
+      if (j.end) { active.delete(j.end); continue; }
+      if (Object.hasOwn(j, "s")) { parts.push(j.s); continue; }
       const v = j.v;
       if (v === null) parts.push("null");
       else if (typeof v === "boolean") parts.push(v ? "true" : "false");
-      else if (typeof v === "string") {
-        utf8(v);
-        parts.push('"' + quoteBody(v) + '"');
-      } else if (typeof v === "number") {
-        if (!Number.isSafeInteger(v) || Object.is(v, -0))
-          fail("control JSON Number");
-        parts.push(String(v));
-      } else if (v && typeof v === "object") {
+      else if (typeof v === "string") { checkUtf8(v); parts.push(JSON.stringify(v)); }
+      else if (typeof v === "number") { if (!Number.isSafeInteger(v) || Object.is(v, -0)) fail("control JSON Number"); parts.push(String(v)); }
+      else if (v && typeof v === "object") {
         if (active.has(v)) fail("control JSON cycle");
-        active.add(v);
-        stack.push({ end: v });
+        active.add(v); stack.push({ end: v });
         if (Array.isArray(v)) {
-          stack.push({ s: "]" });
-          for (let i = v.length - 1; i >= 0; i--) {
-            stack.push({ v: v[i] });
-            if (i) stack.push({ s: "," });
-          }
-          parts.push("[");
+          stack.push({ s: "]" }); for (let i = v.length - 1; i >= 0; i--) { stack.push({ v: v[i] }); if (i) stack.push({ s: "," }); } parts.push("[");
         } else {
-          if (Object.getPrototypeOf(v) !== Object.prototype)
-            fail("control JSON object");
-          const keys = Object.keys(v).sort(compareText);
-          stack.push({ s: "}" });
-          for (let i = keys.length - 1; i >= 0; i--) {
-            stack.push(
-              { v: v[keys[i]] },
-              { s: '"' + quoteBody(keys[i]) + '":' },
-            );
-            if (i) stack.push({ s: "," });
-          }
-          parts.push("{");
+          if (Object.getPrototypeOf(v) !== Object.prototype) fail("control JSON object");
+          const keys = Object.keys(v); if (keys.length > 1) keys.sort(compareText); else if (keys.length === 1) checkUtf8(keys[0]); stack.push({ s: "}" });
+          for (let i = keys.length - 1; i >= 0; i--) { stack.push({ v: v[keys[i]] }, { s: JSON.stringify(keys[i]) + ":" }); if (i) stack.push({ s: "," }); } parts.push("{");
         }
       } else fail("control JSON type");
     }
     return parts.join("");
   }
+
+
+
+
+
+
   function equal(a, b) {
     return canonicalJSON(a) === canonicalJSON(b);
   }

@@ -15,6 +15,53 @@ const hex = (b) => Buffer.from(b).toString("hex"),
   rootAt = (node, at = 0) =>
     "sc1-" + node.body_hex.slice(at * 2, (at + 32) * 2),
   extent = (node) => BigInt("0x" + node.body_hex.slice(0, 16));
+const sha256Text = (text) => crypto.createHash("sha256").update(text).digest("hex");
+const fieldIndexCaches = new WeakMap();
+function objectFieldIndices(base, ref) {
+  let cache = fieldIndexCaches.get(base.graph);
+  if (!cache) {
+    cache = new Map();
+    fieldIndexCaches.set(base.graph, cache);
+  }
+  let map = cache.get(ref.root);
+  if (!map) {
+    map = new Map();
+    let idx = 0n;
+    for (const e of base.graph.entries(ref)) {
+      map.set(e.key, idx);
+      idx++;
+    }
+    cache.set(ref.root, map);
+  }
+  return map;
+}
+function canonicalEnvelopeJson(e, payloadText) {
+  return (
+    '{"causal_refs":' +
+    API.canonical(e.causal_refs) +
+    ',"message_id":' +
+    JSON.stringify(e.message_id) +
+    ',"payload":' +
+    payloadText +
+    ',"payload_hash":' +
+    JSON.stringify(e.payload_hash) +
+    ',"producer_epoch":' +
+    JSON.stringify(e.producer_epoch) +
+    ',"producer_id":' +
+    JSON.stringify(e.producer_id) +
+    ',"schema_revision":' +
+    JSON.stringify(e.schema_revision) +
+    ',"session_generation":' +
+    JSON.stringify(e.session_generation) +
+    ',"session_id":' +
+    JSON.stringify(e.session_id) +
+    ',"source_epoch":' +
+    JSON.stringify(e.source_epoch) +
+    ',"source_namespace":' +
+    JSON.stringify(e.source_namespace) +
+    "}"
+  );
+}
 const CONFIG = {
   schema_revision: "s-query-client-resources/3",
   pageSize: 31,
@@ -217,17 +264,9 @@ function proofNodes(base, anchor, path, target, offset, end) {
   header(current);
   for (const step of path) {
     if (Object.hasOwn(step, "field")) {
-      let index = 0n,
-        found = false;
-      for (const e of base.graph.entries(current)) {
-        if (e.key === step.field) {
-          current = item(current, index);
-          found = true;
-          break;
-        }
-        index++;
-      }
-      assert(found, "oracle field absent");
+      const idx = objectFieldIndices(base, current).get(step.field);
+      assert(idx !== undefined, "oracle field absent");
+      current = item(current, idx);
     } else if (Object.hasOwn(step, "index"))
       current = item(current, BigInt(step.index));
     else {
@@ -279,6 +318,15 @@ async function rebuild(base) {
 async function makeServer(prepared = null) {
   let base = await rebuild(prepared || (await makeBase()));
   const server = { base, mutate: null, requests: [], before: null };
+  const contentReplyCaches = new WeakMap();
+  const contentCacheFor = (b) => {
+    let m = contentReplyCaches.get(b.graph);
+    if (!m) {
+      m = new Map();
+      contentReplyCaches.set(b.graph, m);
+    }
+    return m;
+  };
   async function token(offset, mode, issued) {
     const fixed = {
       ...base.fixed,
@@ -307,7 +355,7 @@ async function makeServer(prepared = null) {
       cut_projection_digest: base.digest,
       issued_capture_digest: issued,
     });
-    t.token_checksum = await API.sha256(t);
+    t.token_checksum = sha256Text(API.canonical(t));
     return t;
   }
   server.fetch = async (url, options) => {
@@ -351,6 +399,42 @@ async function makeServer(prepared = null) {
         ok: true,
       };
     } else if (url === "/api/v3/content") {
+      const canCache = !server.mutate && !server.gap;
+      const cacheKey = canCache
+        ? base.digest + "\0" + base.nodes.size + "\0" + JSON.stringify(p)
+        : null;
+      const cached = cacheKey ? contentCacheFor(base).get(cacheKey) : null;
+      if (cached) {
+        const e = {
+          schema_revision: "s-session/3",
+          session_id: base.fixed.session_id,
+          session_generation: base.fixed.session_generation,
+          source_namespace: "s-observe/replies",
+          source_epoch: "1",
+          producer_id: "Q:" + base.fixed.session_id,
+          producer_epoch: "1",
+          message_id:
+            "reply-" +
+            sha256Text(
+              API.canonical([
+                req.source_namespace,
+                req.source_epoch,
+                req.message_id,
+                cached.payloadHash,
+              ]),
+            ),
+          payload_hash: cached.payloadHash,
+          causal_refs: [
+            {
+              source_namespace: req.source_namespace,
+              source_epoch: req.source_epoch,
+              message_id: req.message_id,
+              payload_hash: req.payload_hash,
+            },
+          ],
+        };
+        return new Response(canonicalEnvelopeJson(e, cached.payloadText));
+      }
       const q = p.content_token || p,
         anchor = q.anchor,
         path = q.path,
@@ -457,7 +541,9 @@ async function makeServer(prepared = null) {
         }),
       );
     else throw new Error(url);
-    response = copy(response);
+    if (server.mutate || (server.gap && url === "/api/v3/watch")) {
+      response = copy(response);
+    }
     if (server.gap && url === "/api/v3/watch") {
       response.deltas = [];
       response.next_cursor = p.cursor;
@@ -477,37 +563,43 @@ async function makeServer(prepared = null) {
       };
     }
     if (server.mutate) await server.mutate(response, p, url);
-    const payloadHash = await API.sha256(response),
-      e = {
-        schema_revision: "s-session/3",
-        session_id: base.fixed.session_id,
-        session_generation: base.fixed.session_generation,
-        source_namespace: "s-observe/replies",
-        source_epoch: "1",
-        producer_id: "Q:" + base.fixed.session_id,
-        producer_epoch: "1",
-        message_id:
-          "reply-" +
-          (await API.sha256([
+    const payloadText = API.canonical(response),
+      payloadHash = sha256Text(payloadText);
+    if (url === "/api/v3/content" && !server.mutate && !server.gap) {
+      contentCacheFor(base).set(
+        base.digest + "\0" + base.nodes.size + "\0" + JSON.stringify(p),
+        { payloadText, payloadHash },
+      );
+    }
+    const e = {
+      schema_revision: "s-session/3",
+      session_id: base.fixed.session_id,
+      session_generation: base.fixed.session_generation,
+      source_namespace: "s-observe/replies",
+      source_epoch: "1",
+      producer_id: "Q:" + base.fixed.session_id,
+      producer_epoch: "1",
+      message_id:
+        "reply-" +
+        sha256Text(
+          API.canonical([
             req.source_namespace,
             req.source_epoch,
             req.message_id,
             payloadHash,
-          ])),
-        payload_hash: payloadHash,
-        causal_refs: [
-          Object.fromEntries(
-            [
-              "source_namespace",
-              "source_epoch",
-              "message_id",
-              "payload_hash",
-            ].map((k) => [k, req[k]]),
-          ),
-        ],
-        payload: response,
-      };
-    return new Response(API.canonical(e));
+          ]),
+        ),
+      payload_hash: payloadHash,
+      causal_refs: [
+        {
+          source_namespace: req.source_namespace,
+          source_epoch: req.source_epoch,
+          message_id: req.message_id,
+          payload_hash: req.payload_hash,
+        },
+      ],
+    };
+    return new Response(canonicalEnvelopeJson(e, payloadText));
   };
   return server;
 }

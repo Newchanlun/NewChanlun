@@ -8,7 +8,7 @@ import { closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openS
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { acceptanceRoot, assertHomeNotRedirected, controlledDir } from "./acceptance-dir.mts";
+import { acceptanceRoot, assertHomeNotRedirected, controlledDir, worktreeRoots } from "./acceptance-dir.mts";
 import { APPARMOR_POLICY, CONTAINER_ENV_ALLOW, DEFAULT_CAP_MASK, DOCKER_INNER_SANDBOX, PROBE_SCRIPT, PROTECTED_SUBPATHS, imageEnvSecrets } from "./docker-isolation.mts";
 import { DrainFrozenError, withFileLock, withFrozenAdmission } from "./drain-control.mts";
 import { MAIN_MODEL } from "./main-model.mts";
@@ -26,8 +26,10 @@ export const MAX_CHECKPOINTS = 16;
 
 export const CONTRACT_ID = "1742-docker-plan-b-v4-frozen-deployment-v1";
 export const BINDING_RULES = ["receipt-purpose-v1", "frozen-row13-fresh-branch-v1", "merge-plan-sealed-v1", "merge-run-admission-then-conflict-v1", "row-recovery-checkpoint-v1"] as const;
+let cachedContractDigest: string | undefined;
 /** 合同摘要：改任一项（受保护路径、内层沙箱模式、AppArmor 策略、cap 上界、探针脚本、无 security 选项、容器 env 白名单、绑定规则版本）即新合同，旧 receipt 作废。 */
 export function contractDigest(): string {
+  if (cachedContractDigest !== undefined) return cachedContractDigest;
   const canonical = JSON.stringify({
     id: CONTRACT_ID, protectedSubpaths: PROTECTED_SUBPATHS, innerSandbox: DOCKER_INNER_SANDBOX,
     // 缺省 enforce 不进摘要，已有 receipt 不受影响；放宽为 absent-accepted 即新合同，必须重新验收。
@@ -35,7 +37,8 @@ export function contractDigest(): string {
     capMask: DEFAULT_CAP_MASK.toString(16), securityOpts: [], containerEnvAllow: CONTAINER_ENV_ALLOW, imageIdBound: true, probe: PROBE_SCRIPT,
     receiptSchema: 3, bindingRules: BINDING_RULES,
   });
-  return createHash("sha256").update(canonical).digest("hex");
+  cachedContractDigest = createHash("sha256").update(canonical).digest("hex");
+  return cachedContractDigest;
 }
 
 /** 镜像 Id（`sha256:<64 hex>`）：receipt 绑定 Id 而非仅 tag，tag 被重指或镜像被重建即漂移。 */
@@ -112,11 +115,15 @@ export function parseMergeBinding(binding: string): MergeCheckpoint {
 }
 const bindingHash = (binding: string) => createHash("sha256").update(binding).digest("hex").slice(0, 16);
 
+const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+
 /** 被执行的代码身份：本模块所在 checkout 的 HEAD，以及 .sandcastle 下未提交/未跟踪改动（有则不精确）。 */
-export function codeIdentity(dir: string = dirname(fileURLToPath(import.meta.url))): CodeIdentity {
+export function codeIdentity(dir: string = MODULE_DIR): CodeIdentity {
   const git = (args: string[]) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  const root = git(["rev-parse", "--show-toplevel"]);
-  return { head: git(["rev-parse", "HEAD"]), dirty: git(["status", "--porcelain", "--", join(root, ".sandcastle")]) };
+  const lines = git(["rev-parse", "--show-toplevel", "HEAD"]).split(/\r?\n/);
+  const root = lines[0]!.trim();
+  const head = lines[1]!.trim();
+  return { head, dirty: git(["status", "--porcelain", "--", join(root, ".sandcastle")]) };
 }
 
 // ── 目录与文件 ────────────────────────────────────────────────────────────────
@@ -125,7 +132,7 @@ export interface AdmissionContext { imageIdOf?: ImageIdOf; dir?: string; env?: N
 /** 生产路径只用宿主固定目录；dir 仅供单元测试与主控 CLI 的显式参数，且同样经过 controlledDir 校验。 */
 export function resolveDir(ctx: { dir?: string; roots?: readonly string[] } = {}, create = false): string {
   if (ctx.dir === undefined) assertHomeNotRedirected(); // 默认（生产）路径：HOME 被重定向即拒绝
-  return controlledDir(ctx.dir ?? acceptanceRoot(), { create, roots: ctx.roots });
+  return controlledDir(ctx.dir ?? acceptanceRoot(), { create, roots: ctx.roots ?? worktreeRoots() });
 }
 const receiptPath = (dir: string) => join(dir, "receipt.json");
 const acceptedPath = (dir: string) => join(dir, "accepted.json");
@@ -510,7 +517,7 @@ export function parseSelection(raw: { ticket?: string; head?: string; nonce?: st
   return { ticket, head: raw.head!, nonce: raw.nonce!, row: rowOf(raw.row) };
 }
 
-export function moduleRepo(dir: string = dirname(fileURLToPath(import.meta.url))): string {
+export function moduleRepo(dir: string = MODULE_DIR): string {
   return realpathSync(execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim());
 }
 const repoGit = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -575,7 +582,7 @@ export function loadFrozenRound(sel: DeploymentSelection, ctx: RoundContext = {}
   if (realpathSync(ctx.repo ?? moduleRepo()) !== round.purpose.repo) throw new Error("执行仓库不是本轮绑定仓库");
   if (imageIdOf(ctx, receipt.image) !== receipt.imageId) throw new Error("镜像 Id 漂移");
   if ((ctx.now ?? new Date()).getTime() >= Date.parse(receipt.expiresAt)) throw new Error("冻结验收 receipt 已过期");
-  controlledDir(round.roundDir, { roots: ctx.roots });
+  controlledDir(round.roundDir, { roots: ctx.roots ?? worktreeRoots() });
   return round;
 }
 
@@ -732,7 +739,7 @@ export async function issueFrozenReceipt(o: FrozenIssueOptions): Promise<Accepta
     };
     if (existsSync(receiptPath(dir))) throw new Error("当前已有未退役 receipt，须先 retire");
     mkdirSync(roundDirOf(dir, receipt.nonce), { recursive: true, mode: 0o700 });
-    controlledDir(join(dir, "rounds"), { roots: o.roots });
+    controlledDir(join(dir, "rounds"), { roots: o.roots ?? worktreeRoots() });
     publishOnce(receiptPath(dir), receipt);
     return receipt;
   }, { generation: o.generation, control: controlLockPath(dir), controlMode: "ex", root: o.drainRoot });

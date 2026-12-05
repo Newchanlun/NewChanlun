@@ -1,18 +1,28 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { after, test, type TestContext } from "node:test";
 import { preflightDelivery, type DeliveryManifest, type ProductChange } from "./delivery-bundle.ts";
 
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const reportRoot = ".chanlun/review-results/issue1456";
 
-function fixture(t: TestContext, docsOnly = false) {
-  const directory = mkdtempSync(join(tmpdir(), "delivery-bundle-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
+type FixtureTemplate = { directory: string; repo: string; manifest: DeliveryManifest };
+const templates: Partial<Record<"code" | "docs", FixtureTemplate>> = {};
+after(() => {
+  for (const tpl of Object.values(templates)) {
+    if (tpl) rmSync(tpl.directory, { recursive: true, force: true });
+  }
+});
+
+function getTemplate(docsOnly: boolean): FixtureTemplate {
+  const key = docsOnly ? "docs" : "code";
+  const cached = templates[key];
+  if (cached) return cached;
+  const directory = mkdtempSync(join(tmpdir(), `delivery-bundle-tpl-${key}-`));
   const repo = join(directory, "repo");
   mkdirSync(repo);
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -27,11 +37,11 @@ function fixture(t: TestContext, docsOnly = false) {
   git("config", "core.filemode", "true");
   git("config", "commit.gpgsign", "false");
   const before = "module.exports = 1;\n";
-  const after = "module.exports = 2;\n";
+  const afterContent = "module.exports = 2;\n";
   write("app.js", before);
   write("unchanged.js", "module.exports = 'unchanged';\n");
   const base = commit();
-  write(docsOnly ? "README.md" : "app.js", docsOnly ? "# 更新使用说明\n" : after);
+  write(docsOnly ? "README.md" : "app.js", docsOnly ? "# 更新使用说明\n" : afterContent);
   // 至少执行一次真实语法检查；预检本身不代跑被声明的检查。
   const compileOutput = execFileSync(process.execPath, ["--check", join(repo, "app.js")], { encoding: "utf8" });
   write(`${reportRoot}/compile.md`, `已执行 node --check app.js，exit=0\n${compileOutput}`);
@@ -40,7 +50,7 @@ function fixture(t: TestContext, docsOnly = false) {
   write(`${reportRoot}/triage.md`, "扫描所报值是固定测试校验和，无未修复产品缺陷；例外尚未批准。\n");
   const head = commit();
   const productDiff: ProductChange[] = docsOnly ? [] : [{
-    path: "app.js", beforeSha256: hash(before), afterSha256: hash(after), beforeMode: "100644", afterMode: "100644",
+    path: "app.js", beforeSha256: hash(before), afterSha256: hash(afterContent), beforeMode: "100644", afterMode: "100644",
   }];
   const artifact = (path: string) => ({ path, sha256: hash(readFileSync(join(repo, path))) });
   const reports = ["compile", "review", "scan", "triage"].map(name => artifact(`${reportRoot}/${name}.md`));
@@ -55,8 +65,30 @@ function fixture(t: TestContext, docsOnly = false) {
     }],
     scan: { status: "passed", scannedHead: head, evidence: reports[2], executedAt: new Date().toISOString(), exitCode: 0 },
   };
+  const created = { directory, repo, manifest };
+  templates[key] = created;
+  return created;
+}
+
+function fixture(t: TestContext, docsOnly = false) {
+  const tpl = getTemplate(docsOnly);
+  const directory = mkdtempSync(join(tmpdir(), "delivery-bundle-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const repo = join(directory, "repo");
+  cpSync(tpl.repo, repo, { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const write = (path: string, value: string) => {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), value);
+  };
+  const commit = () => { git("add", "."); git("commit", "-qm", "fixture"); return git("rev-parse", "HEAD"); };
+  const artifact = (path: string) => ({ path, sha256: hash(readFileSync(join(repo, path))) });
+  const now = new Date().toISOString();
+  const manifest = structuredClone(tpl.manifest);
+  manifest.checks[0].executedAt = now;
+  manifest.scan.executedAt = now;
   const disclose = () => {
-    manifest.scan.disclosure = { reason: "已分诊固定测试值误报，请单独批准当前扫描状态", triage: reports[3], confirmedUnfixedProductFindings: 0, tailChanges: [] };
+    manifest.scan.disclosure = { reason: "已分诊固定测试值误报，请单独批准当前扫描状态", triage: manifest.reports[3], confirmedUnfixedProductFindings: 0, tailChanges: [] };
   };
   return { repo, directory, git, write, commit, manifest, artifact, disclose };
 }

@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import atexit
 import json
+import shutil
 import subprocess
+import tempfile
+import threading
 from pathlib import Path
 
 import httpx
-from conftest import FAKE, MODELS, Env, git
+from conftest import FAKE, MODELS, Env
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fake_github import FakeGitHub
@@ -34,17 +38,46 @@ def crash_at(point: str):
     return crash
 
 
+_CACHE_LOCK = threading.Lock()
+_CACHED_PEM: bytes | None = None
+_EMPTY_BARE_TEMPLATE: Path | None = None
+
+
+def _cached_app_pem() -> bytes:
+    global _CACHED_PEM
+    with _CACHE_LOCK:
+        if _CACHED_PEM is None:
+            key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            _CACHED_PEM = key.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
+        return _CACHED_PEM
+
+
+def _empty_bare_template() -> Path:
+    global _EMPTY_BARE_TEMPLATE
+    with _CACHE_LOCK:
+        if _EMPTY_BARE_TEMPLATE is None:
+            root = Path(tempfile.mkdtemp(prefix="pilot1742-bare-template-"))
+            atexit.register(shutil.rmtree, root, True)
+            bare = root / "origin.git"
+            subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+            _EMPTY_BARE_TEMPLATE = bare
+        return _EMPTY_BARE_TEMPLATE
+
+
 class V2Env(Env):
     def __init__(self, tmp: Path):
         super().__init__(tmp)
         self.tmp = tmp
         self.bare = tmp / "origin.git"
-        subprocess.run(["git", "init", "-q", "--bare", str(self.bare)], check=True)
-        git(self.source, "push", "-q", str(self.bare), "main")
-        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        shutil.copytree(_empty_bare_template(), self.bare)
+        shutil.copytree(self.source / ".git" / "objects", self.bare / "objects", dirs_exist_ok=True)
+        (self.bare / "refs" / "heads" / "main").write_text(f"{self.base}\n")
         pem = tmp / "app.pem"
-        pem.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                          serialization.NoEncryption()))
+        pem.write_bytes(_cached_app_pem())
         pem.chmod(0o600)
         self.identity = AppIdentity(5486877, 179444545, 1150335160, "Newchanlun/NewChanlun",
                                     "newchanlun-deepagents-1742", pem)
