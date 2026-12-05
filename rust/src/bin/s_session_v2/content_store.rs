@@ -1007,36 +1007,424 @@ impl TxStore<'_, '_> {
         }
         #[cfg(feature = "s_incremental")]
         let before = self.tx.total_changes();
-        let current = read_checked_node_scoped(self.tx, &digest, self.work)?;
+        let stage_absent = {
+            #[cfg(all(test, feature = "s_incremental"))]
+            {
+                self.stage.is_none()
+            }
+            #[cfg(not(all(test, feature = "s_incremental")))]
+            {
+                true
+            }
+        };
+        let found_existing = if self.work.is_none() && stage_absent {
+            #[cfg(test)]
+            SQL_READS.with(|calls| calls.set(calls.get() + 1));
+            let check_nomem = || -> Result<(), CodecError> {
+                // SAFETY：仅查询当前连接的只读错误码以捕捉 SQLITE_NOMEM，不改连接状态。
+                let code = unsafe { rusqlite::ffi::sqlite3_errcode(self.tx.handle()) };
+                if code & 255 == rusqlite::ffi::SQLITE_NOMEM {
+                    return Err(storage_error(rusqlite::Error::SqliteFailure(
+                        rusqlite::ffi::Error::new(code),
+                        None,
+                    )));
+                }
+                Ok(())
+            };
+            let mut stmt = self
+                .tx
+                .prepare_cached(READ_NODE_SQL)
+                .map_err(storage_error)?;
+            let mut rows = stmt.query(params![&digest[..]]).map_err(storage_error)?;
+            match rows.next().map_err(storage_error)? {
+                Some(row) => {
+                    let cur_tag_i64 = match row.get_ref(0).map_err(storage_error)? {
+                        rusqlite::types::ValueRef::Integer(v) => v,
+                        other => {
+                            check_nomem()?;
+                            return Err(storage_error(rusqlite::Error::InvalidColumnType(
+                                0,
+                                String::new(),
+                                other.data_type(),
+                            )));
+                        }
+                    };
+                    let cur_bytes = match row.get_ref(1).map_err(storage_error)? {
+                        rusqlite::types::ValueRef::Blob(b) => b,
+                        other => {
+                            check_nomem()?;
+                            return Err(storage_error(rusqlite::Error::InvalidColumnType(
+                                1,
+                                String::new(),
+                                other.data_type(),
+                            )));
+                        }
+                    };
+                    check_nomem()?;
+                    let cur_tag = u8::try_from(cur_tag_i64)
+                        .map_err(|_| CodecError::new(code::NODE_DIGEST, "节点 tag 超过一个字节"))?;
+                    #[cfg(all(test, feature = "s_incremental"))]
+                    RUNTIME_READS.with(|reads| {
+                        if let Some(reads) = reads.borrow_mut().as_mut() {
+                            reads.insert(digest);
+                        }
+                    });
+                    // 零拷贝校验既存行原件：仍严格执行第二次 F，仅省去临时 Vec<u8> 堆分配。
+                    check_digest(&digest, cur_tag, cur_bytes)?;
+                    if cur_tag != tag || cur_bytes != body {
+                        return Err(CodecError::new(
+                            code::NODE_DIGEST,
+                            "同摘要异原件：保留旧节点并拒绝写入",
+                        ));
+                    }
+                    true
+                }
+                None => false,
+            }
+        } else {
+            match read_checked_node_scoped(self.tx, &digest, self.work)? {
+                Some(frame) => {
+                    if frame.tag() != tag || frame.body() != body {
+                        return Err(CodecError::new(
+                            code::NODE_DIGEST,
+                            "同摘要异原件：保留旧节点并拒绝写入",
+                        ));
+                    }
+                    true
+                }
+                None => false,
+            }
+        };
         #[cfg(feature = "s_incremental")]
-        let inserted = current.is_none();
-        match current {
-            Some(frame) => {
-                if frame.tag() != tag || frame.body() != body {
-                    return Err(CodecError::new(
-                        code::NODE_DIGEST,
-                        "同摘要异原件：保留旧节点并拒绝写入",
-                    ));
-                }
+        let inserted = !found_existing;
+        if !found_existing {
+            before_write();
+            #[cfg(all(test, feature = "s_incremental"))]
+            if let Some(stage) = self.stage {
+                return stage.put_new(digest, tag, body);
             }
-            None => {
-                before_write();
-                #[cfg(all(test, feature = "s_incremental"))]
-                if let Some(stage) = self.stage {
-                    return stage.put_new(digest, tag, body);
-                }
-                self.tx
-                    .prepare_cached(
-                        "INSERT INTO s_content_nodes(digest, tag, body) VALUES(?1, ?2, ?3)",
-                    )
-                    .map_err(storage_error)?
-                    .execute(params![&digest[..], i64::from(tag), body])
-                    .map_err(storage_error)?;
-            }
+            self.tx
+                .prepare_cached("INSERT INTO s_content_nodes(digest, tag, body) VALUES(?1, ?2, ?3)")
+                .map_err(storage_error)?
+                .execute(params![&digest[..], i64::from(tag), body])
+                .map_err(storage_error)?;
         }
         #[cfg(feature = "s_incremental")]
         crate::v3::audit_owner::note_persisted_node(self.tx, digest, before, inserted);
         Ok(())
+    }
+}
+
+/// #1875：独占事务内 F 重核原件缓存（不改变 `TxStore` 行为，不跳过 `F`）。
+/// 独占借用 `&mut Transaction`，编译期阻断作用域内绕过本类型执行 SAVEPOINT/ROLLBACK/DDL/authorizer；
+/// 每次命中仍重新执行 `CheckedFrame::checked`（完整 SHA-256 `F`），仅免除重复 SQLite SELECT；
+/// 内部散列表使用标准 `RandomState`，不做核验前快哈希；受 `read_uncommitted=0`、`!is_autocommit()`、
+/// `total_changes`、`SQLITE_FCNTL_DATA_VERSION`、`sqlite3_expired` 与 `insert_can_preserve` 共同门控。
+#[cfg(feature = "s_incremental")]
+const TX_MATERIAL_BYTES: usize = 64 << 20;
+#[cfg(feature = "s_incremental")]
+const TX_MATERIAL_ENTRIES: usize = 262_144;
+#[cfg(feature = "s_incremental")]
+const TX_MATERIAL_OVERHEAD: usize = 96;
+
+#[cfg(feature = "s_incremental")]
+pub(super) struct TxMaterialStore<'a, 'conn> {
+    tx: &'a mut Transaction<'conn>,
+    insert_can_preserve: bool,
+    enabled: bool,
+    expected_changes: u64,
+    data_version: Option<u32>,
+    read_stmt: usize,
+    frames: std::collections::HashMap<NodeDigest, (u8, Vec<u8>)>,
+    bytes: usize,
+}
+
+#[cfg(feature = "s_incremental")]
+impl<'a, 'conn> TxMaterialStore<'a, 'conn> {
+    pub(super) fn new(tx: &'a mut Transaction<'conn>) -> Result<Self, CodecError> {
+        ensure_format(tx)?;
+        let mut enabled = !tx.is_autocommit();
+        let mut insert_can_preserve = false;
+        let mut data_version = None;
+        if enabled {
+            let iso: Vec<i64> =
+                native_pragma_rows(tx, "PRAGMA read_uncommitted", &["read_uncommitted"], |r| {
+                    r.get(0)
+                })?;
+            if iso.as_slice() != [0] {
+                enabled = false;
+            } else {
+                insert_can_preserve = native_insert_can_preserve(tx)?;
+                if !insert_can_preserve {
+                    enabled = false;
+                }
+            }
+        }
+        if enabled {
+            use rusqlite::ffi;
+            let db = unsafe { tx.handle() };
+            let mut ver: u32 = 0;
+            let rc = unsafe {
+                ffi::sqlite3_file_control(
+                    db,
+                    c"main".as_ptr(),
+                    ffi::SQLITE_FCNTL_DATA_VERSION,
+                    (&mut ver as *mut u32).cast(),
+                )
+            };
+            let shadowed = unsafe {
+                ffi::sqlite3_table_column_metadata(
+                    db,
+                    c"temp".as_ptr(),
+                    c"s_content_nodes".as_ptr(),
+                    std::ptr::null(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            } == ffi::SQLITE_OK;
+            if rc == ffi::SQLITE_OK && !shadowed {
+                data_version = Some(ver);
+            } else {
+                enabled = false;
+            }
+        }
+        let expected_changes = tx.total_changes();
+        Ok(Self {
+            tx,
+            insert_can_preserve,
+            enabled,
+            expected_changes,
+            data_version,
+            read_stmt: 0,
+            frames: std::collections::HashMap::new(),
+            bytes: 0,
+        })
+    }
+
+    fn clear_cache(&mut self) {
+        self.frames.clear();
+        self.bytes = 0;
+        self.read_stmt = 0;
+    }
+
+    fn gate_ok(&mut self) -> bool {
+        if !self.enabled
+            || self.tx.is_autocommit()
+            || self.tx.total_changes() != self.expected_changes
+        {
+            if !self.frames.is_empty() {
+                self.clear_cache();
+            }
+            return false;
+        }
+        use rusqlite::ffi;
+        let db = unsafe { self.tx.handle() };
+        let Some(expected_ver) = self.data_version else {
+            self.clear_cache();
+            return false;
+        };
+        let mut ver: u32 = 0;
+        let rc = unsafe {
+            ffi::sqlite3_file_control(
+                db,
+                c"main".as_ptr(),
+                ffi::SQLITE_FCNTL_DATA_VERSION,
+                (&mut ver as *mut u32).cast(),
+            )
+        };
+        if rc != ffi::SQLITE_OK || ver != expected_ver {
+            self.clear_cache();
+            self.enabled = false;
+            return false;
+        }
+        let mut live_stmt: usize = 0;
+        let cached_stmt = self.read_stmt;
+        let mut stmt = unsafe { ffi::sqlite3_next_stmt(db, std::ptr::null_mut()) };
+        while !stmt.is_null() {
+            if unsafe { ffi::sqlite3_expired(stmt) } != 0 {
+                let sql = unsafe { ffi::sqlite3_sql(stmt) };
+                if !sql.is_null()
+                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
+                        == READ_NODE_SQL.as_bytes()
+                {
+                    self.clear_cache();
+                    return false;
+                }
+            } else if cached_stmt != 0 && stmt as usize == cached_stmt {
+                let sql = unsafe { ffi::sqlite3_sql(stmt) };
+                if !sql.is_null()
+                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
+                        == READ_NODE_SQL.as_bytes()
+                {
+                    live_stmt = cached_stmt;
+                }
+            } else if cached_stmt == 0 && live_stmt == 0 {
+                let sql = unsafe { ffi::sqlite3_sql(stmt) };
+                if !sql.is_null()
+                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
+                        == READ_NODE_SQL.as_bytes()
+                {
+                    live_stmt = stmt as usize;
+                }
+            }
+            stmt = unsafe { ffi::sqlite3_next_stmt(db, stmt) };
+        }
+        if live_stmt == 0 && cached_stmt != 0 {
+            let mut stmt = unsafe { ffi::sqlite3_next_stmt(db, std::ptr::null_mut()) };
+            while !stmt.is_null() {
+                if unsafe { ffi::sqlite3_expired(stmt) } == 0 {
+                    let sql = unsafe { ffi::sqlite3_sql(stmt) };
+                    if !sql.is_null()
+                        && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
+                            == READ_NODE_SQL.as_bytes()
+                    {
+                        live_stmt = stmt as usize;
+                        break;
+                    }
+                }
+                stmt = unsafe { ffi::sqlite3_next_stmt(db, stmt) };
+            }
+        }
+        if live_stmt == 0 {
+            if !self.frames.is_empty() {
+                self.clear_cache();
+            }
+            return false;
+        }
+        self.read_stmt = live_stmt;
+        true
+    }
+
+    fn keep_raw(&mut self, digest: &NodeDigest, tag: u8, body_slice: &[u8]) {
+        if !self.enabled
+            || self.tx.is_autocommit()
+            || self.tx.total_changes() != self.expected_changes
+        {
+            return;
+        }
+        let bytes = body_slice.len() + TX_MATERIAL_OVERHEAD;
+        if self.frames.len() >= TX_MATERIAL_ENTRIES
+            || self.bytes.saturating_add(bytes) > TX_MATERIAL_BYTES
+            || self.frames.contains_key(digest)
+        {
+            return;
+        }
+        let mut body = Vec::new();
+        if body.try_reserve_exact(body_slice.len()).is_err() || self.frames.try_reserve(1).is_err()
+        {
+            return;
+        }
+        body.extend_from_slice(body_slice);
+        self.frames.insert(*digest, (tag, body));
+        self.bytes += bytes;
+    }
+}
+
+#[cfg(feature = "s_incremental")]
+impl NodeSource for TxMaterialStore<'_, '_> {
+    fn read_scoped(
+        &mut self,
+        digest: &NodeDigest,
+    ) -> Result<s_content::job::ScopedNodeRead, CodecError> {
+        self.checked_read_scoped(digest)
+            .map(s_content::job::ScopedNodeRead::from_checked)
+    }
+
+    fn checked_read_scoped(
+        &mut self,
+        digest: &NodeDigest,
+    ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
+        if self.gate_ok() {
+            if let Some((tag, body)) = self.frames.get(digest) {
+                let frame = s_content::job::CheckedFrame::checked(digest, *tag, body.clone())?;
+                return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
+            }
+        }
+        let res = read_checked_node_scoped(self.tx, digest, None);
+        match res {
+            Ok(Some(ref scoped)) => {
+                if self.gate_ok() {
+                    self.keep_raw(digest, scoped.tag(), scoped.body());
+                }
+                res
+            }
+            Ok(None) => Ok(None),
+            Err(e) => {
+                self.clear_cache();
+                Err(e)
+            }
+        }
+    }
+
+    fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+        self.checked_read(digest).map(|frame| match frame {
+            None => NodeRead::Missing,
+            Some(frame) => {
+                let (tag, body) = frame.into_parts();
+                NodeRead::Found { tag, body }
+            }
+        })
+    }
+
+    fn checked_read(
+        &mut self,
+        digest: &NodeDigest,
+    ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
+        self.checked_read_scoped(digest).and_then(|frame| {
+            frame
+                .map(s_content::job::ScopedFrame::into_frame)
+                .transpose()
+        })
+    }
+}
+
+#[cfg(feature = "s_incremental")]
+impl NodeSink for TxMaterialStore<'_, '_> {
+    fn put(&mut self, digest: NodeDigest, tag: u8, body: &[u8]) -> Result<(), CodecError> {
+        if let Some((_, old_body)) = self.frames.remove(&digest) {
+            self.bytes = self
+                .bytes
+                .saturating_sub(old_body.len() + TX_MATERIAL_OVERHEAD);
+        }
+        let tx = &*self.tx;
+        let mut wrote_before: Option<u64> = None;
+        let result = TxStore {
+            tx,
+            work: None,
+            #[cfg(all(test, feature = "s_incremental"))]
+            stage: None,
+        }
+        .put_before_write(digest, tag, body, || {
+            wrote_before = Some(tx.total_changes());
+        });
+        match result {
+            Ok(()) => {
+                if let Some(before) = wrote_before {
+                    let preserve = self.insert_can_preserve
+                        && before == self.expected_changes
+                        && native_insert_only_target(
+                            before,
+                            self.tx.total_changes(),
+                            self.tx.changes(),
+                        );
+                    if preserve {
+                        self.expected_changes = self.tx.total_changes();
+                    } else {
+                        self.clear_cache();
+                        self.expected_changes = self.tx.total_changes();
+                    }
+                }
+                Ok(())
+            }
+            Err(e) => {
+                self.clear_cache();
+                self.expected_changes = self.tx.total_changes();
+                Err(e)
+            }
+        }
     }
 }
 
@@ -1582,15 +1970,24 @@ impl NodeSource for ReadStore<'_> {
         &mut self,
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
-        if let Some(frame) = self.frames().as_ref().and_then(|f| f.frames.get(digest)) {
-            return s_content::job::CheckedFrame::checked(
-                digest,
-                frame.tag(),
-                frame.body().to_vec(),
-            )
-            .map(Some);
-        }
-        let frame = self.checked_read_sql(digest)?;
+        let frames_active = if let Some(frames) = self.frames() {
+            if let Some(frame) = frames.frames.get(digest) {
+                return s_content::job::CheckedFrame::checked(
+                    digest,
+                    frame.tag(),
+                    frame.body().to_vec(),
+                )
+                .map(Some);
+            }
+            frames.frames.len() < SNAPSHOT_FRAME_ENTRIES && frames.bytes < SNAPSHOT_FRAME_BYTES
+        } else {
+            false
+        };
+        let frame = if frames_active {
+            read_checked_node(self.conn, digest)?
+        } else {
+            self.checked_read_sql(digest)?
+        };
         if let (Some(frame), Some(mut frames)) = (&frame, self.frames()) {
             frames.keep(digest, frame);
         }
@@ -2446,6 +2843,86 @@ mod tests {
         fresh.checked_read(&digest).unwrap();
         assert_eq!(sql_reads_on_thread() - before, 1);
     }
+    #[cfg(feature = "s_incremental")]
+    #[test]
+    fn tx_material_store_hits_recheck_f_and_preserve_across_clean_insert() {
+        let mut conn = database("s-session/3");
+        let mut tx = conn.transaction().unwrap();
+        init_schema(&tx).unwrap();
+        let a = s_content::frame(s_content::tag::BYTES_CHUNK, b"alpha");
+        let b = s_content::frame(s_content::tag::BYTES_CHUNK, b"beta");
+        TxStore::new(&tx)
+            .unwrap()
+            .put(a, s_content::tag::BYTES_CHUNK, b"alpha")
+            .unwrap();
+        let mut store = TxMaterialStore::new(&mut tx).unwrap();
+        let sql0 = sql_reads_on_thread();
+        let f0 = s_content::frame_calls_on_thread();
+        assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+        assert_eq!(sql_reads_on_thread() - sql0, 1);
+        assert_eq!(s_content::frame_calls_on_thread() - f0, 1);
+        // 第二次命中免 SQL，但仍重新执行 F。
+        let sql1 = sql_reads_on_thread();
+        let f1 = s_content::frame_calls_on_thread();
+        assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+        assert_eq!(sql_reads_on_thread() - sql1, 0);
+        assert_eq!(
+            s_content::frame_calls_on_thread() - f1,
+            1,
+            "命中仍重新执行 F"
+        );
+        // 纯新行写入仍冷查 SQL 并核新旧 F，且保留已缓存的 A。
+        let sql2 = sql_reads_on_thread();
+        let f2 = s_content::frame_calls_on_thread();
+        store.put(b, s_content::tag::BYTES_CHUNK, b"beta").unwrap();
+        assert_eq!(sql_reads_on_thread() - sql2, 1);
+        assert_eq!(s_content::frame_calls_on_thread() - f2, 1);
+        // 重复写入相同 B 仍执行 1 次 SQL + 2 次 F（新旧原件各核 F）。
+        let sql3 = sql_reads_on_thread();
+        let f3 = s_content::frame_calls_on_thread();
+        store.put(b, s_content::tag::BYTES_CHUNK, b"beta").unwrap();
+        assert_eq!(sql_reads_on_thread() - sql3, 1);
+        assert_eq!(s_content::frame_calls_on_thread() - f3, 2, "新旧原件各核 F");
+        // A 仍在缓存内，命中 0 SQL + 1 F。
+        let sql4 = sql_reads_on_thread();
+        let f4 = s_content::frame_calls_on_thread();
+        assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+        assert_eq!(sql_reads_on_thread() - sql4, 0);
+        assert_eq!(s_content::frame_calls_on_thread() - f4, 1);
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[test]
+    fn tx_material_store_clears_on_put_error_and_respects_temp_shadow() {
+        let mut conn = database("s-session/3");
+        let mut tx = conn.transaction().unwrap();
+        init_schema(&tx).unwrap();
+        let a = s_content::frame(s_content::tag::BYTES_CHUNK, b"alpha");
+        TxStore::new(&tx)
+            .unwrap()
+            .put(a, s_content::tag::BYTES_CHUNK, b"alpha")
+            .unwrap();
+        {
+            let mut store = TxMaterialStore::new(&mut tx).unwrap();
+            assert!(store.checked_read(&a).unwrap().is_some());
+            // 错误 put（摘要不符）必须清空缓存，下次读取重新走 SQL。
+            assert!(store
+                .put(a, s_content::tag::BYTES_CHUNK, b"tampered")
+                .is_err());
+            let sql0 = sql_reads_on_thread();
+            assert_eq!(store.checked_read(&a).unwrap().unwrap().body(), b"alpha");
+            assert_eq!(sql_reads_on_thread() - sql0, 1);
+        }
+        // TEMP 遮蔽 s_content_nodes 时不得启用缓存，照实返回 None。
+        tx.execute_batch(
+            "CREATE TEMP VIEW s_content_nodes AS SELECT * FROM main.s_content_nodes WHERE 0",
+        )
+        .unwrap();
+        let mut shadowed = TxMaterialStore::new(&mut tx).unwrap();
+        assert!(!shadowed.enabled);
+        assert!(shadowed.checked_read(&a).unwrap().is_none());
+    }
+
     #[cfg(feature = "s_incremental")]
     #[test]
     fn native_insert_preserves_only_prior_other_reads_and_keeps_put_cold() {
