@@ -55,8 +55,7 @@ def cover (z : Center P) := z.a :: z.b :: z.c :: z.more
 [020:56] 缠中说禅走势中枢中心定理一：走势中枢的延伸等价于任意区间[dn，gn]与[ZD，ZG]有重叠。换言之，若有Zn，使得dn>ZG或gn<ZD，则必然产生高级别的走势中枢或趋势及延续。 -/
 def stop (z : Center P) := z.start + z.cover.length
 
-/-- 从核起逐段扩张全包络；核已含于初始三段，结果恰为全部覆盖段的凸包。教义分类使用 `zZone`。
-[020:58] 缠中说禅走势中枢中心定理二：前后同级别的两个缠中说禅走势中枢，后GG<前DD，等价于下跌及其延续；后DD>前GG等价于上涨及其延续。后ZG<前ZD且后GG>=前DD，或后ZD>前ZG且后DD=<前GG，则等价于形成高级别的走势中枢。 -/
+/-- 从核起逐段扩张全包络；核已含于初始三段，结果恰为全部覆盖段的凸包。教义分类使用 `zZone`。 -/
 def zone (z : Center P) : CoreHull P :=
   z.cover.foldl (fun x s => ⟨x.core,
     ⟨min x.hull.lo s.range.lo, max x.hull.hi s.range.hi,
@@ -68,7 +67,8 @@ def zone (z : Center P) : CoreHull P :=
 def zSegs (z : Center P) : List (Seg P) :=
   z.cover.filter (fun s => decide (s.dir = z.a.dir))
 
-/-- 教义外缘：核与 Z 段凸包。两枢相对位置的教义分类只读这个量。 -/
+/-- 教义外缘：核与 Z 段凸包。两枢相对位置的教义分类只读这个量。
+[020:58] 缠中说禅走势中枢中心定理二：前后同级别的两个缠中说禅走势中枢，后GG<前DD，等价于下跌及其延续；后DD>前GG等价于上涨及其延续。后ZG<前ZD且后GG>=前DD，或后ZD>前ZG且后DD=<前GG，则等价于形成高级别的走势中枢。 -/
 def zZone (z : Center P) : CoreHull P :=
   z.zSegs.foldl (fun x s => ⟨x.core,
     ⟨min x.hull.lo s.range.lo, max x.hull.hi s.range.hi,
