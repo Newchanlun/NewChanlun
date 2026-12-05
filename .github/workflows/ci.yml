@@ -343,8 +343,11 @@ jobs:
   # PR run 39382771454 落在 EPYC 9V45，tb02w 1755s、job 31 分钟；PR run 39386754336 落在 EPYC 7763，tb02w 3877s、job 67 分钟。
   # 拆前 timeout 150（7e914f1e55，容纳单 job 全程）；拆后按各 job 实测分别设上限，仍兼作 #1406 挂死保护。
   rust-check:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # #1875：20 并发托管上限下，rust-check（~208 s）与 s-sequence-1488 错峰排在 s-observer（~45 s）之后，
+    #   把 t=10 s 的首批并发压回 ≤20，消除关键路径 native-a/b、economic、shard 3 的 +30–64 s 排队；
+    #   rust=true 时 s-observer 必跑（formal_math_only=false），即使 s-observer 失败本作业仍照常执行。
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     # #1406 防遥测采样进程挂死的上限；本 job 拆后只剩检查类步骤，正常约 3 分钟。
     timeout-minutes: 30
@@ -601,23 +604,13 @@ jobs:
     name: rust-test-s-session-extras (${{ matrix.group }})
     strategy:
       fail-fast: false
-      # #1875：托管路径也把 owned 拆成 owned + owned-h1（与 Boat 同口径），槽数随之由 4 改为 5。按 run 42378095259 实测时长模拟：
-      #   native 落在快机（9V45）时墙钟 22.4 → 17.3 min，落在慢机（7763）时仍由 native 决定，不变；只拆不加槽反而 22.4 → 26.3。
-      #   单次 CI 托管作业峰值 21 → 22，仍在 20 并发上限内排队消化。下面是 R12 的原注释。
-      # Boat 上五组同时开工；退回 ubuntu-latest 时取 4（#1875 R12：3 槽时 release-locks 要排队约 19 分钟，任何顺序下界都约 48 分钟；
-      #   4 槽按实测时长模拟约 40 分钟，单次 CI 托管 Linux 作业峰值 20，不超过 20，见 run 42019882083）。
-      max-parallel: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 8 || 6 }}
+      # #1875：托管路径与 Boat 统一将 native 拆为 native-a / native-b（CI_TEST_PART 0/2 与 1/2，并集逐条不变、
+      #   各跑一半 bin 测试，~132 s -> ~66 s）。配合 rust-check 与 s-sequence-1488 错峰排在 s-observer（~45 s）之后，
+      #   t=10 s 首批并发（含 DevSkim）维持 ≤20，不挤占 20 并发上限。
+      max-parallel: 8
       matrix:
-        # 按托管路径实测时长从长到短排，空出的槽先给长的（#1875 R12）。
-        # #1875 P353-5/7：Boat 上把 owned 的 release 档 H1 各步拆到 owned-h1；native 的测试按名字分成 a/b 两份
-        #   （CI_TEST_PART），各占一台机器，同机负载与不拆时相同。托管路径只拆 owned/owned-h1，native 不拆（20 并发上限）。
-        #   economic 开 opt-level 1 后不再拆：run 42452395669（9950X）a/b 各编译约 90 s、测试 182/267 s，合并后估约 10 min，
-        #   仍短于 release-locks（13.0 min，run 42454217164）；每轮少 1 次 Boat 启动和 1 次重复编译。
-        #   content 独立成组（两条路径都排在末尾）：owned-h1 在托管慢机上合跑 content + 两次 H1 release 构建达 16.4 min
-        #   （run 44701996953：981 s），其中 content 四步（debug）占 240–320 s；独立后 5 个重型组在 t=0 优先占位，content
-        #   随 fixture-drift（~85 s）释放的槽位并行跑完（总约 5–6 min），owned-h1 直降 4–5 min。两条路径统一按 matrix.group
-        #   判定，避免单个作业重跑时 runner 表达式重求值跳过步骤（#2005 独审）。
-        group: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '["native-a","native-b","release-locks","owned","owned-h1","economic","content"]' || '["native","release-locks","owned","owned-h1","economic","content"]') }}
+        # 按实测时长从长到短排，两条路径统一使用同一 7 组矩阵（避免重跑时按 runner 重求值跳过步骤，#2005 独审）。
+        group: ["native-a","native-b","release-locks","owned","owned-h1","economic","content"]
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: ${{ startsWith(matrix.group, 'native') && 90 || 60 }}
     env:
@@ -780,7 +773,7 @@ jobs:
         if: ${{ !cancelled() && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
         run: |
           set -o pipefail
-          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
           grep -Fx "test v3::audit_owner::construction_tests::h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration ... ok" "$RUNNER_TEMP/1481-ordinary.log"
 
       - name: H1 Native debug source suffix and receipt expiry locks（#1481 S1K）
@@ -951,8 +944,10 @@ jobs:
   # #1488：独立运行两种构建的序列与真实 memo 锁，不等待 rust-check 的完整回归。
   # 依赖预取单列为联网步骤；后续 --offline 只约束测试阶段，不代表全程离线。
   s-sequence-1488:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # #1875：与 rust-check 一同错峰排在 s-observer（~45 s）之后，释放 2 个 t=10 s 托管并发槽给关键路径作业；
+    #   Plain/Owned 合计 ~227 s，错峰后约 280 s 完成，仍早于 release-locks 与 native-a/b 约 100 s。
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: "#1488 序列与真实 memo (${{ matrix.mode }})"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     strategy:
