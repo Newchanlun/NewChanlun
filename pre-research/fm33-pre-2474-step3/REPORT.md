@@ -156,3 +156,695 @@
 2. **排除了「把『可以合并』理解为可有可无」或「另寻其他分界点」的读法**。`079:60` 紧接断言：「上面的分析，对两个图都是成立的，因此，两者都至少有两个线段。」`079:62` 断言上图「左图的第二线段也被破坏了，所以就是三线段」；`079:64` 断言下图「可以认为线段二延伸到了10……所以该图属于未完成的图。如果9跌破7，而10的位置不变，那么就显然是三线段了。」按原始首笔开窗的全部规则（候选 1 现行主线、候选 5 极值臂、候选 6 第 81 课变体、候选 8 旧教义与候选 8b 旧教义无 G-4），在第 79 课全部五组 11 笔前缀上均输出零条已确认段加一条开放尾段 `[(0, 11, none)]`，不仅不在顶点 3 切，在整幅图上也找不出任何其他已确认分界，与「两者都至少有两个线段」「三线段」直接冲突。
 3. **排除了「原图顶点 8 高于顶点 4」的读图怀疑**。审计 R2 已直接查核固定提交 `079:56` 外链对应的本机原图，两幅图中顶点 4 均明显高于顶点 8（下图 4 高于 8 高于 10）；并且若 8 本已高于 4，则 78 本就高于原始 34，正文无需特地指明「34、56……可以合并为36，所以78显然和12、36构成底分型」。
 4. **调和方向的总结**：在原典文字下，第 71 课与第 79 课只有单向调和路径，即把 `071:42` 允许的转折点后同侧包含处理先行作用于首笔（仅限首笔包含，不含确认笔之后的 `sweep`），再对该约化笔列应用 `071:30` 与 `071:32` 的突破判法（并在存在与转折点 P 价位并列的反向笔时明确选用严格分型排除并列，抑或放行并列）。原文未明写 `071:32` 与 `071:42` 的先后优先级，本节将其精确表述为上述可机检的充要定理与反例边界。
+
+## 四、C 项：已确认段的实际区间
+
+源码位置：`NEW4/ChanExplore/ComboHull.lean`（`ComboHull` 定义、极值定理与至多 10 笔一般下界定理）、`NEW4/ChanTest/ComboHullCases.lean`（26 组判例内核核对）、`NEW4/ChanTest/ComboHullEnum.lean`（价位 0 至 5 枚举脚本）、`NEW4/ChanTest/ComboHullWitnesses.lean`（最短见证内核定理）。
+
+### 4.1 `ComboHull` 定义与核心定理（C.1）
+
+不修改既有 `Combo.lean` 与 `Chan/Defs`，另立 `FM33.ComboHull`：
+
+1. **定义结构**：
+   - `hullOfPens : List (Pen P) → Option (Bar P × Span)`：直接对非空原始笔切片计算 `hullInterval` 实际区间与 `Span.join` 原始 K 线跨度，不经过约化笔列。
+   - `HullRow P`：包装组合候选的 `row : Row P`（切点、约化段、终结类型与确认时刻），另附 `origStart := row.seg.firstPen`、`origEnd := row.endVertex`、覆盖的原始笔切片 `origPens := (origPens.drop origStart).take (origEnd - origStart)`、以及按原始笔算出的 `actualRange : Option (Bar P)` 与 `actualSource : Option Span`。
+   - `HullRow.toSeg?` 与 `HullRow.standardize?`：直接读取 `actualRange` 与 `actualSource`，构造基于实际区间的 `Seg P` 与标准化端点对（对齐 `078:58`）。
+   - `traceHull origPens start := (traceB81 origPens start).map (attachHull origPens)`。
+2. **已证一般定理（无任何价位或交替附加假设）**：
+   - **与组合候选切点及终结类型逐点相同**：`traceHull_rows_eq_combo` 证明 `(traceHull pens start).map HullRow.row = traceB81 pens start`；`traceHull_cuts_eq_combo` 证明 `projHull (traceHull pens start) = FM33.Table2474.runC7 pens start`。
+   - **原始笔覆盖非空性**：`traceHull_bounds` 证明对任意 `pens` 与 `start`，产出的每段 `h` 都满足 `h.origStart < h.origEnd ≤ pens.length`、`h.origPens = (pens.drop h.origStart).take (h.origEnd - h.origStart)`、`h.origPens ≠ []`、`h.actualRange.isSome = true`。
+   - **实际区间精确极值**：`traceHull_actualRange_extrema` 与 `traceHull_toSeg_extrema` 证明每段 `h` 的 `h.actualRange = some r`（以及 `h.toSeg? = some seg`）中，`r.lo` 与 `r.hi` 分别是 `h.origPens` 所有原始笔低点的精确最小值与高点的精确最大值（既有全称下/上界，也有段内原始笔精确取到该极值的存在见证）。
+
+### 4.2 26 组判例上的已确认段逐行核对（C.2，对拍审计 R8 表）
+
+全部 26 组未缩放有理数真实笔列（`q79_*`、`q81_*`、`q78_52`、`q67_28_*`）经 `ChanTest/ComboHullCases.lean` 中 26 条 `decide +kernel` 定理及汇总定理 `hull_confirmed_all26_counts` 逐行核对，与审计 R8 表候选 7 一列逐格完全一致：共 **23 条已确认段**，其中 **4 条约化区间不等于实际区间**（且终点非实际极值），**0 条起点非实际极值**。另由 `hull_all_79_lower` 补充核验了 `79-下图` 开放尾段 `3→10O`（约化 `[2, 8]`、实际 `[2, 10]`），与审计 R8 正文读数一致。
+
+| 判例 | 已确认段数 | 已确认段（端点与 N/F，两端价，约化区间，实际区间，起点/终点是否实际极值） | 约化与实际是否一致 | 内核定理 |
+|---|---:|---|---|---|
+| `79-上图` | 2 | `0→3N`（down，9→4，约化 `[4,9]`，实际 `[4,9]`，是/是）；`3→8N`（up，4→11，约化 `[4,11]`，实际 `[4,12]`，是/否） | 第 2 段不等（失高点 12） | `hull_confirmed_79_upper` |
+| `79-下图` | 1 | `0→3N`（down，11→2，约化 `[2,11]`，实际 `[2,11]`，是/是）（另开放段 `3→10O` 约化 `[2,8]`、实际 `[2,10]`） | 已确认段相等 | `hull_confirmed_79_lower`；`hull_all_79_lower` |
+| `79-下图改` | 2 | `0→3N`（down，11→2，约化 `[2,11]`，实际 `[2,11]`，是/是）；`3→8N`（up，2→9，约化 `[2,9]`，实际 `[2,10]`，是/否） | 第 2 段不等（失高点 10） | `hull_confirmed_79_lower_mod` |
+| `79-上图去并列甲` | 2 | `0→3N`（down，9→4，约化 `[4,9]`，实际 `[4,9]`，是/是）；`3→8N`（up，4→11，约化 `[4,11]`，实际 `[4,12]`，是/否） | 第 2 段不等（失高点 12） | `hull_confirmed_79_upper_nt1` |
+| `79-上图去并列乙` | 2 | `0→3N`（down，18→8，约化 `[8,18]`，实际 `[8,18]`，是/是）；`3→8N`（up，8→22，约化 `[8,22]`，实际 `[8,24]`，是/否） | 第 2 段不等（失高点 24） | `hull_confirmed_79_upper_nt2` |
+| `81-1a` 至 `81-1f`（6 行） | 各 0 | 无 | 无已确认段 | `hull_confirmed_81_1a..1f` |
+| `81-1g` | 2 | `0→3F`（up，0→9，约化 `[0,9]`，实际 `[0,9]`，是/是）；`3→6N`（down，9→5，约化 `[5,9]`，实际 `[5,9]`，是/是） | 相等 | `hull_confirmed_81_1g` |
+| `81-1h` | 2 | `0→3F`（up，0→9，约化 `[0,9]`，实际 `[0,9]`，是/是）；`3→6N`（down，9→5，约化 `[5,9]`，实际 `[5,9]`，是/是） | 相等 | `hull_confirmed_81_1h` |
+| `81-1i` | 2 | `0→3F`（up，0→10，约化 `[0,10]`，实际 `[0,10]`，是/是）；`3→6N`（down，10→5，约化 `[5,10]`，实际 `[5,10]`，是/是） | 相等 | `hull_confirmed_81_1i` |
+| `81-2a` 至 `81-2f`（6 行） | 各 0 | 无 | 无已确认段 | `hull_confirmed_81_2a..2f` |
+| `81-2g` | 2 | `0→3F`（up，0→8，约化 `[0,8]`，实际 `[0,8]`，是/是）；`3→6N`（down，8→3，约化 `[3,8]`，实际 `[3,8]`，是/是） | 相等 | `hull_confirmed_81_2g` |
+| `81-2h` | 2 | `0→3F`（up，0→8，约化 `[0,8]`，实际 `[0,8]`，是/是）；`3→6N`（down，8→3，约化 `[3,8]`，实际 `[3,8]`，是/是） | 相等 | `hull_confirmed_81_2h` |
+| `81-2i` | 2 | `0→3F`（up，0→9，约化 `[0,9]`，实际 `[0,9]`，是/是）；`3→6N`（down，9→3，约化 `[3,9]`，实际 `[3,9]`，是/是） | 相等 | `hull_confirmed_81_2i` |
+| `078:52` | 0 | 无 | 无已确认段 | `hull_confirmed_78_52` |
+| `067:28-上` | 1 | `0→3N`（up，2→9，约化 `[2,9]`，实际 `[2,9]`，是/是） | 相等 | `hull_confirmed_67_28_up` |
+| `067:28-下` | 1 | `0→3N`（down，8→1，约化 `[1,8]`，实际 `[1,8]`，是/是） | 相等 | `hull_confirmed_67_28_down` |
+| **全部 26 组汇总** | **23** | 约化与实际不等 **4 条**，起点非实际极值 **0 条**，终点非实际极值 **4 条** | 4 / 23 不等 | `hull_confirmed_all26_counts` |
+
+### 4.3 接回主干 `Segment.toSeg` 与 `standardizeSegment` 的改动面分析（C.3，只分析不改 `Chan/Defs`）
+
+核查 `NEW4/Chan/` 全部源文件，引用 `Segment`、`Segment.penSpan`、`Segment.toSeg`、`standardizeSegment`、`segmentOfPens`、`nextSegment`、`segmentTrace`、`parseSegments`、`segmentBase` 的主干定义全部集中在两处文件：`Chan/Defs/Base/Segment.lean`（167 至 285 行）与 `Chan/Defs/Base/Instance.lean`（3、54 至 57 行）。
+
+#### 根本冲突点
+
+1. **区间丢失来源**：`Segment P`（`Segment.lean:167-178`）只保存约化后的笔骨架 `a :: b :: c :: more`。`Pen.range`（`Pen.lean:114-117`）只取单笔起止两极值，故组合候选在 `splice? f p` 合并 `34`（`4→12`）与 `56`（`5→9`）为 `36`（`4→9`）时，虽然 `Pen.source`（`Pen.lean:121-124`）通过起止极值原位置仍跨住整个原始 K 线时间跨度，但中间顶点 4（价 12）从 `s.a.range` 中永久消失。于是 `Segment.toSeg`（`Segment.lean:188-191`）对 `s.a :: s.b :: s.c :: s.more` 取包络只得 `[4, 11]`，而 `standardizeSegment`（`Segment.lean:196-198`）读 `s.toSeg.range` 亦只得 `(4, 11)`，无法复原 `078:58` 要求的实际区间 `[4, 12]`。
+2. **隐藏的连带错位 `Segment.penSpan`**：`Segment.penSpan`（`Segment.lean:182-183`）按 `⟨s.firstPen, s.firstPen + 2 + s.more.length, _⟩` 推算所辖笔的闭下标区间，它隐含假设「段内没有被并入删掉的原始笔」。对 `79-上图` 第二段（`firstPen = 3`，约化后 3 笔 `more = []`，实际覆盖原始笔下标 3 至 7 即顶点 3 至 8），`Segment.penSpan` 返回 `[3, 5]` 而非实际覆盖 `[3, 7]`。
+
+#### 两种主干接入方案与受影响声明清单
+
+| 方案 | 主干数据结构变动 | `Segment.toSeg` / `standardizeSegment` / `Segment.penSpan` | 上游与下游接口变动面 |
+|---|---|---|---|
+| **方案甲：扩展 `Segment P` 结构（或新增实际覆盖字段）** | 在 `Segment P` 中增设 `origPens : List (Pen P)`（附非空见证 `origNonEmpty : origPens ≠ []`）及 `endPen : Nat`（或由 `firstPen + origPens.length - 1` 推算）；保留原有 `a, b, c, more` 及其四条不变量（`common`、`evenTail`、`chain`、`forward`）作为约化骨架见证 | `Segment.toSeg` 改为对 `s.origPens` 求 `hullInterval` 与 `Span.join`（函数签名 `Segment P → Seg P` **不变**）；`standardizeSegment` 体与签名**均不变**，自动获得实际极值；`Segment.penSpan` 改为 `⟨s.firstPen, s.firstPen + s.origPens.length - 1, _⟩`（签名**不变**） | `segmentOfPens` 需接收原始笔切片或默认 `origPens := a :: b :: c :: more`；`segmentTrace` 切至组合候选算法后仍返回 `List (Segment P)`；`parseSegments`（`Segment.lean:280-283`）与 `segmentBase`（`Instance.lean:54-57`）签名与实现主体均基本不变；但既有在 `ChanExplore/` 中直接构造 `Segment.mk` 或依赖 `s.toSeg.range = hullInterval s.a.range ...` 的探索证明需同步适配新增字段 |
+| **方案乙：保持 `Segment P` 不动，在 `segmentTrace` 层返回 `CoveredSegment P`（即 `ComboHull.HullRow` 的精简版）** | `Segment P` 逐字不变（作为约化段骨架记录）；新增 `structure CoveredSegment P` 含 `seg : Segment P`、`origEnd : Nat`、`origHead : Pen P`、`origTail : List (Pen P)`（天然非空，无需 `Option`） | 新增 `CoveredSegment.penSpan`、`CoveredSegment.toSeg`、`standardizeCoveredSegment`（分别对齐 `Segment.lean:182,188,196`）；原 `Segment.toSeg` 与 `standardizeSegment` 仅适用于未并入的原始笔段，或将 `Segment.toSeg` 改为显式接收 `origPens` 的版本 | `segmentTrace` 返回类型由 `List (Segment P)` 改为 `List (CoveredSegment P)`（或保留旧 `segmentTrace` 并新增组合入口）；`parseSegments` 中 `Segment.toSeg` 替换为 `CoveredSegment.toSeg`（返回类型仍为 `AltSeq P`）；`segmentBase` 签名与返回类型 `BaseInterface .segments P` 完全不变 |
+
+#### 对主干上层模块的影响边界
+
+经全文核查，`Chan/Defs/Base/Instance.lean:54-57` 的 `segmentBase` 是线段层接入递归塔的唯一出口，它只向上层暴露 `BaseOutput .segments P = ⟨AltSeq P⟩`（其中每项仅为 `Seg P = {dir, range, source}`）。`Chan/Defs/Center/`、`Chan/Defs/Level/`、`Chan/Defs/Signal/`、`Chan/Defs/Dynamics/` 与 `Chan/Defs/Limits/` 均不直接引用 `Segment`、`Segment.toSeg` 或 `standardizeSegment`。因此无论采用方案甲还是方案乙，只要 `parseSegments` 最终把基于原始覆盖笔的 `Seg P` 送入 `alternateRanges`，**中枢、级别、走势类型、买卖点与动力学各层的定义与定理签名全部零改动**，并且上层中枢将自动使用 `078:58` 要求的实际区间（例如 `79-上图` 第二段为 `[4, 12]` 而非 `[4, 11]`）。此外，`Segment.lean:281` 的 `parseSegments` 目前直接映射整条 `segmentTrace`（包含开放尾段），若下游希望区分已确认段与开放尾段，则需另在接口层显式过滤 `endedBy.isSome`（此项属发布策略，不属于 `toSeg` 区间修复本身）。
+
+### 4.4 价格 0 至 5、至多 10 笔的枚举统计、一般下界定理与 11 笔最短见证（C.4）
+
+#### 4.4.1 价格 0 至 5、1 至 10 笔全枚举结果（及 11 笔补充全枚举）
+
+枚举程序：`NEW4/ChanTest/ComboHullEnum.lean`，完整日志见 `logs/combo-hull-enum-10.log`（`n = 1..10` 双向，耗时 1 分 18.54 秒）与 `logs/combo-hull-enum-11.log`（`n = 11` 双向，耗时 4 分 21.15 秒）。每组笔数与方向均经独立动态规划 `totalByDP` 校验总数、经 `FM33.Eval.loyal` 逐条校验笔链忠实性（`invalid = 0`）并校验 `noneActual = 0`。首笔向上与首笔向下在全部统计项上严格镜像相等。
+
+| 笔数 `n` | 单向链数 | 双向链数 | 双向已确认段总数 | 双向「约化 ≠ 实际」已确认段数 | 已确认段占比 | 双向开放尾段总数 | 双向「约化 ≠ 实际」开放尾段数（对照） |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 15 | 30 | 0 | 0 | 0 | 0 | 0 |
+| 2 | 55 | 110 | 0 | 0 | 0 | 0 | 0 |
+| 3 | 190 | 380 | 0 | 0 | 0 | 310 | 0 |
+| 4 | 671 | 1,342 | 0 | 0 | 0 | 1,188 | 0 |
+| 5 | 2,353 | 4,706 | 0 | 0 | 0 | 4,270 | 0 |
+| 6 | 8,272 | 16,544 | 680 | 0 | 0.0000% | 15,294 | 0 |
+| 7 | 29,056 | 58,112 | 3,108 | 0 | 0.0000% | 54,160 | 0 |
+| 8 | 102,091 | 204,182 | 25,614 | 0 | 0.0000% | 191,484 | 2,856 |
+| 9 | 358,671 | 717,342 | 110,070 | 0 | 0.0000% | 675,258 | 9,724 |
+| 10 | 1,260,143 | 2,520,286 | 609,600 | 0 | 0.0000% | 2,379,026 | 92,636 |
+| **1 至 10 笔合计** | **1,761,517** | **3,523,034** | **749,072** | **0** | **0.0000%** | **3,320,990** | **105,216（3.1682%）** |
+| 11（补充全枚举） | 4,427,294 | 8,854,588 | 2,535,308 | **1,464** | **0.0577%** | 8,374,630 | 317,990（3.7971%） |
+| **1 至 11 笔合计** | **6,188,811** | **12,377,622** | **3,284,380** | **1,464** | **0.0446%** | **11,695,620** | **423,206（3.6185%）** |
+
+说明：
+1. 在 C.4 指定的 **1 至 10 笔、价格 0 至 5** 域上，全部 `3,523,034` 条链（其中含至少 1 条已确认段的链 `731,612` 条）共产生 `749,072` 条已确认段，**其中「约化区间 ≠ 实际区间」的数量为 `0`，占比为 `0.0000%`，该域内不存在已确认段见证**（而在同域的开放尾段上已出现 `105,216 / 3,320,990 = 3.1682%`，最短为 8 笔）。
+2. 这不是价格范围 0 至 5 的巧合，而是组合候选的结构下界。我们在 `NEW4/ChanExplore/ComboHull.lean` 中已证明一般定理 `traceHull_confirmed_eq_reduced_of_le_ten`：**对任意线性序价位 `P` 与任意满足 `(pens.drop start).length ≤ 10` 的笔列（不限价位、无需交替假设），`ComboHull.traceHull` 产出的每一条已确认段都满足 `h.actualRange = some h.row.seg.toSeg.range`**。原因清晰：首段使用未经并入的原始笔；一旦发生首笔并入 `cutAt` 或确认笔并入 `sweep`，至少净删 2 笔，含并入的第二段本身至少占 `3 + 2 = 5` 根原始笔，加上前段至少 3 笔及确认第二段所需后缀至少 3 笔，理论绝对最短笔数必为 `3 + 5 + 3 = 11` 笔。
+3. 顺延至 **11 笔**（价位 0 至 5）补充全枚举后，在双向 `8,854,588` 条链、`2,535,308` 条已确认段（来自 `2,358,808` 条含已确认段的链）中首次出现 **1,464 条**「约化区间 ≠ 实际区间」的已确认段（单向各 732 条，全部为 `endedBy = some .noGap`，`.secondFractal` 为 0 条），占 11 笔已确认段的 `0.0577%`（占 1 至 11 笔全部已确认段的 `0.0446%`，占 11 笔含已确认段链数的 `0.0621%`，占 11 笔总链数的 `0.0165%`）。
+
+#### 4.4.2 理论最短见证（均已由 `ChanTest/ComboHullWitnesses.lean` 裸笔与真实 K 线双路内核定理固定）
+
+1. **全局最短已确认段见证一（11 笔，UP 字典序最小，经 `cutAt` 首笔并入失极值）**：
+   - 顶点：`v_hull_conf_11_up = [0, 1, 0, 4, 0, 3, 2, 3, 1, 4, 2, 5]`（价位 0 至 5，共 11 笔）。
+   - 轨迹：`[(0→3 N), (3→8 N), (8→11 O)]`。首段 `0→3`（up）在顶点 3 被首笔 `4→0` 与内包笔 `3→2` 合并为 `4→2` 后由 `3→1` 确认；第二段 `3→8`（down，已确认 `.noGap`）约化区间为 `[1, 4]`，实际区间为 `[0, 4]`（丢失顶点 4 的实际低点 0，终点 1 非实际极值）。
+   - 内核定理：`shortest_confirmed_hull_diff_11_up_bare`、`shortest_confirmed_hull_diff_11_up_real`。
+2. **全局最短已确认段见证二（11 笔，DN 字典序最小，经 `sweep` 确认笔并入失极值）**：
+   - 顶点：`v_hull_conf_11_dn_sweep = [2, 1, 2, 0, 3, 2, 5, 2, 4, 1, 2, 0]`（价位 0 至 5，共 11 笔）。
+   - 轨迹：`[(0→3 N), (3→8 N), (8→11 O)]`。首段 `0→3`（down）在顶点 6 直接由 `2→5` 确认（无首笔并入），`reduceB` 的 `sweep` 将确认笔 `2→5` 与后续内包笔 `2→4` 合并为 `5→8`（`2→4`），丢失顶点 6 的高点 5；随后 `4→1→2→0` 确认第二段 `3→8`（up，已确认 `.noGap`），约化区间为 `[0, 4]`，实际区间为 `[0, 5]`。这表明两条并入通道（`cutAt` 与 `sweep`）在 11 笔处各自独立导致已确认段区间收缩。
+   - 内核定理：`shortest_confirmed_hull_diff_11_dn_sweep_bare`、`shortest_confirmed_hull_diff_11_dn_sweep_real`。
+3. **对照：最短开放尾段区间不等见证（8 笔，UP 字典序最小，非已确认段）**：
+   - 顶点：`v_hull_open_8_up = [0, 1, 0, 3, 1, 2, 0, 2, 1]`（价位 0 至 5，共 8 笔）。
+   - 轨迹：`[(0→3 N), (3→8 O)]`。已确认段 `0→3` 约化与实际均为 `[0, 3]`；开放尾段 `3→8`（down，`none`）经 `sweep` 后约化区间为 `[1, 3]`，实际区间为 `[0, 3]`。
+   - 内核定理：`shortest_open_hull_diff_8_up_bare`、`shortest_open_hull_diff_8_up_real`。
+
+## 五、每条定理的陈述原文（共 87 条，直接从源码逐字摘录）
+
+### A 项分字段得分与措辞核正定理（20 条）
+
+文件：`NEW4/ChanTest/Table2474Fields.lean`，命名空间：`FM33.Table2474.Fields`。
+
+```lean
+theorem lesson79_zero_confirmed_one_open :
+    isZeroConfirmedOneOpen (runC1  q79_upper 0) = true ∧
+    isZeroConfirmedOneOpen (runC5  q79_upper 0) = true ∧
+    isZeroConfirmedOneOpen (runC6  q79_upper 0) = true ∧
+    isZeroConfirmedOneOpen (runC8  q79_upper 0) = true ∧
+    isZeroConfirmedOneOpen (runC8b q79_upper 0) = true ∧
+    isZeroConfirmedOneOpen (runC8  q79_lower 0) = true ∧
+    isZeroConfirmedOneOpen (runC8b q79_lower 0) = true ∧
+    isZeroConfirmedOneOpen (runC8  q79_lower_mod 0) = true ∧
+    isZeroConfirmedOneOpen (runC8b q79_lower_mod 0) = true ∧
+    isZeroConfirmedOneOpen (runC8  q79_upper_nt1 0) = true ∧
+    isZeroConfirmedOneOpen (runC8b q79_upper_nt1 0) = true ∧
+    isZeroConfirmedOneOpen (runC8  q79_upper_nt2 0) = true ∧
+    isZeroConfirmedOneOpen (runC8b q79_upper_nt2 0) = true
+
+theorem lesson81_first_break_kind_check :
+    firstBreakKind (runC6  q81_1g 0) = some .secondFractal ∧
+    firstBreakKind (runC7  q81_1g 0) = some .secondFractal ∧
+    firstBreakKind (runC8  q81_1g 0) = some .secondFractal ∧
+    firstBreakKind (runC8b q81_1g 0) = some .secondFractal ∧
+    firstBreakKind (runC6  q81_2g 0) = some .secondFractal ∧
+    firstBreakKind (runC7  q81_2g 0) = some .secondFractal ∧
+    firstBreakKind (runC8b q81_2g 0) = some .secondFractal ∧
+    (segCount (runC8 q81_2g 0) = 3 ∧ firstBoundary (runC8 q81_2g 0) = some 3 ∧
+      firstBreakKind (runC8 q81_2g 0) = some .noGap) ∧
+    (segCount (runC8 q81_2h 0) = 3 ∧ firstBoundary (runC8 q81_2h 0) = some 3 ∧
+      firstBreakKind (runC8 q81_2h 0) = some .noGap) ∧
+    (segCount (runC8 q81_2i 0) = 3 ∧ firstBoundary (runC8 q81_2i 0) = some 3 ∧
+      firstBreakKind (runC8 q81_2i 0) = some .noGap)
+
+theorem score_orig_c1 :
+    scoreOrigGradeA (runC1 · 0) = 7 ∧
+    scoreOrigAtomicGradeA (runC1 · 0) = 11 ∧
+    scoreOrigGradeAB (runC1 · 0) = 7
+
+theorem score_orig_c2 :
+    scoreOrigGradeA (runC2 · 0) = 8 ∧
+    scoreOrigAtomicGradeA (runC2 · 0) = 18 ∧
+    scoreOrigGradeAB (runC2 · 0) = 8
+
+theorem score_orig_c3 :
+    scoreOrigGradeA (runC3 · 0) = 9 ∧
+    scoreOrigAtomicGradeA (runC3 · 0) = 21 ∧
+    scoreOrigGradeAB (runC3 · 0) = 9
+
+theorem score_orig_c4 :
+    scoreOrigGradeA (runC4 · 0) = 10 ∧
+    scoreOrigAtomicGradeA (runC4 · 0) = 22 ∧
+    scoreOrigGradeAB (runC4 · 0) = 10
+
+theorem score_orig_c5 :
+    scoreOrigGradeA (runC5 · 0) = 7 ∧
+    scoreOrigAtomicGradeA (runC5 · 0) = 11 ∧
+    scoreOrigGradeAB (runC5 · 0) = 7
+
+theorem score_orig_c6 :
+    scoreOrigGradeA (runC6 · 0) = 9 ∧
+    scoreOrigAtomicGradeA (runC6 · 0) = 17 ∧
+    scoreOrigGradeAB (runC6 · 0) = 9
+
+theorem score_orig_c7 :
+    scoreOrigGradeA (runC7 · 0) = 12 ∧
+    scoreOrigAtomicGradeA (runC7 · 0) = 28 ∧
+    scoreOrigGradeAB (runC7 · 0) = 12
+
+theorem score_orig_c8 :
+    scoreOrigGradeA (runC8 · 0) = 6 ∧
+    scoreOrigAtomicGradeA (runC8 · 0) = 14 ∧
+    scoreOrigGradeAB (runC8 · 0) = 6
+
+theorem score_orig_c8b :
+    scoreOrigGradeA (runC8b · 0) = 9 ∧
+    scoreOrigAtomicGradeA (runC8b · 0) = 17 ∧
+    scoreOrigGradeAB (runC8b · 0) = 9
+
+theorem score_all26_c1 :
+    scoreDerivedGradeAB (runC1 · 0) = 12 ∧ scoreAll26GradeAB (runC1 · 0) = 19
+
+theorem score_all26_c2 :
+    scoreDerivedGradeAB (runC2 · 0) = 12 ∧ scoreAll26GradeAB (runC2 · 0) = 20
+
+theorem score_all26_c3 :
+    scoreDerivedGradeAB (runC3 · 0) = 14 ∧ scoreAll26GradeAB (runC3 · 0) = 23
+
+theorem score_all26_c4 :
+    scoreDerivedGradeAB (runC4 · 0) = 14 ∧ scoreAll26GradeAB (runC4 · 0) = 24
+
+theorem score_all26_c5 :
+    scoreDerivedGradeAB (runC5 · 0) = 12 ∧ scoreAll26GradeAB (runC5 · 0) = 19
+
+theorem score_all26_c6 :
+    scoreDerivedGradeAB (runC6 · 0) = 12 ∧ scoreAll26GradeAB (runC6 · 0) = 21
+
+theorem score_all26_c7 :
+    scoreDerivedGradeAB (runC7 · 0) = 14 ∧ scoreAll26GradeAB (runC7 · 0) = 26
+
+theorem score_all26_c8 :
+    scoreDerivedGradeAB (runC8 · 0) = 6 ∧ scoreAll26GradeAB (runC8 · 0) = 12
+
+theorem score_all26_c8b :
+    scoreDerivedGradeAB (runC8b · 0) = 12 ∧ scoreAll26GradeAB (runC8b · 0) = 21
+
+```
+
+### B 项第 71 与 79 课调和一般定理（13 条）
+
+文件：`NEW4/ChanExplore/Reconcile7179.lean`，命名空间：`FM33.Reconcile7179`。
+
+```lean
+theorem firstBreak_iff_scanMain (d : Dir) (startPos endPos : P) (xs : List (Pen P)) :
+    firstBreak d startPos endPos xs = true ↔ scanMain d startPos endPos xs = some .noGap
+
+theorem rule71After_iff_scanMain (d : Dir) (f s t : Pen P) (rest : List (Pen P))
+    (hch : (f :: s :: t :: rest).IsChain follows)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hf : f.dir ≠ d) :
+    rule71After d (f :: s :: t :: rest) = true ↔
+      scanMain d f.start.pivot.extreme f.stop.pivot.extreme (s :: t :: rest) = some .noGap
+
+theorem rule71After_iff_observeBreak_noGap (d : Dir) (f s t : Pen P) (rest : List (Pen P))
+    (i j : Nat)
+    (hch : (f :: s :: t :: rest).IsChain follows)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hf : f.dir ≠ d) :
+    rule71After d (f :: s :: t :: rest) = true ↔
+      observeBreak d .noGap f.start.pivot.extreme f.stop.pivot.extreme i [elem f j] [] false false
+        (s :: t :: rest) = some .noGap
+
+theorem rule71_iff_segmentBreak_main_noGap (d : Dir) (pens : List (Pen P)) (pivot : Nat)
+    (hgate : Case1Gate d (pens.take pivot) (pens.drop pivot))
+    (hch : (pens.drop pivot).IsChain follows)
+    (hgeo : geometry d (pens.drop pivot)) :
+    Rule71 d pens pivot = true ↔
+      segmentBreak .main d (pens.take pivot) (pens.drop pivot) = some .noGap
+
+theorem rule71After_iff_oldCase1Single (d : Dir) (a : OldFeatElem P) (f s t : Pen P)
+    (rest : List (Pen P)) (pivot : Nat) (initDir : Dir)
+    (hpeak : isPeak d a ⟨f.range.hi, f.range.lo, pivot⟩ = true)
+    (hnogap : hasGapAB d a ⟨f.range.hi, f.range.lo, pivot⟩ = false)
+    (hch : (f :: s :: t :: rest).IsChain follows)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hf : f.dir ≠ d) :
+    rule71After d (f :: s :: t :: rest) = true ↔
+      oldCase1Single d a f pivot initDir (s :: t :: rest) = true
+
+theorem observeBreakFractal81_noGap_eq (d : Dir) (tip base : P) (i : Nat)
+    (u v : List (FeatureElem P)) (ft st : Bool) (xs : List (Pen P)) :
+    FM33.Combo.observeBreakFractal81 d .noGap tip base i u v ft st xs =
+      observeBreakFractal d .noGap tip base i u v ft st xs
+
+theorem breakPure81_noGap_eq_scanFractal (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest)) :
+    FM33.Combo.breakPure81 d before (f :: s :: t :: rest) =
+      scanFractal d f.start.pivot.extreme f.stop.pivot.extreme (s :: t :: rest)
+
+theorem cutForward_eq_reduce_of_fracIdx (d : Dir) (f : Pen P) (xs : List (Pen P)) (k : Nat)
+    (hit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 xs = some k) :
+    cutForward d f xs = reduce d f xs
+
+theorem fracIdx_some_implies_rule71_reduced (d : Dir) (f : Pen P) (xs : List (Pen P)) (k : Nat)
+    (hch : (f :: xs).IsChain links) (hgeo : geometry d (f :: xs)) (hf : f.dir ≠ d)
+    (hit : fracIdx d f.start.pivot.extreme f.stop.pivot.extreme 1 xs = some k) :
+    ∃ c, reduce d f xs = some c ∧ cutForward d f xs = some c ∧
+      rule71After d (c.apply xs) = true ∧
+      rule71AfterNoTie d (c.apply xs) = true
+
+theorem combo_noGap_implies_rule71_reduced (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hcombo : FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap) :
+    ∃ c, reduce d f (s :: t :: rest) = some c ∧
+      cutForward d f (s :: t :: rest) = some c ∧
+      rule71After d (c.apply (s :: t :: rest)) = true
+
+theorem combo_noGap_iff_rule71_reduce_noTie (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hnt : noTie d f.start.pivot.extreme (s :: t :: rest)) :
+    FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap ↔
+      ∃ c, reduce d f (s :: t :: rest) = some c ∧
+        rule71After d (c.apply (s :: t :: rest)) = true
+
+theorem combo_noGap_iff_rule71_cutForward_noTie (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest))
+    (hnt : noTie d f.start.pivot.extreme (s :: t :: rest)) :
+    FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap ↔
+      ∃ c, cutForward d f (s :: t :: rest) = some c ∧
+        rule71After d (c.apply (s :: t :: rest)) = true
+
+theorem combo_noGap_iff_rule71NoTie_reduced (d : Dir) (before : List (Pen P))
+    (f s t : Pen P) (rest : List (Pen P))
+    (hgate : Case1Gate d before (f :: s :: t :: rest))
+    (hch : (f :: s :: t :: rest).IsChain links)
+    (hgeo : geometry d (f :: s :: t :: rest)) :
+    (FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap ↔
+      ∃ c, reduce d f (s :: t :: rest) = some c ∧
+        rule71AfterNoTie d (c.apply (s :: t :: rest)) = true) ∧
+    (FM33.Combo.breakPure81 d before (f :: s :: t :: rest) = some .noGap ↔
+      ∃ c, cutForward d f (s :: t :: rest) = some c ∧
+        rule71AfterNoTie d (c.apply (s :: t :: rest)) = true)
+
+```
+
+### B 项第 79 课五组输入与反例内核见证（12 条）
+
+文件：`NEW4/ChanTest/Reconcile7179Witnesses.lean`，命名空间：`FM33.Reconcile7179.Witnesses`。
+
+```lean
+theorem lesson79_upper_reconcile_at3 :
+    checkLesson79At3 q79_upper 4 9 = true
+
+theorem lesson79_lower_reconcile_at3 :
+    checkLesson79At3 q79_lower 2 7 = true
+
+theorem lesson79_lower_mod_reconcile_at3 :
+    checkLesson79At3 q79_lower_mod 2 7 = true
+
+theorem lesson79_upper_nt1_reconcile_at3 :
+    checkLesson79At3 q79_upper_nt1 4 9 = true
+
+theorem lesson79_upper_nt2_reconcile_at3 :
+    checkLesson79At3 q79_upper_nt2 8 18 = true
+
+theorem counterexample_tie_6_bare :
+    let ps := FM33.Eval.fromDir .up v_tie_6
+    ps.length = 6 ∧ FM33.Eval.loyal v_tie_6 ps = true ∧
+    segmentBreak .main .up (ps.take 3) (ps.drop 3) = some .noGap ∧
+    FM33.Combo.breakPure81 .up (ps.take 3) (ps.drop 3) = none ∧
+    Rule71 .up ps 3 = true ∧
+    (reduceAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1)) = some (0, true) ∧
+    (cutForwardAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1)) = some (0, true)
+
+theorem counterexample_tie_6_real :
+    let ps := pensOfRat (toRatList v_tie_6)
+    penSummaryRat ps = expectedSummaryRat .up (toRatList v_tie_6) ∧
+    segmentBreak .main .up (ps.take 3) (ps.drop 3) = some .noGap ∧
+    FM33.Combo.breakPure81 .up (ps.take 3) (ps.drop 3) = none ∧
+    Rule71 .up ps 3 = true ∧
+    (reduceAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1)) = some (0, true) ∧
+    (cutForwardAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1)) = some (0, true)
+
+theorem counterexample_absorb_tie_8_real :
+    let ps := pensOfRat (toRatList v_absorb_tie_8)
+    penSummaryRat ps = expectedSummaryRat .up (toRatList v_absorb_tie_8) ∧
+    FM33.Combo.breakPure81 .up (ps.take 3) (ps.drop 3) = none ∧
+    Rule71 .up ps 3 = false ∧
+    (cutForwardAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1, rule71AfterNoTie .up p.1)) =
+      some (2, true, false)
+
+theorem counterexample_sweep_8_bare :
+    let ps := FM33.Eval.fromDir .up v_sweep_8
+    ps.length = 8 ∧ FM33.Eval.loyal v_sweep_8 ps = true ∧
+    FM33.Combo.breakPure81 .up (ps.take 3) (ps.drop 3) = some .noGap ∧
+    (reduceAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1)) = some (0, true) ∧
+    (reduceBAfterAt .up ps 3).map (fun p => (p.2.1, p.2.2, rule71After .up p.1)) = some (0, 2, false)
+
+theorem counterexample_sweep_8_real :
+    let ps := pensOfRat (toRatList v_sweep_8)
+    penSummaryRat ps = expectedSummaryRat .up (toRatList v_sweep_8) ∧
+    FM33.Combo.breakPure81 .up (ps.take 3) (ps.drop 3) = some .noGap ∧
+    (reduceAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1)) = some (0, true) ∧
+    (reduceBAfterAt .up ps 3).map (fun p => (p.2.1, p.2.2, rule71After .up p.1)) = some (0, 2, false)
+
+theorem counterexample_sweep_strict_8_real :
+    let ps := pensOfRat (toRatList v_sweep_strict_8)
+    penSummaryRat ps = expectedSummaryRat .up (toRatList v_sweep_strict_8) ∧
+    FM33.Combo.breakPure81 .up (ps.take 3) (ps.drop 3) = some .noGap ∧
+    (reduceAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1)) = some (0, true) ∧
+    (reduceBAfterAt .up ps 3).map (fun p => (p.2.1, p.2.2, rule71After .up p.1)) = some (0, 2, false)
+
+theorem witness_multi_absorb_and_tie_real :
+    let ps := pensOfRat (toRatList v_multi_absorb_tie_12)
+    penSummaryRat ps = expectedSummaryRat .up (toRatList v_multi_absorb_tie_12) ∧
+    FM33.Combo.breakPure81 .up (ps.take 3) (ps.drop 3) = some .noGap ∧
+    Rule71 .up ps 3 = false ∧
+    (reduceAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1, rule71AfterNoTie .up p.1)) =
+      some (4, true, true) ∧
+    (cutForwardAfterAt .up ps 3).map (fun p => (p.2, rule71After .up p.1, rule71AfterNoTie .up p.1)) =
+      some (4, true, true)
+
+```
+
+### C 项 `ComboHull` 极值与至多 10 笔一般下界定理（8 条）
+
+文件：`NEW4/ChanExplore/ComboHull.lean`，命名空间：`FM33.ComboHull`。
+
+```lean
+theorem traceHull_rows_eq_combo (pens : List (Pen P)) (start : Nat) :
+    (traceHull pens start).map HullRow.row = traceB81 pens start
+
+theorem traceHull_cuts_eq_combo (pens : List (Pen P)) (start : Nat) :
+    projHull (traceHull pens start) = FM33.Table2474.runC7 pens start
+
+theorem hullInterval_extrema (a : Bar P) (bs : List (Bar P)) :
+    let h := hullInterval a bs
+    (∀ b ∈ a :: bs, h.lo ≤ b.lo) ∧
+    (∃ b ∈ a :: bs, b.lo = h.lo) ∧
+    (∀ b ∈ a :: bs, b.hi ≤ h.hi) ∧
+    (∃ b ∈ a :: bs, b.hi = h.hi)
+
+theorem hullOfPens_extrema {ps : List (Pen P)} {r : Bar P} {sp : Span}
+    (h : hullOfPens ps = some (r, sp)) :
+    (∀ q ∈ ps, r.lo ≤ q.range.lo) ∧
+    (∃ q ∈ ps, q.range.lo = r.lo) ∧
+    (∀ q ∈ ps, q.range.hi ≤ r.hi) ∧
+    (∃ q ∈ ps, q.range.hi = r.hi)
+
+theorem traceHull_bounds (pens : List (Pen P)) (start : Nat) :
+    ∀ h ∈ traceHull pens start,
+      h.origStart < h.origEnd ∧
+      h.origEnd ≤ pens.length ∧
+      h.origPens = (pens.drop h.origStart).take (h.origEnd - h.origStart) ∧
+      h.origPens ≠ [] ∧
+      h.actualRange.isSome = true
+
+theorem traceHull_actualRange_extrema (pens : List (Pen P)) (start : Nat) :
+    ∀ h ∈ traceHull pens start,
+      ∃ r : Bar P, h.actualRange = some r ∧
+        (∀ q ∈ h.origPens, r.lo ≤ q.range.lo) ∧
+        (∃ q ∈ h.origPens, q.range.lo = r.lo) ∧
+        (∀ q ∈ h.origPens, q.range.hi ≤ r.hi) ∧
+        (∃ q ∈ h.origPens, q.range.hi = r.hi)
+
+theorem traceHull_toSeg_extrema (pens : List (Pen P)) (start : Nat) :
+    ∀ h ∈ traceHull pens start,
+      ∃ seg : Seg P, h.toSeg? = some seg ∧
+        (∀ q ∈ h.origPens, seg.range.lo ≤ q.range.lo) ∧
+        (∃ q ∈ h.origPens, q.range.lo = seg.range.lo) ∧
+        (∀ q ∈ h.origPens, q.range.hi ≤ seg.range.hi) ∧
+        (∃ q ∈ h.origPens, q.range.hi = seg.range.hi)
+
+theorem traceHull_confirmed_eq_reduced_of_le_ten (pens : List (Pen P)) (start : Nat)
+    (hlen : (pens.drop start).length ≤ 10) :
+    ∀ h ∈ traceHull pens start,
+      h.row.seg.endedBy.isSome = true →
+      h.actualRange = some h.row.seg.toSeg.range
+
+```
+
+### C 项 26 组判例已确认段区间内核定理（28 条）
+
+文件：`NEW4/ChanTest/ComboHullCases.lean`，命名空间：`FM33.Table2474.ComboHullCases`。
+
+```lean
+theorem hull_confirmed_79_upper :
+    confirmedHullSummaries q79_upper =
+      [some ⟨0, 3, .down, .noGap, 9, 4, 4, 9, 4, 9, true, true⟩,
+       some ⟨3, 8, .up,   .noGap, 4, 11, 4, 11, 4, 12, true, false⟩]
+
+theorem hull_confirmed_79_lower :
+    confirmedHullSummaries q79_lower =
+      [some ⟨0, 3, .down, .noGap, 11, 2, 2, 11, 2, 11, true, true⟩]
+
+theorem hull_all_79_lower :
+    allHullSummaries q79_lower =
+      [some ⟨0, 3, .down, some .noGap, 11, 2, 2, 11, 2, 11, true, true⟩,
+       some ⟨3, 10, .up,  none,        2, 8, 2, 8,  2, 10, true, false⟩]
+
+theorem hull_confirmed_79_lower_mod :
+    confirmedHullSummaries q79_lower_mod =
+      [some ⟨0, 3, .down, .noGap, 11, 2, 2, 11, 2, 11, true, true⟩,
+       some ⟨3, 8, .up,   .noGap, 2, 9, 2, 9, 2, 10, true, false⟩]
+
+theorem hull_confirmed_79_upper_nt1 :
+    confirmedHullSummaries q79_upper_nt1 =
+      [some ⟨0, 3, .down, .noGap, 9, 4, 4, 9, 4, 9, true, true⟩,
+       some ⟨3, 8, .up,   .noGap, 4, 11, 4, 11, 4, 12, true, false⟩]
+
+theorem hull_confirmed_79_upper_nt2 :
+    confirmedHullSummaries q79_upper_nt2 =
+      [some ⟨0, 3, .down, .noGap, 18, 8, 8, 18, 8, 18, true, true⟩,
+       some ⟨3, 8, .up,   .noGap, 8, 22, 8, 22, 8, 24, true, false⟩]
+
+theorem hull_confirmed_81_1a : confirmedHullSummaries q81_1a = []
+
+theorem hull_confirmed_81_1b : confirmedHullSummaries q81_1b = []
+
+theorem hull_confirmed_81_1c : confirmedHullSummaries q81_1c = []
+
+theorem hull_confirmed_81_1d : confirmedHullSummaries q81_1d = []
+
+theorem hull_confirmed_81_1e : confirmedHullSummaries q81_1e = []
+
+theorem hull_confirmed_81_1f : confirmedHullSummaries q81_1f = []
+
+theorem hull_confirmed_81_1g :
+    confirmedHullSummaries q81_1g =
+      [some ⟨0, 3, .up,   .secondFractal, 0, 9, 0, 9, 0, 9, true, true⟩,
+       some ⟨3, 6, .down, .noGap,         9, 5, 5, 9, 5, 9, true, true⟩]
+
+theorem hull_confirmed_81_1h :
+    confirmedHullSummaries q81_1h =
+      [some ⟨0, 3, .up,   .secondFractal, 0, 9, 0, 9, 0, 9, true, true⟩,
+       some ⟨3, 6, .down, .noGap,         9, 5, 5, 9, 5, 9, true, true⟩]
+
+theorem hull_confirmed_81_1i :
+    confirmedHullSummaries q81_1i =
+      [some ⟨0, 3, .up,   .secondFractal, 0, 10, 0, 10, 0, 10, true, true⟩,
+       some ⟨3, 6, .down, .noGap,         10, 5, 5, 10, 5, 10, true, true⟩]
+
+theorem hull_confirmed_81_2a : confirmedHullSummaries q81_2a = []
+
+theorem hull_confirmed_81_2b : confirmedHullSummaries q81_2b = []
+
+theorem hull_confirmed_81_2c : confirmedHullSummaries q81_2c = []
+
+theorem hull_confirmed_81_2d : confirmedHullSummaries q81_2d = []
+
+theorem hull_confirmed_81_2e : confirmedHullSummaries q81_2e = []
+
+theorem hull_confirmed_81_2f : confirmedHullSummaries q81_2f = []
+
+theorem hull_confirmed_81_2g :
+    confirmedHullSummaries q81_2g =
+      [some ⟨0, 3, .up,   .secondFractal, 0, 8, 0, 8, 0, 8, true, true⟩,
+       some ⟨3, 6, .down, .noGap,         8, 3, 3, 8, 3, 8, true, true⟩]
+
+theorem hull_confirmed_81_2h :
+    confirmedHullSummaries q81_2h =
+      [some ⟨0, 3, .up,   .secondFractal, 0, 8, 0, 8, 0, 8, true, true⟩,
+       some ⟨3, 6, .down, .noGap,         8, 3, 3, 8, 3, 8, true, true⟩]
+
+theorem hull_confirmed_81_2i :
+    confirmedHullSummaries q81_2i =
+      [some ⟨0, 3, .up,   .secondFractal, 0, 9, 0, 9, 0, 9, true, true⟩,
+       some ⟨3, 6, .down, .noGap,         9, 3, 3, 9, 3, 9, true, true⟩]
+
+theorem hull_confirmed_78_52 : confirmedHullSummaries q78_52 = []
+
+theorem hull_confirmed_67_28_up :
+    confirmedHullSummaries q67_28_up =
+      [some ⟨0, 3, .up, .noGap, 2, 9, 2, 9, 2, 9, true, true⟩]
+
+theorem hull_confirmed_67_28_down :
+    confirmedHullSummaries q67_28_down =
+      [some ⟨0, 3, .down, .noGap, 8, 1, 1, 8, 1, 8, true, true⟩]
+
+theorem hull_confirmed_all26_counts :
+    let xs := all26ConfirmedHulls
+    xs.length = 23 ∧
+    (xs.countP fun o => match o with
+      | some s => decide (s.reducedLo ≠ s.actualLo ∨ s.reducedHi ≠ s.actualHi)
+      | none => true) = 4 ∧
+    (xs.countP fun o => match o with
+      | some s => !s.startIsActualExt
+      | none => true) = 0 ∧
+    (xs.countP fun o => match o with
+      | some s => !s.endIsActualExt
+      | none => true) = 4
+
+```
+
+### C 项最短见证内核定理（6 条）
+
+文件：`NEW4/ChanTest/ComboHullWitnesses.lean`，命名空间：`FM33.Table2474.ComboHullWitnesses`。
+
+```lean
+theorem shortest_confirmed_hull_diff_11_up_bare :
+    let ps := FM33.Eval.fromDir .up v_hull_conf_11_up
+    FM33.Eval.loyal v_hull_conf_11_up ps = true ∧
+    ps.length = 11 ∧
+    summarizeBare ps =
+      [some ⟨0, 3, .up,   some .noGap, 0, 4, 0, 4⟩,
+       some ⟨3, 8, .down, some .noGap, 1, 4, 0, 4⟩,
+       some ⟨8, 11, .up,  none,        1, 5, 1, 5⟩]
+
+theorem shortest_confirmed_hull_diff_11_up_real :
+    let ps := pensOfRat (toRatList v_hull_conf_11_up)
+    penSummaryRat ps = expectedSummaryRat .up (toRatList v_hull_conf_11_up) ∧
+    ps.length = 11 ∧
+    confirmedHullSummaries ps =
+      [some ⟨0, 3, .up,   .noGap, 0, 4, 0, 4, 0, 4, true, true⟩,
+       some ⟨3, 8, .down, .noGap, 4, 1, 1, 4, 0, 4, true, false⟩]
+
+theorem shortest_confirmed_hull_diff_11_dn_sweep_bare :
+    let ps := FM33.Eval.fromDir .down v_hull_conf_11_dn_sweep
+    FM33.Eval.loyal v_hull_conf_11_dn_sweep ps = true ∧
+    ps.length = 11 ∧
+    summarizeBare ps =
+      [some ⟨0, 3, .down, some .noGap, 0, 2, 0, 2⟩,
+       some ⟨3, 8, .up,   some .noGap, 0, 4, 0, 5⟩,
+       some ⟨8, 11, .down, none,       0, 4, 0, 4⟩]
+
+theorem shortest_confirmed_hull_diff_11_dn_sweep_real :
+    let ps := pensOfRat (toRatList v_hull_conf_11_dn_sweep)
+    penSummaryRat ps = expectedSummaryRat .down (toRatList v_hull_conf_11_dn_sweep) ∧
+    ps.length = 11 ∧
+    confirmedHullSummaries ps =
+      [some ⟨0, 3, .down, .noGap, 2, 0, 0, 2, 0, 2, true, true⟩,
+       some ⟨3, 8, .up,   .noGap, 0, 4, 0, 4, 0, 5, true, false⟩]
+
+theorem shortest_open_hull_diff_8_up_bare :
+    let ps := FM33.Eval.fromDir .up v_hull_open_8_up
+    FM33.Eval.loyal v_hull_open_8_up ps = true ∧
+    ps.length = 8 ∧
+    summarizeBare ps =
+      [some ⟨0, 3, .up,   some .noGap, 0, 3, 0, 3⟩,
+       some ⟨3, 8, .down, none,        1, 3, 0, 3⟩]
+
+theorem shortest_open_hull_diff_8_up_real :
+    let ps := pensOfRat (toRatList v_hull_open_8_up)
+    penSummaryRat ps = expectedSummaryRat .up (toRatList v_hull_open_8_up) ∧
+    ps.length = 8 ∧
+    confirmedHullSummaries ps =
+      [some ⟨0, 3, .up, .noGap, 0, 3, 0, 3, 0, 3, true, true⟩] ∧
+    allHullSummaries ps =
+      [some ⟨0, 3, .up,   some .noGap, 0, 3, 0, 3, 0, 3, true, true⟩,
+       some ⟨3, 8, .down, none,        3, 1, 1, 3, 0, 3, true, false⟩]
+
+```
+
+## 六、没做完或证不出的
+
+按严格诚实口径，列出本步证伪、未覆盖或按任务边界未做之处：
+
+1. **B 项不加限定的双向命题为假，无法按原字面证成**。如第三节所证，原命题在两处严格不成立：存在起点与转折点 P 价位并列的反向笔时逆向不成立（6 笔最短反例 `v_tie_6`）；若把「组合候选的并入规则」理解为包含 M4b 第二步 `sweep` 的完整 `reduceB`，即使完全无并列正向也不成立（8 笔最短反例 `v_sweep_8`）。本步如实给出两类理论最短内核反例，并在限定为首笔包含约化（`Absorb.reduce` 与纯前向 `cutForward`）下给出无条件正向、无并列双向充要、以及补入 `p.start ≠ P` 后的无条件双向充要定理。
+2. **B 项旧教义等价限于第一种情况单点判据**。定理 `rule71After_iff_oldCase1Single` 覆盖指定转折点 P 的旧教义 §7.1 第 4 条单点状态机（含 R1、Tie1 与 R2 窗成员保留），未证整条轨迹 `OldDoctrine.trace` 与 `segmentTrace .main` 等价（二者在多段整条轨迹上本不等价，差在前段合并策略、有缺口时的 §4 G-4 `closedByC` 与 §7.1 第 8 条未决第二种封段）。
+3. **B 项仅处理第一种情况（无缺口）**。有特征序列缺口的第二种情况不在本项调和定理范围内。
+4. **C.4 在「至多 10 笔」域内不存在已确认段见证**。价格 0 至 5、1 至 10 笔全枚举得 `0 / 749,072`；一般定理 `traceHull_confirmed_eq_reduced_of_le_ten` 证明对任意线性序价位 `P` 与任意至多 10 笔的笔列都不可能出现已确认段约化区间与实际区间不等。为此本步补充跑完了 11 笔全枚举（价位 0 至 5，双向 `8,854,588` 条链），在理论最短长度 11 笔处给出两条最短内核见证（`cutAt` 与 `sweep` 通道各一），并附 8 笔开放尾段对照见证。
+5. **未重复证明组合候选及其 `ComboHull` 包装的延拓稳定性**。按任务分工，组合候选延拓稳定与三处变体由并行目录 `/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-stability/` 负责，本步未触碰该目录也未重复其证明；`traceHull_rows_eq_combo` 已固定 `ComboHull` 切点与组合候选逐点相同。
+6. **C.3 仅作主干影响面分析，未改写 `Chan/Defs`**。按铁律保持 `Chan/Defs` 与固定提交逐字节一致，未在主干中落地 `Segment.toSeg` 或 `standardizeSegment` 的接入改动。
+
+## 七、产物清单与 sha256、`Chan/Defs` 摘要、日志位置与镜像同步
+
+### 7.1 产物目录与关键日志位置
+
+- 工作目录：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/`
+- 沙盒执行脚本：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/run.sh`（通过 `sandbox-exec` 限制写权限仅在本工作目录，`TMPDIR` 指向本目录 `tmp/`）
+- 完整报告：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/REPORT.md`
+- 预热构建日志：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/logs/warmup-build.log`
+- 最终干净构建日志（`./run.sh lake build --wfail --no-ansi`，3728 jobs，0 错误 0 警告）：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/build-wfail.log`
+- 全部 87 条新增公开定理公理审计脚本与日志（0 非标准公理，全在 `{propext, Classical.choice, Quot.sound}` 子集内）：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/drafts/CheckStep3Axioms.lean`、`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/AXIOMS.log`
+- C.4 全枚举日志：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/logs/combo-hull-enum-10.log`（1 至 10 笔双向）、`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/logs/combo-hull-enum-11.log`（11 笔双向）
+- 固定提交原文摘本目录（提交 `d30836a667445adfa75ea4193db4a38af032f03f` 的第 67、71、78、79、81 课）：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/sources/`
+- 校验清单：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/Defs.before.sha256`、`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/Defs.after.sha256`、`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/Sources.sha256`
+
+### 7.2 `Chan/Defs` 逐字节校验摘要
+
+`Defs.before.sha256` 与 `Defs.after.sha256`（涵盖 `NEW4/Chan/Defs/` 下全部 27 份 `.lean` 文件）经 `diff -u` 比对为零差异，且与第一步产物 `fm33-pre-2474-table/Defs.after.sha256` 完全一致。两份清单文件本身的 sha256 均为：
+
+```text
+094bf22a1225867e1d0938bf6e706bf8e24a5f017b917f13d610341ff7182bd7  Defs.before.sha256
+094bf22a1225867e1d0938bf6e706bf8e24a5f017b917f13d610341ff7182bd7  Defs.after.sha256
+```
+
+与第一步目录 `fm33-pre-2474-table/NEW4`（排除 `.lake`）做 `diff -rq` 确认全部既有文件零改动，仅存在本步新增的 7 份 `.lean` 文件。
+
+### 7.3 本步新增产物 sha256 清单（同步存盘于 `Sources.sha256`）
+
+```text
+cdeb2a073a98e9a4f48551b9a0692b426370f90e312d23bd3355f5087525ddf3  NEW4/ChanTest/Table2474Fields.lean
+cb60b60f6ad89c9cefe388ece62549cd7025fa72f6c917ec5e09685509cc3518  NEW4/ChanExplore/Reconcile7179.lean
+64299b7ac20139febb5a76252c14a6c4efa599a22ae3fc34447cb599b57c42a4  NEW4/ChanTest/Reconcile7179Witnesses.lean
+9166a1156b4b4f51f92d8eaa431e44c854bbd17adcc63669ac5e9f8ac26edaab  NEW4/ChanExplore/ComboHull.lean
+3b290f2fea840fc9dba043418ef6be862e94fc9fa5e8626791bc0af5ab9dbf58  NEW4/ChanTest/ComboHullCases.lean
+2bae265fc195271c2ce0ce62103977de912576f4a131411fba50295eb88b05fa  NEW4/ChanTest/ComboHullEnum.lean
+003103e722d69030c663c4ead5249fc7f6b7b90185153d5741b18cb340c3ca94  NEW4/ChanTest/ComboHullWitnesses.lean
+d7d72ddf8bbc2ae0a607c3935a41b8f48ec8de983565a6c7d02aa58f3f791953  drafts/CheckStep3Axioms.lean
+b0c49a0997e12d50d63a61010f5eda193b330ecf96ff15eee86abc06937b9fe9  run.sh
+0a49f04c621354afd4906bcaf2b3b0d3aec376a0843ebb8afa5e52467fdb898b  AXIOMS.log
+83d91110c9eee74187234cef08d832bc8b9142af38f878a17780299842c00412  build-wfail.log
+996044039b15d598cb6aa945ae374476cab9131113e6dfde9bc825c6bf1862dc  logs/combo-hull-enum-10.log
+d4b5ca55c43bca278fa7659cd504a84ceb55e409e312a3e097c0c796edac0978  logs/combo-hull-enum-11.log
+094bf22a1225867e1d0938bf6e706bf8e24a5f017b917f13d610341ff7182bd7  Defs.before.sha256
+094bf22a1225867e1d0938bf6e706bf8e24a5f017b917f13d610341ff7182bd7  Defs.after.sha256
+```
+
+### 7.4 镜像同步
+
+本目录通过 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "2474-step3"` 同步至远端孤立分支 `wip/fm-pre-research-mirror`（相对路径 `pre-research/fm33-pre-2474-step3/`）。因提交哈希依赖本文件内容，实际生成的镜像提交 SHA 见收尾回报（亦可在镜像检出用 `git log -1 --diff-filter=A --format=%H -- pre-research/fm33-pre-2474-step3/REPORT.md` 查询）。

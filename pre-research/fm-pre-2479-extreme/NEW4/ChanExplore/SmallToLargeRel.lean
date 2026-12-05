@@ -119,6 +119,17 @@ def mkEP (s : Seg ℚ) (e1 e2 : ℚ)
     (hd : match s.dir with | .up => e1 ≤ e2 | .down => e2 ≤ e1) : Endpoints s :=
   ⟨e1, e2, h1, h2, hd⟩
 
+/-- 构造有理数 `DirectedEndpoints`（Bool 反射版，避免 `Fin` 隐参数干扰 `decide`）。 -/
+def mkEPB (s : Seg ℚ) (e1 e2 : ℚ)
+    (h1 : decide (s.range.lo ≤ e1 ∧ e1 ≤ s.range.hi) = true)
+    (h2 : decide (s.range.lo ≤ e2 ∧ e2 ≤ s.range.hi) = true)
+    (hd : (match s.dir with | .up => decide (e1 ≤ e2) | .down => decide (e2 ≤ e1)) = true) :
+    Endpoints s :=
+  ⟨e1, e2, of_decide_eq_true h1, of_decide_eq_true h2, by
+    cases hd' : s.dir with
+    | up => rw [hd'] at hd; exact of_decide_eq_true hd
+    | down => rw [hd'] at hd; exact of_decide_eq_true hd⟩
+
 /-- 简单恒等势（直接读取当下价格）。 -/
 def idPotential : CausalPotential := ⟨fun _ x => x⟩
 
@@ -154,10 +165,10 @@ def ledger0_hW1 : StageLedger anySeededRule 0 steps0_hW1 [0] where
   validMarks := by decide
   price := fun i =>
     match i with
-    | ⟨0, _⟩ => mkEP _ 4 9 (by decide) (by decide) (by decide)
-    | ⟨1, _⟩ => mkEP _ 9 7 (by decide) (by decide) (by decide)
-    | ⟨2, _⟩ => mkEP _ 7 9 (by decide) (by decide) (by decide)
-    | ⟨3, _⟩ => mkEP _ 9 7 (by decide) (by decide) (by decide)
+    | ⟨0, _⟩ => mkEPB _ 4 9 rfl rfl rfl
+    | ⟨1, _⟩ => mkEPB _ 9 7 rfl rfl rfl
+    | ⟨2, _⟩ => mkEPB _ 7 9 rfl rfl rfl
+    | ⟨3, _⟩ => mkEPB _ 9 7 rfl rfl rfl
   legal := by decide
   completed := []
   aligned := rfl
@@ -175,13 +186,14 @@ def frame0_hW1 : DivFrame anySeededRule 0 hW1 where
   atDepth := rfl
   observed := fun i => by
     match i with
-    | ⟨0, _⟩ => decide
-    | ⟨1, _⟩ => decide
-    | ⟨2, _⟩ => decide
-    | ⟨3, _⟩ => decide
+    | ⟨0, _⟩ => decide +revert
+    | ⟨1, _⟩ => decide +revert
+    | ⟨2, _⟩ => decide +revert
+    | ⟨3, _⟩ => decide +revert
   chronological := by decide
   opened := some 11
-  boundary := by intro j hj; simp at hj; subst hj; decide
+  boundary := by intro j hj; simp at hj; subst hj; constructor; · decide
+                 · dsimp [steps0_hW1, List.getLast?, mkSegQ]; decide
 
 -- 小级全历史帧 `sub_W1`（depth = 0, history = fullW1）：z0 延伸含离开段 `[11,12]↑`、`[12,13]↓`，并在 `k=5`（`[12,13]↓`）后接回试 `[13,14]↑`（`5→6 < 7`）成三卖！
 def steps0_fullW1 : List (Seg ℚ) :=
@@ -200,13 +212,13 @@ def ledger0_fullW1 : StageLedger anySeededRule 0 steps0_fullW1 [0] where
   validMarks := by decide
   price := fun i =>
     match i with
-    | ⟨0, _⟩ => mkEP _ 4 9 (by decide) (by decide) (by decide)
-    | ⟨1, _⟩ => mkEP _ 9 7 (by decide) (by decide) (by decide)
-    | ⟨2, _⟩ => mkEP _ 7 9 (by decide) (by decide) (by decide)
-    | ⟨3, _⟩ => mkEP _ 9 7 (by decide) (by decide) (by decide)
-    | ⟨4, _⟩ => mkEP _ 7 10 (by decide) (by decide) (by decide)
-    | ⟨5, _⟩ => mkEP _ 10 5 (by decide) (by decide) (by decide)
-    | ⟨6, _⟩ => mkEP _ 5 6 (by decide) (by decide) (by decide)
+    | ⟨0, _⟩ => mkEPB _ 4 9 rfl rfl rfl
+    | ⟨1, _⟩ => mkEPB _ 9 7 rfl rfl rfl
+    | ⟨2, _⟩ => mkEPB _ 7 9 rfl rfl rfl
+    | ⟨3, _⟩ => mkEPB _ 9 7 rfl rfl rfl
+    | ⟨4, _⟩ => mkEPB _ 7 10 rfl rfl rfl
+    | ⟨5, _⟩ => mkEPB _ 10 5 rfl rfl rfl
+    | ⟨6, _⟩ => mkEPB _ 5 6 rfl rfl rfl
   legal := by decide
   completed := []
   aligned := rfl
@@ -225,13 +237,13 @@ def frame0_fullW1 : DivFrame anySeededRule 0 fullW1 where
   atDepth := rfl
   observed := fun i => by
     match i with
-    | ⟨0, _⟩ => decide
-    | ⟨1, _⟩ => decide
-    | ⟨2, _⟩ => decide
-    | ⟨3, _⟩ => decide
-    | ⟨4, _⟩ => decide
-    | ⟨5, _⟩ => decide
-    | ⟨6, _⟩ => decide
+    | ⟨0, _⟩ => decide +revert
+    | ⟨1, _⟩ => decide +revert
+    | ⟨2, _⟩ => decide +revert
+    | ⟨3, _⟩ => decide +revert
+    | ⟨4, _⟩ => decide +revert
+    | ⟨5, _⟩ => decide +revert
+    | ⟨6, _⟩ => decide +revert
   chronological := by decide
   opened := none
   boundary := by intro j hj; simp at hj
@@ -258,13 +270,13 @@ def ledger1_hW1 : StageLedger anySeededRule 1 steps1_hW1 [0] where
   validMarks := by decide
   price := fun i =>
     match i with
-    | ⟨0, _⟩ => mkEP _ 0 1 (by decide) (by decide) (by decide)
-    | ⟨1, _⟩ => mkEP _ 1 0 (by decide) (by decide) (by decide)
-    | ⟨2, _⟩ => mkEP _ 0 1 (by decide) (by decide) (by decide)
-    | ⟨3, _⟩ => mkEP _ 1 5 (by decide) (by decide) (by decide)
-    | ⟨4, _⟩ => mkEP _ 5 4 (by decide) (by decide) (by decide)
-    | ⟨5, _⟩ => mkEP _ 4 5 (by decide) (by decide) (by decide)
-    | ⟨6, _⟩ => mkEP _ 5 4 (by decide) (by decide) (by decide)
+    | ⟨0, _⟩ => mkEPB _ 0 1 rfl rfl rfl
+    | ⟨1, _⟩ => mkEPB _ 1 0 rfl rfl rfl
+    | ⟨2, _⟩ => mkEPB _ 0 1 rfl rfl rfl
+    | ⟨3, _⟩ => mkEPB _ 1 5 rfl rfl rfl
+    | ⟨4, _⟩ => mkEPB _ 5 4 rfl rfl rfl
+    | ⟨5, _⟩ => mkEPB _ 4 5 rfl rfl rfl
+    | ⟨6, _⟩ => mkEPB _ 5 4 rfl rfl rfl
   legal := by decide
   completed := []
   aligned := rfl
@@ -283,16 +295,17 @@ def frame1_hW1 : DivFrame anySeededRule 1 hW1 where
   atDepth := rfl
   observed := fun i => by
     match i with
-    | ⟨0, _⟩ => decide
-    | ⟨1, _⟩ => decide
-    | ⟨2, _⟩ => decide
-    | ⟨3, _⟩ => decide
-    | ⟨4, _⟩ => decide
-    | ⟨5, _⟩ => decide
-    | ⟨6, _⟩ => decide
+    | ⟨0, _⟩ => decide +revert
+    | ⟨1, _⟩ => decide +revert
+    | ⟨2, _⟩ => decide +revert
+    | ⟨3, _⟩ => decide +revert
+    | ⟨4, _⟩ => decide +revert
+    | ⟨5, _⟩ => decide +revert
+    | ⟨6, _⟩ => decide +revert
   chronological := by decide
   opened := some 7
-  boundary := by intro j hj; simp at hj; subst hj; decide
+  boundary := by intro j hj; simp at hj; subst hj; constructor; · decide
+                 · dsimp [steps1_hW1, List.getLast?, mkSegQ]; decide
 
 -- 大级全历史帧 `g1_W1`（depth = 1, history = fullW1）：完成块 a (`0..8`, 上涨趋势 `[A, B]`, 止于 12) + 完成块 b (`8..11`, 盘整 `[C]` 核 `[5,6]`), B 无向下三卖!
 def steps1_fullW1 : List (Seg ℚ) :=
@@ -334,17 +347,17 @@ def ledger1_fullW1 : StageLedger anySeededRule 1 steps1_fullW1 [0, 8, 11] where
   validMarks := by decide
   price := fun i =>
     match i with
-    | ⟨0, _⟩ => mkEP _ 0 1 (by decide) (by decide) (by decide)
-    | ⟨1, _⟩ => mkEP _ 1 0 (by decide) (by decide) (by decide)
-    | ⟨2, _⟩ => mkEP _ 0 1 (by decide) (by decide) (by decide)
-    | ⟨3, _⟩ => mkEP _ 1 5 (by decide) (by decide) (by decide)
-    | ⟨4, _⟩ => mkEP _ 5 4 (by decide) (by decide) (by decide)
-    | ⟨5, _⟩ => mkEP _ 4 5 (by decide) (by decide) (by decide)
-    | ⟨6, _⟩ => mkEP _ 5 4 (by decide) (by decide) (by decide)
-    | ⟨7, _⟩ => mkEP _ 4 10 (by decide) (by decide) (by decide)
-    | ⟨8, _⟩ => mkEP _ 10 5 (by decide) (by decide) (by decide)
-    | ⟨9, _⟩ => mkEP _ 5 6 (by decide) (by decide) (by decide)
-    | ⟨10, _⟩ => mkEP _ 6 5 (by decide) (by decide) (by decide)
+    | ⟨0, _⟩ => mkEPB _ 0 1 rfl rfl rfl
+    | ⟨1, _⟩ => mkEPB _ 1 0 rfl rfl rfl
+    | ⟨2, _⟩ => mkEPB _ 0 1 rfl rfl rfl
+    | ⟨3, _⟩ => mkEPB _ 1 5 rfl rfl rfl
+    | ⟨4, _⟩ => mkEPB _ 5 4 rfl rfl rfl
+    | ⟨5, _⟩ => mkEPB _ 4 5 rfl rfl rfl
+    | ⟨6, _⟩ => mkEPB _ 5 4 rfl rfl rfl
+    | ⟨7, _⟩ => mkEPB _ 4 10 rfl rfl rfl
+    | ⟨8, _⟩ => mkEPB _ 10 5 rfl rfl rfl
+    | ⟨9, _⟩ => mkEPB _ 5 6 rfl rfl rfl
+    | ⟨10, _⟩ => mkEPB _ 6 5 rfl rfl rfl
   legal := by
     intro p hp
     simp only [List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.zipIdx_cons,
@@ -370,17 +383,17 @@ def frame1_fullW1 : DivFrame anySeededRule 1 fullW1 where
   atDepth := rfl
   observed := fun i => by
     match i with
-    | ⟨0, _⟩ => decide
-    | ⟨1, _⟩ => decide
-    | ⟨2, _⟩ => decide
-    | ⟨3, _⟩ => decide
-    | ⟨4, _⟩ => decide
-    | ⟨5, _⟩ => decide
-    | ⟨6, _⟩ => decide
-    | ⟨7, _⟩ => decide
-    | ⟨8, _⟩ => decide
-    | ⟨9, _⟩ => decide
-    | ⟨10, _⟩ => decide
+    | ⟨0, _⟩ => decide +revert
+    | ⟨1, _⟩ => decide +revert
+    | ⟨2, _⟩ => decide +revert
+    | ⟨3, _⟩ => decide +revert
+    | ⟨4, _⟩ => decide +revert
+    | ⟨5, _⟩ => decide +revert
+    | ⟨6, _⟩ => decide +revert
+    | ⟨7, _⟩ => decide +revert
+    | ⟨8, _⟩ => decide +revert
+    | ⟨9, _⟩ => decide +revert
+    | ⟨10, _⟩ => decide +revert
   chronological := by decide
   opened := none
   boundary := by intro j hj; simp at hj
@@ -424,13 +437,13 @@ def ledger0_fullW3 : StageLedger anySeededRule 0 steps0_fullW3 [0] where
   validMarks := by decide
   price := fun i =>
     match i with
-    | ⟨0, _⟩ => mkEP _ 4 9 (by decide) (by decide) (by decide)
-    | ⟨1, _⟩ => mkEP _ 9 7 (by decide) (by decide) (by decide)
-    | ⟨2, _⟩ => mkEP _ 7 9 (by decide) (by decide) (by decide)
-    | ⟨3, _⟩ => mkEP _ 9 7 (by decide) (by decide) (by decide)
-    | ⟨4, _⟩ => mkEP _ 7 10 (by decide) (by decide) (by decide)
-    | ⟨5, _⟩ => mkEP _ 10 2 (by decide) (by decide) (by decide)
-    | ⟨6, _⟩ => mkEP _ 2 3 (by decide) (by decide) (by decide)
+    | ⟨0, _⟩ => mkEPB _ 4 9 rfl rfl rfl
+    | ⟨1, _⟩ => mkEPB _ 9 7 rfl rfl rfl
+    | ⟨2, _⟩ => mkEPB _ 7 9 rfl rfl rfl
+    | ⟨3, _⟩ => mkEPB _ 9 7 rfl rfl rfl
+    | ⟨4, _⟩ => mkEPB _ 7 10 rfl rfl rfl
+    | ⟨5, _⟩ => mkEPB _ 10 2 rfl rfl rfl
+    | ⟨6, _⟩ => mkEPB _ 2 3 rfl rfl rfl
   legal := by decide
   completed := []
   aligned := rfl
@@ -449,13 +462,13 @@ def frame0_fullW3 : DivFrame anySeededRule 0 fullW3 where
   atDepth := rfl
   observed := fun i => by
     match i with
-    | ⟨0, _⟩ => decide
-    | ⟨1, _⟩ => decide
-    | ⟨2, _⟩ => decide
-    | ⟨3, _⟩ => decide
-    | ⟨4, _⟩ => decide
-    | ⟨5, _⟩ => decide
-    | ⟨6, _⟩ => decide
+    | ⟨0, _⟩ => decide +revert
+    | ⟨1, _⟩ => decide +revert
+    | ⟨2, _⟩ => decide +revert
+    | ⟨3, _⟩ => decide +revert
+    | ⟨4, _⟩ => decide +revert
+    | ⟨5, _⟩ => decide +revert
+    | ⟨6, _⟩ => decide +revert
   chronological := by decide
   opened := none
   boundary := by intro j hj; simp at hj
@@ -506,17 +519,17 @@ def ledger1_fullW3 : StageLedger anySeededRule 1 steps1_fullW3 [0, 8, 11] where
   validMarks := by decide
   price := fun i =>
     match i with
-    | ⟨0, _⟩ => mkEP _ 0 1 (by decide) (by decide) (by decide)
-    | ⟨1, _⟩ => mkEP _ 1 0 (by decide) (by decide) (by decide)
-    | ⟨2, _⟩ => mkEP _ 0 1 (by decide) (by decide) (by decide)
-    | ⟨3, _⟩ => mkEP _ 1 5 (by decide) (by decide) (by decide)
-    | ⟨4, _⟩ => mkEP _ 5 4 (by decide) (by decide) (by decide)
-    | ⟨5, _⟩ => mkEP _ 4 5 (by decide) (by decide) (by decide)
-    | ⟨6, _⟩ => mkEP _ 5 4 (by decide) (by decide) (by decide)
-    | ⟨7, _⟩ => mkEP _ 4 2 (by decide) (by decide) (by decide)
-    | ⟨8, _⟩ => mkEP _ 2 3 (by decide) (by decide) (by decide)
-    | ⟨9, _⟩ => mkEP _ 3 2 (by decide) (by decide) (by decide)
-    | ⟨10, _⟩ => mkEP _ 2 3 (by decide) (by decide) (by decide)
+    | ⟨0, _⟩ => mkEPB _ 0 1 rfl rfl rfl
+    | ⟨1, _⟩ => mkEPB _ 1 0 rfl rfl rfl
+    | ⟨2, _⟩ => mkEPB _ 0 1 rfl rfl rfl
+    | ⟨3, _⟩ => mkEPB _ 1 5 rfl rfl rfl
+    | ⟨4, _⟩ => mkEPB _ 5 4 rfl rfl rfl
+    | ⟨5, _⟩ => mkEPB _ 4 5 rfl rfl rfl
+    | ⟨6, _⟩ => mkEPB _ 5 4 rfl rfl rfl
+    | ⟨7, _⟩ => mkEPB _ 4 2 rfl rfl rfl
+    | ⟨8, _⟩ => mkEPB _ 2 3 rfl rfl rfl
+    | ⟨9, _⟩ => mkEPB _ 3 2 rfl rfl rfl
+    | ⟨10, _⟩ => mkEPB _ 2 3 rfl rfl rfl
   legal := by
     intro p hp
     simp only [List.tail_cons, List.zip_cons_cons, List.zip_nil_right, List.zipIdx_cons,
@@ -542,17 +555,17 @@ def frame1_fullW3 : DivFrame anySeededRule 1 fullW3 where
   atDepth := rfl
   observed := fun i => by
     match i with
-    | ⟨0, _⟩ => decide
-    | ⟨1, _⟩ => decide
-    | ⟨2, _⟩ => decide
-    | ⟨3, _⟩ => decide
-    | ⟨4, _⟩ => decide
-    | ⟨5, _⟩ => decide
-    | ⟨6, _⟩ => decide
-    | ⟨7, _⟩ => decide
-    | ⟨8, _⟩ => decide
-    | ⟨9, _⟩ => decide
-    | ⟨10, _⟩ => decide
+    | ⟨0, _⟩ => decide +revert
+    | ⟨1, _⟩ => decide +revert
+    | ⟨2, _⟩ => decide +revert
+    | ⟨3, _⟩ => decide +revert
+    | ⟨4, _⟩ => decide +revert
+    | ⟨5, _⟩ => decide +revert
+    | ⟨6, _⟩ => decide +revert
+    | ⟨7, _⟩ => decide +revert
+    | ⟨8, _⟩ => decide +revert
+    | ⟨9, _⟩ => decide +revert
+    | ⟨10, _⟩ => decide +revert
   chronological := by decide
   opened := none
   boundary := by intro j hj; simp at hj
@@ -1458,26 +1471,26 @@ theorem wit_C2_smallDiv_all_standard_endpoints :
   refine ⟨wit_C3_smallDiv_not_implies_reverseThird.1, ?_, ?_⟩
   · intro i
     match i with
-    | ⟨0, _⟩ => decide
-    | ⟨1, _⟩ => decide
-    | ⟨2, _⟩ => decide
-    | ⟨3, _⟩ => decide
-    | ⟨4, _⟩ => decide
-    | ⟨5, _⟩ => decide
-    | ⟨6, _⟩ => decide
-    | ⟨7, _⟩ => decide
-    | ⟨8, _⟩ => decide
-    | ⟨9, _⟩ => decide
-    | ⟨10, _⟩ => decide
+    | ⟨0, _⟩ => decide +revert
+    | ⟨1, _⟩ => decide +revert
+    | ⟨2, _⟩ => decide +revert
+    | ⟨3, _⟩ => decide +revert
+    | ⟨4, _⟩ => decide +revert
+    | ⟨5, _⟩ => decide +revert
+    | ⟨6, _⟩ => decide +revert
+    | ⟨7, _⟩ => decide +revert
+    | ⟨8, _⟩ => decide +revert
+    | ⟨9, _⟩ => decide +revert
+    | ⟨10, _⟩ => decide +revert
   · intro i
     match i with
-    | ⟨0, _⟩ => decide
-    | ⟨1, _⟩ => decide
-    | ⟨2, _⟩ => decide
-    | ⟨3, _⟩ => decide
-    | ⟨4, _⟩ => decide
-    | ⟨5, _⟩ => decide
-    | ⟨6, _⟩ => decide
+    | ⟨0, _⟩ => decide +revert
+    | ⟨1, _⟩ => decide +revert
+    | ⟨2, _⟩ => decide +revert
+    | ⟨3, _⟩ => decide +revert
+    | ⟨4, _⟩ => decide +revert
+    | ⟨5, _⟩ => decide +revert
+    | ⟨6, _⟩ => decide +revert
 
 end ConcreteWitnesses
 

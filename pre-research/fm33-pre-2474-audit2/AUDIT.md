@@ -173,3 +173,5 @@
 [构建](logs/build.log)；[176 条公理](logs/axioms.log)；[全量与抽样原始输出](logs/enum.log)；[拆分与独立计数](logs/counts.log)；[非首段反例](drafts/NonFirst.lean)；[第 79 课两种缺口判法](drafts/Windows.lean)；[固定版本逐字引文](sources/逐字引文.md)。
 
 镜像：`wip/fm-pre-research-mirror`，路径 `pre-research/fm33-pre-2474-audit2/AUDIT.md`，提交标题 `mirror(pre-research): 2474-audit2`。镜像文件所属的提交即本报告镜像 SHA；本机报告末尾登记同步回执，避免在提交内容中自引自身 SHA。
+
+同步回执：镜像提交 SHA 为 `c9457d463ef43376af128e46b060a4e461e2c557`。
