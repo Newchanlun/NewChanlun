@@ -294,8 +294,18 @@ impl AuditWalk {
     ///
     /// **不经 `read_snapshot_in_tx`**：公开快照会把全库（含 raw_history、catalog、发布头）整体
     /// 物化，而审计只需要对象/见证/关系/观察四族。这里也没有第二次复制：记录直接取自索引行。
+    #[cfg(test)]
     pub(super) fn capture(conn: &Connection, raw: &[Value]) -> Result<Self, String> {
-        let (objects, withdrawn) = read_objects_view(conn, None)?;
+        Self::capture_with(conn, raw, None)
+    }
+    pub(super) fn capture_with(
+        conn: &Connection,
+        raw: &[Value],
+        preverified_facts: Option<
+            &std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+        >,
+    ) -> Result<Self, String> {
+        let (objects, withdrawn) = read_objects_view_with(conn, None, preverified_facts)?;
         let mut result = Self {
             active: BTreeMap::new(),
             births: BTreeMap::new(),

@@ -252,7 +252,7 @@ struct Capture {
     /// 这是遍历的即时状态：不跨捕获保留，也不假装成跨请求缓存。
     derived: NativeMap<(usize, [u8; 32]), NodeDerived>,
     /// 本次捕获从 SQLite 读入过的可达节点（跨读取器合并；供不可达残留核对）。
-    reachable: NativeSet<(usize, [u8; 32])>,
+    reachable: NativeMap<(usize, [u8; 32]), ()>,
     bytes: usize,
     /// 本次捕获临时读集的**瞬时**保留上限（非持久预算、不是第二个可配置缓存预算；
     /// 它与单一预算同时约束，两者取更紧的那个）。
@@ -1275,6 +1275,20 @@ pub(super) fn derived_has(conn_id: usize, id: &[u8; 32]) -> bool {
             .is_some_and(|c| c.derived.contains_key(&(conn_id, *id)))
     })
 }
+/// 借用本次捕获已结算的节点派生量（免克隆 `slot_counts` 向量）。
+pub(super) fn derived_with<R>(
+    conn_id: usize,
+    id: &[u8; 32],
+    f: impl FnOnce(&NodeDerived) -> R,
+) -> Option<R> {
+    MEMO.with(|m| {
+        m.borrow()
+            .capture
+            .as_ref()
+            .and_then(|c| c.derived.get(&(conn_id, *id)))
+            .map(f)
+    })
+}
 pub(super) fn derived_put_typed(
     conn_id: usize,
     id: [u8; 32],
@@ -1306,10 +1320,16 @@ pub(super) fn mark_reachable_typed(
     id: [u8; 32],
     work: Option<&WorkScope>,
 ) -> Result<(), newchan_rust::s_content::CodecError> {
+    if let Some(work) = work {
+        work.check_current()?;
+    }
     let admission = NativeAdmission(work);
     MEMO.with(|m| {
         if let Some(c) = m.borrow_mut().capture.as_mut() {
-            c.reachable.insert_admitted((conn_id, id), &admission)?;
+            if !c.reachable.contains_key(&(conn_id, id)) {
+                admission.native_std_map_room(&mut c.reachable)?;
+                c.reachable.insert((conn_id, id), ());
+            }
         }
         Ok(())
     })
@@ -1318,7 +1338,7 @@ pub(super) fn mark_reachable_typed(
 pub(super) fn capture_reachable_len(conn_id: usize) -> usize {
     MEMO.with(|m| {
         m.borrow().capture.as_ref().map_or(0, |c| {
-            c.reachable.iter().filter(|(id, _)| *id == conn_id).count()
+            c.reachable.keys().filter(|(id, _)| *id == conn_id).count()
         })
     })
 }
