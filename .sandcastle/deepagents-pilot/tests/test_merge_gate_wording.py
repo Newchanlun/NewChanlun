@@ -15,12 +15,10 @@ FILES = (
     ".sandcastle/CODING_STANDARDS.md",
     ".sandcastle/codex-review-prompt.md",
     ".sandcastle/deepagents-pilot/EXECUTOR.md",
-    ".sandcastle/deepagents-pilot/EXTERNAL-REVIEW.md",
     ".sandcastle/deepagents-pilot/README.md",
     ".sandcastle/deepagents-pilot/pilot1742/agent.py",
     ".sandcastle/deepagents-pilot/pilot1742/domain.py",
     ".sandcastle/deepagents-pilot/pilot1742/executor.py",
-    ".sandcastle/deepagents-pilot/pilot1742/external_review.py",
     ".sandcastle/deepagents-pilot/tests/test_executor.py",
     "CLAUDE.md",
 )
