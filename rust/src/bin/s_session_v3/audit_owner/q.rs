@@ -956,7 +956,11 @@ fn pending_normal_last_remove_releases_root_before_charge() {
     assert_eq!(observed["allocated_bytes"], observed["released_bytes"]);
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 #[test]
 fn actual_nonempty_native_q_accept_preserves_full_raw_without_manual_double_charge() {
     let mut fixture = prepared::tests::Fixture::new();
@@ -992,7 +996,7 @@ fn actual_nonempty_native_q_accept_preserves_full_raw_without_manual_double_char
             c.audited.heap_bytes(),
         )
     };
-    let raw = crate::tests::located_ohlc_input(&[("q-native-next", 10, 8, 16, 6, 12)]);
+    let raw = crate::test_input_helpers::located_ohlc_input(&[("q-native-next", 10, 8, 16, 6, 12)]);
     let payload = json!({"op":"ingest","target_session_id":"s-session-testonly-001",
         "target_session_generation":"1","writer_epoch":"1","clock_event_id":"input-2","raw_input":raw});
     let envelope = json!({"schema_revision":"s-session/3","session_id":"s-session-testonly-001",
