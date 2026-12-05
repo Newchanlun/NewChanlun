@@ -2720,7 +2720,7 @@ pub(super) mod cold_audit_probe {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::*;
     use crate::v3::prepared::tests::Fixture;
@@ -4271,7 +4271,11 @@ impl ImmutableHistoricalAudit {
     }
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 mod h1_certificate_tests {
     use super::*;
 

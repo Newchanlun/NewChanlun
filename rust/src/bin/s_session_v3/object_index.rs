@@ -2054,7 +2054,7 @@ fn bind_shape_leaf(
     ar: sc::RefView<'_>,
     br: sc::RefView<'_>,
 ) -> Result<(), String> {
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
     tests::SHAPE_LEAF_CHECKS.with(|checks| checks.set(checks.get() + 1));
     if ar.extent() != Some(8) || br.extent() != Some(8) {
         return Err(err("来源字段集不符"));
@@ -3790,7 +3790,7 @@ thread_local! {
     static LOAD_ID_CAPACITY: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static WIRE_PROJECTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     use super::*;

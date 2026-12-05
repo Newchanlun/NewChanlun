@@ -2828,7 +2828,7 @@ fn audit_generated_in_store_with_raw_cache(
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     use super::*;

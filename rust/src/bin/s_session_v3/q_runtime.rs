@@ -1075,7 +1075,7 @@ fn send_http<W: q_watch::TimedWrite>(
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::super::{
         capture::AuditReader,

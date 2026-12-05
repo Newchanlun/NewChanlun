@@ -1783,6 +1783,29 @@ impl<'a> ReadStore<'a> {
         })
     }
 
+    /// 仅由同事务 AuditMaterialSource 的 observed 路径调用：先取原件（含 SnapshotFrames 命中），
+    /// 再按顺序执行 prepare + 单次 F；冷读通过后仍回填 SnapshotFrames，避免超 65536 节点时退回 SQL。
+    pub(crate) fn checked_read_observed_with_frames(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut() -> Result<(), CodecError>,
+    ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
+        if let Some(frame) = self.frames().as_ref().and_then(|f| f.frames.get(digest)) {
+            let (tag, body) = (frame.tag(), frame.body().to_vec());
+            prepare()?;
+            return s_content::job::CheckedFrame::checked(digest, tag, body).map(Some);
+        }
+        let Some((tag, body)) = read_material(self.conn, digest)? else {
+            return Ok(None);
+        };
+        prepare()?;
+        let frame = s_content::job::CheckedFrame::checked(digest, tag, body)?;
+        if let Some(mut frames) = self.frames() {
+            frames.keep(digest, &frame);
+        }
+        Ok(Some(frame))
+    }
+
     /// 仅完整 audit 的无计费分支显式启用；局部素材随 reader 销毁。
     pub(super) fn enable_audit_same_material(&mut self) {
         self.same_material = Some(SameMaterial::default());
@@ -1976,11 +1999,15 @@ impl NodeSource for ReadStore<'_> {
     ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
         let frames_active = if let Some(frames) = self.frames() {
             if let Some(frame) = frames.frames.get(digest) {
-                return s_content::job::CheckedFrame::checked(
-                    digest,
-                    frame.tag(),
-                    frame.body().to_vec(),
-                )
+                return if self.same_material.is_some() {
+                    frame.checked_same_material(digest, frame.tag(), frame.body().to_vec())
+                } else {
+                    s_content::job::CheckedFrame::checked(
+                        digest,
+                        frame.tag(),
+                        frame.body().to_vec(),
+                    )
+                }
                 .map(Some);
             }
             frames.frames.len() < SNAPSHOT_FRAME_ENTRIES

@@ -860,24 +860,11 @@ struct VerifiedObjectOriginals<'a, 'tx> {
     entries: &'a [object_index::Entry],
 }
 impl VerifiedObjectOriginals<'_, '_> {
-    fn verify_public(
+    fn collect_originals(
         &self,
-        snap: &ReadSnapshot<'_>,
         store: &mut HashReader<'_>,
-        roots: &[RefValue],
-    ) -> Result<(), sc::CodecError> {
-        if !snap.same(self.transaction)
-            || self.reader != (store as *const HashReader<'_>).cast()
-            || !snap
-                .is_readonly_main()
-                .map_err(|e| sc::CodecError::new(sc::code::SOURCE, e.to_string()))?
-            || !store.ordinary_bound_births_qualified()
-        {
-            return Err(sc::CodecError::new(
-                sc::code::SOURCE,
-                "对象Public覆盖不属于当前普通只读事务",
-            ));
-        }
+        auxiliary: Option<&aux_index::Index>,
+    ) -> Result<sc::CodecVec<RefValue>, sc::CodecError> {
         let mut originals = sc::CodecVec::from_plain(Vec::new());
         for entry in self.entries {
             for built in [&entry.generated, &entry.internal, &entry.immutable] {
@@ -887,11 +874,82 @@ impl VerifiedObjectOriginals<'_, '_> {
             store.native_codec_room(&mut originals, 1)?;
             originals.try_push(store.native_ref_clone(&entry.birth_wire)?)?;
         }
+        if let Some(aux) = auxiliary {
+            for w in &aux.witnesses {
+                store.native_codec_room(&mut originals, 2)?;
+                originals.try_push(store.native_ref_clone(&w.generated)?)?;
+                originals.try_push(store.native_ref_clone(&w.wire)?)?;
+            }
+            for r in &aux.relations {
+                store.native_codec_room(&mut originals, 1)?;
+                originals.try_push(store.native_ref_clone(&r.generated)?)?;
+            }
+            for o in &aux.observations {
+                store.native_codec_room(&mut originals, 2)?;
+                originals.try_push(store.native_ref_clone(&o.generated)?)?;
+                originals.try_push(store.native_ref_clone(&o.wire)?)?;
+            }
+        }
+        Ok(originals)
+    }
+    fn verify_template_with_aux(
+        &self,
+        snap: &ReadSnapshot<'_>,
+        store: &mut HashReader<'_>,
+        roots: &[RefValue],
+        auxiliary: &aux_index::Index,
+    ) -> Result<(), sc::CodecError> {
+        if !snap.same(self.transaction)
+            || self.reader != (store as *const HashReader<'_>).cast()
+            || !store.ordinary_unmetered_fast_qualified()
+        {
+            return Err(sc::CodecError::new(
+                sc::code::SOURCE,
+                "对象Template覆盖不属于当前普通无计费事务",
+            ));
+        }
+        let originals = self.collect_originals(store, Some(auxiliary))?;
+        sc::audit_verify_template_with_verified_public_subroots(
+            store,
+            roots.iter().map(RefValue::view),
+            originals.iter().map(RefValue::view),
+        )
+    }
+    fn verify_public_with_aux(
+        &self,
+        snap: &ReadSnapshot<'_>,
+        store: &mut HashReader<'_>,
+        roots: &[RefValue],
+        auxiliary: Option<&aux_index::Index>,
+    ) -> Result<(), sc::CodecError> {
+        if !snap.same(self.transaction)
+            || self.reader != (store as *const HashReader<'_>).cast()
+            || (!store.ordinary_unmetered_fast_qualified()
+                && !snap
+                    .is_readonly_main()
+                    .map_err(|e| sc::CodecError::new(sc::code::SOURCE, e.to_string()))?)
+            || !store.ordinary_bound_births_qualified()
+        {
+            return Err(sc::CodecError::new(
+                sc::code::SOURCE,
+                "对象Public覆盖不属于当前普通只读事务",
+            ));
+        }
+        let originals = self.collect_originals(store, auxiliary)?;
         sc::audit_verify_public_with_verified_subroots(
             store,
             roots.iter().map(RefValue::view),
             originals.iter().map(RefValue::view),
         )
+    }
+    #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+    fn verify_public(
+        &self,
+        snap: &ReadSnapshot<'_>,
+        store: &mut HashReader<'_>,
+        roots: &[RefValue],
+    ) -> Result<(), sc::CodecError> {
+        self.verify_public_with_aux(snap, store, roots, None)
     }
 }
 
@@ -997,10 +1055,11 @@ fn read_indexed_history_inner(
     }
     #[cfg(not(feature = "s_incremental"))]
     snap.verify_required_meta()?;
+    let materials_sealed = materials.is_none() || sealed_ordinary_materials;
     let bound_births_qualified = policy == SourcePolicy::Ordinary
         && capture.is_none()
         && work.is_none()
-        && (materials.is_none() || sealed_ordinary_materials)
+        && materials_sealed
         && snap.is_readonly_main().map_err(err)?;
     let mut reader = snap.store().map_err(err)?;
     if audit_same_material {
@@ -1091,10 +1150,19 @@ fn read_indexed_history_inner(
     };
     #[cfg(test)]
     snap.trace_window("template", "begin", true);
-    let template_result = store.verify_many_ref(
-        template_roots.iter().map(RefValue::view),
-        sc::Mode::Template,
-    );
+    let template_result = if materials_sealed && store.ordinary_unmetered_fast_qualified() {
+        VerifiedObjectOriginals {
+            transaction: snap,
+            reader: (&store as *const HashReader<'_>).cast(),
+            entries: objects.entries(),
+        }
+        .verify_template_with_aux(snap, &mut store, &template_roots, &auxiliary)
+    } else {
+        store.verify_many_ref(
+            template_roots.iter().map(RefValue::view),
+            sc::Mode::Template,
+        )
+    };
     #[cfg(test)]
     snap.trace_window("template", "end", template_result.is_ok());
     template_result.map_err(err)?;
@@ -1110,13 +1178,15 @@ fn read_indexed_history_inner(
     }
     #[cfg(test)]
     snap.trace_window("public", "begin", true);
-    let public_result = if bound_births_qualified {
+    let unmetered_public = materials_sealed && store.ordinary_unmetered_fast_qualified();
+    let public_result = if bound_births_qualified || unmetered_public {
+        let aux_for_public = unmetered_public.then_some(&auxiliary);
         VerifiedObjectOriginals {
             transaction: snap,
             reader: (&store as *const HashReader<'_>).cast(),
             entries: objects.entries(),
         }
-        .verify_public(snap, &mut store, &public_roots)
+        .verify_public_with_aux(snap, &mut store, &public_roots, aux_for_public)
     } else {
         store.verify_many_ref(public_roots.iter().map(RefValue::view), sc::Mode::Public)
     };
@@ -3948,32 +4018,48 @@ impl NodeSource for HashReader<'_> {
         } else {
             self.reserve_source_copy(d)?
         };
-        let value = if let Some((tag, body)) = self.overlay.get(d) {
+        let checked = if let Some((tag, body)) = self.overlay.get(d) {
             #[cfg(test)]
             super::state::trace_read(true);
-            let result = NodeRead::Found {
-                tag,
-                body: body.to_vec(),
-            };
-            result
+            let body = body.to_vec();
+            if let Some(b) = self.budget {
+                b.prepare_node()?;
+            }
+            let frame = sc::job::CheckedFrame::checked(d, tag, body)?;
+            if let Some(b) = self.budget {
+                b.accept_prepared_frame(&frame)?;
+            }
+            Some(frame)
         } else {
             #[cfg(test)]
             super::state::trace_read(false);
-            let result = self.source.read(d)?;
-            result
-        };
-        let checked = match value {
-            NodeRead::Missing => None,
-            NodeRead::Found { tag, body } => {
-                if let Some(b) = self.budget {
+            let budget = self.budget;
+            let mut prepare = || -> Result<(), sc::CodecError> {
+                if let Some(b) = budget {
                     b.prepare_node()?;
                 }
-                let frame = sc::job::CheckedFrame::checked(d, tag, body)?;
-                if let Some(b) = self.budget {
-                    b.accept_prepared_frame(&frame)?;
-                }
-                Some(frame)
+                Ok(())
+            };
+            let frame = match &mut self.source {
+                ReadOwner::Dynamic(source) => source.checked_read_observed(d, &mut prepare)?,
+                ReadOwner::Captured(capture) => match capture.reader().read(d)? {
+                    NodeRead::Missing => None,
+                    NodeRead::Found { tag, body } => {
+                        prepare()?;
+                        Some(sc::job::CheckedFrame::checked(d, tag, body)?)
+                    }
+                },
+            };
+            if frame.as_ref().is_some_and(|f| f.digest() != d) {
+                return Err(sc::CodecError::new(
+                    sc::code::NODE_DIGEST,
+                    "本次已核帧不属于请求摘要",
+                ));
             }
+            if let (Some(frame), Some(b)) = (&frame, self.budget) {
+                b.accept_prepared_frame(frame)?;
+            }
+            frame
         };
         if let Some(b) = self.budget {
             b.precheck()?;
@@ -9621,7 +9707,11 @@ impl EffectiveSequenceFacts {
     }
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 mod effective_sequence_tests {
     use super::super::audit_retention::Retained;
     use super::*;
@@ -9821,7 +9911,11 @@ std::thread_local! {
     pub(super) static REQUEST_CLOSURE_REPEATS: std::cell::Cell<(u64,u64)> = const { std::cell::Cell::new((0,0)) };
 }
 
-#[cfg(all(test, feature = "s_incremental"))]
+#[cfg(all(
+    test,
+    feature = "s_incremental",
+    not(feature = "s_s4_lock_subset_testonly")
+))]
 mod request_closure_tests {
     use super::super::audit_owner::native::Budget;
     use super::*;
