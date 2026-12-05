@@ -1364,6 +1364,7 @@ fn required_array<'a>(value: &'a Value, key: &str) -> Result<&'a Vec<Value>, Str
         .ok_or_else(|| format!("StorageUnavailable：必需集合 {key} 缺失或非数组"))
 }
 
+#[cfg(test)]
 fn legacy_payload_projection(value: &Value) -> Value {
     match value {
         Value::Object(map) => Value::Object(
@@ -1398,6 +1399,245 @@ fn legacy_payload_projection(value: &Value) -> Value {
     }
 }
 
+/// 直接按 `legacy_payload_projection` 语义流式写出规范 JSON 字节，不构造临时克隆 `Value` 树。
+/// 逐字节等价于 `canonical_json(&legacy_payload_projection(value))`。
+fn write_canonical_wire_integers(out: &mut Vec<u8>, value: &Value) {
+    use std::io::Write;
+    match value {
+        Value::Object(map) => {
+            out.push(b'{');
+            let mut first = true;
+            if map.keys().is_sorted() {
+                for (k, val) in map {
+                    if !first {
+                        out.push(b',');
+                    }
+                    first = false;
+                    serde_json::to_writer(&mut *out, k).unwrap();
+                    out.push(b':');
+                    write_canonical_wire_integers(out, val);
+                }
+            } else {
+                let mut keys: Vec<&String> = map.keys().collect();
+                keys.sort();
+                for k in keys {
+                    if !first {
+                        out.push(b',');
+                    }
+                    first = false;
+                    serde_json::to_writer(&mut *out, k).unwrap();
+                    out.push(b':');
+                    write_canonical_wire_integers(out, &map[k]);
+                }
+            }
+            out.push(b'}');
+        }
+        Value::Array(arr) => {
+            out.push(b'[');
+            for (i, item) in arr.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                write_canonical_wire_integers(out, item);
+            }
+            out.push(b']');
+        }
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                write!(out, "\"{i}\"").unwrap();
+            } else if let Some(u) = n.as_u64() {
+                write!(out, "\"{u}\"").unwrap();
+            } else {
+                write!(out, "{n}").unwrap();
+            }
+        }
+        Value::String(s) => serde_json::to_writer(&mut *out, s).unwrap(),
+        Value::Bool(b) => out.extend_from_slice(if *b { b"true" } else { b"false" }),
+        Value::Null => out.extend_from_slice(b"null"),
+    }
+}
+
+fn write_canonical_plain_json(out: &mut Vec<u8>, value: &Value) {
+    use std::io::Write;
+    match value {
+        Value::Object(map) => {
+            out.push(b'{');
+            let mut first = true;
+            if map.keys().is_sorted() {
+                for (k, val) in map {
+                    if !first {
+                        out.push(b',');
+                    }
+                    first = false;
+                    serde_json::to_writer(&mut *out, k).unwrap();
+                    out.push(b':');
+                    write_canonical_plain_json(out, val);
+                }
+            } else {
+                let mut keys: Vec<&String> = map.keys().collect();
+                keys.sort();
+                for k in keys {
+                    if !first {
+                        out.push(b',');
+                    }
+                    first = false;
+                    serde_json::to_writer(&mut *out, k).unwrap();
+                    out.push(b':');
+                    write_canonical_plain_json(out, &map[k]);
+                }
+            }
+            out.push(b'}');
+        }
+        Value::Array(arr) => {
+            out.push(b'[');
+            for (i, item) in arr.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                write_canonical_plain_json(out, item);
+            }
+            out.push(b']');
+        }
+        Value::String(s) => serde_json::to_writer(&mut *out, s).unwrap(),
+        Value::Number(n) => write!(out, "{n}").unwrap(),
+        Value::Bool(b) => out.extend_from_slice(if *b { b"true" } else { b"false" }),
+        Value::Null => out.extend_from_slice(b"null"),
+    }
+}
+
+fn write_canonical_raw_bar(out: &mut Vec<u8>, bar: &Value) {
+    match bar {
+        Value::Object(map) => {
+            out.push(b'{');
+            let mut first = true;
+            if map.keys().is_sorted() {
+                for (k, val) in map {
+                    if !first {
+                        out.push(b',');
+                    }
+                    first = false;
+                    serde_json::to_writer(&mut *out, k).unwrap();
+                    out.push(b':');
+                    if k == "supersedes_revision" {
+                        write_canonical_wire_integers(out, val);
+                    } else {
+                        write_canonical_plain_json(out, val);
+                    }
+                }
+            } else {
+                let mut keys: Vec<&String> = map.keys().collect();
+                keys.sort();
+                for k in keys {
+                    if !first {
+                        out.push(b',');
+                    }
+                    first = false;
+                    serde_json::to_writer(&mut *out, k).unwrap();
+                    out.push(b':');
+                    if k == "supersedes_revision" {
+                        write_canonical_wire_integers(out, &map[k]);
+                    } else {
+                        write_canonical_plain_json(out, &map[k]);
+                    }
+                }
+            }
+            out.push(b'}');
+        }
+        _ => write_canonical_plain_json(out, bar),
+    }
+}
+
+fn write_canonical_legacy_projected(out: &mut Vec<u8>, value: &Value) {
+    use std::io::Write;
+    match value {
+        Value::Object(map) => {
+            out.push(b'{');
+            let mut first = true;
+            let mut write_entry = |k: &String, v: &Value| {
+                if !first {
+                    out.push(b',');
+                }
+                first = false;
+                serde_json::to_writer(&mut *out, k).unwrap();
+                out.push(b':');
+                if k == "detail" {
+                    write_canonical_wire_integers(out, v);
+                } else if k == "raw_bars" {
+                    if let Some(bars) = v.as_array() {
+                        out.push(b'[');
+                        for (i, bar) in bars.iter().enumerate() {
+                            if i > 0 {
+                                out.push(b',');
+                            }
+                            write_canonical_raw_bar(out, bar);
+                        }
+                        out.push(b']');
+                    } else {
+                        write_canonical_plain_json(out, v);
+                    }
+                } else {
+                    write_canonical_legacy_projected(out, v);
+                }
+            };
+            if map.keys().is_sorted() {
+                for (k, v) in map {
+                    write_entry(k, v);
+                }
+            } else {
+                let mut keys: Vec<&String> = map.keys().collect();
+                keys.sort();
+                for k in keys {
+                    write_entry(k, &map[k]);
+                }
+            }
+            out.push(b'}');
+        }
+        Value::Array(arr) => {
+            out.push(b'[');
+            for (i, item) in arr.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                write_canonical_legacy_projected(out, item);
+            }
+            out.push(b']');
+        }
+        Value::String(s) => serde_json::to_writer(&mut *out, s).unwrap(),
+        Value::Number(n) => write!(out, "{n}").unwrap(),
+        Value::Bool(b) => out.extend_from_slice(if *b { b"true" } else { b"false" }),
+        Value::Null => out.extend_from_slice(b"null"),
+    }
+}
+
+fn canonical_json_legacy_projected(value: &Value) -> String {
+    let mut out = Vec::new();
+    write_canonical_legacy_projected(&mut out, value);
+    String::from_utf8(out).unwrap()
+}
+
+#[cfg(test)]
+mod canonical_legacy_projection_tests {
+    use super::*;
+
+    #[test]
+    fn streaming_canonical_legacy_projection_matches_cloned_projection_byte_for_byte() {
+        let cases = [
+            json!({"detail":{"i":-1,"u":18446744073709551615u64,"f":1.25,"nest":[3,null,true,false,"a\"b\\c\n"]},"other":7}),
+            json!({"raw_bars":[{"seq":2,"supersedes_revision":3,"detail":{"i":5},"txt":"x\ty"},7,null],"detail":4}),
+            json!({"raw_bars":{"x":2,"detail":9},"nested":[{"detail":9,"raw_bars":[{"supersedes_revision":{"k":8,"z":[1,-9223372036854775808i64]}}]}]}),
+            json!({"z":1,"a":{"detail":[-0.0,0.0,0,1],"raw_bars":[{"b":1,"a":2,"supersedes_revision":null}]}}),
+            json!([{"detail":0},{"raw_bars":"not-array"},null,true,42,"plain"]),
+        ];
+        for v in &cases {
+            assert_eq!(
+                canonical_json_legacy_projected(v),
+                canonical_json(&legacy_payload_projection(v)),
+                "mismatch for {v}"
+            );
+        }
+    }
+}
+
 /// 借用记录，只省去调用方的临时 Value 数组；投影、完整规范字符串、排序与查重逐项保留。
 fn normalize_record_iter<'a>(
     records: impl IntoIterator<Item = &'a Value>,
@@ -1409,7 +1649,7 @@ fn normalize_record_iter<'a>(
             if !r.is_object() {
                 return Err("StorageUnavailable：集合成员非对象".to_string());
             }
-            Ok(canonical_json(&legacy_payload_projection(r)))
+            Ok(canonical_json_legacy_projected(r))
         })
         .collect::<Result<Vec<_>, String>>()?;
     records.sort();
@@ -2197,13 +2437,17 @@ fn verify_reachable_root_in_tx(
             ));
         }
         // seq_range 与 catalog_evidence：深等（键序无关），不比较原始 JSON 字节。
-        if canonical_json(&dj["seq_range"]) != canonical_json(&sr) {
+        if !audit::strict_json_eq(&dj["seq_range"], &sr)
+            && canonical_json(&dj["seq_range"]) != canonical_json(&sr)
+        {
             return Err(format!(
                 "StorageUnavailable：delta[{g}] 内层 seq_range 与外层 seq_range_json 不一致"
             ));
         }
         let evidence: Value = json_shape(evidence_json, JsonShape::Object)?;
-        if canonical_json(&dj["catalog_evidence"]) != canonical_json(&evidence) {
+        if !audit::strict_json_eq(&dj["catalog_evidence"], &evidence)
+            && canonical_json(&dj["catalog_evidence"]) != canonical_json(&evidence)
+        {
             return Err(format!(
                 "StorageUnavailable：delta[{g}] 内层 catalog_evidence 与外层 catalog_evidence_json 不一致"
             ));
