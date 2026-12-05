@@ -1352,6 +1352,11 @@ def run_target(rust: Path, target_dir: Path, output: Path, target: str, mode: st
     report["targets"][target] = result
     try:
         args = ["--lib"] if target == "lib" else ["--bin", "s_structure_session"]
+        lib_opt = os.environ.get("CI_1488_LIB_OPT_LEVEL", "").strip()
+        if target == "lib" and lib_opt:
+            if lib_opt not in {"0", "1", "2", "3", "s", "z"}:
+                raise ValueError(f"非法 CI_1488_LIB_OPT_LEVEL：{lib_opt!r}")
+            args.extend(["--config", f"profile.dev.package.newchan_rust.opt-level={lib_opt}"])
         build_log = output / f"{target}-build.log"
         # #1875：经 cargo-eacces-retry.sh 执行，Boat 上 build-script EACCES / rlib rename EXDEV 偶发时只重试一次（其余失败原样返回）。
         command = [str(rust.parent / ".github/scripts/cargo-eacces-retry.sh"), "cargo", "test", "--offline", "--locked", "-j", "6", "--features",
