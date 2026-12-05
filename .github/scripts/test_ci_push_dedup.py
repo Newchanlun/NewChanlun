@@ -70,6 +70,21 @@ class PushDedupTest(unittest.TestCase):
                     (True, "Cargo.lock changed"),
                 )
 
+    def test_squash_rust_job_setup_change_or_rename_runs_to_warm_main_cache(self):
+        for file in (
+            {"filename": ".github/actions/rust-job-setup/action.yml"},
+            {
+                "filename": ".sandcastle/old-setup.yml",
+                "previous_filename": ".github/actions/rust-job-setup/action.yml",
+            },
+        ):
+            with self.subTest(file=file):
+                self.responses[COMPARE]["files"] = [file]
+                self.assertEqual(
+                    DEDUP.decide(self.responses.__getitem__, PUSHED, ".*"),
+                    (True, "rust-job-setup changed"),
+                )
+
     def test_rename_from_rust_to_skip_set_still_needs_green_job(self):
         self.responses[COMPARE]["files"] = [
             {"filename": ".sandcastle/example.rs", "previous_filename": "rust/src/example.rs"},

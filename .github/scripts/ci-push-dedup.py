@@ -77,6 +77,8 @@ def skip_reason(api, pushed, skip):
     paths = changed_paths(api, parent, pushed)
     if "rust/Cargo.lock" in paths:
         raise RunRust("Cargo.lock changed")
+    if ".github/actions/rust-job-setup/action.yml" in paths:
+        raise RunRust("rust-job-setup changed")
     if all(skip.fullmatch(path) for path in paths):
         return "only skip-set files changed"
 
