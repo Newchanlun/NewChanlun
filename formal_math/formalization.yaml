@@ -84,7 +84,7 @@
     - "Chan.Audit.Literal.b1_ruleC_sameLevelDecompLiteral"
     - "Chan.Audit.Literal.b1_ruleAAndRuleBAgreeOnLevelLiteral"
     - "Chan.Audit.Literal.b1_threeLevelRulesSeparated"
-  history_revision: "统一高一级中枢定义为三个连续本级别走势类型存在公共重叠，并在主线保留三套独立 BlockRule 实例（carryNineRule、noCapRule、sameLevelRule），三条规则的闭合路径各自独立：carryNineRule 经 carryClass 与 carryScore 闭合，将九段封顶（单段脱核档下普通封顶块可记 some 0）与真正升级（nineAt 检验九段延伸且三段粗化三凸包共交，或未满九段时的途径二 earlyTimingPullback 经 departureIndex? / Center.thirdAt 定位离开并在块尾由 Chan.Defs.Level.expandsWith 按教义外缘 Center.zZone 判定前后枢波动区间重叠，同时校验 blockExtWithin 块内延伸界）分开，未满九段且无途径二升级时按 timing 档以单段脱核（coreBroken，¬ z.extendsWith leave）或三段成核（seeded，j = seed + 3）闭合为普通块，不调用 firstBreakOrExpand?；noCapRule 经 completesUncapped 调用在线闭合扫描器 firstOnlineBreakOrExpand?（逐前缀调用 Chan.Defs.Level.firstBreakOrExpand?，传入 requireThird = false），由正式 Center.thirdAt 或 !requireThird 的扩展闭合分支（调用 hasExpansionAfter 与 Chan.Defs.Level.expandsWith，并同样要求 k ≤ z.stop 且 z.start + 3 ≤ k 以封死四段旁路与切点后移）确定切点；sameLevelRule 在目标层深 atDepth 以三段成核（j = i + 3 且 Center.window? 非空）直接闭合，其下委托调用方指定的 subRule，其上不再分解。按 #2296 语义裁定第 1 项保持架构不改（塔底 AltSeq、上层 List (Seg P) 不要求交替、级别规则为 BlockRule 参数、Chan/Defs/Base/Instance.lean 四基底不变），按语义裁定第 2 项正式第三类事件取 Center.thirdAt，固定首对对照读法 F1 移出 Chan/Defs 置审计层且不与 Center.thirdAt 互相兜底。未裁事项登记（本次不改代码）：（3）规范塔存在性需要什么前提（w2-2296-semantic.md:272 语义裁定未裁），后续票占位 FM-规范塔存在性（#待开）；（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），后续票占位 FM-noCapRule 上层语义（#待开）；（9）firstBreakOrExpand? 外层循环（CarryNine.lean:91）可收紧到 [z.stop - 1, z.stop] 两个候选位置，后续票占位 FM-2296 扫描器循环收紧（#待开，decl）。"
+  history_revision: "统一高一级中枢定义为三个连续本级别走势类型存在公共重叠，并在主线保留三套独立 BlockRule 实例（carryNineRule、noCapRule、sameLevelRule），三条规则的闭合路径各自独立：carryNineRule 经 carryClass 与 carryScore 闭合，将九段封顶（单段脱核档下普通封顶块可记 some 0）与真正升级（nineAt 检验九段延伸且三段粗化三凸包共交，或未命中首核九段封顶分支时的途径二 earlyTimingPullback 经 departureIndex? / Center.thirdAt 定位离开并在块尾由 Chan.Defs.Level.expandsWith 按教义外缘 Center.zZone 判定前后枢波动区间重叠，同时校验 blockExtWithin：块内每个起点的连续延伸长度不超过界，限的是单个核的连续延伸而不是块的总长，合并前后枢的块总长可以达到或超过九段）分开，块尾早于首核九段封顶位置（j < seed + 9）且无途径二升级时按 timing 档以单段脱核（coreBroken，¬ z.extendsWith leave）或三段成核（seeded，j = seed + 3）闭合为普通块，不调用 firstBreakOrExpand?；noCapRule 经 completesUncapped 调用在线闭合扫描器 firstOnlineBreakOrExpand?（逐前缀调用 Chan.Defs.Level.firstBreakOrExpand?，传入 requireThird = false），由正式 Center.thirdAt 或 !requireThird 的扩展闭合分支（调用 hasExpansionAfter 与 Chan.Defs.Level.expandsWith，并同样要求 k ≤ z.stop 且 z.start + 3 ≤ k 以封死四段旁路与切点后移）确定切点；sameLevelRule 在目标层深 atDepth 以三段成核（j = i + 3 且 Center.window? 非空）直接闭合，其下委托调用方指定的 subRule，其上不再分解。按 #2296 语义裁定第 1 项保持架构不改（塔底 AltSeq、上层 List (Seg P) 不要求交替、级别规则为 BlockRule 参数、Chan/Defs/Base/Instance.lean 四基底不变），按语义裁定第 2 项正式第三类事件取 Center.thirdAt，固定首对对照读法 F1 移出 Chan/Defs 置审计层且不与 Center.thirdAt 互相兜底。未裁事项登记（本次不改代码）：（3）规范塔存在性需要什么前提（w2-2296-semantic.md:272 语义裁定未裁），后续票占位 FM-规范塔存在性（#待开）；（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），后续票占位 FM-noCapRule 上层语义（#待开）；（9）firstBreakOrExpand? 外层循环（CarryNine.lean:91）可收紧到 [z.stop - 1, z.stop] 两个候选位置，后续票占位 FM-2296 扫描器循环收紧（#待开，decl）。"
 
 - id: "B-2"
   title: "答疑 019:1058 与正文 067:16 在 071:32 完整线段规则下均存在字面反例，并与充分价格条件分层"
@@ -336,7 +336,7 @@
   delivery_state: "待证反例陈述"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "线段定义在一级正文 067:48 宣称精确化定稿后仍经 71/78/81 课持续补丁与细化：（1）明确区分 067:20「把每一元素看成是一K线，那么，如同一般K线图中找分型的方法，也存在所谓的包含关系，也可以对此进行非包含处理」与 071:18,40,42（概括：包含关系前提是元素同属一特征序列，假设转折点前后两元素因待定而不一定是同一特征序列，故禁跨界包含；原句见 071:42「在这假设的转折点前后那两元素，是不存在包含关系的」）的适用范围差异（不将两课误写为直接文本矛盾）；在两侧共用同一方向正确追踪算法且限定合法第一种情况分界点 b6_validCase1Boundary 时，b6_case1IgnoreBoundaryBanEquivLiteral 严格比较**指定候选分界点位置 `before.length`** 上的顶分型判定（绝不扫描序列其余无关位置），以检验忽略跨界禁令与遵守分界点禁包含是否给出不同结果；（2）二级旁证答疑 067:194“第一种情况任何三笔构成破坏”与一级正文 071:30「其中第三笔破点第一笔的结束位置，那么，新的线段一定形成，前线段一定结束」及答疑 081:222 待破坏顶点取法表述不一；（3）二级旁证答疑 078:206 承认划分依赖起点而无收敛证明，且缺口存在一级正文 064:26（突然逆势缺口当一段）与二级旁证 075:137（退回笔/线段内部）两种处理。待下游 Chan/Audit/Math 检验 b6_case1IgnoreBoundaryBanEquivLiteral。"
+  exact_proposition: "线段定义在一级正文 067:48 宣称精确化定稿后仍经 71/78/81 课持续补丁与细化：（1）明确区分 067:20「把每一元素看成是一K线，那么，如同一般K线图中找分型的方法，也存在所谓的包含关系，也可以对此进行非包含处理」与 071:18,40,42（概括：包含关系前提是元素同属一特征序列，假设转折点前后两元素因待定而不一定是同一特征序列，故禁跨界包含；原句见 071:42「在这假设的转折点前后那两元素，是不存在包含关系的」）的适用范围差异（不将两课误写为直接文本矛盾）；在两侧共用同一方向正确追踪算法且限定合法第一种情况分界点 b6_validCase1Boundary 时，b6_case1IgnoreBoundaryBanEquivLiteral 严格比较**指定候选分界点位置 `before.length`** 上的顶分型判定（绝不扫描序列其余无关位置），以检验忽略跨界禁令与遵守分界点禁包含是否给出不同结果；（2）二级旁证答疑 067:194“这种情况，任何三笔其实都构成对前面线段的破坏”与一级正文 071:30「其中第三笔破点第一笔的结束位置，那么，新的线段一定形成，前线段一定结束」及答疑 081:222 待破坏顶点取法表述不一；（3）二级旁证答疑 078:206 承认划分依赖起点而无收敛证明，且缺口存在一级正文 064:26（突然逆势缺口当一段）与二级旁证 075:137（退回笔/线段内部）两种处理。待下游 Chan/Audit/Math 检验 b6_case1IgnoreBoundaryBanEquivLiteral。"
   citations:
     - cite: "057:30"
       tier: 1
@@ -1142,7 +1142,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "早期正文 024:16/029:16/052:22 宣称背驰后必然逆转或至少导致同级扩展、更大级别盘整或反趋势；晚期正文 098:16 及二级旁证 097:244/088:176 收窄为“理论只能保证其回拉原来的中枢”，056:64 亦指出小转大不保证回拉最后反弹起始位；二级旁证 105:518 给出的“一旦这次的下跌最终完成……必然回到 2990 点之上”属带前提条件的实盘预案，须待独立历史行情数据回归检验，不沿用任何编者注/娇注的事后结论。"
+  exact_proposition: "早期正文 024:16/029:16/052:22 宣称背驰后必然逆转或至少导致同级扩展、更大级别盘整或反趋势；晚期正文 098:16 及二级旁证 097:244/088:176 收窄为“理论只能保证其回拉原来的中枢”，056:64 亦指出小转大不保证回拉最后反弹起始位；二级旁证 105:518 给出的“一旦这次的下跌最终完成……必然回到2990点之上”属带前提条件的实盘预案，须待独立历史行情数据回归检验，不沿用任何编者注/娇注的事后结论。"
   citations:
     - cite: "024:16"
       tier: 1
@@ -1513,7 +1513,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "原典在多处用同一术语“走势必完美”指代不同层面的陈述：活性陈述（017:22 任何走势终要完成、031:420 中枢一定形成）、已完成走势结构下界（022:686 须含三段以上次级别走势类型，且其下一句已明确说明这与“至少包含一个该级别中枢”等价，故不冒称六种两两互不等价）、操作确定性修辞（069:26/069:28）、尺度自相似性（081:44）及递归唯一分解（101:52）。主线废除多义统称，按不同语义层面分别归口到已定义的 Lean 规格、原典依据与项目规则。"
+  exact_proposition: "原典在多处用同一术语“走势必完美”指代不同层面的陈述：活性陈述（017:22 任何走势终要完成、031:420 中枢一定形成）、已完成走势结构下界（022:686 须含三段以上次级别走势类型，且其下一句已明确说明这与“至少包含一个该级别的中枢”等价，故不冒称六种两两互不等价）、操作确定性修辞（069:26/069:28）、尺度自相似性（081:44）及递归唯一分解（101:52）。主线废除多义统称，按不同语义层面分别归口到已定义的 Lean 规格、原典依据与项目规则。"
   citations:
     - cite: "017:22"
       tier: 1
