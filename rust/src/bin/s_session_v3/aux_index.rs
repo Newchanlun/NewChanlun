@@ -2576,6 +2576,9 @@ pub(super) fn load(
                 if !slot_ok {
                     return Err(err("见证索引与原件不符"));
                 }
+                if merged_index < 0 {
+                    return Err(err("见证合并序号非法"));
+                }
                 let raw_bars = fields
                     .get("raw_bars")
                     .ok_or_else(|| err("原件缺raw_bars"))?;
