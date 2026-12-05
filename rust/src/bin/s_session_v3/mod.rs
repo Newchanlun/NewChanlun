@@ -968,7 +968,7 @@ pub(super) fn refuse_reset_of_new_domain(db: &Path) -> Result<(), String> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::*;
     use newchan_rust::s_content::{NodeRead, NodeSource};

@@ -987,7 +987,7 @@ jobs:
         if: ${{ !cancelled() && matrix.group == 'release-locks' }}
         run: |
           set -o pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --features s_session,s_incremental,s_lock_subset_testonly --no-run --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" 2>&1 | tee ../build-release.log
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --features s_session,s_incremental,s_s4_lock_subset_testonly --no-run --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" 2>&1 | tee ../build-release.log
 
       - name: release-only locks (each exact, --release --ignored)（#1640）
         if: ${{ !cancelled() && matrix.group == 'release-locks' }}
@@ -996,7 +996,7 @@ jobs:
           set +e
           fail=0
           : > ../locks.tsv
-          cargo test --release --locked --features s_session,s_incremental,s_lock_subset_testonly --bin s_structure_session -- --list --format terse --ignored > ../list-release.txt 2>&1
+          cargo test --release --locked --features s_session,s_incremental,s_s4_lock_subset_testonly --bin s_structure_session -- --list --format terse --ignored > ../list-release.txt 2>&1
           total=0
           while IFS= read -r t; do
             [ -z "$t" ] && continue
@@ -1004,7 +1004,7 @@ jobs:
             total=$((total + 1))
             log="../out-release-$(echo $t | tr ':/' '__').log"
             if ! grep -qx "$t: test" ../list-release.txt; then echo -e "$t\tNOT_LISTED_RELEASE" >> ../locks.tsv; fail=1; continue; fi
-            timeout 2700 ../.github/scripts/cargo-eacces-retry.sh cargo test --release --locked --features s_session,s_incremental,s_lock_subset_testonly --bin s_structure_session -- --ignored --exact "$t" --test-threads 1 > "$log" 2>&1
+            timeout 2700 ../.github/scripts/cargo-eacces-retry.sh cargo test --release --locked --features s_session,s_incremental,s_s4_lock_subset_testonly --bin s_structure_session -- --ignored --exact "$t" --test-threads 1 > "$log" 2>&1
             rc=$?
             cat "$log"
             if [ $rc -eq 0 ] && grep -q "test result: ok. 1 passed" "$log"; then echo -e "$t\tPASS_RELEASE" >> ../locks.tsv; else echo -e "$t\tFAIL_RELEASE($rc)" >> ../locks.tsv; fail=1; fi
@@ -1079,8 +1079,8 @@ jobs:
   # #1488：独立运行两种构建的序列与真实 memo 锁，不等待 rust-check 的完整回归。
   # 依赖预取单列为联网步骤；后续 --offline 只约束测试阶段，不代表全程离线。
   s-sequence-1488:
-    # #1875：与 rust-check 一同错峰排在 s-observer（~45 s）之后，释放 2 个 t=10 s 托管并发槽给关键路径作业；
-    #   Plain/Owned 合计 ~227 s，错峰后约 280 s 完成，仍早于 release-locks 与 native-a/b 约 100 s。
+    # #1875：错峰排在 s-observer（~55 s）之后，释放 t=10 s 托管并发槽给首批关键路径作业；
+    #   Plain/Owned 错峰后约 220–280 s 完成，早于最长关键路径作业。
     needs: [changes, s-observer]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: "#1488 序列与真实 memo (${{ matrix.mode }})"

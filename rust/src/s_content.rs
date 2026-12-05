@@ -569,6 +569,21 @@ pub trait NodeSource {
         }
     }
 
+    /// 计费审计观测读：Found 后先调用 `prepare`（期限/起钟门），再核一次 F；默认沿旧 `read` 路径。
+    fn checked_read_observed(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut() -> Result<(), CodecError>,
+    ) -> Result<Option<job::CheckedFrame>, CodecError> {
+        match self.read(digest)? {
+            NodeRead::Missing => Ok(None),
+            NodeRead::Found { tag, body } => {
+                prepare()?;
+                job::CheckedFrame::checked(digest, tag, body).map(Some)
+            }
+        }
+    }
+
     /// 审计源可显式限制单次渲染物化；普通流式源不擅自填默认上限。
     fn max_render_bytes(&self) -> Option<u64> {
         None
@@ -8295,6 +8310,32 @@ pub fn audit_verify_public_with_verified_subroots<'a, 'b>(
     Ok(())
 }
 
+/// 已覆盖子根必须在同一不可变读集以 Public 完整核验成功；Public 的有效 Value 闭包不含模板占位，
+/// 是 Template Value 闭包的真子集。仍逐项重核已覆盖子根头，且绝不覆盖 JsonInner。
+#[doc(hidden)]
+pub fn audit_verify_template_with_verified_public_subroots<'a, 'b>(
+    source: &mut dyn NodeSource,
+    refs: impl IntoIterator<Item = RefView<'a>>,
+    verified: impl IntoIterator<Item = RefView<'b>>,
+) -> Result<(), CodecError> {
+    let mut verifier = Verifier::new(source, Mode::Template);
+    for reference in verified {
+        let (digest, kind, _) = verifier.verify_refview_header(reference)?;
+        if kind == Kind::TemplateBatch {
+            return Err(CodecError::new(
+                code::TEMPLATE_PLACEHOLDER,
+                "Public覆盖不能包含模板占位",
+            ));
+        }
+        verifier.seen.insert((digest, Flavor::Value))?;
+        verifier.pushed.insert((digest, Flavor::Value))?;
+    }
+    for reference in refs {
+        verifier.verify_refview(reference)?;
+    }
+    Ok(())
+}
+
 #[doc(hidden)]
 pub fn audit_verify_many_refview<'a>(
     source: &mut dyn NodeSource,
@@ -9766,6 +9807,103 @@ mod verified_public_subroots_tests {
             .unwrap_err()
             .code(),
             code::TEMPLATE_PLACEHOLDER
+        );
+    }
+    #[test]
+    fn s4_local_descent_template_with_verified_public_subroots_keeps_json_inner_and_header_gates() {
+        struct Counted {
+            nodes: MemoryNodes,
+            reads: usize,
+        }
+        impl NodeSource for Counted {
+            fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+                self.reads += 1;
+                self.nodes.read(digest)
+            }
+        }
+        let mut nodes = MemoryNodes::new();
+        let child = write_value(
+            &mut nodes,
+            &Value::Array(vec![Value::String("deep".repeat(60))]),
+        )
+        .unwrap()
+        .content_ref();
+        let tmpl = write_template(
+            &mut nodes,
+            &Value::Array(vec![Value::edge_of_ref(&child).unwrap(), Value::BatchSelf]),
+        )
+        .unwrap()
+        .content_ref();
+        let mut source = Counted { nodes, reads: 0 };
+        verify(&mut source, &child).unwrap();
+        let before = source.reads;
+        audit_verify_template_with_verified_public_subroots(
+            &mut source,
+            [&tmpl].map(Into::into),
+            [&child].map(Into::into),
+        )
+        .unwrap();
+        let covered = source.reads - before;
+        let before = source.reads;
+        verify_template(&mut source, &tmpl).unwrap();
+        assert!(covered < source.reads - before);
+        // 模板占位不得作为已覆盖 Public 子根传入。
+        let placeholder = write_template(&mut source.nodes, &Value::BatchSelf)
+            .unwrap()
+            .content_ref();
+        assert_eq!(
+            audit_verify_template_with_verified_public_subroots(
+                &mut source,
+                [&tmpl].map(Into::into),
+                [&placeholder].map(Into::into),
+            )
+            .unwrap_err()
+            .code(),
+            code::TEMPLATE_PLACEHOLDER
+        );
+        // JsonInner 仍独立下沉核验。
+        let text = write_value(
+            &mut source.nodes,
+            &Value::JsonText(Box::new(JsonValue::Null)),
+        )
+        .unwrap()
+        .content_ref();
+        let array = write_value(
+            &mut source.nodes,
+            &Value::Array(vec![Value::edge_of_ref(&text).unwrap()]),
+        )
+        .unwrap()
+        .content_ref();
+        verify(&mut source.nodes, &array).unwrap();
+        let digest = frame(tag::JSON_TEXT, &array.digest().unwrap());
+        source
+            .nodes
+            .put(digest, tag::JSON_TEXT, &array.digest().unwrap())
+            .unwrap();
+        let nested = content_ref_of(&mut source.nodes, &root_string(&digest)).unwrap();
+        assert_eq!(
+            audit_verify_template_with_verified_public_subroots(
+                &mut source.nodes,
+                [&nested].map(Into::into),
+                [&array].map(Into::into),
+            )
+            .unwrap_err()
+            .code(),
+            code::JSON_TEXT_INTERNAL_KIND
+        );
+        // 子根头篡改仍被拦截。
+        source
+            .nodes
+            .insert_unchecked(child.digest().unwrap(), tag::ARRAY, vec![0]);
+        assert_eq!(
+            audit_verify_template_with_verified_public_subroots(
+                &mut source,
+                [&tmpl].map(Into::into),
+                [&child].map(Into::into),
+            )
+            .unwrap_err()
+            .code(),
+            code::NODE_DIGEST
         );
     }
 }

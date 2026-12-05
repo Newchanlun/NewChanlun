@@ -2231,7 +2231,7 @@ impl std::ops::DerefMut for AuditConnection {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::super::prepared::tests::Fixture;
     use super::*;
@@ -5722,12 +5722,13 @@ fn r14_source_keeper_seal_and_next_request_share_explicit_parent() {
 pub(super) mod construction_tests {
     use super::*;
 
+    #[cfg(not(feature = "s_lock_subset_testonly"))]
     include!("audit_owner/b2_source_fault_tests.rs");
-    #[cfg(unix)]
+    #[cfg(all(unix, not(feature = "s_s4_lock_subset_testonly")))]
     include!("audit_owner/history_clamp_tests.rs");
-    #[cfg(unix)]
+    #[cfg(all(unix, not(feature = "s_s4_lock_subset_testonly")))]
     include!("audit_owner/admission_tests.rs");
-    #[cfg(unix)]
+    #[cfg(all(unix, not(feature = "s_s4_lock_subset_testonly")))]
     include!("audit_owner/legacy_admission_tests.rs");
 
     #[derive(Clone, Debug)]

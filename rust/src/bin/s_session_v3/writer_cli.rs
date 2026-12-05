@@ -1010,7 +1010,7 @@ fn recover(
     Ok(Some(super::admission::CommandOutput::new(out, scope)))
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
 mod tests {
     use super::*;
 

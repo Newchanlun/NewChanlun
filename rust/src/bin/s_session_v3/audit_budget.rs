@@ -162,7 +162,6 @@ impl Budget for AuditJob<'_> {
     }
 
     fn prepare_node(&self) -> Result<(), sc::CodecError> {
-        self.precheck()?;
         self.job.borrow_mut().begin_first_read()
     }
 

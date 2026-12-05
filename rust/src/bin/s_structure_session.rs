@@ -1615,7 +1615,7 @@ fn canonical_json_legacy_projected(value: &Value) -> String {
     String::from_utf8(out).unwrap()
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod canonical_legacy_projection_tests {
     use super::*;
 

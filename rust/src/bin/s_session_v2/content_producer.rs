@@ -2256,7 +2256,7 @@ impl Cc004Producer {
         {
             let relations = fractal_relations(bar, &reference_meta);
             let relations = {
-                #[cfg(test)]
+                #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
                 let _phase = tests::emission_phase("fractal_relations_write_value");
                 let value = CValue::Array(relations);
                 #[cfg(feature = "s_incremental")]
@@ -2270,7 +2270,7 @@ impl Cc004Producer {
                 built
             };
             let leaf = {
-                #[cfg(test)]
+                #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
                 let _phase = tests::emission_phase("fractal_unit_write_value");
                 write_bar_unit(&mut *store, bar, relations.digest)?.digest
             };
@@ -2302,7 +2302,7 @@ impl Cc004Producer {
         let sequence = match running {
             Some(sequence) if covered > appended_from => sequence,
             _ => {
-                #[cfg(test)]
+                #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
                 let _phase = tests::emission_phase("fractal_sequence_append");
                 sc::sequence_rebuild_suffix(&mut *store, &previous, appended_from as u64, &leaves)?
             }
@@ -2317,7 +2317,7 @@ impl Cc004Producer {
         } else {
             Some(Built {
                 digest: {
-                    #[cfg(test)]
+                    #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
                     let _phase = tests::emission_phase("fractal_units_array");
                     put_array_node(&mut *store, units_count, &sequence.root())?
                 },
@@ -3212,7 +3212,7 @@ fn array_from_node(
     cache: &mut ArrayCache,
     leaves: &mut Leaves<'_>,
 ) -> Result<ArrayEntry, ProducerError> {
-    #[cfg(test)]
+    #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
     let _phase = tests::emission_phase("coords_array_memo");
     enum Step {
         Enter(Rc<CoordNode>),
@@ -3839,7 +3839,7 @@ pub(super) fn object_id_display(identity: &NodeDigest) -> impl fmt::Display {
 // 测试面：真实构造器 + 同次 parser；旧 `Builder` 只在这里充当 oracle。
 // ────────────────────────────────────────────────────────────────────────────
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::super::content_store::{init_schema, ReadStore, TxStore};
     use super::*;

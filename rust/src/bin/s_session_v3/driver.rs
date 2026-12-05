@@ -8378,95 +8378,6 @@ mod tests {
 
     // ── #1488 S4（主控 D4/D6，#799/#804）：整代六阶段读量/Δ_R 与 增量≡冷全量 对拍 ──
 
-    /// 全部持久根（与 prepared::tests::runtime_root_compare_reachable_bytes 同口径）的可达节点集。
-    #[cfg(feature = "s_incremental")]
-    fn s4_reachable(c: &Connection) -> std::collections::BTreeSet<Vec<u8>> {
-        let nodes = c
-            .prepare("SELECT digest,tag,body FROM s_content_nodes")
-            .unwrap()
-            .query_map([], |r| {
-                Ok((
-                    r.get::<_, Vec<u8>>(0)?,
-                    (r.get::<_, u8>(1)?, r.get::<_, Vec<u8>>(2)?),
-                ))
-            })
-            .unwrap()
-            .collect::<Result<std::collections::BTreeMap<_, _>, _>>()
-            .unwrap();
-        let mut todo = Vec::new();
-        for (table, columns) in [
-            (
-                "s_content_publications",
-                &["manifest_root", "snapshot_root", "delta_root"][..],
-            ),
-            (
-                "s_content_objects",
-                &[
-                    "generated_root",
-                    "internal_root",
-                    "immutable_root",
-                    "birth_wire_root",
-                ][..],
-            ),
-            ("s_content_witnesses", &["generated_root", "wire_root"][..]),
-            ("s_content_relations", &["generated_root"][..]),
-            (
-                "s_content_observations",
-                &["generated_root", "birth_wire_root"][..],
-            ),
-        ] {
-            for column in columns {
-                todo.extend(
-                    c.prepare(&format!("SELECT {column} FROM {table}"))
-                        .unwrap()
-                        .query_map([], |r| r.get::<_, Vec<u8>>(0))
-                        .unwrap()
-                        .collect::<Result<Vec<_>, _>>()
-                        .unwrap(),
-                );
-            }
-        }
-        for (table, column) in [
-            ("structure_deltas", "delta_json"),
-            ("structure_deltas", "catalog_evidence_json"),
-            ("catalog", "evidence_json"),
-        ] {
-            for raw in c
-                .prepare(&format!("SELECT {column} FROM {table}"))
-                .unwrap()
-                .query_map([], |r| r.get::<_, String>(0))
-                .unwrap()
-                .collect::<Result<Vec<_>, _>>()
-                .unwrap()
-            {
-                let value = strict_json(raw.as_bytes()).unwrap();
-                if value != json!({}) {
-                    let r = newchan_rust::s_content::TransportRef::from_json_view((&value).into())
-                        .unwrap();
-                    todo.push(r.digest().unwrap().to_vec());
-                }
-            }
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        while let Some(root) = todo.pop() {
-            if !seen.insert(root.clone()) {
-                continue;
-            }
-            let (tag, body) = nodes.get(&root).expect("持久根可达节点缺失");
-            let offsets: &[usize] = match tag {
-                3 | 4 | 5 | 6 => &[8],
-                7 | 18 => &[0],
-                19 => &[8, 40],
-                20 => &[0, 32],
-                _ => &[],
-            };
-            for &offset in offsets {
-                todo.push(body[offset..offset + 32].to_vec());
-            }
-        }
-        seen
-    }
-
     /// S4 输入一步：`rows` 为 (event_id, seq, open, high, low, close)，`revision` 覆盖全部事件修订号。
     #[cfg(feature = "s_incremental")]
     struct S4Step {
@@ -8764,7 +8675,11 @@ mod tests {
             let mut ordinary = o.open("1").unwrap();
             assert_eq!(ordinary.handle(ready).unwrap(), ready_reply);
         }
-        let mut prior = s4_reachable(&native.conn);
+        let mut prior: std::collections::HashSet<[u8; 32]> =
+            prepared::tests::runtime_root_fast_reachable_snapshot(&native.conn)
+                .nodes
+                .into_keys()
+                .collect();
         let mut rows = Vec::new();
         // #1875/#1890：冷臂（每代新 Runtime 冷全量重算，约占 S4 的 63%）在独立线程逐代推进，与本线程的增量臂和
         //   只读 native 的两项对拍并行；每代在双边对拍前汇合，冷臂线程等到下一代消息才再写冷库。
@@ -8821,13 +8736,18 @@ mod tests {
                         "第{k}代阶段{name}缺标记：{delta}"
                     );
                 }
-                let reachable = s4_reachable(&native.conn);
-                let delta_r = reachable.difference(&prior).count();
+                let native_snap =
+                    prepared::tests::runtime_root_fast_reachable_snapshot(&native.conn);
+                let delta_r = native_snap
+                    .nodes
+                    .keys()
+                    .filter(|k| !prior.contains(*k))
+                    .count();
                 let new_nodes = count(&native.conn, "s_content_nodes") - nodes_before;
                 let workspace = events.iter().any(|e| e["phase"] == "s4_manifest_workspace");
                 let mut row = json!({"generation":generation,"kind":step.kind,"bars_in_message":step.rows.len(),
                 "manifest_workspace":workspace,
-                "raw_events":count(&native.conn, "raw_events"),"delta_r":delta_r,"reachable":reachable.len(),
+                "raw_events":count(&native.conn, "raw_events"),"delta_r":delta_r,"reachable":native_snap.nodes.len(),
                 "new_stored_nodes":new_nodes,"delta":delta,"work":work});
                 if cold {
                     // 单线程时冷臂进入与退出都会清本线程的热车道，时点在增量臂之后、native 侧对拍之前；这里在同一时点清，
@@ -8839,6 +8759,8 @@ mod tests {
                         super::super::audit_owner::construction_tests::assert_complete_and_b2_counts(
                             &native.conn,
                         );
+                    let native_receipt = native.handle(receipt_request(&e)).unwrap();
+                    let native_tables = prepared::tests::runtime_root_tables(&native.conn, false);
                     assert!(native.conn.is_autocommit());
                     native
                         .conn
@@ -8855,19 +8777,12 @@ mod tests {
                         [json!("startup")],
                         "第{k}代冷臂完整分支入口"
                     );
-                    assert_eq!(
-                        native.handle(receipt_request(&e)).unwrap(),
-                        cold_receipt,
-                        "第{k}代回执分叉"
-                    );
+                    assert_eq!(native_receipt, cold_receipt, "第{k}代回执分叉");
                     let reader = Connection::open(&o.db).unwrap();
                     // 非节点表逐表逐位；节点表按公共根可达闭包逐位（存储了但不可达的节点
                     // 不是产物，只记差集计数供诊断）。
                     let tables = prepared::tests::runtime_root_tables(&reader, false);
-                    for (left, right) in prepared::tests::runtime_root_tables(&native.conn, false)
-                        .iter()
-                        .zip(&tables)
-                    {
+                    for (left, right) in native_tables.iter().zip(&tables) {
                         assert_eq!(left.0, right.0, "第{k}代表集分叉");
                         assert!(
                             left == right,
@@ -8876,25 +8791,25 @@ mod tests {
                             left.0
                         );
                     }
-                    prepared::tests::runtime_root_compare_reachable_bytes(&native.conn, &reader);
-                    let stored = |c: &Connection| {
-                        c.prepare("SELECT digest FROM s_content_nodes")
-                            .unwrap()
-                            .query_map([], |r| r.get::<_, Vec<u8>>(0))
-                            .unwrap()
-                            .collect::<Result<std::collections::BTreeSet<_>, _>>()
-                            .unwrap()
-                    };
-                    let (delta_nodes, cold_nodes) = (stored(&native.conn), stored(&reader));
-                    let cold_reachable = s4_reachable(&reader);
-                    assert_eq!(reachable, cold_reachable, "第{k}代可达节点集分叉");
-                    row["stored_only_delta"] = json!(delta_nodes.difference(&cold_nodes).count());
-                    row["stored_only_cold"] = json!(cold_nodes.difference(&delta_nodes).count());
+                    let cold_snap = prepared::tests::runtime_root_fast_reachable_snapshot(&reader);
+                    assert_eq!(native_snap.roots, cold_snap.roots, "第{k}代持久根列表分叉");
+                    assert_eq!(
+                        native_snap.nodes, cold_snap.nodes,
+                        "第{k}代可达节点闭包分叉"
+                    );
+                    row["stored_only_delta"] = json!(native_snap
+                        .unreachable
+                        .difference(&cold_snap.unreachable)
+                        .count());
+                    row["stored_only_cold"] = json!(cold_snap
+                        .unreachable
+                        .difference(&native_snap.unreachable)
+                        .count());
                     row["source_counts"] = json!(format!("{counts:?}"));
                     drop(reader);
                     row["full"] = full;
                 }
-                prior = reachable;
+                prior = native_snap.nodes.into_keys().collect();
                 eprintln!("S4_STAGE_ROW {row}");
                 rows.push(row);
             }

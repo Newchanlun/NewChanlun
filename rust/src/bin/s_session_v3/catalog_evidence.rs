@@ -1372,7 +1372,7 @@ mod owned_catalog_temp_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     use super::super::{object_index, raw_input, source_audit};
