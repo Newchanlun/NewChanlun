@@ -214,3 +214,5 @@
 审计目录：`/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit/`。受审原件为同级 `fm33-pre-2474-table/REPORT.md`。固定版本条文、转载语料、Rust 摘本在本地 `sources/`；[票面](logs/issue-body.txt)和[送审前置评论](logs/issue-comments.txt)用于界定任务。计算证据按用途在 [logs](logs/)；[比较代码](drafts/check.py)、[极值读数程序](drafts/ExtremaAudit.lean)、[独立顶点复算](drafts/append-extrema.py)均在本目录。源文件名无扩展名的 run 不在镜像脚本白名单，镜像内可用同内容的 run-audit.sh。
 
 镜像分支为 `wip/fm-pre-research-mirror`，相对路径 `pre-research/fm33-pre-2474-audit/AUDIT.md`。本次提交主题为 `mirror(pre-research): 2474-audit`；在镜像检出用 `git log -1 --diff-filter=A --format=%H -- pre-research/fm33-pre-2474-audit/AUDIT.md` 可读出承载本报告的提交，不依赖分支此后是否前移。实际 SHA 在同步后的本地回执与本次交付回复给出。
+
+同步回执：`b843e252f97e6ed8dc813b5c80c94fdbf4e4f1e3`。镜像中的报告正文与本地同步前逐字节相同，此回执在推送完成后填入。

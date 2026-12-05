@@ -1,0 +1,354 @@
+import ChanExplore.ComboVariants
+import ChanTest.Table2474Input
+import ChanTest.ClosedFixtures
+
+namespace FM33.Combo.Enum
+
+open Chan.Defs.Base Chan.Defs.Alt Chan.Defs.Order
+open FM33.Table2474 (SegRow projRows allCases pensOfInt)
+open FM33.Absorb (Row confirmedRows)
+open FM33.Combo (traceB81)
+open FM33.Combo.Variants (traceD1 traceD2 traceD3)
+
+def fmtKind : Option SegTermKind → String
+  | none => "O"
+  | some .noGap => "N"
+  | some .secondFractal => "F"
+
+def fmtSegRows (rs : List SegRow) : String :=
+  "[" ++ String.intercalate ", " (rs.map fun (a, b, k) => s!"({a}→{b} {fmtKind k})") ++ "]"
+
+def toConf (rs : List SegRow) : List SegRow :=
+  rs.filter fun (_, _, k) => k.isSome
+
+/-- 检查单段的两端是否为其覆盖原始笔区间的实际极值。返回 `(startOk, endOk)`。 -/
+def checkSegExtrema (ps : Array (Pen Int)) (r : Row Int) : Bool × Bool := Id.run do
+  let loIdx := r.seg.firstPen
+  let hiIdx := r.endVertex
+  if loIdx >= hiIdx || hiIdx > ps.size then
+    return (false, false)
+  let pFirst := ps[loIdx]!
+  let pLast := ps[hiIdx - 1]!
+  let vStart := pFirst.start.pivot.extreme
+  let vEnd := pLast.stop.pivot.extreme
+  let mut minV := pFirst.range.lo
+  let mut maxV := pFirst.range.hi
+  for idx in [loIdx + 1 : hiIdx] do
+    let rng := ps[idx]!.range
+    if rng.lo < minV then minV := rng.lo
+    if rng.hi > maxV then maxV := rng.hi
+  if r.seg.a.dir == .up then
+    return (vStart == minV, vEnd == maxV)
+  else
+    return (vStart == maxV, vEnd == minV)
+
+structure VarStat where
+  diffSegFull : Nat := 0
+  diffSegConf : Nat := 0
+  diffRowFull : Nat := 0
+  firstSegFull : Option (Dir × List Int × List SegRow × List SegRow) := none
+  firstSegConf : Option (Dir × List Int × List SegRow × List SegRow) := none
+  firstRowFull : Option (Dir × List Int × List SegRow × List SegRow) := none
+
+def VarStat.record (st : VarStat) (dir : Dir) (xs : List Int)
+    (rc rv : List (Row Int)) (sc sv : List SegRow) : VarStat :=
+  let dSF := sc != sv
+  let dSC := toConf sc != toConf sv
+  let dRF := rc != rv
+  { diffSegFull := st.diffSegFull + dSF.toNat
+    diffSegConf := st.diffSegConf + dSC.toNat
+    diffRowFull := st.diffRowFull + dRF.toNat
+    firstSegFull := if dSF && st.firstSegFull.isNone then some (dir, xs, sc, sv) else st.firstSegFull
+    firstSegConf := if dSC && st.firstSegConf.isNone then some (dir, xs, sc, sv) else st.firstSegConf
+    firstRowFull := if dRF && st.firstRowFull.isNone then some (dir, xs, sc, sv) else st.firstRowFull }
+
+def VarStat.merge (a b : VarStat) : VarStat :=
+  { diffSegFull := a.diffSegFull + b.diffSegFull
+    diffSegConf := a.diffSegConf + b.diffSegConf
+    diffRowFull := a.diffRowFull + b.diffRowFull
+    firstSegFull := a.firstSegFull.orElse (fun _ => b.firstSegFull)
+    firstSegConf := a.firstSegConf.orElse (fun _ => b.firstSegConf)
+    firstRowFull := a.firstRowFull.orElse (fun _ => b.firstRowFull) }
+
+structure ExtremaStat where
+  chainsWithSeg : Nat := 0
+  totalSegs : Nat := 0
+  violChains : Nat := 0
+  violSegs : Nat := 0
+  violStartSegs : Nat := 0
+  violEndSegs : Nat := 0
+  violBothSegs : Nat := 0
+  firstViol : Option (Dir × List Int × SegRow × Bool × Bool) := none
+  firstStartViol : Option (Dir × List Int × SegRow) := none
+  firstEndViol : Option (Dir × List Int × SegRow) := none
+
+def ExtremaStat.merge (a b : ExtremaStat) : ExtremaStat :=
+  { chainsWithSeg := a.chainsWithSeg + b.chainsWithSeg
+    totalSegs := a.totalSegs + b.totalSegs
+    violChains := a.violChains + b.violChains
+    violSegs := a.violSegs + b.violSegs
+    violStartSegs := a.violStartSegs + b.violStartSegs
+    violEndSegs := a.violEndSegs + b.violEndSegs
+    violBothSegs := a.violBothSegs + b.violBothSegs
+    firstViol := a.firstViol.orElse (fun _ => b.firstViol)
+    firstStartViol := a.firstStartViol.orElse (fun _ => b.firstStartViol)
+    firstEndViol := a.firstEndViol.orElse (fun _ => b.firstEndViol) }
+
+structure LenStat where
+  total : Nat := 0
+  invalid : Nat := 0
+  rewrites : Nat := 0
+  firstRewrite : Option (Dir × List Int × List SegRow × List SegRow) := none
+  confExt : ExtremaStat := {}
+  openExt : ExtremaStat := {}
+  d1 : VarStat := {}
+  d2 : VarStat := {}
+  d3 : VarStat := {}
+
+def LenStat.merge (a b : LenStat) : LenStat :=
+  { total := a.total + b.total
+    invalid := a.invalid + b.invalid
+    rewrites := a.rewrites + b.rewrites
+    firstRewrite := a.firstRewrite.orElse (fun _ => b.firstRewrite)
+    confExt := a.confExt.merge b.confExt
+    openExt := a.openExt.merge b.openExt
+    d1 := a.d1.merge b.d1
+    d2 := a.d2.merge b.d2
+    d3 := a.d3.merge b.d3 }
+
+def isPrefixList [BEq α] : List α → List α → Bool
+  | [], _ => true
+  | _ :: _, [] => false
+  | a :: as, b :: bs => a == b && isPrefixList as bs
+
+def recordExtrema (st : ExtremaStat) (dir : Dir) (xs : List Int) (psArr : Array (Pen Int))
+    (rows : List (Row Int)) : ExtremaStat := Id.run do
+  if rows.isEmpty then return st
+  let mut s := { st with chainsWithSeg := st.chainsWithSeg + 1 }
+  let mut anyViol := false
+  for r in rows do
+    let (sOk, eOk) := checkSegExtrema psArr r
+    s := { s with totalSegs := s.totalSegs + 1 }
+    if !sOk || !eOk then
+      anyViol := true
+      let sr : SegRow := (r.seg.firstPen, r.endVertex, r.seg.endedBy)
+      s := { s with
+        violSegs := s.violSegs + 1
+        violStartSegs := s.violStartSegs + (!sOk).toNat
+        violEndSegs := s.violEndSegs + (!eOk).toNat
+        violBothSegs := s.violBothSegs + (!sOk && !eOk).toNat
+        firstViol := if s.firstViol.isNone then some (dir, xs, sr, sOk, eOk) else s.firstViol
+        firstStartViol := if !sOk && s.firstStartViol.isNone then some (dir, xs, sr) else s.firstStartViol
+        firstEndViol := if !eOk && s.firstEndViol.isNone then some (dir, xs, sr) else s.firstEndViol }
+  if anyViol then
+    s := { s with violChains := s.violChains + 1 }
+  return s
+
+def evalNode (dir : Dir) (xs : List Int) (parentConf : List (Row Int)) (st : LenStat) :
+    LenStat × List (Row Int) := Id.run do
+  let ps := FM33.Eval.fromDir dir xs
+  if !FM33.Eval.loyal xs ps then
+    return ({ st with total := st.total + 1, invalid := st.invalid + 1 }, parentConf)
+  let rc := traceB81 ps 0
+  let confC := confirmedRows rc
+  let sc := projRows rc
+  let mut st' := { st with total := st.total + 1 }
+  if !isPrefixList parentConf confC then
+    st' := { st' with
+      rewrites := st'.rewrites + 1
+      firstRewrite := if st'.firstRewrite.isNone then
+        some (dir, xs, projRows parentConf, projRows confC) else st'.firstRewrite }
+  let psArr := ps.toArray
+  let openRows := rc.filter fun r => r.seg.endedBy.isNone
+  st' := { st' with
+    confExt := recordExtrema st'.confExt dir xs psArr confC
+    openExt := recordExtrema st'.openExt dir xs psArr openRows }
+  let r1 := traceD1 ps 0
+  let r2 := traceD2 ps 0
+  let r3 := traceD3 ps 0
+  st' := { st' with
+    d1 := st'.d1.record dir xs rc r1 sc (projRows r1)
+    d2 := st'.d2.record dir xs rc r2 sc (projRows r2)
+    d3 := st'.d3.record dir xs rc r3 sc (projRows r3) }
+  return (st', confC)
+
+/-- 一次深度优先遍历同时采集所有长度 `1..maxN` 的节点，并把父节点已确认段传给子节点核查延拓稳定。 -/
+partial def dfs (dir : Dir) (maxN : Nat) (depth : Nat) (x : Nat) (up : Bool)
+    (rev : List Int) (parentConf : List (Row Int)) (arr : Array LenStat) : Array LenStat := Id.run do
+  let mut arr := arr
+  let mut curConf := parentConf
+  if depth > 0 then
+    let xs := rev.reverse
+    let (st', conf') := evalNode dir xs parentConf arr[depth]!
+    arr := arr.set! depth st'
+    curConf := conf'
+  if depth < maxN then
+    for y in [:6] do
+      if (if up then x < y else y < x) then
+        arr := dfs dir maxN (depth + 1) y (!up) (Int.ofNat y :: rev) curConf arr
+  return arr
+
+def totalByDP (firstUp : Bool) (n : Nat) : Nat := Id.run do
+  let mut counts := Array.replicate 6 1
+  for i in [:n] do
+    let stepUp := if i % 2 = 0 then firstUp else !firstUp
+    counts := (List.range 6).toArray.map fun y =>
+      (List.range 6).foldl (fun sum x =>
+        if (if stepUp then x < y else y < x) then sum + counts[x]! else sum) 0
+  return counts.foldl (· + ·) 0
+
+def run26Cases : IO Unit := do
+  IO.println "=== 26 CASES CHECK (Combo vs D1, D2, D3) ==="
+  let mut mC := 0; let mut m1 := 0; let mut m2 := 0; let mut m3 := 0
+  for (name, _, vs, exp) in allCases do
+    let ps := pensOfInt vs
+    let rc := projRows (traceB81 ps 0)
+    let r1 := projRows (traceD1 ps 0)
+    let r2 := projRows (traceD2 ps 0)
+    let r3 := projRows (traceD3 ps 0)
+    if rc == exp then mC := mC + 1
+    if r1 == exp then m1 := m1 + 1
+    if r2 == exp then m2 := m2 + 1
+    if r3 == exp then m3 := m3 + 1
+    if rc != exp || r1 != rc || r2 != rc || r3 != rc then
+      IO.println s!"  DIFF {name}: exp={fmtSegRows exp} C={fmtSegRows rc} D1={fmtSegRows r1} D2={fmtSegRows r2} D3={fmtSegRows r3}"
+  IO.println s!"26-case match counts: Combo={mC}/26 D1={m1}/26 D2={m2}/26 D3={m3}/26"
+
+def showVar (label : String) (v : VarStat) : IO Unit := do
+  IO.println s!"  {label}: diffSegFull={v.diffSegFull} diffSegConf={v.diffSegConf} diffRowFull={v.diffRowFull}"
+  if let some (d, xs, sc, sv) := v.firstSegFull then
+    IO.println s!"    shortestSegFull (dir={repr d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
+  if let some (d, xs, sc, sv) := v.firstSegConf then
+    IO.println s!"    shortestSegConf (dir={repr d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
+  if let some (d, xs, sc, sv) := v.firstRowFull then
+    IO.println s!"    shortestRowFull (dir={repr d}, n={xs.length - 1}): {xs} Combo={fmtSegRows sc} Var={fmtSegRows sv}"
+
+def showExt (label : String) (e : ExtremaStat) : IO Unit := do
+  IO.println s!"  {label}: chainsWithSeg={e.chainsWithSeg} violChains={e.violChains} totalSegs={e.totalSegs} violSegs={e.violSegs} (start={e.violStartSegs}, end={e.violEndSegs}, both={e.violBothSegs})"
+  if let some (d, xs, sr, sOk, eOk) := e.firstViol then
+    IO.println s!"    firstViol (dir={repr d}, n={xs.length - 1}, startOk={sOk}, endOk={eOk}): {xs} seg={fmtSegRows [sr]}"
+  if let some (d, xs, sr) := e.firstStartViol then
+    IO.println s!"    firstStartViol (dir={repr d}, n={xs.length - 1}): {xs} seg={fmtSegRows [sr]}"
+  if let some (d, xs, sr) := e.firstEndViol then
+    IO.println s!"    firstEndViol (dir={repr d}, n={xs.length - 1}): {xs} seg={fmtSegRows [sr]}"
+
+def runDirEnum (dir : Dir) (maxN : Nat) : IO (Array LenStat) := do
+  let firstUp := dir == .up
+  let tasks := (List.range 6).map fun x =>
+    IO.asTask (prio := .dedicated) do
+      let init := Array.replicate (maxN + 1) ({} : LenStat)
+      pure (dfs dir maxN 0 x firstUp [Int.ofNat x] [] init)
+  let mut merged := Array.replicate (maxN + 1) ({} : LenStat)
+  for t in tasks do
+    let res ← IO.ofExcept t.get
+    for n in [1 : maxN + 1] do
+      merged := merged.set! n (merged[n]!.merge res[n]!)
+  for n in [1 : maxN + 1] do
+    let dp := totalByDP firstUp n
+    let s := merged[n]!
+    unless s.total == dp && s.invalid == 0 do
+      throw (IO.userError s!"ENUM CHECK FAILED dir={repr dir} n={n} total={s.total} dp={dp} invalid={s.invalid}")
+  return merged
+
+def nextSeed (s : Nat) : Nat := (48271 * s) % 2147483647
+
+def genRandom (seed : Nat) (n : Nat) (maxP : Nat) (firstUp : Bool) : Nat × List Int := Id.run do
+  let mut s := nextSeed seed
+  let mut x := if firstUp then s % maxP else 1 + (s % maxP)
+  let mut rev : List Int := [Int.ofNat x]
+  let mut up := firstUp
+  for _ in [:n] do
+    s := nextSeed s
+    let y :=
+      if up then
+        let span := maxP - x
+        x + 1 + (s % span)
+      else
+        s % x
+    x := y
+    up := !up
+    rev := Int.ofNat x :: rev
+  return (s, rev.reverse)
+
+def runRandomSamples (perLen : Nat) (maxP : Nat) (minN maxN : Nat) : IO Unit := do
+  IO.println s!"=== RANDOM SAMPLES (n={minN}..{maxN}, prices 0..{maxP}, {perLen} per len per dir) ==="
+  let mut seed : Nat := 20261205
+  let mut grand : LenStat := {}
+  for n in [minN : maxN + 1] do
+    let mut stN : LenStat := {}
+    for dir in [Dir.up, Dir.down] do
+      let firstUp := dir == .up
+      for _ in [:perLen] do
+        let (s', xs) := genRandom seed n maxP firstUp
+        seed := s'
+        let ps := FM33.Eval.fromDir dir xs
+        if !FM33.Eval.loyal xs ps then
+          stN := { stN with total := stN.total + 1, invalid := stN.invalid + 1 }
+          continue
+        let rc := traceB81 ps 0
+        let confFull := confirmedRows rc
+        let sc := projRows rc
+        let mut rewritten := false
+        let mut badPre : List SegRow := []
+        for k in [1 : ps.length] do
+          let preConf := confirmedRows (traceB81 (ps.take k) 0)
+          if !isPrefixList preConf confFull then
+            rewritten := true
+            badPre := projRows preConf
+            break
+        stN := { stN with total := stN.total + 1 }
+        if rewritten then
+          stN := { stN with
+            rewrites := stN.rewrites + 1
+            firstRewrite := if stN.firstRewrite.isNone then
+              some (dir, xs, badPre, projRows confFull) else stN.firstRewrite }
+        let psArr := ps.toArray
+        let openRows := rc.filter fun r => r.seg.endedBy.isNone
+        stN := { stN with
+          confExt := recordExtrema stN.confExt dir xs psArr confFull
+          openExt := recordExtrema stN.openExt dir xs psArr openRows }
+        let r1 := traceD1 ps 0
+        let r2 := traceD2 ps 0
+        let r3 := traceD3 ps 0
+        stN := { stN with
+          d1 := stN.d1.record dir xs rc r1 sc (projRows r1)
+          d2 := stN.d2.record dir xs rc r2 sc (projRows r2)
+          d3 := stN.d3.record dir xs rc r3 sc (projRows r3) }
+    grand := grand.merge stN
+    IO.println s!"[RND n={n}] total={stN.total} invalid={stN.invalid} rewrites={stN.rewrites} confViol={stN.confExt.violSegs}/{stN.confExt.totalSegs} openViol={stN.openExt.violSegs}/{stN.openExt.totalSegs} D1={stN.d1.diffSegFull} D2={stN.d2.diffSegFull} D3={stN.d3.diffSegFull}/{stN.d3.diffRowFull}"
+  IO.println s!"=== RANDOM GRAND TOTAL total={grand.total} invalid={grand.invalid} rewrites={grand.rewrites} ==="
+  showExt "Confirmed" grand.confExt
+  showExt "OpenTail" grand.openExt
+  showVar "D1 (kline before)" grand.d1
+  showVar "D2 (gap after merge)" grand.d2
+  showVar "D3 (sweep1)" grand.d3
+
+def runAll (maxN : Nat) : IO Unit := do
+  run26Cases
+  let upArr ← runDirEnum .up maxN
+  let dnArr ← runDirEnum .down maxN
+  let mut grandUp : LenStat := {}
+  let mut grandDn : LenStat := {}
+  IO.println s!"=== EXHAUSTIVE ENUM (prices 0..5, n=1..{maxN}, both dirs) ==="
+  for n in [1 : maxN + 1] do
+    let u := upArr[n]!
+    let d := dnArr[n]!
+    grandUp := grandUp.merge u
+    grandDn := grandDn.merge d
+    let b := u.merge d
+    IO.println s!"[n={n}] total={b.total} (up={u.total},dn={d.total}) rw={b.rewrites} confViol={b.confExt.violSegs}/{b.confExt.totalSegs}(c:{b.confExt.violChains}/{b.confExt.chainsWithSeg},s:{b.confExt.violStartSegs},e:{b.confExt.violEndSegs}) openViol={b.openExt.violSegs}/{b.openExt.totalSegs}(s:{b.openExt.violStartSegs},e:{b.openExt.violEndSegs}) D1={b.d1.diffSegFull}/{b.d1.diffSegConf} D2={b.d2.diffSegFull}/{b.d2.diffSegConf} D3={b.d3.diffSegFull}/{b.d3.diffSegConf}/{b.d3.diffRowFull}"
+  let grand := grandUp.merge grandDn
+  IO.println s!"=== EXHAUSTIVE GRAND TOTAL (n=1..{maxN}, both dirs) total={grand.total} rewrites={grand.rewrites} ==="
+  showExt "Confirmed" grand.confExt
+  showExt "OpenTail" grand.openExt
+  showVar "D1 (kline before)" grand.d1
+  showVar "D2 (gap after merge)" grand.d2
+  showVar "D3 (sweep1)" grand.d3
+  runRandomSamples 2000 8 11 18
+
+end FM33.Combo.Enum
+
+def main (args : List String) : IO Unit :=
+  match args with
+  | [nStr] => FM33.Combo.Enum.runAll (nStr.toNat?.getD 10)
+  | _ => FM33.Combo.Enum.runAll 10

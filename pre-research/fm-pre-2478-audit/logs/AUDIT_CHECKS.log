@@ -1,0 +1,7 @@
+'ChanAudit.B17.r2_stmt_defeq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanAudit.B17.r2_pinned_body_defeq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanAudit.B17.r2_original_type' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanAudit.B17.r3_jumping_nontrivial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanAudit.B17.r3_para_nontrivial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanAudit.B17.r3_cross_not_tautology' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanAudit.B17.r5_models_nondegenerate' depends on axioms: [propext, Classical.choice, Quot.sound]

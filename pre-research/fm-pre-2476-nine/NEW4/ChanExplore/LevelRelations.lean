@@ -55,7 +55,7 @@ theorem lesson57_not_nine_extension (xs : List (Seg Nat)) {z1 : Center Nat} {s5 
         obtain ⟨e4, _, _⟩ := win_fields hw14
         obtain ⟨e5, _, _⟩ := win_fields hz15
         have hpref : xs.extract 1 4 <+: xs.extract 1 5 := by
-          simpa [List.extract] using List.take_prefix_take_left (l := xs.drop 1) (show 3 ≤ 4 by decide)
+          simp [List.extract]
         rw [e4, e5] at hpref
         rcases hpref with ⟨t, ht⟩
         simp [Center.cover] at ht
@@ -230,7 +230,7 @@ private theorem syncCleanState_step {xs : List (Seg P)} (hclean : CleanNineStage
         simp only [hb, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hstepS ⊢
         by_cases hne : (next == e3) = true
         · have heq := beq_iff_eq.mp hne
-          simp [hne, syncCleanState, heq]
+          simp [syncCleanState, heq]
         · simp [hne] at hstepS
       | _ => simp [syncCleanState] at hsync
     | _ => simp [syncCleanState] at hsync
@@ -253,8 +253,7 @@ private theorem syncCleanState_step {xs : List (Seg P)} (hclean : CleanNineStage
             have hreg := firstRegroupSplit_eq_333_of_clean hw9 hna hc1 hc2
             simp only [hw9, hna, hreg, hc1, hc2, ↓reduceIte] at hstepS ⊢
             by_cases hne : (next == s + 3) = true
-            · simp only [hne, ↓reduceIte, syncCleanState]
-              exact ⟨by omega, by omega, by omega, by omega⟩
+            · simp [hne, syncCleanState, Nat.add_assoc]
             · simp [hne] at hstepS
           · have hw9f : (Center.window? xs s (s + 9)).isSome = false := Bool.eq_false_iff.mpr hw9
             have hreg : firstRegroupSplit? xs s = none := firstRegroupSplit_none_of_noWindow9 hw9f
@@ -346,6 +345,7 @@ private theorem syncCleanState_class_eq {xs : List (Seg P)} (hclean : CleanNineS
                         rw [hw9'] at hw9f; contradiction
                     simp [hcap, hwnone]
                   · simp [hcap]
+                    exact ⟨rfl, rfl⟩
         | _ => rw [hD] at hsync; simp [syncCleanState] at hsync
       | _ => rw [hR] at hsync; cases evalDropState xs past i <;> simp [syncCleanState] at hsync
 
@@ -365,11 +365,11 @@ private theorem syncCleanState_rank_eq {xs : List (Seg P)} (hclean : CleanNineSt
   · intro j
     change splitNineScore xs past i j = regroupScore xs past i j
     unfold splitNineScore regroupScore
-    simp only [hc1]
+    simp only [hc1]; rfl
   · intro j
     change splitNineScore xs past i j = dropScore xs past i j
     unfold splitNineScore dropScore
-    simp only [hc2]
+    simp only [hc2]; rfl
 
 private theorem ends_eq_of_rank_eq {r1 r2 : BlockRule} {k : Nat} {xs : List (Seg P)}
     {past : List Nat} {i : Nat}
@@ -496,6 +496,31 @@ private theorem splitNine_step_ne_invalid_of_winner {k : Nat} {xs : List (Seg P)
                       simp [show s + extRun xs s < xs.length by omega]
                     · contradiction
 
+private theorem mem_zipIdx_spec {α : Type _} {l : List α} {p : α × Nat} (h : p ∈ l.zipIdx) :
+    ∃ hlt : p.2 < l.length, l[p.2]'hlt = p.1 := by
+  obtain ⟨k, hk, hget⟩ := List.getElem_of_mem h
+  simp only [List.length_zipIdx] at hk
+  simp only [List.getElem_zipIdx, Nat.zero_add] at hget
+  have hp2 : p.2 = k := by rw [← hget]
+  have hp1 : p.1 = l[k]'hk := by rw [← hget]
+  refine ⟨hp2 ▸ hk, ?_⟩
+  subst hp2; exact hp1.symm
+
+private theorem walkRegroupState_append (xs : List (Seg P)) (st : RegroupState) :
+    ∀ (l : List Nat) (a b : Nat),
+      walkRegroupState xs st (l ++ [a, b]) =
+        stepRegroupState xs (walkRegroupState xs st (l ++ [a])) a b
+  | [], _, _ => rfl
+  | [_], _, _ => rfl
+  | _ :: y :: rest, a, b => walkRegroupState_append xs _ (y :: rest) a b
+
+private theorem evalRegroupState_cons (xs : List (Seg P)) (past : List Nat) (a b : Nat) :
+    evalRegroupState xs (a :: past) b =
+      stepRegroupState xs (evalRegroupState xs past a) a b := by
+  unfold evalRegroupState
+  rw [List.reverse_cons, List.append_assoc, List.singleton_append]
+  exact walkRegroupState_append xs .fresh past.reverse a b
+
 /-- C 项定理 1（洁净九段层单层等价）：
     若段列 `xs` 满足 `CleanNineStage xs`，则 `splitNineRule` 走出的任意规范切点行
     同时也是 `regroupRule` 和 `dropRule` 的规范切点行。 -/
@@ -559,18 +584,12 @@ theorem c_clean_stage_detBlocks_eq {k : Nat} {xs : List (Seg P)} {row : List Nat
     apply Bool.and_eq_true_iff.mpr
     refine ⟨hhead, List.all_eq_true.mpr ?_⟩
     intro ⟨v, idx⟩ hmem
-    have hidx : idx < row.length ∧ row[idx]? = some v := by
-      have := List.mem_zipIdx hmem
-      refine ⟨by omega, ?_⟩
-      simpa [List.getElem?_eq_getElem (show idx < row.length by omega)] using this.1
-    have hget : row[idx]'(hidx.1) = v := by
-      have := hidx.2
-      rw [List.getElem?_eq_getElem hidx.1] at this
-      exact Option.some.inj this
+    obtain ⟨hlt, hget⟩ := mem_zipIdx_spec hmem
+    dsimp only at hlt hget
     have hS_i := hall' (v, idx) hmem
     have hreq : ∀ j, splitNineRule.rank k xs (row.take idx).reverse v j =
         r.rank k xs (row.take idx).reverse v j := by
-      rw [← hget]; exact hr_eq idx hidx.1
+      rw [← hget]; exact hr_eq idx hlt
     have hends := ends_eq_of_rank_eq hreq
     have hprefs : ∀ q, splitNineRule.preferred k xs (row.take idx).reverse v q =
         r.preferred k xs (row.take idx).reverse v q := fun q => preferred_eq_of_rank_eq hreq
@@ -584,12 +603,14 @@ theorem c_clean_stage_detBlocks_eq {k : Nat} {xs : List (Seg P)} {row : List Nat
   exact ⟨hbuild regroupRule (fun idx hidx => (syncCleanState_rank_eq hclean (hsync_at idx hidx)).1),
          hbuild dropRule (fun idx hidx => (syncCleanState_rank_eq hclean (hsync_at idx hidx)).2)⟩
 
-/-- C 项定理 2（无九段窗口层：全部四个候选单层规范切点行完全一致）。 -/
+/-- C 项定理 2（无九段窗口层：若 `splitNineRule` 走出规范切点行 `row`，
+    则 `carryNineRule CarryNineParams.default` 同样走出完全相同的规范切点行 `row`，
+    且 `expandNineSplits xs row = row`）。 -/
 theorem c_noNine_stage_carry_eq_split {k : Nat} {xs : List (Seg P)} {row : List Nat}
     (hno : NoNineWindowStage xs)
-    (hC : DeterministicBlocks (carryNineRule CarryNineParams.default) k xs row = true)
     (hS : DeterministicBlocks splitNineRule k xs row = true) :
-    row = row ∧ expandNineSplits xs row = row := by
+    DeterministicBlocks (carryNineRule CarryNineParams.default) k xs row = true ∧
+    expandNineSplits xs row = row := by
   have hexp : ∀ l, expandNineSplits xs l = l := by
     intro l
     induction l with
@@ -604,7 +625,81 @@ theorem c_noNine_stage_carry_eq_split {k : Nat} {xs : List (Seg P)} {row : List 
         | some s =>
           have hna : nineAt xs s = false := by unfold nineAt; simp [hno s]
           simp [hna, ih]
-  exact ⟨rfl, hexp row⟩
+  unfold DeterministicBlocks at hS ⊢
+  obtain ⟨hhead, hall⟩ := Bool.and_eq_true_iff.mp hS
+  have hall' := List.all_eq_true.mp hall
+  have hfresh_at : ∀ idx (hidx : idx < row.length),
+      evalSplitNineState xs (row.take idx).reverse (row[idx]'hidx) = .fresh := by
+    intro idx
+    induction idx with
+    | zero =>
+      intro _
+      simp only [List.take_zero, List.reverse_nil]
+      unfold evalSplitNineState; rfl
+    | succ m ih =>
+      intro hsm
+      have hm : m < row.length := by omega
+      have hprev := ih hm
+      have hmem : (row[m]'hm, m) ∈ row.zipIdx := by
+        have hl : m < row.zipIdx.length := by simp [hm]
+        have heq : row.zipIdx[m]'hl = (row[m]'hm, m) := by simp
+        rw [← heq]; exact List.getElem_mem hl
+      have hstep_ok := hall' (row[m]'hm, m) hmem
+      simp only [List.getElem?_eq_getElem hsm] at hstep_ok
+      have hwin := of_decide_eq_true hstep_ok
+      have hmem_next : row[m + 1]'hsm ∈
+          ((splitNineRule.ends k xs (row.take m).reverse (row[m]'hm)).filter
+            (fun q => splitNineRule.preferred k xs (row.take m).reverse (row[m]'hm) q.1)).map Prod.fst := by
+        rw [hwin]; simp
+      obtain ⟨⟨j', sc'⟩, hflt, hj'⟩ := List.mem_map.mp hmem_next
+      dsimp only at hj'; subst hj'
+      obtain ⟨hend, hpref⟩ := List.mem_filter.mp hflt
+      obtain ⟨hij, hjlen, _⟩ := mem_ends splitNineRule k xs hend
+      have hne_inv := splitNine_step_ne_invalid_of_winner hpref
+      have htake : (row.take (m + 1)).reverse = (row[m]'hm) :: (row.take m).reverse := by
+        rw [List.take_succ_eq_append_getElem hm, List.reverse_append, List.reverse_singleton,
+            List.singleton_append]
+      rw [htake, evalSplitNineState_cons, hprev]
+      rw [hprev] at hne_inv
+      unfold stepSplitNineState at hne_inv ⊢
+      have hb : (row[m]'hm < row[m + 1]'hsm && row[m + 1]'hsm ≤ xs.length) = true := by
+        simp [hij, hjlen]
+      simp only [hb, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hne_inv ⊢
+      cases hs : firstSeedFrom xs (row[m]'hm) with
+      | none => simp [hs] at hne_inv
+      | some s =>
+        simp only [hs, hno s, Bool.false_eq_true, ↓reduceIte] at hne_inv ⊢
+        by_cases hext : s + extRun xs s < xs.length
+        · simp [hext]
+        · simp [hext] at hne_inv
+  refine ⟨?_, hexp row⟩
+  apply Bool.and_eq_true_iff.mpr
+  refine ⟨hhead, List.all_eq_true.mpr ?_⟩
+  intro ⟨v, idx⟩ hmem
+  obtain ⟨hlt, hget⟩ := mem_zipIdx_spec hmem
+  dsimp only at hlt hget
+  have hS_i := hall' (v, idx) hmem
+  have hfr : evalSplitNineState xs (row.take idx).reverse v = .fresh := by
+    rw [← hget]; exact hfresh_at idx hlt
+  have hno_u : isNineUpgradeAt xs v = false := by
+    unfold isNineUpgradeAt
+    cases firstSeedFrom xs v with
+    | none => rfl
+    | some s => simp [nineAt, hno s]
+  have hreq : ∀ j, splitNineRule.rank k xs (row.take idx).reverse v j =
+      (carryNineRule CarryNineParams.default).rank k xs (row.take idx).reverse v j := fun j =>
+    (s1a_splitNine_eq_carry_of_fresh_not_upgrade k xs (row.take idx).reverse (row.take idx).reverse v j hfr hno_u).1
+  have hends := ends_eq_of_rank_eq hreq
+  have hprefs : ∀ q, splitNineRule.preferred k xs (row.take idx).reverse v q =
+      (carryNineRule CarryNineParams.default).preferred k xs (row.take idx).reverse v q :=
+    fun q => preferred_eq_of_rank_eq hreq
+  dsimp only at hS_i ⊢
+  rw [← hends]
+  cases hnext : row[idx + 1]? with
+  | none => simpa [hnext] using hS_i
+  | some j =>
+    simp only [hnext] at hS_i ⊢
+    simpa only [hprefs] using hS_i
 
 /-- C 项定理 3（全塔逐层一致定理，覆盖第 0 层、第 1 层及任意更高层）：
     若 `splitNineRule` 的 `TopZero` 规范塔 `tS` 在每一已完成层与顶层的段列上均满足 `CleanNineStage`
@@ -653,26 +748,12 @@ theorem c_clean_tower_all_levels_eq (dir : CoarseDirPolicy) (base : AltSeq P)
       exact hsame
     refine ⟨hcast regroupRule tR ?_ htopR, hcast dropRule tD ?_ htopD⟩
     · intro entry hmem
-      have hcl : CleanNineStage entry.1.1.items := by
-        have hmem_lv : entry.1 ∈ levels := by
-          have h := List.mem_zipIdx hmem
-          have hlt : entry.2 < levels.length := by omega
-          have heq : levels[entry.2]'hlt = entry.1 := by
-            have h1 := h.1
-            simpa [List.getElem?_eq_getElem hlt] using h1
-          rw [← heq]; exact List.getElem_mem hlt
-        exact hclean_lv entry.1 hmem_lv
+      obtain ⟨hlt, hget⟩ := mem_zipIdx_spec hmem
+      have hcl : CleanNineStage entry.1.1.items := hclean_lv entry.1 (hget ▸ List.getElem_mem hlt)
       exact (c_clean_stage_detBlocks_eq hcl (hrowsS' entry hmem)).1
     · intro entry hmem
-      have hcl : CleanNineStage entry.1.1.items := by
-        have hmem_lv : entry.1 ∈ levels := by
-          have h := List.mem_zipIdx hmem
-          have hlt : entry.2 < levels.length := by omega
-          have heq : levels[entry.2]'hlt = entry.1 := by
-            have h1 := h.1
-            simpa [List.getElem?_eq_getElem hlt] using h1
-          rw [← heq]; exact List.getElem_mem hlt
-        exact hclean_lv entry.1 hmem_lv
+      obtain ⟨hlt, hget⟩ := mem_zipIdx_spec hmem
+      have hcl : CleanNineStage entry.1.1.items := hclean_lv entry.1 (hget ▸ List.getElem_mem hlt)
       exact (c_clean_stage_detBlocks_eq hcl (hrowsS' entry hmem)).2
 
 /-- C 项定理 4（全塔无九段窗口时，全部四个候选在所有层 L0, L1, L2, ... 完全相等）。 -/
@@ -721,24 +802,10 @@ theorem c_noNine_tower_all_four_eq (dir : CoarseDirPolicy) (base : AltSeq P)
         simp only [hst', Bool.and_eq_true_iff, List.all_eq_true]
         refine ⟨?_, htopC⟩
         intro entry hmem
-        have hno_e : NoNineWindowStage entry.1.1.items := by
-          have h := List.mem_zipIdx hmem
-          have hlt : entry.2 < levels.length := by omega
-          have heq : levels[entry.2]'hlt = entry.1 := by
-            have h1 := h.1; simpa [List.getElem?_eq_getElem hlt] using h1
-          exact hno_lv entry.1 (heq ▸ List.getElem_mem hlt)
-        have hS_row := hrowsS' entry hmem
-        -- 由 S1c，carry 存在唯一规范行 carryRow，且 splitRow = expandNineSplits xs carryRow = carryRow
-        have hcarry_ex := PreTower.walk_exists (r := carryNineRule CarryNineParams.default)
-          (k := entry.2) (xs := entry.1.1.items) PreTower.carry_det
-          (fun _ _ _ _ _ _ h => PreTower.TopZero.carry_minThree _ _ _ _ _ _ h)
-        obtain ⟨carryRow, hcarry_row⟩ := hcarry_ex
-        have hcol := (s1c_local_row_collapse_eq entry.2 entry.1.1.items hcarry_row hS_row).1
-        have hexp_id : expandNineSplits entry.1.1.items carryRow = carryRow :=
-          (c_noNine_stage_carry_eq_split hno_e hcarry_row hcarry_row).2
-        rw [hexp_id] at hcol
-        rwa [hcol]
-      exact (PreTower.TopZero.z2 tC.val tAsC tC.property.2 hcanC)
+        obtain ⟨hlt, hget⟩ := mem_zipIdx_spec hmem
+        have hno_e : NoNineWindowStage entry.1.1.items := hno_lv entry.1 (hget ▸ List.getElem_mem hlt)
+        exact (c_noNine_stage_carry_eq_split hno_e (hrowsS' entry hmem)).1
+      exact PreTower.TopZero.z2 tC.val tAsC tC.property.2 hcanC
   exact ⟨hCS, hSR, hSD⟩
 
 end LevelRelationsTheorems
@@ -839,7 +906,7 @@ theorem d_constructive_false_of_lt_nine (xs : List (Seg P)) {l r : Nat} (hlt : r
   right
   apply List.any_eq_false.mpr
   intro t ht
-  exact (k1_no_split_of_lt_nine hlt ⟨t, (mem_validTriSplits (r - l) t).mp ht⟩).elim
+  exact (k1_no_split_of_lt_nine hlt ⟨t, mem_validTriSplits.mp ht⟩).elim
 
 private theorem foldl_zZone_contains_mem (acc : CoreHull P) (l : List (Seg P)) :
     let res := l.foldl (fun x s => ⟨x.core,
@@ -913,7 +980,7 @@ theorem d_sufficient_expansion_imp_constructive (z : Zigzag P) {l r a b c s1 e1 
   have hb3 : 3 ≤ b := hsplit.2.2.1
   have hc3 : 3 ≤ c := hsplit.2.2.2.1
   have hlr : l < r := by omega
-  have hmem_sp : (a, b, c) ∈ validTriSplits (r - l) := (mem_validTriSplits (r - l) (a, b, c)).mpr hsplit
+  have hmem_sp : (a, b, c) ∈ validTriSplits (r - l) := mem_validTriSplits.mpr hsplit
   have hseed1 : hasSeedIn z.val.items l (l + a) = true := by
     obtain ⟨_, hs1_3, _⟩ := win_fields hz1
     have hcs1 : Center.CanSeedCenter z.val.items s1 = true := by
@@ -923,9 +990,7 @@ theorem d_sufficient_expansion_imp_constructive (z : Zigzag P) {l r a b c s1 e1 
       rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega),
           List.getElem?_eq_getElem (by omega)]
       exact decide_eq_true hsd
-    unfold hasSeedIn
-    simp only [List.any_eq_true, List.mem_range]
-    exact ⟨s1 - l, by omega, by rwa [show l + (s1 - l) = s1 by omega]⟩
+    exact (hasSeedIn_eq_true_iff z.val.items l (l + a)).mpr ⟨s1, h1in.1, by omega, hcs1⟩
   have hseed3 : hasSeedIn z.val.items (l + a + b) r = true := by
     obtain ⟨_, hs3_3, _⟩ := win_fields hz3
     have hcs3 : Center.CanSeedCenter z.val.items s3 = true := by
@@ -935,23 +1000,25 @@ theorem d_sufficient_expansion_imp_constructive (z : Zigzag P) {l r a b c s1 e1 
       rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega),
           List.getElem?_eq_getElem (by omega)]
       exact decide_eq_true hsd
-    unfold hasSeedIn
-    simp only [List.any_eq_true, List.mem_range]
-    exact ⟨s3 - (l + a + b), by omega, by rwa [show l + a + b + (s3 - (l + a + b)) = s3 by omega]⟩
+    exact (hasSeedIn_eq_true_iff z.val.items (l + a + b) r).mpr ⟨s3, h3in.1, by omega, hcs3⟩
   -- 证明三组凸包两两相交（相邻共端 + 首尾由 expandsWith）再用一维 Helly 引理得 triHullsOverlap
   obtain ⟨g1, hg1, hcov1⟩ := coarsen_some_and_contains z.val.items (i := l) (j := l + a) (by omega) (by omega)
   obtain ⟨g2, hg2, hcov2⟩ := coarsen_some_and_contains z.val.items (i := l + a) (j := l + a + b) (by omega) (by omega)
   obtain ⟨g3, hg3, hcov3⟩ := coarsen_some_and_contains z.val.items (i := l + a + b) (j := l + a + b + c) (by omega) (by omega)
   have h12 : overlaps g1.range g2.range := by
     have hadj := zigzag_adj_overlaps z (k := l + a - 1) (by omega)
-    have hidx : l + a - 1 + 1 = l + a := by omega
+    have hseg : z.val.items[l + a - 1 + 1]'(by omega) = z.val.items[l + a]'(by omega) := by
+      congr 1; omega
+    rw [hseg] at hadj
     exact overlaps_of_contains (hcov1 (l + a - 1) (by omega) (by omega))
-      (hidx ▸ hcov2 (l + a) (le_refl _) (by omega)) hadj
+      (hcov2 (l + a) (le_refl _) (by omega)) hadj
   have h23 : overlaps g2.range g3.range := by
     have hadj := zigzag_adj_overlaps z (k := l + a + b - 1) (by omega)
-    have hidx : l + a + b - 1 + 1 = l + a + b := by omega
+    have hseg : z.val.items[l + a + b - 1 + 1]'(by omega) = z.val.items[l + a + b]'(by omega) := by
+      congr 1; omega
+    rw [hseg] at hadj
     exact overlaps_of_contains (hcov2 (l + a + b - 1) (by omega) (by omega))
-      (hidx ▸ hcov3 (l + a + b) (le_refl _) (by omega)) hadj
+      (hcov3 (l + a + b) (le_refl _) (by omega)) hadj
   have h13 : overlaps g1.range g3.range := by
     have hov_z : overlaps z1.zZone.hull z3.zZone.hull :=
       (p1c_expandsWith_iff_case2 z1 z3).mp hexp |>.2
@@ -989,8 +1056,9 @@ private theorem zigzag_dir_parity (z : Zigzag P) {k d : Nat} (hk : k + d < z.val
   | succ m ih =>
     have hprev := ih (by omega)
     have hne := zigzag_adj_dir_ne z (k := k + m) (by omega)
-    have hidx : k + m + 1 = k + (m + 1) := by omega
-    rw [hidx] at hne
+    have hseg : z.val.items[k + m + 1]'(by omega) = z.val.items[k + (m + 1)]'hk := by
+      congr 1
+    rw [hseg] at hne
     by_cases hev : m % 2 = 0
     · have hne' : (z.val.items[k]'(by omega)).dir ≠ (z.val.items[k + (m + 1)]'hk).dir := by
         simpa [hev, hprev] using hne
@@ -1022,12 +1090,20 @@ theorem d_sufficient_odd_adjacent_core_disjoint_imp_expands (z : Zigzag P) {l a 
   -- z1.a = xs[l], z1 末段 = xs[l + a - 1], z2.a = xs[l + a]
   have hza1 : z1.a = z.val.items[l]'(by omega) := by
     have h0 := congrArg (fun u => u[0]?) e1
-    simp [Center.cover, List.extract, List.getElem?_eq_getElem (show l < z.val.items.length by omega)] at h0
-    exact h0.symm
+    simp only [Center.cover, List.getElem?_cons_zero] at h0
+    have hl : 0 < (z.val.items.extract l (l + a)).length := by rw [length_extract_eq]; omega
+    rw [List.getElem?_eq_getElem hl, getElem_extract_eq] at h0
+    have h0' : some (z.val.items[l]'(by omega)) = some z1.a := by
+      simpa only [Nat.add_zero] using h0
+    exact (Option.some.inj h0').symm
   have hza2 : z2.a = z.val.items[l + a]'(by omega) := by
     have h0 := congrArg (fun u => u[0]?) e2
-    simp [Center.cover, List.extract, List.getElem?_eq_getElem (show l + a < z.val.items.length by omega)] at h0
-    exact h0.symm
+    simp only [Center.cover, List.getElem?_cons_zero] at h0
+    have hl : 0 < (z.val.items.extract (l + a) (l + a + b)).length := by rw [length_extract_eq]; omega
+    rw [List.getElem?_eq_getElem hl, getElem_extract_eq] at h0
+    have h0' : some (z.val.items[l + a]'(by omega)) = some z2.a := by
+      simpa only [Nat.add_zero] using h0
+    exact (Option.some.inj h0').symm
   have hlast_mem : z.val.items[l + a - 1]'(by omega) ∈ z1.cover := by
     rw [← e1]
     have hidx : a - 1 < (z.val.items.extract l (l + a)).length := by rw [length_extract_eq]; omega
