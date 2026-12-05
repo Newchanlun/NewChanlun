@@ -3604,6 +3604,25 @@ impl<'a> HashReader<'a> {
             && self.work.is_none()
             && matches!(self.source, ReadOwner::Dynamic(_))
     }
+    pub(crate) fn ordinary_unmetered_fast_qualified(&self) -> bool {
+        let native_budget_none = {
+            #[cfg(feature = "s_incremental")]
+            {
+                self.native_budget.is_none()
+            }
+            #[cfg(not(feature = "s_incremental"))]
+            {
+                true
+            }
+        };
+        self.ordinary_bound_births_qualified()
+            && self.budget.is_none()
+            && self.deadline.is_none()
+            && self.max_render_bytes().is_none()
+            && self.native_measure().is_none()
+            && !self.preserve_sequence_read_trace()
+            && native_budget_none
+    }
     pub(crate) fn owned_codec_active(&self) -> bool {
         self.owned.is_some()
     }
@@ -4005,6 +4024,9 @@ impl NodeSink for HashReader<'_> {
 impl CodecRead for HashReader<'_> {
     fn native_measure(&self) -> Option<super::audit_budget::NativeMeasure<'_>> {
         HashReader::native_measure(self)
+    }
+    fn ordinary_unmetered_fast_qualified(&self) -> bool {
+        HashReader::ordinary_unmetered_fast_qualified(self)
     }
     fn parse_rendered_plain(
         &self,

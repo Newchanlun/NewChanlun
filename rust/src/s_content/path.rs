@@ -2154,6 +2154,146 @@ mod fixed_fields_tests {
         .is_err());
     }
 
+    #[test]
+    fn replace_object_field_edge_native_matches_rebuilt_object_and_rejects_bad_inputs() {
+        struct CountingStore {
+            nodes: MemoryNodes,
+            puts: usize,
+            fail_on_put: Option<usize>,
+        }
+        impl NodeSource for CountingStore {
+            fn read(&mut self, d: &NodeDigest) -> Result<super::super::NodeRead, CodecError> {
+                self.nodes.read(d)
+            }
+        }
+        impl super::super::NodeSink for CountingStore {
+            fn put(&mut self, d: NodeDigest, tag: u8, body: &[u8]) -> Result<(), CodecError> {
+                self.puts += 1;
+                if self.fail_on_put == Some(self.puts) {
+                    return Err(CodecError::new("put_fail", "put err"));
+                }
+                self.nodes.put(d, tag, body)
+            }
+        }
+        let mut nodes = MemoryNodes::new();
+        let orig = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("alpha".into(), Value::String("old".into())),
+                ("beta".into(), Value::Null),
+                ("gamma".into(), Value::Bool(true)),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let replacement = write_value(&mut nodes, &Value::String("new".into())).unwrap();
+        let expected = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("alpha".into(), Value::String("old".into())),
+                ("beta".into(), Value::String("new".into())),
+                ("gamma".into(), Value::Bool(true)),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let actual =
+            replace_object_field_edge_native(&mut nodes, (&orig).into(), "beta", &replacement)
+                .unwrap();
+        assert_eq!(&*actual, &expected);
+
+        let arr = write_value(&mut nodes, &Value::Array(vec![Value::Null]))
+            .unwrap()
+            .content_ref();
+        let mut guarded = CountingStore {
+            nodes: nodes.clone(),
+            puts: 0,
+            fail_on_put: None,
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "missing",
+            &replacement,
+        )
+        .is_err());
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&arr).into(),
+            "beta",
+            &replacement,
+        )
+        .is_err());
+        let missing_built = super::super::Built {
+            digest: [0xee; 32],
+            kind: Kind::Null,
+            extent: None,
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "beta",
+            &missing_built,
+        )
+        .is_err());
+        let leaf_digest = super::super::frame(tag::SEQ_LEAF, &replacement.digest);
+        super::super::NodeSink::put(
+            &mut guarded.nodes,
+            leaf_digest,
+            tag::SEQ_LEAF,
+            &replacement.digest,
+        )
+        .unwrap();
+        let spoofed_leaf = super::super::Built {
+            digest: leaf_digest,
+            kind: Kind::String,
+            extent: replacement.extent,
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "beta",
+            &spoofed_leaf,
+        )
+        .is_err());
+        let wrong_kind = super::super::Built {
+            digest: replacement.digest,
+            kind: Kind::Number,
+            extent: replacement.extent,
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "beta",
+            &wrong_kind,
+        )
+        .is_err());
+        let wrong_extent = super::super::Built {
+            digest: replacement.digest,
+            kind: Kind::String,
+            extent: Some(99),
+        };
+        assert!(replace_object_field_edge_native(
+            &mut guarded,
+            (&orig).into(),
+            "beta",
+            &wrong_extent,
+        )
+        .is_err());
+        assert_eq!(guarded.puts, 0, "no puts");
+
+        let mut failing = CountingStore {
+            nodes,
+            puts: 0,
+            fail_on_put: Some(2),
+        };
+        let err =
+            replace_object_field_edge_native(&mut failing, (&orig).into(), "beta", &replacement)
+                .unwrap_err();
+        assert_eq!(err.code, "put_fail");
+        assert_eq!(failing.puts, 2);
+    }
+
     #[cfg(feature = "s_allocation_json_testonly")]
     #[test]
     fn fixed_fields_owner_full_capacity_has_zero_global_allocations_and_zero_ledger_delta() {
@@ -2233,6 +2373,69 @@ pub fn replace_batch_placeholder_native(
     batch: &str,
 ) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
     replace_output(&mut CodecContext::Store(store), reference, path, batch)
+}
+
+/// 仅接受同 store 刚构建的 `&Built` 边替换顶层对象字段。定位与形状核验先于任何写入。
+#[doc(hidden)]
+pub fn replace_object_field_edge_native(
+    store: &mut dyn NodeStore,
+    reference: RefView<'_>,
+    field_name: &str,
+    new_value: &super::Built,
+) -> Result<super::capture_allocation::native_owned::NativeValue<ContentRef>, CodecError> {
+    struct SingleField<'a>(&'a str);
+    impl PathView for SingleField<'_> {
+        fn len(&self) -> usize {
+            1
+        }
+        fn step(&self, index: usize) -> Option<PathStepView<'_>> {
+            (index == 0).then_some(PathStepView::Field(self.0))
+        }
+    }
+    let mut ctx = CodecContext::Store(store);
+    let operation_work = ctx.work_budget();
+    let result = (|| {
+        let descent = navigate_path_view(&mut ctx, reference, &SingleField(field_name), true)?;
+        if descent.ancestors.len() != 1 {
+            return Err(CodecError::new(
+                code::VALUE_KIND,
+                "top-level field replace depth mismatch".to_string(),
+            ));
+        }
+        let Ancestor::Object {
+            declared,
+            branches,
+            key,
+        } = &descent.ancestors[0]
+        else {
+            return Err(CodecError::new(
+                code::VALUE_KIND,
+                "top-level target must be an object".to_string(),
+            ));
+        };
+        let (actual_kind, actual_extent) = reference_header(&mut ctx, &new_value.digest)?;
+        if actual_kind != new_value.kind || actual_extent != new_value.extent {
+            return Err(CodecError::new(
+                code::VALUE_KIND,
+                "replacement built header mismatch".to_string(),
+            ));
+        }
+        let mut field_body = [0u8; 64];
+        field_body[..32].copy_from_slice(key);
+        field_body[32..].copy_from_slice(&new_value.digest);
+        let field = ctx.emit(tag::OBJECT_FIELD, &field_body)?;
+        let leaf = ctx.emit(tag::SEQ_LEAF, &field)?;
+        let fields = rebuild_sequence(&mut ctx, branches, leaf)?;
+        let mut body = [0u8; 40];
+        body[..8].copy_from_slice(&checked_frame_len(*declared)?);
+        body[8..].copy_from_slice(&fields);
+        let digest = ctx.emit(tag::OBJECT, &body)?;
+        native_reference(&mut ctx, Kind::Object, digest, Some(*declared))
+    })();
+    if let Some(work) = operation_work {
+        work.observe(&result);
+    }
+    result
 }
 
 pub fn lookup_fields_native(

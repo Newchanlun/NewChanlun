@@ -545,6 +545,37 @@ pub(super) struct Runtime {
     raw_wires: Cache<NodeDigest, NodeDigest>,
     sequences: [SequenceMemo; 8],
 }
+fn aux_str_digest(text: &str) -> NodeDigest {
+    let b = text.as_bytes();
+    let root = sc::bytes_root(b);
+    let mut body = [0u8; 40];
+    body[..8].copy_from_slice(&(b.len() as u64).to_be_bytes());
+    body[8..].copy_from_slice(&root);
+    sc::frame(sc::tag::STRING, &body)
+}
+
+fn aux_num_digest(v: i64) -> NodeDigest {
+    let dec = bj::Decimal::new(v);
+    let b = dec.text().as_bytes();
+    let root = sc::bytes_root(b);
+    let mut body = [0u8; 40];
+    body[..8].copy_from_slice(&(b.len() as u64).to_be_bytes());
+    body[8..].copy_from_slice(&root);
+    sc::frame(sc::tag::NUMBER, &body)
+}
+
+fn aux_null_digest() -> NodeDigest {
+    static NULL_DIGEST: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
+    *NULL_DIGEST.get_or_init(|| sc::frame(sc::tag::NULL, &[]))
+}
+
+fn aux_field_digest(k: &str, v: NodeDigest) -> NodeDigest {
+    let mut body = [0u8; 64];
+    body[..32].copy_from_slice(&aux_str_digest(k));
+    body[32..].copy_from_slice(&v);
+    sc::frame(sc::tag::OBJECT_FIELD, &body)
+}
+
 impl Runtime {
     #[cfg(all(test, feature = "s_incremental"))]
     pub(super) fn visit_runtime_roots(
@@ -695,6 +726,123 @@ impl Runtime {
             && s.max_render_bytes().is_none()
             && s.allocation_budget().is_none()
             && s.codec_work().is_none()
+    }
+    fn verify_witness_id_from_bars(
+        &mut self,
+        s: &mut (impl CodecStore + ?Sized),
+        bar_items: &[RefValue],
+        id: &str,
+        object: &str,
+        slot: i64,
+        mi: i64,
+    ) -> Result<(), String> {
+        if mi < 0 {
+            return Err(err("见证合并序号非法"));
+        }
+        let mut out = HashWriter(Sha256::new());
+        let mut prefix = Vec::with_capacity(64 + object.len());
+        use std::io::Write as _;
+        let _ = write!(prefix, "{{\"mi\":{mi},\"object_id\":");
+        serde_json::to_writer(&mut prefix, object).map_err(err)?;
+        prefix.extend_from_slice(b",\"raw_bars\":[");
+        out.write_all(&prefix).map_err(err)?;
+        for (idx, bar) in bar_items.iter().enumerate() {
+            if idx > 0 {
+                out.write_all(b",").map_err(err)?;
+            }
+            let d = digest(bar)?;
+            if let Some(cached) = self.bar_json_bytes.get(&d) {
+                out.write_all(cached).map_err(err)?;
+            } else {
+                let mut rendered = Vec::new();
+                s.render_ref(bar.view(), &mut rendered).map_err(err)?;
+                out.write_all(&rendered).map_err(err)?;
+                self.bar_json_bytes.insert(d, rendered);
+            }
+        }
+        let mut suffix = Vec::with_capacity(32);
+        let _ = write!(suffix, "],\"slot\":{slot}}}");
+        out.write_all(&suffix).map_err(err)?;
+        #[cfg(test)]
+        super::state::trace_local_sha256(1, 0);
+        let hash = sc::FixedRoot::new(&out.0.finalize().into());
+        let hex = &hash.as_str()[4..];
+        let expected = fmt_text(s, format_args!("wit-{}", &hex[..16]), None)?;
+        if id != expected.as_str() {
+            return Err(err("见证身份配方不符"));
+        }
+        Ok(())
+    }
+    fn witness_wire_matches_fields(
+        &mut self,
+        s: &mut (impl CodecStore + ?Sized),
+        r: &(impl AuxRef + ?Sized),
+        fields: &super::audit_store::RefFields<'_>,
+        bar_items: &[RefValue],
+        slot_i64: i64,
+        expected_wire: &RefValue,
+    ) -> Result<bool, String> {
+        let mut bar_digests = Vec::with_capacity(bar_items.len());
+        for bar in bar_items {
+            let d = digest(bar)?;
+            let projected_digest = if let Some(cached) = self.bar_wires.get(&d, None)? {
+                digest(cached)?
+            } else {
+                let built = if let Some(bytes) = self.bar_json_bytes.get(&d) {
+                    let parsed: serde_json::Value = serde_json::from_slice(bytes).map_err(err)?;
+                    project_bar(s, (&parsed).into())?
+                } else {
+                    let original = render(s, bar)?;
+                    project_bar(s, original.view())?
+                };
+                let r = built_ref(s, &built)?;
+                let pd = built.digest;
+                self.bar_wires.insert_admitted(s, d, r, None)?;
+                pd
+            };
+            bar_digests.push(projected_digest);
+        }
+        let raw_bars_root = sc::seq_root(&bar_digests);
+        let mut raw_bars_body = [0u8; 40];
+        raw_bars_body[..8].copy_from_slice(&(bar_digests.len() as u64).to_be_bytes());
+        raw_bars_body[8..].copy_from_slice(&raw_bars_root);
+        let raw_bars_digest = sc::frame(sc::tag::ARRAY, &raw_bars_body);
+
+        let src_i64 = match fields.get("merged_source_index") {
+            Some(src_ref) if src_ref.kind() == Kind::Number => {
+                bj::read_i64(s, src_ref, "merged_source_index").map_err(err)?
+            }
+            _ => integer(s, r, "merged_source_index")?,
+        };
+        let slot = bj::Decimal::new(slot_i64);
+        let source = bj::Decimal::new(src_i64);
+        let get_d = |name: &str| -> Result<NodeDigest, String> {
+            fields
+                .get(name)
+                .ok_or_else(|| err(format!("原件缺{name}")))?
+                .digest()
+                .map_err(err)
+        };
+        let fds = [
+            aux_field_digest("merged_close", get_d("merged_close")?),
+            aux_field_digest("merged_high", get_d("merged_high")?),
+            aux_field_digest("merged_low", get_d("merged_low")?),
+            aux_field_digest("merged_open", get_d("merged_open")?),
+            aux_field_digest("merged_source_index", aux_str_digest(source.text())),
+            aux_field_digest("object_id", get_d("object_id")?),
+            aux_field_digest("raw_bars", raw_bars_digest),
+            aux_field_digest("slot", aux_str_digest(slot.text())),
+            aux_field_digest("witness_id", get_d("witness_id")?),
+        ];
+        let obj_root = sc::seq_root(&fds);
+        let mut obj_body = [0u8; 40];
+        obj_body[..8].copy_from_slice(&(9u64).to_be_bytes());
+        obj_body[8..].copy_from_slice(&obj_root);
+        let obj_digest = sc::frame(sc::tag::OBJECT, &obj_body);
+        Ok(expected_wire.kind() == Kind::Object
+            && expected_wire.extent() == Some(9)
+            && expected_wire.view().format() == sc::CONTENT_FORMAT
+            && digest(expected_wire)? == obj_digest)
     }
     fn verify_witness_id_cached(
         &mut self,
@@ -1917,7 +2065,12 @@ fn verify_generated_members_in_view(
         return Err(err("生成代非法"));
     }
 
+    let use_verified_fast =
+        verified_ordinary && native.is_none() && owned_budget.is_none() && s.codec_work().is_none();
+    let use_witness_digest_fast = use_verified_fast && s.ordinary_unmetered_fast_qualified();
     let mut witness_by_id = work_map::<&str, &Witness>(owned_budget.as_ref());
+    let mut witness_by_digest =
+        use_witness_digest_fast.then(|| std::collections::HashMap::<NodeDigest, &Witness>::new());
     if let Some(owner) = native.as_ref() {
         if owner.duplicate(0, g) {
             return Err(err("见证独立索引重复身份"));
@@ -1934,6 +2087,9 @@ fn verify_generated_members_in_view(
                 {
                     return Err(err("见证独立索引重复身份"));
                 }
+                if let Some(by_d) = witness_by_digest.as_mut() {
+                    by_d.insert(digest(&row.generated)?, row);
+                }
             }
         }
     }
@@ -1942,8 +2098,29 @@ fn verify_generated_members_in_view(
     let mut generated_births = bj::new_work(owned_budget.as_ref());
     for generated in generated_witnesses {
         audit_count(3);
-        let id = text(s, &generated, "witness_id")?;
         let generated_digest = digest(&generated)?;
+        if let Some(by_d) = witness_by_digest.as_ref() {
+            if let Some(&row) = by_d.get(&generated_digest) {
+                if row.generated == generated {
+                    s.native_map_room(&mut seen).map_err(err)?;
+                    if seen
+                        .insert(s.native_text(row.id.as_str())?, generated_digest)
+                        .map_err(err)?
+                        .is_some()
+                    {
+                        return Err(err("生成见证重复身份"));
+                    }
+                    if row.first == g {
+                        s.native_codec_room(&mut generated_births, 1).map_err(err)?;
+                        generated_births
+                            .try_push(s.native_text(row.id.as_str())?)
+                            .map_err(err)?;
+                    }
+                    continue;
+                }
+            }
+        }
+        let id = text(s, &generated, "witness_id")?;
         s.native_map_room(&mut seen).map_err(err)?;
         if seen
             .insert(s.native_text(id.as_str())?, generated_digest)
@@ -1990,8 +2167,6 @@ fn verify_generated_members_in_view(
         return Err(err("见证出生集合或顺序与独立索引不同"));
     }
 
-    let use_verified_fast =
-        verified_ordinary && native.is_none() && owned_budget.is_none() && s.codec_work().is_none();
     let mut relation_by_id = work_map::<&str, &Relation>(owned_budget.as_ref());
     let mut relation_by_digest =
         use_verified_fast.then(|| std::collections::HashMap::<NodeDigest, &Relation>::new());
@@ -2338,18 +2513,97 @@ pub(super) fn load(
         s.verify_many_ref(refs.iter().map(RefValue::view), sc::Mode::Public)
             .map_err(err)?;
         drop(refs);
+        let fast_aux = Runtime::can_fast_verify_witness(s) && s.ordinary_unmetered_fast_qualified();
+        const WITNESS_GEN_FIELDS: [&str; 9] = [
+            "witness_id",
+            "object_id",
+            "slot",
+            "merged_source_index",
+            "merged_open",
+            "merged_high",
+            "merged_low",
+            "merged_close",
+            "raw_bars",
+        ];
+        const REL_GEN_FIELDS: [&str; 3] = ["subject", "relation_type", "object"];
+        const OBS_GEN_FIELDS: [&str; 6] = [
+            "kind",
+            "reason",
+            "detail",
+            "window_start",
+            "window_mid",
+            "window_end",
+        ];
         for (id, object_id, slot, merged_index, generated, wire, first) in raw_w {
             exact(&generated, 9)?;
-            if text(s, &generated, "witness_id")? != id
-                || text(s, &generated, "object_id")? != object_id
-                || integer(s, &generated, "slot")? != slot
-                || !(0..3).contains(&slot)
+            if let Some(fields) = fast_aux
+                .then(|| {
+                    s.lookup_fields_ref(generated.view(), &WITNESS_GEN_FIELDS)
+                        .ok()
+                })
+                .flatten()
             {
-                return Err(err("见证索引与原件不符"));
-            }
-            rt.verify_witness_id_cached(s, &generated, &id, &object_id, slot, merged_index)?;
-            if !rt.witness_wire_matches(s, &generated, &wire)? {
-                return Err(err("见证wire与生成原件不符"));
+                let wit_id_ok = match fields.get("witness_id") {
+                    Some(v) if v.kind() == Kind::String => {
+                        v.digest().map_err(err)? == aux_str_digest(&id)
+                    }
+                    _ => text(s, &generated, "witness_id")? == id,
+                };
+                if !wit_id_ok {
+                    return Err(err("见证索引与原件不符"));
+                }
+                let obj_id_ok = match fields.get("object_id") {
+                    Some(v) if v.kind() == Kind::String => {
+                        v.digest().map_err(err)? == aux_str_digest(&object_id)
+                    }
+                    _ => text(s, &generated, "object_id")? == object_id,
+                };
+                if !obj_id_ok {
+                    return Err(err("见证索引与原件不符"));
+                }
+                let slot_ok = match fields.get("slot") {
+                    Some(v)
+                        if v.kind() == Kind::Number
+                            && v.digest().map_err(err)? == aux_num_digest(slot) =>
+                    {
+                        (0..3).contains(&slot)
+                    }
+                    _ => {
+                        let actual_slot = integer(s, &generated, "slot")?;
+                        actual_slot == slot && (0..3).contains(&slot)
+                    }
+                };
+                if !slot_ok {
+                    return Err(err("见证索引与原件不符"));
+                }
+                if merged_index < 0 {
+                    return Err(err("见证合并序号非法"));
+                }
+                let raw_bars = fields
+                    .get("raw_bars")
+                    .ok_or_else(|| err("原件缺raw_bars"))?;
+                if raw_bars.kind() != Kind::Array {
+                    return Err(err("预期数组"));
+                }
+                let bar_items = s.lookup_array_ref(raw_bars).map_err(err)?;
+                rt.verify_witness_id_from_bars(s, &bar_items, &id, &object_id, slot, merged_index)?;
+                if !rt
+                    .witness_wire_matches_fields(s, &generated, &fields, &bar_items, slot, &wire)?
+                {
+                    return Err(err("见证wire与生成原件不符"));
+                }
+            } else {
+                if text(s, &generated, "witness_id")? != id
+                    || text(s, &generated, "object_id")? != object_id
+                    || integer(s, &generated, "slot")? != slot
+                    || !(0..3).contains(&slot)
+                {
+                    return Err(err("见证索引与原件不符"));
+                }
+                rt.verify_witness_id_cached(s, &generated, &id, &object_id, slot, merged_index)?;
+                if !rt.witness_wire_matches(s, &generated, &wire)? {
+                    return Err(err("见证wire与生成原件不符"));
+                }
             }
             s.native_codec_room(&mut out.witnesses, 1).map_err(err)?;
             out.witnesses
@@ -2365,20 +2619,232 @@ pub(super) fn load(
                 .map_err(err)?;
         }
         for (id, subject, relation_type, object, generated, first) in raw_r {
-            let r = relation_verified(s, generated, first)?;
-            if r.id != id
-                || r.subject != subject
-                || r.relation_type != relation_type
-                || r.object != object
-            {
-                return Err(err("关系索引与原件不符"));
-            }
+            let r = if fast_aux {
+                let fields = s.lookup_fields_ref(generated.view(), &REL_GEN_FIELDS);
+                let fast_match = if let Ok(fields) = fields {
+                    let s_ok = fields.get("subject").is_some_and(|v| {
+                        v.kind() == Kind::String
+                            && v.digest().ok() == Some(aux_str_digest(&subject))
+                    });
+                    let t_ok = fields.get("relation_type").is_some_and(|v| {
+                        v.kind() == Kind::String
+                            && v.digest().ok() == Some(aux_str_digest(&relation_type))
+                    });
+                    let o_ok = fields.get("object").is_some_and(|v| {
+                        v.kind() == Kind::String && v.digest().ok() == Some(aux_str_digest(&object))
+                    });
+                    s_ok && t_ok && o_ok
+                } else {
+                    false
+                };
+                if fast_match && generated.kind() == Kind::Object && generated.extent() == Some(3) {
+                    audit_count(2);
+                    let mut buf =
+                        Vec::with_capacity(32 + subject.len() + relation_type.len() + object.len());
+                    buf.extend_from_slice(b"{\"o\":");
+                    serde_json::to_writer(&mut buf, object.as_str()).map_err(err)?;
+                    buf.extend_from_slice(b",\"s\":");
+                    serde_json::to_writer(&mut buf, subject.as_str()).map_err(err)?;
+                    buf.extend_from_slice(b",\"t\":");
+                    serde_json::to_writer(&mut buf, relation_type.as_str()).map_err(err)?;
+                    buf.push(b'}');
+                    let hash: [u8; 32] = Sha256::digest(&buf).into();
+                    #[cfg(test)]
+                    super::state::trace_local_sha256(1, buf.len());
+                    let hash = sc::FixedRoot::new(&hash);
+                    let expected_id =
+                        fmt_text(s, format_args!("rel-{}", &hash.as_str()[4..20]), None)?;
+                    if expected_id != id {
+                        return Err(err("关系索引与原件不符"));
+                    }
+                    Relation {
+                        id,
+                        subject,
+                        relation_type,
+                        object,
+                        generated,
+                        first,
+                    }
+                } else {
+                    let r = relation_verified(s, generated, first)?;
+                    if r.id != id
+                        || r.subject != subject
+                        || r.relation_type != relation_type
+                        || r.object != object
+                    {
+                        return Err(err("关系索引与原件不符"));
+                    }
+                    r
+                }
+            } else {
+                let r = relation_verified(s, generated, first)?;
+                if r.id != id
+                    || r.subject != subject
+                    || r.relation_type != relation_type
+                    || r.object != object
+                {
+                    return Err(err("关系索引与原件不符"));
+                }
+                r
+            };
             s.native_codec_room(&mut out.relations, 1).map_err(err)?;
             out.relations.try_push(r).map_err(err)?;
         }
         for (id, kind, window_start, batch, generated, wire, first) in raw_o {
             exact(&generated, 6)?;
-            if text(s, &generated, "kind")? != kind
+            if let Some(fields) = fast_aux
+                .then(|| s.lookup_fields_ref(generated.view(), &OBS_GEN_FIELDS).ok())
+                .flatten()
+            {
+                let kind_ok = match fields.get("kind") {
+                    Some(v) if v.kind() == Kind::String => {
+                        v.digest().map_err(err)? == aux_str_digest(&kind)
+                    }
+                    _ => text(s, &generated, "kind")? == kind,
+                };
+                if !kind_ok {
+                    return Err(err("观察索引与出生原件不符"));
+                }
+                let read_win = |s: &mut _, name: &str| -> Result<Option<i64>, String> {
+                    if let Some(v) = fields.get(name) {
+                        match v.kind() {
+                            Kind::Null => return Ok(None),
+                            Kind::Number => {
+                                if let Ok(n) = bj::read_i64(s, v, name) {
+                                    return Ok(Some(n));
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    window(s, &generated, name)
+                };
+                let w_start = read_win(s, "window_start")?;
+                if w_start != window_start {
+                    return Err(err("观察索引与出生原件不符"));
+                }
+                let detail = fields.get("detail").ok_or_else(|| err("原件缺detail"))?;
+                if detail.kind() != Kind::Object {
+                    return Err(err("观察detail不是对象"));
+                }
+                let tb = match s.lookup_optional_field_ref(detail, "tb02a").map_err(err)? {
+                    Some(value) => {
+                        value.kind() == Kind::Bool
+                            && render(s, &value)?.view().as_bool() == Some(true)
+                    }
+                    None => false,
+                };
+                let try_win = |s: &mut _, name: &str| -> Option<Option<i64>> {
+                    let v = fields.get(name)?;
+                    match v.kind() {
+                        Kind::Null => Some(None),
+                        Kind::Number => bj::read_i64(s, v, name).ok().map(Some),
+                        _ => None,
+                    }
+                };
+                let (Some(w_mid), Some(w_end)) =
+                    (try_win(s, "window_mid"), try_win(s, "window_end"))
+                else {
+                    if observation_id(s, &generated)? != id
+                        || observation_wire(s, &generated, &id, Some(&batch))? != wire
+                    {
+                        return Err(err("观察索引与出生原件不符"));
+                    }
+                    s.native_codec_room(&mut out.observations, 1).map_err(err)?;
+                    out.observations
+                        .try_push(Observation {
+                            id,
+                            kind,
+                            window_start,
+                            batch: Some(batch),
+                            generated,
+                            wire,
+                            first,
+                        })
+                        .map_err(err)?;
+                    continue;
+                };
+                let reason_view = fields.get("reason").ok_or_else(|| err("原件缺reason"))?;
+                let expected_id = if tb {
+                    let hash = stream_hash(s, &generated)?;
+                    fmt_text(s, format_args!("obs-{}", hash.as_str()), None)?
+                } else {
+                    use std::io::Write as _;
+                    let mut out_h = HashWriter(Sha256::new());
+                    let mut buf = Vec::with_capacity(96 + kind.len());
+                    buf.extend_from_slice(b"{\"kind\":");
+                    serde_json::to_writer(&mut buf, kind.as_str()).map_err(err)?;
+                    buf.extend_from_slice(b",\"reason\":");
+                    out_h.write_all(&buf).map_err(err)?;
+                    s.render_ref(reason_view, &mut out_h).map_err(err)?;
+                    buf.clear();
+                    buf.extend_from_slice(b",\"window_end\":");
+                    match w_end {
+                        Some(v) => {
+                            let _ = write!(buf, "{v}");
+                        }
+                        None => buf.extend_from_slice(b"null"),
+                    }
+                    buf.extend_from_slice(b",\"window_mid\":");
+                    match w_mid {
+                        Some(v) => {
+                            let _ = write!(buf, "{v}");
+                        }
+                        None => buf.extend_from_slice(b"null"),
+                    }
+                    buf.extend_from_slice(b",\"window_start\":");
+                    match w_start {
+                        Some(v) => {
+                            let _ = write!(buf, "{v}");
+                        }
+                        None => buf.extend_from_slice(b"null"),
+                    }
+                    buf.push(b'}');
+                    out_h.write_all(&buf).map_err(err)?;
+                    #[cfg(test)]
+                    super::state::trace_local_sha256(1, 0);
+                    let hash = sc::FixedRoot::new(&out_h.0.finalize().into());
+                    fmt_text(s, format_args!("obs-{}", &hash.as_str()[4..20]), None)?
+                };
+                if expected_id != id {
+                    return Err(err("观察索引与出生原件不符"));
+                }
+                let win_digest = |w: Option<i64>| -> NodeDigest {
+                    match w {
+                        Some(v) => aux_str_digest(bj::Decimal::new(v).text()),
+                        None => aux_null_digest(),
+                    }
+                };
+                let fds = [
+                    aux_field_digest("batch_id", aux_str_digest(&batch)),
+                    aux_field_digest("detail", detail.digest().map_err(err)?),
+                    aux_field_digest(
+                        "kind",
+                        fields
+                            .get("kind")
+                            .ok_or_else(|| err("原件缺kind"))?
+                            .digest()
+                            .map_err(err)?,
+                    ),
+                    aux_field_digest("observation_id", aux_str_digest(&id)),
+                    aux_field_digest("reason", reason_view.digest().map_err(err)?),
+                    aux_field_digest("window_end", win_digest(w_end)),
+                    aux_field_digest("window_mid", win_digest(w_mid)),
+                    aux_field_digest("window_start", win_digest(w_start)),
+                ];
+                let obj_root = sc::seq_root(&fds);
+                let mut obj_body = [0u8; 40];
+                obj_body[..8].copy_from_slice(&(8u64).to_be_bytes());
+                obj_body[8..].copy_from_slice(&obj_root);
+                let obj_digest = sc::frame(sc::tag::OBJECT, &obj_body);
+                if !(wire.kind() == Kind::Object
+                    && wire.extent() == Some(8)
+                    && wire.view().format() == sc::CONTENT_FORMAT
+                    && digest(&wire)? == obj_digest)
+                {
+                    return Err(err("观察索引与出生原件不符"));
+                }
+            } else if text(s, &generated, "kind")? != kind
                 || window(s, &generated, "window_start")? != window_start
                 || observation_id(s, &generated)? != id
                 || observation_wire(s, &generated, &id, Some(&batch))? != wire
