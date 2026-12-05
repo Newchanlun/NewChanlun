@@ -1471,14 +1471,11 @@ pub(super) fn plan(
     let layout = Layout::of_rule(crate::V3_RULE_REVISION).map_err(err)?;
     plan_for_layout(s, layout, objects, old, g)
 }
-/// `layout` 由调用方取自库内 meta `rule_revision`（[`Layout::of_rule`]），只定公开数组次序。
-pub(super) fn plan_for_layout(
+pub(super) fn collect_candidates_for_layout(
     s: &mut (impl CodecStore + ?Sized),
-    layout: Layout,
     objects: &[ProducedObject],
-    old: &[Entry],
     g: i64,
-) -> Result<Plan, String> {
+) -> Result<sc::CodecVec<Entry>, String> {
     if g < 1 {
         return Err(err("非法代号"));
     }
@@ -1500,6 +1497,17 @@ pub(super) fn plan_for_layout(
             sc::frame_calls_on_thread() - observed_before.1,
         ))
     });
+    Ok(new)
+}
+/// `layout` 由调用方取自库内 meta `rule_revision`（[`Layout::of_rule`]），只定公开数组次序。
+pub(super) fn plan_for_layout(
+    s: &mut (impl CodecStore + ?Sized),
+    layout: Layout,
+    objects: &[ProducedObject],
+    old: &[Entry],
+    g: i64,
+) -> Result<Plan, String> {
+    let new = collect_candidates_for_layout(s, objects, g)?;
     plan_from_candidates(s, layout, new, old, g)
 }
 
@@ -1532,7 +1540,7 @@ pub(super) fn plan_native_union(
     }
     plan_from_candidates(s, layout, new, old, g)
 }
-fn plan_from_candidates(
+pub(super) fn plan_from_candidates(
     s: &mut (impl CodecStore + ?Sized),
     layout: Layout,
     new: sc::CodecVec<Entry>,

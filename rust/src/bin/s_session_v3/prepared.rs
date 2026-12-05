@@ -1333,9 +1333,29 @@ impl Runtime {
             };
         #[cfg(feature = "s_incremental")]
         let products = if use_tx_mat {
-            // 仅在 object_index::plan_for_layout（#1488 候选字段 SQL 对拍锁）之后再启用独占事务读缓存，
-            // 保持候选字段路径的真实 SQL 读数对拍不变，同时覆盖后续 source_audit 与 finish_node_products。
-            let (generated, objects) = {
+            // 候选字段循环（#1488 候选字段 SQL 对拍锁）仍跑在 plain TxStore 上；
+            // 生成、plan_from_candidates（at_cut/wire_at）与后续 source_audit/finish_node_products 使用独占事务读缓存。
+            let generated = {
+                let mut gen_store = BusinessTxStore {
+                    inner: content_store::TxMaterialStore::new(tx).map_err(err)?,
+                    budget: None,
+                };
+                sc::write_value(&mut gen_store, &scope_value).map_err(err)?;
+                let generator = self.generator.as_mut().ok_or_else(|| err("生成器未绑定"))?;
+                #[cfg(test)]
+                state::trace_stage("generate", "full", generation);
+                // #1640 D2 出生锁：完整分支只容许 startup/abandon/discard 三种入口，steady 出现即违例。
+                #[cfg(all(test, feature = "s_incremental"))]
+                {
+                    state::trace_birth(self.birth_entry, generation);
+                    self.birth_entry = "steady";
+                }
+                generator.generate_with_allocation(&mut gen_store, &input, None)?
+            };
+            #[cfg(test)]
+            state::trace_stage("object_plan", "full", generation);
+            let layout = super::layout::Layout::of_rule(&metadata.rule_revision)?;
+            let candidates = {
                 let mut plain_store = BusinessTxStore {
                     #[cfg(test)]
                     inner: content_store::TxStore::new_with_stage(tx, stage)
@@ -1347,13 +1367,9 @@ impl Runtime {
                         .with_work(work),
                     budget: None,
                 };
-                self.generate_objects_for_layout(
+                object_index::collect_candidates_for_layout(
                     &mut plain_store,
-                    None,
-                    &input,
-                    &audited,
-                    &metadata,
-                    &scope_value,
+                    &generated.objects,
                     generation,
                 )?
             };
@@ -1361,6 +1377,13 @@ impl Runtime {
                 inner: content_store::TxMaterialStore::new(tx).map_err(err)?,
                 budget: None,
             };
+            let objects = object_index::plan_from_candidates(
+                &mut store,
+                layout,
+                candidates,
+                &audited.objects,
+                generation,
+            )?;
             self.finish_generated_products(
                 &mut store,
                 None,
