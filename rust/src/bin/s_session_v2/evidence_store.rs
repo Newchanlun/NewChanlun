@@ -2510,33 +2510,24 @@ impl<'a> Reader<'a> {
         let admission = NativeAdmission(self.work);
         let plain_uncached =
             self.work.is_none() && self.owned.is_none() && !cache::retention_enabled();
-        let (check, preloaded_expanded, preloaded_slots) =
-            if plain_uncached && !self.conn.is_autocommit() {
-                let (check, expanded, out_overflow) = self
-                    .closure_and_expand_plain_tx(root_key)
-                    .map_err(|error| {
-                        #[cfg(test)]
-                        cache::counter(|c| c.reuse_gate_not_reached += 1);
-                        error
-                    })?;
-                (check, Some((expanded, out_overflow)), None)
-            } else if plain_uncached {
-                let (check, _slots) =
-                    self.closure_plain_uncached(root_key, false)
-                        .map_err(|error| {
-                            #[cfg(test)]
-                            cache::counter(|c| c.reuse_gate_not_reached += 1);
-                            error
-                        })?;
-                (check, None, None)
-            } else {
-                let check = self.closure_typed(root_key).map_err(|error| {
+        let (check, preloaded_slots) = if plain_uncached {
+            let capture_slots = !self.conn.is_autocommit();
+            let (check, slots) = self
+                .closure_plain_uncached(root_key, capture_slots)
+                .map_err(|error| {
                     #[cfg(test)]
                     cache::counter(|c| c.reuse_gate_not_reached += 1);
                     error
                 })?;
-                (check, None, None)
-            };
+            (check, capture_slots.then_some(slots))
+        } else {
+            let check = self.closure_typed(root_key).map_err(|error| {
+                #[cfg(test)]
+                cache::counter(|c| c.reuse_gate_not_reached += 1);
+                error
+            })?;
+            (check, None)
+        };
         #[cfg(test)]
         let mut reuse_outcome = check.reuse_outcome;
         if !check.originals_verified {
@@ -2608,18 +2599,7 @@ impl<'a> Reader<'a> {
                 }
             }
             None => {
-                let expanded = if let Some((out, out_overflow)) = preloaded_expanded {
-                    if out_overflow || out.len() as u64 != check.row.expanded_length {
-                        return Err("StorageUnavailable：证据图实际展开超过根声明长度".into());
-                    }
-                    if sha256_hex(&out) != check.row.content_sha256.as_str() {
-                        return Err(format!(
-                            "StorageUnavailable：私有根 `{root_key}` 展开字节与登记摘要不符（内容被改）"
-                        )
-                        .into());
-                    }
-                    CodecVec::from_plain(out)
-                } else if plain_uncached {
+                let expanded = if plain_uncached {
                     self.expand_plain_uncached(root_key, &check.row, preloaded_slots)?
                 } else {
                     self.expand_work_typed(root_key, &check.row)?
@@ -2953,544 +2933,6 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
-    /// 事务内无持久缓存单趟闭包核验 + 展开（`work=None`, `owned=None`, `retention_enabled=false`,
-    /// `!conn.is_autocommit()`）：每个唯一节点在本次 `read_root` 内只读一次 SQLite、只核一次 SHA-256，
-    /// 不跨根复用展开区间（`retained_bytes == 0`、`capture_bytes_now == 0`），同时保留原两趟的
-    /// 环检测、节点声明长度、未声明参数槽（最小槽号）、根闭包长度与 SHA-256 错误顺序。
-    fn closure_and_expand_plain_tx(
-        &mut self,
-        root_key: &str,
-    ) -> Result<(ClosureCheck, Vec<u8>, bool), MixedJsonError> {
-        enum SingleFrame {
-            Open([u8; 32]),
-            Seq {
-                id: [u8; 32],
-                declared_length: u64,
-                out_start: usize,
-                derived_len: u64,
-                slot_bytes: u64,
-                payload_start: usize,
-                payload_end: usize,
-                pos: usize,
-                pending_child: Option<[u8; 32]>,
-                children: Vec<[u8; 32]>,
-            },
-        }
-        enum SingleAction {
-            Leaf {
-                declared: u64,
-            },
-            FlatSeq {
-                out_start: usize,
-                derived_len: u64,
-                slot_bytes: u64,
-                declared: u64,
-            },
-            BranchSeq {
-                declared: u64,
-                payload_start: usize,
-                payload_end: usize,
-            },
-        }
-
-        #[inline]
-        fn push_bytes(
-            out: &mut Vec<u8>,
-            out_overflow: &mut bool,
-            bytes: &[u8],
-            declared_root: u64,
-        ) {
-            if *out_overflow {
-                return;
-            }
-            let Some(next) = (out.len() as u64).checked_add(bytes.len() as u64) else {
-                *out_overflow = true;
-                return;
-            };
-            if next > declared_root {
-                *out_overflow = true;
-            } else {
-                out.extend_from_slice(bytes);
-            }
-        }
-
-        #[inline]
-        fn push_span(
-            out: &mut Vec<u8>,
-            out_overflow: &mut bool,
-            start: usize,
-            end: usize,
-            declared_root: u64,
-        ) {
-            if *out_overflow {
-                return;
-            }
-            let span_len = (end - start) as u64;
-            let Some(next) = (out.len() as u64).checked_add(span_len) else {
-                *out_overflow = true;
-                return;
-            };
-            if next > declared_root {
-                *out_overflow = true;
-            } else {
-                out.extend_from_within(start..end);
-            }
-        }
-
-        #[inline]
-        fn expand_flat_seq(
-            payload: &[u8],
-            param_bytes: &[Vec<u8>],
-            out: &mut Vec<u8>,
-            out_overflow: &mut bool,
-            first_bad_slot: &mut Option<u16>,
-            expanded_len: u64,
-        ) -> (u64, u64) {
-            let mut p = 0usize;
-            let mut derived_len = 0u64;
-            let mut slot_bytes = 0u64;
-            while p < payload.len() {
-                match payload[p] {
-                    TAG_LIT => {
-                        let blen = u32::from_be_bytes([
-                            payload[p + 1],
-                            payload[p + 2],
-                            payload[p + 3],
-                            payload[p + 4],
-                        ]) as usize;
-                        let s = p + 5;
-                        let e = s + blen;
-                        derived_len = derived_len.saturating_add(blen as u64);
-                        push_bytes(out, out_overflow, &payload[s..e], expanded_len);
-                        p = e;
-                    }
-                    TAG_SLOT => {
-                        let idx = u16::from_be_bytes([payload[p + 1], payload[p + 2]]);
-                        if let Some(bytes) = param_bytes.get(idx as usize) {
-                            slot_bytes = slot_bytes.saturating_add(bytes.len() as u64);
-                            push_bytes(out, out_overflow, bytes, expanded_len);
-                        } else {
-                            *first_bad_slot = Some(first_bad_slot.map_or(idx, |cur| cur.min(idx)));
-                            *out_overflow = true;
-                        }
-                        p += 3;
-                    }
-                    _ => unreachable!("validated above"),
-                }
-            }
-            (derived_len, slot_bytes)
-        }
-
-        let row = read_root_row_typed(self.conn, root_key, None, None)?
-            .ok_or_else(|| format!("StorageUnavailable：私有根 `{root_key}` 缺失"))?;
-        let mut stmt = self
-            .conn
-            .prepare_cached(
-                "SELECT node_kind,payload,expanded_length FROM s_evidence_nodes WHERE node_id=?1",
-            )
-            .map_err(|e| {
-                crate::v3::business_json::mixed_diagnostic(format_args!(
-                    "StorageUnavailable：读私有节点失败：{e}"
-                ))
-            })?;
-        let mut param_bytes: Vec<Vec<u8>> = Vec::with_capacity(row.slots.len());
-        for id in &row.slots {
-            if self.plain_touched.insert(*id) {
-                cache::mark_reachable_admitted(self.conn_id, *id, None)?;
-            }
-            if let Some(cached) = self.tx_nodes.as_ref().and_then(|c| c.get(id)) {
-                if cached.kind != KIND_LEAF {
-                    return Err(format!(
-                        "StorageUnavailable：私有根 `{root_key}` 参数槽引用了非叶节点"
-                    )
-                    .into());
-                }
-                param_bytes.push(cached.payload.clone());
-                continue;
-            }
-            let fetched: Result<(i64, u64, bool, Vec<u8>), String> = stmt
-                .query_row(params![&id[..]], |r| {
-                    let kind: i64 = r.get(0)?;
-                    let payload = row_blob(r, 1)?;
-                    let len: i64 = r.get(2)?;
-                    match verify_node_row(id, kind, payload, len) {
-                        Ok(declared) => {
-                            let has_ref = if kind != KIND_LEAF {
-                                match validate_seq_tags_plain(payload) {
-                                    Ok(v) => v,
-                                    Err(e) => return Ok(Err(e)),
-                                }
-                            } else {
-                                false
-                            };
-                            #[cfg(test)]
-                            cache::counter(|c| {
-                                c.node_rows_read += 1;
-                                c.node_payload_bytes_read += payload.len();
-                                c.capture_node_admission_rejected += 1;
-                            });
-                            Ok(Ok((kind, declared, has_ref, payload.to_vec())))
-                        }
-                        Err(e) => Ok(Err(e)),
-                    }
-                })
-                .optional()
-                .map_err(|e| {
-                    crate::v3::business_json::mixed_diagnostic(format_args!(
-                        "StorageUnavailable：读私有节点失败：{e}"
-                    ))
-                })?
-                .ok_or_else(|| format!("StorageUnavailable：私有节点 {} 缺失", hex(id)))?;
-            let (kind, declared, has_ref, payload) = fetched?;
-            if let Some(cache) = self.tx_nodes.as_mut() {
-                cache.try_insert(*id, kind, declared, has_ref, &payload);
-            }
-            if kind != KIND_LEAF {
-                return Err(format!(
-                    "StorageUnavailable：私有根 `{root_key}` 参数槽引用了非叶节点"
-                )
-                .into());
-            }
-            param_bytes.push(payload);
-        }
-
-        let expanded_len = row.expanded_length;
-        let mut out: Vec<u8> = Vec::with_capacity(expanded_len.min(65536) as usize);
-        let mut out_overflow = false;
-        let mut first_bad_slot: Option<u16> = None;
-        let mut payload_arena: Vec<u8> = Vec::with_capacity(1024);
-        let mut stack: Vec<SingleFrame> = Vec::with_capacity(32);
-        let mut on_path: NodeSet = NodeSet::default();
-        // node_id -> (out_start, out_end, derived_len, slot_bytes, subtree_digest)
-        let mut completed: NodeMap<(usize, usize, u64, u64, [u8; 32])> = NodeMap::default();
-        stack.push(SingleFrame::Open(row.node));
-
-        while let Some(top) = stack.last_mut() {
-            match top {
-                SingleFrame::Open(id_ref) => {
-                    let id = *id_ref;
-                    stack.pop();
-                    if completed.contains_key(&id) {
-                        continue;
-                    }
-                    if on_path.contains(&id) {
-                        return Err(format!(
-                            "StorageUnavailable：私有图闭包出现环（节点 {} 自引用）",
-                            hex(&id)
-                        )
-                        .into());
-                    }
-                    if self.plain_touched.insert(id) {
-                        cache::mark_reachable_admitted(self.conn_id, id, None)?;
-                    }
-                    let out_start = out.len();
-                    let action = if let Some(cached) =
-                        self.tx_nodes.as_ref().and_then(|c| c.get(&id))
-                    {
-                        if cached.kind == KIND_LEAF {
-                            push_bytes(&mut out, &mut out_overflow, &cached.payload, expanded_len);
-                            SingleAction::Leaf {
-                                declared: cached.declared,
-                            }
-                        } else if !cached.has_ref {
-                            let (derived_len, slot_bytes) = expand_flat_seq(
-                                &cached.payload,
-                                &param_bytes,
-                                &mut out,
-                                &mut out_overflow,
-                                &mut first_bad_slot,
-                                expanded_len,
-                            );
-                            SingleAction::FlatSeq {
-                                out_start,
-                                derived_len,
-                                slot_bytes,
-                                declared: cached.declared,
-                            }
-                        } else {
-                            let payload_start = payload_arena.len();
-                            payload_arena.extend_from_slice(&cached.payload);
-                            let payload_end = payload_arena.len();
-                            SingleAction::BranchSeq {
-                                declared: cached.declared,
-                                payload_start,
-                                payload_end,
-                            }
-                        }
-                    } else {
-                        let tx_cache = self.tx_nodes.as_mut();
-                        let step: Result<SingleAction, String> = stmt
-                            .query_row(params![&id[..]], |r| {
-                                let kind: i64 = r.get(0)?;
-                                let payload = row_blob(r, 1)?;
-                                let len: i64 = r.get(2)?;
-                                let declared = match verify_node_row(&id, kind, payload, len) {
-                                    Ok(d) => d,
-                                    Err(e) => return Ok(Err(e)),
-                                };
-                                if kind == KIND_LEAF {
-                                    #[cfg(test)]
-                                    cache::counter(|c| {
-                                        c.node_rows_read += 1;
-                                        c.node_payload_bytes_read += payload.len();
-                                        c.capture_node_admission_rejected += 1;
-                                    });
-                                    if let Some(cache) = tx_cache {
-                                        cache.try_insert(id, kind, declared, false, payload);
-                                    }
-                                    push_bytes(&mut out, &mut out_overflow, payload, expanded_len);
-                                    return Ok(Ok(SingleAction::Leaf { declared }));
-                                }
-                                let has_ref = match validate_seq_tags_plain(payload) {
-                                    Ok(v) => v,
-                                    Err(e) => return Ok(Err(e)),
-                                };
-                                #[cfg(test)]
-                                cache::counter(|c| {
-                                    c.node_rows_read += 1;
-                                    c.node_payload_bytes_read += payload.len();
-                                    c.capture_node_admission_rejected += 1;
-                                });
-                                if let Some(cache) = tx_cache {
-                                    cache.try_insert(id, kind, declared, has_ref, payload);
-                                }
-                                if !has_ref {
-                                    let (derived_len, slot_bytes) = expand_flat_seq(
-                                        payload,
-                                        &param_bytes,
-                                        &mut out,
-                                        &mut out_overflow,
-                                        &mut first_bad_slot,
-                                        expanded_len,
-                                    );
-                                    return Ok(Ok(SingleAction::FlatSeq {
-                                        out_start,
-                                        derived_len,
-                                        slot_bytes,
-                                        declared,
-                                    }));
-                                }
-                                let payload_start = payload_arena.len();
-                                payload_arena.extend_from_slice(payload);
-                                let payload_end = payload_arena.len();
-                                Ok(Ok(SingleAction::BranchSeq {
-                                    declared,
-                                    payload_start,
-                                    payload_end,
-                                }))
-                            })
-                            .optional()
-                            .map_err(|e| {
-                                crate::v3::business_json::mixed_diagnostic(format_args!(
-                                    "StorageUnavailable：读私有节点失败：{e}"
-                                ))
-                            })?
-                            .ok_or_else(|| {
-                                format!("StorageUnavailable：私有节点 {} 缺失", hex(&id))
-                            })?;
-                        step?
-                    };
-                    match action {
-                        SingleAction::Leaf { declared } => {
-                            let digest = node_subtree_digest(KIND_LEAF, &id, declared, &[]);
-                            completed.entry(id).or_insert((
-                                out_start,
-                                out.len(),
-                                declared,
-                                0,
-                                digest,
-                            ));
-                        }
-                        SingleAction::FlatSeq {
-                            out_start,
-                            derived_len,
-                            slot_bytes,
-                            declared,
-                        } => {
-                            if derived_len != declared {
-                                return Err(format!(
-                                    "StorageUnavailable：私有节点 {} 声明长度 {} 与实际展开 {derived_len} 不符",
-                                    hex(&id),
-                                    declared
-                                )
-                                .into());
-                            }
-                            let digest = node_subtree_digest(KIND_SEQ, &id, derived_len, &[]);
-                            completed.entry(id).or_insert((
-                                out_start,
-                                out.len(),
-                                derived_len,
-                                slot_bytes,
-                                digest,
-                            ));
-                        }
-                        SingleAction::BranchSeq {
-                            declared,
-                            payload_start,
-                            payload_end,
-                        } => {
-                            on_path.insert(id);
-                            stack.push(SingleFrame::Seq {
-                                id,
-                                declared_length: declared,
-                                out_start,
-                                derived_len: 0,
-                                slot_bytes: 0,
-                                payload_start,
-                                payload_end,
-                                pos: 0,
-                                pending_child: None,
-                                children: Vec::new(),
-                            });
-                        }
-                    }
-                }
-                SingleFrame::Seq {
-                    id,
-                    declared_length,
-                    out_start,
-                    derived_len,
-                    slot_bytes,
-                    payload_start,
-                    payload_end,
-                    pos,
-                    pending_child,
-                    children,
-                } => {
-                    if let Some(child_id) = pending_child.take() {
-                        let Some(&(_, _, cderived, cslots, _)) = completed.get(&child_id) else {
-                            return Err(format!(
-                                "StorageUnavailable：私有节点 {} 的子节点 {} 未在闭包内结算",
-                                hex(id),
-                                hex(&child_id)
-                            )
-                            .into());
-                        };
-                        *derived_len = derived_len.saturating_add(cderived);
-                        *slot_bytes = slot_bytes.saturating_add(cslots);
-                    }
-                    let payload = &payload_arena[*payload_start..*payload_end];
-                    let mut next_open: Option<[u8; 32]> = None;
-                    while *pos < payload.len() {
-                        match payload[*pos] {
-                            TAG_LIT => {
-                                let blen = u32::from_be_bytes([
-                                    payload[*pos + 1],
-                                    payload[*pos + 2],
-                                    payload[*pos + 3],
-                                    payload[*pos + 4],
-                                ]) as usize;
-                                let s = *pos + 5;
-                                let e = s + blen;
-                                *derived_len = derived_len.saturating_add(blen as u64);
-                                push_bytes(
-                                    &mut out,
-                                    &mut out_overflow,
-                                    &payload[s..e],
-                                    expanded_len,
-                                );
-                                *pos = e;
-                            }
-                            TAG_SLOT => {
-                                let idx =
-                                    u16::from_be_bytes([payload[*pos + 1], payload[*pos + 2]]);
-                                if let Some(bytes) = param_bytes.get(idx as usize) {
-                                    *slot_bytes = slot_bytes.saturating_add(bytes.len() as u64);
-                                    push_bytes(&mut out, &mut out_overflow, bytes, expanded_len);
-                                } else {
-                                    first_bad_slot =
-                                        Some(first_bad_slot.map_or(idx, |cur| cur.min(idx)));
-                                    out_overflow = true;
-                                }
-                                *pos += 3;
-                            }
-                            TAG_REF => {
-                                let mut ref_id = [0u8; 32];
-                                ref_id.copy_from_slice(&payload[*pos + 1..*pos + 33]);
-                                *pos += 33;
-                                children.push(ref_id);
-                                if let Some(&(cs, ce, cderived, cslots, _)) = completed.get(&ref_id)
-                                {
-                                    *derived_len = derived_len.saturating_add(cderived);
-                                    *slot_bytes = slot_bytes.saturating_add(cslots);
-                                    push_span(&mut out, &mut out_overflow, cs, ce, expanded_len);
-                                    continue;
-                                }
-                                *pending_child = Some(ref_id);
-                                next_open = Some(ref_id);
-                                break;
-                            }
-                            _ => unreachable!("validated above"),
-                        }
-                    }
-                    if let Some(ref_id) = next_open {
-                        stack.push(SingleFrame::Open(ref_id));
-                    } else {
-                        let id = *id;
-                        let declared_length = *declared_length;
-                        let out_start = *out_start;
-                        let derived_len = *derived_len;
-                        let slot_bytes = *slot_bytes;
-                        let payload_start = *payload_start;
-                        let children = std::mem::take(children);
-                        stack.pop();
-                        on_path.remove(&id);
-                        payload_arena.truncate(payload_start);
-                        if derived_len != declared_length {
-                            return Err(format!(
-                                "StorageUnavailable：私有节点 {} 声明长度 {} 与实际展开 {derived_len} 不符",
-                                hex(&id),
-                                declared_length
-                            )
-                            .into());
-                        }
-                        let digest = node_subtree_digest(KIND_SEQ, &id, derived_len, &children);
-                        completed.entry(id).or_insert((
-                            out_start,
-                            out.len(),
-                            derived_len,
-                            slot_bytes,
-                            digest,
-                        ));
-                    }
-                }
-            }
-        }
-        let Some(&(_, _, derived_len, root_slots, subtree_digest)) = completed.get(&row.node)
-        else {
-            return Err(MixedJsonError::Business(
-                "StorageUnavailable：私有节点派生量缺失（实现缺陷）".into(),
-            ));
-        };
-        if first_bad_slot.is_some() {
-            return Err(format!(
-                "StorageUnavailable：私有根 `{root_key}` 引用了未声明的参数槽 {}",
-                param_bytes.len()
-            )
-            .into());
-        }
-        if derived_len.saturating_add(root_slots) != row.expanded_length {
-            return Err(format!(
-                "StorageUnavailable：私有根 `{root_key}` 展开长度不符（声明 {}，闭包合计 {}）",
-                row.expanded_length,
-                derived_len.saturating_add(root_slots)
-            )
-            .into());
-        }
-        let digest = closure_digest(&row, &subtree_digest);
-        Ok((
-            ClosureCheck {
-                row,
-                digest,
-                originals_verified: false,
-                #[cfg(test)]
-                reuse_outcome: Some(cache::ReuseOutcome::RootCertAbsent),
-            },
-            out,
-            out_overflow,
-        ))
-    }
-
     /// 无持久缓存普通闭包快路径（`work=None`, `owned=None`, `retention_enabled=false`）：
     /// 复用单条 hoisted `prepare_cached` + SQLite 零拷贝 blob 校验，每个 SEQ 节点仅读一次、
     /// 单遍解析标签与子引用，零 `Arc<Cert>` 分配；同时严格保持所有校验顺序、错误文案与可达记账。
@@ -3521,6 +2963,20 @@ impl<'a> Reader<'a> {
             if self.plain_touched.insert(*id) {
                 cache::mark_reachable_admitted(self.conn_id, *id, None)?;
             }
+            if let Some(cached) = self.tx_nodes.as_ref().and_then(|c| c.get(id)) {
+                if cached.kind != KIND_LEAF {
+                    return Err(format!(
+                        "StorageUnavailable：私有根 `{root_key}` 参数槽引用了非叶节点"
+                    )
+                    .into());
+                }
+                slot_len.push(cached.declared);
+                if capture_slots {
+                    slot_bytes.push(cached.payload.clone());
+                }
+                continue;
+            }
+            let tx_cache = self.tx_nodes.as_mut();
             let fetched: Result<(i64, u64, Option<Vec<u8>>), String> = stmt
                 .query_row(params![&id[..]], |r| {
                     let kind: i64 = r.get(0)?;
@@ -3528,17 +2984,23 @@ impl<'a> Reader<'a> {
                     let len: i64 = r.get(2)?;
                     match verify_node_row(id, kind, payload, len) {
                         Ok(declared) => {
-                            if kind != KIND_LEAF {
-                                if let Err(e) = validate_seq_tags_plain(payload) {
-                                    return Ok(Err(e));
+                            let has_ref = if kind != KIND_LEAF {
+                                match validate_seq_tags_plain(payload) {
+                                    Ok(v) => v,
+                                    Err(e) => return Ok(Err(e)),
                                 }
-                            }
+                            } else {
+                                false
+                            };
                             #[cfg(test)]
                             cache::counter(|c| {
                                 c.node_rows_read += 1;
                                 c.node_payload_bytes_read += payload.len();
                                 c.capture_node_admission_rejected += 1;
                             });
+                            if let Some(cache) = tx_cache {
+                                cache.try_insert(*id, kind, declared, has_ref, payload);
+                            }
                             let bytes =
                                 (capture_slots && kind == KIND_LEAF).then(|| payload.to_vec());
                             Ok(Ok((kind, declared, bytes)))
@@ -3661,8 +3123,62 @@ impl<'a> Reader<'a> {
                     if self.plain_touched.insert(id) {
                         cache::mark_reachable_admitted(self.conn_id, id, None)?;
                     }
-                    let outcome: Result<OpenOutcome, String> = stmt
-                        .query_row(params![&id[..]], |r| {
+                    let outcome: Result<OpenOutcome, String> = if let Some(cached) =
+                        self.tx_nodes.as_ref().and_then(|c| c.get(&id))
+                    {
+                        if cached.kind == KIND_LEAF {
+                            Ok(OpenOutcome::Leaf {
+                                declared: cached.declared,
+                            })
+                        } else {
+                            let payload = cached.payload.as_slice();
+                            let mut i = 0usize;
+                            let mut lit_len = 0u64;
+                            let mut direct_slots: Vec<u64> = Vec::new();
+                            let mut children: Vec<[u8; 32]> = Vec::new();
+                            while i < payload.len() {
+                                match payload[i] {
+                                    TAG_LIT => {
+                                        let blen = u32::from_be_bytes([
+                                            payload[i + 1],
+                                            payload[i + 2],
+                                            payload[i + 3],
+                                            payload[i + 4],
+                                        ])
+                                            as usize;
+                                        lit_len = lit_len.saturating_add(blen as u64);
+                                        i += 5 + blen;
+                                    }
+                                    TAG_REF => {
+                                        let mut child = [0u8; 32];
+                                        child.copy_from_slice(&payload[i + 1..i + 33]);
+                                        children.push(child);
+                                        i += 33;
+                                    }
+                                    TAG_SLOT => {
+                                        let idx =
+                                            u16::from_be_bytes([payload[i + 1], payload[i + 2]])
+                                                as usize;
+                                        if direct_slots.len() <= idx {
+                                            direct_slots.resize(idx + 1, 0);
+                                        }
+                                        direct_slots[idx] = direct_slots[idx].saturating_add(1);
+                                        i += 3;
+                                    }
+                                    _ => unreachable!("validated before TxNodeCache insert"),
+                                }
+                            }
+                            Ok(OpenOutcome::Seq(CloseSeq {
+                                id,
+                                declared_length: cached.declared,
+                                lit_len,
+                                direct_slots,
+                                children,
+                            }))
+                        }
+                    } else {
+                        let tx_cache = self.tx_nodes.as_mut();
+                        stmt.query_row(params![&id[..]], |r| {
                             let kind: i64 = r.get(0)?;
                             let payload = row_blob(r, 1)?;
                             let len: i64 = r.get(2)?;
@@ -3677,6 +3193,9 @@ impl<'a> Reader<'a> {
                                     c.node_payload_bytes_read += payload.len();
                                     c.capture_node_admission_rejected += 1;
                                 });
+                                if let Some(cache) = tx_cache {
+                                    cache.try_insert(id, kind, declared, false, payload);
+                                }
                                 return Ok(Ok(OpenOutcome::Leaf { declared }));
                             }
                             let mut i = 0usize;
@@ -3746,6 +3265,9 @@ impl<'a> Reader<'a> {
                                 c.node_payload_bytes_read += payload.len();
                                 c.capture_node_admission_rejected += 1;
                             });
+                            if let Some(cache) = tx_cache {
+                                cache.try_insert(id, kind, declared, !children.is_empty(), payload);
+                            }
                             Ok(Ok(OpenOutcome::Seq(CloseSeq {
                                 id,
                                 declared_length: declared,
@@ -3760,7 +3282,8 @@ impl<'a> Reader<'a> {
                                 "StorageUnavailable：读私有节点失败：{e}"
                             ))
                         })?
-                        .ok_or_else(|| format!("StorageUnavailable：私有节点 {} 缺失", hex(&id)))?;
+                        .ok_or_else(|| format!("StorageUnavailable：私有节点 {} 缺失", hex(&id)))?
+                    };
                     match outcome? {
                         OpenOutcome::Leaf { declared } => {
                             let digest = node_subtree_digest(KIND_LEAF, &id, declared, &[]);
@@ -3974,6 +3497,47 @@ impl<'a> Reader<'a> {
             Ok(())
         }
 
+        #[inline]
+        fn expand_flat_seq_plain(
+            payload: &[u8],
+            param_bytes: &[Vec<u8>],
+            out: &mut Vec<u8>,
+            slot_bytes: &mut u64,
+            expanded_len: u64,
+            root_key: &str,
+        ) -> Result<(), String> {
+            let mut p = 0usize;
+            while p < payload.len() {
+                match payload[p] {
+                    TAG_LIT => {
+                        let blen = u32::from_be_bytes([
+                            payload[p + 1],
+                            payload[p + 2],
+                            payload[p + 3],
+                            payload[p + 4],
+                        ]) as usize;
+                        let s = p + 5;
+                        let e = s + blen;
+                        append_plain(out, &payload[s..e], expanded_len)?;
+                        p = e;
+                    }
+                    TAG_SLOT => {
+                        let idx = u16::from_be_bytes([payload[p + 1], payload[p + 2]]);
+                        let Some(bytes) = param_bytes.get(idx as usize) else {
+                            return Err(format!(
+                                "StorageUnavailable：私有根 `{root_key}` 参数槽 {idx} 越界"
+                            ));
+                        };
+                        append_plain(out, bytes, expanded_len)?;
+                        *slot_bytes += bytes.len() as u64;
+                        p += 3;
+                    }
+                    _ => unreachable!("validated above"),
+                }
+            }
+            Ok(())
+        }
+
         let expanded_len = row.expanded_length;
         let hash = row.content_sha256.as_str();
         let root = row.node;
@@ -3996,19 +3560,35 @@ impl<'a> Reader<'a> {
                     if self.plain_touched.insert(*id) {
                         cache::mark_reachable_admitted(self.conn_id, *id, None)?;
                     }
+                    if let Some(cached) = self.tx_nodes.as_ref().and_then(|c| c.get(id)) {
+                        if cached.kind != KIND_LEAF {
+                            return Err(format!(
+                                "StorageUnavailable：私有根 `{root_key}` 参数槽引用了非叶节点"
+                            )
+                            .into());
+                        }
+                        loaded.push(cached.payload.clone());
+                        continue;
+                    }
+                    let tx_cache = self.tx_nodes.as_mut();
                     let fetched: Result<(i64, Vec<u8>), String> = stmt
                         .query_row(params![&id[..]], |r| {
                             let kind: i64 = r.get(0)?;
                             let payload = row_blob(r, 1)?;
                             let len: i64 = r.get(2)?;
                             match verify_node_row(id, kind, payload, len) {
-                                Ok(_declared) => {
+                                Ok(declared) => {
                                     #[cfg(test)]
                                     cache::counter(|c| {
                                         c.node_rows_read += 1;
                                         c.node_payload_bytes_read += payload.len();
                                         c.capture_node_admission_rejected += 1;
                                     });
+                                    if kind == KIND_LEAF {
+                                        if let Some(cache) = tx_cache {
+                                            cache.try_insert(*id, kind, declared, false, payload);
+                                        }
+                                    }
                                     Ok(Ok((kind, payload.to_vec())))
                                 }
                                 Err(e) => Ok(Err(e)),
@@ -4059,8 +3639,39 @@ impl<'a> Reader<'a> {
                     }
                     let start_before = out.len();
                     let slot_before = slot_bytes;
-                    let step: Result<StepAction, String> = stmt
-                        .query_row(params![&id[..]], |r| {
+                    let step: Result<StepAction, String> = if let Some(cached) =
+                        self.tx_nodes.as_ref().and_then(|c| c.get(&id))
+                    {
+                        if cached.kind == KIND_LEAF {
+                            append_plain(&mut out, &cached.payload, expanded_len)
+                                .map(|()| StepAction::Leaf)
+                        } else if !cached.has_ref {
+                            expand_flat_seq_plain(
+                                &cached.payload,
+                                &param_bytes,
+                                &mut out,
+                                &mut slot_bytes,
+                                expanded_len,
+                                root_key,
+                            )
+                            .map(|()| StepAction::FlatSeq {
+                                start: start_before,
+                                slot_bytes_at_open: slot_before,
+                                declared: cached.declared,
+                            })
+                        } else {
+                            let payload_start = payload_arena.len();
+                            payload_arena.extend_from_slice(&cached.payload);
+                            let payload_end = payload_arena.len();
+                            Ok(StepAction::BranchSeq {
+                                declared: cached.declared,
+                                payload_start,
+                                payload_end,
+                            })
+                        }
+                    } else {
+                        let tx_cache = self.tx_nodes.as_mut();
+                        stmt.query_row(params![&id[..]], |r| {
                             let kind: i64 = r.get(0)?;
                             let payload = row_blob(r, 1)?;
                             let len: i64 = r.get(2)?;
@@ -4075,6 +3686,9 @@ impl<'a> Reader<'a> {
                                     c.node_payload_bytes_read += payload.len();
                                     c.capture_node_admission_rejected += 1;
                                 });
+                                if let Some(cache) = tx_cache {
+                                    cache.try_insert(id, kind, declared, false, payload);
+                                }
                                 if let Err(e) = append_plain(&mut out, payload, expanded_len) {
                                     return Ok(Err(e));
                                 }
@@ -4090,47 +3704,19 @@ impl<'a> Reader<'a> {
                                 c.node_payload_bytes_read += payload.len();
                                 c.capture_node_admission_rejected += 1;
                             });
+                            if let Some(cache) = tx_cache {
+                                cache.try_insert(id, kind, declared, has_ref, payload);
+                            }
                             if !has_ref {
-                                let mut p = 0usize;
-                                while p < payload.len() {
-                                    match payload[p] {
-                                        TAG_LIT => {
-                                            let blen = u32::from_be_bytes([
-                                                payload[p + 1],
-                                                payload[p + 2],
-                                                payload[p + 3],
-                                                payload[p + 4],
-                                            ])
-                                                as usize;
-                                            let s = p + 5;
-                                            let e = s + blen;
-                                            if let Err(err) =
-                                                append_plain(&mut out, &payload[s..e], expanded_len)
-                                            {
-                                                return Ok(Err(err));
-                                            }
-                                            p = e;
-                                        }
-                                        TAG_SLOT => {
-                                            let idx = u16::from_be_bytes([
-                                                payload[p + 1],
-                                                payload[p + 2],
-                                            ]);
-                                            let Some(bytes) = param_bytes.get(idx as usize) else {
-                                                return Ok(Err(format!(
-                                                    "StorageUnavailable：私有根 `{root_key}` 参数槽 {idx} 越界"
-                                                )));
-                                            };
-                                            if let Err(err) =
-                                                append_plain(&mut out, bytes, expanded_len)
-                                            {
-                                                return Ok(Err(err));
-                                            }
-                                            slot_bytes += bytes.len() as u64;
-                                            p += 3;
-                                        }
-                                        _ => unreachable!("validated above"),
-                                    }
+                                if let Err(err) = expand_flat_seq_plain(
+                                    payload,
+                                    &param_bytes,
+                                    &mut out,
+                                    &mut slot_bytes,
+                                    expanded_len,
+                                    root_key,
+                                ) {
+                                    return Ok(Err(err));
                                 }
                                 return Ok(Ok(StepAction::FlatSeq {
                                     start: start_before,
@@ -4153,7 +3739,8 @@ impl<'a> Reader<'a> {
                                 "StorageUnavailable：读私有节点失败：{e}"
                             ))
                         })?
-                        .ok_or_else(|| format!("StorageUnavailable：私有节点 {} 缺失", hex(&id)))?;
+                        .ok_or_else(|| format!("StorageUnavailable：私有节点 {} 缺失", hex(&id)))?
+                    };
                     match step? {
                         StepAction::Leaf => {
                             if let Some(spans) = completed.as_mut() {
@@ -5608,37 +5195,7 @@ mod metadata_regressions {
     }
 
     #[test]
-    fn single_pass_tx_read_root_reads_each_unique_node_once_and_matches_autocommit() {
-        cache::configure(0);
-        let conn = Connection::open_in_memory().unwrap();
-        declare_new(&conn).unwrap();
-        let (_row, expected) = publish_shared_slotted_root(&conn, "batch/tx-once", 9);
-        let auto_root = Reader::new(&conn, 0)
-            .read_root("batch/tx-once", true)
-            .unwrap();
-        let tx = conn.unchecked_transaction().unwrap();
-        assert!(!tx.is_autocommit());
-        cache::counters_reset();
-        let tx_root = Reader::new(&tx, 0)
-            .read_root("batch/tx-once", true)
-            .unwrap();
-        // 单趟闭包+展开：1 个参数叶 + 3 个唯一 SEQ = 4 行（原两趟为 7 行）。
-        assert_eq!(cache::counters_snapshot().node_rows_read, 4);
-        assert_eq!(cache::retained_bytes(), 0);
-        assert_eq!(cache::capture_bytes_now(), 0);
-        assert_eq!(tx_root.bytes.as_ref(), expected.as_slice());
-        assert_eq!(tx_root.bytes.as_ref(), auto_root.bytes.as_ref());
-        assert_eq!(tx_root.closure, auto_root.closure);
-        assert_eq!(tx_root.declared_length, auto_root.declared_length);
-        assert_eq!(tx_root.content_sha256, auto_root.content_sha256);
-        assert_eq!(
-            tx_root.value.as_deref().map(|v| v.as_ref()),
-            auto_root.value.as_deref().map(|v| v.as_ref())
-        );
-    }
-
-    #[test]
-    fn single_pass_tx_read_root_matches_autocommit_errors_verbatim() {
+    fn tx_node_cache_matches_autocommit_errors_verbatim() {
         for damage in [
             "node_length",
             "node_hash",
@@ -5761,10 +5318,9 @@ mod metadata_regressions {
                 .err()
                 .unwrap();
             let tx = conn.unchecked_transaction().unwrap();
-            let tx_err = Reader::new(&tx, 0)
-                .read_root("batch/tx-err", false)
-                .err()
-                .unwrap();
+            let mut reader = Reader::new(&tx, 0);
+            reader.set_tx_node_cache(TxNodeCache::new(1 << 20));
+            let tx_err = reader.read_root("batch/tx-err", false).err().unwrap();
             assert_eq!(tx_err, auto_err, "damage={damage}");
         }
 
@@ -5793,12 +5349,12 @@ mod metadata_regressions {
             .err()
             .unwrap();
         let tx = conn.unchecked_transaction().unwrap();
-        let tx_err = Reader::new(&tx, 0)
-            .read_root("batch/bad-slot", false)
-            .err()
-            .unwrap();
+        let mut reader = Reader::new(&tx, 0);
+        reader.set_tx_node_cache(TxNodeCache::new(1 << 20));
+        let tx_err = reader.read_root("batch/bad-slot", false).err().unwrap();
         assert_eq!(tx_err, auto_err);
         assert!(tx_err.contains("参数槽 0"), "{tx_err}");
+        drop(reader);
         drop(tx);
 
         // 缺子节点优先于未声明参数槽。
@@ -5823,12 +5379,58 @@ mod metadata_regressions {
             .err()
             .unwrap();
         let tx2 = conn.unchecked_transaction().unwrap();
-        let tx_err2 = Reader::new(&tx2, 0)
+        let mut reader2 = Reader::new(&tx2, 0);
+        reader2.set_tx_node_cache(TxNodeCache::new(1 << 20));
+        let tx_err2 = reader2
             .read_root("batch/bad-slot-missing", false)
             .err()
             .unwrap();
         assert_eq!(tx_err2, auto_err2);
         assert!(tx_err2.contains("缺失"), "{tx_err2}");
+    }
+
+    #[test]
+    fn tx_node_cache_rejects_dag_bomb_length_mismatch_before_expanding() {
+        cache::configure(0);
+        let conn = Connection::open_in_memory().unwrap();
+        declare_new(&conn).unwrap();
+        let leaf = b"x";
+        let mut cur_id = node_id(KIND_LEAF, leaf);
+        let mut cur_len = 1u64;
+        conn.execute(
+            "INSERT INTO s_evidence_nodes(node_id,node_kind,payload,expanded_length) VALUES (?1,?2,?3,?4)",
+            params![&cur_id[..], KIND_LEAF, &leaf[..], cur_len as i64],
+        )
+        .unwrap();
+        // 30 层二倍拼接图：1 字节叶逻辑展开至 1 GiB；根误登记 1 GiB + 1。
+        for _ in 0..30 {
+            let mut payload = Vec::with_capacity(66);
+            payload.push(TAG_REF);
+            payload.extend_from_slice(&cur_id);
+            payload.push(TAG_REF);
+            payload.extend_from_slice(&cur_id);
+            cur_id = node_id(KIND_SEQ, &payload);
+            cur_len *= 2;
+            conn.execute(
+                "INSERT INTO s_evidence_nodes(node_id,node_kind,payload,expanded_length) VALUES (?1,?2,?3,?4)",
+                params![&cur_id[..], KIND_SEQ, &payload[..], cur_len as i64],
+            )
+            .unwrap();
+        }
+        let forged_len = cur_len + 1;
+        conn.execute(
+            "INSERT INTO s_evidence_roots(root_key,node_id,slot_ids,expanded_length,content_sha256) VALUES ('batch/dag-bomb',?1,X'',?2,?3)",
+            params![&cur_id[..], forged_len as i64, "0".repeat(64)],
+        )
+        .unwrap();
+        let tx = conn.unchecked_transaction().unwrap();
+        let mut reader = Reader::new(&tx, 0);
+        reader.set_tx_node_cache(TxNodeCache::new(1 << 20));
+        cache::counters_reset();
+        let err = reader.read_root("batch/dag-bomb", false).err().unwrap();
+        assert!(err.contains("展开长度不符"), "{err}");
+        // 必须在闭包阶段直接拒绝，绝不进入展开物化 1 GiB 缓冲。
+        assert_eq!(cache::counters_snapshot().root_expansions, 0);
     }
 
     #[test]
@@ -5838,13 +5440,21 @@ mod metadata_regressions {
         declare_new(&conn).unwrap();
         let (_r1, expected1) = publish_shared_slotted_root(&conn, "batch/tx-cache-1", 9);
         let (_r2, expected2) = publish_shared_slotted_root(&conn, "batch/tx-cache-2", 1000);
+        let auto1 = Reader::new(&conn, 0)
+            .read_root("batch/tx-cache-1", true)
+            .unwrap();
         let tx = conn.unchecked_transaction().unwrap();
         let mut reader = Reader::new(&tx, 0);
         reader.set_tx_node_cache(TxNodeCache::new(1 << 20));
         cache::counters_reset();
-        let first = reader.read_root("batch/tx-cache-1", false).unwrap();
+        let first = reader.read_root("batch/tx-cache-1", true).unwrap();
         assert_eq!(first.bytes.as_ref(), expected1.as_slice());
-        // 首个根：1 参数叶 + 3 共享 SEQ = 4 次 SQLite 行读。
+        assert_eq!(first.closure, auto1.closure);
+        assert_eq!(
+            first.value.as_deref().map(|v| v.as_ref()),
+            auto1.value.as_deref().map(|v| v.as_ref())
+        );
+        // 首个根：闭包读 1 参数叶 + 3 共享 SEQ = 4 次 SQLite 行读；展开阶段全命中 TxNodeCache。
         assert_eq!(cache::counters_snapshot().node_rows_read, 4);
         cache::counters_reset();
         let second = reader.read_root("batch/tx-cache-2", false).unwrap();
@@ -5853,12 +5463,13 @@ mod metadata_regressions {
         assert_eq!(cache::counters_snapshot().node_rows_read, 1);
         assert_eq!(cache::retained_bytes(), 0);
         assert_eq!(cache::capture_bytes_now(), 0);
-        // 零容量上限：退回完整 SQLite 读，结果仍逐字节一致。
+        drop(reader);
+        // 零容量上限：退回完整两趟 SQLite 读（1 槽 + 3 闭包 + 3 展开 = 7 行），结果仍逐字节一致。
         let mut uncapped = Reader::new(&tx, 0);
         uncapped.set_tx_node_cache(TxNodeCache::new(0));
         cache::counters_reset();
         let third = uncapped.read_root("batch/tx-cache-2", false).unwrap();
         assert_eq!(third.bytes.as_ref(), expected2.as_slice());
-        assert_eq!(cache::counters_snapshot().node_rows_read, 4);
+        assert_eq!(cache::counters_snapshot().node_rows_read, 7);
     }
 }
