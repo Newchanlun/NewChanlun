@@ -1,14 +1,7 @@
-=== Static hygiene scan on new Lean files (CommonLaws, DropNine, LevelRelations, ExpandUpper, ParityAlt) ===
-/Volumes/AgentStorage/fm/tmp/fm-pre-2476-nine/NEW4/ChanExplore/LevelRelations.lean:14:本文件包含三部分全部无 `sorry` 的 Lean 内核证明：
+=== Static hygiene scan on all ChanExplore/*.lean, AuditAxioms.lean, verify_2476.lean ===
 /Volumes/AgentStorage/fm/tmp/fm-pre-2476-nine/NEW4/ChanExplore/ExpandUpper.lean:15:本文件证明四件事（全部无 `sorry`）：
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-nine/NEW4/ChanExplore/LevelRelations.lean:14:本文件包含三部分全部无 `sorry` 的 Lean 内核证明：
 /Volumes/AgentStorage/fm/tmp/fm-pre-2476-nine/NEW4/ChanExplore/ParityAlt.lean:13:本文件给出 G 项的全部无 `sorry` Lean 内核证明：
-=== Non-standard axioms check ===
-'ChanExplore.LevelRelations.d_sufficient_expansion_imp_constructive' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'ChanExplore.LevelRelations.d_sufficient_odd_adjacent_core_disjoint_imp_expands' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
-'ChanExplore.ParityAlt.g_l1_alternates_iff_nonlast_blocks_odd' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+=== Axiom audit summary ===
+Total audited theorems: 96
+Allowed axioms only (propext, Classical.choice, Quot.sound): PASS

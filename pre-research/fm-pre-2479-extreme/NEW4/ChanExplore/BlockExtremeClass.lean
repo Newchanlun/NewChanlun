@@ -63,7 +63,7 @@ structure BlockClass where
   hiLoc : ExtLoc
   loLoc : ExtLoc
   netRel : NetRel
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 /-- 全部 192 种理论组合的显式列表（2 × 2 × 4 × 4 × 3 = 192）。 -/
 def allBlockClasses : List BlockClass :=
@@ -202,7 +202,7 @@ theorem coarsen_whole_eq_blockHull (blk : List (Seg P)) (hne : blk ≠ []) (pol 
       simp [List.extract_eq_take_drop]
     refine ⟨⟨pol.dirOf a, hullInterval a.range (tail.map Seg.range),
       tail.foldl (fun source s => source.join s.source) a.source⟩, ?_, ?_, rfl⟩
-    · simp [BlockRule.coarsen, hlen, hex]
+    · simp [BlockRule.coarsen]
     · simp [CoarseDirPolicy.dirOf]
 
 /-- 在主干 `CoarseDirPolicy` 全部选项下，粗化方向与净方向一致当且仅当 `netRel = .aligned`。 -/
@@ -397,14 +397,30 @@ theorem validBaseBlock_classify_possible {blk : List (Seg P)} (hv : ValidBaseBlo
       by_cases hpn_hi_eq : pn = h.hi
       · have hp0_lt_pn : p0 < pn := hpn_hi_eq ▸ hp0_lt_hi
         have hne_end : p0 ≠ pn := ne_of_lt hp0_lt_pn
+        have hhi_loc : extLocOf p0 pn h.hi = .finish := by
+          simp [extLocOf, hp0_ne_hi, hpn_hi_eq]
+        have hnr : netRelOf .up p0 pn = .aligned := by
+          simp [netRelOf, hne_end, hp0_lt_pn]
         by_cases hp0_lo_eq : p0 = h.lo
-        · simp [extLocOf, netRelOf, hp0_ne_hi, hpn_hi_eq, hp0_lo_eq, hpn_ne_lo, hne_end, hp0_lt_pn, IsPossibleClass]
-        · simp [extLocOf, netRelOf, hp0_ne_hi, hpn_hi_eq, hp0_lo_eq, hpn_ne_lo, hne_end, hp0_lt_pn, IsPossibleClass]
-      · by_cases hp0_lo_eq : p0 = h.lo
+        · have hlo_loc : extLocOf p0 pn h.lo = .start := by
+            simp [extLocOf, hp0_lo_eq, hpn_ne_lo]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
+        · have hlo_loc : extLocOf p0 pn h.lo = .interior := by
+            simp [extLocOf, hp0_lo_eq, hpn_ne_lo]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
+      · have hhi_loc : extLocOf p0 pn h.hi = .interior := by
+          simp [extLocOf, hp0_ne_hi, hpn_hi_eq]
+        by_cases hp0_lo_eq : p0 = h.lo
         · have hp0_lt_pn : p0 < pn := hp0_lo_eq.symm ▸ hlo_lt_pn
           have hne_end : p0 ≠ pn := ne_of_lt hp0_lt_pn
-          simp [extLocOf, netRelOf, hp0_ne_hi, hpn_hi_eq, hp0_lo_eq, hpn_ne_lo, hne_end, hp0_lt_pn, IsPossibleClass]
-        · simp [extLocOf, hp0_ne_hi, hpn_hi_eq, hp0_lo_eq, hpn_ne_lo, IsPossibleClass]
+          have hlo_loc : extLocOf p0 pn h.lo = .start := by
+            simp [extLocOf, hp0_lo_eq, hpn_ne_lo]
+          have hnr : netRelOf .up p0 pn = .aligned := by
+            simp [netRelOf, hne_end, hp0_lt_pn]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
+        · have hlo_loc : extLocOf p0 pn h.lo = .interior := by
+            simp [extLocOf, hp0_lo_eq, hpn_ne_lo]
+          simp [hhi_loc, hlo_loc, IsPossibleClass]
     | down =>
       have hlast_dn : (blk.getLast hne).dir = .down := hlast.trans hd
       have hlo_lt_p0 : h.lo < p0 := lo_lt_start_of_head_down hne hv.strict hd
@@ -414,14 +430,30 @@ theorem validBaseBlock_classify_possible {blk : List (Seg P)} (hv : ValidBaseBlo
       by_cases hp0_hi_eq : p0 = h.hi
       · have hpn_lt_p0 : pn < p0 := hp0_hi_eq.symm ▸ hpn_lt_hi
         have hne_end : p0 ≠ pn := ne_of_gt hpn_lt_p0
+        have hhi_loc : extLocOf p0 pn h.hi = .start := by
+          simp [extLocOf, hp0_hi_eq, hpn_ne_hi]
+        have hnr : netRelOf .down p0 pn = .aligned := by
+          simp [netRelOf, hne_end, hpn_lt_p0]
         by_cases hpn_lo_eq : pn = h.lo
-        · simp [extLocOf, netRelOf, hp0_hi_eq, hpn_ne_hi, hp0_ne_lo, hpn_lo_eq, hne_end, hpn_lt_p0, IsPossibleClass]
-        · simp [extLocOf, netRelOf, hp0_hi_eq, hpn_ne_hi, hp0_ne_lo, hpn_lo_eq, hne_end, hpn_lt_p0, IsPossibleClass]
-      · by_cases hpn_lo_eq : pn = h.lo
+        · have hlo_loc : extLocOf p0 pn h.lo = .finish := by
+            simp [extLocOf, hp0_ne_lo, hpn_lo_eq]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
+        · have hlo_loc : extLocOf p0 pn h.lo = .interior := by
+            simp [extLocOf, hp0_ne_lo, hpn_lo_eq]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
+      · have hhi_loc : extLocOf p0 pn h.hi = .interior := by
+          simp [extLocOf, hp0_hi_eq, hpn_ne_hi]
+        by_cases hpn_lo_eq : pn = h.lo
         · have hpn_lt_p0 : pn < p0 := hpn_lo_eq ▸ hlo_lt_p0
           have hne_end : p0 ≠ pn := ne_of_gt hpn_lt_p0
-          simp [extLocOf, netRelOf, hp0_hi_eq, hpn_ne_hi, hp0_ne_lo, hpn_lo_eq, hne_end, hpn_lt_p0, IsPossibleClass]
-        · simp [extLocOf, hp0_hi_eq, hpn_ne_hi, hp0_ne_lo, hpn_lo_eq, IsPossibleClass]
+          have hlo_loc : extLocOf p0 pn h.lo = .finish := by
+            simp [extLocOf, hp0_ne_lo, hpn_lo_eq]
+          have hnr : netRelOf .down p0 pn = .aligned := by
+            simp [netRelOf, hne_end, hpn_lt_p0]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
+        · have hlo_loc : extLocOf p0 pn h.lo = .interior := by
+            simp [extLocOf, hp0_ne_lo, hpn_lo_eq]
+          simp [hhi_loc, hlo_loc, IsPossibleClass]
   · simp only [hpar, ↓reduceIte] at hlast ⊢
     cases hd : (blk.head hne).dir with
     | up =>
@@ -430,42 +462,72 @@ theorem validBaseBlock_classify_possible {blk : List (Seg P)} (hv : ValidBaseBlo
       have hpn_lt_hi : pn < h.hi := end_lt_hi_of_last_down hne hv.strict hlast_dn
       have hp0_ne_hi : p0 ≠ h.hi := ne_of_lt hp0_lt_hi
       have hpn_ne_hi : pn ≠ h.hi := ne_of_lt hpn_lt_hi
+      have hhi_loc : extLocOf p0 pn h.hi = .interior := by
+        simp [extLocOf, hp0_ne_hi, hpn_ne_hi]
       by_cases hp0_lo_eq : p0 = h.lo
       · by_cases hpn_lo_eq : pn = h.lo
         · have heq : p0 = pn := hp0_lo_eq.trans hpn_lo_eq.symm
-          simp [extLocOf, netRelOf, hp0_ne_hi, hpn_ne_hi, hp0_lo_eq, hpn_lo_eq, heq, IsPossibleClass]
+          have hlo_loc : extLocOf p0 pn h.lo = .bothEnds := by
+            simp [extLocOf, hp0_lo_eq, hpn_lo_eq]
+          have hnr : netRelOf .up p0 pn = .flat := by simp [netRelOf, heq]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
         · have hlo_lt_pn : h.lo < pn := lt_of_le_of_ne hpn_lo (Ne.symm hpn_lo_eq)
           have hp0_lt_pn : p0 < pn := hp0_lo_eq.symm ▸ hlo_lt_pn
           have hne_end : p0 ≠ pn := ne_of_lt hp0_lt_pn
-          simp [extLocOf, netRelOf, hp0_ne_hi, hpn_ne_hi, hp0_lo_eq, hpn_lo_eq, hne_end, hp0_lt_pn, IsPossibleClass]
+          have hlo_loc : extLocOf p0 pn h.lo = .start := by
+            simp [extLocOf, hp0_lo_eq, hpn_lo_eq]
+          have hnr : netRelOf .up p0 pn = .aligned := by
+            simp [netRelOf, hne_end, hp0_lt_pn]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
       · by_cases hpn_lo_eq : pn = h.lo
         · have hlo_lt_p0 : h.lo < p0 := lt_of_le_of_ne hp0_lo (Ne.symm hp0_lo_eq)
           have hpn_lt_p0 : pn < p0 := hpn_lo_eq ▸ hlo_lt_p0
           have hne_end : p0 ≠ pn := ne_of_gt hpn_lt_p0
           have hnlt : ¬ p0 < pn := not_lt_of_gt hpn_lt_p0
-          simp [extLocOf, netRelOf, hp0_ne_hi, hpn_ne_hi, hp0_lo_eq, hpn_lo_eq, hne_end, hnlt, IsPossibleClass]
-        · simp [extLocOf, hp0_ne_hi, hpn_ne_hi, hp0_lo_eq, hpn_lo_eq, IsPossibleClass]
+          have hlo_loc : extLocOf p0 pn h.lo = .finish := by
+            simp [extLocOf, hp0_lo_eq, hpn_lo_eq]
+          have hnr : netRelOf .up p0 pn = .reversed := by
+            simp [netRelOf, hne_end, hnlt]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
+        · have hlo_loc : extLocOf p0 pn h.lo = .interior := by
+            simp [extLocOf, hp0_lo_eq, hpn_lo_eq]
+          simp [hhi_loc, hlo_loc, IsPossibleClass]
     | down =>
       have hlast_up : (blk.getLast hne).dir = .up := by simpa [hd, Dir.flip] using hlast
       have hlo_lt_p0 : h.lo < p0 := lo_lt_start_of_head_down hne hv.strict hd
       have hlo_lt_pn : h.lo < pn := lo_lt_end_of_last_up hne hv.strict hlast_up
       have hp0_ne_lo : p0 ≠ h.lo := ne_of_gt hlo_lt_p0
       have hpn_ne_lo : pn ≠ h.lo := ne_of_gt hlo_lt_pn
+      have hlo_loc : extLocOf p0 pn h.lo = .interior := by
+        simp [extLocOf, hp0_ne_lo, hpn_ne_lo]
       by_cases hp0_hi_eq : p0 = h.hi
       · by_cases hpn_hi_eq : pn = h.hi
         · have heq : p0 = pn := hp0_hi_eq.trans hpn_hi_eq.symm
-          simp [extLocOf, netRelOf, hp0_hi_eq, hpn_hi_eq, hp0_ne_lo, hpn_ne_lo, heq, IsPossibleClass]
+          have hhi_loc : extLocOf p0 pn h.hi = .bothEnds := by
+            simp [extLocOf, hp0_hi_eq, hpn_hi_eq]
+          have hnr : netRelOf .down p0 pn = .flat := by simp [netRelOf, heq]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
         · have hpn_lt_hi : pn < h.hi := lt_of_le_of_ne hpn_hi hpn_hi_eq
           have hpn_lt_p0 : pn < p0 := hp0_hi_eq.symm ▸ hpn_lt_hi
           have hne_end : p0 ≠ pn := ne_of_gt hpn_lt_p0
-          simp [extLocOf, netRelOf, hp0_hi_eq, hpn_hi_eq, hp0_ne_lo, hpn_ne_lo, hne_end, hpn_lt_p0, IsPossibleClass]
+          have hhi_loc : extLocOf p0 pn h.hi = .start := by
+            simp [extLocOf, hp0_hi_eq, hpn_hi_eq]
+          have hnr : netRelOf .down p0 pn = .aligned := by
+            simp [netRelOf, hne_end, hpn_lt_p0]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
       · by_cases hpn_hi_eq : pn = h.hi
         · have hp0_lt_hi : p0 < h.hi := lt_of_le_of_ne hp0_hi hp0_hi_eq
           have hp0_lt_pn : p0 < pn := hpn_hi_eq ▸ hp0_lt_hi
           have hne_end : p0 ≠ pn := ne_of_lt hp0_lt_pn
           have hnlt : ¬ pn < p0 := not_lt_of_gt hp0_lt_pn
-          simp [extLocOf, netRelOf, hp0_hi_eq, hpn_hi_eq, hp0_ne_lo, hpn_ne_lo, hne_end, hnlt, IsPossibleClass]
-        · simp [extLocOf, hp0_hi_eq, hpn_hi_eq, hp0_ne_lo, hpn_ne_lo, IsPossibleClass]
+          have hhi_loc : extLocOf p0 pn h.hi = .finish := by
+            simp [extLocOf, hp0_hi_eq, hpn_hi_eq]
+          have hnr : netRelOf .down p0 pn = .reversed := by
+            simp [netRelOf, hne_end, hnlt]
+          simp [hhi_loc, hlo_loc, hnr, IsPossibleClass]
+        · have hhi_loc : extLocOf p0 pn h.hi = .interior := by
+            simp [extLocOf, hp0_hi_eq, hpn_hi_eq]
+          simp [hhi_loc, hlo_loc, IsPossibleClass]
 
 /-- 任意不在 24 种可行类中的组合（全部 168 种）均不可能由合法底层块实现。 -/
 theorem validBaseBlock_impossible_of_not_possible {c : BlockClass} (himp : IsPossibleClass c = false)
@@ -481,7 +543,7 @@ theorem odd_never_bothEnds {blk : List (Seg P)} (hv : ValidBaseBlock blk)
     (hodd : blk.length % 2 = 1) :
     let hne : blk ≠ [] := by intro h; have := hv.len_ge; simp [h] at this
     (classifyBlock blk hne).hiLoc ≠ .bothEnds ∧ (classifyBlock blk hne).loLoc ≠ .bothEnds := by
-  have hne : blk ≠ [] := by intro h; have := hv.len_ge; simp [h] at this
+  intro hne
   have hp := validBaseBlock_classify_possible hv
   have hpar : (classifyBlock blk hne).parity = .odd := by simp [classifyBlock, hodd]
   cases hc : classifyBlock blk hne with
@@ -536,12 +598,22 @@ theorem length_three_seeded_not_reversed {blk : List (Seg P)} (hv : ValidBaseBlo
             unfold coarseCompatibleDirected CoarseDirPolicy.dirOf blockStart blockEnd
             cases ha : a.dir with
             | up =>
-              simp only [List.head_cons, List.getLast_cons_cons, List.getLast_singleton, ha, decide_eq_true_eq]
-              simpa [ha] using hp_le
+              simp only [List.head_cons, List.getLast_cons_cons, List.getLast_singleton, ha]
+              exact decide_eq_true (by simpa [ha] using hp_le)
             | down =>
-              simp only [List.head_cons, List.getLast_cons_cons, List.getLast_singleton, ha, decide_eq_true_eq]
-              simpa [ha] using hp_le
+              simp only [List.head_cons, List.getLast_cons_cons, List.getLast_singleton, ha]
+              exact decide_eq_true (by simpa [ha] using hp_le)
           exact (coarseCompatibleDirected_iff_ne_reversed .firstSegment [a, b, c] hne).mp hcomp
+
+private theorem getElem_extract_eq {α : Type _} (xs : List α) (i j n : Nat)
+    (hn : n < (xs.extract i j).length) (hin : i + n < xs.length) :
+    (xs.extract i j)[n]'hn = xs[i + n]'hin := by
+  have heq : xs.extract i j = (xs.drop i).take (j - i) := List.extract_eq_take_drop
+  have hn' : n < ((xs.drop i).take (j - i)).length := heq ▸ hn
+  calc
+    (xs.extract i j)[n]'hn = ((xs.drop i).take (j - i))[n]'hn' := by grind
+    _ = (xs.drop i)[n]'(by simp [List.length_drop]; omega) := List.getElem_take
+    _ = xs[i + n]'hin := List.getElem_drop
 
 /-- `sameLevelRule 0 sub` 在第 0 层切出的任意合法块必为长度 3、奇数长且不逆向（故 12 种偶数类 + 2 种奇数逆向类共 14 类全不可达）。 -/
 theorem sameLevel0_block_reachable_subset {sub : BlockRule.{0}} {xs : List (Seg P)}
@@ -562,35 +634,38 @@ theorem sameLevel0_block_reachable_subset {sub : BlockRule.{0}} {xs : List (Seg 
     have hlen_blk : (xs.extract i j).length = 3 := by simp; omega
     have halt_blk : Alternating (xs.extract i j) := by
       intro n a b ha hb
-      have hn1 : n + 1 < (xs.extract i j).length := by
-        exact (List.getElem?_eq_some_iff.mp hb).1
+      have hn1 : n + 1 < (xs.extract i j).length := (List.getElem?_eq_some_iff.mp hb).1
       have hia : xs[i + n]? = some a := by
         rw [List.getElem?_eq_getElem (by omega)]
-        have ha' : (xs.extract i j)[n] = a := Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans ha)
-        rw [← ha', List.getElem_extract]
+        have ha' : (xs.extract i j)[n]'(by omega) = a :=
+          Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans ha)
+        rw [← ha', getElem_extract_eq]
       have hib : xs[i + n + 1]? = some b := by
         rw [List.getElem?_eq_getElem (by omega)]
-        have hb' : (xs.extract i j)[n + 1] = b := Option.some.inj ((List.getElem?_eq_getElem hn1).symm.trans hb)
-        rw [← hb', List.getElem_extract]
-        congr 1; omega
+        have hb' : (xs.extract i j)[n + 1]'hn1 = b :=
+          Option.some.inj ((List.getElem?_eq_getElem hn1).symm.trans hb)
+        rw [← hb', getElem_extract_eq (hin := by omega)]
+        grind
       exact halt hia hib
     have hjoin_blk : Joined (xs.extract i j) := by
       intro n a b ha hb
       have hn1 : n + 1 < (xs.extract i j).length := (List.getElem?_eq_some_iff.mp hb).1
       have hia : xs[i + n]? = some a := by
         rw [List.getElem?_eq_getElem (by omega)]
-        have ha' : (xs.extract i j)[n] = a := Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans ha)
-        rw [← ha', List.getElem_extract]
+        have ha' : (xs.extract i j)[n]'(by omega) = a :=
+          Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans ha)
+        rw [← ha', getElem_extract_eq]
       have hib : xs[i + n + 1]? = some b := by
         rw [List.getElem?_eq_getElem (by omega)]
-        have hb' : (xs.extract i j)[n + 1] = b := Option.some.inj ((List.getElem?_eq_getElem hn1).symm.trans hb)
-        rw [← hb', List.getElem_extract]
-        congr 1; omega
+        have hb' : (xs.extract i j)[n + 1]'hn1 = b :=
+          Option.some.inj ((List.getElem?_eq_getElem hn1).symm.trans hb)
+        rw [← hb', getElem_extract_eq (hin := by omega)]
+        grind
       exact hjoin hia hib
     have hstr_blk : StrictSegs (xs.extract i j) := by
       intro s hs
       obtain ⟨idx, hidx, rfl⟩ := List.getElem_of_mem hs
-      rw [List.getElem_extract]
+      rw [getElem_extract_eq (hin := by omega)]
       exact hstr _ (List.getElem_mem _)
     have hseed_blk : HasSeed (xs.extract i j) := by
       refine ⟨0, by omega, ?_⟩
@@ -635,23 +710,30 @@ where
     let seg := if a ≤ b then mkSegI .up a b idx else mkSegI .down b a idx
     seg :: go (idx + 1) (b :: rest)
 
+/-- 相邻对逐项检验函数。 -/
+def chainBool {α : Type _} (f : α → α → Bool) (xs : List α) : Bool :=
+  (xs.zip xs.tail).all (fun p => f p.1 p.2)
+
 /-- 可判定的合法底层块检验（反映回 `ValidBaseBlock`）。 -/
 def validBaseBlockBool (blk : List (Seg Int)) : Bool :=
   decide (3 ≤ blk.length) &&
-  blk.isChain (fun a b => decide (a.dir ≠ b.dir)) &&
-  blk.isChain (fun a b => decide (a.zigEnd = b.zigStart)) &&
+  chainBool (fun a b => decide (a.dir ≠ b.dir)) blk &&
+  chainBool (fun a b => decide (a.zigEnd = b.zigStart)) blk &&
   blk.all (fun s => decide (s.range.lo < s.range.hi)) &&
   (List.range (blk.length - 2)).any (fun k => Center.CanSeedCenter blk k)
 
-private theorem isChain_of_isChain_decide {α : Type _} {R : α → α → Prop} [DecidableRel R]
-    {xs : List α} (h : xs.isChain (fun a b => decide (R a b)) = true) :
+private theorem isChain_of_chainBool {α : Type _} {R : α → α → Prop} [DecidableRel R]
+    {xs : List α} (h : chainBool (fun a b => decide (R a b)) xs = true) :
     xs.IsChain R := by
   rw [List.isChain_iff_getElem]
   intro i hi
-  have h' := List.isChain_iff_getElem.mp (List.isChain_iff_getElem.mpr (by
-    intro j hj
-    exact of_decide_eq_true (List.isChain_eq_true_iff_getElem.mp h j hj))) i hi
-  exact h'
+  unfold chainBool at h
+  have hlt_zip : i < (xs.zip xs.tail).length := by
+    simp [List.length_zip, List.length_tail]; omega
+  have hmem : (xs.zip xs.tail)[i]'hlt_zip ∈ xs.zip xs.tail := List.getElem_mem hlt_zip
+  have hdec := List.all_eq_true.mp h _ hmem
+  simp only [List.getElem_zip, List.getElem_tail, decide_eq_true_eq] at hdec
+  exact hdec
 
 theorem validBaseBlock_of_bool {blk : List (Seg Int)} (hb : validBaseBlockBool blk = true) :
     ValidBaseBlock blk := by
@@ -659,19 +741,21 @@ theorem validBaseBlock_of_bool {blk : List (Seg Int)} (hb : validBaseBlockBool b
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.any_eq_true,
     List.mem_range] at hb
   obtain ⟨⟨⟨⟨hlen, haltB⟩, hjoinB⟩, hstrB⟩, ⟨k, hk_lt, hseed⟩⟩ := hb
+  have haltC := isChain_of_chainBool haltB
+  have hjoinC := isChain_of_chainBool hjoinB
   refine ⟨hlen, ?_, ?_, ?_, ⟨k, by omega, hseed⟩⟩
   · intro n a b ha hb'
     have hn1 : n + 1 < blk.length := (List.getElem?_eq_some_iff.mp hb').1
     have ha' : blk[n] = a := Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans ha)
     have hbe : blk[n + 1] = b := Option.some.inj ((List.getElem?_eq_getElem hn1).symm.trans hb')
     rw [← ha', ← hbe]
-    exact of_decide_eq_true (List.isChain_eq_true_iff_getElem.mp haltB n hn1)
+    exact List.isChain_iff_getElem.mp haltC n hn1
   · intro n a b ha hb'
     have hn1 : n + 1 < blk.length := (List.getElem?_eq_some_iff.mp hb').1
     have ha' : blk[n] = a := Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans ha)
     have hbe : blk[n + 1] = b := Option.some.inj ((List.getElem?_eq_getElem hn1).symm.trans hb')
     rw [← ha', ← hbe]
-    exact of_decide_eq_true (List.isChain_eq_true_iff_getElem.mp hjoinB n hn1)
+    exact List.isChain_iff_getElem.mp hjoinC n hn1
   · intro s hs
     exact hstrB s hs
 
@@ -721,8 +805,8 @@ def checkSingleBlockCanonical (r : BlockRule.{0}) (ps : List Int) (stop : Nat) (
   let xs := polyI ps
   let blk := xs.extract 0 stop
   decide (0 < stop ∧ stop ≤ xs.length) &&
-  xs.isChain (fun a b => decide (a.dir ≠ b.dir)) &&
-  xs.isChain (fun a b => decide (a.zigEnd = b.zigStart)) &&
+  chainBool (fun a b => decide (a.dir ≠ b.dir)) xs &&
+  chainBool (fun a b => decide (a.zigEnd = b.zigStart)) xs &&
   xs.all (fun s => decide (s.range.lo < s.range.hi)) &&
   validBaseBlockBool blk &&
   strictUniqueEndExtrema (ps.take (stop + 1)) &&
@@ -748,8 +832,8 @@ theorem canonical_tower_of_check {r : BlockRule.{0}} {ps : List Int} {stop : Nat
   unfold checkSingleBlockCanonical at hchk
   simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hchk
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop_pos, hstop_le⟩, haltB⟩, hjoinB⟩, _hstr⟩, hvb⟩, _huniq⟩, hcls⟩, hrank⟩, hdet⟩, htop⟩ := hchk
-  have halt : (polyI ps).IsChain (fun a b => a.dir ≠ b.dir) := isChain_of_isChain_decide haltB
-  have hjoin_chain : (polyI ps).IsChain (fun a b => a.zigEnd = b.zigStart) := isChain_of_isChain_decide hjoinB
+  have halt : (polyI ps).IsChain (fun a b => a.dir ≠ b.dir) := isChain_of_chainBool haltB
+  have hjoin_chain : (polyI ps).IsChain (fun a b => a.zigEnd = b.zigStart) := isChain_of_chainBool hjoinB
   have hjoin : ∀ p ∈ (polyI ps).zip (polyI ps).tail, p.1.zigEnd = p.2.zigStart := by
     intro p hp
     obtain ⟨idx, hidx, rfl⟩ := List.getElem_of_mem hp
@@ -758,6 +842,7 @@ theorem canonical_tower_of_check {r : BlockRule.{0}} {ps : List Int} {stop : Nat
     simp only [List.getElem_zip, List.getElem_tail]
     exact List.isChain_iff_getElem.mp hjoin_chain idx hidx'
   let base : Zigzag Int := mkZigzag ps halt hjoin
+  have hbase_len : base.val.items.length = (polyI ps).length := rfl
   let row0 : CutChain base.val.items.length :=
     mkCutChain base.val.items.length [0, stop] (by simp) (by simp [hstop_pos])
       (by intro j hj; simp at hj; rcases hj with rfl | rfl <;> omega)
@@ -775,13 +860,10 @@ theorem canonical_tower_of_check {r : BlockRule.{0}} {ps : List Int} {stop : Nat
       have hnd : (List.range ((polyI ps).length + 1)).Nodup := List.nodup_range
       have := List.Nodup.idxOf_getElem hnd stop hlt
       simpa using this
-    have hmem0 : (List.range ((polyI ps).length + 1)).contains 0 = true := by
-      simp [List.mem_range]
-    have hmemS : (List.range ((polyI ps).length + 1)).contains stop = true := by
-      simp [List.mem_range]; omega
     have hasc : (Stage.bottom base.val).ascend .firstSegment [0, stop] =
         some ([0, stop], ⟨[u], [0, stop]⟩) := by
-      simp [Stage.ascend, Stage.bottom, base, mkZigzag, hmem0, hmemS, hidx0, hidxS, hcoar]
+      have hlt_s : stop < (polyI ps).length + 1 := by omega
+      simp [Stage.ascend, Stage.bottom, base, mkZigzag, hidx0, hidxS, hcoar, hlt_s]
     have hreal_eq : realize .firstSegment (Stage.bottom base.val) [[0, stop]] =
         some ([((Stage.bottom base.val), [0, stop])], ⟨[u], [0, stop]⟩) := by
       simp [realize, hasc]
@@ -791,11 +873,14 @@ theorem canonical_tower_of_check {r : BlockRule.{0}} {ps : List Int} {stop : Nat
     have hstages : t.stages? = some ([((Stage.bottom base.val), [0, stop])], ⟨[u], [0, stop]⟩) := by
       simpa [LevelTower.stages?, hcuts] using hreal_eq
     have hvalid : ValidDecomp t = true := by
-      simp [ValidDecomp, hstages, Stage.bottom, base, mkZigzag, hrank]
+      unfold ValidDecomp
+      rw [hstages]
+      simp [Stage.bottom, base, mkZigzag, hrank]
     have hcanon : IsLocalCanonical t = true := by
-      simp [IsLocalCanonical, hstages, Stage.bottom, base, mkZigzag, hdet, htop]
+      unfold IsLocalCanonical
+      rw [hstages]
+      simp [Stage.bottom, base, mkZigzag, hdet, htop]
     have hv : ValidBaseBlock (base.val.items.extract 0 stop) := validBaseBlock_of_bool hvb
-    -- 注意 `polyI (ps.take (stop + 1)) = (polyI ps).extract 0 stop`
     have hpoly_take : ∀ (n : Nat) (l : List Int) (k : Nat),
         polyI.go n (l.take (k + 1)) = (polyI.go n l).take k := by
       intro n l k
@@ -811,7 +896,9 @@ theorem canonical_tower_of_check {r : BlockRule.{0}} {ps : List Int} {stop : Nat
           cases rest with
           | nil => simp [polyI.go]
           | cons b tail =>
-            simp [polyI.go, ih (n + 1) (b :: tail)]
+            have hstep := ih (n + 1) (b :: tail)
+            simp only [List.take_succ_cons] at hstep
+            simp only [List.take_succ_cons, polyI.go, hstep]
     have hex_eq : (polyI ps).extract 0 stop = polyI (ps.take (stop + 1)) := by
       simp [polyI, List.extract_eq_take_drop, hpoly_take 0 ps stop]
     have hne_blk : (base.val.items.extract 0 stop) ≠ [] := by
@@ -820,11 +907,19 @@ theorem canonical_tower_of_check {r : BlockRule.{0}} {ps : List Int} {stop : Nat
       have hne_take : polyI (ps.take (stop + 1)) ≠ [] := by
         simpa [base, mkZigzag, hex_eq] using hne_blk
       unfold classifyPoly? at hcls
-      simp only [hne_take, ↓reduceDIte, Option.some.injEq] at hcls
-      have : base.val.items.extract 0 stop = polyI (ps.take (stop + 1)) := by
-        simpa [base, mkZigzag] using hex_eq
-      subst this
-      exact hcls
+      dsimp only at hcls
+      split at hcls
+      · rename_i hne'
+        have hcls' : classifyBlock (polyI (ps.take (stop + 1))) hne' = target :=
+          Option.some.inj hcls
+        have heq_blk : base.val.items.extract 0 stop = polyI (ps.take (stop + 1)) := by
+          simpa [base, mkZigzag] using hex_eq
+        have htrans : ∀ (l1 l2 : List (Seg Int)) (h1 : l1 ≠ []) (h2 : l2 ≠ []),
+            l1 = l2 → classifyBlock l1 h1 = classifyBlock l2 h2 := by
+          intro l1 l2 h1 h2 h; subst h; rfl
+        exact (htrans _ _ hne_blk hne' heq_blk).trans hcls'
+      · rename_i hneg
+        exact False.elim (hneg hne_take)
     exact ⟨base, t, rfl, hcuts, hvalid, hcanon, hv, hcls_eq⟩
 
 /-! ### 全部 24 种可行类的内核见证总表（`carryNineRule default` 与 `noCapRule` 共享同一批 24 个规范塔见证） -/
@@ -946,9 +1041,10 @@ theorem sameLevel0_reaches_all_10 (c : BlockClass)
       ∃ (hv : ValidBaseBlock (base.val.items.extract 0 3)),
         classifyBlock (base.val.items.extract 0 3)
           (by intro h; have := hv.len_ge; simp [h] at this) = c := by
-  have hflt : (IsPossibleClass c && (c.parity == .odd) && (c.netRel != .reversed)) = true := by
+  have hflt : (fun x : BlockClass => IsPossibleClass x && (x.parity == .odd) && (x.netRel != .reversed)) c = true := by
     simp [hc, hodd, hnrev]
-  have hmem := List.mem_filter.mpr ⟨mem_allBlockClasses c, hflt⟩
+  have hmem : c ∈ allBlockClasses.filter (fun x => IsPossibleClass x && (x.parity == .odd) && (x.netRel != .reversed)) :=
+    List.mem_filter.mpr ⟨mem_allBlockClasses c, hflt⟩
   have hany := List.all_eq_true.mp sl0_covers_all_10_odd_nonreversed.1 c hmem
   obtain ⟨e, he_mem, he_eq⟩ := List.any_eq_true.mp hany
   have hc_eq : e.1 = c := beq_iff_eq.mp he_eq
