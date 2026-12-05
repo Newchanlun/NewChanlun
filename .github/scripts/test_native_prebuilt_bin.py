@@ -1,0 +1,458 @@
+import importlib.util
+import json
+import os
+import pathlib
+import stat
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+SPEC = importlib.util.spec_from_file_location(
+    "native_prebuilt_bin", SCRIPTS_DIR / "native-prebuilt-bin.py"
+)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+NATIVE_FEATURES = ["default", "s_capture_native_testonly", "s_incremental", "s_session"]
+BASE_FEATURES = ["default", "s_session"]
+
+
+def _make_fake_repo(root: pathlib.Path, *, base_tests: list[str], native_tests: list[str]):
+    rust = root / "rust"
+    (rust / "src/bin").mkdir(parents=True)
+    (rust / "src/bin/s_structure_session.rs").write_text("fn main() {}\n", encoding="utf-8")
+    (rust / "Cargo.toml").write_text("[package]\nname = \"newchan_rust\"\n", encoding="utf-8")
+    target = rust / "target/debug/deps"
+    target.mkdir(parents=True)
+
+    def write_bin(name: str, tests: list[str]) -> pathlib.Path:
+        script = target / name
+        listed = "\\n".join(f"{t}: test" for t in tests)
+        body = (
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
+            f"  printf '{listed}\\n'\n"
+            "  exit 0\n"
+            "fi\n"
+            "if [[ -z \"${CARGO_MANIFEST_DIR:-}\" ]]; then\n"
+            "  echo 'missing CARGO_MANIFEST_DIR' >&2\n"
+            "  exit 2\n"
+            "fi\n"
+            "if [[ -n \"${RECORD_RAN_FILE:-}\" ]]; then\n"
+            "  shift\n"
+            "  for t in \"$@\"; do echo \"$t\" >> \"$RECORD_RAN_FILE\"; done\n"
+            "fi\n"
+            "exit 0\n"
+        )
+        script.write_text(body, encoding="utf-8")
+        script.chmod(script.stat().st_mode | stat.S_IXUSR)
+        return script
+
+    base_bin = write_bin("s_structure_session-base", base_tests)
+    native_bin = write_bin("s_structure_session-native", native_tests)
+
+    def make_log(exe: pathlib.Path, features: list[str], with_retry: bool = False) -> pathlib.Path:
+        artifact = {
+            "reason": "compiler-artifact",
+            "profile": {"test": True},
+            "executable": str(exe),
+            "features": features,
+            "target": {
+                "name": "s_structure_session",
+                "kind": ["bin"],
+                "src_path": str(rust / "src/bin/s_structure_session.rs"),
+            },
+            "manifest_path": str(rust / "Cargo.toml"),
+        }
+        lines = []
+        if with_retry:
+            lines.append(json.dumps({"reason": "build-finished", "success": False}))
+            lines.append(MODULE.RETRY_MARKER + "cause=EACCES")
+        lines.append(json.dumps(artifact))
+        lines.append(json.dumps({"reason": "build-finished", "success": True}))
+        log_path = root / f"{exe.name}.json"
+        log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return log_path
+
+    return (
+        rust,
+        make_log(base_bin, BASE_FEATURES),
+        make_log(native_bin, NATIVE_FEATURES, with_retry=True),
+    )
+
+
+class NativePrebuiltBinTest(unittest.TestCase):
+    def test_package_unpack_verify_and_delta_shards_end_to_end(self):
+        base_tests = ["a::base_1", "a::base_2"]
+        native_tests = [
+            "a::base_1",
+            "a::base_2",
+            "n::delta_1",
+            "n::delta_2",
+            "n::delta_3",
+            "n::delta_4",
+            "n::delta_5",
+            "n::skipped_1488",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, base_log, native_log = _make_fake_repo(
+                root, base_tests=base_tests, native_tests=native_tests
+            )
+            bin_art = root / "art-bin"
+            base_art = root / "art-base"
+            unpacked = root / "unpacked/s_structure_session"
+            fake_git = ("1" * 40, "2" * 40)
+
+            with mock.patch.object(MODULE, "git_identity", return_value=fake_git):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--build-log",
+                            str(native_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(bin_art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-list",
+                            "--build-log",
+                            str(base_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(base_art),
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                        ]
+                    ),
+                    0,
+                )
+
+            skip_file = root / "skip.txt"
+            skip_file.write_text("bin n::skipped_1488\nlib x::ignored_lib\n", encoding="utf-8")
+            ran_all: list[str] = []
+            for part in ("0/4", "1/4", "2/4", "3/4"):
+                ran_file = root / f"ran-{part.replace('/', '_')}.txt"
+                env = dict(os.environ)
+                env.update(
+                    {
+                        "CI_DELTA_TARGETS": "bin",
+                        "CI_DELTA_SKIP_FILE": str(skip_file),
+                        "CI_DELTA_PREBUILT_BIN": str(unpacked),
+                        "CI_DELTA_BASE_LIST": str(base_art / "bin.base"),
+                        "CI_DELTA_FEATURE_LIST": str(bin_art / "bin.feature"),
+                        "CI_TEST_PART": part,
+                        "RECORD_RAN_FILE": str(ran_file),
+                    }
+                )
+                proc = subprocess.run(
+                    [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                    cwd=rust,
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                if ran_file.exists():
+                    ran_all.extend(ran_file.read_text(encoding="utf-8").splitlines())
+
+            self.assertEqual(
+                sorted(ran_all),
+                ["n::delta_1", "n::delta_2", "n::delta_3", "n::delta_4", "n::delta_5"],
+            )
+            self.assertEqual(len(ran_all), len(set(ran_all)))
+
+    def test_unpack_rejects_tampering_and_manifest_or_git_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, base_log, native_log = _make_fake_repo(
+                root, base_tests=["a::b"], native_tests=["a::b", "n::d"]
+            )
+            bin_art = root / "art-bin"
+            base_art = root / "art-base"
+            unpacked = root / "unpacked/s_structure_session"
+            fake_git = ("a" * 40, "b" * 40)
+
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--build-log",
+                            str(native_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(bin_art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-list",
+                            "--build-log",
+                            str(base_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(base_art),
+                        ]
+                    ),
+                    0,
+                )
+
+            # 1. Git SHA mismatch rejected
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=("c" * 40, "b" * 40)),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                        ]
+                    ),
+                    1,
+                )
+
+            # 2. manifest_dir mismatch rejected
+            other_rust = root / "other/rust"
+            other_rust.mkdir(parents=True)
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(other_rust),
+                            "--out-bin",
+                            str(unpacked),
+                        ]
+                    ),
+                    1,
+                )
+
+            # 2b. runner_environment mismatch rejected regardless of host RUNNER_ENVIRONMENT
+            import contextlib
+            import io
+
+            err = io.StringIO()
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False),
+                contextlib.redirect_stderr(err),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                        ]
+                    ),
+                    1,
+                )
+            self.assertIn("runner_environment mismatch", err.getvalue())
+
+            # 3. bin.feature tamper rejected
+            orig_feature = (bin_art / "bin.feature").read_text(encoding="utf-8")
+            (bin_art / "bin.feature").write_text(orig_feature + "n::tampered\n", encoding="utf-8")
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                        ]
+                    ),
+                    1,
+                )
+            (bin_art / "bin.feature").write_text(orig_feature, encoding="utf-8")
+
+            # 4. Feature closure mismatch rejected during package-bin
+            bad_log = root / "bad.json"
+            bad_log.write_text(
+                native_log.read_text(encoding="utf-8").replace("s_incremental", "wrong_feature"),
+                encoding="utf-8",
+            )
+            with mock.patch.object(MODULE, "git_identity", return_value=fake_git):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--build-log",
+                            str(bad_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(root / "bad-out"),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    1,
+                )
+
+    def test_delta_script_rejects_partial_prebuilt_env_and_live_list_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, base_log, native_log = _make_fake_repo(
+                root, base_tests=["a::b"], native_tests=["a::b", "n::d"]
+            )
+            bin_art = root / "art-bin"
+            base_art = root / "art-base"
+            unpacked = root / "unpacked/s_structure_session"
+            with mock.patch.object(MODULE, "git_identity", return_value=("1" * 40, "2" * 40)):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--build-log",
+                            str(native_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(bin_art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-list",
+                            "--build-log",
+                            str(base_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(base_art),
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                        ]
+                    ),
+                    0,
+                )
+
+            # Incomplete prebuilt env -> exit 64
+            env = dict(os.environ)
+            env.update({"CI_DELTA_TARGETS": "bin", "CI_DELTA_PREBUILT_BIN": str(unpacked)})
+            proc = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 64)
+
+            # Drift between live --list and CI_DELTA_FEATURE_LIST -> exit 1
+            drifted_list = root / "drifted.feature"
+            drifted_list.write_text("a::b\nn::d\nn::phantom\n", encoding="utf-8")
+            env.update(
+                {
+                    "CI_DELTA_BASE_LIST": str(base_art / "bin.base"),
+                    "CI_DELTA_FEATURE_LIST": str(drifted_list),
+                    "CI_TEST_PART": "0/1",
+                }
+            )
+            proc = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("Prebuilt feature list mismatch", proc.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

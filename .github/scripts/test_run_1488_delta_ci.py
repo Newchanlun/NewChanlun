@@ -333,5 +333,67 @@ class LibOptLevelOverrideTest(unittest.TestCase):
         self.assertIn("非法 CI_1488_LIB_OPT_LEVEL", result.get("error", ""))
 
 
+class TargetSplitTest(unittest.TestCase):
+    def _print_plan(self, *argv):
+        import contextlib
+        import io
+        import json
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = MODULE.main(["--mode", "Native", "--print-plan", *argv])
+        self.assertEqual(code, 0)
+        return json.loads(buf.getvalue())
+
+    def test_native_lib_and_bin_targets_partition_full_plan(self):
+        full = self._print_plan()
+        lib_only = self._print_plan("--target", "lib")
+        bin_only = self._print_plan("--target", "bin")
+        self.assertNotIn("target", full)
+        self.assertEqual(lib_only["target"], "lib")
+        self.assertEqual(bin_only["target"], "bin")
+        self.assertTrue(lib_only["locks"])
+        self.assertTrue(bin_only["locks"])
+        self.assertTrue(all(lock["target"] == "lib" for lock in lib_only["locks"]))
+        self.assertTrue(all(lock["target"] == "bin" for lock in bin_only["locks"]))
+        full_keys = [(lock["target"], lock["name"]) for lock in full["locks"]]
+        lib_keys = [(lock["target"], lock["name"]) for lock in lib_only["locks"]]
+        bin_keys = [(lock["target"], lock["name"]) for lock in bin_only["locks"]]
+        self.assertEqual(set(lib_keys) & set(bin_keys), set())
+        self.assertEqual(sorted(lib_keys + bin_keys), sorted(full_keys))
+
+    def test_main_runs_only_requested_target(self):
+        import os
+        import tempfile
+        from unittest import mock
+
+        called = []
+
+        def fake_run_target(rust, target_dir, output, target, mode, report):
+            called.append((target, mode))
+            report["targets"][target] = {"success": True}
+            return True
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "out"
+            env = {
+                "GITHUB_ACTIONS": "true",
+                "FEATURES": MODULE.FEATURES["Native"],
+                "CARGO_TARGET_DIR": tmp,
+                "GITHUB_SHA": "a" * 40,
+            }
+            identity = {"head": "a" * 40, "tree": "b" * 40, "source_sha256": {}, "runner_sha256": "c", "tracked_worktree_clean": True}
+            with (
+                mock.patch.dict(os.environ, env, clear=False),
+                mock.patch.object(MODULE, "checkout_identity", return_value=identity),
+                mock.patch.object(MODULE, "run_target", side_effect=fake_run_target),
+            ):
+                self.assertEqual(MODULE.main(["--mode", "Native", "--target", "lib", "--output", str(out)]), 0)
+                self.assertEqual(called, [("lib", "Native")])
+                called.clear()
+                self.assertEqual(MODULE.main(["--mode", "Native", "--target", "bin", "--output", str(out)]), 0)
+                self.assertEqual(called, [("bin", "Native")])
+
+
 if __name__ == "__main__":
     unittest.main()
