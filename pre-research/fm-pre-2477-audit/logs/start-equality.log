@@ -1,0 +1,2 @@
+'Independent2477.start_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Independent2477.start_online_eq' depends on axioms: [propext, Classical.choice, Quot.sound]

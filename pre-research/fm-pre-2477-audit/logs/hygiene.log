@@ -1,0 +1,10 @@
+sorry 0
+native_decide 0
+axiom 0
+unsafe 0
+implemented_by 0
+extern 0
+公开定理与公理输出逐名字吻合 82
+24 depends on axioms: [propext, Quot.sound]
+54 depends on axioms: [propext, Classical.choice, Quot.sound]
+4 depends on axioms: [propext]

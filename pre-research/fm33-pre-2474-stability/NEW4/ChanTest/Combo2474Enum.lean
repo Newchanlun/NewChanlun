@@ -239,22 +239,34 @@ def showExt (label : String) (e : ExtremaStat) : IO Unit := do
   if let some (d, xs, sr) := e.firstEndViol then
     IO.println s!"    firstEndViol (dir={fmtDir d}, n={xs.length - 1}): {xs} seg={fmtSegRows [sr]}"
 
-def runDirEnum (dir : Dir) (maxN : Nat) : IO (Array LenStat) := do
+def spawnDirEnum (dir : Dir) (maxN : Nat) :
+    IO (LenStat × List (Task (Array LenStat))) := do
   let firstUp := dir == .up
-  let mut pairs : List (Nat × Nat) := []
+  let mut st1 : LenStat := {}
+  let mut tasks : List (Task (Array LenStat)) := []
   for x in [:6] do
     for y in [:6] do
       if (if firstUp then x < y else y < x) then
-        pairs := (x, y) :: pairs
-  let pairList := pairs.reverse
-  let tasks ← pairList.mapM fun (x, y) =>
-    IO.asTask (prio := .dedicated) do
-      let init := Array.replicate (maxN + 1) ({} : LenStat)
-      pure (dfs dir maxN 1 y (!firstUp) [Int.ofNat y, Int.ofNat x] [] init)
+        let (st1', conf1) := evalNode dir [Int.ofNat x, Int.ofNat y] [] st1
+        st1 := st1'
+        if maxN >= 2 then
+          for z in [:6] do
+            if (if firstUp then z < y else y < z) then
+              let t := Task.spawn (prio := .default) fun () =>
+                let init := Array.replicate (maxN + 1) ({} : LenStat)
+                dfs dir maxN 2 z firstUp [Int.ofNat z, Int.ofNat y, Int.ofNat x] conf1 init
+              tasks := t :: tasks
+  return (st1, tasks.reverse)
+
+def collectDirEnum (dir : Dir) (maxN : Nat) (st1 : LenStat)
+    (tasks : List (Task (Array LenStat))) : IO (Array LenStat) := do
+  let firstUp := dir == .up
   let mut merged := Array.replicate (maxN + 1) ({} : LenStat)
+  if maxN >= 1 then
+    merged := merged.set! 1 st1
   for t in tasks do
-    let res ← IO.ofExcept t.get
-    for n in [1 : maxN + 1] do
+    let res := t.get
+    for n in [2 : maxN + 1] do
       merged := merged.set! n (merged[n]!.merge res[n]!)
   for n in [1 : maxN + 1] do
     let dp := totalByDP firstUp n
@@ -328,29 +340,33 @@ def runOneRandomLen (baseSeed : Nat) (perLen : Nat) (maxP : Nat) (n : Nat) : Len
 
 def runRandomSamples (perLen : Nat) (maxP : Nat) (minN maxN : Nat) : IO Unit := do
   IO.println s!"=== RANDOM SAMPLES (n={minN}..{maxN}, prices 0..{maxP}, {perLen} per len per dir) ==="
+  (← IO.getStdout).flush
   let lens := (List.range (maxN - minN + 1)).map (minN + ·)
-  let tasks ← lens.mapM fun n =>
-    IO.asTask (prio := .dedicated) do
+  let tasks := lens.map fun n =>
+    Task.spawn (prio := .default) fun () =>
       let seed := (20261205 + n * 1000003) % 2147483647
-      pure (n, runOneRandomLen seed perLen maxP n)
+      (n, runOneRandomLen seed perLen maxP n)
   let mut grand : LenStat := {}
   for t in tasks do
-    let (n, stN) ← IO.ofExcept t.get
+    let (n, stN) := t.get
     grand := grand.merge stN
     IO.println s!"[RND n={n}] total={stN.total} invalid={stN.invalid} rewrites={stN.rewrites} confViol={stN.confExt.violSegs}/{stN.confExt.totalSegs}(s:{stN.confExt.violStartSegs},e:{stN.confExt.violEndSegs}) openViol={stN.openExt.violSegs}/{stN.openExt.totalSegs} D1={stN.d1.diffSegFull} D2={stN.d2.diffSegFull} D3={stN.d3.diffSegFull}/{stN.d3.diffRowFull}"
+    (← IO.getStdout).flush
   IO.println s!"=== RANDOM GRAND TOTAL total={grand.total} invalid={grand.invalid} rewrites={grand.rewrites} ==="
   showExt "Confirmed" grand.confExt
   showExt "OpenTail" grand.openExt
   showVar "D1 (kline before)" grand.d1
   showVar "D2 (gap after merge)" grand.d2
   showVar "D3 (sweep1)" grand.d3
+  (← IO.getStdout).flush
 
 def runAll (maxN : Nat) : IO Unit := do
   run26Cases
-  let upTask ← IO.asTask (prio := .dedicated) (runDirEnum .up maxN)
-  let dnTask ← IO.asTask (prio := .dedicated) (runDirEnum .down maxN)
-  let upArr ← IO.ofExcept upTask.get
-  let dnArr ← IO.ofExcept dnTask.get
+  (← IO.getStdout).flush
+  let (up1, upTasks) ← spawnDirEnum .up maxN
+  let (dn1, dnTasks) ← spawnDirEnum .down maxN
+  let upArr ← collectDirEnum .up maxN up1 upTasks
+  let dnArr ← collectDirEnum .down maxN dn1 dnTasks
   let mut grandUp : LenStat := {}
   let mut grandDn : LenStat := {}
   IO.println s!"=== EXHAUSTIVE ENUM (prices 0..5, n=1..{maxN}, both dirs) ==="
@@ -368,6 +384,7 @@ def runAll (maxN : Nat) : IO Unit := do
   showVar "D1 (kline before)" grand.d1
   showVar "D2 (gap after merge)" grand.d2
   showVar "D3 (sweep1)" grand.d3
+  (← IO.getStdout).flush
   runRandomSamples 2500 8 11 18
 
 end FM33.Combo.Enum

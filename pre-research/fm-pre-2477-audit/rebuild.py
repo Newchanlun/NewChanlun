@@ -2,7 +2,7 @@ from pathlib import Path
 import subprocess,re
 root=Path(__file__).resolve().parent
 src=root/'NEW4'
-files={'.'.join(f.relative_to(src).with_suffix('').parts):f for f in src.rglob('*.lean')}
+files={'.'.join(f.relative_to(src).with_suffix('').parts):f for folder in ('Chan','ChanExplore') for f in (src/folder).rglob('*.lean')}
 visited=set()
 def build(n):
  if n in visited:return

@@ -1,0 +1,36 @@
+("SL0_b1_exp",
+  some (0, none, some (true, 3, 3, 3, true, true, some 4, true), some (7, true, 3, 3, 3, true, true, some 4, true)))
+("SL0_b2_b3_exp",
+  some (0, none, some (true, 3, 4, 4, true, true, some 4, false), some (7, true, 3, 4, 4, true, true, some 4, false)))
+("SL0_b2_some",
+  some
+    (0, some 4, some (true, 3, 4, 4, true, true, some 4, false), some (6, false, 4, 4, 4, false, false, none, false)))
+("SL0_b1_third",
+  some
+    (0, some 3, some (false, 3, 3, 3, true, true, some 4, true), some (5, false, 3, 3, 3, false, false, none, false)))
+("NC_b1_strict_exp",
+  some (0, none, some (true, 3, 3, 3, true, true, some 6, false), some (9, true, 3, 3, 3, true, true, some 6, false)))
+("NC_b1_any_b2",
+  some (0, none, some (true, 3, 3, 3, true, true, some 4, true), some (7, true, 3, 3, 3, true, true, some 4, true)))
+("NC_b2_some",
+  some
+    (0, some 4, some (true, 3, 4, 4, true, true, some 4, false), some (6, false, 4, 4, 4, false, false, none, false)))
+("NC_b1_strict_third",
+  some
+    (0, some 3, some (false, 3, 3, 3, true, true, some 6, false), some (5, false, 3, 3, 3, false, false, none, false)))
+("NC_b3_third",
+  some
+    (0, some 3, some (false, 3, 4, 4, true, false, some 5, false), some (5, false, 3, 4, 4, false, false, none, false)))
+("C9_b1_strict_exp",
+  some (1, none, some (true, 4, 4, 4, true, true, some 7, true), some (10, true, 4, 4, 4, true, true, some 7, true)))
+("C9_b3_exp",
+  some (0, none, some (true, 3, 4, 4, true, true, some 4, false), some (7, true, 3, 4, 4, true, true, some 4, false)))
+("C9_b2_some",
+  some
+    (0, some 4, some (true, 3, 4, 4, true, true, some 4, false), some (6, false, 4, 4, 4, false, false, none, false)))
+("C9_b1_strict_third",
+  some
+    (0, some 3, some (false, 3, 3, 3, true, true, some 6, false), some (5, false, 3, 3, 3, false, false, none, false)))
+("C9_b3_third",
+  some
+    (0, some 3, some (false, 3, 4, 4, true, false, some 6, false), some (5, false, 3, 4, 4, false, false, none, false)))

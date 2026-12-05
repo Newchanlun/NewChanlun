@@ -7,7 +7,8 @@ def countFile (fname : System.FilePath) : IO Unit := do
     let d := numbers[0]!
     let w := numbers[1]!
     let ys := ((numbers.drop 2).zipIdx.map fun (v,i) =>
-      mkSegI (if (d+i)%2=1 then .up else .down) ((v/4 : Nat) : Int) ((v%4 : Nat) : Int) i)
+      let s := mkSegI (if (d+i)%2=1 then .up else .down) ((v/4 : Nat) : Int) ((v%4 : Nat) : Int) i
+      {s with source := ⟨3*i, 3*i+3, by omega⟩})
     let seed := firstSeedFrom ys 0
     let dep := pullbackDep? ys 0
     let off := noCapDepOffline? ys 0

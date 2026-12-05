@@ -124,3 +124,5 @@ LowerBound:78 至 136 的五式均保留接口律前件。一：塔顶零起点�
 | 第 38 课逐字检查、口径 S 扫描及局部与全局的原裁定 | `logs/引文.log`，`evidence/operation.txt`，`evidence/ADR0011.md`，`evidence/2320-RULINGS.md` |
 
 镜像分支 `wip/fm-pre-research-mirror`，目录 `pre-research/fm-pre-2475-audit/`。镜像版本可由提交标题 `mirror(pre-research): 2475-audit` 定位；本地收据填入脚本成功推送后返回的提交号。
+
+镜像提交 SHA：`8ee05f2c2c6072f410bb7531bc82bd2eefba15f7`。推送成功；本行是推送后的本地收据。

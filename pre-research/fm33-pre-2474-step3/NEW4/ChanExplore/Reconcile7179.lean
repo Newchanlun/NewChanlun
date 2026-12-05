@@ -101,13 +101,7 @@ theorem firstBreak_iff_scanMain (d : Dir) (startPos endPos : P) (xs : List (Pen 
     · have h1f : advances d startPos p.stop.pivot.extreme = false := Bool.eq_false_iff.mpr h1
       by_cases h2 : p.dir ≠ d ∧ advances d.flip endPos p.stop.pivot.extreme = true
       · simp [h1f, h2.1, h2.2]
-      · have h2b : (decide (p.dir ≠ d) && advances d.flip endPos p.stop.pivot.extreme) = false := by
-          by_cases hd : p.dir ≠ d
-          · have ha : advances d.flip endPos p.stop.pivot.extreme = false :=
-              Bool.eq_false_iff.mpr fun h => h2 ⟨hd, h⟩
-            simp [hd, ha]
-          · simp [hd]
-        simp [h1f, h2, h2b, ih]
+      · simp [h1f, h2, ih]
 
 private theorem third_contained_when_unbroken (d : Dir) (f s t : Pen P)
     (hlink : s.stop.pivot = t.start.pivot)
@@ -117,7 +111,7 @@ private theorem third_contained_when_unbroken (d : Dir) (f s t : Pen P)
     f.range.contains t.range := by
   obtain ⟨hfn, hff⟩ := hf
   obtain ⟨htn, htf⟩ := ht
-  cases d <;> simp only [fits, near, far, advances, Dir.flip, Bar.contains] at hfn hff htn htf hs htb ⊢ <;>
+  cases d <;> simp only [near, far, advances, Dir.flip, Bar.contains] at hfn hff htn htf hs htb ⊢ <;>
     rw [hlink] at hs <;> grind
 
 theorem rule71After_iff_scanMain (d : Dir) (f s t : Pen P) (rest : List (Pen P))
@@ -134,8 +128,9 @@ theorem rule71After_iff_scanMain (d : Dir) (f s t : Pen P) (rest : List (Pen P))
     exact hst_dir (hs_dir.trans heq.symm)
   have hfit_f : fits d f := hgeo f (by simp) hf
   have hfit_t : fits d t := hgeo t (by simp) ht_dir
-  simp only [rule71After, hf, hs_dir, ht_dir, decide_false, decide_true, Bool.false_or,
-    Bool.false_eq_true, ite_false]
+  have hcond : (decide (f.dir = d) || decide (s.dir ≠ d) || decide (t.dir = d)) = false := by
+    simp [hf, hs_dir, ht_dir]
+  simp only [rule71After, hcond, Bool.false_eq_true, ite_false]
   by_cases hs : advances d f.start.pivot.extreme s.stop.pivot.extreme = true
   · simp [scanMain, hs]
   · have hsf : advances d f.start.pivot.extreme s.stop.pivot.extreme = false :=
@@ -193,13 +188,19 @@ theorem rule71_iff_segmentBreak_main_noGap (d : Dir) (pens : List (Pen P)) (pivo
         ((pens.take pivot).length + 1) [elem f (pens.take pivot).length] [] false false (s :: t :: rest) := by
     unfold segmentBreak
     rw [hl]
+    have hov_b : decide (overlapsList f.range [s.range, t.range]) = true := decide_eq_true hov
+    have hf_b : decide (f.dir = d) = false := decide_eq_false hf
+    have hs_b : decide (s.dir ≠ d) = false := decide_eq_false (not_not.mpr hs)
+    have ht_b : decide (t.dir = d) = false := decide_eq_false ht
     have hcond : (decide (f.dir = d) || decide (s.dir ≠ d) || decide (t.dir = d) ||
         !decide (overlapsList f.range [s.range, t.range])) = false := by
-      simp [hf, hs, ht, hov]
+      simp only [hf_b, hs_b, ht_b, hov_b, Bool.or_false, Bool.not_true]
     have hmode : (if hasFeatureGap l ⟨f.range, ⟨(pens.take pivot).length, (pens.take pivot).length, Nat.le_refl _⟩⟩
-        then SegTermKind.secondFractal else SegTermKind.noGap) = SegTermKind.noGap := by
-      exact if_neg hnogap
-    simp [hcond, hadv, hmode, SegRuleConfig.main, elem]
+        then SegTermKind.secondFractal else SegTermKind.noGap) = SegTermKind.noGap :=
+      ite_eq_right hnogap
+    simp only [hcond, Bool.false_eq_true, ite_false, hadv, Bool.not_true, hmode,
+      SegRuleConfig.main, elem]
+    rfl
   rw [hseg]
   exact rule71After_iff_observeBreak_noGap d f s t rest ((pens.take pivot).length + 1)
     (pens.take pivot).length hch hgeo hf
@@ -238,59 +239,80 @@ private def killedInv (d : Dir) (a b : OldFeatElem P) (st : FirstState P) : Prop
   ∃ c tail, st.std = a :: b :: c :: tail ∧
     isPeak d b c = true
 
+private theorem appendFeature_segDir (st : FirstState P) (cursor : Nat) (p : Pen P) :
+    (appendFeature st cursor p).segDir = st.segDir := by
+  unfold appendFeature
+  cases st.std.reverse with
+  | nil => rfl
+  | cons last revInit =>
+    dsimp only
+    split_ifs <;> rfl
+
 private theorem appendFeature_preserves_killed (d : Dir) (a b : OldFeatElem P)
     (st : FirstState P) (cursor : Nat) (p : Pen P)
     (hinv : killedInv d a b st) :
     killedInv d a b (appendFeature st cursor p) := by
   obtain ⟨hdir, c, tail, hstd, hpeak⟩ := hinv
-  refine ⟨by simp [appendFeature, hdir], ?_⟩
+  refine ⟨(appendFeature_segDir st cursor p).trans hdir, ?_⟩
   cases tail with
   | nil =>
     have hrev : st.std.reverse = c :: b :: [a] := by simp [hstd]
     unfold appendFeature
     rw [hrev]
     dsimp only
-    split_ifs with hinc hr1 htie hr2
-    · exact ⟨c, [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
-    · exact ⟨c, [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
-    · exact ⟨c, [], hstd, hpeak⟩
-    · have hpeak_bc : isPeak st.segDir b c = true := by simpa [hdir] using hpeak
-      have hgap_and_left : hasGapAB d b c = true ∧ (p.range.hi ≤ c.high ∧ c.low ≤ p.range.lo) := by
-        simp only [hpeak_bc, Bool.true_and, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
-          Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq, decide_eq_false_iff_not,
-          not_or, not_not, hdir] at hr2
-        exact hr2
-      refine ⟨⟨(if st.dirState = .up then (max c.high p.range.hi, max c.low p.range.lo)
-          else (min c.high p.range.hi, min c.low p.range.lo)).1,
-        (if st.dirState = .up then (max c.high p.range.hi, max c.low p.range.lo)
-          else (min c.high p.range.hi, min c.low p.range.lo)).2,
-        if isPeak st.segDir b c then c.strokeIdx else cursor⟩, [], by simp, ?_⟩
-      obtain ⟨hgap, hlo_le, hhi_le⟩ := hgap_and_left
-      have hp_ord : p.range.lo ≤ p.range.hi := p.range.ordered
-      cases hd : d <;> cases hds : st.dirState <;>
-        simp_all [isPeak, hasGapAB] <;> grind
-    · exact ⟨c, [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
+    set leftInc := decide (p.range.hi ≤ c.high ∧ c.low ≤ p.range.lo)
+    set rightInc := decide (c.high ≤ p.range.hi ∧ p.range.lo ≤ c.low)
+    set moreExtreme := if st.segDir = .up then decide (c.high < p.range.hi) else decide (p.range.lo < c.low)
+    set tieExtreme := if st.segDir = .up then decide (p.range.hi = c.high) else decide (p.range.lo = c.low)
+    set peak := isPeak st.segDir b c
+    set gapAB := peak && hasGapAB st.segDir b c
+    by_cases hinc : (leftInc || rightInc) = true
+    · rw [ite_eq_left hinc]
+      by_cases hr1 : (rightInc && moreExtreme) = true
+      · rw [ite_eq_left hr1]
+        exact ⟨c, [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
+      · rw [ite_eq_right hr1]
+        by_cases htie : (rightInc && tieExtreme && !leftInc && peak && !gapAB) = true
+        · rw [ite_eq_left htie]
+          exact ⟨c, [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
+        · rw [ite_eq_right htie]
+          by_cases hr2 : (peak && (!gapAB || !leftInc)) = true
+          · rw [ite_eq_left hr2]
+            exact ⟨c, [], hstd, hpeak⟩
+          · rw [ite_eq_right hr2]
+            have hpeak_t : peak = true := by simpa [peak, hdir] using hpeak
+            have hgap_left : hasGapAB d b c = true ∧ (p.range.hi ≤ c.high ∧ c.low ≤ p.range.lo) := by
+              simp only [gapAB, hpeak_t, Bool.true_and, Bool.or_eq_true,
+                Bool.not_eq_true', not_or] at hr2
+              exact ⟨by simpa [hdir] using hr2.1, by simpa [leftInc] using hr2.2⟩
+            refine ⟨⟨(if st.dirState = .up then (max c.high p.range.hi, max c.low p.range.lo)
+                else (min c.high p.range.hi, min c.low p.range.lo)).1,
+              (if st.dirState = .up then (max c.high p.range.hi, max c.low p.range.lo)
+                else (min c.high p.range.hi, min c.low p.range.lo)).2,
+              if peak then c.strokeIdx else cursor⟩, [], by simp [peak], ?_⟩
+            obtain ⟨hgap, hhi_le, hlo_le⟩ := hgap_left
+            have hp_ord : p.range.lo ≤ p.range.hi := p.range.ordered
+            cases hd : d <;> cases hds : st.dirState <;>
+              simp_all [isPeak, hasGapAB] <;> grind
+    · rw [ite_eq_right hinc]
+      exact ⟨c, [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
   | cons d0 ds =>
-    have hrev_len : ∃ last revTail, st.std.reverse = last :: revTail ∧
-        revTail.reverse = a :: b :: c :: ds.dropLast := by
-      have hne : (d0 :: ds) ≠ [] := List.cons_ne_nil _ _
-      refine ⟨(d0 :: ds).getLast hne, ((a :: b :: c :: (d0 :: ds).dropLast)).reverse, ?_, by simp⟩
-      have hsplit : st.std = (a :: b :: c :: (d0 :: ds).dropLast) ++ [(d0 :: ds).getLast hne] := by
-        rw [hstd]
-        simp [List.dropLast_append_getLast hne]
+    have hne : (d0 :: ds) ≠ [] := List.cons_ne_nil _ _
+    have hsplit_tail : (d0 :: ds).dropLast ++ [(d0 :: ds).getLast hne] = d0 :: ds :=
+      List.dropLast_append_getLast hne
+    have hsplit : st.std = (a :: b :: c :: (d0 :: ds).dropLast) ++ [(d0 :: ds).getLast hne] := by
+      rw [hstd]
+      simpa [List.cons_append] using congrArg (fun l => a :: b :: c :: l) hsplit_tail.symm
+    have hrev : st.std.reverse = (d0 :: ds).getLast hne :: (a :: b :: c :: (d0 :: ds).dropLast).reverse := by
       rw [hsplit, List.reverse_append]
       simp
-    obtain ⟨last, revTail, hrev, hrevTail⟩ := hrev_len
     unfold appendFeature
     rw [hrev]
     dsimp only
-    split_ifs
-    · exact ⟨c, (d0 :: ds) ++ [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
-    · exact ⟨c, (d0 :: ds) ++ [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
-    · exact ⟨c, d0 :: ds, hstd, hpeak⟩
-    · refine ⟨c, ds.dropLast ++ [_], ?_, hpeak⟩
-      simp [hrevTail]
-    · exact ⟨c, (d0 :: ds) ++ [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd], hpeak⟩
+    split_ifs <;> first
+      | exact ⟨c, (d0 :: ds) ++ [⟨p.range.hi, p.range.lo, cursor⟩], by simp [hstd]; done, hpeak⟩
+      | exact ⟨c, d0 :: ds, hstd, hpeak⟩
+      | exact ⟨c, (d0 :: ds).dropLast ++ [_], by simp; done, hpeak⟩
 
 private theorem oldCase1Loop_false_of_killed (d : Dir) (a b : OldFeatElem P) (cursor : Nat)
     (st : FirstState P) (xs : List (Pen P))
@@ -303,11 +325,12 @@ private theorem oldCase1Loop_false_of_killed (d : Dir) (a b : OldFeatElem P) (cu
     split_ifs with hp
     · exact ih (cursor + 1) st hinv
     · have hinv' := appendFeature_preserves_killed d a b st cursor p hinv
+      have hdir' := hinv'.1
       obtain ⟨_, c, tail, hstd', hpeak'⟩ := hinv'
       have hc : (appendFeature st cursor p).std[2]? = some c := by simp [hstd']
       have hfail : caseOneConfirms d a b c = false := by
-        cases d <;> simp_all [isPeak, caseOneConfirms] <;> grind
-      simp [hc, hfail, ih (cursor + 1) _ ⟨hinv'.1, c, tail, hstd', hpeak'⟩]
+        cases d <;> simp_all [isPeak, caseOneConfirms]
+      simp [hc, hfail, ih (cursor + 1) _ ⟨hdir', c, tail, hstd', hpeak'⟩]
 
 private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f prev : Pen P)
     (cursor pivot : Nat) (st : FirstState P) (xs : List (Pen P))
@@ -339,38 +362,37 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
           have hq_rev : q.dir ≠ d := by
             intro hq; exact hpq_dir (hp_dir.trans hq.symm)
           unfold oldCase1Loop
-          rw [if_neg hq_rev]
+          rw [ite_eq_right hq_rev]
           have hpeak_bq : isPeak d ⟨f.range.hi, f.range.lo, pivot⟩ ⟨q.range.hi, q.range.lo, cursor + 1⟩ = true := by
             obtain ⟨hfn, _⟩ := hfit_f
             have hq_start : q.start.pivot.extreme = p.stop.pivot.extreme := by
               simpa using congrArg LocalFractal.extreme hpq_link.symm
-            cases d <;> simp only [isPeak, fits, near, advances, Pen.range] at hfn habort ⊢ <;>
-              rw [hq_start] <;> grind
+            cases d <;> simp only [isPeak, near, advances, Pen.range] at hfn habort ⊢ <;> grind
           have hrev_st : st.std.reverse = [⟨f.range.hi, f.range.lo, pivot⟩, a] := by simp [hb_eq]
           have hstd_q : (appendFeature st (cursor + 1) q).std =
               [a, ⟨f.range.hi, f.range.lo, pivot⟩, ⟨q.range.hi, q.range.lo, cursor + 1⟩] := by
             unfold appendFeature
             rw [hrev_st]
             dsimp only
-            by_cases hinc : (decide (q.range.hi ≤ f.range.hi ∧ f.range.lo ≤ q.range.lo) ||
-                decide (f.range.hi ≤ q.range.hi ∧ q.range.lo ≤ f.range.lo)) = true
-            · have hr1 : decide (f.range.hi ≤ q.range.hi ∧ q.range.lo ≤ f.range.lo) = true ∧
-                  (if st.segDir = .up then decide (f.range.hi < q.range.hi) else decide (q.range.lo < f.range.lo)) = true := by
+            split
+            · have hr1 : (decide (f.range.hi ≤ q.range.hi ∧ q.range.lo ≤ f.range.lo) &&
+                  (if st.segDir = .up then decide (f.range.hi < q.range.hi) else decide (q.range.lo < f.range.lo))) = true := by
                 cases d <;> simp_all [isPeak] <;> grind
-              simp [hinc, hr1.1, hr1.2, hb_eq]
-            · simp [hinc, hb_eq]
+              rw [ite_eq_left hr1]
+              simp [hb_eq]
+            · simp [hb_eq]
           have hfail : caseOneConfirms d a ⟨f.range.hi, f.range.lo, pivot⟩ ⟨q.range.hi, q.range.lo, cursor + 1⟩ = false := by
-            cases d <;> simp_all [isPeak, caseOneConfirms] <;> grind
+            cases d <;> simp_all [isPeak, caseOneConfirms]
           have hkill : killedInv d a ⟨f.range.hi, f.range.lo, pivot⟩ (appendFeature st (cursor + 1) q) :=
-            ⟨by simp [appendFeature, hdir], ⟨q.range.hi, q.range.lo, cursor + 1⟩, [], hstd_q, hpeak_bq⟩
+            ⟨(appendFeature_segDir st (cursor + 1) q).trans hdir, ⟨q.range.hi, q.range.lo, cursor + 1⟩, [], hstd_q, hpeak_bq⟩
           have hc : (appendFeature st (cursor + 1) q).std[2]? = some ⟨q.range.hi, q.range.lo, cursor + 1⟩ := by
             simp [hstd_q]
           simp [hc, hfail, oldCase1Loop_false_of_killed d a ⟨f.range.hi, f.range.lo, pivot⟩ (cursor + 2) _ qs hkill]
       · have habort_f : advances d f.start.pivot.extreme p.stop.pivot.extreme = false :=
           Bool.eq_false_iff.mpr habort
         simp only [oldCase1Loop, scanMain, hp_dir, ite_true, habort_f, Bool.false_eq_true, ite_false,
-          not_true_eq_false, false_and]
-        exact ih p (cursor + 1) st hb_eq hdir hpeak hnogap (fun _ => habort_f) hch' hgeo'
+          ne_eq, not_true_eq_false, false_and]
+        exact ih p (cursor + 1) st hb_eq hdir (fun _ => habort_f) hch' hgeo'
     · have hprev_d : prev.dir = d := other_dir hprev_dir.symm hp_dir
       have hp_start_cap : advances d f.start.pivot.extreme p.start.pivot.extreme = false := by
         have h := hprev hprev_d
@@ -387,7 +409,7 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
         rw [hscan]
         simp only [iff_true]
         unfold oldCase1Loop
-        rw [if_neg hp_dir]
+        rw [ite_eq_right hp_dir]
         have hstd_p : (appendFeature st cursor p).std =
             [a, ⟨f.range.hi, f.range.lo, pivot⟩, ⟨p.range.hi, p.range.lo, cursor⟩] := by
           unfold appendFeature
@@ -395,23 +417,25 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
           dsimp only
           obtain ⟨hfn, hff⟩ := hfit_f
           obtain ⟨hpn, hpf⟩ := hfit_p
-          by_cases hinc : (decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo) ||
-              decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo)) = true
-          · have hnot_r1 : ¬ (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) = true ∧
-                (if st.segDir = .up then decide (f.range.hi < p.range.hi) else decide (p.range.lo < f.range.lo)) = true) := by
+          split
+          · have hnot_r1 : (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) &&
+                (if st.segDir = .up then decide (f.range.hi < p.range.hi) else decide (p.range.lo < f.range.lo))) = false := by
+              cases d <;> simp_all [near, far, advances, Dir.flip]
+            simp only [hnot_r1, Bool.false_eq_true, ite_false]
+            have htie1 : (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) &&
+                (if st.segDir = .up then decide (p.range.hi = f.range.hi) else decide (p.range.lo = f.range.lo)) &&
+                !decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo) &&
+                isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ &&
+                !(isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ &&
+                  hasGapAB st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩)) = true := by
               cases d <;> simp_all [near, far, advances, Dir.flip] <;> grind
-            have htie1 : decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) = true ∧
-                (if st.segDir = .up then decide (p.range.hi = f.range.hi) else decide (p.range.lo = f.range.lo)) = true ∧
-                decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo) = false ∧
-                isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ = true ∧
-                hasGapAB st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ = false := by
-              cases d <;> simp_all [near, far, advances, Dir.flip] <;> grind
-            simp [hinc, hnot_r1, htie1.1, htie1.2.1, htie1.2.2.1, htie1.2.2.2.1, htie1.2.2.2.2, hb_eq]
-          · simp [hinc, hb_eq]
+            rw [ite_eq_left htie1]
+            simp [hb_eq]
+          · simp [hb_eq]
         have hconf : caseOneConfirms d a ⟨f.range.hi, f.range.lo, pivot⟩ ⟨p.range.hi, p.range.lo, cursor⟩ = true := by
           obtain ⟨hfn, hff⟩ := hfit_f
           obtain ⟨hpn, hpf⟩ := hfit_p
-          cases d <;> simp_all [isPeak, caseOneConfirms, near, far, advances, Dir.flip] <;> grind
+          cases d <;> simp_all [isPeak, caseOneConfirms, near, far, advances, Dir.flip]
         have hc : (appendFeature st cursor p).std[2]? = some ⟨p.range.hi, p.range.lo, cursor⟩ := by
           simp [hstd_p]
         simp [hc, hconf]
@@ -424,24 +448,33 @@ private theorem oldCase1Loop_iff_scanMain_aux (d : Dir) (a : OldFeatElem P) (f p
           obtain ⟨hfn, hff⟩ := hfit_f
           obtain ⟨hpn, hpf⟩ := hfit_p
           have hleft : decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo) = true := by
-            cases d <;> simp_all [near, far, advances, Dir.flip] <;> grind
-          have hnot_r1 : ¬ (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) = true ∧
-              (if st.segDir = .up then decide (f.range.hi < p.range.hi) else decide (p.range.lo < f.range.lo)) = true) := by
-            cases d <;> simp_all [near, far, advances, Dir.flip] <;> grind
-          have hnot_tie1 : ¬ (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) = true ∧
-              (if st.segDir = .up then decide (p.range.hi = f.range.hi) else decide (p.range.lo = f.range.lo)) = true ∧
-              decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo) = false ∧
-              isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ = true ∧
-              hasGapAB st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ = false) := by
+            cases d <;> simp_all [near, far, advances, Dir.flip]
+          have hinc : (decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo) ||
+              decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo)) = true := by
             simp [hleft]
-          have hr2 : isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ = true ∧
-              hasGapAB st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ = false := by
+          rw [ite_eq_left hinc]
+          have hnot_r1 : (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) &&
+              (if st.segDir = .up then decide (f.range.hi < p.range.hi) else decide (p.range.lo < f.range.lo))) = false := by
+            cases d <;> simp_all [near, far, advances, Dir.flip]
+          simp only [hnot_r1, Bool.false_eq_true, ite_false]
+          have hnot_tie1 : (decide (f.range.hi ≤ p.range.hi ∧ p.range.lo ≤ f.range.lo) &&
+              (if st.segDir = .up then decide (p.range.hi = f.range.hi) else decide (p.range.lo = f.range.lo)) &&
+              !decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo) &&
+              isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ &&
+              !(isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ &&
+                hasGapAB st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩)) = false := by
+            simp [hleft]
+          simp only [hnot_tie1, Bool.false_eq_true, ite_false]
+          have hr2 : (isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ &&
+              (!(isPeak st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩ &&
+                hasGapAB st.segDir a ⟨f.range.hi, f.range.lo, pivot⟩) ||
+                !decide (p.range.hi ≤ f.range.hi ∧ f.range.lo ≤ p.range.lo))) = true := by
             simp [hdir, hpeak, hnogap]
-          simp [hleft, hnot_r1, hnot_tie1, hr2.1, hr2.2]
+          rw [ite_eq_left hr2]
         have hnone : st.std[2]? = none := by simp [hb_eq]
         simp only [oldCase1Loop, scanMain, hp_dir, ite_false, hp_stop_cap, hbr_f, Bool.false_eq_true,
           and_false, happ_eq, hnone]
-        exact ih p (cursor + 1) st hb_eq hdir hpeak hnogap (fun eq => (hp_dir eq).elim) hch' hgeo'
+        exact ih p (cursor + 1) st hb_eq hdir (fun eq => (hp_dir eq).elim) hch' hgeo'
 
 /-- B.2 定理二：`Rule71` 直接作用在原始笔列上，与旧教义 §7.1 第 4 条第一特征序列单点状态机
 （`OldDoctrine.appendFeature` + `OldDoctrine.caseOneConfirms`）在无缺口峰候选处完全等价（有并列也等价）。 -/
@@ -474,10 +507,12 @@ theorem observeBreakFractal81_noGap_eq (d : Dir) (tip base : P) (i : Nat)
   | nil => rfl
   | cons p ps ih =>
     simp only [FM33.Combo.observeBreakFractal81, observeBreakFractal, decide_true, Bool.true_and]
-    split_ifs
-    · rfl
-    · rfl
-    · exact ih _ _ _ _ _
+    by_cases h1 : advances d tip p.stop.pivot.extreme = true
+    · simp [h1]
+    · have h1f : advances d tip p.stop.pivot.extreme = false := Bool.eq_false_iff.mpr h1
+      simp only [h1f, Bool.false_eq_true, ite_false]
+      rw [ih]
+      rfl
 
 /-- `Combo.breakPure81` 在第一种情况入口门成立时精确等于 `scanFractal`。 -/
 theorem breakPure81_noGap_eq_scanFractal (d : Dir) (before : List (Pen P))
@@ -489,12 +524,16 @@ theorem breakPure81_noGap_eq_scanFractal (d : Dir) (before : List (Pen P))
       scanFractal d f.start.pivot.extreme f.stop.pivot.extreme (s :: t :: rest) := by
   obtain ⟨l, f', s', t', rest', hl, heq, hf, hs, ht, hov, hadv, hnogap⟩ := hgate
   cases heq
+  have hov_b : decide (overlapsList f.range [s.range, t.range]) = true := decide_eq_true hov
+  have hf_b : decide (f.dir = d) = false := decide_eq_false hf
+  have hs_b : decide (s.dir ≠ d) = false := decide_eq_false (not_not.mpr hs)
+  have ht_b : decide (t.dir = d) = false := decide_eq_false ht
   have hcond : (decide (f.dir = d) || decide (s.dir ≠ d) || decide (t.dir = d) ||
       !decide (overlapsList f.range [s.range, t.range])) = false := by
-    simp [hf, hs, ht, hov]
+    simp only [hf_b, hs_b, ht_b, hov_b, Bool.or_false, Bool.not_true]
   have hmode : (if hasFeatureGap l (elem f before.length)
       then SegTermKind.secondFractal else SegTermKind.noGap) = SegTermKind.noGap :=
-    if_neg hnogap
+    ite_eq_right hnogap
   unfold FM33.Combo.breakPure81
   rw [hl]
   simp only [hcond, Bool.false_eq_true, ite_false, hadv, Bool.not_true, hmode]
@@ -541,13 +580,14 @@ private theorem markForward_eq_mark_of_fracIdx (d : Dir) (tip L : P) (i last k :
     simp only [fracIdx] at h
     split at h <;> try contradiction
     rename_i habort
-    simp only [markForward, habort, ite_false, FM33.Absorb.mark]
+    simp only [markForward, habort, FM33.Absorb.mark]
     split at h
     · rename_i hrev
       rw [ite_eq_left hrev, ite_eq_left hrev]
       split at h
       · rename_i hhit
         rw [ite_eq_left hhit, ite_eq_left hhit]
+        simp
       · rename_i hmiss
         rw [ite_eq_right hmiss, ite_eq_right hmiss]
         have hlow' := fracIdx_lower d tip _ (i + 1) k ps h
@@ -628,7 +668,7 @@ private theorem firstBreakNoTie_false_of_fracIdx_none (d : Dir) (tip L B : P) (i
     · simp [habort]
     · have habort_f : advances d tip p.stop.pivot.extreme = false := Bool.eq_false_iff.mpr habort
       rw [ite_eq_right habort] at hnone
-      rw [habort_f, ite_false]
+      simp only [habort_f, Bool.false_eq_true, ite_false]
       by_cases hrev : p.dir ≠ d
       · rw [ite_eq_left hrev] at hnone
         by_cases hhit : p.start.pivot.extreme ≠ tip ∧ advances d.flip L p.stop.pivot.extreme = true
@@ -644,9 +684,9 @@ private theorem firstBreakNoTie_false_of_fracIdx_none (d : Dir) (tip L B : P) (i
             by_cases hnt : p.start.pivot.extreme ≠ tip
             · have hf : advances d.flip B p.stop.pivot.extreme = false :=
                 Bool.eq_false_iff.mpr fun hb => hnoB ⟨hnt, hb⟩
-              simp [hrev, hnt, hf]
-            · simp [hrev, hnt]
-          rw [hcond, ite_false]
+              simp [hf]
+            · simp [hnt]
+          simp only [hcond, Bool.false_eq_true, ite_false]
           have hBL' : advances d.flip B (if advances d L p.stop.pivot.extreme = true then p.stop.pivot.extreme else L) = false := by
             cases d <;> simp_all [advances, Dir.flip] <;> grind
           exact ih _ (i + 1) hBL' hnone
@@ -672,7 +712,7 @@ private theorem markForward_none_aux (d : Dir) (tip : P) (f b : Pen P) (pre mid 
   induction xs generalizing b pre mid with
   | nil =>
     refine ⟨pre, b, mid, by simpa using hall, rfl, hf_le, hb_dir, ?_⟩
-    simpa using firstBreakNoTie_skips d tip b.stop.pivot.extreme mid [] hsk
+    simpa [firstBreakNoTie] using firstBreakNoTie_skips d tip b.stop.pivot.extreme mid [] hsk
   | cons p ps ih =>
     simp only [fracIdx] at hnone
     by_cases habort : advances d tip p.stop.pivot.extreme = true
@@ -707,14 +747,15 @@ private theorem markForward_none_aux (d : Dir) (tip : P) (f b : Pen P) (pre mid 
                 pre.length + mid.length + 1 + 1 := by simp; omega
             have hnone_p : fracIdx d tip p.stop.pivot.extreme
                 ((pre ++ b :: mid).length + ([] : List (Pen P)).length + 1) ps = none := by
-              simpa [hidx_eq] using hnone
+              rw [hidx_eq]; exact hnone
             obtain ⟨pre', b', rest', hall', hm', hle', hdir', hfb'⟩ :=
               ih p (pre ++ b :: mid) [] hall_p hch_p hp_le hp_dir (by intro q hq; simp at hq) hnone_p
             refine ⟨pre', b', rest', hall', ?_, hle', hdir', hfb'⟩
             simp only [markForward, habort_f, Bool.false_eq_true, ite_false, ite_eq_left hrev,
               ite_eq_right hhit, ite_eq_left hupd]
             have hlen_p : (pre ++ b :: mid).length = pre.length + mid.length + 1 := by simp; omega
-            simpa [hidx_eq, hlen_p] using hm'
+            rw [hidx_eq, hlen_p] at hm'
+            exact hm'
           · have hbr : advances d.flip b.stop.pivot.extreme p.stop.pivot.extreme = true :=
               not_not.mp ((not_adv_flip_iff d _ _).not.mp hupd)
             have htie : p.start.pivot.extreme = tip := by
@@ -731,14 +772,15 @@ private theorem markForward_none_aux (d : Dir) (tip : P) (f b : Pen P) (pre mid 
             have hidx_eq : pre.length + (mid ++ [p]).length + 1 = pre.length + mid.length + 1 + 1 := by
               simp; omega
             have hnone_p : fracIdx d tip b.stop.pivot.extreme (pre.length + (mid ++ [p]).length + 1) ps = none := by
-              simpa [hidx_eq] using hnone
+              rw [hidx_eq]; exact hnone
             obtain ⟨pre', b', rest', hall', hm', hle', hdir', hfb'⟩ :=
               ih b pre (mid ++ [p]) (by simpa [List.append_assoc] using hall)
                 (by simpa [List.append_assoc] using hch) hf_le hb_dir hsk' hnone_p
             refine ⟨pre', b', rest', hall', ?_, hle', hdir', hfb'⟩
             simp only [markForward, habort_f, Bool.false_eq_true, ite_false, ite_eq_left hrev,
               ite_eq_right hhit, ite_eq_right hupd]
-            simpa [hidx_eq] using hm'
+            rw [hidx_eq] at hm'
+            exact hm'
       · rw [ite_eq_right hrev] at hnone
         have hsk' : FM33.Absorb.skips d tip b.stop.pivot.extreme (mid ++ [p]) := by
           intro q hq
@@ -749,13 +791,14 @@ private theorem markForward_none_aux (d : Dir) (tip : P) (f b : Pen P) (pre mid 
         have hidx_eq : pre.length + (mid ++ [p]).length + 1 = pre.length + mid.length + 1 + 1 := by
           simp; omega
         have hnone_p : fracIdx d tip b.stop.pivot.extreme (pre.length + (mid ++ [p]).length + 1) ps = none := by
-          simpa [hidx_eq] using hnone
+          rw [hidx_eq]; exact hnone
         obtain ⟨pre', b', rest', hall', hm', hle', hdir', hfb'⟩ :=
           ih b pre (mid ++ [p]) (by simpa [List.append_assoc] using hall)
             (by simpa [List.append_assoc] using hch) hf_le hb_dir hsk' hnone_p
         refine ⟨pre', b', rest', hall', ?_, hle', hdir', hfb'⟩
         simp only [markForward, habort_f, Bool.false_eq_true, ite_false, ite_eq_right hrev]
-        simpa [hidx_eq] using hm'
+        rw [hidx_eq] at hm'
+        exact hm'
 
 private theorem rule71AfterNoTie_false_of_firstBreakNoTie_false (d : Dir) (f : Pen P)
     (xs : List (Pen P)) (hf : f.dir ≠ d)
@@ -767,30 +810,37 @@ private theorem rule71AfterNoTie_false_of_firstBreakNoTie_false (d : Dir) (f : P
     cases rest1 with
     | nil => rfl
     | cons t rest =>
-      simp only [rule71AfterNoTie, hf, decide_false, Bool.false_or]
       by_cases hs : s.dir = d
       · by_cases ht : t.dir ≠ d
-        · simp only [hs, ht, decide_false, Bool.false_or, Bool.false_eq_true, ite_false]
+        · have hcond : (decide (f.dir = d) || decide (s.dir ≠ d) || decide (t.dir = d)) = false := by
+            simp [hf, hs, ht]
+          simp only [rule71AfterNoTie, hcond, Bool.false_eq_true, ite_false]
           simp only [firstBreakNoTie] at hfb
           by_cases h1 : advances d f.start.pivot.extreme s.stop.pivot.extreme = true
           · simp [h1]
           · have h1f : advances d f.start.pivot.extreme s.stop.pivot.extreme = false :=
               Bool.eq_false_iff.mpr h1
-            simp only [h1f, Bool.false_eq_true, ite_false, hs, not_true_eq_false, decide_false,
-              Bool.false_and] at hfb
+            have hs_false : (decide (s.dir ≠ d) && decide (s.start.pivot.extreme ≠ f.start.pivot.extreme) &&
+                advances d.flip f.stop.pivot.extreme s.stop.pivot.extreme) = false := by
+              simp [hs]
+            simp only [h1f, hs_false, Bool.false_eq_true, ite_false] at hfb
             by_cases h2 : advances d f.start.pivot.extreme t.stop.pivot.extreme = true
             · simp [h1f, h2]
             · have h2f : advances d f.start.pivot.extreme t.stop.pivot.extreme = false :=
                 Bool.eq_false_iff.mpr h2
-              simp only [h2f, Bool.false_eq_true, ite_false, ht, decide_true, Bool.true_and] at hfb
+              have ht_b : decide (t.dir ≠ d) = true := decide_eq_true ht
+              simp only [h2f, ht_b, Bool.true_and, Bool.false_eq_true, ite_false] at hfb
               by_cases h3 : (decide (t.start.pivot.extreme ≠ f.start.pivot.extreme) &&
                   advances d.flip f.stop.pivot.extreme t.stop.pivot.extreme) = true
-              · rw [if_pos h3] at hfb; contradiction
-              · rw [if_neg h3] at hfb
-                simp [h1f, h2f, h3, hfb]
+              · rw [ite_eq_left h3] at hfb; contradiction
+              · have h3f : (decide (t.start.pivot.extreme ≠ f.start.pivot.extreme) &&
+                    advances d.flip f.stop.pivot.extreme t.stop.pivot.extreme) = false :=
+                  Bool.eq_false_iff.mpr h3
+                rw [ite_eq_right h3] at hfb
+                simp only [h1f, h2f, h3f, hfb, Bool.false_eq_true, ite_false]
         · have ht' : t.dir = d := not_not.mp ht
-          simp [hs, ht']
-      · simp [hs]
+          simp [rule71AfterNoTie, hs, ht']
+      · simp [rule71AfterNoTie, hs]
 
 private theorem rule71After_false_of_firstBreak_false (d : Dir) (f : Pen P)
     (xs : List (Pen P)) (hf : f.dir ≠ d)
@@ -802,32 +852,36 @@ private theorem rule71After_false_of_firstBreak_false (d : Dir) (f : Pen P)
     cases rest1 with
     | nil => rfl
     | cons t rest =>
-      simp only [rule71After, hf, decide_false, Bool.false_or]
       by_cases hs : s.dir = d
       · by_cases ht : t.dir ≠ d
-        · simp only [hs, ht, decide_false, Bool.false_or, Bool.false_eq_true, ite_false]
+        · have hcond : (decide (f.dir = d) || decide (s.dir ≠ d) || decide (t.dir = d)) = false := by
+            simp [hf, hs, ht]
+          simp only [rule71After, hcond, Bool.false_eq_true, ite_false]
           simp only [firstBreak] at hfb
           by_cases h1 : advances d f.start.pivot.extreme s.stop.pivot.extreme = true
           · simp [h1]
           · have h1f : advances d f.start.pivot.extreme s.stop.pivot.extreme = false :=
               Bool.eq_false_iff.mpr h1
-            simp only [h1f, Bool.false_eq_true, ite_false, hs, not_true_eq_false, decide_false,
-              Bool.false_and] at hfb
+            have hs_false : (decide (s.dir ≠ d) &&
+                advances d.flip f.stop.pivot.extreme s.stop.pivot.extreme) = false := by
+              simp [hs]
+            simp only [h1f, hs_false, Bool.false_eq_true, ite_false] at hfb
             by_cases h2 : advances d f.start.pivot.extreme t.stop.pivot.extreme = true
             · simp [h1f, h2]
             · have h2f : advances d f.start.pivot.extreme t.stop.pivot.extreme = false :=
                 Bool.eq_false_iff.mpr h2
-              simp only [h2f, Bool.false_eq_true, ite_false, ht, decide_true, Bool.true_and] at hfb
+              have ht_b : decide (t.dir ≠ d) = true := decide_eq_true ht
+              simp only [h2f, ht_b, Bool.true_and, Bool.false_eq_true, ite_false] at hfb
               by_cases h3 : advances d.flip f.stop.pivot.extreme t.stop.pivot.extreme = true
-              · rw [if_pos h3] at hfb; contradiction
-              · rw [if_neg h3] at hfb
+              · rw [ite_eq_left h3] at hfb; contradiction
+              · rw [ite_eq_right h3] at hfb
                 simp only [h1f, h2f, h3, Bool.false_eq_true, ite_false]
                 split_ifs
                 · exact hfb
                 · rfl
         · have ht' : t.dir = d := not_not.mp ht
-          simp [hs, ht']
-      · simp [hs]
+          simp [rule71After, hs, ht']
+      · simp [rule71After, hs]
 
 /-- 核心正向引理（有并列、有任意多次首笔并入皆成立）：
 只要 `fracIdx` 命中，首笔并入处方 `c`（`reduce` 与 `cutForward` 相同）必存在，
@@ -838,7 +892,7 @@ theorem fracIdx_some_implies_rule71_reduced (d : Dir) (f : Pen P) (xs : List (Pe
     ∃ c, reduce d f xs = some c ∧ cutForward d f xs = some c ∧
       rule71After d (c.apply xs) = true ∧
       rule71AfterNoTie d (c.apply xs) = true := by
-  obtain ⟨pre, b', mid', s, t, z, heq, hk, hm, hle, hdir, _, hsk, hcs, hct, hsd, htd, htnt, hbr⟩ :=
+  obtain ⟨pre, b', mid', s, t, z, heq, _, hm, hle, hdir, _, hsk, hcs, hct, hsd, htd, htnt, hbr⟩ :=
     locate_all d f xs k hch hf hit
   obtain ⟨c, hcut, hex, hstart, hstop⟩ :=
     cut_located d f b' xs pre (mid' ++ s :: t :: z) k heq hm hle hdir
@@ -852,8 +906,7 @@ theorem fracIdx_some_implies_rule71_reduced (d : Dir) (f : Pen P) (xs : List (Pe
   obtain ⟨_, _, hcdir⟩ := A2 d f xs c hch hgeo hf hred
   have hchead_rev : c.head.dir ≠ d := hcdir ▸ hf
   refine ⟨c, hred, hfwd, ?_, ?_⟩
-  · -- `rule71After d (c.apply xs) = true`（总是在约化笔列的第三笔即刻触发 `071:30`）
-    rw [Cut.apply, hdrop]
+  · rw [Cut.apply, hdrop]
     cases mid' with
     | nil =>
       simp [rule71After, hchead_rev, hsd, htd, hstart, hstop, hcs, hct, hbr]
@@ -872,8 +925,7 @@ theorem fracIdx_some_implies_rule71_reduced (d : Dir) (f : Pen P) (xs : List (Pe
         have hv1 := (hsk v (by simp)).1
         have hvbr := ((hsk v (by simp)).2 hvd).2
         simp [rule71After, hchead_rev, hud, hvd, hstart, hstop, hu1, hv1, hvbr]
-  · -- `rule71AfterNoTie d (c.apply xs) = true`
-    rw [Cut.apply, hdrop]
+  · rw [Cut.apply, hdrop]
     cases mid' with
     | nil =>
       simp [rule71AfterNoTie, hchead_rev, hsd, htd, hstart, hstop, hcs, hct, htnt, hbr]
@@ -893,9 +945,11 @@ theorem fracIdx_some_implies_rule71_reduced (d : Dir) (f : Pen P) (xs : List (Pe
         have hvtie := ((hsk v (by simp)).2 hvd).1
         have hsk_vs : FM33.Absorb.skips d f.start.pivot.extreme b'.stop.pivot.extreme vs :=
           fun q hq => hsk q (by simp [hq])
+        have hnot_v : (decide (v.start.pivot.extreme ≠ f.start.pivot.extreme) &&
+            advances d.flip b'.stop.pivot.extreme v.stop.pivot.extreme) = false := by
+          simp [hvtie]
         simp only [List.cons_append, rule71AfterNoTie, hchead_rev, hud, hvd, hstart, hstop,
-          decide_false, decide_true, Bool.false_or, Bool.false_eq_true, ite_false, hu1, hv1,
-          hvtie, not_true_eq_false, Bool.false_and]
+          decide_false, Bool.false_or, Bool.false_eq_true, ite_false, hu1, hv1, hnot_v]
         rw [firstBreakNoTie_skips d f.start.pivot.extreme b'.stop.pivot.extreme vs (s :: t :: z) hsk_vs]
         simp [firstBreakNoTie, hcs, hct, hsd, htd, htnt, hbr]
 
@@ -998,6 +1052,7 @@ theorem combo_noGap_iff_rule71_cutForward_noTie (d : Dir) (before : List (Pen P)
           exact ⟨rfl, rfl, rfl⟩
         | cons a ps =>
           have hidx : (f :: s :: t :: rest)[(a :: ps).length]? = some b' := by rw [hall']; simp
+          change (s :: t :: rest)[ps.length]? = some b' at hidx
           obtain ⟨g, hg, hgs, hge⟩ := splice_ready f b' hdir' hle'
           simp [hidx, hg] at hfwd
           subst c
@@ -1096,6 +1151,7 @@ theorem combo_noGap_iff_rule71NoTie_reduced (d : Dir) (before : List (Pen P))
             exact ⟨rfl, rfl, rfl⟩
           | cons a ps =>
             have hidx : (f :: s :: t :: rest)[(a :: ps).length]? = some b' := by rw [hall']; simp
+            change (s :: t :: rest)[ps.length]? = some b' at hidx
             obtain ⟨g, hg, hgs, hge⟩ := splice_ready f b' hdir' hle'
             simp [hidx, hg] at hfwd
             subst c

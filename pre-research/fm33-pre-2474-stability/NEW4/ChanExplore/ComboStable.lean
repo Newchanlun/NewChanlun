@@ -908,4 +908,39 @@ theorem combo_stable_endpoints (pens extra : List (Pen P)) (start : Nat)
       FM33.Table2474.projRows (confirmedRows (traceB81 (pens ++ extra) start)) :=
   (combo_stable_append pens extra start ch hg).map _
 
+/-- `connectPivots` 构造的笔列恒为共端链（无需额外前提）。 -/
+theorem connectPivots_chain (a : RetainedFractal P) (xs : List (LocalFractal P)) :
+    (connectPivots a xs).IsChain links := by
+  induction xs generalizing a with
+  | nil => simp [connectPivots]
+  | cons b bs ih =>
+    by_cases h : a.pivot.kind ≠ b.kind ∧ a.pivot.first + 3 ≤ b.first
+    · simp only [connectPivots, dite_eq_left h]
+      have htail := ih ⟨b, some a.pivot, by simpa using h⟩
+      cases bs with
+      | nil => simp [connectPivots]
+      | cons c cs =>
+        by_cases h2 : b.kind ≠ c.kind ∧ b.first + 3 ≤ c.first
+        · simp only [connectPivots, dite_eq_left h2] at htail ⊢
+          exact List.isChain_cons_cons.mpr ⟨show links _ _ from rfl, htail⟩
+        · simp [connectPivots, dite_eq_right h2]
+    · simp [connectPivots, dite_eq_right h]
+
+/-- 满足相邻 `ValidPenPair` 的分型链经 `connectPivots` 所得笔列恒满足双向几何。 -/
+theorem connectPivots_geometry (r : PenRule) (bars : List (MergedBar P))
+    (a : RetainedFractal P) (xs : List (LocalFractal P))
+    (h : (a.pivot :: xs).IsChain (ValidPenPair r bars)) :
+    ∀ d, geometry d (connectPivots a xs) := by
+  intro d p hp hd
+  exact FM33.forward_fits d p hd (FM33.connected_valid_forward r bars a xs h p hp)
+
+/-- 合法分型链上的组合候选延拓稳定推论：两条前提直接由相邻 `ValidPenPair` 链推出。 -/
+theorem combo_stable_connectPivots (r : PenRule) (bars : List (MergedBar P))
+    (a : RetainedFractal P) (xs : List (LocalFractal P)) (k start : Nat)
+    (h : (a.pivot :: xs).IsChain (ValidPenPair r bars)) :
+    confirmedRows (traceB81 ((connectPivots a xs).take k) start) <+:
+      confirmedRows (traceB81 (connectPivots a xs) start) :=
+  combo_stable (connectPivots a xs) k start (connectPivots_chain a xs)
+    (connectPivots_geometry r bars a xs h)
+
 end FM33.Combo.Stable

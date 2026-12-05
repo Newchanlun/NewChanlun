@@ -281,6 +281,7 @@ theorem breakPure81_D1_eq_of_safe (d : Dir) (before after : List (Pen P))
   by_cases h3 : 3 ≤ after.length
   · unfold breakPure81_D1 breakPure81
     rw [← stdFeatureSeq_eq_klineFeatureSeq d (featureSeq d before) (hsafe h3)]
+    congr 1
   · obtain ⟨h0, h1, _⟩ := breakPure81_short_after d before after (by omega)
     rw [h0, h1]
 
@@ -588,7 +589,7 @@ theorem observeBreakFractal81_D2_eq (d : Dir) (l : FeatureElem P) (hasGap₀ : B
         dsimp only at hgap ⊢
         by_cases hturn : (if d = .up then decide (m.range.strictDown r.range) else decide (m.range.strictUp r.range)) = true
         · have hturn_prop : (if d = .up then m.range.strictDown r.range else m.range.strictUp r.range) := by
-            cases d <;> simp_all
+            cases d <;> simp_all [Bar.strictDown, Bar.strictUp]
           rw [ite_eq_left hturn_prop] at hgap ⊢
           dsimp only
           have hgap_eq : decide (hasFeatureGap l m) = hasGap₀ := hgap
@@ -676,6 +677,191 @@ theorem breakPure81_D2_eq_of_safe (d : Dir) (before after : List (Pen P))
               · simpa [hgap] using heq
               · simpa [hgap] using heq
 
+/-- 方向 `d` 下区间单调推移：向上双端不降，向下双端不升。 -/
+private def barMono (d : Dir) (a b : Bar P) : Prop :=
+  if d = .up then a.lo ≤ b.lo ∧ a.hi ≤ b.hi else b.lo ≤ a.lo ∧ b.hi ≤ a.hi
+
+private theorem barMono_refl (d : Dir) (a : Bar P) : barMono d a a := by
+  cases d <;> simp [barMono]
+
+private theorem barMono_merge_left (d : Dir) (a b : FeatureElem P) :
+    barMono d a.range (mergeFeaturePair d a b).range := by
+  cases d <;> simp [barMono, mergeFeaturePair, mergePair]
+
+private theorem pushFeature_last_mono (d : Dir) (e : FeatureElem P) (st : List (FeatureElem P))
+    (m : FeatureElem P) (hm : st.getLast? = some m) :
+    ∃ m', (pushFeature d e st).getLast? = some m' ∧ barMono d m.range m'.range := by
+  induction st generalizing e with
+  | nil => simp at hm
+  | cons a rest ih =>
+    cases rest with
+    | nil =>
+      simp at hm; subst hm
+      simp only [pushFeature]
+      by_cases hinc : hasInclusion a.range e.range
+      · rw [ite_eq_left hinc]
+        exact ⟨mergeFeaturePair d a e, rfl, barMono_merge_left d a e⟩
+      · rw [ite_eq_right hinc]
+        exact ⟨a, rfl, barMono_refl d a.range⟩
+    | cons b tail =>
+      have hm' : (b :: tail).getLast? = some m := by simpa using hm
+      simp only [pushFeature]
+      by_cases hinc : hasInclusion a.range e.range
+      · rw [ite_eq_left hinc]
+        exact ih (mergeFeaturePair d a e) hm'
+      · rw [ite_eq_right hinc]
+        exact ⟨m, by simpa using hm', barMono_refl d m.range⟩
+
+private theorem pushFeature_far_not_adv (d : Dir) (bound : P) (e : FeatureElem P) (st : List (FeatureElem P))
+    (he : advances d bound (far d e.range) = false)
+    (hst : ∀ x ∈ st, advances d bound (far d x.range) = false) :
+    ∀ x ∈ pushFeature d e st, advances d bound (far d x.range) = false := by
+  induction st generalizing e with
+  | nil =>
+    intro x hx; simp [pushFeature] at hx; subst hx; exact he
+  | cons a rest ih =>
+    simp only [pushFeature]
+    by_cases hinc : hasInclusion a.range e.range
+    · rw [ite_eq_left hinc]
+      apply ih
+      · have ha := hst a List.mem_cons_self
+        cases d <;> simp [advances, far, mergePair] at ha he ⊢ <;> grind
+      · intro x hx; exact hst x (List.mem_cons_of_mem _ hx)
+    · rw [ite_eq_right hinc]
+      intro x hx
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact he
+      · exact hst x hx'
+
+/-- D2 单向性定理：若原始首笔满足门 2（`advances d (near d l.range) (near d m₀.range) = true`）
+且与分界前末元素 `l` 已有缺口（`hasFeatureGap l m₀`），则无论后续发生多少次包含并入，缺口恒不消失。
+因此 D2 与组合候选的分歧严格单向，只能由「原无缺口、并入后生出缺口」引发。 -/
+theorem D2GapUnchanged_of_hasGap (d : Dir) (l m₀ : FeatureElem P) (tip : P) (i : Nat) (xs : List (Pen P))
+    (hgate2 : advances d (near d l.range) (near d m₀.range) = true)
+    (hgap : hasFeatureGap l m₀) :
+    D2GapUnchanged d l true tip i [m₀] xs := by
+  have hfar₀ : advances d (near d l.range) (far d m₀.range) = true := by
+    cases d <;>
+      simp [advances, near, far, hasFeatureGap, gapUp, gapDown] at hgate2 hgap ⊢ <;>
+      grind [l.range.ordered, m₀.range.ordered]
+  suffices ∀ (j : Nat) (u : List (FeatureElem P)) (ys : List (Pen P)),
+      (∃ m, u.getLast? = some m ∧ advances d (near d l.range) (far d m.range) = true) →
+      D2GapUnchanged d l true tip j u ys by
+    exact this i [m₀] xs ⟨m₀, rfl, hfar₀⟩
+  intro j u ys
+  induction ys generalizing j u with
+  | nil => intro _; trivial
+  | cons p ps ih =>
+    rintro ⟨m, hm, hfar⟩
+    simp only [D2GapUnchanged]
+    set e : FeatureElem P := ⟨p.range, ⟨j, j, Nat.le_refl _⟩⟩
+    set u' := if p.dir ≠ d then pushFeature d e u else u
+    have ⟨m', hm', hfar'⟩ : ∃ m', u'.getLast? = some m' ∧ advances d (near d l.range) (far d m'.range) = true := by
+      by_cases hrev : p.dir ≠ d
+      · simp only [u', ite_eq_left hrev]
+        obtain ⟨m', hm', hmono⟩ := pushFeature_last_mono d e u m hm
+        refine ⟨m', hm', ?_⟩
+        cases d <;> simp [barMono, advances, near, far] at hmono hfar ⊢ <;> grind
+      · exact ⟨m, by simp only [u', ite_eq_right hrev]; exact hm, hfar⟩
+    cases hrev_u : u'.reverse with
+    | nil =>
+      by_cases ha : advances d tip p.stop.pivot.extreme = true
+      · rw [ite_eq_left ha]; trivial
+      · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hfar'⟩
+    | cons m1 rest =>
+      cases rest with
+      | nil =>
+        by_cases ha : advances d tip p.stop.pivot.extreme = true
+        · rw [ite_eq_left ha]; trivial
+        · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hfar'⟩
+      | cons r tail =>
+        have hm1_eq : m1 = m' := by
+          have h1 : u'.reverse.head? = u'.getLast? := List.head?_reverse
+          rw [hrev_u, hm'] at h1
+          exact Option.some.inj h1
+        subst hm1_eq
+        by_cases hturn : (if d = .up then Bar.strictDown m'.range r.range else Bar.strictUp m'.range r.range)
+        · rw [ite_eq_left hturn]
+          have hgp : hasFeatureGap l m' := by
+            cases d <;> simp [advances, near, far, hasFeatureGap, gapUp, gapDown] at hfar' ⊢ <;> grind
+          simp [hgp]
+        · rw [ite_eq_right hturn]
+          by_cases ha : advances d tip p.stop.pivot.extreme = true
+          · rw [ite_eq_left ha]; trivial
+          · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hfar'⟩
+
+/-- D2 无越界一致定理：若原始首笔满足门 2 且无缺口，且后续所有反向笔的远端
+（向上段为低点 `lo`，向下段为高点 `hi`）均未越过 `l` 的近端（向上段 `p.range.lo ≤ l.range.hi`，
+向下段 `l.range.lo ≤ p.range.hi`），则并入永不制造假缺口，`D2GapUnchanged` 恒成立。 -/
+theorem D2GapUnchanged_of_no_cross (d : Dir) (l m₀ : FeatureElem P) (tip : P) (i : Nat) (xs : List (Pen P))
+    (hgate2 : advances d (near d l.range) (near d m₀.range) = true)
+    (hng : ¬ hasFeatureGap l m₀)
+    (hnocross : ∀ p ∈ xs, p.dir ≠ d → advances d (near d l.range) (far d p.range) = false) :
+    D2GapUnchanged d l false tip i [m₀] xs := by
+  have hfar₀ : advances d (near d l.range) (far d m₀.range) = false := by
+    cases d <;>
+      simp [advances, near, far, hasFeatureGap, gapUp, gapDown] at hgate2 hng ⊢ <;>
+      grind [l.range.ordered, m₀.range.ordered]
+  suffices ∀ (j : Nat) (u : List (FeatureElem P)) (ys : List (Pen P)),
+      (∃ m, u.getLast? = some m ∧ advances d (near d l.range) (near d m.range) = true) →
+      (∀ x ∈ u, advances d (near d l.range) (far d x.range) = false) →
+      (∀ p ∈ ys, p.dir ≠ d → advances d (near d l.range) (far d p.range) = false) →
+      D2GapUnchanged d l false tip j u ys by
+    exact this i [m₀] xs ⟨m₀, rfl, hgate2⟩ (by simp [hfar₀]) hnocross
+  intro j u ys
+  induction ys generalizing j u with
+  | nil => intro _ _ _; trivial
+  | cons p ps ih =>
+    rintro ⟨m, hm, hnear⟩ hall hys
+    simp only [D2GapUnchanged]
+    set e : FeatureElem P := ⟨p.range, ⟨j, j, Nat.le_refl _⟩⟩
+    set u' := if p.dir ≠ d then pushFeature d e u else u
+    have ⟨m', hm', hnear'⟩ : ∃ m', u'.getLast? = some m' ∧ advances d (near d l.range) (near d m'.range) = true := by
+      by_cases hrev : p.dir ≠ d
+      · simp only [u', ite_eq_left hrev]
+        obtain ⟨m', hm', hmono⟩ := pushFeature_last_mono d e u m hm
+        refine ⟨m', hm', ?_⟩
+        cases d <;> simp [barMono, advances, near] at hmono hnear ⊢ <;> grind
+      · exact ⟨m, by simp only [u', ite_eq_right hrev]; exact hm, hnear⟩
+    have hall' : ∀ x ∈ u', advances d (near d l.range) (far d x.range) = false := by
+      by_cases hrev : p.dir ≠ d
+      · simp only [u', ite_eq_left hrev]
+        exact pushFeature_far_not_adv d (near d l.range) e u (hys p List.mem_cons_self hrev) hall
+      · simp only [u', ite_eq_right hrev]
+        exact hall
+    have hps : ∀ q ∈ ps, q.dir ≠ d → advances d (near d l.range) (far d q.range) = false :=
+      fun q hq => hys q (List.mem_cons_of_mem _ hq)
+    cases hrev_u : u'.reverse with
+    | nil =>
+      by_cases ha : advances d tip p.stop.pivot.extreme = true
+      · rw [ite_eq_left ha]; trivial
+      · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hnear'⟩ hall' hps
+    | cons m1 rest =>
+      cases rest with
+      | nil =>
+        by_cases ha : advances d tip p.stop.pivot.extreme = true
+        · rw [ite_eq_left ha]; trivial
+        · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hnear'⟩ hall' hps
+      | cons r tail =>
+        have hm1_eq : m1 = m' := by
+          have h1 : u'.reverse.head? = u'.getLast? := List.head?_reverse
+          rw [hrev_u, hm'] at h1
+          exact Option.some.inj h1
+        subst hm1_eq
+        by_cases hturn : (if d = .up then Bar.strictDown m'.range r.range else Bar.strictUp m'.range r.range)
+        · rw [ite_eq_left hturn]
+          have hm'_mem : m' ∈ u' := List.mem_of_getLast? hm'
+          have hm'_far : advances d (near d l.range) (far d m'.range) = false := hall' m' hm'_mem
+          have hng' : ¬ hasFeatureGap l m' := by
+            cases d <;>
+              simp [advances, near, far, hasFeatureGap, gapUp, gapDown] at hnear' hm'_far ⊢ <;>
+              grind [l.range.ordered, m'.range.ordered]
+          simp [hng']
+        · rw [ite_eq_right hturn]
+          by_cases ha : advances d tip p.stop.pivot.extreme = true
+          · rw [ite_eq_left ha]; trivial
+          · rw [ite_eq_right ha]; exact ih (j + 1) u' ⟨m', hm', hnear'⟩ hall' hps
+
 /-- 若原始首笔之后至多 1 根反向笔（例如 `after.length ≤ 4` 的交替链），则不可能既先并入又后右转，
 `D2GapUnchanged` 恒成立。 -/
 theorem D2GapUnchanged_of_two_pens (d : Dir) (l m₀ : FeatureElem P) (tip : P) (i : Nat)
@@ -689,26 +875,26 @@ theorem D2GapUnchanged_of_two_pens (d : Dir) (l m₀ : FeatureElem P) (tip : P) 
     | nil => trivial
     | cons q qs' ihq =>
       have hqd := hqs q (by simp)
-      simp only [D2GapUnchanged, hqd, not_true_eq_false, ite_false, List.reverse_singleton]
+      simp only [D2GapUnchanged, hqd, ne_self_iff_false, ite_false, List.reverse_singleton]
       by_cases ha : advances d tip q.stop.pivot.extreme = true
       · rw [ite_eq_left ha]; trivial
       · rw [ite_eq_right ha]; exact ihq (j + 1) (fun x hx => hqs x (by simp [hx]))
-  simp only [D2GapUnchanged, hs, not_true_eq_false, ite_false, List.reverse_singleton]
+  simp only [D2GapUnchanged, hs, ne_self_iff_false, ite_false, List.reverse_singleton]
   by_cases ha1 : advances d tip s.stop.pivot.extreme = true
   · rw [ite_eq_left ha1]; trivial
   · rw [ite_eq_right ha1]
-    simp only [D2GapUnchanged]
     set et : FeatureElem P := ⟨t.range, ⟨i + 1, i + 1, Nat.le_refl _⟩⟩
     by_cases ht : t.dir ≠ d
     · simp only [ite_eq_left ht, pushFeature]
       by_cases hinc : hasInclusion m₀.range et.range
-      · simp only [ite_eq_left hinc, pushFeature, List.reverse_singleton]
+      · simp only [ite_eq_left hinc, List.reverse_singleton]
         by_cases ha2 : advances d tip t.stop.pivot.extreme = true
         · rw [ite_eq_left ha2]; trivial
         · rw [ite_eq_right ha2]; exact hsingle _ (i + 2) rest hrest
-      · simp only [ite_eq_right hinc, List.reverse_cons, List.reverse_singleton, List.singleton_append]
+      · have hrev : [et, m₀].reverse = [m₀, et] := rfl
+        simp only [ite_eq_right hinc, hrev]
         by_cases hturn : (if d = .up then m₀.range.strictDown et.range else m₀.range.strictUp et.range)
-        · rw [ite_eq_left hturn]
+        · rw [ite_eq_left hturn]; trivial
         · rw [ite_eq_right hturn]
           by_cases ha2 : advances d tip t.stop.pivot.extreme = true
           · rw [ite_eq_left ha2]; trivial
@@ -720,8 +906,7 @@ theorem D2GapUnchanged_of_two_pens (d : Dir) (l m₀ : FeatureElem P) (tip : P) 
             | nil => trivial
             | cons q qs' ihq =>
               have hqd := hqs q (by simp)
-              simp only [D2GapUnchanged, hqd, not_true_eq_false, ite_false,
-                List.reverse_cons, List.reverse_singleton, List.singleton_append, ite_eq_right hturn]
+              simp only [D2GapUnchanged, hqd, ne_self_iff_false, ite_false, hrev, ite_eq_right hturn]
               by_cases ha3 : advances d tip q.stop.pivot.extreme = true
               · rw [ite_eq_left ha3]; trivial
               · rw [ite_eq_right ha3]; exact ihq (j + 1) (fun x hx => hqs x (by simp [hx]))
@@ -898,16 +1083,17 @@ theorem sweep_eq_sweep1_iff (a : Pen P) (xs : List (Pen P)) :
               by_cases hgc : g.range.contains c.range
               · simp only [ite_eq_left hgc]
                 cases hsp2 : splice? g c with
-                | none => simp [sweep, hgc, hsp2]
+                | none => simp
                 | some g' =>
-                  simp only [sweep, ite_eq_left hgc, hsp2]
                   constructor
                   · intro heq
                     have hex := congrArg Cut.extra heq
                     dsimp only at hex
                     omega
-                  · intro h; simp at h
-              · simp [sweep, hgc]
+                  · intro h
+                    have := h hab hgc
+                    contradiction
+              · simp [hgc]
           · simp [hab]
 
 /-- 余尾不超过 3 笔时，`sweep` 与 `sweep1` 无条件相等。 -/
