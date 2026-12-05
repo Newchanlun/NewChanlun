@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 eb7d57222b93d0037d0715fb926d9c6b27ba3813acf9d7e07381656912a68cbb */
+/* exact source q3-values.js SHA256 e805ad726325aa6ce45fab89706aaba34b36d3b55cadb53df86f24980af89861 */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -2144,8 +2144,7 @@ if (typeof module !== 'object' || !module.exports) {
     const ak = a.kind; if (ak !== b.kind) return false;
     if (ak === "null" || ak === "bool" || ak === "string" || ak === "number") { const x = a.reader ? await a.reader.scalar(a) : a.plain, y = b.reader ? await b.reader.scalar(b) : b.plain; return ak === "number" ? x.token === y.token : x === y; }
     if (ak === "json_text") return equal(await a.reader.inner(a), await b.reader.inner(b));
-    need(["array", "object"].includes(ak), "要求完整容器");
-    const alen = a.reader ? BigInt(a.ref.extent) : BigInt(Array.isArray(a.plain) ? a.plain.length : Object.keys(a.plain).length);
+    need(["array", "object"].includes(ak), "要求完整容器"); const alen = a.reader ? BigInt(a.ref.extent) : BigInt(Array.isArray(a.plain) ? a.plain.length : Object.keys(a.plain).length);
     const blen = b.reader ? BigInt(b.ref.extent) : BigInt(Array.isArray(b.plain) ? b.plain.length : Object.keys(b.plain).length);
     if (alen !== blen) return false;
     const ai = ak === "object" ? a.entries() : a.items(), bi = ak === "object" ? b.entries() : b.items();
