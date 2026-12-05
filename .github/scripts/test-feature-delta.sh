@@ -24,14 +24,20 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# #1875：特性侧 --lib 与 S bin 统一使用 opt-level=1（显式保留 debug_assertions 与 overflow_checks），
+#   与 --bin 执行档一致，避免先以 -O0 编 lib、再在 bin 步以 -O1 重编同一份 newchan_rust lib（GHA 实测省 ~35 s）。
+readonly feature_profile_env=(
+  CARGO_PROFILE_DEV_OPT_LEVEL=1
+  CARGO_PROFILE_DEV_DEBUG_ASSERTIONS=true
+  CARGO_PROFILE_DEV_OVERFLOW_CHECKS=true
+)
+
 list_tests() {
   local features="$1" out="$2"
   shift 2
   local cmd=(env)
-  # 仅对带特性的 S bin 局部开 opt-level=1（debug_assertions/overflow_checks 保持 dev 默认 true，
-  # 其余仅 --list 或零耗时 lib 步保持 -O0，第三方依赖复用 opt-level=2 缓存）。
-  if [[ "$features" != "$base_features" && " $* " == *" --bin "* ]]; then
-    cmd+=(CARGO_PROFILE_DEV_OPT_LEVEL=1)
+  if [[ "$features" != "$base_features" ]]; then
+    cmd+=("${feature_profile_env[@]}")
   fi
   "${cmd[@]}" cargo test --locked --features "$features" "$@" --jobs "${CI_CARGO_JOBS:-1}" -- --list >"$out.raw"
   sed -n 's/: test$//p' "$out.raw" | LC_ALL=C sort >"$out"
@@ -51,16 +57,13 @@ run_delta() {
   done
   echo "feature_delta target=$target part=$i/$n run=$part_count of $#"
   (( part_count == 0 )) && return 0
-  local cmd=(env)
-  if [[ "$target" == bin ]]; then
-    cmd+=(CARGO_PROFILE_DEV_OPT_LEVEL=1)
-  fi
-  "${cmd[@]}" cargo test --locked --features "$base_features,$feature" "${sel[@]}" --jobs "${CI_CARGO_JOBS:-1}" -- --exact "${part[@]}"
+  env "${feature_profile_env[@]}" cargo test --locked --features "$base_features,$feature" "${sel[@]}" --jobs "${CI_CARGO_JOBS:-1}" -- --exact "${part[@]}"
 }
 
-# #1875：基准 s_session 的 --lib 与 S bin 并行预编译（同一次 cargo 调度重叠前端/链接，
-#   随后 --list 直接复用产物，输出逐行不变；CI_CARGO_JOBS=1 时自动退回串行）。
+# #1875：基准 s_session 的 --lib 与 S bin 并行预编译（仅 --list，保持 -O0），
+#   特性侧 --lib 与 S bin 同一次 cargo 调度在 opt-level=1 预编译（重叠前端/链接，避免 lib 重编）。
 cargo test --locked --features "$base_features" --lib --bin s_structure_session --jobs "${CI_CARGO_JOBS:-1}" --no-run
+env "${feature_profile_env[@]}" cargo test --locked --features "$base_features,$feature" --lib --bin s_structure_session --jobs "${CI_CARGO_JOBS:-1}" --no-run
 
 total=0
 for target in lib bin; do
