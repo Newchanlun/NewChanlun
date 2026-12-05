@@ -3319,8 +3319,7 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
         None
     };
     let fast_member_scan = sweep.is_none() && s.ordinary_unmetered_fast_qualified();
-    let expected_gen_num = num_node_digest(g);
-    let expected_cut_str = str_node_digest(&format!("cut-{}", cut_number.text()));
+    let mut expected_meta: Option<(NodeDigest, NodeDigest)> = None;
     for n in 0..objects.extent().ok_or_else(|| err("生成集缺长度"))? {
         let object = if let Some(cursor) = &mut cursor {
             s.next_array_member(cursor).map_err(err)?
@@ -3379,6 +3378,12 @@ pub(super) fn verify_generated_members_swept_with_records<'a>(
             _ => OwnerFields::read(s, object.view(), names)?,
         };
         let meta_mismatch = if fast_member_scan {
+            let (expected_gen_num, expected_cut_str) = *expected_meta.get_or_insert_with(|| {
+                (
+                    num_node_digest(g),
+                    str_node_digest(&format!("cut-{}", cut_number.text())),
+                )
+            });
             object.kind() != Kind::Object
                 || object.extent() != Some(if e.slot.is_shape() { 15 } else { 10 })
                 || !match fields.0.get("first_known_generation") {
