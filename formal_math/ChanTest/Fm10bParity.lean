@@ -6,7 +6,8 @@ public import ChanTest.Fm10bChoiceCases
 # #2296 语义裁定第 4 项的奇偶律与凸包接缝见证
 
 本模块承接 `2296-witness-r1` 中的 `Parity.lean`，使用真实粗化定义 `BlockRule.coarsen`，
-证明奇数非末块与上级方向交替的等价性（`O1`）、奇数块首尾同向（`O2`）、底层接缝传递（`O3`）、
+证明：底层方向交替时，非末块全为奇数长当且仅当上层方向交替（`O1`），且奇数长切片首末段同向（`O2`）；
+底层共端时，相邻两块在底层的接缝相等（`O3`）。另给出
 仅靠全奇数长不足以保持上级共端的四段反例与最小性（`O4Witness`、`O4Counter`、`O4Minimal`），
 以及补充端点极值条件 `HullAtEnds` 后的保持定理与 `B3` 推论（`O4Sufficient`、`O5`、`O5B3`）。
 -/
@@ -20,7 +21,7 @@ open Chan.Audit.Separation.CenterChoice (Alternating Joined fixedFirstPairThirdC
 
 variable {P : Type _} [LinearOrder P]
 
-/-- 从 0 起严格递增切分 `xs` 的 `m` 块上层行，每块由 `BlockRule.coarsen ... .firstSegment` 真实粗化得到。 -/
+/-- 从 0 起以严格递增切点划分 `xs` 的一个前缀为 `m` 块的上层行，每块由 `BlockRule.coarsen ... .firstSegment` 真实粗化得到。 -/
 structure CutRow (xs : List (Seg P)) (m : Nat) where
   cut : Nat → Nat
   anchored : cut 0 = 0

@@ -162,7 +162,7 @@ theorem hull_mem_bounds (a b : Bar P) (bs : List (Bar P)) (hm : b ∈ a :: bs) :
     · exact ⟨le_trans hc.1 (min_le_right _ _),le_trans (le_max_right _ _) hc.2⟩
     · exact ih c b (List.mem_cons_of_mem c hx)
 
-/-- 在 `z.start + 3 ≤ cut - 2` 下，`Seam d cut` 蕴含离开段实际起价落在 `d.steps.extract z.start (cut - 2)` 的凸包内。 -/
+/-- 在 `z.start + 3 ≤ cut - 2` 下，`Seam d cut` 蕴含下标 `cut - 2` 处段的实际起价落在 `d.steps.extract z.start (cut - 2)` 的凸包内。 -/
 theorem seam_entryWith (d : Decomposition P) (z : Center P) (cut : Nat)
     (ht : z.start+3 ≤ cut-2) (h : Seam d cut) :
     ∃ a prior x b, d.prices? (cut-2) = some (x,b) ∧

@@ -178,7 +178,11 @@ theorem perfectKind_invalid_case : perfectKind (path [0,4,1,3]) 0 3 = 0 := by de
 /-- 判例：`stuck (path [0, 4, 1, 3]) 0 = true`。 -/
 theorem stuck_case : stuck (path [0,4,1,3]) 0 = true := by decide +kernel
 
-/-- 判例：`windowShape (path [0, 4, 1, 3]) 0 = 2`。 -/
-theorem windowShape_case : windowShape (path [0,4,1,3]) 0 = 2 := by decide +kernel
+/-- 判例：`[0, 4, 1, 3]` 的起点 0 经生产定义 `Center.CanSeedCenter` 判为成核，
+且 `windowShape (path [0, 4, 1, 3]) 0 = 2`。前半句把判例绑定到真实段列；
+`windowShape` 本身只读价位。 -/
+theorem windowShape_case :
+    Center.CanSeedCenter (path [0,4,1,3]).steps 0 = true ∧
+      windowShape (path [0,4,1,3]) 0 = 2 := by decide +kernel
 
 end ChanTest.Fm10bPerfect
