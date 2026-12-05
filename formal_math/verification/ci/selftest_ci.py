@@ -433,6 +433,97 @@ def test_t20_packages(repo, tmp):
     assert run([*opts, "--clearenv", "--", "/bin/true"]).returncode == 2
     assert run([*opts, "--clearenv", "--unshare-all", "/bin/true"]).returncode == 2
 
+    # 回归（#2315）：非 root 下 prepare_packages.sh 必须先移入同父目录再冻结只读并原子发布，
+    # 避免跨父目录移动只读目录触发 EACCES；重复发布到已存在目录须退 2。
+    prep_tmp = os.path.join(tmp, "prepare-packages-test")
+    os.mkdir(prep_tmp)
+    _, clean_pkg, clean_manifest = package_fixture(prep_tmp)
+    mini_repo = os.path.join(prep_tmp, "repo")
+    os.makedirs(os.path.join(mini_repo, "formal_math"))
+    git(mini_repo, "init", "-b", "main")
+    write_text(
+        os.path.join(mini_repo, "formal_math/lakefile.toml"),
+        'name = "demo"\n[[require]]\nname = "sample"\n',
+    )
+    with open(clean_manifest, encoding="utf-8") as stream:
+        manifest_text = stream.read()
+    write_text(os.path.join(mini_repo, "formal_math/lake-manifest.json"), manifest_text)
+    write_text(os.path.join(mini_repo, "formal_math/lean-toolchain"), "leanprover/lean4:v4.36.0\n")
+    git(mini_repo, "add", ".")
+    git(mini_repo, "commit", "-m", "baseline configs")
+    base_rev = git(mini_repo, "rev-parse", "HEAD")
+
+    stub_bin = os.path.join(prep_tmp, "bin")
+    os.mkdir(stub_bin)
+    lake_stub = os.path.join(stub_bin, "lake")
+    write_text(
+        lake_stub,
+        f"#!/bin/sh\nset -eu\n"
+        f'[ "$*" = "exe cache get" ] || exit 9\n'
+        f"mkdir -p .lake/packages\n"
+        f'cp -R "{clean_pkg}" .lake/packages/sample\n',
+    )
+    os.chmod(lake_stub, 0o755)
+
+    out_parent = os.path.join(prep_tmp, "publish-root")
+    out_dir = os.path.join(out_parent, "fm-packages")
+    prep_env = dict(os.environ, PATH=f"{stub_bin}:{os.environ.get('PATH', '')}")
+    prep_script = os.path.join(repo, "formal_math/verification/ci/prepare_packages.sh")
+    try:
+        res = run(
+            ["bash", prep_script, "--repo", mini_repo, "--base", base_rev, "--out", out_dir + "/"],
+            env=prep_env,
+            check=True,
+        )
+        assert "FM_CI PACKAGES_OK count=1" in res.stdout, res.stdout
+        assert os.path.isfile(os.path.join(out_dir, "sample/sentinel.txt"))
+        assert (stat.S_IMODE(os.lstat(out_dir).st_mode) & 0o222) == 0
+        for dp, dns, fns in os.walk(out_dir):
+            for entry in (*dns, *fns):
+                fp = os.path.join(dp, entry)
+                assert (stat.S_IMODE(os.lstat(fp).st_mode) & 0o222) == 0, f"未剥除写位: {fp}"
+        leftovers = [n for n in os.listdir(out_parent) if n.startswith("fm-dep-")]
+        assert not leftovers, f"发布后残留临时目录: {leftovers}"
+        dup = run(
+            ["bash", prep_script, "--repo", mini_repo, "--base", base_rev, "--out", out_dir],
+            env=prep_env,
+        )
+        assert dup.returncode == 2, f"已存在输出目录应退 2，实际 {dup.returncode}\n{dup.stdout}\n{dup.stderr}"
+
+        # 含不可读 0300 子目录时，冻结遍历必须中止发布且不留 fm-dep-* 暂存目录
+        bad_stub_bin = os.path.join(prep_tmp, "bin-unreadable")
+        os.mkdir(bad_stub_bin)
+        bad_lake = os.path.join(bad_stub_bin, "lake")
+        write_text(
+            bad_lake,
+            f"#!/bin/sh\nset -eu\n"
+            f'[ "$*" = "exe cache get" ] || exit 9\n'
+            f"mkdir -p .lake/packages\n"
+            f'cp -R "{clean_pkg}" .lake/packages/sample\n'
+            f"mkdir -p .lake/packages/sample/.git/unreadable_dir\n"
+            f"printf 'writable\\n' > .lake/packages/sample/.git/unreadable_dir/f.txt\n"
+            f"chmod 0600 .lake/packages/sample/.git/unreadable_dir/f.txt\n"
+            f"chmod 0300 .lake/packages/sample/.git/unreadable_dir\n",
+        )
+        os.chmod(bad_lake, 0o755)
+        bad_out = os.path.join(out_parent, "fm-packages-unreadable")
+        bad_env = dict(os.environ, PATH=f"{bad_stub_bin}:{os.environ.get('PATH', '')}")
+        bad_res = run(
+            ["bash", prep_script, "--repo", mini_repo, "--base", base_rev, "--out", bad_out],
+            env=bad_env,
+        )
+        assert bad_res.returncode != 0, f"含 0300 不可读目录应中止发布: {bad_res.stdout}\n{bad_res.stderr}"
+        assert not os.path.lexists(bad_out), f"失败发布不得产出目标目录: {bad_out}"
+        leftovers2 = [n for n in os.listdir(out_parent) if n.startswith("fm-dep-")]
+        assert not leftovers2, f"失败清理后残留临时目录: {leftovers2}"
+    finally:
+        if os.path.exists(out_dir):
+            for dp, dns, fns in os.walk(out_dir):
+                os.chmod(dp, stat.S_IMODE(os.lstat(dp).st_mode) | 0o700)
+                for fn in fns:
+                    fp = os.path.join(dp, fn)
+                    os.chmod(fp, stat.S_IMODE(os.lstat(fp).st_mode) | 0o600)
+
 
 def test_t21_material_inputs(repo, tmp):
     mini = os.path.join(tmp, "material")
