@@ -21,6 +21,22 @@ if [[ -n "$skip_file" && ! -r "$skip_file" ]]; then
   echo "::error title=Feature delta skip list unreadable::$skip_file" >&2
   exit 1
 fi
+# #1875：CI_DELTA_TARGETS（可选，默认 "lib bin"）限定本次执行的目标集合（"lib"、"bin" 或 "lib bin"），
+#   允许把零耗时的 lib 新增测试放到已预热 s_session --lib 的 content 组单次编译执行，
+#   native-a/b 只编并跑 bin，避免重复编译两遍 --lib。非法/空/重复值立即 fail-loud 退出 64。
+readonly targets_spec="${CI_DELTA_TARGETS-lib bin}"
+seen_lib=0
+seen_bin=0
+case "$targets_spec" in
+  "lib bin") targets=(lib bin); seen_lib=1; seen_bin=1 ;;
+  "bin lib") targets=(bin lib); seen_lib=1; seen_bin=1 ;;
+  "lib") targets=(lib); seen_lib=1 ;;
+  "bin") targets=(bin); seen_bin=1 ;;
+  *)
+    echo "::error title=Invalid CI_DELTA_TARGETS::CI_DELTA_TARGETS must be 'lib', 'bin', or 'lib bin' (got '$targets_spec')" >&2
+    exit 64
+    ;;
+esac
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -58,12 +74,14 @@ run_delta() {
   "${cmd[@]}" cargo test --locked --features "$base_features,$feature" "${sel[@]}" --jobs "${CI_CARGO_JOBS:-1}" -- --exact "${part[@]}"
 }
 
-# #1875：基准 s_session 的 --lib 与 S bin 并行预编译（同一次 cargo 调度重叠前端/链接，
-#   随后 --list 直接复用产物，输出逐行不变；CI_CARGO_JOBS=1 时自动退回串行）。
-cargo test --locked --features "$base_features" --lib --bin s_structure_session --jobs "${CI_CARGO_JOBS:-1}" --no-run
+# #1875：双目标（lib+bin）时并行预编译基准 s_session 的 --lib 与 S bin（同一次 cargo 调度重叠前端/链接，
+#   随后 --list 直接复用产物，输出逐行不变；CI_CARGO_JOBS=1 时自动退回串行）。单目标时 list_tests 一步直编即可。
+if (( seen_lib == 1 && seen_bin == 1 )); then
+  cargo test --locked --features "$base_features" --lib --bin s_structure_session --jobs "${CI_CARGO_JOBS:-1}" --no-run
+fi
 
 total=0
-for target in lib bin; do
+for target in "${targets[@]}"; do
   if [[ "$target" == lib ]]; then
     selector=(--lib)
   else
