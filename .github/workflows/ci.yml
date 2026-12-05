@@ -73,11 +73,12 @@ jobs:
           CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
           HEAD_REF: ${{ github.head_ref }}
           # p2m 跳过集；同 PR 复用的输入指纹也排除同一组路径。
-          SKIP_RE: '^(\.sandcastle/.+|formal_math/.+|package\.json|package-lock\.json|tsconfig\.sandcastle\.json|\.github/devskim-reviewed-1488\.json|\.github/devskim-baseline\.json|\.github/devskim/.+|\.github/workflows/devskim\.yml|scripts/devskim_[a-z_]+\.(sh|py))$'
-          # PR 仅改 formal_math/（或 DevSkim 审定表）时：除 tests/test_retired_references.py、
-          # s_session/tests/test_tb02c_node_stdin.py 与独立 DevSkim 外，Rust 与其余 4 个非 Rust 作业均不触及
-          # formal_math/；test 作业运行上述两项全仓轻量守卫以零损失保留全部现有覆盖。push 始终 formal_math_only=false。
-          FORMAL_ONLY_RE: '^(formal_math/.+|\.github/devskim-reviewed-1488\.json)$'
+          SKIP_RE: '^(\.sandcastle/.+|formal_math/.+|package\.json|package-lock\.json|tsconfig\.sandcastle\.json|\.github/devskim-reviewed-1488\.json|\.github/devskim-baseline\.json|\.github/devskim/.+|\.github/workflows/devskim\.yml|\.github/workflows/formal-math\.yml|scripts/devskim_[a-z_]+\.(sh|py))$'
+          # PR 仅改 formal_math/、.github/workflows/formal-math.yml 或 DevSkim 审定表时：除
+          # tests/test_retired_references.py、s_session/tests/test_tb02c_node_stdin.py 与独立 DevSkim 外，
+          # Rust 与其余 4 个非 Rust 作业均不触及这些路径；test 作业运行上述两项全仓轻量守卫以零损失保留全部现有覆盖。
+          # push 始终 formal_math_only=false。
+          FORMAL_ONLY_RE: '^(formal_math/.+|\.github/workflows/formal-math\.yml|\.github/devskim-reviewed-1488\.json)$'
         run: |
           set -euo pipefail
           fail_full() {
