@@ -28,6 +28,7 @@ use serde_json::Value;
 use std::sync::OnceLock;
 
 use super::config::{LevelConfig, MacdConfig, Tangency, TowerBase};
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 use crate::trading::positional::TrendScope;
 
 /// 级别塔资源预算记录 id（C-09）。
@@ -570,6 +571,7 @@ pub fn active_segment_construction() -> Result<SegmentConstruction, PolicyError>
         .clone()
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 /// 趋势作用域的 profile 键。生产模式串只选择这个键，实际值由记录给出。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrendScopeProfile {
@@ -578,6 +580,7 @@ pub enum TrendScopeProfile {
     FusionTa,
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 impl TrendScopeProfile {
     fn field(self) -> &'static str {
         match self {
@@ -596,6 +599,7 @@ impl TrendScopeProfile {
     }
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 /// 一份趋势作用域记录及其当前值。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TrendScopePolicy {
@@ -603,6 +607,7 @@ pub struct TrendScopePolicy {
     pub value: TrendScope,
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 /// 按 profile 读取趋势作用域；值必须仍对应该预注册研究臂。
 /// 缺字段/未签/非法值或跨 profile 赋值均停止，不回退模式串旧值。
 pub fn parse_trend_scope_for_profile(
@@ -615,6 +620,7 @@ pub fn parse_trend_scope_for_profile(
     parse_trend_scope_for_profile_uncached(profile, text)
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn parse_trend_scope_for_profile_uncached(
     profile: TrendScopeProfile,
     text: Option<&str>,
@@ -645,6 +651,7 @@ fn parse_trend_scope_for_profile_uncached(
     Ok(TrendScopePolicy { record, value })
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 /// 当前生效记录中的趋势作用域。
 pub fn active_trend_scope_for_profile(
     profile: TrendScopeProfile,

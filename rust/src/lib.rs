@@ -46,34 +46,57 @@
 // - **处置**：**GUARD-ROLE 留档，零删除，零移入 `legacy/`**（沿 #761/#762/#763 先例，C7
 //   战役五个执行票 E1-E5 全部落地为"确权在案"而非"清理瘦身"）。
 
+#[cfg(all(test, feature = "s_bin_slim_lib_testonly"))]
+compile_error!(
+    "s_bin_slim_lib_testonly is only supported for --bin s_structure_session builds, not --lib tests"
+);
+
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod bi_engine;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod bi_zhongshu_bsp;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod buysellpoint;
 #[cfg(test)]
 mod c_segment_verify;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod diagnostic_fill;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod divergence;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod fractal;
 /// 赋格引擎 v3（递归嵌套多重赋格 = 操作必然结构）。层结构四步循环操作引擎，复用
 /// spiral 信号层，核心仓 H⁰(2/3) ⊕ 机动仓 H¹(1/3 四步 1-cycle 穿 ε=−1)。`pub` 导出。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod fugue_v3;
 /// #1601：ADR 0040 资金签署记录（`Q_total`、`l_start`）的唯一读取点。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod funding_record;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod level;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod macd;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod moves;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod orchestrator;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod ph;
 /// 统一递归算子 T（缠师第65课 `aₙ=f(aₙ₋₁)` 形式化）。`pub` 导出避免 dead_code 误报——
 /// 设计阶段脚手架，尚未接入 PyO3（文档 docs/unified_recursive_operator_T.md）。
 // 生产终态：冻结影子（ADR 0048，#1532）；删除取舍归 #1096。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(not(test))]
 pub mod recursive_t;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod segment;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod segment_layers;
 /// 螺旋引擎 v2（D∞ 群结构第一性原理）。`pub` 导出使其成为 crate 公开 API 表面，
 /// Step 0 尚未接入 PyO3/orchestrator 时避免 dead_code 误报（架构 §3）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod spiral;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod stroke;
 /// Reference Θ v0 — bit-exact 缠论可执行系统引擎（Phase 2，task #38）。对齐
 /// `formal/Strict/*.lean` 的 L0 spec（非 Python-等价旧 ladder）。parser→classifier→
@@ -81,7 +104,9 @@ mod stroke;
 /// 骨架阶段（未接入 PyO3）的 dead_code 误报。文档 docs/reference-theta-v0.md。
 pub mod theta_v0;
 /// 交易层（包含 D4 回放引擎 + 对拍器，task #1518）。`pub` 导出以支持测试和 bin。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod trading;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod zhongshu;
 
 /// LAV 旁路排序器的证据封存层（S1 #1167）。默认 feature 不编译，仅 `lav_seal`
@@ -102,17 +127,22 @@ pub mod sqlite_checked;
 #[cfg(feature = "s_session")]
 pub mod structure_source;
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 use std::collections::HashSet;
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 use pyo3::prelude::*;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 use stroke::{Direction, Stroke};
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 use buysellpoint::{BspKind, Side};
 
 /// 线段批量入口的输出元组（嵌套以规避 PyO3 元组 ≤12 元素限制）：
 ///   ((s0, s1, i0, i1, dir, high, low, confirmed, kind),
 ///    (ep0_i, ep0_price, ep0_type, ep1_i, ep1_price, ep1_type, p0, p1),
 ///    Option<(trigger_stroke_k, (a, b, c), gap_type)>)
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type SegmentTuple = (
     (
         usize,
@@ -130,6 +160,7 @@ type SegmentTuple = (
 );
 
 /// 解析 Python 笔方向字符串。非法值 panic（输入契约由调用方保证）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn parse_direction(s: &str) -> Direction {
     match s {
         "up" => Direction::Up,
@@ -149,11 +180,13 @@ fn parse_direction(s: &str) -> Direction {
 ///     eng.process_bar(o, h, l, c)
 /// strokes = eng.current_strokes()  # list[(i0,i1,dir,high,low,p0,p1,confirmed)]
 /// ```
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyclass(name = "BiEngine")]
 struct PyBiEngine {
     inner: bi_engine::BiEngine,
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pymethods]
 impl PyBiEngine {
     #[new]
@@ -230,6 +263,7 @@ impl PyBiEngine {
 /// ```
 ///
 /// 返回 list[SegmentTuple]（嵌套元组，见 `SegmentTuple` 文档）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 #[pyo3(signature = (strokes, min_seg_strokes = 3, extend_mode = "strict"))]
 fn segments_from_strokes_v1(
@@ -290,6 +324,7 @@ fn segments_from_strokes_v1(
 /// 中枢输出元组（12 元素，PyO3 上限）：
 ///   (zd, zg, seg_start, seg_end, seg_count, settled, break_seg,
 ///    break_direction, first_seg_s0, last_seg_s1, gg, dd)
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type ZhongshuTuple = (
     f64,
     f64,
@@ -305,6 +340,7 @@ type ZhongshuTuple = (
     f64,
 );
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn zhongshu_to_tuple(z: &zhongshu::Zhongshu) -> ZhongshuTuple {
     (
         z.zd,
@@ -325,6 +361,7 @@ fn zhongshu_to_tuple(z: &zhongshu::Zhongshu) -> ZhongshuTuple {
 /// 线段中枢。逐位等价于 Python `zhongshu_from_segments`。
 ///
 /// `segments`: list[(s0, s1, high, low, confirmed, kind_is_settled)]，过滤在 Rust 内做。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn zhongshu_from_segments(
     segments: Vec<(usize, usize, f64, f64, bool, bool)>,
@@ -338,6 +375,7 @@ fn zhongshu_from_segments(
 /// 笔中枢。逐位等价于 Python `zhongshu_from_strokes`。
 ///
 /// `strokes`: list[(i0, i1, high, low, confirmed)]，过滤在 Rust 内做。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn zhongshu_from_strokes(strokes: Vec<(usize, usize, f64, f64, bool)>) -> Vec<ZhongshuTuple> {
     zhongshu::zhongshu_from_strokes(&strokes)
@@ -347,6 +385,7 @@ fn zhongshu_from_strokes(strokes: Vec<(usize, usize, f64, f64, bool)>) -> Vec<Zh
 }
 
 /// 解析中枢突破方向字符串。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn parse_break_dir(s: &str) -> zhongshu::BreakDir {
     match s {
         "" => zhongshu::BreakDir::None,
@@ -357,6 +396,7 @@ fn parse_break_dir(s: &str) -> zhongshu::BreakDir {
 }
 
 /// 中枢输入元组（= zhongshu_from_* 的输出格式，12 元素）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type ZhongshuInput = (
     f64,
     f64,
@@ -375,6 +415,7 @@ type ZhongshuInput = (
 /// 走势输出元组（嵌套，15 字段规避 PyO3 ≤12 限制）：
 ///   ((kind, direction, seg_start, seg_end, zs_start, zs_end, zs_count, settled),
 ///    (high, low, first_seg_s0, last_seg_s1, zg_max, zd_min, persistence))
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type MoveTuple = (
     (
         &'static str,
@@ -392,12 +433,14 @@ type MoveTuple = (
 /// 走势输入元组（= MoveTuple 同结构，但 kind/direction 用 String 接收 Python 输入）：
 ///   ((kind, direction, seg_start, seg_end, zs_start, zs_end, zs_count, settled),
 ///    (high, low, first_seg_s0, last_seg_s1, zg_max, zd_min, persistence))
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type MoveTupleIn = (
     (String, String, i64, i64, usize, usize, usize, bool),
     (f64, f64, usize, usize, f64, f64, f64),
 );
 
 /// Rust Move → 输出元组（嵌套 15 字段）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn move_to_tuple(m: &moves::Move) -> MoveTuple {
     (
         (
@@ -423,6 +466,7 @@ fn move_to_tuple(m: &moves::Move) -> MoveTuple {
 }
 
 /// 输入元组 → Rust Move（PH 层往返用；kind/direction 字符串解析）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn move_from_tuple(t: &MoveTupleIn) -> moves::Move {
     let (head, tail) = t;
     moves::Move {
@@ -447,6 +491,7 @@ fn move_from_tuple(t: &MoveTupleIn) -> moves::Move {
 /// 走势类型构造。逐位等价于 Python `moves_from_zhongshus`。
 ///
 /// `zhongshus`: list[zhongshu 12 元组]（zhongshu_from_* 的输出）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 #[pyo3(signature = (zhongshus, num_segments = None))]
 fn moves_from_zhongshus(
@@ -478,6 +523,7 @@ fn moves_from_zhongshus(
 }
 
 /// 从中枢 12 元组提取 PH 层所需的 (dd, gg) 价格视图。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn zs_price_views(zhongshus: &[ZhongshuInput]) -> Vec<ph::ZsPriceView> {
     zhongshus
         .iter()
@@ -490,6 +536,7 @@ fn zs_price_views(zhongshus: &[ZhongshuInput]) -> Vec<ph::ZsPriceView> {
 ///
 /// `move_tuple`: MoveTuple 同结构输入（仅 zs_start/zs_end/high/low 参与计算）。
 /// `zhongshus`: list[zhongshu 12 元组]（仅 dd/gg 参与）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn compute_move_persistence(move_tuple: MoveTupleIn, zhongshus: Vec<ZhongshuInput>) -> f64 {
     let m = move_from_tuple(&move_tuple);
@@ -502,6 +549,7 @@ fn compute_move_persistence(move_tuple: MoveTupleIn, zhongshus: Vec<ZhongshuInpu
 ///
 /// `moves`: list[MoveTuple 同结构]（moves_from_zhongshus 的输出）。
 /// `zhongshus`: list[zhongshu 12 元组]。返回 list[MoveTuple]（persistence 已填）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn attach_persistence(moves: Vec<MoveTupleIn>, zhongshus: Vec<ZhongshuInput>) -> Vec<MoveTuple> {
     let ms: Vec<moves::Move> = moves.iter().map(move_from_tuple).collect();
@@ -515,6 +563,7 @@ fn attach_persistence(moves: Vec<MoveTupleIn>, zhongshus: Vec<ZhongshuInput>) ->
 /// 递归终止判据。逐位等价于 `ph_layer.should_stop_recursion`。
 ///
 /// `curr_moves` / `prev_moves`: list[MoveTuple 同结构]（仅 settled/persistence 参与）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn should_stop_recursion(curr_moves: Vec<MoveTupleIn>, prev_moves: Vec<MoveTupleIn>) -> bool {
     let curr: Vec<moves::Move> = curr_moves.iter().map(move_from_tuple).collect();
@@ -523,6 +572,7 @@ fn should_stop_recursion(curr_moves: Vec<MoveTupleIn>, prev_moves: Vec<MoveTuple
 }
 
 /// 解析走势类型字符串。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn parse_move_kind(s: &str) -> moves::MoveKind {
     match s {
         "consolidation" => moves::MoveKind::Consolidation,
@@ -532,6 +582,7 @@ fn parse_move_kind(s: &str) -> moves::MoveKind {
 }
 
 /// 解析背驰类型字符串。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn parse_div_kind(s: &str) -> divergence::DivKind {
     match s {
         "trend" => divergence::DivKind::Trend,
@@ -541,6 +592,7 @@ fn parse_div_kind(s: &str) -> divergence::DivKind {
 }
 
 /// 解析背驰方向字符串。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn parse_div_dir(s: &str) -> divergence::DivDir {
     match s {
         "top" => divergence::DivDir::Top,
@@ -550,8 +602,10 @@ fn parse_div_dir(s: &str) -> divergence::DivDir {
 }
 
 /// 段输入元组 (direction, high, low, i0, i1) → SegView。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type SegInput = (String, f64, f64, usize, usize);
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn to_seg_views(segments: &[SegInput]) -> Vec<divergence::SegView> {
     segments
         .iter()
@@ -569,8 +623,10 @@ fn to_seg_views(segments: &[SegInput]) -> Vec<divergence::SegView> {
 }
 
 /// 走势输入元组 (kind, direction, seg_start, seg_end, zs_start, zs_end, zs_count, settled) → MoveView。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type MoveInput = (String, String, i64, i64, usize, usize, usize, bool);
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn to_move_views(moves: &[MoveInput]) -> Vec<divergence::MoveView> {
     moves
         .iter()
@@ -594,11 +650,13 @@ fn to_move_views(moves: &[MoveInput]) -> Vec<divergence::MoveView> {
 /// 背驰输出元组（嵌套，15 字段规避 PyO3 ≤12 限制）：
 ///   ((kind, direction, level_id, seg_a_start, seg_a_end, seg_c_start, seg_c_end, center_idx),
 ///    (force_a, force_c, confirmed, dif_peak_a, dif_peak_c, hist_peak_a, hist_peak_c))
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type DivergenceTuple = (
     (&'static str, &'static str, i64, i64, i64, i64, i64, usize),
     (f64, f64, bool, f64, f64, f64, f64),
 );
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn divergence_to_tuple(d: &divergence::Divergence) -> DivergenceTuple {
     (
         (
@@ -634,6 +692,7 @@ fn divergence_to_tuple(d: &divergence::Divergence) -> DivergenceTuple {
 ///   - `macd_col`: df_macd['macd'] 列（list[float]）。
 ///   - `hist_col`: df_macd['hist'] 列（list[float]）。
 ///   - `merged_to_raw`: list[(raw_lo, raw_hi)]。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 #[pyo3(signature = (segments, zhongshus, moves, level_id, macd_col = None, hist_col = None, merged_to_raw = None))]
 fn divergences_from_moves_v1(
@@ -680,6 +739,7 @@ fn divergences_from_moves_v1(
 ///   ((kind, side, level_id, seg_idx, move_seg_start, confirmed, settled),
 ///    (center_zd, center_zg, price, bar_idx),
 ///    divergence_key, center_seg_start, overlaps_with, retrace_breaks_type1)
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type BspTuple = (
     (&'static str, &'static str, i64, i64, i64, bool, bool),
     (f64, f64, f64, i64),
@@ -689,6 +749,7 @@ type BspTuple = (
     Option<bool>,
 );
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn bsp_to_tuple(b: &buysellpoint::BuySellPoint) -> BspTuple {
     (
         (
@@ -714,6 +775,7 @@ fn bsp_to_tuple(b: &buysellpoint::BuySellPoint) -> BspTuple {
 /// `zhongshus`: list[(zd, zg, seg_start, seg_end, settled, break_direction, break_seg)]。
 /// `divergences`: list[(kind, direction, center_idx, seg_c_start, seg_c_end, force_a, force_c)]
 ///   （BSP 仅消费这 7 个字段；其余背驰字段不参与买卖点构造）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn buysellpoints_from_level(
     segments: Vec<SegInput>,
@@ -777,6 +839,7 @@ fn buysellpoints_from_level(
 ///
 /// `close`: list[float]。返回 (macd, signal, hist) 三个 list[float]，长度均 = len(close)。
 /// EMA 走 pandas ewm(adjust=False) 形式 `prev + α·(x−prev)`。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 #[pyo3(signature = (close, fast = 12, slow = 26, signal = 9))]
 fn compute_macd(
@@ -795,6 +858,7 @@ fn compute_macd(
 /// `hist`: list[float]（df_macd['hist'] 列）。`raw_i0`/`raw_i1`: i64（可为负，闭区间）。
 /// 返回 (area_total, area_pos, area_neg, n_bars)，前三个已 round(·, 6)。
 /// area 累加用 numpy pairwise summation（bit-exact）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn macd_area_for_range(hist: Vec<f64>, raw_i0: i64, raw_i1: i64) -> (f64, f64, f64, usize) {
     let a = macd::macd_area_for_range(&hist, raw_i0, raw_i1);
@@ -804,12 +868,14 @@ fn macd_area_for_range(hist: Vec<f64>, raw_i0: i64, raw_i1: i64) -> (f64, f64, f
 /// DIF 区间峰值。逐位等价于 Python `dif_peak_for_range(df_macd, raw_i0, raw_i1, trend_direction)`。
 ///
 /// `macd`: list[float]（df_macd['macd'] 列）。`up`: True="up"（取 max）/ False="down"（取 abs(min)）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn dif_peak_for_range(macd: Vec<f64>, raw_i0: i64, raw_i1: i64, up: bool) -> f64 {
     macd::dif_peak_for_range(&macd, raw_i0, raw_i1, up)
 }
 
 /// HIST 区间峰值。逐位等价于 Python `histogram_peak_for_range(df_macd, raw_i0, raw_i1, trend_direction)`。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn histogram_peak_for_range(hist: Vec<f64>, raw_i0: i64, raw_i1: i64, up: bool) -> f64 {
     macd::histogram_peak_for_range(&hist, raw_i0, raw_i1, up)
@@ -819,6 +885,7 @@ fn histogram_peak_for_range(hist: Vec<f64>, raw_i0: i64, raw_i1: i64, up: bool) 
 /// 的范围判定核心（macd 列在 [raw_i0, raw_i1] 内同时有正负值）。
 ///
 /// `macd`: list[float]（df_macd['macd'] 列）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 fn b_segment_crosses_zero(macd: Vec<f64>, raw_i0: i64, raw_i1: i64) -> bool {
     macd::b_segment_crosses_zero(&macd, raw_i0, raw_i1)
@@ -836,11 +903,13 @@ fn b_segment_crosses_zero(macd: Vec<f64>, raw_i0: i64, raw_i1: i64) -> bool {
 ///     macd, signal, hist = st.update(c)
 /// m, s, h = st.series()                  # 等价于 to_dataframe() 三列
 /// ```
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyclass(name = "OnlineMacdState")]
 struct PyOnlineMacdState {
     inner: macd::OnlineMacdState,
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pymethods]
 impl PyOnlineMacdState {
     #[new]
@@ -873,6 +942,7 @@ impl PyOnlineMacdState {
 }
 
 /// Rust Segment → SegmentTuple（与 `segments_from_strokes_v1` 输出同格式）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn segment_to_tuple(s: &segment::Segment) -> SegmentTuple {
     let be = s
         .break_evidence
@@ -906,6 +976,7 @@ fn segment_to_tuple(s: &segment::Segment) -> SegmentTuple {
 /// 泛化中枢（递归级别）输出元组（11 字段，PyO3 ≤12 上限内）：
 ///   (zd, zg, comp_start, comp_end, comp_count, settled, break_comp,
 ///    break_direction, gg, dd, level_id)
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type LevelZhongshuTuple = (
     f64,
     f64,
@@ -920,6 +991,7 @@ type LevelZhongshuTuple = (
     i64,
 );
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn level_zhongshu_to_tuple(z: &level::LevelZhongshu) -> LevelZhongshuTuple {
     (
         z.zd,
@@ -937,6 +1009,7 @@ fn level_zhongshu_to_tuple(z: &level::LevelZhongshu) -> LevelZhongshuTuple {
 }
 
 /// 一个递归级别快照元组：(level_id, zhongshus, moves)。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 type LevelSnapshotTuple = (i64, Vec<LevelZhongshuTuple>, Vec<MoveTuple>);
 
 /// 递归编排器的 Python 绑定。逐 bar 驱动全链，结构化快照逐位等价于 Python
@@ -956,6 +1029,7 @@ type LevelSnapshotTuple = (i64, Vec<LevelZhongshuTuple>, Vec<MoveTuple>);
 /// bsps = orch.current_buysellpoints()   # list[BspTuple]
 /// rec = orch.current_recursive()        # list[(level_id, [LevelZhongshuTuple], [MoveTuple])]
 /// ```
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyclass(name = "RecursiveOrchestrator")]
 struct PyRecursiveOrchestrator {
     inner: orchestrator::RecursiveOrchestrator,
@@ -979,6 +1053,7 @@ struct PyRecursiveOrchestrator {
     trend_div_seen: HashSet<(divergence::DivKind, divergence::DivDir, i64)>,
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pymethods]
 impl PyRecursiveOrchestrator {
     #[new]
@@ -1579,6 +1654,7 @@ impl PyRecursiveOrchestrator {
     }
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 impl PyRecursiveOrchestrator {
     /// 同步新增 confirmed 笔到增量引擎（O(Δ)）。三个增量接口共用。
     ///
@@ -1613,11 +1689,13 @@ impl PyRecursiveOrchestrator {
 
 /// 信号磁带容器。从列式数组一次性构造（O(N) marshal，每数据集一次），
 /// 之后所有变体回测共享，不再跨边界（compute-once）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyclass(name = "OrganicTape")]
 struct PyOrganicTape {
     inner: trading::tape::SignalTape,
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn parse_bsp_kind(s: &str) -> PyResult<BspKind> {
     match s {
         "type1" => Ok(BspKind::Type1),
@@ -1629,6 +1707,7 @@ fn parse_bsp_kind(s: &str) -> PyResult<BspKind> {
     }
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn parse_side(s: &str) -> PyResult<Side> {
     match s {
         "buy" => Ok(Side::Buy),
@@ -1639,6 +1718,7 @@ fn parse_side(s: &str) -> PyResult<Side> {
     }
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pymethods]
 impl PyOrganicTape {
     /// 列式构造。bsp_flat 行 =
@@ -1960,6 +2040,7 @@ impl PyOrganicTape {
 /// variant ∈ {V0|O0, V1f, V1r, V2, V3, V3p, V4, VS}（v2 §8.1 矩阵）。
 /// `funding_profile`：ADR 0040 签署记录的 profile（`Q_total`/`l_start` 由此读；#1601）。
 /// 未给 ⟹ `AwaitingPolicy{funding_record}` 报错，无默认资金。输出 `records` 写出记录 id 与版本。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 #[pyo3(signature = (tape, variant, floor_ladder = 2, stop_mode = "none", diag = false, funding_profile = None))]
 fn run_organic_rust(
@@ -2130,6 +2211,7 @@ fn run_organic_rust(
 /// vs 满仓降成本），塞配置位即声明膨胀；run_organic 路径零接触（O0≡P5
 /// 守卫自动满足）。weight ∈ {"exp2", "linear"}。
 /// `funding_profile`：期初资金读 ADR 0040 funding-record 的 `Q_total`（#1601，无默认）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 #[pyo3(signature = (tape, floor_ladder = 2, base_frac = 0.1, weight = "exp2", sell_t1_only = false, with_fills = false, funding_profile = None))]
 #[allow(clippy::too_many_arguments)]
@@ -2203,6 +2285,7 @@ fn run_recursive_rust(
 ///         "fusion_u"（统一配置 U：fusion_t 基座 + 相位递归路由 osc 层，
 ///          2026-06-12 任务）, "fusion_uw"（U−③ 强震荡门消融臂，预注册 P5）}。
 /// `funding_profile`：`Q_total`/`l_start` 读 ADR 0040 签署记录（#1601，无默认）；输出 `records`。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 #[pyo3(signature = (tape, floor_ladder = 2, mode = "hold26", funding_profile = None))]
 fn run_positional_rust(
@@ -2225,6 +2308,7 @@ fn run_positional_rust(
 
 /// `PositionalResult` → PyDict（`run_positional_rust` + `UnnStream.finish` 复用，
 /// 保证流式 finish 与批量同结构 ⇒ Python 端逐键 bit-exact 比对成立）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 fn positional_result_to_dict<'py>(
     py: Python<'py>,
     res: &trading::positional::PositionalResult,
@@ -2636,6 +2720,7 @@ fn positional_result_to_dict<'py>(
 ///   s = UnnStream(floor_ladder=2, funding_profile="P0")
 ///   for bar: signals = s.push_bar(close, buy1, ..., bsp_rows, div_rows, flip_rows)
 ///   result = s.finish()   # 与 run_positional_rust 同结构 dict
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyclass(name = "UnnStream")]
 struct PyUnnStream {
     core: trading::unified_necessity::UnnStreamCore,
@@ -2643,6 +2728,7 @@ struct PyUnnStream {
     q_total: i64,
 }
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pymethods]
 impl PyUnnStream {
     /// `funding_profile`：操作级别读 derivation-input 的 `l_start`（ladder = 2 + ℓ），现金池读
@@ -2855,6 +2941,7 @@ impl PyUnnStream {
 /// 读 ADR 0040 funding-record（#1601）：返回 `{"funding_record": <id@profile/版本>, "q_total": int,
 /// "currency": str, "scope": str | None}`。供 Python 侧 NT 装配（venue 起始余额）读同一份记录；
 /// 未给 profile ⟹ `AwaitingPolicy{funding_record}` 报错。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pyfunction]
 #[pyo3(signature = (funding_profile = None))]
 fn read_funding_record(py: Python<'_>, funding_profile: Option<&str>) -> PyResult<PyObject> {
@@ -2868,6 +2955,7 @@ fn read_funding_record(py: Python<'_>, funding_profile: Option<&str>) -> PyResul
 }
 
 /// Python 模块定义。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[pymodule]
 fn newchan_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyOrganicTape>()?;
@@ -2916,8 +3004,10 @@ fn newchan_rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 /// #1374：正式 E/B 持久经济事实服务。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(feature = "s_session")]
 pub mod economic_session;
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(feature = "s_session")]
 pub mod history_simulation;
