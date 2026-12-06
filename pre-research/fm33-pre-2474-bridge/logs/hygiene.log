@@ -1,0 +1,5 @@
+MAINLINE_CHECK checked=67 missing=0 mismatches=0
+EXTRA_FILES step6_ref=33 new_files=['ChanExplore/PenBridgeCore.lean', 'ChanExplore/PenBridgeSegLand.lean']
+NEW_FILE ChanExplore/PenBridgeCore.lean lines=637 sha256=75adb892adf518bf45beddbc46cd06aa61430f0c6920e7a1880bbf6a8ea706f2
+NEW_FILE ChanExplore/PenBridgeSegLand.lean lines=523 sha256=17d213ab6a934d554492183c0a77956ac1c7c802a9b7a257e99092c21b209a6a
+HYGIENE_HITS count=0

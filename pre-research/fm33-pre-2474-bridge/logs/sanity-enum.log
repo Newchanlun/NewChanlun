@@ -1,0 +1,3 @@
+ENUM_PT3_LEN8 seqs=6561 runs=131220 nonEmptyPens=9488 ge3Pens=0 badLinks=0 badGeom=0 badSeg=0
+RAND_BAR4_LEN16_28 seqs=2000 runs=12000 nonEmptyPens=7334 ge3Pens=720 nonEmptySegs=720 ge2Segs=0 badLinks=0 badGeom=0 badSeg=0
+RAND_RAW_MERGED_LEN12_20 seqs=1000 notInclFree=1000 runs=6000 nonEmptyPens=1940 badLinks=0 badGeom=0 badSeg=0
