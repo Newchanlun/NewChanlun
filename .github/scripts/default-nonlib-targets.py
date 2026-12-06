@@ -3,7 +3,8 @@
 
 Used by CI job `rust-test-default-bins` paired with `rust-test-default` (`cargo test --lib`) so the
 union equals `cargo test --all-targets` under default features while compiling bins/tests at -O0.
-Fails closed if any default-feature example/bench target appears or if bins/tests/lib are missing.
+Fails closed if `default` features are non-empty, if any default-feature example/bench target appears,
+or if bins/tests/lib are missing.
 """
 
 from __future__ import annotations
@@ -23,6 +24,15 @@ def resolve_nonlib_target_args(metadata: dict, package_name: str = "newchan_rust
         names = [p.get("name") for p in all_packages]
         raise ValueError(f"expected single workspace package {package_name!r}, found {names!r}")
     pkg = all_packages[0]
+    features = pkg.get("features")
+    if not isinstance(features, dict):
+        raise ValueError(f"package {package_name!r} metadata missing features table")
+    default_features = features.get("default", [])
+    if not isinstance(default_features, list) or default_features:
+        raise ValueError(
+            f"package {package_name!r} has non-empty default features {default_features!r}; "
+            "default-nonlib-targets requires default = [] to resolve required-features safely"
+        )
 
     has_testable_lib = False
     bins: list[str] = []

@@ -15,7 +15,10 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
 
 
-def _sample_metadata(extra_targets: list[dict] | None = None) -> dict:
+def _sample_metadata(
+    extra_targets: list[dict] | None = None,
+    features: dict[str, list[str]] | None = None,
+) -> dict:
     targets = [
         {"name": "build-script-build", "kind": ["custom-build"], "test": False},
         {"name": "newchan_rust", "kind": ["cdylib", "rlib"], "test": True},
@@ -28,7 +31,8 @@ def _sample_metadata(extra_targets: list[dict] | None = None) -> dict:
     ]
     if extra_targets:
         targets.extend(extra_targets)
-    return {"packages": [{"name": "newchan_rust", "targets": targets}]}
+    pkg_features = {"default": []} if features is None else features
+    return {"packages": [{"name": "newchan_rust", "features": pkg_features, "targets": targets}]}
 
 
 class DefaultNonlibTargetsTest(unittest.TestCase):
@@ -66,11 +70,30 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
             ["--bins", "--test", "alpha_test", "--test", "zeta_test"],
         )
 
+    def test_rejects_non_empty_default_features(self) -> None:
+        meta = _sample_metadata(
+            extra_targets=[
+                {"name": "enabled_example", "kind": ["example"], "required-features": ["enabled"], "test": True}
+            ],
+            features={"default": ["enabled"], "enabled": []},
+        )
+        with self.assertRaises(ValueError) as ctx:
+            MODULE.resolve_nonlib_target_args(meta)
+        self.assertIn("non-empty default features", str(ctx.exception))
+
+    def test_rejects_missing_features_table(self) -> None:
+        meta = _sample_metadata()
+        del meta["packages"][0]["features"]
+        with self.assertRaises(ValueError) as ctx:
+            MODULE.resolve_nonlib_target_args(meta)
+        self.assertIn("missing features table", str(ctx.exception))
+
     def test_rejects_missing_lib_bins_or_tests(self) -> None:
         no_tests = {
             "packages": [
                 {
                     "name": "newchan_rust",
+                    "features": {"default": []},
                     "targets": [
                         {"name": "newchan_rust", "kind": ["rlib"], "test": True},
                         {"name": "only_bin", "kind": ["bin"], "test": True},
@@ -85,6 +108,7 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
             "packages": [
                 {
                     "name": "newchan_rust",
+                    "features": {"default": []},
                     "targets": [
                         {"name": "newchan_rust", "kind": ["rlib"], "test": True},
                         {"name": "only_test", "kind": ["test"], "test": True},
@@ -98,7 +122,7 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
         multi_pkg = {
             "packages": [
                 _sample_metadata()["packages"][0],
-                {"name": "other_crate", "targets": []},
+                {"name": "other_crate", "features": {"default": []}, "targets": []},
             ]
         }
         with self.assertRaises(ValueError) as ctx:
@@ -108,6 +132,7 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
     def test_repo_has_no_unhandled_examples_or_benches(self) -> None:
         rust_dir = SCRIPTS_DIR.parent.parent / "rust"
         cargo = tomllib.loads((rust_dir / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertEqual(cargo.get("features", {}).get("default", []), [])
         self.assertFalse((rust_dir / "examples").exists())
         self.assertFalse((rust_dir / "benches").exists())
         self.assertFalse(cargo.get("example"))
