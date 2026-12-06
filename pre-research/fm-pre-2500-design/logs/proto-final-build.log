@@ -1,0 +1,123 @@
+[BUILD] Chan.Smoke
+[OK] Chan.Smoke (1.05s)
+[BUILD] Chan
+[OK] Chan (0.18s)
+[BUILD] Chan.Audit.Literal.DynamicsAndAudit
+[OK] Chan.Audit.Literal.DynamicsAndAudit (0.34s)
+[BUILD] Chan.Audit.Literal.OrderAndCenter
+[OK] Chan.Audit.Literal.OrderAndCenter (0.50s)
+[BUILD] Chan.Audit.Literal.PenAndSegment
+[OK] Chan.Audit.Literal.PenAndSegment (0.30s)
+[BUILD] Chan.Audit.Literal.SignalsAndLevels
+[OK] Chan.Audit.Literal.SignalsAndLevels (0.33s)
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (0.62s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.85s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.76s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.63s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.85s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.70s)
+[BUILD] Chan.Audit.Separation.CenterChoice
+[OK] Chan.Audit.Separation.CenterChoice (1.09s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.64s)
+[BUILD] Chan.Defs.Base.Kline
+[OK] Chan.Defs.Base.Kline (0.73s)
+[BUILD] Chan.Defs.Base.Fractal
+[OK] Chan.Defs.Base.Fractal (0.74s)
+[BUILD] Chan.Defs.Base.Pen
+[OK] Chan.Defs.Base.Pen (0.91s)
+[BUILD] Chan.Defs.Base.Segment
+[OK] Chan.Defs.Base.Segment (0.95s)
+[BUILD] Chan.Defs.Base.Instance
+[OK] Chan.Defs.Base.Instance (0.74s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.79s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.73s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.75s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.81s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.74s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.75s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.82s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.96s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.70s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.67s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.84s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.74s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.64s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.64s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.75s)
+[BUILD] Chan.Hypotheses.Dynamics
+[OK] Chan.Hypotheses.Dynamics (0.84s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (1.99s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (3.82s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.54s)
+[BUILD] Chan.Proofs.CanonicalTowerHistory
+[OK] Chan.Proofs.CanonicalTowerHistory (3.72s)
+[BUILD] Chan.Proofs.Fm10bExpandBranch
+[OK] Chan.Proofs.Fm10bExpandBranch (2.77s)
+[BUILD] Chan.Proofs.RealEndpoints
+[OK] Chan.Proofs.RealEndpoints (4.49s)
+[BUILD] Chan.Proxy.Ema
+[OK] Chan.Proxy.Ema (0.83s)
+[BUILD] Chan.Proxy.MaArea
+[OK] Chan.Proxy.MaArea (0.70s)
+[BUILD] Chan.Proxy.Macd
+[OK] Chan.Proxy.Macd (0.78s)
+[BUILD] ChanChallenge.BuildAnchor
+[OK] ChanChallenge.BuildAnchor (0.15s)
+[BUILD] ChanDyn.Agents
+[OK] ChanDyn.Agents (0.69s)
+[BUILD] ChanDyn.BuildAnchor
+[OK] ChanDyn.BuildAnchor (0.17s)
+[BUILD] ChanDyn.Field
+[OK] ChanDyn.Field (0.72s)
+[BUILD] ChanDyn.Well
+[OK] ChanDyn.Well (0.67s)
+[BUILD] ChanDyn.Thrust
+[OK] ChanDyn.Thrust (0.74s)
+[BUILD] ChanExplore.Search
+[OK] ChanExplore.Search (0.24s)
+[BUILD] ChanExplore.Examples
+[OK] ChanExplore.Examples (9.47s)
+[BUILD] ChanExplore
+[OK] ChanExplore (0.19s)
+[BUILD] ChanExplore.Bench
+[OK] ChanExplore.Bench (0.31s)
+[BUILD] ChanExplore.BuildAnchor
+[OK] ChanExplore.BuildAnchor (0.17s)
+[BUILD] ChanTest.Fm10bChoiceSignal
+[OK] ChanTest.Fm10bChoiceSignal (0.98s)
+[BUILD] ChanTest.Fm10bChoiceCases
+[OK] ChanTest.Fm10bChoiceCases (0.92s)
+[BUILD] ChanTest.Fm10bParity
+[OK] ChanTest.Fm10bParity (1.13s)
+[BUILD] ChanTest.Fm10bPerfect
+[OK] ChanTest.Fm10bPerfect (0.82s)
+[BUILD] ChanTest.Fm2500RealEndpoints
+[OK] ChanTest.Fm2500RealEndpoints (19.68s)
+[BUILD] ChanTest.Probe
+[OK] ChanTest.Probe (0.19s)
+SUMMARY mode=proto ok=61 failed=0 blocked=0

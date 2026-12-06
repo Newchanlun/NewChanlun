@@ -148,7 +148,7 @@ theorem window?_extRun_isSome {xs : List (Seg P)} {seed j : Nat} {z : Center P}
   have htw_le : 3 + tw.length ≤ (xs.drop seed).length := by
     have h1 := htw_pref.length_le
     have h2 : (xs.drop seed).length = 3 + (z.more ++ rest).length := by
-      rw [← hdrop]; simp
+      rw [← hdrop]; simp; omega
     omega
   have hex_big : xs.extract seed (seed + extRun xs seed) = z.a :: z.b :: z.c :: tw := by
     rw [hex_run]
@@ -159,6 +159,7 @@ theorem window?_extRun_isSome {xs : List (Seg P)} {seed j : Nat} {z : Center P}
         z.a :: z.b :: z.c :: (z.more ++ rest).take tw.length := by
       have hcomm : 3 + tw.length = tw.length + 3 := Nat.add_comm 3 tw.length
       rw [hcomm]; rfl
+    simp only [List.cons_append]
     rw [h1, ← htail2, List.take_left]
   unfold Center.window?
   have hnotgt : ¬ (seed + extRun xs seed > xs.length) := by
@@ -169,7 +170,7 @@ theorem window?_extRun_isSome {xs : List (Seg P)} {seed j : Nat} {z : Center P}
   rw [dite_eq_left z.seed]
   have hall_tw : ∀ t ∈ tw,
       overlaps (⟨(seedBounds z.a z.b z.c).1, (seedBounds z.a z.b z.c).2, z.seed⟩ : Bar P) t.range :=
-    fun t ht => of_decide_eq_true (mem_takeWhile_eq_true ht)
+    fun t ht => of_decide_eq_true (mem_takeWhile_eq_true (p := pred) ht)
   rw [dite_eq_left hall_tw]
   rfl
 
@@ -538,7 +539,7 @@ theorem cleanSplit_walk_expand_carry (k : Nat) (xs : List (Seg P)) :
             · simp only [hst, hs]
               split
               · rfl
-              · simp [htrig, beq_false_of_ne hne]
+              · simp [beq_false_of_ne hne]
           simp [cleanSplitScore, hcls]
         have hw2 : winners cleanSplitRule k xs (i :: pClean) (s + 3) = [s + 6] := by
           apply winners_singleton_of_unique_rank (by omega) (by omega) honline.2.2.1
@@ -564,8 +565,8 @@ theorem cleanSplit_walk_expand_carry (k : Nat) (xs : List (Seg P)) :
         obtain ⟨tl, htl⟩ := expandCleanNineSplits_cons_head xs (s + 9) rest
         have hexp : (expandCleanNineSplits xs (i :: (s + 9) :: rest)).tail =
             (s + 3) :: (s + 6) :: (s + 9) :: (expandCleanNineSplits xs ((s + 9) :: rest)).tail := by
-          unfold expandCleanNineSplits
-          simp only [hs, htrig, beq_self_eq_true, Bool.and_self, ↓reduceIte, List.tail_cons, htl]
+          simp only [expandCleanNineSplits, hs, htrig, beq_self_eq_true, Bool.and_self, ↓reduceIte,
+            htl, List.tail_cons]
         rw [hexp]
         exact Walk.step hw1 (Walk.step hw2 (Walk.step hw3 hrest))
     · have hnot : isCleanNineUpgradeAt xs i = false := Bool.eq_false_iff.mpr htrig
@@ -591,7 +592,7 @@ theorem cleanSplit_walk_expand_carry (k : Nat) (xs : List (Seg P)) :
       have hst_next : evalCleanSplitState xs (i :: pClean) j = .fresh := by
         rw [evalCleanSplitState_cons, hst]
         unfold stepCleanSplitState
-        simp only [show ¬ (!(decide (i < j) && decide (j ≤ xs.length)) = true) by simp [hij, hjlen],
+        simp only [hij, hjlen, decide_true, Bool.and_self, Bool.not_true, Bool.false_eq_true,
           ↓reduceIte, hs]
         cases hw9 : (Center.window? xs s (s + 9)).isSome with
         | true =>
@@ -607,8 +608,8 @@ theorem cleanSplit_walk_expand_carry (k : Nat) (xs : List (Seg P)) :
       obtain ⟨tl, htl⟩ := expandCleanNineSplits_cons_head xs j rest
       have hexp : (expandCleanNineSplits xs (i :: j :: rest)).tail =
           j :: (expandCleanNineSplits xs (j :: rest)).tail := by
-        unfold expandCleanNineSplits
-        simp only [hs, hnc, Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.tail_cons, htl]
+        simp only [expandCleanNineSplits, hs, hnc, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
+          htl, List.tail_cons]
       rw [hexp]
       exact Walk.step hw1 hrest
 
@@ -708,7 +709,7 @@ private theorem bottom_ascend_row_eq_lc (base : AltSeq P) (dir : CoarseDirPolicy
         simp; exact Nat.lt_succ_of_le (hmem x hx)
       have hnd := List.nodup_range (n := base.items.length + 1)
       have hget : (List.range (base.items.length + 1))[x]'hxl = x := List.getElem_range hxl
-      simpa only [hget] using hnd.idxOf_getElem x hxl
+      simpa only [hget, id_eq] using hnd.idxOf_getElem x hxl
 
 private theorem cleanSplit_l0_collapse_of_runs (dir : CoarseDirPolicy) (base : AltSeq P)
     {rowsCarry rowsClean : List (List Nat)}
@@ -718,11 +719,13 @@ private theorem cleanSplit_l0_collapse_of_runs (dir : CoarseDirPolicy) (base : A
     rowsCarry[0]? = rowsClean[0]?.map (collapseCleanNineSplits base.items) := by
   cases rCarry with
   | top hendsCarry =>
+    dsimp only [Stage.bottom] at hendsCarry
     cases rClean with
     | top _ => simp
     | next hascClean hdetClean _ =>
       exfalso
-      have hne := initial_nonempty cleanSplitRule 0 hascClean hdetClean
+      have hne : cleanSplitRule.ends 0 base.items [] 0 ≠ [] :=
+        initial_nonempty cleanSplitRule 0 hascClean hdetClean
       have hnot : isCleanNineUpgradeAt base.items 0 = false := by
         unfold isCleanNineUpgradeAt
         cases hs : firstSeedFrom base.items 0 with
@@ -742,8 +745,10 @@ private theorem cleanSplit_l0_collapse_of_runs (dir : CoarseDirPolicy) (base : A
   | next hascCarry hdetCarry _ =>
     cases rClean with
     | top hendsClean =>
+      dsimp only [Stage.bottom] at hendsClean
       exfalso
-      have hne := initial_nonempty (carryNineRule CarryNineParams.default) 0 hascCarry hdetCarry
+      have hne : (carryNineRule CarryNineParams.default).ends 0 base.items [] 0 ≠ [] :=
+        initial_nonempty (carryNineRule CarryNineParams.default) 0 hascCarry hdetCarry
       by_cases htrig : isCleanNineUpgradeAt base.items 0 = true
       · unfold isCleanNineUpgradeAt at htrig
         cases hs : firstSeedFrom base.items 0 with
@@ -768,7 +773,7 @@ private theorem cleanSplit_l0_collapse_of_runs (dir : CoarseDirPolicy) (base : A
       have hrowClean := bottom_ascend_row_eq_lc base dir hascClean
       have ⟨he, hc⟩ := cleanSplit_stage_expand_collapse 0 base.items hdetCarry hdetClean
       subst hrowCarry; subst hrowClean
-      simp [he, hc]
+      simp only [List.getElem?_cons_zero, Option.map_some, he, hc, and_self]
 
 /-- C1 第 0 层规范塔定理：对任意底层 `base : AltSeq P` 与粗化方向策略 `dir`，
     `cleanSplitRule` 与主干现行默认档的规范塔第 0 层切点行满足精确展开与合并关系；
@@ -1099,15 +1104,61 @@ private theorem firstRegroupSplit_eq_333_of_cleanNine {xs : List (Seg P)} {s : N
       · rw [List.getElem_append_left (by simp; omega), List.getElem_range]
       · rw [List.getElem_append_right (by simp; omega)]
         simp only [List.length_range]
-        cases h2 : idx - 9 with
-        | zero => simp; omega
-        | succ m => simp; omega
+        obtain h0 | hgt : idx = 9 ∨ 9 < idx := by omega
+        · subst h0; simp
+        · have hsub : idx - 9 = (idx - 10) + 1 := by omega
+          simp [hsub]; omega
   change (List.range (xs.length - s + 1)).findSome? f = some (3, 3, 3)
   rw [hsplit, List.findSome?_append]
   have hnil : (List.range 9).findSome? f = none :=
     list_findSome?_eq_none (fun n hn => hf_lt n (List.mem_range.mp hn))
   rw [hnil]
   simp [hf9]
+
+private theorem regroup_drop_rank_eq_cleanSplit_of_noWindow9 (k : Nat) (xs : List (Seg P))
+    (pClean : List Nat) (i s : Nat)
+    (hsc : evalCleanSplitState xs pClean i = .fresh)
+    (hsr : evalRegroupState xs pClean i = .fresh)
+    (hsd : evalDropState xs pClean i = .ready i)
+    (hs : firstSeedFrom xs i = some s)
+    (hw9 : (Center.window? xs s (s + 9)).isSome = false) :
+    (∀ t, regroupRule.rank k xs pClean i t = cleanSplitRule.rank k xs pClean i t) ∧
+    (∀ t, dropRule.rank k xs pClean i t = cleanSplitRule.rank k xs pClean i t) := by
+  have hcl_f : cleanNineAt xs s = false := by
+    apply Bool.eq_false_iff.mpr; intro hc
+    have := cleanNineAt_imp_window9 hc; rw [hw9] at this; contradiction
+  have hfr := firstRegroupSplit_none_of_noWindow9 hw9
+  have hreg_cls : ∀ u, regroupClass xs pClean i u = cleanSplitClass xs pClean i u := by
+    intro u
+    unfold regroupClass cleanSplitClass
+    split
+    · rfl
+    · simp only [hsr, hsc, hs, hfr, hcl_f, hw9, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+      split
+      · rfl
+      · by_cases hcap : s + 9 ≤ u
+        · simp only [hcap, ↓reduceIte]
+          split
+          · rfl
+          · cases hwu : Center.window? xs s u with
+            | none => rfl
+            | some zu =>
+              exfalso
+              have hw9_t := window9_of_window_ge9 hwu hcap
+              rw [hw9_t] at hw9; contradiction
+        · simp [hcap]
+  have hdrop_cls : ∀ u, dropClass xs pClean i u = cleanSplitClass xs pClean i u := by
+    intro u
+    unfold dropClass cleanSplitClass
+    split
+    · rfl
+    · simp only [hsd, hsc, show ¬ (i < i) by omega, ↓reduceIte, hs, hw9, hcl_f,
+        Bool.and_false, Bool.false_eq_true]
+  constructor
+  · intro t; change regroupScore xs pClean i t = cleanSplitScore xs pClean i t
+    unfold regroupScore cleanSplitScore; simp only [hreg_cls]
+  · intro t; change dropScore xs pClean i t = cleanSplitScore xs pClean i t
+    unfold dropScore cleanSplitScore; simp only [hdrop_cls]
 
 /-- 辅助：`CleanNineStage` 上 `cleanSplitRule` 的单层占优行走同时是 `regroupRule` 与 `dropRule` 的占优行走。 -/
 theorem cleanNineStage_walks_agree (k : Nat) (xs : List (Seg P)) (hclean : CleanNineStage xs) :
@@ -1188,7 +1239,6 @@ theorem cleanNineStage_walks_agree (k : Nat) (xs : List (Seg P)) (hclean : Clean
           change regroupScore xs pClean i j = cleanSplitScore xs pClean i j
           unfold regroupScore cleanSplitScore
           simp only [hcls_eq]
-          rfl
         have hdrop_eq : ∀ j, dropRule.rank k xs pClean i j = cleanSplitRule.rank k xs pClean i j := by
           intro j
           have hcls_eq : ∀ t, dropClass xs pClean i t = cleanSplitClass xs pClean i t := by
@@ -1207,7 +1257,6 @@ theorem cleanNineStage_walks_agree (k : Nat) (xs : List (Seg P)) (hclean : Clean
           change dropScore xs pClean i j = cleanSplitScore xs pClean i j
           unfold dropScore cleanSplitScore
           simp only [hcls_eq]
-          rfl
         have ⟨he1, _⟩ := winners_eq_of_rank_eq hreg_eq
         have ⟨he2, _⟩ := winners_eq_of_rank_eq hdrop_eq
         rw [hends] at he1 he2
@@ -1262,7 +1311,7 @@ theorem cleanNineStage_walks_agree (k : Nat) (xs : List (Seg P)) (hclean : Clean
             · simp only [hsc, hs]
               split
               · rfl
-              · simp [hcl, beq_false_of_ne hne]
+              · simp [beq_false_of_ne hne]
           simp [cleanSplitScore, hcls]
         rw [hw1_c] at hwin; simp only [List.cons.injEq, and_true] at hwin; subst hwin
         have hw2_c : winners cleanSplitRule k xs (i :: pClean) (s + 3) = [s + 6] := by
@@ -1378,7 +1427,7 @@ theorem cleanNineStage_walks_agree (k : Nat) (xs : List (Seg P)) (hclean : Clean
                 · split; · simp [beq_false_of_ne ht]
                   simp only [hsd, show ¬ (i < i) by omega, ↓reduceIte, hs]
                   split; · simp [beq_false_of_ne ht]
-                  simp [hw9, beq_false_of_ne ht]
+                  simp [beq_false_of_ne ht]
               have hd1 : dropRule.rank k xs pClean i (s + 3) = some 2 := by
                 change dropScore xs pClean i (s + 3) = some 2
                 unfold dropScore; simp only [hcl1, beq_self_eq_true, ↓reduceIte]
@@ -1437,44 +1486,8 @@ theorem cleanNineStage_walks_agree (k : Nat) (xs : List (Seg P)) (hclean : Clean
         have hnot : isCleanNineUpgradeAt xs i = false := by
           unfold isCleanNineUpgradeAt; simp [hs, hcl_f]
         have hfr := firstRegroupSplit_none_of_noWindow9 hw9
-        have hreg_eq : ∀ t, regroupRule.rank k xs pClean i t = cleanSplitRule.rank k xs pClean i t := by
-          intro t
-          have hcls_eq : ∀ u, regroupClass xs pClean i u = cleanSplitClass xs pClean i u := by
-            intro u
-            unfold regroupClass cleanSplitClass
-            split
-            · rfl
-            · simp only [hsr, hsc, hs, hfr, hcl_f, hw9, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
-              split
-              · rfl
-              · split
-                · rfl
-                · by_cases hcap : s + 9 ≤ u
-                  · simp only [hcap, ↓reduceIte]
-                    cases hwu : Center.window? xs s u with
-                    | none => rfl
-                    | some zu =>
-                      exfalso
-                      have hw9_t := window9_of_window_ge9 hwu hcap
-                      rw [hw9_t] at hw9; contradiction
-                  · simp [hcap]
-          change regroupScore xs pClean i t = cleanSplitScore xs pClean i t
-          unfold regroupScore cleanSplitScore
-          simp only [hcls_eq]
-          rfl
-        have hdrop_eq : ∀ t, dropRule.rank k xs pClean i t = cleanSplitRule.rank k xs pClean i t := by
-          intro t
-          have hcls_eq : ∀ u, dropClass xs pClean i u = cleanSplitClass xs pClean i u := by
-            intro u
-            unfold dropClass cleanSplitClass
-            split
-            · rfl
-            · simp only [hsd, hsc, show ¬ (i < i) by omega, ↓reduceIte, hs, hw9, hcl_f,
-                Bool.and_false, Bool.false_eq_true]
-          change dropScore xs pClean i t = cleanSplitScore xs pClean i t
-          unfold dropScore cleanSplitScore
-          simp only [hcls_eq]
-          rfl
+        have ⟨hreg_eq, hdrop_eq⟩ :=
+          regroup_drop_rank_eq_cleanSplit_of_noWindow9 k xs pClean i s hsc hsr hsd hs hw9
         have ⟨_, hwr_eq⟩ := winners_eq_of_rank_eq hreg_eq
         have ⟨_, hwd_eq⟩ := winners_eq_of_rank_eq hdrop_eq
         have hrank_carry : (carryNineRule CarryNineParams.default).rank 0 xs pClean i j = some sc := by
@@ -1537,10 +1550,6 @@ private theorem cleanSplit_regroup_drop_l0_of_runs (dir : CoarseDirPolicy) (base
     have hrowC := bottom_ascend_row_eq_lc base dir hascC
     have hlenC := (ascend_info _ _ _ _ hascC).1
     have ⟨wr, wd⟩ := cleanNineStage_walks_agree 0 base.items hclean rfl rfl rfl wc
-    have hr_row : (SomeRow := (rowC : List Nat)) → True := fun _ => trivial
-    clear hr_row
-    have h1 : (match rr with | _ => True) := trivial
-    clear h1
     constructor
     · cases rr with
       | top her =>
@@ -1667,7 +1676,7 @@ theorem cleanSplit_regroup_drop_tower_eq_of_cleanNine (dir : CoarseDirPolicy) (b
         obtain ⟨tailR, rfl, hrunR⟩ := hr_step
         obtain ⟨tailD, rfl, hrunD⟩ := hd_step
         have ⟨heqR, heqD⟩ := ih tailR tailD lv' hreal_t
-          (fun e he => hlv e (List.mem_cons_of_mem _ he)) htp hrunR hrunD
+          (fun e he => hlv e (List.mem_cons_of_mem _ he)) hrunR hrunD
         exact ⟨congrArg (rowC :: ·) heqR, congrArg (rowC :: ·) heqD⟩
   exact hgen 0 (Stage.bottom base) tClean.val.cuts tRegroup.val.cuts tDrop.val.cuts levels top
     hstages hclean_lv hclean_top rc rr rd

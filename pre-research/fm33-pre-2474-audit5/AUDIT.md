@@ -192,3 +192,5 @@ isExtremeVertex 的源码未动，锁内引用的匹配器由 observeBreak.match
 * [签名](logs/signatures.log)、[分类四证人](logs/class4.log)、[一致域反向不成立](drafts/More.lean)、[计数](logs/counts.log)、[两个版本四配置](drafts/ArmProbe.lean)。
 * 固定原文来自 docs/chanlun/text/blog/，evidence/ 中有对应带行号课文、原定义、两张票状态与固定 Git 树号。第一至四步独审分别在相邻 fm33-pre-2474-audit、audit2、audit3、audit4 目录的 AUDIT.md。
 * 镜像以提交消息 mirror(pre-research): 2474-audit5 定位；提交 SHA 在同步成功后写入本地本节，提交内容本身不含自己的 SHA。
+
+镜像已推送并读回核对正文与四证明、锁差分和替换构建证据。提交 SHA：`5af59e5e8c0c3b228e74443076354975fd536422`；分支 `wip/fm-pre-research-mirror`。

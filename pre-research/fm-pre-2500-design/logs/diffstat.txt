@@ -1,0 +1,13 @@
+MOD  +  25  -   4  Chan/Defs/Alt/Basic.lean
+MOD  +  67  -   5  Chan/Defs/Base/Segment.lean
+MOD  +   4  -   3  Chan/Defs/Dynamics/Divergence.lean
+MOD  +  38  -   1  Chan/Defs/Level/Rule.lean
+MOD  +   7  -   2  Chan/Defs/Signal/Phase.lean
+MOD  +   4  -   1  Chan/Proofs/CanonicalTowerExistence.lean
+MOD  +   4  -   1  Chan/Proofs/Fm10bExpandBranch.lean
+MOD  +  25  -   9  Chan/Proofs/InterfaceLaws.lean
+NEW  +1981  -   0  Chan/Proofs/RealEndpoints.lean
+MOD  +  14  -   9  ChanTest/Fm10bChoiceCases.lean
+MOD  +   1  -   1  ChanTest/Fm10bParity.lean
+NEW  + 809  -   0  ChanTest/Fm2500RealEndpoints.lean
+TOTAL files=12 (+2979 -36)
