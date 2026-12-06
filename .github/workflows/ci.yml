@@ -790,8 +790,8 @@ jobs:
       - name: Compile and package s_capture_native_testonly bin (#1875)
         run: |
           set -euo pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-bin-build.json"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_native_delta_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_native_delta_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-bin-build.json"
           python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
             --build-log "$RUNNER_TEMP/native-bin-build.json" \
             --rust-dir . \
@@ -804,6 +804,79 @@ jobs:
           overwrite: true
           if-no-files-found: error
           retention-days: 30
+
+  # #1875：完整 s_capture_native_testonly --bin（不含 s_native_delta_subset_testonly）以 -O0 编译并打包实二进制，
+  #   供下方 rust-test-s-native-coverage 现场解包并实时 --list 三方二进制，机械断言「base <= full（未删任何基线测试）」
+  #   且「full - base == subset - base（增量集合 100% 逐条覆盖，无遗漏）」。错峰排在 s-observer 之后，不占 Wave-1 槽位。
+  rust-build-s-native-list:
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    name: rust-build-s-native-list
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: ./.github/actions/rust-job-setup
+      - name: Compile full s_capture_native_testonly bin (-O0) and package binary (#1875)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-full-build.json"
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --profile native-full \
+            --build-log "$RUNNER_TEMP/native-full-build.json" \
+            --rust-dir . \
+            --out-dir "$RUNNER_TEMP/s-native-full-bin-artifact"
+      - name: Upload full Native test binary (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-native-full-bin-test
+          path: ${{ runner.temp }}/s-native-full-bin-artifact
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  # #1875：三方实二进制覆盖门：在同类 runner 现场解包并校验 base / subset / full 三份实二进制（含 archive/binary SHA-256、
+  #   manifest_dir、runner_environment、features 与实时 --list），机械断言 base <= full、subset <= full 且 full - base == subset - base。
+  rust-test-s-native-coverage:
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    needs: [changes, rust-build-s-session-bin, rust-build-s-native-bin, rust-build-s-native-list]
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - name: Set up Python 3.13 (#1323)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          name: s-session-bin-test
+          path: ${{ runner.temp }}/s-session-base-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: s-native-bin-test
+          path: ${{ runner.temp }}/s-native-subset-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: s-native-full-bin-test
+          path: ${{ runner.temp }}/s-native-full-bin
+      - name: Unpack all 3 binaries, live-list, and verify base <= full and subset delta == full delta (#1875)
+        run: >-
+          python3 ../.github/scripts/native-prebuilt-bin.py verify-native-delta-coverage
+          --base-artifact "$RUNNER_TEMP/s-session-base-bin"
+          --subset-artifact "$RUNNER_TEMP/s-native-subset-bin"
+          --full-artifact "$RUNNER_TEMP/s-native-full-bin"
+          --rust-dir .
+          --unpack-root "$HOME/s-native-coverage-verify"
 
   # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 6 片并行执行，直接复跑 rust-build-s-native-bin 产物。
   #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt
@@ -869,6 +942,7 @@ jobs:
           EOF
           echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
           CI_DELTA_TARGETS=bin \
+          CI_DELTA_ALLOW_SUBSET_BASE=1 \
           CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
           CI_DELTA_WEIGHTS_FILE="../.github/scripts/s-native-delta-weights.tsv" \
           CI_DELTA_PREBUILT_BIN="$prebuilt_bin" \
@@ -2210,9 +2284,11 @@ jobs:
       - rust-test-s-session
       - rust-test-s-session-coverage
       - rust-build-s-native-bin
+      - rust-build-s-native-list
       - rust-build-s-session-bin
       - rust-build-s-economic-bin
       - rust-test-s-native
+      - rust-test-s-native-coverage
       - rust-test-s-economic
       - rust-test-s-economic-coverage
       - rust-test-s-session-extra-groups
@@ -2240,7 +2316,7 @@ jobs:
           # Rust 作业仅在 rust=false 时允许 skipped；其余 4 个非 Rust 作业仅在 rust=false 且 formal_math_only=true 时
           # 允许 skipped；test（含 test_retired_references.py 与 test_tb02c_node_stdin.py）始终要求 success。
           rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-default-bins", "rust-test-s-session", "rust-test-s-session-coverage",
-                       "rust-build-s-native-bin", "rust-build-s-session-bin", "rust-build-s-economic-bin", "rust-test-s-native",
+                       "rust-build-s-native-bin", "rust-build-s-native-list", "rust-build-s-session-bin", "rust-build-s-economic-bin", "rust-test-s-native", "rust-test-s-native-coverage",
                        "rust-test-s-economic", "rust-test-s-economic-coverage",
                        "rust-test-s-session-extra-groups", "rust-test-production-session", "rust-prod-artifact-hooks-1640",
                        "s-sequence-1488", "s-fields-native-1488", "s-fields-native-1488-lib"}
@@ -2271,9 +2347,11 @@ jobs:
       - rust-test-s-session
       - rust-test-s-session-coverage
       - rust-build-s-native-bin
+      - rust-build-s-native-list
       - rust-build-s-session-bin
       - rust-build-s-economic-bin
       - rust-test-s-native
+      - rust-test-s-native-coverage
       - rust-test-s-economic
       - rust-test-s-economic-coverage
       - rust-test-s-session-extra-groups

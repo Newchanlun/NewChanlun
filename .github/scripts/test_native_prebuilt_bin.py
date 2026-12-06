@@ -17,7 +17,21 @@ SPEC = importlib.util.spec_from_file_location(
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
-NATIVE_FEATURES = ["default", "s_bin_slim_lib_testonly", "s_capture_native_testonly", "s_incremental", "s_session"]
+NATIVE_FEATURES = [
+    "default",
+    "s_bin_slim_lib_testonly",
+    "s_capture_native_testonly",
+    "s_incremental",
+    "s_native_delta_subset_testonly",
+    "s_session",
+]
+NATIVE_FULL_FEATURES = [
+    "default",
+    "s_bin_slim_lib_testonly",
+    "s_capture_native_testonly",
+    "s_incremental",
+    "s_session",
+]
 BASE_FEATURES = ["default", "s_bin_slim_lib_testonly", "s_session"]
 
 
@@ -1247,6 +1261,276 @@ class NativePrebuiltBinTest(unittest.TestCase):
             )
             self.assertEqual(proc_prebuilt.returncode, 64, proc_prebuilt.stderr)
             self.assertIn("CI_DELTA_BASE_FEATURES cannot be set in prebuilt mode", proc_prebuilt.stderr)
+
+    def test_verify_native_delta_coverage_happy_and_negative_cases(self):
+        base_tests = ["a::base_1", "a::base_2", "a::base_3"]
+        full_tests = base_tests + ["n::delta_1", "n::delta_2"]
+        subset_tests = ["a::base_2", "n::delta_1", "n::delta_2"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, base_log, subset_log = _make_fake_repo(
+                root, base_tests=base_tests, native_tests=subset_tests
+            )
+            unpack_root = root / "unpack-root"
+
+            def make_bin_and_log(name: str, tests: list[str], features: list[str]) -> pathlib.Path:
+                exe = rust / "target/debug/deps" / name
+                listed = "\\n".join(f"{t}: test" for t in tests)
+                exe.write_text(
+                    "#!/usr/bin/env bash\nset -euo pipefail\n"
+                    f"if [[ \"${{1:-}}\" == \"--list\" ]]; then printf '{listed}\\n'; exit 0; fi\n"
+                    "exit 0\n",
+                    encoding="utf-8",
+                )
+                exe.chmod(0o755)
+                log = root / f"{name}.json"
+                log.write_text(
+                    json.dumps({
+                        "reason": "compiler-artifact",
+                        "profile": {"test": True},
+                        "executable": str(exe),
+                        "features": features,
+                        "target": {
+                            "name": "s_structure_session",
+                            "kind": ["bin"],
+                            "src_path": str(rust / "src/bin/s_structure_session.rs"),
+                        },
+                        "manifest_path": str(rust / "Cargo.toml"),
+                    })
+                    + "\n"
+                    + json.dumps({"reason": "build-finished", "success": True})
+                    + "\n",
+                    encoding="utf-8",
+                )
+                return log
+
+            full_log = make_bin_and_log("s_structure_session-full", full_tests, NATIVE_FULL_FEATURES)
+            base_art = root / "art-base"
+            subset_art = root / "art-subset"
+            full_art = root / "art-full"
+            fake_git = ("a" * 40, "b" * 40)
+
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "base", "--build-log", str(base_log), "--rust-dir", str(rust), "--out-dir", str(base_art), "--codec", "gzip"]),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native", "--build-log", str(subset_log), "--rust-dir", str(rust), "--out-dir", str(subset_art), "--codec", "gzip"]),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native-full", "--build-log", str(full_log), "--rust-dir", str(rust), "--out-dir", str(full_art), "--codec", "gzip"]),
+                    0,
+                )
+
+                # Happy path: unpacks all 3 real binaries, verifies sha256/manifest_dir/runner_environment,
+                # runs live --list on all 3, and proves base <= full & (full - base) == (subset - base).
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(subset_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    0,
+                )
+
+                # 1. Cross-runner mismatch must fail (same fail-closed rule as unpack-and-verify)
+                with mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False):
+                    self.assertEqual(
+                        MODULE.main([
+                            "verify-native-delta-coverage",
+                            "--base-artifact", str(base_art),
+                            "--subset-artifact", str(subset_art),
+                            "--full-artifact", str(full_art),
+                            "--rust-dir", str(rust),
+                            "--unpack-root", str(unpack_root),
+                        ]),
+                        1,
+                    )
+
+                # 2. Self-consistently forged bin.full + metadata.json against real full binary MUST FAIL
+                # because live --list of the unpacked full binary disagrees with bin.full!
+                full_forged_list = root / "art-full-forged-list"
+                shutil.copytree(full_art, full_forged_list)
+                lp = full_forged_list / "bin.full"
+                forged_names = base_tests + ["n::delta_1"]
+                lp.write_text("\n".join(forged_names) + "\n", encoding="utf-8")
+                mp = full_forged_list / "metadata.json"
+                meta = json.loads(mp.read_text(encoding="utf-8"))
+                meta["test_count"] = len(forged_names)
+                meta["list_sha256"] = MODULE.sha256_file(lp)
+                mp.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(subset_art),
+                        "--full-artifact", str(full_forged_list),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+                # 3. Real subset binary missing a delta test must fail
+                sub_missing_log = make_bin_and_log("s_structure_session-sub-miss", ["a::base_2", "n::delta_1"], NATIVE_FEATURES)
+                sub_missing_art = root / "art-sub-missing"
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native", "--build-log", str(sub_missing_log), "--rust-dir", str(rust), "--out-dir", str(sub_missing_art), "--codec", "gzip"]),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(sub_missing_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+                # 4. Real full binary removing a base test must fail
+                full_removed_log = make_bin_and_log("s_structure_session-full-rem", ["a::base_1", "a::base_2", "n::delta_1", "n::delta_2"], NATIVE_FULL_FEATURES)
+                full_removed_art = root / "art-full-removed"
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native-full", "--build-log", str(full_removed_log), "--rust-dir", str(rust), "--out-dir", str(full_removed_art), "--codec", "gzip"]),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(subset_art),
+                        "--full-artifact", str(full_removed_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+                # 5. Real subset binary introducing an extra test not in full build must fail
+                sub_extra_log = make_bin_and_log("s_structure_session-sub-extra", ["a::base_2", "n::delta_1", "n::delta_2", "n::phantom"], NATIVE_FEATURES)
+                sub_extra_art = root / "art-sub-extra"
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native", "--build-log", str(sub_extra_log), "--rust-dir", str(rust), "--out-dir", str(sub_extra_art), "--codec", "gzip"]),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(sub_extra_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+                # 6. manifest_dir mismatch in full artifact must fail
+                full_bad_dir = root / "art-full-dir"
+                shutil.copytree(full_art, full_bad_dir)
+                mp2 = full_bad_dir / "metadata.json"
+                m2 = json.loads(mp2.read_text(encoding="utf-8"))
+                m2["manifest_dir"] = "/tmp/other/rust"
+                mp2.write_text(json.dumps(m2, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(subset_art),
+                        "--full-artifact", str(full_bad_dir),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+    def test_feature_delta_allow_subset_base_prebuilt_and_ci_wiring(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust = root / "rust"
+            rust.mkdir()
+            ran_file = root / "ran.txt"
+            prebuilt_bin = root / "fake-prebuilt"
+            prebuilt_bin.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                "if [[ \"${1:-}\" == \"--list\" ]]; then\n"
+                "  printf 'a::base_2: test\\nn::delta_1: test\\nn::delta_2: test\\n'\n"
+                "  exit 0\n"
+                "fi\n"
+                "shift\n"
+                "for t in \"$@\"; do echo \"$t\" >> \"$RECORD_RAN_FILE\"; done\n",
+                encoding="utf-8",
+            )
+            prebuilt_bin.chmod(0o755)
+            base_list = root / "base.list"
+            feat_list = root / "feat.list"
+            base_list.write_text("a::base_1\na::base_2\n", encoding="utf-8")
+            feat_list.write_text("a::base_2\nn::delta_1\nn::delta_2\n", encoding="utf-8")
+
+            base_env = dict(os.environ)
+            base_env.update({
+                "CI_DELTA_TARGETS": "bin",
+                "CI_DELTA_PREBUILT_BIN": str(prebuilt_bin),
+                "CI_DELTA_BASE_LIST": str(base_list),
+                "CI_DELTA_FEATURE_LIST": str(feat_list),
+                "RECORD_RAN_FILE": str(ran_file),
+            })
+            # Without CI_DELTA_ALLOW_SUBSET_BASE=1, omitted base test fails closed (exit 1).
+            proc_fail = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust, env=base_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
+            )
+            self.assertEqual(proc_fail.returncode, 1)
+            self.assertIn("removed 1 tests", proc_fail.stderr)
+
+            # With CI_DELTA_ALLOW_SUBSET_BASE=1 in prebuilt mode, executes exact delta.
+            ok_env = dict(base_env)
+            ok_env["CI_DELTA_ALLOW_SUBSET_BASE"] = "1"
+            proc_ok = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust, env=ok_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+            self.assertEqual(ran_file.read_text(encoding="utf-8").splitlines(), ["n::delta_1", "n::delta_2"])
+
+            # Invalid value or non-prebuilt mode must fail closed with exit 64.
+            bad_val_env = dict(base_env)
+            bad_val_env["CI_DELTA_ALLOW_SUBSET_BASE"] = "yes"
+            proc_bad_val = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust, env=bad_val_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
+            )
+            self.assertEqual(proc_bad_val.returncode, 64)
+
+            non_prebuilt_env = dict(os.environ)
+            non_prebuilt_env["CI_DELTA_ALLOW_SUBSET_BASE"] = "1"
+            proc_non_pb = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust, env=non_prebuilt_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
+            )
+            self.assertEqual(proc_non_pb.returncode, 64)
+
+        # Verify ci.yml and rust-job-setup wiring
+        ci_text = (SCRIPTS_DIR.parent / "workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("s_native_delta_subset_testonly", ci_text)
+        self.assertIn("rust-build-s-native-list:", ci_text)
+        self.assertIn("rust-test-s-native-coverage:", ci_text)
+        self.assertIn("verify-native-delta-coverage", ci_text)
+        self.assertIn("CI_DELTA_ALLOW_SUBSET_BASE=1", ci_text)
+        setup_text = (SCRIPTS_DIR.parent / "actions/rust-job-setup/action.yml").read_text(encoding="utf-8")
+        self.assertIn("rust-build-s-native-list", setup_text)
 
 if __name__ == "__main__":
     unittest.main()

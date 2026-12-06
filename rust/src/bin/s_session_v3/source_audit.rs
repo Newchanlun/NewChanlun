@@ -3145,6 +3145,7 @@ mod tests {
         none
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn tb1405_equal_step_evidence_audits_in_none_and_some() {
         let (mut s, state, raw, rule) = tb1405_pending_fixture(TB1405_EQUAL_STEP_ROWS);
@@ -3182,6 +3183,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn tb1405_initial_unsettled_and_seed_fallback_still_audit() {
         let initial = [
@@ -3714,6 +3716,7 @@ mod tests {
             stats.source_hashes + 4
         );
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn source_fields_preserves_owned_collection_element_layout() {
         assert_eq!(
@@ -4631,6 +4634,7 @@ mod tests {
             payload,
         )
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn local_none_subsets_keep_ordered_refs_types_values_and_reduce_real_reads() {
         let (mut nodes, state, _, _) = fixture();
@@ -4694,6 +4698,7 @@ mod tests {
             assert_eq!(actual.2, actual.1, "每个实际节点读仍核本次F");
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn local_some_keeps_sql_f_budget_error_order_and_deadline_before_sql() {
         let (mut nodes, state, _, _) = fixture();
@@ -4792,6 +4797,7 @@ mod tests {
             assert!(expired.3.is_empty(), "期限门先于预算门与SQL");
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn local_subset_budget_and_deadline_opt_in_keep_legacy_sql_f_and_gate_order() {
         let mut db = super::super::commit::tests::fixture();
@@ -4893,6 +4899,7 @@ mod tests {
             assert!(old.3.is_empty() && old.4.is_empty());
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn full_some_audit_keeps_frozen_read_and_budget_trace() {
         let (mut nodes, state, raw, rule) = fixture();
@@ -5002,6 +5009,7 @@ mod tests {
         assert!(none.contains(reason), "{none}");
         assert_eq!(none, some, "合法Merkle畸形在None/Some均须由原业务判据拒绝");
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn valid_merkle_shape_dependency_forgery_is_rejected_after_none_subset() {
         let (mut s, state, raw, rule) = fixture();
@@ -5047,6 +5055,7 @@ mod tests {
             "dependency_refs不是组事实来源差集",
         );
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn valid_merkle_reidentified_group_high_still_breaks_shape_identity() {
         let (mut s, state, raw, rule) = fixture();
@@ -5103,6 +5112,7 @@ mod tests {
             "CC006 obj3与同cut组事实身份不符",
         );
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn reidentified_legacy_bi_header_and_knowledge_domain_are_rejected_in_v2() {
         for (kind, key, replacement, reason) in [
@@ -5163,6 +5173,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn tb1405_reidentified_equal_step_request_regressions_are_rejected() {
         for (axis, wrong) in [
@@ -5230,6 +5241,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn real_ohlc_objects_and_witnesses_bind_to_sources_without_reclassification() {
         let (mut s, state, raw, rule) = fixture();
@@ -5242,6 +5254,7 @@ mod tests {
             audit_generated(&mut s, &state, &raw, tb02a::PROFILE, "other-rule").unwrap_err();
         assert!(error.contains("typed obj3身份"), "{error}");
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn valid_merkle_graph_with_changed_typed_id_or_shape_recipe_is_rejected() {
         let (mut s, state, raw, rule) = fixture();
@@ -5286,6 +5299,7 @@ mod tests {
                 .contains("CC006 obj3")
         );
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn witness_merged_claim_is_checked_against_group_fact_not_itself() {
         let (mut s, state, raw, rule) = fixture();
@@ -5308,6 +5322,7 @@ mod tests {
     /// FIN 04e8a7f48b 新增的 CC004 incoming 与原始 OHLC 绑定（source_pending.rs）先于见证检查执行，
     /// 只改 raw[0].high（引用元数据不变）现在由它拒绝、走不到见证检查；按实际走到的检查改名并精确匹配
     /// 其文案。见证绑定由下一用例单独锁住。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn raw_ohlc_tamper_with_unchanged_reference_is_rejected_by_cc004_incoming_binding() {
         let (mut s, state, mut raw, rule) = fixture();
@@ -5321,6 +5336,7 @@ mod tests {
     /// #1394 整合（根裁定 B）：见证 raw_bars 绑定完整原始事件字节。只改 raw[0] 的 raw_text——它不在
     /// 引用元数据（RawReference 八字段）里，也不在 CC004 比对的 OHLC 五字段投影里，所以引用绑定与 CC004
     /// 绑定都成立，只有见证 raw_bars 与同 cut 原始成员的完整字节不符。端到端走生产 audit_generated。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn witness_original_bytes_are_bound_even_if_reference_metadata_and_ohlc_are_unchanged() {
         let (mut s, state, mut raw, rule) = fixture();
@@ -5337,7 +5353,11 @@ mod tests {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod closed_array_role_probe {
     use super::super::{
         audit_store::StoreView,

@@ -533,7 +533,11 @@ impl<K: FixedKey, V> DoubleEndedIterator for Iter<'_, K, V> {
 }
 impl<K: FixedKey, V> std::iter::FusedIterator for Iter<'_, K, V> {}
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod tests {
     use super::*;
     use sc::capture_allocation::scratch::{CodecWork, ScratchCharge, ScratchParent, WorkError};

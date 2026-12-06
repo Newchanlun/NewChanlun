@@ -3847,6 +3847,7 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     /// NOT_RUN：本机重型运行禁令；比对根及每次 put 的完整顺序/字节。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn knowledge_observation_view_matches_legacy_root_and_write_order() {
         #[derive(Default)]
@@ -4188,6 +4189,7 @@ mod tests {
         String::from_utf8(out).expect("UTF-8")
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn borrowed_shape_identity_matches_original_recipe_and_frame_count() {
         let producer = Cc004Producer::new("档案\"x", "rule-\\v1");
@@ -4511,6 +4513,7 @@ mod tests {
 
     /// 生产构造器与旧 `Builder` 的完整对拍：三条 `*_json` 的**规范渲染字节**逐字相同，
     /// 记录的全部逻辑字段（旧十项 + 三条公开内容边）逐字段相同，且整闭包可核。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cc004_record_matches_full_oracle_bytes() {
         for (label, bars) in [
@@ -4587,6 +4590,7 @@ mod tests {
 
     /// CC-005 组对象与旧 `Builder` 的完整对拍（同价极值 / 方向未定 / 稀疏坐标在域内），
     /// 并证明请求与 oracle 逐字段同值、索引越界不是错误。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cc005_group_matches_full_oracle_bytes() {
         for (case, bars, want_equal_extreme, want_any_direction) in [
@@ -4796,6 +4800,7 @@ mod tests {
     /// CC-006 与**旧生成路径函数**（`build_object_and_witnesses`）对拍：
     /// `comparisons` / `input_refs` / `source_coords` 的规范渲染字节逐字相同，
     /// 身份按 §5.3 的独立十二字段配方重算并与旧 `obj-` 配方区分。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cc006_shape_matches_generation_path_bytes() {
         // 旧生成路径的 `all_source_coords` 有一段按 `profile_id == tb02a::PROFILE` 分派；
@@ -5028,6 +5033,7 @@ mod tests {
     /// 源修订与 rollback：CC-006 两种 `input_refs` 编码（旧生成态数值叶 / 公开 wire 文本叶）
     /// 都必须随真实源版本改根；旧根在旧叶仍在同一 store 时仍完整可核；`discard_runtime_state`
     /// 后按真实当前源在**新 store** 重建，两种闭包与记录逐字节相同。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cc006_shape_revision_moves_both_ref_encodings_and_rebuilds_after_discard() {
         let mut fixture = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);
@@ -5148,6 +5154,7 @@ mod tests {
     /// 三条 CC-007 请求 → 不足三根）、载荷/源引用/坐标三条文本列、记录与观察逐字段相同。
     ///
     /// 身份差异按 §5.3 对齐：请求主体与 `shape_object_id` 换成本次新 `obj3` 身份后再对拍。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cc054_knowledge_matches_full_oracle_bytes() {
         for (case, bars, want_competing, want_two) in [
@@ -5399,6 +5406,7 @@ mod tests {
     /// CC-007 与全量 oracle 的对拍：源引用/坐标两条文本列逐字节相同，载荷与三条请求逐字段
     /// 同值（载荷内嵌与请求 `subject_id` 的旧身份按新 `obj3` 对齐），并覆盖「有后续历史」
     /// 与「无后续 bar」两态。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cc007_fractal_matches_full_oracle_bytes() {
         let mut fixture = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);
@@ -5585,6 +5593,7 @@ mod tests {
     }
 
     /// #1394 固定 cold32/cold64/warm65 样本的真实 put 诊断，默认不参与常规测试。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     #[ignore = "#1394 有界 material 计量；由主控显式运行，不是计时基准"]
     fn parser_fractal_put_material_inventory_cold32_cold64_warm65() {
@@ -6019,6 +6028,7 @@ mod tests {
     /// #1488 S3 锁：fractal 历史续接（每代追加多根 bar）一次 `sequence_rebuild_suffix` 接尾——
     /// 逐代 fractal 调用内新写节点全部可从本代 CC-007 产出闭包到达（不可达 = 0，不落逐 bar
     /// 作废中间根），且末代暖续接产出与冷全量逐位相同（#804）。通用口与 parser session 口各跑一遍。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fractal_history_suffix_writes_no_orphans_and_matches_cold() {
         fn row(i: usize) -> (usize, i64, i64) {
@@ -6199,6 +6209,7 @@ mod tests {
     }
 
     /// Rust 真构造计数：多个实际 TOP/BOTTOM 窗、稀疏坐标、包含合并/封口，逐根逐字节对拍。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn parser_fractal_sources_reuse_full_raw_once_with_exact_parity() {
         let merged = [
@@ -6263,6 +6274,7 @@ mod tests {
     }
 
     /// 同价高 revision 不改变比较价格，但新 session 必须生成新 source_refs；追加继续对拍。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn parser_fractal_sources_revision_and_append_match_general_path() {
         let mut old = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);
@@ -6293,6 +6305,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn parser_fractal_sources_reject_foreign_stale_and_manual_shapes() {
         let mut fixture = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);
@@ -6415,6 +6428,7 @@ mod tests {
 
     /// CC-007 比较单元 memo：同参考集重复构造全命中（零重算），源修订按坐标失效并重算；
     /// OHLC 未变时载荷同根、源引用与 obj3 必变。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cc007_unit_memo_reuses_and_invalidates_by_source_revision() {
         let mut fixture = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);
@@ -6520,6 +6534,7 @@ mod tests {
 
     /// 交错窗口的保留与失效：两个窗口在同一代内反复交错构造必须零重算（单槽 memo 会被对方
     /// 驱逐、逐代全量重建），源修订后**所有受影响窗口**都按实际坐标截断重算，重算后再次零重算。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fractal_history_keeps_interleaved_windows_and_invalidates_every_window() {
         let mut fixture = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);
@@ -6613,6 +6628,7 @@ mod tests {
         assert!(settled.unit_reused > after_b.unit_reused);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn replacing_prepared_raw_content_invalidates_the_previous_view() {
         let mut fixture = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);
@@ -6662,6 +6678,7 @@ mod tests {
 
     /// 陈旧 raw 账本视图必须显式拒绝：source 修订推进、换 producer、rollback 后都不许继续消费
     /// （不靠调用方承诺，也不留绕过 `bind_source` 的旁路）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn stale_prepared_raw_history_is_rejected() {
         let mut fixture = fixture_with_profile(CASE_SHAPE, tb02a::PROFILE);
@@ -6775,6 +6792,7 @@ mod tests {
     }
 
     /// CC-005 拒绝面：源坐标未登记当前版本、共享态退化都显式 `Err`，不落空数组。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cc005_missing_source_and_degraded_are_rejected() {
         let mut fixture = unbound_fixture(CASE_MERGE);
@@ -6799,6 +6817,7 @@ mod tests {
     }
 
     /// 覆盖口径：等待 / 合并 / 方向变化 / 同价极值 / 稀疏坐标确实在本用例的输入里出现。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn coverage_waiting_merge_direction_and_equal_extremes() {
         let mut merge_fixture = fixture(CASE_MERGE);
@@ -6846,6 +6865,7 @@ mod tests {
     /// 派生链逐前缀对拍 ①：任一前缀状态下，末步（刚追加的那一步）的 `coords` 就是该前缀的
     /// 完整 raw 坐标链，`raw_prefix_coords` 对同一前缀返回同一集合——共享链不是近似前缀，
     /// 也不是「最新一段」。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn raw_prefix_chain_is_last_step_coords_for_every_prefix() {
         for (case, bars) in [
@@ -6879,6 +6899,7 @@ mod tests {
     /// 派生链逐前缀对拍 ②：`group_sources_coords`（共享拼接）与「members ∪ 方向证据 ∪
     /// 封口证据」的排序去重集逐前缀逐组同值；`group_members_coords` 与 `members` 同值；
     /// 三个连续组的来源并集 == 右组来源（CC-006 取右组 sources 的前提，含竞争窗）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn derived_coords_match_materialized_union_for_every_prefix() {
         for (case, bars) in [
@@ -6945,6 +6966,7 @@ mod tests {
 
     /// 独立复算 obj3 配方：不借构造器的 `F`/十六进制，按 §5.1 的 `F` 定义直接算 SHA-256；
     /// 并证明它与旧「canonical JSON 再 SHA-256」不是同一个配方。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn obj3_recipe_is_verified_independently() {
         let mut fixture = fixture(CASE_MERGE);
@@ -7012,6 +7034,7 @@ mod tests {
     }
 
     /// 追加（新的最大坐标）保留旧 prefix 的逐字节内容，并跳过 refs memo 的整表遍历。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn append_keeps_old_objects_and_skips_refs_cache_scan() {
         let mut fixture = fixture(CASE_MERGE);
@@ -7060,6 +7083,7 @@ mod tests {
     }
 
     /// 同坐标、同 OHLC，只换 revision/receipt：载荷与坐标集合不动，源引用与 obj3 必变。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_ohlc_new_revision_moves_refs_and_obj3() {
         let mut fixture = fixture(CASE_MERGE);
@@ -7093,6 +7117,7 @@ mod tests {
     }
 
     /// 清空 memo 后重建：全部根与 obj3 逐字节相同（缓存不参与身份）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn clearing_memos_keeps_roots_identical() {
         let mut fixture = fixture(CASE_MERGE);
@@ -7117,6 +7142,7 @@ mod tests {
 
     /// 同一逻辑叶序的不同物理树形（AVL 共享拼接 vs 手工右倾链）必须同根；
     /// 并直接检查数组节点的规范 `M` 分解（4 叶 → k = 2，左右各 2 叶分支）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn array_root_ignores_private_tree_shape() {
         let mut store = CountingStore::default();
@@ -7176,6 +7202,7 @@ mod tests {
     }
 
     /// memo 命中零读写；普通追加只沿右脊构造新节点（不是 O(叶数) 重写）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn memo_reuse_and_incremental_append_write_bounds() {
         let mut store = CountingStore::default();
@@ -7221,6 +7248,7 @@ mod tests {
     }
 
     /// 缺源 / 退化 / 类型不符一律显式 `Err`：不返回空数组、不回落旧 `Value`。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn missing_source_degraded_and_type_errors_are_explicit() {
         let mut store = CountingStore::default();
@@ -7279,6 +7307,7 @@ mod tests {
     ///
     /// 本用例证明的是「同次 parser → 真实持久节点 → 读侧核验/渲染」这条链的**节点持久边界**，
     /// 不是正式 S3 入口：不发布 cut、不建独立索引、不发 wire。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn sqlite_transaction_rollback_requires_discarding_runtime_state() {
         let mut conn = Connection::open_in_memory().expect("内存库");

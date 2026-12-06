@@ -493,7 +493,11 @@ pub(super) fn test_progressive_policy<T>(
     );
     result
 }
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod tests {
     use super::*;
     use rusqlite::Connection;

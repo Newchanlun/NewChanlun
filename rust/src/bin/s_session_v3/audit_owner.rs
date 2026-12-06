@@ -2240,6 +2240,7 @@ mod tests {
     use super::super::prepared::tests::Fixture;
     use super::*;
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn deferred_snapshot_precedes_version_and_next_transaction_observes_normal_commit() {
         let mut fixture = Fixture::new();
@@ -8198,7 +8199,11 @@ thread_local! {
         const { std::cell::Cell::new(None) };
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod p6_ledger_tests {
     use super::super::audit_ledger;
     use super::*;

@@ -99,6 +99,10 @@ s_economic_slim_lib_testonly = []
 #   session_protocol / session_transport / sqlite_checked / structure_source，跳过 PyO3、
 #   theta_v0、trading、economic_session 等未引用子树。
 s_content_slim_lib_testonly = []
+# CI rust-build-s-native-bin 增量测试窄集开关（无依赖、生产构型不启用）：只跳过不含任何
+#   s_capture_native_testonly/s_incremental 新增测试的纯基线测试模块，由 rust-build-s-native-list（-O0 全集）
+#   + rust-test-s-native-coverage 机械断言「基线无删除且增量集合逐条等于全集增量」。
+s_native_delta_subset_testonly = []
 s_lock_subset_testonly = []
 # owned-h1 的 --release 步不跑 driver::tests（debug 步留给 owned 作业且不启此 feature）。
 s_h1_lock_subset_testonly = ["s_lock_subset_testonly"]

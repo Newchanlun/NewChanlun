@@ -4675,6 +4675,7 @@ fn report_owned_overlay_peak((x, y): (usize, usize)) {
 pub(super) mod tests {
     use super::*;
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn prefix_array_all_prefixes_and_jump_cuts_match_strict_array_hash() {
         // 固定种子的伪随机摘要覆盖非规范值叶；叶本身沿用已有 digest。
@@ -5164,6 +5165,7 @@ pub(super) mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn allocation_owned_history_borrowed_root_and_path_workset_limits() {
         use sc::capture_allocation::{CaptureSlab, OwnedBudget};
@@ -5534,6 +5536,7 @@ pub(super) mod tests {
         assert!(!budget.ledger_health().invariant_broken);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn closed_codec_return_owners_keep_ledger_through_iterator_consumption() {
         use sc::capture_allocation::{CaptureSlab, OwnedBudget};
@@ -5612,6 +5615,7 @@ pub(super) mod tests {
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn overlay_bounded_limits_replace_clear_and_shared_live() {
         use sc::capture_allocation::{overlay::OverlaySlab, OwnedBudget, LIMIT};
@@ -5682,6 +5686,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn overlay_bounded_capture_conflict_empty_error_and_cancel() {
         use sc::capture_allocation::{overlay::OverlaySlab, OwnedBudget};
@@ -5721,6 +5726,7 @@ pub(super) mod tests {
         assert!(OverlaySlab::requested_bytes(0, usize::MAX).is_err());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     #[ignore]
     fn overlay_legacy_zero_budget_red() {
@@ -5742,6 +5748,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn full_array_sql_reads_are_linear_and_never_reuse_previous_bodies() {
         let mut fixture = commit::tests::fixture();
@@ -5791,6 +5798,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn full_array_some_keeps_old_sql_reads_double_f_and_budget_gate_order() {
         #[derive(Default)]
@@ -5893,6 +5901,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn metered_sqlite_and_memory_bad_frames_keep_the_original_prepare_order() {
         #[derive(Default)]
@@ -5978,6 +5987,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_read_frame_keeps_template_public_and_json_inner_rules() {
         let mut fixture = commit::tests::fixture();
@@ -6027,6 +6037,7 @@ pub(super) mod tests {
         assert!(sc::verify(&mut reader, &wrong).is_err());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn unbudgeted_sqlite_hash_reader_passes_the_same_read_frame_once() {
         let mut fixture = commit::tests::fixture();
@@ -6055,6 +6066,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn unbudgeted_hash_reader_does_not_reuse_a_previous_success_on_source_error() {
         struct Source {
@@ -6088,6 +6100,7 @@ pub(super) mod tests {
         assert_eq!(source.calls, 2);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn unbudgeted_hash_reader_rejects_a_valid_frame_for_another_requested_digest() {
         struct Source;
@@ -6115,6 +6128,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn unbudgeted_hash_reader_enforces_deadline_before_and_after_the_real_read() {
         struct Source {
@@ -6157,6 +6171,7 @@ pub(super) mod tests {
         assert_eq!(source.calls, 1);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_material_warm_source_keeps_budget_double_f_and_gate_order() {
         #[derive(Default)]
@@ -6267,6 +6282,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_material_warm_sql_reader_keeps_deadline_before_and_after_read() {
         struct Delayed<'a> {
@@ -6350,6 +6366,7 @@ pub(super) mod tests {
 
     /// #1890：只读快照作用域内能执行的 SQL 只有白名单这些固定文本；每条都在真实发布过的库上
     /// 编译成单条只读 SELECT（白名单混入写语句、多语句或拼错表名都会在这里失败）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_queries_are_single_readonly_selects() {
         let mut f = published();
@@ -6365,6 +6382,7 @@ pub(super) mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_public_coverage_binds_readonly_transaction_cut_and_mode() {
         let f = published();
@@ -6718,6 +6736,7 @@ pub(super) mod tests {
         assert!(malformed.proofs.is_none());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn committed_history_binds_manifest_source_public_roots_without_writes() {
         let mut f = published();
@@ -6732,6 +6751,7 @@ pub(super) mod tests {
         assert_ne!(cut.roots.delta_template, cut.delta);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn manifest_template_coverage_failure_precedes_real_history_decode() {
         let mut f = published();
@@ -6909,6 +6929,7 @@ pub(super) mod tests {
     /// `audit_one_published_cut` 按库布局重建并整数组比对，Ok 即逐位相等）＝ 按库布局独立重建；
     /// 按另一布局重建则在某个 cut 不等，两库发布值确有区分。bounded 库的见证/关系/观察即写者
     /// `Runtime::plan(Bounded1)` 的产物，与 `cut_members(Bounded1)` 对拍。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_layout_multicut_publish_equals_audit_rebuild() {
         use super::layout::Layout;
@@ -6978,6 +6999,7 @@ pub(super) mod tests {
     /// #1491 真负控：真实写者在测试强制布局下产出错序发布字节（bounded 库按内容键序，layout/1
     /// 库按出生序），库 meta 与各代 manifest 仍一致带原规则串。历史审计按库布局重建后拒收，
     /// 错误指向数组次序（`<数组>与独立依据不同`），不是 manifest 冻结域。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_layout_multicut_wrong_array_order_rejects() {
         use super::layout::Layout;
@@ -7959,12 +7981,14 @@ pub(super) mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn accepted_unpublished_input_does_not_create_history() {
         let mut f = commit::tests::fixture();
         assert!(audit(&mut f.conn).unwrap().is_empty());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn valid_but_substituted_snapshot_is_rejected_against_manifest() {
         let mut f = published();
@@ -7997,6 +8021,7 @@ pub(super) mod tests {
         assert!(error.contains("实际发布根不是"), "{error}");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn independent_delta_descriptor_must_point_to_the_actual_delta() {
         let mut f = published();
@@ -8012,6 +8037,7 @@ pub(super) mod tests {
         assert!(error.contains("持久引用与实际内容根不同"), "{error}");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn nonempty_but_wrong_root_batch_cannot_be_repaired_by_the_next_write() {
         let mut f = published();
@@ -8022,6 +8048,7 @@ pub(super) mod tests {
         assert!(error.contains("根批次与完整发布史末代不符"), "{error}");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn generated_raw_prefix_is_bound_to_the_independently_read_ledger() {
         let mut f = published();
@@ -8035,6 +8062,7 @@ pub(super) mod tests {
         assert!(error.contains("raw_events与独立依据不同"), "{error}");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn manifest_source_attempt_must_be_a_real_commit_attempt() {
         let mut f = published();
@@ -8050,6 +8078,7 @@ pub(super) mod tests {
         .is_err());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn self_consistent_publication_cannot_invent_an_observation_birth() {
         let mut fixture = commit::tests::fixture();
@@ -8120,6 +8149,7 @@ pub(super) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn self_consistent_publication_with_wrong_wire_history_is_rejected() {
         for changed_field in ["raw_history", "raw_history_added"] {
@@ -8228,7 +8258,11 @@ pub(super) mod tests {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod audit_capture_prototype_tests {
     use super::*;
     #[test]
@@ -8416,7 +8450,11 @@ mod audit_capture_prototype_tests {
 }
 
 /// #1394 c3e26e27 的开放 hook 红例在原提交/证据包保留；新接口必须严格拒绝。
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod audit_capture_closed_owner_tests {
     use super::*;
     #[test]
@@ -9104,7 +9142,11 @@ mod native_reader_owner_tests {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod manifest_template_coverage_tests {
     use super::*;
     use std::{cell::Cell, rc::Rc};

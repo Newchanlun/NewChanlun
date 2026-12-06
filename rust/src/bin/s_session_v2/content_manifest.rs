@@ -2680,6 +2680,7 @@ mod tests {
         drop(capture);
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_manifest_binds_complete_template_edges_without_descriptor_hashing() {
         let (mut store, metadata, roots, _, _, _) = fixture();
@@ -2704,6 +2705,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_manifest_rejects_missing_extra_and_wrong_collection_fields() {
         let (mut store, metadata, _, generated, publication, delta) = fixture();
@@ -2741,6 +2743,7 @@ mod tests {
         assemble_unpublished(&mut store, &metadata, &input).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_manifest_rejects_mixed_generation_profile_scope_and_delta_header() {
         let (mut store, metadata, _, generated, publication, delta) = fixture();
@@ -2778,6 +2781,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_manifest_binds_all_source_commit_fields_and_clock_epoch() {
         let (mut store, metadata, roots, _, _, _) = fixture();
@@ -2829,6 +2833,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_manifest_rejects_missing_nodes_and_generated_placeholders() {
         let (mut store, metadata, mut input, generated, _, _) = fixture();

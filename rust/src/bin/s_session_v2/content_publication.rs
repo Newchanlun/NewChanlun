@@ -3331,6 +3331,7 @@ mod tests {
         assert_eq!(budget.live(), before, "结果真实析构后父账全额还原");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn historical_template_resolution_ignores_future_births_and_withdrawals() {
         let mut db = Connection::open_in_memory().unwrap();
@@ -3350,6 +3351,7 @@ mod tests {
         assert_eq!(before.snapshot, after.snapshot);
         assert_eq!(before.delta, after.delta);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_publication_resolves_new_birth_and_preserves_old_batch_and_payload() {
         let mut db = Connection::open_in_memory().unwrap();
@@ -3386,6 +3388,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_publication_refuses_missing_or_changed_independent_authority() {
         for sql in [
@@ -3418,6 +3421,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_publication_refuses_self_asserted_or_out_of_schema_placeholders() {
         for change in [
@@ -3449,6 +3453,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_publication_observation_birth_is_independent_and_old_batch_stays() {
         let mut db = Connection::open_in_memory().unwrap();
@@ -3480,6 +3485,7 @@ mod tests {
         assert!(resolve_current_births(&tx, &token, &m, &roots, &manifest).is_err());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_publication_rejects_unrelated_manifest_and_source_producer() {
         let mut db = Connection::open_in_memory().unwrap();
@@ -3498,6 +3504,7 @@ mod tests {
             .contains("producer_id"));
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_publication_s3_rejects_legacy_full_delta_without_private_mode_fallback() {
         let mut db = Connection::open_in_memory().unwrap();
