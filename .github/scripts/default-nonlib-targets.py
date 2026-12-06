@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Emit exact cargo test target flags for default-feature non-lib targets (bins + integration tests).
+
+Used by CI job `rust-test-default-bins` paired with `rust-test-default` (`cargo test --lib`) so the
+union equals `cargo test --all-targets` under default features while compiling bins/tests at -O0.
+Fails closed if any default-feature example/bench target appears or if bins/tests/lib are missing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+LIB_KINDS = frozenset({"lib", "rlib", "cdylib", "dylib", "staticlib", "proc-macro"})
+
+
+def resolve_nonlib_target_args(metadata: dict, package_name: str = "newchan_rust") -> list[str]:
+    all_packages = metadata.get("packages", [])
+    if len(all_packages) != 1 or all_packages[0].get("name") != package_name:
+        names = [p.get("name") for p in all_packages]
+        raise ValueError(f"expected single workspace package {package_name!r}, found {names!r}")
+    pkg = all_packages[0]
+
+    has_testable_lib = False
+    bins: list[str] = []
+    tests: list[str] = []
+    unexpected: list[tuple[str, list[str]]] = []
+
+    for target in pkg.get("targets", []):
+        if target.get("required-features"):
+            continue
+        kinds = set(target.get("kind", []))
+        name = target.get("name", "")
+        is_testable = target.get("test", True)
+
+        if kinds == {"custom-build"}:
+            continue
+        if kinds and kinds.issubset(LIB_KINDS):
+            if is_testable:
+                has_testable_lib = True
+            continue
+        if kinds == {"bin"}:
+            if is_testable:
+                bins.append(name)
+            continue
+        if kinds == {"test"}:
+            if is_testable:
+                tests.append(name)
+            continue
+        unexpected.append((name, sorted(kinds)))
+
+    if unexpected:
+        raise ValueError(
+            f"unexpected default-feature target kinds not covered by --lib + --bins/--test: {unexpected}"
+        )
+    if not has_testable_lib:
+        raise ValueError(f"package {package_name!r} has no testable lib target")
+    if not bins:
+        raise ValueError(f"package {package_name!r} has no default-feature testable bin targets")
+    if not tests:
+        raise ValueError(f"package {package_name!r} has no default-feature testable integration test targets")
+    if len(tests) != len(set(tests)):
+        raise ValueError(f"duplicate integration test target names: {tests}")
+
+    args = ["--bins"]
+    for test_name in sorted(tests):
+        args.extend(["--test", test_name])
+    return args
+
+
+def load_metadata(metadata_json: Path | None) -> dict:
+    if metadata_json is not None:
+        return json.loads(metadata_json.read_text(encoding="utf-8"))
+    proc = subprocess.run(
+        ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    return json.loads(proc.stdout)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--package", default="newchan_rust")
+    parser.add_argument("--metadata-json", type=Path, default=None)
+    args = parser.parse_args(argv)
+    try:
+        metadata = load_metadata(args.metadata_json)
+        target_args = resolve_nonlib_target_args(metadata, package_name=args.package)
+    except (ValueError, OSError, json.JSONDecodeError, subprocess.CalledProcessError) as exc:
+        print(f"::error title=Default non-lib target resolution failed::{exc}", file=sys.stderr)
+        return 1
+    sys.stdout.write("".join(f"{arg}\n" for arg in target_args))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
