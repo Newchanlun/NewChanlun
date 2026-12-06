@@ -28,7 +28,7 @@ public import Chan.Proofs.CanonicalTowerExistence
    成核判定（`canSeedCenter_eq_of_sameDirRange`）、中枢窗口存在性与核、全覆盖包络、教义外缘 `zZone`
    （`window?_zZone_eq_of_sameDirRange`）以及单块粗化的成功失败和输出 `(dir, range)`（`coarsen_sameDirRange`）均保持一致。
    规则层面，`carryNineRule`（任意参数）与 `noCapRule`（`Type 0`）满足 `DirRangeRule`，
-   `sameLevelRule atDepth sub` 只在目标深度 `atDepth = 0` 或子规则 `sub` 满足 `DirRangeRule` 时满足 `DirRangeRule`
+   `sameLevelRule atDepth sub` 在目标深度 `atDepth = 0` 或子规则 `sub` 满足 `DirRangeRule` 时满足 `DirRangeRule`
    （对委托任意子规则的情形不作一般断言）。
    以下三个命题彼此独立，分别引用：
    - 同切点下两项判定相等：`tower_valid_canonical_eq_of_sameDirRange`；
