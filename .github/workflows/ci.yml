@@ -642,8 +642,8 @@ jobs:
       - name: Compile and package s_session base bin (#1875)
         run: |
           set -euo pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/base-bin-build.json"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/base-bin-build.json"
           python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
             --profile base \
             --build-log "$RUNNER_TEMP/base-bin-build.json" \
@@ -789,8 +789,8 @@ jobs:
       - name: Compile and package s_capture_native_testonly bin (#1875)
         run: |
           set -euo pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-bin-build.json"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-bin-build.json"
           python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
             --build-log "$RUNNER_TEMP/native-bin-build.json" \
             --rust-dir . \
