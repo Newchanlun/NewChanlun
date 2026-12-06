@@ -50,7 +50,7 @@ inductive CleanSplitState where
   - 若 `Center.window? xs s (s + 9)` 有值且 `cleanNineAt xs s = true`，`next = s + 3` 时转入 `mid (s + 6) (s + 9)`，否则转入 `invalid`；
   - 若 `Center.window? xs s (s + 9)` 有值且 `cleanNineAt xs s = false`（含某组不成核的 `nineAt` 升级与普通九段封顶），`next = s + 9` 时保持 `fresh`，否则转入 `invalid`；
   - 若 `Center.window? xs s (s + 9)` 为 `none`，在 `s + extRun xs s < xs.length`（首核已在当前段列脱核）时保持 `fresh`，否则转入 `invalid`。
-最后一道未脱核时禁止步进的门是规则接口上的新增行为：它要求未满九段窗口的首核在当前段列已脱核才允许推进回 `fresh`，
+最后一道门只约束从 `fresh` 出发的步进：若已找到首核且其九段同核窗口不成立，只有首核已脱核才允许该步保持 `fresh`；从 `last e3` 合法走到 `e3` 则直接回到 `fresh`。该门是相对现行默认档新增的，
 用以保护任意段列上的前缀延拓稳定（研究与独审见 #2476）；该门会让某些不在规范走法上的历史
 （例如首核未脱核即提前步进的 7 段反例）落入 `invalid`，从而失去现行默认档仍给出的评分。 -/
 def stepCleanSplitState (xs : List (Seg P)) (st : CleanSplitState) (cur next : Nat) :
@@ -140,7 +140,7 @@ def cleanSplitConfirmed (xs : List (Seg P)) (past : List Nat) (i j : Nat) : Bool
   且 `[s, s + 3)`、`[s + 3, s + 6)`、`[s + 6, s + 9)` 按主干闭区间 `Center.CanSeedCenter` 各自成核
   （即 `cleanNineAt xs s = true`），则把这九段（连同首核之前的前导段并入首块）依次切成
   `[i, s + 3)`、`[s + 3, s + 6)`、`[s + 6, s + 9)` 三块；
-- `cleanNineAt xs s = false` 时（`nineAt xs s` 不成立，或三组中有一组不成核）不触发三分，按现行默认档的类别判定处理；
+- 在 `fresh` 状态下，若从块首 `i` 找到首核 `s` 且 `cleanNineAt xs s = false`（`nineAt xs s` 不成立，或三组中有一组不成核），则不触发三分，按现行默认档的类别判定处理；
   其中九段同核窗口成立的情形仍记成一块 `[i, s + 9)`；
 - 九段之后的重启沿用现行的 `RestartPolicy.afterNine`：三块走完后状态回到 `fresh`，从 `s + 9` 重新起算，
   不在第 12 段、第 15 段继续绑定旧核切块；
@@ -149,9 +149,9 @@ def cleanSplitConfirmed (xs : List (Seg P)) (past : List Nat) (i j : Nat) : Bool
 与现行默认档 `carryNineRule CarryNineParams.default` 的关系（研究与独审见 #2476）：
 - 当 `evalCleanSplitState xs past i = .fresh` 且 `isCleanNineUpgradeAt xs i = false` 两个前件同时成立时，
   对每个候选块尾 `j`，本规则与现行默认档给出相同的 `rank` 与 `confirmed`；
-- 在任意历史 `past` 的规则接口层面上，二者并不无条件相等：`stepCleanSplitState` 在未满九段窗口时
-  要求首核已脱核才允许步进回 `fresh`，这道门会让某些不在规范走法上的历史（例如 #2476 独审 R2 的 7 段反例）
-  落入 `invalid`，从而失去现行默认档仍给出的评分。
+- 在任意历史 `past` 的规则接口层面上，二者并不无条件相等：从 `fresh` 步进时，若已找到首核且其九段同核窗口不成立，
+  只有首核已脱核才允许该步保持 `fresh`；从 `last e3` 走到 `e3` 则直接回到 `fresh`。
+  这道门会让某些不在规范走法上的历史（例如 #2476 独审 R2 的 7 段反例）落入 `invalid`，从而失去现行默认档仍给出的评分。
 
 [033:16] 例如，5分钟级别的中枢不断延伸，出现9段以上的1分钟次级别走势。站在30分钟级别的中枢角度，3个5分钟级别的走势重合就形成了，而9段以上的1分钟次级别走势，每3段构成一个5分钟的中枢，这样也就可以解释成这是一个30分钟的中枢。这种情况，只要对中枢延伸的数量进行限制，就可以消除多义性，一般来说，中枢的延伸不能超过5段，也就是一旦出现6段的延伸，加上形成中枢本身那三段，就构成更大级别的中枢了。
 -/
