@@ -21,8 +21,10 @@ open ChanTest.Fm10bChoiceSignal
 
 /-- 构造方向为 `d`、值域为 `[min a b, max a b]`、来源跨度为 `[i, i + 1]` 的单位段。 -/
 def seg (d : Dir) (a b i : Nat) : Seg Nat :=
-  ⟨d, ⟨min a b,max a b,le_trans (min_le_left _ _) (le_max_left _ _)⟩,
-    ⟨i,i+1,Nat.le_succ _⟩⟩
+  let r : Bar Nat := ⟨min a b, max a b, le_trans (min_le_left _ _) (le_max_left _ _)⟩
+  match d with
+  | .up => Seg.ofBounds .up r ⟨i,i+1,Nat.le_succ _⟩ r.lo r.hi ⟨le_rfl,r.ordered⟩ ⟨r.ordered,le_rfl⟩
+  | .down => Seg.ofBounds .down r ⟨i,i+1,Nat.le_succ _⟩ r.hi r.lo ⟨r.ordered,le_rfl⟩ ⟨le_rfl,r.ordered⟩
 
 /-- 将相邻价位列表转为依次编号的段列，方向由相邻两价大小决定。 -/
 def poly (xs : List Nat) (i : Nat := 0) : List (Seg Nat) :=
@@ -64,13 +66,8 @@ theorem B4Counter : ¬ B4Claim.{0} := by
   rw [B4Witness.2.1,B4Witness.2.2] at h0
   contradiction
 
-/-- 按段方向将值域两端装配为 `Endpoints`（向上从 `lo` 到 `hi`，向下从 `hi` 到 `lo`）。 -/
-def endpoints (s : Seg Nat) : Endpoints s := by
-  cases s with
-  | mk d r _ =>
-    cases d
-    · exact ⟨r.lo,r.hi,⟨le_rfl,r.ordered⟩,⟨r.ordered,le_rfl⟩,r.ordered⟩
-    · exact ⟨r.hi,r.lo,⟨r.ordered,le_rfl⟩,⟨le_rfl,r.ordered⟩,r.ordered⟩
+/-- 依段的表示取端点证书。 -/
+def endpoints (s : Seg Nat) : Endpoints s := DirectedEndpoints.fromSeg s
 
 /-- 构造使用 `noCapRule`、切点 `[0]`、给定深度与中枢表的 `Decomposition Nat`。 -/
 def stage (xs : List (Seg Nat)) (depth : Nat) (zs : List (Center Nat))

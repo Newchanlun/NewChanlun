@@ -541,9 +541,9 @@ section ScopeBoundariesAndLiveness
 /-- 由自然数价位折线生成段列。 -/
 def prices (ps : List Nat) : List (Seg Nat) :=
   (ps.zip ps.tail).zipIdx.map fun ((a, b), i) =>
-    ⟨if a < b then .up else .down,
-     ⟨min a b, max a b, (min_le_left _ _).trans (le_max_left _ _)⟩,
-     ⟨i, i + 1, by omega⟩⟩
+    Seg.ofBounds (if a < b then .up else .down)
+      ⟨min a b,max a b,(min_le_left _ _).trans (le_max_left _ _)⟩ ⟨i,i+1,by omega⟩ a b
+      ⟨min_le_left _ _,le_max_left _ _⟩ ⟨min_le_right _ _,le_max_right _ _⟩
 
 /-- 正例输入 `bPos`（6 段）：三条现行规则自起点 0 均有合法块尾。 -/
 def bPos : AltSeq Nat := ⟨prices [0, 2, 0, 1, 0, 3, 2], by decide +kernel⟩

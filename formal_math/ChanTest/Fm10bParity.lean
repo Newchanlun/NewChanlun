@@ -198,7 +198,7 @@ def counterRow : CutRow counterXs 2 where
   bounded i hi := by
     have : i = 0 ∨ i = 1 ∨ i = 2 := by omega
     rcases this with rfl | rfl | rfl <;> decide
-  upper i := if i.val == 0 then ⟨.up,⟨0,3,by decide⟩,⟨0,3,by decide⟩⟩
+  upper i := if i.val == 0 then Seg.ofBounds .up ⟨0,3,by decide⟩ ⟨0,3,by decide⟩ 0 2 (by decide) (by decide)
     else ChanTest.Fm10bChoiceCases.seg .down 2 0 3
   coarsened i := by
     have hi := i.isLt

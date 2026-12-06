@@ -544,8 +544,12 @@ theorem coarsen_mapEmb (xs : List (Seg A)) (i j : Nat) (dir : CoarseDirPolicy) :
         | cons s ss ih => simp [Seg.mapEmb, ih]
       simp only [hmap, ← List.map_map, hfold]
       cases dir
-      simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, Option.some.injEq]
-      rw [mapBarEmb_hullInterval]
+      have hh := mapBarEmb_hullInterval f a.range (tail.map Seg.range)
+      have hl := List.getLast_map (f := Seg.mapEmb f) (l := a :: tail) (by simp)
+      simp only [List.map_cons] at hl
+      have he := congrArg (fun s => (Chan.Defs.Signal.DirectedEndpoints.fromSeg s).exit) hl
+      simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, Option.some.injEq, Seg.mk.injEq]
+      solve_by_elim (maxDepth := 12) [And.intro, True.intro, rfl]
   · rfl
 
 theorem nineAt_mapEmb (xs : List (Seg A)) (i : Nat) :
@@ -629,16 +633,13 @@ theorem hasExpansionAfter_mapEmb (xs : List (Seg A)) (z : Center A) (k : Nat) :
     | some next => simp [expandsWith_mapEmb]
 
 theorem seg_mapEmb_inj : Function.Injective (Seg.mapEmb f) := by
-  intro s1 s2 hs
-  cases s1 with | mk d1 r1 sp1 =>
-  cases s2 with | mk d2 r2 sp2 =>
-  cases r1 with | mk l1 h1 o1 =>
-  cases r2 with | mk l2 h2 o2 =>
-  simp only [Seg.mapEmb, mapBarEmb, Seg.mk.injEq, Bar.mk.injEq] at hs
-  obtain ⟨rfl, ⟨hl, hh⟩, rfl⟩ := hs
-  have hlo : l1 = l2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hl)) ((f.le_iff _ _).1 (le_of_eq hl.symm))
-  have hhi : h1 = h2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hh)) ((f.le_iff _ _).1 (le_of_eq hh.symm))
-  subst hlo; subst hhi; rfl
+  have hf (x y : A) : f.apply x = f.apply y ↔ x = y :=
+    ⟨fun h => le_antisymm ((f.le_iff _ _).1 (le_of_eq h)) ((f.le_iff _ _).1 (le_of_eq h.symm)), congrArg _⟩
+  intro s t h
+  cases s with | mk d r sp =>
+  cases t with | mk d' r' sp' =>
+  cases r; cases r'
+  simpa [Seg.mapEmb, mapBarEmb, hf] using h
 
 theorem thirdShapeAt_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
     (centerMapEmb f z).thirdShapeAt d (xs.map (Seg.mapEmb f)) k = z.thirdShapeAt d xs k := by
@@ -1006,8 +1007,12 @@ theorem coarsen_dual (xs : List (Seg A)) (i j : Nat) (dir : CoarseDirPolicy) :
         | cons s ss ih => simp [dualSeg, ih]
       simp only [hmap, ← List.map_map, hfold]
       cases dir
-      simp only [CoarseDirPolicy.dirOf, dualSeg, Option.some.injEq]
-      rw [dualBar_hullInterval]
+      have hh := dualBar_hullInterval a.range (tail.map Seg.range)
+      have hl := List.getLast_map (f := dualSeg (P := A)) (l := a :: tail) (by simp)
+      simp only [List.map_cons] at hl
+      have he := congrArg (fun s => (Chan.Defs.Signal.DirectedEndpoints.fromSeg s).exit) hl
+      simp only [CoarseDirPolicy.dirOf, dualSeg, Option.some.injEq, Seg.mk.injEq]
+      solve_by_elim (maxDepth := 12) [And.intro, True.intro, rfl]
   · rfl
 
 theorem nineAt_dual (xs : List (Seg A)) (i : Nat) :
@@ -1106,18 +1111,14 @@ theorem hasExpansionAfter_dual (xs : List (Seg A)) (z : Center A) (k : Nat) :
     | some next => simp [expandsWith_dual]
 
 theorem dualSeg_inj : Function.Injective (dualSeg (P := A)) := by
-  intro s1 s2 hs
-  have hd : s1.dir = s2.dir := (dir_flip_inj s1.dir s2.dir).1 (congrArg Seg.dir hs)
-  have hlo : s1.range.lo = s2.range.lo := by
-    have := congrArg (fun s => OrderDual.ofDual s.range.hi) hs
-    simpa [dualSeg, dualBar] using this
-  have hhi : s1.range.hi = s2.range.hi := by
-    have := congrArg (fun s => OrderDual.ofDual s.range.lo) hs
-    simpa [dualSeg, dualBar] using this
-  have hsp : s1.source = s2.source := congrArg (fun s : Seg (OrderDual A) => s.source) hs
-  cases s1; cases s2
-  have hr := bar_ext hlo hhi
-  cases hd; cases hr; cases hsp; rfl
+  intro s t h
+  cases s with | mk d r sp =>
+  cases t with | mk d' r' sp' =>
+  cases r; cases r'
+  simp only [dualSeg, dualBar, Seg.mk.injEq, Bar.mk.injEq, dir_flip_inj] at h ⊢
+  obtain ⟨hd, hr, hrest⟩ := h
+  exact ⟨hd, ⟨congrArg (fun b => OrderDual.ofDual (Bar.hi b)) hr,
+              congrArg (fun b => OrderDual.ofDual (Bar.lo b)) hr⟩, hrest⟩
 
 theorem thirdShapeAt_dual (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
     z.dual.thirdShapeAt d (xs.map dualSeg) k = z.thirdShapeAt d.flip xs k := by
