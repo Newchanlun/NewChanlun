@@ -15,8 +15,8 @@ when: 使用 pstack Babysit 和 Shipping 核验并合入目标为 Newchanlun/New
   **非交集子系统追平 `main` 的机械重绑定豁免**（#2545，用户 2026-12-06 裁定）：PR 在 `verified_head` 上已取得有效非作者 `PASS` 或 `PASS+NOTES`（已记录 `verified_head`、`verified_base`、`base_branch` 与 `patch_id`），随后仅因追平远端 `main`（`new_base`）生成二父合并提交 `new_head` 时，若**同时满足以下六项**，可由主控直接完成机械重绑定后合入，豁免再派一轮独立重绑定子代理（任一项不满足或存在手工冲突消解时，仍须非作者独立进程重验）：
 
   1. **封闭子系统白名单与双向非交集**（两侧均用 `git diff --raw -z --no-renames --no-abbrev` 枚举全部路径，天然覆盖删除与改名两端）：
-     - 本 PR 改动（`verified_base` 到 `verified_head`）须全部落入已声明验证依赖边界的隔离白名单；第一版仅开放 `formal_math/`（至少含一条 `^formal_math/` 路径，且全部路径仅允许匹配 `^formal_math/` 或 `^\.github/devskim-reviewed-1488\.json$`），其余子系统或归属不明路径一律走常规独立重验。
-     - 追平引入改动（`verified_base` 到 `new_base`）与本 PR 改动路径零交集，且不得命中任何以下排除路径：`^formal_math/`、`^\.github/`（全局排除工作流、检查脚本、基线与误报清单）、`^scripts/fm_env\.sh$`、`^scripts/devskim_`、`^\.agents/playbooks/shipping\.md$`、`^AGENTS\.md$`，以及任何不含 `/` 的根目录文件（如根清单与锁文件）。
+     - 本 PR 改动（`verified_base` 到 `verified_head`）须全部落入已声明验证依赖边界的非受信隔离白名单；第一版仅开放**非受信 `formal_math/` 内容改动**：须至少含一条规范小写前缀 `^formal_math/` 路径，且全部路径仅允许匹配 `^formal_math/` 或 `^\.github/devskim-reviewed-1488\.json$`（精确大小写），**同时均不得命中任何受信路径**（按 ASCII 忽略大小写匹配：`^formal_math/verification(/|$)`、`^formal_math/(lakefile\.toml|lakefile\.lean|lake-manifest\.json|lean-toolchain|\.gitignore)$`、`^formal_math/ChanTest/Probe\.lean$`）。凡触及受信文件、需 `formal-math-trusted-change` 环境放行，或涉及其他子系统与归属不明路径的 PR，一律走常规独立重验，不入本豁免。
+     - 追平引入改动（`verified_base` 到 `new_base`）与本 PR 改动路径零交集，且按 **ASCII 忽略大小写**匹配均不得命中以下任一排除路径：`^formal_math(/|$)`、`^\.github(/|$)`、`^scripts(/|$)`（覆盖 `scripts/fm_env.sh`、`scripts/devskim_*` 及 `precheck.py` 的 `MANAGED_CASE` 大小写变体）、`^\.agents/playbooks/shipping\.md$`、`^AGENTS\.md$`，以及任何不含 `/` 的根目录文件（如根清单与锁文件）。
   2. **二父合并纯洁与逐字节完整差分恒等**：
      - `git merge-base --is-ancestor "$verified_base" "$new_base"` 退出 `0`；
      - `git rev-list --parents -n 1 "$new_head"` 严格等于 `"$new_head $verified_head $new_base"`（仅放行基于 `verified_head` 与 `new_base` 的单次二父合并；同一独审头连续追平多次在第一版不豁免，转独立重验）；
