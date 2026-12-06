@@ -517,8 +517,10 @@ jobs:
   #   因 rust-test-s-session 4 片改为复用 rust-build-s-session-bin 释放 3 个 Wave-1 槽位，本作业直接排入首批并发，
   #   与 rust-check 共享同一 CI_SKIP_DEP_OPT2=1 只读依赖缓存，全部 5 档 cargo check 覆盖不变。
   rust-check-s-incremental:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # #1875：错峰排在 s-observer（~48 s）之后，为 Wave-1 关键路径留出余量（17 CI + 1 DevSkim + 1 formal-math = 19 ≤ 20）；
+    #   本作业 ~109 s，错峰后于 ~+160 s 收尾、不入关键路径；即使 s-observer 失败仍照常执行。
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
@@ -1335,9 +1337,9 @@ jobs:
   # #1488：独立运行两种构建的序列与真实 memo 锁，不等待 rust-check 的完整回归。
   # 依赖预取单列为联网步骤；后续 --offline 只约束测试阶段，不代表全程离线。
   s-sequence-1488:
-    # #1875：回归 Wave-1（needs: changes）。当前 Wave-1 已缩至 17 作业（含 DevSkim 为 18），
-    #   回归后 Wave-1 合计 19 CI + 1 DevSkim = 20；Plain/Owned 提前 ~75–80 s 启动，
-    #   可在 s-session / s-native 分片扇出前收尾，释放中段并发槽。
+    # #1875：回归 Wave-1（needs: changes），并将较短的 rust-check-s-incremental（~109 s）与
+    #   s-fields-native-1488-lib（~79 s）错峰至 s-observer 之后，使 Wave-1 保持 17 CI + 1 DevSkim + 1 formal-math = 19 ≤ 20
+    #   （即使 PR 同时触发 Admission 也恰好 ≤ 20）；Plain/Owned 提前 ~75–80 s 启动，可在分片扇出前收尾。
     needs: changes
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: "#1488 序列与真实 memo (${{ matrix.mode }})"
@@ -1784,8 +1786,10 @@ jobs:
   #   （debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
   #   在 push main 写入 1488-native-deps-v1 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
   s-fields-native-1488-lib:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # #1875：错峰排在 s-observer（~48 s）之后，释放 Wave-1 槽位给 rust-build-s-session-bin / s-sequence-1488；
+    #   本作业 ~79 s，错峰后于 ~+135 s 收尾、不入关键路径；即使 s-observer 失败仍照常执行。
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: "#1488 固定字段共享核 (Native lib)"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
