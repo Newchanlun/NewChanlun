@@ -91,6 +91,10 @@ s_capture_native_testonly = ["s_incremental"]
 #   未引用的 lib 子树（PyO3 导出、trading/strategy、classifier 非 local_shape 子模块、
 #   economic_session/history_simulation 等），仅保留 s_structure_session 及其全部依赖模块。
 s_bin_slim_lib_testonly = []
+# CI rust-build-s-economic-bin 窄库开关（无依赖、生产构型不启用）：仅保留
+#   economic_session / history_simulation / session_protocol / session_transport /
+#   s_content / sqlite_checked / theta_v0::strategy::ledger，跳过 PyO3、trading、classifier 等未引用子树。
+s_economic_slim_lib_testonly = []
 s_lock_subset_testonly = []
 # owned-h1 的 --release 步不跑 driver::tests（debug 步留给 owned 作业且不启此 feature）。
 s_h1_lock_subset_testonly = ["s_lock_subset_testonly"]
