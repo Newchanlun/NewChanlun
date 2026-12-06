@@ -1344,14 +1344,14 @@ impl Runtime {
             };
         #[cfg(feature = "s_incremental")]
         let products = if use_tx_mat {
-            // 候选字段循环（#1488 候选字段 SQL 对拍锁）仍跑在 plain TxStore 上；
-            // 生成、plan_from_candidates（at_cut/wire_at）与后续 source_audit/finish_node_products 使用独占事务读缓存。
+            // 候选字段循环（#1488 候选字段 SQL 对拍锁）在绕过读缓存模式下执行真实 SQL 读取，
+            // 同时复用同一 TxMaterialStore 跨 generate → collect_candidates → plan_from_candidates → finish 保留已核原件缓存。
+            let mut store = BusinessTxStore {
+                inner: content_store::TxMaterialStore::new(tx).map_err(err)?,
+                budget: None,
+            };
             let generated = {
-                let mut gen_store = BusinessTxStore {
-                    inner: content_store::TxMaterialStore::new(tx).map_err(err)?,
-                    budget: None,
-                };
-                sc::write_value(&mut gen_store, &scope_value).map_err(err)?;
+                sc::write_value(&mut store, &scope_value).map_err(err)?;
                 let generator = self.generator.as_mut().ok_or_else(|| err("生成器未绑定"))?;
                 #[cfg(test)]
                 state::trace_stage("generate", "full", generation);
@@ -1361,26 +1361,21 @@ impl Runtime {
                     state::trace_birth(self.birth_entry, generation);
                     self.birth_entry = "steady";
                 }
-                generator.generate_with_allocation(&mut gen_store, &input, None)?
+                generator.generate_with_allocation(&mut store, &input, None)?
             };
             #[cfg(test)]
             state::trace_stage("object_plan", "full", generation);
             let layout = super::layout::Layout::of_rule(&metadata.rule_revision)?;
-            let candidates = {
-                let mut plain_store = BusinessTxStore {
-                    inner: content_store::TxPublicMemoStore::new(tx).map_err(err)?,
-                    budget: None,
-                };
-                object_index::collect_candidates_for_layout(
-                    &mut plain_store,
-                    &generated.objects,
-                    generation,
-                )?
-            };
-            let mut store = BusinessTxStore {
-                inner: content_store::TxMaterialStore::new(tx).map_err(err)?,
-                budget: None,
-            };
+            store.inner.recheck_format().map_err(err)?;
+            store.inner.set_bypass_read_cache(true);
+            let candidates = object_index::collect_candidates_for_layout(
+                &mut store,
+                &generated.objects,
+                generation,
+            );
+            store.inner.set_bypass_read_cache(false);
+            let candidates = candidates?;
+            store.inner.recheck_format().map_err(err)?;
             let objects = object_index::plan_from_candidates(
                 &mut store,
                 layout,

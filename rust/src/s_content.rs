@@ -2083,11 +2083,13 @@ struct AuditMemo {
     todo: WorkVec<(NodeDigest, Flavor)>,
     /// 实际读到的不同摘要（唯一节点计数；仅在 `source.read` 核完 SHA-256 后插入）。
     read_digests: WorkSet<NodeDigest, WorkBuildHasher>,
-    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg>,
-    elem_memo: WorkMap<(NodeDigest, Flavor), u64>,
-    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg>,
+    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg, WorkBuildHasher>,
+    elem_memo: WorkMap<(NodeDigest, Flavor), u64, WorkBuildHasher>,
+    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg, WorkBuildHasher>,
     /// 键序比较缓存（仅在 `validate_string_node` 核完两侧字符串键后查插）。
     key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering, WorkBuildHasher>,
+    /// 非计量路径已核完的 `tag::STRING` 摘要（供对象键去重，不参与 OwnedBudget 计量表）。
+    verified_strings: hashbrown::HashSet<NodeDigest, WorkBuildHasher>,
     native_seen_permit: Option<capture_allocation::scratch::NativeReservation>,
 }
 
@@ -2106,6 +2108,7 @@ impl AuditMemo {
             elem_memo: WorkMap::new_work(b),
             field_memo: WorkMap::new_work(b),
             key_cmp: WorkMap::new_work(b),
+            verified_strings: hashbrown::HashSet::with_hasher(WorkBuildHasher::default()),
             native_seen_permit: None,
         }
     }
@@ -5367,12 +5370,51 @@ mod native_frame_reuse_tests {
     }
 }
 
+#[derive(Default)]
+struct TemplateTaint {
+    head: hashbrown::HashMap<NodeDigest, usize, WorkBuildHasher>,
+    edges: Vec<(NodeDigest, usize)>,
+    seeds: Vec<NodeDigest>,
+}
+
+impl TemplateTaint {
+    #[inline]
+    fn edge(&mut self, child: NodeDigest, parent: NodeDigest) {
+        let next = self.head.get(&child).copied().unwrap_or(0);
+        let idx = self.edges.len() + 1;
+        self.edges.push((parent, next));
+        self.head.insert(child, idx);
+    }
+
+    fn compute_tainted(self) -> hashbrown::HashSet<NodeDigest, WorkBuildHasher> {
+        let mut tainted = hashbrown::HashSet::with_hasher(WorkBuildHasher::default());
+        if self.seeds.is_empty() {
+            return tainted;
+        }
+        let mut stack = self.seeds;
+        for &d in &stack {
+            tainted.insert(d);
+        }
+        while let Some(cur) = stack.pop() {
+            let mut idx = self.head.get(&cur).copied().unwrap_or(0);
+            while idx != 0 {
+                let (parent, next) = self.edges[idx - 1];
+                if tainted.insert(parent) {
+                    stack.push(parent);
+                }
+                idx = next;
+            }
+        }
+        tainted
+    }
+}
+
 struct Verifier<'a, 'capture> {
     source: CodecContext<'a, 'capture>,
     #[cfg(feature = "s_incremental")]
     owner_codec: Option<&'a NativeOwnerCodecMemo>,
     public_prior: Option<&'a AuditMemo>,
-    safe_public_nodes: Option<Vec<(NodeDigest, Flavor)>>,
+    template_taint: Option<TemplateTaint>,
     #[cfg(feature = "s_incremental")]
     closure_frontier: Option<&'a dyn closure_delta::Frontier>,
     mode: Mode,
@@ -5384,11 +5426,12 @@ struct Verifier<'a, 'capture> {
     todo: WorkVec<(NodeDigest, Flavor)>,
     /// 实际读到的不同摘要（唯一节点计数；仅在 `source.read` 核完 SHA-256 后插入）。
     read_digests: WorkSet<NodeDigest, WorkBuildHasher>,
-    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg>,
-    elem_memo: WorkMap<(NodeDigest, Flavor), u64>,
-    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg>,
+    bytes_memo: WorkMap<(NodeDigest, Utf8State, NumState), ByteAgg, WorkBuildHasher>,
+    elem_memo: WorkMap<(NodeDigest, Flavor), u64, WorkBuildHasher>,
+    field_memo: WorkMap<(NodeDigest, Flavor), FieldAgg, WorkBuildHasher>,
     /// 键序比较缓存（仅在 `validate_string_node` 核完两侧字符串键后查插）。
     key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering, WorkBuildHasher>,
+    verified_strings: hashbrown::HashSet<NodeDigest, WorkBuildHasher>,
     native_seen_permit: Option<capture_allocation::scratch::NativeReservation>,
 }
 
@@ -5419,7 +5462,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             #[cfg(feature = "s_incremental")]
             owner_codec: None,
             public_prior: None,
-            safe_public_nodes: None,
+            template_taint: None,
             #[cfg(feature = "s_incremental")]
             closure_frontier: None,
             mode,
@@ -5432,6 +5475,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             elem_memo: memo.elem_memo,
             field_memo: memo.field_memo,
             key_cmp: memo.key_cmp,
+            verified_strings: memo.verified_strings,
             native_seen_permit: memo.native_seen_permit,
         }
     }
@@ -5446,6 +5490,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             elem_memo: self.elem_memo,
             field_memo: self.field_memo,
             key_cmp: self.key_cmp,
+            verified_strings: self.verified_strings,
             native_seen_permit: self.native_seen_permit,
         }
     }
@@ -5453,6 +5498,13 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     fn new(source: &'a mut dyn NodeSource, mode: Mode) -> Self {
         Self::with_context(CodecContext::Source(source), mode, AuditMemo::default())
     }
+    #[inline]
+    fn allow_plain_read_dedupe(&self) -> bool {
+        self.work.is_none()
+            && matches!(self.source, CodecContext::Source(_))
+            && !self.source.preserve_sequence_read_trace()
+    }
+
     /// 读节点 + 核摘要 + 记唯一节点。
     fn read_node(
         &mut self,
@@ -5771,16 +5823,29 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                 ));
                             }
                             let leaf = digest_at(&body, 0);
-                            let (lt, _lbody) = self.read_node(&leaf)?;
-                            if is_sequence_tag(lt) {
-                                return Err(sequence_shape_error(format!(
-                                    "单叶序列的叶不能又是序列节点（tag={lt:02x}）"
-                                )));
+                            let can_skip_leaf = self.allow_plain_read_dedupe();
+                            let in_prior = self.public_prior.is_some_and(|p| {
+                                matches!(&p.seen, WorkSet::Plain(set) if set.contains(&(leaf, flavor)))
+                            });
+                            let in_self = can_skip_leaf
+                                && matches!(&self.seen, WorkSet::Plain(set) if set.contains(&(leaf, flavor)));
+                            if !(can_skip_leaf && (in_prior || in_self)) {
+                                let (lt, _lbody) = self.read_node(&leaf)?;
+                                if is_sequence_tag(lt) {
+                                    return Err(sequence_shape_error(format!(
+                                        "单叶序列的叶不能又是序列节点（tag={lt:02x}）"
+                                    )));
+                                }
+                                if Kind::from_tag(lt).is_none() {
+                                    return Err(unsupported_value_tag_error(lt));
+                                }
+                                self.push_work(leaf, flavor)?;
                             }
-                            if Kind::from_tag(lt).is_none() {
-                                return Err(unsupported_value_tag_error(lt));
+                            if flavor == Flavor::Value && !in_prior {
+                                if let Some(taint) = self.template_taint.as_mut() {
+                                    taint.edge(leaf, digest);
+                                }
                             }
-                            self.push_work(leaf, flavor)?;
                             self.elem_memo.insert((digest, flavor), 1)?;
                             counts.push(1)?;
                         }
@@ -5803,6 +5868,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             }
                             let left = digest_at(&body, 8);
                             let right = digest_at(&body, 40);
+                            if flavor == Flavor::Value {
+                                if let Some(taint) = self.template_taint.as_mut() {
+                                    taint.edge(left, digest);
+                                    taint.edge(right, digest);
+                                }
+                            }
                             steps.push(Step::Combine { digest, n })?;
                             steps.push(Step::Enter(right))?;
                             steps.push(Step::Enter(left))?;
@@ -5926,6 +5997,16 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             self.validate_string_node(&key)?;
                             self.remember_verified(key, Flavor::Value)?;
                             self.push_work(value, flavor)?;
+                            if flavor == Flavor::Value {
+                                let in_prior = self.public_prior.is_some_and(|p| {
+                                    matches!(&p.seen, WorkSet::Plain(set) if set.contains(&(value, Flavor::Value)))
+                                });
+                                if !in_prior {
+                                    if let Some(taint) = self.template_taint.as_mut() {
+                                        taint.edge(value, digest);
+                                    }
+                                }
+                            }
                             let agg = FieldAgg {
                                 count: 1,
                                 first: Some(key),
@@ -5953,6 +6034,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             }
                             let left = digest_at(&body, 8);
                             let right = digest_at(&body, 40);
+                            if flavor == Flavor::Value {
+                                if let Some(taint) = self.template_taint.as_mut() {
+                                    taint.edge(left, digest);
+                                    taint.edge(right, digest);
+                                }
+                            }
                             steps.push(Step::Combine { digest, n })?;
                             steps.push(Step::Enter(right))?;
                             steps.push(Step::Enter(left))?;
@@ -6018,7 +6105,16 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     }
 
     /// 核字符串节点自身（不收集内容、不因声明长度预分配）。
-    fn validate_string_node(&mut self, digest: &NodeDigest) -> Result<u64, CodecError> {
+    fn validate_string_node(&mut self, digest: &NodeDigest) -> Result<(), CodecError> {
+        let can_memo = self.allow_plain_read_dedupe();
+        if can_memo
+            && (self
+                .public_prior
+                .is_some_and(|p| p.verified_strings.contains(digest))
+                || self.verified_strings.contains(digest))
+        {
+            return Ok(());
+        }
         let (t, body) = self.read_node(digest)?;
         if t != tag::STRING {
             return Err(CodecError::new(
@@ -6039,7 +6135,10 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         if agg.total_bytes != declared {
             return Err(byte_extent_error(agg.total_bytes, declared));
         }
-        Ok(declared)
+        if can_memo {
+            self.verified_strings.insert(*digest);
+        }
+        Ok(())
     }
 
     /// 字符串节点的字节序列根（键比较用，只核该节点 framing）。
@@ -6251,6 +6350,9 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                     if agg.total_bytes != declared {
                         return Err(byte_extent_error(agg.total_bytes, declared));
                     }
+                    if self.allow_plain_read_dedupe() {
+                        self.verified_strings.insert(digest);
+                    }
                 }
                 tag::NUMBER => {
                     let declared = framed_len(&body, "数字 token")?;
@@ -6272,21 +6374,43 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 }
                 tag::ARRAY => {
                     let declared = framed_len(&body, "数组")?;
-                    let count = self.elem_count(&digest_at(&body, 8), flavor)?;
+                    let seq_root = digest_at(&body, 8);
+                    let count = self.elem_count(&seq_root, flavor)?;
                     if count != declared {
                         return Err(sequence_shape_error(format!(
                             "数组声明 {declared} 个元素，元素序列实得 {count} 叶"
                         )));
                     }
+                    if flavor == Flavor::Value {
+                        let in_prior = self.public_prior.is_some_and(|p| {
+                            p.elem_memo.get(&(seq_root, Flavor::Value)).is_some()
+                        });
+                        if !in_prior {
+                            if let Some(taint) = self.template_taint.as_mut() {
+                                taint.edge(seq_root, digest);
+                            }
+                        }
+                    }
                 }
                 tag::OBJECT => {
                     let declared = framed_len(&body, "对象")?;
-                    let agg = self.field_agg(&digest_at(&body, 8), flavor)?;
+                    let seq_root = digest_at(&body, 8);
+                    let agg = self.field_agg(&seq_root, flavor)?;
                     if agg.count != declared {
                         return Err(sequence_shape_error(format!(
                             "对象声明 {declared} 个字段，字段序列实得 {} 叶",
                             agg.count
                         )));
+                    }
+                    if flavor == Flavor::Value {
+                        let in_prior = self.public_prior.is_some_and(|p| {
+                            p.field_memo.get(&(seq_root, Flavor::Value)).is_some()
+                        });
+                        if !in_prior {
+                            if let Some(taint) = self.template_taint.as_mut() {
+                                taint.edge(seq_root, digest);
+                            }
+                        }
                     }
                 }
                 tag::JSON_TEXT => {
@@ -6324,19 +6448,9 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 }
                 other => return Err(unsupported_value_tag_error(other)),
             }
-            if let Some(safe) = self.safe_public_nodes.as_mut() {
-                if flavor == Flavor::JsonInner
-                    || matches!(
-                        t,
-                        tag::NULL
-                            | tag::BOOL_FALSE
-                            | tag::BOOL_TRUE
-                            | tag::STRING
-                            | tag::NUMBER
-                            | tag::JSON_TEXT
-                    )
-                {
-                    safe.push((digest, flavor));
+            if t == tag::BATCH_SELF {
+                if let Some(taint) = self.template_taint.as_mut() {
+                    taint.seeds.push(digest);
                 }
             }
         }
@@ -8453,6 +8567,7 @@ impl AuditPublicMemo {
             && elem_empty
             && field_empty
             && key_empty
+            && self.0.verified_strings.is_empty()
     }
 
     pub fn clear(&mut self) {
@@ -8480,11 +8595,15 @@ impl AuditPublicMemo {
     ) -> Result<(), CodecError> {
         let mut verifier = Verifier::new(source, Mode::Template);
         verifier.public_prior = Some(&self.0);
-        verifier.safe_public_nodes = Some(Vec::new());
+        verifier.template_taint = Some(TemplateTaint::default());
         for reference in refs {
             verifier.verify_refview(reference)?;
         }
-        let safe_nodes = verifier.safe_public_nodes.take().unwrap_or_default();
+        let tainted = verifier
+            .template_taint
+            .take()
+            .unwrap_or_default()
+            .compute_tainted();
         let template_memo = verifier.into_memo();
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
             (&mut self.0.bytes_memo, template_memo.bytes_memo)
@@ -8496,19 +8615,27 @@ impl AuditPublicMemo {
         {
             dst.extend(src);
         }
-        if let (WorkSet::Plain(dst_seen), WorkSet::Plain(dst_pushed)) =
-            (&mut self.0.seen, &mut self.0.pushed)
+        self.0
+            .verified_strings
+            .extend(template_memo.verified_strings);
+        if let (
+            WorkSet::Plain(dst_seen),
+            WorkSet::Plain(dst_pushed),
+            WorkSet::Plain(src_seen),
+        ) = (&mut self.0.seen, &mut self.0.pushed, template_memo.seen)
         {
-            for pair in safe_nodes {
-                dst_seen.insert(pair);
-                dst_pushed.insert(pair);
+            for (digest, flavor) in src_seen {
+                if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
+                    dst_seen.insert((digest, flavor));
+                    dst_pushed.insert((digest, flavor));
+                }
             }
         }
         if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
             (&mut self.0.elem_memo, template_memo.elem_memo)
         {
             for ((digest, flavor), count) in src {
-                if flavor == Flavor::JsonInner {
+                if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
                     dst.insert((digest, flavor), count);
                 }
             }
@@ -8517,7 +8644,7 @@ impl AuditPublicMemo {
             (&mut self.0.field_memo, template_memo.field_memo)
         {
             for ((digest, flavor), agg) in src {
-                if flavor == Flavor::JsonInner {
+                if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
                     dst.insert((digest, flavor), agg);
                 }
             }
@@ -10202,6 +10329,148 @@ mod verified_public_subroots_tests {
                 .unwrap_err()
                 .code(),
             code::JSON_TEXT_INTERNAL_KIND
+        );
+    }
+
+    #[test]
+    fn template_taint_promotes_clean_composites_and_keeps_placeholder_ancestors_rejected() {
+        struct Counting {
+            nodes: MemoryNodes,
+            reads: usize,
+            preserve_trace: bool,
+        }
+        impl NodeSource for Counting {
+            fn preserve_sequence_read_trace(&self) -> bool {
+                self.preserve_trace
+            }
+            fn read(&mut self, d: &NodeDigest) -> Result<NodeRead, CodecError> {
+                self.reads += 1;
+                self.nodes.read(d)
+            }
+        }
+
+        let mut source = Counting {
+            nodes: MemoryNodes::new(),
+            reads: 0,
+            preserve_trace: false,
+        };
+        let clean_nested = write_value(
+            &mut source.nodes,
+            &Value::Object(vec![
+                (
+                    "items".into(),
+                    Value::Array(vec![
+                        Value::Object(vec![("k".into(), Value::string("v1"))]),
+                        Value::Object(vec![("k".into(), Value::string("v2"))]),
+                        Value::Object(vec![("k".into(), Value::string("v3"))]),
+                    ]),
+                ),
+                ("kind".into(), Value::string("clean")),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let placeholder = write_template(&mut source.nodes, &Value::BatchSelf)
+            .unwrap()
+            .content_ref();
+        let dirty_parent = write_template(
+            &mut source.nodes,
+            &Value::Object(vec![
+                ("clean".into(), Value::edge_of_ref(&clean_nested).unwrap()),
+                (
+                    "mix".into(),
+                    Value::Array(vec![
+                        Value::edge_of_ref(&clean_nested).unwrap(),
+                        Value::Object(vec![("batch_id".into(), Value::BatchSelf)]),
+                    ]),
+                ),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+
+        let mut memo = AuditPublicMemo::new();
+        memo.verify_template_refs(&mut source, [&dirty_parent, &placeholder].map(Into::into))
+            .unwrap();
+        // 干净复合子树已晋升进 Public memo：后续 Public 核验只重核根头本身（1 次读）。
+        source.reads = 0;
+        memo.verify_public_refs(&mut source, [&clean_nested].map(Into::into))
+            .unwrap();
+        assert_eq!(source.reads, 1);
+
+        // 含占位的根与直连占位根仍必须被 Public 拒绝。
+        for dirty in [&dirty_parent, &placeholder] {
+            let mut m = AuditPublicMemo::new();
+            m.verify_template_refs(&mut source, [&dirty_parent, &placeholder].map(Into::into))
+                .unwrap();
+            assert_eq!(
+                m.verify_public_refs(&mut source, [dirty.into()])
+                    .unwrap_err()
+                    .code(),
+                code::TEMPLATE_PLACEHOLDER
+            );
+        }
+
+        // verified_strings 不会把已见非字符串节点（如 NULL）误认作合法对象键。
+        let null_ref = write_value(&mut source.nodes, &Value::Null)
+            .unwrap()
+            .content_ref();
+        let null_digest = null_ref.digest().unwrap();
+        let mut bad_field_body = Vec::with_capacity(64);
+        bad_field_body.extend_from_slice(&null_digest);
+        bad_field_body.extend_from_slice(&null_digest);
+        let bad_field = frame(tag::OBJECT_FIELD, &bad_field_body);
+        source
+            .nodes
+            .put(bad_field, tag::OBJECT_FIELD, &bad_field_body)
+            .unwrap();
+        let bad_seq = frame(tag::SEQ_LEAF, &bad_field);
+        source
+            .nodes
+            .put(bad_seq, tag::SEQ_LEAF, &bad_field)
+            .unwrap();
+        let mut bad_obj_body = Vec::with_capacity(40);
+        bad_obj_body.extend_from_slice(&1u64.to_be_bytes());
+        bad_obj_body.extend_from_slice(&bad_seq);
+        let bad_obj = frame(tag::OBJECT, &bad_obj_body);
+        source
+            .nodes
+            .put(bad_obj, tag::OBJECT, &bad_obj_body)
+            .unwrap();
+        let bad_obj_ref = content_ref_of(&mut source.nodes, &root_string(&bad_obj)).unwrap();
+        let mut memo3 = AuditPublicMemo::new();
+        memo3
+            .verify_public_refs(&mut source, [&null_ref].map(Into::into))
+            .unwrap();
+        assert_eq!(
+            memo3
+                .verify_public_refs(&mut source, [&bad_obj_ref].map(Into::into))
+                .unwrap_err()
+                .code(),
+            code::VALUE_KIND
+        );
+
+        // preserve_sequence_read_trace = true 时保留重复键/叶读取，不跳过 read_node。
+        let shared_arr = write_value(
+            &mut source.nodes,
+            &Value::Array(vec![
+                Value::Object(vec![("same_key".into(), Value::string("x"))]),
+                Value::Object(vec![("same_key".into(), Value::string("y"))]),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        source.preserve_trace = false;
+        source.reads = 0;
+        verify_refview(&mut source, (&shared_arr).into(), Mode::Public).unwrap();
+        let fast_reads = source.reads;
+        source.preserve_trace = true;
+        source.reads = 0;
+        verify_refview(&mut source, (&shared_arr).into(), Mode::Public).unwrap();
+        let trace_reads = source.reads;
+        assert!(
+            fast_reads < trace_reads,
+            "fast={fast_reads} trace={trace_reads}"
         );
     }
 }
