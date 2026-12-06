@@ -19,6 +19,7 @@ RETRY_MARKER = "::warning title=Boat transient cargo error retry::"
 FEATURE_CLOSURES = {
     "base": frozenset({"default", "s_session"}),
     "native": frozenset({"default", "s_session", "s_incremental", "s_capture_native_testonly"}),
+    "economic-lib": frozenset({"default", "s_session"}),
 }
 
 PROFILE_SPECS = {
@@ -26,11 +27,31 @@ PROFILE_SPECS = {
         "schema": "s-native-prebuilt-bin/1",
         "list_file": "bin.feature",
         "env_prefix": "PREBUILT_NATIVE",
+        "archive_stem": "s_structure_session",
+        "target_name": "s_structure_session",
+        "target_src": "src/bin/s_structure_session.rs",
+        "allowed_kinds": frozenset({"bin"}),
+        "required_any_kind": frozenset({"bin"}),
     },
     "base": {
         "schema": "s-session-prebuilt-bin/1",
         "list_file": "bin.base",
         "env_prefix": "PREBUILT_BASE",
+        "archive_stem": "s_structure_session",
+        "target_name": "s_structure_session",
+        "target_src": "src/bin/s_structure_session.rs",
+        "allowed_kinds": frozenset({"bin"}),
+        "required_any_kind": frozenset({"bin"}),
+    },
+    "economic-lib": {
+        "schema": "s-session-lib-prebuilt-bin/1",
+        "list_file": "lib.base",
+        "env_prefix": "PREBUILT_ECONOMIC_LIB",
+        "archive_stem": "newchan_rust_lib",
+        "target_name": "newchan_rust",
+        "target_src": "src/lib.rs",
+        "allowed_kinds": frozenset({"lib", "rlib", "cdylib", "dylib", "staticlib"}),
+        "required_any_kind": frozenset({"lib", "rlib"}),
     },
 }
 
@@ -86,12 +107,20 @@ def select_s_session_bin(
     if len(artifacts) != 1:
         raise ValueError(f"expected 1 test executable artifact, got {len(artifacts)}")
     art = artifacts[0]
+    spec = PROFILE_SPECS[profile]
     meta = art.get("target", {})
-    expected_src = (rust_dir / "src/bin/s_structure_session.rs").resolve()
+    if not isinstance(meta, dict):
+        raise ValueError("cargo executable target metadata malformed")
+    raw_kinds = meta.get("kind")
+    if not isinstance(raw_kinds, list) or not raw_kinds or not all(isinstance(k, str) for k in raw_kinds):
+        raise ValueError(f"cargo executable target kind malformed: {raw_kinds!r}")
+    kinds = set(raw_kinds)
+    expected_src = (rust_dir / spec["target_src"]).resolve()
     expected_manifest = (rust_dir / "Cargo.toml").resolve()
     if (
-        meta.get("name") != "s_structure_session"
-        or set(meta.get("kind", [])) != {"bin"}
+        meta.get("name") != spec["target_name"]
+        or not kinds.issubset(spec["allowed_kinds"])
+        or not (kinds & spec["required_any_kind"])
         or Path(meta.get("src_path", "")).resolve() != expected_src
         or Path(art.get("manifest_path", "")).resolve() != expected_manifest
     ):
@@ -137,10 +166,15 @@ def list_binary_tests(binary: Path, rust_dir: Path) -> list[str]:
     return names
 
 
-def compress_binary(src: Path, out_dir: Path, force_codec: str | None = None) -> tuple[str, str]:
+def compress_binary(
+    src: Path,
+    out_dir: Path,
+    force_codec: str | None = None,
+    archive_stem: str = "s_structure_session",
+) -> tuple[str, str]:
     codec = force_codec or ("zstd" if shutil.which("zstd") else "gzip")
     if codec == "zstd":
-        name = "s_structure_session.zst"
+        name = f"{archive_stem}.zst"
         dst = out_dir / name
         subprocess.run(
             ["zstd", "-3", "-T0", "-q", "-f", str(src), "-o", str(dst)],
@@ -148,7 +182,7 @@ def compress_binary(src: Path, out_dir: Path, force_codec: str | None = None) ->
         )
         return name, "zstd"
     if codec == "gzip":
-        name = "s_structure_session.gz"
+        name = f"{archive_stem}.gz"
         dst = out_dir / name
         with src.open("rb") as fin, gzip.open(dst, "wb", compresslevel=1) as fout:
             shutil.copyfileobj(fin, fout, length=1 << 20)
@@ -193,7 +227,12 @@ def cmd_package_bin(args: argparse.Namespace) -> int:
     list_path.write_text("\n".join(names) + "\n", encoding="utf-8")
     list_sha = sha256_file(list_path)
 
-    archive_name, codec = compress_binary(binary, out_dir, force_codec=args.codec)
+    archive_name, codec = compress_binary(
+        binary,
+        out_dir,
+        force_codec=args.codec,
+        archive_stem=spec["archive_stem"],
+    )
     archive_path = out_dir / archive_name
     archive_sha = sha256_file(archive_path)
 
@@ -489,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_bin.add_argument("--target-dir", type=Path)
     p_bin.add_argument("--out-dir", type=Path, required=True)
-    p_bin.add_argument("--profile", choices=("native", "base"), default="native")
+    p_bin.add_argument("--profile", choices=("native", "base", "economic-lib"), default="native")
     p_bin.add_argument("--codec", choices=("zstd", "gzip"), default=None)
     p_bin.set_defaults(func=cmd_package_bin)
 
@@ -504,7 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     p_unpack_bin.add_argument("--bin-artifact", type=Path, required=True)
     p_unpack_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_unpack_bin.add_argument("--out-bin", type=Path, required=True)
-    p_unpack_bin.add_argument("--profile", choices=("native", "base"), default="native")
+    p_unpack_bin.add_argument("--profile", choices=("native", "base", "economic-lib"), default="native")
     p_unpack_bin.add_argument("--write-env", type=Path, default=None, help="Append verified PREBUILT_* vars to env file")
     p_unpack_bin.set_defaults(func=cmd_unpack_bin)
 

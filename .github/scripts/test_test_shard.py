@@ -485,6 +485,136 @@ class RunAndVerifyTests(unittest.TestCase):
             ws_out.extend(line for line in ws.stdout.splitlines() if line)
         self.assertEqual(sorted(ws_out), sorted(ws_names))
 
+    def test_prebuilt_bin_filter_shards_and_rejects_invalid_filter(self) -> None:
+        stub_bin = self.root / "newchan_rust_lib"
+        stub_bin.write_text(
+            textwrap.dedent(
+                """\
+                #!/usr/bin/env python3
+                import os, sys
+                names = os.environ["STUB_NAMES"].split(",")
+                rest = sys.argv[1:]
+                if "--list" in rest:
+                    skips = []
+                    filters = []
+                    i = 0
+                    while i < len(rest):
+                        if rest[i] == "--skip":
+                            skips.append(rest[i + 1])
+                            i += 2
+                        elif rest[i] == "--list":
+                            i += 1
+                        else:
+                            filters.append(rest[i])
+                            i += 1
+                    for n in names:
+                        if filters and not any(f in n for f in filters):
+                            continue
+                        if any(s in n for s in skips):
+                            continue
+                        print(f"{n}: test")
+                    sys.exit(0)
+                assert rest[0] == "--exact", rest
+                for n in rest[1:]:
+                    print(f"test {n} ... ok")
+                """
+            ),
+            encoding="utf-8",
+        )
+        stub_bin.chmod(0o755)
+        bin_sha = shard.sha256_file(stub_bin)
+        env = dict(self.env)
+        env["STUB_NAMES"] = ",".join(
+            [
+                "economic_session::a",
+                "economic_session::b",
+                "history_simulation::c",
+                "session_protocol::d",
+                "session_transport::e",
+                "unrelated_theta::f",
+            ]
+        )
+        dirs = []
+        for i in range(2):
+            out_dir = self.root / f"econ-shard-{i}"
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "run",
+                    "--index",
+                    str(i),
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(self.weights),
+                    "--out",
+                    str(out_dir),
+                    "--filter",
+                    "economic_session",
+                    "--filter",
+                    "history_simulation",
+                    "--filter",
+                    "session_protocol",
+                    "--filter",
+                    "session_transport",
+                    "--prebuilt-bin",
+                    str(stub_bin),
+                    "--expected-binary-sha256",
+                    bin_sha,
+                ],
+                cwd=self.root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            dirs.append(str(out_dir))
+
+        verified = self.verify(
+            2,
+            dirs,
+            "--require",
+            "1:economic_session::",
+            "--require",
+            "1:history_simulation::",
+            "--require",
+            "1:session_protocol::",
+            "--require",
+            "1:session_transport::",
+        )
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("shard_union total=5 ok=5 ignored=0 failed=0", verified.stdout)
+
+        # Reject invalid filters starting with '-' or empty
+        for bad_filter in ("", "--ignored"):
+            bad = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "run",
+                    "--index",
+                    "0",
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(self.weights),
+                    "--out",
+                    str(self.root / "bad-filter"),
+                    f"--filter={bad_filter}",
+                    "--prebuilt-bin",
+                    str(stub_bin),
+                    "--expected-binary-sha256",
+                    bin_sha,
+                ],
+                cwd=self.root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("Invalid filter", bad.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

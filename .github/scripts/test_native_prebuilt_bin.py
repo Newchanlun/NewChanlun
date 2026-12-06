@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import math
 import os
 import pathlib
 import shutil
@@ -959,6 +960,163 @@ class NativePrebuiltBinTest(unittest.TestCase):
                 self.assertTrue(name)
                 parsed_count += 1
             self.assertGreaterEqual(parsed_count, 400)
+
+    def test_economic_lib_profile_roundtrip_rejects_mismatches_and_weights_valid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust = root / "rust"
+            (rust / "src").mkdir(parents=True)
+            (rust / "Cargo.toml").write_text('[package]\nname = "newchan_rust"\n', encoding="utf-8")
+            (rust / "src/lib.rs").write_text("// stub lib\n", encoding="utf-8")
+            target_dir = rust / "target/debug/deps"
+            target_dir.mkdir(parents=True)
+            lib_bin = target_dir / "newchan_rust-econ"
+            listed = "\\n".join(
+                f"{t}: test"
+                for t in [
+                    "economic_session::tests::case_a",
+                    "history_simulation::tests::case_b",
+                    "session_protocol::tests::case_c",
+                    "session_transport::tests::case_d",
+                    "unrelated_theta::tests::case_e",
+                ]
+            )
+            lib_bin.write_text(
+                f"#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"${{1:-}}\" == \"--list\" ]]; then\n  printf '{listed}\\n'\n  exit 0\nfi\nexit 0\n",
+                encoding="utf-8",
+            )
+            lib_bin.chmod(0o755)
+            lib_log = root / "economic-lib-build.json"
+            lib_log.write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "reason": "compiler-artifact",
+                                "manifest_path": str(rust / "Cargo.toml"),
+                                "target": {
+                                    "name": "newchan_rust",
+                                    "kind": ["cdylib", "rlib"],
+                                    "src_path": str(rust / "src/lib.rs"),
+                                },
+                                "profile": {"test": True},
+                                "features": ["default", "s_session"],
+                                "executable": str(lib_bin),
+                            }
+                        ),
+                        json.dumps({"reason": "build-finished", "success": True}),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            art_dir = root / "art-econ"
+            unpacked = root / "unpacked/newchan_rust_lib"
+            env_out = root / "github.env"
+            fake_git = ("a" * 40, "b" * 40)
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--profile",
+                            "economic-lib",
+                            "--build-log",
+                            str(lib_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(art_dir),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                # Wrong profile (base) must reject economic-lib artifact
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--profile",
+                            "base",
+                            "--bin-artifact",
+                            str(art_dir),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                        ]
+                    ),
+                    1,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--profile",
+                            "economic-lib",
+                            "--bin-artifact",
+                            str(art_dir),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                            "--write-env",
+                            str(env_out),
+                        ]
+                    ),
+                    0,
+                )
+                # Wrong target kind (bin log) must be rejected by economic-lib profile
+                wrong_kind_log = root / "wrong-kind.json"
+                wrong_kind_log.write_text(
+                    lib_log.read_text(encoding="utf-8").replace('["cdylib", "rlib"]', '["bin"]'),
+                    encoding="utf-8",
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--profile",
+                            "economic-lib",
+                            "--build-log",
+                            str(wrong_kind_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(root / "art-wrong"),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    1,
+                )
+
+            env_map = dict(line.split("=", 1) for line in env_out.read_text(encoding="utf-8").splitlines() if line)
+            self.assertEqual(env_map["PREBUILT_ECONOMIC_LIB_BIN"], str(unpacked.resolve()))
+            self.assertEqual(len(env_map["PREBUILT_ECONOMIC_LIB_SHA256"]), 64)
+            self.assertEqual(len(env_map["PREBUILT_ECONOMIC_LIB_METADATA_SHA256"]), 64)
+
+            # Checked-in s-economic-test-weights.tsv parses cleanly with finite non-negative weights and unique keys
+            econ_weights = SCRIPTS_DIR / "s-economic-test-weights.tsv"
+            self.assertTrue(econ_weights.is_file())
+            seen_names: set[str] = set()
+            for raw in econ_weights.read_text(encoding="utf-8").splitlines():
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                sec, name = line.split("\t", 1)
+                val = float(sec)
+                self.assertTrue(math.isfinite(val))
+                self.assertGreaterEqual(val, 0.0)
+                self.assertTrue(name and name not in seen_names)
+                seen_names.add(name)
+            self.assertGreaterEqual(len(seen_names), 350)
 
 
 if __name__ == "__main__":

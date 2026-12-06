@@ -114,8 +114,9 @@ def list_tests(
     skips: list[str],
     prebuilt_bin: Path | None = None,
     prebuilt_env: dict[str, str] | None = None,
+    filters: list[str] | None = None,
 ) -> list[str]:
-    libtest = ["--list"]
+    libtest = [*(filters or []), "--list"]
     for pattern in skips:
         libtest += ["--skip", pattern]
     if prebuilt_bin is not None:
@@ -142,6 +143,9 @@ def write_lines(path: Path, lines: list[str]) -> None:
 def cmd_run(args: argparse.Namespace) -> int:
     if not 0 <= args.index < args.count:
         fail("Invalid shard index", f"index={args.index} count={args.count}")
+    for flt in args.filter:
+        if not flt or flt.startswith("-"):
+            fail("Invalid filter", f"--filter expects a non-empty test filter without leading '-', got {flt!r}")
     prebuilt_bin: Path | None = None
     expected_sha: str | None = None
     prebuilt_env: dict[str, str] | None = None
@@ -169,7 +173,13 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    names = list_tests(args.cargo_args, args.skip, prebuilt_bin=prebuilt_bin, prebuilt_env=prebuilt_env)
+    names = list_tests(
+        args.cargo_args,
+        args.skip,
+        prebuilt_bin=prebuilt_bin,
+        prebuilt_env=prebuilt_env,
+        filters=args.filter,
+    )
     shards = partition(names, load_weights(Path(args.weights)), args.count)
     check_partition(names, shards)
     mine = shards[args.index]
@@ -309,6 +319,7 @@ def main(argv: list[str]) -> int:
     run.add_argument("--weights", required=True)
     run.add_argument("--out", required=True)
     run.add_argument("--skip", action="append", default=[])
+    run.add_argument("--filter", action="append", default=[])
     run.add_argument("--prebuilt-bin", default=None)
     run.add_argument("--expected-binary-sha256", default=None)
     run.add_argument("cargo_args", nargs=argparse.REMAINDER)
