@@ -236,6 +236,182 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("Invalid shard index", done.stderr)
 
+    def test_prebuilt_bin_shards_execute_full_set_and_reject_tampering(self) -> None:
+        stub_bin = self.root / "s_structure_session"
+        stub_bin.write_text(
+            textwrap.dedent(
+                """\
+                #!/usr/bin/env python3
+                import os, sys
+                from pathlib import Path
+                assert os.environ.get("CARGO_MANIFEST_DIR") == str(Path.cwd().resolve())
+                names = os.environ["STUB_NAMES"].split(",")
+                rest = sys.argv[1:]
+                if "--list" in rest:
+                    skips = [rest[i + 1] for i, a in enumerate(rest) if a == "--skip"]
+                    for n in names:
+                        if not any(s in n for s in skips):
+                            print(f"{n}: test")
+                    sys.exit(0)
+                assert rest[0] == "--exact", rest
+                if os.environ.get("STUB_MUTATE_SELF") == "1":
+                    with open(__file__, "a", encoding="utf-8") as f:
+                        f.write("# mutated\\n")
+                for n in rest[1:]:
+                    if n.endswith("_00"):
+                        print(f"test {n} ... ignored, needs data")
+                    else:
+                        print(f"test {n} ... ok")
+                """
+            ),
+            encoding="utf-8",
+        )
+        stub_bin.chmod(0o755)
+        bin_sha = shard.sha256_file(stub_bin)
+
+        dirs = []
+        for i in range(3):
+            out_dir = self.root / f"prebuilt-shard-{i}"
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "run",
+                    "--index",
+                    str(i),
+                    "--count",
+                    "3",
+                    "--weights",
+                    str(self.weights),
+                    "--out",
+                    str(out_dir),
+                    "--skip",
+                    "v3::financial_session",
+                    "--prebuilt-bin",
+                    str(stub_bin),
+                    "--expected-binary-sha256",
+                    bin_sha,
+                ],
+                cwd=self.root,
+                env=self.env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            dirs.append(str(out_dir))
+
+        verified = self.verify(3, dirs)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+
+        # Incomplete prebuilt flags rejected
+        incomplete = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(self.weights),
+                "--out",
+                str(self.root / "bad-incomplete"),
+                "--prebuilt-bin",
+                str(stub_bin),
+            ],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(incomplete.returncode, 0)
+        self.assertIn("Incomplete prebuilt configuration", incomplete.stderr)
+
+        # Conflicting cargo_args rejected
+        conflict = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(self.weights),
+                "--out",
+                str(self.root / "bad-conflict"),
+                "--prebuilt-bin",
+                str(stub_bin),
+                "--expected-binary-sha256",
+                bin_sha,
+                "--",
+                "--features",
+                "x",
+            ],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(conflict.returncode, 0)
+        self.assertIn("Conflicting prebuilt and cargo arguments", conflict.stderr)
+
+        # Wrong sha256 rejected before --list
+        wrong_sha = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(self.weights),
+                "--out",
+                str(self.root / "bad-sha"),
+                "--prebuilt-bin",
+                str(stub_bin),
+                "--expected-binary-sha256",
+                "0" * 64,
+            ],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(wrong_sha.returncode, 0)
+        self.assertIn("Prebuilt binary sha256 mismatch", wrong_sha.stderr)
+
+        # Mid-execution mutation rejected after --exact
+        mutated = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "1",
+                "--weights",
+                str(self.weights),
+                "--out",
+                str(self.root / "bad-mutated"),
+                "--prebuilt-bin",
+                str(stub_bin),
+                "--expected-binary-sha256",
+                bin_sha,
+            ],
+            cwd=self.root,
+            env=self.env | {"STUB_MUTATE_SELF": "1"},
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(mutated.returncode, 0)
+        self.assertIn("after --exact", mutated.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

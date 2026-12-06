@@ -12,12 +12,26 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 RETRY_MARKER = "::warning title=Boat transient cargo error retry::"
 
 FEATURE_CLOSURES = {
     "base": frozenset({"default", "s_session"}),
     "native": frozenset({"default", "s_session", "s_incremental", "s_capture_native_testonly"}),
+}
+
+PROFILE_SPECS = {
+    "native": {
+        "schema": "s-native-prebuilt-bin/1",
+        "list_file": "bin.feature",
+        "env_prefix": "PREBUILT_NATIVE",
+    },
+    "base": {
+        "schema": "s-session-prebuilt-bin/1",
+        "list_file": "bin.base",
+        "env_prefix": "PREBUILT_BASE",
+    },
 }
 
 
@@ -159,6 +173,8 @@ def decompress_binary(archive: Path, codec: str, dst: Path) -> None:
 
 
 def cmd_package_bin(args: argparse.Namespace) -> int:
+    profile = args.profile
+    spec = PROFILE_SPECS[profile]
     rust_dir = args.rust_dir.resolve()
     repo_dir = rust_dir.parent
     target_dir = (args.target_dir or (rust_dir / "target")).resolve()
@@ -167,12 +183,13 @@ def cmd_package_bin(args: argparse.Namespace) -> int:
 
     head, tree = git_identity(repo_dir)
     build_log = args.build_log.read_text(encoding="utf-8")
-    selected = select_s_session_bin(build_log, rust_dir, target_dir, "native")
+    selected = select_s_session_bin(build_log, rust_dir, target_dir, profile)
     binary: Path = selected["path"]
     binary_sha = sha256_file(binary)
 
     names = list_binary_tests(binary, rust_dir)
-    list_path = out_dir / "bin.feature"
+    list_name = spec["list_file"]
+    list_path = out_dir / list_name
     list_path.write_text("\n".join(names) + "\n", encoding="utf-8")
     list_sha = sha256_file(list_path)
 
@@ -181,15 +198,15 @@ def cmd_package_bin(args: argparse.Namespace) -> int:
     archive_sha = sha256_file(archive_path)
 
     metadata = {
-        "schema": "s-native-prebuilt-bin/1",
-        "profile": "native",
+        "schema": spec["schema"],
+        "profile": profile,
         "github_sha": head,
         "git_tree": tree,
         "manifest_dir": str(rust_dir),
         "runner_environment": os.environ.get("RUNNER_ENVIRONMENT", ""),
         "features": selected["features"],
         "test_count": len(names),
-        "list_file": "bin.feature",
+        "list_file": list_name,
         "list_sha256": list_sha,
         "binary_sha256": binary_sha,
         "archive_name": archive_name,
@@ -201,7 +218,7 @@ def cmd_package_bin(args: argparse.Namespace) -> int:
         encoding="utf-8",
     )
     print(
-        f"packaged native bin: tests={len(names)} raw_bytes={binary.stat().st_size} "
+        f"packaged {profile} bin: tests={len(names)} raw_bytes={binary.stat().st_size} "
         f"archive={archive_name} archive_bytes={archive_path.stat().st_size} "
         f"sha256={binary_sha[:16]}"
     )
@@ -251,17 +268,25 @@ def _verify_and_unpack_bin(
     out_bin: Path,
     head: str,
     tree: str,
+    profile: str = "native",
 ) -> tuple[dict, str, str, list[str]]:
+    if profile not in PROFILE_SPECS:
+        raise ValueError(f"unknown profile: {profile!r}")
+    spec = PROFILE_SPECS[profile]
     meta_bytes = (bin_artifact / "metadata.json").read_bytes()
     actual_meta_sha = hashlib.sha256(meta_bytes).hexdigest()
     bin_meta = json.loads(meta_bytes.decode("utf-8"))
-    if bin_meta.get("schema") != "s-native-prebuilt-bin/1" or bin_meta.get("profile") != "native":
+    if bin_meta.get("schema") != spec["schema"] or bin_meta.get("profile") != profile:
         raise ValueError(
             f"invalid bin metadata schema/profile: {bin_meta.get('schema')}/{bin_meta.get('profile')}"
         )
+    if bin_meta.get("list_file") != spec["list_file"]:
+        raise ValueError(
+            f"invalid bin metadata list_file: {bin_meta.get('list_file')!r} (expected {spec['list_file']!r})"
+        )
     if bin_meta.get("github_sha") != head or bin_meta.get("git_tree") != tree:
         raise ValueError(
-            f"native artifact git identity mismatch: "
+            f"{profile} artifact git identity mismatch: "
             f"artifact=({bin_meta.get('github_sha')}, {bin_meta.get('git_tree')}) vs checkout=({head}, {tree})"
         )
     if bin_meta.get("runner_environment", "") != os.environ.get("RUNNER_ENVIRONMENT", ""):
@@ -275,14 +300,19 @@ def _verify_and_unpack_bin(
             f"runner at {str(rust_dir)!r}"
         )
     features = bin_meta.get("features")
-    if not isinstance(features, list) or frozenset(features) != FEATURE_CLOSURES["native"]:
-        raise ValueError(f"native metadata features mismatch: {features!r}")
+    if not isinstance(features, list) or frozenset(features) != FEATURE_CLOSURES[profile]:
+        raise ValueError(f"{profile} metadata features mismatch: {features!r}")
 
-    feature_list = bin_artifact / "bin.feature"
-    list_bytes = feature_list.read_bytes()
+    list_name = spec["list_file"]
+    list_path = bin_artifact / list_name
+    list_bytes = list_path.read_bytes()
     if hashlib.sha256(list_bytes).hexdigest() != bin_meta.get("list_sha256"):
-        raise ValueError("bin.feature sha256 mismatch")
+        raise ValueError(f"{list_name} sha256 mismatch")
     expected_names = [line for line in list_bytes.decode("utf-8").splitlines() if line]
+    if bin_meta.get("test_count") != len(expected_names):
+        raise ValueError(
+            f"{list_name} test_count mismatch: metadata={bin_meta.get('test_count')} vs list={len(expected_names)}"
+        )
 
     archive_name = bin_meta.get("archive_name")
     if not isinstance(archive_name, str) or "/" in archive_name or "\\" in archive_name or archive_name in ("", ".", ".."):
@@ -305,6 +335,8 @@ def _verify_and_unpack_bin(
 
 
 def cmd_unpack_bin(args: argparse.Namespace) -> int:
+    profile = args.profile
+    spec = PROFILE_SPECS[profile]
     rust_dir = args.rust_dir.resolve()
     repo_dir = rust_dir.parent
     bin_artifact = args.bin_artifact.resolve()
@@ -312,13 +344,13 @@ def cmd_unpack_bin(args: argparse.Namespace) -> int:
 
     head, tree = git_identity(repo_dir)
     bin_meta, actual_bin_sha, actual_meta_sha, expected_names = _verify_and_unpack_bin(
-        bin_artifact, rust_dir, out_bin, head, tree
+        bin_artifact, rust_dir, out_bin, head, tree, profile=profile
     )
     actual_names = list_binary_tests(out_bin, rust_dir)
     if actual_names != expected_names:
         out_bin.unlink(missing_ok=True)
         raise ValueError(
-            f"unpacked binary --list mismatch against bin.feature "
+            f"unpacked binary --list mismatch against {spec['list_file']} "
             f"(actual={len(actual_names)}, expected={len(expected_names)})"
         )
     if bin_meta.get("test_count") != len(actual_names):
@@ -328,17 +360,79 @@ def cmd_unpack_bin(args: argparse.Namespace) -> int:
         )
 
     if args.write_env is not None:
+        prefix = spec["env_prefix"]
         with args.write_env.open("a", encoding="utf-8") as env_file:
-            env_file.write(f"PREBUILT_NATIVE_BIN={out_bin}\n")
-            env_file.write(f"PREBUILT_NATIVE_SHA256={actual_bin_sha}\n")
-            env_file.write(f"PREBUILT_NATIVE_METADATA_SHA256={actual_meta_sha}\n")
+            env_file.write(f"{prefix}_BIN={out_bin}\n")
+            env_file.write(f"{prefix}_SHA256={actual_bin_sha}\n")
+            env_file.write(f"{prefix}_METADATA_SHA256={actual_meta_sha}\n")
 
     print(
-        f"verified prebuilt native bin: sha256={actual_bin_sha[:16]} "
+        f"verified prebuilt {profile} bin: sha256={actual_bin_sha[:16]} "
         f"metadata_sha256={actual_meta_sha[:16]} "
-        f"manifest_dir={rust_dir} feature_tests={len(actual_names)}"
+        f"manifest_dir={rust_dir} tests={len(actual_names)}"
     )
     return 0
+
+
+def _load_verified_base_artifact(
+    base_artifact: Path,
+    rust_dir: Path,
+    head: str,
+    tree: str,
+    verify_parent: Path,
+) -> tuple[dict, list[str]]:
+    legacy_path = base_artifact / "base-metadata.json"
+    unified_path = base_artifact / "metadata.json"
+    has_legacy = legacy_path.is_file()
+    has_unified = unified_path.is_file()
+    if has_legacy and has_unified:
+        raise ValueError("ambiguous base artifact: contains both base-metadata.json and metadata.json")
+    if has_unified:
+        # 统一 base 产物含真实二进制：复用完整解包 + 实时 --list 校验，杜绝 bin.base 与元数据同步篡改。
+        verify_parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".s-base-verify-", dir=str(verify_parent)) as tmp_dir:
+            tmp_base_bin = Path(tmp_dir) / "s_structure_session"
+            base_meta, _, _, expected_base_names = _verify_and_unpack_bin(
+                base_artifact, rust_dir, tmp_base_bin, head, tree, profile="base"
+            )
+            actual_base_names = list_binary_tests(tmp_base_bin, rust_dir)
+            if actual_base_names != expected_base_names:
+                raise ValueError(
+                    f"unpacked base binary --list mismatch against bin.base "
+                    f"(actual={len(actual_base_names)}, expected={len(expected_base_names)})"
+                )
+            if base_meta.get("test_count") != len(actual_base_names):
+                raise ValueError(
+                    f"unpacked base binary test_count mismatch: metadata={base_meta.get('test_count')} vs actual={len(actual_base_names)}"
+                )
+            return base_meta, actual_base_names
+    if not has_legacy:
+        raise ValueError("base artifact missing base-metadata.json / metadata.json")
+
+    base_meta = json.loads(legacy_path.read_text(encoding="utf-8"))
+    if base_meta.get("schema") != "s-session-base-bin-list/1" or base_meta.get("profile") != "base":
+        raise ValueError(f"invalid base metadata schema/profile: {base_meta.get('schema')}/{base_meta.get('profile')}")
+    if base_meta.get("list_file") != "bin.base":
+        raise ValueError(f"invalid base metadata list_file: {base_meta.get('list_file')!r}")
+    if base_meta.get("github_sha") != head or base_meta.get("git_tree") != tree:
+        raise ValueError(
+            f"base artifact git identity mismatch: "
+            f"artifact=({base_meta.get('github_sha')}, {base_meta.get('git_tree')}) vs checkout=({head}, {tree})"
+        )
+    features = base_meta.get("features")
+    if not isinstance(features, list) or frozenset(features) != FEATURE_CLOSURES["base"]:
+        raise ValueError(f"base metadata features mismatch: {features!r}")
+
+    base_list = base_artifact / "bin.base"
+    base_bytes = base_list.read_bytes()
+    if hashlib.sha256(base_bytes).hexdigest() != base_meta.get("list_sha256"):
+        raise ValueError("bin.base sha256 mismatch")
+    base_names = [line for line in base_bytes.decode("utf-8").splitlines() if line]
+    if base_meta.get("test_count") != len(base_names):
+        raise ValueError(
+            f"bin.base test_count mismatch: metadata={base_meta.get('test_count')} vs list={len(base_names)}"
+        )
+    return base_meta, base_names
 
 
 def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
@@ -349,25 +443,34 @@ def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
     out_bin = args.out_bin.resolve()
 
     head, tree = git_identity(repo_dir)
-
-    base_meta = json.loads((base_artifact / "base-metadata.json").read_text(encoding="utf-8"))
-    if base_meta.get("schema") != "s-session-base-bin-list/1" or base_meta.get("profile") != "base":
-        raise ValueError(f"invalid base metadata schema/profile: {base_meta.get('schema')}/{base_meta.get('profile')}")
-    if base_meta.get("github_sha") != head or base_meta.get("git_tree") != tree:
-        raise ValueError(
-            f"base artifact git identity mismatch: "
-            f"artifact=({base_meta.get('github_sha')}, {base_meta.get('git_tree')}) vs checkout=({head}, {tree})"
-        )
-    if frozenset(base_meta.get("features", [])) != FEATURE_CLOSURES["base"]:
-        raise ValueError(f"base metadata features mismatch: {base_meta.get('features')}")
-
-    base_list = base_artifact / "bin.base"
-    if sha256_file(base_list) != base_meta.get("list_sha256"):
-        raise ValueError("bin.base sha256 mismatch")
-
-    bin_meta, actual_bin_sha, _, _ = _verify_and_unpack_bin(
-        bin_artifact, rust_dir, out_bin, head, tree
+    base_meta, verified_base_names = _load_verified_base_artifact(
+        base_artifact, rust_dir, head, tree, out_bin.parent
     )
+
+    bin_meta, actual_bin_sha, _, expected_native_names = _verify_and_unpack_bin(
+        bin_artifact, rust_dir, out_bin, head, tree, profile="native"
+    )
+    actual_native_names = list_binary_tests(out_bin, rust_dir)
+    if actual_native_names != expected_native_names:
+        out_bin.unlink(missing_ok=True)
+        raise ValueError(
+            f"unpacked native binary --list mismatch against bin.feature "
+            f"(actual={len(actual_native_names)}, expected={len(expected_native_names)})"
+        )
+    if bin_meta.get("test_count") != len(actual_native_names):
+        out_bin.unlink(missing_ok=True)
+        raise ValueError(
+            f"unpacked native binary test_count mismatch: metadata={bin_meta.get('test_count')} vs actual={len(actual_native_names)}"
+        )
+
+    if args.out_base_list is not None:
+        out_base_list = args.out_base_list.resolve()
+        out_base_list.parent.mkdir(parents=True, exist_ok=True)
+        out_base_list.write_text("\n".join(verified_base_names) + "\n", encoding="utf-8")
+    if args.out_feature_list is not None:
+        out_feature_list = args.out_feature_list.resolve()
+        out_feature_list.parent.mkdir(parents=True, exist_ok=True)
+        out_feature_list.write_text("\n".join(actual_native_names) + "\n", encoding="utf-8")
 
     print(
         f"verified prebuilt native bin: sha256={actual_bin_sha[:16]} "
@@ -381,11 +484,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_bin = sub.add_parser("package-bin", help="Package verified Native s_structure_session test binary")
+    p_bin = sub.add_parser("package-bin", help="Package verified s_structure_session test binary")
     p_bin.add_argument("--build-log", type=Path, required=True)
     p_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_bin.add_argument("--target-dir", type=Path)
     p_bin.add_argument("--out-dir", type=Path, required=True)
+    p_bin.add_argument("--profile", choices=("native", "base"), default="native")
     p_bin.add_argument("--codec", choices=("zstd", "gzip"), default=None)
     p_bin.set_defaults(func=cmd_package_bin)
 
@@ -396,11 +500,12 @@ def main(argv: list[str] | None = None) -> int:
     p_list.add_argument("--out-dir", type=Path, required=True)
     p_list.set_defaults(func=cmd_package_list)
 
-    p_unpack_bin = sub.add_parser("unpack-bin", help="Verify and unpack Native bin artifact (with live --list check)")
+    p_unpack_bin = sub.add_parser("unpack-bin", help="Verify and unpack prebuilt bin artifact (with live --list check)")
     p_unpack_bin.add_argument("--bin-artifact", type=Path, required=True)
     p_unpack_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_unpack_bin.add_argument("--out-bin", type=Path, required=True)
-    p_unpack_bin.add_argument("--write-env", type=Path, default=None, help="Append verified PREBUILT_NATIVE_* vars to env file")
+    p_unpack_bin.add_argument("--profile", choices=("native", "base"), default="native")
+    p_unpack_bin.add_argument("--write-env", type=Path, default=None, help="Append verified PREBUILT_* vars to env file")
     p_unpack_bin.set_defaults(func=cmd_unpack_bin)
 
     p_unpack = sub.add_parser("unpack-and-verify", help="Verify and unpack Native bin + base list artifacts")
@@ -408,6 +513,8 @@ def main(argv: list[str] | None = None) -> int:
     p_unpack.add_argument("--base-artifact", type=Path, required=True)
     p_unpack.add_argument("--rust-dir", type=Path, default=Path("."))
     p_unpack.add_argument("--out-bin", type=Path, required=True)
+    p_unpack.add_argument("--out-base-list", type=Path, default=None, help="Write verified base test list to this path")
+    p_unpack.add_argument("--out-feature-list", type=Path, default=None, help="Write verified native test list to this path")
     p_unpack.set_defaults(func=cmd_unpack_and_verify)
 
     args = parser.parse_args(argv)

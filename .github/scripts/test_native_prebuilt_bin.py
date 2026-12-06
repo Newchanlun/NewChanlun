@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -604,6 +605,208 @@ class NativePrebuiltBinTest(unittest.TestCase):
                 required_in_fields.add(tok)
         for name in skipped:
             self.assertIn(name, required_in_fields, f"{name} skipped in rust-test-s-native but not require_passed in s-fields-native-1488")
+
+    def test_base_profile_package_unpack_and_unified_base_artifact_verify(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, base_log, native_log = _make_fake_repo(
+                root, base_tests=["a::b", "c::d"], native_tests=["a::b", "c::d", "n::e"]
+            )
+            base_art = root / "art-base-bin"
+            native_art = root / "art-native-bin"
+            unpacked_base = root / "unpacked-base/s_structure_session"
+            unpacked_native = root / "unpacked-native/s_structure_session"
+            fake_git = ("3" * 40, "4" * 40)
+
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--profile",
+                            "base",
+                            "--build-log",
+                            str(base_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(base_art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--build-log",
+                            str(native_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(native_art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+
+                env_out = root / "base.env"
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--profile",
+                            "base",
+                            "--bin-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked_base),
+                            "--write-env",
+                            str(env_out),
+                        ]
+                    ),
+                    0,
+                )
+                env_map = dict(
+                    line.split("=", 1)
+                    for line in env_out.read_text(encoding="utf-8").splitlines()
+                    if "=" in line
+                )
+                self.assertEqual(env_map["PREBUILT_BASE_BIN"], str(unpacked_base.resolve()))
+                self.assertEqual(env_map["PREBUILT_BASE_SHA256"], MODULE.sha256_file(unpacked_base))
+                self.assertEqual(
+                    env_map["PREBUILT_BASE_METADATA_SHA256"],
+                    MODULE.sha256_file(base_art / "metadata.json"),
+                )
+
+                # Cross-profile unpack must fail closed
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--profile",
+                            "native",
+                            "--bin-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(root / "wrong-profile/bin"),
+                        ]
+                    ),
+                    1,
+                )
+
+                # Unified base bin artifact works directly as --base-artifact for unpack-and-verify
+                verified_base_list = root / "verified.bin.base"
+                verified_feature_list = root / "verified.bin.feature"
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(native_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked_native),
+                            "--out-base-list",
+                            str(verified_base_list),
+                            "--out-feature-list",
+                            str(verified_feature_list),
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(verified_base_list.read_text(encoding="utf-8"), "a::b\nc::d\n")
+                self.assertEqual(verified_feature_list.read_text(encoding="utf-8"), "a::b\nc::d\nn::e\n")
+
+                # Coherent tamper of bin.base + metadata.json (list_sha256 & test_count updated together
+                # to hide a Native test inside base) must be rejected by live base binary --list check
+                tampered_base = root / "art-base-tampered"
+                shutil.copytree(base_art, tampered_base)
+                fake_list = tampered_base / "bin.base"
+                fake_list.write_text("a::b\nc::d\nn::e\n", encoding="utf-8")
+                tmeta_path = tampered_base / "metadata.json"
+                tmeta = json.loads(tmeta_path.read_text(encoding="utf-8"))
+                tmeta["list_sha256"] = MODULE.sha256_file(fake_list)
+                tmeta["test_count"] = 3
+                tmeta_path.write_text(json.dumps(tmeta), encoding="utf-8")
+                tampered_out_bin = root / "tampered-out/s_structure_session"
+                tampered_out_list = root / "tampered-out/verified.bin.base"
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(native_art),
+                            "--base-artifact",
+                            str(tampered_base),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(tampered_out_bin),
+                            "--out-base-list",
+                            str(tampered_out_list),
+                        ]
+                    ),
+                    1,
+                )
+                self.assertFalse(tampered_out_bin.exists())
+                self.assertFalse(tampered_out_list.exists())
+
+                # Ambiguous base artifact (both metadata.json and base-metadata.json) rejected
+                (base_art / "base-metadata.json").write_text("{}", encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(native_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(root / "ambig/bin"),
+                        ]
+                    ),
+                    1,
+                )
+                (base_art / "base-metadata.json").unlink()
+
+                # Base metadata test_count mismatch rejected
+                meta_path = base_art / "metadata.json"
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                meta["test_count"] = 999
+                meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(native_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(root / "bad-count/bin"),
+                        ]
+                    ),
+                    1,
+                )
 
 
 if __name__ == "__main__":

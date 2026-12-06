@@ -26,6 +26,8 @@ verify：读 N 片的产物，断言全集各片一致、分配两两不交且�
 from __future__ import annotations
 
 import argparse
+import hashlib
+import os
 import re
 import statistics
 import subprocess
@@ -33,6 +35,7 @@ import sys
 from pathlib import Path
 
 RESULT_LINE = re.compile(r"^test (\S+) \.\.\. (ok|FAILED|ignored)\b")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 LIST_SUFFIX = ": test"
 
 
@@ -87,19 +90,48 @@ def check_partition(names: list[str], shards: list[list[str]]) -> None:
         )
 
 
-def list_tests(cargo_args: list[str], skips: list[str]) -> list[str]:
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify_binary_sha256(binary: Path, expected: str, stage: str) -> None:
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        fail("Prebuilt binary invalid", f"{stage}: missing or non-executable binary: {binary}")
+    actual = sha256_file(binary)
+    if actual != expected:
+        fail(
+            "Prebuilt binary sha256 mismatch",
+            f"{stage}: expected={expected} actual={actual} path={binary}",
+        )
+
+
+def list_tests(
+    cargo_args: list[str],
+    skips: list[str],
+    prebuilt_bin: Path | None = None,
+    prebuilt_env: dict[str, str] | None = None,
+) -> list[str]:
     libtest = ["--list"]
     for pattern in skips:
         libtest += ["--skip", pattern]
+    if prebuilt_bin is not None:
+        cmd = [str(prebuilt_bin), *libtest]
+    else:
+        cmd = ["cargo", "test", *cargo_args, "--", *libtest]
     out = subprocess.run(
-        ["cargo", "test", *cargo_args, "--", *libtest],
+        cmd,
         check=True,
         stdout=subprocess.PIPE,
         text=True,
+        env=prebuilt_env,
     ).stdout
     names = sorted({line[: -len(LIST_SUFFIX)] for line in out.splitlines() if line.endswith(LIST_SUFFIX)})
     if not names:
-        fail("Empty test list", "cargo test --list returned no tests; nothing would be executed")
+        fail("Empty test list", "test --list returned no tests; nothing would be executed")
     return names
 
 
@@ -110,9 +142,34 @@ def write_lines(path: Path, lines: list[str]) -> None:
 def cmd_run(args: argparse.Namespace) -> int:
     if not 0 <= args.index < args.count:
         fail("Invalid shard index", f"index={args.index} count={args.count}")
+    prebuilt_bin: Path | None = None
+    expected_sha: str | None = None
+    prebuilt_env: dict[str, str] | None = None
+    if args.prebuilt_bin is not None or args.expected_binary_sha256 is not None:
+        if args.prebuilt_bin is None or args.expected_binary_sha256 is None:
+            fail(
+                "Incomplete prebuilt configuration",
+                "--prebuilt-bin and --expected-binary-sha256 must be provided together",
+            )
+        if args.cargo_args:
+            fail(
+                "Conflicting prebuilt and cargo arguments",
+                f"--prebuilt-bin cannot be combined with cargo_args: {args.cargo_args!r}",
+            )
+        expected_sha = args.expected_binary_sha256.strip()
+        if not SHA256_RE.fullmatch(expected_sha):
+            fail(
+                "Invalid expected binary sha256",
+                f"expected 64 lowercase hex chars, got {args.expected_binary_sha256!r}",
+            )
+        prebuilt_bin = Path(args.prebuilt_bin).resolve()
+        prebuilt_env = dict(os.environ)
+        prebuilt_env["CARGO_MANIFEST_DIR"] = str(Path.cwd().resolve())
+        verify_binary_sha256(prebuilt_bin, expected_sha, "before --list")
+
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    names = list_tests(args.cargo_args, args.skip)
+    names = list_tests(args.cargo_args, args.skip, prebuilt_bin=prebuilt_bin, prebuilt_env=prebuilt_env)
     shards = partition(names, load_weights(Path(args.weights)), args.count)
     check_partition(names, shards)
     mine = shards[args.index]
@@ -123,11 +180,19 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not mine:
         fail("Empty shard", f"shard {args.index}/{args.count} has no tests; lower the shard count")
 
+    if prebuilt_bin is not None:
+        assert expected_sha is not None
+        verify_binary_sha256(prebuilt_bin, expected_sha, "before --exact")
+        exec_cmd = [str(prebuilt_bin), "--exact", *mine]
+    else:
+        exec_cmd = ["cargo", "test", *args.cargo_args, "--", "--exact", *mine]
+
     proc = subprocess.Popen(
-        ["cargo", "test", *args.cargo_args, "--", "--exact", *mine],
+        exec_cmd,
         stdout=subprocess.PIPE,
         text=True,
         bufsize=1,
+        env=prebuilt_env,
     )
     executed: dict[str, str] = {}
     assert proc.stdout is not None
@@ -139,6 +204,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         if match:
             executed[match.group(1)] = match.group(2)
     status = proc.wait()
+    if prebuilt_bin is not None:
+        assert expected_sha is not None
+        verify_binary_sha256(prebuilt_bin, expected_sha, "after --exact")
     write_lines(out / "executed.tsv", [f"{n}\t{r}" for n, r in sorted(executed.items())])
 
     assigned = set(mine)
@@ -218,6 +286,8 @@ def main(argv: list[str]) -> int:
     run.add_argument("--weights", required=True)
     run.add_argument("--out", required=True)
     run.add_argument("--skip", action="append", default=[])
+    run.add_argument("--prebuilt-bin", default=None)
+    run.add_argument("--expected-binary-sha256", default=None)
     run.add_argument("cargo_args", nargs=argparse.REMAINDER)
     verify = sub.add_parser("verify")
     verify.add_argument("--count", type=int, required=True)
