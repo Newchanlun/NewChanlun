@@ -2970,6 +2970,8 @@
   "Chan.Defs.Level.rec": "c24623e85b8ab376e389be17cccc5a4e906828621d1c8c7e2fe8c0502b131264",
   "Chan.Defs.Level.recOn": "13996e7520c1db17d8d7217e411369b9666aa52ff32c65159b8aab4676fcdd7d",
   "Chan.Defs.Level.sameLevelRule": "61239524944786f29d8ac2e6cbb5d2f9e068430fbb83a5214f119a6c8b9c1c23",
+  "Chan.Defs.Level.sameLevelSearchLeadRule": "33c7b8622551d27112e4cb8f86a34216010c6260089788043bf8d78fd5e91d3b",
+  "Chan.Defs.Level.sameLevelSearchLeadRule.match_1": "a146bb437e0f35b28605f4d9426e759bcdaae802becce4d8adfc28f9ff1f24c6",
   "Chan.Defs.Level.stepCleanSplitState": "597aded332f1a66042fc22529ba253bd87290a69a62ae22177af55b653e34e19",
   "Chan.Defs.Level.stepCleanSplitState.match_1": "b7b3855f09e424fcfb508bf84d3782a9e79d03c32b47160d862f9a32189c6dae",
   "Chan.Defs.Level.stepCleanSplitState.match_3": "f17c8beb720e74538efa71fc6f339736a515df0290ae2a72354d1ebe4e0051a1",
