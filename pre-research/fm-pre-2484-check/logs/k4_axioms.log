@@ -1,0 +1,52 @@
+TRIAL_THEOREM_COUNT=9
+THM Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+THM Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_budget AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+THM Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_raw AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+THM Chan.Proofs.DynamicsCrossing.divReturnsToCenterHyp_of_exists_exhaustion_pullback AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+THM Chan.Proofs.DynamicsCrossing.scalar_crossing AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+THM ChanTest.DynamicsCrossingWitnesses.wit_active_agreement AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+THM ChanTest.DynamicsCrossingWitnesses.wit_consol_refutes_divReturnsToCenterHyp AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+THM ChanTest.DynamicsCrossingWitnesses.wit_crossed_without_budget AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+THM ChanTest.DynamicsCrossingWitnesses.wit_trend_refutes_divReturnsToCenterHyp AXIOMS=[propext, Classical.choice, Quot.sound] NON_WHITELIST=[]
+TRIAL_DEF_COUNT=41
+DEF def ChanTest.DynamicsCrossingWitnesses.DivPred
+DEF def ChanTest.DynamicsCrossingWitnesses.analyseC
+DEF def ChanTest.DynamicsCrossingWitnesses.analyseT
+DEF def ChanTest.DynamicsCrossingWitnesses.anchorC
+DEF def ChanTest.DynamicsCrossingWitnesses.anchorT
+DEF def ChanTest.DynamicsCrossingWitnesses.asymInwardC
+DEF def ChanTest.DynamicsCrossingWitnesses.baseRule
+DEF def ChanTest.DynamicsCrossingWitnesses.bookC
+DEF def ChanTest.DynamicsCrossingWitnesses.bookT
+DEF def ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement
+DEF def ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget
+DEF def ChanTest.DynamicsCrossingWitnesses.consolNoBudget
+DEF def ChanTest.DynamicsCrossingWitnesses.firstBlockC
+DEF def ChanTest.DynamicsCrossingWitnesses.frameC
+DEF def ChanTest.DynamicsCrossingWitnesses.frameT
+DEF def ChanTest.DynamicsCrossingWitnesses.inwardC
+DEF def ChanTest.DynamicsCrossingWitnesses.marketC
+DEF def ChanTest.DynamicsCrossingWitnesses.mkEdge
+DEF def ChanTest.DynamicsCrossingWitnesses.mkEndpoints
+DEF def ChanTest.DynamicsCrossingWitnesses.newZC
+DEF def ChanTest.DynamicsCrossingWitnesses.newZT
+DEF def ChanTest.DynamicsCrossingWitnesses.obsC
+DEF def ChanTest.DynamicsCrossingWitnesses.obsT
+DEF def ChanTest.DynamicsCrossingWitnesses.observedFrom
+DEF def ChanTest.DynamicsCrossingWitnesses.oldZC
+DEF def ChanTest.DynamicsCrossingWitnesses.oldZT
+DEF def ChanTest.DynamicsCrossingWitnesses.plainDecomp
+DEF def ChanTest.DynamicsCrossingWitnesses.priceC
+DEF def ChanTest.DynamicsCrossingWitnesses.priceT
+DEF def ChanTest.DynamicsCrossingWitnesses.rawSeg
+DEF def ChanTest.DynamicsCrossingWitnesses.readerC
+DEF def ChanTest.DynamicsCrossingWitnesses.readerT
+DEF def ChanTest.DynamicsCrossingWitnesses.signalC
+DEF def ChanTest.DynamicsCrossingWitnesses.signalT
+DEF def ChanTest.DynamicsCrossingWitnesses.specC
+DEF def ChanTest.DynamicsCrossingWitnesses.specT
+DEF def ChanTest.DynamicsCrossingWitnesses.stageC
+DEF def ChanTest.DynamicsCrossingWitnesses.stageT
+DEF def ChanTest.DynamicsCrossingWitnesses.strongLinearInwardC
+DEF def ChanTest.DynamicsCrossingWitnesses.strongLinearInwardT
+DEF def ChanTest.DynamicsCrossingWitnesses.trendNoBudget

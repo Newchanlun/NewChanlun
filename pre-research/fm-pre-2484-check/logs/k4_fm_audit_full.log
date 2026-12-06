@@ -1,0 +1,18 @@
+=== FM_AUDIT ENV ===
+["result","env","green",4]
+(lock entries: 122)
+=== FM_AUDIT SHAPE ===
+SHAPE[Chan.Hypotheses.Dynamics] rc=0
+["file","/Volumes/AgentStorage/fm/tmp/fm-pre-2484-check/build_k4/mod_fm/Chan/Hypotheses/Dynamics.lean","Chan.Hypotheses.Dynamics",21]
+["derive","/Volumes/AgentStorage/fm/tmp/fm-pre-2484-check/build_k4/mod_fm/Chan/Hypotheses/Dynamics.lean","Chan.Hypotheses.Dynamics",116,11,116,22]
+["derive","/Volumes/AgentStorage/fm/tmp/fm-pre-2484-check/build_k4/mod_fm/Chan/Hypotheses/Dynamics.lean","Chan.Hypotheses.Dynamics",125,11,125,22]
+["result","shape","green",1]
+
+SHAPE[Chan.Proofs.DynamicsCrossing] rc=0
+["file","/Volumes/AgentStorage/fm/tmp/fm-pre-2484-check/build_k4/mod_fm/Chan/Proofs/DynamicsCrossing.lean","Chan.Proofs.DynamicsCrossing",11]
+["result","shape","green",1]
+
+SHAPE[ChanTest.DynamicsCrossingWitnesses] rc=0
+["file","/Volumes/AgentStorage/fm/tmp/fm-pre-2484-check/build_k4/mod_fm/ChanTest/DynamicsCrossingWitnesses.lean","ChanTest.DynamicsCrossingWitnesses",62]
+["result","shape","green",1]
+

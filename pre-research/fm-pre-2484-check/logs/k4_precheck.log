@@ -1,0 +1,8 @@
+role=decl path=formal_math/Chan/Hypotheses/Dynamics.lean allowed=True trusted_surface=False
+role=decl path=formal_math/statement-lock.json allowed=True trusted_surface=False
+role=decl path=formal_math/HISTORY.md allowed=True trusted_surface=False
+role=decl path=formal_math/formalization.yaml allowed=True trusted_surface=False
+role=decl shape_entry_issues=0
+role=proof path=formal_math/Chan/Proofs/DynamicsCrossing.lean allowed=True trusted_surface=False
+role=proof path=formal_math/ChanTest/DynamicsCrossingWitnesses.lean allowed=True trusted_surface=False
+role=proof shape_entry_issues=0

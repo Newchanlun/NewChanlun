@@ -1,0 +1,13 @@
+{
+  "baseline_total_keys": 3560,
+  "baseline_hypotheses_keys": 122,
+  "new_hypotheses_keys": 122,
+  "deleted": {
+    "Chan.Hypotheses.DivReturnsToCenterStmt": "2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964"
+  },
+  "changed": {},
+  "added": {
+    "Chan.Hypotheses.DivReturnsToCenterHyp": "be0f80cfd2522f850737e0b8ac51ed546c3fd44597c756aed8642423cc15d64f"
+  },
+  "binder_name_invariant_q_vs_divNow": true
+}

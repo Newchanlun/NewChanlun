@@ -1,0 +1,9 @@
+HEADERS rc=0
+["header","/Volumes/AgentStorage/fm/tmp/fm-pre-2484-check/build_k4/mod_fm/Chan/Hypotheses/Dynamics.lean","Chan.Hypotheses.Dynamics",true,[["Chan.Defs.Limits.Liveness",3,false,false],["Mathlib.Algebra.BigOperators.Group.Finset.Basic",4,false,false],["Mathlib.Algebra.Order.Field.Rat",5,false,false]]]
+["header","/Volumes/AgentStorage/fm/tmp/fm-pre-2484-check/build_k4/mod_fm/Chan/Proofs/DynamicsCrossing.lean","Chan.Proofs.DynamicsCrossing",true,[["Chan.Hypotheses.Dynamics",3,false,false],["Mathlib.Algebra.Order.Archimedean.Basic",4,false,false],["Mathlib.Tactic.Linarith",5,false,false]]]
+["header","/Volumes/AgentStorage/fm/tmp/fm-pre-2484-check/build_k4/mod_fm/ChanTest/DynamicsCrossingWitnesses.lean","ChanTest.DynamicsCrossingWitnesses",true,[["Chan.Proofs.DynamicsCrossing",3,false,false],["Chan.Defs.Dynamics.Divergence",4,false,false],["Chan.Defs.Level.SameLevel",5,false,false],["Chan.Defs.Level.NoCap",6,false,false],["Mathlib.Algebra.Order.Archimedean.Basic",7,false,false],["Mathlib.Algebra.BigOperators.Group.Finset.Piecewise",8,false,false],["Mathlib.Algebra.Order.BigOperators.Group.Finset",9,false,false],["Mathlib.Tactic.FinCases",10,false,false],["Mathlib.Tactic.IntervalCases",11,false,false],["Mathlib.Tactic.Linarith",12,false,false],["Mathlib.Tactic.NormNum",13,false,false],["Mathlib.Tactic.Ring",14,false,false]]]
+["result","headers","green",3]
+
+SHAPE[Chan.Hypotheses.Dynamics] rc=2:  形状核验清单必须由非空模块名映射到 {path, files}（含主 .olean 与伴生产物 SHA-256 摘要）
+SHAPE[Chan.Proofs.DynamicsCrossing] rc=2:  形状核验清单必须由非空模块名映射到 {path, files}（含主 .olean 与伴生产物 SHA-256 摘要）
+SHAPE[ChanTest.DynamicsCrossingWitnesses] rc=2:  形状核验清单必须由非空模块名映射到 {path, files}（含主 .olean 与伴生产物 SHA-256 摘要）

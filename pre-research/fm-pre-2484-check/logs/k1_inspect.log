@@ -1,0 +1,95 @@
+B17AUDIT_THEOREM_COUNT=12
+THM B17Audit.active_agreement
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: B17Audit.Event B17Audit.yes ChanResearch.B17Bridge.signalC ∧
+  B17Audit.L B17Audit.yes ∧
+    B17Audit.I B17Audit.yes ∧
+      B17Audit.P B17Audit.yes ∧
+        B17Audit.E B17Audit.yes ∧
+          B17Audit.B1 B17Audit.yes ChanResearch.B17Bridge.signalC ∧
+            B17Audit.B2 B17Audit.yes ChanResearch.B17Bridge.signalC ∧
+              B17Audit.B3 B17Audit.yes ChanResearch.B17Bridge.signalC ∧
+                B17Audit.B0 B17Audit.yes ChanResearch.B17Bridge.signalC
+THM B17Audit.b2_p
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: ∀ (s : Chan.Hypotheses.DynamicsInputs) (q : ChanResearch.B17Bridge.DivPred),
+  B17Audit.B2 s q → B17Audit.P s → B17Audit.B0 s q
+THM B17Audit.b2_p_without_event
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: (B17Audit.B2 ChanResearch.B17Bridge.consolNoBudget fun x x_1 x_2 => False) ∧
+  B17Audit.P ChanResearch.B17Bridge.consolNoBudget ∧ ¬ChanExplore.B17.Cross ChanResearch.B17Bridge.consolNoBudget
+THM B17Audit.b3_lip
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: ∀ (s : Chan.Hypotheses.DynamicsInputs) (q : ChanResearch.B17Bridge.DivPred),
+  B17Audit.B3 s q → B17Audit.L s → B17Audit.I s → B17Audit.P s → B17Audit.B0 s q
+THM B17Audit.b3_p_without_crossing
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: B17Audit.Event B17Audit.lowCap ChanResearch.B17Bridge.signalC ∧
+  B17Audit.L B17Audit.lowCap ∧
+    B17Audit.P B17Audit.lowCap ∧
+      B17Audit.Lin B17Audit.lowCap ∧
+        B17Audit.B3 B17Audit.lowCap ChanResearch.B17Bridge.signalC ∧
+          ¬B17Audit.B0 B17Audit.lowCap ChanResearch.B17Bridge.signalC
+THM B17Audit.crossed_without_budget
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: B17Audit.Event B17Audit.passed ChanResearch.B17Bridge.signalC ∧
+  B17Audit.L B17Audit.passed ∧
+    B17Audit.I B17Audit.passed ∧
+      B17Audit.P B17Audit.passed ∧
+        B17Audit.Lin B17Audit.passed ∧
+          B17Audit.B0 B17Audit.passed ChanResearch.B17Bridge.signalC ∧
+            (∀ (b : ℚ), ¬Chan.Hypotheses.ExhaustionHyp B17Audit.passed.residual Chan.Defs.Alt.Dir.up 8 b) ∧
+              ¬B17Audit.B3 B17Audit.passed ChanResearch.B17Bridge.signalC
+THM B17Audit.finite_without_crossing
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: B17Audit.Event ChanResearch.B17Bridge.consolNoPull ChanResearch.B17Bridge.signalC ∧
+  B17Audit.E ChanResearch.B17Bridge.consolNoPull ∧
+    B17Audit.B1 ChanResearch.B17Bridge.consolNoPull ChanResearch.B17Bridge.signalC ∧
+      B17Audit.B2 ChanResearch.B17Bridge.consolNoPull ChanResearch.B17Bridge.signalC ∧
+        B17Audit.B3 ChanResearch.B17Bridge.consolNoPull ChanResearch.B17Bridge.signalC ∧
+          ¬B17Audit.B0 ChanResearch.B17Bridge.consolNoPull ChanResearch.B17Bridge.signalC
+THM B17Audit.free_pair_fails
+  AXIOMS: []
+  NON_WHITELIST: []
+  TYPE: Chan.Audit.Literal.b31_localPairwiseArgumentUnforced
+THM B17Audit.nonneg_budget_iff
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: ∀ (s : Chan.Hypotheses.DynamicsInputs),
+  (∃ b, Chan.Hypotheses.ExhaustionHyp s.residual s.side s.onset b) ↔
+    ∃ b, 0 ≤ b ∧ Chan.Hypotheses.ExhaustionHyp s.residual s.side s.onset b
+THM B17Audit.strengthened_pair_closes
+  AXIOMS: []
+  NON_WHITELIST: []
+  TYPE: Chan.Audit.Literal.m19bD0_strengthenedPullbackClosure
+THM B17Audit.two_refute_b0
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: ¬B17Audit.B0 ChanResearch.B17Bridge.consolNoBudget ChanResearch.B17Bridge.signalC ∧
+  ¬B17Audit.B0 ChanResearch.B17Bridge.trendNoBudget ChanResearch.B17Bridge.signalT
+THM B17Audit.vacuous
+  AXIOMS: [propext, Classical.choice, Quot.sound]
+  NON_WHITELIST: []
+  TYPE: ∀ (s : Chan.Hypotheses.DynamicsInputs), B17Audit.B0 s fun x x_1 x_2 => False
+B17AUDIT_OTHER_COUNT=14
+OTHER def B17Audit.B0
+OTHER def B17Audit.B1
+OTHER def B17Audit.B2
+OTHER def B17Audit.B3
+OTHER def B17Audit.E
+OTHER def B17Audit.Event
+OTHER def B17Audit.I
+OTHER def B17Audit.L
+OTHER def B17Audit.Lin
+OTHER def B17Audit.P
+OTHER def B17Audit.asym
+OTHER def B17Audit.lowCap
+OTHER def B17Audit.passed
+OTHER def B17Audit.yes
