@@ -1,0 +1,11 @@
+[BUILD] ChanTest.SameLevelSearchLeadWitnesses rc=1 (0.89s)
+STDOUT: ChanTest/SameLevelSearchLeadWitnesses.lean:89:47: error: Application type mismatch: The argument
+  rfl
+has type
+  ?m.185 = ?m.185
+but is expected to have type
+  (↑tB0).cuts = [[0, 4]]
+in the application
+  Exists.intro tB0 rfl
+
+FAILED: ChanTest.SameLevelSearchLeadWitnesses

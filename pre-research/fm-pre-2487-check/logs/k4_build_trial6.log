@@ -1,0 +1,61 @@
+[BUILD] Chan.Proofs.SameLevelSearchLead rc=1 (1.86s)
+STDOUT: Chan/Proofs/SameLevelSearchLead.lean:502:46: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Alt.Seg.dual`
+Chan/Proofs/SameLevelSearchLead.lean:506:48: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Alt.Seg.dual`
+Chan/Proofs/SameLevelSearchLead.lean:507:2: error: Type mismatch: After simplification, term
+  h0 k xs ys f past i j
+ has type
+  @Eq Bool
+    ((!((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j).isSome ||
+              decide (i < j ∧ j ≤ xs.length)) &&
+            (!((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j).isSome ||
+              decide (i + 3 ≤ j) && (List.range (j - i - 2)).any fun n => CanSeedCenter xs (i + n)) &&
+          (decide
+              ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k (List.map (Seg.mapEmb f) xs) past i j =
+                (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j) &&
+            decide
+              ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k (List.map (Seg.mapEmb f) xs) past i j =
+                (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k xs past i j)) &&
+        (decide
+            ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k (List.map dualSeg xs) past i j =
+              (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j) &&
+          decide
+            ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k (List.map dualSeg xs) past i j =
+              (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k xs past i j)) &&
+      (!(sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k xs past i j || !xs.isPrefixOf ys ||
+        ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j).isSome &&
+                (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).preferred k xs past i j &&
+              decide
+                ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k ys past i j =
+                  (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j) &&
+            (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).preferred k ys past i j &&
+          (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k ys past i j))
+    true
+but is expected to have type
+  @Eq Bool
+    ((!((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j).isSome ||
+              decide (i < j ∧ j ≤ xs.length)) &&
+            (!((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j).isSome ||
+              decide (i + 3 ≤ j) && (List.range (j - i - 2)).any fun n => CanSeedCenter xs (i + n)) &&
+          (decide
+              ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k (List.map (Seg.mapEmb f) xs) past i j =
+                (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j) &&
+            decide
+              ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k (List.map (Seg.mapEmb f) xs) past i j =
+                (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k xs past i j)) &&
+        (decide
+            ((sameLevelSearchLeadRule 0 sub).rank k (List.map dualSeg xs) past i j =
+              (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j) &&
+          decide
+            ((sameLevelSearchLeadRule 0 sub).confirmed k (List.map dualSeg xs) past i j =
+              (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k xs past i j)) &&
+      (!(sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k xs past i j || !xs.isPrefixOf ys ||
+        ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j).isSome &&
+                (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).preferred k xs past i j &&
+              decide
+                ((sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k ys past i j =
+                  (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).rank k xs past i j) &&
+            (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).preferred k ys past i j &&
+          (sameLevelSearchLeadRule 0 (sameLevelRule 0 sub)).confirmed k ys past i j))
+    true
+
+FAILED: Chan.Proofs.SameLevelSearchLead

@@ -1,0 +1,74 @@
+[BUILD] Chan.Proofs.SameLevelSearchLead rc=0 (1.64s)
+[BUILD] ChanChallenge.BuildAnchor rc=0 (0.17s)
+[BUILD] ChanTest.SameLevelSearchLeadWitnesses rc=1 (0.81s)
+STDOUT: ChanTest/SameLevelSearchLeadWitnesses.lean:44:4: error(lean.unknownIdentifier): Unknown identifier `segsOfPrices`
+
+Note: A private declaration `segsOfPrices` (from the current module) exists but would need to be public to access here.
+ChanTest/SameLevelSearchLeadWitnesses.lean:54:17: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.CutChain.mk` has 4 explicit field, but only 3 were provided
+ChanTest/SameLevelSearchLeadWitnesses.lean:77:38: error: Tactic `decide` failed to reduce
+  @decide ((fun t => IsCanonical t = true) (towerEmpty (sameLevelRule 0 noCapRule) ↑wLead4))
+    (instDecidableEqBool (IsCanonical (towerEmpty (sameLevelRule 0 noCapRule) ↑wLead4)) true)
+to `true` or `false`.
+
+After unfolding the instances `instDecidableEqBool` and `Bool.decEq`, reduction got stuck at
+  match (sameLevelRule 0 noCapRule).ends [].length (Stage.bottom ↑wLead4).items [] 0 with
+  | [] => true
+  | head :: tail => false
+ChanTest/SameLevelSearchLeadWitnesses.lean:79:22: error: Tactic `decide` failed to reduce
+  @decide (ValidDecomp (towerRow04 (sameLevelSearchLeadRule 0 noCapRule)) = true)
+    (instDecidableEqBool (ValidDecomp (towerRow04 (sameLevelSearchLeadRule 0 noCapRule))) true)
+to `true` or `false`.
+
+After unfolding the instances `instDecidableEqBool`, `Bool.decEq`, `Nat.decLe`, and `Nat.decLt`, reduction got stuck at
+  match (towerRow04 (sameLevelSearchLeadRule 0 noCapRule)).stages? with
+  | none => false
+  | some (levels, snd) =>
+    levels.zipIdx.all fun entry =>
+      match entry.1 with
+      | (stage, cuts) =>
+        (cuts.zip cuts.tail).zipIdx.all fun p =>
+          ((sameLevelSearchLeadRule 0 noCapRule).rank entry.2 stage.items (List.take p.2 cuts).reverse p.1.1
+              p.1.2).isSome
+ChanTest/SameLevelSearchLeadWitnesses.lean:79:33: error: Tactic `decide` failed to reduce
+  @decide ((fun t => IsCanonical t = true) (towerRow04 (sameLevelSearchLeadRule 0 noCapRule)))
+    (instDecidableEqBool (IsCanonical (towerRow04 (sameLevelSearchLeadRule 0 noCapRule))) true)
+to `true` or `false`.
+
+After unfolding the instances `instDecidableEqBool`, `Bool.decEq`, `Nat.decLe`, and `Nat.decLt`, reduction got stuck at
+  match (towerRow04 (sameLevelSearchLeadRule 0 noCapRule)).stages? with
+  | none => false
+  | some (levels, top) =>
+    (levels.zipIdx.all fun entry =>
+        DeterministicBlocks (sameLevelSearchLeadRule 0 noCapRule) entry.2 entry.1.1.items entry.1.2) &&
+      ((sameLevelSearchLeadRule 0 noCapRule).ends levels.length top.items [] 0).isEmpty
+ChanTest/SameLevelSearchLeadWitnesses.lean:84:47: error: Application type mismatch: The argument
+  rfl
+has type
+  ?m.186 = ?m.186
+but is expected to have type
+  (↑tB0).cuts = [[0, 4]]
+in the application
+  Exists.intro tB0 rfl
+ChanTest/SameLevelSearchLeadWitnesses.lean:94:4: error(lean.unknownIdentifier): Unknown identifier `mkSeg`
+
+Note: A private declaration `mkSeg` (from the current module) exists but would need to be public to access here.
+ChanTest/SameLevelSearchLeadWitnesses.lean:95:4: error(lean.unknownIdentifier): Unknown identifier `mkSeg`
+
+Note: A private declaration `mkSeg` (from the current module) exists but would need to be public to access here.
+ChanTest/SameLevelSearchLeadWitnesses.lean:96:4: error(lean.unknownIdentifier): Unknown identifier `mkSeg`
+
+Note: A private declaration `mkSeg` (from the current module) exists but would need to be public to access here.
+ChanTest/SameLevelSearchLeadWitnesses.lean:97:4: error(lean.unknownIdentifier): Unknown identifier `mkSeg`
+
+Note: A private declaration `mkSeg` (from the current module) exists but would need to be public to access here.
+ChanTest/SameLevelSearchLeadWitnesses.lean:98:4: error(lean.unknownIdentifier): Unknown identifier `mkSeg`
+
+Note: A private declaration `mkSeg` (from the current module) exists but would need to be public to access here.
+ChanTest/SameLevelSearchLeadWitnesses.lean:102:2: error(lean.unknownIdentifier): Unknown identifier `segsOfPrices`
+
+Note: A private declaration `segsOfPrices` (from the current module) exists but would need to be public to access here.
+ChanTest/SameLevelSearchLeadWitnesses.lean:106:4: error(lean.unknownIdentifier): Unknown identifier `Alternating`
+
+Note: It is not possible to treat `Alternating` as an implicitly bound variable here because the `autoImplicit` option is set to `false`.
+
+FAILED: ChanTest.SameLevelSearchLeadWitnesses

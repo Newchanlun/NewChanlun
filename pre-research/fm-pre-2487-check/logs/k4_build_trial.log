@@ -1,0 +1,179 @@
+[BUILD] ChanTest.Probe rc=0 (0.18s)
+[BUILD] Chan.Defs.Order.Bar rc=0 (0.64s)
+[BUILD] Chan.Defs.Path.Symmetry rc=0 (0.80s)
+[BUILD] Chan.Defs.Alt.Basic rc=0 (0.83s)
+[BUILD] Chan.Defs.Order.IntervalAlg rc=0 (0.69s)
+[BUILD] Chan.Defs.Center.Center rc=0 (0.86s)
+[BUILD] Chan.Defs.Alt.CutChain rc=0 (0.74s)
+[BUILD] Chan.Defs.Level.Rule rc=0 (0.86s)
+[BUILD] Chan.Defs.Level.CarryNine rc=0 (0.95s)
+[BUILD] Chan.Defs.Level.SameLevelSearchLead rc=0 (0.73s)
+[BUILD] Chan.Defs.Level.SameLevel rc=0 (0.76s)
+[BUILD] Chan.Defs.Alt.Zigzag rc=0 (0.70s)
+[BUILD] Chan.Defs.Level.Tower rc=0 (0.76s)
+[BUILD] Chan.Defs.Level.Canonical rc=0 (0.77s)
+[BUILD] Chan.Defs.Path.History rc=0 (0.73s)
+[BUILD] Chan.Defs.Level.TrendType rc=0 (0.83s)
+[BUILD] Chan.Defs.Signal.Phase rc=0 (0.94s)
+[BUILD] Chan.Defs.Limits.Liveness rc=0 (0.81s)
+[BUILD] Chan.Defs.Level.NoCap rc=0 (0.74s)
+[BUILD] Chan.Proofs.CanonicalTowerBase rc=0 (2.05s)
+[BUILD] Chan.Proofs.InterfaceLaws rc=0 (4.39s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence rc=0 (1.60s)
+[BUILD] Chan.Proofs.SameLevelSearchLead rc=1 (1.59s)
+STDOUT: Chan/Proofs/SameLevelSearchLead.lean:41:2: error: Tactic `apply` failed: could not unify the conclusion of `List.all_eq_true.mpr`
+  List.all ?m.25 ?m.24 = true
+with the goal
+  (match some sc with
+    | none => false
+    | some score => decide (i < j ∧ j ≤ xs.length) && (r.ends k xs past i).all fun p => decide (p.2 ≤ score)) =
+    true
+
+Note: The full type of `List.all_eq_true.mpr` is
+  (∀ x ∈ ?m.25, ?m.24 x = true) → List.all ?m.25 ?m.24 = true
+
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+k : ℕ
+xs : List (Seg P)
+past : List ℕ
+i j sc : ℕ
+hij : i < j
+hjl : j ≤ xs.length
+hr : r.rank k xs past i j = some sc
+huniq : ∀ (j' : ℕ), (r.rank k xs past i j').isSome = true → j' = j
+⊢ (match some sc with
+    | none => false
+    | some score => decide (i < j ∧ j ≤ xs.length) && (r.ends k xs past i).all fun p => decide (p.2 ≤ score)) =
+    true
+Chan/Proofs/SameLevelSearchLead.lean:74:4: error: `simp` made no progress
+Chan/Proofs/SameLevelSearchLead.lean:80:4: error: `simp` made no progress
+Chan/Proofs/SameLevelSearchLead.lean:86:61: error: Application type mismatch: The argument
+  hpre
+has type
+  sub.confirmed k xs past i j = true
+but is expected to have type
+  xs <+: ys
+in the application
+  decide_eq_true hpre
+Chan/Proofs/SameLevelSearchLead.lean:87:4: error: `simp` made no progress
+Chan/Proofs/SameLevelSearchLead.lean:62:49: error: This simp argument is unused:
+  Bool.and_eq_true
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [hr, Bool.not_true, Bool.false_or, decide_eq_true_eq] at hc
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+Chan/Proofs/SameLevelSearchLead.lean:195:10: error: This simp argument is unused:
+  Nat.add_zero
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [h]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+Chan/Proofs/SameLevelSearchLead.lean:390:27: error: Application type mismatch: The argument
+  any_canSeed_of_pos hi.left ?m.140 hseed
+has type
+  ((List.map (fun x => i + x) (List.range (?m.137 - i))).any fun n => decide (n + 3 ≤ ?m.137) && CanSeedCenter xs n) =
+    true
+but is expected to have type
+  ((List.range (j - i - 2)).any fun n => CanSeedCenter xs (i + n)) = true
+in the application
+  ⟨?m.131, any_canSeed_of_pos hi.left ?m.140 hseed⟩
+Chan/Proofs/SameLevelSearchLead.lean:390:55: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  l ≥ 0
+  h ≥ 3
+  h - l ≥ 1
+  g ≥ 0
+  g - h ≤ -3
+  f ≥ 0
+  e ≥ 0
+  e - f ≥ 0
+where
+ e := ↑k
+ f := ↑d
+ g := ↑i
+ h := ↑j
+ l := ↑?m.137
+Chan/Proofs/SameLevelSearchLead.lean:418:6: error: Type mismatch: After simplification, term
+  hcf
+ has type
+  xs <+: ys
+but is expected to have type
+  sub.confirmed k xs past i j = true
+Chan/Proofs/SameLevelSearchLead.lean:419:57: error: Application type mismatch: The argument
+  hpre
+has type
+  (sameLevelSearchLeadRule d sub).confirmed k xs past i j = true
+but is expected to have type
+  sub.confirmed k xs past i j = true
+in the application
+  hsub k xs ys past i j hpre
+Chan/Proofs/SameLevelSearchLead.lean:430:4: error: `simp` made no progress
+Chan/Proofs/SameLevelSearchLead.lean:480:13: error: typeclass instance problem is stuck
+  LinearOrder ?m.14
+
+Note: Lean will not try to resolve this typeclass instance problem because the type argument to `LinearOrder` is a metavariable. This argument must be fully determined before Lean will try to resolve the typeclass.
+
+Hint: Adding type annotations and supplying implicit arguments to functions can give Lean more information for typeclass resolution. For example, if you have a variable `x` that you intend to be a `Nat`, but Lean reports it as having an unresolved type like `?m`, replacing `x` with `(x : Nat)` can get typeclass resolution un-stuck.
+Chan/Proofs/SameLevelSearchLead.lean:598:8: error: Tactic `subst` failed: did not find equation for eliminating 'heq'
+
+case mp.inr.inr
+P : Type u
+inst✝ : LinearOrder P
+r1 r2 : BlockRule
+dir : CoarseDirPolicy
+base : AltSeq P
+hstop1 : ∀ (ys : List (Seg P)), r1.ends 1 ys [] 0 = []
+hstop2 : ∀ (ys : List (Seg P)), r2.ends 1 ys [] 0 = []
+t1 : LocalCanonicalDecomp r1 dir base
+t2 : LocalCanonicalDecomp r2 dir base
+j1 : ℕ
+js1 : List ℕ
+hc1 : (↑t1).cuts = [0 :: j1 :: js1]
+hw1 : Walk r1 0 base.items [] 0 (j1 :: js1)
+j2 : ℕ
+js2 : List ℕ
+hc2 : (↑t2).cuts = [0 :: j2 :: js2]
+hw2 : Walk r2 0 base.items [] 0 (j2 :: js2)
+heq : True ∧ j1 = j2 ∧ js1 = js2
+⊢ ∃ tail, Walk r1 0 base.items [] 0 tail ∧ Walk r2 0 base.items [] 0 tail
+Chan/Proofs/SameLevelSearchLead.lean:699:25: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  f ≥ 0
+  e ≥ 0
+  e - f ≥ -2
+  d ≥ 0
+  d - e ≥ 3
+where
+ d := ↑xs.length
+ e := ↑i
+ f := ↑j'
+Chan/Proofs/SameLevelSearchLead.lean:792:15: error(lean.invalidField): Invalid field `joined`: The environment does not contain `Subtype.joined`, so it is not possible to project the field `joined` from an expression
+  z
+of type
+  { xs // ∀ p ∈ xs.items.zip xs.items.tail, p.1.zigEnd = p.2.zigStart }
+Chan/Proofs/SameLevelSearchLead.lean:791:77: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 1 < (↑z).items.length
+⊢ (↑z).items[i].zigEnd = (↑z).items[i + 1].zigStart
+Chan/Proofs/SameLevelSearchLead.lean:816:2: error: Tactic `generalize` failed: result is not type correct
+  ∀ (x : List (Seg P)), x[i].dir ≠ x[i + 1].dir
+
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 1 < (↑z).items.length
+ha : List.IsChain (fun a b => a.dir ≠ b.dir) (↑z).items
+⊢ (↑z).items[i].dir ≠ (↑z).items[i + 1].dir
+Chan/Proofs/SameLevelSearchLead.lean:871:8: error: Unused tactic linter: `skip` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+
+FAILED: Chan.Proofs.SameLevelSearchLead

@@ -1,0 +1,19 @@
+[BUILD] ChanTest.SameLevelSearchLeadWitnesses rc=1 (0.87s)
+STDOUT: ChanTest/SameLevelSearchLeadWitnesses.lean:92:24: error: Application type mismatch: The argument
+  Eq.symm (hu tA0)
+has type
+  (↑tA0).cuts = (↑u).cuts
+but is expected to have type
+  (↑tA).cuts = ?m.199
+in the application
+  Eq.trans (hu tA) (Eq.symm (hu tA0))
+ChanTest/SameLevelSearchLeadWitnesses.lean:95:24: error: Application type mismatch: The argument
+  Eq.symm (hu tB0)
+has type
+  (↑tB0).cuts = (↑u).cuts
+but is expected to have type
+  (↑tB).cuts = ?m.216
+in the application
+  Eq.trans (hu tB) (Eq.symm (hu tB0))
+
+FAILED: ChanTest.SameLevelSearchLeadWitnesses

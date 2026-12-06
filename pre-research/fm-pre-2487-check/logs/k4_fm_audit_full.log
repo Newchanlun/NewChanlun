@@ -1,0 +1,48 @@
+Total content files: 80
+[HEADERS] rc=0 findings=0 result=['["result","headers","green",80]']
+[SHAPE-PLAN] rc=0 findings=0 groups=21 external_libs=21 result=['["result","shape-plan","green",80]']
+[SHAPE-CLOSURE] rc=2 lines=0
+Verified external closure modules: 0
+  [SHAPE group 2 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.BigOperators.Group.Finset.Basic 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/BigOperators/Group/Finset/Basic.olean"]
+ stderr=
+  [SHAPE group 3 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.BigOperators.Group.Finset.Basic 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/BigOperators/Group/Finset/Basic.olean"]
+ stderr=
+  [SHAPE group 4 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.BigOperators.Group.Finset.Basic 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/BigOperators/Group/Finset/Basic.olean"]
+ stderr=
+  [SHAPE group 5 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.BigOperators.Group.Finset.Basic 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/BigOperators/Group/Finset/Basic.olean"]
+ stderr=
+  [SHAPE group 6 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.BigOperators.Group.Finset.Basic 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/BigOperators/Group/Finset/Basic.olean"]
+ stderr=
+  [SHAPE group 7 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.BigOperators.Group.Finset.Basic 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/BigOperators/Group/Finset/Basic.olean"]
+ stderr=
+  [SHAPE group 8 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.BigOperators.Group.Finset.Defs 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/BigOperators/Group/Finset/Defs.olean"]
+ stderr=
+  [SHAPE group 9 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.Order.Field.Rat 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/Order/Field/Rat.olean"]
+ stderr=
+  [SHAPE group 10 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.Order.Ring.Rat 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/Order/Ring/Rat.olean"]
+ stderr=
+  [SHAPE group 11 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.Order.Ring.Rat 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/Order/Ring/Rat.olean"]
+ stderr=
+  [SHAPE group 12 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Algebra.Order.Ring.Rat 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/Order/Ring/Rat.olean"]
+ stderr=
+  [SHAPE group 13 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Data.List.Chain 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Data/List/Chain.olean"]
+ stderr=
+  [SHAPE group 14 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Data.List.Chain 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Data/List/Chain.olean"]
+ stderr=
+  [SHAPE group 15 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Data.List.Chain 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Data/List/Chain.olean"]
+ stderr=
+  [SHAPE group 16 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Data.List.Chain 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Data/List/Chain.olean"]
+ stderr=
+  [SHAPE group 17 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Data.List.Chain 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Data/List/Chain.olean"]
+ stderr=
+  [SHAPE group 18 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Data.List.Dedup 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Data/List/Dedup.olean"]
+ stderr=
+  [SHAPE group 19 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Data.List.Dedup 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Data/List/Dedup.olean"]
+ stderr=
+  [SHAPE group 20 NON-GREEN] rc=2 stdout=["fault","shape","PACKAGES","非工具链模块 Mathlib.Order.Interval.Basic 的缓存未经本轮 Lake 核验：/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean/Mathlib/Order/Interval/Basic.olean"]
+ stderr=
+[SHAPE] groups_green=2/21 files_checked=80 findings=0 derives=51
+[ENV] rc=0 findings=0 locks=3562 result=['["result","env","green",41]']
+[LOCK DIFF] orig=3560 actual=3562 unchanged=3560 added=2 changed=0 removed=0
+  ADDED: Chan.Defs.Level.sameLevelSearchLeadRule (mod=Chan.Defs.Level.SameLevelSearchLead) sha256=33c7b8622551d27112e4cb8f86a34216010c6260089788043bf8d78fd5e91d3b
+  ADDED: Chan.Defs.Level.sameLevelSearchLeadRule.match_1 (mod=Chan.Defs.Level.SameLevelSearchLead) sha256=a146bb437e0f35b28605f4d9426e759bcdaae802becce4d8adfc28f9ff1f24c6

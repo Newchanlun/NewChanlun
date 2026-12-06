@@ -1,0 +1,258 @@
+[BUILD] Chan.Audit.Literal.DynamicsAndAudit rc=0 (0.33s)
+[BUILD] Chan.Audit.Literal.OrderAndCenter rc=0 (0.50s)
+[BUILD] Chan.Audit.Literal.PenAndSegment rc=0 (0.30s)
+[BUILD] Chan.Audit.Literal.SignalsAndLevels rc=0 (0.33s)
+[BUILD] Chan.Defs.Base.Kline rc=0 (0.74s)
+[BUILD] Chan.Defs.Base.Fractal rc=0 (0.84s)
+[BUILD] Chan.Defs.Base.Pen rc=0 (1.03s)
+[BUILD] Chan.Defs.Base.Segment rc=0 (1.11s)
+[BUILD] Chan.Defs.Base.Instance rc=0 (0.79s)
+[BUILD] Chan.Defs.Dynamics.Potential rc=0 (0.75s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec rc=0 (0.85s)
+[BUILD] Chan.Defs.Signal.Points rc=0 (0.84s)
+[BUILD] Chan.Defs.Dynamics.Divergence rc=0 (1.10s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse rc=0 (0.77s)
+[BUILD] Chan.Defs.Level.CleanSplit rc=0 (0.81s)
+[BUILD] Chan.Hypotheses.Dynamics rc=0 (0.85s)
+[BUILD] Chan.Proofs.SameLevelSearchLead rc=1 (1.81s)
+STDOUT: Chan/Proofs/SameLevelSearchLead.lean:483:13: error: typeclass instance problem is stuck
+  LinearOrder ?m.14
+
+Note: Lean will not try to resolve this typeclass instance problem because the type argument to `LinearOrder` is a metavariable. This argument must be fully determined before Lean will try to resolve the typeclass.
+
+Hint: Adding type annotations and supplying implicit arguments to functions can give Lean more information for typeclass resolution. For example, if you have a variable `x` that you intend to be a `Nat`, but Lean reports it as having an unresolved type like `?m`, replacing `x` with `(x : Nat)` can get typeclass resolution un-stuck.
+Chan/Proofs/SameLevelSearchLead.lean:853:2: error: unsolved goals
+case neg.up.down.up.up
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 4 ≤ (↑z).items.length
+s0 : Seg P := (↑z).items[i]
+s1 : Seg P := (↑z).items[i + 1]
+s2 : Seg P := (↑z).items[i + 2]
+s3 : Seg P := (↑z).items[i + 3]
+h01_d : s0.dir ≠ s1.dir
+h12_d : s1.dir ≠ s2.dir
+h23_d : s2.dir ≠ s3.dir
+h01_j : s0.zigEnd = s1.zigStart
+h12_j : s1.zigEnd = s2.zigStart
+h23_j : s2.zigEnd = s3.zigStart
+hcs0 :
+  CanSeedCenter (↑z).items i =
+    decide (max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi)
+hcs1 :
+  CanSeedCenter (↑z).items (i + 1) =
+    decide (max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi)
+hseed0 : ¬max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi
+hd0 : s0.dir = Dir.up
+hd1 : s1.dir = Dir.down
+hd2 : s2.dir = Dir.up
+hd3 : s3.dir = Dir.up
+⊢ max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi
+
+case neg.up.down.up.down
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 4 ≤ (↑z).items.length
+s0 : Seg P := (↑z).items[i]
+s1 : Seg P := (↑z).items[i + 1]
+s2 : Seg P := (↑z).items[i + 2]
+s3 : Seg P := (↑z).items[i + 3]
+h01_d : s0.dir ≠ s1.dir
+h12_d : s1.dir ≠ s2.dir
+h23_d : s2.dir ≠ s3.dir
+h01_j : s0.zigEnd = s1.zigStart
+h12_j : s1.zigEnd = s2.zigStart
+h23_j : s2.zigEnd = s3.zigStart
+hcs0 :
+  CanSeedCenter (↑z).items i =
+    decide (max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi)
+hcs1 :
+  CanSeedCenter (↑z).items (i + 1) =
+    decide (max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi)
+hseed0 : ¬max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi
+hd0 : s0.dir = Dir.up
+hd1 : s1.dir = Dir.down
+hd2 : s2.dir = Dir.up
+hd3 : s3.dir = Dir.down
+⊢ max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi
+
+case neg.up.down.down.up
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 4 ≤ (↑z).items.length
+s0 : Seg P := (↑z).items[i]
+s1 : Seg P := (↑z).items[i + 1]
+s2 : Seg P := (↑z).items[i + 2]
+s3 : Seg P := (↑z).items[i + 3]
+h01_d : s0.dir ≠ s1.dir
+h12_d : s1.dir ≠ s2.dir
+h23_d : s2.dir ≠ s3.dir
+h01_j : s0.zigEnd = s1.zigStart
+h12_j : s1.zigEnd = s2.zigStart
+h23_j : s2.zigEnd = s3.zigStart
+hcs0 :
+  CanSeedCenter (↑z).items i =
+    decide (max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi)
+hcs1 :
+  CanSeedCenter (↑z).items (i + 1) =
+    decide (max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi)
+hseed0 : ¬max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi
+hd0 : s0.dir = Dir.up
+hd1 : s1.dir = Dir.down
+hd2 : s2.dir = Dir.down
+hd3 : s3.dir = Dir.up
+⊢ max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi
+
+case neg.up.down.down.down
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 4 ≤ (↑z).items.length
+s0 : Seg P := (↑z).items[i]
+s1 : Seg P := (↑z).items[i + 1]
+s2 : Seg P := (↑z).items[i + 2]
+s3 : Seg P := (↑z).items[i + 3]
+h01_d : s0.dir ≠ s1.dir
+h12_d : s1.dir ≠ s2.dir
+h23_d : s2.dir ≠ s3.dir
+h01_j : s0.zigEnd = s1.zigStart
+h12_j : s1.zigEnd = s2.zigStart
+h23_j : s2.zigEnd = s3.zigStart
+hcs0 :
+  CanSeedCenter (↑z).items i =
+    decide (max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi)
+hcs1 :
+  CanSeedCenter (↑z).items (i + 1) =
+    decide (max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi)
+hseed0 : ¬max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi
+hd0 : s0.dir = Dir.up
+hd1 : s1.dir = Dir.down
+hd2 : s2.dir = Dir.down
+hd3 : s3.dir = Dir.down
+⊢ max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi
+
+case neg.down.up.up.up
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 4 ≤ (↑z).items.length
+s0 : Seg P := (↑z).items[i]
+s1 : Seg P := (↑z).items[i + 1]
+s2 : Seg P := (↑z).items[i + 2]
+s3 : Seg P := (↑z).items[i + 3]
+h01_d : s0.dir ≠ s1.dir
+h12_d : s1.dir ≠ s2.dir
+h23_d : s2.dir ≠ s3.dir
+h01_j : s0.zigEnd = s1.zigStart
+h12_j : s1.zigEnd = s2.zigStart
+h23_j : s2.zigEnd = s3.zigStart
+hcs0 :
+  CanSeedCenter (↑z).items i =
+    decide (max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi)
+hcs1 :
+  CanSeedCenter (↑z).items (i + 1) =
+    decide (max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi)
+hseed0 : ¬max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi
+hd0 : s0.dir = Dir.down
+hd1 : s1.dir = Dir.up
+hd2 : s2.dir = Dir.up
+hd3 : s3.dir = Dir.up
+⊢ max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi
+
+case neg.down.up.up.down
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 4 ≤ (↑z).items.length
+s0 : Seg P := (↑z).items[i]
+s1 : Seg P := (↑z).items[i + 1]
+s2 : Seg P := (↑z).items[i + 2]
+s3 : Seg P := (↑z).items[i + 3]
+h01_d : s0.dir ≠ s1.dir
+h12_d : s1.dir ≠ s2.dir
+h23_d : s2.dir ≠ s3.dir
+h01_j : s0.zigEnd = s1.zigStart
+h12_j : s1.zigEnd = s2.zigStart
+h23_j : s2.zigEnd = s3.zigStart
+hcs0 :
+  CanSeedCenter (↑z).items i =
+    decide (max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi)
+hcs1 :
+  CanSeedCenter (↑z).items (i + 1) =
+    decide (max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi)
+hseed0 : ¬max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi
+hd0 : s0.dir = Dir.down
+hd1 : s1.dir = Dir.up
+hd2 : s2.dir = Dir.up
+hd3 : s3.dir = Dir.down
+⊢ max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi
+
+case neg.down.up.down.up
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 4 ≤ (↑z).items.length
+s0 : Seg P := (↑z).items[i]
+s1 : Seg P := (↑z).items[i + 1]
+s2 : Seg P := (↑z).items[i + 2]
+s3 : Seg P := (↑z).items[i + 3]
+h01_d : s0.dir ≠ s1.dir
+h12_d : s1.dir ≠ s2.dir
+h23_d : s2.dir ≠ s3.dir
+h01_j : s0.zigEnd = s1.zigStart
+h12_j : s1.zigEnd = s2.zigStart
+h23_j : s2.zigEnd = s3.zigStart
+hcs0 :
+  CanSeedCenter (↑z).items i =
+    decide (max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi)
+hcs1 :
+  CanSeedCenter (↑z).items (i + 1) =
+    decide (max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi)
+hseed0 : ¬max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi
+hd0 : s0.dir = Dir.down
+hd1 : s1.dir = Dir.up
+hd2 : s2.dir = Dir.down
+hd3 : s3.dir = Dir.up
+⊢ max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi
+
+case neg.down.up.down.down
+P : Type u
+inst✝ : LinearOrder P
+z : Zigzag P
+i : ℕ
+hi : i + 4 ≤ (↑z).items.length
+s0 : Seg P := (↑z).items[i]
+s1 : Seg P := (↑z).items[i + 1]
+s2 : Seg P := (↑z).items[i + 2]
+s3 : Seg P := (↑z).items[i + 3]
+h01_d : s0.dir ≠ s1.dir
+h12_d : s1.dir ≠ s2.dir
+h23_d : s2.dir ≠ s3.dir
+h01_j : s0.zigEnd = s1.zigStart
+h12_j : s1.zigEnd = s2.zigStart
+h23_j : s2.zigEnd = s3.zigStart
+hcs0 :
+  CanSeedCenter (↑z).items i =
+    decide (max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi)
+hcs1 :
+  CanSeedCenter (↑z).items (i + 1) =
+    decide (max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi)
+hseed0 : ¬max (max s0.range.lo s1.range.lo) s2.range.lo ≤ min (min s0.range.hi s1.range.hi) s2.range.hi
+hd0 : s0.dir = Dir.down
+hd1 : s1.dir = Dir.up
+hd2 : s2.dir = Dir.down
+hd3 : s3.dir = Dir.down
+⊢ max (max s1.range.lo s2.range.lo) s3.range.lo ≤ min (min s1.range.hi s2.range.hi) s3.range.hi
+Chan/Proofs/SameLevelSearchLead.lean:856:6: error: unexpected token 'try'; expected command
+
+FAILED: Chan.Proofs.SameLevelSearchLead

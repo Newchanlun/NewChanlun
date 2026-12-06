@@ -1,0 +1,13 @@
+Total content files: 80
+[HEADERS] rc=0 findings=0 result=['["result","headers","green",80]']
+[SHAPE-PLAN] rc=0 findings=0 groups=21 external_libs=21 result=['["result","shape-plan","green",80]']
+[SHAPE-CLOSURE] rc=0 lines=3423
+Verified external closure modules: 3422
+[SHAPE] groups_green=21/21 files_checked=80 findings=0 derives=115
+  NEW_FILE_SHAPE: ["file","Chan/Proofs/SameLevelSearchLead.lean","Chan.Proofs.SameLevelSearchLead",60]
+  NEW_FILE_SHAPE: ["file","ChanTest/SameLevelSearchLeadWitnesses.lean","ChanTest.SameLevelSearchLeadWitnesses",16]
+  NEW_FILE_SHAPE: ["file","Chan/Defs/Level/SameLevelSearchLead.lean","Chan.Defs.Level.SameLevelSearchLead",6]
+[ENV] rc=0 findings=0 locks=3562 result=['["result","env","green",41]']
+[LOCK DIFF] orig=3560 actual=3562 unchanged=3560 added=2 changed=0 removed=0
+  ADDED: Chan.Defs.Level.sameLevelSearchLeadRule (mod=Chan.Defs.Level.SameLevelSearchLead) sha256=33c7b8622551d27112e4cb8f86a34216010c6260089788043bf8d78fd5e91d3b
+  ADDED: Chan.Defs.Level.sameLevelSearchLeadRule.match_1 (mod=Chan.Defs.Level.SameLevelSearchLead) sha256=a146bb437e0f35b28605f4d9426e759bcdaae802becce4d8adfc28f9ff1f24c6
