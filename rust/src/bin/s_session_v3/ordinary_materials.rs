@@ -244,6 +244,9 @@ impl OrdinaryAuditMaterials {
     }
 }
 impl NodeSource for AuditMaterialSource<'_, '_> {
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.reader.allow_verified_read_dedupe()
+    }
     fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
         Ok(match self.checked_read(digest)? {
             None => NodeRead::Missing,

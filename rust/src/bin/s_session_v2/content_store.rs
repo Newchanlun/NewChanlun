@@ -2215,6 +2215,10 @@ impl<'a> ReadStore<'a> {
 /// 作用域内同一摘要第二次读取交出第一次 F 核验通过的原件，不再发 SQL，但每次重新执行 F
 /// （命中不等于 F 成功）；未命中照旧真读，核验读成功后入表。
 impl NodeSource for ReadStore<'_> {
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.frames.is_some()
+    }
+
     fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
         if let Some(frame) = self.frames().as_ref().and_then(|f| f.frames.get(digest)) {
             let (tag, body) =

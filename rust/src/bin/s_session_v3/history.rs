@@ -3940,8 +3940,16 @@ impl NodeSource for HashReader<'_> {
         self.audit_full_arrays
             && (self.native_measured() || (self.budget.is_none() && self.deadline.is_none()))
     }
+    fn preserve_sequence_read_trace(&self) -> bool {
+        matches!(&self.source, ReadOwner::Dynamic(s) if s.preserve_sequence_read_trace())
+    }
     fn allow_verified_read_dedupe(&self) -> bool {
         self.ordinary_unmetered_fast_qualified()
+            && matches!(
+                &self.source,
+                ReadOwner::Dynamic(s)
+                    if s.allow_verified_read_dedupe() && !s.preserve_sequence_read_trace()
+            )
     }
     fn max_render_bytes(&self) -> Option<u64> {
         match (self.max_render_bytes, self.source.max_render_bytes()) {
@@ -9716,6 +9724,127 @@ mod manifest_template_coverage_tests {
             sc::code::SOURCE
         );
         assert_eq!(gate.later_reads, 0, "停止门之前不得预读下一成员正文");
+    }
+
+    #[test]
+    fn hash_reader_inherits_inner_job_refusal_and_trace_requirement_for_read_dedupe() {
+        struct FaultOnNthRead {
+            nodes: sc::MemoryNodes,
+            target: NodeDigest,
+            fail_on: usize,
+            hits: usize,
+            allow_dedupe: bool,
+            preserve_trace: bool,
+        }
+        impl sc::NodeSource for FaultOnNthRead {
+            fn allow_verified_read_dedupe(&self) -> bool {
+                self.allow_dedupe
+            }
+            fn preserve_sequence_read_trace(&self) -> bool {
+                self.preserve_trace
+            }
+            fn read(&mut self, d: &NodeDigest) -> Result<sc::NodeRead, sc::CodecError> {
+                if *d == self.target {
+                    self.hits += 1;
+                    if self.hits == self.fail_on {
+                        return Err(sc::CodecError::new("injected_fault", "nth read fault"));
+                    }
+                }
+                self.nodes.read(d)
+            }
+        }
+
+        let make_job = || {
+            sc::job::Job::new(
+                sc::job::JobLimits {
+                    max_total_wire_bytes: 1 << 20,
+                    max_total_node_bytes: 1 << 20,
+                    max_total_nodes: 10_000,
+                    max_total_records: 10_000,
+                    max_total_requests: 10_000,
+                    max_elapsed_ms: 60_000,
+                    max_staged_bytes: 1 << 20,
+                    max_store_bytes: 1 << 20,
+                },
+                sc::job::Existing {
+                    store_bytes: 0,
+                    staged_bytes: 0,
+                },
+                Box::new(std::time::Instant::now),
+            )
+            .unwrap()
+        };
+
+        let mut nodes = sc::MemoryNodes::new();
+        let key_digest = sc::write_value(&mut nodes, &sc::Value::string("k"))
+            .unwrap()
+            .digest;
+        let key_arr = sc::write_value(
+            &mut nodes,
+            &sc::Value::Array(vec![
+                sc::Value::Object(vec![("k".into(), sc::Value::string("x"))]),
+                sc::Value::Object(vec![("k".into(), sc::Value::string("y"))]),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let leaf = sc::write_value(&mut nodes, &sc::Value::string("leaf")).unwrap();
+        let leaf_arr = sc::write_value(
+            &mut nodes,
+            &sc::Value::Object(vec![
+                (
+                    "a".into(),
+                    sc::Value::Array(vec![sc::Value::Edge(leaf.digest)]),
+                ),
+                ("b".into(), sc::Value::Edge(leaf.digest)),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+
+        // HashReader -> JobNodeSource -> opt-in source：外层无限额也不得绕过内层 Job 的拒绝。
+        for (root, target, fail_on) in [
+            (&key_arr, key_digest, 2usize),
+            (&leaf_arr, leaf.digest, 2usize),
+        ] {
+            let mut inner_src = FaultOnNthRead {
+                nodes: nodes.clone(),
+                target,
+                fail_on,
+                hits: 0,
+                allow_dedupe: true,
+                preserve_trace: false,
+            };
+            let mut job = make_job();
+            let mut job_src = sc::job::JobNodeSource::new(&mut job, &mut inner_src);
+            let mut reader = HashReader::new(&mut job_src);
+            assert!(!sc::NodeSource::allow_verified_read_dedupe(&reader));
+            assert_eq!(
+                sc::verify_refview(&mut reader, root.into(), sc::Mode::Public)
+                    .unwrap_err()
+                    .code(),
+                "injected_fault"
+            );
+        }
+
+        // 内层要求 preserve_sequence_read_trace=true 时，外层 HashReader 必须透传并禁止去重。
+        let mut trace_src = FaultOnNthRead {
+            nodes: nodes.clone(),
+            target: key_digest,
+            fail_on: 2,
+            hits: 0,
+            allow_dedupe: true,
+            preserve_trace: true,
+        };
+        let mut reader = HashReader::new(&mut trace_src);
+        assert!(sc::NodeSource::preserve_sequence_read_trace(&reader));
+        assert!(!sc::NodeSource::allow_verified_read_dedupe(&reader));
+        assert_eq!(
+            sc::verify_refview(&mut reader, (&key_arr).into(), sc::Mode::Public)
+                .unwrap_err()
+                .code(),
+            "injected_fault"
+        );
     }
 }
 

@@ -5507,7 +5507,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     #[inline]
     fn allow_plain_read_dedupe(&self) -> bool {
         self.work.is_none()
-            && matches!(self.source, CodecContext::Source(src) if src.allow_verified_read_dedupe())
+            && matches!(&self.source, CodecContext::Source(src) if src.allow_verified_read_dedupe())
             && !self.source.preserve_sequence_read_trace()
     }
 
@@ -10554,19 +10554,17 @@ mod verified_public_subroots_tests {
         };
         verify_refview(&mut fault_key_direct, (&shared_arr).into(), Mode::Public).unwrap();
 
-        // elem_count SEQ_LEAF 故障回归：outer=[inner([leaf]), leaf]，LIFO 先核 leaf 入 seen，
-        // 随后 inner 的 SEQ_LEAF 发起对 leaf 的第 3 次读取。
+        // elem_count SEQ_LEAF 故障回归：outer={"a":[leaf],"b":leaf}，field_agg 先把 "a"([leaf]) 与 "b"(leaf)
+        // 入栈，LIFO 先核 leaf 入 seen（第 1 次读 leaf），随后核 [leaf] 的 SEQ_LEAF 发起第 2 次读 leaf。
         let leaf_built = write_value(&mut source.nodes, &Value::string("shared_leaf")).unwrap();
-        let inner_arr = write_value(
-            &mut source.nodes,
-            &Value::Array(vec![Value::Edge(leaf_built.digest)]),
-        )
-        .unwrap();
         let outer_arr = write_value(
             &mut source.nodes,
-            &Value::Array(vec![
-                Value::Edge(inner_arr.digest),
-                Value::Edge(leaf_built.digest),
+            &Value::Object(vec![
+                (
+                    "a".into(),
+                    Value::Array(vec![Value::Edge(leaf_built.digest)]),
+                ),
+                ("b".into(), Value::Edge(leaf_built.digest)),
             ]),
         )
         .unwrap()
@@ -10574,7 +10572,7 @@ mod verified_public_subroots_tests {
         let mut fault_leaf_default = FaultOnNthRead {
             nodes: source.nodes.clone(),
             target: leaf_built.digest,
-            fail_on: 3,
+            fail_on: 2,
             hits: 0,
             allow_dedupe: false,
         };
@@ -10587,7 +10585,7 @@ mod verified_public_subroots_tests {
         let mut fault_leaf_optin = FaultOnNthRead {
             nodes: source.nodes.clone(),
             target: leaf_built.digest,
-            fail_on: 3,
+            fail_on: 2,
             hits: 0,
             allow_dedupe: true,
         };
@@ -10602,7 +10600,7 @@ mod verified_public_subroots_tests {
         let mut fault_leaf_direct = FaultOnNthRead {
             nodes: source.nodes.clone(),
             target: leaf_built.digest,
-            fail_on: 3,
+            fail_on: 2,
             hits: 0,
             allow_dedupe: true,
         };
