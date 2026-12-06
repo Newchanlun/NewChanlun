@@ -35,8 +35,8 @@ inductive PivotRule where
   deriving DecidableEq
 
 /-- 线段规则配置二元组：指定突破确认门与待破坏顶点门。
-具体走法按是否为 `.main` 整体分派（并非独立可组合开关）：工作列并入、起价并列基准、
-第二种同笔冲突顺序以及多候选竞争次序仅在 `.main` 路径启用，另三种非主配置保持各自原路径。
+具体走法按是否为 `.main` 整体分派（并非独立可组合开关）：主配置专用的是工作列并入、
+有缺口时同笔先判双信号、候选按最早可确认前缀竞争。无缺口时，非主配置的旧观察器也会在起价并列时回查原始首笔终点 `base`。
 [071:40] 特征序列的分型中，第一元素就是以该假设转折点前线段的最后一个特征元素，第二个元素，就是从这转折点开始的第一笔，显然，这两者之间是同方向的，因此，如果这两者之间有缺口，那么就是第二种情况，否则就是第一种，然后根据定义来考察就可以。 -/
 structure SegRuleConfig where
   breakConfirm : BreakConfirmRule
@@ -309,8 +309,9 @@ def splicePen? (f p : Pen P) : Option (Pen P) :=
     some ⟨f.start, ⟨p.stop.pivot, some f.start.pivot, by simpa using h⟩, rfl⟩
   else none
 
-/-- `.main` 第一种确认前的首笔并入定位：从指定游标 `i` 起扫描余列，遇确认条件即停止，
-记录最后一次反向笔终点位于当前中心远端 `L` 的原向侧或相等处的下标（生产调用初始 `i = 1`、`last = 0`，返回后侧全列的零基偏移，0 表示不并入）。
+/-- `.main` 第一种确认前的首笔并入定位：从指定游标 `i` 起扫描余列。遇反向笔，若起价不等于 `tip` 且终价沿反向严格越过 `L`，
+或起价等于 `tip` 且终价沿反向严格越过 `base`，则停止扫描并返回 `last`；
+否则记录最后一次反向笔终点位于当前中心远端 `L` 的原向侧或相等处的下标（生产调用初始 `i = 1`、`last = 0`，返回后侧全列的零基偏移，0 表示不并入）。
 `079:60` 仅证 34 与 56 的具体并入动作；游标定位、冻结传递与起价并列回查 `base` 为本实现选择（研究与独审见 #2474）。 -/
 def markFirstAbsorb (d : Dir) (tip base L : P) (i last : Nat) : List (Pen P) → Nat
   | [] => last
@@ -428,8 +429,8 @@ where
         let n := 3 + s.more.length
         if s.endedBy.isSome then s :: walk rule (i+n) (rest.drop n) fuel else [s]
 
-  /-- `.main` 工作列递归推进：按首次可确认前缀选段，仅在第一种确认且满足对应编辑条件时
-  按首笔并入与确认笔单次闭包含并入约化余列并更新坐标映射 `pos`；每段半开切片按 `pos` 投回原笔列 `orig`
+  /-- `.main` 工作列递归推进：按首次可确认前缀选段。每次确认都将下一轮的工作坐标推进到本段之后；
+  只有第一种确认且编辑条件成立时才约化余列，并把额外跳过的工作笔数计入坐标映射 `pos`。每段半开切片按 `pos` 投回原笔列 `orig`
   经 `segmentOfPens` 构造 `Segment`，若原切片不成段则跳过该行（开放尾段原切片不成段时返回空）。 -/
   walkMain (orig : List (Pen P)) (pos : Nat → Nat) (rest : List (Pen P)) : Nat → List (Segment P)
     | 0 => []
