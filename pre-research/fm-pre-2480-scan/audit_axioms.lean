@@ -1,4 +1,4 @@
-import all ChanExplore.ScanTight2480
+import ChanExplore.ScanTight2480
 import Lean
 
 /-!

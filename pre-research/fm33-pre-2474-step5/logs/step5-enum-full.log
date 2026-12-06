@@ -1,0 +1,34 @@
+[progress 10/110 last=UP 0->4->3] tot=1260168 SM!=Main=239164 SM!=D3=222929 D3!=Next=2238 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 20/110 last=UP 1->3->2] tot=2418216 SM!=Main=383163 SM!=D3=372125 D3!=Next=3504 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 30/110 last=UP 2->3->0] tot=3523064 SM!=Main=494965 SM!=D3=489668 D3!=Next=4650 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 40/110 last=UP 2->5->3] tot=4684689 SM!=Main=631887 SM!=D3=626647 D3!=Next=6070 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 50/110 last=UP 3->5->4] tot=5687447 SM!=Main=712325 SM!=D3=711137 D3!=Next=6942 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 60/110 last=DOWN 1->0->5] tot=6690205 SM!=Main=719297 SM!=D3=733275 D3!=Next=6942 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 70/110 last=DOWN 3->0->1] tot=7692963 SM!=Main=799735 SM!=D3=817765 D3!=Next=7814 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 80/110 last=DOWN 3->2->4] tot=8854588 SM!=Main=936657 SM!=D3=954744 D3!=Next=9234 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 90/110 last=DOWN 4->1->5] tot=9959436 SM!=Main=1048459 SM!=D3=1072287 D3!=Next=10380 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 100/110 last=DOWN 5->0->5] tot=11117484 SM!=Main=1192458 SM!=D3=1221483 D3!=Next=11646 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+[progress 110/110 last=DOWN 5->4->5] tot=12377622 SM!=Main=1431622 SM!=D3=1444412 D3!=Next=13884 other=0 rw(M,V17,V12b,SM)=(0,0,0,0)
+ELAPSED_MS=621637
+=== FULL 0..5, 1..11 (12,377,622 chains) ===
+TOTAL: all=12377622 (1..10=3523034, 11=8854588)
+DIFFS(1..11): SM!=Main=1431622 SM!=D3=1444412 SM!=Next=1458296 SM!=V12b=348748 SM!=V12aSw=61876 | D3!=Main=1954818 D3!=Next=13884 V12b!=Main=1097066
+DIFFS(1..10): SM!=Main=272270 SM!=D3=346082
+CAUSES(SM!=Main,1..11): has(F,C,S,T)=(905866,523680,2076,0) | only(F,C,S,T)=(905866,523680,2076,0) multi=0 other=0
+REWRITES(1..11): Main=0 SM=0 V12b=0 V17=0
+RAW_BAD(C/O): SM=0/0 V12b=0/0 V17=0/0
+  onlyFirst: len=8 UP v=[0, 1, 0, 2, 0, 2, 1, 2, 0] | SM=[(0->3,N),(3->8,O)] Main=[(0->7,O)]
+  onlyConfirm: len=9 UP v=[0, 1, 0, 2, 1, 2, 0, 1, 0, 2] | SM=[(0->3,N),(3->8,O)] Main=[(0->3,N),(3->6,N),(6->9,O)]
+  onlySecond: len=9 UP v=[0, 1, 0, 3, 2, 3, 0, 2, 1, 4] | SM=[(0->3,F),(3->6,N),(6->9,O)] Main=[(0->9,O)]
+  onlyTime: none
+  multi: none
+  other: none
+  SM!=D3: len=6 UP v=[0, 1, 0, 2, 1, 2, 0] | SM=[(0->3,N),(3->6,O)] D3=[(0->5,O)]
+  SM!=Next: len=6 UP v=[0, 1, 0, 2, 1, 2, 0] | SM=[(0->3,N),(3->6,O)] Next=[(0->5,O)]
+  SM!=V12b: len=8 UP v=[0, 1, 0, 2, 0, 2, 1, 2, 0] | SM=[(0->3,N),(3->8,O)] V12b=[(0->7,O)]
+  SM!=V12aSw: len=11 UP v=[0, 1, 0, 2, 1, 2, 0, 1, 0, 1, 0, 2] | SM=[(0->3,N),(3->8,N),(8->11,O)] V12aSw=[(0->3,N),(3->10,O)]
+  rwMain: none
+  rwV17: none
+  rwV12b: none
+  badV12b: none
+  badV17: none

@@ -1,0 +1,75 @@
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.Chan.Proofs.Fm10bExpandBranch.firstBreakOrExpandS0?.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.Chan.Proofs.Fm10bExpandBranch.firstBreakOrExpandS0?.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.center_stop_ge_three [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.center_stop_ge_three._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.findSome?_append_none []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.findSome?_congr_local []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.findSome?_map_opt_local []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.firstBreakOrExpandTight?.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.firstBreakOrExpandTight?.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand?._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand?._simp_1_3 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand?._simp_1_4 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.gateA_eq_false_of_gt_stop [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.gateA_eq_false_of_gt_stop._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.gateB_eq_false_of_gt_stop [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.gateB_eq_false_of_gt_stop._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.range_add_succ_aux [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.range_add_succ_aux._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.range_map_split_two [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.range_map_split_two._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.scanHitWith?_tight_eq._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.scanHitWith?_tight_eq._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.scanHitWith?_tight_eq._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.scanStep_eq_none_of_gt_stop [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.thirdAt_eq_false_of_gt_stop [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.thirdAt_eq_false_of_gt_stop._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.thirdAt_eq_false_of_gt_stop._simp_1_1 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.thirdAt_eq_false_of_gt_stop._simp_1_2 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.ChanExplore.ScanTight2480.thirdAt_eq_false_of_gt_stop._simp_1_3 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.List.findSome?.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.List.findSome?.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.ScanTight2480 _private.ChanExplore.ScanTight2480.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.completesUncappedTight_eq [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.firstBreakOrExpandTight?_eq_firstBreakOrExpand? [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.firstBreakOrExpandTight?_eq_scanHitBTight? [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.firstBreakOrExpandTightNoUpper?_eq_firstBreakOrExpand? [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.firstOnlineBreakOrExpand?_eq_onlineScanHitB? [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.firstOnlineBreakOrExpandTight?_eq_firstOnlineBreakOrExpand? [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.firstOnlineBreakOrExpandTight?_eq_onlineScanHitBTight? [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.noCapRuleTight_confirmed_eq [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.noCapRuleTight_eq_noCapRule [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.noCapRuleTight_rank_eq [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.onlineScanHitBTight?_eq_onlineScanHitB? [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.sameLevelRule_noCapRuleTight_eq [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.scanHitATight?_eq_scanHitA? [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.scanHitBTight?_eq_scanHitB? [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.scanHitS0_tight_ne [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.ScanTight2480 ChanExplore.ScanTight2480.scanHitWith?_tight_eq [propext, Quot.sound]
+AXIOM_SUMMARY total_theorems=49 pub=16 priv=33 union_axioms=[propext, Quot.sound]

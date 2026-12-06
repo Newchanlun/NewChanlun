@@ -164,3 +164,5 @@ PartB3ShapeAndNucleation:189、211 均写有 htj : TrueJoined base.items，以�
 本目录为 /Volumes/AgentStorage/fm/tmp/fm-pre-2493-dual-audit/。独立基准、作者方案、小方案分别在 baseline/、trial/、small/。按 REPRO.md 可复算。锁核对看 logs/lock-baseline.json、logs/lock-trial.json、logs/lock-small.json；失败声明逐名位置与配对看 logs/failures.txt、logs/failure-comparison.txt。核心证明重编及完整公理清单在 logs/research.log、logs/axioms.log。新增反例与保留条件见 research/AuditParity.lean、research/AuditStrictParity.lean；第 0 层真实端价见 research/AuditParse.lean；小方案的帧、奇偶、真实塔分别见 small/AuditSmallFrame.lean、small/AuditSmallParity.lean、small/AuditSmallMarket.lean。
 
 历史与实测口径分别在 evidence/2320-rulings.md、evidence/2296-semantic.md、evidence/formalization.yaml、evidence/020.md、logs/batch.log、logs/metric-semantics.log、logs/market-source.log、logs/market.log。镜像分支为 wip/fm-pre-research-mirror，提交标题 mirror(pre-research): 2493-dual-audit。提交号在首次完整收录本报告的提交生成后记录于本地回执。
+
+镜像提交 SHA：0c78e7add2976f9847268023a2b9ac6c27e66801。已核对该提交内的完整报告与推送前本地正文一致；本行是推送后的本地回执。

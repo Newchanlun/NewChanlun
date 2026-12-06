@@ -1,0 +1,317 @@
+Wrote logs/replace-trial.patch
+[BUILD] Chan.Smoke
+[OK] Chan.Smoke (1.21s)
+[BUILD] Chan
+[OK] Chan (0.20s)
+[BUILD] Chan.Audit.Literal.DynamicsAndAudit
+[OK] Chan.Audit.Literal.DynamicsAndAudit (0.33s)
+[BUILD] Chan.Audit.Literal.OrderAndCenter
+[OK] Chan.Audit.Literal.OrderAndCenter (0.53s)
+[BUILD] Chan.Audit.Literal.PenAndSegment
+[OK] Chan.Audit.Literal.PenAndSegment (0.32s)
+[BUILD] Chan.Audit.Literal.SignalsAndLevels
+[OK] Chan.Audit.Literal.SignalsAndLevels (0.35s)
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (0.62s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.80s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.80s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.73s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.86s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.76s)
+[BUILD] Chan.Audit.Separation.CenterChoice
+[OK] Chan.Audit.Separation.CenterChoice (1.08s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.71s)
+[BUILD] Chan.Defs.Base.Kline
+[OK] Chan.Defs.Base.Kline (0.76s)
+[BUILD] Chan.Defs.Base.Fractal
+[OK] Chan.Defs.Base.Fractal (0.76s)
+[BUILD] Chan.Defs.Base.Pen
+[OK] Chan.Defs.Base.Pen (0.92s)
+[BUILD] Chan.Defs.Base.Segment
+[OK] Chan.Defs.Base.Segment (0.91s)
+[BUILD] Chan.Defs.Base.Instance
+[OK] Chan.Defs.Base.Instance (0.74s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.70s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.69s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.73s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.83s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.73s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.72s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.77s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.98s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.74s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.69s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.84s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.73s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.69s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.72s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.76s)
+[BUILD] Chan.Hypotheses.Dynamics
+[OK] Chan.Hypotheses.Dynamics (0.83s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (1.97s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[FAIL] Chan.Proofs.InterfaceLaws (3.67s)
+Chan/Proofs/InterfaceLaws.lean:685:65: error: This simp argument is unused:
+  List.length_map
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [extRun_mapEmb, window?_mapEmb, Option.bind_eq_bind]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+Chan/Proofs/InterfaceLaws.lean:1226:61: error: This simp argument is unused:
+  List.length_map
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [extRun_dual, window?_dual, Option.bind_eq_bind]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+[SKIP] Chan.Proofs.CanonicalTowerExistence (blocked by Chan.Proofs.InterfaceLaws)
+[SKIP] Chan.Proofs.CanonicalTowerHistory (blocked by Chan.Proofs.CanonicalTowerExistence)
+[BUILD] Chan.Proofs.Fm10bExpandBranch
+[FAIL] Chan.Proofs.Fm10bExpandBranch (2.67s)
+Chan/Proofs/Fm10bExpandBranch.lean:363:6: error: unsolved goals
+case neg.e_a
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+req : Bool
+z : Center P
+next : Seg P
+hext : ¬decide (z.extendsWith next) = true
+⊢ [z.stop - 1, z.stop] = List.map (fun x => z.stop - 1 + x) (List.range (xs.length - (z.stop - 1)))
+Chan/Proofs/Fm10bExpandBranch.lean:607:8: error: Tactic `rfl` failed: The left-hand side
+  List.findSome?
+    (fun k =>
+      match xs[k]?, fun leave =>
+        match xs[k + 1]?, fun back =>
+          if z.thirdAt back.dir.flip xs k = true then
+            some
+              (if
+                    (match back.dir.flip with
+                        | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                        | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                      true then
+                  k
+                else k + 1,
+                hasExpansionAfter xs z k)
+          else
+            if
+                (!true && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) &&
+                      (match back.dir.flip with
+                        | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                        | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
+                    hasExpansionAfter xs z k) =
+                  true then
+              some
+                (if
+                      (match back.dir.flip with
+                          | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                          | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                        true then
+                    k
+                  else k + 1,
+                  true)
+            else none with
+        | none, x => none
+        | some a, f => f a with
+      | none, x => none
+      | some a, f => f a)
+    [z.stop - 1, z.stop]
+is not definitionally equal to the right-hand side
+  List.findSome?
+    (fun k =>
+      match xs[k]?, fun leave =>
+        match xs[k + 1]?, fun back =>
+          if z.thirdAt back.dir.flip xs k = true then
+            some
+              (if
+                    (match back.dir.flip with
+                        | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                        | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                      true then
+                  k
+                else k + 1,
+                hasExpansionAfter xs z k)
+          else
+            if
+                (!true &&
+                      (match back.dir.flip with
+                        | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                        | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
+                    hasExpansionAfter xs z k) =
+                  true then
+              some
+                (if
+                      (match back.dir.flip with
+                          | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                          | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                        true then
+                    k
+                  else k + 1,
+                  true)
+            else none with
+        | none, x => none
+        | some a, f => f a with
+      | none, x => none
+      | some a, f => f a)
+    (List.map (fun x => z.stop - 1 + x) (List.range (xs.length - (z.stop - 1))))
+
+case some.some.isFalse
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+z : Center P
+next : Seg P
+h✝ : ¬decide (z.extendsWith next) = true
+⊢ List.findSome?
+      (fun k =>
+        match xs[k]?, fun leave =>
+          match xs[k + 1]?, fun back =>
+            if z.thirdAt back.dir.flip xs k = true then
+              some
+                (if
+                      (match back.dir.flip with
+                          | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                          | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                        true then
+                    k
+                  else k + 1,
+                  hasExpansionAfter xs z k)
+            else
+              if
+                  (!true && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) &&
+                        (match back.dir.flip with
+                          | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                          | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
+                      hasExpansionAfter xs z k) =
+                    true then
+                some
+                  (if
+                        (match back.dir.flip with
+                            | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                            | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                          true then
+                      k
+                    else k + 1,
+                    true)
+              else none with
+          | none, x => none
+          | some a, f => f a with
+        | none, x => none
+        | some a, f => f a)
+      [z.stop - 1, z.stop] =
+    List.findSome?
+      (fun k =>
+        match xs[k]?, fun leave =>
+          match xs[k + 1]?, fun back =>
+            if z.thirdAt back.dir.flip xs k = true then
+              some
+                (if
+                      (match back.dir.flip with
+                          | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                          | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                        true then
+                    k
+                  else k + 1,
+                  hasExpansionAfter xs z k)
+            else
+              if
+                  (!true &&
+                        (match back.dir.flip with
+                          | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                          | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
+                      hasExpansionAfter xs z k) =
+                    true then
+                some
+                  (if
+                        (match back.dir.flip with
+                            | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                            | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                          true then
+                      k
+                    else k + 1,
+                    true)
+              else none with
+          | none, x => none
+          | some a, f => f a with
+        | none, x => none
+        | some a, f => f a)
+      (List.map (fun x => z.stop - 1 + x) (List.range (xs.length - (z.stop - 1))))
+Chan/Proofs/Fm10bExpandBranch.lean:621:2: error: Tactic `rfl` failed: The left-hand side
+  List.findSome? (fun t => firstBreakOrExpand? (List.take t xs) seed true) (List.range (xs.length + 1))
+is not definitionally equal to the right-hand side
+  List.findSome? (fun t => firstBreakOrExpandS0? (List.take t xs) seed true) (List.range (xs.length + 1))
+
+P : Type
+inst✝ : LinearOrder P
+xs : List (Seg P)
+seed : ℕ
+⊢ List.findSome? (fun t => firstBreakOrExpand? (List.take t xs) seed true) (List.range (xs.length + 1)) =
+    List.findSome? (fun t => firstBreakOrExpandS0? (List.take t xs) seed true) (List.range (xs.length + 1))
+[BUILD] Chan.Proxy.Ema
+[OK] Chan.Proxy.Ema (0.84s)
+[BUILD] Chan.Proxy.MaArea
+[OK] Chan.Proxy.MaArea (0.76s)
+[BUILD] Chan.Proxy.Macd
+[OK] Chan.Proxy.Macd (0.76s)
+[BUILD] ChanChallenge.BuildAnchor
+[OK] ChanChallenge.BuildAnchor (0.18s)
+[BUILD] ChanDyn.Agents
+[OK] ChanDyn.Agents (0.82s)
+[BUILD] ChanDyn.BuildAnchor
+[OK] ChanDyn.BuildAnchor (0.17s)
+[BUILD] ChanDyn.Field
+[OK] ChanDyn.Field (0.79s)
+[BUILD] ChanDyn.Well
+[OK] ChanDyn.Well (0.78s)
+[BUILD] ChanDyn.Thrust
+[OK] ChanDyn.Thrust (0.84s)
+[BUILD] ChanExplore.Search
+[OK] ChanExplore.Search (0.24s)
+[BUILD] ChanExplore.Examples
+[OK] ChanExplore.Examples (9.91s)
+[BUILD] ChanExplore
+[OK] ChanExplore (0.20s)
+[BUILD] ChanExplore.Bench
+[OK] ChanExplore.Bench (0.31s)
+[BUILD] ChanExplore.BuildAnchor
+[OK] ChanExplore.BuildAnchor (0.17s)
+[BUILD] ChanTest.Fm10bChoiceSignal
+[OK] ChanTest.Fm10bChoiceSignal (1.03s)
+[BUILD] ChanTest.Fm10bChoiceCases
+[OK] ChanTest.Fm10bChoiceCases (0.93s)
+[BUILD] ChanTest.Fm10bParity
+[OK] ChanTest.Fm10bParity (1.14s)
+[BUILD] ChanTest.Fm10bPerfect
+[OK] ChanTest.Fm10bPerfect (0.82s)
+[BUILD] ChanTest.Probe
+[OK] ChanTest.Probe (0.18s)
+
+=== SUMMARY ===
+TOTAL=59 OK=55 FAIL=2 SKIP=2
+FAILED_MODULES: Chan.Proofs.InterfaceLaws, Chan.Proofs.Fm10bExpandBranch
+SKIPPED_MODULES: Chan.Proofs.CanonicalTowerExistence, Chan.Proofs.CanonicalTowerHistory

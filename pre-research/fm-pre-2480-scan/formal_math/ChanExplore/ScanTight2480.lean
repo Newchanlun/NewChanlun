@@ -154,10 +154,7 @@ private theorem range_map_split_two {start len : Nat} (h : 2 ≤ len) :
   have h1 := range_add_succ_aux start (m + 1)
   have h2 := range_add_succ_aux (start + 1) m
   rw [h1, h2]
-  simp only [Nat.add_sub_cancel, List.cons_append, List.nil_append, List.cons.injEq, true_and]
-  congr 1
-  funext i
-  omega
+  simp only [Nat.add_sub_cancel, List.cons_append, List.nil_append]
 
 private theorem findSome?_append_none {α : Type u} {β : Type v}
     (l₁ l₂ : List α) (f : α → Option β) (h : ∀ x ∈ l₂, f x = none) :
