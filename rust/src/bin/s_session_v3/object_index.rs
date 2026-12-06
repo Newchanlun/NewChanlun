@@ -474,15 +474,25 @@ fn public_ordering(layout: Layout, a: &Entry, b: &Entry, dead: bool) -> std::cmp
     public_rank(layout, a, dead).cmp(&public_rank(layout, b, dead))
 }
 
+#[cfg(test)]
 fn candidate(
     s: &mut (impl CodecStore + ?Sized),
     o: &ProducedObject,
     g: i64,
 ) -> Result<Entry, String> {
+    candidate_with_memo(s, o, g, None)
+}
+fn candidate_with_memo(
+    s: &mut (impl CodecStore + ?Sized),
+    o: &ProducedObject,
+    g: i64,
+    memo: Option<&mut sc::AuditPublicMemo>,
+) -> Result<Entry, String> {
     let root = s.native_built_ref(o.generated()).map_err(err)?;
-    match &root {
-        RefValue::Plain(reference) => s.verify_audit_fresh(reference, sc::Mode::Public),
-        RefValue::Owned(_) => s.verify_many_ref_fresh([root.view()], sc::Mode::Public),
+    match (&root, memo) {
+        (RefValue::Plain(reference), Some(memo)) => s.verify_public_with_memo(memo, reference),
+        (RefValue::Plain(reference), None) => s.verify_audit_fresh(reference, sc::Mode::Public),
+        (RefValue::Owned(_), _) => s.verify_many_ref_fresh([root.view()], sc::Mode::Public),
     }
     .map_err(err)?;
     #[cfg(test)]
@@ -1487,8 +1497,11 @@ pub(super) fn collect_candidates_for_layout(
     let allocation = s.allocation_budget();
     let mut new = bj::new_work(allocation.as_ref());
     s.native_codec_room(&mut new, objects.len()).map_err(err)?;
+    let mut memo =
+        (allocation.is_none() && s.codec_work().is_none()).then(sc::AuditPublicMemo::new);
     for object in objects {
-        new.try_push(candidate(s, object, g)?).map_err(err)?;
+        new.try_push(candidate_with_memo(s, object, g, memo.as_mut())?)
+            .map_err(err)?;
     }
     #[cfg(test)]
     LAST_CANDIDATE_FIELD_READS.with(|v| {
@@ -3899,6 +3912,133 @@ mod tests {
     #[test]
     fn fixed_candidate_plain_wire_trigger_corrupts_generated_then_late_exact_refuses() {
         fixed_candidate_late_trigger(None);
+    }
+    #[test]
+    fn collect_candidates_public_memo_invalidates_when_insert_trigger_corrupts_shared_descendant() {
+        use content_store::PublicMemoNodeStore;
+        struct MemoSql<'a, 'c>(content_store::TxPublicMemoStore<'a, 'c>);
+        impl NodeSource for MemoSql<'_, '_> {
+            fn read(&mut self, d: &NodeDigest) -> Result<sc::NodeRead, sc::CodecError> {
+                self.0.read(d)
+            }
+        }
+        impl NodeSink for MemoSql<'_, '_> {
+            fn put(&mut self, d: NodeDigest, t: u8, b: &[u8]) -> Result<(), sc::CodecError> {
+                self.0.put(d, t, b)
+            }
+        }
+        impl CodecRead for MemoSql<'_, '_> {
+            fn generic_source(&mut self) -> &mut dyn NodeSource {
+                &mut self.0
+            }
+            fn verify_public_with_memo(
+                &mut self,
+                memo: &mut sc::AuditPublicMemo,
+                r: &sc::ContentRef,
+            ) -> Result<(), sc::CodecError> {
+                self.0.verify_public_with_memo(memo, r)
+            }
+        }
+        impl CodecStore for MemoSql<'_, '_> {
+            fn generic_store(&mut self) -> &mut dyn NodeStore {
+                &mut self.0
+            }
+        }
+
+        let (nodes, objects) = native_candidate_fixture();
+        assert!(objects.len() >= 2);
+        // 先测出 candidate[0] 最终落盘的 immutable 根摘要，只在最后一条写后篡改
+        // objects[0]/objects[1] 共享的 "comparisons_json" 键字符串节点，确保 candidate[0] 成功而
+        // candidate[1] 必须在闭包复核处失效并报出 NODE_DIGEST。
+        let shared_digest = str_node_digest("comparisons_json");
+        assert!(nodes.iter().any(|(d, _, _)| *d == shared_digest));
+        let last_write_digest = {
+            let mut conn = database();
+            let tx = conn.transaction().unwrap();
+            let mut store = FixedSql {
+                inner: content_store::TxStore::new(&tx).unwrap(),
+                budget: None,
+            };
+            for (d, t, b) in nodes.iter().filter(|(_, t, _)| *t != sc::tag::BATCH_SELF) {
+                store.put(*d, t, b).unwrap();
+            }
+            let e0 = candidate(&mut store, &objects[0], 1).unwrap();
+            let d = e0.immutable.digest;
+            drop(store);
+            tx.rollback().unwrap();
+            d
+        };
+        let last_write_hex: String = last_write_digest
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let shared_hex: String = shared_digest.iter().map(|b| format!("{b:02x}")).collect();
+        let trigger = format!(
+            "CREATE TEMP TRIGGER corrupt_shared_after_wire AFTER INSERT ON s_content_nodes WHEN NEW.digest = x'{last_write_hex}' BEGIN UPDATE s_content_nodes SET body=x'00' WHERE digest=x'{shared_hex}'; END;"
+        );
+        // 先证单候选 candidate[0] 在该触发器下仍成功且真实写后篡改了共享节点。
+        {
+            let mut conn = database();
+            let mut tx = conn.transaction().unwrap();
+            {
+                let mut seed = content_store::TxStore::new(&tx).unwrap();
+                for (d, t, b) in nodes.iter().filter(|(_, t, _)| *t != sc::tag::BATCH_SELF) {
+                    seed.put(*d, t, b).unwrap();
+                }
+            }
+            let before = candidate_sql_material_for_test(&tx);
+            tx.execute_batch(&trigger).unwrap();
+            let mut store = MemoSql(content_store::TxPublicMemoStore::new(&mut tx).unwrap());
+            assert_eq!(
+                collect_candidates_for_layout(&mut store, &objects[..1], 1)
+                    .unwrap()
+                    .len(),
+                1
+            );
+            assert_ne!(
+                candidate_sql_material_for_test(&tx),
+                before,
+                "candidate[0] 必须真实 wire 写后触发篡改"
+            );
+            tx.rollback().unwrap();
+        }
+        let mut errors = Vec::new();
+        for use_memo_store in [false, true] {
+            let mut conn = database();
+            let mut tx = conn.transaction().unwrap();
+            {
+                let mut seed = content_store::TxStore::new(&tx).unwrap();
+                for (d, t, b) in nodes.iter().filter(|(_, t, _)| *t != sc::tag::BATCH_SELF) {
+                    seed.put(*d, t, b).unwrap();
+                }
+            }
+            let before = candidate_sql_material_for_test(&tx);
+            // candidate[0] 写入 birth_wire/immutable 时由触发器篡改共享后代节点；
+            // candidate[1] 若盲信跨写 memo 将漏报，必须失效并报出 NODE_DIGEST。
+            tx.execute_batch(&trigger).unwrap();
+            let err = if use_memo_store {
+                let mut store = MemoSql(content_store::TxPublicMemoStore::new(&mut tx).unwrap());
+                collect_candidates_for_layout(&mut store, &objects[..2], 1).unwrap_err()
+            } else {
+                let mut store = FixedSql {
+                    inner: content_store::TxStore::new(&tx).unwrap(),
+                    budget: None,
+                };
+                collect_candidates_for_layout(&mut store, &objects[..2], 1).unwrap_err()
+            };
+            assert!(err.contains(sc::code::NODE_DIGEST), "{err}");
+            assert_ne!(
+                candidate_sql_material_for_test(&tx),
+                before,
+                "必须真实 wire 写后触发篡改"
+            );
+            errors.push(err);
+            tx.rollback().unwrap();
+        }
+        assert_eq!(
+            errors[0], errors[1],
+            "跨写 memo 失效后的错误必须与冷 TxStore 逐字一致"
+        );
     }
     #[cfg(feature = "s_allocation_json_testonly")]
     #[test]
@@ -7264,6 +7404,18 @@ impl<'a> OwnerFields<'a> {
         o: &Self,
         j: &str,
     ) -> Result<(), String> {
+        if s.codec_work().is_none() {
+            let lhs = self.0.get(k).ok_or_else(|| err(format!("原件缺字段{k}")))?;
+            let rhs = o.0.get(j).ok_or_else(|| err(format!("原件缺字段{j}")))?;
+            if lhs.format() != rhs.format()
+                || lhs.root() != rhs.root()
+                || lhs.kind() != rhs.kind()
+                || lhs.extent() != rhs.extent()
+            {
+                return Err(err(format!("{k}/{j}内容边不同")));
+            }
+            return Ok(());
+        }
         if self.get(s, k)? != o.get(s, j)? {
             Err(err(format!("{k}/{j}内容边不同")))
         } else {
@@ -7331,7 +7483,10 @@ impl<'a> OwnerFields<'a> {
             };
             let mut field_digests = [[0u8; 32]; 12];
             for (i, &(name, k_digest)) in keys.iter().enumerate() {
-                let child = self.get(s, name)?;
+                let child = self
+                    .0
+                    .get(name)
+                    .ok_or_else(|| err(format!("原件缺字段{name}")))?;
                 if child.kind() == Kind::Null {
                     return Err(err("不可变字段不得为空"));
                 }

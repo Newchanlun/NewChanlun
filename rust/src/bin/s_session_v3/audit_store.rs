@@ -580,6 +580,14 @@ pub(crate) trait CodecRead: NodeSource {
             sc::Mode::Template => sc::audit_verify(self.generic_source(), r, mode),
         }
     }
+    fn verify_public_with_memo(
+        &mut self,
+        memo: &mut sc::AuditPublicMemo,
+        r: &ContentRef,
+    ) -> Result<(), CodecError> {
+        let _ = memo;
+        self.verify_audit_fresh(r, sc::Mode::Public)
+    }
     #[cfg_attr(
         not(feature = "s_incremental"),
         allow(dead_code, reason = "#1608：仅 s_incremental 下使用")
@@ -1068,6 +1076,16 @@ impl CodecRead for StoreView<'_, '_> {
         match &mut self.backend {
             Backend::Generic(s) => s.verify_audit_fresh(r, mode),
             Backend::Audit(s) => s.verify_audit_fresh(r, mode),
+        }
+    }
+    fn verify_public_with_memo(
+        &mut self,
+        memo: &mut sc::AuditPublicMemo,
+        r: &ContentRef,
+    ) -> Result<(), CodecError> {
+        match &mut self.backend {
+            Backend::Generic(s) => s.verify_public_with_memo(memo, r),
+            Backend::Audit(s) => s.verify_public_with_memo(memo, r),
         }
     }
     fn verify_audit_many_fresh(

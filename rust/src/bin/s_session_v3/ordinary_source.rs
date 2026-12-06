@@ -532,10 +532,8 @@ impl OrdinaryProofs {
             self.retain(0, k, p);
             return Ok(output);
         }
-        if matches!(exact_candidate, Candidate::Miss)
-            && fast_sem
-            && !self.semantic_previous.is_empty()
-        {
+        let mut preloaded: Option<(u64, SourceFields<'static>)> = None;
+        if matches!(exact_candidate, Candidate::Miss) && fast_sem {
             let ext = record.extent().unwrap();
             let names: &[&'static str] = if ext == 15 {
                 &SHAPE_SOURCE_FIELDS
@@ -555,46 +553,51 @@ impl OrdinaryProofs {
                         .get_or_init(|| sc::path::sorted_verified_field_keys(&TYPED_SOURCE_FIELDS))
                 };
                 SourceFields::read_subset_verified(s, record.view(), sorted)
-            } else {
+            } else if !self.semantic_previous.is_empty() {
                 SourceFields::read_subset(s, record.view(), names)
+            } else {
+                Err(String::new())
             };
             if let Ok(sub) = sub_res {
-                if let Some(sk) = SemanticKey::from_source_fields(ext, names, &sub) {
-                    if let Some(p) =
-                        self.semantic_candidate(0, &sk, raw, &EmptyGroups, &EmptyShapes)
-                    {
-                        let Output::Object(o, g) = &p.output else {
-                            unreachable!()
-                        };
-                        if slots.insert_id(s, &o.id)? {
-                            return Err(err("对象身份重复或修订不符"));
-                        }
-                        if let Some((i, g)) = g {
-                            slots.reserve_group(s)?;
-                            if slots.insert_group(s, &o.id, *i, g.restore(s)?)? {
-                                return Err(err("同cut组合并序号重复"));
+                if !self.semantic_previous.is_empty() {
+                    if let Some(sk) = SemanticKey::from_source_fields(ext, names, &sub) {
+                        if let Some(p) =
+                            self.semantic_candidate(0, &sk, raw, &EmptyGroups, &EmptyShapes)
+                        {
+                            let Output::Object(o, g) = &p.output else {
+                                unreachable!()
+                            };
+                            if slots.insert_id(s, &o.id)? {
+                                return Err(err("对象身份重复或修订不符"));
                             }
+                            if let Some((i, g)) = g {
+                                slots.reserve_group(s)?;
+                                if slots.insert_group(s, &o.id, *i, g.restore(s)?)? {
+                                    return Err(err("同cut组合并序号重复"));
+                                }
+                            }
+                            let output = Object {
+                                id: s.native_text(&o.id)?,
+                                kind: s.native_text(&o.kind)?,
+                                fields: sub,
+                                refs: o.refs.clone().into(),
+                                sources: SourceCoords::Original(copy_coords(s, &o.sources)?),
+                            };
+                            self.object_records.insert(o.id.clone(), k.clone());
+                            self.object_semantic.insert(o.id.clone(), sk.clone());
+                            self.semantic_current.insert((0, sk), Rc::clone(&p));
+                            self.retain(0, k, p);
+                            return Ok(output);
                         }
-                        let output = Object {
-                            id: s.native_text(&o.id)?,
-                            kind: s.native_text(&o.kind)?,
-                            fields: sub,
-                            refs: o.refs.clone().into(),
-                            sources: SourceCoords::Original(copy_coords(s, &o.sources)?),
-                        };
-                        self.object_records.insert(o.id.clone(), k.clone());
-                        self.object_semantic.insert(o.id.clone(), sk.clone());
-                        self.semantic_current.insert((0, sk), Rc::clone(&p));
-                        self.retain(0, k, p);
-                        return Ok(output);
                     }
                 }
+                preloaded = Some((ext, sub));
             }
         }
         let deps = RefCell::new(Dependencies::default());
         let lookup = RawReads { raw, deps: &deps };
         let mut writes = ObjectWrites { slots, group: None };
-        let output = audit_object_record_with_slots(
+        let output = audit_object_record_with_slots_preloaded(
             s,
             record,
             &lookup,
@@ -604,6 +607,7 @@ impl OrdinaryProofs {
             None,
             prefix,
             false,
+            preloaded,
             deadline,
             budget,
         )?;
@@ -1685,6 +1689,112 @@ mod tests {
         let got_err = run(&mut nodes, &next_root, &changed, &rule, &mut book).unwrap_err();
         assert_eq!(got_err, expected_err);
         assert!(book.stats.invalidations > inv_before);
+    }
+
+    #[test]
+    fn ordinary_preloaded_non_text_kind_matches_cold_error_verbatim() {
+        let (mut nodes, root, raw, rule) = fixture();
+        let objects_arr = field(&mut nodes, &root, "objects").unwrap();
+        let objects = elements(&mut nodes, &objects_arr).unwrap();
+        let typed = objects
+            .iter()
+            .find(|obj| obj.extent() == Some(10))
+            .expect("fixture must contain a typed extent-10 object");
+        let bad_obj = replace_field(
+            &mut nodes,
+            typed,
+            &super::super::super::object_records::TYPED_SEALED_FIELDS,
+            "kind",
+            V::Bool(true),
+        );
+        let bad_root = replace_field(
+            &mut nodes,
+            &root,
+            STATE,
+            "objects",
+            V::Array(vec![V::Edge(bad_obj.digest().unwrap())]),
+        );
+        let expected_err = oracle(&mut nodes, &bad_root, &raw, &rule).unwrap_err();
+        assert_eq!(expected_err, "SourceAuditInvalid：kind不是文本");
+
+        // 1) 空 semantic_previous + 已核验历史 Public 根（必须命中 read_subset_verified -> preloaded 路径）
+        struct CountingSource<'a> {
+            inner: &'a mut sc::MemoryNodes,
+            reads: usize,
+        }
+        impl NodeSource for CountingSource<'_> {
+            fn read(&mut self, digest: &NodeDigest) -> Result<sc::NodeRead, sc::CodecError> {
+                self.reads += 1;
+                self.inner.read(digest)
+            }
+            fn checked_read(
+                &mut self,
+                digest: &NodeDigest,
+            ) -> Result<Option<sc::job::CheckedFrame>, sc::CodecError> {
+                self.reads += 1;
+                self.inner.checked_read(digest)
+            }
+        }
+        let unverified_reads = {
+            let mut counted = CountingSource {
+                inner: &mut nodes,
+                reads: 0,
+            };
+            let mut book = OrdinaryProofs::default();
+            let mut reader =
+                super::super::super::history::HashReader::metered(&mut counted, None, None, None);
+            assert!(!reader.has_verified_history_public_root());
+            let err_unverified = audit_generated_with_proofs(
+                &mut reader,
+                (&bad_root).into(),
+                raw.as_slice().into(),
+                tb02a::PROFILE,
+                &rule,
+                None,
+                None,
+                &mut book,
+            )
+            .unwrap_err();
+            assert_eq!(err_unverified, expected_err);
+            drop(reader);
+            counted.reads
+        };
+        let verified_reads = {
+            let mut counted = CountingSource {
+                inner: &mut nodes,
+                reads: 0,
+            };
+            let mut book_empty = OrdinaryProofs::default();
+            let mut reader =
+                super::super::super::history::HashReader::metered(&mut counted, None, None, None)
+                    .with_verified_history_public_root_for_test(bad_root.digest().unwrap());
+            assert!(reader.has_verified_history_public_root());
+            let got_empty = audit_generated_with_proofs(
+                &mut reader,
+                (&bad_root).into(),
+                raw.as_slice().into(),
+                tb02a::PROFILE,
+                &rule,
+                None,
+                None,
+                &mut book_empty,
+            )
+            .unwrap_err();
+            assert_eq!(got_empty, expected_err);
+            drop(reader);
+            counted.reads
+        };
+        assert!(
+            verified_reads < unverified_reads,
+            "verified-root 预载应经 read_subset_verified 免读键字符串节点，verified={verified_reads} unverified={unverified_reads}"
+        );
+
+        // 2) 非空 semantic_previous（跨代语义未命中后沿用 preloaded）
+        let mut book_warm = OrdinaryProofs::default();
+        run(&mut nodes, &root, &raw, &rule, &mut book_warm).unwrap();
+        book_warm.commit();
+        let got_warm = run(&mut nodes, &bad_root, &raw, &rule, &mut book_warm).unwrap_err();
+        assert_eq!(got_warm, expected_err);
     }
 
     #[test]
