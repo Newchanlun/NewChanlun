@@ -514,8 +514,7 @@ jobs:
           "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
 
   # #1875：将 s_incremental 与 s_capture_native_testonly 两档 -D warnings 检查（合计 ~87 s）从 rust-check 拆为独立作业；
-  #   因 rust-test-s-session 4 片改为复用 rust-build-s-session-bin 释放 3 个 Wave-1 槽位，本作业直接排入首批并发，
-  #   与 rust-check 共享同一 CI_SKIP_DEP_OPT2=1 只读依赖缓存，全部 5 档 cargo check 覆盖不变。
+  #   与 rust-check 共享同一 CI_SKIP_DEP_OPT2=1 只读依赖缓存，全部 5 档 cargo check 覆盖不变（错峰编排见下方 needs）。
   rust-check-s-incremental:
     # #1875：错峰排在 s-observer（~48 s）之后，为 Wave-1 关键路径留出余量（17 CI + 1 DevSkim + 1 formal-math = 19 ≤ 20）；
     #   本作业 ~109 s，错峰后于 ~+160 s 收尾、不入关键路径；即使 s-observer 失败仍照常执行。
@@ -1225,7 +1224,10 @@ jobs:
         if: ${{ !cancelled() && matrix.group == 'release-locks' }}
         run: |
           set -o pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --no-run --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" 2>&1 | tee ../build-release.log
+          # #1875：仅将本仓 newchan_rust 的 release opt-level 设为 2（第三方依赖保持 release opt-level=3 零重编，
+          #   --release 的 debug_assertions=false / overflow-checks=false 语义不变），Belay 同机实测
+          #   compile+run 总时长 325.15s（91.14+234.01）-> 302.24s（82.69+219.55，-22.91s）。
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=2 --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --no-run --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" 2>&1 | tee ../build-release.log
 
       - name: release-only locks (each exact, --release --ignored)（#1640）
         if: ${{ !cancelled() && matrix.group == 'release-locks' }}
@@ -1234,7 +1236,7 @@ jobs:
           set +e
           fail=0
           : > ../locks.tsv
-          cargo test --release --locked --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session -- --list --format terse --ignored > ../list-release.txt 2>&1
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=2 --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session -- --list --format terse --ignored > ../list-release.txt 2>&1
           total=0
           while IFS= read -r t; do
             [ -z "$t" ] && continue
@@ -1242,7 +1244,7 @@ jobs:
             total=$((total + 1))
             log="../out-release-$(echo $t | tr ':/' '__').log"
             if ! grep -qx "$t: test" ../list-release.txt; then echo -e "$t\tNOT_LISTED_RELEASE" >> ../locks.tsv; fail=1; continue; fi
-            timeout 2700 ../.github/scripts/cargo-eacces-retry.sh cargo test --release --locked --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session -- --ignored --exact "$t" --test-threads 1 > "$log" 2>&1
+            timeout 2700 ../.github/scripts/cargo-eacces-retry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=2 --features s_session,s_incremental,s_s4_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session -- --ignored --exact "$t" --test-threads 1 > "$log" 2>&1
             rc=$?
             cat "$log"
             if [ $rc -eq 0 ] && grep -q "test result: ok. 1 passed" "$log"; then echo -e "$t\tPASS_RELEASE" >> ../locks.tsv; else echo -e "$t\tFAIL_RELEASE($rc)" >> ../locks.tsv; fail=1; fi
