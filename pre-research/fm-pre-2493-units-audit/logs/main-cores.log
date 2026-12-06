@@ -1,0 +1,5 @@
+[("dExpOnly7", [none, none, none]), ("dPath2FailGe9", [none, none, none]), ("exp9Doctrine", [some (4, 5), none, none]),
+  ("exp10Strict", [some (0, 3), none, none]), ("lead1Witness", [none, none, none]),
+  ("lead1Closed6", [none, none, none]), ("lead2RevAlt5", [none, none, none]), ("lead2ClosedAlt7", [none, none, none]),
+  ("twoConnZigzag10", [some (0, 2), none, none]), ("k6Pure9", [some (0, 1), none, none]),
+  ("k6LastFail9", [none, none, none])]

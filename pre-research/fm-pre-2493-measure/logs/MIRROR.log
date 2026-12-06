@@ -1,0 +1,6 @@
+STAGED dirs=45 files=3988 lean=2976 bytes=47780435
+remote: 
+remote: GitHub found 221 vulnerabilities on Newchanlun/NewChanlun's default branch (9 critical, 98 high, 91 moderate, 23 low). To find out more, visit:        
+remote:      https://github.com/Newchanlun/NewChanlun/security/dependabot        
+remote: 
+PUSHED branch=wip/fm-pre-research-mirror sha=c0e1d0338ef6ac4fb6193e11b76311f8d4ab1290

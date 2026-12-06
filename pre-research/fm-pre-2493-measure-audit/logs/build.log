@@ -1,0 +1,2515 @@
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (2.40s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.71s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.78s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.70s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.66s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.86s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.66s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.79s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.74s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.73s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.94s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.72s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.69s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.66s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.79s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.83s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.73s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (2.09s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (3.92s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.47s)
+[BUILD] Chan.Proofs.Fm10bExpandBranch
+[OK] Chan.Proofs.Fm10bExpandBranch (2.71s)
+[BUILD] ChanExplore.Measure2493.BaseDefs
+[OK] ChanExplore.Measure2493.BaseDefs (1.45s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.83s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.74s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.74s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.75s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.95s)
+[BUILD] ChanExplore.Measure2493.PartAConsumers
+[OK] ChanExplore.Measure2493.PartAConsumers (11.08s)
+[BUILD] ChanExplore.Measure2493.NoCapUpperTheorems
+[OK] ChanExplore.Measure2493.NoCapUpperTheorems (7.22s)
+[BUILD] ChanExplore.Measure2493.NoCapUpperCandidates
+[OK] ChanExplore.Measure2493.NoCapUpperCandidates (2.85s)
+[BUILD] ChanExplore.Measure2493.PartBGates
+[OK] ChanExplore.Measure2493.PartBGates (5.19s)
+[BUILD] ChanExplore.Measure2493.PartBUpperShape
+[OK] ChanExplore.Measure2493.PartBUpperShape (4.13s)
+[BUILD] ChanExplore.Measure2493.CrossCheck
+[OK] ChanExplore.Measure2493.CrossCheck (13.42s)
+[BUILD] ChanExplore.Measure2493.AuditAllAxioms
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.alternating_dir_at [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.alternating_dir_at._proof_1_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.alternating_dir_at._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.alternating_dir_at._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.alternating_of_altSeq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.alternating_of_isChain [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_10 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_11 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_12 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_6 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_7 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_8 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.coarsen_spec._proof_1_9 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.extract_getElem_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.extract_getElem_eq._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.extract_getElem_eq._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.hullInterval_contains_all [propext]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.hullInterval_le_lo [propext]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.joined_of_zigzag [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.joined_of_zigzag._proof_1_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.joined_of_zigzag._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.mem_hullInterval [propext]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.mkTower1._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.mkTower1._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.mkTower2._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.mkTower2._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.netDirOf_eq_flip_iff [propext]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.not_seamMonotone_of_mid_down_jump [propext]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.relabelStageNet_preserves_range_source [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.seamMonotone_of_joined [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs ChanExplore.Measure2493.seamMonotone_of_joined._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs _private.ChanExplore.Measure2493.BaseDefs.0.ChanExplore.Measure2493.seamMonotone_of_joined.match_1_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs _private.ChanExplore.Measure2493.BaseDefs.0.ChanExplore.Measure2493.seamMonotone_of_joined.match_1_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs _private.ChanExplore.Measure2493.BaseDefs.0.ChanExplore.Measure2493.seamMonotone_of_joined.match_1_3.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.BaseDefs _private.ChanExplore.Measure2493.BaseDefs.0.ChanExplore.Measure2493.seamMonotone_of_joined.match_1_3.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.allSamples.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_all_750 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_1._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_2._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_3._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_4._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.CrossCheck ChanExplore.Measure2493.CrossCheck.crosscheck_batch_5._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.ClosurePolicy.current.sizeOf_spec []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.ClosurePolicy.ofNat_ctorIdx []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.ClosurePolicy.requireThird.sizeOf_spec []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.ClosurePolicy.thirdFirst.sizeOf_spec []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.ExpStartPolicy.afterK.sizeOf_spec []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.ExpStartPolicy.fromCutEnd.sizeOf_spec []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.ExpStartPolicy.fromStop.sizeOf_spec []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.ExpStartPolicy.ofNat_ctorIdx []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.candBaseline_eq_scanHitB [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.candBaseline_online_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag._simp_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag._simp_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag._simp_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_eq_scanHitB_on_zigzag._simp_1_9 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._simp_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._simp_1_5 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_fromStop_no_skip_center._simp_1_6 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_online_eq_on_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_online_eq_on_zigzag._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_online_eq_on_zigzag._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_online_monotone [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_online_monotone._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_online_monotone._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_requireThird_no_expand [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.cand_sameSide_prop7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.hasExpFrom_false_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.hasExpFrom_true_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.instDecidableEqClosurePolicy._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.instDecidableEqClosurePolicy._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.instDecidableEqExpStartPolicy._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates ChanExplore.NoCapUpper.instDecidableEqExpStartPolicy._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.Chan.Proofs.Fm10bExpandBranch.firstBreakOrExpandS0?.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.Chan.Proofs.Fm10bExpandBranch.firstBreakOrExpandS0?.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.cand_cover_overlaps [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.cand_cover_overlaps._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.cand_window_props [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.cand_window_props._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.cand_window_props._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.cand_window_props._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.expandsWith_of_sameSideExpands [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.no_cand_expand_step_on_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.no_cand_expand_step_on_zigzag._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.no_cand_expand_step_on_zigzag._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.no_cand_expand_step_on_zigzag._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.no_cand_expand_step_on_zigzag._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.no_cand_expand_step_on_zigzag._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.scanHitCand?.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.scanHitCand?.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.scanHitCand?.match_1.eq_3 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.scanStepCand.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.scanStepCand.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.ChanExplore.NoCapUpper.scanStepCand_cases [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.List.findSome?.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.List.findSome?.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperCandidates _private.ChanExplore.Measure2493.NoCapUpperCandidates.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems Chan.Defs.Alt.Zigzag.toAltSeq.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.dep_eq_on_zigzag_offline [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.dep_eq_on_zigzag_online [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.departureIndex?_eq_some_of_thirdAt [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.departureIndex?_eq_some_of_thirdAt._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.departureIndex?_eq_some_of_thirdAt._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.departureIndex?_eq_some_of_thirdAt._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.departureIndex_requires_maximal [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.departureIndex_requires_maximal._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.firstOnlineBreakOrExpandB_eq_onlineScanHitB [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.firstSeedFrom_le_add_two_of_alt_seam [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.firstSeedFrom_le_add_two_of_alt_seam._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.firstSeedFrom_le_add_two_of_alt_seam._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.firstSeedFrom_le_add_two_of_alt_seam._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.firstSeedFrom_le_add_two_of_alt_seam._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.firstSeedFrom_le_add_two_of_alt_seam._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.noCapDepOffline?.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.noCapDepOnline?.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.no_two_consecutive_nonseed_of_alt_seam [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.no_two_consecutive_nonseed_of_alt_seam._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.no_two_consecutive_nonseed_of_alt_seam._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.no_two_consecutive_nonseed_of_alt_seam._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.offline_dep_ne_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_17 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_18 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_19 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_20 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_21 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_22 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_25 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_26 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_27 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_28 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_29 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_agrees_whenever_dep_some._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_dep_ne_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_dep_ne_iff_viaExpand [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_viaThird_hasExp_false [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_viaThird_hasExp_false._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.online_viaThird_hasExp_false._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.prop1_strict_of_alt_seam [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.prop1_strict_of_alt_seam._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.prop1_strict_of_alt_seam._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.pullbackDep_of_online_viaThird._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.scanHitB?_isSome_of_pullbackDep [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.scanHitB?_isSome_of_pullbackDep._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.scanHitB?_isSome_of_pullbackDep._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.scanHitB?_isSome_of_pullbackDep._simp_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.scanHitB?_isSome_of_pullbackDep._simp_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.seamMonotone_of_joined [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.seamMonotone_of_joined._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam._proof_1_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam._simp_1_6 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.sl0_tower_level1_alt_seam._simp_1_7 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.thirdAt_dir_exclusive [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.thirdAt_of_departureIndex?_eq_some [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaExpand_min_length_seven [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaExpand_min_length_seven._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaExpand_min_length_seven._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaExpand_ne_pullbackDep [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_eq_pullbackDep [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._simp_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.viaThird_sameSide_of_alt_seam._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_alt_and_joined [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_alt_and_joined._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_alt_and_joined._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_hit_props [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_hit_props._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_hit_props._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_hit_props._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_hit_props._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_hit_props._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_hit_props._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems ChanExplore.NoCapUpper.zigzag_hit_props._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Chan.Defs.Center.thirdShapeAt.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Chan.Defs.Center.thirdShapeAt.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Chan.Defs.Center.thirdShapeAt.match_3.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Chan.Defs.Center.thirdShapeAt.match_3.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Chan.Proofs.Fm10bExpandBranch.firstBreakOrExpandS0?.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Chan.Proofs.Fm10bExpandBranch.firstBreakOrExpandS0?.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.SeamMonotone.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.SeamMonotone.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.alternating_take [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.alternating_take._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.alternating_take._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.canSeedCenter_of_mem_three [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.canSeed_of_window?_isSome [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.canSeed_of_window?_isSome._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.canSeed_of_window?_isSome._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.canSeed_of_window?_isSome._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.canSeed_of_window?_isSome._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.center_mem_cover_overlaps [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.center_mem_cover_overlaps._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.drop_of_window? [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.drop_of_window?._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.drop_of_window?._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.drop_of_window?._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extRun_elem_overlaps [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extRun_elem_overlaps._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extRun_elem_overlaps._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extRun_elem_overlaps._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extract_take_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extract_take_eq._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extract_three [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extract_three._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extract_three._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extract_three._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.extract_three._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.findSome?_eq_some_minimal [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.findSome?_map_option [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.findSome?_range_eq_some [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.findSome?_range_eq_some._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.findSome?_range_eq_some._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_17 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_18 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_19 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_20 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._simp_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._simp_1_12 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._simp_1_13 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.firstSeedFrom_props._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.getElem?_eq_some_lt [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.getElem?_eq_some_lt._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.hasExpansionAfter_false_of_len_lt [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.hasExpansionAfter_false_of_len_lt._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.hasExpansionAfter_false_of_len_lt._simp_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.hasExpansionAfter_false_of_len_lt._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.hull_three_contains [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.idxOf_range_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.idxOf_range_eq._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.joined_take [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.joined_take._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.joined_take._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.length_extract_eq [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.length_extract_eq._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.mapM_option_getElem? [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.mem_takeWhile_pred [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.mem_takeWhile_pred._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.not_leavesUp_and_leavesDown [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.not_overlaps_of_leavesDown [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.not_overlaps_of_leavesUp [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.range_split_lt [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.range_split_lt._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.range_split_lt._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._simp_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitB?_take_isSome_at_k_add_2._simp_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._simp_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._simp_1_8 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanHitWith?_extract._simp_1_9 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.scanStep_cases [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.seamMonotone_of_joined.match_1_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.seamMonotone_of_joined.match_1_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.seamMonotone_of_joined.match_1_3.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.seamMonotone_of_joined.match_1_3.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone.match_1_7.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone.match_1_7.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone.match_1_9.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.sl0_coarsen_alt_and_seamMonotone.match_1_9.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.sl0_cuts_step3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.sl0_cuts_step3._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.sl0_cuts_step3._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.take_prefix_takeWhile [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.take_prefix_takeWhile._simp_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.take_preserves_maximal_center [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.take_preserves_maximal_center._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.take_preserves_maximal_center._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.take_preserves_maximal_center._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdAt_props [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdAt_props._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdAt_take_eq_of_lt [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdAt_take_eq_of_lt._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdAt_take_eq_of_lt._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdAt_take_eq_of_lt._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdAt_take_eq_of_lt._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdShapeAt_props [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdShapeAt_props._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdShapeAt_take_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdShapeAt_take_eq._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.thirdShapeAt_take_eq._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_le_extRun [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_le_extRun._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_le_extRun._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_le_extRun._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_start_stop [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_start_stop._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_start_stop._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_take_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_take_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.ChanExplore.NoCapUpper.window?_take_iff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.List.filter.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.List.filter.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.NoCapUpperTheorems _private.ChanExplore.Measure2493.NoCapUpperTheorems.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers Chan.Defs.Dynamics.ConsolDiv.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers Chan.Defs.Dynamics.ConsolDivEntry.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers Chan.Defs.Dynamics.ConsolDivRepeat.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers Chan.Defs.Dynamics.ForceWindow.mk.congr_simp [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers Chan.Defs.Dynamics.MakesNewExtreme._sparseCasesOn_1.else_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.SameRanges.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.analyseA6Net._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.analyseA6Net._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.analyseA6Net._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.anyBlockRule.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.blockExtWithin_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A1_C9._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A1_C9._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A1_C9._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A1_NC._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A1_NC._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A1_NC._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A2_C9._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A2_C9._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A2_C9._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A3_C9._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A3_C9._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A3_C9._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A3_NC._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A3_NC._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A3_NC._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A4_Full._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A4_Full._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A4_Full._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A5_TFP._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A5_TFP._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A5_TFP._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A6Full._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A6Full._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c0A6Full._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A2_C9._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A2_C9._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A2_C9._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A3_C9._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A3_C9._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A3_C9._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A3_NC._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A3_NC._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A3_NC._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A4_Full._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A4_Full._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A4_Full._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A5_TFP._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A6Full._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A6Full._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.c1A6Full._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.canSeedCenter_eq_of_sameRanges [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA1Curr._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA1Net._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA3Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA3Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Curr._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Curr._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Curr._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Curr._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Curr._proof_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Curr._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Net._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Net._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Net._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Net._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Net._proof_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4Net._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4QCurr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dA4QNet._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.divJudge_eq_of_sameSources_closing [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dummySpecA6._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dummySpecA6._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.dummySpecA6._proof_3 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.extRun_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.extends_leaves_eq_of_sameRange [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA2Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA2Curr._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA2Curr._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA2Curr._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA2Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA2Net._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA2Net._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA2Net._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA4Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA4Curr._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA4Curr._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA4Curr._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA4Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA4Net._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA4Net._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.finA4Net._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.firstSeedFrom_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_15 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_16 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_17 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_18 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_19 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_20 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_21 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_22 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_23 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_24 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_25 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_26 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_27 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_28 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_29 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_30 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_31 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA4ConsolNet._proof_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_15 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_16 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_17 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_18 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_19 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_20 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_21 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_22 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_23 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_24 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_25 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_26 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_27 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_28 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_29 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_30 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_31 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_32 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_33 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_34 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_35 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6FullNet._proof_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_15 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_16 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_17 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_18 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_19 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_20 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_21 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_22 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_23 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_24 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_25 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_26 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_27 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._proof_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._simp_6 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.frameA6PreNet._simp_7 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.hullEndpoints._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.hullEndpoints._proof_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.hullEndpoints._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_10 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_11 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_4 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_5 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_7 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_8 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkSingleCenterDecomp._proof_9 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_10 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_11 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_6 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_7 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.mkTwoCenterDecomp._proof_9 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.nineAt_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.phaseAt_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.reversed_block_directedEndpoints_conflict [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.sameRanges_drop [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.sameRanges_extract [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.sameRanges_getElem? [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.sameRanges_length [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.sameRanges_of_relabelStageNet [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.seedBounds_eq_of_sameRange [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA1_C9._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA1_C9._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA1_NC._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA1_NC._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA2_C9._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA2_C9._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA2_C9._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA2_C9._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA3_C9._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA3_C9._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA3_C9._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA3_C9._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA3_NC._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA3_NC._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA3_NC._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA3_NC._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA4_Full._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA4_Full._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA4_Full._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA4_Full._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA5_TFP._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA5_TFP._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA5_TFP._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA5_TFP._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA6Full._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA6Full._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA6Full._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.towerA6Full._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.window_core_zone_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.window_isSome_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_C9_zSegs_zZone._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A1_NC_zSegs_zZone._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A2_C9_expands_classifyTrend._proof_1_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_15 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_16 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_17 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_18 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_C9_thirdBreak_and_online._proof_1_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A3_NC_thirdBreak_and_online._proof_1_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_15 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_16 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_17 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_firstSell_secondSell_and_dynamics._proof_1_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A4_thirdPoint_and_oscillation._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A5_trendFormingProspect [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A5_trendFormingProspect._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A5_trendFormingProspect._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A5_trendFormingProspect._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A5_trendFormingProspect._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A5_trendFormingProspect._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A5_trendFormingProspect._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_no_real_divFrame_curr [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_no_real_divFrame_curr._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_no_real_divFrame_curr._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_no_real_divFrame_curr._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_no_real_divFrame_curr._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_no_real_divFrame_curr._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_trendEndClassify_net_true_curr_impossible [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_trendEndClassify_net_true_curr_impossible._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_trendEndClassify_net_true_curr_impossible._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_trendEndClassify_net_true_curr_impossible._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A6_trendEndClassify_net_true_curr_impossible._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_consolWindowPair_and_consolDiv [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_consolWindowPair_and_consolDiv._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_consolWindowPair_and_consolDiv._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_consolWindowPair_and_consolDiv._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_no_real_divFrame_curr [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_no_real_divFrame_curr._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_no_real_divFrame_curr._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_no_real_divFrame_curr._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_no_real_divFrame_curr._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.wit_A7_no_real_divFrame_curr._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z1A2Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z1A2Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z1A4Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z1A4NQ._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z1A4Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z1A4Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z2A2Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z2A2Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z2A4Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z2A4NQ._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z2A4Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.z2A4Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA1_C9Curr._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA1_C9Net._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA1_NCCurr._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA1_NCNet._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA3Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA3Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA3_NCCurr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA3_NCNet._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA5Curr._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zA5Net._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA1_C9._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA1_C9._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA1_NC._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA1_NC._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA2_C9._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA2_C9._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA3_C9._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA3_C9._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA3_NC._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA3_NC._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA4_Full._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA4_Full._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA5_TFP._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA5_TFP._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA6Full._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers ChanExplore.Measure2493.PartA.zigA6Full._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.DivGeometry.consolWindowPair.match_5.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.DivGeometry.consolWindowPair.match_5.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.DivGeometry.consolWindowPair.match_7.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.DivGeometry.consolWindowPair.match_7.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.divJudge.match_1.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.divJudge.match_1.eq_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.divJudge.match_3.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.divJudge.match_3.eq_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.divJudge.match_5.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Dynamics.divJudge.match_5.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Level.BlockRule.coarsen.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Level.BlockRule.coarsen.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Signal.phaseAt.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Signal.phaseAt.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Signal.phaseAt.match_3.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Chan.Defs.Signal.phaseAt.match_3.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.all_overlaps_iff [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.bar_mk_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.checkRealEp.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.checkRealEp.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.checkRealEp_some [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.coarsen_range_eq_of_sameRanges [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.coreHull_diag_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.foldl_zone_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEpFromCheck._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEpFromCheck._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEpFromCheck._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEpFromCheck._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEpFromCheck._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEpFromCheck._proof_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEpFromCheck._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEpFromCheck._proof_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.mkRealEp_obs [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.takeWhile_centers_getLast?_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.ChanExplore.Measure2493.PartA.takeWhile_overlaps_length_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartAConsumers _private.ChanExplore.Measure2493.PartAConsumers.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.BlockGate.mk.inj [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.BlockGate.mk.injEq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.BlockGate.mk.sizeOf_spec [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.GateAligned.agreeOnPass [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.GateAligned.gateSound [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.GateAligned.noBlockWhenEmpty [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.GateLaws.dual [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.GateLaws.mapEmb [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.GateLaws.prefixLocal [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryClassGate.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_aligned [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_aligned._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_aligned._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_aligned._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_aligned._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_det._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_det._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_det._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_det._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_det._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_det._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_17 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_18 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_19 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_20 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._simp_1_15 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_interfaceLaws._simp_1_8 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_localCanonicalUnique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineFilterGate_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryNineVeto_allLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.carryScoreGate.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate1Pass._sparseCasesOn_3.else_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate1_iff_odd_not_reversed [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate1_iff_odd_not_reversed._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate1_iff_odd_not_reversed._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate1_iff_odd_not_reversed._simp_1_6 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate1_iff_odd_not_reversed._simp_1_7 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate1_laws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate1_of_gate2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate2_laws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate2_laws._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.gate2_laws._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.naiveFilter_carryNine_gate1_not_det [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.naiveFilter_carryNine_gate1_not_det._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.naiveFilter_carryNine_gate1_not_det._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.naiveFilter_carryNine_gate1_not_det._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.naiveFilter_carryNine_gate2_not_det [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.naiveFilter_carryNine_gate2_not_det._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.naiveFilter_carryNine_gate2_not_det._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.naiveFilter_carryNine_gate2_not_det._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_aligned [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_aligned._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_aligned._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_aligned._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_aligned._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_aligned._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_det._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_interfaceLaws._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_interfaceLaws._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_interfaceLaws._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_interfaceLaws._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_interfaceLaws._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_interfaceLaws._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_localCanonicalUnique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_minThree._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapFilterGate_minThree._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.noCapVeto_allLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.sameCuts_iff_allBlocksPassGate [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.sameLevel0FilterGate.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.sameLevel0FilterGate_aligned [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.sameLevel0Filter_allLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.sameLevel0Filter_eq_veto [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.sameLevel0Filter_eq_veto._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.sameLevel0Filter_eq_veto._simp_1_4 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.sameLevel0Veto_allLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_aligned [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_aligned._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_aligned._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_contracts [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_interfaceLaws [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_localCanonicalUnique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_minThree [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_mirrorInvariant [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_orderInvariant [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_seeded [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates ChanExplore.Measure2493.PartB.vetoGateRule_stable [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.BlockRule.preferred.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.BlockRule.preferred.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.carryClass.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.carryClass.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.carryClass.match_3.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.carryClass.match_3.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.carryScore.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.carryScore.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.carryScore.match_1.eq_3 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.firstBreakOrExpand?.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.Chan.Defs.Level.firstBreakOrExpand?.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClassGate_dual [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClassGate_eq_one_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClassGate_eq_some [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClassGate_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryClass_zero_unique._simp_1_12 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate.match_1.eq_3 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate_dual [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate_info [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate_le_two [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate_le_two._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate_le_two._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate_le_two._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.carryScoreGate_some_implies_orig_some [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.det_of_unique_preferred [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.det_of_unique_preferred._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.det_of_unique_preferred._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.emb_eq_iff [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.ends_dual_eq [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.ends_mapEmb_eq [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.ends_pairwise_lt [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.findSome?_eq_none_of_pointwise [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.findSome?_eq_some_of_pointwise [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_bounds [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_bounds._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_bounds._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_bounds._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_bounds._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_bounds._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_bounds._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_dual [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_dual._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_eq_of_pass [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_mapEmb._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstBreakOrExpandGated?_none_of_orig_none [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_bounds [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_bounds._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_bounds._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_bounds_noLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_bounds_noLaws._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_bounds_noLaws._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_prefix [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.firstOnlineBreakOrExpandGated?_prefix._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass.match_3.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass.match_3.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass_dual [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass_dual._simp_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass_mapEmb [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass_prefix._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass_prefix._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate1Pass_prefix._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate2Pass.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.gate2Pass.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.getElem?_prefix [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.preferred_dual_eq [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.preferred_mapEmb_eq [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.preferred_of_veto [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.preferred_of_veto._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.preferred_unique_of_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.preferred_unique_of_det._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.preferred_unique_of_det._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.rank_eq_of_veto [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_contracts._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_contracts._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_contracts._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_seeded [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_seeded._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_seeded._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_seeded._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_stable [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_stable._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_stable._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.sameLevel0_stable._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.upgraded_scoreGate_exists [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.walk_transfer [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.window?_start_eq [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.winners_eq_singleton_of_det_preferred [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.winners_eq_singleton_of_det_preferred._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.winners_singleton_iff [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.winners_singleton_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.zigEnd_dual [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.zigEnd_mapEmb [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.zigStart_dual [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.PartB.zigStart_mapEmb [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.SeamMonotone.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.SeamMonotone.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.isReversedBlock.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.ChanExplore.Measure2493.isReversedBlock.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.List.filterMap.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.List.filterMap.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.List.findSome?.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBGates _private.ChanExplore.Measure2493.PartBGates.0.List.findSome?.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape Chan.Defs.Level.realize.eq_def [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.allBlocksPassGate_of_valid [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.c0Gate1L2._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.c0Gate1L2._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.c0Gate1L2._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.c1Gate1L2._proof_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.c1Gate1L2._proof_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.c1Gate1L2._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_15 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_16 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_17 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_18 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_19 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_20 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_21 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_22 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate1_level2_breaks_seamMonotone._proof_1_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.gate2_tower_all_stages_noCap_unified [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.noCapFilter_gate2_all_stages_unified [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.noCapVeto_gate2_all_stages_unified [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_alternating [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_alternating._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_alternating._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_alternating._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_alternating._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_alternating._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_alternating._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_alternating._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate1_seamMonotone._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate2_alt_joined [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate2_alt_joined._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate2_alt_joined._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate2_alt_joined._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_gate2_alt_joined._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.step_strictSegs [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.towerGate1L2_Veto._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.towerGate1L2_Veto._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.towerGate1L2_Veto._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.towerGate1L2_Veto._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.tower_all_stages_strictSegs [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.tower_all_stages_strictSegs._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.tower_gate1_all_stages_alternating [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.tower_gate1_all_stages_alternating._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.tower_gate1_level1_alt_seamMonotone [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.tower_gate2_all_stages_alt_joined [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.tower_gate2_all_stages_alt_joined._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.zigGate1L2._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape ChanExplore.Measure2493.PartBShape.zigGate1L2._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.Chan.Defs.Level.realize.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.Chan.Defs.Level.realize.match_3.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.Chan.Defs.Level.realize.match_5.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.Chan.Defs.Level.realize.match_5.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartB.gate1Pass.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartB.gate1Pass.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.ascend_mapM [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.mapM_option_getElem? [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.mapM_option_length [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.mapM_option_mem [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.mapM_option_mem._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.realize_gate1_alternating [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.realize_gate2_alt_joined [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.realize_strictSegs [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.seg_zigEnd_mem_range [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.seg_zigStart_mem_range [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.to_fm10b_alt [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.to_fm10b_joined [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.zip_tail_getElem? [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.zip_tail_getElem?._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.zip_tail_getElem?._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.ChanExplore.Measure2493.PartBShape.zip_tail_length [propext]
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Measure2493.PartBUpperShape _private.ChanExplore.Measure2493.PartBUpperShape.0.Option.bind.match_1.eq_2 []
+AXIOM_SUMMARY total_theorems=1187 union_axioms=[propext, Classical.choice, Quot.sound]
+[OK] ChanExplore.Measure2493.AuditAllAxioms (1.39s)
+DONE: 34 modules up to date.

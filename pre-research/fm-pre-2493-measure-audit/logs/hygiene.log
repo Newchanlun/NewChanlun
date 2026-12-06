@@ -1,0 +1,8 @@
+AuditAllAxioms.lean []
+BaseDefs.lean []
+CrossCheck.lean []
+NoCapUpperCandidates.lean []
+NoCapUpperTheorems.lean []
+PartAConsumers.lean []
+PartBGates.lean []
+PartBUpperShape.lean []

@@ -1,3 +1,4 @@
+import ChanTest.ClosedFixtures
 import ChanTest.Step4Table26
 import ChanExplore.ComboVariants
 open Chan.Defs.Base Chan.Defs.Alt Chan.Defs.Order
@@ -12,6 +13,17 @@ theorem fork11 :
     runC7 ps 0 = [(0,3,some .noGap),(3,10,none)] ∧
     projRows (traceD3 ps 0) = [(0,3,some .noGap),(3,8,some .noGap),(8,11,none)] := by
   decide +kernel
+theorem fork11_unscaled :
+    let v := toRatList vs
+    let p := pensOfRat v
+    let e := FM33.Eval.fromDir .up vs
+    penSummaryRat p = expectedSummaryRat .up v ∧
+    runGateNext p 0 = [(0,3,some .noGap),(3,10,none)] ∧
+    runC7 p 0 = runGateNext p 0 ∧
+    projRows (traceD3 p 0) = [(0,3,some .noGap),(3,8,some .noGap),(8,11,none)] ∧
+    runGateNext e 0 = runGateNext p 0 ∧ projRows (traceD3 e 0) = projRows (traceD3 p 0) := by
+  decide +kernel
+#print axioms fork11_unscaled
 def inspect2 (p : List (Pen ℚ)) (t : List (FM33.Absorb.Row ℚ)) :=
   t[1]?.bind (inspectRow p)
 def four : List (List (Pen ℚ) × (ℚ × ℚ × ℚ)) := [(q79_upper,(4,11,12)),(q79_lower_mod,(2,9,10)),
