@@ -148,23 +148,17 @@ def _parse_on_subset_line(stripped):
     raise AssertionError(f"on 区块出现超出无 PyYAML 白名单文法的行: {stripped}")
 
 
-def _extract_prt_types_no_yaml(wf):
-    """无 PyYAML 时按严格白名单文法解析顶层 on.pull_request_target.types（遇任何未支持语法即 fail-closed 报错）。"""
+def _parse_on_block_no_yaml(wf):
+    """无 PyYAML 时按严格正面文法与缩进栈将顶层 on 区块解析为等价 Python dict/list（遇任何未支持或歧义语法即 fail-closed）。"""
     lines = wf.splitlines()
     on_active = False
-    event_indent = None
-    in_prt = False
-    prt_child_indent = None
-    prev_prt_empty = False
     found_on = 0
-    found_prt = 0
-    found_types = None
-    i = 0
-    while i < len(lines):
-        line = lines[i]
+    on_map = None
+    # 栈元素: [indent, node_kind("map"|"list"), container, last_empty_key]
+    stack = []
+    for line in lines:
         raw = _strip_yaml_comment(line).rstrip()
         if not raw.strip():
-            i += 1
             continue
         assert "\t" not in line[:len(line) - len(line.lstrip())], "无 PyYAML 解析器拒绝 Tab 缩进"
         indent = len(raw) - len(raw.lstrip(" "))
@@ -176,87 +170,67 @@ def _extract_prt_types_no_yaml(wf):
                     assert key == "on" and not val.strip(), f"无法安全解析顶层 on 写法: {stripped}"
                     found_on += 1
                     on_active = True
-                    event_indent = None
-                    in_prt = False
-                    prt_child_indent = None
-                    prev_prt_empty = False
-            i += 1
+                    on_map = {}
+                    stack = []
             continue
         if indent == 0:
             on_active = False
-            event_indent = None
-            in_prt = False
-            prt_child_indent = None
-            prev_prt_empty = False
+            key, sep, val = stripped.partition(":")
+            if sep and key.strip().strip("'\"") in ("on", "true", "True", "TRUE"):
+                assert key == "on" and not val.strip(), f"无法安全解析顶层 on 写法: {stripped}"
+                found_on += 1
+                on_active = True
+                on_map = {}
+                stack = []
             continue
         kind, key, val = _parse_on_subset_line(stripped)
-        if event_indent is None:
-            event_indent = indent
-        if indent < event_indent:
-            raise AssertionError(f"on 区块缩进非法回退: {stripped}")
-        if indent == event_indent:
-            in_prt = False
-            prt_child_indent = None
-            prev_prt_empty = False
-            assert kind == "map_empty", f"on 顶层事件仅接受无内联值的简单键块: {stripped}"
-            if key == "pull_request_target":
-                found_prt += 1
-                in_prt = True
-            i += 1
-            continue
-        if not in_prt:
-            i += 1
-            continue
-        if prt_child_indent is None:
-            prt_child_indent = indent
-        assert indent >= prt_child_indent, f"pull_request_target 子缩进异常: {stripped}"
-        if indent > prt_child_indent:
-            assert prev_prt_empty and kind == "list_item", f"pull_request_target 出现未预期的深层嵌套行: {stripped}"
-            i += 1
-            continue
-        assert kind != "list_item", f"pull_request_target 直接子层不允许裸列表项: {stripped}"
-        prev_prt_empty = (kind == "map_empty")
-        if key == "types":
-            assert found_types is None, "pull_request_target 下存在重复的 types 键"
-            prev_prt_empty = False
-            if kind == "map_list":
-                for it in val:
-                    assert re.fullmatch(r"[A-Za-z0-9_]+", it), f"非法 types 项: {it!r}"
-                found_types = val
-                i += 1
-            elif kind == "map_empty":
-                items = []
-                types_indent = indent
-                item_indent = None
-                i += 1
-                while i < len(lines):
-                    sub_line = lines[i]
-                    sub_raw = _strip_yaml_comment(sub_line).rstrip()
-                    if not sub_raw.strip():
-                        i += 1
-                        continue
-                    assert "\t" not in sub_line[:len(sub_line) - len(sub_line.lstrip())], "无 PyYAML 解析器拒绝 Tab 缩进"
-                    sub_indent = len(sub_raw) - len(sub_raw.lstrip(" "))
-                    sub_stripped = sub_raw.lstrip(" ")
-                    if sub_indent <= types_indent:
-                        break
-                    if item_indent is None:
-                        item_indent = sub_indent
-                    assert sub_indent == item_indent, f"块级 types 列表缩进不一致: {sub_stripped}"
-                    sub_kind, _, sub_val = _parse_on_subset_line(sub_stripped)
-                    assert sub_kind == "list_item", f"无法解析块级 types 项: {sub_stripped}"
-                    assert re.fullmatch(r"[A-Za-z0-9_]+", sub_val), f"非法 types 项: {sub_val!r}"
-                    items.append(sub_val)
-                    i += 1
-                found_types = items
+        if not stack:
+            assert kind != "list_item", f"on 区块顶层不允许列表项: {stripped}"
+            stack.append([indent, "map", on_map, None])
+        elif indent > stack[-1][0]:
+            parent_indent, parent_kind, parent_obj, pending_key = stack[-1]
+            assert parent_kind == "map" and pending_key is not None, f"非法子缩进（前驱非空值映射键）: {stripped}"
+            child = [] if kind == "list_item" else {}
+            parent_obj[pending_key] = child
+            stack[-1][3] = None
+            stack.append([indent, "list" if kind == "list_item" else "map", child, None])
+        else:
+            while stack and stack[-1][0] > indent:
+                stack.pop()
+            assert stack and stack[-1][0] == indent, f"on 区块缩进不一致或非法回退: {stripped}"
+        cur_indent, cur_kind, cur_obj, _ = stack[-1]
+        if cur_kind == "list":
+            assert kind == "list_item", f"块列表内混入非列表项: {stripped}"
+            cur_obj.append(val)
+            stack[-1][3] = None
+        else:
+            assert kind != "list_item", f"映射块内混入裸列表项: {stripped}"
+            assert key not in cur_obj, f"on 区块存在重复键: {key}"
+            if kind == "map_empty":
+                cur_obj[key] = None
+                stack[-1][3] = key
+            elif kind == "map_list":
+                cur_obj[key] = val
+                stack[-1][3] = None
             else:
-                raise AssertionError(f"pull_request_target.types 须为列表: {stripped}")
-            continue
-        i += 1
-    assert found_on == 1, f"顶层 on 块数异常: {found_on}"
-    assert found_prt == 1, f"on.pull_request_target 块数异常: {found_prt}"
-    assert found_types is not None, "on.pull_request_target 缺少 types"
-    return found_types
+                cur_obj[key] = val
+                stack[-1][3] = None
+    assert found_on == 1 and isinstance(on_map, dict), f"顶层 on 块数异常: {found_on}"
+    return on_map
+
+
+def _extract_prt_types_no_yaml(wf):
+    on_map = _parse_on_block_no_yaml(wf)
+    assert "pull_request_target" in on_map and isinstance(on_map["pull_request_target"], dict), (
+        "on.pull_request_target 缺失或不是映射"
+    )
+    prt_cfg = on_map["pull_request_target"]
+    assert "paths" not in prt_cfg and "paths-ignore" not in prt_cfg, "pull_request_target 禁止 paths 过滤"
+    prt_types = prt_cfg.get("types")
+    assert isinstance(prt_types, list), f"on.pull_request_target.types 须为列表，实际: {prt_types!r}"
+    for it in prt_types:
+        assert isinstance(it, str) and re.fullmatch(r"[A-Za-z0-9_]+", it), f"非法 types 项: {it!r}"
+    return prt_types
 
 
 def _assert_no_yaml_rejects(wf_text, label):
@@ -272,7 +246,7 @@ def test_t1_workflow_and_shell(repo):
     with open(wf_path, encoding="utf-8") as f:
         wf = f.read()
 
-    # 无 PyYAML 白名单解析器正反控，无论本机是否装 PyYAML 均执行。
+    # 无 PyYAML 白名单缩进栈解析器正反控，无论本机是否装 PyYAML 均执行。
     assert _extract_prt_types_no_yaml(wf) == EXPECTED_PRT_TYPES, (
         f"无 PyYAML 解析结果不符: {_extract_prt_types_no_yaml(wf)}"
     )
@@ -282,6 +256,13 @@ def test_t1_workflow_and_shell(repo):
         1,
     )
     assert block_list_ok != wf and _extract_prt_types_no_yaml(block_list_ok) == EXPECTED_PRT_TYPES
+    bad_branch_indent = wf.replace(
+        "    branches: [main]",
+        "    branches:\n        - main\n      - release",
+        1,
+    )
+    assert bad_branch_indent != wf, "未能构造 branches 缩进不一致反例"
+    _assert_no_yaml_rejects(bad_branch_indent, "branches 块列表缩进不一致")
     spoof_comment = wf.replace(
         "types: [opened, synchronize, reopened]",
         "types: [opened, reopened] # types: [opened, synchronize, reopened]",
