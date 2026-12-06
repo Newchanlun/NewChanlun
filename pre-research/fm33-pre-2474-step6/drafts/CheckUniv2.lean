@@ -1,0 +1,22 @@
+import ChanExplore.AbsorbBProof
+import ChanExplore.AbsorbBStable
+import ChanExplore.D3RawValid
+import ChanExplore.Step5Variants
+set_option pp.universes true
+#check @FM33.Absorb.B.splice_ends
+#check @FM33.Absorb.B.step_good
+#check @FM33.Absorb.B.segmentOfPens_endedBy
+#check @FM33.Absorb.B.open_emptyB
+#check @FM33.Step4.D3.sweep1_bound
+#check @FM33.Step4.D3.sweep1_even
+#check @FM33.Step4.D3.sweep1_start
+#check @FM33.Step4.D3.sweep1_stop_pivot
+#check @FM33.Step4.D3.sweep1_cases
+#check @FM33.Step4.D3.edit1_len
+#check @FM33.Step4.D3.edit1_even
+#check @FM33.Step4.D3.edit1_append
+#check @FM33.Step5.sweep1Strict
+#check @FM33.Step5.reduceB1Strict
+#check @FM33.Step5.observeTieBase
+#check @FM33.Step5.breakTieBase
+#check @FM33.Step5.markTieBase

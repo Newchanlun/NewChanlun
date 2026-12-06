@@ -1,0 +1,1076 @@
+[BUILD] Chan.Proofs.InterfaceLaws
+[FAIL] Chan.Proofs.InterfaceLaws (4.13s)
+[BLOCKED] Chan.Proofs.CanonicalTowerExistence
+[BLOCKED] Chan.Proofs.CanonicalTowerHistory
+[BLOCKED] Chan.Proofs.RealEndpoints
+[BLOCKED] ChanTest.Fm2500RealEndpoints
+SUMMARY mode=bridge-new ok=56 failed=1 blocked=4
+=== FAILED DETAILS ===
+--- MODULE Chan.Proofs.InterfaceLaws ---
+Chan/Proofs/InterfaceLaws.lean:551:6: error: `grind` failed
+case grind.1.2.1
+A : Type u_1
+B : Type u_2
+inst : LinearOrder A
+inst_1 : LinearOrder B
+f : OrderEmb A B
+xs : List (Seg A)
+i j : ℕ
+h : i < j ∧ j ≤ xs.length
+a : Seg A
+tail : List (Seg A)
+hmap : Seg.range ∘ Seg.mapEmb f = mapBarEmb f ∘ Seg.range
+hfold :
+  ∀ (sp : Span) (l : List (Seg A)),
+    List.foldl (fun source s => source.join s.source) sp (List.map (Seg.mapEmb f) l) =
+      List.foldl (fun source s => source.join s.source) sp l
+hh :
+  hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)) =
+    mapBarEmb f (hullInterval a.range (List.map Seg.range tail))
+hl : (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).getLast ⋯ = Seg.mapEmb f ((a :: tail).getLast ⋯)
+h_1 :
+  ¬hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)) =
+        mapBarEmb f (hullInterval a.range (List.map Seg.range tail)) ∨
+    ¬(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).getLast
+            ⋯).exit =
+        f.apply ((a :: tail).getLast ⋯).exit
+h_2 : -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 1 ≤ 0
+h_3 : ¬(a :: tail).length - 1 = 0
+h_4 : -1 * ↑(a :: tail).length + 2 ≤ 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] i + 1 ≤ j ∧ j ≤ xs.length
+    [prop] Seg.range ∘ Seg.mapEmb f = mapBarEmb f ∘ Seg.range
+    [prop] ∀ (sp : Span) (l : List (Seg A)),
+          List.foldl (fun source s => source.join s.source) sp (List.map (Seg.mapEmb f) l) =
+            List.foldl (fun source s => source.join s.source) sp l
+    [prop] hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)) =
+          mapBarEmb f (hullInterval a.range (List.map Seg.range tail))
+    [prop] (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).getLast ⋯ = Seg.mapEmb f ((a :: tail).getLast ⋯)
+    [prop] ¬hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)) =
+              mapBarEmb f (hullInterval a.range (List.map Seg.range tail)) ∨
+          ¬(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                        exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map (Seg.mapEmb f) tail).getLast
+                  ⋯).exit =
+              f.apply ((a :: tail).getLast ⋯).exit
+    [prop] List.map (mapBarEmb f) (List.map Seg.range tail) = List.map (mapBarEmb f ∘ Seg.range) tail
+    [prop] ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).getLast
+            ⋯ =
+          ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f)
+                tail)[({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length -
+              1]
+    [prop] ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length -
+              1) =
+          if
+              -1 *
+                    ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                            exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                          List.map (Seg.mapEmb f) tail).length +
+                  1 ≤
+                0 then
+            ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length +
+              -1
+          else 0
+    [prop] (a :: tail).getLast ⋯ = (a :: tail)[(a :: tail).length - 1]
+    [prop] ↑((a :: tail).length - 1) = if -1 * ↑(a :: tail).length + 1 ≤ 0 then ↑(a :: tail).length + -1 else 0
+    [prop] (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).getLast ⋯ =
+          (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail)[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1]
+    [prop] ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1) =
+          if -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 1 ≤ 0 then
+            ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + -1
+          else 0
+    [prop] (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length = (List.map (Seg.mapEmb f) tail).length + 1
+    [prop] (a :: tail).length = tail.length + 1
+    [prop] ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f) tail).length =
+          (List.map (Seg.mapEmb f) tail).length + 1
+    [prop] (Seg.mapEmb f a ::
+              List.map (Seg.mapEmb f) tail)[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1] =
+          if h : (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1 = 0 then Seg.mapEmb f a
+          else (List.map (Seg.mapEmb f) tail)[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2]
+    [prop] (a :: tail)[(a :: tail).length - 1] =
+          if h : (a :: tail).length - 1 = 0 then a else tail[(a :: tail).length - 2]
+    [prop] ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f)
+                tail)[({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length -
+              1] =
+          if h :
+              ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                        exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map (Seg.mapEmb f) tail).length -
+                  1 =
+                0 then
+            { dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+              exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ }
+          else
+            (List.map (Seg.mapEmb f)
+                tail)[({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length -
+                2]
+    [prop] (List.map (Seg.mapEmb f) tail).length = tail.length
+    [prop] -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 1 ≤ 0
+    [prop] ¬(a :: tail).length - 1 = 0
+    [prop] ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2) =
+          if -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 2 ≤ 0 then
+            ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + -2
+          else 0
+    [prop] ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length -
+              2) =
+          if
+              -1 *
+                    ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                            exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                          List.map (Seg.mapEmb f) tail).length +
+                  2 ≤
+                0 then
+            ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length +
+              -2
+          else 0
+    [prop] ↑((a :: tail).length - 2) = if -1 * ↑(a :: tail).length + 2 ≤ 0 then ↑(a :: tail).length + -2 else 0
+    [prop] (List.map (Seg.mapEmb f) tail)[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2] =
+          Seg.mapEmb f tail[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2]
+    [prop] -1 * ↑(a :: tail).length + 2 ≤ 0
+  [eqc] True propositions
+    [prop] ¬a :: tail = []
+    [prop] ¬(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).getLast
+                ⋯).exit =
+            f.apply ((a :: tail).getLast ⋯).exit
+    [prop] ¬Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail = []
+    [prop] ¬{ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f) tail =
+            []
+    [prop] i + 1 ≤ j ∧ j ≤ xs.length
+    [prop] (mapBarEmb f a.range).lo ≤ f.apply a.entry ∧ f.apply a.entry ≤ (mapBarEmb f a.range).hi
+    [prop] (mapBarEmb f a.range).lo ≤ f.apply a.exit ∧ f.apply a.exit ≤ (mapBarEmb f a.range).hi
+    [prop] ¬hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)) =
+              mapBarEmb f (hullInterval a.range (List.map Seg.range tail)) ∨
+          ¬(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                        exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map (Seg.mapEmb f) tail).getLast
+                  ⋯).exit =
+              f.apply ((a :: tail).getLast ⋯).exit
+    [prop] hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)) =
+          mapBarEmb f (hullInterval a.range (List.map Seg.range tail))
+    [prop] -1 * ↑(a :: tail).length + 1 ≤ 0
+    [prop] -1 * ↑(a :: tail).length + 2 ≤ 0
+    [prop] -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 1 ≤ 0
+    [prop] -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 2 ≤ 0
+    [prop] -1 *
+              ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length +
+            1 ≤
+          0
+    [prop] -1 *
+              ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length +
+            2 ≤
+          0
+    [prop] j ≤ xs.length
+    [prop] i + 1 ≤ j
+    [prop] (mapBarEmb f a.range).lo ≤ f.apply a.entry
+    [prop] (mapBarEmb f a.range).lo ≤ f.apply a.exit
+    [prop] f.apply a.entry ≤ (mapBarEmb f a.range).hi
+    [prop] f.apply a.exit ≤ (mapBarEmb f a.range).hi
+    [prop] ∀ (sp : Span) (l : List (Seg A)),
+          List.foldl (fun source s => source.join s.source) sp (List.map (Seg.mapEmb f) l) =
+            List.foldl (fun source s => source.join s.source) sp l
+    [prop] (a :: tail).length - 1 < (a :: tail).length
+    [prop] (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1 <
+          (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length
+    [prop] ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).length -
+            1 <
+          ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f) tail).length
+    [prop] (a :: tail).length - 2 < tail.length
+    [prop] (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2 < (List.map (Seg.mapEmb f) tail).length
+    [prop] ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).length -
+            2 <
+          (List.map (Seg.mapEmb f) tail).length
+    [prop] (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2 < tail.length
+  [eqc] False propositions
+    [prop] ¬hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)) =
+            mapBarEmb f (hullInterval a.range (List.map Seg.range tail))
+    [prop] a :: tail = []
+    [prop] (({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).getLast
+              ⋯).exit =
+          f.apply ((a :: tail).getLast ⋯).exit
+    [prop] Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail = []
+    [prop] { dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+              exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+            List.map (Seg.mapEmb f) tail =
+          []
+    [prop] (a :: tail).length - 1 = 0
+    [prop] (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1 = 0
+    [prop] ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).length -
+            1 =
+          0
+    [prop] tail.length = 0
+    [prop] (List.map (Seg.mapEmb f) tail).length = 0
+  [eqc] Equivalence classes
+    [eqc] {(a :: tail).getLast ⋯,
+        (a :: tail).getLast ⋯,
+        (a :: tail)[(a :: tail).length - 1],
+        tail[(a :: tail).length - 2],
+        tail[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2]}
+      [eqc] {if h : (a :: tail).length - 1 = 0 then a else tail[(a :: tail).length - 2]}
+    [eqc] {(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).getLast ⋯,
+        ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f) tail).getLast
+          ⋯,
+        Seg.mapEmb f ((a :: tail).getLast ⋯),
+        (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail)[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1],
+        ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+              exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+            List.map (Seg.mapEmb f)
+              tail)[({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).length -
+            1],
+        (List.map (Seg.mapEmb f) tail)[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2],
+        (List.map (Seg.mapEmb f)
+            tail)[({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).length -
+            2],
+        Seg.mapEmb f tail[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2]}
+      [eqc] {if h : (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1 = 0 then Seg.mapEmb f a
+          else (List.map (Seg.mapEmb f) tail)[(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2],
+          if h :
+              ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                        exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map (Seg.mapEmb f) tail).length -
+                  1 =
+                0 then
+            { dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+              exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ }
+          else
+            (List.map (Seg.mapEmb f)
+                tail)[({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length -
+                2]}
+    [eqc] {hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)),
+        mapBarEmb f (hullInterval a.range (List.map Seg.range tail))}
+    [eqc] {List.map (mapBarEmb f) (List.map Seg.range tail), List.map (mapBarEmb f ∘ Seg.range) tail}
+    [eqc] {mapBarEmb f ∘ Seg.range, Seg.range ∘ Seg.mapEmb f}
+    [eqc] {(a :: tail).length,
+        (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length,
+        ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+              exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+            List.map (Seg.mapEmb f) tail).length,
+        tail.length + 1,
+        (List.map (Seg.mapEmb f) tail).length + 1}
+    [eqc] {(a :: tail).length - 1,
+        (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1,
+        ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f) tail).length -
+          1,
+        tail.length,
+        (List.map (Seg.mapEmb f) tail).length}
+    [eqc] {(a :: tail).length = 0,
+        (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length = 0,
+        ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f) tail).length =
+          0}
+    [eqc] {(a :: tail).length - 2,
+        (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2,
+        ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map (Seg.mapEmb f) tail).length -
+          2}
+    [eqc] others
+      [eqc] {if -1 * ↑(a :: tail).length + 1 ≤ 0 then ↑(a :: tail).length + -1 else 0,
+          if -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 1 ≤ 0 then
+            ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + -1
+          else 0,
+          if
+              -1 *
+                    ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                            exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                          List.map (Seg.mapEmb f) tail).length +
+                  1 ≤
+                0 then
+            ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length +
+              -1
+          else 0,
+          ↑(a :: tail).length + -1,
+          ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + -1,
+          ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length +
+            -1,
+          ↑((a :: tail).length - 1),
+          ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1),
+          ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length -
+              1),
+          ↑tail.length,
+          ↑(List.map (Seg.mapEmb f) tail).length}
+      [eqc] {if -1 * ↑(a :: tail).length + 2 ≤ 0 then ↑(a :: tail).length + -2 else 0,
+          if -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 2 ≤ 0 then
+            ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + -2
+          else 0,
+          if
+              -1 *
+                    ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                            exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                          List.map (Seg.mapEmb f) tail).length +
+                  2 ≤
+                0 then
+            ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length +
+              -2
+          else 0,
+          ↑(a :: tail).length + -2,
+          ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + -2,
+          ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length +
+            -2,
+          ↑((a :: tail).length - 2),
+          ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2),
+          ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length -
+              2)}
+      [eqc] {-1 * ↑(a :: tail).length + 1,
+          -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 1,
+          -1 *
+              ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length +
+            1}
+      [eqc] {-1 * ↑(a :: tail).length + 2,
+          -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 2,
+          -1 *
+              ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length +
+            2}
+      [eqc] {-1 * ↑(a :: tail).length,
+          -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length,
+          -1 *
+            ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length}
+      [eqc] {↑((a :: tail).length - 1),
+          ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1),
+          ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length -
+              1),
+          ↑tail.length,
+          ↑(List.map (Seg.mapEmb f) tail).length}
+      [eqc] {↑(a :: tail).length,
+          ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length,
+          ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).length,
+          ↑(tail.length + 1),
+          ↑((List.map (Seg.mapEmb f) tail).length + 1)}
+      [eqc] {Lean.Grind.nestedDecidable (instDecidableEqNat ((a :: tail).length - 1) 0),
+          Lean.Grind.nestedDecidable
+            (instDecidableEqNat ((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1) 0),
+          Lean.Grind.nestedDecidable
+            (instDecidableEqNat
+              (({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                      exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map (Seg.mapEmb f) tail).length -
+                1)
+              0)}
+      [eqc] {↑((a :: tail).length - 2),
+          ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2),
+          ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).length -
+              2)}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + 1 ≤ 0 then
+          ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + -1
+        else 0
+      [cases] source: E-matching `List.getLast_eq_getElem`
+    [cases] [2/2]: if h : (a :: tail).length - 1 = 0 then a else tail[(a :: tail).length - 2]
+      [cases] source: E-matching `List.getElem_cons`
+    [cases] [1/2]: if -1 * ↑(a :: tail).length + 2 ≤ 0 then ↑(a :: tail).length + -2 else 0
+      [cases] source: E-matching `List.length_map`
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] List.length_map: [@List.length #2 (@List.map #3 _ #0 #1)]
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+    [thm] hfold: [@List.foldl `[Span] `[Seg
+           B] `[fun source s => source.join s.source] #1 (@List.map `[Seg A] `[Seg B] `[Seg.mapEmb f] #0)]
+    [thm] hfold: [@List.foldl `[Span] `[Seg A] `[fun source s => source.join s.source] #1 #0]
+    [thm] List.getLast_eq_getElem: [@List.getLast #2 #1 #0]
+    [thm] List.getLast_cons_cons: [@List.getLast #3 (@List.cons _ #1 (@List.cons _ #2 #0)) _]
+    [thm] List.map_cons: [@List.map #4 #3 #2 (@List.cons _ #1 #0)]
+    [thm] List.foldl_cons: [@List.foldl #4 #5 #1 #0 (@List.cons _ #3 #2)]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.getLast_singleton: [@List.getLast #2 (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.map_nil: [@List.map #2 #1 #0 (@List.nil _)]
+    [thm] List.foldl_nil: [@List.foldl #3 #2 #1 #0 (@List.nil _)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] List.getElem_map: [@getElem (List #4) `[ℕ] _ _ _ (@List.map #5 _ #3 #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 0
+    [assign] j := 1
+    [assign] xs.length := 1
+    [assign] (a :: tail).length := 2
+    [assign] (Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length := 2
+    [assign] ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+              exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+            List.map (Seg.mapEmb f) tail).length := 2
+    [assign] tail.length := 1
+    [assign] (List.map (Seg.mapEmb f) tail).length := 1
+  [ring] Rings
+    [ring] Ring `Lean.Grind.Ring.OfSemiring.Q ℕ`
+      [basis] Basis
+        [_] ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                          exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                        List.map (Seg.mapEmb f) tail).length -
+                    1) +
+                -1 * ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1) =
+              0
+        [_] ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1) + -1 * ↑((a :: tail).length - 1) = 0
+        [_] ↑(List.map (Seg.mapEmb f) tail).length + -1 * ↑tail.length = 0
+        [_] ↑tail.length + -1 * ↑((a :: tail).length - 1) = 0
+        [_] ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2) + -1 * ↑((a :: tail).length - 2) = 0
+        [_] ↑((a :: tail).length - 2) +
+                -1 *
+                  ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                            exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                          List.map (Seg.mapEmb f) tail).length -
+                      2) =
+              0
+      [diseqs] Disequalities
+        [_] ¬↑((a :: tail).length - 1) = 0
+        [_] ¬↑((a :: tail).length - 1) = 0
+        [_] ¬↑((a :: tail).length - 1) = 0
+        [_] ¬↑((a :: tail).length - 1) = 0
+        [_] ¬↑((a :: tail).length - 1) = 0
+    [ring] Ring `ℤ`
+      [basis] Basis
+        [_] ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                          exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                        List.map (Seg.mapEmb f) tail).length -
+                    1) +
+                -1 * ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1) =
+              0
+        [_] ↑({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                        exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map (Seg.mapEmb f) tail).length +
+                -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length =
+              0
+        [_] ↑((a :: tail).length - 1) + -1 * ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1) = 0
+        [_] ↑(a :: tail).length + -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length = 0
+        [_] ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 1) +
+                  -1 * ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length +
+                1 =
+              0
+        [_] ↑(Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length + -1 * ↑tail.length + -1 = 0
+        [_] ↑(List.map (Seg.mapEmb f) tail).length + -1 * ↑tail.length = 0
+        [_] ↑tail.length + -1 * ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2) + -1 = 0
+        [_] ↑((a :: tail).length - 2) + -1 * ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2) = 0
+        [_] ↑(({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                          exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                        List.map (Seg.mapEmb f) tail).length -
+                    2) +
+                -1 * ↑((Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail).length - 2) =
+              0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.getElem_cons ↦ 3
+      [thm] List.getLast_eq_getElem ↦ 3
+      [thm] List.length_cons ↦ 3
+      [thm] List.eq_nil_of_length_eq_zero ↦ 2
+      [thm] List.getElem_map ↦ 1
+      [thm] List.length_map ↦ 1
+      [thm] List.map_map ↦ 1
+Chan/Proofs/InterfaceLaws.lean:1013:6: error: `grind` failed
+case grind.1.2.1
+A : Type u_1
+inst : LinearOrder A
+xs : List (Seg A)
+i j : ℕ
+h : i < j ∧ j ≤ xs.length
+a : Seg A
+tail : List (Seg A)
+hmap : Seg.range ∘ dualSeg = dualBar ∘ Seg.range
+hfold :
+  ∀ (sp : Span) (l : List (Seg A)),
+    List.foldl (fun source s => source.join s.source) sp (List.map dualSeg l) =
+      List.foldl (fun source s => source.join s.source) sp l
+hh :
+  hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail)) =
+    dualBar (hullInterval a.range (List.map Seg.range tail))
+hl : (dualSeg a :: List.map dualSeg tail).getLast ⋯ = dualSeg ((a :: tail).getLast ⋯)
+h_1 :
+  ¬hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail)) =
+        dualBar (hullInterval a.range (List.map Seg.range tail)) ∨
+    ¬(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                  exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map dualSeg tail).getLast
+            ⋯).exit =
+        OrderDual.toDual ((a :: tail).getLast ⋯).exit
+h_2 : -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 1 ≤ 0
+h_3 : ¬(a :: tail).length - 1 = 0
+h_4 : -1 * ↑(a :: tail).length + 2 ≤ 0
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] i + 1 ≤ j ∧ j ≤ xs.length
+    [prop] Seg.range ∘ dualSeg = dualBar ∘ Seg.range
+    [prop] ∀ (sp : Span) (l : List (Seg A)),
+          List.foldl (fun source s => source.join s.source) sp (List.map dualSeg l) =
+            List.foldl (fun source s => source.join s.source) sp l
+    [prop] hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail)) =
+          dualBar (hullInterval a.range (List.map Seg.range tail))
+    [prop] (dualSeg a :: List.map dualSeg tail).getLast ⋯ = dualSeg ((a :: tail).getLast ⋯)
+    [prop] ¬hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail)) =
+              dualBar (hullInterval a.range (List.map Seg.range tail)) ∨
+          ¬(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                        exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map dualSeg tail).getLast
+                  ⋯).exit =
+              OrderDual.toDual ((a :: tail).getLast ⋯).exit
+    [prop] List.map dualBar (List.map Seg.range tail) = List.map (dualBar ∘ Seg.range) tail
+    [prop] ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                  exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map dualSeg tail).getLast
+            ⋯ =
+          ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg
+                tail)[({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                    entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                    exitInside := ⋯ } ::
+                  List.map dualSeg tail).length -
+              1]
+    [prop] ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length -
+              1) =
+          if
+              -1 *
+                    ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                            entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                            exitInside := ⋯ } ::
+                          List.map dualSeg tail).length +
+                  1 ≤
+                0 then
+            ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length +
+              -1
+          else 0
+    [prop] (a :: tail).getLast ⋯ = (a :: tail)[(a :: tail).length - 1]
+    [prop] ↑((a :: tail).length - 1) = if -1 * ↑(a :: tail).length + 1 ≤ 0 then ↑(a :: tail).length + -1 else 0
+    [prop] (dualSeg a :: List.map dualSeg tail).getLast ⋯ =
+          (dualSeg a :: List.map dualSeg tail)[(dualSeg a :: List.map dualSeg tail).length - 1]
+    [prop] ↑((dualSeg a :: List.map dualSeg tail).length - 1) =
+          if -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 1 ≤ 0 then
+            ↑(dualSeg a :: List.map dualSeg tail).length + -1
+          else 0
+    [prop] (dualSeg a :: List.map dualSeg tail).length = (List.map dualSeg tail).length + 1
+    [prop] (a :: tail).length = tail.length + 1
+    [prop] ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg tail).length =
+          (List.map dualSeg tail).length + 1
+    [prop] (dualSeg a :: List.map dualSeg tail)[(dualSeg a :: List.map dualSeg tail).length - 1] =
+          if h : (dualSeg a :: List.map dualSeg tail).length - 1 = 0 then dualSeg a
+          else (List.map dualSeg tail)[(dualSeg a :: List.map dualSeg tail).length - 2]
+    [prop] (a :: tail)[(a :: tail).length - 1] =
+          if h : (a :: tail).length - 1 = 0 then a else tail[(a :: tail).length - 2]
+    [prop] ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg
+                tail)[({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                    entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                    exitInside := ⋯ } ::
+                  List.map dualSeg tail).length -
+              1] =
+          if h :
+              ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                        exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map dualSeg tail).length -
+                  1 =
+                0 then
+            { dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+              exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ }
+          else
+            (List.map dualSeg
+                tail)[({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                      entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                      exitInside := ⋯ } ::
+                    List.map dualSeg tail).length -
+                2]
+    [prop] (List.map dualSeg tail).length = tail.length
+    [prop] -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 1 ≤ 0
+    [prop] ¬(a :: tail).length - 1 = 0
+    [prop] ↑((dualSeg a :: List.map dualSeg tail).length - 2) =
+          if -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 2 ≤ 0 then
+            ↑(dualSeg a :: List.map dualSeg tail).length + -2
+          else 0
+    [prop] ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length -
+              2) =
+          if
+              -1 *
+                    ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                            entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                            exitInside := ⋯ } ::
+                          List.map dualSeg tail).length +
+                  2 ≤
+                0 then
+            ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length +
+              -2
+          else 0
+    [prop] ↑((a :: tail).length - 2) = if -1 * ↑(a :: tail).length + 2 ≤ 0 then ↑(a :: tail).length + -2 else 0
+    [prop] (List.map dualSeg tail)[(dualSeg a :: List.map dualSeg tail).length - 2] =
+          dualSeg tail[(dualSeg a :: List.map dualSeg tail).length - 2]
+    [prop] -1 * ↑(a :: tail).length + 2 ≤ 0
+  [eqc] True propositions
+    [prop] ¬a :: tail = []
+    [prop] ¬dualSeg a :: List.map dualSeg tail = []
+    [prop] ¬{ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg tail =
+            []
+    [prop] ¬(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).getLast
+                ⋯).exit =
+            OrderDual.toDual ((a :: tail).getLast ⋯).exit
+    [prop] i + 1 ≤ j ∧ j ≤ xs.length
+    [prop] (dualBar a.range).lo ≤ OrderDual.toDual a.entry ∧ OrderDual.toDual a.entry ≤ (dualBar a.range).hi
+    [prop] (dualBar a.range).lo ≤ OrderDual.toDual a.exit ∧ OrderDual.toDual a.exit ≤ (dualBar a.range).hi
+    [prop] ¬hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail)) =
+              dualBar (hullInterval a.range (List.map Seg.range tail)) ∨
+          ¬(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                        exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map dualSeg tail).getLast
+                  ⋯).exit =
+              OrderDual.toDual ((a :: tail).getLast ⋯).exit
+    [prop] hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail)) =
+          dualBar (hullInterval a.range (List.map Seg.range tail))
+    [prop] -1 * ↑(a :: tail).length + 1 ≤ 0
+    [prop] -1 * ↑(a :: tail).length + 2 ≤ 0
+    [prop] -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 1 ≤ 0
+    [prop] -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 2 ≤ 0
+    [prop] -1 *
+              ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length +
+            1 ≤
+          0
+    [prop] -1 *
+              ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length +
+            2 ≤
+          0
+    [prop] j ≤ xs.length
+    [prop] i + 1 ≤ j
+    [prop] (dualBar a.range).lo ≤ OrderDual.toDual a.entry
+    [prop] (dualBar a.range).lo ≤ OrderDual.toDual a.exit
+    [prop] OrderDual.toDual a.entry ≤ (dualBar a.range).hi
+    [prop] OrderDual.toDual a.exit ≤ (dualBar a.range).hi
+    [prop] ∀ (sp : Span) (l : List (Seg A)),
+          List.foldl (fun source s => source.join s.source) sp (List.map dualSeg l) =
+            List.foldl (fun source s => source.join s.source) sp l
+    [prop] (a :: tail).length - 1 < (a :: tail).length
+    [prop] (dualSeg a :: List.map dualSeg tail).length - 1 < (dualSeg a :: List.map dualSeg tail).length
+    [prop] ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                  exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map dualSeg tail).length -
+            1 <
+          ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg tail).length
+    [prop] (a :: tail).length - 2 < tail.length
+    [prop] (dualSeg a :: List.map dualSeg tail).length - 2 < (List.map dualSeg tail).length
+    [prop] ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                  exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map dualSeg tail).length -
+            2 <
+          (List.map dualSeg tail).length
+    [prop] (dualSeg a :: List.map dualSeg tail).length - 2 < tail.length
+  [eqc] False propositions
+    [prop] ¬hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail)) =
+            dualBar (hullInterval a.range (List.map Seg.range tail))
+    [prop] a :: tail = []
+    [prop] dualSeg a :: List.map dualSeg tail = []
+    [prop] { dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+              exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+            List.map dualSeg tail =
+          []
+    [prop] (({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).getLast
+              ⋯).exit =
+          OrderDual.toDual ((a :: tail).getLast ⋯).exit
+    [prop] (a :: tail).length - 1 = 0
+    [prop] (dualSeg a :: List.map dualSeg tail).length - 1 = 0
+    [prop] ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                  exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map dualSeg tail).length -
+            1 =
+          0
+    [prop] tail.length = 0
+    [prop] (List.map dualSeg tail).length = 0
+  [eqc] Equivalence classes
+    [eqc] {dualSeg ((a :: tail).getLast ⋯),
+        (dualSeg a :: List.map dualSeg tail).getLast ⋯,
+        ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg tail).getLast
+          ⋯,
+        (dualSeg a :: List.map dualSeg tail)[(dualSeg a :: List.map dualSeg tail).length - 1],
+        ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+              exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+            List.map dualSeg
+              tail)[({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                  entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                  exitInside := ⋯ } ::
+                List.map dualSeg tail).length -
+            1],
+        (List.map dualSeg tail)[(dualSeg a :: List.map dualSeg tail).length - 2],
+        (List.map dualSeg
+            tail)[({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                  exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map dualSeg tail).length -
+            2],
+        dualSeg tail[(dualSeg a :: List.map dualSeg tail).length - 2]}
+      [eqc] {if h : (dualSeg a :: List.map dualSeg tail).length - 1 = 0 then dualSeg a
+          else (List.map dualSeg tail)[(dualSeg a :: List.map dualSeg tail).length - 2],
+          if h :
+              ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                        exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map dualSeg tail).length -
+                  1 =
+                0 then
+            { dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+              exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ }
+          else
+            (List.map dualSeg
+                tail)[({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                      entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                      exitInside := ⋯ } ::
+                    List.map dualSeg tail).length -
+                2]}
+    [eqc] {dualBar (hullInterval a.range (List.map Seg.range tail)),
+        hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail))}
+    [eqc] {(a :: tail).getLast ⋯,
+        (a :: tail).getLast ⋯,
+        (a :: tail)[(a :: tail).length - 1],
+        tail[(a :: tail).length - 2],
+        tail[(dualSeg a :: List.map dualSeg tail).length - 2]}
+      [eqc] {if h : (a :: tail).length - 1 = 0 then a else tail[(a :: tail).length - 2]}
+    [eqc] {List.map dualBar (List.map Seg.range tail), List.map (dualBar ∘ Seg.range) tail}
+    [eqc] {Seg.range ∘ dualSeg, dualBar ∘ Seg.range}
+    [eqc] {(a :: tail).length,
+        (dualSeg a :: List.map dualSeg tail).length,
+        ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+              exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+            List.map dualSeg tail).length,
+        tail.length + 1,
+        (List.map dualSeg tail).length + 1}
+    [eqc] {(a :: tail).length - 1,
+        (dualSeg a :: List.map dualSeg tail).length - 1,
+        ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg tail).length -
+          1,
+        tail.length,
+        (List.map dualSeg tail).length}
+    [eqc] {(a :: tail).length = 0,
+        (dualSeg a :: List.map dualSeg tail).length = 0,
+        ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg tail).length =
+          0}
+    [eqc] {(a :: tail).length - 2,
+        (dualSeg a :: List.map dualSeg tail).length - 2,
+        ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+              List.map dualSeg tail).length -
+          2}
+    [eqc] others
+      [eqc] {if -1 * ↑(a :: tail).length + 1 ≤ 0 then ↑(a :: tail).length + -1 else 0,
+          if -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 1 ≤ 0 then
+            ↑(dualSeg a :: List.map dualSeg tail).length + -1
+          else 0,
+          if
+              -1 *
+                    ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                            entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                            exitInside := ⋯ } ::
+                          List.map dualSeg tail).length +
+                  1 ≤
+                0 then
+            ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length +
+              -1
+          else 0,
+          ↑(a :: tail).length + -1,
+          ↑(dualSeg a :: List.map dualSeg tail).length + -1,
+          ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length +
+            -1,
+          ↑((a :: tail).length - 1),
+          ↑((dualSeg a :: List.map dualSeg tail).length - 1),
+          ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length -
+              1),
+          ↑tail.length,
+          ↑(List.map dualSeg tail).length}
+      [eqc] {if -1 * ↑(a :: tail).length + 2 ≤ 0 then ↑(a :: tail).length + -2 else 0,
+          if -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 2 ≤ 0 then
+            ↑(dualSeg a :: List.map dualSeg tail).length + -2
+          else 0,
+          if
+              -1 *
+                    ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                            entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                            exitInside := ⋯ } ::
+                          List.map dualSeg tail).length +
+                  2 ≤
+                0 then
+            ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length +
+              -2
+          else 0,
+          ↑(a :: tail).length + -2,
+          ↑(dualSeg a :: List.map dualSeg tail).length + -2,
+          ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length +
+            -2,
+          ↑((a :: tail).length - 2),
+          ↑((dualSeg a :: List.map dualSeg tail).length - 2),
+          ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length -
+              2)}
+      [eqc] {-1 * ↑(a :: tail).length + 1,
+          -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 1,
+          -1 *
+              ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length +
+            1}
+      [eqc] {-1 * ↑(a :: tail).length + 2,
+          -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 2,
+          -1 *
+              ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length +
+            2}
+      [eqc] {-1 * ↑(a :: tail).length,
+          -1 * ↑(dualSeg a :: List.map dualSeg tail).length,
+          -1 *
+            ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length}
+      [eqc] {↑((a :: tail).length - 1),
+          ↑((dualSeg a :: List.map dualSeg tail).length - 1),
+          ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length -
+              1),
+          ↑tail.length,
+          ↑(List.map dualSeg tail).length}
+      [eqc] {↑(a :: tail).length,
+          ↑(dualSeg a :: List.map dualSeg tail).length,
+          ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                  exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                List.map dualSeg tail).length,
+          ↑(tail.length + 1),
+          ↑((List.map dualSeg tail).length + 1)}
+      [eqc] {Lean.Grind.nestedDecidable (instDecidableEqNat ((a :: tail).length - 1) 0),
+          Lean.Grind.nestedDecidable (instDecidableEqNat ((dualSeg a :: List.map dualSeg tail).length - 1) 0),
+          Lean.Grind.nestedDecidable
+            (instDecidableEqNat
+              (({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                      exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                    List.map dualSeg tail).length -
+                1)
+              0)}
+      [eqc] {↑((a :: tail).length - 2),
+          ↑((dualSeg a :: List.map dualSeg tail).length - 2),
+          ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                  List.map dualSeg tail).length -
+              2)}
+  [cases] Case analyses
+    [cases] [1/2]: if -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 1 ≤ 0 then
+          ↑(dualSeg a :: List.map dualSeg tail).length + -1
+        else 0
+      [cases] source: E-matching `List.getLast_eq_getElem`
+    [cases] [2/2]: if h : (a :: tail).length - 1 = 0 then a else tail[(a :: tail).length - 2]
+      [cases] source: E-matching `List.getElem_cons`
+    [cases] [1/2]: if -1 * ↑(a :: tail).length + 2 ≤ 0 then ↑(a :: tail).length + -2 else 0
+      [cases] source: E-matching `List.length_map`
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] List.length_map: [@List.length #2 (@List.map #3 _ #0 #1)]
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+    [thm] hfold: [@List.foldl `[Span] `[Seg
+           Aᵒᵈ] `[fun source s => source.join s.source] #1 (@List.map `[Seg A] `[Seg Aᵒᵈ] `[dualSeg] #0)]
+    [thm] hfold: [@List.foldl `[Span] `[Seg A] `[fun source s => source.join s.source] #1 #0]
+    [thm] List.getLast_eq_getElem: [@List.getLast #2 #1 #0]
+    [thm] List.getLast_cons_cons: [@List.getLast #3 (@List.cons _ #1 (@List.cons _ #2 #0)) _]
+    [thm] List.map_cons: [@List.map #4 #3 #2 (@List.cons _ #1 #0)]
+    [thm] List.foldl_cons: [@List.foldl #4 #5 #1 #0 (@List.cons _ #3 #2)]
+    [thm] List.length_cons: [@List.length #2 (@List.cons _ #1 #0)]
+    [thm] List.getLast_singleton: [@List.getLast #2 (@List.cons _ #1 (@List.nil _)) #0]
+    [thm] List.map_nil: [@List.map #2 #1 #0 (@List.nil _)]
+    [thm] List.foldl_nil: [@List.foldl #3 #2 #1 #0 (@List.nil _)]
+    [thm] List.length_nil: [@List.length #0 (@List.nil _)]
+    [thm] map_add: [@DFunLike.coe #7 #9 _ #4 #2 (@HAdd.hAdd _ _ _ _ #1 #0)]
+    [thm] natCast_apply_eq_smul: [@DFunLike.coe #7 #6 _ #5 (@NatCast.natCast _ #4 #1) #0]
+    [thm] natCast_apply_eq_const: [@DFunLike.coe #8 #7 _ #5 (@NatCast.natCast _ #4 #1) #0]
+    [thm] add_apply: [@DFunLike.coe #9 #8 _ #6 (@HAdd.hAdd _ _ _ _ #2 #1) #0]
+    [thm] List.getElem_map: [@getElem (List #4) `[ℕ] _ _ _ (@List.map #5 _ #3 #2) #1 #0]
+    [thm] List.getElem_cons: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #2 #1) #3 #0]
+    [thm] List.getElem_cons_succ: [@getElem (List #4) `[ℕ] _ _ _ (@List.cons _ #3 #2) (#1 + 1) #0]
+    [thm] List.getElem_cons_zero: [@getElem (List #3) `[ℕ] _ _ _ (@List.cons _ #2 #1) `[0] #0]
+    [thm] sub_apply: [@DFunLike.coe #9 #8 _ #6 (@HSub.hSub _ _ _ _ #2 #1) #0]
+    [thm] map_sub: [@DFunLike.coe #7 #9 _ #6 #2 (@HSub.hSub _ _ _ _ #1 #0)]
+    [thm] mul_apply: [@DFunLike.coe #9 #8 _ #6 (@HMul.hMul _ _ _ _ #2 #1) #0]
+    [thm] mul_apply_eq_comp: [@DFunLike.coe #7 #6 _ #5 (@HMul.hMul _ _ _ _ #2 #1) #0]
+    [thm] map_mul: [@DFunLike.coe #7 #9 _ #4 #2 (@HMul.hMul _ _ _ _ #1 #0)]
+    [thm] neg_apply: [@DFunLike.coe #8 #7 _ #5 (@Neg.neg _ #3 #1) #0]
+    [thm] map_neg: [@DFunLike.coe #6 #8 _ #5 #1 (@Neg.neg _ _ #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] i := 0
+    [assign] j := 1
+    [assign] xs.length := 1
+    [assign] (a :: tail).length := 2
+    [assign] (dualSeg a :: List.map dualSeg tail).length := 2
+    [assign] ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+              exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+            List.map dualSeg tail).length := 2
+    [assign] tail.length := 1
+    [assign] (List.map dualSeg tail).length := 1
+  [ring] Rings
+    [ring] Ring `Lean.Grind.Ring.OfSemiring.Q ℕ`
+      [basis] Basis
+        [_] ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                          exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                        List.map dualSeg tail).length -
+                    1) +
+                -1 * ↑((dualSeg a :: List.map dualSeg tail).length - 1) =
+              0
+        [_] ↑((dualSeg a :: List.map dualSeg tail).length - 1) + -1 * ↑((a :: tail).length - 1) = 0
+        [_] ↑(List.map dualSeg tail).length + -1 * ↑tail.length = 0
+        [_] ↑tail.length + -1 * ↑((a :: tail).length - 1) = 0
+        [_] ↑((dualSeg a :: List.map dualSeg tail).length - 2) + -1 * ↑((a :: tail).length - 2) = 0
+        [_] ↑((a :: tail).length - 2) +
+                -1 *
+                  ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source,
+                            entry := OrderDual.toDual a.entry, exit := OrderDual.toDual a.exit, entryInside := ⋯,
+                            exitInside := ⋯ } ::
+                          List.map dualSeg tail).length -
+                      2) =
+              0
+      [diseqs] Disequalities
+        [_] ¬↑((a :: tail).length - 1) = 0
+        [_] ¬↑((a :: tail).length - 1) = 0
+        [_] ¬↑((a :: tail).length - 1) = 0
+        [_] ¬↑((a :: tail).length - 1) = 0
+        [_] ¬↑((a :: tail).length - 1) = 0
+    [ring] Ring `ℤ`
+      [basis] Basis
+        [_] ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                          exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                        List.map dualSeg tail).length -
+                    1) +
+                -1 * ↑((dualSeg a :: List.map dualSeg tail).length - 1) =
+              0
+        [_] ↑({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                        exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                      List.map dualSeg tail).length +
+                -1 * ↑(dualSeg a :: List.map dualSeg tail).length =
+              0
+        [_] ↑((a :: tail).length - 1) + -1 * ↑((dualSeg a :: List.map dualSeg tail).length - 1) = 0
+        [_] ↑(a :: tail).length + -1 * ↑(dualSeg a :: List.map dualSeg tail).length = 0
+        [_] ↑((dualSeg a :: List.map dualSeg tail).length - 1) + -1 * ↑(dualSeg a :: List.map dualSeg tail).length + 1 =
+              0
+        [_] ↑(dualSeg a :: List.map dualSeg tail).length + -1 * ↑tail.length + -1 = 0
+        [_] ↑(List.map dualSeg tail).length + -1 * ↑tail.length = 0
+        [_] ↑tail.length + -1 * ↑((dualSeg a :: List.map dualSeg tail).length - 2) + -1 = 0
+        [_] ↑((a :: tail).length - 2) + -1 * ↑((dualSeg a :: List.map dualSeg tail).length - 2) = 0
+        [_] ↑(({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                          exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯ } ::
+                        List.map dualSeg tail).length -
+                    2) +
+                -1 * ↑((dualSeg a :: List.map dualSeg tail).length - 2) =
+              0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.getElem_cons ↦ 3
+      [thm] List.getLast_eq_getElem ↦ 3
+      [thm] List.length_cons ↦ 3
+      [thm] List.eq_nil_of_length_eq_zero ↦ 2
+      [thm] List.getElem_map ↦ 1
+      [thm] List.length_map ↦ 1
+      [thm] List.map_map ↦ 1

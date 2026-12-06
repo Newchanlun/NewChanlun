@@ -1,0 +1,7 @@
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (4.00s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.59s)
+[BUILD] Chan.Proofs.CanonicalTowerHistory
+[OK] Chan.Proofs.CanonicalTowerHistory (3.75s)
+SUMMARY mode=bridge-old ok=59 failed=0 blocked=0

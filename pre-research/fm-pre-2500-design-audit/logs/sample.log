@@ -1,0 +1,42 @@
+=== Random 100k x 60-seg (0..15, seed 2026120504) CarryNine(default) ===
+  sequences: 100000
+  tower_cuts_identical: 100000/100000
+  nucleation_identical_seqs: 100000/100000 (diff_positions=0/6715083)
+  zZone_identical_seqs: 100000/100000 (diff_windows=0/36648113)
+  upper_segs: total=715083, reversed=139054, flat=34676, inside_fail=0
+  all_layers_directed_ok: old=21024/100000, new=100000/100000
+=== Random 100k x 60-seg (0..15, seed 2026120504) NoCap ===
+  sequences: 100000
+  tower_cuts_identical: 100000/100000
+  nucleation_identical_seqs: 100000/100000 (diff_positions=0/6275328)
+  zZone_identical_seqs: 100000/100000 (diff_windows=0/35348020)
+  upper_segs: total=275328, reversed=85182, flat=7033, inside_fail=0
+  all_layers_directed_ok: old=39435/100000, new=100000/100000
+=== Random 100k x 60-seg (0..15, seed 2026120504) SameLevel(0) ===
+  sequences: 100000
+  tower_cuts_identical: 100000/100000
+  nucleation_identical_seqs: 100000/100000 (diff_positions=0/6790074)
+  zZone_identical_seqs: 100000/100000 (diff_windows=0/38816830)
+  upper_segs: total=790074, reversed=0, flat=32787, inside_fail=0
+  all_layers_directed_ok: old=100000/100000, new=100000/100000
+=== Market BTC 1m (126 segs) CarryNine(default) ===
+  sequences: 1
+  tower_cuts_identical: 1/1
+  nucleation_identical_seqs: 1/1 (diff_positions=0/143)
+  zZone_identical_seqs: 1/1 (diff_windows=0/719)
+  upper_segs: total=17, reversed=6, flat=0, inside_fail=0
+  all_layers_directed_ok: old=0/1, new=1/1
+=== Market BTC 1m (126 segs) NoCap ===
+  sequences: 1
+  tower_cuts_identical: 1/1
+  nucleation_identical_seqs: 1/1 (diff_positions=0/126)
+  zZone_identical_seqs: 1/1 (diff_windows=0/697)
+  upper_segs: total=0, reversed=0, flat=0, inside_fail=0
+  all_layers_directed_ok: old=1/1, new=1/1
+=== Market BTC 1m (126 segs) SameLevel(0) ===
+  sequences: 1
+  tower_cuts_identical: 1/1
+  nucleation_identical_seqs: 1/1 (diff_positions=0/126)
+  zZone_identical_seqs: 1/1 (diff_windows=0/697)
+  upper_segs: total=0, reversed=0, flat=0, inside_fail=0
+  all_layers_directed_ok: old=1/1, new=1/1

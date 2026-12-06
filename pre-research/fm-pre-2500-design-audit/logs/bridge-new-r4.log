@@ -1,0 +1,4 @@
+[BUILD] Chan.Proofs.InterfaceLaws
+[FAIL] Chan.Proofs.InterfaceLaws (5.76s)
+Chan/Proofs/InterfaceLaws.lean:551:6: error: failed
+Chan/Proofs/InterfaceLaws.lean:1013:6: error: failed

@@ -1,0 +1,163 @@
+base/Chan/Audit/Literal/OrderAndCenter.lean:84 directedSegValid | ((s.dir = .up ∧ s.startPrice < s.endPrice) ∨
+base/Chan/Audit/Literal/OrderAndCenter.lean:85 directedSegValid | (s.dir = .down ∧ s.endPrice < s.startPrice))
+base/Chan/Audit/Literal/OrderAndCenter.lean:95 instDecidableDirectedSegValid | ((s.dir = .up ∧ s.startPrice < s.endPrice) ∨
+base/Chan/Audit/Literal/OrderAndCenter.lean:96 instDecidableDirectedSegValid | (s.dir = .down ∧ s.endPrice < s.startPrice))))
+base/Chan/Audit/Literal/OrderAndCenter.lean:396 b2_isEndpointExtremumSeg | (s.dir = .up ∧ s.lo = s.startPrice ∧ s.hi = s.endPrice ∧ s.startPrice < s.endPrice) ∨
+base/Chan/Audit/Literal/OrderAndCenter.lean:397 b2_isEndpointExtremumSeg | (s.dir = .down ∧ s.hi = s.startPrice ∧ s.lo = s.endPrice ∧ s.endPrice < s.startPrice)
+base/Chan/Audit/Literal/OrderAndCenter.lean:403 instDecidableB2IsEndpointExtremumSeg | (s.dir = .up ∧ s.lo = s.startPrice ∧ s.hi = s.endPrice ∧ s.startPrice < s.endPrice) ∨
+base/Chan/Audit/Literal/OrderAndCenter.lean:404 instDecidableB2IsEndpointExtremumSeg | (s.dir = .down ∧ s.hi = s.startPrice ∧ s.lo = s.endPrice ∧ s.endPrice < s.startPrice)))
+base/Chan/Audit/Literal/OrderAndCenter.lean:412 b2_connectedAltTriple | a.dir ≠ b.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:413 b2_connectedAltTriple | b.dir ≠ c.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:424 instDecidableB2ConnectedAltTriple | a.dir ≠ b.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:425 instDecidableB2ConnectedAltTriple | b.dir ≠ c.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:472 b2_upTripleNoBreakPriorLow | s1.dir = .up ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:473 b2_upTripleNoBreakPriorLow | x1.dir = .down ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:474 b2_upTripleNoBreakPriorLow | s2.dir = .up ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:482 instDecidableB2UpTripleNoBreakPriorLow | s1.dir = .up ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:483 instDecidableB2UpTripleNoBreakPriorLow | x1.dir = .down ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:484 instDecidableB2UpTripleNoBreakPriorLow | s2.dir = .up ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:579 b3_validSegChainBool | decide (s1.dir ≠ s2.dir) &&
+base/Chan/Audit/Literal/OrderAndCenter.lean:598 b3_validUpLeaveAndFirstRetest | leaveSeg.dir = .up ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:599 b3_validUpLeaveAndFirstRetest | retestSeg.dir = .down ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:612 instDecidableB3ValidUpLeaveAndFirstRetest | leaveSeg.dir = .up ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:613 instDecidableB3ValidUpLeaveAndFirstRetest | retestSeg.dir = .down ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:625 b3_validDownLeaveAndFirstRetest | leaveSeg.dir = .down ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:626 b3_validDownLeaveAndFirstRetest | retestSeg.dir = .up ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:639 instDecidableB3ValidDownLeaveAndFirstRetest | leaveSeg.dir = .down ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:640 instDecidableB3ValidDownLeaveAndFirstRetest | retestSeg.dir = .up ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:835 b9_adjacentValidConnectedSegs | s1.dir ≠ s2.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:844 instDecidableB9AdjacentValidConnectedSegs | s1.dir ≠ s2.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:850 b9_standardizeSegLiteral | match s.dir with
+base/Chan/Audit/Literal/OrderAndCenter.lean:930 b38_centerMatchesThreeSegs | s1.dir ≠ s2.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:931 b38_centerMatchesThreeSegs | s2.dir ≠ s3.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:949 instDecidableB38CenterMatchesThreeSegs | s1.dir ≠ s2.dir ∧
+base/Chan/Audit/Literal/OrderAndCenter.lean:950 instDecidableB38CenterMatchesThreeSegs | s2.dir ≠ s3.dir ∧
+base/Chan/Audit/Separation/CenterChoice.lean:27 Alternating | ∀ ⦃n a b⦄, xs[n]? = some a → xs[n+1]? = some b → a.dir ≠ b.dir
+base/Chan/Audit/Separation/CenterChoice.lean:70 geom_spec | crosses z d l ∧ b.dir = d.flip ∧ away z d b := by
+base/Chan/Audit/Separation/CenterChoice.lean:213 geomStop_impossible | have hld : l.dir = .up := by
+base/Chan/Audit/Separation/CenterChoice.lean:216 geomStop_impossible | cases hd : l.dir <;> simp_all
+base/Chan/Audit/Separation/CenterChoice.lean:217 geomStop_impossible | have hpd : (lastCover z).dir = .down := by
+base/Chan/Audit/Separation/CenterChoice.lean:219 geomStop_impossible | cases hp : (lastCover z).dir <;> simp_all
+base/Chan/Audit/Separation/CenterChoice.lean:224 geomStop_impossible | have hld : l.dir = .down := by
+base/Chan/Audit/Separation/CenterChoice.lean:227 geomStop_impossible | cases hd : l.dir <;> simp_all
+base/Chan/Audit/Separation/CenterChoice.lean:228 geomStop_impossible | have hpd : (lastCover z).dir = .up := by
+base/Chan/Audit/Separation/CenterChoice.lean:230 geomStop_impossible | cases hp : (lastCover z).dir <;> simp_all
+base/Chan/Defs/Alt/Basic.lean:47 dualSeg | ⟨s.dir.flip, dualBar s.range, s.source⟩
+base/Chan/Defs/Alt/Basic.lean:51 Seg.mapEmb | ⟨s.dir, mapBarEmb f s.range, s.source⟩
+base/Chan/Defs/Alt/Basic.lean:58 AltSeq | alternating : items.IsChain (fun a b => a.dir ≠ b.dir)
+base/Chan/Defs/Alt/Basic.lean:65 dualAltSeq | change a.dir.flip ≠ b.dir.flip
+base/Chan/Defs/Alt/Basic.lean:66 dualAltSeq | cases ha : a.dir <;> cases hb : b.dir <;> simp_all [Dir.flip]) s.alternating⟩
+base/Chan/Defs/Alt/Zigzag.lean:14 Seg.zigStart | match s.dir with | .up => s.range.lo | .down => s.range.hi
+base/Chan/Defs/Alt/Zigzag.lean:19 Seg.zigEnd | match s.dir with | .up => s.range.hi | .down => s.range.lo
+base/Chan/Defs/Base/Pen.lean:110 Pen.dir | def Pen.dir (p : Pen P) : Dir := if p.start.pivot.kind = .bottom then .up else .down
+base/Chan/Defs/Base/Pen.lean:301 PenOnlineState.code | ((match s.dir with
+base/Chan/Defs/Base/Segment.lean:56 featureSeq | if p.dir ≠ d then some ⟨p.range, ⟨i, i, Nat.le_refl _⟩⟩ else none
+base/Chan/Defs/Base/Segment.lean:121 observeBreak | let u := if p.dir ≠ d then pushFeature d e sameSide else sameSide
+base/Chan/Defs/Base/Segment.lean:122 observeBreak | let v := if p.dir = d then pushFeature d.flip e second else second
+base/Chan/Defs/Base/Segment.lean:130 observeBreak | if p.dir ≠ d && advances d.flip base price && (turned || p.start.pivot.extreme = tip)
+base/Chan/Defs/Base/Segment.lean:144 segmentBreak | if f.dir = d || s.dir ≠ d || t.dir = d || !decide (overlapsList f.range [s.range, t.range])
+base/Chan/Defs/Base/Segment.lean:175 Segment | chain : (a :: b :: c :: more).IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot)
+base/Chan/Defs/Base/Segment.lean:176 Segment | forward : advances a.dir a.start.pivot.extreme ((c :: more).getLast (by simp)).stop.pivot.extreme
+base/Chan/Defs/Base/Segment.lean:190 Segment.toSeg | ⟨s.a.dir, hullInterval s.a.range (tail.map Pen.range),
+base/Chan/Defs/Base/Segment.lean:198 standardizeSegment | if s.a.dir = .up then (r.lo, r.hi) else (r.hi, r.lo)
+base/Chan/Defs/Base/Segment.lean:206 segmentOfPens | (a :: b :: c :: more).IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) ∧
+base/Chan/Defs/Base/Segment.lean:207 segmentOfPens | advances a.dir a.start.pivot.extreme ((c :: more).getLast (by simp)).stop.pivot.extreme then
+base/Chan/Defs/Base/Segment.lean:219 isExtremeVertex | prior.all fun q => q.dir ≠ d || advances d q.stop.pivot.extreme p.stop.pivot.extreme
+base/Chan/Defs/Base/Segment.lean:231 nextSegment | if cfg.pivot = .extremeVertex && !isExtremeVertex p.dir chunk then none
+base/Chan/Defs/Base/Segment.lean:233 nextSegment | match segmentBreak cfg p.dir chunk (pens.drop n) with
+base/Chan/Defs/Base/Segment.lean:260 alternateRanges | { seq : AltSeq P // ∀ s ∈ seq.items.head?, s.dir = d } :=
+base/Chan/Defs/Base/Segment.lean:270 alternateRanges | have h : t.dir = d.flip := headDir t (by simp)
+base/Chan/Defs/Base/Segment.lean:272 alternateRanges | change d ≠ t.dir
+base/Chan/Defs/Base/Segment.lean:283 parseSegments | | s :: ss => (alternateRanges s.dir ((s :: ss).map (fun x => (x.range, x.source)))).1
+base/Chan/Defs/Center/Center.lean:68 zSegs | z.cover.filter (fun s => decide (s.dir = z.a.dir))
+base/Chan/Defs/Center/Center.lean:112 thirdBuyEvent | z.core.hi < leave.range.hi ∧ back.dir = .down ∧ z.leavesUp back
+base/Chan/Defs/Center/Center.lean:119 thirdSellEvent | leave.range.lo < z.core.lo ∧ back.dir = .up ∧ z.leavesDown back
+base/Chan/Defs/Dynamics/Divergence.lean:144 DivGeometry.leaveAt | s.dir == side && ahead side out (edge side z.core) &&
+base/Chan/Defs/Dynamics/Divergence.lean:168 DivGeometry.consolWindowPair | guard (a.dir == side && progresses h a.source side && lastZ.source.last ≤ c.first)
+base/Chan/Defs/Dynamics/Divergence.lean:173 DivGeometry.consolWindowPair | guard ((xs.drop (i+1)).any (fun s => s.dir == side.flip && decide (overlaps s.range z.core)))
+base/Chan/Defs/Dynamics/Divergence.lean:230 DivJudgeMirrorEquiv | d'.steps.map (fun s => (s.source, s.dir)) =
+base/Chan/Defs/Dynamics/Divergence.lean:231 DivJudgeMirrorEquiv | d.steps.map (fun s => (s.source, s.dir.flip)) →
+base/Chan/Defs/Dynamics/Potential.lean:27 ForceWindow.ofDecomp? | if i ≥ j || a.dir != b.dir then none else
+base/Chan/Defs/Dynamics/StructImpulse.lean:26 ImpulseLeg.followedBy | a.seg.dir ≠ b.seg.dir ∧
+base/Chan/Defs/Level/CarryNine.lean:96 firstBreakOrExpand? | let (crosses, gap) := match back.dir.flip with
+base/Chan/Defs/Level/CarryNine.lean:99 firstBreakOrExpand? | let third := z.thirdAt back.dir.flip xs k
+base/Chan/Defs/Level/Rule.lean:31 CoarseDirPolicy.dirOf | def CoarseDirPolicy.dirOf (_ : CoarseDirPolicy) (a : Seg P) : Dir := a.dir
+base/Chan/Defs/Level/Tower.lean:69 closingDirBefore? | | n + 1 => base.items[n]?.map Seg.dir
+base/Chan/Defs/Level/Tower.lean:76 LevelTower.closingDir? | | 0 => base.items[i]?.map Seg.dir
+base/Chan/Defs/Level/TrendType.lean:72 TrendFormingProspect | | some leave => follow.any fun x => decide (x.dir = d) &&
+base/Chan/Defs/Signal/Phase.lean:26 DirectedEndpoints | directed : match s.dir with | .up => entry ≤ exit | .down => exit ≤ entry
+base/Chan/Defs/Signal/Phase.lean:62 Decomposition | closingAtBase : depth = 0 → ∀ i, closingDir? i = steps[i]?.map Seg.dir
+base/Chan/Defs/Signal/Points.lean:51 BreakoutRetest | decide (leave.dir = side ∧ test.dir = side.flip) && (startsInside || firstGap) &&
+base/Chan/Defs/Signal/Points.lean:75 firstPoint | decide (connector.dir = closing) && judge d z i (cut-1)
+base/Chan/Defs/Signal/Points.lean:137 secondStrength? | if rebound.dir != side || test.dir != side.flip then none
+base/Chan/Defs/Signal/Points.lean:197 oscillationPoint | decide (a.dir = side.flip ∧ z.extendsWith a) && !ahead side p (edge side.flip z.core)
+base/Chan/Defs/Signal/Points.lean:214 isConfirmedOscillationBuy | isOscillationBuy d cut && (d.steps[cut]?).any (fun s => s.dir == .up)
+base/Chan/Defs/Signal/Points.lean:218 isConfirmedOscillationSell | isOscillationSell d cut && (d.steps[cut]?).any (fun s => s.dir == .down)
+base/Chan/Hypotheses/Dynamics.lean:19 LivenessHyp | since ≤ s.source.first ∧ s.source.last ≤ t ∧ s.dir = side ∧
+base/Chan/Proofs/CanonicalTowerBase.lean:724 scan_minThree | cases ed : back.dir.flip <;> simp only [ed] at hk <;>
+base/Chan/Proofs/CanonicalTowerHistory.lean:635 recovered_S1C | bS1C.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) ∧
+base/Chan/Proofs/CanonicalTowerHistory.lean:638 recovered_S1C | have hz : bS1C.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) := by decide +kernel
+base/Chan/Proofs/CanonicalTowerHistory.lean:648 recovered_S1N | bS1N.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) ∧
+base/Chan/Proofs/CanonicalTowerHistory.lean:651 recovered_S1N | have hz : bS1N.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) := by decide +kernel
+base/Chan/Proofs/CanonicalTowerHistory.lean:661 recovered_C22 | bC22.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) ∧
+base/Chan/Proofs/CanonicalTowerHistory.lean:664 recovered_C22 | have hz : bC22.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) := by decide +kernel
+base/Chan/Proofs/CanonicalTowerHistory.lean:674 recovered_N28 | bN28.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) ∧
+base/Chan/Proofs/CanonicalTowerHistory.lean:677 recovered_N28 | have hz : bN28.items.IsChain (fun a b => a.dir ≠ b.dir ∧ a.zigEnd = b.zigStart) := by decide +kernel
+base/Chan/Proofs/CanonicalTowerHistory.lean:768 strictInput | (b.items.zip b.items.tail).all (fun p => decide (p.1.dir ≠ p.2.dir ∧ p.1.zigEnd = p.2.zigStart))
+base/Chan/Proofs/Fm10bExpandBranch.lean:40 firstBreakOrExpandS0? | let (crosses, gap) := match back.dir.flip with
+base/Chan/Proofs/Fm10bExpandBranch.lean:43 firstBreakOrExpandS0? | let third := z.thirdAt back.dir.flip xs k
+base/Chan/Proofs/Fm10bExpandBranch.lean:60 firstBreakOrExpandA? | let (crosses, gap) := match back.dir.flip with
+base/Chan/Proofs/Fm10bExpandBranch.lean:63 firstBreakOrExpandA? | let third := z.thirdAt back.dir.flip xs k
+base/Chan/Proofs/Fm10bExpandBranch.lean:102 scanStep | let side := back.dir.flip
+base/Chan/Proofs/Fm10bExpandBranch.lean:142 Alternating | ∀ ⦃n a b⦄, xs[n]? = some a → xs[n+1]? = some b → a.dir ≠ b.dir
+base/Chan/Proofs/Fm10bExpandBranch.lean:345 firstBreakOrExpandA_eq_scanHitA | cases back.dir.flip <;> dsimp only <;> split <;> split <;> rfl
+base/Chan/Proofs/Fm10bExpandBranch.lean:377 firstBreakOrExpandB_eq_scanHitB | cases back.dir.flip <;> dsimp only <;> simp only [Bool.and_assoc] <;> split <;> split <;> rfl
+base/Chan/Proofs/Fm10bExpandBranch.lean:412 scanHitWith?_some_props | cases hside : back.dir.flip <;> rw [hside] at hstep <;> dsimp only at hstep
+base/Chan/Proofs/Fm10bExpandBranch.lean:433 scanStep_viaExpand_props | hit.side = back.dir.flip ∧
+base/Chan/Proofs/Fm10bExpandBranch.lean:434 scanStep_viaExpand_props | z.thirdAt back.dir.flip xs k = false ∧
+base/Chan/Proofs/Fm10bExpandBranch.lean:435 scanStep_viaExpand_props | (match back.dir.flip with
+base/Chan/Proofs/Fm10bExpandBranch.lean:449 scanStep_viaExpand_props | cases hside : back.dir.flip
+base/Chan/Proofs/Fm10bExpandBranch.lean:685 expandB_unreachable_on_zigzag | have halt_seam : prev.dir ≠ next.dir := halt hprev (by rwa [hidx_eq])
+base/Chan/Proofs/Fm10bExpandBranch.lean:702 expandB_unreachable_on_zigzag | · have hprev_up : prev.dir = .up := by
+base/Chan/Proofs/Fm10bExpandBranch.lean:703 expandB_unreachable_on_zigzag | cases hd : prev.dir
+base/Chan/Proofs/Fm10bExpandBranch.lean:707 expandB_unreachable_on_zigzag | cases hnd : next.dir <;> simp [Seg.zigStart, hnd, next.range.ordered]
+base/Chan/Proofs/Fm10bExpandBranch.lean:710 expandB_unreachable_on_zigzag | have hnext_dn : next.dir = .down := by
+base/Chan/Proofs/Fm10bExpandBranch.lean:711 expandB_unreachable_on_zigzag | cases hd : next.dir
+base/Chan/Proofs/Fm10bExpandBranch.lean:720 expandB_unreachable_on_zigzag | have hflip : next.dir.flip = .up := by simp [hnext_dn, Dir.flip]
+base/Chan/Proofs/Fm10bExpandBranch.lean:735 expandB_unreachable_on_zigzag | have hback_up : back.dir = .up := by
+base/Chan/Proofs/Fm10bExpandBranch.lean:736 expandB_unreachable_on_zigzag | have hne : next.dir ≠ back.dir := halt hnext hback
+base/Chan/Proofs/Fm10bExpandBranch.lean:737 expandB_unreachable_on_zigzag | cases hd : back.dir
+base/Chan/Proofs/Fm10bExpandBranch.lean:740 expandB_unreachable_on_zigzag | have hflip : back.dir.flip = .down := by simp [hback_up, Dir.flip]
+base/Chan/Proofs/Fm10bExpandBranch.lean:744 expandB_unreachable_on_zigzag | · have hprev_dn : prev.dir = .down := by
+base/Chan/Proofs/Fm10bExpandBranch.lean:745 expandB_unreachable_on_zigzag | cases hd : prev.dir
+base/Chan/Proofs/Fm10bExpandBranch.lean:748 expandB_unreachable_on_zigzag | cases hnd : next.dir <;> simp [Seg.zigStart, hnd, next.range.ordered]
+base/Chan/Proofs/Fm10bExpandBranch.lean:752 expandB_unreachable_on_zigzag | have hnext_up : next.dir = .up := by
+base/Chan/Proofs/Fm10bExpandBranch.lean:753 expandB_unreachable_on_zigzag | cases hd : next.dir
+base/Chan/Proofs/Fm10bExpandBranch.lean:762 expandB_unreachable_on_zigzag | have hflip : next.dir.flip = .down := by simp [hnext_up, Dir.flip]
+base/Chan/Proofs/Fm10bExpandBranch.lean:777 expandB_unreachable_on_zigzag | have hback_dn : back.dir = .down := by
+base/Chan/Proofs/Fm10bExpandBranch.lean:778 expandB_unreachable_on_zigzag | have hne : next.dir ≠ back.dir := halt hnext hback
+base/Chan/Proofs/Fm10bExpandBranch.lean:779 expandB_unreachable_on_zigzag | cases hd : back.dir
+base/Chan/Proofs/Fm10bExpandBranch.lean:782 expandB_unreachable_on_zigzag | have hflip : back.dir.flip = .up := by simp [hback_dn, Dir.flip]
+base/Chan/Proofs/Fm10bExpandBranch.lean:893 prop5_with_gate | cases hside : back.dir.flip
+base/Chan/Proofs/Fm10bExpandBranch.lean:901 prop5_with_gate | cases hside : back.dir.flip
+base/Chan/Proofs/Fm10bExpandBranch.lean:923 prop5_with_gate | cases hside : back.dir.flip <;> rw [hside] at hr <;> dsimp only at hr
+base/Chan/Proofs/Fm10bExpandBranch.lean:1079 alt_of_list_check | (h : (xs.zip xs.tail).all (fun p => decide (p.1.dir ≠ p.2.dir)) = true) :
+base/Chan/Proofs/InterfaceLaws.lean:710 firstBreakOrExpand?_mapEmb | cases back.dir.flip <;>
+base/Chan/Proofs/InterfaceLaws.lean:1029 zSegs_dual | have hfn : ((fun s : Seg (OrderDual A) => decide (s.dir = z.dual.a.dir)) ∘ dualSeg) =
+base/Chan/Proofs/InterfaceLaws.lean:1030 zSegs_dual | (fun s : Seg A => decide (s.dir = z.a.dir)) := by
+base/Chan/Proofs/InterfaceLaws.lean:1033 zSegs_dual | exact decide_eq_decide.mpr (dir_flip_inj s.dir z.a.dir)
+base/Chan/Proofs/InterfaceLaws.lean:1110 dualSeg_inj | have hd : s1.dir = s2.dir := (dir_flip_inj s1.dir s2.dir).1 (congrArg Seg.dir hs)
+base/Chan/Proofs/InterfaceLaws.lean:1137 thirdShapeAt_dual | cases d <;> cases hbd : back.dir <;>
+base/Chan/Proofs/InterfaceLaws.lean:1251 firstBreakOrExpand?_dual | cases back.dir <;>
+base/Chan/Proofs/InterfaceLaws.lean:1706 scan_bounds | cases ed : back.dir.flip <;> simp only [ed] at hk <;>
+base/ChanTest/Fm10bChoiceCases.lean:40 alternating_of_chain | (h : xs.IsChain (fun a b => a.dir ≠ b.dir)) : Alternating xs := by
+base/ChanTest/Fm10bChoiceCases.lean:93 stage | ⟨depth,noCapRule,xs,[0],l,fun i => xs[i]?.map Seg.dir,by intro _ _; rfl⟩
+base/ChanTest/Fm10bParity.lean:70 dir_period | xs[i+n].dir = if n % 2 = 0 then xs[i]'(by omega) |>.dir else xs[i]'(by omega) |>.dir.flip := by
+base/ChanTest/Fm10bParity.lean:75 dir_period | have he : xs[i+n+1].dir = xs[i+n].dir.flip := opposite
+base/ChanTest/Fm10bParity.lean:78 dir_period | have he' : xs[i+(n+1)].dir = xs[i+n].dir.flip := he
+base/ChanTest/Fm10bParity.lean:104 CutRow.dir_first | (r.upper i).dir = (r.first i).dir := by
+base/ChanTest/Fm10bParity.lean:110 CutRow.dir_first | exact (congrArg Seg.dir (Option.some.inj hc)).symm
+base/ChanTest/Fm10bParity.lean:143 O1 | have hd : (r.first ⟨i+1,hi⟩).dir =
+base/ChanTest/Fm10bParity.lean:144 O1 | if (r.cut (i+1)-r.cut i)%2 = 0 then (r.first ⟨i,by omega⟩).dir
+base/ChanTest/Fm10bParity.lean:145 O1 | else (r.first ⟨i,by omega⟩).dir.flip := by
+base/ChanTest/Fm10bParity.lean:162 O2 | (xs[i]'(by omega)).dir = (xs[j-1]'(by omega)).dir := by

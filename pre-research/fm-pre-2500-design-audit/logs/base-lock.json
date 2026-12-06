@@ -1,0 +1,13 @@
+{
+  "mode": "base",
+  "expect_count": 3424,
+  "actual_count": 3424,
+  "unchanged_count": 3424,
+  "changed_count": 0,
+  "removed_count": 0,
+  "added_count": 0,
+  "affected_mods": [],
+  "changed": [],
+  "removed": [],
+  "added": []
+}

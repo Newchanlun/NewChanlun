@@ -1,0 +1,57 @@
+{
+  "mode": "bridge-old",
+  "expect_count": 3424,
+  "actual_count": 3432,
+  "unchanged_count": 3424,
+  "changed_count": 0,
+  "removed_count": 0,
+  "added_count": 8,
+  "affected_mods": [
+    "Chan.Defs.Alt.Basic",
+    "Chan.Defs.Signal.Phase"
+  ],
+  "changed": [],
+  "removed": [],
+  "added": [
+    [
+      "Chan.Defs.Alt.Seg.ofBounds",
+      "Chan.Defs.Alt.Basic",
+      "cf8894895ef25b84ebc4685ed4758aca604cd3b6b22fb5b143658bd34f04c6e2"
+    ],
+    [
+      "Chan.Defs.Signal.DirectedEndpoints.fromSeg",
+      "Chan.Defs.Signal.Phase",
+      "cbe02e1e1b73d6ec9e0f6a1bb0559713bce7beb6f5f9531efa11a50eddb408d7"
+    ],
+    [
+      "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1",
+      "Chan.Defs.Signal.Phase",
+      "6b8a3864fae94d754e890eb2e02e7b434033b80207fbcc527292ae0eb37392b3"
+    ],
+    [
+      "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_2",
+      "Chan.Defs.Signal.Phase",
+      "e8793da6794de6f473ce7e5f2949e4daeea36e77e15832165fe7a61a5f159781"
+    ],
+    [
+      "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_3",
+      "Chan.Defs.Signal.Phase",
+      "6551d88ae5e5b2b6eda8957c490f860ffcce689caf67474bcecfeadc7be57a34"
+    ],
+    [
+      "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_4",
+      "Chan.Defs.Signal.Phase",
+      "ebcd5f9ac4467b1e688ffaa694e6960426bab0ab3d743581291d5a2fdc82ea1c"
+    ],
+    [
+      "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_5",
+      "Chan.Defs.Signal.Phase",
+      "8840042ef6588bf80f5734c5665c2f28d07719e082ee0c1bd7940f7998cd44cb"
+    ],
+    [
+      "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_6",
+      "Chan.Defs.Signal.Phase",
+      "50d96d29be5c40ff686c10c9d611c866792e697e7399ab82ad2127a8e9385176"
+    ]
+  ]
+}

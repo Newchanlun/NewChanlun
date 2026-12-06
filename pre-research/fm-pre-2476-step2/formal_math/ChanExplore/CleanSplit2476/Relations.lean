@@ -773,7 +773,7 @@ private theorem cleanSplit_l0_collapse_of_runs (dir : CoarseDirPolicy) (base : A
       have hrowClean := bottom_ascend_row_eq_lc base dir hascClean
       have ⟨he, hc⟩ := cleanSplit_stage_expand_collapse 0 base.items hdetCarry hdetClean
       subst hrowCarry; subst hrowClean
-      simp only [List.getElem?_cons_zero, Option.map_some, he, hc, and_self]
+      exact ⟨by simp [he], by simp [hc]⟩
 
 /-- C1 第 0 层规范塔定理：对任意底层 `base : AltSeq P` 与粗化方向策略 `dir`，
     `cleanSplitRule` 与主干现行默认档的规范塔第 0 层切点行满足精确展开与合并关系；
@@ -1553,6 +1553,7 @@ private theorem cleanSplit_regroup_drop_l0_of_runs (dir : CoarseDirPolicy) (base
     constructor
     · cases rr with
       | top her =>
+        dsimp only [Stage.bottom] at her
         exfalso
         cases wr with
         | stop => simp [hlcC] at hlenC
@@ -1563,6 +1564,7 @@ private theorem cleanSplit_regroup_drop_l0_of_runs (dir : CoarseDirPolicy) (base
         simp [hrowC, hrowR, hlcC, heq]
     · cases rd with
       | top hed =>
+        dsimp only [Stage.bottom] at hed
         exfalso
         cases wd with
         | stop => simp [hlcC] at hlenC
@@ -1794,13 +1796,25 @@ private theorem coarsen_range_indep_dir (xs : List (Seg P)) (i j : Nat) (d1 d2 :
   unfold BlockRule.coarsen at h1 h2
   split at h1
   · rename_i hbd
-    rw [if_pos hbd] at h2
+    simp [hbd] at h2
     cases hex : xs.extract i j with
     | nil => simp [hex] at h1
     | cons a tail =>
       simp only [hex, Option.some.injEq] at h1 h2
       rw [← h1, ← h2]
   · contradiction
+
+private theorem window?_len3_isSome {xs : List (Seg P)} {m : Nat} {g1 g2 g3 : Seg P}
+    (hmlen : m + 3 ≤ xs.length)
+    (hex : xs.extract m (m + 3) = [g1, g2, g3])
+    (hseed : (seedBounds g1 g2 g3).1 ≤ (seedBounds g1 g2 g3).2) :
+    (Center.window? xs m (m + 3)).isSome = true := by
+  unfold Center.window?
+  simp only [show ¬ (m + 3 > xs.length) by omega, ↓reduceIte, hex]
+  rw [dite_eq_left hseed]
+  have hempty : ∀ seg ∈ ([] : List (Seg P)),
+      overlaps (⟨(seedBounds g1 g2 g3).1, (seedBounds g1 g2 g3).2, hseed⟩ : Bar P) seg.range := by simp
+  rw [dite_eq_left hempty]; rfl
 
 /-- C3 核心定理：在任意段列（不限层深、不限共端，允许前导段 `i ≤ s`）上，
     只要 `cleanNineAt xs s = true`（事实上仅需 `nineAt xs s = true`），
@@ -1840,22 +1854,7 @@ theorem cleanNine_coarsen_upper_seeds (xs : List (Seg P)) {i s : Nat} (his : i �
     exact le_trans hlo (le_trans hov_m hhi)
   refine ⟨g1, g2, g3, hg1, hg2, hg3, ?_, ?_⟩
   · unfold Center.CanSeedCenter; simp [hseed]
-  · unfold Center.window?
-    change (if 3 > ([g1, g2, g3] : List (Seg P)).length then none else
-      match ([g1, g2, g3] : List (Seg P)).extract 0 3 with
-      | a :: b :: c :: tail =>
-        if k : (seedBounds a b c).1 ≤ (seedBounds a b c).2 then
-          if e : ∀ s ∈ tail, overlaps ⟨_, _, k⟩ s.range then some ⟨0,a,b,c,tail,k,e⟩ else none
-        else none
-      | _ => none).isSome = true
-    have hlen3 : ¬ (3 > ([g1, g2, g3] : List (Seg P)).length) := by decide
-    have hex : ([g1, g2, g3] : List (Seg P)).extract 0 3 = [g1, g2, g3] := rfl
-    rw [if_neg hlen3, hex]
-    dsimp only
-    rw [dite_eq_left hseed]
-    have hempty : ∀ seg ∈ ([] : List (Seg P)),
-        overlaps (⟨(seedBounds g1 g2 g3).1, (seedBounds g1 g2 g3).2, hseed⟩ : Bar P) seg.range := by simp
-    rw [dite_eq_left hempty]; rfl
+  · exact window?_len3_isSome (by simp) rfl hseed
 
 /-- C3 提升至 `Stage.ascend`：只要本层上升的局部切点行包含洁净三分四切点
     `lc[m] = i, lc[m+1] = s+3, lc[m+2] = s+6, lc[m+3] = s+9`（`i ≤ s`），
@@ -1937,13 +1936,9 @@ theorem cleanNine_ascend_upper_seeds (st : Stage P) (dir : CoarseDirPolicy)
           · simpa using hb1
           · simpa using hb2
       have hw3_up : (Center.window? bs m (m + 3)).isSome = true := by
-        unfold Center.window? at hw3 ⊢
-        have h1' : ¬ (m + 3 > bs.length) := by omega
-        have h2' : ¬ (3 > ([g1, g2, g3] : List (Seg P)).length) := by decide
-        have hex0 : ([g1, g2, g3] : List (Seg P)).extract 0 3 = [g1, g2, g3] := rfl
-        rw [if_neg h1', hex_up]
-        rw [if_neg h2', hex0] at hw3
-        exact hw3
+        have hseed : (seedBounds g1 g2 g3).1 ≤ (seedBounds g1 g2 g3).2 := by
+          unfold Center.CanSeedCenter at hcs; simpa using hcs
+        exact window?_len3_isSome (by omega) hex_up hseed
       exact ⟨hcs_up, hw3_up⟩
 
 private theorem zigzag_adj_eq (z : Zigzag P) {k : Nat} (hk : k + 1 < z.val.items.length) :
@@ -1985,22 +1980,23 @@ theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
     intro m hm; simp [List.extract]
   have h0_eq : z.val.items[s]'(by omega) = w9.a := by
     have := hget_ext 0 (by omega); simp only [hex, Nat.add_zero] at this; exact this.symm
-  have hov_at : ∀ m, 3 ≤ m → m < 9 → overlaps w9.core (z.val.items[s + m]'(by omega)).range := by
+  have hov_at : ∀ m (_ : 3 ≤ m) (hm2 : m < 9), overlaps w9.core (z.val.items[s + m]'(by omega)).range := by
     intro m hm1 hm2
     have hmlen : w9.more.length = 6 := by
       have := congrArg List.length hex
       simp only [List.extract, List.length_take, List.length_drop, List.length_cons] at this
       omega
     have hmem : z.val.items[s + m]'(by omega) ∈ w9.more := by
-      have hget := hget_ext m hm2
-      rw [← hget]
       have hidx : m - 3 < w9.more.length := by omega
-      have hcons : (w9.a :: w9.b :: w9.c :: w9.more)[m]'(by simp [hmlen]; omega) = w9.more[m - 3]'hidx := by
-        match m with
-        | 3 => rfl | 4 => rfl | 5 => rfl | 6 => rfl | 7 => rfl | 8 => rfl
-      have hmem' : (z.val.items.extract s (s + 9))[m]'(by simp [List.extract]; omega) = w9.more[m - 3]'hidx := by
-        simpa only [hex] using hcons
-      rw [hmem']; exact List.getElem_mem hidx
+      have hgetq : (z.val.items.extract s (s + 9))[m]? = some (z.val.items[s + m]'(by omega)) := by
+        rw [List.getElem?_eq_getElem (by simp [List.extract]; omega), hget_ext m hm2]
+      rw [hex] at hgetq
+      have hcons : (w9.a :: w9.b :: w9.c :: w9.more)[m]? = some (w9.more[m - 3]'hidx) := by
+        have hm3 : m = (m - 3) + 3 := by omega
+        conv_lhs => rw [hm3]
+        simp only [List.getElem?_cons_succ, List.getElem?_eq_getElem hidx]
+      rw [hcons, Option.some.injEq] at hgetq
+      rw [← hgetq]; exact List.getElem_mem hidx
     exact w9.extension _ hmem
   obtain ⟨g0, hg0⟩ := coarsen_exists z.val.items .firstSegment (show s < s + 3 by omega) (by omega)
   obtain ⟨g1, hg1⟩ := coarsen_exists z.val.items .firstSegment (show s + 3 < s + 6 by omega) (by omega)
@@ -2011,7 +2007,7 @@ theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
   have hp_core : w9.core.lo ≤ p ∧ p ≤ w9.core.hi :=
     ⟨le_max_left _ _, max_le w9.core.ordered (min_le_left _ _)⟩
   have hg0_p : g0.range.lo ≤ p ∧ p ≤ g0.range.hi := by
-    have ha_c := coarsen_contains_mem hg0 (le_refl s) (by omega) (by omega)
+    have ha_c := coarsen_contains_mem hg0 (k := s) (le_refl s) (by omega) (by omega)
     rw [h0_eq] at ha_c
     have hcore_in_a : w9.a.range.lo ≤ w9.core.lo ∧ w9.core.hi ≤ w9.a.range.hi :=
       ⟨le_trans (le_max_left _ _) (le_max_left _ _), le_trans (min_le_left _ _) (min_le_left _ _)⟩
@@ -2019,18 +2015,18 @@ theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
            le_trans hp_core.2 (le_trans hcore_in_a.2 ha_c.2)⟩
   have hg1_p : g1.range.lo ≤ p ∧ p ≤ g1.range.hi := by
     have h5_p := clamp_mem_of_overlaps (zigEnd_mem_range _).1 (zigEnd_mem_range _).2 (hov_at 5 (by omega) (by omega))
-    have h5_c := coarsen_contains_mem hg1 (by omega) (by omega) (by omega)
+    have h5_c := coarsen_contains_mem hg1 (k := s + 5) (by omega) (by omega) (by omega)
     exact ⟨le_trans h5_c.1 h5_p.1, le_trans h5_p.2 h5_c.2⟩
   have hg2_p : g2.range.lo ≤ p ∧ p ≤ g2.range.hi := by
     have h6_mem := zigStart_mem_range (z.val.items[s + 6]'(by omega))
     rw [← hx_eq] at h6_mem
     have h6_p := clamp_mem_of_overlaps h6_mem.1 h6_mem.2 (hov_at 6 (by omega) (by omega))
-    have h6_c := coarsen_contains_mem hg2 (by omega) (by omega) (by omega)
+    have h6_c := coarsen_contains_mem hg2 (k := s + 6) (by omega) (by omega) (by omega)
     exact ⟨le_trans h6_c.1 h6_p.1, le_trans h6_p.2 h6_c.2⟩
   unfold nineAt
-  simp only [hw9, Bool.true_and, hg0, hg1, hg2, decide_eq_true_eq, overlapsList,
-    List.foldl_cons, List.foldl_nil]
-  exact le_trans (max_le (max_le hg0_p.1 hg1_p.1) hg2_p.1) (le_min (le_min hg0_p.2 hg1_p.2) hg2_p.2)
+  simp only [hw9, Bool.true_and, hg0, hg1, hg2, overlapsList, List.foldl_cons, List.foldl_nil]
+  exact decide_eq_true
+    (le_trans (max_le (max_le hg0_p.1 hg1_p.1) hg2_p.1) (le_min (le_min hg0_p.2 hg1_p.2) hg2_p.2))
 
 /-- C3 底层自动性定理 2：在交替共端的底层 `Zigzag P` 上，九段同核窗口自动蕴含中组 `s + 3` 成核
     （从而底层九段延伸中只有末组 `s + 6` 可能不成核）。 -/
@@ -2083,15 +2079,27 @@ theorem zigzag_window9_imp_mid_seed (z : Zigzag P) {s : Nat}
     all_goals try exact (hd34 (hd3.trans hd4.symm)).elim
     all_goals try exact (hd45 (hd4.trans hd5.symm)).elim
     · simp only [Seg.zigEnd, Seg.zigStart, hd2, hd3, hd4, hd5] at he23 he34 he45
+      have h33 : s3.range.lo ≤ s3.range.hi := s3.range.ordered
+      have h34 : s3.range.lo ≤ s4.range.hi := he34 ▸ s4.range.ordered
+      have h35 : s3.range.lo ≤ s5.range.hi := he45 ▸ h34
+      have h43 : s4.range.lo ≤ s3.range.hi := he34.symm ▸ s3.range.ordered
+      have h44 : s4.range.lo ≤ s4.range.hi := s4.range.ordered
+      have h45 : s4.range.lo ≤ s5.range.hi := he45 ▸ s4.range.ordered
       have h53 : s5.range.lo ≤ s3.range.hi := he23 ▸ le_trans h5_lo hcore_hi_le_s2
-      exact ⟨⟨⟨⟨s3.range.ordered, he34 ▸ s4.range.ordered⟩, he45 ▸ he34 ▸ s4.range.ordered⟩,
-              ⟨⟨he34.symm ▸ s3.range.ordered, s4.range.ordered⟩, he45 ▸ s4.range.ordered⟩⟩,
-             ⟨⟨h53, he45 ▸ s5.range.ordered⟩, s5.range.ordered⟩⟩
+      have h54 : s5.range.lo ≤ s4.range.hi := he45.symm ▸ s5.range.ordered
+      have h55 : s5.range.lo ≤ s5.range.hi := s5.range.ordered
+      exact ⟨⟨⟨⟨h33, h43⟩, h53⟩, ⟨⟨h34, h44⟩, h54⟩⟩, ⟨⟨h35, h45⟩, h55⟩⟩
     · simp only [Seg.zigEnd, Seg.zigStart, hd2, hd3, hd4, hd5] at he23 he34 he45
+      have h33 : s3.range.lo ≤ s3.range.hi := s3.range.ordered
+      have h34 : s3.range.lo ≤ s4.range.hi := he34.symm ▸ s3.range.ordered
       have h35 : s3.range.lo ≤ s5.range.hi := he23 ▸ le_trans hcore_lo_ge_s2 h5_hi
-      exact ⟨⟨⟨⟨s3.range.ordered, he34 ▸ s3.range.ordered⟩, h35⟩,
-              ⟨⟨he34.symm ▸ s4.range.ordered, s4.range.ordered⟩, he45 ▸ s5.range.ordered⟩⟩,
-             ⟨⟨he34 ▸ he45 ▸ s4.range.ordered, he45.symm ▸ s4.range.ordered⟩, s5.range.ordered⟩⟩
+      have h43 : s4.range.lo ≤ s3.range.hi := he34 ▸ s4.range.ordered
+      have h44 : s4.range.lo ≤ s4.range.hi := s4.range.ordered
+      have h45 : s4.range.lo ≤ s5.range.hi := he45 ▸ s5.range.ordered
+      have h53 : s5.range.lo ≤ s3.range.hi := he45.symm ▸ h43
+      have h54 : s5.range.lo ≤ s4.range.hi := he45.symm ▸ s4.range.ordered
+      have h55 : s5.range.lo ≤ s5.range.hi := s5.range.ordered
+      exact ⟨⟨⟨⟨h33, h43⟩, h53⟩, ⟨⟨h34, h44⟩, h54⟩⟩, ⟨⟨h35, h45⟩, h55⟩⟩
   unfold Center.CanSeedCenter
   rw [List.getElem?_eq_getElem (show s + 3 < z.val.items.length by omega),
       List.getElem?_eq_getElem (show s + 3 + 1 < z.val.items.length by omega),
@@ -2154,7 +2162,7 @@ private theorem carryNine_no_len3_at_end {xs : List (Seg P)} {past : List Nat} {
       obtain ⟨zs, hzs⟩ := Option.isSome_iff_exists.mp hinfo.2.1
       have h3le := (window?_le_len hzs).2
       have hsi : s = i := by omega
-      subst hsi
+      subst s
       simp only [show ¬ (i + 3 > xs.length) by omega, show ¬ (i + 3 < i + 3) by omega,
         decide_false, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
         show ¬ (i + 9 ≤ i + 3) by omega, Bool.false_and, earlyTimingPullback_false_of_le3 xs i,
@@ -2255,20 +2263,21 @@ private theorem cleanSplit_no_block_of_len4_window4 {xs : List (Seg P)}
           have hi := firstSeedFrom_info hn
           obtain ⟨zn, hzn⟩ := Option.isSome_iff_exists.mp hi.2.1
           have := (window?_le_len hzn).2; omega
-        cases hu : z.departureIndex? .up (xs.take e.1) with
-        | some ku =>
-          simp only [HOrElse.hOrElse, Option.orElse, hu, Option.bind_some] at hmatch
-          cases hn : firstSeedFrom (xs.take e.1) (ku + 1) with
+        cases hdep : (z.departureIndex? .up (xs.take e.1) <|> z.departureIndex? .down (xs.take e.1)) with
+        | none => simp [hdep] at hmatch
+        | some k =>
+          simp only [hdep, Option.bind_some] at hmatch
+          cases hn : firstSeedFrom (xs.take e.1) (k + 1) with
           | none => simp [hn] at hmatch
-          | some n => exact hbad_dep .up ku hu n hn
-        | none =>
-          cases hd : z.departureIndex? .down (xs.take e.1) with
-          | none => simp [HOrElse.hOrElse, Option.orElse, hu, hd] at hmatch
-          | some kd =>
-            simp only [HOrElse.hOrElse, Option.orElse, hu, hd, Option.bind_some] at hmatch
-            cases hn : firstSeedFrom (xs.take e.1) (kd + 1) with
-            | none => simp [hn] at hmatch
-            | some n => exact hbad_dep .down kd hd n hn
+          | some n =>
+            cases hu : z.departureIndex? .up (xs.take e.1) with
+            | some ku =>
+              have hku : ku = k := by simpa [OrElse.orElse, Option.orElse, hu] using hdep
+              subst hku; exact hbad_dep .up ku hu n hn
+            | none =>
+              have hd : z.departureIndex? .down (xs.take e.1) = some k := by
+                simpa [OrElse.orElse, Option.orElse, hu] using hdep
+              exact hbad_dep .down k hd n hn
     simp only [show ¬ (e.1 > xs.length) by omega, show ¬ (e.1 < 0 + 3) by omega,
       decide_false, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
       show ¬ (0 + 9 ≤ e.1) by omega, Bool.false_and, hnopb] at hc
@@ -2308,7 +2317,9 @@ private theorem zigzag_len_le_12_carry_no_l1 (z : Zigzag P) (hlen : z.val.items.
           | none => simp [hm] at hasc0
           | some bs' => simp [hm] at hasc0; exact hasc0.1
         rw [hidx_eq, hlc0_eq] at hasc0
-        simp only [Stage.bottom, Option.bind_eq_bind, hbs, Option.bind_some, Option.some.injEq, Prod.mk.injEq] at hasc0
+        dsimp only [Stage.bottom, List.tail_cons] at hasc0
+        rw [hbs] at hasc0
+        simp only [bind, Option.bind_some, Option.some.injEq, Prod.mk.injEq] at hasc0
         rw [← hasc0.2]; exact hblen
     cases hrun0 with
     | top _ => rfl
@@ -2363,7 +2374,9 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
           | none => simp [hm] at hasc0
           | some bs' => simp [hm] at hasc0; exact hasc0.1
         rw [hidx_eq, hlc0_eq] at hasc0
-        simp only [Stage.bottom, Option.bind_eq_bind, hbs, Option.bind_some, Option.some.injEq, Prod.mk.injEq] at hasc0
+        dsimp only [Stage.bottom, List.tail_cons] at hasc0
+        rw [hbs] at hasc0
+        simp only [bind, Option.bind_some, Option.some.injEq, Prod.mk.injEq] at hasc0
         rw [← hasc0.2]
     have hup_len : up0.items.length = t0.length := by rw [hup_items, hblen]
     cases hrun0 with
@@ -2402,7 +2415,9 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
             unfold cleanSplitScore cleanSplitClass at hr4; simp [hst] at hr4
           | mid e2 e3 =>
             have hv := evalCleanSplitState_valid z.val.items [6, 3, 0] 9
-            rw [hst] at hv; omega
+            rw [hst] at hv
+            simp only [CleanSplitState.Valid] at hv
+            omega
           | fresh =>
             exfalso
             have hnot9 : isCleanNineUpgradeAt z.val.items 9 = false := by
@@ -2420,13 +2435,14 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
           | last e3 =>
             have hv := evalCleanSplitState_valid z.val.items [6, 3, 0] 9
             rw [hst] at hv
+            simp only [CleanSplitState.Valid] at hv
             have he3 : e3 = 12 := by omega
             subst he3; rfl
         have hst6 : evalCleanSplitState z.val.items [3, 0] 6 = .mid 9 12 := by
           rw [evalCleanSplitState_cons] at hst9
           unfold stepCleanSplitState at hst9
-          simp only [show ¬ (!(decide (6 < 9) && decide (9 ≤ z.val.items.length)) = true) by simp [hlen12],
-            ↓reduceIte] at hst9
+          simp only [show 6 < 9 by omega, show 9 ≤ z.val.items.length by omega,
+            decide_true, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hst9
           cases h6 : evalCleanSplitState z.val.items [3, 0] 6 with
           | invalid => simp [h6] at hst9
           | last _ => simp [h6] at hst9; split at hst9 <;> simp at hst9
@@ -2451,8 +2467,8 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
             (Center.window? z.val.items 3 12).isSome = true := by
           rw [evalCleanSplitState_cons] at hst6
           unfold stepCleanSplitState at hst6
-          simp only [show ¬ (!(decide (3 < 6) && decide (6 ≤ z.val.items.length)) = true) by simp [hlen12],
-            ↓reduceIte] at hst6
+          simp only [show 3 < 6 by omega, show 6 ≤ z.val.items.length by omega,
+            decide_true, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hst6
           cases h3' : evalCleanSplitState z.val.items [0] 3 with
           | invalid => simp [h3'] at hst6
           | mid _ _ => simp [h3'] at hst6; split at hst6 <;> simp at hst6
@@ -2488,8 +2504,9 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
             rw [evalCleanSplitState_cons] at hst3_fresh
             change stepCleanSplitState z.val.items .fresh 0 3 = .fresh at hst3_fresh
             unfold stepCleanSplitState at hst3_fresh
-            simp only [show ¬ (!(decide (0 < 3) && decide (3 ≤ z.val.items.length)) = true) by simp [hlen12],
-              ↓reduceIte, hs0, hhw9, htr] at hst3_fresh
+            simp only [show 0 < 3 by omega, show 3 ≤ z.val.items.length by omega,
+              decide_true, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+              hs0, hhw9, htr] at hst3_fresh
             split at hst3_fresh <;> simp at hst3_fresh
         have hrc1 := (cleanSplit_eq_carry_of_not_cleanNine 0 z.val.items [] 0 3 rfl hnot0).1.symm.trans hr1
         have hbrk0 : ∃ z0 : Center P, Center.window? z.val.items 0 3 = some z0 ∧
@@ -2528,13 +2545,15 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
         have hwf0 := win_fields hz0
         have hwf9 := win_fields hw9'
         have hs2_eq : z.val.items[2]'(by omega) = z0.c := by
-          have hget : (z.val.items.extract 0 3)[2]'(by simp [List.extract]; omega) = z.val.items[2]'(by omega) := by
-            simp [List.extract]
-          rw [← hget, hwf0.1]; rfl
+          have hget : (z.val.items.extract 0 3)[2]? = some (z.val.items[2]'(by omega)) := by
+            rw [List.getElem?_eq_getElem (by simp [List.extract]; omega)]; simp [List.extract]
+          rw [hwf0.1] at hget
+          exact (Option.some.inj hget).symm
         have hs3_eq : z.val.items[3]'(by omega) = w9.a := by
-          have hget : (z.val.items.extract 3 12)[0]'(by simp [List.extract]; omega) = z.val.items[3]'(by omega) := by
-            simp [List.extract]
-          rw [← hget, hwf9.1]; rfl
+          have hget : (z.val.items.extract 3 12)[0]? = some (z.val.items[3]'(by omega)) := by
+            rw [List.getElem?_eq_getElem (by simp [List.extract]; omega)]; simp [List.extract]
+          rw [hwf9.1] at hget
+          exact (Option.some.inj hget).symm
         set seg2 := z.val.items[2]'(by omega)
         set seg3 := z.val.items[3]'(by omega)
         have hseg3_in_seg2 : seg2.range.contains seg3.range := by
@@ -2544,10 +2563,14 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
             rw [show seg2 = z0.c from hs2_eq]
             exact ⟨le_max_right _ _, min_le_right _ _⟩
           have hsep : z0.core.hi < seg3.range.lo ∨ seg3.range.hi < z0.core.lo := by
-            by_contra h
-            push_neg at h
-            apply hnoext3
-            exact max_le (le_min z0.core.ordered h.2) (le_min h.1 seg3.range.ordered)
+            by_cases h1 : z0.core.hi < seg3.range.lo
+            · exact Or.inl h1
+            · by_cases h2 : seg3.range.hi < z0.core.lo
+              · exact Or.inr h2
+              · exfalso
+                apply hnoext3
+                exact max_le (le_min z0.core.ordered (not_lt.mp h2))
+                  (le_min (not_lt.mp h1) seg3.range.ordered)
           cases hd2 : seg2.dir <;> cases hd3 : seg3.dir
           · exact (hd23 (hd2.trans hd3.symm)).elim
           · simp only [Seg.zigEnd, Seg.zigStart, hd2, hd3] at he23
@@ -2559,36 +2582,37 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
             · exact False.elim (not_lt.mpr (he23 ▸ le_trans hcore0_in_2.1 z0.core.ordered) hhi)
             · exact ⟨le_of_eq he23, le_trans (le_of_lt hlo) (le_trans z0.core.ordered hcore0_in_2.2)⟩
           · exact (hd23 (hd2.trans hd3.symm)).elim
-        simp only [List.zip_cons_cons, List.tail_cons, List.zip_nil_right,
+        simp only [List.zip_cons_cons, List.zip_nil_right,
           List.mapM_cons, List.mapM_nil, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at hbs
         obtain ⟨g0, hg0, _, ⟨g1, hg1, _, ⟨g2, hg2, _, ⟨g3, hg3, _, rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := hbs
         have hcore9_in_seg3 : seg3.range.contains w9.core := by
           rw [show seg3 = w9.a from hs3_eq]
           exact ⟨le_trans (le_max_left _ _) (le_max_left _ _), le_trans (min_le_left _ _) (min_le_left _ _)⟩
         have hg0_core9 : g0.range.contains w9.core := by
-          have h2c := coarsen_contains_mem hg0 (by omega) (by omega) (by omega)
+          have h2c := coarsen_contains_mem hg0 (k := 2) (by omega) (by omega) (by omega)
           exact ⟨le_trans h2c.1 (le_trans hseg3_in_seg2.1 hcore9_in_seg3.1),
                  le_trans hcore9_in_seg3.2 (le_trans hseg3_in_seg2.2 h2c.2)⟩
         have hg1_core9 : g1.range.contains w9.core := by
-          have h3c := coarsen_contains_mem hg1 (by omega) (by omega) (by omega)
+          have h3c := coarsen_contains_mem hg1 (k := 3) (by omega) (by omega) (by omega)
           exact ⟨le_trans h3c.1 hcore9_in_seg3.1, le_trans hcore9_in_seg3.2 h3c.2⟩
-        have hov_at9 : ∀ m, 3 ≤ m → m < 9 → overlaps w9.core (z.val.items[3 + m]'(by omega)).range := by
+        have hov_at9 : ∀ m (_ : 3 ≤ m) (hm2 : m < 9), overlaps w9.core (z.val.items[3 + m]'(by omega)).range := by
           intro m hm1 hm2
           have hmlen : w9.more.length = 6 := by
             have := congrArg List.length hwf9.1
-            simp only [List.extract, List.length_take, List.length_drop, List.length_cons] at this
+            simp only [Center.cover, List.extract, List.length_take, List.length_drop, List.length_cons] at this
             omega
           have hmem : z.val.items[3 + m]'(by omega) ∈ w9.more := by
-            have hget : (z.val.items.extract 3 12)[m]'(by simp [List.extract]; omega) =
-                z.val.items[3 + m]'(by omega) := by simp [List.extract]
-            rw [← hget]
             have hidx : m - 3 < w9.more.length := by omega
-            have hcons : (w9.a :: w9.b :: w9.c :: w9.more)[m]'(by simp [hmlen]; omega) = w9.more[m - 3]'hidx := by
-              match m with
-              | 3 => rfl | 4 => rfl | 5 => rfl | 6 => rfl | 7 => rfl | 8 => rfl
-            have hmem' : (z.val.items.extract 3 12)[m]'(by simp [List.extract]; omega) = w9.more[m - 3]'hidx := by
-              simpa only [hwf9.1] using hcons
-            rw [hmem']; exact List.getElem_mem hidx
+            have hgetq : (z.val.items.extract 3 12)[m]? = some (z.val.items[3 + m]'(by omega)) := by
+              rw [List.getElem?_eq_getElem (by simp [List.extract]; omega)]; simp [List.extract]
+            rw [hwf9.1] at hgetq
+            have hcons : (w9.a :: w9.b :: w9.c :: w9.more)[m]? = some (w9.more[m - 3]'hidx) := by
+              have hm3 : m = (m - 3) + 3 := by omega
+              conv_lhs => rw [hm3]
+              simp only [List.getElem?_cons_succ, List.getElem?_eq_getElem hidx]
+            change (w9.a :: w9.b :: w9.c :: w9.more)[m]? = _ at hgetq
+            rw [hcons, Option.some.injEq] at hgetq
+            rw [← hgetq]; exact List.getElem_mem hidx
           exact w9.extension _ hmem
         set x89 := (z.val.items[8]'(by omega)).zigEnd
         have hx89 : x89 = (z.val.items[9]'(by omega)).zigStart := zigzag_adj_eq z (by omega)
@@ -2601,13 +2625,13 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
           ⟨le_trans hg1_core9.1 hp_core.1, le_trans hp_core.2 hg1_core9.2⟩
         have hp_g2 : g2.range.lo ≤ p ∧ p ≤ g2.range.hi := by
           have h8p := clamp_mem_of_overlaps (zigEnd_mem_range _).1 (zigEnd_mem_range _).2 (hov_at9 5 (by omega) (by omega))
-          have h8c := coarsen_contains_mem hg2 (by omega) (by omega) (by omega)
+          have h8c := coarsen_contains_mem hg2 (k := 8) (by omega) (by omega) (by omega)
           exact ⟨le_trans h8c.1 h8p.1, le_trans h8p.2 h8c.2⟩
         have hp_g3 : g3.range.lo ≤ p ∧ p ≤ g3.range.hi := by
           have h9m := zigStart_mem_range (z.val.items[9]'(by omega))
           rw [← hx89] at h9m
           have h9p := clamp_mem_of_overlaps h9m.1 h9m.2 (hov_at9 6 (by omega) (by omega))
-          have h9c := coarsen_contains_mem hg3 (by omega) (by omega) (by omega)
+          have h9c := coarsen_contains_mem hg3 (k := 9) (by omega) (by omega) (by omega)
           exact ⟨le_trans h9c.1 h9p.1, le_trans h9p.2 h9c.2⟩
         have hseed012 : (seedBounds g0 g1 g2).1 ≤ (seedBounds g0 g1 g2).2 := by
           simp only [seedBounds]
@@ -2620,10 +2644,9 @@ private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.
         have hw4_up : (Center.window? up0.items 0 4).isSome = true := by
           rw [hup_items]
           unfold Center.window?
-          have hlen4 : ¬ (4 > ([g0, g1, g2, g3] : List (Seg P)).length) := by decide
+          have hlen4 : ¬ (4 > ([g0, g1, g2, g3] : List (Seg P)).length) := by simp
           have hex4 : ([g0, g1, g2, g3] : List (Seg P)).extract 0 4 = [g0, g1, g2, g3] := rfl
-          rw [if_neg hlen4, hex4]
-          dsimp only
+          simp only [hlen4, ↓reduceIte, hex4]
           rw [dite_eq_left hseed012]
           have hall3 : ∀ seg ∈ ([g3] : List (Seg P)),
               overlaps (⟨(seedBounds g0 g1 g2).1, (seedBounds g0 g1 g2).2, hseed012⟩ : Bar P) seg.range := by
@@ -2675,11 +2698,12 @@ theorem expandCleanNineSplits_even_block_count_eq (xs : List (Seg P)) :
           have his : i ≤ s := (firstSeedFrom_info hs).1
           have hpar : decide ((s + 3 - i) % 2 = 0) = decide ((s + 9 - i) % 2 = 0) :=
             decide_eq_decide.mpr (by omega)
-          have h3a : decide ((s + 6 - (s + 3)) % 2 = 0) = false := by decide
-          have h3b : decide ((s + 9 - (s + 6)) % 2 = 0) = false := by decide
-          simp only [List.tail_cons, List.zip_cons_cons, List.countP_cons, hpar, h3a, h3b]
-          rw [← ih]
-          simp [List.tail_cons]
+          have h3a : decide ((s + 6 - (s + 3)) % 2 = 0) = false := decide_eq_false (by omega)
+          have h3b : decide ((s + 9 - (s + 6)) % 2 = 0) = false := decide_eq_false (by omega)
+          simp only [List.tail_cons] at ih
+          simp only [List.tail_cons, List.zip_cons_cons, List.countP_cons, hpar, h3a, h3b,
+            Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
+          rw [ih]
         · have hcf : (cleanNineAt xs s && (j == s + 9)) = false := Bool.eq_false_iff.mpr hc
           simp only [hcf, Bool.false_eq_true, ↓reduceIte, List.tail_cons, List.zip_cons_cons,
             List.countP_cons, ht] at ih ⊢

@@ -1,0 +1,1 @@
+git archive 405fb24662acd41e689149b9f3dd318ab6b2e6e9:formal_math; 全树与 base 一致，git apply --check 及应用通过，结果与 candidate 一致

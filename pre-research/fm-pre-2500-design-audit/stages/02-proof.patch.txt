@@ -1,0 +1,154 @@
+--- a/formal_math/Chan/Proofs/CanonicalTowerExistence.lean
++++ b/formal_math/Chan/Proofs/CanonicalTowerExistence.lean
+@@ -541,9 +541,9 @@
+ /-- 由自然数价位折线生成段列。 -/
+ def prices (ps : List Nat) : List (Seg Nat) :=
+   (ps.zip ps.tail).zipIdx.map fun ((a, b), i) =>
+-    ⟨if a < b then .up else .down,
+-     ⟨min a b, max a b, (min_le_left _ _).trans (le_max_left _ _)⟩,
+-     ⟨i, i + 1, by omega⟩⟩
++    Seg.ofBounds (if a < b then .up else .down)
++      ⟨min a b,max a b,(min_le_left _ _).trans (le_max_left _ _)⟩ ⟨i,i+1,by omega⟩ a b
++      ⟨min_le_left _ _,le_max_left _ _⟩ ⟨min_le_right _ _,le_max_right _ _⟩
+ 
+ /-- 正例输入 `bPos`（6 段）：三条现行规则自起点 0 均有合法块尾。 -/
+ def bPos : AltSeq Nat := ⟨prices [0, 2, 0, 1, 0, 3, 2], by decide +kernel⟩
+--- a/formal_math/Chan/Proofs/Fm10bExpandBranch.lean
++++ b/formal_math/Chan/Proofs/Fm10bExpandBranch.lean
+@@ -993,7 +993,10 @@
+ 
+ /-- 构造整数价位上的单步段。 -/
+ def mkSegI (d : Dir) (lo hi : Int) (i : Nat) : Seg Int :=
+-  ⟨d, ⟨min lo hi, max lo hi, (min_le_left lo hi).trans (le_max_left lo hi)⟩, ⟨i, i + 1, by omega⟩⟩
++  let r : Bar Int := ⟨min lo hi, max lo hi, (min_le_left lo hi).trans (le_max_left lo hi)⟩
++  match d with
++  | .up => Seg.ofBounds .up r ⟨i,i+1,by omega⟩ r.lo r.hi ⟨le_rfl,r.ordered⟩ ⟨r.ordered,le_rfl⟩
++  | .down => Seg.ofBounds .down r ⟨i,i+1,by omega⟩ r.hi r.lo ⟨r.ordered,le_rfl⟩ ⟨le_rfl,r.ordered⟩
+ 
+ /-- 由价位端点表构造相邻端点相接的整数段列。 -/
+ def polyI (ps : List Int) : List (Seg Int) :=
+--- a/formal_math/Chan/Proofs/InterfaceLaws.lean
++++ b/formal_math/Chan/Proofs/InterfaceLaws.lean
+@@ -544,8 +544,12 @@
+         | cons s ss ih => simp [Seg.mapEmb, ih]
+       simp only [hmap, ← List.map_map, hfold]
+       cases dir
+-      simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, Option.some.injEq]
+-      rw [mapBarEmb_hullInterval]
++      have hh := mapBarEmb_hullInterval f a.range (tail.map Seg.range)
++      have hl := List.getLast_map (f := Seg.mapEmb f) (l := a :: tail) (by simp)
++      simp only [List.map_cons] at hl
++      have he := congrArg (fun s => (Chan.Defs.Signal.DirectedEndpoints.fromSeg s).exit) hl
++      simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, Option.some.injEq, Seg.mk.injEq]
++      solve_by_elim (maxDepth := 12) [And.intro, True.intro, rfl]
+   · rfl
+ 
+ theorem nineAt_mapEmb (xs : List (Seg A)) (i : Nat) :
+@@ -629,16 +633,13 @@
+     | some next => simp [expandsWith_mapEmb]
+ 
+ theorem seg_mapEmb_inj : Function.Injective (Seg.mapEmb f) := by
+-  intro s1 s2 hs
+-  cases s1 with | mk d1 r1 sp1 =>
+-  cases s2 with | mk d2 r2 sp2 =>
+-  cases r1 with | mk l1 h1 o1 =>
+-  cases r2 with | mk l2 h2 o2 =>
+-  simp only [Seg.mapEmb, mapBarEmb, Seg.mk.injEq, Bar.mk.injEq] at hs
+-  obtain ⟨rfl, ⟨hl, hh⟩, rfl⟩ := hs
+-  have hlo : l1 = l2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hl)) ((f.le_iff _ _).1 (le_of_eq hl.symm))
+-  have hhi : h1 = h2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hh)) ((f.le_iff _ _).1 (le_of_eq hh.symm))
+-  subst hlo; subst hhi; rfl
++  have hf (x y : A) : f.apply x = f.apply y ↔ x = y :=
++    ⟨fun h => le_antisymm ((f.le_iff _ _).1 (le_of_eq h)) ((f.le_iff _ _).1 (le_of_eq h.symm)), congrArg _⟩
++  intro s t h
++  cases s with | mk d r sp =>
++  cases t with | mk d' r' sp' =>
++  cases r; cases r'
++  simpa [Seg.mapEmb, mapBarEmb, hf] using h
+ 
+ theorem thirdShapeAt_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
+     (centerMapEmb f z).thirdShapeAt d (xs.map (Seg.mapEmb f)) k = z.thirdShapeAt d xs k := by
+@@ -1006,8 +1007,12 @@
+         | cons s ss ih => simp [dualSeg, ih]
+       simp only [hmap, ← List.map_map, hfold]
+       cases dir
+-      simp only [CoarseDirPolicy.dirOf, dualSeg, Option.some.injEq]
+-      rw [dualBar_hullInterval]
++      have hh := dualBar_hullInterval a.range (tail.map Seg.range)
++      have hl := List.getLast_map (f := dualSeg (P := A)) (l := a :: tail) (by simp)
++      simp only [List.map_cons] at hl
++      have he := congrArg (fun s => (Chan.Defs.Signal.DirectedEndpoints.fromSeg s).exit) hl
++      simp only [CoarseDirPolicy.dirOf, dualSeg, Option.some.injEq, Seg.mk.injEq]
++      solve_by_elim (maxDepth := 12) [And.intro, True.intro, rfl]
+   · rfl
+ 
+ theorem nineAt_dual (xs : List (Seg A)) (i : Nat) :
+@@ -1106,18 +1111,14 @@
+     | some next => simp [expandsWith_dual]
+ 
+ theorem dualSeg_inj : Function.Injective (dualSeg (P := A)) := by
+-  intro s1 s2 hs
+-  have hd : s1.dir = s2.dir := (dir_flip_inj s1.dir s2.dir).1 (congrArg Seg.dir hs)
+-  have hlo : s1.range.lo = s2.range.lo := by
+-    have := congrArg (fun s => OrderDual.ofDual s.range.hi) hs
+-    simpa [dualSeg, dualBar] using this
+-  have hhi : s1.range.hi = s2.range.hi := by
+-    have := congrArg (fun s => OrderDual.ofDual s.range.lo) hs
+-    simpa [dualSeg, dualBar] using this
+-  have hsp : s1.source = s2.source := congrArg (fun s : Seg (OrderDual A) => s.source) hs
+-  cases s1; cases s2
+-  have hr := bar_ext hlo hhi
+-  cases hd; cases hr; cases hsp; rfl
++  intro s t h
++  cases s with | mk d r sp =>
++  cases t with | mk d' r' sp' =>
++  cases r; cases r'
++  simp only [dualSeg, dualBar, Seg.mk.injEq, Bar.mk.injEq, dir_flip_inj] at h ⊢
++  obtain ⟨hd, hr, hrest⟩ := h
++  exact ⟨hd, ⟨congrArg (fun b => OrderDual.ofDual (Bar.hi b)) hr,
++              congrArg (fun b => OrderDual.ofDual (Bar.lo b)) hr⟩, hrest⟩
+ 
+ theorem thirdShapeAt_dual (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
+     z.dual.thirdShapeAt d (xs.map dualSeg) k = z.thirdShapeAt d.flip xs k := by
+--- a/formal_math/ChanTest/Fm10bChoiceCases.lean
++++ b/formal_math/ChanTest/Fm10bChoiceCases.lean
+@@ -21,8 +21,10 @@
+ 
+ /-- 构造方向为 `d`、值域为 `[min a b, max a b]`、来源跨度为 `[i, i + 1]` 的单位段。 -/
+ def seg (d : Dir) (a b i : Nat) : Seg Nat :=
+-  ⟨d, ⟨min a b,max a b,le_trans (min_le_left _ _) (le_max_left _ _)⟩,
+-    ⟨i,i+1,Nat.le_succ _⟩⟩
++  let r : Bar Nat := ⟨min a b, max a b, le_trans (min_le_left _ _) (le_max_left _ _)⟩
++  match d with
++  | .up => Seg.ofBounds .up r ⟨i,i+1,Nat.le_succ _⟩ r.lo r.hi ⟨le_rfl,r.ordered⟩ ⟨r.ordered,le_rfl⟩
++  | .down => Seg.ofBounds .down r ⟨i,i+1,Nat.le_succ _⟩ r.hi r.lo ⟨r.ordered,le_rfl⟩ ⟨le_rfl,r.ordered⟩
+ 
+ /-- 将相邻价位列表转为依次编号的段列，方向由相邻两价大小决定。 -/
+ def poly (xs : List Nat) (i : Nat := 0) : List (Seg Nat) :=
+@@ -64,13 +66,8 @@
+   rw [B4Witness.2.1,B4Witness.2.2] at h0
+   contradiction
+ 
+-/-- 按段方向将值域两端装配为 `Endpoints`（向上从 `lo` 到 `hi`，向下从 `hi` 到 `lo`）。 -/
+-def endpoints (s : Seg Nat) : Endpoints s := by
+-  cases s with
+-  | mk d r _ =>
+-    cases d
+-    · exact ⟨r.lo,r.hi,⟨le_rfl,r.ordered⟩,⟨r.ordered,le_rfl⟩,r.ordered⟩
+-    · exact ⟨r.hi,r.lo,⟨r.ordered,le_rfl⟩,⟨le_rfl,r.ordered⟩,r.ordered⟩
++/-- 依段的表示取端点证书。 -/
++def endpoints (s : Seg Nat) : Endpoints s := DirectedEndpoints.fromSeg s
+ 
+ /-- 构造使用 `noCapRule`、切点 `[0]`、给定深度与中枢表的 `Decomposition Nat`。 -/
+ def stage (xs : List (Seg Nat)) (depth : Nat) (zs : List (Center Nat))
+--- a/formal_math/ChanTest/Fm10bParity.lean
++++ b/formal_math/ChanTest/Fm10bParity.lean
+@@ -198,7 +198,7 @@
+   bounded i hi := by
+     have : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+     rcases this with rfl | rfl | rfl <;> decide
+-  upper i := if i.val == 0 then ⟨.up,⟨0,3,by decide⟩,⟨0,3,by decide⟩⟩
++  upper i := if i.val == 0 then Seg.ofBounds .up ⟨0,3,by decide⟩ ⟨0,3,by decide⟩ 0 2 (by decide) (by decide)
+     else ChanTest.Fm10bChoiceCases.seg .down 2 0 3
+   coarsened i := by
+     have hi := i.isLt

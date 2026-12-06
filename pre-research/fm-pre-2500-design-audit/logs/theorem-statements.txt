@@ -1,0 +1,184 @@
+Chan/Proofs/RealEndpoints.lean:183
+theorem parse_records_exact (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) :
+    (parseSegments cfg pens start).items = (segmentTrace cfg pens start).map Segment.toSeg
+
+Chan/Proofs/RealEndpoints.lean:203
+theorem priceDir?_eq_none_iff (s : Seg P) : s.priceDir? = none ↔ s.entry = s.exit
+
+Chan/Proofs/RealEndpoints.lean:213
+theorem priceDir?_mapEmb (f : OrderEmb P Q) (s : Seg P) :
+    (s.mapEmb f).priceDir? = s.priceDir?
+
+Chan/Proofs/RealEndpoints.lean:221
+theorem priceDir?_dualSeg (s : Seg P) :
+    (dualSeg s).priceDir? = s.priceDir?.map Dir.flip
+
+Chan/Proofs/RealEndpoints.lean:295
+theorem coarsen_first_endpoints {xs : List (Seg P)} {i j : Nat} {u : Seg P}
+    (hc : BlockRule.coarsen xs i j .firstSegment = some u) :
+    ∃ (hi : i < xs.length) (hj1 : j - 1 < xs.length),
+      i < j ∧ j ≤ xs.length ∧
+      u.entry = (xs[i]'hi).entry ∧
+      u.exit = (xs[j - 1]'hj1).exit ∧
+      u.dir = CoarseDirPolicy.firstSegment.dirOf (xs[i]'hi)
+
+Chan/Proofs/RealEndpoints.lean:318
+def StageEndpointsAligned (base : AltSeq P) (st : Stage P) : Prop :=
+  ∃ hlen : st.raw.length = st.items.length + 1,
+    st.raw.Pairwise (· < ·) ∧
+    (∀ r ∈ st.raw, r ≤ base.items.length) ∧
+    ∀ (k : Nat) (hk : k < st.items.length),
+      let r0 := st.raw[k]'(by omega)
+      let r1 := st.raw[k + 1]'(by omega)
+      ∃ (h0 : r0 < base.items.length) (h1 : r1 - 1 < base.items.length),
+        r0 < r1 ∧
+        st.items[k].entry = (base.items[r0]'h0).entry ∧
+        st.items[k].exit = (base.items[r1 - 1]'h1).exit
+
+Chan/Proofs/RealEndpoints.lean:331
+def TrueJoined (xs : List (Seg P)) : Prop :=
+  xs.IsChain (fun a b => a.exit = b.entry)
+
+Chan/Proofs/RealEndpoints.lean:411
+theorem stage_ascend_aligned {base : AltSeq P} {st up : Stage P} {marks localCuts : List Nat}
+    (hal : StageEndpointsAligned base st)
+    (hasc : st.ascend .firstSegment marks = some (localCuts, up)) :
+    StageEndpointsAligned base up
+
+Chan/Proofs/RealEndpoints.lean:512
+theorem tower_allStages_base_endpoints {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) {levels : List (Stage P × List Nat)} {top : Stage P}
+    (hs : t.stages? = some (levels, top)) :
+    ∀ st ∈ levels.map Prod.fst ++ [top], StageEndpointsAligned base st
+
+Chan/Proofs/RealEndpoints.lean:525
+theorem tower_allStages_directedEndpoints {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) {levels : List (Stage P × List Nat)} {top : Stage P}
+    (hs : t.stages? = some (levels, top)) :
+    ∀ st ∈ levels.map Prod.fst ++ [top],
+      ∃ hlen : st.raw.length = st.items.length + 1,
+        ∀ (k : Nat) (hk : k < st.items.length),
+          let s := st.items[k]'hk
+          let r0 := st.raw[k]'(by omega)
+          let r1 := st.raw[k + 1]'(by omega)
+          ∃ (h0 : r0 < base.items.length) (h1 : r1 - 1 < base.items.length)
+            (p : DirectedEndpoints s),
+            p.entry = (base.items[r0]'h0).entry ∧
+            p.exit = (base.items[r1 - 1]'h1).exit
+
+Chan/Proofs/RealEndpoints.lean:549
+theorem tower_allStages_trueJoined {r : BlockRule.{u}} {base : AltSeq P}
+    (htj : TrueJoined base.items)
+    (t : LevelTower r .firstSegment base) {levels : List (Stage P × List Nat)} {top : Stage P}
+    (hs : t.stages? = some (levels, top)) :
+    ∀ st ∈ levels.map Prod.fst ++ [top], TrueJoined st.items
+
+Chan/Proofs/RealEndpoints.lean:572
+theorem frame_iff (r : BlockRule.{0}) (d : Nat) (h : List ℚ) (xs : List (Seg ℚ)) :
+    (∃ f : DivFrame r d h, f.stage.steps = xs) ↔
+    xs.Pairwise (fun a b => a.source.last ≤ b.source.first) ∧
+    (∀ i : Fin xs.length, let s := xs[i.val]
+      ∃ p : DirectedEndpoints s, s.source.last < h.length ∧
+        bounds? h s.source = some (s.range.lo, s.range.hi) ∧
+        h[s.source.first]? = some p.entry ∧ h[s.source.last]? = some p.exit)
+
+Chan/Proofs/RealEndpoints.lean:603
+def HistoryBoundContig (h : List ℚ) (xs : List (Seg ℚ)) : Prop :=
+  xs.Pairwise (fun a b => a.source.last ≤ b.source.first) ∧
+  xs.IsChain (fun a b => b.source.first ≤ a.source.last + 1) ∧
+  ∀ s ∈ xs,
+    s.source.last < h.length ∧
+    bounds? h s.source = some (s.range.lo, s.range.hi) ∧
+    h[s.source.first]? = some s.entry ∧
+    h[s.source.last]? = some s.exit
+
+Chan/Proofs/RealEndpoints.lean:648
+theorem bounds_eq_some_iff {h : List ℚ} {w : Span} {lo hi : ℚ} (hl : w.last < h.length) :
+    bounds? h w = some (lo, hi) ↔
+      (lo ∈ samples h w ∧ ∀ x ∈ samples h w, lo ≤ x) ∧
+      (hi ∈ samples h w ∧ ∀ x ∈ samples h w, x ≤ hi)
+
+Chan/Proofs/RealEndpoints.lean:805
+theorem coarsen_preserves_historyBound {h : List ℚ} {xs : List (Seg ℚ)} {i j : Nat} {u : Seg ℚ}
+    (hb : HistoryBoundContig h xs)
+    (hc : BlockRule.coarsen xs i j .firstSegment = some u) :
+    ∃ (hi : i < xs.length) (hj1 : j - 1 < xs.length),
+      u.source.first = (xs[i]'hi).source.first ∧
+      u.source.last = (xs[j - 1]'hj1).source.last ∧
+      u.source.last < h.length ∧
+      bounds? h u.source = some (u.range.lo, u.range.hi) ∧
+      h[u.source.first]? = some u.entry ∧
+      h[u.source.last]? = some u.exit
+
+Chan/Proofs/RealEndpoints.lean:847
+theorem stage_ascend_historyBoundContig {h : List ℚ} {st up : Stage ℚ} {marks localCuts : List Nat}
+    (hb : HistoryBoundContig h st.items)
+    (hasc : st.ascend .firstSegment marks = some (localCuts, up)) :
+    HistoryBoundContig h up.items
+
+Chan/Proofs/RealEndpoints.lean:965
+theorem divFrame_exists_of_historyBoundContig (r : BlockRule.{0}) (d : Nat)
+    {h : List ℚ} {xs : List (Seg ℚ)} (hb : HistoryBoundContig h xs) :
+    ∃ f : DivFrame r d h, f.stage.steps = xs
+
+Chan/Proofs/RealEndpoints.lean:975
+theorem tower_allStages_divFrame_exists {r : BlockRule.{0}} {h : List ℚ} {base : AltSeq ℚ}
+    (hb : HistoryBoundContig h base.items)
+    (t : LevelTower r .firstSegment base) {levels : List (Stage ℚ × List Nat)} {top : Stage ℚ}
+    (hs : t.stages? = some (levels, top)) :
+    (∀ d, ∀ st marks, levels[d]? = some (st, marks) →
+      ∃ f : DivFrame r d h, f.stage.steps = st.items) ∧
+    (∃ f : DivFrame r levels.length h, f.stage.steps = top.items)
+
+Chan/Proofs/RealEndpoints.lean:995
+def SameDirRange (xs ys : List (Seg P)) : Prop :=
+  xs.map (fun s => (s.dir, s.range)) = ys.map (fun s => (s.dir, s.range))
+
+Chan/Proofs/RealEndpoints.lean:1073
+theorem canSeedCenter_eq_of_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (i : Nat) :
+    Center.CanSeedCenter xs i = Center.CanSeedCenter ys i
+
+Chan/Proofs/RealEndpoints.lean:1237
+theorem window?_zZone_eq_of_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (i j : Nat) :
+    ((Center.window? xs i j).isSome = (Center.window? ys i j).isSome) ∧
+    ∀ z1 z2, Center.window? xs i j = some z1 → Center.window? ys i j = some z2 →
+      SameCenterDR z1 z2 ∧ z1.core = z2.core ∧ z1.zone = z2.zone ∧ z1.zZone = z2.zZone
+
+Chan/Proofs/RealEndpoints.lean:1445
+theorem coarsen_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (i j : Nat) :
+    Option.Rel (fun a b => a.dir = b.dir ∧ a.range = b.range)
+      (BlockRule.coarsen xs i j .firstSegment)
+      (BlockRule.coarsen ys i j .firstSegment)
+
+Chan/Proofs/RealEndpoints.lean:1684
+def DirRangeRule (r : BlockRule.{u}) : Prop :=
+  ∀ {A : Type u} [LinearOrder A] (k : Nat) (xs ys : List (Seg A)) (past : List Nat) (i j : Nat),
+    SameDirRange xs ys →
+    r.rank k xs past i j = r.rank k ys past i j ∧
+    r.confirmed k xs past i j = r.confirmed k ys past i j
+
+Chan/Proofs/RealEndpoints.lean:1691
+theorem carryNineRule_dirRangeRule (p : CarryNineParams) : DirRangeRule (carryNineRule.{u} p)
+
+Chan/Proofs/RealEndpoints.lean:1756
+theorem noCapRule_dirRangeRule : DirRangeRule noCapRule
+
+Chan/Proofs/RealEndpoints.lean:1775
+theorem sameLevelRule_dirRangeRule (atDepth : Nat) (sub : BlockRule.{u})
+    (hsub : atDepth = 0 ∨ DirRangeRule sub) :
+    DirRangeRule (sameLevelRule.{u} atDepth sub)
+
+Chan/Proofs/RealEndpoints.lean:1867
+theorem tower_valid_canonical_eq_of_sameDirRange {r : BlockRule.{u}} (hr : DirRangeRule r)
+    {b1 b2 : AltSeq P} (hb : SameDirRange b1.items b2.items)
+    (t1 : LevelTower r .firstSegment b1) (t2 : LevelTower r .firstSegment b2)
+    (hcuts : t1.cuts = t2.cuts) :
+    ValidDecomp t1 = ValidDecomp t2 ∧ IsLocalCanonical t1 = IsLocalCanonical t2
+
+Chan/Proofs/RealEndpoints.lean:1957
+theorem localCanonical_cuts_eq_of_sameDirRange {r : BlockRule.{u}} (hr : DirRangeRule r)
+    {b1 b2 : AltSeq P} (hb : SameDirRange b1.items b2.items)
+    (a1 : LocalCanonicalDecomp r .firstSegment b1)
+    (a2 : LocalCanonicalDecomp r .firstSegment b2) :
+    a1.val.cuts = a2.val.cuts
+

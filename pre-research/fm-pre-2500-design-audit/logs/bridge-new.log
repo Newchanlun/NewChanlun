@@ -1,0 +1,163 @@
+[BUILD] Chan.Smoke
+[OK] Chan.Smoke (0.94s)
+[BUILD] Chan
+[OK] Chan (0.16s)
+[BUILD] Chan.Audit.Literal.DynamicsAndAudit
+[OK] Chan.Audit.Literal.DynamicsAndAudit (0.30s)
+[BUILD] Chan.Audit.Literal.OrderAndCenter
+[OK] Chan.Audit.Literal.OrderAndCenter (0.45s)
+[BUILD] Chan.Audit.Literal.PenAndSegment
+[OK] Chan.Audit.Literal.PenAndSegment (0.27s)
+[BUILD] Chan.Audit.Literal.SignalsAndLevels
+[OK] Chan.Audit.Literal.SignalsAndLevels (0.31s)
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (0.58s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.72s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.73s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.71s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.85s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.72s)
+[BUILD] Chan.Audit.Separation.CenterChoice
+[OK] Chan.Audit.Separation.CenterChoice (1.15s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.69s)
+[BUILD] Chan.Defs.Base.Kline
+[OK] Chan.Defs.Base.Kline (0.67s)
+[BUILD] Chan.Defs.Base.Fractal
+[OK] Chan.Defs.Base.Fractal (0.71s)
+[BUILD] Chan.Defs.Base.Pen
+[OK] Chan.Defs.Base.Pen (0.88s)
+[BUILD] Chan.Defs.Base.Segment
+[OK] Chan.Defs.Base.Segment (0.93s)
+[BUILD] Chan.Defs.Base.Instance
+[OK] Chan.Defs.Base.Instance (0.74s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.73s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.67s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.69s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.84s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.67s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.79s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.73s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.97s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.70s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.65s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.82s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.66s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.66s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.61s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.68s)
+[BUILD] Chan.Hypotheses.Dynamics
+[OK] Chan.Hypotheses.Dynamics (0.78s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (2.04s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[FAIL] Chan.Proofs.InterfaceLaws (4.07s)
+[BLOCKED] Chan.Proofs.CanonicalTowerExistence
+[BLOCKED] Chan.Proofs.CanonicalTowerHistory
+[BUILD] Chan.Proofs.Fm10bExpandBranch
+[OK] Chan.Proofs.Fm10bExpandBranch (2.83s)
+[BLOCKED] Chan.Proofs.RealEndpoints
+[BUILD] Chan.Proxy.Ema
+[OK] Chan.Proxy.Ema (0.85s)
+[BUILD] Chan.Proxy.MaArea
+[OK] Chan.Proxy.MaArea (0.69s)
+[BUILD] Chan.Proxy.Macd
+[OK] Chan.Proxy.Macd (0.74s)
+[BUILD] ChanChallenge.BuildAnchor
+[OK] ChanChallenge.BuildAnchor (0.16s)
+[BUILD] ChanDyn.Agents
+[OK] ChanDyn.Agents (0.70s)
+[BUILD] ChanDyn.BuildAnchor
+[OK] ChanDyn.BuildAnchor (0.16s)
+[BUILD] ChanDyn.Field
+[OK] ChanDyn.Field (0.72s)
+[BUILD] ChanDyn.Well
+[OK] ChanDyn.Well (0.69s)
+[BUILD] ChanDyn.Thrust
+[OK] ChanDyn.Thrust (0.72s)
+[BUILD] ChanExplore.Search
+[OK] ChanExplore.Search (0.22s)
+[BUILD] ChanExplore.Examples
+[OK] ChanExplore.Examples (8.95s)
+[BUILD] ChanExplore
+[OK] ChanExplore (0.16s)
+[BUILD] ChanExplore.Bench
+[OK] ChanExplore.Bench (0.27s)
+[BUILD] ChanExplore.BuildAnchor
+[OK] ChanExplore.BuildAnchor (0.16s)
+[BUILD] ChanTest.Fm10bChoiceSignal
+[OK] ChanTest.Fm10bChoiceSignal (0.98s)
+[BUILD] ChanTest.Fm10bChoiceCases
+[OK] ChanTest.Fm10bChoiceCases (0.82s)
+[BUILD] ChanTest.Fm10bParity
+[OK] ChanTest.Fm10bParity (1.05s)
+[BUILD] ChanTest.Fm10bPerfect
+[OK] ChanTest.Fm10bPerfect (0.76s)
+[BLOCKED] ChanTest.Fm2500RealEndpoints
+[BUILD] ChanTest.Probe
+[OK] ChanTest.Probe (0.16s)
+SUMMARY mode=bridge-new ok=56 failed=1 blocked=4
+=== FAILED DETAILS ===
+--- MODULE Chan.Proofs.InterfaceLaws ---
+Chan/Proofs/InterfaceLaws.lean:549:8: error: Unused tactic linter: `rw [mapBarEmb_hullInterval]` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:549:37: error: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1013:8: error: Unused tactic linter: `rw [dualBar_hullInterval]` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1013:35: error: Unused tactic linter: `done` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1121:2: error: Tactic `tauto` failed
+
+case mk.mk.mk.mk
+A : Type u_1
+inst✝ : LinearOrder A
+d : Dir
+sp : Span
+entry✝¹ exit✝¹ : A
+d' : Dir
+sp' : Span
+entry✝ exit✝ lo✝¹ hi✝¹ : A
+ordered✝¹ : lo✝¹ ≤ hi✝¹
+entryInside✝¹ :
+  { lo := lo✝¹, hi := hi✝¹, ordered := ordered✝¹ }.lo ≤ entry✝¹ ∧
+    entry✝¹ ≤ { lo := lo✝¹, hi := hi✝¹, ordered := ordered✝¹ }.hi
+exitInside✝¹ :
+  { lo := lo✝¹, hi := hi✝¹, ordered := ordered✝¹ }.lo ≤ exit✝¹ ∧
+    exit✝¹ ≤ { lo := lo✝¹, hi := hi✝¹, ordered := ordered✝¹ }.hi
+lo✝ hi✝ : A
+ordered✝ : lo✝ ≤ hi✝
+entryInside✝ :
+  { lo := lo✝, hi := hi✝, ordered := ordered✝ }.lo ≤ entry✝ ∧ entry✝ ≤ { lo := lo✝, hi := hi✝, ordered := ordered✝ }.hi
+exitInside✝ :
+  { lo := lo✝, hi := hi✝, ordered := ordered✝ }.lo ≤ exit✝ ∧ exit✝ ≤ { lo := lo✝, hi := hi✝, ordered := ordered✝ }.hi
+h :
+  d = d' ∧
+    { lo := OrderDual.toDual hi✝¹, hi := OrderDual.toDual lo✝¹, ordered := ⋯ } =
+        { lo := OrderDual.toDual hi✝, hi := OrderDual.toDual lo✝, ordered := ⋯ } ∧
+      sp = sp' ∧ OrderDual.toDual entry✝¹ = OrderDual.toDual entry✝ ∧ OrderDual.toDual exit✝¹ = OrderDual.toDual exit✝
+⊢ d = d' ∧ (lo✝¹ = lo✝ ∧ hi✝¹ = hi✝) ∧ sp = sp' ∧ entry✝¹ = entry✝ ∧ exit✝¹ = exit✝

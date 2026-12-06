@@ -1,0 +1,13 @@
+MODE=bridge-old locked_mods=33 expect=3424 actual=3432
+UNCHANGED=3424 CHANGED=0 REMOVED=0 ADDED=8
+AFFECTED_MODS(2): Chan.Defs.Alt.Basic, Chan.Defs.Signal.Phase
+
+=== ADDED ===
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.ofBounds
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.fromSeg
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_2
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_3
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_4
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_5
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_6

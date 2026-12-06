@@ -1,0 +1,93 @@
+Chan.Audit.Literal.DynamicsAndAudit 基线条目 295 类型相同 295 改变 0 消失 0
+Chan.Audit.Literal.OrderAndCenter 基线条目 428 类型相同 428 改变 0 消失 0
+Chan.Audit.Literal.PenAndSegment 基线条目 161 类型相同 161 改变 0 消失 0
+Chan.Audit.Literal.SignalsAndLevels 基线条目 294 类型相同 294 改变 0 消失 0
+Chan.Audit.Separation.CenterChoice 基线条目 73 类型相同 73 改变 0 消失 0
+Chan.Defs.Alt.Basic 基线条目 109 类型相同 95 改变 14 消失 0
+  修改 def Chan.Defs.Alt.Seg.casesOn
+  修改 ctor Chan.Defs.Alt.Seg.mk
+  修改 def Chan.Defs.Alt.Seg.mk._flat_ctor
+  修改 thm Chan.Defs.Alt.Seg.mk.inj
+  修改 thm Chan.Defs.Alt.Seg.mk.injEq
+  修改 def Chan.Defs.Alt.Seg.mk.noConfusion
+  修改 thm Chan.Defs.Alt.Seg.mk.sizeOf_spec
+  修改 rec Chan.Defs.Alt.Seg.rec
+  修改 def Chan.Defs.Alt.Seg.recOn
+  修改 thm Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_1
+  修改 thm Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_3
+  修改 thm Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_4
+  修改 thm Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_5
+  修改 def Chan.Defs.Alt.instDecidableEqSeg.decEq.match_1
+Chan.Defs.Alt.CutChain 基线条目 53 类型相同 53 改变 0 消失 0
+Chan.Defs.Alt.Zigzag 基线条目 6 类型相同 6 改变 0 消失 0
+Chan.Defs.Base.Fractal 基线条目 126 类型相同 126 改变 0 消失 0
+Chan.Defs.Base.Instance 基线条目 133 类型相同 133 改变 0 消失 0
+Chan.Defs.Base.Kline 基线条目 62 类型相同 62 改变 0 消失 0
+Chan.Defs.Base.Pen 基线条目 197 类型相同 197 改变 0 消失 0
+Chan.Defs.Base.Segment 基线条目 214 类型相同 211 改变 1 消失 2
+  修改 thm Chan.Defs.Base.alternateRanges._proof_6
+  消失 thm Chan.Defs.Base.alternateRanges._proof_7
+  消失 def Chan.Defs.Base.parseSegments.match_1
+Chan.Defs.Center.Center 基线条目 72 类型相同 71 改变 1 消失 0
+  修改 thm Chan.Defs.Alt.dualSeg.eq_1
+Chan.Defs.Dynamics.Divergence 基线条目 123 类型相同 123 改变 0 消失 0
+Chan.Defs.Dynamics.ForceSpec 基线条目 148 类型相同 148 改变 0 消失 0
+Chan.Defs.Dynamics.Potential 基线条目 47 类型相同 47 改变 0 消失 0
+Chan.Defs.Dynamics.StructImpulse 基线条目 66 类型相同 66 改变 0 消失 0
+Chan.Defs.Level.Canonical 基线条目 22 类型相同 22 改变 0 消失 0
+Chan.Defs.Level.CarryNine 基线条目 118 类型相同 118 改变 0 消失 0
+Chan.Defs.Level.NoCap 基线条目 3 类型相同 3 改变 0 消失 0
+Chan.Defs.Level.Rule 基线条目 74 类型相同 74 改变 0 消失 0
+Chan.Defs.Level.SameLevel 基线条目 1 类型相同 1 改变 0 消失 0
+Chan.Defs.Level.Tower 基线条目 50 类型相同 50 改变 0 消失 0
+Chan.Defs.Level.TrendType 基线条目 70 类型相同 70 改变 0 消失 0
+Chan.Defs.Limits.Liveness 基线条目 10 类型相同 10 改变 0 消失 0
+Chan.Defs.Order.Bar 基线条目 50 类型相同 50 改变 0 消失 0
+Chan.Defs.Order.IntervalAlg 基线条目 74 类型相同 74 改变 0 消失 0
+Chan.Defs.Path.History 基线条目 72 类型相同 72 改变 0 消失 0
+Chan.Defs.Path.Symmetry 基线条目 52 类型相同 52 改变 0 消失 0
+Chan.Defs.Signal.Phase 基线条目 114 类型相同 103 改变 11 消失 0
+  修改 def Chan.Defs.Signal.DirectedEndpoints.casesOn
+  修改 thm Chan.Defs.Signal.DirectedEndpoints.directed
+  修改 def Chan.Defs.Signal.DirectedEndpoints.match_1
+  修改 ctor Chan.Defs.Signal.DirectedEndpoints.mk
+  修改 def Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor
+  修改 thm Chan.Defs.Signal.DirectedEndpoints.mk.inj
+  修改 thm Chan.Defs.Signal.DirectedEndpoints.mk.injEq
+  修改 def Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion
+  修改 thm Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec
+  修改 rec Chan.Defs.Signal.DirectedEndpoints.rec
+  修改 def Chan.Defs.Signal.DirectedEndpoints.recOn
+Chan.Defs.Signal.Points 基线条目 58 类型相同 58 改变 0 消失 0
+Chan.Hypotheses.Dynamics 基线条目 122 类型相同 122 改变 0 消失 0
+Chan.Proofs.CanonicalTowerBase 基线条目 176 类型相同 176 改变 0 消失 0
+Chan.Proofs.CanonicalTowerExistence 基线条目 127 类型相同 127 改变 0 消失 0
+Chan.Proofs.CanonicalTowerHistory 基线条目 239 类型相同 239 改变 0 消失 0
+Chan.Proofs.Fm10bExpandBranch 基线条目 227 类型相同 227 改变 0 消失 0
+Chan.Proofs.InterfaceLaws 基线条目 310 类型相同 309 改变 1 消失 0
+  修改 thm Chan.Defs.Alt.Seg.mapEmb.eq_1
+Chan.Proxy.Ema 基线条目 124 类型相同 124 改变 0 消失 0
+Chan.Proxy.MaArea 基线条目 6 类型相同 6 改变 0 消失 0
+Chan.Proxy.Macd 基线条目 69 类型相同 69 改变 0 消失 0
+Chan.Smoke 基线条目 9 类型相同 9 改变 0 消失 0
+ChanDyn.Agents 基线条目 26 类型相同 26 改变 0 消失 0
+ChanDyn.Field 基线条目 21 类型相同 21 改变 0 消失 0
+ChanDyn.Thrust 基线条目 28 类型相同 28 改变 0 消失 0
+ChanDyn.Well 基线条目 30 类型相同 30 改变 0 消失 0
+ChanExplore.Bench 基线条目 19 类型相同 19 改变 0 消失 0
+ChanExplore.Examples 基线条目 63 类型相同 63 改变 0 消失 0
+ChanExplore.Search 基线条目 67 类型相同 67 改变 0 消失 0
+ChanTest.Fm10bChoiceCases 基线条目 69 类型相同 63 改变 2 消失 4
+  修改 thm ChanTest.Fm10bChoiceCases.endpoints._proof_1
+  修改 thm ChanTest.Fm10bChoiceCases.endpoints._proof_2
+  消失 thm ChanTest.Fm10bChoiceCases.endpoints._proof_3
+  消失 thm ChanTest.Fm10bChoiceCases.endpoints._proof_4
+  消失 thm ChanTest.Fm10bChoiceCases.endpoints._proof_5
+  消失 thm ChanTest.Fm10bChoiceCases.endpoints._proof_6
+ChanTest.Fm10bChoiceSignal 基线条目 52 类型相同 52 改变 0 消失 0
+ChanTest.Fm10bParity 基线条目 106 类型相同 103 改变 2 消失 1
+  修改 thm Chan.Defs.Level.BlockRule.coarsen.eq_1
+  修改 thm ChanTest.Fm10bParity.counterRow._proof_9
+  消失 thm _private.ChanTest.Fm10bParity.0.ChanTest.Fm10bParity.counterRow._proof_8
+ChanTest.Fm10bPerfect 基线条目 85 类型相同 85 改变 0 消失 0
+ChanTest.Probe 基线条目 1 类型相同 1 改变 0 消失 0

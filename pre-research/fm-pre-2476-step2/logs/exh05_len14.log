@@ -1,0 +1,29 @@
+
+====================================================================
+BATCH: Exhaustive 0..5 len=14 | segLen=14 | total=383997292 | time=145.90s
+====================================================================
+[D1: CleanSplit trigger & nine-upgrade breakdown]
+  Seqs triggering CleanSplit L0 : 291111316 / 383997292 (75.8108%)
+  Seqs triggering CleanSplit All: 291111316 / 383997292 (75.8108%) | noL0TrigButUpperTrig=0
+  L0 nineAt blocks (Carry/Clean): total=295085812 split=291111316 (98.6531%) kept=3974496 (1.3469%) capNoNineAt=0
+  All-layer nineAt (Clean): total=295085812 split=291111316 (98.6531%) kept=3974496 (1.3469%) capNoNineAt=0
+  All-layer nineAt (Carry): total=295085812 clean=291111316 (98.6531%) nonClean=3974496 (1.3469%) capNoNineAt=0
+[D2 & D3: L1 seed, depth histogram, L1 alternation, L0 even blocks]
+   CarryNine | L1seed=628012(0.1635%) | depth=[0:0,1:383997292,2:0,3:0,4:0]
+              | L1Pair=45762626(11.9174%) L1Alt(all)=378683754(98.6163%) L1Alt(pair)=40449088/45762626(88.3889%) L1NonAlt=5313538(1.3837%)
+              | L0HasEven=73045144(19.0223%) L0NonLastEven=5313538(1.3837%) L0EvenBlks=73752880/430406208(17.1356%)
+  CleanSplit | L1seed=291739328(75.9743%) | depth=[0:0,1:383994268,2:3024,3:0,4:0]
+              | L1Pair=305867592(79.6536%) L1Alt(all)=367301332(95.6521%) L1Alt(pair)=289171632/305867592(94.5414%) L1NonAlt=16695960(4.3479%)
+              | L0HasEven=73045144(19.0223%) L0NonLastEven=16695960(4.3479%) L0EvenBlks=73752880/1012628840(7.2833%)
+     Regroup | L1seed=295592304(76.9777%) | depth=[0:0,1:383994268,2:3024,3:0,4:0]
+              | L1Pair=308962184(80.4595%) L1Alt(all)=367150700(95.6128%) L1Alt(pair)=292115592/308962184(94.5474%) L1NonAlt=16846592(4.3872%)
+              | L0HasEven=72396664(18.8534%) L0NonLastEven=16846592(4.3872%) L0EvenBlks=73104400/1019615784(7.1698%)
+        Drop | L1seed=292533920(76.1812%) | depth=[0:0,1:383994268,2:3024,3:0,4:0]
+              | L1Pair=309047496(80.4817%) L1Alt(all)=367174876(95.6191%) L1Alt(pair)=292225080/309047496(94.5567%) L1NonAlt=16822416(4.3809%)
+              | L0HasEven=72302552(18.8289%) L0NonLastEven=16822416(4.3809%) L0EvenBlks=73011584/1016603336(7.1819%)
+[D4: Pairwise tower & L0 diffs]
+  Clean vs Carry  : tower=291111316(75.8108%) L0=291111316(75.8108%) L1=3024(0.0008%) cleanDeeper=3024 carryDeeper=0
+  Clean vs Regroup: tower=3974496(1.0350%) L0=3974496(1.0350%)
+  Clean vs Drop   : tower=3974496(1.0350%) L0=3974496(1.0350%)
+  Regroup vs Drop : tower=3974496(1.0350%)
+  CarryHasNineAt  : L0=295085812 All=295085812

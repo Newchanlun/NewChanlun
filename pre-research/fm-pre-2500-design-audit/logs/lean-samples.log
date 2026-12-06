@@ -1,0 +1,8 @@
+逐项相同，包括全部成功窗与价格值
+cuts=[[0, 11, 20, 29, 38, 48, 58]] canonical=true
+windows=602
+windows=10
+cuts=[[0, 4, 15, 24, 31, 38, 48, 57, 61, 70, 79, 87, 94, 103, 110, 119], [0, 79, 103]] canonical=true
+windows=697
+windows=22
+windows=0

@@ -1,0 +1,222 @@
+Chan/Defs/Alt/Basic.lean:37 structure Seg (P : Type _) [LinearOrder P] where
+/-- 走势方向不决定内部极值出现在哪个时刻。
+`dir` 保持起笔方向（#2320 裁定一）；`entry` 与 `exit` 记录该段真实入口价与出口价，
+并由 `entryInside` 与 `exitInside` 保证两者均落入全段区间 `range` 内。
+真实端点的共端以基底真实共端为前提。
+[070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。 -/
+Chan/Defs/Alt/Basic.lean:52 def Seg.priceDir? (s : Seg P) : Option Dir :=
+/-- 由真实入口价与出口价派生的净价格方向：严格升取 `some .up`，严格降取 `some .down`，平端（`entry = exit`）取 `none`。
+该方向完全由真实端价决定，不回退读取起笔方向 `Seg.dir`。 -/
+Chan/Defs/Alt/Basic.lean:59 def dualSeg (s : Seg P) : Seg (OrderDual P) :=
+/-- 反序改变方向、价格区间与真实端价，不改变来源。 -/
+Chan/Defs/Alt/Basic.lean:68 def Seg.mapEmb (f : OrderEmb P Q) (s : Seg P) : Seg Q :=
+/-- 换价保持段方向、跨度与真实端价序关系。 -/
+Chan/Defs/Base/Segment.lean:185 theorem segment_ends_inside (s : Segment P) :
+/-- 线段全部笔的凸包包含首笔起分型极值与末笔止分型极值。 -/
+Chan/Defs/Base/Segment.lean:222 def Segment.toSeg (s : Segment P) : Seg P :=
+/-- 包络全部笔的实际值域及其原始 K 线跨度，同时保留首笔起分型极值为真实入口价、末笔止分型极值为真实出口价，
+不把端点当作必然的段内极值。
+[070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。
+[078:58] 注意，这里必须提醒一句，就是这在以前也曾说过，就是，如果线段中，最高或最低点不是线段的端点，那么，在任何以线段为基础的分析中，例如把线段为基础构成最小级别的中枢等，都可以把该线段标准化为最高低点都在端点。因为，在以线段为基础的分析中，都把线段当成一个没有内部结构的基本部件，所以，只需要关心这线段的实际区间就可以，这样就可以只看其高低点。 -/
+Chan/Defs/Base/Segment.lean:298 theorem alternateRanges_ends_inside (d : Dir) (r : Bar P) :
+/-- 按方向取区间两端作端价时，两端均落入区间内。 -/
+Chan/Defs/Base/Segment.lean:325 def parseSegments (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : AltSeq P :=
+/-- 以调用者给定的笔下标为唯一起点，返回保留真实端价与真实凸包的 M4 交替区间列。
+[079:58] 其实，明白了上几节课，这两个图一定都不难分辨，首先，前提是这两个的前面都没有其他走势了，否则这种分析没意义，前面有其他走势，就有这很多不同的可能变化。
+[070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。
+[二级旁证 078:206] 请问老大,上图分几段,怎样分?==如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。 -/
+Chan/Defs/Dynamics/Divergence.lean:42 structure DivFrame (rule : BlockRule.{0}) (depth : Nat) (h : List ℚ) where
+/-- 单个历史前缀的分解。账本只记已完成段；待定段仅记录已知起点，终点由当下时钟给出。
+段表的实际价格、极值和来源索引都用同一价格前缀核对。
+限定：构出帧不等于接通背驰信号；帧用的是指定段表，不保证用的是该层的规范切点或完成块账本。
+[061:26] 「要比较力度，发现背驰，首先要搞清楚是哪两段比较，其实，只要是围绕一中枢的两段走势都可以比较力度。显然，对于60-65这个1分钟中枢，55-60与65开始的一段之间就可以比较。在实际操作中，65开始的走势，由于没实际走出来，所以在和55-60比较时，都可以先假设是进入背驰段。而当走势实际走出来，一旦力度大于前者，那么就可以断定背驰段不成立，也就不会出现背驰。在没有证据否定背驰之前，就要观察从65开始的一段其内部结构中的背驰情况，这种方法可以逐次下去，这就是区间套的定位方法，这种方法，可以在当下精确地定位走势的转折点。」
+-/
+Chan/Defs/Level/Rule.lean:42 theorem coarsen_ends_inside (a : Seg P) (tail : List (Seg P)) :
+/-- 粗化块的整块凸包包含首段入口价与末段出口价。 -/
+Chan/Defs/Level/Rule.lean:76 def BlockRule.coarsen (xs : List (Seg P)) (i j : Nat)
+/-- 把合法范围内的非空块粗化为真实值域和来源凸包；不把越界块截短。
+方向照旧取首段起笔方向，入口价取首段入口价，出口价取末段出口价；真实端点的共端以基底真实共端为前提。
+
+[102:38] 也就是说，任何走势，都可以唯一地表示为a1A1+a5A5+a30A30的形式
+-/
+Chan/Defs/Signal/Phase.lean:19 structure DirectedEndpoints (s : Seg P) where
+/-- 实际起止价位于段内，并与段自身记录的真实入口价 `s.entry` 与出口价 `s.exit` 绑定，不把区间极值自动当作端点。
+有向端点条件读端价方向 `s.priceDir?`：严格升要求 `entry ≤ exit`，严格降要求 `exit ≤ entry`，平端要求 `entry = exit`。
+[070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。 -/
+Chan/Proofs/RealEndpoints.lean:7 @[expose] public section
+/-!
+# FM-Seg 真实端价主证明模块（#2500）
+
+本模块证明以下五组一般定理，全部不使用 `sorry`、`native_decide` 或新增公理：
+
+1. 第 0 层精确透传：`parse_records_exact` 证明公开入口 `parseSegments` 逐字段保留
+   `segmentTrace.map Segment.toSeg` 的起笔方向与真实首尾端价。
+2. 净价格方向与有向端点：`Seg.priceDir?` 在严格保序嵌入下不变、在序对偶下翻转、在平端取 `none`；
+   任意 `Seg P` 因内嵌段内界证书而无条件存在绑定自身真实端价的 `DirectedEndpoints`。
+3. 任意合法塔的全层端价继承、全层有向端点与真实共端上载：对任意块规则 `r`、任意线序载体 `P`、
+   任意有限交替基底 `base` 与任意合法塔 `t : LevelTower r .firstSegment base`，全部已实现层
+   （含顶层）的每段入口价等于对应底层块首段入口价、出口价等于末段出口价，且均满足改写后的
+   `DirectedEndpoints`；真实端点的共端以基底真实共端为前提。
+4. 全层 `DivFrame` 构帧存在性：在无间断历史绑定 `HistoryBoundContig h base.items` 下，
+   任意合法塔的每一层与塔顶均可构造绑定同一历史与该层段表的 `DivFrame`。
+   限定：构出帧不等于接通背驰信号；帧用的是指定段表，不保证用的是该层的规范切点或完成块账本。
+5. 改动前后不变量：在仅变动 `entry`/`exit` 而保持 `(dir, range)` 相同的任意两基底上，
+   成核判定、`Center.zZone` 教义外缘、三条现行块规则（任意参数九段、无上限、同级别）的
+   评分与确认、合法塔 `ValidDecomp`、局部规范性 `IsLocalCanonical` 与规范塔切点表完全相同。
+-/
+Chan/Proofs/RealEndpoints.lean:182 theorem parse_records_exact (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) :
+/-- 公开入口 `parseSegments` 精确透传 `segmentTrace.map Segment.toSeg`，不篡改任何段的起笔方向或真实端价。 -/
+Chan/Proofs/RealEndpoints.lean:202 theorem priceDir?_eq_none_iff (s : Seg P) : s.priceDir? = none ↔ s.entry = s.exit := by
+/-- `Seg.priceDir? = none` 当且仅当该段为平端（`s.entry = s.exit`）。 -/
+Chan/Proofs/RealEndpoints.lean:212 theorem priceDir?_mapEmb (f : OrderEmb P Q) (s : Seg P) :
+/-- 严格保序换价保持净价格方向 `Seg.priceDir?` 不变。 -/
+Chan/Proofs/RealEndpoints.lean:220 theorem priceDir?_dualSeg (s : Seg P) :
+/-- 序对偶精确翻转净价格方向（升变降、降变升、平端保持 `none`）。 -/
+Chan/Proofs/RealEndpoints.lean:241 def segDirectedEndpoints (s : Seg P) : DirectedEndpoints s :=
+/-- 任意 `Seg P` 均可无条件构造绑定自身真实端价的 `DirectedEndpoints` 证书。 -/
+Chan/Proofs/RealEndpoints.lean:294 theorem coarsen_first_endpoints {xs : List (Seg P)} {i j : Nat} {u : Seg P}
+/-- 单块粗化保留首段起笔方向、首段入口价与末段出口价。 -/
+Chan/Proofs/RealEndpoints.lean:317 def StageEndpointsAligned (base : AltSeq P) (st : Stage P) : Prop :=
+/-- 某层段表的每段首尾端价均严格对齐对应底层块首段入口价与末段出口价。 -/
+Chan/Proofs/RealEndpoints.lean:330 def TrueJoined (xs : List (Seg P)) : Prop :=
+/-- 真实端点相邻共端：每一对相邻段满足前段出口价等于后段入口价。 -/
+Chan/Proofs/RealEndpoints.lean:410 theorem stage_ascend_aligned {base : AltSeq P} {st up : Stage P} {marks localCuts : List Nat}
+/-- 单层粗化升级保持端价与底层块首尾对齐。 -/
+Chan/Proofs/RealEndpoints.lean:510 theorem tower_allStages_base_endpoints {r : BlockRule.{u}} {base : AltSeq P}
+/-- 任意合法塔的全部已实现层（含顶层）均保持真实端价与底层块首尾对齐。
+真实端点的共端以基底真实共端为前提。 -/
+Chan/Proofs/RealEndpoints.lean:523 theorem tower_allStages_directedEndpoints {r : BlockRule.{u}} {base : AltSeq P}
+/-- 任意合法塔的全部已实现层（含顶层）的每一段都满足改写后的 `DirectedEndpoints` 条件，
+且其端价精确等于对应底层块首段入口价与末段出口价。 -/
+Chan/Proofs/RealEndpoints.lean:547 theorem tower_allStages_trueJoined {r : BlockRule.{u}} {base : AltSeq P}
+/-- 真实端点的共端以基底真实共端为前提：若基底段列满足 `TrueJoined base.items`，
+则任意合法塔全部已实现层（含顶层）均满足 `TrueJoined st.items`。 -/
+Chan/Proofs/RealEndpoints.lean:570 theorem frame_iff (r : BlockRule.{0}) (d : Nat) (h : List ℚ) (xs : List (Seg ℚ)) :
+/-- 指定段表 `xs` 可以绑定到历史 `h` 上的 `DivFrame r d h` 的精确充要条件。
+限定：构出帧不等于接通背驰信号；帧用的是指定段表，不保证用的是该层的规范切点或完成块账本。 -/
+Chan/Proofs/RealEndpoints.lean:601 def HistoryBoundContig (h : List ℚ) (xs : List (Seg ℚ)) : Prop :=
+/-- 无间断历史绑定：段表按来源时序排列、相邻段来源跨度不漏原始采样点，
+且每段的闭跨度极值与首尾采样价分别等于该段的 `range`、`entry`、`exit`。 -/
+Chan/Proofs/RealEndpoints.lean:647 theorem bounds_eq_some_iff {h : List ℚ} {w : Span} {lo hi : ℚ} (hl : w.last < h.length) :
+/-- 闭跨度 `bounds? h w = some (lo, hi)` 等价于 `lo` 为采样最小值且 `hi` 为采样最大值。 -/
+Chan/Proofs/RealEndpoints.lean:804 theorem coarsen_preserves_historyBound {h : List ℚ} {xs : List (Seg ℚ)} {i j : Nat} {u : Seg ℚ}
+/-- 单块粗化在无间断历史绑定下精确保持闭跨度极值与首尾采样价。 -/
+Chan/Proofs/RealEndpoints.lean:846 theorem stage_ascend_historyBoundContig {h : List ℚ} {st up : Stage ℚ} {marks localCuts : List Nat}
+/-- 单层粗化升级保持无间断历史绑定 `HistoryBoundContig`。 -/
+Chan/Proofs/RealEndpoints.lean:963 theorem divFrame_exists_of_historyBoundContig (r : BlockRule.{0}) (d : Nat)
+/-- 满足无间断历史绑定的指定段表必存在绑定同一历史与段表的 `DivFrame`。
+限定：构出帧不等于接通背驰信号；帧用的是指定段表，不保证用的是该层的规范切点或完成块账本。 -/
+Chan/Proofs/RealEndpoints.lean:972 theorem tower_allStages_divFrame_exists {r : BlockRule.{0}} {h : List ℚ} {base : AltSeq ℚ}
+/-- 全层构帧定理：只要基底满足无间断历史绑定，对任意规则 `r` 与任意合法塔
+`t : LevelTower r .firstSegment base`，全部已实现层（各中间层及塔顶）均存在绑定该层段表的 `DivFrame`。
+限定：构出帧不等于接通背驰信号；帧用的是指定段表，不保证用的是该层的规范切点或完成块账本。 -/
+Chan/Proofs/RealEndpoints.lean:994 def SameDirRange (xs ys : List (Seg P)) : Prop :=
+/-- 两条段列在 `(dir, range)` 上逐项相同（忽略 `source`、`entry`、`exit`）。 -/
+Chan/Proofs/RealEndpoints.lean:998 def SameCenterDR (z1 z2 : Center P) : Prop :=
+/-- 两个中枢起点相同且覆盖段满足 `SameDirRange`。 -/
+Chan/Proofs/RealEndpoints.lean:1072 theorem canSeedCenter_eq_of_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (i : Nat) :
+/-- 成核判定 `Center.CanSeedCenter` 在 `SameDirRange` 下逐点不变。 -/
+Chan/Proofs/RealEndpoints.lean:1236 theorem window?_zZone_eq_of_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (i j : Nat) :
+/-- 中枢窗口存在性、核、全覆盖包络与教义外缘 `zZone` 在 `SameDirRange` 下完全相同。 -/
+Chan/Proofs/RealEndpoints.lean:1444 theorem coarsen_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (i j : Nat) :
+/-- 粗化保持 `SameDirRange`：若两段列 `(dir, range)` 逐项相同，则同切片粗化结果同步有值且 `(dir, range)` 相同。 -/
+Chan/Proofs/RealEndpoints.lean:1683 def DirRangeRule (r : BlockRule.{u}) : Prop :=
+/-- 规则只依赖 `(dir, range)` 的不变量谓词。 -/
+Chan/Proofs/RealEndpoints.lean:1690 theorem carryNineRule_dirRangeRule (p : CarryNineParams) : DirRangeRule (carryNineRule.{u} p) := by
+/-- 任意参数九段规则仅依赖 `(dir, range)`，完全不受真实端价 `entry`/`exit` 影响。 -/
+Chan/Proofs/RealEndpoints.lean:1755 theorem noCapRule_dirRangeRule : DirRangeRule noCapRule := by
+/-- 无上限规则仅依赖 `(dir, range)`，完全不受真实端价 `entry`/`exit` 影响。 -/
+Chan/Proofs/RealEndpoints.lean:1774 theorem sameLevelRule_dirRangeRule (atDepth : Nat) (sub : BlockRule.{u})
+/-- 同级别规则在子规则满足 `DirRangeRule` 时（或 `atDepth = 0` 时）同样满足 `DirRangeRule`。 -/
+Chan/Proofs/RealEndpoints.lean:1863 theorem tower_valid_canonical_eq_of_sameDirRange {r : BlockRule.{u}} (hr : DirRangeRule r)
+/-- 塔不变量全称定理：对于任意满足 `DirRangeRule r` 的规则（涵盖任意参数九段、无上限与同级别规则），
+若两交替基底 `b1`、`b2` 的 `(dir, range)` 逐项相同，则具有相同原始切点链的任意两座塔
+`t1 : LevelTower r .firstSegment b1` 与 `t2 : LevelTower r .firstSegment b2` 具有完全相同的
+`ValidDecomp` 与 `IsLocalCanonical` 判定；并且各自唯一局部规范塔的切点表逐项完全相同。 -/
+Chan/Proofs/RealEndpoints.lean:1955 theorem localCanonical_cuts_eq_of_sameDirRange {r : BlockRule.{u}} (hr : DirRangeRule r)
+/-- 局部规范塔切点不变性：若规则满足 `DirRangeRule r` 且两交替基底满足 `SameDirRange b1.items b2.items`，
+则两者各自任意局部规范塔的原始切点表完全相等。 -/
+ChanTest/Fm10bChoiceCases.lean:69 def endpoints (s : Seg Nat) : Endpoints s :=
+/-- 将段的真实入口价与出口价装配为 `Endpoints`。 -/
+ChanTest/Fm2500RealEndpoints.lean:6 @[expose] public section
+/-!
+# `#2500` 真实端价原型：冲突见证、平端见证与真实行情内核构帧验证
+
+本模块在现行 `.firstSegment` 起笔方向策略与真实端价 `Seg.entry`/`Seg.exit`（`Seg.priceDir?`）下，
+对以下样本给出内核验证（`decide +kernel`，零 `sorry`，零 `native_decide`）：
+
+1. 通用历史绑定引理：`pricesQ_historyBoundContig`（自然数折线）与
+   `quadSegsQ_historyBoundContig`（含非端点内部极值的 4 点样本）。
+2. `wit_D4_realEndpoints_divFrame`（5 段最短逆向块冲突见证 `D4`）：
+   第 1 层块 `#0` 保持起笔方向 `.up`，同时记录真实端价 `(1, 0)` 与净方向 `some .down`，
+   可构造满足 `DirectedEndpoints` 的全层 `DivFrame`。
+3. `wit_flat_realEndpoints_divFrame`（5 段最短平端块见证）：
+   第 1 层块 `#0` 保持起笔方向 `.up` 且 `entry = exit = 4`、`priceDir? = none`，
+   背驰离开段判定 `DivGeometry.leaveAt` 在两侧均返回 `false`，且全层仍可构造 `DivFrame`。
+4. `wit_A6_realEndpoints_divFrame`（34 段独审冲突见证 `A6`）：
+   保持 `.firstSegment` 规范塔切点不变，存在逆向块，且全层可构造 `DivFrame`。
+5. `wit_A7_realEndpoints_divFrame`（36 段独审冲突见证 `A7`）：
+   保持 `.firstSegment` 规范塔切点不变，存在逆向块，且全层可构造 `DivFrame`。
+6. `wit_BTC_realEndpoints_canonical_and_divFrame`（真实行情 BTC 1m 126 段）：
+   在 `.firstSegment` 下保持原始规范切点 `c0` 与 `c1 = [0, 79, 103]`，
+   第 1 层块 `#0` 为 `(.up, some .down, 110, 107)`，且全部已实现层（第 0、1、2 层）
+   均可构造绑定 504 点历史 `hBTC` 的 `DivFrame`。
+-/
+ChanTest/Fm2500RealEndpoints.lean:39 def natToRatEmb : OrderEmb Nat ℚ := ⟨Nat.cast, fun _ _ => Rat.natCast_le_natCast⟩
+/-- 自然数到有理数的严格保序嵌入。 -/
+ChanTest/Fm2500RealEndpoints.lean:42 abbrev rC9 : BlockRule.{0} := carryNineRule CarryNineParams.default
+/-- 默认九段规则（`Type 0`）。 -/
+ChanTest/Fm2500RealEndpoints.lean:97 def pricesQ (ps : List Nat) : List (Seg ℚ) :=
+/-- 将自然数折线转为 `Seg ℚ` 列表（每段 `source = ⟨i, i + 1⟩`）。 -/
+ChanTest/Fm2500RealEndpoints.lean:129 theorem pricesQ_historyBoundContig (ps : List Nat) :
+/-- 任意自然数折线 `ps` 对应的 `pricesQ ps` 对历史 `ps.map (↑· : ℚ)` 满足 `HistoryBoundContig`。 -/
+ChanTest/Fm2500RealEndpoints.lean:207 def mkTwoRowTower {P : Type} [LinearOrder P] (r : BlockRule.{0}) (b : AltSeq P)
+/-- 构造两层塔的辅助函数（`.firstSegment`）。 -/
+ChanTest/Fm2500RealEndpoints.lean:219 def mkOneRowTower {P : Type} [LinearOrder P] (r : BlockRule.{0}) (b : AltSeq P)
+/-- 构造一层塔的辅助函数（`.firstSegment`）。 -/
+ChanTest/Fm2500RealEndpoints.lean:230 def level1Of {r : BlockRule.{0}} {base : AltSeq Nat} (t : LevelTower r .firstSegment base) :
+/-- 取出塔第 1 层段表（若有第 1 层则取 `levels[1]`，若塔深恰为 1 则取 `top`）。 -/
+ChanTest/Fm2500RealEndpoints.lean:242 def psD4 : List Nat := [1, 3, 2, 3, 0, 1]
+/-! ### 见证 D4（5 段最短逆向块冲突见证） -/
+ChanTest/Fm2500RealEndpoints.lean:257 theorem wit_D4_realEndpoints_divFrame :
+/-- 最短逆向块冲突见证 `D4`（5 段）：在 `.firstSegment` 规范塔下，块 `#0 [0, 4)`
+保持起笔方向 `.up`，同时记录真实端价 `(1, 0)` 与净方向 `some .down`，且全部已实现层
+（第 0、1 层）均可构造绑定真实历史 `hD4` 的 `DivFrame`。 -/
+ChanTest/Fm2500RealEndpoints.lean:286 def psFlat : List Nat := [4, 8, 6, 8, 4, 5]
+/-! ### 平端见证（5 段最短平端块 `entry = exit`） -/
+ChanTest/Fm2500RealEndpoints.lean:301 theorem wit_flat_realEndpoints_divFrame :
+/-- 最短平端块见证（5 段）：在 `.firstSegment` 规范塔下，块 `#0 [0, 4)`
+保持起笔方向 `.up`，真实端价 `entry = exit = 4`、`priceDir? = none`；
+全层仍可构造绑定真实历史 `hFlat` 的 `DivFrame`，且在第 1 层 `DivFrame` 上
+`DivGeometry.leaveAt` 对任意中枢和任意方向均返回 `false`（不把平端块误当成突破离开）。 -/
+ChanTest/Fm2500RealEndpoints.lean:351 def psA6 : List Nat :=
+/-! ### 独审冲突见证 A6（34 段） -/
+ChanTest/Fm2500RealEndpoints.lean:375 theorem wit_A6_realEndpoints_divFrame :
+/-- 独审冲突见证 `A6`（34 段）：在现行 `.firstSegment` 规范塔下（`ValidDecomp = true ∧ IsLocalCanonical = true`），
+第 1 层存在逆向块（`s.priceDir? = some s.dir.flip`），且全部已实现层（第 0、1、2 层）
+均可构造绑定真实历史 `hA6` 的 `DivFrame`。 -/
+ChanTest/Fm2500RealEndpoints.lean:396 def psA7 : List Nat :=
+/-! ### 独审冲突见证 A7（36 段） -/
+ChanTest/Fm2500RealEndpoints.lean:419 theorem wit_A7_realEndpoints_divFrame :
+/-- 独审冲突见证 `A7`（36 段）：在现行 `.firstSegment` 规范塔下（`ValidDecomp = true ∧ IsLocalCanonical = true`），
+第 1 层存在逆向块，且全部已实现层（第 0、1、2 层）均可构造绑定真实历史 `hA7` 的 `DivFrame`。 -/
+ChanTest/Fm2500RealEndpoints.lean:443 def btcRaw : List (Nat × Nat × Nat × Nat × Dir) := [
+/-- 真实行情 BTC 1m 126 段原始数据 `(entry, exit, lo, hi, dir)`（sha256 `774bcd091634ac4ccbd370da2221646f39bc369dec007beb5b67e0f8cfa784eb`）。 -/
+ChanTest/Fm2500RealEndpoints.lean:573 def validRawTuple (t : Nat × Nat × Nat × Nat × Dir) : Bool :=
+/-- 合法性检查谓词：起止价落入 `[lo, hi]`。 -/
+ChanTest/Fm2500RealEndpoints.lean:578 def mkQuadSeg (t : Nat × Nat × Nat × Nat × Dir) (k : Nat) : Seg Nat :=
+/-- 将单条合法元组转为 4 槽跨度 `⟨4 * k, 4 * k + 3⟩` 的 `Seg Nat`。 -/
+ChanTest/Fm2500RealEndpoints.lean:588 def quadSegs (rs : List (Nat × Nat × Nat × Nat × Dir)) : List (Seg Nat) :=
+/-- 由原始元组列构造 `List (Seg Nat)`。 -/
+ChanTest/Fm2500RealEndpoints.lean:592 def quadSegsQ (rs : List (Nat × Nat × Nat × Nat × Dir)) : List (Seg ℚ) :=
+/-- 由原始元组列构造有理数段表。 -/
+ChanTest/Fm2500RealEndpoints.lean:596 def quadHistory (rs : List (Nat × Nat × Nat × Nat × Dir)) : List ℚ :=
+/-- 为每条元组展开 4 个连续价格点 `[entry, lo, hi, exit]`，拼接为长度 `4 * rs.length` 的历史 `List ℚ`。 -/
+ChanTest/Fm2500RealEndpoints.lean:651 theorem quadSegsQ_historyBoundContig (rs : List (Nat × Nat × Nat × Nat × Dir))
+/-- 任意通过 `validRawTuple` 校验的元组列，其 4 点展开历史与段表精确满足 `HistoryBoundContig`。 -/
+ChanTest/Fm2500RealEndpoints.lean:779 theorem wit_BTC_realEndpoints_canonical_and_divFrame :
+/-- 真实行情见证（BTC 1m，126 段）：
+1. 在现行 `.firstSegment` 起笔方向策略下，原始规范塔切点（L0 15 块、L1 `[0, 79, 103]`）
+   完全不变，且内核确认 `ValidDecomp = true ∧ IsLocalCanonical = true`；
+2. 第 1 层首块保持起笔方向 `.up`，真实端价为 `(110, 107)` 且净方向 `priceDir? = some .down`；
+3. 全部已实现层（第 0、1、2 层）均可构造绑定 504 点历史 `hBTC` 的 `DivFrame rC9 d hBTC`。 -/

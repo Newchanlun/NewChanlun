@@ -1,0 +1,14 @@
+送审推荐补丁 44 2 35
+与有来源的对照清单逐名逐值相同
+此前小修 44 1 15
+与有来源的对照清单逐名逐值相同
+三值无证书 45 1 15
+与有来源的对照清单逐名逐值相同
+small-artifact 与 nocert-artifact
+changed 仅前 [] 仅后 ['Chan.Defs.Signal.DirectedEndpoints.match_1']
+removed 仅前 [] 仅后 []
+added 仅前 ['Chan.Defs.Alt.Seg.priceDir', 'Chan.Defs.Level.BlockRule.coarsen._proof_3'] 仅后 ['Chan.Defs.Alt.Seg.priceDir?', 'Chan.Defs.Level.BlockRule.coarsen._proof_1']
+nocert-artifact 与 locks
+changed 仅前 ['Chan.Defs.Base.alternateRanges._proof_7'] 仅后 []
+removed 仅前 [] 仅后 ['Chan.Defs.Base.alternateRanges._proof_7']
+added 仅前 [] 仅后 ['Chan.Defs.Alt.Seg.entryInside', 'Chan.Defs.Alt.Seg.exitInside', 'Chan.Defs.Alt.Seg.mapEmb._proof_1', 'Chan.Defs.Alt.Seg.mapEmb._proof_2', 'Chan.Defs.Alt.Seg.mk.congr_simp', 'Chan.Defs.Alt.dualSeg._proof_1', 'Chan.Defs.Alt.dualSeg._proof_2', 'Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_2', 'Chan.Defs.Base.Segment.toSeg._proof_2', 'Chan.Defs.Base.Segment.toSeg._proof_3', 'Chan.Defs.Base.alternateRanges._proof_2', 'Chan.Defs.Base.alternateRanges._proof_3', 'Chan.Defs.Base.alternateRanges._proof_8', 'Chan.Defs.Base.alternateRanges_ends_inside', 'Chan.Defs.Base.segment_ends_inside', 'Chan.Defs.Level.BlockRule.coarsen._proof_2', 'Chan.Defs.Level.BlockRule.coarsen._proof_3', 'Chan.Defs.Level.coarsen_ends_inside', '_private.Chan.Defs.Base.Segment.0.Chan.Defs.Base.segment_ends_inside._simp_1_1', '_private.Chan.Defs.Level.Rule.0.Chan.Defs.Level.coarsen_ends_inside._simp_1_1']

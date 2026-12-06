@@ -1,0 +1,13 @@
+candidate/ChanTest/Fm10bParity.lean []
+candidate/ChanTest/Fm2500RealEndpoints.lean []
+candidate/ChanTest/Fm10bChoiceCases.lean []
+candidate/Chan/Proofs/Fm10bExpandBranch.lean []
+candidate/Chan/Proofs/RealEndpoints.lean []
+candidate/Chan/Proofs/InterfaceLaws.lean []
+candidate/Chan/Proofs/CanonicalTowerExistence.lean []
+candidate/Chan/Defs/Dynamics/Divergence.lean []
+candidate/Chan/Defs/Level/Rule.lean []
+candidate/Chan/Defs/Alt/Basic.lean []
+candidate/Chan/Defs/Signal/Phase.lean []
+candidate/Chan/Defs/Base/Segment.lean []
+文件数 12

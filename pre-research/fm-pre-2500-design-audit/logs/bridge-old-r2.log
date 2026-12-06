@@ -1,0 +1,57 @@
+[BUILD] Chan.Proofs.InterfaceLaws
+[FAIL] Chan.Proofs.InterfaceLaws (3.97s)
+[BLOCKED] Chan.Proofs.CanonicalTowerExistence
+[BLOCKED] Chan.Proofs.CanonicalTowerHistory
+SUMMARY mode=bridge-old ok=56 failed=1 blocked=2
+=== FAILED DETAILS ===
+--- MODULE Chan.Proofs.InterfaceLaws ---
+Chan/Proofs/InterfaceLaws.lean:549:37: error: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:550:8: error: Unused tactic linter: `simp only [Seg.mk.injEq, true_and]` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:551:8: error: Unused tactic linter: `refine ⟨mapBarEmb_hullInterval f a.range (tail.map Seg.range), ?_⟩` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:552:8: error: Unused tactic linter: `have hl := List.getLast_map (f := Seg.mapEmb f) (l := a :: tail) (by simp)` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:553:8: error: Unused tactic linter: `exact congrArg _ hl` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1013:35: error: Unused tactic linter: there are no goals left for `done`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1014:8: error: Unused tactic linter: `simp only [Seg.mk.injEq, true_and]` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1015:8: error: Unused tactic linter: `refine ⟨dualBar_hullInterval a.range (tail.map Seg.range), ?_⟩` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1016:8: error: Unused tactic linter: `have hl :=
+  List.getLast_map (f := dualSeg (P := A)) (l := a :: tail) (by simp)` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1017:8: error: Unused tactic linter: `exact congrArg _ hl` is never executed.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Chan/Proofs/InterfaceLaws.lean:1121:2: error: Tactic `tauto` failed
+
+case mk.mk.mk.mk
+A : Type u_1
+inst✝ : LinearOrder A
+d : Dir
+sp : Span
+d' : Dir
+sp' : Span
+lo✝¹ hi✝¹ : A
+ordered✝¹ : lo✝¹ ≤ hi✝¹
+lo✝ hi✝ : A
+ordered✝ : lo✝ ≤ hi✝
+h :
+  d = d' ∧
+    { lo := OrderDual.toDual hi✝¹, hi := OrderDual.toDual lo✝¹, ordered := ⋯ } =
+        { lo := OrderDual.toDual hi✝, hi := OrderDual.toDual lo✝, ordered := ⋯ } ∧
+      sp = sp'
+⊢ d = d' ∧ (lo✝¹ = lo✝ ∧ hi✝¹ = hi✝) ∧ sp = sp'

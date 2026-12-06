@@ -1,0 +1,23 @@
+P 2 0 7 6 8 1 6 1 14 13 14 7 10 1 7 0 11 1 8 3 10 5 14 3 12 0 9 8 12 2 9 5 7 5 7 4 9 4 8 6 13 4 9 3 6 0 5 3 13 6 14 12 14 11 13 3 9 0 13 0 1 
+C 0 11 20 29 38 48 58 
+=== Random 100k x 60-seg (0..15, seed 2026120504) CarryNine(default) ===
+  sequences: 1
+  tower_cuts_identical: 1/1
+  nucleation_identical_seqs: 1/1 (diff_positions=0/66)
+  zZone_identical_seqs: 1/1 (diff_windows=0/612)
+  upper_segs: total=6, reversed=2, flat=1, inside_fail=0
+  all_layers_directed_ok: old=0/1, new=1/1
+=== Random 100k x 60-seg (0..15, seed 2026120504) NoCap ===
+  sequences: 1
+  tower_cuts_identical: 1/1
+  nucleation_identical_seqs: 1/1 (diff_positions=0/61)
+  zZone_identical_seqs: 1/1 (diff_windows=0/602)
+  upper_segs: total=1, reversed=1, flat=0, inside_fail=0
+  all_layers_directed_ok: old=0/1, new=1/1
+=== Random 100k x 60-seg (0..15, seed 2026120504) SameLevel(0) ===
+  sequences: 1
+  tower_cuts_identical: 1/1
+  nucleation_identical_seqs: 1/1 (diff_positions=0/60)
+  zZone_identical_seqs: 1/1 (diff_windows=0/602)
+  upper_segs: total=0, reversed=0, flat=0, inside_fail=0
+  all_layers_directed_ok: old=1/1, new=1/1

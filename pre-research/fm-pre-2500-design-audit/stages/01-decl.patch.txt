@@ -1,0 +1,53 @@
+--- a/formal_math/Chan/Defs/Alt/Basic.lean
++++ b/formal_math/Chan/Defs/Alt/Basic.lean
+@@ -70,4 +70,10 @@
+ def AltSeq.mapEmb (f : OrderEmb P Q) (s : AltSeq P) : AltSeq Q :=
+   ⟨s.items.map (Seg.mapEmb f), List.isChain_map_of_isChain (Seg.mapEmb f) (fun _ _ h => h) s.alternating⟩
+ 
++
++/-- 从显式段首尾价、包络及来源构造段。旧表示只保留方向、包络与来源。 -/
++def Seg.ofBounds (d : Dir) (r : Bar P) (sp : Span) (_en _ex : P)
++    (_he : r.lo ≤ _en ∧ _en ≤ r.hi) (_hx : r.lo ≤ _ex ∧ _ex ≤ r.hi) : Seg P :=
++  ⟨d,r,sp⟩
++
+ end Chan.Defs.Alt
+--- a/formal_math/Chan/Defs/Signal/Phase.lean
++++ b/formal_math/Chan/Defs/Signal/Phase.lean
+@@ -135,4 +135,13 @@
+         | some s => if z.extendsWith s then some .oscillation else some .departure
+         | none => none
+ 
++
++/-- 为当前表示构造段的端点证书。 -/
++def DirectedEndpoints.fromSeg (s : Seg P) : DirectedEndpoints s := by
++  cases s with
++  | mk d r _ =>
++    cases d
++    · exact ⟨r.lo,r.hi,⟨le_rfl,r.ordered⟩,⟨r.ordered,le_rfl⟩,r.ordered⟩
++    · exact ⟨r.hi,r.lo,⟨r.ordered,le_rfl⟩,⟨le_rfl,r.ordered⟩,r.ordered⟩
++
+ end Chan.Defs.Signal
+--- a/formal_math/statement-lock.json
++++ b/formal_math/statement-lock.json
+@@ -1269,6 +1269,7 @@
+   "Chan.Defs.Alt.Seg.mk.sizeOf_spec": "c428439638364ec78778b26567ea0766b89b12b91c303e69837a6da4952255b5",
+   "Chan.Defs.Alt.Seg.noConfusion": "7d5736f163cb977e2cb7c3fcbc928de23d127eec53cba6c93e1cb4861dfc4cf3",
+   "Chan.Defs.Alt.Seg.noConfusionType": "86c15610c5433c3eaf82ffc2f1d415db1bce853e7eeab145ebaf12fe2b1cd7a4",
++  "Chan.Defs.Alt.Seg.ofBounds": "cf8894895ef25b84ebc4685ed4758aca604cd3b6b22fb5b143658bd34f04c6e2",
+   "Chan.Defs.Alt.Seg.range": "c0bd5f0f903346b3bf549e86787ee0f888da6353438d5f81be6c1eb1b8e84b89",
+   "Chan.Defs.Alt.Seg.rec": "fed77a0176881e2af71768d51e94d0ff190684005ee052905273d052391ac6e1",
+   "Chan.Defs.Alt.Seg.recOn": "0c3850f42d963a90e57d89436c01770d98f0bf183f20705a11decce5ab3cc58f",
+@@ -3152,6 +3153,13 @@
+   "Chan.Defs.Signal.DirectedEndpoints.entryInside": "298ce5f0f7dd66db623b3f6ead357596ea7d9ab2a7c1b4aa67d4e412ad1610a7",
+   "Chan.Defs.Signal.DirectedEndpoints.exit": "55a02149a2cbca8d8ab54c049fc25190f9e46c5f0c31cf77cb7ea07e9d247dca",
+   "Chan.Defs.Signal.DirectedEndpoints.exitInside": "42efa9541ebe6513e635ad99e9b8a52d14cfe578d4fec110328e354b03ac534a",
++  "Chan.Defs.Signal.DirectedEndpoints.fromSeg": "cbe02e1e1b73d6ec9e0f6a1bb0559713bce7beb6f5f9531efa11a50eddb408d7",
++  "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1": "6b8a3864fae94d754e890eb2e02e7b434033b80207fbcc527292ae0eb37392b3",
++  "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_2": "e8793da6794de6f473ce7e5f2949e4daeea36e77e15832165fe7a61a5f159781",
++  "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_3": "6551d88ae5e5b2b6eda8957c490f860ffcce689caf67474bcecfeadc7be57a34",
++  "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_4": "ebcd5f9ac4467b1e688ffaa694e6960426bab0ab3d743581291d5a2fdc82ea1c",
++  "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_5": "8840042ef6588bf80f5734c5665c2f28d07719e082ee0c1bd7940f7998cd44cb",
++  "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_6": "50d96d29be5c40ff686c10c9d611c866792e697e7399ab82ad2127a8e9385176",
+   "Chan.Defs.Signal.DirectedEndpoints.match_1": "94a0ceb01ce9578d51e198847b1d5348ba75021458d17d7cc0c113a4f0a71edd",
+   "Chan.Defs.Signal.DirectedEndpoints.mk": "8469c2836ffb2405484109050a005f89f55e89d58ad99d802bef43f3198d8412",
+   "Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor": "805d4d2410fba60c9142353e24718cf3569f5b5e325ac41e47bd6e14ad137919",

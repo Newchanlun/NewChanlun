@@ -1,0 +1,29 @@
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (4.07s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.61s)
+[BUILD] Chan.Proofs.CanonicalTowerHistory
+[OK] Chan.Proofs.CanonicalTowerHistory (3.88s)
+[BUILD] Chan.Proofs.RealEndpoints
+[OK] Chan.Proofs.RealEndpoints (4.58s)
+[BUILD] ChanTest.Fm2500RealEndpoints
+[FAIL] ChanTest.Fm2500RealEndpoints (18.96s)
+SUMMARY mode=bridge-new ok=60 failed=1 blocked=0
+=== FAILED DETAILS ===
+--- MODULE ChanTest.Fm2500RealEndpoints ---
+ChanTest/Fm2500RealEndpoints.lean:122:49: error: unsolved goals
+ps : List ℕ
+k : ℕ
+hk : k + 1 < ps.length
+hget : (ps.zip ps.tail).zipIdx[k] = ((ps[k], ps[k + 1]), k)
+⊢ (match ((ps[k], ps[k + 1]), k) with
+    | ((a, b), i) =>
+      Seg.ofBounds (if a < b then Dir.up else Dir.down) { lo := min a b, hi := max a b, ordered := ⋯ }
+        { first := i, last := i + 1, ordered := ⋯ } a b ⋯ ⋯) =
+    (fun x =>
+        match x with
+        | ((a, b), i) =>
+          { dir := if a < b then Dir.up else Dir.down, range := { lo := min a b, hi := max a b, ordered := ⋯ },
+            source := { first := i, last := i + 1, ordered := ⋯ }, entry := a, exit := b, entryInside := ⋯,
+            exitInside := ⋯ })
+      ((ps[k], ps[k + 1]), k)

@@ -1,0 +1,13 @@
+01-decl.patch.txt 路径 ['Chan/Defs/Alt/Basic.lean', 'Chan/Defs/Signal/Phase.lean'] 相对前一步锁 改/删/增 0 0 8
+02-proof.patch.txt 路径 ['Chan/Proofs/CanonicalTowerExistence.lean', 'Chan/Proofs/Fm10bExpandBranch.lean', 'Chan/Proofs/InterfaceLaws.lean', 'ChanTest/Fm10bChoiceCases.lean', 'ChanTest/Fm10bParity.lean'] 相对前一步锁 改/删/增 0 0 0
+03-decl.patch.txt 路径 ['Chan/Defs/Alt/Basic.lean', 'Chan/Defs/Base/Segment.lean', 'Chan/Defs/Dynamics/Divergence.lean', 'Chan/Defs/Level/Rule.lean', 'Chan/Defs/Signal/Phase.lean'] 相对前一步锁 改/删/增 48 6 35
+04-proof.patch.txt 路径 ['Chan/Proofs/RealEndpoints.lean', 'ChanTest/Fm2500RealEndpoints.lean'] 相对前一步锁 改/删/增 0 0 0
+两侧同源 Chan/Proofs/InterfaceLaws.lean
+两侧同源 Chan/Proofs/CanonicalTowerExistence.lean
+两侧同源 Chan/Proofs/Fm10bExpandBranch.lean
+两侧同源 ChanTest/Fm10bChoiceCases.lean
+两侧同源 ChanTest/Fm10bParity.lean
+依赖 Chan/Proofs/CanonicalTowerHistory.lean → Chan.Proofs.CanonicalTowerExistence
+依赖 Chan/Proofs/CanonicalTowerExistence.lean → Chan.Proofs.InterfaceLaws
+依赖 ChanTest/Fm10bPerfect.lean → ChanTest.Fm10bChoiceCases
+依赖 ChanTest/Fm10bParity.lean → ChanTest.Fm10bChoiceCases
