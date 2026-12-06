@@ -551,6 +551,7 @@ pub struct ExecConfig {
     /// - 研究跑批与诊断：`backtest::econ_positive` / `backtest::l3_delta_r_alpha` /
     ///   `bin::pure_bsp_timing` / `bin::pi_bsp_timing` 各有自带 PnL 引擎，收编需逐引擎接
     ///   (qty, side) 缝，属另票。
+    #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
     pub fee_schedule: Option<super::venue_fee::VenueFeeSchedule>,
     /// #1718：冻结影子NT的配置回归，不是正式launcher输入。
     pub fill_rule: FillRule,
@@ -564,6 +565,7 @@ impl ExecConfig {
             commission_bps: v.commission_bps,
             slippage_bps: v.slippage_bps,
             tax_bps: v.tax_bps,
+            #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
             fee_schedule: None,
             fill_rule: FillRule::default(),
         }
@@ -739,11 +741,13 @@ pub struct ThetaConfig {
     /// 短差动作/订单轨 frozen bit-exact。★注释订正（#292 评审尾巴，原「配对子腿」措辞是 S6
     /// 开空腿对冲形态的残留——该形态已被 ADR 0001 修正案一 修1 废止删除，本字段现口径 =
     /// 减仓回补（修1 唯一定义），非配对子腿）。
+    #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
     pub center_oscillation: super::strategy::oscillation::CenterOscillationConfig,
     /// ρ_{ℓ,δ,r}/Γ_{ℓ,δ,r}/GapBuffer 状态函数 override（PDF §3）。空 ⟹ 全用 `risk` 标量。
     pub sizing_profile: SizingProfile,
     /// 真保证金模型（D2 task #113，margin-model-design v2）。`None` ⟹ MM=0 退化口径（bit-exact 现状,
     /// M1/M2/M3 不可达）；`Some` ⟹ 真实分级 MM/liq_flag/M2-M3 接线（改订单流 ⟹ MM=0 口径 alpha 冻结失效）。
+    #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
     pub margin: Option<super::strategy::risk::MarginModel>,
     /// M6 成本模型（TARGET_STRATEGY_MAXFULL.md M6 / 路线.pdf p16 第十一关剩余三项：Funding/Borrow/
     /// LiquidationLoss）。`None` ⟹ 三项成本恒 0（bit-exact 现状——Commission/Slippage 仍由 `exec`
@@ -751,6 +755,7 @@ pub struct ThetaConfig {
     /// 分解、守恒断言。★venue 口径（#303 裁定 = **spot**）见 [`CostModel`](super::strategy::risk::CostModel)
     /// 节头（唯一权威声明处）。**有效域（231号）**：v0 参数化常费率，真实现货借贷/机会成本利率曲线
     /// 是外部数据缺口（L2），机制真实装、费率待外部标定（A10 waiver 豁免外部数据源，不豁免机制）。
+    #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
     pub cost_model: Option<super::strategy::risk::CostModel>,
     /// κ 风险政策（A10 附则A 裁定接口冻结）：`None` ⟹ `RiskPolicy::baseline()` κ=0，与现路径
     /// **逐字节相同（bit-exact）**；`Some` ⟹ π loop `tw_policy` 取之（`stage_progression` 的
@@ -765,18 +770,22 @@ pub struct ThetaConfig {
     /// ★同名 κ 物理隔离（镜像注释，另一侧见 ledger.rs RiskPolicy 文档）：本字段承载 **barrier
     /// 缓冲系数** κ（风险政策，η⋆ 门）；`RiskConfig.kappa`（本文件 `:174`，默认 2.0）是 **sizing
     /// 成本倍数** κ——同名不同义。字段命名 `risk_policy` 不带 kappa 字样即防混淆防线。
+    #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
     pub risk_policy: Option<super::strategy::ledger::RiskPolicy>,
     /// 趋势背驰 D 判定口径（A2 #163 三口径 + A3 #164 Θ_LEX，关于背驰.pdf §9.2 三套预注册 Θ）。默认
     /// `MacdArea`（现行冻结判据，bit-exact 不变）——判定口径变更改变一类信号集合（⟹ ledger ⟹
     /// 残差样本），属预注册敏感，显式配置才切换。四口径：MacdArea/ThetaDom(Θ_DOM)/Conjunction/
     /// ThetaLex(Θ_LEX，weak_theta 词典序 DIF▷面积)。
+    #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
     pub divergence_gauge: super::classifier::divergence::DivergenceGauge,
     /// C2 D1/D2/D5 消费 seam。默认关闭，故现有分类、信号、订单与缓存路径逐位不变。
+    #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
     pub c2_level_view: super::classifier::level_view::C2LevelViewConfig,
     /// #110 投影层机制位（T3 (#172) 并门后 = **派生位**：独立配置面退役——层载由链路径
     /// 是否启用单一驱动，生产唯一写入点 = π 入口 `admission::chain_driven_level_projection`；
     /// #168 裁定 3）。默认关闭（= 链死）⟹ stamping 不构造 `LevelProjectionLayer`
     /// （`LevelState.level_projection = None`，零开销，bit-exact 不变，#110 纪律不死）。
+    #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
     pub level_projection: super::classifier::projection::LevelProjectionConfig,
 }
 
@@ -861,13 +870,20 @@ impl ThetaConfig {
                 risk: set.risk,
                 data: set.data,
             },
+            #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
             center_oscillation: Default::default(),
             sizing_profile: SizingProfile::default(),
+            #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
             margin: None,
+            #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
             cost_model: None,
+            #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
             risk_policy: None,
+            #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
             divergence_gauge: Default::default(),
+            #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
             c2_level_view: Default::default(),
+            #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
             level_projection: Default::default(),
         })
     }

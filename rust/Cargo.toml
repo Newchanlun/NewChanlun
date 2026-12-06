@@ -87,7 +87,11 @@ s_incremental = ["s_session"]
 s_capture_native_testonly = ["s_incremental"]
 # CI release-locks / owned-h1 窄门编译开关（无依赖、生产构型不启用）：只屏蔽与
 #   release-only 锁（S4）及 H1 准入锁无交叉引用的叶级 #[cfg(test)] 模块，默认测试构建全量不变。
-s_lock_subset_testonly = []
+# CI s_structure_session 测试窄库开关（无依赖、生产构型不启用）：跳过 s_structure_session
+#   未引用的 lib 子树（PyO3 导出、trading/strategy、classifier 非 local_shape 子模块、
+#   economic_session/history_simulation 等），仅保留 s_structure_session 及其全部依赖模块。
+s_bin_slim_lib_testonly = []
+s_lock_subset_testonly = ["s_bin_slim_lib_testonly"]
 # owned-h1 的 --release 步不跑 driver::tests（debug 步留给 owned 作业且不启此 feature）。
 s_h1_lock_subset_testonly = ["s_lock_subset_testonly"]
 # release-locks 的 --release 步只运行 .github/1488-uo-release-locks.txt（S4），不编译 H1 专用测试模块。

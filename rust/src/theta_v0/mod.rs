@@ -66,28 +66,34 @@ pub mod types;
 
 /// C2：46 个直读 env 键的单一登记处（map #743，spec #756）——键名/语义/行为门|观测门/默认臂/
 /// 所属层五列在案，运行期可枚举/按类过滤。模块头详述形状裁定与完备性单测。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod env_registry;
 
 /// venue 真实费率标定 datum（#360；规格 = `venue-fee-source-research-20260726.md` §3）——
 /// per-notional（Binance 现货 maker/taker）与 per-share + 最低佣金 + 卖出监管费（IBKR Pro 美股）
 /// 两种计费单位的原生表达 + datum 文件 sha256 版本哈希。[`config::ExecConfig::fee_schedule`]
 /// `None` ⟹ 三常数未标定 fallback（**逐位现状**），`Some` ⟹ L2 标定档。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod venue_fee;
 
 pub mod classifier;
 pub mod parser;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod strategy;
 
 /// #951：生产 π 回路的流式单 bar 驱动（`ThetaPiStream`）——PyO3 出口的决策内核。无条件编译
 /// （不随 `backtest` 门控），默认 cdylib 构建可达。seam = `push_bar(bar, p_t, nav) -> p_star`。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod stream;
 
 /// #951 D1 出口：`theta_v0` 的 PyO3 出口（`ThetaStream`）。无条件编译（默认 cdylib 构建可达）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod ffi;
 
 /// 重基构造谱系簿（#679 D1b）：消费 D1a（#543）的 `RebaseTransformTxnV1` 构造证书，在进程内建
 /// 「旧中枢身份 → 新中枢身份」的 1→1 映射，供接线层把挂起随谱系迁移（`RebaseVanished` 从
 /// 「工程丢身份」压回真实的构造终止）。教义口径、fail-closed 规则与两种读法见模块头。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod lineage_book;
 
 /// 分账本头寸空间 P^sep（工作单元 R2，C25/C26/C29）。契约锚 **`formal/Origin/SeparateLedger.lean`**
@@ -95,6 +101,7 @@ pub mod lineage_book;
 /// （`strategy::ledger` R=Π-A-W、`nautilus::account_adapter` net_position）**正交并置**——P^sep 保留
 /// 每声部多/空两独立坐标（双开 (Q,Q) 不抵消），净额映射 Net 是有损投影（230号直积退化防火墙）。
 /// 全模块 L0/L1（结构镜像，非实盘盈利声明）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod ledger;
 
 /// 闭环 S_Θ 装配（Phase 4 引擎实装，task #94；A′ Phase2 step8 契约重锚 Origin，task #102/#127）。
@@ -104,6 +111,7 @@ pub mod ledger;
 /// 双账本两端均锚 Origin canonical：R=Π-A-W 锚 `Origin.FullDefinitionStrategy.LedgerState`；TW 取本金
 /// 三阶段 + OQ-9 gate 锚 `Origin.TotalWealth`（#127 native port 落地，见 closed_loop 与 strategy/ledger.rs
 /// 模块头）。把开环单帧引擎升级为闭环——闭环态每 bar 真更新喂回。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod closed_loop;
 
 /// 完整状态/事件 schema（FULL 结果包 §3 17 分量 `x_t` + §20 8 元组 `e_{t+1}` 的逐分量显式实装，
@@ -112,12 +120,14 @@ pub mod closed_loop;
 /// 非 `closed_loop::AssemblyState` 6 分量摘要）+ D7 事件仅价格笔（8 元组，补 7 类经纪/会计/公司行为事件，
 /// 非 `closed_loop::MicroEvent` 仅 NewBar/NewStroke）。与闭环摘要态/微事件并置——完整态→摘要态、外部
 /// 事件→微事件均为遗忘投影（见 [`complete`] 模块头）。全模块 L0（纯结构 schema）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod complete;
 
 /// 回测 harness（Phase 4，task #81）。门控为 `any(test, feature = "backtest_bin")`——
 /// [`backtest::data`] 依赖 serde_json（test 走 dev-dependency；CLI 走 backtest_bin feature 的
 /// optional dep）。默认 cdylib（Python 扩展）构建**两者都不开** ⟹ 零依赖膨胀（acceptance[5]
 /// 历史名「CLI 生产入口」解门控（theta_backtest 为冻结影子，ADR 0048，#1532）：let theta_backtest bin 链接 run_theta_v0_pi/load_by_symbol）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(any(test, feature = "backtest_bin"))]
 pub mod backtest;
 
@@ -126,4 +136,5 @@ pub mod backtest;
 /// 实装在役（订正 #524：原「骨架阶段/不 `use nautilus_*`」声明过期作废——依赖已入 Cargo.toml
 /// 5 件 v0.60.0 optional + `nautilus` feature 门控；`theta_strategy.rs` / `backtest_engine.rs`
 /// 真实 `use nautilus_*`，分别由 `nautilus` / `all(nautilus, backtest_bin)` feature 门控）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod nautilus;

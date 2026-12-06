@@ -47,42 +47,64 @@
 
 // ★子模块共享 prelude（#648 T2 坐实）：约 30 个子文件以 `use super::*` 消费这些绑定——
 // pub(crate) 保 re-export 计为使用（零 unused 警告），crate 外不可见，公共接口面不变。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(test)]
 pub(crate) use super::config::ThetaConfig;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(test)]
 pub(crate) use super::types::Segment;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use super::types::{Center, Tick};
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use divergence::MacdState;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use std::rc::Rc;
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod bsp;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod center;
 /// #291（SPEC #274 T1）：中枢生命周期事件机（born/broken/reset，ADR 0001 修正案一·补充二
 /// 「中枢=事件」）。只产事件不产动作；wf8 经 opsem 只读旁路外化，默认零行为变化。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod center_lifecycle;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod decompose;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod descend;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod divergence;
 // force_conformance 已退役（#991 I-3，G2 #978 裁定二）：样板留档 .chanlun/review-results/force-conformance-retired-sample-20260816.md
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod level_state;
 /// #1370 TB-01-A：CC-006 `local_shape` 四分支分区（无包含三K窗口），复用 inclusion 的
 /// `strict_dir`/`contains` 同一判断，不另起第二查法。目录叶名见模块头。
 pub mod local_shape;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod nest;
 /// #92/#93 证书索引：确认事件 → typed 证书（身份主键；构建口径 B + CWindow）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod nest_index;
 /// V3 活假设状态机：NestLifecycleBook sidecar 注册表（三态 + 五钟；#231 重建，spec #232）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod nest_lifecycle;
 /// #881 S3（ADR 0011 裁定一/六/七）：操作分解层——横向旁路读法，拿第 k 层元素用不延伸
 /// 规则重折产操作序列（含并列盘整）；纯函数，旁路结果不回流主干。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod operation;
 /// #543 D1a：重基构造证书 seam（`RebaseTransformTxnV1`，env `OPSEM_DUMP_DIR` 门控的只读观测）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod rebase_txn;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod recursive_tower;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod ref_v1;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod rmove_compose;
 /// p118 关④ 小转大显式分类分支：旁挂联合分类 `NestTurnClass`（四类 partition，纯只读派生）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod turn_class;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub use turn_class::{
     candidate_second_point, classify_certificate_turn, classify_nest_turns, is_defer_orphan_event,
     project_turn_class_rows, provide_xzd_second_candidates, CandidateSecondPoint, CertKey,
@@ -90,39 +112,53 @@ pub use turn_class::{
 };
 /// #668（N4）：事件↔BSP 稳定身份桥接对象（身份=（N1 事件键，BSP 结构键 v2）对，双向产出、
 /// 端死边死、E2E-O 修订协议）。纯产出零消费接线（p92/π runner 拼缝本票不动，#666 裁定⑥）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod bsp_bridge;
 /// #550：塔内原生背驰段候选事件（对象、append-only 修订流与 C⊆C 谓词）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod cand_event;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod cand_predicate;
 /// #552（N2）：候选事件区间上的跨级 `C⊆C` 包含谓词与相邻级只读扫描探针。零消费接线。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod cand_sub;
 /// #641（N3）：级别链证书塔对象（节点=候选事件、边=C⊆C 覆盖关系、E2E-L 三态谱系 + skip edge）。
 /// 纯产出零消费接线。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod chain_cert;
 /// #981（N7）：Consume_at 签名冻结——新类型族 + 冻结函数签名（逻辑 stub 归后续票）。纯新造，
 /// 现役对象零改（`BspStructuralKey` 仅补 `Hash` derive 一行）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod consume_at;
 /// #1088（SPEC #1085 S4）：E2E-O 簿装配模块——B 增量化去节拍 + 安全三件套；对外两入口
 /// （推进/消费），p985 与未来 WireV1 为薄调用方。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod e2eo;
 /// 区间套必要条件——递归塔原生检查器（条款 9，任务 #106；只读，不回写判据 bit）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod interval_necessity;
 /// C2 走势消费 seam：显式 exact-three 投影、D3 方向绑定与 D2 A/C provider。
 /// #630 生产段拆分的 4 个子域（`projection`/`confirm`/`pan`/`pan_provider`）在
 /// #630 修复轮改为 `level_view` 内部子模块（目录模块，非 classifier 兄弟文件）——
 /// 43 项 `pub(super)` 的可见域随之从「classifier 24 个兄弟模块」收窄到「level_view 子树」
 /// （影子评审 #630 MEDIUM-2 指名路径；先例 #633 批7 `incremental/`）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod level_view;
 /// C2 CompletedFreeze 的正式 append-only event-store adapter。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod level_view_store;
 /// #110 投影层骨架 + 级别身份标签（SPEC #109 expand 第一票）。默认门关零开销。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod projection;
 /// 3a 生产单扫描（SPEC #1077 S1）：一趟段扫描合并 BSP 三投影与候选观察（私有模块，经 pipeline 消费）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod scan;
 /// #1160（map #1094 图外实施票）：孤儿段「方案 C——显式追加式 Unassigned 账本」生产化。
 /// 纯产出零消费接线（先例 #641 chain_cert / #550 cand_event）；现役分类/信号/交易路径不调用。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod unassigned_ledger;
 /// #1087 Rust 生产输出 + 逐段 sink → Lean 独立重算逐字段对拍探针；feature 关闭时不进构建。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(feature = "issue1087_parity")]
 pub mod issue1087_parity {
     pub use super::scan::issue1087_probe::{begin, finish};
@@ -139,10 +175,14 @@ pub mod issue1087_parity {
 }
 /// #1087/#1080 Rust↔Lean 提取对拍共享面（fixture 写盘 + Lean 复核；strict_nest_check 镜像对拍
 /// 执行器与重型签收测试共用单一渲染口径）。feature 关闭时不进构建。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(feature = "issue1087_parity")]
 pub mod lean_mirror;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod signal;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod six_state;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod voice_eat;
 
 // ── #614 并线：kimi 线（`kimi-nest-mainline-20260717`）独有的三个新模块 ─────────────
@@ -156,46 +196,67 @@ pub mod voice_eat;
 //                        线 `8b8905def2` 删除，其 D7 只读复核原语迁至本模块）
 /// 账本内核（票 #573 T1）：per-key 注册/首建/append-only 修订/倒退拒绝/终态吸收/钟首写/
 /// 增量返回/身份迁移/只读枚举/不变量骨架的对象无关泛型承载体（四组类型参数）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod ledger_kernel;
 /// 买卖点身份账本 S1（票 #621，#465 裁定 A 之 T3 首环）：观察适配器 → 三态状态机 →
 /// append-only 修订日志（JSONL 外化 + 重放折叠恢复）→ 成立档门户；全部经 [`ledger_kernel`] 表达。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod retrace_ledger;
 /// #345：自持缓冲区增量分类器变体（Nautilus 流式适配，无条件编译——见模块头）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod streaming;
 
 /// 诊断驱动器与观测面（#748/C4 纯移动，行为不变）：cp 重放计数器、cand_delta 三驱动器、
 /// cp 召回上界审计、阶段计时插桩、oracle 探针——五者均迁至 [`diag`] 子树，此处 `pub use`
 /// 保原 `classifier::cp_replay_diagnostics` 等路径全仓零变化。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod diag;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(test)]
 pub(crate) use diag::cand_delta::cache_series_ok;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod tower_cache;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub use diag::cp_replay_diagnostics;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(test)]
 pub use diag::oracle_probe;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub use diag::stage_profile;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub use diag::{
     cand_delta_entry_tower, cand_delta_tower, cand_delta_tower_cached, cp_recall_upper_bound_audit,
 };
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub use tower_cache::TowerCache;
 // 测试子树消费（classifier/tests 经 glob 取用；pub(super) 件不可 pub(crate) 再导出，留私有 use）。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(test)]
 use tower_cache::{compute_macd_hist_incremental, update_closes_cache};
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(test)]
 pub(crate) use super::types::Side;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use bsp::BspPoint;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use center::UnitRange;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use decompose::decompose;
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(test)]
 pub(crate) use recursive_tower::{compose_level, project_to_units, ElementId};
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use recursive_tower::{CpScanOwnership, LeveledMove, WinMeta};
 
 /// 分类管线实现（#648 T2 抽离，纯移动零行为）：`classify*` 入口族 + `LevelState`/`Classification`。
 /// 此处 `pub use` 保 `classifier::Classification` 等公共路径全仓零变化。
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod pipeline;
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub use pipeline::*;
 
+#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests;
