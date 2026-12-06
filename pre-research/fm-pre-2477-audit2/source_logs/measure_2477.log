@@ -1,0 +1,1089 @@
+
+========================================================================
+BATCH: Random 0..15 len=60 N=100,000 seed=2026120504 (REPRO.md main) | segLen=60 | total=100000 | time=0.56s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=23 (0.0230%) | anyPairDiff=23 (0.0230%) | hasL1NonEmpty=89490 (89.4900%) | hasL1LenGe7=6402 (6.4020%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=18 (0.0180% of total, 0.0392% of C0_L1seed, 0.2812% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:18,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=5 (0.0050% of total, 0.0109% of C0_L1seed, 0.0781% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:5,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=18 (0.0180% of total, 0.0392% of C0_L1seed, 0.2812% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:18,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)     18(0.02%)      0(0.00%)      5(0.01%)      0(0.00%)     18(0.02%)      0(0.00%)
+      C1     18(0.02%)      0(0.00%)     18(0.02%)     23(0.02%)     18(0.02%)      0(0.00%)     18(0.02%)
+      Z5      0(0.00%)     18(0.02%)      0(0.00%)      5(0.01%)      0(0.00%)     18(0.02%)      0(0.00%)
+   C2/S3      5(0.01%)     23(0.02%)      5(0.01%)      0(0.00%)      5(0.01%)     23(0.02%)      5(0.01%)
+      C3      0(0.00%)     18(0.02%)      0(0.00%)      5(0.01%)      0(0.00%)     18(0.02%)      0(0.00%)
+     C13     18(0.02%)      0(0.00%)     18(0.02%)     23(0.02%)     18(0.02%)      0(0.00%)     18(0.02%)
+    Z5+3      0(0.00%)     18(0.02%)      0(0.00%)      5(0.01%)      0(0.00%)     18(0.02%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=45972 (45.9720%) | depth=[0:10510, 1:89179, 2:311, 3:0, 4+:0]
+      C1: L1seed=45972 (45.9720%) | depth=[0:10510, 1:89161, 2:329, 3:0, 4+:0]
+      Z5: L1seed=45972 (45.9720%) | depth=[0:10510, 1:89179, 2:311, 3:0, 4+:0]
+   C2/S3: L1seed=45972 (45.9720%) | depth=[0:10510, 1:89184, 2:306, 3:0, 4+:0]
+      C3: L1seed=45972 (45.9720%) | depth=[0:10510, 1:89179, 2:311, 3:0, 4+:0]
+     C13: L1seed=45972 (45.9720%) | depth=[0:10510, 1:89161, 2:329, 3:0, 4+:0]
+    Z5+3: L1seed=45972 (45.9720%) | depth=[0:10510, 1:89179, 2:311, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=46074 | viaThird=307 (0.6663%) | noThird=45767 (99.3337%) | anyExpandClose=23 (0.0499%) | anyPairEndDiff=23 (0.0499%)
+  By inputs (denom=total=100000 / denom=inp_hasL1PlusSeed=45972):
+    anyPairEndDiff:    23 (0.0230% / 0.0500%)
+    B1_online_any:     5 (0.0050% / 0.0109%) | pts=5 (step1=5, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=5 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   5 (0.0050% / 0.0109%) | pts=5 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=5
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=18 (C0only=0, CandOnly=18, inp=18) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=5
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=5 (C0only=5, CandOnly=0, inp=5) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=18 (C0only=0, CandOnly=18, inp=18) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=5
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=18
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=100000 etpClosed=58486 (58.4860%) c9P2Win=53298 (53.2980%) c9FullClosed=100000 (100.0000%) depSome=89490 (89.4900%)
+        C0 | candCl=89490(89.4900%) | etpDis=89490(89.4900%) [bothNone=10510 bothSame=0 bothDiff=58486 onlyCand=31004 onlyEtp=0] | c9P2Dis=89490(89.4900%) | c9FullDis=93347(93.3470%) | depKDis=0(0.0000%)
+        C1 | candCl=89490(89.4900%) | etpDis=89490(89.4900%) [bothNone=10510 bothSame=0 bothDiff=58486 onlyCand=31004 onlyEtp=0] | c9P2Dis=89490(89.4900%) | c9FullDis=93347(93.3470%) | depKDis=0(0.0000%)
+        Z5 | candCl=89490(89.4900%) | etpDis=89490(89.4900%) [bothNone=10510 bothSame=0 bothDiff=58486 onlyCand=31004 onlyEtp=0] | c9P2Dis=89490(89.4900%) | c9FullDis=93347(93.3470%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=89490(89.4900%) | etpDis=89490(89.4900%) [bothNone=10510 bothSame=0 bothDiff=58486 onlyCand=31004 onlyEtp=0] | c9P2Dis=89490(89.4900%) | c9FullDis=93347(93.3470%) | depKDis=0(0.0000%)
+        C3 | candCl=89490(89.4900%) | etpDis=89490(89.4900%) [bothNone=10510 bothSame=0 bothDiff=58486 onlyCand=31004 onlyEtp=0] | c9P2Dis=89490(89.4900%) | c9FullDis=93347(93.3470%) | depKDis=0(0.0000%)
+       C13 | candCl=89490(89.4900%) | etpDis=89490(89.4900%) [bothNone=10510 bothSame=0 bothDiff=58486 onlyCand=31004 onlyEtp=0] | c9P2Dis=89490(89.4900%) | c9FullDis=93347(93.3470%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=89490(89.4900%) | etpDis=89490(89.4900%) [bothNone=10510 bothSame=0 bothDiff=58486 onlyCand=31004 onlyEtp=0] | c9P2Dis=89490(89.4900%) | c9FullDis=93347(93.3470%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=371384 etpClosed=191469 (51.5555%) c9P2Win=167790 (45.1797%) c9FullClosed=364487 (98.1429%) depSome=275016 (74.0517%)
+        C0 | candCl=275016(74.0517%) | etpDis=275016(74.0517%) [bothNone=96368 bothSame=0 bothDiff=191469 onlyCand=83547 onlyEtp=0] | c9P2Dis=275016(74.0517%) | c9FullDis=336427(90.5874%) | depKDis=0(0.0000%)
+        C1 | candCl=275016(74.0517%) | etpDis=275016(74.0517%) [bothNone=96368 bothSame=0 bothDiff=191469 onlyCand=83547 onlyEtp=0] | c9P2Dis=275016(74.0517%) | c9FullDis=336427(90.5874%) | depKDis=0(0.0000%)
+        Z5 | candCl=275016(74.0517%) | etpDis=275016(74.0517%) [bothNone=96368 bothSame=0 bothDiff=191469 onlyCand=83547 onlyEtp=0] | c9P2Dis=275016(74.0517%) | c9FullDis=336427(90.5874%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=275016(74.0517%) | etpDis=275016(74.0517%) [bothNone=96368 bothSame=0 bothDiff=191469 onlyCand=83547 onlyEtp=0] | c9P2Dis=275016(74.0517%) | c9FullDis=336427(90.5874%) | depKDis=0(0.0000%)
+        C3 | candCl=275016(74.0517%) | etpDis=275016(74.0517%) [bothNone=96368 bothSame=0 bothDiff=191469 onlyCand=83547 onlyEtp=0] | c9P2Dis=275016(74.0517%) | c9FullDis=336427(90.5874%) | depKDis=0(0.0000%)
+       C13 | candCl=275016(74.0517%) | etpDis=275016(74.0517%) [bothNone=96368 bothSame=0 bothDiff=191469 onlyCand=83547 onlyEtp=0] | c9P2Dis=275016(74.0517%) | c9FullDis=336427(90.5874%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=275016(74.0517%) | etpDis=275016(74.0517%) [bothNone=96368 bothSame=0 bothDiff=191469 onlyCand=83547 onlyEtp=0] | c9P2Dis=275016(74.0517%) | c9FullDis=336427(90.5874%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=45972 etpClosed=94 (0.2045%) c9P2Win=94 (0.2045%) c9FullClosed=1038 (2.2579%) depSome=306 (0.6656%)
+        C0 | candCl=311(0.6765%) | etpDis=311(0.6765%) [bothNone=45661 bothSame=0 bothDiff=94 onlyCand=217 onlyEtp=0] | c9P2Dis=311(0.6765%) | c9FullDis=821(1.7859%) | depKDis=5(0.0109%)
+        C1 | candCl=329(0.7157%) | etpDis=329(0.7157%) [bothNone=45643 bothSame=0 bothDiff=94 onlyCand=235 onlyEtp=0] | c9P2Dis=329(0.7157%) | c9FullDis=803(1.7467%) | depKDis=23(0.0500%)
+        Z5 | candCl=311(0.6765%) | etpDis=311(0.6765%) [bothNone=45661 bothSame=0 bothDiff=94 onlyCand=217 onlyEtp=0] | c9P2Dis=311(0.6765%) | c9FullDis=821(1.7859%) | depKDis=5(0.0109%)
+     C2/S3 | candCl=306(0.6656%) | etpDis=306(0.6656%) [bothNone=45666 bothSame=0 bothDiff=94 onlyCand=212 onlyEtp=0] | c9P2Dis=306(0.6656%) | c9FullDis=826(1.7967%) | depKDis=0(0.0000%)
+        C3 | candCl=311(0.6765%) | etpDis=311(0.6765%) [bothNone=45661 bothSame=0 bothDiff=94 onlyCand=217 onlyEtp=0] | c9P2Dis=311(0.6765%) | c9FullDis=821(1.7859%) | depKDis=5(0.0109%)
+       C13 | candCl=329(0.7157%) | etpDis=329(0.7157%) [bothNone=45643 bothSame=0 bothDiff=94 onlyCand=235 onlyEtp=0] | c9P2Dis=329(0.7157%) | c9FullDis=803(1.7467%) | depKDis=23(0.0500%)
+      Z5+3 | candCl=311(0.6765%) | etpDis=311(0.6765%) [bothNone=45661 bothSame=0 bothDiff=94 onlyCand=217 onlyEtp=0] | c9P2Dis=311(0.6765%) | c9FullDis=821(1.7859%) | depKDis=5(0.0109%)
+  [C.4 C0 L1+ all starts] seededPts=46074 etpClosed=95 (0.2062%) c9P2Win=95 (0.2062%) c9FullClosed=1042 (2.2616%) depSome=307 (0.6663%)
+        C0 | candCl=312(0.6772%) | etpDis=312(0.6772%) [bothNone=45762 bothSame=0 bothDiff=95 onlyCand=217 onlyEtp=0] | c9P2Dis=312(0.6772%) | c9FullDis=825(1.7906%) | depKDis=5(0.0109%)
+        C1 | candCl=330(0.7162%) | etpDis=330(0.7162%) [bothNone=45744 bothSame=0 bothDiff=95 onlyCand=235 onlyEtp=0] | c9P2Dis=330(0.7162%) | c9FullDis=807(1.7515%) | depKDis=23(0.0499%)
+        Z5 | candCl=312(0.6772%) | etpDis=312(0.6772%) [bothNone=45762 bothSame=0 bothDiff=95 onlyCand=217 onlyEtp=0] | c9P2Dis=312(0.6772%) | c9FullDis=825(1.7906%) | depKDis=5(0.0109%)
+     C2/S3 | candCl=307(0.6663%) | etpDis=307(0.6663%) [bothNone=45767 bothSame=0 bothDiff=95 onlyCand=212 onlyEtp=0] | c9P2Dis=307(0.6663%) | c9FullDis=830(1.8014%) | depKDis=0(0.0000%)
+        C3 | candCl=312(0.6772%) | etpDis=312(0.6772%) [bothNone=45762 bothSame=0 bothDiff=95 onlyCand=217 onlyEtp=0] | c9P2Dis=312(0.6772%) | c9FullDis=825(1.7906%) | depKDis=5(0.0109%)
+       C13 | candCl=330(0.7162%) | etpDis=330(0.7162%) [bothNone=45744 bothSame=0 bothDiff=95 onlyCand=235 onlyEtp=0] | c9P2Dis=330(0.7162%) | c9FullDis=807(1.7515%) | depKDis=23(0.0499%)
+      Z5+3 | candCl=312(0.6772%) | etpDis=312(0.6772%) [bothNone=45762 bothSame=0 bothDiff=95 onlyCand=217 onlyEtp=0] | c9P2Dis=312(0.6772%) | c9FullDis=825(1.7906%) | depKDis=5(0.0109%)
+  [C.4 C9 L1 start=0] seededPts=100000 etpClosed=355 (0.3550%) c9P2Win=355 (0.3550%) c9FullClosed=7407 (7.4070%) depSome=727 (0.7270%)
+        C0 | candCl=762(0.7620%) | etpDis=762(0.7620%) [bothNone=99238 bothSame=0 bothDiff=355 onlyCand=407 onlyEtp=0] | c9P2Dis=762(0.7620%) | c9FullDis=7000(7.0000%) | depKDis=35(0.0350%)
+        C1 | candCl=838(0.8380%) | etpDis=838(0.8380%) [bothNone=99162 bothSame=0 bothDiff=355 onlyCand=483 onlyEtp=0] | c9P2Dis=838(0.8380%) | c9FullDis=6924(6.9240%) | depKDis=111(0.1110%)
+        Z5 | candCl=731(0.7310%) | etpDis=731(0.7310%) [bothNone=99269 bothSame=0 bothDiff=355 onlyCand=376 onlyEtp=0] | c9P2Dis=731(0.7310%) | c9FullDis=7031(7.0310%) | depKDis=4(0.0040%)
+     C2/S3 | candCl=727(0.7270%) | etpDis=727(0.7270%) [bothNone=99273 bothSame=0 bothDiff=355 onlyCand=372 onlyEtp=0] | c9P2Dis=727(0.7270%) | c9FullDis=7035(7.0350%) | depKDis=0(0.0000%)
+        C3 | candCl=731(0.7310%) | etpDis=731(0.7310%) [bothNone=99269 bothSame=0 bothDiff=355 onlyCand=376 onlyEtp=0] | c9P2Dis=731(0.7310%) | c9FullDis=7031(7.0310%) | depKDis=4(0.0040%)
+       C13 | candCl=837(0.8370%) | etpDis=837(0.8370%) [bothNone=99163 bothSame=0 bothDiff=355 onlyCand=482 onlyEtp=0] | c9P2Dis=837(0.8370%) | c9FullDis=6925(6.9250%) | depKDis=110(0.1100%)
+      Z5+3 | candCl=731(0.7310%) | etpDis=731(0.7310%) [bothNone=99269 bothSame=0 bothDiff=355 onlyCand=376 onlyEtp=0] | c9P2Dis=731(0.7310%) | c9FullDis=7031(7.0310%) | depKDis=4(0.0040%)
+
+========================================================================
+BATCH: Random 0..5 len=60 N=100,000 seed=2026120503 (narrow range) | segLen=60 | total=100000 | time=0.56s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=87680 (87.6800%) | hasL1LenGe7=1492 (1.4920%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=48045 (48.0450%) | depth=[0:12320, 1:87680, 2:0, 3:0, 4+:0]
+      C1: L1seed=48045 (48.0450%) | depth=[0:12320, 1:87680, 2:0, 3:0, 4+:0]
+      Z5: L1seed=48045 (48.0450%) | depth=[0:12320, 1:87680, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=48045 (48.0450%) | depth=[0:12320, 1:87680, 2:0, 3:0, 4+:0]
+      C3: L1seed=48045 (48.0450%) | depth=[0:12320, 1:87680, 2:0, 3:0, 4+:0]
+     C13: L1seed=48045 (48.0450%) | depth=[0:12320, 1:87680, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=48045 (48.0450%) | depth=[0:12320, 1:87680, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=48045 | viaThird=0 (0.0000%) | noThird=48045 (100.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=100000 / denom=inp_hasL1PlusSeed=48045):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=100000 etpClosed=39676 (39.6760%) c9P2Win=34468 (34.4680%) c9FullClosed=100000 (100.0000%) depSome=87680 (87.6800%)
+        C0 | candCl=87680(87.6800%) | etpDis=87680(87.6800%) [bothNone=12320 bothSame=0 bothDiff=39676 onlyCand=48004 onlyEtp=0] | c9P2Dis=87680(87.6800%) | c9FullDis=94618(94.6180%) | depKDis=0(0.0000%)
+        C1 | candCl=87680(87.6800%) | etpDis=87680(87.6800%) [bothNone=12320 bothSame=0 bothDiff=39676 onlyCand=48004 onlyEtp=0] | c9P2Dis=87680(87.6800%) | c9FullDis=94618(94.6180%) | depKDis=0(0.0000%)
+        Z5 | candCl=87680(87.6800%) | etpDis=87680(87.6800%) [bothNone=12320 bothSame=0 bothDiff=39676 onlyCand=48004 onlyEtp=0] | c9P2Dis=87680(87.6800%) | c9FullDis=94618(94.6180%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=87680(87.6800%) | etpDis=87680(87.6800%) [bothNone=12320 bothSame=0 bothDiff=39676 onlyCand=48004 onlyEtp=0] | c9P2Dis=87680(87.6800%) | c9FullDis=94618(94.6180%) | depKDis=0(0.0000%)
+        C3 | candCl=87680(87.6800%) | etpDis=87680(87.6800%) [bothNone=12320 bothSame=0 bothDiff=39676 onlyCand=48004 onlyEtp=0] | c9P2Dis=87680(87.6800%) | c9FullDis=94618(94.6180%) | depKDis=0(0.0000%)
+       C13 | candCl=87680(87.6800%) | etpDis=87680(87.6800%) [bothNone=12320 bothSame=0 bothDiff=39676 onlyCand=48004 onlyEtp=0] | c9P2Dis=87680(87.6800%) | c9FullDis=94618(94.6180%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=87680(87.6800%) | etpDis=87680(87.6800%) [bothNone=12320 bothSame=0 bothDiff=39676 onlyCand=48004 onlyEtp=0] | c9P2Dis=87680(87.6800%) | c9FullDis=94618(94.6180%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=348871 etpClosed=131200 (37.6070%) c9P2Win=105339 (30.1943%) c9FullClosed=334421 (95.8581%) depSome=254969 (73.0840%)
+        C0 | candCl=254969(73.0840%) | etpDis=254969(73.0840%) [bothNone=93902 bothSame=0 bothDiff=131200 onlyCand=123769 onlyEtp=0] | c9P2Dis=254969(73.0840%) | c9FullDis=305642(87.6089%) | depKDis=0(0.0000%)
+        C1 | candCl=254969(73.0840%) | etpDis=254969(73.0840%) [bothNone=93902 bothSame=0 bothDiff=131200 onlyCand=123769 onlyEtp=0] | c9P2Dis=254969(73.0840%) | c9FullDis=305642(87.6089%) | depKDis=0(0.0000%)
+        Z5 | candCl=254969(73.0840%) | etpDis=254969(73.0840%) [bothNone=93902 bothSame=0 bothDiff=131200 onlyCand=123769 onlyEtp=0] | c9P2Dis=254969(73.0840%) | c9FullDis=305642(87.6089%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=254969(73.0840%) | etpDis=254969(73.0840%) [bothNone=93902 bothSame=0 bothDiff=131200 onlyCand=123769 onlyEtp=0] | c9P2Dis=254969(73.0840%) | c9FullDis=305642(87.6089%) | depKDis=0(0.0000%)
+        C3 | candCl=254969(73.0840%) | etpDis=254969(73.0840%) [bothNone=93902 bothSame=0 bothDiff=131200 onlyCand=123769 onlyEtp=0] | c9P2Dis=254969(73.0840%) | c9FullDis=305642(87.6089%) | depKDis=0(0.0000%)
+       C13 | candCl=254969(73.0840%) | etpDis=254969(73.0840%) [bothNone=93902 bothSame=0 bothDiff=131200 onlyCand=123769 onlyEtp=0] | c9P2Dis=254969(73.0840%) | c9FullDis=305642(87.6089%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=254969(73.0840%) | etpDis=254969(73.0840%) [bothNone=93902 bothSame=0 bothDiff=131200 onlyCand=123769 onlyEtp=0] | c9P2Dis=254969(73.0840%) | c9FullDis=305642(87.6089%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=48045 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=28 (0.0583%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=48045 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=28 (0.0583%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=48045 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=28(0.0583%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=100000 etpClosed=4 (0.0040%) c9P2Win=4 (0.0040%) c9FullClosed=766 (0.7660%) depSome=15 (0.0150%)
+        C0 | candCl=15(0.0150%) | etpDis=15(0.0150%) [bothNone=99985 bothSame=0 bothDiff=4 onlyCand=11 onlyEtp=0] | c9P2Dis=15(0.0150%) | c9FullDis=755(0.7550%) | depKDis=0(0.0000%)
+        C1 | candCl=19(0.0190%) | etpDis=19(0.0190%) [bothNone=99981 bothSame=0 bothDiff=4 onlyCand=15 onlyEtp=0] | c9P2Dis=19(0.0190%) | c9FullDis=751(0.7510%) | depKDis=4(0.0040%)
+        Z5 | candCl=15(0.0150%) | etpDis=15(0.0150%) [bothNone=99985 bothSame=0 bothDiff=4 onlyCand=11 onlyEtp=0] | c9P2Dis=15(0.0150%) | c9FullDis=755(0.7550%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=15(0.0150%) | etpDis=15(0.0150%) [bothNone=99985 bothSame=0 bothDiff=4 onlyCand=11 onlyEtp=0] | c9P2Dis=15(0.0150%) | c9FullDis=755(0.7550%) | depKDis=0(0.0000%)
+        C3 | candCl=15(0.0150%) | etpDis=15(0.0150%) [bothNone=99985 bothSame=0 bothDiff=4 onlyCand=11 onlyEtp=0] | c9P2Dis=15(0.0150%) | c9FullDis=755(0.7550%) | depKDis=0(0.0000%)
+       C13 | candCl=19(0.0190%) | etpDis=19(0.0190%) [bothNone=99981 bothSame=0 bothDiff=4 onlyCand=15 onlyEtp=0] | c9P2Dis=19(0.0190%) | c9FullDis=751(0.7510%) | depKDis=4(0.0040%)
+      Z5+3 | candCl=15(0.0150%) | etpDis=15(0.0150%) [bothNone=99985 bothSame=0 bothDiff=4 onlyCand=11 onlyEtp=0] | c9P2Dis=15(0.0150%) | c9FullDis=755(0.7550%) | depKDis=0(0.0000%)
+
+========================================================================
+BATCH: Random 0..20 len=80 N=50,000 seed=2026120505 (REPRO.md r80) | segLen=80 | total=50000 | time=0.39s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=23 (0.0460%) | anyPairDiff=23 (0.0460%) | hasL1NonEmpty=44626 (89.2520%) | hasL1LenGe7=5215 (10.4300%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=18 (0.0360% of total, 0.0800% of C0_L1seed, 0.3452% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:18,L2:0,L3+:0]
+  vs C0     Z5: diff=1 (0.0020% of total, 0.0044% of C0_L1seed, 0.0192% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:1,L2:0,L3+:0]
+  vs C0  C2/S3: diff=5 (0.0100% of total, 0.0222% of C0_L1seed, 0.0959% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:5,L2:0,L3+:0]
+  vs C0     C3: diff=1 (0.0020% of total, 0.0044% of C0_L1seed, 0.0192% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:1,L2:0,L3+:0]
+  vs C0    C13: diff=19 (0.0380% of total, 0.0845% of C0_L1seed, 0.3643% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:19,L2:0,L3+:0]
+  vs C0   Z5+3: diff=1 (0.0020% of total, 0.0044% of C0_L1seed, 0.0192% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:1,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)     18(0.04%)      1(0.00%)      5(0.01%)      1(0.00%)     19(0.04%)      1(0.00%)
+      C1     18(0.04%)      0(0.00%)     19(0.04%)     23(0.05%)     19(0.04%)      1(0.00%)     19(0.04%)
+      Z5      1(0.00%)     19(0.04%)      0(0.00%)      4(0.01%)      0(0.00%)     18(0.04%)      0(0.00%)
+   C2/S3      5(0.01%)     23(0.05%)      4(0.01%)      0(0.00%)      4(0.01%)     22(0.04%)      4(0.01%)
+      C3      1(0.00%)     19(0.04%)      0(0.00%)      4(0.01%)      0(0.00%)     18(0.04%)      0(0.00%)
+     C13     19(0.04%)      1(0.00%)     18(0.04%)     22(0.04%)     18(0.04%)      0(0.00%)     18(0.04%)
+    Z5+3      1(0.00%)     19(0.04%)      0(0.00%)      4(0.01%)      0(0.00%)     18(0.04%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=22490 (44.9800%) | depth=[0:5374, 1:44284, 2:342, 3:0, 4+:0]
+      C1: L1seed=22490 (44.9800%) | depth=[0:5374, 1:44267, 2:359, 3:0, 4+:0]
+      Z5: L1seed=22490 (44.9800%) | depth=[0:5374, 1:44285, 2:341, 3:0, 4+:0]
+   C2/S3: L1seed=22490 (44.9800%) | depth=[0:5374, 1:44289, 2:337, 3:0, 4+:0]
+      C3: L1seed=22490 (44.9800%) | depth=[0:5374, 1:44285, 2:341, 3:0, 4+:0]
+     C13: L1seed=22490 (44.9800%) | depth=[0:5374, 1:44268, 2:358, 3:0, 4+:0]
+    Z5+3: L1seed=22490 (44.9800%) | depth=[0:5374, 1:44285, 2:341, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=22631 | viaThird=339 (1.4979%) | noThird=22292 (98.5021%) | anyExpandClose=23 (0.1016%) | anyPairEndDiff=23 (0.1016%)
+  By inputs (denom=total=50000 / denom=inp_hasL1PlusSeed=22490):
+    anyPairEndDiff:    23 (0.0460% / 0.1023%)
+    B1_online_any:     4 (0.0080% / 0.0178%) | pts=4 (step1=4, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=4 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   5 (0.0100% / 0.0222%) | pts=5 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=5
+    B3_online_expand:  1 (0.0020% / 0.0044%) | pts=1 [blocksC3(DIFF cutEnd)=1, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=1 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=18 (C0only=0, CandOnly=18, inp=18) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=4
+    C0 vs     Z5: DIFF_cutEnd=1 (C0only=1, CandOnly=0, inp=1) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=5 (C0only=5, CandOnly=0, inp=5) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=1 (C0only=1, CandOnly=0, inp=1) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=19 (C0only=1, CandOnly=18, inp=19) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=4
+    C0 vs   Z5+3: DIFF_cutEnd=1 (C0only=1, CandOnly=0, inp=1) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=18
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=50000 etpClosed=30157 (60.3140%) c9P2Win=27580 (55.1600%) c9FullClosed=50000 (100.0000%) depSome=44626 (89.2520%)
+        C0 | candCl=44626(89.2520%) | etpDis=44626(89.2520%) [bothNone=5374 bothSame=0 bothDiff=30157 onlyCand=14469 onlyEtp=0] | c9P2Dis=44626(89.2520%) | c9FullDis=46514(93.0280%) | depKDis=0(0.0000%)
+        C1 | candCl=44626(89.2520%) | etpDis=44626(89.2520%) [bothNone=5374 bothSame=0 bothDiff=30157 onlyCand=14469 onlyEtp=0] | c9P2Dis=44626(89.2520%) | c9FullDis=46514(93.0280%) | depKDis=0(0.0000%)
+        Z5 | candCl=44626(89.2520%) | etpDis=44626(89.2520%) [bothNone=5374 bothSame=0 bothDiff=30157 onlyCand=14469 onlyEtp=0] | c9P2Dis=44626(89.2520%) | c9FullDis=46514(93.0280%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=44626(89.2520%) | etpDis=44626(89.2520%) [bothNone=5374 bothSame=0 bothDiff=30157 onlyCand=14469 onlyEtp=0] | c9P2Dis=44626(89.2520%) | c9FullDis=46514(93.0280%) | depKDis=0(0.0000%)
+        C3 | candCl=44626(89.2520%) | etpDis=44626(89.2520%) [bothNone=5374 bothSame=0 bothDiff=30157 onlyCand=14469 onlyEtp=0] | c9P2Dis=44626(89.2520%) | c9FullDis=46514(93.0280%) | depKDis=0(0.0000%)
+       C13 | candCl=44626(89.2520%) | etpDis=44626(89.2520%) [bothNone=5374 bothSame=0 bothDiff=30157 onlyCand=14469 onlyEtp=0] | c9P2Dis=44626(89.2520%) | c9FullDis=46514(93.0280%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=44626(89.2520%) | etpDis=44626(89.2520%) [bothNone=5374 bothSame=0 bothDiff=30157 onlyCand=14469 onlyEtp=0] | c9P2Dis=44626(89.2520%) | c9FullDis=46514(93.0280%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=194360 etpClosed=104219 (53.6216%) c9P2Win=92238 (47.4573%) c9FullClosed=192907 (99.2524%) depSome=145183 (74.6980%)
+        C0 | candCl=145183(74.6980%) | etpDis=145183(74.6980%) [bothNone=49177 bothSame=0 bothDiff=104219 onlyCand=40964 onlyEtp=0] | c9P2Dis=145183(74.6980%) | c9FullDis=178991(92.0925%) | depKDis=0(0.0000%)
+        C1 | candCl=145183(74.6980%) | etpDis=145183(74.6980%) [bothNone=49177 bothSame=0 bothDiff=104219 onlyCand=40964 onlyEtp=0] | c9P2Dis=145183(74.6980%) | c9FullDis=178991(92.0925%) | depKDis=0(0.0000%)
+        Z5 | candCl=145183(74.6980%) | etpDis=145183(74.6980%) [bothNone=49177 bothSame=0 bothDiff=104219 onlyCand=40964 onlyEtp=0] | c9P2Dis=145183(74.6980%) | c9FullDis=178991(92.0925%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=145183(74.6980%) | etpDis=145183(74.6980%) [bothNone=49177 bothSame=0 bothDiff=104219 onlyCand=40964 onlyEtp=0] | c9P2Dis=145183(74.6980%) | c9FullDis=178991(92.0925%) | depKDis=0(0.0000%)
+        C3 | candCl=145183(74.6980%) | etpDis=145183(74.6980%) [bothNone=49177 bothSame=0 bothDiff=104219 onlyCand=40964 onlyEtp=0] | c9P2Dis=145183(74.6980%) | c9FullDis=178991(92.0925%) | depKDis=0(0.0000%)
+       C13 | candCl=145183(74.6980%) | etpDis=145183(74.6980%) [bothNone=49177 bothSame=0 bothDiff=104219 onlyCand=40964 onlyEtp=0] | c9P2Dis=145183(74.6980%) | c9FullDis=178991(92.0925%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=145183(74.6980%) | etpDis=145183(74.6980%) [bothNone=49177 bothSame=0 bothDiff=104219 onlyCand=40964 onlyEtp=0] | c9P2Dis=145183(74.6980%) | c9FullDis=178991(92.0925%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=22490 etpClosed=129 (0.5736%) c9P2Win=127 (0.5647%) c9FullClosed=2151 (9.5643%) depSome=337 (1.4984%)
+        C0 | candCl=342(1.5207%) | etpDis=342(1.5207%) [bothNone=22148 bothSame=0 bothDiff=129 onlyCand=213 onlyEtp=0] | c9P2Dis=342(1.5207%) | c9FullDis=1941(8.6305%) | depKDis=5(0.0222%)
+        C1 | candCl=359(1.5963%) | etpDis=359(1.5963%) [bothNone=22131 bothSame=0 bothDiff=129 onlyCand=230 onlyEtp=0] | c9P2Dis=359(1.5963%) | c9FullDis=1924(8.5549%) | depKDis=22(0.0978%)
+        Z5 | candCl=341(1.5162%) | etpDis=341(1.5162%) [bothNone=22149 bothSame=0 bothDiff=129 onlyCand=212 onlyEtp=0] | c9P2Dis=341(1.5162%) | c9FullDis=1942(8.6349%) | depKDis=4(0.0178%)
+     C2/S3 | candCl=337(1.4984%) | etpDis=337(1.4984%) [bothNone=22153 bothSame=0 bothDiff=129 onlyCand=208 onlyEtp=0] | c9P2Dis=337(1.4984%) | c9FullDis=1946(8.6527%) | depKDis=0(0.0000%)
+        C3 | candCl=341(1.5162%) | etpDis=341(1.5162%) [bothNone=22149 bothSame=0 bothDiff=129 onlyCand=212 onlyEtp=0] | c9P2Dis=341(1.5162%) | c9FullDis=1942(8.6349%) | depKDis=4(0.0178%)
+       C13 | candCl=358(1.5918%) | etpDis=358(1.5918%) [bothNone=22132 bothSame=0 bothDiff=129 onlyCand=229 onlyEtp=0] | c9P2Dis=358(1.5918%) | c9FullDis=1925(8.5594%) | depKDis=21(0.0934%)
+      Z5+3 | candCl=341(1.5162%) | etpDis=341(1.5162%) [bothNone=22149 bothSame=0 bothDiff=129 onlyCand=212 onlyEtp=0] | c9P2Dis=341(1.5162%) | c9FullDis=1942(8.6349%) | depKDis=4(0.0178%)
+  [C.4 C0 L1+ all starts] seededPts=22631 etpClosed=130 (0.5744%) c9P2Win=128 (0.5656%) c9FullClosed=2160 (9.5444%) depSome=339 (1.4979%)
+        C0 | candCl=344(1.5200%) | etpDis=344(1.5200%) [bothNone=22287 bothSame=0 bothDiff=130 onlyCand=214 onlyEtp=0] | c9P2Dis=344(1.5200%) | c9FullDis=1949(8.6121%) | depKDis=5(0.0221%)
+        C1 | candCl=362(1.5996%) | etpDis=362(1.5996%) [bothNone=22269 bothSame=0 bothDiff=130 onlyCand=232 onlyEtp=0] | c9P2Dis=362(1.5996%) | c9FullDis=1931(8.5325%) | depKDis=23(0.1016%)
+        Z5 | candCl=343(1.5156%) | etpDis=343(1.5156%) [bothNone=22288 bothSame=0 bothDiff=130 onlyCand=213 onlyEtp=0] | c9P2Dis=343(1.5156%) | c9FullDis=1950(8.6165%) | depKDis=4(0.0177%)
+     C2/S3 | candCl=339(1.4979%) | etpDis=339(1.4979%) [bothNone=22292 bothSame=0 bothDiff=130 onlyCand=209 onlyEtp=0] | c9P2Dis=339(1.4979%) | c9FullDis=1954(8.6342%) | depKDis=0(0.0000%)
+        C3 | candCl=343(1.5156%) | etpDis=343(1.5156%) [bothNone=22288 bothSame=0 bothDiff=130 onlyCand=213 onlyEtp=0] | c9P2Dis=343(1.5156%) | c9FullDis=1950(8.6165%) | depKDis=4(0.0177%)
+       C13 | candCl=361(1.5952%) | etpDis=361(1.5952%) [bothNone=22270 bothSame=0 bothDiff=130 onlyCand=231 onlyEtp=0] | c9P2Dis=361(1.5952%) | c9FullDis=1932(8.5370%) | depKDis=22(0.0972%)
+      Z5+3 | candCl=343(1.5156%) | etpDis=343(1.5156%) [bothNone=22288 bothSame=0 bothDiff=130 onlyCand=213 onlyEtp=0] | c9P2Dis=343(1.5156%) | c9FullDis=1950(8.6165%) | depKDis=4(0.0177%)
+  [C.4 C9 L1 start=0] seededPts=50000 etpClosed=645 (1.2900%) c9P2Win=608 (1.2160%) c9FullClosed=44971 (89.9420%) depSome=961 (1.9220%)
+        C0 | candCl=1027(2.0540%) | etpDis=1027(2.0540%) [bothNone=48973 bothSame=0 bothDiff=645 onlyCand=382 onlyEtp=0] | c9P2Dis=1027(2.0540%) | c9FullDis=44650(89.3000%) | depKDis=66(0.1320%)
+        C1 | candCl=1091(2.1820%) | etpDis=1091(2.1820%) [bothNone=48909 bothSame=0 bothDiff=645 onlyCand=446 onlyEtp=0] | c9P2Dis=1091(2.1820%) | c9FullDis=44587(89.1740%) | depKDis=130(0.2600%)
+        Z5 | candCl=971(1.9420%) | etpDis=971(1.9420%) [bothNone=49029 bothSame=0 bothDiff=645 onlyCand=326 onlyEtp=0] | c9P2Dis=971(1.9420%) | c9FullDis=44706(89.4120%) | depKDis=10(0.0200%)
+     C2/S3 | candCl=961(1.9220%) | etpDis=961(1.9220%) [bothNone=49039 bothSame=0 bothDiff=645 onlyCand=316 onlyEtp=0] | c9P2Dis=961(1.9220%) | c9FullDis=44716(89.4320%) | depKDis=0(0.0000%)
+        C3 | candCl=970(1.9400%) | etpDis=970(1.9400%) [bothNone=49030 bothSame=0 bothDiff=645 onlyCand=325 onlyEtp=0] | c9P2Dis=970(1.9400%) | c9FullDis=44707(89.4140%) | depKDis=9(0.0180%)
+       C13 | candCl=1080(2.1600%) | etpDis=1080(2.1600%) [bothNone=48920 bothSame=0 bothDiff=645 onlyCand=435 onlyEtp=0] | c9P2Dis=1080(2.1600%) | c9FullDis=44598(89.1960%) | depKDis=119(0.2380%)
+      Z5+3 | candCl=970(1.9400%) | etpDis=970(1.9400%) [bothNone=49030 bothSame=0 bothDiff=645 onlyCand=325 onlyEtp=0] | c9P2Dis=970(1.9400%) | c9FullDis=44707(89.4140%) | depKDis=9(0.0180%)
+
+========================================================================
+BATCH: BTC 126 confirmed segments (real market) | segLen=126 | total=1 | time=0.00s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=0 (0.0000%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:1, 1:0, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:1, 1:0, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:1, 1:0, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:1, 1:0, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:1, 1:0, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:1, 1:0, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:1, 1:0, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=1 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=1 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=1 (100.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=1 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=1 (100.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=1 etpClosed=1 (100.0000%) c9P2Win=1 (100.0000%) c9FullClosed=1 (100.0000%) depSome=1 (100.0000%)
+        C0 | candCl=1(100.0000%) | etpDis=1(100.0000%) [bothNone=0 bothSame=0 bothDiff=1 onlyCand=0 onlyEtp=0] | c9P2Dis=1(100.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=1(100.0000%) | etpDis=1(100.0000%) [bothNone=0 bothSame=0 bothDiff=1 onlyCand=0 onlyEtp=0] | c9P2Dis=1(100.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=1(100.0000%) | etpDis=1(100.0000%) [bothNone=0 bothSame=0 bothDiff=1 onlyCand=0 onlyEtp=0] | c9P2Dis=1(100.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=1(100.0000%) | etpDis=1(100.0000%) [bothNone=0 bothSame=0 bothDiff=1 onlyCand=0 onlyEtp=0] | c9P2Dis=1(100.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=1(100.0000%) | etpDis=1(100.0000%) [bothNone=0 bothSame=0 bothDiff=1 onlyCand=0 onlyEtp=0] | c9P2Dis=1(100.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=1(100.0000%) | etpDis=1(100.0000%) [bothNone=0 bothSame=0 bothDiff=1 onlyCand=0 onlyEtp=0] | c9P2Dis=1(100.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=1(100.0000%) | etpDis=1(100.0000%) [bothNone=0 bothSame=0 bothDiff=1 onlyCand=0 onlyEtp=0] | c9P2Dis=1(100.0000%) | c9FullDis=1(100.0000%) | depKDis=0(0.0000%)
+[BTC exact tower cuts per candidate]
+      C0 depth=0 L1seed=0 rawCuts=[]
+      C1 depth=0 L1seed=0 rawCuts=[]
+      Z5 depth=0 L1seed=0 rawCuts=[]
+   C2/S3 depth=0 L1seed=0 rawCuts=[]
+      C3 depth=0 L1seed=0 rawCuts=[]
+     C13 depth=0 L1seed=0 rawCuts=[]
+    Z5+3 depth=0 L1seed=0 rawCuts=[]
+  BTC L0 start=0: seed=1 etpFirstEnd=-1 c9Win=4
+
+========================================================================
+BATCH: Exhaustive 0..5 len=6 | segLen=6 | total=16544 | time=0.01s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=1994 (12.0527%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:14550, 1:1994, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:14550, 1:1994, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:14550, 1:1994, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:14550, 1:1994, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:14550, 1:1994, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:14550, 1:1994, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:14550, 1:1994, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=16544 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=16544 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=2388 (14.4342%) depSome=1994 (12.0527%)
+        C0 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+        C1 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+        Z5 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+        C3 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+       C13 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=16544 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=2388 (14.4342%) depSome=1994 (12.0527%)
+        C0 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+        C1 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+        Z5 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+        C3 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+       C13 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=1994(12.0527%) | etpDis=1994(12.0527%) [bothNone=14550 bothSame=0 bothDiff=0 onlyCand=1994 onlyEtp=0] | c9P2Dis=1994(12.0527%) | c9FullDis=394(2.3815%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+
+========================================================================
+BATCH: Exhaustive 0..5 len=7 | segLen=7 | total=58112 | time=0.04s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=10404 (17.9034%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:47708, 1:10404, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:47708, 1:10404, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:47708, 1:10404, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:47708, 1:10404, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:47708, 1:10404, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:47708, 1:10404, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:47708, 1:10404, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=58112 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=58112 etpClosed=3366 (5.7923%) c9P2Win=3366 (5.7923%) c9FullClosed=11660 (20.0647%) depSome=10404 (17.9034%)
+        C0 | candCl=10404(17.9034%) | etpDis=10404(17.9034%) [bothNone=47708 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(17.9034%) | c9FullDis=4622(7.9536%) | depKDis=0(0.0000%)
+        C1 | candCl=10404(17.9034%) | etpDis=10404(17.9034%) [bothNone=47708 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(17.9034%) | c9FullDis=4622(7.9536%) | depKDis=0(0.0000%)
+        Z5 | candCl=10404(17.9034%) | etpDis=10404(17.9034%) [bothNone=47708 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(17.9034%) | c9FullDis=4622(7.9536%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=10404(17.9034%) | etpDis=10404(17.9034%) [bothNone=47708 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(17.9034%) | c9FullDis=4622(7.9536%) | depKDis=0(0.0000%)
+        C3 | candCl=10404(17.9034%) | etpDis=10404(17.9034%) [bothNone=47708 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(17.9034%) | c9FullDis=4622(7.9536%) | depKDis=0(0.0000%)
+       C13 | candCl=10404(17.9034%) | etpDis=10404(17.9034%) [bothNone=47708 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(17.9034%) | c9FullDis=4622(7.9536%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=10404(17.9034%) | etpDis=10404(17.9034%) [bothNone=47708 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(17.9034%) | c9FullDis=4622(7.9536%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=61694 etpClosed=3366 (5.4560%) c9P2Win=3366 (5.4560%) c9FullClosed=11660 (18.8997%) depSome=10404 (16.8639%)
+        C0 | candCl=10404(16.8639%) | etpDis=10404(16.8639%) [bothNone=51290 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(16.8639%) | c9FullDis=4622(7.4918%) | depKDis=0(0.0000%)
+        C1 | candCl=10404(16.8639%) | etpDis=10404(16.8639%) [bothNone=51290 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(16.8639%) | c9FullDis=4622(7.4918%) | depKDis=0(0.0000%)
+        Z5 | candCl=10404(16.8639%) | etpDis=10404(16.8639%) [bothNone=51290 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(16.8639%) | c9FullDis=4622(7.4918%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=10404(16.8639%) | etpDis=10404(16.8639%) [bothNone=51290 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(16.8639%) | c9FullDis=4622(7.4918%) | depKDis=0(0.0000%)
+        C3 | candCl=10404(16.8639%) | etpDis=10404(16.8639%) [bothNone=51290 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(16.8639%) | c9FullDis=4622(7.4918%) | depKDis=0(0.0000%)
+       C13 | candCl=10404(16.8639%) | etpDis=10404(16.8639%) [bothNone=51290 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(16.8639%) | c9FullDis=4622(7.4918%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=10404(16.8639%) | etpDis=10404(16.8639%) [bothNone=51290 bothSame=0 bothDiff=3366 onlyCand=7038 onlyEtp=0] | c9P2Dis=10404(16.8639%) | c9FullDis=4622(7.4918%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+
+========================================================================
+BATCH: Exhaustive 0..5 len=8 | segLen=8 | total=204182 | time=0.17s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=41368 (20.2604%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:162814, 1:41368, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:162814, 1:41368, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:162814, 1:41368, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:162814, 1:41368, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:162814, 1:41368, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:162814, 1:41368, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:162814, 1:41368, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=204182 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=204182 etpClosed=19922 (9.7570%) c9P2Win=19922 (9.7570%) c9FullClosed=45914 (22.4868%) depSome=41368 (20.2604%)
+        C0 | candCl=41368(20.2604%) | etpDis=41368(20.2604%) [bothNone=162814 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(20.2604%) | c9FullDis=24468(11.9834%) | depKDis=0(0.0000%)
+        C1 | candCl=41368(20.2604%) | etpDis=41368(20.2604%) [bothNone=162814 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(20.2604%) | c9FullDis=24468(11.9834%) | depKDis=0(0.0000%)
+        Z5 | candCl=41368(20.2604%) | etpDis=41368(20.2604%) [bothNone=162814 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(20.2604%) | c9FullDis=24468(11.9834%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=41368(20.2604%) | etpDis=41368(20.2604%) [bothNone=162814 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(20.2604%) | c9FullDis=24468(11.9834%) | depKDis=0(0.0000%)
+        C3 | candCl=41368(20.2604%) | etpDis=41368(20.2604%) [bothNone=162814 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(20.2604%) | c9FullDis=24468(11.9834%) | depKDis=0(0.0000%)
+       C13 | candCl=41368(20.2604%) | etpDis=41368(20.2604%) [bothNone=162814 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(20.2604%) | c9FullDis=24468(11.9834%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=41368(20.2604%) | etpDis=41368(20.2604%) [bothNone=162814 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(20.2604%) | c9FullDis=24468(11.9834%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=224472 etpClosed=19922 (8.8750%) c9P2Win=19922 (8.8750%) c9FullClosed=48452 (21.5849%) depSome=41368 (18.4290%)
+        C0 | candCl=41368(18.4290%) | etpDis=41368(18.4290%) [bothNone=183104 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(18.4290%) | c9FullDis=27006(12.0309%) | depKDis=0(0.0000%)
+        C1 | candCl=41368(18.4290%) | etpDis=41368(18.4290%) [bothNone=183104 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(18.4290%) | c9FullDis=27006(12.0309%) | depKDis=0(0.0000%)
+        Z5 | candCl=41368(18.4290%) | etpDis=41368(18.4290%) [bothNone=183104 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(18.4290%) | c9FullDis=27006(12.0309%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=41368(18.4290%) | etpDis=41368(18.4290%) [bothNone=183104 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(18.4290%) | c9FullDis=27006(12.0309%) | depKDis=0(0.0000%)
+        C3 | candCl=41368(18.4290%) | etpDis=41368(18.4290%) [bothNone=183104 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(18.4290%) | c9FullDis=27006(12.0309%) | depKDis=0(0.0000%)
+       C13 | candCl=41368(18.4290%) | etpDis=41368(18.4290%) [bothNone=183104 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(18.4290%) | c9FullDis=27006(12.0309%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=41368(18.4290%) | etpDis=41368(18.4290%) [bothNone=183104 bothSame=0 bothDiff=19922 onlyCand=21446 onlyEtp=0] | c9P2Dis=41368(18.4290%) | c9FullDis=27006(12.0309%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+
+========================================================================
+BATCH: Exhaustive 0..5 len=9 | segLen=9 | total=717342 | time=0.69s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=177614 (24.7600%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:539728, 1:177614, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:539728, 1:177614, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:539728, 1:177614, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:539728, 1:177614, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:539728, 1:177614, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:539728, 1:177614, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:539728, 1:177614, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=717342 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=717342 etpClosed=105168 (14.6608%) c9P2Win=105168 (14.6608%) c9FullClosed=691232 (96.3602%) depSome=177614 (24.7600%)
+        C0 | candCl=177614(24.7600%) | etpDis=177614(24.7600%) [bothNone=539728 bothSame=0 bothDiff=105168 onlyCand=72446 onlyEtp=0] | c9P2Dis=177614(24.7600%) | c9FullDis=618786(86.2609%) | depKDis=0(0.0000%)
+        C1 | candCl=177614(24.7600%) | etpDis=177614(24.7600%) [bothNone=539728 bothSame=0 bothDiff=105168 onlyCand=72446 onlyEtp=0] | c9P2Dis=177614(24.7600%) | c9FullDis=618786(86.2609%) | depKDis=0(0.0000%)
+        Z5 | candCl=177614(24.7600%) | etpDis=177614(24.7600%) [bothNone=539728 bothSame=0 bothDiff=105168 onlyCand=72446 onlyEtp=0] | c9P2Dis=177614(24.7600%) | c9FullDis=618786(86.2609%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=177614(24.7600%) | etpDis=177614(24.7600%) [bothNone=539728 bothSame=0 bothDiff=105168 onlyCand=72446 onlyEtp=0] | c9P2Dis=177614(24.7600%) | c9FullDis=618786(86.2609%) | depKDis=0(0.0000%)
+        C3 | candCl=177614(24.7600%) | etpDis=177614(24.7600%) [bothNone=539728 bothSame=0 bothDiff=105168 onlyCand=72446 onlyEtp=0] | c9P2Dis=177614(24.7600%) | c9FullDis=618786(86.2609%) | depKDis=0(0.0000%)
+       C13 | candCl=177614(24.7600%) | etpDis=177614(24.7600%) [bothNone=539728 bothSame=0 bothDiff=105168 onlyCand=72446 onlyEtp=0] | c9P2Dis=177614(24.7600%) | c9FullDis=618786(86.2609%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=177614(24.7600%) | etpDis=177614(24.7600%) [bothNone=539728 bothSame=0 bothDiff=105168 onlyCand=72446 onlyEtp=0] | c9P2Dis=177614(24.7600%) | c9FullDis=618786(86.2609%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=823802 etpClosed=105168 (12.7662%) c9P2Win=105168 (12.7662%) c9FullClosed=703246 (85.3659%) depSome=178056 (21.6139%)
+        C0 | candCl=178056(21.6139%) | etpDis=178056(21.6139%) [bothNone=645746 bothSame=0 bothDiff=105168 onlyCand=72888 onlyEtp=0] | c9P2Dis=178056(21.6139%) | c9FullDis=630358(76.5181%) | depKDis=0(0.0000%)
+        C1 | candCl=178056(21.6139%) | etpDis=178056(21.6139%) [bothNone=645746 bothSame=0 bothDiff=105168 onlyCand=72888 onlyEtp=0] | c9P2Dis=178056(21.6139%) | c9FullDis=630358(76.5181%) | depKDis=0(0.0000%)
+        Z5 | candCl=178056(21.6139%) | etpDis=178056(21.6139%) [bothNone=645746 bothSame=0 bothDiff=105168 onlyCand=72888 onlyEtp=0] | c9P2Dis=178056(21.6139%) | c9FullDis=630358(76.5181%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=178056(21.6139%) | etpDis=178056(21.6139%) [bothNone=645746 bothSame=0 bothDiff=105168 onlyCand=72888 onlyEtp=0] | c9P2Dis=178056(21.6139%) | c9FullDis=630358(76.5181%) | depKDis=0(0.0000%)
+        C3 | candCl=178056(21.6139%) | etpDis=178056(21.6139%) [bothNone=645746 bothSame=0 bothDiff=105168 onlyCand=72888 onlyEtp=0] | c9P2Dis=178056(21.6139%) | c9FullDis=630358(76.5181%) | depKDis=0(0.0000%)
+       C13 | candCl=178056(21.6139%) | etpDis=178056(21.6139%) [bothNone=645746 bothSame=0 bothDiff=105168 onlyCand=72888 onlyEtp=0] | c9P2Dis=178056(21.6139%) | c9FullDis=630358(76.5181%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=178056(21.6139%) | etpDis=178056(21.6139%) [bothNone=645746 bothSame=0 bothDiff=105168 onlyCand=72888 onlyEtp=0] | c9P2Dis=178056(21.6139%) | c9FullDis=630358(76.5181%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+
+========================================================================
+BATCH: Exhaustive 0..5 len=10 | segLen=10 | total=2520286 | time=2.72s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=676570 (26.8450%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:1843716, 1:676570, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:1843716, 1:676570, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:1843716, 1:676570, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:1843716, 1:676570, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:1843716, 1:676570, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:1843716, 1:676570, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:1843716, 1:676570, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=2520286 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=2520286 etpClosed=454492 (18.0334%) c9P2Win=454492 (18.0334%) c9FullClosed=2520286 (100.0000%) depSome=676570 (26.8450%)
+        C0 | candCl=676570(26.8450%) | etpDis=676570(26.8450%) [bothNone=1843716 bothSame=0 bothDiff=454492 onlyCand=222078 onlyEtp=0] | c9P2Dis=676570(26.8450%) | c9FullDis=2298208(91.1884%) | depKDis=0(0.0000%)
+        C1 | candCl=676570(26.8450%) | etpDis=676570(26.8450%) [bothNone=1843716 bothSame=0 bothDiff=454492 onlyCand=222078 onlyEtp=0] | c9P2Dis=676570(26.8450%) | c9FullDis=2298208(91.1884%) | depKDis=0(0.0000%)
+        Z5 | candCl=676570(26.8450%) | etpDis=676570(26.8450%) [bothNone=1843716 bothSame=0 bothDiff=454492 onlyCand=222078 onlyEtp=0] | c9P2Dis=676570(26.8450%) | c9FullDis=2298208(91.1884%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=676570(26.8450%) | etpDis=676570(26.8450%) [bothNone=1843716 bothSame=0 bothDiff=454492 onlyCand=222078 onlyEtp=0] | c9P2Dis=676570(26.8450%) | c9FullDis=2298208(91.1884%) | depKDis=0(0.0000%)
+        C3 | candCl=676570(26.8450%) | etpDis=676570(26.8450%) [bothNone=1843716 bothSame=0 bothDiff=454492 onlyCand=222078 onlyEtp=0] | c9P2Dis=676570(26.8450%) | c9FullDis=2298208(91.1884%) | depKDis=0(0.0000%)
+       C13 | candCl=676570(26.8450%) | etpDis=676570(26.8450%) [bothNone=1843716 bothSame=0 bothDiff=454492 onlyCand=222078 onlyEtp=0] | c9P2Dis=676570(26.8450%) | c9FullDis=2298208(91.1884%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=676570(26.8450%) | etpDis=676570(26.8450%) [bothNone=1843716 bothSame=0 bothDiff=454492 onlyCand=222078 onlyEtp=0] | c9P2Dis=676570(26.8450%) | c9FullDis=2298208(91.1884%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=2976954 etpClosed=454492 (15.2670%) c9P2Win=454492 (15.2670%) c9FullClosed=2611462 (87.7226%) depSome=705892 (23.7119%)
+        C0 | candCl=705892(23.7119%) | etpDis=705892(23.7119%) [bothNone=2271062 bothSame=0 bothDiff=454492 onlyCand=251400 onlyEtp=0] | c9P2Dis=705892(23.7119%) | c9FullDis=2360062(79.2777%) | depKDis=0(0.0000%)
+        C1 | candCl=705892(23.7119%) | etpDis=705892(23.7119%) [bothNone=2271062 bothSame=0 bothDiff=454492 onlyCand=251400 onlyEtp=0] | c9P2Dis=705892(23.7119%) | c9FullDis=2360062(79.2777%) | depKDis=0(0.0000%)
+        Z5 | candCl=705892(23.7119%) | etpDis=705892(23.7119%) [bothNone=2271062 bothSame=0 bothDiff=454492 onlyCand=251400 onlyEtp=0] | c9P2Dis=705892(23.7119%) | c9FullDis=2360062(79.2777%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=705892(23.7119%) | etpDis=705892(23.7119%) [bothNone=2271062 bothSame=0 bothDiff=454492 onlyCand=251400 onlyEtp=0] | c9P2Dis=705892(23.7119%) | c9FullDis=2360062(79.2777%) | depKDis=0(0.0000%)
+        C3 | candCl=705892(23.7119%) | etpDis=705892(23.7119%) [bothNone=2271062 bothSame=0 bothDiff=454492 onlyCand=251400 onlyEtp=0] | c9P2Dis=705892(23.7119%) | c9FullDis=2360062(79.2777%) | depKDis=0(0.0000%)
+       C13 | candCl=705892(23.7119%) | etpDis=705892(23.7119%) [bothNone=2271062 bothSame=0 bothDiff=454492 onlyCand=251400 onlyEtp=0] | c9P2Dis=705892(23.7119%) | c9FullDis=2360062(79.2777%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=705892(23.7119%) | etpDis=705892(23.7119%) [bothNone=2271062 bothSame=0 bothDiff=454492 onlyCand=251400 onlyEtp=0] | c9P2Dis=705892(23.7119%) | c9FullDis=2360062(79.2777%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=1584 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1584 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1584 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1584 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1584 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1584 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1584 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=1584 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+
+========================================================================
+BATCH: Exhaustive 0..5 len=11 | segLen=11 | total=8854588 | time=10.55s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=2703202 (30.5288%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:6151386, 1:2703202, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:6151386, 1:2703202, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:6151386, 1:2703202, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:6151386, 1:2703202, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:6151386, 1:2703202, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:6151386, 1:2703202, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:6151386, 1:2703202, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=8854588 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=8854588 etpClosed=1951130 (22.0352%) c9P2Win=1819202 (20.5453%) c9FullClosed=8854588 (100.0000%) depSome=2703202 (30.5288%)
+        C0 | candCl=2703202(30.5288%) | etpDis=2703202(30.5288%) [bothNone=6151386 bothSame=0 bothDiff=1951130 onlyCand=752072 onlyEtp=0] | c9P2Dis=2703202(30.5288%) | c9FullDis=8500834(96.0049%) | depKDis=0(0.0000%)
+        C1 | candCl=2703202(30.5288%) | etpDis=2703202(30.5288%) [bothNone=6151386 bothSame=0 bothDiff=1951130 onlyCand=752072 onlyEtp=0] | c9P2Dis=2703202(30.5288%) | c9FullDis=8500834(96.0049%) | depKDis=0(0.0000%)
+        Z5 | candCl=2703202(30.5288%) | etpDis=2703202(30.5288%) [bothNone=6151386 bothSame=0 bothDiff=1951130 onlyCand=752072 onlyEtp=0] | c9P2Dis=2703202(30.5288%) | c9FullDis=8500834(96.0049%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=2703202(30.5288%) | etpDis=2703202(30.5288%) [bothNone=6151386 bothSame=0 bothDiff=1951130 onlyCand=752072 onlyEtp=0] | c9P2Dis=2703202(30.5288%) | c9FullDis=8500834(96.0049%) | depKDis=0(0.0000%)
+        C3 | candCl=2703202(30.5288%) | etpDis=2703202(30.5288%) [bothNone=6151386 bothSame=0 bothDiff=1951130 onlyCand=752072 onlyEtp=0] | c9P2Dis=2703202(30.5288%) | c9FullDis=8500834(96.0049%) | depKDis=0(0.0000%)
+       C13 | candCl=2703202(30.5288%) | etpDis=2703202(30.5288%) [bothNone=6151386 bothSame=0 bothDiff=1951130 onlyCand=752072 onlyEtp=0] | c9P2Dis=2703202(30.5288%) | c9FullDis=8500834(96.0049%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=2703202(30.5288%) | etpDis=2703202(30.5288%) [bothNone=6151386 bothSame=0 bothDiff=1951130 onlyCand=752072 onlyEtp=0] | c9P2Dis=2703202(30.5288%) | c9FullDis=8500834(96.0049%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=10814166 etpClosed=1953262 (18.0621%) c9P2Win=1821334 (16.8421%) c9FullClosed=9245674 (85.4960%) depSome=2840514 (26.2666%)
+        C0 | candCl=2840514(26.2666%) | etpDis=2840514(26.2666%) [bothNone=7973652 bothSame=0 bothDiff=1953262 onlyCand=887252 onlyEtp=0] | c9P2Dis=2840514(26.2666%) | c9FullDis=8756740(80.9747%) | depKDis=0(0.0000%)
+        C1 | candCl=2840514(26.2666%) | etpDis=2840514(26.2666%) [bothNone=7973652 bothSame=0 bothDiff=1953262 onlyCand=887252 onlyEtp=0] | c9P2Dis=2840514(26.2666%) | c9FullDis=8756740(80.9747%) | depKDis=0(0.0000%)
+        Z5 | candCl=2840514(26.2666%) | etpDis=2840514(26.2666%) [bothNone=7973652 bothSame=0 bothDiff=1953262 onlyCand=887252 onlyEtp=0] | c9P2Dis=2840514(26.2666%) | c9FullDis=8756740(80.9747%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=2840514(26.2666%) | etpDis=2840514(26.2666%) [bothNone=7973652 bothSame=0 bothDiff=1953262 onlyCand=887252 onlyEtp=0] | c9P2Dis=2840514(26.2666%) | c9FullDis=8756740(80.9747%) | depKDis=0(0.0000%)
+        C3 | candCl=2840514(26.2666%) | etpDis=2840514(26.2666%) [bothNone=7973652 bothSame=0 bothDiff=1953262 onlyCand=887252 onlyEtp=0] | c9P2Dis=2840514(26.2666%) | c9FullDis=8756740(80.9747%) | depKDis=0(0.0000%)
+       C13 | candCl=2840514(26.2666%) | etpDis=2840514(26.2666%) [bothNone=7973652 bothSame=0 bothDiff=1953262 onlyCand=887252 onlyEtp=0] | c9P2Dis=2840514(26.2666%) | c9FullDis=8756740(80.9747%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=2840514(26.2666%) | etpDis=2840514(26.2666%) [bothNone=7973652 bothSame=0 bothDiff=1953262 onlyCand=887252 onlyEtp=0] | c9P2Dis=2840514(26.2666%) | c9FullDis=8756740(80.9747%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=3352 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=3352 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=3352 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=3352 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=3352 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=3352 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=3352 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=3352 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+
+========================================================================
+BATCH: Exhaustive 0..5 len=12 | segLen=12 | total=31109184 | time=40.50s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=10060748 (32.3401%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:21048436, 1:10060748, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:21048436, 1:10060748, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:21048436, 1:10060748, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:21048436, 1:10060748, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:21048436, 1:10060748, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:21048436, 1:10060748, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:21048436, 1:10060748, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=31109184 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=31109184 etpClosed=7728054 (24.8417%) c9P2Win=6459244 (20.7631%) c9FullClosed=31109184 (100.0000%) depSome=10060748 (32.3401%)
+        C0 | candCl=10060748(32.3401%) | etpDis=10060748(32.3401%) [bothNone=21048436 bothSame=0 bothDiff=7728054 onlyCand=2332694 onlyEtp=0] | c9P2Dis=10060748(32.3401%) | c9FullDis=29821390(95.8604%) | depKDis=0(0.0000%)
+        C1 | candCl=10060748(32.3401%) | etpDis=10060748(32.3401%) [bothNone=21048436 bothSame=0 bothDiff=7728054 onlyCand=2332694 onlyEtp=0] | c9P2Dis=10060748(32.3401%) | c9FullDis=29821390(95.8604%) | depKDis=0(0.0000%)
+        Z5 | candCl=10060748(32.3401%) | etpDis=10060748(32.3401%) [bothNone=21048436 bothSame=0 bothDiff=7728054 onlyCand=2332694 onlyEtp=0] | c9P2Dis=10060748(32.3401%) | c9FullDis=29821390(95.8604%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=10060748(32.3401%) | etpDis=10060748(32.3401%) [bothNone=21048436 bothSame=0 bothDiff=7728054 onlyCand=2332694 onlyEtp=0] | c9P2Dis=10060748(32.3401%) | c9FullDis=29821390(95.8604%) | depKDis=0(0.0000%)
+        C3 | candCl=10060748(32.3401%) | etpDis=10060748(32.3401%) [bothNone=21048436 bothSame=0 bothDiff=7728054 onlyCand=2332694 onlyEtp=0] | c9P2Dis=10060748(32.3401%) | c9FullDis=29821390(95.8604%) | depKDis=0(0.0000%)
+       C13 | candCl=10060748(32.3401%) | etpDis=10060748(32.3401%) [bothNone=21048436 bothSame=0 bothDiff=7728054 onlyCand=2332694 onlyEtp=0] | c9P2Dis=10060748(32.3401%) | c9FullDis=29821390(95.8604%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=10060748(32.3401%) | etpDis=10060748(32.3401%) [bothNone=21048436 bothSame=0 bothDiff=7728054 onlyCand=2332694 onlyEtp=0] | c9P2Dis=10060748(32.3401%) | c9FullDis=29821390(95.8604%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=39091516 etpClosed=7971266 (20.3913%) c9P2Win=6702456 (17.1456%) c9FullClosed=33204674 (84.9409%) depSome=11048122 (28.2622%)
+        C0 | candCl=11048122(28.2622%) | etpDis=11048122(28.2622%) [bothNone=28043394 bothSame=0 bothDiff=7971266 onlyCand=3076856 onlyEtp=0] | c9P2Dis=11048122(28.2622%) | c9FullDis=31172718(79.7429%) | depKDis=0(0.0000%)
+        C1 | candCl=11048122(28.2622%) | etpDis=11048122(28.2622%) [bothNone=28043394 bothSame=0 bothDiff=7971266 onlyCand=3076856 onlyEtp=0] | c9P2Dis=11048122(28.2622%) | c9FullDis=31172718(79.7429%) | depKDis=0(0.0000%)
+        Z5 | candCl=11048122(28.2622%) | etpDis=11048122(28.2622%) [bothNone=28043394 bothSame=0 bothDiff=7971266 onlyCand=3076856 onlyEtp=0] | c9P2Dis=11048122(28.2622%) | c9FullDis=31172718(79.7429%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=11048122(28.2622%) | etpDis=11048122(28.2622%) [bothNone=28043394 bothSame=0 bothDiff=7971266 onlyCand=3076856 onlyEtp=0] | c9P2Dis=11048122(28.2622%) | c9FullDis=31172718(79.7429%) | depKDis=0(0.0000%)
+        C3 | candCl=11048122(28.2622%) | etpDis=11048122(28.2622%) [bothNone=28043394 bothSame=0 bothDiff=7971266 onlyCand=3076856 onlyEtp=0] | c9P2Dis=11048122(28.2622%) | c9FullDis=31172718(79.7429%) | depKDis=0(0.0000%)
+       C13 | candCl=11048122(28.2622%) | etpDis=11048122(28.2622%) [bothNone=28043394 bothSame=0 bothDiff=7971266 onlyCand=3076856 onlyEtp=0] | c9P2Dis=11048122(28.2622%) | c9FullDis=31172718(79.7429%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=11048122(28.2622%) | etpDis=11048122(28.2622%) [bothNone=28043394 bothSame=0 bothDiff=7971266 onlyCand=3076856 onlyEtp=0] | c9P2Dis=11048122(28.2622%) | c9FullDis=31172718(79.7429%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=31934 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=31934 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=31934 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=31934 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=31934 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=31934 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=31934 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=31934 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+
+========================================================================
+BATCH: Exhaustive 0..5 len=13 | segLen=13 | total=109297012 | time=155.16s
+========================================================================
+[C.1 Tower cut divergence vs C0 (noCapRule)]
+  L0_diff_anyPair=0 | anyCandDiffFromC0=0 (0.0000%) | anyPairDiff=0 (0.0000%) | hasL1NonEmpty=38715528 (35.4223%) | hasL1LenGe7=0 (0.0000%)
+  vs C0     C0: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C1: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     Z5: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0  C2/S3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0     C3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0    C13: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+  vs C0   Z5+3: diff=0 (0.0000% of total, 0.0000% of C0_L1seed, 0.0000% of C0_L1>=7) | firstDiffDepth=[L0:0,L1:0,L2:0,L3+:0]
+[C.1 Pairwise tower cut divergence matrix (count / % of total)]
+                    C0            C1            Z5         C2/S3            C3           C13          Z5+3
+      C0      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C1      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      Z5      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+   C2/S3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+      C3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+     C13      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+    Z5+3      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)      0(0.00%)
+[C.3 Tower yield: L1 seeded & depth distribution]
+      C0: L1seed=0 (0.0000%) | depth=[0:70581484, 1:38715528, 2:0, 3:0, 4+:0]
+      C1: L1seed=0 (0.0000%) | depth=[0:70581484, 1:38715528, 2:0, 3:0, 4+:0]
+      Z5: L1seed=0 (0.0000%) | depth=[0:70581484, 1:38715528, 2:0, 3:0, 4+:0]
+   C2/S3: L1seed=0 (0.0000%) | depth=[0:70581484, 1:38715528, 2:0, 3:0, 4+:0]
+      C3: L1seed=0 (0.0000%) | depth=[0:70581484, 1:38715528, 2:0, 3:0, 4+:0]
+     C13: L1seed=0 (0.0000%) | depth=[0:70581484, 1:38715528, 2:0, 3:0, 4+:0]
+    Z5+3: L1seed=0 (0.0000%) | depth=[0:70581484, 1:38715528, 2:0, 3:0, 4+:0]
+[C.2 Cause attribution at L1+ decision points along C0 tower]
+  L1+ seededPts=0 | viaThird=0 (0.0000%) | noThird=0 (0.0000%) | anyExpandClose=0 (0.0000%) | anyPairEndDiff=0 (0.0000%)
+  By inputs (denom=total=109297012 / denom=inp_hasL1PlusSeed=0):
+    anyPairEndDiff:    0 (0.0000% / 0.0000%)
+    B1_online_any:     0 (0.0000% / 0.0000%) | pts=0 (step1=0, strict=0)
+    B1_online_strict:  0 (0.0000% / 0.0000%)
+    B1_offline:        expAny=0 expStrict=0 thirdAny=0 thirdStrict=0
+    B2_online_noDep:   0 (0.0000% / 0.0000%) | pts=0 | onlinePreempt=0
+    B2_offline_preempt:0 (0.0000% / 0.0000%) | pts=0 (SAME cutEnd, DIFF k) | offNoDep=0
+    B3_online_expand:  0 (0.0000% / 0.0000%) | pts=0 [blocksC3(DIFF cutEnd)=0, C3stillCloses(SAME cutEnd)=0]
+    B3_offline:        exp=0 thirdFlagOnly(SAME cutEnd)=0 (inputs=0)
+  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):
+    C0 vs     C1: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     Z5: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs  C2/S3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs     C3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs    C13: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    C0 vs   Z5+3: DIFF_cutEnd=0 (C0only=0, CandOnly=0, inp=0) | SAME_cutEnd_DIFF_k=0 (inp=0) | SAME_cutEnd_k_DIFF_t=0
+    [C0 vs C1 split]: C0only_nonStrict=0 C0only_strict=0 C1only=0
+[C.4 earlyTimingPullback vs 7 candidates]
+  [C.4 L0 start=0] seededPts=109297012 etpClosed=26967056 (24.6732%) c9P2Win=22736346 (20.8023%) c9FullClosed=109297012 (100.0000%) depSome=38715528 (35.4223%)
+        C0 | candCl=38715528(35.4223%) | etpDis=38715528(35.4223%) [bothNone=70581484 bothSame=0 bothDiff=26967056 onlyCand=11748472 onlyEtp=0] | c9P2Dis=38715528(35.4223%) | c9FullDis=105044990(96.1097%) | depKDis=0(0.0000%)
+        C1 | candCl=38715528(35.4223%) | etpDis=38715528(35.4223%) [bothNone=70581484 bothSame=0 bothDiff=26967056 onlyCand=11748472 onlyEtp=0] | c9P2Dis=38715528(35.4223%) | c9FullDis=105044990(96.1097%) | depKDis=0(0.0000%)
+        Z5 | candCl=38715528(35.4223%) | etpDis=38715528(35.4223%) [bothNone=70581484 bothSame=0 bothDiff=26967056 onlyCand=11748472 onlyEtp=0] | c9P2Dis=38715528(35.4223%) | c9FullDis=105044990(96.1097%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=38715528(35.4223%) | etpDis=38715528(35.4223%) [bothNone=70581484 bothSame=0 bothDiff=26967056 onlyCand=11748472 onlyEtp=0] | c9P2Dis=38715528(35.4223%) | c9FullDis=105044990(96.1097%) | depKDis=0(0.0000%)
+        C3 | candCl=38715528(35.4223%) | etpDis=38715528(35.4223%) [bothNone=70581484 bothSame=0 bothDiff=26967056 onlyCand=11748472 onlyEtp=0] | c9P2Dis=38715528(35.4223%) | c9FullDis=105044990(96.1097%) | depKDis=0(0.0000%)
+       C13 | candCl=38715528(35.4223%) | etpDis=38715528(35.4223%) [bothNone=70581484 bothSame=0 bothDiff=26967056 onlyCand=11748472 onlyEtp=0] | c9P2Dis=38715528(35.4223%) | c9FullDis=105044990(96.1097%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=38715528(35.4223%) | etpDis=38715528(35.4223%) [bothNone=70581484 bothSame=0 bothDiff=26967056 onlyCand=11748472 onlyEtp=0] | c9P2Dis=38715528(35.4223%) | c9FullDis=105044990(96.1097%) | depKDis=0(0.0000%)
+  [C.4 L0 all C0 starts] seededPts=141550514 etpClosed=28419216 (20.0771%) c9P2Win=24188506 (17.0883%) c9FullClosed=122015208 (86.1991%) depSome=42899578 (30.3069%)
+        C0 | candCl=42899578(30.3069%) | etpDis=42899578(30.3069%) [bothNone=98650936 bothSame=0 bothDiff=28419216 onlyCand=14480362 onlyEtp=0] | c9P2Dis=42899578(30.3069%) | c9FullDis=115031296(81.2652%) | depKDis=0(0.0000%)
+        C1 | candCl=42899578(30.3069%) | etpDis=42899578(30.3069%) [bothNone=98650936 bothSame=0 bothDiff=28419216 onlyCand=14480362 onlyEtp=0] | c9P2Dis=42899578(30.3069%) | c9FullDis=115031296(81.2652%) | depKDis=0(0.0000%)
+        Z5 | candCl=42899578(30.3069%) | etpDis=42899578(30.3069%) [bothNone=98650936 bothSame=0 bothDiff=28419216 onlyCand=14480362 onlyEtp=0] | c9P2Dis=42899578(30.3069%) | c9FullDis=115031296(81.2652%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=42899578(30.3069%) | etpDis=42899578(30.3069%) [bothNone=98650936 bothSame=0 bothDiff=28419216 onlyCand=14480362 onlyEtp=0] | c9P2Dis=42899578(30.3069%) | c9FullDis=115031296(81.2652%) | depKDis=0(0.0000%)
+        C3 | candCl=42899578(30.3069%) | etpDis=42899578(30.3069%) [bothNone=98650936 bothSame=0 bothDiff=28419216 onlyCand=14480362 onlyEtp=0] | c9P2Dis=42899578(30.3069%) | c9FullDis=115031296(81.2652%) | depKDis=0(0.0000%)
+       C13 | candCl=42899578(30.3069%) | etpDis=42899578(30.3069%) [bothNone=98650936 bothSame=0 bothDiff=28419216 onlyCand=14480362 onlyEtp=0] | c9P2Dis=42899578(30.3069%) | c9FullDis=115031296(81.2652%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=42899578(30.3069%) | etpDis=42899578(30.3069%) [bothNone=98650936 bothSame=0 bothDiff=28419216 onlyCand=14480362 onlyEtp=0] | c9P2Dis=42899578(30.3069%) | c9FullDis=115031296(81.2652%) | depKDis=0(0.0000%)
+  [C.4 C0 L1 start=0] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C0 L1+ all starts] seededPts=0 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=0 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+  [C.4 C9 L1 start=0] seededPts=83116 etpClosed=0 (0.0000%) c9P2Win=0 (0.0000%) c9FullClosed=0 (0.0000%) depSome=0 (0.0000%)
+        C0 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=83116 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C1 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=83116 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        Z5 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=83116 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+     C2/S3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=83116 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+        C3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=83116 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+       C13 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=83116 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)
+      Z5+3 | candCl=0(0.0000%) | etpDis=0(0.0000%) [bothNone=83116 bothSame=0 bothDiff=0 onlyCand=0 onlyEtp=0] | c9P2Dis=0(0.0000%) | c9FullDis=0(0.0000%) | depKDis=0(0.0000%)

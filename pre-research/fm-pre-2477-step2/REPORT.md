@@ -1207,3 +1207,5 @@ CROSSCHECK_PASS samples=38 totalChecks=527
 | `measure_2477.cpp.txt` | `c9068e30097f3ec9887f626e7f237f2d4009d2906dab6b90bbd3a40ef5ef7451` | 69631 |
 | `rebuild.py` | `9491f400fcb8aac830a34389b2be012843aa252d56511b5a6e9331ce8364053f` | 2376 |
 | `verify_citations.py` | `da2e6eb1001027a5b740467f13ed3f158dc9e66471846ef1951ce56add5cc98e` | 3946 |
+
+本地归档回执：镜像提交 SHA 为 `d37532519db02f6cbc084737fbcc8d4cd172d85d`。该提交已核对包含上述报告正文、全部新 Lean 源码、测量代码文本副本、主干 56 文件摘要与全部日志；本回执行在推送后补记。

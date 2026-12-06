@@ -1,0 +1,7 @@
+=== HYGIENE SCAN (ChanExplore/Step2477/*.lean) ===
+  formal_math/ChanExplore/Step2477/AuditAxioms.lean: code_hits=0
+  formal_math/ChanExplore/Step2477/Candidates.lean: code_hits=0
+  formal_math/ChanExplore/Step2477/CrossCheck.lean: code_hits=0
+  formal_math/ChanExplore/Step2477/StructureLaws.lean: code_hits=0
+  formal_math/ChanExplore/Step2477/Witnesses.lean: code_hits=0
+TOTAL_CODE_HITS=0
