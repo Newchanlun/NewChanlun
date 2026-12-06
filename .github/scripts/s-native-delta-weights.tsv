@@ -1,8 +1,9 @@
 # #1875 ci-time：s_capture_native_testonly --bin 增量测试的耗时权重，秒<TAB>测试名。
 # 只影响 test-feature-delta.sh 经 test-shard.py plan 的 LPT 分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
-# 来源（run 47596456531 attempt 1，PR #2497）：各片 4 线程完成时间戳差值，ignored 记 0，执行项最低记 0.01 s。
+# 来源（run 47596456531 attempt 1，PR #2497）：各片 4 线程完成时间戳差值，ignored 记 0，执行项最低记 0.01 s；
+#   native_history_projection_sweep_positive_real_generations_complete_roots_and_material 按 run 47604374379 1/6 孤立尾部实测校准（12.18 -> 20.70 s）。
 20.92	v3::object_index::tests::native_cut_projection_real_generations_reuse_exact_wire_after_overlay_clear
-12.18	v3::object_index::tests::native_history_projection_sweep_positive_real_generations_complete_roots_and_material
+20.70	v3::object_index::tests::native_history_projection_sweep_positive_real_generations_complete_roots_and_material
 10.73	v3::driver::tests::ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts
 9.29	v3::audit_owner::construction_tests::h1_request_closure_real_owner_multicut_reuses_resolved_roots
 5.34	v3::prepared::tests::p6_source_partitions_real_owner_matches_originals_and_withdrawals
