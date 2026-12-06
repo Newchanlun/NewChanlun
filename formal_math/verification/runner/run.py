@@ -743,9 +743,11 @@ def parse_mountinfo(data):
         major, minor = fields[2].split(b":")
         if not all(n.isdigit() for n in (fields[0], fields[1], major, minor)):
             raise ValueError("mountinfo 挂载 ID 或设备号不是 ASCII 数字")
-        nsfs_root = fields[end + 1] == b"nsfs" and major == b"0" and fields[4] != b"/"
+        point = path(fields[4])
+        nsfs_root = (fields[end + 1] == b"nsfs" and major == b"0" and
+                     bool(os.path.normpath(point).lstrip("/")))
         mounts.append(Mount(int(fields[0]), int(fields[1]), (int(major), int(minor)),
-                            path(fields[3], nsfs_root=nsfs_root), path(fields[4])))
+                            path(fields[3], nsfs_root=nsfs_root), point))
     if not any(m.point == "/" for m in mounts):
         raise ValueError("mountinfo 缺少根挂载")
     return mounts
