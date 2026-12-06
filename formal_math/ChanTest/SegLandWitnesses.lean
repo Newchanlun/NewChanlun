@@ -13,18 +13,18 @@ public import ChanTest.SegLandCases
    `parseSegments .main` 将方向整为下、上，因而不等于 `(segmentTrace .main ...).map Segment.toSeg`，
    但入口价、出口价、包络与来源仍逐项保持（由 `parseSegments_preserves_fields` 保证）。
 2. 无缺口确认条件的析取反例（来自定义 PR `#2522` 验收 `Tie.lean`）：
-   在另一张不共端笔表上，当同侧标准列转折已锁存时，第 7 笔起价与 `tip = 5` 并列且止价 `2`
-   未突破原始首笔终点 `base = 1`，主干 `segmentBreak .main` 与 `segmentTrace .main` 仍确认该段；
+   在另一张不共端笔表上，后列第七笔进入时 `firstTurn` 为 `false`，更新同侧栈后 `turned` 为 `true`；
+   该反向笔从 5 到 2，未破 `base = 1`，仍由转折分支确认，主干 `segmentBreak .main` 与 `segmentTrace .main` 均确认该段；
    并附带核验三项具体事实：非主配置 `⟨.thirdPenBreaksFirst, .extremeVertex⟩` 在 `nonmainPost 0`
    与 `nonmainPost 1` 上的确认差异、`observeBreakMain` 在同向笔 `5 → 0` 上返回 `none`，
    以及 `markFirstAbsorb` 在 `tiePost.tail` 追加两笔后游标由 `4` 变为 `8`。
 3. 取笔管线非空真见证：
-   - 第 79 课上图折线（`sample79Bars`）：在七组涵盖旧笔、新笔、六 K 笔、不共享 K 线笔与两种破平策略、
+   - 沿用取笔桥的十一笔合成折线 `sample79Bars`：在七组涵盖旧笔、新笔、六 K 笔、不共享 K 线笔与两种破平策略、
      两种包含初向的配置上均产 11 笔、3 段（2 段已确认、1 段开放）；在 `⟨.up⟩`、`oldPenRule` 与默认取早上，
-     非空实例化四项管线性质与 `segmentBase` 全记录等式，并在 `start = 11, 12` 时返回空；
+     在该取笔输出上同时验证全行原切片有效、相邻接续及方向、全记录等式、燃料 20 的等式、九笔中已确认段在十一笔中的前缀关系，以及所列越界结果；
    - 第 81 课图二 g（`v81_2g`）：在 `⟨.up⟩`、`oldPenRule` 与默认取早上产 9 笔、3 段
-     （`[0, 3)` 第二种确认、`[3, 6)` 无缺口确认、`[6, 9)` 开放），非空实例化四项管线性质、
-     `segmentBase` 全记录等式与 `start = 9` 返回空。
+     （`[0, 3)` 第二种确认、`[3, 6)` 无缺口确认、`[6, 9)` 开放），验证全行原切片有效、相邻接续及方向、
+     `segmentBase` 全记录等式、燃料 15 的等式、九笔的两条已确认段在十一笔延长表中仍是完整记录前缀，以及 `start = 9` 返回空。
 -/
 
 @[expose] public section
@@ -54,7 +54,7 @@ def rawBarsInt (vertices : List Int) : List (Bar Int) :=
 def pensOfInt (vertices : List Int) : List (Pen Int) :=
   parsePens oldPenRule (klineNormalize ⟨.up⟩ (rawBarsInt vertices))
 
-/-- 将单笔起分型首下标加一以打断相邻共端，保持该笔自身为合法 `Pen Int`。 -/
+/-- 尝试将起分型首下标加一；仍满足异类和至少三根的间距时返回新笔，否则返回原笔。 -/
 def moveHead (p : Pen Int) : Pen Int :=
   let a := { p.start.pivot with first := p.start.pivot.first + 1 }
   if h : a.kind ≠ p.stop.pivot.kind ∧ a.first + 3 ≤ p.stop.pivot.first then
@@ -143,8 +143,8 @@ def tiePost : List (Pen Int) :=
   tieOnePen 24 .up 1 4 ++ tieOnePen 28 .down 6 3 ++ tieOnePen 32 .up 3 5 ++
   tieOnePen 36 .down 5 2
 
-/-- `Tie.lean` 主见证：在笔表不共端且同侧标准列转折已锁存时，第 7 笔起价等于 `tip = 5`
-而止价 `2` 未跌破原始首笔终点 `base = 1`，主干 `segmentBreak .main` 与 `segmentTrace .main` 仍确认该段。 -/
+/-- `Tie.lean` 主见证：在不共端笔表上，后列第七笔进入时 `firstTurn` 为 `false`，更新同侧栈后 `turned` 为 `true`；
+该反向笔从 5 到 2，未破 `base = 1`，仍由转折分支确认。 -/
 theorem witness_tie_unlinked_latched_confirm :
     ¬ (tiePre ++ tiePost).IsChain penLinks ∧
     segmentBreak .main .up tiePre (tiePost.take 6) = none ∧
@@ -184,7 +184,7 @@ theorem witness_tie_auxiliary_facts :
 /-- 构造整数单点 K 线。 -/
 def mkPt (v : Int) : Bar Int := ⟨v, v, le_rfl⟩
 
-/-- 在整数端点 `a`、`b` 间生成 `steps` 步均匀插值点 K 线。 -/
+/-- 取 `k = 0, …, steps - 1`，以 `steps * a + (b - a) * k` 为点价，构造放大 `steps` 倍的等距 K 线，不含右端；`steps = 0` 时为空。 -/
 def interpLeg (a b : Int) (steps : Nat) : List (Bar Int) :=
   (List.range steps).map fun k =>
     let v := a * (steps : Int) + (b - a) * (k : Int)
@@ -196,7 +196,7 @@ def polylineBars (steps : Nat) : List Int → List (Bar Int)
   | [v] => [mkPt (v * (steps : Int))]
   | a :: b :: rest => interpLeg a b steps ++ polylineBars steps (b :: rest)
 
-/-- 第 79 课上图折线的 5 步整数插值点 K 线（含首尾翼）。 -/
+/-- 沿用取笔桥的十一笔合成折线 `sample79Bars`（5 步放大等距点 K 线，含首尾翼）。 -/
 def sample79Bars : List (Bar Int) :=
   [mkPt 1] ++ polylineBars 5 [0, 10, 4, 12, 8, 10, 6, 8, 2, 6, 4, 8] ++ [mkPt 39]
 
@@ -216,8 +216,8 @@ theorem witness_sample79_nonvacuous_all_rules :
     run ⟨.down⟩ (disjointFractalPenRule newPenRule) .preferLater = (11, 3, 2) := by
   decide +kernel
 
-/-- 非空真见证 1b：在 `sample79Bars` 上（`⟨.up⟩`、`oldPenRule` 与默认取早），四项管线性质、
-`segmentBase` 全记录等式与越界起点 `start = 11, 12` 返回空同时实例化并成立。 -/
+/-- 非空真见证 1b：沿用取笔桥的十一笔合成折线 `sample79Bars`（`⟨.up⟩`、`oldPenRule` 与默认取早），
+在该取笔输出上同时验证全行原切片有效、相邻接续及方向、全记录等式、燃料 20 的等式、九笔中已确认段在十一笔中的前缀关系，以及所列越界结果。 -/
 theorem witness_sample79_four_properties_and_oob :
     let ps := parsePens oldPenRule (klineNormalize ⟨.up⟩ sample79Bars)
     let ss := segmentTrace .main ps 0
@@ -247,29 +247,41 @@ set_option maxRecDepth 32768 in
 set_option maxHeartbeats 8000000 in
 /-- 非空真见证 2：在第 81 课图二 g（`rawBarsRat (toRatList v81_2g)`）上，在 `⟨.up⟩`、`oldPenRule`
 与默认取早下经 `parsePens` 产出 9 笔，主干 `segmentTrace .main` 产出第二种确认（`[0, 3)`）、
-无缺口确认（`[3, 6)`）与开放末段（`[6, 9)`），四项管线性质（原始切片有效、相邻连接与方向交替、
-燃料 `15` 确定性、前缀 `6` 延拓稳定）、`segmentBase` 全记录等式与 `start = 9` 返回空同时成立。 -/
+无缺口确认（`[3, 6)`）与开放末段（`[6, 9)`），同时验证全行原切片有效、相邻连接与方向交替、
+`segmentBase` 全记录等式、燃料 `15` 的等式、九笔的两条已确认段在十一笔延长表中仍是完整记录前缀，
+以及 `start = 9` 返回空。 -/
 theorem witness_lesson81_2g_four_properties_and_oob :
     let bars := rawBarsRat (toRatList v81_2g)
     let ps := parsePens oldPenRule (klineNormalize ⟨.up⟩ bars)
     let ss := segmentTrace .main ps 0
+    let psLong := pensOfRat (toRatList (v81_2g ++ [1, 8]))
     ps.length = 9 ∧
+    psLong.length = 11 ∧
     projSegs ss = [(0, 3, some .secondFractal), (3, 6, some .noGap), (6, 9, none)] ∧
     RawValidAll ps (modelRunRows ps 0) ∧
     ss.IsChain (fun s₁ s₂ => s₁.firstPen + 3 + s₁.more.length = s₂.firstPen ∧ s₁.a.dir ≠ s₂.a.dir) ∧
     ((segmentBase ⟨.up⟩ oldPenRule 0 .main).build bars).seq.items = ss.map Segment.toSeg ∧
     segmentTrace.walkMain ps (0 + ·) (ps.drop 0) 15 = ss ∧
-    ((segmentTrace .main (ps.take 6) 0).filter fun s => s.endedBy.isSome) <+:
-      (ss.filter fun s => s.endedBy.isSome) ∧
+    psLong.take 9 = ps ∧
+    (ss.filter fun s => s.endedBy.isSome).length = 2 ∧
+    ((ss.filter fun s => s.endedBy.isSome) <+:
+      ((segmentTrace .main psLong 0).filter fun s => s.endedBy.isSome)) ∧
     (segmentBase ⟨.up⟩ oldPenRule 9 .main).build bars = ⟨⟨[], .nil⟩⟩ := by
   let bars := rawBarsRat (toRatList v81_2g)
+  let barsLong := rawBarsRat (toRatList (v81_2g ++ [1, 8]))
   have h1 := pipeline_main_rawValid_and_extrema ⟨.up⟩ oldPenRule bars 0 .preferEarlier
   have h2 := pipeline_main_wellformed_and_m4_exact ⟨.up⟩ oldPenRule bars 0
   have h3 := pipeline_main_deterministic ⟨.up⟩ oldPenRule bars 0 .preferEarlier
-  have h4 := pipeline_main_confirmed_stable_pen_prefix ⟨.up⟩ oldPenRule bars 6 0 .preferEarlier
+  have h4 := pipeline_main_confirmed_stable_pen_prefix ⟨.up⟩ oldPenRule barsLong 9 0 .preferEarlier
   have hlen : (parsePens oldPenRule (klineNormalize ⟨.up⟩ bars)).length = 9 := by decide +kernel
-  refine ⟨hlen, by decide +kernel, h1.1, h2.2.1, h2.2.2.2.2,
-    h3 15 (by simp [hlen]), h4,
+  have hlenLong : (pensOfRat (toRatList (v81_2g ++ [1, 8]))).length = 11 := by decide +kernel
+  have hpref : (pensOfRat (toRatList (v81_2g ++ [1, 8]))).take 9 =
+      parsePens oldPenRule (klineNormalize ⟨.up⟩ bars) := by decide +kernel
+  have hc2 : ((segmentTrace .main (parsePens oldPenRule (klineNormalize ⟨.up⟩ bars)) 0).filter
+      fun s => s.endedBy.isSome).length = 2 := by decide +kernel
+  refine ⟨hlen, hlenLong, by decide +kernel, h1.1, h2.2.1, h2.2.2.2.2,
+    h3 15 (by simp [hlen]), hpref, hc2,
+    by dsimp only [pensOfRat, barsLong] at h4 hpref ⊢; rw [hpref] at h4; exact h4,
     segmentBase_eq_nil_of_le ⟨.up⟩ oldPenRule 9 .main bars (by omega)⟩
 
 end ChanTest.SegLandWitnesses

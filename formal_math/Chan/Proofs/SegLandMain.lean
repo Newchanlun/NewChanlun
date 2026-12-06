@@ -854,7 +854,7 @@ theorem parseSegments_three_nonmain_eq_map_toSeg (pens : List (Pen P)) (start : 
 
 /-! ## 五、非主配置对照路径与 `cfg ≠ .main` 逐点等式 -/
 
-/-- 证明用的非主配置破坏判定对照模型：不含 `.main` 分支的 `observeBreakMain`。
+/-- 非主配置的破坏判定对照；不调用 `observeBreakMain`，保留原非主分支对 `observeBreak` 的调用。
 与主干 `Chan.Defs.Base.segmentBreak` 在 `cfg ≠ .main` 下的关系由 `segmentBreak_eq_nonmainRef_of_ne_main` 给出。 -/
 def nonmainRefSegmentBreak (cfg : SegRuleConfig) (d : Dir) (before after : List (Pen P)) : Option SegTermKind :=
   match (stdFeatureSeq d (featureSeq d before)).getLast?, after with

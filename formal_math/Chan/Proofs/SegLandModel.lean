@@ -10,10 +10,11 @@ public import Mathlib.Data.List.Infix
 
 说明：
 1. 本模块中的 `WorkCut`、`WorkRow`、`WorkWin`、`modelCutAt`、`modelAtTime`、`modelWinner`、`modelWalk`、
-   `modelRowTrace`、`modelRunRows`、`modelSegmentTrace` 均为证明用的模型定义，直接调用主干
-   `Chan.Defs.Base` 的 `segmentBreak .main`、`observeBreakMain`、`markFirstAbsorb`、`splicePen?`、
-   `editConfirmOnce` 与 `segmentOfPens`。该模型轨迹与主干 `Chan.Defs.Base.segmentTrace .main` 的
-   无前提逐项相等关系由 `Chan.Proofs.SegLandMain.segmentTrace_main_eq_modelSegmentTrace` 给出。
+   `modelRowTrace`、`modelRunRows`、`modelSegmentTrace`：这些结构和函数组成证明模型。`modelAtTime` 调用主干
+   `segmentBreak .main` 和 `segmentOfPens`，`modelCutAt` 调用 `markFirstAbsorb` 与 `splicePen?`，
+   `modelReduceB1` 在无缺口分支调用 `editConfirmOnce`；`observeBreakMain` 由 `segmentBreak .main` 在对应分支调用。
+   该模型轨迹与主干 `Chan.Defs.Base.segmentTrace .main` 的无前提逐项相等关系由
+   `Chan.Proofs.SegLand.segmentTrace_main_eq_modelSegmentTrace` 给出。
 2. 笔表前提谓词直接复用 `Chan.Proofs.PenBridge` 的 `penNear`、`penFar`、`penFits`、`penLinks`、
    `penGeometry`。
 3. 涉及价格载体的定义与定理保持宇宙多态（`P : Type u`、`[LinearOrder P]`）。
@@ -55,7 +56,7 @@ structure WorkCut (P : Type u) [LinearOrder P] where
 def WorkCut.apply (c : WorkCut P) (xs : List (Pen P)) : List (Pen P) :=
   c.head :: xs.drop c.extra
 
-/-- 证明模型用的工作行记录：保存工作段 `seg`、映射后的原列右端点 `endVertex` 与确认下标 `confirmIdx`。 -/
+/-- `WorkRow` 保存工作段、半开右端 `endVertex` 和可选的后侧末笔下标 `confirmIdx`。`rowAt` 负责把起止坐标投回原笔列。`modelAtTime` 写入当前前缀的后侧末笔下标；在 `modelWinner` 选中的首次命中前缀上，它才表示确认位置。 -/
 structure WorkRow (P : Type u) [LinearOrder P] where
   seg : Segment P
   endVertex : Nat
@@ -155,7 +156,7 @@ def modelWinner (i carry : Nat) (ps : List (Pen P)) : Option (WorkWin P) :=
   ps.inits.findSome? (modelAtTime i carry)
 
 /-- 证明模型用的工作行递归推进循环。与主干 `segmentTrace.walkMain` 的逐项对应由
-`Chan.Proofs.SegLandMain.segmentTrace_walkMain_eq_filterMap_modelWalk` 给出。 -/
+`Chan.Proofs.SegLand.segmentTrace_walkMain_eq_filterMap_modelWalk` 给出。 -/
 def modelWalk (pos : Nat → Nat) (ps : List (Pen P)) : Nat → List (WorkRow P)
   | 0 => []
   | fuel + 1 =>
@@ -213,7 +214,7 @@ def rawSegmentOfRow (pens : List (Pen P)) (r : WorkRow P) : Option (Segment P) :
 
 /-- 证明模型用的 `Segment P` 轨迹入口：对每条工作行按原切片调用 `segmentOfPens`。
 与主干 `Chan.Defs.Base.segmentTrace .main` 的无前提相等定理见
-`Chan.Proofs.SegLandMain.segmentTrace_main_eq_modelSegmentTrace`。 -/
+`Chan.Proofs.SegLand.segmentTrace_main_eq_modelSegmentTrace`。 -/
 def modelSegmentTrace (pens : List (Pen P)) (start : Nat) : List (Segment P) :=
   (modelRowTrace pens start).filterMap (rawSegmentOfRow pens)
 
@@ -238,7 +239,7 @@ structure PenMapInv (origPens : List (Pen P)) (pos : Nat → Nat) (ps : List (Pe
 
 /-! ## 三、特征推进、顺序与笔链基础引理 -/
 
-/-- 单步向单元素标准特征栈压入新元素时，右转判定与合并结果的闭式刻画。 -/
+/-- 在新元素近端未沿 `d` 严格越过旧近端时，刻画向单元素栈压栈后的右转和合并结果。 -/
 theorem single_step (d : Dir) (m e : FeatureElem P)
     (cap : advances d (penNear d m.range) (penNear d e.range) = false) :
     let u := pushFeature d e [m]
@@ -258,11 +259,8 @@ theorem pen_sep (p : Pen P) :
   p.stop.separated p.start.pivot (by simp [p.linked])
 
 /-- 相邻共端（`penLinks`）的两笔起笔方向相异。 -/
-theorem dir_next {a b : Pen P} (h : penLinks a b) : a.dir ≠ b.dir := by
-  obtain ⟨hn, _⟩ := pen_sep a
-  change a.stop.pivot = b.start.pivot at h
-  rw [h] at hn
-  cases ha : a.start.pivot.kind <;> cases hb : b.start.pivot.kind <;> simp_all [Pen.dir]
+theorem dir_next {a b : Pen P} (h : penLinks a b) : a.dir ≠ b.dir :=
+  Chan.Proofs.PenBridge.pen_dir_ne_of_link h
 
 /-- 在二值方向上，若 `a ≠ b` 且 `a ≠ d`，则 `b = d`。 -/
 theorem other_dir {a b d : Dir} (h : a ≠ b) (hd : a ≠ d) : b = d := by
@@ -432,7 +430,7 @@ theorem rawValid_of_rawValidAll {pens : List (Pen P)} {rs : List SegRow}
     (h : RawValidAll pens rs) : RawValid pens rs :=
   fun r hr _ => h r hr
 
-/-- 在共端链、长度至少三且奇数、原始前三笔共交及首尾顺向推进条件下，原始切片通过 `segmentOfPens`。 -/
+/-- 原笔表共端、`s + 3 ≤ e ≤ pens.length`、`e - s` 为奇数、原前三笔共交且首尾顺向推进时，该原切片通过 `segmentOfPens`。 -/
 theorem segmentOfPens_raw_of_parts {pens : List (Pen P)} {s e : Nat}
     {reason : Option SegTermKind}
     (ch : pens.IsChain penLinks)
@@ -571,7 +569,7 @@ theorem hullOfPens_extrema {ps : List (Pen P)} {r : Bar P} {sp : Span}
       · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hmem
         exact ⟨q, List.mem_cons_of_mem _ hq, hy_eq⟩
 
-/-- `Chan.Defs.Base.editConfirmOnce 0 (a :: as)` 与 `modelSweep1 a as` 逐点相等。 -/
+/-- 令 `c := modelSweep1 a as`，则 `editConfirmOnce 0 (a :: as) = (c.apply as, c.extra)`。 -/
 theorem editConfirmOnce_zero_cons (a : Pen P) (as : List (Pen P)) :
     editConfirmOnce 0 (a :: as) = ((modelSweep1 a as).apply as, (modelSweep1 a as).extra) := by
   cases as with
@@ -741,7 +739,7 @@ theorem editConfirmOnce_good (d : Dir) (j : Nat) (ps : List (Pen P))
         · exact hg p (by simp) r
         · exact g p mem r
 
-/-- 在前缀 `pre` 末尾定位到 `a` 时，`editConfirmOnce pre.length (pre ++ a :: rest)` 直接由 `modelSweep1` 给出。 -/
+/-- `a` 位于 `pre` 之后，下标为 `pre.length`；输出为 `(pre ++ (modelSweep1 a rest).apply rest, (modelSweep1 a rest).extra)`。 -/
 theorem editConfirmOnce_append (pre : List (Pen P)) (a : Pen P) (rest : List (Pen P)) :
     editConfirmOnce pre.length (pre ++ a :: rest) =
       (pre ++ (modelSweep1 a rest).apply rest, (modelSweep1 a rest).extra) := by

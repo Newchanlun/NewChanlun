@@ -196,7 +196,7 @@ private theorem observeBreakMain_aux (d : Dir) (tip base : P) (xs : List (Pen P)
       have recur := ih L m hn hf (i + 1)
       simp [observeBreakMain, scanLand, cab, eq, recur]
 
-/-- 主干 `observeBreakMain` 在第一种情况（无缺口）、共端链与单向几何下的闭式等价定理。 -/
+/-- 在无缺口模式下，若 `f :: xs` 共端、满足 `penGeometry d` 且 `f.dir ≠ d`，从同侧单元素栈、空第二栈和两个 `false` 标记启动的 `observeBreakMain` 等于以 `f` 的端价初始化的 `scanLand`。 -/
 theorem observeBreakMain_noGap_eq_scanLand (d : Dir) (f : Pen P) (xs : List (Pen P)) (i j : Nat)
     (hc : (f :: xs).IsChain penLinks) (hg : penGeometry d (f :: xs)) (hr : f.dir ≠ d) :
     observeBreakMain d .noGap f.start.pivot.extreme f.stop.pivot.extreme i [modelElem f j] [] false false xs =
@@ -1303,7 +1303,7 @@ private theorem modelWalk_wellformed_chain (pensLen : Nat) (pos : Nat → Nat)
           · exact hdl_tl x hmem
 
 /-- 证明模型工作行轨迹的完整良构定理（前提：共端链 `penLinks`、双向几何 `penGeometry` 与 `start ≤ pens.length`）。
-任意起点版本见 `Chan.Proofs.SegLandMain.modelRowTrace_wellformed_any_start`。 -/
+任意起点版本见 `Chan.Proofs.SegLand.modelRowTrace_wellformed_any_start`。 -/
 theorem modelRowTrace_wellformed (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) (hstart : start ≤ pens.length) :
     let rs := modelRowTrace pens start

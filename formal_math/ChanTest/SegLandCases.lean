@@ -6,8 +6,8 @@ public import Mathlib.Algebra.Order.Ring.Rat
 /-!
 # 线段主配置 26 组判例内核回归测试（#2517）
 
-本模块在主干 `Chan.Defs.Base.segmentTrace .main` 与 `Chan.Defs.Base.parseSegments .main` 上，
-对 `#2474` 第六步独审 R4 核过的 26 组判例期望表逐格做 Lean 内核求值（`decide +kernel`）。
+26 格逐格在 `segmentTrace .main` 上核对切点与终结方式；另在 `Segment.toSeg` 和 `parseSegments .main`
+两个出口核对第 79 课五格的第二段极值。
 各组输入均在未缩放有理数 `ℚ` 上构造点 K 线，并经主干 `klineNormalize ⟨.up⟩` 与 `parsePens oldPenRule` 解析成笔列。
 
 26 组按证据来源分开标注：

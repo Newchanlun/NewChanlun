@@ -9,8 +9,8 @@ public import Chan.Proofs.SegLandBase
 1. 尾部无赢家引理 `rewrite_tail_no_winner`（不要求确认笔起点与 `tip` 相异）；
 2. 工作行证明模型的延拓稳定定理 `modelWalk_stable`、`modelRowTrace_stable`、`modelRowTrace_stable_append`
    与 `modelRowTrace_stable_endpoints`（前提要求于延长后的整条笔表）；
-3. 二态闭合不变式 `LandInv` 与工作行证明模型的原始切片有效定理 `modelRowTrace_rawValidAll`、
-   `modelRowTrace_rawValid`（覆盖已确认段与未完成末段）。
+3. 二态闭合不变式 `LandInv` 与工作行证明模型的原始切片有效定理：`modelRowTrace_rawValidAll` 覆盖全部行，
+   包括开放末行；`modelRowTrace_rawValid` 只要求已确认行有效。
 
 主干 `Chan.Defs.Base.segmentTrace .main` 的对应公开定理见 `Chan.Proofs.SegLandMain`。
 -/
@@ -237,8 +237,7 @@ private theorem landIdx_three_none (d : Dir) (tip2 : P) (i : Nat) (cX x : Pen P)
         simp [hbr_x]
       rw [ite_eq_left hx_opp, ite_eq_right hcond_x]
 
-/-- 尾部无赢家引理：确认笔 `cX` 位于 `u0 :: (mid ++ s :: cX :: rem)` 尾部且 `rem` 至多含一根
-未沿 `d` 严格越过 `cX.start` 的笔时，`modelWinner 0 0` 返回 `none`（不要求 `cX.start ≠ tip`）。 -/
+/-- 令 `qs := u0 :: (mid ++ s :: cX :: rem)`。若 `qs` 共端且满足双向几何，`u0`、`cX` 反向，`s` 同向且其止枢轴等于 `cX` 起枢轴、止价不越 `tip`，`mid` 满足 `skips`，`rem` 为空或仅有一支止价未沿 `d` 越过 `cX` 起价的同向笔，则 `modelWinner 0 0 qs = none`。无需 `cX` 起价异于 `tip`。 -/
 theorem rewrite_tail_no_winner (d : Dir) (tip : P) (u0 : Pen P) (mid : List (Pen P))
     (s cX : Pen P) (rem : List (Pen P))
     (hu : u0.dir ≠ d) (hs : s.dir = d) (hcX : cX.dir ≠ d)
@@ -1568,7 +1567,7 @@ private theorem modelWalk_rawValidAll (origPens : List (Pen P)) (pos : Nat → N
         exact ih pos' res.1 ⟨hpm', hch', hg', Or.inr (by rwa [hpos'_0]), hrawTail'⟩ row htail_mem
 
 /-- 证明模型工作行轨迹的原始切片有效定理（前提：共端链 `penLinks`、双向几何 `penGeometry` 与
-`start ≤ pens.length`，覆盖已确认段与未完成末段）。任意起点版本见 `Chan.Proofs.SegLandMain.modelRowTrace_rawValidAll_any_start`。 -/
+`start ≤ pens.length`，覆盖已确认段与未完成末段）。任意起点版本见 `Chan.Proofs.SegLand.modelRowTrace_rawValidAll_any_start`。 -/
 theorem modelRowTrace_rawValidAll (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) (hstart : start ≤ pens.length) :
     RawValidAll pens (modelRunRows pens start) := by
