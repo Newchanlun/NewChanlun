@@ -58,7 +58,9 @@ function fixture(t: { after: (fn: () => void) => void }) {
   return { repo, git, base, drainRoot, worktree, checkpoint, merge, path, fact, admissions: () => admissions };
 }
 
-describe("accepted-merge-drain", { concurrency: 6 }, () => {
+// runAcceptedSwarmMerge 会并发向 stdout 打印归并完成行，Node 22.23.5 node:test 下并发子测试会与
+// FileTest#processRawBuffer IPC 分帧相撞报 Unable to deserialize cloned data；串行仅 ~11s，不影响 sandcastle-ts 墙钟。
+describe("accepted-merge-drain", () => {
   test("冻结后旧 sandcastle 清单的新归并在首个副作用前拒绝，解冻后同一清单正常完成", async t => {
     const f = fixture(t);
     assert.match(await drain(f.drainRoot, "freeze"), /"draining"/);
