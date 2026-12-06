@@ -135,7 +135,11 @@ fn err(e: impl std::fmt::Display) -> String {
     format!("QResourcesInvalid：{e}")
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 pub(super) mod tests {
     use super::*;
     use serde_json::json;

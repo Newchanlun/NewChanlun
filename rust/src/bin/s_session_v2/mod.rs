@@ -3524,7 +3524,11 @@ mod tests {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod tests {
     use super::*;
 
@@ -5472,7 +5476,11 @@ impl ControlFacts {
 
 pub(crate) mod mixed_control;
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 pub(crate) fn with_mixed_control_fixture(run: impl FnOnce(&Connection)) {
     tests::with_mixed_control_fixture(run)
 }

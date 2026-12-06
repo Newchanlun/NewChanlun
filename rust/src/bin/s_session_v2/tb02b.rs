@@ -373,7 +373,11 @@ pub(super) fn build(
     (b.objects, relations)
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod version_contract_tests {
     use super::*;
 

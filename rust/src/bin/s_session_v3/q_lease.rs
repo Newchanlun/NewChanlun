@@ -190,7 +190,11 @@ fn pending(lease: &Lease) -> u64 {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod tests {
     use super::*;
     use serde_json::json;

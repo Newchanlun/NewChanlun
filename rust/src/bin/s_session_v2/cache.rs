@@ -2341,6 +2341,7 @@ mod tests {
         MEMO.with(|m| m.borrow().retained_bytes())
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn batch_headers_share_budget_without_forcing_certificate_eviction() {
         configure(1 << 20);
@@ -2387,6 +2388,7 @@ mod tests {
         configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn diagnostic_reuse_outcomes_follow_real_gates_without_changing_bytes() {
         for (key, family) in [
@@ -2498,6 +2500,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn diagnostic_capacity_counts_distinguish_eviction_from_admission() {
         configure(1 << 20);
@@ -2566,6 +2569,7 @@ mod tests {
         configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn graph3_missing_both_delta_certificates_never_resumes() {
         configure(1 << 20);
@@ -2588,6 +2592,7 @@ mod tests {
         configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn graph_domains_require_every_historical_batch_proof_and_nonempty_maps() {
         configure(1 << 20);
@@ -2612,6 +2617,7 @@ mod tests {
         configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn graph3_parameter_originals_and_cold_proof_are_bound_to_the_root() {
         configure(1 << 20);
@@ -2659,6 +2665,7 @@ mod tests {
         configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn certificate_eviction_accounts_for_still_owned_original_bytes() {
         configure(1 << 20);
@@ -2819,6 +2826,7 @@ mod tests {
         configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn evicted_certificates_cannot_be_retained_or_reused_by_old_root_handles() {
         configure(1 << 20);
@@ -2856,6 +2864,7 @@ mod tests {
         configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn root_survives_and_handles_fill_only_the_shared_budget() {
         let base = rows(2);
@@ -2892,6 +2901,7 @@ mod tests {
         assert!(handle_get_blob("batch-bb", &[b'x'; 64], &[0u8; 32]).is_none());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn root_proof_keys_and_entries_count_toward_the_same_budget() {
         configure(0);
@@ -2911,6 +2921,7 @@ mod tests {
         configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn growing_root_evicts_handles_instead_of_dropping_everything() {
         let small = rows(2);
@@ -2946,6 +2957,7 @@ mod tests {
         assert!(memo_total() <= limit);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn oversized_new_root_keeps_previous_verified_prefix_usable() {
         let small = rows(2);
@@ -3011,6 +3023,7 @@ mod tests {
     }
 
     /// #1394：原件证明逐键绑定，不能由相同摘要、遗漏键或失效谱系替代。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn audit_prefix_requires_the_same_verified_originals_not_only_the_digest() {
         configure(1 << 20);
@@ -3083,6 +3096,7 @@ mod tests {
     /// #1394 第三段缓存合同：**摘要值相同但原件不同**时，图域句柄一律不复用。
     /// 覆盖根行、节点 payload、节点声明长度、槽顺序与子依赖原件五处；本测试只断言缓存层
     /// 的复用门，不声称构造生产 SHA256 碰撞。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn identical_digest_with_different_originals_never_reuses() {
         configure(1 << 20);
@@ -3171,6 +3185,7 @@ mod tests {
 
     /// #1394 第三段：单一预算同时约束读集与保留量；超限先驱逐可丢弃句柄，仍不够只失去复用，
     /// 绝不把限额不足判成存储损坏。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn single_budget_bounds_read_set_and_retained_certificates() {
         configure(1 << 20);
@@ -3201,6 +3216,7 @@ mod tests {
         assert_eq!(memo_total(), 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn verified_handle_requires_identical_closure_and_identity_are_checked() {
         configure(4096);
@@ -3256,6 +3272,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn zero_limit_disables_cache_entirely() {
         configure(0);
@@ -3287,6 +3304,7 @@ mod tests {
     }
 
     /// #1394：临时读集的节点原件只在**同一次捕获**内复用；捕获结束即作废，不得跨捕获。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn capture_scope_is_temporary_and_never_spans_captures() {
         configure(1 << 20);
@@ -3311,6 +3329,7 @@ mod tests {
     }
 
     /// #1394：写前作废临时读集，写后重读必须重新读新鲜行。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn end_capture_drops_the_temporary_read_set() {
         configure(1 << 20);
@@ -3323,6 +3342,7 @@ mod tests {
 
     /// #1394 第三段：读集的**瞬时**安全帽是本次捕获的读集上限；它与单一预算同时约束，
     /// 且单一预算是保留量的唯一上限——两个上限不得被当成一个「total」混算。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn transient_read_set_cap_and_single_budget_both_bind() {
         // 读集条目记账 = payload + 64（独占字节）+ 32 + 64（条目本身）。
@@ -3353,6 +3373,7 @@ mod tests {
     }
 
     /// #1394 第三段：单条过大只跳过自己（不因装不下而驱逐其他仍可复用的句柄）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn oversized_item_never_evicts_reusable_handles() {
         let one = handle_cost("batch-a".len(), 64, true);
@@ -3374,6 +3395,7 @@ mod tests {
 
     /// #1394 第三段：`configure(0)` 下不留任何跨请求保留（句柄、证书、读集都不留），
     /// 读路径仍必须能无缓存地严格重核。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn zero_limit_keeps_no_retention_at_all() {
         configure(0);
@@ -3389,6 +3411,7 @@ mod tests {
     }
 
     /// #1394：证据图格式是缓存身份的一部分——同 session/catalog/profile 但格式不同不得复用已核前缀。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn evidence_format_tag_is_part_of_the_verified_root_identity() {
         let with_format = |graph: &str| {

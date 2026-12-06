@@ -1627,11 +1627,19 @@ fn entry_exists(directory: &File, name: &str) -> io::Result<bool> {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 #[path = "../../../../s_session/tests/issue1527_recovery/anchor_tests.rs"]
 mod tests;
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 #[path = "../../../../s_session/tests/issue1527_recovery/b2b3_terminal_tests.rs"]
 mod b2b3_terminal_tests;
 #[cfg(test)]

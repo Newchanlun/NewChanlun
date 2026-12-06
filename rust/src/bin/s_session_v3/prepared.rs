@@ -4252,6 +4252,7 @@ pub(crate) mod tests {
             .query_map([],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?))).unwrap().collect::<Result<_,_>>().unwrap()
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn real_nonempty_commits_bind_history_and_revision_to_true_control_and_sources() {
         let mut f = Fixture::new();
@@ -4409,6 +4410,7 @@ pub(crate) mod tests {
             );
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_fields_plain_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots() {
         fixed_fields_four_real_commits(s_allocation::Mode::Ordinary);
@@ -4448,6 +4450,7 @@ pub(crate) mod tests {
         f.publish(&e, &t).unwrap();
         assert_eq!(meta_i64(&f.conn, "generation").unwrap(), 2);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_fields_plain_real_second_commit_fk_failure_rolls_back_every_persistent_row() {
         fixed_fields_commit_rollback(s_allocation::Mode::Ordinary);
@@ -4464,6 +4467,7 @@ pub(crate) mod tests {
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
         assert!(!budget.ledger_health().invariant_broken);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn generic_business_store_keeps_legacy_owned_layout() {
         #[allow(
@@ -4980,6 +4984,7 @@ pub(crate) mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn late_failure_rolls_back_real_nodes_indices_and_catalog_then_same_runtime_retries() {
         let mut f = Fixture::new();
@@ -5007,6 +5012,7 @@ pub(crate) mod tests {
         assert_eq!(f.publish(&e, &token).unwrap().generation, 1);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn damaged_current_catalog_is_rejected_before_generating_or_advancing() {
         let mut f = Fixture::new();
@@ -5026,6 +5032,7 @@ pub(crate) mod tests {
         assert_eq!(count(&f.conn, "s_clock_events"), 5);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn sqlite_commit_failure_cannot_return_a_receipt_or_keep_real_prepared_state() {
         check_sqlite_commit_failure(None);
@@ -5208,6 +5215,7 @@ pub(crate) mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn initial_catalog_corruption_and_wrong_begin_are_rejected_without_content_writes() {
         let mut f = Fixture::new();

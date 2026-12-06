@@ -278,6 +278,7 @@ mod tests {
             max_operation_bytes: total,
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_all_charge_kinds_share_atomic_caps() {
         for kind in [
@@ -306,6 +307,7 @@ mod tests {
             }
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_mixed_charge_origin_and_closed_retained_release() {
         let owner = AdmissionRamLedger::new(limits(4096)).unwrap();
@@ -337,6 +339,7 @@ mod tests {
         );
         assert!(owner.snapshot().unwrap().job_peak > baseline);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_fixed_metadata_must_fit_before_parent_exists() {
         let n = AdmissionRamLedger::metadata_bytes().unwrap() as u64;
@@ -355,6 +358,7 @@ mod tests {
             "max_staged_bytes":"1000000", "max_store_bytes":"1000000"
         })).unwrap()
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_two_domain_job_acceptance_and_full_cap_duplicates() {
         use newchan_rust::s_content::{
@@ -417,6 +421,7 @@ mod tests {
             AdmissionRamLedger::metadata_bytes().unwrap()
         );
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_dedup_rejection_preserves_node_counts_and_wire() {
         use newchan_rust::s_content::{
@@ -468,6 +473,7 @@ mod tests {
             );
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_parsers_run_without_native_feature_and_keep_original_grammar() {
         let owner = AdmissionRamLedger::new(limits(1 << 20)).unwrap();
@@ -493,6 +499,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_parse_refusal_precedes_owned_json_and_shape_kernel_stays_original() {
         let owner = AdmissionRamLedger::new(limits(CodecWork::metadata_bytes() + 1)).unwrap();
@@ -534,6 +541,7 @@ mod tests {
             })
             .unwrap();
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_grant_tree_is_metered_and_failed_growth_keeps_disk_accounting() {
         use newchan_rust::s_content::{
@@ -593,6 +601,7 @@ mod tests {
             assert_eq!(owner.snapshot().unwrap().job_live, baseline);
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_rejected_parse_does_not_invoke_parser() {
         use crate::v3::business_json::{mixed_parse_admitted, MixedJsonError};
@@ -654,6 +663,7 @@ mod tests {
             }
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_sql_raw_projection_preserves_values_and_type_error_order() {
         use crate::v3::business_json::scoped_legacy::{project_raw_history_row, MixedSqlError};
@@ -688,6 +698,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_projection_replacement_keeps_old_owner_until_new_permitted() {
         use crate::v3::business_json::scoped_legacy::{Field, ProjectionKind, ScopedLegacyRecord};
@@ -718,6 +729,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_sql_object_projection_keeps_lifecycle_before_json_and_optional_reads() {
         use crate::v3::business_json::scoped_legacy::{project_object_row, MixedSqlError};
@@ -773,6 +785,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_fact_collect_defers_json_and_project_preserves_first_error() {
         use crate::v3::business_json::scoped_legacy::{collect_fact_row, project_fact};
@@ -817,6 +830,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_fact_asof_filter_never_parses_excluded_json() {
         use crate::v3::business_json::scoped_legacy::{filter_fact_lifecycle, project_fact};
@@ -851,6 +865,7 @@ mod tests {
             );
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_cache_same_parent_shares_closed_parent_copies_failed_parent_rejects() {
         use crate::v3::native_shared::NativeArc;
@@ -916,6 +931,7 @@ mod tests {
             .unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_family_sql_projection_and_raw_bars_preserve_originals() {
         use crate::v3::business_json::scoped_legacy::{project_family_row, project_raw_bars};
@@ -970,6 +986,7 @@ mod tests {
         }).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_reachability_preserves_collect_before_decode() {
         use crate::v3::business_json::MixedJsonError;
@@ -988,6 +1005,7 @@ mod tests {
         }).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_audit_walk_verify_matches_original_three_way_and_failures() {
         use crate::v3::audit_budget::LegacyObserver;
@@ -1284,6 +1302,7 @@ mod tests {
         crate::cache::configure(0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_raw_collect_enrich_validate_matches_original() {
         use crate::v3::audit_budget::LegacyObserver;
@@ -1410,6 +1429,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_real_root_capture_matches_original_and_meta_errors() {
         use crate::v3::audit_budget::LegacyObserver;
@@ -1546,6 +1566,7 @@ mod tests {
         });
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_complete_root_matches_original_real_history() {
         use crate::v3::audit_budget::LegacyObserver;
@@ -1665,6 +1686,7 @@ mod tests {
         });
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_complete_root_cross_parent_retains_prefix_and_typed_failure() {
         use crate::v3::audit_budget::LegacyObserver;
@@ -1798,6 +1820,7 @@ mod tests {
             crate::cache::configure(0);
         });
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_control_history_matches_real_committed_messages() {
         use crate::v2::mixed_control::{self, history};
@@ -1867,6 +1890,7 @@ mod tests {
         });
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_control_history_matches_original_first_errors() {
         use crate::v2::mixed_control::history;
@@ -1951,6 +1975,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_control_catalog_matches_original() {
         use crate::v2::mixed_control as control;
@@ -2007,6 +2032,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_control_clock_matches_original_strict_parser() {
         use crate::v2::mixed_control as control;
@@ -2048,6 +2074,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_control_schema_epoch_matches_original() {
         use crate::v3::audit_budget::LegacyObserver;
@@ -2168,6 +2195,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_profile_binding_preserves_sources_and_first_errors() {
         use crate::v3::audit_budget::LegacyObserver;
@@ -2314,6 +2342,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_ram_sql_node_acceptance_is_fresh_and_rejects_corrupt_original() {
         use crate::v3::audit_budget::LegacyObserver;
@@ -2514,6 +2543,7 @@ mod tests {
             Ok::<_,sc::CodecError>(())
         }).unwrap();
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_private_real_parent_ram_refusal_releases_and_preserves_cache() {
         use crate::v3::admission_anchor::{test_prepare_mixed, CommandAccounting};
@@ -2602,6 +2632,7 @@ mod tests {
             crate::cache::configure(0);
         });
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_terminal_written_ram_matches_real_cache_permits_and_eviction() {
         use crate::v3::admission_anchor::{test_prepare_mixed, CommandAccounting};
@@ -2690,6 +2721,7 @@ mod tests {
         });
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn mixed_prepared_two_real_domains_share_caps_and_refusal_atomicity() {
         use crate::v3::admission_anchor::test_prepare_mixed_caps;

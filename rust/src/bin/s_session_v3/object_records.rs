@@ -2457,6 +2457,7 @@ mod tests {
         assert_eq!(small.live(), small_baseline);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn typed_generated_and_wire_match_sealed_row_and_public_projection() {
         let mut fixture = fixture();
@@ -2502,6 +2503,7 @@ mod tests {
         assert!(groups > 0, "本用例需要至少一个组");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fractal_generated_and_wire_match_full_oracle_bytes() {
         let mut fixture = fixture();
@@ -2569,6 +2571,7 @@ mod tests {
         assert!(fractals > 0, "本用例需要至少一个可判的 TOP/BOTTOM 窗口");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn shape_generated_and_wire_match_old_shape_oracle() {
         let mut fixture = fixture();
@@ -2647,6 +2650,7 @@ mod tests {
         assert!(classified >= 3, "本用例需要至少三个可判窗口");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn new_birth_placeholder_old_batch_and_withdrawn_lifecycle_cover_public_fields() {
         let mut fixture = fixture();
@@ -2741,6 +2745,7 @@ mod tests {
 
     /// 旧记录**直接**在当前代发布：原生成记录（generation=1）不重造，只用调用方给的
     /// `current_generation=2` 组装当前代快照；活动与撤回两种生命期都可构造，源记录/身份不变。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn old_record_republishes_at_current_generation_without_rebuilding_the_source() {
         let mut fixture = fixture();
@@ -2835,6 +2840,7 @@ mod tests {
         assert!(matches!(error, RecordError::Life { .. }), "{error}");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn bad_lifecycles_are_rejected_with_one_rule_set() {
         let mut fixture = fixture();
@@ -2982,6 +2988,7 @@ mod tests {
         .expect("合法生命期");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn missing_extra_and_cross_kind_records_are_rejected() {
         let mut fixture = fixture();
@@ -3077,6 +3084,7 @@ mod tests {
     }
 
     /// 共享大载荷不展开：装配的读集不得触碰载荷闭包的**真子图**；wire 借的就是生成态同根。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn assembly_borrows_large_roots_without_expanding_payload_subgraph() {
         let mut fixture = fixture();
@@ -3156,6 +3164,7 @@ mod tests {
 
     /// CC-006 两种编码各走自己的边：生成态 `input_refs` 是原配方数值叶，公开 wire 直接消费
     /// producer 同次构造的 `wire_input_refs`（文本叶），装配不展开其子图。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn shape_wire_consumes_producer_wire_input_refs_without_expanding_sources() {
         let mut fixture = fixture();
@@ -3287,6 +3296,7 @@ mod tests {
 
     /// 逐字相等是**生成态**的义务：这里把声明的 exact 字段集与真实产出对拍，防止日后有人加字段
     /// 却忘了同步本模块（生成态与公开 wire 各两组）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn produced_records_match_declared_exact_field_sets() {
         let mut fixture = fixture();
