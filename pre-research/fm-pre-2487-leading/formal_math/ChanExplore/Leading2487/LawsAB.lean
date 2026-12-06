@@ -125,6 +125,7 @@ theorem interfaceLaws_of_pointwise_eq {r1 r2 : BlockRule.{u}}
   have hpx := preferred_congr_of_rank_eq r1 r2 k xs past i j (hr k xs past i)
   have hpy := preferred_congr_of_rank_eq r1 r2 k ys past i j (hr k ys past i)
   unfold checkStageInterfaceLaws at h ⊢
+  dsimp only at h ⊢
   rw [hr k xs past i j, hc k xs past i j,
       hr k (xs.map (Seg.mapEmb f)) past i j, hc k (xs.map (Seg.mapEmb f)) past i j,
       hr k (xs.map dualSeg) past i j, hc k (xs.map dualSeg) past i j,
@@ -631,16 +632,18 @@ theorem ruleB1_zero_carryBounded3 (sub : BlockRule.{u}) :
             simp [List.extract]; omega
           unfold extRun
           cases hdrop : (xs.extract i (s + 3)).drop start with
-          | nil => omega
+          | nil => simp
           | cons a rest =>
             cases rest with
-            | nil => omega
+            | nil => simp
             | cons b rest2 =>
               cases rest2 with
-              | nil => omega
+              | nil => simp
               | cons c tail =>
                 have htail : tail.length = 0 := by
-                  rw [hdrop] at hrem; simp at hrem; omega
+                  rw [hdrop] at hrem
+                  simp only [List.length_cons] at hrem
+                  omega
                 have ht0 : tail = [] := List.eq_nil_of_length_eq_zero htail
                 subst ht0
                 dsimp only

@@ -20,8 +20,9 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2479-audit` | 82 | 49 | 1200343 |
 | `fm-pre-2479-extreme` | 52 | 41 | 817937 |
 | `fm-pre-2480-scan` | 959 | 607 | 3493075 |
+| `fm-pre-2484-audit` | 19 | 5 | 53668 |
 | `fm-pre-2484-b17` | 14 | 3 | 171616 |
-| `fm-pre-2487-leading` | 83 | 74 | 1756807 |
+| `fm-pre-2487-leading` | 93 | 78 | 2019756 |
 | `fm-pre-2493-dual` | 168 | 132 | 3424482 |
 | `fm-pre-2493-dual-audit` | 282 | 202 | 5510498 |
 | `fm-pre-2493-measure` | 83 | 61 | 1765858 |
@@ -68,4 +69,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **10870** | **7409** | **101509057** |
+| **TOTAL** | **10899** | **7418** | **101825674** |

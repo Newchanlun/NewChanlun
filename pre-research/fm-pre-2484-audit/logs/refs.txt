@@ -1,0 +1,4 @@
+formal_math/Chan/Hypotheses/Dynamics.lean 101 1
+formal_math/HISTORY.md 21 2
+formal_math/formalization.yaml 1193 2
+formal_math/statement-lock.json 3428 1

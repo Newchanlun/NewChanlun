@@ -1,0 +1,85 @@
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (0.64s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.74s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.74s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.62s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.77s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.69s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.78s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.73s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.67s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.65s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.73s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.82s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.77s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.84s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.69s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.64s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (1.97s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (3.90s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.50s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.71s)
+[BUILD] Chan.Defs.Level.CleanSplit
+[OK] Chan.Defs.Level.CleanSplit (0.79s)
+[BUILD] Chan.Proofs.CleanSplitBase
+[OK] Chan.Proofs.CleanSplitBase (2.34s)
+[BUILD] Chan.Proofs.CleanSplitLaws
+[OK] Chan.Proofs.CleanSplitLaws (2.92s)
+[BUILD] Chan.Proofs.CleanSplitRelations
+[OK] Chan.Proofs.CleanSplitRelations (8.05s)
+[BUILD] Chan.Defs.Base.Kline
+[OK] Chan.Defs.Base.Kline (0.74s)
+[BUILD] Chan.Defs.Base.Fractal
+[OK] Chan.Defs.Base.Fractal (0.73s)
+[BUILD] Chan.Defs.Base.Pen
+[OK] Chan.Defs.Base.Pen (0.95s)
+[BUILD] Chan.Defs.Base.Segment
+[OK] Chan.Defs.Base.Segment (1.04s)
+[BUILD] Chan.Proofs.PenBridge
+[OK] Chan.Proofs.PenBridge (1.02s)
+[BUILD] Chan.Proofs.SegLandModel
+[OK] Chan.Proofs.SegLandModel (4.57s)
+[BUILD] Chan.Proofs.CleanSplitUpper
+[OK] Chan.Proofs.CleanSplitUpper (3.07s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.73s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.71s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.77s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.99s)
+[BUILD] Chan.Proofs.RealEndpoints
+[OK] Chan.Proofs.RealEndpoints (4.30s)
+[BUILD] ChanExplore.Leading2487.Defs
+[OK] ChanExplore.Leading2487.Defs (1.23s)
+[BUILD] ChanExplore.Leading2487.LawsCore
+[OK] ChanExplore.Leading2487.LawsCore (1.47s)
+[BUILD] ChanExplore.Leading2487.LawsAB
+[OK] ChanExplore.Leading2487.LawsAB (2.66s)
+[BUILD] ChanExplore.Leading2487.LawsC
+[OK] ChanExplore.Leading2487.LawsC (2.78s)
+[BUILD] ChanExplore.Leading2487.Relations
+[OK] ChanExplore.Leading2487.Relations (2.04s)
+[BUILD] ChanExplore.Leading2487.UpperAndCleanSplit
+[OK] ChanExplore.Leading2487.UpperAndCleanSplit (2.10s)
+DONE: 42 modules up to date.

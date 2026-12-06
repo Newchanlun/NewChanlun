@@ -1,0 +1,1278 @@
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.OpUnit.center.inj []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.OpUnit.center.injEq [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.OpUnit.center.sizeOf_spec []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.OpUnit.link.inj []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.OpUnit.link.injEq [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.OpUnit.link.sizeOf_spec []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.all_candidates_eval_on_b10323 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.all_candidates_eval_on_b10323._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.alt10323._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.b10323._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.b10323_structure_and_seeds [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.b10323_structure_and_seeds._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.emptyTower._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.emptyTower._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.emptyTower._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.instDecidableEqOpUnit.decEq._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.instDecidableEqOpUnit.decEq._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.instDecidableEqOpUnit.decEq._proof_3 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.instDecidableEqOpUnit.decEq._proof_4 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.instDecidableEqOpUnit.decEq._proof_5 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.instDecidableEqOpUnit.decEq._proof_6 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.instDecidableEqOpUnit.decEq._proof_7 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.mkOneRowCanonical._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.mkOneRowTower._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.mkOneRowTower._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.mkOneRowTower._simp_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.mkSeg._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.mkSeg._proof_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.opScanTaggedAux._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.opScanTaggedAux._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.opScanTaggedAux.eq_def [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.opScanWindowsAux._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.opScanWindowsAux._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.opScanWindowsAux.eq_def [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.row014_10323._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.row014_10323._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.row014_10323._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.row04_10323._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.row04_10323._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.row04_10323._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.towerB1_10323._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.towerB1_10323._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.towerC1a_10323._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Defs ChanExplore.Leading2487.towerC1a_10323._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.altNoSeed3._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.altSeed3._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.any_canSeed_of_pos [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.any_canSeed_of_pos._proof_1_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.any_canSeed_of_pos._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.clauses_of_interfaceLaws [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.clauses_of_interfaceLaws._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.det_of_pointwise_eq [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ends_congr_of_rank_eq [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.interfaceLaws_of_pointwise_eq [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.preferred_congr_of_rank_eq [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.preferred_of_max_score [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.preferred_of_unique_end [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.row03_seed3._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.row03_seed3._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.row03_seed3._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA0_zero_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA0_zero_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA0_zero_nonempty_iff._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_contracts._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_det._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_minThree._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_nonempty_iff._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_seeded [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_seeded._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_stable [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_stable._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleA1_stable._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_contracts._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_minThree._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_seeded [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_seeded._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_stable [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_stable._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_stable._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_stable._simp_1_4 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_17 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_18 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_19 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_20 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_21 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_22 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_carryBounded3._simp_1_6 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_det._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_minThree._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_minThree._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_nonempty_iff._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB1_zero_nonempty_zigzag_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_contracts._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_det._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_det._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_det._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_det._proof_1_6 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_minThree [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_seeded [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_seeded._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_seeded._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_seeded._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_stable [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_stable._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_stable._proof_1_6 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_stable._proof_1_7 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_stable._proof_1_8 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_stable._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_stable._simp_1_5 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_zero_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_zero_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_zero_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_zero_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_zero_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_zero_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB2_zero_nonempty_iff._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_contracts._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_contracts._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_minThree._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_minThree._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_seeded [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_seeded._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_seeded._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_seeded._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_seeded._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_stable [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_stable._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_stable._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_stable._proof_1_6 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_stable._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_stable._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_nonempty_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_nonempty_iff._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_nonempty_zigzag_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB3_zero_nonempty_zigzag_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_contracts._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_minThree._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_nonempty_iff._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_nonempty_zigzag_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_seeded [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_seeded._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_stable [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_stable._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.ruleB4_stable._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.witnesses_empty_and_nonempty_AB [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.witnesses_empty_and_nonempty_AB._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.witnesses_empty_and_nonempty_AB._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.witnesses_empty_and_nonempty_AB._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.zigNoSeed3._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB ChanExplore.Leading2487.zigSeed3._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB _private.ChanExplore.Leading2487.LawsAB.0.ChanExplore.Leading2487.ruleB1.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsAB _private.ChanExplore.Leading2487.LawsAB.0.ChanExplore.Leading2487.ruleB1.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.altEmpty._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.altLen1._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.altLen2._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.row01_len1._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.row01_len1._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.row01_len1._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_localCanonical_unique._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_nonempty_iff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_nonempty_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_not_interfaceLaws [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_not_minThree [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_not_minThree._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_not_minThree._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_not_seeded [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_not_seeded._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1aAll_not_seeded._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_contracts._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_contracts._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_localCanonical_unique._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_localCanonical_unique._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_localCanonical_unique._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_minThree._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_minThree._proof_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_minThree._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_seeded [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_seeded._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_seeded._proof_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_not_seeded._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_stable [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_stable._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_stable._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_stable._proof_1_6 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_stable._proof_1_7 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_stable._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_stable._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_zero_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_zero_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_zero_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_zero_nonempty_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_zero_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_zero_nonempty_iff._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1a_zero_nonempty_iff._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_localCanonical_unique._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_nonempty_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_nonempty_iff._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_not_interfaceLaws [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_not_minThree [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_not_minThree._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_not_minThree._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_not_seeded [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_not_seeded._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1bAll_not_seeded._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_contracts._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_contracts._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_localCanonical_unique._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_localCanonical_unique._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_localCanonical_unique._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_not_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_not_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_not_minThree._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_not_minThree._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_not_seeded [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_not_seeded._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_not_seeded._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_stable [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_stable._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_stable._proof_1_6 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_stable._proof_1_7 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_stable._proof_1_8 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_stable._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_stable._simp_1_4 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_zero_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_zero_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_zero_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_zero_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_zero_nonempty_iff._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_zero_nonempty_iff._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1b_zero_nonempty_iff._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_no_localCanonical_on_len1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_no_localCanonical_on_len1._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_minThree [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_minThree._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_minThree._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_seeded [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_seeded._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_seeded._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_stable [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_stable._proof_1_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_stable._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_stable._proof_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_stable._proof_1_4 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1cAll_not_stable._proof_1_5 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_contracts._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_contracts._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_det [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_mirrorInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_minThree._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_minThree._proof_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_minThree._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_seeded [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_seeded._proof_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_seeded._proof_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_seeded._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_stable [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_stable._proof_1_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_stable._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_stable._proof_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_stable._proof_1_4 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_not_stable._proof_1_5 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_orderInvariant [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_zero_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_zero_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_zero_nonempty_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_zero_nonempty_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_zero_nonempty_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_zero_nonempty_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.ruleC1c_zero_nonempty_iff._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.witnesses_empty_and_nonempty_C [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.witnesses_empty_and_nonempty_C._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.witnesses_empty_and_nonempty_C._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC ChanExplore.Leading2487.witnesses_empty_and_nonempty_C._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleB1.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleB1.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1aAll_walk_shrink [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1aAll_walk_shrink._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1bAll_walk_shrink [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1bAll_walk_shrink._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1bAll_walk_shrink._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1bAll_walk_shrink._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1bAll_walk_shrink._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1bAll_walk_shrink._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1bAll_walk_shrink._unary [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1cAll_no_run_of_pos_len [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1cAll_no_run_of_pos_len._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1cAll_no_run_of_pos_len._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1cAll_no_run_of_pos_len._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1cAll_no_run_of_pos_len._simp_1_4 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.ChanExplore.Leading2487.ruleC1cAll_no_run_of_pos_len._simp_1_5 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsC _private.ChanExplore.Leading2487.LawsC.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore Chan.Defs.Level.realize.eq_def [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.anchoredZero_rejects_unanchored_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_eq_none_iff [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_eq_none_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_eq_none_iff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_eq_none_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_eq_none_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_eq_some_self_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_isSome_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_of_between [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_of_between._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_of_between._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_of_between._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.firstSeedFrom_of_between._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.localCanonical_exists_unique_of_shrink [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.localCanonical_exists_unique_of_shrink._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.localCanonical_exists_unique_of_shrink._simp_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.localCanonical_exists_unique_of_shrink._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.localCanonical_nonempty_iff_ends0 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.no_InterfaceLaws_rule_splits_b10323_lead [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.no_InterfaceLaws_rule_splits_b10323_lead._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.no_LawSeeded_rule_splits_b10323_lead [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.no_LawSeeded_rule_splits_b10323_lead._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.no_LawSeeded_rule_splits_b10323_lead._proof_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.no_LawSeeded_rule_splits_b10323_lead._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.skip_lead_before_firstSeed_none [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.skip_lead_before_firstSeed_none._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.skip_nonseeded_lead_incompatible_with_LawSeeded [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.skip_nonseeded_lead_incompatible_with_LawSeeded._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.skip_nonseeded_lead_incompatible_with_LawSeeded._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.window3_isSome_iff_canSeed [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.window3_isSome_iff_canSeed._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.window3_isSome_iff_canSeed._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.window3_isSome_iff_canSeed._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.window3_isSome_iff_canSeed._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.window3_isSome_iff_canSeed._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_isSome_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_isSome_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_isSome_iff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_isSome_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_le_succ [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_le_succ._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_le_succ._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_le_succ._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_le_succ._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_firstSeedFrom_le_succ._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_seed_or_next_seed [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_seed_or_next_seed._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_seed_or_next_seed._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_seed_or_next_seed._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_seed_or_next_seed._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_seed_or_next_seed._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_seed_or_next_seed._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore ChanExplore.Leading2487.zigzag_seed_or_next_seed._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.Chan.Defs.Level.realize.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.Chan.Defs.Level.realize.match_3.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.Chan.Defs.Level.realize.match_5.eq_1 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.Chan.Defs.Level.realize.match_5.eq_2 []
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.ChanExplore.Leading2487.construct_localCanonical_of_shrink [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.ChanExplore.Leading2487.construct_localCanonical_of_shrink._unary [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.ChanExplore.Leading2487.zigzag_get_alt [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.ChanExplore.Leading2487.zigzag_get_joined [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.ChanExplore.Leading2487.zigzag_get_joined._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.LawsCore _private.ChanExplore.Leading2487.LawsCore.0.ChanExplore.Leading2487.zigzag_get_joined._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0StopAux._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0StopAux._proof_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0StopAux._proof_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0StopAux._proof_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0StopAux.eq_def [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0StopAux_not_seed [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0TailAux._proof_1 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0TailAux._proof_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0TailAux._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0TailAux._proof_4 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0TailAux._proof_5 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0TailAux.eq_def [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_b1_zero_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_b1_zero_of_len_le_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_b1_zero_of_len_le_3._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_b1_zero_of_len_le_3._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_c1a_zero_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_c1a_zero_of_len_le_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_c1a_zero_of_len_le_2._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_c1b_zero_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.a0_eq_c1b_zero_of_len_le_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.altGap5._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.altSeed4._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b2_valid_of_len_le_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b2_valid_of_len_le_3._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b2_valid_of_len_le_3._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b2_valid_of_len_le_3._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b2_valid_of_len_le_3._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b2_valid_of_len_le_3._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b2_zero_all [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b3_zero_of_len_le_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b3_zero_of_len_le_4._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_b3_zero_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_c1a_zero_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_c1a_zero_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_c1a_zero_of_len_le_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_c1a_zero_of_len_le_2._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_c1b_zero_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.b1_eq_c1b_zero_of_len_le_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.c1a_eq_c1b_zero_of_a0_domain [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.c1a_eq_c1b_zero_of_a0_domain._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.c1a_eq_c1b_zero_of_len_le_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.c1a_eq_c1b_zero_of_len_le_2._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.c1a_eq_c1c_zero_of_len_0 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.c1a_eq_c1c_zero_of_len_0._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.c1a_eq_c1c_zero_of_len_0._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.cuts_eq_iff_walk_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.ends_eq_nil_of_all_none [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.prefix_layers_eq_of_same_sub [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row0125_gap5._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row0125_gap5._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row0125_gap5._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row01_noSeed3._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row01_noSeed3._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row01_noSeed3._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row025_gap5._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row025_gap5._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row025_gap5._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row04_seed4._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row04_seed4._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row04_seed4._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row05_gap5._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row05_gap5._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.row05_gap5._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.ruleA0_walk_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.ruleA0_walk_eq._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.ruleA0_walk_eq._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.ruleA0_walk_eq._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.ruleA0_walk_eq._simp_1_4 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.ruleA0_walk_eq._unary [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.run_single_layer_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.run_single_layer_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_11 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_5 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_7 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.shortest_divergence_witnesses_eval._proof_9 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.stop1_A0 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.stop1_B1 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.stop1_B2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.stop1_B3 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.stop1_C1a [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.stop1_C1b [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.stop1_C1c [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.winners_eq_singleton_of_unique_rank [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations ChanExplore.Leading2487.zigSeed4._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.Chan.Defs.Level.DeterministicBlocks.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.Chan.Defs.Level.DeterministicBlocks.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1a_walk_implies_a0 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1a_walk_implies_a0._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1a_walk_implies_a0._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1a_walk_implies_a0._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1a_walk_implies_a0._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1a_walk_implies_a0._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1a_walk_implies_a0._simp_1_6 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1b_walk_implies_a0 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1b_walk_implies_a0._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1b_walk_implies_a0._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.b1_eq_c1b_walk_implies_a0._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_eq_ruleB3_of_firstSeed_le_succ [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_eq_ruleB3_of_firstSeed_le_succ._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_eq_ruleB3_of_firstSeed_le_succ._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_eq_ruleB3_of_firstSeed_le_succ._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_walk_eq_a0Tail_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_walk_eq_a0Tail_iff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_walk_eq_a0Tail_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_walk_eq_a0Tail_iff._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_walk_eq_a0Tail_iff._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_walk_eq_a0Tail_iff._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_walk_eq_a0Tail_iff._unary [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_winners_eq_ruleB2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_winners_eq_ruleB2._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_winners_eq_ruleB2._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_winners_eq_ruleB2._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_winners_eq_ruleB2._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_winners_eq_ruleB2._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleB1_winners_eq_ruleB2._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._simp_1_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1a_walk_eq_a0Tail_iff._unary [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1b_walk_eq_a0Tail_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1b_walk_eq_a0Tail_iff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1b_walk_eq_a0Tail_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1b_walk_eq_a0Tail_iff._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1b_walk_eq_a0Tail_iff._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1b_walk_eq_a0Tail_iff._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1b_walk_eq_a0Tail_iff._simp_1_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.ruleC1b_walk_eq_a0Tail_iff._unary [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.run_take_eq_of_lt_depth [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.run_take_eq_of_lt_depth._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.run_take_eq_of_lt_depth._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.run_take_eq_of_lt_depth._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.Relations _private.ChanExplore.Leading2487.Relations.0.ChanExplore.Leading2487.walk_b1_iff_b2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altB1BreakAlt7._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altCLeadMixedSeed7._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altCleanLead10._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.altSeq_dir_eq_iff_parity._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ascend_odd_blocks_alternating [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ascend_odd_blocks_alternating._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ascend_odd_blocks_alternating._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ascend_odd_blocks_alternating._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ascend_odd_blocks_alternating._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ascend_odd_blocks_alternating._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ascend_odd_blocks_alternating._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ascend_odd_blocks_alternating._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.cleanNine_skip_lead_upper_seed_at_one [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.cleanNine_skip_lead_upper_seed_at_one._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.cleanSplitRule_first_block_absorbs_lead [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_lead_span_fields._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_singleton_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_singleton_eq._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_singleton_eq._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.coarsen_singleton_eq._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1a_step_odd [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1a_step_odd._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1a_step_odd._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1a_step_odd._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1b_zigzag_step_odd [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1b_zigzag_step_odd._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1b_zigzag_step_odd._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1b_zigzag_step_odd._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.ruleC1b_zigzag_step_odd._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_11 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_12 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_13 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_14 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_15 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_16 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_17 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_18 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_19 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_17 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_18 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_19 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_20 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_4 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_5 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_2 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_20 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_21 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_22 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_23 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_24 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_25 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_26 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_27 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_28 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_29 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_30 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_31 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_4 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_5 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_6 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_7 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_8 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.upper_and_cleanSplit_witnesses_eval._proof_9 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.zigB1BreakAlt7._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.zigCLeadMixedSeed7._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.zigCleanLead10._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.zigzag_c1a_upper_alternating [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit ChanExplore.Leading2487.zigzag_c1b_upper_alternating [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mapM_coarsen_get_dir [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mapM_coarsen_get_dir._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mapM_coarsen_get_dir._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mapM_coarsen_get_dir._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mapM_coarsen_get_dir._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mkTwoRowTower._proof_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mkTwoRowTower._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mkTwoRowTower._simp_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mkTwoRowTower._simp_2 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.mkTwoRowTower._simp_3 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.ruleB1.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.ruleB1.match_1.eq_2 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.walk_odd_of_rank_odd [propext,
+ Quot.sound]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.ChanExplore.Leading2487.walk_odd_of_rank_odd._simp_1_1 [propext]
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK ChanExplore.Leading2487.UpperAndCleanSplit _private.ChanExplore.Leading2487.UpperAndCleanSplit.0.Option.bind.match_1.eq_2 []
+AXIOM_SUMMARY total_theorems=725 total_defs=128 union_axioms=[propext, Quot.sound, Classical.choice]

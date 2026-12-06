@@ -1,0 +1,47 @@
+Chan.Proofs.DynamicsCrossing.scalar_crossing:
+Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_raw:
+  Chan.Defs.Limits.InfPath: Chan.Defs.Limits.Liveness
+  Chan.Defs.Alt.Dir: Chan.Defs.Alt.Basic
+  Chan.Defs.Order.Bar: Chan.Defs.Order.Bar
+  Chan.Hypotheses.ExhaustionHyp: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.PullbackHyp: Chan.Hypotheses.Dynamics
+  Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_raw.match_1: Chan.Proofs.DynamicsCrossing
+  Chan.Defs.Order.Bar.hi: Chan.Defs.Order.Bar
+  Chan.Defs.Order.Bar.lo: Chan.Defs.Order.Bar
+Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_budget:
+  Chan.Hypotheses.DynamicsInputs: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.ExhaustionHyp: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.residual: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.side: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.onset: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.PullbackHyp: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.anchor: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.restore: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.minRestoringForce: Chan.Hypotheses.Dynamics
+  Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_raw.match_1: Chan.Proofs.DynamicsCrossing
+  Chan.Defs.Alt.Dir: Chan.Defs.Alt.Basic
+  Chan.Hypotheses.DynamicsInputs.price: Chan.Hypotheses.Dynamics
+  Chan.Defs.Order.Bar.hi: Chan.Defs.Order.Bar
+  Chan.Defs.Order.Bar.lo: Chan.Defs.Order.Bar
+Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback:
+  Chan.Hypotheses.DynamicsInputs: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.ExhaustionHyp: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.residual: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.side: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.onset: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.thrustBudget: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.PullbackHyp: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.anchor: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.restore: Chan.Hypotheses.Dynamics
+  Chan.Hypotheses.DynamicsInputs.minRestoringForce: Chan.Hypotheses.Dynamics
+  Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_raw.match_1: Chan.Proofs.DynamicsCrossing
+  Chan.Defs.Alt.Dir: Chan.Defs.Alt.Basic
+  Chan.Hypotheses.DynamicsInputs.price: Chan.Hypotheses.Dynamics
+  Chan.Defs.Order.Bar.hi: Chan.Defs.Order.Bar
+  Chan.Defs.Order.Bar.lo: Chan.Defs.Order.Bar
+Chan.Proofs.DynamicsCrossing.divReturnsToCenter_of_exhaustion_pullback:
+  Chan.Hypotheses.DynamicsInputs: Chan.Hypotheses.Dynamics
+  Chan.Defs.Path.History: Chan.Defs.Path.History
+  Chan.Defs.Signal.Decomposition: Chan.Defs.Signal.Phase
+  Chan.Defs.Alt.Dir: Chan.Defs.Alt.Basic
+  Chan.Hypotheses.DivReturnsToCenterStmt: Chan.Hypotheses.Dynamics

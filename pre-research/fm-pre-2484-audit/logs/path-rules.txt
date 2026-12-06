@@ -1,0 +1,7 @@
+Chan/Hypotheses/Dynamics.lean decl
+statement-lock.json decl
+HISTORY.md decl
+formalization.yaml decl
+Chan/Proofs/DynamicsCrossing.lean proof
+ChanTest/BridgeEvidence.lean proof,audit
+Chan/Audit/Separation/BridgeEvidence.lean audit

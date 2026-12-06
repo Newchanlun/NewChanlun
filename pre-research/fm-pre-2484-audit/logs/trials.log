@@ -1,0 +1,15 @@
+[auditor] Building Auditor.EnvGates ...
+[baseline] Verified 122 Chan.Hypotheses.* lock keys match statement-lock.json 100%.
+=== Trial option_A_delete ===
+  OK | removed=['Chan.Hypotheses.DivReturnsToCenterStmt'] added=[] changed=[]
+=== Trial option_A_inplace ===
+  OK | removed=[] added=[] changed=['Chan.Hypotheses.DivReturnsToCenterStmt']
+=== Trial option_B_B2 ===
+  OK | removed=['Chan.Hypotheses.DivReturnsToCenterStmt'] added=['Chan.Hypotheses.DivImpliesFiniteExhaustionHyp'] changed=[]
+=== Trial option_B_B1 ===
+  OK | removed=['Chan.Hypotheses.DivReturnsToCenterStmt'] added=['Chan.Hypotheses.DivImpliesExhaustionHyp'] changed=[]
+=== Trial option_B_B3 ===
+  OK | removed=['Chan.Hypotheses.DivReturnsToCenterStmt'] added=['Chan.Hypotheses.DivImpliesExhaustionUnderDynHyp'] changed=[]
+=== Trial option_C_keep ===
+  OK | removed=[] added=[] changed=[]
+Wrote /Volumes/AgentStorage/fm/tmp/fm-pre-2484-audit/logs/trial-locks.json
