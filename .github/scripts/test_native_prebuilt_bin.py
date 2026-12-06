@@ -553,6 +553,58 @@ class NativePrebuiltBinTest(unittest.TestCase):
                 )
                 self.assertFalse(unpacked2.exists())
 
+    def test_ci_native_delta_extra_skips_and_shards_match_1488_fields(self):
+        import re
+
+        ci_path = SCRIPTS_DIR.parent / "workflows/ci.yml"
+        text = ci_path.read_text(encoding="utf-8")
+        # Extract the rust-test-s-native and s-fields-native-1488 job blocks directly
+        # without requiring PyYAML in minimal Python test environments.
+        def job_block(job_id: str) -> str:
+            m = re.search(rf"^  {re.escape(job_id)}:\n(.*?)(?=^  [a-zA-Z0-9_-]+:\n|\Z)", text, re.S | re.M)
+            self.assertIsNotNone(m, f"missing job {job_id}")
+            return m.group(1)
+
+        delta_job = job_block("rust-test-s-native")
+        fields_job = job_block("s-fields-native-1488")
+
+        # Both jobs must share identical rust gate and prebuilt binary dependency
+        self.assertIn("if: needs.changes.outputs.rust == 'true'", delta_job)
+        self.assertIn("if: needs.changes.outputs.rust == 'true'", fields_job)
+        self.assertIn("rust-build-s-native-bin", delta_job)
+        self.assertIn("rust-build-s-native-bin", fields_job)
+
+        # Shard matrix must be a complete contiguous 0/N..(N-1)/N partition
+        m_parts = re.search(r"part:\s*\[([^\]]+)\]", delta_job)
+        self.assertIsNotNone(m_parts)
+        parts = re.findall(r'"(\d+/\d+)"', m_parts.group(1))
+        n = len(parts)
+        self.assertGreaterEqual(n, 4)
+        self.assertEqual(parts, [f"{i}/{n}" for i in range(n)])
+
+        # Every extra skipped lock appended to native-1488-locks.txt must be explicitly
+        # required to pass by s-fields-native-1488.
+        m_heredoc = re.search(
+            r"cat <<'EOF' >> \"\$RUNNER_TEMP/native-1488-locks\.txt\"\n(.*?)\n[ ]*EOF",
+            delta_job,
+            re.S,
+        )
+        self.assertIsNotNone(m_heredoc, "missing extra #1488 fields/union skip heredoc")
+        skipped = []
+        for raw_line in m_heredoc.group(1).splitlines():
+            line = raw_line.strip()
+            self.assertTrue(line.startswith("bin "), f"unexpected skip entry: {raw_line!r}")
+            skipped.append(line.split(" ", 1)[1])
+        self.assertEqual(len(skipped), 5)
+        self.assertEqual(len(skipped), len(set(skipped)))
+
+        required_in_fields = set()
+        for m_req in re.finditer(r"require_passed\s+\S+\s+\\\n((?:\s+\S+(?:\s*\\)?\n?)+)", fields_job):
+            for tok in m_req.group(1).replace("\\", "").split():
+                required_in_fields.add(tok)
+        for name in skipped:
+            self.assertIn(name, required_in_fields, f"{name} skipped in rust-test-s-native but not require_passed in s-fields-native-1488")
+
 
 if __name__ == "__main__":
     unittest.main()
