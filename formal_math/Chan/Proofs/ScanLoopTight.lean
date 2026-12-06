@@ -11,8 +11,7 @@ public import Chan.Proofs.Fm10bExpandBranch
 本模块承接 `#2480`（`proof` 角色）。主干 `Chan.Defs.Level.firstBreakOrExpand?`、
 `Chan.Defs.Level.firstOnlineBreakOrExpand?`、`Chan.Defs.Level.completesUncapped`、
 `Chan.Defs.Level.noCapRule`、`Chan.Defs.Level.sameLevelRule` 的定义体均未改动，
-本模块仅保留外层循环收紧为 `[z.stop - 1, z.stop]` 的对照定义，并证明它们与主干现行定义
-全域逐点相等。
+本模块证明生产扫描器收紧到 `[z.stop - 1, z.stop]` 后与主干逐点相等。对一般结构化扫描器，扩展门控在 `k > z.stop` 时恒假是收紧的充分条件；无门控 S0 有反例。
 
 主要内容：
 1. 一般结构化等价定理 `scanHitWith?_tight_eq`：只要扩展门控在 `k > z.stop` 时恒为 `false`，
@@ -30,8 +29,7 @@ public import Chan.Proofs.Fm10bExpandBranch
 宇宙层级说明：结构化扫描器的对照定义与 4 条纯结构化等价定理（`scanHitWith?_tight_eq`、
 `scanHitBTight?_eq_scanHitB?`、`onlineScanHitBTight?_eq_onlineScanHitB?`、
 `scanHitATight?_eq_scanHitA?`）对任意 `P : Type u`（`[LinearOrder P]`）成立；
-主干 `firstBreakOrExpand?`、`firstOnlineBreakOrExpand?`、`completesUncapped`、
-`noCapRule` 位于 `Type 0`，因此涉及其的对照定义与等价定理位于 `Type 0`。
+生产扫描器和 `completesUncapped` 的价格载体为 `P : Type`；`noCapRule` 的类型为 `BlockRule.{0}`。本模块的生产对照沿用这些类型。
 -/
 
 @[expose] public section
@@ -93,8 +91,7 @@ section ProdDefs
 
 variable {P : Type} [LinearOrder P]
 
-/-- 对照定义（离线扫描器收紧版）：仅把外层循环收紧为 `[z.stop - 1, z.stop]`，其余与主干
-`Chan.Defs.Level.firstBreakOrExpand?` 逐字相同；不替代主干定义。 -/
+/-- 对照定义（离线扫描器收紧版）：与主干 `Chan.Defs.Level.firstBreakOrExpand?` 相比，可执行代码只把外层候选位置改为 `[z.stop - 1, z.stop]`；不替代主干定义。 -/
 def firstBreakOrExpandTight? (xs : List (Seg P)) (seed : Nat)
     (requireThird : Bool) : Option (Nat × Bool) := do
   let z ← Center.window? xs seed (seed + extRun xs seed)
@@ -149,7 +146,7 @@ def completesUncappedTight (xs : List (Seg P)) (i j : Nat) : Bool :=
   | some seed => (firstOnlineBreakOrExpandTight? xs seed false).map Prod.fst == some j
 
 /-- 对照定义：把主干 `Chan.Defs.Level.noCapRule` 中的 `completesUncapped` 替换为收紧版；
-与主干 `noCapRule` 同位于 `Type 0`。 -/
+与主干 `noCapRule` 的类型同为 `BlockRule.{0}`。 -/
 def noCapRuleTight : BlockRule where
   rank _ xs _ i j := if completesUncappedTight xs i j then some 0 else none
   confirmed _ xs _ i j := completesUncappedTight xs i j
