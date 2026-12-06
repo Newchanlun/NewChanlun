@@ -17,10 +17,10 @@ import Mathlib.Tactic.Ring
 /-!
 # B-17（`Chan.Hypotheses.DivReturnsToCenterHyp`）反模型与见证模块（#2484）
 
-本模块基于主干稳定命名空间构造，不导入研究命名空间，复用了主干的
-`Chan.Proofs.RealEndpoints.segDirectedEndpoints` 与
-`Chan.Proofs.DynamicsCrossing.divReturnsToCenterHyp_of_exists_exhaustion_pullback`，
-为主干经验假设 `Chan.Hypotheses.DivReturnsToCenterHyp` 提供四条公开见证定理：
+本模块不导入研究命名空间。端点证书采用
+`Chan.Proofs.RealEndpoints.segDirectedEndpoints`；非空真见证调用充分条件定理
+`Chan.Proofs.DynamicsCrossing.divReturnsToCenterHyp_of_exists_exhaustion_pullback`。
+以下四条公开见证定理针对经验假设 `Chan.Hypotheses.DivReturnsToCenterHyp`：
 
 1. 盘整背驰反模型（`ChanTest.DynamicsCrossingWitnesses.wit_consol_refutes_divReturnsToCenterHyp`）：
    主干函数 `Chan.Defs.Dynamics.ConsolDivEntry`、`Chan.Defs.Dynamics.DivOnline` 在所给前缀上为真，
@@ -44,7 +44,7 @@ import Mathlib.Tactic.Ring
 
 说明：本模块的读层器（`ChanTest.DynamicsCrossingWitnesses.readerC`、
 `ChanTest.DynamicsCrossingWitnesses.readerT`）与分析器（`ChanTest.DynamicsCrossingWitnesses.analyseC`、
-`ChanTest.DynamicsCrossingWitnesses.analyseT`）是为给定前缀构造的；
+`ChanTest.DynamicsCrossingWitnesses.analyseT`）是为给定前缀构造的；力度规格也显式选定了比较窗与锚核。
 所构造的两个反模型反驳的是「主干接口上的普遍蕴含」，不是行情上的失败率。
 -/
 
@@ -233,7 +233,7 @@ abbrev consolNoBudget : DynamicsInputs := marketC 6 strongLinearInwardC 1
 /-- 见证 3（非空真见证）所用输入：`t = 9` 回落到 `1 ≤ 5` 且满足预算 `1` 的推力衰竭。 -/
 abbrev consolActiveAgreement : DynamicsInputs := marketC 1 inwardC 1
 
-/-- 见证 4（已越沿而无有限预算见证）所用输入：`t = 9` 回落到 `1 ≤ 5`，但残余正部每步至少为 `1`。 -/
+/-- 见证 4（已越沿而无有限预算见证）所用输入：`t = 9` 回落到 `1 ≤ 5`，但从 `t = 8` 起残余正部每步至少为 `1`。 -/
 abbrev consolCrossedNoBudget : DynamicsInputs := marketC 1 asymInwardC 1
 
 private theorem consol_signal_and_reg (low : ℚ) (r : ℚ → ℚ) (B : ℚ) :
