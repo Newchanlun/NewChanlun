@@ -95,10 +95,243 @@ def copy_tree_files(src_root, dst_root):
             os.chmod(dst, 0o644)
 
 
+EXPECTED_PRT_TYPES = ["opened", "synchronize", "reopened"]
+
+
+def _strip_yaml_comment(line):
+    in_single = False
+    in_double = False
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "\\" and in_double:
+            i += 2
+            continue
+        elif ch == "#" and not in_single and not in_double:
+            if i == 0 or line[i - 1].isspace():
+                return line[:i]
+        i += 1
+    return line
+
+
+_ON_EMPTY_MAP_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_.-]*):$")
+_ON_SINGLE_QUOTED_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_.-]*):\s+'[^']*'$")
+_ON_PLAIN_SCALAR_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_.-]*):\s+([A-Za-z0-9][A-Za-z0-9_./-]*)$")
+_ON_INLINE_LIST_RE = re.compile(
+    r"^([A-Za-z][A-Za-z0-9_.-]*):\s+\[(?:\s*([A-Za-z0-9][A-Za-z0-9_./-]*(?:\s*,\s*[A-Za-z0-9][A-Za-z0-9_./-]*)*)\s*)?\]$"
+)
+_ON_BLOCK_ITEM_RE = re.compile(r"^-\s+([A-Za-z0-9][A-Za-z0-9_./-]*)$")
+
+
+def _parse_on_subset_line(stripped):
+    """白名单文法校验 on 区块内单行，拒绝锚点、标签、块标量、引号键、空列表项等一切未支持语法。"""
+    m = _ON_EMPTY_MAP_RE.fullmatch(stripped)
+    if m:
+        return ("map_empty", m.group(1), None)
+    m = _ON_INLINE_LIST_RE.fullmatch(stripped)
+    if m:
+        items = [x.strip() for x in m.group(2).split(",")] if m.group(2) else []
+        return ("map_list", m.group(1), items)
+    m = _ON_SINGLE_QUOTED_RE.fullmatch(stripped)
+    if m:
+        return ("map_scalar", m.group(1), None)
+    m = _ON_PLAIN_SCALAR_RE.fullmatch(stripped)
+    if m:
+        return ("map_scalar", m.group(1), None)
+    m = _ON_BLOCK_ITEM_RE.fullmatch(stripped)
+    if m:
+        return ("list_item", None, m.group(1))
+    raise AssertionError(f"on 区块出现超出无 PyYAML 白名单文法的行: {stripped}")
+
+
+def _parse_on_block_no_yaml(wf):
+    """无 PyYAML 时按严格正面文法与缩进栈将顶层 on 区块解析为等价 Python dict/list（遇任何未支持或歧义语法即 fail-closed）。"""
+    lines = wf.splitlines()
+    on_active = False
+    found_on = 0
+    on_map = None
+    # 栈元素: [indent, node_kind("map"|"list"), container, last_empty_key]
+    stack = []
+    for line in lines:
+        raw = _strip_yaml_comment(line).rstrip()
+        if not raw.strip():
+            continue
+        assert "\t" not in line[:len(line) - len(line.lstrip())], "无 PyYAML 解析器拒绝 Tab 缩进"
+        indent = len(raw) - len(raw.lstrip(" "))
+        stripped = raw.lstrip(" ")
+        if not on_active:
+            if indent == 0:
+                key, sep, val = stripped.partition(":")
+                if sep and key.strip().strip("'\"") in ("on", "true", "True", "TRUE"):
+                    assert key == "on" and not val.strip(), f"无法安全解析顶层 on 写法: {stripped}"
+                    found_on += 1
+                    on_active = True
+                    on_map = {}
+                    stack = []
+            continue
+        if indent == 0:
+            on_active = False
+            key, sep, val = stripped.partition(":")
+            if sep and key.strip().strip("'\"") in ("on", "true", "True", "TRUE"):
+                assert key == "on" and not val.strip(), f"无法安全解析顶层 on 写法: {stripped}"
+                found_on += 1
+                on_active = True
+                on_map = {}
+                stack = []
+            continue
+        kind, key, val = _parse_on_subset_line(stripped)
+        if not stack:
+            assert kind != "list_item", f"on 区块顶层不允许列表项: {stripped}"
+            stack.append([indent, "map", on_map, None])
+        elif indent > stack[-1][0]:
+            parent_indent, parent_kind, parent_obj, pending_key = stack[-1]
+            assert parent_kind == "map" and pending_key is not None, f"非法子缩进（前驱非空值映射键）: {stripped}"
+            child = [] if kind == "list_item" else {}
+            parent_obj[pending_key] = child
+            stack[-1][3] = None
+            stack.append([indent, "list" if kind == "list_item" else "map", child, None])
+        else:
+            while stack and stack[-1][0] > indent:
+                stack.pop()
+            assert stack and stack[-1][0] == indent, f"on 区块缩进不一致或非法回退: {stripped}"
+        cur_indent, cur_kind, cur_obj, _ = stack[-1]
+        if cur_kind == "list":
+            assert kind == "list_item", f"块列表内混入非列表项: {stripped}"
+            cur_obj.append(val)
+            stack[-1][3] = None
+        else:
+            assert kind != "list_item", f"映射块内混入裸列表项: {stripped}"
+            if cur_obj is on_map:
+                assert kind == "map_empty", f"on 顶层事件仅接受无内联值的简单键块: {stripped}"
+            assert key not in cur_obj, f"on 区块存在重复键: {key}"
+            if kind == "map_empty":
+                cur_obj[key] = None
+                stack[-1][3] = key
+            elif kind == "map_list":
+                cur_obj[key] = val
+                stack[-1][3] = None
+            else:
+                cur_obj[key] = val
+                stack[-1][3] = None
+    assert found_on == 1 and isinstance(on_map, dict), f"顶层 on 块数异常: {found_on}"
+    return on_map
+
+
+def _extract_prt_types_no_yaml(wf):
+    on_map = _parse_on_block_no_yaml(wf)
+    assert "pull_request_target" in on_map and isinstance(on_map["pull_request_target"], dict), (
+        "on.pull_request_target 缺失或不是映射"
+    )
+    prt_cfg = on_map["pull_request_target"]
+    assert "paths" not in prt_cfg and "paths-ignore" not in prt_cfg, "pull_request_target 禁止 paths 过滤"
+    prt_types = prt_cfg.get("types")
+    assert isinstance(prt_types, list), f"on.pull_request_target.types 须为列表，实际: {prt_types!r}"
+    for it in prt_types:
+        assert isinstance(it, str) and re.fullmatch(r"[A-Za-z0-9_]+", it), f"非法 types 项: {it!r}"
+    return prt_types
+
+
+def _assert_no_yaml_rejects(wf_text, label):
+    try:
+        got = _extract_prt_types_no_yaml(wf_text)
+    except AssertionError:
+        return
+    assert got != EXPECTED_PRT_TYPES, f"无 PyYAML 解析器误放行反例（{label}）: {got}"
+
+
 def test_t1_workflow_and_shell(repo):
     wf_path = os.path.join(repo, ".github", "workflows", "formal-math.yml")
     with open(wf_path, encoding="utf-8") as f:
         wf = f.read()
+
+    # 无 PyYAML 白名单缩进栈解析器正反控，无论本机是否装 PyYAML 均执行。
+    assert _extract_prt_types_no_yaml(wf) == EXPECTED_PRT_TYPES, (
+        f"无 PyYAML 解析结果不符: {_extract_prt_types_no_yaml(wf)}"
+    )
+    block_list_ok = wf.replace(
+        "    types: [opened, synchronize, reopened]",
+        "    types:\n      - opened\n      - synchronize\n      - reopened",
+        1,
+    )
+    assert block_list_ok != wf and _extract_prt_types_no_yaml(block_list_ok) == EXPECTED_PRT_TYPES
+    bad_branch_indent = wf.replace(
+        "    branches: [main]",
+        "    branches:\n        - main\n      - release",
+        1,
+    )
+    assert bad_branch_indent != wf, "未能构造 branches 缩进不一致反例"
+    _assert_no_yaml_rejects(bad_branch_indent, "branches 块列表缩进不一致")
+    bad_push_dash = wf.replace(
+        "  push:\n    branches: [main]",
+        "  push: -",
+        1,
+    )
+    assert bad_push_dash != wf, "未能构造 push: - 非法事件反例"
+    _assert_no_yaml_rejects(bad_push_dash, "push: - 非法事件写法")
+    bad_scalar_dash = wf.replace(
+        "        type: string",
+        "        type: -",
+        1,
+    )
+    assert bad_scalar_dash != wf, "未能构造标量单独短横反例"
+    _assert_no_yaml_rejects(bad_scalar_dash, "普通标量为单独短横")
+    spoof_comment = wf.replace(
+        "types: [opened, synchronize, reopened]",
+        "types: [opened, reopened] # types: [opened, synchronize, reopened]",
+        1,
+    )
+    assert spoof_comment != wf, "未能构造注释伪造反例"
+    _assert_no_yaml_rejects(spoof_comment, "行尾注释伪造")
+    with_ready = wf.replace(
+        "types: [opened, synchronize, reopened]",
+        "types: [opened, synchronize, reopened, ready_for_review]",
+        1,
+    )
+    _assert_no_yaml_rejects(with_ready, "额外 ready_for_review")
+    empty_comma_item = wf.replace(
+        "types: [opened, synchronize, reopened]",
+        "types: [opened, , synchronize, reopened]",
+        1,
+    )
+    assert empty_comma_item != wf, "未能构造空列表项反例"
+    _assert_no_yaml_rejects(empty_comma_item, "内联列表逗号间空项")
+    anchored_block = wf.replace(
+        "        description: '配合 trusted_change_approved 放行指定 infra PR（留空则跑 main 主干门）'",
+        "        description: &desc |\n          fake_key: fake_value",
+        1,
+    )
+    assert anchored_block != wf, "未能构造带锚点块标量反例"
+    _assert_no_yaml_rejects(anchored_block, "带锚点块标量")
+    tagged_block = wf.replace(
+        "        description: '配合 trusted_change_approved 放行指定 infra PR（留空则跑 main 主干门）'",
+        "        description: !!str |\n          fake_key: fake_value",
+        1,
+    )
+    assert tagged_block != wf, "未能构造带标签块标量反例"
+    _assert_no_yaml_rejects(tagged_block, "带标签块标量")
+    quoted_and_block = wf.replace(
+        "  pull_request_target:\n    branches: [main]\n    types: [opened, synchronize, reopened]",
+        '  "pull_request_target":\n    branches: [main]\n    types: [opened, reopened]',
+        1,
+    ).replace(
+        "        description: '配合 trusted_change_approved 放行指定 infra PR（留空则跑 main 主干门）'",
+        "        description: |\n          pull_request_target:\n            types: [opened, synchronize, reopened]",
+        1,
+    )
+    assert quoted_and_block != wf, "未能构造引号键与块标量伪造反例"
+    _assert_no_yaml_rejects(quoted_and_block, "引号键加块标量正文伪造")
+    nested_fake = (
+        "on:\n"
+        "  workflow_dispatch:\n"
+        "    inputs:\n"
+        "      pull_request_target:\n"
+        "        types: [opened, synchronize, reopened]\n"
+    )
+    _assert_no_yaml_rejects(nested_fake, "非直接子键嵌套 pull_request_target")
 
     # 若有 PyYAML 则同时做语法解析
     try:
@@ -109,7 +342,12 @@ def test_t1_workflow_and_shell(repo):
         assert isinstance(on_block, dict), "缺少 on 区块"
         assert "pull_request_target" in on_block, "缺少 pull_request_target"
         assert "pull_request" not in on_block, "不得使用 on.pull_request 触发必需检查"
-        assert "paths" not in (on_block.get("pull_request_target") or {}), "pull_request_target 禁止 paths 过滤"
+        prt_cfg = on_block.get("pull_request_target") or {}
+        assert "paths" not in prt_cfg, "pull_request_target 禁止 paths 过滤"
+        prt_types = prt_cfg.get("types") or []
+        assert prt_types == EXPECTED_PRT_TYPES, (
+            f"pull_request_target.types 应避免 ready_for_review 重复触发重型作业，实际: {prt_types}"
+        )
         assert "paths" not in (on_block.get("push") or {}), "push 禁止 paths 过滤"
         assert parsed.get("permissions") == {"contents": "read"}, "permissions 必须严格为 contents: read"
         assert "concurrency" not in parsed, "不得使用顶层共享 concurrency（防 paranoid 阻塞主干/放行门）"
@@ -141,6 +379,7 @@ def test_t1_workflow_and_shell(repo):
                     assert not bad_expr.search(step["run"]), f"{jname} step.run 含未隔离表达式: {step['name']}"
     except ImportError:
         assert "pull_request_target:" in wf
+        assert _extract_prt_types_no_yaml(wf) == EXPECTED_PRT_TYPES, "pull_request_target.types 应仅含 opened/synchronize/reopened"
         assert not re.search(r"(?m)^\s*paths(?:-ignore)?:", wf)
         assert "environment: formal-math-trusted-change" in wf
         assert wf.count("::add-mask::$auth") == 2
