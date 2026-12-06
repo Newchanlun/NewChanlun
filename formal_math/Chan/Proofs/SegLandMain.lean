@@ -14,14 +14,14 @@ public import Chan.Proofs.RealEndpoints
    （`segmentTrace_main_eq_modelSegmentTrace`）；主干 `segmentTrace.walkMain` 与 `modelWalk` 的
    `filterMap (rawSegmentOfRow orig)` 无前提逐项相等。
 2. 起点越界：`pens.length ≤ start` 时，主干 `segmentTrace cfg pens start` 与 `parseSegments cfg pens start`
-   对全部四种配置返回空（补齐主干 `walkMain` 在空余列上的情形），由此消去四项一般定理中的起点上界前提。
+   对任意 `SegRuleConfig`（涵盖四种配置）返回空，由此消去四项一般定理中的起点上界前提。
 3. 四项一般定理（直接陈述在 `Chan.Defs.Base.segmentTrace .main` 上，任意起点）：
    - 原始切片有效与包络极值（`segmentTrace_main_rawValid`、`segmentTrace_main_toSeg_extrema`）：
      前提为 `pens.IsChain penLinks` 与 `∀ d', penGeometry d' pens`；
    - 完整良构（`segmentTrace_main_wellformed`）：同上前提；
    - 燃料无关确定性（`segmentTrace_main_deterministic`）：无需笔表前提，要求 `fuel ≥ (pens.drop start).length`；
    - 延拓稳定（`segmentTrace_main_confirmed_stable_append`、`segmentTrace_main_confirmed_stable_take`）：
-     前提要求于延长后的整条笔表，仅比较已确认段前缀。
+     前提要求于延长后的整条笔表，比较的是已确认段前缀。
 4. 相邻段方向交替与全记录等式：
    - 主配置：在 `penLinks` 与 `penGeometry` 前提下相邻起笔方向交替（`segmentTrace_main_alternates`），
      结合 `Chan.Proofs.RealEndpoints.parseSegments_go_eq_of_alternating` 得到 `parseSegments .main`
@@ -218,7 +218,7 @@ theorem segmentTrace_main_eq_modelSegmentTrace (pens : List (Pen P)) (start : Na
   simp only [ite_true]
   exact segmentTrace_walkMain_eq_filterMap_modelWalk pens _ _ _
 
-/-! ## 二、起点越界行为（全部四配置与证明模型） -/
+/-! ## 二、起点越界行为（四种配置与证明模型） -/
 
 /-- 主干 `segmentTrace.walkMain` 在空余列上对任意燃料均返回空列。 -/
 theorem segmentTrace_walkMain_nil (orig : List (Pen P)) (pos : Nat → Nat) (fuel : Nat) :
@@ -252,7 +252,7 @@ theorem parseSegments_eq_nil_of_le (cfg : SegRuleConfig) (pens : List (Pen P)) (
   rw [segmentTrace_eq_nil_of_le cfg pens start hle]
   rfl
 
-/-- 默认起点 `0` 对任意笔表恒满足 `0 ≤ pens.length`。 -/
+/-- 默认起点 `0` 对任意笔表满足 `0 ≤ pens.length`。 -/
 theorem default_start_le (pens : List (Pen P)) : 0 ≤ pens.length :=
   Nat.zero_le _
 
@@ -361,7 +361,7 @@ theorem segmentTrace_main_proj_eq (pens : List (Pen P)) (start : Nat)
   exact (filterMap_proj_eq pens (modelRowTrace pens start)
     (row_rawValid_of_all pens _ (modelRowTrace_rawValidAll_any_start pens start ch hg))).1
 
-/-- 段数守恒定理：在共端链与双向几何前提下，主干 `segmentTrace .main pens start` 不跳过任何工作行（任意起点）。 -/
+/-- 段数相等定理：在共端链与双向几何前提下，主干 `segmentTrace .main pens start` 与证明模型工作行列表长度相等（任意起点）。 -/
 theorem segmentTrace_main_length_eq (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
     (segmentTrace .main pens start).length = (modelRowTrace pens start).length := by
@@ -369,10 +369,10 @@ theorem segmentTrace_main_length_eq (pens : List (Pen P)) (start : Nat)
   exact (filterMap_proj_eq pens (modelRowTrace pens start)
     (row_rawValid_of_all pens _ (modelRowTrace_rawValidAll_any_start pens start ch hg))).2.1
 
-/-- **一般定理 1a（原始切片有效与全部段字段）**：在共端链 `pens.IsChain penLinks` 与双向几何
+/-- **一般定理 1a（原始切片有效与段字段）**：在共端链 `pens.IsChain penLinks` 与双向几何
 `∀ d', penGeometry d' pens` 前提下，对任意起点 `start`，主干 `segmentTrace .main pens start` 输出的每一段
 （含已确认段与未完成尾段）的笔列恰好是原笔表上的连续切片，该切片可由 `segmentOfPens` 重建并满足 `RawSegValid`，
-且各字段与结构约束全部成立。 -/
+且所列字段与结构约束均成立。 -/
 theorem segmentTrace_main_rawValid (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
     ∀ s ∈ segmentTrace .main pens start,
@@ -412,7 +412,7 @@ theorem segmentTrace_main_rawValid (pens : List (Pen P)) (start : Nat)
 /-- **一般定理 1b（包络与真实极值保真）**：在共端链 `pens.IsChain penLinks` 与双向几何
 `∀ d', penGeometry d' pens` 前提下，对任意起点 `start`，主干 `segmentTrace .main pens start` 输出的每一段
 经 `Segment.toSeg` 投影所得的包络区间与来源跨度等于对应原笔切片的 `hullOfPens`，
-其低端与高端分别是该原笔切片上的最小低价与最大高价，且均在切片内某笔上取得。 -/
+其低端是该原笔切片各笔低价的下界且在切片内某笔取得，高端是各笔高价的上界且在切片内某笔取得。 -/
 theorem segmentTrace_main_toSeg_extrema (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
     ∀ s ∈ segmentTrace .main pens start,
@@ -432,7 +432,7 @@ theorem segmentTrace_main_toSeg_extrema (pens : List (Pen P)) (start : Nat)
 
 /-- **一般定理 2（完整良构）**：在共端链 `pens.IsChain penLinks` 与双向几何 `∀ d', penGeometry d' pens` 前提下，
 对任意起点 `start`，主干 `segmentTrace .main pens start` 满足：首段起于 `start`；相邻段的原笔切片首尾相接且起笔方向相异；
-各段原切片落于笔表界内；所有非末段均已确认。 -/
+各段原切片落于笔表界内；每一非末段均已确认。 -/
 theorem segmentTrace_main_wellformed (pens : List (Pen P)) (start : Nat)
     (ch : pens.IsChain penLinks) (hg : ∀ d', penGeometry d' pens) :
     let ss := segmentTrace .main pens start

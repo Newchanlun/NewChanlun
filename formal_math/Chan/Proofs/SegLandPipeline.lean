@@ -6,11 +6,11 @@ public import Chan.Proofs.SegLandMain
 /-!
 # 取笔管线与 `segmentBase` 公开定理（#2517）
 
-本模块将 `Chan.Proofs.PenBridge`（`parsePens` 输出恒满足相邻共端 `penLinks` 与双向几何 `penGeometry`）
+本模块将 `Chan.Proofs.PenBridge`（`parsePens` 输出满足相邻共端 `penLinks` 与双向几何 `penGeometry`）
 与 `Chan.Proofs.SegLandMain`（主干 `segmentTrace .main`、`parseSegments .main` 四项一般定理与方向交替）
 直接拼接，消除笔表共端、双向几何与起点上界前提，在任意宇宙 `P : Type u`、任意 `[LinearOrder P]` 上给出：
 
-1. `segmentBase` 越界起点返回空（`segmentBase_eq_nil_of_le`，对全部四种配置成立）；
+1. `segmentBase` 越界起点返回空（`segmentBase_eq_nil_of_le`，对任意 `SegRuleConfig` 成立）；
 2. 直接面向 `parsePens r bars tie` 输出的四项一般定理与 `parseSegments .main` 全记录等式
    （对任意取笔规则 `r`、任意合并 K 线列 `bars`、任意破平策略 `tie`、任意起点 `start` 成立）；
 3. 面向 `klineNormalize` 与主干 `segmentBase` 的五条管线定理：
@@ -37,7 +37,7 @@ variable {P : Type u} [LinearOrder P]
 /-! ## 一、`segmentBase` 越界起点返回空 -/
 
 /-- 主干 `segmentBase` 在显式起点满足 `(parsePens r (klineNormalize policy xs)).length ≤ start` 时返回空输出
-（涵盖全部四种配置与相等、严格越界两种情形）。 -/
+（涵盖任意 `SegRuleConfig`，以及相等与严格越界两种情形）。 -/
 theorem segmentBase_eq_nil_of_le (policy : InitIncludePolicy) (r : PenRule) (start : Nat)
     (cfg : SegRuleConfig) (xs : List (Bar P))
     (hle : (parsePens r (klineNormalize policy xs)).length ≤ start) :
@@ -120,7 +120,7 @@ theorem parsePens_main_confirmed_stable_prefix (r : PenRule) (bars : List (Merge
 
 /-- **管线定理 1（原始切片有效、重建与包络极值）**：对任意原始 K 线列 `xs`、包含策略 `policy`、
 取笔规则 `r`、破平策略 `tie` 与任意起点 `start`，在 `parsePens r (klineNormalize policy xs) tie` 的输出上，
-证明模型全部工作行满足 `RawValidAll`，主干 `segmentTrace .main` 每段（含未完成尾段）的原笔切片有效且
+证明模型工作行轨迹满足 `RawValidAll`，主干 `segmentTrace .main` 每段（含未完成尾段）的原笔切片有效且
 可由 `segmentOfPens` 重建，`Segment.toSeg` 的包络即为该切片的真实高低极值。 -/
 theorem pipeline_main_rawValid_and_extrema (policy : InitIncludePolicy) (r : PenRule)
     (xs : List (Bar P)) (start : Nat := 0) (tie : PenTiePolicy := .preferEarlier) :
@@ -166,7 +166,7 @@ theorem pipeline_main_wellformed_and_m4_exact (policy : InitIncludePolicy) (r : 
 
 /-- **管线定理 3（足量燃料确定性）**：对任意原始 K 线列 `xs`、包含策略 `policy`、取笔规则 `r`、
 破平策略 `tie` 与任意起点 `start`，在 `parsePens r (klineNormalize policy xs) tie` 的输出上，
-只要 `fuel ≥ (pens.drop start).length`，`segmentTrace.walkMain` 与 `segmentTrace .main` 输出相等。 -/
+当 `fuel ≥ (pens.drop start).length` 时，`segmentTrace.walkMain` 与 `segmentTrace .main` 输出相等。 -/
 theorem pipeline_main_deterministic (policy : InitIncludePolicy) (r : PenRule)
     (xs : List (Bar P)) (start : Nat := 0) (tie : PenTiePolicy := .preferEarlier) :
     let pens := parsePens r (klineNormalize policy xs) tie

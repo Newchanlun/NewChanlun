@@ -29,7 +29,8 @@ variable {P : Type u} [LinearOrder P]
 
 /-! ## 一、第一种情况的闭式扫描 `scanLand` 与 `landIdx` -/
 
-/-- 证明模型用的第一种情况无缺口闭式扫描器，刻画在共端与几何前提下 `observeBreakMain` 的结果。 -/
+/-- 证明模型用的第一种情况无缺口闭式扫描器；与主干 `observeBreakMain` 的等价关系由
+`observeBreakMain_noGap_eq_scanLand` 给出。 -/
 def scanLand (d : Dir) (tip base : P) : P → List (Pen P) → Option SegTermKind
   | _, [] => none
   | L, p :: ps =>
@@ -41,7 +42,7 @@ def scanLand (d : Dir) (tip base : P) : P → List (Pen P) → Option SegTermKin
       else scanLand d tip base (liftL d L e) ps
     else scanLand d tip base L ps
 
-/-- 证明模型用的第一种情况命中下标扫描器：记录首次满足确认条件的后侧笔下标。 -/
+/-- 证明模型用的第一种情况命中下标扫描器：记录与 `scanLand` 配套的首次命中下标。 -/
 def landIdx (d : Dir) (tip base L : P) (i : Nat) : List (Pen P) → Option Nat
   | [] => none
   | p :: ps =>
@@ -1073,7 +1074,7 @@ private theorem modelReduceB1_len_step (ps : List (Pen P)) (w : WorkWin P)
     simp only [modelReduceB1, ite_eq_right hne, WorkCut.apply, List.length_cons, List.length_drop]
     omega
 
-/-- 证明模型工作循环的燃料无关性：只要两燃料均不小于当前余列长度，输出相等。 -/
+/-- 证明模型工作循环的燃料无关性：当两燃料均不小于当前余列长度时，工作循环输出相等。 -/
 theorem modelWalk_fuel_indep (pos : Nat → Nat) (ps : List (Pen P)) (f1 f2 : Nat)
     (h1 : ps.length ≤ f1) (h2 : ps.length ≤ f2) :
     modelWalk pos ps f1 = modelWalk pos ps f2 := by

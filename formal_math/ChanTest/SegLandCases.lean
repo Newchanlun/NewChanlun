@@ -8,7 +8,7 @@ public import Mathlib.Algebra.Order.Ring.Rat
 
 本模块在主干 `Chan.Defs.Base.segmentTrace .main` 与 `Chan.Defs.Base.parseSegments .main` 上，
 对 `#2474` 第六步独审 R4 核过的 26 组判例期望表逐格做 Lean 内核求值（`decide +kernel`）。
-全部输入均在未缩放有理数 `ℚ` 上构造点 K 线，并经主干 `klineNormalize ⟨.up⟩` 与 `parsePens oldPenRule` 解析成笔列。
+各组输入均在未缩放有理数 `ℚ` 上构造点 K 线，并经主干 `klineNormalize ⟨.up⟩` 与 `parsePens oldPenRule` 解析成笔列。
 
 26 组按证据来源分开标注：
 1. 有原文依据的九格（`sourcedNineCases`）：实画四图（`79_upper`、`79_lower`、`81_1a`、`81_2a`）与
@@ -148,7 +148,7 @@ theorem segland_main_seventeen_derived_cells :
 
 set_option maxRecDepth 32768 in
 set_option maxHeartbeats 16000000 in
-/-- 全部 26 组判例（9 个有原文依据格 + 17 个派生回归格）在主干 `segmentTrace .main` 上全部匹配 R4 期望表。 -/
+/-- 26 组判例（9 个有原文依据格与 17 个派生回归格）在主干 `segmentTrace .main` 上逐格匹配 `#2474` 第六步独审 R4 期望表。 -/
 theorem segland_main_all26_cases :
     (sourcedNineCases ++ derivedSeventeenCases).length = 26 ∧
     ((sourcedNineCases ++ derivedSeventeenCases).all fun (_, vs, expected) =>

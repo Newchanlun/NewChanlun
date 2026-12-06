@@ -16,7 +16,7 @@ public import Mathlib.Data.List.Infix
    无前提逐项相等关系由 `Chan.Proofs.SegLandMain.segmentTrace_main_eq_modelSegmentTrace` 给出。
 2. 笔表前提谓词直接复用 `Chan.Proofs.PenBridge` 的 `penNear`、`penFar`、`penFits`、`penLinks`、
    `penGeometry`。
-3. 全部定义与定理保持价格载体宇宙多态（`P : Type u`、`[LinearOrder P]`）。
+3. 涉及价格载体的定义与定理保持宇宙多态（`P : Type u`、`[LinearOrder P]`）。
 -/
 
 @[expose] public section
@@ -87,7 +87,7 @@ def confirmedRows (rows : List (WorkRow P)) : List (WorkRow P) :=
 def sizes (n : Nat) : List Nat :=
   (List.range ((n - 1) / 2)).map fun j => 3 + 2 * j
 
-/-- 证明模型用的开放尾段选择：取给定工作列中最长的合法奇数开放段。 -/
+/-- 证明模型用的开放尾段选择：按 `sizes ps.length` 反序查找第一个可经 `segmentOfPens` 构造的奇数开放尾段。 -/
 def openRow (i carry : Nat) (ps : List (Pen P)) : Option (WorkRow P) :=
   (sizes ps.length).reverse.findSome? fun n =>
     (segmentOfPens i none (ps.take n)).map fun s => ⟨s, i + carry + n, none⟩
@@ -150,7 +150,7 @@ def modelAtTime (i carry : Nat) (ps : List (Pen P)) : Option (WorkWin P) :=
           | some c => some ⟨⟨s, i + carry + n, some k⟩, n, c⟩
         | _, _ => none
 
-/-- 证明模型用的按最早可确认前缀选择赢家函数。 -/
+/-- 证明模型用的赢家选择函数：沿 `ps.inits` 依次调用 `modelAtTime`，取首个返回 `some` 的候选项。 -/
 def modelWinner (i carry : Nat) (ps : List (Pen P)) : Option (WorkWin P) :=
   ps.inits.findSome? (modelAtTime i carry)
 
@@ -192,7 +192,7 @@ instance (pens : List (Pen P)) (r : SegRow) : Decidable (RawSegValid pens r) := 
 def RawValid (pens : List (Pen P)) (rs : List SegRow) : Prop :=
   ∀ r ∈ rs, r.2.2.isSome = true → RawSegValid pens r
 
-/-- 全部输出段（含未完成末段）的原始切片有效性质。 -/
+/-- 每一输出段（含未完成末段）的原始切片有效性质。 -/
 def RawValidAll (pens : List (Pen P)) (rs : List SegRow) : Prop :=
   ∀ r ∈ rs, RawSegValid pens r
 
@@ -283,7 +283,7 @@ theorem cap_fits (d : Dir) (p : Pen P) :
     penFits d p ↔ advances d p.start.pivot.extreme p.stop.pivot.extreme = false := by
   cases d <;> simp [penFits, penNear, penFar, Pen.range, advances]
 
-/-- 共端链中后续各笔的起分型首下标均不小于首笔。 -/
+/-- 共端链中列表内各笔的起分型首下标均不小于首笔。 -/
 theorem chain_first_le {a : Pen P} {xs : List (Pen P)} (ch : (a :: xs).IsChain penLinks) :
     ∀ p ∈ xs, a.start.pivot.first ≤ p.start.pivot.first := by
   induction xs generalizing a with
@@ -299,7 +299,7 @@ theorem chain_first_le {a : Pen P} {xs : List (Pen P)} (ch : (a :: xs).IsChain p
     · exact le
     · exact le.trans (ih tail p mem)
 
-/-- 位于最后并入笔与命中笔之间的未并入段谓词：不破 `tip`，反向笔起于 `tip` 且止价反破 `L`。 -/
+/-- 位于当前并入笔之后、命中笔之前的未并入段谓词：不破 `tip`，反向笔起于 `tip` 且止价反破 `L`。 -/
 def skips (d : Dir) (tip L : P) (ms : List (Pen P)) : Prop :=
   ∀ p ∈ ms, advances d tip p.stop.pivot.extreme = false ∧
     (p.dir ≠ d → p.start.pivot.extreme = tip ∧ advances d.flip L p.stop.pivot.extreme = true)
@@ -382,9 +382,9 @@ theorem open_empty (pos : Nat → Nat) (xs : List (Pen P)) :
     obtain ⟨s, _, e⟩ := Option.map_eq_some_iff.mp hr
     subst r; rfl
 
-/-! ## 四、前缀时钟与最早胜出刻画 -/
+/-! ## 四、前缀时钟与首个胜出下标刻画 -/
 
-/-- `List.range m` 上 `findSome?` 返回 `some s` 当且仅当存在最早命中下标 `j < m`。 -/
+/-- `List.range m` 上 `findSome?` 返回 `some s` 当且仅当存在下标 `j < m` 使 `f j = some s` 且各更小下标 `k < j` 均返回 `none`。 -/
 theorem range_winner {α : Type _} (f : Nat → Option α) (m : Nat) (s : α) :
     (List.range m).findSome? f = some s ↔
       ∃ j < m, f j = some s ∧ ∀ l < j, f l = none := by
@@ -416,7 +416,7 @@ theorem range_winner {α : Type _} (f : Nat → Option α) (m : Nat) (s : α) :
             hn x (by have := List.mem_range.mp hx; omega)
           simp_all
 
-/-- `xs.inits.findSome? f` 命中 `some b` 当且仅当存在最短前缀长度 `t ≤ xs.length` 使 `f (xs.take t) = some b`。 -/
+/-- `xs.inits.findSome? f` 命中 `some b` 当且仅当存在长度 `t ≤ xs.length` 使 `f (xs.take t) = some b` 且各更短长度 `u < t` 均返回 `none`。 -/
 theorem inits_clock {α β : Type _} (xs : List α) (f : List α → Option β) (b : β) :
     xs.inits.findSome? f = some b ↔
       ∃ t ≤ xs.length, f (xs.take t) = some b ∧ ∀ j < t, f (xs.take j) = none := by
@@ -494,7 +494,7 @@ theorem segmentOfPens_raw_of_parts {pens : List (Pen P)} {s e : Nat}
   rw [dite_eq_left ⟨hcomm, heven, hchain, hf⟩]
   rfl
 
-/-- `hullInterval` 的高低端分别是所有输入区间的最小低价与最大高价，且均在列表内取得。 -/
+/-- `hullInterval` 的低端是列表内各区间低价的下界且在列表内取得，高端是各区间高价的上界且在列表内取得。 -/
 theorem hullInterval_extrema (a : Bar P) (bs : List (Bar P)) :
     let h := hullInterval a bs
     (∀ b ∈ a :: bs, h.lo ≤ b.lo) ∧
@@ -538,7 +538,7 @@ theorem hullInterval_extrema (a : Bar P) (bs : List (Bar P)) :
         · exact ⟨a, by simp, by simpa [a', max_eq_left hba] using hy_eq⟩
       · exact ⟨y, by simp [hmem], hy_eq⟩
 
-/-- `hullOfPens` 给出的包络区间高低端均为笔列各笔区间的真实最小低价与最大高价。 -/
+/-- `hullOfPens` 所得包络区间的低端是笔列各笔低价的下界且在某笔上取得，高端是各笔高价的上界且在某笔上取得。 -/
 theorem hullOfPens_extrema {ps : List (Pen P)} {r : Bar P} {sp : Span}
     (h : hullOfPens ps = some (r, sp)) :
     (∀ q ∈ ps, r.lo ≤ q.range.lo) ∧

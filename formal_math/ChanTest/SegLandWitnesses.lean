@@ -5,7 +5,7 @@ public import ChanTest.SegLandCases
 /-!
 # 线段主配置边界反例与管线非空真内核见证（#2517）
 
-本模块给出三组 Lean 内核验证见证（全部使用 `decide +kernel` 或直接构造证明，不使用 `native_decide`）：
+本模块给出三组 Lean 内核验证见证（以 `decide +kernel` 或直接构造证明）：
 
 1. 不共端笔表反例（来自 `#2500` 设计独审 `TraceCounter.lean`）：
    修改下标 4 笔的起分型破坏 `penLinks` 后，该笔表落于线段主配置笔表前提之外。
@@ -15,13 +15,16 @@ public import ChanTest.SegLandCases
 2. 无缺口确认条件的析取反例（来自定义 PR `#2522` 验收 `Tie.lean`）：
    在另一张不共端笔表上，当同侧标准列转折已锁存时，第 7 笔起价与 `tip = 5` 并列且止价 `2`
    未突破原始首笔终点 `base = 1`，主干 `segmentBreak .main` 与 `segmentTrace .main` 仍确认该段；
-   并附带核验非主配置 `⟨.thirdPenBreaksFirst, .extremeVertex⟩` 并列时的 `base` 门、同向笔不确认，
-   以及 `markFirstAbsorb` 辅助游标局部停止条件与双栈确认的区别。
+   并附带核验三项具体事实：非主配置 `⟨.thirdPenBreaksFirst, .extremeVertex⟩` 在 `nonmainPost 0`
+   与 `nonmainPost 1` 上的确认差异、`observeBreakMain` 在同向笔 `5 → 0` 上返回 `none`，
+   以及 `markFirstAbsorb` 在 `tiePost.tail` 追加两笔后游标由 `4` 变为 `8`。
 3. 取笔管线非空真见证：
-   - 第 79 课上图折线（`sample79Bars`）：四种命名取笔规则、两种破平策略、两种包含初向上均产 11 笔、3 段
-     （2 段已确认、1 段开放），同时非空满足四项管线性质并在 `start = 11, 12` 时返回空；
-   - 第 81 课图二 g（`v81_2g`）：产 9 笔、3 段（`[0, 3)` 第二种确认、`[3, 6)` 无缺口确认、`[6, 9)` 开放），
-     同时非空满足四项管线性质、`segmentBase` 全记录等式与越界起点返回空。
+   - 第 79 课上图折线（`sample79Bars`）：在七组涵盖旧笔、新笔、六 K 笔、不共享 K 线笔与两种破平策略、
+     两种包含初向的配置上均产 11 笔、3 段（2 段已确认、1 段开放）；在 `⟨.up⟩`、`oldPenRule` 与默认取早上，
+     非空实例化四项管线性质与 `segmentBase` 全记录等式，并在 `start = 11, 12` 时返回空；
+   - 第 81 课图二 g（`v81_2g`）：在 `⟨.up⟩`、`oldPenRule` 与默认取早上产 9 笔、3 段
+     （`[0, 3)` 第二种确认、`[3, 6)` 无缺口确认、`[6, 9)` 开放），非空实例化四项管线性质、
+     `segmentBase` 全记录等式与 `start = 9` 返回空。
 -/
 
 @[expose] public section
@@ -161,10 +164,10 @@ theorem witness_tie_unlinked_latched_confirm :
     decide +kernel
   exact hne h45
 
-/-- `Tie.lean` 附加核验：
-1. 非主配置 `⟨.thirdPenBreaksFirst, .extremeVertex⟩` 在起价并列且未成列转折时，破 `base = 1` 确认、等于 `base` 不确认；
-2. `observeBreakMain` 两个析取确认分支均需要反向笔，同向笔 `5 → 0` 不确认；
-3. `markFirstAbsorb` 的局部停止条件与双栈确认不同，同一后列继续追加后游标 `last` 可由 `4` 更新为 `8`。 -/
+/-- `Tie.lean` 附加核验三项具体事实：
+1. 非主配置 `⟨.thirdPenBreaksFirst, .extremeVertex⟩` 在 `nonmainPost 0`（破 `base = 1`）上确认、在 `nonmainPost 1`（等于 `base`）上返回 `none`；
+2. `observeBreakMain` 在同向笔 `5 → 0`（方向为 `.up`）上返回 `none`；
+3. `markFirstAbsorb` 在 `tiePost.tail` 上返回游标 `4`，继续追加 `2 → 5` 与 `6 → 4` 两笔后返回 `8`。 -/
 theorem witness_tie_auxiliary_facts :
     let nonmainCfg : SegRuleConfig := ⟨.thirdPenBreaksFirst, .extremeVertex⟩
     let nonmainPost (x : Int) := tieOnePen 12 .down 5 1 ++ tieOnePen 16 .up 1 5 ++ tieOnePen 20 .down 5 x
@@ -178,24 +181,27 @@ theorem witness_tie_auxiliary_facts :
 
 /-! ## 三、取笔管线非空真见证 -/
 
+/-- 构造整数单点 K 线。 -/
 def mkPt (v : Int) : Bar Int := ⟨v, v, le_rfl⟩
 
+/-- 在整数端点 `a`、`b` 间生成 `steps` 步均匀插值点 K 线。 -/
 def interpLeg (a b : Int) (steps : Nat) : List (Bar Int) :=
   (List.range steps).map fun k =>
     let v := a * (steps : Int) + (b - a) * (k : Int)
     mkPt v
 
+/-- 将整数顶点折线展开为等步插值点 K 线序列。 -/
 def polylineBars (steps : Nat) : List Int → List (Bar Int)
   | [] => []
   | [v] => [mkPt (v * (steps : Int))]
   | a :: b :: rest => interpLeg a b steps ++ polylineBars steps (b :: rest)
 
-/-- 第 79 课上图折线的 5 步整数插值点 K 线（含首尾翼，四套命名取笔规则均产出 11 笔与 3 段）。 -/
+/-- 第 79 课上图折线的 5 步整数插值点 K 线（含首尾翼）。 -/
 def sample79Bars : List (Bar Int) :=
   [mkPt 1] ++ polylineBars 5 [0, 10, 4, 12, 8, 10, 6, 8, 2, 6, 4, 8] ++ [mkPt 39]
 
-/-- 非空真见证 1a：在 `sample79Bars` 上，四种命名取笔规则、两种破平策略、两种包含初向均产出 11 笔、3 段
-（2 段已确认、1 段开放），排除管线定理空真。 -/
+/-- 非空真见证 1a：在 `sample79Bars` 上，七组涵盖旧笔、新笔、六 K 笔、不共享 K 线笔与两种破平策略、
+两种包含初向的配置均产出 11 笔、3 段（2 段已确认、1 段开放），排除管线定理空真。 -/
 theorem witness_sample79_nonvacuous_all_rules :
     let run (pol : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) :=
       let ps := parsePens r (klineNormalize pol sample79Bars) tie
@@ -210,7 +216,8 @@ theorem witness_sample79_nonvacuous_all_rules :
     run ⟨.down⟩ (disjointFractalPenRule newPenRule) .preferLater = (11, 3, 2) := by
   decide +kernel
 
-/-- 非空真见证 1b：在 `sample79Bars` 上，四项管线一般性质与越界起点返回空同时具体实例化并成立。 -/
+/-- 非空真见证 1b：在 `sample79Bars` 上（`⟨.up⟩`、`oldPenRule` 与默认取早），四项管线性质、
+`segmentBase` 全记录等式与越界起点 `start = 11, 12` 返回空同时实例化并成立。 -/
 theorem witness_sample79_four_properties_and_oob :
     let ps := parsePens oldPenRule (klineNormalize ⟨.up⟩ sample79Bars)
     let ss := segmentTrace .main ps 0
@@ -238,9 +245,10 @@ theorem witness_sample79_four_properties_and_oob :
 
 set_option maxRecDepth 32768 in
 set_option maxHeartbeats 8000000 in
-/-- 非空真见证 2：在第 81 课图二 g（`rawBarsRat (toRatList v81_2g)`）上，经 `parsePens` 产出 9 笔，
-主干 `segmentTrace .main` 同时产生第二种确认（`[0, 3)`）、无缺口确认（`[3, 6)`）与开放末段（`[6, 9)`），
-四项管线一般性质、`segmentBase` 全记录等式与越界起点 `start = 9` 返回空同时成立。 -/
+/-- 非空真见证 2：在第 81 课图二 g（`rawBarsRat (toRatList v81_2g)`）上，在 `⟨.up⟩`、`oldPenRule`
+与默认取早下经 `parsePens` 产出 9 笔，主干 `segmentTrace .main` 产出第二种确认（`[0, 3)`）、
+无缺口确认（`[3, 6)`）与开放末段（`[6, 9)`），四项管线性质（原始切片有效、相邻连接与方向交替、
+燃料 `15` 确定性、前缀 `6` 延拓稳定）、`segmentBase` 全记录等式与 `start = 9` 返回空同时成立。 -/
 theorem witness_lesson81_2g_four_properties_and_oob :
     let bars := rawBarsRat (toRatList v81_2g)
     let ps := parsePens oldPenRule (klineNormalize ⟨.up⟩ bars)
