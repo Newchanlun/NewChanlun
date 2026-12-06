@@ -114,6 +114,18 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
             MODULE.resolve_nonlib_target_args(meta)
         self.assertIn("non-empty default features", str(ctx.exception))
 
+    def test_rejects_malformed_required_features_including_null(self) -> None:
+        for bad_value in (None, "s_session", [123]):
+            with self.subTest(bad_value=bad_value):
+                meta = _sample_metadata(
+                    extra_targets=[
+                        {"name": "null_req", "kind": ["test"], "required-features": bad_value, "test": True}
+                    ]
+                )
+                with self.assertRaises(ValueError) as ctx:
+                    MODULE.resolve_nonlib_target_args(meta)
+                self.assertIn("malformed required-features", str(ctx.exception))
+
     def test_rejects_missing_features_table(self) -> None:
         meta = _sample_metadata()
         del meta["packages"][0]["features"]

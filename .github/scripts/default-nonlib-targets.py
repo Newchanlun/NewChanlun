@@ -41,17 +41,28 @@ def resolve_nonlib_target_args(metadata: dict, package_name: str = "newchan_rust
     tests: list[str] = []
     unexpected: list[tuple[str, list[str]]] = []
 
-    for target in pkg.get("targets", []):
+    targets = pkg.get("targets")
+    if not isinstance(targets, list):
+        raise ValueError(f"package {package_name!r} metadata missing targets list")
+
+    for target in targets:
+        if not isinstance(target, dict):
+            raise ValueError(f"package {package_name!r} has malformed target entry: {target!r}")
         req_features = target.get("required-features", [])
-        if req_features is None:
-            req_features = []
         if not isinstance(req_features, list) or not all(isinstance(f, str) for f in req_features):
             raise ValueError(f"target {target.get('name')!r} has malformed required-features: {req_features!r}")
         if not all(feat in enabled_features for feat in req_features):
             continue
-        kinds = set(target.get("kind", []))
-        name = target.get("name", "")
+        raw_kinds = target.get("kind")
+        if not isinstance(raw_kinds, list) or not all(isinstance(k, str) for k in raw_kinds):
+            raise ValueError(f"target {target.get('name')!r} has malformed kind: {raw_kinds!r}")
+        kinds = set(raw_kinds)
+        name = target.get("name")
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"target has malformed name: {name!r}")
         is_testable = target.get("test", True)
+        if not isinstance(is_testable, bool):
+            raise ValueError(f"target {name!r} has malformed test flag: {is_testable!r}")
 
         if kinds == {"custom-build"}:
             continue
