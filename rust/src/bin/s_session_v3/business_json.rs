@@ -3011,123 +3011,79 @@ pub(crate) fn strict_json_owner(
     }
     use serde::de::DeserializeSeed;
     let mut decoder = serde_json::Deserializer::from_slice(bytes);
-    let parsed = StrictOwnerSeed.deserialize(&mut decoder).and_then(|owner| {
-        decoder.end()?;
-        Ok(owner)
-    });
+    let parsed = StrictPlainValueSeed
+        .deserialize(&mut decoder)
+        .and_then(|value| {
+            decoder.end()?;
+            Ok(JsonOwner::Plain(PlainJson::from(value)))
+        });
     parsed.map_err(StrictOwnerError::Syntax)
 }
+/// 普通严格 JSON 解码器：直接构造 `serde_json::Value`，免除每标量 `serde_json::to_value(JsonView)`
+/// 与对象键双查找，同时保留重复键在 `next_key` 后、`next_value` 前报错的精确行列位置与文案。
 #[derive(Clone, Copy)]
-struct StrictOwnerSeed;
-impl StrictOwnerSeed {
-    fn scalar<E: serde::de::Error>(self, value: JsonView<'_>) -> Result<JsonOwner, E> {
-        serde_json::to_value(value)
-            .map(|v| JsonOwner::Plain(PlainJson::from(v)))
-            .map_err(E::custom)
-    }
-    fn container(self, object: bool) -> JsonOwner {
-        JsonOwner::Plain(PlainJson::from(if object {
-            Value::Object(serde_json::Map::new())
-        } else {
-            Value::Array(Vec::new())
-        }))
-    }
-    fn push<E: serde::de::Error>(self, parent: &mut JsonOwner, child: JsonOwner) -> Result<(), E> {
-        match (parent, child) {
-            (JsonOwner::Plain(parent), JsonOwner::Plain(child)) => {
-                parent
-                    .unscoped_mut()
-                    .map_err(E::custom)?
-                    .as_array_mut()
-                    .ok_or_else(|| E::custom("Q owner representation mismatch"))?
-                    .push(child.into_unscoped().map_err(E::custom)?);
-                Ok(())
-            }
-            #[cfg_attr(
-                not(feature = "s_allocation_json_testonly"),
-                allow(unreachable_patterns)
-            )]
-            _ => Err(E::custom("Q owner representation mismatch")),
-        }
-    }
-    fn insert<E: serde::de::Error>(
-        self,
-        parent: &mut JsonOwner,
-        key: String,
-        child: JsonOwner,
-    ) -> Result<(), E> {
-        match (parent, child) {
-            (JsonOwner::Plain(parent), JsonOwner::Plain(child)) => {
-                parent
-                    .unscoped_mut()
-                    .map_err(E::custom)?
-                    .as_object_mut()
-                    .ok_or_else(|| E::custom("Q owner representation mismatch"))?
-                    .insert(key, child.into_unscoped().map_err(E::custom)?);
-                Ok(())
-            }
-            #[cfg_attr(
-                not(feature = "s_allocation_json_testonly"),
-                allow(unreachable_patterns)
-            )]
-            _ => Err(E::custom("Q owner representation mismatch")),
-        }
-    }
-}
-impl<'de> serde::de::DeserializeSeed<'de> for StrictOwnerSeed {
-    type Value = JsonOwner;
-    fn deserialize<D: serde::Deserializer<'de>>(self, decoder: D) -> Result<JsonOwner, D::Error> {
+struct StrictPlainValueSeed;
+impl<'de> serde::de::DeserializeSeed<'de> for StrictPlainValueSeed {
+    type Value = Value;
+    fn deserialize<D: serde::Deserializer<'de>>(self, decoder: D) -> Result<Value, D::Error> {
         decoder.deserialize_any(self)
     }
 }
-impl<'de> serde::de::Visitor<'de> for StrictOwnerSeed {
-    type Value = JsonOwner;
+impl<'de> serde::de::Visitor<'de> for StrictPlainValueSeed {
+    type Value = Value;
     fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("JSON without duplicate keys")
     }
-    fn visit_bool<E: serde::de::Error>(self, value: bool) -> Result<JsonOwner, E> {
-        self.scalar(JsonView::Bool(value))
+    fn visit_bool<E: serde::de::Error>(self, value: bool) -> Result<Value, E> {
+        Ok(Value::Bool(value))
     }
-    fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<JsonOwner, E> {
-        self.scalar((&Value::Number(value.into())).into())
+    fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Value, E> {
+        Ok(Value::Number(value.into()))
     }
-    fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<JsonOwner, E> {
-        self.scalar((&Value::Number(value.into())).into())
+    fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Value, E> {
+        Ok(Value::Number(value.into()))
     }
-    fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<JsonOwner, E> {
+    fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<Value, E> {
         let number =
             serde_json::Number::from_f64(value).ok_or_else(|| E::custom("number out of range"))?;
-        self.scalar((&Value::Number(number)).into())
+        Ok(Value::Number(number))
     }
-    fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<JsonOwner, E> {
-        self.scalar(JsonView::String(value))
+    fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Value, E> {
+        Ok(Value::String(value.to_owned()))
     }
-    fn visit_string<E: serde::de::Error>(self, value: String) -> Result<JsonOwner, E> {
-        Ok(JsonOwner::Plain(Value::String(value).into()))
+    fn visit_string<E: serde::de::Error>(self, value: String) -> Result<Value, E> {
+        Ok(Value::String(value))
     }
-    fn visit_unit<E: serde::de::Error>(self) -> Result<JsonOwner, E> {
-        self.scalar(JsonView::Null)
+    fn visit_unit<E: serde::de::Error>(self) -> Result<Value, E> {
+        Ok(Value::Null)
     }
-    fn visit_none<E: serde::de::Error>(self) -> Result<JsonOwner, E> {
-        self.scalar(JsonView::Null)
+    fn visit_none<E: serde::de::Error>(self) -> Result<Value, E> {
+        Ok(Value::Null)
     }
-    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut values: A) -> Result<JsonOwner, A::Error> {
-        let mut owner = self.container(false);
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut values: A) -> Result<Value, A::Error> {
+        let mut items = Vec::with_capacity(values.size_hint().unwrap_or(0));
         while let Some(child) = values.next_element_seed(self)? {
-            self.push(&mut owner, child)?;
+            items.push(child);
         }
-        Ok(owner)
+        Ok(Value::Array(items))
     }
-    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut values: A) -> Result<JsonOwner, A::Error> {
-        let mut owner = self.container(true);
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut values: A) -> Result<Value, A::Error> {
+        let mut map = serde_json::Map::new();
         while let Some(key) = values.next_key_seed(StrictKeySeed)? {
             // 与原Strict一致：next_key之后、next_value之前拒绝，保serde行列位置。
-            if owner.view().get(&key).is_some() {
-                return Err(serde::de::Error::custom(format!("duplicate key {key}")));
+            match map.entry(key) {
+                serde_json::map::Entry::Occupied(entry) => {
+                    return Err(serde::de::Error::custom(format!(
+                        "duplicate key {}",
+                        entry.key()
+                    )));
+                }
+                serde_json::map::Entry::Vacant(entry) => {
+                    entry.insert(values.next_value_seed(self)?);
+                }
             }
-            self.insert(&mut owner, key, values.next_value_seed(self)?)?;
         }
-        Ok(owner)
+        Ok(Value::Object(map))
     }
 }
 struct StrictKeySeed;
