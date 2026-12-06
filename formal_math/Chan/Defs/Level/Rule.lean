@@ -39,7 +39,42 @@ structure BlockRule where
   confirmed : {P : Type u} → [LinearOrder P] →
     Nat → List (Seg P) → List Nat → Nat → Nat → Bool
 
+/-- 粗化块的整块凸包包含首段入口价与末段出口价。 -/
+theorem coarsen_ends_inside (a : Seg P) (tail : List (Seg P)) :
+    let hull := hullInterval a.range (tail.map Seg.range)
+    let z := (a :: tail).getLast (List.cons_ne_nil a tail)
+    (hull.lo ≤ a.entry ∧ a.entry ≤ hull.hi) ∧ (hull.lo ≤ z.exit ∧ z.exit ≤ hull.hi) := by
+  have hbounds : ∀ (u v : Bar P) (bs : List (Bar P)), v ∈ u :: bs →
+      (hullInterval u bs).lo ≤ v.lo ∧ v.hi ≤ (hullInterval u bs).hi := by
+    intro u v bs
+    induction bs generalizing u v with
+    | nil =>
+      intro hm
+      have hv : v = u := List.mem_singleton.mp hm
+      subst v
+      exact ⟨le_rfl, le_rfl⟩
+    | cons x xs ih =>
+      intro hm
+      let c : Bar P := ⟨min u.lo x.lo, max u.hi x.hi,
+        le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩
+      change (hullInterval c xs).lo ≤ v.lo ∧ v.hi ≤ (hullInterval c xs).hi
+      have hc := ih c c List.mem_cons_self
+      simp only [List.mem_cons] at hm
+      rcases hm with rfl | rfl | hx
+      · exact ⟨le_trans hc.1 (min_le_left _ _), le_trans (le_max_left _ _) hc.2⟩
+      · exact ⟨le_trans hc.1 (min_le_right _ _), le_trans (le_max_right _ _) hc.2⟩
+      · exact ih c v (List.mem_cons_of_mem c hx)
+  let z := (a :: tail).getLast (List.cons_ne_nil a tail)
+  have ha := hbounds a.range a.range (tail.map Seg.range) List.mem_cons_self
+  have hzMem : z.range ∈ a.range :: tail.map Seg.range := by
+    have hzm : z ∈ a :: tail := List.getLast_mem (List.cons_ne_nil a tail)
+    simpa [List.map_cons] using List.mem_map_of_mem (f := Seg.range) hzm
+  have hz := hbounds a.range z.range (tail.map Seg.range) hzMem
+  exact ⟨⟨le_trans ha.1 a.entryInside.1, le_trans a.entryInside.2 ha.2⟩,
+         ⟨le_trans hz.1 z.exitInside.1, le_trans z.exitInside.2 hz.2⟩⟩
+
 /-- 把合法范围内的非空块粗化为真实值域和来源凸包；不把越界块截短。
+方向照旧取首段起笔方向，入口价取首段入口价，出口价取末段出口价；真实端点的共端以基底真实共端为前提。
 
 [102:38] 也就是说，任何走势，都可以唯一地表示为a1A1+a5A5+a30A30的形式
 -/
@@ -50,7 +85,9 @@ def BlockRule.coarsen (xs : List (Seg P)) (i j : Nat)
     | [] => none
     | a :: tail =>
       some ⟨dir.dirOf a, hullInterval a.range (tail.map Seg.range),
-        tail.foldl (fun source s => source.join s.source) a.source⟩
+        tail.foldl (fun source s => source.join s.source) a.source,
+        a.entry, ((a :: tail).getLast (List.cons_ne_nil a tail)).exit,
+        (coarsen_ends_inside a tail).1, (coarsen_ends_inside a tail).2⟩
   else none
 
 /-- 给定局部上下文，穷举边界内合法的块尾与规则优先级。
