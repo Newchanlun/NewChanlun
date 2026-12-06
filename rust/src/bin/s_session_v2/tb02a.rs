@@ -456,10 +456,7 @@ pub(super) fn raw_wire(wire: &mut Value, raw: &Value) {
 pub(super) fn typed(o: &Value) -> bool {
     o.get("fact_key").is_some()
 }
-pub(crate) fn checked_fact_kind(o: &Value) -> Result<&str, String> {
-    let kind = o["kind"]
-        .as_str()
-        .ok_or("StorageUnavailable：事实kind缺失")?;
+fn check_fact_kind(kind: &str) -> Result<&str, String> {
     if !matches!(
         kind,
         "CC-004.inclusion_step"
@@ -472,6 +469,12 @@ pub(crate) fn checked_fact_kind(o: &Value) -> Result<&str, String> {
         return Err("StorageUnavailable：未知结构事实kind".into());
     }
     Ok(kind)
+}
+pub(crate) fn checked_fact_kind(o: &Value) -> Result<&str, String> {
+    let kind = o["kind"]
+        .as_str()
+        .ok_or("StorageUnavailable：事实kind缺失")?;
+    check_fact_kind(kind)
 }
 pub(super) fn project(o: &Value) -> Result<Value, String> {
     let kind = checked_fact_kind(o)?;
@@ -589,6 +592,11 @@ pub(super) fn save_fact(conn: &Connection, o: &Value, batch: &str) -> Result<(),
     if staged.is_some() {
         // 写后立刻重读核：行内必须是空占位，且私有根可无损展开成同一份原件。
         let mut reader = evidence_store::Reader::new(conn, crate::EVIDENCE_READ_BUDGET);
+        if !conn.is_autocommit() && !cache::retention_enabled() {
+            reader.set_tx_node_cache(evidence_store::TxNodeCache::new(
+                crate::TX_NODE_CACHE_MAX_BYTES,
+            ));
+        }
         let bytes = reader.read_fixed_cut(&root_key)?;
         let (p, r, c) = evidence_store::split_fact_root(&bytes, &format!("事实 `{object_id}`"))?;
         if p != payload || r != refs || c != coords {
@@ -645,6 +653,11 @@ pub(super) fn read_facts_with(
     // 同一次读取共用一个捕获作用域与读取器，唯一节点原行只读一次。
     let format = evidence_store::format(conn)?;
     let mut reader = evidence_store::Reader::new(conn, crate::EVIDENCE_READ_BUDGET);
+    if !conn.is_autocommit() && !cache::retention_enabled() {
+        reader.set_tx_node_cache(evidence_store::TxNodeCache::new(
+            crate::TX_NODE_CACHE_MAX_BYTES,
+        ));
+    }
     let mut stmt = conn
         .prepare_cached(FACTS_READ_SQL)
         .map_err(|e| crate::v3::business_json::mixed_diagnostic(format_args!("{e}")))?;
@@ -699,6 +712,186 @@ pub(super) fn read_facts_with(
         } else {
             withdrawn.push(o);
         }
+    }
+    Ok((active, withdrawn))
+}
+
+struct RawFactRow {
+    object_id: String,
+    object_revision: i64,
+    kind: String,
+    batch_id: String,
+    fact_key: String,
+    payload_json: String,
+    input_refs_json: String,
+    source_coords_json: String,
+    first_known_generation: i64,
+    first_known_cut: String,
+    published_generation: i64,
+    withdrawn_generation: Option<i64>,
+    withdrawal_reason: Option<String>,
+    superseded_by: Option<String>,
+}
+
+fn project_raw_fact_row(
+    row: RawFactRow,
+    raw_out: Option<&mut std::collections::HashMap<String, [String; 3]>>,
+) -> Result<Value, String> {
+    check_fact_kind(&row.kind)?;
+    let payload = json_shape(&row.payload_json, JsonShape::Object)?;
+    let input_refs = json_shape(&row.input_refs_json, JsonShape::Array)?;
+    let source_coords = json_shape(&row.source_coords_json, JsonShape::Array)?;
+    if let Some(raw_map) = raw_out {
+        raw_map.insert(
+            row.object_id.clone(),
+            [
+                row.payload_json,
+                row.input_refs_json,
+                row.source_coords_json,
+            ],
+        );
+    }
+    let mut map = serde_json::Map::new();
+    map.insert("object_id".into(), Value::String(row.object_id));
+    map.insert(
+        "object_revision".into(),
+        Value::String(row.object_revision.to_string()),
+    );
+    map.insert("kind".into(), Value::String(row.kind));
+    map.insert("batch_id".into(), Value::String(row.batch_id));
+    map.insert("fact_key".into(), Value::String(row.fact_key));
+    map.insert("payload".into(), payload);
+    map.insert("input_refs".into(), input_refs);
+    map.insert("source_coords".into(), source_coords);
+    map.insert(
+        "first_known_generation".into(),
+        Value::String(row.first_known_generation.to_string()),
+    );
+    map.insert("first_known_cut".into(), Value::String(row.first_known_cut));
+    map.insert(
+        "published_generation".into(),
+        Value::String(row.published_generation.to_string()),
+    );
+    let (withdrawn_generation, lifecycle) = match row.withdrawn_generation {
+        Some(wg) => (Value::String(wg.to_string()), "withdrawn"),
+        None => (Value::Null, "active"),
+    };
+    map.insert("withdrawn_generation".into(), withdrawn_generation);
+    map.insert(
+        "withdrawal_reason".into(),
+        row.withdrawal_reason
+            .map(Value::String)
+            .unwrap_or(Value::Null),
+    );
+    map.insert(
+        "superseded_by".into(),
+        row.superseded_by.map(Value::String).unwrap_or(Value::Null),
+    );
+    map.insert("lifecycle".into(), Value::String(lifecycle.to_string()));
+    Ok(Value::Object(map))
+}
+
+/// 同 `read_facts_with` + `tb02a::project`，免构造中间 14 键 `Value::Object` 与三列字符串二次克隆，
+/// 同时严格保留所有列检查顺序、图域空列检查、`fact_lifecycle` 检查与错误次序。
+pub(super) fn read_facts_projected_with_raw(
+    conn: &Connection,
+    as_of: Option<i64>,
+    preverified: Option<
+        &std::collections::HashMap<String, crate::v3::native_shared::NativeArc<[u8]>>,
+    >,
+    mut raw_out: Option<&mut std::collections::HashMap<String, [String; 3]>>,
+) -> Result<(Vec<Value>, Vec<Value>), String> {
+    if !enabled(conn)? {
+        return Ok((vec![], vec![]));
+    }
+    let format = evidence_store::format(conn)?;
+    let mut reader = evidence_store::Reader::new(conn, crate::EVIDENCE_READ_BUDGET);
+    if !conn.is_autocommit() && !cache::retention_enabled() {
+        reader.set_tx_node_cache(evidence_store::TxNodeCache::new(
+            crate::TX_NODE_CACHE_MAX_BYTES,
+        ));
+    }
+    let mut stmt = conn
+        .prepare_cached(FACTS_READ_SQL)
+        .map_err(|e| crate::v3::business_json::mixed_diagnostic(format_args!("{e}")))?;
+    let mut rows = stmt
+        .query_map([], |r| {
+            Ok(RawFactRow {
+                object_id: r.get(0)?,
+                object_revision: r.get(1)?,
+                kind: r.get(2)?,
+                batch_id: r.get(3)?,
+                fact_key: r.get(4)?,
+                payload_json: r.get(5)?,
+                input_refs_json: r.get(6)?,
+                source_coords_json: r.get(7)?,
+                first_known_generation: r.get(8)?,
+                first_known_cut: r.get(9)?,
+                published_generation: r.get(10)?,
+                withdrawn_generation: r.get(11)?,
+                withdrawal_reason: r.get(12)?,
+                superseded_by: r.get(13)?,
+            })
+        })
+        .map_err(|e| crate::v3::business_json::mixed_diagnostic(format_args!("{e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| crate::v3::business_json::mixed_diagnostic(format_args!("{e}")))?;
+    drop(stmt);
+    if format.records_in_graph() {
+        for row in &mut rows {
+            for (text, label) in [
+                (&row.payload_json, "payload"),
+                (&row.input_refs_json, "input_refs"),
+                (&row.source_coords_json, "source_coords"),
+            ] {
+                if !text.is_empty() {
+                    return Err(format!(
+                        "StorageUnavailable：图域结构事实 `{}` 行内 {label} 仍带整块原文，拒绝",
+                        row.object_id
+                    ));
+                }
+            }
+            let bytes = match preverified.and_then(|map| map.get(&row.object_id)) {
+                Some(bytes) => bytes.clone(),
+                None => reader.read_fixed_cut(&evidence_store::fact_root_key(&row.object_id))?,
+            };
+            let (payload, refs, coords) =
+                evidence_store::split_fact_root(&bytes, &format!("事实 `{}`", row.object_id))?;
+            row.payload_json = payload;
+            row.input_refs_json = refs;
+            row.source_coords_json = coords;
+        }
+    }
+    let mut active_rows = Vec::new();
+    let mut withdrawn_rows = Vec::new();
+    for mut row in rows {
+        if row
+            .withdrawn_generation
+            .is_some_and(|w| w <= row.first_known_generation)
+        {
+            return Err("StorageUnavailable：结构事实生命周期非法".into());
+        }
+        if as_of.is_some_and(|n| row.first_known_generation > n) {
+            continue;
+        }
+        if matches!((as_of, row.withdrawn_generation), (Some(n), Some(w)) if w > n) {
+            row.withdrawn_generation = None;
+            row.withdrawal_reason = None;
+            row.superseded_by = None;
+        }
+        if row.withdrawn_generation.is_none() {
+            active_rows.push(row);
+        } else {
+            withdrawn_rows.push(row);
+        }
+    }
+    let mut active = Vec::with_capacity(active_rows.len());
+    for row in active_rows {
+        active.push(project_raw_fact_row(row, raw_out.as_deref_mut())?);
+    }
+    let mut withdrawn = Vec::with_capacity(withdrawn_rows.len());
+    for row in withdrawn_rows {
+        withdrawn.push(project_raw_fact_row(row, raw_out.as_deref_mut())?);
     }
     Ok((active, withdrawn))
 }

@@ -689,6 +689,9 @@ fn load_batch_bytes(
     batch_id: &str,
 ) -> Result<crate::v3::native_shared::NativeArc<[u8]>, String> {
     let mut reader = evidence_store::Reader::new(conn, EVIDENCE_READ_BUDGET);
+    if !conn.is_autocommit() && !cache::retention_enabled() {
+        reader.set_tx_node_cache(evidence_store::TxNodeCache::new(TX_NODE_CACHE_MAX_BYTES));
+    }
     load_batch_with(conn, &mut reader, batch_id, false).map(|(bytes, _, _)| bytes)
 }
 
@@ -1022,6 +1025,10 @@ fn capture_batch_ref_with(
             return Err(format!("StorageUnavailable：图域 batch `{batch_id}` 仍带整块字节（与私有根混写），拒绝写入"));
         }
         let key = evidence_store::batch_root_key(batch_id);
+        if !cache::retention_enabled() && reader.work().is_none() {
+            reader.verify_closure_uncached(&key)?;
+            return Ok((BatchRef::PendingFull, None));
+        }
         if let Some(proof) = reader.prove_root(&key)? {
             verify_batch_root_binding(
                 batch_id,
@@ -1095,7 +1102,11 @@ fn load_batch_with(
     }
     // 图域：共用物理域门已拒绝整块混写。
     let root_key = evidence_store::batch_root_key_admitted(batch_id, None, work)?;
-    let root = reader.read_root(&root_key, with_value)?;
+    let root = if !cache::retention_enabled() && work.is_none() {
+        reader.read_root_no_digest(&root_key, with_value)?
+    } else {
+        reader.read_root(&root_key, with_value)?
+    };
     #[cfg(test)]
     cache::counter(|c| {
         if root.reused {
@@ -2123,7 +2134,11 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                             "StorageUnavailable：私有根 `{key}` 没有对应 Delta 行（不可达残留），拒绝写入"
                         ));
                     }
-                    let verified = reader.read_root(&key, false)?;
+                    let verified = if cache::retention_enabled() {
+                        reader.read_root(&key, false)?
+                    } else {
+                        reader.read_root_no_digest(&key, false)?
+                    };
                     roots.insert(key.clone(), verified.closure);
                     originals.insert(key.clone(), verified.root_cert);
                     if keep_preverified {
@@ -2152,7 +2167,11 @@ fn capture_reachable_batches(conn: &Connection) -> Result<Reachable, String> {
                             "StorageUnavailable：私有根 `{key}` 没有对应结构事实行（不可达残留），拒绝写入"
                         ));
                     }
-                    let verified = reader.read_root(&key, false)?;
+                    let verified = if cache::retention_enabled() {
+                        reader.read_root(&key, false)?
+                    } else {
+                        reader.read_root_no_digest(&key, false)?
+                    };
                     roots.insert(key.clone(), verified.closure);
                     originals.insert(key.clone(), verified.root_cert);
                     if keep_preverified {
@@ -5641,41 +5660,10 @@ fn read_objects_view_with_raw(
     }
     drop(wstmt);
 
-    let (typed_active, typed_dead) = tb02a::read_facts_with(conn, as_of, preverified_facts)?;
-    for o in &typed_active {
-        let proj = tb02a::project(o)?;
-        if let Some(raw_map) = raw_out.as_deref_mut() {
-            if let (Some(id), Some(p), Some(r), Some(c)) = (
-                o["object_id"].as_str(),
-                o["payload_json"].as_str(),
-                o["input_refs_json"].as_str(),
-                o["source_coords_json"].as_str(),
-            ) {
-                raw_map.insert(
-                    id.to_string(),
-                    [p.to_string(), r.to_string(), c.to_string()],
-                );
-            }
-        }
-        objects.push(proj);
-    }
-    for o in &typed_dead {
-        let proj = tb02a::project(o)?;
-        if let Some(raw_map) = raw_out.as_deref_mut() {
-            if let (Some(id), Some(p), Some(r), Some(c)) = (
-                o["object_id"].as_str(),
-                o["payload_json"].as_str(),
-                o["input_refs_json"].as_str(),
-                o["source_coords_json"].as_str(),
-            ) {
-                raw_map.insert(
-                    id.to_string(),
-                    [p.to_string(), r.to_string(), c.to_string()],
-                );
-            }
-        }
-        withdrawn.push(proj);
-    }
+    let (typed_active, typed_dead) =
+        tb02a::read_facts_projected_with_raw(conn, as_of, preverified_facts, raw_out)?;
+    objects.extend(typed_active);
+    withdrawn.extend(typed_dead);
     Ok((objects, withdrawn))
 }
 

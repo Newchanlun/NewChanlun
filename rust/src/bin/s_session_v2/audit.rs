@@ -35,6 +35,53 @@ fn identity(v: &Value, field: &str) -> Result<String, String> {
         .to_string())
 }
 
+/// 严格相等快速集合对拍：当两侧都是等长对象数组、指定顶层字符串键（不受 `legacy_payload_projection` 改动）
+/// 在两侧均唯一且逐项满足 `strict_json_eq` 时，其规范化排序串向量必然一一相等且无重复。
+/// 任一前提不成立立即返回 `false` 退回 `same_records_against_iter`，保持错误优先次序与文案逐字一致。
+fn same_unique_keyed_objects_fast<'a>(
+    actual: &Value,
+    expected: impl IntoIterator<Item = &'a Value>,
+    id_key: &str,
+) -> bool {
+    let Some(actual_arr) = actual.as_array() else {
+        return false;
+    };
+    let expected_iter = expected.into_iter();
+    if actual_arr.is_empty() {
+        return expected_iter.count() == 0;
+    }
+    let mut expected_map = std::collections::HashMap::with_capacity(actual_arr.len());
+    for item in expected_iter {
+        if !item.is_object() {
+            return false;
+        }
+        let Some(key) = item.get(id_key).and_then(Value::as_str) else {
+            return false;
+        };
+        if expected_map.insert(key, item).is_some() {
+            return false;
+        }
+    }
+    if expected_map.len() != actual_arr.len() {
+        return false;
+    }
+    for item in actual_arr {
+        if !item.is_object() {
+            return false;
+        }
+        let Some(key) = item.get(id_key).and_then(Value::as_str) else {
+            return false;
+        };
+        let Some(exp) = expected_map.remove(key) else {
+            return false;
+        };
+        if !strict_json_eq(item, exp) {
+            return false;
+        }
+    }
+    expected_map.is_empty()
+}
+
 /// 严格 JSON 值相等（区分 `-0.0` 与 `0.0` 及整型与浮点），确保短路比较与 `canonical_json` 口径一致。
 #[inline]
 fn wire_int_eq_value(raw: &Value, expected: &Value) -> bool {
@@ -645,9 +692,15 @@ impl AuditWalk {
         let mut index_born: Vec<std::sync::Arc<Value>> = Vec::new();
         if let Some(births) = self.births.remove(&g) {
             for mut o in births {
-                // 本代投影的**独占副本**：`make_mut` 只在共享时深拷贝，
-                // 绝不改动仍被 objects/births 视图持有的那份原件。
-                {
+                // 本代投影的**独占副本**：已在活跃初态时直接共享，避免无谓深拷贝整棵 JSON 树；
+                // 仅在后续代发生过撤回时 `make_mut` 剥离未来撤回元数据，绝不改动 objects/births 原件。
+                let already_active = o.as_object().is_some_and(|m| {
+                    m.get("withdrawn_generation").is_some_and(Value::is_null)
+                        && m.get("withdrawal_reason").is_some_and(Value::is_null)
+                        && m.get("superseded_by").is_some_and(Value::is_null)
+                        && m.get("lifecycle").and_then(Value::as_str) == Some("active")
+                });
+                if !already_active {
                     let value = std::sync::Arc::make_mut(&mut o);
                     for key in ["withdrawn_generation", "withdrawal_reason", "superseded_by"] {
                         value[key] = Value::Null;
@@ -689,16 +742,22 @@ impl AuditWalk {
         // ③ base active 应用本代 Delta：完整 next active。判据侧对「同一身份重复 upsert」与
         //    「无活动前件的撤回」一律拒绝，即 Delta 只能应用一次；消费侧重放的同一性质由
         //    「按身份 upsert + 撤回移动」（幂等）保证，见 base Snapshot + Delta 靶向用例。
-        let mut delta_next = self.active.clone();
+        let mut delta_next: BTreeMap<&str, &Value> = self
+            .active
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_ref()))
+            .collect();
         for o in required_array(delta, "upserts")? {
-            let id = identity(o, "objects")?;
-            match delta_next.get(&id) {
+            let id = o["object_id"]
+                .as_str()
+                .ok_or("StorageUnavailable：索引身份缺失")?;
+            match delta_next.get(id) {
                 None => {
-                    delta_next.insert(id, std::sync::Arc::new(o.clone()));
+                    delta_next.insert(id, o);
                 }
                 Some(old) if !mode.changes_only() => {
                     // 旧 full 域：完整活动集重发，既有身份必须逐字段一致（同 ID 异内容不得吞掉）。
-                    if !strict_json_eq(old.as_ref(), o)
+                    if !strict_json_eq(old, o)
                         && canonical_json_legacy_projected(old)
                             != canonical_json_legacy_projected(o)
                     {
@@ -734,9 +793,8 @@ impl AuditWalk {
                 .iter()
                 .zip(index_next.iter())
                 .all(|((k1, v1), (k2, v2))| {
-                    k1 == k2
-                        && (std::sync::Arc::ptr_eq(v1, v2)
-                            || strict_json_eq(v1.as_ref(), v2.as_ref()))
+                    *k1 == k2.as_str()
+                        && (std::ptr::eq(*v1, v2.as_ref()) || strict_json_eq(v1, v2.as_ref()))
                 });
         let batch_matches_index = if let Some(seen) = fast_batch_ids.take() {
             seen.len() == index_next.len() && seen.iter().all(|id| index_next.contains_key(*id))
@@ -780,10 +838,8 @@ impl AuditWalk {
             Some(expected)
         };
         if !delta_matches_index {
-            let actual = normalize_record_iter(
-                delta_next.values().map(|v| v.as_ref()),
-                "objects/Delta活动集",
-            )?;
+            let actual =
+                normalize_record_iter(delta_next.values().copied(), "objects/Delta活动集")?;
             compare_normalized_records(
                 &actual,
                 normalized_batch_next
@@ -792,15 +848,25 @@ impl AuditWalk {
                 "objects/Delta活动集",
             )?;
         }
-        same_records_against_iter(&delta["withdrawals"], &withdrawals, "withdrawals")?;
-        same_records_against_iter(&delta["replaces"], &replaces, "replaces")?;
+        if !same_unique_keyed_objects_fast(&delta["withdrawals"], &withdrawals, "object_id") {
+            same_records_against_iter(&delta["withdrawals"], &withdrawals, "withdrawals")?;
+        }
+        if !same_unique_keyed_objects_fast(&delta["replaces"], &replaces, "old_object_id") {
+            same_records_against_iter(&delta["replaces"], &replaces, "replaces")?;
+        }
         if mode.changes_only() {
             // 本代新生/替代精确等于 Delta upserts：漏 birth 与伪旧 member 都拒绝。
-            same_records_against_iter(
+            if !same_unique_keyed_objects_fast(
                 &delta["upserts"],
                 index_born.iter().map(|v| v.as_ref()),
-                "upserts/本代首次",
-            )?;
+                "object_id",
+            ) {
+                same_records_against_iter(
+                    &delta["upserts"],
+                    index_born.iter().map(|v| v.as_ref()),
+                    "upserts/本代首次",
+                )?;
+            }
         } else {
             // 旧 full 域保持旧判据：Delta upserts 仍是完整活动集。
             let actual = normalize_record_array(&delta["upserts"], "upserts/batch")?;
@@ -861,11 +927,10 @@ impl AuditWalk {
         }
         let from =
             usize::try_from(number(&delta["seq_range"], "from")?).map_err(|e| e.to_string())?;
-        same_records_against_iter(
-            &delta["raw_history_added"],
-            raw.get(from..).ok_or("StorageUnavailable：raw区间反向")?,
-            "raw_history_added",
-        )?;
+        let raw_added = raw.get(from..).ok_or("StorageUnavailable：raw区间反向")?;
+        if !same_unique_keyed_objects_fast(&delta["raw_history_added"], raw_added, "seq") {
+            same_records_against_iter(&delta["raw_history_added"], raw_added, "raw_history_added")?;
+        }
         for e in raw {
             if let Some(sup) = e["supersedes_revision"].as_str() {
                 relations.push(std::sync::Arc::new(json!({"subject":format!("{}@{}",e["identity_key"].as_str().unwrap_or(""),e["revision"].as_str().unwrap_or("")),"relation_type":"supersedes","object":format!("{}@{sup}",e["identity_key"].as_str().unwrap_or(""))})));
@@ -920,11 +985,17 @@ impl AuditWalk {
             observations.push(original);
         }
         if mode.changes_only() {
-            same_records_against_iter(
+            if !same_unique_keyed_objects_fast(
                 &delta["observations"],
                 first_observations.iter().map(|v| v.as_ref()),
-                "observations/本代首次",
-            )?;
+                "observation_id",
+            ) {
+                same_records_against_iter(
+                    &delta["observations"],
+                    first_observations.iter().map(|v| v.as_ref()),
+                    "observations/本代首次",
+                )?;
+            }
         } else {
             same_records_against_iter(
                 &delta["observations"],
@@ -1300,5 +1371,39 @@ mod resume_tests {
             .verify(&delta, 2, &batch, delta_storage::Mode::ChangesOnly)
             .expect_err("resumed -0.0 active object must reject 0.0 batch record");
         assert!(err.contains("objects/独立索引活动集"), "{err}");
+    }
+
+    #[test]
+    fn same_unique_keyed_objects_fast_rejects_signed_zero_duplicates_and_non_objects() {
+        let a = json!({"object_id": "o1", "v": -0.0});
+        let b = json!({"object_id": "o1", "v": 0.0});
+        let c = json!({"object_id": "o2", "v": 1});
+        assert!(same_unique_keyed_objects_fast(
+            &json!([]),
+            std::iter::empty::<&Value>(),
+            "object_id"
+        ));
+        assert!(same_unique_keyed_objects_fast(
+            &json!([c, a]),
+            [&a, &c],
+            "object_id"
+        ));
+        // -0.0 vs 0.0 必须拒绝，退回慢路径。
+        assert!(!same_unique_keyed_objects_fast(
+            &json!([a]),
+            [&b],
+            "object_id"
+        ));
+        // 重复键或非对象成员必须拒绝，退回慢路径保原有报错。
+        assert!(!same_unique_keyed_objects_fast(
+            &json!([a, a]),
+            [&a, &a],
+            "object_id"
+        ));
+        assert!(!same_unique_keyed_objects_fast(
+            &json!([1]),
+            [&json!(1)],
+            "object_id"
+        ));
     }
 }
