@@ -118,13 +118,13 @@ def _strip_yaml_comment(line):
     return line
 
 
-_ON_EMPTY_MAP_RE = re.compile(r"^([A-Za-z0-9_.-]+):$")
-_ON_SINGLE_QUOTED_RE = re.compile(r"^([A-Za-z0-9_.-]+):\s+'[^']*'$")
-_ON_PLAIN_SCALAR_RE = re.compile(r"^([A-Za-z0-9_.-]+):\s+(?:true|false|[A-Za-z0-9_./-]+)$")
+_ON_EMPTY_MAP_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_.-]*):$")
+_ON_SINGLE_QUOTED_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_.-]*):\s+'[^']*'$")
+_ON_PLAIN_SCALAR_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_.-]*):\s+([A-Za-z0-9][A-Za-z0-9_./-]*)$")
 _ON_INLINE_LIST_RE = re.compile(
-    r"^([A-Za-z0-9_.-]+):\s+\[(?:\s*([A-Za-z0-9_./-]+(?:\s*,\s*[A-Za-z0-9_./-]+)*)\s*)?\]$"
+    r"^([A-Za-z][A-Za-z0-9_.-]*):\s+\[(?:\s*([A-Za-z0-9][A-Za-z0-9_./-]*(?:\s*,\s*[A-Za-z0-9][A-Za-z0-9_./-]*)*)\s*)?\]$"
 )
-_ON_BLOCK_ITEM_RE = re.compile(r"^-\s+([A-Za-z0-9_./-]+)$")
+_ON_BLOCK_ITEM_RE = re.compile(r"^-\s+([A-Za-z0-9][A-Za-z0-9_./-]*)$")
 
 
 def _parse_on_subset_line(stripped):
@@ -205,6 +205,8 @@ def _parse_on_block_no_yaml(wf):
             stack[-1][3] = None
         else:
             assert kind != "list_item", f"映射块内混入裸列表项: {stripped}"
+            if cur_obj is on_map:
+                assert kind == "map_empty", f"on 顶层事件仅接受无内联值的简单键块: {stripped}"
             assert key not in cur_obj, f"on 区块存在重复键: {key}"
             if kind == "map_empty":
                 cur_obj[key] = None
@@ -263,6 +265,20 @@ def test_t1_workflow_and_shell(repo):
     )
     assert bad_branch_indent != wf, "未能构造 branches 缩进不一致反例"
     _assert_no_yaml_rejects(bad_branch_indent, "branches 块列表缩进不一致")
+    bad_push_dash = wf.replace(
+        "  push:\n    branches: [main]",
+        "  push: -",
+        1,
+    )
+    assert bad_push_dash != wf, "未能构造 push: - 非法事件反例"
+    _assert_no_yaml_rejects(bad_push_dash, "push: - 非法事件写法")
+    bad_scalar_dash = wf.replace(
+        "        type: string",
+        "        type: -",
+        1,
+    )
+    assert bad_scalar_dash != wf, "未能构造标量单独短横反例"
+    _assert_no_yaml_rejects(bad_scalar_dash, "普通标量为单独短横")
     spoof_comment = wf.replace(
         "types: [opened, synchronize, reopened]",
         "types: [opened, reopened] # types: [opened, synchronize, reopened]",
