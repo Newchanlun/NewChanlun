@@ -16,16 +16,21 @@ inductive Phase where
   | transition | oscillation | departure
   deriving DecidableEq
 
-/-- 实际起止价位于段内，不把区间极值自动当作端点。
+/-- 起止价位于段内，并与段内记录的入口价 `s.entry` 与出口价 `s.exit` 绑定，不把区间极值自动当作端点。
+有向端点条件读净价格方向 `s.priceDir?`：严格升要求 `entry ≤ exit`，严格降要求 `exit ≤ entry`，平端要求 `entry = exit`。
 [070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。 -/
 structure DirectedEndpoints (s : Seg P) where
   entry : P
   exit : P
   entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi
   exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi
-  directed : match s.dir with | .up => entry ≤ exit | .down => exit ≤ entry
+  bound : entry = s.entry ∧ exit = s.exit
+  directed : match s.priceDir? with
+    | some .up => entry ≤ exit
+    | some .down => exit ≤ entry
+    | none => entry = exit
 
-/-- 段的独立实际端点证书。 -/
+/-- 绑定段内两价的证书。 -/
 abbrev Endpoints (s : Seg P) := DirectedEndpoints s
 
 /-- 单层块划分是信号的显式输入。段表只收已完成次级段（深度零则为基底段）；切点、完成块及其同级枢账逐项对应。
@@ -135,12 +140,14 @@ def phaseAt (d : Decomposition P) (cut : Nat) : Option Phase :=
         | some s => if z.extendsWith s then some .oscillation else some .departure
         | none => none
 
-/-- 给任意段构造端点证书：按段的方向取包络的两端作入口与出口。调用方经它取得证书，可以不依赖 `DirectedEndpoints` 构造器的字段个数（#2500）。 -/
-def DirectedEndpoints.fromSeg (s : Seg P) : DirectedEndpoints s := by
-  cases s with
-  | mk d r _ =>
-    cases d
-    · exact ⟨r.lo,r.hi,⟨le_rfl,r.ordered⟩,⟨r.ordered,le_rfl⟩,r.ordered⟩
-    · exact ⟨r.hi,r.lo,⟨r.ordered,le_rfl⟩,⟨le_rfl,r.ordered⟩,r.ordered⟩
+/-- 给任意段构造端点证书：直接读取段内记录的 `s.entry`、`s.exit` 及其界内证据，并按 `s.priceDir?` 给出有向端点证明。调用方经它取得证书，可以不依赖 `DirectedEndpoints` 构造器的字段个数（#2500）。 -/
+def DirectedEndpoints.fromSeg (s : Seg P) : DirectedEndpoints s := ⟨s.entry, s.exit, s.entryInside, s.exitInside, ⟨rfl, rfl⟩, by
+    unfold Seg.priceDir?
+    by_cases h1 : s.entry < s.exit
+    · simp [h1, le_of_lt h1]
+    · by_cases h2 : s.exit < s.entry
+      · simp [h1, h2, le_of_lt h2]
+      · have he : s.entry = s.exit := le_antisymm (not_lt.mp h2) (not_lt.mp h1)
+        simp [he]⟩
 
 end Chan.Defs.Signal
