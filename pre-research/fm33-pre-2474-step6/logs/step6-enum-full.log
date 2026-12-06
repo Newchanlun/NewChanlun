@@ -1,0 +1,37 @@
+[progress 10/110 last=UP 0->4->3] tot=1260168 Land!=Main=182420 Land!=SM=59254 Land!=Strict=63418 Land!=Sweep=10126 other=0 D3!=Next=2238
+[progress 20/110 last=UP 1->3->2] tot=2418216 Land!=Main=291715 Land!=SM=95403 Land!=Strict=103177 Land!=Sweep=16112 other=0 D3!=Next=3504
+[progress 30/110 last=UP 2->3->0] tot=3523064 Land!=Main=377960 Land!=SM=122007 Land!=Strict=132464 Land!=Sweep=21054 other=0 D3!=Next=4650
+[progress 40/110 last=UP 2->5->3] tot=4684689 Land!=Main=483637 Land!=SM=154578 Land!=Strict=168985 Land!=Sweep=27282 other=0 D3!=Next=6070
+[progress 50/110 last=UP 3->5->4] tot=5687447 Land!=Main=546055 Land!=SM=173366 Land!=Strict=189647 Land!=Sweep=30938 other=0 D3!=Next=6942
+[progress 60/110 last=DOWN 1->0->5] tot=6690205 Land!=Main=551011 Land!=SM=175382 Land!=Strict=191075 Land!=Sweep=30938 other=0 D3!=Next=6942
+[progress 70/110 last=DOWN 3->0->1] tot=7692963 Land!=Main=613429 Land!=SM=194170 Land!=Strict=211737 Land!=Sweep=34594 other=0 D3!=Next=7814
+[progress 80/110 last=DOWN 3->2->4] tot=8854588 Land!=Main=719106 Land!=SM=226741 Land!=Strict=248258 Land!=Sweep=40822 other=0 D3!=Next=9234
+[progress 90/110 last=DOWN 4->1->5] tot=9959436 Land!=Main=805351 Land!=SM=253345 Land!=Strict=277545 Land!=Sweep=45764 other=0 D3!=Next=10380
+[progress 100/110 last=DOWN 5->0->5] tot=11117484 Land!=Main=914646 Land!=SM=289494 Land!=Strict=317304 Land!=Sweep=51750 other=0 D3!=Next=11646
+[progress 110/110 last=DOWN 5->4->5] tot=12377622 Land!=Main=1097066 Land!=SM=348748 Land!=Strict=380722 Land!=Sweep=61876 other=0 D3!=Next=13884
+ELAPSED_MS=599200
+=== FULL 0..5, 1..11 (12,377,622 chains) ===
+TOTAL: all=12377622 (1..10=3523034, 11=8854588)
+DIFFS(1..11): Land!=Main=1097066 Land!=SM=348748 Land!=D3=1129260 Land!=Strict=380722 Land!=Sweep=61876 | Strict!=Main=757690 Sweep!=Main=1075934 | XCHK SM!=Main=1431622 D3!=Next=13884
+CAUSES(Land!=Main,1..11): has(F,C,S,T)=(571310,532038,2076,0) | only(F,C,S,T)=(562952,523680,2076,0) multi=8358 other=0 fallback=0
+SUBCAUSES(Land!=Main,1..11): has(F_scan,F_absorb,C_strict,C_bndEq)=(562952,8358,174774,357264) | only(F_scan,F_absorb,C_strict,C_bndEq)=(562952,0,172308,351372)
+REWRITES(1..11): Land=0 Strict=0 Sweep=0
+RAW_BAD(C/O): Land=0/0 Strict=0/0 Sweep=0/0
+  onlyFScan: len=8 UP v=[0, 1, 0, 3, 0, 2, 1, 2, 0] | Land=[(0->3,N),(3->8,O)] Main=[(0->7,O)]
+  onlyFAbsorb: none
+  onlyCStrict: len=9 UP v=[0, 1, 0, 3, 1, 3, 0, 2, 1, 3] | Land=[(0->3,N),(3->8,O)] Main=[(0->3,N),(3->6,N),(6->9,O)]
+  onlyCBndEq: len=9 UP v=[0, 1, 0, 2, 1, 2, 0, 1, 0, 2] | Land=[(0->3,N),(3->8,O)] Main=[(0->3,N),(3->6,N),(6->9,O)]
+  onlyS: len=9 UP v=[0, 1, 0, 3, 2, 3, 0, 2, 1, 4] | Land=[(0->3,F),(3->6,N),(6->9,O)] Main=[(0->9,O)]
+  onlyT: none
+  multi: len=11 UP v=[0, 1, 0, 3, 1, 3, 2, 3, 0, 1, 0, 2] | (F=false/true,C=false/true,S=false,T=false) Land=[(0->3,N),(3->10,O)] Main=[(0->3,N),(3->8,N),(8->11,O)]
+  other: none
+  Land!=SM: len=8 UP v=[0, 1, 0, 2, 0, 2, 1, 2, 0] | Land=[(0->7,O)] SM=[(0->3,N),(3->8,O)]
+  Land!=D3: len=6 UP v=[0, 1, 0, 2, 1, 2, 0] | Land=[(0->3,N),(3->6,O)] D3=[(0->5,O)]
+  Land!=Strict: len=9 UP v=[0, 1, 0, 2, 1, 2, 0, 1, 0, 2] | Land=[(0->3,N),(3->8,O)] Strict=[(0->3,N),(3->6,N),(6->9,O)]
+  Land!=Sweep: len=11 UP v=[0, 1, 0, 2, 1, 2, 0, 1, 0, 1, 0, 2] | Land=[(0->3,N),(3->8,N),(8->11,O)] Sweep=[(0->3,N),(3->10,O)]
+  badLand: none
+  badStrict: none
+  badSweep: none
+  rwLand: none
+  rwStrict: none
+  rwSweep: none

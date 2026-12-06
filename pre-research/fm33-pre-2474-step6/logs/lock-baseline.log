@@ -1,0 +1,3 @@
+tail: ['result', 'env', 'green', 60]
+findings: 0
+baseline locks: fixed=3424 recomputed=3424 chg=0 rem=0 add=0

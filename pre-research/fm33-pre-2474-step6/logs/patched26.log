@@ -1,0 +1,49 @@
+@observeBreak.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    Dir →
+      SegTermKind →
+        P →
+          P →
+            ℕ →
+              List.{u_1} (FeatureElem.{u_1} P) →
+                List.{u_1} (FeatureElem.{u_1} P) → Bool → Bool → List.{u_1} (Pen.{u_1} P) → Option.{0} SegTermKind
+@observeBreakMain.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    Dir →
+      SegTermKind →
+        P →
+          P →
+            ℕ →
+              List.{u_1} (FeatureElem.{u_1} P) →
+                List.{u_1} (FeatureElem.{u_1} P) → Bool → Bool → List.{u_1} (Pen.{u_1} P) → Option.{0} SegTermKind
+@segmentBreak.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    SegRuleConfig → Dir → List.{u_1} (Pen.{u_1} P) → List.{u_1} (Pen.{u_1} P) → Option.{0} SegTermKind
+@splicePen?.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Pen.{u_1} P → Pen.{u_1} P → Option.{u_1} (Pen.{u_1} P)
+@markFirstAbsorb.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Dir → P → P → P → ℕ → ℕ → List.{u_1} (Pen.{u_1} P) → ℕ
+@editConfirmOnce.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → ℕ → List.{u_1} (Pen.{u_1} P) → Prod.{u_1, 0} (List.{u_1} (Pen.{u_1} P)) ℕ
+@atTimeMain.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    List.{u_1} (Pen.{u_1} P) →
+      Option.{u_1} (Prod.{0, u_1} ℕ (Prod.{0, u_1} SegTermKind (Prod.{0, u_1} ℕ (Prod.{u_1, 0} (Pen.{u_1} P) ℕ))))
+@nextSegment.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → SegRuleConfig → ℕ → List.{u_1} (Pen.{u_1} P) → Option.{u_1} (Segment.{u_1} P)
+@segmentTrace.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → SegRuleConfig → List.{u_1} (Pen.{u_1} P) → ℕ → List.{u_1} (Segment.{u_1} P)
+@segmentTrace.walk.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → SegRuleConfig → ℕ → List.{u_1} (Pen.{u_1} P) → ℕ → List.{u_1} (Segment.{u_1} P)
+@segmentTrace.walkMain.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    List.{u_1} (Pen.{u_1} P) → (ℕ → ℕ) → List.{u_1} (Pen.{u_1} P) → ℕ → List.{u_1} (Segment.{u_1} P)
+@parseSegments.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → SegRuleConfig → List.{u_1} (Pen.{u_1} P) → ℕ → AltSeq.{u_1} P
+@segmentBase.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    InitIncludePolicy →
+      optParam.{1} PenRule oldPenRule →
+        optParam.{1} ℕ 0 → optParam.{1} SegRuleConfig SegRuleConfig.main → BaseInterface.{u_1} BaseTag.segments P
+'Step6.Patched26.patchedTable26' depends on axioms: [propext, Classical.choice.{u}, Quot.sound.{u}]
+'Step6.Patched26.patchedLesson79Highs' depends on axioms: [propext, Classical.choice.{u}, Quot.sound.{u}]

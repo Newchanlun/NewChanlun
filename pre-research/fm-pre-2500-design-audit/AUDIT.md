@@ -156,3 +156,5 @@
 |与 #2474 交接|`evidence/joint-step5.patch.txt`、`scripts/JointEndpoints.lean`、`scripts/TraceCounter.lean`、`logs/joint.log`、`logs/joint-endpoints.log`、`logs/trace-counter.log`|
 
 镜像分支 `wip/fm-pre-research-mirror`，提交标题 `mirror(pre-research): 2500-design-audit`，报告路径 `pre-research/fm-pre-2500-design-audit/AUDIT.md`。镜像内可用 `git log -1 --format=%H -- pre-research/fm-pre-2500-design-audit/AUDIT.md` 取本版提交号；本机报告在推送完成后回填实值。
+
+镜像提交 SHA：`fe5b7b49c613be4f05e538640b965e5f121c92f1`。远端分支已回读，提交内 AUDIT.md 已与推送时的报告逐字节核对。
