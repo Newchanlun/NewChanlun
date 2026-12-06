@@ -1,0 +1,16 @@
+@segmentTrace.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → SegRuleConfig → List.{u_1} (Pen.{u_1} P) → ℕ → List.{u_1} (Segment.{u_1} P)
+@nextSegment.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → SegRuleConfig → ℕ → List.{u_1} (Pen.{u_1} P) → Option.{u_1} (Segment.{u_1} P)
+@atTimeSegMin.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    SegRuleConfig →
+      List.{u_1} (Pen.{u_1} P) →
+        Option.{u_1} (Prod.{0, u_1} ℕ (Prod.{0, u_1} SegTermKind (Prod.{0, u_1} ℕ (SegMinCut.{u_1} P))))
+@parseSegments.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → SegRuleConfig → List.{u_1} (Pen.{u_1} P) → ℕ → AltSeq.{u_1} P
+@segmentBase.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] →
+    InitIncludePolicy →
+      optParam.{1} PenRule oldPenRule →
+        optParam.{1} ℕ 0 → optParam.{1} SegRuleConfig SegRuleConfig.main → BaseInterface.{u_1} BaseTag.segments P

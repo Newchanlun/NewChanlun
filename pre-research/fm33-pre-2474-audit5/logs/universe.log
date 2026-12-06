@@ -1,0 +1,2 @@
+@mixedBind : {P : Type} → P → Option.{0} (Prod.{0, 0} ℕ P)
+@byMatch.{u_1} : {P : Type u_1} → P → Option.{u_1} (Prod.{0, u_1} ℕ P)

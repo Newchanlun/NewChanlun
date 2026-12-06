@@ -993,7 +993,10 @@ section Counterexamples
 
 /-- 构造整数价位上的单步段。 -/
 def mkSegI (d : Dir) (lo hi : Int) (i : Nat) : Seg Int :=
-  ⟨d, ⟨min lo hi, max lo hi, (min_le_left lo hi).trans (le_max_left lo hi)⟩, ⟨i, i + 1, by omega⟩⟩
+  let r : Bar Int := ⟨min lo hi, max lo hi, (min_le_left lo hi).trans (le_max_left lo hi)⟩
+  match d with
+  | .up => ⟨.up, r, ⟨i, i + 1, by omega⟩, r.lo, r.hi, ⟨le_rfl, r.ordered⟩, ⟨r.ordered, le_rfl⟩⟩
+  | .down => ⟨.down, r, ⟨i, i + 1, by omega⟩, r.hi, r.lo, ⟨r.ordered, le_rfl⟩, ⟨le_rfl, r.ordered⟩⟩
 
 /-- 由价位端点表构造相邻端点相接的整数段列。 -/
 def polyI (ps : List Int) : List (Seg Int) :=

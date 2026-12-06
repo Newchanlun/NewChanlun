@@ -9,3 +9,31 @@
 [BUILD] Chan.Defs.Center.Center
 [OK] Chan.Defs.Center.Center (0.85s)
 [BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.75s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.85s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.78s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.73s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.67s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.75s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.83s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.76s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.84s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.75s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.70s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (1.91s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (3.92s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.51s)
+DONE: 19 modules up to date.

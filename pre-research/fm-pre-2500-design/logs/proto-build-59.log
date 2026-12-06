@@ -1,0 +1,13 @@
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (3.87s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.51s)
+[BUILD] Chan.Proofs.CanonicalTowerHistory
+[OK] Chan.Proofs.CanonicalTowerHistory (3.68s)
+[BUILD] ChanTest.Fm10bChoiceCases
+[OK] ChanTest.Fm10bChoiceCases (0.89s)
+[BUILD] ChanTest.Fm10bParity
+[OK] ChanTest.Fm10bParity (1.07s)
+[BUILD] ChanTest.Fm10bPerfect
+[OK] ChanTest.Fm10bPerfect (0.77s)
+SUMMARY mode=proto ok=59 failed=0 blocked=0

@@ -1,0 +1,2 @@
+'FM33.SegMin.auditStrict_rawValidAll' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.SegMin.auditStrict_stable' depends on axioms: [propext, Classical.choice, Quot.sound]

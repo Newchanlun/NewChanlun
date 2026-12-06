@@ -1,0 +1,90 @@
+@segmentTrace.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → SegRuleConfig → List.{u_1} (Pen.{u_1} P) → ℕ → List.{u_1} (Segment.{u_1} P)
+@segMin_rawValidAll : ∀ {P : Type} [inst : LinearOrder.{0} P] (pens : List.{0} (Pen.{0} P)) (start : ℕ),
+  List.IsChain.{0} FM33.links.{0} pens →
+    (∀ (d' : Chan.Defs.Alt.Dir), FM33.geometry.{0} d' pens) →
+      LE.le.{0} start (List.length.{0} pens) → FM33.Step4.RawValidAll.{0} pens (runSegMin pens start)
+@segMin_stable : ∀ {P : Type} [inst : LinearOrder.{0} P] (pens : List.{0} (Pen.{0} P)) (k start : ℕ),
+  List.IsChain.{0} FM33.links.{0} pens →
+    (∀ (d' : Chan.Defs.Alt.Dir), FM33.geometry.{0} d' pens) →
+      List.IsPrefix.{0} (FM33.Absorb.confirmedRows.{0} (traceSegMin (List.take.{0} k pens) start))
+        (FM33.Absorb.confirmedRows.{0} (traceSegMin pens start))
+@segMin_deterministic : ∀ {P : Type} [inst : LinearOrder.{0} P] (pens : List.{0} (Pen.{0} P)) (start fuel : ℕ),
+  LE.le.{0} (List.length.{0} (List.drop.{0} start pens)) fuel →
+    Eq.{1} (walkSegMin (fun x => HAdd.hAdd.{0, 0, 0} start x) (List.drop.{0} start pens) fuel) (traceSegMin pens start)
+@segMin_wellformed : ∀ {P : Type} [inst : LinearOrder.{0} P] (pens : List.{0} (Pen.{0} P)) (start : ℕ),
+  List.IsChain.{0} FM33.links.{0} pens →
+    (∀ (d' : Chan.Defs.Alt.Dir), FM33.geometry.{0} d' pens) →
+      LE.le.{0} start (List.length.{0} pens) →
+        have rs := traceSegMin pens start;
+        (∀ (r : FM33.Absorb.Row.{0} P),
+            Membership.mem.{0, 0} rs r →
+              LE.le.{0} 3 (HAdd.hAdd.{0, 0, 0} 3 (List.length.{0} (Segment.more.{0} (FM33.Absorb.Row.seg.{0} r)))) ∧
+                Eq.{1}
+                    (HMod.hMod.{0, 0, 0}
+                      (HAdd.hAdd.{0, 0, 0} 3 (List.length.{0} (Segment.more.{0} (FM33.Absorb.Row.seg.{0} r)))) 2)
+                    1 ∧
+                  LE.le.{0} start (Segment.firstPen.{0} (FM33.Absorb.Row.seg.{0} r)) ∧
+                    LE.le.{0} (HAdd.hAdd.{0, 0, 0} (Segment.firstPen.{0} (FM33.Absorb.Row.seg.{0} r)) 3)
+                        (FM33.Absorb.Row.endVertex.{0} r) ∧
+                      Eq.{1}
+                          (HMod.hMod.{0, 0, 0}
+                            (HSub.hSub.{0, 0, 0} (FM33.Absorb.Row.endVertex.{0} r)
+                              (Segment.firstPen.{0} (FM33.Absorb.Row.seg.{0} r)))
+                            2)
+                          1 ∧
+                        LE.le.{0} (FM33.Absorb.Row.endVertex.{0} r) (List.length.{0} pens)) ∧
+          List.IsChain.{0}
+              (fun r₁ r₂ =>
+                Eq.{1} (FM33.Absorb.Row.endVertex.{0} r₁) (Segment.firstPen.{0} (FM33.Absorb.Row.seg.{0} r₂)) ∧
+                  Ne.{1} (Pen.dir.{0} (Segment.a.{0} (FM33.Absorb.Row.seg.{0} r₁)))
+                    (Pen.dir.{0} (Segment.a.{0} (FM33.Absorb.Row.seg.{0} r₂))))
+              rs ∧
+            (∀ (r : FM33.Absorb.Row.{0} P),
+                Membership.mem.{0, 0} (List.head?.{0} rs) r →
+                  Eq.{1} (Segment.firstPen.{0} (FM33.Absorb.Row.seg.{0} r)) start) ∧
+              ∀ (r : FM33.Absorb.Row.{0} P),
+                Membership.mem.{0, 0} (List.dropLast.{0} rs) r →
+                  Eq.{1} (Option.isSome.{0} (Segment.endedBy.{0} (FM33.Absorb.Row.seg.{0} r))) true
+@segMinTrace : {P : Type} → [inst : LinearOrder.{0} P] → List.{0} (Pen.{0} P) → ℕ → List.{0} (Segment.{0} P)
+@segMinTrace_toSeg_extrema : ∀ {P : Type} [inst : LinearOrder.{0} P] (pens : List.{0} (Pen.{0} P)) (start : ℕ),
+  List.IsChain.{0} FM33.links.{0} pens →
+    (∀ (d' : Chan.Defs.Alt.Dir), FM33.geometry.{0} d' pens) →
+      LE.le.{0} start (List.length.{0} pens) →
+        ∀ (s : Segment.{0} P),
+          Membership.mem.{0, 0} (segMinTrace pens start) s →
+            have slice :=
+              FM33.Step4.rawSlice.{0} pens (Segment.firstPen.{0} s)
+                (HAdd.hAdd.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (Segment.firstPen.{0} s) 3)
+                  (List.length.{0} (Segment.more.{0} s)));
+            Eq.{1} (FM33.ComboHull.hullOfPens.{0} slice)
+                (some.{0}
+                  (Prod.mk.{0, 0} (Chan.Defs.Alt.Seg.range.{0} (Segment.toSeg.{0} s))
+                    (Chan.Defs.Alt.Seg.source.{0} (Segment.toSeg.{0} s)))) ∧
+              (∀ (p : Pen.{0} P),
+                  Membership.mem.{0, 0} slice p →
+                    LE.le.{0} (Chan.Defs.Order.Bar.lo.{0} (Chan.Defs.Alt.Seg.range.{0} (Segment.toSeg.{0} s)))
+                      (Chan.Defs.Order.Bar.lo.{0} (Pen.range.{0} p))) ∧
+                (∃ p,
+                    Membership.mem.{0, 0} slice p ∧
+                      Eq.{1} (Chan.Defs.Order.Bar.lo.{0} (Pen.range.{0} p))
+                        (Chan.Defs.Order.Bar.lo.{0} (Chan.Defs.Alt.Seg.range.{0} (Segment.toSeg.{0} s)))) ∧
+                  (∀ (p : Pen.{0} P),
+                      Membership.mem.{0, 0} slice p →
+                        LE.le.{0} (Chan.Defs.Order.Bar.hi.{0} (Pen.range.{0} p))
+                          (Chan.Defs.Order.Bar.hi.{0} (Chan.Defs.Alt.Seg.range.{0} (Segment.toSeg.{0} s)))) ∧
+                    ∃ p,
+                      Membership.mem.{0, 0} slice p ∧
+                        Eq.{1} (Chan.Defs.Order.Bar.hi.{0} (Pen.range.{0} p))
+                          (Chan.Defs.Order.Bar.hi.{0} (Chan.Defs.Alt.Seg.range.{0} (Segment.toSeg.{0} s)))
+@segMinTrace_eq_main_of_agreePath : ∀ {P : Type} [inst : LinearOrder.{0} P] (pens : List.{0} (Pen.{0} P)) (start : ℕ),
+  List.IsChain.{0} FM33.links.{0} pens →
+    (∀ (d' : Chan.Defs.Alt.Dir), FM33.geometry.{0} d' pens) →
+      LE.le.{0} start (List.length.{0} pens) →
+        AgreePath (List.drop.{0} start pens) (List.length.{0} (List.drop.{0} start pens)) →
+          Eq.{1} (segMinTrace pens start) (segmentTrace.{0} SegRuleConfig.main pens start)
+@segMinTrace_eq_main_of_globalAgree : ∀ {P : Type} [inst : LinearOrder.{0} P] (pens : List.{0} (Pen.{0} P)) (start : ℕ),
+  List.IsChain.{0} FM33.links.{0} pens →
+    (∀ (d' : Chan.Defs.Alt.Dir), FM33.geometry.{0} d' pens) →
+      LE.le.{0} start (List.length.{0} pens) →
+        GlobalAgree pens → Eq.{1} (segMinTrace pens start) (segmentTrace.{0} SegRuleConfig.main pens start)

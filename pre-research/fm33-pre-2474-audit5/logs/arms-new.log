@@ -1,0 +1,6 @@
+[[[(0, 3, some "N"), (3, 8, none)], [(0, 3, some "N"), (3, 8, none)], [(0, 3, some "N"), (3, 8, none)],
+    [(0, 3, some "N"), (3, 8, none)]],
+  [[(0, 3, some "F"), (3, 6, some "N"), (6, 9, none)], [(0, 3, some "F"), (3, 6, some "N"), (6, 9, none)],
+    [(0, 3, some "F"), (3, 6, some "N"), (6, 9, none)], [(0, 3, some "F"), (3, 6, some "N"), (6, 9, none)]],
+  [[(0, 7, some "N"), (7, 12, none)], [(0, 3, some "F"), (3, 10, some "N"), (10, 13, none)],
+    [(0, 7, some "N"), (7, 10, some "N"), (10, 13, none)], [(0, 3, some "F"), (3, 10, some "N"), (10, 13, none)]]]

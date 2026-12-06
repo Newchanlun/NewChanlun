@@ -544,8 +544,12 @@ theorem coarsen_mapEmb (xs : List (Seg A)) (i j : Nat) (dir : CoarseDirPolicy) :
         | cons s ss ih => simp [Seg.mapEmb, ih]
       simp only [hmap, ← List.map_map, hfold]
       cases dir
-      simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, Option.some.injEq]
-      rw [mapBarEmb_hullInterval]
+      simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, Option.some.injEq, Seg.mk.injEq, true_and]
+      refine ⟨mapBarEmb_hullInterval f a.range (tail.map Seg.range), ?_⟩
+      change (((a :: tail).map (Seg.mapEmb f)).getLast (by simp)).exit =
+        f.apply ((a :: tail).getLast (List.cons_ne_nil a tail)).exit
+      rw [List.getLast_map]
+      rfl
   · rfl
 
 theorem nineAt_mapEmb (xs : List (Seg A)) (i : Nat) :
@@ -630,15 +634,17 @@ theorem hasExpansionAfter_mapEmb (xs : List (Seg A)) (z : Center A) (k : Nat) :
 
 theorem seg_mapEmb_inj : Function.Injective (Seg.mapEmb f) := by
   intro s1 s2 hs
-  cases s1 with | mk d1 r1 sp1 =>
-  cases s2 with | mk d2 r2 sp2 =>
+  cases s1 with | mk d1 r1 sp1 en1 ex1 _ _ =>
+  cases s2 with | mk d2 r2 sp2 en2 ex2 _ _ =>
   cases r1 with | mk l1 h1 o1 =>
   cases r2 with | mk l2 h2 o2 =>
   simp only [Seg.mapEmb, mapBarEmb, Seg.mk.injEq, Bar.mk.injEq] at hs
-  obtain ⟨rfl, ⟨hl, hh⟩, rfl⟩ := hs
+  obtain ⟨rfl, ⟨hl, hh⟩, rfl, hen, hex⟩ := hs
   have hlo : l1 = l2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hl)) ((f.le_iff _ _).1 (le_of_eq hl.symm))
   have hhi : h1 = h2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hh)) ((f.le_iff _ _).1 (le_of_eq hh.symm))
-  subst hlo; subst hhi; rfl
+  have hen' : en1 = en2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hen)) ((f.le_iff _ _).1 (le_of_eq hen.symm))
+  have hex' : ex1 = ex2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hex)) ((f.le_iff _ _).1 (le_of_eq hex.symm))
+  subst hlo; subst hhi; subst hen'; subst hex'; rfl
 
 theorem thirdShapeAt_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
     (centerMapEmb f z).thirdShapeAt d (xs.map (Seg.mapEmb f)) k = z.thirdShapeAt d xs k := by
@@ -1006,8 +1012,12 @@ theorem coarsen_dual (xs : List (Seg A)) (i j : Nat) (dir : CoarseDirPolicy) :
         | cons s ss ih => simp [dualSeg, ih]
       simp only [hmap, ← List.map_map, hfold]
       cases dir
-      simp only [CoarseDirPolicy.dirOf, dualSeg, Option.some.injEq]
-      rw [dualBar_hullInterval]
+      simp only [CoarseDirPolicy.dirOf, dualSeg, Option.some.injEq, Seg.mk.injEq, true_and]
+      refine ⟨dualBar_hullInterval a.range (tail.map Seg.range), ?_⟩
+      change (((a :: tail).map dualSeg).getLast (by simp)).exit =
+        OrderDual.toDual ((a :: tail).getLast (List.cons_ne_nil a tail)).exit
+      rw [List.getLast_map]
+      rfl
   · rfl
 
 theorem nineAt_dual (xs : List (Seg A)) (i : Nat) :
@@ -1115,9 +1125,15 @@ theorem dualSeg_inj : Function.Injective (dualSeg (P := A)) := by
     have := congrArg (fun s => OrderDual.ofDual s.range.lo) hs
     simpa [dualSeg, dualBar] using this
   have hsp : s1.source = s2.source := congrArg (fun s : Seg (OrderDual A) => s.source) hs
+  have hen : s1.entry = s2.entry := by
+    have := congrArg (fun s => OrderDual.ofDual s.entry) hs
+    simpa [dualSeg] using this
+  have hex : s1.exit = s2.exit := by
+    have := congrArg (fun s => OrderDual.ofDual s.exit) hs
+    simpa [dualSeg] using this
   cases s1; cases s2
   have hr := bar_ext hlo hhi
-  cases hd; cases hr; cases hsp; rfl
+  cases hd; cases hr; cases hsp; cases hen; cases hex; rfl
 
 theorem thirdShapeAt_dual (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
     z.dual.thirdShapeAt d (xs.map dualSeg) k = z.thirdShapeAt d.flip xs k := by

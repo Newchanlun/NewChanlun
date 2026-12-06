@@ -1,0 +1,7 @@
+[("q79_upper", true, true), ("q79_lower", true, true), ("q79_lower_mod", true, true), ("q79_upper_nt1", true, true),
+  ("q79_upper_nt2", true, true), ("q81_1a", false, false), ("q81_1b", false, false), ("q81_1c", false, false),
+  ("q81_1d", false, false), ("q81_1e", false, false), ("q81_1f", false, false), ("q81_1g", false, false),
+  ("q81_1h", false, false), ("q81_1i", false, false), ("q81_2a", true, false), ("q81_2b", true, false),
+  ("q81_2c", true, false), ("q81_2d", true, false), ("q81_2e", true, false), ("q81_2f", true, false),
+  ("q81_2g", true, false), ("q81_2h", true, false), ("q81_2i", true, false), ("q78_52", false, false),
+  ("q67_28_up", false, false), ("q67_28_down", false, false)]

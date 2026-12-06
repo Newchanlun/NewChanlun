@@ -1,0 +1,3 @@
+../../drafts/VisibilityProbe.lean:6:25: error(lean.unknownIdentifier): Unknown identifier `privateHelperAudit2474`
+
+Note: A private declaration `privateHelperAudit2474` (from the current module) exists but would need to be public to access here.

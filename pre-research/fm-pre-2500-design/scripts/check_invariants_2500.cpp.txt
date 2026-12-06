@@ -1,0 +1,549 @@
+// c++17. Invariant & endpoint-contract verification for #2500 (small fix: real endpoints + firstSegment dir).
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace check2500 {
+
+static constexpr int MAXN = 140;
+static constexpr int MAXD = 8;
+
+struct OldSeg {
+  int16_t dir;
+  int16_t lo;
+  int16_t hi;
+};
+
+struct NewSeg {
+  int16_t dir;
+  int16_t lo;
+  int16_t hi;
+  int16_t entry;
+  int16_t exit;
+};
+
+struct Center {
+  int start, stop;
+  int16_t coreLo, coreHi;
+  int16_t zDD, zGG;
+  int16_t firstDir;
+};
+
+template <typename SegT>
+struct StageT {
+  int n = 0;
+  SegT items[MAXN];
+  int raw[MAXN + 1];
+};
+
+template <typename SegT>
+struct CacheT {
+  const SegT* xs = nullptr;
+  int n = 0;
+  int ext[MAXN];
+  int fst[MAXN + 1];
+
+  inline void init(const SegT* segs, int len) {
+    xs = segs;
+    n = len;
+    fst[n] = n;
+    for (int i = n - 1; i >= 0; --i) {
+      ext[i] = 0;
+      if (i + 3 <= n) {
+        int16_t clo = std::max({segs[i].lo, segs[i + 1].lo, segs[i + 2].lo});
+        int16_t chi = std::min({segs[i].hi, segs[i + 1].hi, segs[i + 2].hi});
+        if (clo <= chi) {
+          int j = i + 3;
+          while (j < n && std::max(clo, segs[j].lo) <= std::min(chi, segs[j].hi)) ++j;
+          ext[i] = j;
+        }
+      }
+      fst[i] = (ext[i] > 0) ? i : fst[i + 1];
+    }
+  }
+
+  inline bool canSeed(int i) const { return i >= 0 && i + 3 <= n && ext[i] >= i + 3; }
+  inline int firstSeedFrom(int i) const { return (i <= n) ? fst[i] : n; }
+
+  inline bool window(int i, int j, Center& out) const {
+    if (i < 0 || j > n || j < i + 3 || ext[i] < j) return false;
+    int16_t clo = std::max({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int16_t chi = std::min({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int16_t dd = clo, gg = chi;
+    int16_t fd = xs[i].dir;
+    for (int t = i; t < j; ++t) {
+      if (xs[t].dir == fd) {
+        if (xs[t].lo < dd) dd = xs[t].lo;
+        if (xs[t].hi > gg) gg = xs[t].hi;
+      }
+    }
+    out = {i, j, clo, chi, dd, gg, fd};
+    return true;
+  }
+
+  inline bool triHullsOverlap(int i) const {
+    if (i < 0 || i + 9 > n) return false;
+    int16_t lo0 = std::min({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int16_t hi0 = std::max({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int16_t lo1 = std::min({xs[i + 3].lo, xs[i + 4].lo, xs[i + 5].lo});
+    int16_t hi1 = std::max({xs[i + 3].hi, xs[i + 4].hi, xs[i + 5].hi});
+    int16_t lo2 = std::min({xs[i + 6].lo, xs[i + 7].lo, xs[i + 8].lo});
+    int16_t hi2 = std::max({xs[i + 6].hi, xs[i + 7].hi, xs[i + 8].hi});
+    return std::max({lo0, lo1, lo2}) <= std::min({hi0, hi1, hi2});
+  }
+
+  inline bool nineAt(int i) const {
+    return i >= 0 && i + 9 <= n && ext[i] >= i + 9 && triHullsOverlap(i);
+  }
+
+  static inline bool expandsWith(const Center& a, const Center& b) {
+    if (a.zGG < b.zDD || b.zGG < a.zDD) return false;
+    return (a.coreHi < b.coreLo) || (b.coreHi < a.coreLo);
+  }
+
+  inline bool thirdShapeAt(const Center& z, int d, int k, int lenLimit) const {
+    if (k < 0 || k + 1 >= lenLimit) return false;
+    const SegT& lv = xs[k];
+    const SegT& bk = xs[k + 1];
+    if (d == 1) {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && z.coreHi < lv.lo);
+      return pos && (z.coreHi < lv.hi) && (bk.dir == -1) && (z.coreHi < bk.lo);
+    } else {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && lv.hi < z.coreLo);
+      return pos && (lv.lo < z.coreLo) && (bk.dir == 1) && (bk.hi < z.coreLo);
+    }
+  }
+
+  inline int firstShapeIndex(const Center& z, int d, int lenLimit) const {
+    if (thirdShapeAt(z, d, z.stop - 1, lenLimit)) return z.stop - 1;
+    if (thirdShapeAt(z, d, z.stop, lenLimit)) return z.stop;
+    return -1;
+  }
+
+  inline bool thirdAt(const Center& z, int d, int k, int lenLimit) const {
+    return (z.start + 3 <= k) && (firstShapeIndex(z, d, lenLimit) == k);
+  }
+
+  inline int departureIndex(const Center& z, int d, int lenLimit) const {
+    int k0 = z.stop - 1;
+    if (thirdAt(z, d, k0, lenLimit)) return k0;
+    int k1 = z.stop;
+    if (thirdAt(z, d, k1, lenLimit)) return k1;
+    return -1;
+  }
+
+  inline bool hasExpansionAfter(const Center& z, int k, int lenLimit) const {
+    int m = firstSeedFrom(k + 1);
+    if (m >= lenLimit || m + 3 > lenLimit) return false;
+    int maxStop = std::min(ext[m], lenLimit);
+    Center nxt;
+    for (int r = m + 3; r <= maxStop; ++r) {
+      if (window(m, r, nxt) && expandsWith(z, nxt)) return true;
+    }
+    return false;
+  }
+
+  inline bool blockExtWithin9(int i, int j) const {
+    for (int s = i; s < j; ++s) {
+      if (ext[s] > 0 && std::min(ext[s], j) - s > 9) return false;
+    }
+    return true;
+  }
+
+  inline bool earlyTimingPullback(int seed, int j) const {
+    if (j > n || seed + 3 > j) return false;
+    int maxE = std::min({j, seed + 9, ext[seed]});
+    Center z, nxt;
+    for (int e = seed + 3; e <= maxE; ++e) {
+      if (!window(seed, e, z)) continue;
+      int k = departureIndex(z, 1, j);
+      if (k < 0) k = departureIndex(z, -1, j);
+      if (k >= 0) {
+        int m = firstSeedFrom(k + 1);
+        if (m < j && m + 3 <= j && j <= ext[m] && (j - m) <= 9) {
+          if (window(m, j, nxt) && expandsWith(z, nxt)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  inline int firstBreakOrExpand(int seed, bool reqThird, int lenLimit) const {
+    if (seed + 3 > lenLimit) return -1;
+    int zStop = std::min(ext[seed], lenLimit);
+    if (zStop < seed + 3 || zStop >= lenLimit) return -1;
+    Center z;
+    if (!window(seed, zStop, z)) return -1;
+    for (int k = zStop - 1; k + 1 < lenLimit; ++k) {
+      const SegT& lv = xs[k];
+      const SegT& bk = xs[k + 1];
+      int side = -bk.dir;
+      bool crosses = (side == 1) ? (z.coreHi < lv.hi) : (lv.lo < z.coreLo);
+      bool gap = (side == 1) ? (z.coreHi < lv.lo) : (lv.hi < z.coreLo);
+      bool third = thirdAt(z, side, k, lenLimit);
+      int cutEnd = gap ? k : (k + 1);
+      if (third) {
+        int he = hasExpansionAfter(z, k, lenLimit) ? 1 : 0;
+        return (cutEnd << 1) | he;
+      } else if (!reqThird && k <= z.stop && z.start + 3 <= k && crosses &&
+                 hasExpansionAfter(z, k, lenLimit)) {
+        return (cutEnd << 1) | 1;
+      }
+    }
+    return -1;
+  }
+
+  inline int firstOnlineBreakOrExpand(int seed, bool reqThird) const {
+    for (int t = seed + 4; t <= n; ++t) {
+      int r = firstBreakOrExpand(seed, reqThird, t);
+      if (r >= 0) return r;
+    }
+    return -1;
+  }
+};
+
+enum RuleKind { R_C9 = 0, R_NC = 1, R_SL0 = 2 };
+
+template <typename SegT>
+inline int winner(const CacheT<SegT>& sc, RuleKind rk, int depth, int i) {
+  int n = sc.n;
+  if (rk == R_SL0) {
+    if (depth != 0) return -1;
+    return sc.canSeed(i) ? (i + 3) : -1;
+  }
+  int seed = sc.firstSeedFrom(i);
+  if (seed >= n) return -1;
+  if (rk == R_NC) {
+    int r = sc.firstOnlineBreakOrExpand(seed, false);
+    return r >= 0 ? (r >> 1) : -1;
+  }
+  int cap = seed + 9;
+  bool hasCapWin = (cap <= n && sc.ext[seed] >= cap);
+  int ordJ = -1;
+  for (int j = seed + 3; j <= n; ++j) {
+    int cls = -1;
+    if (cap <= j && hasCapWin) {
+      if (j == cap) cls = sc.nineAt(seed) ? 1 : 0;
+    } else if (sc.earlyTimingPullback(seed, j) && sc.blockExtWithin9(i, j)) {
+      cls = 1;
+    } else if (cap <= j) {
+      cls = -1;
+    } else if (j == sc.ext[seed] && j < n) {
+      cls = 0;
+    }
+    if (cls < 0) continue;
+    if (cls == 1) return j;
+    ordJ = j;
+  }
+  return ordJ;
+}
+
+inline void coarsenOld(const StageT<OldSeg>& s, const int* cuts, int m, StageT<OldSeg>& up) {
+  up.n = m;
+  for (int p = 0; p <= m; ++p) up.raw[p] = s.raw[cuts[p]];
+  for (int p = 0; p < m; ++p) {
+    int a = cuts[p], b = cuts[p + 1];
+    int16_t lo = s.items[a].lo, hi = s.items[a].hi;
+    for (int t = a + 1; t < b; ++t) {
+      if (s.items[t].lo < lo) lo = s.items[t].lo;
+      if (s.items[t].hi > hi) hi = s.items[t].hi;
+    }
+    up.items[p] = {s.items[a].dir, lo, hi};
+  }
+}
+
+inline void coarsenNew(const StageT<NewSeg>& s, const int* cuts, int m, StageT<NewSeg>& up) {
+  up.n = m;
+  for (int p = 0; p <= m; ++p) up.raw[p] = s.raw[cuts[p]];
+  for (int p = 0; p < m; ++p) {
+    int a = cuts[p], b = cuts[p + 1];
+    int16_t lo = s.items[a].lo, hi = s.items[a].hi;
+    for (int t = a + 1; t < b; ++t) {
+      if (s.items[t].lo < lo) lo = s.items[t].lo;
+      if (s.items[t].hi > hi) hi = s.items[t].hi;
+    }
+    up.items[p] = {s.items[a].dir, lo, hi, s.items[a].entry, s.items[b - 1].exit};
+  }
+}
+
+template <typename SegT>
+struct TowerOutT {
+  std::vector<std::vector<int>> rawCuts;
+  std::vector<StageT<SegT>> stages;
+};
+
+inline TowerOutT<OldSeg> runOld(const StageT<OldSeg>& base, RuleKind rk) {
+  TowerOutT<OldSeg> out;
+  out.stages.push_back(base);
+  StageT<OldSeg> cur = base;
+  CacheT<OldSeg> sc;
+  int cuts[MAXN + 1];
+  for (int d = 0; d < MAXD; ++d) {
+    sc.init(cur.items, cur.n);
+    int cLen = 1;
+    cuts[0] = 0;
+    int i = 0;
+    while (true) {
+      int j = winner(sc, rk, d, i);
+      if (j < 0) break;
+      cuts[cLen++] = j;
+      i = j;
+    }
+    if (cLen < 2) break;
+    int m = cLen - 1;
+    std::vector<int> row(cLen);
+    for (int p = 0; p < cLen; ++p) row[p] = cur.raw[cuts[p]];
+    out.rawCuts.push_back(row);
+    StageT<OldSeg> nxt;
+    coarsenOld(cur, cuts, m, nxt);
+    out.stages.push_back(nxt);
+    cur = nxt;
+  }
+  return out;
+}
+
+inline TowerOutT<NewSeg> runNew(const StageT<NewSeg>& base, RuleKind rk) {
+  TowerOutT<NewSeg> out;
+  out.stages.push_back(base);
+  StageT<NewSeg> cur = base;
+  CacheT<NewSeg> sc;
+  int cuts[MAXN + 1];
+  for (int d = 0; d < MAXD; ++d) {
+    sc.init(cur.items, cur.n);
+    int cLen = 1;
+    cuts[0] = 0;
+    int i = 0;
+    while (true) {
+      int j = winner(sc, rk, d, i);
+      if (j < 0) break;
+      cuts[cLen++] = j;
+      i = j;
+    }
+    if (cLen < 2) break;
+    int m = cLen - 1;
+    std::vector<int> row(cLen);
+    for (int p = 0; p < cLen; ++p) row[p] = cur.raw[cuts[p]];
+    out.rawCuts.push_back(row);
+    StageT<NewSeg> nxt;
+    coarsenNew(cur, cuts, m, nxt);
+    out.stages.push_back(nxt);
+    cur = nxt;
+  }
+  return out;
+}
+
+struct Stats {
+  uint64_t totalSeqs = 0;
+  uint64_t cutsMatchSeqs = 0;
+  uint64_t zZoneMatchSeqs = 0;
+  uint64_t seedMatchSeqs = 0;
+  uint64_t totalSeedChecks = 0;
+  uint64_t seedDiffChecks = 0;
+  uint64_t totalCenterWins = 0;
+  uint64_t zZoneDiffWins = 0;
+  uint64_t totalUpperSegs = 0;
+  uint64_t revUpperSegs = 0;
+  uint64_t flatUpperSegs = 0;
+  uint64_t oldAllFrameOkSeqs = 0;
+  uint64_t newAllFrameOkSeqs = 0;
+  uint64_t newInsideFailSegs = 0;
+
+  void merge(const Stats& o) {
+    totalSeqs += o.totalSeqs;
+    cutsMatchSeqs += o.cutsMatchSeqs;
+    zZoneMatchSeqs += o.zZoneMatchSeqs;
+    seedMatchSeqs += o.seedMatchSeqs;
+    totalSeedChecks += o.totalSeedChecks;
+    seedDiffChecks += o.seedDiffChecks;
+    totalCenterWins += o.totalCenterWins;
+    zZoneDiffWins += o.zZoneDiffWins;
+    totalUpperSegs += o.totalUpperSegs;
+    revUpperSegs += o.revUpperSegs;
+    flatUpperSegs += o.flatUpperSegs;
+    oldAllFrameOkSeqs += o.oldAllFrameOkSeqs;
+    newAllFrameOkSeqs += o.newAllFrameOkSeqs;
+    newInsideFailSegs += o.newInsideFailSegs;
+  }
+};
+
+inline void evaluate(const StageT<OldSeg>& baseOld, const StageT<NewSeg>& baseNew, RuleKind rk, Stats& st) {
+  st.totalSeqs++;
+  auto tOld = runOld(baseOld, rk);
+  auto tNew = runNew(baseNew, rk);
+
+  bool cutsEq = (tOld.rawCuts == tNew.rawCuts) && (tOld.stages.size() == tNew.stages.size());
+  if (cutsEq) st.cutsMatchSeqs++;
+
+  bool seqSeedOk = cutsEq;
+  bool seqZZoneOk = cutsEq;
+  bool oldFrameOk = true;
+  bool newFrameOk = true;
+
+  size_t layers = std::min(tOld.stages.size(), tNew.stages.size());
+  for (size_t d = 0; d < layers; ++d) {
+    const auto& sOld = tOld.stages[d];
+    const auto& sNew = tNew.stages[d];
+    if (sOld.n != sNew.n) { seqSeedOk = false; seqZZoneOk = false; continue; }
+    CacheT<OldSeg> cOld;
+    CacheT<NewSeg> cNew;
+    cOld.init(sOld.items, sOld.n);
+    cNew.init(sNew.items, sNew.n);
+
+    for (int i = 0; i < sNew.n; ++i) {
+      st.totalSeedChecks++;
+      if (cOld.canSeed(i) != cNew.canSeed(i)) {
+        st.seedDiffChecks++;
+        seqSeedOk = false;
+      }
+      if (cOld.canSeed(i) && cNew.canSeed(i)) {
+        int maxJ = std::min(cOld.ext[i], cNew.ext[i]);
+        if (cOld.ext[i] != cNew.ext[i]) seqZZoneOk = false;
+        for (int j = i + 3; j <= maxJ; ++j) {
+          Center z0, z1;
+          bool ok0 = cOld.window(i, j, z0);
+          bool ok1 = cNew.window(i, j, z1);
+          st.totalCenterWins++;
+          if (ok0 != ok1 || (ok0 && (z0.coreLo != z1.coreLo || z0.coreHi != z1.coreHi ||
+                                     z0.zDD != z1.zDD || z0.zGG != z1.zGG))) {
+            st.zZoneDiffWins++;
+            seqZZoneOk = false;
+          }
+        }
+      }
+      const auto& seg = sNew.items[i];
+      if (d >= 1) {
+        st.totalUpperSegs++;
+        if (seg.entry == seg.exit) st.flatUpperSegs++;
+        bool isRev = (seg.dir == 1) ? (seg.exit < seg.entry) : (seg.entry < seg.exit);
+        if (isRev) st.revUpperSegs++;
+      }
+      bool inside = (seg.lo <= seg.entry && seg.entry <= seg.hi &&
+                     seg.lo <= seg.exit && seg.exit <= seg.hi);
+      if (!inside) {
+        st.newInsideFailSegs++;
+        newFrameOk = false;
+      }
+      // Old contract: entry/exit must match seg.dir
+      bool oldDirOk = inside && ((seg.dir == 1) ? (seg.entry <= seg.exit) : (seg.exit <= seg.entry));
+      if (!oldDirOk) oldFrameOk = false;
+      // New contract: priceDir? (strict up -> <=, strict down -> >=, flat -> ==)
+      int pdir = (seg.entry < seg.exit) ? 1 : ((seg.exit < seg.entry) ? -1 : 0);
+      bool newDirOk = inside && ((pdir == 1) ? (seg.entry <= seg.exit) :
+                                 ((pdir == -1) ? (seg.exit <= seg.entry) : (seg.entry == seg.exit)));
+      if (!newDirOk) newFrameOk = false;
+    }
+  }
+  if (seqSeedOk) st.seedMatchSeqs++;
+  if (seqZZoneOk) st.zZoneMatchSeqs++;
+  if (oldFrameOk) st.oldAllFrameOkSeqs++;
+  if (newFrameOk) st.newAllFrameOkSeqs++;
+}
+
+void printStats(const std::string& name, const Stats& s) {
+  std::cout << "=== " << name << " ===\n";
+  std::cout << "  sequences: " << s.totalSeqs << "\n";
+  std::cout << "  tower_cuts_identical: " << s.cutsMatchSeqs << "/" << s.totalSeqs << "\n";
+  std::cout << "  nucleation_identical_seqs: " << s.seedMatchSeqs << "/" << s.totalSeqs
+            << " (diff_positions=" << s.seedDiffChecks << "/" << s.totalSeedChecks << ")\n";
+  std::cout << "  zZone_identical_seqs: " << s.zZoneMatchSeqs << "/" << s.totalSeqs
+            << " (diff_windows=" << s.zZoneDiffWins << "/" << s.totalCenterWins << ")\n";
+  std::cout << "  upper_segs: total=" << s.totalUpperSegs << ", reversed=" << s.revUpperSegs
+            << ", flat=" << s.flatUpperSegs << ", inside_fail=" << s.newInsideFailSegs << "\n";
+  std::cout << "  all_layers_directed_ok: old=" << s.oldAllFrameOkSeqs << "/" << s.totalSeqs
+            << ", new=" << s.newAllFrameOkSeqs << "/" << s.totalSeqs << "\n";
+}
+
+} // namespace check2500
+
+int main(int argc, char** argv) {
+  using namespace check2500;
+  constexpr int numThreads = 4;
+  constexpr int perThread = 25000;
+  constexpr int segLen = 60;
+  constexpr int maxVal = 15;
+  constexpr uint64_t seed = 2026120504ULL;
+
+  Stats c9[numThreads], nc[numThreads], sl0[numThreads];
+  auto worker = [&](int tid) {
+    std::mt19937_64 rng(seed + (uint64_t)tid * 0x9e3779b97f4a7c15ULL);
+    std::uniform_int_distribution<int> dInit(0, maxVal);
+    std::vector<int16_t> ps(segLen + 1);
+    for (int k = 0; k < perThread; ++k) {
+      ps[0] = (int16_t)dInit(rng);
+      int dir = (rng() & 1) ? 1 : -1;
+      if (ps[0] == maxVal) dir = -1;
+      if (ps[0] == 0) dir = 1;
+      for (int i = 0; i < segLen; ++i) {
+        if (dir == 1) {
+          std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+          ps[i + 1] = (int16_t)dist(rng);
+        } else {
+          std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+          ps[i + 1] = (int16_t)dist(rng);
+        }
+        dir = -dir;
+      }
+      StageT<OldSeg> stOld;
+      StageT<NewSeg> stNew;
+      stOld.n = stNew.n = segLen;
+      for (int i = 0; i <= segLen; ++i) stOld.raw[i] = stNew.raw[i] = i;
+      for (int i = 0; i < segLen; ++i) {
+        int16_t a = ps[i], b = ps[i + 1];
+        int16_t d = (a < b) ? 1 : -1;
+        int16_t lo = std::min(a, b), hi = std::max(a, b);
+        stOld.items[i] = {d, lo, hi};
+        stNew.items[i] = {d, lo, hi, a, b};
+      }
+      evaluate(stOld, stNew, R_C9, c9[tid]);
+      evaluate(stOld, stNew, R_NC, nc[tid]);
+      evaluate(stOld, stNew, R_SL0, sl0[tid]);
+    }
+  };
+  std::vector<std::thread> ths;
+  for (int t = 0; t < numThreads; ++t) ths.emplace_back(worker, t);
+  for (auto& th : ths) th.join();
+
+  Stats totC9, totNC, totSL0;
+  for (int t = 0; t < numThreads; ++t) {
+    totC9.merge(c9[t]);
+    totNC.merge(nc[t]);
+    totSL0.merge(sl0[t]);
+  }
+  printStats("Random 100k x 60-seg (0..15, seed 2026120504) CarryNine(default)", totC9);
+  printStats("Random 100k x 60-seg (0..15, seed 2026120504) NoCap", totNC);
+  printStats("Random 100k x 60-seg (0..15, seed 2026120504) SameLevel(0)", totSL0);
+
+  if (argc > 1) {
+    std::ifstream in(argv[1]);
+    if (!in) {
+      std::cerr << "Cannot open market file: " << argv[1] << "\n";
+      return 1;
+    }
+    StageT<OldSeg> mOld;
+    StageT<NewSeg> mNew;
+    int en, ex, lo, hi, dir;
+    while (in >> en >> ex >> lo >> hi >> dir) {
+      mOld.items[mOld.n] = {(int16_t)dir, (int16_t)lo, (int16_t)hi};
+      mNew.items[mNew.n] = {(int16_t)dir, (int16_t)lo, (int16_t)hi, (int16_t)en, (int16_t)ex};
+      mOld.n++;
+      mNew.n++;
+    }
+    for (int i = 0; i <= mOld.n; ++i) mOld.raw[i] = mNew.raw[i] = i;
+    Stats mC9, mNC, mSL0;
+    evaluate(mOld, mNew, R_C9, mC9);
+    evaluate(mOld, mNew, R_NC, mNC);
+    evaluate(mOld, mNew, R_SL0, mSL0);
+    printStats("Market BTC 1m (126 segs) CarryNine(default)", mC9);
+    printStats("Market BTC 1m (126 segs) NoCap", mNC);
+    printStats("Market BTC 1m (126 segs) SameLevel(0)", mSL0);
+  }
+  return 0;
+}

@@ -1,0 +1,56 @@
+open FM33.Step5 (sweep1Strict reduceB1Strict edit1Strict)
+private theorem strictCases (a : Pen P) (xs : List (Pen P)) :
+    sweep1Strict a xs = sweep1 a xs ∨ sweep1Strict a xs = ⟨a,0⟩ := by
+  match xs with
+  | [] => exact Or.inl rfl
+  | [_] => exact Or.inl rfl
+  | x :: b :: ys =>
+    by_cases h : a.range.lo < b.range.lo ∧ b.range.hi < a.range.hi
+    · have hc : a.range.contains b.range := ⟨h.1.le,h.2.le⟩
+      exact Or.inl (by rw [sweep1Strict,sweep1,ite_eq_left h,ite_eq_left hc]; cases splice? a b <;> rfl)
+    · exact Or.inr (by simp [sweep1Strict,h])
+
+private theorem strictSpec : ConfirmSweepSpec (@sweep1Strict P _) where
+  bound a xs := by rcases strictCases a xs with h|h <;> rw [h]; exact sweep1_bound a xs; exact Nat.zero_le _
+  even a xs := by rcases strictCases a xs with h|h <;> rw [h]; exact sweep1_even a xs; rfl
+  start a xs := by rcases strictCases a xs with h|h <;> rw [h]; exact sweep1_start a xs
+  stop a xs := by rcases strictCases a xs with h|h <;> rw [h]; exact sweep1_stop_pivot a xs; exact ⟨a,rfl,rfl⟩
+  good d a xs ch hg := by
+    rcases strictCases a xs with h|h <;> rw [h]
+    · exact sweep1_good d a xs ch hg
+    · exact ⟨ch,hg⟩
+
+private theorem strictDich (a : Pen P) (xs z : List (Pen P)) :
+    sweep1Strict a (xs ++ z) = sweep1Strict a xs ∨ (xs.drop (sweep1Strict a xs).extra).length ≤ 1 := by
+  match xs with
+  | [] => exact Or.inr (by simp [sweep1Strict])
+  | [_] => exact Or.inr (by simp [sweep1Strict])
+  | _::_::_ => exact Or.inl rfl
+
+private theorem strictEdit (j : Nat) (ps : List (Pen P)) :
+    editWith sweep1Strict j ps = edit1Strict j ps := by
+  induction j generalizing ps with
+  | zero => cases ps <;> rfl
+  | succ j ih => cases ps with | nil => rfl | cons a as => simp [editWith, edit1Strict, ih]
+private theorem strictRed : (@reduceB1Strict P _) = reduceWith sweep1Strict := by
+  funext c kind k xs
+  simp [reduceB1Strict,reduceWith,strictEdit]
+
+def auditStrictTrace (pens : List (Pen P)) (start : Nat) :=
+  walkTieL reduceB1Strict (start + ·) (pens.drop start) (pens.drop start).length
+theorem auditStrict_rawValidAll (pens : List (Pen P)) (start : Nat)
+    (ch : pens.IsChain links) (hg : ∀ d', geometry d' pens) (hs : start ≤ pens.length) :
+    RawValidAll pens (projRows (auditStrictTrace pens start)) := by
+  unfold auditStrictTrace
+  rw [strictRed]
+  exact walkTieL_rawValidAll_gen _ strictSpec pens ch _ _ _ (init_segMinInv pens start ch hg hs)
+theorem auditStrict_stable (pens : List (Pen P)) (k start : Nat)
+    (ch : pens.IsChain links) (hg : ∀ d', geometry d' pens) :
+    confirmedRows (auditStrictTrace (pens.take k) start) <+: confirmedRows (auditStrictTrace pens start) := by
+  unfold auditStrictTrace
+  rw [strictRed]
+  have hp := (List.take_prefix k pens).drop start
+  exact walkTieL_stable_gen _ strictSpec strictDich _ _ _ hp hp.length_le
+    (ch.drop start) (fun d' p hmem => hg d' p (List.mem_of_mem_drop hmem))
+#print axioms auditStrict_rawValidAll
+#print axioms auditStrict_stable

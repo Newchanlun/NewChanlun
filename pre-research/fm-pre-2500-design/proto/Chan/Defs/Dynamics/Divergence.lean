@@ -41,6 +41,7 @@ def MakesNewExtreme (h : List ℚ) (side : Dir) (a c : Span) : Bool :=
 
 /-- 单个历史前缀的分解。账本只记已完成段；待定段仅记录已知起点，终点由当下时钟给出。
 段表的实际价格、极值和来源索引都用同一价格前缀核对。
+限定：构出帧不等于接通背驰信号；帧用的是指定段表，不保证用的是该层的规范切点或完成块账本。
 [061:26] 「要比较力度，发现背驰，首先要搞清楚是哪两段比较，其实，只要是围绕一中枢的两段走势都可以比较力度。显然，对于60-65这个1分钟中枢，55-60与65开始的一段之间就可以比较。在实际操作中，65开始的走势，由于没实际走出来，所以在和55-60比较时，都可以先假设是进入背驰段。而当走势实际走出来，一旦力度大于前者，那么就可以断定背驰段不成立，也就不会出现背驰。在没有证据否定背驰之前，就要观察从65开始的一段其内部结构中的背驰情况，这种方法可以逐次下去，这就是区间套的定位方法，这种方法，可以在当下精确地定位走势的转折点。」
 -/
 structure DivFrame (rule : BlockRule.{0}) (depth : Nat) (h : List ℚ) where
@@ -141,7 +142,7 @@ def DivGeometry.touches (z : Center ℚ) (x : ℚ) := decide (z.core.lo ≤ x �
 def DivGeometry.leaveAt (d : Decomposition ℚ) (z : Center ℚ) (side : Dir) (i : Nat) : Bool :=
   match d.steps[i]?, d.prices? i with
   | some s, some (_,out) =>
-    s.dir == side && ahead side out (edge side z.core) &&
+    s.priceDir? == some side && ahead side out (edge side z.core) &&
       (decide (overlaps z.core s.range) ||
        (i > 0 && d.steps[i-1]?.any fun prev => decide (overlaps z.core prev.range)))
   | _, _ => false
@@ -165,12 +166,12 @@ def DivGeometry.consolWindowPair {r k h} (f : DivFrame r k h) (since : Nat) (sid
     guard (since < z.start)
     let a ← xs[z.start-1]?
     let lastZ ← z.cover.getLast?
-    guard (a.dir == side && progresses h a.source side && lastZ.source.last ≤ c.first)
+    guard (a.priceDir? == some side && progresses h a.source side && lastZ.source.last ≤ c.first)
     window? a.source c z
   let departure := do
     let i ← ((List.range xs.length).filter fun i =>
       z.start ≤ i && leaveAt f.stage z side i).getLast?
-    guard ((xs.drop (i+1)).any (fun s => s.dir == side.flip && decide (overlaps s.range z.core)))
+    guard ((xs.drop (i+1)).any (fun s => s.priceDir? == some side.flip && decide (overlaps s.range z.core)))
     let a ← xs[i]?
     window? a.source c z
   return (entry, departure)

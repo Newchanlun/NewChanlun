@@ -1,0 +1,1125 @@
+// c++17. Measurement, witness search, and Lean cross-check generator for Issue #2476 Step 2.
+// Implements exact canonical tower evaluation for:
+//   0: carryNineRule CarryNineParams.default
+//   1: cleanSplitRule
+//   2: regroupRule
+//   3: dropRule
+// Polite on shared Mac: 2 threads by default, zero heap allocations in hot path.
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace fm2476s2 {
+
+static constexpr int MAXN = 140;
+static constexpr int MAXD = 8;
+
+struct Seg {
+  int16_t dir; // +1 = up, -1 = down
+  int16_t lo;
+  int16_t hi;
+};
+
+struct Center {
+  int start, stop;
+  int16_t coreLo, coreHi;
+  int16_t zDD, zGG;
+  int16_t firstDir;
+};
+
+struct Stage {
+  int n = 0;
+  Seg items[MAXN];
+  int raw[MAXN + 1];
+};
+
+struct Cache {
+  const Seg* xs = nullptr;
+  int n = 0;
+  int ext[MAXN];
+  int fst[MAXN + 1];
+
+  inline void init(const Seg* segs, int len) {
+    xs = segs;
+    n = len;
+    fst[n] = n;
+    for (int i = n - 1; i >= 0; --i) {
+      ext[i] = 0;
+      if (i + 3 <= n) {
+        int16_t clo = std::max({segs[i].lo, segs[i + 1].lo, segs[i + 2].lo});
+        int16_t chi = std::min({segs[i].hi, segs[i + 1].hi, segs[i + 2].hi});
+        if (clo <= chi) {
+          int j = i + 3;
+          while (j < n && std::max(clo, segs[j].lo) <= std::min(chi, segs[j].hi)) ++j;
+          ext[i] = j;
+        }
+      }
+      fst[i] = (ext[i] > 0) ? i : fst[i + 1];
+    }
+  }
+
+  inline bool canSeed(int i) const { return i >= 0 && i + 3 <= n && ext[i] >= i + 3; }
+  inline int firstSeedFrom(int i) const { return (i <= n) ? fst[i] : n; }
+
+  inline bool hasSeedIn(int l, int r) const {
+    if (l + 3 > r || r > n) return false;
+    int s = fst[l];
+    return s < n && s + 3 <= r;
+  }
+
+  inline bool window(int i, int j, Center& out) const {
+    if (i < 0 || j > n || j < i + 3 || ext[i] < j) return false;
+    int16_t clo = std::max({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int16_t chi = std::min({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int16_t dd = clo, gg = chi;
+    int16_t fd = xs[i].dir;
+    for (int t = i; t < j; ++t) {
+      if (xs[t].dir == fd) {
+        if (xs[t].lo < dd) dd = xs[t].lo;
+        if (xs[t].hi > gg) gg = xs[t].hi;
+      }
+    }
+    out = {i, j, clo, chi, dd, gg, fd};
+    return true;
+  }
+
+  inline bool triHullsOverlap(int i, int a, int b, int c) const {
+    if (i < 0 || a < 1 || b < 1 || c < 1 || i + a + b + c > n) return false;
+    auto hull = [&](int l, int r, int16_t& lo, int16_t& hi) {
+      lo = xs[l].lo;
+      hi = xs[l].hi;
+      for (int t = l + 1; t < r; ++t) {
+        if (xs[t].lo < lo) lo = xs[t].lo;
+        if (xs[t].hi > hi) hi = xs[t].hi;
+      }
+    };
+    int16_t lo0, hi0, lo1, hi1, lo2, hi2;
+    hull(i, i + a, lo0, hi0);
+    hull(i + a, i + a + b, lo1, hi1);
+    hull(i + a + b, i + a + b + c, lo2, hi2);
+    return std::max({lo0, lo1, lo2}) <= std::min({hi0, hi1, hi2});
+  }
+
+  inline bool nineAt(int i) const {
+    return i >= 0 && i + 9 <= n && ext[i] >= i + 9 && triHullsOverlap(i, 3, 3, 3);
+  }
+
+  inline bool cleanNineAt(int i) const {
+    return nineAt(i) && canSeed(i) && canSeed(i + 3) && canSeed(i + 6);
+  }
+
+  static inline bool expandsWith(const Center& a, const Center& b) {
+    if (a.zGG < b.zDD || b.zGG < a.zDD) return false;
+    return (a.coreHi < b.coreLo) || (b.coreHi < a.coreLo);
+  }
+
+  inline bool thirdShapeAt(const Center& z, int d, int k, int lenLimit) const {
+    if (k < 0 || k + 1 >= lenLimit) return false;
+    const Seg& lv = xs[k];
+    const Seg& bk = xs[k + 1];
+    if (d == 1) {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && z.coreHi < lv.lo);
+      return pos && (z.coreHi < lv.hi) && (bk.dir == -1) && (z.coreHi < bk.lo);
+    } else {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && lv.hi < z.coreLo);
+      return pos && (lv.lo < z.coreLo) && (bk.dir == 1) && (bk.hi < z.coreLo);
+    }
+  }
+
+  inline int firstShapeIndex(const Center& z, int d, int lenLimit) const {
+    if (thirdShapeAt(z, d, z.stop - 1, lenLimit)) return z.stop - 1;
+    if (thirdShapeAt(z, d, z.stop, lenLimit)) return z.stop;
+    return -1;
+  }
+
+  inline bool thirdAt(const Center& z, int d, int k, int lenLimit) const {
+    return (z.start + 3 <= k) && (firstShapeIndex(z, d, lenLimit) == k);
+  }
+
+  inline int departureIndex(const Center& z, int d, int lenLimit) const {
+    int k0 = z.stop - 1;
+    if (thirdAt(z, d, k0, lenLimit)) return k0;
+    int k1 = z.stop;
+    if (thirdAt(z, d, k1, lenLimit)) return k1;
+    return -1;
+  }
+
+  inline bool blockExtWithin9(int i, int j) const {
+    for (int s = i; s < j; ++s) {
+      if (ext[s] > 0 && std::min(ext[s], j) - s > 9) return false;
+    }
+    return true;
+  }
+
+  inline bool earlyTimingPullback(int seed, int j) const {
+    if (j > n || seed + 3 > j) return false;
+    int maxE = std::min({j, seed + 9, ext[seed]});
+    Center z, nxt;
+    for (int e = seed + 3; e <= maxE; ++e) {
+      if (!window(seed, e, z)) continue;
+      int k = departureIndex(z, 1, j);
+      if (k < 0) k = departureIndex(z, -1, j);
+      if (k >= 0) {
+        int m = firstSeedFrom(k + 1);
+        if (m < j && m + 3 <= j && j <= ext[m] && (j - m) <= 9) {
+          if (window(m, j, nxt) && expandsWith(z, nxt)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  inline bool firstRegroupSplit(int s, int& outA, int& outB, int& outC) const {
+    if (ext[s] < s + 9) return false;
+    int maxLen = ext[s] - s;
+    for (int len = 9; len <= maxLen; len += 2) {
+      for (int a = 3; a <= len - 6; a += 2) {
+        if (!hasSeedIn(s, s + a)) continue;
+        for (int b = 3; b <= len - 3 - a; b += 2) {
+          int c = len - a - b;
+          if (c < 3 || (c & 1) == 0) continue;
+          if (hasSeedIn(s + a, s + a + b) &&
+              hasSeedIn(s + a + b, s + len) &&
+              triHullsOverlap(s, a, b, c)) {
+            outA = a;
+            outB = b;
+            outC = c;
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+};
+
+enum RuleKind { R_CARRY = 0, R_CLEAN = 1, R_REGROUP = 2, R_DROP = 3 };
+
+struct TowerOut {
+  int depth = 0;
+  int rowLen[MAXD] = {};
+  int rawCuts[MAXD][MAXN + 1];
+  int l0Blocks = 0;
+  bool l1HasSeed = false;
+  bool l1HasPair = false;
+  bool l1Alt = true;
+  bool l0HasEvenBlock = false;
+  bool l0HasNonLastEven = false;
+  int l0EvenBlocks = 0;
+  // CleanSplit / Carry specific counters
+  int l0NineAtBlocks = 0;
+  int l0CleanSplitTriggers = 0;
+  int l0NineAtKept = 0;
+  int l0CapNoNineAt = 0;
+  int allNineAtBlocks = 0;
+  int allCleanSplitTriggers = 0;
+  int allNineAtKept = 0;
+  int allCapNoNineAt = 0;
+
+  inline bool sameTower(const TowerOut& o) const {
+    if (depth != o.depth) return false;
+    for (int d = 0; d < depth; ++d) {
+      if (rowLen[d] != o.rowLen[d]) return false;
+      for (int k = 0; k < rowLen[d]; ++k) {
+        if (rawCuts[d][k] != o.rawCuts[d][k]) return false;
+      }
+    }
+    return true;
+  }
+
+  inline bool sameL0(const TowerOut& o) const {
+    bool h1 = depth > 0, h2 = o.depth > 0;
+    if (h1 != h2) return false;
+    if (!h1) return true;
+    if (rowLen[0] != o.rowLen[0]) return false;
+    for (int k = 0; k < rowLen[0]; ++k) {
+      if (rawCuts[0][k] != o.rawCuts[0][k]) return false;
+    }
+    return true;
+  }
+
+  inline bool sameL1(const TowerOut& o) const {
+    bool h1 = depth > 1, h2 = o.depth > 1;
+    if (h1 != h2) return false;
+    if (!h1) return true;
+    if (rowLen[1] != o.rowLen[1]) return false;
+    for (int k = 0; k < rowLen[1]; ++k) {
+      if (rawCuts[1][k] != o.rawCuts[1][k]) return false;
+    }
+    return true;
+  }
+};
+
+inline void coarsenStage(const Stage& cur, const int* lc, int m, Stage& up) {
+  up.n = m;
+  for (int k = 0; k <= m; ++k) up.raw[k] = cur.raw[lc[k]];
+  for (int k = 0; k < m; ++k) {
+    int a = lc[k], b = lc[k + 1];
+    int16_t lo = cur.items[a].lo, hi = cur.items[a].hi;
+    for (int t = a + 1; t < b; ++t) {
+      if (cur.items[t].lo < lo) lo = cur.items[t].lo;
+      if (cur.items[t].hi > hi) hi = cur.items[t].hi;
+    }
+    up.items[k] = {cur.items[a].dir, lo, hi};
+  }
+}
+
+inline int findEarliestPath2(const Cache& sc, int i, int seed) {
+  for (int j = seed + 7; j <= sc.n; ++j) {
+    if (sc.earlyTimingPullback(seed, j) && sc.blockExtWithin9(i, j)) return j;
+  }
+  return -1;
+}
+
+inline int runLocalRow(const Cache& sc, int rule, int* lc, int depth, TowerOut& out) {
+  int m = 0;
+  lc[0] = 0;
+  int i = 0;
+  int minStart = 0;
+  while (true) {
+    int s = sc.firstSeedFrom(rule == R_DROP ? minStart : i);
+    if (s >= sc.n) break;
+    if (rule == R_CARRY) {
+      if (sc.ext[s] >= s + 9) {
+        if (sc.nineAt(s)) {
+          out.allNineAtBlocks++;
+          if (depth == 0) out.l0NineAtBlocks++;
+          if (sc.cleanNineAt(s)) {
+            out.allCleanSplitTriggers++;
+            if (depth == 0) out.l0CleanSplitTriggers++;
+          } else {
+            out.allNineAtKept++;
+            if (depth == 0) out.l0NineAtKept++;
+          }
+        } else {
+          out.allCapNoNineAt++;
+          if (depth == 0) out.l0CapNoNineAt++;
+        }
+        lc[++m] = s + 9;
+        i = s + 9;
+        continue;
+      }
+      int p2 = findEarliestPath2(sc, i, s);
+      if (p2 >= 0) {
+        lc[++m] = p2;
+        i = p2;
+      } else if (sc.ext[s] < sc.n) {
+        lc[++m] = sc.ext[s];
+        i = sc.ext[s];
+      } else {
+        break;
+      }
+    } else if (rule == R_CLEAN) {
+      if (sc.ext[s] >= s + 9) {
+        if (sc.cleanNineAt(s)) {
+          out.allNineAtBlocks++;
+          out.allCleanSplitTriggers++;
+          if (depth == 0) {
+            out.l0NineAtBlocks++;
+            out.l0CleanSplitTriggers++;
+          }
+          lc[++m] = s + 3;
+          lc[++m] = s + 6;
+          lc[++m] = s + 9;
+          i = s + 9;
+        } else {
+          if (sc.nineAt(s)) {
+            out.allNineAtBlocks++;
+            out.allNineAtKept++;
+            if (depth == 0) {
+              out.l0NineAtBlocks++;
+              out.l0NineAtKept++;
+            }
+          } else {
+            out.allCapNoNineAt++;
+            if (depth == 0) out.l0CapNoNineAt++;
+          }
+          lc[++m] = s + 9;
+          i = s + 9;
+        }
+        continue;
+      }
+      int p2 = findEarliestPath2(sc, i, s);
+      if (p2 >= 0) {
+        lc[++m] = p2;
+        i = p2;
+      } else if (sc.ext[s] < sc.n) {
+        lc[++m] = sc.ext[s];
+        i = sc.ext[s];
+      } else {
+        break;
+      }
+    } else if (rule == R_REGROUP) {
+      int a, b, c;
+      if (sc.firstRegroupSplit(s, a, b, c)) {
+        lc[++m] = s + a;
+        lc[++m] = s + a + b;
+        lc[++m] = s + a + b + c;
+        i = s + a + b + c;
+        continue;
+      }
+      int p2 = findEarliestPath2(sc, i, s);
+      if (p2 >= 0) {
+        lc[++m] = p2;
+        i = p2;
+      } else if (sc.ext[s] < sc.n) {
+        lc[++m] = sc.ext[s];
+        i = sc.ext[s];
+      } else {
+        break;
+      }
+    } else { // R_DROP
+      if (sc.ext[s] >= s + 9) {
+        bool c2 = sc.canSeed(s + 3);
+        bool c3 = sc.canSeed(s + 6);
+        lc[++m] = s + 3;
+        if (c2 && c3) {
+          lc[++m] = s + 6;
+          lc[++m] = s + 9;
+          i = s + 9;
+          minStart = s + 9;
+        } else if (c2 && !c3) {
+          lc[++m] = s + 6;
+          i = s + 6;
+          minStart = s + 9;
+        } else if (!c2 && c3) {
+          lc[++m] = s + 9;
+          i = s + 9;
+          minStart = s + 9;
+        } else {
+          i = s + 3;
+          minStart = s + 9;
+        }
+        continue;
+      }
+      int p2 = findEarliestPath2(sc, i, s);
+      if (p2 >= 0) {
+        lc[++m] = p2;
+        i = p2;
+        minStart = p2;
+      } else if (sc.ext[s] < sc.n) {
+        lc[++m] = sc.ext[s];
+        i = sc.ext[s];
+        minStart = sc.ext[s];
+      } else {
+        break;
+      }
+    }
+  }
+  return m;
+}
+
+inline void runTower(const Stage& base, const Cache& baseCache, int rule, TowerOut& out) {
+  out = TowerOut{};
+  Stage cur = base;
+  int lc[MAXN + 1];
+  for (int d = 0; d < MAXD; ++d) {
+    Cache sc;
+    const Cache* cp = &baseCache;
+    if (d > 0) {
+      sc.init(cur.items, cur.n);
+      cp = &sc;
+    }
+    if (d == 1) {
+      out.l1HasSeed = (cp->firstSeedFrom(0) < cur.n);
+      out.l1HasPair = (cur.n >= 2);
+      out.l1Alt = true;
+      for (int k = 0; k + 1 < cur.n; ++k) {
+        if (cur.items[k].dir == cur.items[k + 1].dir) {
+          out.l1Alt = false;
+          break;
+        }
+      }
+    }
+    int m = runLocalRow(*cp, rule, lc, d, out);
+    if (m == 0) break;
+    if (d == 0) {
+      out.l0Blocks = m;
+      for (int k = 0; k < m; ++k) {
+        int blen = lc[k + 1] - lc[k];
+        if ((blen & 1) == 0) {
+          out.l0HasEvenBlock = true;
+          out.l0EvenBlocks++;
+          if (k + 1 < m) out.l0HasNonLastEven = true;
+        }
+      }
+    }
+    out.rowLen[d] = m + 1;
+    for (int k = 0; k <= m; ++k) out.rawCuts[d][k] = cur.raw[lc[k]];
+    out.depth = d + 1;
+    Stage up;
+    coarsenStage(cur, lc, m, up);
+    cur = up;
+  }
+}
+
+struct RuleAgg {
+  uint64_t l1Seed = 0;
+  uint64_t l1HasPair = 0;
+  uint64_t l1AltAll = 0;     // trivial if <2 L1 segs + alternating if >=2
+  uint64_t l1AltPair = 0;    // L1 >= 2 segs AND strictly alternating
+  uint64_t l1NonAlt = 0;     // L1 >= 2 segs AND NOT alternating
+  uint64_t l0HasEven = 0;
+  uint64_t l0HasNonLastEven = 0;
+  uint64_t l0TotalBlocks = 0;
+  uint64_t l0EvenBlocks = 0;
+  uint64_t depthHist[MAXD] = {};
+  uint64_t seqTrigL0 = 0;
+  uint64_t seqTrigAll = 0;
+  uint64_t l0NineAtBlocks = 0;
+  uint64_t l0CleanSplitBlocks = 0;
+  uint64_t l0NineAtKeptBlocks = 0;
+  uint64_t l0CapNoNineAtBlocks = 0;
+  uint64_t allNineAtBlocks = 0;
+  uint64_t allCleanSplitBlocks = 0;
+  uint64_t allNineAtKeptBlocks = 0;
+  uint64_t allCapNoNineAtBlocks = 0;
+
+  void add(const TowerOut& t) {
+    if (t.l1HasSeed) l1Seed++;
+    if (t.l1HasPair) {
+      l1HasPair++;
+      if (t.l1Alt) l1AltPair++;
+      else l1NonAlt++;
+    }
+    if (t.l1Alt) l1AltAll++;
+    if (t.l0HasEvenBlock) l0HasEven++;
+    if (t.l0HasNonLastEven) l0HasNonLastEven++;
+    l0TotalBlocks += (uint64_t)t.l0Blocks;
+    l0EvenBlocks += (uint64_t)t.l0EvenBlocks;
+    int dh = std::min(t.depth, MAXD - 1);
+    depthHist[dh]++;
+    if (t.l0CleanSplitTriggers > 0) seqTrigL0++;
+    if (t.allCleanSplitTriggers > 0) seqTrigAll++;
+    l0NineAtBlocks += (uint64_t)t.l0NineAtBlocks;
+    l0CleanSplitBlocks += (uint64_t)t.l0CleanSplitTriggers;
+    l0NineAtKeptBlocks += (uint64_t)t.l0NineAtKept;
+    l0CapNoNineAtBlocks += (uint64_t)t.l0CapNoNineAt;
+    allNineAtBlocks += (uint64_t)t.allNineAtBlocks;
+    allCleanSplitBlocks += (uint64_t)t.allCleanSplitTriggers;
+    allNineAtKeptBlocks += (uint64_t)t.allNineAtKept;
+    allCapNoNineAtBlocks += (uint64_t)t.allCapNoNineAt;
+  }
+
+  void merge(const RuleAgg& o) {
+    l1Seed += o.l1Seed;
+    l1HasPair += o.l1HasPair;
+    l1AltAll += o.l1AltAll;
+    l1AltPair += o.l1AltPair;
+    l1NonAlt += o.l1NonAlt;
+    l0HasEven += o.l0HasEven;
+    l0HasNonLastEven += o.l0HasNonLastEven;
+    l0TotalBlocks += o.l0TotalBlocks;
+    l0EvenBlocks += o.l0EvenBlocks;
+    for (int d = 0; d < MAXD; ++d) depthHist[d] += o.depthHist[d];
+    seqTrigL0 += o.seqTrigL0;
+    seqTrigAll += o.seqTrigAll;
+    l0NineAtBlocks += o.l0NineAtBlocks;
+    l0CleanSplitBlocks += o.l0CleanSplitBlocks;
+    l0NineAtKeptBlocks += o.l0NineAtKeptBlocks;
+    l0CapNoNineAtBlocks += o.l0CapNoNineAtBlocks;
+    allNineAtBlocks += o.allNineAtBlocks;
+    allCleanSplitBlocks += o.allCleanSplitBlocks;
+    allNineAtKeptBlocks += o.allNineAtKeptBlocks;
+    allCapNoNineAtBlocks += o.allCapNoNineAtBlocks;
+  }
+};
+
+struct BatchStats {
+  int segLen = 0;
+  uint64_t total = 0;
+  RuleAgg rules[4];
+  // Pairwise diffs involving cleanSplit:
+  uint64_t diffCleanCarryTower = 0, diffCleanCarryL0 = 0, diffCleanCarryL1 = 0;
+  uint64_t diffCleanRegroupTower = 0, diffCleanRegroupL0 = 0;
+  uint64_t diffCleanDropTower = 0, diffCleanDropL0 = 0;
+  uint64_t diffRegroupDropTower = 0;
+  // Depth comparison clean vs carry
+  uint64_t cleanDeeperThanCarry = 0;
+  uint64_t carryDeeperThanClean = 0;
+  // Triggered subset (carry or clean has any nineAt block at any layer)
+  uint64_t seqHasAnyNineAtCarry = 0;
+  uint64_t seqHasL0NineAtCarry = 0;
+  uint64_t seqCleanTrigL0EqTower = 0;
+  uint64_t seqNoL0TrigButUpperTrig = 0;
+
+  void merge(const BatchStats& o) {
+    total += o.total;
+    for (int r = 0; r < 4; ++r) rules[r].merge(o.rules[r]);
+    diffCleanCarryTower += o.diffCleanCarryTower;
+    diffCleanCarryL0 += o.diffCleanCarryL0;
+    diffCleanCarryL1 += o.diffCleanCarryL1;
+    diffCleanRegroupTower += o.diffCleanRegroupTower;
+    diffCleanRegroupL0 += o.diffCleanRegroupL0;
+    diffCleanDropTower += o.diffCleanDropTower;
+    diffCleanDropL0 += o.diffCleanDropL0;
+    diffRegroupDropTower += o.diffRegroupDropTower;
+    cleanDeeperThanCarry += o.cleanDeeperThanCarry;
+    carryDeeperThanClean += o.carryDeeperThanClean;
+    seqHasAnyNineAtCarry += o.seqHasAnyNineAtCarry;
+    seqHasL0NineAtCarry += o.seqHasL0NineAtCarry;
+    seqCleanTrigL0EqTower += o.seqCleanTrigL0EqTower;
+    seqNoL0TrigButUpperTrig += o.seqNoL0TrigButUpperTrig;
+  }
+};
+
+inline void stageFromPrices(const int16_t* ps, int segLen, Stage& base) {
+  base.n = segLen;
+  for (int i = 0; i <= segLen; ++i) base.raw[i] = i;
+  for (int i = 0; i < segLen; ++i) {
+    int16_t a = ps[i], b = ps[i + 1];
+    base.items[i] = {(int16_t)(a < b ? 1 : -1), std::min(a, b), std::max(a, b)};
+  }
+}
+
+inline void processSequence(const Stage& base, BatchStats& st) {
+  Cache bc;
+  bc.init(base.items, base.n);
+  TowerOut t[4];
+  for (int r = 0; r < 4; ++r) {
+    runTower(base, bc, r, t[r]);
+    st.rules[r].add(t[r]);
+  }
+  st.total++;
+  if (!t[R_CLEAN].sameTower(t[R_CARRY])) st.diffCleanCarryTower++;
+  if (!t[R_CLEAN].sameL0(t[R_CARRY])) st.diffCleanCarryL0++;
+  if (!t[R_CLEAN].sameL1(t[R_CARRY])) st.diffCleanCarryL1++;
+  if (!t[R_CLEAN].sameTower(t[R_REGROUP])) st.diffCleanRegroupTower++;
+  if (!t[R_CLEAN].sameL0(t[R_REGROUP])) st.diffCleanRegroupL0++;
+  if (!t[R_CLEAN].sameTower(t[R_DROP])) st.diffCleanDropTower++;
+  if (!t[R_CLEAN].sameL0(t[R_DROP])) st.diffCleanDropL0++;
+  if (!t[R_REGROUP].sameTower(t[R_DROP])) st.diffRegroupDropTower++;
+  if (t[R_CLEAN].depth > t[R_CARRY].depth) st.cleanDeeperThanCarry++;
+  if (t[R_CARRY].depth > t[R_CLEAN].depth) st.carryDeeperThanClean++;
+  if (t[R_CARRY].allNineAtBlocks > 0) st.seqHasAnyNineAtCarry++;
+  if (t[R_CARRY].l0NineAtBlocks > 0) st.seqHasL0NineAtCarry++;
+  if (t[R_CLEAN].l0CleanSplitTriggers == 0 && t[R_CLEAN].allCleanSplitTriggers > 0) {
+    st.seqNoL0TrigButUpperTrig++;
+  }
+}
+
+inline BatchStats runExhaustive(int maxVal, int segLen, int numThreads = 2) {
+  std::vector<std::pair<int16_t, int16_t>> starts;
+  for (int16_t p0 = 0; p0 <= maxVal; ++p0) {
+    for (int16_t p1 = 0; p1 <= maxVal; ++p1) {
+      if (p0 != p1) starts.emplace_back(p0, p1);
+    }
+  }
+  std::atomic<size_t> nextIdx{0};
+  std::vector<BatchStats> partial(numThreads);
+  for (auto& s : partial) s.segLen = segLen;
+
+  auto worker = [&](int tid) {
+    int16_t ps[MAXN + 1];
+    Stage base;
+    auto dfs = [&](auto&& self, int step, int dir) -> void {
+      if (step == segLen) {
+        stageFromPrices(ps, segLen, base);
+        processSequence(base, partial[tid]);
+        return;
+      }
+      int16_t cur = ps[step];
+      if (dir == 1) {
+        for (int16_t nxt = cur + 1; nxt <= maxVal; ++nxt) {
+          ps[step + 1] = nxt;
+          self(self, step + 1, -1);
+        }
+      } else {
+        for (int16_t nxt = 0; nxt < cur; ++nxt) {
+          ps[step + 1] = nxt;
+          self(self, step + 1, 1);
+        }
+      }
+    };
+    while (true) {
+      size_t idx = nextIdx.fetch_add(1);
+      if (idx >= starts.size()) break;
+      ps[0] = starts[idx].first;
+      ps[1] = starts[idx].second;
+      int nextDir = (ps[0] < ps[1]) ? -1 : 1;
+      dfs(dfs, 1, nextDir);
+    }
+  };
+
+  std::vector<std::thread> threads;
+  for (int t = 0; t < numThreads; ++t) threads.emplace_back(worker, t);
+  for (auto& th : threads) th.join();
+
+  BatchStats total;
+  total.segLen = segLen;
+  for (const auto& s : partial) total.merge(s);
+  return total;
+}
+
+// Exact same 4-stream mt19937_64 generator as fm-pre-2493-measure-audit/enum_2493.cpp
+inline BatchStats runRandomBatch(int maxVal, int segLen, uint64_t count, uint64_t seed) {
+  constexpr int numStreams = 4;
+  std::vector<BatchStats> partial(numStreams);
+  for (auto& s : partial) s.segLen = segLen;
+  uint64_t perStream = count / numStreams;
+  uint64_t rem = count % numStreams;
+
+  // Run 2 threads politely, each handling 2 streams so RNG stream identity is 100% preserved!
+  auto runStream = [&](int sid) {
+    uint64_t myCount = perStream + ((uint64_t)sid < rem ? 1 : 0);
+    std::mt19937_64 rng(seed + (uint64_t)sid * 0x9e3779b97f4a7c15ULL);
+    int16_t ps[MAXN + 1];
+    Stage base;
+    std::uniform_int_distribution<int> dInit(0, maxVal);
+    for (uint64_t k = 0; k < myCount; ++k) {
+      ps[0] = (int16_t)dInit(rng);
+      int dir = (rng() & 1) ? 1 : -1;
+      if (ps[0] == maxVal) dir = -1;
+      if (ps[0] == 0) dir = 1;
+      for (int i = 0; i < segLen; ++i) {
+        if (dir == 1) {
+          std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+          ps[i + 1] = (int16_t)dist(rng);
+        } else {
+          std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+          ps[i + 1] = (int16_t)dist(rng);
+        }
+        dir = -dir;
+      }
+      stageFromPrices(ps, segLen, base);
+      processSequence(base, partial[sid]);
+    }
+  };
+
+  std::thread th0([&] { runStream(0); runStream(1); });
+  std::thread th1([&] { runStream(2); runStream(3); });
+  th0.join();
+  th1.join();
+
+  BatchStats total;
+  total.segLen = segLen;
+  for (const auto& s : partial) total.merge(s);
+  return total;
+}
+
+inline double pct(uint64_t num, uint64_t den) {
+  return den == 0 ? 0.0 : (100.0 * (double)num / (double)den);
+}
+
+inline std::string fmtCuts(const TowerOut& t) {
+  std::string s = "[";
+  for (int d = 0; d < t.depth; ++d) {
+    if (d) s += ",";
+    s += "[";
+    for (int k = 0; k < t.rowLen[d]; ++k) {
+      if (k) s += ",";
+      s += std::to_string(t.rawCuts[d][k]);
+    }
+    s += "]";
+  }
+  s += "]";
+  return s;
+}
+
+inline void printBatch(const std::string& title, const BatchStats& st, double dt) {
+  static const char* RN[4] = {"CarryNine", "CleanSplit", "Regroup", "Drop"};
+  std::cout << "\n====================================================================\n";
+  std::cout << "BATCH: " << title << " | segLen=" << st.segLen
+            << " | total=" << st.total
+            << " | time=" << std::fixed << std::setprecision(2) << dt << "s\n";
+  std::cout << "====================================================================\n";
+  std::cout << std::fixed << std::setprecision(4);
+
+  const auto& rc = st.rules[R_CARRY];
+  const auto& rs = st.rules[R_CLEAN];
+
+  std::cout << "[D1: CleanSplit trigger & nine-upgrade breakdown]\n";
+  std::cout << "  Seqs triggering CleanSplit L0 : " << rs.seqTrigL0 << " / " << st.total
+            << " (" << pct(rs.seqTrigL0, st.total) << "%)\n";
+  std::cout << "  Seqs triggering CleanSplit All: " << rs.seqTrigAll << " / " << st.total
+            << " (" << pct(rs.seqTrigAll, st.total) << "%)"
+            << " | noL0TrigButUpperTrig=" << st.seqNoL0TrigButUpperTrig << "\n";
+  std::cout << "  L0 nineAt blocks (Carry/Clean): total=" << rs.l0NineAtBlocks
+            << " split=" << rs.l0CleanSplitBlocks << " (" << pct(rs.l0CleanSplitBlocks, rs.l0NineAtBlocks) << "%)"
+            << " kept=" << rs.l0NineAtKeptBlocks << " (" << pct(rs.l0NineAtKeptBlocks, rs.l0NineAtBlocks) << "%)"
+            << " capNoNineAt=" << rs.l0CapNoNineAtBlocks << "\n";
+  std::cout << "  All-layer nineAt (Clean): total=" << rs.allNineAtBlocks
+            << " split=" << rs.allCleanSplitBlocks << " (" << pct(rs.allCleanSplitBlocks, rs.allNineAtBlocks) << "%)"
+            << " kept=" << rs.allNineAtKeptBlocks << " (" << pct(rs.allNineAtKeptBlocks, rs.allNineAtBlocks) << "%)"
+            << " capNoNineAt=" << rs.allCapNoNineAtBlocks << "\n";
+  std::cout << "  All-layer nineAt (Carry): total=" << rc.allNineAtBlocks
+            << " clean=" << rc.allCleanSplitBlocks << " (" << pct(rc.allCleanSplitBlocks, rc.allNineAtBlocks) << "%)"
+            << " nonClean=" << rc.allNineAtKeptBlocks << " (" << pct(rc.allNineAtKeptBlocks, rc.allNineAtBlocks) << "%)"
+            << " capNoNineAt=" << rc.allCapNoNineAtBlocks << "\n";
+
+  std::cout << "[D2 & D3: L1 seed, depth histogram, L1 alternation, L0 even blocks]\n";
+  for (int r = 0; r < 4; ++r) {
+    const auto& a = st.rules[r];
+    std::cout << "  " << std::setw(10) << RN[r]
+              << " | L1seed=" << a.l1Seed << "(" << pct(a.l1Seed, st.total) << "%)"
+              << " | depth=[0:" << a.depthHist[0]
+              << ",1:" << a.depthHist[1]
+              << ",2:" << a.depthHist[2]
+              << ",3:" << a.depthHist[3]
+              << ",4:" << a.depthHist[4] << "]\n";
+    std::cout << "             "
+              << " | L1Pair=" << a.l1HasPair << "(" << pct(a.l1HasPair, st.total) << "%)"
+              << " L1Alt(all)=" << a.l1AltAll << "(" << pct(a.l1AltAll, st.total) << "%)"
+              << " L1Alt(pair)=" << a.l1AltPair << "/" << a.l1HasPair << "(" << pct(a.l1AltPair, a.l1HasPair) << "%)"
+              << " L1NonAlt=" << a.l1NonAlt << "(" << pct(a.l1NonAlt, st.total) << "%)\n";
+    std::cout << "             "
+              << " | L0HasEven=" << a.l0HasEven << "(" << pct(a.l0HasEven, st.total) << "%)"
+              << " L0NonLastEven=" << a.l0HasNonLastEven << "(" << pct(a.l0HasNonLastEven, st.total) << "%)"
+              << " L0EvenBlks=" << a.l0EvenBlocks << "/" << a.l0TotalBlocks
+              << "(" << pct(a.l0EvenBlocks, a.l0TotalBlocks) << "%)\n";
+  }
+
+  std::cout << "[D4: Pairwise tower & L0 diffs]\n";
+  std::cout << "  Clean vs Carry  : tower=" << st.diffCleanCarryTower << "(" << pct(st.diffCleanCarryTower, st.total) << "%)"
+            << " L0=" << st.diffCleanCarryL0 << "(" << pct(st.diffCleanCarryL0, st.total) << "%)"
+            << " L1=" << st.diffCleanCarryL1 << "(" << pct(st.diffCleanCarryL1, st.total) << "%)"
+            << " cleanDeeper=" << st.cleanDeeperThanCarry << " carryDeeper=" << st.carryDeeperThanClean << "\n";
+  std::cout << "  Clean vs Regroup: tower=" << st.diffCleanRegroupTower << "(" << pct(st.diffCleanRegroupTower, st.total) << "%)"
+            << " L0=" << st.diffCleanRegroupL0 << "(" << pct(st.diffCleanRegroupL0, st.total) << "%)\n";
+  std::cout << "  Clean vs Drop   : tower=" << st.diffCleanDropTower << "(" << pct(st.diffCleanDropTower, st.total) << "%)"
+            << " L0=" << st.diffCleanDropL0 << "(" << pct(st.diffCleanDropL0, st.total) << "%)\n";
+  std::cout << "  Regroup vs Drop : tower=" << st.diffRegroupDropTower << "(" << pct(st.diffRegroupDropTower, st.total) << "%)\n";
+  std::cout << "  CarryHasNineAt  : L0=" << st.seqHasL0NineAtCarry << " All=" << st.seqHasAnyNineAtCarry << "\n";
+  std::cout.flush();
+}
+
+inline bool isCutSubset(const int* a, int na, const int* b, int nb) {
+  for (int i = 0; i < na; ++i) {
+    bool found = false;
+    for (int j = 0; j < nb; ++j) {
+      if (a[i] == b[j]) { found = true; break; }
+    }
+    if (!found) return false;
+  }
+  return true;
+}
+
+inline void searchWitnesses() {
+  std::cout << "=== Searching C4 Witnesses ===\n";
+  bool gotL1Diff = false, gotCarryDeeper = false, gotIncompL1 = false, gotUpperOnly = false;
+  std::mt19937_64 rng(2026120599ULL);
+
+  // 1. Short exhaustive check for L1 diff on 0..5 len 13 (find smallest)
+  {
+    int16_t ps[MAXN + 1];
+    Stage base;
+    auto dfs = [&](auto&& self, int step, int dir, int targetLen, int maxVal) -> void {
+      if (gotL1Diff) return;
+      if (step == targetLen) {
+        stageFromPrices(ps, targetLen, base);
+        Cache bc; bc.init(base.items, base.n);
+        TowerOut tc, ts;
+        runTower(base, bc, R_CARRY, tc);
+        runTower(base, bc, R_CLEAN, ts);
+        if (!tc.sameL1(ts)) {
+          gotL1Diff = true;
+          std::cout << "[FOUND L1Diff len=" << targetLen << "] prices=";
+          for (int i = 0; i <= targetLen; ++i) std::cout << (i ? "," : "") << ps[i];
+          std::cout << "\n  carry=" << fmtCuts(tc) << "\n  clean=" << fmtCuts(ts) << "\n";
+        }
+        return;
+      }
+      int16_t cur = ps[step];
+      if (dir == 1) {
+        for (int16_t nxt = cur + 1; nxt <= maxVal && !gotL1Diff; ++nxt) {
+          ps[step + 1] = nxt; self(self, step + 1, -1, targetLen, maxVal);
+        }
+      } else {
+        for (int16_t nxt = 0; nxt < cur && !gotL1Diff; ++nxt) {
+          ps[step + 1] = nxt; self(self, step + 1, 1, targetLen, maxVal);
+        }
+      }
+    };
+    for (int16_t p0 = 0; p0 <= 3 && !gotL1Diff; ++p0)
+      for (int16_t p1 = 0; p1 <= 3 && !gotL1Diff; ++p1)
+        if (p0 != p1) {
+          ps[0] = p0; ps[1] = p1;
+          dfs(dfs, 1, p0 < p1 ? -1 : 1, 13, 3);
+        }
+  }
+
+  // 2. Random search across lengths 16..45 for:
+  //    (a) carry deeper than clean (carry depth >= 2, clean depth == 1)
+  //    (b) both depth >= 2, L1 cuts mutually non-subset (incomparable)
+  //    (c) L0 has NO clean split (l0CleanSplitTriggers == 0), yet upper layer triggers clean split
+  std::vector<int> bestCarryDeeper, bestIncomp, bestUpperOnly;
+  TowerOut bestCD_c, bestCD_s, bestInc_c, bestInc_s, bestUp_c, bestUp_s;
+
+  for (int trial = 0; trial < 400000; ++trial) {
+    int segLen = 15 + (trial % 30);
+    int maxVal = (trial % 3 == 0) ? 5 : ((trial % 3 == 1) ? 8 : 15);
+    int16_t ps[MAXN + 1];
+    std::uniform_int_distribution<int> dInit(0, maxVal);
+    ps[0] = (int16_t)dInit(rng);
+    int dir = (rng() & 1) ? 1 : -1;
+    if (ps[0] == maxVal) dir = -1;
+    if (ps[0] == 0) dir = 1;
+    for (int i = 0; i < segLen; ++i) {
+      if (dir == 1) {
+        std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+        ps[i + 1] = (int16_t)dist(rng);
+      } else {
+        std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+        ps[i + 1] = (int16_t)dist(rng);
+      }
+      dir = -dir;
+    }
+    Stage base;
+    stageFromPrices(ps, segLen, base);
+    Cache bc; bc.init(base.items, base.n);
+    TowerOut tc, ts;
+    runTower(base, bc, R_CARRY, tc);
+    runTower(base, bc, R_CLEAN, ts);
+
+    if (tc.depth > ts.depth) {
+      if (!gotCarryDeeper || segLen < (int)bestCarryDeeper.size() - 1) {
+        gotCarryDeeper = true;
+        bestCarryDeeper.assign(ps, ps + segLen + 1);
+        bestCD_c = tc; bestCD_s = ts;
+      }
+    }
+    if (tc.depth >= 2 && ts.depth >= 2) {
+      bool sub1 = isCutSubset(tc.rawCuts[1], tc.rowLen[1], ts.rawCuts[1], ts.rowLen[1]);
+      bool sub2 = isCutSubset(ts.rawCuts[1], ts.rowLen[1], tc.rawCuts[1], tc.rowLen[1]);
+      if (!sub1 && !sub2) {
+        if (!gotIncompL1 || segLen < (int)bestIncomp.size() - 1) {
+          gotIncompL1 = true;
+          bestIncomp.assign(ps, ps + segLen + 1);
+          bestInc_c = tc; bestInc_s = ts;
+        }
+      }
+    }
+    if (ts.l0CleanSplitTriggers == 0 && ts.allCleanSplitTriggers > 0) {
+      if (!gotUpperOnly || segLen < (int)bestUpperOnly.size() - 1) {
+        gotUpperOnly = true;
+        bestUpperOnly.assign(ps, ps + segLen + 1);
+        bestUp_c = tc; bestUp_s = ts;
+      }
+    }
+  }
+
+  auto printVec = [](const std::vector<int>& v) {
+    for (size_t i = 0; i < v.size(); ++i) std::cout << (i ? "," : "") << v[i];
+  };
+  if (gotCarryDeeper) {
+    std::cout << "[FOUND CarryDeeper len=" << (bestCarryDeeper.size() - 1) << "] prices=";
+    printVec(bestCarryDeeper);
+    std::cout << "\n  carry=" << fmtCuts(bestCD_c) << "\n  clean=" << fmtCuts(bestCD_s) << "\n";
+  } else {
+    std::cout << "[NOT FOUND CarryDeeper in 400k random]\n";
+  }
+  if (gotIncompL1) {
+    std::cout << "[FOUND IncompL1 len=" << (bestIncomp.size() - 1) << "] prices=";
+    printVec(bestIncomp);
+    std::cout << "\n  carry=" << fmtCuts(bestInc_c) << "\n  clean=" << fmtCuts(bestInc_s) << "\n";
+  } else {
+    std::cout << "[NOT FOUND IncompL1 in 400k random]\n";
+  }
+  if (gotUpperOnly) {
+    std::cout << "[FOUND UpperOnlyCleanSplit len=" << (bestUpperOnly.size() - 1) << "] prices=";
+    printVec(bestUpperOnly);
+    std::cout << "\n  carry=" << fmtCuts(bestUp_c) << "\n  clean=" << fmtCuts(bestUp_s) << "\n";
+  } else {
+    std::cout << "[NOT FOUND UpperOnlyCleanSplit in 400k random]\n";
+  }
+}
+
+inline void runMarket(const std::string& btcPath) {
+  std::ifstream f(btcPath);
+  if (!f) {
+    std::cerr << "Cannot open " << btcPath << "\n";
+    return;
+  }
+  Stage full{};
+  std::vector<int> rStart, rEnd;
+  int a, b, l, h, d;
+  while (f >> a >> b >> l >> h >> d) {
+    int i = full.n++;
+    full.items[i] = {(int16_t)d, (int16_t)l, (int16_t)h};
+    full.raw[i] = i;
+    full.raw[i + 1] = i + 1;
+    rStart.push_back(a);
+    rEnd.push_back(b);
+  }
+  std::cout << "\n====================================================================\n";
+  std::cout << "REAL MARKET BTC-1M: full confirmed_segments=" << full.n << "\n";
+  std::cout << "====================================================================\n";
+  static const char* RN[4] = {"CarryNine", "CleanSplit", "Regroup", "Drop"};
+  Cache bc; bc.init(full.items, full.n);
+  TowerOut ft[4];
+  for (int r = 0; r < 4; ++r) {
+    runTower(full, bc, r, ft[r]);
+    std::cout << "  " << std::setw(10) << RN[r]
+              << " depth=" << ft[r].depth
+              << " L0blks=" << ft[r].l0Blocks
+              << " L0even=" << ft[r].l0EvenBlocks
+              << " L0nonLastEven=" << (ft[r].l0HasNonLastEven ? 1 : 0)
+              << " L1seed=" << (ft[r].l1HasSeed ? 1 : 0)
+              << " L1alt=" << (ft[r].l1Alt ? 1 : 0)
+              << " L0nineAt=" << ft[r].l0NineAtBlocks
+              << " L0split=" << ft[r].l0CleanSplitTriggers
+              << " L0kept=" << ft[r].l0NineAtKept
+              << " allNineAt=" << ft[r].allNineAtBlocks
+              << " allSplit=" << ft[r].allCleanSplitTriggers
+              << " allKept=" << ft[r].allNineAtKept
+              << "\n    cuts=" << fmtCuts(ft[r]) << "\n";
+  }
+
+  // Also run on the 14 contiguous joined alternating subchains (as in #2493 sensitivity.cpp)
+  BatchStats subSt;
+  int subCount = 0;
+  std::cout << "\n--- 14 contiguous joined subchains (re-indexed per chain) ---\n";
+  for (int i = 0, j; i < full.n; i = j) {
+    j = i + 1;
+    std::vector<int16_t> pv = {(int16_t)rStart[i], (int16_t)rEnd[i]};
+    for (; j < full.n && rEnd[j - 1] == rStart[j] && full.items[j].dir != full.items[j - 1].dir; ++j) {
+      pv.push_back((int16_t)rEnd[j]);
+    }
+    subCount++;
+    Stage sub;
+    stageFromPrices(pv.data(), (int)pv.size() - 1, sub);
+    Cache sbc; sbc.init(sub.items, sub.n);
+    TowerOut st4[4];
+    for (int r = 0; r < 4; ++r) runTower(sub, sbc, r, st4[r]);
+    processSequence(sub, subSt);
+    std::cout << "  chain#" << subCount << " [" << i << "," << j << ") len=" << sub.n
+              << " | carry=" << fmtCuts(st4[R_CARRY])
+              << " | clean=" << fmtCuts(st4[R_CLEAN])
+              << " | regroup=" << fmtCuts(st4[R_REGROUP])
+              << " | drop=" << fmtCuts(st4[R_DROP]) << "\n";
+  }
+  printBatch("BTC 14 contiguous Zigzag subchains", subSt, 0.0);
+}
+
+inline void exportSamples(const std::string& path) {
+  std::ofstream out(path);
+  std::mt19937_64 rng(2026120542ULL);
+  int exported = 0;
+  int cCleanSplit = 0, cNonCleanKeep = 0, cDiffRegroup = 0, cDiffDrop = 0, cDepth2 = 0, cNonAlt = 0, cPlain = 0;
+  for (int trial = 0; trial < 300000 && exported < 60; ++trial) {
+    int segLen = 9 + (trial % 18); // 9..26
+    int maxVal = (trial % 2 == 0) ? 5 : 10;
+    int16_t ps[MAXN + 1];
+    std::uniform_int_distribution<int> dInit(0, maxVal);
+    ps[0] = (int16_t)dInit(rng);
+    int dir = (rng() & 1) ? 1 : -1;
+    if (ps[0] == maxVal) dir = -1;
+    if (ps[0] == 0) dir = 1;
+    for (int i = 0; i < segLen; ++i) {
+      if (dir == 1) {
+        std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+        ps[i + 1] = (int16_t)dist(rng);
+      } else {
+        std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+        ps[i + 1] = (int16_t)dist(rng);
+      }
+      dir = -dir;
+    }
+    Stage base;
+    stageFromPrices(ps, segLen, base);
+    Cache bc; bc.init(base.items, base.n);
+    TowerOut t[4];
+    for (int r = 0; r < 4; ++r) runTower(base, bc, r, t[r]);
+
+    bool pick = false;
+    if (t[R_CLEAN].l0NineAtKept > 0 && cNonCleanKeep < 12) { cNonCleanKeep++; pick = true; }
+    else if (!t[R_CLEAN].sameTower(t[R_REGROUP]) && cDiffRegroup < 12) { cDiffRegroup++; pick = true; }
+    else if (!t[R_CLEAN].sameTower(t[R_DROP]) && cDiffDrop < 12) { cDiffDrop++; pick = true; }
+    else if (t[R_CLEAN].depth >= 2 && cDepth2 < 10) { cDepth2++; pick = true; }
+    else if (t[R_CLEAN].l0CleanSplitTriggers > 0 && !t[R_CLEAN].l1Alt && cNonAlt < 6) { cNonAlt++; pick = true; }
+    else if (t[R_CLEAN].l0CleanSplitTriggers > 0 && cCleanSplit < 4) { cCleanSplit++; pick = true; }
+    else if (cPlain < 4) { cPlain++; pick = true; }
+
+    if (!pick) continue;
+    exported++;
+    out << "SAMPLE " << exported << " ";
+    for (int i = 0; i <= segLen; ++i) out << (i ? "," : "") << ps[i];
+    out << "\n";
+    for (int r = 0; r < 4; ++r) {
+      out << r << " " << t[r].depth << " " << (t[r].l1HasSeed ? 1 : 0) << " "
+          << (t[r].l1Alt ? 1 : 0) << " " << (t[r].l0HasEvenBlock ? 1 : 0) << " "
+          << t[r].l0CleanSplitTriggers << " " << t[r].l0NineAtKept << " "
+          << fmtCuts(t[r]) << "\n";
+    }
+  }
+  std::cout << "Exported " << exported << " samples to " << path
+            << " (nonCleanKeep=" << cNonCleanKeep
+            << " diffRegroup=" << cDiffRegroup
+            << " diffDrop=" << cDiffDrop
+            << " depth2=" << cDepth2
+            << " nonAlt=" << cNonAlt
+            << " cleanSplit=" << cCleanSplit
+            << " plain=" << cPlain << ")\n";
+}
+
+} // namespace fm2476s2
+
+int main(int argc, char** argv) {
+  using namespace fm2476s2;
+  std::string mode = (argc > 1) ? argv[1] : "measure";
+  if (mode == "witnesses") {
+    searchWitnesses();
+    return 0;
+  }
+  if (mode == "samples") {
+    std::string path = (argc > 2) ? argv[2] : "samples_2476_step2.txt";
+    exportSamples(path);
+    return 0;
+  }
+  if (mode == "market") {
+    std::string path = (argc > 2) ? argv[2] : "logs/btc-segs.txt";
+    runMarket(path);
+    return 0;
+  }
+  if (mode == "measure") {
+    // 1. Primary REPRO.md random batches
+    struct RandCfg { int maxV; int len; uint64_t cnt; uint64_t seed; const char* tag; };
+    RandCfg cfgs[] = {
+      {15, 60, 100000, 2026120504ULL, "Random 0..15 len=60 N=100k seed=2026120504 (REPRO primary)"},
+      {5,  60, 100000, 2026120503ULL, "Random 0..5  len=60 N=100k seed=2026120503"},
+      {20, 80,  50000, 2026120505ULL, "Random 0..20 len=80 N=50k  seed=2026120505"},
+    };
+    for (const auto& c : cfgs) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runRandomBatch(c.maxV, c.len, c.cnt, c.seed);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatch(c.tag, st, dt);
+    }
+    // 2. Exhaustive 0..5 len 6..13
+    for (int len = 6; len <= 13; ++len) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runExhaustive(5, len, 2);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatch("Exhaustive 0..5 len=" + std::to_string(len), st, dt);
+    }
+    // 3. Exhaustive 0..4 len 9..14 (reference domain from Step 1 / #2493)
+    for (int len = 9; len <= 14; ++len) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runExhaustive(4, len, 2);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatch("Exhaustive 0..4 len=" + std::to_string(len), st, dt);
+    }
+    return 0;
+  }
+  if (mode == "exh14") {
+    auto t0 = std::chrono::steady_clock::now();
+    auto st = runExhaustive(5, 14, 2);
+    double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    printBatch("Exhaustive 0..5 len=14", st, dt);
+    return 0;
+  }
+  std::cerr << "Unknown mode: " << mode << "\n";
+  return 1;
+}

@@ -1,0 +1,281 @@
+✔ [3532/3794] Built Chan.Audit.Literal.PenAndSegment (1.8s)
+✔ [3534/3794] Built Chan.Audit.Literal.SignalsAndLevels (1.8s)
+✔ [3536/3794] Built Chan.Audit.Literal.DynamicsAndAudit (1.8s)
+✔ [3538/3794] Built ChanTest.Probe (1.8s)
+✔ [3540/3794] Built ChanDyn.BuildAnchor (1.7s)
+✔ [3542/3794] Built ChanExplore.BuildAnchor (1.7s)
+✔ [3544/3794] Built ChanChallenge.BuildAnchor (1.8s)
+✔ [3547/3794] Built ChanExplore.Search (1.8s)
+✔ [3549/3794] Built Chan.Audit.Literal.OrderAndCenter (2.0s)
+✔ [3551/3794] Built Chan.Defs.Order.Bar (2.8s)
+✔ [3553/3794] Built ChanExplore.ListInfix (2.0s)
+✔ [3555/3794] Built Chan.Defs.Alt.CutChain (3.1s)
+✔ [3557/3794] Built Chan.Defs.Path.History (3.1s)
+✔ [3559/3794] Built ChanTest.RatOrder (3.1s)
+✔ [3561/3794] Built Chan.Proxy.MaArea (3.2s)
+✔ [3563/3794] Built ChanDyn.Agents (3.1s)
+✔ [3565/3794] Built Chan.Proxy.Ema (3.3s)
+ℹ [3567/3794] Built Chan.Smoke (3.4s)
+info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+✔ [3569/3794] Built Chan (214ms)
+✔ [3571/3794] Built Chan.Defs.Order.IntervalAlg (1.1s)
+✔ [3573/3794] Built Chan.Defs.Path.Symmetry (1.3s)
+✔ [3575/3794] Built ChanDyn.Well (1.2s)
+✔ [3577/3794] Built ChanDyn.Field (1.2s)
+✔ [3579/3794] Built Chan.Proxy.Macd (1.0s)
+✔ [3581/3794] Built ChanDyn.Thrust (793ms)
+✔ [3584/3794] Built Chan.Defs.Alt.Basic (799ms)
+✔ [3586/3794] Built Chan.Defs.Alt.Zigzag (864ms)
+✔ [3588/3794] Built Chan.Defs.Base.Kline (920ms)
+✔ [3590/3794] Built Chan.Defs.Center.Center (1000ms)
+✔ [3592/3794] Built Chan.Defs.Level.Rule (825ms)
+✔ [3594/3794] Built Chan.Defs.Base.Fractal (932ms)
+✔ [3596/3794] Built Chan.Audit.Separation.CenterChoice (1.1s)
+✔ [3598/3794] Built Chan.Defs.Level.SameLevel (957ms)
+✔ [3600/3794] Built Chan.Defs.Level.Tower (1.0s)
+✔ [3602/3794] Built Chan.Defs.Level.CarryNine (1.1s)
+✔ [3604/3794] Built Chan.Defs.Base.Pen (1.2s)
+✔ [3606/3794] Built Chan.Defs.Level.Canonical (1.0s)
+✔ [3608/3794] Built Chan.Defs.Level.TrendType (1.1s)
+✔ [3610/3794] Built Chan.Defs.Level.NoCap (1.0s)
+✔ [3612/3794] Built Chan.Defs.Base.Segment (1.2s)
+✔ [3614/3794] Built Chan.Defs.Signal.Phase (954ms)
+✔ [3616/3794] Built Chan.Proofs.Fm10bExpandBranch (2.3s)
+✔ [3618/3794] Built Chan.Defs.Base.Instance (1.2s)
+✔ [3620/3794] Built ChanExplore.Scans (1.6s)
+✔ [3622/3794] Built ChanExplore.Lesson81 (1.7s)
+✔ [3624/3794] Built Chan.Defs.Limits.Liveness (1.3s)
+✔ [3626/3794] Built Chan.Defs.Dynamics.Potential (1.3s)
+✔ [3628/3794] Built ChanExplore.OldDoctrine (1.0s)
+✔ [3630/3794] Built Chan.Defs.Signal.Points (1.4s)
+✔ [3632/3794] Built ChanExplore.Examples (10s)
+✔ [3634/3794] Built Chan.Defs.Dynamics.ForceSpec (1.7s)
+✔ [3636/3794] Built Chan.Hypotheses.Dynamics (1.7s)
+ℹ [3638/3794] Built ChanExplore.Stability (2.1s)
+info: ChanExplore/Stability.lean:8:0: '_private.ChanExplore.Stability.0.FM33.same' does not depend on any axioms
+info: ChanExplore/Stability.lean:12:0: '_private.ChanExplore.Stability.0.FM33.branch' does not depend on any axioms
+info: ChanExplore/Stability.lean:27:0: 'FM33.observe_append' depends on axioms: [propext]
+info: ChanExplore/Stability.lean:51:0: 'FM33.segmentBreak_append' depends on axioms: [propext, Quot.sound]
+✔ [3640/3794] Built ChanTest.ClosedFixtures (2.1s)
+✔ [3642/3794] Built ChanTest.Fm10bChoiceSignal (1.8s)
+✔ [3644/3794] Built ChanExplore (350ms)
+✔ [3646/3794] Built ChanExplore.Bench (475ms)
+ℹ [3648/3794] Built ChanExplore.Lattice (2.4s)
+info: ChanExplore/Lattice.lean:9:0: 'FM33.merge_range' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:13:0: 'FM33.join_coords' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:16:0: 'FM33.meet_coords' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:20:0: 'FM33.barOp_assoc' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:23:0: 'FM33.barOp_comm' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:26:0: 'FM33.barOp_idem' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:30:0: 'FM33.source_tie_not_comm' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:36:0: 'FM33.inclusion_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:40:0: 'FM33.along_merge' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:43:0: '_private.ChanExplore.Lattice.0.FM33.along_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:49:0: '_private.ChanExplore.Lattice.0.FM33.new_along' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:77:0: '_private.ChanExplore.Lattice.0.FM33.norm_loop' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:84:0: 'FM33.normalize_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:103:0: '_private.ChanExplore.Lattice.0.FM33.loop_snoc' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Lattice.lean:110:0: 'FM33.normalize_snoc' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Lattice.lean:124:0: '_private.ChanExplore.Lattice.0.FM33.push_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:131:0: '_private.ChanExplore.Lattice.0.FM33.fold_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:135:0: 'FM33.std_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:140:0: 'FM33.std_split_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Lattice.lean:146:0: 'FM33.std_backtracks' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Lattice.lean:149:0: 'FM33.split_not_free' depends on axioms: [propext]
+info: ChanExplore/Lattice.lean:160:0: 'FM33.normalize_prefix' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Lattice.lean:170:0: 'FM33.backtrack_minimal' depends on axioms: [propext]
+ℹ [3650/3794] Built ChanExplore.Closed (2.6s)
+info: ChanExplore/Closed.lean:28:0: 'FM33.single_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:39:0: 'FM33.forward_fits' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:48:0: 'FM33.valid_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:63:0: 'FM33.connected_valid_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:72:0: 'FM33.main_latched' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Closed.lean:84:0: '_private.ChanExplore.Closed.0.FM33.step_of_pen' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:131:0: '_private.ChanExplore.Closed.0.FM33.fracAux' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Closed.lean:142:0: 'FM33.T2' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3652/3794] Built Chan.Proofs.CanonicalTowerBase (2.6s)
+✔ [3654/3794] Built Chan.Defs.Dynamics.StructImpulse (1.5s)
+✔ [3656/3794] Built Chan.Defs.Dynamics.Divergence (1.8s)
+✔ [3658/3794] Built ChanTest.Fm10bChoiceCases (1.6s)
+ℹ [3660/3794] Built ChanExplore.ByTime (1.9s)
+info: ChanExplore/ByTime.lean:29:0: 'FM33.Stable.idx_project' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ByTime.lean:52:0: 'FM33.Stable.next_time_persists' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ByTime.lean:87:0: 'FM33.Stable.walk_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/ByTime.lean:94:0: 'FM33.Stable.S1' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3662/3794] Built ChanTest.ClosedEval (1.9s)
+ℹ [3664/3794] Built ChanExplore.Compare (2.2s)
+info: ChanExplore/Compare.lean:11:0: 'FM33.mainIdx_spec' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:18:0: 'FM33.fracIdx_spec' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:30:0: 'FM33.mainIdx_lower' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:65:0: '_private.ChanExplore.Compare.0.FM33.earlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Compare.lean:71:0: 'FM33.T3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Compare.lean:105:0: '_private.ChanExplore.Compare.0.FM33.agree' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Compare.lean:113:0: 'FM33.T4' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Compare.lean:128:0: '_private.ChanExplore.Compare.0.FM33.no_opposite' depends on axioms: [propext]
+info: ChanExplore/Compare.lean:145:0: 'FM33.one_opposite' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3666/3794] Built ChanTest.Fm10bPerfect (1.1s)
+ℹ [3668/3794] Built ChanExplore.RawMain (2.4s)
+info: ChanExplore/RawMain.lean:30:0: '_private.ChanExplore.RawMain.0.FM33.rawStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/RawMain.lean:68:0: '_private.ChanExplore.RawMain.0.FM33.rawAux' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/RawMain.lean:76:0: 'FM33.T1' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3670/3794] Built ChanTest.Fm10bParity (1.4s)
+✔ [3672/3794] Built ChanTest.StabilityEval (1.4s)
+✔ [3674/3794] Built Chan.Proofs.InterfaceLaws (2.8s)
+ℹ [3676/3794] Built ChanExplore.Extreme (2.1s)
+info: ChanExplore/Extreme.lean:21:0: 'FM33.Stable.observe_wall' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Extreme.lean:37:0: 'FM33.Stable.seg_facts' depends on axioms: [propext]
+info: ChanExplore/Extreme.lean:60:0: 'FM33.Stable.cand_facts' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Extreme.lean:74:0: 'FM33.Stable.newer_tip' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Extreme.lean:88:0: 'FM33.Stable.break_wall' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Extreme.lean:107:0: 'FM33.Stable.wall_after_f' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Extreme.lean:140:0: 'FM33.Stable.freeze_at_vertex' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Extreme.lean:149:0: 'FM33.Stable.extreme_freeze' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3678/3794] Built ChanExplore.Absorb (1.2s)
+ℹ [3680/3794] Built ChanTest.ClosedWitnesses (1.4s)
+info: ChanTest/ClosedWitnesses.lean:15:0: 'FM33.Eval.tied_witness' depends on axioms: [propext, Quot.sound]
+info: ChanTest/ClosedWitnesses.lean:17:0: 'FM33.Eval.tied_minimal_slice' depends on axioms: [propext, Quot.sound]
+info: ChanTest/ClosedWitnesses.lean:19:0: 'FM33.Eval.inner_no_tie' depends on axioms: [propext, Quot.sound]
+info: ChanTest/ClosedWitnesses.lean:21:0: 'FM33.Eval.inner_witness' depends on axioms: [propext, Quot.sound]
+info: ChanTest/ClosedWitnesses.lean:33:0: 'FM33.Eval.raw_T2_failure' depends on axioms: [propext, Quot.sound]
+info: ChanTest/ClosedWitnesses.lean:39:0: 'FM33.Eval.candidate_race' depends on axioms: [propext, Quot.sound]
+info: ChanTest/ClosedWitnesses.lean:42:0: 'FM33.Eval.later_loyal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanTest/ClosedWitnesses.lean:44:0: 'FM33.Eval.earlier_replaces' depends on axioms: [propext, Quot.sound]
+info: ChanTest/ClosedWitnesses.lean:55:0: 'FM33.Eval.trace_not_prefix' depends on axioms: [propext, Quot.sound]
+ℹ [3682/3794] Built ChanExplore.Position (1.2s)
+info: ChanExplore/Position.lean:36:0: 'FM33.Stable.range_winner' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Position.lean:46:0: 'FM33.Stable.next_display' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Position.lean:60:0: 'FM33.Stable.find_of_next' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Position.lean:76:0: 'FM33.Stable.cand_append' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Position.lean:99:0: 'FM33.Stable.next_extreme_persists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Position.lean:108:0: 'FM33.Stable.original_walk' depends on axioms: [propext]
+info: ChanExplore/Position.lean:116:0: 'FM33.Stable.S2' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3684/3794] Built Chan.Proofs.CanonicalTowerExistence (1.6s)
+ℹ [3686/3794] Built ChanTest.AbsorbEval (1.2s)
+info: ChanTest/AbsorbEval.lean:38:0: 上图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+下图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+下图改 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列甲 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列乙 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+ℹ [3688/3794] Built ChanExplore.ClockSpec (1.2s)
+info: ChanExplore/ClockSpec.lean:13:0: 'FM33.Stable.inits_clock' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ClockSpec.lean:33:0: 'FM33.Stable.idx_first_iff' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ClockSpec.lean:45:0: 'FM33.Stable.time_winner_iff' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/ClockSpec.lean:65:0: 'FM33.Stable.pos_at_time' depends on axioms: [propext, Quot.sound]
+ℹ [3690/3794] Built ChanExplore.Race (1.3s)
+info: ChanExplore/Race.lean:15:0: 'FM33.Stable.cand_length' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Race.lean:52:0: 'FM33.Stable.step_race' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Race.lean:88:0: 'FM33.Stable.walk_race' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Race.lean:95:0: 'FM33.Stable.S3' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [3692/3794] Built ChanExplore.Minimum (1.4s)
+info: ChanExplore/Minimum.lean:18:0: 'FM33.Stable.cand_room' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/Minimum.lean:47:0: 'FM33.Stable.race_nine' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/Minimum.lean:53:0: 'FM33.Stable.S5_lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3694/3794] Built Chan.Proofs.CanonicalTowerHistory (3.6s)
+ℹ [3697/3794] Built ChanExplore.AbsorbProof (5.4s)
+info: ChanExplore/AbsorbProof.lean:10:0: 'FM33.Absorb.pen_sep' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:17:0: 'FM33.Absorb.dir_next' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:21:0: 'FM33.Absorb.other_dir' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:26:0: 'FM33.Absorb.lift_stop' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:31:0: 'FM33.Absorb.not_adv_flip_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:36:0: 'FM33.Absorb.adv_flip_not_adv' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:50:0: 'FM33.Absorb.fracIdx_lower' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:66:0: 'FM33.Absorb.fracIdx_append' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:82:0: 'FM33.Absorb.chain_first_le' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:105:0: 'FM33.Absorb.fracIdx_skips' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:124:0: 'FM33.Absorb.mark_skips' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:241:0: 'FM33.Absorb.locate_aux' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:261:0: 'FM33.Absorb.locate_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:272:0: 'FM33.Absorb.splice_ready' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:291:0: 'FM33.Absorb.cut_located' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:340:0: 'FM33.Absorb.cutAt_exists' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:349:0: 'FM33.Absorb.reduce_exists' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:374:0: 'FM33.Absorb.C1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:425:0: 'FM33.Absorb.A1_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:436:0: 'FM33.Absorb.idx_shift' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:542:0: 'FM33.Absorb.A1_reverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:547:0: 'FM33.Absorb.cap_fits' depends on axioms: [propext]
+info: ChanExplore/AbsorbProof.lean:558:0: 'FM33.Absorb.reduce_start' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:595:0: 'FM33.Absorb.A2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:783:0: 'FM33.Absorb.fold_aux' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:813:0: 'FM33.Absorb.A3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:845:0: 'FM33.Absorb.A4' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:858:0: 'FM33.Absorb.open_empty' depends on axioms: [propext, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:883:0: 'FM33.Absorb.walk_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/AbsorbProof.lean:889:0: 'FM33.Absorb.A5' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [3699/3794] Built ChanTest.StabilityWitnesses (1.9s)
+info: ChanTest/StabilityWitnesses.lean:18:0: 'FM33.Study.first_first' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:26:0: 'FM33.Study.short_views' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:30:0: 'FM33.Study.diff8_views' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:36:0: 'FM33.Study.shadowed' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:42:0: 'FM33.Study.bare_nine' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:45:0: 'FM33.Study.bare_not_prefix' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:52:0: 'FM33.Study.two_gates_alone' depends on axioms: [propext, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:59:0: 'FM33.Study.S5_bare_min' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanTest/StabilityWitnesses.lean:63:0: 'FM33.Study.S5_line_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3701/3794] Built ChanExplore.AbsorbB (1.2s)
+ℹ [3703/3794] Built ChanTest.AbsorbBoundary (1.2s)
+info: ChanTest/AbsorbBoundary.lean:24:0: 'FM33.Absorb.tied_three' depends on axioms: [propext, Quot.sound]
+info: ChanTest/AbsorbBoundary.lean:27:0: 'FM33.Absorb.skew_three' depends on axioms: [propext, Quot.sound]
+info: ChanTest/AbsorbBoundary.lean:41:0: 'FM33.Absorb.short_impossible' depends on axioms: [propext]
+✔ [3705/3794] Built ChanTest.AbsorbRegression (1.8s)
+✔ [3707/3794] Built ChanExplore.Combo (2.2s)
+ℹ [3709/3794] Built ChanTest.AbsorbBEval (2.3s)
+info: ChanTest/AbsorbBEval.lean:7:0: 上图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+下图 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 10, none, 3)]
+下图改 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列甲 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+上图去并列乙 raw=47 pens=11 exact=true rows=[(0, 3, some 4, 3), (3, 8, some 2, 3), (8, 11, none, 3)]
+✔ [3711/3794] Built ChanExplore.AbsorbBProof (2.7s)
+✔ [3713/3794] Built ChanTest.AbsorbBWitness (2.7s)
+✔ [3715/3794] Built ChanExplore.Candidates2474 (5.2s)
+✔ [3717/3794] Built ChanExplore.ComboVariants (5.3s)
+✔ [3719/3794] Built ChanExplore.AbsorbBStable (6.1s)
+✔ [3721/3794] Built ChanTest.Div2474Enum (2.2s)
+✔ [3723/3794] Built ChanTest.OldDoctrineClauseChecks (2.1s)
+✔ [3725/3794] Built ChanTest.Table2474Input (2.3s)
+✔ [3727/3794] Built ChanExplore.Reconcile7179 (7.3s)
+✔ [3729/3794] Built ChanExplore.Step5Variants (2.4s)
+✔ [3731/3794] Built ChanExplore.ComboHull (2.8s)
+✔ [3733/3794] Built ChanExplore.ComboWellFormed (3.1s)
+✔ [3735/3794] Built ChanExplore.AbsorbBStableTies (3.4s)
+✔ [3737/3794] Built ChanTest.ComboHullEnum (4.6s)
+✔ [3739/3794] Built ChanTest.Div2474Witnesses (5.4s)
+✔ [3741/3794] Built ChanTest.Reconcile7179Witnesses (6.9s)
+✔ [3743/3794] Built ChanExplore.RawValid (5.2s)
+✔ [3745/3794] Built ChanExplore.ComboStable (5.3s)
+✔ [3747/3794] Built ChanExplore.ComboGate (1.6s)
+✔ [3749/3794] Built ChanTest.Table2474Core (8.0s)
+✔ [3751/3794] Built ChanTest.Table2474InputsProof (9.4s)
+✔ [3753/3794] Built ChanExplore.ComboVariantsAgree (2.4s)
+✔ [3755/3794] Built ChanTest.Step4Enum (1.8s)
+✔ [3757/3794] Built ChanTest.ComboHullCases (11s)
+✔ [3759/3794] Built ChanExplore.ComboGateWellFormed (3.8s)
+✔ [3761/3794] Built ChanTest.ComboHullWitnesses (2.2s)
+✔ [3763/3794] Built ChanExplore.ComboGateStable (3.2s)
+✔ [3765/3794] Built ChanTest.Table2474Lesson79 (18s)
+✔ [3767/3794] Built ChanTest.Table2474Lesson81Fig2 (20s)
+✔ [3769/3794] Built ChanTest.Table2474Lesson81Fig1 (20s)
+✔ [3771/3794] Built ChanExplore.D3RawValid (10s)
+ℹ [3773/3794] Built ChanExplore.D3Stable (2.8s)
+info: ChanExplore/D3Stable.lean:452:0: 'FM33.Audit4.D3Stable.d3_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ChanExplore/D3Stable.lean:453:0: 'FM33.Audit4.D3Stable.d3_stable_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [3775/3794] Built ChanExplore.SegMin (9.2s)
+✔ [3777/3794] Built ChanExplore.SegMinMain (1.7s)
+✔ [3779/3794] Built ChanExplore.SegMinAgree (2.3s)
+✔ [3782/3794] Built ChanTest.Step4Witnesses (19s)
+✔ [3784/3794] Built ChanTest.Table2474Fields (55s)
+✔ [3786/3794] Built ChanTest.Step4Table26 (34s)
+✔ [3788/3794] Built ChanTest.Step5Table26 (81s)
+✔ [3790/3794] Built ChanTest.Step5MainCheck (10s)
+✔ [3792/3794] Built ChanTest.Step5CompareA (12s)
+Build completed successfully (3794 jobs).

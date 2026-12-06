@@ -35,20 +35,41 @@ def Span.join (a b : Span) : Span :=
     Nat.le_trans (Nat.min_le_left _ _) (Nat.le_trans a.ordered (Nat.le_max_left _ _))⟩
 
 /-- 走势方向不决定内部极值出现在哪个时刻。
+`dir` 保持起笔方向（#2320 裁定一）；`entry` 与 `exit` 记录该段真实入口价与出口价，
+并由 `entryInside` 与 `exitInside` 保证两者均落入全段区间 `range` 内。
+真实端点的共端以基底真实共端为前提。
 [070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。 -/
 structure Seg (P : Type _) [LinearOrder P] where
   dir : Dir
   range : Bar P
   source : Span
+  entry : P
+  exit : P
+  entryInside : range.lo ≤ entry ∧ entry ≤ range.hi
+  exitInside : range.lo ≤ exit ∧ exit ≤ range.hi
   deriving DecidableEq
 
-/-- 反序只改变方向与价格区间，不改变来源。 -/
-def dualSeg (s : Seg P) : Seg (OrderDual P) :=
-  ⟨s.dir.flip, dualBar s.range, s.source⟩
+/-- 由真实入口价与出口价派生的净价格方向：严格升取 `some .up`，严格降取 `some .down`，平端（`entry = exit`）取 `none`。
+该方向完全由真实端价决定，不回退读取起笔方向 `Seg.dir`。 -/
+def Seg.priceDir? (s : Seg P) : Option Dir :=
+  if s.entry < s.exit then some .up
+  else if s.exit < s.entry then some .down
+  else none
 
-/-- 换价保持段方向与跨度。 -/
+/-- 反序改变方向、价格区间与真实端价，不改变来源。 -/
+def dualSeg (s : Seg P) : Seg (OrderDual P) :=
+  ⟨s.dir.flip, dualBar s.range, s.source,
+    OrderDual.toDual s.entry, OrderDual.toDual s.exit,
+    ⟨OrderDual.toDual_le_toDual.mpr s.entryInside.2,
+     OrderDual.toDual_le_toDual.mpr s.entryInside.1⟩,
+    ⟨OrderDual.toDual_le_toDual.mpr s.exitInside.2,
+     OrderDual.toDual_le_toDual.mpr s.exitInside.1⟩⟩
+
+/-- 换价保持段方向、跨度与真实端价序关系。 -/
 def Seg.mapEmb (f : OrderEmb P Q) (s : Seg P) : Seg Q :=
-  ⟨s.dir, mapBarEmb f s.range, s.source⟩
+  ⟨s.dir, mapBarEmb f s.range, s.source, f.apply s.entry, f.apply s.exit,
+    ⟨(f.le_iff _ _).mpr s.entryInside.1, (f.le_iff _ _).mpr s.entryInside.2⟩,
+    ⟨(f.le_iff _ _).mpr s.exitInside.1, (f.le_iff _ _).mpr s.exitInside.2⟩⟩
 
 /-- 只要求相邻段反向，不预设端点相接或三段公共交。
 [067:16] 以向上笔开始的线段，可以用笔的序列表示：S1X1S2X2S3X3…SnXn。容易证明，任何Si与Si+1之间，一定有重合区间。而考察序列X1X2…Xn，该序列中， Xi与Xi+1之间并不一定有重合区间，因此，这序列更能代表线段的性质。

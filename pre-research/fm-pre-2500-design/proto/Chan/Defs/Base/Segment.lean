@@ -182,13 +182,54 @@ structure Segment (P : Type _) [LinearOrder P] where
 def Segment.penSpan (s : Segment P) : Span :=
   ⟨s.firstPen, s.firstPen + 2 + s.more.length, by omega⟩
 
-/-- 包络全部笔的实际值域及其原始 K 线跨度，不把端点当作必然的段内极值。
+/-- 线段全部笔的凸包包含首笔起分型极值与末笔止分型极值。 -/
+theorem segment_ends_inside (s : Segment P) :
+    let tail := s.b :: s.c :: s.more
+    let hull := hullInterval s.a.range (tail.map Pen.range)
+    let ex := ((s.c :: s.more).getLast (List.cons_ne_nil s.c s.more)).stop.pivot.extreme
+    (hull.lo ≤ s.a.start.pivot.extreme ∧ s.a.start.pivot.extreme ≤ hull.hi) ∧
+    (hull.lo ≤ ex ∧ ex ≤ hull.hi) := by
+  have hbounds : ∀ (u v : Bar P) (bs : List (Bar P)), v ∈ u :: bs →
+      (hullInterval u bs).lo ≤ v.lo ∧ v.hi ≤ (hullInterval u bs).hi := by
+    intro u v bs
+    induction bs generalizing u v with
+    | nil =>
+      intro hm
+      have hv : v = u := List.mem_singleton.mp hm
+      subst v
+      exact ⟨le_rfl, le_rfl⟩
+    | cons x xs ih =>
+      intro hm
+      let c : Bar P := ⟨min u.lo x.lo, max u.hi x.hi,
+        le_trans (min_le_left _ _) (le_trans u.ordered (le_max_left _ _))⟩
+      change (hullInterval c xs).lo ≤ v.lo ∧ v.hi ≤ (hullInterval c xs).hi
+      have hc := ih c c List.mem_cons_self
+      simp only [List.mem_cons] at hm
+      rcases hm with rfl | rfl | hx
+      · exact ⟨le_trans hc.1 (min_le_left _ _), le_trans (le_max_left _ _) hc.2⟩
+      · exact ⟨le_trans hc.1 (min_le_right _ _), le_trans (le_max_right _ _) hc.2⟩
+      · exact ih c v (List.mem_cons_of_mem c hx)
+  let tail := s.b :: s.c :: s.more
+  let lastPen := (s.c :: s.more).getLast (List.cons_ne_nil s.c s.more)
+  have ha := hbounds s.a.range s.a.range (tail.map Pen.range) List.mem_cons_self
+  have hlMem : lastPen.range ∈ s.a.range :: tail.map Pen.range :=
+    List.mem_cons_of_mem _ (List.mem_map_of_mem
+      (List.mem_cons_of_mem _ (List.getLast_mem (List.cons_ne_nil s.c s.more))))
+  have hl := hbounds s.a.range lastPen.range (tail.map Pen.range) hlMem
+  exact ⟨⟨le_trans ha.1 (min_le_left _ _), le_trans (le_max_left _ _) ha.2⟩,
+         ⟨le_trans hl.1 (min_le_right _ _), le_trans (le_max_right _ _) hl.2⟩⟩
+
+/-- 包络全部笔的实际值域及其原始 K 线跨度，同时保留首笔起分型极值为真实入口价、末笔止分型极值为真实出口价，
+不把端点当作必然的段内极值。
 [070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。
 [078:58] 注意，这里必须提醒一句，就是这在以前也曾说过，就是，如果线段中，最高或最低点不是线段的端点，那么，在任何以线段为基础的分析中，例如把线段为基础构成最小级别的中枢等，都可以把该线段标准化为最高低点都在端点。因为，在以线段为基础的分析中，都把线段当成一个没有内部结构的基本部件，所以，只需要关心这线段的实际区间就可以，这样就可以只看其高低点。 -/
 def Segment.toSeg (s : Segment P) : Seg P :=
   let tail := s.b :: s.c :: s.more
   ⟨s.a.dir, hullInterval s.a.range (tail.map Pen.range),
-    tail.foldl (fun span p => span.join p.source) s.a.source⟩
+    tail.foldl (fun span p => span.join p.source) s.a.source,
+    s.a.start.pivot.extreme,
+    ((s.c :: s.more).getLast (List.cons_ne_nil s.c s.more)).stop.pivot.extreme,
+    (segment_ends_inside s).1, (segment_ends_inside s).2⟩
 
 /-- 标准化视图把实际高低安排到两个端点；不改变原线段，也不要求相邻视图首尾相等。
 [078:58] 注意，这里必须提醒一句，就是这在以前也曾说过，就是，如果线段中，最高或最低点不是线段的端点，那么，在任何以线段为基础的分析中，例如把线段为基础构成最小级别的中枢等，都可以把该线段标准化为最高低点都在端点。因为，在以线段为基础的分析中，都把线段当成一个没有内部结构的基本部件，所以，只需要关心这线段的实际区间就可以，这样就可以只看其高低点。
@@ -254,6 +295,12 @@ where
         let n := 3 + s.more.length
         if s.endedBy.isSome then s :: walk rule (i+n) (rest.drop n) fuel else [s]
 
+/-- 按方向取区间两端作端价时，两端均落入区间内。 -/
+theorem alternateRanges_ends_inside (d : Dir) (r : Bar P) :
+    (r.lo ≤ (if d = .up then r.lo else r.hi) ∧ (if d = .up then r.lo else r.hi) ≤ r.hi) ∧
+    (r.lo ≤ (if d = .up then r.hi else r.lo) ∧ (if d = .up then r.hi else r.lo) ≤ r.hi) := by
+  cases d <;> simp [r.ordered]
+
 /-- 从首方向和依次反向的区间构造 M4 对象。每一步同时给出表头方向的见证。
 [059:18] 还有，前后两线段间，不可能是同向的，同是向上或向下不可能构成两个前后相邻的线段。而且，由于线段都至少呈现上下上或下上下，所以线段不存在一条直线走平的可能，由此也知道，为什么一字涨停，无论如何延续，还是低于线段的级别，是最小级别的。 -/
 def alternateRanges (d : Dir) (xs : List (Bar P × Span)) :
@@ -262,7 +309,9 @@ def alternateRanges (d : Dir) (xs : List (Bar P × Span)) :
   | [] => ⟨⟨[], .nil⟩, by simp⟩
   | (r, span) :: rest =>
     let ⟨⟨tail, chain⟩, headDir⟩ := alternateRanges d.flip rest
-    let s : Seg P := ⟨d, r, span⟩
+    let s : Seg P := ⟨d, r, span, (if d = .up then r.lo else r.hi),
+      (if d = .up then r.hi else r.lo),
+      (alternateRanges_ends_inside d r).1, (alternateRanges_ends_inside d r).2⟩
     ⟨⟨s :: tail, by
       cases tail with
       | nil => exact List.isChain_singleton _
@@ -273,13 +322,26 @@ def alternateRanges (d : Dir) (xs : List (Bar P × Span)) :
           rw [h]
           cases d <;> decide, chain⟩⟩, by simp [s]⟩
 
-/-- 以调用者给定的笔下标为唯一起点，返回真实凸包的 M4 交替区间列。
+/-- 以调用者给定的笔下标为唯一起点，返回保留真实端价与真实凸包的 M4 交替区间列。
 [079:58] 其实，明白了上几节课，这两个图一定都不难分辨，首先，前提是这两个的前面都没有其他走势了，否则这种分析没意义，前面有其他走势，就有这很多不同的可能变化。
 [070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。
 [二级旁证 078:206] 请问老大,上图分几段,怎样分?==如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。 -/
 def parseSegments (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : AltSeq P :=
   match (segmentTrace cfg pens start).map Segment.toSeg with
   | [] => ⟨[], .nil⟩
-  | s :: ss => (alternateRanges s.dir ((s :: ss).map (fun x => (x.range, x.source)))).1
+  | s :: ss => (go s.dir (s :: ss)).1
+where
+  go (d : Dir) : List (Seg P) → { seq : AltSeq P // ∀ x ∈ seq.items.head?, x.dir = d }
+    | [] => ⟨⟨[], .nil⟩, by simp⟩
+    | x :: xs =>
+      let ⟨⟨tail, chain⟩, headDir⟩ := go d.flip xs
+      let y : Seg P := { x with dir := d }
+      ⟨⟨y :: tail, by
+        cases tail with
+        | nil => exact List.isChain_singleton _
+        | cons t ts =>
+          have hh := headDir t (by simp)
+          exact List.isChain_cons_cons.mpr ⟨by change d ≠ t.dir; rw [hh]; cases d <;> decide, chain⟩⟩,
+        by simp [y]⟩
 
 end Chan.Defs.Base

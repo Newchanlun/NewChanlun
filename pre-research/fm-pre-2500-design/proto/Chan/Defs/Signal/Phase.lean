@@ -16,14 +16,19 @@ inductive Phase where
   | transition | oscillation | departure
   deriving DecidableEq
 
-/-- 实际起止价位于段内，不把区间极值自动当作端点。
+/-- 实际起止价位于段内，并与段自身记录的真实入口价 `s.entry` 与出口价 `s.exit` 绑定，不把区间极值自动当作端点。
+有向端点条件读端价方向 `s.priceDir?`：严格升要求 `entry ≤ exit`，严格降要求 `exit ≤ entry`，平端要求 `entry = exit`。
 [070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。 -/
 structure DirectedEndpoints (s : Seg P) where
   entry : P
   exit : P
   entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi
   exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi
-  directed : match s.dir with | .up => entry ≤ exit | .down => exit ≤ entry
+  bound : entry = s.entry ∧ exit = s.exit
+  directed : match s.priceDir? with
+    | some .up => entry ≤ exit
+    | some .down => exit ≤ entry
+    | none => entry = exit
 
 /-- 段的独立实际端点证书。 -/
 abbrev Endpoints (s : Seg P) := DirectedEndpoints s

@@ -1,0 +1,57 @@
+
+====================================================================
+REAL MARKET BTC-1M: full confirmed_segments=126
+====================================================================
+   CarryNine depth=2 L0blks=15 L0even=4 L0nonLastEven=1 L1seed=1 L1alt=0 L0nineAt=5 L0split=5 L0kept=0 allNineAt=5 allSplit=5 allKept=0
+    cuts=[[0,4,15,24,31,38,48,57,61,70,79,87,94,103,110,119],[0,79,103]]
+  CleanSplit depth=2 L0blks=25 L0even=4 L0nonLastEven=1 L1seed=1 L1alt=0 L0nineAt=5 L0split=5 L0kept=0 allNineAt=6 allSplit=6 allKept=0
+    cuts=[[0,4,15,24,31,38,48,51,54,57,61,64,67,70,73,76,79,87,94,97,100,103,110,113,116,119],[0,67,76,94,103]]
+     Regroup depth=2 L0blks=25 L0even=4 L0nonLastEven=1 L1seed=1 L1alt=0 L0nineAt=0 L0split=0 L0kept=0 allNineAt=0 allSplit=0 allKept=0
+    cuts=[[0,4,15,24,31,38,48,51,54,57,61,64,67,70,73,76,79,87,94,97,100,103,110,113,116,119],[0,67,76,94,103]]
+        Drop depth=2 L0blks=25 L0even=4 L0nonLastEven=1 L1seed=1 L1alt=0 L0nineAt=0 L0split=0 L0kept=0 allNineAt=0 allSplit=0 allKept=0
+    cuts=[[0,4,15,24,31,38,48,51,54,57,61,64,67,70,73,76,79,87,94,97,100,103,110,113,116,119],[0,67,76,94,103]]
+
+--- 14 contiguous joined subchains (re-indexed per chain) ---
+  chain#1 [0,1) len=1 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#2 [1,2) len=1 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#3 [2,6) len=4 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#4 [6,7) len=1 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#5 [7,30) len=23 | carry=[[0,8,17,21]] | clean=[[0,8,17,21]] | regroup=[[0,8,17,21]] | drop=[[0,8,17,21]]
+  chain#6 [30,31) len=1 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#7 [31,43) len=12 | carry=[[0,4,8]] | clean=[[0,4,8]] | regroup=[[0,4,8]] | drop=[[0,4,8]]
+  chain#8 [43,44) len=1 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#9 [44,69) len=25 | carry=[[0,7,16,25]] | clean=[[0,7,16,19,22,25],[0,19]] | regroup=[[0,7,16,19,22,25],[0,19]] | drop=[[0,7,16,19,22,25],[0,19]]
+  chain#10 [69,70) len=1 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#11 [70,71) len=1 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#12 [71,82) len=11 | carry=[[0,7]] | clean=[[0,7]] | regroup=[[0,7]] | drop=[[0,7]]
+  chain#13 [82,83) len=1 | carry=[] | clean=[] | regroup=[] | drop=[]
+  chain#14 [83,126) len=43 | carry=[[0,10,19,27,37],[0,27]] | clean=[[0,10,13,16,19,27,37],[0,27]] | regroup=[[0,10,13,16,19,27,37],[0,27]] | drop=[[0,10,13,16,19,27,37],[0,27]]
+
+====================================================================
+BATCH: BTC 14 contiguous Zigzag subchains | segLen=0 | total=14 | time=0.00s
+====================================================================
+[D1: CleanSplit trigger & nine-upgrade breakdown]
+  Seqs triggering CleanSplit L0 : 2 / 14 (14.2857%)
+  Seqs triggering CleanSplit All: 2 / 14 (14.2857%) | noL0TrigButUpperTrig=0
+  L0 nineAt blocks (Carry/Clean): total=2 split=2 (100.0000%) kept=0 (0.0000%) capNoNineAt=0
+  All-layer nineAt (Clean): total=2 split=2 (100.0000%) kept=0 (0.0000%) capNoNineAt=0
+  All-layer nineAt (Carry): total=2 clean=2 (100.0000%) nonClean=0 (0.0000%) capNoNineAt=0
+[D2 & D3: L1 seed, depth histogram, L1 alternation, L0 even blocks]
+   CarryNine | L1seed=3(21.4286%) | depth=[0:9,1:4,2:1,3:0,4:0]
+              | L1Pair=4(28.5714%) L1Alt(all)=11(78.5714%) L1Alt(pair)=1/4(25.0000%) L1NonAlt=3(21.4286%)
+              | L0HasEven=3(21.4286%) L0NonLastEven=3(21.4286%) L0EvenBlks=7/13(53.8462%)
+  CleanSplit | L1seed=3(21.4286%) | depth=[0:9,1:3,2:2,3:0,4:0]
+              | L1Pair=4(28.5714%) L1Alt(all)=11(78.5714%) L1Alt(pair)=1/4(25.0000%) L1NonAlt=3(21.4286%)
+              | L0HasEven=3(21.4286%) L0NonLastEven=3(21.4286%) L0EvenBlks=7/17(41.1765%)
+     Regroup | L1seed=3(21.4286%) | depth=[0:9,1:3,2:2,3:0,4:0]
+              | L1Pair=4(28.5714%) L1Alt(all)=11(78.5714%) L1Alt(pair)=1/4(25.0000%) L1NonAlt=3(21.4286%)
+              | L0HasEven=3(21.4286%) L0NonLastEven=3(21.4286%) L0EvenBlks=7/17(41.1765%)
+        Drop | L1seed=3(21.4286%) | depth=[0:9,1:3,2:2,3:0,4:0]
+              | L1Pair=4(28.5714%) L1Alt(all)=11(78.5714%) L1Alt(pair)=1/4(25.0000%) L1NonAlt=3(21.4286%)
+              | L0HasEven=3(21.4286%) L0NonLastEven=3(21.4286%) L0EvenBlks=7/17(41.1765%)
+[D4: Pairwise tower & L0 diffs]
+  Clean vs Carry  : tower=2(14.2857%) L0=2(14.2857%) L1=1(7.1429%) cleanDeeper=1 carryDeeper=0
+  Clean vs Regroup: tower=0(0.0000%) L0=0(0.0000%)
+  Clean vs Drop   : tower=0(0.0000%) L0=0(0.0000%)
+  Regroup vs Drop : tower=0(0.0000%)
+  CarryHasNineAt  : L0=2 All=2
