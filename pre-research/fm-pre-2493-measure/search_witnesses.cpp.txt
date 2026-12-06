@@ -1,0 +1,212 @@
+#include "chan_engine.hpp"
+#include <iostream>
+#include <random>
+#include <string>
+
+using namespace chan;
+
+static void printVec(const std::vector<int>& v) {
+  std::cout << "[";
+  for (size_t i = 0; i < v.size(); ++i) {
+    if (i) std::cout << ",";
+    std::cout << v[i];
+  }
+  std::cout << "]";
+}
+
+static bool isSeamMonotone(const std::vector<Seg>& ys) {
+  if (ys.empty()) return true;
+  // Propagate feasible interval [curLo, curHi] for p[i]
+  int lo = ys[0].lo, hi = ys[0].hi;
+  for (size_t i = 0; i < ys.size(); ++i) {
+    // Intersect entry with ys[i]
+    int eLo = std::max(lo, ys[i].lo);
+    int eHi = std::min(hi, ys[i].hi);
+    if (eLo > eHi) return false;
+    if (ys[i].dir == 1) {
+      // p[i+1] >= p[i], p[i+1] in [ys[i].lo, ys[i].hi]
+      lo = eLo;
+      hi = ys[i].hi;
+    } else {
+      // p[i+1] <= p[i]
+      lo = ys[i].lo;
+      hi = eHi;
+    }
+    if (lo > hi) return false;
+  }
+  return true;
+}
+
+static std::vector<int> genRandomZigzag(std::mt19937_64& rng, int segs, int maxVal) {
+  std::vector<int> ps(segs + 1);
+  std::uniform_int_distribution<int> dInit(0, maxVal);
+  ps[0] = dInit(rng);
+  int dir = (rng() & 1) ? 1 : -1;
+  if (ps[0] == maxVal) dir = -1;
+  if (ps[0] == 0) dir = 1;
+  for (int i = 0; i < segs; ++i) {
+    if (dir == 1) {
+      std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+      ps[i + 1] = dist(rng);
+    } else {
+      std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+      ps[i + 1] = dist(rng);
+    }
+    dir = -dir;
+  }
+  return ps;
+}
+
+static void printTowerSummary(const std::string& label, const std::vector<int>& ps,
+                              RuleKind rk, GateKind gk = GateKind::None, GateMode gm = GateMode::None) {
+  Stage base = stageFromPrices(ps);
+  TowerResult tr = runTower(base, rk, gk, gm);
+  std::cout << "=== " << label << " (segs=" << (ps.size() - 1) << ") ===\n";
+  std::cout << "  prices = "; printVec(ps); std::cout << "\n";
+  std::cout << "  depth = " << tr.rawCuts.size() << "\n";
+  for (size_t d = 0; d < tr.rawCuts.size(); ++d) {
+    std::cout << "  rawCuts[" << d << "] = "; printVec(tr.rawCuts[d]);
+    std::cout << " localCuts[" << d << "] = "; printVec(tr.localCuts[d]); std::cout << "\n";
+    const auto& st = tr.stages[d + 1];
+    std::cout << "  stage[" << (d + 1) << "]:";
+    for (size_t i = 0; i < st.items.size(); ++i) {
+      std::cout << " (" << (st.items[i].dir == 1 ? "up" : "dn")
+                << " [" << st.items[i].lo << "," << st.items[i].hi << "]"
+                << " real=" << st.realStart[i] << "->" << st.realEnd[i]
+                << (st.isReversed[i] ? " REV" : "") << ")";
+    }
+    std::cout << "\n";
+  }
+}
+
+int main() {
+  std::mt19937_64 rng(20261205ULL);
+
+  // 1. Search shortest witnesses for A-item consumers on CarryNine & NoCap
+  struct Found {
+    bool ok = false;
+    std::vector<int> ps;
+  };
+  Found fZZoneC9, fTrendC9, fThirdC9, fOnlineC9, fTFPC9;
+  Found fZZoneNC, fTrendNC, fThirdNC, fOnlineNC;
+  Found fGate1L2BreakSM_C9, fGate1L2BreakSM_NC;
+  Found fNaiveCarryNonDet_G1, fNaiveCarryNonDet_G2;
+
+  // Search A-item witnesses with lengths 12..36, maxVal 5..12
+  for (int trial = 0; trial < 400000; ++trial) {
+    int len = 10 + (trial % 28);
+    int maxV = 5 + ((trial / 28) % 8);
+    auto ps = genRandomZigzag(rng, len, maxV);
+    Stage base = stageFromPrices(ps);
+
+    // CarryNine A-item
+    if (!fZZoneC9.ok || !fTrendC9.ok || !fThirdC9.ok || !fOnlineC9.ok || !fTFPC9.ok ||
+        ps.size() < fZZoneC9.ps.size() || ps.size() < fTrendC9.ps.size() ||
+        ps.size() < fThirdC9.ps.size() || ps.size() < fOnlineC9.ps.size() || ps.size() < fTFPC9.ps.size()) {
+      auto tr = runTower(base, RuleKind::CarryNine);
+      if (tr.stages.size() >= 2 && tr.l0ReversedCount > 0) {
+        auto cd = checkLevel1Consumers(tr.stages[1]);
+        if (cd.zZoneDiff && (!fZZoneC9.ok || ps.size() < fZZoneC9.ps.size())) { fZZoneC9 = {true, ps}; }
+        if (cd.classifyTrendDiff && cd.expandsDiff && (!fTrendC9.ok || ps.size() < fTrendC9.ps.size())) { fTrendC9 = {true, ps}; }
+        if (cd.thirdBreakDiff && (!fThirdC9.ok || ps.size() < fThirdC9.ps.size())) { fThirdC9 = {true, ps}; }
+        if (cd.firstOnlineDiff && (!fOnlineC9.ok || ps.size() < fOnlineC9.ps.size())) { fOnlineC9 = {true, ps}; }
+        if (cd.trendFormingDiff && (!fTFPC9.ok || ps.size() < fTFPC9.ps.size())) { fTFPC9 = {true, ps}; }
+      }
+    }
+
+    // NoCap A-item
+    if (!fZZoneNC.ok || !fTrendNC.ok || !fThirdNC.ok || !fOnlineNC.ok ||
+        ps.size() < fZZoneNC.ps.size() || ps.size() < fTrendNC.ps.size() ||
+        ps.size() < fThirdNC.ps.size() || ps.size() < fOnlineNC.ps.size()) {
+      auto tr = runTower(base, RuleKind::NoCap);
+      if (tr.stages.size() >= 2 && tr.l0ReversedCount > 0) {
+        auto cd = checkLevel1Consumers(tr.stages[1]);
+        if (cd.zZoneDiff && (!fZZoneNC.ok || ps.size() < fZZoneNC.ps.size())) { fZZoneNC = {true, ps}; }
+        if (cd.classifyTrendDiff && cd.expandsDiff && (!fTrendNC.ok || ps.size() < fTrendNC.ps.size())) { fTrendNC = {true, ps}; }
+        if (cd.thirdBreakDiff && (!fThirdNC.ok || ps.size() < fThirdNC.ps.size())) { fThirdNC = {true, ps}; }
+        if (cd.firstOnlineDiff && (!fOnlineNC.ok || ps.size() < fOnlineNC.ps.size())) { fOnlineNC = {true, ps}; }
+      }
+    }
+
+    // Check naiveFilter on CarryNine breaking DeterministicRule:
+    // Need i=0 having at least 3 class=1 candidates j1 < j2 < j3 where j1 fails gate and j2, j3 pass gate!
+    if ((!fNaiveCarryNonDet_G1.ok || !fNaiveCarryNonDet_G2.ok || ps.size() < 16) && len <= 16) {
+      StageCache sc;
+      sc.init(base.items);
+      int seed = sc.firstSeedFrom(0);
+      if (seed < sc.n) {
+        int cap = seed + 9;
+        bool hasCapWin = (cap <= sc.n && sc.ext[seed] >= cap);
+        std::vector<int> c1;
+        for (int j = seed + 3; j <= sc.n; ++j) {
+          bool is1 = false;
+          if (cap <= j && hasCapWin) {
+            if (j == cap && sc.nineAt(seed)) is1 = true;
+          } else if (sc.earlyTimingPullback(seed, j) && sc.blockExtWithin(9, 0, j)) {
+            is1 = true;
+          }
+          if (is1) c1.push_back(j);
+        }
+        if (c1.size() >= 3) {
+          if (!passGate(base.items, 0, c1[0], GateKind::Gate1)) {
+            int passCnt = 0;
+            for (size_t idx = 1; idx < c1.size(); ++idx)
+              if (passGate(base.items, 0, c1[idx], GateKind::Gate1)) passCnt++;
+            if (passCnt >= 2 && (!fNaiveCarryNonDet_G1.ok || ps.size() < fNaiveCarryNonDet_G1.ps.size()))
+              fNaiveCarryNonDet_G1 = {true, ps};
+          }
+          if (!passGate(base.items, 0, c1[0], GateKind::Gate2)) {
+            int passCnt = 0;
+            for (size_t idx = 1; idx < c1.size(); ++idx)
+              if (passGate(base.items, 0, c1[idx], GateKind::Gate2)) passCnt++;
+            if (passCnt >= 2 && (!fNaiveCarryNonDet_G2.ok || ps.size() < fNaiveCarryNonDet_G2.ps.size()))
+              fNaiveCarryNonDet_G2 = {true, ps};
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Search Gate1 L2 breaking SeamMonotone (needs longer sequences, e.g. 30..65 segs)
+  for (int trial = 0; trial < 200000; ++trial) {
+    int len = 30 + (trial % 35);
+    int maxV = 6 + ((trial / 35) % 10);
+    auto ps = genRandomZigzag(rng, len, maxV);
+    Stage base = stageFromPrices(ps);
+    for (int r = 0; r < 2; ++r) {
+      RuleKind rk = (r == 0) ? RuleKind::CarryNine : RuleKind::NoCap;
+      Found& tgt = (r == 0) ? fGate1L2BreakSM_C9 : fGate1L2BreakSM_NC;
+      if (tgt.ok && ps.size() >= tgt.ps.size()) continue;
+      auto tr = runTower(base, rk, GateKind::Gate1, GateMode::Veto);
+      if (tr.stages.size() >= 3 && tr.stages[2].items.size() >= 3) {
+        if (!isSeamMonotone(tr.stages[2].items)) {
+          tgt = {true, ps};
+        }
+      }
+    }
+  }
+
+  if (fZZoneC9.ok) printTowerSummary("C9 zZone", fZZoneC9.ps, RuleKind::CarryNine);
+  if (fTrendC9.ok) printTowerSummary("C9 classifyTrend+expandsWith", fTrendC9.ps, RuleKind::CarryNine);
+  if (fThirdC9.ok) printTowerSummary("C9 thirdBreak", fThirdC9.ps, RuleKind::CarryNine);
+  if (fOnlineC9.ok) printTowerSummary("C9 firstOnline", fOnlineC9.ps, RuleKind::CarryNine);
+  if (fTFPC9.ok) printTowerSummary("C9 TrendFormingProspect", fTFPC9.ps, RuleKind::CarryNine);
+
+  if (fZZoneNC.ok) printTowerSummary("NC zZone", fZZoneNC.ps, RuleKind::NoCap);
+  if (fTrendNC.ok) printTowerSummary("NC classifyTrend+expandsWith", fTrendNC.ps, RuleKind::NoCap);
+  if (fThirdNC.ok) printTowerSummary("NC thirdBreak", fThirdNC.ps, RuleKind::NoCap);
+  if (fOnlineNC.ok) printTowerSummary("NC firstOnline", fOnlineNC.ps, RuleKind::NoCap);
+
+  if (fNaiveCarryNonDet_G1.ok) {
+    std::cout << "=== NaiveFilter CarryNine Gate1 NonDet ===\n  prices = ";
+    printVec(fNaiveCarryNonDet_G1.ps); std::cout << "\n";
+  }
+  if (fNaiveCarryNonDet_G2.ok) {
+    std::cout << "=== NaiveFilter CarryNine Gate2 NonDet ===\n  prices = ";
+    printVec(fNaiveCarryNonDet_G2.ps); std::cout << "\n";
+  }
+  if (fGate1L2BreakSM_C9.ok) printTowerSummary("Gate1 L2 BreakSM C9 Veto", fGate1L2BreakSM_C9.ps, RuleKind::CarryNine, GateKind::Gate1, GateMode::Veto);
+  if (fGate1L2BreakSM_NC.ok) printTowerSummary("Gate1 L2 BreakSM NC Veto", fGate1L2BreakSM_NC.ps, RuleKind::NoCap, GateKind::Gate1, GateMode::Veto);
+  std::cout << "SEARCH COMPLETE\n";
+  return 0;
+}

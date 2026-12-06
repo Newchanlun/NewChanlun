@@ -1,0 +1,1107 @@
+// c++17. High-performance enumerator & random long-sequence measurer for Issue #2493 (Parts A, B, C).
+// Zero heap allocation in hot path; max 4 threads to stay polite on shared Mac.
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <mutex>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace fm2493 {
+
+static constexpr int MAXN = 84;
+static constexpr int MAXD = 8;
+
+struct Seg {
+  int16_t dir; // +1 = up, -1 = down
+  int16_t lo;
+  int16_t hi;
+  inline int16_t zigStart() const { return dir == 1 ? lo : hi; }
+  inline int16_t zigEnd() const { return dir == 1 ? hi : lo; }
+};
+
+struct Center {
+  int start, stop;
+  int16_t coreLo, coreHi;
+  int16_t zDD, zGG;
+  int16_t firstDir;
+};
+
+struct Stage {
+  int n = 0;
+  Seg items[MAXN];
+  int raw[MAXN + 1];
+  int16_t realStart[MAXN];
+  int16_t realEnd[MAXN];
+  uint8_t isRev[MAXN];
+};
+
+struct Cache {
+  const Seg* xs = nullptr;
+  int n = 0;
+  int ext[MAXN];
+  int fst[MAXN + 1];
+
+  inline void init(const Seg* segs, int len) {
+    xs = segs;
+    n = len;
+    fst[n] = n;
+    for (int i = n - 1; i >= 0; --i) {
+      ext[i] = 0;
+      if (i + 3 <= n) {
+        int16_t clo = std::max({segs[i].lo, segs[i + 1].lo, segs[i + 2].lo});
+        int16_t chi = std::min({segs[i].hi, segs[i + 1].hi, segs[i + 2].hi});
+        if (clo <= chi) {
+          int j = i + 3;
+          while (j < n && std::max(clo, segs[j].lo) <= std::min(chi, segs[j].hi)) ++j;
+          ext[i] = j;
+        }
+      }
+      fst[i] = (ext[i] > 0) ? i : fst[i + 1];
+    }
+  }
+
+  inline bool canSeed(int i) const { return i >= 0 && i + 3 <= n && ext[i] >= i + 3; }
+  inline int firstSeedFrom(int i) const { return (i <= n) ? fst[i] : n; }
+
+  inline bool window(int i, int j, Center& out) const {
+    if (i < 0 || j > n || j < i + 3 || ext[i] < j) return false;
+    int16_t clo = std::max({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int16_t chi = std::min({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int16_t dd = clo, gg = chi;
+    int16_t fd = xs[i].dir;
+    for (int t = i; t < j; ++t) {
+      if (xs[t].dir == fd) {
+        if (xs[t].lo < dd) dd = xs[t].lo;
+        if (xs[t].hi > gg) gg = xs[t].hi;
+      }
+    }
+    out = {i, j, clo, chi, dd, gg, fd};
+    return true;
+  }
+
+  inline bool triHullsOverlap(int i) const {
+    if (i < 0 || i + 9 > n) return false;
+    int16_t lo0 = std::min({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int16_t hi0 = std::max({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int16_t lo1 = std::min({xs[i + 3].lo, xs[i + 4].lo, xs[i + 5].lo});
+    int16_t hi1 = std::max({xs[i + 3].hi, xs[i + 4].hi, xs[i + 5].hi});
+    int16_t lo2 = std::min({xs[i + 6].lo, xs[i + 7].lo, xs[i + 8].lo});
+    int16_t hi2 = std::max({xs[i + 6].hi, xs[i + 7].hi, xs[i + 8].hi});
+    return std::max({lo0, lo1, lo2}) <= std::min({hi0, hi1, hi2});
+  }
+
+  inline bool nineAt(int i) const {
+    return i >= 0 && i + 9 <= n && ext[i] >= i + 9 && triHullsOverlap(i);
+  }
+
+  static inline bool expandsWith(const Center& a, const Center& b) {
+    if (a.zGG < b.zDD || b.zGG < a.zDD) return false;
+    return (a.coreHi < b.coreLo) || (b.coreHi < a.coreLo);
+  }
+
+  inline bool thirdShapeAt(const Center& z, int d, int k, int lenLimit) const {
+    if (k < 0 || k + 1 >= lenLimit) return false;
+    const Seg& lv = xs[k];
+    const Seg& bk = xs[k + 1];
+    if (d == 1) {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && z.coreHi < lv.lo);
+      return pos && (z.coreHi < lv.hi) && (bk.dir == -1) && (z.coreHi < bk.lo);
+    } else {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && lv.hi < z.coreLo);
+      return pos && (lv.lo < z.coreLo) && (bk.dir == 1) && (bk.hi < z.coreLo);
+    }
+  }
+
+  inline int firstShapeIndex(const Center& z, int d, int lenLimit) const {
+    if (thirdShapeAt(z, d, z.stop - 1, lenLimit)) return z.stop - 1;
+    if (thirdShapeAt(z, d, z.stop, lenLimit)) return z.stop;
+    return -1;
+  }
+
+  inline bool thirdAt(const Center& z, int d, int k, int lenLimit) const {
+    return (z.start + 3 <= k) && (firstShapeIndex(z, d, lenLimit) == k);
+  }
+
+  inline int departureIndex(const Center& z, int d, int lenLimit) const {
+    int k0 = z.stop - 1;
+    if (thirdAt(z, d, k0, lenLimit)) return k0;
+    int k1 = z.stop;
+    if (thirdAt(z, d, k1, lenLimit)) return k1;
+    return -1;
+  }
+
+  inline bool hasExpansionAfter(const Center& z, int k, int lenLimit) const {
+    int m = firstSeedFrom(k + 1);
+    if (m >= lenLimit || m + 3 > lenLimit) return false;
+    int maxStop = std::min(ext[m], lenLimit);
+    Center nxt;
+    for (int r = m + 3; r <= maxStop; ++r) {
+      if (window(m, r, nxt) && expandsWith(z, nxt)) return true;
+    }
+    return false;
+  }
+
+  inline bool blockExtWithin9(int i, int j) const {
+    for (int s = i; s < j; ++s) {
+      if (ext[s] > 0 && std::min(ext[s], j) - s > 9) return false;
+    }
+    return true;
+  }
+
+  inline bool earlyTimingPullback(int seed, int j) const {
+    if (j > n || seed + 3 > j) return false;
+    int maxE = std::min({j, seed + 9, ext[seed]});
+    Center z, nxt;
+    for (int e = seed + 3; e <= maxE; ++e) {
+      if (!window(seed, e, z)) continue;
+      int k = departureIndex(z, 1, j);
+      if (k < 0) k = departureIndex(z, -1, j);
+      if (k >= 0) {
+        int m = firstSeedFrom(k + 1);
+        if (m < j && m + 3 <= j && j <= ext[m] && (j - m) <= 9) {
+          if (window(m, j, nxt) && expandsWith(z, nxt)) return true;
+        }
+      }
+    }
+    return false;
+  }
+};
+
+enum RuleIdx { R_C9 = 0, R_NC = 1, R_SL0 = 2 };
+enum VarIdx { V_BASE = 0, V_G1F = 1, V_G1V = 2, V_G2F = 3, V_G2V = 4 };
+
+inline bool passGate(const Seg* xs, int n, int i, int j, int gate) {
+  if (gate == 0) return true;
+  if (i < 0 || j <= i || j > n) return false;
+  if (((j - i) & 1) == 0) return false;
+  const Seg& a = xs[i];
+  const Seg& b = xs[j - 1];
+  int16_t p0 = a.zigStart();
+  int16_t pn = b.zigEnd();
+  if (a.dir == 1) { if (p0 > pn) return false; }
+  else { if (pn > p0) return false; }
+  if (gate == 1) return true;
+  int16_t lo = a.lo, hi = a.hi;
+  for (int t = i + 1; t < j; ++t) {
+    if (xs[t].lo < lo) lo = xs[t].lo;
+    if (xs[t].hi > hi) hi = xs[t].hi;
+  }
+  int16_t uS = (a.dir == 1) ? lo : hi;
+  int16_t uE = (a.dir == 1) ? hi : lo;
+  return (uS == p0) && (uE == pn);
+}
+
+// gate: 0=none, 1=gate1, 2=gate2; filterMode: true=Filter, false=Veto
+inline int winner(const Cache& sc, int rule, int gate, bool filterMode,
+                  int depth, int i, int* outKind = nullptr, int* outSeed = nullptr) {
+  if (outKind) *outKind = -1;
+  if (outSeed) *outSeed = -1;
+  const Seg* xs = sc.xs;
+  int n = sc.n;
+
+  if (rule == R_SL0) {
+    if (depth != 0) return -1;
+    int j = i + 3;
+    if (j <= n && sc.canSeed(i) && passGate(xs, n, i, j, gate)) {
+      if (outKind) *outKind = 0;
+      if (outSeed) *outSeed = i;
+      return j;
+    }
+    return -1;
+  }
+
+  if (rule == R_NC) {
+    int seed = sc.firstSeedFrom(i);
+    if (seed >= n) return -1;
+    if (outSeed) *outSeed = seed;
+    auto scanPrefix = [&](int t, bool filt) -> int {
+      if (seed + 3 > t) return -1;
+      int zStop = std::min(sc.ext[seed], t);
+      if (zStop < seed + 3 || zStop >= t) return -1;
+      Center z;
+      if (!sc.window(seed, zStop, z)) return -1;
+      for (int k = zStop - 1; k + 1 < t; ++k) {
+        const Seg& lv = xs[k];
+        const Seg& bk = xs[k + 1];
+        int side = -bk.dir;
+        bool crosses = (side == 1) ? (z.coreHi < lv.hi) : (lv.lo < z.coreLo);
+        bool gap = (side == 1) ? (z.coreHi < lv.lo) : (lv.hi < z.coreLo);
+        bool third = sc.thirdAt(z, side, k, t);
+        int cutEnd = gap ? k : (k + 1);
+        bool hit = third || (k <= z.stop && z.start + 3 <= k && crosses && sc.hasExpansionAfter(z, k, t));
+        if (hit && (!filt || passGate(xs, n, i, cutEnd, gate))) return cutEnd;
+      }
+      return -1;
+    };
+    if (gate == 0 || !filterMode) {
+      int w = -1;
+      for (int t = seed + 4; t <= n; ++t) {
+        int c = scanPrefix(t, false);
+        if (c >= 0) { w = c; break; }
+      }
+      if (w < 0) return -1;
+      if (gate > 0 && !passGate(xs, n, i, w, gate)) return -1;
+      if (outKind) *outKind = 0;
+      return w;
+    } else {
+      for (int t = seed + 4; t <= n; ++t) {
+        int c = scanPrefix(t, true);
+        if (c >= 0) {
+          if (outKind) *outKind = 0;
+          return c;
+        }
+      }
+      return -1;
+    }
+  }
+
+  // R_C9
+  int seed = sc.firstSeedFrom(i);
+  if (seed >= n) return -1;
+  if (outSeed) *outSeed = seed;
+  int cap = seed + 9;
+  bool hasCapWin = (cap <= n && sc.ext[seed] >= cap);
+
+  auto evalC9 = [&](bool filt, int& rk) -> int {
+    int ordJ = -1, ordK = -1;
+    for (int j = seed + 3; j <= n; ++j) {
+      int cls = -1, knd = -1;
+      if (cap <= j && hasCapWin) {
+        if (j == cap) {
+          if (sc.nineAt(seed)) { cls = 1; knd = 1; }
+          else { cls = 0; knd = 3; }
+        }
+      } else if (sc.earlyTimingPullback(seed, j) && sc.blockExtWithin9(i, j)) {
+        cls = 1; knd = 2;
+      } else if (cap <= j) {
+        cls = -1;
+      } else if (j == sc.ext[seed] && j < n) {
+        cls = 0; knd = 0;
+      }
+      if (cls < 0) continue;
+      if (filt && !passGate(xs, n, i, j, gate)) continue;
+      if (cls == 1) { rk = knd; return j; }
+      ordJ = j; ordK = knd;
+    }
+    rk = ordK;
+    return ordJ;
+  };
+
+  int knd = -1;
+  if (gate == 0 || !filterMode) {
+    int w = evalC9(false, knd);
+    if (w < 0) return -1;
+    if (gate > 0 && !passGate(xs, n, i, w, gate)) return -1;
+    if (outKind) *outKind = knd;
+    return w;
+  } else {
+    int w = evalC9(true, knd);
+    if (w < 0) return -1;
+    if (outKind) *outKind = knd;
+    return w;
+  }
+}
+
+struct TowerLite {
+  int depth = 0;
+  int rowLen[MAXD];
+  int rawCuts[MAXD][MAXN + 1];
+  int l0Covered = 0;
+  bool l1HasSeed = false;
+  bool hasRevL0 = false;
+  bool hasRevAny = false;
+  bool allPassG1 = true;
+  bool allPassG2 = true;
+  int nineUpgBlocksL0 = 0;
+  int nineCapBlocksL0 = 0;
+  // Save L1 stage only when needed (for A-item consumer check on Base)
+  Stage l1Stage;
+  bool hasL1Stage = false;
+
+  inline bool sameCuts(const TowerLite& o) const {
+    if (depth != o.depth) return false;
+    for (int d = 0; d < depth; ++d) {
+      if (rowLen[d] != o.rowLen[d]) return false;
+      for (int i = 0; i < rowLen[d]; ++i)
+        if (rawCuts[d][i] != o.rawCuts[d][i]) return false;
+    }
+    return true;
+  }
+};
+
+inline void coarsen(const Stage& s, const int* cuts, int m, Stage& up) {
+  up.n = m;
+  for (int p = 0; p <= m; ++p) up.raw[p] = s.raw[cuts[p]];
+  for (int p = 0; p < m; ++p) {
+    int a = cuts[p], b = cuts[p + 1];
+    int16_t d = s.items[a].dir;
+    int16_t lo = s.items[a].lo, hi = s.items[a].hi;
+    for (int t = a + 1; t < b; ++t) {
+      if (s.items[t].lo < lo) lo = s.items[t].lo;
+      if (s.items[t].hi > hi) hi = s.items[t].hi;
+    }
+    up.items[p] = {d, lo, hi};
+    int16_t p0 = s.realStart[a], pn = s.realEnd[b - 1];
+    up.realStart[p] = p0;
+    up.realEnd[p] = pn;
+    up.isRev[p] = (d == 1) ? (pn < p0 ? 1 : 0) : (p0 < pn ? 1 : 0);
+  }
+}
+
+struct NineExtStats {
+  uint64_t capWindows = 0;      // L0 C9 cut starts reaching ext[seed]>=seed+9 (nineAt true or false)
+  uint64_t capG1Seed = 0;       // [s, s+3) seeds
+  uint64_t capG2Seed = 0;       // [s+3, s+6) seeds
+  uint64_t capG3Seed = 0;       // [s+6, s+9) seeds
+  uint64_t capAll3Seed = 0;
+  uint64_t nineAtWindows = 0;   // subset with nineAt = true
+  uint64_t nineAtG2Seed = 0;
+  uint64_t nineAtG3Seed = 0;
+  uint64_t nineAtAll3Seed = 0;
+};
+
+inline void runTowerLite(const Stage& base, const Cache& baseCache, int rule, int gate, bool filterMode,
+                         bool keepL1, TowerLite& out, NineExtStats* nineStats = nullptr) {
+  out.depth = 0;
+  out.l0Covered = 0;
+  out.l1HasSeed = false;
+  out.hasRevL0 = false;
+  out.hasRevAny = false;
+  out.allPassG1 = true;
+  out.allPassG2 = true;
+  out.nineUpgBlocksL0 = 0;
+  out.nineCapBlocksL0 = 0;
+  out.hasL1Stage = false;
+
+  Stage buf[2];
+  const Stage* cur = &base;
+  Cache localCache;
+  int cuts[MAXN + 1];
+
+  for (int depth = 0; depth < MAXD; ++depth) {
+    const Cache* sc = nullptr;
+    if (depth == 0) {
+      sc = &baseCache;
+    } else {
+      localCache.init(cur->items, cur->n);
+      sc = &localCache;
+      if (depth == 1) {
+        out.l1HasSeed = (sc->firstSeedFrom(0) < sc->n);
+      }
+    }
+    int cLen = 1;
+    cuts[0] = 0;
+    int i = 0;
+    while (true) {
+      int knd = -1, seed = -1;
+      int j = winner(*sc, rule, gate, filterMode, depth, i, &knd, &seed);
+      if (j < 0) break;
+      if (depth == 0 && rule == R_C9) {
+        if (knd == 1) out.nineUpgBlocksL0++;
+        if (knd == 1 || knd == 3) {
+          out.nineCapBlocksL0++;
+          if (nineStats && seed >= 0 && seed + 9 <= baseCache.n) {
+            bool g1 = baseCache.canSeed(seed);
+            bool g2 = baseCache.canSeed(seed + 3);
+            bool g3 = baseCache.canSeed(seed + 6);
+            nineStats->capWindows++;
+            if (g1) nineStats->capG1Seed++;
+            if (g2) nineStats->capG2Seed++;
+            if (g3) nineStats->capG3Seed++;
+            if (g1 && g2 && g3) nineStats->capAll3Seed++;
+            if (knd == 1) {
+              nineStats->nineAtWindows++;
+              if (g2) nineStats->nineAtG2Seed++;
+              if (g3) nineStats->nineAtG3Seed++;
+              if (g1 && g2 && g3) nineStats->nineAtAll3Seed++;
+            }
+          }
+        }
+      }
+      if (!passGate(cur->items, cur->n, i, j, 1)) out.allPassG1 = false;
+      if (!passGate(cur->items, cur->n, i, j, 2)) out.allPassG2 = false;
+      cuts[cLen++] = j;
+      i = j;
+    }
+    if (cLen < 2) break;
+    if (depth == 0) out.l0Covered = cuts[cLen - 1];
+    out.rowLen[depth] = cLen;
+    for (int p = 0; p < cLen; ++p) out.rawCuts[depth][p] = cur->raw[cuts[p]];
+    out.depth = depth + 1;
+
+    Stage& nxt = buf[depth & 1];
+    coarsen(*cur, cuts, cLen - 1, nxt);
+    for (int p = 0; p < nxt.n; ++p) {
+      if (nxt.isRev[p]) {
+        if (depth == 0) out.hasRevL0 = true;
+        out.hasRevAny = true;
+      }
+    }
+    if (depth == 0 && keepL1) {
+      out.l1Stage = nxt;
+      out.hasL1Stage = true;
+    }
+    cur = &nxt;
+  }
+}
+
+struct AConsumerStats {
+  uint64_t hasRevL0 = 0;
+  uint64_t hasRevAny = 0;
+  uint64_t hasRevL0AndL1Seed = 0;
+  uint64_t zSegs = 0;
+  uint64_t zZone = 0;
+  uint64_t expands = 0;
+  uint64_t classifyTrend = 0;
+  uint64_t thirdBreak = 0;
+  uint64_t firstOnline = 0;
+  uint64_t trendForming = 0;
+  uint64_t anyGeom = 0;
+};
+
+inline void evalAConsumers(const Stage& st, AConsumerStats& stats) {
+  int m = st.n;
+  Seg net[MAXN];
+  for (int i = 0; i < m; ++i) {
+    net[i] = st.items[i];
+    if (st.isRev[i]) net[i].dir = -net[i].dir;
+  }
+  Cache sc0, sc1;
+  sc0.init(st.items, m);
+  sc1.init(net, m);
+  if (sc0.firstSeedFrom(0) >= m) return;
+  stats.hasRevL0AndL1Seed++;
+
+  bool dZSegs = false, dZZone = false, dExp = false, dTrend = false;
+  bool dThird = false, dOnline = false, dTFP = false;
+
+  Center c0[MAXN * 6];
+  Center c1[MAXN * 6];
+  int cCnt = 0;
+
+  for (int i = 0; i + 3 <= m; ++i) {
+    if (!sc0.canSeed(i)) continue;
+    int maxJ = sc0.ext[i];
+    for (int j = i + 3; j <= maxJ; ++j) {
+      Center z0, z1;
+      sc0.window(i, j, z0);
+      sc1.window(i, j, z1);
+      if (!dZSegs) {
+        for (int t = i; t < j; ++t) {
+          bool in0 = (st.items[t].dir == st.items[i].dir);
+          bool in1 = (net[t].dir == net[i].dir);
+          if (in0 != in1) { dZSegs = true; break; }
+        }
+      }
+      if (z0.zDD != z1.zDD || z0.zGG != z1.zGG) dZZone = true;
+      if (!dThird) {
+        if (sc0.departureIndex(z0, 1, m) != sc1.departureIndex(z1, 1, m) ||
+            sc0.departureIndex(z0, -1, m) != sc1.departureIndex(z1, -1, m)) {
+          dThird = true;
+        }
+      }
+      if (!dTFP) {
+        for (int side : {1, -1}) {
+          auto tfp = [&](const Cache& sc, const Seg* xs, const Center& z) -> bool {
+            int k = sc.departureIndex(z, side, m);
+            if (k < 0) return false;
+            for (int t = k + 2; t < m; ++t) {
+              if (side == 1 ? !(z.coreHi < xs[t].lo) : !(xs[t].hi < z.coreLo)) return false;
+            }
+            const Seg& lv = xs[k];
+            for (int t = k + 2; t < m; ++t) {
+              if (xs[t].dir == side && (side == 1 ? lv.hi < xs[t].hi : xs[t].lo < lv.lo)) return true;
+            }
+            return false;
+          };
+          if (tfp(sc0, st.items, z0) != tfp(sc1, net, z1)) { dTFP = true; break; }
+        }
+      }
+      if (cCnt < MAXN * 6) {
+        c0[cCnt] = z0;
+        c1[cCnt] = z1;
+        cCnt++;
+      }
+    }
+  }
+
+  for (int a = 0; a < cCnt && (!dExp || !dTrend); ++a) {
+    for (int b = 0; b < cCnt; ++b) {
+      if (c0[a].stop <= c0[b].start) {
+        if (!dExp && Cache::expandsWith(c0[a], c0[b]) != Cache::expandsWith(c1[a], c1[b])) {
+          dExp = true;
+        }
+        if (!dTrend) {
+          int midSeed = sc0.firstSeedFrom(c0[a].stop);
+          if (midSeed + 3 > c0[b].start) {
+            auto cls2 = [](const Center& x, const Center& y) -> int {
+              if (x.zGG < y.zDD) return 1;
+              if (y.zGG < x.zDD) return -1;
+              return 0;
+            };
+            if (cls2(c0[a], c0[b]) != cls2(c1[a], c1[b])) dTrend = true;
+          }
+        }
+      }
+    }
+  }
+
+  // Also check greedy maximal centers classifyTrend when >=2 centers
+  if (!dTrend) {
+    int gs[MAXN], ge[MAXN], gcnt = 0;
+    int pos = 0;
+    while (pos + 3 <= m) {
+      int s = sc0.firstSeedFrom(pos);
+      if (s >= m) break;
+      gs[gcnt] = s;
+      ge[gcnt] = sc0.ext[s];
+      pos = ge[gcnt++];
+    }
+    if (gcnt >= 2) {
+      auto clsAll = [&](const Cache& sc) -> int {
+        bool allUp = true, allDn = true;
+        Center prev, cur;
+        sc.window(gs[0], ge[0], prev);
+        for (int q = 1; q < gcnt; ++q) {
+          sc.window(gs[q], ge[q], cur);
+          if (!(prev.zGG < cur.zDD)) allUp = false;
+          if (!(cur.zGG < prev.zDD)) allDn = false;
+          prev = cur;
+        }
+        if (allUp) return 1;
+        if (allDn) return -1;
+        return 0;
+      };
+      if (clsAll(sc0) != clsAll(sc1)) dTrend = true;
+    }
+  }
+
+  int w0 = winner(sc0, R_NC, 0, false, 1, 0);
+  int w1 = winner(sc1, R_NC, 0, false, 1, 0);
+  if (w0 != w1) dOnline = true;
+
+  if (dZSegs) stats.zSegs++;
+  if (dZZone) stats.zZone++;
+  if (dExp) stats.expands++;
+  if (dTrend) stats.classifyTrend++;
+  if (dThird) stats.thirdBreak++;
+  if (dOnline) stats.firstOnline++;
+  if (dTFP) stats.trendForming++;
+  if (dZSegs || dZZone || dExp || dTrend || dThird || dOnline || dTFP) stats.anyGeom++;
+}
+
+struct BVariantStats {
+  uint64_t hasL0Block = 0;
+  uint64_t coveredSegsSum = 0;
+  uint64_t depthHist[6] = {0, 0, 0, 0, 0, 0}; // 0,1,2,3,4,5+
+  uint64_t hasL1Center = 0;
+  uint64_t sameAsBase = 0;
+  uint64_t baseAllPassGate = 0; // sanity check vs sameAsBase
+  uint64_t nineUpgBlocksL0 = 0;
+  uint64_t hasNineUpgL0 = 0;
+};
+
+struct BatchStats {
+  uint64_t total = 0;
+  int segLen = 0;
+  // Part A (3 rules)
+  AConsumerStats aStats[3];
+  // Part B (3 rules x 5 variants: BASE, G1F, G1V, G2F, G2V)
+  BVariantStats bStats[3][5];
+  // Part C
+  uint64_t leadNoSeed0 = 0;       // CanSeedCenter xs 0 == false
+  uint64_t leadNoSeed0ButLater = 0; // CanSeedCenter xs 0 == false && firstSeedFrom(0) < n
+  NineExtStats c9CapStats;        // L0 C9 actual nine-cap cut windows
+  // Sequence-level first 9-ext window in base sequence (independent of rule)
+  uint64_t seqHasAny9Ext = 0;
+  uint64_t seq9G2Seed = 0;
+  uint64_t seq9G3Seed = 0;
+  uint64_t seq9All3Seed = 0;
+  uint64_t all9ExtWins = 0;
+  uint64_t all9ExtG2 = 0;
+  uint64_t all9ExtG3 = 0;
+  uint64_t all9ExtAll3 = 0;
+
+  void merge(const BatchStats& o) {
+    total += o.total;
+    for (int r = 0; r < 3; ++r) {
+      aStats[r].hasRevL0 += o.aStats[r].hasRevL0;
+      aStats[r].hasRevAny += o.aStats[r].hasRevAny;
+      aStats[r].hasRevL0AndL1Seed += o.aStats[r].hasRevL0AndL1Seed;
+      aStats[r].zSegs += o.aStats[r].zSegs;
+      aStats[r].zZone += o.aStats[r].zZone;
+      aStats[r].expands += o.aStats[r].expands;
+      aStats[r].classifyTrend += o.aStats[r].classifyTrend;
+      aStats[r].thirdBreak += o.aStats[r].thirdBreak;
+      aStats[r].firstOnline += o.aStats[r].firstOnline;
+      aStats[r].trendForming += o.aStats[r].trendForming;
+      aStats[r].anyGeom += o.aStats[r].anyGeom;
+      for (int v = 0; v < 5; ++v) {
+        bStats[r][v].hasL0Block += o.bStats[r][v].hasL0Block;
+        bStats[r][v].coveredSegsSum += o.bStats[r][v].coveredSegsSum;
+        for (int d = 0; d < 6; ++d) bStats[r][v].depthHist[d] += o.bStats[r][v].depthHist[d];
+        bStats[r][v].hasL1Center += o.bStats[r][v].hasL1Center;
+        bStats[r][v].sameAsBase += o.bStats[r][v].sameAsBase;
+        bStats[r][v].baseAllPassGate += o.bStats[r][v].baseAllPassGate;
+        bStats[r][v].nineUpgBlocksL0 += o.bStats[r][v].nineUpgBlocksL0;
+        bStats[r][v].hasNineUpgL0 += o.bStats[r][v].hasNineUpgL0;
+      }
+    }
+    leadNoSeed0 += o.leadNoSeed0;
+    leadNoSeed0ButLater += o.leadNoSeed0ButLater;
+    c9CapStats.capWindows += o.c9CapStats.capWindows;
+    c9CapStats.capG1Seed += o.c9CapStats.capG1Seed;
+    c9CapStats.capG2Seed += o.c9CapStats.capG2Seed;
+    c9CapStats.capG3Seed += o.c9CapStats.capG3Seed;
+    c9CapStats.capAll3Seed += o.c9CapStats.capAll3Seed;
+    c9CapStats.nineAtWindows += o.c9CapStats.nineAtWindows;
+    c9CapStats.nineAtG2Seed += o.c9CapStats.nineAtG2Seed;
+    c9CapStats.nineAtG3Seed += o.c9CapStats.nineAtG3Seed;
+    c9CapStats.nineAtAll3Seed += o.c9CapStats.nineAtAll3Seed;
+    seqHasAny9Ext += o.seqHasAny9Ext;
+    seq9G2Seed += o.seq9G2Seed;
+    seq9G3Seed += o.seq9G3Seed;
+    seq9All3Seed += o.seq9All3Seed;
+    all9ExtWins += o.all9ExtWins;
+    all9ExtG2 += o.all9ExtG2;
+    all9ExtG3 += o.all9ExtG3;
+    all9ExtAll3 += o.all9ExtAll3;
+  }
+};
+
+inline void processSequence(const int16_t* ps, int segLen, BatchStats& st) {
+  st.total++;
+  Stage base;
+  base.n = segLen;
+  for (int i = 0; i <= segLen; ++i) base.raw[i] = i;
+  for (int i = 0; i < segLen; ++i) {
+    int16_t a = ps[i], b = ps[i + 1];
+    base.items[i] = {(int16_t)(a < b ? 1 : -1), std::min(a, b), std::max(a, b)};
+    base.realStart[i] = a;
+    base.realEnd[i] = b;
+    base.isRev[i] = 0;
+  }
+  Cache baseCache;
+  baseCache.init(base.items, segLen);
+
+  // Part C: leading segments & raw 9-ext windows
+  if (!baseCache.canSeed(0)) {
+    st.leadNoSeed0++;
+    if (baseCache.firstSeedFrom(0) < segLen) st.leadNoSeed0ButLater++;
+  }
+  bool first9Recorded = false;
+  for (int s = 0; s + 9 <= segLen; ++s) {
+    if (baseCache.ext[s] >= s + 9) {
+      bool g2 = baseCache.canSeed(s + 3);
+      bool g3 = baseCache.canSeed(s + 6);
+      st.all9ExtWins++;
+      if (g2) st.all9ExtG2++;
+      if (g3) st.all9ExtG3++;
+      if (g2 && g3) st.all9ExtAll3++;
+      if (!first9Recorded) {
+        first9Recorded = true;
+        st.seqHasAny9Ext++;
+        if (g2) st.seq9G2Seed++;
+        if (g3) st.seq9G3Seed++;
+        if (g2 && g3) st.seq9All3Seed++;
+      }
+    }
+  }
+
+  auto recordB = [&](int r, int v, const TowerLite& tr, const TowerLite& baseT, int gate) {
+    auto& bs = st.bStats[r][v];
+    if (tr.depth >= 1) bs.hasL0Block++;
+    bs.coveredSegsSum += tr.l0Covered;
+    int db = std::min(tr.depth, 5);
+    bs.depthHist[db]++;
+    if (tr.l1HasSeed) bs.hasL1Center++;
+    if (v == V_BASE) {
+      bs.sameAsBase++;
+      bs.baseAllPassGate++;
+    } else {
+      if (tr.sameCuts(baseT)) bs.sameAsBase++;
+      if (gate == 1 ? baseT.allPassG1 : baseT.allPassG2) bs.baseAllPassGate++;
+    }
+    bs.nineUpgBlocksL0 += tr.nineUpgBlocksL0;
+    if (tr.nineUpgBlocksL0 > 0) bs.hasNineUpgL0++;
+  };
+
+  TowerLite baseT, gatedT;
+  for (int r = 0; r < 3; ++r) {
+    bool keepL1 = (r != R_SL0); // SL0 has 0 reversed blocks at L0 (proven theorem)
+    runTowerLite(base, baseCache, r, 0, false, keepL1, baseT, (r == R_C9 ? &st.c9CapStats : nullptr));
+    recordB(r, V_BASE, baseT, baseT, 0);
+
+    // Part A
+    if (baseT.hasRevL0) {
+      st.aStats[r].hasRevL0++;
+      if (baseT.hasL1Stage) evalAConsumers(baseT.l1Stage, st.aStats[r]);
+    }
+    if (baseT.hasRevAny) st.aStats[r].hasRevAny++;
+
+    // Part B: 4 gated variants
+    if (r == R_SL0) {
+      // On SL0, Filter and Veto are pointwise identical; still run G1 and G2 once and mirror
+      runTowerLite(base, baseCache, r, 1, true, false, gatedT);
+      recordB(r, V_G1F, gatedT, baseT, 1);
+      recordB(r, V_G1V, gatedT, baseT, 1);
+      runTowerLite(base, baseCache, r, 2, true, false, gatedT);
+      recordB(r, V_G2F, gatedT, baseT, 2);
+      recordB(r, V_G2V, gatedT, baseT, 2);
+    } else {
+      runTowerLite(base, baseCache, r, 1, true, false, gatedT);
+      recordB(r, V_G1F, gatedT, baseT, 1);
+      runTowerLite(base, baseCache, r, 1, false, false, gatedT);
+      recordB(r, V_G1V, gatedT, baseT, 1);
+      runTowerLite(base, baseCache, r, 2, true, false, gatedT);
+      recordB(r, V_G2F, gatedT, baseT, 2);
+      runTowerLite(base, baseCache, r, 2, false, false, gatedT);
+      recordB(r, V_G2V, gatedT, baseT, 2);
+    }
+  }
+}
+
+// Exhaustive enumeration of all strict alternating zigzags of segLen segments in [0..maxVal].
+// Parallelizes over (p0, p1) pairs with at most numThreads threads.
+inline BatchStats runExhaustive(int maxVal, int segLen, int numThreads = 4) {
+  std::vector<std::pair<int16_t, int16_t>> starts;
+  for (int16_t p0 = 0; p0 <= maxVal; ++p0) {
+    for (int16_t p1 = 0; p1 <= maxVal; ++p1) {
+      if (p0 != p1) starts.push_back({p0, p1});
+    }
+  }
+  std::atomic<size_t> nextIdx{0};
+  std::vector<BatchStats> partial(numThreads);
+  for (auto& s : partial) s.segLen = segLen;
+
+  auto worker = [&](int tid) {
+    BatchStats& local = partial[tid];
+    int16_t ps[MAXN + 1];
+    auto dfs = [&](auto& self, int step, int dir) -> void {
+      if (step == segLen) {
+        processSequence(ps, segLen, local);
+        return;
+      }
+      int16_t cur = ps[step];
+      if (dir == 1) {
+        for (int16_t nxt = cur + 1; nxt <= maxVal; ++nxt) {
+          ps[step + 1] = nxt;
+          self(self, step + 1, -1);
+        }
+      } else {
+        for (int16_t nxt = 0; nxt < cur; ++nxt) {
+          ps[step + 1] = nxt;
+          self(self, step + 1, 1);
+        }
+      }
+    };
+    while (true) {
+      size_t idx = nextIdx.fetch_add(1);
+      if (idx >= starts.size()) break;
+      ps[0] = starts[idx].first;
+      ps[1] = starts[idx].second;
+      int nextDir = (ps[0] < ps[1]) ? -1 : 1;
+      dfs(dfs, 1, nextDir);
+    }
+  };
+
+  std::vector<std::thread> threads;
+  for (int t = 0; t < numThreads; ++t) threads.emplace_back(worker, t);
+  for (auto& th : threads) th.join();
+
+  BatchStats total;
+  total.segLen = segLen;
+  for (const auto& s : partial) total.merge(s);
+  return total;
+}
+
+// Random long zigzag batch: uniform start p0 in [0..maxVal], random initial dir (respecting bounds),
+// each subsequent step uniform in strictly valid range. Deterministic seed split per thread? No,
+// generate sequentially with fixed seed or per-chunk deterministic seed so result is 100% reproducible!
+inline BatchStats runRandomBatch(int maxVal, int segLen, uint64_t count, uint64_t seed, int numThreads = 4) {
+  std::vector<BatchStats> partial(numThreads);
+  for (auto& s : partial) s.segLen = segLen;
+  uint64_t perThread = count / numThreads;
+  uint64_t rem = count % numThreads;
+
+  auto worker = [&](int tid) {
+    uint64_t myCount = perThread + ((uint64_t)tid < rem ? 1 : 0);
+    std::mt19937_64 rng(seed + (uint64_t)tid * 0x9e3779b97f4a7c15ULL);
+    int16_t ps[MAXN + 1];
+    std::uniform_int_distribution<int> dInit(0, maxVal);
+    for (uint64_t k = 0; k < myCount; ++k) {
+      ps[0] = (int16_t)dInit(rng);
+      int dir = (rng() & 1) ? 1 : -1;
+      if (ps[0] == maxVal) dir = -1;
+      if (ps[0] == 0) dir = 1;
+      for (int i = 0; i < segLen; ++i) {
+        if (dir == 1) {
+          std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+          ps[i + 1] = (int16_t)dist(rng);
+        } else {
+          std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+          ps[i + 1] = (int16_t)dist(rng);
+        }
+        dir = -dir;
+      }
+      processSequence(ps, segLen, partial[tid]);
+    }
+  };
+
+  std::vector<std::thread> threads;
+  for (int t = 0; t < numThreads; ++t) threads.emplace_back(worker, t);
+  for (auto& th : threads) th.join();
+
+  BatchStats total;
+  total.segLen = segLen;
+  for (const auto& s : partial) total.merge(s);
+  return total;
+}
+
+static const char* RULE_NAME[3] = {"CarryNine", "NoCap", "SameLevel0"};
+static const char* VAR_NAME[5] = {"Base", "G1_Filter", "G1_Veto", "G2_Filter", "G2_Veto"};
+
+inline double pct(uint64_t num, uint64_t den) {
+  return den == 0 ? 0.0 : (100.0 * (double)num / (double)den);
+}
+
+inline void printBatchReport(const std::string& title, const BatchStats& st, double elapsedSec) {
+  std::cout << "\n============================================================\n";
+  std::cout << "BATCH: " << title << " | segLen=" << st.segLen
+            << " | total=" << st.total
+            << " | time=" << std::fixed << std::setprecision(2) << elapsedSec << "s\n";
+  std::cout << "============================================================\n";
+  std::cout << std::fixed << std::setprecision(4);
+
+  // Part A
+  std::cout << "[Part A: Reversed blocks & L1 consumer diffs]\n";
+  for (int r = 0; r < 3; ++r) {
+    const auto& a = st.aStats[r];
+    std::cout << "  " << RULE_NAME[r]
+              << ": hasRevL0=" << a.hasRevL0 << " (" << pct(a.hasRevL0, st.total) << "%)"
+              << " hasRevAny=" << a.hasRevAny << " (" << pct(a.hasRevAny, st.total) << "%)"
+              << " revL0&L1Seed=" << a.hasRevL0AndL1Seed << "\n";
+    if (r != R_SL0) {
+      std::cout << "    diffs (num / %ofTotal / %ofRevL0):"
+                << " zSegs=" << a.zSegs << "(" << pct(a.zSegs, st.total) << "%/" << pct(a.zSegs, a.hasRevL0) << "%)"
+                << " zZone=" << a.zZone << "(" << pct(a.zZone, st.total) << "%/" << pct(a.zZone, a.hasRevL0) << "%)"
+                << " expands=" << a.expands << "(" << pct(a.expands, st.total) << "%/" << pct(a.expands, a.hasRevL0) << "%)"
+                << " trend=" << a.classifyTrend << "(" << pct(a.classifyTrend, st.total) << "%/" << pct(a.classifyTrend, a.hasRevL0) << "%)\n"
+                << "    third=" << a.thirdBreak << "(" << pct(a.thirdBreak, st.total) << "%/" << pct(a.thirdBreak, a.hasRevL0) << "%)"
+                << " online=" << a.firstOnline << "(" << pct(a.firstOnline, st.total) << "%/" << pct(a.firstOnline, a.hasRevL0) << "%)"
+                << " tfp=" << a.trendForming << "(" << pct(a.trendForming, st.total) << "%/" << pct(a.trendForming, a.hasRevL0) << "%)"
+                << " anyGeom=" << a.anyGeom << "(" << pct(a.anyGeom, st.total) << "%/" << pct(a.anyGeom, a.hasRevL0) << "%)\n";
+    }
+  }
+
+  // Part B
+  std::cout << "[Part B: Gate yield & agreement]\n";
+  uint64_t totalSegs = st.total * (uint64_t)st.segLen;
+  for (int r = 0; r < 3; ++r) {
+    std::cout << "  Rule=" << RULE_NAME[r] << ":\n";
+    for (int v = 0; v < 5; ++v) {
+      const auto& b = st.bStats[r][v];
+      bool okSame = (b.sameAsBase == b.baseAllPassGate);
+      std::cout << "    " << std::setw(10) << VAR_NAME[v]
+                << " L0>=1:" << b.hasL0Block << "(" << pct(b.hasL0Block, st.total) << "%)"
+                << " cov:" << pct(b.coveredSegsSum, totalSegs) << "%"
+                << " L1seed:" << b.hasL1Center << "(" << pct(b.hasL1Center, st.total) << "%)"
+                << " sameT:" << b.sameAsBase << "(" << pct(b.sameAsBase, st.total) << "%)"
+                << (okSame ? " [EQ_OK]" : " [EQ_MISMATCH!!]")
+                << " depth=[" << b.depthHist[0] << "," << b.depthHist[1] << ","
+                << b.depthHist[2] << "," << b.depthHist[3] << "," << b.depthHist[4] << "," << b.depthHist[5] << "]\n";
+    }
+  }
+
+  // Part C
+  std::cout << "[Part C: Nine-ext groups, gated nine-upgrades, leading segments]\n";
+  std::cout << "  Lead (CanSeed 0 = false): " << st.leadNoSeed0 << " (" << pct(st.leadNoSeed0, st.total) << "%)"
+            << " | laterSeed: " << st.leadNoSeed0ButLater << " (" << pct(st.leadNoSeed0ButLater, st.total) << "%)\n";
+  const auto& c9 = st.c9CapStats;
+  std::cout << "  C9 L0 CapWindows=" << c9.capWindows
+            << " g1=" << pct(c9.capG1Seed, c9.capWindows) << "%"
+            << " g2=" << c9.capG2Seed << "(" << pct(c9.capG2Seed, c9.capWindows) << "%)"
+            << " g3=" << c9.capG3Seed << "(" << pct(c9.capG3Seed, c9.capWindows) << "%)"
+            << " all3=" << c9.capAll3Seed << "(" << pct(c9.capAll3Seed, c9.capWindows) << "%)\n";
+  std::cout << "  C9 L0 NineAtWins=" << c9.nineAtWindows
+            << " g2=" << c9.nineAtG2Seed << "(" << pct(c9.nineAtG2Seed, c9.nineAtWindows) << "%)"
+            << " g3=" << c9.nineAtG3Seed << "(" << pct(c9.nineAtG3Seed, c9.nineAtWindows) << "%)"
+            << " all3=" << c9.nineAtAll3Seed << "(" << pct(c9.nineAtAll3Seed, c9.nineAtWindows) << "%)\n";
+  std::cout << "  RawSeq 9ExtSeqs=" << st.seqHasAny9Ext << "(" << pct(st.seqHasAny9Ext, st.total) << "%)"
+            << " firstWin g2=" << pct(st.seq9G2Seed, st.seqHasAny9Ext) << "%"
+            << " g3=" << pct(st.seq9G3Seed, st.seqHasAny9Ext) << "%"
+            << " all3=" << pct(st.seq9All3Seed, st.seqHasAny9Ext) << "%"
+            << " | AllRaw9ExtWins=" << st.all9ExtWins
+            << " g2=" << pct(st.all9ExtG2, st.all9ExtWins) << "%"
+            << " g3=" << pct(st.all9ExtG3, st.all9ExtWins) << "%"
+            << " all3=" << pct(st.all9ExtAll3, st.all9ExtWins) << "%\n";
+  std::cout << "  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):\n";
+  uint64_t baseNineBlk = st.bStats[R_C9][V_BASE].nineUpgBlocksL0;
+  uint64_t baseNineSeq = st.bStats[R_C9][V_BASE].hasNineUpgL0;
+  for (int v = 0; v < 5; ++v) {
+    const auto& b = st.bStats[R_C9][v];
+    std::cout << "    " << std::setw(10) << VAR_NAME[v]
+              << " blocks=" << b.nineUpgBlocksL0 << " (" << pct(b.nineUpgBlocksL0, baseNineBlk) << "% of Base)"
+              << " seqs=" << b.hasNineUpgL0 << " (" << pct(b.hasNineUpgL0, baseNineSeq) << "% of Base, "
+              << pct(b.hasNineUpgL0, st.total) << "% of Total)\n";
+  }
+  std::cout.flush();
+}
+
+// Export diverse samples for Lean kernel cross-check!
+inline void exportSamples(const std::string& path) {
+  std::ofstream out(path);
+  std::mt19937_64 rng(202612051234ULL);
+  int exported = 0;
+  // Generate 60 diverse sequences of lengths 6..18 in 0..5 covering Base, G1F, G1V, G2F, G2V differences & reversed blocks & 9-ext
+  int gotDiffG1FV_C9 = 0, gotDiffG2FV_C9 = 0, gotDiffG1FV_NC = 0, gotRevL0 = 0, gotNine = 0, gotPlain = 0;
+  for (int trial = 0; trial < 200000 && exported < 60; ++trial) {
+    int segLen = 6 + (trial % 13); // 6..18
+    int maxVal = 5;
+    int16_t ps[MAXN + 1];
+    std::uniform_int_distribution<int> dInit(0, maxVal);
+    ps[0] = (int16_t)dInit(rng);
+    int dir = (rng() & 1) ? 1 : -1;
+    if (ps[0] == maxVal) dir = -1;
+    if (ps[0] == 0) dir = 1;
+    for (int i = 0; i < segLen; ++i) {
+      if (dir == 1) {
+        std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+        ps[i + 1] = (int16_t)dist(rng);
+      } else {
+        std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+        ps[i + 1] = (int16_t)dist(rng);
+      }
+      dir = -dir;
+    }
+
+    Stage base;
+    base.n = segLen;
+    for (int i = 0; i <= segLen; ++i) base.raw[i] = i;
+    for (int i = 0; i < segLen; ++i) {
+      int16_t a = ps[i], b = ps[i + 1];
+      base.items[i] = {(int16_t)(a < b ? 1 : -1), std::min(a, b), std::max(a, b)};
+      base.realStart[i] = a; base.realEnd[i] = b; base.isRev[i] = 0;
+    }
+    Cache bc;
+    bc.init(base.items, segLen);
+
+    TowerLite t[3][5];
+    for (int r = 0; r < 3; ++r) {
+      runTowerLite(base, bc, r, 0, false, false, t[r][V_BASE]);
+      runTowerLite(base, bc, r, 1, true,  false, t[r][V_G1F]);
+      runTowerLite(base, bc, r, 1, false, false, t[r][V_G1V]);
+      runTowerLite(base, bc, r, 2, true,  false, t[r][V_G2F]);
+      runTowerLite(base, bc, r, 2, false, false, t[r][V_G2V]);
+    }
+
+    bool pick = false;
+    if (!t[R_C9][V_G1F].sameCuts(t[R_C9][V_G1V]) && gotDiffG1FV_C9 < 12) { gotDiffG1FV_C9++; pick = true; }
+    else if (!t[R_C9][V_G2F].sameCuts(t[R_C9][V_G2V]) && gotDiffG2FV_C9 < 12) { gotDiffG2FV_C9++; pick = true; }
+    else if (!t[R_NC][V_G1F].sameCuts(t[R_NC][V_G1V]) && gotDiffG1FV_NC < 10) { gotDiffG1FV_NC++; pick = true; }
+    else if (t[R_C9][V_BASE].hasRevL0 && gotRevL0 < 12) { gotRevL0++; pick = true; }
+    else if (t[R_C9][V_BASE].nineUpgBlocksL0 > 0 && gotNine < 8) { gotNine++; pick = true; }
+    else if (gotPlain < 6 && segLen >= 8) { gotPlain++; pick = true; }
+
+    if (!pick) continue;
+    exported++;
+    // Format: prices | for each rule (0..2) x var (0..4): cuts as nested lists
+    out << "SAMPLE " << exported << " ";
+    for (int i = 0; i <= segLen; ++i) out << (i ? "," : "") << ps[i];
+    out << "\n";
+    for (int r = 0; r < 3; ++r) {
+      for (int v = 0; v < 5; ++v) {
+        out << r << " " << v << " " << t[r][v].depth << " "
+            << t[r][v].l0Covered << " " << (t[r][v].l1HasSeed ? 1 : 0) << " "
+            << (t[r][v].hasRevL0 ? 1 : 0) << " " << t[r][v].nineUpgBlocksL0 << " ";
+        // Emit cuts
+        out << "[";
+        for (int d = 0; d < t[r][v].depth; ++d) {
+          if (d) out << ",";
+          out << "[";
+          for (int k = 0; k < t[r][v].rowLen[d]; ++k) {
+            if (k) out << ",";
+            out << t[r][v].rawCuts[d][k];
+          }
+          out << "]";
+        }
+        out << "]\n";
+      }
+    }
+  }
+  std::cout << "Exported " << exported << " samples to " << path
+            << " (diffG1FV_C9=" << gotDiffG1FV_C9
+            << " diffG2FV_C9=" << gotDiffG2FV_C9
+            << " diffG1FV_NC=" << gotDiffG1FV_NC
+            << " revL0=" << gotRevL0
+            << " nine=" << gotNine << ")\n";
+}
+
+} // namespace fm2493
+
+int main(int argc, char** argv) {
+  using namespace fm2493;
+  std::string mode = (argc > 1) ? argv[1] : "quick";
+
+  if (mode == "samples") {
+    std::string path = (argc > 2) ? argv[2] : "/Volumes/AgentStorage/fm/tmp/fm-pre-2493-measure/samples_2493.txt";
+    exportSamples(path);
+    return 0;
+  }
+
+  if (mode == "quick") {
+    for (int len = 6; len <= 11; ++len) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runExhaustive(5, len, 4);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Exhaustive 0..5 len=" + std::to_string(len), st, dt);
+    }
+    return 0;
+  }
+
+  if (mode == "full") {
+    // 1. Exhaustive 0..5 len 6..13
+    for (int len = 6; len <= 13; ++len) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runExhaustive(5, len, 4);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Exhaustive 0..5 len=" + std::to_string(len), st, dt);
+    }
+    // 2. Exhaustive 0..4 len 9..14
+    for (int len = 9; len <= 14; ++len) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runExhaustive(4, len, 4);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Exhaustive 0..4 len=" + std::to_string(len), st, dt);
+    }
+    // 3. Random long zigzags
+    struct RandCfg { int maxV; int len; uint64_t cnt; uint64_t seed; const char* tag; };
+    RandCfg cfgs[] = {
+      {5,  40, 100000, 2026120501ULL, "Random 0..5 len=40 N=100k seed=2026120501"},
+      {15, 40, 100000, 2026120502ULL, "Random 0..15 len=40 N=100k seed=2026120502"},
+      {5,  60, 100000, 2026120503ULL, "Random 0..5 len=60 N=100k seed=2026120503"},
+      {15, 60, 100000, 2026120504ULL, "Random 0..15 len=60 N=100k seed=2026120504"},
+      {20, 80,  50000, 2026120505ULL, "Random 0..20 len=80 N=50k seed=2026120505"},
+    };
+    for (const auto& c : cfgs) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runRandomBatch(c.maxV, c.len, c.cnt, c.seed, 4);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport(c.tag, st, dt);
+    }
+    return 0;
+  }
+
+  std::cerr << "Unknown mode: " << mode << "\n";
+  return 1;
+}

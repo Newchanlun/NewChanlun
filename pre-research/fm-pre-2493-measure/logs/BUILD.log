@@ -1,0 +1,67 @@
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (0.61s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.74s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.72s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.68s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.62s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.80s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.67s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.72s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.70s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.68s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.83s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.70s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.66s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.67s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.73s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.81s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.71s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (1.97s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (3.89s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.49s)
+[BUILD] Chan.Proofs.Fm10bExpandBranch
+[OK] Chan.Proofs.Fm10bExpandBranch (2.71s)
+[BUILD] ChanExplore.Measure2493.BaseDefs
+[OK] ChanExplore.Measure2493.BaseDefs (1.50s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.78s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.73s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.73s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.76s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.99s)
+[BUILD] ChanExplore.Measure2493.PartAConsumers
+[OK] ChanExplore.Measure2493.PartAConsumers (11.04s)
+[BUILD] ChanExplore.Measure2493.NoCapUpperTheorems
+[OK] ChanExplore.Measure2493.NoCapUpperTheorems (7.06s)
+[BUILD] ChanExplore.Measure2493.NoCapUpperCandidates
+[OK] ChanExplore.Measure2493.NoCapUpperCandidates (2.92s)
+[BUILD] ChanExplore.Measure2493.PartBGates
+[OK] ChanExplore.Measure2493.PartBGates (5.14s)
+[BUILD] ChanExplore.Measure2493.PartBUpperShape
+[OK] ChanExplore.Measure2493.PartBUpperShape (4.26s)
+[BUILD] ChanExplore.Measure2493.CrossCheck
+[OK] ChanExplore.Measure2493.CrossCheck (14.45s)
+DONE: 33 modules up to date.

@@ -1,0 +1,590 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <vector>
+
+namespace chan {
+
+struct Seg {
+  int dir; // +1 = up, -1 = down
+  int lo;
+  int hi;
+  int srcFirst;
+  int srcLast;
+
+  inline int zigStart() const { return dir == 1 ? lo : hi; }
+  inline int zigEnd() const { return dir == 1 ? hi : lo; }
+};
+
+struct Center {
+  int start;
+  int stop;
+  int coreLo;
+  int coreHi;
+  int zDD;
+  int zGG;
+  int firstDir;
+};
+
+struct Stage {
+  std::vector<Seg> items;
+  std::vector<int> raw;
+  // For level 1+ tracking of underlying base endpoints of each segment
+  std::vector<int> realStart;
+  std::vector<int> realEnd;
+  std::vector<bool> isReversed;
+};
+
+inline Stage stageFromPrices(const std::vector<int>& ps) {
+  Stage st;
+  int n = (int)ps.size() - 1;
+  st.items.reserve(n);
+  st.raw.resize(n + 1);
+  st.realStart.resize(n);
+  st.realEnd.resize(n);
+  st.isReversed.assign(n, false);
+  for (int i = 0; i <= n; ++i) st.raw[i] = i;
+  for (int i = 0; i < n; ++i) {
+    int a = ps[i], b = ps[i + 1];
+    int d = (a < b) ? 1 : -1;
+    int lo = std::min(a, b), hi = std::max(a, b);
+    st.items.push_back({d, lo, hi, i, i + 1});
+    st.realStart[i] = a;
+    st.realEnd[i] = b;
+  }
+  return st;
+}
+
+struct StageCache {
+  const std::vector<Seg>* xs = nullptr;
+  int n = 0;
+  std::vector<int> ext; // ext[i] = stop index (i + extRun), or 0 if cannot seed
+  std::vector<int> fst; // fst[i] = firstSeedFrom(i), or n if none
+
+  void init(const std::vector<Seg>& segs) {
+    xs = &segs;
+    n = (int)segs.size();
+    ext.assign(n, 0);
+    fst.assign(n + 1, n);
+    for (int i = n - 1; i >= 0; --i) {
+      if (i + 3 <= n) {
+        int clo = std::max({segs[i].lo, segs[i + 1].lo, segs[i + 2].lo});
+        int chi = std::min({segs[i].hi, segs[i + 1].hi, segs[i + 2].hi});
+        if (clo <= chi) {
+          int j = i + 3;
+          while (j < n && std::max(clo, segs[j].lo) <= std::min(chi, segs[j].hi)) {
+            ++j;
+          }
+          ext[i] = j;
+        }
+      }
+      fst[i] = (ext[i] > 0) ? i : fst[i + 1];
+    }
+  }
+
+  inline bool canSeed(int i) const { return i >= 0 && i + 3 <= n && ext[i] >= i + 3; }
+  inline int extRun(int i) const { return (i >= 0 && i < n && ext[i] > 0) ? (ext[i] - i) : 0; }
+  inline int firstSeedFrom(int i) const { return (i <= n) ? fst[i] : n; }
+
+  inline bool window(int i, int j, Center& out) const {
+    if (i < 0 || j > n || j < i + 3) return false;
+    if (ext[i] < j) return false;
+    const auto& s = *xs;
+    int clo = std::max({s[i].lo, s[i + 1].lo, s[i + 2].lo});
+    int chi = std::min({s[i].hi, s[i + 1].hi, s[i + 2].hi});
+    int dd = clo, gg = chi;
+    int fd = s[i].dir;
+    for (int t = i; t < j; ++t) {
+      if (s[t].dir == fd) {
+        dd = std::min(dd, s[t].lo);
+        gg = std::max(gg, s[t].hi);
+      }
+    }
+    out = {i, j, clo, chi, dd, gg, fd};
+    return true;
+  }
+
+  inline bool triHullsOverlap(int i) const {
+    if (i < 0 || i + 9 > n) return false;
+    const auto& s = *xs;
+    int lo0 = std::min({s[i].lo, s[i + 1].lo, s[i + 2].lo});
+    int hi0 = std::max({s[i].hi, s[i + 1].hi, s[i + 2].hi});
+    int lo1 = std::min({s[i + 3].lo, s[i + 4].lo, s[i + 5].lo});
+    int hi1 = std::max({s[i + 3].hi, s[i + 4].hi, s[i + 5].hi});
+    int lo2 = std::min({s[i + 6].lo, s[i + 7].lo, s[i + 8].lo});
+    int hi2 = std::max({s[i + 6].hi, s[i + 7].hi, s[i + 8].hi});
+    return std::max({lo0, lo1, lo2}) <= std::min({hi0, hi1, hi2});
+  }
+
+  inline bool nineAt(int i) const {
+    return i >= 0 && i + 9 <= n && ext[i] >= i + 9 && triHullsOverlap(i);
+  }
+
+  static inline bool expandsWith(const Center& a, const Center& b) {
+    // gapUp hull: a.zGG < b.zDD; gapDown hull: b.zGG < a.zDD
+    if (a.zGG < b.zDD || b.zGG < a.zDD) return false;
+    return (a.coreHi < b.coreLo) || (b.coreHi < a.coreLo);
+  }
+
+  inline bool thirdShapeAt(const Center& z, int d, int k, int lenLimit) const {
+    if (k < 0 || k + 1 >= lenLimit) return false;
+    const auto& leave = (*xs)[k];
+    const auto& back = (*xs)[k + 1];
+    if (d == 1) {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && z.coreHi < leave.lo);
+      return pos && (z.coreHi < leave.hi) && (back.dir == -1) && (z.coreHi < back.lo);
+    } else {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && leave.hi < z.coreLo);
+      return pos && (leave.lo < z.coreLo) && (back.dir == 1) && (back.hi < z.coreLo);
+    }
+  }
+
+  inline int firstShapeIndex(const Center& z, int d, int lenLimit) const {
+    if (thirdShapeAt(z, d, z.stop - 1, lenLimit)) return z.stop - 1;
+    if (thirdShapeAt(z, d, z.stop, lenLimit)) return z.stop;
+    return -1;
+  }
+
+  inline bool thirdAt(const Center& z, int d, int k, int lenLimit) const {
+    return (z.start + 3 <= k) && (firstShapeIndex(z, d, lenLimit) == k);
+  }
+
+  inline int departureIndex(const Center& z, int d, int lenLimit) const {
+    int k0 = z.stop - 1;
+    if (thirdAt(z, d, k0, lenLimit)) return k0;
+    int k1 = z.stop;
+    if (thirdAt(z, d, k1, lenLimit)) return k1;
+    return -1;
+  }
+
+  inline bool hasExpansionAfter(const Center& z, int k, int lenLimit) const {
+    int m = firstSeedFrom(k + 1);
+    if (m >= lenLimit || m + 3 > lenLimit) return false;
+    int maxStop = std::min(ext[m], lenLimit);
+    Center nxt;
+    for (int r = m + 3; r <= maxStop; ++r) {
+      if (window(m, r, nxt) && expandsWith(z, nxt)) return true;
+    }
+    return false;
+  }
+
+  inline bool blockExtWithin(int bound, int i, int j) const {
+    // extRun (xs.extract i j) start <= bound for all start in [0, j-i)
+    for (int s = i; s < j; ++s) {
+      if (ext[s] > 0) {
+        int len = std::min(ext[s], j) - s;
+        if (len > bound) return false;
+      }
+    }
+    return true;
+  }
+
+  inline bool earlyTimingPullback(int seed, int j) const {
+    if (j > n || seed + 3 > j) return false;
+    int maxE = std::min({j, seed + 9, ext[seed]});
+    Center z, nxt;
+    for (int e = seed + 3; e <= maxE; ++e) {
+      if (!window(seed, e, z)) continue;
+      int k = departureIndex(z, 1, j);
+      if (k < 0) k = departureIndex(z, -1, j);
+      if (k >= 0) {
+        int m = firstSeedFrom(k + 1);
+        if (m < j && m + 3 <= j && j <= ext[m] && (j - m) <= 9) {
+          if (window(m, j, nxt) && expandsWith(z, nxt)) return true;
+        }
+      }
+    }
+    return false;
+  }
+};
+
+enum class GateKind { None, Gate1, Gate2 };
+enum class GateMode { None, Filter, Veto };
+enum class RuleKind { CarryNine, NoCap, SameLevel0 };
+
+inline bool passGate(const std::vector<Seg>& xs, int i, int j, GateKind g) {
+  if (g == GateKind::None) return true;
+  int n = (int)xs.size();
+  if (i < 0 || j <= i || j > n) return false;
+  if (((j - i) & 1) == 0) return false; // odd length
+  const Seg& a = xs[i];
+  const Seg& b = xs[j - 1];
+  int p0 = a.zigStart();
+  int pn = b.zigEnd();
+  if (a.dir == 1) {
+    if (p0 > pn) return false;
+  } else {
+    if (pn > p0) return false;
+  }
+  if (g == GateKind::Gate1) return true;
+  // Gate2: hull directed endpoints match real endpoints
+  int lo = a.lo, hi = a.hi;
+  for (int t = i + 1; t < j; ++t) {
+    if (xs[t].lo < lo) lo = xs[t].lo;
+    if (xs[t].hi > hi) hi = xs[t].hi;
+  }
+  int uStart = (a.dir == 1) ? lo : hi;
+  int uEnd = (a.dir == 1) ? hi : lo;
+  return (uStart == p0) && (uEnd == pn);
+}
+
+// Compute winner end j for a given rule, gate, mode at depth k, start i. Returns -1 if none.
+// Optional outKind for CarryNine: 0=ordinary(<9), 1=nineUpgrade, 2=path2Upgrade, 3=nineCapOrd
+inline int ruleWinner(const StageCache& sc, RuleKind rk, GateKind gk, GateMode gm,
+                      int depth, int i, int* outKind = nullptr) {
+  if (outKind) *outKind = -1;
+  const auto& xs = *sc.xs;
+  int n = sc.n;
+
+  if (rk == RuleKind::SameLevel0) {
+    if (depth != 0) return -1;
+    int j = i + 3;
+    if (j <= n && sc.canSeed(i)) {
+      if (passGate(xs, i, j, gk)) {
+        if (outKind) *outKind = 0;
+        return j;
+      }
+    }
+    return -1;
+  }
+
+  if (rk == RuleKind::NoCap) {
+    int seed = sc.firstSeedFrom(i);
+    if (seed >= n) return -1;
+    // Helper: firstBreakOrExpand? on prefix length t, with optional gate filter
+    auto scanPrefix = [&](int t, bool filterGate) -> int {
+      if (seed + 3 > t) return -1;
+      int zStop = std::min(sc.ext[seed], t);
+      if (zStop < seed + 3 || zStop >= t) return -1; // next = xs[z.stop]? must exist and not extend
+      Center z;
+      if (!sc.window(seed, zStop, z)) return -1;
+      // Note: ext[seed] is maximal in full xs, and zStop < t means zStop == ext[seed], so xs[zStop] does not extend z.
+      int start = zStop - 1;
+      for (int k = start; k + 1 < t; ++k) {
+        const Seg& leave = xs[k];
+        const Seg& back = xs[k + 1];
+        int side = -back.dir;
+        bool crosses = (side == 1) ? (z.coreHi < leave.hi) : (leave.lo < z.coreLo);
+        bool gap = (side == 1) ? (z.coreHi < leave.lo) : (leave.hi < z.coreLo);
+        bool third = sc.thirdAt(z, side, k, t);
+        int cutEnd = gap ? k : (k + 1);
+        bool hit = third || (k <= z.stop && z.start + 3 <= k && crosses && sc.hasExpansionAfter(z, k, t));
+        if (hit) {
+          if (!filterGate || passGate(xs, i, cutEnd, gk)) return cutEnd;
+        }
+      }
+      return -1;
+    };
+
+    if (gk == GateKind::None || gm == GateMode::Veto) {
+      int win = -1;
+      for (int t = seed + 4; t <= n; ++t) {
+        int c = scanPrefix(t, false);
+        if (c >= 0) { win = c; break; }
+      }
+      if (win < 0) return -1;
+      if (gk != GateKind::None && !passGate(xs, i, win, gk)) return -1;
+      if (outKind) *outKind = 0;
+      return win;
+    } else {
+      // Filter mode: skip cutEnd failing gate inside scanStep and across prefixes
+      for (int t = seed + 4; t <= n; ++t) {
+        int c = scanPrefix(t, true);
+        if (c >= 0) {
+          if (outKind) *outKind = 0;
+          return c;
+        }
+      }
+      return -1;
+    }
+  }
+
+  // RuleKind::CarryNine (default params: coreBroken, afterNine, mayIncludeFirst, searchLead=true)
+  int seed = sc.firstSeedFrom(i);
+  if (seed >= n) return -1;
+  int cap = seed + 9;
+  bool hasCapWin = (cap <= n && sc.ext[seed] >= cap);
+
+  auto evalCarry = [&](bool filterGate) -> std::pair<int, int> {
+    int ordJ = -1, ordK = -1;
+    for (int j = seed + 3; j <= n; ++j) {
+      int cls = -1, kind = -1;
+      if (cap <= j && hasCapWin) {
+        if (j == cap) {
+          if (sc.nineAt(seed)) { cls = 1; kind = 1; }
+          else { cls = 0; kind = 3; }
+        }
+      } else if (sc.earlyTimingPullback(seed, j) && sc.blockExtWithin(9, i, j)) {
+        cls = 1; kind = 2;
+      } else if (cap <= j) {
+        cls = -1;
+      } else {
+        if (j == sc.ext[seed] && j < n) { cls = 0; kind = 0; }
+      }
+      if (cls < 0) continue;
+      if (filterGate && !passGate(xs, i, j, gk)) continue;
+      if (cls == 1) return {j, kind}; // smallest j with class 1 gets score 2 and wins!
+      if (cls == 0) { ordJ = j; ordK = kind; }
+    }
+    return {ordJ, ordK};
+  };
+
+  if (gk == GateKind::None || gm == GateMode::Veto) {
+    auto [win, kind] = evalCarry(false);
+    if (win < 0) return -1;
+    if (gk != GateKind::None && !passGate(xs, i, win, gk)) return -1;
+    if (outKind) *outKind = kind;
+    return win;
+  } else {
+    auto [win, kind] = evalCarry(true);
+    if (win < 0) return -1;
+    if (outKind) *outKind = kind;
+    return win;
+  }
+}
+
+struct TowerResult {
+  std::vector<std::vector<int>> localCuts;
+  std::vector<std::vector<int>> rawCuts;
+  std::vector<Stage> stages; // stages[0] = base, stages[k] = stage at depth k, top = stages.back()
+  std::vector<int> l0Kinds;  // carryNine block kinds at L0
+  int l0Covered = 0;
+  int l0ReversedCount = 0;
+  bool anyReversedInTower = false;
+  bool l1HasSeed = false;
+  bool allBlocksPassGate1 = true;
+  bool allBlocksPassGate2 = true;
+};
+
+inline Stage coarsenStage(const Stage& s, const std::vector<int>& cuts) {
+  Stage up;
+  int m = (int)cuts.size() - 1;
+  up.items.reserve(m);
+  up.raw.resize(m + 1);
+  up.realStart.resize(m);
+  up.realEnd.resize(m);
+  up.isReversed.resize(m);
+  for (int p = 0; p <= m; ++p) up.raw[p] = s.raw[cuts[p]];
+  for (int p = 0; p < m; ++p) {
+    int a = cuts[p], b = cuts[p + 1];
+    int d = s.items[a].dir;
+    int lo = s.items[a].lo, hi = s.items[a].hi;
+    int sf = s.items[a].srcFirst, sl = s.items[b - 1].srcLast;
+    for (int t = a + 1; t < b; ++t) {
+      lo = std::min(lo, s.items[t].lo);
+      hi = std::max(hi, s.items[t].hi);
+    }
+    up.items.push_back({d, lo, hi, sf, sl});
+    int p0 = s.realStart[a];
+    int pn = s.realEnd[b - 1];
+    up.realStart[p] = p0;
+    up.realEnd[p] = pn;
+    bool rev = (d == 1) ? (pn < p0) : (p0 < pn);
+    up.isReversed[p] = rev;
+  }
+  return up;
+}
+
+inline TowerResult runTower(const Stage& base, RuleKind rk, GateKind gk = GateKind::None, GateMode gm = GateMode::None) {
+  TowerResult res;
+  res.stages.push_back(base);
+  int depth = 0;
+  while (true) {
+    const Stage& cur = res.stages.back();
+    StageCache sc;
+    sc.init(cur.items);
+    if (depth == 1) {
+      res.l1HasSeed = (sc.firstSeedFrom(0) < sc.n);
+    }
+    std::vector<int> cuts;
+    cuts.push_back(0);
+    int i = 0;
+    while (true) {
+      int kind = -1;
+      int j = ruleWinner(sc, rk, gk, gm, depth, i, &kind);
+      if (j < 0) break;
+      if (depth == 0) res.l0Kinds.push_back(kind);
+      if (!passGate(cur.items, i, j, GateKind::Gate1)) res.allBlocksPassGate1 = false;
+      if (!passGate(cur.items, i, j, GateKind::Gate2)) res.allBlocksPassGate2 = false;
+      cuts.push_back(j);
+      i = j;
+    }
+    if (cuts.size() < 2) break;
+    if (depth == 0) res.l0Covered = cuts.back();
+    std::vector<int> rcuts;
+    rcuts.reserve(cuts.size());
+    for (int c : cuts) rcuts.push_back(cur.raw[c]);
+    res.localCuts.push_back(cuts);
+    res.rawCuts.push_back(rcuts);
+    Stage nxt = coarsenStage(cur, cuts);
+    for (bool rev : nxt.isReversed) {
+      if (rev) {
+        if (depth == 0) res.l0ReversedCount++;
+        res.anyReversedInTower = true;
+      }
+    }
+    res.stages.push_back(std::move(nxt));
+    depth++;
+  }
+  return res;
+}
+
+// Relabel a stage's items with real netDir (flat keeps firstDir, reversed flips dir)
+inline std::vector<Seg> relabelNetDir(const Stage& st) {
+  std::vector<Seg> out = st.items;
+  for (size_t i = 0; i < out.size(); ++i) {
+    if (st.isReversed[i]) out[i].dir = -out[i].dir;
+  }
+  return out;
+}
+
+// Check A-item consumer differences on stage st (typically level 1 of a tower)
+struct ConsumerDiffs {
+  bool hasReversed = false;
+  bool zSegsDiff = false;
+  bool zZoneDiff = false;
+  bool expandsDiff = false;
+  bool classifyTrendDiff = false;
+  bool thirdBreakDiff = false;   // thirdAt / departureIndex? / destroyed
+  bool firstOnlineDiff = false;  // firstOnlineBreakOrExpand? / noCap L1 block
+  bool trendFormingDiff = false; // TrendFormingProspect
+  bool anyGeomConsumerDiff = false; // any of zSegs..trendForming
+  // Note: DirectedEndpoints fails whenever hasReversed = true!
+};
+
+inline ConsumerDiffs checkLevel1Consumers(const Stage& st) {
+  ConsumerDiffs d;
+  int m = (int)st.items.size();
+  for (int i = 0; i < m; ++i) if (st.isReversed[i]) { d.hasReversed = true; break; }
+  if (!d.hasReversed) return d;
+
+  std::vector<Seg> netItems = relabelNetDir(st);
+  StageCache sc0, sc1;
+  sc0.init(st.items);
+  sc1.init(netItems);
+
+  // 1. Check all maximal centers (and all valid windows) for zSegs & zZone differences
+  // For canonical comparison: check every valid center window [a, b) (specifically maximal windows and all windows)
+  // Wait: let's check both maximal centers and all valid windows (they agree on start/stop since range unchanged).
+  // Actually, checking all valid windows [i, j) where window? isSome:
+  std::vector<Center> c0All, c1All;
+  for (int i = 0; i + 3 <= m; ++i) {
+    if (!sc0.canSeed(i)) continue;
+    int maxJ = sc0.ext[i];
+    for (int j = i + 3; j <= maxJ; ++j) {
+      Center z0, z1;
+      sc0.window(i, j, z0);
+      sc1.window(i, j, z1);
+      // Compare zSegs membership
+      for (int t = i; t < j; ++t) {
+        bool in0 = (st.items[t].dir == st.items[i].dir);
+        bool in1 = (netItems[t].dir == netItems[i].dir);
+        if (in0 != in1) d.zSegsDiff = true;
+      }
+      if (z0.zDD != z1.zDD || z0.zGG != z1.zGG) d.zZoneDiff = true;
+      // Compare departureIndex? / destroyed
+      for (int side : {1, -1}) {
+        if (sc0.departureIndex(z0, side, m) != sc1.departureIndex(z1, side, m)) {
+          d.thirdBreakDiff = true;
+        }
+      }
+      // Compare TrendFormingProspect at cut = m (single center)
+      for (int side : {1, -1}) {
+        auto tfp = [&](const StageCache& sc, const std::vector<Seg>& xs, const Center& z) -> bool {
+          int k = sc.departureIndex(z, side, m);
+          if (k < 0) return false;
+          for (int t = k + 2; t < m; ++t) {
+            if (side == 1 ? !(z.coreHi < xs[t].lo) : !(xs[t].hi < z.coreLo)) return false;
+          }
+          const Seg& lv = xs[k];
+          for (int t = k + 2; t < m; ++t) {
+            if (xs[t].dir == side && (side == 1 ? lv.hi < xs[t].hi : xs[t].lo < lv.lo)) return true;
+          }
+          return false;
+        };
+        if (tfp(sc0, st.items, z0) != tfp(sc1, netItems, z1)) d.trendFormingDiff = true;
+      }
+      c0All.push_back(z0);
+      c1All.push_back(z1);
+    }
+  }
+
+  // 2. Check all disjoint center pairs (z1.stop <= z2.start) for expandsWith and classifyTrend (on Finished [0, m))
+  // To be exact for Finished accounted condition: check pairs (a, b) with a.stop <= b.start;
+  // for classifyTrend specifically check valid Finished accounting [0, m) or greedy maximal centers!
+  // Let's collect greedy maximal centers (a canonical valid Finished if we take non-overlapping maximal centers):
+  std::vector<int> greedyIdx;
+  {
+    int pos = 0;
+    while (pos + 3 <= m) {
+      int s = sc0.firstSeedFrom(pos);
+      if (s >= m) break;
+      int e = sc0.ext[s];
+      greedyIdx.push_back(s);
+      greedyIdx.push_back(e);
+      pos = e;
+    }
+  }
+  // Check expandsWith over all disjoint pairs
+  for (size_t a = 0; a < c0All.size(); ++a) {
+    for (size_t b = 0; b < c0All.size(); ++b) {
+      if (c0All[a].stop <= c0All[b].start) {
+        if (StageCache::expandsWith(c0All[a], c0All[b]) != StageCache::expandsWith(c1All[a], c1All[b])) {
+          d.expandsDiff = true;
+        }
+      }
+    }
+  }
+  // Check classifyTrend over the greedy maximal non-overlapping centers (always a valid Finished [0, m)!)
+  if (greedyIdx.size() >= 4) {
+    auto classify = [&](const StageCache& sc) -> int {
+      int cnt = (int)greedyIdx.size() / 2;
+      std::vector<Center> zs(cnt);
+      for (int q = 0; q < cnt; ++q) sc.window(greedyIdx[2 * q], greedyIdx[2 * q + 1], zs[q]);
+      bool allUp = true, allDn = true;
+      for (int q = 0; q + 1 < cnt; ++q) {
+        if (!(zs[q].zGG < zs[q + 1].zDD)) allUp = false;
+        if (!(zs[q + 1].zGG < zs[q].zDD)) allDn = false;
+      }
+      if (allUp) return 1;
+      if (allDn) return -1;
+      return 0;
+    };
+    if (classify(sc0) != classify(sc1)) d.classifyTrendDiff = true;
+  }
+  // Also check if ANY disjoint pair of valid centers changes classifyTrend (for 2-center Finished covering [z1.start, z2.stop) when no unaccounted seed between)
+  if (!d.classifyTrendDiff) {
+    for (size_t a = 0; a < c0All.size() && !d.classifyTrendDiff; ++a) {
+      for (size_t b = 0; b < c0All.size(); ++b) {
+        if (c0All[a].stop <= c0All[b].start) {
+          // Verify accounted on [c0All[a].start, c0All[b].stop): no seed completely in [a.stop, b.start)
+          int midSeed = sc0.firstSeedFrom(c0All[a].stop);
+          if (midSeed + 3 <= c0All[b].start) continue;
+          auto cls2 = [](const Center& x, const Center& y) -> int {
+            if (x.zGG < y.zDD) return 1;
+            if (y.zGG < x.zDD) return -1;
+            return 0;
+          };
+          if (cls2(c0All[a], c0All[b]) != cls2(c1All[a], c1All[b])) {
+            d.classifyTrendDiff = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // 3. Check firstOnlineBreakOrExpand? (noCap L1 winner from i=0)
+  int w0 = ruleWinner(sc0, RuleKind::NoCap, GateKind::None, GateMode::None, 1, 0);
+  int w1 = ruleWinner(sc1, RuleKind::NoCap, GateKind::None, GateMode::None, 1, 0);
+  if (w0 != w1) d.firstOnlineDiff = true;
+
+  d.anyGeomConsumerDiff = d.zSegsDiff || d.zZoneDiff || d.expandsDiff ||
+                          d.classifyTrendDiff || d.thirdBreakDiff ||
+                          d.firstOnlineDiff || d.trendFormingDiff;
+  return d;
+}
+
+} // namespace chan

@@ -51,6 +51,10 @@ open Chan.Defs.Base Chan.Defs.Alt Audit4
 def main (args : List String) : IO Unit := do
   IO.println "组 总数 C4坏开放 D1坏开放 D2坏开放 D3改写 未用 未用 C4坏确认 C7坏确认 D1坏确认 D2坏确认 C7坏开放"
   match args with
+  | ["part", direction, xi] =>
+    let d := if direction == "up" then Dir.up else Dir.down
+    let x := xi.toNat!
+    showS s!"{d == .up}:{x}" (dfs 3 15 12 d (d == .up) 0 x #[.ofNat x] {})
   | [pa,li,fr] =>
     let p := pa.toNat!
     for d in [Dir.up,.down] do
