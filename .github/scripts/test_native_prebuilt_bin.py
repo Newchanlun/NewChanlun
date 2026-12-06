@@ -453,6 +453,106 @@ class NativePrebuiltBinTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 1)
             self.assertIn("Prebuilt feature list mismatch", proc.stderr)
 
+    def test_unpack_bin_verifies_live_list_and_rejects_drift_or_count_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, _, native_log = _make_fake_repo(
+                root, base_tests=["a::b"], native_tests=["a::b", "n::d"]
+            )
+            bin_art = root / "art-bin"
+            unpacked = root / "unpacked/s_structure_session"
+            fake_git = ("1" * 40, "2" * 40)
+
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--build-log",
+                            str(native_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(bin_art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                env_out = root / "github.env"
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                            "--write-env",
+                            str(env_out),
+                        ]
+                    ),
+                    0,
+                )
+                self.assertTrue(unpacked.is_file())
+                env_map = dict(
+                    line.split("=", 1)
+                    for line in env_out.read_text(encoding="utf-8").splitlines()
+                    if "=" in line
+                )
+                self.assertEqual(env_map["PREBUILT_NATIVE_BIN"], str(unpacked.resolve()))
+                self.assertEqual(env_map["PREBUILT_NATIVE_SHA256"], MODULE.sha256_file(unpacked))
+                self.assertEqual(
+                    env_map["PREBUILT_NATIVE_METADATA_SHA256"],
+                    MODULE.sha256_file(bin_art / "metadata.json"),
+                )
+
+                # Live --list drift must fail closed and remove unpacked binary
+                unpacked2 = root / "unpacked2/s_structure_session"
+                with mock.patch.object(MODULE, "list_binary_tests", return_value=["a::b"]):
+                    self.assertEqual(
+                        MODULE.main(
+                            [
+                                "unpack-bin",
+                                "--bin-artifact",
+                                str(bin_art),
+                                "--rust-dir",
+                                str(rust),
+                                "--out-bin",
+                                str(unpacked2),
+                            ]
+                        ),
+                        1,
+                    )
+                self.assertFalse(unpacked2.exists())
+
+                # Metadata test_count mismatch must fail closed and remove unpacked binary
+                meta_path = bin_art / "metadata.json"
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                meta["test_count"] = 99
+                meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-bin",
+                            "--bin-artifact",
+                            str(bin_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked2),
+                        ]
+                    ),
+                    1,
+                )
+                self.assertFalse(unpacked2.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
