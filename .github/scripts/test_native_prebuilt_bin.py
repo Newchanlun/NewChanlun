@@ -808,6 +808,158 @@ class NativePrebuiltBinTest(unittest.TestCase):
                     1,
                 )
 
+    def test_delta_script_with_lpt_weights_balances_heavy_tests_and_rejects_unreadable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            base_tests = ["a::base"]
+            delta_tests = ["n::heavy_a", "n::heavy_b", "n::light_1", "n::light_2", "n::light_3", "n::light_4"]
+            rust, base_log, native_log = _make_fake_repo(
+                root, base_tests=base_tests, native_tests=base_tests + delta_tests
+            )
+            base_art = root / "art-base"
+            native_art = root / "art-native"
+            unpacked = root / "unpacked/s_structure_session"
+            out_base_list = root / "verified.bin.base"
+            out_feature_list = root / "verified.bin.feature"
+            fake_git = ("5" * 40, "6" * 40)
+
+            with (
+                mock.patch.object(MODULE, "git_identity", return_value=fake_git),
+                mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False),
+            ):
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--profile",
+                            "base",
+                            "--build-log",
+                            str(base_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(base_art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "package-bin",
+                            "--build-log",
+                            str(native_log),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-dir",
+                            str(native_art),
+                            "--codec",
+                            "gzip",
+                        ]
+                    ),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(native_art),
+                            "--base-artifact",
+                            str(base_art),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(unpacked),
+                            "--out-base-list",
+                            str(out_base_list),
+                            "--out-feature-list",
+                            str(out_feature_list),
+                        ]
+                    ),
+                    0,
+                )
+
+            weights = root / "weights.tsv"
+            weights.write_text(
+                "20.00\tn::heavy_a\n15.00\tn::heavy_b\n0.10\tn::light_1\n0.10\tn::light_2\n",
+                encoding="utf-8",
+            )
+            executed_by_shard: list[list[str]] = []
+            for i in range(2):
+                ran_file = root / f"ran-{i}.txt"
+                env = dict(os.environ)
+                env.update(
+                    {
+                        "CI_DELTA_TARGETS": "bin",
+                        "CI_DELTA_PREBUILT_BIN": str(unpacked),
+                        "CI_DELTA_BASE_LIST": str(out_base_list),
+                        "CI_DELTA_FEATURE_LIST": str(out_feature_list),
+                        "CI_DELTA_WEIGHTS_FILE": str(weights),
+                        "CI_TEST_PART": f"{i}/2",
+                        "RECORD_RAN_FILE": str(ran_file),
+                    }
+                )
+                proc = subprocess.run(
+                    [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                    cwd=rust,
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                ran = [line for line in ran_file.read_text(encoding="utf-8").splitlines() if line]
+                executed_by_shard.append(ran)
+
+            all_ran = [t for shard_ran in executed_by_shard for t in shard_ran]
+            self.assertEqual(sorted(all_ran), sorted(delta_tests))
+            self.assertEqual(len(all_ran), len(set(all_ran)))
+            # Heavy tests must be split across shard 0 and shard 1
+            heavy_shards = [i for i, shard_ran in enumerate(executed_by_shard) for t in shard_ran if "heavy_" in t]
+            self.assertEqual(len(set(heavy_shards)), 2)
+
+            # Unreadable weights file must fail closed
+            env_bad = dict(os.environ)
+            env_bad.update(
+                {
+                    "CI_DELTA_TARGETS": "bin",
+                    "CI_DELTA_PREBUILT_BIN": str(unpacked),
+                    "CI_DELTA_BASE_LIST": str(out_base_list),
+                    "CI_DELTA_FEATURE_LIST": str(out_feature_list),
+                    "CI_DELTA_WEIGHTS_FILE": str(root / "missing-weights.tsv"),
+                    "CI_TEST_PART": "0/2",
+                }
+            )
+            proc_bad = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=env_bad,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_bad.returncode, 1)
+            self.assertIn("Feature delta weights file unreadable", proc_bad.stderr)
+
+            # Checked-in s-native-delta-weights.tsv parses cleanly with positive finite weights
+            real_weights = SCRIPTS_DIR / "s-native-delta-weights.tsv"
+            self.assertTrue(real_weights.is_file())
+            parsed_count = 0
+            for raw in real_weights.read_text(encoding="utf-8").splitlines():
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                sec, name = line.split("\t", 1)
+                self.assertGreaterEqual(float(sec), 0.0)
+                self.assertTrue(name)
+                parsed_count += 1
+            self.assertGreaterEqual(parsed_count, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

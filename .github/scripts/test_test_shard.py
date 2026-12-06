@@ -412,6 +412,65 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertNotEqual(mutated.returncode, 0)
         self.assertIn("after --exact", mutated.stderr)
 
+    def test_plan_subcommand_partitions_disjoint_union_and_rejects_bad_inputs(self) -> None:
+        collected: list[list[str]] = []
+        stdin_text = "\n".join(reversed(NAMES)) + "\n"
+        for i in range(3):
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "plan",
+                    "--index",
+                    str(i),
+                    "--count",
+                    "3",
+                    "--weights",
+                    str(self.weights),
+                ],
+                input=stdin_text,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            collected.append([line for line in done.stdout.splitlines() if line])
+        flat = [name for group in collected for name in group]
+        self.assertEqual(sorted(flat), sorted(NAMES))
+        self.assertEqual(len(flat), len(set(flat)))
+        # slow_a and slow_b must land in different shards
+        homes = [i for i, group in enumerate(collected) for name in group if name.startswith("tests::slow_")]
+        self.assertEqual(len(set(homes)), 2)
+
+        # Duplicate test names rejected
+        dup = subprocess.run(
+            [sys.executable, str(SCRIPT), "plan", "--index", "0", "--count", "2", "--weights", str(self.weights)],
+            input="a::one\na::one\n",
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(dup.returncode, 0)
+        self.assertIn("Duplicate test names", dup.stderr)
+
+        # Empty stdin rejected
+        empty = subprocess.run(
+            [sys.executable, str(SCRIPT), "plan", "--index", "0", "--count", "2", "--weights", str(self.weights)],
+            input="\n",
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(empty.returncode, 0)
+        self.assertIn("Empty test list", empty.stderr)
+
+        # Invalid index rejected
+        bad_idx = subprocess.run(
+            [sys.executable, str(SCRIPT), "plan", "--index", "2", "--count", "2", "--weights", str(self.weights)],
+            input="a::one\n",
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(bad_idx.returncode, 0)
+        self.assertIn("Invalid shard index", bad_idx.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
