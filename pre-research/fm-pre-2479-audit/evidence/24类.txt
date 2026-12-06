@@ -1,0 +1,25 @@
+编号 | 底层顶点 | 切点 | 真实首尾 | 凸包 | 五元组
+A01 | [0,2,1,3,2,4,3] | [0,5] | (0, 4) | (0, 4) | odd,up,finish,start,aligned
+A02 | [1,2,0,1,0,3,2] | [0,5] | (1, 3) | (0, 3) | odd,up,finish,interior,aligned
+A03 | [0,2,1,5,1,4,3] | [0,5] | (0, 4) | (0, 5) | odd,up,interior,start,aligned
+A04 | [2,4,0,1,0,3,2] | [0,5] | (2, 3) | (0, 4) | odd,up,interior,interior,aligned
+A05 | [3,4,0,1,0,3,2] | [0,5] | (3, 3) | (0, 4) | odd,up,interior,interior,flat
+A06 | [4,5,0,1,0,3,2] | [0,5] | (4, 3) | (0, 5) | odd,up,interior,interior,reversed
+A07 | [4,2,3,2,3,0,1] | [0,5] | (4, 0) | (0, 4) | odd,down,start,finish,aligned
+A08 | [6,3,5,0,3,1,2] | [0,5] | (6, 1) | (0, 6) | odd,down,start,interior,aligned
+A09 | [2,1,3,2,3,0,1] | [0,5] | (2, 0) | (0, 3) | odd,down,interior,finish,aligned
+A10 | [2,0,4,3,4,1,2] | [0,5] | (2, 1) | (0, 4) | odd,down,interior,interior,aligned
+A11 | [1,0,4,3,4,1,2] | [0,5] | (1, 1) | (0, 4) | odd,down,interior,interior,flat
+A12 | [1,0,5,4,5,2,3] | [0,5] | (1, 2) | (0, 5) | odd,down,interior,interior,reversed
+A13 | [0,4,3,4,1,2] | [0,4] | (0, 1) | (0, 4) | even,up,interior,start,aligned
+A14 | [2,3,2,3,0,1] | [0,4] | (2, 0) | (0, 3) | even,up,interior,finish,reversed
+A15 | [0,3,2,3,0,1] | [0,4] | (0, 0) | (0, 3) | even,up,interior,bothEnds,flat
+A16 | [1,7,4,7,0,5,2,3] | [0,6] | (1, 2) | (0, 7) | even,up,interior,interior,aligned
+A17 | [1,4,3,4,0,4,1,2] | [0,6] | (1, 1) | (0, 4) | even,up,interior,interior,flat
+A18 | [3,4,0,3,1,2] | [0,4] | (3, 1) | (0, 4) | even,up,interior,interior,reversed
+A19 | [4,0,1,0,3,2] | [0,4] | (4, 3) | (0, 4) | even,down,start,interior,aligned
+A20 | [2,0,1,0,3,2] | [0,4] | (2, 3) | (0, 3) | even,down,finish,interior,reversed
+A21 | [3,0,1,0,3,2] | [0,4] | (3, 3) | (0, 3) | even,down,bothEnds,interior,flat
+A22 | [4,0,1,0,5,1,3,2] | [0,6] | (4, 3) | (0, 5) | even,down,interior,interior,aligned
+A23 | [3,0,1,0,4,0,3,2] | [0,6] | (3, 3) | (0, 4) | even,down,interior,interior,flat
+A24 | [1,0,4,0,3,2] | [0,4] | (1, 3) | (0, 4) | even,down,interior,interior,reversed

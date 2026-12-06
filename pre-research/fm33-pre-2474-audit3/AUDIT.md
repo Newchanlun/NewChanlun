@@ -148,3 +148,5 @@
 * [冷编](preuves/build.log)、[公理覆盖](preuves/files.log)、[26 例逐段](preuves/cases.log)、[11 笔抽样](preuves/sample.log)、[主干受锁声明](preuves/locks.txt)。
 
 从审计目录运行 `./run.sh lake env lean ../drafts/RawGate.lean` 可重算关键反例。字节核对脚本使用固定主干导出的 tmp/formal_math/Chan/Defs；抽样输入可由 `python3 drafts/sample.py` 生成。镜像分支 `wip/fm-pre-research-mirror`，本次提交标题 `mirror(pre-research): 2474-audit3`。提交生成后，实得 SHA 记入本地报告与交付回复；镜像内的本报告由承载它的 Git 提交标识。
+
+镜像提交 SHA：`00d39d33739364ca057f891c58220ecc548af034`，脚本报告已推送至 `wip/fm-pre-research-mirror`。

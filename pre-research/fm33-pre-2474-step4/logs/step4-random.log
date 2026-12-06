@@ -1,0 +1,94 @@
+
+=== RANDOM BATCH P8 (n=12..24, prices 0..8, 4000/len/dir) ===
+[RND P8 n=12] total=8000 C4=0/3213(o:0) C7=0/3225(o:0) D1=0/3232 D2=0/3122 D3=0/3241 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P8 n=13] total=8000 C4=0/3613(o:0) C7=0/3641(o:0) D1=0/3651 D2=0/3527 D3=0/3695 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P8 n=14] total=8000 C4=0/4287(o:0) C7=0/4319(o:0) D1=0/4342 D2=0/4151 D3=0/4384 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P8 n=15] total=8000 C4=0/4893(o:1) C7=0/4935(o:1) D1=0/4968 D2=0/4787 D3=0/5041 GN_rw=0 GB_rw=0 GC_rw=0 diffN=1
+[RND P8 n=16] total=8000 C4=0/5715(o:0) C7=0/5762(o:0) D1=0/5777 D2=0/5574 D3=0/5903 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P8 n=17] total=8000 C4=1/6328(o:0) C7=1/6393(o:0) D1=1/6443 D2=1/6189 D3=0/6563 GN_rw=0 GB_rw=0 GC_rw=0 diffN=1
+[RND P8 n=18] total=8000 C4=0/7095(o:1) C7=0/7160(o:1) D1=0/7185 D2=0/6937 D3=0/7357 GN_rw=0 GB_rw=0 GC_rw=0 diffN=1
+[RND P8 n=19] total=8000 C4=0/7786(o:0) C7=0/7855(o:0) D1=0/7953 D2=0/7636 D3=0/8088 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P8 n=20] total=8000 C4=0/8371(o:1) C7=0/8461(o:1) D1=0/8542 D2=0/8215 D3=0/8746 GN_rw=0 GB_rw=0 GC_rw=0 diffN=1
+[RND P8 n=21] total=8000 C4=0/9080(o:1) C7=0/9162(o:1) D1=0/9324 D2=0/8918 D3=0/9474 GN_rw=0 GB_rw=0 GC_rw=0 diffN=1
+[RND P8 n=22] total=8000 C4=2/9831(o:0) C7=2/9968(o:0) D1=2/10086 D2=2/9705 D3=0/10350 GN_rw=0 GB_rw=0 GC_rw=0 diffN=2
+[RND P8 n=23] total=8000 C4=0/10468(o:3) C7=0/10569(o:3) D1=0/10756 D2=0/10311 D3=0/11029 GN_rw=0 GB_rw=0 GC_rw=0 diffN=3
+[RND P8 n=24] total=8000 C4=2/11314(o:1) C7=2/11445(o:1) D1=2/11543 D2=2/11151 D3=0/11941 GN_rw=0 GB_rw=0 GC_rw=0 diffN=3
+=== RANDOM P8 TOTAL (n=12..24, prices 0..8) (total=104000, invalid=0, nextVsBothDiff=0) ===
+  C1  (main)  | CONF: violSegs=0/99877 violChains=0/58094 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/87700 violChains=0/87700 (comm=0,even=0,fwd=0,oth=0)
+  C8b (old8b) | CONF: violSegs=0/97788 violChains=0/56287 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/87700 violChains=0/87700 (comm=0,even=0,fwd=0,oth=0)
+  C3  (M4a)   | CONF: violSegs=0/104534 violChains=0/61597 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/87700 violChains=0/87700 (comm=0,even=0,fwd=0,oth=0)
+  C4  (M4b)   | CONF: violSegs=5/91994 violChains=5/61597 (comm=5,even=0,fwd=0,oth=0) | OPEN: violSegs=8/87700 violChains=8/87700 (comm=8,even=0,fwd=0,oth=0)
+    shortestConfViol: dir=DN n=17 v=[6, 3, 8, 0, 3, 0, 6, 4, 8, 7, 8, 4, 6, 0, 4, 2, 6, 1] bad=[(6→13 N)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→6 F), (6→13 N), (13→16 O)]
+    shortestOpenViol: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] bad=[(8→15 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→15 O)]
+  C7  (Combo) | CONF: violSegs=5/92895 violChains=5/61791 (comm=5,even=0,fwd=0,oth=0) | OPEN: violSegs=8/87700 violChains=8/87700 (comm=8,even=0,fwd=0,oth=0)
+    shortestConfViol: dir=DN n=17 v=[6, 3, 8, 0, 3, 0, 6, 4, 8, 7, 8, 4, 6, 0, 4, 2, 6, 1] bad=[(6→13 N)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→6 F), (6→13 N), (13→16 O)]
+    shortestOpenViol: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] bad=[(8→15 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→15 O)]
+  D1          | CONF: violSegs=5/93802 violChains=5/62246 (comm=5,even=0,fwd=0,oth=0) | OPEN: violSegs=8/87700 violChains=8/87700 (comm=8,even=0,fwd=0,oth=0)
+    shortestConfViol: dir=DN n=17 v=[6, 3, 8, 0, 3, 0, 6, 4, 8, 7, 8, 4, 6, 0, 4, 2, 6, 1] bad=[(6→13 N)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→6 F), (6→13 N), (13→16 O)]
+    shortestOpenViol: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] bad=[(8→15 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→15 O)]
+  D2          | CONF: violSegs=5/90223 violChains=5/60103 (comm=5,even=0,fwd=0,oth=0) | OPEN: violSegs=8/87700 violChains=8/87700 (comm=8,even=0,fwd=0,oth=0)
+    shortestConfViol: dir=DN n=17 v=[6, 3, 8, 0, 3, 0, 6, 4, 8, 7, 8, 4, 6, 0, 4, 2, 6, 1] bad=[(6→13 N)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→6 F), (6→13 N), (13→16 O)]
+    shortestOpenViol: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] bad=[(8→15 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→15 O)]
+  D3          | CONF: violSegs=0/95812 violChains=0/61791 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/87700 violChains=0/87700 (comm=0,even=0,fwd=0,oth=0)
+  GateNext    | CONF: violSegs=0/92878 violChains=0/61791 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/87700 violChains=0/87700 (comm=0,even=0,fwd=0,oth=0)
+  GateBoth    | CONF: violSegs=0/92878 violChains=0/61791 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/87700 violChains=0/87700 (comm=0,even=0,fwd=0,oth=0)
+  GateCur     | CONF: violSegs=0/92890 violChains=0/61791 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=13/87700 violChains=13/87700 (comm=13,even=0,fwd=0,oth=0)
+    shortestOpenViol: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] bad=[(8→15 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→15 O)]
+  Diff GateNext vs C7: rewrites=0 diffFull=13 diffConf=13 diffWhenC7RV=8 diffWhenC7RVA=0
+    shortestFullDiff: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] C7=[(0→3 N), (3→8 N), (8→15 O)] Gate=[(0→3 N), (3→14 O)]
+    shortestConfDiff: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] C7=[(0→3 N), (3→8 N), (8→15 O)] Gate=[(0→3 N), (3→14 O)]
+    shortestWhenC7RV: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] C7=[(0→3 N), (3→8 N), (8→15 O)] Gate=[(0→3 N), (3→14 O)]
+  Diff GateBoth vs C7: rewrites=0 diffFull=13 diffConf=13 diffWhenC7RV=8 diffWhenC7RVA=0
+    shortestFullDiff: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] C7=[(0→3 N), (3→8 N), (8→15 O)] Gate=[(0→3 N), (3→14 O)]
+    shortestConfDiff: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] C7=[(0→3 N), (3→8 N), (8→15 O)] Gate=[(0→3 N), (3→14 O)]
+    shortestWhenC7RV: dir=DN n=15 v=[4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1] C7=[(0→3 N), (3→8 N), (8→15 O)] Gate=[(0→3 N), (3→14 O)]
+  Diff GateCur  vs C7: rewrites=0 diffFull=5 diffConf=5 diffWhenC7RV=0 diffWhenC7RVA=0
+    shortestFullDiff: dir=DN n=17 v=[6, 3, 8, 0, 3, 0, 6, 4, 8, 7, 8, 4, 6, 0, 4, 2, 6, 1] C7=[(0→3 N), (3→6 F), (6→13 N), (13→16 O)] Gate=[(0→3 N), (3→6 F), (6→17 O)]
+    shortestConfDiff: dir=DN n=17 v=[6, 3, 8, 0, 3, 0, 6, 4, 8, 7, 8, 4, 6, 0, 4, 2, 6, 1] C7=[(0→3 N), (3→6 F), (6→13 N), (13→16 O)] Gate=[(0→3 N), (3→6 F), (6→17 O)]
+
+=== RANDOM BATCH P16 (n=12..24, prices 0..16, 4000/len/dir) ===
+[RND P16 n=12] total=8000 C4=0/3749(o:0) C7=0/3773(o:0) D1=0/3770 D2=0/3645 D3=0/3790 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P16 n=13] total=8000 C4=0/4422(o:0) C7=0/4459(o:0) D1=0/4496 D2=0/4326 D3=0/4517 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P16 n=14] total=8000 C4=0/5018(o:0) C7=0/5070(o:0) D1=0/5094 D2=0/4895 D3=0/5132 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P16 n=15] total=8000 C4=0/5775(o:0) C7=0/5859(o:0) D1=0/5882 D2=0/5676 D3=0/5946 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P16 n=16] total=8000 C4=0/6454(o:0) C7=0/6525(o:0) D1=0/6575 D2=0/6330 D3=0/6642 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P16 n=17] total=8000 C4=0/7059(o:1) C7=0/7169(o:1) D1=0/7270 D2=0/6965 D3=0/7303 GN_rw=0 GB_rw=0 GC_rw=0 diffN=1
+[RND P16 n=18] total=8000 C4=1/7946(o:1) C7=1/8043(o:1) D1=1/8071 D2=1/7814 D3=0/8208 GN_rw=0 GB_rw=0 GC_rw=0 diffN=2
+[RND P16 n=19] total=8000 C4=0/8511(o:0) C7=0/8651(o:0) D1=0/8734 D2=0/8433 D3=0/8857 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P16 n=20] total=8000 C4=0/9390(o:0) C7=0/9528(o:0) D1=0/9614 D2=0/9263 D3=0/9771 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P16 n=21] total=8000 C4=0/9981(o:1) C7=0/10163(o:1) D1=0/10263 D2=0/9928 D3=0/10411 GN_rw=0 GB_rw=0 GC_rw=0 diffN=1
+[RND P16 n=22] total=8000 C4=1/10773(o:0) C7=1/10967(o:0) D1=1/11068 D2=1/10683 D3=0/11307 GN_rw=0 GB_rw=0 GC_rw=0 diffN=1
+[RND P16 n=23] total=8000 C4=0/11527(o:0) C7=0/11719(o:0) D1=0/11813 D2=0/11441 D3=0/12084 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+[RND P16 n=24] total=8000 C4=0/12101(o:0) C7=0/12283(o:0) D1=0/12452 D2=0/11977 D3=0/12686 GN_rw=0 GB_rw=0 GC_rw=0 diffN=0
+=== RANDOM P16 TOTAL (n=12..24, prices 0..16) (total=104000, invalid=0, nextVsBothDiff=0) ===
+  C1  (main)  | CONF: violSegs=0/106322 violChains=0/59284 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/81475 violChains=0/81475 (comm=0,even=0,fwd=0,oth=0)
+  C8b (old8b) | CONF: violSegs=0/106559 violChains=0/58496 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/81475 violChains=0/81475 (comm=0,even=0,fwd=0,oth=0)
+  C3  (M4a)   | CONF: violSegs=0/115119 violChains=0/63382 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/81475 violChains=0/81475 (comm=0,even=0,fwd=0,oth=0)
+  C4  (M4b)   | CONF: violSegs=2/102706 violChains=2/63382 (comm=2,even=0,fwd=0,oth=0) | OPEN: violSegs=3/81475 violChains=3/81475 (comm=3,even=0,fwd=0,oth=0)
+    shortestConfViol: dir=DN n=18 v=[9, 5, 12, 2, 8, 2, 9, 4, 15, 10, 15, 5, 8, 1, 11, 1, 16, 9, 12] bad=[(6→13 N)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→6 N), (6→13 N), (13→18 O)]
+    shortestOpenViol: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] bad=[(8→17 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→17 O)]
+  C7  (Combo) | CONF: violSegs=2/104209 violChains=2/63704 (comm=2,even=0,fwd=0,oth=0) | OPEN: violSegs=3/81475 violChains=3/81475 (comm=3,even=0,fwd=0,oth=0)
+    shortestConfViol: dir=DN n=18 v=[9, 5, 12, 2, 8, 2, 9, 4, 15, 10, 15, 5, 8, 1, 11, 1, 16, 9, 12] bad=[(6→13 N)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→6 N), (6→13 N), (13→18 O)]
+    shortestOpenViol: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] bad=[(8→17 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→17 O)]
+  D1          | CONF: violSegs=2/105102 violChains=2/64173 (comm=2,even=0,fwd=0,oth=0) | OPEN: violSegs=3/81475 violChains=3/81475 (comm=3,even=0,fwd=0,oth=0)
+    shortestConfViol: dir=DN n=18 v=[9, 5, 12, 2, 8, 2, 9, 4, 15, 10, 15, 5, 8, 1, 11, 1, 16, 9, 12] bad=[(6→13 N)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→6 N), (6→13 N), (13→18 O)]
+    shortestOpenViol: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] bad=[(8→17 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→17 O)]
+  D2          | CONF: violSegs=2/101376 violChains=2/62207 (comm=2,even=0,fwd=0,oth=0) | OPEN: violSegs=3/81475 violChains=3/81475 (comm=3,even=0,fwd=0,oth=0)
+    shortestConfViol: dir=DN n=18 v=[9, 5, 12, 2, 8, 2, 9, 4, 15, 10, 15, 5, 8, 1, 11, 1, 16, 9, 12] bad=[(6→13 N)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→6 N), (6→13 N), (13→18 O)]
+    shortestOpenViol: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] bad=[(8→17 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→17 O)]
+  D3          | CONF: violSegs=0/106654 violChains=0/63704 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/81475 violChains=0/81475 (comm=0,even=0,fwd=0,oth=0)
+  GateNext    | CONF: violSegs=0/104204 violChains=0/63704 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/81475 violChains=0/81475 (comm=0,even=0,fwd=0,oth=0)
+  GateBoth    | CONF: violSegs=0/104204 violChains=0/63704 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/81475 violChains=0/81475 (comm=0,even=0,fwd=0,oth=0)
+  GateCur     | CONF: violSegs=0/104207 violChains=0/63704 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=5/81475 violChains=5/81475 (comm=5,even=0,fwd=0,oth=0)
+    shortestOpenViol: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] bad=[(8→17 O)] flags=(comm:true,even:false,fwd:false,oth:false) trace=[(0→3 N), (3→8 N), (8→17 O)]
+  Diff GateNext vs C7: rewrites=0 diffFull=5 diffConf=5 diffWhenC7RV=3 diffWhenC7RVA=0
+    shortestFullDiff: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] C7=[(0→3 N), (3→8 N), (8→17 O)] Gate=[(0→3 N), (3→16 O)]
+    shortestConfDiff: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] C7=[(0→3 N), (3→8 N), (8→17 O)] Gate=[(0→3 N), (3→16 O)]
+    shortestWhenC7RV: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] C7=[(0→3 N), (3→8 N), (8→17 O)] Gate=[(0→3 N), (3→16 O)]
+  Diff GateBoth vs C7: rewrites=0 diffFull=5 diffConf=5 diffWhenC7RV=3 diffWhenC7RVA=0
+    shortestFullDiff: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] C7=[(0→3 N), (3→8 N), (8→17 O)] Gate=[(0→3 N), (3→16 O)]
+    shortestConfDiff: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] C7=[(0→3 N), (3→8 N), (8→17 O)] Gate=[(0→3 N), (3→16 O)]
+    shortestWhenC7RV: dir=UP n=17 v=[13, 14, 8, 16, 12, 16, 12, 16, 4, 14, 1, 2, 1, 8, 7, 10, 8, 15] C7=[(0→3 N), (3→8 N), (8→17 O)] Gate=[(0→3 N), (3→16 O)]
+  Diff GateCur  vs C7: rewrites=0 diffFull=2 diffConf=2 diffWhenC7RV=0 diffWhenC7RVA=0
+    shortestFullDiff: dir=DN n=18 v=[9, 5, 12, 2, 8, 2, 9, 4, 15, 10, 15, 5, 8, 1, 11, 1, 16, 9, 12] C7=[(0→3 N), (3→6 N), (6→13 N), (13→18 O)] Gate=[(0→3 N), (3→6 N), (6→15 O)]
+    shortestConfDiff: dir=DN n=18 v=[9, 5, 12, 2, 8, 2, 9, 4, 15, 10, 15, 5, 8, 1, 11, 1, 16, 9, 12] C7=[(0→3 N), (3→6 N), (6→13 N), (13→18 O)] Gate=[(0→3 N), (3→6 N), (6→15 O)]
