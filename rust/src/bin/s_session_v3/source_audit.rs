@@ -2828,9 +2828,85 @@ fn audit_generated_in_store_with_raw_cache(
     })
 }
 
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    )
+))]
+mod pending_fixture_shared {
+    use super::super::generation::{GenerationInput, GenerationRuntime};
+    use super::*;
+    use crate::{
+        content_bi::PriorState,
+        meta_get_opt, open_db, read_raw_events,
+        tests::{accept_ohlc, init_test_db, located_ohlc_input, TestFiles},
+    };
+    use sc::MemoryNodes;
+
+    pub(super) fn tb1405_pending_fixture(
+        rows: &[(&str, i64, i64, i64, i64, i64)],
+    ) -> (MemoryNodes, ContentRef, Vec<Value>, String) {
+        let files = TestFiles::new();
+        init_test_db(&files);
+        accept_ohlc(&files, &located_ohlc_input(rows));
+        let c = open_db(&files.db()).unwrap();
+        let raw = read_raw_events(&c).unwrap();
+        let effective = read_effective_events(&raw).unwrap();
+        let get = |k| meta_get_opt(&c, k).unwrap().unwrap();
+        let profile_hash = get("profile_hash");
+        let rule = crate::V3_RULE_REVISION.to_string();
+        let catalog = get("catalog_revision");
+        let scope = serde_json::from_str(&get("scope")).unwrap();
+        let mut store = MemoryNodes::default();
+        let mut runtime =
+            GenerationRuntime::new("tb1405-pending".to_string(), tb02a::PROFILE, &rule);
+        let generated = runtime
+            .generate(
+                &mut store,
+                &GenerationInput {
+                    all_events: (&raw).into(),
+                    effective: (&effective).into(),
+                    generation: 1,
+                    structure_cut: "cut-1",
+                    input_frontier: raw.len() as i64 - 1,
+                    profile_id: tb02a::PROFILE,
+                    profile_hash: &profile_hash,
+                    rule_revision: &rule,
+                    catalog_revision: &catalog,
+                    scope: &scope,
+                    semantic_commit_ns: None,
+                    prior: PriorState {
+                        bi_records: vec![],
+                        version_record: None,
+                    },
+                },
+            )
+            .unwrap();
+        let state = generated.generated_state.clone();
+        (store, state, raw, rule)
+    }
+}
+
+#[cfg(all(
+    test,
+    feature = "s_owned_lock_subset_testonly",
+    not(feature = "s_s4_lock_subset_testonly"),
+    not(feature = "s_h1_lock_subset_testonly")
+))]
+mod tests {
+    pub(super) use super::pending_fixture_shared::tb1405_pending_fixture;
+}
+
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
+    pub(super) use super::pending_fixture_shared::tb1405_pending_fixture;
     use super::*;
     use crate::{
         content_bi::PriorState,
@@ -2934,49 +3010,6 @@ mod tests {
         let generated = runtime.generate(&mut store, &input).unwrap();
         let root = generated.generated_state.clone();
         (store, root, raw, rule)
-    }
-
-    pub(super) fn tb1405_pending_fixture(
-        rows: &[(&str, i64, i64, i64, i64, i64)],
-    ) -> (MemoryNodes, ContentRef, Vec<Value>, String) {
-        let files = TestFiles::new();
-        init_test_db(&files);
-        accept_ohlc(&files, &located_ohlc_input(rows));
-        let c = open_db(&files.db()).unwrap();
-        let raw = read_raw_events(&c).unwrap();
-        let effective = read_effective_events(&raw).unwrap();
-        let get = |k| meta_get_opt(&c, k).unwrap().unwrap();
-        let profile_hash = get("profile_hash");
-        let rule = crate::V3_RULE_REVISION.to_string();
-        let catalog = get("catalog_revision");
-        let scope = serde_json::from_str(&get("scope")).unwrap();
-        let mut store = MemoryNodes::default();
-        let mut runtime =
-            GenerationRuntime::new("tb1405-pending".to_string(), tb02a::PROFILE, &rule);
-        let generated = runtime
-            .generate(
-                &mut store,
-                &GenerationInput {
-                    all_events: (&raw).into(),
-                    effective: (&effective).into(),
-                    generation: 1,
-                    structure_cut: "cut-1",
-                    input_frontier: raw.len() as i64 - 1,
-                    profile_id: tb02a::PROFILE,
-                    profile_hash: &profile_hash,
-                    rule_revision: &rule,
-                    catalog_revision: &catalog,
-                    scope: &scope,
-                    semantic_commit_ns: None,
-                    prior: PriorState {
-                        bi_records: vec![],
-                        version_record: None,
-                    },
-                },
-            )
-            .unwrap();
-        let state = generated.generated_state.clone();
-        (store, state, raw, rule)
     }
 
     const TB1405_EQUAL_STEP_ROWS: &[(&str, i64, i64, i64, i64, i64)] = &[

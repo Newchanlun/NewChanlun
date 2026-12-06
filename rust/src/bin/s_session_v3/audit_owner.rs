@@ -5832,11 +5832,32 @@ pub(super) mod construction_tests {
 
     #[cfg(not(feature = "s_lock_subset_testonly"))]
     include!("audit_owner/b2_source_fault_tests.rs");
-    #[cfg(all(unix, not(feature = "s_s4_lock_subset_testonly")))]
+    #[cfg(all(
+        unix,
+        not(feature = "s_s4_lock_subset_testonly"),
+        any(
+            feature = "s_h1_lock_subset_testonly",
+            not(feature = "s_owned_lock_subset_testonly")
+        )
+    ))]
     include!("audit_owner/history_clamp_tests.rs");
-    #[cfg(all(unix, not(feature = "s_s4_lock_subset_testonly")))]
+    #[cfg(all(
+        unix,
+        not(feature = "s_s4_lock_subset_testonly"),
+        any(
+            feature = "s_h1_lock_subset_testonly",
+            not(feature = "s_owned_lock_subset_testonly")
+        )
+    ))]
     include!("audit_owner/admission_tests.rs");
-    #[cfg(all(unix, not(feature = "s_s4_lock_subset_testonly")))]
+    #[cfg(all(
+        unix,
+        not(feature = "s_s4_lock_subset_testonly"),
+        any(
+            feature = "s_h1_lock_subset_testonly",
+            not(feature = "s_owned_lock_subset_testonly")
+        )
+    ))]
     include!("audit_owner/legacy_admission_tests.rs");
 
     #[derive(Clone, Debug)]

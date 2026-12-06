@@ -3444,6 +3444,86 @@ pub fn retained_watch(conn: &Connection, after: i64) -> Result<Option<Value>, St
     ))
 }
 
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    )
+))]
+fn v2_ready_reply_reports_build_profile_impl() {
+    #[cfg(feature = "s_incremental")]
+    let declared = Some(crate::v3::BUILD_PROFILE);
+    #[cfg(not(feature = "s_incremental"))]
+    let declared: Option<&str> = None;
+    let expected = if !cfg!(feature = "s_incremental") {
+        None
+    } else if cfg!(feature = "s_capture_native_testonly") {
+        Some("testonly")
+    } else {
+        Some("production")
+    };
+    assert_eq!(declared, expected);
+    let request_payload = json!({"op":"ready"});
+    let e = json!({"schema_revision":"s-session/2","session_id":"test-c","session_generation":"1","source_namespace":"test.feed","source_epoch":"1","message_id":"ready-1","producer_id":"test-driver","producer_epoch":"1","payload_hash":sha256_hex(canonical_json(&request_payload).as_bytes()),"causal_refs":[],"payload":request_payload});
+    let identity = ("test-c".to_string(), "1".to_string(), "1".to_string());
+    let ready = response(
+        &e,
+        Ok(json!({"ok":true,"kind":"Ready"})),
+        &identity,
+        Some("first"),
+    );
+    let fields = ready["payload"].as_object().unwrap();
+    match expected {
+        Some(profile) => {
+            assert_eq!(fields["build_profile"], profile);
+            assert_eq!(fields.len(), 3);
+            let mut unprofiled = ready["payload"].clone();
+            unprofiled.as_object_mut().unwrap().remove("build_profile");
+            assert_ne!(
+                ready["payload_hash"],
+                sha256_hex(canonical_json(&unprofiled).as_bytes())
+            );
+        }
+        None => {
+            assert!(fields.get("build_profile").is_none());
+            assert_eq!(fields.len(), 2);
+        }
+    }
+    assert_eq!(
+        ready["payload_hash"],
+        sha256_hex(canonical_json(&ready["payload"]).as_bytes())
+    );
+    assert_eq!(ready["control_instance_id"], "first");
+    assert!(ready.get("build_profile").is_none());
+    let receipt = response(
+        &e,
+        Ok(json!({"ok":true,"kind":"Receipt"})),
+        &identity,
+        Some("first"),
+    );
+    assert!(receipt["payload"].get("build_profile").is_none());
+    let error = response(&e, Err("Busy".into()), &identity, None);
+    assert!(error["payload"].get("build_profile").is_none());
+}
+
+#[cfg(all(
+    test,
+    feature = "s_owned_lock_subset_testonly",
+    not(feature = "s_s4_lock_subset_testonly"),
+    not(feature = "s_h1_lock_subset_testonly")
+))]
+mod tests {
+    #[test]
+    fn v2_ready_reply_reports_build_profile_in_hashed_payload() {
+        super::v2_ready_reply_reports_build_profile_impl();
+    }
+}
+
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     use super::*;
@@ -5260,59 +5340,7 @@ mod tests {
     /// #1640 C4：v2 Ready 与 v3 同规则自报构建身份；在所有构建都编译，按 cfg 分支断言。
     #[test]
     fn v2_ready_reply_reports_build_profile_in_hashed_payload() {
-        #[cfg(feature = "s_incremental")]
-        let declared = Some(crate::v3::BUILD_PROFILE);
-        #[cfg(not(feature = "s_incremental"))]
-        let declared: Option<&str> = None;
-        let expected = if !cfg!(feature = "s_incremental") {
-            None
-        } else if cfg!(feature = "s_capture_native_testonly") {
-            Some("testonly")
-        } else {
-            Some("production")
-        };
-        assert_eq!(declared, expected);
-        let request_payload = json!({"op":"ready"});
-        let e = json!({"schema_revision":"s-session/2","session_id":"test-c","session_generation":"1","source_namespace":"test.feed","source_epoch":"1","message_id":"ready-1","producer_id":"test-driver","producer_epoch":"1","payload_hash":sha256_hex(canonical_json(&request_payload).as_bytes()),"causal_refs":[],"payload":request_payload});
-        let identity = ("test-c".to_string(), "1".to_string(), "1".to_string());
-        let ready = response(
-            &e,
-            Ok(json!({"ok":true,"kind":"Ready"})),
-            &identity,
-            Some("first"),
-        );
-        let fields = ready["payload"].as_object().unwrap();
-        match expected {
-            Some(profile) => {
-                assert_eq!(fields["build_profile"], profile);
-                assert_eq!(fields.len(), 3);
-                let mut unprofiled = ready["payload"].clone();
-                unprofiled.as_object_mut().unwrap().remove("build_profile");
-                assert_ne!(
-                    ready["payload_hash"],
-                    sha256_hex(canonical_json(&unprofiled).as_bytes())
-                );
-            }
-            None => {
-                assert!(fields.get("build_profile").is_none());
-                assert_eq!(fields.len(), 2);
-            }
-        }
-        assert_eq!(
-            ready["payload_hash"],
-            sha256_hex(canonical_json(&ready["payload"]).as_bytes())
-        );
-        assert_eq!(ready["control_instance_id"], "first");
-        assert!(ready.get("build_profile").is_none());
-        let receipt = response(
-            &e,
-            Ok(json!({"ok":true,"kind":"Receipt"})),
-            &identity,
-            Some("first"),
-        );
-        assert!(receipt["payload"].get("build_profile").is_none());
-        let error = response(&e, Err("Busy".into()), &identity, None);
-        assert!(error["payload"].get("build_profile").is_none());
+        super::v2_ready_reply_reports_build_profile_impl();
     }
 }
 

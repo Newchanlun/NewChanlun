@@ -2610,7 +2610,17 @@ fn codec_error(error: sc::CodecError) -> String {
     format!("GenError：{error}")
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    )
+))]
 mod tests {
     #[test]
     fn borrowed_json_write_keeps_old_integer_oracle_and_rejects_before_put() {

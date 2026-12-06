@@ -604,7 +604,17 @@ pub(crate) fn take_publication_consumed_for_test() -> Vec<usize> {
     PUBLICATION_CONSUMED.with(|seen| std::mem::take(&mut *seen.borrow_mut()))
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    )
+))]
 mod tests {
     use super::*;
     use sc::capture_allocation::scratch::{
@@ -820,6 +830,7 @@ mod tests {
         deadline_failure(2);
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p6_raw_partition_borrows_original_payload_and_releases_pending_parent_fees() {
         use super::super::super::{audit_ledger, prepared};
@@ -924,6 +935,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p6_raw_receipt_preserves_full_event_and_only_requested_suffix() {
         let (mut s, state, raw, rule) = super::super::tests::fixture();
@@ -961,6 +973,7 @@ mod tests {
         assert!(receipt.counts().objects > 0);
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p6_raw_receipt_source_failure_issues_nothing() {
         let (mut s, state, mut raw, rule) = super::super::tests::fixture();
@@ -983,6 +996,7 @@ mod tests {
         assert_eq!(failure, full);
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p6_raw_receipt_rejects_request_and_four_root_substitution() {
         let (mut s, state, raw, rule) = super::super::tests::fixture();
@@ -1028,6 +1042,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p6_raw_receipt_fourth_root_failure_issues_no_prepared_receipt() {
         let (mut s, state, raw, rule) = super::super::tests::fixture();
