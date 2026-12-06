@@ -6,7 +6,7 @@ public import Chan.Defs.Base.Segment
 # 取笔输出共端与双向几何桥接定理
 
 本模块承接 `#2517`（`proof` 角色），仅涉及 `Chan.Defs.Base` 中分型与取笔层面的纯笔结论，不展开
-线段追踪与分段函数，亦不构造或拆解 `Seg`。
+线段追踪与分段函数，亦不构造或拆解线段记录。
 
 主要内容：
 1. 线段定理所用的笔表前提谓词：`penLinks`（相邻两笔前笔止分型等于后笔起分型）与 `penGeometry`
@@ -22,9 +22,10 @@ public import Chan.Defs.Base.Segment
    `penGeometry` 与显式包络端对齐；并给出四套具名取笔规则、两种破平策略与两种初始包含方向的显式特化。
 
 适用范围与边界说明：
-- 本模块所有输出定理均针对主干 `Chan.Defs.Base.parsePens` 的输出。`Pen` 类型本身只携带端点异性与
-  窗口不共根约束，不携带价格方向证书，绕过 `parsePens` 手造的合法 `Pen` 可以违反 `penGeometry`
-  （见 `ChanTest.PenBridge.witness_raw_pen_type_violates_geometry`）。
+- 主干 `parsePens` 对任意输入都给出共端、方向交替、严格推进且满足双向几何的笔列。一般连接器的共端引理
+  适用于任意分型输入，不截断与双向几何则由合法分型链保证。`Pen.linked` 记录终点前驱等于起点分型；
+  保留分型约束保证端点异性、窗口不共根，但不保证价格顺向推进。绕过 `parsePens` 手造的合法 `Pen`
+  可以违反 `penGeometry`（见 `ChanTest.PenBridge.witness_raw_pen_type_violates_geometry`）。
 - 本模块不包含线段一侧的任何定理，也不包含延拓稳定定理。原始 K 线末尾追加后重新调用 `parsePens`
   可以改写原有笔表前缀（见 `ChanTest.PenBridge.witness_kline_append_not_pen_prefix`）。
 -/
@@ -531,8 +532,7 @@ theorem penPivots_klineNormalize_isChain_validPenPair (policy : InitIncludePolic
 
 /-! ## 第五部分：不截断、严格顺向推进与双向几何 -/
 
-/-- 最小几何前提引理：只需两端异性（`a.kind ≠ b.kind`）与中根区间严格单调（顶中根 `strictUp` 于底中根），
-结合 `Bar.ordered` 即得单笔严格顺向推进。 -/
+/-- 若底分型中根的高、低端均严格低于顶分型中根的对应端，则由区间有序性可得该笔严格顺向推进。 -/
 theorem advances_of_kind_ne_middle_strictUp (p : Pen P)
     (hkind : p.start.pivot.kind ≠ p.stop.pivot.kind)
     (hmid : if p.start.pivot.kind = .bottom

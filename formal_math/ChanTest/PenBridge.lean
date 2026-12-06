@@ -5,18 +5,18 @@ public import Chan.Proofs.PenBridge
 /-!
 # 取笔桥接的边界见证与非空真内核见证
 
-本模块配合 `Chan.Proofs.PenBridge` 给出两组纯笔内核见证（不涉及任何线段定义或 `Seg` 构造）：
+本模块配合 `Chan.Proofs.PenBridge` 给出两组纯笔内核见证（不涉及任何线段定义或线段记录构造）：
 1. 两条边界见证：
    - `witness_raw_pen_type_violates_geometry`：`Pen` 类型本身不带价格方向证书，绕过 `parsePens`
      手造的合法 `Pen Int` 实例可以违反 `penGeometry`。
    - `witness_kline_append_not_pen_prefix`：在 `[1, 0, 1, 2, 3, 4, 3]` 末尾追加 `[5, 4]` 后重新调用
      `parsePens`，唯一的上笔由 `0 → 4` 改为 `0 → 5`，旧笔表不是新笔表的前缀。
 2. 非空真见证：
-   - `witness_sample79_pens_bridge`：第 79 课上图折线取笔在全部具名规则、破平策略与包含初向下均产出
-     11 笔，并满足共端 `penLinks` 与双向几何 `penGeometry`。
+   - `witness_sample79_pens_bridge`：第 79 课上图折线在定理列出的七组配置中各得 11 笔；老笔、向上初向、
+     取早的输出同时满足共端与双向几何。
    - `witness_init_policy_split_nonvacuous`、`witness_non_inclusion_free_nonvacuous`、
-     `witness_tie_policy_split_nonvacuous`：证实两种包含初向、含相邻包含对的原始合并列、两种破平策略
-     均实际产出非空合法笔且结果可区分。
+     `witness_tie_policy_split_nonvacuous`：其余三例均得到非空笔列；两种初向及两种破平策略分别产生
+     可区分的结果。
 -/
 
 @[expose] public section
@@ -53,7 +53,7 @@ def badTop : LocalFractal Int :=
 def syntheticBackwardPen : Pen Int :=
   ⟨⟨badBottom, none, by simp⟩, ⟨badTop, some badBottom, by decide⟩, rfl⟩
 
-/-- 手造合法笔可以违反 `advances` 与 `penGeometry .down`，说明双向几何依赖 `parsePens` 的分型链而非 `Pen` 类型自带。 -/
+/-- 手造的 `Pen Int` 可以违反 `advances` 与 `penGeometry .down`，故这两项不是笔类型自身的保证。 -/
 theorem witness_raw_pen_type_violates_geometry :
     syntheticBackwardPen.dir = .up ∧
     syntheticBackwardPen.start.pivot.extreme = 10 ∧
@@ -95,8 +95,7 @@ theorem witness_kline_append_not_pen_prefix :
 def sample79Bars : List (Bar Int) :=
   [mkPt 1] ++ polylineBars 5 [0, 10, 4, 12, 8, 10, 6, 8, 2, 6, 4, 8] ++ [mkPt 39]
 
-/-- 非空真见证：在 `sample79Bars` 上，全部具名规则、两种破平策略与两种包含初向均产出 11 笔，
-且主路径输出同时满足共端 `penLinks` 与双向几何 `penGeometry`。 -/
+/-- 第 79 课上图折线在定理列出的七组配置中各得 11 笔；老笔、向上初向、取早的输出同时满足共端与双向几何。 -/
 theorem witness_sample79_pens_bridge :
     let count (pol : InitIncludePolicy) (r : PenRule) (tie : PenTiePolicy) :=
       (parsePens r (klineNormalize pol sample79Bars) tie).length
