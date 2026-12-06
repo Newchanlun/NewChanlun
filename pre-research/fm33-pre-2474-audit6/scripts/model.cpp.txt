@@ -1,0 +1,85 @@
+#include <algorithm>
+#include <array>
+#include <vector>
+#include <iostream>
+#include <map>
+using namespace std;
+using V=vector<int>; using R=pair<int,int>; using Rows=vector<array<int,3>>;
+R bar(int a,int b){return minmax(a,b);}
+bool inc(R a,R b){return a.first<=b.first&&a.second>=b.second;}
+bool below(R a,R b){return a.first<b.first&&a.second<b.second;}
+void push(vector<R>&s,R x,bool up){
+ while(!s.empty()&&(inc(s.back(),x)||inc(x,s.back()))){
+ R y=s.back();s.pop_back();x=up?R{max(x.first,y.first),max(x.second,y.second)}:R{min(x.first,y.first),min(x.second,y.second)};}
+ s.push_back(x);
+}
+bool overlap(const V&v,int i){
+ int lo=-999,hi=999;
+ for(int j=i;j<i+3;j++){auto [a,b]=bar(v[j],v[j+1]);lo=max(a,lo);hi=min(b,hi);}return lo<=hi;
+}
+enum {SCAN=1,GAP=2,CLOCK=4,FIRST=8,CONF=16,BOUND=32,TIEL=64,SWEEP=128};
+const int LAND=63,MINIMUM=127,MAIN=0;
+Rows run(const V&price,int mode){
+ V id;for(int i=0;i<(int)price.size();i++)id.push_back(i);
+ Rows out;
+ while(id.size()>=4){
+ int N=(int)id.size()-1;V v;int sign=price[id[1]]>price[id[0]]?1:-1;
+ for(int i:id)v.push_back(sign*price[i]);
+ int best=-1,clock=10000,kind=0,mark=0,open=0;
+ if(!overlap(v,0))break;
+ for(int n=3;n<=N;n+=2){
+ if(v[n]<=v[0])continue;
+ open=n;
+ if(n+3>N||!overlap(v,n))continue;
+ vector<R> left;for(int j=1;j<n;j+=2)push(left,bar(v[j],v[j+1]),true);
+ int tip=v[n],base=v[n+1]; if(tip<=left.back().second)continue;
+ bool gap=base>left.back().second || tip<left.back().first;
+ vector<R> s{bar(tip,base)},t; bool turn=false,ctr=false;int m=0,L=base;
+ for(int j=n+1;j<N;j++){
+ int e=v[j+1];bool rev=(j-n)%2==0;
+ if(e>tip&&(!gap||!(mode&GAP)))break;
+ if(rev)push(s,bar(v[j],e),true);else push(t,bar(v[j],e),false);
+ turn|=s.size()>=2&&below(s[1],s[0]);
+ if(t.size()>=3){int z=t.size();ctr|=below(t[z-2],t[z-3])&&below(t[z-2],t[z-1]);}
+ bool yes=gap?(turn&&ctr): rev&&((mode&SCAN)?(turn||(v[j]==tip&&e<((mode&TIEL)?L:base))):((turn||v[j]==tip)&&e<base));
+ if(yes){
+ if(best<0||((mode&CLOCK)&&j+1<clock)){best=n;clock=j+1;kind=gap?2:1;mark=m;}
+ break;}
+ if(e>tip)break;
+ if(rev&&e>=L){m=j-n;L=e;}
+ }
+ }
+ if(best<0){if(open)out.push_back({id[0],id[open],0});break;}
+ out.push_back({id[0],id[best],kind});id.erase(id.begin(),id.begin()+best);
+ if(kind!=1)continue;
+ int cut=clock-best-1;
+ if(mode&FIRST){id.erase(id.begin()+1,id.begin()+1+mark);cut-=mark;}
+ if(mode&CONF)while(cut+3<(int)id.size()){
+ auto a=bar(price[id[cut]],price[id[cut+1]]),b=bar(price[id[cut+2]],price[id[cut+3]]);
+ if(!inc(a,b)||(!(mode&BOUND)&&(a.first==b.first||a.second==b.second)))break;
+ id.erase(id.begin()+cut+1,id.begin()+cut+3);
+ if(!(mode&SWEEP))break;}
+ }return out;
+}
+void print(Rows rs){for(auto [a,b,k]:rs)cout<<" ("<<a<<","<<b<<","<<k<<")";cout<<"\n";}
+long long denom[10]={},LM[10]={},LS[10]={},SM[10]={};map<int,int> classes;
+void dfs(V &v,int n){
+ if(n){denom[n]++;auto a=run(v,LAND),b=run(v,MAIN),c=run(v,MINIMUM);LM[n]+=a!=b;LS[n]+=a!=c;SM[n]+=b!=c;
+ if(a!=b){int flags=0;
+ // 对所有实际不同的输出，关掉单项观察整张结果是否改变；确认笔另外区分严格与等边。
+ for(int k:{SCAN,GAP,CLOCK,FIRST})if(run(v,LAND^k)!=a)flags|=k;
+ if(run(v,LAND^CONF)!=a)flags|=(run(v,LAND^BOUND)==a?CONF:BOUND);
+ classes[flags]++;
+ }}
+ if(n==9)return;
+ for(int y=0;y<=5;y++)if(y!=v.back()&&(n==0||((y>v.back())!=(v.back()>v[v.size()-2])))){
+ v.push_back(y);dfs(v,n+1);v.pop_back();}
+}
+int main(){
+ V A{0,1,0,2,0,2,1,2,0},B{4,3,4,1,5,2,4,1,5,3,8,7,8,3,4,1};
+ for(auto v:{A,B}){for(int k:{MAIN,MINIMUM,LAND,LAND^BOUND,LAND|SWEEP}){cout<<k;print(run(v,k));}}
+ cout<<"坏尾原前三笔公共交 "<<overlap(B,8)<<"\n";
+ for(int x=0;x<=5;x++){V v{x};dfs(v,0);}
+ for(int n=1;n<=9;n++)cout<<n<<" "<<denom[n]<<" "<<LM[n]<<" "<<LS[n]<<" "<<SM[n]<<"\n";
+ for(auto [k,count]:classes)cout<<"类别 "<<k<<" "<<count<<"\n";
+}

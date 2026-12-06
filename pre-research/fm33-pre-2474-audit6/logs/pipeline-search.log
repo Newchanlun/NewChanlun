@@ -1,0 +1,4 @@
+../fm33-pre-2474-audit2/drafts/Geometry.lean:15:theorem needDown : ps.IsChain links ∧ geometry .up ps ∧ ¬ geometry .down ps ∧
+../fm33-pre-2474-audit2/drafts/Geometry.lean:17:theorem needUp : qs.IsChain links ∧ geometry .down qs ∧ ¬ geometry .up qs ∧
+build/research/ChanExplore/ComboStable.lean:912:theorem connectPivots_chain (a : RetainedFractal P) (xs : List (LocalFractal P)) :
+build/research/ChanExplore/ComboStable.lean:930:theorem connectPivots_geometry (r : PenRule) (bars : List (MergedBar P))

@@ -8,7 +8,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2475-audit` | 111 | 67 | 1819540 |
 | `fm-pre-2475-tower` | 91 | 62 | 1589440 |
 | `fm-pre-2476-audit` | 114 | 69 | 2379768 |
-| `fm-pre-2476-audit2` | 64 | 2 | 660049 |
+| `fm-pre-2476-audit2` | 65 | 2 | 660498 |
 | `fm-pre-2476-nine` | 83 | 65 | 1599240 |
 | `fm-pre-2476-step2` | 90 | 59 | 1628787 |
 | `fm-pre-2477-audit` | 66 | 39 | 641967 |
@@ -47,7 +47,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-2474-audit3` | 134 | 102 | 1433918 |
 | `fm33-pre-2474-audit4` | 182 | 126 | 2091060 |
 | `fm33-pre-2474-audit5` | 204 | 147 | 2776626 |
-| `fm33-pre-2474-audit6` | 8 | 0 | 97893 |
+| `fm33-pre-2474-audit6` | 92 | 11 | 536681 |
 | `fm33-pre-2474-stability` | 109 | 98 | 1188909 |
 | `fm33-pre-2474-step3` | 116 | 97 | 1301406 |
 | `fm33-pre-2474-step4` | 136 | 112 | 1990565 |
@@ -64,4 +64,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **10546** | **7218** | **96504551** |
+| **TOTAL** | **10631** | **7229** | **96943788** |

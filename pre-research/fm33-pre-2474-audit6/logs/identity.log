@@ -1,0 +1,33 @@
+observeBreakMain 1209 1209 True
+segmentBreak 1135 1135 True
+splicePen? 258 258 True
+markFirstAbsorb 576 576 True
+editConfirmOnce 413 413 True
+atTimeMain 1174 1174 True
+nextSegment 842 842 True
+segmentTrace 1768 2295 False
+--- 
+
++++ 
+
+@@ -5,6 +5,8 @@
+
+   else
+     walk cfg start remaining remaining.length
+ where
++  /-- 剩余笔数给出结构递归上界。
++  [065:48] 线段有一个最基本的前提，就是线段的前三笔，必须有重叠的部分，这个前提在前面可能没有特别强调，这里必须特别强调一次。线段至少有三笔，但并不是连续的三笔就一定构成线段，这三笔必须有重叠的部分。 -/
+   walk (rule : SegRuleConfig) (i : Nat) (rest : List (Pen P)) : Nat → List (Segment P)
+     | 0 => []
+     | fuel + 1 =>
+@@ -14,6 +16,8 @@
+
+         let n := 3 + s.more.length
+         if s.endedBy.isSome then s :: walk rule (i+n) (rest.drop n) fuel else [s]
+ 
++  /-- `.main` 工作列递归推进，并将每段的半开切片按 `pos` 投回原笔列 `orig` 构造 `Segment`；
++  若某行在原笔列上切片构造失败则跳过本行。 -/
+   walkMain (orig : List (Pen P)) (pos : Nat → Nat) (rest : List (Pen P)) : Nat → List (Segment P)
+     | 0 => []
+     | fuel + 1 =>
+parseSegments 263 263 True

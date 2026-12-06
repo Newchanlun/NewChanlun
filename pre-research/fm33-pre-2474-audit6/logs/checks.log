@@ -1,0 +1,21 @@
+退出码汇总（组合旧证明的非零退出即 R10 的原始打回证据）
+ablations: 0
+arms: 0
+axioms: 0
+bridge: 0
+clock-check: 0
+combined-lock: 0
+combo-decoupled-all: 0
+combo-scan: 0
+combo: 1
+counter: 0
+decoupled-combo: 0
+grid-formal_math: 0
+grid-research: 0
+kernel-formal_math: 0
+kernel-research: 0
+lemma-bridge: 0
+lemma-combo: 0
+patched: 0
+premises: 0
+rebuild: 0

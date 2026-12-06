@@ -1,0 +1,46 @@
+✔ [3524/3618] Built Chan.Audit.Literal.PenAndSegment (355ms)
+✔ [3525/3618] Built Chan.Audit.Literal.SignalsAndLevels (352ms)
+✔ [3526/3618] Built Chan.Proxy.MaArea (820ms)
+✔ [3534/3618] Built Chan.Proxy.Ema (935ms)
+✔ [3545/3631] Built Chan.Audit.Literal.DynamicsAndAudit (356ms)
+✔ [3549/3631] Built Chan.Audit.Literal.OrderAndCenter (539ms)
+✔ [3559/3644] Built ChanTest.Probe (180ms)
+✔ [3562/3647] Built Chan.Proxy.Macd (768ms)
+✔ [3566/3647] Built ChanDyn.BuildAnchor (185ms)
+✔ [3567/3647] Built Chan.Defs.Alt.Zigzag (726ms)
+✔ [3579/3647] Built ChanDyn.Well (764ms)
+✔ [3581/3647] Built ChanChallenge.BuildAnchor (179ms)
+ℹ [3582/3647] Built Chan.Smoke (1.0s)
+info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+✔ [3585/3647] Built ChanDyn.Field (774ms)
+✔ [3586/3647] Built ChanDyn.Agents (810ms)
+✔ [3589/3647] Built ChanDyn.Thrust (726ms)
+✔ [3602/3658] Built Chan (189ms)
+✔ [3603/3658] Built Chan.Audit.Separation.CenterChoice (1.1s)
+✔ [3608/3658] Built ChanExplore.Search (269ms)
+✔ [3610/3658] Built ChanExplore.BuildAnchor (188ms)
+✔ [3615/3658] Built Chan.Proofs.Fm10bExpandBranch (1.9s)
+✔ [3621/3658] Built Chan.Defs.Base.Instance (801ms)
+✔ [3622/3658] Built Chan.Hypotheses.Dynamics (832ms)
+✔ [3633/3658] Built ChanTest.Fm10bChoiceSignal (883ms)
+✔ [3636/3658] Built Chan.Defs.Dynamics.StructImpulse (735ms)
+✔ [3638/3658] Built ChanTest.Fm10bChoiceCases (834ms)
+✔ [3639/3658] Built Chan.Proofs.RealEndpoints (2.0s)
+✔ [3642/3658] Built Chan.Proofs.CanonicalTowerHistory (3.7s)
+✔ [3645/3658] Built ChanTest.Fm10bParity (1.1s)
+✔ [3647/3658] Built ChanTest.Fm10bPerfect (823ms)
+✔ [3649/3658] Built ChanExplore.Examples (9.8s)
+✔ [3651/3658] Built ChanExplore (209ms)
+✔ [3653/3658] Built ChanExplore.Bench (334ms)
+✔ [3656/3658] Built ChanTest.Fm2500RealEndpoints (18s)
+Build completed successfully (3658 jobs).

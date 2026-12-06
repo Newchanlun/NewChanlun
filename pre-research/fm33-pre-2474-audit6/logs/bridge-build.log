@@ -1,0 +1,9 @@
+✔ [1282/1297] Built Chan.Defs.Order.Bar (2.6s)
+✔ [1284/1297] Built Chan.Defs.Order.IntervalAlg (1.5s)
+✔ [1286/1297] Built Chan.Defs.Path.Symmetry (1.7s)
+✔ [1288/1297] Built Chan.Defs.Alt.Basic (1.2s)
+✔ [1290/1297] Built Chan.Defs.Base.Kline (1.2s)
+✔ [1292/1297] Built Chan.Defs.Base.Fractal (1.3s)
+✔ [1294/1297] Built Chan.Defs.Base.Pen (1.6s)
+✔ [1296/1297] Built Chan.Defs.Base.Segment (1.5s)
+Build completed successfully (1297 jobs).

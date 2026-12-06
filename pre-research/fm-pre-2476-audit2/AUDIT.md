@@ -354,4 +354,4 @@ CrossCheck:39 起检查给定切点是否形成合法、局部规范的真塔，
 
 本报告及可复算的脚本、日志按镜像分支 `wip/fm-pre-research-mirror` 下的 `pre-research/fm-pre-2476-audit2/` 归档。提交标识由同步脚本返回后补记于本地末行。
 
-镜像提交 SHA：见本次镜像同步回执。
+镜像提交 SHA：1ecd999fedbf3fedbb7dfa0c7436ccdd11b98ffe

@@ -1,0 +1,150 @@
+✔ [1447/1499] Built Chan.Defs.Order.Bar (2.6s)
+✔ [1449/1499] Built Chan.Defs.Alt.CutChain (2.4s)
+✔ [1455/1499] Built Chan.Defs.Path.History (2.3s)
+✔ [1788/1837] Built Chan.Defs.Order.IntervalAlg (1.5s)
+✔ [1790/1837] Built Chan.Defs.Path.Symmetry (1.7s)
+✔ [1792/1837] Built Chan.Defs.Alt.Basic (1.2s)
+✔ [1794/1837] Built Chan.Defs.Base.Kline (1.2s)
+✔ [1796/1837] Built Chan.Defs.Center.Center (1.3s)
+✔ [1798/1837] Built Chan.Defs.Base.Fractal (1.3s)
+✔ [1800/1837] Built Chan.Defs.Level.Rule (1.2s)
+✔ [1802/1837] Built Chan.Defs.Level.Tower (1.3s)
+✔ [1804/1837] Built Chan.Defs.Level.CarryNine (1.5s)
+✔ [1806/1837] Built Chan.Defs.Base.Pen (1.6s)
+✔ [1807/1837] Built Chan.Defs.Level.SameLevel (1.0s)
+✔ [1809/1837] Built Chan.Defs.Level.Canonical (1.2s)
+✔ [1812/1837] Built Chan.Defs.Level.TrendType (1.3s)
+✔ [1814/1837] Built Chan.Defs.Level.NoCap (1.0s)
+✔ [1816/1837] Built Chan.Defs.Signal.Phase (1.3s)
+✔ [1818/1837] Built Chan.Defs.Base.Segment (1.6s)
+✔ [1820/1837] Built Chan.Defs.Limits.Liveness (1.1s)
+✔ [1822/1837] Built Chan.Defs.Dynamics.Potential (979ms)
+✔ [1824/1837] Built Chan.Defs.Signal.Points (1.1s)
+✔ [1826/1837] Built Chan.Defs.Dynamics.ForceSpec (1.0s)
+✔ [1828/1837] Built Chan.Proofs.CanonicalTowerBase (2.0s)
+✔ [1830/1837] Built Chan.Defs.Dynamics.Divergence (1.2s)
+✔ [1832/1837] Built Chan.Proofs.InterfaceLaws (2.6s)
+✔ [1834/1837] Built Chan.Proofs.CanonicalTowerExistence (1.9s)
+✖ [1836/1837] Building Chan.Proofs.RealEndpoints (3.5s)
+trace: .> LEAN_PATH=/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/Cli/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/batteries/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/Qq/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/aesop/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/proofwidgets/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/importGraph/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/LeanSearchClient/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/plausible/.lake/build/lib/lean:/Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages/mathlib/.lake/build/lib/lean:/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit6/build/combo/formal_math/.lake/build/lib/lean /Users/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit6/build/combo/formal_math/Chan/Proofs/RealEndpoints.lean -o /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit6/build/combo/formal_math/.lake/build/lib/lean/Chan/Proofs/RealEndpoints.olean -i /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit6/build/combo/formal_math/.lake/build/lib/lean/Chan/Proofs/RealEndpoints.ilean -c /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit6/build/combo/formal_math/.lake/build/ir/Chan/Proofs/RealEndpoints.c --setup /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit6/build/combo/formal_math/.lake/build/ir/Chan/Proofs/RealEndpoints.setup.json --json
+error: Chan/Proofs/RealEndpoints.lean:95:30: Application type mismatch: The argument
+  h
+has type
+  ((if cfg = SegRuleConfig.main then none
+        else
+          List.findSome?
+            (fun n =>
+              if
+                  (decide (cfg.pivot = PivotRule.extremeVertex) && !isExtremeVertex p.dir (List.take n (p :: ps))) =
+                    true then
+                none
+              else
+                match segmentBreak cfg p.dir (List.take n (p :: ps)) (List.drop n (p :: ps)) with
+                | none => none
+                | reason@h:(some val) => segmentOfPens i reason (List.take n (p :: ps)))
+            (List.map (fun n => 3 + 2 * n) (List.range (((p :: ps).length - 1) / 2)))).orElse
+      fun x =>
+      List.findSome? (fun n => segmentOfPens i none (List.take n (p :: ps)))
+        (List.map (fun n => 3 + 2 * n) (List.range (((p :: ps).length - 1) / 2))).reverse) =
+    some s
+but is expected to have type
+  List.findSome? ?m.113 ?m.112 = some ?m.114
+in the application
+  found h
+error: Chan/Proofs/RealEndpoints.lean:98:8: Tactic `cases` failed: major premise type is not an inductive type
+  ?m.110
+
+Explanation: the `cases` tactic is for constructor-based reasoning as well as for applying custom cases principles with a 'using' clause or a registered '@[cases_eliminator]' theorem. The above type neither is an inductive type nor has a registered theorem.
+
+P : Type u_1
+inst✝ : LinearOrder P
+cfg : SegRuleConfig
+i : ℕ
+s : Segment P
+p : Pen P
+ps : List (Pen P)
+e : List.findSome? atTimeMain (p :: ps).inits = none
+h :
+  ((if cfg = SegRuleConfig.main then none
+        else
+          List.findSome?
+            (fun n =>
+              if
+                  (decide (cfg.pivot = PivotRule.extremeVertex) && !isExtremeVertex p.dir (List.take n (p :: ps))) =
+                    true then
+                none
+              else
+                match segmentBreak cfg p.dir (List.take n (p :: ps)) (List.drop n (p :: ps)) with
+                | none => none
+                | reason@h:(some val) => segmentOfPens i reason (List.take n (p :: ps)))
+            (List.map (fun n => 3 + 2 * n) (List.range (((p :: ps).length - 1) / 2)))).orElse
+      fun x =>
+      List.findSome? (fun n => segmentOfPens i none (List.take n (p :: ps)))
+        (List.map (fun n => 3 + 2 * n) (List.range (((p :: ps).length - 1) / 2))).reverse) =
+    some s
+n : ?m.110
+hn : segmentOfPens (?m.138 n) (?m.139 n) (?m.140 n) = some ?m.114
+hc : ?m.140 n = Segment.a ?m.114 :: Segment.b ?m.114 :: Segment.c ?m.114 :: Segment.more ?m.114
+hr : Segment.endedBy ?m.114 = ?m.139 n
+⊢ p = s.a
+error: Chan/Proofs/RealEndpoints.lean:101:27: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+cfg : SegRuleConfig
+i : ℕ
+s : Segment P
+p : Pen P
+ps : List (Pen P)
+e : List.findSome? atTimeMain (p :: ps).inits = none
+h :
+  ((if cfg = SegRuleConfig.main then none
+        else
+          List.findSome?
+            (fun n =>
+              if
+                  (decide (cfg.pivot = PivotRule.extremeVertex) && !isExtremeVertex p.dir (List.take n (p :: ps))) =
+                    true then
+                none
+              else
+                match segmentBreak cfg p.dir (List.take n (p :: ps)) (List.drop n (p :: ps)) with
+                | none => none
+                | reason@h:(some val) => segmentOfPens i reason (List.take n (p :: ps)))
+            (List.map (fun n => 3 + 2 * n) (List.range (((p :: ps).length - 1) / 2)))).orElse
+      fun x =>
+      List.findSome? (fun n => segmentOfPens i none (List.take n (p :: ps)))
+        (List.map (fun n => 3 + 2 * n) (List.range (((p :: ps).length - 1) / 2))).reverse) =
+    some s
+n : ?m.110
+hn : segmentOfPens (?m.138 n) (?m.139 n) (?m.140 n) = some ?m.114
+hc : ?m.140 n = Segment.a ?m.114 :: Segment.b ?m.114 :: Segment.c ?m.114 :: Segment.more ?m.114
+hr : Segment.endedBy ?m.114 = ?m.139 n
+hp : p = s.a
+⊢ s.endedBy.isSome = true → ∃ f, (∃ x, List.drop (3 + s.more.length) (p :: ps) = f :: x) ∧ ¬f.dir = s.a.dir
+error: Chan/Proofs/RealEndpoints.lean:103:22: Type mismatch
+  some s
+has type
+  Option (Segment P)
+but is expected to have type
+  Option (ℕ × SegTermKind × ℕ × Pen P × ℕ)
+error: Chan/Proofs/RealEndpoints.lean:94:17: This simp argument is unused:
+  Option.orElse_none
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only at h
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Chan/Proofs/RealEndpoints.lean:101:36: This simp argument is unused:
+  hr
+
+Hint: Omit it from the simp argument list.
+  [apply] simp
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+error: Chan/Proofs/RealEndpoints.lean:186:2: 'change' tactic failed, pattern
+  List.IsChain ?m.27 (segmentTrace cfg pens start)
+is not definitionally equal to target
+  List.IsChain (fun s t => s.a.dir ≠ t.a.dir)
+    (segmentTrace.walk cfg start (List.drop start pens) (List.drop start pens).length)
+Some required targets logged failures:
+- Chan.Proofs.RealEndpoints
+error: build failed
