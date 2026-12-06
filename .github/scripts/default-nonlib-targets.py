@@ -33,6 +33,8 @@ def resolve_nonlib_target_args(metadata: dict, package_name: str = "newchan_rust
             f"package {package_name!r} has non-empty default features {default_features!r}; "
             "default-nonlib-targets requires default = [] to resolve required-features safely"
         )
+    # Cargo enables the `default` feature itself whenever `[features]` defines `default = []`.
+    enabled_features = frozenset({"default"}) if "default" in features else frozenset()
 
     has_testable_lib = False
     bins: list[str] = []
@@ -40,7 +42,12 @@ def resolve_nonlib_target_args(metadata: dict, package_name: str = "newchan_rust
     unexpected: list[tuple[str, list[str]]] = []
 
     for target in pkg.get("targets", []):
-        if target.get("required-features"):
+        req_features = target.get("required-features", [])
+        if req_features is None:
+            req_features = []
+        if not isinstance(req_features, list) or not all(isinstance(f, str) for f in req_features):
+            raise ValueError(f"target {target.get('name')!r} has malformed required-features: {req_features!r}")
+        if not all(feat in enabled_features for feat in req_features):
             continue
         kinds = set(target.get("kind", []))
         name = target.get("name", "")

@@ -70,6 +70,39 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
             ["--bins", "--test", "alpha_test", "--test", "zeta_test"],
         )
 
+    def test_includes_targets_requiring_default_feature_and_rejects_default_gated_example(self) -> None:
+        meta = _sample_metadata(
+            extra_targets=[
+                {"name": "default_only", "kind": ["test"], "required-features": ["default"], "test": True},
+                {"name": "default_and_gated", "kind": ["test"], "required-features": ["default", "s_session"], "test": True},
+            ]
+        )
+        self.assertEqual(
+            MODULE.resolve_nonlib_target_args(meta),
+            ["--bins", "--test", "alpha_test", "--test", "default_only", "--test", "zeta_test"],
+        )
+
+        bad_example = _sample_metadata(
+            extra_targets=[
+                {"name": "default_example", "kind": ["example"], "required-features": ["default"], "test": True},
+            ]
+        )
+        with self.assertRaises(ValueError) as ctx:
+            MODULE.resolve_nonlib_target_args(bad_example)
+        self.assertIn("unexpected default-feature target kinds", str(ctx.exception))
+
+        # When `[features]` does not define `default`, Cargo does not enable a `default` feature.
+        no_default_key = _sample_metadata(
+            extra_targets=[
+                {"name": "default_only", "kind": ["test"], "required-features": ["default"], "test": True},
+            ],
+            features={},
+        )
+        self.assertEqual(
+            MODULE.resolve_nonlib_target_args(no_default_key),
+            ["--bins", "--test", "alpha_test", "--test", "zeta_test"],
+        )
+
     def test_rejects_non_empty_default_features(self) -> None:
         meta = _sample_metadata(
             extra_targets=[
