@@ -670,9 +670,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3, 4, 5]') }}
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3]') }}
     env:
-      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '6' }}
+      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
       RUST_TEST_THREADS: "4"
     defaults:
       run:
@@ -741,8 +741,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     env:
-      # 与 rust-test-s-session 同一判断式：分片作业在 Boat 上是 2 片，托管机上是 6 片。
-      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '6' }}
+      # 与 rust-test-s-session 同一判断式：分片作业在 Boat 上是 2 片，托管机上是 4 片。
+      S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -878,7 +878,7 @@ jobs:
           --rust-dir .
           --unpack-root "$HOME/s-native-coverage-verify"
 
-  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 6 片并行执行，直接复跑 rust-build-s-native-bin 产物。
+  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 4 片并行执行，直接复跑 rust-build-s-native-bin 产物。
   #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt
   #   （80 条 A/B/C 具名锁 + s-fields-native-1488 已用同一预构建二进制逐名核验的 5 条 native-fields/native-union 锁）去重执行；
   #   增量测试均不调用 node（调用 node 的 tb02b/tb02c 属基线 s_session 测试，在 rust-test-s-session 执行），故免装 Node.js；
@@ -892,7 +892,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["0/6", "1/6", "2/6", "3/6", "4/6", "5/6"]
+        part: ["0/4", "1/4", "2/4", "3/4"]
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -951,7 +951,7 @@ jobs:
             ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
 
   # #1875：s_session --lib（economic_session / session_transport / session_protocol / history_simulation）
-  #   只编译一次并打包上传，由 rust-test-s-economic 4 片（Boat 2 片）并行复跑，覆盖门 rust-test-s-economic-coverage
+  #   只编译一次并打包上传，由 rust-test-s-economic 2 片并行复跑，覆盖门 rust-test-s-economic-coverage
   #   机械断言并集 == 完整过滤集且 4 个模块均非空；取代原 rust-test-s-session-extras (economic) 单机 161s 编译 + 118s 串行执行。
   rust-build-s-economic-bin:
     needs: changes
@@ -1001,9 +1001,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3]') }}
+        shard: [0, 1]
     env:
-      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
+      S_ECONOMIC_SHARDS: "2"
       RUST_TEST_THREADS: "4"
     defaults:
       run:
@@ -1071,8 +1071,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     env:
-      # 与 rust-test-s-economic 同一判断式：Boat 上是 2 片，托管机上是 4 片。
-      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
+      # 与 rust-test-s-economic 同一片数：Boat 与托管机均为 2 片。
+      S_ECONOMIC_SHARDS: "2"
     steps:
       - uses: actions/checkout@v4
         with:
