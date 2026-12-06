@@ -6669,12 +6669,87 @@ pub(crate) mod test_input_helpers {
             "source_namespace":"testonly.ohlc","source_epoch":"1","instrument":"TEST.OHLC",
             "profile":tb02a::PROFILE,"events":events})
     }
+
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    ))]
+    pub(crate) fn advance_business(db: &Path, configured_epoch: &str) -> Result<(), String> {
+        advance_core_fixture(db, configured_epoch, None).map(|_| ())
+    }
+
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    ))]
+    pub(crate) fn accept_ohlc(files: &TestFiles, input: &Value) {
+        accept_core(
+            &files.db(),
+            &canonical_json(input),
+            &fixture("profiles/ohlc_integer_tb02a_v1.json"),
+            DEFAULT_WRITER_EPOCH,
+            None,
+        )
+        .unwrap();
+    }
+
+    /// #1392 独立 oracle 的具名 OHLC（A_STRICT_HIGHER_TOP + OPPOSITE_FORMATION_COMPONENT +
+    /// RIGHT_GROUP_SEALED_COMPONENT，逐根 H/L 抄自 ORACLE.json），`source_coord` ×10 以留出
+    /// 70 与 80 之间的历史插入位。O=C=floor((H+L)/2)。
+    #[cfg(any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    ))]
+    pub(crate) fn tb02b_oracle_rows() -> Vec<(&'static str, i64, i64, i64, i64, i64)> {
+        vec![
+            ("b0", 0, 8, 10, 7, 8),
+            ("b1", 10, 6, 8, 5, 6),
+            ("b2", 20, 10, 12, 8, 10),
+            ("b3", 30, 10, 11, 9, 10),
+            ("b4", 40, 12, 14, 11, 12),
+            ("b5", 50, 15, 17, 14, 15),
+            ("b6", 60, 13, 15, 12, 13),
+            ("b7", 70, 17, 19, 16, 17),
+            ("b8", 80, 14, 16, 13, 14),
+            ("b9", 90, 12, 14, 10, 12),
+            ("b10", 100, 10, 12, 8, 10),
+            ("b11", 110, 8, 10, 6, 8),
+            ("b12", 120, 11, 13, 9, 11),
+            ("b13", 130, 13, 15, 11, 13),
+        ]
+    }
+}
+
+#[cfg(all(
+    test,
+    feature = "s_owned_lock_subset_testonly",
+    not(feature = "s_s4_lock_subset_testonly"),
+    not(feature = "s_h1_lock_subset_testonly")
+))]
+mod tests {
+    pub(super) use super::test_input_helpers::{
+        accept_ohlc, advance_business, init_test_db, located_ohlc_input, tb02b_oracle_rows,
+        TestFiles,
+    };
 }
 
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod tests {
     pub(super) use super::test_input_helpers::{
-        fixture, init_test_db, located_ohlc_input, TestFiles,
+        accept_ohlc, advance_business, fixture, init_test_db, located_ohlc_input,
+        tb02b_oracle_rows, TestFiles,
     };
     use super::*;
 
@@ -6727,10 +6802,6 @@ mod tests {
         accept_core(db, &text, profile_path, configured_epoch, None).map(|_| ())
     }
 
-    pub(crate) fn advance_business(db: &Path, configured_epoch: &str) -> Result<(), String> {
-        advance_core_fixture(db, configured_epoch, None).map(|_| ())
-    }
-
     pub(crate) fn recover_business(db: &Path, new_epoch: &str) -> Result<(), String> {
         recover_core(db, new_epoch, None).map(|_| ())
     }
@@ -6762,38 +6833,6 @@ mod tests {
             "timestamp":i.to_string(),"volume":"1"})).collect();
         json!({"schema_revision":"s-ohlc/1","session_id":"s-session-testonly-001","source_namespace":"testonly.ohlc",
             "source_epoch":"1","instrument":"TEST.OHLC","profile":tb02a::PROFILE,"events":events})
-    }
-    pub(super) fn accept_ohlc(files: &TestFiles, input: &Value) {
-        accept_core(
-            &files.db(),
-            &canonical_json(input),
-            &fixture("profiles/ohlc_integer_tb02a_v1.json"),
-            DEFAULT_WRITER_EPOCH,
-            None,
-        )
-        .unwrap();
-    }
-
-    /// #1392 独立 oracle 的具名 OHLC（A_STRICT_HIGHER_TOP + OPPOSITE_FORMATION_COMPONENT +
-    /// RIGHT_GROUP_SEALED_COMPONENT，逐根 H/L 抄自 ORACLE.json），`source_coord` ×10 以留出
-    /// 70 与 80 之间的历史插入位。O=C=floor((H+L)/2)。
-    pub(super) fn tb02b_oracle_rows() -> Vec<(&'static str, i64, i64, i64, i64, i64)> {
-        vec![
-            ("b0", 0, 8, 10, 7, 8),
-            ("b1", 10, 6, 8, 5, 6),
-            ("b2", 20, 10, 12, 8, 10),
-            ("b3", 30, 10, 11, 9, 10),
-            ("b4", 40, 12, 14, 11, 12),
-            ("b5", 50, 15, 17, 14, 15),
-            ("b6", 60, 13, 15, 12, 13),
-            ("b7", 70, 17, 19, 16, 17),
-            ("b8", 80, 14, 16, 13, 14),
-            ("b9", 90, 12, 14, 10, 12),
-            ("b10", 100, 10, 12, 8, 10),
-            ("b11", 110, 8, 10, 6, 8),
-            ("b12", 120, 11, 13, 9, 11),
-            ("b13", 130, 13, 15, 11, 13),
-        ]
     }
 
     /// #1769 Codex P1：v1 声明 init 把 `meta.structure_source` 与其余 meta、catalog 同一事务提交；

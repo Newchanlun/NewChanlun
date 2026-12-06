@@ -3798,7 +3798,17 @@ thread_local! {
     static LOAD_ID_CAPACITY: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static WIRE_PROJECTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    )
+))]
 mod tests {
     use super::super::generation::{GenerationInput, GenerationRuntime};
     use super::*;

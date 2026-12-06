@@ -268,7 +268,17 @@ fn log(line: Value) {
     let _ = writeln!(std::io::stderr().lock(), "{line}");
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    any(
+        not(feature = "s_lock_subset_testonly"),
+        all(
+            feature = "s_owned_lock_subset_testonly",
+            not(feature = "s_s4_lock_subset_testonly"),
+            not(feature = "s_h1_lock_subset_testonly")
+        )
+    )
+))]
 mod tests {
     use super::*;
 
