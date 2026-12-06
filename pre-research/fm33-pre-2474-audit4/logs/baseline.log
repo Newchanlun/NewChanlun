@@ -1,0 +1,23 @@
+第三步文件一致 100 第四步新增 12
+ChanExplore/ComboGate.lean
+ChanExplore/ComboGateStable.lean
+ChanExplore/ComboGateWellFormed.lean
+ChanExplore/ComboStable.lean
+ChanExplore/ComboVariants.lean
+ChanExplore/ComboVariantsAgree.lean
+ChanExplore/ComboWellFormed.lean
+ChanExplore/D3RawValid.lean
+ChanExplore/RawValid.lean
+ChanTest/Step4Enum.lean
+ChanTest/Step4Table26.lean
+ChanTest/Step4Witnesses.lean
+全部 Lean 源码含注释禁词 []
+远端固定提交文件全集及字节一致 27
+docs/chanlun/text/blog/062-第62课.md
+docs/chanlun/text/blog/065-第65课.md
+docs/chanlun/text/blog/067-第67课.md
+docs/chanlun/text/blog/071-第71课.md
+docs/chanlun/text/blog/077-第77课.md
+docs/chanlun/text/blog/078-第78课.md
+docs/chanlun/text/blog/079-第79课.md
+docs/chanlun/text/blog/081-第81课.md

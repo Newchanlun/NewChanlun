@@ -14,7 +14,7 @@ import ChanExplore.Units2493.Design2
    - `no_two_consecutive_nonseed_on_zigzag`：在任意交替共端折线 `Zigzag` 上，不存在连续两个不成核起点
      （从而任何 `Zigzag` 上的前导不成核段至多 1 段）。
 2. **B.2 各规则上层形状**：
-   - 设计一同级别 `d1SameLevelRule 0`：对任意 `AltSeq` 恒交替、恒无逆向单元（且推至全塔每层）；
+   - 设计一同级别 `d1SameLevelRule 0`：对任意 `AltSeq` 第 0 层上层恒交替、恒无逆向单元（第 1 层起 `d1SameLevelRule 0` 停层）；
      6 段 `Zigzag` 反例 `notJoined6` 证伪恒共端；
    - 设计二同级别 `d2SameLevelRule 0`：在 `Zigzag` 第 0 层上因前导至多 1 段故恒交替、恒无逆向单元；
      在一般 `AltSeq`（5 段 `lead2RevAlt5`）上出现 2 段合并连接，同时证伪恒交替与无逆向单元；
@@ -197,6 +197,7 @@ theorem coarsenUnit_alternating_iff_nonfinalOdd {xs : List (Seg P)} {es : List U
     Alternating up ↔ NonfinalOdd es := by
   have hlen : up.length = es.length := by
     unfold coarsenEdges at hco
+    clear hcont halt
     induction es generalizing up with
     | nil => simp at hco; subst hco; rfl
     | cons e tl ih =>
@@ -208,7 +209,7 @@ theorem coarsenUnit_alternating_iff_nonfinalOdd {xs : List (Seg P)} {es : List U
         cases hm : tl.mapM (fun e => coarsenUnit xs e.start e.stop e.kind .firstSegment) with
         | none => simp [hm] at hco
         | some rest =>
-          simp only [hm, Option.some.injEq] at hco
+          simp only [hm, pure, Option.some.injEq] at hco
           subst hco
           simp [ih hm]
   have hget : ∀ (n : Nat) (hn : n < es.length),
@@ -216,8 +217,9 @@ theorem coarsenUnit_alternating_iff_nonfinalOdd {xs : List (Seg P)} {es : List U
         some (up[n]'(hlen.symm ▸ hn)) := by
     intro n hn
     unfold coarsenEdges at hco
+    clear hcont halt
     induction es generalizing up n with
-    | nil => omega
+    | nil => simp at hn
     | cons e tl ih =>
       simp only [List.mapM_cons, bind, Option.bind] at hco
       cases hc : coarsenUnit xs e.start e.stop e.kind .firstSegment with
@@ -227,7 +229,7 @@ theorem coarsenUnit_alternating_iff_nonfinalOdd {xs : List (Seg P)} {es : List U
         cases hm : tl.mapM (fun e => coarsenUnit xs e.start e.stop e.kind .firstSegment) with
         | none => simp [hm] at hco
         | some rest =>
-          simp only [hm, Option.some.injEq] at hco
+          simp only [hm, pure, Option.some.injEq] at hco
           subst hco
           cases n with
           | zero => simpa using hc
@@ -337,7 +339,7 @@ theorem no_two_consecutive_nonseed_on_zigzag {xs : List (Seg P)}
     (halt : Alternating xs) (hjoin : Joined xs) {i : Nat} (hle : i + 4 ≤ xs.length) :
     CanSeedCenter xs i = true ∨ CanSeedCenter xs (i + 1) = true := by
   by_contra hboth
-  push_neg at hboth
+  push Not at hboth
   have h0f : CanSeedCenter xs i = false := Bool.eq_false_iff.mpr hboth.1
   have h1f : CanSeedCenter xs (i + 1) = false := Bool.eq_false_iff.mpr hboth.2
   let s0 := xs[i]'(by omega)
@@ -522,7 +524,7 @@ theorem d1SameLevel0_walk_odd_and_noRev (sub : UnitRule.{u}) {xs : List (Seg P)}
             refine ⟨?_, ?_⟩
             · intro e he
               rcases List.mem_cons.mp he with rfl | hm'
-              · omega
+              · dsimp; omega
               · exact ih.1 e hm'
             · intro e he
               rcases List.mem_cons.mp he with rfl | hm'
@@ -532,7 +534,7 @@ theorem d1SameLevel0_walk_odd_and_noRev (sub : UnitRule.{u}) {xs : List (Seg P)}
             refine ⟨?_, ?_⟩
             · intro e he
               rcases List.mem_cons.mp he with rfl | hm'
-              · omega
+              · dsimp; omega
               · exact ih.1 e hm'
             · intro e he
               rcases List.mem_cons.mp he with rfl | hm'
@@ -594,7 +596,7 @@ theorem d2SameLevel0_zigzag_odd_alt_noRev (sub : UnitRule.{u}) {xs : List (Seg P
               refine ⟨?_, ?_⟩
               · intro e he
                 rcases List.mem_cons.mp he with rfl | hm'
-                · omega
+                · dsimp; omega
                 · exact ih.1 e hm'
               · intro e he
                 rcases List.mem_cons.mp he with rfl | hm'
@@ -621,7 +623,7 @@ theorem d2SameLevel0_zigzag_odd_alt_noRev (sub : UnitRule.{u}) {xs : List (Seg P
               refine ⟨?_, ?_⟩
               · intro e he
                 rcases List.mem_cons.mp he with rfl | hm'
-                · omega
+                · dsimp; omega
                 · exact ih.1 e hm'
               · intro e he
                 rcases List.mem_cons.mp he with rfl | hm'
@@ -665,7 +667,7 @@ def lead2RevAlt5 : AltSeq Nat :=
 def d1BadShape5 : AltSeq Nat :=
   ⟨segsOfPrices [2, 3, 2, 3, 0, 1], by decide +kernel⟩
 
-/-- 6 段 `Zigzag` 反例：`d2CarryRule`、`d1NoCapRule`、`d2NoCapRule` 在其上均切出偶数长、逆向的已确认前枢 `[0, 4)`，
+/-- 6 段 `Zigzag` 反例：`d2CarryRule` 与 `d2NoCapRule` 在其上均切出偶数长、逆向的已确认前枢 `[0, 4)`，
 同时违背上层交替、共端与无逆向单元。 -/
 def d2BadShape6 : AltSeq Nat :=
   ⟨segsOfPrices [2, 4, 3, 4, 0, 6, 5], by decide +kernel⟩
@@ -690,7 +692,8 @@ theorem b2_sameLevel_counterexamples :
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- B.2 反例核验 2：`d1CarryRule` 在 5 段 `Zigzag` 上同时不交替、不共端、含逆向块；
-`d2CarryRule`、`d1NoCapRule`、`d2NoCapRule` 在 6 段 `Zigzag` 上均同时不交替、不共端、含逆向块。 -/
+`d2CarryRule` 与 `d2NoCapRule` 在 6 段 `Zigzag` 上均同时不交替、不共端、含逆向块；
+`d1NoCapRule` 在 6 段 `Zigzag` `d1NoCapNonAlt6` 上同时不交替、不共端、含逆向块。 -/
 theorem b2_carry_and_nocap_counterexamples :
     joinedBool d1BadShape5.items = true ∧
     joinedBool d2BadShape6.items = true ∧
@@ -700,15 +703,13 @@ theorem b2_carry_and_nocap_counterexamples :
     (evalUnitTowerD2 d2CarryRule d2BadShape6).head?.map
       (fun p => (p.1, alternatingBool p.2, joinedBool p.2, allUnitsNotReversedBool d2BadShape6.items p.1)) =
       some ([⟨0, 4, .center⟩, ⟨4, 5, .conn⟩], false, false, false) ∧
-    (evalUnitTowerD1 d1NoCapRule d2BadShape6).head?.map
-      (fun p => (p.1, alternatingBool p.2, joinedBool p.2, allUnitsNotReversedBool d2BadShape6.items p.1)) =
-      some ([⟨0, 5, .center⟩, ⟨5, 6, .conn⟩], true, false, false) ∧
     (evalUnitTowerD2 d2NoCapRule d2BadShape6).head?.map
       (fun p => (p.1, alternatingBool p.2, joinedBool p.2, allUnitsNotReversedBool d2BadShape6.items p.1)) =
       some ([⟨0, 4, .center⟩, ⟨4, 5, .conn⟩], false, false, false) := by
   decide +kernel
 
-/-- 补充：`d1NoCapRule` 不交替的 5 段 `Zigzag` 反例（`d1BadShape5` 扩展至第 6 段可触发三卖）。 -/
+/-- 补充：`d1NoCapRule` 的 6 段 `Zigzag` 反例（`d1BadShape5` 扩展至第 6 段可触发三卖），
+同时违背上层交替、共端与无逆向单元。 -/
 def d1NoCapNonAlt6 : AltSeq Nat :=
   ⟨segsOfPrices [2, 3, 2, 3, 0, 1, 0], by decide +kernel⟩
 
@@ -1172,9 +1173,23 @@ theorem b3_carry_divergences :
       some ([⟨0, 3, .center⟩, ⟨3, 4, .conn⟩, ⟨4, 7, .center⟩], [0, 3, 7], [0, 4, 7]) := by
   decide +kernel
 
+/-- 9 段 `Zigzag` 分歧见证：`d1NoCapRule` 因 Z-5 跳过 `s4`，使后枢从 `5` 起核后 `s7` 沦为首核末段而无法在 `8` 闭合，
+无论左并还是右并都不等于主干 `noCapRule` 的 `[0, 4, 8]`。 -/
+def d1NoCapMergeDiverge9 : AltSeq Nat :=
+  ⟨segsOfPrices [4, 10, 8, 10, 4, 6, 4, 6, 0, 1], by decide +kernel⟩
+
+/-- 6 段 `Zigzag` 分歧见证（`1,0,3,2,3` 补足脱核离开与回试）：`d2NoCapRule` 有前导 `[0, 1)` 与离开 `[4, 5)`，
+无论左并还是右并都不等于主干 `noCapRule` 的 `[0, 5]`。 -/
+def lead1Closed6 : AltSeq Nat :=
+  ⟨segsOfPrices [1, 0, 3, 2, 3, 0, 1], by decide +kernel⟩
+
 set_option maxRecDepth 40000 in
 set_option maxHeartbeats 12000000 in
-/-- B.3 分歧见证 3（无上限规则）：在 `exp10Strict` 上，主干 `noCapRule` 与设计一、设计二无论左并还是右并均分歧。 -/
+/-- B.3 分歧见证 3（无上限规则）：
+- 在 `exp10Strict` 上，主干给 `[0, 4, 9]`；设计一右并恰得 `[0, 4, 9]` 而左并得 `[0, 5, 10]`，
+  设计二左并恰得 `[0, 4, 9]` 而右并得 `[0, 3, 8]`；
+- 在 `d1NoCapMergeDiverge9` 上，设计一右并与左并分别为 `[0, 4]` 与 `[0, 5]`，均不等于主干 `[0, 4, 8]`；
+- 在 `lead1Closed6` 上，设计二右并与左并分别为 `[0, 4]` 与 `[1, 5]`，均不等于主干 `[0, 5]`。 -/
 theorem b3_nocap_divergences :
     evalMainLayer0 noCapRule exp10Strict.items = [0, 4, 9] ∧
     (evalUnitTowerD1 d1NoCapRule exp10Strict).head?.map
@@ -1182,7 +1197,15 @@ theorem b3_nocap_divergences :
       some ([⟨0, 4, .center⟩, ⟨4, 5, .conn⟩, ⟨5, 9, .center⟩, ⟨9, 10, .conn⟩], [0, 4, 9], [0, 5, 10]) ∧
     (evalUnitTowerD2 d2NoCapRule exp10Strict).head?.map
       (fun p => (p.1, mergeConnRight p.1, mergeConnLeft p.1)) =
-      some ([⟨0, 3, .center⟩, ⟨3, 4, .conn⟩, ⟨4, 8, .center⟩, ⟨8, 9, .conn⟩], [0, 3, 8], [0, 4, 9]) := by
+      some ([⟨0, 3, .center⟩, ⟨3, 4, .conn⟩, ⟨4, 8, .center⟩, ⟨8, 9, .conn⟩], [0, 3, 8], [0, 4, 9]) ∧
+    evalMainLayer0 noCapRule d1NoCapMergeDiverge9.items = [0, 4, 8] ∧
+    (evalUnitTowerD1 d1NoCapRule d1NoCapMergeDiverge9).head?.map
+      (fun p => (p.1, mergeConnRight p.1, mergeConnLeft p.1)) =
+      some ([⟨0, 4, .center⟩, ⟨4, 5, .conn⟩], [0, 4], [0, 5]) ∧
+    evalMainLayer0 noCapRule lead1Closed6.items = [0, 5] ∧
+    (evalUnitTowerD2 d2NoCapRule lead1Closed6).head?.map
+      (fun p => (p.1, mergeConnRight p.1, mergeConnLeft p.1)) =
+      some ([⟨0, 1, .conn⟩, ⟨1, 4, .center⟩, ⟨4, 5, .conn⟩], [0, 4], [1, 5]) := by
   decide +kernel
 
 end MainRelation

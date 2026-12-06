@@ -1,0 +1,9 @@
+# Hygiene scan (Python regex) on Explore/ChanExplore/Units2493/*.lean
+PATTERN [sorry]: hits=0
+PATTERN [admit]: hits=0
+PATTERN [native_decide]: hits=0
+PATTERN [axiom]: hits=0
+PATTERN [unsafe]: hits=0
+PATTERN [implemented_by]: hits=0
+PATTERN [extern]: hits=0
+TOTAL_HITS=0

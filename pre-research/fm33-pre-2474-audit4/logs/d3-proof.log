@@ -1,0 +1,2 @@
+'FM33.Audit4.D3Stable.d3_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Audit4.D3Stable.d3_stable_append' depends on axioms: [propext, Classical.choice, Quot.sound]

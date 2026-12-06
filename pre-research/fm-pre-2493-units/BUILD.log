@@ -1,0 +1,6 @@
+[build] ChanExplore.Units2493.Interface
+[build] ChanExplore.Units2493.Design1
+[build] ChanExplore.Units2493.Design2
+[build] ChanExplore.Units2493.ShapeAndRelation
+[build] ChanExplore.Units2493.WitnessEval
+[summary] total=5 built=5 skipped=0 failed=[] elapsed=14.1s
