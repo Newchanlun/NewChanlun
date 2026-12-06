@@ -2,6 +2,7 @@ module
 
 public import Chan.Defs.Alt.Zigzag
 public import Chan.Proofs.CleanSplitRelations
+import Chan.Proofs.SegLandModel
 
 /-!
 # 洁净九段三分的上一层成核、底层自动性与第 1 层长度下界（#2515）
@@ -36,44 +37,29 @@ variable {P : Type u} [LinearOrder P]
 
 private theorem hullInterval_contains_init (a : Bar P) (bs : List (Bar P)) :
     (hullInterval a bs).contains a := by
-  induction bs generalizing a with
-  | nil => exact ⟨le_refl _, le_refl _⟩
-  | cons b tail ih =>
-    simp only [hullInterval, List.foldl_cons]
-    have h1 := ih ⟨min a.lo b.lo, max a.hi b.hi,
-      le_trans (min_le_left _ _) (le_trans a.ordered (le_max_left _ _))⟩
-    exact ⟨le_trans h1.1 (min_le_left _ _), le_trans (le_max_left _ _) h1.2⟩
+  have h := Chan.Proofs.SegLand.hullInterval_extrema a bs
+  exact ⟨h.1 a List.mem_cons_self, h.2.2.1 a List.mem_cons_self⟩
 
 private theorem hullInterval_contains_mem (a : Bar P) (bs : List (Bar P)) {b : Bar P}
     (hb : b ∈ bs) : (hullInterval a bs).contains b := by
-  induction bs generalizing a with
-  | nil => simp at hb
-  | cons x tail ih =>
-    simp only [hullInterval, List.foldl_cons]
-    rcases List.mem_cons.mp hb with rfl | htail
-    · have h1 := hullInterval_contains_init
-        ⟨min a.lo b.lo, max a.hi b.hi,
-          le_trans (min_le_left _ _) (le_trans a.ordered (le_max_left _ _))⟩ tail
-      exact ⟨le_trans h1.1 (min_le_right _ _), le_trans (le_max_right _ _) h1.2⟩
-    · exact ih _ htail
+  have h := Chan.Proofs.SegLand.hullInterval_extrema a bs
+  exact ⟨h.1 b (List.mem_cons_of_mem a hb), h.2.2.1 b (List.mem_cons_of_mem a hb)⟩
 
 private theorem hullInterval_hi_le_of_all {a : Bar P} {bs : List (Bar P)} {p : P}
     (ha : a.hi ≤ p) (hbs : ∀ b ∈ bs, b.hi ≤ p) : (hullInterval a bs).hi ≤ p := by
-  induction bs generalizing a with
-  | nil => exact ha
-  | cons b tail ih =>
-    simp only [hullInterval, List.foldl_cons]
-    apply ih (max_le ha (hbs b (List.mem_cons_self ..)))
-    intro x hx; exact hbs x (List.mem_cons_of_mem _ hx)
+  obtain ⟨b, hb, heq⟩ := (Chan.Proofs.SegLand.hullInterval_extrema a bs).2.2.2
+  rw [← heq]
+  rcases List.mem_cons.mp hb with rfl | hb
+  · exact ha
+  · exact hbs b hb
 
 private theorem hullInterval_ge_lo_of_all {a : Bar P} {bs : List (Bar P)} {p : P}
     (ha : p ≤ a.lo) (hbs : ∀ b ∈ bs, p ≤ b.lo) : p ≤ (hullInterval a bs).lo := by
-  induction bs generalizing a with
-  | nil => exact ha
-  | cons b tail ih =>
-    simp only [hullInterval, List.foldl_cons]
-    apply ih (le_min ha (hbs b (List.mem_cons_self ..)))
-    intro x hx; exact hbs x (List.mem_cons_of_mem _ hx)
+  obtain ⟨b, hb, heq⟩ := (Chan.Proofs.SegLand.hullInterval_extrema a bs).2.1
+  rw [← heq]
+  rcases List.mem_cons.mp hb with rfl | hb
+  · exact ha
+  · exact hbs b hb
 
 private theorem coarsen_range_eq {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy} {g : Seg P}
     (hc : BlockRule.coarsen xs i j dir = some g) :
@@ -307,7 +293,7 @@ private theorem clamp_mem_of_overlaps {core r : Bar P} {x : P}
 
 /-- 底层自动性定理 1：对任意相邻方向交替且共端的底层 `z : Zigzag P`，
 只要从 `s` 起的九段同核窗口成立，主干 `Chan.Defs.Level.nineAt z.val.items s` 即自动为 `true`。
-本定理依赖 `Zigzag` 的共端与交替前提，不推广至一般的非共端上层段列。 -/
+本定理以 `Zigzag` 为输入；证明用到第六段的 `zigEnd` 等于第七段的 `zigStart`，并不另用方向交替。 -/
 theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
     (hw9 : (Center.window? z.val.items s (s + 9)).isSome = true) :
     nineAt z.val.items s = true := by
@@ -371,7 +357,7 @@ theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
 
 /-- 底层自动性定理 2：对任意相邻方向交替且共端的底层 `z : Zigzag P`，
 只要从 `s` 起的九段同核窗口成立，中组 `[s + 3, s + 6)` 即自动满足 `Center.CanSeedCenter`。
-本定理依赖 `Zigzag` 的共端与交替前提，不推广至一般的非共端上层段列。 -/
+本定理以 `Zigzag` 为输入；证明用到第六段的 `zigEnd` 等于第七段的 `zigStart`，并不另用方向交替。 -/
 theorem zigzag_window9_imp_mid_seed (z : Zigzag P) {s : Nat}
     (hw9 : (Center.window? z.val.items s (s + 9)).isSome = true) :
     Center.CanSeedCenter z.val.items (s + 3) = true := by

@@ -231,17 +231,9 @@ section RelationHelpers
 variable {P : Type u} [LinearOrder P]
 
 private theorem mem_takeWhile_eq_true {α : Type _} {p : α → Bool} :
-    ∀ {l : List α} {x : α}, x ∈ l.takeWhile p → p x = true
-  | [], _, hx => by simp at hx
-  | a :: tl, x, hx => by
-    simp only [List.takeWhile_cons] at hx
-    cases hpa : p a with
-    | false => simp [hpa] at hx
-    | true =>
-      simp only [hpa, ↓reduceIte] at hx
-      rcases List.mem_cons.mp hx with rfl | htl
-      · exact hpa
-      · exact mem_takeWhile_eq_true htl
+    ∀ {l : List α} {x : α}, x ∈ l.takeWhile p → p x = true := by
+  intro l x hx
+  exact List.all_eq_true.mp List.all_takeWhile x hx
 
 /-- 若两规则在指定位置对任意候选尾给出相同的 `rank`，则两者的 `ends` 与 `winners` 也相等。 -/
 theorem winners_eq_of_rank_eq {r1 r2 : BlockRule.{u}} {k : Nat} {xs : List (Seg P)}

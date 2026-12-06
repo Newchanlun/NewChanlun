@@ -15,8 +15,8 @@ public import Chan.Proofs.CleanSplitUpper
    （现行深度 1 无第 1 层，洁净深度 2 且第 1 层为 `[0, 9]`），与
    `Chan.Proofs.CleanSplit.zigzag_len_le_12_no_l1_cuts` 共同说明在共端交替底层上两规则第 1 层
    分歧的最短段数为 13；
-3. `ChanTest.CleanSplitWitnesses.witness_nonclean_last_fail9`：9 段共端交替底层上末组不成核的
-   九段升级见证，两条规则的规范塔均记成一块 `[[0, 9]]`；
+3. `ChanTest.CleanSplitWitnesses.witness_nonclean_last_fail9`：对此 9 段共端交替底层，从空历史、块首 0 的初始态出发，
+   首核 0 处九段同核但末组不成核，两座规范塔的切点表都是 `[[0, 9]]`；
 4. `ChanTest.CleanSplitWitnesses.witness_upper_window9_not_nineAt`：9 段非共端一般段列上九段同核
    且三组各自成核但三凸包不交（`nineAt = false`、`cleanNineAt = false`）的反例，说明
    `Chan.Proofs.CleanSplit.zigzag_window9_imp_nineAt` 依赖共端前提，不推广至非共端上层；
@@ -57,7 +57,7 @@ def mkZigzag (ps : List Nat)
     of_decide_eq_true (List.all_eq_true.mp hjoin p hp)⟩
 
 /-- 测试用几何塔构造器：将内核核验通过的切点表包装为 `Chan.Defs.Level.LevelTower`，
-供 `mkLocalCanonicalOfCuts` 与 `unique_cuts_of_localCanonical_witness` 构造真实规范塔见证。 -/
+供 `mkLocalCanonicalOfCuts` 构造规范塔，并由 `exists_and_unique_cuts_of_witness` 给出存在性与切点唯一性。 -/
 def mkTowerOfCuts (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat)
     (rows : List (List Nat))
     (hrows : rows.all (fun row => decide (2 ≤ row.length) &&
@@ -87,14 +87,8 @@ def mkTowerOfCuts (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat
           (l.zip l.tail).map (fun q => (q.1.marks, q.2.marks)) =
             (l.map CutChain.marks).zip (l.map CutChain.marks).tail := by
         intro l
-        cases l with
-        | nil => rfl
-        | cons a tl =>
-          simp only [List.tail_cons, List.map_cons]
-          induction tl generalizing a with
-          | nil => rfl
-          | cons b rest ih =>
-            simp only [List.zip_cons_cons, List.map_cons, ih b]
+        simp only [← List.map_tail, List.zip_map]
+        rfl
       rw [hz chains, hmarks]
     have hmem_pair : (p.1.marks, p.2.marks) ∈ rows.zip rows.tail := by
       rw [← hmap]
@@ -160,7 +154,7 @@ def wShortestL0Diff9Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
 def wShortestL0Diff9 : Zigzag Nat := mkZigzag wShortestL0Diff9Prices rfl rfl
 
 /-- 第 0 层最短分歧 9 段见证：在 9 段严格交替共端底层 `wShortestL0Diff9` 上，
-`cleanNineAt` 在起点 0 为真，`cleanSplitRule` 在 `(0, 3)` 处给出 `rank = some 2` 与
+`cleanNineAt` 在起点 0 为真；取 `k = 0`、`past = []`，`cleanSplitRule` 在 `(0, 3)` 处给出 `rank = some 2` 与
 `confirmed = true`，现行默认档的规范塔存在且任意规范塔切点表均为 `[[0, 9]]`，
 `cleanSplitRule` 的规范塔存在且任意规范塔切点表均为 `[[0, 3, 6, 9]]`。
 结合 `Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_len_le_8`，在共端交替的底层上，
@@ -236,7 +230,7 @@ def wNonCleanLastFail9 : Zigzag Nat := mkZigzag wNonCleanLastFail9Prices rfl rfl
 
 /-- 末组不成核的 9 段见证：在 `wNonCleanLastFail9` 上 `nineAt` 与前两组 `CanSeedCenter` 均为 `true`，
 末组 `CanSeedCenter ... 6 = false` 导致 `cleanNineAt ... 0 = false`，
-因此两条规则的规范塔均存在且任意规范塔切点表均为一块 `[[0, 9]]`。 -/
+从空历史、块首 0 的初始态出发，首核 0 处九段同核；两座规范塔均存在，且各自任意规范塔的切点表均为 `[[0, 9]]`。 -/
 theorem witness_nonclean_last_fail9 :
     wNonCleanLastFail9.val.items.length = 9 ∧
     nineAt wNonCleanLastFail9.val.items 0 = true ∧
@@ -273,7 +267,7 @@ def wUpperWindow9NotNineAt : List (Seg Nat) :=
   ]
 
 /-- 非共端上层反例：在 `wUpperWindow9NotNineAt` 上九段同核窗口成立且位置 0、3、6 的三组各自成核，
-但三组凸包无公共交（`nineAt = false`、`cleanNineAt = false`），`cleanSplitRule` 在 `(0, 9)` 处
+但三组凸包无公共交（`nineAt = false`、`cleanNineAt = false`）；取 `k = 1`、`past = []`，`cleanSplitRule` 在 `(0, 9)` 处
 给 `rank = some 0` 与 `confirmed = true`，且两规则在第 1 层的局部规范切点行均为 `[0, 9]`
 （由主干 `Chan.Defs.Level.DeterministicBlocks` 与 `Chan.Proofs.CanonicalTower.unique_local_row` 确定）。
 本见证说明 `Chan.Proofs.CleanSplit.zigzag_window9_imp_nineAt` 依赖 `Zigzag` 共端前提，
@@ -316,8 +310,8 @@ def wInterfaceGate7 : List (Seg Nat) :=
   ]
 
 /-- 规则接口层面的 7 段未脱核反例：在 `wInterfaceGate7` 上取非规范历史 `past = [0]`、起点 `i = 3`、
-候选尾 `j = 6`，首核 0 的 `extRun` 等于 7（未脱核），`stepCleanSplitState` 的未脱核禁步进门将状态
-置为 `.invalid`，虽满足 `isCleanNineUpgradeAt wInterfaceGate7 3 = false`，但 `cleanSplitRule.rank`
+候选尾 `j = 6`。从空历史的 `.fresh` 状态试走 `0 → 3` 时，首核 0 没有九段同核窗口且 `extRun = 7`（尚未脱核），
+故重建状态为 `.invalid`；虽满足 `isCleanNineUpgradeAt wInterfaceGate7 3 = false`，但 `cleanSplitRule.rank`
 返回 `none`，而现行默认档返回 `some 0`。 -/
 theorem witness_interface_gate7 :
     wInterfaceGate7.length = 7 ∧

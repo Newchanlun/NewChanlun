@@ -8,11 +8,11 @@ public import Chan.Proofs.CanonicalTowerExistence
 
 本模块针对主干定义 `Chan.Defs.Level.cleanSplitRule`，在任意宇宙层 `u` 与任意线性序价格载体
 `P : Type u` 上建立：
-1. `Chan.Defs.Level.cleanNineAt`、`Chan.Defs.Center.CanSeedCenter` 与 `Chan.Defs.Level.extRun`
-   的前缀保持、保序嵌入不变与镜像对偶不变引理；
+1. `Chan.Defs.Level.cleanNineAt` 与 `Chan.Defs.Center.CanSeedCenter` 的前缀、保序嵌入及镜像引理；
+   对已成核且延伸已在原段列内终止的 `Chan.Defs.Level.extRun` 证明前缀保持，其保序和镜像引理复用主干；
 2. 证明用状态机不变式 `Chan.Proofs.CleanSplit.CleanSplitState.Valid` 及
    `Chan.Defs.Level.stepCleanSplitState`、`Chan.Defs.Level.walkCleanSplitState`、
-   `Chan.Defs.Level.evalCleanSplitState` 的合法性、单步追加、前缀保持、保序嵌入不变与镜像对偶不变；
+   `Chan.Defs.Level.evalCleanSplitState` 的不变式保持、链尾追加、前缀保持、保序嵌入不变与镜像对偶不变；
 3. 五项接口律中的四项（`Chan.Proofs.CleanSplit.cleanSplit_contracts`、
    `Chan.Proofs.CleanSplit.cleanSplit_seeded`、`Chan.Proofs.CleanSplit.cleanSplit_orderInvariant`、
    `Chan.Proofs.CleanSplit.cleanSplit_mirrorInvariant`），三段下界
@@ -80,16 +80,7 @@ theorem cleanNineAt_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed : Nat}
 private theorem takeWhile_append_of_lt {α : Type _} (p : α → Bool) (l r : List α)
     (hlt : (l.takeWhile p).length < l.length) :
     (l ++ r).takeWhile p = l.takeWhile p := by
-  induction l with
-  | nil => simp at hlt
-  | cons a tail ih =>
-    simp only [List.cons_append, List.takeWhile_cons]
-    cases hpa : p a with
-    | false => simp
-    | true =>
-      simp only [List.takeWhile_cons, hpa, ↓reduceIte, List.length_cons] at hlt ⊢
-      congr 1
-      exact ih (by omega)
+  rw [List.takeWhile_append, ite_eq_right (Nat.ne_of_lt hlt)]
 
 /-- 若 `xs <+: ys`、`s` 处已成核且连续延伸已在 `xs` 内终止（`s + extRun xs s < xs.length`），
 则延拓为 `ys` 不改变 `extRun` 的取值。 -/
