@@ -251,8 +251,10 @@ def _verify_and_unpack_bin(
     out_bin: Path,
     head: str,
     tree: str,
-) -> tuple[dict, str, list[str]]:
-    bin_meta = json.loads((bin_artifact / "metadata.json").read_text(encoding="utf-8"))
+) -> tuple[dict, str, str, list[str]]:
+    meta_bytes = (bin_artifact / "metadata.json").read_bytes()
+    actual_meta_sha = hashlib.sha256(meta_bytes).hexdigest()
+    bin_meta = json.loads(meta_bytes.decode("utf-8"))
     if bin_meta.get("schema") != "s-native-prebuilt-bin/1" or bin_meta.get("profile") != "native":
         raise ValueError(
             f"invalid bin metadata schema/profile: {bin_meta.get('schema')}/{bin_meta.get('profile')}"
@@ -277,9 +279,10 @@ def _verify_and_unpack_bin(
         raise ValueError(f"native metadata features mismatch: {features!r}")
 
     feature_list = bin_artifact / "bin.feature"
-    if sha256_file(feature_list) != bin_meta.get("list_sha256"):
+    list_bytes = feature_list.read_bytes()
+    if hashlib.sha256(list_bytes).hexdigest() != bin_meta.get("list_sha256"):
         raise ValueError("bin.feature sha256 mismatch")
-    expected_names = [line for line in feature_list.read_text(encoding="utf-8").splitlines() if line]
+    expected_names = [line for line in list_bytes.decode("utf-8").splitlines() if line]
 
     archive_name = bin_meta.get("archive_name")
     if not isinstance(archive_name, str) or "/" in archive_name or "\\" in archive_name or archive_name in ("", ".", ".."):
@@ -298,7 +301,7 @@ def _verify_and_unpack_bin(
         raise ValueError(
             f"unpacked binary sha256 mismatch: got {actual_bin_sha}, expected {bin_meta.get('binary_sha256')}"
         )
-    return bin_meta, actual_bin_sha, expected_names
+    return bin_meta, actual_bin_sha, actual_meta_sha, expected_names
 
 
 def cmd_unpack_bin(args: argparse.Namespace) -> int:
@@ -308,7 +311,7 @@ def cmd_unpack_bin(args: argparse.Namespace) -> int:
     out_bin = args.out_bin.resolve()
 
     head, tree = git_identity(repo_dir)
-    bin_meta, actual_bin_sha, expected_names = _verify_and_unpack_bin(
+    bin_meta, actual_bin_sha, actual_meta_sha, expected_names = _verify_and_unpack_bin(
         bin_artifact, rust_dir, out_bin, head, tree
     )
     actual_names = list_binary_tests(out_bin, rust_dir)
@@ -324,8 +327,15 @@ def cmd_unpack_bin(args: argparse.Namespace) -> int:
             f"unpacked binary test_count mismatch: metadata={bin_meta.get('test_count')} vs actual={len(actual_names)}"
         )
 
+    if args.write_env is not None:
+        with args.write_env.open("a", encoding="utf-8") as env_file:
+            env_file.write(f"PREBUILT_NATIVE_BIN={out_bin}\n")
+            env_file.write(f"PREBUILT_NATIVE_SHA256={actual_bin_sha}\n")
+            env_file.write(f"PREBUILT_NATIVE_METADATA_SHA256={actual_meta_sha}\n")
+
     print(
         f"verified prebuilt native bin: sha256={actual_bin_sha[:16]} "
+        f"metadata_sha256={actual_meta_sha[:16]} "
         f"manifest_dir={rust_dir} feature_tests={len(actual_names)}"
     )
     return 0
@@ -355,7 +365,7 @@ def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
     if sha256_file(base_list) != base_meta.get("list_sha256"):
         raise ValueError("bin.base sha256 mismatch")
 
-    bin_meta, actual_bin_sha, _ = _verify_and_unpack_bin(
+    bin_meta, actual_bin_sha, _, _ = _verify_and_unpack_bin(
         bin_artifact, rust_dir, out_bin, head, tree
     )
 
@@ -390,6 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     p_unpack_bin.add_argument("--bin-artifact", type=Path, required=True)
     p_unpack_bin.add_argument("--rust-dir", type=Path, default=Path("."))
     p_unpack_bin.add_argument("--out-bin", type=Path, required=True)
+    p_unpack_bin.add_argument("--write-env", type=Path, default=None, help="Append verified PREBUILT_NATIVE_* vars to env file")
     p_unpack_bin.set_defaults(func=cmd_unpack_bin)
 
     p_unpack = sub.add_parser("unpack-and-verify", help="Verify and unpack Native bin + base list artifacts")

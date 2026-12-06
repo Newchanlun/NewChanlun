@@ -1249,16 +1249,35 @@ def select_prebuilt_binary(
     target: str,
     mode: str,
     checkout: dict,
+    *,
+    expected_binary_sha256: str,
+    expected_metadata_sha256: str,
 ) -> dict:
-    """只接受经 rust-build-s-native-bin 打包且与当前 checkout/runner/feature/归档/列表摘要逐项核验通过的预构建 bin。"""
+    """只接受经 rust-build-s-native-bin 打包且与 unpack-bin 固定身份及当前 checkout/runner/feature/归档/列表摘要逐项核验通过的预构建 bin。"""
     if mode != "Native" or target != "bin":
         raise ValueError(f"--prebuilt-bin 仅支持 Native/bin，实际为 {mode}/{target}")
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_binary_sha256):
+        raise ValueError(f"非法 --expected-binary-sha256：{expected_binary_sha256!r}")
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_metadata_sha256):
+        raise ValueError(f"非法 --expected-metadata-sha256：{expected_metadata_sha256!r}")
     artifact_dir = artifact_dir.resolve()
     metadata_path = artifact_dir / "metadata.json"
-    meta = json.loads(metadata_path.read_text(encoding="utf-8"))
+    meta_bytes = metadata_path.read_bytes()
+    actual_meta_sha = hashlib.sha256(meta_bytes).hexdigest()
+    if actual_meta_sha != expected_metadata_sha256:
+        raise ValueError(
+            f"预构建 metadata.json sha256 与解包阶段固定摘要不符："
+            f"{actual_meta_sha} vs {expected_metadata_sha256}"
+        )
+    meta = json.loads(meta_bytes.decode("utf-8"))
     if meta.get("schema") != "s-native-prebuilt-bin/1" or meta.get("profile") != "native":
         raise ValueError(
             f"预构建 metadata schema/profile 不符：{meta.get('schema')}/{meta.get('profile')}"
+        )
+    if meta.get("binary_sha256") != expected_binary_sha256:
+        raise ValueError(
+            f"预构建 metadata binary_sha256 与解包阶段固定摘要不符："
+            f"{meta.get('binary_sha256')} vs {expected_binary_sha256}"
         )
     if meta.get("github_sha") != checkout.get("head") or meta.get("git_tree") != checkout.get("tree"):
         raise ValueError(
@@ -1284,9 +1303,13 @@ def select_prebuilt_binary(
     if list_name != "bin.feature":
         raise ValueError(f"预构建 metadata list_file 非法：{list_name!r}")
     feature_list_path = artifact_dir / list_name
-    if not feature_list_path.is_file() or sha256(feature_list_path) != meta.get("list_sha256"):
+    if not feature_list_path.is_file():
+        raise ValueError("预构建产物 bin.feature 缺失")
+    list_bytes = feature_list_path.read_bytes()
+    actual_list_sha = hashlib.sha256(list_bytes).hexdigest()
+    if actual_list_sha != meta.get("list_sha256"):
         raise ValueError("预构建产物 bin.feature 缺失或 sha256 不符")
-    expected_names = [line for line in feature_list_path.read_text(encoding="utf-8").splitlines() if line]
+    expected_names = [line for line in list_bytes.decode("utf-8").splitlines() if line]
     if not expected_names or meta.get("test_count") != len(expected_names):
         raise ValueError(
             f"预构建产物 test_count 与 bin.feature 不符：metadata={meta.get('test_count')} vs list={len(expected_names)}"
@@ -1310,9 +1333,9 @@ def select_prebuilt_binary(
     digest, sig = _hash_and_stat(binary)
     if sig is None:
         raise ValueError("预构建测试 executable 散列期间身份不稳定或已替换")
-    if digest != meta.get("binary_sha256"):
+    if digest != expected_binary_sha256:
         raise ValueError(
-            f"预构建测试 executable sha256 与 metadata 不符：{digest} vs {meta.get('binary_sha256')}"
+            f"预构建测试 executable sha256 与解包阶段固定摘要不符：{digest} vs {expected_binary_sha256}"
         )
     _VERIFIED_BINARY_STATS[(str(binary), digest)] = sig
     return {
@@ -1321,8 +1344,8 @@ def select_prebuilt_binary(
         "features": features,
         "prebuilt": True,
         "artifact_dir": str(artifact_dir),
-        "metadata_sha256": sha256(metadata_path),
-        "list_sha256": meta["list_sha256"],
+        "metadata_sha256": actual_meta_sha,
+        "list_sha256": actual_list_sha,
         "archive_sha256": meta["archive_sha256"],
         "expected_test_count": len(expected_names),
         "_expected_list": expected_names,
@@ -1434,18 +1457,35 @@ def submission_order(planned: list) -> list:
 
 def run_target(rust: Path, target_dir: Path | None, output: Path, target: str, mode: str,
                report: dict, *, prebuilt_bin: Path | None = None,
-               prebuilt_artifact: Path | None = None, checkout: dict | None = None) -> bool:
+               prebuilt_artifact: Path | None = None, checkout: dict | None = None,
+               expected_binary_sha256: str | None = None,
+               expected_metadata_sha256: str | None = None) -> bool:
     locks = required_locks(mode, target)
     result = {"required": [lock["name"] for lock in locks], "commands": [],
               "tests": [], "success": False}
     report["targets"][target] = result
     try:
         expected_full_list: list[str] | None = None
-        if prebuilt_bin is not None or prebuilt_artifact is not None:
-            if prebuilt_bin is None or prebuilt_artifact is None or checkout is None:
-                raise ValueError("--prebuilt-bin 与 --prebuilt-artifact 必须同时提供")
+        if any(v is not None for v in (prebuilt_bin, prebuilt_artifact, expected_binary_sha256, expected_metadata_sha256)):
+            if (
+                prebuilt_bin is None
+                or prebuilt_artifact is None
+                or checkout is None
+                or expected_binary_sha256 is None
+                or expected_metadata_sha256 is None
+            ):
+                raise ValueError(
+                    "--prebuilt-bin、--prebuilt-artifact、--expected-binary-sha256 与 --expected-metadata-sha256 必须同时提供"
+                )
             binary = select_prebuilt_binary(
-                prebuilt_bin, prebuilt_artifact, rust, target, mode, checkout
+                prebuilt_bin,
+                prebuilt_artifact,
+                rust,
+                target,
+                mode,
+                checkout,
+                expected_binary_sha256=expected_binary_sha256,
+                expected_metadata_sha256=expected_metadata_sha256,
             )
             expected_full_list = binary.pop("_expected_list", None)
         else:
@@ -1550,6 +1590,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--print-plan", action="store_true", help="只打印具名清单，不执行Rust")
     parser.add_argument("--prebuilt-bin", type=Path, help="复用 rust-build-s-native-bin 已验证的 Native bin")
     parser.add_argument("--prebuilt-artifact", type=Path, help="预构建 Native bin 对应的产物目录（含 metadata.json/bin.feature/归档）")
+    parser.add_argument("--expected-binary-sha256", help="unpack-bin 阶段固定下来的预构建二进制 SHA-256")
+    parser.add_argument("--expected-metadata-sha256", help="unpack-bin 阶段固定下来的 metadata.json SHA-256")
     args = parser.parse_args(argv)
     targets = ("lib", "bin") if args.target == "all" else (args.target,)
     plan = {
@@ -1568,10 +1610,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--output必须是runner上的绝对路径")
     if os.environ.get("FEATURES") != FEATURES[args.mode]:
         parser.error("FEATURES与所选模式不一致")
-    using_prebuilt = args.prebuilt_bin is not None or args.prebuilt_artifact is not None
+    prebuilt_flags = (
+        args.prebuilt_bin,
+        args.prebuilt_artifact,
+        args.expected_binary_sha256,
+        args.expected_metadata_sha256,
+    )
+    using_prebuilt = any(flag is not None for flag in prebuilt_flags)
     if using_prebuilt:
-        if args.prebuilt_bin is None or args.prebuilt_artifact is None:
-            parser.error("--prebuilt-bin与--prebuilt-artifact必须同时提供")
+        if any(flag is None for flag in prebuilt_flags):
+            parser.error("--prebuilt-bin、--prebuilt-artifact、--expected-binary-sha256与--expected-metadata-sha256必须同时提供")
         if not args.prebuilt_bin.is_absolute() or not args.prebuilt_artifact.is_absolute():
             parser.error("--prebuilt-bin与--prebuilt-artifact必须是绝对路径")
         if args.mode != "Native" or args.target != "bin":
@@ -1612,6 +1660,8 @@ def main(argv: list[str] | None = None) -> int:
                     prebuilt_bin=args.prebuilt_bin,
                     prebuilt_artifact=args.prebuilt_artifact,
                     checkout=before,
+                    expected_binary_sha256=args.expected_binary_sha256,
+                    expected_metadata_sha256=args.expected_metadata_sha256,
                 )
                 for target in targets
             ]

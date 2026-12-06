@@ -445,7 +445,8 @@ class PrebuiltBinaryTest(unittest.TestCase):
             "binary_sha256": bin_sha,
         }
         meta_path.write_text(json.dumps(meta), encoding="utf-8")
-        return rust, bin_path, artifact_dir, lock_name
+        meta_sha = MODULE.sha256(meta_path)
+        return rust, bin_path, artifact_dir, lock_name, bin_sha, meta_sha
 
     def test_prebuilt_native_bin_runs_without_cargo_and_checks_integrity(self):
         import os
@@ -454,7 +455,7 @@ class PrebuiltBinaryTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            rust, bin_path, artifact_dir, lock_name = self._make_fake_prebuilt(root)
+            rust, bin_path, artifact_dir, lock_name, bin_sha, meta_sha = self._make_fake_prebuilt(root)
             out = root / "out"
             out.mkdir()
             checkout = {"head": "a" * 40, "tree": "b" * 40}
@@ -473,9 +474,12 @@ class PrebuiltBinaryTest(unittest.TestCase):
                     prebuilt_bin=bin_path,
                     prebuilt_artifact=artifact_dir,
                     checkout=checkout,
+                    expected_binary_sha256=bin_sha,
+                    expected_metadata_sha256=meta_sha,
                 )
             self.assertTrue(ok, report)
             self.assertTrue(report["targets"]["bin"]["binary"]["prebuilt"])
+            self.assertEqual(report["targets"]["bin"]["binary"]["metadata_sha256"], meta_sha)
             self.assertFalse((out / "bin-build.log").exists())
 
     def test_prebuilt_rejects_hash_sha_runner_archive_list_and_mode_mismatches(self):
@@ -486,25 +490,36 @@ class PrebuiltBinaryTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            rust, bin_path, artifact_dir, lock_name = self._make_fake_prebuilt(root)
+            rust, bin_path, artifact_dir, lock_name, bin_sha, meta_sha = self._make_fake_prebuilt(root)
             checkout = {"head": "a" * 40, "tree": "b" * 40}
+            pinned = {"expected_binary_sha256": bin_sha, "expected_metadata_sha256": meta_sha}
 
             with mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "github-hosted"}, clear=False):
                 with self.assertRaisesRegex(ValueError, "runner_environment"):
-                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", checkout)
+                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", checkout, **pinned)
 
             with mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False):
+                with self.assertRaisesRegex(ValueError, "metadata.json sha256"):
+                    MODULE.select_prebuilt_binary(
+                        bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                        expected_binary_sha256=bin_sha, expected_metadata_sha256="0" * 64,
+                    )
+                with self.assertRaisesRegex(ValueError, "binary_sha256"):
+                    MODULE.select_prebuilt_binary(
+                        bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                        expected_binary_sha256="0" * 64, expected_metadata_sha256=meta_sha,
+                    )
                 with self.assertRaisesRegex(ValueError, "git 身份"):
-                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", {"head": "c" * 40, "tree": "b" * 40})
+                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", {"head": "c" * 40, "tree": "b" * 40}, **pinned)
                 with self.assertRaisesRegex(ValueError, "仅支持 Native/bin"):
-                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "lib", "Native", checkout)
+                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "lib", "Native", checkout, **pinned)
 
                 # Tampered archive rejected
                 archive_path = artifact_dir / "s_structure_session.gz"
                 orig_archive = archive_path.read_bytes()
                 archive_path.write_bytes(b"tampered")
                 with self.assertRaisesRegex(ValueError, "归档"):
-                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", checkout)
+                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", checkout, **pinned)
                 archive_path.write_bytes(orig_archive)
 
                 # Tampered bin.feature rejected
@@ -512,7 +527,7 @@ class PrebuiltBinaryTest(unittest.TestCase):
                 orig_list = list_path.read_text(encoding="utf-8")
                 list_path.write_text("m::other\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "bin.feature"):
-                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", checkout)
+                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", checkout, **pinned)
                 list_path.write_text(orig_list, encoding="utf-8")
 
                 # Live --list drift against bin.feature rejected even when required lock exists
@@ -522,6 +537,7 @@ class PrebuiltBinaryTest(unittest.TestCase):
                 meta["list_sha256"] = MODULE.sha256(list_path)
                 meta["test_count"] = 2
                 meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                drifted_meta_sha = MODULE.sha256(meta_path)
                 out = root / "out-drift"
                 out.mkdir()
                 report = {"targets": {}}
@@ -536,6 +552,8 @@ class PrebuiltBinaryTest(unittest.TestCase):
                         prebuilt_bin=bin_path,
                         prebuilt_artifact=artifact_dir,
                         checkout=checkout,
+                        expected_binary_sha256=bin_sha,
+                        expected_metadata_sha256=drifted_meta_sha,
                     )
                 self.assertFalse(ok)
                 self.assertIn("bin.feature 不符", report["targets"]["bin"].get("error", ""))
@@ -545,9 +563,13 @@ class PrebuiltBinaryTest(unittest.TestCase):
                 meta["list_sha256"] = MODULE.sha256(list_path)
                 meta["test_count"] = 1
                 meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                restored_meta_sha = MODULE.sha256(meta_path)
                 bin_path.write_text("#!/bin/sh\necho tampered\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "sha256"):
-                    MODULE.select_prebuilt_binary(bin_path, artifact_dir, rust, "bin", "Native", checkout)
+                    MODULE.select_prebuilt_binary(
+                        bin_path, artifact_dir, rust, "bin", "Native", checkout,
+                        expected_binary_sha256=bin_sha, expected_metadata_sha256=restored_meta_sha,
+                    )
 
 
 if __name__ == "__main__":

@@ -483,6 +483,7 @@ class NativePrebuiltBinTest(unittest.TestCase):
                     ),
                     0,
                 )
+                env_out = root / "github.env"
                 self.assertEqual(
                     MODULE.main(
                         [
@@ -493,11 +494,24 @@ class NativePrebuiltBinTest(unittest.TestCase):
                             str(rust),
                             "--out-bin",
                             str(unpacked),
+                            "--write-env",
+                            str(env_out),
                         ]
                     ),
                     0,
                 )
                 self.assertTrue(unpacked.is_file())
+                env_map = dict(
+                    line.split("=", 1)
+                    for line in env_out.read_text(encoding="utf-8").splitlines()
+                    if "=" in line
+                )
+                self.assertEqual(env_map["PREBUILT_NATIVE_BIN"], str(unpacked.resolve()))
+                self.assertEqual(env_map["PREBUILT_NATIVE_SHA256"], MODULE.sha256_file(unpacked))
+                self.assertEqual(
+                    env_map["PREBUILT_NATIVE_METADATA_SHA256"],
+                    MODULE.sha256_file(bin_art / "metadata.json"),
+                )
 
                 # Live --list drift must fail closed and remove unpacked binary
                 unpacked2 = root / "unpacked2/s_structure_session"
