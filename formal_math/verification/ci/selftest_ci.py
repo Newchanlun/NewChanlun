@@ -118,17 +118,44 @@ def _strip_yaml_comment(line):
     return line
 
 
-def _is_yaml_block_scalar(val):
-    return bool(re.fullmatch(r"[|>][+-]?[1-9]?[+-]?", val))
+_ON_EMPTY_MAP_RE = re.compile(r"^([A-Za-z0-9_.-]+):$")
+_ON_SINGLE_QUOTED_RE = re.compile(r"^([A-Za-z0-9_.-]+):\s+'[^']*'$")
+_ON_PLAIN_SCALAR_RE = re.compile(r"^([A-Za-z0-9_.-]+):\s+(?:true|false|[A-Za-z0-9_./-]+)$")
+_ON_INLINE_LIST_RE = re.compile(
+    r"^([A-Za-z0-9_.-]+):\s+\[(?:\s*([A-Za-z0-9_./-]+(?:\s*,\s*[A-Za-z0-9_./-]+)*)\s*)?\]$"
+)
+_ON_BLOCK_ITEM_RE = re.compile(r"^-\s+([A-Za-z0-9_./-]+)$")
+
+
+def _parse_on_subset_line(stripped):
+    """白名单文法校验 on 区块内单行，拒绝锚点、标签、块标量、引号键、空列表项等一切未支持语法。"""
+    m = _ON_EMPTY_MAP_RE.fullmatch(stripped)
+    if m:
+        return ("map_empty", m.group(1), None)
+    m = _ON_INLINE_LIST_RE.fullmatch(stripped)
+    if m:
+        items = [x.strip() for x in m.group(2).split(",")] if m.group(2) else []
+        return ("map_list", m.group(1), items)
+    m = _ON_SINGLE_QUOTED_RE.fullmatch(stripped)
+    if m:
+        return ("map_scalar", m.group(1), None)
+    m = _ON_PLAIN_SCALAR_RE.fullmatch(stripped)
+    if m:
+        return ("map_scalar", m.group(1), None)
+    m = _ON_BLOCK_ITEM_RE.fullmatch(stripped)
+    if m:
+        return ("list_item", None, m.group(1))
+    raise AssertionError(f"on 区块出现超出无 PyYAML 白名单文法的行: {stripped}")
 
 
 def _extract_prt_types_no_yaml(wf):
-    """无 PyYAML 时按最小可判定子集解析顶层 on.pull_request_target.types（遇不可判定语法即 fail-closed 报错）。"""
+    """无 PyYAML 时按严格白名单文法解析顶层 on.pull_request_target.types（遇任何未支持语法即 fail-closed 报错）。"""
     lines = wf.splitlines()
     on_active = False
     event_indent = None
     in_prt = False
     prt_child_indent = None
+    prev_prt_empty = False
     found_on = 0
     found_prt = 0
     found_types = None
@@ -145,13 +172,14 @@ def _extract_prt_types_no_yaml(wf):
         if not on_active:
             if indent == 0:
                 key, sep, val = stripped.partition(":")
-                if sep and key.strip().strip("'\"") == "on":
+                if sep and key.strip().strip("'\"") in ("on", "true", "True", "TRUE"):
                     assert key == "on" and not val.strip(), f"无法安全解析顶层 on 写法: {stripped}"
                     found_on += 1
                     on_active = True
                     event_indent = None
                     in_prt = False
                     prt_child_indent = None
+                    prev_prt_empty = False
             i += 1
             continue
         if indent == 0:
@@ -159,8 +187,9 @@ def _extract_prt_types_no_yaml(wf):
             event_indent = None
             in_prt = False
             prt_child_indent = None
+            prev_prt_empty = False
             continue
-        # 进入 on 区块：拒绝任何块标量与非简单键映射，防把正文文本误当事件键。
+        kind, key, val = _parse_on_subset_line(stripped)
         if event_indent is None:
             event_indent = indent
         if indent < event_indent:
@@ -168,53 +197,37 @@ def _extract_prt_types_no_yaml(wf):
         if indent == event_indent:
             in_prt = False
             prt_child_indent = None
-            key, sep, val = stripped.partition(":")
-            assert sep and re.fullmatch(r"[A-Za-z0-9_-]+", key), f"on 区块仅接受无引号简单事件键: {stripped}"
-            v = val.strip()
-            assert not _is_yaml_block_scalar(v) and not v.startswith("{"), f"无法解析事件块写法: {stripped}"
+            prev_prt_empty = False
+            assert kind == "map_empty", f"on 顶层事件仅接受无内联值的简单键块: {stripped}"
             if key == "pull_request_target":
-                assert not v, f"pull_request_target 不应为内联写法: {stripped}"
                 found_prt += 1
                 in_prt = True
             i += 1
             continue
-        # on 子块内部（indent > event_indent）
         if not in_prt:
-            if stripped.startswith("- "):
-                assert not _is_yaml_block_scalar(stripped[2:].strip()), f"on 区块内拒绝块标量: {stripped}"
-            else:
-                key, sep, val = stripped.partition(":")
-                assert sep and re.fullmatch(r"[A-Za-z0-9_.-]+", key), f"on 子块出现不可判定行或引号键: {stripped}"
-                assert not _is_yaml_block_scalar(val.strip()), f"on 区块内拒绝块标量: {stripped}"
             i += 1
             continue
-        # 位于 pull_request_target 内部：只接受其直接子键
         if prt_child_indent is None:
             prt_child_indent = indent
         assert indent >= prt_child_indent, f"pull_request_target 子缩进异常: {stripped}"
         if indent > prt_child_indent:
-            assert stripped.startswith("- ") and not _is_yaml_block_scalar(stripped[2:].strip()), (
-                f"pull_request_target 出现不可判定的深层嵌套行: {stripped}"
-            )
+            assert prev_prt_empty and kind == "list_item", f"pull_request_target 出现未预期的深层嵌套行: {stripped}"
             i += 1
             continue
-        key, sep, val = stripped.partition(":")
-        assert sep and re.fullmatch(r"[A-Za-z0-9_-]+", key), f"pull_request_target 子键须为无引号简单键: {stripped}"
-        v = val.strip()
-        assert not _is_yaml_block_scalar(v), f"pull_request_target 内拒绝块标量: {stripped}"
+        assert kind != "list_item", f"pull_request_target 直接子层不允许裸列表项: {stripped}"
+        prev_prt_empty = (kind == "map_empty")
         if key == "types":
             assert found_types is None, "pull_request_target 下存在重复的 types 键"
-            if v:
-                assert v.startswith("[") and v.endswith("]"), f"无法解析内联 types: {v}"
-                inner = v[1:-1].strip()
-                items = [x.strip().strip("'\"") for x in inner.split(",") if x.strip()] if inner else []
-                for it in items:
+            prev_prt_empty = False
+            if kind == "map_list":
+                for it in val:
                     assert re.fullmatch(r"[A-Za-z0-9_]+", it), f"非法 types 项: {it!r}"
-                found_types = items
+                found_types = val
                 i += 1
-            else:
+            elif kind == "map_empty":
                 items = []
                 types_indent = indent
+                item_indent = None
                 i += 1
                 while i < len(lines):
                     sub_line = lines[i]
@@ -227,14 +240,17 @@ def _extract_prt_types_no_yaml(wf):
                     sub_stripped = sub_raw.lstrip(" ")
                     if sub_indent <= types_indent:
                         break
-                    assert sub_stripped.startswith("- "), f"无法解析块级 types 项: {sub_stripped}"
-                    item_val = sub_stripped[2:].strip()
-                    assert not _is_yaml_block_scalar(item_val), f"types 项拒绝块标量: {sub_stripped}"
-                    it = item_val.strip("'\"")
-                    assert re.fullmatch(r"[A-Za-z0-9_]+", it), f"非法 types 项: {it!r}"
-                    items.append(it)
+                    if item_indent is None:
+                        item_indent = sub_indent
+                    assert sub_indent == item_indent, f"块级 types 列表缩进不一致: {sub_stripped}"
+                    sub_kind, _, sub_val = _parse_on_subset_line(sub_stripped)
+                    assert sub_kind == "list_item", f"无法解析块级 types 项: {sub_stripped}"
+                    assert re.fullmatch(r"[A-Za-z0-9_]+", sub_val), f"非法 types 项: {sub_val!r}"
+                    items.append(sub_val)
                     i += 1
                 found_types = items
+            else:
+                raise AssertionError(f"pull_request_target.types 须为列表: {stripped}")
             continue
         i += 1
     assert found_on == 1, f"顶层 on 块数异常: {found_on}"
@@ -256,10 +272,16 @@ def test_t1_workflow_and_shell(repo):
     with open(wf_path, encoding="utf-8") as f:
         wf = f.read()
 
-    # 无 PyYAML 解析器正反控（含注释伪造、引号键+块标量伪造、深层嵌套与 ready_for_review），无论本机是否装 PyYAML 均执行。
+    # 无 PyYAML 白名单解析器正反控，无论本机是否装 PyYAML 均执行。
     assert _extract_prt_types_no_yaml(wf) == EXPECTED_PRT_TYPES, (
         f"无 PyYAML 解析结果不符: {_extract_prt_types_no_yaml(wf)}"
     )
+    block_list_ok = wf.replace(
+        "    types: [opened, synchronize, reopened]",
+        "    types:\n      - opened\n      - synchronize\n      - reopened",
+        1,
+    )
+    assert block_list_ok != wf and _extract_prt_types_no_yaml(block_list_ok) == EXPECTED_PRT_TYPES
     spoof_comment = wf.replace(
         "types: [opened, synchronize, reopened]",
         "types: [opened, reopened] # types: [opened, synchronize, reopened]",
@@ -273,6 +295,27 @@ def test_t1_workflow_and_shell(repo):
         1,
     )
     _assert_no_yaml_rejects(with_ready, "额外 ready_for_review")
+    empty_comma_item = wf.replace(
+        "types: [opened, synchronize, reopened]",
+        "types: [opened, , synchronize, reopened]",
+        1,
+    )
+    assert empty_comma_item != wf, "未能构造空列表项反例"
+    _assert_no_yaml_rejects(empty_comma_item, "内联列表逗号间空项")
+    anchored_block = wf.replace(
+        "        description: '配合 trusted_change_approved 放行指定 infra PR（留空则跑 main 主干门）'",
+        "        description: &desc |\n          fake_key: fake_value",
+        1,
+    )
+    assert anchored_block != wf, "未能构造带锚点块标量反例"
+    _assert_no_yaml_rejects(anchored_block, "带锚点块标量")
+    tagged_block = wf.replace(
+        "        description: '配合 trusted_change_approved 放行指定 infra PR（留空则跑 main 主干门）'",
+        "        description: !!str |\n          fake_key: fake_value",
+        1,
+    )
+    assert tagged_block != wf, "未能构造带标签块标量反例"
+    _assert_no_yaml_rejects(tagged_block, "带标签块标量")
     quoted_and_block = wf.replace(
         "  pull_request_target:\n    branches: [main]\n    types: [opened, synchronize, reopened]",
         '  "pull_request_target":\n    branches: [main]\n    types: [opened, reopened]',
