@@ -140,7 +140,8 @@ def cleanSplitConfirmed (xs : List (Seg P)) (past : List Nat) (i j : Nat) : Bool
   且 `[s, s + 3)`、`[s + 3, s + 6)`、`[s + 6, s + 9)` 按主干闭区间 `Center.CanSeedCenter` 各自成核
   （即 `cleanNineAt xs s = true`），则把这九段（连同首核之前的前导段并入首块）依次切成
   `[i, s + 3)`、`[s + 3, s + 6)`、`[s + 6, s + 9)` 三块；
-- 某一组不成核时（`cleanNineAt xs s = false`）不触发三分，沿用现行默认档记成一块；
+- `cleanNineAt xs s = false` 时（`nineAt xs s` 不成立，或三组中有一组不成核）不触发三分，按现行默认档的类别判定处理；
+  其中九段同核窗口成立的情形仍记成一块 `[i, s + 9)`；
 - 九段之后的重启沿用现行的 `RestartPolicy.afterNine`：三块走完后状态回到 `fresh`，从 `s + 9` 重新起算，
   不在第 12 段、第 15 段继续绑定旧核切块；
 - 层深参数 `k` 在判定中不被区分，各层共用同一规则体。
