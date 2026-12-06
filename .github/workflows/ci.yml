@@ -1335,9 +1335,10 @@ jobs:
   # #1488：独立运行两种构建的序列与真实 memo 锁，不等待 rust-check 的完整回归。
   # 依赖预取单列为联网步骤；后续 --offline 只约束测试阶段，不代表全程离线。
   s-sequence-1488:
-    # #1875：错峰排在 s-observer（~55 s）之后，释放 t=10 s 托管并发槽给首批关键路径作业；
-    #   Plain/Owned 错峰后约 220–280 s 完成，早于最长关键路径作业。
-    needs: [changes, s-observer]
+    # #1875：回归 Wave-1（needs: changes）。当前 Wave-1 已缩至 17 作业（含 DevSkim 为 18），
+    #   回归后 Wave-1 合计 19 CI + 1 DevSkim = 20；Plain/Owned 提前 ~75–80 s 启动，
+    #   可在 s-session / s-native 分片扇出前收尾，释放中段并发槽。
+    needs: changes
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: "#1488 序列与真实 memo (${{ matrix.mode }})"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
@@ -2037,7 +2038,7 @@ jobs:
     # formal 无 Mathlib（lakefile.toml packages=[]），构建轻：本机 macOS arm64 实测
     # 冷启动 lake build 12.2s（090 照实：CI ubuntu 未实测，预期分钟级，大头是
     # elan 工具链下载，已由 cache 兜住；若实测超 10 分钟需加 formal/.lake/build 缓存）。
-    # #1875：错峰排在 s-observer（~45 s）之后，不再挂在 sandcastle-ts 下游，与 s-sequence-1488（Plain/Owned）同波；
+    # #1875：错峰排在 s-observer（~45 s）之后，不再挂在 sandcastle-ts 下游，与 rust-test-default-bins 同波；
     #   本作业 ~61 s 仍于 ~115 s 收尾、不入关键路径；formal_math_only!=true 时 s-observer 与本作业门控相同，即使失败本作业仍照常执行。
     needs: [changes, s-observer]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.formal_math_only != 'true'
