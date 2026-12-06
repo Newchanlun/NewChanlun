@@ -516,13 +516,96 @@ def test_t20_packages(repo, tmp):
         assert not os.path.lexists(bad_out), f"失败发布不得产出目标目录: {bad_out}"
         leftovers2 = [n for n in os.listdir(out_parent) if n.startswith("fm-dep-")]
         assert not leftovers2, f"失败清理后残留临时目录: {leftovers2}"
+
+        # 回归（#2315）：解包后存在 .olean 时，prepare_packages.sh 必须以 --no-build --no-cache query
+        # 预热全部包模块并修复缺失或 15 字节非标准 .hash 边车，再冻结写位；query 失败时中止发布且无残留。
+        prewarm_stub_bin = os.path.join(prep_tmp, "bin-prewarm")
+        os.mkdir(prewarm_stub_bin)
+        query_log = os.path.join(prep_tmp, "prewarm-query.log")
+        prewarm_lake = os.path.join(prewarm_stub_bin, "lake")
+        write_text(
+            prewarm_lake,
+            f"#!/bin/sh\nset -eu\n"
+            f'if [ "$*" = "exe cache get" ]; then\n'
+            f"  mkdir -p .lake/packages\n"
+            f'  cp -R "{clean_pkg}" .lake/packages/sample\n'
+            f"  mkdir -p .lake/packages/sample/.lake/build/lib/lean/Sub\n"
+            f"  printf 'demo-olean' > .lake/packages/sample/.lake/build/lib/lean/Demo.olean\n"
+            f"  printf '985716560142465' > .lake/packages/sample/.lake/build/lib/lean/Demo.olean.hash\n"
+            f"  printf 'sub-olean' > .lake/packages/sample/.lake/build/lib/lean/Sub/Mod.olean\n"
+            f"  exit 0\n"
+            f"fi\n"
+            f'[ "${{1:-}}" = "--no-build" ] && [ "${{2:-}}" = "--no-cache" ] && [ "${{3:-}}" = "query" ] || exit 9\n'
+            f'[ "${{GIT_ALLOW_PROTOCOL+x}}" = "x" ] && [ -z "${{GIT_ALLOW_PROTOCOL}}" ] || exit 10\n'
+            f"shift 3\n"
+            f'printf "%s\\n" "$*" > "{query_log}"\n'
+            f"printf '0985716560142465' > .lake/packages/sample/.lake/build/lib/lean/Demo.olean.hash\n"
+            f"printf '0123456789abcdef' > .lake/packages/sample/.lake/build/lib/lean/Sub/Mod.olean.hash\n"
+            f'for t in "$@"; do\n'
+            f'  printf "%s\\n" "$t"\n'
+            f"done\n",
+        )
+        os.chmod(prewarm_lake, 0o755)
+        prewarm_out = os.path.join(out_parent, "fm-packages-prewarm")
+        prewarm_env = dict(os.environ, PATH=f"{prewarm_stub_bin}:{os.environ.get('PATH', '')}")
+        prewarm_res = run(
+            ["bash", prep_script, "--repo", mini_repo, "--base", base_rev, "--out", prewarm_out],
+            env=prewarm_env,
+            check=True,
+        )
+        assert "prewarmed 2 package module(s) across 1 batch(es)" in prewarm_res.stdout, prewarm_res.stdout
+        assert "FM_CI PACKAGES_OK count=1" in prewarm_res.stdout, prewarm_res.stdout
+        with open(query_log, encoding="utf-8") as stream:
+            assert stream.read().strip() == "@sample/+Demo:olean @sample/+Sub.Mod:olean"
+        demo_hash = os.path.join(prewarm_out, "sample/.lake/build/lib/lean/Demo.olean.hash")
+        sub_hash = os.path.join(prewarm_out, "sample/.lake/build/lib/lean/Sub/Mod.olean.hash")
+        with open(demo_hash, encoding="utf-8") as stream:
+            assert stream.read() == "0985716560142465"
+        with open(sub_hash, encoding="utf-8") as stream:
+            assert stream.read() == "0123456789abcdef"
+        assert (stat.S_IMODE(os.lstat(demo_hash).st_mode) & 0o222) == 0
+        assert (stat.S_IMODE(os.lstat(sub_hash).st_mode) & 0o222) == 0
+        assert not [n for n in os.listdir(out_parent) if n.startswith("fm-dep-")]
+
+        # query 失败或返回行数不匹配时必须中止发布且不残留暂存目录
+        for case_name, query_body in (
+            ("fail", "echo 'prewarm boom' >&2; exit 1"),
+            ("short", 'printf "only-one-line\\n"'),
+        ):
+            fail_bin = os.path.join(prep_tmp, f"bin-prewarm-{case_name}")
+            os.mkdir(fail_bin)
+            fail_lake = os.path.join(fail_bin, "lake")
+            write_text(
+                fail_lake,
+                f"#!/bin/sh\nset -eu\n"
+                f'if [ "$*" = "exe cache get" ]; then\n'
+                f"  mkdir -p .lake/packages\n"
+                f'  cp -R "{clean_pkg}" .lake/packages/sample\n'
+                f"  mkdir -p .lake/packages/sample/.lake/build/lib/lean/Sub\n"
+                f"  printf 'a' > .lake/packages/sample/.lake/build/lib/lean/Demo.olean\n"
+                f"  printf 'b' > .lake/packages/sample/.lake/build/lib/lean/Sub/Mod.olean\n"
+                f"  exit 0\n"
+                f"fi\n"
+                f"{query_body}\n",
+            )
+            os.chmod(fail_lake, 0o755)
+            fail_out = os.path.join(out_parent, f"fm-packages-prewarm-{case_name}")
+            fail_env = dict(os.environ, PATH=f"{fail_bin}:{os.environ.get('PATH', '')}")
+            fail_res = run(
+                ["bash", prep_script, "--repo", mini_repo, "--base", base_rev, "--out", fail_out],
+                env=fail_env,
+            )
+            assert fail_res.returncode != 0, f"prewarm {case_name} 应失败退出"
+            assert not os.path.lexists(fail_out), f"prewarm {case_name} 失败不得产出目标目录"
+            assert not [n for n in os.listdir(out_parent) if n.startswith("fm-dep-")]
     finally:
-        if os.path.exists(out_dir):
-            for dp, dns, fns in os.walk(out_dir):
-                os.chmod(dp, stat.S_IMODE(os.lstat(dp).st_mode) | 0o700)
-                for fn in fns:
-                    fp = os.path.join(dp, fn)
-                    os.chmod(fp, stat.S_IMODE(os.lstat(fp).st_mode) | 0o600)
+        for target_dir in (out_dir, os.path.join(out_parent, "fm-packages-prewarm")):
+            if os.path.exists(target_dir):
+                for dp, dns, fns in os.walk(target_dir):
+                    os.chmod(dp, stat.S_IMODE(os.lstat(dp).st_mode) | 0o700)
+                    for fn in fns:
+                        fp = os.path.join(dp, fn)
+                        os.chmod(fp, stat.S_IMODE(os.lstat(fp).st_mode) | 0o600)
 
 
 def test_t21_material_inputs(repo, tmp):
