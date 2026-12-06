@@ -875,6 +875,149 @@ jobs:
           CI_DELTA_FEATURE_LIST="$verified_feature_list" \
             ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
 
+  # #1875：s_session --lib（economic_session / session_transport / session_protocol / history_simulation）
+  #   只编译一次并打包上传，由 rust-test-s-economic 4 片（Boat 2 片）并行复跑，覆盖门 rust-test-s-economic-coverage
+  #   机械断言并集 == 完整过滤集且 4 个模块均非空；取代原 rust-test-s-session-extras (economic) 单机 161s 编译 + 118s 串行执行。
+  rust-build-s-economic-bin:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-build-s-economic-bin
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CI_OWN_OPT_LEVEL1: "1"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: ./.github/actions/rust-job-setup
+      - name: Compile and package s_session lib test binary for economic shards (#1875)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --lib --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session --lib --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/economic-lib-build.json"
+          py_libdir="$("$PYO3_PYTHON" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR") or "")')"
+          if [ -n "$py_libdir" ]; then
+            export LD_LIBRARY_PATH="${py_libdir}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          fi
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --profile economic-lib \
+            --build-log "$RUNNER_TEMP/economic-lib-build.json" \
+            --rust-dir . \
+            --out-dir "$RUNNER_TEMP/s-economic-bin-artifact"
+      - name: Upload prebuilt s_session economic lib test binary (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-economic-bin-test
+          path: ${{ runner.temp }}/s-economic-bin-artifact
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  # #1394 G-1、#1381、#1875：economic_session / session_transport / session_protocol / history_simulation 库测试分片并行复跑。
+  rust-test-s-economic:
+    needs: [changes, rust-build-s-economic-bin]
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-test-s-economic (shard ${{ matrix.shard }})
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3]') }}
+    env:
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
+      RUST_TEST_THREADS: "4"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+
+      - name: Set up Python 3.13 (#1323)
+        id: setup-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Expose Python shared library path for prebuilt lib test binary (#1875)
+        run: |
+          set -euo pipefail
+          py_libdir="$("${{ steps.setup-python.outputs.python-path }}" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR") or "")')"
+          if [ -n "$py_libdir" ]; then
+            echo "LD_LIBRARY_PATH=${py_libdir}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download prebuilt s_session economic lib test binary (#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-economic-bin-test
+          path: ${{ runner.temp }}/s-economic-bin
+
+      - name: Verify and unpack prebuilt s_session economic lib test binary (#1875)
+        run: |
+          set -euo pipefail
+          prebuilt_bin="$HOME/s-economic-prebuilt/newchan_rust_lib"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --profile economic-lib \
+            --bin-artifact "$RUNNER_TEMP/s-economic-bin" \
+            --rust-dir . \
+            --out-bin "$prebuilt_bin" \
+            --write-env "$GITHUB_ENV"
+
+      - name: cargo test — economic_session / session_transport / session_protocol / history_simulation 分片 ${{ matrix.shard }}（#1394 G-1、#1381、#1875）
+        run: >-
+          python3 ../.github/scripts/test-shard.py run
+          --index ${{ matrix.shard }} --count "$S_ECONOMIC_SHARDS"
+          --weights ../.github/scripts/s-economic-test-weights.tsv
+          --out "$RUNNER_TEMP/s-economic-shard"
+          --filter economic_session
+          --filter session_transport
+          --filter session_protocol
+          --filter history_simulation
+          --prebuilt-bin "$PREBUILT_ECONOMIC_LIB_BIN"
+          --expected-binary-sha256 "$PREBUILT_ECONOMIC_LIB_SHA256"
+
+      - name: Upload economic shard plan and results (#1875)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-economic-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/s-economic-shard
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 14
+
+  rust-test-s-economic-coverage:
+    runs-on: ubuntu-latest
+    needs: [changes, rust-test-s-economic]
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
+    timeout-minutes: 10
+    env:
+      # 与 rust-test-s-economic 同一判断式：Boat 上是 2 片，托管机上是 4 片。
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: s-economic-shard-*
+          path: ${{ runner.temp }}/s-economic-shards
+
+      - name: Verify economic shard union == full filtered test set (#1875)
+        run: >-
+          python3 .github/scripts/test-shard.py verify --count "$S_ECONOMIC_SHARDS"
+          --require 1:economic_session::tb03c_allocation_tests::
+          --require 1:economic_session::voice_tests::
+          --require 1:history_simulation::
+          --require 1:session_protocol::
+          --require 1:session_transport::
+          "$RUNNER_TEMP"/s-economic-shards/s-economic-shard-*
+
   rust-test-s-session-extra-groups:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -883,18 +1026,13 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        # #1875：native bin 测试迁入上方预编译 4 片作业 rust-test-s-native，此处保留 5 组。
-        group: ["release-locks","owned","owned-h1","economic","content"]
+        # #1875：native bin 与 economic lib 均已迁入上方预编译分片作业，此处保留 4 组。
+        group: ["release-locks","owned","owned-h1","content"]
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: "0"
       OWNED_SPLIT: "1"
-      # #1875：economic 组只编一次（一个 cargo test 步骤），测试执行远大于编译，按 R4 规则开本仓 crate opt-level 1
-      #   （断言与溢出检查保持开启）。Belay 同机：最慢三条测试 CPU 时间 151.7/171.0/143.4 s → 23.1/23.6/21.6 s，
-      #   O1 下 312 条全过；本仓 crate 冷编译 CPU 时间 190 → 977 s。R4c（run 41991335406）O1 全轮指纹与 O0 逐条相同。
-      #   其余组多特性反复编译，仍为 opt-level 0（R4c）。墙钟收益以首轮 PR 运行实测为准，economic 组没变快就撤掉。
-      CI_OWN_OPT_LEVEL1: ${{ startsWith(matrix.group, 'economic') && '1' || '' }}
     defaults:
       run:
         working-directory: rust
@@ -947,17 +1085,6 @@ jobs:
           echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
           CI_DELTA_TARGETS=lib CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
             ../.github/scripts/run-cargo-with-telemetry.sh ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
-
-      # #1394 G-1：economic_session（含 P-14 读法锁、finance、content_store、store、finance_transport）
-      #   与 session_transport / session_protocol 的库测试此前没有任何 CI 步执行。2026-10-14 在 Linux
-      #   （glibc 2.36 容器）实跑：74 过、7 忽略（需 HFS 载体或外部夹具）、0 败，无需 --skip；只在 macOS
-      #   编译的 1 条（half_close_during_large_frame_drain_observes_actual_eof）与各 macOS 专属分支由
-      #   ci-macos.yml 作业覆盖。
-      #   #1381：history_simulation（X 逐 bar 模拟原件与恢复状态机，s_session 下编译）的库测试同在本步；
-      #   与上述模块同一个 lib 测试二进制，不多编译。Belay release 实测 27 条合计 1.7 s。
-      - name: cargo test — economic_session / session_transport / session_protocol / history_simulation 库测试（#1394 G-1、#1381）
-        if: ${{ !cancelled() && startsWith(matrix.group, 'economic') }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh ../.github/scripts/cargo-test-part.sh --locked --features s_session --lib --jobs "${CI_CARGO_JOBS:-1}" -- economic_session session_transport session_protocol history_simulation
 
       # #1640：生产增量构建的编译期模式、`/2` 资源档与出生锁在无测试钩子 feature 下另跑一遍（env 选择臂只在 testonly）。
       #   D-A：pager_probe 锁在此步设缓存实验输入执行，生产构建须不读、不生效（requested_cache_kib 为 null）。
@@ -2076,7 +2203,10 @@ jobs:
       - rust-test-s-session-coverage
       - rust-build-s-native-bin
       - rust-build-s-session-bin
+      - rust-build-s-economic-bin
       - rust-test-s-native
+      - rust-test-s-economic
+      - rust-test-s-economic-coverage
       - rust-test-s-session-extra-groups
       - rust-test-production-session
       - rust-prod-artifact-hooks-1640
@@ -2102,7 +2232,8 @@ jobs:
           # Rust 作业仅在 rust=false 时允许 skipped；其余 4 个非 Rust 作业仅在 rust=false 且 formal_math_only=true 时
           # 允许 skipped；test（含 test_retired_references.py 与 test_tb02c_node_stdin.py）始终要求 success。
           rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-default-bins", "rust-test-s-session", "rust-test-s-session-coverage",
-                       "rust-build-s-native-bin", "rust-build-s-session-bin", "rust-test-s-native",
+                       "rust-build-s-native-bin", "rust-build-s-session-bin", "rust-build-s-economic-bin", "rust-test-s-native",
+                       "rust-test-s-economic", "rust-test-s-economic-coverage",
                        "rust-test-s-session-extra-groups", "rust-test-production-session", "rust-prod-artifact-hooks-1640",
                        "s-sequence-1488", "s-fields-native-1488", "s-fields-native-1488-lib"}
           formal_skip_non_rust = {"s-observer", "fixture-drift", "sandcastle-ts", "deepagents-pilot"}
@@ -2133,7 +2264,10 @@ jobs:
       - rust-test-s-session-coverage
       - rust-build-s-native-bin
       - rust-build-s-session-bin
+      - rust-build-s-economic-bin
       - rust-test-s-native
+      - rust-test-s-economic
+      - rust-test-s-economic-coverage
       - rust-test-s-session-extra-groups
       - rust-test-production-session
       - rust-prod-artifact-hooks-1640
