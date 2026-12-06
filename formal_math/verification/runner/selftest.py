@@ -5625,7 +5625,11 @@ print(scan(sys.argv[2], ".olean"))
 10 1 8:4 /source/sub /alias rw - tmpfs none rw
 11 1 8:4 /source/sub /peer/child rw - tmpfs none rw
 12 7 8:4 /source/sub /stack/child/obsolete rw - tmpfs none rw
-""" + b"13 1 8:1 /base/root\r\v\f /point\f\v\r rw - ext4 none rw\n"
+""" + b"13 1 8:1 /base/root\r\v\f /point\f\v\r rw - ext4 none rw\n" + br"""14 1 0:4 mnt:[4026532464] /run/snapd/ns/mesa-2604.mnt rw - nsfs nsfs rw
+15 1 0:4 mnt:[4026532464] /other-ns/mesa-dup rw - nsfs nsfs rw
+16 1 0:4 net:[4026532999] /run/snapd/ns/other.net rw - nsfs nsfs rw
+17 1 0:4 pid_for_children:[4026533000] /run/snapd/ns/child.pid rw - nsfs nsfs rw
+"""
         parse = run["parse_mountinfo"]
         try:
             mounts = parse(table)
@@ -5638,13 +5642,18 @@ print(scan(sys.argv[2], ".olean"))
                 origin("/cache/cross\\disk/file", mounts)[1] == ((8, 2), "/file") and
                 origin("/stack/child/file", mounts)[1] == ((8, 1), "/base/new/child/file") and
                 origin("/point\f\v\r/file", mounts)[1] == ((8, 1), "/base/root\r\v\f/file") and
+                origin("/run/snapd/ns/mesa-2604.mnt", mounts)[1] == ((0, 4), "mnt:[4026532464]") and
+                origin("/run/snapd/ns/child.pid", mounts)[1] == ((0, 4), "pid_for_children:[4026533000]") and
                 overlaps("/cache/lib", "/repo data", mounts) and
+                overlaps("/run/snapd/ns/mesa-2604.mnt", "/other-ns/mesa-dup", mounts) and
+                not overlaps("/run/snapd/ns/mesa-2604.mnt", "/run/snapd/ns/other.net", mounts) and
                 not overlaps("/independent/repo data", "/repo data", mounts) and
                 not overlaps("/cache", "/repo database", mounts) and
                 overlaps("/alias", "/protected", mounts) and overlaps("/protected", "/alias", mounts) and
                 overlaps("/peer/ignored/..", "/protected/.", mounts) and
                 not overlaps("/stack", "/another", mounts) and not overlaps("/stack", "/protected", mounts) and
                 submount("/cache", mounts) == "/cache/cross\\disk" and
+                submount("/run/snapd/ns", mounts) == "/run/snapd/ns/mesa-2604.mnt" and
                 submount("/cache/local\ttab", mounts) is None)
         for malformed in (
             b"1 0 8:1 / / rw - ext4 none", b"1 0 8:1 / /  - ext4 none rw",
@@ -5653,6 +5662,18 @@ print(scan(sys.argv[2], ".olean"))
             b"1 \v0 8:1 / / rw - ext4 none rw", b"1 0 \f8:1 / / rw - ext4 none rw",
             b"1 0 8:\r1 / / rw - ext4 none rw", b"1 0 8:1 /root\0 / rw - ext4 none rw",
             br"1 0 8:1 / /point\000 rw - ext4 none rw",
+            b"18 1 0:4 mnt:[4026532464] /run/fake rw - ext4 none rw",
+            b"18 1 8:1 mnt:[4026532464] /run/fake rw - nsfs nsfs rw",
+            b"18 1 0:4 / mnt:[4026532464] rw - nsfs nsfs rw",
+            b"18 1 0:4 mnt:[4026532464] / rw - nsfs nsfs rw",
+            br"18 1 0:4 mnt:[4026532464] \057 rw - nsfs nsfs rw",
+            b"18 1 0:4 mnt:[4026532464] // rw - nsfs nsfs rw",
+            b"18 1 0:4 mnt:[4026532464] /. rw - nsfs nsfs rw",
+            b"18 1 0:4 mnt:[4026532464] /a/.. rw - nsfs nsfs rw",
+            b"18 1 0:4 mnt:[4026532464]/sub /run/fake rw - nsfs nsfs rw",
+            br"18 1 0:4 mnt\072[4026532464] /run/fake rw - nsfs nsfs rw",
+            b"18 1 0:4 mnt:[] /run/fake rw - nsfs nsfs rw",
+            b"18 1 0:4 _bad:[1] /run/fake rw - nsfs nsfs rw",
         ):
             try:
                 parse(table + malformed + b"\n")
@@ -5740,6 +5761,10 @@ print(scan(sys.argv[2], ".olean"))
              f"3 1 8:2 /repo-data/sub {alias} rw - ext4 none rw\n".encode(), (alias, protected)),
             ("遮罩之前仍拒绝受保护来源", f"2 1 8:1 /fixture/repo {kernel} rw - ext4 none rw\n".encode(),
              (kernel, protected)),
+            ("无关路径下的 snapd nsfs 挂载允许通过",
+             b"2 1 0:4 mnt:[4026532464] /run/snapd/ns/mesa-2604.mnt rw - nsfs nsfs rw\n", None),
+            ("系统只读树下的 nsfs 子挂载仍被拒绝",
+             f"2 1 0:4 mnt:[4026532464] {alias} rw - nsfs nsfs rw\n".encode(), (alias, forbidden)),
         ):
             actual = result(table)
             passed = isinstance(actual, list) if expected is None else actual == ("SANDBOX", *expected)
