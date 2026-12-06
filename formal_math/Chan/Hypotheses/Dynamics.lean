@@ -95,17 +95,12 @@ structure DynamicsHypBundle (s : DynamicsInputs) (barHeights : List ℚ) : Prop 
   pullback : PullbackHyp s.anchor s.restore s.minRestoringForce
   bars : SymUnimodalBarGroupHyp barHeights
 
-/-- B-17 的待检条件命题。在线判据在离开时刻读取同一前缀及其最后中枢；
-按 #2322 U-3/U-7，只要求后续一次越过或触及离开侧核沿，不要求样本落入闭核。
+/-- B-17 的显式经验假设。在离开时刻读取同一前缀及其最近中枢；给定的背驰判据与最近枢配准成立时，后续存在严格更晚的时刻越过或触及离开侧核沿。按 #2322 U-3/U-7，不要求样本落入闭核。本命题不由本包的定义推出，也不带推力或回复前件（#2484）。
 [098:16] 「一个背驰后，无论是盘整背驰还是真正的背驰，理论只能保证其回拉原来的中枢，这是正确的思维方式，那么，回拉之后如何，这涉及预测。正确的思维是，把回拉后出现的情况进行完全的分类，根据每种分类对应的后果，决定你自己的对策。」 -/
-def DivReturnsToCenterStmt (s : DynamicsInputs)
+def DivReturnsToCenterHyp (s : DynamicsInputs)
     (divNow : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop) : Prop :=
   let h := prefixOf s.price (s.onset + 1)
   let d := (s.readStage s.depth h).val
-  LivenessHyp s.rule s.readStage s.depth s.livenessBound s.price →
-  InertiaHyp s.price s.accelerationCap →
-  ExhaustionHyp s.residual s.side s.onset s.thrustBudget →
-  PullbackHyp s.anchor s.restore s.minRestoringForce →
   divNow h d s.side →
     (∃ z, d.recent 0 d.steps.length = some z ∧ z.core = s.anchor) →
     ∃ t, s.onset < t ∧
