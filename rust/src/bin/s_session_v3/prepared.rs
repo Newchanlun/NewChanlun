@@ -103,15 +103,26 @@ impl<T: NodeStore> sc::NodeSink for BusinessTxStore<T> {
         sc::NodeSink::put(&mut self.inner, digest, tag, body)
     }
 }
-impl<T: NodeStore> audit_store::CodecRead for BusinessTxStore<T> {
+impl<T: content_store::PublicMemoNodeStore> audit_store::CodecRead for BusinessTxStore<T> {
     fn allocation_budget(&self) -> Option<sc::capture_allocation::OwnedBudget> {
         self.budget.clone()
     }
     fn generic_source(&mut self) -> &mut dyn sc::NodeSource {
         &mut self.inner
     }
+    fn verify_public_with_memo(
+        &mut self,
+        memo: &mut sc::AuditPublicMemo,
+        r: &sc::ContentRef,
+    ) -> Result<(), sc::CodecError> {
+        if self.budget.is_none() && self.inner.codec_work().is_none() {
+            self.inner.verify_public_with_memo(memo, r)
+        } else {
+            self.verify_audit_fresh(r, sc::Mode::Public)
+        }
+    }
 }
-impl<T: NodeStore> audit_store::CodecStore for BusinessTxStore<T> {
+impl<T: content_store::PublicMemoNodeStore> audit_store::CodecStore for BusinessTxStore<T> {
     fn generic_store(&mut self) -> &mut dyn NodeStore {
         &mut self.inner
     }
@@ -1357,14 +1368,7 @@ impl Runtime {
             let layout = super::layout::Layout::of_rule(&metadata.rule_revision)?;
             let candidates = {
                 let mut plain_store = BusinessTxStore {
-                    #[cfg(test)]
-                    inner: content_store::TxStore::new_with_stage(tx, stage)
-                        .map_err(err)?
-                        .with_work(work),
-                    #[cfg(not(test))]
-                    inner: content_store::TxStore::new(tx)
-                        .map_err(err)?
-                        .with_work(work),
+                    inner: content_store::TxPublicMemoStore::new(tx).map_err(err)?,
                     budget: None,
                 };
                 object_index::collect_candidates_for_layout(
@@ -1424,7 +1428,27 @@ impl Runtime {
             )?
         };
         #[cfg(not(feature = "s_incremental"))]
-        let products = {
+        let products = if matches!(self.mode, s_allocation::Mode::Ordinary)
+            && work.is_none()
+            && audited.budget.is_none()
+        {
+            let mut store = BusinessTxStore {
+                inner: content_store::TxPublicMemoStore::new(tx).map_err(err)?,
+                budget: None,
+            };
+            self.generate_node_products(
+                &mut store,
+                None,
+                token,
+                &input,
+                &audited,
+                &metadata,
+                &scope_value,
+                previous,
+                generation,
+                frontier,
+            )?
+        } else {
             let mut store = BusinessTxStore {
                 inner: content_store::TxStore::new(tx)
                     .map_err(err)?
@@ -1522,7 +1546,7 @@ impl Runtime {
             allow_tx_material_cache: use_tx_mat,
         })
     }
-    fn generate_node_products<'raw, S: NodeStore>(
+    fn generate_node_products<'raw, S: content_store::PublicMemoNodeStore>(
         &mut self,
         store: &mut BusinessTxStore<S>,
         native: Option<&NativeGeneration>,
@@ -1562,7 +1586,7 @@ impl Runtime {
             frontier,
         )
     }
-    fn generate_objects_for_layout<'raw, S: NodeStore>(
+    fn generate_objects_for_layout<'raw, S: content_store::PublicMemoNodeStore>(
         &mut self,
         store: &mut BusinessTxStore<S>,
         native: Option<&NativeGeneration>,
@@ -1623,7 +1647,7 @@ impl Runtime {
         )?;
         Ok((generated, objects))
     }
-    fn finish_generated_products<'raw, S: NodeStore>(
+    fn finish_generated_products<'raw, S: content_store::PublicMemoNodeStore>(
         &mut self,
         store: &mut BusinessTxStore<S>,
         native: Option<&NativeGeneration>,
@@ -1724,7 +1748,7 @@ impl Runtime {
             generation,
         )
     }
-    fn finish_node_products<'raw, S: NodeStore>(
+    fn finish_node_products<'raw, S: content_store::PublicMemoNodeStore>(
         &mut self,
         store: &mut BusinessTxStore<S>,
         #[cfg_attr(

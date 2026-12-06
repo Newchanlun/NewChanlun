@@ -1654,11 +1654,20 @@ fn resolve_objects(
                 None => PublicationFields::Direct(read_publication_fields(store, record.view())?),
             },
         };
-        let id = fields
-            .get_admitted(store, "object_id")?
-            .ok_or_else(|| err("缺object_id"))?
-            .digest()
-            .map_err(err)?;
+        let no_work = store.codec_work().is_none();
+        let id = if no_work {
+            fields
+                .get("object_id")
+                .ok_or_else(|| err("缺object_id"))?
+                .digest()
+                .map_err(err)?
+        } else {
+            fields
+                .get_admitted(store, "object_id")?
+                .ok_or_else(|| err("缺object_id"))?
+                .digest()
+                .map_err(err)?
+        };
         if !expected.contains(&id) || !seen.insert_admitted(id, store).map_err(err)? {
             return Err(err(format!("{name} 存在越界/重复身份")));
         }
@@ -1713,25 +1722,46 @@ fn resolve_objects(
                 }
                 _ => hash_view(store, v)?,
             };
-            if fields
-                .get_admitted(store, k)?
-                .ok_or_else(|| err(format!("缺{k}")))?
-                .digest()
-                .map_err(err)?
-                != expected_digest
-            {
+            let actual_digest = if no_work {
+                fields
+                    .get(k)
+                    .ok_or_else(|| err(format!("缺{k}")))?
+                    .digest()
+                    .map_err(err)?
+            } else {
+                fields
+                    .get_admitted(store, k)?
+                    .ok_or_else(|| err(format!("缺{k}")))?
+                    .digest()
+                    .map_err(err)?
+            };
+            if actual_digest != expected_digest {
                 return Err(err(format!("{k} 与独立记录不同")));
             }
         }
         if let (Some(p), Some(step)) = (projection.as_deref_mut(), batch_step.as_ref()) {
-            let value = match fields.get_admitted(store, "batch_id")? {
-                Some(v) => v,
-                None => store
-                    .lookup_field_ref(record.view(), "batch_id")
-                    .map_err(err)?,
+            let batch_owned;
+            let value_view = if no_work {
+                match fields.get("batch_id") {
+                    Some(v) => v,
+                    None => {
+                        batch_owned = store
+                            .lookup_field_ref(record.view(), "batch_id")
+                            .map_err(err)?;
+                        batch_owned.view()
+                    }
+                }
+            } else {
+                batch_owned = match fields.get_admitted(store, "batch_id")? {
+                    Some(v) => v,
+                    None => store
+                        .lookup_field_ref(record.view(), "batch_id")
+                        .map_err(err)?,
+                };
+                batch_owned.view()
             };
             if b.first == m.generation {
-                if b.batch.as_str() != batch || value.kind() != Kind::TemplateBatch {
+                if b.batch.as_str() != batch || value_view.kind() != Kind::TemplateBatch {
                     return Err(err("本批出生索引/占位不符"));
                 }
                 let resolved = resolve_record_batch_digest_in_cut(
@@ -1748,7 +1778,7 @@ fn resolve_objects(
                     return Err(err("旧出生记录不得换成本批身份"));
                 }
                 let expected_digest = p.batch_digest(store, &b.batch)?;
-                if value.digest().map_err(err)? != expected_digest {
+                if value_view.digest().map_err(err)? != expected_digest {
                     return Err(err("batch_id 与独立记录不同"));
                 }
                 updated_elems.push(VV::Edge(record.digest().map_err(err)?));

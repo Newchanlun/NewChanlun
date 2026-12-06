@@ -4,7 +4,9 @@
 //! 本层保存节点，不发布 cut、不核业务出生许可；完整闭包和独立索引仍由发布者核验。
 
 use crate::v3::audit_store::{CodecRead, NativeAdmission};
-use newchan_rust::s_content::{self, code, CodecError, NodeDigest, NodeRead, NodeSink, NodeSource};
+use newchan_rust::s_content::{
+    self, code, CodecError, NodeDigest, NodeRead, NodeSink, NodeSource, NodeStore,
+};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use s_content::capture_allocation::scratch::{NativeReservation, WorkScope};
 use std::collections::BTreeMap;
@@ -379,7 +381,6 @@ impl SameMaterial {
 
 /// 直接 PRAGMA 的 metadata 也属于证据：SQLITE_IGNORE 可成功返回零列，必须拒绝。
 /// 所有行严格取型并读到末尾；正常空列表仅在列名/列数已核实后才成立。
-#[cfg(feature = "s_incremental")]
 fn native_pragma_rows<T>(
     conn: &Connection,
     sql: &str,
@@ -410,7 +411,6 @@ pub(crate) fn owner_node_insert_gate(tx: &Transaction<'_>) -> Result<bool, Codec
     native_insert_can_preserve(tx)
 }
 
-#[cfg(feature = "s_incremental")]
 fn native_insert_can_preserve(conn: &Connection) -> Result<bool, CodecError> {
     fn tables(
         conn: &Connection,
@@ -581,7 +581,6 @@ fn native_insert_can_preserve(conn: &Connection) -> Result<bool, CodecError> {
     Ok(columns_ok && foreign_keys.is_empty() && indexes_ok)
 }
 
-#[cfg(feature = "s_incremental")]
 fn native_insert_only_target(before: u64, after: u64, direct: u64) -> bool {
     direct == 1 && after.checked_sub(before) == Some(1)
 }
@@ -1464,6 +1463,315 @@ impl NodeSink for TxStore<'_, '_> {
     }
     fn put(&mut self, digest: NodeDigest, tag: u8, body: &[u8]) -> Result<(), CodecError> {
         self.put_before_write(digest, tag, body, || {})
+    }
+}
+
+/// 独占事务写后不篡改既有节点的门控状态，供 `TxPublicMemoStore` 在跨 `put` 复用
+/// `AuditPublicMemo` 时复核：要求 `!is_autocommit()`、`read_uncommitted=0`、
+/// `native_insert_can_preserve`、`SQLITE_FCNTL_DATA_VERSION`、无 `temp.s_content_nodes` 遮蔽、
+/// 每次真实 `INSERT` 满足 `native_insert_only_target` 且 `READ_NODE_SQL` 语句未失效。
+struct WritePreservationGate {
+    insert_can_preserve: bool,
+    enabled: bool,
+    expected_changes: u64,
+    data_version: Option<u32>,
+    read_stmt: usize,
+}
+
+impl WritePreservationGate {
+    fn probe(tx: &Transaction<'_>) -> Self {
+        let mut enabled = !tx.is_autocommit();
+        let mut insert_can_preserve = false;
+        let mut data_version = None;
+        if enabled {
+            match native_pragma_rows(tx, "PRAGMA read_uncommitted", &["read_uncommitted"], |r| {
+                r.get::<_, i64>(0)
+            }) {
+                Ok(iso) if iso.as_slice() == [0] => match native_insert_can_preserve(tx) {
+                    Ok(true) => {
+                        insert_can_preserve = true;
+                    }
+                    Ok(false) | Err(_) => {
+                        enabled = false;
+                    }
+                },
+                Ok(_) | Err(_) => {
+                    enabled = false;
+                }
+            }
+        }
+        if enabled {
+            use rusqlite::ffi;
+            let db = unsafe { tx.handle() };
+            let mut ver: u32 = 0;
+            let rc = unsafe {
+                ffi::sqlite3_file_control(
+                    db,
+                    c"main".as_ptr(),
+                    ffi::SQLITE_FCNTL_DATA_VERSION,
+                    (&mut ver as *mut u32).cast(),
+                )
+            };
+            let shadowed = unsafe {
+                ffi::sqlite3_table_column_metadata(
+                    db,
+                    c"temp".as_ptr(),
+                    c"s_content_nodes".as_ptr(),
+                    std::ptr::null(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                )
+            } == ffi::SQLITE_OK;
+            if rc == ffi::SQLITE_OK && !shadowed {
+                data_version = Some(ver);
+            } else {
+                enabled = false;
+            }
+        }
+        Self {
+            insert_can_preserve,
+            enabled,
+            expected_changes: tx.total_changes(),
+            data_version,
+            read_stmt: 0,
+        }
+    }
+
+    fn disable(&mut self) {
+        self.enabled = false;
+        self.read_stmt = 0;
+    }
+
+    fn check(&mut self, tx: &Transaction<'_>, require_live_stmt: bool) -> bool {
+        if !self.enabled || tx.is_autocommit() || tx.total_changes() != self.expected_changes {
+            self.read_stmt = 0;
+            return false;
+        }
+        use rusqlite::ffi;
+        let db = unsafe { tx.handle() };
+        let Some(expected_ver) = self.data_version else {
+            self.disable();
+            return false;
+        };
+        let mut ver: u32 = 0;
+        let rc = unsafe {
+            ffi::sqlite3_file_control(
+                db,
+                c"main".as_ptr(),
+                ffi::SQLITE_FCNTL_DATA_VERSION,
+                (&mut ver as *mut u32).cast(),
+            )
+        };
+        if rc != ffi::SQLITE_OK || ver != expected_ver {
+            self.disable();
+            return false;
+        }
+        let mut live_stmt: usize = 0;
+        let cached_stmt = self.read_stmt;
+        let mut stmt = unsafe { ffi::sqlite3_next_stmt(db, std::ptr::null_mut()) };
+        while !stmt.is_null() {
+            if unsafe { ffi::sqlite3_expired(stmt) } != 0 {
+                let sql = unsafe { ffi::sqlite3_sql(stmt) };
+                if !sql.is_null()
+                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
+                        == READ_NODE_SQL.as_bytes()
+                {
+                    self.disable();
+                    return false;
+                }
+            } else if cached_stmt != 0 && stmt as usize == cached_stmt {
+                let sql = unsafe { ffi::sqlite3_sql(stmt) };
+                if !sql.is_null()
+                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
+                        == READ_NODE_SQL.as_bytes()
+                {
+                    live_stmt = cached_stmt;
+                }
+            } else if cached_stmt == 0 && live_stmt == 0 {
+                let sql = unsafe { ffi::sqlite3_sql(stmt) };
+                if !sql.is_null()
+                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
+                        == READ_NODE_SQL.as_bytes()
+                {
+                    live_stmt = stmt as usize;
+                }
+            }
+            stmt = unsafe { ffi::sqlite3_next_stmt(db, stmt) };
+        }
+        if live_stmt == 0 && cached_stmt != 0 {
+            let mut stmt = unsafe { ffi::sqlite3_next_stmt(db, std::ptr::null_mut()) };
+            while !stmt.is_null() {
+                if unsafe { ffi::sqlite3_expired(stmt) } == 0 {
+                    let sql = unsafe { ffi::sqlite3_sql(stmt) };
+                    if !sql.is_null()
+                        && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
+                            == READ_NODE_SQL.as_bytes()
+                    {
+                        live_stmt = stmt as usize;
+                        break;
+                    }
+                }
+                stmt = unsafe { ffi::sqlite3_next_stmt(db, stmt) };
+            }
+        }
+        if require_live_stmt && live_stmt == 0 {
+            self.read_stmt = 0;
+            return false;
+        }
+        if live_stmt != 0 {
+            self.read_stmt = live_stmt;
+        }
+        true
+    }
+
+    fn note_put(&mut self, tx: &Transaction<'_>, wrote_before: Option<u64>, ok: bool) {
+        if !ok {
+            self.disable();
+            self.expected_changes = tx.total_changes();
+            return;
+        }
+        match wrote_before {
+            Some(before) => {
+                let preserve = self.enabled
+                    && self.insert_can_preserve
+                    && before == self.expected_changes
+                    && native_insert_only_target(before, tx.total_changes(), tx.changes());
+                self.expected_changes = tx.total_changes();
+                if !preserve {
+                    self.disable();
+                }
+            }
+            None => {
+                if tx.total_changes() != self.expected_changes {
+                    self.disable();
+                    self.expected_changes = tx.total_changes();
+                }
+            }
+        }
+    }
+}
+
+/// 独占事务的 Public 闭包跨候选 memo 存储边界：读路径与 `TxStore` 一致（不缓存原件帧），
+/// 仅在 `WritePreservationGate` 证明历次 `put` 未改写既有节点时允许跨候选复用 `AuditPublicMemo`。
+pub(super) struct TxPublicMemoStore<'a, 'conn> {
+    tx: &'a mut Transaction<'conn>,
+    gate: WritePreservationGate,
+}
+
+impl<'a, 'conn> TxPublicMemoStore<'a, 'conn> {
+    pub(super) fn new(tx: &'a mut Transaction<'conn>) -> Result<Self, CodecError> {
+        ensure_format(tx)?;
+        let gate = WritePreservationGate::probe(tx);
+        Ok(Self { tx, gate })
+    }
+}
+
+impl NodeSource for TxPublicMemoStore<'_, '_> {
+    fn read_scoped(
+        &mut self,
+        digest: &NodeDigest,
+    ) -> Result<s_content::job::ScopedNodeRead, CodecError> {
+        self.checked_read_scoped(digest)
+            .map(s_content::job::ScopedNodeRead::from_checked)
+    }
+
+    fn checked_read_scoped(
+        &mut self,
+        digest: &NodeDigest,
+    ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
+        let res = read_checked_node_scoped(self.tx, digest, None);
+        if res.is_err() {
+            self.gate.disable();
+        }
+        res
+    }
+
+    fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+        self.checked_read(digest).map(|frame| match frame {
+            None => NodeRead::Missing,
+            Some(frame) => {
+                let (tag, body) = frame.into_parts();
+                NodeRead::Found { tag, body }
+            }
+        })
+    }
+
+    fn checked_read(
+        &mut self,
+        digest: &NodeDigest,
+    ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
+        self.checked_read_scoped(digest).and_then(|frame| {
+            frame
+                .map(s_content::job::ScopedFrame::into_frame)
+                .transpose()
+        })
+    }
+}
+
+impl NodeSink for TxPublicMemoStore<'_, '_> {
+    fn put(&mut self, digest: NodeDigest, tag: u8, body: &[u8]) -> Result<(), CodecError> {
+        let tx = &*self.tx;
+        let mut wrote_before: Option<u64> = None;
+        let result = TxStore {
+            tx,
+            work: None,
+            #[cfg(all(test, feature = "s_incremental"))]
+            stage: None,
+        }
+        .put_before_write(digest, tag, body, || {
+            wrote_before = Some(tx.total_changes());
+        });
+        self.gate.note_put(self.tx, wrote_before, result.is_ok());
+        result
+    }
+}
+
+/// 仅经写保持门控的独占事务存储可跨 `put` 复用 `AuditPublicMemo`；其余存储默认冷核验。
+pub(crate) trait PublicMemoNodeStore: NodeStore + Sized {
+    fn verify_public_with_memo(
+        &mut self,
+        memo: &mut s_content::AuditPublicMemo,
+        r: &s_content::ContentRef,
+    ) -> Result<(), CodecError> {
+        let _ = memo;
+        s_content::verify_refview(self, r.into(), s_content::Mode::Public)
+    }
+}
+
+impl PublicMemoNodeStore for TxStore<'_, '_> {}
+#[cfg(feature = "s_incremental")]
+impl PublicMemoNodeStore for TxMaterialStore<'_, '_> {}
+#[cfg(feature = "s_incremental")]
+impl PublicMemoNodeStore for NativeReadLease<'_, '_> {}
+
+impl PublicMemoNodeStore for TxPublicMemoStore<'_, '_> {
+    fn verify_public_with_memo(
+        &mut self,
+        memo: &mut s_content::AuditPublicMemo,
+        r: &s_content::ContentRef,
+    ) -> Result<(), CodecError> {
+        if !self.gate.enabled {
+            memo.clear();
+            return s_content::verify_refview(self, r.into(), s_content::Mode::Public);
+        }
+        if !memo.is_empty() && !self.gate.check(self.tx, true) {
+            memo.clear();
+            return s_content::verify_refview(self, r.into(), s_content::Mode::Public);
+        }
+        let res = memo.verify_public_refs(self, [r.into()]);
+        if res.is_err() {
+            memo.clear();
+            self.gate.disable();
+            return res;
+        }
+        if !memo.is_empty() && !self.gate.check(self.tx, true) {
+            memo.clear();
+            return s_content::verify_refview(self, r.into(), s_content::Mode::Public);
+        }
+        Ok(())
     }
 }
 
@@ -3060,6 +3368,176 @@ mod tests {
         let mut shadowed = TxMaterialStore::new(&mut tx).unwrap();
         assert!(!shadowed.enabled);
         assert!(shadowed.checked_read(&a).unwrap().is_none());
+    }
+
+    #[test]
+    fn tx_public_memo_store_invalidates_on_trigger_effects_authorizer_temp_shadow_and_put_error() {
+        for (trigger, retained, old_present, old_valid) in [
+            ("CREATE TRIGGER effect AFTER INSERT ON s_content_nodes BEGIN SELECT 1; END;", true, true, true),
+            ("CREATE TRIGGER effect AFTER INSERT ON s_content_nodes BEGIN UPDATE s_content_nodes SET body=x'01' WHERE digest<>NEW.digest; END;", false, true, false),
+            ("CREATE TEMP TRIGGER effect AFTER INSERT ON main.s_content_nodes BEGIN UPDATE s_content_nodes SET body=x'01' WHERE digest<>NEW.digest; END;", false, true, false),
+            ("CREATE TABLE side(x); CREATE TRIGGER hop AFTER INSERT ON side BEGIN UPDATE s_content_nodes SET body=x'01'; END; CREATE TRIGGER effect AFTER INSERT ON s_content_nodes BEGIN INSERT INTO side VALUES(1); END;", false, true, false),
+            ("CREATE TRIGGER effect AFTER INSERT ON s_content_nodes BEGIN DELETE FROM s_content_nodes WHERE digest<>NEW.digest; END;", false, false, false),
+            ("CREATE TRIGGER effect AFTER INSERT ON s_content_nodes BEGIN INSERT OR REPLACE INTO s_content_nodes SELECT digest,tag,x'01' FROM s_content_nodes WHERE digest<>NEW.digest; END;", false, true, false),
+            ("CREATE TRIGGER effect BEFORE INSERT ON s_content_nodes BEGIN SELECT RAISE(IGNORE); END;", false, true, true),
+            ("CREATE TRIGGER effect BEFORE INSERT ON s_content_nodes BEGIN UPDATE s_content_nodes SET body=x'01'; SELECT RAISE(IGNORE); END;", false, true, false),
+            ("CREATE TRIGGER effect AFTER INSERT ON s_content_nodes BEGIN SELECT RAISE(IGNORE); END;", true, true, true),
+            ("CREATE TRIGGER effect AFTER INSERT ON s_content_nodes BEGIN UPDATE s_content_nodes SET body=x'01' WHERE digest<>NEW.digest; SELECT RAISE(IGNORE); END;", false, true, false),
+        ] {
+            let mut conn = database("s-session/3");
+            let mut tx = conn.transaction().unwrap();
+            init_schema(&tx).unwrap();
+            let (root_a, root_b, cold_b_reads) = {
+                let mut seed = TxStore::new(&tx).unwrap();
+                let shared = s_content::write_value(
+                    &mut seed,
+                    &s_content::Value::String("shared-leaf".into()),
+                )
+                .unwrap();
+                let a = s_content::write_value(
+                    &mut seed,
+                    &s_content::Value::Array(vec![
+                        s_content::Value::Edge(shared.digest),
+                        s_content::Value::String("a".into()),
+                    ]),
+                )
+                .unwrap()
+                .content_ref();
+                let b = s_content::write_value(
+                    &mut seed,
+                    &s_content::Value::Array(vec![
+                        s_content::Value::Edge(shared.digest),
+                        s_content::Value::String("b".into()),
+                    ]),
+                )
+                .unwrap()
+                .content_ref();
+                let sql0 = sql_reads_on_thread();
+                s_content::verify_refview(&mut seed, (&b).into(), s_content::Mode::Public).unwrap();
+                let cold_b = sql_reads_on_thread() - sql0;
+                (a, b, cold_b)
+            };
+            tx.execute_batch(trigger).unwrap();
+            let mut store = TxPublicMemoStore::new(&mut tx).unwrap();
+            assert!(store.gate.enabled, "{trigger}");
+            let mut memo = s_content::AuditPublicMemo::new();
+            store.verify_public_with_memo(&mut memo, &root_a).unwrap();
+            assert!(!memo.is_empty(), "{trigger}");
+            let extra = s_content::frame(s_content::tag::BYTES_CHUNK, b"trigger-write");
+            store
+                .put(extra, s_content::tag::BYTES_CHUNK, b"trigger-write")
+                .unwrap();
+            assert_eq!(store.gate.enabled, retained, "{trigger}");
+            let sql0 = sql_reads_on_thread();
+            let res = store.verify_public_with_memo(&mut memo, &root_b);
+            let reads = sql_reads_on_thread() - sql0;
+            if old_valid {
+                res.unwrap();
+                if retained {
+                    assert!(
+                        reads < cold_b_reads,
+                        "良性触发器应复用已核共享节点，reads={reads} cold={cold_b_reads} ({trigger})"
+                    );
+                } else {
+                    assert!(memo.is_empty(), "{trigger}");
+                    assert_eq!(reads, cold_b_reads, "{trigger}");
+                }
+            } else if old_present {
+                assert_eq!(res.unwrap_err().code(), code::NODE_DIGEST, "{trigger}");
+                assert!(memo.is_empty(), "{trigger}");
+            } else {
+                assert_eq!(res.unwrap_err().code(), code::NODE_MISSING, "{trigger}");
+                assert!(memo.is_empty(), "{trigger}");
+            }
+        }
+        // 错误 put、PRAGMA 授权器拒绝/忽略、TEMP VIEW 遮蔽均必须禁用或清空跨写 memo。
+        let mut conn = database("s-session/3");
+        let mut tx = conn.transaction().unwrap();
+        init_schema(&tx).unwrap();
+        let (root_a, cold_a_reads) = {
+            let mut seed = TxStore::new(&tx).unwrap();
+            let a = s_content::write_value(&mut seed, &s_content::Value::String("keep".into()))
+                .unwrap()
+                .content_ref();
+            let sql0 = sql_reads_on_thread();
+            s_content::verify_refview(&mut seed, (&a).into(), s_content::Mode::Public).unwrap();
+            (a, sql_reads_on_thread() - sql0)
+        };
+        let bad_digest = s_content::frame(s_content::tag::BYTES_CHUNK, b"good");
+        {
+            let mut store = TxPublicMemoStore::new(&mut tx).unwrap();
+            let mut memo = s_content::AuditPublicMemo::new();
+            store.verify_public_with_memo(&mut memo, &root_a).unwrap();
+            assert!(!memo.is_empty());
+            assert!(store
+                .put(bad_digest, s_content::tag::BYTES_CHUNK, b"tampered")
+                .is_err());
+            assert!(!store.gate.enabled);
+            let sql0 = sql_reads_on_thread();
+            store.verify_public_with_memo(&mut memo, &root_a).unwrap();
+            assert!(memo.is_empty());
+            assert_eq!(sql_reads_on_thread() - sql0, cold_a_reads);
+        }
+        use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+        for decision in [Authorization::Deny, Authorization::Ignore] {
+            tx.authorizer(Some(move |ctx: AuthContext<'_>| match ctx.action {
+                AuthAction::Pragma { .. } => decision,
+                _ => Authorization::Allow,
+            }))
+            .unwrap();
+            {
+                let mut store = TxPublicMemoStore::new(&mut tx).unwrap();
+                assert!(!store.gate.enabled);
+                let mut memo = s_content::AuditPublicMemo::new();
+                store.verify_public_with_memo(&mut memo, &root_a).unwrap();
+                assert!(memo.is_empty());
+            }
+            tx.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
+                .unwrap();
+        }
+        tx.execute_batch(
+            "CREATE TEMP VIEW s_content_nodes AS SELECT * FROM main.s_content_nodes WHERE 0",
+        )
+        .unwrap();
+        let mut shadowed = TxPublicMemoStore::new(&mut tx).unwrap();
+        assert!(!shadowed.gate.enabled);
+        let mut memo = s_content::AuditPublicMemo::new();
+        assert_eq!(
+            shadowed
+                .verify_public_with_memo(&mut memo, &root_a)
+                .unwrap_err()
+                .code(),
+            code::NODE_MISSING
+        );
+        // 复用后门控失败（如 statement cache 容量为 0 导致 READ_NODE_SQL 未存活）：
+        // 必须清空 memo 并对当前根立即回退冷核验（2 倍冷读数）。
+        let mut conn_nocache = database("s-session/3");
+        conn_nocache.set_prepared_statement_cache_capacity(0);
+        let mut tx_nc = conn_nocache.transaction().unwrap();
+        init_schema(&tx_nc).unwrap();
+        let (root_nc, cold_nc_reads) = {
+            let mut seed = TxStore::new(&tx_nc).unwrap();
+            let a =
+                s_content::write_value(&mut seed, &s_content::Value::String("post-gate".into()))
+                    .unwrap()
+                    .content_ref();
+            let sql0 = sql_reads_on_thread();
+            s_content::verify_refview(&mut seed, (&a).into(), s_content::Mode::Public).unwrap();
+            (a, sql_reads_on_thread() - sql0)
+        };
+        let mut store_nc = TxPublicMemoStore::new(&mut tx_nc).unwrap();
+        assert!(store_nc.gate.enabled);
+        let mut memo_nc = s_content::AuditPublicMemo::new();
+        let sql0 = sql_reads_on_thread();
+        store_nc
+            .verify_public_with_memo(&mut memo_nc, &root_nc)
+            .unwrap();
+        assert!(memo_nc.is_empty());
+        assert_eq!(
+            sql_reads_on_thread() - sql0,
+            cold_nc_reads * 2,
+            "复用后门控失败必须立即对当前根执行冷核验"
+        );
     }
 
     #[cfg(feature = "s_incremental")]

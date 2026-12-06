@@ -5371,6 +5371,8 @@ struct Verifier<'a, 'capture> {
     source: CodecContext<'a, 'capture>,
     #[cfg(feature = "s_incremental")]
     owner_codec: Option<&'a NativeOwnerCodecMemo>,
+    public_prior: Option<&'a AuditMemo>,
+    safe_public_nodes: Option<Vec<(NodeDigest, Flavor)>>,
     #[cfg(feature = "s_incremental")]
     closure_frontier: Option<&'a dyn closure_delta::Frontier>,
     mode: Mode,
@@ -5416,6 +5418,8 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             source,
             #[cfg(feature = "s_incremental")]
             owner_codec: None,
+            public_prior: None,
+            safe_public_nodes: None,
             #[cfg(feature = "s_incremental")]
             closure_frontier: None,
             mode,
@@ -5484,6 +5488,11 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         {
             return Ok(());
         }
+        if self.public_prior.is_some_and(
+            |prior| matches!(&prior.seen, WorkSet::Plain(set) if set.contains(&(digest, flavor))),
+        ) {
+            return Ok(());
+        }
         if self.pushed.insert((digest, flavor))? {
             self.todo.push((digest, flavor))?;
         }
@@ -5500,6 +5509,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 .owner_codec
                 .and_then(|p| p.bytes.get(&(*root, Utf8State::Empty, NumState::Start)))
             {
+                return Ok(*agg);
+            }
+            if let Some(agg) = self.public_prior.and_then(|p| {
+                p.bytes_memo
+                    .get(&(*root, Utf8State::Empty, NumState::Start))
+            }) {
                 return Ok(*agg);
             }
             if let Some(agg) = self
@@ -5540,6 +5555,13 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                     if let Some(agg) = self
                         .owner_codec
                         .and_then(|p| p.bytes.get(&(digest, utf8, num)))
+                    {
+                        aggs.push(*agg)?;
+                        continue;
+                    }
+                    if let Some(agg) = self
+                        .public_prior
+                        .and_then(|p| p.bytes_memo.get(&(digest, utf8, num)))
                     {
                         aggs.push(*agg)?;
                         continue;
@@ -5693,6 +5715,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             if let Some(count) = self.owner_codec.and_then(|p| p.elems.get(&(*root, flavor))) {
                 return Ok(*count);
             }
+            if let Some(count) = self
+                .public_prior
+                .and_then(|p| p.elem_memo.get(&(*root, flavor)))
+            {
+                return Ok(*count);
+            }
             if let Some(count) = self.elem_memo.get(&(*root, flavor)) {
                 return Ok(*count);
             }
@@ -5712,6 +5740,13 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                     if let Some(count) = self
                         .owner_codec
                         .and_then(|p| p.elems.get(&(digest, flavor)))
+                    {
+                        counts.push(*count)?;
+                        continue;
+                    }
+                    if let Some(count) = self
+                        .public_prior
+                        .and_then(|p| p.elem_memo.get(&(digest, flavor)))
                     {
                         counts.push(*count)?;
                         continue;
@@ -5814,6 +5849,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             {
                 return Ok(*agg);
             }
+            if let Some(agg) = self
+                .public_prior
+                .and_then(|p| p.field_memo.get(&(*root, flavor)))
+            {
+                return Ok(*agg);
+            }
             if let Some(agg) = self.field_memo.get(&(*root, flavor)) {
                 return Ok(*agg);
             }
@@ -5833,6 +5874,13 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                     if let Some(agg) = self
                         .owner_codec
                         .and_then(|p| p.fields.get(&(digest, flavor)))
+                    {
+                        aggs.push(*agg)?;
+                        continue;
+                    }
+                    if let Some(agg) = self
+                        .public_prior
+                        .and_then(|p| p.field_memo.get(&(digest, flavor)))
                     {
                         aggs.push(*agg)?;
                         continue;
@@ -6019,6 +6067,9 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         }
         #[cfg(feature = "s_incremental")]
         if let Some(ord) = self.owner_codec.and_then(|p| p.key_cmp.get(&(*a, *b))) {
+            return Ok(*ord);
+        }
+        if let Some(ord) = self.public_prior.and_then(|p| p.key_cmp.get(&(*a, *b))) {
             return Ok(*ord);
         }
         if let Some(ord) = self.key_cmp.get(&(*a, *b)) {
@@ -6272,6 +6323,21 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                     }
                 }
                 other => return Err(unsupported_value_tag_error(other)),
+            }
+            if let Some(safe) = self.safe_public_nodes.as_mut() {
+                if flavor == Flavor::JsonInner
+                    || matches!(
+                        t,
+                        tag::NULL
+                            | tag::BOOL_FALSE
+                            | tag::BOOL_TRUE
+                            | tag::STRING
+                            | tag::NUMBER
+                            | tag::JSON_TEXT
+                    )
+                {
+                    safe.push((digest, flavor));
+                }
             }
         }
         Ok(())
@@ -8349,6 +8415,117 @@ pub fn audit_verify_many_refview<'a>(
     Ok(())
 }
 
+/// 单次不可变普通读集内共享的 Public 核验记忆（仅用于无预算/无期限普通审计与单事务生成核验）：
+/// 复用已证 Public 闭包与模式无关折叠；Template 成功后仅提升叶值/JsonText/JsonInner 等绝不含 0x08 的节点。
+#[doc(hidden)]
+#[derive(Default)]
+pub struct AuditPublicMemo(AuditMemo);
+
+impl AuditPublicMemo {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        let set_empty = |s: &WorkSet<(NodeDigest, Flavor)>| match s {
+            WorkSet::Plain(m) => m.is_empty(),
+            _ => false,
+        };
+        let bytes_empty = match &self.0.bytes_memo {
+            WorkMap::Plain(m) => m.is_empty(),
+            _ => false,
+        };
+        let elem_empty = match &self.0.elem_memo {
+            WorkMap::Plain(m) => m.is_empty(),
+            _ => false,
+        };
+        let field_empty = match &self.0.field_memo {
+            WorkMap::Plain(m) => m.is_empty(),
+            _ => false,
+        };
+        let key_empty = match &self.0.key_cmp {
+            WorkMap::Plain(m) => m.is_empty(),
+            _ => false,
+        };
+        set_empty(&self.0.seen)
+            && set_empty(&self.0.pushed)
+            && bytes_empty
+            && elem_empty
+            && field_empty
+            && key_empty
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    pub fn verify_public_refs<'a>(
+        &mut self,
+        source: &mut dyn NodeSource,
+        refs: impl IntoIterator<Item = RefView<'a>>,
+    ) -> Result<(), CodecError> {
+        let memo = std::mem::take(&mut self.0);
+        let mut verifier = Verifier::with_context(CodecContext::Source(source), Mode::Public, memo);
+        for reference in refs {
+            verifier.verify_refview(reference)?;
+        }
+        self.0 = verifier.into_memo();
+        Ok(())
+    }
+
+    pub fn verify_template_refs<'a>(
+        &mut self,
+        source: &mut dyn NodeSource,
+        refs: impl IntoIterator<Item = RefView<'a>>,
+    ) -> Result<(), CodecError> {
+        let mut verifier = Verifier::new(source, Mode::Template);
+        verifier.public_prior = Some(&self.0);
+        verifier.safe_public_nodes = Some(Vec::new());
+        for reference in refs {
+            verifier.verify_refview(reference)?;
+        }
+        let safe_nodes = verifier.safe_public_nodes.take().unwrap_or_default();
+        let template_memo = verifier.into_memo();
+        if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
+            (&mut self.0.bytes_memo, template_memo.bytes_memo)
+        {
+            dst.extend(src);
+        }
+        if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
+            (&mut self.0.key_cmp, template_memo.key_cmp)
+        {
+            dst.extend(src);
+        }
+        if let (WorkSet::Plain(dst_seen), WorkSet::Plain(dst_pushed)) =
+            (&mut self.0.seen, &mut self.0.pushed)
+        {
+            for pair in safe_nodes {
+                dst_seen.insert(pair);
+                dst_pushed.insert(pair);
+            }
+        }
+        if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
+            (&mut self.0.elem_memo, template_memo.elem_memo)
+        {
+            for ((digest, flavor), count) in src {
+                if flavor == Flavor::JsonInner {
+                    dst.insert((digest, flavor), count);
+                }
+            }
+        }
+        if let (WorkMap::Plain(dst), WorkMap::Plain(src)) =
+            (&mut self.0.field_memo, template_memo.field_memo)
+        {
+            for ((digest, flavor), agg) in src {
+                if flavor == Flavor::JsonInner {
+                    dst.insert((digest, flavor), agg);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 #[cfg(feature = "s_allocation_json_testonly")]
 #[doc(hidden)]
 pub fn write_value_view_for_allocation_prototype(
@@ -9904,6 +10081,127 @@ mod verified_public_subroots_tests {
             .unwrap_err()
             .code(),
             code::NODE_DIGEST
+        );
+    }
+
+    #[test]
+    fn audit_public_memo_promotes_only_placeholder_free_nodes() {
+        struct Counted {
+            nodes: MemoryNodes,
+            reads: usize,
+        }
+        impl NodeSource for Counted {
+            fn read(&mut self, digest: &NodeDigest) -> Result<NodeRead, CodecError> {
+                self.reads += 1;
+                self.nodes.read(digest)
+            }
+        }
+        let mut nodes = MemoryNodes::new();
+        let clean_sub = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("alpha".into(), Value::String("x".repeat(5000))),
+                (
+                    "beta".into(),
+                    Value::Array(vec![Value::Bool(true), Value::Null]),
+                ),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let dirty_obj = write_template(
+            &mut nodes,
+            &Value::Object(vec![
+                ("batch_id".into(), Value::BatchSelf),
+                ("clean".into(), Value::edge_of_ref(&clean_sub).unwrap()),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let dirty_arr_a = write_template(
+            &mut nodes,
+            &Value::Array(vec![
+                Value::edge_of_ref(&clean_sub).unwrap(),
+                Value::edge_of_ref(&dirty_obj).unwrap(),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let dirty_arr_b = write_template(
+            &mut nodes,
+            &Value::Array(vec![
+                Value::edge_of_ref(&clean_sub).unwrap(),
+                Value::edge_of_ref(&dirty_obj).unwrap(),
+                Value::String("extra".into()),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let pub_wrapper = write_value(
+            &mut nodes,
+            &Value::Object(vec![
+                ("clean".into(), Value::edge_of_ref(&clean_sub).unwrap()),
+                ("tag".into(), Value::String("pub".into())),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let mut source = Counted { nodes, reads: 0 };
+        let mut memo = AuditPublicMemo::new();
+        memo.verify_template_refs(&mut source, [&dirty_arr_a, &dirty_arr_b].map(Into::into))
+            .unwrap();
+        let before = source.reads;
+        memo.verify_public_refs(&mut source, [&pub_wrapper].map(Into::into))
+            .unwrap();
+        let warm_reads = source.reads - before;
+        let before = source.reads;
+        verify(&mut source, &pub_wrapper).unwrap();
+        let cold_reads = source.reads - before;
+        assert!(
+            warm_reads < cold_reads,
+            "warm={warm_reads} cold={cold_reads}"
+        );
+        for dirty in [&dirty_obj, &dirty_arr_a, &dirty_arr_b] {
+            let mut fresh_memo = AuditPublicMemo::new();
+            fresh_memo
+                .verify_template_refs(&mut source, [&dirty_arr_a, &dirty_arr_b].map(Into::into))
+                .unwrap();
+            assert_eq!(
+                fresh_memo
+                    .verify_public_refs(&mut source, [dirty.into()])
+                    .unwrap_err()
+                    .code(),
+                code::TEMPLATE_PLACEHOLDER
+            );
+        }
+        let text = write_value(
+            &mut source.nodes,
+            &Value::JsonText(Box::new(JsonValue::Null)),
+        )
+        .unwrap()
+        .content_ref();
+        let array = write_value(
+            &mut source.nodes,
+            &Value::Array(vec![Value::edge_of_ref(&text).unwrap()]),
+        )
+        .unwrap()
+        .content_ref();
+        let digest = frame(tag::JSON_TEXT, &array.digest().unwrap());
+        source
+            .nodes
+            .put(digest, tag::JSON_TEXT, &array.digest().unwrap())
+            .unwrap();
+        let nested = content_ref_of(&mut source.nodes, &root_string(&digest)).unwrap();
+        let mut memo2 = AuditPublicMemo::new();
+        memo2
+            .verify_template_refs(&mut source, [&array].map(Into::into))
+            .unwrap();
+        assert_eq!(
+            memo2
+                .verify_public_refs(&mut source, [&nested].map(Into::into))
+                .unwrap_err()
+                .code(),
+            code::JSON_TEXT_INTERNAL_KIND
         );
     }
 }

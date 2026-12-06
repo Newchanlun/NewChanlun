@@ -1932,45 +1932,108 @@ fn audit_object_record_with_slots(
     producer: &Cc004Producer,
     slots: &mut impl ObjectSlots,
     checked_refs: &mut BusinessMap<(NodeDigest, bool), i64>,
-    mut native_sources: Option<&mut NativeSourceMemo<'_>>,
+    native_sources: Option<&mut NativeSourceMemo<'_>>,
     raw_prefix_len: usize,
     memo_fields: bool,
     deadline: Option<std::time::Instant>,
     budget: Option<&dyn super::audit_budget::Budget>,
 ) -> Result<Object, String> {
-    let kind = if memo_fields {
-        SourceFields::read_subset(s, record.view(), &["kind"])?.text(s, "kind")?
+    audit_object_record_with_slots_preloaded(
+        s,
+        record,
+        raw,
+        producer,
+        slots,
+        checked_refs,
+        native_sources,
+        raw_prefix_len,
+        memo_fields,
+        None,
+        deadline,
+        budget,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+fn audit_object_record_with_slots_preloaded(
+    s: &mut (impl SourceFieldStore + ?Sized),
+    record: &RefValue,
+    raw: &(impl RawLookup + ?Sized),
+    producer: &Cc004Producer,
+    slots: &mut impl ObjectSlots,
+    checked_refs: &mut BusinessMap<(NodeDigest, bool), i64>,
+    mut native_sources: Option<&mut NativeSourceMemo<'_>>,
+    raw_prefix_len: usize,
+    memo_fields: bool,
+    preloaded: Option<(u64, SourceFields<'static>)>,
+    deadline: Option<std::time::Instant>,
+    budget: Option<&dyn super::audit_budget::Budget>,
+) -> Result<Object, String> {
+    let (kind, fields) = if let Some((ext, pre)) = preloaded {
+        let k = pre.text(s, "kind")?;
+        let matches_ext =
+            (ext == 15 && k == CC006_SHAPE_KIND) || (ext == 10 && k != CC006_SHAPE_KIND);
+        if matches_ext {
+            (k, pre)
+        } else {
+            let names: &[&'static str] = if k == CC006_SHAPE_KIND {
+                &SHAPE_SOURCE_FIELDS
+            } else {
+                &TYPED_SOURCE_FIELDS
+            };
+            let f = SourceFields::read_subset(s, record.view(), names).map_err(err)?;
+            (k, f)
+        }
     } else {
-        text(s, record, "kind")?
+        let kind = if memo_fields {
+            SourceFields::read_subset(s, record.view(), &["kind"])?.text(s, "kind")?
+        } else {
+            text(s, record, "kind")?
+        };
+        let names: &[&'static str] = if kind == CC006_SHAPE_KIND {
+            &SHAPE_SOURCE_FIELDS
+        } else {
+            &TYPED_SOURCE_FIELDS
+        };
+        let fields = SourceFields::read_subset(s, record.view(), names).map_err(err)?;
+        (kind, fields)
     };
-    let names: &[&'static str] = if kind == CC006_SHAPE_KIND {
-        &SHAPE_SOURCE_FIELDS
-    } else {
-        &TYPED_SOURCE_FIELDS
-    };
-    let fields = SourceFields::read_subset(s, record.view(), names).map_err(err)?;
     let id = fields.text(s, "object_id").map_err(err)?;
     if slots.insert_id(s, id.as_str())? || fields.integer(s, "object_revision").map_err(err)? != 1 {
         return Err(err("对象身份重复或修订不符"));
     }
-    let refs = s
-        .lookup_ref(
+    let no_work = s.codec_work().is_none();
+    let refs = if no_work {
+        let r_view = fields
+            .0
+            .get("input_refs_json")
+            .ok_or_else(|| err("原件缺字段input_refs_json"))?;
+        s.lookup_ref(r_view, &[PathStep::JsonText]).map_err(err)?
+    } else {
+        s.lookup_ref(
             fields
                 .get_admitted(s, "input_refs_json")
                 .map_err(err)?
                 .view(),
             &[PathStep::JsonText],
         )
-        .map_err(err)?;
-    let source_ref = s
-        .lookup_ref(
+        .map_err(err)?
+    };
+    let source_ref = if no_work {
+        let r_view = fields
+            .0
+            .get("source_coords_json")
+            .ok_or_else(|| err("原件缺字段source_coords_json"))?;
+        s.lookup_ref(r_view, &[PathStep::JsonText]).map_err(err)?
+    } else {
+        s.lookup_ref(
             fields
                 .get_admitted(s, "source_coords_json")
                 .map_err(err)?
                 .view(),
             &[PathStep::JsonText],
         )
-        .map_err(err)?;
+        .map_err(err)?
+    };
     let sources = source_coords(
         s,
         &source_ref,
@@ -1993,12 +2056,19 @@ fn audit_object_record_with_slots(
         {
             return Err(err("未声明typed事实种类"));
         }
-        let payload = s
-            .lookup_ref(
+        let payload = if no_work {
+            let r_view = fields
+                .0
+                .get("payload_json")
+                .ok_or_else(|| err("原件缺字段payload_json"))?;
+            s.lookup_ref(r_view, &[PathStep::JsonText]).map_err(err)?
+        } else {
+            s.lookup_ref(
                 fields.get_admitted(s, "payload_json").map_err(err)?.view(),
                 &[PathStep::JsonText],
             )
-            .map_err(err)?;
+            .map_err(err)?
+        };
         if payload.kind() != Kind::Object {
             return Err(err("typed载荷不是对象"));
         }
@@ -2343,22 +2413,26 @@ fn audit_witness_record_with_slots(
     deadline: Option<std::time::Instant>,
 ) -> Result<(bj::TextValue, i64), String> {
     exact(witness, Kind::Object, 9)?;
-    let fields = SourceFields::read_subset(
-        s,
-        witness.view(),
-        &[
-            "witness_id",
-            "object_id",
-            "slot",
-            "merged_source_index",
-            "merged_high",
-            "merged_low",
-            "merged_open",
-            "merged_close",
-            "raw_bars",
-        ],
-    )
-    .map_err(err)?;
+    const WITNESS_FIELDS: [&str; 9] = [
+        "witness_id",
+        "object_id",
+        "slot",
+        "merged_source_index",
+        "merged_high",
+        "merged_low",
+        "merged_open",
+        "merged_close",
+        "raw_bars",
+    ];
+    let fields = if s.has_verified_history_public_root() && s.ordinary_unmetered_fast_qualified() {
+        static WITNESS_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 9]> =
+            std::sync::OnceLock::new();
+        let sorted =
+            WITNESS_SORTED.get_or_init(|| sc::path::sorted_verified_field_keys(&WITNESS_FIELDS));
+        SourceFields::read_subset_verified(s, witness.view(), sorted).map_err(err)?
+    } else {
+        SourceFields::read_subset(s, witness.view(), &WITNESS_FIELDS).map_err(err)?
+    };
     let id = fields.text(s, "witness_id").map_err(err)?;
     let object_id = fields.text(s, "object_id").map_err(err)?;
     let slot = fields.integer(s, "slot").map_err(err)?;
@@ -2375,20 +2449,45 @@ fn audit_witness_record_with_slots(
         return Err(err("见证锚与同cut组不同"));
     }
     let payload_fields = local_fields(s, &group.payload, &["high", "low", "open", "close"])?;
+    let no_work = s.codec_work().is_none();
     for (merged, field_name) in [
         ("merged_high", "high"),
         ("merged_low", "low"),
         ("merged_open", "open"),
         ("merged_close", "close"),
     ] {
-        let actual = fields.get_admitted(s, merged).map_err(err)?;
-        let expected = if let Some(fields) = &payload_fields {
-            fields.get_admitted(s, field_name).map_err(err)?
+        if no_work {
+            let actual = fields
+                .0
+                .get(merged)
+                .ok_or_else(|| err(format!("原件缺字段{merged}")))?;
+            let expected_owned;
+            let expected = if let Some(fields) = &payload_fields {
+                fields
+                    .0
+                    .get(field_name)
+                    .ok_or_else(|| err(format!("原件缺字段{field_name}")))?
+            } else {
+                expected_owned = field(s, &group.payload, field_name)?;
+                expected_owned.view()
+            };
+            if actual.format() != expected.format()
+                || actual.root() != expected.root()
+                || actual.kind() != expected.kind()
+                || actual.extent() != expected.extent()
+            {
+                return Err(err("见证合并值不是同cut组事实"));
+            }
         } else {
-            field(s, &group.payload, field_name)?
-        };
-        if actual != expected {
-            return Err(err("见证合并值不是同cut组事实"));
+            let actual = fields.get_admitted(s, merged).map_err(err)?;
+            let expected = if let Some(fields) = &payload_fields {
+                fields.get_admitted(s, field_name).map_err(err)?
+            } else {
+                field(s, &group.payload, field_name)?
+            };
+            if actual != expected {
+                return Err(err("见证合并值不是同cut组事实"));
+            }
         }
     }
     let bars = fields.get_admitted(s, "raw_bars").map_err(err)?;

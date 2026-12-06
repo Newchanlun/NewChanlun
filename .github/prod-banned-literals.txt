@@ -213,6 +213,7 @@ Some 的真实 SQL 读取保持原 15取10
 Some/期限不创建捕获
 Some须先拒绝high类型，不能提前读取缺失的low
 SourceAuditInvalid：CC004 incoming/槽位/OHLC不是同cut原始来源
+SourceAuditInvalid：kind不是文本
 SourceAuditInvalid：见证raw_bars不是同cut真实原始成员
 StaleWriter：construction资格失效：Recover迁移effects未闭合或持久epoch与换代证明不符
 StaleWriter：construction资格失效：Recover迁移旧资格不属于当前持久epoch
@@ -283,6 +284,7 @@ borrowed字段入口不得擦除codec
 borrowed字段入口不得退回generic read
 both Runtime Mode::CapturedNative, eager default stage=false vs explicit staged=true; no silent fallback
 cached root不能绕过实际observer门
+candidate[0] 必须真实 wire 写后触发篡改
 capture 外不记录
 capture借用不随overlay变化
 carried覆盖同父L0
@@ -787,6 +789,7 @@ writer/recover闭合后无SHM
 复制阶段不新增digest验证
 复用F但当前Value角色仍拒绝
 复用前必须逐字节比较原件证书
+复用后门控失败必须立即对当前根执行冷核验
 外 producer 的视图必须拒绝
 外写必须真实提交
 外部COMMIT失效必须在完整冷核前拒绝
@@ -938,6 +941,7 @@ writer/recover闭合后无SHM
 必须来自不同真实出生 Entry 的共享非空来源叶
 必须消费Accept后真实effects产生的CompleteCandidate，禁止重新手造原件
 必须消费原 checked frame
+必须真实 wire 写后触发篡改
 必须真实wire写后触发，不是preflight拒绝
 必须真实非空typed与shape
 必须等于当前进程原legacy来源计量
@@ -1539,6 +1543,7 @@ writer/recover闭合后无SHM
 足预算读出的 bytes 必须一致
 跨scope后仍由实际owner析构归还，保留父自身metadata
 跨事实代际的上一代实体必须全部撤回（实际 0 次）
+跨写 memo 失效后的错误必须与冷 TxStore 逐字一致
 跨域保留的文本仍持原许可
 路径离域仍持有原许可
 跳跃或回退只过所跨事件，不重排序
