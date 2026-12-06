@@ -109,7 +109,12 @@ def test_t1_workflow_and_shell(repo):
         assert isinstance(on_block, dict), "缺少 on 区块"
         assert "pull_request_target" in on_block, "缺少 pull_request_target"
         assert "pull_request" not in on_block, "不得使用 on.pull_request 触发必需检查"
-        assert "paths" not in (on_block.get("pull_request_target") or {}), "pull_request_target 禁止 paths 过滤"
+        prt_cfg = on_block.get("pull_request_target") or {}
+        assert "paths" not in prt_cfg, "pull_request_target 禁止 paths 过滤"
+        prt_types = prt_cfg.get("types") or []
+        assert prt_types == ["opened", "synchronize", "reopened"], (
+            f"pull_request_target.types 应避免 ready_for_review 重复触发重型作业，实际: {prt_types}"
+        )
         assert "paths" not in (on_block.get("push") or {}), "push 禁止 paths 过滤"
         assert parsed.get("permissions") == {"contents": "read"}, "permissions 必须严格为 contents: read"
         assert "concurrency" not in parsed, "不得使用顶层共享 concurrency（防 paranoid 阻塞主干/放行门）"
@@ -141,6 +146,8 @@ def test_t1_workflow_and_shell(repo):
                     assert not bad_expr.search(step["run"]), f"{jname} step.run 含未隔离表达式: {step['name']}"
     except ImportError:
         assert "pull_request_target:" in wf
+        assert "types: [opened, synchronize, reopened]" in wf, "pull_request_target.types 应仅含 opened/synchronize/reopened"
+        assert "ready_for_review" not in wf, "pull_request_target 不应含 ready_for_review 重复触发"
         assert not re.search(r"(?m)^\s*paths(?:-ignore)?:", wf)
         assert "environment: formal-math-trusted-change" in wf
         assert wf.count("::add-mask::$auth") == 2
