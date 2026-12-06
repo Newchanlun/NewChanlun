@@ -1,0 +1,798 @@
+
+============================================================
+BATCH: Exhaustive 0..5 len=6 | segLen=6 | total=16544 | time=0.01s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=686 (4.1465%) hasRevAny=686 (4.1465%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=684 (4.1344%) hasRevAny=684 (4.1344%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:2388(14.4342%) cov:10.4247% L1seed:0(0.0000%) sameT:16544(100.0000%) [EQ_OK] depth=[14156,2388,0,0,0,0]
+     G1_Filter L0>=1:1578(9.5382%) cov:7.1587% L1seed:0(0.0000%) sameT:15734(95.1040%) [EQ_OK] depth=[14966,1578,0,0,0,0]
+       G1_Veto L0>=1:1578(9.5382%) cov:7.1587% L1seed:0(0.0000%) sameT:15734(95.1040%) [EQ_OK] depth=[14966,1578,0,0,0,0]
+     G2_Filter L0>=1:850(5.1378%) cov:3.6448% L1seed:0(0.0000%) sameT:15006(90.7036%) [EQ_OK] depth=[15694,850,0,0,0,0]
+       G2_Veto L0>=1:850(5.1378%) cov:3.6448% L1seed:0(0.0000%) sameT:15006(90.7036%) [EQ_OK] depth=[15694,850,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:1994(12.0527%) cov:9.2319% L1seed:0(0.0000%) sameT:16544(100.0000%) [EQ_OK] depth=[14550,1994,0,0,0,0]
+     G1_Filter L0>=1:1186(7.1688%) cov:5.9740% L1seed:0(0.0000%) sameT:15736(95.1161%) [EQ_OK] depth=[15358,1186,0,0,0,0]
+       G1_Veto L0>=1:1186(7.1688%) cov:5.9740% L1seed:0(0.0000%) sameT:15736(95.1161%) [EQ_OK] depth=[15358,1186,0,0,0,0]
+     G2_Filter L0>=1:534(3.2278%) cov:2.6898% L1seed:0(0.0000%) sameT:15084(91.1750%) [EQ_OK] depth=[16010,534,0,0,0,0]
+       G2_Veto L0>=1:534(3.2278%) cov:2.6898% L1seed:0(0.0000%) sameT:15084(91.1750%) [EQ_OK] depth=[16010,534,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:15770(95.3216%) cov:93.4720% L1seed:0(0.0000%) sameT:16544(100.0000%) [EQ_OK] depth=[774,15770,0,0,0,0]
+     G1_Filter L0>=1:15770(95.3216%) cov:93.4720% L1seed:0(0.0000%) sameT:16544(100.0000%) [EQ_OK] depth=[774,15770,0,0,0,0]
+       G1_Veto L0>=1:15770(95.3216%) cov:93.4720% L1seed:0(0.0000%) sameT:16544(100.0000%) [EQ_OK] depth=[774,15770,0,0,0,0]
+     G2_Filter L0>=1:6932(41.9004%) cov:31.4797% L1seed:0(0.0000%) sameT:4378(26.4628%) [EQ_OK] depth=[9612,6932,0,0,0,0]
+       G2_Veto L0>=1:6932(41.9004%) cov:31.4797% L1seed:0(0.0000%) sameT:4378(26.4628%) [EQ_OK] depth=[9612,6932,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 774 (4.6784%) | laterSeed: 774 (4.6784%)
+  C9 L0 CapWindows=0 g1=0.0000% g2=0(0.0000%) g3=0(0.0000%) all3=0(0.0000%)
+  C9 L0 NineAtWins=0 g2=0(0.0000%) g3=0(0.0000%) all3=0(0.0000%)
+  RawSeq 9ExtSeqs=0(0.0000%) firstWin g2=0.0000% g3=0.0000% all3=0.0000% | AllRaw9ExtWins=0 g2=0.0000% g3=0.0000% all3=0.0000%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+     G1_Filter blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+       G1_Veto blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+     G2_Filter blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+       G2_Veto blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+
+============================================================
+BATCH: Exhaustive 0..5 len=7 | segLen=7 | total=58112 | time=0.02s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=5158 (8.8760%) hasRevAny=5158 (8.8760%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=7158 (12.3176%) hasRevAny=7158 (12.3176%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:11660(20.0647%) cov:16.7357% L1seed:0(0.0000%) sameT:58112(100.0000%) [EQ_OK] depth=[46452,11660,0,0,0,0]
+     G1_Filter L0>=1:5722(9.8465%) cov:7.9039% L1seed:0(0.0000%) sameT:52174(89.7818%) [EQ_OK] depth=[52390,5722,0,0,0,0]
+       G1_Veto L0>=1:5722(9.8465%) cov:7.9039% L1seed:0(0.0000%) sameT:52174(89.7818%) [EQ_OK] depth=[52390,5722,0,0,0,0]
+     G2_Filter L0>=1:1988(3.4210%) cov:2.1604% L1seed:0(0.0000%) sameT:48410(83.3047%) [EQ_OK] depth=[56124,1988,0,0,0,0]
+       G2_Veto L0>=1:1988(3.4210%) cov:2.1604% L1seed:0(0.0000%) sameT:48410(83.3047%) [EQ_OK] depth=[56124,1988,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:10404(17.9034%) cov:13.0988% L1seed:0(0.0000%) sameT:58112(100.0000%) [EQ_OK] depth=[47708,10404,0,0,0,0]
+     G1_Filter L0>=1:1918(3.3005%) cov:2.3575% L1seed:0(0.0000%) sameT:49626(85.3972%) [EQ_OK] depth=[56194,1918,0,0,0,0]
+       G1_Veto L0>=1:1918(3.3005%) cov:2.3575% L1seed:0(0.0000%) sameT:49626(85.3972%) [EQ_OK] depth=[56194,1918,0,0,0,0]
+     G2_Filter L0>=1:850(1.4627%) cov:1.0448% L1seed:0(0.0000%) sameT:48558(83.5593%) [EQ_OK] depth=[57262,850,0,0,0,0]
+       G2_Veto L0>=1:850(1.4627%) cov:1.0448% L1seed:0(0.0000%) sameT:48558(83.5593%) [EQ_OK] depth=[57262,850,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:55316(95.1886%) cov:80.8970% L1seed:0(0.0000%) sameT:58112(100.0000%) [EQ_OK] depth=[2796,55316,0,0,0,0]
+     G1_Filter L0>=1:55316(95.1886%) cov:80.8970% L1seed:0(0.0000%) sameT:58112(100.0000%) [EQ_OK] depth=[2796,55316,0,0,0,0]
+       G1_Veto L0>=1:55316(95.1886%) cov:80.8970% L1seed:0(0.0000%) sameT:58112(100.0000%) [EQ_OK] depth=[2796,55316,0,0,0,0]
+     G2_Filter L0>=1:24170(41.5921%) cov:28.3433% L1seed:0(0.0000%) sameT:17226(29.6428%) [EQ_OK] depth=[33942,24170,0,0,0,0]
+       G2_Veto L0>=1:24170(41.5921%) cov:28.3433% L1seed:0(0.0000%) sameT:17226(29.6428%) [EQ_OK] depth=[33942,24170,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 2796 (4.8114%) | laterSeed: 2796 (4.8114%)
+  C9 L0 CapWindows=0 g1=0.0000% g2=0(0.0000%) g3=0(0.0000%) all3=0(0.0000%)
+  C9 L0 NineAtWins=0 g2=0(0.0000%) g3=0(0.0000%) all3=0(0.0000%)
+  RawSeq 9ExtSeqs=0(0.0000%) firstWin g2=0.0000% g3=0.0000% all3=0.0000% | AllRaw9ExtWins=0 g2=0.0000% g3=0.0000% all3=0.0000%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+     G1_Filter blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+       G1_Veto blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+     G2_Filter blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+       G2_Veto blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+
+============================================================
+BATCH: Exhaustive 0..5 len=8 | segLen=8 | total=204182 | time=0.10s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=10954 (5.3648%) hasRevAny=10954 (5.3648%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=16714 (8.1858%) hasRevAny=16714 (8.1858%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:45914(22.4868%) cov:18.6473% L1seed:0(0.0000%) sameT:204182(100.0000%) [EQ_OK] depth=[158268,45914,0,0,0,0]
+     G1_Filter L0>=1:35664(17.4668%) cov:13.2217% L1seed:0(0.0000%) sameT:185222(90.7142%) [EQ_OK] depth=[168518,35664,0,0,0,0]
+       G1_Veto L0>=1:26988(13.2176%) cov:10.5659% L1seed:0(0.0000%) sameT:185222(90.7142%) [EQ_OK] depth=[177194,26988,0,0,0,0]
+     G2_Filter L0>=1:13064(6.3982%) cov:4.3045% L1seed:0(0.0000%) sameT:167392(81.9818%) [EQ_OK] depth=[191118,13064,0,0,0,0]
+       G2_Veto L0>=1:9204(4.5077%) cov:3.1229% L1seed:0(0.0000%) sameT:167392(81.9818%) [EQ_OK] depth=[194978,9204,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:41368(20.2604%) cov:14.0273% L1seed:0(0.0000%) sameT:204182(100.0000%) [EQ_OK] depth=[162814,41368,0,0,0,0]
+     G1_Filter L0>=1:21552(10.5553%) cov:8.1680% L1seed:0(0.0000%) sameT:184366(90.2949%) [EQ_OK] depth=[182630,21552,0,0,0,0]
+       G1_Veto L0>=1:21552(10.5553%) cov:8.1680% L1seed:0(0.0000%) sameT:184366(90.2949%) [EQ_OK] depth=[182630,21552,0,0,0,0]
+     G2_Filter L0>=1:8792(4.3060%) cov:3.2934% L1seed:0(0.0000%) sameT:171606(84.0456%) [EQ_OK] depth=[195390,8792,0,0,0,0]
+       G2_Veto L0>=1:8792(4.3060%) cov:3.2934% L1seed:0(0.0000%) sameT:171606(84.0456%) [EQ_OK] depth=[195390,8792,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:194456(95.2366%) cov:70.6344% L1seed:0(0.0000%) sameT:204182(100.0000%) [EQ_OK] depth=[9726,194456,0,0,0,0]
+     G1_Filter L0>=1:194456(95.2366%) cov:70.6344% L1seed:0(0.0000%) sameT:204182(100.0000%) [EQ_OK] depth=[9726,194456,0,0,0,0]
+       G1_Veto L0>=1:194456(95.2366%) cov:70.6344% L1seed:0(0.0000%) sameT:204182(100.0000%) [EQ_OK] depth=[9726,194456,0,0,0,0]
+     G2_Filter L0>=1:85130(41.6932%) cov:24.3353% L1seed:0(0.0000%) sameT:57884(28.3492%) [EQ_OK] depth=[119052,85130,0,0,0,0]
+       G2_Veto L0>=1:85130(41.6932%) cov:24.3353% L1seed:0(0.0000%) sameT:57884(28.3492%) [EQ_OK] depth=[119052,85130,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 9726 (4.7634%) | laterSeed: 9726 (4.7634%)
+  C9 L0 CapWindows=0 g1=0.0000% g2=0(0.0000%) g3=0(0.0000%) all3=0(0.0000%)
+  C9 L0 NineAtWins=0 g2=0(0.0000%) g3=0(0.0000%) all3=0(0.0000%)
+  RawSeq 9ExtSeqs=0(0.0000%) firstWin g2=0.0000% g3=0.0000% all3=0.0000% | AllRaw9ExtWins=0 g2=0.0000% g3=0.0000% all3=0.0000%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+     G1_Filter blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+       G1_Veto blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+     G2_Filter blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+       G2_Veto blocks=0 (0.0000% of Base) seqs=0 (0.0000% of Base, 0.0000% of Total)
+
+============================================================
+BATCH: Exhaustive 0..5 len=9 | segLen=9 | total=717342 | time=0.39s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=69462 (9.6832%) hasRevAny=69462 (9.6832%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=109182 (15.2204%) hasRevAny=109182 (15.2204%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:691232(96.3602%) cov:92.0964% L1seed:0(0.0000%) sameT:717342(100.0000%) [EQ_OK] depth=[26110,691232,0,0,0,0]
+     G1_Filter L0>=1:626122(87.2836%) cov:84.4322% L1seed:0(0.0000%) sameT:620564(86.5088%) [EQ_OK] depth=[91220,626122,0,0,0,0]
+       G1_Veto L0>=1:594488(82.8737%) cov:80.1418% L1seed:0(0.0000%) sameT:620564(86.5088%) [EQ_OK] depth=[122854,594488,0,0,0,0]
+     G2_Filter L0>=1:105760(14.7433%) cov:13.1218% L1seed:0(0.0000%) sameT:117170(16.3339%) [EQ_OK] depth=[611582,105760,0,0,0,0]
+       G2_Veto L0>=1:92096(12.8385%) cov:11.5864% L1seed:0(0.0000%) sameT:117170(16.3339%) [EQ_OK] depth=[625246,92096,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:177614(24.7600%) cov:16.6891% L1seed:0(0.0000%) sameT:717342(100.0000%) [EQ_OK] depth=[539728,177614,0,0,0,0]
+     G1_Filter L0>=1:47896(6.6769%) cov:4.3330% L1seed:0(0.0000%) sameT:587624(81.9169%) [EQ_OK] depth=[669446,47896,0,0,0,0]
+       G1_Veto L0>=1:47896(6.6769%) cov:4.3330% L1seed:0(0.0000%) sameT:587624(81.9169%) [EQ_OK] depth=[669446,47896,0,0,0,0]
+     G2_Filter L0>=1:19784(2.7580%) cov:1.7636% L1seed:0(0.0000%) sameT:559512(77.9979%) [EQ_OK] depth=[697558,19784,0,0,0,0]
+       G2_Veto L0>=1:19784(2.7580%) cov:1.7636% L1seed:0(0.0000%) sameT:559512(77.9979%) [EQ_OK] depth=[697558,19784,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:683058(95.2207%) cov:92.5886% L1seed:637026(88.8037%) sameT:717342(100.0000%) [EQ_OK] depth=[34284,683058,0,0,0,0]
+     G1_Filter L0>=1:683058(95.2207%) cov:92.5886% L1seed:637026(88.8037%) sameT:717342(100.0000%) [EQ_OK] depth=[34284,683058,0,0,0,0]
+       G1_Veto L0>=1:683058(95.2207%) cov:92.5886% L1seed:637026(88.8037%) sameT:717342(100.0000%) [EQ_OK] depth=[34284,683058,0,0,0,0]
+     G2_Filter L0>=1:298828(41.6577%) cov:25.6018% L1seed:81534(11.3661%) sameT:123034(17.1514%) [EQ_OK] depth=[418514,298828,0,0,0,0]
+       G2_Veto L0>=1:298828(41.6577%) cov:25.6018% L1seed:81534(11.3661%) sameT:123034(17.1514%) [EQ_OK] depth=[418514,298828,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 34284 (4.7793%) | laterSeed: 34284 (4.7793%)
+  C9 L0 CapWindows=497822 g1=100.0000% g2=497822(100.0000%) g3=485814(97.5879%) all3=485814(97.5879%)
+  C9 L0 NineAtWins=497822 g2=497822(100.0000%) g3=485814(97.5879%) all3=485814(97.5879%)
+  RawSeq 9ExtSeqs=497822(69.3981%) firstWin g2=100.0000% g3=97.5879% all3=97.5879% | AllRaw9ExtWins=497822 g2=100.0000% g3=97.5879% all3=97.5879%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=497822 (100.0000% of Base) seqs=497822 (100.0000% of Base, 69.3981% of Total)
+     G1_Filter blocks=497822 (100.0000% of Base) seqs=497822 (100.0000% of Base, 69.3981% of Total)
+       G1_Veto blocks=497822 (100.0000% of Base) seqs=497822 (100.0000% of Base, 69.3981% of Total)
+     G2_Filter blocks=68756 (13.8114% of Base) seqs=68756 (13.8114% of Base, 9.5848% of Total)
+       G2_Veto blocks=68756 (13.8114% of Base) seqs=68756 (13.8114% of Base, 9.5848% of Total)
+
+============================================================
+BATCH: Exhaustive 0..5 len=10 | segLen=10 | total=2520286 | time=1.74s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=235598 (9.3481%) hasRevAny=235598 (9.3481%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=292612 (11.6103%) hasRevAny=292612 (11.6103%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:2520286(100.0000%) cov:87.7174% L1seed:1584(0.0629%) sameT:2520286(100.0000%) [EQ_OK] depth=[0,2520286,0,0,0,0]
+     G1_Filter L0>=1:2337734(92.7567%) cov:80.6925% L1seed:1584(0.0629%) sameT:2128616(84.4593%) [EQ_OK] depth=[182552,2337734,0,0,0,0]
+       G1_Veto L0>=1:2129040(84.4761%) cov:74.0314% L1seed:1584(0.0629%) sameT:2128616(84.4593%) [EQ_OK] depth=[391246,2129040,0,0,0,0]
+     G2_Filter L0>=1:472644(18.7536%) cov:15.3213% L1seed:852(0.0338%) sameT:384186(15.2437%) [EQ_OK] depth=[2047642,472644,0,0,0,0]
+       G2_Veto L0>=1:387108(15.3597%) cov:12.8496% L1seed:852(0.0338%) sameT:384186(15.2437%) [EQ_OK] depth=[2133178,387108,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:676570(26.8450%) cov:17.7794% L1seed:0(0.0000%) sameT:2520286(100.0000%) [EQ_OK] depth=[1843716,676570,0,0,0,0]
+     G1_Filter L0>=1:329682(13.0811%) cov:9.4450% L1seed:0(0.0000%) sameT:2172638(86.2060%) [EQ_OK] depth=[2190604,329682,0,0,0,0]
+       G1_Veto L0>=1:329682(13.0811%) cov:9.4450% L1seed:0(0.0000%) sameT:2172638(86.2060%) [EQ_OK] depth=[2190604,329682,0,0,0,0]
+     G2_Filter L0>=1:126236(5.0088%) cov:3.5268% L1seed:0(0.0000%) sameT:1969660(78.1522%) [EQ_OK] depth=[2394050,126236,0,0,0,0]
+       G2_Veto L0>=1:126236(5.0088%) cov:3.5268% L1seed:0(0.0000%) sameT:1969660(78.1522%) [EQ_OK] depth=[2394050,126236,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:2399974(95.2263%) cov:83.9771% L1seed:2299362(91.2342%) sameT:2520286(100.0000%) [EQ_OK] depth=[120312,2399974,0,0,0,0]
+     G1_Filter L0>=1:2399974(95.2263%) cov:83.9771% L1seed:2299362(91.2342%) sameT:2520286(100.0000%) [EQ_OK] depth=[120312,2399974,0,0,0,0]
+       G1_Veto L0>=1:2399974(95.2263%) cov:83.9771% L1seed:2299362(91.2342%) sameT:2520286(100.0000%) [EQ_OK] depth=[120312,2399974,0,0,0,0]
+     G2_Filter L0>=1:1050194(41.6696%) cov:23.5820% L1seed:337248(13.3813%) sameT:473838(18.8010%) [EQ_OK] depth=[1470092,1050194,0,0,0,0]
+       G2_Veto L0>=1:1050194(41.6696%) cov:23.5820% L1seed:337248(13.3813%) sameT:473838(18.8010%) [EQ_OK] depth=[1470092,1050194,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 120312 (4.7737%) | laterSeed: 120312 (4.7737%)
+  C9 L0 CapWindows=1907870 g1=100.0000% g2=1907870(100.0000%) g3=1885814(98.8439%) all3=1885814(98.8439%)
+  C9 L0 NineAtWins=1907870 g2=1907870(100.0000%) g3=1885814(98.8439%) all3=1885814(98.8439%)
+  RawSeq 9ExtSeqs=2054598(81.5224%) firstWin g2=100.0000% g3=98.3405% all3=98.3405% | AllRaw9ExtWins=3722400 g2=100.0000% g3=98.1049% all3=98.1049%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=1907870 (100.0000% of Base) seqs=1907870 (100.0000% of Base, 75.7005% of Total)
+     G1_Filter blocks=1835716 (96.2181% of Base) seqs=1835716 (96.2181% of Base, 72.8376% of Total)
+       G1_Veto blocks=1835716 (96.2181% of Base) seqs=1835716 (96.2181% of Base, 72.8376% of Total)
+     G2_Filter blocks=329148 (17.2521% of Base) seqs=329148 (17.2521% of Base, 13.0599% of Total)
+       G2_Veto blocks=329148 (17.2521% of Base) seqs=329148 (17.2521% of Base, 13.0599% of Total)
+
+============================================================
+BATCH: Exhaustive 0..5 len=11 | segLen=11 | total=8854588 | time=6.88s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=842388 (9.5136%) hasRevAny=842388 (9.5136%) revL0&L1Seed=452
+    diffs (num / %ofTotal / %ofRevL0): zSegs=452(0.0051%/0.0537%) zZone=140(0.0016%/0.0166%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=452(0.0051%/0.0537%)
+  NoCap: hasRevL0=1558018 (17.5956%) hasRevAny=1558018 (17.5956%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:8854588(100.0000%) cov:80.8260% L1seed:3352(0.0379%) sameT:8854588(100.0000%) [EQ_OK] depth=[0,8854588,0,0,0,0]
+     G1_Filter L0>=1:8288236(93.6039%) cov:75.9929% L1seed:2816(0.0318%) sameT:7539818(85.1515%) [EQ_OK] depth=[566352,8288236,0,0,0,0]
+       G1_Veto L0>=1:7568502(85.4755%) cov:68.6958% L1seed:2816(0.0318%) sameT:7539818(85.1515%) [EQ_OK] depth=[1286086,7568502,0,0,0,0]
+     G2_Filter L0>=1:1535706(17.3436%) cov:13.3816% L1seed:1564(0.0177%) sameT:1191070(13.4514%) [EQ_OK] depth=[7318882,1535706,0,0,0,0]
+       G2_Veto L0>=1:1227030(13.8576%) cov:10.5255% L1seed:1564(0.0177%) sameT:1191070(13.4514%) [EQ_OK] depth=[7627558,1227030,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:2703202(30.5288%) cov:19.8511% L1seed:0(0.0000%) sameT:8854588(100.0000%) [EQ_OK] depth=[6151386,2703202,0,0,0,0]
+     G1_Filter L0>=1:850252(9.6024%) cov:6.1903% L1seed:0(0.0000%) sameT:7000878(79.0650%) [EQ_OK] depth=[8004336,850252,0,0,0,0]
+       G1_Veto L0>=1:850252(9.6024%) cov:6.1903% L1seed:0(0.0000%) sameT:7000878(79.0650%) [EQ_OK] depth=[8004336,850252,0,0,0,0]
+     G2_Filter L0>=1:332328(3.7532%) cov:2.3324% L1seed:0(0.0000%) sameT:6474884(73.1246%) [EQ_OK] depth=[8522260,332328,0,0,0,0]
+       G2_Veto L0>=1:332328(3.7532%) cov:2.3324% L1seed:0(0.0000%) sameT:6474884(73.1246%) [EQ_OK] depth=[8522260,332328,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:8431726(95.2244%) cov:76.2036% L1seed:8026334(90.6460%) sameT:8854588(100.0000%) [EQ_OK] depth=[422862,8431726,0,0,0,0]
+     G1_Filter L0>=1:8431726(95.2244%) cov:76.2036% L1seed:8026334(90.6460%) sameT:8854588(100.0000%) [EQ_OK] depth=[422862,8431726,0,0,0,0]
+       G1_Veto L0>=1:8431726(95.2244%) cov:76.2036% L1seed:8026334(90.6460%) sameT:8854588(100.0000%) [EQ_OK] depth=[422862,8431726,0,0,0,0]
+     G2_Filter L0>=1:3689308(41.6655%) cov:21.2465% L1seed:1116604(12.6105%) sameT:1604114(18.1162%) [EQ_OK] depth=[5165280,3689308,0,0,0,0]
+       G2_Veto L0>=1:3689308(41.6655%) cov:21.2465% L1seed:1116604(12.6105%) sameT:1604114(18.1162%) [EQ_OK] depth=[5165280,3689308,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 422862 (4.7756%) | laterSeed: 422862 (4.7756%)
+  C9 L0 CapWindows=6669238 g1=100.0000% g2=6669238(100.0000%) g3=6572398(98.5480%) all3=6572398(98.5480%)
+  C9 L0 NineAtWins=6669238 g2=6669238(100.0000%) g3=6572398(98.5480%) all3=6572398(98.5480%)
+  RawSeq 9ExtSeqs=7517496(84.8994%) firstWin g2=100.0000% g3=98.1010% all3=98.1010% | AllRaw9ExtWins=19744224 g2=100.0000% g3=98.2569% all3=98.2569%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=6669238 (100.0000% of Base) seqs=6669238 (100.0000% of Base, 75.3196% of Total)
+     G1_Filter blocks=6381862 (95.6910% of Base) seqs=6381862 (95.6910% of Base, 72.0741% of Total)
+       G1_Veto blocks=6381862 (95.6910% of Base) seqs=6381862 (95.6910% of Base, 72.0741% of Total)
+     G2_Filter blocks=1014820 (15.2164% of Base) seqs=1014820 (15.2164% of Base, 11.4610% of Total)
+       G2_Veto blocks=1014820 (15.2164% of Base) seqs=1014820 (15.2164% of Base, 11.4610% of Total)
+
+============================================================
+BATCH: Exhaustive 0..5 len=12 | segLen=12 | total=31109184 | time=25.59s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=2914078 (9.3673%) hasRevAny=2914078 (9.3673%) revL0&L1Seed=540
+    diffs (num / %ofTotal / %ofRevL0): zSegs=540(0.0017%/0.0185%) zZone=140(0.0005%/0.0048%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=540(0.0017%/0.0185%)
+  NoCap: hasRevL0=4497936 (14.4585%) hasRevAny=4497936 (14.4585%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:31109184(100.0000%) cov:75.3324% L1seed:31934(0.1027%) sameT:31109184(100.0000%) [EQ_OK] depth=[0,31109184,0,0,0,0]
+     G1_Filter L0>=1:29325640(94.2668%) cov:71.2293% L1seed:83294(0.2677%) sameT:26410674(84.8967%) [EQ_OK] depth=[1783544,29325640,0,0,0,0]
+       G1_Veto L0>=1:26605432(85.5228%) cov:63.9029% L1seed:31310(0.1006%) sameT:26410674(84.8967%) [EQ_OK] depth=[4503752,26605432,0,0,0,0]
+     G2_Filter L0>=1:5603942(18.0138%) cov:13.0083% L1seed:33832(0.1088%) sameT:4080470(13.1166%) [EQ_OK] depth=[25505242,5603942,0,0,0,0]
+       G2_Veto L0>=1:4466848(14.3586%) cov:10.1764% L1seed:14756(0.0474%) sameT:4080470(13.1166%) [EQ_OK] depth=[26642336,4466848,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:10060748(32.3401%) cov:20.9207% L1seed:0(0.0000%) sameT:31109184(100.0000%) [EQ_OK] depth=[21048436,10060748,0,0,0,0]
+     G1_Filter L0>=1:4728556(15.1999%) cov:10.4902% L1seed:0(0.0000%) sameT:25757496(82.7971%) [EQ_OK] depth=[26380628,4728556,0,0,0,0]
+       G1_Veto L0>=1:4728556(15.1999%) cov:10.4902% L1seed:0(0.0000%) sameT:25757496(82.7971%) [EQ_OK] depth=[26380628,4728556,0,0,0,0]
+     G2_Filter L0>=1:1734636(5.5760%) cov:3.7017% L1seed:0(0.0000%) sameT:22759428(73.1598%) [EQ_OK] depth=[29374548,1734636,0,0,0,0]
+       G2_Veto L0>=1:1734636(5.5760%) cov:3.7017% L1seed:0(0.0000%) sameT:22759428(73.1598%) [EQ_OK] depth=[29374548,1734636,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:29623728(95.2250%) cov:91.7092% L1seed:28333346(91.0771%) sameT:31109184(100.0000%) [EQ_OK] depth=[1485456,29623728,0,0,0,0]
+     G1_Filter L0>=1:29623728(95.2250%) cov:91.7092% L1seed:28333346(91.0771%) sameT:31109184(100.0000%) [EQ_OK] depth=[1485456,29623728,0,0,0,0]
+       G1_Veto L0>=1:29623728(95.2250%) cov:91.7092% L1seed:28333346(91.0771%) sameT:31109184(100.0000%) [EQ_OK] depth=[1485456,29623728,0,0,0,0]
+     G2_Filter L0>=1:12962234(41.6669%) cov:21.1153% L1seed:4003384(12.8688%) sameT:3726306(11.9782%) [EQ_OK] depth=[18146950,12962234,0,0,0,0]
+       G2_Veto L0>=1:12962234(41.6669%) cov:21.1153% L1seed:4003384(12.8688%) sameT:3726306(11.9782%) [EQ_OK] depth=[18146950,12962234,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 1485456 (4.7750%) | laterSeed: 1485456 (4.7750%)
+  C9 L0 CapWindows=23917326 g1=100.0000% g2=23917326(100.0000%) g3=23597150(98.6613%) all3=23597150(98.6613%)
+  C9 L0 NineAtWins=23917326 g2=23917326(100.0000%) g3=23597150(98.6613%) all3=23597150(98.6613%)
+  RawSeq 9ExtSeqs=27867612(89.5800%) firstWin g2=100.0000% g3=97.9716% all3=97.9716% | AllRaw9ExtWins=93283276 g2=100.0000% g3=98.3272% all3=98.3272%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=23917326 (100.0000% of Base) seqs=23917326 (100.0000% of Base, 76.8819% of Total)
+     G1_Filter blocks=22941132 (95.9185% of Base) seqs=22941132 (95.9185% of Base, 73.7439% of Total)
+       G1_Veto blocks=22941132 (95.9185% of Base) seqs=22941132 (95.9185% of Base, 73.7439% of Total)
+     G2_Filter blocks=3775422 (15.7853% of Base) seqs=3775422 (15.7853% of Base, 12.1360% of Total)
+       G2_Veto blocks=3775422 (15.7853% of Base) seqs=3775422 (15.7853% of Base, 12.1360% of Total)
+
+============================================================
+BATCH: Exhaustive 0..5 len=13 | segLen=13 | total=109297012 | time=86.70s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=10652518 (9.7464%) hasRevAny=10652518 (9.7464%) revL0&L1Seed=6188
+    diffs (num / %ofTotal / %ofRevL0): zSegs=6188(0.0057%/0.0581%) zZone=1750(0.0016%/0.0164%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=6188(0.0057%/0.0581%)
+  NoCap: hasRevL0=21422026 (19.5998%) hasRevAny=21422026 (19.5998%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:109297012(100.0000%) cov:70.6327% L1seed:83116(0.0760%) sameT:109297012(100.0000%) [EQ_OK] depth=[0,109297012,0,0,0,0]
+     G1_Filter L0>=1:103022730(94.2594%) cov:66.9654% L1seed:168756(0.1544%) sameT:92611792(84.7341%) [EQ_OK] depth=[6274282,103022730,0,0,0,0]
+       G1_Veto L0>=1:93373446(85.4309%) cov:59.8094% L1seed:75892(0.0694%) sameT:92611792(84.7341%) [EQ_OK] depth=[15923566,93373446,0,0,0,0]
+     G2_Filter L0>=1:19472364(17.8160%) cov:12.2740% L1seed:71576(0.0655%) sameT:14058426(12.8626%) [EQ_OK] depth=[89824648,19472364,0,0,0,0]
+       G2_Veto L0>=1:15475730(14.1593%) cov:9.4531% L1seed:36508(0.0334%) sameT:14058426(12.8626%) [EQ_OK] depth=[93821282,15475730,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:38715528(35.4223%) cov:22.5839% L1seed:0(0.0000%) sameT:109297012(100.0000%) [EQ_OK] depth=[70581484,38715528,0,0,0,0]
+     G1_Filter L0>=1:13225554(12.1006%) cov:7.7868% L1seed:0(0.0000%) sameT:83779942(76.6535%) [EQ_OK] depth=[96071458,13225554,0,0,0,0]
+       G1_Veto L0>=1:13225554(12.1006%) cov:7.7868% L1seed:0(0.0000%) sameT:83779942(76.6535%) [EQ_OK] depth=[96071458,13225554,0,0,0,0]
+     G2_Filter L0>=1:4952972(4.5317%) cov:2.7468% L1seed:0(0.0000%) sameT:75266890(68.8645%) [EQ_OK] depth=[104344040,4952972,0,0,0,0]
+       G2_Veto L0>=1:4952972(4.5317%) cov:2.7468% L1seed:0(0.0000%) sameT:75266890(68.8645%) [EQ_OK] depth=[104344040,4952972,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:104077864(95.2248%) cov:85.1283% L1seed:99498936(91.0354%) sameT:109297012(100.0000%) [EQ_OK] depth=[5219148,104077864,0,0,0,0]
+     G1_Filter L0>=1:104077864(95.2248%) cov:85.1283% L1seed:99498936(91.0354%) sameT:109297012(100.0000%) [EQ_OK] depth=[5219148,104077864,0,0,0,0]
+       G1_Veto L0>=1:104077864(95.2248%) cov:85.1283% L1seed:99498936(91.0354%) sameT:109297012(100.0000%) [EQ_OK] depth=[5219148,104077864,0,0,0,0]
+     G2_Filter L0>=1:45540152(41.6664%) cov:19.7186% L1seed:13975786(12.7870%) sameT:14090070(12.8915%) [EQ_OK] depth=[63756860,45540152,0,0,0,0]
+       G2_Veto L0>=1:45540152(41.6664%) cov:19.7186% L1seed:13975786(12.7870%) sameT:14090070(12.8915%) [EQ_OK] depth=[63756860,45540152,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 5219148 (4.7752%) | laterSeed: 5219148 (4.7752%)
+  C9 L0 CapWindows=83942758 g1=100.0000% g2=83942758(100.0000%) g3=82803846(98.6432%) all3=82803846(98.6432%)
+  C9 L0 NineAtWins=83942758 g2=83942758(100.0000%) g3=82803846(98.6432%) all3=82803846(98.6432%)
+  RawSeq 9ExtSeqs=101638038(92.9925%) firstWin g2=100.0000% g3=98.0083% all3=98.0083% | AllRaw9ExtWins=411092850 g2=100.0000% g3=98.3751% all3=98.3751%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=83942758 (100.0000% of Base) seqs=83942758 (100.0000% of Base, 76.8024% of Total)
+     G1_Filter blocks=80440248 (95.8275% of Base) seqs=80440248 (95.8275% of Base, 73.5978% of Total)
+       G1_Veto blocks=80440248 (95.8275% of Base) seqs=80440248 (95.8275% of Base, 73.5978% of Total)
+     G2_Filter blocks=13158446 (15.6755% of Base) seqs=13158446 (15.6755% of Base, 12.0392% of Total)
+       G2_Veto blocks=13158446 (15.6755% of Base) seqs=13158446 (15.6755% of Base, 12.0392% of Total)
+
+============================================================
+BATCH: Exhaustive 0..4 len=9 | segLen=9 | total=97240 | time=0.05s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=7254 (7.4599%) hasRevAny=7254 (7.4599%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=11764 (12.0979%) hasRevAny=11764 (12.0979%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:94562(97.2460%) cov:94.0319% L1seed:0(0.0000%) sameT:97240(100.0000%) [EQ_OK] depth=[2678,94562,0,0,0,0]
+     G1_Filter L0>=1:87514(89.9979%) cov:87.8742% L1seed:0(0.0000%) sameT:87068(89.5393%) [EQ_OK] depth=[9726,87514,0,0,0,0]
+       G1_Veto L0>=1:84390(86.7853%) cov:84.7356% L1seed:0(0.0000%) sameT:87068(89.5393%) [EQ_OK] depth=[12850,84390,0,0,0,0]
+     G2_Filter L0>=1:17156(17.6429%) cov:16.3385% L1seed:0(0.0000%) sameT:18172(18.6878%) [EQ_OK] depth=[80084,17156,0,0,0,0]
+       G2_Veto L0>=1:15546(15.9872%) cov:14.9785% L1seed:0(0.0000%) sameT:18172(18.6878%) [EQ_OK] depth=[81694,15546,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:18728(19.2596%) cov:13.0840% L1seed:0(0.0000%) sameT:97240(100.0000%) [EQ_OK] depth=[78512,18728,0,0,0,0]
+     G1_Filter L0>=1:4798(4.9342%) cov:3.2124% L1seed:0(0.0000%) sameT:83310(85.6746%) [EQ_OK] depth=[92442,4798,0,0,0,0]
+       G1_Veto L0>=1:4798(4.9342%) cov:3.2124% L1seed:0(0.0000%) sameT:83310(85.6746%) [EQ_OK] depth=[92442,4798,0,0,0,0]
+     G2_Filter L0>=1:2454(2.5237%) cov:1.6278% L1seed:0(0.0000%) sameT:80966(83.2641%) [EQ_OK] depth=[94786,2454,0,0,0,0]
+       G2_Veto L0>=1:2454(2.5237%) cov:1.6278% L1seed:0(0.0000%) sameT:80966(83.2641%) [EQ_OK] depth=[94786,2454,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:93916(96.5817%) cov:94.6524% L1seed:89352(91.8881%) sameT:97240(100.0000%) [EQ_OK] depth=[3324,93916,0,0,0,0]
+     G1_Filter L0>=1:93916(96.5817%) cov:94.6524% L1seed:89352(91.8881%) sameT:97240(100.0000%) [EQ_OK] depth=[3324,93916,0,0,0,0]
+       G1_Veto L0>=1:93916(96.5817%) cov:94.6524% L1seed:89352(91.8881%) sameT:97240(100.0000%) [EQ_OK] depth=[3324,93916,0,0,0,0]
+     G2_Filter L0>=1:44908(46.1826%) cov:29.8080% L1seed:14436(14.8457%) sameT:18580(19.1074%) [EQ_OK] depth=[52332,44908,0,0,0,0]
+       G2_Veto L0>=1:44908(46.1826%) cov:29.8080% L1seed:14436(14.8457%) sameT:18580(19.1074%) [EQ_OK] depth=[52332,44908,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 3324 (3.4183%) | laterSeed: 3324 (3.4183%)
+  C9 L0 CapWindows=74344 g1=100.0000% g2=74344(100.0000%) g3=72928(98.0953%) all3=72928(98.0953%)
+  C9 L0 NineAtWins=74344 g2=74344(100.0000%) g3=72928(98.0953%) all3=72928(98.0953%)
+  RawSeq 9ExtSeqs=74344(76.4541%) firstWin g2=100.0000% g3=98.0953% all3=98.0953% | AllRaw9ExtWins=74344 g2=100.0000% g3=98.0953% all3=98.0953%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=74344 (100.0000% of Base) seqs=74344 (100.0000% of Base, 76.4541% of Total)
+     G1_Filter blocks=74344 (100.0000% of Base) seqs=74344 (100.0000% of Base, 76.4541% of Total)
+       G1_Veto blocks=74344 (100.0000% of Base) seqs=74344 (100.0000% of Base, 76.4541% of Total)
+     G2_Filter blocks=12862 (17.3007% of Base) seqs=12862 (17.3007% of Base, 13.2271% of Total)
+       G2_Veto blocks=12862 (17.3007% of Base) seqs=12862 (17.3007% of Base, 13.2271% of Total)
+
+============================================================
+BATCH: Exhaustive 0..4 len=10 | segLen=10 | total=279994 | time=0.16s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=19128 (6.8316%) hasRevAny=19128 (6.8316%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=25322 (9.0438%) hasRevAny=25322 (9.0438%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:279994(100.0000%) cov:88.2997% L1seed:94(0.0336%) sameT:279994(100.0000%) [EQ_OK] depth=[0,279994,0,0,0,0]
+     G1_Filter L0>=1:264478(94.4585%) cov:82.9248% L1seed:94(0.0336%) sameT:247206(88.2897%) [EQ_OK] depth=[15516,264478,0,0,0,0]
+       G1_Veto L0>=1:247206(88.2897%) cov:77.9673% L1seed:94(0.0336%) sameT:247206(88.2897%) [EQ_OK] depth=[32788,247206,0,0,0,0]
+     G2_Filter L0>=1:63454(22.6626%) cov:19.1320% L1seed:66(0.0236%) sameT:54676(19.5276%) [EQ_OK] depth=[216540,63454,0,0,0,0]
+       G2_Veto L0>=1:54768(19.5604%) cov:16.8483% L1seed:66(0.0236%) sameT:54676(19.5276%) [EQ_OK] depth=[225226,54768,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:57816(20.6490%) cov:13.7077% L1seed:0(0.0000%) sameT:279994(100.0000%) [EQ_OK] depth=[222178,57816,0,0,0,0]
+     G1_Filter L0>=1:27882(9.9581%) cov:7.2408% L1seed:0(0.0000%) sameT:250060(89.3091%) [EQ_OK] depth=[252112,27882,0,0,0,0]
+       G1_Veto L0>=1:27882(9.9581%) cov:7.2408% L1seed:0(0.0000%) sameT:250060(89.3091%) [EQ_OK] depth=[252112,27882,0,0,0,0]
+     G2_Filter L0>=1:13544(4.8372%) cov:3.4621% L1seed:0(0.0000%) sameT:235722(84.1882%) [EQ_OK] depth=[266450,13544,0,0,0,0]
+       G2_Veto L0>=1:13544(4.8372%) cov:3.4621% L1seed:0(0.0000%) sameT:235722(84.1882%) [EQ_OK] depth=[266450,13544,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:270436(96.5864%) cov:85.6664% L1seed:262308(93.6834%) sameT:279994(100.0000%) [EQ_OK] depth=[9558,270436,0,0,0,0]
+     G1_Filter L0>=1:270436(96.5864%) cov:85.6664% L1seed:262308(93.6834%) sameT:279994(100.0000%) [EQ_OK] depth=[9558,270436,0,0,0,0]
+       G1_Veto L0>=1:270436(96.5864%) cov:85.6664% L1seed:262308(93.6834%) sameT:279994(100.0000%) [EQ_OK] depth=[9558,270436,0,0,0,0]
+     G2_Filter L0>=1:129346(46.1960%) cov:27.4748% L1seed:48294(17.2482%) sameT:59332(21.1905%) [EQ_OK] depth=[150648,129346,0,0,0,0]
+       G2_Veto L0>=1:129346(46.1960%) cov:27.4748% L1seed:48294(17.2482%) sameT:59332(21.1905%) [EQ_OK] depth=[150648,129346,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 9558 (3.4136%) | laterSeed: 9558 (3.4136%)
+  C9 L0 CapWindows=228428 g1=100.0000% g2=228428(100.0000%) g3=226452(99.1350%) all3=226452(99.1350%)
+  C9 L0 NineAtWins=228428 g2=228428(100.0000%) g3=226452(99.1350%) all3=226452(99.1350%)
+  RawSeq 9ExtSeqs=242292(86.5347%) firstWin g2=100.0000% g3=98.7519% all3=98.7519% | AllRaw9ExtWins=449756 g2=100.0000% g3=98.5272% all3=98.5272%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=228428 (100.0000% of Base) seqs=228428 (100.0000% of Base, 81.5832% of Total)
+     G1_Filter blocks=222358 (97.3427% of Base) seqs=222358 (97.3427% of Base, 79.4153% of Total)
+       G1_Veto blocks=222358 (97.3427% of Base) seqs=222358 (97.3427% of Base, 79.4153% of Total)
+     G2_Filter blocks=49678 (21.7478% of Base) seqs=49678 (21.7478% of Base, 17.7425% of Total)
+       G2_Veto blocks=49678 (21.7478% of Base) seqs=49678 (21.7478% of Base, 17.7425% of Total)
+
+============================================================
+BATCH: Exhaustive 0..4 len=11 | segLen=11 | total=806208 | time=0.92s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=56212 (6.9724%) hasRevAny=56212 (6.9724%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=113888 (14.1264%) hasRevAny=113888 (14.1264%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:806208(100.0000%) cov:81.0426% L1seed:130(0.0161%) sameT:806208(100.0000%) [EQ_OK] depth=[0,806208,0,0,0,0]
+     G1_Filter L0>=1:766230(95.0412%) cov:77.3188% L1seed:130(0.0161%) sameT:716322(88.8508%) [EQ_OK] depth=[39978,766230,0,0,0,0]
+       G1_Veto L0>=1:717910(89.0477%) cov:71.9312% L1seed:130(0.0161%) sameT:716322(88.8508%) [EQ_OK] depth=[88298,717910,0,0,0,0]
+     G2_Filter L0>=1:167582(20.7864%) cov:16.4446% L1seed:94(0.0117%) sameT:140374(17.4116%) [EQ_OK] depth=[638626,167582,0,0,0,0]
+       G2_Veto L0>=1:142216(17.6401%) cov:13.8237% L1seed:94(0.0117%) sameT:140374(17.4116%) [EQ_OK] depth=[663992,142216,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:193194(23.9633%) cov:15.6625% L1seed:0(0.0000%) sameT:806208(100.0000%) [EQ_OK] depth=[613014,193194,0,0,0,0]
+     G1_Filter L0>=1:58130(7.2103%) cov:4.6480% L1seed:0(0.0000%) sameT:671144(83.2470%) [EQ_OK] depth=[748078,58130,0,0,0,0]
+       G1_Veto L0>=1:58130(7.2103%) cov:4.6480% L1seed:0(0.0000%) sameT:671144(83.2470%) [EQ_OK] depth=[748078,58130,0,0,0,0]
+     G2_Filter L0>=1:28698(3.5596%) cov:2.2476% L1seed:0(0.0000%) sameT:641352(79.5517%) [EQ_OK] depth=[777510,28698,0,0,0,0]
+       G2_Veto L0>=1:28698(3.5596%) cov:2.2476% L1seed:0(0.0000%) sameT:641352(79.5517%) [EQ_OK] depth=[777510,28698,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:778674(96.5848%) cov:77.7732% L1seed:751712(93.2405%) sameT:806208(100.0000%) [EQ_OK] depth=[27534,778674,0,0,0,0]
+     G1_Filter L0>=1:778674(96.5848%) cov:77.7732% L1seed:751712(93.2405%) sameT:806208(100.0000%) [EQ_OK] depth=[27534,778674,0,0,0,0]
+       G1_Veto L0>=1:778674(96.5848%) cov:77.7732% L1seed:751712(93.2405%) sameT:806208(100.0000%) [EQ_OK] depth=[27534,778674,0,0,0,0]
+     G2_Filter L0>=1:372398(46.1913%) cov:24.7485% L1seed:131674(16.3325%) sameT:164090(20.3533%) [EQ_OK] depth=[433810,372398,0,0,0,0]
+       G2_Veto L0>=1:372398(46.1913%) cov:24.7485% L1seed:131674(16.3325%) sameT:164090(20.3533%) [EQ_OK] depth=[433810,372398,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 27534 (3.4152%) | laterSeed: 27534 (3.4152%)
+  C9 L0 CapWindows=654670 g1=100.0000% g2=654670(100.0000%) g3=647382(98.8868%) all3=647382(98.8868%)
+  C9 L0 NineAtWins=654670 g2=654670(100.0000%) g3=647382(98.8868%) all3=647382(98.8868%)
+  RawSeq 9ExtSeqs=719056(89.1899%) firstWin g2=100.0000% g3=98.5581% all3=98.5581% | AllRaw9ExtWins=1951008 g2=100.0000% g3=98.6456% all3=98.6456%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=654670 (100.0000% of Base) seqs=654670 (100.0000% of Base, 81.2036% of Total)
+     G1_Filter blocks=634862 (96.9744% of Base) seqs=634862 (96.9744% of Base, 78.7467% of Total)
+       G1_Veto blocks=634862 (96.9744% of Base) seqs=634862 (96.9744% of Base, 78.7467% of Total)
+     G2_Filter blocks=126732 (19.3581% of Base) seqs=126732 (19.3581% of Base, 15.7195% of Total)
+       G2_Veto blocks=126732 (19.3581% of Base) seqs=126732 (19.3581% of Base, 15.7195% of Total)
+
+============================================================
+BATCH: Exhaustive 0..4 len=12 | segLen=12 | total=2321386 | time=3.33s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=157380 (6.7796%) hasRevAny=157380 (6.7796%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=265038 (11.4172%) hasRevAny=265038 (11.4172%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:2321386(100.0000%) cov:75.2018% L1seed:1242(0.0535%) sameT:2321386(100.0000%) [EQ_OK] depth=[0,2321386,0,0,0,0]
+     G1_Filter L0>=1:2218090(95.5502%) cov:72.0617% L1seed:3400(0.1465%) sameT:2060372(88.7561%) [EQ_OK] depth=[103296,2218090,0,0,0,0]
+       G1_Veto L0>=1:2068706(89.1151%) cov:66.6802% L1seed:1242(0.0535%) sameT:2060372(88.7561%) [EQ_OK] depth=[252680,2068706,0,0,0,0]
+     G2_Filter L0>=1:500748(21.5711%) cov:15.9191% L1seed:1918(0.0826%) sameT:404432(17.4220%) [EQ_OK] depth=[1820638,500748,0,0,0,0]
+       G2_Veto L0>=1:424410(18.2826%) cov:13.3297% L1seed:806(0.0347%) sameT:404432(17.4220%) [EQ_OK] depth=[1896976,424410,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:585106(25.2050%) cov:16.3175% L1seed:0(0.0000%) sameT:2321386(100.0000%) [EQ_OK] depth=[1736280,585106,0,0,0,0]
+     G1_Filter L0>=1:271292(11.6866%) cov:8.1228% L1seed:0(0.0000%) sameT:2007572(86.4816%) [EQ_OK] depth=[2050094,271292,0,0,0,0]
+       G1_Veto L0>=1:271292(11.6866%) cov:8.1228% L1seed:0(0.0000%) sameT:2007572(86.4816%) [EQ_OK] depth=[2050094,271292,0,0,0,0]
+     G2_Filter L0>=1:128432(5.5326%) cov:3.7577% L1seed:0(0.0000%) sameT:1864160(80.3037%) [EQ_OK] depth=[2192954,128432,0,0,0,0]
+       G2_Veto L0>=1:128432(5.5326%) cov:3.7577% L1seed:0(0.0000%) sameT:1864160(80.3037%) [EQ_OK] depth=[2192954,128432,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:2242118(96.5853%) cov:94.0043% L1seed:2171874(93.5594%) sameT:2321386(100.0000%) [EQ_OK] depth=[79268,2242118,0,0,0,0]
+     G1_Filter L0>=1:2242118(96.5853%) cov:94.0043% L1seed:2171874(93.5594%) sameT:2321386(100.0000%) [EQ_OK] depth=[79268,2242118,0,0,0,0]
+       G1_Veto L0>=1:2242118(96.5853%) cov:94.0043% L1seed:2171874(93.5594%) sameT:2321386(100.0000%) [EQ_OK] depth=[79268,2242118,0,0,0,0]
+     G2_Filter L0>=1:1072316(46.1929%) cov:24.9833% L1seed:386406(16.6455%) sameT:302884(13.0476%) [EQ_OK] depth=[1249070,1072316,0,0,0,0]
+       G2_Veto L0>=1:1072316(46.1929%) cov:24.9833% L1seed:386406(16.6455%) sameT:302884(13.0476%) [EQ_OK] depth=[1249070,1072316,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 79268 (3.4147%) | laterSeed: 79268 (3.4147%)
+  C9 L0 CapWindows=1914166 g1=100.0000% g2=1914166(100.0000%) g3=1894822(98.9894%) all3=1894822(98.9894%)
+  C9 L0 NineAtWins=1914166 g2=1914166(100.0000%) g3=1894822(98.9894%) all3=1894822(98.9894%)
+  RawSeq 9ExtSeqs=2157042(92.9204%) firstWin g2=100.0000% g3=98.4746% all3=98.4746% | AllRaw9ExtWins=7540952 g2=100.0000% g3=98.7059% all3=98.7059%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=1914166 (100.0000% of Base) seqs=1914166 (100.0000% of Base, 82.4579% of Total)
+     G1_Filter blocks=1859018 (97.1190% of Base) seqs=1859018 (97.1190% of Base, 80.0822% of Total)
+       G1_Veto blocks=1859018 (97.1190% of Base) seqs=1859018 (97.1190% of Base, 80.0822% of Total)
+     G2_Filter blocks=384804 (20.1030% of Base) seqs=384804 (20.1030% of Base, 16.5765% of Total)
+       G2_Veto blocks=384804 (20.1030% of Base) seqs=384804 (20.1030% of Base, 16.5765% of Total)
+
+============================================================
+BATCH: Exhaustive 0..4 len=13 | segLen=13 | total=6684162 | time=10.38s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=471364 (7.0520%) hasRevAny=471364 (7.0520%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  NoCap: hasRevL0=1060994 (15.8733%) hasRevAny=1060994 (15.8733%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:6684162(100.0000%) cov:70.1922% L1seed:2314(0.0346%) sameT:6684162(100.0000%) [EQ_OK] depth=[0,6684162,0,0,0,0]
+     G1_Filter L0>=1:6384294(95.5138%) cov:67.3662% L1seed:5308(0.0794%) sameT:5923230(88.6159%) [EQ_OK] depth=[299868,6384294,0,0,0,0]
+       G1_Veto L0>=1:5951740(89.0424%) cov:62.1568% L1seed:2314(0.0346%) sameT:5923230(88.6159%) [EQ_OK] depth=[732422,5951740,0,0,0,0]
+     G2_Filter L0>=1:1424782(21.3158%) cov:14.9091% L1seed:3138(0.0469%) sameT:1146362(17.1504%) [EQ_OK] depth=[5259380,1424782,0,0,0,0]
+       G2_Veto L0>=1:1205096(18.0291%) cov:12.3411% L1seed:1554(0.0232%) sameT:1146362(17.1504%) [EQ_OK] depth=[5479066,1205096,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:1874908(28.0500%) cov:17.9256% L1seed:0(0.0000%) sameT:6684162(100.0000%) [EQ_OK] depth=[4809254,1874908,0,0,0,0]
+     G1_Filter L0>=1:615074(9.2020%) cov:5.9131% L1seed:0(0.0000%) sameT:5424328(81.1520%) [EQ_OK] depth=[6069088,615074,0,0,0,0]
+       G1_Veto L0>=1:615074(9.2020%) cov:5.9131% L1seed:0(0.0000%) sameT:5424328(81.1520%) [EQ_OK] depth=[6069088,615074,0,0,0,0]
+     G2_Filter L0>=1:295622(4.4227%) cov:2.7499% L1seed:0(0.0000%) sameT:5097098(76.2564%) [EQ_OK] depth=[6388540,295622,0,0,0,0]
+       G2_Veto L0>=1:295622(4.4227%) cov:2.7499% L1seed:0(0.0000%) sameT:5097098(76.2564%) [EQ_OK] depth=[6388540,295622,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:6455906(96.5851%) cov:87.1258% L1seed:6251256(93.5234%) sameT:6684162(100.0000%) [EQ_OK] depth=[228256,6455906,0,0,0,0]
+     G1_Filter L0>=1:6455906(96.5851%) cov:87.1258% L1seed:6251256(93.5234%) sameT:6684162(100.0000%) [EQ_OK] depth=[228256,6455906,0,0,0,0]
+       G1_Veto L0>=1:6455906(96.5851%) cov:87.1258% L1seed:6251256(93.5234%) sameT:6684162(100.0000%) [EQ_OK] depth=[228256,6455906,0,0,0,0]
+     G2_Filter L0>=1:3087572(46.1924%) cov:23.3563% L1seed:1105792(16.5435%) sameT:955194(14.2904%) [EQ_OK] depth=[3596590,3087572,0,0,0,0]
+       G2_Veto L0>=1:3087572(46.1924%) cov:23.3563% L1seed:1105792(16.5435%) sameT:955194(14.2904%) [EQ_OK] depth=[3596590,3087572,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 228256 (3.4149%) | laterSeed: 228256 (3.4149%)
+  C9 L0 CapWindows=5505788 g1=100.0000% g2=5505788(100.0000%) g3=5448884(98.9665%) all3=5448884(98.9665%)
+  C9 L0 NineAtWins=5505788 g2=5505788(100.0000%) g3=5448884(98.9665%) all3=5448884(98.9665%)
+  RawSeq 9ExtSeqs=6386920(95.5530%) firstWin g2=100.0000% g3=98.5090% all3=98.5090% | AllRaw9ExtWins=27212032 g2=100.0000% g3=98.7452% all3=98.7452%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=5505788 (100.0000% of Base) seqs=5505788 (100.0000% of Base, 82.3707% of Total)
+     G1_Filter blocks=5344116 (97.0636% of Base) seqs=5344116 (97.0636% of Base, 79.9519% of Total)
+       G1_Veto blocks=5344116 (97.0636% of Base) seqs=5344116 (97.0636% of Base, 79.9519% of Total)
+     G2_Filter blocks=1098084 (19.9442% of Base) seqs=1098084 (19.9442% of Base, 16.4281% of Total)
+       G2_Veto blocks=1098084 (19.9442% of Base) seqs=1098084 (19.9442% of Base, 16.4281% of Total)
+
+============================================================
+BATCH: Exhaustive 0..4 len=14 | segLen=14 | total=19246280 | time=32.76s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=1949514 (10.1293%) hasRevAny=1949514 (10.1293%) revL0&L1Seed=210
+    diffs (num / %ofTotal / %ofRevL0): zSegs=210(0.0011%/0.0108%) zZone=42(0.0002%/0.0022%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=210(0.0011%/0.0108%)
+  NoCap: hasRevL0=2590064 (13.4575%) hasRevAny=2590064 (13.4575%) revL0&L1Seed=0
+    diffs (num / %ofTotal / %ofRevL0): zSegs=0(0.0000%/0.0000%) zZone=0(0.0000%/0.0000%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=0(0.0000%/0.0000%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:19246280(100.0000%) cov:66.3783% L1seed:15900(0.0826%) sameT:19246280(100.0000%) [EQ_OK] depth=[0,19246280,0,0,0,0]
+     G1_Filter L0>=1:18397960(95.5923%) cov:62.3619% L1seed:54618(0.2838%) sameT:16210908(84.2288%) [EQ_OK] depth=[848320,18397960,0,0,0,0]
+       G1_Veto L0>=1:17144074(89.0773%) cov:57.4197% L1seed:11992(0.0623%) sameT:16210908(84.2288%) [EQ_OK] depth=[2102206,17144074,0,0,0,0]
+     G2_Filter L0>=1:4125856(21.4372%) cov:13.9049% L1seed:29868(0.1552%) sameT:3215390(16.7066%) [EQ_OK] depth=[15120424,4125856,0,0,0,0]
+       G2_Veto L0>=1:3485392(18.1094%) cov:11.3960% L1seed:5908(0.0307%) sameT:3215390(16.7066%) [EQ_OK] depth=[15760888,3485392,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:5612464(29.1613%) cov:18.5827% L1seed:0(0.0000%) sameT:19246280(100.0000%) [EQ_OK] depth=[13633816,5612464,0,0,0,0]
+     G1_Filter L0>=1:2541770(13.2066%) cov:8.9032% L1seed:0(0.0000%) sameT:16175586(84.0453%) [EQ_OK] depth=[16704510,2541770,0,0,0,0]
+       G1_Veto L0>=1:2541770(13.2066%) cov:8.9032% L1seed:0(0.0000%) sameT:16175586(84.0453%) [EQ_OK] depth=[16704510,2541770,0,0,0,0]
+     G2_Filter L0>=1:1181788(6.1403%) cov:4.0164% L1seed:0(0.0000%) sameT:14801084(76.9036%) [EQ_OK] depth=[18064492,1181788,0,0,0,0]
+       G2_Veto L0>=1:1181788(6.1403%) cov:4.0164% L1seed:0(0.0000%) sameT:14801084(76.9036%) [EQ_OK] depth=[18064492,1181788,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:18589056(96.5852%) cov:80.8241% L1seed:18002674(93.5385%) sameT:19246280(100.0000%) [EQ_OK] depth=[657224,18589056,0,0,0,0]
+     G1_Filter L0>=1:18589056(96.5852%) cov:80.8241% L1seed:18002674(93.5385%) sameT:19246280(100.0000%) [EQ_OK] depth=[657224,18589056,0,0,0,0]
+       G1_Veto L0>=1:18589056(96.5852%) cov:80.8241% L1seed:18002674(93.5385%) sameT:19246280(100.0000%) [EQ_OK] depth=[657224,18589056,0,0,0,0]
+     G2_Filter L0>=1:8890348(46.1926%) cov:21.5817% L1seed:3190526(16.5774%) sameT:2654384(13.7917%) [EQ_OK] depth=[10355932,8890348,0,0,0,0]
+       G2_Veto L0>=1:8890348(46.1926%) cov:21.5817% L1seed:3190526(16.5774%) sameT:2654384(13.7917%) [EQ_OK] depth=[10355932,8890348,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 657224 (3.4148%) | laterSeed: 657224 (3.4148%)
+  C9 L0 CapWindows=15860944 g1=100.0000% g2=15860944(100.0000%) g3=15698624(98.9766%) all3=15698624(98.9766%)
+  C9 L0 NineAtWins=15860944 g2=15860944(100.0000%) g3=15698624(98.9766%) all3=15698624(98.9766%)
+  RawSeq 9ExtSeqs=18665576(96.9828%) firstWin g2=100.0000% g3=98.5032% all3=98.5032% | AllRaw9ExtWins=94235516 g2=100.0000% g3=98.7698% all3=98.7698%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=15860944 (100.0000% of Base) seqs=15860944 (100.0000% of Base, 82.4104% of Total)
+     G1_Filter blocks=15397710 (97.0794% of Base) seqs=15397710 (97.0794% of Base, 80.0036% of Total)
+       G1_Veto blocks=15397582 (97.0786% of Base) seqs=15397582 (97.0786% of Base, 80.0029% of Total)
+     G2_Filter blocks=3182134 (20.0627% of Base) seqs=3182134 (20.0627% of Base, 16.5338% of Total)
+       G2_Veto blocks=3169464 (19.9828% of Base) seqs=3169464 (19.9828% of Base, 16.4679% of Total)
+
+============================================================
+BATCH: Random 0..5 len=40 N=100k seed=2026120501 | segLen=40 | total=100000 | time=0.54s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=38936 (38.9360%) hasRevAny=38937 (38.9370%) revL0&L1Seed=38936
+    diffs (num / %ofTotal / %ofRevL0): zSegs=38902(38.9020%/99.9127%) zZone=13517(13.5170%/34.7159%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=38902(38.9020%/99.9127%)
+  NoCap: hasRevL0=40775 (40.7750%) hasRevAny=40775 (40.7750%) revL0&L1Seed=16761
+    diffs (num / %ofTotal / %ofRevL0): zSegs=16761(16.7610%/41.1061%) zZone=3290(3.2900%/8.0687%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=16761(16.7610%/41.1061%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:100000(100.0000%) cov:91.0968% L1seed:100000(100.0000%) sameT:100000(100.0000%) [EQ_OK] depth=[0,99991,9,0,0,0]
+     G1_Filter L0>=1:90976(90.9760%) cov:78.8864% L1seed:85258(85.2580%) sameT:35536(35.5360%) [EQ_OK] depth=[9024,90974,2,0,0,0]
+       G1_Veto L0>=1:75228(75.2280%) cov:48.7502% L1seed:47899(47.8990%) sameT:35536(35.5360%) [EQ_OK] depth=[24772,75228,0,0,0,0]
+     G2_Filter L0>=1:23410(23.4100%) cov:8.6885% L1seed:5925(5.9250%) sameT:213(0.2130%) [EQ_OK] depth=[76590,23410,0,0,0,0]
+       G2_Veto L0>=1:16069(16.0690%) cov:4.2762% L1seed:1450(1.4500%) sameT:213(0.2130%) [EQ_OK] depth=[83931,16069,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:83234(83.2340%) cov:51.9939% L1seed:30818(30.8180%) sameT:100000(100.0000%) [EQ_OK] depth=[16766,83234,0,0,0,0]
+     G1_Filter L0>=1:36730(36.7300%) cov:22.2624% L1seed:11583(11.5830%) sameT:50962(50.9620%) [EQ_OK] depth=[63270,36730,0,0,0,0]
+       G1_Veto L0>=1:36730(36.7300%) cov:22.2624% L1seed:11583(11.5830%) sameT:50962(50.9620%) [EQ_OK] depth=[63270,36730,0,0,0,0]
+     G2_Filter L0>=1:15336(15.3360%) cov:6.7613% L1seed:1823(1.8230%) sameT:25971(25.9710%) [EQ_OK] depth=[84664,15336,0,0,0,0]
+       G2_Veto L0>=1:15336(15.3360%) cov:6.7613% L1seed:1823(1.8230%) sameT:25971(25.9710%) [EQ_OK] depth=[84664,15336,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:91841(91.8410%) cov:70.0059% L1seed:84361(84.3610%) sameT:100000(100.0000%) [EQ_OK] depth=[8159,91841,0,0,0,0]
+     G1_Filter L0>=1:91841(91.8410%) cov:70.0059% L1seed:84361(84.3610%) sameT:100000(100.0000%) [EQ_OK] depth=[8159,91841,0,0,0,0]
+       G1_Veto L0>=1:91841(91.8410%) cov:70.0059% L1seed:84361(84.3610%) sameT:100000(100.0000%) [EQ_OK] depth=[8159,91841,0,0,0,0]
+     G2_Filter L0>=1:47918(47.9180%) cov:8.5589% L1seed:15766(15.7660%) sameT:11378(11.3780%) [EQ_OK] depth=[52082,47918,0,0,0,0]
+       G2_Veto L0>=1:47918(47.9180%) cov:8.5589% L1seed:15766(15.7660%) sameT:11378(11.3780%) [EQ_OK] depth=[52082,47918,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 8159 (8.1590%) | laterSeed: 8159 (8.1590%)
+  C9 L0 CapWindows=256402 g1=100.0000% g2=256402(100.0000%) g3=250825(97.8249%) all3=250825(97.8249%)
+  C9 L0 NineAtWins=256402 g2=256402(100.0000%) g3=250825(97.8249%) all3=250825(97.8249%)
+  RawSeq 9ExtSeqs=99981(99.9810%) firstWin g2=100.0000% g3=96.6174% all3=96.6174% | AllRaw9ExtWins=1915333 g2=100.0000% g3=97.7220% all3=97.7220%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=256402 (100.0000% of Base) seqs=98043 (100.0000% of Base, 98.0430% of Total)
+     G1_Filter blocks=223670 (87.2341% of Base) seqs=88257 (90.0187% of Base, 88.2570% of Total)
+       G1_Veto blocks=170792 (66.6110% of Base) seqs=69678 (71.0688% of Base, 69.6780% of Total)
+     G2_Filter blocks=19524 (7.6146% of Base) seqs=14583 (14.8741% of Base, 14.5830% of Total)
+       G2_Veto blocks=15728 (6.1341% of Base) seqs=12137 (12.3793% of Base, 12.1370% of Total)
+
+============================================================
+BATCH: Random 0..15 len=40 N=100k seed=2026120502 | segLen=40 | total=100000 | time=0.70s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=65561 (65.5610%) hasRevAny=65620 (65.6200%) revL0&L1Seed=65561
+    diffs (num / %ofTotal / %ofRevL0): zSegs=65396(65.3960%/99.7483%) zZone=50424(50.4240%/76.9116%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=54(0.0540%/0.0824%) online=43(0.0430%/0.0656%) tfp=1(0.0010%/0.0015%) anyGeom=65396(65.3960%/99.7483%)
+  NoCap: hasRevL0=57351 (57.3510%) hasRevAny=57356 (57.3560%) revL0&L1Seed=30986
+    diffs (num / %ofTotal / %ofRevL0): zSegs=30780(30.7800%/53.6695%) zZone=21339(21.3390%/37.2077%) expands=1(0.0010%/0.0017%) trend=1(0.0010%/0.0017%)
+    third=76(0.0760%/0.1325%) online=63(0.0630%/0.1098%) tfp=0(0.0000%/0.0000%) anyGeom=30780(30.7800%/53.6695%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:100000(100.0000%) cov:91.9261% L1seed:100000(100.0000%) sameT:100000(100.0000%) [EQ_OK] depth=[0,99466,534,0,0,0]
+     G1_Filter L0>=1:82307(82.3070%) cov:69.7340% L1seed:75521(75.5210%) sameT:14614(14.6140%) [EQ_OK] depth=[17693,82013,294,0,0,0]
+       G1_Veto L0>=1:58266(58.2660%) cov:30.0032% L1seed:27682(27.6820%) sameT:14614(14.6140%) [EQ_OK] depth=[41734,58222,44,0,0,0]
+     G2_Filter L0>=1:14339(14.3390%) cov:3.6111% L1seed:2163(2.1630%) sameT:3(0.0030%) [EQ_OK] depth=[85661,14338,1,0,0,0]
+       G2_Veto L0>=1:8880(8.8800%) cov:1.4841% L1seed:401(0.4010%) sameT:3(0.0030%) [EQ_OK] depth=[91120,8880,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:88590(88.5900%) cov:48.5640% L1seed:41273(41.2730%) sameT:100000(100.0000%) [EQ_OK] depth=[11410,88432,158,0,0,0]
+     G1_Filter L0>=1:35171(35.1710%) cov:15.7394% L1seed:9444(9.4440%) sameT:36339(36.3390%) [EQ_OK] depth=[64829,35171,0,0,0,0]
+       G1_Veto L0>=1:35171(35.1710%) cov:15.7394% L1seed:9444(9.4440%) sameT:36339(36.3390%) [EQ_OK] depth=[64829,35171,0,0,0,0]
+     G2_Filter L0>=1:6889(6.8890%) cov:1.6920% L1seed:193(0.1930%) sameT:14134(14.1340%) [EQ_OK] depth=[93111,6889,0,0,0,0]
+       G2_Veto L0>=1:6889(6.8890%) cov:1.6920% L1seed:193(0.1930%) sameT:14134(14.1340%) [EQ_OK] depth=[93111,6889,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:80636(80.6360%) cov:48.7708% L1seed:67248(67.2480%) sameT:100000(100.0000%) [EQ_OK] depth=[19364,80636,0,0,0,0]
+     G1_Filter L0>=1:80636(80.6360%) cov:48.7708% L1seed:67248(67.2480%) sameT:100000(100.0000%) [EQ_OK] depth=[19364,80636,0,0,0,0]
+       G1_Veto L0>=1:80636(80.6360%) cov:48.7708% L1seed:67248(67.2480%) sameT:100000(100.0000%) [EQ_OK] depth=[19364,80636,0,0,0,0]
+     G2_Filter L0>=1:30317(30.3170%) cov:4.1350% L1seed:5723(5.7230%) sameT:22426(22.4260%) [EQ_OK] depth=[69683,30317,0,0,0,0]
+       G2_Veto L0>=1:30317(30.3170%) cov:4.1350% L1seed:5723(5.7230%) sameT:22426(22.4260%) [EQ_OK] depth=[69683,30317,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 19364 (19.3640%) | laterSeed: 19364 (19.3640%)
+  C9 L0 CapWindows=157765 g1=100.0000% g2=157765(100.0000%) g3=151880(96.2698%) all3=151880(96.2698%)
+  C9 L0 NineAtWins=157765 g2=157765(100.0000%) g3=151880(96.2698%) all3=151880(96.2698%)
+  RawSeq 9ExtSeqs=98994(98.9940%) firstWin g2=100.0000% g3=94.0653% all3=94.0653% | AllRaw9ExtWins=1087785 g2=100.0000% g3=96.0093% all3=96.0093%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=157765 (100.0000% of Base) seqs=86446 (100.0000% of Base, 86.4460% of Total)
+     G1_Filter blocks=118525 (75.1276% of Base) seqs=67762 (78.3865% of Base, 67.7620% of Total)
+       G1_Veto blocks=74663 (47.3255% of Base) seqs=43329 (50.1226% of Base, 43.3290% of Total)
+     G2_Filter blocks=3799 (2.4080% of Base) seqs=3466 (4.0094% of Base, 3.4660% of Total)
+       G2_Veto blocks=3138 (1.9890% of Base) seqs=2905 (3.3605% of Base, 2.9050% of Total)
+
+============================================================
+BATCH: Random 0..5 len=60 N=100k seed=2026120503 | segLen=60 | total=100000 | time=1.01s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=51210 (51.2100%) hasRevAny=51292 (51.2920%) revL0&L1Seed=51210
+    diffs (num / %ofTotal / %ofRevL0): zSegs=51210(51.2100%/100.0000%) zZone=24307(24.3070%/47.4653%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=2(0.0020%/0.0039%) online=2(0.0020%/0.0039%) tfp=0(0.0000%/0.0000%) anyGeom=51210(51.2100%/100.0000%)
+  NoCap: hasRevL0=44591 (44.5910%) hasRevAny=44591 (44.5910%) revL0&L1Seed=26425
+    diffs (num / %ofTotal / %ofRevL0): zSegs=26425(26.4250%/59.2608%) zZone=5877(5.8770%/13.1798%) expands=0(0.0000%/0.0000%) trend=0(0.0000%/0.0000%)
+    third=0(0.0000%/0.0000%) online=0(0.0000%/0.0000%) tfp=0(0.0000%/0.0000%) anyGeom=26425(26.4250%/59.2608%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:100000(100.0000%) cov:93.2257% L1seed:100000(100.0000%) sameT:100000(100.0000%) [EQ_OK] depth=[0,99234,766,0,0,0]
+     G1_Filter L0>=1:91143(91.1430%) cov:77.5226% L1seed:85322(85.3220%) sameT:21016(21.0160%) [EQ_OK] depth=[8857,89192,1951,0,0,0]
+       G1_Veto L0>=1:75504(75.5040%) cov:40.8657% L1seed:48410(48.4100%) sameT:21016(21.0160%) [EQ_OK] depth=[24496,75362,142,0,0,0]
+     G2_Filter L0>=1:23493(23.4930%) cov:6.0316% L1seed:5993(5.9930%) sameT:17(0.0170%) [EQ_OK] depth=[76507,23480,13,0,0,0]
+       G2_Veto L0>=1:16160(16.1600%) cov:2.8901% L1seed:1495(1.4950%) sameT:17(0.0170%) [EQ_OK] depth=[83840,16160,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:87680(87.6800%) cov:53.0517% L1seed:48045(48.0450%) sameT:100000(100.0000%) [EQ_OK] depth=[12320,87680,0,0,0,0]
+     G1_Filter L0>=1:38770(38.7700%) cov:22.1056% L1seed:18288(18.2880%) sameT:46787(46.7870%) [EQ_OK] depth=[61230,38770,0,0,0,0]
+       G1_Veto L0>=1:38770(38.7700%) cov:22.1056% L1seed:18288(18.2880%) sameT:46787(46.7870%) [EQ_OK] depth=[61230,38770,0,0,0,0]
+     G2_Filter L0>=1:16387(16.3870%) cov:6.0476% L1seed:2860(2.8600%) sameT:20318(20.3180%) [EQ_OK] depth=[83613,16387,0,0,0,0]
+       G2_Veto L0>=1:16387(16.3870%) cov:6.0476% L1seed:2860(2.8600%) sameT:20318(20.3180%) [EQ_OK] depth=[83613,16387,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:91966(91.9660%) cov:62.5750% L1seed:84365(84.3650%) sameT:100000(100.0000%) [EQ_OK] depth=[8034,91966,0,0,0,0]
+     G1_Filter L0>=1:91966(91.9660%) cov:62.5750% L1seed:84365(84.3650%) sameT:100000(100.0000%) [EQ_OK] depth=[8034,91966,0,0,0,0]
+       G1_Veto L0>=1:91966(91.9660%) cov:62.5750% L1seed:84365(84.3650%) sameT:100000(100.0000%) [EQ_OK] depth=[8034,91966,0,0,0,0]
+     G2_Filter L0>=1:47996(47.9960%) cov:5.7132% L1seed:15762(15.7620%) sameT:11260(11.2600%) [EQ_OK] depth=[52004,47996,0,0,0,0]
+       G2_Veto L0>=1:47996(47.9960%) cov:5.7132% L1seed:15762(15.7620%) sameT:11260(11.2600%) [EQ_OK] depth=[52004,47996,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 8034 (8.0340%) | laterSeed: 8034 (8.0340%)
+  C9 L0 CapWindows=394344 g1=100.0000% g2=394344(100.0000%) g3=385584(97.7786%) all3=385584(97.7786%)
+  C9 L0 NineAtWins=394344 g2=394344(100.0000%) g3=385584(97.7786%) all3=385584(97.7786%)
+  RawSeq 9ExtSeqs=100000(100.0000%) firstWin g2=100.0000% g3=96.6380% all3=96.6380% | AllRaw9ExtWins=3115643 g2=100.0000% g3=97.7354% all3=97.7354%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=394344 (100.0000% of Base) seqs=99789 (100.0000% of Base, 99.7890% of Total)
+     G1_Filter blocks=330945 (83.9229% of Base) seqs=89768 (89.9578% of Base, 89.7680% of Total)
+       G1_Veto blocks=215004 (54.5219% of Base) seqs=69990 (70.1380% of Base, 69.9900% of Total)
+     G2_Filter blocks=20440 (5.1833% of Base) seqs=14713 (14.7441% of Base, 14.7130% of Total)
+       G2_Veto blocks=15925 (4.0384% of Base) seqs=12184 (12.2098% of Base, 12.1840% of Total)
+
+============================================================
+BATCH: Random 0..15 len=60 N=100k seed=2026120504 | segLen=60 | total=100000 | time=1.32s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=78479 (78.4790%) hasRevAny=78976 (78.9760%) revL0&L1Seed=78479
+    diffs (num / %ofTotal / %ofRevL0): zSegs=78473(78.4730%/99.9924%) zZone=70223(70.2230%/89.4800%) expands=43(0.0430%/0.0548%) trend=43(0.0430%/0.0548%)
+    third=137(0.1370%/0.1746%) online=75(0.0750%/0.0956%) tfp=2(0.0020%/0.0025%) anyGeom=78473(78.4730%/99.9924%)
+  NoCap: hasRevL0=60561 (60.5610%) hasRevAny=60565 (60.5650%) revL0&L1Seed=36249
+    diffs (num / %ofTotal / %ofRevL0): zSegs=36062(36.0620%/59.5466%) zZone=27030(27.0300%/44.6327%) expands=17(0.0170%/0.0281%) trend=17(0.0170%/0.0281%)
+    third=143(0.1430%/0.2361%) online=83(0.0830%/0.1371%) tfp=0(0.0000%/0.0000%) anyGeom=36062(36.0620%/59.5466%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:100000(100.0000%) cov:94.5283% L1seed:100000(100.0000%) sameT:100000(100.0000%) [EQ_OK] depth=[0,92593,7407,0,0,0]
+     G1_Filter L0>=1:82226(82.2260%) cov:67.7976% L1seed:75560(75.5600%) sameT:5416(5.4160%) [EQ_OK] depth=[17774,72287,9939,0,0,0]
+       G1_Veto L0>=1:58376(58.3760%) cov:22.6036% L1seed:27680(27.6800%) sameT:5416(5.4160%) [EQ_OK] depth=[41624,57933,443,0,0,0]
+     G2_Filter L0>=1:14275(14.2750%) cov:2.3814% L1seed:2066(2.0660%) sameT:0(0.0000%) [EQ_OK] depth=[85725,14275,0,0,0,0]
+       G2_Veto L0>=1:8960(8.9600%) cov:0.9891% L1seed:360(0.3600%) sameT:0(0.0000%) [EQ_OK] depth=[91040,8960,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:89490(89.4900%) cov:41.0200% L1seed:45972(45.9720%) sameT:100000(100.0000%) [EQ_OK] depth=[10510,89179,311,0,0,0]
+     G1_Filter L0>=1:35251(35.2510%) cov:12.0590% L1seed:10327(10.3270%) sameT:33210(33.2100%) [EQ_OK] depth=[64749,35251,0,0,0,0]
+       G1_Veto L0>=1:35251(35.2510%) cov:12.0590% L1seed:10327(10.3270%) sameT:33210(33.2100%) [EQ_OK] depth=[64749,35251,0,0,0,0]
+     G2_Filter L0>=1:6685(6.6850%) cov:1.1314% L1seed:154(0.1540%) sameT:13014(13.0140%) [EQ_OK] depth=[93315,6685,0,0,0,0]
+       G2_Veto L0>=1:6685(6.6850%) cov:1.1314% L1seed:154(0.1540%) sameT:13014(13.0140%) [EQ_OK] depth=[93315,6685,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:80873(80.8730%) cov:39.5037% L1seed:67452(67.4520%) sameT:100000(100.0000%) [EQ_OK] depth=[19127,80873,0,0,0,0]
+     G1_Filter L0>=1:80873(80.8730%) cov:39.5037% L1seed:67452(67.4520%) sameT:100000(100.0000%) [EQ_OK] depth=[19127,80873,0,0,0,0]
+       G1_Veto L0>=1:80873(80.8730%) cov:39.5037% L1seed:67452(67.4520%) sameT:100000(100.0000%) [EQ_OK] depth=[19127,80873,0,0,0,0]
+     G2_Filter L0>=1:30675(30.6750%) cov:2.8068% L1seed:5883(5.8830%) sameT:22201(22.2010%) [EQ_OK] depth=[69325,30675,0,0,0,0]
+       G2_Veto L0>=1:30675(30.6750%) cov:2.8068% L1seed:5883(5.8830%) sameT:22201(22.2010%) [EQ_OK] depth=[69325,30675,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 19127 (19.1270%) | laterSeed: 19127 (19.1270%)
+  C9 L0 CapWindows=245767 g1=100.0000% g2=245767(100.0000%) g3=236657(96.2932%) all3=236657(96.2932%)
+  C9 L0 NineAtWins=245767 g2=245767(100.0000%) g3=236657(96.2932%) all3=236657(96.2932%)
+  RawSeq 9ExtSeqs=99929(99.9290%) firstWin g2=100.0000% g3=94.0208% all3=94.0208% | AllRaw9ExtWins=1770129 g2=100.0000% g3=96.0433% all3=96.0433%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=245767 (100.0000% of Base) seqs=95506 (100.0000% of Base, 95.5060% of Total)
+     G1_Filter blocks=174374 (70.9509% of Base) seqs=73880 (77.3564% of Base, 73.8800% of Total)
+       G1_Veto blocks=85188 (34.6621% of Base) seqs=43410 (45.4526% of Base, 43.4100% of Total)
+     G2_Filter blocks=3795 (1.5441% of Base) seqs=3413 (3.5736% of Base, 3.4130% of Total)
+       G2_Veto blocks=3177 (1.2927% of Base) seqs=2905 (3.0417% of Base, 2.9050% of Total)
+
+============================================================
+BATCH: Random 0..20 len=80 N=50k seed=2026120505 | segLen=80 | total=50000 | time=1.04s
+============================================================
+[Part A: Reversed blocks & L1 consumer diffs]
+  CarryNine: hasRevL0=44453 (88.9060%) hasRevAny=46096 (92.1920%) revL0&L1Seed=44453
+    diffs (num / %ofTotal / %ofRevL0): zSegs=44453(88.9060%/100.0000%) zZone=42822(85.6440%/96.3310%) expands=119(0.2380%/0.2677%) trend=91(0.1820%/0.2047%)
+    third=229(0.4580%/0.5152%) online=90(0.1800%/0.2025%) tfp=3(0.0060%/0.0067%) anyGeom=44453(88.9060%/100.0000%)
+  NoCap: hasRevL0=31219 (62.4380%) hasRevAny=31220 (62.4400%) revL0&L1Seed=18455
+    diffs (num / %ofTotal / %ofRevL0): zSegs=18337(36.6740%/58.7367%) zZone=14727(29.4540%/47.1732%) expands=42(0.0840%/0.1345%) trend=34(0.0680%/0.1089%)
+    third=168(0.3360%/0.5381%) online=89(0.1780%/0.2851%) tfp=0(0.0000%/0.0000%) anyGeom=18337(36.6740%/58.7367%)
+  SameLevel0: hasRevL0=0 (0.0000%) hasRevAny=0 (0.0000%) revL0&L1Seed=0
+[Part B: Gate yield & agreement]
+  Rule=CarryNine:
+          Base L0>=1:50000(100.0000%) cov:96.0770% L1seed:50000(100.0000%) sameT:50000(100.0000%) [EQ_OK] depth=[0,5029,44971,0,0,0]
+     G1_Filter L0>=1:40224(80.4480%) cov:62.9545% L1seed:36880(73.7600%) sameT:791(1.5820%) [EQ_OK] depth=[9776,15486,24738,0,0,0]
+       G1_Veto L0>=1:27905(55.8100%) cov:16.1402% L1seed:12921(25.8420%) sameT:791(1.5820%) [EQ_OK] depth=[22095,26831,1074,0,0,0]
+     G2_Filter L0>=1:6581(13.1620%) cov:1.5408% L1seed:857(1.7140%) sameT:0(0.0000%) [EQ_OK] depth=[43419,6581,0,0,0,0]
+       G2_Veto L0>=1:4168(8.3360%) cov:0.6599% L1seed:174(0.3480%) sameT:0(0.0000%) [EQ_OK] depth=[45832,4168,0,0,0,0]
+  Rule=NoCap:
+          Base L0>=1:44626(89.2520%) cov:31.8208% L1seed:22490(44.9800%) sameT:50000(100.0000%) [EQ_OK] depth=[5374,44284,342,0,0,0]
+     G1_Filter L0>=1:17128(34.2560%) cov:8.4822% L1seed:4755(9.5100%) sameT:15925(31.8500%) [EQ_OK] depth=[32872,17127,1,0,0,0]
+       G1_Veto L0>=1:17128(34.2560%) cov:8.4822% L1seed:4755(9.5100%) sameT:15925(31.8500%) [EQ_OK] depth=[32872,17127,1,0,0,0]
+     G2_Filter L0>=1:2894(5.7880%) cov:0.6774% L1seed:58(0.1160%) sameT:6476(12.9520%) [EQ_OK] depth=[47106,2894,0,0,0,0]
+       G2_Veto L0>=1:2894(5.7880%) cov:0.6774% L1seed:58(0.1160%) sameT:6476(12.9520%) [EQ_OK] depth=[47106,2894,0,0,0,0]
+  Rule=SameLevel0:
+          Base L0>=1:39283(78.5660%) cov:29.3415% L1seed:32235(64.4700%) sameT:50000(100.0000%) [EQ_OK] depth=[10717,39283,0,0,0,0]
+     G1_Filter L0>=1:39283(78.5660%) cov:29.3415% L1seed:32235(64.4700%) sameT:50000(100.0000%) [EQ_OK] depth=[10717,39283,0,0,0,0]
+       G1_Veto L0>=1:39283(78.5660%) cov:29.3415% L1seed:32235(64.4700%) sameT:50000(100.0000%) [EQ_OK] depth=[10717,39283,0,0,0,0]
+     G2_Filter L0>=1:14118(28.2360%) cov:1.8812% L1seed:2512(5.0240%) sameT:12155(24.3100%) [EQ_OK] depth=[35882,14118,0,0,0,0]
+       G2_Veto L0>=1:14118(28.2360%) cov:1.8812% L1seed:2512(5.0240%) sameT:12155(24.3100%) [EQ_OK] depth=[35882,14118,0,0,0,0]
+[Part C: Nine-ext groups, gated nine-upgrades, leading segments]
+  Lead (CanSeed 0 = false): 10717 (21.4340%) | laterSeed: 10717 (21.4340%)
+  C9 L0 CapWindows=153985 g1=100.0000% g2=153985(100.0000%) g3=147917(96.0594%) all3=147917(96.0594%)
+  C9 L0 NineAtWins=153985 g2=153985(100.0000%) g3=147917(96.0594%) all3=147917(96.0594%)
+  RawSeq 9ExtSeqs=49994(99.9880%) firstWin g2=100.0000% g3=93.7753% all3=93.7753% | AllRaw9ExtWins=1109158 g2=100.0000% g3=95.7575% all3=95.7575%
+  C9 Nine-Upgrade blocks retained (L0 block count / seqs with >=1):
+          Base blocks=153985 (100.0000% of Base) seqs=48871 (100.0000% of Base, 97.7420% of Total)
+     G1_Filter blocks=99051 (64.3251% of Base) seqs=36233 (74.1401% of Base, 72.4660% of Total)
+       G1_Veto blocks=37832 (24.5686% of Base) seqs=19771 (40.4555% of Base, 39.5420% of Total)
+     G2_Filter blocks=1447 (0.9397% of Base) seqs=1341 (2.7440% of Base, 2.6820% of Total)
+       G2_Veto blocks=1236 (0.8027% of Base) seqs=1155 (2.3634% of Base, 2.3100% of Total)

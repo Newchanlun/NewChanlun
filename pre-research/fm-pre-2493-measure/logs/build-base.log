@@ -1,0 +1,53 @@
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (2.43s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.69s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.68s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.63s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.73s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.60s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.73s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.65s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.74s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.74s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.71s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.71s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.70s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.96s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.64s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.63s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.76s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.80s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.66s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.66s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (1.88s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[OK] Chan.Proofs.InterfaceLaws (3.68s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence
+[OK] Chan.Proofs.CanonicalTowerExistence (1.42s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.64s)
+[BUILD] Chan.Proofs.CanonicalTowerHistory
+[OK] Chan.Proofs.CanonicalTowerHistory (3.41s)
+[BUILD] Chan.Proofs.Fm10bExpandBranch
+[OK] Chan.Proofs.Fm10bExpandBranch (2.50s)
+DONE: 26 modules up to date.

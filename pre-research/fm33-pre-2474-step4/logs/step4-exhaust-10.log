@@ -1,0 +1,41 @@
+=== EXHAUSTIVE ENUM (prices 0..5, n=1..10, both dirs) ===
+[n=1] total=30 C4_conf=0/0(o:0) C7_conf=0/0(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=2] total=110 C4_conf=0/0(o:0) C7_conf=0/0(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=3] total=380 C4_conf=0/0(o:0) C7_conf=0/0(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=4] total=1342 C4_conf=0/0(o:0) C7_conf=0/0(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=5] total=4706 C4_conf=0/0(o:0) C7_conf=0/0(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=6] total=16544 C4_conf=0/680(o:0) C7_conf=0/680(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=7] total=58112 C4_conf=0/3108(o:0) C7_conf=0/3108(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=8] total=204182 C4_conf=0/25614(o:0) C7_conf=0/25614(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=9] total=717342 C4_conf=0/109980(o:0) C7_conf=0/110070(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+[n=10] total=2520286 C4_conf=0/609154(o:0) C7_conf=0/609600(o:0) D1=0(o:0) D2=0(o:0) D3=0(o:0) GN_rw=0 GB_rw=0 GC_rw=0 diffN=0 diffC=0
+=== EXHAUSTIVE n=1..10 (prices 0..5, both dirs) (total=3523034, invalid=0, nextVsBothDiff=0) ===
+  C1  (main)  | CONF: violSegs=0/961448 violChains=0/873560 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  C8b (old8b) | CONF: violSegs=0/958868 violChains=0/870742 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  C3  (M4a)   | CONF: violSegs=0/768568 violChains=0/731314 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  C4  (M4b)   | CONF: violSegs=0/748536 violChains=0/731314 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  C7  (Combo) | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  D1          | CONF: violSegs=0/751072 violChains=0/733612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  D2          | CONF: violSegs=0/736540 violChains=0/719076 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  D3          | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  GateNext    | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  GateBoth    | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  GateCur     | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  Diff GateNext vs C7: rewrites=0 diffFull=0 diffConf=0 diffWhenC7RV=0 diffWhenC7RVA=0
+  Diff GateBoth vs C7: rewrites=0 diffFull=0 diffConf=0 diffWhenC7RV=0 diffWhenC7RVA=0
+  Diff GateCur  vs C7: rewrites=0 diffFull=0 diffConf=0 diffWhenC7RV=0 diffWhenC7RVA=0
+=== EXHAUSTIVE n=1..10 (prices 0..5, both dirs) (total=3523034, invalid=0, nextVsBothDiff=0) ===
+  C1  (main)  | CONF: violSegs=0/961448 violChains=0/873560 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  C8b (old8b) | CONF: violSegs=0/958868 violChains=0/870742 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  C3  (M4a)   | CONF: violSegs=0/768568 violChains=0/731314 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  C4  (M4b)   | CONF: violSegs=0/748536 violChains=0/731314 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  C7  (Combo) | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  D1          | CONF: violSegs=0/751072 violChains=0/733612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  D2          | CONF: violSegs=0/736540 violChains=0/719076 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  D3          | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  GateNext    | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  GateBoth    | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  GateCur     | CONF: violSegs=0/749072 violChains=0/731612 (comm=0,even=0,fwd=0,oth=0) | OPEN: violSegs=0/3320990 violChains=0/3320990 (comm=0,even=0,fwd=0,oth=0)
+  Diff GateNext vs C7: rewrites=0 diffFull=0 diffConf=0 diffWhenC7RV=0 diffWhenC7RVA=0
+  Diff GateBoth vs C7: rewrites=0 diffFull=0 diffConf=0 diffWhenC7RV=0 diffWhenC7RVA=0
+  Diff GateCur  vs C7: rewrites=0 diffFull=0 diffConf=0 diffWhenC7RV=0 diffWhenC7RVA=0

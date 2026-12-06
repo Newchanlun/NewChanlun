@@ -144,3 +144,5 @@
 |四个候选与两种规范、无上限 13 段及 14 段|`checks/FourRules.lean`、`checks/Restricted.lean`、`checks/NoCap13.lean` 以及对应的 `logs/four-rules.log`、`logs/restricted.log`、`logs/nocap13.log`|
 
 复核本票探针用 `lean.sh` 加探针绝对路径；跨票的 `FourRules.lean`、`Restricted.lean` 用 `lean-cross.sh`，后者只读 #2476 审计环境的模块。镜像路径为 `wip/fm-pre-research-mirror:pre-research/fm-pre-2479-audit/`。提交不能在其自身内容中记入自己的 SHA；推送回执与完整 SHA 记在本地本节末尾。
+
+本地推送回执：镜像提交 `7bcac701cb2831043827a0486258cb4a978132af`，分支 `wip/fm-pre-research-mirror`。已从该提交读回全文，与本回执之前的报告逐字节相同。
