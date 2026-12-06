@@ -8,7 +8,7 @@ public import Chan.Proofs.CanonicalTowerExistence
 
 本模块针对主干定义 `Chan.Defs.Level.cleanSplitRule`，在任意宇宙层 `u` 与任意线性序价格载体
 `P : Type u` 上建立：
-1. `Chan.Defs.Level.cleanNineAt`、`Chan.Defs.Center.Center.CanSeedCenter` 与 `Chan.Defs.Level.extRun`
+1. `Chan.Defs.Level.cleanNineAt`、`Chan.Defs.Center.CanSeedCenter` 与 `Chan.Defs.Level.extRun`
    的前缀保持、保序嵌入不变与镜像对偶不变引理；
 2. 证明用状态机不变式 `Chan.Proofs.CleanSplit.CleanSplitState.Valid` 及
    `Chan.Defs.Level.stepCleanSplitState`、`Chan.Defs.Level.walkCleanSplitState`、
@@ -582,7 +582,8 @@ theorem cleanSplitClass_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
                     cases xs[j]? with
                     | none => rfl
                     | some leave =>
-                      simp only [Option.map_some, Center.extendsWith, centerMapEmb_core, Seg.mapEmb]
+                      have hrange : (Seg.mapEmb f leave).range = mapBarEmb f leave.range := rfl
+                      simp only [Option.map_some, Center.extendsWith, centerMapEmb_core, hrange]
                       have he : decide (¬ overlaps (mapBarEmb f z.core) (mapBarEmb f leave.range)) =
                           decide (¬ overlaps z.core leave.range) :=
                         decide_eq_decide.mpr (not_congr (mapBarEmb_overlaps f z.core leave.range))
@@ -643,7 +644,8 @@ theorem cleanSplitClass_dual (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
                     cases xs[j]? with
                     | none => rfl
                     | some leave =>
-                      simp only [Option.map_some, Center.extendsWith, dual_core, dualSeg]
+                      have hrange : (dualSeg leave).range = dualBar leave.range := rfl
+                      simp only [Option.map_some, Center.extendsWith, dual_core, hrange]
                       have he : decide (¬ overlaps (dualBar z.core) (dualBar leave.range)) =
                           decide (¬ overlaps z.core leave.range) :=
                         decide_eq_decide.mpr (not_congr (dualBar_overlaps z.core leave.range))

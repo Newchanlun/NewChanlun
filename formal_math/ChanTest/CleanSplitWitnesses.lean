@@ -375,7 +375,8 @@ def wOverNine18 : Zigzag Nat := mkZigzag wOverNine18Prices rfl rfl
 
 /-- 九段之后重启见证：在连续 0 与 1 严格交替共端折线上，满 9 段完成三分后状态回到 `.fresh`
 并从位置 9 重新起算：12 段与 15 段规范塔切点表均为 `[[0, 3, 6, 9]]`（不在 12、15 处续切），
-到 18 段再次满 9 段时切点表为 `[[0, 3, 6, 9, 12, 15, 18]]`（各输入均验证存在性与唯一切点表）。 -/
+到 18 段再次满 9 段时切点表为 `[[0, 3, 6, 9, 12, 15, 18]]`
+（各输入均同时验证规范塔存在且任意规范塔切点表等于所列结果）。 -/
 theorem witness_over_nine_restart :
     wOverNine12.val.items.length = 12 ∧
     (∃ t12 : LocalCanonicalDecomp cleanSplitRule .firstSegment wOverNine12.val,

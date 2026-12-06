@@ -75,10 +75,10 @@ private theorem hullInterval_ge_lo_of_all {a : Bar P} {bs : List (Bar P)} {p : P
     apply ih (le_min ha (hbs b (List.mem_cons_self ..)))
     intro x hx; exact hbs x (List.mem_cons_of_mem _ hx)
 
-private theorem coarsen_contains_mem {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy} {g : Seg P}
-    (hc : BlockRule.coarsen xs i j dir = some g) {k : Nat} (hk1 : i ≤ k) (hk2 : k < j)
-    (hklen : k < xs.length) :
-    g.range.contains (xs[k]'hklen).range := by
+private theorem coarsen_range_eq {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy} {g : Seg P}
+    (hc : BlockRule.coarsen xs i j dir = some g) :
+    i < j ∧ j ≤ xs.length ∧
+      ∃ a tail, xs.extract i j = a :: tail ∧ g.range = hullInterval a.range (tail.map Seg.range) := by
   unfold BlockRule.coarsen at hc
   split at hc
   · rename_i hbd
@@ -87,18 +87,26 @@ private theorem coarsen_contains_mem {xs : List (Seg P)} {i j : Nat} {dir : Coar
     | cons a tail =>
       simp only [hex, Option.some.injEq] at hc
       subst hc
-      have hmem : xs[k]'hklen ∈ a :: tail := by
-        rw [← hex]
-        have hlen : (xs.extract i j).length = j - i := by simp [List.extract]; omega
-        have hidx : k - i < (xs.extract i j).length := by omega
-        have hget : (xs.extract i j)[k - i]'hidx = xs[k]'hklen := by
-          simp only [List.extract, List.getElem_take, List.getElem_drop]
-          congr 1; omega
-        rw [← hget]; exact List.getElem_mem hidx
-      rcases List.mem_cons.mp hmem with h_eq | htl
-      · rw [h_eq]; exact hullInterval_contains_init a.range (tail.map Seg.range)
-      · exact hullInterval_contains_mem a.range (tail.map Seg.range) (List.mem_map_of_mem htl)
+      exact ⟨hbd.1, hbd.2, a, tail, rfl, rfl⟩
   · contradiction
+
+private theorem coarsen_contains_mem {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy} {g : Seg P}
+    (hc : BlockRule.coarsen xs i j dir = some g) {k : Nat} (hk1 : i ≤ k) (hk2 : k < j)
+    (hklen : k < xs.length) :
+    g.range.contains (xs[k]'hklen).range := by
+  obtain ⟨_, hjle, a, tail, hex, hrg⟩ := coarsen_range_eq hc
+  rw [hrg]
+  have hmem : xs[k]'hklen ∈ a :: tail := by
+    rw [← hex]
+    have hlen : (xs.extract i j).length = j - i := by simp [List.extract]; omega
+    have hidx : k - i < (xs.extract i j).length := by omega
+    have hget : (xs.extract i j)[k - i]'hidx = xs[k]'hklen := by
+      simp only [List.extract, List.getElem_take, List.getElem_drop]
+      congr 1; omega
+    rw [← hget]; exact List.getElem_mem hidx
+  rcases List.mem_cons.mp hmem with h_eq | htl
+  · rw [h_eq]; exact hullInterval_contains_init a.range (tail.map Seg.range)
+  · exact hullInterval_contains_mem a.range (tail.map Seg.range) (List.mem_map_of_mem htl)
 
 private theorem coarsen_contains_sub {xs : List (Seg P)} {i s j : Nat} {dir1 dir2 : CoarseDirPolicy}
     {gBig gSmall : Seg P}
@@ -106,46 +114,33 @@ private theorem coarsen_contains_sub {xs : List (Seg P)} {i s j : Nat} {dir1 dir
     (hSmall : BlockRule.coarsen xs s j dir2 = some gSmall)
     (his : i ≤ s) :
     gBig.range.contains gSmall.range := by
-  unfold BlockRule.coarsen at hSmall
-  split at hSmall
-  · rename_i hbd
-    cases hex : xs.extract s j with
-    | nil => simp [hex] at hSmall
-    | cons a tail =>
-      simp only [hex, Option.some.injEq] at hSmall
-      subst hSmall
-      have hmem_in : ∀ seg ∈ a :: tail, gBig.range.contains seg.range := by
-        intro seg hseg
-        rw [← hex] at hseg
-        obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hseg
-        have hlen : (xs.extract s j).length = j - s := by simp [List.extract]; omega
-        have hsm : s + m < xs.length := by omega
-        have hget : (xs.extract s j)[m]'hm = xs[s + m]'hsm := by
-          simp only [List.extract, List.getElem_take, List.getElem_drop]
-        rw [hget]
-        exact coarsen_contains_mem hBig (by omega) (by omega) hsm
-      have ha_c := hmem_in a (List.mem_cons_self ..)
-      have htl_c : ∀ b ∈ tail.map Seg.range, gBig.range.contains b := by
-        intro b hb
-        obtain ⟨seg, hseg, rfl⟩ := List.mem_map.mp hb
-        exact hmem_in seg (List.mem_cons_of_mem _ hseg)
-      exact ⟨hullInterval_ge_lo_of_all ha_c.1 (fun b hb => (htl_c b hb).1),
-             hullInterval_hi_le_of_all ha_c.2 (fun b hb => (htl_c b hb).2)⟩
-  · contradiction
+  obtain ⟨_, hjle, a, tail, hex, hrg⟩ := coarsen_range_eq hSmall
+  rw [hrg]
+  have hmem_in : ∀ seg ∈ a :: tail, gBig.range.contains seg.range := by
+    intro seg hseg
+    rw [← hex] at hseg
+    obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hseg
+    have hlen : (xs.extract s j).length = j - s := by simp [List.extract]; omega
+    have hsm : s + m < xs.length := by omega
+    have hget : (xs.extract s j)[m]'hm = xs[s + m]'hsm := by
+      simp only [List.extract, List.getElem_take, List.getElem_drop]
+    rw [hget]
+    exact coarsen_contains_mem hBig (by omega) (by omega) hsm
+  have ha_c := hmem_in a (List.mem_cons_self ..)
+  have htl_c : ∀ b ∈ tail.map Seg.range, gBig.range.contains b := by
+    intro b hb
+    obtain ⟨seg, hseg, rfl⟩ := List.mem_map.mp hb
+    exact hmem_in seg (List.mem_cons_of_mem _ hseg)
+  exact ⟨hullInterval_ge_lo_of_all ha_c.1 (fun b hb => (htl_c b hb).1),
+         hullInterval_hi_le_of_all ha_c.2 (fun b hb => (htl_c b hb).2)⟩
 
 private theorem coarsen_range_indep_dir (xs : List (Seg P)) (i j : Nat) (d1 d2 : CoarseDirPolicy)
     {g1 g2 : Seg P} (h1 : BlockRule.coarsen xs i j d1 = some g1)
     (h2 : BlockRule.coarsen xs i j d2 = some g2) : g1.range = g2.range := by
-  unfold BlockRule.coarsen at h1 h2
-  split at h1
-  · rename_i hbd
-    simp [hbd] at h2
-    cases hex : xs.extract i j with
-    | nil => simp [hex] at h1
-    | cons a tail =>
-      simp only [hex, Option.some.injEq] at h1 h2
-      rw [← h1, ← h2]
-  · contradiction
+  cases d1; cases d2
+  rw [h1] at h2
+  cases h2
+  rfl
 
 private theorem window?_len3_isSome {xs : List (Seg P)} {m : Nat} {g1 g2 g3 : Seg P}
     (hmlen : m + 3 ≤ xs.length)
