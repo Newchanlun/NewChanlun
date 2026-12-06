@@ -1,0 +1,49 @@
+Baseline commit: 6b25a7e9c46ca791c81db1362922497113f2aaf3
+=== grep DivReturnsToCenterStmt (excluding .git and formal/) ===
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/Chan/Hypotheses/Dynamics.lean:101:def DivReturnsToCenterStmt (s : DynamicsInputs)
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/HISTORY.md:21:- **B-17**（#2323，#2296 修订）：收窄动力学保证为 Chan.Hypotheses.DivReturnsToCenterStmt（Chan/Hypotheses/Dynamics.lean:101-114），仅要求后续存在时刻越过或触及离开侧核沿（与 Chan/Defs/Dynamics/Divergence.lean 的 DivCrossedCore、DivTouchedCore 显式区分越沿与离散落核），将 029:16 背驰转折定理三种结局改写为回拉后的完全分类（去无条件必然），实盘样本待独立行情数据回归。备注：DivReturnsToCenterStmt（Chan/Hypotheses/Dynamics.lean:105-110）的六项前件中，纸面论证未用到这四项前件（活性 LivenessHyp、惯性 InertiaHyp、divNow、最近枢配准），此处仅记录纸面论证现状，不表示这四项前件已被证明多余，命题原形保持不变；后续票 FM-动力学前件收束（#2478）。
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/formalization.yaml:1193:  history_revision: "收窄动力学保证为 Chan.Hypotheses.DivReturnsToCenterStmt（Chan/Hypotheses/Dynamics.lean:101-114），仅要求后续存在时刻越过或触及离开侧核沿（与 Chan/Defs/Dynamics/Divergence.lean 的 DivCrossedCore、DivTouchedCore 显式区分越沿与离散落核），将 029:16 背驰转折定理三种结局改写为回拉后的完全分类（去无条件必然），实盘样本待独立行情数据回归。备注：DivReturnsToCenterStmt（Chan/Hypotheses/Dynamics.lean:105-110）的六项前件中，纸面论证未用到这四项前件（活性 LivenessHyp、惯性 InertiaHyp、divNow、最近枢配准），此处仅记录纸面论证现状，不表示这四项前件已被证明多余，命题原形保持不变；后续票 FM-动力学前件收束（#2478）。"
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3428:  "Chan.Hypotheses.DivReturnsToCenterStmt": "2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964",
+
+=== grep Chan.Hypotheses.Dynamics (excluding .git and formal/) ===
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/formalization.yaml:1139:    - "Chan.Hypotheses.Dynamics"
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/formalization.yaml:1509:    - "Chan.Hypotheses.Dynamics"
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3429:  "Chan.Hypotheses.DynamicsHypBundle": "edc8a8eceee0ded5ca68001fe035e0066dd1b36f4f4decf3307cca08a5e0b879",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3430:  "Chan.Hypotheses.DynamicsHypBundle.bars": "271b5cfb5ff97ade16e3e5dafc4fcef513a6768f9373c1b0634449d0db4a9391",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3431:  "Chan.Hypotheses.DynamicsHypBundle.casesOn": "7d2bd94a216f445aec56e818aae41251c3733dcfc22aa8db4fc22b9fec18af9b",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3432:  "Chan.Hypotheses.DynamicsHypBundle.exhaustion": "d7f3d200a638cee7f031c0594b0c4247b101a3b2e867123ed815229d8a35b459",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3433:  "Chan.Hypotheses.DynamicsHypBundle.inertia": "a47dcea00a1f1d12acfeaea6ffed98ceff82eb879f8b6c8e8b723ec89d5daa76",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3434:  "Chan.Hypotheses.DynamicsHypBundle.liveness": "9fcd1928a03203e008e9251aa05cef47d5dd8a9da33d405853897d62a39ff51a",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3435:  "Chan.Hypotheses.DynamicsHypBundle.mk": "556f19612d967c308406a83f45b7ca44fdee9303a0dee1fdf36c1926cdf0ca36",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3436:  "Chan.Hypotheses.DynamicsHypBundle.mk._flat_ctor": "ae01a386208e7710da20e72ed1eae391b9cf0aae6694061323c096091eabc313",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3437:  "Chan.Hypotheses.DynamicsHypBundle.pullback": "31d0542c780e0e9be4f70732bbc19a8d12634a8d9c058c0289414731f74f983b",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3438:  "Chan.Hypotheses.DynamicsHypBundle.rec": "997fee5b43254a7568479e0eae8b3edfb857a2ddb4a2fda69741913ff857fc4f",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3439:  "Chan.Hypotheses.DynamicsHypBundle.recOn": "baf118fdd4c207a3461ed8db3640e74e26f4a128bb2ceec6846c7de3f86b26ed",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3440:  "Chan.Hypotheses.DynamicsInputs": "9bdfae06e18910a7dacbd4587067923303d1ddc05290970b9315ea065836cdb5",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3441:  "Chan.Hypotheses.DynamicsInputs._sizeOf_1": "a479d9991c2070f3510f97d9e68e908252f0e97ea47600ce7a084723b413ccda",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3442:  "Chan.Hypotheses.DynamicsInputs._sizeOf_inst": "29b9a3ed38c1ca4ba94c272b1ab71dff6abe0794176a9bbf0af38c30748f8950",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3443:  "Chan.Hypotheses.DynamicsInputs.accelerationCap": "05eeec24116fe9cef4666d9908d0f5e8e8ed9cf367f1c6448b9dade8d65d7ca4",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3444:  "Chan.Hypotheses.DynamicsInputs.anchor": "d9101e1c1267875781d404bf28fb570c6aa5af928e3dc94575d6c39801e13eae",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3445:  "Chan.Hypotheses.DynamicsInputs.casesOn": "8c3b111cea06b9cb8e6d27f7d9da4ba6e847032b1345b4145068656d52e577dd",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3446:  "Chan.Hypotheses.DynamicsInputs.ctorIdx": "2cfea354e18008fa4514309ea33976c7a52ff6e5648a2bafe4f40115e8a06aa3",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3447:  "Chan.Hypotheses.DynamicsInputs.depth": "89ef39ea5e257a8743c24efe5202dde7889c96e8a90e366de686888c1a55c04b",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3448:  "Chan.Hypotheses.DynamicsInputs.livenessBound": "72cb7711408abf251718edbdc6161b6e068c49ed7bebf2a8fe2b4a113039f3ce",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3449:  "Chan.Hypotheses.DynamicsInputs.minRestoringForce": "6a646764419d0be1c42a57e2e1a35f2a75bbd01fff33724e22259419049ccf1b",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3450:  "Chan.Hypotheses.DynamicsInputs.mk": "93871715a81c010e7b8b47ae324020058e88a57ed7a395792ea067f6a92a329a",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3451:  "Chan.Hypotheses.DynamicsInputs.mk._flat_ctor": "cce8d5602d3aa86ed2087ebb4684d30951ee2a73efcad8b56b4fccde75a538ae",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3452:  "Chan.Hypotheses.DynamicsInputs.mk.inj": "f236e6e0bb33c2304de435c78617d95b6511b56d70960339ab66de202de70251",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3453:  "Chan.Hypotheses.DynamicsInputs.mk.injEq": "9d511c83e699ce7e01be651e118b0994184ea5b6afb6aee7121dffc6554e5ea2",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3454:  "Chan.Hypotheses.DynamicsInputs.mk.noConfusion": "3cf20e3ab12630e89190f6cca5fcff395208f877616e2c0669879c38a75c6be0",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3455:  "Chan.Hypotheses.DynamicsInputs.mk.sizeOf_spec": "58b59c256fb4c9d4c45edc78de874fe41a243a391b1574f8a42e9d5a9155d0a8",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3456:  "Chan.Hypotheses.DynamicsInputs.noConfusion": "b2deb3a388dbe06680484c98f4a2ff22863d02aa4e5fc1bff754eef34ec85a67",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3457:  "Chan.Hypotheses.DynamicsInputs.noConfusionType": "b36144ac6e92a2bca08da25687e1f217d1a27c7de1aecdaee6f763b6b9b72e9f",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3458:  "Chan.Hypotheses.DynamicsInputs.onset": "91f05353cbb35d9ca77f346da369f8ccf5d9af7677edda2b3d91ca8c6100f0a3",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3459:  "Chan.Hypotheses.DynamicsInputs.price": "c08329acc64feca51b2959ca627385935c58075ad31d7b6c3b1e0a0a4f2f2543",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3460:  "Chan.Hypotheses.DynamicsInputs.readStage": "5c1bb29bddd3237399c9945be4354300e3545bafc5f0a48a26624b191838864c",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3461:  "Chan.Hypotheses.DynamicsInputs.rec": "8844b5cca56d1aa4ac93d53eff312fc30a217cfb5d04290a083ef261be1870b0",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3462:  "Chan.Hypotheses.DynamicsInputs.recOn": "58686d4d232cec9913ca93c8b81d17cddd668195d365015ba88483d92a81606f",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3463:  "Chan.Hypotheses.DynamicsInputs.residual": "dfb89e647b032bd250880575abf60805629675f503b94c333cde6ccf57a7a3d4",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3464:  "Chan.Hypotheses.DynamicsInputs.restore": "06090fcdca3afb474341242bbc46f2084c4fcc3e8be46c746a84015c18d293db",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3465:  "Chan.Hypotheses.DynamicsInputs.rule": "467d3715d22ece7c298ca6067e8326bbba1f4e5e8698c074615712234aa20968",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3466:  "Chan.Hypotheses.DynamicsInputs.side": "56a3818ef2d51ccbfa371f798b42e29c6c9f50ddd9ba455f6b896a14f4d2d130",
+/Volumes/AgentStorage/fm/tmp/work-2484-b17/repo/formal_math/statement-lock.json:3467:  "Chan.Hypotheses.DynamicsInputs.thrustBudget": "a2128f7c99579b160ad94b6a9dcbde71ac8c875f00f964bb3c8c9407b98ff8ac",

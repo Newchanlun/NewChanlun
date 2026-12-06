@@ -456,4 +456,4 @@ theorem pipeline_main_confirmed_stable_kline_of_pen_prefix (policy : InitInclude
 
 ## 镜像提交 SHA
 
-同步脚本推送后将返回的提交号写入本地本节。
+`8bf9b8f2ed9598b34d44532c2e7c24c3af6aaace`（`wip/fm-pre-research-mirror`，审计正文及证据的镜像提交；本行按约定在推送后写入）。

@@ -1,0 +1,57 @@
+{
+  "option_A_delete": {
+    "compile_ok": true,
+    "removed": {
+      "Chan.Hypotheses.DivReturnsToCenterStmt": "2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964"
+    },
+    "added": {},
+    "changed": {}
+  },
+  "option_A_inplace": {
+    "compile_ok": true,
+    "removed": {},
+    "added": {},
+    "changed": {
+      "Chan.Hypotheses.DivReturnsToCenterStmt": {
+        "old": "2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964",
+        "new": "a83e8b6ec65c9b1267dd4edd43999b49309cc9dbfedae62c11564e0ebeb13a87"
+      }
+    }
+  },
+  "option_B_B2": {
+    "compile_ok": true,
+    "removed": {
+      "Chan.Hypotheses.DivReturnsToCenterStmt": "2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964"
+    },
+    "added": {
+      "Chan.Hypotheses.DivImpliesFiniteExhaustionHyp": "c03167163d7dddaa14d504e51b2aa0aaa704990e6e0cad49439a018f5fb2f125"
+    },
+    "changed": {}
+  },
+  "option_B_B1": {
+    "compile_ok": true,
+    "removed": {
+      "Chan.Hypotheses.DivReturnsToCenterStmt": "2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964"
+    },
+    "added": {
+      "Chan.Hypotheses.DivImpliesExhaustionHyp": "c218a579d93acb689868f885d2b8bf7dd36c4f0d38d1b0fbd68ab4025cc047f5"
+    },
+    "changed": {}
+  },
+  "option_B_B3": {
+    "compile_ok": true,
+    "removed": {
+      "Chan.Hypotheses.DivReturnsToCenterStmt": "2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964"
+    },
+    "added": {
+      "Chan.Hypotheses.DivImpliesExhaustionUnderDynHyp": "aff784c809962770f2f8a9c890ddd4554c06cb211259ed32fd517aa7685a6691"
+    },
+    "changed": {}
+  },
+  "option_C_keep": {
+    "compile_ok": true,
+    "removed": {},
+    "added": {},
+    "changed": {}
+  }
+}
