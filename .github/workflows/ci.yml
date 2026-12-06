@@ -380,7 +380,7 @@ jobs:
       - uses: ./.github/actions/rust-job-setup
         id: setup
 
-      # #1875：8 项互不依赖且不触碰 rust/target 的单线程脚本、源码机检与 rustfmt 检查并发执行
+      # #1875：9 项互不依赖且不触碰 rust/target 的单线程脚本、源码机检与 rustfmt 检查并发执行
       #   （逐项独立落日志、按固定顺序展开并逐项核退出码，任一失败即红、绝不掩盖），将串行 ~37 s 压至 ~10–12 s，
       #   同时在 5 档 cargo check 之前更早暴露格式与生产隔离问题。
       - name: Parallel script self-tests, #1640 source checks, and cargo fmt (#1141/#1588/#1640/#611/#1875)
@@ -394,6 +394,7 @@ jobs:
             "Test s_session shard planner (#1588)"
             "Test #1488 named-lock runner (#1875)"
             "Test prebuilt Native bin helper (#1875)"
+            "Test default non-lib target resolver (#1875)"
             "生产增量构建无测试钩子（#1640）"
             "产物禁串清单与源码一致（#1640）"
             "生产增量构建无测试钩子检查器单测（#1640）"
@@ -404,9 +405,10 @@ jobs:
           (cd rust && python3 ../.github/scripts/test_test_shard.py -v) >"$log_dir/1.log" 2>&1 & pids+=($!)
           (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_run_1488_delta_ci.py' -v) >"$log_dir/2.log" 2>&1 & pids+=($!)
           (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_native_prebuilt_bin.py' -v) >"$log_dir/3.log" 2>&1 & pids+=($!)
-          python3 .github/scripts/check-prod-no-test-hooks.py >"$log_dir/4.log" 2>&1 & pids+=($!)
-          python3 .github/scripts/gen-prod-banned-literals.py --check . >"$log_dir/5.log" 2>&1 & pids+=($!)
-          python3 -m unittest discover -s .github/scripts -p 'test_check_prod_no_test_hooks*.py' >"$log_dir/6.log" 2>&1 & pids+=($!)
+          (cd rust && python3 -m unittest discover -s ../.github/scripts -p 'test_default_nonlib_targets.py' -v) >"$log_dir/4.log" 2>&1 & pids+=($!)
+          python3 .github/scripts/check-prod-no-test-hooks.py >"$log_dir/5.log" 2>&1 & pids+=($!)
+          python3 .github/scripts/gen-prod-banned-literals.py --check . >"$log_dir/6.log" 2>&1 & pids+=($!)
+          python3 -m unittest discover -s .github/scripts -p 'test_check_prod_no_test_hooks*.py' >"$log_dir/7.log" 2>&1 & pids+=($!)
           (
             set -x
             cd rust
@@ -420,7 +422,7 @@ jobs:
             df -B1 -T . || true
             du -sx -B1 target 2>/dev/null || true
             exit "$fmt_rc"
-          ) >"$log_dir/7.log" 2>&1 & pids+=($!)
+          ) >"$log_dir/8.log" 2>&1 & pids+=($!)
 
           rc=0
           for i in "${!names[@]}"; do
@@ -572,10 +574,39 @@ jobs:
 
       - uses: ./.github/actions/rust-job-setup
 
-      # #1563：--no-fail-fast——lib 目标的既有红（m3_partition_synthetic_holds，归 #1487/#1493）
-      # 不再让其后的 bin / tests 目标被跳过；本步仍按任一失败判红，不掩盖。
-      - name: cargo test — default targets
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --all-targets --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
+      # #1563/#1875：只编译并运行 --lib（-O1），其余全部默认 bin 与集成测试拆入 rust-test-default-bins（-O0，~35s）；
+      #   两作业并集由 default-nonlib-targets.py 经 cargo metadata 机械保真等于原 --all-targets（Belay 实测 1+57=58 套件、
+      #   3189 pass 逐项一致），同时避免把 57 个耗时 <1s 的 bin/test 目标按 -O1 优化编译。
+      - name: cargo test — default lib target
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --lib --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
+
+  # #810/#1875：默认特性下的全部 bin 与集成测试（与 rust-test-default --lib 互补，并集逐项等于原 --all-targets）。
+  #   全部 57 个非 lib 套件运行总耗时 <1s，保持本仓 -O0（第三方依赖复用 opt-level=2 只读缓存），Belay 实测 35s；
+  #   错峰排在 s-observer 之后不占 Wave-1 槽位，于 ~+115s 收尾，同入 ci-ok / rust-green。
+  rust-test-default-bins:
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+
+      - name: cargo test — default bins and integration tests
+        run: |
+          set -euo pipefail
+          python3 ../.github/scripts/default-nonlib-targets.py > "$RUNNER_TEMP/default-nonlib-targets.txt"
+          mapfile -t target_args < "$RUNNER_TEMP/default-nonlib-targets.txt"
+          test "${#target_args[@]}" -gt 0
+          echo "default non-lib target args (${#target_args[@]}): ${target_args[*]}"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked "${target_args[@]}" --no-fail-fast --jobs "${CI_CARGO_JOBS:-1}"
 
   # #1370：s_session 的 required-features 不在 default/backtest_bin 中启用。
   # 运行正式 S bin 的回归测试，不能只编译或以默认目标的通过代替。
@@ -2040,6 +2071,7 @@ jobs:
       - rust-check
       - rust-check-s-incremental
       - rust-test-default
+      - rust-test-default-bins
       - rust-test-s-session
       - rust-test-s-session-coverage
       - rust-build-s-native-bin
@@ -2069,7 +2101,7 @@ jobs:
           formal_math_only = outputs.get("formal_math_only")
           # Rust 作业仅在 rust=false 时允许 skipped；其余 4 个非 Rust 作业仅在 rust=false 且 formal_math_only=true 时
           # 允许 skipped；test（含 test_retired_references.py 与 test_tb02c_node_stdin.py）始终要求 success。
-          rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-s-session", "rust-test-s-session-coverage",
+          rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-default-bins", "rust-test-s-session", "rust-test-s-session-coverage",
                        "rust-build-s-native-bin", "rust-build-s-session-bin", "rust-test-s-native",
                        "rust-test-s-session-extra-groups", "rust-test-production-session", "rust-prod-artifact-hooks-1640",
                        "s-sequence-1488", "s-fields-native-1488", "s-fields-native-1488-lib"}
@@ -2096,6 +2128,7 @@ jobs:
       - rust-check
       - rust-check-s-incremental
       - rust-test-default
+      - rust-test-default-bins
       - rust-test-s-session
       - rust-test-s-session-coverage
       - rust-build-s-native-bin
