@@ -743,8 +743,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 4 片并行执行，直接复跑 rust-build-s-native-bin 产物。
-  #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt 去重清单执行；
+  # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 6 片并行执行，直接复跑 rust-build-s-native-bin 产物。
+  #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt
+  #   （80 条 A/B/C 具名锁 + s-fields-native-1488 已用同一预构建二进制逐名核验的 5 条 native-fields/native-union 锁）去重执行；
+  #   增量测试均不调用 node（唯一调用 node 的 tb02c_verify 属基线 s_session 测试，在 rust-test-s-session 执行），故免装 Node.js；
   #   产物保留 30 天覆盖失败分片单独重跑窗口；解包至 $HOME/s-native-prebuilt（避开 Boat _work/_temp 执行限制）；
   #   跨 runner 类型（Boat vs 托管）重跑由 unpack-and-verify 显式拒绝，需全量重跑以在目标 runner 重建。
   #   与 s-fields-native-1488 保持相同的 needs.changes.outputs.rust == 'true' 门控。
@@ -755,7 +757,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["0/4", "1/4", "2/4", "3/4"]
+        part: ["0/6", "1/6", "2/6", "3/6", "4/6", "5/6"]
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
@@ -770,13 +772,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Pin Node.js for tests that spawn node (#1875)
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.22.2"
-      - name: Record the node that tests will spawn (#1875)
-        run: |
-          n=$(command -v node); echo "node=$n -> $(readlink -f "$n") $(node --version) sha=$(sha256sum "$(readlink -f "$n")" | cut -c1-16)"
       - name: Download prebuilt Native test binary (#1875)
         uses: actions/download-artifact@v4
         with:
@@ -799,6 +794,13 @@ jobs:
           python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
             | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
             > "$RUNNER_TEMP/native-1488-locks.txt"
+          cat <<'EOF' >> "$RUNNER_TEMP/native-1488-locks.txt"
+          bin v3::object_index::tests::native_candidate_fields_component_exact_metadata_slot_and_late_null_gates
+          bin v3::object_index::tests::native_candidate_fields_internal_record_json_edge_gate_and_real_wire_sql_failure
+          bin v3::object_index::tests::native_candidate_union_second_root_errors_have_no_put_or_future_wire_repair_and_budget_refuses
+          bin v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads
+          bin v3::prepared::tests::native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision
+          EOF
           echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
           CI_DELTA_TARGETS=bin \
           CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
@@ -1471,31 +1473,32 @@ jobs:
             --out-bin "$prebuilt_bin" \
             --write-env "$GITHUB_ENV"
           echo "CARGO_MANIFEST_DIR=$PWD" >> "$GITHUB_ENV"
-      - name: Run Native candidate fields and union locks (#1488 bin)
+      - name: Run Native candidate fields, union, and exact A B C bin locks (#1488 bin)
         run: |
           set -euo pipefail
           run_logged() {
             local phase=$1
-            shift
+            local exit_file=$2
+            shift 2
             set +e
-            "$@" 2>&1 | tee "$RUNNER_TEMP/1488-$phase.log"
-            local statuses=("${PIPESTATUS[@]}")
+            "$@" > "$RUNNER_TEMP/1488-$phase.log" 2>&1
+            local cmd_rc=$?
             set -e
-            echo "phase=$phase command_exit_code=${statuses[0]} tee_exit_code=${statuses[1]}"
-            printf 'phase=%s command_exit_code=%s tee_exit_code=%s\n' "$phase" "${statuses[0]}" "${statuses[1]}" >> "$RUNNER_TEMP/1488-exit-codes.log"
-            if (( statuses[0] != 0 )); then return "${statuses[0]}"; fi
-            return "${statuses[1]}"
+            printf 'phase=%s command_exit_code=%s tee_exit_code=0\n' "$phase" "$cmd_rc" >> "$exit_file"
+            return "$cmd_rc"
           }
           run_suite() {
             local suite=$1 filter=$2 binary=$PREBUILT_NATIVE_BIN
+            local exit_file="$RUNNER_TEMP/1488-exit-codes-$suite.log"
+            : > "$exit_file"
             if [[ ! -x "$binary" ]]; then
               echo "::error::Prebuilt Native test binary missing or not executable: $binary"
               return 1
             fi
-            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" | tee "$RUNNER_TEMP/1488-$suite-binary.log"
+            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
             printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" | sha256sum --check -
-            run_logged "$suite-list" "$binary" "$filter" --list --format pretty
-            run_logged "$suite" "$binary" "$filter" --format pretty --color never --show-output
+            run_logged "$suite-list" "$exit_file" "$binary" "$filter" --list --format pretty
+            run_logged "$suite" "$exit_file" "$binary" "$filter" --format pretty --color never --show-output
             printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" | sha256sum --check -
           }
           require_passed() {
@@ -1512,28 +1515,43 @@ jobs:
               }
             done
           }
-          # #1875：本作业只跑 --bin 锁（native-fields、native-union 与 --target bin 具名锁）；
+          # #1875：native-fields（2 条）、native-union（3 条）与 80 条 A/B/C 具名锁并发运行于同一已验证预构建二进制，
+          #   各自写独立日志与退出码文件，全部 wait 逐一检查退出码与逐名成功收据（绝不掩盖任一失败）；
           #   --lib（native-path 与 --target lib 具名锁）拆入下方错峰作业 s-fields-native-1488-lib 并行执行。
-          run_suite native-fields native_candidate_fields
+          : > "$RUNNER_TEMP/1488-exit-codes-native-fields.log"
+          : > "$RUNNER_TEMP/1488-exit-codes-native-union.log"
+          (run_suite native-fields native_candidate_fields) > "$RUNNER_TEMP/1488-native-fields-driver.log" 2>&1 &
+          pid_fields=$!
+          (run_suite native-union native_candidate_union) > "$RUNNER_TEMP/1488-native-union-driver.log" 2>&1 &
+          pid_union=$!
+          rc_abc=0
+          python3 ../.github/scripts/run-1488-delta-ci.py \
+            --mode Native \
+            --target bin \
+            --prebuilt-bin "$PREBUILT_NATIVE_BIN" \
+            --prebuilt-artifact "$RUNNER_TEMP/s-native-bin" \
+            --expected-binary-sha256 "$PREBUILT_NATIVE_SHA256" \
+            --expected-metadata-sha256 "$PREBUILT_NATIVE_METADATA_SHA256" \
+            --output "$RUNNER_TEMP/1488-abc-Native" || rc_abc=$?
+          rc_fields=0
+          wait "$pid_fields" || rc_fields=$?
+          rc_union=0
+          wait "$pid_union" || rc_union=$?
+          cat "$RUNNER_TEMP/1488-exit-codes-native-fields.log" "$RUNNER_TEMP/1488-exit-codes-native-union.log" > "$RUNNER_TEMP/1488-exit-codes.log"
+          cat "$RUNNER_TEMP/1488-native-fields-driver.log" "$RUNNER_TEMP/1488-native-fields.log" || true
+          cat "$RUNNER_TEMP/1488-native-union-driver.log" "$RUNNER_TEMP/1488-native-union.log" || true
+          cat "$RUNNER_TEMP/1488-exit-codes.log" || true
+          echo "summary: rc_fields=$rc_fields rc_union=$rc_union rc_abc=$rc_abc"
+          (( rc_fields == 0 ))
           require_passed native-fields \
             v3::object_index::tests::native_candidate_fields_component_exact_metadata_slot_and_late_null_gates \
             v3::object_index::tests::native_candidate_fields_internal_record_json_edge_gate_and_real_wire_sql_failure
-          run_suite native-union native_candidate_union
+          (( rc_union == 0 ))
           require_passed native-union \
             v3::object_index::tests::native_candidate_union_second_root_errors_have_no_put_or_future_wire_repair_and_budget_refuses \
             v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads \
             v3::prepared::tests::native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision
-      - name: Run exact Native A B C bin locks (#1488)
-        if: ${{ !cancelled() }}
-        run: >-
-          python3 ../.github/scripts/run-1488-delta-ci.py
-          --mode Native
-          --target bin
-          --prebuilt-bin "$PREBUILT_NATIVE_BIN"
-          --prebuilt-artifact "$RUNNER_TEMP/s-native-bin"
-          --expected-binary-sha256 "$PREBUILT_NATIVE_SHA256"
-          --expected-metadata-sha256 "$PREBUILT_NATIVE_METADATA_SHA256"
-          --output "$RUNNER_TEMP/1488-abc-Native"
+          (( rc_abc == 0 ))
       - name: Upload Native fixed-field bin lock logs (#1488)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
