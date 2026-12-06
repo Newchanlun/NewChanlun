@@ -511,12 +511,12 @@ jobs:
           [ "$n" -gt 0 ] || { echo "::error title=Empty backtest_bin scope::no theta_v0::nautilus tests listed" >&2; exit 1; }
           "$tel" cargo "${scoped[@]}" -- theta_v0::nautilus::
 
-  # #1875：将 s_incremental 与 s_capture_native_testonly 两档 -D warnings 检查（合计 ~86 s）从 rust-check 拆入第二波，
-  #   接在 test（~97 s）释放并发槽后启动；与 rust-check 共享同一 CI_SKIP_DEP_OPT2=1 只读依赖缓存，不抢占首批 20 并发槽，
-  #   将 rust-check 关键路径从 ~275 s 压至 ~186 s / ~219 s，全部 5 档 cargo check 覆盖不变。
+  # #1875：将 s_incremental 与 s_capture_native_testonly 两档 -D warnings 检查（合计 ~87 s）从 rust-check 拆为独立作业；
+  #   因 rust-test-s-session 4 片改为复用 rust-build-s-session-bin 释放 3 个 Wave-1 槽位，本作业直接排入首批并发，
+  #   与 rust-check 共享同一 CI_SKIP_DEP_OPT2=1 只读依赖缓存，全部 5 档 cargo check 覆盖不变。
   rust-check-s-incremental:
-    needs: [changes, test]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
@@ -590,8 +590,45 @@ jobs:
   #   （Boat 9950X 约 258 s、托管约 553 s），同片其余测试摊在另外 3 个线程上；按实测权重 LPT，2 片为 [1086, 1086]、
   #   4 片为 [841, 444, 444, 444]（Belay 串行秒），最长片仍是 tb02c 那条。Boat 每轮因此少起 2 台机器
   #   （每小时 210 次启动上限下，一轮 CI 约 19 次）。
-  rust-test-s-session:
+  # #1875：基准 s_session --bin 只编译一次（-O1）并打包上传（含 s_structure_session.zst 与 bin.base 列表），
+  #   同时供 rust-test-s-session 分片复跑与 rust-test-s-native 增量集合基准对拍使用；取代原 4 片各自重复编译
+  #   s_session bin 与独立 rust-build-s-session-base-list 作业，释放 3 个 Wave-1 并发槽。
+  rust-build-s-session-bin:
     needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: rust-build-s-session-bin
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CI_OWN_OPT_LEVEL1: "1"
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - *rust-checkout
+      - uses: ./.github/actions/rust-job-setup
+      - name: Compile and package s_session base bin (#1875)
+        run: |
+          set -euo pipefail
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/base-bin-build.json"
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
+            --profile base \
+            --build-log "$RUNNER_TEMP/base-bin-build.json" \
+            --rust-dir . \
+            --out-dir "$RUNNER_TEMP/s-session-bin-artifact"
+      - name: Upload prebuilt s_session test binary (#1875)
+        uses: actions/upload-artifact@v4
+        with:
+          name: s-session-bin-test
+          path: ${{ runner.temp }}/s-session-bin-artifact
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+
+  rust-test-s-session:
+    needs: [changes, rust-build-s-session-bin]
     if: needs.changes.outputs.rust == 'true'
     name: rust-test-s-session (shard ${{ matrix.shard }})
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
@@ -603,9 +640,8 @@ jobs:
       matrix:
         shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2, 3]') }}
     env:
-      CARGO_INCREMENTAL: "0"
       S_SESSION_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '4' }}
-      CI_OWN_OPT_LEVEL1: "1"
+      RUST_TEST_THREADS: "4"
     defaults:
       run:
         working-directory: rust
@@ -613,17 +649,46 @@ jobs:
     steps:
       - *rust-checkout
 
-      - uses: ./.github/actions/rust-job-setup
+      - name: Set up Python 3.13 (#1323)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Pin Node.js for tests that spawn node (#1875)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.2"
+
+      - name: Record the node that tests will spawn (#1875)
+        run: |
+          n=$(command -v node); echo "node=$n -> $(readlink -f "$n") $(node --version) sha=$(sha256sum "$(readlink -f "$n")" | cut -c1-16)"
+
+      - name: Download prebuilt s_session test binary (#1875)
+        uses: actions/download-artifact@v4
+        with:
+          name: s-session-bin-test
+          path: ${{ runner.temp }}/s-session-bin
+
+      - name: Verify and unpack prebuilt s_session test binary (#1875)
+        run: |
+          set -euo pipefail
+          prebuilt_bin="$HOME/s-session-prebuilt/s_structure_session"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --profile base \
+            --bin-artifact "$RUNNER_TEMP/s-session-bin" \
+            --rust-dir . \
+            --out-bin "$prebuilt_bin" \
+            --write-env "$GITHUB_ENV"
 
       - name: cargo test — s_session 正式结构会话 分片 ${{ matrix.shard }}（#1370、#1588）
         run: >-
-          ../.github/scripts/run-cargo-with-telemetry.sh
           python3 ../.github/scripts/test-shard.py run
           --index ${{ matrix.shard }} --count "$S_SESSION_SHARDS"
           --weights ../.github/scripts/s-session-test-weights.tsv
           --out "$RUNNER_TEMP/s-session-shard"
           --skip v3::financial_session
-          -- --locked --features s_session --bin s_structure_session --jobs "${CI_CARGO_JOBS:-1}"
+          --prebuilt-bin "$PREBUILT_BASE_BIN"
+          --expected-binary-sha256 "$PREBUILT_BASE_SHA256"
 
       - name: Upload shard plan and results (#1588)
         if: ${{ !cancelled() }}
@@ -708,50 +773,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # #1875：基准 s_session --bin 测试名列表单独以 -O0 轻量生成（~98s），排在 s-observer（Wave-1，~55s）之后，
-  #   比 rust-build-s-native-bin（~181s）更早收尾（~155s），避免拖慢 rust-test-s-native 4 片；
-  #   rust=true 时 s-observer 必跑（formal_math_only=false），失败亦照常执行。
-  rust-build-s-session-base-list:
-    needs: [changes, s-observer]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
-    name: rust-build-s-session-base-list
-    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
-    timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: "0"
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - *rust-checkout
-      - uses: ./.github/actions/rust-job-setup
-      - name: Compile s_session base bin and record test list (#1875)
-        run: |
-          set -euo pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/base-bin-build.json"
-          python3 ../.github/scripts/native-prebuilt-bin.py package-list \
-            --build-log "$RUNNER_TEMP/base-bin-build.json" \
-            --rust-dir . \
-            --out-dir "$RUNNER_TEMP/s-session-base-list-artifact"
-      - name: Upload s_session base bin test list (#1875)
-        uses: actions/upload-artifact@v4
-        with:
-          name: s-session-base-bin-list
-          path: ${{ runner.temp }}/s-session-base-list-artifact
-          overwrite: true
-          if-no-files-found: error
-          retention-days: 30
-
   # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 6 片并行执行，直接复跑 rust-build-s-native-bin 产物。
   #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt
   #   （80 条 A/B/C 具名锁 + s-fields-native-1488 已用同一预构建二进制逐名核验的 5 条 native-fields/native-union 锁）去重执行；
-  #   增量测试均不调用 node（唯一调用 node 的 tb02c_verify 属基线 s_session 测试，在 rust-test-s-session 执行），故免装 Node.js；
+  #   增量测试均不调用 node（调用 node 的 tb02b/tb02c 属基线 s_session 测试，在 rust-test-s-session 执行），故免装 Node.js；
   #   产物保留 30 天覆盖失败分片单独重跑窗口；解包至 $HOME/s-native-prebuilt（避开 Boat _work/_temp 执行限制）；
   #   跨 runner 类型（Boat vs 托管）重跑由 unpack-and-verify 显式拒绝，需全量重跑以在目标 runner 重建。
   #   与 s-fields-native-1488 保持相同的 needs.changes.outputs.rust == 'true' 门控。
   rust-test-s-native:
-    needs: [changes, rust-build-s-native-bin, rust-build-s-session-base-list]
+    needs: [changes, rust-build-s-native-bin, rust-build-s-session-bin]
     if: needs.changes.outputs.rust == 'true'
     name: rust-test-s-native (${{ matrix.part }})
     strategy:
@@ -777,10 +807,10 @@ jobs:
         with:
           name: s-native-bin-test
           path: ${{ runner.temp }}/s-native-bin
-      - name: Download s_session base bin test list (#1875)
+      - name: Download s_session base bin artifact for base test list (#1875)
         uses: actions/download-artifact@v4
         with:
-          name: s-session-base-bin-list
+          name: s-session-bin-test
           path: ${{ runner.temp }}/s-session-base-list
       - name: Verify prebuilt binary and run s_capture_native_testonly delta shard (#1394/#1875)
         run: |
@@ -1108,12 +1138,12 @@ jobs:
 
   # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
   #   Cargo.toml 的 release profile 不设 strip，符号表保留。
-  # #1875：原附于 rust-test-production-session 末尾串行执行（~110 s，使该作业总时长 ~237 s）；拆为独立错峰作业
-  #   （排在 s-observer ~49 s 之后，与 s-sequence-1488 同波，首批并发仍 ≤20），保持 Cargo.toml 默认 release opt-level=3
-  #   产物，复用 rust-test-s-session-extra-groups 在 main 预热的 s_session release 第三方依赖缓存，并同入 ci-ok / rust-green。
+  # #1875：原附于 rust-test-production-session 末尾串行执行（~110 s）；拆为独立作业后，因 rust-test-s-session 4 片
+  #   改为复用 rust-build-s-session-bin 释放 3 个 Wave-1 槽位，直接排入首批并发，保持 Cargo.toml 默认 release
+  #   opt-level=3 产物，只读复用 rust-test-s-session-extra-groups 在 main 预热的 release 第三方依赖缓存，同入 ci-ok / rust-green。
   rust-prod-artifact-hooks-1640:
-    needs: [changes, s-observer]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
@@ -1584,13 +1614,13 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-  # #1488/#1875：Native --lib 锁（native-path + 23 条 lib A/B/C 具名锁）独立于上方 bin 作业并错峰排在 sandcastle-ts（Wave-1，~116s）之后
-  #   （~88s，无下游作业，~217s 内结束），释放 t=56s Wave-2 首槽给 s-sequence-1488（Owned/Plain），
-  #   统一以 -O0 编译本仓 lib（debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
+  # #1488/#1875：Native --lib 锁（native-path + 23 条 lib A/B/C 具名锁）独立于上方 bin 作业；因 rust-build-s-session-bin
+  #   释放 3 个 Wave-1 槽位，直接排入首批并发（不再挂在 sandcastle-ts 下游），统一以 -O0 编译本仓 lib
+  #   （debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
   #   在 push main 写入 1488-native-deps-v1 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
   s-fields-native-1488-lib:
-    needs: [changes, sandcastle-ts]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     name: "#1488 固定字段共享核 (Native lib)"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -1843,10 +1873,9 @@ jobs:
     # formal 无 Mathlib（lakefile.toml packages=[]），构建轻：本机 macOS arm64 实测
     # 冷启动 lake build 12.2s（090 照实：CI ubuntu 未实测，预期分钟级，大头是
     # elan 工具链下载，已由 cache 兜住；若实测超 10 分钟需加 formal/.lake/build 缓存）。
-    # #1875：错峰排在 sandcastle-ts（~136–147 s）之后，把 t=57 s 与 t=116 s 的 Wave-2 槽位让给
-    #   rust-build-s-session-base-list 与 s-sequence-1488（Plain/Owned），本作业 ~61 s 仍于 ~210 s 收尾、
-    #   不入关键路径；formal_math_only!=true 时 sandcastle-ts 与本作业门控相同，即使失败本作业仍照常执行。
-    needs: [changes, sandcastle-ts]
+    # #1875：错峰排在 s-observer（~45 s）之后，不再挂在 sandcastle-ts 下游，与 s-sequence-1488（Plain/Owned）同波；
+    #   本作业 ~61 s 仍于 ~115 s 收尾、不入关键路径；formal_math_only!=true 时 s-observer 与本作业门控相同，即使失败本作业仍照常执行。
+    needs: [changes, s-observer]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.formal_math_only != 'true'
     runs-on: ubuntu-latest
 
@@ -2009,7 +2038,7 @@ jobs:
       - rust-test-s-session
       - rust-test-s-session-coverage
       - rust-build-s-native-bin
-      - rust-build-s-session-base-list
+      - rust-build-s-session-bin
       - rust-test-s-native
       - rust-test-s-session-extra-groups
       - rust-test-production-session
@@ -2036,7 +2065,7 @@ jobs:
           # Rust 作业仅在 rust=false 时允许 skipped；其余 4 个非 Rust 作业仅在 rust=false 且 formal_math_only=true 时
           # 允许 skipped；test（含 test_retired_references.py 与 test_tb02c_node_stdin.py）始终要求 success。
           rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-s-session", "rust-test-s-session-coverage",
-                       "rust-build-s-native-bin", "rust-build-s-session-base-list", "rust-test-s-native",
+                       "rust-build-s-native-bin", "rust-build-s-session-bin", "rust-test-s-native",
                        "rust-test-s-session-extra-groups", "rust-test-production-session", "rust-prod-artifact-hooks-1640",
                        "s-sequence-1488", "s-fields-native-1488", "s-fields-native-1488-lib"}
           formal_skip_non_rust = {"s-observer", "fixture-drift", "sandcastle-ts", "deepagents-pilot"}
@@ -2065,7 +2094,7 @@ jobs:
       - rust-test-s-session
       - rust-test-s-session-coverage
       - rust-build-s-native-bin
-      - rust-build-s-session-base-list
+      - rust-build-s-session-bin
       - rust-test-s-native
       - rust-test-s-session-extra-groups
       - rust-test-production-session
