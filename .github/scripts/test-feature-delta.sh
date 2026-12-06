@@ -12,7 +12,22 @@ if (( $# != 1 )); then
   exit 64
 fi
 readonly feature="$1"
-readonly base_features="s_session"
+# #1875：CI_DELTA_BASE_FEATURES（可选，默认 s_session）允许在保证必含 s_session 且非预构建模式的前提下
+#   附加只减编译面、不改 delta 集合的测试窄库 feature（如 s_content_slim_lib_testonly）；非法值 fail-closed 退出 64。
+readonly base_features_explicit="${CI_DELTA_BASE_FEATURES+1}"
+readonly base_features="${CI_DELTA_BASE_FEATURES-s_session}"
+if ! [[ "$base_features" =~ ^[A-Za-z0-9_]+(,[A-Za-z0-9_]+)*$ ]]; then
+  echo "::error title=Invalid CI_DELTA_BASE_FEATURES::CI_DELTA_BASE_FEATURES must be a comma-separated feature list (got '$base_features')" >&2
+  exit 64
+fi
+if [[ ",$base_features," != *",s_session,"* ]]; then
+  echo "::error title=Invalid CI_DELTA_BASE_FEATURES::CI_DELTA_BASE_FEATURES must include s_session (got '$base_features')" >&2
+  exit 64
+fi
+if [[ ",$base_features," == *",$feature,"* ]]; then
+  echo "::error title=Invalid CI_DELTA_BASE_FEATURES::CI_DELTA_BASE_FEATURES must not already include target feature '$feature' (got '$base_features')" >&2
+  exit 64
+fi
 # #1875：CI_DELTA_SKIP_FILE（可选）每行「<lib|bin> <测试全名>」，列出同一 CI 内另有作业以相同 features 逐名精确执行的测试
 #   （同为 dev 档，但对方依赖优化级别与进程模型不同：每条单独进程、--exact），这里不再重复执行。
 #   「新增集合为空即失败」与「特性移除测试」两道门仍按完整集合判定；跳过条数写进日志。
@@ -60,6 +75,10 @@ if [[ -n "$prebuilt_bin" || -n "$prebuilt_base_list" || -n "$prebuilt_feature_li
   fi
   if [[ "$targets_spec" != "bin" ]]; then
     echo "::error title=Invalid prebuilt delta targets::prebuilt mode requires CI_DELTA_TARGETS=bin (got '$targets_spec')" >&2
+    exit 64
+  fi
+  if [[ -n "$base_features_explicit" ]]; then
+    echo "::error title=Invalid prebuilt delta base features::CI_DELTA_BASE_FEATURES cannot be set in prebuilt mode" >&2
     exit 64
   fi
   if [[ ! -f "$prebuilt_bin" || ! -x "$prebuilt_bin" ]]; then
