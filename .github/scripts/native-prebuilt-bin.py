@@ -245,30 +245,23 @@ def cmd_package_list(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
-    rust_dir = args.rust_dir.resolve()
-    repo_dir = rust_dir.parent
-    bin_artifact = args.bin_artifact.resolve()
-    base_artifact = args.base_artifact.resolve()
-    out_bin = args.out_bin.resolve()
-
-    head, tree = git_identity(repo_dir)
-
+def _verify_and_unpack_bin(
+    bin_artifact: Path,
+    rust_dir: Path,
+    out_bin: Path,
+    head: str,
+    tree: str,
+) -> tuple[dict, str, list[str]]:
     bin_meta = json.loads((bin_artifact / "metadata.json").read_text(encoding="utf-8"))
-    base_meta = json.loads((base_artifact / "base-metadata.json").read_text(encoding="utf-8"))
-
     if bin_meta.get("schema") != "s-native-prebuilt-bin/1" or bin_meta.get("profile") != "native":
-        raise ValueError(f"invalid bin metadata schema/profile: {bin_meta.get('schema')}/{bin_meta.get('profile')}")
-    if base_meta.get("schema") != "s-session-base-bin-list/1" or base_meta.get("profile") != "base":
-        raise ValueError(f"invalid base metadata schema/profile: {base_meta.get('schema')}/{base_meta.get('profile')}")
-
-    for label, meta in (("native", bin_meta), ("base", base_meta)):
-        if meta.get("github_sha") != head or meta.get("git_tree") != tree:
-            raise ValueError(
-                f"{label} artifact git identity mismatch: "
-                f"artifact=({meta.get('github_sha')}, {meta.get('git_tree')}) vs checkout=({head}, {tree})"
-            )
-
+        raise ValueError(
+            f"invalid bin metadata schema/profile: {bin_meta.get('schema')}/{bin_meta.get('profile')}"
+        )
+    if bin_meta.get("github_sha") != head or bin_meta.get("git_tree") != tree:
+        raise ValueError(
+            f"native artifact git identity mismatch: "
+            f"artifact=({bin_meta.get('github_sha')}, {bin_meta.get('git_tree')}) vs checkout=({head}, {tree})"
+        )
     if bin_meta.get("runner_environment", "") != os.environ.get("RUNNER_ENVIRONMENT", ""):
         raise ValueError(
             f"runner_environment mismatch: built on {bin_meta.get('runner_environment')!r}, "
@@ -279,17 +272,14 @@ def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
             f"manifest_dir mismatch: built at {bin_meta.get('manifest_dir')!r}, "
             f"runner at {str(rust_dir)!r}"
         )
-    if frozenset(bin_meta.get("features", [])) != FEATURE_CLOSURES["native"]:
-        raise ValueError(f"native metadata features mismatch: {bin_meta.get('features')}")
-    if frozenset(base_meta.get("features", [])) != FEATURE_CLOSURES["base"]:
-        raise ValueError(f"base metadata features mismatch: {base_meta.get('features')}")
+    features = bin_meta.get("features")
+    if not isinstance(features, list) or frozenset(features) != FEATURE_CLOSURES["native"]:
+        raise ValueError(f"native metadata features mismatch: {features!r}")
 
-    base_list = base_artifact / "bin.base"
     feature_list = bin_artifact / "bin.feature"
-    if sha256_file(base_list) != base_meta.get("list_sha256"):
-        raise ValueError("bin.base sha256 mismatch")
     if sha256_file(feature_list) != bin_meta.get("list_sha256"):
         raise ValueError("bin.feature sha256 mismatch")
+    expected_names = [line for line in feature_list.read_text(encoding="utf-8").splitlines() if line]
 
     archive_name = bin_meta.get("archive_name")
     if not isinstance(archive_name, str) or "/" in archive_name or "\\" in archive_name or archive_name in ("", ".", ".."):
@@ -308,6 +298,66 @@ def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
         raise ValueError(
             f"unpacked binary sha256 mismatch: got {actual_bin_sha}, expected {bin_meta.get('binary_sha256')}"
         )
+    return bin_meta, actual_bin_sha, expected_names
+
+
+def cmd_unpack_bin(args: argparse.Namespace) -> int:
+    rust_dir = args.rust_dir.resolve()
+    repo_dir = rust_dir.parent
+    bin_artifact = args.bin_artifact.resolve()
+    out_bin = args.out_bin.resolve()
+
+    head, tree = git_identity(repo_dir)
+    bin_meta, actual_bin_sha, expected_names = _verify_and_unpack_bin(
+        bin_artifact, rust_dir, out_bin, head, tree
+    )
+    actual_names = list_binary_tests(out_bin, rust_dir)
+    if actual_names != expected_names:
+        out_bin.unlink(missing_ok=True)
+        raise ValueError(
+            f"unpacked binary --list mismatch against bin.feature "
+            f"(actual={len(actual_names)}, expected={len(expected_names)})"
+        )
+    if bin_meta.get("test_count") != len(actual_names):
+        out_bin.unlink(missing_ok=True)
+        raise ValueError(
+            f"unpacked binary test_count mismatch: metadata={bin_meta.get('test_count')} vs actual={len(actual_names)}"
+        )
+
+    print(
+        f"verified prebuilt native bin: sha256={actual_bin_sha[:16]} "
+        f"manifest_dir={rust_dir} feature_tests={len(actual_names)}"
+    )
+    return 0
+
+
+def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
+    rust_dir = args.rust_dir.resolve()
+    repo_dir = rust_dir.parent
+    bin_artifact = args.bin_artifact.resolve()
+    base_artifact = args.base_artifact.resolve()
+    out_bin = args.out_bin.resolve()
+
+    head, tree = git_identity(repo_dir)
+
+    base_meta = json.loads((base_artifact / "base-metadata.json").read_text(encoding="utf-8"))
+    if base_meta.get("schema") != "s-session-base-bin-list/1" or base_meta.get("profile") != "base":
+        raise ValueError(f"invalid base metadata schema/profile: {base_meta.get('schema')}/{base_meta.get('profile')}")
+    if base_meta.get("github_sha") != head or base_meta.get("git_tree") != tree:
+        raise ValueError(
+            f"base artifact git identity mismatch: "
+            f"artifact=({base_meta.get('github_sha')}, {base_meta.get('git_tree')}) vs checkout=({head}, {tree})"
+        )
+    if frozenset(base_meta.get("features", [])) != FEATURE_CLOSURES["base"]:
+        raise ValueError(f"base metadata features mismatch: {base_meta.get('features')}")
+
+    base_list = base_artifact / "bin.base"
+    if sha256_file(base_list) != base_meta.get("list_sha256"):
+        raise ValueError("bin.base sha256 mismatch")
+
+    bin_meta, actual_bin_sha, _ = _verify_and_unpack_bin(
+        bin_artifact, rust_dir, out_bin, head, tree
+    )
 
     print(
         f"verified prebuilt native bin: sha256={actual_bin_sha[:16]} "
@@ -335,6 +385,12 @@ def main(argv: list[str] | None = None) -> int:
     p_list.add_argument("--target-dir", type=Path)
     p_list.add_argument("--out-dir", type=Path, required=True)
     p_list.set_defaults(func=cmd_package_list)
+
+    p_unpack_bin = sub.add_parser("unpack-bin", help="Verify and unpack Native bin artifact (with live --list check)")
+    p_unpack_bin.add_argument("--bin-artifact", type=Path, required=True)
+    p_unpack_bin.add_argument("--rust-dir", type=Path, default=Path("."))
+    p_unpack_bin.add_argument("--out-bin", type=Path, required=True)
+    p_unpack_bin.set_defaults(func=cmd_unpack_bin)
 
     p_unpack = sub.add_parser("unpack-and-verify", help="Verify and unpack Native bin + base list artifacts")
     p_unpack.add_argument("--bin-artifact", type=Path, required=True)

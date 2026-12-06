@@ -1242,6 +1242,63 @@ def select_binary(log: str, rust: Path, target_dir: Path, target: str, mode: str
             "target": meta, "manifest_path": artifact["manifest_path"]}
 
 
+def select_prebuilt_binary(
+    prebuilt_bin: Path,
+    metadata_path: Path,
+    rust: Path,
+    target: str,
+    mode: str,
+    checkout: dict,
+) -> dict:
+    """只接受经 rust-build-s-native-bin 打包且与当前 checkout/runner/feature 闭包逐项核验通过的预构建 bin。"""
+    if mode != "Native" or target != "bin":
+        raise ValueError(f"--prebuilt-bin 仅支持 Native/bin，实际为 {mode}/{target}")
+    meta = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if meta.get("schema") != "s-native-prebuilt-bin/1" or meta.get("profile") != "native":
+        raise ValueError(
+            f"预构建 metadata schema/profile 不符：{meta.get('schema')}/{meta.get('profile')}"
+        )
+    if meta.get("github_sha") != checkout.get("head") or meta.get("git_tree") != checkout.get("tree"):
+        raise ValueError(
+            f"预构建二进制 git 身份与当前 checkout 不符："
+            f"metadata=({meta.get('github_sha')}, {meta.get('git_tree')}) vs "
+            f"checkout=({checkout.get('head')}, {checkout.get('tree')})"
+        )
+    if meta.get("runner_environment", "") != os.environ.get("RUNNER_ENVIRONMENT", ""):
+        raise ValueError(
+            f"预构建二进制 runner_environment 不符："
+            f"built={meta.get('runner_environment')!r} vs current={os.environ.get('RUNNER_ENVIRONMENT', '')!r}"
+        )
+    if meta.get("manifest_dir") != str(rust.resolve()):
+        raise ValueError(
+            f"预构建二进制 manifest_dir 不符：{meta.get('manifest_dir')!r} vs {str(rust.resolve())!r}"
+        )
+    features = meta.get("features")
+    if not isinstance(features, list):
+        raise ValueError(f"预构建 metadata features 非列表：{features!r}")
+    check_feature_closure(mode, features)
+    binary = prebuilt_bin.resolve()
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise ValueError(f"预构建测试 executable 不存在或不可执行：{binary}")
+    digest, sig = _hash_and_stat(binary)
+    if sig is None:
+        raise ValueError("预构建测试 executable 散列期间身份不稳定或已替换")
+    if digest != meta.get("binary_sha256"):
+        raise ValueError(
+            f"预构建测试 executable sha256 与 metadata 不符：{digest} vs {meta.get('binary_sha256')}"
+        )
+    _VERIFIED_BINARY_STATS[(str(binary), digest)] = sig
+    return {
+        "path": str(binary),
+        "sha256": digest,
+        "features": meta["features"],
+        "prebuilt": True,
+        "metadata_path": str(metadata_path.resolve()),
+        "metadata_sha256": sha256(metadata_path),
+        "manifest_path": str((rust / "Cargo.toml").resolve()),
+    }
+
+
 def require_listed(log: str, names: list[str]) -> None:
     listed = Counter(line.removesuffix(": test") for line in log.splitlines() if line.endswith(": test"))
     missing = [name for name in names if listed[name] != 1]
@@ -1344,26 +1401,36 @@ def submission_order(planned: list) -> list:
     return sorted(planned, key=lambda item: -ESTIMATED_SECONDS.get(item[1]["name"], 0))
 
 
-def run_target(rust: Path, target_dir: Path, output: Path, target: str, mode: str,
-               report: dict) -> bool:
+def run_target(rust: Path, target_dir: Path | None, output: Path, target: str, mode: str,
+               report: dict, *, prebuilt_bin: Path | None = None,
+               prebuilt_metadata: Path | None = None, checkout: dict | None = None) -> bool:
     locks = required_locks(mode, target)
     result = {"required": [lock["name"] for lock in locks], "commands": [],
               "tests": [], "success": False}
     report["targets"][target] = result
     try:
-        args = ["--lib"] if target == "lib" else ["--bin", "s_structure_session"]
-        lib_opt = os.environ.get("CI_1488_LIB_OPT_LEVEL", "").strip()
-        if target == "lib" and lib_opt:
-            if lib_opt not in {"0", "1", "2", "3", "s", "z"}:
-                raise ValueError(f"非法 CI_1488_LIB_OPT_LEVEL：{lib_opt!r}")
-            args.extend(["--config", f"profile.dev.package.newchan_rust.opt-level={lib_opt}"])
-        build_log = output / f"{target}-build.log"
-        # #1875：经 cargo-eacces-retry.sh 执行，Boat 上 build-script EACCES / rlib rename EXDEV 偶发时只重试一次（其余失败原样返回）。
-        command = [str(rust.parent / ".github/scripts/cargo-eacces-retry.sh"), "cargo", "test", "--offline", "--locked", "-j", "6", "--features",
-                   FEATURES[mode], "--no-run", "--message-format=json", *args]
-        if run_logged(command, rust, build_log, result["commands"]) != 0:
-            raise ValueError("cargo编译失败；不得寻找或执行旧二进制")
-        binary = select_binary(build_log.read_text(), rust, target_dir, target, mode)
+        if prebuilt_bin is not None or prebuilt_metadata is not None:
+            if prebuilt_bin is None or prebuilt_metadata is None or checkout is None:
+                raise ValueError("--prebuilt-bin 与 --prebuilt-metadata 必须同时提供")
+            binary = select_prebuilt_binary(
+                prebuilt_bin, prebuilt_metadata, rust, target, mode, checkout
+            )
+        else:
+            if target_dir is None:
+                raise ValueError("非预构建模式必须提供 CARGO_TARGET_DIR")
+            args = ["--lib"] if target == "lib" else ["--bin", "s_structure_session"]
+            lib_opt = os.environ.get("CI_1488_LIB_OPT_LEVEL", "").strip()
+            if target == "lib" and lib_opt:
+                if lib_opt not in {"0", "1", "2", "3", "s", "z"}:
+                    raise ValueError(f"非法 CI_1488_LIB_OPT_LEVEL：{lib_opt!r}")
+                args.extend(["--config", f"profile.dev.package.newchan_rust.opt-level={lib_opt}"])
+            build_log = output / f"{target}-build.log"
+            # #1875：经 cargo-eacces-retry.sh 执行，Boat 上 build-script EACCES / rlib rename EXDEV 偶发时只重试一次（其余失败原样返回）。
+            command = [str(rust.parent / ".github/scripts/cargo-eacces-retry.sh"), "cargo", "test", "--offline", "--locked", "-j", "6", "--features",
+                       FEATURES[mode], "--no-run", "--message-format=json", *args]
+            if run_logged(command, rust, build_log, result["commands"]) != 0:
+                raise ValueError("cargo编译失败；不得寻找或执行旧二进制")
+            binary = select_binary(build_log.read_text(), rust, target_dir, target, mode)
         result["binary"] = binary
         names = result["required"]
         if not names:
@@ -1436,6 +1503,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--output", type=Path)
     parser.add_argument("--print-plan", action="store_true", help="只打印具名清单，不执行Rust")
+    parser.add_argument("--prebuilt-bin", type=Path, help="复用 rust-build-s-native-bin 已验证的 Native bin")
+    parser.add_argument("--prebuilt-metadata", type=Path, help="预构建 Native bin 对应的 metadata.json")
     args = parser.parse_args(argv)
     targets = ("lib", "bin") if args.target == "all" else (args.target,)
     plan = {
@@ -1454,9 +1523,20 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--output必须是runner上的绝对路径")
     if os.environ.get("FEATURES") != FEATURES[args.mode]:
         parser.error("FEATURES与所选模式不一致")
-    raw_target = os.environ.get("CARGO_TARGET_DIR")
-    if not raw_target or not Path(raw_target).is_absolute():
-        parser.error("CARGO_TARGET_DIR必须沿现job设置为绝对路径")
+    using_prebuilt = args.prebuilt_bin is not None or args.prebuilt_metadata is not None
+    if using_prebuilt:
+        if args.prebuilt_bin is None or args.prebuilt_metadata is None:
+            parser.error("--prebuilt-bin与--prebuilt-metadata必须同时提供")
+        if not args.prebuilt_bin.is_absolute() or not args.prebuilt_metadata.is_absolute():
+            parser.error("--prebuilt-bin与--prebuilt-metadata必须是绝对路径")
+        if args.mode != "Native" or args.target != "bin":
+            parser.error("--prebuilt-bin仅支持--mode Native --target bin")
+        target_dir = None
+    else:
+        raw_target = os.environ.get("CARGO_TARGET_DIR")
+        if not raw_target or not Path(raw_target).is_absolute():
+            parser.error("CARGO_TARGET_DIR必须沿现job设置为绝对路径")
+        target_dir = Path(raw_target)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     repo = Path(__file__).resolve().parents[2]
@@ -1469,10 +1549,29 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("当前HEAD与GitHub本次run SHA不符")
         report["run_id"] = os.environ.get("GITHUB_RUN_ID")
         report["run_attempt"] = os.environ.get("GITHUB_RUN_ATTEMPT")
-        report["target_dir"] = raw_target
+        if target_dir is not None:
+            report["target_dir"] = str(target_dir)
+        else:
+            report["prebuilt_bin"] = str(args.prebuilt_bin.resolve())
         # 保留现有-j6/工作目录/feature/预算/超时；双目标时顺序构建避免额外内存峰值。
-        passed = [run_target(rust, Path(raw_target), output, target, args.mode, report)
-                  for target in targets]
+        if using_prebuilt:
+            passed = [
+                run_target(
+                    rust,
+                    None,
+                    output,
+                    target,
+                    args.mode,
+                    report,
+                    prebuilt_bin=args.prebuilt_bin,
+                    prebuilt_metadata=args.prebuilt_metadata,
+                    checkout=before,
+                )
+                for target in targets
+            ]
+        else:
+            passed = [run_target(rust, target_dir, output, target, args.mode, report)
+                      for target in targets]
         report["checkout_after"] = checkout_identity(repo)
         if report["checkout_after"] != before:
             raise ValueError("构建/测试期间HEAD、tree或源码发生漂移")

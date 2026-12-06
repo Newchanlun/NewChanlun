@@ -1427,29 +1427,22 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-  # #1488：共享 path 遍历核的 Native 消费者独立回归，不依赖 rust-check 的整套 feature delta。
-  # #1875：rust-test-s-session-extras (native) 不再重跑本作业 A/B/C 锁单里的测试（CI_DELTA_SKIP_FILE）。
-  #   两个作业的 if/needs/paths 等门控必须同步修改：只有本作业被跳过、extras 照跑时，这批锁在该轮 CI 里就一次都没执行。
+  # #1488/#1875：共享 path 遍历核的 Native 消费者独立回归，直接复用 rust-build-s-native-bin 预构建的同源
+  #   s_structure_session（s_session,s_capture_native_testonly，-O1/debug=0/debug-assertions=true），
+  #   不再在 Wave-1 重复编译一遍（原 ~216s）并释放一台 Wave-1 runner 给错峰作业；运行前按 SHA/tree/
+  #   runner_environment/manifest_dir/features/SHA-256 及实测 --list 逐项核验后执行全部 5+80 条 bin 锁。
+  #   rust-test-s-native 与本作业共用同一 native-1488-locks.txt 去重清单，保持相同的 needs.changes.outputs.rust == 'true' 门控。
   s-fields-native-1488:
-    needs: changes
+    needs: [changes, rust-build-s-native-bin]
     if: needs.changes.outputs.rust == 'true'
     name: "#1488 固定字段共享核 (Native)"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
-    # #1588 约定：同上，Native 组编译 + 精确锁。
-    timeout-minutes: 60
+    # #1588 约定：Native 精确 bin 锁（复用 rust-build-s-native-bin 预构建二进制）。
+    timeout-minutes: 30
     env:
-      CARGO_INCREMENTAL: "0"
       FEATURES: s_session,s_capture_native_testonly
       # #1875：具名锁 4 路并行（run-1488-delta-ci.py 每条仍是独立进程、--exact，逐条核对哈希与日志、结果按计划顺序）。
-      #   托管 runner 也取 4，与同类 4 核托管机上 extras 的 RUST_TEST_THREADS=4 同口径；串行时 A/B/C 锁曾是托管路径的关键路径（run 42373511176：22.1 min）。
       CI_1488_TEST_JOBS: "4"
-      # #1875：开本仓 dev opt-level=1 + debug=0（debug-assertions 与 overflow-checks 显式保持开启，
-      #   第三方依赖由下方 [profile.dev.package."*"] opt-level=2 覆盖并缓存，0 重编），使 b2_native_warm_cold
-      #   等 103 条锁从 O0 的 ~200s 降至 ~25s。
-      CARGO_PROFILE_DEV_OPT_LEVEL: "1"
-      CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: "true"
-      CARGO_PROFILE_DEV_OVERFLOW_CHECKS: "true"
-      CARGO_PROFILE_DEV_DEBUG: "0"
     defaults:
       run:
         shell: bash
@@ -1459,77 +1452,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Cache cargo registry + git only (#1488 Native)
-        uses: actions/cache@v4
+      - name: Download prebuilt Native test binary (#1488/#1875)
+        uses: actions/download-artifact@v4
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: ${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-
-      - name: Align Rust toolchain with current stable (#1875)
-        run: flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" sh -c 'rustup toolchain install stable --profile minimal --no-self-update && rustup default stable'
-      - name: Record source and Native toolchain identity (#1488)
+          name: s-native-bin-test
+          path: ${{ runner.temp }}/s-native-bin
+      - name: Record source identity and unpack prebuilt Native bin (#1488/#1875)
         run: |
+          set -euo pipefail
           git rev-parse HEAD 'HEAD^{tree}'
           sha256sum src/s_content/path.rs src/bin/s_session_v3/object_index.rs src/bin/s_session_v3/prepared.rs src/bin/s_session_v3/generation.rs
-          rustc -vV
-          cargo -V
-          rustup show active-toolchain
-          # #1875：target 不放 $RUNNER_TEMP。Boat 上两次在 _work/_temp 下执行 cargo 刚编出的 build-script 被拒
-          #   （Permission denied os 13，never executed：run 42488695417、42570217355），别的作业 target 不在 _temp，从未出现。
-          #   只换目录，编译与测试不变；顺带记下两处挂载参数，再出现时可定位。
-          findmnt -no TARGET,FSTYPE,OPTIONS -T "$RUNNER_TEMP" || true
-          findmnt -no TARGET,FSTYPE,OPTIONS -T "$HOME" || true
-          echo "CARGO_TARGET_DIR=$HOME/1488-native-target" >> "$GITHUB_ENV"
-          echo "features=$FEATURES target=$HOME/1488-native-target"
-      - name: Fetch locked dependencies (network allowed, #1488 Native)
-        run: cargo fetch --locked
-      - name: Optimize third-party dependencies in test builds (#1875)
-        run: |
-          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
-          mkdir -p "$(dirname "$cfg")"
-          flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
-          echo "configured [profile.dev.package.\"*\"] opt-level = 2"
-      - name: Compute third-party dependency cache key (#1488 Native)
-        id: deps-cache-key
-        if: runner.environment != 'self-hosted'
-        run: |
-          cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
-          fp=$(
-            {
-              rustc -vV
-              python3 -V 2>&1
-              printf 'dev_debug=%s\n' "${CARGO_PROFILE_DEV_DEBUG:-default}"
-              cat "$cfg" 2>/dev/null || true
-            } | sha256sum | cut -c1-16
-          )
-          echo "fp=$fp" >> "$GITHUB_OUTPUT"
-      - name: Cache compiled third-party Cargo dependencies (#1488 Native, main only)
-        if: runner.environment != 'self-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/1488-native-target/debug/deps/lib*
-            ~/1488-native-target/debug/build
-            ~/1488-native-target/debug/.fingerprint/*
-            !~/1488-native-target/debug/deps/libnewchan_rust*
-            !~/1488-native-target/debug/.fingerprint/newchan_rust-*
-            !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
-          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
-      - name: Restore compiled third-party Cargo dependencies (#1488 Native, read-only from main)
-        if: runner.environment != 'self-hosted' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/1488-native-target/debug/deps/lib*
-            ~/1488-native-target/debug/build
-            ~/1488-native-target/debug/.fingerprint/*
-            !~/1488-native-target/debug/deps/libnewchan_rust*
-            !~/1488-native-target/debug/.fingerprint/newchan_rust-*
-            !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
-          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+          # #1875：解包至 $HOME/s-native-prebuilt（避开 Boat _work/_temp 执行限制）。
+          prebuilt_bin="$HOME/s-native-prebuilt/s_structure_session"
+          python3 ../.github/scripts/native-prebuilt-bin.py unpack-bin \
+            --bin-artifact "$RUNNER_TEMP/s-native-bin" \
+            --rust-dir . \
+            --out-bin "$prebuilt_bin"
+          echo "PREBUILT_NATIVE_BIN=$prebuilt_bin" >> "$GITHUB_ENV"
+          echo "CARGO_MANIFEST_DIR=$PWD" >> "$GITHUB_ENV"
       - name: Run Native candidate fields and union locks (#1488 bin)
         run: |
           set -euo pipefail
@@ -1546,30 +1486,11 @@ jobs:
             return "${statuses[1]}"
           }
           run_suite() {
-            local suite=$1 filter=$2 binary
-            shift 2
-            run_logged "$suite-build" ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --message-format=json "$@"
-            binary=$(python3 - "$RUNNER_TEMP/1488-$suite-build.log" <<'PY'
-          import json, os, pathlib, sys
-          artifacts = set()
-          for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
-              try:
-                  item = json.loads(line)
-              except json.JSONDecodeError:
-                  continue
-              if (item.get("reason") == "compiler-artifact"
-                      and item.get("profile", {}).get("test")
-                      and item.get("executable")):
-                  artifacts.add(item["executable"])
-          if len(artifacts) != 1:
-              raise SystemExit(f"expected one test executable, got {sorted(artifacts)}")
-          binary = pathlib.Path(artifacts.pop()).resolve()
-          target = pathlib.Path(os.environ["CARGO_TARGET_DIR"]).resolve()
-          if not binary.is_relative_to(target) or not binary.is_file() or not os.access(binary, os.X_OK):
-              raise SystemExit("test executable is absent or outside this job target")
-          print(binary)
-          PY
-            )
+            local suite=$1 filter=$2 binary=$PREBUILT_NATIVE_BIN
+            if [[ ! -x "$binary" ]]; then
+              echo "::error::Prebuilt Native test binary missing or not executable: $binary"
+              return 1
+            fi
             sha256sum "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
             cat "$RUNNER_TEMP/1488-$suite-binary.log"
             run_logged "$suite-list" "$binary" "$filter" --list --format pretty
@@ -1592,19 +1513,24 @@ jobs:
           }
           # #1875：本作业只跑 --bin 锁（native-fields、native-union 与 --target bin 具名锁）；
           #   --lib（native-path 与 --target lib 具名锁）拆入下方错峰作业 s-fields-native-1488-lib 并行执行。
-          run_logged prebuild ../.github/scripts/cargo-eacces-retry.sh cargo test --offline --locked -j 6 --features "$FEATURES" --no-run --bin s_structure_session
-          run_suite native-fields native_candidate_fields --bin s_structure_session
+          run_suite native-fields native_candidate_fields
           require_passed native-fields \
             v3::object_index::tests::native_candidate_fields_component_exact_metadata_slot_and_late_null_gates \
             v3::object_index::tests::native_candidate_fields_internal_record_json_edge_gate_and_real_wire_sql_failure
-          run_suite native-union native_candidate_union --bin s_structure_session
+          run_suite native-union native_candidate_union
           require_passed native-union \
             v3::object_index::tests::native_candidate_union_second_root_errors_have_no_put_or_future_wire_repair_and_budget_refuses \
             v3::object_index::tests::native_candidate_union_real_generations_match_plan_and_reduce_sql_reads \
             v3::prepared::tests::native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision
-      - name: Compile and run exact Native A B C bin locks (#1488)
+      - name: Run exact Native A B C bin locks (#1488)
         if: ${{ !cancelled() }}
-        run: python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --target bin --output "$RUNNER_TEMP/1488-abc-Native"
+        run: >-
+          python3 ../.github/scripts/run-1488-delta-ci.py
+          --mode Native
+          --target bin
+          --prebuilt-bin "$PREBUILT_NATIVE_BIN"
+          --prebuilt-metadata "$RUNNER_TEMP/s-native-bin/metadata.json"
+          --output "$RUNNER_TEMP/1488-abc-Native"
       - name: Upload Native fixed-field bin lock logs (#1488)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -1620,7 +1546,7 @@ jobs:
   # #1488/#1875：Native --lib 锁（native-path + 23 条 lib A/B/C 具名锁）独立于上方 bin 作业并错峰排在 sandcastle-ts（Wave-1，~116s）之后
   #   （~88s，无下游作业，~217s 内结束），释放 t=56s Wave-2 首槽给 s-sequence-1488（Owned/Plain），
   #   统一以 -O0 编译本仓 lib（debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
-  #   只读恢复同键 1488-native-deps-v1（主写入者仍唯一为 s-fields-native-1488）；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
+  #   在 push main 写入 1488-native-deps-v1 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
   s-fields-native-1488-lib:
     needs: [changes, sandcastle-ts]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
@@ -1686,8 +1612,20 @@ jobs:
             } | sha256sum | cut -c1-16
           )
           echo "fp=$fp" >> "$GITHUB_OUTPUT"
-      - name: Restore compiled third-party Cargo dependencies (#1488 Native lib, read-only)
-        if: runner.environment != 'self-hosted'
+      - name: Cache compiled third-party Cargo dependencies (#1488 Native lib, main only)
+        if: runner.environment != 'self-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/1488-native-target/debug/deps/lib*
+            ~/1488-native-target/debug/build
+            ~/1488-native-target/debug/.fingerprint/*
+            !~/1488-native-target/debug/deps/libnewchan_rust*
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*
+            !~/1488-native-target/debug/.fingerprint/newchan_rust-*/**
+          key: ${{ runner.os }}-${{ runner.arch }}-1488-native-deps-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Restore compiled third-party Cargo dependencies (#1488 Native lib, read-only from main)
+        if: runner.environment != 'self-hosted' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
         uses: actions/cache/restore@v4
         with:
           path: |
