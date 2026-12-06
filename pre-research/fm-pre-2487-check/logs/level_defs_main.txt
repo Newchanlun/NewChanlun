@@ -1,0 +1,593 @@
+=== Tower.lean (dd54bef2de) ===
+     1	module
+     2	
+     3	public import Chan.Defs.Level.Rule
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace Chan.Defs.Level
+     8	
+     9	open Chan.Defs.Alt
+    10	variable {P : Type _} [LinearOrder P]
+    11	
+    12	/-- 当前层段列和对应的底层原始边界；层内下标不冒充原始切点。
+    13	[102:38] 也就是说，任何走势，都可以唯一地表示为a1A1+a5A5+a30A30的形式 -/
+    14	structure Stage (P : Type _) [LinearOrder P] where
+    15	  items : List (Seg P)
+    16	  raw : List Nat
+    17	
+    18	/-- 底层每一项占一个原始位置，末边界为长度。
+    19	[053:20] 但无论这些显微镜如何转换，一个原则是不变的，就是当你用一个级别的显微镜时，就等于先把次级别的当成线段了，也就是说次级别不在该级别的观察中。 -/
+    20	def Stage.bottom (s : AltSeq P) : Stage P := ⟨s.items, List.range (s.items.length+1)⟩
+    21	
+    22	/-- 把上层原始切点还原为本层位置；只接受已有边界，每两个边界粗化成一个实际段。
+    23	[057:40] 当行情走到6点时，34、45、56这三段，就可以看成是一个1分钟中枢了，当然，这种分法和原来[4087，4122]中枢的分解不同，但站在多义性的角度，这是绝对符合结合律的，当然是一个分解的方法。 -/
+    24	def Stage.ascend (s : Stage P) (dir : CoarseDirPolicy) (raw : List Nat) : Option (List Nat × Stage P) := do
+    25	  if raw.length < 2 || !(raw.all (fun j => s.raw.contains j)) then none else
+    26	    let localCuts := raw.map (fun j => s.raw.idxOf j)
+    27	    let blocks ← (localCuts.zip localCuts.tail).mapM fun p =>
+    28	      BlockRule.coarsen s.items p.1 p.2 dir
+    29	    some (localCuts, ⟨blocks, raw⟩)
+    30	
+    31	/-- 逐层还原，保留供块语言检查的本层切点；空表表示没有更高的完成层。
+    32	[101:52] 所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。 -/
+    33	def realize (dir : CoarseDirPolicy) (s : Stage P) : List (List Nat) → Option (List (Stage P × List Nat) × Stage P)
+    34	  | [] => some ([], s)
+    35	  | row :: rows => do
+    36	      let (cuts, upper) ← s.ascend dir row
+    37	      let (levels, top) ← realize dir upper rows
+    38	      some ((s,cuts) :: levels, top)
+    39	
+    40	/-- 固定基底、规则和粗化方向策略的几何塔。证书保证各层可还原；块语言合法性另查。
+    41	[101:52] 所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。
+    42	[053:20] 但无论这些显微镜如何转换，一个原则是不变的，就是当你用一个级别的显微镜时，就等于先把次级别的当成线段了，也就是说次级别不在该级别的观察中。 -/
+    43	structure LevelTower (rule : BlockRule) (dir : CoarseDirPolicy) (base : AltSeq P) where
+    44	  partition : NestedCuts base.items.length
+    45	  anchored : ∀ row ∈ partition.rows, row.anchoredZero
+    46	  realized : (realize dir (Stage.bottom base) (partition.rows.map CutChain.marks)).isSome = true
+    47	
+    48	variable {r : BlockRule} {dir : CoarseDirPolicy} {base : AltSeq P}
+    49	
+    50	/-- 由低到高提取原始下标；各层均使用同一底层坐标。
+    51	[102:38] 也就是说，任何走势，都可以唯一地表示为a1A1+a5A5+a30A30的形式 -/
+    52	def LevelTower.cuts (t : LevelTower r dir base) :=
+    53	  t.partition.rows.map CutChain.marks
+    54	
+    55	/-- 在固定基底、规则和方向策略下逐行比较切点，不比较粗化证书。
+    56	[057:40] 当行情走到6点时，34、45、56这三段，就可以看成是一个1分钟中枢了，当然，这种分法和原来[4087，4122]中枢的分解不同，但站在多义性的角度，这是绝对符合结合律的，当然是一个分解的方法。
+    57	[101:52] 所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。 -/
+    58	abbrev LevelTower.sameCuts (a b : LevelTower r dir base) : Prop :=
+    59	  a.cuts = b.cuts
+    60	
+    61	/-- 复用塔的粗化策略和原始切点，还原每层段表与局部切点。 -/
+    62	def LevelTower.stages? (t : LevelTower r dir base) :=
+    63	  realize dir (Stage.bottom base) t.cuts
+    64	
+    65	/-- 原始右开边界左侧底层段的方向；边界 0 及越界没有收笔。 -/
+    66	def closingDirBefore? (base : AltSeq P) (stop : Nat) : Option Dir :=
+    67	  match stop with
+    68	  | 0 => none
+    69	  | n + 1 => base.items[n]?.map Seg.dir
+    70	
+    71	/-- 取指定层、指定段的收笔方向。深度 0 直接读底层段，其余深度读该层原始切点行。
+    72	待证：`seam_alternates`（前块收笔与后块起笔相反）；
+    73	`strict_alternates_iff_odd_blocks`（严格交替等价于每个非末块含奇数个底层段）。 -/
+    74	def LevelTower.closingDir? (t : LevelTower r dir base) (depth i : Nat) : Option Dir := do
+    75	  match depth with
+    76	  | 0 => base.items[i]?.map Seg.dir
+    77	  | n + 1 =>
+    78	    let row ← t.cuts[n]?
+    79	    let stop ← row[i+1]?
+    80	    closingDirBefore? base stop
+    81	
+    82	end Chan.Defs.Level
+=== Canonical.lean (dd54bef2de) ===
+     1	module
+     2	
+     3	public import Chan.Defs.Level.Tower
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace Chan.Defs.Level
+     8	
+     9	open Chan.Defs.Alt Chan.Defs.Path
+    10	universe u
+    11	variable {P : Type u} [LinearOrder P] {r : BlockRule} {dir : CoarseDirPolicy} {base : AltSeq P}
+    12	
+    13	/-- 同一底层可有多条合法切点链；逐层检查每对相邻切点划出的连续块属于块语言。
+    14	[057:40] 当行情走到6点时，34、45、56这三段，就可以看成是一个1分钟中枢了，当然，这种分法和原来[4087，4122]中枢的分解不同，但站在多义性的角度，这是绝对符合结合律的，当然是一个分解的方法。 -/
+    15	def ValidDecomp (t : LevelTower r dir base) : Bool :=
+    16	  match t.stages? with
+    17	  | none => false
+    18	  | some (levels, _) => levels.zipIdx.all fun entry =>
+    19	    let (stage, cuts) := entry.1
+    20	    (cuts.zip cuts.tail).zipIdx.all fun p =>
+    21	      (r.rank entry.2 stage.items (cuts.take p.2).reverse p.1.1 p.1.2).isSome
+    22	
+    23	/-- 固定基底、规则和方向策略时，合法性只由各层切点决定。 -/
+    24	theorem validDecomp_eq_of_sameCuts (a b : LevelTower r dir base)
+    25	    (h : a.sameCuts b) : ValidDecomp a = ValidDecomp b := by
+    26	  unfold LevelTower.sameCuts at h
+    27	  unfold ValidDecomp LevelTower.stages?
+    28	  rw [h]
+    29	
+    30	/-- 规范要求非顶层按规则择优、局部定尾，且尾部穷尽（检查从末切点起不再成块）；塔顶只要求从起点 0 起不再成块，不要求其余非零起点也不成块。
+    31	[038:18] 显然，一个好的分解，其分解规则下，必须保证分解的唯一性，否则这种分解就绝对不可能是好的分解。
+    32	[099:26] 如果后面包括d+e+f延伸出9段，然后又直接上去了，划分中，必须首先保证5分钟中枢的成立。 -/
+    33	def IsLocalCanonical (t : LevelTower r dir base) : Bool :=
+    34	  match t.stages? with
+    35	  | none => false
+    36	  | some (levels, top) =>
+    37	    levels.zipIdx.all (fun entry =>
+    38	      DeterministicBlocks r entry.2 entry.1.1.items entry.1.2) &&
+    39	      (r.ends levels.length top.items [] 0).isEmpty
+    40	
+    41	/-- 固定基底、规则和方向策略时，局部规范性也只由各层切点决定。 -/
+    42	theorem isLocalCanonical_eq_of_sameCuts (a b : LevelTower r dir base)
+    43	    (h : a.sameCuts b) : IsLocalCanonical a = IsLocalCanonical b := by
+    44	  unfold LevelTower.sameCuts at h
+    45	  unfold IsLocalCanonical LevelTower.stages?
+    46	  rw [h]
+    47	
+    48	/-- #2320 裁定二：规范分解固定采用逐层局部占优；在线确认只对此层定义。
+    49	其含义随 `IsLocalCanonical` 而定，塔顶尾部可以含有从非零起点能成块的段。
+    50	
+    51	[038:18] 显然，一个好的分解，其分解规则下，必须保证分解的唯一性，否则这种分解就绝对不可能是好的分解。
+    52	[099:22] 另外，根据结合律，连接中枢的走势，并不一定是完全的趋势类型，也就是说，一个线段类上涨后，可能第二类类中枢就消融在中阴状态的那个中枢里了。也就是说，a+b+c+d+e+f= a+b+c+（d+e+f），a+b+c+d+e是一个线段类上涨，c+d+e的重合部分构成最后的一个类中枢，f是类背驰后的回调，这时候，就可以马上构成一个1分钟的中枢，然后后面直接继续上涨，构成1分钟的上涨是完全合理的。因为，最终的划分，就必须把a+b+c+d+e给拆开了。
+    53	-/
+    54	abbrev IsCanonical (t : LevelTower r dir base) : Bool := IsLocalCanonical t
+    55	
+    56	/-- 固定输入上的重组偏好。两个候选都只以原始切点表表示，不传塔或证书。 -/
+    57	abbrev GlobalPref := List (List Nat) → List (List Nat) → Prop
+    58	
+    59	/-- 跨输入的偏好族须保序、镜像等变，且在每个输入上是严格偏序。不要求全序。 -/
+    60	structure GlobalPrefLaws
+    61	    (onBase : {A : Type u} → [LinearOrder A] → AltSeq A → GlobalPref) : Prop where
+    62	  orderInvariant : ∀ {A B : Type u} [LinearOrder A] [LinearOrder B]
+    63	    (f : OrderEmb A B) (s : AltSeq A) (a b : List (List Nat)),
+    64	    onBase (s.mapEmb f) a b ↔ onBase s a b
+    65	  mirrorEquivariant : ∀ {A : Type u} [LinearOrder A]
+    66	    (s : AltSeq A) (a b : List (List Nat)), onBase (dualAltSeq s) a b ↔ onBase s a b
+    67	  irrefl : ∀ {A : Type u} [LinearOrder A] (s : AltSeq A) (a : List (List Nat)), ¬ onBase s a a
+    68	  trans : ∀ {A : Type u} [LinearOrder A] (s : AltSeq A) (a b c : List (List Nat)),
+    69	    onBase s a b → onBase s b c → onBase s a c
+    70	
+    71	/-- 在合法分解中没有严格更优的切点表。调用方按 `GlobalPrefLaws` 提供偏好。
+    72	所得塔只作跨级结合律重组视图，不产生确认，也不修订已经确认的局部切点。
+    73	
+    74	[099:26] 如果后面包括d+e+f延伸出9段，然后又直接上去了，划分中，必须首先保证5分钟中枢的成立。换言之，划分的原则很明确，就是必须保证中枢的确立，在这前提下，可以根据结合律，使得连接中枢的走势保持最完美的形态。
+    75	-/
+    76	def IsGlobalCanonical (pref : GlobalPref)
+    77	    (t : LevelTower r dir base) : Prop :=
+    78	  ValidDecomp t = true ∧
+    79	    ∀ other : LevelTower r dir base, ValidDecomp other = true → ¬ pref other.cuts t.cuts
+    80	
+    81	/-- #2320 裁定二 §2.4–§2.5：全局重组偏好只比较原始切点表，不读取证书。
+    82	偏好族须随附保序不变、镜像等变和严格偏序（反自反、传递）的证明。
+    83	所得规范分解不产生在线确认，也不要求唯一。
+    84	
+    85	[099:26] 如果后面包括d+e+f延伸出9段，然后又直接上去了，划分中，必须首先保证5分钟中枢的成立。换言之，划分的原则很明确，就是必须保证中枢的确立，在这前提下，可以根据结合律，使得连接中枢的走势保持最完美的形态。
+    86	-/
+    87	def IsGlobalCanonicalBy
+    88	    (onBase : {A : Type u} → [LinearOrder A] → AltSeq A → GlobalPref)
+    89	    (_laws : GlobalPrefLaws onBase) (t : LevelTower r dir base) : Prop :=
+    90	  IsGlobalCanonical (onBase base) t
+    91	
+    92	/-- 合法且满足调用方所选声明式规范的塔。
+    93	[038:18] 显然，一个好的分解，其分解规则下，必须保证分解的唯一性，否则这种分解就绝对不可能是好的分解。
+    94	[101:52] 所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。 -/
+    95	abbrev CanonicalDecomp (r : BlockRule) (dir : CoarseDirPolicy) (base : AltSeq P)
+    96	    (canon : LevelTower r dir base → Prop) :=
+    97	  { t : LevelTower r dir base // ValidDecomp t = true ∧ canon t }
+    98	
+    99	/-- 以逐层局部占优与尾部穷尽（非顶层检查从末切点起不再成块，塔顶只检查从起点 0 起不再成块）为规范的合法分解。
+   100	其含义随 `IsLocalCanonical` 而定，塔顶尾部可以含有从非零起点能成块的段。 -/
+   101	abbrev LocalCanonicalDecomp (r : BlockRule) (dir : CoarseDirPolicy) (base : AltSeq P) :=
+   102	  CanonicalDecomp r dir base (fun t => IsCanonical t = true)
+   103	
+   104	end Chan.Defs.Level
+=== CarryNine.lean (dd54bef2de) ===
+     1	module
+     2	
+     3	public import Chan.Defs.Level.Rule
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace Chan.Defs.Level
+     8	
+     9	open Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Center
+    10	variable {P : Type _} [LinearOrder P]
+    11	
+    12	/-- #2320 裁定三：九段以前默认在首个脱核段处截块，三段成核档只作对照。 -/
+    13	inductive TimingPolicy where
+    14	  | seeded | coreBroken
+    15	  deriving DecidableEq
+    16	
+    17	/-- 进位后从该块的右开边界重新起算，不额外留进入段。 -/
+    18	inductive RestartPolicy where
+    19	  | afterNine
+    20	  deriving DecidableEq
+    21	
+    22	/-- 九段前的起核是否必须在独立进入段之后。 -/
+    23	inductive EntryPolicy where
+    24	  | mayIncludeFirst | requireEntry
+    25	  deriving DecidableEq
+    26	
+    27	/-- 进位规则的三轴参数；前导搜索可以关闭。
+    28	
+    29	[057:42] 显然，这10个线段，已经组成了一个更高级别的5分钟中枢，结合方式如下：（12+23+34）+（45+56+67）+（78+89+910），该中枢的区间是[4015，4122]。这一点其实由6这个第三类卖点的存在以及后面的背驰，就可以知道，这中枢级别的扩展，是必然的。
+    30	-/
+    31	structure CarryNineParams where
+    32	  timing : TimingPolicy
+    33	  restart : RestartPolicy
+    34	  entry : EntryPolicy
+    35	  searchLead : Bool
+    36	  deriving DecidableEq
+    37	
+    38	/-- #2320 冻结默认：单段脱核，九段后重启，可含首段，搜索前导段。 -/
+    39	def CarryNineParams.default : CarryNineParams := ⟨.coreBroken, .afterNine, .mayIncludeFirst, true⟩
+    40	
+    41	/-- 独立进入段若已触核，连续延伸可比九段封顶多一段。 -/
+    42	def CarryNineParams.carryBound (p : CarryNineParams) : Nat :=
+    43	  match p.entry with | .mayIncludeFirst => 9 | .requireEntry => 10
+    44	
+    45	/-- 在不早于 start 的最早位置搜索合法三段成核，不要求前导段本身成核。 -/
+    46	def firstSeedFrom (xs : List (Seg P)) (start : Nat) : Option Nat :=
+    47	  ((List.range (xs.length - start)).map (start + ·)).find?
+    48	    (fun n => (Center.window? xs n (n+3)).isSome)
+    49	
+    50	/-- 九段需围绕同一个核，且三个三段凸包有公共交，不要求九段共用一个价格。
+    51	
+    52	[057:42] 显然，这10个线段，已经组成了一个更高级别的5分钟中枢，结合方式如下：（12+23+34）+（45+56+67）+（78+89+910），该中枢的区间是[4015，4122]。这一点其实由6这个第三类卖点的存在以及后面的背驰，就可以知道，这中枢级别的扩展，是必然的。
+    53	[二级旁证 066:186] 不一定。按3+3+3这样组合后确定5分钟的。
+    54	[二级旁证 069:423] 临走回答一下，这问题太典型，就是概念没搞清楚。5分钟中枢，只要3个1分钟走势类型有重合就可以，不是一定要里面的所有段都重合。所有都重合，只是其中一个特殊的情况，这叫又线段延伸九段后形成5分钟中枢，在这种情况下，同样可以看成是三个1分钟走势类型的重合。
+    55	-/
+    56	def nineAt (xs : List (Seg P)) (i : Nat) : Bool :=
+    57	  (Center.window? xs i (i+9)).isSome &&
+    58	    -- 此处只读凸包，粗化方向不影响三凸包的交。
+    59	    let dir := CoarseDirPolicy.firstSegment
+    60	    match BlockRule.coarsen xs i (i+3) dir, BlockRule.coarsen xs (i+3) (i+6) dir,
+    61	          BlockRule.coarsen xs (i+6) (i+9) dir with
+    62	    | some a, some b, some c => decide (overlapsList a.range [b.range,c.range])
+    63	    | _, _, _ => false
+    64	
+    65	/-- 途径二：前后枢的核分离、波动区间相交。
+    66	
+    67	[020:44] 缠中说禅走势级别延续定理二：更大级别缠中说禅走势中枢产生，当且仅当围绕连续两个同级别缠中说禅走势中枢产生的波动区间产生重叠。
+    68	[二级旁证 095:86] 次好的，就是在这里形成5分钟中枢后再出现第三类买点，这里有两种途径，一种是9次级别的震荡扩展出5分钟，一种是先1分钟的第三类卖点后底背驰上来再出来5分钟。这里就构成了N次必然的短线机会。
+    69	-/
+    70	def expandsWith (z next : Center P) : Bool :=
+    71	  match relPos z.zZone next.zZone with
+    72	  | .expansionUp | .expansionDown => true
+    73	  | _ => false
+    74	
+    75	/-- 只看离开后首个成核的中枢；波动相交可以在该枢延伸时确立。 -/
+    76	def hasExpansionAfter (xs : List (Seg P)) (z : Center P) (k : Nat) : Bool :=
+    77	  match firstSeedFrom xs (k + 1) with
+    78	  | none => false
+    79	  | some n => (List.range (extRun xs n - 2)).any fun extra =>
+    80	    (Center.window? xs n (n + 3 + extra)).any (expandsWith z)
+    81	
+    82	/-- 从最大延伸前枢的末段起，按固定核逐段找首个闭合事件。
+    83	连续离开计入块内，跳空离开从下一块起算；标志位说明该离开之后是否出现扩展后枢。
+    84	不要求第三类事件时，同一位置的越核离开也可由扩展后枢确认为闭合；扩展分支同样要求 `k ≤ z.stop` 且 `z.start + 3 ≤ k`。 -/
+    85	def firstBreakOrExpand? (xs : List (Seg P)) (seed : Nat)
+    86	    (requireThird : Bool) : Option (Nat × Bool) := do
+    87	  let z ← Center.window? xs seed (seed + extRun xs seed)
+    88	  let next ← xs[z.stop]?
+    89	  if decide (z.extendsWith next) then none else
+    90	    let start := z.stop - 1
+    91	    ((List.range (xs.length - start)).map (start + ·)).findSome? fun k => do
+    92	      let leave ← xs[k]?
+    93	      let back ← xs[k+1]?
+    94	      -- 回试起笔确定衔接的离开侧。在底层该侧等于 leave.dir；
+    95	      -- 上层偶数离开块的起笔可能相反。
+    96	      let (crosses, gap) := match back.dir.flip with
+    97	        | .up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+    98	        | .down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))
+    99	      let third := z.thirdAt back.dir.flip xs k
+   100	      let cutEnd := if gap then k else k + 1
+   101	      if third then some (cutEnd, hasExpansionAfter xs z k)
+   102	      else if !requireThird && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) &&
+   103	          crosses && hasExpansionAfter xs z k then
+   104	        some (cutEnd, true)
+   105	      else none
+   106	
+   107	/-- 按证据完成时刻扫描：从短到长逐个检查前缀，返回首个闭合事件。
+   108	延拓不改变已检查的前缀，因此唯一的首个命中不会被后来完成的证据撤销。 -/
+   109	def firstOnlineBreakOrExpand? (xs : List (Seg P)) (seed : Nat)
+   110	    (requireThird : Bool) : Option (Nat × Bool) :=
+   111	  (List.range (xs.length + 1)).findSome? fun t =>
+   112	    firstBreakOrExpand? (xs.take t) seed requireThird
+   113	
+   114	/-- 途径二在块尾取证，前后枢各至多九段。块尾之后的段不能补造升级证据。 -/
+   115	def earlyTimingPullback (xs : List (Seg P)) (seed j : Nat) : Bool :=
+   116	  let xs := xs.take j
+   117	  (List.range 7).any fun extra =>
+   118	    match Center.window? xs seed (seed + 3 + extra) with
+   119	    | none => false
+   120	    | some z =>
+   121	      ((z.departureIndex? .up xs <|> z.departureIndex? .down xs).bind
+   122	        (fun k => firstSeedFrom xs (k + 1))).any fun n =>
+   123	        (Center.window? xs n j).any fun next =>
+   124	          decide (next.cover.length ≤ 9) && expandsWith z next
+   125	
+   126	/-- 普通入口的第一成核点。 -/
+   127	def carrySeed? (p : CarryNineParams) (xs : List (Seg P)) (start : Nat) : Option Nat :=
+   128	  if p.searchLead then firstSeedFrom xs start
+   129	  else if (Center.window? xs start (start+3)).isSome then some start else none
+   130	
+   131	/-- 九段进位的右开边界；无需等待后核。 -/
+   132	def nineEnd? (p : CarryNineParams) (xs : List (Seg P)) (seed : Nat) : Option Nat :=
+   133	  if !nineAt xs seed then none
+   134	  else match p.restart with
+   135	  | .afterNine => some (seed+9)
+   136	
+   137	/-- 独立进入段不参与首核搜索；入口不依赖前块类别。 -/
+   138	def carryStart (p : CarryNineParams) (i : Nat) : Nat :=
+   139	  if p.entry == .requireEntry then i + 1 else i
+   140	
+   141	/-- #2320 裁定三 §3.4、§3.5 反例 2、§3.6：单段脱核档延伸满九段必截，
+   142	三凸包相交才记为升级；三段成核对照档没有真升级时不取九段封顶块。
+   143	未满九段时保留途径二，且合并前后枢的块也须满足块内单核延伸界。 -/
+   144	def carryClass (p : CarryNineParams) (xs : List (Seg P)) (_past : List Nat)
+   145	    (i j : Nat) : Option Nat := do
+   146	  let seed ← carrySeed? p xs (carryStart p i)
+   147	  if j > xs.length || j < seed + 3 then none else
+   148	    let cap := seed + 9
+   149	    if cap ≤ j && (Center.window? xs seed cap).isSome then
+   150	      if j != cap then none
+   151	      else if nineEnd? p xs seed == some j then some 1
+   152	      else if p.timing == .seeded then none else some 0
+   153	    else if earlyTimingPullback xs seed j && blockExtWithin p.carryBound (xs.extract i j) then some 1
+   154	    else if cap ≤ j then none
+   155	    else match p.timing with
+   156	      | .seeded => if j == seed + 3 then some 0 else none
+   157	      | .coreBroken =>
+   158	        match Center.window? xs seed j, xs[j]? with
+   159	        | some z, some leave => if decide (¬ z.extendsWith leave) then some 0 else none
+   160	        | _, _ => none
+   161	
+   162	/-- 判断首核是否连续延伸到九段边界；不判定该边界在所选档位是否合法。 -/
+   163	def atCarryCap (p : CarryNineParams) (xs : List (Seg P)) (i j : Nat) : Bool :=
+   164	  (carrySeed? p xs (carryStart p i)).any fun seed =>
+   165	    j == seed + 9 && (Center.window? xs seed j).isSome
+   166	
+   167	/-- 优先确立的升级占优；其他升级和普通成块仍可作为合法分解。 -/
+   168	def carryScore (p : CarryNineParams) (xs : List (Seg P)) (past : List Nat) (i j : Nat) : Option Nat :=
+   169	  match carryClass p xs past i j with
+   170	  | some 1 => some (if (List.range j).any (fun t => carryClass p xs past i t == some 1) then 1 else 2)
+   171	  | some 0 => some 0
+   172	  | _ => none
+   173	
+   174	/-- 显式选择三处策略；波动回拉和九段路径共享占优次序。
+   175	首个升级可确认；仅单段脱核档还可确认没有更早升级的普通九段封顶块。
+   176	九段前的普通候选仍可能让位于途径二，不先确认。
+   177	
+   178	[057:42] 显然，这10个线段，已经组成了一个更高级别的5分钟中枢，结合方式如下：（12+23+34）+（45+56+67）+（78+89+910），该中枢的区间是[4015，4122]。这一点其实由6这个第三类卖点的存在以及后面的背驰，就可以知道，这中枢级别的扩展，是必然的。
+   179	[020:44] 缠中说禅走势级别延续定理二：更大级别缠中说禅走势中枢产生，当且仅当围绕连续两个同级别缠中说禅走势中枢产生的波动区间产生重叠。
+   180	-/
+   181	def carryNineRule (p : CarryNineParams) : BlockRule where
+   182	  rank _ xs past i j := carryScore p xs past i j
+   183	  confirmed _ xs past i j :=
+   184	    carryScore p xs past i j == some 2 ||
+   185	      (p.timing == .coreBroken && atCarryCap p xs i j &&
+   186	        !(List.range j).any (fun t => carryClass p xs past i t == some 1))
+   187	
+   188	end Chan.Defs.Level
+=== NoCap.lean (dd54bef2de) ===
+     1	module
+     2	
+     3	public import Chan.Defs.Level.CarryNine
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace Chan.Defs.Level
+     8	
+     9	open Chan.Defs.Alt
+    10	variable {P : Type _} [LinearOrder P]
+    11	
+    12	/-- 已触核的段可无限延伸。按证据完成时刻取首个闭合事件的切点；持续时间不触发进位。
+    13	起核只读连续三段，已找到的最早成核点也不随前缀延拓改变。
+    14	[018:40] 例如一个盘整，三个重叠的连续次级别走势类型后，盘整就可以随时完成，也就是说，只要三个重叠的连续次级别走势类型走出来后，盘整随时结束都是完美的，但这可以不结束，可以不断延伸下去，不断围绕这缠中说禅中枢上上下下地延伸下去直到无穷都是可以的。
+    15	[020:34] 一个简单的例子就能区别以上的情况：例如，一个股票开盘立刻封涨停，那么，只能算是一分钟级别上出现了走势中枢的延伸，无论这个延伸有多长时间，都不可能产生更大级别的走势中枢。
+    16	[020:44] 缠中说禅走势级别延续定理二：更大级别缠中说禅走势中枢产生，当且仅当围绕连续两个同级别缠中说禅走势中枢产生的波动区间产生重叠。 -/
+    17	def completesUncapped (xs : List (Seg P)) (i j : Nat) : Bool :=
+    18	  match firstSeedFrom xs i with
+    19	  | none => false
+    20	  | some seed => (firstOnlineBreakOrExpand? xs seed false).map Prod.fst == some j
+    21	
+    22	/-- 不设上限的块语言，与九段实例共享几何判定而不共享进位阈值。
+    23	[018:40] 例如一个盘整，三个重叠的连续次级别走势类型后，盘整就可以随时完成，也就是说，只要三个重叠的连续次级别走势类型走出来后，盘整随时结束都是完美的，但这可以不结束，可以不断延伸下去，不断围绕这缠中说禅中枢上上下下地延伸下去直到无穷都是可以的。
+    24	[020:34] 一个简单的例子就能区别以上的情况：例如，一个股票开盘立刻封涨停，那么，只能算是一分钟级别上出现了走势中枢的延伸，无论这个延伸有多长时间，都不可能产生更大级别的走势中枢。 -/
+    25	def noCapRule : BlockRule where
+    26	  rank _ xs _ i j := if completesUncapped xs i j then some 0 else none
+    27	  confirmed _ xs _ i j := completesUncapped xs i j
+    28	
+    29	end Chan.Defs.Level
+=== CleanSplit.lean (dd54bef2de) ===
+     1	module
+     2	
+     3	public import Chan.Defs.Level.CarryNine
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace Chan.Defs.Level
+     8	
+     9	open Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Center
+    10	
+    11	universe u
+    12	
+    13	variable {P : Type u} [LinearOrder P]
+    14	
+    15	/-- 洁净九段判定：检验 `seed` 处满足 `nineAt xs seed`，且按 3+3+3 分段的三组
+    16	`[seed, seed + 3)`、`[seed + 3, seed + 6)`、`[seed + 6, seed + 9)`
+    17	在主干闭区间口径（端点相切算相交）下各自满足 `Center.CanSeedCenter`。
+    18	首组成核已由 `nineAt` 的九段窗口蕴含，三组在此仍显式合取；与旧教义严格不等口径的差异登记于 #2476。
+    19	
+    20	[033:16] 例如，5分钟级别的中枢不断延伸，出现9段以上的1分钟次级别走势。站在30分钟级别的中枢角度，3个5分钟级别的走势重合就形成了，而9段以上的1分钟次级别走势，每3段构成一个5分钟的中枢，这样也就可以解释成这是一个30分钟的中枢。这种情况，只要对中枢延伸的数量进行限制，就可以消除多义性，一般来说，中枢的延伸不能超过5段，也就是一旦出现6段的延伸，加上形成中枢本身那三段，就构成更大级别的中枢了。
+    21	-/
+    22	def cleanNineAt (xs : List (Seg P)) (seed : Nat) : Bool :=
+    23	  nineAt xs seed &&
+    24	    Center.CanSeedCenter xs seed &&
+    25	    Center.CanSeedCenter xs (seed + 3) &&
+    26	    Center.CanSeedCenter xs (seed + 6)
+    27	
+    28	/-- 检验从块首 `i` 找到的首核 `s = firstSeedFrom xs i` 是否满足 `cleanNineAt xs s`；
+    29	若不存在首核则返回 `false`。 -/
+    30	def isCleanNineUpgradeAt (xs : List (Seg P)) (i : Nat) : Bool :=
+    31	  (firstSeedFrom xs i).any (cleanNineAt xs)
+    32	
+    33	/-- `cleanSplitRule` 的状态机，由 `BlockRule` 传入的既往块首列表 `past` 重建当前块首所处阶段：
+    34	- `fresh`：初始态，按首核窗口执行正常判定；
+    35	- `mid e2 e3`：已完成洁净三分的首块，待输出中块 `[i, e2)`，并记录末块右开边界 `e3`；
+    36	- `last e3`：已完成洁净三分的中块，待输出末块 `[i, e3)`；
+    37	- `invalid`：状态转移校验失败的吸收态，后续评分恒为 `none`。 -/
+    38	inductive CleanSplitState where
+    39	  | fresh
+    40	  | mid (e2 e3 : Nat)
+    41	  | last (e3 : Nat)
+    42	  | invalid
+    43	  deriving DecidableEq
+    44	
+    45	/-- 沿相邻块首 `cur` 到 `next` 单步推进状态机：
+    46	- 若不满足 `cur < next ∧ next ≤ xs.length`，或当前处于 `invalid`，转入 `invalid`；
+    47	- `mid e2 e3` 遇 `next = e2` 转入 `last e3`，否则转入 `invalid`；
+    48	- `last e3` 遇 `next = e3` 回到 `fresh`，否则转入 `invalid`；
+    49	- `fresh` 下查首核 `s = firstSeedFrom xs cur`（无首核则转入 `invalid`）：
+    50	  - 若 `Center.window? xs s (s + 9)` 有值且 `cleanNineAt xs s = true`，`next = s + 3` 时转入 `mid (s + 6) (s + 9)`，否则转入 `invalid`；
+    51	  - 若 `Center.window? xs s (s + 9)` 有值且 `cleanNineAt xs s = false`（含某组不成核的 `nineAt` 升级与普通九段封顶），`next = s + 9` 时保持 `fresh`，否则转入 `invalid`；
+    52	  - 若 `Center.window? xs s (s + 9)` 为 `none`，在 `s + extRun xs s < xs.length`（首核已在当前段列脱核）时保持 `fresh`，否则转入 `invalid`。
+    53	最后一道门只约束从 `fresh` 出发的步进：若已找到首核且其九段同核窗口不成立，只有首核已脱核才允许该步保持 `fresh`；从 `last e3` 合法走到 `e3` 则直接回到 `fresh`。该门是相对现行默认档新增的，
+    54	用以保护任意段列上的前缀延拓稳定（研究与独审见 #2476）；该门会让某些不在规范走法上的历史
+    55	（例如首核未脱核即提前步进的 7 段反例）落入 `invalid`，从而失去现行默认档仍给出的评分。 -/
+    56	def stepCleanSplitState (xs : List (Seg P)) (st : CleanSplitState) (cur next : Nat) :
+    57	    CleanSplitState :=
+    58	  if !(cur < next && next ≤ xs.length) then .invalid
+    59	  else match st with
+    60	  | .invalid => .invalid
+    61	  | .mid e2 e3 => if next == e2 then .last e3 else .invalid
+    62	  | .last e3 => if next == e3 then .fresh else .invalid
+    63	  | .fresh =>
+    64	    match firstSeedFrom xs cur with
+    65	    | none => .invalid
+    66	    | some s =>
+    67	      if (Center.window? xs s (s + 9)).isSome then
+    68	        if cleanNineAt xs s then
+    69	          if next == s + 3 then .mid (s + 6) (s + 9) else .invalid
+    70	        else
+    71	          if next == s + 9 then .fresh else .invalid
+    72	      else
+    73	        if s + extRun xs s < xs.length then .fresh else .invalid
+    74	
+    75	/-- 沿升序块首链逐对调用 `stepCleanSplitState` 推进状态机；链长不足 2 时返回当前状态。 -/
+    76	def walkCleanSplitState (xs : List (Seg P)) : CleanSplitState → List Nat → CleanSplitState
+    77	  | st, [] => st
+    78	  | st, [_] => st
+    79	  | st, cur :: next :: rest =>
+    80	    walkCleanSplitState xs (stepCleanSplitState xs st cur next) (next :: rest)
+    81	
+    82	/-- 将 `BlockRule` 传入的逆序既往块首 `past` 反转并拼上当前块首 `i`，从 `fresh` 出发调用 `walkCleanSplitState` 重建当前状态。 -/
+    83	def evalCleanSplitState (xs : List (Seg P)) (past : List Nat) (i : Nat) : CleanSplitState :=
+    84	  walkCleanSplitState xs .fresh (past.reverse ++ [i])
+    85	
+    86	/-- `cleanSplitRule` 的块类别判定（`some 1` 表示升级或途径二，`some 0` 表示普通九段封顶或未满九段脱核，`none` 表示不合法）：
+    87	- 越界（`j > xs.length` 或 `j ≤ i`）或重建状态为 `invalid` 时返回 `none`；
+    88	- 状态为 `mid e2 _` 时，在 `j = e2` 处返回 `some 1`，其余返回 `none`；
+    89	- 状态为 `last e3` 时，在 `j = e3` 处返回 `some 1`，其余返回 `none`；
+    90	- 状态为 `fresh` 时先求首核 `seed = firstSeedFrom xs i` 并要求 `seed + 3 ≤ j`：
+    91	  - 若 `cleanNineAt xs seed = true`，在 `j = seed + 3` 处返回 `some 1`（首核之前的前导段并入首块），其余返回 `none`；
+    92	  - 否则按现行默认档 `CarryNineParams.default` 的相同分支次序判定九段封顶与 `nineAt`、未满九段途径二（`earlyTimingPullback` 与 `blockExtWithin 9`）、以及单段脱核（`¬ z.extendsWith leave`）。 -/
+    93	def cleanSplitClass (xs : List (Seg P)) (past : List Nat) (i j : Nat) : Option Nat :=
+    94	  if j > xs.length || j ≤ i then none
+    95	  else match evalCleanSplitState xs past i with
+    96	  | .invalid => none
+    97	  | .mid e2 _ => if j == e2 then some 1 else none
+    98	  | .last e3 => if j == e3 then some 1 else none
+    99	  | .fresh =>
+   100	    match firstSeedFrom xs i with
+   101	    | none => none
+   102	    | some seed =>
+   103	      if j < seed + 3 then none
+   104	      else
+   105	        let cap := seed + 9
+   106	        if cleanNineAt xs seed then
+   107	          if j == seed + 3 then some 1 else none
+   108	        else if cap ≤ j && (Center.window? xs seed cap).isSome then
+   109	          if j != cap then none
+   110	          else if nineAt xs seed then some 1 else some 0
+   111	        else if earlyTimingPullback xs seed j && blockExtWithin 9 (xs.extract i j) then some 1
+   112	        else if cap ≤ j then none
+   113	        else
+   114	          match Center.window? xs seed j, xs[j]? with
+   115	          | some z, some leave => if decide (¬ z.extendsWith leave) then some 0 else none
+   116	          | _, _ => none
+   117	
+   118	/-- `cleanSplitRule` 的优先级打分：首个 `cleanSplitClass` 为 `some 1` 的候选块尾得 `some 2`，
+   119	更靠后的 `some 1` 候选得 `some 1`，`some 0` 候选得 `some 0`，`none` 得 `none`。 -/
+   120	def cleanSplitScore (xs : List (Seg P)) (past : List Nat) (i j : Nat) : Option Nat :=
+   121	  match cleanSplitClass xs past i j with
+   122	  | some 1 => some (if (List.range j).any (fun t => cleanSplitClass xs past i t == some 1) then 1 else 2)
+   123	  | some 0 => some 0
+   124	  | _ => none
+   125	
+   126	/-- `cleanSplitRule` 的在线确认标志：得分为 `some 2` 的候选立即确认；
+   127	此外在重建状态为 `fresh`、满足 `atCarryCap CarryNineParams.default xs i j`、且更早位置没有 `cleanSplitClass` 为 `some 1` 的候选时也予确认。 -/
+   128	def cleanSplitConfirmed (xs : List (Seg P)) (past : List Nat) (i j : Nat) : Bool :=
+   129	  cleanSplitScore xs past i j == some 2 ||
+   130	    (evalCleanSplitState xs past i == .fresh &&
+   131	      atCarryCap CarryNineParams.default xs i j &&
+   132	      !(List.range j).any (fun t => cleanSplitClass xs past i t == some 1))
+   133	
+   134	/-- 洁净九段三分块规则实例，与现行 `carryNineRule` 并列，不替换现行也不设为默认。
+   135	现行规则把九段升级块记成上一层的一个单位；本规则在三组都成核时把它记成三个单位。
+   136	
+   137	运行行为：
+   138	- 依赖 `BlockRule` 的逆序既往块首列表 `past`，经 `evalCleanSplitState` 重建当前阶段；
+   139	- 在 `fresh` 状态下，若首核 `s = firstSeedFrom xs i` 处九段同核窗口成立、`nineAt xs s` 成立，
+   140	  且 `[s, s + 3)`、`[s + 3, s + 6)`、`[s + 6, s + 9)` 按主干闭区间 `Center.CanSeedCenter` 各自成核
+   141	  （即 `cleanNineAt xs s = true`），则把这九段（连同首核之前的前导段并入首块）依次切成
+   142	  `[i, s + 3)`、`[s + 3, s + 6)`、`[s + 6, s + 9)` 三块；
+   143	- 在 `fresh` 状态下，若从块首 `i` 找到首核 `s` 且 `cleanNineAt xs s = false`（`nineAt xs s` 不成立，或三组中有一组不成核），则不触发三分，按现行默认档的类别判定处理；
+   144	  其中九段同核窗口成立的情形仍记成一块 `[i, s + 9)`；
+   145	- 九段之后的重启沿用现行的 `RestartPolicy.afterNine`：三块走完后状态回到 `fresh`，从 `s + 9` 重新起算，
+   146	  不在第 12 段、第 15 段继续绑定旧核切块；
+   147	- 层深参数 `k` 在判定中不被区分，各层共用同一规则体。
+   148	
+   149	与现行默认档 `carryNineRule CarryNineParams.default` 的关系（研究与独审见 #2476）：
+   150	- 当 `evalCleanSplitState xs past i = .fresh` 且 `isCleanNineUpgradeAt xs i = false` 两个前件同时成立时，
+   151	  对每个候选块尾 `j`，本规则与现行默认档给出相同的 `rank` 与 `confirmed`；
+   152	- 在任意历史 `past` 的规则接口层面上，二者并不无条件相等：从 `fresh` 步进时，若已找到首核且其九段同核窗口不成立，
+   153	  只有首核已脱核才允许该步保持 `fresh`；从 `last e3` 走到 `e3` 则直接回到 `fresh`。
+   154	  这道门会让某些不在规范走法上的历史（例如 #2476 独审 R2 的 7 段反例）落入 `invalid`，从而失去现行默认档仍给出的评分。
+   155	
+   156	[033:16] 例如，5分钟级别的中枢不断延伸，出现9段以上的1分钟次级别走势。站在30分钟级别的中枢角度，3个5分钟级别的走势重合就形成了，而9段以上的1分钟次级别走势，每3段构成一个5分钟的中枢，这样也就可以解释成这是一个30分钟的中枢。这种情况，只要对中枢延伸的数量进行限制，就可以消除多义性，一般来说，中枢的延伸不能超过5段，也就是一旦出现6段的延伸，加上形成中枢本身那三段，就构成更大级别的中枢了。
+   157	-/
+   158	def cleanSplitRule : BlockRule.{u} where
+   159	  rank _ xs past i j := cleanSplitScore xs past i j
+   160	  confirmed _ xs past i j := cleanSplitConfirmed xs past i j
+   161	
+   162	end Chan.Defs.Level
+=== SameLevel.lean (dd54bef2de) ===
+     1	module
+     2	
+     3	public import Chan.Defs.Level.Rule
+     4	
+     5	@[expose] public section
+     6	
+     7	namespace Chan.Defs.Level
+     8	
+     9	open Chan.Defs.Center
+    10	
+    11	/-- 目标层三段成核即完成；其下委托调用方指定的规则，其上不再分解。
+    12	[038:18] 所谓同级别分解，就是把所有走势按一固定级别的走势类型进行分解。根据“缠中说禅走势分解定理”，同级别分解具有唯一性，不存在任何含糊乱分解的可能。
+    13	[038:26] 因此，完全合理、不违反任何理论原则的，可以制定出这样的同级别分解规则：在某级别中，不定义中枢延伸，允许该级别上的盘整+盘整连接；与此同时，规定该级别以下的所有级别，都允许中枢延伸，不允许盘整+盘整连接；至于该级别以上级别，根本不考虑，因为所有走势都按该级别给分解了。
+    14	[二级旁证 041:259] 同级别分解，不允许盘整里的中枢延伸，因此3段次级别就是了，不存在任意的问题。
+    15	-/
+    16	def sameLevelRule (atDepth : Nat := 0) (subRule : BlockRule) : BlockRule where
+    17	  rank k xs past i j :=
+    18	    if k < atDepth then subRule.rank k xs past i j else if k == atDepth && j == i+3 && (Center.window? xs i j).isSome then some 0 else none
+    19	  confirmed k xs past i j :=
+    20	    if k < atDepth then subRule.confirmed k xs past i j else k == atDepth && j == i+3 && (Center.window? xs i j).isSome
+    21	
+    22	end Chan.Defs.Level

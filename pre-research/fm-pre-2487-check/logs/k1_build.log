@@ -1,0 +1,342 @@
+[BUILD] Chan.Defs.Order.Bar rc=0 (1.05s)
+[BUILD] Chan.Defs.Path.Symmetry rc=0 (1.06s)
+[BUILD] Chan.Defs.Alt.Basic rc=0 (0.82s)
+[BUILD] Chan.Defs.Order.IntervalAlg rc=0 (0.70s)
+[BUILD] Chan.Defs.Center.Center rc=0 (0.76s)
+[BUILD] Chan.Defs.Alt.CutChain rc=0 (0.65s)
+[BUILD] Chan.Defs.Level.Rule rc=0 (0.74s)
+[BUILD] Chan.Defs.Level.Tower rc=0 (0.75s)
+[BUILD] Chan.Defs.Level.Canonical rc=0 (0.66s)
+[BUILD] Chan.Defs.Path.History rc=0 (0.64s)
+[BUILD] Chan.Defs.Level.TrendType rc=0 (0.77s)
+[BUILD] Chan.Defs.Signal.Phase rc=0 (0.76s)
+[BUILD] Chan.Defs.Limits.Liveness rc=0 (0.72s)
+[BUILD] Chan.Defs.Level.CarryNine rc=0 (0.80s)
+[BUILD] Chan.Defs.Level.NoCap rc=0 (0.75s)
+[BUILD] Chan.Defs.Level.SameLevel rc=0 (0.74s)
+[BUILD] Chan.Proofs.CanonicalTowerBase rc=0 (2.12s)
+[BUILD] Chan.Proofs.InterfaceLaws rc=0 (4.22s)
+[BUILD] Chan.Proofs.CanonicalTowerExistence rc=0 (1.58s)
+[BUILD] Chan.Defs.Alt.Zigzag rc=0 (0.73s)
+[BUILD] Chan.Defs.Level.CleanSplit rc=0 (0.80s)
+[BUILD] Chan.Proofs.CleanSplitBase rc=0 (2.54s)
+[BUILD] Chan.Proofs.CleanSplitLaws rc=0 (3.17s)
+[BUILD] Chan.Proofs.CleanSplitRelations rc=0 (7.95s)
+[BUILD] Chan.Defs.Base.Kline rc=0 (0.74s)
+[BUILD] Chan.Defs.Base.Fractal rc=0 (0.80s)
+[BUILD] Chan.Defs.Base.Pen rc=0 (0.90s)
+[BUILD] Chan.Defs.Base.Segment rc=0 (1.04s)
+[BUILD] Chan.Proofs.PenBridge rc=0 (1.02s)
+[BUILD] Chan.Proofs.SegLandModel rc=0 (4.70s)
+[BUILD] Chan.Proofs.CleanSplitUpper rc=0 (3.05s)
+[BUILD] Chan.Defs.Dynamics.Potential rc=0 (0.81s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec rc=0 (0.79s)
+[BUILD] Chan.Defs.Signal.Points rc=0 (0.83s)
+[BUILD] Chan.Defs.Dynamics.Divergence rc=0 (1.00s)
+[BUILD] Chan.Proofs.RealEndpoints rc=0 (4.07s)
+[BUILD] ChanExplore.Leading2487.Defs rc=0 (2.01s)
+[BUILD] ChanExplore.Leading2487.LawsCore rc=0 (1.54s)
+[BUILD] ChanExplore.Leading2487.LawsAB rc=0 (2.94s)
+[BUILD] ChanExplore.Leading2487.LawsC rc=0 (2.84s)
+[BUILD] ChanExplore.Leading2487.Relations rc=0 (2.22s)
+[BUILD] ChanExplore.Leading2487.UpperAndCleanSplit rc=0 (2.07s)
+[BUILD] Audit2487.AllLaws rc=0 (1.01s)
+[BUILD] Audit2487.Extra rc=0 (1.33s)
+[BUILD] Audit2487.Suffix rc=0 (1.04s)
+[BUILD] Audit2487.Termination rc=0 (1.12s)
+[BUILD] Audit2487.Witnesses rc=0 (1.28s)
+[BUILD] Audit2487.Declarations rc=0 (3.41s)
+STDOUT: 自动非安全声明 ChanExplore.Leading2487.Defs ChanExplore.Leading2487.OpUnit.ctorIdx._impl
+定理 725 定义项 129 非安全项 1
+
+[BUILD] Audit2487.CheckK1 rc=0 (1.52s)
+STDOUT: ITEM | Audit2487.AllLaws | theorem | Audit2487.lawsAlla | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=Chan.Proofs.InterfaceLaws.LawContracts ChanExplore.Leading2487.ruleC1aAll ∧
+  Chan.Proofs.InterfaceLaws.LawOrderInvariant ChanExplore.Leading2487.ruleC1aAll ∧
+    Chan.Proofs.InterfaceLaws.LawMirrorInvariant ChanExplore.Leading2487.ruleC1aAll ∧
+      Chan.Proofs.InterfaceLaws.LawStable ChanExplore.Leading2487.ruleC1aAll
+ITEM | Audit2487.AllLaws | theorem | Audit2487.lawsAllb | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=Chan.Proofs.InterfaceLaws.LawContracts ChanExplore.Leading2487.ruleC1bAll ∧
+  Chan.Proofs.InterfaceLaws.LawOrderInvariant ChanExplore.Leading2487.ruleC1bAll ∧
+    Chan.Proofs.InterfaceLaws.LawMirrorInvariant ChanExplore.Leading2487.ruleC1bAll ∧
+      Chan.Proofs.InterfaceLaws.LawStable ChanExplore.Leading2487.ruleC1bAll
+ITEM | Audit2487.AllLaws | theorem | Audit2487.lawsAllc | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=Chan.Proofs.InterfaceLaws.LawContracts ChanExplore.Leading2487.ruleC1cAll ∧
+  Chan.Proofs.InterfaceLaws.LawOrderInvariant ChanExplore.Leading2487.ruleC1cAll ∧
+    Chan.Proofs.InterfaceLaws.LawMirrorInvariant ChanExplore.Leading2487.ruleC1cAll
+ITEM | Audit2487.Extra | theorem | Audit2487.cFinite | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u} [inst : LinearOrder P] (d : ℕ) (sub : Chan.Defs.Level.BlockRule),
+  Chan.Defs.Level.DeterministicRule sub →
+    Chan.Proofs.CanonicalTower.MinThree sub →
+      ∀ (dir : Chan.Defs.Level.CoarseDirPolicy) (base : Chan.Defs.Alt.AltSeq P),
+        Chan.Proofs.CanonicalTower.LocalCanonicalUnique (ChanExplore.Leading2487.ruleC1c d sub) dir base
+ITEM | Audit2487.Extra | theorem | Audit2487.cFinite._proof_1_1 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] (d k : ℕ) (xs : List (Chan.Defs.Alt.Seg P)) (js : List ℕ),
+  3 * (js.length + 1) ≤ xs.length → ¬js.length + 1 < xs.length → False
+ITEM | Audit2487.Extra | theorem | Audit2487.cFinite._proof_1_2 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ (d k : ℕ), ¬k < d → k + 1 < d → False
+ITEM | Audit2487.Extra | theorem | Audit2487.cFinite._proof_1_3 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ (d k : ℕ), ¬k < d → k + 1 = d → False
+ITEM | Audit2487.Extra | theorem | Audit2487.earlyFalse | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)) (seed j : ℕ),
+  xs.length ≤ 5 → Chan.Defs.Level.earlyTimingPullback xs seed j = false
+ITEM | Audit2487.Extra | theorem | Audit2487.earlyFalse._proof_1_1 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)) (z : Chan.Defs.Center P),
+  ¬3 ≤ z.start + (z.more.length + 1 + 1 + 1) → False
+ITEM | Audit2487.Extra | theorem | Audit2487.earlyFalse._proof_1_4 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)) (j : ℕ),
+  xs.length ≤ 5 →
+    ∀ (z : Chan.Defs.Center P),
+      3 ≤ z.stop →
+        ∀ (k n : ℕ),
+          (k + 1 ≤ n ∧
+              (Chan.Defs.Center.window? (List.take j xs) n (n + 3)).isSome = true ∧
+                ∀ (m : ℕ), k + 1 ≤ m → m < n → (Chan.Defs.Center.window? (List.take j xs) m (m + 3)).isSome = false) →
+            n + 3 ≤ (List.take j xs).length → (List.take j xs).length ≤ xs.length → k = z.stop - 1 ∨ k = z.stop → False
+ITEM | Audit2487.Extra | theorem | Audit2487.earlyFalse._simp_1_2 | unsafe=false | axioms=[propext] | type=∀ {α : Type u_1} {b : α} {l : List α} {a : α}, (a ∈ b :: l) = (a = b ∨ a ∈ l)
+ITEM | Audit2487.Extra | theorem | Audit2487.earlyFalse._simp_1_3 | unsafe=false | axioms=[propext] | type=∀ {α : Type u_1} {a : α}, (a ∈ []) = False
+ITEM | Audit2487.Extra | def | Audit2487.params | unsafe=false | axioms=[] | type=Chan.Defs.Level.EntryPolicy → Bool → Chan.Defs.Level.CarryNineParams
+ITEM | Audit2487.Extra | theorem | Audit2487.params.eq_1 | unsafe=false | axioms=[] | type=∀ (e : Chan.Defs.Level.EntryPolicy) (search : Bool),
+  Audit2487.params e search =
+    { timing := Chan.Defs.Level.TimingPolicy.seeded, restart := Chan.Defs.Level.RestartPolicy.afterNine, entry := e,
+      searchLead := search }
+ITEM | Audit2487.Extra | theorem | Audit2487.shortRank | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)),
+  xs.length ≤ 5 →
+    ∀ (e : Chan.Defs.Level.EntryPolicy) (search : Bool) (past : List ℕ) (k i j : ℕ),
+      j ≤ xs.length →
+        (Chan.Defs.Level.carryNineRule (Audit2487.params e search)).rank k xs past i j =
+          (Chan.Defs.Level.carrySeed? (Audit2487.params e search) xs
+                (Chan.Defs.Level.carryStart (Audit2487.params e search) i)).bind
+            fun s => if j = s + 3 then some 0 else none
+ITEM | Audit2487.Extra | theorem | Audit2487.shortRank._proof_1_3 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)),
+  xs.length ≤ 5 → ∀ j ≤ xs.length, ∀ (s : ℕ), s + 9 ≤ j → False
+ITEM | Audit2487.Extra | theorem | Audit2487.shortRank._proof_1_4 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)),
+  ∀ j ≤ xs.length, ∀ (s : ℕ), j > xs.length → False
+ITEM | Audit2487.Extra | theorem | Audit2487.shortRank._proof_1_6 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)) (s : ℕ), s + 6 ≤ s → False
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.carryClass.match_1.eq_1 | unsafe=false | axioms=[propext] | type=∀ {P : Type u_1} [inst : LinearOrder P] (motive : Option (Chan.Defs.Center P) → Option (Chan.Defs.Alt.Seg P) → Sort u_2)
+  (z : Chan.Defs.Center P) (leave : Chan.Defs.Alt.Seg P)
+  (h_1 : (z : Chan.Defs.Center P) → (leave : Chan.Defs.Alt.Seg P) → motive (some z) (some leave))
+  (h_2 : (x : Option (Chan.Defs.Center P)) → (x_1 : Option (Chan.Defs.Alt.Seg P)) → motive x x_1),
+  (match some z, some leave with
+    | some z, some leave => h_1 z leave
+    | x, x_1 => h_2 x x_1) =
+    h_1 z leave
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.carryClass.match_1.eq_2 | unsafe=false | axioms=[propext] | type=∀ {P : Type u_1} [inst : LinearOrder P] (motive : Option (Chan.Defs.Center P) → Option (Chan.Defs.Alt.Seg P) → Sort u_2)
+  (x : Option (Chan.Defs.Center P)) (x_1 : Option (Chan.Defs.Alt.Seg P))
+  (h_1 : (z : Chan.Defs.Center P) → (leave : Chan.Defs.Alt.Seg P) → motive (some z) (some leave))
+  (h_2 : (x : Option (Chan.Defs.Center P)) → (x_2 : Option (Chan.Defs.Alt.Seg P)) → motive x x_2),
+  (∀ (z : Chan.Defs.Center P) (leave : Chan.Defs.Alt.Seg P), x = some z → x_1 = some leave → False) →
+    (match x, x_1 with
+      | some z, some leave => h_1 z leave
+      | x, x_3 => h_2 x x_3) =
+      h_2 x x_1
+ITEM | Audit2487.Extra | def | _private.Audit2487.Extra.0.Chan.Defs.Level.carryClass.match_1.splitter | unsafe=false | axioms=[propext] | type={P : Type u_1} →
+  [inst : LinearOrder P] →
+    (motive : Option (Chan.Defs.Center P) → Option (Chan.Defs.Alt.Seg P) → Sort u_2) →
+      (x : Option (Chan.Defs.Center P)) →
+        (x_1 : Option (Chan.Defs.Alt.Seg P)) →
+          ((z : Chan.Defs.Center P) → (leave : Chan.Defs.Alt.Seg P) → motive (some z) (some leave)) →
+            ((x : Option (Chan.Defs.Center P)) →
+                (x_2 : Option (Chan.Defs.Alt.Seg P)) →
+                  (∀ (z : Chan.Defs.Center P) (leave : Chan.Defs.Alt.Seg P), x = some z → x_2 = some leave → False) →
+                    motive x x_2) →
+              motive x x_1
+ITEM | Audit2487.Extra | def | _private.Audit2487.Extra.0.Chan.Defs.Level.carryClass.match_1.splitter._sparseCasesOn_2 | unsafe=false | axioms=[propext] | type={α : Type u} →
+  {motive : Option α → Sort u_1} →
+    (t : Option α) → ((val : α) → motive (some val)) → (Nat.hasNotBit 2 t.ctorIdx → motive t) → motive t
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.carryClass.match_3.eq_1 | unsafe=false | axioms=[] | type=∀ (motive : Chan.Defs.Level.TimingPolicy → Sort u_1) (h_1 : Unit → motive Chan.Defs.Level.TimingPolicy.seeded)
+  (h_2 : Unit → motive Chan.Defs.Level.TimingPolicy.coreBroken),
+  (match Chan.Defs.Level.TimingPolicy.seeded with
+    | Chan.Defs.Level.TimingPolicy.seeded => h_1 ()
+    | Chan.Defs.Level.TimingPolicy.coreBroken => h_2 ()) =
+    h_1 ()
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.carryClass.match_3.eq_2 | unsafe=false | axioms=[] | type=∀ (motive : Chan.Defs.Level.TimingPolicy → Sort u_1) (h_1 : Unit → motive Chan.Defs.Level.TimingPolicy.seeded)
+  (h_2 : Unit → motive Chan.Defs.Level.TimingPolicy.coreBroken),
+  (match Chan.Defs.Level.TimingPolicy.coreBroken with
+    | Chan.Defs.Level.TimingPolicy.seeded => h_1 ()
+    | Chan.Defs.Level.TimingPolicy.coreBroken => h_2 ()) =
+    h_2 ()
+ITEM | Audit2487.Extra | def | _private.Audit2487.Extra.0.Chan.Defs.Level.carryClass.match_3.splitter | unsafe=false | axioms=[] | type=(motive : Chan.Defs.Level.TimingPolicy → Sort u_1) →
+  (x : Chan.Defs.Level.TimingPolicy) →
+    (Unit → motive Chan.Defs.Level.TimingPolicy.seeded) →
+      (Unit → motive Chan.Defs.Level.TimingPolicy.coreBroken) → motive x
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.carryScore.match_1.eq_1 | unsafe=false | axioms=[propext] | type=∀ (motive : Option ℕ → Sort u_1) (h_1 : Unit → motive (some 1)) (h_2 : Unit → motive (some 0))
+  (h_3 : (x : Option ℕ) → motive x),
+  (match some 1 with
+    | some 1 => h_1 ()
+    | some 0 => h_2 ()
+    | x => h_3 x) =
+    h_1 ()
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.carryScore.match_1.eq_2 | unsafe=false | axioms=[propext] | type=∀ (motive : Option ℕ → Sort u_1) (h_1 : Unit → motive (some 1)) (h_2 : Unit → motive (some 0))
+  (h_3 : (x : Option ℕ) → motive x),
+  (match some 0 with
+    | some 1 => h_1 ()
+    | some 0 => h_2 ()
+    | x => h_3 x) =
+    h_2 ()
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.carryScore.match_1.eq_3 | unsafe=false | axioms=[propext] | type=∀ (motive : Option ℕ → Sort u_1) (x : Option ℕ) (h_1 : Unit → motive (some 1)) (h_2 : Unit → motive (some 0))
+  (h_3 : (x : Option ℕ) → motive x),
+  (x = some 1 → False) →
+    (x = some 0 → False) →
+      (match x with
+        | some 1 => h_1 ()
+        | some 0 => h_2 ()
+        | x => h_3 x) =
+        h_3 x
+ITEM | Audit2487.Extra | def | _private.Audit2487.Extra.0.Chan.Defs.Level.carryScore.match_1.splitter | unsafe=false | axioms=[propext] | type=(motive : Option ℕ → Sort u_1) →
+  (x : Option ℕ) →
+    (Unit → motive (some 1)) →
+      (Unit → motive (some 0)) → ((x : Option ℕ) → (x = some 1 → False) → (x = some 0 → False) → motive x) → motive x
+ITEM | Audit2487.Extra | def | _private.Audit2487.Extra.0.Chan.Defs.Level.carryScore.match_1.splitter._sparseCasesOn_3 | unsafe=false | axioms=[propext] | type={α : Type u} →
+  {motive : Option α → Sort u_1} →
+    (t : Option α) → ((val : α) → motive (some val)) → (Nat.hasNotBit 2 t.ctorIdx → motive t) → motive t
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.earlyTimingPullback.match_1.eq_1 | unsafe=false | axioms=[propext] | type=∀ {P : Type u_1} [inst : LinearOrder P] (motive : Option (Chan.Defs.Center P) → Sort u_2) (h_1 : Unit → motive none)
+  (h_2 : (z : Chan.Defs.Center P) → motive (some z)),
+  (match none with
+    | none => h_1 ()
+    | some z => h_2 z) =
+    h_1 ()
+ITEM | Audit2487.Extra | theorem | _private.Audit2487.Extra.0.Chan.Defs.Level.earlyTimingPullback.match_1.eq_2 | unsafe=false | axioms=[propext] | type=∀ {P : Type u_1} [inst : LinearOrder P] (motive : Option (Chan.Defs.Center P) → Sort u_2) (z : Chan.Defs.Center P)
+  (h_1 : Unit → motive none) (h_2 : (z : Chan.Defs.Center P) → motive (some z)),
+  (match some z with
+    | none => h_1 ()
+    | some z => h_2 z) =
+    h_2 z
+ITEM | Audit2487.Extra | def | _private.Audit2487.Extra.0.Chan.Defs.Level.earlyTimingPullback.match_1.splitter | unsafe=false | axioms=[propext] | type={P : Type u_1} →
+  [inst : LinearOrder P] →
+    (motive : Option (Chan.Defs.Center P) → Sort u_2) →
+      (x : Option (Chan.Defs.Center P)) → (Unit → motive none) → ((z : Chan.Defs.Center P) → motive (some z)) → motive x
+ITEM | Audit2487.Suffix | def | Audit2487.DRows | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type={P : Type u} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Level.BlockRule → Chan.Defs.Level.CoarseDirPolicy → Chan.Defs.Alt.AltSeq P → List (List ℕ) → Prop
+ITEM | Audit2487.Suffix | def | Audit2487.DRows.match_1 | unsafe=false | axioms=[] | type=(motive : Option ℕ → Sort u_1) → (x : Option ℕ) → (Unit → motive none) → ((s : ℕ) → motive (some s)) → motive x
+ITEM | Audit2487.Suffix | theorem | Audit2487.dNonempty | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u} [inst : LinearOrder P] (sub : Chan.Defs.Level.BlockRule) (dir : Chan.Defs.Level.CoarseDirPolicy)
+  (b : Chan.Defs.Alt.AltSeq P) (rows : List (List ℕ)),
+  Audit2487.DRows sub dir b rows → (rows ≠ [] ↔ (Chan.Defs.Level.firstSeedFrom b.items 0).isSome = true)
+ITEM | Audit2487.Suffix | theorem | Audit2487.dUnique | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u} [inst : LinearOrder P] (sub : Chan.Defs.Level.BlockRule) (dir : Chan.Defs.Level.CoarseDirPolicy)
+  (b : Chan.Defs.Alt.AltSeq P), ∃! rows, Audit2487.DRows sub dir b rows
+ITEM | Audit2487.Suffix | def | Audit2487.suffix | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type={P : Type u} → [inst : LinearOrder P] → Chan.Defs.Alt.AltSeq P → ℕ → Chan.Defs.Alt.AltSeq P
+ITEM | Audit2487.Suffix | theorem | Audit2487.suffix._proof_1 | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] (b : Chan.Defs.Alt.AltSeq P) (s : ℕ),
+  List.IsChain (fun a b => a.dir ≠ b.dir) (List.drop s b.items)
+ITEM | Audit2487.Suffix | theorem | Audit2487.suffix.eq_1 | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u} [inst : LinearOrder P] (b : Chan.Defs.Alt.AltSeq P) (s : ℕ),
+  Audit2487.suffix b s = { items := List.drop s b.items, alternating := ⋯ }
+ITEM | Audit2487.Suffix | theorem | Chan.Defs.Center.CanSeedCenter.eq_1 | unsafe=false | axioms=[propext] | type=∀ {P : Type u_1} [inst : LinearOrder P] (xs : List (Chan.Defs.Alt.Seg P)) (i : ℕ),
+  Chan.Defs.Center.CanSeedCenter xs i =
+    match xs[i]?, xs[i + 1]?, xs[i + 2]? with
+    | some a, some b, some c => decide ((Chan.Defs.Center.seedBounds a b c).1 ≤ (Chan.Defs.Center.seedBounds a b c).2)
+    | x, x_1, x_2 => false
+ITEM | Audit2487.Suffix | theorem | _private.Audit2487.Suffix.0.Chan.Defs.Center.CanSeedCenter.match_1.eq_1 | unsafe=false | axioms=[propext] | type=∀ {P : Type u_1} [inst : LinearOrder P]
+  (motive : Option (Chan.Defs.Alt.Seg P) → Option (Chan.Defs.Alt.Seg P) → Option (Chan.Defs.Alt.Seg P) → Sort u_2)
+  (a b c : Chan.Defs.Alt.Seg P) (h_1 : (a b c : Chan.Defs.Alt.Seg P) → motive (some a) (some b) (some c))
+  (h_2 : (x x_1 x_2 : Option (Chan.Defs.Alt.Seg P)) → motive x x_1 x_2),
+  (match some a, some b, some c with
+    | some a, some b, some c => h_1 a b c
+    | x, x_1, x_2 => h_2 x x_1 x_2) =
+    h_1 a b c
+ITEM | Audit2487.Suffix | theorem | _private.Audit2487.Suffix.0.Chan.Defs.Center.CanSeedCenter.match_1.eq_2 | unsafe=false | axioms=[propext] | type=∀ {P : Type u_1} [inst : LinearOrder P]
+  (motive : Option (Chan.Defs.Alt.Seg P) → Option (Chan.Defs.Alt.Seg P) → Option (Chan.Defs.Alt.Seg P) → Sort u_2)
+  (x x_1 x_2 : Option (Chan.Defs.Alt.Seg P)) (h_1 : (a b c : Chan.Defs.Alt.Seg P) → motive (some a) (some b) (some c))
+  (h_2 : (x x_3 x_4 : Option (Chan.Defs.Alt.Seg P)) → motive x x_3 x_4),
+  (∀ (a b c : Chan.Defs.Alt.Seg P), x = some a → x_1 = some b → x_2 = some c → False) →
+    (match x, x_1, x_2 with
+      | some a, some b, some c => h_1 a b c
+      | x, x_4, x_5 => h_2 x x_4 x_5) =
+      h_2 x x_1 x_2
+ITEM | Audit2487.Suffix | def | _private.Audit2487.Suffix.0.Chan.Defs.Center.CanSeedCenter.match_1.splitter | unsafe=false | axioms=[propext] | type={P : Type u_1} →
+  [inst : LinearOrder P] →
+    (motive : Option (Chan.Defs.Alt.Seg P) → Option (Chan.Defs.Alt.Seg P) → Option (Chan.Defs.Alt.Seg P) → Sort u_2) →
+      (x x_1 x_2 : Option (Chan.Defs.Alt.Seg P)) →
+        ((a b c : Chan.Defs.Alt.Seg P) → motive (some a) (some b) (some c)) →
+          ((x x_3 x_4 : Option (Chan.Defs.Alt.Seg P)) →
+              (∀ (a b c : Chan.Defs.Alt.Seg P), x = some a → x_3 = some b → x_4 = some c → False) → motive x x_3 x_4) →
+            motive x x_1 x_2
+ITEM | Audit2487.Suffix | def | _private.Audit2487.Suffix.0.Chan.Defs.Center.CanSeedCenter.match_1.splitter._sparseCasesOn_2 | unsafe=false | axioms=[propext] | type={α : Type u} →
+  {motive : Option α → Sort u_1} →
+    (t : Option α) → ((val : α) → motive (some val)) → (Nat.hasNotBit 2 t.ctorIdx → motive t) → motive t
+ITEM | Audit2487.Termination | theorem | Audit2487.cAllNonemptyInput | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u} [inst : LinearOrder P] (dir : Chan.Defs.Level.CoarseDirPolicy) (b : Chan.Defs.Alt.AltSeq P),
+  0 < b.items.length → ¬Nonempty (Chan.Defs.Level.LocalCanonicalDecomp ChanExplore.Leading2487.ruleC1cAll dir b)
+ITEM | Audit2487.Termination | theorem | _private.Audit2487.Termination.0.Audit2487.noPositiveRun | unsafe=false | axioms=[propext,
+ Classical.choice,
+ Quot.sound] | type=∀ {P : Type u} [inst : LinearOrder P] {k : ℕ} {s : Chan.Defs.Level.Stage P} {rows : List (List ℕ)}
+  {dir : Chan.Defs.Level.CoarseDirPolicy},
+  Chan.Proofs.CanonicalTower.Run ChanExplore.Leading2487.ruleC1cAll dir k s rows → 0 < s.items.length → False
+ITEM | Audit2487.Termination | theorem | _private.Audit2487.Termination.0.Audit2487.noPositiveRun._proof_1_1 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] {s : Chan.Defs.Level.Stage P}, ¬0 < 3 → False
+ITEM | Audit2487.Termination | theorem | _private.Audit2487.Termination.0.Audit2487.noPositiveRun._proof_1_2 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] {s : Chan.Defs.Level.Stage P}, ¬0 < 1 → False
+ITEM | Audit2487.Termination | theorem | _private.Audit2487.Termination.0.Audit2487.noPositiveRun._proof_1_5 | unsafe=false | axioms=[propext,
+ Quot.sound] | type=∀ {P : Type u_1} [inst : LinearOrder P] {s : Chan.Defs.Level.Stage P} {row : List ℕ} (bs : List (Chan.Defs.Alt.Seg P)),
+  2 ≤ (List.map (fun j => List.idxOf j s.raw) row).length →
+    0 = (List.map (fun j => List.idxOf j s.raw) row).length - 1 → False
+ITEM | Audit2487.Termination | theorem | _private.Audit2487.Termination.0.Audit2487.noPositiveRun._simp_1_3 | unsafe=false | axioms=[propext] | type=∀ {p q : Prop}, (¬(p ∨ q)) = (¬p ∧ ¬q)
+ITEM | Audit2487.Termination | theorem | _private.Audit2487.Termination.0.Audit2487.noPositiveRun._simp_1_4 | unsafe=false | axioms=[propext] | type=∀ {α : Type u_1} [inst : LinearOrder α] {a b : α}, (¬a < b) = (b ≤ a)
+ITEM | Audit2487.Termination | theorem | _private.Audit2487.Termination.0.Option.bind.match_1.eq_1 | unsafe=false | axioms=[] | type=∀ {α : Type u_1} {β : Type u_2} (motive : Option α → (α → Option β) → Sort u_3) (x : α → Option β)
+  (h_1 : (x : α → Option β) → motive none x) (h_2 : (a : α) → (f : α → Option β) → motive (some a) f),
+  (match none, x with
+    | none, x => h_1 x
+    | some a, f => h_2 a f) =
+    h_1 x
+ITEM | Audit2487.Termination | theorem | _private.Audit2487.Termination.0.Option.bind.match_1.eq_2 | unsafe=false | axioms=[] | type=∀ {α : Type u_1} {β : Type u_2} (motive : Option α → (α → Option β) → Sort u_3) (a : α) (f : α → Option β)
+  (h_1 : (x : α → Option β) → motive none x) (h_2 : (a : α) → (f : α → Option β) → motive (some a) f),
+  (match some a, f with
+    | none, x => h_1 x
+    | some a, f => h_2 a f) =
+    h_2 a f
+ITEM | Audit2487.Termination | def | _private.Audit2487.Termination.0.Option.bind.match_1.splitter | unsafe=false | axioms=[] | type={α : Type u_1} →
+  {β : Type u_2} →
+    (motive : Option α → (α → Option β) → Sort u_3) →
+      (x : Option α) →
+        (x_1 : α → Option β) →
+          ((x : α → Option β) → motive none x) → ((a : α) → (f : α → Option β) → motive (some a) f) → motive x x_1
+ITEM | Audit2487.Witnesses | def | Audit2487.aRules | unsafe=false | axioms=[propext] | type=List Chan.Defs.Level.BlockRule
+ITEM | Audit2487.Witnesses | def | Audit2487.aa | unsafe=false | axioms=[propext] | type=Chan.Defs.Level.BlockRule
+ITEM | Audit2487.Witnesses | def | Audit2487.bRules | unsafe=false | axioms=[propext] | type=List Chan.Defs.Level.BlockRule
+ITEM | Audit2487.Witnesses | def | Audit2487.bb | unsafe=false | axioms=[propext] | type=Chan.Defs.Level.BlockRule
+ITEM | Audit2487.Witnesses | def | Audit2487.bn | unsafe=false | axioms=[propext,
+ Quot.sound] | type=Chan.Defs.Level.EntryPolicy → Bool → Chan.Defs.Level.BlockRule
+ITEM | Audit2487.Witnesses | def | Audit2487.cRules | unsafe=false | axioms=[propext] | type=List Chan.Defs.Level.BlockRule
+ITEM | Audit2487.Witnesses | def | Audit2487.dirRanges | unsafe=false | axioms=[propext] | type=List (Chan.Defs.Alt.Seg ℕ) → List (Chan.Defs.Alt.Dir × ℕ × ℕ)
+ITEM | Audit2487.Witnesses | def | Audit2487.four | unsafe=false | axioms=[] | type=List ℕ
+ITEM | Audit2487.Witnesses | def | Audit2487.no3 | unsafe=false | axioms=[] | type=List ℕ
+ITEM | Audit2487.Witnesses | def | Audit2487.row | unsafe=false | axioms=[propext,
+ Quot.sound] | type=Chan.Defs.Level.BlockRule → List ℕ → List (List ℕ) → Bool
+ITEM | Audit2487.Witnesses | def | Audit2487.row.match_1 | unsafe=false | axioms=[propext] | type=(motive : (Chan.Defs.Level.Stage ℕ × List ℕ) × ℕ → Sort u_1) →
+  (x : (Chan.Defs.Level.Stage ℕ × List ℕ) × ℕ) →
+    ((v : Chan.Defs.Level.Stage ℕ) → (lc : List ℕ) → (k : ℕ) → motive ((v, lc), k)) → motive x
+ITEM | Audit2487.Witnesses | def | Audit2487.row.match_3 | unsafe=false | axioms=[propext] | type=(motive : Option (List (Chan.Defs.Level.Stage ℕ × List ℕ) × Chan.Defs.Level.Stage ℕ) → Sort u_1) →
+  (x : Option (List (Chan.Defs.Level.Stage ℕ × List ℕ) × Chan.Defs.Level.Stage ℕ)) →
+    (Unit → motive none) →
+      ((ls : List (Chan.Defs.Level.Stage ℕ × List ℕ)) → (t : Chan.Defs.Level.Stage ℕ) → motive (some (ls, t))) →
+        motive x
+ITEM | Audit2487.Witnesses | def | Audit2487.seed3 | unsafe=false | axioms=[] | type=List ℕ
+ITEM | Audit2487.Witnesses | def | Audit2487.seven | unsafe=false | axioms=[] | type=List ℕ
+ITEM | Audit2487.Witnesses | def | Audit2487.ten | unsafe=false | axioms=[] | type=List ℕ
+ITEM | Audit2487.Witnesses | def | Audit2487.up | unsafe=false | axioms=[propext,
+ Quot.sound] | type=List ℕ → List ℕ → List (Chan.Defs.Alt.Seg ℕ)
+ITEM | Audit2487.Witnesses | def | Audit2487.xs | unsafe=false | axioms=[propext] | type=List ℕ → List (Chan.Defs.Alt.Seg ℕ)
+
+ALL_OK modules=49
