@@ -24,7 +24,10 @@ FEATURE_CLOSURES = {
 }
 
 
-PREBUILT_NATIVE_FEATURE_CLOSURE = FEATURE_CLOSURES["Native"] | {"s_bin_slim_lib_testonly"}
+PREBUILT_NATIVE_FEATURE_CLOSURE = FEATURE_CLOSURES["Native"] | {
+    "s_bin_slim_lib_testonly",
+    "s_native_delta_subset_testonly",
+}
 
 
 def check_feature_closure(mode: str, features, *, prebuilt_bin: bool = False) -> None:

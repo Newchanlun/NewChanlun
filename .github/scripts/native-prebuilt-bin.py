@@ -18,7 +18,21 @@ RETRY_MARKER = "::warning title=Boat transient cargo error retry::"
 
 FEATURE_CLOSURES = {
     "base": frozenset({"default", "s_session", "s_bin_slim_lib_testonly"}),
-    "native": frozenset({"default", "s_session", "s_incremental", "s_capture_native_testonly", "s_bin_slim_lib_testonly"}),
+    "native": frozenset({
+        "default",
+        "s_session",
+        "s_incremental",
+        "s_capture_native_testonly",
+        "s_native_delta_subset_testonly",
+        "s_bin_slim_lib_testonly",
+    }),
+    "native-full": frozenset({
+        "default",
+        "s_session",
+        "s_incremental",
+        "s_capture_native_testonly",
+        "s_bin_slim_lib_testonly",
+    }),
     "economic-lib": frozenset({"default", "s_session", "s_economic_slim_lib_testonly"}),
 }
 
@@ -33,9 +47,20 @@ PROFILE_SPECS = {
         "allowed_kinds": frozenset({"bin"}),
         "required_any_kind": frozenset({"bin"}),
     },
+    "native-full": {
+        "schema": "s-native-full-bin-list/1",
+        "list_file": "bin.full",
+        "meta_file": "full-metadata.json",
+        "target_name": "s_structure_session",
+        "target_src": "src/bin/s_structure_session.rs",
+        "allowed_kinds": frozenset({"bin"}),
+        "required_any_kind": frozenset({"bin"}),
+    },
     "base": {
         "schema": "s-session-prebuilt-bin/1",
         "list_file": "bin.base",
+        "meta_file": "base-metadata.json",
+        "list_schema": "s-session-base-bin-list/1",
         "env_prefix": "PREBUILT_BASE",
         "archive_stem": "s_structure_session",
         "target_name": "s_structure_session",
@@ -265,6 +290,8 @@ def cmd_package_bin(args: argparse.Namespace) -> int:
 
 
 def cmd_package_list(args: argparse.Namespace) -> int:
+    profile = args.profile
+    spec = PROFILE_SPECS[profile]
     rust_dir = args.rust_dir.resolve()
     repo_dir = rust_dir.parent
     target_dir = (args.target_dir or (rust_dir / "target")).resolve()
@@ -273,31 +300,35 @@ def cmd_package_list(args: argparse.Namespace) -> int:
 
     head, tree = git_identity(repo_dir)
     build_log = args.build_log.read_text(encoding="utf-8")
-    selected = select_s_session_bin(build_log, rust_dir, target_dir, "base")
+    selected = select_s_session_bin(build_log, rust_dir, target_dir, profile)
     binary: Path = selected["path"]
     binary_sha = sha256_file(binary)
 
     names = list_binary_tests(binary, rust_dir)
-    list_path = out_dir / "bin.base"
+    list_name = spec["list_file"]
+    list_path = out_dir / list_name
     list_path.write_text("\n".join(names) + "\n", encoding="utf-8")
     list_sha = sha256_file(list_path)
 
+    schema = spec.get("list_schema", spec["schema"])
+    meta_name = spec["meta_file"]
     metadata = {
-        "schema": "s-session-base-bin-list/1",
-        "profile": "base",
+        "schema": schema,
+        "profile": profile,
         "github_sha": head,
         "git_tree": tree,
+        "runner_environment": os.environ.get("RUNNER_ENVIRONMENT", ""),
         "features": selected["features"],
         "test_count": len(names),
-        "list_file": "bin.base",
+        "list_file": list_name,
         "list_sha256": list_sha,
         "binary_sha256": binary_sha,
     }
-    (out_dir / "base-metadata.json").write_text(
+    (out_dir / meta_name).write_text(
         json.dumps(metadata, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    print(f"packaged base list: tests={len(names)} sha256={list_sha[:16]}")
+    print(f"packaged {profile} list: tests={len(names)} sha256={list_sha[:16]}")
     return 0
 
 
@@ -519,6 +550,113 @@ def cmd_unpack_and_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_verified_list_only(
+    artifact_dir: Path,
+    profile: str,
+    head: str,
+    tree: str,
+    *,
+    allow_bin_metadata: bool,
+) -> tuple[dict, list[str]]:
+    spec = PROFILE_SPECS[profile]
+    meta_candidates = []
+    if allow_bin_metadata and (artifact_dir / "metadata.json").is_file():
+        meta_candidates.append(("bin", artifact_dir / "metadata.json"))
+    if "meta_file" in spec and (artifact_dir / spec["meta_file"]).is_file():
+        meta_candidates.append(("list", artifact_dir / spec["meta_file"]))
+    if len(meta_candidates) != 1:
+        raise ValueError(f"{profile} artifact metadata missing or ambiguous in {artifact_dir}")
+    kind, meta_path = meta_candidates[0]
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    expected_schema = spec["schema"] if kind == "bin" else spec.get("list_schema", spec["schema"])
+    if meta.get("schema") != expected_schema or meta.get("profile") != profile:
+        raise ValueError(
+            f"invalid {profile} metadata schema/profile: {meta.get('schema')}/{meta.get('profile')}"
+        )
+    if meta.get("list_file") != spec["list_file"]:
+        raise ValueError(
+            f"invalid {profile} metadata list_file: {meta.get('list_file')!r} (expected {spec['list_file']!r})"
+        )
+    if meta.get("github_sha") != head or meta.get("git_tree") != tree:
+        raise ValueError(
+            f"{profile} artifact git identity mismatch: "
+            f"artifact=({meta.get('github_sha')}, {meta.get('git_tree')}) vs checkout=({head}, {tree})"
+        )
+    features = meta.get("features")
+    if not isinstance(features, list) or frozenset(features) != FEATURE_CLOSURES[profile]:
+        raise ValueError(f"{profile} metadata features mismatch: {features!r}")
+    list_path = artifact_dir / spec["list_file"]
+    list_bytes = list_path.read_bytes()
+    if hashlib.sha256(list_bytes).hexdigest() != meta.get("list_sha256"):
+        raise ValueError(f"{spec['list_file']} sha256 mismatch")
+    names = [line for line in list_bytes.decode("utf-8").splitlines() if line]
+    if meta.get("test_count") != len(names):
+        raise ValueError(
+            f"{spec['list_file']} test_count mismatch: metadata={meta.get('test_count')} vs list={len(names)}"
+        )
+    if sorted(set(names)) != names:
+        raise ValueError(f"{spec['list_file']} is not strictly sorted and unique")
+    return meta, names
+
+
+def cmd_verify_native_delta_coverage(args: argparse.Namespace) -> int:
+    repo_dir = args.repo_dir.resolve()
+    head, tree = git_identity(repo_dir)
+
+    base_meta, base_names = _load_verified_list_only(
+        args.base_artifact.resolve(), "base", head, tree, allow_bin_metadata=True
+    )
+    subset_meta, subset_names = _load_verified_list_only(
+        args.subset_artifact.resolve(), "native", head, tree, allow_bin_metadata=True
+    )
+    full_meta, full_names = _load_verified_list_only(
+        args.full_artifact.resolve(), "native-full", head, tree, allow_bin_metadata=False
+    )
+
+    runner_envs = {
+        "base": base_meta.get("runner_environment", ""),
+        "native": subset_meta.get("runner_environment", ""),
+        "native-full": full_meta.get("runner_environment", ""),
+    }
+    if len(set(runner_envs.values())) != 1:
+        raise ValueError(f"runner_environment mismatch across artifacts: {runner_envs}")
+
+    base_set = set(base_names)
+    subset_set = set(subset_names)
+    full_set = set(full_names)
+
+    removed_in_full = sorted(base_set - full_set)
+    if removed_in_full:
+        raise ValueError(
+            f"s_capture_native_testonly removed {len(removed_in_full)} base tests "
+            f"(e.g. {removed_in_full[:5]})"
+        )
+    extra_in_subset = sorted(subset_set - full_set)
+    if extra_in_subset:
+        raise ValueError(
+            f"s_native_delta_subset_testonly introduced {len(extra_in_subset)} tests not in full build "
+            f"(e.g. {extra_in_subset[:5]})"
+        )
+    full_delta = full_set - base_set
+    subset_delta = subset_set - base_set
+    if not full_delta:
+        raise ValueError("empty s_capture_native_testonly delta in full build")
+    missing_from_subset = sorted(full_delta - subset_delta)
+    if missing_from_subset:
+        raise ValueError(
+            f"s_native_delta_subset_testonly dropped {len(missing_from_subset)} delta tests "
+            f"(e.g. {missing_from_subset[:5]})"
+        )
+    if subset_delta != full_delta:
+        raise ValueError("subset delta set differs from full delta set")
+
+    print(
+        f"verified native delta coverage: base={len(base_set)} full={len(full_set)} "
+        f"subset={len(subset_set)} delta={len(full_delta)} removed=0 missing=0 extra=0"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -532,11 +670,12 @@ def main(argv: list[str] | None = None) -> int:
     p_bin.add_argument("--codec", choices=("zstd", "gzip"), default=None)
     p_bin.set_defaults(func=cmd_package_bin)
 
-    p_list = sub.add_parser("package-list", help="Package verified base s_session s_structure_session test list")
+    p_list = sub.add_parser("package-list", help="Package verified s_structure_session test list")
     p_list.add_argument("--build-log", type=Path, required=True)
     p_list.add_argument("--rust-dir", type=Path, default=Path("."))
     p_list.add_argument("--target-dir", type=Path)
     p_list.add_argument("--out-dir", type=Path, required=True)
+    p_list.add_argument("--profile", choices=("base", "native-full"), default="base")
     p_list.set_defaults(func=cmd_package_list)
 
     p_unpack_bin = sub.add_parser("unpack-bin", help="Verify and unpack prebuilt bin artifact (with live --list check)")
@@ -555,6 +694,16 @@ def main(argv: list[str] | None = None) -> int:
     p_unpack.add_argument("--out-base-list", type=Path, default=None, help="Write verified base test list to this path")
     p_unpack.add_argument("--out-feature-list", type=Path, default=None, help="Write verified native test list to this path")
     p_unpack.set_defaults(func=cmd_unpack_and_verify)
+
+    p_cov = sub.add_parser(
+        "verify-native-delta-coverage",
+        help="Verify base <= full and (full - base) == (subset - base) across all 3 signed list artifacts",
+    )
+    p_cov.add_argument("--base-artifact", type=Path, required=True)
+    p_cov.add_argument("--subset-artifact", type=Path, required=True)
+    p_cov.add_argument("--full-artifact", type=Path, required=True)
+    p_cov.add_argument("--repo-dir", type=Path, default=Path("."))
+    p_cov.set_defaults(func=cmd_verify_native_delta_coverage)
 
     args = parser.parse_args(argv)
     try:

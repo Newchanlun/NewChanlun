@@ -625,6 +625,7 @@ pub(crate) mod tests {
         (m, roots, manifest)
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn prepared_commit_publishes_content_control_and_receipt_atomically() {
         let mut f = fixture();
@@ -664,6 +665,7 @@ pub(crate) mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn prepared_commit_late_failure_rolls_back_nodes_indices_clock_and_frontiers() {
         let mut f = fixture();
@@ -703,6 +705,7 @@ pub(crate) mod tests {
         assert_eq!(state, "AcceptedPending");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn prepared_commit_sqlite_commit_failure_returns_no_receipt_and_rolls_back() {
         let mut f = fixture();
@@ -738,6 +741,7 @@ pub(crate) mod tests {
         assert_eq!(status, "AcceptedPending");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn prepared_commit_rejects_wrong_begin_and_rolls_back_prepared_indices() {
         let mut f = fixture();

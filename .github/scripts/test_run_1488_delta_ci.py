@@ -10,7 +10,14 @@ SPEC.loader.exec_module(MODULE)
 SELECT_BINARY = MODULE.select_binary  # 其他测试会替换 MODULE.select_binary，这里保留原函数
 
 NATIVE = ["default", "s_capture_native_testonly", "s_incremental", "s_session"]
-PREBUILT_NATIVE = ["default", "s_bin_slim_lib_testonly", "s_capture_native_testonly", "s_incremental", "s_session"]
+PREBUILT_NATIVE = [
+    "default",
+    "s_bin_slim_lib_testonly",
+    "s_capture_native_testonly",
+    "s_incremental",
+    "s_native_delta_subset_testonly",
+    "s_session",
+]
 
 
 class FeatureClosureTest(unittest.TestCase):

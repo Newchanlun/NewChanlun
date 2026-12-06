@@ -895,7 +895,11 @@ fn edge_object(
     write_value(s, sc::ValueView::Object(&fields))
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod tests {
     use super::*;
     use sc::path::PathStep;

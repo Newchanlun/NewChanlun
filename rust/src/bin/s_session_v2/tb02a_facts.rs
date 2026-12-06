@@ -1427,7 +1427,11 @@ fn parse_bar_axis<'a>(bar: &'a Value, axis: &str) -> (&'a str, i64) {
     (price_str, price_str.parse::<i64>().unwrap())
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod units_cache_tests {
     use super::*;
 

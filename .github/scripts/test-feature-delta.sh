@@ -96,6 +96,19 @@ if [[ -n "$prebuilt_bin" || -n "$prebuilt_base_list" || -n "$prebuilt_feature_li
   prebuilt_mode=1
 fi
 
+readonly allow_subset_base="${CI_DELTA_ALLOW_SUBSET_BASE:-0}"
+case "$allow_subset_base" in
+  0|1) ;;
+  *)
+    echo "::error title=Invalid CI_DELTA_ALLOW_SUBSET_BASE::CI_DELTA_ALLOW_SUBSET_BASE must be '0' or '1' (got '$allow_subset_base')" >&2
+    exit 64
+    ;;
+esac
+if [[ "$allow_subset_base" == "1" && "$prebuilt_mode" != "1" ]]; then
+  echo "::error title=Invalid CI_DELTA_ALLOW_SUBSET_BASE::CI_DELTA_ALLOW_SUBSET_BASE=1 is only allowed in prebuilt mode" >&2
+  exit 64
+fi
+
 readonly test_part_spec="${CI_TEST_PART:-0/1}"
 if ! [[ "$test_part_spec" =~ ^[0-9]+/[0-9]+$ ]]; then
   echo "::error title=Invalid CI_TEST_PART::CI_TEST_PART must be 'i/N' (got '$test_part_spec')" >&2
@@ -195,8 +208,12 @@ for target in "${targets[@]}"; do
   count="$(wc -l <"$work/$target.delta" | tr -d ' ')"
   echo "feature_delta target=$target feature=$feature base=$(wc -l <"$work/$target.base" | tr -d ' ') with_feature=$(wc -l <"$work/$target.feature" | tr -d ' ') delta=$count removed=$removed"
   if (( removed != 0 )); then
-    echo "::error title=Feature removes tests::$feature removed $removed tests from $target" >&2
-    exit 1
+    if [[ "$allow_subset_base" == "1" ]]; then
+      echo "feature_delta target=$target subset_omitted_base=$removed (full-set base<=full & delta equality enforced by rust-test-s-native-coverage)"
+    else
+      echo "::error title=Feature removes tests::$feature removed $removed tests from $target" >&2
+      exit 1
+    fi
   fi
   if (( count > 0 )); then
     names=()

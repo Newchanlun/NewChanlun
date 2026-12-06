@@ -401,7 +401,11 @@ impl From<Vec<u8>> for NativeArc<[u8]> {
     }
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod tests {
     use super::*;
     use newchan_rust::s_content::capture_allocation::{
