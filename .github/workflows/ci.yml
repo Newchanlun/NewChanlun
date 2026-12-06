@@ -768,6 +768,7 @@ jobs:
           --require 1:tests::source_coord_invalid_input_rolls_back_whole_accept_batch
           --require 1:tests::pre_policy_records_deltas_
           --require 1:tests::historical_pre_policy_records_store_
+          --require 1:tb02c::tests::tb02c_member_relations_bind_only_the_member_sources
           "$RUNNER_TEMP"/s-session-shards/s-session-shard-*
 
   # #1875：s_capture_native_testonly --bin 只编译一次并打包上传（zstd ~14 MB），由 rust-test-s-native 4 片并行复跑；
@@ -1120,22 +1121,19 @@ jobs:
         with:
           cache-release: ${{ (matrix.group == 'release-locks' || matrix.group == 'owned-h1') && 'true' || 'false' }}
 
-      # #1875：content 组前三个非 --lib 步共用 --features s_session（--bin 与 4 个 --test），
-      #   合并一次 --no-run 并行预编译；--lib 测试步与 s_capture_native_testonly lib delta 改走
-      #   s_content_slim_lib_testonly 窄库（跳过 PyO3/theta_v0/trading/economic_session），
-      #   避免重复编译两遍完整 libnewchan_rust --lib 测试二进制，覆盖集合与独立失败可见性保持不变。
+      # #1875：content 组 4 个 --test 共享 --features s_session，先做一次 --no-run 并行预编译供后续
+      #   check-compile-negatives-1394.sh 直接复用 libnewchan_rust；TB-02-C 成员来源单测
+      #   （tb02c::tests::tb02c_member_relations_bind_only_the_member_sources）已在 rust-test-s-session
+      #   分片中执行并由 rust-test-s-session-coverage --require 机械钉住，不再在本组重复编译整份
+      #   926 测试的 s_structure_session 二进制（Belay 实测省 24.4s wall / 108s CPU）。
+      #   --lib 测试步与 s_capture_native_testonly lib delta 走 s_content_slim_lib_testonly 窄库，
+      #   覆盖集合与独立失败可见性保持不变。
       - name: cargo test — 预编译 s_session 共享测试目标（#1875）
         if: ${{ !cancelled() && matrix.group == 'content' && steps.setup.outcome == 'success' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --bin s_structure_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --no-run --jobs "${CI_CARGO_JOBS:-1}"
-
-      # #1404：成员来源回归单列先执行，避免已登记的默认域失败使本片新锁被跳过。
-      #   #1588：该用例同时在 S bin 分片里执行（拆前即两处执行），本步保留其独立可见的信号。
-      - name: cargo test — TB-02-C member source binding
-        if: ${{ !cancelled() && matrix.group == 'content' }}
-        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --bin s_structure_session tb02c_member_relations_bind_only_the_member_sources --jobs "${CI_CARGO_JOBS:-1}"
+        run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --test s_content_contract --test s_content_sequence --test s_content_job --test s_content_path --no-run --jobs "${CI_CARGO_JOBS:-1}"
 
       # #1608：#1394 的两个编译负例只在 --cfg 下编译；此处断言它们仍被类型边界拒绝（E0308 落在负例块内）。
-      #   放在 TB-02-C 单测之后复用已编好的 s_session 依赖；负例在类型检查阶段即失败，不做代码生成。
+      #   复用上步已编好的 s_session libnewchan_rust 依赖；负例在类型检查阶段即失败，不做代码生成。
       - name: 编译负例 — #1394 类型边界仍拒绝旧写法（#1608）
         if: ${{ !cancelled() && matrix.group == 'content' }}
         run: ../.github/scripts/check-compile-negatives-1394.sh
@@ -1247,15 +1245,9 @@ jobs:
             grep -Fx "test $test ... ok" "$RUNNER_TEMP/1481-sqlite-commit-failure.log"
           done
 
-      # #1875：带 s_capture_native_testonly 的 release 构建单独放在所有 s_session,s_incremental release 命令之后。
-      #   原先它夹在 H1 三层对拍步骤中间，后面的 release 命令只好把 s_session,s_incremental 重新编一遍
-      #   （托管机 run 42340127421 实测多编 3m27s）。只调整顺序，覆盖面、features、档位与逐名核对不变。
-      - name: H1 Native-feature release lock（#1481 S1）
-        if: ${{ !cancelled() && (matrix.group == 'owned-h1' || (matrix.group == 'owned' && env.OWNED_SPLIT != '1')) }}
-        run: |
-          set -o pipefail
-          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
-          grep -Fx "test v3::audit_owner::construction_tests::h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration ... ok" "$RUNNER_TEMP/1481-ordinary.log"
+      # #1875：H1 Native-feature release lock（#1481 S1，32s 独立 --release -O0 cgu=256 构建）
+      #   已迁至同用 cache-release=true 的 rust-test-production-session 作业并行执行，压平 owned-h1 长尾；
+      #   features、档位、逐名核对与 1481-ordinary.log 产物留痕保持不变。
 
       - name: H1 Native debug source suffix and receipt expiry locks（#1481 S1K）
         if: ${{ !cancelled() && matrix.group == 'owned' }}
@@ -1283,7 +1275,6 @@ jobs:
           path: |
             ${{ runner.temp }}/1481-admission.log
             ${{ runner.temp }}/1481-ledger.log
-            ${{ runner.temp }}/1481-ordinary.log
             ${{ runner.temp }}/1481-fd-wal.log
             ${{ runner.temp }}/1481-e6.log
             ${{ runner.temp }}/1481-sqlite-commit-failure.log
@@ -1377,6 +1368,25 @@ jobs:
         # 同第 1 步：保持 --release 生产语义与第三方 release 依赖复用，跳过本仓 LLVM -O3 优化（实测 151s -> 60s）；
         # #1640 真实生产二进制 nm 检查已拆至独立并行作业 rust-prod-artifact-hooks-1640，仍保持默认 release opt-level=3。
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features production_session --test production_session_entry --test history_simulation_entry --jobs "${CI_CARGO_JOBS:-1}" -- --test-threads 1
+
+      # #1481 S1 / #1875：由 owned-h1 迁入同用 cache-release=true 且同档 --release -O0 cgu=256 的本作业，
+      #   复用同一批第三方 release 依赖缓存（production_session 已含 s_session 全部第三方依赖），压平 owned-h1 长尾；
+      #   features、档位、逐名核对与日志产物留痕不变，同属 ci-ok / rust-green 必检。
+      - name: H1 Native-feature release lock（#1481 S1）
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features s_session,s_incremental,s_capture_native_testonly,s_h1_lock_subset_testonly,s_bin_slim_lib_testonly --bin s_structure_session --jobs "${CI_CARGO_JOBS_RELEASE:-4}" h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration -- --test-threads 1 --show-output --format pretty --color never 2>&1 | tee "$RUNNER_TEMP/1481-ordinary.log"
+          grep -Fx "test v3::audit_owner::construction_tests::h1_admission_ordinary_prepolicy_bad_history_rejected_before_migration ... ok" "$RUNNER_TEMP/1481-ordinary.log"
+
+      - name: 上传 H1 Native-feature 准入日志（#1481 S1）
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: h1-admission-S1-ordinary
+          path: ${{ runner.temp }}/1481-ordinary.log
+          if-no-files-found: error
+          overwrite: true
 
   # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
   #   Cargo.toml 的 release profile 不设 strip，符号表保留。
