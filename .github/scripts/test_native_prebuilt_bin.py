@@ -1142,5 +1142,111 @@ class NativePrebuiltBinTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "feature closure mismatch for native"):
                 MODULE.select_s_session_bin(old_native_log.read_text(encoding="utf-8"), rust, rust / "target", "native")
 
+    def test_feature_delta_custom_base_features_and_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust = root / "rust"
+            rust.mkdir()
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            calls_log = root / "cargo-calls.log"
+            fake_cargo = fake_bin / "cargo"
+            fake_cargo.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                "printf '%s\\n' \"$*\" >> \"$FAKE_CARGO_LOG\"\n"
+                "features=\"\"\n"
+                "is_list=0\n"
+                "prev=\"\"\n"
+                "for arg in \"$@\"; do\n"
+                "  if [[ \"$prev\" == \"--features\" ]]; then features=\"$arg\"; fi\n"
+                "  if [[ \"$arg\" == \"--list\" ]]; then is_list=1; fi\n"
+                "  prev=\"$arg\"\n"
+                "done\n"
+                "if (( is_list == 1 )); then\n"
+                "  printf 's_content::tests::base_case: test\\n'\n"
+                "  if [[ \",$features,\" == *\",s_capture_native_testonly,\"* ]]; then\n"
+                "    printf 's_content::tests::native_only_case: test\\n'\n"
+                "  fi\n"
+                "fi\n",
+                encoding="utf-8",
+            )
+            fake_cargo.chmod(0o755)
+
+            env = dict(os.environ)
+            env.update(
+                {
+                    "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+                    "FAKE_CARGO_LOG": str(calls_log),
+                    "CI_DELTA_TARGETS": "lib",
+                    "CI_DELTA_BASE_FEATURES": "s_session,s_content_slim_lib_testonly",
+                }
+            )
+            proc = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            calls = calls_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(calls), 3)
+            self.assertIn("--features s_session,s_content_slim_lib_testonly --lib", calls[0])
+            self.assertIn("--features s_session,s_content_slim_lib_testonly,s_capture_native_testonly --lib", calls[1])
+            self.assertIn("--exact s_content::tests::native_only_case", calls[2])
+
+            for bad_base, expected_err in [
+                ("", "Invalid CI_DELTA_BASE_FEATURES"),
+                ("s_session, bad", "Invalid CI_DELTA_BASE_FEATURES"),
+                ("s_session,", "Invalid CI_DELTA_BASE_FEATURES"),
+                ("s_content_slim_lib_testonly", "must include s_session"),
+                ("s_session,s_capture_native_testonly", "must not already include target feature"),
+            ]:
+                bad_env = dict(env)
+                bad_env["CI_DELTA_BASE_FEATURES"] = bad_base
+                proc_bad = subprocess.run(
+                    [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                    cwd=rust,
+                    env=bad_env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc_bad.returncode, 64, (bad_base, proc_bad.stderr))
+                self.assertIn(expected_err, proc_bad.stderr)
+
+            prebuilt_bin = root / "fake-prebuilt"
+            prebuilt_bin.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            prebuilt_bin.chmod(0o755)
+            base_list = root / "base.list"
+            feat_list = root / "feat.list"
+            base_list.write_text("a::t1\n", encoding="utf-8")
+            feat_list.write_text("a::t1\na::t2\n", encoding="utf-8")
+            prebuilt_env = dict(env)
+            prebuilt_env.update(
+                {
+                    "CI_DELTA_TARGETS": "bin",
+                    "CI_DELTA_PREBUILT_BIN": str(prebuilt_bin),
+                    "CI_DELTA_BASE_LIST": str(base_list),
+                    "CI_DELTA_FEATURE_LIST": str(feat_list),
+                    "CI_DELTA_BASE_FEATURES": "s_session",
+                }
+            )
+            proc_prebuilt = subprocess.run(
+                [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                cwd=rust,
+                env=prebuilt_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_prebuilt.returncode, 64, proc_prebuilt.stderr)
+            self.assertIn("CI_DELTA_BASE_FEATURES cannot be set in prebuilt mode", proc_prebuilt.stderr)
+
 if __name__ == "__main__":
     unittest.main()

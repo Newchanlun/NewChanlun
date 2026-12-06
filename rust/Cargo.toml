@@ -95,6 +95,10 @@ s_bin_slim_lib_testonly = []
 #   economic_session / history_simulation / session_protocol / session_transport /
 #   s_content / sqlite_checked / theta_v0::strategy::ledger，跳过 PyO3、trading、classifier 等未引用子树。
 s_economic_slim_lib_testonly = []
+# CI content 组 --lib 测试窄库开关（无依赖、生产构型不启用）：仅保留 s_content /
+#   session_protocol / session_transport / sqlite_checked / structure_source，跳过 PyO3、
+#   theta_v0、trading、economic_session 等未引用子树。
+s_content_slim_lib_testonly = []
 s_lock_subset_testonly = []
 # owned-h1 的 --release 步不跑 driver::tests（debug 步留给 owned 作业且不启此 feature）。
 s_h1_lock_subset_testonly = ["s_lock_subset_testonly"]
