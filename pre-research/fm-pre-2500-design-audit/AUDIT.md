@@ -2,17 +2,17 @@
 
 ## 一、总评
 
-本次审计绑定主干 `405fb24662acd41e689149b9f3dd318ab6b2e6e9` 与送审目录的 `proto.patch.txt`。**本轮不予原稿 PASS。保留核心数学设计，修订后以乙路线落地。** 推荐保留起笔方向，另存首尾价和两项段内证书；背驰帧的三处净向判断不扩大到买卖点或教义外缘。原型 61/61 冷编零告警，81 项语句锁变化逐名对上。旧四条奇偶命题未改，同基底规范切点的不变性有证明和独立行情对照。
+本次审计绑定主干 `405fb24662acd41e689149b9f3dd318ab6b2e6e9` 与送审目录的 `proto.patch.txt`。**本轮不予原稿 PASS。保留核心数学设计，修订后以乙路线落地。** 推荐保留起笔方向，另存首尾价和两项段内证书；背驰帧的三个声明的四处方向读取不扩大到买卖点或教义外缘。原型 61/61 冷编零告警，81 项语句锁变化逐名对上。旧四条奇偶命题未改，同基底规范切点的不变性有证明和独立行情对照。
 
-落地前须完成四项：把“公开签名零修改”收窄到手写普通定义、列出两个构造器与 directed 投影；按 R4、R5、R6、R8 改正窗口、规则前提、行情来源、见证范围与台账文字；用 R9 已实编的四步替换“撤七模块或松门禁”的二选一；把 R10 的内核反例列入 #2474 的联合验收。不要求等待 #2474 后续算法裁定才落 #2500。
+落地前须完成四项：把“公开签名零修改”收窄到手写普通定义、列出两个构造器与 directed 投影，并补全公理扫描的 CanonicalTowerBase；按 R4、R5、R6、R8 改正窗口、规则前提、行情来源、见证范围与台账文字；用 R9 已实编的四步替换“撤七模块或松门禁”的二选一；把 R10 的内核反例列入 #2474 的联合验收。不要求等待 #2474 后续算法裁定才落 #2500。
 
 ## 二、R1 至 R10 逐项
 
-### R1　支持
+### R1　支持但须加限定
 
 从本机 Git 对象库对固定提交的 `formal_math` 整树执行 `git archive`，与旧审计目录的 base 全树逐字节相同。对新导出的副本执行 `git apply --no-index --check` 和实际应用，两步成功，应用结果与本次用于编译的 candidate 全树相同。移走 candidate 的旧产物后，在空私有输出目录用 Lean 4.36.0、两线程、`autoImplicit=false`、`relaxedAutoImplicit=false`、`warningAsError=true` 编过全部 61 个内容模块。基准 59 个模块的既有重编记录与已核实的基准匹配。见 `logs/pinned.txt`、`logs/independent-clean.log`、`scripts/lean.sh`。
 
-12 个补丁文件去除可嵌套块注释和行注释后，七个指定禁词零命中。独立运行公理枚举器，15 个模块共 1,518 条内核定理，公开 764、私有 754；传递公理只有 propext、Quot.sound、Classical.choice。另用全内容内核环境逐名交叉查，503 个新增或类型变化的定理无一漏列；R2 所列改证明体的文件也全覆盖。见 `logs/hygiene.txt`、`logs/axioms.log`、`logs/ax-coverage.txt`。这里验的是内容冷编和公理，不是 Linux 七步门禁已绿。
+12 个补丁文件去除可嵌套块注释和行注释后，七个指定禁词零命中。独立运行公理枚举器，15 个模块共 1,518 条内核定理，公开 764、私有 754；传递公理只有 propext、Quot.sound、Classical.choice。另用全内容内核环境核对，503 个新增或类型变化的定理无一漏列。但“全部改动定理”不能只比类型。我在同一进程分别载入新旧私有内核环境，先核实构造器确为 3 与 7 字段，再逐名比较 1,970 对同名定理的证明项。31 项不同，其中 CanonicalTowerBase.lean:248 的 **Chan.Proofs.CanonicalTower.coarsen_exists 不在作者的清单内**；该源文件未改，重新精化的证明项却变了。独审将该模块补入，共扫描 1,639 条（公开 840、私有 799），含漏项在内仍只有上述三种标准公理。作者的原清单覆盖主张不成立，补扫后的数学卫生通过。见 `scripts/ProofBodies.lean`、`logs/proof-bodies.txt`、`logs/axioms16.log`、`logs/ax-coverage.txt`。这里验的是内容冷编和公理，不是 Linux 七步门禁已绿。
 
 ### R2　支持但须加限定
 
@@ -33,7 +33,7 @@
 |ChanTest/Fm10bChoiceCases.lean:23、68|seg 保留原 d、区间与来源，按 d 填价。endpoints 虽仍接受所有 Seg Nat，却从“按方向取凸包极值”变成“取段内记录的两价”。例如向上、包络 [0,3]、端价 0、2，旧读 0、3，新读 0、2。既有见证的数字输入未换；任意输入上的函数含义确实改变。|
 |ChanTest/Fm10bParity.lean:201|counterRow.upper 首块保留向上、[0,3]、跨度 [0,3]，补 0、2，正是原折线 [0,3,1,2,0] 首三段的首尾。不是把 3 改成 2 消掉反例：凸包末端仍是 3。|
 
-`CutRow.dir_first`、`O1`、`O5`、`O5B3` 的声明与证明体均未在补丁中动过，均在独立冷编通过；仍说起笔、zigStart/zigEnd 的凸包语义，不是新真实端点的奇偶定理。
+`CutRow.dir_first`、`O1`、`O5`、`O5B3` 的声明与证明体均未在补丁中动过，均在独立冷编通过；仍说起笔、zigStart/zigEnd 的凸包语义，不是新真实端点的奇偶定理。四条的源码均零改；其中 CutRow.dir_first 重新精化后的内核证明项有变化，另外三条未列入证明项变化名单。
 
 ### R3　支持但须加限定
 
@@ -66,7 +66,7 @@
 **算法没换，不等于无前提的跨版本 Lean 等式。** 直接比较两树，Center/Center、Level/CarryNine、NoCap、SameLevel、Tower、Canonical、TrendType 文件均逐字节相同；Divergence.trendSide 也未改。coarsen 改了，但原有三个投影的公式未改。新证明里的 SameDirRange 是整张表逐位同起笔、同值域，不要求同来源或同端价。它比较新表示中的两份输入。跨版结论还用到：擦去新增字段后的输入和逐块粗化仍给出旧表示的三个投影，不是调用一次新定理就比较了两个版本。
 
 * 成核：对任意 i，canSeedCenter_eq_of_sameDirRange 保布尔成核值；window?_zZone_eq_of_sameDirRange 对任意 i、j 保窗口的成功或失败，成功时核、普通外缘及 zZone 相同，不是整个 Center 的记录相等。
-* 三条块规则和切点：coarsen_sameDirRange 保成功或失败并保输出起笔和值域。DirRangeRule 要求任意同方向值域输入上 rank 和 confirmed 都相同；CarryNine 任意参数成立，NoCap 对该声明实际的宇宙成立，SameLevel 的一般提升要求子规则具有该性质。tower_valid_canonical_eq_of_sameDirRange 还以相同 cuts 比较有效性和局部规范性；localCanonical_cuts_eq_of_sameDirRange 则从两份已存在的局部规范分解和该规则性质推出 cuts 相等，不预设同 cuts，也不负责存在。存在唯一另由 CanonicalTowerExistence 的既有闭环实例在新旧两边按原前提编过（固定版第 338 至 376 行：任意参数九段、Type 0 无上限、二者为子规则的同级别、目标深度 0 任意子规则；均为给定历史和抽取器）。三条规则的五项接口律沿用原陈述，其中四个等式证明体按 R2 适配，不是对任意规则、任意带端价的输入凭空给出规范塔。完整定理头见 R6 附件。
+* 三条块规则和切点：coarsen_sameDirRange 保成功或失败并保输出起笔和值域。DirRangeRule 要求任意同方向值域输入上 rank 和 confirmed 都相同；CarryNine 任意参数成立，NoCap 在 Type 0 成立，SameLevel 的一般提升要求子规则具有该性质。tower_valid_canonical_eq_of_sameDirRange 还以相同 cuts 比较有效性和局部规范性；localCanonical_cuts_eq_of_sameDirRange 则从两份已存在的局部规范分解和该规则性质推出 cuts 相等，不预设同 cuts，也不负责存在。存在唯一另由 CanonicalTowerExistence 的既有闭环实例在新旧两边按原前提编过（固定版第 338 至 376 行：任意参数九段、Type 0 无上限、二者为子规则的同级别、目标深度 0 任意子规则；均为给定历史和抽取器）。三条规则的五项接口律沿用原陈述，为新对象相等而适配的四个证明体见 R2。不能推广成对任意规则无条件存在规范塔。完整定理头见 R6 附件。
 * 实测：独立重新编译 C++ 对照器，按原种子 2026120504 重放了全部 100,000 条 60 段折线和 126 段 BTC 样本。三种规则各有 100,000/100,000 条切点一致。默认九段成核差 0/6,715,083、zZone 差 0/36,648,113，715,083 个上层块中 139,054 个逆向、34,676 个平端。BTC 默认九段为 0/143 与 0/719，17 个上层块中 6 个逆向；另两规则在该 BTC 样本没有上层块。逐规则分母见 `logs/sample.log`。这是共用窗口与选择逻辑的 C++ 模型对照，不是两个 Lean 可执行文件分别跑了十万条，也不是行情信号覆盖率。BTC 端点与极值取自行情段的保序编码，504 个点是供构帧的合成历史，不是 504 根原始一分钟收盘。
 * B.5 对 SameLevel(0) 未见逆向的成因有误。单靠奇数段并不足够：[2,3,0,1] 的三段严格交替、首笔向上、净价却向下。若另有三段共同交集，首段下界为起价、末段上界为止价，交集非空才推出起价不高于止价；向下情形对称。样本读数保留，解释应改。
 
@@ -149,7 +149,7 @@
 
 |用途|可消费的产物|
 |:---|:---|
-|复核原型与公开接口|`logs/pinned.txt`、`logs/independent-clean.log`、`logs/hygiene.txt`、`logs/types.txt`、`logs/axioms.log`、`logs/ax-coverage.txt`|
+|复核原型与公开接口|`logs/pinned.txt`、`logs/independent-clean.log`、`logs/hygiene.txt`、`logs/types.txt`、`logs/axioms16.log`、`logs/proof-bodies.txt`、`logs/ax-coverage.txt`|
 |复核方向与数值|`scripts/DirectionProbe.lean`、`logs/dir-source.txt`、`logs/dir-kernel.txt`、`logs/sample.log`、`logs/lean-samples.log` 及两份逐窗输出|
 |复核命题、文档及锁|`logs/theorem-statements.txt`、`logs/docstrings.txt`、`logs/quotes.txt`、`logs/locks.json`、`logs/lock-compare.txt`|
 |采用乙|`stages/01-decl.patch.txt` 至 `04-proof.patch.txt`；`logs/pr1-build.log`、`logs/bridge-old-r5.log`、`logs/bridge-new-final.log`、`logs/stages.log`、`logs/stage-apply.log`|

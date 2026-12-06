@@ -4,3 +4,9 @@ remote: GitHub found 221 vulnerabilities on Newchanlun/NewChanlun's default bran
 remote:      https://github.com/Newchanlun/NewChanlun/security/dependabot        
 remote: 
 PUSHED branch=wip/fm-pre-research-mirror sha=03e342ff65b3ed958194359364b194ff5793d4cb
+STAGED dirs=57 files=10440 lean=7205 bytes=95015069
+remote: 
+remote: GitHub found 221 vulnerabilities on Newchanlun/NewChanlun's default branch (9 critical, 98 high, 91 moderate, 23 low). To find out more, visit:        
+remote:      https://github.com/Newchanlun/NewChanlun/security/dependabot        
+remote: 
+PUSHED branch=wip/fm-pre-research-mirror sha=80bfa3325bd565560ee1b03de97442a191342e72
