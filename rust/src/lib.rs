@@ -46,6 +46,11 @@
 // - **处置**：**GUARD-ROLE 留档，零删除，零移入 `legacy/`**（沿 #761/#762/#763 先例，C7
 //   战役五个执行票 E1-E5 全部落地为"确权在案"而非"清理瘦身"）。
 
+#[cfg(all(test, feature = "s_bin_slim_lib_testonly"))]
+compile_error!(
+    "s_bin_slim_lib_testonly is only supported for --bin s_structure_session builds, not --lib tests"
+);
+
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 mod bi_engine;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]

@@ -91,7 +91,7 @@ s_capture_native_testonly = ["s_incremental"]
 #   未引用的 lib 子树（PyO3 导出、trading/strategy、classifier 非 local_shape 子模块、
 #   economic_session/history_simulation 等），仅保留 s_structure_session 及其全部依赖模块。
 s_bin_slim_lib_testonly = []
-s_lock_subset_testonly = ["s_bin_slim_lib_testonly"]
+s_lock_subset_testonly = []
 # owned-h1 的 --release 步不跑 driver::tests（debug 步留给 owned 作业且不启此 feature）。
 s_h1_lock_subset_testonly = ["s_lock_subset_testonly"]
 # release-locks 的 --release 步只运行 .github/1488-uo-release-locks.txt（S4），不编译 H1 专用测试模块。
