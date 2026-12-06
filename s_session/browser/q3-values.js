@@ -26,7 +26,8 @@
   function wellFormed(s) {
     need(typeof s === "string", "要求 UTF-8 文本");
     if (typeof s.isWellFormed === "function") {
-      need(s.isWellFormed(), "孤立 Unicode 代理项"); return; }
+      need(s.isWellFormed(), "孤立 Unicode 代理项"); return;
+    }
     for (let i = 0; i < s.length; i++) {
       let c = s.charCodeAt(i);
       if (c >= 0xd800 && c <= 0xdbff) { c = s.charCodeAt(++i); need(c >= 0xdc00 && c <= 0xdfff, "孤立 Unicode 代理项"); } else need(c < 0xdc00 || c > 0xdfff, "孤立 Unicode 代理项");
@@ -169,14 +170,13 @@
   async function keys(v, expected, name) {
     v = of(v);
     need(v.kind === "object", name + " 完整对象不符");
-    if (!v.reader) {
-      await v.check(); const actual = Object.keys(v.plain); let dataOnly = true;
-      for (let i = 0; i < actual.length; i++) { wellFormed(actual[i]); const d = Object.getOwnPropertyDescriptor(v.plain, actual[i]); if (!d || !("value" in d)) { dataOnly = false; break; } }
-      if (!dataOnly) { for await (const e of (async function* () { for (const key of actual.sort(cmp)) { wellFormed(key); yield { key, value: Value.of(v.plain[key]) }; } })()) void e; }
-      need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符"); return v;
-    }
-    const actual = []; for await (const e of v.entries()) actual.push(e.key);
-    need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符");
+    const actual = [];
+    for await (const e of v.entries()) actual.push(e.key);
+    need(
+      actual.length === expected.length &&
+        expected.every((k) => actual.includes(k)),
+      name + " 完整字段不符",
+    );
     return v;
   }
   async function S(v) {

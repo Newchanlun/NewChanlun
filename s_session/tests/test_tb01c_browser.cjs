@@ -1079,6 +1079,23 @@ async function run() {
       await outcome(() => V.keys(mutByExpected, mutExpected, "测试")),
       { ok: true },
     );
+    // keys：微任务中途将后续数据属性改为抛错 getter 必须抛出该错误（保留逐项遍历）。
+    const qmGetter = { a: "1", b: "2" };
+    const qmGetterP = V.keys(qmGetter, ["a", "b"], "测试");
+    queueMicrotask(() => {
+      Object.defineProperty(qmGetter, "b", {
+        enumerable: true,
+        get() {
+          throw new Error("b-boom");
+        },
+      });
+    });
+    assert.equal((await outcome(() => qmGetterP)).error, "b-boom");
+    // wellFormed：合法代理对与孤立高低代理项及非文本输入与原语义一致。
+    assert.equal(V.cmp("𝄞a", "𝄞b"), -1);
+    assert.throws(() => V.cmp("a\uD800", "a"), /孤立 Unicode 代理项/);
+    assert.throws(() => V.cmp("\uDC00", "a"), /孤立 Unicode 代理项/);
+    assert.throws(() => V.cmp(123, "a"), /要求 UTF-8 文本/);
     // select（原样逐字段 await）：微任务在首字段 await 后改次字段必须被看到。
     const mtSnap = structuredClone(snap);
     const mtP = API.Q3.bindSources(mtSnap);
