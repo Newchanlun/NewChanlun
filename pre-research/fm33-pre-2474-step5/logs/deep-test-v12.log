@@ -1,0 +1,12 @@
+=== TARGETED V12b PROBES ===
+T1_v12b_mid_tie_confirm_sweep: full=[(0->3,N),(3->16,O)] rawBad=false rwK=0
+T2_v12b_mid_tie_confirm_raw: full=[(0->3,N),(3->16,O)] rawBad=false rwK=0
+T3_v12b_mid_tie_confirm_rw: full=[(0->3,N),(3->12,O)] rawBad=false rwK=0
+T4_v12b_mid_tie_rw2: full=[(0->3,N),(3->12,O)] rawBad=false rwK=0
+=== HEAVY RANDOM (P4, P5, P8, P16, n=10..24, 24000 chains each) ===
+[V12a_TieAtL] tot=24000 badC=0 badO=0 rw=0 dMain=6807 dD3=3679
+[V12a_FullSweep] tot=24000 badC=0 badO=0 rw=0 dMain=6601 dD3=3803
+[V12b_TieAtBase] tot=24000 badC=0 badO=0 rw=0 dMain=6265 dD3=3045
+[V14_StrictSweep1] tot=24000 badC=0 badO=0 rw=0 dMain=6279 dD3=1540
+[V12a_StrictSweep1] tot=24000 badC=0 badO=0 rw=0 dMain=5402 dD3=4895
+[V10_StrictMark] tot=24000 badC=0 badO=0 rw=0 dMain=7159 dD3=104

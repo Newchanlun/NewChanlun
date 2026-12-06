@@ -1,0 +1,1807 @@
+// c++17. Measurement, divergence attribution, witness finder & Lean cross-check exporter
+// for Issue #2477 Step 2 (pinned trunk 405fb24662acd41e689149b9f3dd318ab6b2e6e9).
+// Zero heap allocation in hot paths; polite thread count + nice.
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <mutex>
+#include <random>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace fm2477 {
+
+static constexpr int MAXN = 140;
+static constexpr int MAXD = 10;
+static constexpr int NCAND = 7;
+
+enum ExpStartPolicy { SP_AFTERK = 0, SP_FROMSTOP = 1, SP_Z5 = 2 };
+enum ClosurePolicy { CP_CURRENT = 0, CP_REQTHIRD = 1, CP_THIRDFIRST = 2 };
+
+struct CandCfg {
+  const char* name;
+  ExpStartPolicy sp;
+  ClosurePolicy cp;
+  bool sameSide;
+};
+
+static constexpr CandCfg CANDS[NCAND] = {
+    {"C0", SP_AFTERK, CP_CURRENT, false},
+    {"C1", SP_FROMSTOP, CP_CURRENT, false},
+    {"Z5", SP_Z5, CP_CURRENT, false},
+    {"C2/S3", SP_AFTERK, CP_REQTHIRD, false},
+    {"C3", SP_AFTERK, CP_CURRENT, true},
+    {"C13", SP_FROMSTOP, CP_CURRENT, true},
+    {"Z5+3", SP_Z5, CP_CURRENT, true},
+};
+
+struct Seg {
+  int32_t dir; // +1 = up, -1 = down
+  int32_t lo;
+  int32_t hi;
+};
+
+struct Center {
+  int start;
+  int stop;
+  int32_t coreLo;
+  int32_t coreHi;
+  int32_t zDD;
+  int32_t zGG;
+  int32_t firstDir;
+};
+
+struct Stage {
+  int n = 0;
+  Seg items[MAXN];
+  int raw[MAXN + 1];
+};
+
+struct Cache {
+  const Seg* xs = nullptr;
+  int n = 0;
+  int ext[MAXN];      // stop index (i + extRun) if canSeed, else 0
+  int fst[MAXN + 1];  // earliest seed >= i, or n if none
+
+  inline void init(const Seg* segs, int len) {
+    xs = segs;
+    n = len;
+    fst[n] = n;
+    for (int i = n - 1; i >= 0; --i) {
+      ext[i] = 0;
+      if (i + 3 <= n) {
+        int32_t clo = std::max({segs[i].lo, segs[i + 1].lo, segs[i + 2].lo});
+        int32_t chi = std::min({segs[i].hi, segs[i + 1].hi, segs[i + 2].hi});
+        if (clo <= chi) {
+          int j = i + 3;
+          while (j < n && std::max(clo, segs[j].lo) <= std::min(chi, segs[j].hi)) ++j;
+          ext[i] = j;
+        }
+      }
+      fst[i] = (ext[i] > 0) ? i : fst[i + 1];
+    }
+  }
+
+  inline bool canSeed(int i) const { return i >= 0 && i + 3 <= n && ext[i] >= i + 3; }
+  inline bool canSeedIn(int i, int lenLimit) const {
+    return i >= 0 && i + 3 <= lenLimit && ext[i] >= i + 3;
+  }
+  inline int firstSeedFrom(int i) const { return (i <= n) ? fst[i] : n; }
+  inline int firstSeedFromIn(int i, int lenLimit) const {
+    if (i > lenLimit) return lenLimit;
+    int m = (i <= n) ? fst[i] : n;
+    return (m + 3 <= lenLimit) ? m : lenLimit;
+  }
+
+  inline bool window(int i, int j, Center& out) const {
+    if (i < 0 || j > n || j < i + 3 || ext[i] < j) return false;
+    int32_t clo = std::max({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int32_t chi = std::min({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int32_t dd = clo, gg = chi;
+    int32_t fd = xs[i].dir;
+    for (int t = i; t < j; ++t) {
+      if (xs[t].dir == fd) {
+        if (xs[t].lo < dd) dd = xs[t].lo;
+        if (xs[t].hi > gg) gg = xs[t].hi;
+      }
+    }
+    out = {i, j, clo, chi, dd, gg, fd};
+    return true;
+  }
+
+  // relPos: 0=coresOverlap, +1=expansionUp, -1=expansionDown, +2=separatedUp, -2=separatedDown
+  static inline int relPos(const Center& a, const Center& b) {
+    if (a.zGG < b.zDD) return 2;
+    if (b.zGG < a.zDD) return -2;
+    if (a.coreHi < b.coreLo) return 1;
+    if (b.coreHi < a.coreLo) return -1;
+    return 0;
+  }
+
+  static inline bool expandsWith(const Center& a, const Center& b) {
+    int rp = relPos(a, b);
+    return (rp == 1 || rp == -1);
+  }
+
+  static inline bool sameSideExpands(int side, const Center& a, const Center& b) {
+    int rp = relPos(a, b);
+    return (side == 1) ? (rp == 1) : (rp == -1);
+  }
+
+  inline bool thirdShapeAt(const Center& z, int d, int k, int lenLimit) const {
+    if (k < 0 || k + 1 >= lenLimit) return false;
+    const Seg& lv = xs[k];
+    const Seg& bk = xs[k + 1];
+    if (d == 1) {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && z.coreHi < lv.lo);
+      return pos && (z.coreHi < lv.hi) && (bk.dir == -1) && (z.coreHi < bk.lo);
+    } else {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && lv.hi < z.coreLo);
+      return pos && (lv.lo < z.coreLo) && (bk.dir == 1) && (bk.hi < z.coreLo);
+    }
+  }
+
+  inline int firstShapeIndex(const Center& z, int d, int lenLimit) const {
+    if (thirdShapeAt(z, d, z.stop - 1, lenLimit)) return z.stop - 1;
+    if (thirdShapeAt(z, d, z.stop, lenLimit)) return z.stop;
+    return -1;
+  }
+
+  inline bool thirdAt(const Center& z, int d, int k, int lenLimit) const {
+    return (z.start + 3 <= k) && (firstShapeIndex(z, d, lenLimit) == k);
+  }
+
+  inline int departureIndex(const Center& z, int d, int lenLimit) const {
+    int k0 = z.stop - 1;
+    if (thirdAt(z, d, k0, lenLimit)) return k0;
+    int k1 = z.stop;
+    if (thirdAt(z, d, k1, lenLimit)) return k1;
+    return -1;
+  }
+
+  inline int pullbackDep(int seed, int lenLimit) const {
+    if (seed < 0 || seed + 3 > lenLimit || ext[seed] < seed + 3) return -1;
+    int zStop = std::min(ext[seed], lenLimit);
+    Center z;
+    if (!window(seed, zStop, z)) return -1;
+    int ku = departureIndex(z, 1, lenLimit);
+    if (ku >= 0) return ku;
+    return departureIndex(z, -1, lenLimit);
+  }
+
+  inline bool hasExpFrom(bool sameSide, const Center& z, int side, int start, int lenLimit) const {
+    int m = firstSeedFromIn(start, lenLimit);
+    if (m >= lenLimit) return false;
+    int maxStop = std::min(ext[m], lenLimit);
+    Center nxt;
+    for (int r = m + 3; r <= maxStop; ++r) {
+      if (window(m, r, nxt)) {
+        if (sameSide ? sameSideExpands(side, z, nxt) : expandsWith(z, nxt)) return true;
+      }
+    }
+    return false;
+  }
+
+  inline bool triHullsOverlap(int i) const {
+    if (i < 0 || i + 9 > n) return false;
+    int32_t lo0 = std::min({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int32_t hi0 = std::max({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int32_t lo1 = std::min({xs[i + 3].lo, xs[i + 4].lo, xs[i + 5].lo});
+    int32_t hi1 = std::max({xs[i + 3].hi, xs[i + 4].hi, xs[i + 5].hi});
+    int32_t lo2 = std::min({xs[i + 6].lo, xs[i + 7].lo, xs[i + 8].lo});
+    int32_t hi2 = std::max({xs[i + 6].hi, xs[i + 7].hi, xs[i + 8].hi});
+    return std::max({lo0, lo1, lo2}) <= std::min({hi0, hi1, hi2});
+  }
+
+  inline bool nineAt(int i) const {
+    return i >= 0 && i + 9 <= n && ext[i] >= i + 9 && triHullsOverlap(i);
+  }
+
+  inline bool blockExtWithin9(int i, int j) const {
+    for (int s = i; s < j; ++s) {
+      if (ext[s] > 0 && std::min(ext[s], j) - s > 9) return false;
+    }
+    return true;
+  }
+
+  inline bool earlyTimingPullback(int seed, int j) const {
+    if (j > n || seed + 3 > j) return false;
+    int maxE = std::min({j, seed + 9, ext[seed]});
+    Center z, nxt;
+    for (int e = seed + 3; e <= maxE; ++e) {
+      if (!window(seed, e, z)) continue;
+      int k = departureIndex(z, 1, j);
+      if (k < 0) k = departureIndex(z, -1, j);
+      if (k >= 0) {
+        int m = firstSeedFromIn(k + 1, j);
+        if (m < j && m + 3 <= j && j <= ext[m] && (j - m) <= 9) {
+          if (window(m, j, nxt) && expandsWith(z, nxt)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  inline int earlyTimingPullbackFirstEnd(int seed) const {
+    if (seed < 0 || seed + 3 > n || ext[seed] < seed + 3) return -1;
+    // Smallest j in [seed+3..n] with earlyTimingPullback(seed, j) == true.
+    // Note: needs zStop + 3 <= j, and since z has length >= 3, j >= seed + 6.
+    for (int j = seed + 6; j <= n; ++j) {
+      if (earlyTimingPullback(seed, j)) return j;
+    }
+    return -1;
+  }
+};
+
+struct Hit {
+  bool ok = false;
+  int t = -1;       // prefix length for online, or n for offline
+  int zStart = -1;
+  int zStop = -1;
+  int k = -1;
+  int side = 0;     // +1 or -1
+  int cutEnd = -1;
+  bool hasExp = false;
+  bool viaThird = false; // true = viaThird, false = viaExpand
+};
+
+inline int expSearchStart(ExpStartPolicy sp, int zStop, int k, int cutEnd) {
+  (void)cutEnd;
+  switch (sp) {
+    case SP_AFTERK: return k + 1;
+    case SP_FROMSTOP: return zStop;
+    case SP_Z5: return zStop + 1;
+  }
+  return k + 1;
+}
+
+inline Hit scanHitOfflineIn(const Cache& sc, ExpStartPolicy sp, ClosurePolicy cp, bool sameSide,
+                            int seed, bool req, int lenLimit) {
+  Hit res;
+  if (seed < 0 || seed + 3 > lenLimit || sc.ext[seed] < seed + 3) return res;
+  int zStop = std::min(sc.ext[seed], lenLimit);
+  if (zStop >= lenLimit) return res; // next = xs[z.stop]? must exist and not extend
+  // Since sc.ext[seed] is maximal in full xs, zStop < lenLimit implies zStop == sc.ext[seed]
+  // and xs[zStop] does NOT extend z.
+  Center z;
+  if (!sc.window(seed, zStop, z)) return res;
+
+  auto tryStep = [&](bool allowExpand, int k, Hit& out) -> bool {
+    if (k + 1 >= lenLimit) return false;
+    const Seg& lv = sc.xs[k];
+    const Seg& bk = sc.xs[k + 1];
+    int side = -bk.dir;
+    bool crosses = (side == 1) ? (z.coreHi < lv.hi) : (lv.lo < z.coreLo);
+    bool gap = (side == 1) ? (z.coreHi < lv.lo) : (lv.hi < z.coreLo);
+    bool third = sc.thirdAt(z, side, k, lenLimit);
+    int cutEnd = gap ? k : (k + 1);
+    int start = expSearchStart(sp, zStop, k, cutEnd);
+    if (third) {
+      bool hexp = sc.hasExpFrom(sameSide, z, side, start, lenLimit);
+      out = {true, lenLimit, z.start, z.stop, k, side, cutEnd, hexp, true};
+      return true;
+    }
+    if (allowExpand && k <= zStop && z.start + 3 <= k && crosses) {
+      bool hexp = sc.hasExpFrom(sameSide, z, side, start, lenLimit);
+      if (hexp) {
+        out = {true, lenLimit, z.start, z.stop, k, side, cutEnd, true, false};
+        return true;
+      }
+    }
+    return false;
+  };
+
+  int kMax = std::min(zStop, lenLimit - 2);
+  if (cp == CP_CURRENT) {
+    bool allow = !req;
+    for (int k = zStop - 1; k <= kMax; ++k) {
+      if (tryStep(allow, k, res)) return res;
+    }
+  } else if (cp == CP_REQTHIRD) {
+    for (int k = zStop - 1; k <= kMax; ++k) {
+      if (tryStep(false, k, res)) return res;
+    }
+  } else { // CP_THIRDFIRST
+    for (int k = zStop - 1; k <= kMax; ++k) {
+      if (tryStep(false, k, res)) return res;
+    }
+    if (!req) {
+      for (int k = zStop - 1; k <= kMax; ++k) {
+        if (tryStep(true, k, res)) return res;
+      }
+    }
+  }
+  return res;
+}
+
+inline Hit scanHitOnline(const Cache& sc, ExpStartPolicy sp, ClosurePolicy cp, bool sameSide,
+                         int seed, bool req = false) {
+  Hit res;
+  if (seed < 0 || seed + 3 > sc.n || sc.ext[seed] < seed + 3) return res;
+  int zStop = sc.ext[seed];
+  if (zStop >= sc.n) return res;
+  for (int t = zStop + 1; t <= sc.n; ++t) {
+    Hit h = scanHitOfflineIn(sc, sp, cp, sameSide, seed, req, t);
+    if (h.ok) return h;
+  }
+  return res;
+}
+
+// CarryNine.default winner at start i. outKind: 0=ord(<9), 1=nineUpg, 2=path2Upg, 3=nineCapOrd, -1=none
+inline int carryNineDefaultWinner(const Cache& sc, int i, int* outKind = nullptr, int* outPath2End = nullptr) {
+  if (outKind) *outKind = -1;
+  if (outPath2End) *outPath2End = -1;
+  int seed = sc.firstSeedFrom(i);
+  if (seed >= sc.n) return -1;
+  int cap = seed + 9;
+  bool hasCapWin = (cap <= sc.n && sc.ext[seed] >= cap);
+  int ordJ = -1, ordK = -1;
+  int winJ = -1, winK = -1;
+  for (int j = seed + 3; j <= sc.n; ++j) {
+    int cls = -1, knd = -1;
+    if (cap <= j && hasCapWin) {
+      if (j == cap) {
+        if (sc.nineAt(seed)) { cls = 1; knd = 1; }
+        else { cls = 0; knd = 3; }
+      }
+    } else if (sc.earlyTimingPullback(seed, j) && sc.blockExtWithin9(i, j)) {
+      cls = 1; knd = 2;
+      if (outPath2End && *outPath2End < 0) *outPath2End = j;
+    } else if (cap <= j) {
+      cls = -1;
+    } else if (j == sc.ext[seed] && j < sc.n) {
+      cls = 0; knd = 0;
+    }
+    if (cls == 1 && winJ < 0) { winJ = j; winK = knd; break; }
+    if (cls == 0 && ordJ < 0) { ordJ = j; ordK = knd; }
+  }
+  if (winJ >= 0) {
+    if (outKind) *outKind = winK;
+    return winJ;
+  }
+  if (outKind) *outKind = ordK;
+  return ordJ;
+}
+
+inline void coarsen(const Stage& s, const int* cuts, int m, Stage& up) {
+  up.n = m;
+  for (int p = 0; p <= m; ++p) up.raw[p] = s.raw[cuts[p]];
+  for (int p = 0; p < m; ++p) {
+    int a = cuts[p], b = cuts[p + 1];
+    int32_t d = s.items[a].dir;
+    int32_t lo = s.items[a].lo, hi = s.items[a].hi;
+    for (int t = a + 1; t < b; ++t) {
+      if (s.items[t].lo < lo) lo = s.items[t].lo;
+      if (s.items[t].hi > hi) hi = s.items[t].hi;
+    }
+    up.items[p] = {d, lo, hi};
+  }
+}
+
+struct TowerData {
+  int depth = 0;
+  int rowLen[MAXD];
+  int localCuts[MAXD][MAXN + 1];
+  int rawCuts[MAXD][MAXN + 1];
+  bool l1HasSeed = false;
+  int l1Len = 0;
+  bool l1HasAnySeed = false; // ∃ i, canSeed(i) (same as firstSeedFrom(0) < l1Len)
+
+  inline bool sameCuts(const TowerData& o) const {
+    if (depth != o.depth) return false;
+    for (int d = 0; d < depth; ++d) {
+      if (rowLen[d] != o.rowLen[d]) return false;
+      for (int i = 0; i < rowLen[d]; ++i)
+        if (rawCuts[d][i] != o.rawCuts[d][i]) return false;
+    }
+    return true;
+  }
+
+  // Returns first depth d where cuts differ (-1 if identical)
+  inline int firstDiffDepth(const TowerData& o) const {
+    int maxD = std::max(depth, o.depth);
+    for (int d = 0; d < maxD; ++d) {
+      if (d >= depth || d >= o.depth) return d;
+      if (rowLen[d] != o.rowLen[d]) return d;
+      for (int i = 0; i < rowLen[d]; ++i)
+        if (rawCuts[d][i] != o.rawCuts[d][i]) return d;
+    }
+    return -1;
+  }
+};
+
+inline void runCandTower(const Stage& base, const Cache& baseCache, int candIdx,
+                         TowerData& out, std::vector<Stage>* saveStages = nullptr) {
+  out.depth = 0;
+  out.l1HasSeed = false;
+  out.l1HasAnySeed = false;
+  out.l1Len = 0;
+  if (saveStages) {
+    saveStages->clear();
+    saveStages->push_back(base);
+  }
+  const auto& cfg = CANDS[candIdx];
+  Stage buf[2];
+  const Stage* cur = &base;
+  Cache localCache;
+  int cuts[MAXN + 1];
+
+  for (int d = 0; d < MAXD; ++d) {
+    const Cache* sc = (d == 0) ? &baseCache : (localCache.init(cur->items, cur->n), &localCache);
+    if (d == 1) {
+      out.l1Len = cur->n;
+      out.l1HasSeed = (sc->firstSeedFrom(0) < sc->n);
+      out.l1HasAnySeed = out.l1HasSeed;
+    }
+    int cLen = 1;
+    cuts[0] = 0;
+    int i = 0;
+    while (true) {
+      int seed = sc->firstSeedFrom(i);
+      if (seed >= sc->n) break;
+      Hit h = scanHitOnline(*sc, cfg.sp, cfg.cp, cfg.sameSide, seed, false);
+      if (!h.ok) break;
+      cuts[cLen++] = h.cutEnd;
+      i = h.cutEnd;
+    }
+    if (cLen < 2) break;
+    out.rowLen[d] = cLen;
+    for (int p = 0; p < cLen; ++p) {
+      out.localCuts[d][p] = cuts[p];
+      out.rawCuts[d][p] = cur->raw[cuts[p]];
+    }
+    out.depth = d + 1;
+    Stage& nxt = buf[d & 1];
+    coarsen(*cur, cuts, cLen - 1, nxt);
+    if (saveStages) saveStages->push_back(nxt);
+    cur = &nxt;
+  }
+}
+
+inline void runC9TowerL1(const Stage& base, const Cache& baseCache, Stage& l1Out, bool& hasL1) {
+  hasL1 = false;
+  int cuts[MAXN + 1];
+  int cLen = 1;
+  cuts[0] = 0;
+  int i = 0;
+  while (true) {
+    int j = carryNineDefaultWinner(baseCache, i);
+    if (j < 0) break;
+    cuts[cLen++] = j;
+    i = j;
+  }
+  if (cLen >= 2) {
+    coarsen(base, cuts, cLen - 1, l1Out);
+    hasL1 = true;
+  }
+}
+
+// =========================================================================
+// C.4 Comparison structure for a single seeded decision point (xs, i)
+// =========================================================================
+struct C4Stats {
+  uint64_t totalPts = 0;       // decision points where seed exists (firstSeedFrom(i) < n)
+  // Direct earlyTimingPullback vs each candidate
+  uint64_t etpClosed = 0;
+  uint64_t candClosed[NCAND] = {};
+  uint64_t bothNone[NCAND] = {};
+  uint64_t bothSameEnd[NCAND] = {};     // proven 0
+  uint64_t bothDiffEnd[NCAND] = {};     // etpClosed && candClosed && j_etp != j_cand
+  uint64_t onlyCand[NCAND] = {};        // !etpClosed && candClosed
+  uint64_t onlyEtp[NCAND] = {};         // etpClosed && !candClosed (proven 0)
+  // CarryNine pathway-2 win (class 1 via path 2) vs each candidate
+  uint64_t c9Path2Win = 0;
+  uint64_t c9Path2Disagree[NCAND] = {};
+  // Full CarryNine.default winner vs each candidate (either closure or block end differs)
+  uint64_t c9FullClosed = 0;
+  uint64_t c9FullDisagree[NCAND] = {};
+  uint64_t c9FullSameEnd[NCAND] = {};
+  // Inner pullbackDep? vs each candidate online leaving k
+  uint64_t depSome = 0;
+  uint64_t depKDisagree[NCAND] = {};
+
+  void merge(const C4Stats& o) {
+    totalPts += o.totalPts;
+    etpClosed += o.etpClosed;
+    c9Path2Win += o.c9Path2Win;
+    c9FullClosed += o.c9FullClosed;
+    depSome += o.depSome;
+    for (int c = 0; c < NCAND; ++c) {
+      candClosed[c] += o.candClosed[c];
+      bothNone[c] += o.bothNone[c];
+      bothSameEnd[c] += o.bothSameEnd[c];
+      bothDiffEnd[c] += o.bothDiffEnd[c];
+      onlyCand[c] += o.onlyCand[c];
+      onlyEtp[c] += o.onlyEtp[c];
+      c9Path2Disagree[c] += o.c9Path2Disagree[c];
+      c9FullDisagree[c] += o.c9FullDisagree[c];
+      c9FullSameEnd[c] += o.c9FullSameEnd[c];
+      depKDisagree[c] += o.depKDisagree[c];
+    }
+  }
+};
+
+inline void evalC4Point(const Cache& sc, int i, C4Stats& st) {
+  int seed = sc.firstSeedFrom(i);
+  if (seed >= sc.n) return;
+  st.totalPts++;
+  int etpEnd = sc.earlyTimingPullbackFirstEnd(seed);
+  if (etpEnd >= 0) st.etpClosed++;
+  int c9Kind = -1, c9P2End = -1;
+  int c9End = carryNineDefaultWinner(sc, i, &c9Kind, &c9P2End);
+  if (c9End >= 0) st.c9FullClosed++;
+  int c9P2WinEnd = (c9Kind == 2) ? c9End : -1;
+  if (c9P2WinEnd >= 0) st.c9Path2Win++;
+  int dep = sc.pullbackDep(seed, sc.n);
+  if (dep >= 0) st.depSome++;
+
+  for (int c = 0; c < NCAND; ++c) {
+    Hit h = scanHitOnline(sc, CANDS[c].sp, CANDS[c].cp, CANDS[c].sameSide, seed, false);
+    int ce = h.ok ? h.cutEnd : -1;
+    if (ce >= 0) st.candClosed[c]++;
+    if (etpEnd < 0 && ce < 0) st.bothNone[c]++;
+    else if (etpEnd >= 0 && ce >= 0) {
+      if (etpEnd == ce) st.bothSameEnd[c]++;
+      else st.bothDiffEnd[c]++;
+    } else if (etpEnd < 0 && ce >= 0) {
+      st.onlyCand[c]++;
+    } else {
+      st.onlyEtp[c]++;
+    }
+    if (c9P2WinEnd != ce) st.c9Path2Disagree[c]++;
+    if (c9End != ce) st.c9FullDisagree[c]++;
+    else if (c9End >= 0) st.c9FullSameEnd[c]++;
+    int ck = h.ok ? h.k : -1;
+    if (ck != dep) st.depKDisagree[c]++;
+  }
+}
+
+// =========================================================================
+// C.2 Cause attribution stats (both per-L1+-decision-point and per-input)
+// =========================================================================
+struct C2PointStats {
+  uint64_t l1PlusSeededPts = 0;     // all L1+ (stage, i) along C0 tower with seed < n
+  uint64_t l1PlusAnyCandClose = 0;  // at least one candidate closes
+  uint64_t l1PlusViaThird = 0;      // pullbackDep != -1 (all 7 agree viaThird)
+  uint64_t l1PlusNoThird = 0;       // pullbackDep == -1 (only viaExpand possible)
+  uint64_t l1PlusAnyExpandClose = 0;// pullbackDep == -1 && at least one of 6 closes viaExpand
+  uint64_t l1PlusAnyPairEndDiff = 0;// at least one pair of the 7 disagrees on cutEnd (closed vs none)
+
+  // Three behaviors on C0 (online & offline) at L1+ seeded decision points:
+  // B1: skip start at k == z.stop with canSeed(z.stop) and nextSeed found
+  uint64_t b1OnlineAny = 0;         // C0 online viaExpand, k==zStop, canSeedIn(zStop,t), n>=zStop+1
+  uint64_t b1OnlineStep1 = 0;       // n == zStop + 1
+  uint64_t b1OnlineStrict = 0;      // n >= zStop + 3 (complete intermediate center skipped)
+  uint64_t b1OfflineExpandAny = 0;
+  uint64_t b1OfflineExpandStrict = 0;
+  uint64_t b1OfflineThirdAny = 0;
+  uint64_t b1OfflineThirdStrict = 0;
+
+  // B2: leave index != pullbackDep?
+  uint64_t b2OnlineNoDep = 0;       // C0 online hit viaExpand (pullbackDep==-1): changes cutEnd vs C2/S3
+  uint64_t b2OnlinePreempt = 0;     // C0 online k != dep && dep >= 0 (proven 0!)
+  uint64_t b2OfflineNoDep = 0;      // C0 offline hit viaExpand (pullbackDep==-1)
+  uint64_t b2OfflinePreempt = 0;    // C0 offline hit viaExpand while dep >= 0 (SAME cutEnd, DIFF k!)
+
+  // B3: cross-side expansion (hasExp && !hasSameSideExp at C0's start k+1)
+  uint64_t b3OnlineExpandTotal = 0; // C0 online viaExpand && !sameSide at k+1 in prefix t
+  uint64_t b3OnlineBlocksC3 = 0;    // subset where C3 fails to close (DIFF cutEnd vs C3!)
+  uint64_t b3OnlineC3StillCloses = 0;// subset where C3 still closes at same cutEnd (DIFF k or t, SAME cutEnd!)
+  uint64_t b3OfflineExpand = 0;
+  uint64_t b3OfflineThirdFlag = 0;  // offline viaThird with hasExp && !sameSide (flag only, SAME cutEnd!)
+
+  // Direct per-candidate vs C0 breakdown at L1+ seeded decision points (online):
+  uint64_t vsC0_C0only[NCAND] = {};     // C0 closes, cand does not (DIFF cutEnd)
+  uint64_t vsC0_CandOnly[NCAND] = {};   // C0 does not close, cand closes (DIFF cutEnd)
+  uint64_t vsC0_BothDiffK[NCAND] = {};  // both close at SAME cutEnd, DIFF online k!
+  uint64_t vsC0_BothSameKDiffT[NCAND] = {}; // both close at SAME cutEnd & k, DIFF online t!
+
+  // Further break down C0-only vs C1 (which must be B1 skip) into non-strict vs strict:
+  uint64_t c0OnlyVsC1_NonStrict = 0;
+  uint64_t c0OnlyVsC1_Strict = 0;
+  // Break down C1-only vs C0 (C1 uses z.stop, C0 skips z.stop)
+  uint64_t c1OnlyVsC0_Total = 0;
+
+  // Input-level flags (count of inputs where >= 1 L1+ decision point along C0 tower triggered):
+  uint64_t inp_hasL1PlusSeed = 0;
+  uint64_t inp_anyPairEndDiff = 0;
+  uint64_t inp_b1OnlineAny = 0;
+  uint64_t inp_b1OnlineStrict = 0;
+  uint64_t inp_b2OnlineNoDep = 0;
+  uint64_t inp_b2OfflinePreempt = 0;
+  uint64_t inp_b3OnlineExpand = 0;
+  uint64_t inp_b3OnlineBlocksC3 = 0;
+  uint64_t inp_b3OnlineC3StillCloses = 0;
+  uint64_t inp_b3OfflineThirdFlag = 0;
+  uint64_t inp_vsC0_EndDiff[NCAND] = {};
+  uint64_t inp_vsC0_BothDiffK[NCAND] = {};
+
+  void merge(const C2PointStats& o) {
+    l1PlusSeededPts += o.l1PlusSeededPts;
+    l1PlusAnyCandClose += o.l1PlusAnyCandClose;
+    l1PlusViaThird += o.l1PlusViaThird;
+    l1PlusNoThird += o.l1PlusNoThird;
+    l1PlusAnyExpandClose += o.l1PlusAnyExpandClose;
+    l1PlusAnyPairEndDiff += o.l1PlusAnyPairEndDiff;
+    b1OnlineAny += o.b1OnlineAny;
+    b1OnlineStep1 += o.b1OnlineStep1;
+    b1OnlineStrict += o.b1OnlineStrict;
+    b1OfflineExpandAny += o.b1OfflineExpandAny;
+    b1OfflineExpandStrict += o.b1OfflineExpandStrict;
+    b1OfflineThirdAny += o.b1OfflineThirdAny;
+    b1OfflineThirdStrict += o.b1OfflineThirdStrict;
+    b2OnlineNoDep += o.b2OnlineNoDep;
+    b2OnlinePreempt += o.b2OnlinePreempt;
+    b2OfflineNoDep += o.b2OfflineNoDep;
+    b2OfflinePreempt += o.b2OfflinePreempt;
+    b3OnlineExpandTotal += o.b3OnlineExpandTotal;
+    b3OnlineBlocksC3 += o.b3OnlineBlocksC3;
+    b3OnlineC3StillCloses += o.b3OnlineC3StillCloses;
+    b3OfflineExpand += o.b3OfflineExpand;
+    b3OfflineThirdFlag += o.b3OfflineThirdFlag;
+    c0OnlyVsC1_NonStrict += o.c0OnlyVsC1_NonStrict;
+    c0OnlyVsC1_Strict += o.c0OnlyVsC1_Strict;
+    c1OnlyVsC0_Total += o.c1OnlyVsC0_Total;
+    inp_hasL1PlusSeed += o.inp_hasL1PlusSeed;
+    inp_anyPairEndDiff += o.inp_anyPairEndDiff;
+    inp_b1OnlineAny += o.inp_b1OnlineAny;
+    inp_b1OnlineStrict += o.inp_b1OnlineStrict;
+    inp_b2OnlineNoDep += o.inp_b2OnlineNoDep;
+    inp_b2OfflinePreempt += o.inp_b2OfflinePreempt;
+    inp_b3OnlineExpand += o.inp_b3OnlineExpand;
+    inp_b3OnlineBlocksC3 += o.inp_b3OnlineBlocksC3;
+    inp_b3OnlineC3StillCloses += o.inp_b3OnlineC3StillCloses;
+    inp_b3OfflineThirdFlag += o.inp_b3OfflineThirdFlag;
+    for (int c = 0; c < NCAND; ++c) {
+      vsC0_C0only[c] += o.vsC0_C0only[c];
+      vsC0_CandOnly[c] += o.vsC0_CandOnly[c];
+      vsC0_BothDiffK[c] += o.vsC0_BothDiffK[c];
+      vsC0_BothSameKDiffT[c] += o.vsC0_BothSameKDiffT[c];
+      inp_vsC0_EndDiff[c] += o.inp_vsC0_EndDiff[c];
+      inp_vsC0_BothDiffK[c] += o.inp_vsC0_BothDiffK[c];
+    }
+  }
+};
+
+struct BatchStats {
+  uint64_t total = 0;
+  int segLen = 0;
+
+  // C.1: Tower cut comparison
+  uint64_t l0DiffAnyPair = 0; // sanity check: must be 0 on alternating joined!
+  uint64_t l0DiffVsC0[NCAND] = {};
+  uint64_t diffVsC0[NCAND] = {};
+  uint64_t diffVsC0FirstDepth[NCAND][MAXD] = {}; // first depth where cand differs from C0
+  uint64_t pairDiff[NCAND][NCAND] = {};          // pairwise total tower cut diff
+  uint64_t pairDiffL1[NCAND][NCAND] = {};        // pairwise diff already at L1 (firstDiffDepth <= 1)
+  uint64_t anyCandDiffFromC0 = 0;
+  uint64_t anyPairDiff = 0;
+  uint64_t hasL1NonEmpty = 0;       // C0 depth >= 1 (L1 stage has >=1 seg)
+  uint64_t hasL1LenGe7 = 0;         // C0 L1 stage has >= 7 segs (minimum to trigger L1 viaExpand!)
+
+  // C.3: Tower yield per candidate
+  uint64_t l1Seeded[NCAND] = {};
+  uint64_t depthHist[NCAND][MAXD] = {};
+
+  // C.2: Cause attribution
+  C2PointStats c2;
+
+  // C.4: earlyTimingPullback vs 7 candidates on multiple views:
+  C4Stats c4_L0_start0;        // base stage, i = 0
+  C4Stats c4_L0_allPts;        // base stage, all block starts visited by C0 at L0
+  C4Stats c4_L1_start0;        // C0's L1 stage, i = 0
+  C4Stats c4_L1Plus_allPts;    // all L1+ block starts visited along C0's tower
+  C4Stats c4_C9L1_start0;      // CarryNine.default's L1 stage, i = 0
+
+  void merge(const BatchStats& o) {
+    total += o.total;
+    l0DiffAnyPair += o.l0DiffAnyPair;
+    anyCandDiffFromC0 += o.anyCandDiffFromC0;
+    anyPairDiff += o.anyPairDiff;
+    hasL1NonEmpty += o.hasL1NonEmpty;
+    hasL1LenGe7 += o.hasL1LenGe7;
+    for (int c = 0; c < NCAND; ++c) {
+      l0DiffVsC0[c] += o.l0DiffVsC0[c];
+      diffVsC0[c] += o.diffVsC0[c];
+      l1Seeded[c] += o.l1Seeded[c];
+      for (int d = 0; d < MAXD; ++d) {
+        diffVsC0FirstDepth[c][d] += o.diffVsC0FirstDepth[c][d];
+        depthHist[c][d] += o.depthHist[c][d];
+      }
+      for (int c2i = 0; c2i < NCAND; ++c2i) {
+        pairDiff[c][c2i] += o.pairDiff[c][c2i];
+        pairDiffL1[c][c2i] += o.pairDiffL1[c][c2i];
+      }
+    }
+    c2.merge(o.c2);
+    c4_L0_start0.merge(o.c4_L0_start0);
+    c4_L0_allPts.merge(o.c4_L0_allPts);
+    c4_L1_start0.merge(o.c4_L1_start0);
+    c4_L1Plus_allPts.merge(o.c4_L1Plus_allPts);
+    c4_C9L1_start0.merge(o.c4_C9L1_start0);
+  }
+};
+
+// Analyze all L1+ decision points along C0's tower
+inline void analyzeC0UpperStages(const std::vector<Stage>& c0Stages, const TowerData& c0Tower,
+                                 C2PointStats& c2, C4Stats& c4_L1_0, C4Stats& c4_L1Plus) {
+  bool fHasSeed = false, fAnyDiff = false;
+  bool fB1Any = false, fB1Strict = false, fB2NoDep = false, fB2OffPre = false;
+  bool fB3Exp = false, fB3BlkC3 = false, fB3C3Still = false, fB3Off3 = false;
+  bool fVsEnd[NCAND] = {}, fVsDiffK[NCAND] = {};
+
+  for (size_t d = 1; d < c0Stages.size(); ++d) {
+    const Stage& st = c0Stages[d];
+    Cache sc;
+    sc.init(st.items, st.n);
+    if (d == 1) {
+      evalC4Point(sc, 0, c4_L1_0);
+    }
+
+    // Enumerate block starts visited by C0 at depth d:
+    // If d < c0Tower.depth, C0 cut localCuts[d][0..rowLen[d]-1], plus trailing unclosed start localCuts[d][rowLen[d]-1].
+    // If d == c0Tower.depth, C0 tried start 0 and failed to close.
+    int starts[MAXN + 2];
+    int sCnt = 0;
+    if ((int)d < c0Tower.depth) {
+      for (int p = 0; p < c0Tower.rowLen[d]; ++p) starts[sCnt++] = c0Tower.localCuts[d][p];
+    } else {
+      starts[sCnt++] = 0;
+    }
+
+    for (int si = 0; si < sCnt; ++si) {
+      int i = starts[si];
+      int seed = sc.firstSeedFrom(i);
+      if (seed >= sc.n) continue;
+      evalC4Point(sc, i, c4_L1Plus);
+
+      fHasSeed = true;
+      c2.l1PlusSeededPts++;
+
+      int dep = sc.pullbackDep(seed, sc.n);
+      if (dep >= 0) c2.l1PlusViaThird++;
+      else c2.l1PlusNoThird++;
+
+      Hit onHits[NCAND];
+      bool anyClose = false, anyOpen = false;
+      for (int c = 0; c < NCAND; ++c) {
+        onHits[c] = scanHitOnline(sc, CANDS[c].sp, CANDS[c].cp, CANDS[c].sameSide, seed, false);
+        if (onHits[c].ok) anyClose = true;
+        else anyOpen = true;
+      }
+      if (anyClose) c2.l1PlusAnyCandClose++;
+      if (dep < 0 && anyClose) c2.l1PlusAnyExpandClose++;
+      if (anyClose && anyOpen) {
+        c2.l1PlusAnyPairEndDiff++;
+        fAnyDiff = true;
+      }
+
+      const Hit& h0 = onHits[0];
+      Hit off0 = scanHitOfflineIn(sc, SP_AFTERK, CP_CURRENT, false, seed, false, sc.n);
+
+      // Behavior 1 on C0 online
+      if (h0.ok && !h0.viaThird && h0.k == h0.zStop) {
+        if (sc.canSeedIn(h0.zStop, h0.t)) {
+          int nxtM = sc.firstSeedFromIn(h0.zStop + 1, h0.t);
+          if (nxtM < h0.t) {
+            c2.b1OnlineAny++;
+            fB1Any = true;
+            if (nxtM == h0.zStop + 1) c2.b1OnlineStep1++;
+            if (nxtM >= h0.zStop + 3) {
+              c2.b1OnlineStrict++;
+              fB1Strict = true;
+            }
+          }
+        }
+      }
+      // Behavior 1 on C0 offline
+      if (off0.ok && off0.hasExp && off0.k == off0.zStop && sc.canSeed(off0.zStop)) {
+        int nxtM = sc.firstSeedFrom(off0.zStop + 1);
+        if (nxtM < sc.n) {
+          if (!off0.viaThird) {
+            c2.b1OfflineExpandAny++;
+            if (nxtM >= off0.zStop + 3) c2.b1OfflineExpandStrict++;
+          } else {
+            c2.b1OfflineThirdAny++;
+            if (nxtM >= off0.zStop + 3) c2.b1OfflineThirdStrict++;
+          }
+        }
+      }
+
+      // Behavior 2 on C0 online & offline
+      if (h0.ok && h0.k != dep) {
+        if (dep < 0) {
+          c2.b2OnlineNoDep++;
+          fB2NoDep = true;
+        } else {
+          c2.b2OnlinePreempt++;
+        }
+      }
+      if (off0.ok && off0.k != dep) {
+        if (dep < 0) c2.b2OfflineNoDep++;
+        else {
+          c2.b2OfflinePreempt++;
+          fB2OffPre = true;
+        }
+      }
+
+      // Behavior 3 on C0 online & offline
+      if (h0.ok && h0.hasExp) {
+        Center z;
+        sc.window(h0.zStart, h0.zStop, z);
+        bool ss = sc.hasExpFrom(true, z, h0.side, h0.k + 1, h0.t);
+        if (!ss) {
+          c2.b3OnlineExpandTotal++;
+          fB3Exp = true;
+          if (!onHits[4].ok) { // C3 fails to close -> cutEnd differs!
+            c2.b3OnlineBlocksC3++;
+            fB3BlkC3 = true;
+          } else {
+            c2.b3OnlineC3StillCloses++;
+            fB3C3Still = true;
+          }
+        }
+      }
+      if (off0.ok && off0.hasExp) {
+        Center z;
+        sc.window(off0.zStart, off0.zStop, z);
+        bool ss = sc.hasExpFrom(true, z, off0.side, off0.k + 1, sc.n);
+        if (!ss) {
+          if (!off0.viaThird) c2.b3OfflineExpand++;
+          else {
+            c2.b3OfflineThirdFlag++;
+            fB3Off3 = true;
+          }
+        }
+      }
+
+      // Direct vs C0 comparison for each candidate
+      for (int c = 1; c < NCAND; ++c) {
+        const Hit& hc = onHits[c];
+        if (h0.ok && !hc.ok) {
+          c2.vsC0_C0only[c]++;
+          fVsEnd[c] = true;
+          if (c == 1) { // C0 closes, C1 doesn't -> C0 skipped z.stop
+            int nxtM = sc.firstSeedFromIn(h0.zStop + 1, h0.t);
+            if (nxtM >= h0.zStop + 3) c2.c0OnlyVsC1_Strict++;
+            else c2.c0OnlyVsC1_NonStrict++;
+          }
+        } else if (!h0.ok && hc.ok) {
+          c2.vsC0_CandOnly[c]++;
+          fVsEnd[c] = true;
+          if (c == 1) c2.c1OnlyVsC0_Total++;
+        } else if (h0.ok && hc.ok) {
+          if (h0.k != hc.k) {
+            c2.vsC0_BothDiffK[c]++;
+            fVsDiffK[c] = true;
+          } else if (h0.t != hc.t) {
+            c2.vsC0_BothSameKDiffT[c]++;
+          }
+        }
+      }
+    }
+  }
+
+  if (fHasSeed) c2.inp_hasL1PlusSeed++;
+  if (fAnyDiff) c2.inp_anyPairEndDiff++;
+  if (fB1Any) c2.inp_b1OnlineAny++;
+  if (fB1Strict) c2.inp_b1OnlineStrict++;
+  if (fB2NoDep) c2.inp_b2OnlineNoDep++;
+  if (fB2OffPre) c2.inp_b2OfflinePreempt++;
+  if (fB3Exp) c2.inp_b3OnlineExpand++;
+  if (fB3BlkC3) c2.inp_b3OnlineBlocksC3++;
+  if (fB3C3Still) c2.inp_b3OnlineC3StillCloses++;
+  if (fB3Off3) c2.inp_b3OfflineThirdFlag++;
+  for (int c = 1; c < NCAND; ++c) {
+    if (fVsEnd[c]) c2.inp_vsC0_EndDiff[c]++;
+    if (fVsDiffK[c]) c2.inp_vsC0_BothDiffK[c]++;
+  }
+}
+
+inline void processStage(const Stage& base, BatchStats& st, bool isFullDetail = true) {
+  st.total++;
+  Cache baseCache;
+  baseCache.init(base.items, base.n);
+
+  TowerData towers[NCAND];
+  std::vector<Stage> c0Stages;
+  runCandTower(base, baseCache, 0, towers[0], isFullDetail ? &c0Stages : nullptr);
+  for (int c = 1; c < NCAND; ++c) {
+    runCandTower(base, baseCache, c, towers[c], nullptr);
+  }
+
+  if (towers[0].depth >= 1) {
+    st.hasL1NonEmpty++;
+    if (towers[0].l1Len >= 7) st.hasL1LenGe7++;
+  }
+
+  // C.3
+  for (int c = 0; c < NCAND; ++c) {
+    if (towers[c].l1HasSeed) st.l1Seeded[c]++;
+    int db = std::min(towers[c].depth, MAXD - 1);
+    st.depthHist[c][db]++;
+  }
+
+  // C.1
+  bool anyDiffC0 = false;
+  bool anyL0Diff = false;
+  for (int c = 1; c < NCAND; ++c) {
+    int fd = towers[0].firstDiffDepth(towers[c]);
+    if (fd >= 0) {
+      anyDiffC0 = true;
+      st.diffVsC0[c]++;
+      st.diffVsC0FirstDepth[c][std::min(fd, MAXD - 1)]++;
+      if (fd == 0) {
+        st.l0DiffVsC0[c]++;
+        anyL0Diff = true;
+      }
+    }
+  }
+  if (anyDiffC0) st.anyCandDiffFromC0++;
+  if (anyL0Diff) st.l0DiffAnyPair++;
+
+  bool anyPair = false;
+  for (int a = 0; a < NCAND; ++a) {
+    for (int b = a + 1; b < NCAND; ++b) {
+      int fd = towers[a].firstDiffDepth(towers[b]);
+      if (fd >= 0) {
+        anyPair = true;
+        st.pairDiff[a][b]++;
+        st.pairDiff[b][a]++;
+        if (fd <= 1) {
+          st.pairDiffL1[a][b]++;
+          st.pairDiffL1[b][a]++;
+        }
+      }
+    }
+  }
+  if (anyPair) st.anyPairDiff++;
+
+  // C.4 at L0
+  evalC4Point(baseCache, 0, st.c4_L0_start0);
+  if (isFullDetail) {
+    if (towers[0].depth >= 1) {
+      for (int p = 0; p < towers[0].rowLen[0]; ++p) {
+        evalC4Point(baseCache, towers[0].localCuts[0][p], st.c4_L0_allPts);
+      }
+    } else {
+      evalC4Point(baseCache, 0, st.c4_L0_allPts);
+    }
+
+    // C.2 + C.4 at L1+
+    if (c0Stages.size() >= 2) {
+      analyzeC0UpperStages(c0Stages, towers[0], st.c2, st.c4_L1_start0, st.c4_L1Plus_allPts);
+    }
+
+    // C.4 on CarryNine.default's L1 stage at start 0
+    Stage c9L1;
+    bool hasC9L1 = false;
+    runC9TowerL1(base, baseCache, c9L1, hasC9L1);
+    if (hasC9L1) {
+      Cache c9sc;
+      c9sc.init(c9L1.items, c9L1.n);
+      evalC4Point(c9sc, 0, st.c4_C9L1_start0);
+    }
+  }
+}
+
+inline Stage stageFromPrices(const int32_t* ps, int segLen) {
+  Stage base;
+  base.n = segLen;
+  for (int i = 0; i <= segLen; ++i) base.raw[i] = i;
+  for (int i = 0; i < segLen; ++i) {
+    int32_t a = ps[i], b = ps[i + 1];
+    base.items[i] = {(a < b) ? 1 : -1, std::min(a, b), std::max(a, b)};
+  }
+  return base;
+}
+
+inline BatchStats runRandomBatch(int maxVal, int segLen, uint64_t count, uint64_t seed, int numThreads = 4) {
+  std::vector<BatchStats> partial(numThreads);
+  for (auto& s : partial) s.segLen = segLen;
+  uint64_t perThread = count / numThreads;
+  uint64_t rem = count % numThreads;
+
+  auto worker = [&](int tid) {
+    uint64_t myCount = perThread + ((uint64_t)tid < rem ? 1 : 0);
+    std::mt19937_64 rng(seed + (uint64_t)tid * 0x9e3779b97f4a7c15ULL);
+    int32_t ps[MAXN + 1];
+    std::uniform_int_distribution<int> dInit(0, maxVal);
+    for (uint64_t k = 0; k < myCount; ++k) {
+      ps[0] = dInit(rng);
+      int dir = (rng() & 1) ? 1 : -1;
+      if (ps[0] == maxVal) dir = -1;
+      if (ps[0] == 0) dir = 1;
+      for (int i = 0; i < segLen; ++i) {
+        if (dir == 1) {
+          std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+          ps[i + 1] = dist(rng);
+        } else {
+          std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+          ps[i + 1] = dist(rng);
+        }
+        dir = -dir;
+      }
+      Stage base = stageFromPrices(ps, segLen);
+      processStage(base, partial[tid], true);
+    }
+  };
+
+  std::vector<std::thread> threads;
+  for (int t = 0; t < numThreads; ++t) threads.emplace_back(worker, t);
+  for (auto& th : threads) th.join();
+
+  BatchStats total;
+  total.segLen = segLen;
+  for (const auto& s : partial) total.merge(s);
+  return total;
+}
+
+inline BatchStats runExhaustive(int maxVal, int segLen, int numThreads = 2) {
+  std::vector<std::pair<int32_t, int32_t>> starts;
+  for (int32_t p0 = 0; p0 <= maxVal; ++p0) {
+    for (int32_t p1 = 0; p1 <= maxVal; ++p1) {
+      if (p0 != p1) starts.push_back({p0, p1});
+    }
+  }
+  std::atomic<size_t> nextIdx{0};
+  std::vector<BatchStats> partial(numThreads);
+  for (auto& s : partial) s.segLen = segLen;
+
+  auto worker = [&](int tid) {
+    BatchStats& local = partial[tid];
+    int32_t ps[MAXN + 1];
+    auto dfs = [&](auto& self, int step, int dir) -> void {
+      if (step == segLen) {
+        Stage base = stageFromPrices(ps, segLen);
+        processStage(base, local, true);
+        return;
+      }
+      int32_t cur = ps[step];
+      if (dir == 1) {
+        for (int32_t nxt = cur + 1; nxt <= maxVal; ++nxt) {
+          ps[step + 1] = nxt;
+          self(self, step + 1, -1);
+        }
+      } else {
+        for (int32_t nxt = 0; nxt < cur; ++nxt) {
+          ps[step + 1] = nxt;
+          self(self, step + 1, 1);
+        }
+      }
+    };
+    while (true) {
+      size_t idx = nextIdx.fetch_add(1);
+      if (idx >= starts.size()) break;
+      ps[0] = starts[idx].first;
+      ps[1] = starts[idx].second;
+      int nextDir = (ps[0] < ps[1]) ? -1 : 1;
+      dfs(dfs, 1, nextDir);
+    }
+  };
+
+  std::vector<std::thread> threads;
+  for (int t = 0; t < numThreads; ++t) threads.emplace_back(worker, t);
+  for (auto& th : threads) th.join();
+
+  BatchStats total;
+  total.segLen = segLen;
+  for (const auto& s : partial) total.merge(s);
+  return total;
+}
+
+inline double pct(uint64_t num, uint64_t den) {
+  return den == 0 ? 0.0 : (100.0 * (double)num / (double)den);
+}
+
+inline void printC4Block(const std::string& label, const C4Stats& s) {
+  std::cout << "  [C.4 " << label << "] seededPts=" << s.totalPts
+            << " etpClosed=" << s.etpClosed << " (" << pct(s.etpClosed, s.totalPts) << "%)"
+            << " c9P2Win=" << s.c9Path2Win << " (" << pct(s.c9Path2Win, s.totalPts) << "%)"
+            << " c9FullClosed=" << s.c9FullClosed << " (" << pct(s.c9FullClosed, s.totalPts) << "%)"
+            << " depSome=" << s.depSome << " (" << pct(s.depSome, s.totalPts) << "%)\n";
+  for (int c = 0; c < NCAND; ++c) {
+    uint64_t etpDis = s.bothDiffEnd[c] + s.onlyCand[c] + s.onlyEtp[c];
+    std::cout << "    " << std::setw(6) << CANDS[c].name
+              << " | candCl=" << s.candClosed[c] << "(" << pct(s.candClosed[c], s.totalPts) << "%)"
+              << " | etpDis=" << etpDis << "(" << pct(etpDis, s.totalPts) << "%)"
+              << " [bothNone=" << s.bothNone[c]
+              << " bothSame=" << s.bothSameEnd[c]
+              << " bothDiff=" << s.bothDiffEnd[c]
+              << " onlyCand=" << s.onlyCand[c]
+              << " onlyEtp=" << s.onlyEtp[c] << "]"
+              << " | c9P2Dis=" << s.c9Path2Disagree[c] << "(" << pct(s.c9Path2Disagree[c], s.totalPts) << "%)"
+              << " | c9FullDis=" << s.c9FullDisagree[c] << "(" << pct(s.c9FullDisagree[c], s.totalPts) << "%)"
+              << " | depKDis=" << s.depKDisagree[c] << "(" << pct(s.depKDisagree[c], s.totalPts) << "%)\n";
+  }
+}
+
+inline void printBatchReport(const std::string& title, const BatchStats& st, double dt) {
+  std::cout << "\n========================================================================\n";
+  std::cout << "BATCH: " << title << " | segLen=" << st.segLen
+            << " | total=" << st.total
+            << " | time=" << std::fixed << std::setprecision(2) << dt << "s\n";
+  std::cout << "========================================================================\n";
+  std::cout << std::fixed << std::setprecision(4);
+
+  // C.1
+  std::cout << "[C.1 Tower cut divergence vs C0 (noCapRule)]\n";
+  std::cout << "  L0_diff_anyPair=" << st.l0DiffAnyPair
+            << " | anyCandDiffFromC0=" << st.anyCandDiffFromC0 << " (" << pct(st.anyCandDiffFromC0, st.total) << "%)"
+            << " | anyPairDiff=" << st.anyPairDiff << " (" << pct(st.anyPairDiff, st.total) << "%)"
+            << " | hasL1NonEmpty=" << st.hasL1NonEmpty << " (" << pct(st.hasL1NonEmpty, st.total) << "%)"
+            << " | hasL1LenGe7=" << st.hasL1LenGe7 << " (" << pct(st.hasL1LenGe7, st.total) << "%)\n";
+  for (int c = 0; c < NCAND; ++c) {
+    std::cout << "  vs C0 " << std::setw(6) << CANDS[c].name
+              << ": diff=" << st.diffVsC0[c] << " (" << pct(st.diffVsC0[c], st.total) << "% of total"
+              << ", " << pct(st.diffVsC0[c], st.l1Seeded[0]) << "% of C0_L1seed"
+              << ", " << pct(st.diffVsC0[c], st.hasL1LenGe7) << "% of C0_L1>=7)"
+              << " | firstDiffDepth=[L0:" << st.diffVsC0FirstDepth[c][0]
+              << ",L1:" << st.diffVsC0FirstDepth[c][1]
+              << ",L2:" << st.diffVsC0FirstDepth[c][2]
+              << ",L3+:" << (st.diffVsC0FirstDepth[c][3] + st.diffVsC0FirstDepth[c][4] + st.diffVsC0FirstDepth[c][5])
+              << "]\n";
+  }
+
+  std::cout << "[C.1 Pairwise tower cut divergence matrix (count / % of total)]\n";
+  std::cout << "        ";
+  for (int b = 0; b < NCAND; ++b) std::cout << std::setw(14) << CANDS[b].name;
+  std::cout << "\n";
+  for (int a = 0; a < NCAND; ++a) {
+    std::cout << "  " << std::setw(6) << CANDS[a].name;
+    for (int b = 0; b < NCAND; ++b) {
+      std::ostringstream oss;
+      oss << st.pairDiff[a][b] << "(" << std::fixed << std::setprecision(2) << pct(st.pairDiff[a][b], st.total) << "%)";
+      std::cout << std::setw(14) << oss.str();
+    }
+    std::cout << "\n";
+  }
+  std::cout << std::fixed << std::setprecision(4);
+
+  // C.3
+  std::cout << "[C.3 Tower yield: L1 seeded & depth distribution]\n";
+  for (int c = 0; c < NCAND; ++c) {
+    std::cout << "  " << std::setw(6) << CANDS[c].name
+              << ": L1seed=" << st.l1Seeded[c] << " (" << pct(st.l1Seeded[c], st.total) << "%)"
+              << " | depth=[0:" << st.depthHist[c][0]
+              << ", 1:" << st.depthHist[c][1]
+              << ", 2:" << st.depthHist[c][2]
+              << ", 3:" << st.depthHist[c][3]
+              << ", 4+:" << (st.depthHist[c][4] + st.depthHist[c][5] + st.depthHist[c][6]) << "]\n";
+  }
+
+  // C.2
+  const auto& c2 = st.c2;
+  std::cout << "[C.2 Cause attribution at L1+ decision points along C0 tower]\n";
+  std::cout << "  L1+ seededPts=" << c2.l1PlusSeededPts
+            << " | viaThird=" << c2.l1PlusViaThird << " (" << pct(c2.l1PlusViaThird, c2.l1PlusSeededPts) << "%)"
+            << " | noThird=" << c2.l1PlusNoThird << " (" << pct(c2.l1PlusNoThird, c2.l1PlusSeededPts) << "%)"
+            << " | anyExpandClose=" << c2.l1PlusAnyExpandClose << " (" << pct(c2.l1PlusAnyExpandClose, c2.l1PlusSeededPts) << "%)"
+            << " | anyPairEndDiff=" << c2.l1PlusAnyPairEndDiff << " (" << pct(c2.l1PlusAnyPairEndDiff, c2.l1PlusSeededPts) << "%)\n";
+  std::cout << "  By inputs (denom=total=" << st.total << " / denom=inp_hasL1PlusSeed=" << c2.inp_hasL1PlusSeed << "):\n";
+  std::cout << "    anyPairEndDiff:    " << c2.inp_anyPairEndDiff << " (" << pct(c2.inp_anyPairEndDiff, st.total) << "% / " << pct(c2.inp_anyPairEndDiff, c2.inp_hasL1PlusSeed) << "%)\n";
+  std::cout << "    B1_online_any:     " << c2.inp_b1OnlineAny << " (" << pct(c2.inp_b1OnlineAny, st.total) << "% / " << pct(c2.inp_b1OnlineAny, c2.inp_hasL1PlusSeed) << "%) | pts=" << c2.b1OnlineAny << " (step1=" << c2.b1OnlineStep1 << ", strict=" << c2.b1OnlineStrict << ")\n";
+  std::cout << "    B1_online_strict:  " << c2.inp_b1OnlineStrict << " (" << pct(c2.inp_b1OnlineStrict, st.total) << "% / " << pct(c2.inp_b1OnlineStrict, c2.inp_hasL1PlusSeed) << "%)\n";
+  std::cout << "    B1_offline:        expAny=" << c2.b1OfflineExpandAny << " expStrict=" << c2.b1OfflineExpandStrict << " thirdAny=" << c2.b1OfflineThirdAny << " thirdStrict=" << c2.b1OfflineThirdStrict << "\n";
+  std::cout << "    B2_online_noDep:   " << c2.inp_b2OnlineNoDep << " (" << pct(c2.inp_b2OnlineNoDep, st.total) << "% / " << pct(c2.inp_b2OnlineNoDep, c2.inp_hasL1PlusSeed) << "%) | pts=" << c2.b2OnlineNoDep << " | onlinePreempt=" << c2.b2OnlinePreempt << "\n";
+  std::cout << "    B2_offline_preempt:" << c2.inp_b2OfflinePreempt << " (" << pct(c2.inp_b2OfflinePreempt, st.total) << "% / " << pct(c2.inp_b2OfflinePreempt, c2.inp_hasL1PlusSeed) << "%) | pts=" << c2.b2OfflinePreempt << " (SAME cutEnd, DIFF k) | offNoDep=" << c2.b2OfflineNoDep << "\n";
+  std::cout << "    B3_online_expand:  " << c2.inp_b3OnlineExpand << " (" << pct(c2.inp_b3OnlineExpand, st.total) << "% / " << pct(c2.inp_b3OnlineExpand, c2.inp_hasL1PlusSeed) << "%) | pts=" << c2.b3OnlineExpandTotal << " [blocksC3(DIFF cutEnd)=" << c2.b3OnlineBlocksC3 << ", C3stillCloses(SAME cutEnd)=" << c2.b3OnlineC3StillCloses << "]\n";
+  std::cout << "    B3_offline:        exp=" << c2.b3OfflineExpand << " thirdFlagOnly(SAME cutEnd)=" << c2.b3OfflineThirdFlag << " (inputs=" << c2.inp_b3OfflineThirdFlag << ")\n";
+  std::cout << "  Direct C0 vs Cand at L1+ seeded decision points (pts / inputs):\n";
+  for (int c = 1; c < NCAND; ++c) {
+    uint64_t endDiffPts = c2.vsC0_C0only[c] + c2.vsC0_CandOnly[c];
+    std::cout << "    C0 vs " << std::setw(6) << CANDS[c].name
+              << ": DIFF_cutEnd=" << endDiffPts << " (C0only=" << c2.vsC0_C0only[c] << ", CandOnly=" << c2.vsC0_CandOnly[c] << ", inp=" << c2.inp_vsC0_EndDiff[c] << ")"
+              << " | SAME_cutEnd_DIFF_k=" << c2.vsC0_BothDiffK[c] << " (inp=" << c2.inp_vsC0_BothDiffK[c] << ")"
+              << " | SAME_cutEnd_k_DIFF_t=" << c2.vsC0_BothSameKDiffT[c] << "\n";
+  }
+  std::cout << "    [C0 vs C1 split]: C0only_nonStrict=" << c2.c0OnlyVsC1_NonStrict
+            << " C0only_strict=" << c2.c0OnlyVsC1_Strict
+            << " C1only=" << c2.c1OnlyVsC0_Total << "\n";
+
+  // C.4
+  std::cout << "[C.4 earlyTimingPullback vs 7 candidates]\n";
+  printC4Block("L0 start=0", st.c4_L0_start0);
+  printC4Block("L0 all C0 starts", st.c4_L0_allPts);
+  printC4Block("C0 L1 start=0", st.c4_L1_start0);
+  printC4Block("C0 L1+ all starts", st.c4_L1Plus_allPts);
+  printC4Block("C9 L1 start=0", st.c4_C9L1_start0);
+  std::cout.flush();
+}
+
+inline void runBTC(const std::string& btcPath) {
+  std::ifstream in(btcPath);
+  if (!in) {
+    std::cerr << "Failed to open BTC file: " << btcPath << "\n";
+    return;
+  }
+  Stage base;
+  base.n = 0;
+  int32_t a, b, lo, hi, d;
+  while (in >> a >> b >> lo >> hi >> d) {
+    base.items[base.n] = {d, lo, hi};
+    base.raw[base.n] = base.n;
+    base.n++;
+  }
+  base.raw[base.n] = base.n;
+
+  BatchStats st;
+  st.segLen = base.n;
+  auto t0 = std::chrono::steady_clock::now();
+  processStage(base, st, true);
+  double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  printBatchReport("BTC 126 confirmed segments (real market)", st, dt);
+
+  // Also print exact tower cuts for all 7 candidates on BTC!
+  Cache bc;
+  bc.init(base.items, base.n);
+  std::cout << "[BTC exact tower cuts per candidate]\n";
+  for (int c = 0; c < NCAND; ++c) {
+    TowerData td;
+    runCandTower(base, bc, c, td, nullptr);
+    std::cout << "  " << std::setw(6) << CANDS[c].name << " depth=" << td.depth << " L1seed=" << td.l1HasSeed << " rawCuts=[";
+    for (int dep = 0; dep < td.depth; ++dep) {
+      if (dep) std::cout << ", ";
+      std::cout << "[";
+      for (int k = 0; k < td.rowLen[dep]; ++k) {
+        if (k) std::cout << ",";
+        std::cout << td.rawCuts[dep][k];
+      }
+      std::cout << "]";
+    }
+    std::cout << "]\n";
+  }
+  // And print BTC L0/L1 etp & carryNine details
+  std::cout << "  BTC L0 start=0: seed=" << bc.firstSeedFrom(0)
+            << " etpFirstEnd=" << bc.earlyTimingPullbackFirstEnd(bc.firstSeedFrom(0))
+            << " c9Win=" << carryNineDefaultWinner(bc, 0) << "\n";
+  std::vector<Stage> c0s;
+  TowerData t0d;
+  runCandTower(base, bc, 0, t0d, &c0s);
+  if (c0s.size() >= 2) {
+    Cache l1c;
+    l1c.init(c0s[1].items, c0s[1].n);
+    std::cout << "  BTC C0_L1 len=" << c0s[1].n << " seed0=" << l1c.firstSeedFrom(0)
+              << " etpFirstEnd=" << l1c.earlyTimingPullbackFirstEnd(l1c.firstSeedFrom(0))
+              << " c9Win=" << carryNineDefaultWinner(l1c, 0) << "\n";
+    for (int i = 0; i < c0s[1].n; ++i) {
+      std::cout << "    L1[" << i << "]: dir=" << c0s[1].items[i].dir
+                << " [" << c0s[1].items[i].lo << "," << c0s[1].items[i].hi << "] raw=["
+                << c0s[1].raw[i] << "," << c0s[1].raw[i + 1] << ")\n";
+    }
+  }
+}
+
+// =========================================================================
+// Witness finder: finds minimal separating witnesses for all 21 pairs (general Seg list
+// AND actual C0 L1 coarsened tower!), plus special A/B/D witnesses!
+// =========================================================================
+struct SegWitness {
+  bool found = false;
+  std::vector<Seg> segs;
+  int seed = 0;
+  std::string note;
+};
+
+struct TowerWitness {
+  bool found = false;
+  std::vector<int32_t> prices;
+  std::string note;
+};
+
+inline void printSegListLean(std::ostream& os, const std::vector<Seg>& segs) {
+  os << "[";
+  for (size_t i = 0; i < segs.size(); ++i) {
+    if (i) os << ", ";
+    os << "mkS " << (segs[i].dir == 1 ? ".up" : ".down") << " " << segs[i].lo << " " << segs[i].hi << " " << i;
+  }
+  os << "]";
+}
+
+inline void searchWitnesses(const std::string& outPath) {
+  std::ofstream out(outPath);
+  SegWitness pairSeg[NCAND][NCAND];
+  TowerWitness pairTow[NCAND][NCAND];
+  SegWitness wC3vsZ5S, wOffThirdFirst, wZigOffZ5, wC13Prop7;
+  SegWitness wD_skipStrict[NCAND]; // C0, C3, Z5, Z5+3 skipping complete 3-seg middle center
+  SegWitness wD_noThird[NCAND];    // viaExpand when destroyed=false
+  SegWitness wD_oppSide[NCAND];    // closes via opposite-side expansion only (sameSide=false vs true)
+
+  // Part 1: Fast random search on short general segment lists (len 7..10, vals 0..6) for minimal witnesses!
+  std::mt19937_64 rng(202612059999ULL);
+  auto genSegs = [&](int len, int maxV, std::vector<Seg>& segs) {
+    segs.resize(len);
+    for (int i = 0; i < len; ++i) {
+      int a = (int)(rng() % (maxV + 1));
+      int b = (int)(rng() % (maxV + 1));
+      while (a == b) b = (int)(rng() % (maxV + 1));
+      int dir = (rng() & 1) ? 1 : -1;
+      segs[i] = {dir, std::min(a, b), std::max(a, b)};
+    }
+  };
+
+  for (int round = 0; round < 2; ++round) {
+    int minL = (round == 0) ? 7 : 8;
+    int maxL = (round == 0) ? 9 : 11;
+    int trials = (round == 0) ? 400000 : 800000;
+    int maxV = (round == 0) ? 5 : 7;
+    std::vector<Seg> segs;
+    for (int t = 0; t < trials; ++t) {
+      int len = minL + (t % (maxL - minL + 1));
+      genSegs(len, maxV, segs);
+      Cache sc;
+      sc.init(segs.data(), len);
+      int seed = sc.firstSeedFrom(0);
+      if (seed != 0) continue; // prefer clean seed=0 witnesses
+      int zStop = sc.ext[0];
+      if (zStop < 3 || zStop >= len) continue;
+
+      Hit on[NCAND];
+      for (int c = 0; c < NCAND; ++c) {
+        on[c] = scanHitOnline(sc, CANDS[c].sp, CANDS[c].cp, CANDS[c].sameSide, 0, false);
+      }
+      // Check all 21 pairs
+      for (int a = 0; a < NCAND; ++a) {
+        for (int b = a + 1; b < NCAND; ++b) {
+          if (on[a].ok != on[b].ok) {
+            if (!pairSeg[a][b].found || segs.size() < pairSeg[a][b].segs.size()) {
+              pairSeg[a][b] = {true, segs, 0, std::string(CANDS[a].name) + "=" + (on[a].ok ? "some" : "none") +
+                                              " vs " + CANDS[b].name + "=" + (on[b].ok ? "some" : "none")};
+            }
+          }
+        }
+      }
+      // C3 vs Z5S specifically
+      if (!on[4].ok && on[6].ok) {
+        if (!wC3vsZ5S.found || segs.size() < wC3vsZ5S.segs.size()) {
+          wC3vsZ5S = {true, segs, 0, "C3=none, Z5+3=some"};
+        }
+      }
+      // Offline thirdFirst != current (with req=false)
+      Hit offCur = scanHitOfflineIn(sc, SP_AFTERK, CP_CURRENT, false, 0, false, len);
+      Hit offTF = scanHitOfflineIn(sc, SP_AFTERK, CP_THIRDFIRST, false, 0, false, len);
+      if (offCur.ok && offTF.ok && (offCur.k != offTF.k || offCur.viaThird != offTF.viaThird)) {
+        if (!wOffThirdFirst.found || segs.size() < wOffThirdFirst.segs.size()) {
+          wOffThirdFirst = {true, segs, 0, "offCur k=" + std::to_string(offCur.k) + " offTF k=" + std::to_string(offTF.k)};
+        }
+      }
+      // C13 violating trunk Prop7_SameSideExpansion (offline viaExpand at k, !hasSameSideExpFrom(k+1))
+      Hit offC13 = scanHitOfflineIn(sc, SP_FROMSTOP, CP_CURRENT, true, 0, false, len);
+      if (offC13.ok && !offC13.viaThird) {
+        Center z;
+        sc.window(offC13.zStart, offC13.zStop, z);
+        if (!sc.hasExpFrom(true, z, offC13.side, offC13.k + 1, len)) {
+          if (!wC13Prop7.found || segs.size() < wC13Prop7.segs.size()) {
+            wC13Prop7 = {true, segs, 0, "C13 offline viaExpand k=" + std::to_string(offC13.k) + " fails sameSide at k+1"};
+          }
+        }
+      }
+      // D-item witnesses:
+      // 1) Strict skip complete 3-seg intermediate center [zStop, zStop+3) on online viaExpand
+      for (int c : {0, 2, 4, 6}) { // C0, Z5, C3, Z5+3
+        if (on[c].ok && !on[c].viaThird && sc.canSeedIn(on[c].zStop, on[c].t)) {
+          int stIdx = expSearchStart(CANDS[c].sp, on[c].zStop, on[c].k, on[c].cutEnd);
+          if (stIdx == on[c].zStop + 1) {
+            int nxtM = sc.firstSeedFromIn(stIdx, on[c].t);
+            if (nxtM >= on[c].zStop + 3 && nxtM + 3 <= on[c].t) {
+              if (!wD_skipStrict[c].found || segs.size() < wD_skipStrict[c].segs.size()) {
+                wD_skipStrict[c] = {true, segs, 0,
+                  std::string(CANDS[c].name) + " online t=" + std::to_string(on[c].t) +
+                  " zStop=" + std::to_string(on[c].zStop) + " k=" + std::to_string(on[c].k) +
+                  " skipped [zStop,zStop+3) to n=" + std::to_string(nxtM)};
+              }
+            }
+          }
+        }
+      }
+      // 2) No third (C2/S3 = none) yet cand closes viaExpand
+      if (!on[3].ok) {
+        for (int c = 0; c < NCAND; ++c) {
+          if (c == 3) continue;
+          if (on[c].ok && (!wD_noThird[c].found || segs.size() < wD_noThird[c].segs.size())) {
+            wD_noThird[c] = {true, segs, 0, std::string(CANDS[c].name) + " closes without third (destroyed=false)"};
+          }
+        }
+      }
+      // 3) Opposite-side expansion only: C0 vs C3, C1 vs C13, Z5 vs Z5+3
+      if (on[0].ok && !on[4].ok && (!wD_oppSide[0].found || segs.size() < wD_oppSide[0].segs.size()))
+        wD_oppSide[0] = {true, segs, 0, "C0 closes via opp-side only, C3=none"};
+      if (on[1].ok && !on[5].ok && (!wD_oppSide[1].found || segs.size() < wD_oppSide[1].segs.size()))
+        wD_oppSide[1] = {true, segs, 0, "C1 closes via opp-side only, C13=none"};
+      if (on[2].ok && !on[6].ok && (!wD_oppSide[2].found || segs.size() < wD_oppSide[2].segs.size()))
+        wD_oppSide[2] = {true, segs, 0, "Z5 closes via opp-side only, Z5+3=none"};
+    }
+  }
+
+  // Part 2: Zigzag offline Z5 hasExp != C0 hasExp witness (strict alternating joined zigzag!)
+  for (int t = 0; t < 50000; ++t) {
+    int len = 7 + (t % 5); // 7..11
+    int maxV = 4;
+    int32_t ps[20];
+    ps[0] = (int32_t)(rng() % (maxV + 1));
+    int dir = (rng() & 1) ? 1 : -1;
+    if (ps[0] == maxV) dir = -1;
+    if (ps[0] == 0) dir = 1;
+    for (int i = 0; i < len; ++i) {
+      if (dir == 1) ps[i + 1] = ps[i] + 1 + (int32_t)(rng() % (maxV - ps[i]));
+      else ps[i + 1] = (int32_t)(rng() % ps[i]);
+      dir = -dir;
+    }
+    Stage base = stageFromPrices(ps, len);
+    Cache sc;
+    sc.init(base.items, len);
+    if (sc.firstSeedFrom(0) != 0) continue;
+    Hit offC0 = scanHitOfflineIn(sc, SP_AFTERK, CP_CURRENT, false, 0, false, len);
+    Hit offZ5 = scanHitOfflineIn(sc, SP_Z5, CP_CURRENT, false, 0, false, len);
+    if (offC0.ok && offZ5.ok && offC0.hasExp != offZ5.hasExp) {
+      std::vector<Seg> sv(base.items, base.items + len);
+      if (!wZigOffZ5.found || sv.size() < wZigOffZ5.segs.size()) {
+        std::ostringstream oss;
+        oss << "prices=[";
+        for (int i = 0; i <= len; ++i) oss << (i ? "," : "") << ps[i];
+        oss << "] offC0.hasExp=" << offC0.hasExp << " offZ5.hasExp=" << offZ5.hasExp;
+        wZigOffZ5 = {true, sv, 0, oss.str()};
+      }
+    }
+  }
+
+  // Part 3: Search actual strict-alternating-joined base zigzags whose REAL canonical towers separate pairs!
+  {
+    std::mt19937_64 trng(202612058888ULL);
+    int32_t ps[MAXN + 1];
+    for (int t = 0; t < 250000; ++t) {
+      int segLen = (t < 80000) ? (30 + (t % 21)) : (45 + (t % 26)); // 30..50 then 45..70
+      int maxV = (t % 3 == 0) ? 5 : 12;
+      ps[0] = (int32_t)(trng() % (maxV + 1));
+      int dir = (trng() & 1) ? 1 : -1;
+      if (ps[0] == maxV) dir = -1;
+      if (ps[0] == 0) dir = 1;
+      for (int i = 0; i < segLen; ++i) {
+        if (dir == 1) ps[i + 1] = ps[i] + 1 + (int32_t)(trng() % (maxV - ps[i]));
+        else ps[i + 1] = (int32_t)(trng() % ps[i]);
+        dir = -dir;
+      }
+      Stage base = stageFromPrices(ps, segLen);
+      Cache bc;
+      bc.init(base.items, segLen);
+      TowerData td[NCAND];
+      for (int c = 0; c < NCAND; ++c) runCandTower(base, bc, c, td[c], nullptr);
+      for (int a = 0; a < NCAND; ++a) {
+        for (int b = a + 1; b < NCAND; ++b) {
+          if (!td[a].sameCuts(td[b])) {
+            if (!pairTow[a][b].found || segLen + 1 < (int)pairTow[a][b].prices.size()) {
+              pairTow[a][b].found = true;
+              pairTow[a][b].prices.assign(ps, ps + segLen + 1);
+              pairTow[a][b].note = std::string(CANDS[a].name) + " vs " + CANDS[b].name +
+                                   " firstDiffDepth=" + std::to_string(td[a].firstDiffDepth(td[b]));
+            }
+          }
+        }
+      }
+    }
+  }
+
+  out << "=== GENERAL SEG LIST PAIRWISE WITNESSES (21 PAIRS) ===\n";
+  int foundSegPairs = 0;
+  for (int a = 0; a < NCAND; ++a) {
+    for (int b = a + 1; b < NCAND; ++b) {
+      out << "PAIR_SEG " << a << " " << b << " (" << CANDS[a].name << " vs " << CANDS[b].name << "): ";
+      if (pairSeg[a][b].found) {
+        foundSegPairs++;
+        out << "len=" << pairSeg[a][b].segs.size() << " | " << pairSeg[a][b].note << " | ";
+        printSegListLean(out, pairSeg[a][b].segs);
+        out << "\n";
+      } else {
+        out << "NOT_FOUND\n";
+      }
+    }
+  }
+  out << "TOTAL_PAIR_SEG_FOUND=" << foundSegPairs << "/21\n\n";
+
+  out << "=== REAL TOWER PAIRWISE WITNESSES (21 PAIRS) ===\n";
+  int foundTowPairs = 0;
+  for (int a = 0; a < NCAND; ++a) {
+    for (int b = a + 1; b < NCAND; ++b) {
+      out << "PAIR_TOWER " << a << " " << b << " (" << CANDS[a].name << " vs " << CANDS[b].name << "): ";
+      if (pairTow[a][b].found) {
+        foundTowPairs++;
+        out << "segLen=" << (pairTow[a][b].prices.size() - 1) << " | " << pairTow[a][b].note << " | [";
+        for (size_t i = 0; i < pairTow[a][b].prices.size(); ++i)
+          out << (i ? "," : "") << pairTow[a][b].prices[i];
+        out << "]\n";
+      } else {
+        out << "NOT_FOUND\n";
+      }
+    }
+  }
+  out << "TOTAL_PAIR_TOWER_FOUND=" << foundTowPairs << "/21\n\n";
+
+  auto emitSpecial = [&](const char* tag, const SegWitness& w) {
+    out << tag << ": ";
+    if (w.found) {
+      out << "len=" << w.segs.size() << " | " << w.note << " | ";
+      printSegListLean(out, w.segs);
+      out << "\n";
+    } else {
+      out << "NOT_FOUND\n";
+    }
+  };
+  out << "=== SPECIAL A/B/D WITNESSES ===\n";
+  emitSpecial("W_C3_LT_Z5S", wC3vsZ5S);
+  emitSpecial("W_OFF_THIRDFIRST_NE_CUR", wOffThirdFirst);
+  emitSpecial("W_ZIG_OFF_Z5_NE_C0", wZigOffZ5);
+  emitSpecial("W_C13_PROP7_FAIL", wC13Prop7);
+  for (int c : {0, 2, 4, 6}) {
+    std::string tag = std::string("W_D_SKIP_STRICT_") + CANDS[c].name;
+    emitSpecial(tag.c_str(), wD_skipStrict[c]);
+  }
+  for (int c = 0; c < NCAND; ++c) {
+    if (c == 3) continue;
+    std::string tag = std::string("W_D_NO_THIRD_") + CANDS[c].name;
+    emitSpecial(tag.c_str(), wD_noThird[c]);
+  }
+  for (int c : {0, 1, 2}) {
+    std::string tag = std::string("W_D_OPP_SIDE_") + CANDS[c].name;
+    emitSpecial(tag.c_str(), wD_oppSide[c]);
+  }
+  std::cout << "Witness search done: pairSeg=" << foundSegPairs << "/21 pairTower=" << foundTowPairs
+            << "/21 -> " << outPath << "\n";
+}
+
+inline void runBTCSuffixes(const std::string& btcPath) {
+  std::ifstream in(btcPath);
+  if (!in) return;
+  std::vector<Seg> all;
+  int32_t a, b, lo, hi, d;
+  while (in >> a >> b >> lo >> hi >> d) all.push_back({d, lo, hi});
+  int N = (int)all.size();
+
+  BatchStats st;
+  st.segLen = N;
+  int firstDepth1 = -1, firstDepth2 = -1;
+  for (int start = 0; start < N; ++start) {
+    Stage sub;
+    sub.n = N - start;
+    for (int i = 0; i <= sub.n; ++i) sub.raw[i] = start + i;
+    for (int i = 0; i < sub.n; ++i) sub.items[i] = all[start + i];
+    Cache sc;
+    sc.init(sub.items, sub.n);
+    TowerData td0;
+    runCandTower(sub, sc, 0, td0, nullptr);
+    if (firstDepth1 < 0 && td0.depth >= 1) firstDepth1 = start;
+    if (firstDepth2 < 0 && td0.depth >= 2) firstDepth2 = start;
+    processStage(sub, st, true);
+  }
+  printBatchReport("BTC 126-seg all suffixes [start..126) (N=126)", st, 0.0);
+  std::cout << "  BTC suffix summary: firstDepth1_start=" << firstDepth1
+            << " firstDepth2_start=" << firstDepth2 << "\n";
+  // Print exact cuts for start=firstDepth1 and start=firstDepth2 if found
+  for (int s : {firstDepth1, firstDepth2}) {
+    if (s < 0) continue;
+    Stage sub;
+    sub.n = N - s;
+    for (int i = 0; i <= sub.n; ++i) sub.raw[i] = s + i;
+    for (int i = 0; i < sub.n; ++i) sub.items[i] = all[s + i];
+    Cache sc;
+    sc.init(sub.items, sub.n);
+    std::cout << "  BTC suffix start=" << s << " (len=" << sub.n << "):\n";
+    for (int c = 0; c < NCAND; ++c) {
+      TowerData td;
+      runCandTower(sub, sc, c, td, nullptr);
+      std::cout << "    " << std::setw(6) << CANDS[c].name << " depth=" << td.depth << " L1seed=" << td.l1HasSeed << " rawCuts=[";
+      for (int dep = 0; dep < td.depth; ++dep) {
+        if (dep) std::cout << ", ";
+        std::cout << "[";
+        for (int k = 0; k < td.rowLen[dep]; ++k) {
+          if (k) std::cout << ",";
+          std::cout << td.rawCuts[dep][k];
+        }
+        std::cout << "]";
+      }
+      std::cout << "]\n";
+    }
+  }
+}
+
+inline void printTower32Cuts() {
+  std::vector<int32_t> ps = {4,6,0,2,1,9,6,12,9,11,6,9,6,8,2,6,1,4,2,4,0,1,0,5,1,7,1,7,2,9,5,11,9};
+  Stage base = stageFromPrices(ps.data(), (int)ps.size() - 1);
+  Cache bc;
+  bc.init(base.items, base.n);
+  std::cout << "[ps_tower32 exact cuts]\n";
+  for (int c = 0; c < NCAND; ++c) {
+    TowerData td;
+    runCandTower(base, bc, c, td, nullptr);
+    std::cout << "  " << std::setw(6) << CANDS[c].name << " depth=" << td.depth << " rawCuts=[";
+    for (int dep = 0; dep < td.depth; ++dep) {
+      if (dep) std::cout << ", ";
+      std::cout << "[";
+      for (int k = 0; k < td.rowLen[dep]; ++k) {
+        if (k) std::cout << ",";
+        std::cout << td.rawCuts[dep][k];
+      }
+      std::cout << "]";
+    }
+    std::cout << "]\n";
+  }
+}
+
+// =========================================================================
+// Export 60+ diverse samples for Lean cross-check (covering 7-cand tower diffs,
+// L0/L1 etp, carryNine, and edge cases)!
+// =========================================================================
+inline void exportCrossCheckSamples(const std::string& path) {
+  std::ofstream out(path);
+  std::mt19937_64 rng(202612057777ULL);
+  int exported = 0;
+  int gotC1 = 0, gotZ5 = 0, gotS3 = 0, gotC3 = 0, gotC13 = 0, gotZ5S = 0, gotEtp = 0, gotShort = 0;
+
+  for (int trial = 0; trial < 200000 && exported < 60; ++trial) {
+    bool shortMode = (gotShort < 12 && trial < 100);
+    int segLen = shortMode ? (6 + (trial % 10)) : (60 + (trial % 61)); // 60..120 for rich L1 diffs
+    int maxV = shortMode ? 5 : 15;
+    int32_t ps[MAXN + 1];
+    ps[0] = (int32_t)(rng() % (maxV + 1));
+    int dir = (rng() & 1) ? 1 : -1;
+    if (ps[0] == maxV) dir = -1;
+    if (ps[0] == 0) dir = 1;
+    for (int i = 0; i < segLen; ++i) {
+      if (dir == 1) ps[i + 1] = ps[i] + 1 + (int32_t)(rng() % (maxV - ps[i]));
+      else ps[i + 1] = (int32_t)(rng() % ps[i]);
+      dir = -dir;
+    }
+    Stage base = stageFromPrices(ps, segLen);
+    Cache bc;
+    bc.init(base.items, segLen);
+    TowerData td[NCAND];
+    std::vector<Stage> c0s;
+    runCandTower(base, bc, 0, td[0], &c0s);
+    for (int c = 1; c < NCAND; ++c) runCandTower(base, bc, c, td[c], nullptr);
+
+    int l0Seed = bc.firstSeedFrom(0);
+    int l0Etp = (l0Seed < segLen) ? bc.earlyTimingPullbackFirstEnd(l0Seed) : -1;
+    int l0C9 = carryNineDefaultWinner(bc, 0);
+
+    bool pick = false;
+    if (shortMode) { gotShort++; pick = true; }
+    else if (!td[0].sameCuts(td[2]) && gotZ5 < 6)  { gotZ5++; pick = true; }
+    else if (!td[0].sameCuts(td[4]) && gotC3 < 6)  { gotC3++; pick = true; }
+    else if (!td[0].sameCuts(td[6]) && gotZ5S < 4) { gotZ5S++; pick = true; }
+    else if (!td[0].sameCuts(td[3]) && gotS3 < 10) { gotS3++; pick = true; }
+    else if (!td[0].sameCuts(td[1]) && gotC1 < 10) { gotC1++; pick = true; }
+    else if (!td[0].sameCuts(td[5]) && gotC13 < 6) { gotC13++; pick = true; }
+    else if (l0Etp >= 0 && gotEtp < 6)             { gotEtp++; pick = true; }
+    if (!pick) continue;
+
+    int l1Etp = -1, l1C9 = -1;
+    if (c0s.size() >= 2) {
+      Cache l1c;
+      l1c.init(c0s[1].items, c0s[1].n);
+      int s1 = l1c.firstSeedFrom(0);
+      if (s1 < l1c.n) l1Etp = l1c.earlyTimingPullbackFirstEnd(s1);
+      l1C9 = carryNineDefaultWinner(l1c, 0);
+    }
+
+    exported++;
+    out << "SAMPLE " << exported << " ";
+    for (int i = 0; i <= segLen; ++i) out << (i ? "," : "") << ps[i];
+    out << " | " << l0Etp << " " << l0C9 << " " << l1Etp << " " << l1C9 << "\n";
+    for (int c = 0; c < NCAND; ++c) {
+      out << c << " " << td[c].depth << " " << (td[c].l1HasSeed ? 1 : 0) << " [";
+      for (int dep = 0; dep < td[c].depth; ++dep) {
+        if (dep) out << ",";
+        out << "[";
+        for (int k = 0; k < td[c].rowLen[dep]; ++k) {
+          if (k) out << ",";
+          out << td[c].rawCuts[dep][k];
+        }
+        out << "]";
+      }
+      out << "]\n";
+    }
+  }
+  std::cout << "Exported " << exported << " cross-check samples -> " << path
+            << " (short=" << gotShort << " C1=" << gotC1 << " Z5=" << gotZ5
+            << " S3=" << gotS3 << " C3=" << gotC3 << " C13=" << gotC13
+            << " Z5S=" << gotZ5S << " etp=" << gotEtp << ")\n";
+}
+
+} // namespace fm2477
+
+int main(int argc, char** argv) {
+  using namespace fm2477;
+  std::string mode = (argc > 1) ? argv[1] : "main";
+
+  if (mode == "extra") {
+    printTower32Cuts();
+    runBTCSuffixes("logs/btc-segs.txt");
+    {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runRandomBatch(15, 120, 50000, 2026120506ULL, 4);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Random 0..15 len=120 N=50,000 seed=2026120506 (long sensitivity)", st, dt);
+    }
+    return 0;
+  }
+
+  if (mode == "witnesses") {
+    std::string outPath = (argc > 2) ? argv[2] : "logs/witness_candidates.txt";
+    searchWitnesses(outPath);
+    return 0;
+  }
+  if (mode == "samples") {
+    std::string outPath = (argc > 2) ? argv[2] : "logs/crosscheck_samples.txt";
+    exportCrossCheckSamples(outPath);
+    return 0;
+  }
+  if (mode == "btc") {
+    std::string btcPath = (argc > 2) ? argv[2] : "logs/btc-segs.txt";
+    runBTC(btcPath);
+    return 0;
+  }
+  if (mode == "exhaustive") {
+    int maxLen = (argc > 2) ? std::stoi(argv[2]) : 13;
+    int threads = (argc > 3) ? std::stoi(argv[3]) : 2;
+    for (int len = 6; len <= maxLen; ++len) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runExhaustive(5, len, threads);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Exhaustive 0..5 len=" + std::to_string(len), st, dt);
+    }
+    return 0;
+  }
+  if (mode == "exhaustive_one") {
+    int len = (argc > 2) ? std::stoi(argv[2]) : 14;
+    int threads = (argc > 3) ? std::stoi(argv[3]) : 2;
+    auto t0 = std::chrono::steady_clock::now();
+    auto st = runExhaustive(5, len, threads);
+    double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    printBatchReport("Exhaustive 0..5 len=" + std::to_string(len), st, dt);
+    return 0;
+  }
+  if (mode == "main") {
+    // 1. Exact REPRO.md main random batch
+    {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runRandomBatch(15, 60, 100000, 2026120504ULL, 4);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Random 0..15 len=60 N=100,000 seed=2026120504 (REPRO.md main)", st, dt);
+    }
+    // 2. Sensitivity batch 1: narrower price range 0..5 len=60
+    {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runRandomBatch(5, 60, 100000, 2026120503ULL, 4);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Random 0..5 len=60 N=100,000 seed=2026120503 (narrow range)", st, dt);
+    }
+    // 3. Sensitivity batch 2: longer seq 0..20 len=80 N=50k (REPRO.md r80)
+    {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runRandomBatch(20, 80, 50000, 2026120505ULL, 4);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Random 0..20 len=80 N=50,000 seed=2026120505 (REPRO.md r80)", st, dt);
+    }
+    // 4. Real market BTC 126 segments
+    runBTC("logs/btc-segs.txt");
+    // 5. Exhaustive 0..5 len 6..13
+    for (int len = 6; len <= 13; ++len) {
+      auto t0 = std::chrono::steady_clock::now();
+      auto st = runExhaustive(5, len, 2);
+      double dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+      printBatchReport("Exhaustive 0..5 len=" + std::to_string(len), st, dt);
+    }
+    return 0;
+  }
+
+  std::cerr << "Unknown mode: " << mode << "\n";
+  return 1;
+}

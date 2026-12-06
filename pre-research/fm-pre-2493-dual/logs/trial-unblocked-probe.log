@@ -1,0 +1,372 @@
+=== Chan/Proofs/InterfaceLaws.lean rc=0 (3.75s) ===
+=== Chan/Proofs/CanonicalTowerExistence.lean rc=1 (1.26s) ===
+Chan/Proofs/CanonicalTowerExistence.lean:544:4: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+Chan/Proofs/CanonicalTowerExistence.lean:565:2: error: Tactic `decide` failed to reduce
+  @decide ((carryNineRule CarryNineParams.default).ends 0 bPos.items [] 0 ≠ []) instDecidableNot
+to `true` or `false`.
+
+Reduction got stuck at
+  match (carryNineRule CarryNineParams.default).ends 0 bPos.items [] 0 with
+  | [] => isTrue ⋯
+  | head :: tail => isFalse ⋯
+Chan/Proofs/CanonicalTowerExistence.lean:572:2: error: Tactic `decide` failed to reduce
+  @decide (noCapRule.ends 0 bPos.items [] 0 ≠ []) instDecidableNot
+to `true` or `false`.
+
+Reduction got stuck at
+  match noCapRule.ends 0 bPos.items [] 0 with
+  | [] => isTrue ⋯
+  | head :: tail => isFalse ⋯
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := false })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := false })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+            searchLead := false }).rank
+      0 bNonPref.items [] 0 8 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := true })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := true })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+            searchLead := true }).rank
+      0 bNonPref.items [] 0 8 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+            searchLead := false }).rank
+      0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) [] 0 9 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+            searchLead := true }).rank
+      0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) [] 0 9 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := false })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := false })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+            searchLead := false }).rank
+      0 bNonPref.items [] 0 8 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := true })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := true })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+            searchLead := true }).rank
+      0 bNonPref.items [] 0 8 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+            searchLead := false }).rank
+      0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) [] 0 9 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+            searchLead := true }).rank
+      0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) [] 0 9 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:653:2: error: Tactic `decide` failed to reduce
+  @decide (positiveCandidate noCapRule 0 bPos.items 5 = true)
+    (instDecidableEqBool (positiveCandidate noCapRule 0 bPos.items 5) true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match noCapRule.rank 0 bPos.items [] 0 5 with
+  | some val => true
+  | none => false
+=== ChanTest/Fm10bParity.lean rc=1 (1.02s) ===
+ChanTest/Fm10bParity.lean:31:68: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+ChanTest/Fm10bParity.lean:98:34: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+ChanTest/Fm10bParity.lean:103:8: error: declaration uses `sorry`
+ChanTest/Fm10bParity.lean:201:32: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+ChanTest/Fm10bParity.lean:238:33: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+ChanTest/Fm10bParity.lean:238:63: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+xs : List (Seg P)
+i : ℕ
+hi : i < xs.length
+hj : i + 1 ≤ xs.length
+tail : List (Seg P)
+ht : xs.extract i i.succ = xs[i] :: tail
+hlen : (xs.extract i (i + 1)).length = 1
+hz : tail = []
+⊢ { dir := if xs[i].entry < xs[i].exit then Dir.up else if xs[i].exit < xs[i].entry then Dir.down else xs[i].dir,
+      range := xs[i].range, source := xs[i].source, entry := xs[i].entry, exit := xs[i].exit, entryInside := ⋯,
+      exitInside := ⋯, directed := ⋯ } =
+    xs[i]
+ChanTest/Fm10bParity.lean:245:16: error: declaration uses `sorry`
+=== ChanTest/Fm10bPerfect.lean rc=0 (0.73s) ===

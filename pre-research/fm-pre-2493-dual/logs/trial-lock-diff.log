@@ -1,0 +1,113 @@
+MODE=trial locked_mods=33 expect=3424 actual=3477
+UNCHANGED=3378 CHANGED=40 REMOVED=6 ADDED=59
+
+=== CHANGED ===
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg._sizeOf_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.casesOn
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mapEmb
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk._flat_ctor
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk.inj
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk.injEq
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk.noConfusion
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk.sizeOf_spec
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.noConfusion
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.noConfusionType
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.rec
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.recOn
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.dualAltSeq
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.dualAltSeq._proof_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.dualSeg
+  [Chan.Defs.Center.Center] Chan.Defs.Alt.dualSeg.eq_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_3
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_4
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_5
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq.match_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._f
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._proof_7
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._sunfold
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._unsafe_rec
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges.match_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges.match_3
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen.match_1
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.CoarseDirPolicy
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.CoarseDirPolicy.casesOn
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.CoarseDirPolicy.dirOf
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.CoarseDirPolicy.ofNat
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.CoarseDirPolicy.rec
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.CoarseDirPolicy.recOn
+  [Chan.Defs.Level.CarryNine] Chan.Defs.Level.nineAt
+
+=== REMOVED ===
+  Chan.Defs.Alt.dualAltSeq._proof_3
+  Chan.Defs.Base.alternateRanges._proof_5
+  Chan.Defs.Base.alternateRanges._proof_6
+  Chan.Defs.Base.parseSegments.match_1
+  Chan.Defs.Level.CoarseDirPolicy.firstSegment
+  Chan.Defs.Level.CoarseDirPolicy.firstSegment.sizeOf_spec
+
+=== ADDED ===
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.directed
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.entry
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.entryInside
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.exit
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.exitInside
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mapEmb._proof_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mapEmb._proof_2
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mapEmb._proof_3
+  [Chan.Defs.Base.Segment] Chan.Defs.Alt.Seg.mk.congr_simp
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.dualAltSeq._proof_2
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.dualSeg._proof_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.dualSeg._proof_2
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.dualSeg._proof_3
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_2
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_6
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_7
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_8
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_10
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_2
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_3
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_4
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_5
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_6
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_7
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_8
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_9
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg.match_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._proof_10
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._proof_2
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._proof_3
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._proof_8
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._proof_9
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges.match_5
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments._proof_2
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments._proof_3
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments._proof_4
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._f
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._proof_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._proof_2
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._proof_3
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._sunfold
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._unsafe_rec
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go.match_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go.match_3
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_1
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_2
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_3
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_4
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_5
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_6
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_7
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_8
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen.match_3
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.CoarseDirPolicy.dualTrack
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.CoarseDirPolicy.dualTrack.sizeOf_spec
+  [Chan.Defs.Base.Segment] _private.Chan.Defs.Base.Segment.0.Chan.Defs.Base.Segment.toSeg._simp_4
+  [Chan.Defs.Level.Rule] _private.Chan.Defs.Level.Rule.0.Chan.Defs.Level.BlockRule.coarsen._simp_5

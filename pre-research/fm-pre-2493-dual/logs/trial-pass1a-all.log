@@ -1,0 +1,49 @@
+[BUILD] Chan.Defs.Base.Segment
+[FAIL] Chan.Defs.Base.Segment (0.87s)
+[BLOCKED] Chan.Defs.Base.Instance
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.76s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.68s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.68s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.74s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.67s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.69s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.76s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.93s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.67s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.67s)
+[BUILD] Chan.Defs.Level.CarryNine
+[FAIL] Chan.Defs.Level.CarryNine (0.78s)
+[BLOCKED] Chan.Defs.Level.NoCap
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.66s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.71s)
+[BUILD] Chan.Hypotheses.Dynamics
+[OK] Chan.Hypotheses.Dynamics (0.77s)
+[BLOCKED] Chan.Proofs.CanonicalTowerBase
+[BLOCKED] Chan.Proofs.InterfaceLaws
+[BLOCKED] Chan.Proofs.CanonicalTowerExistence
+[BLOCKED] Chan.Proofs.CanonicalTowerHistory
+[BLOCKED] Chan.Proofs.Fm10bExpandBranch
+[BUILD] ChanTest.Fm10bChoiceSignal
+[OK] ChanTest.Fm10bChoiceSignal (0.92s)
+[BLOCKED] ChanTest.Fm10bChoiceCases
+[BLOCKED] ChanTest.Fm10bParity
+[BLOCKED] ChanTest.Fm10bPerfect
+SUMMARY mode=trial ok=47 failed=2 blocked=10
+=== FAILED DETAILS ===
+--- MODULE Chan.Defs.Base.Segment ---
+Chan/Defs/Base/Segment.lean:190:2: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+Chan/Defs/Base/Segment.lean:265:21: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+--- MODULE Chan.Defs.Level.CarryNine ---
+Chan/Defs/Level/CarryNine.lean:59:15: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`

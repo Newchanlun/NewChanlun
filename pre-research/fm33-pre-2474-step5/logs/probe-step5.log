@@ -1,0 +1,22 @@
+[26] D3: drawn4=4/4 textMod5=5/5 rest17=17/17 all26=26/26 | diffs vs D3: 0
+[26] V2_OrigBase: drawn4=2/4 textMod5=4/5 rest17=15/17 all26=21/26 | diffs vs D3: 5
+    79-upper: got [(0->11,O)] vs D3 [(0->3,N),(3->8,N),(8->11,O)]
+    79-lower: got [(0->11,O)] vs D3 [(0->3,N),(3->10,O)]
+    79-lower-mod: got [(0->11,O)] vs D3 [(0->3,N),(3->8,N),(8->11,O)]
+    79-upper-nt1: got [(0->11,O)] vs D3 [(0->3,N),(3->8,N),(8->11,O)]
+    79-upper-nt2: got [(0->11,O)] vs D3 [(0->3,N),(3->8,N),(8->11,O)]
+[26] V4_AbortFirst: drawn4=4/4 textMod5=3/5 rest17=17/17 all26=24/26 | diffs vs D3: 2
+    81-1g: got [(0->9,O)] vs D3 [(0->3,F),(3->6,N),(6->9,O)]
+    81-2g: got [(0->9,O)] vs D3 [(0->3,F),(3->6,N),(6->9,O)]
+[26] V10_NoFirstAbsorb: drawn4=3/4 textMod5=4/5 rest17=15/17 all26=22/26 | diffs vs D3: 4
+    79-upper: got [(0->3,N),(3->10,O)] vs D3 [(0->3,N),(3->8,N),(8->11,O)]
+    79-lower-mod: got [(0->3,N),(3->10,O)] vs D3 [(0->3,N),(3->8,N),(8->11,O)]
+    79-upper-nt1: got [(0->3,N),(3->10,O)] vs D3 [(0->3,N),(3->8,N),(8->11,O)]
+    79-upper-nt2: got [(0->3,N),(3->10,O)] vs D3 [(0->3,N),(3->8,N),(8->11,O)]
+[26] V12a_TieAtL: drawn4=4/4 textMod5=5/5 rest17=17/17 all26=26/26 | diffs vs D3: 0
+[26] V12a_FullSweep: drawn4=4/4 textMod5=5/5 rest17=17/17 all26=26/26 | diffs vs D3: 0
+[26] V12b_TieAtBase: drawn4=4/4 textMod5=5/5 rest17=17/17 all26=26/26 | diffs vs D3: 0
+[26] V13_NoConfirmAbsorb: drawn4=3/4 textMod5=5/5 rest17=17/17 all26=25/26 | diffs vs D3: 1
+    79-lower: got [(0->3,N),(3->8,N),(8->11,O)] vs D3 [(0->3,N),(3->10,O)]
+[26] V17_ByPosition: drawn4=4/4 textMod5=5/5 rest17=17/17 all26=26/26 | diffs vs D3: 0
+[26] V14_StrictSweep1: drawn4=4/4 textMod5=5/5 rest17=17/17 all26=26/26 | diffs vs D3: 0

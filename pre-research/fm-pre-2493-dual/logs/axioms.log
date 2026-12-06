@@ -1,0 +1,2312 @@
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.AltSeq.alternating [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.AltSeq.mapEmb._proof_1 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.AltSeq.mk.inj [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.AltSeq.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.AltSeq.mk.sizeOf_spec [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Dir.down.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Dir.flip.eq_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Dir.flip.eq_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Dir.ofNat_ctorIdx []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Dir.up.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.directed [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.entryInside [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.exitInside [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.mapEmb._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.mapEmb._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.mapEmb._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.mk.inj [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Seg.mk.sizeOf_spec [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Span.join._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Span.mk.inj []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Span.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Span.mk.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.Span.ordered []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.dualAltSeq._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.dualAltSeq._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.dualSeg._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.dualSeg._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.dualSeg._proof_3 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqAltSeq.decEq._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqAltSeq.decEq._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqAltSeq.decEq._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqDir._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqDir._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_4 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_5 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_6 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_7 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_8 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSpan.decEq._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSpan.decEq._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSpan.decEq._proof_3 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Alt.Basic Chan.Defs.Alt.instDecidableEqSpan.decEq._proof_4 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.BreakConfirmRule.anyThreePens.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.BreakConfirmRule.ofNat_ctorIdx []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.BreakConfirmRule.thirdPenBreaksFirst.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.FeatureElem.mk.inj [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.FeatureElem.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.FeatureElem.mk.sizeOf_spec [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.PivotRule.eachTurningPoint.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.PivotRule.extremeVertex.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.PivotRule.ofNat_ctorIdx []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.SegRuleConfig.mk.inj []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.SegRuleConfig.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.SegRuleConfig.mk.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.SegTermKind.noGap.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.SegTermKind.ofNat_ctorIdx []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.SegTermKind.secondFractal.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.chain [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.common [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.evenTail [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.forward [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.mk.inj [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.mk.sizeOf_spec [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.penSpan._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_10 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_4 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_5 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_7 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_8 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.Segment.toSeg._proof_9 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.alternateRanges._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.alternateRanges._proof_10 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.alternateRanges._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.alternateRanges._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.alternateRanges._proof_7 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.alternateRanges._proof_8 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.alternateRanges._proof_9 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqBreakConfirmRule._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqBreakConfirmRule._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqFeatureElem.decEq._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqFeatureElem.decEq._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqFeatureElem.decEq._proof_4 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqPivotRule._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqPivotRule._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegRuleConfig.decEq._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegRuleConfig.decEq._proof_3 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegRuleConfig.decEq._proof_4 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegTermKind._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegTermKind._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_10 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_11 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_4 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_5 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_6 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_7 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_8 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.instDecidableEqSegment.decEq._proof_9 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.parseSegments._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.parseSegments._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.parseSegments._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.parseSegments.go._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.parseSegments.go._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.parseSegments.go._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.segmentOfPens._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.segmentOfPens._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.segmentOfPens._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Base.Segment Chan.Defs.Base.segmentOfPens._proof_4 [propext]
+AXIOM_CHECK [PRIVATE] Chan.Defs.Base.Segment _private.Chan.Defs.Base.Segment.0.Chan.Defs.Base.Segment.penSpan._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Chan.Defs.Base.Segment _private.Chan.Defs.Base.Segment.0.Chan.Defs.Base.Segment.toSeg._simp_4 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.CarryNineParams.mk.inj []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.CarryNineParams.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.CarryNineParams.mk.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.EntryPolicy.mayIncludeFirst.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.EntryPolicy.ofNat_ctorIdx []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.EntryPolicy.requireEntry.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.RestartPolicy.afterNine.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.RestartPolicy.ofNat_ctorIdx []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.TimingPolicy.coreBroken.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.TimingPolicy.ofNat_ctorIdx []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.TimingPolicy.seeded.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqCarryNineParams.decEq._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqCarryNineParams.decEq._proof_3 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqCarryNineParams.decEq._proof_4 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqCarryNineParams.decEq._proof_5 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqCarryNineParams.decEq._proof_6 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqEntryPolicy._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqEntryPolicy._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqRestartPolicy._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqRestartPolicy._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqTimingPolicy._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.CarryNine Chan.Defs.Level.instDecidableEqTimingPolicy._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.coarsen._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.coarsen._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.coarsen._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.coarsen._proof_4 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.coarsen._proof_5 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.coarsen._proof_6 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.coarsen._proof_7 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.coarsen._proof_8 [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.mk.inj [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.BlockRule.mk.sizeOf_spec [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.CoarseDirPolicy.dualTrack.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.CoarseDirPolicy.ofNat_ctorIdx []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.instDecidableEqCoarseDirPolicy._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.instDecidableEqCoarseDirPolicy._proof_2 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.mk.inj []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.Level.mk.sizeOf_spec []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.instDecidableEqLevel.decEq._proof_1 []
+AXIOM_CHECK [PUBLIC] Chan.Defs.Level.Rule Chan.Defs.instDecidableEqLevel.decEq._proof_3 []
+AXIOM_CHECK [PRIVATE] Chan.Defs.Level.Rule _private.Chan.Defs.Level.Rule.0.Chan.Defs.Level.BlockRule.coarsen._simp_5 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Chan.Defs.Alt.Seg.mapEmb.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Chan.Defs.Alt.Span.mk.congr_simp []
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Chan.Defs.Level.CoarseDirPolicy.dirOf.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.BareSeg.mk.inj [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.BareSeg.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.BareSeg.mk.sizeOf_spec [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.DualSegWrap.directed [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.DualSegWrap.entryInside [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.DualSegWrap.exitInside [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.DualSegWrap.mk.inj [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.DualSegWrap.mk.injEq [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.DualSegWrap.mk.sizeOf_spec [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.bar_ext [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqBareSeg.decEq._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqBareSeg.decEq._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqBareSeg.decEq._proof_4 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqBareSeg.decEq._proof_5 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqDualSegWrap.decEq._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqDualSegWrap.decEq._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqDualSegWrap.decEq._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqDualSegWrap.decEq._proof_4 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqDualSegWrap.decEq._proof_5 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.instDecidableEqDualSegWrap.decEq._proof_6 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.netDirFallbackFirst.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.netDirFallbackFirst_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.netDirFallbackFirst_mapEmb [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.netDirNaiveLe.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.netDirNaiveLe_not_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.netDirOpt.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.netDirOpt_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.netDirOpt_mapEmb [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.segToDirectedEndpoints_prices [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.seg_ext [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartADesign Dual2493.PartA.seg_wrap_equiv [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartADesign _private.Dual2493.PartADesign.0.Dual2493.PartA.emb_lt_iff_local [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartADesign _private.Dual2493.PartADesign.0.Dual2493.PartA.emb_lt_iff_local._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartADesign _private.Dual2493.PartADesign.0.Dual2493.PartA.netDirFallbackFirst_dual._simp_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartADesign _private.Dual2493.PartADesign.0.Dual2493.PartA.netDirFallbackFirst_mapEmb._simp_1_4 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartADesign _private.Dual2493.PartADesign.0.Dual2493.PartA.netDirOpt_dual._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartADesign _private.Dual2493.PartADesign.0.Dual2493.PartA.netDirOpt_mapEmb._simp_1_3 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Chan.Defs.Alt.Span.join.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Chan.Defs.Dynamics.DivGeometry.samples.eq_1 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.StageEndpointsAligned._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.StageEndpointsAligned._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.altA6._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.altA7._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c0A6._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c0A6._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c0A6._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c0A6Q._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c0A7._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c0A7._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c0A7._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c0A7Q._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c1A6._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c1A6._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c1A6._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c1A6Q._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c1A7._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c1A7._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c1A7._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.c1A7Q._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.coarsen_dualTrack_endpoints [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.coarsen_preserves_historyBound [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.divFrame_exists_of_historyBoundContig [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.frame_iff [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.frame_iff._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.mkTwoRowTower._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.mkTwoRowTower._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.natToRatEmb.eq_1 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.pricesQ.eq_1 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.pricesQ_historyBoundContig [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.stage_ascend_aligned [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.stage_ascend_historyBoundContig [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA6Nat._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA6Nat._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA6Nat._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA6Nat._proof_8 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA6Q._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA6Q._proof_4 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA6Q._proof_6 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA6Q._proof_8 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA7Nat._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA7Nat._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA7Nat._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA7Nat._proof_8 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA7Q._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA7Q._proof_4 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA7Q._proof_6 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.towerA7Q._proof_8 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.tower_allStages_base_endpoints [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.tower_allStages_directedEndpoints [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.tower_allStages_divFrame_exists [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.wit_A6_dualTrack_divFrame [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB1.wit_A7_dualTrack_divFrame [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1DivFrame Dual2493.PartB2.CanonicalTower.prices.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Chan.Defs.Dynamics.DivFrame.match_3.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Chan.Defs.Dynamics.DivFrame.match_3.eq_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.StageEndpointsAligned._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.StageEndpointsAligned._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.altA6._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.altA7._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.bounds_eq_some_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.bounds_eq_some_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.bounds_join_contig [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.bounds_join_contig._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.bounds_join_contig._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.bounds_join_contig._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.bounds_join_contig._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.bounds_join_contig._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c0A6._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c0A6._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c0A6._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c0A6Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c0A7._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c0A7._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c0A7._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c0A7Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c1A6._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c1A6._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c1A6._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c1A6Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c1A7._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c1A7._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c1A7._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.c1A7Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.coarsen_dualTrack_endpoints._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.coarsen_dualTrack_endpoints._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.coarsen_preserves_historyBound._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.coarsen_preserves_historyBound._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.divFrame_exists_of_historyBoundContig._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_getElem_eq [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_getElem_eq._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.extract_head_last._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.foldl_span_bounds [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.foldl_span_bounds._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.foldl_span_bounds._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.frame_iff._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.frame_iff._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.isChain_extract [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mapM_coarsen_spec [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mapM_coarsen_spec._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.map_idxOf_getElem [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mem_extract_imp [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mem_samples_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mem_samples_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mem_samples_iff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mem_samples_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mem_samples_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mem_samples_iff._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mem_samples_iff._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mkTwoRowTower._simp_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.mkTwoRowTower._simp_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pairwise_extract [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pairwise_strict_of_idxOf_chain [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._proof_1_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._simp_1_13 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.pricesQ_historyBoundContig._simp_1_14 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.prices_getElem [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.prices_getElem._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.prices_getElem._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.prices_getElem._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.prices_getElem._simp_1_4 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.prices_getElem._simp_1_5 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.prices_length [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.realize_aligned [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.realize_aligned._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.realize_historyBoundContig [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.realize_historyBoundContig._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.samples_nonempty [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.samples_nonempty._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.samples_nonempty._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_17 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_aligned._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_15 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_16 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_17 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_18 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_19 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_20 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_21 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_22 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_23 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_24 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_25 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._proof_1_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_ascend_historyBoundContig._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_bottom_aligned [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_bottom_aligned._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_bottom_aligned._simp_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.stage_bottom_aligned._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA6Nat._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA6Nat._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA6Nat._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA6Nat._proof_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA6Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA6Q._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA6Q._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA6Q._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA7Nat._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA7Nat._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA7Nat._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA7Nat._proof_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA7Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA7Q._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA7Q._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.towerA7Q._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.tower_allStages_base_endpoints._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.tower_allStages_base_endpoints._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.tower_allStages_base_endpoints._simp_1_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.wit_A6_dualTrack_divFrame._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.wit_A6_dualTrack_divFrame._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.wit_A7_dualTrack_divFrame._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.wit_A7_dualTrack_divFrame._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.zip_getElem_aux [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.zip_getElem_aux._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Dual2493.PartB1.zip_getElem_aux._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1DivFrame _private.Dual2493.PartB1DivFrame.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.altBTC._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.c0BTC._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.c0BTC._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.c0BTC._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.c0BTCQ._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.c1BTC._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.c1BTC._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.c1BTC._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.c1BTCQ._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.mkQuadSeg._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.mkQuadSeg._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.mkQuadSeg._proof_5 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.mkQuadSeg._proof_6 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.mkQuadSeg._proof_7 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.mkQuadSeg._proof_8 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.mkQuadSeg._proof_9 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.quadHistory.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.quadSegs.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.quadSegsQ.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.quadSegsQ_historyBoundContig [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.towerBTC._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.towerBTC._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.towerBTC._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.towerBTC._proof_8 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.towerBTCQ._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.towerBTCQ._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.towerBTCQ._proof_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.towerBTCQ._proof_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.validRawTuple.eq_1 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.validRawTuple.eq_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB1MarketWitness Dual2493.MarketWitness.wit_BTC_dualTrack_canonical_and_divFrame [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.altBTC._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.c0BTC._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.c0BTC._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.c0BTC._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.c0BTCQ._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.c1BTC._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.c1BTC._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.c1BTC._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.c1BTCQ._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.mkQuadSeg._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.mkQuadSeg._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_getElem._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_length [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadHistory_length._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_10 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_11 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_12 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_13 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_14 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_18 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._proof_1_9 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._simp_1_16 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.quadSegsQ_historyBoundContig._simp_1_17 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.towerBTC._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.towerBTC._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.towerBTC._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.towerBTC._proof_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.towerBTCQ._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.towerBTCQ._proof_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.towerBTCQ._proof_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.towerBTCQ._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.validRawTuple.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.validRawTuple.match_1.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.wit_BTC_dualTrack_canonical_and_divFrame._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.wit_BTC_dualTrack_canonical_and_divFrame._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.wit_BTC_dualTrack_canonical_and_divFrame._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.wit_BTC_dualTrack_canonical_and_divFrame._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.wit_BTC_dualTrack_canonical_and_divFrame._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Dual2493.MarketWitness.wit_BTC_dualTrack_canonical_and_divFrame._proof_1_6 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB1MarketWitness _private.Dual2493.PartB1MarketWitness.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Chan.Defs.Alt.AltSeq.mk.congr_simp [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.b6._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.bNonPref._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.bPos._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.bPos_ends_nonempty_carry [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.bPos_ends_nonempty_nocap [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.bPos_ends_nonempty_sameLevel0 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.badNoLawsRule_not_interfaceLaws [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_carry_default [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_carry_param [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_nocap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_sameLevel [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_sameLevel_carry_default [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_sameLevel_carry_param [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_sameLevel_nocap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_sameLevel_zero [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.canonicalUniqueSpec_vacuous_on_badRule [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.carry_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.carry_det_param [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.carry_live [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.carry_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.carry_minThree_param [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.closed_unique_carry [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.closed_unique_from_spec [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.closed_unique_nocap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.closed_unique_sameLevel_carry [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.closed_unique_sameLevel_nocap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.closed_unique_sameLevel_zero [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.emptyBase._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.emptyBase.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.emptyCuts_iff_localCanonical_on_emptyBase [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.last_ends_empty_of_deterministicBlocks [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.layerExhaustive_of_localCanonical [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_carry_default_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_carry_param_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_carry_param_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_exists_eq_of_unique [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_nocap_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_nocap_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_sameLevel_carry_default_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_sameLevel_carry_param_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_sameLevel_carry_param_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_sameLevel_nocap_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_sameLevel_nocap_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_sameLevel_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_sameLevel_zero_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_sameLevel_zero_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.localCanonical_unique_nonempty_of_ends [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.nocap_live [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.positiveCandidate.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.prices._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.prices._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.prices._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.prices._proof_5 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.prices._proof_6 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.same_target_live [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.silentRule.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.silentRule_canonicalUniqueSpec [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.silentRule_interfaceLaws [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.silentRule_unique_empty_tower [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.topZeroExhaust_of_layerExhaustive [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2CanonicalTower Dual2493.PartB2.CanonicalTower.topZeroExhaust_of_localCanonical [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Chan.Defs.Level.carryClass.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Chan.Defs.Level.carryClass.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Chan.Defs.Level.carryClass.match_3.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Chan.Defs.Level.carryClass.match_3.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Chan.Defs.Level.carryScore.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Chan.Defs.Level.carryScore.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Chan.Defs.Level.carryScore.match_1.eq_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.LayerExhaustive.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.LayerExhaustive.match_1.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.b6._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.bNonPref._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.bPos._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.bPos_ends_nonempty_carry._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.bPos_ends_nonempty_nocap._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.bPos_ends_nonempty_sameLevel0._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.badNoLawsRule_not_interfaceLaws._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_det_param._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_det_param._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_det_param._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_det_param._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_live._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_live._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_live._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_live._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_live._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_live._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_live._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.carry_live._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.class_zero_param [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.class_zero_param._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.emptyCuts_iff_localCanonical_on_emptyBase._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.emptyCuts_iff_localCanonical_on_emptyBase._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.emptyCuts_iff_localCanonical_on_emptyBase._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.emptyCuts_iff_localCanonical_on_emptyBase._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.nocap_live._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.prices._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.same_target_live._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.score_info_param [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.upgraded_score_param [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.zero_unique_param [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.zero_unique_param._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.zero_unique_param._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.zero_unique_param._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.zero_unique_param._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.zero_unique_param._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2CanonicalTower _private.Dual2493.PartB2CanonicalTower.0.Dual2493.PartB2.CanonicalTower.zero_unique_param._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Chan.Defs.Level.carryClass.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Chan.Defs.Level.carrySeed?.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.IsLegacyAllStartsCanonical.eq_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.LegacyTrace.brecOn [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.bC._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.bC22._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.bN._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.bN28._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.bS._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.bS1C._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.bS1N._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.badTop_no_legacy [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.empty_localCanonical_carry_bC [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.empty_localCanonical_nocap_bN [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.empty_localCanonical_sameLevel0_bS [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.ends1_witnesses_proved [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.inputs_strict [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.isLegacyAllStartsCanonical_eq_of_sameCuts [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_carry_universal_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_construct [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_construct._unary [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_exists_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_iff_trace [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_missing_carry_core_may_no [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_missing_carry_core_require [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_missing_carry_default [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_missing_carry_seeded_noLead [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_missing_carry_seeded_require_no [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_missing_nocap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_missing_sameLevel0_any [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_missing_sameLevel0_nocap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_pack_trace [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_sameCuts_of_local [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_sameLevel_succ_empty_carry [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_sameLevel_succ_empty_nocap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_tower_eq_of_localCanonical [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.legacy_trace_of_realize [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.localCanonical_not_iff_legacy [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.localCanonical_of_legacy [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.mkOneRowTower._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.mkOneRowTower._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.no_legacy_of_local_not_legacy [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.pos_checks_carry [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.pos_checks_nocap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.pos_checks_sameLevel [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.recovered_C22 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.recovered_N28 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.recovered_S1C [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.recovered_S1N [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowC22._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowC22._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowC22._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowN28._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowN28._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowN28._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowPos03._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowPos03._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowPos03._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowPos05._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowPos05._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowPos05._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowS1C._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowS1C._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowS1C._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowS1N._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowS1N._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.rowS1N._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.sameCuts_legacy_and_localCanonical [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.sameLevel0_no_nonempty_recovered [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.sameLevel0_nonempty_is_legacy [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.shiftedC._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.shiftedS._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tC22._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tC22._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tN28._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tN28._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tPosC._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tPosC._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tPosS._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tPosS._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tS1C._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tS1C._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tS1N._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2History Dual2493.PartB2.History.tS1N._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Chan.Defs.Level.carryClass.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Chan.Defs.Level.carryClass.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Chan.Defs.Level.carryClass.match_3.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Chan.Defs.Level.carryClass.match_3.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.IsLegacyAllStartsCanonical.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.IsLegacyAllStartsCanonical.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.bC._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.bC22._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.bN._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.bN28._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.bS._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.bS1C._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.bS1N._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.empty_localCanonical_carry_bC._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.empty_localCanonical_nocap_bN._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.empty_localCanonical_sameLevel0_bS._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.ends1_witnesses_proved._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.inputs_strict._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_construct._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_carry_seeded_searchLead._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_unique._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_unique._simp_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_exists_unique._simp_1_4 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_iff_trace._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_iff_trace._simp_1_3 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_iff_trace._simp_1_6 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_carry_core_may_no._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_carry_core_require._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_carry_core_require._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_carry_default._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_carry_seeded_noLead._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_carry_seeded_require_no._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_nocap._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_sameLevel0_any._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_sameLevel0_any._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_sameLevel0_any._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_missing_sameLevel0_nocap._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_sameLevel_succ_empty_carry._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_sameLevel_succ_empty_carry._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_sameLevel_succ_empty_carry._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_sameLevel_succ_empty_nocap._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_sameLevel_succ_empty_nocap._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.legacy_sameLevel_succ_empty_nocap._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.localCanonical_not_iff_legacy._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.localCanonical_of_legacy._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_carry._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_carry._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_carry._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_nocap._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_nocap._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_nocap._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_sameLevel._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_sameLevel._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.pos_checks_sameLevel._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_C22._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_C22._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_C22._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_C22._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_N28._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_N28._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_N28._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_N28._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_S1C._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_S1C._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_S1C._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_S1C._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_S1N._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_S1N._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_S1N._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.recovered_S1N._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowC22._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowC22._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowC22._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowN28._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowN28._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowN28._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowPos03._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowPos03._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowPos03._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowPos05._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowPos05._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowPos05._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowS1C._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowS1C._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowS1C._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowS1N._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowS1N._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.rowS1N._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.shiftedC._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.shiftedS._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tC22._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tC22._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tN28._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tN28._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tPosC._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tPosC._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tPosS._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tPosS._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tS1C._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tS1C._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tS1N._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2History _private.Dual2493.PartB2History.0.Dual2493.PartB2.History.tS1N._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Center.CanSeedCenter._sparseCasesOn_1.else_eq [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Center.dual.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Level.atCarryCap.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Level.carryNineRule.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Level.carryScore.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Level.expandsWith._sparseCasesOn_1.else_eq [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Level.nineAt._sparseCasesOn_1.else_eq [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Level.noCapRule.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Order.CoreHull.mk.congr_simp [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Order.hullInterval.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Chan.Defs.Path.mapBarEmb.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.atCarryCap_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.atCarryCap_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.bar_ext [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.blockExtWithin_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.blockExtWithin_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.canSeedCenter_of_window3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryClass_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryClass_eq_one_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryClass_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryNine_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryNine_default_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryNine_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryNine_mirrorInvariant [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryNine_orderInvariant [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryNine_seeded [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryNine_stable [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryScore_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryScore_le_two [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carryScore_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carrySeed?_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carrySeed?_info [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carrySeed?_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.carrySeed?_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.centerMapEmb._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.centerMapEmb._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.centerMapEmb.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.centerMapEmb_core [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.centerMapEmb_cover [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.centerMapEmb_start [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.centerMapEmb_stop [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.coarsen_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.coarsen_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.coarsen_prefix [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.completesUncapped_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.completesUncapped_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.coreHullMapEmb._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.coreHullMapEmb.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.coreHull_ext [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.departureIndex?_down_at_stop [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.departureIndex?_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.departureIndex?_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.departureIndex?_orElse_comm [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.departureIndex?_up_at_stop [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dir_flip_inj []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.drop_map [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dualBar_hullInterval [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dualBar_overlaps [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dualBar_overlapsList [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dualCoreHull._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dualCoreHull.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dualSeg_inj [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dualSeg_seedBounds [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dual_core [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dual_cover [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dual_max_eq [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dual_min_eq [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dual_start [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.dual_stop [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.earlyTimingPullback_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.earlyTimingPullback_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.earlyTimingPullback_prefix [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.emb_lt_iff [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.emb_max [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.emb_min [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.expandsWith_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.expandsWith_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.extRun_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.extRun_mapEmb [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.extract_map [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.extract_prefix [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.findSome?_congr [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstBreakOrExpand?_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstBreakOrExpand?_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstOnlineBreakOrExpand?_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstOnlineBreakOrExpand?_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstOnlineBreakOrExpand?_prefix [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstSeedFrom_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstSeedFrom_info [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstSeedFrom_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstSeedFrom_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstShapeIndex?_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.firstShapeIndex?_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.hasExpansionAfter_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.hasExpansionAfter_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.interfaceLaws_of_clauses [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.mapBarEmb_hullInterval [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.mapBarEmb_overlaps [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.mapBarEmb_overlapsList [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.mapSeg_seedBounds [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nineAt_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nineAt_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nineAt_prefix [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nineEnd?_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nineEnd?_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nocap_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nocap_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nocap_mirrorInvariant [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nocap_orderInvariant [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nocap_score_zero [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nocap_seeded [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.nocap_stable [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.range_add_split [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.relPos_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_carry_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_contracts [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_interfaceLaws [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_mirrorInvariant [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_nocap_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_orderInvariant [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_seeded [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_stable [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.sameLevel_zero_interfaceLaws [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.seg_mapEmb_inj [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.take_map [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.take_prefix [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.thirdAt_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.thirdAt_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.thirdShapeAt_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.thirdShapeAt_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.window?_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.window?_le_len [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.window?_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.window?_prefix [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.zSegs_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.zSegs_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.zZone_dual [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB2InterfaceLaws Dual2493.PartB2.InterfaceLaws.zZone_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Alt.Dir.flip.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Alt.Dir.flip.match_1.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Center.thirdShapeAt.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Center.thirdShapeAt.match_1.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Center.thirdShapeAt.match_3.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Center.thirdShapeAt.match_3.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.BlockRule.coarsen.match_3.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.BlockRule.coarsen.match_3.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.BlockRule.preferred.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.BlockRule.preferred.match_1.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.carryClass.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.carryClass.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.carryClass.match_3.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.carryClass.match_3.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.carryScore.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.carryScore.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.carryScore.match_1.eq_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.completesUncapped.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.completesUncapped.match_1.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.expandsWith.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.expandsWith.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.expandsWith.match_1.eq_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.firstBreakOrExpand?.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.firstBreakOrExpand?.match_1.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.nineAt.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Chan.Defs.Level.nineAt.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.canSeedCenter_of_window3._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.canSeedCenter_of_window3._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.canSeedCenter_of_window3._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.canSeedCenter_of_window3._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.canSeedCenter_of_window3._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryClass_eq_one_prefix._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryClass_eq_one_prefix._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryClass_eq_one_prefix._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_contracts._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_contracts._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_contracts._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_contracts._simp_1_5 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_contracts._simp_1_6 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_seeded._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_seeded._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_seeded._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_seeded._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_seeded._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_seeded._simp_1_5 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_seeded._simp_1_6 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_17 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_19 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_20 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_21 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._simp_1_15 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryNine_stable._simp_1_8 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryScore_le_two._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryScore_le_two._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.carryScore_le_two._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.coarsen_dual._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.coarsen_dual._simp_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.coarsen_mapEmb._simp_1_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.coarsen_mapEmb._simp_1_5 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.coarsen_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.departureIndex?_down_at_stop._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.departureIndex?_up_at_stop._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.dualBar_overlaps._simp_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.dualBar_overlaps._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.dualBar_overlaps._simp_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.dualBar_overlapsList._simp_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.emb_lt_iff._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.extract_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.extract_prefix._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstBreakOrExpand?_dual._simp_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstBreakOrExpand?_mapEmb._simp_1_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstOnlineBreakOrExpand?_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstOnlineBreakOrExpand?_prefix._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstOnlineBreakOrExpand?_prefix._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstOnlineBreakOrExpand?_prefix._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_info._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_info._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_info._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_info._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_info._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_info._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_prefix._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_prefix._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_prefix._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_prefix._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_prefix._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.firstSeedFrom_prefix._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.getLast_map_cons [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.mapBarEmb_overlaps._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.mapBarEmb_overlaps._simp_1_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.mapBarEmb_overlapsList._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.mapBarEmb_overlapsList._simp_1_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nineAt_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nineAt_prefix._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nocap_contracts._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nocap_contracts._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nocap_seeded._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nocap_seeded._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nocap_seeded._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nocap_seeded._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nocap_stable._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.nocap_stable._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.range_add_split._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.range_add_split._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.range_add_split._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.relPos_mapEmb._simp_1_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_contracts._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_contracts._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_ge_check [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_ge_check._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_ge_check._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_ge_check._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_ge_preferred [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_ge_preferred._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_seeded._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_seeded._simp_1_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.sameLevel_stable._simp_1_3 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.scan_bounds [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.scan_bounds._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.scan_bounds._proof_1_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.scan_bounds._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.scan_bounds._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.scan_bounds._proof_1_7 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.seg_ext [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.thirdShapeAt_mapEmb._simp_1_4 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.window?_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.Dual2493.PartB2.InterfaceLaws.window?_prefix._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.List.findSome?.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.List.findSome?.match_1.eq_2 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.List.foldl_filterMap.match_1.eq_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB2InterfaceLaws _private.Dual2493.PartB2InterfaceLaws.0.List.foldl_filterMap.match_1.eq_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Chan.Defs.Alt.Seg.zigEnd.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Chan.Defs.Alt.Seg.zigStart.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.Alternating.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.anchored [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.bounded [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.coarsened [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.first._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.first._proof_3 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.items.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.last._proof_3 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.last.eq_1 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.mk.inj [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.mk.injEq [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.mk.sizeOf_spec [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.CutRowDual.strict [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.Joined.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.O4Minimal_dualTrack [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.O4Sufficient_dualTrack [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.O4Witness_dualTrack [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.SameRanges.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.TrueJoined.eq_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.altEvenKeep._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.altOddLose._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.alternating_dualTrack_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.alternating_dualTrack_iff._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.alternating_dualTrack_trueJoined_nonflat_iff [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.c0EvenKeep._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.c0EvenKeep._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.c0EvenKeep._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.c0OddLose._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.c0OddLose._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.c0OddLose._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.canSeedCenter_eq_of_sameRanges [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.coarsen_range_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.extRun_eq_of_sameRanges [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.firstSeedFrom_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.level1_nucleation_invariant_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.mkOneRowTowerDual._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.mkOneRowTowerDual._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.nineAt_and_blockExtWithin_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_1 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_10 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_11 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_12 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_13 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_14 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_15 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_19 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_3 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_5 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_6 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_7 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_8 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.o4Row._proof_9 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.sameRanges_drop [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.sameRanges_extract [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.sameRanges_getElem? [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.sameRanges_length [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.seamMonotone_of_trueJoined [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.seedBounds_eq_of_sameRange [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.singletonCoarse_dualTrack [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.threeSeg_zigzag_not_reversed [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.towerEvenKeep._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.towerEvenKeep._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.towerOddLose._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.towerOddLose._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.tower_allStages_seamMonotone [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.tower_allStages_trueJoined [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.trueJoined_of_coarsen_row [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.window?_isSome_and_core_eq_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.wit_allOdd_loses_alt_canonical [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartB3ShapeAndNucleation Dual2493.PartB3B4.wit_evenBlock_keeps_alt_canonical [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.CutRowDual.first._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.CutRowDual.last._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.CutRowDual.last._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O3_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O3_dual._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O3_dual._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O3_dual._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O3_dual._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Minimal_dualTrack._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Minimal_dualTrack._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Minimal_dualTrack._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Minimal_dualTrack._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Minimal_dualTrack._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Minimal_dualTrack._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Minimal_dualTrack._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Witness_dualTrack._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Witness_dualTrack._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Witness_dualTrack._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.O4Witness_dualTrack._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.altEvenKeep._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.altOddLose._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.alt_of_chain_local [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.alternating_dualTrack_trueJoined_nonflat_iff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.alternating_dualTrack_trueJoined_nonflat_iff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.alternating_dualTrack_trueJoined_nonflat_iff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.alternating_dualTrack_trueJoined_nonflat_iff._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.c0EvenKeep._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.c0EvenKeep._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.c0EvenKeep._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.c0OddLose._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.c0OddLose._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.c0OddLose._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.forall_overlaps_iff_of_sameRanges [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.joined_of_chain_local [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.o4Row._proof_16 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.o4Row._proof_17 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.o4Row._proof_18 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.o4Row._proof_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.o4Row._proof_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.pairedDual [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.pairedDual._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.pairedDual._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.seamMonotone_of_trueJoined._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.seamMonotone_of_trueJoined._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.seamMonotone_of_trueJoined.match_1_1.eq_1 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.seamMonotone_of_trueJoined.match_1_1.eq_2 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.singletonCoarse_dualTrack._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.singletonCoarse_dualTrack._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.singletonCoarse_dualTrack._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.singletonCoarse_dualTrack._simp_1_4 [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.takeWhile_overlaps_length_eq [propext]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.towerEvenKeep._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.towerEvenKeep._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.towerOddLose._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.towerOddLose._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.tower_allStages_trueJoined._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.tower_allStages_trueJoined._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.tower_allStages_trueJoined._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.trueJoined_of_coarsen_row._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.trueJoined_of_coarsen_row._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.trueJoined_of_coarsen_row._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.upperGetDual [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_allOdd_loses_alt_canonical._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_allOdd_loses_alt_canonical._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_allOdd_loses_alt_canonical._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_allOdd_loses_alt_canonical._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_allOdd_loses_alt_canonical._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_allOdd_loses_alt_canonical._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_evenBlock_keeps_alt_canonical._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_evenBlock_keeps_alt_canonical._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_evenBlock_keeps_alt_canonical._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_evenBlock_keeps_alt_canonical._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartB3ShapeAndNucleation _private.Dual2493.PartB3ShapeAndNucleation.0.Dual2493.PartB3B4.wit_evenBlock_keeps_alt_canonical._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.altCutDiff._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.altD1._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.altD2._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.altD3._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.altD4._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0CutDiff._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0CutDiff._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0CutDiff._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D1._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D1._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D1._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D2._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D2._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D2._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D3._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D3._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D3._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D4._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D4._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D4._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c0D4Q._proof_2 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1CutDiffDual._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1CutDiffDual._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1CutDiffDual._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1D2._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1D2._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1D2._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1D3._proof_2 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1D3._proof_4 []
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.c1D3._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.finD2Curr._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.finD2Curr._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.finD2Curr._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.finD2Curr._proof_8 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.finD2Dual._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.finD2Dual._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.finD2Dual._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.finD2Dual._proof_8 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.relabelAsFirstSeg._proof_1 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.relabelAsFirstSeg._proof_2 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.relabelAsFirstSeg._proof_3 [propext]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerCutDiffDual._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerCutDiffDual._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerCutDiffDual._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerCutDiffDual._proof_8 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD1._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD1._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD2._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD2._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD2._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD2._proof_8 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD3._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD3._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD3._proof_6 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD3._proof_8 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD4._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD4._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD4Q._proof_1 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD4Q._proof_3 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.towerD4Q._proof_5 [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain [propext,
+ Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.wit_D1_zZone [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.wit_D2_classifyTrend [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.wit_D3_thirdAndOnline [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.wit_D4_divFrame [propext, Classical.choice, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.z1D2Curr._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.z1D2Dual._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.z2D2Curr._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.z2D2Dual._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.zD1Curr._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.zD1Dual._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.zD3Curr._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUBLIC] Dual2493.PartDWitnesses Dual2493.PartD.zD3Dual._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.altCutDiff._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.altD1._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.altD2._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.altD3._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.altD4._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0CutDiff._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0CutDiff._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0CutDiff._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D1._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D1._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D1._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D2._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D2._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D2._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D3._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D3._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D3._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D4._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D4._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D4._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c0D4Q._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1CutDiffDual._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1CutDiffDual._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1CutDiffDual._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1D2._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1D2._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1D2._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1D3._proof_1 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1D3._proof_3 []
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.c1D3._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.finD2Curr._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.finD2Curr._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.finD2Curr._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.finD2Curr._proof_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.finD2Dual._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.finD2Dual._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.finD2Dual._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.finD2Dual._proof_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerCutDiffDual._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerCutDiffDual._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerCutDiffDual._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerCutDiffDual._proof_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD1._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD1._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD2._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD2._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD2._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD2._proof_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD3._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD3._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD3._proof_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD3._proof_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD4._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD4._proof_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD4Q._proof_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.towerD4Q._proof_4 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_Bonus_cutsDiff_and_wrapper_splitBrain._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_D1_zZone._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_D2_classifyTrend._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_D3_thirdAndOnline._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_D4_divFrame._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_D4_divFrame._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_D4_divFrame._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_D4_divFrame._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.wit_D4_divFrame._proof_1_6 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.z1D2Curr._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.z1D2Dual._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.z2D2Curr._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.z2D2Dual._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.zD1Curr._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.zD1Dual._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.zD3Curr._proof_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIVATE] Dual2493.PartDWitnesses _private.Dual2493.PartDWitnesses.0.Dual2493.PartD.zD3Dual._proof_1 [propext,
+ Quot.sound]
+AXIOM_SUMMARY modules=12 total_theorems=1403 public=713 private=690 union_axioms=[propext, Quot.sound, Classical.choice]

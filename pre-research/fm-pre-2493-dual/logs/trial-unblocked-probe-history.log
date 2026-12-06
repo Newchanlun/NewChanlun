@@ -1,0 +1,134 @@
+=== Chan/Proofs/CanonicalTowerExistence.lean rc=0 (1.45s) ===
+=== Chan/Proofs/CanonicalTowerHistory.lean rc=1 (3.54s) ===
+Chan/Proofs/CanonicalTowerHistory.lean:590:57: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:591:51: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:603:50: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:604:44: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:617:39: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:618:33: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:630:32: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:631:26: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:636:73: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:649:66: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:662:55: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:675:48: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:692:40: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:693:33: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:696:33: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:697:26: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:700:51: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:701:44: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:708:50: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:710:48: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:711:58: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:721:43: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:723:41: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:724:51: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:732:61: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:734:59: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:735:69: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:757:51: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:758:62: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:759:44: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:760:55: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:761:62: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:762:73: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy

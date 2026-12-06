@@ -1,0 +1,44 @@
+[D3]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=364 dD3=0 dGN=0
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=679 dD3=0 dGN=53
+[V2_OrigBase]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=344 dD3=20 dGN=20
+    E.dD3:  UP [0, 1, 0, 3, 0, 2, 1, 2, 0]: var=[(0->7,O)] D3=[(0->3,N),(3->8,O)]
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=434 dD3=345 dGN=387
+    R.dD3:  DN [4, 1, 2, 0, 8, 0, 2, 1, 8, 1, 5, 3, 8]: var=[(0->11,O)] D3=[(0->3,N),(3->12,O)]
+[V4_AbortFirst]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=364 dD3=0 dGN=0
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=667 dD3=18 dGN=68
+    R.dD3:  UP [3, 4, 2, 4, 2, 7, 6, 7, 2, 3, 0, 7, 2, 8]: var=[(0->13,O)] D3=[(0->5,F),(5->10,N),(10->13,O)]
+[V10_NoFirstAbsorb]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=364 dD3=0 dGN=0
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=671 dD3=60 dGN=106
+    R.dD3:  DN [7, 1, 2, 0, 6, 0, 8, 2, 6, 1, 5, 4, 7, 5, 8]: var=[(0->3,N),(3->6,N),(6->13,O)] D3=[(0->3,N),(3->14,O)]
+[V12a_TieAtL]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=72 dD3=396 dGN=396
+    E.dD3:  UP [0, 1, 0, 1, 0, 2, 1, 2, 0]: var=[(0->5,N),(5->8,O)] D3=[(0->7,O)]
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=646 dD3=222 dGN=265
+    R.dD3:  UP [2, 5, 1, 4, 0, 8, 1, 3, 2, 8, 4, 8, 0]: var=[(0->5,N),(5->12,O)] D3=[(0->11,O)]
+[V12a_FullSweep]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=72 dD3=396 dGN=396
+    E.dD3:  UP [0, 1, 0, 1, 0, 2, 1, 2, 0]: var=[(0->5,N),(5->8,O)] D3=[(0->7,O)]
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=630 dD3=251 dGN=204
+    R.dD3:  UP [2, 5, 1, 4, 0, 8, 1, 3, 2, 8, 4, 8, 0]: var=[(0->5,N),(5->12,O)] D3=[(0->11,O)]
+[V12b_TieAtBase]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=20 dD3=344 dGN=344
+    E.dD3:  UP [0, 1, 0, 1, 0, 2, 1, 2, 0]: var=[(0->5,N),(5->8,O)] D3=[(0->7,O)]
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=620 dD3=185 dGN=229
+    R.dD3:  UP [2, 5, 1, 4, 0, 8, 1, 3, 2, 8, 4, 8, 0]: var=[(0->5,N),(5->12,O)] D3=[(0->11,O)]
+[V13_NoConfirmAbsorb]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=364 dD3=0 dGN=0
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=492 dD3=297 dGN=290
+    R.dD3:  UP [5, 7, 1, 7, 0, 8, 2, 4, 0, 4, 3, 8, 5]: var=[(0->5,N),(5->8,N),(8->11,O)] D3=[(0->5,N),(5->12,O)]
+[V17_ByPosition]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=364 dD3=0 dGN=0
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=9 dMain=673 dD3=9 dGN=62
+    R.rw:   UP [5, 6, 4, 8, 7, 8, 5, 6, 4, 7, 3, 6, 5, 6, 1, 4, 1, 3, 2, 7, 1] k=14: pre=[(0->9,N)] full=[(0->3,F),(3->14,N)]
+    R.dD3:  UP [5, 6, 4, 8, 7, 8, 5, 6, 4, 7, 3, 6, 5, 6, 1, 4, 1, 3, 2, 7, 1]: var=[(0->3,F),(3->14,N),(14->19,O)] D3=[(0->9,N),(9->20,O)]
+[V14_StrictSweep1]
+  ENUM(0..3,6..8): tot=5856 badC=0 badO=0 rw=0 dMain=364 dD3=0 dGN=0
+  RAND(12..24):    tot=2080 badC=0 badO=0 rw=0 dMain=598 dD3=148 dGN=161
+    R.dD3:  UP [5, 7, 1, 7, 0, 8, 2, 4, 0, 4, 3, 8, 5]: var=[(0->5,N),(5->8,N),(8->11,O)] D3=[(0->5,N),(5->12,O)]

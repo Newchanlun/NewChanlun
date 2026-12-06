@@ -1,0 +1,95 @@
+[P8:n=12] tot=8000 SM!=Main=901 SM!=D3=593 SM!=Next=609 D3!=Next=16 other=0 rw(Main,V17,V12b,SM)=(1,0,0,0)
+[P8:n=13] tot=8000 SM!=Main=1247 SM!=D3=761 SM!=Next=819 D3!=Next=61 other=0 rw(Main,V17,V12b,SM)=(1,1,0,0)
+[P8:n=14] tot=8000 SM!=Main=1440 SM!=D3=725 SM!=Next=786 D3!=Next=64 other=0 rw(Main,V17,V12b,SM)=(2,0,0,0)
+[P8:n=15] tot=8000 SM!=Main=1808 SM!=D3=927 SM!=Next=1024 D3!=Next=114 other=0 rw(Main,V17,V12b,SM)=(6,6,0,0)
+[P8:n=16] tot=8000 SM!=Main=2065 SM!=D3=885 SM!=Next=1006 D3!=Next=134 other=0 rw(Main,V17,V12b,SM)=(5,0,0,0)
+[P8:n=17] tot=8000 SM!=Main=2344 SM!=D3=1068 SM!=Next=1238 D3!=Next=202 other=0 rw(Main,V17,V12b,SM)=(11,10,0,0)
+[P8:n=18] tot=8000 SM!=Main=2580 SM!=D3=1077 SM!=Next=1252 D3!=Next=205 other=0 rw(Main,V17,V12b,SM)=(16,2,0,0)
+[P8:n=19] tot=8000 SM!=Main=2840 SM!=D3=1202 SM!=Next=1418 D3!=Next=274 other=0 rw(Main,V17,V12b,SM)=(13,11,0,0)
+[P8:n=20] tot=8000 SM!=Main=3145 SM!=D3=1344 SM!=Next=1588 D3!=Next=307 other=0 rw(Main,V17,V12b,SM)=(16,3,0,0)
+[P8:n=21] tot=8000 SM!=Main=3303 SM!=D3=1398 SM!=Next=1673 D3!=Next=360 other=0 rw(Main,V17,V12b,SM)=(20,13,0,0)
+[P8:n=22] tot=8000 SM!=Main=3509 SM!=D3=1483 SM!=Next=1801 D3!=Next=428 other=0 rw(Main,V17,V12b,SM)=(15,4,0,0)
+[P8:n=23] tot=8000 SM!=Main=3690 SM!=D3=1608 SM!=Next=1962 D3!=Next=495 other=0 rw(Main,V17,V12b,SM)=(23,13,0,0)
+[P8:n=24] tot=8000 SM!=Main=3977 SM!=D3=1692 SM!=Next=2086 D3!=Next=565 other=0 rw(Main,V17,V12b,SM)=(25,5,0,0)
+[P16:n=12] tot=8000 SM!=Main=875 SM!=D3=312 SM!=Next=329 D3!=Next=17 other=0 rw(Main,V17,V12b,SM)=(0,0,0,0)
+[P16:n=13] tot=8000 SM!=Main=1196 SM!=D3=416 SM!=Next=475 D3!=Next=63 other=0 rw(Main,V17,V12b,SM)=(2,2,0,0)
+[P16:n=14] tot=8000 SM!=Main=1380 SM!=D3=432 SM!=Next=500 D3!=Next=76 other=0 rw(Main,V17,V12b,SM)=(6,0,0,0)
+[P16:n=15] tot=8000 SM!=Main=1647 SM!=D3=489 SM!=Next=570 D3!=Next=92 other=0 rw(Main,V17,V12b,SM)=(7,8,0,0)
+[P16:n=16] tot=8000 SM!=Main=1897 SM!=D3=523 SM!=Next=642 D3!=Next=125 other=0 rw(Main,V17,V12b,SM)=(11,0,0,0)
+[P16:n=17] tot=8000 SM!=Main=2053 SM!=D3=576 SM!=Next=709 D3!=Next=148 other=0 rw(Main,V17,V12b,SM)=(17,17,0,0)
+[P16:n=18] tot=8000 SM!=Main=2330 SM!=D3=637 SM!=Next=797 D3!=Next=183 other=0 rw(Main,V17,V12b,SM)=(14,2,0,0)
+[P16:n=19] tot=8000 SM!=Main=2558 SM!=D3=623 SM!=Next=828 D3!=Next=243 other=0 rw(Main,V17,V12b,SM)=(14,16,0,0)
+[P16:n=20] tot=8000 SM!=Main=2758 SM!=D3=734 SM!=Next=970 D3!=Next=266 other=0 rw(Main,V17,V12b,SM)=(18,3,0,0)
+[P16:n=21] tot=8000 SM!=Main=2921 SM!=D3=765 SM!=Next=1017 D3!=Next=295 other=0 rw(Main,V17,V12b,SM)=(22,11,0,0)
+[P16:n=22] tot=8000 SM!=Main=3148 SM!=D3=816 SM!=Next=1114 D3!=Next=349 other=0 rw(Main,V17,V12b,SM)=(29,8,0,0)
+[P16:n=23] tot=8000 SM!=Main=3301 SM!=D3=852 SM!=Next=1180 D3!=Next=396 other=0 rw(Main,V17,V12b,SM)=(17,10,0,0)
+[P16:n=24] tot=8000 SM!=Main=3542 SM!=D3=911 SM!=Next=1278 D3!=Next=437 other=0 rw(Main,V17,V12b,SM)=(27,8,0,0)
+=== P8 (12..24) (total=104000) ===
+DIFFS: SM!=Main=32849 SM!=D3=14763 SM!=Next=17262 SM!=V12b=4123 SM!=V12aSw=5287 | D3!=Main=33992 D3!=Next=3225 V12b!=Main=30808
+CAUSES(SM!=Main): has(F,C,S,T)=(16791,15636,469,387) | only(F,C,S,T)=(16358,15330,387,341) multi=433 other=0
+RAW_BAD(C/O): SM=0/0 V12b=0/0 V12aSw=0/0 V2=0/0 V4=0/0 V10=0/0 V13=0/0 V17=0/0 V14s=0/0
+REWRITES(n-1->n): Main=154 SM=0 V12b=0 V12aSw=0 V2=2 V4=0 V10=1 V13=0 V17=68 V14s=0
+  onlyFirst: len=12 UP v=[2, 7, 5, 7, 0, 5, 4, 8, 3, 8, 7, 8, 4] | SM=[(0->7,N),(7->12,O)] Main=[(0->11,O)]
+  onlyConfirm: len=12 UP v=[5, 7, 1, 7, 0, 8, 2, 4, 0, 4, 3, 8, 5] | SM=[(0->5,N),(5->12,O)] Main=[(0->5,N),(5->8,N),(8->11,O)]
+  onlySecond: len=12 UP v=[1, 3, 2, 6, 5, 6, 0, 3, 1, 8, 4, 6, 0] | SM=[(0->3,F),(3->6,F),(6->11,O)] Main=[(0->11,O)]
+  onlyTime: len=13 UP v=[2, 4, 2, 8, 6, 7, 4, 8, 3, 6, 1, 5, 4, 6] | SM=[(0->7,N),(7->12,O)] Main=[(0->3,F),(3->10,N),(10->13,O)]
+  multi: len=13 DOWN v=[4, 3, 6, 0, 5, 0, 2, 0, 6, 4, 6, 1, 3, 0] | (true,true,false,false) SM=[(0->3,N),(3->10,N),(10->13,O)] Main=[(0->3,N),(3->8,N),(8->13,O)]
+  other: none
+  SM!=D3: len=12 UP v=[2, 5, 1, 4, 0, 8, 1, 3, 2, 8, 4, 8, 0] | SM=[(0->5,N),(5->12,O)] D3=[(0->11,O)]
+  SM!=Next: len=12 UP v=[2, 5, 1, 4, 0, 8, 1, 3, 2, 8, 4, 8, 0] | SM=[(0->5,N),(5->12,O)] Next=[(0->11,O)]
+  SM!=V12b: len=12 UP v=[2, 7, 5, 7, 0, 5, 4, 8, 3, 8, 7, 8, 4] | SM=[(0->7,N),(7->12,O)] V12b=[(0->11,O)]
+  SM!=V12aSw: len=12 UP v=[4, 5, 3, 8, 2, 7, 0, 2, 0, 7, 4, 8, 3] | SM=[(0->3,N),(3->8,N),(8->11,O)] V12aSw=[(0->3,N),(3->12,O)]
+  rwMain: len=12 DOWN v=[8, 1, 2, 0, 6, 4, 5, 0, 4, 0, 5, 0, 8] | pre=[(0->7,N),(7->10,O)] full=[(0->3,N),(3->12,O)]
+  rwV17: len=13 UP v=[2, 4, 2, 8, 6, 7, 4, 8, 3, 6, 1, 5, 4, 6] | pre=[(0->7,N),(7->12,O)] full=[(0->3,F),(3->10,N),(10->13,O)]
+  rwV12b: none
+  badV12b: none
+  badV2: none
+  badV4: none
+  badV10: none
+  badV17: none
+=== P16 (12..24) (total=104000) ===
+DIFFS: SM!=Main=29606 SM!=D3=8086 SM!=Next=10409 SM!=V12b=1750 SM!=V12aSw=3592 | D3!=Main=30552 D3!=Next=2690 V12b!=Main=28662
+CAUSES(SM!=Main): has(F,C,S,T)=(14709,13925,896,538) | only(F,C,S,T)=(14252,13655,773,468) multi=458 other=0
+RAW_BAD(C/O): SM=0/0 V12b=0/0 V12aSw=0/0 V2=0/0 V4=0/0 V10=0/0 V13=0/0 V17=0/0 V14s=0/0
+REWRITES(n-1->n): Main=184 SM=0 V12b=0 V12aSw=0 V2=4 V4=0 V10=1 V13=0 V17=85 V14s=0
+  onlyFirst: len=12 UP v=[6, 15, 12, 13, 11, 15, 0, 15, 9, 15, 8, 16, 6] | SM=[(0->5,N),(5->12,O)] Main=[(0->11,O)]
+  onlyConfirm: len=12 UP v=[10, 12, 6, 14, 10, 12, 10, 13, 3, 11, 10, 16, 5] | SM=[(0->3,N),(3->12,O)] Main=[(0->3,N),(3->8,N),(8->11,O)]
+  onlySecond: len=12 UP v=[5, 8, 4, 16, 14, 16, 2, 7, 3, 8, 5, 7, 1] | SM=[(0->3,F),(3->6,F),(6->9,N),(9->12,O)] Main=[(0->3,F),(3->12,O)]
+  onlyTime: len=13 UP v=[2, 9, 5, 15, 10, 13, 9, 14, 9, 13, 3, 12, 11, 13] | SM=[(0->7,N),(7->12,O)] Main=[(0->3,F),(3->10,N),(10->13,O)]
+  multi: len=13 UP v=[6, 12, 4, 16, 3, 15, 6, 14, 1, 5, 3, 12, 11, 15] | (true,true,false,false) SM=[(0->3,N),(3->10,N),(10->13,O)] Main=[(0->3,N),(3->8,N),(8->13,O)]
+  other: none
+  SM!=D3: len=12 UP v=[2, 3, 2, 7, 3, 7, 0, 12, 8, 10, 2, 8, 5] | SM=[(0->3,N),(3->12,O)] D3=[(0->11,O)]
+  SM!=Next: len=12 UP v=[2, 3, 2, 7, 3, 7, 0, 12, 8, 10, 2, 8, 5] | SM=[(0->3,N),(3->12,O)] Next=[(0->11,O)]
+  SM!=V12b: len=12 UP v=[6, 15, 12, 13, 11, 15, 0, 15, 9, 15, 8, 16, 6] | SM=[(0->5,N),(5->12,O)] V12b=[(0->11,O)]
+  SM!=V12aSw: len=12 UP v=[8, 13, 10, 15, 10, 12, 0, 8, 1, 12, 9, 13, 2] | SM=[(0->3,N),(3->8,N),(8->11,O)] V12aSw=[(0->3,N),(3->12,O)]
+  rwMain: len=13 UP v=[2, 9, 5, 15, 10, 13, 9, 14, 9, 13, 3, 12, 11, 13] | pre=[(0->7,N),(7->12,O)] full=[(0->3,F),(3->10,N),(10->13,O)]
+  rwV17: len=13 UP v=[2, 9, 5, 15, 10, 13, 9, 14, 9, 13, 3, 12, 11, 13] | pre=[(0->7,N),(7->12,O)] full=[(0->3,F),(3->10,N),(10->13,O)]
+  rwV12b: none
+  badV12b: none
+  badV2: none
+  badV4: none
+  badV10: none
+  badV17: none
+=== TOTAL RANDOM (P8+P16, 12..24) (total=208000) ===
+DIFFS: SM!=Main=62455 SM!=D3=22849 SM!=Next=27671 SM!=V12b=5873 SM!=V12aSw=8879 | D3!=Main=64544 D3!=Next=5915 V12b!=Main=59470
+CAUSES(SM!=Main): has(F,C,S,T)=(31500,29561,1365,925) | only(F,C,S,T)=(30610,28985,1160,809) multi=891 other=0
+RAW_BAD(C/O): SM=0/0 V12b=0/0 V12aSw=0/0 V2=0/0 V4=0/0 V10=0/0 V13=0/0 V17=0/0 V14s=0/0
+REWRITES(n-1->n): Main=338 SM=0 V12b=0 V12aSw=0 V2=6 V4=0 V10=2 V13=0 V17=153 V14s=0
+  onlyFirst: len=12 UP v=[2, 7, 5, 7, 0, 5, 4, 8, 3, 8, 7, 8, 4] | SM=[(0->7,N),(7->12,O)] Main=[(0->11,O)]
+  onlyConfirm: len=12 UP v=[5, 7, 1, 7, 0, 8, 2, 4, 0, 4, 3, 8, 5] | SM=[(0->5,N),(5->12,O)] Main=[(0->5,N),(5->8,N),(8->11,O)]
+  onlySecond: len=12 UP v=[1, 3, 2, 6, 5, 6, 0, 3, 1, 8, 4, 6, 0] | SM=[(0->3,F),(3->6,F),(6->11,O)] Main=[(0->11,O)]
+  onlyTime: len=13 UP v=[2, 4, 2, 8, 6, 7, 4, 8, 3, 6, 1, 5, 4, 6] | SM=[(0->7,N),(7->12,O)] Main=[(0->3,F),(3->10,N),(10->13,O)]
+  multi: len=13 DOWN v=[4, 3, 6, 0, 5, 0, 2, 0, 6, 4, 6, 1, 3, 0] | (true,true,false,false) SM=[(0->3,N),(3->10,N),(10->13,O)] Main=[(0->3,N),(3->8,N),(8->13,O)]
+  other: none
+  SM!=D3: len=12 UP v=[2, 5, 1, 4, 0, 8, 1, 3, 2, 8, 4, 8, 0] | SM=[(0->5,N),(5->12,O)] D3=[(0->11,O)]
+  SM!=Next: len=12 UP v=[2, 5, 1, 4, 0, 8, 1, 3, 2, 8, 4, 8, 0] | SM=[(0->5,N),(5->12,O)] Next=[(0->11,O)]
+  SM!=V12b: len=12 UP v=[2, 7, 5, 7, 0, 5, 4, 8, 3, 8, 7, 8, 4] | SM=[(0->7,N),(7->12,O)] V12b=[(0->11,O)]
+  SM!=V12aSw: len=12 UP v=[4, 5, 3, 8, 2, 7, 0, 2, 0, 7, 4, 8, 3] | SM=[(0->3,N),(3->8,N),(8->11,O)] V12aSw=[(0->3,N),(3->12,O)]
+  rwMain: len=12 DOWN v=[8, 1, 2, 0, 6, 4, 5, 0, 4, 0, 5, 0, 8] | pre=[(0->7,N),(7->10,O)] full=[(0->3,N),(3->12,O)]
+  rwV17: len=13 UP v=[2, 4, 2, 8, 6, 7, 4, 8, 3, 6, 1, 5, 4, 6] | pre=[(0->7,N),(7->12,O)] full=[(0->3,F),(3->10,N),(10->13,O)]
+  rwV12b: none
+  badV12b: none
+  badV2: none
+  badV4: none
+  badV10: none
+  badV17: none

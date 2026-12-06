@@ -127,3 +127,5 @@ Rule.lean:164 的唯一占优指任意层、段表、既往切点和起点，只
 ## 四、产物与日志位置、镜像提交
 
 工作目录：`/Volumes/AgentStorage/fm/tmp/fm-pre-2493-measure-audit/`。核心源码与阅读入口是本报告、formal_math/AuditOne.lean（单标签）、AuditBlind.lean（稳定性）、AuditFrame.lean（帧充要条件）、AuditMarket.lean（实价块）、AuditOracle.lean 和 AuditGate2.lean。编译见 logs/build.log、baseline-build.log。数值证据见 logs/replay.log、blocks.txt、sensitivity.txt、physical.txt、lean-market.log。REPRO.md 说明如何复算。镜像分支 wip/fm-pre-research-mirror，首次载入本报告的提交可按路径查得；推送回执另记在本机 logs/mirror.log。
+
+镜像首发提交 SHA：`7eb1334361a0a7321555ccf1b4d1d6586daaf12e`。本行是推送后的本机回执。
