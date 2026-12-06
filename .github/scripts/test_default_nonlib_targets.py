@@ -115,7 +115,7 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
         self.assertIn("non-empty default features", str(ctx.exception))
 
     def test_rejects_malformed_required_features_including_null(self) -> None:
-        for bad_value in (None, "s_session", [123]):
+        for bad_value in (None, "s_session", [123], [""]):
             with self.subTest(bad_value=bad_value):
                 meta = _sample_metadata(
                     extra_targets=[
@@ -125,6 +125,20 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
                 with self.assertRaises(ValueError) as ctx:
                     MODULE.resolve_nonlib_target_args(meta)
                 self.assertIn("malformed required-features", str(ctx.exception))
+
+    def test_rejects_malformed_fields_even_on_feature_gated_targets(self) -> None:
+        bad_targets = [
+            {"name": None, "kind": ["test"], "required-features": ["s_session"], "test": True},
+            {"name": "gated_bad_kind", "kind": None, "required-features": ["s_session"], "test": True},
+            {"name": "gated_empty_kind", "kind": [], "required-features": ["s_session"], "test": True},
+            {"name": "gated_bad_test", "kind": ["test"], "required-features": ["s_session"], "test": None},
+        ]
+        for bad_target in bad_targets:
+            with self.subTest(bad_target=bad_target):
+                meta = _sample_metadata(extra_targets=[bad_target])
+                with self.assertRaises(ValueError) as ctx:
+                    MODULE.resolve_nonlib_target_args(meta)
+                self.assertIn("malformed", str(ctx.exception))
 
     def test_rejects_missing_features_table(self) -> None:
         meta = _sample_metadata()

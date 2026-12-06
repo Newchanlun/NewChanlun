@@ -19,9 +19,16 @@ LIB_KINDS = frozenset({"lib", "rlib", "cdylib", "dylib", "staticlib", "proc-macr
 
 
 def resolve_nonlib_target_args(metadata: dict, package_name: str = "newchan_rust") -> list[str]:
-    all_packages = metadata.get("packages", [])
-    if len(all_packages) != 1 or all_packages[0].get("name") != package_name:
-        names = [p.get("name") for p in all_packages]
+    if not isinstance(metadata, dict):
+        raise ValueError(f"cargo metadata root must be an object, found {type(metadata).__name__}")
+    all_packages = metadata.get("packages")
+    if (
+        not isinstance(all_packages, list)
+        or len(all_packages) != 1
+        or not isinstance(all_packages[0], dict)
+        or all_packages[0].get("name") != package_name
+    ):
+        names = [p.get("name") if isinstance(p, dict) else p for p in all_packages] if isinstance(all_packages, list) else all_packages
         raise ValueError(f"expected single workspace package {package_name!r}, found {names!r}")
     pkg = all_packages[0]
     features = pkg.get("features")
@@ -48,21 +55,21 @@ def resolve_nonlib_target_args(metadata: dict, package_name: str = "newchan_rust
     for target in targets:
         if not isinstance(target, dict):
             raise ValueError(f"package {package_name!r} has malformed target entry: {target!r}")
-        req_features = target.get("required-features", [])
-        if not isinstance(req_features, list) or not all(isinstance(f, str) for f in req_features):
-            raise ValueError(f"target {target.get('name')!r} has malformed required-features: {req_features!r}")
-        if not all(feat in enabled_features for feat in req_features):
-            continue
-        raw_kinds = target.get("kind")
-        if not isinstance(raw_kinds, list) or not all(isinstance(k, str) for k in raw_kinds):
-            raise ValueError(f"target {target.get('name')!r} has malformed kind: {raw_kinds!r}")
-        kinds = set(raw_kinds)
         name = target.get("name")
         if not isinstance(name, str) or not name:
             raise ValueError(f"target has malformed name: {name!r}")
+        raw_kinds = target.get("kind")
+        if not isinstance(raw_kinds, list) or not raw_kinds or not all(isinstance(k, str) and k for k in raw_kinds):
+            raise ValueError(f"target {name!r} has malformed kind: {raw_kinds!r}")
         is_testable = target.get("test", True)
         if not isinstance(is_testable, bool):
             raise ValueError(f"target {name!r} has malformed test flag: {is_testable!r}")
+        req_features = target.get("required-features", [])
+        if not isinstance(req_features, list) or not all(isinstance(f, str) and f for f in req_features):
+            raise ValueError(f"target {name!r} has malformed required-features: {req_features!r}")
+        if not all(feat in enabled_features for feat in req_features):
+            continue
+        kinds = set(raw_kinds)
 
         if kinds == {"custom-build"}:
             continue
