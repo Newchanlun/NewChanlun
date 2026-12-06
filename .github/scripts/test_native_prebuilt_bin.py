@@ -812,7 +812,7 @@ class NativePrebuiltBinTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             base_tests = ["a::base"]
-            delta_tests = ["n::heavy_a", "n::heavy_b", "n::light_1", "n::light_2", "n::light_3", "n::light_4"]
+            delta_tests = ["n::heavy_a", "n::heavy_b", "n::light_1", "n::light_2", "n::light_3", "n::edge_space "]
             rust, base_log, native_log = _make_fake_repo(
                 root, base_tests=base_tests, native_tests=base_tests + delta_tests
             )

@@ -280,7 +280,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
 def cmd_plan(args: argparse.Namespace) -> int:
     if args.count < 1 or not 0 <= args.index < args.count:
         fail("Invalid shard index", f"index={args.index} count={args.count}")
-    raw_names = [line.strip() for line in sys.stdin.read().splitlines() if line.strip()]
+    raw_names = [line for line in sys.stdin.read().splitlines() if line]
     if not raw_names:
         fail("Empty test list", "plan received no test names on stdin")
     seen: set[str] = set()

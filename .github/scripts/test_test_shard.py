@@ -471,6 +471,20 @@ class RunAndVerifyTests(unittest.TestCase):
         self.assertNotEqual(bad_idx.returncode, 0)
         self.assertIn("Invalid shard index", bad_idx.stderr)
 
+        # Leading/trailing whitespace in test names must be preserved verbatim (only line endings stripped)
+        ws_names = ["a::trailing ", " a::leading"]
+        ws_out: list[str] = []
+        for i in range(2):
+            ws = subprocess.run(
+                [sys.executable, str(SCRIPT), "plan", "--index", str(i), "--count", "2", "--weights", str(self.weights)],
+                input="\n".join(ws_names) + "\n",
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(ws.returncode, 0, ws.stderr)
+            ws_out.extend(line for line in ws.stdout.splitlines() if line)
+        self.assertEqual(sorted(ws_out), sorted(ws_names))
+
 
 if __name__ == "__main__":
     unittest.main()
