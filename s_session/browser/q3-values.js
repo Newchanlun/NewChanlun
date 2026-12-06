@@ -171,9 +171,9 @@
     need(v.kind === "object", name + " 完整对象不符");
     if (!v.reader) {
       const actual = Object.keys(v.plain);
-      for (let i = 0; i < actual.length; i++) wellFormed(actual[i]);
-      need(actual.length === expected.length && expected.every((k) => Object.prototype.propertyIsEnumerable.call(v.plain, k)), name + " 完整字段不符");
-      return v;
+      let dataOnly = true;
+      for (let i = 0; i < actual.length; i++) { wellFormed(actual[i]); const d = Object.getOwnPropertyDescriptor(v.plain, actual[i]); if (!d || !("value" in d)) { dataOnly = false; break; } }
+      if (dataOnly) { need(actual.length === expected.length && expected.every((k) => Object.prototype.propertyIsEnumerable.call(v.plain, k)), name + " 完整字段不符"); return v; }
     }
     const actual = []; for await (const e of v.entries()) actual.push(e.key);
     need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符");

@@ -984,6 +984,37 @@ async function run() {
       }),
     );
     assert.equal(mutErr.error, "对象八键来源未绑定独立完整原始历史");
+    // keys：抛错 getter 必须沿 entries() 顺序传播错误，不得跳过。
+    const getterObj = { b: "1" };
+    Object.defineProperty(getterObj, "a", {
+      enumerable: true,
+      get() {
+        throw new Error("getter-boom");
+      },
+    });
+    assert.deepEqual(
+      await outcome(() => V.keys(getterObj, ["a", "b"], "测试")),
+      await outcome(() => oldKeys(getterObj, ["a", "b"], "测试")),
+    );
+    assert.equal((await outcome(() => V.keys(getterObj, ["a", "b"], "测试"))).error, "getter-boom");
+    // bindSources / select：首字段 getter 注入孤立代理项键后，次字段读取必须拒绝。
+    const getterSnap = structuredClone(snap);
+    const r0 = getterSnap.raw_history[0];
+    const origId = r0.identity_key;
+    let injected = false;
+    Object.defineProperty(r0, "identity_key", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        if (!injected) {
+          injected = true;
+          r0["bad\uD800"] = "x";
+        }
+        return origId;
+      },
+    });
+    const getterErr = await outcome(() => API.validateTB02CutSources(getterSnap));
+    assert.equal(getterErr.error, "孤立 Unicode 代理项");
   });
   async function setup() {
     const server = fakeServer(f),
