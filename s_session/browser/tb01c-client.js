@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 323b2c145cb4f42dfded2c90b6290a25c9ec69f56301b290adbaf56d27cc244d */
+/* exact source q3-values.js SHA256 5db6bf8afee8aff54980d4cfda6f90d38fbb7db8bb7bdda04b90c7f3dad2c315 */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -1926,15 +1926,10 @@ if (typeof module !== 'object' || !module.exports) {
   function wellFormed(s) {
     need(typeof s === "string", "要求 UTF-8 文本");
     if (typeof s.isWellFormed === "function") {
-      need(s.isWellFormed(), "孤立 Unicode 代理项");
-      return;
-    }
+      need(s.isWellFormed(), "孤立 Unicode 代理项"); return; }
     for (let i = 0; i < s.length; i++) {
       let c = s.charCodeAt(i);
-      if (c >= 0xd800 && c <= 0xdbff) {
-        c = s.charCodeAt(++i);
-        need(c >= 0xdc00 && c <= 0xdfff, "孤立 Unicode 代理项");
-      } else need(c < 0xdc00 || c > 0xdfff, "孤立 Unicode 代理项");
+      if (c >= 0xd800 && c <= 0xdbff) { c = s.charCodeAt(++i); need(c >= 0xdc00 && c <= 0xdfff, "孤立 Unicode 代理项"); } else need(c < 0xdc00 || c > 0xdfff, "孤立 Unicode 代理项");
     }
   }
   function utf8(s) {
@@ -2077,22 +2072,11 @@ if (typeof module !== 'object' || !module.exports) {
     if (!v.reader) {
       const actual = Object.keys(v.plain);
       for (let i = 0; i < actual.length; i++) wellFormed(actual[i]);
-      need(
-        actual.length === expected.length &&
-          expected.every((k) =>
-            Object.prototype.propertyIsEnumerable.call(v.plain, k),
-          ),
-        name + " 完整字段不符",
-      );
+      need(actual.length === expected.length && expected.every((k) => Object.prototype.propertyIsEnumerable.call(v.plain, k)), name + " 完整字段不符");
       return v;
     }
-    const actual = [];
-    for await (const e of v.entries()) actual.push(e.key);
-    need(
-      actual.length === expected.length &&
-        expected.every((k) => actual.includes(k)),
-      name + " 完整字段不符",
-    );
+    const actual = []; for await (const e of v.entries()) actual.push(e.key);
+    need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符");
     return v;
   }
   async function S(v) {
@@ -3396,7 +3380,7 @@ if (typeof module !== 'object' || !module.exports) {
     TB02_KINDS: Object.freeze(TB02_KINDS), BI_KINDS, SEGMENT_KINDS: Object.freeze(SEGMENT_KINDS)});
 });
 
-/* exact source q3-consumer.js SHA256 2f545af48b85d2eed70433da76d81e5450850622d2dd9fa456bdb1720a9c4704 */
+/* exact source q3-consumer.js SHA256 ab5917bd6071fa006a9b5c7d0b534acece90e398fb36aa61d0451e12ddf52628 */
 /* #1394：Q3完整消费者；只供既有tb01c页面调用，没有产品路由或默认资源。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -3588,9 +3572,9 @@ if (typeof module !== 'object' || !module.exports) {
     );
   }
   async function select(v, names) {
-    const p = {};
-    for (const k of names) p[k] = await f(v, k);
-    return of(p);
+    const o = of(v), p = {};
+    if (!o.reader && o.kind === "object" && names.length > 0) { for (const k of Object.keys(o.plain)) V.cmp(k, k); for (const k of names) { V.cmp(k, k); need(Object.hasOwn(o.plain, k), "缺完整字段：" + k); p[k] = of(o.plain[k]); } return of(p); }
+    for (const k of names) p[k] = await f(v, k); return of(p);
   }
   async function scalars(v, names) {
     const p = {};
@@ -3811,20 +3795,9 @@ if (typeof module !== 'object' || !module.exports) {
   // 未给出 ⟹ 调用方读的是 v1/v2 快照（ADR 0037 之前的写者，按定义 layout/1）。
   async function bindSources(snapshot, charge = () => {}, layout = typed.LAYOUTS.LAYOUT1) {
     const raw = await auditRaw(snapshot, charge),
-      rawRefs = new Map(),
       groups = new Map(),
       shapes = new Map(),
       records = [];
-    async function cachedRawRef(r) {
-      let cached = rawRefs.get(r);
-      if (cached) {
-        await of(r).check();
-        return cached;
-      }
-      cached = await rawReference(r);
-      rawRefs.set(r, cached);
-      return cached;
-    }
     for (const family of ["objects", "withdrawn_objects"])
       for await (const record of (await f(snapshot, family)).items()) {
         charge();
@@ -3843,17 +3816,19 @@ if (typeof module !== 'object' || !module.exports) {
             ]),
           );
           need(
-            r && (await equal(ref, await cachedRawRef(r))),
+            r && (await equal(ref, await rawReference(r))),
             "对象八键来源未绑定独立完整原始历史",
           );
-          if (active) {
-            const eff = raw.effective.get(await s(ref, "source_coord"));
-            if (!(eff === r && !of(ref).reader && !of(r).reader))
-              need(
-                await equal(ref, await cachedRawRef(eff || {})),
-                "活动对象使用旧修订",
-              );
-          }
+          if (active)
+            need(
+              await equal(
+                ref,
+                await rawReference(
+                  raw.effective.get(await s(ref, "source_coord")) || {},
+                ),
+              ),
+              "活动对象使用旧修订",
+            );
         }
         if (typed.TB02_KINDS.includes(kind)) {
           for await (const ref of refs.items()) await checkRef(ref);

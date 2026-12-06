@@ -895,7 +895,7 @@ async function run() {
       }
     }
   });
-  await test("Q3值层普通值keys快路径与旧实现及不可枚举键同判，bindSources缓存rawRef保留旧修订拒绝", async () => {
+  await test("Q3值层普通值keys快路径与旧实现及不可枚举键同判，bindSources实时重读拒绝旧修订与中途篡改", async () => {
     const V = API.Q3.V;
     async function oldKeys(v, expected, name) {
       v = V.of(v);
@@ -975,6 +975,15 @@ async function run() {
     badSnap.raw_history.push(rev2);
     const err = await outcome(() => API.Q3.bindSources(badSnap));
     assert.equal(err.error, "活动对象使用旧修订");
+    // 回调中途篡改可变普通快照 raw_history 必须被实时重读拦截，不得被缓存放行。
+    const mutSnap = structuredClone(snap);
+    let charges = 0;
+    const mutErr = await outcome(() =>
+      API.validateTB02CutSources(mutSnap, () => {
+        if (++charges === 7) mutSnap.raw_history[0].receipt_id = "rcpt-tampered";
+      }),
+    );
+    assert.equal(mutErr.error, "对象八键来源未绑定独立完整原始历史");
   });
   async function setup() {
     const server = fakeServer(f),
