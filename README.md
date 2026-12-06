@@ -22,7 +22,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2480-scan` | 959 | 607 | 3493075 |
 | `fm-pre-2484-audit` | 21 | 5 | 66657 |
 | `fm-pre-2484-b17` | 14 | 3 | 171616 |
-| `fm-pre-2484-check` | 2906 | 1879 | 12570438 |
+| `fm-pre-2484-check` | 13 | 2 | 107910 |
 | `fm-pre-2487-audit` | 22 | 6 | 197400 |
 | `fm-pre-2487-leading` | 93 | 78 | 2019756 |
 | `fm-pre-2493-dual` | 168 | 132 | 3424482 |
@@ -71,4 +71,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **13829** | **9303** | **114606501** |
+| **TOTAL** | **10936** | **7426** | **102143973** |

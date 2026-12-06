@@ -157,3 +157,206 @@ theorem B17Audit.b3_p_without_crossing :
   `∀ (m : M19bD0StrengthenedPullbackModel) (t1 t2 : Nat) (fb fc : Int), m.pulledBack t1 .down fb → fc < fb → m.pulledBack t2 .up fc`（零公理），其中 `M19bD0StrengthenedPullbackModel` 装有全局力度单调性 `monotone`、全局方向对称性 `symmetric`、全局时间平移不变性 `timeInvariant` 三项。
 
 与 F8 转述核对：相符。主干两命题确为 B-31 审计对象，分别刻画无约束自由赋值反例与装入三条全局公设后的封闭推导（具体均写作前段向下离开 `b` 被拉回、后段向上离开 `c` 严格更弱 `fc < fb` 的单向形式），且抽象谓词 `pulledBack : Nat → LeaveDir → Int → Prop` 未与价格路径 `InfPath Rat` 上的核沿不等式建立联系。
+
+## K3 结论草稿逐句核对
+
+结论草稿总体核对结论：`VERDICT: BLOCK`（核心结论与落地架构有证据支撑且 K4 试编全绿，但裁定 5 括号内将 B1、B2、B3 无限定称为「给 B0 提供充分条件的三种更强假设」与 `B17Audit.finite_without_crossing` 直接矛盾，属不为真；另有多条事实与裁定须补齐限定条件、量词或引证出处；按下方替换文字逐条修改后可放行）。
+
+### 逐条核对结果表
+
+| 条目 | 判定 | 核对要点 |
+|:--|:--|:--|
+| F1 | 为真 | 三条越沿定理与 `#2478` 的 `exhaustion_necessary`、`pullback_necessary` 均核实相符；首句「越沿只需两项」在现行六前件语境下指两项已足够，尾句已明确其为充分条件而非必要条件。 |
+| F2 | 为真 | `divReturnsToCenter_of_exhaustion_pullback` 对任意 `s : DynamicsInputs` 与任意 `divNow` 成立，证明确未使用活性、惯性、`divNow` 与最近枢配准四项前件。 |
+| F3 | 须加限定 | `B0` 确为现行 `DivReturnsToCenterStmt` 删去四项动力学前件后的剩余部分（仅形参名 `divNow` 改为 `q`），但首句「原文字面的断言写成 B0」过满：`B0` 已按本包接口操作化（离散时刻、抽象谓词参数 `q`、显式最近枢配准、未约束 `onset` 处于核外、含等号单侧核沿不等式）。 |
+| F4 | 须加限定 | 两个反模型上的全部事实均成立，但括号仅引 `B17Audit.two_refute_b0` 不完整：该定理陈述仅证 `¬ B0 consolNoBudget signalC ∧ ¬ B0 trendNoBudget signalT`，活性、惯性、一致正回复、线性回复与主干 `ConsolDivEntry`/`DivOnline`/`TrendDiv` 布尔值来自草案 `countermodel_*_refutes_all_bridges`、`consol_event_online`、`trend_event_data` 及 `Supplement.lean` 末尾 `example`。 |
+| F5 | 为真 | `B17Audit.active_agreement` 给出 `Event yes signalC`（主干 `DivOnline` 与 `ConsolDivEntry` 均为 `true`）及 `L, I, P, E, B1, B2, B3, B0` 同真且 `t = 9` 价 `1 ≤ 5` 越沿的见证。 |
+| F6 | 须加限定 | 三桥不可由定义推出、严格单向链及与 B0 一般输入互不可比均真；但 `B1 ∧ P → B0` 在 `B17Audit` 中无单独定理，需由草案 `B1_implies_B2` 接 `B17Audit.b2_p`（或草案 `crossing_of_B1`）得出；另应补明仅有一致正回复时 B3 推不出 B0（`B17Audit.b3_p_without_crossing`），B3 需 `L ∧ I ∧ P` 才推 B0（`B17Audit.b3_lip`），并标明反向不成立出处 `B17Audit.crossed_without_budget`。 |
+| F7 | 须加限定 | `098:16`、`029:16`、`033:26`、`033:34` 概括未超出原文；`033:24` 前半段先作结构视角简化，后半段才作星球与买卖合力类比，仅称「是类比」略简；末句宜明确「没有给出从背驰到回拉的形式证明（`033:26` 仅有单对比较的文字说理）」。 |
+| F8 | 为真 | `B17Audit.free_pair_fails` 与 `B17Audit.strengthened_pair_closes` 分别零公理证明主干 `b31_localPairwiseArgumentUnforced` 与 `m19bD0_strengthenedPullbackClosure`（二者均具体写前段向下离开被拉回、后段向上离开更弱 `fc < fb` 的单向形式），且抽象 `pulledBack` 未接价格路径核沿事件。 |
+| 裁定 1 | 须加限定 | 核心判断由 F4、F5、F7 支撑，宜明确限定「在本包现行定义与接口（不预支推力衰竭）下，将『背驰回拉中枢』操作化为 B0 时是一条经验假设，不是定理」。 |
+| 裁定 2 | 须加限定 | 量词应补全为「对任意 `s` 与任意 `divNow` 都可证」（原句略去 `s`）；且「它实际说的是『推力衰竭加一致正回复推出越沿』」不严谨，它字面陈述是六项前件合取推出越沿，只是其余四项未参与推导，故逻辑上已被 F1 两前件定理蕴含，成为永真弱推论而非待检假设。 |
+| 裁定 3 | 为真 | 属于清晰的建模取舍声明，所依事实（两前件越沿定理不含背驰，单落该定理将使原文断言无 Lean 声明对应物）成立。 |
+| 裁定 4 | 须加限定 | 选 B0 不选 B1 至 B3 的取舍由 F6、F7 支持，但三处表述须收紧：（1）一般输入上 B1 至 B3 与 B0 互不可比，不能笼统称「多断言了」；仅在各自能推出 B0 的环境前件下（B1/B2 附 `P`，B3 附 `L ∧ I ∧ P`）它们才强于 B0 且附加推力预算承诺（且 B1 承诺预设预算 `s.thrustBudget`，非仅存在预算）；（2）`crossed_without_budget` 确切证的是在主干全时域 `ExhaustionHyp`（对任意有限长度求和统一有界）口径下，满足 `Event, L, I, P, Lin` 且已满足 B0 越沿（`t = 9` 价 `1 ≤ 5`）的轨道可因越沿后持续振荡而对任意有理数预算违反 `ExhaustionHyp`，因此存在有限预算不是 B0（即使叠加 `L, I, P, Lin`）的逻辑推论，不宜笼统写成「回拉可以在没有任何有限预算时发生」；（3）「B0 只把原文说的那句话摆出来」过满，应写为按本包既有接口操作化 `098:16` 而不额外附加推力预算机制；充分条件定理宜对齐落地陈述为推出 `DivReturnsToCenterHyp s q`（对任意 `q`）。 |
+| 裁定 5 | 不为真 | 括号内「给 B0 提供充分条件的三种更强假设」与 `B17Audit.finite_without_crossing` 直接矛盾：在一般输入上 B1、B2、B3 均真时 B0 可为假，三者既不是 B0 的无条件充分条件，也不是比 B0 更强的假设；须在附加环境前件（B1、B2 附 `PullbackHyp`；B3 附 `LivenessHyp ∧ InertiaHyp ∧ PullbackHyp`）后才各自推出 B0。 |
+| 裁定 6 | 为真 | 由 F8 支撑，未接通登记与范围边界清晰。 |
+| 裁定 7 | 为真 | 由 F7 支撑，`029:16` 趋势三分支确非越沿定理结论。 |
+| 落地 1 | 须加限定 | K4 实测确认语句锁删 1 键增 1 键、四文件均合 `decl` 规则且无 Lean 下游；但「全仓对旧名的引用只有该定义、锁、两份台账」应限定为「在基线 `6b25a7e9c4` 排除已归档旧目录 `formal/` 后的全仓范围内」。 |
+| 落地 2 | 为真 | K4 实测确认 `Chan/Proofs/DynamicsCrossing.lean` 与 `ChanTest/` 新见证模块均归属 `proof` 角色，无需修改 `lakefile.toml`、`Chan.lean` 或 `ChanTest/Probe.lean`，零告警编过并通过全部静态与环境门禁。 |
+| 落地 3 | 为真 | 删去 `DivReturnsToCenterStmt` 后主干不再保留以其为结论的定理，出处留于 `#2478` 与 `#2484` 研究镜像并由台账照实记载。 |
+| 更正 1 | 为真 | 草案自报 35 条（`BridgeEvidence.lean` 30 条），实为 37 条（漏计 `mem_observedC`、`mem_observedT`）。 |
+| 更正 2 | 为真 | B1 至 B3 存在严格单向蕴含 `B1 → B2 → B3`，并不相互独立。 |
+| 更正 3 | 为真 | 双向分离定理仅覆盖活性、惯性、一致正回复、线性回复（具体参数 `κ = 1, slack = 0`）四项，其余为接口层面观察。 |
+| 更正 4 | 须加限定 | 末句「原文明说的只有上下相同的回拉作用」应限定为「在三条全局公设中，原文明说过的对应项只有该中枢对上下离开有相同的回拉作用（且非全局公理）」，避免被误读为 `033:26` 未提及强弱比较等其他前提。 |
+| 更正 5 | 为真 | 旧命题可证而新假设存在反模型，新假设不由旧命题推出，不是等价拆分。 |
+
+### 全部替换文字（改前与改后）
+
+**1. F3（须加限定）**
+
+改前：
+原文字面的断言写成 B0：
+（代码块同原文）
+它就是现行命题去掉四项动力学前件（活性、惯性、推力衰竭、一致正回复）后剩下的部分。其中把「回拉」写成「越过或触及离开侧核沿」沿用 #2322 U-3、U-7 的口径；`098:16` 本身没有区分越沿与落入中枢。
+
+改后：
+把 `098:16` 的断言按本包既有接口操作化为 B0：
+（代码块同原文）
+它是现行 `DivReturnsToCenterStmt` 去掉四项动力学前件（活性、惯性、推力衰竭、一致正回复）后剩下的部分（仅形参名 `divNow` 改写为 `q`）。该操作化引入了离散时刻、抽象背驰谓词参数 `q`、显式最近枢配准与带等号的单侧核沿不等式（且未要求 `onset` 时价格在核外）；其中把「回拉」写成「越过或触及离开侧核沿」沿用 #2322 U-3、U-7 的口径，`098:16` 本身没有区分越沿与落入中枢。
+
+**2. F4（须加限定）**
+
+改前：
+B0 不能由主干定义推出。盘整背驰与两中枢趋势背驰两个反模型里，主干的背驰判据在所给前缀上为真，最近枢配准、活性、惯性、一致正回复、线性回复都成立，价格却永不越沿（独审 `B17Audit.two_refute_b0`）。这两个模型的读层器与分析器是为给定前缀构造的，结论是「主干接口上没有这条普遍蕴含」，不是行情上的失败率。
+
+改后：
+B0 不能由主干定义推出。在盘整背驰（`consolNoBudget`）与两中枢趋势背驰（`trendNoBudget`）两个反模型上，主干背驰判据（`ConsolDivEntry`/`DivOnline` 与 `TrendDiv`/`DivOnline`）在所给前缀上算得为真，最近枢配准、活性、惯性、一致正回复、线性回复（`κ = 1, slack = 0`）均成立，而价格永不越沿，从而 `B0` 为假（草案 `countermodel_consol_refutes_all_bridges`、`countermodel_trend_refutes_all_bridges`、`consol_event_online`、`trend_event_data`，独审 `B17Audit.two_refute_b0` 与 `Supplement.lean` 内核重算）。这两个模型的读层器与分析器是为给定前缀构造的，结论是「主干接口上没有这条普遍蕴含」，不是行情上的失败率。
+
+**3. F6（须加限定）**
+
+改前：
+经过推力预算的三个桥（B1 固定预算、B2 存在有限预算、B3 再带活性惯性回复前件）也都不能由主干定义推出（同两个反模型），彼此有严格的单向蕴含 `ExhaustionHyp → B1 → B2 → B3`。它们与 B0 的关系：一般输入上互不可比（`B17Audit.finite_without_crossing`：三桥都真而不越沿；`B17Audit.crossed_without_budget`：已越沿而任何有限预算都不成立）；一致正回复成立时 B1、B2 各自推出 B0（`B17Audit.b2_p`），反向不成立。
+
+改后：
+经过推力预算的三个桥（B1 固定预算、B2 存在有限预算、B3 再带活性惯性回复前件）也都不能由主干定义推出（同两个反模型），彼此有严格的单向蕴含 `ExhaustionHyp → B1 → B2 → B3`。它们与 B0 的关系：一般输入上互不可比（`B17Audit.finite_without_crossing`：三桥与事件均真而 `¬ B0`；`B17Audit.crossed_without_budget`：事件、`L`、`I`、`P`、`Lin` 与 `B0` 均真而对任意有限预算均违反 `ExhaustionHyp`，且 `¬ B3`）；一致正回复成立时，B2 直接推出 B0（`B17Audit.b2_p`），B1 经 `B1_implies_B2` 接 `B17Audit.b2_p`（或直接由草案 `crossing_of_B1`）推出 B0；仅有一致正回复时 B3 推不出 B0（`B17Audit.b3_p_without_crossing`），需活性、惯性与一致正回复同立才推出 B0（`B17Audit.b3_lip`）；以上反向均不成立（`B17Audit.crossed_without_budget`）。
+
+**4. F7（须加限定）**
+
+改前：
+原文（五处均四步核对通过）。`098:16` 直接断言背驰后「理论只能保证其回拉原来的中枢」，并要求对回拉后的情况分类；`029:16` 直接断言趋势背驰后的三种结局；`033:24` 是类比；`033:26` 对同一中枢的一对离开作比较（明说上下有相同的回拉作用）；`033:34` 兼有类比、点位判断与案例断语。五处都没有出现「未来残余推力的有限预算」这个量，也没有给出从背驰到回拉的证明。
+
+改后：
+原文（五处均四步核对通过）。`098:16` 直接断言背驰后「理论只能保证其回拉原来的中枢」，并要求对回拉后的情况分类；`029:16` 直接断言趋势背驰后的三种结局；`033:24` 先作中枢与连接段的结构视角简化，再以星球引力与买卖合力作类比；`033:26` 对同一中枢的一对离开作比较（明说上下有相同的回拉作用）；`033:34` 兼有抛球类比、具体点位判断与案例断语。五处都没有出现「未来残余推力的有限预算」这个量，也没有给出从背驰到回拉的形式证明（`033:26` 仅有基于单对比较的文字说理）。
+
+**5. 裁定 1（须加限定）**
+
+改前：
+1. 「背驰回拉中枢」在本包里是一条经验假设，不是定理。依据 F4、F5、F7。
+
+改后：
+1. 在本包现行定义与接口（不预支推力衰竭）下，将「背驰回拉中枢」操作化为 B0 时，它是一条经验假设，不是定理。依据 F4、F5、F7。
+
+**6. 裁定 2（须加限定）**
+
+改前：
+2. 现行 `DivReturnsToCenterStmt` 不再充当 B-17 的命题，删去。依据 F2：它对任意 `divNow` 都可证，背驰在其中不起逻辑作用；留在 `Chan/Hypotheses/` 会让人以为「背驰回中枢」已被形式化为一条待检假设，而它实际说的是「推力衰竭加一致正回复推出越沿」，这件事由 F1 的定理更强地表达（前件更少、结论相同）。票面的写法丙（原形不动）因此不取。
+
+改后：
+2. 现行 `DivReturnsToCenterStmt` 不再充当 B-17 的命题，删去。依据 F2：它对任意 `s : DynamicsInputs` 与任意合法类型的 `divNow` 都可证，背驰与最近枢配准在其中不起逻辑作用；留在 `Chan/Hypotheses/` 会让人误以为「背驰回中枢」已被形式化为一条待检假设，而它在逻辑上仅凭六项前件中的推力衰竭与一致正回复即已成立，是被 F1 两前件定理（前件更少、结论相同）所蕴含的永真弱推论。票面的写法丙（原形不动）因此不取。
+
+**7. 裁定 4（须加限定）**
+
+改前：
+4. B-17 的命题取 B0 的形状，作为 `Chan/Hypotheses/` 里的显式经验假设；两前件越沿定理落 `Chan/Proofs/`，并给出「存在预算的推力衰竭加一致正回复推出 B0 的结论」这条充分条件定理。取 B0 而不取 B1 至 B3 的理由是 F6、F7：预算是本包引入的机制量，原文没有；B1 至 B3 在各自前件成立时都多断言了「存在有限推力预算」，而回拉可以在没有任何有限预算时发生（`crossed_without_budget`），所以这一项不是原文那句话的推论。B0 只把原文说的那句话摆出来。
+
+改后：
+4. B-17 的命题取 B0 的形状，作为 `Chan/Hypotheses/` 里的显式经验假设；两前件越沿定理落 `Chan/Proofs/`，并给出充分条件定理：存在预算的 `ExhaustionHyp` 加 `PullbackHyp` 对任意 `q` 推出 `DivReturnsToCenterHyp s q`（实际推出其越沿后件，不使用 `q` 与配准前件）。取 B0 而不取 B1 至 B3 的理由是 F6、F7：推力预算是本包引入的机制量，所核原文没有出现；B1 在事件成立时断言预设预算下的推力衰竭，B2 与 B3 在各自前件成立时断言存在满足全时域 `ExhaustionHyp` 的有限推力预算，而在 `crossed_without_budget` 中，`Event`、`L`、`I`、`P`、`Lin` 与 `B0`（在 `t = 9` 越沿）均成立，却因越沿后持续振荡使全时域残余和发散、对任意有理数预算均违反 `ExhaustionHyp` 且否定 B1 至 B3。因此，存在有限推力预算不是 B0（即使叠加 `L`、`I`、`P`、`Lin`）的逻辑推论。B0 按本包既有接口操作化 `098:16`，不再额外引入推力预算机制承诺。
+
+**8. 裁定 5（不为真）**
+
+改前：
+5. B1、B2、B3 登记为机制型备选（给 B0 提供充分条件的三种更强假设），定义、蕴含链与分离见证留在 #2484 的研究与独审目录，不入主干受锁声明。
+
+改后：
+5. B1、B2、B3 登记为机制型备选（在一般输入上与 B0 互不可比；在附加一致正回复，或对 B3 再附加活性与惯性后，各自严格强于 B0 并作为其充分条件的三种假设），定义、蕴含链与分离见证留在 #2484 的研究与独审目录，不入主干受锁声明。
+
+**9. 落地 1（须加限定）**
+
+改前：
+- `decl` PR：`Chan/Hypotheses/Dynamics.lean` 删 `DivReturnsToCenterStmt`，增 B0（拟名 `DivReturnsToCenterHyp`）；语句锁删 1 键增 1 键；两份台账 B-17 同步改写。全仓对旧名的引用只有该定义、锁、两份台账，没有 Lean 下游。
+
+改后：
+- `decl` PR：`Chan/Hypotheses/Dynamics.lean` 删 `DivReturnsToCenterStmt`，增 B0（拟名 `DivReturnsToCenterHyp`）；语句锁删 1 键增 1 键；两份台账 B-17 同步改写。在基线 `6b25a7e9c4` 排除已归档旧目录 `formal/` 后的全仓范围内，对旧名的引用只有该定义、锁与两份台账，没有 Lean 下游。
+
+**10. 更正 4（须加限定）**
+
+改前：
+- `033:26` 的「三项隐含公设」是本包给出的一组充分条件，不是原文说的；原文明说的只有上下相同的回拉作用。
+
+改后：
+- `033:26` 的「三项隐含公设」是本包给出的一组充分条件，不是原文说的；在三条全局公设中，原文明说过的对应项只有该中枢对上下离开有相同的回拉作用（且针对该中枢而非全局公理）。
+
+## K4 落地可行性试编报告
+
+### 1. 试编与门禁结果
+
+在基线 `6b25a7e9c46ca791c81db1362922497113f2aaf3` 的私有副本上，以与主干 `lakefile.toml` 一致的严格参数（`--threads=2 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false -Dlinter.unusedVariables=true`）实测：
+- 修改 `Chan/Hypotheses/Dynamics.lean`（删 `DivReturnsToCenterStmt`，增 `DivReturnsToCenterHyp`）：零错误、零告警编译通过。
+- 新增 `Chan/Proofs/DynamicsCrossing.lean`（含 4 条越沿定理与 1 条充分条件定理，不导入 `ChanExplore` 或研究命名空间）：零错误、零告警编译通过。
+- 新增 `ChanTest/DynamicsCrossingWitnesses.lean`（含 B0 的两个反模型、非空真见证、「已越沿而无有限预算」见证，不导入 `ChanExplore` 或研究命名空间）：零错误、零告警编译通过。
+- 传递公理核验：`Chan.Proofs.DynamicsCrossing` 的 5 条定理与 `ChanTest.DynamicsCrossingWitnesses` 的 4 条公开定理（及全部私有定理，经 `fm_audit env` 复验）均仅依赖 `[propext, Classical.choice, Quot.sound]`，非白名单公理数为 0。
+- 主干 `Auditor` 实跑结果（以基线 `formal_math/verification/auditor` 编译 `fm_audit`）：
+  - `fm_audit headers`（3 个模块）：`["result","headers","green",3]`
+  - `fm_audit shape-plan`（全包 79 个模块）：`["result","shape-plan","green",79]`
+  - `fm_audit shape`（3 个目标模块逐一以经 SHA-256 核验的外部库闭包实跑）：
+    - `Chan.Hypotheses.Dynamics`：`["result","shape","green",1]`（21 条命令）
+    - `Chan.Proofs.DynamicsCrossing`：`["result","shape","green",1]`（11 条命令）
+    - `ChanTest.DynamicsCrossingWitnesses`：`["result","shape","green",1]`（62 条命令）
+  - `fm_audit env`（`ChanTest.Probe` + 3 个目标模块，含 Gate 3 与 Gate 6a）：`["result","env","green",4]`（输出 122 条锁条目）
+- 基线 `formal_math/verification/precheck/precheck.py` 实调 `allowed`、`TRUSTED_SURFACE` 与 `shape_entry`：
+  - `decl` 角色 4 个文件全部 `allowed=True`、`trusted_surface=False`、`shape_entry_issues=0`。
+  - `proof` 角色 2 个文件全部 `allowed=True`、`trusted_surface=False`、`shape_entry_issues=0`。
+  - 无需修改 `formal_math/lakefile.toml`（`Chan.*` 与 `ChanTest.+` 自动匹配新文件）、`formal_math/Chan.lean` 或 `formal_math/ChanTest/Probe.lean`。
+  - 注：macOS 局部运行未执行 Linux `/usr/bin/prlimit` 沙箱全流程，完整七步门禁由后续 PR 的 Linux CI 执行。
+
+### 2. 主干 `Auditor.EnvGates` 实算语句锁差分
+
+先验证基线 `Chan.Hypotheses.Dynamics` 导出的 122 个键与主干 `statement-lock.json`（总计 3560 键，其中 `Chan.Hypotheses.*` 122 键）100% 一致；改动后实算差分如下：
+- 删除（1 键）：
+  - `Chan.Hypotheses.DivReturnsToCenterStmt`：`2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964`
+- 修改（0 键）：无
+- 新增（1 键）：
+  - `Chan.Hypotheses.DivReturnsToCenterHyp`：`be0f80cfd2522f850737e0b8ac51ed546c3fd44597c756aed8642423cc15d64f`
+- 键数变化：`Chan.Hypotheses.*` 保持 122 键，完整 `statement-lock.json` 保持 3560 键。
+- 形参名不变性验证：将 `DivReturnsToCenterHyp` 第二个形参名由 `divNow` 改为 `q` 后重算，`FM-lock-v3` 摘要完全相同（`be0f80cfd2522f850737e0b8ac51ed546c3fd44597c756aed8642423cc15d64f`），因 `EnvGates.exprCode` 采用 de Bruijn 编号且不序列化绑定名。
+
+### 3. `ChanTest` 新模块定义计数与预检拦截检查
+
+`ChanTest/DynamicsCrossingWitnesses.lean` 仅搬运四个见证所需最小模型构造，共新增：
+- 41 个非定理定义（36 个 `def` + 5 个 `abbrev`）：
+  - 公共层（7 个）：`DivPred`、`baseRule`、`mkEdge`、`mkEndpoints`、`rawSeg`、`observedFrom`、`plainDecomp`
+  - 盘整模型族（20 个）：`obsC`、`bookC`、`oldZC`、`newZC`、`anchorC`、`firstBlockC`、`stageC`、`readerC`、`frameC`、`analyseC`、`specC`、`signalC`、`priceC`、`strongLinearInwardC`、`inwardC`、`asymInwardC`、`marketC`、`consolNoBudget`、`consolActiveAgreement`、`consolCrossedNoBudget`
+  - 趋势模型（14 个）：`obsT`、`bookT`、`oldZT`、`newZT`、`anchorT`、`stageT`、`readerT`、`frameT`、`analyseT`、`specT`、`signalT`、`priceT`、`strongLinearInwardT`、`trendNoBudget`
+- 11 条定理（4 条公开见证定理：`wit_consol_refutes_divReturnsToCenterHyp`、`wit_trend_refutes_divReturnsToCenterHyp`、`wit_active_agreement`、`wit_crossed_without_budget`；7 条 `private theorem` 辅助引理）。
+- 拦截检查：经 `precheck.py` 路径/形状规则与 `fm_audit headers` / `shape-plan` / `shape` / `env` 实测，没有任何一项被拦下。
+
+### 4. 两张 PR 各自的文件清单
+
+- `decl` PR（4 个文件，全部位于 `ROLES["decl"]`，不触碰受信面）：
+  1. `formal_math/Chan/Hypotheses/Dynamics.lean`（删 `DivReturnsToCenterStmt`，增 `DivReturnsToCenterHyp`）
+  2. `formal_math/statement-lock.json`（删 `Chan.Hypotheses.DivReturnsToCenterStmt`，增 `Chan.Hypotheses.DivReturnsToCenterHyp`）
+  3. `formal_math/HISTORY.md`（同步改写 B-17 条目）
+  4. `formal_math/formalization.yaml`（同步改写 B-17 条目）
+- `proof` PR（2 个文件，全部位于 `ROLES["proof"]`，不触碰受信面，不改 `lakefile.toml` 或 `Chan.lean`）：
+  1. `formal_math/Chan/Proofs/DynamicsCrossing.lean`（越沿定理与充分条件定理）
+  2. `formal_math/ChanTest/DynamicsCrossingWitnesses.lean`（四个见证模块）
+
+### 5. 试编通过的核心声明原文
+
+`Chan/Hypotheses/Dynamics.lean` 中的 `DivReturnsToCenterHyp`（含文档串）：
+```lean
+/-- B-17 的显式经验假设。在离开时刻读取同一前缀及其最近中枢，当给定背驰判据与最近枢配准成立时，
+后续存在严格更晚的时刻越过或触及离开侧核沿（按 #2322 U-3/U-7 口径，不要求样本落入闭核）。
+[098:16] 「一个背驰后，无论是盘整背驰还是真正的背驰，理论只能保证其回拉原来的中枢，这是正确的思维方式，那么，回拉之后如何，这涉及预测。正确的思维是，把回拉后出现的情况进行完全的分类，根据每种分类对应的后果，决定你自己的对策。」 -/
+def DivReturnsToCenterHyp (s : DynamicsInputs)
+    (divNow : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop) : Prop :=
+  let h := prefixOf s.price (s.onset + 1)
+  let d := (s.readStage s.depth h).val
+  divNow h d s.side →
+    (∃ z, d.recent 0 d.steps.length = some z ∧ z.core = s.anchor) →
+    ∃ t, s.onset < t ∧
+      match s.side with
+      | .up => s.price t ≤ s.anchor.hi
+      | .down => s.anchor.lo ≤ s.price t
+```
+
+`Chan/Proofs/DynamicsCrossing.lean` 中的充分条件定理完整陈述：
+```lean
+/-- B-17 充分条件定理：若存在某个有限推力预算使 `ExhaustionHyp` 成立且一致正回复 `PullbackHyp` 成立，
+则对任意背驰判据 `q`，`DivReturnsToCenterHyp s q` 均成立。 -/
+theorem divReturnsToCenterHyp_of_exists_exhaustion_pullback (s : DynamicsInputs)
+    (q : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop)
+    (he : ∃ budget : Rat, ExhaustionHyp s.residual s.side s.onset budget)
+    (hp : PullbackHyp s.anchor s.restore s.minRestoringForce) :
+    DivReturnsToCenterHyp s q
+```
