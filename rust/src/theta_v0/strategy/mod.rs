@@ -39,66 +39,51 @@
 //!   对齐 `Theta.{target,proj,riskProj,exec}`。此层吃已 recog 的决策。
 
 /// #197 执行账归属键与并行记账视图（AccountIdentity 三身份 + AccountOrder + 分实例账本）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod account;
 /// 每重 campaign 账簿（#1191 D01 自 `oscillation_campaign` 迁出，零行为）：BTreeMap 按
 /// [`chong::ChongKey`] 分账的簿记层，消费面经 `oscillation_campaign` 重导出保持原路径。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod campaign_book;
 /// 战役记账族（#1191 D01 自 `oscillation_campaign` 迁出，零行为）：
 /// `CampaignOutcome`/`SuspensionBatch`/`CoverAssignment`/`SuspensionAttribution`/
 /// `UnclosedReduction`/`ReplenishPlan`/`DeathWriteOff` 及各自 impl。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod campaign_ledger;
 /// 狭义短差动作本体（SPEC #274 T2，issue #292）：触发 + 减补动作 + 挂起出口二分（回补/终结）+
 /// 无互斥门。消费 T1 中枢生命周期事件（`classifier::center_lifecycle`）+ 次级别买卖点信号。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod center_oscillation_trade;
 /// 互斥全定义策略 element-coverage 执行引擎（M29 三结论合一的 rust 兑现，与买卖点 v1 正交的
 /// 新路径——在每个语法元素 λ_e 入场、ρ_e 平腿，覆盖每个笔/线段/走势，非离散择时）。
 /// #147 T3 出场通道 P1–P8 全互斥通道解释器（first-match + C0 兜底；#149 已填 P4/P5
 /// ReverseOpen 显式机制（原 ShortDiff，#281 更名 #283 实装），#150 的 P7/P8 仍为占位槽）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod channel;
 /// ★重（Chong）——持久操作单位一等实体 ⟨标的, 操作级别, 专属筹码⟩（SPEC #847 S1，
 /// 实施票 #879；ADR 0010 §一 / ADR 0013 裁定一·二 / ADR 0014 裁定一·二）。键 =
 /// (标的, 操作级别)，成本状态不进键；各重保证金逐仓分开 + 全局不等式上限。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod chong;
 /// LEE Consume_ℓ 确定性路由（Consume_at 产出按 formation_level 分桶的受管 BSP 级别持有账本，map #529）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod consume_router;
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod coverage;
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod exec;
 /// 退出决策生成器（§9 closePred）+ 持仓声部台账 `HeldVoice`——回测 runner 与生产 ThetaCore 共享单源。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod exit;
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod intent;
 /// R_Θ 解释器（七链环5）：候选集 Γ(x) → 平移不变全序 ≺_Θ → 三桶 (𝒟_x close / ℬ_x open / 𝒦_x record)。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod interp;
 pub mod ledger;
 /// **LEE 级别归因算子层**（无状态整数算子；从 [`level_order`] 抽出）。
 ///
 /// `attribute_total` 把物理总量按结构基准确定性划分到各级（`Σ_ℓ out_ℓ ≡ total` 整数精确，
 /// 最大余数法，无浮点重排）+ 逐级归并原语。认识论 L0（全构造性，零信息增量）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod level_attrib;
 /// **LEE M3 级别事件钟 clock_ℓ**（multi-level-native-execution-design-20260719 §C.2 变化部分① / §D M3）。
 ///
 /// 定义「哪些时点是级别 ℓ 的钟点」——`Ledger_ℓ` 只在 clock_ℓ 事件时点重估目标，无事件 bar
 /// 目标=前值。事件集的最小完备定义与 `classifier::LevelState` 的逐字段对齐（§F 未决项②）
 /// 落档在该模块头；结构钟 / 风控钟的域分离是 §F③ 的落点。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod level_clock;
 /// **LEE M1 级别账本只读旁路 LevelLedgerMirror**（multi-level-native-execution-design-20260719 §D M1）。
 ///
 /// OverlayState 的同一份 SepLeg 暴露按 `id.level`≡formation_level 分桶的只读镜像账本 Ledger_ℓ；
 /// LEE-Net 恒等 `Σ_ℓ net_ℓ ≡ N`（加性细化，认识论 L1）；不改净额主路径，bit-exact。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod level_ledger;
 /// **LEE M2/M3 级别订单台账 LevelOrderLedger**（multi-level-native-execution-design-20260719
 /// §D M2、M3）。
@@ -106,7 +91,6 @@ pub mod level_ledger;
 /// M2：物理订单的**量**改由 `Σ_ℓ Δq_ℓ` 生成，订单流与 M0 逐 bar bit-exact。
 /// **M3 起口径反转**：台账持**两个**级别态（已成交 `held_ℓ` / 结构计划 `q_ℓ^plan`），目标只在
 /// [`level_clock`] 事件时点重估，**订单流与 M0 分叉**（契约本身，非缺陷）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod level_order;
 /// **LEE M4 级别资金权 w_ℓ + 级别级风险帽**（multi-level-native-execution-design-20260719
 /// §D M4）。
@@ -114,75 +98,53 @@ pub mod level_order;
 /// 定义每个塔级别的资金权重 `w_ℓ`（`Σw_ℓ≤1` 机器断言）与其取值方式；与 `voice.rs`
 /// `depth_weights` 的对偶统一声明（谁主谁从，禁双重定价）落档在该模块头。帽的实际裁剪在
 /// `coverage.rs::clamp_levels_to_weighted_cap`（账户/风控域，§F③ 同纪律）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod level_risk;
 /// 全互斥买卖点解释器：可重叠谓词 P_1..P_8 固定优先级互斥化 C_j（alpha2 §5/§6，Σ1[C_j]=1 全定义）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod mutex;
 /// 区间套递归证书 N^δ + Sel_Θ 固定选择器（对照 `Origin.IntervalNestCertificate`，L2-B 补全）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod nest;
 /// 中枢震荡独立候选与有身份 ReverseOpen 配对子腿契约（组合 R：DB-B / DB-O3 / DB-S5）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod oscillation;
 /// 每重 campaign（SPEC #287 T4，issue #294；★#880 改挂「重」——键 = (标的, 操作级别)，
 /// SPEC #847 S2 / ADR 0013 裁定二）：`OscillationCampaign`/`CampaignBook`——开仓生/
 /// 到 0 转移（`RecoverCapital`）/全平死（`ClearCampaign`，挂起随死）的完整生命周期，
 /// sizing=当时持仓 1/3（#348）+ TW/R 双账入口对齐（P2-D）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod oscillation_campaign;
 /// **M5 声部执行层独立账本 OverlayState**（多空对冲.pdf p16 关卡10 / TARGET_STRATEGY_MAXFULL.md §M5）。
 ///
 /// hedge-mode 逐声部头寸簿 P^sep → N=Net(P^sep) → Order_t=N_t−N_{t−1}；逐声部保
 /// entry_v/exit_v/parent(v)/role(v)/pnl_v。独立于 R/TW 净额账本（674号第三会计范畴）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod overlay_state;
 /// **Persistent Element Layer Pi**（anc.pdf §4-§9 最小修复 = persistent overlay）。
 ///
 /// 跨 bar 持久元素注册表——修复 Q4 "LiveDetached 误处理成 Stale" 导致 depth>0 腿被 AncOK 系统性剪掉。
 /// 不变量 I1-I5（anc.pdf §7）：持久身份 / 方向不变 / parent 是关系非身份 / 操作父持久 / AncOK 作用 persistent set。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod persistent;
 /// 盘整/趋势在线协议状态机与 DA-Q2 协议事件轨（订单 P1..P10 的正交积因子）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod protocol;
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod risk;
 /// #196 阶段 A：shadow 双链比对（零行为变更）——组合层裁决点之后并行跑 channel 适配层，
 /// 仅记录分歧，不改裁决与订单流（coverage tests `t2_cross_level_confirmed_certificate_holds_l1_position_end_to_end`
 /// 同构断言思路的全量化）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[cfg(any(test, feature = "backtest_bin"))] // #1608：唯一消费者 backtest::fill 同门控
 pub(crate) mod shadow;
 /// 短差盈亏桶 + TW 桥（SPEC #287 T3，issue #293）：`CenterOscillationAction` 单源记账
 /// （报告层桶 + `TwEvent::ShortDiff`）+ 恒仓断言（Σ|units| 守恒，违规显式失败）+
 /// 本仓成本基不动断言。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod short_diff_bucket;
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub mod voice;
 
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use super::classifier::recursive_tower::{ElementId, LeveledMove};
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use super::classifier::{self, Classification};
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use super::config::ThetaConfig;
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use super::types::{Bar, BspBits, Order, Pos, Sig, StrictAction, Tick};
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use coverage::{CoverageElement, Vertical};
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use exec::FillSide;
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use risk::{SizingInput, StopInput, StopSide};
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use std::rc::Rc;
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 use voice::{ActState, VoiceSide, VoiceState};
 
 /// 完整结构状态 Sₗ（持仓 × 信号 = 9 状态，对齐 `Origin.FullDefinitionStrategy` 动作类前件）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StrictState {
     pub pos: Pos,
@@ -206,7 +168,6 @@ pub struct StrictState {
 /// 全函数：match 穷尽 9 格（Rust 编译器静态保证穷尽性，对齐 Lean total 证明义务）。
 /// 边界条件：此映射只依赖 `(pos,sig)`，不依赖 config——若 Θ 引入新动作态/状态会翻转
 /// （须 change request，不在 Θ v0 内）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub fn pi_strict(s: StrictState) -> StrictAction {
     match (s.pos, s.sig) {
         (Pos::Flat, Sig::BuySide) => StrictAction::Buy,
@@ -230,14 +191,12 @@ pub fn pi_strict(s: StrictState) -> StrictAction {
 ///
 /// ★诚实：NAV/持仓是账户层运行时状态，不由缠论或 Θ 推导——本结构作为给定 Z 承载
 /// （对齐 piTheta 的 `z : Z` 参数）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountState {
     pub nav: f64,
     pub voice_qty: Vec<u32>,
 }
 
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 impl AccountState {
     /// 取深度 `depth` 声部的当前持仓手数（越界 = 该深度空仓，返回 0）。
     pub fn qty_at(&self, depth: u32) -> u32 {
@@ -268,7 +227,6 @@ impl AccountState {
 /// ★诚实：`bsp`/`stop_in`/`entry`/`signal_index`/`root_side` 由 recog 从 classifier 的
 /// `BspPoint`（路 B，single source）+ bars 读出。本结构作为 recog **输出**承载，
 /// target→exec 链消费它。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[derive(Debug, Clone, Copy)]
 pub struct VoiceDecision {
     pub depth: u32,
@@ -287,7 +245,6 @@ pub struct VoiceDecision {
 ///
 /// 开多（Long）= 买入；开空（Short）= 卖出。平仓方向相反（平多=卖，平空=买）——
 /// 由 `is_exit` 决定是否取反。Flat 无方向（不应到达此函数，调用方保证非 Flat）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn fill_side_of(side: VoiceSide, is_exit: bool) -> Option<FillSide> {
     let base = match side {
         VoiceSide::Long => FillSide::Buy,
@@ -312,7 +269,6 @@ fn fill_side_of(side: VoiceSide, is_exit: bool) -> Option<FillSide> {
 /// 一个声部不会混看反方向买卖点。按 BSP bit-vector 取**最小**成立的类号（1 类先于 2 类
 /// 先于 3 类，spec:54 同 level 顺序）。买卖点非互斥（BspBits 可多位），同一点持多类时取
 /// 最先执行的类（最小类号）。无对应方向任何类 / Flat ⟹ 返回 `u8::MAX`（排最后，非交易点）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn min_bsp_class(bits: &BspBits, side: VoiceSide) -> u8 {
     let (c1, c2, c3) = match side {
         VoiceSide::Long => (bits.buy1, bits.buy2, bits.buy3),
@@ -358,7 +314,6 @@ fn min_bsp_class(bits: &BspBits, side: VoiceSide) -> u8 {
 ///
 /// 边界条件：`decisions` 空 ⟹ 空订单流。某声部 Flat 方向 / 无止损 / 无成交 bar ⟹ 该声部
 /// 跳过（不产出非法订单，对齐 spec「qty<=0 不交易 / 不可交易过滤」）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub fn plan_orders(
     decisions: &[VoiceDecision],
     bars: &[Bar],
@@ -436,7 +391,6 @@ pub fn plan_orders(
 /// 构造开仓订单（target=open 分支）：sizing + 延迟成交 + 止损。
 ///
 /// 返回 `None` 当：方向 Flat / 无结构止损 / qty<=0（不交易）/ 无可交易成交 bar。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn build_open_order(
     d: &VoiceDecision,
     side: VoiceSide,
@@ -509,7 +463,6 @@ fn build_open_order(
 ///
 /// 平仓数量 = 当前持仓 q（全平）。成交 bar 经 `exec::fill_bar_index` 延迟。
 /// 返回 `None` 当：方向 Flat / 无可交易成交 bar。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn build_exit_order(
     d: &VoiceDecision,
     side: VoiceSide,
@@ -535,7 +488,6 @@ fn build_exit_order(
 ///
 /// 边界条件：`signal_index` 越界 ⟹ 用 `(0, signal_index)` 兜底（timestamp 缺省 0，
 /// source_index 退化为 signal_index 本身——仍配合 `ConflictKey` 的 depth 终局键保证全序）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn signal_tie_keys(d: &VoiceDecision, bars: &[Bar]) -> (i64, usize) {
     match bars.get(d.signal_index) {
         Some(b) => (b.timestamp, b.source_index),
@@ -573,7 +525,6 @@ fn signal_tie_keys(d: &VoiceDecision, bars: &[Bar]) -> (i64, usize) {
 /// 驱动——与 runner 的 §9 closePred（`exec::close_pred`，contract-anchored，跨 bar/价格驱动
 /// Stop∨RiskClose）互补（§12 候选冲突互斥化 ≠ §9 关闭谓词，两条不同链环）。认识论 L1（bit-exact
 /// 接线，不验证 Θ 市场有效）；解释器结构本身 L0（[`interp`] 模块）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub fn recognize(
     classification: &Classification,
     bars: &[Bar],
@@ -642,7 +593,6 @@ pub fn recognize(
 /// 二类点载体，3 类止损须读中枢 zg/zd，二者矛盾）；`None` + 3 类 bit ⟹ 拒（3 类判据要求离开
 /// 中枢，蕴含 center 必 `Some(Center(_))`，`None` 即不变量违反）。违反时显式返回 `None`（不用
 /// 零 Center 静默产 `zg=0` 错误止损价）。无 3 类 bit 时 center 不被 `structural_stop` 读，零占位无害。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn build_stop_in(point: &classifier::bsp::BspPoint) -> Option<StopInput> {
     let has_third = point.bits.buy3 || point.bits.sell3;
     let center = match point.center {
@@ -684,7 +634,6 @@ fn build_stop_in(point: &classifier::bsp::BspPoint) -> Option<StopInput> {
 /// 返回 `None` 当：无可交易成交 bar（信号作废，spec:50）/ 含 3 类 bit 但 center=None（[`build_stop_in`]
 /// 不变量违反，显式拒绝不静默）。这两道判据逐字保留旧 recognize_point 语义（runner 诊断
 /// `recog_reject_*` 对照同序：bits→fill→center）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn build_decision(
     cand: &interp::Candidate,
     point: &classifier::bsp::BspPoint,
@@ -732,7 +681,6 @@ fn build_decision(
 /// - `leg`：[`interp::ActiveLeg`]（interpret 的活动集元素；`id` 为合成占位 (level, depth)——
 ///   interpret fold 只读 level/dir/bits 判据，不消费 id/parent_id/lambda，如实标注非 carrier 身份）。
 /// - `snapshot`：入场 [`VoiceDecision`] 快照（𝒟_x 关闭决策复用，exit.rs:132-137 同形态）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[derive(Debug, Clone, Copy)]
 pub struct ActiveVoiceLeg {
     pub depth: u32,
@@ -746,7 +694,6 @@ pub struct ActiveVoiceLeg {
 /// `leg.dir=voice::voice_side(root_side, depth)`（绝对方向）、
 /// `leg.source_index=快照.signal_index`（入场 ρ；候选腿 λ==ρ，interp.rs:112）、
 /// `is_boundary_root=(depth==0)`。输出按 depth 升序（单脊柱赋格树，depth 索引单槽）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub fn held_voice_projection(held: &[Option<exit::HeldVoice>]) -> Vec<ActiveVoiceLeg> {
     held.iter()
         .enumerate()
@@ -811,7 +758,6 @@ pub fn held_voice_projection(held: &[Option<exit::HeldVoice>]) -> Vec<ActiveVoic
 ///   （fail-closed，落 depth=0 根域）。
 /// - 激活 regime 门**不预装**（RF-NR2，026:80：单边上扬 H¹→0）——引擎结构产出（信号决定），
 ///   嵌套产量有效性是关①②后 L2 量测，不预承诺（施工图 §7-1）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub fn recognize_nested(
     classification: &Classification,
     tower: &[Rc<Vec<LeveledMove>>],
@@ -899,7 +845,6 @@ pub fn recognize_nested(
 ///
 /// 候选的真父容器 `pc`（638 附着链：候选元素 `parent` 索引 → 塔内真 Compose 父）；活父 =
 /// `active` 中首个满足四合取余三项的声部（单脊柱 depth 唯一 ⟹ 至多一匹配，`find` 确定）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn live_parent_for<'a>(
     cand: &interp::Candidate,
     cand_elems: &[CoverageElement],
@@ -939,7 +884,6 @@ fn live_parent_for<'a>(
 ///    （左开区间排除兄弟右端点共享：s==lambda 属右侧元素）。
 ///
 /// 多重包含 = 身份模糊 ⟹ `None`（fail-closed 不猜——该候选落 depth=0 根域，不伪造父身份）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn carrier_of_entry(
     tree: &[CoverageElement],
     level: u32,
@@ -970,7 +914,6 @@ fn carrier_of_entry(
 ///
 /// `stop_in`/`entry`/`signal_index`/`bsp`/`level` 同法从 `BspPoint` 零重算读出（同骨架）；
 /// 返回 `None` 的两道判据（无成交 bar / 含 3 类 bit 但 center=None，见 [`build_stop_in`]）逐字保留。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 fn build_child_decision(
     cand: &interp::Candidate,
     point: &classifier::bsp::BspPoint,
@@ -1012,7 +955,6 @@ fn build_child_decision(
 /// （`backtest::dual_ledger`）按 (leg, close) 分腿成交，不先净额。
 ///
 /// [`apply_fill_dual`]: super::super::backtest::dual_ledger::apply_fill_dual
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LegOrder {
     pub order: Order,
@@ -1026,7 +968,6 @@ pub struct LegOrder {
 /// 开仓决策 ⟹ `LegOrder{leg: side, close: false}`（Buy=开多腿 / Sell=开空腿）；
 /// 退出决策 ⟹ `LegOrder{leg: side, close: true}`。冲突排序沿用 [`exec::ConflictKey`]
 /// （退出先/高 level 先/类序/(ts,src)/depth 终局键），订单流唯一确定与 plan_orders 同保证。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub fn plan_orders_dual(
     decisions: &[VoiceDecision],
     bars: &[Bar],
@@ -1044,7 +985,6 @@ pub fn plan_orders_dual(
 /// runner 双账路径消费：depth（声部账索引）/ 入场快照（`record_held_voice`）精确配对——
 /// 不用 runner.rs:2791-2803 的方向匹配近似（多声部 depth 推断是近似，嵌套路径不允许模糊归属）。
 /// 排序与 [`plan_orders`] 同一 [`exec::ConflictKey`] 全序（bit-exact 同键）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 pub fn plan_orders_dual_traced(
     decisions: &[VoiceDecision],
     bars: &[Bar],
@@ -1146,11 +1086,9 @@ pub fn plan_orders_dual_traced(
 /// piTheta 链），不引入新算法——`pi` 复合既有 [`recognize`]（recog）+ [`plan_orders`]（target→
 /// riskProj→exec），与 Origin `piTheta = exec∘proj∘target∘recog` 的四段复合同构。认识论 L1
 /// （Param 索引接线，不验证某 Param 在市场有效——那是 L2/L3）。
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[derive(Debug, Clone, Copy)]
 pub struct StrategyFamily;
 
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 impl StrategyFamily {
     /// 构造策略族（无状态——族由 `pi` 的 Param 参数索引，对齐 `familyOfTheta` 的纯函数族）。
     pub fn family() -> StrategyFamily {
@@ -1182,7 +1120,6 @@ impl StrategyFamily {
     }
 }
 
-#[cfg(not(feature = "s_economic_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;
