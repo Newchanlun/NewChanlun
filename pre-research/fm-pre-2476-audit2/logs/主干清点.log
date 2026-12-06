@@ -1,0 +1,52 @@
+formal_math/Chan/Defs/Level/CarryNine.lean 6
+formal_math/Chan/Proofs/CanonicalTowerExistence.lean 18
+formal_math/Chan/Proofs/CanonicalTowerHistory.lean 7
+formal_math/Chan/Proofs/InterfaceLaws.lean 11
+锁名相关：
+Chan.Defs.Level.CarryNineParams
+Chan.Defs.Level.CarryNineParams._sizeOf_1
+Chan.Defs.Level.CarryNineParams._sizeOf_inst
+Chan.Defs.Level.CarryNineParams.carryBound
+Chan.Defs.Level.CarryNineParams.carryBound.match_1
+Chan.Defs.Level.CarryNineParams.casesOn
+Chan.Defs.Level.CarryNineParams.ctorIdx
+Chan.Defs.Level.CarryNineParams.default
+Chan.Defs.Level.CarryNineParams.entry
+Chan.Defs.Level.CarryNineParams.mk
+Chan.Defs.Level.CarryNineParams.mk._flat_ctor
+Chan.Defs.Level.CarryNineParams.mk.inj
+Chan.Defs.Level.CarryNineParams.mk.injEq
+Chan.Defs.Level.CarryNineParams.mk.noConfusion
+Chan.Defs.Level.CarryNineParams.mk.sizeOf_spec
+Chan.Defs.Level.CarryNineParams.noConfusion
+Chan.Defs.Level.CarryNineParams.noConfusionType
+Chan.Defs.Level.CarryNineParams.rec
+Chan.Defs.Level.CarryNineParams.recOn
+Chan.Defs.Level.CarryNineParams.restart
+Chan.Defs.Level.CarryNineParams.searchLead
+Chan.Defs.Level.CarryNineParams.timing
+Chan.Defs.Level.RestartPolicy
+Chan.Defs.Level.RestartPolicy._sizeOf_1
+Chan.Defs.Level.RestartPolicy._sizeOf_inst
+Chan.Defs.Level.RestartPolicy.afterNine
+Chan.Defs.Level.RestartPolicy.afterNine.sizeOf_spec
+Chan.Defs.Level.RestartPolicy.casesOn
+Chan.Defs.Level.RestartPolicy.ctorIdx
+Chan.Defs.Level.RestartPolicy.noConfusion
+Chan.Defs.Level.RestartPolicy.noConfusionType
+Chan.Defs.Level.RestartPolicy.ofNat
+Chan.Defs.Level.RestartPolicy.ofNat_ctorIdx
+Chan.Defs.Level.RestartPolicy.rec
+Chan.Defs.Level.RestartPolicy.recOn
+Chan.Defs.Level.carryNineRule
+Chan.Defs.Level.nineAt
+Chan.Defs.Level.nineAt._sparseCasesOn_1
+Chan.Defs.Level.nineAt.match_1
+formal_math/formalization.yaml
+87   history_revision: "统一高一级中枢定义为三个连续本级别走势类型存在公共重叠，并在主线保留三套独立 BlockRule 
+279   history_revision: "区分合法分解集合（ValidDecomp）与局部规范分解谓词 Chan.Defs.Level.Is
+1972   history_revision: "在显式确立进位规则参数后，主线将“类记数法唯一分解”写为多级别（连接段，中枢）嵌套树 LevelT
+formal_math/HISTORY.md
+5 - **B-1**（#2323，#2296 修订）：统一高一级中枢定义为三个连续本级别走势类型存在公共重叠，并在主线保留三套独立 Block
+8 - **B-4**（#2323，#2296 修订）：区分合法分解集合（ValidDecomp）与局部规范分解谓词 Chan.Defs.Lev
+35 - **B-32**（#2323，#2296 修订）：在显式确立进位规则参数后，主线将“类记数法唯一分解”写为多级别（连接段，中枢）嵌套树 

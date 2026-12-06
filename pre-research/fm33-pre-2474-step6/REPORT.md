@@ -901,4 +901,6 @@ e2971fbee5f0724fe47a072840a9ea6404719255466feeef0ae6c2194e7d733c  evidence/modul
 
 ### 9.4 镜像提交 SHA
 
-镜像由 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "2474-step6"` 同步至预研镜像分支（`build/` 与 `.lake/` 不随镜像同步；同步脚本产生的提交本身不含该提交自身 SHA，镜像提交 SHA 将在同步完成后回填至本地 `REPORT.md` 末尾并在最终回复中回报）。
+镜像已由 `/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "2474-step6"` 同步至分支 `wip/fm-pre-research-mirror`（`build/` 与 `.lake/` 不随镜像同步；同步提交内容本身不含自身 SHA，以下提交 SHA 系推送并读回核对后写入本地本节）。
+
+镜像提交 SHA：`40558b0795c8f5ad72d95ffcf58b2038ebd858ac`（提交消息：`mirror(pre-research): 2474-step6`；已读回核对 `pre-research/fm33-pre-2474-step6/REPORT.md`、补丁、日志与 6 个新增 Lean 模块）。

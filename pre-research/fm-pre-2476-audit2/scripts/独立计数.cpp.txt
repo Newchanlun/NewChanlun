@@ -1,0 +1,113 @@
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+#include <iostream>
+#include <sstream>
+#include <random>
+using namespace std;
+struct I{int l,h;};
+I meet(I x,I y){return {max(x.l,y.l),min(x.h,y.h)};}
+I hull(I x,I y){return {min(x.l,y.l),max(x.h,y.h)};}
+bool ok(I a){return a.l<=a.h;}
+struct Seg{I b; bool up;};
+struct Stage{int n;Seg x[100];int raw[101];};
+struct Prep{
+ const Stage& v;int n;I c[100];int end[100];
+ Prep(const Stage& a):v(a),n(v.n){
+ for(int s=0;s<n;++s){
+ end[s]=s;if(s+3>n)continue;
+ I z=c[s]=meet(meet(v.x[s].b,v.x[s+1].b),v.x[s+2].b);
+ if(!ok(z))continue;int e=s+3;while(e<n&&ok(meet(z,v.x[e].b)))++e;end[s]=e;}}
+ int first(int s)const{while(s<n&&end[s]==s)s++;return s;}
+ I H(int l,int r,bool onlyZ=false)const{I b=v.x[l].b;for(int j=l+1;j<r;j++)if(!onlyZ||v.x[l].up==v.x[j].up)b=hull(b,v.x[j].b);return b;}
+ bool nine(int s)const{return end[s]>=s+9 && ok(meet(meet(H(s,s+3),H(s+3,s+6)),H(s+6,s+9)));}
+ // 穷举前核、方向和紧邻的离开及回试，再找最早满足扩展的块尾。
+ int normal(int i,int s)const{
+ int e=end[s];if(e==n)return -1;
+ int best=n+1;
+ for(int t=s+3;t<=min(e,s+9);++t){
+ int k=-1;
+ for(bool up:{true,false}) {
+ int shape=-1;
+ for(int j=t-1;j<=t&&j+1<n;++j){
+ const auto &a=v.x[j],&b=v.x[j+1];
+ bool gap=up?a.b.l>c[s].h:a.b.h<c[s].l;
+ bool cross=up?a.b.h>c[s].h:a.b.l<c[s].l;
+ bool back=up?(!b.up && b.b.l>c[s].h):(b.up && b.b.h<c[s].l);
+ if((j!=t||gap)&&cross&&back){shape=j;break;}
+ }
+ if(shape>=s+3){k=shape;break;}}
+ if(k<0)continue;
+ int p=first(k+1);if(p==n||ok(meet(c[s],c[p])))continue;
+ I z=H(s,t,true);
+ for(int j=p+3;j<=min(end[p],p+9)&&j<best;++j){
+ if(!ok(meet(z,H(p,j,true))))continue;
+ bool within=true;for(int b=i;b+9<j;++b)if(end[b]>=b+10){within=false;break;}
+ if(within){best=j;break;}
+ }}
+ return best<=n?best:e;
+ }
+};
+struct Row{array<int,101>a;int m=1;Row(){a[0]=0;}void add(int j){a[m++]=j;}};
+struct Bits{int split=0,kept=0,strictFail=0;};
+Row row(const Prep&p,int rule,Bits*b){
+ Row r;int start=0;
+ for(;;){
+ int i=r.a[r.m-1],s=p.first(start);if(s==p.n)break;
+ int e=p.end[s];
+ if(e>=s+9){
+ bool good=p.nine(s),m=p.end[s+3]>s+3,t=p.end[s+6]>s+6;
+ if(b&&good){if(m&&t){b->split++;for(int k:{s,s+3,s+6})if(p.c[k].l==p.c[k].h){b->strictFail++;break;}}else b->kept++;}
+ if(rule==0||rule==1){
+ if(rule==1&&good&&m&&t){r.add(s+3);r.add(s+6);}
+ r.add(s+9);start=s+9;continue;
+ }
+ if(rule==3){r.add(s+3);if(m)r.add(s+6);if(t)r.add(s+9); start=s+9;continue;}
+ bool found=false;
+ for(int len=9;len<=e-s&&!found;len+=2)for(int a=3;a+6<=len&&!found;a+=2)for(int bb=3;a+bb+3<=len&&!found;bb+=2){
+ int u=s+a,w=u+bb,h=s+len;
+ if(p.first(u)+3>w||p.first(w)+3>h)continue;
+ if(ok(meet(meet(p.H(s,u),p.H(u,w)),p.H(w,h)))){r.add(u);r.add(w);r.add(h);start=h;found=true;}
+ }
+ if(found)continue;
+ }
+ int j=p.normal(i,s);if(j<0)break;r.add(j);start=j;
+ }return r;
+}
+struct Tower{
+ array<array<int,101>,6> rows;int len[6]={},depth=0;
+ Bits b0,all;int seed=0,alt=1,pair=0,even=0,nonlast=0,blocks=0;
+ bool same(const Tower& o)const{if(depth!=o.depth)return false;for(int d=0;d<depth;d++)if(len[d]!=o.len[d]||!equal(rows[d].begin(),rows[d].begin()+len[d],o.rows[d].begin()))return false;return true;}
+ void print()const{cout<<"[";for(int d=0;d<depth;d++){if(d)cout<<";";for(int i=0;i<len[d];i++){if(i)cout<<",";cout<<rows[d][i];}}cout<<"]";}
+};
+void run(Tower& t,const Prep&p,int rule){
+ Bits b;Row r=row(p,rule,&b);int d=t.depth;
+ if(!d)t.b0=b;t.all.split+=b.split;t.all.kept+=b.kept;if(r.m==1)return;
+ Stage up;up.n=r.m-1;
+ for(int j=0;j<r.m;j++)t.rows[d][j]=up.raw[j]=p.v.raw[r.a[j]];
+ for(int j=0;j<up.n;j++){
+ int l=r.a[j],h=r.a[j+1];up.x[j]={p.H(l,h),p.v.x[l].up};
+ if(!d){if((h-l)%2==0){t.even++;if(j+1<up.n)t.nonlast++;}if(j&&up.x[j-1].up==up.x[j].up)t.alt=0;}
+ }
+ Prep q(up);if(!d){t.seed=q.first(0)<up.n;t.pair=up.n>=2;t.blocks=up.n;}t.len[d]=r.m;t.depth++;run(t,q,rule);
+}
+struct Stat{
+ long long n=0,trig=0,alltrig=0,split=0,kept=0,strictFail=0,splitAll=0,keepAll=0,diff[2]={},depth[2][6]={},seed[2]={},alt[2]={},pair[2]={},ap[2]={},even[2]={},eb[2]={},blocks[2]={},nl[2]={},oneToTwo=0;
+ void collect(const Stage&v,bool show=false){Prep p(v);Tower t[4];for(int a=0;a<4;a++)run(t[a],p,a);n++;
+ if(show){for(auto&a:t){a.print();cout<<" ";}int s=p.first(0);if(s+9<=p.n)cout<<"九段="<<p.nine(s)<<" 三组="<<(p.end[s]>s)<<(p.end[s+3]>s+3)<<(p.end[s+6]>s+6);cout<<endl;}
+ auto& a=t[1];trig+=a.b0.split!=0;alltrig+=a.all.split!=0;split+=a.b0.split;kept+=a.b0.kept;strictFail+=a.b0.strictFail;splitAll+=a.all.split;keepAll+=a.all.kept;
+ for(int j:{0,1}){auto&z=t[j];depth[j][z.depth]++;seed[j]+=z.seed;alt[j]+=z.alt;pair[j]+=z.pair;ap[j]+=z.alt*z.pair;even[j]+=z.even>0;eb[j]+=z.even;blocks[j]+=z.blocks;nl[j]+=z.nonlast!=0;diff[j]+=!a.same(t[2+j]);}
+ oneToTwo+=t[0].depth==1&&t[1].depth>=2;
+ }
+ void print(int len){cout<<"段数 "<<len<<" 输入 "<<n<<" 首层触发 "<<trig<<" 全层触发 "<<alltrig<<" 首层分 "<<split<<" 留 "<<kept<<" 严格失败 "<<strictFail<<" 全层分 "<<splitAll<<" 留 "<<keepAll<<" 不同重组 "<<diff[0]<<" 不同跳窗 "<<diff[1]<<" 一层变多层 "<<oneToTwo<<endl;
+ for(int j:{0,1}){cout<<(j?"洁净":"现行")<<" 成核 "<<seed[j]<<" 交替 "<<alt[j]<<" 成对 "<<pair[j]<<" 成对且交替 "<<ap[j]<<" 含偶 "<<even[j]<<" 非末偶 "<<nl[j]<<" 偶块 "<<eb[j]<<" 总块 "<<blocks[j]<<" 塔深";for(auto h:depth[j])cout<<" "<<h;cout<<endl;}}
+};
+Stage v;Stat counts[13];
+void enumerate(int len,int x,bool up){if(len>=9){v.n=len;counts[len].collect(v);}if(len==12)return;for(int y=0;y<=5;y++)if(up?y>x:y<x){v.x[len]={{min(x,y),max(x,y)},up};enumerate(len+1,y,!up);}}
+int main(int argc,char**argv){for(int i=0;i<=100;i++)v.raw[i]=i;string mode=argv[1];
+ if(mode=="短"){for(int x=0;x<=5;x++)for(bool up:{true,false})enumerate(0,x,up);for(int n=9;n<=12;n++)counts[n].print(n);}
+ if(mode=="随机"){mt19937_64 g(31997041);auto u=[&](int a,int b){return uniform_int_distribution<int>(a,b)(g);};v.n=60;Stat stat;for(int i=0;i<25000;i++){int x=u(0,15);bool up=u(0,1);if(!x)up=true;if(x==15)up=false;for(int j=0;j<60;j++){int y=up?u(x+1,15):u(0,x-1);v.x[j]={{min(x,y),max(x,y)},up};up=!up;x=y;}stat.collect(v);}stat.print(60);}
+ if(mode=="见证"){string line;while(getline(cin,line)){istringstream in(line);string tag;in>>tag;int x,y;v.n=0;if(tag=="规格"){int b;while(in>>b>>x>>y)v.x[v.n++]={{x,y},bool(b)};}else{in>>x;while(in>>y){v.x[v.n++]={{min(x,y),max(x,y)},y>x};x=y;}} cout<<tag<<" "<<v.n<<" ";Stat st;st.collect(v,true);}}
+}

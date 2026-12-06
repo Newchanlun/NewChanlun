@@ -1,0 +1,277 @@
+def wC1Prices9 : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
+
+def wC1Zigzag9 : Zigzag Nat := mkZigzag wC1Prices9 rfl rfl
+
+theorem wC1ShortestL0Diff9_spec
+    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wC1Zigzag9.val)
+    (tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wC1Zigzag9.val) :
+    wC1Zigzag9.val.items.length = 9 ∧
+    cleanNineAt wC1Zigzag9.val.items 0 = true ∧
+    tCarry.val.cuts = [[0, 9]] ∧
+    tClean.val.cuts = [[0, 3, 6, 9]] ∧
+    evalTowerCuts regroupRule .firstSegment wC1Zigzag9.val = [[0, 3, 6, 9]] ∧
+    evalTowerCuts dropRule .firstSegment wC1Zigzag9.val = [[0, 3, 6, 9]] :=
+  ⟨rfl, rfl,
+   carry_unique_cuts_of_witness .firstSegment wC1Zigzag9.val [[0, 9]] rfl rfl rfl rfl rfl tCarry,
+   cleanSplit_unique_cuts_of_witness .firstSegment wC1Zigzag9.val [[0, 3, 6, 9]] rfl rfl rfl rfl rfl tClean,
+   rfl, rfl⟩
+
+end WitnessC1
+
+/-! ## C2 某一组不成核时的分歧见证（底层 9 段 / 11 段 / 13 段，及非共端上层 9 段） -/
+
+section WitnessC2
+
+/-- 底层 9 段 `Zigzag Nat`：九段同核延伸、`nineAt = true`，首中两组成核、末组 `[6,9)` 不成核。 -/
+def wC2NonClean9Prices : List Nat := [0, 2, 0, 2, 0, 3, 2, 3, 0, 1]
+
+def wC2NonClean9 : Zigzag Nat := mkZigzag wC2NonClean9Prices rfl rfl
+
+theorem wC2NonClean9_spec
+    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wC2NonClean9.val)
+    (tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wC2NonClean9.val) :
+    wC2NonClean9.val.items.length = 9 ∧
+    nineAt wC2NonClean9.val.items 0 = true ∧
+    Center.CanSeedCenter wC2NonClean9.val.items 0 = true ∧
+    Center.CanSeedCenter wC2NonClean9.val.items 3 = true ∧
+    Center.CanSeedCenter wC2NonClean9.val.items 6 = false ∧
+    cleanNineAt wC2NonClean9.val.items 0 = false ∧
+    tCarry.val.cuts = [[0, 9]] ∧
+    tClean.val.cuts = [[0, 9]] ∧
+    (∃ tR : LocalCanonicalDecomp regroupRule .firstSegment wC2NonClean9.val, tR.val.cuts = []) ∧
+    (∃ tD : LocalCanonicalDecomp dropRule .firstSegment wC2NonClean9.val, tD.val.cuts = [[0, 3, 6]]) ∧
+    evalTowerCuts regroupRule .firstSegment wC2NonClean9.val = [] ∧
+    evalTowerCuts dropRule .firstSegment wC2NonClean9.val = [[0, 3, 6]] :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl,
+   carry_unique_cuts_of_witness .firstSegment wC2NonClean9.val [[0, 9]] rfl rfl rfl rfl rfl tCarry,
+   cleanSplit_unique_cuts_of_witness .firstSegment wC2NonClean9.val [[0, 9]] rfl rfl rfl rfl rfl tClean,
+   ⟨mkLocalCanonicalOfCuts regroupRule .firstSegment wC2NonClean9.val [] rfl rfl rfl rfl rfl,
+    mkLocalCanonicalOfCuts_cuts ..⟩,
+   ⟨mkLocalCanonicalOfCuts dropRule .firstSegment wC2NonClean9.val [[0, 3, 6]] rfl rfl rfl rfl rfl,
+    mkLocalCanonicalOfCuts_cuts ..⟩,
+   rfl, rfl⟩
+
+/-- 将 `wC2NonClean9` 延续至 11 段：`regroupRule` 等到第 11 段按 3+3+5 三分，`cleanSplitRule` 保持 9 段一块。 -/
+def wC2NonClean11Prices : List Nat := [0, 2, 0, 2, 0, 3, 2, 3, 0, 1, 0, 1]
+
+def wC2NonClean11 : Zigzag Nat := mkZigzag wC2NonClean11Prices rfl rfl
+
+theorem wC2NonClean11_spec
+    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wC2NonClean11.val)
+    (tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wC2NonClean11.val) :
+    wC2NonClean11.val.items.length = 11 ∧
+    nineAt wC2NonClean11.val.items 0 = true ∧
+    cleanNineAt wC2NonClean11.val.items 0 = false ∧
+    tCarry.val.cuts = [[0, 9]] ∧
+    tClean.val.cuts = [[0, 9]] ∧
+    (∃ tR : LocalCanonicalDecomp regroupRule .firstSegment wC2NonClean11.val, tR.val.cuts = [[0, 3, 6, 11]]) ∧
+    (∃ tD : LocalCanonicalDecomp dropRule .firstSegment wC2NonClean11.val, tD.val.cuts = [[0, 3, 6]]) ∧
+    evalTowerCuts regroupRule .firstSegment wC2NonClean11.val = [[0, 3, 6, 11]] ∧
+    evalTowerCuts dropRule .firstSegment wC2NonClean11.val = [[0, 3, 6]] :=
+  ⟨rfl, rfl, rfl,
+   carry_unique_cuts_of_witness .firstSegment wC2NonClean11.val [[0, 9]] rfl rfl rfl rfl rfl tCarry,
+   cleanSplit_unique_cuts_of_witness .firstSegment wC2NonClean11.val [[0, 9]] rfl rfl rfl rfl rfl tClean,
+   ⟨mkLocalCanonicalOfCuts regroupRule .firstSegment wC2NonClean11.val [[0, 3, 6, 11]] rfl rfl rfl rfl rfl,
+    mkLocalCanonicalOfCuts_cuts ..⟩,
+   ⟨mkLocalCanonicalOfCuts dropRule .firstSegment wC2NonClean11.val [[0, 3, 6]] rfl rfl rfl rfl rfl,
+    mkLocalCanonicalOfCuts_cuts ..⟩,
+   rfl, rfl⟩
+
+/-- 底层 13 段 `Zigzag Nat`：`cleanSplit`、`regroup`、`drop` 给出互不相同的三条第 0 层切点行，
+    展示 `dropRule` 丢弃 `[6,9)` 后从 `minStart = 9` 续接出偶数长块 `[6,12)`。 -/
+def wC2NonClean13Prices : List Nat := [0, 5, 3, 5, 3, 5, 4, 5, 2, 3, 2, 3, 0, 1]
+
+def wC2NonClean13 : Zigzag Nat := mkZigzag wC2NonClean13Prices rfl rfl
+
+theorem wC2NonClean13DropSkip_spec
+    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wC2NonClean13.val)
+    (tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wC2NonClean13.val) :
+    wC2NonClean13.val.items.length = 13 ∧
+    nineAt wC2NonClean13.val.items 0 = true ∧
+    Center.CanSeedCenter wC2NonClean13.val.items 0 = true ∧
+    Center.CanSeedCenter wC2NonClean13.val.items 3 = true ∧
+    Center.CanSeedCenter wC2NonClean13.val.items 6 = false ∧
+    tCarry.val.cuts = [[0, 9, 12]] ∧
+    tClean.val.cuts = [[0, 9, 12]] ∧
+    (∃ tR : LocalCanonicalDecomp regroupRule .firstSegment wC2NonClean13.val, tR.val.cuts = [[0, 3, 6, 11]]) ∧
+    (∃ tD : LocalCanonicalDecomp dropRule .firstSegment wC2NonClean13.val, tD.val.cuts = [[0, 3, 6, 12]]) ∧
+    evalTowerCuts regroupRule .firstSegment wC2NonClean13.val = [[0, 3, 6, 11]] ∧
+    evalTowerCuts dropRule .firstSegment wC2NonClean13.val = [[0, 3, 6, 12]] :=
+  ⟨rfl, rfl, rfl, rfl, rfl,
+   carry_unique_cuts_of_witness .firstSegment wC2NonClean13.val [[0, 9, 12]] rfl rfl rfl rfl rfl tCarry,
+   cleanSplit_unique_cuts_of_witness .firstSegment wC2NonClean13.val [[0, 9, 12]] rfl rfl rfl rfl rfl tClean,
+   ⟨mkLocalCanonicalOfCuts regroupRule .firstSegment wC2NonClean13.val [[0, 3, 6, 11]] rfl rfl rfl rfl rfl,
+    mkLocalCanonicalOfCuts_cuts ..⟩,
+   ⟨mkLocalCanonicalOfCuts dropRule .firstSegment wC2NonClean13.val [[0, 3, 6, 12]] rfl rfl rfl rfl rfl,
+    mkLocalCanonicalOfCuts_cuts ..⟩,
+   rfl, rfl⟩
+
+/-- 非共端 9 段一般段列（模拟上层）：中组 `[3,6)` 不成核、首末两组成核，且 `nineAt = true`。
+    同时说明 `zigzag_window9_imp_mid_seed` 不能推广到非共端上层。 -/
+def wC2UpperMidFail9 : List (Seg Nat) :=
+  segsOfSpecs [
+    (true, 0, 10), (false, 0, 10), (true, 0, 10),
+    (false, 0, 1), (true, 2, 3), (false, 4, 5),
+    (true, 4, 6), (false, 4, 6), (true, 4, 6)
+  ]
+
+theorem wC2UpperMidFail9_spec :
+    wC2UpperMidFail9.length = 9 ∧
+    (Center.window? wC2UpperMidFail9 0 9).isSome = true ∧
+    nineAt wC2UpperMidFail9 0 = true ∧
+    Center.CanSeedCenter wC2UpperMidFail9 0 = true ∧
+    Center.CanSeedCenter wC2UpperMidFail9 3 = false ∧
+    Center.CanSeedCenter wC2UpperMidFail9 6 = true ∧
+    cleanNineAt wC2UpperMidFail9 0 = false ∧
+    evalLocalRow (carryNineRule CarryNineParams.default) 1 wC2UpperMidFail9 = [0, 9] ∧
+    evalLocalRow cleanSplitRule 1 wC2UpperMidFail9 = [0, 9] ∧
+    evalLocalRow regroupRule 1 wC2UpperMidFail9 = [0] ∧
+    evalLocalRow dropRule 1 wC2UpperMidFail9 = [0, 3, 9] :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 非共端 9 段一般段列（模拟上层）：中组 `[3,6)` 与末组 `[6,9)` 均不成核，且 `nineAt = true`。 -/
+def wC2UpperMidLastFail9 : List (Seg Nat) :=
+  segsOfSpecs [
+    (true, 0, 10), (false, 0, 10), (true, 0, 10),
+    (false, 0, 1), (true, 2, 3), (false, 4, 5),
+    (true, 4, 5), (false, 6, 7), (true, 8, 9)
+  ]
+
+theorem wC2UpperMidLastFail9_spec :
+    wC2UpperMidLastFail9.length = 9 ∧
+    (Center.window? wC2UpperMidLastFail9 0 9).isSome = true ∧
+    nineAt wC2UpperMidLastFail9 0 = true ∧
+    Center.CanSeedCenter wC2UpperMidLastFail9 0 = true ∧
+    Center.CanSeedCenter wC2UpperMidLastFail9 3 = false ∧
+    Center.CanSeedCenter wC2UpperMidLastFail9 6 = false ∧
+    cleanNineAt wC2UpperMidLastFail9 0 = false ∧
+    evalLocalRow (carryNineRule CarryNineParams.default) 1 wC2UpperMidLastFail9 = [0, 9] ∧
+    evalLocalRow cleanSplitRule 1 wC2UpperMidLastFail9 = [0, 9] ∧
+    evalLocalRow regroupRule 1 wC2UpperMidLastFail9 = [0] ∧
+    evalLocalRow dropRule 1 wC2UpperMidLastFail9 = [0, 3] :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+end WitnessC2
+
+/-! ## C3 非共端上层反例：九段同核且三组成核，但三凸包无公共交（`nineAt = false`） -/
+
+section WitnessC3
+
+def wC3UpperWindow9NotNineAt : List (Seg Nat) :=
+  segsOfSpecs [
+    (true, 0, 10), (false, 0, 10), (true, 0, 10),
+    (false, 0, 1), (true, 0, 1), (false, 0, 1),
+    (true, 9, 10), (false, 9, 10), (true, 9, 10)
+  ]
+
+theorem wC3UpperWindow9NotNineAt_spec :
+    wC3UpperWindow9NotNineAt.length = 9 ∧
+    (Center.window? wC3UpperWindow9NotNineAt 0 9).isSome = true ∧
+    Center.CanSeedCenter wC3UpperWindow9NotNineAt 0 = true ∧
+    Center.CanSeedCenter wC3UpperWindow9NotNineAt 3 = true ∧
+    Center.CanSeedCenter wC3UpperWindow9NotNineAt 6 = true ∧
+    nineAt wC3UpperWindow9NotNineAt 0 = false ∧
+    cleanNineAt wC3UpperWindow9NotNineAt 0 = false ∧
+    cleanSplitRule.rank 1 wC3UpperWindow9NotNineAt [] 0 9 = some 0 ∧
+    cleanSplitRule.confirmed 1 wC3UpperWindow9NotNineAt [] 0 9 = true ∧
+    evalLocalRow (carryNineRule CarryNineParams.default) 1 wC3UpperWindow9NotNineAt = [0, 9] ∧
+    evalLocalRow cleanSplitRule 1 wC3UpperWindow9NotNineAt = [0, 9] ∧
+    evalLocalRow regroupRule 1 wC3UpperWindow9NotNineAt = [0] ∧
+    evalLocalRow dropRule 1 wC3UpperWindow9NotNineAt = [0, 3, 6, 9] :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+end WitnessC3
+
+/-! ## C4 第 1 层及更高层：最短 13 段分歧与全部一般包含性否定反例 -/
+
+section WitnessC4
+
+/-- C4 最短第 1 层分歧见证（13 段，价域 0 至 5）：
+    `carry` 无第 1 层（深度 1），`cleanSplit` 出现第 1 层 `[0, 9]`（深度 2）。
+    配合 `zigzag_len_le_12_no_l1_cuts`，13 段为全价域精确最短长度。 -/
+def wC4ShortestL1Diff13Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 5, 4, 5, 2, 3]
+
+def wC4ShortestL1Diff13 : Zigzag Nat := mkZigzag wC4ShortestL1Diff13Prices rfl rfl
+
+theorem wC4ShortestL1Diff13_spec
+    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wC4ShortestL1Diff13.val)
+    (tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wC4ShortestL1Diff13.val) :
+    wC4ShortestL1Diff13.val.items.length = 13 ∧
+    tCarry.val.cuts = [[0, 9, 12]] ∧
+    tClean.val.cuts = [[0, 3, 6, 9, 12], [0, 9]] ∧
+    tCarry.val.cuts.length = 1 ∧
+    tClean.val.cuts.length = 2 ∧
+    tCarry.val.cuts[1]? = none ∧
+    tClean.val.cuts[1]? = some [0, 9] := by
+  have hc := carry_unique_cuts_of_witness .firstSegment wC4ShortestL1Diff13.val [[0, 9, 12]] rfl rfl rfl rfl rfl tCarry
+  have hs := cleanSplit_unique_cuts_of_witness .firstSegment wC4ShortestL1Diff13.val [[0, 3, 6, 9, 12], [0, 9]] rfl rfl rfl rfl rfl tClean
+  exact ⟨rfl, hc, hs, by simp [hc], by simp [hs], by simp [hc], by simp [hs]⟩
+
+/-- C4 塔深非单调反例（23 段）：主干现行深度 2，而 `cleanSplitRule` 反为深度 1。 -/
+def wC4CarryDeeper23Prices : List Nat :=
+  [4, 13, 7, 14, 8, 9, 3, 11, 8, 12, 10, 15, 7, 9, 0, 15, 12, 14, 2, 6, 3, 5, 0, 2]
+
+def wC4CarryDeeper23 : Zigzag Nat := mkZigzag wC4CarryDeeper23Prices rfl rfl
+
+theorem wC4CarryDeeper23_spec
+    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wC4CarryDeeper23.val)
+    (tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wC4CarryDeeper23.val) :
+    wC4CarryDeeper23.val.items.length = 23 ∧
+    tCarry.val.cuts = [[0, 9, 12, 15, 18, 22], [0, 18]] ∧
+    tClean.val.cuts = [[0, 3, 6, 9, 12, 15, 18, 22]] ∧
+    tCarry.val.cuts.length = 2 ∧
+    tClean.val.cuts.length = 1 ∧
+    tCarry.val.cuts[1]? = some [0, 18] ∧
+    tClean.val.cuts[1]? = none := by
+  have hc := carry_unique_cuts_of_witness .firstSegment wC4CarryDeeper23.val
+    [[0, 9, 12, 15, 18, 22], [0, 18]] rfl rfl rfl rfl rfl tCarry
+  have hs := cleanSplit_unique_cuts_of_witness .firstSegment wC4CarryDeeper23.val
+    [[0, 3, 6, 9, 12, 15, 18, 22]] rfl rfl rfl rfl rfl tClean
+  exact ⟨rfl, hc, hs, by simp [hc], by simp [hs], by simp [hc], by simp [hs]⟩
+
+/-- C4 第 1 层切点集互不包含反例（25 段）：两者均深度 2，但 `carry` L1 为 `[0, 19]`，`clean` L1 为 `[0, 9]`。 -/
+def wC4IncompL1_25Prices : List Nat :=
+  [8, 6, 8, 5, 6, 1, 7, 4, 8, 0, 1, 0, 3, 2, 4, 3, 6, 4, 8, 6, 8, 7, 8, 5, 6, 3]
+
+def wC4IncompL1_25 : Zigzag Nat := mkZigzag wC4IncompL1_25Prices rfl rfl
+
+theorem wC4IncompL1_25_spec
+    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wC4IncompL1_25.val)
+    (tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wC4IncompL1_25.val) :
+    wC4IncompL1_25.val.items.length = 25 ∧
+    tCarry.val.cuts = [[0, 9, 12, 19, 23], [0, 19]] ∧
+    tClean.val.cuts = [[0, 3, 6, 9, 12, 19, 23], [0, 9]] ∧
+    (¬ ∀ x ∈ [0, 19], x ∈ [0, 9]) ∧
+    (¬ ∀ x ∈ [0, 9], x ∈ [0, 19]) := by
+  have hc := carry_unique_cuts_of_witness .firstSegment wC4IncompL1_25.val
+    [[0, 9, 12, 19, 23], [0, 19]] rfl rfl rfl rfl rfl tCarry
+  have hs := cleanSplit_unique_cuts_of_witness .firstSegment wC4IncompL1_25.val
+    [[0, 3, 6, 9, 12, 19, 23], [0, 9]] rfl rfl rfl rfl rfl tClean
+  exact ⟨rfl, hc, hs, by decide, by decide⟩
+
+/-- C4 / C1 仅高层触发三分反例（41 段）：第 0 层完全相同，仅在第 1 层触发洁净九段三分。 -/
+def wC4UpperOnly41Prices : List Nat :=
+  [10, 12, 10, 12, 0, 4, 0, 9, 7, 13, 1, 6, 4, 14, 7, 10, 5, 14, 0, 5, 4, 6,
+   2, 7, 5, 15, 10, 11, 8, 9, 8, 10, 5, 15, 10, 15, 0, 5, 2, 13, 12, 13]
+
+def wC4UpperOnly41 : Zigzag Nat := mkZigzag wC4UpperOnly41Prices rfl rfl
+
+theorem wC4UpperOnly41_spec
+    (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wC4UpperOnly41.val)
+    (tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wC4UpperOnly41.val) :
+    wC4UpperOnly41.val.items.length = 41 ∧
+    tCarry.val.cuts = [[0, 4, 7, 10, 13, 21, 25, 28, 36, 39], [0, 39]] ∧
+    tClean.val.cuts = [[0, 4, 7, 10, 13, 21, 25, 28, 36, 39], [0, 10, 25, 39]] ∧
+    tCarry.val.cuts[0]? = tClean.val.cuts[0]? ∧
+    tCarry.val.cuts[1]? ≠ tClean.val.cuts[1]? := by
+  have hc := carry_unique_cuts_of_witness .firstSegment wC4UpperOnly41.val
+    [[0, 4, 7, 10, 13, 21, 25, 28, 36, 39], [0, 39]] rfl rfl rfl rfl rfl tCarry
+  have hs := cleanSplit_unique_cuts_of_witness .firstSegment wC4UpperOnly41.val
+    [[0, 4, 7, 10, 13, 21, 25, 28, 36, 39], [0, 10, 25, 39]] rfl rfl rfl rfl rfl tClean
+  exact ⟨rfl, hc, hs, by simp [hc, hs], by simp [hc, hs]⟩
+
+end WitnessC4
+
+/-! ## E 项超过九段（12 段、15 段、18 段同核震荡）行为内核见证 -/
+
+section WitnessEOverNine

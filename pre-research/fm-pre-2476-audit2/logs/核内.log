@@ -1,0 +1,1150 @@
+定理 ChanExplore.CleanSplit2476.Laws Chan.Defs.Level.CarryNineParams.default.eq_1 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitScore_dual [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs _private.ChanExplore.CleanSplit2476.Defs.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_3.eq_2 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_l0_collapse_of_runs [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_11 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.earlyTimingPullback_false_of_window9._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_13 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_7 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wEOverNine12._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.ready.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_10 []
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_samples_51_60 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_regroup_drop_l0_eq_of_cleanNine [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_11 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_16 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.mem_validTriSplits_iff._simp_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_btc_full_126_carry [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkDropState_snoc [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_5 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_len3_at_end._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_41 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.invalid.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_samples_21_30 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_det._proof_1_6 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_51 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_17 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.CleanSplitState.Valid.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9._simp_1_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_zero_unique [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.mid.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4ShortestL1Diff13._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkDropState.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass_fresh_eq_one_prefix._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.bottom_ascend_row_eq_lc._simp_1_1 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.mkZigzag._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._simp_1_26 [propext]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.takeWhile_append_of_lt [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_coarsen_upper_seeds._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.walkCleanSplitState_valid.match_3.eq_1 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanNineAt_prefix._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_eq_carry_tower_iff._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean11_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.clamp_mem_of_overlaps [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_adj_eq [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_18 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_15 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._simp_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_len3_at_end._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkRegroupState_snoc [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9._proof_1_10 [propext,
+ Quot.sound]
+生成的不安全常量 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.ctorIdx._impl
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_21 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.evalCleanSplitState_mapEmb [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.walkCleanSplitState_invalid [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_3.eq_4 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_5 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_28 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.cleanSplit_eq_carry_of_len_le_8._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_seeded._proof_1_5 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_3.eq_1 []
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.checkTowerMatch._proof_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.list_findSome?_eq_none []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_22 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_1 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_eq_carry_tower_iff [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_10 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass_fresh_gt9_none._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_6 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_9 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_coarsen_upper_seeds._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitScore.match_1.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_12 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass_fresh_eq_one_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_class_zero._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_44 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_contracts._simp_1_3 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.walkCleanSplitState_mapEmb [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.extRun_prefix_of_lt._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.collapseCleanNineSplits._proof_3 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.earlyTimingPullback_false_of_window9 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.CleanSplitState.Valid.eq_4 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_21 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_3.eq_3 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.mid.inj []
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_3.eq_3 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.extRun_prefix_of_lt._proof_1_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_13 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_29 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitScore_le_two [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.earlyTimingPullback_false_of_window9._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.window?_extRun_isSome._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_14 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_seeded._proof_1_7 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_det._proof_1_7 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.bottom_ascend_row_eq_lc [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws Chan.Defs.Level.carryStart.eq_1 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_32 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC1Zigzag9._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_det._proof_1_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_btc_14_chains [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_1 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_26 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_prefix._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_23 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_class_zero [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Level.carryClass.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_10 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_sub._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_18 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window?_eq_some_of_extRun._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.earlyTimingPullback_false_of_window9._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4ShortestL1Diff13._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_15 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.mem_validTriSplits_iff._simp_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.canSeedCenter_dual [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_l1_of_len_le_3._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.evalCleanSplitState_valid [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.hullInterval_ge_lo_of_all [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_walk_expand_carry._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.last.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_5 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_zero_unique._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_53 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_mem [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_31 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_15 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.ready.inj []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_mirrorInvariant [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4IncompL1_25._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_adj_eq._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback._proof_1_9 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_14 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_valid._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_coarsen_upper_seeds._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.bottom_ascend_row_eq_lc._simp_1_2 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_20 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.earlyTimingPullback_false_of_le3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_coarsen_upper_seeds [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean13._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkCleanSplitState_snoc [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_21 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.ready.injEq [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_46 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_regroup_drop_l0_of_runs [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_13 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits_even_block_count_eq._proof_1_5 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_len_le_12_no_l1_cuts [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_23 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.extRun_prefix_of_lt._proof_1_6 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.bottom_ascend_row_eq_lc._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_20 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.CleanSplitState.Valid.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits_even_block_count_eq._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.mkTowerOfCuts.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.emit3.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.invalid.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_15 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.canSeedCenter_prefix [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable [propext, Classical.choice, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_range_indep_dir [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean11._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_19 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_7 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_15 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_24 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.hullInterval_contains_mem [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_contracts._simp_1_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_30 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_17 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_4 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_55 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_walk_expand_carry._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_12 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_16 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.emit3.injEq [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_15 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_1.eq_1 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_21 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_det [propext, Classical.choice, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_16 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.mkZigzag._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.CleanSplitState.Valid.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_seeded [propext, Classical.choice, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_12 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_len3_at_end._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.last.inj []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanNineAt_imp_nineAt [propext]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Level.carryClass.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_dual [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass_fresh_gt9_none [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._simp_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_3.eq_2 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.segsOfPrices._proof_1 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_8 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Level.carryScore.match_1.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_4 []
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_zero_unique._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_13 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits_even_block_count_eq._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_9 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_33 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean13DropSkip_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.expandCleanNineSplits_eq_self_iff._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_16 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_4 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.collapseCleanNineSplits._proof_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.validTriSplits_nine []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanNineAt_imp_seeds [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_29 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.mem_validTriSplits_iff._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.walkCleanSplitState.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_11 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.winners_eq_of_rank_eq [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_5 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.cleanSplit_eq_carry_of_len_le_8 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_24 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_10 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Level.carryScore.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2UpperMidFail9_spec [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_22 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_len3_at_end._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_19 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_18 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_7 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_17 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._simp_1_15 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigStart_mem_range [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_1.eq_2 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_15 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_walk_expand_carry._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.List.filter.match_1.eq_2 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkRegroupState.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_19 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_9 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.last.injEq [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_5 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_valid [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.window9_of_window_ge9._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_20 []
+定理 ChanExplore.CleanSplit2476.Relations Chan.Defs.Alt.Seg.zigStart.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.window9_of_window_ge9._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_40 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws Chan.Defs.Level.carrySeed?.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.regroup_drop_rank_eq_cleanSplit_of_noWindow9._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_19 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitClass_mapEmb [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.earlyTimingPullback_false_of_window9._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.expandCleanNineSplits_cons_head [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.walkCleanSplitState.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_20 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.fresh.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_16 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window?_eq_some_of_extRun._proof_1_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanNineAt_prefix._proof_1_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4CarryDeeper23._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.stepRegroupState.match_1.eq_2 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.mid.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Center.CanSeedCenter.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_det._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_22 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Level.BlockRule.coarsen.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_9 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_8 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_sub [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.btcFull126Base._proof_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_prefix._proof_1_5 [propext,
+ Quot.sound]
+生成的不安全常量 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.ctorIdx._impl
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_2 []
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass_fresh_gt9_none._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitConfirmed_mapEmb [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.mkLocalCanonicalOfCuts.eq_1 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.checkTowerMatch._proof_3 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.mem_takeWhile_eq_true [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits.eq_def [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_18 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs Chan.Defs.Alt.CutChain.mk.congr_simp []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_15 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_43 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_contracts._simp_1_2 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wEOverNine15._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass_fresh_gt9_none._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplitClass.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_16 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_33 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_score_info [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4IncompL1_25_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.evalRegroupState_cons [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_l0_collapse_of_runs._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_21 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_49 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_29 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_btc_full_126_regroup_drop [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_10 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_4 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._simp_1_27 [propext]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_btc_full_126_clean [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_11 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.mem_validTriSplits_iff [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.emit2.inj []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_12 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_coarsen_upper_seeds._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean9._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_10 []
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC3UpperWindow9NotNineAt_spec [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.window?_extRun_isSome [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.extRun_prefix_of_lt._proof_1_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_seeded._proof_1_6 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.List.filter.match_1.eq_1 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_3.eq_2 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_6 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_14 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_7 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._simp_1_25 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_eq_carry_of_not_cleanNine [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_13 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.evalCleanSplitState_cons [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.hullInterval_contains_init [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_8 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitRule.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.mkLocalCanonicalOfCuts._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_30 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_9 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_20 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass_fresh_eq_one_prefix._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanNineAt_imp_window9 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4UpperOnly41._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_eq_carry_tower_iff._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_zero_unique._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_carry_no_l1._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_17 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.evalDropState_cons [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2UpperMidLastFail9_spec [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.collapseCleanNineSplits.eq_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_14 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.emit3.inj []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_regroup_drop_tower_eq_of_cleanNine [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitScore.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplitClass.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.collapseCleanNineSplits.eq_def [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_13 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.collapseCleanNineSplits.eq_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_samples_31_40 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.takeWhile_append_of_lt._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkRegroupState.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_1 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_l1_of_len_le_3 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4CarryDeeper23._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Level.BlockRule.coarsen.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_10 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_l1_of_len_le_3 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits_even_block_count_eq._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean9._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.canSeedCenter_mapEmb [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_13 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.evalCleanSplitState.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Level.carryScore.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplitScore.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_9 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wEOverNine15._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9._simp_1_3 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.last.injEq [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_11 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_1.eq_1 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.canSeedCenter_prefix._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_42 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.fresh.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.extRun_prefix_of_lt._proof_1_5 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.extRun_prefix_of_lt [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplitScore.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean13._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_walk_expand_carry._proof_1_9 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_16 []
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_3.eq_4 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_32 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_57 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.extRun_prefix_of_lt._proof_1_4 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_stage_expand_collapse [propext,
+ Classical.choice,
+ Quot.sound]
+生成的不安全常量 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.ctorIdx._impl
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_31 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_7 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_22 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_12 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_56 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_16 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.emit2.injEq [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wEOverNine18._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_sub._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.walkCleanSplitState_valid [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.walkCleanSplitState_valid.match_3.eq_2 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitScore_le_two._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_valid._proof_1_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.winners_singleton_of_unique_rank._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_walk_expand_carry [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_47 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs _private.ChanExplore.CleanSplit2476.Defs.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_3._arg_pusher []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_8 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wEOverNine18._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_eq_carry_of_not_cleanNine._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.walkCleanSplitState_dual [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_11 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_17 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.validTriSplits_nil_of_lt9 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.evalCleanSplitState_dual [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_orderInvariant [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_carry_no_l1._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.earlyTimingPullback_false_of_window9._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_4 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_17 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitScore.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_carry_no_l1._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_6 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_18 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.regroup_drop_rank_eq_cleanSplit_of_noWindow9 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.mem_validTriSplits_iff._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.winners_singleton_of_unique_rank [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_8 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.stepRegroupState.match_1.eq_1 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.last.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_23 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.CleanSplitState.mid.injEq [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.window?_extRun_isSome._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank._proof_1_10 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_9 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window?_eq_some_of_extRun [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_len3_at_end [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.mkLocalCanonicalOfCuts_cuts [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_carry_no_l1._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_12 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanNineAt_prefix [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9._simp_1_4 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_3 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkDropState.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_8 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_canonicalUniqueSpec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4IncompL1_25._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_l1_of_len_le_3._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_54 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.DropState.emit2.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_9 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Level.carryScore.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_sub._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._simp_1_16 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_3.eq_1 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_sub._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitClass_dual [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean9_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_l1_of_len_le_3._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_3.eq_3 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_14 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Level.carryClass.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_3.eq_1 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank._proof_1_9 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_carry_no_l1._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC1Zigzag9._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitScore_le_two._proof_1_4 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.segsOfPrices._proof_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.earlyTimingPullback_false_of_le3._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_3.eq_2 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_24 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.cleanSplit_unique_cuts_of_witness [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitConfirmed.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_45 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._simp_1_36 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_27 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_14 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Level.carryClass.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitScore.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.mem_validTriSplits_iff._simp_1_3 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_19 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_13 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_none_of_noWindow9 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_carry_no_l1._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_13 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_mem._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs _private.ChanExplore.CleanSplit2476.Defs.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_1.eq_1 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_3 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_19 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_6 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC1ShortestL0Diff9_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_adj_eq._proof_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_14 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_mem._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.collapseCleanNineSplits._proof_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_1.eq_1 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.evalCleanSplitState_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplitScore.match_1.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_13 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_12 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_eq_333_of_cleanNine._proof_1_16 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_eq_carry_tower_of_noCleanNine [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.expandCleanNineSplits_eq_self_iff [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9._simp_1_8 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.last.inj []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.walkCleanSplitState_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_2 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_len3_at_end._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_3 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_20 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_prefix._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_48 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.collapse_expand_of_carry_walk [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplitClass.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4CarryDeeper23_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_contracts [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.window?_extRun_isSome._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.invalid.sizeOf_spec []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.collapseCleanNineSplits.eq_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_14 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.Chan.Defs.Level.carryScore.match_1.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window9_none_of_earlyTimingPullback._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_l0_collapse_carry [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_14 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_carry_no_l1._proof_1_7 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_6 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_7 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs _private.ChanExplore.CleanSplit2476.Defs.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_1.eq_2 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_13 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_walk_expand_carry._proof_1_10 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wEOverNine_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_22 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_seeded._proof_1_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_25 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_l0_collapse_of_runs._proof_1_3 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanNineAt_dual [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_38 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wEOverNine12._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqCleanSplitState.decEq._proof_2 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.window9_of_window_ge9 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Center.CanSeedCenter.match_1.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4UpperOnly41_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_15 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations Chan.Defs.Alt.Seg.zigEnd.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_17 []
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_18 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits_even_block_count_eq [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_samples_1_10 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._simp_1_16 [propext]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.segsOfPrices._proof_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs _private.ChanExplore.CleanSplit2476.Defs.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_3.eq_3 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkDropState.eq_3 [propext]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_seeded._proof_1_2 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_39 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_11 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4UpperOnly41._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_9 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.hullInterval_hi_le_of_all [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_34 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_10 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.coarsen_contains_mem._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.validTriSplits_nil_of_lt9._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.cleanSplit_eq_carry_of_len_le_8._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_carry_no_l1 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.window?_len3_isSome [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_3 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_31 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_10 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_37 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_mid_seed._proof_1_12 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_17 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_8 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigEnd_mem_range [propext]
+定理 ChanExplore.CleanSplit2476.Defs _private.ChanExplore.CleanSplit2476.Defs.0.ChanExplore.CleanSplit2476.expandCleanNineSplits.match_3.eq_1 []
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9._proof_1_5 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.carryNine_unique_winner_of_window9._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_zero_unique._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_carryBounded9._proof_1_13 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.canSeedCenter_prefix._proof_1_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.mid.inj []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.walkCleanSplitState.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.extRun_lt_len_of_carry_rank._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_zero_unique._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_mapEmb [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.RegroupState.mid.injEq [propext]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.cleanSplit_upgraded_score [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_samples_11_20 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_28 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqDropState.decEq._proof_14 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.window?_eq_some_of_extRun._proof_1_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.checkTowerMatch._proof_2 [propext]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.Chan.Defs.Level.carryScore.match_1.eq_1 [propext]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds._proof_1_6 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.carry_unique_cuts_of_witness [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.mem_validTriSplits_iff._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_15 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_1.eq_2 []
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_19 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.expandCleanNineSplits_even_block_count_eq._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.CrossCheck ChanExplore.CleanSplit2476.CrossCheck.crosscheck_samples_41_50 [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_coarsen_upper_seeds._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_online_timing_cleanNine._proof_1_14 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitScore_le_two._proof_1_3 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitScore_mapEmb [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.zigzag_window9_imp_nineAt._proof_1_24 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.instDecidableEqRegroupState.decEq._proof_12 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitConfirmed_dual [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanNineAt_mapEmb [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC4ShortestL1Diff13_spec [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.cleanSplit_no_block_of_len4_window4._proof_1_11 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.canSeedCenter_prefix._proof_1_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_localCanonical_exists_eq [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.window?_len3_isSome._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Witnesses ChanExplore.CleanSplit2476.wC2NonClean11._proof_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_23 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.carryNine_no_l1_of_len_le_3._proof_1_2 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.walkRegroupState.eq_2 [propext]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.firstRegroupSplit_none_of_noWindow9._proof_1_1 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_50 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations _private.ChanExplore.CleanSplit2476.Relations.0.ChanExplore.CleanSplit2476.zigzag_len_le_12_clean_no_l1._proof_1_52 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanSplit_regroup_drop_stage_eq_of_cleanNine [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_coarsen_upper_seeds._proof_1_4 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.stepCleanSplitState_valid._proof_1_1 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Defs ChanExplore.CleanSplit2476.mkTowerOfCuts._proof_9 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNine_ascend_upper_seeds [propext,
+ Classical.choice,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplit_stable._proof_1_30 [propext, Quot.sound]
+定理 ChanExplore.CleanSplit2476.Relations ChanExplore.CleanSplit2476.cleanNineStage_walks_agree._proof_1_37 [propext,
+ Quot.sound]
+定理 ChanExplore.CleanSplit2476.Laws _private.ChanExplore.CleanSplit2476.Laws.0.ChanExplore.CleanSplit2476.stepCleanSplitState.match_1.eq_2 []
+定理 ChanExplore.CleanSplit2476.Laws ChanExplore.CleanSplit2476.cleanSplitClass._sparseCasesOn_1.else_eq [propext]
+完成 常量 1004 定理 703
+退出码 0

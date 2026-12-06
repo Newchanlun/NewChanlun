@@ -1,0 +1,14 @@
+AuditAllAxioms.lean
+23 run_elab do
+CrossCheck.lean
+506 set_option maxRecDepth 4096 in
+510 set_option maxRecDepth 8192 in
+511 set_option maxHeartbeats 4000000 in
+518 set_option maxRecDepth 8192 in
+519 set_option maxHeartbeats 4000000 in
+526 set_option maxRecDepth 8192 in
+527 set_option maxHeartbeats 8000000 in
+Defs.lean
+Laws.lean
+Relations.lean
+Witnesses.lean

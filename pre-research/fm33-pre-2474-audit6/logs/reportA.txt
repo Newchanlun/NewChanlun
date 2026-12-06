@@ -1,0 +1,179 @@
+5. **E 项（与 `#2500` 的衔接）**：两票对 `Instance.lean` 均零源码修改；在 `Segment.lean` 中源码改面几乎正交（本补丁不动 `Segment.toSeg`、`alternateRanges`、`parseSegments`）。`#2500` 的 `Segment.toSeg` 与 `parseSegments.go` 代码在本补丁之后完全适用，但 `#2500` 证明模块 `Chan/Proofs/RealEndpoints.lean` 中的 `parse_records_exact` 对 `cfg = .main` 依赖旧 `segmentTrace.walk` 的无条件方向交替引理 `walk_ok`，需要针对 `.main` 改以合法输入前提（共端链、双向几何、合法起点）并复用本步 `segLandTrace_wellformed`（三条非主配置仍无条件成立）。建议**先合入 `#2474`，再合入 `#2500`**。
+6. **公理与静态卫生**：全步新增 6 个 Lean 模块共 876 条定理（公开 417 条，私有 459 条）全部经 `Lean.collectAxioms` 核查，仅依赖 `{propext, Classical.choice, Quot.sound}` 之子集（越界 0 条）；静态扫描 `sorry`、`admit`、`native_decide`、`axiom`、`unsafe`、`implemented_by`、`extern` 零命中。
+
+---
+
+## 二、A 项：第 12 项（起价并列时破哪个远端）
+
+### 2.1 `V12b`（`SegLand`）全部一般定理已证出（`P : Type u` 及 `Type 0`）
+
+第五步未给 `V12b` 证出一般定理，原因是当起价与假设转折点 `tip` 并列的反向笔落入 `(base, L)` 间隙（破当前合并远端 `L` 但未破原始首笔远端 `base`）时，首笔并入后 `mid` 段可能非空，无法沿用 `SegMin`（`V12a`）中 `mid = []` 的捷径。
+
+本步在 `research/ChanExplore/SegLandBase.lean`、`research/ChanExplore/SegLand.lean` 与 `research/ChanExplore/SegLandMain.lean` 中，彻底去掉了 `D3` 证明里依赖的「反向笔不与 `tip` 并列（`cX.start ≠ tip` / `s.stop ≠ tip`）」前提，关键突破点有二：
+1. 在确认前尾列无赢家引理（`rewrite_tail_no_winner_land`）中，当 `s.stop = tip` 时仍有 `liftL d.flip tip s.stop = s.stop = cX.start`，结合 `advances d tip cX.start = false` 与 `advances d cX.start x.stop = false` 的传递性即得 `advances d tip x.stop = false`，因此即使并列笔回查 `base2 = tip` 也不触发确认；
+2. 在原始切片二态不变式 `LandInv` 中，`markTieBase` 的更新分支自带等号 `advances d L p.stop.pivot.extreme ∨ p.stop.pivot.extreme = L`，故 `advances d tip s.stop = false` 直接保证 `markTieBase` 推进至 `s`（`markTieBase_reaches_s`），无需 `s.stop ≠ tip`。
+
+由此在任意宇宙 `P : Type u`、任意 `[LinearOrder P]` 上，使用与 `SegMin` 完全相同的输入前提（共端链 `pens.IsChain links`、双向几何 `∀ d', geometry d' pens`、合法起点 `start ≤ pens.length`），证毕定稿候选 `SegLand` 的全部四项一般定理，并经 `traceSegLand_eq_v12b`（`Type 0` 上逐点相等）直接导出第五步 `V12b` 的全部六条定理：
+
+| 性质 | `SegLand`（任意宇宙 `P : Type u`） | 主干 `Segment P` 包装（`P : Type u`） | 第五步 `V12b` 桥接（`P : Type 0`） |
+|:--|:--|:--|:--|
+| 原始切片有效（含未完成段） | `segLand_rawValidAll`、`segLand_rawValid` | `segLandTrace_proj_eq`、`segLandTrace_segment_fields`、`segLandTrace_toSeg_extrema` | `v12b_rawValidAll`、`v12b_rawValid` |
+| 延拓稳定（任意追加前缀单调） | `segLand_stable`、`segLand_stable_append`、`segLand_stable_endpoints` | `segLandTrace_confirmed_stable` | `v12b_stable`、`v12b_stable_append` |
+| 确定性（燃料无关） | `walkLand_fuel_indep`、`segLand_deterministic` | `segLandTrace_deterministic` | `v12b_deterministic` |
+| 完整良构性 | `segLand_wellformed` | `segLandTrace_wellformed` | `v12b_wellformed` |
+| 26 组判例 | `segLand_all26_eq_d3`、`segLand_nine_sourced_cells`、`score_r2_segLand`（4/4、5/5、17/17、26/26） | `patchedTable26`、`patchedLesson79Highs` | `v12b_26_eq_d3`、`score_r2_v12b`（已由第五步验证） |
+
+按本步选型原则（能证出 `V12b` 的一般定理就取它，否则退回 `SegMin`），**第 12 项定稿取 `V12b`（起价并列时回查原始首笔远端 `base`）**。
+
+### 2.2 `V12b`（`SegLand`）、`SegMin`（`V12a`）与主干现行在并列输入上的精确关系
+
+三种算法在第一种情况闭式扫描（`P : Type u`，共端链与双向几何前提下）形成清晰的三角强弱结构（定理见 `ChanExplore/SegLandRelations.lean`）：
+- **主干 `scanMain`**：无论反向笔起价是否等于 `tip`，一律查 `advances d.flip base e`；
+- **定稿 `SegLand`（`scanLand`）**：非并列反向笔（`p.start ≠ tip`）查当前合并远端 `L`（`advances d.flip L e`），起价并列反向笔（`p.start = tip`）查原始首笔远端 `base`（`advances d.flip base e`）；
+- **第五步 `SegMin`（`scanTieL`）**：无论是否并列，一律查当前合并远端 `L`（`advances d.flip L e`）。
+
+精确关系定理（全部 `P : Type u`）：
+1. **单步强弱链（`step_confirm_strength`）**：在不变式 `advances d.flip base L = false`（`L` 相对 `base` 未落向 `d.flip` 侧，初始 `L = base` 满足且 `liftL` 恒保持）下，对任意反向笔 `p`，单步确认条件恒满足 `Main ⟹ SegLand ⟹ SegMin`。
+2. **`SegLand` 与主干在纯并列输入上的恒等（`scanLand_eq_scanMain_of_noNonTieInGap`、`observeTieBase_noGap_eq_main_of_allTies`）**：只要沿途无非并列反向笔落入 `(base, L)` 开区间（特别地，当后续所有反向笔起价均与 `tip` 并列，即 `AllRevStartAtTip` 时），`observeTieBase` 与主干 `observeBreak` 逐点相等，二者均退化为只看原始 `base` 的 `scanMain`。
+3. **`SegLand` 与 `SegMin` 的精确一致边界（`scanLand_eq_scanTieL_of_noTieInGap`、`observeTieBase_noGap_eq_observeTieL_of_noTieInGap`、`markTieBase_eq_markTieL_of_noTieInGap`）**：只要沿途无起价与 `tip` 并列的反向笔落入 `(base, L)` 间隙（即破 `L` 但未破 `base`），则 `SegLand` 与 `SegMin` 不仅第一种确认结果相同，连首笔并入标记 `markTieBase` 与 `markTieL` 也逐点相同。
+
+最短内核见证（`ChanTest/Step6Verify.lean`，经真实 K 线解析 `pensOfRat` 核验）：
+- **6 笔纯并列破 `base`（`witness_A_tie6`）**：`UP [0, 1, 0, 2, 1, 2, 0]`。`SegLand = SegMin = Main = [(0, 3, some .noGap), (3, 6, none)]`，而 `D3 = [(0, 5, none)]`。三者一致允许并列破 `base` 确认，纠正了 `D3` 拒绝并列的偏差。
+- **8 笔并列落入 `(base, L)` 间隙（`witness_A_gap8`，`SegLand ≠ SegMin` 最短见证）**：`UP [0, 1, 0, 2, 0, 2, 1, 2, 0]`。切点 3（价 2）后，首笔 `2 -> 0`（`base = 0`），其后笔 `2 -> 1` 将合并中心远端收窄为 `L = 1`，随后并列笔 `2 -> 0` 起价等于 `tip = 2`、终点等于 `base = 0`（破 `L = 1` 但未破 `base = 0`）。结果 `SegLand = Main = [(0, 7, none)]`，而 `SegMin = [(0, 3, some .noGap), (3, 8, none)]`。
+- **分歧量化**：
+  - 全量 0 至 5 价位、1 至 11 笔（分母 12,377,622 条链）：`SegLand ≠ SegMin` 共 **348,748** 条（2.818%）。
+  - 随机 12 至 24 笔长链（分母 208,000 条链）：`SegLand ≠ SegMin` 共 **5,873** 条（2.824%），其中 P8 为 4,123/104,000（3.964%）、P16 为 1,750/104,000（1.683%）。
+
+---
+
+## 三、B 项：第 14 项（确认笔并入的包含判定）
+
+### 3.1 与主干特征序列包含谓词的逐字对齐
+
+核查主干基准源码：
+- `Chan/Defs/Base/Segment.lean:68`（`pushFeature`）使用 `if hasInclusion a.range e.range then ...`；
+- `Chan/Defs/Base/Kline.lean:35` 定义：`abbrev hasInclusion (a b : Bar P) : Prop := a.contains b ∨ b.contains a`；
+- `Chan/Defs/Base/Bar.lean:19` 定义：`abbrev Bar.contains (a b : Bar P) : Prop := a.lo ≤ b.lo ∧ b.hi ≤ a.hi`。
+
+因此主干特征序列处理采用**闭包含**（左端点或右端点相等均算包含）。`SegLand` 的确认笔并入（研究版 `sweep1` 与补丁版 `editConfirmOnce`）直接调用同一闭包含谓词 `a.range.contains b.range`（即确认笔 `a` 闭包含紧邻下一同向笔 `b`，定理 `main_hasInclusion_iff_bar_contains` 与 `sweep1_uses_bar_contains` 逐字对齐），且**封顶一次（不递归）**。
+
+### 3.2 两项备选变体登记与对比
+
+在保持 `SegLand` 其余规则（`V12b` 并列回查 `base`、第二种同笔先判分型、首笔并入、按确认时刻选段）完全不变的前提下，本步登记两项确认笔并入备选变体：
+1. **备选 1：双端严格包含（封顶一次）`traceSegLandStrict` / `runSegLandStrict`**（要求 `a.range.lo < b.range.lo ∧ b.range.hi < a.range.hi`）：
+   - **26 组判例**：满分（`score_r2_segLandStrict`：4/4、5/5、17/17、26/26）。
+   - **一致性与性质**：全量 12,377,622 链与随机 208,000 链实测 `RAW_BAD = 0/0`、`REWRITES = 0`（第五步独审亦在 `SegMin` 底上证出其四项一般定理）；因此闭包含与严格包含均满足 26 格及四项一般性质，**闭包含属于第 14 项的类别内部选择**，选取理由为与主干特征序列包含谓词 `Bar.contains` 统一。
+   - **一致域定理（`P : Type u`）**：`sweep1_eq_sweep1Strict_of_noBoundaryEq`、`traceSegLand_eq_strict_of_noBoundaryEq`、`runSegLand_eq_strict_of_noBoundaryEq` 证明：沿轨迹每步第一种确认笔与其紧邻下一同向笔不出现「闭包含且左端或右端相等」（`NoStrictConfirmDiffPath`）时，`traceSegLand = traceSegLandStrict`。
+   - **分歧条数与最短见证**：
+     - 全量 0 至 5 价位、1 至 11 笔（分母 12,377,622）：`SegLand ≠ SegLandStrict` 共 **380,722** 条（3.076%）；其中 `SegLandStrict ≠ Main` 为 757,690 条（6.121%），较 `SegLand ≠ Main`（1,097,066 条，8.863%）少 339,376 条。
+     - 随机 12 至 24 笔长链（分母 208,000）：`SegLand ≠ SegLandStrict` 共 **19,049** 条（9.158%，P8 为 11,987/104,000 即 11.526%，P16 为 7,062/104,000 即 6.790%）；`SegLandStrict ≠ Main` 为 48,375/208,000（23.257%）。
+     - 最短内核见证（`witness_B_strict9`，9 笔）：`UP [0, 1, 0, 2, 1, 2, 0, 1, 0, 2]`。`SegLand = [(0, 3, some .noGap), (3, 8, none)]`，`SegLandStrict = Main = [(0, 3, some .noGap), (3, 6, some .noGap), (6, 9, none)]`。确认笔（下标 5，价 `[0, 2]`）与下一同向笔（下标 7，价 `[0, 1]`）共享底端点 0，闭包含触发并入而双端严格包含不触发。
+
+2. **备选 2：递归闭包含 `traceSegLandSweep` / `runSegLandSweep`**（对确认笔连续反复闭包含吞并后续同向笔 `reduceB`）：
+   - **26 组判例**：满分（`score_r2_segLandSweep`：4/4、5/5、17/17、26/26）。
+   - **关键否决发现（原始切片有效性失效）**：在随机 12 至 24 笔长链中，`traceSegLandSweep` 出现 **2 条坏开放段（`RAW_BAD = 0/2`）**，最短反例仅 **15 笔**（比第四步 `D3` 的 16 笔反例更短），已由内核定理 `witness_B_sweepBad15` 固化：`DOWN [4, 3, 4, 1, 5, 2, 4, 1, 5, 3, 8, 7, 8, 3, 4, 1]` 上，`runSegLandSweep` 输出 `[(0, 3, some .noGap), (3, 8, some .noGap), (8, 15, none)]`，其末段 `(8, 15, none)` 在原笔列上不满足 `RawSegValid`（`¬ RawSegValid pB_sweepBad15 (8, 15, none)`）；同一输入上 `SegLand`（封顶一次）全部输出均满足 `RawSegValid`。由此，**在定稿 `SegLand` 框架内，确认笔并入「封顶一次（不递归）」不再只是任意边界选择，而是由原始切片有效性 `RawValidAll` 直接逼出**。
+   - **一致域定理（`P : Type u`）**：`sweep1_eq_sweep_of_noSecondContain`、`traceSegLand_eq_sweep_of_noSecondContain`、`runSegLand_eq_sweep_of_noSecondContain` 证明：沿轨迹每步确认笔一次并入后的新笔不再闭包含再下一同向笔（`NoSecondContainPath`）时，`traceSegLand = traceSegLandSweep`。
+   - **分歧条数与最短见证**：
+     - 全量 0 至 5 价位、1 至 11 笔（分母 12,377,622）：`SegLand ≠ SegLandSweep` 共 **61,876** 条（0.500%）；`SegLandSweep ≠ Main` 为 1,075,934/12,377,622（8.693%）。
+     - 随机 12 至 24 笔长链（分母 208,000）：`SegLand ≠ SegLandSweep` 共 **8,577** 条（4.124%，P8 为 5,060/104,000 即 4.865%，P16 为 3,517/104,000 即 3.382%）；`SegLandSweep ≠ Main` 为 57,891/208,000（27.832%）。
+     - 最短分歧内核见证（`witness_B_sweep11`，11 笔）：`UP [0, 1, 0, 2, 1, 2, 0, 1, 0, 1, 0, 2]`。`SegLand = [(0, 3, some .noGap), (3, 8, some .noGap), (8, 11, none)]`，`SegLandSweep = [(0, 3, some .noGap), (3, 10, none)]`。
+
+---
+
+## 四、C 项：定稿候选 `SegLand` 及其定理与 20 项登记表
+
+### 4.1 `SegLand` 定义与相对主干的全部改动点
+
+`SegLand` 定义在 `research/ChanExplore/SegLandBase.lean` 与 `research/ChanExplore/SegLandMain.lean`（均在任意宇宙 `P : Type u`、任意 `[LinearOrder P]` 上），主入口为：
+- 工作轨迹：`FM33.SegLand.traceSegLand : List (Pen P) → Nat → List (Row P)`；
+- 接入主干 `Segment P` 的轨迹：`FM33.SegLand.Main.segLandTrace : List (Pen P) → Nat → List (Segment P)`（对每条工作行用原笔切片 `rawSlice pens r.seg.firstPen r.endVertex` 经主干 `segmentOfPens` 重建）；
+- 接入 M4 交替序列：`FM33.SegLand.Main.segLandParseSegments : List (Pen P) → Nat → AltSeq P`。
+
+相对主干现行 `.main`，`SegLand` 的全部语义改动精确对应独审 20 项登记表中的 6 个条目（其余 14 项与主干相同或为适配基础设施）：
+1. **项 2（第一种情况非并列确认基准）**：非并列反向笔按转折后同侧标准特征列（合并中心远端 `L`）形成转折确认，而非要求一律突破原始首笔终点 `base`（被第 79 课五格逼出，含九格中的 79 上、79 下、79 下改）；同时保持**项 12（起价与 `tip` 并列时回查原始 `base`）**与主干字面一致。
+2. **项 4（第二种情况同笔冲突顺序）**：有缺口时同根笔先更新两特征栈，若两列分型信号均已出现即确认，否则才因该笔创原方向新极值撤回（被第 81 课图一 g、图二 g 两改图逼出）。
+3. **项 10、11（第一种确认后的首笔并入与冻结传递）**：确认前未触发确认且终点落于当前 `L` 原向侧或相等处的最后反向笔，以保起换止拼接为下一工作列首笔并传递（被第 79 课上图、下图改、上图去并列甲乙四格逼出）。
+4. **项 13、14（第一种确认后的确认笔单次闭包含并入）**：确认笔与紧邻下一同向笔满足主干闭包含谓词 `Bar.contains` 时合并一次，封顶一次不递归（是否并入被第 79 课下图实图逼出；一次封顶被 `SegLand` 下 15 笔原始切片失效反例 `witness_B_sweepBad15` 逼出；闭包含对双端严格包含为对齐主干 `Bar.contains` 的类别内部选择）。
+5. **项 17（多候选竞争次序）**：改为按最早可确认观察前缀优先、同前缀取较短候选，替换旧主干在整条已知输入上按较短切点优先（旧主干与按位置版 `V17` 均存在 12 笔 / 13 笔延拓改写反例，由延拓稳定性逼出）。
+6. **项 5、20（原笔切片与坐标映射）**：工作列并笔后经 `shift` 映射回原始笔下标区间，用原始笔切片经 `segmentOfPens` 构造主干 `Segment P`，从而 `Segment.toSeg` 保持原切片真实极值与跨度（被第 79 课实际高点及主干接口要求逼出）。
+
+### 4.2 全部一般定理（`P : Type u`）与 26 组判例汇总
+
+全部一般定理均已脱离 `Type 0` 限制，经 `logs/signatures.log` 核实全部带宇宙参数 `u`：
+- **26 组判例（`ChanTest/Step6Verify.lean`）**：
+  - **九个有原文依据格单列（`segLand_nine_sourced_cells`）**：
+    - 实画四图（4/4）：`79-上图` 得 `[(0, 3, N), (3, 8, N), (8, 11, O)]`；`79-下图` 得 `[(0, 3, N), (3, 10, O)]`；`81-1a` 得 `[(0, 9, O)]`；`81-2a` 得 `[(0, 9, O)]`。
+    - 正文明确讨论五改图（5/5）：`79-下图改` 得 `[(0, 3, N), (3, 8, N), (8, 11, O)]`；`81-1d` 得 `[(0, 9, O)]`；`81-2d` 得 `[(0, 9, O)]`；`81-1g` 得 `[(0, 3, F), (3, 6, N), (6, 9, O)]`；`81-2g` 得 `[(0, 3, F), (3, 6, N), (6, 9, O)]`。
+  - **其余 17 项派生格（17/17）**：`segLand_all26_eq_d3` 与 `score_r2_segLand` 内核验证 26/26 全中。
+  - **第 79 课实际高低点保真（`segLand_lesson79_actual_highs`）**：第二段在 `segLandTrace` 与 `segLandParseSegments` 出口均保留真实值域 `[4, 12]`（上图、去并列甲）、`[2, 10]`（下图、下图改）、`[8, 24]`（去并列乙）。
+- **原始切片有效（`P : Type u`）**：`segLand_rawValidAll`、`segLand_rawValid`、`segLandTrace_proj_eq`、`segLandTrace_length_eq`、`segLandTrace_segment_fields`、`segLandTrace_toSeg_extrema`。
+- **延拓稳定（`P : Type u`）**：`walkLand_stable`、`segLand_stable`、`segLand_stable_append`、`segLand_stable_endpoints`、`segLandTrace_confirmed_stable`。
+- **确定性（`P : Type u`）**：`walkLand_fuel_indep`、`segLand_deterministic`、`segLandTrace_deterministic`。
+- **良构性（`P : Type u`）**：`segLand_wellformed`、`segLandTrace_wellformed`。
+
+### 4.3 与主干现行的分歧读数、成因归类（单列类别内部选择）与一致域定理
+
+#### 分歧总表（全量与随机双验证）
+
+交叉校验项与第五步逐数一致：全量 `SM != Main = 1,431,622`、`D3 != Next = 13,884`；随机 `SM != Main = 62,455`、`D3 != Next = 5,915`。`SegLand` 在全部 12,377,622 全量链与 208,000 随机链上 `RAW_BAD = 0/0`、`REWRITES = 0`。
+
+| 样本范围与分母 | `SegLand ≠ Main` | `SegLand ≠ SegMin` | `SegLand ≠ Strict` | `SegLand ≠ Sweep` | `Strict ≠ Main` | `Sweep ≠ Main` |
+|:--|:--|:--|:--|:--|:--|:--|
+| 全量 0..5, 1..11 笔（分母 12,377,622） | 1,097,066 (8.863%) | 348,748 (2.818%) | 380,722 (3.076%) | 61,876 (0.500%) | 757,690 (6.121%) | 1,075,934 (8.693%) |
+| 随机 P8, 12..24 笔（分母 104,000） | 30,808 (29.623%) | 4,123 (3.964%) | 11,987 (11.526%) | 5,060 (4.865%) | 23,846 (22.929%) | 29,894 (28.744%) |
+| 随机 P16, 12..24 笔（分母 104,000） | 28,662 (27.560%) | 1,750 (1.683%) | 7,062 (6.790%) | 3,517 (3.382%) | 24,529 (23.586%) | 27,997 (26.920%) |
+| 随机合计 P8+P16（分母 208,000） | 59,470 (28.591%) | 5,873 (2.824%) | 19,049 (9.158%) | 8,577 (4.124%) | 48,375 (23.257%) | 57,891 (27.832%) |
+
+#### 成因归类与类别内部选择单列（双向反事实，零未归类 `other = 0`、零兜底 `fallback = 0`）
+
+针对第五步独审 R2/R6 指出「不能把类别内部选择混入被逼成因」，本步将 F 类拆为 `F_scan`（第一种非并列笔破合并中心 `L` 不破 `base`）与 `F_absorb`（首笔并入改变后段），并将 C 类拆为 `C_strict`（确认笔双端严格包含）与 `C_bndEq`（确认笔端点相等闭包含，属第 14 项类别内部选择）；当同一步同时触发首笔并入与确认笔并入时，采用双向反事实（分别单独关闭首笔并入与单独关闭确认笔并入）消除顺序依赖。
+
+| 归因项（含子因与类别内部选择） | 全量分歧占比（分母 1,097,066，范围 0..5, 1..11 笔） | 随机分歧占比（分母 59,470，范围 P8+P16, 12..24 笔） | 最短受检 K 线见证（`ChanTest/Step6Verify.lean`） |
+|:--|:--|:--|:--|
+| 单因 F（含 `F_scan` 与 `F_absorb`） | 562,952 (51.314%) | 26,401 (44.394%) | 见下两行 |
+| 其中 `onlyFScan`（非并列破 `L` 不破 `base`） | 562,952 (51.314%) | 25,918 (43.582%) | 8 笔 `UP [0,1,0,3,0,2,1,2,0]`（`witness_C_onlyFScan8`） |
+| 其中 `onlyFAbsorb`（纯首笔并入改变后段） | 0 (0.000%) | 483 (0.812%) | 13 笔 `UP [4,5,3,8,3,7,5,7,4,6,0,3,0,5]`（`witness_C_onlyFAbsorb13`） |
+| 单因 C（含 `C_strict` 与 `C_bndEq`） | 523,680 (47.735%) | 28,831 (48.480%) | 见下两行 |
+| 其中 `onlyCStrict`（确认笔双端严格包含） | 172,308 (15.706%) | 14,611 (24.569%) | 9 笔 `UP [0,1,0,3,1,3,0,2,1,3]`（`witness_C_onlyCStrict9`） |
+| **其中 `onlyCBndEq`（类别内部选择：端点相等闭包含）** | **351,372 (32.028%)** | **14,220 (23.911%)** | **9 笔 `UP [0,1,0,2,1,2,0,1,0,2]`（`witness_B_strict9`）** |
+| 单因 S（第二种同笔顺序） | 2,076 (0.189%) | 1,184 (1.991%) | 9 笔 `UP [0,1,0,3,2,3,0,2,1,4]`（`witness_C_onlyS9`） |
+| 单因 T（按确认时刻选候选） | 0 (0.000%) | 871 (1.465%) | 12 笔 `DOWN [8,1,2,0,6,4,5,0,4,0,5,0,8]`（`witness_C_onlyT12`） |
+| 多因共同作用 `multi` | 8,358 (0.762%) | 2,183 (3.671%) | 11 笔 `UP [0,1,0,3,1,3,2,3,0,1,0,2]`（`witness_C_multi11`） |
+| 未归类 `other` / 对称兜底 `fallback` | 0 (0.000%) / 0 | 0 (0.000%) / 0 | 无 |
+
+注：在全量 8,358 条 `multi` 中，2,466 条（占全量分歧 0.225%，分母 1,097,066）含 `C_strict`，5,892 条（占全量分歧 0.537%，分母 1,097,066）含 `C_bndEq`。随机长链按价域分拆可见，小价域更容易撞出端点相等：P8 上 `onlyCBndEq` 为 8,896/30,808（28.876%）、`onlyCStrict` 为 6,384/30,808（20.722%）；P16 上 `onlyCBndEq` 降为 5,324/28,662（18.575%），低于 `onlyCStrict` 的 8,227/28,662（28.704%）。
+
+#### 一致域定理（`ChanExplore/SegLandRelations.lean`，任意宇宙 `P : Type u`）
+
+`segLandTrace_eq_main_of_agreePath`（沿轨迹版）、`segLandTrace_eq_main_of_globalAgree`（全局非递归后缀版）与 `runSegLand_eq_main_of_agreePath` 证明：在共端链、双向几何与合法起点前提下，只要沿途不触发四项成因（`NoFirstIncScanLand`、`NoSecondConflictLand`、`noTimePos`、`noConfirmAbsorb`），定稿候选 `segLandTrace pens start` 与主干现行 `segmentTrace .main pens start` 在 `List (Segment P)` 级逐段逐字段完全相等。
+
+### 4.4 20 项登记表（定稿版，对应独审 R10 编号）
+
+下表以第三步独审 R8 与第五步独审 R10 的 20 行为键，逐项登记定稿候选 `SegLand` 相对主干现行 `.main` 的最终状态与证据指针。简记：`Base` = `ChanExplore/SegLandBase.lean`，`Land` = `ChanExplore/SegLand.lean`，`Main` = `ChanExplore/SegLandMain.lean`，`Rel` = `ChanExplore/SegLandRelations.lean`，`PatchEq` = `ChanExplore/SegLandPatchEquiv.lean`，`V6` = `ChanTest/Step6Verify.lean`，`A5` = `ChanTest/Step5CompareA.lean`，`T5` = `ChanTest/Step5Table26.lean`。
+
+| 项 | 议题 | 定稿 `SegLand` 相对主干现行 `.main` 的状态 | 依据与定理或见证 |
+|:--|:--|:--|:--|
+| 1 | 分界分侧 | **相同**：假设转折点前后分侧起栈，不跨界合并 | `Segment.lean:154`、`Step5Variants.breakTieBase`；`A5.item1_8_9_entry_gate_none` |
+| 2 | 第一种的确认基准 | **改**：非并列反向笔按转折后同侧标准列合并中心远端 `L` 形成转折确认（被 79 课五格逼出，含九格中 79 上、下、下改） | `A5.item2_witness_79_upper`、`T5.v2_diffs_and_eq`、`V6.witness_C_onlyFScan8`、`Base.observeTieBase_noGap_eq_scanLand` |
+| 3 | 第二特征列 | **相同**：按反向处理同侧包含，第三元素回补不降级为第一种 | `Segment.lean:122`、`observeBreakMain` |
+| 4 | 第二种同笔冲突 | **改**：有缺口时同笔先更新两栈并判两列分型，未确认才因本笔创新极值撤回（被 81 课 1g、2g 两改图逼出） | `A5.item4_witness_81_g`、`T5.v4_diffs_and_eq`、`V6.witness_C_onlyS9` |
+| 5 | 实际价域 | **相同接口，已补齐**：输出主干 `Segment P` 携原始笔切片，`Segment.toSeg` 保留原覆盖真实高低点与 K 线跨度 | `Main.segLandTrace_toSeg_extrema`、`V6.segLand_lesson79_actual_highs`、`Patched26.patchedLesson79Highs` |
+| 6 | 合法段门 | **相同门禁**：对工作列段与投回原列的原始切片均经主干 `segmentOfPens` 构造；H、G、合法起点下零丢行且原切片全合法 | `Land.segLand_rawValidAll`、`Main.segLandTrace_proj_eq`、`Main.segLandTrace_segment_fields` |
+| 7 | 稳定、确定、良构 | **改（补齐）**：旧主干追加可改写（12 笔反例）；`SegLand` 在任意宇宙 `P : Type u` 具备延拓稳定、确定性、良构性 | `A5.item7_main_rewrite_12pen`、`Land.segLand_stable`、`Base.segLand_deterministic`、`Base.segLand_wellformed`、`Main.segLandTrace_confirmed_stable` |
+| 8 | 分界前归并方向 | **相同**：按原段固定方向回溯合并（不采改方向的 D1） | `Segment.lean:65,79` `pushFeature`、`stdFeatureSeq` |
+| 9 | 缺口的元素和时机 | **相同**：左末标准元素对转折后原首笔当下判，点接触不算缺口（不采延迟判 D2） | `Segment.lean:60,154` `hasFeatureGap` |
+| 10 | 首笔并入 | **改**：第一种确认后对确认前被含反向笔执行保起换止首笔并入（被 79 上、下改、上甲、上乙四格逼出） | `A5.item10_witness_79_upper`、`T5.v10_diffs_and_eq`、`Base.cutAtLand`、`V6.witness_C_onlyFAbsorb13` |
+| 11 | 首笔冻结和传递 | **改（随项 10 引入）**：在确认前缀上冻结首笔并入处方并传递给后段（实现采用 `markFirstAbsorb` + `splicePen?`） | `Base.locate_land_all`、`Base.cutAtLand_located`、`Base.cutAtLand_apply_good` |
+| 12 | 突破笔起价并列 | **相同（定稿取 `V12b`）**：允许起价与 `tip` 并列的反向笔确认，但须严格突破原始首笔终点 `base`（不破 `base` 仅破 `L` 不确认） | `V6.witness_A_tie6`、`V6.witness_A_gap8`、`Rel.observeTieBase_noGap_eq_main_of_allTies`、`Rel.step_confirm_strength`、`Land.segLand_rawValidAll`、`Land.segLand_stable` |
+| 13 | 确认笔并入 | **改**：第一种确认后检查确认笔与紧邻下一同向笔包含并入（被 79 下实图逼出） | `A5.item13_witness_79_lower`、`T5.v13_diffs_and_eq`、`V6.witness_C_onlyCStrict9` |
+| 14 | 并入边界和次数 | **改（随项 13 引入）**：**闭包含**（对齐主干 `Bar.contains`，属类别内部选择，严格版登记为备选）且**封顶一次（不递归）**（在 `SegLand` 下递归版被 15 笔原始切片失效反例排除） | `Rel.main_hasInclusion_iff_bar_contains`、`Rel.sweep1_uses_bar_contains`、`Rel.traceSegLand_eq_strict_of_noBoundaryEq`、`Rel.traceSegLand_eq_sweep_of_noSecondContain`、`V6.witness_B_strict9`、`V6.witness_B_sweep11`、`V6.witness_B_sweepBad15` |
+| 15 | 第二种确认后不改写 | **相同**：`.secondFractal` 确认后首笔与确认笔均不改写 | `A5.item15_second_no_rewrite`、`Segment.patched.lean` `atTimeMain` 与 `walkMain` |
+| 16 | 双栈和锁存 | **相同**：原段方向与反向各一栈，两分型信号分别锁存，`.secondFractal` 须两者皆真（冲突次序归项 4） | `Segment.lean:121-127`、`observeBreakMain` |
+| 17 | 候选竞争 | **改**：按最早可确认观察前缀优先、同前缀取较短候选（旧主干与按位置版 `V17` 均被延拓稳定性排除） | `A5.item17_v17_rewrite_and_cause4_13pen`、`V6.witness_C_onlyT12`、`Land.segLand_stable` |
+| 18 | 首段起点 | **相同**：由调用者指定 `start`，不自动搜索极值起点，越界返回空 | `A5.item18_start_ge_len_empty`、`Base.segLand_wellformed` |
+| 19 | 开放尾段 | **相同规则**：无确认候选时取当前工作列最长合法奇数段，投回原列构造开放尾段 | `A5.item19_openRow_eq_main_fallback`、`Base.openRow_spec_u` |
+| 20 | 原笔、工作列与坐标 | **改（随项 10、13 引入）**：用单调坐标映射 `pos` / `shift` 将工作列半开切片投回原始笔列经 `segmentOfPens` 构造 `Segment P` | `PatchEq.patched_segmentTrace_main_eq_segLandTrace`、`Main.rawSegmentOfRowLand_of_valid` |
+
+---
+
+## 五、D 项：只改主配置的替换补丁、配置不变证明、替换试验、语句锁差分、文档串与台账建议稿

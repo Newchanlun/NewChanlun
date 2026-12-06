@@ -1,0 +1,123 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:39:theorem mem_takeWhile_eq_true {α : Type _} {p : α → Bool} :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:52:theorem list_findSome?_eq_none {α β : Type _} {f : α → Option β} :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:59:theorem walkCleanSplitState_snoc (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:69:theorem evalCleanSplitState_cons (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:76:theorem walkRegroupState_snoc (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:86:theorem evalRegroupState_cons (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:93:theorem walkDropState_snoc (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:103:theorem evalDropState_cons (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:113:theorem winners_eq_of_rank_eq {r1 r2 : BlockRule.{u}} {k : Nat} {xs : List (Seg P)}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:131:theorem window?_extRun_isSome {xs : List (Seg P)} {seed j : Nat} {z : Center P}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:178:theorem window9_of_window_ge9 {xs : List (Seg P)} {s u : Nat} {zu : Center P}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:196:theorem earlyTimingPullback_false_of_window9 {xs : List (Seg P)} {seed t : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:255:theorem carryNine_unique_winner_of_window9 (k : Nat) (xs : List (Seg P)) (past : List Nat)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:321:theorem winners_singleton_of_unique_rank {r : BlockRule.{u}} {k : Nat} {xs : List (Seg P)}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:360:theorem extRun_lt_len_of_carry_rank {xs : List (Seg P)} {past : List Nat} {i j seed sc : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:479:theorem cleanSplit_walk_expand_carry (k : Nat) (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:617:theorem collapse_expand_of_carry_walk (k : Nat) (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:659:theorem cleanSplit_stage_expand_collapse (k : Nat) (xs : List (Seg P)) {lcCarry lcClean : List Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:781:theorem cleanSplit_l0_collapse_carry (dir : CoarseDirPolicy) (base : AltSeq P)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:853:theorem cleanSplit_eq_carry_tower_iff (dir : CoarseDirPolicy) (base : AltSeq P)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:965:def NoCleanNineStage (xs : List (Seg P)) : Prop :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:969:theorem cleanSplit_eq_carry_tower_of_noCleanNine (dir : CoarseDirPolicy) (base : AltSeq P)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:992:def CleanNineStage (xs : List (Seg P)) : Prop :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:1164:theorem cleanNineStage_walks_agree (k : Nat) (xs : List (Seg P)) (hclean : CleanNineStage xs) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:1512:theorem cleanSplit_regroup_drop_stage_eq_of_cleanNine (k : Nat) (xs : List (Seg P))
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:1579:theorem cleanSplit_regroup_drop_l0_eq_of_cleanNine (dir : CoarseDirPolicy) (base : AltSeq P)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:1593:theorem cleanSplit_regroup_drop_tower_eq_of_cleanNine (dir : CoarseDirPolicy) (base : AltSeq P)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:1824:theorem cleanNine_coarsen_upper_seeds (xs : List (Seg P)) {i s : Nat} (his : i ≤ s)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:1862:theorem cleanNine_ascend_upper_seeds (st : Stage P) (dir : CoarseDirPolicy)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:1970:theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:2033:theorem zigzag_window9_imp_mid_seed (z : Zigzag P) {s : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:2661:theorem zigzag_len_le_12_no_l1_cuts (z : Zigzag P) (hlen : z.val.items.length ≤ 12)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Relations.lean:2673:theorem expandCleanNineSplits_even_block_count_eq (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:49:theorem cleanSplit_eq_carry_of_len_le_8 {P : Type u} [LinearOrder P]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:113:def mkZigzag (ps : List Nat)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:121:def mkLocalCanonicalOfCuts (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:134:theorem mkLocalCanonicalOfCuts_cuts (r : BlockRule.{0}) (dir : CoarseDirPolicy) (base : AltSeq Nat)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:140:theorem carry_unique_cuts_of_witness (dir : CoarseDirPolicy) (base : AltSeq Nat)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:157:theorem cleanSplit_unique_cuts_of_witness (dir : CoarseDirPolicy) (base : AltSeq Nat)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:179:def wC1Prices9 : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:181:def wC1Zigzag9 : Zigzag Nat := mkZigzag wC1Prices9 rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:183:theorem wC1ShortestL0Diff9_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:204:def wC2NonClean9Prices : List Nat := [0, 2, 0, 2, 0, 3, 2, 3, 0, 1]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:206:def wC2NonClean9 : Zigzag Nat := mkZigzag wC2NonClean9Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:208:theorem wC2NonClean9_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:233:def wC2NonClean11Prices : List Nat := [0, 2, 0, 2, 0, 3, 2, 3, 0, 1, 0, 1]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:235:def wC2NonClean11 : Zigzag Nat := mkZigzag wC2NonClean11Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:237:theorem wC2NonClean11_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:260:def wC2NonClean13Prices : List Nat := [0, 5, 3, 5, 3, 5, 4, 5, 2, 3, 2, 3, 0, 1]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:262:def wC2NonClean13 : Zigzag Nat := mkZigzag wC2NonClean13Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:264:theorem wC2NonClean13DropSkip_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:289:def wC2UpperMidFail9 : List (Seg Nat) :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:296:theorem wC2UpperMidFail9_spec :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:311:def wC2UpperMidLastFail9 : List (Seg Nat) :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:318:theorem wC2UpperMidLastFail9_spec :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:338:def wC3UpperWindow9NotNineAt : List (Seg Nat) :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:345:theorem wC3UpperWindow9NotNineAt_spec :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:370:def wC4ShortestL1Diff13Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 5, 4, 5, 2, 3]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:372:def wC4ShortestL1Diff13 : Zigzag Nat := mkZigzag wC4ShortestL1Diff13Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:374:theorem wC4ShortestL1Diff13_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:389:def wC4CarryDeeper23Prices : List Nat :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:392:def wC4CarryDeeper23 : Zigzag Nat := mkZigzag wC4CarryDeeper23Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:394:theorem wC4CarryDeeper23_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:411:def wC4IncompL1_25Prices : List Nat :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:414:def wC4IncompL1_25 : Zigzag Nat := mkZigzag wC4IncompL1_25Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:416:theorem wC4IncompL1_25_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:431:def wC4UpperOnly41Prices : List Nat :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:435:def wC4UpperOnly41 : Zigzag Nat := mkZigzag wC4UpperOnly41Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:437:theorem wC4UpperOnly41_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:457:def wEOverNine12Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:458:def wEOverNine15Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:459:def wEOverNine18Prices : List Nat := [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:461:def wEOverNine12 : Zigzag Nat := mkZigzag wEOverNine12Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:462:def wEOverNine15 : Zigzag Nat := mkZigzag wEOverNine15Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:463:def wEOverNine18 : Zigzag Nat := mkZigzag wEOverNine18Prices rfl rfl
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Witnesses.lean:465:theorem wEOverNine_spec
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:35:theorem canSeedCenter_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {k : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:44:theorem cleanNineAt_imp_nineAt {xs : List (Seg P)} {seed : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:50:theorem cleanNineAt_imp_window9 {xs : List (Seg P)} {seed : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:56:theorem cleanNineAt_imp_seeds {xs : List (Seg P)} {seed : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:65:theorem cleanNineAt_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:88:theorem extRun_prefix_of_lt {xs ys : List (Seg P)} (h : xs <+: ys) {s : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:125:theorem window?_eq_some_of_extRun {xs : List (Seg P)} {s j : Nat} {z : Center P}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:159:theorem canSeedCenter_mapEmb (f : OrderEmb P Q) (xs : List (Seg P)) (k : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:175:theorem cleanNineAt_mapEmb (f : OrderEmb P Q) (xs : List (Seg P)) (seed : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:180:theorem canSeedCenter_dual (xs : List (Seg P)) (k : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:196:theorem cleanNineAt_dual (xs : List (Seg P)) (seed : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:208:def CleanSplitState.Valid (xs : List (Seg P)) (i : Nat) : CleanSplitState → Prop
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:217:theorem stepCleanSplitState_valid (xs : List (Seg P)) {st : CleanSplitState} {cur next : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:259:theorem walkCleanSplitState_valid (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:270:theorem evalCleanSplitState_valid (xs : List (Seg P)) (past : List Nat) (i : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:278:theorem stepCleanSplitState_prefix {xs ys : List (Seg P)} (h : xs <+: ys)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:330:theorem walkCleanSplitState_invalid (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:341:theorem walkCleanSplitState_prefix {xs ys : List (Seg P)} (h : xs <+: ys) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:356:theorem evalCleanSplitState_prefix {xs ys : List (Seg P)} (h : xs <+: ys)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:362:theorem stepCleanSplitState_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:370:theorem walkCleanSplitState_mapEmb (f : OrderEmb P Q) (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:379:theorem evalCleanSplitState_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:384:theorem stepCleanSplitState_dual (xs : List (Seg P))
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:392:theorem walkCleanSplitState_dual (xs : List (Seg P)) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:401:theorem evalCleanSplitState_dual (xs : List (Seg P)) (past : List Nat) (i : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:412:theorem cleanSplitScore_le_two {xs : List (Seg P)} {past : List Nat} {i j sc : Nat}
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:428:theorem cleanSplit_contracts : LawContracts cleanSplitRule.{u} := by
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:444:theorem cleanSplit_seeded : LawSeeded cleanSplitRule.{u} := by
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:499:theorem cleanSplit_minThree : MinThree cleanSplitRule.{u} := by
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:503:theorem cleanSplitClass_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:544:theorem cleanSplitScore_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:550:theorem cleanSplitConfirmed_mapEmb (f : OrderEmb P Q) (xs : List (Seg P))
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:558:theorem cleanSplit_orderInvariant : LawOrderInvariant cleanSplitRule.{u} := by
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:562:theorem cleanSplitClass_dual (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:602:theorem cleanSplitScore_dual (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:607:theorem cleanSplitConfirmed_dual (xs : List (Seg P)) (past : List Nat) (i j : Nat) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:614:theorem cleanSplit_mirrorInvariant : LawMirrorInvariant cleanSplitRule.{u} := by
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:742:theorem cleanSplit_det : DeterministicRule cleanSplitRule.{u} := by
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:781:theorem window9_none_of_earlyTimingPullback {xs ys : List (Seg P)} (hpre : xs <+: ys)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:970:theorem cleanSplit_stable : LawStable cleanSplitRule.{u} := by
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:1270:theorem cleanSplit_interfaceLaws : InterfaceLaws cleanSplitRule.{u} :=
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:1285:theorem cleanSplit_localCanonical_unique (dir : CoarseDirPolicy) (base : AltSeq P) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:1290:theorem cleanSplit_localCanonical_exists_eq (dir : CoarseDirPolicy) (base : AltSeq P) :
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:1296:theorem cleanSplit_canonicalUniqueSpec (dir : CoarseDirPolicy)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:1304:theorem cleanSplit_online_timing_cleanNine (k : Nat) (xs : List (Seg P)) (past : List Nat)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:1410:theorem cleanSplit_eq_carry_of_not_cleanNine (k : Nat) (xs : List (Seg P)) (past : List Nat)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2476-step2/formal_math/ChanExplore/CleanSplit2476/Laws.lean:1464:theorem cleanSplit_carryBounded9 : CarryBoundedProp cleanSplitRule.{u} 9 := by

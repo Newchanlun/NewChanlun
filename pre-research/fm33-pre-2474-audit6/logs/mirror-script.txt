@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Sync Mac pre-research source artifacts (/Volumes/AgentStorage/fm/tmp/{fm-pre-*,fm33-pre-*})
+# to orphan scratch branch wip/fm-pre-research-mirror (no .github/, no .lake/, no binaries).
+# Concurrency-safe via atomic mkdir lock.
+
+SRC_ROOT="/Volumes/AgentStorage/fm/tmp"
+MIRROR_REPO="/Volumes/AgentStorage/fm/tmp/pre-research-mirror-git"
+LOCK_DIR="/Volumes/AgentStorage/fm/tmp/.pre-research-mirror.lock"
+BRANCH="wip/fm-pre-research-mirror"
+REMOTE_URL="$(git -C /Users/silencehan/Projects/NewChanlun remote get-url origin)"
+LABEL="${1:-manual sync}"
+
+acquire_lock() {
+  local tries=0
+  while ! mkdir "$LOCK_DIR" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 120 ]; then
+      echo "ERROR: timed out waiting for lock $LOCK_DIR" >&2
+      exit 1
+    fi
+    sleep 0.5
+  done
+  trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+}
+
+acquire_lock
+
+if [ ! -d "$MIRROR_REPO/.git" ]; then
+  mkdir -p "$MIRROR_REPO"
+  git -C "$MIRROR_REPO" init -q
+  git -C "$MIRROR_REPO" remote add origin "$REMOTE_URL"
+fi
+
+# Fetch existing remote branch if present so commits stay fast-forwardable.
+if git -C "$MIRROR_REPO" ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+  git -C "$MIRROR_REPO" fetch -q origin "$BRANCH"
+  git -C "$MIRROR_REPO" checkout -q -B "$BRANCH" FETCH_HEAD
+else
+  git -C "$MIRROR_REPO" checkout -q --orphan "$BRANCH"
+  git -C "$MIRROR_REPO" rm -rfq --ignore-unmatch . >/dev/null 2>&1 || true
+fi
+
+python3 - "$SRC_ROOT" "$MIRROR_REPO" <<'PY'
+import hashlib, os, re, shutil, sys
+from pathlib import Path
+
+src_root = Path(sys.argv[1])
+dst_repo = Path(sys.argv[2])
+dst_root = dst_repo / "pre-research"
+
+SKIP_DIRS = {".lake", ".git", "__pycache__", "node_modules", "build", "target"}
+ALLOWED_EXT = {".lean", ".md", ".toml", ".yaml", ".yml", ".json", ".txt", ".py", ".sh", ".log", ".sha256"}
+ALLOWED_NAMES = {"lean-toolchain", "lakefile.toml", "lake-manifest.json"}
+SECRET_PAT = re.compile(rb"(?:BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})")
+MAX_FILE_BYTES = 1024 * 1024  # 1 MiB per text/source file
+
+if dst_root.exists():
+    shutil.rmtree(dst_root)
+dst_root.mkdir(parents=True, exist_ok=True)
+
+dirs = sorted(
+    p for p in src_root.iterdir()
+    if p.is_dir() and not p.is_symlink() and (p.name.startswith("fm-pre-") or p.name.startswith("fm33-pre-"))
+)
+
+manifest_lines = [
+    "# Pre-Research Mirror Index",
+    "",
+    "Source: `/Volumes/AgentStorage/fm/tmp/{fm-pre-*,fm33-pre-*}` (text/source only; `.lake/`, build artifacts, binaries, and files >1 MiB excluded).",
+    "This orphan branch has no `.github/` workflows and never merges into `main`.",
+    "",
+    "| Directory | Files | Lean Files | Bytes |",
+    "|---|---:|---:|---:|",
+]
+
+total_files = 0
+total_lean = 0
+total_bytes = 0
+
+for d in dirs:
+    d_files = 0
+    d_lean = 0
+    d_bytes = 0
+    for root, dirnames, filenames in os.walk(d):
+        dirnames[:] = [
+            dn for dn in sorted(dirnames)
+            if dn not in SKIP_DIRS and not os.path.islink(os.path.join(root, dn))
+        ]
+        for fn in sorted(filenames):
+            fp = Path(root) / fn
+            if fp.is_symlink():
+                continue
+            if fp.suffix not in ALLOWED_EXT and fn not in ALLOWED_NAMES:
+                continue
+            try:
+                sz = fp.stat().st_size
+            except OSError:
+                continue
+            if sz > MAX_FILE_BYTES:
+                continue
+            try:
+                data = fp.read_bytes()
+            except OSError:
+                continue
+            if b"\x00" in data[:4096]:
+                continue
+            if SECRET_PAT.search(data):
+                raise SystemExit(f"REFUSING TO MIRROR SECRET-LIKE CONTENT IN {fp}")
+            rel = fp.relative_to(src_root)
+            out_path = dst_root / rel
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(data)
+            d_files += 1
+            if fp.suffix == ".lean":
+                d_lean += 1
+            d_bytes += len(data)
+    total_files += d_files
+    total_lean += d_lean
+    total_bytes += d_bytes
+    manifest_lines.append(f"| `{d.name}` | {d_files} | {d_lean} | {d_bytes} |")
+
+manifest_lines.append(f"| **TOTAL** | **{total_files}** | **{total_lean}** | **{total_bytes}** |")
+(dst_repo / "README.md").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
+print(f"STAGED dirs={len(dirs)} files={total_files} lean={total_lean} bytes={total_bytes}")
+PY
+
+git -C "$MIRROR_REPO" add -A
+if git -C "$MIRROR_REPO" diff --cached --quiet; then
+  SHA="$(git -C "$MIRROR_REPO" rev-parse HEAD)"
+  echo "NO_CHANGES HEAD=$SHA"
+  exit 0
+fi
+
+git -C "$MIRROR_REPO" \
+  -c user.name='逢亮' \
+  -c user.email='221749430+xy7365527-lang@users.noreply.github.com' \
+  commit -q -m "mirror(pre-research): $LABEL"
+
+git -C "$MIRROR_REPO" push -q origin "HEAD:refs/heads/$BRANCH"
+SHA="$(git -C "$MIRROR_REPO" rev-parse HEAD)"
+echo "PUSHED branch=$BRANCH sha=$SHA"
