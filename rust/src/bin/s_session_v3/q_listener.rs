@@ -255,7 +255,11 @@ fn last_os_error(context: &str) -> String {
     format!("{context}: {}", std::io::Error::last_os_error())
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod tests {
     use super::*;
     use serde_json::json;

@@ -1430,6 +1430,7 @@ mod tests {
 
     /// #1769：带声明的库经正式写入口（handle → accept_events）只接纳声明内 namespace；
     /// 声明外的同形 bar 以 InvalidDomain 拒收且不落行。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn declared_structure_source_gates_accept_input() {
         let rejected = Fixture::declared("hl.perp.BTC");
@@ -1454,6 +1455,7 @@ mod tests {
 
     /// #1774 AC7：synthetic v1 夹具（tick 已签、三项成本未签）经正式绑定步 open 失败并报 cost_inputs，
     /// 在任何 pending begin 之前；#1405 的「配置拒绝不消费 pending」语义随之保留。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn production_open_rejects_unsigned_profile_before_pending_begin() {
         use newchan_rust::theta_v0::run_records::{
@@ -1533,6 +1535,7 @@ mod tests {
 
     /// #1774 AC2：正式写入口绑定已签 synthetic v2，open 成功、配置 admissible、摘要 policy_records
     /// 带 synthetic 签署版本而非诊断夹具或 P0。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn production_open_binds_signed_synthetic_profile() {
         let f = Fixture::declared("testonly.ohlc");
@@ -1627,6 +1630,7 @@ mod tests {
             .is_empty());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn historical_bi_rule_is_readable_but_writer_and_recover_leave_it_unchanged() {
         let f = Fixture::new();
@@ -1682,6 +1686,7 @@ mod tests {
         assert_eq!(count(&c, "s_input_messages"), 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn historical_bi_rule_startup_epoch_precedes_rule_but_recover_checks_rule_first() {
         let f = Fixture::new();
@@ -1701,6 +1706,7 @@ mod tests {
         assert!(e.starts_with("VersionUnsupported"), "{e}");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn historical_bi_rule_bad_audit_precedes_epoch_and_rule() {
         let f = Fixture::new();
@@ -2280,6 +2286,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn audit_owner_driver_normal_requests_release_transactions_and_statements() {
         fn ended(driver: &Driver) {
@@ -2433,6 +2440,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn driver_external_receipts_keep_historical_policy_records_across_config_versions() {
         let fixture = Fixture::new();
@@ -2483,6 +2491,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn resumed_driver_receipt_uses_records_from_actual_recovery_generation() {
         let fixture = Fixture::new();
@@ -2536,6 +2545,7 @@ mod tests {
     const DROP_POLICY_RECORDS: &str = "ALTER TABLE structure_deltas DROP COLUMN policy_records";
 
     /// #1527×#1602：写前准入只读审到迁移前精确源；迁移发生在 require_admitted 之后的 scope 内。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn pre_policy_records_source_is_admitted_unchanged_and_migrated_in_scope() {
         let f = Fixture::new();
@@ -2559,6 +2569,7 @@ mod tests {
         scope.finish_startup().unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn rejected_pre_policy_records_admission_leaves_source_unmigrated() {
         let f = Fixture::new();
@@ -2573,6 +2584,7 @@ mod tests {
         assert!(policy_records_missing_at(&f.db));
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn pre_policy_records_admission_rejects_every_other_shape_deviation() {
         for (sql, table) in [
@@ -2616,6 +2628,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn scope_admitted_on_current_source_refuses_an_unaudited_migration() {
         let f = Fixture::new();
@@ -2636,6 +2649,7 @@ mod tests {
         drop(scope);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn legacy_policy_records_migration_recovers_pending_with_current_records() {
         let fixture = Fixture::new();
@@ -2747,6 +2761,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn audit_owner_normal_idle_recover_and_reopen_preserve_old_receipt() {
         let fixture = Fixture::new();
@@ -2802,6 +2817,7 @@ mod tests {
     }
 
     /// #1769：System 每个生命周期相位只取样一次；重投、回执、重开、冷审计都读持久值。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_samples_once_per_phase_through_driver() {
         use v2::system_clock_test as fake;
@@ -2876,6 +2892,7 @@ mod tests {
     }
 
     /// #1769：Begin 后中断、换代恢复再续推：已持久相位可审计，未提交 attempt 不冒充已提交。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_recover_audits_persisted_phases() {
         use v2::system_clock_test as fake;
@@ -2957,6 +2974,7 @@ mod tests {
     }
 
     /// #1769：Commit 取样早于持久 Begin 时拒绝，不落 commit、不发布；冷审计拒绝被改倒退的持久值。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_regression_rejected_through_driver() {
         use v2::system_clock_test as fake;
@@ -3001,6 +3019,7 @@ mod tests {
         assert_eq!(fake::samples(), 3, "冷审计不取样");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_orders_idle_recover_before_successful_begin() {
         use v2::system_clock_test as fake;
@@ -3069,6 +3088,7 @@ mod tests {
         assert_eq!(fake::samples(), 6, "冷审计不取样");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_keeps_epoch_entry_before_its_accept() {
         use v2::system_clock_test as fake;
@@ -3157,6 +3177,7 @@ mod tests {
         error
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_rejects_new_epoch_alias_before_old_epoch_advance() {
         use v2::system_clock_test as fake;
@@ -3189,6 +3210,7 @@ mod tests {
         assert_eq!(fake::samples(), 8, "冷审计不取样");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_rejects_alias_before_its_raw_publication() {
         use v2::system_clock_test as fake;
@@ -3212,6 +3234,7 @@ mod tests {
         assert_eq!(fake::samples(), 4, "冷审计不取样");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_rejects_old_epoch_alias_after_leaving_epoch() {
         use v2::system_clock_test as fake;
@@ -3245,6 +3268,7 @@ mod tests {
         assert_eq!(fake::samples(), 8, "冷审计不取样");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_rejects_out_of_order_accept_and_recover() {
         use v2::system_clock_test as fake;
@@ -7105,6 +7129,7 @@ mod tests {
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_public_coverage_cold_open_rejects_current_node_damage() {
         use super::super::admission_private::s4_read_trace;
@@ -7156,6 +7181,7 @@ mod tests {
         assert_eq!(restored_coverage, coverage);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cold_audit_live_driver_requests_re_read_and_reject_current_node_damage() {
         use super::super::state::cold_audit_probe as probe;
@@ -7360,6 +7386,7 @@ mod tests {
         )
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn one_shot_conflicting_ingest_does_not_publish_prior_pending() {
         let f = Fixture::new();
@@ -7382,6 +7409,7 @@ mod tests {
         assert_eq!(pending_state(&f), before);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn one_shot_conflicting_receipt_hash_does_not_publish_prior_pending() {
         let f = Fixture::new();
@@ -7403,6 +7431,7 @@ mod tests {
         assert_eq!(pending_state(&f), before);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn recovered_epoch_two_uses_frozen_profile_volume_unit_for_new_ingest() {
         let f = Fixture::new();
@@ -7439,6 +7468,7 @@ mod tests {
         assert_eq!(count(&conn, "raw_events"), 2);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn old_tick_schema_cannot_enter_frozen_ohlc_s3_domain() {
         let f = Fixture::new();
@@ -7466,6 +7496,7 @@ mod tests {
         assert_eq!(meta_i64(&conn, "generation").unwrap(), 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn explicit_s3_cli_advances_stored_pending_and_preserves_receipt() {
         let f = Fixture::new();
@@ -7517,6 +7548,7 @@ mod tests {
         assert_eq!(saved, bytes);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn invalid_one_shot_input_does_not_resume_existing_pending() {
         let f = Fixture::new();
@@ -7576,6 +7608,7 @@ mod tests {
         assert_eq!(count(&conn, "s_clock_events"), 1);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn explicit_s3_cli_recover_requires_higher_epoch_then_advances_original() {
         let f = Fixture::new();
@@ -7604,6 +7637,7 @@ mod tests {
         assert_eq!(meta_i64(&reopened.conn, "generation").unwrap(), 1);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn malformed_s3_cli_refuses_before_creating_database_or_writer_lock() {
         let dir =
@@ -7628,6 +7662,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn explicit_s3_serve_with_complete_resources_reaches_real_writer_lock_before_listen() {
         let f = Fixture::new();
@@ -7665,6 +7700,7 @@ mod tests {
         assert_eq!(meta_i64(&db, "generation").unwrap(), 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn invalid_s3_serve_resources_refuse_before_writer_lock_database_write_or_listen() {
         let f = Fixture::new();
@@ -7749,6 +7785,7 @@ mod tests {
         assert_eq!(std::fs::read(&f.db).unwrap(), original_db);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s3_serve_driver_rejects_unimplemented_condition_ops_before_admission() {
         let f = Fixture::new();
@@ -7770,6 +7807,7 @@ mod tests {
         assert_eq!(meta_i64(&driver.conn, "generation").unwrap(), 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn message_driver_publishes_and_returns_original_receipt_on_duplicate() {
         let f = Fixture::new();
@@ -7795,6 +7833,7 @@ mod tests {
         assert_eq!(meta_i64(&d.conn, "generation").unwrap(), 1);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn restart_after_accept_resumes_the_stored_original_without_reaccepting() {
         let f = Fixture::new();
@@ -7816,6 +7855,7 @@ mod tests {
         assert_eq!(count(&restarted.conn, "s_clock_events"), 3);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn pending_redelivery_with_same_identity_uses_stored_original_headers() {
         let f = Fixture::new();
@@ -7844,6 +7884,7 @@ mod tests {
         assert_eq!(meta_i64(&d.conn, "generation").unwrap(), 1);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fresh_message_cannot_overtake_an_accepted_unpublished_message() {
         let f = Fixture::new();
@@ -7871,6 +7912,7 @@ mod tests {
         assert_eq!(state::audit(&tx).unwrap().cuts.len(), 2);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn opening_multiple_pending_originals_refuses_without_starting_a_batch() {
         let f = Fixture::new();
@@ -7905,6 +7947,7 @@ mod tests {
 
     /// 显式诊断：冻结9011来源的有界前缀，只测内部驱动，不产生服务资源默认值。
     /// 保留数据库/clock/逐代测量；目录分配是提交后采样，不能冒充过程峰值。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     #[ignore = "#1394 显式S3成本测量，设置S3_CONTENT_MEASURE_PREFIX"]
     fn testonly_s3_prefix_measurement() {
@@ -7980,6 +8023,7 @@ mod tests {
         println!("S3_MEASURE_DONE {result}");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn recovered_writer_finishes_old_pending_bytes_and_preserves_earlier_cut() {
         let f = Fixture::new();
@@ -8064,6 +8108,7 @@ mod tests {
         assert_eq!(audited.cuts[1].metadata.semantic_commit_ns, "25");
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn damaged_state_cannot_be_cleared_by_supervisor_recovery() {
         let f = Fixture::new();

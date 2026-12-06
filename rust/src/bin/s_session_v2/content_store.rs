@@ -2276,6 +2276,7 @@ mod tests {
         reader
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_material_reads_sql_twice_hashes_once_and_owns_current_bytes() {
         let mut conn = database("s-session/3");
@@ -2315,6 +2316,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_material_actual_transaction_changes_recheck_and_remove_stale_proof() {
         let mut conn = database("s-session/3");
@@ -2358,6 +2360,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_material_current_missing_sql_error_and_tag_error_never_fall_back() {
         let mut conn = database("s-session/3");
@@ -2400,6 +2403,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_material_external_commit_visible_between_short_reads() {
         let path =
@@ -2457,6 +2461,7 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_material_qualification_full_and_oversized_keep_strict_checks() {
         let tag = s_content::tag::BYTES_CHUNK;
@@ -2508,6 +2513,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_material_changed_root_and_node_role_still_use_current_verifier() {
         let mut conn = database("s-session/3");
@@ -2558,6 +2564,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn checked_sqlite_read_hashes_once_and_rechecks_current_row() {
         let mut conn = database("s-session/3");
@@ -2603,6 +2610,7 @@ mod tests {
         assert_eq!(s_content::frame_calls_on_thread(), before);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn checked_txstore_read_hashes_once_without_retaining_a_frame() {
         let mut conn = database("s-session/3");
@@ -2659,6 +2667,7 @@ mod tests {
 
     /// #1890：作用域内同一摘要第二次读不再发 SQL、F 照样重算；同一快照的另一个读者共用
     /// 原件表；Missing 不入表；作用域外的读者每次真读。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_reuses_checked_original_only_inside_scope() {
         let (path, mut conn, digest) = snapshot_fixture();
@@ -2716,6 +2725,7 @@ mod tests {
     /// 边界被绕过（或事务出错自动回滚），要求表整表作废、读取与基线（每次真读）结果相同。
     ///
     /// 审查反例 A：本事务 DELETE（WRITE），以及 SAVEPOINT 内写、读、再 ROLLBACK TO。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_frames_drop_on_write_and_savepoint_rollback() {
         let (path, mut conn, digest) = snapshot_fixture();
@@ -2749,6 +2759,7 @@ mod tests {
     }
 
     /// 审查反例 B：入表后 DROP TABLE，必须与基线一样报 SOURCE。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_frames_do_not_hide_dropped_table() {
         let (path, mut conn, digest) = snapshot_fixture();
@@ -2770,6 +2781,7 @@ mod tests {
 
     /// 审查反例 C（ABA）：经 SQL 结束事务，另一连接提交改写，再 BEGIN；新事务读前（NONE）
     /// 与读后（READ）都必须看见改写并报 NODE_DIGEST。改回原样后重新入表照常。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_frames_do_not_revive_across_transaction_restart() {
         let (path, mut conn, digest) = snapshot_fixture();
@@ -2821,6 +2833,7 @@ mod tests {
     /// 复审反例 D/E/F：TEMP 同名表或视图遮蔽不带库名的 `s_content_nodes`，事务内新建（temp
     /// 写过）或事务之间在 autocommit 下新建再进入 READ，都必须与基线一样读 temp（这里为空）。
     /// temp 表由门 3 挡住；temp 视图由门 4 挡住（temp schema 变更令全部语句过期）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_frames_do_not_survive_temp_shadow() {
         for ddl in [
@@ -2858,6 +2871,7 @@ mod tests {
 
     /// 复审反例 G：新事务只读 temp（main 为 NONE），期间另一连接提交改写；不得复用，必须与
     /// 基线一样读到新正文并报 NODE_DIGEST。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_frames_require_main_snapshot_not_just_temp_read() {
         let (path, mut conn, digest) = snapshot_fixture();
@@ -2891,6 +2905,7 @@ mod tests {
 
     /// 复审反例 H：入表后换成拒绝一切的 authorizer（节点读语句随之过期），必须与基线一样在
     /// 重新编译时被拒（SOURCE）；撤销后照旧读到。门本身只走 FFI，不调用授权器。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_frames_do_not_hide_authorizer_change() {
         use rusqlite::hooks::{AuthContext, Authorization};
@@ -2935,6 +2950,7 @@ mod tests {
 
     /// #1890/#1875：干净 BEGIN IMMEDIATE（未写入）允许命中 SnapshotFrames，
     /// 并在 SAVEPOINT 写后回滚、DELETE、DROP TABLE、temp 遮蔽、authorizer 变更与跨事务 ABA 时立即失效。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_clean_immediate_reuses_and_drops_on_all_adversarial_mutations() {
         use rusqlite::hooks::{AuthContext, Authorization};
@@ -3264,6 +3280,7 @@ mod tests {
         assert!(shadowed.checked_read(&a).unwrap().is_none());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn tx_public_memo_store_invalidates_on_trigger_effects_authorizer_temp_shadow_and_put_error() {
         for (trigger, retained, old_present, old_valid) in [
@@ -4192,6 +4209,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_store_roundtrip_uses_same_transaction_and_survives_commit() {
         let mut conn = database("s-session/3");
@@ -4218,6 +4236,7 @@ mod tests {
         assert_eq!(rendered, "[\"完整证据\",1.0]".as_bytes());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_store_rollback_does_not_leave_an_imported_node() {
         let mut conn = database("s-session/3");
@@ -4242,6 +4261,7 @@ mod tests {
         ));
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_domain_and_format_borrow_text_keep_missing_null_type_and_order_rejections() {
         let conn = Connection::open_in_memory().unwrap();
@@ -4311,6 +4331,7 @@ mod tests {
         assert!(wrong.detail().contains("s-session/3"));
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_store_refuses_legacy_domain_and_does_not_create_tables() {
         let mut conn = database("s-session/2");
@@ -4329,6 +4350,7 @@ mod tests {
         assert!(ReadStore::new(&tx).is_err());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn content_store_rejects_forged_write_and_corrupt_existing_bytes() {
         let mut conn = database("s-session/3");
@@ -5020,7 +5042,11 @@ pub(crate) fn capture_slab_for_prototype(
     slab.finish()
 }
 
-#[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod capture_allocation_tests {
     use super::*;
     use s_content::capture_allocation::{CaptureSlab, OwnedBudget, INCOMPLETE, LIMIT};
