@@ -90,10 +90,16 @@ trap cleanup EXIT
 
 python3 -I "$here/materialize.py" configs --repo "$repo" --base "$base" --out "$stage" >/dev/null
 
+env_extra=()
+if [ -n "${TMPDIR:-}" ]; then
+  env_extra+=(TMPDIR="$TMPDIR")
+fi
+
 echo "::group::lake exe cache get (base configs only)"
 (cd "$stage" && env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 \
   ELAN_HOME="${ELAN_HOME:-$HOME/.elan}" MATHLIB_CACHE_DIR="$HOME/.cache/mathlib" \
   GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 \
+  ${env_extra[@]+"${env_extra[@]}"} \
   lake exe cache get)
 echo "::endgroup::"
 
@@ -101,6 +107,116 @@ echo "::endgroup::"
   echo "prepare_packages.sh: lake exe cache get 未产出 .lake/packages" >&2
   exit 2
 }
+
+# 先核验已下载依赖包与清单 rev 一致，再用 --no-build --no-cache 重放全部已解包 .olean，
+# 让 Lake 4.36.0 补齐缺失或非 16 位十六进制的 `.hash` 边车（例如去除前导 0 的 15 字节文件），
+# 避免后续只读挂载下 `lake --no-build query` / `lake build` 写 `.hash` 触发 EROFS。
+python3 -I "$here/materialize.py" verify-packages \
+  --file "$stage/lake-manifest.json" --packages "$stage/.lake/packages" >/dev/null
+
+echo "::group::lake --no-build --no-cache query (prewarm .hash sidecars)"
+python3 -I - "$stage" "${ELAN_HOME:-$HOME/.elan}" "${TMPDIR:-}" <<'PY'
+import json
+import os
+import stat
+import struct
+import subprocess
+import sys
+
+def fail_walk(err):
+    raise err
+
+stage, elan_home, caller_tmpdir = sys.argv[1], sys.argv[2], sys.argv[3]
+manifest_path = os.path.join(stage, "lake-manifest.json")
+pkgs_dir = os.path.join(stage, ".lake", "packages")
+with open(manifest_path, "rb") as stream:
+    manifest = json.load(stream)
+
+targets = []
+for entry in manifest.get("packages") or []:
+    name = entry["name"]
+    lean_lib = os.path.join(pkgs_dir, name, ".lake", "build", "lib", "lean")
+    if not os.path.lexists(lean_lib):
+        continue
+    if os.path.islink(lean_lib) or not os.path.isdir(lean_lib):
+        sys.stderr.write(f"prepare_packages.sh: 非法构建目录: {lean_lib}\n")
+        raise SystemExit(2)
+    for root, dirs, files in os.walk(lean_lib, onerror=fail_walk):
+        dirs.sort()
+        files.sort()
+        for d in dirs:
+            dp = os.path.join(root, d)
+            if os.path.islink(dp):
+                sys.stderr.write(f"prepare_packages.sh: 非法构建子目录链接: {dp}\n")
+                raise SystemExit(2)
+        for fn in files:
+            if not fn.endswith(".olean"):
+                continue
+            full = os.path.join(root, fn)
+            st = os.lstat(full)
+            if not stat.S_ISREG(st.st_mode):
+                sys.stderr.write(f"prepare_packages.sh: 非普通 .olean 文件: {full}\n")
+                raise SystemExit(2)
+            rel = os.path.relpath(full, lean_lib)
+            mod = rel[:-6].replace(os.sep, ".")
+            targets.append(f"@{name}/+{mod}:olean")
+
+targets.sort()
+if targets:
+    env = {
+        "HOME": os.environ.get("HOME", ""),
+        "PATH": os.environ.get("PATH", ""),
+        "LANG": "C.UTF-8",
+        "ELAN_HOME": elan_home,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_ALLOW_PROTOCOL": "",
+    }
+    if caller_tmpdir:
+        env["TMPDIR"] = caller_tmpdir
+    arg_limit = 131072
+    ptr_size = struct.calcsize("P")
+    batches = []
+    batch, size = [], 0
+    for target in targets:
+        cost = len(target.encode("utf-8")) + 1 + ptr_size
+        if batch and size + cost > arg_limit:
+            batches.append(batch)
+            batch, size = [], 0
+        batch.append(target)
+        size += cost
+    if batch:
+        batches.append(batch)
+    for idx, batch in enumerate(batches, 1):
+        res = subprocess.run(
+            ["lake", "--no-build", "--no-cache", "query", *batch],
+            cwd=stage,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if res.returncode != 0:
+            if res.stderr:
+                sys.stderr.write(res.stderr)
+            if res.stdout:
+                sys.stderr.write(res.stdout)
+            sys.stderr.write(
+                f"prepare_packages.sh: prewarm batch {idx}/{len(batches)} failed (exit {res.returncode})\n"
+            )
+            raise SystemExit(res.returncode)
+        raw_lines = res.stdout.split("\n")
+        if raw_lines[-1] != "" or len(raw_lines) != len(batch) + 1:
+            sys.stderr.write(
+                f"prepare_packages.sh: prewarm batch {idx}/{len(batches)} returned mismatched line count\n"
+            )
+            raise SystemExit(2)
+    sys.stdout.write(
+        f"prepare_packages.sh: prewarmed {len(targets)} package module(s) across {len(batches)} batch(es)\n"
+    )
+PY
+echo "::endgroup::"
 
 python3 -I "$here/materialize.py" verify-packages \
   --file "$stage/lake-manifest.json" --packages "$stage/.lake/packages"
