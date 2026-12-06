@@ -18,10 +18,10 @@ public import ChanTest.CleanSplitWitnesses
 2. 空塔见证与另一非空见证：`3` 段无核共端折线 `[1, 0, 3, 2]` 上规范塔唯一切点表为 `[]`；
    `6` 段共端折线 `[0, 2, 0, 2, 0, 2, 0]` 上 `sameLevelSearchLeadRule` 与 `sameLevelRule`
    在目标深度 `0` 下的规范塔唯一切点表均为 `[[0, 3, 6]]`。
-3. `Zigzag` 两项前提的反例：不共端的 `5` 段严格交替段列首核下标为 `2`（前导长 `2`），
-   去掉交替的 `4` 段共端单调上行段列在位置 `0` 与 `1` 均不成核且全列无核，说明
+3. `Zigzag` 两项前提的见证：不共端的 `5` 段严格交替段列首核下标为 `2`（前导长 `2`），反驳去掉共端后
    `Chan.Proofs.SameLevelSearchLead.zigzag_seed_or_next_seed` 与
-   `Chan.Proofs.SameLevelSearchLead.zigzag_firstSeedFrom_le_succ` 的共端与交替前提均不可省略。
+   `Chan.Proofs.SameLevelSearchLead.zigzag_firstSeedFrom_le_succ` 的结论；去掉交替的 `4` 段共端单调上行段列
+   在位置 `0` 与 `1` 均不成核且全列无核，反驳去掉交替后前一条的结论，它不满足后一条的有核前提。
 4. 吸收奇数长前导且该块非末块时的上层起笔方向见证：`7` 段共端折线 `[1, 0, 3, 2, 3, 2, 3, 2]`
    上目标深度 `0` 的 `sameLevelSearchLeadRule` 唯一切点表为 `[[0, 4, 7]]`，升层后相邻两段起笔同为
    `.down`；此为吸收奇数长前导的偶数长非末块结构差别。
@@ -150,7 +150,7 @@ def wAltGap5 : AltSeq Nat :=
 def wMonoJoined4 : List (Seg Nat) :=
   prices [0, 1, 2, 3, 4]
 
-/-- 共端与交替前提必要性反例见证：
+/-- 去掉共端或去掉交替后的反例见证：
 1. 一般交替段列 `wAltGap5` 严格交替但不共端，位置 `0` 与 `1` 均不成核、首核下标为 `2`（前导长 `2`），
    且目标深度 `0` 下 `sameLevelSearchLeadRule` 唯一切 `[[0, 5]]`、`sameLevelRule` 唯一切 `[]`；
 2. 单调共端段列 `wMonoJoined4` 满足相邻共端但不满足方向交替，位置 `0` 与 `1` 均不成核且全列无核。 -/
@@ -219,29 +219,14 @@ theorem witness_odd_lead_nonfinal_upper_same_dir7 :
     rw [hasc] at hsome
     simp at hsome
   | some p =>
-    refine ⟨p.1, p.2, rfl, ?_, ?_⟩
-    · have hdirs : (((Stage.bottom wBreakAlt7.val).ascend .firstSegment [0, 4, 7]).map
-          fun q => q.2.items.map Seg.dir) = some [.down, .down] := by decide
-      rw [hasc] at hdirs
-      exact Option.some.inj hdirs
-    · have hdirs : (((Stage.bottom wBreakAlt7.val).ascend .firstSegment [0, 4, 7]).map
-          fun q => q.2.items.map Seg.dir) = some [.down, .down] := by decide
-      rw [hasc] at hdirs
-      have hmap : p.2.items.map Seg.dir = [.down, .down] := Option.some.inj hdirs
-      cases hitems : p.2.items with
-      | nil => simp [hitems] at hmap
-      | cons a rest =>
-        cases rest with
-        | nil => simp [hitems] at hmap
-        | cons b rest2 =>
-          cases rest2 with
-          | nil =>
-            rw [hitems] at hmap
-            simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hmap
-            intro hchain
-            have hab : a.dir ≠ b.dir := (List.isChain_cons_cons.mp hchain).1
-            exact hab (hmap.1.trans hmap.2.symm)
-          | cons _ _ => simp [hitems] at hmap
+    have hdirs : (((Stage.bottom wBreakAlt7.val).ascend .firstSegment [0, 4, 7]).map
+        fun q => q.2.items.map Seg.dir) = some [.down, .down] := by decide
+    rw [hasc] at hdirs
+    have hm : p.2.items.map Seg.dir = [.down, .down] := Option.some.inj hdirs
+    refine ⟨p.1, p.2, rfl, hm, ?_⟩
+    intro hc
+    have hc' := (List.isChain_map (R := (· ≠ ·)) Seg.dir).2 hc
+    simp [hm] at hc'
 
 end UpperSameStartDir
 

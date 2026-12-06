@@ -30,8 +30,8 @@ public import Chan.Proofs.CleanSplitRelations
    （`Chan.Proofs.SameLevelSearchLead.zigzag_seed_or_next_seed`），从 `i` 处找到首核 `s`
    则 `s = i` 或 `s = i + 1`（`Chan.Proofs.SameLevelSearchLead.zigzag_firstSeedFrom_le_succ`），
    以及相应的目标深度 `0` 规范塔非空充要刻画；
-6. 与 `Chan.Defs.Level.cleanSplitRule` 的首块关系：在 `Chan.Defs.Level.evalCleanSplitState`
-   为 `.fresh` 且 `Chan.Defs.Level.cleanNineAt` 成立时，两者的首块右端均为 `s + 3`。
+6. 与 `Chan.Defs.Level.cleanSplitRule` 的首块关系：若当前状态为 `.fresh`，从 `i` 找到的首核为 `s`，
+   且 `Chan.Defs.Level.cleanNineAt xs s = true`，则九段三分规则在任意层、前导搜索规则在目标层 0 的首块右端均为 `s + 3`。
 -/
 
 @[expose] public section
@@ -156,13 +156,7 @@ private theorem firstSeedFrom_eq_some_self_iff (xs : List (Seg P)) (i : Nat) :
 private theorem ends_eq_nil_of_all_none (r : BlockRule.{u}) (k : Nat) (xs : List (Seg P))
     (past : List Nat) (i : Nat) (h : ∀ j, r.rank k xs past i j = none) :
     r.ends k xs past i = [] := by
-  cases he : r.ends k xs past i with
-  | nil => rfl
-  | cons p ps =>
-    have hm : p ∈ r.ends k xs past i := by rw [he]; exact List.mem_cons_self
-    obtain ⟨_, _, hr⟩ := mem_ends r k xs hm
-    rw [h p.1] at hr
-    contradiction
+  simp [BlockRule.ends, h]
 
 private theorem searchLead_ge_det {A : Type u} [LinearOrder A]
     (d : Nat) (sub : BlockRule.{u}) {k : Nat} (hk : ¬ k < d)
@@ -961,8 +955,7 @@ private theorem run_take_eq_of_lt_depth {r1 r2 : BlockRule.{u}} {dir : CoarseDir
   | @top k s he1 =>
     by_cases hkd : k < d
     · have hends : r1.ends k s.items [] 0 = r2.ends k s.items [] 0 := by
-        unfold BlockRule.ends
-        congr 1; funext j; rw [hsame k hkd s.items [] 0 j]
+        exact (winners_eq_of_rank_eq (hsame k hkd s.items [] 0)).1
       cases hb with
       | top => simp
       | next hs2 hdet2 _ =>
@@ -973,8 +966,7 @@ private theorem run_take_eq_of_lt_depth {r1 r2 : BlockRule.{u}} {dir : CoarseDir
     by_cases hkd : k < d
     · have hends : ∀ past i, r1.ends k s.items past i = r2.ends k s.items past i := by
         intro past i
-        unfold BlockRule.ends
-        congr 1; funext j; rw [hsame k hkd s.items past i j]
+        exact (winners_eq_of_rank_eq (hsame k hkd s.items past i)).1
       have hpref : ∀ past i j, r1.preferred k s.items past i j = r2.preferred k s.items past i j := by
         intro past i j
         unfold BlockRule.preferred
