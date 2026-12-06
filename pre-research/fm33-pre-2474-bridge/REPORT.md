@@ -521,3 +521,5 @@ theorem segmentBase_main_confirmed_stable_kline_of_pen_prefix (policy : InitIncl
 ## 镜像同步
 
 镜像分支为 `wip/fm-pre-research-mirror`（`build/` 与 `.lake/` 不随镜像同步；同步提交内容本身不含自身 SHA，以下提交 SHA 系推送并读回核对后写入本地本节）。
+
+镜像提交 SHA：`dea1c8daf3948e37cb5c9d00ab013c775488c8df`（提交消息：`mirror(pre-research): 2474-bridge`）。

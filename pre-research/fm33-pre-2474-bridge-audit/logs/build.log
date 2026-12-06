@@ -1,0 +1,122 @@
+编译 Chan.Defs.Order.Bar
+编译 Chan.Defs.Path.Symmetry
+编译 Chan.Defs.Alt.Basic
+编译 Chan.Defs.Order.IntervalAlg
+编译 Chan.Defs.Base.Kline
+编译 Chan.Defs.Base.Fractal
+编译 Chan.Defs.Base.Pen
+编译 Chan.Defs.Base.Segment
+编译 Chan.Defs.Base.Instance
+编译 ChanExplore.PenBridgeCore
+编译 ChanExplore.Scans
+编译 ChanExplore.Stability
+'_private.ChanExplore.Stability.0.FM33.same' does not depend on any axioms
+'_private.ChanExplore.Stability.0.FM33.branch' does not depend on any axioms
+'FM33.observe_append' depends on axioms: [propext]
+'FM33.segmentBreak_append' depends on axioms: [propext, Quot.sound]
+编译 ChanExplore.ListInfix
+编译 ChanExplore.ByTime
+'FM33.Stable.idx_project' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.next_time_persists' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.walk_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Stable.S1' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 ChanExplore.Closed
+'FM33.single_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.forward_fits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.valid_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.connected_valid_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.main_latched' depends on axioms: [propext, Quot.sound]
+'_private.ChanExplore.Closed.0.FM33.step_of_pen' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ChanExplore.Closed.0.FM33.fracAux' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.T2' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 ChanExplore.Compare
+'FM33.mainIdx_spec' depends on axioms: [propext]
+'FM33.fracIdx_spec' depends on axioms: [propext]
+'FM33.mainIdx_lower' depends on axioms: [propext]
+'_private.ChanExplore.Compare.0.FM33.earlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.T3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ChanExplore.Compare.0.FM33.agree' depends on axioms: [propext, Quot.sound]
+'FM33.T4' depends on axioms: [propext, Quot.sound]
+'_private.ChanExplore.Compare.0.FM33.no_opposite' depends on axioms: [propext]
+'FM33.one_opposite' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 ChanExplore.RawMain
+'_private.ChanExplore.RawMain.0.FM33.rawStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ChanExplore.RawMain.0.FM33.rawAux' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.T1' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 ChanExplore.Absorb
+编译 ChanExplore.AbsorbProof
+'FM33.Absorb.pen_sep' depends on axioms: [propext]
+'FM33.Absorb.dir_next' depends on axioms: [propext]
+'FM33.Absorb.other_dir' depends on axioms: [propext]
+'FM33.Absorb.lift_stop' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.not_adv_flip_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.adv_flip_not_adv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.fracIdx_lower' depends on axioms: [propext]
+'FM33.Absorb.fracIdx_append' depends on axioms: [propext]
+'FM33.Absorb.chain_first_le' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.fracIdx_skips' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.mark_skips' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.locate_aux' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.locate_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.splice_ready' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.cut_located' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.cutAt_exists' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.reduce_exists' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.C1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.A1_forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.idx_shift' depends on axioms: [propext]
+'FM33.Absorb.A1_reverse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.cap_fits' depends on axioms: [propext]
+'FM33.Absorb.reduce_start' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.A2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.fold_aux' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.A3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.A4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.open_empty' depends on axioms: [propext, Quot.sound]
+'FM33.Absorb.walk_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Absorb.A5' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 ChanExplore.AbsorbB
+编译 ChanExplore.Lesson81
+编译 ChanExplore.Combo
+编译 ChanExplore.ComboVariants
+编译 ChanExplore.OldDoctrine
+编译 ChanExplore.Candidates2474
+编译 ChanExplore.Step5Variants
+编译 ChanExplore.AbsorbBProof
+编译 ChanExplore.Extreme
+'FM33.Stable.observe_wall' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.seg_facts' depends on axioms: [propext]
+'FM33.Stable.cand_facts' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.newer_tip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Stable.break_wall' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.wall_after_f' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.freeze_at_vertex' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Stable.extreme_freeze' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 ChanExplore.Position
+'FM33.Stable.range_winner' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.next_display' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.find_of_next' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.cand_append' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.next_extreme_persists' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FM33.Stable.original_walk' depends on axioms: [propext]
+'FM33.Stable.S2' depends on axioms: [propext, Classical.choice, Quot.sound]
+编译 ChanExplore.ClockSpec
+'FM33.Stable.inits_clock' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.idx_first_iff' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.time_winner_iff' depends on axioms: [propext, Quot.sound]
+'FM33.Stable.pos_at_time' depends on axioms: [propext, Quot.sound]
+编译 ChanExplore.AbsorbBStable
+编译 ChanExplore.ComboWellFormed
+编译 ChanExplore.RawValid
+编译 ChanExplore.ComboHull
+编译 ChanExplore.ComboGate
+编译 ChanExplore.ComboGateWellFormed
+编译 ChanExplore.AbsorbBStableTies
+编译 ChanExplore.ComboStable
+编译 ChanExplore.D3RawValid
+编译 ChanExplore.SegLandBase
+编译 ChanExplore.SegLand
+编译 ChanExplore.SegLandMain
+编译 ChanExplore.SegLandPatchEquiv
+编译 ChanExplore.PenBridgeSegLand
+成功 44

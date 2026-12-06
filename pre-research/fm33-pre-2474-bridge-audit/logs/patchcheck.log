@@ -1,0 +1,4 @@
+固定基线：仅更换证明模块路径即可独立编译。
+固定基线：补丁可应用，Segment.lean 等于第六步整文件。
+补丁副本编译 Chan/Defs/Base/Segment
+Chan/Defs/Base/Segment.lean:1:0: error: object file '/Volumes/AgentStorage/fm/tmp/fm33-pre-2474-bridge-audit/build/overlay/lib/Chan/Defs/Base/Pen.olean' of module Chan.Defs.Base.Pen does not exist

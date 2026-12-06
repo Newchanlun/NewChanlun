@@ -1,0 +1,44 @@
+    25	  | .num _ _ => false
+    26	  | .str p s =>
+    27	    !s.isEmpty && s != "." && s != ".." &&
+    28	    !s.contains '/' && !s.contains '\\' && !s.contains '\x00' &&
+    29	    (p.isAnonymous || validModuleName p)
+    30	
+    31	/-- 声明锁覆盖的模块前缀。锁定声明不得直接或传递依赖未锁定的包内模块。 -/
+    32	def lockedMod (mod : Name) : Bool :=
+    33	  [`Chan.Defs, `Chan.Hypotheses, `Chan.Audit.Literal, `ChanChallenge].any (within mod)
+    34	
+    35	def locked (entry : Entry) : Bool := lockedMod entry.mod
+    36	
+    37	private def row (tag : String) (items : List Json) : Json :=
+    38	  .arr (#[toJson tag] ++ items.toArray)
+    39	
+    40	private def canonicalName : Name → Json
+   234	  let mut seen : NameHashSet := {}
+   235	  let mut cursor := 0
+   236	  while h : cursor < todo.size do
+   237	    let c := todo[cursor]
+   238	    cursor := cursor + 1
+   239	    if seen.contains c then continue
+   240	    seen := seen.insert c
+   241	    match env.getModuleIdxFor? c with
+   242	    | some idx =>
+   243	      let depMod := env.header.moduleNames[idx]!
+   244	      if packageRoots.contains depMod.getRoot then
+   245	        if !lockedMod depMod then
+   246	          return some (depMod, c)
+   247	        if let some info := env.find? c then
+   257	  for e in entries do
+   258	    let failed ← match gate with
+   259	      | "6a" =>
+   260	        if locked e then
+   261	          let env ← getEnv
+   262	          if let some (depMod, c) := unlockedPackageDep env e then
+   263	            finding "6a" e "LOCK_DEPENDENCY" s!"锁定声明依赖未锁定包内模块 {depMod} 中的 {c}"
+   264	          else
+   265	            match statement env e with
+   266	            | .error detail => throwError "{e.name}: {detail}"
+   267	            | .ok j =>
+   268	              IO.println <| (row "lock" [toJson e.name.toString, toJson e.mod.toString, j]).compress
+   269	              pure false
+   270	        else pure false

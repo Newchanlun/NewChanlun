@@ -1,0 +1,248 @@
+@ChanExplore.PenBridgeCore.parsePens_isChain_links.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (r : Chan.Defs.Base.PenRule) (bars : List.{u_1} (Chan.Defs.Base.MergedBar.{u_1} P))
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  List.IsChain.{u_1}
+    (fun p q =>
+      Eq.{u_1 + 1} (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.stop.{u_1} p))
+        (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.start.{u_1} q)))
+    (Chan.Defs.Base.parsePens.{u_1} r bars tie)
+@ChanExplore.PenBridgeCore.parsePens_isChain_dir_links.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (r : Chan.Defs.Base.PenRule) (bars : List.{u_1} (Chan.Defs.Base.MergedBar.{u_1} P))
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  List.IsChain.{u_1}
+    (fun p q =>
+      Ne.{1} (Chan.Defs.Base.Pen.dir.{u_1} p) (Chan.Defs.Base.Pen.dir.{u_1} q) ∧
+        Eq.{u_1 + 1} (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.stop.{u_1} p))
+          (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.start.{u_1} q)))
+    (Chan.Defs.Base.parsePens.{u_1} r bars tie)
+@ChanExplore.PenBridgeCore.penPivots_isChain_validPenPair.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (r : Chan.Defs.Base.PenRule) (bars : List.{u_1} (Chan.Defs.Base.MergedBar.{u_1} P))
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  List.IsChain.{u_1} (Chan.Defs.Base.ValidPenPair.{u_1} r bars) (Chan.Defs.Base.penPivots.{u_1} r bars tie)
+@ChanExplore.PenBridgeCore.parsePens_advances.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (r : Chan.Defs.Base.PenRule) (bars : List.{u_1} (Chan.Defs.Base.MergedBar.{u_1} P))
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier)
+  (p : Chan.Defs.Base.Pen.{u_1} P),
+  Membership.mem.{u_1, u_1} (Chan.Defs.Base.parsePens.{u_1} r bars tie) p →
+    Eq.{1}
+      (Chan.Defs.Base.advances.{u_1} (Chan.Defs.Base.Pen.dir.{u_1} p)
+        (Chan.Defs.Base.LocalFractal.extreme.{u_1}
+          (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.start.{u_1} p)))
+        (Chan.Defs.Base.LocalFractal.extreme.{u_1}
+          (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.stop.{u_1} p))))
+      Bool.true
+@ChanExplore.PenBridgeCore.parsePens_bidirectional_fits.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (r : Chan.Defs.Base.PenRule) (bars : List.{u_1} (Chan.Defs.Base.MergedBar.{u_1} P))
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier) (d' : Chan.Defs.Alt.Dir)
+  (p : Chan.Defs.Base.Pen.{u_1} P),
+  Membership.mem.{u_1, u_1} (Chan.Defs.Base.parsePens.{u_1} r bars tie) p →
+    Ne.{1} (Chan.Defs.Base.Pen.dir.{u_1} p) d' →
+      Eq.{u_1 + 1}
+          (ite.{u_1 + 1} (Eq.{1} d' Chan.Defs.Alt.Dir.up)
+            (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Base.Pen.range.{u_1} p))
+            (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Base.Pen.range.{u_1} p)))
+          (Chan.Defs.Base.LocalFractal.extreme.{u_1}
+            (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.start.{u_1} p))) ∧
+        Eq.{u_1 + 1}
+          (ite.{u_1 + 1} (Eq.{1} d' Chan.Defs.Alt.Dir.up)
+            (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Base.Pen.range.{u_1} p))
+            (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Base.Pen.range.{u_1} p)))
+          (Chan.Defs.Base.LocalFractal.extreme.{u_1}
+            (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.stop.{u_1} p)))
+@ChanExplore.PenBridgeCore.connectPivots_advances_and_length.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (r : Chan.Defs.Base.PenRule) (bars : List.{u_1} (Chan.Defs.Base.MergedBar.{u_1} P))
+  (a : Chan.Defs.Base.RetainedFractal.{u_1} P) (xs : List.{u_1} (Chan.Defs.Base.LocalFractal.{u_1} P)),
+  List.IsChain.{u_1} (Chan.Defs.Base.ValidPenPair.{u_1} r bars)
+      (List.cons.{u_1} (Chan.Defs.Base.RetainedFractal.pivot.{u_1} a) xs) →
+    (∀ (p : Chan.Defs.Base.Pen.{u_1} P),
+        Membership.mem.{u_1, u_1} (Chan.Defs.Base.connectPivots.{u_1} a xs) p →
+          Eq.{1}
+            (Chan.Defs.Base.advances.{u_1} (Chan.Defs.Base.Pen.dir.{u_1} p)
+              (Chan.Defs.Base.LocalFractal.extreme.{u_1}
+                (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.start.{u_1} p)))
+              (Chan.Defs.Base.LocalFractal.extreme.{u_1}
+                (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.stop.{u_1} p))))
+            Bool.true) ∧
+      Eq.{1} (List.length.{u_1} (Chan.Defs.Base.connectPivots.{u_1} a xs)) (List.length.{u_1} xs)
+@ChanExplore.PenBridgeCore.segmentBase_eq_nil_of_le.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule) (start : ℕ)
+  (cfg : Chan.Defs.Base.SegRuleConfig) (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)),
+  LE.le.{0} (List.length.{u_1} (Chan.Defs.Base.parsePens.{u_1} r (Chan.Defs.Base.klineNormalize.{u_1} policy xs)))
+      start →
+    Eq.{u_1 + 1} (Chan.Defs.Base.BaseInterface.build.{u_1} (Chan.Defs.Base.segmentBase.{u_1} policy r start cfg) xs)
+      (Chan.Defs.Base.BaseOutput.mk.{u_1} (Chan.Defs.Alt.AltSeq.mk.{u_1} List.nil.{u_1} ⋯))
+@ChanExplore.PenBridgeSegLand.parsePens_isChain_fm33_links.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (r : Chan.Defs.Base.PenRule) (bars : List.{u_1} (Chan.Defs.Base.MergedBar.{u_1} P))
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  List.IsChain.{u_1} FM33.links.{u_1} (Chan.Defs.Base.parsePens.{u_1} r bars tie)
+@ChanExplore.PenBridgeSegLand.parsePens_fm33_geometry.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (r : Chan.Defs.Base.PenRule) (bars : List.{u_1} (Chan.Defs.Base.MergedBar.{u_1} P))
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier) (d' : Chan.Defs.Alt.Dir),
+  FM33.geometry.{u_1} d' (Chan.Defs.Base.parsePens.{u_1} r bars tie)
+@ChanExplore.PenBridgeSegLand.parsePens_klineNormalize_fm33_geometry.{u_1} : ∀ {P : Type u_1}
+  [inst : LinearOrder.{u_1} P] (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule)
+  (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P))
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier) (d' : Chan.Defs.Alt.Dir),
+  FM33.geometry.{u_1} d' (Chan.Defs.Base.parsePens.{u_1} r (Chan.Defs.Base.klineNormalize.{u_1} policy xs) tie)
+@ChanExplore.PenBridgeSegLand.pipeline_main_rawValid_and_extrema.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule)
+  (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)) (start : optParam.{1} ℕ 0)
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  have pens := Chan.Defs.Base.parsePens.{u_1} r (Chan.Defs.Base.klineNormalize.{u_1} policy xs) tie;
+  FM33.Step4.RawValidAll.{u_1} pens (FM33.SegLand.runSegLand.{u_1} pens start) ∧
+    (∀ (s : Chan.Defs.Base.Segment.{u_1} P),
+        Membership.mem.{u_1, u_1} (FM33.SegLand.Patched.segmentTrace.{u_1} Chan.Defs.Base.SegRuleConfig.main pens start)
+            s →
+          have slice :=
+            FM33.Step4.rawSlice.{u_1} pens (Chan.Defs.Base.Segment.firstPen.{u_1} s)
+              (HAdd.hAdd.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (Chan.Defs.Base.Segment.firstPen.{u_1} s) 3)
+                (List.length.{u_1} (Chan.Defs.Base.Segment.more.{u_1} s)));
+          Eq.{u_1 + 1}
+              (List.cons.{u_1} (Chan.Defs.Base.Segment.a.{u_1} s)
+                (List.cons.{u_1} (Chan.Defs.Base.Segment.b.{u_1} s)
+                  (List.cons.{u_1} (Chan.Defs.Base.Segment.c.{u_1} s) (Chan.Defs.Base.Segment.more.{u_1} s))))
+              slice ∧
+            LE.le.{0}
+                (HAdd.hAdd.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (Chan.Defs.Base.Segment.firstPen.{u_1} s) 3)
+                  (List.length.{u_1} (Chan.Defs.Base.Segment.more.{u_1} s)))
+                (List.length.{u_1} pens) ∧
+              Eq.{1} (Chan.Defs.Base.Segment.penSpan.{u_1} s).first (Chan.Defs.Base.Segment.firstPen.{u_1} s) ∧
+                Eq.{1} (Chan.Defs.Base.Segment.penSpan.{u_1} s).last
+                    (HAdd.hAdd.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (Chan.Defs.Base.Segment.firstPen.{u_1} s) 2)
+                      (List.length.{u_1} (Chan.Defs.Base.Segment.more.{u_1} s))) ∧
+                  Chan.Defs.Order.overlapsList.{u_1} (Chan.Defs.Base.Pen.range.{u_1} (Chan.Defs.Base.Segment.a.{u_1} s))
+                      (List.cons.{u_1} (Chan.Defs.Base.Pen.range.{u_1} (Chan.Defs.Base.Segment.b.{u_1} s))
+                        (List.cons.{u_1} (Chan.Defs.Base.Pen.range.{u_1} (Chan.Defs.Base.Segment.c.{u_1} s))
+                          List.nil.{u_1})) ∧
+                    Eq.{1} (HMod.hMod.{0, 0, 0} (List.length.{u_1} (Chan.Defs.Base.Segment.more.{u_1} s)) 2) 0 ∧
+                      List.IsChain.{u_1}
+                          (fun x y =>
+                            Ne.{1} (Chan.Defs.Base.Pen.dir.{u_1} x) (Chan.Defs.Base.Pen.dir.{u_1} y) ∧
+                              Eq.{u_1 + 1}
+                                (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.stop.{u_1} x))
+                                (Chan.Defs.Base.RetainedFractal.pivot.{u_1} (Chan.Defs.Base.Pen.start.{u_1} y)))
+                          slice ∧
+                        Eq.{1}
+                          (Chan.Defs.Base.advances.{u_1}
+                            (Chan.Defs.Base.Pen.dir.{u_1} (Chan.Defs.Base.Segment.a.{u_1} s))
+                            (Chan.Defs.Base.LocalFractal.extreme.{u_1}
+                              (Chan.Defs.Base.RetainedFractal.pivot.{u_1}
+                                (Chan.Defs.Base.Pen.start.{u_1} (Chan.Defs.Base.Segment.a.{u_1} s))))
+                            (Chan.Defs.Base.LocalFractal.extreme.{u_1}
+                              (Chan.Defs.Base.RetainedFractal.pivot.{u_1}
+                                (Chan.Defs.Base.Pen.stop.{u_1}
+                                  (List.getLast.{u_1}
+                                    (List.cons.{u_1} (Chan.Defs.Base.Segment.c.{u_1} s)
+                                      (Chan.Defs.Base.Segment.more.{u_1} s))
+                                    ⋯)))))
+                          Bool.true) ∧
+      ∀ (s : Chan.Defs.Base.Segment.{u_1} P),
+        Membership.mem.{u_1, u_1} (FM33.SegLand.Patched.segmentTrace.{u_1} Chan.Defs.Base.SegRuleConfig.main pens start)
+            s →
+          have slice :=
+            FM33.Step4.rawSlice.{u_1} pens (Chan.Defs.Base.Segment.firstPen.{u_1} s)
+              (HAdd.hAdd.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (Chan.Defs.Base.Segment.firstPen.{u_1} s) 3)
+                (List.length.{u_1} (Chan.Defs.Base.Segment.more.{u_1} s)));
+          Eq.{u_1 + 1} (FM33.ComboHull.hullOfPens.{u_1} slice)
+              (Option.some.{u_1}
+                (Prod.mk.{u_1, 0} (Chan.Defs.Alt.Seg.range.{u_1} (Chan.Defs.Base.Segment.toSeg.{u_1} s))
+                  (Chan.Defs.Alt.Seg.source.{u_1} (Chan.Defs.Base.Segment.toSeg.{u_1} s)))) ∧
+            (∀ (p : Chan.Defs.Base.Pen.{u_1} P),
+                Membership.mem.{u_1, u_1} slice p →
+                  LE.le.{u_1}
+                    (Chan.Defs.Order.Bar.lo.{u_1}
+                      (Chan.Defs.Alt.Seg.range.{u_1} (Chan.Defs.Base.Segment.toSeg.{u_1} s)))
+                    (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Base.Pen.range.{u_1} p))) ∧
+              (∃ p,
+                  Membership.mem.{u_1, u_1} slice p ∧
+                    Eq.{u_1 + 1} (Chan.Defs.Order.Bar.lo.{u_1} (Chan.Defs.Base.Pen.range.{u_1} p))
+                      (Chan.Defs.Order.Bar.lo.{u_1}
+                        (Chan.Defs.Alt.Seg.range.{u_1} (Chan.Defs.Base.Segment.toSeg.{u_1} s)))) ∧
+                (∀ (p : Chan.Defs.Base.Pen.{u_1} P),
+                    Membership.mem.{u_1, u_1} slice p →
+                      LE.le.{u_1} (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Base.Pen.range.{u_1} p))
+                        (Chan.Defs.Order.Bar.hi.{u_1}
+                          (Chan.Defs.Alt.Seg.range.{u_1} (Chan.Defs.Base.Segment.toSeg.{u_1} s)))) ∧
+                  ∃ p,
+                    Membership.mem.{u_1, u_1} slice p ∧
+                      Eq.{u_1 + 1} (Chan.Defs.Order.Bar.hi.{u_1} (Chan.Defs.Base.Pen.range.{u_1} p))
+                        (Chan.Defs.Order.Bar.hi.{u_1}
+                          (Chan.Defs.Alt.Seg.range.{u_1} (Chan.Defs.Base.Segment.toSeg.{u_1} s)))
+@ChanExplore.PenBridgeSegLand.pipeline_main_wellformed_and_m4_exact.{u_1} : ∀ {P : Type u_1}
+  [inst : LinearOrder.{u_1} P] (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule)
+  (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)) (start : optParam.{1} ℕ 0),
+  have pens := Chan.Defs.Base.parsePens.{u_1} r (Chan.Defs.Base.klineNormalize.{u_1} policy xs);
+  have ss := FM33.SegLand.Patched.segmentTrace.{u_1} Chan.Defs.Base.SegRuleConfig.main pens start;
+  (∀ (s : Chan.Defs.Base.Segment.{u_1} P),
+      Membership.mem.{u_1, u_1} (List.head?.{u_1} ss) s → Eq.{1} (Chan.Defs.Base.Segment.firstPen.{u_1} s) start) ∧
+    List.IsChain.{u_1}
+        (fun s₁ s₂ =>
+          Eq.{1}
+              (HAdd.hAdd.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (Chan.Defs.Base.Segment.firstPen.{u_1} s₁) 3)
+                (List.length.{u_1} (Chan.Defs.Base.Segment.more.{u_1} s₁)))
+              (Chan.Defs.Base.Segment.firstPen.{u_1} s₂) ∧
+            Ne.{1} (Chan.Defs.Base.Pen.dir.{u_1} (Chan.Defs.Base.Segment.a.{u_1} s₁))
+              (Chan.Defs.Base.Pen.dir.{u_1} (Chan.Defs.Base.Segment.a.{u_1} s₂)))
+        ss ∧
+      (∀ (s : Chan.Defs.Base.Segment.{u_1} P),
+          Membership.mem.{u_1, u_1} ss s →
+            LE.le.{0}
+              (HAdd.hAdd.{0, 0, 0} (HAdd.hAdd.{0, 0, 0} (Chan.Defs.Base.Segment.firstPen.{u_1} s) 3)
+                (List.length.{u_1} (Chan.Defs.Base.Segment.more.{u_1} s)))
+              (List.length.{u_1} pens)) ∧
+        (∀ (s : Chan.Defs.Base.Segment.{u_1} P),
+            Membership.mem.{u_1, u_1} (List.dropLast.{u_1} ss) s →
+              Eq.{1} (Option.isSome.{0} (Chan.Defs.Base.Segment.endedBy.{u_1} s)) Bool.true) ∧
+          Eq.{u_1 + 1}
+            (Chan.Defs.Alt.AltSeq.items.{u_1}
+              (Chan.Defs.Base.BaseOutput.seq.{u_1}
+                (Chan.Defs.Base.BaseInterface.build.{u_1}
+                  (ChanExplore.PenBridgeSegLand.patchedSegmentBase.{u_1} policy r start) xs)))
+            (List.map.{u_1, u_1} Chan.Defs.Base.Segment.toSeg.{u_1} ss)
+@ChanExplore.PenBridgeSegLand.pipeline_main_deterministic.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule)
+  (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)) (start : optParam.{1} ℕ 0)
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  have pens := Chan.Defs.Base.parsePens.{u_1} r (Chan.Defs.Base.klineNormalize.{u_1} policy xs) tie;
+  ∀ (fuel : ℕ),
+    GE.ge.{0} fuel (List.length.{u_1} (List.drop.{u_1} start pens)) →
+      Eq.{u_1 + 1}
+        (FM33.SegLand.Patched.segmentTrace.walkMain.{u_1} pens (fun x => HAdd.hAdd.{0, 0, 0} start x)
+          (List.drop.{u_1} start pens) fuel)
+        (FM33.SegLand.Patched.segmentTrace.{u_1} Chan.Defs.Base.SegRuleConfig.main pens start)
+@ChanExplore.PenBridgeSegLand.pipeline_main_confirmed_stable_pen_prefix.{u_1} : ∀ {P : Type u_1}
+  [inst : LinearOrder.{u_1} P] (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule)
+  (xs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)) (k : ℕ) (start : optParam.{1} ℕ 0)
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  have pens := Chan.Defs.Base.parsePens.{u_1} r (Chan.Defs.Base.klineNormalize.{u_1} policy xs) tie;
+  List.IsPrefix.{u_1}
+    (List.filter.{u_1} (fun s => Option.isSome.{0} (Chan.Defs.Base.Segment.endedBy.{u_1} s))
+      (FM33.SegLand.Patched.segmentTrace.{u_1} Chan.Defs.Base.SegRuleConfig.main (List.take.{u_1} k pens) start))
+    (List.filter.{u_1} (fun s => Option.isSome.{0} (Chan.Defs.Base.Segment.endedBy.{u_1} s))
+      (FM33.SegLand.Patched.segmentTrace.{u_1} Chan.Defs.Base.SegRuleConfig.main pens start))
+@ChanExplore.PenBridgeSegLand.pipeline_main_confirmed_stable_kline_of_pen_prefix.{u_1} : ∀ {P : Type u_1}
+  [inst : LinearOrder.{u_1} P] (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule)
+  (xs ys : List.{u_1} (Chan.Defs.Order.Bar.{u_1} P)) (start : optParam.{1} ℕ 0)
+  (tie : optParam.{1} Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  List.IsPrefix.{u_1} (Chan.Defs.Base.parsePens.{u_1} r (Chan.Defs.Base.klineNormalize.{u_1} policy xs) tie)
+      (Chan.Defs.Base.parsePens.{u_1} r
+        (Chan.Defs.Base.klineNormalize.{u_1} policy (HAppend.hAppend.{u_1, u_1, u_1} xs ys)) tie) →
+    List.IsPrefix.{u_1}
+      (List.filter.{u_1} (fun s => Option.isSome.{0} (Chan.Defs.Base.Segment.endedBy.{u_1} s))
+        (FM33.SegLand.Patched.segmentTrace.{u_1} Chan.Defs.Base.SegRuleConfig.main
+          (Chan.Defs.Base.parsePens.{u_1} r (Chan.Defs.Base.klineNormalize.{u_1} policy xs) tie) start))
+      (List.filter.{u_1} (fun s => Option.isSome.{0} (Chan.Defs.Base.Segment.endedBy.{u_1} s))
+        (FM33.SegLand.Patched.segmentTrace.{u_1} Chan.Defs.Base.SegRuleConfig.main
+          (Chan.Defs.Base.parsePens.{u_1} r
+            (Chan.Defs.Base.klineNormalize.{u_1} policy (HAppend.hAppend.{u_1, u_1, u_1} xs ys)) tie)
+          start))
+归属 Chan.Defs.Base.parsePens Chan.Defs.Base.Pen
+归属 Chan.Defs.Base.penPivots Chan.Defs.Base.Pen
+归属 Chan.Defs.Base.connectPivots Chan.Defs.Base.Pen
+归属 Chan.Defs.Base.klineNormalize Chan.Defs.Base.Kline
+归属 Chan.Defs.Base.segmentBase Chan.Defs.Base.Instance
+归属 Chan.Defs.Base.PenRule Chan.Defs.Base.Pen
+归属 Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.Pen
+归属 Chan.Defs.Base.ValidPenPair Chan.Defs.Base.Pen
+归属 FM33.links ChanExplore.Closed
+归属 FM33.geometry ChanExplore.Closed

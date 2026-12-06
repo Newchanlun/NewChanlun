@@ -1,0 +1,12 @@
+补丁副本编译 Chan/Defs/Base/Segment
+补丁副本编译 Chan/Defs/Base/Instance
+补丁副本编译 Chan/Proofs/PenBridge
+Chan/Proofs/PenBridge.lean:612:40: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+cfg : SegRuleConfig
+pens : List (Pen P)
+start : ℕ
+hle : pens.length ≤ start
+hdrop : List.drop start pens = []
+⊢ cfg = SegRuleConfig.main → segmentTrace.walkMain pens (fun x => start + x) [] 0 = []
