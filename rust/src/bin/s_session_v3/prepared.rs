@@ -85,6 +85,9 @@ impl<T: NodeStore> sc::NodeSource for BusinessTxStore<T> {
     fn codec_work(&self) -> Option<&WorkScope> {
         self.inner.codec_work()
     }
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.budget.is_none() && self.inner.allow_verified_read_dedupe()
+    }
     fn read(&mut self, digest: &sc::NodeDigest) -> Result<sc::NodeRead, sc::CodecError> {
         sc::NodeSource::read(&mut self.inner, digest)
     }

@@ -551,6 +551,12 @@ pub trait NodeSource {
         false
     }
 
+    /// 仅无计量、无期限且同次核验原件不变的来源可显式开启已核字符串键与数组叶去重；
+    /// 默认 `false`，`JobNodeSource` 及所有计量/限期来源不得覆写。
+    fn allow_verified_read_dedupe(&self) -> bool {
+        false
+    }
+
     /// 同次读取的已核帧。旧 NodeSource 无须覆写：默认先读取原 Vec，再核一次 F。
     /// 包装器可沿同一调用栈传递证明；作用域内也可先实际重读全部原件，在请求摘要、tag
     /// 与完整 body 逐字相同后仅复用纯 F 证明。只读快照作用域外不得按摘要跳过真实读取；
@@ -5501,7 +5507,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
     #[inline]
     fn allow_plain_read_dedupe(&self) -> bool {
         self.work.is_none()
-            && matches!(self.source, CodecContext::Source(_))
+            && matches!(self.source, CodecContext::Source(src) if src.allow_verified_read_dedupe())
             && !self.source.preserve_sequence_read_trace()
     }
 
@@ -6382,9 +6388,9 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         )));
                     }
                     if flavor == Flavor::Value {
-                        let in_prior = self.public_prior.is_some_and(|p| {
-                            p.elem_memo.get(&(seq_root, Flavor::Value)).is_some()
-                        });
+                        let in_prior = self
+                            .public_prior
+                            .is_some_and(|p| p.elem_memo.get(&(seq_root, Flavor::Value)).is_some());
                         if !in_prior {
                             if let Some(taint) = self.template_taint.as_mut() {
                                 taint.edge(seq_root, digest);
@@ -8618,11 +8624,8 @@ impl AuditPublicMemo {
         self.0
             .verified_strings
             .extend(template_memo.verified_strings);
-        if let (
-            WorkSet::Plain(dst_seen),
-            WorkSet::Plain(dst_pushed),
-            WorkSet::Plain(src_seen),
-        ) = (&mut self.0.seen, &mut self.0.pushed, template_memo.seen)
+        if let (WorkSet::Plain(dst_seen), WorkSet::Plain(dst_pushed), WorkSet::Plain(src_seen)) =
+            (&mut self.0.seen, &mut self.0.pushed, template_memo.seen)
         {
             for (digest, flavor) in src_seen {
                 if flavor == Flavor::JsonInner || !tainted.contains(&digest) {
@@ -10338,10 +10341,14 @@ mod verified_public_subroots_tests {
             nodes: MemoryNodes,
             reads: usize,
             preserve_trace: bool,
+            allow_dedupe: bool,
         }
         impl NodeSource for Counting {
             fn preserve_sequence_read_trace(&self) -> bool {
                 self.preserve_trace
+            }
+            fn allow_verified_read_dedupe(&self) -> bool {
+                self.allow_dedupe
             }
             fn read(&mut self, d: &NodeDigest) -> Result<NodeRead, CodecError> {
                 self.reads += 1;
@@ -10353,6 +10360,7 @@ mod verified_public_subroots_tests {
             nodes: MemoryNodes::new(),
             reads: 0,
             preserve_trace: false,
+            allow_dedupe: true,
         };
         let clean_nested = write_value(
             &mut source.nodes,
@@ -10450,7 +10458,33 @@ mod verified_public_subroots_tests {
             code::VALUE_KIND
         );
 
-        // preserve_sequence_read_trace = true 时保留重复键/叶读取，不跳过 read_node。
+        // 默认来源（allow_verified_read_dedupe=false）与 JobNodeSource 均不进入去重短路：
+        // 1) 字符串键二次读取故障必须原样上抛；2) 数组叶在已入 seen 后的再次读取故障必须原样上抛。
+        struct FaultOnNthRead {
+            nodes: MemoryNodes,
+            target: NodeDigest,
+            fail_on: usize,
+            hits: usize,
+            allow_dedupe: bool,
+        }
+        impl NodeSource for FaultOnNthRead {
+            fn allow_verified_read_dedupe(&self) -> bool {
+                self.allow_dedupe
+            }
+            fn read(&mut self, d: &NodeDigest) -> Result<NodeRead, CodecError> {
+                if *d == self.target {
+                    self.hits += 1;
+                    if self.hits == self.fail_on {
+                        return Err(CodecError::new("injected_fault", "nth read fault"));
+                    }
+                }
+                self.nodes.read(d)
+            }
+        }
+
+        let key_digest = write_value(&mut source.nodes, &Value::string("same_key"))
+            .unwrap()
+            .digest;
         let shared_arr = write_value(
             &mut source.nodes,
             &Value::Array(vec![
@@ -10460,6 +10494,122 @@ mod verified_public_subroots_tests {
         )
         .unwrap()
         .content_ref();
+        // 默认来源：第二次读键 "same_key" 触发故障。
+        let mut fault_key_default = FaultOnNthRead {
+            nodes: source.nodes.clone(),
+            target: key_digest,
+            fail_on: 2,
+            hits: 0,
+            allow_dedupe: false,
+        };
+        assert_eq!(
+            verify_refview(&mut fault_key_default, (&shared_arr).into(), Mode::Public)
+                .unwrap_err()
+                .code(),
+            "injected_fault"
+        );
+        // JobNodeSource 包裹开启去重的内层来源时，仍必须保持 default=false 并触发故障。
+        let mut fault_key_optin = FaultOnNthRead {
+            nodes: source.nodes.clone(),
+            target: key_digest,
+            fail_on: 2,
+            hits: 0,
+            allow_dedupe: true,
+        };
+        let make_job = || {
+            job::Job::new(
+                job::JobLimits {
+                    max_total_wire_bytes: 1 << 20,
+                    max_total_node_bytes: 1 << 20,
+                    max_total_nodes: 10_000,
+                    max_total_records: 10_000,
+                    max_total_requests: 10_000,
+                    max_elapsed_ms: 60_000,
+                    max_staged_bytes: 1 << 20,
+                    max_store_bytes: 1 << 20,
+                },
+                job::Existing {
+                    store_bytes: 0,
+                    staged_bytes: 0,
+                },
+                Box::new(std::time::Instant::now),
+            )
+            .unwrap()
+        };
+        let mut job_key = make_job();
+        let mut job_src_key = job::JobNodeSource::new(&mut job_key, &mut fault_key_optin);
+        assert_eq!(
+            verify_refview(&mut job_src_key, (&shared_arr).into(), Mode::Public)
+                .unwrap_err()
+                .code(),
+            "injected_fault"
+        );
+        // 显式开启且无 Job 包装时，跳过第二次键读。
+        let mut fault_key_direct = FaultOnNthRead {
+            nodes: source.nodes.clone(),
+            target: key_digest,
+            fail_on: 2,
+            hits: 0,
+            allow_dedupe: true,
+        };
+        verify_refview(&mut fault_key_direct, (&shared_arr).into(), Mode::Public).unwrap();
+
+        // elem_count SEQ_LEAF 故障回归：outer=[inner([leaf]), leaf]，LIFO 先核 leaf 入 seen，
+        // 随后 inner 的 SEQ_LEAF 发起对 leaf 的第 3 次读取。
+        let leaf_built = write_value(&mut source.nodes, &Value::string("shared_leaf")).unwrap();
+        let inner_arr = write_value(
+            &mut source.nodes,
+            &Value::Array(vec![Value::Edge(leaf_built.digest)]),
+        )
+        .unwrap();
+        let outer_arr = write_value(
+            &mut source.nodes,
+            &Value::Array(vec![
+                Value::Edge(inner_arr.digest),
+                Value::Edge(leaf_built.digest),
+            ]),
+        )
+        .unwrap()
+        .content_ref();
+        let mut fault_leaf_default = FaultOnNthRead {
+            nodes: source.nodes.clone(),
+            target: leaf_built.digest,
+            fail_on: 3,
+            hits: 0,
+            allow_dedupe: false,
+        };
+        assert_eq!(
+            verify_refview(&mut fault_leaf_default, (&outer_arr).into(), Mode::Public)
+                .unwrap_err()
+                .code(),
+            "injected_fault"
+        );
+        let mut fault_leaf_optin = FaultOnNthRead {
+            nodes: source.nodes.clone(),
+            target: leaf_built.digest,
+            fail_on: 3,
+            hits: 0,
+            allow_dedupe: true,
+        };
+        let mut job_leaf = make_job();
+        let mut job_src_leaf = job::JobNodeSource::new(&mut job_leaf, &mut fault_leaf_optin);
+        assert_eq!(
+            verify_refview(&mut job_src_leaf, (&outer_arr).into(), Mode::Public)
+                .unwrap_err()
+                .code(),
+            "injected_fault"
+        );
+        let mut fault_leaf_direct = FaultOnNthRead {
+            nodes: source.nodes.clone(),
+            target: leaf_built.digest,
+            fail_on: 3,
+            hits: 0,
+            allow_dedupe: true,
+        };
+        verify_refview(&mut fault_leaf_direct, (&outer_arr).into(), Mode::Public).unwrap();
+
+        // 显式开启但 preserve_sequence_read_trace = true 时仍保留重复键/叶读取。
+        source.allow_dedupe = true;
         source.preserve_trace = false;
         source.reads = 0;
         verify_refview(&mut source, (&shared_arr).into(), Mode::Public).unwrap();

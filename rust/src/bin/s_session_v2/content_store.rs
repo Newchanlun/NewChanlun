@@ -1221,6 +1221,10 @@ impl<'a, 'conn> TxMaterialStore<'a, 'conn> {
 
 #[cfg(feature = "s_incremental")]
 impl NodeSource for TxMaterialStore<'_, '_> {
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.gate.enabled
+    }
+
     fn read_scoped(
         &mut self,
         digest: &NodeDigest,
@@ -1523,6 +1527,10 @@ impl<'a, 'conn> TxPublicMemoStore<'a, 'conn> {
 
 #[cfg(any(not(feature = "s_incremental"), test))]
 impl NodeSource for TxPublicMemoStore<'_, '_> {
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.gate.enabled
+    }
+
     fn read_scoped(
         &mut self,
         digest: &NodeDigest,

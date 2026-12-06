@@ -3940,6 +3940,9 @@ impl NodeSource for HashReader<'_> {
         self.audit_full_arrays
             && (self.native_measured() || (self.budget.is_none() && self.deadline.is_none()))
     }
+    fn allow_verified_read_dedupe(&self) -> bool {
+        self.ordinary_unmetered_fast_qualified()
+    }
     fn max_render_bytes(&self) -> Option<u64> {
         match (self.max_render_bytes, self.source.max_render_bytes()) {
             (Some(a), Some(b)) => Some(a.min(b)),
