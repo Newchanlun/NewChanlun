@@ -123,3 +123,5 @@
 | 原文与既往结论 | [逐字对照](logs/textcheck.log)、[包含关系正文检索](logs/包含正文.txt)、[票内前三步审计及第四步说明](logs/issue.txt) |
 
 从审计目录运行 `./run.sh lake env lean -DwarningAsError=true ../drafts/D3Stable.lean` 可核新增稳定性双定理；换为 `../drafts/Timing.lean` 可核确认先后。镜像分支为 `wip/fm-pre-research-mirror`，本次提交标题为 `mirror(pre-research): 2474-audit4`。镜像内此文件的版本由承载它的提交标识；本地报告与交付回复登记脚本返回的完整 SHA。
+
+镜像提交 SHA：`80a11656b453d8ed1419069f4e70a17c0fa9786d`。

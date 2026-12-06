@@ -1,0 +1,47 @@
+#define main producer_main
+#include "tmp_work/engine.inc"
+#undef main
+using namespace fm2493;
+struct Result {int rows=0,m=0,cov=0,seed=0,rev=0,allrev=0,alt=1,odd=1,zone=0,rawbad=0,netalt=1,nine=0,rawmis=0; std::vector<std::vector<int>> cuts;};
+Result go(Stage cur,int gate,bool filter,int policy) { // 0 first,1 net via source data,2 local hull net
+ Result r;
+ for(int d=0;cur.n>0;d++) {
+  Cache sc; sc.init(cur.items,cur.n); if(d==1) r.seed=sc.canSeed(sc.firstSeedFrom(0));
+  int cuts[MAXN+1]={0},m=0;
+  for(int i=0;;) {int j=winner(sc,R_C9,gate,filter,d,i); if(j<0)break; cuts[++m]=j;i=j;}
+  if(!m)break;
+  Stage up; coarsen(cur,cuts,m,up);
+  for(int k=0;k<m;k++) {
+    int a=cuts[k],b=cuts[k+1]-1; auto &seg=up.items[k];
+    int start=policy==2?cur.items[a].zigStart():up.realStart[k],end=policy==2?cur.items[b].zigEnd():up.realEnd[k];
+    if(policy && start!=end) seg.dir=end>start?1:-1;
+    bool realbad=seg.dir*(up.realEnd[k]-up.realStart[k])<0;
+    if(realbad){r.allrev++;if(!d)r.rev++;}
+    if(!d){ r.odd&=(cuts[k+1]-a)%2; if(k && up.items[k-1].dir==seg.dir)r.alt=0;}
+  }
+  if(!d){r.m=m;r.cov=cuts[m];if(!policy && !gate && r.rev){AConsumerStats s;evalAConsumers(up,s); r.zone=!!s.zZone;}}
+  r.rows++;r.cuts.emplace_back(up.raw,up.raw+m+1);cur=up;
+ }
+ return r;
+}
+struct Sum {long long n=0,cov=0,seed=0,d2=0,nonempty=0,two=0,alt=0,alt2=0,rev=0,any=0,blocks=0,revblocks=0,zone=0,odd2=0,oddfail=0,same=0;void put(Result r,Result const&base){
+ n++;cov+=r.cov;seed+=r.seed;d2+=r.rows>=2;nonempty+=r.m>0;two+=r.m>=2;alt+=r.m>0&&r.alt;alt2+=r.m>=2&&r.alt;rev+=r.rev>0;any+=r.allrev>0;blocks+=r.m;revblocks+=r.rev;zone+=r.zone;odd2+=r.odd&&r.m>=2;oddfail+=r.odd&&r.m>=2&&!r.alt;same+=r.cuts==base.cuts;}};
+Stage make(const std::vector<int>&p) {Stage st{};st.n=p.size()-1;for(int i=0;i<=st.n;i++)st.raw[i]=i;for(int i=0;i<st.n;i++){int16_t a=p[i],b=p[i+1]; st.realStart[i]=a;st.realEnd[i]=b;st.items[i]={(int16_t)(b>a?1:-1),std::min(a,b),std::max(a,b)};}return st;}
+void batch(int which,int n=100000){Sum sum[9];int M=which==1?255:15,L=60;uint64_t seed=which==0?2026120504ULL:2026120610ULL+which;
+ for(int t=0;t<4;t++){std::mt19937_64 rng(seed+t*0x9e3779b97f4a7c15ULL);
+ auto un=[&](int lo,int hi){return std::uniform_int_distribution<int>(lo,hi)(rng);};
+ for(int i=0;i<n/4;i++){std::vector<int> p;int cur=which==2?500:un(0,M); int dir=(rng()&1)?1:-1;
+ if(which!=2){if(cur==0)dir=1;if(cur==M)dir=-1;}p.push_back(cur);
+ for(int j=0;j<L;j++){cur=which==2?cur+(dir==1?un(1,12):-un(1,7)):(dir==1?un(cur+1,M):un(0,cur-1));p.push_back(cur);dir=-dir;}
+ Stage st=make(p);Result base=go(st,0,false,0);sum[0].put(base,base);
+ int gs[]={1,1,2,2,3,3,0,0};for(int v=0;v<8;v++)sum[v+1].put(go(st,gs[v],v%2==0,v==6?1:v==7?2:0),base);
+ }}
+ const char *tag[]={"base","g1f","g1v","g2f","g2v","revf","revv","rawnet","localnet"};
+ for(int i=0;i<9;i++){auto s=sum[i];std::cout<<which<<" "<<tag[i]<<" "<<s.n<<" "<<s.cov<<" "<<s.seed<<" "<<s.d2<<" "<<s.nonempty<<" "<<s.two<<" "<<s.alt<<" "<<s.alt2<<" "<<s.rev<<" "<<s.any<<" "<<s.blocks<<" "<<s.revblocks<<" "<<s.zone<<" "<<s.odd2<<" "<<s.oddfail<<" "<<s.same<<"\n";}
+}
+int main(){std::cout<<"gen variant n covered seed d2 nonempty two altNonempty altTwo revSeq anyRevSeq blocks revBlocks zoneSeq allOddTwo failAmongAllOddTwo cutsEqual\n";
+ for(int i=0;i<3;i++)batch(i,i==0?100000:20000);
+ Stage m{};int a,b,l,h,d;std::ifstream f("logs/btc-segs.txt");while(f>>a>>b>>l>>h>>d){int i=m.n++;m.items[i]={(int16_t)d,(int16_t)l,(int16_t)h};m.raw[i]=i;m.raw[i+1]=i+1;m.realStart[i]=a;m.realEnd[i]=b;}
+ auto fmt=[](int i,int j,Result r){std::cout<<"market "<<i<<" "<<j<<" blocks "<<r.m<<" reverse "<<r.rev<<" cover "<<r.cov<<" rows "<<r.rows<<"\n";};fmt(0,m.n,go(m,0,false,0));
+ for(int i=0,j;i<m.n;i=j){j=i+1;std::vector<int> v={m.realStart[i],m.realEnd[i]};for(;j<m.n && m.realEnd[j-1]==m.realStart[j] && m.items[j].dir!=m.items[j-1].dir;j++)v.push_back(m.realEnd[j]);fmt(i,j,go(make(v),0,false,0));}
+}

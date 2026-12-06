@@ -1,0 +1,7 @@
+#define main producer_main
+#include "enum_2493.cpp"
+#undef main
+using namespace fm2493;
+struct N{uint64_t n=0,b=0,revB=0,revS=0;};
+void count(int16_t* ps,int n,N& s){Seg xs[MAXN];for(int i=0;i<n;i++){auto a=ps[i],b=ps[i+1];xs[i]={(int16_t)(b>a?1:-1),std::min(a,b),std::max(a,b)};}Cache c;c.init(xs,n);bool any=false;for(int i=0,j;i<n;i=j){j=winner(c,R_C9,0,false,0,i);if(j<0)break;s.b++;if((ps[j]-ps[i])*xs[i].dir<0){s.revB++;any=true;}}s.n++;s.revS+=any;}
+int main(){int16_t p[MAXN+1];N s;auto rec=[&](auto&& rec,int i,int d)->void{if(i==13){count(p,i,s);return;}for(int j=0;j<=5;j++)if((j-p[i])*d>0){p[i+1]=j;rec(rec,i+1,-d);}};for(int i=0;i<=5;i++){p[0]=i;rec(rec,0,1);rec(rec,0,-1);}std::cout<<s.n<<" "<<s.b<<" "<<s.revB<<" "<<s.revS<<"\n";s=N{};for(int t=0;t<4;t++){std::mt19937_64 g(2026120505ULL+t*0x9e3779b97f4a7c15ULL);auto un=[&](int l,int h){return std::uniform_int_distribution<int>(l,h)(g);};for(int k=0;k<12500;k++){p[0]=un(0,20);int d=(g()&1)?1:-1;if(!p[0])d=1;if(p[0]==20)d=-1;for(int i=0;i<80;i++){p[i+1]=d==1?un(p[i]+1,20):un(0,p[i]-1);d=-d;}count(p,80,s);}}std::cout<<s.n<<" "<<s.b<<" "<<s.revB<<" "<<s.revS<<"\n";}

@@ -1,0 +1,10 @@
+#define main engine_main
+#include "enum_2493.cpp"
+#undef main
+int main(int argc,char**argv) {
+ using namespace fm2493;
+ if (argc>1) return engine_main(argc,argv);
+ printBatchReport("r60",runRandomBatch(15,60,100000,2026120504ULL,4),0);
+ printBatchReport("r80",runRandomBatch(20,80,50000,2026120505ULL,4),0);
+ printBatchReport("e13",runExhaustive(5,13,2),0);
+}

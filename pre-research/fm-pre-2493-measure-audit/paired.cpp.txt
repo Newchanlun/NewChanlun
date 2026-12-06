@@ -1,0 +1,28 @@
+#define main producer_main
+#include "tmp_work/engine.inc"
+#undef main
+using namespace fm2493;
+struct Result {int rows=0,m=0,cov=0,seed=0,rev=0,allrev=0,alt=1,odd=1,zone=0,rawbad=0,netalt=1,nine=0,rawmis=0; std::vector<std::vector<int>> cuts;};
+Result go(Stage cur,int gate,bool filter,int policy) { // 0 first,1 net via source data,2 local hull net
+ Result r;
+ for(int d=0;cur.n>0;d++) {
+  Cache sc; sc.init(cur.items,cur.n); if(d==1) r.seed=sc.canSeed(sc.firstSeedFrom(0));
+  int cuts[MAXN+1]={0},m=0;
+  for(int i=0;;) {int j=winner(sc,R_C9,gate,filter,d,i); if(j<0)break; cuts[++m]=j;i=j;}
+  if(!m)break;
+  Stage up; coarsen(cur,cuts,m,up);
+  for(int k=0;k<m;k++) {
+    int a=cuts[k],b=cuts[k+1]-1; auto &seg=up.items[k];
+    int start=policy==2?cur.items[a].zigStart():up.realStart[k],end=policy==2?cur.items[b].zigEnd():up.realEnd[k];
+    if(policy && start!=end) seg.dir=end>start?1:-1;
+    bool realbad=seg.dir*(up.realEnd[k]-up.realStart[k])<0;
+    if(realbad){r.allrev++;if(!d)r.rev++;}
+    if(!d){ r.odd&=(cuts[k+1]-a)%2; if(k && up.items[k-1].dir==seg.dir)r.alt=0;}
+  }
+  if(!d){r.m=m;r.cov=cuts[m];if(!policy && !gate && r.rev){AConsumerStats s;evalAConsumers(up,s); r.zone=!!s.zZone;}}
+  r.rows++;r.cuts.emplace_back(up.raw,up.raw+m+1);cur=up;
+ }
+ return r;
+}
+Stage make(const std::vector<int>&p) {Stage st{};st.n=p.size()-1;for(int i=0;i<=st.n;i++)st.raw[i]=i;for(int i=0;i<st.n;i++){int16_t a=p[i],b=p[i+1]; st.realStart[i]=a;st.realEnd[i]=b;st.items[i]={(int16_t)(b>a?1:-1),std::min(a,b),std::max(a,b)};}return st;}
+int main(){int joint=0,lost=0,gain=0;for(int t=0;t<4;t++){std::mt19937_64 rng(2026120504ULL+t*0x9e3779b97f4a7c15ULL);auto un=[&](int a,int b){return std::uniform_int_distribution<int>(a,b)(rng);};for(int k=0;k<25000;k++){int cur=un(0,15),dir=(rng()&1)?1:-1;if(!cur)dir=1;if(cur==15)dir=-1;std::vector<int>ps={cur};for(int i=0;i<60;i++){cur=dir==1?un(cur+1,15):un(0,cur-1);ps.push_back(cur);dir=-dir;}auto st=make(ps);auto a=go(st,0,false,0);auto b=go(st,0,false,1);if(a.alt&&b.alt)joint++;else if(a.alt)lost++;else if(b.alt)gain++;}}std::cout<<joint<<" "<<lost<<" "<<gain<<"\n";}

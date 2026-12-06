@@ -1,9 +1,9 @@
 import re
 from pathlib import Path
 
-root = Path("/Volumes/AgentStorage/fm/tmp/fm-pre-2493-measure")
+root = Path(__file__).resolve().parent
 samples_path = root / "samples_2493.txt"
-out_path = root / "formal_math/ChanExplore/Measure2493/CrossCheck.lean"
+out_path = root / "tmp_work/CrossCheck.generated.lean"
 
 lines = [l.strip() for l in samples_path.read_text().splitlines() if l.strip()]
 samples = []
