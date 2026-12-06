@@ -1,0 +1,11 @@
+[BUILD] ChanTest.Fm10bChoiceSignal
+[OK] ChanTest.Fm10bChoiceSignal (0.94s)
+[BUILD] ChanTest.Fm10bChoiceCases
+[OK] ChanTest.Fm10bChoiceCases (0.86s)
+[BUILD] ChanTest.Fm10bPerfect
+[OK] ChanTest.Fm10bPerfect (0.80s)
+[BUILD] ChanTest.Fm10bParity
+[OK] ChanTest.Fm10bParity (1.13s)
+[BUILD] ChanTest.Probe
+[OK] ChanTest.Probe (0.17s)
+DONE: 20 modules up to date.

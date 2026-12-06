@@ -1,0 +1,15 @@
+=== HYGIENE SCAN (ChanExplore/Step2477/*.lean) ===
+  formal_math/ChanExplore/Step2477/AuditAxioms.lean: code_hits=0
+  formal_math/ChanExplore/Step2477/Candidates.lean: code_hits=0
+  formal_math/ChanExplore/Step2477/CrossCheck.lean: code_hits=0
+  formal_math/ChanExplore/Step2477/StructureLaws.lean: code_hits=0
+  formal_math/ChanExplore/Step2477/Witnesses.lean: code_hits=0
+TOTAL_CODE_HITS=0
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-2477-audit2/inspect_env.py", line 11, in <module>
+    with open('logs/rest_build.log','w') as f:s.run([sys.executable,'rebuild.py',*mods],stdout=f,stderr=s.STDOUT,check=True)
+                                              ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/opt/homebrew/opt/python@3.14/bin/python3.14', 'rebuild.py', 'Chan.Audit.Literal.DynamicsAndAudit', 'Chan.Audit.Literal.OrderAndCenter', 'Chan.Audit.Literal.PenAndSegment', 'Chan.Audit.Literal.SignalsAndLevels', 'Chan.Audit.Separation.CenterChoice', 'Chan.Defs.Alt.Basic', 'Chan.Defs.Alt.CutChain', 'Chan.Defs.Alt.Zigzag', 'Chan.Defs.Base.Fractal', 'Chan.Defs.Base.Instance', 'Chan.Defs.Base.Kline', 'Chan.Defs.Base.Pen', 'Chan.Defs.Base.Segment', 'Chan.Defs.Center.Center', 'Chan.Defs.Dynamics.Divergence', 'Chan.Defs.Dynamics.ForceSpec', 'Chan.Defs.Dynamics.Potential', 'Chan.Defs.Dynamics.StructImpulse', 'Chan.Defs.Level.Canonical', 'Chan.Defs.Level.CarryNine', 'Chan.Defs.Level.NoCap', 'Chan.Defs.Level.Rule', 'Chan.Defs.Level.SameLevel', 'Chan.Defs.Level.Tower', 'Chan.Defs.Level.TrendType', 'Chan.Defs.Limits.Liveness', 'Chan.Defs.Order.Bar', 'Chan.Defs.Order.IntervalAlg', 'Chan.Defs.Path.History', 'Chan.Defs.Path.Symmetry', 'Chan.Defs.Signal.Phase', 'Chan.Defs.Signal.Points', 'Chan.Hypotheses.Dynamics', 'Chan.Proofs.CanonicalTowerBase', 'Chan.Proofs.CanonicalTowerExistence', 'Chan.Proofs.CanonicalTowerHistory', 'Chan.Proofs.Fm10bExpandBranch', 'Chan.Proofs.InterfaceLaws', 'Chan.Proxy.Ema', 'Chan.Proxy.MaArea', 'Chan.Proxy.Macd', 'Chan.Smoke', 'Chan', 'ChanExplore.Bench', 'ChanExplore.BuildAnchor', 'ChanExplore.Examples', 'ChanExplore.Search', 'ChanExplore.Step2477.AuditAxioms', 'ChanExplore.Step2477.Candidates', 'ChanExplore.Step2477.CrossCheck', 'ChanExplore.Step2477.StructureLaws', 'ChanExplore.Step2477.Witnesses', 'ChanExplore', 'ChanTest.Fm10bChoiceCases', 'ChanTest.Fm10bChoiceSignal', 'ChanTest.Fm10bParity', 'ChanTest.Fm10bPerfect', 'ChanTest.Probe']' returned non-zero exit status 1.

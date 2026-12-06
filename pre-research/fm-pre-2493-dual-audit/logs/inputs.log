@@ -1,0 +1,20 @@
+逐字节相同： 63 文件；固定树 formal_math 完整清单 955
+替换文件：
+Chan/Defs/Alt/Basic.lean
+Chan/Defs/Base/Segment.lean
+Chan/Defs/Level/CarryNine.lean
+Chan/Defs/Level/Rule.lean
+research/Dual2493/PartADesign.lean 禁词 []
+research/Dual2493/PartDWitnesses.lean 禁词 []
+research/Dual2493/AuditAllAxioms.lean 禁词 []
+research/Dual2493/PartB2InterfaceLaws.lean 禁词 []
+research/Dual2493/PartB2History.lean 禁词 []
+research/Dual2493/PartB1DivFrame.lean 禁词 []
+research/Dual2493/PartB3ShapeAndNucleation.lean 禁词 []
+research/Dual2493/PartB2CanonicalTower.lean 禁词 []
+research/Dual2493/PartB1MarketWitness.lean 禁词 []
+trial/Chan/Defs/Alt/Basic.lean 禁词 []
+trial/Chan/Defs/Base/Segment.lean 禁词 []
+trial/Chan/Defs/Level/CarryNine.lean 禁词 []
+trial/Chan/Defs/Level/Rule.lean 禁词 []
+锁计算器 EnvGates 源码与固定对象相同

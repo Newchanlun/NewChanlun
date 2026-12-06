@@ -1,0 +1,4 @@
+'ChanTest.Fm10bParity.CutRow.dir_first' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10bParity.O1' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10bParity.O5' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10bParity.O5B3' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,68 @@
+MODE=small locked_mods=33 expect=3424 actual=3438
+UNCHANGED=3379 CHANGED=44 REMOVED=1 ADDED=15
+
+=== CHANGED ===
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg._sizeOf_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.casesOn
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mapEmb
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk._flat_ctor
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk.inj
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk.injEq
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk.noConfusion
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.mk.sizeOf_spec
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.noConfusion
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.noConfusionType
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.rec
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.recOn
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.dualSeg
+  [Chan.Defs.Center.Center] Chan.Defs.Alt.dualSeg.eq_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_1
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_3
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_4
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_5
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq.match_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._f
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._proof_6
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._proof_7
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._sunfold
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.alternateRanges._unsafe_rec
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments
+  [Chan.Defs.Dynamics.Divergence] Chan.Defs.Dynamics.DivGeometry.consolWindowPair
+  [Chan.Defs.Dynamics.Divergence] Chan.Defs.Dynamics.DivGeometry.leaveAt
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints._sizeOf_1
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.casesOn
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.directed
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.mk
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.mk.inj
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.mk.injEq
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.noConfusion
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.noConfusionType
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.rec
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.recOn
+
+=== REMOVED ===
+  Chan.Defs.Base.parseSegments.match_1
+
+=== ADDED ===
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.entry
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.exit
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.Seg.priceDir
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_6
+  [Chan.Defs.Alt.Basic] Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_7
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.Segment.toSeg._proof_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments._proof_1
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments._proof_2
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._f
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._sunfold
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go._unsafe_rec
+  [Chan.Defs.Base.Segment] Chan.Defs.Base.parseSegments.go.match_1
+  [Chan.Defs.Level.Rule] Chan.Defs.Level.BlockRule.coarsen._proof_3
+  [Chan.Defs.Signal.Phase] Chan.Defs.Signal.DirectedEndpoints.bound

@@ -1,0 +1,19 @@
+[BUILD] Dual2493.PartADesign
+[OK] Dual2493.PartADesign
+[BUILD] Dual2493.PartB2InterfaceLaws
+[OK] Dual2493.PartB2InterfaceLaws
+[BUILD] Dual2493.PartB2CanonicalTower
+[OK] Dual2493.PartB2CanonicalTower
+[BUILD] Dual2493.PartB2History
+[OK] Dual2493.PartB2History
+[BUILD] Dual2493.PartB1DivFrame
+[OK] Dual2493.PartB1DivFrame
+[BUILD] Dual2493.PartB3ShapeAndNucleation
+[OK] Dual2493.PartB3ShapeAndNucleation
+[BUILD] Dual2493.PartDWitnesses
+[OK] Dual2493.PartDWitnesses
+[BUILD] Dual2493.PartB1MarketWitness
+[OK] Dual2493.PartB1MarketWitness
+[AUDIT] Dual2493.AuditAllAxioms
+AXIOM_SUMMARY modules=12 total_theorems=1403 public=713 private=690 union_axioms=[propext, Quot.sound, Classical.choice]
+ALL RESEARCH MODULES AND AXIOM AUDIT PASSED.

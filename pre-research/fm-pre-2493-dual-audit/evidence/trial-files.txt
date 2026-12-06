@@ -1,0 +1,9 @@
+Files baseline/Chan/Defs/Alt/Basic.lean and /Volumes/AgentStorage/fm/tmp/fm-pre-2493-dual/trial/Chan/Defs/Alt/Basic.lean differ
+Files baseline/Chan/Defs/Base/Segment.lean and /Volumes/AgentStorage/fm/tmp/fm-pre-2493-dual/trial/Chan/Defs/Base/Segment.lean differ
+Files baseline/Chan/Defs/Level/CarryNine.lean and /Volumes/AgentStorage/fm/tmp/fm-pre-2493-dual/trial/Chan/Defs/Level/CarryNine.lean differ
+Files baseline/Chan/Defs/Level/Rule.lean and /Volumes/AgentStorage/fm/tmp/fm-pre-2493-dual/trial/Chan/Defs/Level/Rule.lean differ
+Only in baseline: HISTORY.md
+Only in baseline: README.md
+Only in baseline: formalization.yaml
+Only in baseline: sources
+Only in baseline: verification

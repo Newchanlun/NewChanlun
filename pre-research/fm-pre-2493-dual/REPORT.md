@@ -1229,4 +1229,5 @@ theorem localCanonical_not_iff_legacy :
 ### 8.4 镜像提交 SHA
 
 镜像同步命令：`/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "2493-dual"`。
-本地同步日志与提交 SHA 回执将在执行同步后记入 `logs/mirror.log`（镜像脚本只读取提交前的目录快照，同步完成后于最终回复中回报确切提交 SHA；注：镜像白名单不收 `.cpp` 扩展名，已同步提供完全一致的 `scripts/measure_dual.cpp.txt` 以便镜像完整留存源码）。
+- 镜像分支：`wip/fm-pre-research-mirror`
+- 本次同步提交 SHA（本地回执，完整日志见 `logs/mirror.log`）：`f3a36549a6ba4f509724c1bf55e31182deac6ffd`（注：镜像白名单不收 `.cpp` 扩展名，已同步提供逐字节一致的 `scripts/measure_dual.cpp.txt` 以便镜像完整留存源码）。

@@ -1,0 +1,2 @@
+'audit_not_trunk_prop1_C1' depends on axioms: [propext, Quot.sound]
+'audit_not_trunk_prop1_C13' depends on axioms: [propext, Quot.sound]

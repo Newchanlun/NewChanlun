@@ -1,0 +1,115 @@
+[BUILD] Chan.Smoke
+[OK] Chan.Smoke (1.70s)
+[BUILD] Chan
+[OK] Chan (0.18s)
+[BUILD] Chan.Audit.Literal.DynamicsAndAudit
+[OK] Chan.Audit.Literal.DynamicsAndAudit (0.31s)
+[BUILD] Chan.Audit.Literal.OrderAndCenter
+[OK] Chan.Audit.Literal.OrderAndCenter (0.43s)
+[BUILD] Chan.Audit.Literal.PenAndSegment
+[OK] Chan.Audit.Literal.PenAndSegment (0.28s)
+[BUILD] Chan.Audit.Literal.SignalsAndLevels
+[OK] Chan.Audit.Literal.SignalsAndLevels (0.32s)
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (0.60s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.72s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.78s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.64s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.75s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.70s)
+[BUILD] Chan.Audit.Separation.CenterChoice
+[OK] Chan.Audit.Separation.CenterChoice (1.00s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.66s)
+[BUILD] Chan.Defs.Base.Kline
+[OK] Chan.Defs.Base.Kline (0.73s)
+[BUILD] Chan.Defs.Base.Fractal
+[OK] Chan.Defs.Base.Fractal (0.74s)
+[BUILD] Chan.Defs.Base.Pen
+[OK] Chan.Defs.Base.Pen (0.98s)
+[BUILD] Chan.Defs.Base.Segment
+[FAIL] Chan.Defs.Base.Segment (0.88s)
+[BLOCKED] Chan.Defs.Base.Instance
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.82s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.77s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.81s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.81s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.76s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.74s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.89s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (1.15s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.81s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.79s)
+[BUILD] Chan.Defs.Level.CarryNine
+[FAIL] Chan.Defs.Level.CarryNine (0.81s)
+[BLOCKED] Chan.Defs.Level.NoCap
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.67s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.68s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.70s)
+[BUILD] Chan.Hypotheses.Dynamics
+[OK] Chan.Hypotheses.Dynamics (0.79s)
+[BLOCKED] Chan.Proofs.CanonicalTowerBase
+[BLOCKED] Chan.Proofs.InterfaceLaws
+[BLOCKED] Chan.Proofs.CanonicalTowerExistence
+[BLOCKED] Chan.Proofs.CanonicalTowerHistory
+[BLOCKED] Chan.Proofs.Fm10bExpandBranch
+[BUILD] Chan.Proxy.Ema
+[OK] Chan.Proxy.Ema (0.86s)
+[BUILD] Chan.Proxy.MaArea
+[OK] Chan.Proxy.MaArea (0.74s)
+[BUILD] Chan.Proxy.Macd
+[OK] Chan.Proxy.Macd (0.83s)
+[BUILD] ChanChallenge.BuildAnchor
+[OK] ChanChallenge.BuildAnchor (0.15s)
+[BUILD] ChanDyn.Agents
+[OK] ChanDyn.Agents (0.75s)
+[BUILD] ChanDyn.BuildAnchor
+[OK] ChanDyn.BuildAnchor (0.18s)
+[BUILD] ChanDyn.Field
+[OK] ChanDyn.Field (0.73s)
+[BUILD] ChanDyn.Well
+[OK] ChanDyn.Well (0.69s)
+[BUILD] ChanDyn.Thrust
+[OK] ChanDyn.Thrust (0.71s)
+[BUILD] ChanExplore.Search
+[OK] ChanExplore.Search (0.21s)
+[BUILD] ChanExplore.Examples
+[OK] ChanExplore.Examples (9.24s)
+[BUILD] ChanExplore
+[OK] ChanExplore (0.19s)
+[BUILD] ChanExplore.Bench
+[OK] ChanExplore.Bench (0.31s)
+[BUILD] ChanExplore.BuildAnchor
+[OK] ChanExplore.BuildAnchor (0.18s)
+[BUILD] ChanTest.Fm10bChoiceSignal
+[OK] ChanTest.Fm10bChoiceSignal (1.00s)
+[BLOCKED] ChanTest.Fm10bChoiceCases
+[BLOCKED] ChanTest.Fm10bParity
+[BLOCKED] ChanTest.Fm10bPerfect
+[BUILD] ChanTest.Probe
+[OK] ChanTest.Probe (0.18s)
+SUMMARY mode=two ok=47 failed=2 blocked=10
+=== FAILED DETAILS ===
+--- MODULE Chan.Defs.Base.Segment ---
+Chan/Defs/Base/Segment.lean:190:2: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+Chan/Defs/Base/Segment.lean:265:21: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+--- MODULE Chan.Defs.Level.CarryNine ---
+Chan/Defs/Level/CarryNine.lean:59:15: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`

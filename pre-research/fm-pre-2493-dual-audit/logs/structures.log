@@ -1,0 +1,8 @@
+PartB2InterfaceLaws 对照 InterfaceLaws 同名 116 新加辅助名 ['getLast_map_cons', 'seg_ext'] 失去名称 [] 有字节差的声明头 []
+LawContracts 定义全文逐字相同 True
+LawSeeded 定义全文逐字相同 True
+LawOrderInvariant 定义全文逐字相同 True
+LawMirrorInvariant 定义全文逐字相同 True
+LawStable 定义全文逐字相同 True
+PartB2CanonicalTower 对照 CanonicalTowerExistence 同名 65 新加辅助名 [] 失去名称 [] 有字节差的声明头 []
+PartB2History 对照 CanonicalTowerHistory 同名 68 新加辅助名 [] 失去名称 [] 有字节差的声明头 ['localCanonical_not_iff_legacy', 'pos_checks_carry', 'pos_checks_nocap', 'pos_checks_sameLevel', 'recovered_C22', 'recovered_N28', 'recovered_S1C', 'recovered_S1N', 'tC22', 'tN28', 'tPosC', 'tPosN', 'tPosS', 'tS1C', 'tS1N']

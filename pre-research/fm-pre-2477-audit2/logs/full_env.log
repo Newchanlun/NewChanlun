@@ -1,0 +1,907 @@
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.alternating_take [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.alternating_take._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.alternating_take._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.expandsWith_of_sameSide [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.findSome?_range_eq_of_first [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.findSome?_range_minimal [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.hasExpFrom.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.hasExpFrom.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.hasExpFrom_unsided_of_sameSide [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.instReprClosurePolicy.repr.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.instReprClosurePolicy.repr.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.instReprClosurePolicy.repr.match_1.eq_3 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.joined_take [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.joined_take._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.joined_take._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.no_cand_expand_on_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.no_cand_expand_on_zigzag._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.no_cand_expand_on_zigzag._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.no_cand_expand_on_zigzag._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.no_cand_expand_on_zigzag._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.no_cand_expand_on_zigzag._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.no_cand_expand_on_zigzag._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.scanHitCand?_requireThird_props [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.scanStepCand.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.scanStepCand.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.scanStepCand_false_same_core [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.step_fromStop_eq_fromCutEnd [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.step_fromStop_eq_fromCutEnd._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.step_fromStop_eq_fromCutEnd._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.step_fromStop_eq_fromCutEnd._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.step_fromStop_eq_fromCutEnd._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.takeWhile_append_stop [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.thirdShapeAt_prefix_eq [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.ChanExplore.Step2477.thirdShapeAt_prefix_eq._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.List.filter.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.List.filter.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.List.findSome?.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.List.findSome?.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.Candidates _private.ChanExplore.Step2477.Candidates.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates Chan.Proofs.Fm10bExpandBranch.gateB.eq_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ClosurePolicy.current.sizeOf_spec []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ClosurePolicy.ofNat_ctorIdx []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ClosurePolicy.requireThird.sizeOf_spec []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ClosurePolicy.thirdFirst.sizeOf_spec []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ExpStartPolicy.afterK.sizeOf_spec []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ExpStartPolicy.fromCutEnd.sizeOf_spec []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ExpStartPolicy.fromStop.sizeOf_spec []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ExpStartPolicy.ofNat_ctorIdx []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ExpStartPolicy.z5SkipBreak.sizeOf_spec []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.candRule.eq_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_agree_when_both_some [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_agree_when_both_some._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_agree_when_both_some._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_baseline_eq_firstBreak [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_baseline_eq_firstOnline [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_cutEnd_eq_extStop_offline [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_cutEnd_eq_extStop_offline._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_cutEnd_eq_extStop_offline._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_cutEnd_eq_extStop_online [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_cutEnd_eq_extStop_online._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_cutEnd_eq_extStop_online._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cand_online_all_eq_on_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand.eq_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_13 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_18 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_C3_subset_Z5S._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_all_eq_baseline_on_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_all_eq_on_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_baseline_eq [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_fromStop_eq_fromCutEnd [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_of_requireThird [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_of_requireThird._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_of_requireThird._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_requireThird_indep [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_thirdFirst_eq_current [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_unsided_of_sameSide [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_unsided_of_sameSide._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.completesCand_unsided_of_sameSide._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cover_getElem_mem [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cover_getElem_mem._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cover_getElem_mem._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cover_overlaps [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.cover_overlaps._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.departureIndex?_eq_some_of_thirdAt [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.departureIndex?_eq_some_of_thirdAt._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.disj_of_not_extends [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_14 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.earlyTimingPullback_implies_all_close_and_lt._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.expSearchStart.eq_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.expSearchStart.eq_2 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.expSearchStart.eq_3 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.expSearchStart.eq_4 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.extRun_prefix_eq [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.extRun_prefix_eq._proof_1_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.extRun_prefix_eq._proof_1_2 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.extRun_prefix_eq._proof_1_3 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.firstOnlineBreakOrExpandCand?.eq_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.firstOnline_requireThird_eq_trunk_true [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.hasExpFrom_false_of_short [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.hasExpFrom_false_of_short._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.instDecidableEqClosurePolicy._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.instDecidableEqClosurePolicy._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.instDecidableEqExpStartPolicy._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.instDecidableEqExpStartPolicy._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.not_leaves_of_overlaps [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.onlineScanHitCand?.eq_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_indep._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_isSome_iff_destroyed [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_short [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_short._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_short._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_short._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_short._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_short._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_short._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_requireThird_short._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.online_thirdFirst_eq_current._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.requireThird_iff_destroyed [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.requireThird_iff_destroyed._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.requireThird_iff_destroyed._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.ruleC0_eq_noCapRule [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanHitCand?_eq_requireThird_on_zigzag [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanHitCand?_eq_requireThird_on_zigzag._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanHitCand?_some_props [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanHitCand?_some_props._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand.eq_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_cases [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_15 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_16 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_17 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_hit_geometry._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_short_eq_false [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.scanStepCand_short_eq_false._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.start_fromStop_eq_fromCutEnd [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.start_fromStop_eq_fromCutEnd._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.start_fromStop_eq_fromCutEnd_online [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_dir_exclusive [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_info [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_info._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_info._simp_1_2 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_info._simp_1_3 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_of_departureIndex?_eq_some [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_prefix_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_prefix_eq._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_prefix_eq._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_prefix_eq._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_prefix_eq._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_prefix_eq._simp_1_5 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdAt_prefix_eq._simp_1_6 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdShapeAt_cross_gap [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.thirdShapeAt_cross_gap._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_10 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_11 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_12 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.viaThird_triggers_at_k_add_two._proof_1_9 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.window_props [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.window_props._proof_1_4 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Candidates ChanExplore.Step2477.window_props._proof_1_5 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.SampleSpec.mk.inj []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.SampleSpec.mk.injEq [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.SampleSpec.mk.sizeOf_spec []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_10 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_100 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_101 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_102 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_103 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_104 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_105 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_106 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_107 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_108 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_109 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_11 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_110 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_111 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_112 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_113 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_114 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_115 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_116 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_117 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_118 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_119 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_12 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_120 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_121 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_122 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_123 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_124 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_125 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_126 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_127 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_128 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_129 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_13 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_130 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_131 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_132 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_133 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_134 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_135 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_136 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_137 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_138 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_139 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_14 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_140 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_141 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_142 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_143 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_144 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_145 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_146 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_147 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_148 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_149 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_15 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_150 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_151 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_152 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_153 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_154 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_155 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_156 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_157 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_158 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_159 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_16 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_160 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_161 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_162 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_163 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_164 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_165 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_166 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_167 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_168 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_169 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_17 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_170 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_171 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_172 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_173 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_174 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_175 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_176 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_177 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_178 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_179 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_18 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_180 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_181 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_182 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_183 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_184 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_185 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_186 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_187 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_188 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_189 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_19 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_190 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_191 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_192 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_193 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_194 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_195 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_196 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_197 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_198 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_199 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_20 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_200 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_201 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_202 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_203 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_204 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_205 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_206 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_207 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_208 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_209 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_21 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_210 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_211 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_212 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_213 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_214 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_215 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_216 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_217 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_218 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_219 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_22 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_220 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_221 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_222 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_223 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_224 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_225 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_226 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_227 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_228 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_229 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_23 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_230 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_231 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_232 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_233 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_234 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_235 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_236 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_237 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_238 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_239 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_24 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_240 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_241 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_242 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_243 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_244 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_245 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_246 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_247 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_248 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_249 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_25 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_250 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_251 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_252 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_26 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_27 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_28 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_29 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_3 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_30 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_31 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_32 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_33 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_34 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_35 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_36 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_37 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_38 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_39 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_4 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_40 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_41 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_42 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_43 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_44 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_45 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_46 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_47 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_48 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_49 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_5 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_50 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_51 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_52 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_53 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_54 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_55 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_56 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_57 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_58 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_59 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_6 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_60 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_61 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_62 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_63 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_64 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_65 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_66 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_67 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_68 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_69 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_7 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_70 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_71 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_72 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_73 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_74 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_75 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_76 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_77 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_78 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_79 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_8 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_80 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_81 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_82 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_83 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_84 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_85 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_86 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_87 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_88 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_89 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_9 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_90 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_91 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_92 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_93 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_94 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_95 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_96 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_97 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_98 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.btcSegs._proof_99 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.polyNat._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.polyNat._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.polyNat._proof_3 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.CrossCheck ChanExplore.Step2477.CrossCheck.polyNat._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Chan.Defs.Alt.Dir.flip.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Chan.Defs.Alt.Dir.flip.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Chan.Defs.Center.window?.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Chan.Defs.Center.window?.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Chan.Proofs.Fm10bExpandBranch.sameSideExpands.match_1.eq_1 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Chan.Proofs.Fm10bExpandBranch.sameSideExpands.match_1.eq_2 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Chan.Proofs.Fm10bExpandBranch.sameSideExpands.match_1.eq_3 [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.candRule_score_zero [propext]
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.findSome?_map_comm []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.hasExpFrom.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.hasExpFrom.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.instReprClosurePolicy.repr.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.instReprClosurePolicy.repr.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.instReprClosurePolicy.repr.match_1.eq_3 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.scanStepCand.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.ChanExplore.Step2477.scanStepCand.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.List.findSome?.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.List.findSome?.match_1.eq_2 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Option.bind.match_1.eq_1 []
+AXIOM_CHECK [PRIV] ChanExplore.Step2477.StructureLaws _private.ChanExplore.Step2477.StructureLaws.0.Option.bind.match_1.eq_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws Chan.Proofs.Fm10bExpandBranch.sameSideExpands._sparseCasesOn_1.else_eq [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws Chan.Proofs.Fm10bExpandBranch.sameSideExpands._sparseCasesOn_2.else_eq [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_canonicalUniqueSpec [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_closed_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_confirmed_end_permanent [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_contracts [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_contracts._proof_1_2 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_contracts._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_det [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_interfaceLaws [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_live_bPos [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_live_bPos._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_live_bPos._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_localCanonical_eq [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_localCanonical_unique [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_minThree [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_minThree._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_minThree._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_mirrorInvariant [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_online_monotone [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_orderInvariant [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_seeded [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_seeded._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_seeded._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_seeded._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_seeded._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_stable [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.candRule_stable._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_fromStop_no_skip [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop2_all [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop2_all._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop3_requireThird [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop5_online_all [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop5_online_all._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop5_online_all._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop5_online_all._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop5_online_all._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop6_all [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop7_afterK_sameSide [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.cand_prop7_ownStart_sameSide [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.completesCand_dual [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.completesCand_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.completesCand_prefix [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.completesCand_prefix._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.firstOnlineBreakOrExpandCand?_dual [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.firstOnlineBreakOrExpandCand?_mapEmb [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.firstOnlineBreakOrExpandCand?_prefix [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.hasExpFrom_dual [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.hasExpFrom_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.onlineScanHitCand?_prefix [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.onlineScanHitCand?_prefix._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.onlineScanHitCand?_prefix._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.onlineScanHitCand?_prefix._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.onlineScanHitCand?_prefix._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.sameSideExpands_dual [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.sameSideExpands_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.scanHitCand?_dual [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.scanHitCand?_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.scanStepCand_dual [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.scanStepCand_mapEmb [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.StructureLaws ChanExplore.Step2477.scanStepCand_mapEmb._simp_1_2 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.all_21_pairs_distinct [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.mkS._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.mkS._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.mkTower1._proof_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.mkTower1._proof_2 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.mkTower2._proof_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.mkTower2._proof_2 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.polyN._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.polyN._proof_3 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row0_tower32._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row0_tower32._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row0_tower32._proof_3 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row0_tower44._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row0_tower44._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row0_tower44._proof_3 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row1_tower32._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row1_tower32._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row1_tower32._proof_3 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row1_tower44._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row1_tower44._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.row1_tower44._proof_3 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower32_C0._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower32_C0._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower32_C1._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower32_C1._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower32_C1._proof_3 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower44_C0._proof_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower44_C0._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower44_C0._proof_3 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower44_C0._proof_4 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.tower44_C2S3._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C0_vs_Z5._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C0_vs_Z5_eval [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C0_vs_Z5_eval._proof_1_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C1_C13_only._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C1_C13_only._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C1_C13_only._proof_3 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C1_C13_only._proof_4 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C1_C13_only._proof_5 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C1_C13_only_eval [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C1_C13_only_eval._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C3_lt_Z5S._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C3_lt_Z5S._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C3_lt_Z5S_eval [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_C3_lt_Z5S_eval._proof_1_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_noThird_all6._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_noThird_all6._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_noThird_all6_eval [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_noThird_all6_eval._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_oppSide_only._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_oppSide_only._proof_2 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_oppSide_only._proof_3 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_oppSide_only._proof_4 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_oppSide_only_eval [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_oppSide_only_eval._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.w_skipStrict_all4._proof_1 []
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_C13_fails_trunk_prop7 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_C13_fails_trunk_prop7._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_C13_fails_trunk_prop7._simp_1_1 [propext]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_018_64_close_without_destroyed [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_018_64_close_without_destroyed._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center._proof_1_4 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center._proof_1_5 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center._proof_1_6 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center._proof_1_7 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_44_skip_middle_center._proof_1_8 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_58_opposite_side_expansion [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_D_020_58_opposite_side_expansion._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_off_thirdFirst_diff [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_off_thirdFirst_diff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_off_thirdFirst_diff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_realTower32_C1_C13_vs_C0 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_realTower32_C1_C13_vs_C0._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_realTower44_canonical_and_divergence [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_realTower44_canonical_and_divergence._proof_1_1 [propext,
+ Classical.choice,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_zig_off_Z5_hasExp_diff [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_zig_off_Z5_hasExp_diff._proof_1_1 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_zig_off_Z5_hasExp_diff._proof_1_2 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.wit_zig_off_Z5_hasExp_diff._proof_1_3 [propext,
+ Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.zig_tower32._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.zig_tower32._proof_2 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.zig_tower44._proof_1 [propext, Quot.sound]
+AXIOM_CHECK [PUB] ChanExplore.Step2477.Witnesses ChanExplore.Step2477.zig_tower44._proof_2 [propext, Quot.sound]
+AXIOM_SUMMARY total_theorems=639 pub=577 priv=62 union_axioms=[propext, Classical.choice, Quot.sound]

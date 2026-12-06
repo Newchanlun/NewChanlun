@@ -1,0 +1,3 @@
+'AuditParity.all_premises' depends on axioms: [propext, Classical.choice, Quot.sound]
+'AuditParity.O5_conclusion_false' depends on axioms: [propext, Quot.sound]
+'AuditParity.O5B3_conclusion_false' depends on axioms: [propext, Quot.sound]

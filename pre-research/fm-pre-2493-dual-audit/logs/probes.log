@@ -1,0 +1,525 @@
+输入 build/pass1/Chan/Defs/Base/Segment
+Chan/Defs/Base/Segment.lean:190:2: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+Chan/Defs/Base/Segment.lean:265:21: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+退出 1
+输入 build/pass1/Chan/Defs/Level/CarryNine
+Chan/Defs/Level/CarryNine.lean:59:15: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+退出 1
+输入 build/probe/Chan/Proofs/InterfaceLaws
+退出 0
+输入 build/probe/Chan/Proofs/Fm10bExpandBranch
+退出 0
+输入 build/probe/ChanTest/Fm10bChoiceCases
+退出 0
+输入 trial/Chan/Proofs/CanonicalTowerExistence
+Chan/Proofs/CanonicalTowerExistence.lean:544:4: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+Chan/Proofs/CanonicalTowerExistence.lean:565:2: error: Tactic `decide` failed to reduce
+  @decide ((carryNineRule CarryNineParams.default).ends 0 bPos.items [] 0 ≠ []) instDecidableNot
+to `true` or `false`.
+
+Reduction got stuck at
+  match (carryNineRule CarryNineParams.default).ends 0 bPos.items [] 0 with
+  | [] => isTrue ⋯
+  | head :: tail => isFalse ⋯
+Chan/Proofs/CanonicalTowerExistence.lean:572:2: error: Tactic `decide` failed to reduce
+  @decide (noCapRule.ends 0 bPos.items [] 0 ≠ []) instDecidableNot
+to `true` or `false`.
+
+Reduction got stuck at
+  match noCapRule.ends 0 bPos.items [] 0 with
+  | [] => isTrue ⋯
+  | head :: tail => isFalse ⋯
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := false })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := false })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+            searchLead := false }).rank
+      0 bNonPref.items [] 0 8 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := true })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+              searchLead := true })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+            searchLead := true }).rank
+      0 bNonPref.items [] 0 8 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+            searchLead := false }).rank
+      0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) [] 0 9 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.seeded, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+            searchLead := true }).rank
+      0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) [] 0 9 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := false })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := false })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+            searchLead := false }).rank
+      0 bNonPref.items [] 0 8 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := true })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine,
+              entry := EntryPolicy.mayIncludeFirst, searchLead := true })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.mayIncludeFirst,
+            searchLead := true }).rank
+      0 bNonPref.items [] 0 8 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := false })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+            searchLead := false }).rank
+      0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) [] 0 9 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:647:38: error: Tactic `decide` failed to reduce
+  @decide
+    ((if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 bNonPref.items 8) =
+      true)
+    (instDecidableEqBool
+      (if (EntryPolicy.requireEntry == EntryPolicy.requireEntry) = true then
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) 9
+      else
+        positiveCandidate
+          (carryNineRule
+            { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+              searchLead := true })
+          0 bNonPref.items 8)
+      true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match
+    (carryNineRule
+          { timing := TimingPolicy.coreBroken, restart := RestartPolicy.afterNine, entry := EntryPolicy.requireEntry,
+            searchLead := true }).rank
+      0 (prices [5, 0, 4, 2, 5, 3, 6, 5, 7, 5]) [] 0 9 with
+  | some val => true
+  | none => false
+Chan/Proofs/CanonicalTowerExistence.lean:653:2: error: Tactic `decide` failed to reduce
+  @decide (positiveCandidate noCapRule 0 bPos.items 5 = true)
+    (instDecidableEqBool (positiveCandidate noCapRule 0 bPos.items 5) true)
+to `true` or `false`.
+
+Reduction got stuck at
+  match noCapRule.rank 0 bPos.items [] 0 5 with
+  | some val => true
+  | none => false
+退出 1
+输入 build/probe/Chan/Proofs/CanonicalTowerExistence
+退出 0
+输入 trial/Chan/Proofs/CanonicalTowerHistory
+Chan/Proofs/CanonicalTowerHistory.lean:590:57: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:591:51: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:603:50: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:604:44: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:617:39: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:618:33: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:630:32: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:631:26: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:636:73: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:649:66: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:662:55: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:675:48: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:692:40: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:693:33: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:696:33: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:697:26: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:700:51: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:701:44: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:708:50: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:710:48: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:711:58: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:721:43: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:723:41: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:724:51: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:732:61: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:734:59: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:735:69: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:757:51: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:758:62: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:759:44: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:760:55: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:761:62: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/CanonicalTowerHistory.lean:762:73: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+退出 1
+输入 build/probe/Chan/Proofs/CanonicalTowerHistory
+退出 0
+输入 trial/ChanTest/Fm10bParity
+ChanTest/Fm10bParity.lean:31:68: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+ChanTest/Fm10bParity.lean:98:34: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+ChanTest/Fm10bParity.lean:103:8: error: declaration uses `sorry`
+ChanTest/Fm10bParity.lean:201:32: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+ChanTest/Fm10bParity.lean:238:33: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+ChanTest/Fm10bParity.lean:238:63: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+xs : List (Seg P)
+i : ℕ
+hi : i < xs.length
+hj : i + 1 ≤ xs.length
+tail : List (Seg P)
+ht : xs.extract i i.succ = xs[i] :: tail
+hlen : (xs.extract i (i + 1)).length = 1
+hz : tail = []
+⊢ { dir := if xs[i].entry < xs[i].exit then Dir.up else if xs[i].exit < xs[i].entry then Dir.down else xs[i].dir,
+      range := xs[i].range, source := xs[i].source, entry := xs[i].entry, exit := xs[i].exit, entryInside := ⋯,
+      exitInside := ⋯, directed := ⋯ } =
+    xs[i]
+ChanTest/Fm10bParity.lean:245:16: error: declaration uses `sorry`
+退出 1
+输入 trial/ChanTest/Fm10bPerfect
+退出 0

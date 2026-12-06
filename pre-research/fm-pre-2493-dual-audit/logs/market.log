@@ -1,0 +1,37 @@
+
+=== Real Market BTC 1m (126 confirmed segments) ===
+--- Market Whole (CarryNine(default)) ---
+  depth curr=2 dual=2 | L0 blocks=15 cov=119 | L0 revCurr=5 flat=0 | totalRevCurr=6 totalRevDual=0
+  L1 adjPairs=14 sameDir: curr=4 dual=7 | L1 alt: curr=0 dual=0
+  cuts curr: [0,4,15,24,31,38,48,57,61,70,79,87,94,103,110,119] [0,79,103]
+  cuts dual: [0,4,15,24,31,38,48,57,61,70,79,87,94,103,110,119] [0,87]
+  D1 zZoneAnyWin=1 (15/22 wins), zZoneGreedy=1 | D2 clsPair=1 clsGreedy=0 | D3 thirdDep=1 destroyed=1 onlineF=0 onlineT=0 cutsDiff=1 | D4 DivFrameOk L1: curr=0 dual=1 All: curr=0 dual=1
+  L1 blocks detail (idx [rawStart,rawEnd) lo..hi entry->exit dirCurr dirDual):
+    #0 [0,4) 107..194 110->107 curr=up dual=dn [REVERSED]
+    #1 [4,15) 3..175 107->44 curr=up dual=dn [REVERSED]
+    #2 [15,24) 16..88 44->35 curr=dn dual=dn
+    #3 [24,31) 1..53 35->38 curr=up dual=up
+    #4 [31,38) 0..47 6->13 curr=dn dual=up [REVERSED]
+    #5 [38,48) 13..112 13->39 curr=up dual=up
+    #6 [48,57) 37..105 39->104 curr=up dual=up
+    #7 [57,61) 76..176 104->176 curr=dn dual=up [REVERSED]
+    #8 [61,70) 109..192 176->129 curr=dn dual=dn
+    #9 [70,79) 90..191 101->154 curr=up dual=up
+    #10 [79,87) 54..181 154->119 curr=dn dual=dn
+    #11 [87,94) 95..173 119->123 curr=dn dual=up [REVERSED]
+    #12 [94,103) 123..221 123->221 curr=up dual=up
+    #13 [103,110) 195..221 221->203 curr=dn dual=dn
+    #14 [110,119) 188..227 203->215 curr=up dual=up
+--- Market Whole (NoCap) ---
+  depth curr=0 dual=0 | L0 blocks=0 cov=0 | L0 revCurr=0 flat=0 | totalRevCurr=0 totalRevDual=0
+  L1 adjPairs=0 sameDir: curr=0 dual=0 | L1 alt: curr=1 dual=1
+  cuts curr:
+  cuts dual:
+  D1 zZoneAnyWin=0 (0/0 wins), zZoneGreedy=0 | D2 clsPair=0 clsGreedy=0 | D3 thirdDep=0 destroyed=0 onlineF=0 onlineT=0 cutsDiff=0 | D4 DivFrameOk L1: curr=1 dual=1 All: curr=1 dual=1
+--- Market 14 co-endpoint sub-chains (CarryNine default) ---
+  chain#4 [7,30) len=23 blocks=3 rev=1 zZoneDiff=0 clsDiff=0 thirdDiff=0 onlineF=0 divFrameOk(curr/dual)=0/1
+  chain#6 [31,43) len=12 blocks=2 rev=2 zZoneDiff=0 clsDiff=0 thirdDiff=0 onlineF=0 divFrameOk(curr/dual)=0/1
+  chain#8 [44,69) len=25 blocks=3 rev=0 zZoneDiff=0 clsDiff=0 thirdDiff=0 onlineF=0 divFrameOk(curr/dual)=1/1
+  chain#11 [71,82) len=11 blocks=1 rev=0 zZoneDiff=0 clsDiff=0 thirdDiff=0 onlineF=0 divFrameOk(curr/dual)=1/1
+  chain#13 [83,126) len=43 blocks=4 rev=1 zZoneDiff=1 clsDiff=0 thirdDiff=0 onlineF=0 divFrameOk(curr/dual)=0/1
+  Sub-chains summary: total=14 nonEmpty=5 hasRev=3 zZoneDiff=1 clsDiff=0 thirdOrOnlineDiff=0

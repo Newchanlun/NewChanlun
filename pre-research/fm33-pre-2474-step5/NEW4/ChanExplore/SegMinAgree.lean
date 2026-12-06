@@ -135,6 +135,14 @@ theorem noSecondConflict_prefix (d : Dir) (tip base : P) (i : Nat)
       simp only [hcF, Bool.false_eq_true, ite_false] at h ⊢
       exact ih _ _ _ _ _ h.2
 
+private theorem ite_swap_eq {α : Type _} (b1 b2 : Bool) (x y z1 z2 : α)
+    (h : ¬ (b1 = true ∧ b2 = true))
+    (hz : b1 = false → b2 = false → z1 = z2) :
+    (if b1 = true then x else if b2 = true then y else z1) =
+      (if b2 = true then y else if b1 = true then x else z2) := by
+  cases b1 <;> cases b2 <;> simp at h ⊢
+  exact hz rfl rfl
+
 theorem observeTieL_second_eq_observeBreak (d : Dir) (tip base : P) (i : Nat)
     (u v : List (FeatureElem P)) (ft st : Bool) (xs : List (Pen P))
     (h : NoSecondConflict d tip base i u v ft st xs) :
@@ -147,29 +155,17 @@ theorem observeTieL_second_eq_observeBreak (d : Dir) (tip base : P) (i : Nat)
     obtain ⟨hnc, hnext⟩ := h
     unfold observeTieL observeBreak
     dsimp only
-    set price := p.stop.pivot.extreme
-    set e : FeatureElem P := ⟨p.range, ⟨i, i, Nat.le_refl _⟩⟩
-    set u' := if p.dir ≠ d then pushFeature d e u else u
-    set v' := if p.dir = d then pushFeature d.flip e v else v
-    set turned := ft || (match u'.reverse with
-      | m :: r :: _ => if d = .up then m.range.strictDown r.range else m.range.strictUp r.range
-      | _ => false)
-    set counter := st || recentFeatureTurn d.flip v'
-    by_cases hab : advances d tip price = true
-    · have htc_false : (turned && counter) = false := by
-        cases ht : turned
-        · rfl
-        · cases hc : counter
-          · rfl
-          · exact absurd ⟨ht, hc, hab⟩ hnc
-      simp [hab, htc_false]
-    · have habF := Bool.eq_false_iff.mpr hab
-      by_cases htc : (turned && counter) = true
-      · simp [habF, htc]
-      · have htcF := Bool.eq_false_iff.mpr htc
-        simp only [habF, htcF, Bool.false_or, Bool.false_eq_true, ite_false] at hnext
-        simp only [habF, htcF, Bool.false_eq_true, ite_false, reduceCtorEq, Bool.false_and]
-        exact ih _ _ _ _ _ hnext
+    have hneq : (SegTermKind.secondFractal = SegTermKind.noGap) = False := by decide
+    simp only [hneq, decide_false, Bool.false_and, Bool.false_eq_true, ite_false]
+    apply ite_swap_eq
+    · intro ⟨h1, h2⟩
+      obtain ⟨ht, hc⟩ := Bool.and_eq_true_iff.mp h1
+      exact hnc ⟨ht, hc, h2⟩
+    · intro h1 h2
+      rw [h2, Bool.false_or] at hnext
+      erw [h1] at hnext
+      simp only [Bool.false_eq_true, ite_false] at hnext
+      exact ih _ _ _ _ _ hnext
 
 private theorem links_implies_follows {xs : List (Pen P)} (h : xs.IsChain links) :
     xs.IsChain follows := by
@@ -218,10 +214,10 @@ theorem candNoBreakDiff_prefix (d : Dir) (before after1 after2 : List (Pen P))
           simp only [List.cons_append, hl] at h ⊢
           by_cases hg1 : (f.dir = d || s.dir ≠ d || t.dir = d ||
               !decide (overlapsList f.range [s.range, t.range])) = true
-          · simp [hg1]
+          · rw [ite_eq_left hg1]; trivial
           rw [ite_eq_right hg1] at h ⊢
           by_cases hg2 : (!advances d (if d = .up then l.range.hi else l.range.lo) f.start.pivot.extreme) = true
-          · simp [hg2]
+          · rw [ite_eq_left hg2]; trivial
           rw [ite_eq_right hg2] at h ⊢
           by_cases hgap : hasFeatureGap l (elem f before.length)
           · simp only [eq_true hgap, ite_true] at h ⊢
@@ -250,19 +246,24 @@ theorem breakTieL_eq_segmentBreak_main (d : Dir) (before after : List (Pen P))
           simp only [hl] at hnd ⊢
           by_cases hg1 : (f.dir = d || s.dir ≠ d || t.dir = d ||
               !decide (overlapsList f.range [s.range, t.range])) = true
-          · simp [hg1]
-          rw [ite_eq_right hg1] at hnd ⊢
+          · rw [ite_eq_left hg1, ite_eq_left hg1]
+          rw [ite_eq_right hg1] at hnd
+          rw [ite_eq_right hg1, ite_eq_right hg1]
           by_cases hg2 : (!advances d (if d = .up then l.range.hi else l.range.lo) f.start.pivot.extreme) = true
-          · simp [hg2]
-          rw [ite_eq_right hg2] at hnd ⊢
+          · rw [ite_eq_left hg2, ite_eq_left hg2]
+          rw [ite_eq_right hg2] at hnd
+          rw [ite_eq_right hg2, ite_eq_right hg2]
           have hf_dir : f.dir ≠ d := by intro h; apply hg1; simp [h]
+          have hbcF : (SegRuleConfig.main.breakConfirm = .anyThreePens) = False := by decide
           by_cases hgap : hasFeatureGap l (elem f before.length)
-          · simp only [eq_true hgap, ite_true] at hnd ⊢
-            dsimp only [SegRuleConfig.main]
+          · have hgap' : hasFeatureGap l ⟨f.range, ⟨before.length, before.length, Nat.le_refl _⟩⟩ := hgap
+            simp only [eq_true hgap, eq_true hgap', ite_true, hbcF, decide_false, Bool.and_false, Bool.false_eq_true, ite_false] at hnd ⊢
             exact observeTieL_second_eq_observeBreak d _ _ _ _ _ _ _ _ hnd
-          · simp only [eq_false hgap, ite_false] at hnd ⊢
-            dsimp only [SegRuleConfig.main]
+          · have hgap' : ¬ hasFeatureGap l ⟨f.range, ⟨before.length, before.length, Nat.le_refl _⟩⟩ := hgap
+            simp only [eq_false hgap, eq_false hgap', ite_false, hbcF, decide_false, Bool.and_false, Bool.false_eq_true, ite_false] at hnd ⊢
             rw [observeTieL_noGap_eq_scanTieL d f (s :: t :: r3) (before.length + 1) before.length hch hg hf_dir]
+            change scanTieL d f.start.pivot.extreme f.stop.pivot.extreme (s :: t :: r3) =
+              observeBreak d .noGap f.start.pivot.extreme f.stop.pivot.extreme (before.length + 1) [elem f before.length] [] false false (s :: t :: r3)
             rw [T1 d f (s :: t :: r3) (before.length + 1) before.length (links_implies_follows hch) hf_dir]
             exact scanTieL_eq_scanMain_of_noFirstInc d _ _ _ hnd
 
@@ -315,7 +316,7 @@ private theorem segmentOfPens_shift_some (i : Nat) (r : Option SegTermKind) (xs 
         · rename_i hc
           cases h0
           exact ⟨⟨i, a, b, c, more, hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, r⟩,
-            by simp only [hc, dite_true], rfl, rfl, rfl, rfl, rfl, rfl⟩
+            dite_eq_left hc, rfl, rfl, rfl, rfl, rfl, rfl⟩
         · contradiction
 
 private theorem findSome?_eq_some_of_mem {α β : Type _} (f : α → Option β) :

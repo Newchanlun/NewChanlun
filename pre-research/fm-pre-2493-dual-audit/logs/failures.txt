@@ -1,0 +1,72 @@
+独立编译器诊断，按声明去重。同条多处错误不重复计。
+Chan/Defs/Base/Segment.lean 2
+  Segment.toSeg（声明 188；诊断 190）
+  alternateRanges（声明 259；诊断 265）
+Chan/Defs/Level/CarryNine.lean 1
+  nineAt（声明 56；诊断 59）
+Chan/Proofs/CanonicalTowerExistence.lean 5
+  prices（声明 542；诊断 544）
+  bPos_ends_nonempty_carry（声明 563；诊断 565）
+  bPos_ends_nonempty_nocap（声明 570；诊断 572）
+  carry_live（声明 642；诊断 647）
+  nocap_live（声明 652；诊断 653）
+Chan/Proofs/CanonicalTowerHistory.lean 15
+  tS1C（声明 590；诊断 590,591）
+  tS1N（声明 603；诊断 603,604）
+  tC22（声明 617；诊断 617,618）
+  tN28（声明 630；诊断 630,631）
+  recovered_S1C（声明 634；诊断 636）
+  recovered_S1N（声明 647；诊断 649）
+  recovered_C22（声明 660；诊断 662）
+  recovered_N28（声明 673；诊断 675）
+  tPosC（声明 692；诊断 692,693）
+  tPosN（声明 696；诊断 696,697）
+  tPosS（声明 700；诊断 700,701）
+  pos_checks_carry（声明 707；诊断 708,710,711）
+  pos_checks_nocap（声明 720；诊断 721,723,724）
+  pos_checks_sameLevel（声明 731；诊断 732,734,735）
+  localCanonical_not_iff_legacy（声明 756；诊断 757,758,759,760,761,762）
+Chan/Proofs/Fm10bExpandBranch.lean 11
+  mkSegI（声明 995；诊断 996）
+  ceS0_hit（声明 1021；诊断 1027）
+  not_prop1_A（声明 1053；诊断 1055）
+  not_prop1_B（声明 1066；诊断 1068）
+  not_prop1_B_on_alt（声明 1118；诊断 1124）
+  not_prop3_zigzag_S0（声明 1131；诊断 1136）
+  not_prop3_zigzag_A（声明 1145；诊断 1150）
+  not_prop3_B（声明 1159；诊断 1161）
+  not_prop7_S0（声明 1189；诊断 1191）
+  not_prop7_A（声明 1199；诊断 1201）
+  not_prop7_B（声明 1209；诊断 1211）
+Chan/Proofs/InterfaceLaws.lean 8
+  nineAt_prefix（声明 284；诊断 285,289）
+  coarsen_mapEmb（声明 527；诊断 548）
+  nineAt_mapEmb（声明 551；诊断 555,556,557）
+  seg_mapEmb_inj（声明 631；诊断 638）
+  coarsen_dual（声明 989；诊断 1010）
+  nineAt_dual（声明 1013；诊断 1018,1019,1020）
+  dualSeg_inj（声明 1108；诊断 1120）
+  firstBreakOrExpand?_dual（声明 1223；诊断 1251）
+ChanTest/Fm10bChoiceCases.lean 14
+  seg（声明 23；诊断 24）
+  B4Witness（声明 55；诊断 58）
+  badEntryD（声明 109；诊断 109）
+  missingStart（声明 112；诊断 112,117）
+  missingRecent（声明 142；诊断 146）
+  inertD（声明 155；诊断 155）
+  missingEvent（声明 158；诊断 158,162）
+  baseD（声明 165；诊断 165）
+  missingDepth（声明 168；诊断 168,171）
+  insideD（声明 181；诊断 181）
+  seam_not_necessary（声明 184；诊断 184,188,196）
+  gapD（声明 199；诊断 199）
+  gapExemption（声明 202；诊断 202,205）
+  S4_actual_A1_F1_counter（声明 213；诊断 213）
+ChanTest/Fm10bParity.lean 6
+  CutRow（声明 25；诊断 31）
+  coarsenExists（声明 97；诊断 98）
+  CutRow.dir_first（声明 103；诊断 103）
+  counterRow（声明 192；诊断 201）
+  singletonCoarse（声明 237；诊断 238）
+  singletonEnds（声明 245；诊断 245）
+总数 62

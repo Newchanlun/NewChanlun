@@ -1,0 +1,1090 @@
+[BUILD] Chan.Smoke
+[OK] Chan.Smoke (2.83s)
+[BUILD] Chan
+[OK] Chan (0.15s)
+[BUILD] Chan.Audit.Literal.DynamicsAndAudit
+[OK] Chan.Audit.Literal.DynamicsAndAudit (0.28s)
+[BUILD] Chan.Audit.Literal.OrderAndCenter
+[OK] Chan.Audit.Literal.OrderAndCenter (0.43s)
+[BUILD] Chan.Audit.Literal.PenAndSegment
+[OK] Chan.Audit.Literal.PenAndSegment (0.28s)
+[BUILD] Chan.Audit.Literal.SignalsAndLevels
+[OK] Chan.Audit.Literal.SignalsAndLevels (0.30s)
+[BUILD] Chan.Defs.Order.Bar
+[OK] Chan.Defs.Order.Bar (0.56s)
+[BUILD] Chan.Defs.Path.Symmetry
+[OK] Chan.Defs.Path.Symmetry (0.68s)
+[BUILD] Chan.Defs.Alt.Basic
+[OK] Chan.Defs.Alt.Basic (0.74s)
+[BUILD] Chan.Defs.Order.IntervalAlg
+[OK] Chan.Defs.Order.IntervalAlg (0.58s)
+[BUILD] Chan.Defs.Center.Center
+[OK] Chan.Defs.Center.Center (0.76s)
+[BUILD] Chan.Defs.Alt.Zigzag
+[OK] Chan.Defs.Alt.Zigzag (0.63s)
+[BUILD] Chan.Audit.Separation.CenterChoice
+[OK] Chan.Audit.Separation.CenterChoice (1.02s)
+[BUILD] Chan.Defs.Alt.CutChain
+[OK] Chan.Defs.Alt.CutChain (0.62s)
+[BUILD] Chan.Defs.Base.Kline
+[OK] Chan.Defs.Base.Kline (0.68s)
+[BUILD] Chan.Defs.Base.Fractal
+[OK] Chan.Defs.Base.Fractal (0.73s)
+[BUILD] Chan.Defs.Base.Pen
+[OK] Chan.Defs.Base.Pen (0.87s)
+[BUILD] Chan.Defs.Base.Segment
+[OK] Chan.Defs.Base.Segment (0.96s)
+[BUILD] Chan.Defs.Base.Instance
+[OK] Chan.Defs.Base.Instance (0.69s)
+[BUILD] Chan.Defs.Level.Rule
+[OK] Chan.Defs.Level.Rule (0.76s)
+[BUILD] Chan.Defs.Level.Tower
+[OK] Chan.Defs.Level.Tower (0.66s)
+[BUILD] Chan.Defs.Level.TrendType
+[OK] Chan.Defs.Level.TrendType (0.79s)
+[BUILD] Chan.Defs.Signal.Phase
+[OK] Chan.Defs.Signal.Phase (0.85s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.72s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.74s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.73s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.94s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.66s)
+[BUILD] Chan.Defs.Level.Canonical
+[OK] Chan.Defs.Level.Canonical (0.67s)
+[BUILD] Chan.Defs.Level.CarryNine
+[OK] Chan.Defs.Level.CarryNine (0.80s)
+[BUILD] Chan.Defs.Level.NoCap
+[OK] Chan.Defs.Level.NoCap (0.68s)
+[BUILD] Chan.Defs.Level.SameLevel
+[OK] Chan.Defs.Level.SameLevel (0.67s)
+[BUILD] Chan.Defs.Path.History
+[OK] Chan.Defs.Path.History (0.61s)
+[BUILD] Chan.Defs.Limits.Liveness
+[OK] Chan.Defs.Limits.Liveness (0.71s)
+[BUILD] Chan.Hypotheses.Dynamics
+[OK] Chan.Hypotheses.Dynamics (0.77s)
+[BUILD] Chan.Proofs.CanonicalTowerBase
+[OK] Chan.Proofs.CanonicalTowerBase (1.94s)
+[BUILD] Chan.Proofs.InterfaceLaws
+[FAIL] Chan.Proofs.InterfaceLaws (3.81s)
+[BLOCKED] Chan.Proofs.CanonicalTowerExistence
+[BLOCKED] Chan.Proofs.CanonicalTowerHistory
+[BUILD] Chan.Proofs.Fm10bExpandBranch
+[FAIL] Chan.Proofs.Fm10bExpandBranch (2.54s)
+[BUILD] Chan.Proxy.Ema
+[OK] Chan.Proxy.Ema (0.79s)
+[BUILD] Chan.Proxy.MaArea
+[OK] Chan.Proxy.MaArea (0.70s)
+[BUILD] Chan.Proxy.Macd
+[OK] Chan.Proxy.Macd (0.72s)
+[BUILD] ChanChallenge.BuildAnchor
+[OK] ChanChallenge.BuildAnchor (0.18s)
+[BUILD] ChanDyn.Agents
+[OK] ChanDyn.Agents (0.76s)
+[BUILD] ChanDyn.BuildAnchor
+[OK] ChanDyn.BuildAnchor (0.18s)
+[BUILD] ChanDyn.Field
+[OK] ChanDyn.Field (0.71s)
+[BUILD] ChanDyn.Well
+[OK] ChanDyn.Well (0.72s)
+[BUILD] ChanDyn.Thrust
+[OK] ChanDyn.Thrust (0.69s)
+[BUILD] ChanExplore.Search
+[OK] ChanExplore.Search (0.20s)
+[BUILD] ChanExplore.Examples
+[OK] ChanExplore.Examples (8.92s)
+[BUILD] ChanExplore
+[OK] ChanExplore (0.17s)
+[BUILD] ChanExplore.Bench
+[OK] ChanExplore.Bench (0.28s)
+[BUILD] ChanExplore.BuildAnchor
+[OK] ChanExplore.BuildAnchor (0.15s)
+[BUILD] ChanTest.Fm10bChoiceSignal
+[OK] ChanTest.Fm10bChoiceSignal (0.89s)
+[BUILD] ChanTest.Fm10bChoiceCases
+[FAIL] ChanTest.Fm10bChoiceCases (0.87s)
+[BLOCKED] ChanTest.Fm10bParity
+[BLOCKED] ChanTest.Fm10bPerfect
+[BUILD] ChanTest.Probe
+[OK] ChanTest.Probe (0.15s)
+SUMMARY mode=trial ok=52 failed=3 blocked=4
+=== FAILED DETAILS ===
+--- MODULE Chan.Proofs.Fm10bExpandBranch ---
+Chan/Proofs/Fm10bExpandBranch.lean:996:2: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+Chan/Proofs/Fm10bExpandBranch.lean:1027:49: error: Tactic `decide` failed to reduce
+  @decide ((scanHitS0? ceS0_P1P2 0 false).isSome = true)
+    (instDecidableEqBool (scanHitS0? ceS0_P1P2 0 false).isSome true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `LinearOrder.toDecidableLT`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match scanHitS0? ceS0_P1P2 0 false with
+  | some val => true
+  | none => false
+Chan/Proofs/Fm10bExpandBranch.lean:1055:56: error: Tactic `decide` failed to reduce
+  @decide ((scanHitA? ceAB_P1_joined 0 false).isSome = true)
+    (instDecidableEqBool (scanHitA? ceAB_P1_joined 0 false).isSome true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match scanHitA? ceAB_P1_joined 0 false with
+  | some val => true
+  | none => false
+Chan/Proofs/Fm10bExpandBranch.lean:1068:56: error: Tactic `decide` failed to reduce
+  @decide ((scanHitB? ceAB_P1_joined 0 false).isSome = true)
+    (instDecidableEqBool (scanHitB? ceAB_P1_joined 0 false).isSome true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match scanHitB? ceAB_P1_joined 0 false with
+  | some val => true
+  | none => false
+Chan/Proofs/Fm10bExpandBranch.lean:1124:74: error: Tactic `decide` failed to reduce
+  @decide ((scanHitB? ceAB_P1_alt 0 false).isSome = true)
+    (instDecidableEqBool (scanHitB? ceAB_P1_alt 0 false).isSome true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match scanHitB? ceAB_P1_alt 0 false with
+  | some val => true
+  | none => false
+Chan/Proofs/Fm10bExpandBranch.lean:1136:99: error: Tactic `decide` failed to reduce
+  @decide
+    ((((scanHitS0? ceV39 0 false).get ⋯).z.departureIndex? Dir.up ceV39 <|>
+        ((scanHitS0? ceV39 0 false).get ⋯).z.departureIndex? Dir.down ceV39) =
+      none)
+    (((scanHitS0? ceV39 0 false).get ⋯).z.departureIndex? Dir.up ceV39 <|>
+        ((scanHitS0? ceV39 0 false).get ⋯).z.departureIndex? Dir.down ceV39).decidableEqNone
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `LinearOrder.toDecidableLT`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `Option.decidableEqNone`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match
+    ((scanHitS0? ceV39 0 false).get ⋯).z.departureIndex? Dir.up ceV39 <|>
+      ((scanHitS0? ceV39 0 false).get ⋯).z.departureIndex? Dir.down ceV39 with
+  | none => isTrue ⋯
+  | some val => isFalse ⋯
+Chan/Proofs/Fm10bExpandBranch.lean:1150:99: error: Tactic `decide` failed to reduce
+  @decide
+    ((((scanHitA? ceV39 0 false).get ⋯).z.departureIndex? Dir.up ceV39 <|>
+        ((scanHitA? ceV39 0 false).get ⋯).z.departureIndex? Dir.down ceV39) =
+      none)
+    (((scanHitA? ceV39 0 false).get ⋯).z.departureIndex? Dir.up ceV39 <|>
+        ((scanHitA? ceV39 0 false).get ⋯).z.departureIndex? Dir.down ceV39).decidableEqNone
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `LinearOrder.toDecidableLT`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `Option.decidableEqNone`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match
+    ((scanHitA? ceV39 0 false).get ⋯).z.departureIndex? Dir.up ceV39 <|>
+      ((scanHitA? ceV39 0 false).get ⋯).z.departureIndex? Dir.down ceV39 with
+  | none => isTrue ⋯
+  | some val => isFalse ⋯
+Chan/Proofs/Fm10bExpandBranch.lean:1161:52: error: Tactic `decide` failed to reduce
+  @decide ((scanHitB? ceAll_P3P7 0 false).isSome = true)
+    (instDecidableEqBool (scanHitB? ceAll_P3P7 0 false).isSome true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match scanHitB? ceAll_P3P7 0 false with
+  | some val => true
+  | none => false
+Chan/Proofs/Fm10bExpandBranch.lean:1191:53: error: Tactic `decide` failed to reduce
+  @decide ((scanHitS0? ceAll_P3P7 0 false).isSome = true)
+    (instDecidableEqBool (scanHitS0? ceAll_P3P7 0 false).isSome true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match scanHitS0? ceAll_P3P7 0 false with
+  | some val => true
+  | none => false
+Chan/Proofs/Fm10bExpandBranch.lean:1201:52: error: Tactic `decide` failed to reduce
+  @decide ((scanHitA? ceAll_P3P7 0 false).isSome = true)
+    (instDecidableEqBool (scanHitA? ceAll_P3P7 0 false).isSome true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match scanHitA? ceAll_P3P7 0 false with
+  | some val => true
+  | none => false
+Chan/Proofs/Fm10bExpandBranch.lean:1211:52: error: Tactic `decide` failed to reduce
+  @decide ((scanHitB? ceAll_P3P7 0 false).isSome = true)
+    (instDecidableEqBool (scanHitB? ceAll_P3P7 0 false).isSome true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isFalse`, `isTrue`, `Int.decEq`, `Int.decLe`, `Int.decLt`, `Int.decNonneg`, `Int.instDecidableEq`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match scanHitB? ceAll_P3P7 0 false with
+  | some val => true
+  | none => false
+--- MODULE Chan.Proofs.InterfaceLaws ---
+Chan/Proofs/InterfaceLaws.lean:289:34: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:285:69: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+xs ys : List (Seg P)
+h : xs <+: ys
+seed : ℕ
+hb : seed + 9 ≤ xs.length
+⊢ ((window? xs seed (seed + 9)).isSome &&
+      match BlockRule.coarsen ys seed (seed + 3) CoarseDirPolicy.dualTrack,
+        BlockRule.coarsen ys (seed + 3) (seed + 6) CoarseDirPolicy.dualTrack,
+        BlockRule.coarsen ys (seed + 6) (seed + 9) CoarseDirPolicy.dualTrack with
+      | some a, some b, some c => decide (overlapsList a.range [b.range, c.range])
+      | x, x_1, x_2 => false) =
+    ((window? xs seed (seed + 9)).isSome &&
+      match BlockRule.coarsen xs seed (seed + 3) CoarseDirPolicy.dualTrack,
+        BlockRule.coarsen xs (seed + 3) (seed + 6) CoarseDirPolicy.dualTrack,
+        BlockRule.coarsen xs (seed + 6) (seed + 9) CoarseDirPolicy.dualTrack with
+      | some a, some b, some c => decide (overlapsList a.range [b.range, c.range])
+      | x, x_1, x_2 => false)
+Chan/Proofs/InterfaceLaws.lean:548:10: error: Tactic `rewrite` failed: motive is not type correct:
+  fun _a =>
+    {
+        dir :=
+          if
+              f.apply a.entry <
+                (({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                          exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                        List.map (Seg.mapEmb f) tail).getLast
+                    ⋯).exit then
+            Dir.up
+          else
+            if
+                (({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                            exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                          List.map (Seg.mapEmb f) tail).getLast
+                      ⋯).exit <
+                  f.apply a.entry then
+              Dir.down
+            else a.dir,
+        range := _a, source := List.foldl (fun source s => source.join s.source) a.source tail,
+        entry := f.apply a.entry,
+        exit :=
+          (({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                    exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                  List.map (Seg.mapEmb f) tail).getLast
+              ⋯).exit,
+        entryInside := ⋯, exitInside := ⋯, directed := ⋯ } =
+      {
+        dir :=
+          if a.entry < ((a :: tail).getLast ⋯).exit then Dir.up
+          else if ((a :: tail).getLast ⋯).exit < a.entry then Dir.down else a.dir,
+        range := mapBarEmb f (hullInterval a.range (List.map Seg.range tail)),
+        source := List.foldl (fun source s => source.join s.source) a.source tail, entry := f.apply a.entry,
+        exit := f.apply ((a :: tail).getLast ⋯).exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ }
+Error: Application type mismatch: The argument
+  Eq.refl _a
+has type
+  _a = _a
+but is expected to have type
+  hullInterval (Seg.mapEmb f a).range (List.map (mapBarEmb f) (List.map Seg.range tail)) = _a
+in the application
+  id (Eq.refl _a)
+
+Explanation: The rewrite tactic rewrites an expression 'e' using an equality 'a = b' by the following process. First, it looks for all 'a' in 'e'. Second, it tries to abstract these occurrences of 'a' to create a function 'm := fun _a => ...', called the *motive*, with the property that 'm a' is definitionally equal to 'e'. Third, we observe that 'congrArg' implies that 'm a = m b', which can be used with lemmas such as 'Eq.mpr' to change the goal. However, if 'e' depends on specific properties of 'a', then the motive 'm' might not typecheck.
+
+Possible solutions: use rewrite's 'occs' configuration option to limit which occurrences are rewritten, or use 'simp' or 'conv' mode, which have strategies for certain kinds of dependencies (these tactics can handle proofs and 'Decidable' instances whose types depend on the rewritten term, and 'simp' can apply user-defined '@[congr]' theorems as well).
+
+case isTrue.cons.dualTrack
+A : Type u_1
+B : Type u_2
+inst✝¹ : LinearOrder A
+inst✝ : LinearOrder B
+f : OrderEmb A B
+xs : List (Seg A)
+i j : ℕ
+h✝ : i < j ∧ j ≤ xs.length
+a : Seg A
+tail : List (Seg A)
+hmap : Seg.range ∘ Seg.mapEmb f = mapBarEmb f ∘ Seg.range
+hfold :
+  ∀ (sp : Span) (l : List (Seg A)),
+    List.foldl (fun source s => source.join s.source) sp (List.map (Seg.mapEmb f) l) =
+      List.foldl (fun source s => source.join s.source) sp l
+⊢ {
+      dir :=
+        if
+            f.apply a.entry <
+              (({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                        exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                      List.map (Seg.mapEmb f) tail).getLast
+                  ⋯).exit then
+          Dir.up
+        else
+          if
+              (({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                          exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                        List.map (Seg.mapEmb f) tail).getLast
+                    ⋯).exit <
+                f.apply a.entry then
+            Dir.down
+          else a.dir,
+      range := hullInterval (mapBarEmb f a.range) (List.map (mapBarEmb f) (List.map Seg.range tail)),
+      source := List.foldl (fun source s => source.join s.source) a.source tail, entry := f.apply a.entry,
+      exit :=
+        (({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+                  exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                List.map (Seg.mapEmb f) tail).getLast
+            ⋯).exit,
+      entryInside := ⋯, exitInside := ⋯, directed := ⋯ } =
+    {
+      dir :=
+        if a.entry < ((a :: tail).getLast ⋯).exit then Dir.up
+        else if ((a :: tail).getLast ⋯).exit < a.entry then Dir.down else a.dir,
+      range := mapBarEmb f (hullInterval a.range (List.map Seg.range tail)),
+      source := List.foldl (fun source s => source.join s.source) a.source tail, entry := f.apply a.entry,
+      exit := f.apply ((a :: tail).getLast ⋯).exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ }
+
+Note: The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.
+Full error:
+  Application type mismatch: The argument
+    Eq.refl
+      ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+          exit := f.apply a.exit, entryInside := Seg.mapEmb._proof_2 f a, exitInside := Seg.mapEmb._proof_3 f a,
+          directed := Seg.mapEmb._proof_1 f a } ::
+        List.map (Seg.mapEmb f) tail)
+  has type
+    { dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry, exit := f.apply a.exit,
+          entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+        List.map (Seg.mapEmb f) tail =
+      { dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+          exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+        List.map (Seg.mapEmb f) tail
+  but is expected to have type
+    Seg.mapEmb f a :: List.map (Seg.mapEmb f) tail =
+      { dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+          exit := f.apply a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+        List.map (Seg.mapEmb f) tail
+  in the application
+    id
+      (Eq.refl
+        ({ dir := a.dir, range := mapBarEmb f a.range, source := a.source, entry := f.apply a.entry,
+            exit := f.apply a.exit, entryInside := Seg.mapEmb._proof_2 f a, exitInside := Seg.mapEmb._proof_3 f a,
+            directed := Seg.mapEmb._proof_1 f a } ::
+          List.map (Seg.mapEmb f) tail))
+Chan/Proofs/InterfaceLaws.lean:555:39: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:556:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:556:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:557:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:557:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:557:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:557:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:638:25: error: Tactic `subst` failed: invalid equality proof, it is not of the form (x = t) or (t = x)
+  sp1 = sp2 ∧ f.apply entry✝¹ = f.apply entry✝ ∧ f.apply exit✝¹ = f.apply exit✝
+
+case mk.mk.mk.mk
+A : Type u_1
+B : Type u_2
+inst✝¹ : LinearOrder A
+inst✝ : LinearOrder B
+f : OrderEmb A B
+d1 : Dir
+sp1 : Span
+entry✝¹ exit✝¹ : A
+directed✝¹ :
+  match d1 with
+  | Dir.up => entry✝¹ ≤ exit✝¹
+  | Dir.down => exit✝¹ ≤ entry✝¹
+sp2 : Span
+entry✝ exit✝ l1 h1 : A
+o1 : l1 ≤ h1
+entryInside✝¹ : { lo := l1, hi := h1, ordered := o1 }.lo ≤ entry✝¹ ∧ entry✝¹ ≤ { lo := l1, hi := h1, ordered := o1 }.hi
+exitInside✝¹ : { lo := l1, hi := h1, ordered := o1 }.lo ≤ exit✝¹ ∧ exit✝¹ ≤ { lo := l1, hi := h1, ordered := o1 }.hi
+l2 h2 : A
+o2 : l2 ≤ h2
+entryInside✝ : { lo := l2, hi := h2, ordered := o2 }.lo ≤ entry✝ ∧ entry✝ ≤ { lo := l2, hi := h2, ordered := o2 }.hi
+exitInside✝ : { lo := l2, hi := h2, ordered := o2 }.lo ≤ exit✝ ∧ exit✝ ≤ { lo := l2, hi := h2, ordered := o2 }.hi
+directed✝ :
+  match d1 with
+  | Dir.up => entry✝ ≤ exit✝
+  | Dir.down => exit✝ ≤ entry✝
+right✝ : sp1 = sp2 ∧ f.apply entry✝¹ = f.apply entry✝ ∧ f.apply exit✝¹ = f.apply exit✝
+hl : f.apply l1 = f.apply l2
+hh : f.apply h1 = f.apply h2
+⊢ { dir := d1, range := { lo := l1, hi := h1, ordered := o1 }, source := sp1, entry := entry✝¹, exit := exit✝¹,
+      entryInside := entryInside✝¹, exitInside := exitInside✝¹, directed := directed✝¹ } =
+    { dir := d1, range := { lo := l2, hi := h2, ordered := o2 }, source := sp2, entry := entry✝, exit := exit✝,
+      entryInside := entryInside✝, exitInside := exitInside✝, directed := directed✝ }
+Chan/Proofs/InterfaceLaws.lean:1010:10: error: Tactic `rewrite` failed: motive is not type correct:
+  fun _a =>
+    {
+        dir :=
+          if
+              OrderDual.toDual a.entry <
+                (({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                          exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                        List.map dualSeg tail).getLast
+                    ⋯).exit then
+            Dir.up
+          else
+            if
+                (({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                            exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                          List.map dualSeg tail).getLast
+                      ⋯).exit <
+                  OrderDual.toDual a.entry then
+              Dir.down
+            else a.dir.flip,
+        range := _a, source := List.foldl (fun source s => source.join s.source) a.source tail,
+        entry := OrderDual.toDual a.entry,
+        exit :=
+          (({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                    exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                  List.map dualSeg tail).getLast
+              ⋯).exit,
+        entryInside := ⋯, exitInside := ⋯, directed := ⋯ } =
+      {
+        dir :=
+          (if a.entry < ((a :: tail).getLast ⋯).exit then Dir.up
+            else if ((a :: tail).getLast ⋯).exit < a.entry then Dir.down else a.dir).flip,
+        range := dualBar (hullInterval a.range (List.map Seg.range tail)),
+        source := List.foldl (fun source s => source.join s.source) a.source tail, entry := OrderDual.toDual a.entry,
+        exit := OrderDual.toDual ((a :: tail).getLast ⋯).exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ }
+Error: Application type mismatch: The argument
+  Eq.refl _a
+has type
+  _a = _a
+but is expected to have type
+  hullInterval (dualSeg a).range (List.map dualBar (List.map Seg.range tail)) = _a
+in the application
+  id (Eq.refl _a)
+
+Explanation: The rewrite tactic rewrites an expression 'e' using an equality 'a = b' by the following process. First, it looks for all 'a' in 'e'. Second, it tries to abstract these occurrences of 'a' to create a function 'm := fun _a => ...', called the *motive*, with the property that 'm a' is definitionally equal to 'e'. Third, we observe that 'congrArg' implies that 'm a = m b', which can be used with lemmas such as 'Eq.mpr' to change the goal. However, if 'e' depends on specific properties of 'a', then the motive 'm' might not typecheck.
+
+Possible solutions: use rewrite's 'occs' configuration option to limit which occurrences are rewritten, or use 'simp' or 'conv' mode, which have strategies for certain kinds of dependencies (these tactics can handle proofs and 'Decidable' instances whose types depend on the rewritten term, and 'simp' can apply user-defined '@[congr]' theorems as well).
+
+case isTrue.cons.dualTrack
+A : Type u_1
+inst✝ : LinearOrder A
+xs : List (Seg A)
+i j : ℕ
+h✝ : i < j ∧ j ≤ xs.length
+a : Seg A
+tail : List (Seg A)
+hmap : Seg.range ∘ dualSeg = dualBar ∘ Seg.range
+hfold :
+  ∀ (sp : Span) (l : List (Seg A)),
+    List.foldl (fun source s => source.join s.source) sp (List.map dualSeg l) =
+      List.foldl (fun source s => source.join s.source) sp l
+⊢ {
+      dir :=
+        if
+            OrderDual.toDual a.entry <
+              (({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                        exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                      List.map dualSeg tail).getLast
+                  ⋯).exit then
+          Dir.up
+        else
+          if
+              (({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                          exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                        List.map dualSeg tail).getLast
+                    ⋯).exit <
+                OrderDual.toDual a.entry then
+            Dir.down
+          else a.dir.flip,
+      range := hullInterval (dualBar a.range) (List.map dualBar (List.map Seg.range tail)),
+      source := List.foldl (fun source s => source.join s.source) a.source tail, entry := OrderDual.toDual a.entry,
+      exit :=
+        (({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+                  exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+                List.map dualSeg tail).getLast
+            ⋯).exit,
+      entryInside := ⋯, exitInside := ⋯, directed := ⋯ } =
+    {
+      dir :=
+        (if a.entry < ((a :: tail).getLast ⋯).exit then Dir.up
+          else if ((a :: tail).getLast ⋯).exit < a.entry then Dir.down else a.dir).flip,
+      range := dualBar (hullInterval a.range (List.map Seg.range tail)),
+      source := List.foldl (fun source s => source.join s.source) a.source tail, entry := OrderDual.toDual a.entry,
+      exit := OrderDual.toDual ((a :: tail).getLast ⋯).exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ }
+
+Note: The target expression is not type-correct under the `implicit` transparency level, which may have triggered the failure. This is usually caused by unfolding of semireducible definitions in prior tactic steps. Use `set_option linter.tacticCheckInstances true` to investigate the source of the issue.
+Full error:
+  Application type mismatch: The argument
+    Eq.refl
+      ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+          exit := OrderDual.toDual a.exit, entryInside := dualSeg._proof_1 a, exitInside := dualSeg._proof_2 a,
+          directed := dualSeg._proof_3 a } ::
+        List.map dualSeg tail)
+  has type
+    { dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+          exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+        List.map dualSeg tail =
+      { dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+          exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+        List.map dualSeg tail
+  but is expected to have type
+    dualSeg a :: List.map dualSeg tail =
+      { dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+          exit := OrderDual.toDual a.exit, entryInside := ⋯, exitInside := ⋯, directed := ⋯ } ::
+        List.map dualSeg tail
+  in the application
+    id
+      (Eq.refl
+        ({ dir := a.dir.flip, range := dualBar a.range, source := a.source, entry := OrderDual.toDual a.entry,
+            exit := OrderDual.toDual a.exit, entryInside := dualSeg._proof_1 a, exitInside := dualSeg._proof_2 a,
+            directed := dualSeg._proof_3 a } ::
+          List.map dualSeg tail))
+Chan/Proofs/InterfaceLaws.lean:1018:39: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:1019:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:1019:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:1020:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:1020:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:1020:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:1020:45: error(lean.unknownIdentifier): Unknown constant `Chan.Defs.Level.CoarseDirPolicy.firstSegment`
+
+Note: Inferred this name from the expected resulting type of `.firstSegment`:
+  CoarseDirPolicy
+Chan/Proofs/InterfaceLaws.lean:1120:33: error: Tactic `rfl` failed: The left-hand side
+  { dir := dir✝, range := range✝, source := source✝, entry := entry✝¹, exit := exit✝¹, entryInside := entryInside✝¹,
+    exitInside := exitInside✝¹, directed := directed✝¹ }
+is not definitionally equal to the right-hand side
+  { dir := dir✝, range := range✝, source := source✝, entry := entry✝, exit := exit✝, entryInside := entryInside✝,
+    exitInside := exitInside✝, directed := directed✝ }
+
+case mk.mk.refl.refl.refl
+A : Type u_1
+inst✝ : LinearOrder A
+dir✝ : Dir
+range✝ : Bar A
+source✝ : Span
+entry✝¹ exit✝¹ : A
+entryInside✝¹ : range✝.lo ≤ entry✝¹ ∧ entry✝¹ ≤ range✝.hi
+exitInside✝¹ : range✝.lo ≤ exit✝¹ ∧ exit✝¹ ≤ range✝.hi
+directed✝¹ :
+  match dir✝ with
+  | Dir.up => entry✝¹ ≤ exit✝¹
+  | Dir.down => exit✝¹ ≤ entry✝¹
+entry✝ exit✝ : A
+directed✝ :
+  match dir✝ with
+  | Dir.up => entry✝ ≤ exit✝
+  | Dir.down => exit✝ ≤ entry✝
+entryInside✝ : range✝.lo ≤ entry✝ ∧ entry✝ ≤ range✝.hi
+exitInside✝ : range✝.lo ≤ exit✝ ∧ exit✝ ≤ range✝.hi
+hs :
+  dualSeg
+      { dir := dir✝, range := range✝, source := source✝, entry := entry✝¹, exit := exit✝¹, entryInside := entryInside✝¹,
+        exitInside := exitInside✝¹, directed := directed✝¹ } =
+    dualSeg
+      { dir := dir✝, range := range✝, source := source✝, entry := entry✝, exit := exit✝, entryInside := entryInside✝,
+        exitInside := exitInside✝, directed := directed✝ }
+hlo :
+  { dir := dir✝, range := range✝, source := source✝, entry := entry✝¹, exit := exit✝¹, entryInside := entryInside✝¹,
+          exitInside := exitInside✝¹, directed := directed✝¹ }.range.lo =
+    { dir := dir✝, range := range✝, source := source✝, entry := entry✝, exit := exit✝, entryInside := entryInside✝,
+          exitInside := exitInside✝, directed := directed✝ }.range.lo
+hhi :
+  { dir := dir✝, range := range✝, source := source✝, entry := entry✝¹, exit := exit✝¹, entryInside := entryInside✝¹,
+          exitInside := exitInside✝¹, directed := directed✝¹ }.range.hi =
+    { dir := dir✝, range := range✝, source := source✝, entry := entry✝, exit := exit✝, entryInside := entryInside✝,
+          exitInside := exitInside✝, directed := directed✝ }.range.hi
+⊢ { dir := dir✝, range := range✝, source := source✝, entry := entry✝¹, exit := exit✝¹, entryInside := entryInside✝¹,
+      exitInside := exitInside✝¹, directed := directed✝¹ } =
+    { dir := dir✝, range := range✝, source := source✝, entry := entry✝, exit := exit✝, entryInside := entryInside✝,
+      exitInside := exitInside✝, directed := directed✝ }
+Chan/Proofs/InterfaceLaws.lean:1251:12: error: Tactic `generalize` failed: result is not type correct
+  ∀ (x : Dir),
+    (if z.thirdAt x.flip.flip.flip xs k = true then
+        some
+          (if
+                (match x.flip.flip with
+                    | Dir.up =>
+                      (decide (z.dual.core.hi < (dualBar leave.range).hi),
+                        decide
+                          (z.dual.leavesUp
+                            { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                              entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                              entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))
+                    | Dir.down =>
+                      (decide ((dualBar leave.range).lo < z.dual.core.lo),
+                        decide
+                          (z.dual.leavesDown
+                            { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                              entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                              entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))).2 =
+                  true then
+              k
+            else k + 1,
+            hasExpansionAfter xs z k)
+      else
+        if
+            (!req && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) &&
+                  (match x.flip.flip with
+                    | Dir.up =>
+                      (decide (z.dual.core.hi < (dualBar leave.range).hi),
+                        decide
+                          (z.dual.leavesUp
+                            { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                              entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                              entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))
+                    | Dir.down =>
+                      (decide ((dualBar leave.range).lo < z.dual.core.lo),
+                        decide
+                          (z.dual.leavesDown
+                            { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                              entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                              entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))).1 &&
+                hasExpansionAfter xs z k) =
+              true then
+          some
+            (if
+                  (match x.flip.flip with
+                      | Dir.up =>
+                        (decide (z.dual.core.hi < (dualBar leave.range).hi),
+                          decide
+                            (z.dual.leavesUp
+                              { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                                entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                                entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))
+                      | Dir.down =>
+                        (decide ((dualBar leave.range).lo < z.dual.core.lo),
+                          decide
+                            (z.dual.leavesDown
+                              { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                                entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                                entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))).2 =
+                    true then
+                k
+              else k + 1,
+              true)
+        else none) =
+      if z.thirdAt x.flip xs k = true then
+        some
+          (if
+                (match x.flip with
+                    | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                    | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                  true then
+              k
+            else k + 1,
+            hasExpansionAfter xs z k)
+      else
+        if
+            (!req && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) &&
+                  (match x.flip with
+                    | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                    | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
+                hasExpansionAfter xs z k) =
+              true then
+          some
+            (if
+                  (match x.flip with
+                      | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                      | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                    true then
+                k
+              else k + 1,
+              true)
+        else none
+
+case some.some.isFalse.some.some
+A : Type
+inst✝ : LinearOrder A
+xs : List (Seg A)
+seed : ℕ
+req : Bool
+z : Center A
+next : Seg A
+hext : decide (z.dual.extendsWith (dualSeg next)) = decide (z.extendsWith next)
+h✝ : ¬decide (z.extendsWith next) = true
+k : ℕ
+a✝ : k ∈ List.map (fun x => z.stop - 1 + x) (List.range (xs.length - (z.stop - 1)))
+leave back : Seg A
+⊢ (if z.thirdAt back.dir.flip.flip.flip xs k = true then
+      some
+        (if
+              (match back.dir.flip.flip with
+                  | Dir.up =>
+                    (decide (z.dual.core.hi < (dualBar leave.range).hi),
+                      decide
+                        (z.dual.leavesUp
+                          { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                            entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                            entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))
+                  | Dir.down =>
+                    (decide ((dualBar leave.range).lo < z.dual.core.lo),
+                      decide
+                        (z.dual.leavesDown
+                          { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                            entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                            entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))).2 =
+                true then
+            k
+          else k + 1,
+          hasExpansionAfter xs z k)
+    else
+      if
+          (!req && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) &&
+                (match back.dir.flip.flip with
+                  | Dir.up =>
+                    (decide (z.dual.core.hi < (dualBar leave.range).hi),
+                      decide
+                        (z.dual.leavesUp
+                          { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                            entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                            entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))
+                  | Dir.down =>
+                    (decide ((dualBar leave.range).lo < z.dual.core.lo),
+                      decide
+                        (z.dual.leavesDown
+                          { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                            entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                            entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))).1 &&
+              hasExpansionAfter xs z k) =
+            true then
+        some
+          (if
+                (match back.dir.flip.flip with
+                    | Dir.up =>
+                      (decide (z.dual.core.hi < (dualBar leave.range).hi),
+                        decide
+                          (z.dual.leavesUp
+                            { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                              entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                              entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))
+                    | Dir.down =>
+                      (decide ((dualBar leave.range).lo < z.dual.core.lo),
+                        decide
+                          (z.dual.leavesDown
+                            { dir := leave.dir.flip, range := dualBar leave.range, source := leave.source,
+                              entry := OrderDual.toDual leave.entry, exit := OrderDual.toDual leave.exit,
+                              entryInside := ⋯, exitInside := ⋯, directed := ⋯ }))).2 =
+                  true then
+              k
+            else k + 1,
+            true)
+      else none) =
+    if z.thirdAt back.dir.flip xs k = true then
+      some
+        (if
+              (match back.dir.flip with
+                  | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                  | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                true then
+            k
+          else k + 1,
+          hasExpansionAfter xs z k)
+    else
+      if
+          (!req && decide (k ≤ z.stop) && decide (z.start + 3 ≤ k) &&
+                (match back.dir.flip with
+                  | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                  | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).1 &&
+              hasExpansionAfter xs z k) =
+            true then
+        some
+          (if
+                (match back.dir.flip with
+                    | Dir.up => (decide (z.core.hi < leave.range.hi), decide (z.leavesUp leave))
+                    | Dir.down => (decide (leave.range.lo < z.core.lo), decide (z.leavesDown leave))).2 =
+                  true then
+              k
+            else k + 1,
+            true)
+      else none
+--- MODULE ChanTest.Fm10bChoiceCases ---
+ChanTest/Fm10bChoiceCases.lean:24:2: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 8 explicit field, but only 3 were provided
+ChanTest/Fm10bChoiceCases.lean:58:42: error: Tactic `decide` failed to reduce
+  @decide (b4z.thirdAt Dir.up b4xs 3 = true) (instDecidableEqBool (b4z.thirdAt Dir.up b4xs 3) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match b4z.firstShapeIndex? Dir.up b4xs, some 3 with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:109:48: error: Tactic `decide` failed to reduce
+  @decide (badEntryZ.stop ≤ badEntryXs.length ∧ badEntryXs.extract badEntryZ.start badEntryZ.stop = badEntryZ.cover)
+    instDecidableAnd
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqList`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:109:4: error: (kernel) declaration has metavariables 'ChanTest.Fm10bChoiceCases.badEntryD'
+ChanTest/Fm10bChoiceCases.lean:117:13: error: Tactic `decide` failed to reduce
+  @decide (badEntryD.recent badEntryD.origin 5 = some badEntryZ)
+    ((badEntryD.recent badEntryD.origin 5).instDecidableEq (some badEntryZ))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `Option.instDecidableEq`, `instDecidableEqCenter`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqCenter.decEq`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:117:23: error: Tactic `decide` failed to reduce
+  @decide (badEntryZ.thirdAt Dir.up badEntryD.steps 3 = true)
+    (instDecidableEqBool (badEntryZ.thirdAt Dir.up badEntryD.steps 3) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match badEntryZ.firstShapeIndex? Dir.up badEntryD.steps, some 3 with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:117:46: error: Tactic `decide` failed to reduce
+  @decide (thirdPoint badEntryD Dir.up 5 = false) (instDecidableEqBool (thirdPoint badEntryD Dir.up 5) false)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match
+    ((badEntryZ :: List.filter (fun z => decide (badEntryD.origin ≤ z.start ∧ z.start + 3 ≤ 5)) []).getLast
+          ⋯).firstShapeIndex?
+      Dir.up badEntryD.steps,
+    some (5 - 2) with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:112:8: error: (kernel) application type mismatch
+  id (Eq.refl true)
+argument has type
+  true = true
+but function has type
+  decide (2 ≤ 5 ∧ 5 ≤ badEntryD.steps.length) = true → decide (2 ≤ 5 ∧ 5 ≤ badEntryD.steps.length) = true
+ChanTest/Fm10bChoiceCases.lean:146:16: error: Tactic `decide` failed to reduce
+  @decide (goodZ.thirdAt Dir.up absentD.steps 3 = true)
+    (instDecidableEqBool (goodZ.thirdAt Dir.up absentD.steps 3) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match goodZ.firstShapeIndex? Dir.up absentD.steps, some 3 with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:155:37: error: Tactic `decide` failed to reduce
+  @decide (inertZ.stop ≤ inert.length ∧ inert.extract inertZ.start inertZ.stop = inertZ.cover) instDecidableAnd
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqList`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:155:4: error: (kernel) declaration has metavariables 'ChanTest.Fm10bChoiceCases.inertD'
+ChanTest/Fm10bChoiceCases.lean:162:6: error: Tactic `decide` failed to reduce
+  @decide (inertD.recent inertD.origin 5 = some inertZ) ((inertD.recent inertD.origin 5).instDecidableEq (some inertZ))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `Option.instDecidableEq`, `instDecidableEqCenter`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqCenter.decEq`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:162:16: error: Tactic `decide` failed to reduce
+  @decide (inertZ.thirdAt Dir.up inertD.steps 3 = false)
+    (instDecidableEqBool (inertZ.thirdAt Dir.up inertD.steps 3) false)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match inertZ.firstShapeIndex? Dir.up inertD.steps, some 3 with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:162:61: error: Tactic `decide` failed to reduce
+  @decide (thirdPoint inertD Dir.up 5 = false) (instDecidableEqBool (thirdPoint inertD Dir.up 5) false)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match
+    ((inertZ :: List.filter (fun z => decide (inertD.origin ≤ z.start ∧ z.start + 3 ≤ 5)) []).getLast
+          ⋯).firstShapeIndex?
+      Dir.up inertD.steps,
+    some (5 - 2) with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:158:8: error: (kernel) application type mismatch
+  id (Eq.refl true)
+argument has type
+  true = true
+but function has type
+  decide (inertD.prices? (5 - 3) = some (0, 1)) = true → decide (inertD.prices? (5 - 3) = some (0, 1)) = true
+ChanTest/Fm10bChoiceCases.lean:165:34: error: Tactic `decide` failed to reduce
+  @decide (goodZ.stop ≤ good.length ∧ good.extract goodZ.start goodZ.stop = goodZ.cover) instDecidableAnd
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqList`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:165:4: error: (kernel) declaration has metavariables 'ChanTest.Fm10bChoiceCases.baseD'
+ChanTest/Fm10bChoiceCases.lean:171:6: error: Tactic `decide` failed to reduce
+  @decide (baseD.recent baseD.origin 5 = some goodZ) ((baseD.recent baseD.origin 5).instDecidableEq (some goodZ))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `Option.instDecidableEq`, `instDecidableEqCenter`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqCenter.decEq`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:171:16: error: Tactic `decide` failed to reduce
+  @decide (goodZ.thirdAt Dir.up baseD.steps 3 = true) (instDecidableEqBool (goodZ.thirdAt Dir.up baseD.steps 3) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match goodZ.firstShapeIndex? Dir.up baseD.steps, some 3 with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:171:61: error: Tactic `decide` failed to reduce
+  @decide (thirdPoint baseD Dir.up 5 = true) (instDecidableEqBool (thirdPoint baseD Dir.up 5) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match
+    ((goodZ :: List.filter (fun z => decide (baseD.origin ≤ z.start ∧ z.start + 3 ≤ 5)) []).getLast ⋯).firstShapeIndex?
+      Dir.up baseD.steps,
+    some (5 - 2) with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:168:8: error: (kernel) application type mismatch
+  id (Eq.refl true)
+argument has type
+  true = true
+but function has type
+  decide (baseD.prices? (5 - 3) = some (1, 0)) = true → decide (baseD.prices? (5 - 3) = some (1, 0)) = true
+ChanTest/Fm10bChoiceCases.lean:181:42: error: Tactic `decide` failed to reduce
+  @decide (insideZ.stop ≤ insideXs.length ∧ insideXs.extract insideZ.start insideZ.stop = insideZ.cover)
+    instDecidableAnd
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqList`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:181:4: error: (kernel) declaration has metavariables 'ChanTest.Fm10bChoiceCases.insideD'
+ChanTest/Fm10bChoiceCases.lean:188:13: error: Tactic `decide` failed to reduce
+  @decide (insideD.recent insideD.origin 5 = some insideZ)
+    ((insideD.recent insideD.origin 5).instDecidableEq (some insideZ))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `Option.instDecidableEq`, `instDecidableEqCenter`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqCenter.decEq`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:188:23: error: Tactic `decide` failed to reduce
+  @decide (insideZ.thirdAt Dir.up insideD.steps 3 = true)
+    (instDecidableEqBool (insideZ.thirdAt Dir.up insideD.steps 3) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match insideZ.firstShapeIndex? Dir.up insideD.steps, some 3 with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:188:39: error: Tactic `decide` failed to reduce
+  @decide (thirdPoint insideD Dir.up 5 = true) (instDecidableEqBool (thirdPoint insideD Dir.up 5) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match
+    ((insideZ :: List.filter (fun z => decide (insideD.origin ≤ z.start ∧ z.start + 3 ≤ 5)) []).getLast
+          ⋯).firstShapeIndex?
+      Dir.up insideD.steps,
+    some (5 - 2) with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:196:19: error: Tactic `decide` failed to reduce
+  @decide (insideD.steps.extract insideZ.start (5 - 2) = [seg Dir.down 0 2 0, seg Dir.up 0 1 1, seg Dir.down 0 1 2])
+    (instDecidableEqList (insideD.steps.extract insideZ.start (5 - 2))
+      [seg Dir.down 0 2 0, seg Dir.up 0 1 1, seg Dir.down 0 1 2])
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqList`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:184:8: error: (kernel) application type mismatch
+  id fun hc =>
+    Eq.casesOn (motive := fun a t => some (0, b) = a → hc ≍ t → False) hc
+      (fun h =>
+        Option.some.noConfusion h fun val_eq =>
+          Prod.mk.noConfusion (eq_of_heq val_eq) fun fst_eq =>
+            False.elim (noConfusion_of_Nat Nat.ctorIdx (eq_of_heq fst_eq)))
+      (Eq.refl (some (0, b))) (HEq.refl hc)
+argument has type
+  some (1, 3) = some (0, b) → False
+but function has type
+  (insideD.prices? (5 - 2) = some (0, b) → False) → insideD.prices? (5 - 2) = some (0, b) → False
+ChanTest/Fm10bChoiceCases.lean:199:31: error: Tactic `decide` failed to reduce
+  @decide (b4z.stop ≤ b4xs.length ∧ b4xs.extract b4z.start b4z.stop = b4z.cover) instDecidableAnd
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqList`, `instDecidableEqNat`, `isTrue`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  sorry.beq sorry
+ChanTest/Fm10bChoiceCases.lean:199:4: error: (kernel) declaration has metavariables 'ChanTest.Fm10bChoiceCases.gapD'
+ChanTest/Fm10bChoiceCases.lean:205:35: error: Tactic `decide` failed to reduce
+  @decide (b4z.thirdAt Dir.up gapD.steps 3 = true) (instDecidableEqBool (b4z.thirdAt Dir.up gapD.steps 3) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match b4z.firstShapeIndex? Dir.up gapD.steps, some 3 with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:205:45: error: Tactic `decide` failed to reduce
+  @decide (thirdPoint gapD Dir.up 5 = true) (instDecidableEqBool (thirdPoint gapD Dir.up 5) true)
+to `true` or `false`.
+
+After unfolding the instances `decEq`, `instDecidableAnd`, `instDecidableEqBool`, `instDecidableEqList`, `instDecidableEqNat`, `Bool.decEq`, `isTrue`, `LinearOrder.toDecidableEq`, `LinearOrder.toDecidableLE`, `List.decidableBAll`, `Nat.decEq`, `Nat.decLe`, `Nat.decLt`, `instDecidableEqDir`, `instDecidableEqSeg`, `instDecidableEqSpan`, `instDecidableEqBar`, `instDecidableEqSeg.decEq`, `instDecidableEqSpan.decEq`, and `instDecidableEqBar.decEq`, reduction got stuck at
+  match
+    ((b4z :: List.filter (fun z => decide (gapD.origin ≤ z.start ∧ z.start + 3 ≤ 5)) []).getLast ⋯).firstShapeIndex?
+      Dir.up gapD.steps,
+    some (5 - 2) with
+  | none, none => true
+  | some a, some b => a == b
+  | x, x_1 => false
+ChanTest/Fm10bChoiceCases.lean:202:8: error: (kernel) application type mismatch
+  id fun hc =>
+    Eq.casesOn (motive := fun a t => some (0, b) = a → hc ≍ t → False) hc
+      (fun h =>
+        Option.some.noConfusion h fun val_eq =>
+          Prod.mk.noConfusion (eq_of_heq val_eq) fun fst_eq =>
+            False.elim (noConfusion_of_Nat Nat.ctorIdx (eq_of_heq fst_eq)))
+      (Eq.refl (some (0, b))) (HEq.refl hc)
+argument has type
+  some (2, 3) = some (0, b) → False
+but function has type
+  (gapD.prices? (5 - 2) = some (0, b) → False) → gapD.prices? (5 - 2) = some (0, b) → False
+ChanTest/Fm10bChoiceCases.lean:213:8: error: (kernel) application type mismatch
+  id fun hz =>
+    Eq.casesOn (motive := fun a t => some z = a → hz ≍ t → False) hz
+      (fun h =>
+        Option.some.noConfusion h fun val_eq =>
+          Eq.ndrec (motive := fun z =>
+            fixedFirstPairThirdControl z Dir.up gapD.steps (5 - 2) = true →
+              ∀ (hz : some b4z = some z), hz ≍ Eq.refl (some b4z) → False)
+            (fun hf hz h => of_decide_eq_true (id (Eq.refl true)) hf) (Eq.symm (eq_of_heq val_eq)) hf hz)
+      (Eq.refl (some z)) (HEq.refl hz)
+argument has type
+  some b4z = some z → False
+but function has type
+  (gapD.recent gapD.origin 5 = some z → False) → gapD.recent gapD.origin 5 = some z → False

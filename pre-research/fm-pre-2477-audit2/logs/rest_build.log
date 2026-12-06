@@ -1,0 +1,89 @@
+[BUILD] Chan.Audit.Literal.DynamicsAndAudit
+[OK] Chan.Audit.Literal.DynamicsAndAudit (0.32s)
+[BUILD] Chan.Audit.Literal.OrderAndCenter
+[OK] Chan.Audit.Literal.OrderAndCenter (0.48s)
+[BUILD] Chan.Audit.Literal.PenAndSegment
+[OK] Chan.Audit.Literal.PenAndSegment (0.30s)
+[BUILD] Chan.Audit.Literal.SignalsAndLevels
+[OK] Chan.Audit.Literal.SignalsAndLevels (0.32s)
+[BUILD] Chan.Audit.Separation.CenterChoice
+[OK] Chan.Audit.Separation.CenterChoice (1.06s)
+[BUILD] Chan.Defs.Base.Kline
+[OK] Chan.Defs.Base.Kline (0.73s)
+[BUILD] Chan.Defs.Base.Fractal
+[OK] Chan.Defs.Base.Fractal (0.74s)
+[BUILD] Chan.Defs.Base.Pen
+[OK] Chan.Defs.Base.Pen (0.94s)
+[BUILD] Chan.Defs.Base.Segment
+[OK] Chan.Defs.Base.Segment (0.92s)
+[BUILD] Chan.Defs.Base.Instance
+[OK] Chan.Defs.Base.Instance (0.76s)
+[BUILD] Chan.Defs.Dynamics.Potential
+[OK] Chan.Defs.Dynamics.Potential (0.69s)
+[BUILD] Chan.Defs.Dynamics.ForceSpec
+[OK] Chan.Defs.Dynamics.ForceSpec (0.71s)
+[BUILD] Chan.Defs.Signal.Points
+[OK] Chan.Defs.Signal.Points (0.74s)
+[BUILD] Chan.Defs.Dynamics.Divergence
+[OK] Chan.Defs.Dynamics.Divergence (0.93s)
+[BUILD] Chan.Defs.Dynamics.StructImpulse
+[OK] Chan.Defs.Dynamics.StructImpulse (0.73s)
+[BUILD] Chan.Hypotheses.Dynamics
+[OK] Chan.Hypotheses.Dynamics (0.87s)
+[BUILD] Chan.Proofs.CanonicalTowerHistory
+[OK] Chan.Proofs.CanonicalTowerHistory (3.43s)
+[BUILD] Chan.Proxy.Ema
+[OK] Chan.Proxy.Ema (0.91s)
+[BUILD] Chan.Proxy.MaArea
+[OK] Chan.Proxy.MaArea (0.71s)
+[BUILD] Chan.Proxy.Macd
+[OK] Chan.Proxy.Macd (0.78s)
+[BUILD] Chan.Smoke
+NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+OrderDual : Type u_1 → Type u_1
+@List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+@PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+@PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+@Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+@Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+@Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+@WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+[OK] Chan.Smoke (2.75s)
+[BUILD] Chan
+[OK] Chan (0.17s)
+[BUILD] ChanExplore.Search
+[OK] ChanExplore.Search (0.20s)
+[BUILD] ChanExplore.Examples
+[OK] ChanExplore.Examples (8.84s)
+[BUILD] ChanExplore.Bench
+[OK] ChanExplore.Bench (0.29s)
+[BUILD] ChanExplore.BuildAnchor
+[OK] ChanExplore.BuildAnchor (0.15s)
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-2477-audit2/rebuild.py", line 72, in <module>
+    build(m, force=force)
+    ~~~~~^^^^^^^^^^^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-2477-audit2/rebuild.py", line 44, in build
+    build(imp, force=force)
+    ~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-2477-audit2/rebuild.py", line 44, in build
+    build(imp, force=force)
+    ~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-2477-audit2/rebuild.py", line 44, in build
+    build(imp, force=force)
+    ~~~~~^^^^^^^^^^^^^^^^^^
+  [Previous line repeated 992 more times]
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-2477-audit2/rebuild.py", line 42, in build
+    for imp in re.findall(r"^(?:public\s+)?import\s+([\w.]+)", f.read_text(encoding="utf-8"), re.M):
+                                                               ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/pathlib/__init__.py", line 787, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/pathlib/__init__.py", line 771, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/pathlib/__init__.py", line 191, in __fspath__
+    return str(self)
+RecursionError: maximum recursion depth exceeded

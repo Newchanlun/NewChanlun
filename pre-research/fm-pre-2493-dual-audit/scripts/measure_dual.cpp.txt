@@ -1,0 +1,902 @@
+// c++17. Downstream measurement & shortest-witness finder for #2493 dual-track trial.
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <random>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace dual2493 {
+
+static constexpr int MAXN = 140;
+static constexpr int MAXD = 8;
+
+struct Seg {
+  int16_t dir;   // +1 = up, -1 = down
+  int16_t lo;
+  int16_t hi;
+  int16_t entry;
+  int16_t exit;
+};
+
+struct Center {
+  int start, stop;
+  int16_t coreLo, coreHi;
+  int16_t zDD, zGG;
+  int16_t firstDir;
+};
+
+struct Stage {
+  int n = 0;
+  Seg items[MAXN];
+  int raw[MAXN + 1];
+};
+
+struct Cache {
+  const Seg* xs = nullptr;
+  int n = 0;
+  int ext[MAXN];
+  int fst[MAXN + 1];
+
+  inline void init(const Seg* segs, int len) {
+    xs = segs;
+    n = len;
+    fst[n] = n;
+    for (int i = n - 1; i >= 0; --i) {
+      ext[i] = 0;
+      if (i + 3 <= n) {
+        int16_t clo = std::max({segs[i].lo, segs[i + 1].lo, segs[i + 2].lo});
+        int16_t chi = std::min({segs[i].hi, segs[i + 1].hi, segs[i + 2].hi});
+        if (clo <= chi) {
+          int j = i + 3;
+          while (j < n && std::max(clo, segs[j].lo) <= std::min(chi, segs[j].hi)) ++j;
+          ext[i] = j;
+        }
+      }
+      fst[i] = (ext[i] > 0) ? i : fst[i + 1];
+    }
+  }
+
+  inline bool canSeed(int i) const { return i >= 0 && i + 3 <= n && ext[i] >= i + 3; }
+  inline int firstSeedFrom(int i) const { return (i <= n) ? fst[i] : n; }
+
+  inline bool window(int i, int j, Center& out) const {
+    if (i < 0 || j > n || j < i + 3 || ext[i] < j) return false;
+    int16_t clo = std::max({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int16_t chi = std::min({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int16_t dd = clo, gg = chi;
+    int16_t fd = xs[i].dir;
+    for (int t = i; t < j; ++t) {
+      if (xs[t].dir == fd) {
+        if (xs[t].lo < dd) dd = xs[t].lo;
+        if (xs[t].hi > gg) gg = xs[t].hi;
+      }
+    }
+    out = {i, j, clo, chi, dd, gg, fd};
+    return true;
+  }
+
+  inline bool triHullsOverlap(int i) const {
+    if (i < 0 || i + 9 > n) return false;
+    int16_t lo0 = std::min({xs[i].lo, xs[i + 1].lo, xs[i + 2].lo});
+    int16_t hi0 = std::max({xs[i].hi, xs[i + 1].hi, xs[i + 2].hi});
+    int16_t lo1 = std::min({xs[i + 3].lo, xs[i + 4].lo, xs[i + 5].lo});
+    int16_t hi1 = std::max({xs[i + 3].hi, xs[i + 4].hi, xs[i + 5].hi});
+    int16_t lo2 = std::min({xs[i + 6].lo, xs[i + 7].lo, xs[i + 8].lo});
+    int16_t hi2 = std::max({xs[i + 6].hi, xs[i + 7].hi, xs[i + 8].hi});
+    return std::max({lo0, lo1, lo2}) <= std::min({hi0, hi1, hi2});
+  }
+
+  inline bool nineAt(int i) const {
+    return i >= 0 && i + 9 <= n && ext[i] >= i + 9 && triHullsOverlap(i);
+  }
+
+  static inline bool expandsWith(const Center& a, const Center& b) {
+    if (a.zGG < b.zDD || b.zGG < a.zDD) return false;
+    return (a.coreHi < b.coreLo) || (b.coreHi < a.coreLo);
+  }
+
+  inline bool thirdShapeAt(const Center& z, int d, int k, int lenLimit) const {
+    if (k < 0 || k + 1 >= lenLimit) return false;
+    const Seg& lv = xs[k];
+    const Seg& bk = xs[k + 1];
+    if (d == 1) {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && z.coreHi < lv.lo);
+      return pos && (z.coreHi < lv.hi) && (bk.dir == -1) && (z.coreHi < bk.lo);
+    } else {
+      bool pos = (k + 1 == z.stop) || (k == z.stop && lv.hi < z.coreLo);
+      return pos && (lv.lo < z.coreLo) && (bk.dir == 1) && (bk.hi < z.coreLo);
+    }
+  }
+
+  inline int firstShapeIndex(const Center& z, int d, int lenLimit) const {
+    if (thirdShapeAt(z, d, z.stop - 1, lenLimit)) return z.stop - 1;
+    if (thirdShapeAt(z, d, z.stop, lenLimit)) return z.stop;
+    return -1;
+  }
+
+  inline bool thirdAt(const Center& z, int d, int k, int lenLimit) const {
+    return (z.start + 3 <= k) && (firstShapeIndex(z, d, lenLimit) == k);
+  }
+
+  inline int departureIndex(const Center& z, int d, int lenLimit) const {
+    int k0 = z.stop - 1;
+    if (thirdAt(z, d, k0, lenLimit)) return k0;
+    int k1 = z.stop;
+    if (thirdAt(z, d, k1, lenLimit)) return k1;
+    return -1;
+  }
+
+  inline bool destroyed(const Center& z, int lenLimit) const {
+    return departureIndex(z, 1, lenLimit) >= 0 || departureIndex(z, -1, lenLimit) >= 0;
+  }
+
+  inline bool hasExpansionAfter(const Center& z, int k, int lenLimit) const {
+    int m = firstSeedFrom(k + 1);
+    if (m >= lenLimit || m + 3 > lenLimit) return false;
+    int maxStop = std::min(ext[m], lenLimit);
+    Center nxt;
+    for (int r = m + 3; r <= maxStop; ++r) {
+      if (window(m, r, nxt) && expandsWith(z, nxt)) return true;
+    }
+    return false;
+  }
+
+  inline bool blockExtWithin9(int i, int j) const {
+    for (int s = i; s < j; ++s) {
+      if (ext[s] > 0 && std::min(ext[s], j) - s > 9) return false;
+    }
+    return true;
+  }
+
+  inline bool earlyTimingPullback(int seed, int j) const {
+    if (j > n || seed + 3 > j) return false;
+    int maxE = std::min({j, seed + 9, ext[seed]});
+    Center z, nxt;
+    for (int e = seed + 3; e <= maxE; ++e) {
+      if (!window(seed, e, z)) continue;
+      int k = departureIndex(z, 1, j);
+      if (k < 0) k = departureIndex(z, -1, j);
+      if (k >= 0) {
+        int m = firstSeedFrom(k + 1);
+        if (m < j && m + 3 <= j && j <= ext[m] && (j - m) <= 9) {
+          if (window(m, j, nxt) && expandsWith(z, nxt)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Returns (cutEnd, hasExp) encoded as (cutEnd << 1) | hasExp, or -1 if none
+  inline int firstBreakOrExpand(int seed, bool reqThird, int lenLimit) const {
+    if (seed + 3 > lenLimit) return -1;
+    int zStop = std::min(ext[seed], lenLimit);
+    if (zStop < seed + 3 || zStop >= lenLimit) return -1;
+    Center z;
+    if (!window(seed, zStop, z)) return -1;
+    for (int k = zStop - 1; k + 1 < lenLimit; ++k) {
+      const Seg& lv = xs[k];
+      const Seg& bk = xs[k + 1];
+      int side = -bk.dir;
+      bool crosses = (side == 1) ? (z.coreHi < lv.hi) : (lv.lo < z.coreLo);
+      bool gap = (side == 1) ? (z.coreHi < lv.lo) : (lv.hi < z.coreLo);
+      bool third = thirdAt(z, side, k, lenLimit);
+      int cutEnd = gap ? k : (k + 1);
+      if (third) {
+        int he = hasExpansionAfter(z, k, lenLimit) ? 1 : 0;
+        return (cutEnd << 1) | he;
+      } else if (!reqThird && k <= z.stop && z.start + 3 <= k && crosses &&
+                 hasExpansionAfter(z, k, lenLimit)) {
+        return (cutEnd << 1) | 1;
+      }
+    }
+    return -1;
+  }
+
+  inline int firstOnlineBreakOrExpand(int seed, bool reqThird) const {
+    for (int t = seed + 4; t <= n; ++t) {
+      int r = firstBreakOrExpand(seed, reqThird, t);
+      if (r >= 0) return r;
+    }
+    return -1;
+  }
+};
+
+enum RuleKind { R_C9 = 0, R_NC = 1 };
+
+inline int winner(const Cache& sc, RuleKind rk, int i) {
+  int n = sc.n;
+  int seed = sc.firstSeedFrom(i);
+  if (seed >= n) return -1;
+  if (rk == R_NC) {
+    int r = sc.firstOnlineBreakOrExpand(seed, false);
+    return r >= 0 ? (r >> 1) : -1;
+  }
+  int cap = seed + 9;
+  bool hasCapWin = (cap <= n && sc.ext[seed] >= cap);
+  int ordJ = -1;
+  for (int j = seed + 3; j <= n; ++j) {
+    int cls = -1;
+    if (cap <= j && hasCapWin) {
+      if (j == cap) cls = sc.nineAt(seed) ? 1 : 0;
+    } else if (sc.earlyTimingPullback(seed, j) && sc.blockExtWithin9(i, j)) {
+      cls = 1;
+    } else if (cap <= j) {
+      cls = -1;
+    } else if (j == sc.ext[seed] && j < n) {
+      cls = 0;
+    }
+    if (cls < 0) continue;
+    if (cls == 1) return j;
+    ordJ = j;
+  }
+  return ordJ;
+}
+
+inline void coarsen(const Stage& s, const int* cuts, int m, bool dualTrack, Stage& up,
+                    int& revCount, int& flatCount) {
+  up.n = m;
+  revCount = 0;
+  flatCount = 0;
+  for (int p = 0; p <= m; ++p) up.raw[p] = s.raw[cuts[p]];
+  for (int p = 0; p < m; ++p) {
+    int a = cuts[p], b = cuts[p + 1];
+    int16_t lo = s.items[a].lo, hi = s.items[a].hi;
+    for (int t = a + 1; t < b; ++t) {
+      if (s.items[t].lo < lo) lo = s.items[t].lo;
+      if (s.items[t].hi > hi) hi = s.items[t].hi;
+    }
+    int16_t en = s.items[a].entry;
+    int16_t ex = s.items[b - 1].exit;
+    int16_t dFirst = s.items[a].dir;
+    int16_t d = dFirst;
+    if (en == ex) flatCount++;
+    if (dualTrack) {
+      if (en < ex) d = 1;
+      else if (ex < en) d = -1;
+      else d = dFirst;
+    }
+    bool isRev = (d == 1) ? (ex < en) : (en < ex);
+    if (isRev) revCount++;
+    up.items[p] = {d, lo, hi, en, ex};
+  }
+}
+
+struct TowerOut {
+  int depth = 0;
+  std::vector<std::vector<int>> rawCuts;
+  std::vector<Stage> stages; // stages[0] = L0, stages[1] = L1, ...
+  int l0Blocks = 0;
+  int l0Covered = 0;
+  int l0RevBlocks = 0;
+  int l0FlatBlocks = 0;
+  int totalBlocks = 0;
+  int totalRevBlocks = 0;
+  int totalFlatBlocks = 0;
+  bool l1HasSeed = false;
+  bool l2HasSeed = false;
+  bool l1AllOdd = true;
+  bool l1Alt = true;
+  int l1AdjPairs = 0;
+  int l1SameDirPairs = 0;
+};
+
+inline TowerOut runTower(const Stage& base, RuleKind rk, bool dualTrack) {
+  TowerOut out;
+  out.stages.push_back(base);
+  Stage cur = base;
+  Cache sc;
+  int cuts[MAXN + 1];
+
+  for (int d = 0; d < MAXD; ++d) {
+    sc.init(cur.items, cur.n);
+    if (d == 1) out.l1HasSeed = (sc.firstSeedFrom(0) < sc.n);
+    if (d == 2) out.l2HasSeed = (sc.firstSeedFrom(0) < sc.n);
+    int cLen = 1;
+    cuts[0] = 0;
+    int i = 0;
+    while (true) {
+      int j = winner(sc, rk, i);
+      if (j < 0) break;
+      cuts[cLen++] = j;
+      i = j;
+    }
+    if (cLen < 2) break;
+    int m = cLen - 1;
+    std::vector<int> row(cLen);
+    for (int p = 0; p < cLen; ++p) row[p] = cur.raw[cuts[p]];
+    out.rawCuts.push_back(row);
+    out.depth = d + 1;
+
+    Stage nxt;
+    int revC = 0, flatC = 0;
+    coarsen(cur, cuts, m, dualTrack, nxt, revC, flatC);
+    out.totalBlocks += m;
+    out.totalRevBlocks += revC;
+    out.totalFlatBlocks += flatC;
+    if (d == 0) {
+      out.l0Blocks = m;
+      out.l0Covered = cuts[m];
+      out.l0RevBlocks = revC;
+      out.l0FlatBlocks = flatC;
+      out.l1AllOdd = true;
+      for (int p = 0; p < m; ++p) {
+        if (((cuts[p + 1] - cuts[p]) & 1) == 0) out.l1AllOdd = false;
+      }
+      out.l1AdjPairs = (m > 0) ? (m - 1) : 0;
+      out.l1SameDirPairs = 0;
+      out.l1Alt = true;
+      for (int p = 0; p + 1 < m; ++p) {
+        if (nxt.items[p].dir == nxt.items[p + 1].dir) {
+          out.l1Alt = false;
+          out.l1SameDirPairs++;
+        }
+      }
+    }
+    out.stages.push_back(nxt);
+    cur = nxt;
+  }
+  return out;
+}
+
+struct DownstreamDiff {
+  bool hasL1 = false;
+  bool l1HasSeed = false;
+  bool zZoneAnyWin = false;
+  bool zZoneGreedy = false;
+  int totalL1Wins = 0;
+  int diffZZoneWins = 0;
+  bool classifyPair = false;
+  bool classifyGreedy = false;
+  bool classifyUnion = false;
+  bool thirdDepAnyWin = false;
+  bool destroyedAnyWin = false;
+  bool onlineFalse = false; // firstOnlineBreakOrExpand? (firstSeedFrom 0) false
+  bool onlineTrue = false;  // firstOnlineBreakOrExpand? (firstSeedFrom 0) true
+  bool thirdOrOnline = false;
+  bool towerCutsDiffer = false;
+  bool currL1DivFrameOk = false;
+  bool currAllDivFrameOk = false;
+  bool dualL1DivFrameOk = false;
+  bool dualAllDivFrameOk = false;
+};
+
+inline DownstreamDiff compareTowers(const TowerOut& tc, const TowerOut& td) {
+  DownstreamDiff df;
+  df.towerCutsDiffer = (tc.rawCuts != td.rawCuts);
+  df.currL1DivFrameOk = (tc.l0RevBlocks == 0);
+  df.currAllDivFrameOk = (tc.totalRevBlocks == 0);
+  df.dualL1DivFrameOk = (td.l0RevBlocks == 0);
+  df.dualAllDivFrameOk = (td.totalRevBlocks == 0);
+  if (tc.stages.size() < 2 || td.stages.size() < 2) return df;
+  df.hasL1 = true;
+
+  const Stage& s0 = tc.stages[1];
+  const Stage& s1 = td.stages[1];
+  // L0 cuts are always identical, so s0.n == s1.n and ranges match
+  int m = s0.n;
+  Cache sc0, sc1;
+  sc0.init(s0.items, m);
+  sc1.init(s1.items, m);
+  if (sc0.firstSeedFrom(0) >= m) return df;
+  df.l1HasSeed = true;
+
+  std::vector<Center> c0, c1;
+  for (int i = 0; i + 3 <= m; ++i) {
+    if (!sc0.canSeed(i)) continue;
+    int maxJ = sc0.ext[i];
+    for (int j = i + 3; j <= maxJ; ++j) {
+      Center z0, z1;
+      sc0.window(i, j, z0);
+      sc1.window(i, j, z1);
+      df.totalL1Wins++;
+      if (z0.zDD != z1.zDD || z0.zGG != z1.zGG) {
+        df.zZoneAnyWin = true;
+        df.diffZZoneWins++;
+      }
+      if (sc0.departureIndex(z0, 1, m) != sc1.departureIndex(z1, 1, m) ||
+          sc0.departureIndex(z0, -1, m) != sc1.departureIndex(z1, -1, m)) {
+        df.thirdDepAnyWin = true;
+      }
+      if (sc0.destroyed(z0, m) != sc1.destroyed(z1, m)) {
+        df.destroyedAnyWin = true;
+      }
+      c0.push_back(z0);
+      c1.push_back(z1);
+    }
+  }
+
+  // Valid 2-center Finished pairs on L1
+  int cCnt = (int)c0.size();
+  for (int a = 0; a < cCnt && !df.classifyPair; ++a) {
+    for (int b = 0; b < cCnt; ++b) {
+      if (c0[a].stop <= c0[b].start) {
+        int midSeed = sc0.firstSeedFrom(c0[a].stop);
+        if (midSeed + 3 > c0[b].start) {
+          auto cls2 = [](const Center& x, const Center& y) -> int {
+            if (x.zGG < y.zDD) return 1;
+            if (y.zGG < x.zDD) return -1;
+            return 0;
+          };
+          if (cls2(c0[a], c0[b]) != cls2(c1[a], c1[b])) {
+            df.classifyPair = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Greedy maximal center chain on L1
+  std::vector<std::pair<int, int>> gwins;
+  int pos = 0;
+  while (pos + 3 <= m) {
+    int s = sc0.firstSeedFrom(pos);
+    if (s >= m) break;
+    gwins.push_back({s, sc0.ext[s]});
+    pos = sc0.ext[s];
+  }
+  for (auto [gs, ge] : gwins) {
+    Center z0, z1;
+    sc0.window(gs, ge, z0);
+    sc1.window(gs, ge, z1);
+    if (z0.zDD != z1.zDD || z0.zGG != z1.zGG) df.zZoneGreedy = true;
+  }
+  if (gwins.size() >= 2) {
+    auto clsAll = [&](const Cache& sc) -> int {
+      bool allUp = true, allDn = true;
+      Center prev, cur;
+      sc.window(gwins[0].first, gwins[0].second, prev);
+      for (size_t q = 1; q < gwins.size(); ++q) {
+        sc.window(gwins[q].first, gwins[q].second, cur);
+        if (!(prev.zGG < cur.zDD)) allUp = false;
+        if (!(cur.zGG < prev.zDD)) allDn = false;
+        prev = cur;
+      }
+      if (allUp) return 1;
+      if (allDn) return -1;
+      return 0;
+    };
+    if (clsAll(sc0) != clsAll(sc1)) df.classifyGreedy = true;
+  }
+  df.classifyUnion = df.classifyPair || df.classifyGreedy;
+
+  int seed0 = sc0.firstSeedFrom(0);
+  int on0F = sc0.firstOnlineBreakOrExpand(seed0, false);
+  int on1F = sc1.firstOnlineBreakOrExpand(seed0, false);
+  df.onlineFalse = (on0F != on1F);
+
+  int on0T = sc0.firstOnlineBreakOrExpand(seed0, true);
+  int on1T = sc1.firstOnlineBreakOrExpand(seed0, true);
+  df.onlineTrue = (on0T != on1T);
+
+  df.thirdOrOnline = df.thirdDepAnyWin || df.onlineFalse;
+  return df;
+}
+
+struct Agg {
+  uint64_t total = 0;
+  uint64_t hasL1 = 0;
+  uint64_t l1TwoSegs = 0;
+  uint64_t l1HasSeedCurr = 0, l1HasSeedDual = 0;
+  uint64_t l2HasSeedCurr = 0, l2HasSeedDual = 0;
+  uint64_t depth2Curr = 0, depth2Dual = 0;
+  uint64_t l0CovCurr = 0, l0CovDual = 0;
+  uint64_t l0Blocks = 0, l0RevBlocksCurr = 0, l0FlatBlocks = 0;
+  uint64_t totalBlocksCurr = 0, totalRevBlocksCurr = 0, totalFlatBlocksCurr = 0;
+  uint64_t totalBlocksDual = 0, totalRevBlocksDual = 0, totalFlatBlocksDual = 0;
+  uint64_t l1AltCurr = 0, l1AltDual = 0;
+  uint64_t l1AllOddTwo = 0, l1AllOddLostDual = 0;
+  uint64_t l1AdjPairs = 0, l1SameDirCurr = 0, l1SameDirDual = 0;
+  uint64_t zZoneAnyWin = 0, zZoneGreedy = 0;
+  uint64_t totalL1Wins = 0, diffZZoneWins = 0;
+  uint64_t classifyPair = 0, classifyGreedy = 0, classifyUnion = 0;
+  uint64_t thirdDepAnyWin = 0, destroyedAnyWin = 0;
+  uint64_t onlineFalse = 0, onlineTrue = 0, thirdOrOnline = 0;
+  uint64_t towerCutsDiffer = 0;
+  uint64_t currL1DivFrameOk = 0, currAllDivFrameOk = 0;
+  uint64_t dualL1DivFrameOk = 0, dualAllDivFrameOk = 0;
+
+  void add(const TowerOut& tc, const TowerOut& td, const DownstreamDiff& df) {
+    total++;
+    if (tc.l0Blocks >= 1) hasL1++;
+    if (tc.l0Blocks >= 2) {
+      l1TwoSegs++;
+      if (tc.l1Alt) l1AltCurr++;
+      if (td.l1Alt) l1AltDual++;
+      if (tc.l1AllOdd) {
+        l1AllOddTwo++;
+        if (!td.l1Alt) l1AllOddLostDual++;
+      }
+    }
+    if (tc.l1HasSeed) l1HasSeedCurr++;
+    if (td.l1HasSeed) l1HasSeedDual++;
+    if (tc.l2HasSeed) l2HasSeedCurr++;
+    if (td.l2HasSeed) l2HasSeedDual++;
+    if (tc.depth >= 2) depth2Curr++;
+    if (td.depth >= 2) depth2Dual++;
+    l0CovCurr += tc.l0Covered;
+    l0CovDual += td.l0Covered;
+    l0Blocks += tc.l0Blocks;
+    l0RevBlocksCurr += tc.l0RevBlocks;
+    l0FlatBlocks += tc.l0FlatBlocks;
+    totalBlocksCurr += tc.totalBlocks;
+    totalRevBlocksCurr += tc.totalRevBlocks;
+    totalFlatBlocksCurr += tc.totalFlatBlocks;
+    totalBlocksDual += td.totalBlocks;
+    totalRevBlocksDual += td.totalRevBlocks;
+    totalFlatBlocksDual += td.totalFlatBlocks;
+    l1AdjPairs += tc.l1AdjPairs;
+    l1SameDirCurr += tc.l1SameDirPairs;
+    l1SameDirDual += td.l1SameDirPairs;
+    if (df.zZoneAnyWin) zZoneAnyWin++;
+    if (df.zZoneGreedy) zZoneGreedy++;
+    totalL1Wins += df.totalL1Wins;
+    diffZZoneWins += df.diffZZoneWins;
+    if (df.classifyPair) classifyPair++;
+    if (df.classifyGreedy) classifyGreedy++;
+    if (df.classifyUnion) classifyUnion++;
+    if (df.thirdDepAnyWin) thirdDepAnyWin++;
+    if (df.destroyedAnyWin) destroyedAnyWin++;
+    if (df.onlineFalse) onlineFalse++;
+    if (df.onlineTrue) onlineTrue++;
+    if (df.thirdOrOnline) thirdOrOnline++;
+    if (df.towerCutsDiffer) towerCutsDiffer++;
+    if (df.currL1DivFrameOk) currL1DivFrameOk++;
+    if (df.currAllDivFrameOk) currAllDivFrameOk++;
+    if (df.dualL1DivFrameOk) dualL1DivFrameOk++;
+    if (df.dualAllDivFrameOk) dualAllDivFrameOk++;
+  }
+
+  void merge(const Agg& o) {
+    total += o.total; hasL1 += o.hasL1; l1TwoSegs += o.l1TwoSegs;
+    l1HasSeedCurr += o.l1HasSeedCurr; l1HasSeedDual += o.l1HasSeedDual;
+    l2HasSeedCurr += o.l2HasSeedCurr; l2HasSeedDual += o.l2HasSeedDual;
+    depth2Curr += o.depth2Curr; depth2Dual += o.depth2Dual;
+    l0CovCurr += o.l0CovCurr; l0CovDual += o.l0CovDual;
+    l0Blocks += o.l0Blocks; l0RevBlocksCurr += o.l0RevBlocksCurr; l0FlatBlocks += o.l0FlatBlocks;
+    totalBlocksCurr += o.totalBlocksCurr; totalRevBlocksCurr += o.totalRevBlocksCurr; totalFlatBlocksCurr += o.totalFlatBlocksCurr;
+    totalBlocksDual += o.totalBlocksDual; totalRevBlocksDual += o.totalRevBlocksDual; totalFlatBlocksDual += o.totalFlatBlocksDual;
+    l1AltCurr += o.l1AltCurr; l1AltDual += o.l1AltDual;
+    l1AllOddTwo += o.l1AllOddTwo; l1AllOddLostDual += o.l1AllOddLostDual;
+    l1AdjPairs += o.l1AdjPairs; l1SameDirCurr += o.l1SameDirCurr; l1SameDirDual += o.l1SameDirDual;
+    zZoneAnyWin += o.zZoneAnyWin; zZoneGreedy += o.zZoneGreedy;
+    totalL1Wins += o.totalL1Wins; diffZZoneWins += o.diffZZoneWins;
+    classifyPair += o.classifyPair; classifyGreedy += o.classifyGreedy; classifyUnion += o.classifyUnion;
+    thirdDepAnyWin += o.thirdDepAnyWin; destroyedAnyWin += o.destroyedAnyWin;
+    onlineFalse += o.onlineFalse; onlineTrue += o.onlineTrue; thirdOrOnline += o.thirdOrOnline;
+    towerCutsDiffer += o.towerCutsDiffer;
+    currL1DivFrameOk += o.currL1DivFrameOk; currAllDivFrameOk += o.currAllDivFrameOk;
+    dualL1DivFrameOk += o.dualL1DivFrameOk; dualAllDivFrameOk += o.dualAllDivFrameOk;
+  }
+};
+
+inline Stage makeZigzagStage(const std::vector<int16_t>& ps) {
+  Stage st;
+  st.n = (int)ps.size() - 1;
+  for (int i = 0; i <= st.n; ++i) st.raw[i] = i;
+  for (int i = 0; i < st.n; ++i) {
+    int16_t a = ps[i], b = ps[i + 1];
+    st.items[i] = {(int16_t)(a < b ? 1 : -1), std::min(a, b), std::max(a, b), a, b};
+  }
+  return st;
+}
+
+inline double pct(uint64_t a, uint64_t b) { return b ? 100.0 * (double)a / (double)b : 0.0; }
+
+void printAgg(const std::string& label, const Agg& a, int segLen) {
+  std::cout << std::fixed << std::setprecision(4);
+  std::cout << "\n=== " << label << " (N=" << a.total << ", segLen=" << segLen << ") ===\n";
+  std::cout << "L0 covered: curr=" << a.l0CovCurr << " (" << pct(a.l0CovCurr, a.total * segLen)
+            << "%), dual=" << a.l0CovDual << " (" << pct(a.l0CovDual, a.total * segLen) << "%)\n";
+  std::cout << "L0 blocks=" << a.l0Blocks << ", revBlocksCurr=" << a.l0RevBlocksCurr
+            << " (" << pct(a.l0RevBlocksCurr, a.l0Blocks) << "%), flatBlocks=" << a.l0FlatBlocks
+            << " (" << pct(a.l0FlatBlocks, a.l0Blocks) << "%)\n";
+  std::cout << "All-layer blocks: curr=" << a.totalBlocksCurr << " (rev=" << a.totalRevBlocksCurr
+            << ", flat=" << a.totalFlatBlocksCurr << "), dual=" << a.totalBlocksDual
+            << " (rev=" << a.totalRevBlocksDual << ", flat=" << a.totalFlatBlocksDual << ")\n";
+  std::cout << "L1>=2 segs=" << a.l1TwoSegs << " | L1 alt: curr=" << a.l1AltCurr
+            << " (" << pct(a.l1AltCurr, a.l1TwoSegs) << "%), dual=" << a.l1AltDual
+            << " (" << pct(a.l1AltDual, a.l1TwoSegs) << "%)\n";
+  std::cout << "AllOdd(>=2): " << a.l1AllOddTwo << ", lostAltInDual=" << a.l1AllOddLostDual
+            << " (" << pct(a.l1AllOddLostDual, a.l1AllOddTwo) << "%)\n";
+  std::cout << "L1 adj pairs=" << a.l1AdjPairs
+            << " | sameDirPairs: curr=" << a.l1SameDirCurr << " (" << pct(a.l1SameDirCurr, a.l1AdjPairs)
+            << "%), dual=" << a.l1SameDirDual << " (" << pct(a.l1SameDirDual, a.l1AdjPairs) << "%)\n";
+  std::cout << "L1 nucleation (firstSeedFrom 0 < m): curr=" << a.l1HasSeedCurr
+            << " (" << pct(a.l1HasSeedCurr, a.total) << "%), dual=" << a.l1HasSeedDual
+            << " (" << pct(a.l1HasSeedDual, a.total) << "%)\n";
+  std::cout << "Depth>=2: curr=" << a.depth2Curr << " (" << pct(a.depth2Curr, a.total)
+            << "%), dual=" << a.depth2Dual << " (" << pct(a.depth2Dual, a.total) << "%)\n";
+  std::cout << "L2 nucleation: curr=" << a.l2HasSeedCurr << " (" << pct(a.l2HasSeedCurr, a.total)
+            << "%), dual=" << a.l2HasSeedDual << " (" << pct(a.l2HasSeedDual, a.total) << "%)\n";
+  std::cout << "[D1 zZone] anyL1Win=" << a.zZoneAnyWin << "/" << a.total << " (" << pct(a.zZoneAnyWin, a.total)
+            << "%, of L1Seed=" << pct(a.zZoneAnyWin, a.l1HasSeedCurr) << "%)"
+            << " | greedyL1=" << a.zZoneGreedy << "/" << a.total << " (" << pct(a.zZoneGreedy, a.total) << "%)"
+            << " | winLevel=" << a.diffZZoneWins << "/" << a.totalL1Wins << " (" << pct(a.diffZZoneWins, a.totalL1Wins) << "%)\n";
+  std::cout << "[D2 classifyTrend] pairFinished=" << a.classifyPair << "/" << a.total << " (" << pct(a.classifyPair, a.total) << "%)"
+            << " | greedyFinished=" << a.classifyGreedy << "/" << a.total << " (" << pct(a.classifyGreedy, a.total) << "%)"
+            << " | union=" << a.classifyUnion << "/" << a.total << " (" << pct(a.classifyUnion, a.total) << "%)\n";
+  std::cout << "[D3 third & online] thirdDepAnyWin=" << a.thirdDepAnyWin << "/" << a.total << " (" << pct(a.thirdDepAnyWin, a.total) << "%)"
+            << " | destroyedAnyWin=" << a.destroyedAnyWin << "/" << a.total << " (" << pct(a.destroyedAnyWin, a.total) << "%)"
+            << " | onlineF=" << a.onlineFalse << "/" << a.total << " (" << pct(a.onlineFalse, a.total) << "%)"
+            << " | onlineT=" << a.onlineTrue << "/" << a.total << " (" << pct(a.onlineTrue, a.total) << "%)"
+            << " | thirdOrOnline=" << a.thirdOrOnline << "/" << a.total << " (" << pct(a.thirdOrOnline, a.total) << "%)"
+            << " | towerCutsDiff=" << a.towerCutsDiffer << "/" << a.total << " (" << pct(a.towerCutsDiffer, a.total) << "%)\n";
+  std::cout << "[D4 DivFrame ok] L1: curr=" << a.currL1DivFrameOk << "/" << a.total << " (" << pct(a.currL1DivFrameOk, a.total)
+            << "%), dual=" << a.dualL1DivFrameOk << "/" << a.total << " (" << pct(a.dualL1DivFrameOk, a.total) << "%)"
+            << " | AllLayers: curr=" << a.currAllDivFrameOk << "/" << a.total << " (" << pct(a.currAllDivFrameOk, a.total)
+            << "%), dual=" << a.dualAllDivFrameOk << "/" << a.total << " (" << pct(a.dualAllDivFrameOk, a.total) << "%)\n";
+}
+
+void runBatch100k() {
+  constexpr int numThreads = 4;
+  constexpr int perThread = 25000;
+  constexpr int segLen = 60;
+  constexpr int maxVal = 15;
+  constexpr uint64_t seed = 2026120504ULL;
+
+  Agg c9[numThreads], nc[numThreads];
+  auto worker = [&](int tid) {
+    std::mt19937_64 rng(seed + (uint64_t)tid * 0x9e3779b97f4a7c15ULL);
+    std::uniform_int_distribution<int> dInit(0, maxVal);
+    std::vector<int16_t> ps(segLen + 1);
+    for (int k = 0; k < perThread; ++k) {
+      ps[0] = (int16_t)dInit(rng);
+      int dir = (rng() & 1) ? 1 : -1;
+      if (ps[0] == maxVal) dir = -1;
+      if (ps[0] == 0) dir = 1;
+      for (int i = 0; i < segLen; ++i) {
+        if (dir == 1) {
+          std::uniform_int_distribution<int> dist(ps[i] + 1, maxVal);
+          ps[i + 1] = (int16_t)dist(rng);
+        } else {
+          std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+          ps[i + 1] = (int16_t)dist(rng);
+        }
+        dir = -dir;
+      }
+      Stage st = makeZigzagStage(ps);
+      {
+        TowerOut tc = runTower(st, R_C9, false);
+        TowerOut td = runTower(st, R_C9, true);
+        DownstreamDiff df = compareTowers(tc, td);
+        c9[tid].add(tc, td, df);
+      }
+      {
+        TowerOut tc = runTower(st, R_NC, false);
+        TowerOut td = runTower(st, R_NC, true);
+        DownstreamDiff df = compareTowers(tc, td);
+        nc[tid].add(tc, td, df);
+      }
+    }
+  };
+  std::vector<std::thread> ths;
+  for (int t = 0; t < numThreads; ++t) ths.emplace_back(worker, t);
+  for (auto& th : ths) th.join();
+
+  Agg totC9, totNC;
+  for (int t = 0; t < numThreads; ++t) { totC9.merge(c9[t]); totNC.merge(nc[t]); }
+  printAgg("Random 60-seg (0..15, seed 2026120504) CarryNine(default)", totC9, segLen);
+  printAgg("Random 60-seg (0..15, seed 2026120504) NoCap", totNC, segLen);
+}
+
+void runMarket(const std::string& path) {
+  std::ifstream in(path);
+  if (!in) { std::cerr << "Cannot open " << path << "\n"; return; }
+  Stage st;
+  int en, ex, lo, hi, dir;
+  while (in >> en >> ex >> lo >> hi >> dir) {
+    st.items[st.n] = {(int16_t)dir, (int16_t)lo, (int16_t)hi, (int16_t)en, (int16_t)ex};
+    st.n++;
+  }
+  for (int i = 0; i <= st.n; ++i) st.raw[i] = i;
+
+  std::cout << "\n=== Real Market BTC 1m (" << st.n << " confirmed segments) ===\n";
+  for (RuleKind rk : {R_C9, R_NC}) {
+    std::string rn = (rk == R_C9) ? "CarryNine(default)" : "NoCap";
+    TowerOut tc = runTower(st, rk, false);
+    TowerOut td = runTower(st, rk, true);
+    DownstreamDiff df = compareTowers(tc, td);
+    std::cout << "--- Market Whole (" << rn << ") ---\n";
+    std::cout << "  depth curr=" << tc.depth << " dual=" << td.depth
+              << " | L0 blocks=" << tc.l0Blocks << " cov=" << tc.l0Covered
+              << " | L0 revCurr=" << tc.l0RevBlocks << " flat=" << tc.l0FlatBlocks
+              << " | totalRevCurr=" << tc.totalRevBlocks << " totalRevDual=" << td.totalRevBlocks << "\n";
+    std::cout << "  L1 adjPairs=" << tc.l1AdjPairs << " sameDir: curr=" << tc.l1SameDirPairs
+              << " dual=" << td.l1SameDirPairs << " | L1 alt: curr=" << tc.l1Alt << " dual=" << td.l1Alt << "\n";
+    std::cout << "  cuts curr:";
+    for (auto& row : tc.rawCuts) { std::cout << " ["; for (size_t i = 0; i < row.size(); ++i) std::cout << (i?",":"") << row[i]; std::cout << "]"; }
+    std::cout << "\n  cuts dual:";
+    for (auto& row : td.rawCuts) { std::cout << " ["; for (size_t i = 0; i < row.size(); ++i) std::cout << (i?",":"") << row[i]; std::cout << "]"; }
+    std::cout << "\n  D1 zZoneAnyWin=" << df.zZoneAnyWin << " (" << df.diffZZoneWins << "/" << df.totalL1Wins
+              << " wins), zZoneGreedy=" << df.zZoneGreedy
+              << " | D2 clsPair=" << df.classifyPair << " clsGreedy=" << df.classifyGreedy
+              << " | D3 thirdDep=" << df.thirdDepAnyWin << " destroyed=" << df.destroyedAnyWin
+              << " onlineF=" << df.onlineFalse << " onlineT=" << df.onlineTrue
+              << " cutsDiff=" << df.towerCutsDiffer
+              << " | D4 DivFrameOk L1: curr=" << df.currL1DivFrameOk << " dual=" << df.dualL1DivFrameOk
+              << " All: curr=" << df.currAllDivFrameOk << " dual=" << df.dualAllDivFrameOk << "\n";
+    if (tc.stages.size() >= 2) {
+      std::cout << "  L1 blocks detail (idx [rawStart,rawEnd) lo..hi entry->exit dirCurr dirDual):\n";
+      const Stage& s0 = tc.stages[1];
+      const Stage& s1 = td.stages[1];
+      for (int p = 0; p < s0.n; ++p) {
+        std::cout << "    #" << p << " [" << s0.raw[p] << "," << s0.raw[p+1] << ") "
+                  << s0.items[p].lo << ".." << s0.items[p].hi << " "
+                  << s0.items[p].entry << "->" << s0.items[p].exit
+                  << " curr=" << (s0.items[p].dir == 1 ? "up" : "dn")
+                  << " dual=" << (s1.items[p].dir == 1 ? "up" : "dn")
+                  << (s0.items[p].dir != s1.items[p].dir ? " [REVERSED]" : "") << "\n";
+      }
+    }
+  }
+
+  // Also split at the 13 non-contiguous seams (matching AUDIT.md R5)
+  std::vector<std::pair<int, int>> segs;
+  int start = 0;
+  for (int i = 0; i + 1 < st.n; ++i) {
+    if (st.items[i].exit != st.items[i + 1].entry) {
+      segs.push_back({start, i + 1});
+      start = i + 1;
+    }
+  }
+  segs.push_back({start, st.n});
+  std::cout << "--- Market 14 co-endpoint sub-chains (CarryNine default) ---\n";
+  int nonEmpty = 0, revChains = 0, zDiffChains = 0, thirdDiffChains = 0, clsDiffChains = 0;
+  for (size_t idx = 0; idx < segs.size(); ++idx) {
+    auto [a, b] = segs[idx];
+    Stage sub;
+    sub.n = b - a;
+    for (int i = 0; i <= sub.n; ++i) sub.raw[i] = i;
+    for (int i = 0; i < sub.n; ++i) {
+      auto x = st.items[a + i];
+      int16_t lo = std::min(x.entry, x.exit), hi = std::max(x.entry, x.exit);
+      sub.items[i] = {x.dir, lo, hi, x.entry, x.exit};
+    }
+    TowerOut tc = runTower(sub, R_C9, false);
+    TowerOut td = runTower(sub, R_C9, true);
+    DownstreamDiff df = compareTowers(tc, td);
+    if (tc.l0Blocks > 0) nonEmpty++;
+    if (tc.l0RevBlocks > 0) revChains++;
+    if (df.zZoneAnyWin) zDiffChains++;
+    if (df.thirdDepAnyWin || df.onlineFalse) thirdDiffChains++;
+    if (df.classifyUnion) clsDiffChains++;
+    if (tc.l0Blocks > 0) {
+      std::cout << "  chain#" << idx << " [" << a << "," << b << ") len=" << sub.n
+                << " blocks=" << tc.l0Blocks << " rev=" << tc.l0RevBlocks
+                << " zZoneDiff=" << df.zZoneAnyWin << " clsDiff=" << df.classifyUnion
+                << " thirdDiff=" << df.thirdDepAnyWin << " onlineF=" << df.onlineFalse
+                << " divFrameOk(curr/dual)=" << df.currAllDivFrameOk << "/" << df.dualAllDivFrameOk << "\n";
+    }
+  }
+  std::cout << "  Sub-chains summary: total=" << segs.size() << " nonEmpty=" << nonEmpty
+            << " hasRev=" << revChains << " zZoneDiff=" << zDiffChains
+            << " clsDiff=" << clsDiffChains << " thirdOrOnlineDiff=" << thirdDiffChains << "\n";
+}
+
+void printPath(const std::string& tag, const std::vector<int16_t>& ps) {
+  std::cout << "WITNESS " << tag << " (segs=" << (ps.size() - 1) << "): [";
+  for (size_t i = 0; i < ps.size(); ++i) std::cout << (i ? ", " : "") << ps[i];
+  std::cout << "]\n";
+  Stage st = makeZigzagStage(ps);
+  TowerOut tc = runTower(st, R_C9, false);
+  TowerOut td = runTower(st, R_C9, true);
+  DownstreamDiff df = compareTowers(tc, td);
+  std::cout << "  C9 cuts curr:";
+  for (auto& r : tc.rawCuts) { std::cout << " ["; for (size_t i=0;i<r.size();++i) std::cout<<(i?",":"")<<r[i]; std::cout << "]"; }
+  std::cout << " | dual:";
+  for (auto& r : td.rawCuts) { std::cout << " ["; for (size_t i=0;i<r.size();++i) std::cout<<(i?",":"")<<r[i]; std::cout << "]"; }
+  std::cout << "\n  L1 segs (curr -> dual):\n";
+  if (tc.stages.size() >= 2) {
+    const Stage& s0 = tc.stages[1];
+    const Stage& s1 = td.stages[1];
+    for (int p = 0; p < s0.n; ++p) {
+      std::cout << "    #" << p << " [" << s0.raw[p] << "," << s0.raw[p+1] << ") "
+                << s0.items[p].lo << ".." << s0.items[p].hi << " "
+                << s0.items[p].entry << "->" << s0.items[p].exit
+                << " curr=" << (s0.items[p].dir == 1 ? "up" : "dn")
+                << " dual=" << (s1.items[p].dir == 1 ? "up" : "dn")
+                << (s0.items[p].dir != s1.items[p].dir ? " *REV*" : "") << "\n";
+    }
+  }
+  std::cout << "  flags: zZone=" << df.zZoneAnyWin << " clsPair=" << df.classifyPair
+            << " clsGreedy=" << df.classifyGreedy << " thirdDep=" << df.thirdDepAnyWin
+            << " destroyed=" << df.destroyedAnyWin << " onlineF=" << df.onlineFalse
+            << " cutsDiff=" << df.towerCutsDiffer << "\n";
+}
+
+void findShortestWitnesses() {
+  std::cout << "\n=== Searching shortest canonical-tower witnesses (CarryNine default) ===\n";
+  std::vector<int16_t> bestD4, bestD1, bestD3third, bestD3online, bestD2, bestCutDiff;
+
+  // 1) Exact exhaustive search for small lengths (L = 4..10, maxVal = 4) for D4 (shortest reversed block)
+  for (int L = 4; L <= 9 && bestD4.empty(); ++L) {
+    int maxV = 4;
+    std::vector<int16_t> ps(L + 1);
+    auto dfs = [&](auto&& self, int step, int dir) -> void {
+      if (!bestD4.empty()) return;
+      if (step == L) {
+        Stage st = makeZigzagStage(ps);
+        TowerOut tc = runTower(st, R_C9, false);
+        if (tc.l0RevBlocks > 0) bestD4 = ps;
+        return;
+      }
+      if (dir == 1) {
+        for (int16_t nxt = ps[step] + 1; nxt <= maxV; ++nxt) {
+          ps[step + 1] = nxt; self(self, step + 1, -1);
+        }
+      } else {
+        for (int16_t nxt = 0; nxt < ps[step]; ++nxt) {
+          ps[step + 1] = nxt; self(self, step + 1, 1);
+        }
+      }
+    };
+    for (int16_t p0 = 0; p0 <= maxV && bestD4.empty(); ++p0) {
+      ps[0] = p0;
+      if (p0 < maxV) dfs(dfs, 0, 1);
+    }
+  }
+
+  // 2) Guided random search by increasing length L = 9..36 for D1, D3third, D3online, D2, CutDiff
+  std::mt19937_64 rng(2026120599ULL);
+  for (int L = 9; L <= 36; ++L) {
+    if (!bestD1.empty() && !bestD3third.empty() && !bestD3online.empty() && !bestD2.empty() && !bestCutDiff.empty())
+      break;
+    int trials = (L <= 16) ? 120000 : (L <= 24 ? 200000 : 250000);
+    for (int maxV : {6, 10, 15}) {
+      std::uniform_int_distribution<int> dInit(0, maxV);
+      std::vector<int16_t> ps(L + 1);
+      for (int t = 0; t < trials / 3; ++t) {
+        ps[0] = (int16_t)dInit(rng);
+        int dir = (rng() & 1) ? 1 : -1;
+        if (ps[0] == maxV) dir = -1;
+        if (ps[0] == 0) dir = 1;
+        for (int i = 0; i < L; ++i) {
+          if (dir == 1) {
+            std::uniform_int_distribution<int> dist(ps[i] + 1, maxV);
+            ps[i + 1] = (int16_t)dist(rng);
+          } else {
+            std::uniform_int_distribution<int> dist(0, ps[i] - 1);
+            ps[i + 1] = (int16_t)dist(rng);
+          }
+          dir = -dir;
+        }
+        Stage st = makeZigzagStage(ps);
+        TowerOut tc = runTower(st, R_C9, false);
+        if (tc.l0RevBlocks == 0) continue;
+        TowerOut td = runTower(st, R_C9, true);
+        DownstreamDiff df = compareTowers(tc, td);
+        if (bestD1.empty() && df.zZoneAnyWin) bestD1 = ps;
+        if (bestD3third.empty() && df.thirdDepAnyWin && df.destroyedAnyWin) bestD3third = ps;
+        if (bestD3online.empty() && df.onlineFalse) bestD3online = ps;
+        if (bestD2.empty() && df.classifyPair) bestD2 = ps;
+        if (bestCutDiff.empty() && df.towerCutsDiffer) bestCutDiff = ps;
+      }
+    }
+  }
+
+  if (!bestD4.empty()) printPath("D4_DivFrame", bestD4);
+  if (!bestD1.empty()) printPath("D1_zZone", bestD1);
+  if (!bestD3third.empty()) printPath("D3a_thirdDestroyed", bestD3third);
+  if (!bestD3online.empty()) printPath("D3b_onlineTail", bestD3online);
+  if (!bestD2.empty()) printPath("D2_classifyTrend", bestD2);
+  if (!bestCutDiff.empty()) printPath("Bonus_towerCutsDiff", bestCutDiff);
+}
+
+} // namespace dual2493
+
+int main(int argc, char** argv) {
+  std::string mode = (argc > 1) ? argv[1] : "all";
+  std::string marketPath = (argc > 2) ? argv[2] : "/Volumes/AgentStorage/fm/tmp/fm-pre-2493-dual/data/btc-segs.txt";
+  if (mode == "all" || mode == "batch") dual2493::runBatch100k();
+  if (mode == "all" || mode == "market") dual2493::runMarket(marketPath);
+  if (mode == "all" || mode == "witnesses") dual2493::findShortestWitnesses();
+  return 0;
+}
