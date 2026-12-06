@@ -70,4 +70,9 @@ def dualAltSeq (s : AltSeq P) : AltSeq (OrderDual P) :=
 def AltSeq.mapEmb (f : OrderEmb P Q) (s : AltSeq P) : AltSeq Q :=
   ⟨s.items.map (Seg.mapEmb f), List.isChain_map_of_isChain (Seg.mapEmb f) (fun _ _ h => h) s.alternating⟩
 
+/-- 由方向、包络、来源以及段的首尾两价及其界内证据构造段。`Seg` 目前不存这两价，本函数体只用前三项。调用方经它构造段，可以不依赖 `Seg` 构造器的字段个数（#2500）。 -/
+def Seg.ofBounds (d : Dir) (r : Bar P) (sp : Span) (_en _ex : P)
+    (_he : r.lo ≤ _en ∧ _en ≤ r.hi) (_hx : r.lo ≤ _ex ∧ _ex ≤ r.hi) : Seg P :=
+  ⟨d,r,sp⟩
+
 end Chan.Defs.Alt

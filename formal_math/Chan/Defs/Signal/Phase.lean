@@ -135,4 +135,12 @@ def phaseAt (d : Decomposition P) (cut : Nat) : Option Phase :=
         | some s => if z.extendsWith s then some .oscillation else some .departure
         | none => none
 
+/-- 给任意段构造端点证书：按段的方向取包络的两端作入口与出口。调用方经它取得证书，可以不依赖 `DirectedEndpoints` 构造器的字段个数（#2500）。 -/
+def DirectedEndpoints.fromSeg (s : Seg P) : DirectedEndpoints s := by
+  cases s with
+  | mk d r _ =>
+    cases d
+    · exact ⟨r.lo,r.hi,⟨le_rfl,r.ordered⟩,⟨r.ordered,le_rfl⟩,r.ordered⟩
+    · exact ⟨r.hi,r.lo,⟨r.ordered,le_rfl⟩,⟨le_rfl,r.ordered⟩,r.ordered⟩
+
 end Chan.Defs.Signal
