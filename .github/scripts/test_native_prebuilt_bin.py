@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -706,6 +707,8 @@ class NativePrebuiltBinTest(unittest.TestCase):
                 )
 
                 # Unified base bin artifact works directly as --base-artifact for unpack-and-verify
+                verified_base_list = root / "verified.bin.base"
+                verified_feature_list = root / "verified.bin.feature"
                 self.assertEqual(
                     MODULE.main(
                         [
@@ -718,10 +721,50 @@ class NativePrebuiltBinTest(unittest.TestCase):
                             str(rust),
                             "--out-bin",
                             str(unpacked_native),
+                            "--out-base-list",
+                            str(verified_base_list),
+                            "--out-feature-list",
+                            str(verified_feature_list),
                         ]
                     ),
                     0,
                 )
+                self.assertEqual(verified_base_list.read_text(encoding="utf-8"), "a::b\nc::d\n")
+                self.assertEqual(verified_feature_list.read_text(encoding="utf-8"), "a::b\nc::d\nn::e\n")
+
+                # Coherent tamper of bin.base + metadata.json (list_sha256 & test_count updated together
+                # to hide a Native test inside base) must be rejected by live base binary --list check
+                tampered_base = root / "art-base-tampered"
+                shutil.copytree(base_art, tampered_base)
+                fake_list = tampered_base / "bin.base"
+                fake_list.write_text("a::b\nc::d\nn::e\n", encoding="utf-8")
+                tmeta_path = tampered_base / "metadata.json"
+                tmeta = json.loads(tmeta_path.read_text(encoding="utf-8"))
+                tmeta["list_sha256"] = MODULE.sha256_file(fake_list)
+                tmeta["test_count"] = 3
+                tmeta_path.write_text(json.dumps(tmeta), encoding="utf-8")
+                tampered_out_bin = root / "tampered-out/s_structure_session"
+                tampered_out_list = root / "tampered-out/verified.bin.base"
+                self.assertEqual(
+                    MODULE.main(
+                        [
+                            "unpack-and-verify",
+                            "--bin-artifact",
+                            str(native_art),
+                            "--base-artifact",
+                            str(tampered_base),
+                            "--rust-dir",
+                            str(rust),
+                            "--out-bin",
+                            str(tampered_out_bin),
+                            "--out-base-list",
+                            str(tampered_out_list),
+                        ]
+                    ),
+                    1,
+                )
+                self.assertFalse(tampered_out_bin.exists())
+                self.assertFalse(tampered_out_list.exists())
 
                 # Ambiguous base artifact (both metadata.json and base-metadata.json) rejected
                 (base_art / "base-metadata.json").write_text("{}", encoding="utf-8")

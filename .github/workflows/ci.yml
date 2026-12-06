@@ -816,11 +816,15 @@ jobs:
         run: |
           set -euo pipefail
           prebuilt_bin="$HOME/s-native-prebuilt/s_structure_session"
+          verified_base_list="$RUNNER_TEMP/verified.bin.base"
+          verified_feature_list="$RUNNER_TEMP/verified.bin.feature"
           python3 ../.github/scripts/native-prebuilt-bin.py unpack-and-verify \
             --bin-artifact "$RUNNER_TEMP/s-native-bin" \
             --base-artifact "$RUNNER_TEMP/s-session-base-list" \
             --rust-dir . \
-            --out-bin "$prebuilt_bin"
+            --out-bin "$prebuilt_bin" \
+            --out-base-list "$verified_base_list" \
+            --out-feature-list "$verified_feature_list"
           python3 ../.github/scripts/run-1488-delta-ci.py --mode Native --print-plan \
             | python3 -c 'import json, sys; print("\n".join(lock["target"] + " " + lock["name"] for lock in json.load(sys.stdin)["locks"]))' \
             > "$RUNNER_TEMP/native-1488-locks.txt"
@@ -835,8 +839,8 @@ jobs:
           CI_DELTA_TARGETS=bin \
           CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
           CI_DELTA_PREBUILT_BIN="$prebuilt_bin" \
-          CI_DELTA_BASE_LIST="$RUNNER_TEMP/s-session-base-list/bin.base" \
-          CI_DELTA_FEATURE_LIST="$RUNNER_TEMP/s-native-bin/bin.feature" \
+          CI_DELTA_BASE_LIST="$verified_base_list" \
+          CI_DELTA_FEATURE_LIST="$verified_feature_list" \
             ../.github/scripts/test-feature-delta.sh s_capture_native_testonly
 
   rust-test-s-session-extra-groups:
