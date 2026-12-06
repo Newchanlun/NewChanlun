@@ -24,8 +24,12 @@ FEATURE_CLOSURES = {
 }
 
 
-def check_feature_closure(mode: str, features) -> None:
-    if set(features) != FEATURE_CLOSURES[mode]:
+PREBUILT_NATIVE_FEATURE_CLOSURE = FEATURE_CLOSURES["Native"] | {"s_bin_slim_lib_testonly"}
+
+
+def check_feature_closure(mode: str, features, *, prebuilt_bin: bool = False) -> None:
+    expected = PREBUILT_NATIVE_FEATURE_CLOSURE if (prebuilt_bin and mode == "Native") else FEATURE_CLOSURES[mode]
+    if set(features) != expected:
         raise ValueError(f"实际编译 features 不符：{features}")
 
 
@@ -1297,7 +1301,7 @@ def select_prebuilt_binary(
     features = meta.get("features")
     if not isinstance(features, list):
         raise ValueError(f"预构建 metadata features 非列表：{features!r}")
-    check_feature_closure(mode, features)
+    check_feature_closure(mode, features, prebuilt_bin=True)
 
     list_name = meta.get("list_file", "bin.feature")
     if list_name != "bin.feature":

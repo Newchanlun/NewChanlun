@@ -17,8 +17,8 @@ import tempfile
 RETRY_MARKER = "::warning title=Boat transient cargo error retry::"
 
 FEATURE_CLOSURES = {
-    "base": frozenset({"default", "s_session"}),
-    "native": frozenset({"default", "s_session", "s_incremental", "s_capture_native_testonly"}),
+    "base": frozenset({"default", "s_session", "s_bin_slim_lib_testonly"}),
+    "native": frozenset({"default", "s_session", "s_incremental", "s_capture_native_testonly", "s_bin_slim_lib_testonly"}),
     "economic-lib": frozenset({"default", "s_session"}),
 }
 

@@ -10,6 +10,7 @@ SPEC.loader.exec_module(MODULE)
 SELECT_BINARY = MODULE.select_binary  # 其他测试会替换 MODULE.select_binary，这里保留原函数
 
 NATIVE = ["default", "s_capture_native_testonly", "s_incremental", "s_session"]
+PREBUILT_NATIVE = ["default", "s_bin_slim_lib_testonly", "s_capture_native_testonly", "s_incremental", "s_session"]
 
 
 class FeatureClosureTest(unittest.TestCase):
@@ -36,6 +37,13 @@ class FeatureClosureTest(unittest.TestCase):
         MODULE.check_feature_closure(
             "Owned", ["default", "s_allocation_json_testonly", "s_session"]
         )
+
+    def test_prebuilt_native_closure_distinguishes_slim_feature(self):
+        MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=True)
+        with self.assertRaisesRegex(ValueError, "features 不符"):
+            MODULE.check_feature_closure("Native", NATIVE, prebuilt_bin=True)
+        with self.assertRaisesRegex(ValueError, "features 不符"):
+            MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=False)
 
     def test_closures_cover_requested_features(self):
         self.assertEqual(set(MODULE.FEATURE_CLOSURES), set(MODULE.FEATURES))
@@ -435,7 +443,7 @@ class PrebuiltBinaryTest(unittest.TestCase):
             "git_tree": tree,
             "runner_environment": runner_env,
             "manifest_dir": str(rust.resolve()),
-            "features": list(NATIVE if features is None else features),
+            "features": list(PREBUILT_NATIVE if features is None else features),
             "test_count": len(listed),
             "list_file": "bin.feature",
             "list_sha256": MODULE.sha256(list_path),

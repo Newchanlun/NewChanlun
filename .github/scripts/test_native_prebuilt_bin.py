@@ -17,8 +17,8 @@ SPEC = importlib.util.spec_from_file_location(
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
-NATIVE_FEATURES = ["default", "s_capture_native_testonly", "s_incremental", "s_session"]
-BASE_FEATURES = ["default", "s_session"]
+NATIVE_FEATURES = ["default", "s_bin_slim_lib_testonly", "s_capture_native_testonly", "s_incremental", "s_session"]
+BASE_FEATURES = ["default", "s_bin_slim_lib_testonly", "s_session"]
 
 
 def _make_fake_repo(root: pathlib.Path, *, base_tests: list[str], native_tests: list[str]):
@@ -1118,6 +1118,19 @@ class NativePrebuiltBinTest(unittest.TestCase):
                 seen_names.add(name)
             self.assertGreaterEqual(len(seen_names), 350)
 
+
+    def test_package_rejects_non_slim_base_and_native_closures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            rust, base_log, native_log = _make_fake_repo(root, base_tests=["a::t1"], native_tests=["a::t1", "a::t2"])
+            old_base_log = root / "old_base.json"
+            old_base_log.write_text(base_log.read_text(encoding="utf-8").replace('"s_bin_slim_lib_testonly", ', ""), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "feature closure mismatch for base"):
+                MODULE.select_s_session_bin(old_base_log.read_text(encoding="utf-8"), rust, rust / "target", "base")
+            old_native_log = root / "old_native.json"
+            old_native_log.write_text(native_log.read_text(encoding="utf-8").replace('"s_bin_slim_lib_testonly", ', ""), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "feature closure mismatch for native"):
+                MODULE.select_s_session_bin(old_native_log.read_text(encoding="utf-8"), rust, rust / "target", "native")
 
 if __name__ == "__main__":
     unittest.main()
