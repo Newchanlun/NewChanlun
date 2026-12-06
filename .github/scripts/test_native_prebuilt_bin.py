@@ -1000,7 +1000,7 @@ class NativePrebuiltBinTest(unittest.TestCase):
                                     "src_path": str(rust / "src/lib.rs"),
                                 },
                                 "profile": {"test": True},
-                                "features": ["default", "s_session"],
+                                "features": ["default", "s_economic_slim_lib_testonly", "s_session"],
                                 "executable": str(lib_bin),
                             }
                         ),
@@ -1072,6 +1072,16 @@ class NativePrebuiltBinTest(unittest.TestCase):
                     ),
                     0,
                 )
+                # Legacy non-slim feature closure must be rejected by economic-lib profile
+                old_econ_log = root / "old-econ-lib.json"
+                old_econ_log.write_text(
+                    lib_log.read_text(encoding="utf-8").replace('"s_economic_slim_lib_testonly", ', ""),
+                    encoding="utf-8",
+                )
+                with self.assertRaisesRegex(ValueError, "feature closure mismatch for economic-lib"):
+                    MODULE.select_s_session_bin(
+                        old_econ_log.read_text(encoding="utf-8"), rust, rust / "target", "economic-lib"
+                    )
                 # Wrong target kind (bin log) must be rejected by economic-lib profile
                 wrong_kind_log = root / "wrong-kind.json"
                 wrong_kind_log.write_text(

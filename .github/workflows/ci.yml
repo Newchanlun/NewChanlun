@@ -896,8 +896,8 @@ jobs:
       - name: Compile and package s_session lib test binary for economic shards (#1875)
         run: |
           set -euo pipefail
-          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session --lib --no-run --jobs "${CI_CARGO_JOBS:-1}"
-          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session --lib --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/economic-lib-build.json"
+          ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_economic_slim_lib_testonly --lib --no-run --jobs "${CI_CARGO_JOBS:-1}"
+          ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_economic_slim_lib_testonly --lib --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/economic-lib-build.json"
           py_libdir="$("$PYO3_PYTHON" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR") or "")')"
           if [ -n "$py_libdir" ]; then
             export LD_LIBRARY_PATH="${py_libdir}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
