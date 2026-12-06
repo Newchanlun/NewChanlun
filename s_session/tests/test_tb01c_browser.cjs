@@ -895,6 +895,215 @@ async function run() {
       }
     }
   });
+  await test("Q3值层普通值keys快路径与旧实现及不可枚举键同判，bindSources实时重读拒绝旧修订与中途篡改", async () => {
+    const V = API.Q3.V;
+    async function oldKeys(v, expected, name) {
+      v = V.of(v);
+      V.need(v.kind === "object", name + " 完整对象不符");
+      const actual = [];
+      for await (const e of v.entries()) actual.push(e.key);
+      V.need(
+        actual.length === expected.length &&
+          expected.every((k) => actual.includes(k)),
+        name + " 完整字段不符",
+      );
+      return v;
+    }
+    const outcome = async (fn) => {
+      try {
+        await fn();
+        return { ok: true };
+      } catch (e) {
+        return { error: String(e.message) };
+      }
+    };
+    const nonEnum = { a: "1" };
+    Object.defineProperty(nonEnum, "b", { value: "2", enumerable: false });
+    const nullProto = Object.assign(Object.create(null), { a: "1", b: "2" });
+    const bad = "k\uD800";
+    const cases = [
+      [{ a: "1", b: "2" }, ["a", "b"]],
+      [nullProto, ["a", "b"]],
+      [nonEnum, ["a", "b"]],
+      [nonEnum, ["a"]],
+      [{ a: "1", c: "2" }, ["a", "b"]],
+      [{ a: "1" }, ["a", "b"]],
+      [{ [bad]: "1", a: "2" }, ["a", "b"]],
+      [{ "\uDC00": "1" }, ["a"]],
+      [{ "𝄞": "1", a: "2" }, ["𝄞", "a"]],
+      [{ "1": "1" }, [1]],
+      [["a"], ["a"]],
+      [null, ["a"]],
+      ["s", ["a"]],
+    ];
+    for (const [obj, expected] of cases) {
+      assert.deepEqual(
+        await outcome(() => V.keys(obj, expected, "测试")),
+        await outcome(() => oldKeys(obj, expected, "测试")),
+        "keys快路径与旧实现不一致：" + JSON.stringify(expected),
+      );
+    }
+    // keys：调用后同步增键须在 await check 后被看到并拒绝，与旧实现一致。
+    const syncMutFast = { a: "1" },
+      syncMutOld = { a: "1" };
+    const pFast = V.keys(syncMutFast, ["a"], "测试"),
+      pOld = oldKeys(syncMutOld, ["a"], "测试");
+    syncMutFast.b = "2";
+    syncMutOld.b = "2";
+    assert.deepEqual(
+      await outcome(() => pFast),
+      await outcome(() => pOld),
+    );
+    assert.equal((await outcome(() => pFast)).error, "测试 完整字段不符");
+    // bindSources：实时重读，活动对象引用旧修订仍被拒绝。
+    const sp = JSON.parse(
+      fs.readFileSync(
+        path.join(root, "s_session/tests/fixtures/tb03b-changes-only-browser.json"),
+        "utf8",
+      ),
+    );
+    const snap = structuredClone(sp.states["5"].snapshot);
+    await API.Q3.bindSources(snap);
+    const badSnap = structuredClone(snap);
+    const rev2 = structuredClone(badSnap.raw_history[0]);
+    rev2.revision = "2";
+    rev2.input_revision = "2";
+    rev2.seq = String(badSnap.raw_history.length);
+    rev2.supersedes_revision = "1";
+    const payloadHash = await V.sha({
+      event_id: rev2.event_id,
+      received_at: rev2.received_at,
+      raw_text: rev2.raw_text,
+      open: rev2.open,
+      high: rev2.high,
+      low: rev2.low,
+      close: rev2.close,
+      volume: rev2.volume,
+      revision: rev2.input_revision,
+      seq: rev2.source_coord,
+      timestamp: rev2.ts,
+    });
+    rev2.payload_hash = payloadHash;
+    rev2.receipt_id = "rcpt-" + V.rawSha(rev2.identity_key + "|" + payloadHash).slice(0, 16);
+    badSnap.raw_history.push(rev2);
+    const err = await outcome(() => API.Q3.bindSources(badSnap));
+    assert.equal(err.error, "活动对象使用旧修订");
+    // 回调中途篡改可变普通快照 raw_history 必须被实时重读拦截，不得被缓存放行。
+    const mutSnap = structuredClone(snap);
+    let charges = 0;
+    const mutErr = await outcome(() =>
+      API.validateTB02CutSources(mutSnap, () => {
+        if (++charges === 7) mutSnap.raw_history[0].receipt_id = "rcpt-tampered";
+      }),
+    );
+    assert.equal(mutErr.error, "对象八键来源未绑定独立完整原始历史");
+    // keys：抛错 getter 必须沿 entries() 顺序传播错误，不得跳过。
+    const getterObj = { b: "1" };
+    Object.defineProperty(getterObj, "a", {
+      enumerable: true,
+      get() {
+        throw new Error("getter-boom");
+      },
+    });
+    assert.deepEqual(
+      await outcome(() => V.keys(getterObj, ["a", "b"], "测试")),
+      await outcome(() => oldKeys(getterObj, ["a", "b"], "测试")),
+    );
+    assert.equal((await outcome(() => V.keys(getterObj, ["a", "b"], "测试"))).error, "getter-boom");
+    // bindSources / select：首字段 getter 注入孤立代理项键后，次字段读取必须拒绝。
+    const getterSnap = structuredClone(snap);
+    const r0 = getterSnap.raw_history[0];
+    const origId = r0.identity_key;
+    let injected = false;
+    Object.defineProperty(r0, "identity_key", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        if (!injected) {
+          injected = true;
+          r0["bad\uD800"] = "x";
+        }
+        return origId;
+      },
+    });
+    const getterErr = await outcome(() => API.validateTB02CutSources(getterSnap));
+    assert.equal(getterErr.error, "孤立 Unicode 代理项");
+    // keys：getter 删键与微任务增键均与旧实现一致。
+    const delGetter = { a: "1", b: "2" };
+    Object.defineProperty(delGetter, "a", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        delete delGetter.b;
+        return "1";
+      },
+    });
+    assert.deepEqual(
+      await outcome(() => V.keys(delGetter, ["a", "b"], "测试")),
+      { ok: true },
+    );
+    // keys：getter 间微任务删键与 expected 含 getter 删键均与旧实现一致。
+    const qmDel = {};
+    Object.defineProperty(qmDel, "a", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        queueMicrotask(() => {
+          delete qmDel.b;
+        });
+        return "1";
+      },
+    });
+    Object.defineProperty(qmDel, "b", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        throw new Error("b-boom");
+      },
+    });
+    assert.deepEqual(
+      await outcome(() => V.keys(qmDel, ["a", "b"], "测试")),
+      { ok: true },
+    );
+    const mutByExpected = { a: "1", b: "2" };
+    const mutExpected = [];
+    Object.defineProperty(mutExpected, 0, {
+      enumerable: true,
+      get() {
+        delete mutByExpected.b;
+        return "a";
+      },
+    });
+    mutExpected[1] = "b";
+    assert.deepEqual(
+      await outcome(() => V.keys(mutByExpected, mutExpected, "测试")),
+      { ok: true },
+    );
+    // keys：微任务中途将后续数据属性改为抛错 getter 必须抛出该错误（保留逐项遍历）。
+    const qmGetter = { a: "1", b: "2" };
+    const qmGetterP = V.keys(qmGetter, ["a", "b"], "测试");
+    queueMicrotask(() => {
+      Object.defineProperty(qmGetter, "b", {
+        enumerable: true,
+        get() {
+          throw new Error("b-boom");
+        },
+      });
+    });
+    assert.equal((await outcome(() => qmGetterP)).error, "b-boom");
+    // wellFormed：合法代理对与孤立高低代理项及非文本输入与原语义一致。
+    assert.equal(V.cmp("𝄞a", "𝄞b"), -1);
+    assert.throws(() => V.cmp("a\uD800", "a"), /孤立 Unicode 代理项/);
+    assert.throws(() => V.cmp("\uDC00", "a"), /孤立 Unicode 代理项/);
+    assert.throws(() => V.cmp(123, "a"), /要求 UTF-8 文本/);
+    // select（原样逐字段 await）：微任务在首字段 await 后改次字段必须被看到。
+    const mtSnap = structuredClone(snap);
+    const mtP = API.Q3.bindSources(mtSnap);
+    queueMicrotask(() => {
+      mtSnap.raw_history[0].receipt_id = "rcpt-microtask-tampered";
+    });
+    assert.equal((await outcome(() => mtP)).error, "原始receipt不符");
+  });
   async function setup() {
     const server = fakeServer(f),
       commits = [];

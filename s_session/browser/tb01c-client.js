@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 e805ad726325aa6ce45fab89706aaba34b36d3b55cadb53df86f24980af89861 */
+/* exact source q3-values.js SHA256 55dcd5df900e2454da0341073aec0fe22c9f6dd0c43dad4efcd75078e168b1d8 */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -1925,12 +1925,12 @@ if (typeof module !== 'object' || !module.exports) {
   // 文本合法性（含孤立代理项）的唯一判据；utf8() 在其后编码，field() 快路径只判不编码。
   function wellFormed(s) {
     need(typeof s === "string", "要求 UTF-8 文本");
+    if (typeof s.isWellFormed === "function") {
+      need(s.isWellFormed(), "孤立 Unicode 代理项"); return;
+    }
     for (let i = 0; i < s.length; i++) {
       let c = s.charCodeAt(i);
-      if (c >= 0xd800 && c <= 0xdbff) {
-        c = s.charCodeAt(++i);
-        need(c >= 0xdc00 && c <= 0xdfff, "孤立 Unicode 代理项");
-      } else need(c < 0xdc00 || c > 0xdfff, "孤立 Unicode 代理项");
+      if (c >= 0xd800 && c <= 0xdbff) { c = s.charCodeAt(++i); need(c >= 0xdc00 && c <= 0xdfff, "孤立 Unicode 代理项"); } else need(c < 0xdc00 || c > 0xdfff, "孤立 Unicode 代理项");
     }
   }
   function utf8(s) {

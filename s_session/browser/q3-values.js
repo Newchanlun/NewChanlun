@@ -25,12 +25,12 @@
   // 文本合法性（含孤立代理项）的唯一判据；utf8() 在其后编码，field() 快路径只判不编码。
   function wellFormed(s) {
     need(typeof s === "string", "要求 UTF-8 文本");
+    if (typeof s.isWellFormed === "function") {
+      need(s.isWellFormed(), "孤立 Unicode 代理项"); return;
+    }
     for (let i = 0; i < s.length; i++) {
       let c = s.charCodeAt(i);
-      if (c >= 0xd800 && c <= 0xdbff) {
-        c = s.charCodeAt(++i);
-        need(c >= 0xdc00 && c <= 0xdfff, "孤立 Unicode 代理项");
-      } else need(c < 0xdc00 || c > 0xdfff, "孤立 Unicode 代理项");
+      if (c >= 0xd800 && c <= 0xdbff) { c = s.charCodeAt(++i); need(c >= 0xdc00 && c <= 0xdfff, "孤立 Unicode 代理项"); } else need(c < 0xdc00 || c > 0xdfff, "孤立 Unicode 代理项");
     }
   }
   function utf8(s) {
