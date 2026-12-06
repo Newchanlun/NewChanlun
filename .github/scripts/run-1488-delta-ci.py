@@ -1244,15 +1244,17 @@ def select_binary(log: str, rust: Path, target_dir: Path, target: str, mode: str
 
 def select_prebuilt_binary(
     prebuilt_bin: Path,
-    metadata_path: Path,
+    artifact_dir: Path,
     rust: Path,
     target: str,
     mode: str,
     checkout: dict,
 ) -> dict:
-    """只接受经 rust-build-s-native-bin 打包且与当前 checkout/runner/feature 闭包逐项核验通过的预构建 bin。"""
+    """只接受经 rust-build-s-native-bin 打包且与当前 checkout/runner/feature/归档/列表摘要逐项核验通过的预构建 bin。"""
     if mode != "Native" or target != "bin":
         raise ValueError(f"--prebuilt-bin 仅支持 Native/bin，实际为 {mode}/{target}")
+    artifact_dir = artifact_dir.resolve()
+    metadata_path = artifact_dir / "metadata.json"
     meta = json.loads(metadata_path.read_text(encoding="utf-8"))
     if meta.get("schema") != "s-native-prebuilt-bin/1" or meta.get("profile") != "native":
         raise ValueError(
@@ -1277,6 +1279,31 @@ def select_prebuilt_binary(
     if not isinstance(features, list):
         raise ValueError(f"预构建 metadata features 非列表：{features!r}")
     check_feature_closure(mode, features)
+
+    list_name = meta.get("list_file", "bin.feature")
+    if list_name != "bin.feature":
+        raise ValueError(f"预构建 metadata list_file 非法：{list_name!r}")
+    feature_list_path = artifact_dir / list_name
+    if not feature_list_path.is_file() or sha256(feature_list_path) != meta.get("list_sha256"):
+        raise ValueError("预构建产物 bin.feature 缺失或 sha256 不符")
+    expected_names = [line for line in feature_list_path.read_text(encoding="utf-8").splitlines() if line]
+    if not expected_names or meta.get("test_count") != len(expected_names):
+        raise ValueError(
+            f"预构建产物 test_count 与 bin.feature 不符：metadata={meta.get('test_count')} vs list={len(expected_names)}"
+        )
+
+    archive_name = meta.get("archive_name")
+    if (
+        not isinstance(archive_name, str)
+        or "/" in archive_name
+        or "\\" in archive_name
+        or archive_name in ("", ".", "..")
+    ):
+        raise ValueError(f"预构建产物 archive_name 非法：{archive_name!r}")
+    archive_path = artifact_dir / archive_name
+    if not archive_path.is_file() or sha256(archive_path) != meta.get("archive_sha256"):
+        raise ValueError(f"预构建产物归档 {archive_name} 缺失或 sha256 不符")
+
     binary = prebuilt_bin.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError(f"预构建测试 executable 不存在或不可执行：{binary}")
@@ -1291,10 +1318,14 @@ def select_prebuilt_binary(
     return {
         "path": str(binary),
         "sha256": digest,
-        "features": meta["features"],
+        "features": features,
         "prebuilt": True,
-        "metadata_path": str(metadata_path.resolve()),
+        "artifact_dir": str(artifact_dir),
         "metadata_sha256": sha256(metadata_path),
+        "list_sha256": meta["list_sha256"],
+        "archive_sha256": meta["archive_sha256"],
+        "expected_test_count": len(expected_names),
+        "_expected_list": expected_names,
         "manifest_path": str((rust / "Cargo.toml").resolve()),
     }
 
@@ -1403,18 +1434,20 @@ def submission_order(planned: list) -> list:
 
 def run_target(rust: Path, target_dir: Path | None, output: Path, target: str, mode: str,
                report: dict, *, prebuilt_bin: Path | None = None,
-               prebuilt_metadata: Path | None = None, checkout: dict | None = None) -> bool:
+               prebuilt_artifact: Path | None = None, checkout: dict | None = None) -> bool:
     locks = required_locks(mode, target)
     result = {"required": [lock["name"] for lock in locks], "commands": [],
               "tests": [], "success": False}
     report["targets"][target] = result
     try:
-        if prebuilt_bin is not None or prebuilt_metadata is not None:
-            if prebuilt_bin is None or prebuilt_metadata is None or checkout is None:
-                raise ValueError("--prebuilt-bin 与 --prebuilt-metadata 必须同时提供")
+        expected_full_list: list[str] | None = None
+        if prebuilt_bin is not None or prebuilt_artifact is not None:
+            if prebuilt_bin is None or prebuilt_artifact is None or checkout is None:
+                raise ValueError("--prebuilt-bin 与 --prebuilt-artifact 必须同时提供")
             binary = select_prebuilt_binary(
-                prebuilt_bin, prebuilt_metadata, rust, target, mode, checkout
+                prebuilt_bin, prebuilt_artifact, rust, target, mode, checkout
             )
+            expected_full_list = binary.pop("_expected_list", None)
         else:
             if target_dir is None:
                 raise ValueError("非预构建模式必须提供 CARGO_TARGET_DIR")
@@ -1440,7 +1473,19 @@ def run_target(rust: Path, target_dir: Path | None, output: Path, target: str, m
         if run_logged([binary["path"], "--list", "--format", "pretty"], rust, list_log,
                       result["commands"]) != 0:
             raise ValueError("测试二进制列举失败")
-        require_listed(list_log.read_text(), names)
+        list_text = list_log.read_text()
+        if expected_full_list is not None:
+            actual_full_list = sorted(
+                line.removesuffix(": test")
+                for line in list_text.splitlines()
+                if line.endswith(": test")
+            )
+            if actual_full_list != expected_full_list:
+                raise ValueError(
+                    f"预构建二进制实测 --list 与 bin.feature 不符："
+                    f"actual={len(actual_full_list)} vs expected={len(expected_full_list)}"
+                )
+        require_listed(list_text, names)
         same_binary(binary)
         failures = []
         failures_lock = threading.Lock()
@@ -1504,7 +1549,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--print-plan", action="store_true", help="只打印具名清单，不执行Rust")
     parser.add_argument("--prebuilt-bin", type=Path, help="复用 rust-build-s-native-bin 已验证的 Native bin")
-    parser.add_argument("--prebuilt-metadata", type=Path, help="预构建 Native bin 对应的 metadata.json")
+    parser.add_argument("--prebuilt-artifact", type=Path, help="预构建 Native bin 对应的产物目录（含 metadata.json/bin.feature/归档）")
     args = parser.parse_args(argv)
     targets = ("lib", "bin") if args.target == "all" else (args.target,)
     plan = {
@@ -1523,12 +1568,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--output必须是runner上的绝对路径")
     if os.environ.get("FEATURES") != FEATURES[args.mode]:
         parser.error("FEATURES与所选模式不一致")
-    using_prebuilt = args.prebuilt_bin is not None or args.prebuilt_metadata is not None
+    using_prebuilt = args.prebuilt_bin is not None or args.prebuilt_artifact is not None
     if using_prebuilt:
-        if args.prebuilt_bin is None or args.prebuilt_metadata is None:
-            parser.error("--prebuilt-bin与--prebuilt-metadata必须同时提供")
-        if not args.prebuilt_bin.is_absolute() or not args.prebuilt_metadata.is_absolute():
-            parser.error("--prebuilt-bin与--prebuilt-metadata必须是绝对路径")
+        if args.prebuilt_bin is None or args.prebuilt_artifact is None:
+            parser.error("--prebuilt-bin与--prebuilt-artifact必须同时提供")
+        if not args.prebuilt_bin.is_absolute() or not args.prebuilt_artifact.is_absolute():
+            parser.error("--prebuilt-bin与--prebuilt-artifact必须是绝对路径")
         if args.mode != "Native" or args.target != "bin":
             parser.error("--prebuilt-bin仅支持--mode Native --target bin")
         target_dir = None
@@ -1553,6 +1598,7 @@ def main(argv: list[str] | None = None) -> int:
             report["target_dir"] = str(target_dir)
         else:
             report["prebuilt_bin"] = str(args.prebuilt_bin.resolve())
+            report["prebuilt_artifact"] = str(args.prebuilt_artifact.resolve())
         # 保留现有-j6/工作目录/feature/预算/超时；双目标时顺序构建避免额外内存峰值。
         if using_prebuilt:
             passed = [
@@ -1564,7 +1610,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.mode,
                     report,
                     prebuilt_bin=args.prebuilt_bin,
-                    prebuilt_metadata=args.prebuilt_metadata,
+                    prebuilt_artifact=args.prebuilt_artifact,
                     checkout=before,
                 )
                 for target in targets

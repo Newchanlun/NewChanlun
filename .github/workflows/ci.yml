@@ -1468,7 +1468,9 @@ jobs:
             --bin-artifact "$RUNNER_TEMP/s-native-bin" \
             --rust-dir . \
             --out-bin "$prebuilt_bin"
+          verified_sha=$(python3 -c 'import json, pathlib, re, sys; sha = json.loads(pathlib.Path(sys.argv[1]).read_text())["binary_sha256"]; assert re.fullmatch(r"[0-9a-f]{64}", sha); print(sha)' "$RUNNER_TEMP/s-native-bin/metadata.json")
           echo "PREBUILT_NATIVE_BIN=$prebuilt_bin" >> "$GITHUB_ENV"
+          echo "PREBUILT_NATIVE_SHA256=$verified_sha" >> "$GITHUB_ENV"
           echo "CARGO_MANIFEST_DIR=$PWD" >> "$GITHUB_ENV"
       - name: Run Native candidate fields and union locks (#1488 bin)
         run: |
@@ -1491,8 +1493,9 @@ jobs:
               echo "::error::Prebuilt Native test binary missing or not executable: $binary"
               return 1
             fi
-            sha256sum "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
+            printf '%s  %s\n' "$PREBUILT_NATIVE_SHA256" "$binary" > "$RUNNER_TEMP/1488-$suite-binary.log"
             cat "$RUNNER_TEMP/1488-$suite-binary.log"
+            sha256sum --check "$RUNNER_TEMP/1488-$suite-binary.log"
             run_logged "$suite-list" "$binary" "$filter" --list --format pretty
             run_logged "$suite" "$binary" "$filter" --format pretty --color never --show-output
             sha256sum --check "$RUNNER_TEMP/1488-$suite-binary.log"
@@ -1529,7 +1532,7 @@ jobs:
           --mode Native
           --target bin
           --prebuilt-bin "$PREBUILT_NATIVE_BIN"
-          --prebuilt-metadata "$RUNNER_TEMP/s-native-bin/metadata.json"
+          --prebuilt-artifact "$RUNNER_TEMP/s-native-bin"
           --output "$RUNNER_TEMP/1488-abc-Native"
       - name: Upload Native fixed-field bin lock logs (#1488)
         if: ${{ !cancelled() }}
