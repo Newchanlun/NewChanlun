@@ -1,0 +1,65 @@
+[BUILD] Chan.Hypotheses.Dynamics
+[OK] Chan.Hypotheses.Dynamics (1.04s)
+[BUILD] Chan.Proxy.Ema
+[OK] Chan.Proxy.Ema (0.93s)
+[BUILD] Chan.Proxy.Macd
+[OK] Chan.Proxy.Macd (0.76s)
+[BUILD] Chan.Proxy.MaArea
+[OK] Chan.Proxy.MaArea (0.71s)
+[BUILD] Chan.Smoke
+NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+OrderDual : Type u_1 → Type u_1
+@List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+@PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+@PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+@Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+@Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+@Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+@WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+[OK] Chan.Smoke (1.79s)
+[BUILD] Chan.Proofs.CanonicalTowerHistory
+[OK] Chan.Proofs.CanonicalTowerHistory (3.52s)
+[BUILD] Chan.Audit.Literal.PenAndSegment
+[OK] Chan.Audit.Literal.PenAndSegment (0.29s)
+[BUILD] Chan.Audit.Literal.SignalsAndLevels
+[OK] Chan.Audit.Literal.SignalsAndLevels (0.31s)
+[BUILD] Chan.Audit.Literal.OrderAndCenter
+[OK] Chan.Audit.Literal.OrderAndCenter (0.45s)
+[BUILD] Chan.Audit.Literal.DynamicsAndAudit
+[OK] Chan.Audit.Literal.DynamicsAndAudit (0.31s)
+[BUILD] Chan.Audit.Separation.CenterChoice
+[OK] Chan.Audit.Separation.CenterChoice (1.07s)
+[BUILD] Chan.Defs.Base.Kline
+[OK] Chan.Defs.Base.Kline (0.71s)
+[BUILD] Chan.Defs.Base.Fractal
+[OK] Chan.Defs.Base.Fractal (0.75s)
+[BUILD] Chan.Defs.Base.Pen
+[OK] Chan.Defs.Base.Pen (0.90s)
+[BUILD] Chan.Defs.Base.Segment
+[OK] Chan.Defs.Base.Segment (0.87s)
+[BUILD] Chan.Defs.Base.Instance
+[OK] Chan.Defs.Base.Instance (0.72s)
+[BUILD] ChanTest.Fm10bChoiceSignal
+[OK] ChanTest.Fm10bChoiceSignal (0.93s)
+[BUILD] ChanTest.Fm10bChoiceCases
+[OK] ChanTest.Fm10bChoiceCases (0.83s)
+[BUILD] ChanTest.Fm10bPerfect
+[OK] ChanTest.Fm10bPerfect (0.77s)
+[BUILD] ChanTest.Fm10bParity
+[OK] ChanTest.Fm10bParity (1.07s)
+[BUILD] ChanTest.Probe
+[OK] ChanTest.Probe (0.17s)
+[BUILD] ChanExplore.Search
+[OK] ChanExplore.Search (0.21s)
+[BUILD] ChanExplore.Examples
+[OK] ChanExplore.Examples (9.00s)
+[BUILD] ChanExplore.BuildAnchor
+[OK] ChanExplore.BuildAnchor (0.16s)
+[BUILD] ChanExplore.Bench
+[OK] ChanExplore.Bench (0.28s)
+[BUILD] Chan
+[OK] Chan (0.16s)
+DONE: 52 modules up to date.
+OK ChanExplore

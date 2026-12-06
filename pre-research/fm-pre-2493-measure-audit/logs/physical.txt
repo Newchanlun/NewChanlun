@@ -1,0 +1,19 @@
+gen variant n covered seed d2 nonempty two altNonempty altTwo revSeq anyRevSeq blocks revBlocks zoneSeq allOddTwo failAmongAllOddTwo cutsEqual
+0 trueRevF 100000 3888067 72932 4406 82248 77910 38832 34494 0 0 494880 0 0 25511 0 21024
+0 trueRevV 100000 2392366 47968 1252 69168 58245 42282 31359 0 0 300957 0 0 22479 0 21024
+0 sourceLookup 100000 5671700 100000 7407 100000 100000 15972 15972 0 0 707666 0 0 8217 2786 99969
+market 0 126 blocks 15 reverse 5 cover 119 rows 2
+market 0 1 blocks 0 reverse 0 cover 0 rows 0
+market 1 2 blocks 0 reverse 0 cover 0 rows 0
+market 2 6 blocks 0 reverse 0 cover 0 rows 0
+market 6 7 blocks 0 reverse 0 cover 0 rows 0
+market 7 30 blocks 3 reverse 1 cover 21 rows 1
+market 30 31 blocks 0 reverse 0 cover 0 rows 0
+market 31 43 blocks 2 reverse 2 cover 8 rows 1
+market 43 44 blocks 0 reverse 0 cover 0 rows 0
+market 44 69 blocks 3 reverse 0 cover 25 rows 1
+market 69 70 blocks 0 reverse 0 cover 0 rows 0
+market 70 71 blocks 0 reverse 0 cover 0 rows 0
+market 71 82 blocks 1 reverse 0 cover 7 rows 1
+market 82 83 blocks 0 reverse 0 cover 0 rows 0
+market 83 126 blocks 4 reverse 1 cover 37 rows 2

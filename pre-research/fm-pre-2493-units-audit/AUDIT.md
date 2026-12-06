@@ -140,3 +140,5 @@ Tagged.lean 用同一条实际底层行的标签配对其真实上层粗段，�
 * 逐格求值：Tagged.lean、MainCells.lean、logs/rows.log、logs/main-cores.log、logs/cells.log；阅读版见 [六规则逐格数值](evidence/六规则逐格数值.md) 及 [四式全窗口](evidence/四式全窗口.md)。
 * 原文四步证据：[博文逐行](evidence/博文逐行.md)。完整 API 原件可用 fetch_evidence.py 恢复至 build/fixed；本地缓存不入镜像。
 * 镜像分支 wip/fm-pre-research-mirror，提交标题 mirror(pre-research): 2493-units-audit。接收 SHA 据同步脚本成功回执登记于本地报告末尾。
+
+镜像提交 SHA：`ad610a30644d8002f0994db77391d47fb7ee347f`。已从该提交读回正文和证据文件；本行是推送后补记的本地回执。

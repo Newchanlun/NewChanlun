@@ -1,0 +1,63 @@
+### 第 4 项：不设重组后极值在两端的公理
+
+**裁定。**
+
+- 上一级把一个块当成一段时，这一段的值域取整块的凸包。NEW2 的 `BlockRule.coarsen` 已是如此，不改。
+- 本包不设块的最高最低点必在其两端这样的公理，也不对任何固定的切法作这个要求。
+
+**原文。**
+
+- 【正文 053:18】「这线段的高低点就是对应5分钟走势的高低点」
+- 二级旁证，转述，非逐字：同一行第 91 至 191 个字符处，作者说〈站在 5 分钟的次级别 1 分钟上看，每段 5 分钟的高低点不绝对在 5 分钟走势的结束或开始位置；按 1 分钟的级别用结合律重新组合，总能让高低点分别在开始或结束的位置；但站在分笔的级别上这又不行〉。这一段不在正文区准入表内，本文不以它为硬依据。它说的是 5 分钟走势、1 分钟重组、分笔视角这三者，本文不把它推广到本包的任意基底或任意层。
+
+**依据（求值）。**
+
+```lean
+structure CutRow (xs : List (Seg P)) (m : Nat) where
+  cut : Nat → Nat
+  anchored : cut 0 = 0
+  strict : ∀ i < m, cut i < cut (i+1)
+  bounded : ∀ i ≤ m, cut i ≤ xs.length
+  upper : Fin m → Seg P
+  coarsened : ∀ i : Fin m, BlockRule.coarsen xs (cut i) (cut (i+1)) .firstSegment = some (upper i)
+
+def OddNonfinal (r : CutRow xs m) : Prop :=
+  ∀ i, i + 1 < m → (r.cut (i+1) - r.cut i) % 2 = 1
+
+def HullAtEnds (r : CutRow xs m) : Prop :=
+  ∀ i : Fin m, (r.upper i).zigStart = (r.first i).zigStart ∧
+    (r.upper i).zigEnd = (r.last i).zigEnd
+
+def AllOdd (r : CutRow xs m) : Prop :=
+  ∀ i < m, (r.cut (i+1) - r.cut i) % 2 = 1
+
+theorem O1 (r : CutRow xs m) (ha : Alternating xs) :
+    Alternating r.items ↔ OddNonfinal r
+
+theorem O4Witness : Alternating counterXs ∧ Joined counterXs ∧
+    AllOdd counterRow ∧ ¬ Joined counterRow.items
+
+theorem O5 (r : CutRow xs m) (ha : Alternating xs) (hj : Joined xs)
+    (ho : OddNonfinal r) (he : HullAtEnds r) : Alternating r.items ∧ Joined r.items
+```
+
+`O4Witness` 的输入是端点链 0、3、1、2、0，切点 0、3、4。`CutRow.items`、`first`、`last` 的定义见 `Parity.lean`。
+
+**依据（探索）。**
+
+```lean
+theorem hullInvariant {s t : Tree P} (eq : s.flat = t.flat) : s.value = t.value
+
+theorem noRepair147 : ¬ Walk (fitRule target 0 sig147 prices147) 3 [] 0
+```
+
+`noRepair147` 的对象是指定规则、锁定区间 0 到 3 的重切（独审 s1 的表述）。
+
+**读数（求值；最后一列由独审 s1 独立枚举）。** 块取至少三段、含成核窗、端点为允许并列的极值的块。卡住指最大覆盖之后的尾巴不少于三段且其中仍有成核窗；未到末端指最大覆盖小于全长。前者比后者严格。
+
+| 价位 | 总折线 | 固定起点卡住 | 固定起点未到末端 | 自由起点卡住 | 自由起点未到末端 |
+|---|---:|---:|---:|---:|---:|
+| 0 至 4 | 428,884 | 215,588 | 318,370 | 8,154 | 190,682 |
+| 0 至 5 | 3,522,894 | 1,992,730 | 2,790,104 | 112,284 | 1,733,840 |
+
+折线是三到十段、方向交替、端点相接的价格链。
