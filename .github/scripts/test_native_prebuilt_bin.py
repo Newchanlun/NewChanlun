@@ -1271,33 +1271,40 @@ class NativePrebuiltBinTest(unittest.TestCase):
             rust, base_log, subset_log = _make_fake_repo(
                 root, base_tests=base_tests, native_tests=subset_tests
             )
-            # Also create a full native binary + build log (without s_native_delta_subset_testonly)
-            full_bin = rust / "target/debug/deps/s_structure_session-full"
-            listed_full = "\\n".join(f"{t}: test" for t in full_tests)
-            full_bin.write_text(
-                f"#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"${{1:-}}\" == \"--list\" ]]; then printf '{listed_full}\\n'; exit 0; fi\nexit 0\n",
-                encoding="utf-8",
-            )
-            full_bin.chmod(0o755)
-            full_log = root / "full.json"
-            full_log.write_text(
-                json.dumps({
-                    "reason": "compiler-artifact",
-                    "profile": {"test": True},
-                    "executable": str(full_bin),
-                    "features": NATIVE_FULL_FEATURES,
-                    "target": {
-                        "name": "s_structure_session",
-                        "kind": ["bin"],
-                        "src_path": str(rust / "src/bin/s_structure_session.rs"),
-                    },
-                    "manifest_path": str(rust / "Cargo.toml"),
-                })
-                + "\n"
-                + json.dumps({"reason": "build-finished", "success": True})
-                + "\n",
-                encoding="utf-8",
-            )
+            unpack_root = root / "unpack-root"
+
+            def make_bin_and_log(name: str, tests: list[str], features: list[str]) -> pathlib.Path:
+                exe = rust / "target/debug/deps" / name
+                listed = "\\n".join(f"{t}: test" for t in tests)
+                exe.write_text(
+                    "#!/usr/bin/env bash\nset -euo pipefail\n"
+                    f"if [[ \"${{1:-}}\" == \"--list\" ]]; then printf '{listed}\\n'; exit 0; fi\n"
+                    "exit 0\n",
+                    encoding="utf-8",
+                )
+                exe.chmod(0o755)
+                log = root / f"{name}.json"
+                log.write_text(
+                    json.dumps({
+                        "reason": "compiler-artifact",
+                        "profile": {"test": True},
+                        "executable": str(exe),
+                        "features": features,
+                        "target": {
+                            "name": "s_structure_session",
+                            "kind": ["bin"],
+                            "src_path": str(rust / "src/bin/s_structure_session.rs"),
+                        },
+                        "manifest_path": str(rust / "Cargo.toml"),
+                    })
+                    + "\n"
+                    + json.dumps({"reason": "build-finished", "success": True})
+                    + "\n",
+                    encoding="utf-8",
+                )
+                return log
+
+            full_log = make_bin_and_log("s_structure_session-full", full_tests, NATIVE_FULL_FEATURES)
             base_art = root / "art-base"
             subset_art = root / "art-subset"
             full_art = root / "art-full"
@@ -1316,12 +1323,25 @@ class NativePrebuiltBinTest(unittest.TestCase):
                     0,
                 )
                 self.assertEqual(
-                    MODULE.main(["package-list", "--profile", "native-full", "--build-log", str(full_log), "--rust-dir", str(rust), "--out-dir", str(full_art)]),
+                    MODULE.main(["package-bin", "--profile", "native-full", "--build-log", str(full_log), "--rust-dir", str(rust), "--out-dir", str(full_art), "--codec", "gzip"]),
                     0,
                 )
 
-                # Happy path: even when coverage runner runs on a different RUNNER_ENVIRONMENT,
-                # all 3 build artifacts agree on runner_environment and pass 3-way set equality.
+                # Happy path: unpacks all 3 real binaries, verifies sha256/manifest_dir/runner_environment,
+                # runs live --list on all 3, and proves base <= full & (full - base) == (subset - base).
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(subset_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    0,
+                )
+
+                # 1. Cross-runner mismatch must fail (same fail-closed rule as unpack-and-verify)
                 with mock.patch.dict(os.environ, {"RUNNER_ENVIRONMENT": "self-hosted"}, clear=False):
                     self.assertEqual(
                         MODULE.main([
@@ -1329,78 +1349,108 @@ class NativePrebuiltBinTest(unittest.TestCase):
                             "--base-artifact", str(base_art),
                             "--subset-artifact", str(subset_art),
                             "--full-artifact", str(full_art),
-                            "--repo-dir", str(root),
+                            "--rust-dir", str(rust),
+                            "--unpack-root", str(unpack_root),
                         ]),
-                        0,
+                        1,
                     )
 
-                def mutate_list(art_dir: pathlib.Path, meta_name: str, list_name: str, new_names: list[str], extra_meta: dict | None = None):
-                    lp = art_dir / list_name
-                    lp.write_text("\n".join(new_names) + "\n", encoding="utf-8")
-                    mp = art_dir / meta_name
-                    meta = json.loads(mp.read_text(encoding="utf-8"))
-                    meta["test_count"] = len(new_names)
-                    meta["list_sha256"] = MODULE.sha256_file(lp)
-                    if extra_meta:
-                        meta.update(extra_meta)
-                    mp.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-
-                # 1. Missing delta test in subset must fail
-                sub_missing = root / "art-sub-missing"
-                shutil.copytree(subset_art, sub_missing)
-                mutate_list(sub_missing, "metadata.json", "bin.feature", ["a::base_2", "n::delta_1"])
-                self.assertEqual(
-                    MODULE.main([
-                        "verify-native-delta-coverage",
-                        "--base-artifact", str(base_art),
-                        "--subset-artifact", str(sub_missing),
-                        "--full-artifact", str(full_art),
-                        "--repo-dir", str(root),
-                    ]),
-                    1,
-                )
-
-                # 2. Removed base test in full build must fail
-                full_removed = root / "art-full-removed"
-                shutil.copytree(full_art, full_removed)
-                mutate_list(full_removed, "full-metadata.json", "bin.full", ["a::base_1", "a::base_2", "n::delta_1", "n::delta_2"])
+                # 2. Self-consistently forged bin.full + metadata.json against real full binary MUST FAIL
+                # because live --list of the unpacked full binary disagrees with bin.full!
+                full_forged_list = root / "art-full-forged-list"
+                shutil.copytree(full_art, full_forged_list)
+                lp = full_forged_list / "bin.full"
+                forged_names = base_tests + ["n::delta_1"]
+                lp.write_text("\n".join(forged_names) + "\n", encoding="utf-8")
+                mp = full_forged_list / "metadata.json"
+                meta = json.loads(mp.read_text(encoding="utf-8"))
+                meta["test_count"] = len(forged_names)
+                meta["list_sha256"] = MODULE.sha256_file(lp)
+                mp.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                 self.assertEqual(
                     MODULE.main([
                         "verify-native-delta-coverage",
                         "--base-artifact", str(base_art),
                         "--subset-artifact", str(subset_art),
-                        "--full-artifact", str(full_removed),
-                        "--repo-dir", str(root),
+                        "--full-artifact", str(full_forged_list),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
                     ]),
                     1,
                 )
 
-                # 3. Extra test in subset not in full build must fail
-                sub_extra = root / "art-sub-extra"
-                shutil.copytree(subset_art, sub_extra)
-                mutate_list(sub_extra, "metadata.json", "bin.feature", ["a::base_2", "n::delta_1", "n::delta_2", "n::phantom"])
+                # 3. Real subset binary missing a delta test must fail
+                sub_missing_log = make_bin_and_log("s_structure_session-sub-miss", ["a::base_2", "n::delta_1"], NATIVE_FEATURES)
+                sub_missing_art = root / "art-sub-missing"
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native", "--build-log", str(sub_missing_log), "--rust-dir", str(rust), "--out-dir", str(sub_missing_art), "--codec", "gzip"]),
+                    0,
+                )
                 self.assertEqual(
                     MODULE.main([
                         "verify-native-delta-coverage",
                         "--base-artifact", str(base_art),
-                        "--subset-artifact", str(sub_extra),
+                        "--subset-artifact", str(sub_missing_art),
                         "--full-artifact", str(full_art),
-                        "--repo-dir", str(root),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
                     ]),
                     1,
                 )
 
-                # 4. runner_environment mismatch across artifacts must fail
-                full_wrong_env = root / "art-full-env"
-                shutil.copytree(full_art, full_wrong_env)
-                mutate_list(full_wrong_env, "full-metadata.json", "bin.full", full_tests, {"runner_environment": "self-hosted"})
+                # 4. Real full binary removing a base test must fail
+                full_removed_log = make_bin_and_log("s_structure_session-full-rem", ["a::base_1", "a::base_2", "n::delta_1", "n::delta_2"], NATIVE_FULL_FEATURES)
+                full_removed_art = root / "art-full-removed"
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native-full", "--build-log", str(full_removed_log), "--rust-dir", str(rust), "--out-dir", str(full_removed_art), "--codec", "gzip"]),
+                    0,
+                )
                 self.assertEqual(
                     MODULE.main([
                         "verify-native-delta-coverage",
                         "--base-artifact", str(base_art),
                         "--subset-artifact", str(subset_art),
-                        "--full-artifact", str(full_wrong_env),
-                        "--repo-dir", str(root),
+                        "--full-artifact", str(full_removed_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+                # 5. Real subset binary introducing an extra test not in full build must fail
+                sub_extra_log = make_bin_and_log("s_structure_session-sub-extra", ["a::base_2", "n::delta_1", "n::delta_2", "n::phantom"], NATIVE_FEATURES)
+                sub_extra_art = root / "art-sub-extra"
+                self.assertEqual(
+                    MODULE.main(["package-bin", "--profile", "native", "--build-log", str(sub_extra_log), "--rust-dir", str(rust), "--out-dir", str(sub_extra_art), "--codec", "gzip"]),
+                    0,
+                )
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(sub_extra_art),
+                        "--full-artifact", str(full_art),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
+                    ]),
+                    1,
+                )
+
+                # 6. manifest_dir mismatch in full artifact must fail
+                full_bad_dir = root / "art-full-dir"
+                shutil.copytree(full_art, full_bad_dir)
+                mp2 = full_bad_dir / "metadata.json"
+                m2 = json.loads(mp2.read_text(encoding="utf-8"))
+                m2["manifest_dir"] = "/tmp/other/rust"
+                mp2.write_text(json.dumps(m2, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                self.assertEqual(
+                    MODULE.main([
+                        "verify-native-delta-coverage",
+                        "--base-artifact", str(base_art),
+                        "--subset-artifact", str(subset_art),
+                        "--full-artifact", str(full_bad_dir),
+                        "--rust-dir", str(rust),
+                        "--unpack-root", str(unpack_root),
                     ]),
                     1,
                 )

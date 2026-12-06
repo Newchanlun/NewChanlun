@@ -805,9 +805,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # #1875：完整 s_capture_native_testonly --bin（不含 s_native_delta_subset_testonly）以 -O0 编译并打包 --list，
-  #   供下方 rust-test-s-native-coverage 机械断言「base <= full（未删任何基线测试）」且「full - base == subset - base
-  #   （增量集合 100% 逐条覆盖，无遗漏）」。错峰排在 s-observer 之后，不占 Wave-1 槽位。
+  # #1875：完整 s_capture_native_testonly --bin（不含 s_native_delta_subset_testonly）以 -O0 编译并打包实二进制，
+  #   供下方 rust-test-s-native-coverage 现场解包并实时 --list 三方二进制，机械断言「base <= full（未删任何基线测试）」
+  #   且「full - base == subset - base（增量集合 100% 逐条覆盖，无遗漏）」。错峰排在 s-observer 之后，不占 Wave-1 槽位。
   rust-build-s-native-list:
     needs: [changes, s-observer]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
@@ -822,55 +822,61 @@ jobs:
     steps:
       - *rust-checkout
       - uses: ./.github/actions/rust-job-setup
-      - name: Compile full s_capture_native_testonly bin (-O0) and package --list (#1875)
+      - name: Compile full s_capture_native_testonly bin (-O0) and package binary (#1875)
         run: |
           set -euo pipefail
           ../.github/scripts/run-cargo-with-telemetry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --jobs "${CI_CARGO_JOBS:-1}"
           ../.github/scripts/cargo-eacces-retry.sh cargo test --locked --features s_session,s_capture_native_testonly,s_bin_slim_lib_testonly --bin s_structure_session --no-run --message-format=json --jobs "${CI_CARGO_JOBS:-1}" > "$RUNNER_TEMP/native-full-build.json"
-          python3 ../.github/scripts/native-prebuilt-bin.py package-list \
+          python3 ../.github/scripts/native-prebuilt-bin.py package-bin \
             --profile native-full \
             --build-log "$RUNNER_TEMP/native-full-build.json" \
             --rust-dir . \
-            --out-dir "$RUNNER_TEMP/s-native-full-list-artifact"
-      - name: Upload full Native test list (#1875)
+            --out-dir "$RUNNER_TEMP/s-native-full-bin-artifact"
+      - name: Upload full Native test binary (#1875)
         uses: actions/upload-artifact@v4
         with:
-          name: s-native-full-list
-          path: ${{ runner.temp }}/s-native-full-list-artifact
+          name: s-native-full-bin-test
+          path: ${{ runner.temp }}/s-native-full-bin-artifact
           overwrite: true
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
-  # #1875：三方列表覆盖门：机械断言完整 s_capture_native_testonly 未删除任何基线测试（base <= full），
-  #   且 rust-build-s-native-bin 窄集二进制的增量集合与全集增量逐条相等（full - base == subset - base）。
+  # #1875：三方实二进制覆盖门：在同类 runner 现场解包并校验 base / subset / full 三份实二进制（含 archive/binary SHA-256、
+  #   manifest_dir、runner_environment、features 与实时 --list），机械断言 base <= full、subset <= full 且 full - base == subset - base。
   rust-test-s-native-coverage:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     needs: [changes, rust-build-s-session-bin, rust-build-s-native-bin, rust-build-s-native-list]
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: rust
     steps:
-      - uses: actions/checkout@v4
+      - *rust-checkout
+      - name: Set up Python 3.13 (#1323)
+        uses: actions/setup-python@v5
         with:
-          sparse-checkout: .github/scripts
+          python-version: "3.13"
       - uses: actions/download-artifact@v4
         with:
           name: s-session-bin-test
-          path: ${{ runner.temp }}/s-session-base-list
+          path: ${{ runner.temp }}/s-session-base-bin
       - uses: actions/download-artifact@v4
         with:
           name: s-native-bin-test
-          path: ${{ runner.temp }}/s-native-subset
+          path: ${{ runner.temp }}/s-native-subset-bin
       - uses: actions/download-artifact@v4
         with:
-          name: s-native-full-list
-          path: ${{ runner.temp }}/s-native-full-list
-      - name: Verify base <= full and subset delta == full delta (#1875)
+          name: s-native-full-bin-test
+          path: ${{ runner.temp }}/s-native-full-bin
+      - name: Unpack all 3 binaries, live-list, and verify base <= full and subset delta == full delta (#1875)
         run: >-
-          python3 .github/scripts/native-prebuilt-bin.py verify-native-delta-coverage
-          --base-artifact "$RUNNER_TEMP/s-session-base-list"
-          --subset-artifact "$RUNNER_TEMP/s-native-subset"
-          --full-artifact "$RUNNER_TEMP/s-native-full-list"
-          --repo-dir .
+          python3 ../.github/scripts/native-prebuilt-bin.py verify-native-delta-coverage
+          --base-artifact "$RUNNER_TEMP/s-session-base-bin"
+          --subset-artifact "$RUNNER_TEMP/s-native-subset-bin"
+          --full-artifact "$RUNNER_TEMP/s-native-full-bin"
+          --rust-dir .
+          --unpack-root "$HOME/s-native-coverage-verify"
 
   # #1394/#1481/#1875：s_capture_native_testonly --bin 增量测试 6 片并行执行，直接复跑 rust-build-s-native-bin 产物。
   #   每片检出源码、校验 SHA/tree/runner_environment/manifest_dir/SHA-256 及实测 --list 逐字节一致，按同一 native-1488-locks.txt
