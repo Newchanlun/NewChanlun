@@ -9,6 +9,10 @@ inputs:
     description: "是否在 main push 的托管 runner 上缓存已编译的第三方 release 依赖（仅实际执行 --release 构建的作业/分组开启）"
     required: false
     default: "false"
+  cache-release-key-job:
+    description: "可选：复用另一作业在 main 作用域预热的 release 第三方依赖缓存（只读恢复，不覆盖原作业写入的缓存）"
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -211,7 +215,7 @@ runs:
 
     - name: Cache compiled third-party Cargo dependencies (release, main only) (#1875)
       id: cargo-deps-release-cache
-      if: runner.environment != 'self-hosted' && inputs.cache-release == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      if: runner.environment != 'self-hosted' && inputs.cache-release == 'true' && inputs.cache-release-key-job == '' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v4
       with:
         path: |
@@ -225,7 +229,7 @@ runs:
 
     - name: Restore compiled third-party Cargo dependencies (release, read-only from main) (#1875)
       id: cargo-deps-release-restore
-      if: runner.environment != 'self-hosted' && inputs.cache-release == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+      if: runner.environment != 'self-hosted' && inputs.cache-release == 'true' && (inputs.cache-release-key-job != '' || !(github.event_name == 'push' && github.ref == 'refs/heads/main'))
       uses: actions/cache/restore@v4
       with:
         path: |
@@ -235,7 +239,7 @@ runs:
           !rust/target/release/deps/libnewchan_rust*
           !rust/target/release/.fingerprint/newchan_rust-*
           !rust/target/release/.fingerprint/newchan_rust-*/**
-        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v1-${{ github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v1-${{ inputs.cache-release-key-job || github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
 
     # 遥测包装器的边界快照对 `du target` 失败即判红；拆 job 后首个 cargo 步可能就是被包装的那一步，
     # 此时 target 尚不存在，故预先建空目录（不影响构建产物）。

@@ -1103,14 +1103,34 @@ jobs:
       - name: cargo test — production_session_entry / history_simulation_entry（纯生产构建）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         # 同第 1 步：保持 --release 生产语义与第三方 release 依赖复用，跳过本仓 LLVM -O3 优化（实测 151s -> 60s）；
-        # 第 3 步真实生产二进制 nm 检查仍保持默认 release opt-level=3。
+        # #1640 真实生产二进制 nm 检查已拆至独立并行作业 rust-prod-artifact-hooks-1640，仍保持默认 release opt-level=3。
         run: ../.github/scripts/run-cargo-with-telemetry.sh cargo test --release --locked --config profile.release.package.newchan_rust.opt-level=0 --config profile.release.package.newchan_rust.codegen-units=256 --features production_session --test production_session_entry --test history_simulation_entry --jobs "${CI_CARGO_JOBS:-1}" -- --test-threads 1
 
-      # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
-      #   Cargo.toml 的 release profile 不设 strip，符号表保留。
-      # #1875：原在 economic 组（dev opt-level 1）从零冷编 release（约 190 s）；迁到本作业紧随纯生产 --release 步之后
-      #   （本步保持 Cargo.toml 默认 release opt-level=3 产物以匹配真实生产二进制，不沿用第 1 步的 opt-level=0 覆盖），
-      #   将 economic 组缩短约 190 s，并与 extras 共享同一 changes.outputs.rust 门控，同入 ci-ok / rust-green。
+  # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
+  #   Cargo.toml 的 release profile 不设 strip，符号表保留。
+  # #1875：原附于 rust-test-production-session 末尾串行执行（~110 s，使该作业总时长 ~237 s）；拆为独立错峰作业
+  #   （排在 s-observer ~49 s 之后，与 s-sequence-1488 同波，首批并发仍 ≤20），保持 Cargo.toml 默认 release opt-level=3
+  #   产物，复用 rust-test-s-session-extra-groups 在 main 预热的 s_session release 第三方依赖缓存，并同入 ci-ok / rust-green。
+  rust-prod-artifact-hooks-1640:
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        working-directory: rust
+
+    steps:
+      - *rust-checkout
+
+      - uses: ./.github/actions/rust-job-setup
+        id: setup
+        with:
+          cache-release: "true"
+          cache-release-key-job: "rust-test-s-session-extra-groups"
+
       - name: 生产增量 release 产物无测试钩子（#1640）
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         timeout-minutes: 30
@@ -1993,6 +2013,7 @@ jobs:
       - rust-test-s-native
       - rust-test-s-session-extra-groups
       - rust-test-production-session
+      - rust-prod-artifact-hooks-1640
       - s-sequence-1488
       - s-fields-native-1488
       - s-fields-native-1488-lib
@@ -2016,7 +2037,7 @@ jobs:
           # 允许 skipped；test（含 test_retired_references.py 与 test_tb02c_node_stdin.py）始终要求 success。
           rust_jobs = {"rust-check", "rust-check-s-incremental", "rust-test-default", "rust-test-s-session", "rust-test-s-session-coverage",
                        "rust-build-s-native-bin", "rust-build-s-session-base-list", "rust-test-s-native",
-                       "rust-test-s-session-extra-groups", "rust-test-production-session",
+                       "rust-test-s-session-extra-groups", "rust-test-production-session", "rust-prod-artifact-hooks-1640",
                        "s-sequence-1488", "s-fields-native-1488", "s-fields-native-1488-lib"}
           formal_skip_non_rust = {"s-observer", "fixture-drift", "sandcastle-ts", "deepagents-pilot"}
           bad = {name: r for name, r in results.items()
@@ -2048,6 +2069,7 @@ jobs:
       - rust-test-s-native
       - rust-test-s-session-extra-groups
       - rust-test-production-session
+      - rust-prod-artifact-hooks-1640
       - s-sequence-1488
       - s-fields-native-1488
       - s-fields-native-1488-lib
