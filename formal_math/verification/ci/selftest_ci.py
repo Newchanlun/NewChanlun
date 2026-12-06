@@ -95,10 +95,132 @@ def copy_tree_files(src_root, dst_root):
             os.chmod(dst, 0o644)
 
 
+EXPECTED_PRT_TYPES = ["opened", "synchronize", "reopened"]
+
+
+def _strip_yaml_comment(line):
+    in_single = False
+    in_double = False
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "\\" and in_double:
+            i += 2
+            continue
+        elif ch == "#" and not in_single and not in_double:
+            if i == 0 or line[i - 1].isspace():
+                return line[:i]
+        i += 1
+    return line
+
+
+def _extract_prt_types_no_yaml(wf):
+    """无 PyYAML 时从实际 on.pull_request_target 区块解析 types 列表（剔除注释并拒绝重复块）。"""
+    lines = wf.splitlines()
+    on_indent = None
+    prt_indent = None
+    found_on = 0
+    found_prt = 0
+    found_types = None
+    i = 0
+    while i < len(lines):
+        raw = _strip_yaml_comment(lines[i]).rstrip()
+        if not raw.strip():
+            i += 1
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        stripped = raw.lstrip(" ")
+        if on_indent is None:
+            if indent == 0 and stripped == "on:":
+                found_on += 1
+                on_indent = 0
+            i += 1
+            continue
+        if indent <= on_indent:
+            on_indent = None
+            prt_indent = None
+            if indent == 0 and stripped == "on:":
+                found_on += 1
+                on_indent = 0
+            i += 1
+            continue
+        if prt_indent is None:
+            if stripped == "pull_request_target:":
+                found_prt += 1
+                prt_indent = indent
+            i += 1
+            continue
+        if indent <= prt_indent:
+            prt_indent = None
+            if stripped == "pull_request_target:":
+                found_prt += 1
+                prt_indent = indent
+            i += 1
+            continue
+        if stripped.startswith("types:"):
+            assert found_types is None, "pull_request_target 下存在重复的 types 键"
+            val = stripped[len("types:"):].strip()
+            if val:
+                assert val.startswith("[") and val.endswith("]"), f"无法解析内联 types: {val}"
+                inner = val[1:-1].strip()
+                items = [x.strip().strip("'\"") for x in inner.split(",") if x.strip()] if inner else []
+                found_types = items
+                i += 1
+            else:
+                items = []
+                types_indent = indent
+                i += 1
+                while i < len(lines):
+                    sub_raw = _strip_yaml_comment(lines[i]).rstrip()
+                    if not sub_raw.strip():
+                        i += 1
+                        continue
+                    sub_indent = len(sub_raw) - len(sub_raw.lstrip(" "))
+                    sub_stripped = sub_raw.lstrip(" ")
+                    if sub_indent <= types_indent:
+                        break
+                    assert sub_stripped.startswith("- "), f"无法解析块级 types 项: {sub_stripped}"
+                    items.append(sub_stripped[2:].strip().strip("'\""))
+                    i += 1
+                found_types = items
+            continue
+        i += 1
+    assert found_on == 1, f"顶层 on 块数异常: {found_on}"
+    assert found_prt == 1, f"on.pull_request_target 块数异常: {found_prt}"
+    assert found_types is not None, "on.pull_request_target 缺少 types"
+    return found_types
+
+
 def test_t1_workflow_and_shell(repo):
     wf_path = os.path.join(repo, ".github", "workflows", "formal-math.yml")
     with open(wf_path, encoding="utf-8") as f:
         wf = f.read()
+
+    # 无 PyYAML 解析器正反控（含注释伪造反例），无论本机是否装 PyYAML 均执行。
+    assert _extract_prt_types_no_yaml(wf) == EXPECTED_PRT_TYPES, (
+        f"无 PyYAML 解析结果不符: {_extract_prt_types_no_yaml(wf)}"
+    )
+    spoof_comment = wf.replace(
+        "types: [opened, synchronize, reopened]",
+        "types: [opened, reopened] # types: [opened, synchronize, reopened]",
+        1,
+    )
+    assert spoof_comment != wf, "未能构造注释伪造反例"
+    assert _extract_prt_types_no_yaml(spoof_comment) == ["opened", "reopened"], (
+        "无 PyYAML 解析器被行尾注释欺骗"
+    )
+    with_ready = wf.replace(
+        "types: [opened, synchronize, reopened]",
+        "types: [opened, synchronize, reopened, ready_for_review]",
+        1,
+    )
+    assert "ready_for_review" in _extract_prt_types_no_yaml(with_ready), (
+        "无 PyYAML 解析器未检出 ready_for_review"
+    )
 
     # 若有 PyYAML 则同时做语法解析
     try:
@@ -112,7 +234,7 @@ def test_t1_workflow_and_shell(repo):
         prt_cfg = on_block.get("pull_request_target") or {}
         assert "paths" not in prt_cfg, "pull_request_target 禁止 paths 过滤"
         prt_types = prt_cfg.get("types") or []
-        assert prt_types == ["opened", "synchronize", "reopened"], (
+        assert prt_types == EXPECTED_PRT_TYPES, (
             f"pull_request_target.types 应避免 ready_for_review 重复触发重型作业，实际: {prt_types}"
         )
         assert "paths" not in (on_block.get("push") or {}), "push 禁止 paths 过滤"
@@ -146,8 +268,7 @@ def test_t1_workflow_and_shell(repo):
                     assert not bad_expr.search(step["run"]), f"{jname} step.run 含未隔离表达式: {step['name']}"
     except ImportError:
         assert "pull_request_target:" in wf
-        assert "types: [opened, synchronize, reopened]" in wf, "pull_request_target.types 应仅含 opened/synchronize/reopened"
-        assert "ready_for_review" not in wf, "pull_request_target 不应含 ready_for_review 重复触发"
+        assert _extract_prt_types_no_yaml(wf) == EXPECTED_PRT_TYPES, "pull_request_target.types 应仅含 opened/synchronize/reopened"
         assert not re.search(r"(?m)^\s*paths(?:-ignore)?:", wf)
         assert "environment: formal-math-trusted-change" in wf
         assert wf.count("::add-mask::$auth") == 2
