@@ -2,7 +2,9 @@
 
 ## 一、总评
 
-本次审计绑定主干 `405fb24662acd41e689149b9f3dd318ab6b2e6e9` 与送审目录的 `proto.patch.txt`。本报告分项落盘，总评在核对结束后补齐。
+本次审计绑定主干 `405fb24662acd41e689149b9f3dd318ab6b2e6e9` 与送审目录的 `proto.patch.txt`。**本轮不予原稿 PASS。保留核心数学设计，修订后以乙路线落地。** 推荐保留起笔方向，另存首尾价和两项段内证书；背驰帧的三处净向判断不扩大到买卖点或教义外缘。原型 61/61 冷编零告警，81 项语句锁变化逐名对上。旧四条奇偶命题未改，同基底规范切点的不变性有证明和独立行情对照。
+
+落地前须完成四项：把“公开签名零修改”收窄到手写普通定义、列出两个构造器与 directed 投影；按 R4、R5、R6、R8 改正窗口、规则前提、行情来源、见证范围与台账文字；用 R9 已实编的四步替换“撤七模块或松门禁”的二选一；把 R10 的内核反例列入 #2474 的联合验收。不要求等待 #2474 后续算法裁定才落 #2500。
 
 ## 二、R1 至 R10 逐项
 
@@ -14,7 +16,7 @@
 
 ### R2　支持但须加限定
 
-源码层所有原有手写独立 `theorem` 的陈述、手写普通 `def` 的签名均保留，未发现削弱其假设或结论。**全部公开接口不变则不成立。** `Seg.mk` 由 3 个数据及证明字段增至 7 个，`DirectedEndpoints.mk` 由 5 个增至 6 个，公开证明投影 `DirectedEndpoints.directed` 改了返回命题；不能把它们从调用方迁移成本里扣掉。归纳器和自动等式引理也变。对 59 个基准模块的 5,351 个内核常量按模块、种类、宇宙参数数目和规范化类型逐名比对，全部例外及对应模块见 `logs/types.txt`，包括未受锁的 `Seg.mapEmb.eq_1` 与 `BlockRule.coarsen.eq_1`。这是类型比对，函数体和依赖定义改义另计。
+源码层所有原有手写独立 `theorem` 的陈述、手写普通 `def` 的签名均保留，未发现削弱其假设或结论。**全部公开接口不变则不成立。** `Seg.mk` 由 3 个字段增至 7 个（新增两价、两证），`DirectedEndpoints.mk` 由 5 个增至 6 个，公开证明投影 `DirectedEndpoints.directed` 改了返回命题；不能把它们从调用方迁移成本里扣掉。归纳器和自动等式引理也变。对 59 个基准模块的 5,351 个内核常量按模块、种类、宇宙参数数目和规范化类型逐名比对，共有 32 个同名条目的类型变化（18 个定理、10 个定义、2 个构造器、2 个递归器），另有 7 个旧名消失（6 个定理、1 个定义）；全部例外及对应模块见 `logs/types.txt`，包括未受锁的 `Seg.mapEmb.eq_1` 与 `BlockRule.coarsen.eq_1`。这是类型比对，函数体和依赖定义改义另计。
 
 逐文件的旧源码修改如下；其余 49 个旧内容模块源码逐字节相同。
 
@@ -64,7 +66,7 @@
 **算法没换，不等于无前提的跨版本 Lean 等式。** 直接比较两树，Center/Center、Level/CarryNine、NoCap、SameLevel、Tower、Canonical、TrendType 文件均逐字节相同；Divergence.trendSide 也未改。coarsen 改了，但原有三个投影的公式未改。新证明里的 SameDirRange 是整张表逐位同起笔、同值域，不要求同来源或同端价。它比较新表示中的两份输入。跨版结论还用到：擦去新增字段后的输入和逐块粗化仍给出旧表示的三个投影，不是调用一次新定理就比较了两个版本。
 
 * 成核：对任意 i，canSeedCenter_eq_of_sameDirRange 保布尔成核值；window?_zZone_eq_of_sameDirRange 对任意 i、j 保窗口的成功或失败，成功时核、普通外缘及 zZone 相同，不是整个 Center 的记录相等。
-* 三条块规则和切点：coarsen_sameDirRange 保成功或失败并保输出起笔和值域。DirRangeRule 要求任意同方向值域输入上 rank 和 confirmed 都相同；CarryNine 任意参数成立，NoCap 对该声明实际的宇宙成立，SameLevel 的一般提升要求子规则具有该性质。tower_valid_canonical_eq_of_sameDirRange 还以相同 cuts 比较有效性和局部规范性；localCanonical_cuts_eq_of_sameDirRange 则从两份已存在的局部规范分解和该规则性质推出 cuts 相等，不预设同 cuts，也不负责存在。存在唯一另由 CanonicalTowerExistence 的既有闭环实例在新旧两边按原前提编过（固定版第 338 至 376 行），不是对任意规则、任意带端价的输入凭空给出规范塔。完整定理头见 R6 附件。
+* 三条块规则和切点：coarsen_sameDirRange 保成功或失败并保输出起笔和值域。DirRangeRule 要求任意同方向值域输入上 rank 和 confirmed 都相同；CarryNine 任意参数成立，NoCap 对该声明实际的宇宙成立，SameLevel 的一般提升要求子规则具有该性质。tower_valid_canonical_eq_of_sameDirRange 还以相同 cuts 比较有效性和局部规范性；localCanonical_cuts_eq_of_sameDirRange 则从两份已存在的局部规范分解和该规则性质推出 cuts 相等，不预设同 cuts，也不负责存在。存在唯一另由 CanonicalTowerExistence 的既有闭环实例在新旧两边按原前提编过（固定版第 338 至 376 行：任意参数九段、Type 0 无上限、二者为子规则的同级别、目标深度 0 任意子规则；均为给定历史和抽取器）。三条规则的五项接口律沿用原陈述，其中四个等式证明体按 R2 适配，不是对任意规则、任意带端价的输入凭空给出规范塔。完整定理头见 R6 附件。
 * 实测：独立重新编译 C++ 对照器，按原种子 2026120504 重放了全部 100,000 条 60 段折线和 126 段 BTC 样本。三种规则各有 100,000/100,000 条切点一致。默认九段成核差 0/6,715,083、zZone 差 0/36,648,113，715,083 个上层块中 139,054 个逆向、34,676 个平端。BTC 默认九段为 0/143 与 0/719，17 个上层块中 6 个逆向；另两规则在该 BTC 样本没有上层块。逐规则分母见 `logs/sample.log`。这是共用窗口与选择逻辑的 C++ 模型对照，不是两个 Lean 可执行文件分别跑了十万条，也不是行情信号覆盖率。BTC 端点与极值取自行情段的保序编码，504 个点是供构帧的合成历史，不是 504 根原始一分钟收盘。
 * B.5 对 SameLevel(0) 未见逆向的成因有误。单靠奇数段并不足够：[2,3,0,1] 的三段严格交替、首笔向上、净价却向下。若另有三段共同交集，首段下界为起价、末段上界为止价，交集非空才推出起价不高于止价；向下情形对称。样本读数保留，解释应改。
 
@@ -102,7 +104,7 @@
 |Fm2500RealEndpoints:578 至 596|mkQuadSeg 对非法元组并不报错，而返回零价替代段；说明前提。BTC 的合法性有内核检查，实际行情见证未走替代分支。不要把这个测试助手作为任意实测数据的无损入口。|
 |DESIGN A.3、A.5、A.7、B.2、B.4、B.5、C.3|依 R2、R4、R5、R6、R7 修正公开接口、方向消费者、平端对整窗的说法、计数和奇数段解释；ForceWindow.ofDecomp? 的归属是 Potential.lean:27。|
 
-逐项对照固定版 HISTORY.md:13、19、25、35、38 及 formalization.yaml 对应 id。**B-9 必改**：区分塔算法只读方向和值域与段对象另携两价；补粗化首末、真共端前提及区间基底的代填，不顺手改 #2474 的裁定。**B-15 必改**：明确三处比较及平端局部门，构帧不等于信号、不等于规范账本。**B-21 可短引 B-15**：本票没有证明小转大或 trendEndClassify 的新关系，保留该项现有独立归类线。**B-32 可短引新定理**：两份局部规范分解在所列规则条件下切点相同，而非新构的帧已拿到这些切点。**B-38 应明确保留旧口径**：zSegs 仍按起笔，zZone 不改，没有新定教义外缘。两份台账保持一致；A.8 是将来建议，原型补丁未改台账；A.9 的路径表提了前四类中的若干项却漏列自己承诺的 B-32。
+逐项对照固定版 HISTORY.md:13、19、25、35、38 及 formalization.yaml 对应 id。**B-9 必改**：区分塔算法只读方向和值域与段对象另携两价；补粗化首末、真共端前提及区间基底的代填，不顺手改 #2474 的裁定。**B-15 必改**：明确三处比较及平端局部门，构帧不等于信号、不等于规范账本。**B-21 可短引 B-15**：本票没有证明小转大或 trendEndClassify 的新关系，保留该项现有独立归类线。**B-32 可短引新定理**：两份局部规范分解在所列规则条件下切点相同，而非新构的帧已拿到这些切点。**B-38 应明确保留旧口径**：zSegs 仍按起笔，zZone 不改，没有新定教义外缘。两份台账保持一致；A.8 是将来建议，原型补丁未改台账；A.9 的 PR-2 列了 B-9、B-15、B-21、B-38，却漏列自己承诺的 B-32。
 
 ### R9　不支持原稿的二选一，推荐乙
 
@@ -119,7 +121,7 @@
 |3．decl|Chan/Defs/{Alt/Basic,Base/Segment,Dynamics/Divergence,Level/Rule,Signal/Phase}.lean、statement-lock.json、formalization.yaml、HISTORY.md|加字段及绑定；ofBounds 开始存两价；fromSeg 改读记录。五个调用文件与第 2 步逐字节相同，在新结构上全部通过。台账按 R8 写定义现状，不预报第 4 步已合入。相对第 2 步 48 改、6 删、35 增。|
 |4．proof|Chan/Proofs/RealEndpoints.lean、ChanTest/Fm2500RealEndpoints.lean|移入新定理及内核见证。见证 prices_getElem 的证明须再展开 Seg.ofBounds；首次移入实测该处红，补展开后全量 61/61。锁 0/0/0。|
 
-第 2 步的四个关键证明不是改陈述：两条 coarsen 交换律把原包络等式与 getLast_map 并用，通过 fromSeg 的出口投影取得末段对应关系；映射单射用序反射恢复相等、镜像单射恢复上下界并保留其余投影相等。后两条不再按固定字段数拆尽全部等式。prices 保留相邻原价 a、b；counterRow 仍手写 [0,3] 和独立期望端价 0、2，不以被测函数重算期望值。控件代码和两侧逐字节比对见 `scripts/bridge.py`、`stages/02-proof.patch.txt`、`logs/stages.log`。四份补丁顺次试贴成功，最终源码与实编副本一致；见 `logs/stage-apply.log`。
+第 2 步的四个关键证明不是改陈述：两条 coarsen 交换律把原包络等式与 getLast_map 并用，通过 fromSeg 的出口投影取得末段对应关系；映射单射用序反射恢复相等、镜像单射恢复上下界并保留其余投影相等。后两条不再按固定字段数拆尽全部等式。prices 保留相邻原价 a、b；counterRow 仍手写 [0,3] 和独立期望端价 0、2，不以被测函数重算期望值。迁移代码和两侧逐字节比对见 `scripts/bridge.py`、`stages/02-proof.patch.txt`、`logs/stages.log`。四份补丁顺次试贴成功，最终源码与实编副本一致；见 `logs/stage-apply.log`。
 
 这条路线最终相对固定基准为 **44 改、2 删、39 增，3,461 把锁**，不是将每张 PR 的变化数直接相加，也不是原型的 3,457。中间助手的派生项在第 3 步更新或消失。每张实际 PR 仍由其头提交跑受信 Linux 七步门禁及独审；Mac 的分步实编不代替 CI。若项目要求事后用完成时态登记 proof 的提交号，可再做纯文本 decl 台账收尾，零锁，不是跨结构编译的前置条件。
 
@@ -134,3 +136,23 @@
 **结论分两层。** ① 对两稿的联合副本，Segment.toSeg 的首笔起点价与末笔止点价公式仍以 rfl 成立。我还单独证明了对任意配置、任意笔表、任意起点，parseSegments 与 trace.map toSeg 逐项的入口、出口、包络和来源完全相同。见 `scripts/JointEndpoints.lean`、`logs/joint-endpoints.log`。② 包含 dir 的原全记录等式对联合副本则**为假，不只是旧证明编不过**。从 12 个顶点 [9,5,8,4,12,5,9,7,11,4,6,1] 解析出笔，将下标 4 笔的起分型下标加一并重造该笔的合法见证，保持价格与单笔类型有效，但打断它与前笔的分型共端。旧定理允许任意 List (Pen P)，所以这属于其量化域。联合副本主配置原始 trace 剩下两段，起笔下标 [0,8]，方向 [下,下]；parseSegments 强制为 [下,上]。两边的真实端价仍同为 [(36,16),(44,4)]。完整不等式由内核证明，见 `scripts/TraceCounter.lean`、`logs/trace-counter.log`。这个反例不声称正常 parsePens 输出一定出现同向相邻段。
 
 #2474 的实施者须以该反例作回归，明确并验证原始切片不能成段时是停止还是允许丢行继续，及所有配置、所有原有输入的方向契约。若维持 #2500 的公开全称式，就必须让最终 trace 所有相邻段的起笔交替；若只保证合法笔链，需显式裁定收窄契约，另保上面的无前提端价透传定理，不能静默给 parse_records_exact 加前提。两票不应各自提交一份从旧基线生成的最终 statement-lock.json。
+
+## 三、清单之外的发现
+
+1. 端价绑定和行情来源是不同保证。生产线段、纯区间基底和测试的四点展开都可产生同类型的 Seg；只有相应构造或历史证书说明“真实”针对的是什么。设计稿已说明行情四点展开，此说明应与 BTC 见证一起保留。
+2. 随机实验中的 all_layers_directed_ok 只算端价在界及有向不等式；已按两价选方向后，该不等式自动为真。它没有运行 Lean 的历史、账本或信号判定。要复述这列，用“全层段端价相容”，不要用“实际背驰信号覆盖”。
+3. 迁移时不要将 Seg 的整记录相等当作“相同方向和值域”的同义词；新表示还比较两价。需要只读形状的结论应使用 SameDirRange；需要真实账本的结论则不应擦去两价。R2 的测试助手与 R4 的中枢覆盖分别示范了这两个边界。
+
+## 四、产物与日志位置、镜像提交 SHA
+
+审计根目录：`/Volumes/AgentStorage/fm/tmp/fm-pre-2500-design-audit/`。复算入口见 `REPRO.md`。
+
+|用途|可消费的产物|
+|:---|:---|
+|复核原型与公开接口|`logs/pinned.txt`、`logs/independent-clean.log`、`logs/hygiene.txt`、`logs/types.txt`、`logs/axioms.log`、`logs/ax-coverage.txt`|
+|复核方向与数值|`scripts/DirectionProbe.lean`、`logs/dir-source.txt`、`logs/dir-kernel.txt`、`logs/sample.log`、`logs/lean-samples.log` 及两份逐窗输出|
+|复核命题、文档及锁|`logs/theorem-statements.txt`、`logs/docstrings.txt`、`logs/quotes.txt`、`logs/locks.json`、`logs/lock-compare.txt`|
+|采用乙|`stages/01-decl.patch.txt` 至 `04-proof.patch.txt`；`logs/pr1-build.log`、`logs/bridge-old-r5.log`、`logs/bridge-new-final.log`、`logs/stages.log`、`logs/stage-apply.log`|
+|与 #2474 交接|`evidence/joint-step5.patch.txt`、`scripts/JointEndpoints.lean`、`scripts/TraceCounter.lean`、`logs/joint.log`、`logs/joint-endpoints.log`、`logs/trace-counter.log`|
+
+镜像分支 `wip/fm-pre-research-mirror`，提交标题 `mirror(pre-research): 2500-design-audit`，报告路径 `pre-research/fm-pre-2500-design-audit/AUDIT.md`。镜像内可用 `git log -1 --format=%H -- pre-research/fm-pre-2500-design-audit/AUDIT.md` 取本版提交号；本机报告在推送完成后回填实值。

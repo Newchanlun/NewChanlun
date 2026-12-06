@@ -1303,4 +1303,4 @@ theorem crosscheck_btc_full_126_regroup_drop :
 
 - 同步命令：`/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "2476-step2"`（目标分支 `wip/fm-pre-research-mirror`）。
 - 同步日志：`logs/mirror.log`。
-- 镜像提交 SHA：待首次同步后回填。
+- 完整产物首次推送提交 SHA：`03e342ff65b3ed958194359364b194ff5793d4cb`（包含全部 Lean 模块、脚本、日志、基线与产物 sha256 清单及本报告主体；回填本行与 `logs/mirror.log` 后的最终镜像提交 SHA 见本地 `logs/mirror.log` 与会话最终回报）。

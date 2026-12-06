@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,json
-src=Path('../fm-pre-2500-design/scripts/check_invariants_2500.cpp').read_text()
+src=Path('../fm-pre-2500-design/scripts/check_invariants_2500.cpp.txt').read_text()
 src=src.replace('numThreads = 4','numThreads = 1').replace('perThread = 25000','perThread = 1').replace('      evaluate(stOld, stNew, R_C9, c9[tid]);','''      std::cout<<"P ";for(auto x:ps)std::cout<<x<<" ";std::cout<<"\\n";
       for(const auto& row:runOld(stOld,R_C9).rawCuts){std::cout<<"C ";for(auto x:row)std::cout<<x<<" ";std::cout<<"\\n";}
       evaluate(stOld, stNew, R_C9, c9[tid]);''')
