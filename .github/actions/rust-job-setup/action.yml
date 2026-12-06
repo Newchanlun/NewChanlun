@@ -183,7 +183,7 @@ runs:
     #   Belay 实测恢复 s-session-v1 后默认特性测试仅需重编 hashbrown，pyo3/syn/serde/serde_json/sha2/tempfile 全命中。
     - name: Cache compiled third-party Cargo dependencies (dev, main only) (#1875)
       id: cargo-deps-dev-cache
-      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && github.job != 'rust-check-s-incremental' && github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/cache@v4
       with:
         path: |
@@ -197,7 +197,7 @@ runs:
 
     - name: Restore compiled third-party Cargo dependencies (dev, read-only from main) (#1875)
       id: cargo-deps-dev-restore
-      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && (github.job == 'rust-test-default' || !(github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && (github.job == 'rust-test-default' || github.job == 'rust-check-s-incremental' || !(github.event_name == 'push' && github.ref == 'refs/heads/main'))
       uses: actions/cache/restore@v4
       with:
         path: |
