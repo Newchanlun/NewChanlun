@@ -1,0 +1,180 @@
+--- trial/Chan/Proofs/InterfaceLaws.lean	2026-12-05 18:38:29
++++ research/Dual2493/PartB2InterfaceLaws.lean	2026-12-05 18:10:26
+@@ -18,7 +18,7 @@
+ 
+ @[expose] public section
+ 
+-namespace Chan.Proofs.InterfaceLaws
++namespace Dual2493.PartB2.InterfaceLaws
+ 
+ open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level Chan.Defs.Order Chan.Defs.Path
+ open Chan.Proofs.CanonicalTower
+@@ -280,15 +280,27 @@
+   by_cases hij : i < j
+   · simp [hij, hj, show j ≤ ys.length by omega, extract_prefix h hj]
+   · simp [hij]
++
++private theorem seg_ext {A : Type _} [LinearOrder A] {s1 s2 : Seg A}
++    (hd : s1.dir = s2.dir) (hr : s1.range = s2.range) (hsp : s1.source = s2.source)
++    (hen : s1.entry = s2.entry) (hex : s1.exit = s2.exit) : s1 = s2 := by
++  cases s1; cases s2; simp only at hd hr hsp hen hex
++  subst hd; subst hr; subst hsp; subst hen; subst hex; rfl
++
++private theorem getLast_map_cons {α β : Type _} (g : α → β) (a : α) (tl : List α) :
++    (g a :: tl.map g).getLast (List.cons_ne_nil _ _) = g ((a :: tl).getLast (List.cons_ne_nil _ _)) := by
++  induction tl generalizing a with
++  | nil => rfl
++  | cons b bs ih => simpa using ih b
+ 
+ theorem nineAt_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed : Nat}
+     (hb : seed + 9 ≤ xs.length) : nineAt ys seed = nineAt xs seed := by
+   unfold nineAt
+   dsimp only
+   rw [window?_prefix h hb,
+-      coarsen_prefix h (by omega) .firstSegment,
+-      coarsen_prefix h (by omega) .firstSegment,
+-      coarsen_prefix h hb .firstSegment]
++      coarsen_prefix h (by omega) .dualTrack,
++      coarsen_prefix h (by omega) .dualTrack,
++      coarsen_prefix h hb .dualTrack]
+ 
+ theorem earlyTimingPullback_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed j : Nat}
+     (hj : j ≤ xs.length) : earlyTimingPullback ys seed j = earlyTimingPullback xs seed j := by
+@@ -544,17 +556,27 @@
+         | cons s ss ih => simp [Seg.mapEmb, ih]
+       simp only [hmap, ← List.map_map, hfold]
+       cases dir
+-      simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, Option.some.injEq]
+-      rw [mapBarEmb_hullInterval]
++      simp only [Option.some.injEq]
++      have hlast := getLast_map_cons (Seg.mapEmb f) a tail
++      apply seg_ext
++      · dsimp only
++        rw [hlast]
++        simp only [CoarseDirPolicy.dirOf, Seg.mapEmb, emb_lt_iff]
++      · simp only [Seg.mapEmb]; exact mapBarEmb_hullInterval f a.range (tail.map Seg.range)
++      · simp only [Seg.mapEmb]
++      · rfl
++      · dsimp only
++        rw [hlast]
++        rfl
+   · rfl
+ 
+ theorem nineAt_mapEmb (xs : List (Seg A)) (i : Nat) :
+     nineAt (xs.map (Seg.mapEmb f)) i = nineAt xs i := by
+   unfold nineAt
+   simp only [window?_mapEmb, Option.isSome_map, coarsen_mapEmb]
+-  cases BlockRule.coarsen xs i (i + 3) .firstSegment <;>
+-  cases BlockRule.coarsen xs (i + 3) (i + 6) .firstSegment <;>
+-  cases BlockRule.coarsen xs (i + 6) (i + 9) .firstSegment <;> try rfl
++  cases BlockRule.coarsen xs i (i + 3) .dualTrack <;>
++  cases BlockRule.coarsen xs (i + 3) (i + 6) .dualTrack <;>
++  cases BlockRule.coarsen xs (i + 6) (i + 9) .dualTrack <;> try rfl
+   rename_i a b c
+   simp only [Option.map_some, Seg.mapEmb]
+   congr 1
+@@ -630,15 +652,15 @@
+ 
+ theorem seg_mapEmb_inj : Function.Injective (Seg.mapEmb f) := by
+   intro s1 s2 hs
+-  cases s1 with | mk d1 r1 sp1 =>
+-  cases s2 with | mk d2 r2 sp2 =>
+-  cases r1 with | mk l1 h1 o1 =>
+-  cases r2 with | mk l2 h2 o2 =>
+-  simp only [Seg.mapEmb, mapBarEmb, Seg.mk.injEq, Bar.mk.injEq] at hs
+-  obtain ⟨rfl, ⟨hl, hh⟩, rfl⟩ := hs
+-  have hlo : l1 = l2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hl)) ((f.le_iff _ _).1 (le_of_eq hl.symm))
+-  have hhi : h1 = h2 := le_antisymm ((f.le_iff _ _).1 (le_of_eq hh)) ((f.le_iff _ _).1 (le_of_eq hh.symm))
+-  subst hlo; subst hhi; rfl
++  have finj : ∀ x y : A, f.apply x = f.apply y → x = y := fun x y h =>
++    le_antisymm ((f.le_iff _ _).1 (le_of_eq h)) ((f.le_iff _ _).1 (le_of_eq h.symm))
++  have hd : s1.dir = s2.dir := congrArg (fun s : Seg B => s.dir) hs
++  have hlo : s1.range.lo = s2.range.lo := finj _ _ (congrArg (fun s => s.range.lo) hs)
++  have hhi : s1.range.hi = s2.range.hi := finj _ _ (congrArg (fun s => s.range.hi) hs)
++  have hsp : s1.source = s2.source := congrArg (fun s : Seg B => s.source) hs
++  have hen : s1.entry = s2.entry := finj _ _ (congrArg Seg.entry hs)
++  have hex : s1.exit = s2.exit := finj _ _ (congrArg Seg.exit hs)
++  exact seg_ext hd (bar_ext hlo hhi) hsp hen hex
+ 
+ theorem thirdShapeAt_mapEmb (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
+     (centerMapEmb f z).thirdShapeAt d (xs.map (Seg.mapEmb f)) k = z.thirdShapeAt d xs k := by
+@@ -1006,8 +1028,24 @@
+         | cons s ss ih => simp [dualSeg, ih]
+       simp only [hmap, ← List.map_map, hfold]
+       cases dir
+-      simp only [CoarseDirPolicy.dirOf, dualSeg, Option.some.injEq]
+-      rw [dualBar_hullInterval]
++      simp only [Option.some.injEq]
++      have hlast := getLast_map_cons (dualSeg (P := A)) a tail
++      apply seg_ext
++      · dsimp only
++        rw [hlast]
++        simp only [CoarseDirPolicy.dirOf, dualSeg, OrderDual.toDual_lt_toDual]
++        by_cases h1 : a.entry < ((a :: tail).getLast (List.cons_ne_nil a tail)).exit
++        · have h2 : ¬ ((a :: tail).getLast (List.cons_ne_nil a tail)).exit < a.entry := lt_asymm h1
++          simp [h1, h2, Dir.flip]
++        · by_cases h2 : ((a :: tail).getLast (List.cons_ne_nil a tail)).exit < a.entry
++          · simp [h1, h2, Dir.flip]
++          · simp [h1, h2]
++      · simp only [dualSeg]; exact dualBar_hullInterval a.range (tail.map Seg.range)
++      · simp only [dualSeg]
++      · rfl
++      · dsimp only
++        rw [hlast]
++        rfl
+   · rfl
+ 
+ theorem nineAt_dual (xs : List (Seg A)) (i : Nat) :
+@@ -1015,9 +1053,9 @@
+   unfold nineAt
+   dsimp only
+   simp only [window?_dual, Option.isSome_map, coarsen_dual]
+-  cases BlockRule.coarsen xs i (i + 3) .firstSegment <;>
+-  cases BlockRule.coarsen xs (i + 3) (i + 6) .firstSegment <;>
+-  cases BlockRule.coarsen xs (i + 6) (i + 9) .firstSegment <;> rfl
++  cases BlockRule.coarsen xs i (i + 3) .dualTrack <;>
++  cases BlockRule.coarsen xs (i + 3) (i + 6) .dualTrack <;>
++  cases BlockRule.coarsen xs (i + 6) (i + 9) .dualTrack <;> rfl
+ 
+ theorem dir_flip_inj (a b : Dir) : a.flip = b.flip ↔ a = b := by
+   cases a <;> cases b <;> decide
+@@ -1115,9 +1153,13 @@
+     have := congrArg (fun s => OrderDual.ofDual s.range.lo) hs
+     simpa [dualSeg, dualBar] using this
+   have hsp : s1.source = s2.source := congrArg (fun s : Seg (OrderDual A) => s.source) hs
+-  cases s1; cases s2
+-  have hr := bar_ext hlo hhi
+-  cases hd; cases hr; cases hsp; rfl
++  have hen : s1.entry = s2.entry := by
++    have := congrArg (fun s => OrderDual.ofDual s.entry) hs
++    simpa [dualSeg] using this
++  have hex : s1.exit = s2.exit := by
++    have := congrArg (fun s => OrderDual.ofDual s.exit) hs
++    simpa [dualSeg] using this
++  exact seg_ext hd (bar_ext hlo hhi) hsp hen hex
+ 
+ theorem thirdShapeAt_dual (z : Center A) (d : Dir) (xs : List (Seg A)) (k : Nat) :
+     z.dual.thirdShapeAt d (xs.map dualSeg) k = z.thirdShapeAt d.flip xs k := by
+@@ -1246,11 +1288,12 @@
+           cases xs[k + 1]? with
+           | none => rfl
+           | some back =>
+-            simp only [Option.map_some, Option.bind_some, dualSeg, thirdAt_dual,
++            simp only [Option.map_some, Option.bind_some, thirdAt_dual,
+               hasExpansionAfter_dual, dual_start]
+-            cases back.dir <;>
+-              (simp only [Dir.flip, Center.leavesUp, Center.leavesDown, strictAbove, strictBelow,
+-                dual_core, dualBar, OrderDual.toDual_lt_toDual]; rfl)
++            change (let d := back.dir.flip.flip; _) = _
++            cases hbd : back.dir <;>
++              (simp only [hbd, Dir.flip, Center.leavesUp, Center.leavesDown, strictAbove, strictBelow,
++                dual_core, dualSeg, dualBar, OrderDual.toDual_lt_toDual]; rfl)
+ 
+ theorem firstOnlineBreakOrExpand?_dual (xs : List (Seg A)) (seed : Nat) (req : Bool) :
+     firstOnlineBreakOrExpand? (xs.map dualSeg) seed req =
+@@ -2031,4 +2074,4 @@
+ end SameLevelLaws
+ 
+ 
+-end Chan.Proofs.InterfaceLaws
++end Dual2493.PartB2.InterfaceLaws

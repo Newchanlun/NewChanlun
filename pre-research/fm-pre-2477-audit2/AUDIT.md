@@ -178,3 +178,5 @@ BTC：对给定的 126 段跑 126 个非空后缀，C++ 与独立执行的 Lean 
 | 独立用 Lean 遍历七列及全部 126 个行情后缀 | `formal_math/AuditBTC.lean`、`formal_math/AuditBTCPoint.lean` | `logs/btc_lean.log`、`logs/btc_point.log` |
 
 镜像分支：`wip/fm-pre-research-mirror`，目录 `pre-research/fm-pre-2477-audit2/`。本次归档提交的完整 SHA 以同步脚本推送回执和本地文末记录为准。镜像内可用 `git log -1 --format=%H --fixed-strings --grep="mirror(pre-research): 2477-audit2"` 查询本次归档。
+
+本地推送回执：审计正文与日志归档于镜像提交 `dfc41b2ac32fd1be53ec2257662c86a7e672d048`。此回执行在推送后补记。

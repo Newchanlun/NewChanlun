@@ -12,7 +12,7 @@ assert set(fs)=={p.relative_to(S/'baseline') for p in (S/'baseline').rglob('*') 
 changes=[f for f in fs if (Path('trial')/f).read_bytes()!=(base/f).read_bytes()]
 assert all((Path('trial')/f).read_bytes()==(S/'trial'/f).read_bytes() for f in fs)
 print('替换文件：',*(str(f) for f in changes),sep='\n')
-for p in list(Path('research').rglob('*.lean'))+[Path('trial')/f for f in changes]:
+for p in list(Path('research/Dual2493').glob('*.lean'))+[Path('trial')/f for f in changes]:
  s=p.read_text()
  while re.search(r'/-',s):
   t=re.sub(r'/-(?:(?!/-|-/)[\s\S])*-/', '', s);assert t!=s;s=t

@@ -1,0 +1,4 @@
+'AuditStrictParity.CutRow.dir_first' depends on axioms: [propext, Quot.sound]
+'AuditStrictParity.O1' depends on axioms: [propext, Quot.sound]
+'AuditStrictParity.O5' depends on axioms: [propext, Quot.sound]
+'AuditStrictParity.O5B3' depends on axioms: [propext, Classical.choice, Quot.sound]

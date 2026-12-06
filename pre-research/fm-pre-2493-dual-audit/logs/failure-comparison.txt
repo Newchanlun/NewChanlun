@@ -1,0 +1,9 @@
+Chan.Defs.Base.Segment 诊断 2 有诊断但作者未列 set() 作者列但无独立诊断 {'parseSegments'}
+Chan.Defs.Level.CarryNine 诊断 1 有诊断但作者未列 set() 作者列但无独立诊断 set()
+Chan.Proofs.CanonicalTowerExistence 诊断 5 有诊断但作者未列 set() 作者列但无独立诊断 set()
+Chan.Proofs.CanonicalTowerHistory 诊断 15 有诊断但作者未列 set() 作者列但无独立诊断 set()
+Chan.Proofs.Fm10bExpandBranch 诊断 11 有诊断但作者未列 set() 作者列但无独立诊断 set()
+Chan.Proofs.InterfaceLaws 诊断 8 有诊断但作者未列 set() 作者列但无独立诊断 set()
+ChanTest.Fm10bChoiceCases 诊断 14 有诊断但作者未列 set() 作者列但无独立诊断 set()
+ChanTest.Fm10bParity 诊断 6 有诊断但作者未列 set() 作者列但无独立诊断 {'O5', 'O5B3', 'O1'}
+所有 62 个有诊断的声明均已逐名配对。

@@ -155,6 +155,7 @@ structure EStats where
   d3VsMain : Nat := 0
   d3VsNext : Nat := 0
   v12bVsMain : Nat := 0
+  smVsV12aSweep : Nat := 0
   -- 分歧计数（1..10 单独计，用于校验）
   smVsMain10 : Nat := 0
   smVsD3_10 : Nat := 0
@@ -191,6 +192,7 @@ structure EStats where
   wSmVsD3 : Option Witness := none
   wSmVsNext : Option Witness := none
   wSmVsV12b : Option Witness := none
+  wSmVsV12aSw : Option Witness := none
   wRwMain : Option Witness := none
   wRwV17 : Option Witness := none
   wRwV12b : Option Witness := none
@@ -209,6 +211,7 @@ def mergeE (a b : EStats) : EStats :=
     d3VsMain := a.d3VsMain + b.d3VsMain
     d3VsNext := a.d3VsNext + b.d3VsNext
     v12bVsMain := a.v12bVsMain + b.v12bVsMain
+    smVsV12aSweep := a.smVsV12aSweep + b.smVsV12aSweep
     smVsMain10 := a.smVsMain10 + b.smVsMain10
     smVsD3_10 := a.smVsD3_10 + b.smVsD3_10
     hasFirst := a.hasFirst + b.hasFirst
@@ -240,6 +243,7 @@ def mergeE (a b : EStats) : EStats :=
     wSmVsD3 := mergeW a.wSmVsD3 b.wSmVsD3
     wSmVsNext := mergeW a.wSmVsNext b.wSmVsNext
     wSmVsV12b := mergeW a.wSmVsV12b b.wSmVsV12b
+    wSmVsV12aSw := mergeW a.wSmVsV12aSw b.wSmVsV12aSw
     wRwMain := mergeW a.wRwMain b.wRwMain
     wRwV17 := mergeW a.wRwV17 b.wRwV17
     wRwV12b := mergeW a.wRwV12b b.wRwV12b
@@ -269,11 +273,10 @@ partial def dfsShard (maxP lim : Nat) (dir : Dir) (up : Bool) (depth : Nat) (x :
       let tD3 := traceD3 ps 0; let rD3 := projRows tD3
       let tV12b := traceV12b ps 0; let rV12b := projRows tV12b
       let tV17 := traceV17 ps 0; let rV17 := projRows tV17
-      -- 精确 Next：n ≤ 10 恒等于 D3；n = 11 仅当第 5 或第 6 笔可连续双拼时可能异于 D3
-      let rNext :=
-        if depth == 11 && (possibleDoubleSweep vs 5 || possibleDoubleSweep vs 6) then
-          runGateNext ps 0
-        else rD3
+      -- 精确 Next 与 V12aSweep：n ≤ 10 恒等于 D3 / SegMin；n = 11 仅当第 5 或第 6 笔可连续双拼时可能不同
+      let dbl := depth == 11 && (possibleDoubleSweep vs 5 || possibleDoubleSweep vs 6)
+      let rNext := if dbl then runGateNext ps 0 else rD3
+      let rV12aSw := if dbl then runV12aSweep ps 0 else rSm
       cMain := confSegRows rMain
       cSm := confirmedRows tSm
       cV12b := confirmedRows tV12b
@@ -329,6 +332,10 @@ partial def dfsShard (maxP lim : Nat) (dir : Dir) (up : Bool) (depth : Nat) (x :
       if rD3 != rMain then st := { st with d3VsMain := st.d3VsMain + 1 }
       if rD3 != rNext then st := { st with d3VsNext := st.d3VsNext + 1 }
       if rV12b != rMain then st := { st with v12bVsMain := st.v12bVsMain + 1 }
+      if rSm != rV12aSw then
+        st := { st with
+          smVsV12aSweep := st.smVsV12aSweep + 1
+          wSmVsV12aSw := keepShortest st.wSmVsV12aSw ⟨depth, dir, xs, s!"SM={fmtRows rSm} V12aSw={fmtRows rV12aSw}"⟩ }
 
       -- RawValid（仅在有确认段或约化行可能改变前三笔时检，事实上 ≤11 笔极快，仅在 rV12b != rSm 时额外检 V12b，V17 在 rV17 != rD3 时额外检；
       -- 为杜绝漏检，对 V12b/V17 任何有确认段的链直接调用 RawSegValid！）
@@ -362,7 +369,7 @@ def showW (lbl : String) (w : Option Witness) : IO Unit :=
 def printE (title : String) (s : EStats) : IO Unit := do
   IO.println s!"=== {title} ==="
   IO.println s!"TOTAL: all={s.total} (1..10={s.total10}, 11={s.total11})"
-  IO.println s!"DIFFS(1..11): SM!=Main={s.smVsMain} SM!=D3={s.smVsD3} SM!=Next={s.smVsNext} SM!=V12b={s.smVsV12b} | D3!=Main={s.d3VsMain} D3!=Next={s.d3VsNext} V12b!=Main={s.v12bVsMain}"
+  IO.println s!"DIFFS(1..11): SM!=Main={s.smVsMain} SM!=D3={s.smVsD3} SM!=Next={s.smVsNext} SM!=V12b={s.smVsV12b} SM!=V12aSw={s.smVsV12aSweep} | D3!=Main={s.d3VsMain} D3!=Next={s.d3VsNext} V12b!=Main={s.v12bVsMain}"
   IO.println s!"DIFFS(1..10): SM!=Main={s.smVsMain10} SM!=D3={s.smVsD3_10}"
   IO.println s!"CAUSES(SM!=Main,1..11): has(F,C,S,T)=({s.hasFirst},{s.hasConfirm},{s.hasSecond},{s.hasTime}) | only(F,C,S,T)=({s.onlyFirst},{s.onlyConfirm},{s.onlySecond},{s.onlyTime}) multi={s.multiCause} other={s.otherCause}"
   IO.println s!"REWRITES(1..11): Main={s.rw_main} SM={s.rw_sm} V12b={s.rw_v12b} V17={s.rw_v17}"
@@ -376,6 +383,7 @@ def printE (title : String) (s : EStats) : IO Unit := do
   showW "SM!=D3" s.wSmVsD3
   showW "SM!=Next" s.wSmVsNext
   showW "SM!=V12b" s.wSmVsV12b
+  showW "SM!=V12aSw" s.wSmVsV12aSw
   showW "rwMain" s.wRwMain
   showW "rwV17" s.wRwV17
   showW "rwV12b" s.wRwV12b
@@ -392,23 +400,30 @@ def main (args : List String) : IO Unit := do
     printE "BENCH (UP,0,1)" r
   | ["run"] =>
     let t0 ← IO.monoMsNow
-    let mut shards : List (Dir × Nat × Nat) := []
-    for x in [:6] do
-      for y in [:6] do
-        if x < y then shards := (Dir.up, x, y) :: shards
-        if y < x then shards := (Dir.down, x, y) :: shards
-    shards := shards.reverse
-    let tasks := shards.map fun (d, x, y) =>
-      let upNext := !(d == Dir.up)
-      (d, x, y, Task.spawn fun _ =>
-        dfsShard 5 11 d upNext 1 y #[Int.ofNat x, Int.ofNat y] [] [] [] [] {})
-    let mut tot : EStats := {}
-    for (d, x, y, t) in tasks do
+    -- 深度 1 恰有 30 条（15 UP + 15 DOWN），零确认、零分歧、零改写，直接计入 total 与 total10
+    let mut tot : EStats := { total := 30, total10 := 30 }
+    let mut tasks : List (Dir × Nat × Nat × Nat × Task EStats) := []
+    for d in [Dir.up, Dir.down] do
+      let firstUp := d == Dir.up
+      for x in [:6] do
+        for y in [:6] do
+          if (if firstUp then x < y else y < x) then
+            for z in [:6] do
+              if (if firstUp then z < y else y < z) then
+                let t := Task.spawn (prio := .dedicated) fun _ =>
+                  dfsShard 5 11 d firstUp 2 z #[Int.ofNat x, Int.ofNat y, Int.ofNat z] [] [] [] [] {}
+                tasks := (d, x, y, z, t) :: tasks
+    let mut doneCnt := 0
+    for (d, x, y, z, t) in tasks.reverse do
       let r := t.get
-      IO.println s!"[{fmtDir d} {x}->{y}] tot={r.total} (10={r.total10},11={r.total11}) SM!=Main={r.smVsMain} SM!=D3={r.smVsD3} D3!=Next={r.d3VsNext} other={r.otherCause} rw(M,V17,V12b,SM)=({r.rw_main},{r.rw_v17},{r.rw_v12b},{r.rw_sm})"
-      (← IO.getStdout).flush
+      doneCnt := doneCnt + 1
       tot := mergeE tot r
+      if doneCnt % 10 == 0 || doneCnt == 110 then
+        IO.println s!"[progress {doneCnt}/110 last={fmtDir d} {x}->{y}->{z}] tot={tot.total} SM!=Main={tot.smVsMain} SM!=D3={tot.smVsD3} D3!=Next={tot.d3VsNext} other={tot.otherCause} rw(M,V17,V12b,SM)=({tot.rw_main},{tot.rw_v17},{tot.rw_v12b},{tot.rw_sm})"
+        (← IO.getStdout).flush
     let t1 ← IO.monoMsNow
+    unless tot.total == 12377622 && tot.total10 == 3523034 && tot.total11 == 8854588 do
+      throw (IO.userError s!"COUNT MISMATCH: all={tot.total} 10={tot.total10} 11={tot.total11}")
     IO.println s!"ELAPSED_MS={t1 - t0}"
     printE "FULL 0..5, 1..11 (12,377,622 chains)" tot
   | _ => throw <| IO.userError "use bench or run"

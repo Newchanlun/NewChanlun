@@ -1,0 +1,52 @@
+--- trial/Chan/Proofs/CanonicalTowerExistence.lean	2026-12-05 18:38:29
++++ research/Dual2493/PartB2CanonicalTower.lean	2026-12-05 18:10:26
+@@ -1,7 +1,7 @@
+ module
+ 
+ public import Chan.Proofs.CanonicalTowerBase
+-public import Chan.Proofs.InterfaceLaws
++public import Dual2493.PartB2InterfaceLaws
+ 
+ /-!
+ # 三条现行规则的规范塔存在唯一、规格闭环与新规格边界见证
+@@ -21,10 +21,10 @@
+ 
+ @[expose] public section
+ 
+-namespace Chan.Proofs.CanonicalTower
++namespace Dual2493.PartB2.CanonicalTower
+ 
+ open Chan.Defs Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level Chan.Defs.Limits Chan.Defs.Order Chan.Defs.Path
+-open Chan.Proofs.InterfaceLaws
++open Chan.Proofs.CanonicalTower Dual2493.PartB2.InterfaceLaws
+ 
+ universe u
+ 
+@@ -541,9 +541,19 @@
+ /-- 由自然数价位折线生成段列。 -/
+ def prices (ps : List Nat) : List (Seg Nat) :=
+   (ps.zip ps.tail).zipIdx.map fun ((a, b), i) =>
++    let mn := min a b
++    let mx := max a b
++    have hle : mn ≤ mx := (min_le_left _ _).trans (le_max_left _ _)
+     ⟨if a < b then .up else .down,
+-     ⟨min a b, max a b, (min_le_left _ _).trans (le_max_left _ _)⟩,
+-     ⟨i, i + 1, by omega⟩⟩
++     ⟨mn, mx, hle⟩,
++     ⟨i, i + 1, by omega⟩,
++     a, b,
++     ⟨min_le_left a b, le_max_left a b⟩,
++     ⟨min_le_right a b, le_max_right a b⟩,
++     by
++       by_cases h : a < b
++       · simp [h, Nat.le_of_lt h]
++       · simp [h, Nat.le_of_not_lt h]⟩
+ 
+ /-- 正例输入 `bPos`（6 段）：三条现行规则自起点 0 均有合法块尾。 -/
+ def bPos : AltSeq Nat := ⟨prices [0, 2, 0, 1, 0, 3, 2], by decide +kernel⟩
+@@ -660,4 +670,4 @@
+ 
+ end ScopeBoundariesAndLiveness
+ 
+-end Chan.Proofs.CanonicalTower
++end Dual2493.PartB2.CanonicalTower
