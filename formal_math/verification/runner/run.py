@@ -716,13 +716,15 @@ def bad_search_path(path):
 
 
 Mount = namedtuple("Mount", "id parent dev root point")
+NSFS_ROOT = re.compile(rb"[a-z][a-z_]*:\[[0-9]+\]")
 
 
 def parse_mountinfo(data):
-    def path(field):
+    def path(field, *, nsfs_root=False):
         decoded = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), field)
         if not decoded.startswith(b"/"):
-            raise ValueError("mountinfo 路径不是绝对路径")
+            if not (nsfs_root and NSFS_ROOT.fullmatch(field)):
+                raise ValueError("mountinfo 路径不是绝对路径")
         if b"\0" in decoded:
             raise ValueError("mountinfo 路径含 NUL")
         return os.fsdecode(decoded)
@@ -741,7 +743,9 @@ def parse_mountinfo(data):
         major, minor = fields[2].split(b":")
         if not all(n.isdigit() for n in (fields[0], fields[1], major, minor)):
             raise ValueError("mountinfo 挂载 ID 或设备号不是 ASCII 数字")
-        mounts.append(Mount(int(fields[0]), int(fields[1]), (int(major), int(minor)), path(fields[3]), path(fields[4])))
+        nsfs_root = fields[end + 1] == b"nsfs" and major == b"0" and fields[4] != b"/"
+        mounts.append(Mount(int(fields[0]), int(fields[1]), (int(major), int(minor)),
+                            path(fields[3], nsfs_root=nsfs_root), path(fields[4])))
     if not any(m.point == "/" for m in mounts):
         raise ValueError("mountinfo 缺少根挂载")
     return mounts
