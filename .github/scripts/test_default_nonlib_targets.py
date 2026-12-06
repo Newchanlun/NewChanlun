@@ -132,6 +132,8 @@ class DefaultNonlibTargetsTest(unittest.TestCase):
             {"name": "gated_bad_kind", "kind": None, "required-features": ["s_session"], "test": True},
             {"name": "gated_empty_kind", "kind": [], "required-features": ["s_session"], "test": True},
             {"name": "gated_bad_test", "kind": ["test"], "required-features": ["s_session"], "test": None},
+            {"name": "gated_missing_test", "kind": ["bin"], "required-features": ["s_session"]},
+            {"name": "default_missing_test", "kind": ["test"]},
         ]
         for bad_target in bad_targets:
             with self.subTest(bad_target=bad_target):

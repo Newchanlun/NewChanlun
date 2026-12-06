@@ -61,7 +61,7 @@ def resolve_nonlib_target_args(metadata: dict, package_name: str = "newchan_rust
         raw_kinds = target.get("kind")
         if not isinstance(raw_kinds, list) or not raw_kinds or not all(isinstance(k, str) and k for k in raw_kinds):
             raise ValueError(f"target {name!r} has malformed kind: {raw_kinds!r}")
-        is_testable = target.get("test", True)
+        is_testable = target.get("test")
         if not isinstance(is_testable, bool):
             raise ValueError(f"target {name!r} has malformed test flag: {is_testable!r}")
         req_features = target.get("required-features", [])
