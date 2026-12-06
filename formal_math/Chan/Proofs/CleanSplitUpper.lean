@@ -357,7 +357,7 @@ theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
 
 /-- 底层自动性定理 2：对任意相邻方向交替且共端的底层 `z : Zigzag P`，
 只要从 `s` 起的九段同核窗口成立，中组 `[s + 3, s + 6)` 即自动满足 `Center.CanSeedCenter`。
-本定理以 `Zigzag` 为输入；证明用到第六段的 `zigEnd` 等于第七段的 `zigStart`，并不另用方向交替。 -/
+本定理依赖 `Zigzag` 的共端与交替前提，不推广至一般的非共端上层段列。 -/
 theorem zigzag_window9_imp_mid_seed (z : Zigzag P) {s : Nat}
     (hw9 : (Center.window? z.val.items s (s + 9)).isSome = true) :
     Center.CanSeedCenter z.val.items (s + 3) = true := by
