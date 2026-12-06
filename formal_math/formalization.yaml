@@ -1190,7 +1190,7 @@
       admit_id: null
       quote: "而在本ID理论的确保性上说，只能说是2990点。"
   literal_lean_defs: []
-  history_revision: "收窄动力学保证为 Chan.Hypotheses.DivReturnsToCenterStmt（Chan/Hypotheses/Dynamics.lean:101-114），仅要求后续存在时刻越过或触及离开侧核沿（与 Chan/Defs/Dynamics/Divergence.lean 的 DivCrossedCore、DivTouchedCore 显式区分越沿与离散落核），将 029:16 背驰转折定理三种结局改写为回拉后的完全分类（去无条件必然），实盘样本待独立行情数据回归。备注：DivReturnsToCenterStmt（Chan/Hypotheses/Dynamics.lean:105-110）的六项前件中，纸面论证未用到这四项前件（活性 LivenessHyp、惯性 InertiaHyp、divNow、最近枢配准），此处仅记录纸面论证现状，不表示这四项前件已被证明多余，命题原形保持不变；后续票 FM-动力学前件收束（#2478）。"
+  history_revision: "依 #2478 与 #2484，B-17 的命题由 Chan.Hypotheses.DivReturnsToCenterStmt 改为显式经验假设 Chan.Hypotheses.DivReturnsToCenterHyp（Chan/Hypotheses/Dynamics.lean）：给定的背驰判据与最近枢配准成立时，离开时刻之后存在严格更晚的时刻，价格越过或触及离开侧核沿。把「回拉」写成越过或触及核沿沿用 #2322 U-3、U-7 的口径，不要求样本落入闭核；098:16 本身没有区分两者。旧命题删去：它在同一结论前另带活性、惯性、推力衰竭、一致正回复四项前件，对任意输入与任意背驰判据都可证，证明不使用活性、惯性、背驰判据与最近枢配准（#2478）。新假设不由主干定义推出：在盘整背驰与两中枢趋势背驰两个反模型上，主干背驰判据在所给前缀上算得为真，最近枢配准、活性、惯性、一致正回复均成立，而价格永不越沿；这两个模型的读层器与分析器是为给定前缀构造的，结论是主干接口上没有这条普遍蕴含，不是行情上的失败率。它也不是只能空真成立：有背驰判据与配准为真且确实越沿的模型。推力衰竭（对某个预算）加一致正回复是越沿的一组充分条件，单删其中任一项都有保留旧命题其余五项而不越沿的反例（#2478）；这不是每次越沿的必要条件。经推力预算的三种桥接假设登记为机制型备选，在一般输入上与本假设互不可比，不入主干受锁声明。以上证据在 #2478 与 #2484 的研究与独审目录，尚未移入 Chan/Proofs/。029:16 的趋势背驰三种结局不由本条推出；实盘样本待独立行情数据回归。"
 
 - id: "B-18"
   title: "趋势终结路径分离：存在 c 段时的趋势背驰条件 vs 无 c 段时从 B 直接反转"
