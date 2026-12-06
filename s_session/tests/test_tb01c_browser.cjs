@@ -931,6 +931,7 @@ async function run() {
       [{ [bad]: "1", a: "2" }, ["a", "b"]],
       [{ "\uDC00": "1" }, ["a"]],
       [{ "𝄞": "1", a: "2" }, ["𝄞", "a"]],
+      [{ "1": "1" }, [1]],
       [["a"], ["a"]],
       [null, ["a"]],
       ["s", ["a"]],
@@ -942,7 +943,19 @@ async function run() {
         "keys快路径与旧实现不一致：" + JSON.stringify(expected),
       );
     }
-    // bindSources：同 raw 多次引用命中缓存，活动对象引用旧修订仍被拒绝。
+    // keys：调用后同步增键须在 await check 后被看到并拒绝，与旧实现一致。
+    const syncMutFast = { a: "1" },
+      syncMutOld = { a: "1" };
+    const pFast = V.keys(syncMutFast, ["a"], "测试"),
+      pOld = oldKeys(syncMutOld, ["a"], "测试");
+    syncMutFast.b = "2";
+    syncMutOld.b = "2";
+    assert.deepEqual(
+      await outcome(() => pFast),
+      await outcome(() => pOld),
+    );
+    assert.equal((await outcome(() => pFast)).error, "测试 完整字段不符");
+    // bindSources：实时重读，活动对象引用旧修订仍被拒绝。
     const sp = JSON.parse(
       fs.readFileSync(
         path.join(root, "s_session/tests/fixtures/tb03b-changes-only-browser.json"),
@@ -1015,6 +1028,27 @@ async function run() {
     });
     const getterErr = await outcome(() => API.validateTB02CutSources(getterSnap));
     assert.equal(getterErr.error, "孤立 Unicode 代理项");
+    // keys：getter 删键与微任务增键均与旧实现一致。
+    const delGetter = { a: "1", b: "2" };
+    Object.defineProperty(delGetter, "a", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        delete delGetter.b;
+        return "1";
+      },
+    });
+    assert.deepEqual(
+      await outcome(() => V.keys(delGetter, ["a", "b"], "测试")),
+      { ok: true },
+    );
+    // select（原样逐字段 await）：微任务在首字段 await 后改次字段必须被看到。
+    const mtSnap = structuredClone(snap);
+    const mtP = API.Q3.bindSources(mtSnap);
+    queueMicrotask(() => {
+      mtSnap.raw_history[0].receipt_id = "rcpt-microtask-tampered";
+    });
+    assert.equal((await outcome(() => mtP)).error, "原始receipt不符");
   });
   async function setup() {
     const server = fakeServer(f),

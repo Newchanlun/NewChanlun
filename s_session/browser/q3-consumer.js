@@ -189,9 +189,9 @@
     );
   }
   async function select(v, names) {
-    const o = of(v), p = {};
-    if (!o.reader && o.kind === "object" && names.length > 0 && names.every((k) => typeof k === "string" && "value" in (Object.getOwnPropertyDescriptor(o.plain, k) || {}))) { for (const k of Object.keys(o.plain)) V.cmp(k, k); for (const k of names) { V.cmp(k, k); p[k] = of(o.plain[k]); } return of(p); }
-    for (const k of names) p[k] = await f(v, k); return of(p);
+    const p = {};
+    for (const k of names) p[k] = await f(v, k);
+    return of(p);
   }
   async function scalars(v, names) {
     const p = {};

@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 f454471e579586bc2bad917e9903eacc1ae84fc1ccb3fb7cc10a3e03bbace932 */
+/* exact source q3-values.js SHA256 504d30da91e03371336ca1ecdaba79eea60fc866cfb5bbd538bf62e239aa4a9b */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -2070,10 +2070,10 @@ if (typeof module !== 'object' || !module.exports) {
     v = of(v);
     need(v.kind === "object", name + " 完整对象不符");
     if (!v.reader) {
-      const actual = Object.keys(v.plain);
-      let dataOnly = true;
+      await v.check(); const actual = Object.keys(v.plain); let dataOnly = true;
       for (let i = 0; i < actual.length; i++) { wellFormed(actual[i]); const d = Object.getOwnPropertyDescriptor(v.plain, actual[i]); if (!d || !("value" in d)) { dataOnly = false; break; } }
-      if (dataOnly) { need(actual.length === expected.length && expected.every((k) => Object.prototype.propertyIsEnumerable.call(v.plain, k)), name + " 完整字段不符"); return v; }
+      if (!dataOnly) { for (const key of actual.sort(cmp)) { wellFormed(key); void v.plain[key]; } }
+      need(actual.length === expected.length && expected.every((k) => typeof k === "string" && (dataOnly ? Object.prototype.propertyIsEnumerable.call(v.plain, k) : actual.includes(k))), name + " 完整字段不符"); return v;
     }
     const actual = []; for await (const e of v.entries()) actual.push(e.key);
     need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符");
@@ -3380,7 +3380,7 @@ if (typeof module !== 'object' || !module.exports) {
     TB02_KINDS: Object.freeze(TB02_KINDS), BI_KINDS, SEGMENT_KINDS: Object.freeze(SEGMENT_KINDS)});
 });
 
-/* exact source q3-consumer.js SHA256 348039fd63fd6607a45c6e695fb86392aaebb0b1426ef9e8d94a5977b0ab2f6c */
+/* exact source q3-consumer.js SHA256 e36843e3b9772c9bb477776ce961a675bb66498e3b598c719f6ec02a10378054 */
 /* #1394：Q3完整消费者；只供既有tb01c页面调用，没有产品路由或默认资源。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -3572,9 +3572,9 @@ if (typeof module !== 'object' || !module.exports) {
     );
   }
   async function select(v, names) {
-    const o = of(v), p = {};
-    if (!o.reader && o.kind === "object" && names.length > 0 && names.every((k) => typeof k === "string" && "value" in (Object.getOwnPropertyDescriptor(o.plain, k) || {}))) { for (const k of Object.keys(o.plain)) V.cmp(k, k); for (const k of names) { V.cmp(k, k); p[k] = of(o.plain[k]); } return of(p); }
-    for (const k of names) p[k] = await f(v, k); return of(p);
+    const p = {};
+    for (const k of names) p[k] = await f(v, k);
+    return of(p);
   }
   async function scalars(v, names) {
     const p = {};
