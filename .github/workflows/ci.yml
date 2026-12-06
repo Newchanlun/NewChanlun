@@ -838,6 +838,7 @@ jobs:
           echo "skip list: $(wc -l < "$RUNNER_TEMP/native-1488-locks.txt") Native locks run by #1488"
           CI_DELTA_TARGETS=bin \
           CI_DELTA_SKIP_FILE="$RUNNER_TEMP/native-1488-locks.txt" \
+          CI_DELTA_WEIGHTS_FILE="../.github/scripts/s-native-delta-weights.tsv" \
           CI_DELTA_PREBUILT_BIN="$prebuilt_bin" \
           CI_DELTA_BASE_LIST="$verified_base_list" \
           CI_DELTA_FEATURE_LIST="$verified_feature_list" \
