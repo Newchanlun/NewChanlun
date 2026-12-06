@@ -25,6 +25,10 @@
   // 文本合法性（含孤立代理项）的唯一判据；utf8() 在其后编码，field() 快路径只判不编码。
   function wellFormed(s) {
     need(typeof s === "string", "要求 UTF-8 文本");
+    if (typeof s.isWellFormed === "function") {
+      need(s.isWellFormed(), "孤立 Unicode 代理项");
+      return;
+    }
     for (let i = 0; i < s.length; i++) {
       let c = s.charCodeAt(i);
       if (c >= 0xd800 && c <= 0xdbff) {
@@ -170,6 +174,18 @@
   async function keys(v, expected, name) {
     v = of(v);
     need(v.kind === "object", name + " 完整对象不符");
+    if (!v.reader) {
+      const actual = Object.keys(v.plain);
+      for (let i = 0; i < actual.length; i++) wellFormed(actual[i]);
+      need(
+        actual.length === expected.length &&
+          expected.every((k) =>
+            Object.prototype.propertyIsEnumerable.call(v.plain, k),
+          ),
+        name + " 完整字段不符",
+      );
+      return v;
+    }
     const actual = [];
     for await (const e of v.entries()) actual.push(e.key);
     need(

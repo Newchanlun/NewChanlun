@@ -895,6 +895,87 @@ async function run() {
       }
     }
   });
+  await test("Q3值层普通值keys快路径与旧实现及不可枚举键同判，bindSources缓存rawRef保留旧修订拒绝", async () => {
+    const V = API.Q3.V;
+    async function oldKeys(v, expected, name) {
+      v = V.of(v);
+      V.need(v.kind === "object", name + " 完整对象不符");
+      const actual = [];
+      for await (const e of v.entries()) actual.push(e.key);
+      V.need(
+        actual.length === expected.length &&
+          expected.every((k) => actual.includes(k)),
+        name + " 完整字段不符",
+      );
+      return v;
+    }
+    const outcome = async (fn) => {
+      try {
+        await fn();
+        return { ok: true };
+      } catch (e) {
+        return { error: String(e.message) };
+      }
+    };
+    const nonEnum = { a: "1" };
+    Object.defineProperty(nonEnum, "b", { value: "2", enumerable: false });
+    const nullProto = Object.assign(Object.create(null), { a: "1", b: "2" });
+    const bad = "k\uD800";
+    const cases = [
+      [{ a: "1", b: "2" }, ["a", "b"]],
+      [nullProto, ["a", "b"]],
+      [nonEnum, ["a", "b"]],
+      [nonEnum, ["a"]],
+      [{ a: "1", c: "2" }, ["a", "b"]],
+      [{ a: "1" }, ["a", "b"]],
+      [{ [bad]: "1", a: "2" }, ["a", "b"]],
+      [{ "\uDC00": "1" }, ["a"]],
+      [{ "𝄞": "1", a: "2" }, ["𝄞", "a"]],
+      [["a"], ["a"]],
+      [null, ["a"]],
+      ["s", ["a"]],
+    ];
+    for (const [obj, expected] of cases) {
+      assert.deepEqual(
+        await outcome(() => V.keys(obj, expected, "测试")),
+        await outcome(() => oldKeys(obj, expected, "测试")),
+        "keys快路径与旧实现不一致：" + JSON.stringify(expected),
+      );
+    }
+    // bindSources：同 raw 多次引用命中缓存，活动对象引用旧修订仍被拒绝。
+    const sp = JSON.parse(
+      fs.readFileSync(
+        path.join(root, "s_session/tests/fixtures/tb03b-changes-only-browser.json"),
+        "utf8",
+      ),
+    );
+    const snap = structuredClone(sp.states["5"].snapshot);
+    await API.Q3.bindSources(snap);
+    const badSnap = structuredClone(snap);
+    const rev2 = structuredClone(badSnap.raw_history[0]);
+    rev2.revision = "2";
+    rev2.input_revision = "2";
+    rev2.seq = String(badSnap.raw_history.length);
+    rev2.supersedes_revision = "1";
+    const payloadHash = await V.sha({
+      event_id: rev2.event_id,
+      received_at: rev2.received_at,
+      raw_text: rev2.raw_text,
+      open: rev2.open,
+      high: rev2.high,
+      low: rev2.low,
+      close: rev2.close,
+      volume: rev2.volume,
+      revision: rev2.input_revision,
+      seq: rev2.source_coord,
+      timestamp: rev2.ts,
+    });
+    rev2.payload_hash = payloadHash;
+    rev2.receipt_id = "rcpt-" + V.rawSha(rev2.identity_key + "|" + payloadHash).slice(0, 16);
+    badSnap.raw_history.push(rev2);
+    const err = await outcome(() => API.Q3.bindSources(badSnap));
+    assert.equal(err.error, "活动对象使用旧修订");
+  });
   async function setup() {
     const server = fakeServer(f),
       commits = [];

@@ -412,9 +412,20 @@
   // 未给出 ⟹ 调用方读的是 v1/v2 快照（ADR 0037 之前的写者，按定义 layout/1）。
   async function bindSources(snapshot, charge = () => {}, layout = typed.LAYOUTS.LAYOUT1) {
     const raw = await auditRaw(snapshot, charge),
+      rawRefs = new Map(),
       groups = new Map(),
       shapes = new Map(),
       records = [];
+    async function cachedRawRef(r) {
+      let cached = rawRefs.get(r);
+      if (cached) {
+        await of(r).check();
+        return cached;
+      }
+      cached = await rawReference(r);
+      rawRefs.set(r, cached);
+      return cached;
+    }
     for (const family of ["objects", "withdrawn_objects"])
       for await (const record of (await f(snapshot, family)).items()) {
         charge();
@@ -433,19 +444,17 @@
             ]),
           );
           need(
-            r && (await equal(ref, await rawReference(r))),
+            r && (await equal(ref, await cachedRawRef(r))),
             "对象八键来源未绑定独立完整原始历史",
           );
-          if (active)
-            need(
-              await equal(
-                ref,
-                await rawReference(
-                  raw.effective.get(await s(ref, "source_coord")) || {},
-                ),
-              ),
-              "活动对象使用旧修订",
-            );
+          if (active) {
+            const eff = raw.effective.get(await s(ref, "source_coord"));
+            if (!(eff === r && !of(ref).reader && !of(r).reader))
+              need(
+                await equal(ref, await cachedRawRef(eff || {})),
+                "活动对象使用旧修订",
+              );
+          }
         }
         if (typed.TB02_KINDS.includes(kind)) {
           for await (const ref of refs.items()) await checkRef(ref);

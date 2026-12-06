@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 e805ad726325aa6ce45fab89706aaba34b36d3b55cadb53df86f24980af89861 */
+/* exact source q3-values.js SHA256 323b2c145cb4f42dfded2c90b6290a25c9ec69f56301b290adbaf56d27cc244d */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -1925,6 +1925,10 @@ if (typeof module !== 'object' || !module.exports) {
   // 文本合法性（含孤立代理项）的唯一判据；utf8() 在其后编码，field() 快路径只判不编码。
   function wellFormed(s) {
     need(typeof s === "string", "要求 UTF-8 文本");
+    if (typeof s.isWellFormed === "function") {
+      need(s.isWellFormed(), "孤立 Unicode 代理项");
+      return;
+    }
     for (let i = 0; i < s.length; i++) {
       let c = s.charCodeAt(i);
       if (c >= 0xd800 && c <= 0xdbff) {
@@ -2070,6 +2074,18 @@ if (typeof module !== 'object' || !module.exports) {
   async function keys(v, expected, name) {
     v = of(v);
     need(v.kind === "object", name + " 完整对象不符");
+    if (!v.reader) {
+      const actual = Object.keys(v.plain);
+      for (let i = 0; i < actual.length; i++) wellFormed(actual[i]);
+      need(
+        actual.length === expected.length &&
+          expected.every((k) =>
+            Object.prototype.propertyIsEnumerable.call(v.plain, k),
+          ),
+        name + " 完整字段不符",
+      );
+      return v;
+    }
     const actual = [];
     for await (const e of v.entries()) actual.push(e.key);
     need(
@@ -3380,7 +3396,7 @@ if (typeof module !== 'object' || !module.exports) {
     TB02_KINDS: Object.freeze(TB02_KINDS), BI_KINDS, SEGMENT_KINDS: Object.freeze(SEGMENT_KINDS)});
 });
 
-/* exact source q3-consumer.js SHA256 e36843e3b9772c9bb477776ce961a675bb66498e3b598c719f6ec02a10378054 */
+/* exact source q3-consumer.js SHA256 2f545af48b85d2eed70433da76d81e5450850622d2dd9fa456bdb1720a9c4704 */
 /* #1394：Q3完整消费者；只供既有tb01c页面调用，没有产品路由或默认资源。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -3795,9 +3811,20 @@ if (typeof module !== 'object' || !module.exports) {
   // 未给出 ⟹ 调用方读的是 v1/v2 快照（ADR 0037 之前的写者，按定义 layout/1）。
   async function bindSources(snapshot, charge = () => {}, layout = typed.LAYOUTS.LAYOUT1) {
     const raw = await auditRaw(snapshot, charge),
+      rawRefs = new Map(),
       groups = new Map(),
       shapes = new Map(),
       records = [];
+    async function cachedRawRef(r) {
+      let cached = rawRefs.get(r);
+      if (cached) {
+        await of(r).check();
+        return cached;
+      }
+      cached = await rawReference(r);
+      rawRefs.set(r, cached);
+      return cached;
+    }
     for (const family of ["objects", "withdrawn_objects"])
       for await (const record of (await f(snapshot, family)).items()) {
         charge();
@@ -3816,19 +3843,17 @@ if (typeof module !== 'object' || !module.exports) {
             ]),
           );
           need(
-            r && (await equal(ref, await rawReference(r))),
+            r && (await equal(ref, await cachedRawRef(r))),
             "对象八键来源未绑定独立完整原始历史",
           );
-          if (active)
-            need(
-              await equal(
-                ref,
-                await rawReference(
-                  raw.effective.get(await s(ref, "source_coord")) || {},
-                ),
-              ),
-              "活动对象使用旧修订",
-            );
+          if (active) {
+            const eff = raw.effective.get(await s(ref, "source_coord"));
+            if (!(eff === r && !of(ref).reader && !of(r).reader))
+              need(
+                await equal(ref, await cachedRawRef(eff || {})),
+                "活动对象使用旧修订",
+              );
+          }
         }
         if (typed.TB02_KINDS.includes(kind)) {
           for await (const ref of refs.items()) await checkRef(ref);
