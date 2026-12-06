@@ -21,6 +21,14 @@ if [[ -n "$skip_file" && ! -r "$skip_file" ]]; then
   echo "::error title=Feature delta skip list unreadable::$skip_file" >&2
   exit 1
 fi
+# #1875：CI_DELTA_WEIGHTS_FILE（可选）供 test-shard.py plan 按实测耗时做 LPT 分片均衡；
+#   权重只管均衡不管覆盖，test-shard.py 当场断言两两不交且并集 == 全部待执行集合。
+readonly weights_file="${CI_DELTA_WEIGHTS_FILE:-}"
+if [[ -n "$weights_file" && ! -r "$weights_file" ]]; then
+  echo "::error title=Feature delta weights file unreadable::$weights_file" >&2
+  exit 1
+fi
+readonly script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # #1875：CI_DELTA_TARGETS（可选，默认 "lib bin"）限定本次执行的目标集合（"lib"、"bin" 或 "lib bin"），
 #   允许把零耗时的 lib 新增测试放到已预热 s_session --lib 的 content 组单次编译执行，
 #   native-a/b 只编并跑 bin，避免重复编译两遍 --lib。非法/空/重复值立即 fail-loud 退出 64。
@@ -105,10 +113,21 @@ run_delta() {
   if [[ "$target" == lib ]]; then sel=(--lib); else sel=(--bin s_structure_session); fi
   i=$((10#$test_part_i))
   n=$((10#$test_part_n))
-  for (( k = i; k < $#; k += n )); do
-    part+=("${@:k+1:1}")
-    part_count=$((part_count + 1))
-  done
+  if [[ -n "$weights_file" && $# -gt 0 ]]; then
+    local plan_out="$work/$target.part.$i.$n.txt"
+    printf '%s\n' "$@" | python3 "$script_dir/test-shard.py" plan \
+      --index "$i" --count "$n" --weights "$weights_file" >"$plan_out"
+    while IFS= read -r name; do
+      [[ -n "$name" ]] || continue
+      part+=("$name")
+      part_count=$((part_count + 1))
+    done <"$plan_out"
+  else
+    for (( k = i; k < $#; k += n )); do
+      part+=("${@:k+1:1}")
+      part_count=$((part_count + 1))
+    done
+  fi
   echo "feature_delta target=$target part=$i/$n run=$part_count of $#"
   (( part_count == 0 )) && return 0
   if (( prebuilt_mode == 1 )); then

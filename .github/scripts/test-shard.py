@@ -277,6 +277,29 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_plan(args: argparse.Namespace) -> int:
+    if args.count < 1 or not 0 <= args.index < args.count:
+        fail("Invalid shard index", f"index={args.index} count={args.count}")
+    raw_names = [line for line in sys.stdin.read().splitlines() if line]
+    if not raw_names:
+        fail("Empty test list", "plan received no test names on stdin")
+    seen: set[str] = set()
+    dups: list[str] = []
+    for name in raw_names:
+        if name in seen:
+            dups.append(name)
+        seen.add(name)
+    if dups:
+        fail("Duplicate test names", f"duplicates={sorted(set(dups))[:5]}")
+    names = sorted(seen)
+    shards = partition(names, load_weights(Path(args.weights)), args.count)
+    check_partition(names, shards)
+    mine = shards[args.index]
+    if mine:
+        sys.stdout.write("".join(f"{name}\n" for name in mine))
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -289,6 +312,10 @@ def main(argv: list[str]) -> int:
     run.add_argument("--prebuilt-bin", default=None)
     run.add_argument("--expected-binary-sha256", default=None)
     run.add_argument("cargo_args", nargs=argparse.REMAINDER)
+    plan = sub.add_parser("plan")
+    plan.add_argument("--index", type=int, required=True)
+    plan.add_argument("--count", type=int, required=True)
+    plan.add_argument("--weights", required=True)
     verify = sub.add_parser("verify")
     verify.add_argument("--count", type=int, required=True)
     verify.add_argument("--require", action="append", default=[], metavar="MIN:FILTER")
@@ -298,6 +325,8 @@ def main(argv: list[str]) -> int:
         if args.cargo_args[:1] == ["--"]:
             args.cargo_args = args.cargo_args[1:]
         return cmd_run(args)
+    if args.command == "plan":
+        return cmd_plan(args)
     return cmd_verify(args)
 
 
