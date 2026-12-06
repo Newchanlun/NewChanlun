@@ -270,6 +270,7 @@ pub(super) struct NodeDerived {
     pub(super) length: u64,
     pub(super) slot_counts: newchan_rust::s_content::CodecVec<u64>,
     pub(super) digest: [u8; 32],
+    pub(super) digest_valid: bool,
 }
 thread_local! {
     static PENDING_LINEAGE: std::cell::RefCell<Option<Arc<()>>> = const { std::cell::RefCell::new(None) };
@@ -1251,6 +1252,7 @@ pub(super) fn derived_get_typed(
             .capture
             .as_ref()
             .and_then(|c| c.derived.get(&(conn_id, *id)))
+            .filter(|v| v.digest_valid)
         else {
             return Ok(None);
         };
@@ -1263,22 +1265,32 @@ pub(super) fn derived_get_typed(
             length: v.length,
             slot_counts,
             digest: v.digest,
+            digest_valid: true,
         }))
     })
 }
+/// 本次捕获是否处于活跃状态（供无缓存快路径免除双重哈希表镜像）。
+pub(super) fn has_active_capture() -> bool {
+    MEMO.with(|m| m.borrow().capture.is_some())
+}
 /// 本次捕获是否已结算该节点的派生量（**不克隆**——热路径只问存在性，克隆会为每个节点多分配一次）。
 pub(super) fn derived_has(conn_id: usize, id: &[u8; 32]) -> bool {
+    derived_has_mode(conn_id, id, true)
+}
+pub(super) fn derived_has_mode(conn_id: usize, id: &[u8; 32], need_digest: bool) -> bool {
     MEMO.with(|m| {
         m.borrow()
             .capture
             .as_ref()
-            .is_some_and(|c| c.derived.contains_key(&(conn_id, *id)))
+            .and_then(|c| c.derived.get(&(conn_id, *id)))
+            .is_some_and(|v| !need_digest || v.digest_valid)
     })
 }
 /// 借用本次捕获已结算的节点派生量（免克隆 `slot_counts` 向量）。
-pub(super) fn derived_with<R>(
+pub(super) fn derived_with_mode<R>(
     conn_id: usize,
     id: &[u8; 32],
+    need_digest: bool,
     f: impl FnOnce(&NodeDerived) -> R,
 ) -> Option<R> {
     MEMO.with(|m| {
@@ -1286,6 +1298,7 @@ pub(super) fn derived_with<R>(
             .capture
             .as_ref()
             .and_then(|c| c.derived.get(&(conn_id, *id)))
+            .filter(|v| !need_digest || v.digest_valid)
             .map(f)
     })
 }
@@ -1298,7 +1311,11 @@ pub(super) fn derived_put_typed(
     let admission = NativeAdmission(work);
     MEMO.with(|m| {
         if let Some(c) = m.borrow_mut().capture.as_mut() {
-            if !c.derived.contains_key(&(conn_id, id)) {
+            if let Some(existing) = c.derived.get(&(conn_id, id)) {
+                if existing.digest_valid && !derived.digest_valid {
+                    return Ok(());
+                }
+            } else {
                 admission.native_std_map_room(&mut c.derived)?;
             }
             c.derived.insert((conn_id, id), derived);

@@ -497,6 +497,11 @@ pub(super) fn split_fact_root(
             "StorageUnavailable：{what} 事实原件非 UTF-8：{e}"
         ))
     })?;
+    // 三元素纯字符串数组不含对象键，直接反序列化与 strict_json 逐字等价；
+    // 任意异常回退 strict_json 保留原有错误分类与文案。
+    if let Ok([payload, refs, coords]) = serde_json::from_str::<[String; 3]>(text) {
+        return Ok((payload, refs, coords));
+    }
     let value = v2::strict_json(text.as_bytes()).map_err(|e| {
         crate::v3::business_json::mixed_diagnostic(format_args!(
             "StorageUnavailable：{what} 事实原件非严格 JSON：{e}"
@@ -2060,6 +2065,7 @@ impl<'a> Reader<'a> {
                     length: v.length,
                     slot_counts: v.slot_counts,
                     digest: v.digest,
+                    digest_valid: true,
                 },
                 self.work,
             )
@@ -2168,7 +2174,7 @@ impl<'a> Reader<'a> {
     fn closure_typed(&mut self, root_key: &str) -> Result<ClosureCheck, MixedJsonError> {
         if self.work.is_none() && self.owned.is_none() && !cache::retention_enabled() {
             return self
-                .closure_plain_uncached(root_key, false)
+                .closure_plain_uncached(root_key, false, true)
                 .map(|(check, _)| check);
         }
         let row = read_root_row_typed(self.conn, root_key, self.owner(), self.work)?
@@ -2492,6 +2498,25 @@ impl<'a> Reader<'a> {
         }))
     }
 
+    /// 无持久缓存普通读的闭包核验：跳过未消费的闭包摘要哈希，保持全部行/节点/长度/环检查与测试计数一致。
+    pub(super) fn verify_closure_uncached(&mut self, root_key: &str) -> Result<(), String> {
+        if !(self.work.is_none() && self.owned.is_none() && !cache::retention_enabled()) {
+            return self.prove_root(root_key).map(|_| ());
+        }
+        #[cfg(test)]
+        cache::counter(|c| c.root_proof_reads += 1);
+        self.closure_plain_uncached(root_key, false, false)
+            .map_err(|error| {
+                #[cfg(test)]
+                cache::counter(|c| c.root_proof_errors += 1);
+                ordinary_read_error(error)
+            })?;
+        cache::invalidate_root(root_key);
+        #[cfg(test)]
+        cache::counter(|c| c.root_proof_misses += 1);
+        Ok(())
+    }
+
     /// 读一个根：完整原件证明与附加指纹均命中，才复用已验展开字节/解析结果；未命中则
     /// 完整展开并核公开长度与摘要后入句柄。两条路径的返回必须逐字节相同。
     pub(super) fn read_root(
@@ -2502,10 +2527,28 @@ impl<'a> Reader<'a> {
         self.read_root_typed(root_key, with_value)
             .map_err(ordinary_read_error)
     }
+    /// 无持久缓存内部读取：调用方不消费 `VerifiedRoot::closure` 时免算未使用的闭包摘要 SHA-256；
+    /// 启用缓存或工作域时仍按标准 `read_root_typed` 完整计算。
+    pub(super) fn read_root_no_digest(
+        &mut self,
+        root_key: &str,
+        with_value: bool,
+    ) -> Result<VerifiedRoot, String> {
+        self.read_root_inner(root_key, with_value, false)
+            .map_err(ordinary_read_error)
+    }
     pub(crate) fn read_root_typed(
         &mut self,
         root_key: &str,
         with_value: bool,
+    ) -> Result<VerifiedRoot, MixedJsonError> {
+        self.read_root_inner(root_key, with_value, true)
+    }
+    fn read_root_inner(
+        &mut self,
+        root_key: &str,
+        with_value: bool,
+        need_digest: bool,
     ) -> Result<VerifiedRoot, MixedJsonError> {
         let admission = NativeAdmission(self.work);
         let plain_uncached =
@@ -2513,7 +2556,7 @@ impl<'a> Reader<'a> {
         let (check, preloaded_slots) = if plain_uncached {
             let capture_slots = !self.conn.is_autocommit();
             let (check, slots) = self
-                .closure_plain_uncached(root_key, capture_slots)
+                .closure_plain_uncached(root_key, capture_slots, need_digest)
                 .map_err(|error| {
                     #[cfg(test)]
                     cache::counter(|c| c.reuse_gate_not_reached += 1);
@@ -2758,7 +2801,7 @@ impl<'a> Reader<'a> {
         &mut self,
         root_key: &str,
     ) -> Result<crate::v3::native_shared::NativeArc<[u8]>, String> {
-        Ok(self.read_root(root_key, false)?.bytes)
+        Ok(self.read_root_no_digest(root_key, false)?.bytes)
     }
 
     /// 读一个根并解码为规范 JSON 对象（同一句柄缓存，含展开字节）。
@@ -2940,6 +2983,7 @@ impl<'a> Reader<'a> {
         &mut self,
         root_key: &str,
         capture_slots: bool,
+        need_digest: bool,
     ) -> Result<(ClosureCheck, Vec<Vec<u8>>), MixedJsonError> {
         let row = read_root_row_typed(self.conn, root_key, None, None)?
             .ok_or_else(|| format!("StorageUnavailable：私有根 `{root_key}` 缺失"))?;
@@ -3028,7 +3072,7 @@ impl<'a> Reader<'a> {
             }
         }
         let (derived_len, slot_bytes_total, subtree_digest) =
-            self.derived_of_plain_uncached(row.node, &slot_len, root_key, &mut stmt)?;
+            self.derived_of_plain_uncached(row.node, &slot_len, root_key, &mut stmt, need_digest)?;
         if derived_len.saturating_add(slot_bytes_total) != row.expanded_length {
             return Err(format!(
                 "StorageUnavailable：私有根 `{root_key}` 展开长度不符（声明 {}，闭包合计 {}）",
@@ -3037,7 +3081,11 @@ impl<'a> Reader<'a> {
             )
             .into());
         }
-        let digest = closure_digest(&row, &subtree_digest);
+        let digest = if need_digest {
+            closure_digest(&row, &subtree_digest)
+        } else {
+            [0u8; 32]
+        };
         Ok((
             ClosureCheck {
                 row,
@@ -3056,6 +3104,7 @@ impl<'a> Reader<'a> {
         slot_len: &[u64],
         root_key: &str,
         stmt: &mut rusqlite::CachedStatement<'_>,
+        need_digest: bool,
     ) -> Result<(u64, u64, [u8; 32]), MixedJsonError> {
         #[inline]
         fn sum_slot_bytes(
@@ -3073,7 +3122,7 @@ impl<'a> Reader<'a> {
             Ok(total)
         }
 
-        if let Some(hit) = cache::derived_with(self.conn_id, &root, |d| {
+        if let Some(hit) = cache::derived_with_mode(self.conn_id, &root, need_digest, |d| {
             Ok::<_, MixedJsonError>((
                 d.length,
                 sum_slot_bytes(&d.slot_counts, slot_len, root_key)?,
@@ -3108,15 +3157,19 @@ impl<'a> Reader<'a> {
             Seq(CloseSeq),
         }
 
+        let use_capture = cache::has_active_capture();
         let mut on_path: NodeSet = NodeSet::default();
         let mut local: NodeMap<PlainDerived> = NodeMap::default();
         let mut stack: Vec<DerivedFrame> = Vec::with_capacity(32);
+        let mut tmp_children: Vec<[u8; 32]> = Vec::new();
         stack.push(DerivedFrame::Open(root));
 
         while let Some(frame) = stack.pop() {
             match frame {
                 DerivedFrame::Open(id) => {
-                    if local.contains_key(&id) || cache::derived_has(self.conn_id, &id) {
+                    if (!use_capture && local.contains_key(&id))
+                        || cache::derived_has_mode(self.conn_id, &id, need_digest)
+                    {
                         self.plain_touched.insert(id);
                         continue;
                     }
@@ -3286,26 +3339,34 @@ impl<'a> Reader<'a> {
                     };
                     match outcome? {
                         OpenOutcome::Leaf { declared } => {
-                            let digest = node_subtree_digest(KIND_LEAF, &id, declared, &[]);
-                            local.insert(
-                                id,
-                                PlainDerived {
-                                    length: declared,
-                                    slot_counts: Vec::new(),
-                                    digest,
-                                },
-                            );
-                            cache::derived_put_typed(
-                                self.conn_id,
-                                id,
-                                cache::NodeDerived {
-                                    length: declared,
-                                    slot_counts: CodecVec::default(),
-                                    digest,
-                                },
-                                None,
-                            )
-                            .map_err(MixedJsonError::Resource)?;
+                            let digest = if need_digest {
+                                node_subtree_digest(KIND_LEAF, &id, declared, &[])
+                            } else {
+                                [0u8; 32]
+                            };
+                            if use_capture {
+                                cache::derived_put_typed(
+                                    self.conn_id,
+                                    id,
+                                    cache::NodeDerived {
+                                        length: declared,
+                                        slot_counts: CodecVec::default(),
+                                        digest,
+                                        digest_valid: need_digest,
+                                    },
+                                    None,
+                                )
+                                .map_err(MixedJsonError::Resource)?;
+                            } else {
+                                local.insert(
+                                    id,
+                                    PlainDerived {
+                                        length: declared,
+                                        slot_counts: Vec::new(),
+                                        digest,
+                                    },
+                                );
+                            }
                         }
                         OpenOutcome::Seq(seq) => {
                             if !on_path.insert(id) {
@@ -3317,23 +3378,27 @@ impl<'a> Reader<'a> {
                             }
                             let child_count = seq.children.len();
                             stack.reserve(child_count + 1);
-                            let children_rev: Vec<[u8; 32]> =
-                                seq.children.iter().rev().copied().collect();
+                            tmp_children.clear();
+                            tmp_children.extend(seq.children.iter().rev().copied());
                             stack.push(DerivedFrame::Close(seq));
-                            for child in children_rev {
+                            for child in tmp_children.drain(..) {
                                 stack.push(DerivedFrame::Open(child));
                             }
                         }
                     }
                 }
                 DerivedFrame::Close(mut seq) => {
-                    if local.contains_key(&seq.id) || cache::derived_has(self.conn_id, &seq.id) {
+                    if (!use_capture && local.contains_key(&seq.id))
+                        || cache::derived_has_mode(self.conn_id, &seq.id, need_digest)
+                    {
                         self.plain_touched.insert(seq.id);
                         continue;
                     }
                     let mut missing: Option<[u8; 32]> = None;
                     for child in &seq.children {
-                        if !local.contains_key(child) && !cache::derived_has(self.conn_id, child) {
+                        if (use_capture || !local.contains_key(child))
+                            && !cache::derived_has_mode(self.conn_id, child, need_digest)
+                        {
                             missing = Some(*child);
                             break;
                         }
@@ -3346,16 +3411,20 @@ impl<'a> Reader<'a> {
                     let mut length = seq.lit_len;
                     let mut counts = std::mem::take(&mut seq.direct_slots);
                     for child in &seq.children {
-                        if let Some(entry) = local.get(child) {
-                            length = length.saturating_add(entry.length);
-                            if counts.len() < entry.slot_counts.len() {
-                                counts.resize(entry.slot_counts.len(), 0);
+                        if !use_capture {
+                            if let Some(entry) = local.get(child) {
+                                length = length.saturating_add(entry.length);
+                                if counts.len() < entry.slot_counts.len() {
+                                    counts.resize(entry.slot_counts.len(), 0);
+                                }
+                                for (index, count) in entry.slot_counts.iter().enumerate() {
+                                    counts[index] = counts[index].saturating_add(*count);
+                                }
+                                continue;
                             }
-                            for (index, count) in entry.slot_counts.iter().enumerate() {
-                                counts[index] = counts[index].saturating_add(*count);
-                            }
-                        } else {
-                            let found = cache::derived_with(self.conn_id, child, |entry| {
+                        }
+                        let found =
+                            cache::derived_with_mode(self.conn_id, child, need_digest, |entry| {
                                 length = length.saturating_add(entry.length);
                                 if counts.len() < entry.slot_counts.len() {
                                     counts.resize(entry.slot_counts.len(), 0);
@@ -3364,14 +3433,13 @@ impl<'a> Reader<'a> {
                                     counts[index] = counts[index].saturating_add(*count);
                                 }
                             });
-                            if found.is_none() {
-                                return Err(format!(
-                                    "StorageUnavailable：私有节点 {} 的子节点 {} 未在闭包内结算",
-                                    hex(&seq.id),
-                                    hex(child)
-                                )
-                                .into());
-                            }
+                        if found.is_none() {
+                            return Err(format!(
+                                "StorageUnavailable：私有节点 {} 的子节点 {} 未在闭包内结算",
+                                hex(&seq.id),
+                                hex(child)
+                            )
+                            .into());
                         }
                     }
                     if length != seq.declared_length {
@@ -3383,37 +3451,47 @@ impl<'a> Reader<'a> {
                         .into());
                     }
                     on_path.remove(&seq.id);
-                    let digest = node_subtree_digest(KIND_SEQ, &seq.id, length, &seq.children);
-                    let cached_counts = CodecVec::from_plain(counts.clone());
-                    local.insert(
-                        seq.id,
-                        PlainDerived {
-                            length,
-                            slot_counts: counts,
-                            digest,
-                        },
-                    );
-                    cache::derived_put_typed(
-                        self.conn_id,
-                        seq.id,
-                        cache::NodeDerived {
-                            length,
-                            slot_counts: cached_counts,
-                            digest,
-                        },
-                        None,
-                    )
-                    .map_err(MixedJsonError::Resource)?;
+                    let digest = if need_digest {
+                        node_subtree_digest(KIND_SEQ, &seq.id, length, &seq.children)
+                    } else {
+                        [0u8; 32]
+                    };
+                    if use_capture {
+                        cache::derived_put_typed(
+                            self.conn_id,
+                            seq.id,
+                            cache::NodeDerived {
+                                length,
+                                slot_counts: CodecVec::from_plain(counts),
+                                digest,
+                                digest_valid: need_digest,
+                            },
+                            None,
+                        )
+                        .map_err(MixedJsonError::Resource)?;
+                    } else {
+                        local.insert(
+                            seq.id,
+                            PlainDerived {
+                                length,
+                                slot_counts: counts,
+                                digest,
+                            },
+                        );
+                    }
                 }
             }
         }
-        if let Some(entry) = local.get(&root) {
-            Ok((
-                entry.length,
-                sum_slot_bytes(&entry.slot_counts, slot_len, root_key)?,
-                entry.digest,
-            ))
-        } else if let Some(hit) = cache::derived_with(self.conn_id, &root, |entry| {
+        if !use_capture {
+            if let Some(entry) = local.get(&root) {
+                return Ok((
+                    entry.length,
+                    sum_slot_bytes(&entry.slot_counts, slot_len, root_key)?,
+                    entry.digest,
+                ));
+            }
+        }
+        if let Some(hit) = cache::derived_with_mode(self.conn_id, &root, need_digest, |entry| {
             Ok::<_, MixedJsonError>((
                 entry.length,
                 sum_slot_bytes(&entry.slot_counts, slot_len, root_key)?,
@@ -5475,5 +5553,41 @@ mod metadata_regressions {
         let third = uncapped.read_root("batch/tx-cache-2", false).unwrap();
         assert_eq!(third.bytes.as_ref(), expected2.as_slice());
         assert_eq!(cache::counters_snapshot().node_rows_read, 7);
+    }
+
+    #[test]
+    fn no_digest_read_then_digest_read_in_same_capture_computes_exact_closure() {
+        cache::configure(0);
+        let conn = Connection::open_in_memory().unwrap();
+        declare_new(&conn).unwrap();
+        let (_root, expected) = publish_shared_slotted_root(&conn, "batch/no-digest-1", 42);
+        let baseline = Reader::new(&conn, 0)
+            .read_root("batch/no-digest-1", false)
+            .unwrap();
+        let tx = conn.unchecked_transaction().unwrap();
+        let _capture = cache::begin_capture(crate::EVIDENCE_READ_BUDGET);
+        let mut reader = Reader::new(&tx, 0);
+        reader.set_tx_node_cache(TxNodeCache::new(1 << 20));
+        reader.verify_closure_uncached("batch/no-digest-1").unwrap();
+        let no_digest = reader
+            .read_root_no_digest("batch/no-digest-1", false)
+            .unwrap();
+        assert_eq!(no_digest.bytes.as_ref(), expected.as_slice());
+        assert_eq!(no_digest.closure, [0u8; 32]);
+        // 同一捕获内随后要求真实闭包指纹时，不得泄漏零摘要，必须重算并与基线逐字节一致。
+        let with_digest = reader.read_root("batch/no-digest-1", false).unwrap();
+        assert_eq!(with_digest.bytes.as_ref(), expected.as_slice());
+        assert_eq!(with_digest.closure, baseline.closure);
+
+        // split_fact_root 快路径与重复键回退报错均保持逐字一致。
+        let ok = split_fact_root(br#"["{\"a\":1}","[]","[0]"]"#, "test").unwrap();
+        assert_eq!(ok, (r#"{"a":1}"#.into(), "[]".into(), "[0]".into()));
+        let dup_err = split_fact_root(br#"[{"a":1,"a":2},"[]","[]"]"#, "test").unwrap_err();
+        assert!(dup_err.contains("非严格 JSON"), "{dup_err}");
+        let type_err = split_fact_root(br#"[1,"[]","[]"]"#, "test").unwrap_err();
+        assert!(
+            type_err.contains("payload") && type_err.contains("必须是文本"),
+            "{type_err}"
+        );
     }
 }
