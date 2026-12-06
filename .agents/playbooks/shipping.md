@@ -12,6 +12,15 @@ when: 使用 pstack Babysit 和 Shipping 核验并合入目标为 Newchanlun/New
 - **Before** "Land bottom-up, one PR at a time."
   确认目标为 `main`，分支已追平 `main`（`strict: true`），有效独审绑定当前版本，且同一 head 上的必需检查 `ci-ok` 和 `DevSkim` 均通过。`DevSkim` 认 GitHub Actions App `15368` 的结果。不得降低分支保护、关闭 strict 或用 `--admin` 绕过。
 
+  **非交集子系统追平 `main` 的机械重绑定豁免**（#2545，用户 2026-12-06 裁定）：PR 在 `verified_head` 上已取得有效非作者 `PASS` 或 `PASS+NOTES`（已记录 `verified_head`、`verified_base` 与 `patch_id`），随后仅因追平远端 `main`（`new_base`）生成合并提交 `new_head` 时，若**同时满足以下六项**，可由主控直接完成机械重绑定后合入，豁免再派一轮独立重绑定子代理（任一项不满足或存在手工冲突消解时，仍须非作者独立进程重验）：
+
+  1. **子系统完全非交集**：追平引入的改动（`verified_base..new_base`）与本 PR 改动（`verified_base..verified_head`）不仅文件路径零交集，且**顶层目录/包零交集**、两边均不触碰根目录清单或跨子系统配置文件；对改动 `formal_math/` 的 PR，`verified_base..new_base` 不得触碰 `formal_math/`、`.github/workflows/formal-math*`、`scripts/fm_env.sh` 或 `.github/devskim-reviewed-1488.json`。
+  2. **合并纯洁与补丁恒等**：`git rev-list --no-merges new_base..new_head` 与 `git rev-list --no-merges verified_base..verified_head` 完全相同（无新增非合并提交），`new_base..new_head` 的改动文件集合、文件模式（`git diff --raw`）与 `git patch-id --stable` 与原验证记录逐字节一致；若原 PR 涉 `formal_math/`，额外核验 `git rev-parse new_head:formal_math == verified_head:formal_math`。
+  3. **零高风险路径**：原 PR 改动路径与追平引入路径均未命中下方人工确认高风险路径。
+  4. **追平远端主干**：`new_base` 等于当前远端 `origin/main`，且 `new_base` 为 `new_head` 祖先。
+  5. **新头必需检查全绿**：`new_head` 上必需检查 `ci-ok` 与 GitHub Actions App `15368` 的 `DevSkim` 均已 `completed/success`。
+  6. **留痕完整**：在 PR 评论中实录上述机械核验命令结果、`verified_head -> new_head`、`new_base`、`patch_id` 及新头检查 ID。
+
   用 PR 的完整改动路径判定人工确认范围。重命名核对新旧路径，删除核对原路径。只有以下两类需要人工确认：
 
   - **实盘下单与资金**：
