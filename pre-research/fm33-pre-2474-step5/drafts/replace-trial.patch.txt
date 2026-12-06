@@ -1,0 +1,173 @@
+--- /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step5/build/pinned_main/Chan/Defs/Base/Segment.lean	2026-12-05 17:41:32
++++ /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step5/build/replace-trial/Chan/Defs/Base/Segment.lean	2026-12-05 18:43:48
+@@ -116,21 +116,24 @@
+   | p :: ps =>
+     let price := p.stop.pivot.extreme
+     let e : FeatureElem P := ⟨p.range, ⟨i, i, Nat.le_refl _⟩⟩
+-    if advances d tip price then none
++    if kind = .noGap && advances d tip price then none
+     else
++      let curFar := match sameSide with
++        | m :: _ => if d = .up then m.range.lo else m.range.hi
++        | [] => base
+       let u := if p.dir ≠ d then pushFeature d e sameSide else sameSide
+       let v := if p.dir = d then pushFeature d.flip e second else second
+-      -- 跨界的左邻已经单独检验。右邻及中心只使用转折点后同侧的标准化结果。
+       let turned := firstTurn || (match u.reverse with
+         | m :: r :: _ => if d = .up then m.range.strictDown r.range else m.range.strictUp r.range
+         | _ => false)
+       let counter := secondTurn || recentFeatureTurn d.flip v
+       match kind with
+       | .noGap =>
+-        if p.dir ≠ d && advances d.flip base price && (turned || p.start.pivot.extreme = tip)
++        if p.dir ≠ d && (turned || (p.start.pivot.extreme = tip && advances d.flip curFar price))
+         then some .noGap else observeBreak d kind tip base (i+1) u v turned counter ps
+       | .secondFractal =>
+         if turned && counter then some .secondFractal
++        else if advances d tip price then none
+         else observeBreak d kind tip base (i+1) u v turned counter ps
+ 
+ /-- 先隔开分界两侧，取旧段最后一个标准特征和新侧第一笔。无缺口时允许首笔
+@@ -222,18 +225,90 @@
+ 仍无破坏时取该起点最长的合法开放段，不吞入末尾未成段的反向一笔。
+ [071:38] 其实，线段的划分，都是可以当下完成的，无非是如下的程序：假设某转折点是两线段的分界点，然后对此用线段划分的两种情况去考察是否满足，如果满足其中一种，那么这点就是真正的线段的分界点；如果不满足，那就不是，原来的线段依然延续，就这么简单。
+ [079:58] 其实，明白了上几节课，这两个图一定都不难分辨，首先，前提是这两个的前面都没有其他走势了，否则这种分析没意义，前面有其他走势，就有这很多不同的可能变化。 -/
+-def nextSegment (cfg : SegRuleConfig) (i : Nat) (pens : List (Pen P)) : Option (Segment P) :=
+-  match pens with
+-  | p :: _ =>
+-    let sizes := (List.range ((pens.length - 1) / 2)).map (fun n => 3 + 2*n)
+-    let confirmed := sizes.findSome? fun n =>
+-      let chunk := pens.take n
+-      if cfg.pivot = .extremeVertex && !isExtremeVertex p.dir chunk then none
++structure SegMinCut (P : Type _) [LinearOrder P] where
++  head : Pen P
++  extra : Nat
++
++def SegMinCut.apply (c : SegMinCut P) (xs : List (Pen P)) : List (Pen P) :=
++  c.head :: xs.drop c.extra
++
++def splicePen? (a b : Pen P) : Option (Pen P) :=
++  if h : a.start.pivot.kind ≠ b.stop.pivot.kind ∧
++      a.start.pivot.first + 3 ≤ b.stop.pivot.first then
++    some ⟨a.start, ⟨b.stop.pivot, some a.start.pivot, by simpa using h⟩, rfl⟩
++  else none
++
++def markFirstAbsorb (d : Dir) (L : P) (i last : Nat) : List (Pen P) → Nat
++  | [] => last
++  | p :: ps =>
++    if p.dir ≠ d then
++      if advances d.flip L p.stop.pivot.extreme then last
++      else if advances d L p.stop.pivot.extreme ∨ p.stop.pivot.extreme = L then
++        markFirstAbsorb d p.stop.pivot.extreme (i + 1) i ps
++      else markFirstAbsorb d L (i + 1) last ps
++    else markFirstAbsorb d L (i + 1) last ps
++
++def cutFirstAbsorb (d : Dir) (f : Pen P) (xs : List (Pen P)) (k : Nat) : Option (SegMinCut P) :=
++  let j := markFirstAbsorb d f.stop.pivot.extreme 1 0 (xs.take k)
++  if j = 0 then some ⟨f, 0⟩
++  else
++    match (f :: xs)[j]? with
++    | none => none
++    | some p =>
++      match splicePen? f p with
++      | none => none
++      | some g => some ⟨g, j⟩
++
++def sweepConfirmOnce (a : Pen P) : List (Pen P) → SegMinCut P
++  | _ :: b :: _ =>
++    if a.range.contains b.range then
++      match splicePen? a b with
++      | some g => ⟨g, 2⟩
++      | none => ⟨a, 0⟩
++    else ⟨a, 0⟩
++  | _ => ⟨a, 0⟩
++
++def editConfirmOnce : Nat → List (Pen P) → List (Pen P) × Nat
++  | _, [] => ([], 0)
++  | 0, a :: as => let c := sweepConfirmOnce a as; (c.apply as, c.extra)
++  | j + 1, a :: as => let (bs, e) := editConfirmOnce j as; (a :: bs, e)
++
++def segMinSizes (len : Nat) : List Nat :=
++  (List.range ((len - 1) / 2)).map (fun n => 3 + 2 * n)
++
++def shiftPos (pos : Nat → Nat) (n e j h : Nat) (v : Nat) : Nat :=
++  pos (n + v + (if 0 < v then e else 0) + (if j < v then h else 0))
++
++def atTimeSegMin (cfg : SegRuleConfig) (ps : List (Pen P)) :
++    Option (Nat × SegTermKind × Nat × SegMinCut P) :=
++  match ps with
++  | [] => none
++  | a :: _ =>
++    (segMinSizes ps.length).findSome? fun n =>
++      let chunk := ps.take n
++      if cfg.pivot = .extremeVertex && !isExtremeVertex a.dir chunk then none
+       else
+-        match segmentBreak cfg p.dir chunk (pens.drop n) with
++        let after := ps.drop n
++        match segmentBreak cfg a.dir chunk after with
+         | none => none
+-        | reason@(some _) => segmentOfPens i reason chunk
+-    confirmed.orElse fun _ => sizes.reverse.findSome? (fun n => segmentOfPens i none (pens.take n))
++        | some r =>
++          match segmentOfPens 0 (some r) chunk, after with
++          | some _, f :: rest =>
++            let k := rest.length
++            let cut? := if r = .noGap then cutFirstAbsorb a.dir f rest k else some ⟨f, 0⟩
++            match cut? with
++            | none => none
++            | some c => some (n, r, k, c)
++          | _, _ => none
++
++def nextSegment (cfg : SegRuleConfig) (i : Nat) (pens : List (Pen P)) : Option (Segment P) :=
++  match pens with
++  | _ :: _ =>
++    let confirmed :=
++      match pens.inits.findSome? (atTimeSegMin cfg) with
++      | none => none
++      | some (n, r, _, _) => segmentOfPens i (some r) (pens.take n)
++    confirmed.orElse fun _ => (segMinSizes pens.length).reverse.findSome? (fun n => segmentOfPens i none (pens.take n))
+   | [] => none
+ 
+ /-- 输出原始线段记录；每次确认至少消费三笔。开放末段没有后继。
+@@ -241,7 +316,10 @@
+ [077:66] 另外，线段必须被线段所破坏才能确定其完成。 -/
+ def segmentTrace (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : List (Segment P) :=
+   let remaining := pens.drop start
+-  walk cfg start remaining remaining.length
++  if cfg = .main then
++    walkSegMin pens (start + ·) remaining remaining.length
++  else
++    walk cfg start remaining remaining.length
+ where
+   /-- 剩余笔数给出结构递归上界。
+   [065:48] 线段有一个最基本的前提，就是线段的前三笔，必须有重叠的部分，这个前提在前面可能没有特别强调，这里必须特别强调一次。线段至少有三笔，但并不是连续的三笔就一定构成线段，这三笔必须有重叠的部分。 -/
+@@ -253,6 +331,29 @@
+       | some s =>
+         let n := 3 + s.more.length
+         if s.endedBy.isSome then s :: walk rule (i+n) (rest.drop n) fuel else [s]
++  walkSegMin (orig : List (Pen P)) (pos : Nat → Nat) (ps : List (Pen P)) : Nat → List (Segment P)
++    | 0 => []
++    | fuel + 1 =>
++      match ps.inits.findSome? (atTimeSegMin .main) with
++      | none =>
++        match (segMinSizes ps.length).reverse.findSome? (fun n =>
++          (segmentOfPens 0 none (ps.take n)).map fun _ => n) with
++        | none => []
++        | some n =>
++          let s0 := pos 0
++          let e0 := pos n
++          (segmentOfPens s0 none ((orig.drop s0).take (e0 - s0))).toList
++      | some (n, r, k, cut) =>
++        let s0 := pos 0
++        let e0 := pos n
++        let tail := ps.drop (n + 1)
++        let (qs, h) := if r = .noGap then editConfirmOnce (k - cut.extra) (cut.apply tail)
++          else (cut.apply tail, 0)
++        let nextPos := shiftPos pos n cut.extra (k - cut.extra) h
++        let restSegs := walkSegMin orig nextPos qs fuel
++        match segmentOfPens s0 (some r) ((orig.drop s0).take (e0 - s0)) with
++        | some seg => seg :: restSegs
++        | none => restSegs
+ 
+ /-- 从首方向和依次反向的区间构造 M4 对象。每一步同时给出表头方向的见证。
+ [059:18] 还有，前后两线段间，不可能是同向的，同是向上或向下不可能构成两个前后相邻的线段。而且，由于线段都至少呈现上下上或下上下，所以线段不存在一条直线走平的可能，由此也知道，为什么一字涨停，无论如何延续，还是低于线段的级别，是最小级别的。 -/

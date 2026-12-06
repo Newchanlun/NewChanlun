@@ -369,3 +369,5 @@ private theorem gateA_eq_false_of_gt_stop (z : Center P) (k : Nat) (hk : z.stop 
 镜像分支：`wip/fm-pre-research-mirror`，目录：`pre-research/fm-pre-2480-scan/`。
 同步命令：`/Volumes/AgentStorage/fm/scripts/sync-pre-research-mirror.sh "2480-scan"`。
 同步结果见下方推送后补记的本地归档回执与最终回复。
+
+本地归档回执：镜像提交 SHA 为 `c6464430fe50fb5ae442f90996735b395e28c4a0`（分支 `wip/fm-pre-research-mirror`，目录 `pre-research/fm-pre-2480-scan/`）。该提交包含本报告正文、新增 Lean 探索模块、审计与替换试验脚本、主干 955 文件摘要清单与全部日志；本回执行在推送后补记。
