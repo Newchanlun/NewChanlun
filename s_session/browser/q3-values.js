@@ -172,8 +172,8 @@
     if (!v.reader) {
       await v.check(); const actual = Object.keys(v.plain); let dataOnly = true;
       for (let i = 0; i < actual.length; i++) { wellFormed(actual[i]); const d = Object.getOwnPropertyDescriptor(v.plain, actual[i]); if (!d || !("value" in d)) { dataOnly = false; break; } }
-      if (!dataOnly) { for (const key of actual.sort(cmp)) { wellFormed(key); void v.plain[key]; } }
-      need(actual.length === expected.length && expected.every((k) => typeof k === "string" && (dataOnly ? Object.prototype.propertyIsEnumerable.call(v.plain, k) : actual.includes(k))), name + " 完整字段不符"); return v;
+      if (!dataOnly) { for await (const e of (async function* () { for (const key of actual.sort(cmp)) { wellFormed(key); yield { key, value: Value.of(v.plain[key]) }; } })()) void e; }
+      need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符"); return v;
     }
     const actual = []; for await (const e of v.entries()) actual.push(e.key);
     need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符");

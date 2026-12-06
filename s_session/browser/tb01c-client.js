@@ -1897,7 +1897,7 @@ if (typeof module !== 'object' || !module.exports) {
   return Object.freeze({LIMIT_FIELDS, parseLimits, validateConfig, Job});
 });
 
-/* exact source q3-values.js SHA256 504d30da91e03371336ca1ecdaba79eea60fc866cfb5bbd538bf62e239aa4a9b */
+/* exact source q3-values.js SHA256 fc66e5a5c80a18b1831e146b6a8cc39e3e1251864e70a966a887e8187b4ad003 */
 /* #1394：现有 Q3 消费者的私有值访问器。普通值与图值共用字段/位置遍历。 */
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
@@ -2072,8 +2072,8 @@ if (typeof module !== 'object' || !module.exports) {
     if (!v.reader) {
       await v.check(); const actual = Object.keys(v.plain); let dataOnly = true;
       for (let i = 0; i < actual.length; i++) { wellFormed(actual[i]); const d = Object.getOwnPropertyDescriptor(v.plain, actual[i]); if (!d || !("value" in d)) { dataOnly = false; break; } }
-      if (!dataOnly) { for (const key of actual.sort(cmp)) { wellFormed(key); void v.plain[key]; } }
-      need(actual.length === expected.length && expected.every((k) => typeof k === "string" && (dataOnly ? Object.prototype.propertyIsEnumerable.call(v.plain, k) : actual.includes(k))), name + " 完整字段不符"); return v;
+      if (!dataOnly) { for await (const e of (async function* () { for (const key of actual.sort(cmp)) { wellFormed(key); yield { key, value: Value.of(v.plain[key]) }; } })()) void e; }
+      need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符"); return v;
     }
     const actual = []; for await (const e of v.entries()) actual.push(e.key);
     need(actual.length === expected.length && expected.every((k) => actual.includes(k)), name + " 完整字段不符");

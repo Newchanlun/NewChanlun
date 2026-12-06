@@ -1042,6 +1042,43 @@ async function run() {
       await outcome(() => V.keys(delGetter, ["a", "b"], "测试")),
       { ok: true },
     );
+    // keys：getter 间微任务删键与 expected 含 getter 删键均与旧实现一致。
+    const qmDel = {};
+    Object.defineProperty(qmDel, "a", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        queueMicrotask(() => {
+          delete qmDel.b;
+        });
+        return "1";
+      },
+    });
+    Object.defineProperty(qmDel, "b", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        throw new Error("b-boom");
+      },
+    });
+    assert.deepEqual(
+      await outcome(() => V.keys(qmDel, ["a", "b"], "测试")),
+      { ok: true },
+    );
+    const mutByExpected = { a: "1", b: "2" };
+    const mutExpected = [];
+    Object.defineProperty(mutExpected, 0, {
+      enumerable: true,
+      get() {
+        delete mutByExpected.b;
+        return "a";
+      },
+    });
+    mutExpected[1] = "b";
+    assert.deepEqual(
+      await outcome(() => V.keys(mutByExpected, mutExpected, "测试")),
+      { ok: true },
+    );
     // select（原样逐字段 await）：微任务在首字段 await 后改次字段必须被看到。
     const mtSnap = structuredClone(snap);
     const mtP = API.Q3.bindSources(mtSnap);
