@@ -908,6 +908,15 @@ impl VerifiedObjectOriginals<'_, '_> {
                 "对象Template覆盖不属于当前普通无计费事务",
             ));
         }
+        if store.overlay.is_empty() {
+            if let Some(mut memo) = store.audit_public_memo.take() {
+                let res = memo.verify_template_refs(store, roots.iter().map(RefValue::view));
+                if res.is_ok() {
+                    store.audit_public_memo = Some(memo);
+                }
+                return res;
+            }
+        }
         let originals = self.collect_originals(store, Some(auxiliary))?;
         sc::audit_verify_template_with_verified_public_subroots(
             store,
@@ -934,6 +943,15 @@ impl VerifiedObjectOriginals<'_, '_> {
                 sc::code::SOURCE,
                 "对象Public覆盖不属于当前普通只读事务",
             ));
+        }
+        if store.overlay.is_empty() && store.ordinary_unmetered_fast_qualified() {
+            if let Some(mut memo) = store.audit_public_memo.take() {
+                let res = memo.verify_public_refs(store, roots.iter().map(RefValue::view));
+                if res.is_ok() {
+                    store.audit_public_memo = Some(memo);
+                }
+                return res;
+            }
         }
         let originals = self.collect_originals(store, auxiliary)?;
         sc::audit_verify_public_with_verified_subroots(
@@ -1088,6 +1106,9 @@ fn read_indexed_history_inner(
         .map_err(err)?;
     store.audit_full_arrays =
         audit_same_material && (policy == SourcePolicy::NativeMeasured || budget.is_none());
+    if materials_sealed && store.ordinary_unmetered_fast_qualified() {
+        store.audit_public_memo = Some(sc::AuditPublicMemo::new());
+    }
     let mut records = records.take().filter(|memo| {
         audit_same_material
             && (policy == SourcePolicy::NativeMeasured || (budget.is_none() && deadline.is_none()))
@@ -1192,6 +1213,7 @@ fn read_indexed_history_inner(
     };
     #[cfg(test)]
     snap.trace_window("public", "end", public_result.is_ok());
+    store.audit_public_memo = None;
     public_result.map_err(err)?;
     let verified_templates = VerifiedManifestRoots {
         transaction: snap,
@@ -3252,6 +3274,13 @@ impl OverlayOwner {
             Self::Bounded(s) => s.put(d, t, b),
         }
     }
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Dynamic(m) => m.is_empty(),
+            #[cfg(test)]
+            Self::Bounded(_) => false,
+        }
+    }
     fn clear(&mut self) {
         match self {
             Self::Dynamic(m) => m.clear(),
@@ -3336,6 +3365,7 @@ pub(crate) struct HashReader<'a> {
     max_render_bytes: Option<u64>,
     budget: Option<&'a dyn super::audit_budget::Budget>,
     audit_full_arrays: bool,
+    audit_public_memo: Option<sc::AuditPublicMemo>,
 }
 struct AuditObserver<'a> {
     budget: Option<&'a dyn super::audit_budget::Budget>,
@@ -3670,6 +3700,7 @@ impl<'a> HashReader<'a> {
             max_render_bytes,
             budget: None,
             audit_full_arrays: false,
+            audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
             count_history_coverage: true,
@@ -3801,6 +3832,7 @@ impl<'a> HashReader<'a> {
             max_render_bytes: None,
             budget: None,
             audit_full_arrays: false,
+            audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
             count_history_coverage: true,
@@ -3824,6 +3856,7 @@ impl<'a> HashReader<'a> {
             max_render_bytes: None,
             budget: None,
             audit_full_arrays: false,
+            audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
             count_history_coverage: true,
@@ -3848,6 +3881,7 @@ impl<'a> HashReader<'a> {
             max_render_bytes,
             budget: None,
             audit_full_arrays: false,
+            audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
             count_history_coverage: true,
@@ -3876,6 +3910,7 @@ impl<'a> HashReader<'a> {
             max_render_bytes,
             budget,
             audit_full_arrays: false,
+            audit_public_memo: None,
             policy: SourcePolicy::Ordinary,
             history_public_roots: None,
             count_history_coverage: true,
@@ -3886,6 +3921,11 @@ impl<'a> HashReader<'a> {
 impl HashReader<'_> {
     pub(super) fn enable_full_arrays_for_test(&mut self) {
         self.audit_full_arrays = true;
+    }
+    #[cfg(feature = "s_incremental")]
+    pub(super) fn with_verified_history_public_root_for_test(mut self, root: NodeDigest) -> Self {
+        self.history_public_roots = Some([root, root]);
+        self
     }
 }
 pub(crate) fn check_deadline(deadline: Option<std::time::Instant>) -> Result<(), String> {
@@ -4368,6 +4408,18 @@ impl CodecRead for HashReader<'_> {
                     || (!self.native_measured()
                         && (self.budget.is_some() || self.deadline.is_some()))
                 {
+                    if m == sc::Mode::Public
+                        && self.overlay.is_empty()
+                        && self.ordinary_unmetered_fast_qualified()
+                    {
+                        if let Some(mut memo) = self.audit_public_memo.take() {
+                            let res = memo.verify_public_refs(self, r);
+                            if res.is_ok() {
+                                self.audit_public_memo = Some(memo);
+                            }
+                            return res;
+                        }
+                    }
                     return sc::audit_verify_many_refview(self, r, m);
                 }
                 for item in r {
