@@ -140,7 +140,10 @@ structure PenPivotCluster (P : Type _) [LinearOrder P] where
 
 /-- 从左至右保留初始有效极值。新极值反证当前后缀时逐级重试前驱，
 不按全局笔数重选首端；最后以 `2n²+1` 为燃料预算对在线链作修补与可互换等值破平
-（预算充分性为待证义务，见 #2560；燃料耗尽时直接返回当前链）。
+（预算充分性已由 #2560 证出，见 `Chan.Proofs.PenInvariantsBudget.r5_penPivots_budget_sufficient` 与
+`Chan.Proofs.PenInvariantsBudget.r5_saturatePivots_reaches_fixpoint`：无额外输入前提，成功修补至多 `2n²` 次，
+返回的链从链首再调用 `Chan.Defs.Base.penPivots.penRepair` 必得 `none`，因而满足 `Chan.Defs.Base.penChoicesSaturated`；
+不动点到声明式饱和是单向的，上界是否紧没有证）。
 [069:20] 例如，第一个红箭头和第二个绿箭头之间显然不能构成一笔，也就是说，这两个，只能取一个：如果取第一个红箭头，那么第二个绿箭头就不是笔中分型，那么第二个红箭头，显然是一个底分型，因此，就形成两个底分型连续的划分，显然，这时候，第一个就不算了，这和前面说取第一个红箭头对着的底分型矛盾。所以，这里，只能取第二个绿箭头，这时候，第一个绿箭头对应的顶分型，自然就不算笔中的顶了。
 [077:54] 二、如果前后两分型是同一性质的，对于顶，前面的低于后面的，只保留后面的，前面那个可以X掉；对于底，前面的高于后面的，只保留后面的，前面那个可以X掉。不满足上面情况的，例如相等的，都可以先保留。 -/
 def penPivots (r : PenRule) (bars : List (MergedBar P))
@@ -247,13 +250,17 @@ where
           | some (x, y) => some (a :: x :: y :: rest)
           | none => (penRepair tie edge allPivots (some a) rest).map (a :: ·)
 
-  -- `2n²+1` 的预算充分性是待证义务，见 #2560。
-  -- 带燃料的递归本身会终止，尚缺的是「实际锚链在该预算内到达不动点」的一般证明；燃料耗尽时函数直接返回当前链。
-  -- 证明思路（未经验证）：候选按同类极值及破平顺序各取 1..n 的秩，每个端点计 n + 秩；
-  -- 择优替换严格增秩，细分增加两项，扩展新增一项且至多让一个旧端点降 n-1 秩；
-  -- 若每次修补总分严格增加且链无重复、至多 n 项，则总分不超过 2n²。
+  -- `2n²+1` 预算的充分性已由 #2560 证出，见 `Chan.Proofs.PenInvariantsBudget.r5_penPivots_budget_sufficient` 与
+  -- `Chan.Proofs.PenInvariantsBudget.r5_saturatePivots_reaches_fixpoint`：
+  -- 对任意线性序价格类型、笔规则、合并 K 线列与破平策略，设扫描到的局部分型数为 n，
+  -- 从解析器实际折栈得到的锚链出发，成功修补至多 `2n²` 次；以 `2n²+1` 为燃料返回的链从链首再调用
+  -- `Chan.Defs.Base.penPivots.penRepair` 必得 `none`，因而满足 `Chan.Defs.Base.penChoicesSaturated`；无额外输入前提。
+  -- 不动点到声明式饱和是单向的（反向有反例，见 `ChanTest.PenInvariantsWitnesses.witness_choicesSaturated_not_fixpoint`）；上界 `2n²` 是否紧没有证。
   /-- 在给定燃料预算内反复修补端点、替换与细分三项；遇不动点提前返回，燃料耗尽时直接返回当前链。
-  `2n²+1` 预算对实际锚链到达不动点的充分性为待证义务，见 #2560。
+  对解析器实际折栈得到的锚链，`2n²+1` 预算已证充分（无额外输入前提）：成功修补至多 `2n²` 次，
+  返回链从链首再调用 `Chan.Defs.Base.penPivots.penRepair` 必得 `none`，因而满足 `Chan.Defs.Base.penChoicesSaturated`；
+  见 `Chan.Proofs.PenInvariantsBudget.r5_penPivots_budget_sufficient` 与
+  `Chan.Proofs.PenInvariantsBudget.r5_saturatePivots_reaches_fixpoint`（不动点到声明式饱和是单向的，上界是否紧没有证）。
   [077:54] 二、如果前后两分型是同一性质的，对于顶，前面的低于后面的，只保留后面的，前面那个可以X掉；对于底，前面的高于后面的，只保留后面的，前面那个可以X掉。不满足上面情况的，例如相等的，都可以先保留。 -/
   saturatePivots (tie : PenTiePolicy) (edge : LocalFractal P → LocalFractal P → Bool)
       (allPivots : List (LocalFractal P)) : Nat → List (LocalFractal P) → List (LocalFractal P)
