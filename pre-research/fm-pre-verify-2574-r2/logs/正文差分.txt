@@ -1,0 +1,47 @@
+--- 
+
++++ 
+
+@@ -157 +157 @@
+
+-- **B-20**：登记 #2322 的 (a) 类 `Paper.w17a_rejects_unobserved_lower_span`（下层可观察性与 `NestedDivChain` / `StrictNestedDivChain` 对照），以及 #2556 第三处结论与 #2322 L3 的 (c) 类见证 `wit_checkedChain_early_right_end`（两现行谓词不约束右端等于当下、不单独担保当下定位；钉在当下三种写法等价；保留现行，是否新增派生谓词留给 #2296）。
++- **B-20**：登记 #2322 的 (a) 类 `Paper.w17a_rejects_unobserved_lower_span`（下层可观察性与 `NestedDivChain` / `StrictNestedDivChain` 对照），以及 #2556 第三处结论与 #2322 L3 的 (c) 类见证 `wit_checkedChain_early_right_end`（两现行谓词不约束右端等于当下、不单独担保当下定位；在相应主干链谓词成立时，末项在当下、各项在当下与相邻右端对齐三种检验等价；保留现行，是否新增派生谓词留给 #2296）。
+@@ -163 +163 @@
+
+-### 1. 已登记的 (a)(b)(c) 全部 42 项（41 个见证条目，含 `w7a_parsePens_tie_break` 历史原件对应项）
++### 1. 已登记的 (a)(b)(c)：清单 41 项，登记 42 个不同全限定名（第 42 个是 `w7a_parsePens_tie_break` 的历史原件对应声明，不是新的一种分歧）
+@@ -179 +179 @@
+
+-| (a) | #2321 W9/W11/W12 | `ChanTest.Closeout2321Regressions.w9_11_12_segment_forward_and_parse` | 同输入对比 3 档 `SegRuleConfig` 配置 | B-6 |
++| (a) | #2321 W9/W11/W12 | `ChanTest.Closeout2321Regressions.w9_11_12_segment_forward_and_parse` | 同一定理共用三档：在 w9 上比较主档与放宽确认档，在 w12c 上比较主档与极值转折档。 | B-6 |
+@@ -198 +198 @@
+
+-| (c) | #2322 L6（#2555） | `ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry` | 手构深度 1 合法分解上连接段起笔与收笔方向读法差异（#2555 原文未定、并列登记） | B-19 |
++| (c) | #2322 L6（#2555） | `ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry` | 在两份手构深度 1 合法分解上保持连接段收笔、净价方向与 `divJudge` 不变，只将第 3 段起笔由向上改为向下，现行 `isFirstBuy` 在切点 8 由假变真（归 #2555，原文未定、并列登记） | B-19 |
+@@ -200,2 +200,2 @@
+
+-| (c) | #2322 L2（#2556） | `Chan.Proofs.DivergenceCloseout.last_scope_is_singleton` | `sameScope` 从 `z.start` 重筛为单元素 `[z]`（#2556 内部反转支未决） | B-18 |
+-| (c) | #2322 L2（#2556） | `Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none` | 以 `z.start` 调 `consolWindowPair` 入枢窗恒为空（#2556 内部反转支未决） | B-18 |
++| (c) | #2322 L2（#2556） | `Chan.Proofs.DivergenceCloseout.last_scope_is_singleton` | 若 z 是原作用域末项，从 z.start 重筛得到 [z]（#2556 内部反转支未决） | B-18 |
++| (c) | #2322 L2（#2556） | `Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none` | 若从 z.start 重筛的作用域为 [z]，则入枢窗为空（#2556 内部反转支未决） | B-18 |
+@@ -212 +212 @@
+
+-PR #2563 见证分类清单中除上述 (a)(b)(c) 三类外，另列有一栏「规则调用与接口覆盖」（由 PR #2563 第二轮返修从 (a) 栏拆出），以及其余常规回归与辅助定理。以下各项均不属于同输入对照、已分设双观察谓词或读法分歧见证，按要求不硬塞入 B 条目：
++PR #2563 见证分类清单中除上述 (a)(b)(c) 三类外，另列有一栏「规则调用与接口覆盖」（由 PR #2563 第二轮返修从 (a) 栏拆出），以及其余常规回归与辅助定理。本次按 #2563 分类清单的 (a)(b)(c) 栏登记。规则调用、接口覆盖及未列入这三栏的常规回归不另计；清单之外也有同输入对照，例如 W4 的历史原件对应项，其分歧已由 B-7 的 W4 登记。未另计的各项如下：
+@@ -248 +248 @@
+
+-- #2570 第二部分（方向读取的文档串与台账）与 #2558 的 B-7 修订句收尾不在本次范围，待各自证明或否定入库后另做。
++- 本 PR 不包含 #2570 第二部分，也不修改 #2558 的 B-7 原修订句。
+@@ -252,2 +252,9 @@
+
+-作者模型：gemini-4-neon。
+-
++## 第一轮核验与返修（主控 Claude Fable 5.2 补记）
++
++- 上文的基线、头提交与七步读数是作者提交时的读数（头 `a63ec84e2f90bb7628bf4bc31574f461cf1c9feb`，基线 `5231e791b9d0a748838fde20c330745b259206b4`）。
++- 第一轮非作者核验（`gpt-6.2-astra`）在该头上给出 `BLOCK`：七步闸门全绿（114 个模块，3772 个作业，3564 条锁行，声明锁零差分），DevSkim 零新增；两个 Lean 文件剥除注释后与基线逐字相同；从 #2563 原清单逐项对账，(a)、(b)、(c) 分别为 25、3、13 项，登记的 42 个全限定名全部核过，没有漏登或重复归项；预算注释、35 条修订句、`053:28` 摘引均通过。阻塞项是五处表述：B-6 把跨样本的对照写成了单一样本跑齐三档；B-18 把「有连接段」写成了 B4 入枢窗非空的充分条件；B-19 把 F3（固定输入、换读取器）与 L6（固定现行读取器、换输入分解）两种实验混写；本正文漏了区间套三等价的前提；本正文把「不在分类清单内」说成了「不是同输入对照」。记录在分支 `wip/fm-pre-research-mirror` 提交 `bda7cdf775e5745187263685e370419af3ffd8e3` 的 `pre-research/fm-pre-verify-2574-r1/`（含 42 项对账表）。
++- 返修（主控，提交 `d8a0257c3d8689e1a86c43a3c0e3f534eaf5b275`）：两份台账的 B-6、B-18、B-19 按核验给的文字订正，B-1 的 W12 把「层深」写明为配置的目标层（备注 2）；两份台账同句，`history_revision` 与 `HISTORY.md` 35 条仍逐条一致。两个 Lean 文件未再改动。本正文五处与两条备注同步订正。
++- 追平：PR #2573 合入主干后，主控把主干 `b29b1f92c761b6b19f1f810e37f245396ed0459d` 合并进本分支，无冲突。现头 `ad715a3d36c0d04a5899b658a9c1537e0d40da26`，相对新主干仍是同 4 个文件，`git patch-id --stable` 为 `cc3d1b9f4f1ec4db309dbbbbc45a94c9f9469798`。现头的七步闸门由第二轮非作者核验重跑。
++
++作者模型：gemini-4-neon（返修提交与本节由主控 Claude Fable 5.2 所作）。
++

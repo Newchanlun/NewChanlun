@@ -1,0 +1,14 @@
+合并树 e7e8e8485bc76336f25c54cc5c03a1226f15a031
+返修 4	4	formal_math/HISTORY.md
+4	4	formal_math/formalization.yaml
+主干 4	4	formal_math/Chan/Audit/Math/LiteralRefutations.lean
+261	0	formal_math/Chan/Audit/Math/MainlinePenRefutations.lean
+合并后对返修提交 4	4	formal_math/Chan/Audit/Math/LiteralRefutations.lean
+261	0	formal_math/Chan/Audit/Math/MainlinePenRefutations.lean
+净补丁 14	7	formal_math/Chan/Defs/Base/Pen.lean
+28	1	formal_math/Chan/Defs/Dynamics/Divergence.lean
+13	13	formal_math/HISTORY.md
+13	13	formal_math/formalization.yaml
+补丁标识 cc3d1b9f4f1ec4db309dbbbbc45a94c9f9469798
+同步 35 返修 ['B-1', 'B-6', 'B-18', 'B-19'] 状态及其他字段未动
+两轮全名 169 170 新增 {'Chan.Defs.Signal.isFirstBuy'} 删去 set()

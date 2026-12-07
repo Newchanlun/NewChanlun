@@ -1,0 +1,12 @@
+   223	
+   224	/-- 来源票 #2321，历史见证 W14 与 W15（原历史定理 `sep_fractalDirect_and_klineOverlap`，独审原名 `w14_15_ok`）。
+   225	`fractalDirectBase` 在 `w14` 上初始向上/向下分别得 2 段与 1 段；
+   226	`klineOverlapBase` 在 `w15` 上两种初始方向均返回空段列。 -/
+   227	theorem w14_15_fractalDirect_and_klineOverlap :
+   228	    ((fractalDirectBase (P := Int) ⟨.up⟩).build w14).seq.items.length = 2 ∧
+   229	    ((fractalDirectBase (P := Int) ⟨.down⟩).build w14).seq.items.length = 1 ∧
+   230	    ((klineOverlapBase (P := Int) ⟨.up⟩).build w15).seq.items = [] ∧
+   231	    ((klineOverlapBase (P := Int) ⟨.down⟩).build w15).seq.items = [] := by
+   232	  decide
+   233	
+   234	/-- 来源票 #2321，历史见证 W16a 与 W16b（原历史定理 `sep_tickBase_flat_span`，独审原名 `w16_ok`）。

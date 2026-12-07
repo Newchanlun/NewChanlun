@@ -1,0 +1,17 @@
+Chan.Defs.Dynamics.divJudge : Chan.Defs.Dynamics.ForceRecipe →
+  Chan.Defs.Dynamics.ForceCompareMode → List ℚ → Chan.Defs.Signal.StrengthJudge ℚ
+@Chan.Defs.Signal.isFirstBuy : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Bool
+ChanTest.Closeout2321Regressions.w14_15_fractalDirect_and_klineOverlap :
+  ((Chan.Defs.Base.fractalDirectBase { initial := Chan.Defs.Alt.Dir.up }).build
+              ChanTest.Closeout2321Regressions.w14).seq.items.length =
+      2 ∧
+    ((Chan.Defs.Base.fractalDirectBase { initial := Chan.Defs.Alt.Dir.down }).build
+                ChanTest.Closeout2321Regressions.w14).seq.items.length =
+        1 ∧
+      ((Chan.Defs.Base.klineOverlapBase { initial := Chan.Defs.Alt.Dir.up }).build
+                ChanTest.Closeout2321Regressions.w15).seq.items =
+          [] ∧
+        ((Chan.Defs.Base.klineOverlapBase { initial := Chan.Defs.Alt.Dir.down }).build
+                ChanTest.Closeout2321Regressions.w15).seq.items =
+          []
