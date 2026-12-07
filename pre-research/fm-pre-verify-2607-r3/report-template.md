@@ -1,4 +1,4 @@
-**第三轮独立重绑定：PASS。** 唯一需要手工消解的是 DevSkim 复核清单。按 PR 所述方法重建，结果与提交逐字节相同；本轮七步全绿，DevSkim 基线外新增 0。
+**第三轮独立重绑定：INFRA。** 三次七步闸门均因另一项闸门启动而按串行要求中止。第 6 步没有完成，第 7 步没有运行，本记录不能作为合入所需的 PASS。其余五项核验通过：唯一手工冲突的消解可逐字节重建，DevSkim 基线外新增 0。
 
 核验者：非作者独立工位，`gpt-6.2-astra`，`xhigh`。分支 `decl/fm-w3-rhythm`，角色 `decl`。
 
@@ -32,10 +32,17 @@ A  formal_math/sources/admit-tier2/check_tier2.py
 A  formal_math/sources/admit-tier2/selftest_tier2.py
 ```
 
-**3. 七步闸门。** 在独立检出的绑定基线上执行 `run.py`，工作目录为 tmpfs，九个依赖使用外置 APFS 独占副本。前两次均通过第 1 至 4 步，第 5 步时遇到 #2604 启动另一轮闸门，按串行要求中止本轮，两次故障行均为 `FM FAULT shape SIGNAL - 运行脚本收到信号 15，中止`。待其退出后，第三次从第 1 步重跑，退出 0：
+**3. 七步闸门。** 独立检出绑定基线后执行其 `run.py`，工作目录为 tmpfs，九个依赖使用外置 APFS 独占副本。每次均等待其他运行器退出并从第 1 步开始。前两次遇到 #2604 启动下一轮，第三次遇到 #2610 开始核验；只中止了本任务。逐步结果及原始故障行：
 
 ```text
-@GATE@
+运行     1 precheck  2 fetch  3 auditor  4 headers  5 shape  6 build  7 env
+第一次   GREEN       GREEN    GREEN      GREEN      SIGNAL   未运行   未运行
+第二次   GREEN       GREEN    GREEN      GREEN      SIGNAL   未运行   未运行
+第三次   GREEN       GREEN    GREEN      GREEN      GREEN    SIGNAL   未运行
+
+第一次：FM FAULT shape SIGNAL - 运行脚本收到信号 15，中止
+第二次：FM FAULT shape SIGNAL - 运行脚本收到信号 15，中止
+第三次：FM FAULT build SIGNAL - 运行脚本收到信号 15，中止
 ```
 
 **4. DevSkim。** 用本机缓存的 `devskim-scanner:1.0.90` 断网扫描五个差分文件，再运行 `scripts/devskim_sarif_gate.sh`：原始结果 3628，全部位于声明锁；清单登记 3628，精确匹配 3628，基线外新增 0，退出 0。锁文件实算 SHA-256 与清单登记值均为 `7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca`。主干新增的 `formal_math/sources/admit-tier2/check_tier2.py` 完整条目原样保留。
