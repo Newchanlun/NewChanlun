@@ -1,0 +1,30 @@
+
+namespace Chan.Defs.Signal.Collide
+open Chan.Defs.Alt
+universe u
+variable {P : Type u} [LinearOrder P]
+
+theorem reorigin_eq (d : Decomposition P) (k : Nat) :
+    F.Decomposition.reorigin? d k = N.Decomposition.reorigin? d k := rfl
+
+theorem first_eq (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (k : Nat) :
+    F.firstPointAt d j s k = N.firstPointAt d j s k := by
+  unfold F.firstPointAt N.firstPointAt
+  rw [reorigin_eq]
+  cases N.Decomposition.reorigin? d k <;> rfl
+
+theorem anchor_eq (d : Decomposition P) (j : StrengthJudge P) (c : Nat) :
+    F.rhythmAnchor? d j c = N.rhythmAnchor? d j c := by
+  simp only [F.rhythmAnchor?, N.rhythmAnchor?, first_eq, List.getLast?_filter]
+
+theorem timeline_eq (d : Decomposition P) (j : StrengthJudge P) (c : Nat) :
+    F.rhythmTimeline? d j c = N.rhythmTimeline? d j c := by
+  unfold F.rhythmTimeline? N.rhythmTimeline?
+  rw [anchor_eq]
+  cases N.rhythmAnchor? d j c with
+  | none => rfl
+  | some o =>
+    simp only [Option.bind_some, reorigin_eq]
+    cases N.Decomposition.reorigin? d o <;> rfl
+
+end Chan.Defs.Signal.Collide

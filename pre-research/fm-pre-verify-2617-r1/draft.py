@@ -9,9 +9,9 @@ for file,start,end,new,why,*clip in entries:
  if file=='body' and start==29:old=old[old.index('`handBoundaries`'):]
  if clip:old=old[:old.index(clip[0])+len(clip[0])]
  label=('PR 正文' if file=='body' else f.name)+':'+str(start)+(f' 至 {end}' if start!=end else '')
- if file=='body' and start==28:
-  # 这行是两个冒号引出的一个句子，保留完整原句。
-  pass
+ if file!='body':
+  frag=f'#L{start}'+(f'-L{end}' if start!=end else '')
+  label=f'[{label}](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/{f.relative_to(W)}{frag})'
  paras.append(f'**{label}**\n\n原句：{old}\n\n替换：{new}\n\n依据：{why}')
 (D/'replacements.md').write_text('\n\n'.join(paras)+'\n')
 

@@ -1,4 +1,4 @@
-**AltBasics.lean:262**
+**[AltBasics.lean:262](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/AltBasics.lean#L262)**
 
 原句：折线上连续三段的公共交的两端，等于首末两段之交的两端。
 
@@ -6,7 +6,7 @@
 
 依据：第 263 至 268 行只比较 max/min。Lean 验过折线 4→6→1→3：下端点的最大值为 4，上端点的最小值为 3，公共交为空。
 
-**PenStateMachine.lean:42**
+**[PenStateMachine.lean:42](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/PenStateMachine.lean#L42)**
 
 原句：构造阶段：尾端分型的中心不变，或者新尾端分型的中心恰是追加前的末根。
 
@@ -14,7 +14,7 @@
 
 依据：第 45 至 53 行先匹配两个 some。Lean 验过老笔、取早、点价 [2,1] 追加 2：新中心恰是旧末根，旧末分型为 none，传入构造态时 oneEvent091 仍为 false。
 
-**PenStateMachine.lean:278**
+**[PenStateMachine.lean:278](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/PenStateMachine.lean#L278)**
 
 原句：有状态之后再追加一根，状态不会消失。
 
@@ -22,7 +22,7 @@
 
 依据：第 279 至 282 行显式要求 IsInclusionFree (bars ++ [b])；结论是 isSome，不是状态值不变。证明未实质使用 hfree，也不改变公开签名。
 
-**PenStateMachine.lean:419**
+**[PenStateMachine.lean:419](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/PenStateMachine.lean#L419)**
 
 原句：带 `oneEvent091` 前提时，`(1,1)` 之后方向仍向上。
 
@@ -30,7 +30,7 @@
 
 依据：第 420 至 424 行同时要求 hfree、hs、ht、hstep。
 
-**PenStateMachine.lean:429**
+**[PenStateMachine.lean:429](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/PenStateMachine.lean#L429)**
 
 原句：带 `oneEvent091` 前提时，`(-1,1)` 之后方向仍向下。
 
@@ -38,7 +38,7 @@
 
 依据：第 430 至 434 行有同样四个前提。
 
-**PenStateMachine.lean:8284 至 8285**
+**[PenStateMachine.lean:8284 至 8285](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/PenStateMachine.lean#L8284-L8285)**
 
 原句：第一轮冻结的四条不带额外前提的转移陈述，在任意 `MergedBar` 输入上为假：反例用的合并 K 线，其 `lowAt`、`highAt` 与来源跨度不是任何原始 K 线列规范化的结果。
 
@@ -46,7 +46,7 @@
 
 依据：反例否定全称，不是每个输入都违反转移禁格。第 8288 至 8362 行反而证明四个禁格在规范化输入上成立。
 
-**PenTransitionCounterexamples.lean:22**
+**[PenTransitionCounterexamples.lean:22](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/ChanTest/PenTransitionCounterexamples.lean#L22)**
 
 原句：来源跨度都取 `[0,0]`，极值下标取数据里给的数；这样的合并 K 线不是任何原始 K 线列规范化的输出。
 
@@ -54,7 +54,7 @@
 
 依据：第 24 行的 xs 是任意列表。Lean 验过非空反例：mkBars false [(1,0)] 就是一根低高均为 1 的原始 K 线的规范化输出。
 
-**PenTransitionCounterexamples.lean:29**
+**[PenTransitionCounterexamples.lean:29](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/ChanTest/PenTransitionCounterexamples.lean#L29)**
 
 原句：对任意无包含的合并 K 线列全称的转移禁格：前状态为 `s` 时，追加一根之后的状态不是 `t`。
 
@@ -62,7 +62,7 @@
 
 依据：第 31 行只量化 MergedBar Nat，而非任意价格类型。这一特例足以反驳原来的多态全称命题。
 
-**RhythmBasics.lean:172**
+**[RhythmBasics.lean:172](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/RhythmBasics.lean#L172)**
 
 原句：结局一旦不是「在构造中」，观察切点再往后（不超出段表）结局不变。
 
@@ -70,7 +70,7 @@
 
 依据：第 173 至 178 行要求读数为 some o 且 o ≠ .forming。仅仅不等于 some .forming 不够：buyDone 买侧在切点 7 为 none，在切点 8 为 some .forming，已用 Lean 核过。
 
-**RhythmBasics.lean:269**
+**[RhythmBasics.lean:269](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/RhythmBasics.lean#L269)**
 
 原句：结局为完成时，起点与观察切点之间有一个切点是同侧的第三类买卖点。
 
@@ -78,7 +78,7 @@
 
 依据：第 270 至 273 行的结论是 thirdOn = true。深度零的 buyDone 在 14 完成，类三买为真，所有切点的正式三买都为假；已用 Lean 核过。
 
-**RhythmBasics.lean:316**
+**[RhythmBasics.lean:316](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/RhythmBasics.lean#L316)**
 
 原句：结局为失败时，起点与观察切点之间有一个切点是反侧的第三类买卖点。
 
@@ -86,7 +86,7 @@
 
 依据：第 317 至 320 行用 side.flip。深度零的 buyFail 在 13 失败，类三卖为真，所有切点的正式三卖都为假；已用 Lean 核过。
 
-**RhythmBasics.lean:530**
+**[RhythmBasics.lean:530](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/RhythmBasics.lean#L530)**
 
 原句：三阶段的状态机：固定分解与力度判定，观察切点前进一格，阶段变化落在 `rhythmStep` 内。
 
@@ -94,7 +94,7 @@
 
 依据：第 531 至 534 行要求两次均为 some。Lean 验过 buyDone 在 14 为 some .middle，15 为 none；这一步没有可传给 rhythmStep 的后阶段。
 
-**RhythmBlindDraft.lean:26**
+**[RhythmBlindDraft.lean:26](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/RhythmBlindDraft.lean#L26)**
 
 原句：作为甲方稿内部辅助，主干采用 `Chan.Defs.Signal.constructionOutcome?` 中的同类筛选，两者经 `outcomeEq` 等价。
 
@@ -102,7 +102,7 @@
 
 依据：第 27 至 28 行无观察切点参数。主干 Rhythm.lean:33 内联 filter/head?；outcomeEq 在第 217 至 218 行比较的是最终结局，不是两个筛选器。
 
-**RhythmBlindDraft.lean:30 至 31**
+**[RhythmBlindDraft.lean:30 至 31](https://github.com/Newchanlun/NewChanlun/blob/7171ee197302ab0a101903ffd29b2ff4ec73a53e/formal_math/Chan/Proofs/RhythmBlindDraft.lean#L30-L31)**
 
 原句：盲写对撞的甲方稿：所引发的中枢在给定切点走出指定侧的第三类买卖点。作为甲方稿内部辅助，主干采用 `Chan.Defs.Signal.constructionOutcome?` 中的按深度分派读法，两者经 `outcomeEq` 等价。
 
