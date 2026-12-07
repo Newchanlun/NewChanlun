@@ -1,0 +1,142 @@
+@ClusterInv : {P : Type u_1} →
+  [inst : LinearOrder P] → List (LocalFractal P) → (LocalFractal P → LocalFractal P → Bool) → PenPivotCluster P → Prop
+@EdgeRel : {P : Type u_1} →
+  [inst : LinearOrder P] → (LocalFractal P → LocalFractal P → Bool) → LocalFractal P → LocalFractal P → Prop
+@MemberInv : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    List (LocalFractal P) → (LocalFractal P → LocalFractal P → Bool) → LocalFractal P × List (LocalFractal P) → Prop
+@StackInv : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    List (LocalFractal P) → (LocalFractal P → LocalFractal P → Bool) → List (PenPivotCluster P) → Prop
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:16:8: error(lean.unknownIdentifier): Unknown identifier `first`
+@some : {α : Type u_1} → α → Option α
+true : Bool
+@chainPotential : {P : Type u_1} →
+  [inst : LinearOrder P] → PenTiePolicy → List (LocalFractal P) → List (LocalFractal P) → ℕ
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:24:8: error(lean.unknownIdentifier): Unknown identifier `first`
+@none : {α : Type u_1} → Option α
+@penChoicesSaturated : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenRule → List (MergedBar P) → List (LocalFractal P) → Option (LocalFractal P) → List (LocalFractal P) → Bool
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:27:8: error(lean.unknownIdentifier): Unknown identifier `penRepair`
+@pivotRank : {P : Type u_1} → [inst : LinearOrder P] → PenTiePolicy → List (LocalFractal P) → LocalFractal P → ℕ
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:29:8: error(lean.unknownIdentifier): Unknown identifier `preferPivot`
+@some : {α : Type u_1} → α → Option α
+true : Bool
+@inv1_chainUndominated : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P))
+  (tie : optParam PenTiePolicy PenTiePolicy.preferEarlier),
+  penChainUndominated r bars (scanLocalFractals bars) (penPivots r bars tie) = true
+@inv1_choicesSaturated : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P))
+  (tie : optParam PenTiePolicy PenTiePolicy.preferEarlier),
+  penChoicesSaturated r bars (scanLocalFractals bars) none (penPivots r bars tie) = true
+@inv1_nonempty_of_scan_nonempty : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P))
+  (tie : optParam PenTiePolicy PenTiePolicy.preferEarlier),
+  (penPivots r bars tie).isEmpty = true → (scanLocalFractals bars).isEmpty = true
+@inv1_validPenDecomp : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P))
+  (tie : optParam PenTiePolicy PenTiePolicy.preferEarlier), ValidPenDecomp r bars (penPivots r bars tie)
+@inv1_validPenDecompOld : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P))
+  (tie : optParam PenTiePolicy PenTiePolicy.preferEarlier), ValidPenDecompOld r bars (penPivots r bars tie)
+FractalKind : Type
+LocalFractal : (P : Type u_1) → [LinearOrder P] → Type u_1
+MergedBar : (P : Type u_1) → [LinearOrder P] → Type u_1
+OrderDual : Type u_1 → Type u_1
+@OrderDual.toDual : {α : Type u_1} → α ≃ αᵒᵈ
+Pen : (P : Type u_1) → [LinearOrder P] → Type u_1
+PenOnlineState : Type
+PenPivotCluster : (P : Type u_1) → [LinearOrder P] → Type u_1
+RetainedFractal : (P : Type u_1) → [LinearOrder P] → Type u_1
+TripleKind : Type
+@ValidPenDecomp : {P : Type u_1} → [inst : LinearOrder P] → PenRule → List (MergedBar P) → List (LocalFractal P) → Prop
+@ValidPenPair : {P : Type u_1} →
+  [inst : LinearOrder P] → PenRule → List (MergedBar P) → LocalFractal P → LocalFractal P → Prop
+@dualBar : {P : Type u_1} → [inst : LinearOrder P] → Bar P → Bar Pᵒᵈ
+@dualLocalFractal : {P : Type u_1} → [inst : LinearOrder P] → LocalFractal P → LocalFractal Pᵒᵈ
+@dualMergedBar : {P : Type u_1} → [inst : LinearOrder P] → MergedBar P → MergedBar Pᵒᵈ
+dualOnlineState : PenOnlineState → PenOnlineState
+@dualPen : {P : Type u_1} → [inst : LinearOrder P] → Pen P → Pen Pᵒᵈ
+flipTriple : TripleKind → TripleKind
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:67:8: error(lean.unknownIdentifier): Unknown identifier `highAt`
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:68:8: error(lean.unknownIdentifier): Unknown identifier `lowAt`
+@parsePens : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenRule → List (MergedBar P) → optParam PenTiePolicy PenTiePolicy.preferEarlier → List (Pen P)
+@penChainUndominated : {P : Type u_1} →
+  [inst : LinearOrder P] → PenRule → List (MergedBar P) → List (LocalFractal P) → List (LocalFractal P) → Bool
+@penChoicesSaturated : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenRule → List (MergedBar P) → List (LocalFractal P) → Option (LocalFractal P) → List (LocalFractal P) → Bool
+@penChoicesSaturatedOld : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenRule → List (MergedBar P) → List (LocalFractal P) → Option (LocalFractal P) → List (LocalFractal P) → Bool
+@penOnlineState : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenRule → List (MergedBar P) → optParam PenTiePolicy PenTiePolicy.preferEarlier → Option PenOnlineState
+@penPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenRule → List (MergedBar P) → optParam PenTiePolicy PenTiePolicy.preferEarlier → List (LocalFractal P)
+@ValidPenDecompOld : {P : Type u_1} →
+  [inst : LinearOrder P] → PenRule → List (MergedBar P) → List (LocalFractal P) → Prop
+@penChoicesSaturatedOld : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    PenRule → List (MergedBar P) → List (LocalFractal P) → Option (LocalFractal P) → List (LocalFractal P) → Bool
+@StackPolInv : {P : Type u_1} → [inst : LinearOrder P] → FractalKind → List (PenPivotCluster P) → Prop
+@ValidPenPair : {P : Type u_1} →
+  [inst : LinearOrder P] → PenRule → List (MergedBar P) → LocalFractal P → LocalFractal P → Prop
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:86:8: error(lean.unknownIdentifier): Unknown identifier `first`
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:87:8: error(lean.unknownIdentifier): Unknown identifier `foldl`
+@inv_p1_stack_bottom_kind : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P))
+  {f0 : LocalFractal P} {fs : List (LocalFractal P)},
+  scanLocalFractals bars = f0 :: fs →
+    have edge := fun a b => decide (ValidPenPair r bars a b);
+    have st := List.foldl (penPivots.stepPivots edge) [] (scanLocalFractals bars);
+    ∃ (hne : st ≠ []), (st.getLast hne).first.1.kind = f0.kind
+@inv_p2_stack_bottom_monotone_replace : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (edge : LocalFractal P → LocalFractal P → Bool) (k0 : FractalKind) (st : List (PenPivotCluster P))
+  (x : LocalFractal P) (hst : StackPolInv k0 st),
+  have st' := penPivots.stepPivots edge st x;
+  ∃ (hst' : StackPolInv k0 st'),
+    (st'.getLast ⋯).first.1 = (st.getLast ⋯).first.1 ∨
+      (st'.getLast ⋯).first.1 = x ∧ x.kind = k0 ∧ penPivots.betterExtreme x (st.getLast ⋯).first.1 = true
+@inv_p3_penPivots_has_global_best : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P))
+  (tie : optParam PenTiePolicy PenTiePolicy.preferEarlier) {f0 : LocalFractal P} {fs : List (LocalFractal P)},
+  scanLocalFractals bars = f0 :: fs →
+    ∃ c ∈ penPivots r bars tie,
+      c.kind = f0.kind ∧ ∀ y ∈ scanLocalFractals bars, y.kind = f0.kind → penPivots.betterExtreme y c = false
+@inv_p3_penPivots_has_global_extreme : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P))
+  (tie : optParam PenTiePolicy PenTiePolicy.preferEarlier) {f0 : LocalFractal P} {fs : List (LocalFractal P)},
+  scanLocalFractals bars = f0 :: fs →
+    ∃ c ∈ penPivots r bars tie,
+      c.kind = f0.kind ∧
+        ∀ y ∈ scanLocalFractals bars,
+          y.kind = f0.kind → if f0.kind = FractalKind.top then y.extreme ≤ c.extreme else c.extreme ≤ y.extreme
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:92:8: error(lean.unknownIdentifier): Unknown identifier `penRepair`
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:93:8: error(lean.unknownIdentifier): Unknown identifier `prefixRev`
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:94:8: error(lean.unknownIdentifier): Unknown identifier `rewindPivots`
+@some : {α : Type u_1} → α → Option α
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:96:8: error(lean.unknownIdentifier): Unknown identifier `stepPivots`
+@none : {α : Type u_1} → Option α
+@ValidPenPair : {P : Type u_1} →
+  [inst : LinearOrder P] → PenRule → List (MergedBar P) → LocalFractal P → LocalFractal P → Prop
+false : Bool
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2571-r1/简称.lean:112:8: error(lean.unknownIdentifier): Unknown identifier `requireDisjointFractal`
+@scanFractalsFrom : {P : Type u_1} → [inst : LinearOrder P] → ℕ → List (MergedBar P) → List (LocalFractal P)
+true : Bool
+@tu12_r10_unique_decomp_any_rule : ∀ {P : Type u_1} [inst : LinearOrder P] (r : PenRule) (bars : List (MergedBar P)),
+  IsInclusionFree bars →
+    List.IsChain (ValidPenPair r bars) (scanLocalFractals bars) →
+      (∀ (xs : List (LocalFractal P)), ValidPenDecompOld r bars xs ↔ xs = scanLocalFractals bars) ∧
+        (∀ (xs : List (LocalFractal P)), ValidPenDecomp r bars xs ↔ xs = scanLocalFractals bars) ∧
+          ValidPenDecomp r bars (scanLocalFractals bars) ∧
+            ∀ (tie : PenTiePolicy), penPivots r bars tie = scanLocalFractals bars
+@ValidPenDecomp : {P : Type u_1} → [inst : LinearOrder P] → PenRule → List (MergedBar P) → List (LocalFractal P) → Prop
+exClimb14 : List (MergedBar ℤ)
+exClimb24 : List (MergedBar ℤ)
+exSaw13 : List (MergedBar ℤ)
+exSaw7 : List (MergedBar ℤ)
+@none : {α : Type u_1} → Option α
+r10BadBars : List (MergedBar ℕ)
+r10GoodBars : List (MergedBar ℕ)
+@some : {α : Type u_1} → α → Option α
+true : Bool
+witness_climb14_preferEarlier_rank_drop : prependRankStep oldPenRule exClimb14 PenTiePolicy.preferEarlier 0 =
+  some ([4], [2, 6], true, 6, 5, 17, 32)

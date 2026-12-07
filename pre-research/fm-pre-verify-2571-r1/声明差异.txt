@@ -1,0 +1,53 @@
+
+inv1_validPenDecomp: INV1_Decomp:180 对 PenInvariantsDecomp:121
+--- 
+
++++ 
+
+@@ -3,4 +3,4 @@
+
+     ValidPenDecomp r bars (penPivots r bars tie) :=
+-  ⟨inv1_sublist r bars tie,
+-   inv1_isChain_validPenPair r bars tie,
++  ⟨penPivots_sublist r bars tie,
++   penPivots_isChain_validPenPair r bars tie,
+    inv1_nonempty_of_scan_nonempty r bars tie,
+
+penPivots_eq_nil_iff_scanLocalFractals_eq_nil: StateCriterion:11 对 PenInvariantsState:33
+--- 
+
++++ 
+
+@@ -5,6 +5,11 @@
+
+   · intro hnil
+-    have h := inv1_nonempty_of_scan_nonempty r bars tie (by simp [hnil])
+-    exact List.isEmpty_iff.mp h
++    cases hscan : scanLocalFractals bars with
++    | nil => rfl
++    | cons f0 fs =>
++      exfalso
++      obtain ⟨c, hc, _, _⟩ := inv_p3_penPivots_has_global_best r bars tie hscan
++      rw [hnil] at hc
++      simp at hc
+   · intro hscan
+-    have hsub := inv1_sublist r bars tie
++    have hsub := penPivots_sublist r bars tie
+     rw [hscan] at hsub
+
+repairStepsToFixpoint: R5_StepWitnesses:11 对 PenInvariantsWitnesses:54
+--- 
+
++++ 
+
+@@ -3,5 +3,4 @@
+
+   let fs := scanLocalFractals bars
+-  let edge : LocalFractal Int → LocalFractal Int → Bool := fun a b => decide (ValidPenPair r bars a b)
+-  let stack := fs.foldl (penPivots.stepPivots edge) []
+-  let init := (stack.head?.map fun c => (c.first.1 :: c.first.2).reverse).getD []
++  let edge := penEdge r bars
++  let init := anchorChain r bars
+   let budget := 2 * fs.length ^ 2 + 1
+研究稿移除 [('inv1_sublist', ('INV1_Decomp', 107)), ('inv1_isChain_validPenPair', ('INV1_Decomp', 113)), ('inv1_parsePens_length_eq', ('INV1_Decomp', 196)), ('penPivots_sublist', ('PenCommon', 496))]
+重复 [('option_all_eq_true_iff', ['PenInvariantsBase:33', 'PenInvariantsOldDecomp:22']), ('head_rel_of_isChain_cons', ['PenInvariantsBase:37', 'PenInvariantsOldDecomp:26']), ('isChain_tail_of_cons', ['PenInvariantsBase:48', 'PenInvariantsOldDecomp:37'])]

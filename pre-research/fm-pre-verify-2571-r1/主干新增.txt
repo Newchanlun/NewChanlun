@@ -1,0 +1,11 @@
+f9ea058 proof(formal_math): #2565 背驰与极限五处的定理与见证入库 (#2568)
+A	formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean
+A	formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+A	formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean
+A	formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean
+A	formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean
+A	formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean
+A	formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean
+A	formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean
+A	formal_math/ChanTest/Fm2556Replay2479Witnesses.lean
+A	formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean

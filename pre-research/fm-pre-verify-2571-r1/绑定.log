@@ -1,0 +1,12 @@
+From https://github.com/Newchanlun/NewChanlun
+ * branch            ba4eb31cf324640f69203aeb2aaec7a25c53b31f -> FETCH_HEAD
+d11b35ff7f07bda6b029e1d3e36da0eac690a3b9 0000000000000000000000000000000000000000
+536	0	formal_math/Chan/Proofs/PenInvariantsBase.lean
+559	0	formal_math/Chan/Proofs/PenInvariantsBudget.lean
+140	0	formal_math/Chan/Proofs/PenInvariantsDecomp.lean
+1227	0	formal_math/Chan/Proofs/PenInvariantsDual.lean
+144	0	formal_math/Chan/Proofs/PenInvariantsOldDecomp.lean
+1480	0	formal_math/Chan/Proofs/PenInvariantsPolarity.lean
+87	0	formal_math/Chan/Proofs/PenInvariantsState.lean
+1143	0	formal_math/Chan/Proofs/PenInvariantsUniqueness.lean
+236	0	formal_math/ChanTest/PenInvariantsWitnesses.lean

@@ -1,0 +1,26 @@
+原表32个唯一来源，29个同名定理，3个基线包装；表2.2另1项由基线取代。
+INV1_Decomp.lean 12 9 3 
+  inv1_isChain_validPenPair,inv1_parsePens_length_eq,inv1_sublist
+INV2_Dual.lean 36 19 17 
+  betterExtreme_dual,decide_validPenPair_dual,dualBar_contains_iff,dualBar_strictUp_iff,dualCluster,dualLocalFractal_center,dualLocalFractal_extremeAt,dualLocalFractal_injective,dualLocalFractal_range,equalExtreme_dual,hasInclusion_dualBar_iff,hullInterval_dual,penChainUndominated_dual,penChoicesSaturatedOld_dual,penChoicesSaturated_dual,preferPivot_dual,scanFractalsFrom_dual
+INV_P123.lean 18 6 12 
+  ClusterMatchesTail,StackBestInv,StackTimeOrd,betterExtreme_irrefl,betterExtreme_of_equal_right,betterExtreme_of_not_better,betterExtreme_trans,equalExtreme_eq_true_iff,equalExtreme_refl,foldl_stepPivots_pol_inv,rewindPivots_pol_inv,stepPivots_pol_inv
+PenCommon.lean 20 14 6 
+  head_rel_of_isChain_cons,isChain_append_singleton,isChain_cons_of_head,isChain_tail_of_cons,option_all_eq_true_iff,penPivots_sublist
+R5_Budget.lean 14 14 0 
+  
+R5_StepWitnesses.lean 10 10 0 
+  
+StateCriterion.lean 3 3 0 
+  
+TU12_R10_Uniqueness.lean 13 3 10 
+  bottom_range_lo_eq_extreme,exists_bottom_between_of_lo_lt,exists_top_between_of_hi_gt,hi_ne_of_not_hasInclusion,isChain_getElem,isInclusionFree_adj,strictDown_of_not_hasInclusion_hi_gt,strictUp_of_not_hasInclusion_hi_lt,strictUp_or_strictDown_of_not_hasInclusion,top_range_hi_eq_extreme
+PenInvariantsBase [('theorem', 10), ('def', 0), ('abbrev', 4), ('structure', 0)]
+PenInvariantsBudget [('theorem', 12), ('def', 2), ('abbrev', 0), ('structure', 0)]
+PenInvariantsDecomp [('theorem', 5), ('def', 0), ('abbrev', 0), ('structure', 0)]
+PenInvariantsDual [('theorem', 12), ('def', 7), ('abbrev', 0), ('structure', 0)]
+PenInvariantsOldDecomp [('theorem', 2), ('def', 1), ('abbrev', 1), ('structure', 0)]
+PenInvariantsPolarity [('theorem', 5), ('def', 0), ('abbrev', 0), ('structure', 1)]
+PenInvariantsState [('theorem', 3), ('def', 0), ('abbrev', 0), ('structure', 0)]
+PenInvariantsUniqueness [('theorem', 3), ('def', 0), ('abbrev', 0), ('structure', 0)]
+PenInvariantsWitnesses [('theorem', 10), ('def', 14), ('abbrev', 0), ('structure', 0)]
