@@ -45,7 +45,7 @@ CITE = re.compile(
 )
 CONTINUATION = re.compile(
     r"[` ]*(?P<sep>[/／、–—~～至－-])[ `]*(?:[:：][ ]*)?"
-    r"(?P<line>[0-9]{1,4})(?![0-9]|\s*[:：.]|\s*[-－]\s*第)"
+    r"(?P<line>[0-9]{1,4})(?![0-9]|\s*[:：.]|\s*[-－]\s*第|\s*课)"
 )
 FULL_CONTINUATION = re.compile(
     r"[` ]*(?P<sep>[/／、–—~～至－-])[ `]*(?:"
@@ -139,15 +139,6 @@ def references(text, corpus):
         end = match.end()
         items = {first}
         while True:
-            more = CONTINUATION.match(text, end)
-            if more:
-                last = int(more["line"])
-                if more["sep"] in RANGE_SEPARATORS and first <= last:
-                    items.update(range(first, last + 1))
-                else:
-                    items.add(last)
-                first, end = last, more.end()
-                continue
             fmore = FULL_CONTINUATION.match(text, end)
             if fmore:
                 flesson = fmore["lesson"] or fmore["chinese"].zfill(3)
@@ -159,6 +150,16 @@ def references(text, corpus):
                         items.add(last)
                     first, end = last, fmore.end()
                     continue
+                break
+            more = CONTINUATION.match(text, end)
+            if more:
+                last = int(more["line"])
+                if more["sep"] in RANGE_SEPARATORS and first <= last:
+                    items.update(range(first, last + 1))
+                else:
+                    items.add(last)
+                first, end = last, more.end()
+                continue
             break
         for line in sorted(items):
             yield (lesson, line), text[match.start():end]
@@ -208,14 +209,38 @@ def discover(corpus):
     return rows, stats
 
 
+def selftest_references(corpus):
+    cases = [
+        ("第54课:54 至 54课:58", {("054", n) for n in range(54, 59)}),
+        ("第54课:54 至 第54课:58", {("054", n) for n in range(54, 59)}),
+        ("033:24/54课:56", {("033", 24), ("054", 56)}),
+        ("033:24/054:56", {("033", 24), ("054", 56)}),
+        ("033:24/54课", {("033", 24)}),
+        ("033:24 至 033:30", {("033", n) for n in range(24, 31)}),
+        ("033:24 至 30", {("033", n) for n in range(24, 31)}),
+        ("054-第54课.md:54 至 054-第54课.md:58", {("054", n) for n in range(54, 59)}),
+        ("033:24/033:26 至 033:30/32", {("033", n) for n in (24, 26, 27, 28, 29, 30, 32)}),
+    ]
+    for sample, expected in cases:
+        actual = {key for key, _ in references(sample, corpus)}
+        if actual != expected:
+            raise ValueError(f"解析器自检失败 {sample!r}：实得 {sorted(actual)}，期望 {sorted(expected)}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     mode = ap.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--check", action="store_true", help="只读；与封存清单逐字节比较")
+    mode.add_argument("--check", action="store_true", help="只读；跑解析器自检并与封存清单逐字节比较")
     mode.add_argument("--write", action="store_true", help="写出 missing_lines.jsonl")
+    mode.add_argument("--selftest", action="store_true", help="只跑范围与续行解析器回归自检")
     args = ap.parse_args()
     try:
-        rows, stats = discover(load_corpus())
+        corpus = load_corpus()
+        selftest_references(corpus)
+        if args.selftest:
+            print("解析器回归自检通过（9 组用例，含中文全限定范围与跨课不串行反例）")
+            return 0
+        rows, stats = discover(corpus)
         actual = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8")
         target = HERE / "missing_lines.jsonl"
         if args.check:

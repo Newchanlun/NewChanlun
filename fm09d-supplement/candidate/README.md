@@ -1,6 +1,11 @@
-# #2337 正文区准入表增补候选批次（R2，待非作者实物审复核）
+# #2337 正文区准入表增补候选批次（R3，待非作者实物审复核）
 
 基于 `origin/main`（`9e658f8ed2a578e534bd7bb80ae3526a41069411`）与冻结语料指纹 `b6a35574ed6db3625da6d18f4e11c8976874ba66b0e888362e1769483f0c0a0d`。规格沿用 `formal_math/sources/admit/SPEC.md`，现行 790 条准入表与两份钉选逐字节零改动。
+
+## R3 变更说明（回应 Astra R2 两项阻断）
+
+- 修复 `find_missing_maintext.py` 中 `FULL_CONTINUATION` 与短续行 `CONTINUATION` 的匹配优先级与负向前瞻（先识别完整课号端点，同课展开、异课立即中止；短续行排除后接 `课`），新增 `--selftest` 并在 `--check` 内强制执行 9 组回归用例，锁定 `第54课:54 至 54课:58` 展开为 `054:54–58`、`033:24/54课:56` 不产生 `033:54`。修复后冻结清单 `missing_lines.jsonl` 与合并候选 `supplement_candidate.jsonl` 与 R2 逐字节完全一致（79 条，247 处引用，sha256 `b72681566c3a980f276ac808ac3dbfda4b775ff5f5c8a56bc048feacbc23219d`）。
+- 更正 `DISCOVERY.md` 中 `FM-MASTER-PLAN-v2.md` 指到的缺录课行数由 `1` 改为实测 `4`（含 `101:30`/`101:34`/`101:36`，与登记册主册重叠，两源并集仍为 `13`），并在 `pass-a/README.md` 与 `pass-b/README.md` 前段显式标明 R1 77 条与旧 id 为历史记录。
 
 ## R2 变更说明（回应 Astra R1 唯一阻断）
 
