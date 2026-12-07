@@ -229,6 +229,25 @@ def run_suite(root):
     run("R4：087:170 下午帖合法锚定 164 标题与 166 日期", [post87(170, 164, 194, 195)])
     run("R4：087:170 不得改绑上午帖 138 标题", [post87(170, 138, 194, 195)], 1, "较近的帖头")
 
+    # R5：009:636 答语后紧跟日期和配图不判为新标题；023:1114 本轮新读者重置问答状态，转帖内横线不作新问者。
+    r09_636 = excerpt(qa, "009", 636, "qa", 630, 642,
+                      [marker("corroboration", 342, "缠中说禅"),
+                       marker("questioner", 630, blog_line("009", 630)),
+                       marker("answer_separator", 634, blog_line("009", 634)),
+                       marker("next_boundary", 644, blog_line("009", 644))],
+                      dict(qa["demands"][0], quote=blog_line("009", 636)))
+    run("R5：009:636 答语后紧跟日期和配图仍属本轮答语", [r09_636])
+    r23_1114 = excerpt(qa, "023", 1114, "qa", 1096, 1118,
+                       [marker("corroboration", 1046, "缠中说禅"),
+                        marker("questioner", 1096, blog_line("023", 1096)),
+                        marker("answer_separator", 1112, blog_line("023", 1112)),
+                        marker("next_boundary", 1120, blog_line("023", 1120))],
+                       dict(qa["demands"][0], quote=blog_line("023", 1114)))
+    run("R5：023:1114 合法从真正问者 1096 起读（转帖末行 1110 不作新问者）", [r23_1114])
+    r23_bad = update_marker(r23_1114, "questioner", line=1110, text=blog_line("023", 1110))
+    r23_bad["context"]["start_line"] = 1110
+    run("R5：023:1114 不得以转帖末行 1110 冒充问者起点", [r23_bad], 1, "当前问答轮")
+
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
                           [marker("corroboration", r22_corr, "缠中说禅"),

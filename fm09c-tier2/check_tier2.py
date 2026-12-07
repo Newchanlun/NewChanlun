@@ -40,7 +40,7 @@ AUTHOR_HEAD = re.compile(
 DATED_HEAD = re.compile(rf".+?{PAREN_STAMP}(?:\s*(?:缠中说禅|分类\s*[:：]).*)?$")
 COMMENTARY_HEAD = re.compile(rf"每日解盘\s*{PAREN_STAMP}")
 READER_HEAD = re.compile(
-    rf"(?:{STAMP}\s*)?(?:\[?匿名\]|(?!{STAMP})[^\s（(][^\s]{{0,23}}\s*{STAMP})"
+    rf"(?:{STAMP}\s*)?(?:\[?匿名\]|(?!{STAMP})[^\s（(]{{1,24}}\s*{STAMP})"
 )
 RULE_PREFIX = re.compile(r"^[-－=＝+＋*＊]{3,}")
 DASH_TURN = re.compile(r"^[-－]{3,}\s*\S")
@@ -150,16 +150,23 @@ def post_head(source, line):
         return True
     if SECTION_HEAD.fullmatch(text):
         return True
-    # 标题与括号时间分行时，日期紧随标题（可隔一空行）；答语末尾紧跟的答复时间后接横隔、读者帖头或 EOF，不作新帖标题。
-    if not text or text.startswith(("![", ">")) or RULE_PREFIX.match(text) or re.fullmatch(POST_STAMP_LINE, text):
+    # 标题与括号时间分行时，日期紧随标题（可隔一空行）；答语（含等号起行或紧接纯等号分隔行）及答复时间（可附配图）后接横隔、读者帖头或 EOF，不作新帖标题。
+    if (not text or text.startswith(("![", ">")) or RULE_PREFIX.match(text)
+            or answer_marks(text) or re.fullmatch(POST_STAMP_LINE, text)):
         return False
     if len(text) > 45 or "。" in text[:-1] or ". " in text:
+        return False
+    prev = next((source[j - 1].strip() for j in range(line - 1, max(0, line - 3), -1) if source[j - 1].strip()), "")
+    if prev and answer_marks(prev) and not prev.strip("=＝"):
         return False
     ts_line = next((j for j in range(line + 1, min(len(source) + 1, line + 3)) if source[j - 1].strip()), None)
     if not ts_line or not re.fullmatch(POST_STAMP_LINE, source[ts_line - 1].strip()):
         return False
-    after = next((source[j - 1].strip() for j in range(ts_line + 1, min(len(source) + 1, ts_line + 4)) if source[j - 1].strip()), "")
-    if not after or RULE_PREFIX.match(after) or READER_HEAD.match(after):
+    after_idx = next((j for j in range(ts_line + 1, min(len(source) + 1, ts_line + 4)) if source[j - 1].strip()), None)
+    while after_idx is not None and source[after_idx - 1].strip().startswith("!["):
+        after_idx = next((j for j in range(after_idx + 1, min(len(source) + 1, after_idx + 4)) if source[j - 1].strip()), None)
+    after = source[after_idx - 1].strip() if after_idx is not None else ""
+    if not after or RULE_PREFIX.match(after) or (not DATED_HEAD.fullmatch(after) and READER_HEAD.match(after)):
         return False
     return True
 
@@ -303,11 +310,17 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         marks = answer_marks(marked_line)
         require(len(marks) == 1 and marks[0].group() == text and not marked_line[:marks[0].start()].strip(),
                 "问答分隔符须为行首完整的等号标记")
-        readers = [
-            i for i in range(enclosing_start, target + 1)
-            if reader_head(source, i) or inline_reader(source[i - 1].strip())
-            or (dash_turn_text(source[i - 1]) and any(answer_marks(source[j - 1]) for j in range(enclosing_start, i)))
-        ]
+        readers, in_answer = [], False
+        for i in range(enclosing_start, target + 1):
+            line_text = source[i - 1]
+            if reader_head(source, i) or inline_reader(line_text.strip()):
+                readers.append(i)
+                in_answer = False
+            elif in_answer and dash_turn_text(line_text):
+                readers.append(i)
+                in_answer = False
+            if answer_marks(line_text):
+                in_answer = True
         require((not readers or readers[-1] == question)
                 and (readers or first == enclosing_start)
                 and not any(answer_marks(line) or dash_turn_text(line) for line in source[separator:target]),
