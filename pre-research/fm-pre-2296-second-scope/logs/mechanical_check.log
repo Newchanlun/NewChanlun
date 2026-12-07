@@ -1,0 +1,22 @@
+BASE=cbad303db76b8496c8764e51ff1494ce2008c9f9
+HEAD=c53ec011704d22115c90d7bd335afb774d189eae
+PATCH_ID=d738f465f9a714f701a07a88bcaf18e4ae915e0c
+[PASS] 0. Changed files exact match (3 files): ['formal_math/Chan/Defs/Signal/Points.lean', 'formal_math/HISTORY.md', 'formal_math/formalization.yaml']
+[CHECK] 1. formal_math/Chan/Defs/Signal/Points.lean: raw_strip base=5745 head=5745 eq=True; norm_nonempty base=5694 head=5694 eq=True
+[PASS] 1a. formal_math/Chan/Defs/Signal/Points.lean diff exactly +3/-0 docstring lines; line 1 matches #2597 frozen wording verbatim (with qualified name).
+[PASS] 1b. All 40 original quote lines in formal_math/Chan/Defs/Signal/Points.lean are byte-for-byte unchanged.
+[PASS] 1c. formal_math/statement-lock.json zero diff.
+[PASS] 2. All 380 YAML citation quotes match docs/chanlun/text/blog/ canonical lines.
+[PASS] 3. formalization.yaml 46 entries; only history_revision changed on ['B-10']; B-13 & remaining 44 entries untouched; 4 status fields untouched; raw diff 2 lines (+1/-1).
+[PASS] 4. BASE 35/35 history_revision vs HISTORY.md exact match after stripping backticks and bold.
+[PASS] 4. HEAD 35/35 history_revision vs HISTORY.md exact match after stripping backticks and bold.
+[PASS] 4b. HISTORY.md raw diff exactly 2 lines (+1/-1 on B-10 only).
+[PASS] 5. Zero dashes, zero '淘汰', zero emojis, zero unnegated '唯一'/'完整' in all added/modified spans.
+[PASS] 6. Extracted 7 distinct fully qualified declarations (+ 0 module-only refs, + 7 short checks) -> /Volumes/AgentStorage/fm/work/fm-pre-2296-second-scope/scripts/check_refs.lean
+  DECL: Chan.Defs.Alt.Dir.down
+  DECL: Chan.Defs.Alt.Dir.up
+  DECL: Chan.Defs.Signal.SecondStrength
+  DECL: Chan.Defs.Signal.firstPoint
+  DECL: Chan.Defs.Signal.isSecondBuy
+  DECL: Chan.Defs.Signal.isSecondSell
+  DECL: Chan.Defs.Signal.secondStrength?

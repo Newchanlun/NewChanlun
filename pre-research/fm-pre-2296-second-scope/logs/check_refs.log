@@ -1,0 +1,22 @@
+Chan.Defs.Alt.Dir.down : Chan.Defs.Alt.Dir
+Chan.Defs.Alt.Dir.up : Chan.Defs.Alt.Dir
+Chan.Defs.Signal.SecondStrength : Type
+@Chan.Defs.Signal.firstPoint : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Defs.Signal.isSecondBuy : {P : Type} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Bool
+@Chan.Defs.Signal.isSecondSell : {P : Type} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Bool
+@Chan.Defs.Signal.secondStrength? : {P : Type} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P →
+      Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Option Chan.Defs.Signal.SecondStrength
+@secondStrength? : {P : Type} →
+  [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Option SecondStrength
+@isSecondBuy : {P : Type} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → ℕ → Bool
+@isSecondSell : {P : Type} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → ℕ → Bool
+@firstPoint : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+SecondStrength : Type
+Dir.up : Dir
+Dir.down : Dir

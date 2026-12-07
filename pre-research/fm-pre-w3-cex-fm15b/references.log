@@ -1,0 +1,92 @@
+ChanTest.Fm10bParity.O1.{u_1} {P : Type u_1} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)} {m : ℕ}
+  (r : ChanTest.Fm10bParity.CutRow xs m) (ha : Chan.Audit.Separation.CenterChoice.Alternating xs) :
+  Chan.Audit.Separation.CenterChoice.Alternating r.items ↔ ChanTest.Fm10bParity.OddNonfinal r
+ChanTest.Fm10bParity.O2.{u_1} {P : Type u_1} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)}
+  (ha : Chan.Audit.Separation.CenterChoice.Alternating xs) {i j : ℕ} (hij : i < j) (hj : j ≤ xs.length)
+  (hodd : (j - i) % 2 = 1) : xs[i].dir = xs[j - 1].dir
+Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd.{u} {P : Type u} [LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P) (hext : Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d)
+  {i : ℕ} (hi : i < d.steps.length) :
+  ∃ row,
+    ∃ (_ : t.cuts[n]? = some row) (hri : i < row.length) (hri1 : i + 1 < row.length) (h0 : row[i] < base.items.length)
+      (h1 : row[i + 1] - 1 < base.items.length),
+      row[i] < row[i + 1] ∧
+        Chan.Proofs.DirectionReadersDefs.readOpen d i = some base.items[row[i]].dir ∧
+          Chan.Proofs.DirectionReadersDefs.readClose d i = some base.items[row[i + 1] - 1].dir ∧
+            (Chan.Proofs.DirectionReadersDefs.readOpen d i = Chan.Proofs.DirectionReadersDefs.readClose d i ↔
+              (row[i + 1] - row[i]) % 2 = 1)
+Chan.Proofs.DirectionReadersStructure.tower_seam_alternates.{u} {P : Type u} [LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P) (hext : Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d)
+  {i : ℕ} (hi1 : i + 1 < d.steps.length) :
+  Chan.Proofs.DirectionReadersDefs.readClose d i =
+    Option.map Chan.Defs.Alt.Dir.flip (Chan.Proofs.DirectionReadersDefs.readOpen d (i + 1))
+Chan.Proofs.DirectionReadersStructure.dir_flip_flip (x : Chan.Defs.Alt.Dir) : x.flip.flip = x
+Chan.Proofs.RealEndpoints.priceDir?_dualSeg.{u} {P : Type u} [LinearOrder P] (s : Chan.Defs.Alt.Seg P) :
+  (Chan.Defs.Alt.dualSeg s).priceDir? = Option.map Chan.Defs.Alt.Dir.flip s.priceDir?
+Chan.Proofs.RealEndpoints.priceDir?_mapEmb.{u} {P Q : Type u} [LinearOrder P] [LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (s : Chan.Defs.Alt.Seg P) : (Chan.Defs.Alt.Seg.mapEmb f s).priceDir? = s.priceDir?
+Chan.Proofs.InterfaceLaws.dir_flip_inj (a b : Chan.Defs.Alt.Dir) : a.flip = b.flip ↔ a = b
+Chan.Proofs.InterfaceLaws.dualSeg_inj.{u_1} {A : Type u_1} [LinearOrder A] : Function.Injective Chan.Defs.Alt.dualSeg
+Chan.Proofs.InterfaceLaws.seg_mapEmb_inj.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) : Function.Injective (Chan.Defs.Alt.Seg.mapEmb f)
+Chan.Proofs.InterfaceLaws.dualSeg_seedBounds.{u_1} {A : Type u_1} [LinearOrder A] (a b c : Chan.Defs.Alt.Seg A) :
+  Chan.Defs.Center.seedBounds (Chan.Defs.Alt.dualSeg a) (Chan.Defs.Alt.dualSeg b) (Chan.Defs.Alt.dualSeg c) =
+    (OrderDual.toDual (Chan.Defs.Center.seedBounds a b c).2, OrderDual.toDual (Chan.Defs.Center.seedBounds a b c).1)
+Chan.Proofs.InterfaceLaws.mapSeg_seedBounds.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (a b c : Chan.Defs.Alt.Seg A) :
+  Chan.Defs.Center.seedBounds (Chan.Defs.Alt.Seg.mapEmb f a) (Chan.Defs.Alt.Seg.mapEmb f b)
+      (Chan.Defs.Alt.Seg.mapEmb f c) =
+    (f.apply (Chan.Defs.Center.seedBounds a b c).1, f.apply (Chan.Defs.Center.seedBounds a b c).2)
+Chan.Proofs.InterfaceLaws.dualBar_overlapsList.{u_1} {A : Type u_1} [LinearOrder A] (a : Chan.Defs.Order.Bar A)
+  (bs : List (Chan.Defs.Order.Bar A)) :
+  Chan.Defs.Order.overlapsList (Chan.Defs.Path.dualBar a) (List.map Chan.Defs.Path.dualBar bs) ↔
+    Chan.Defs.Order.overlapsList a bs
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlapsList.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A]
+  [LinearOrder B] (f : Chan.Defs.Path.OrderEmb A B) (a : Chan.Defs.Order.Bar A) (bs : List (Chan.Defs.Order.Bar A)) :
+  Chan.Defs.Order.overlapsList (Chan.Defs.Path.mapBarEmb f a) (List.map (Chan.Defs.Path.mapBarEmb f) bs) ↔
+    Chan.Defs.Order.overlapsList a bs
+Chan.Proofs.InterfaceLaws.thirdAt_dual.{u_1} {A : Type u_1} [LinearOrder A] (z : Chan.Defs.Center A)
+  (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A)) (k : ℕ) :
+  z.dual.thirdAt d (List.map Chan.Defs.Alt.dualSeg xs) k = z.thirdAt d.flip xs k
+Chan.Proofs.InterfaceLaws.thirdAt_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (z : Chan.Defs.Center A) (d : Chan.Defs.Alt.Dir) (xs : List (Chan.Defs.Alt.Seg A))
+  (k : ℕ) :
+  (Chan.Proofs.InterfaceLaws.centerMapEmb f z).thirdAt d (List.map (Chan.Defs.Alt.Seg.mapEmb f) xs) k = z.thirdAt d xs k
+Chan.Proofs.SameLevelSearchLead.zigzag_seed_or_next_seed.{u} {P : Type u} [LinearOrder P] (z : Chan.Defs.Alt.Zigzag P)
+  {i : ℕ} (hi : i + 4 ≤ (↑z).items.length) :
+  Chan.Defs.Center.CanSeedCenter (↑z).items i = true ∨ Chan.Defs.Center.CanSeedCenter (↑z).items (i + 1) = true
+Chan.Proofs.SameLevelSearchLead.zigzag_firstSeedFrom_isSome_iff.{u} {P : Type u} [LinearOrder P]
+  (z : Chan.Defs.Alt.Zigzag P) :
+  (Chan.Defs.Level.firstSeedFrom (↑z).items 0).isSome = true ↔
+    4 ≤ (↑z).items.length ∨ (↑z).items.length = 3 ∧ Chan.Defs.Center.CanSeedCenter (↑z).items 0 = true
+ChanTest.Closeout2320Regressions.w4_empty_direction :
+  (Chan.Defs.Alt.dualAltSeq ChanTest.Closeout2320Regressions.emptySeq).items = []
+ChanTest.Closeout2320Regressions.w5a_non_extremal_joint :
+  Option.map Chan.Defs.Alt.Seg.zigEnd ChanTest.Closeout2320Regressions.zigPair[0]? ≠
+    Option.map Chan.Defs.Alt.Seg.zigStart ChanTest.Closeout2320Regressions.zigPair[1]?
+Chan.Defs.Alt.Zigzag.toAltSeq_injective.{u_1} {P : Type u_1} [LinearOrder P] :
+  Function.Injective Chan.Defs.Alt.Zigzag.toAltSeq
+List.isChain_iff_getElem.{u_1} {α : Type u_1} {R : α → α → Prop} {l : List α} :
+  List.IsChain R l ↔ ∀ (i : ℕ) (_hi : i + 1 < l.length), R l[i] l[i + 1]
+List.length_map.{u_1, u_2} {α : Type u_1} {β : Type u_2} {as : List α} (f : α → β) : (List.map f as).length = as.length
+ChanTest.Fm10bParity.flip_flip (d : Chan.Defs.Alt.Dir) : d.flip.flip = d
+ChanTest.Fm10bParity.not_flip (d : Chan.Defs.Alt.Dir) : d ≠ d.flip
+ChanTest.Fm10bParity.opposite {a b : Chan.Defs.Alt.Dir} (h : a ≠ b) : b = a.flip
+ChanTest.Fm10bParity.dir_period.{u_1} {P : Type u_1} [LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)}
+  (ha : Chan.Audit.Separation.CenterChoice.Alternating xs) (i n : ℕ) (h : i + n < xs.length) :
+  xs[i + n].dir = if n % 2 = 0 then xs[i].dir else xs[i].dir.flip
+Chan.Proofs.DirectionReadersStructure.altSeq_dir_period.{u} {P : Type u} [LinearOrder P] (base : Chan.Defs.Alt.AltSeq P)
+  (i n : ℕ) (h : i + n < base.items.length) :
+  base.items[i + n].dir = if n % 2 = 0 then base.items[i].dir else base.items[i].dir.flip
+Chan.Proofs.CleanSplit.zigEnd_mem_range.{u} {P : Type u} [LinearOrder P] (s : Chan.Defs.Alt.Seg P) :
+  s.range.lo ≤ s.zigEnd ∧ s.zigEnd ≤ s.range.hi
+Chan.Proofs.CleanSplit.zigStart_mem_range.{u} {P : Type u} [LinearOrder P] (s : Chan.Defs.Alt.Seg P) :
+  s.range.lo ≤ s.zigStart ∧ s.zigStart ≤ s.range.hi

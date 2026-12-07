@@ -1,0 +1,1055 @@
+未关 1 rfl
+../../Probes.lean:28:0: warning: declaration uses `sorry`
+../../Probes.lean:30:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 1 decide
+../../Probes.lean:33:0: warning: declaration uses `sorry`
+../../Probes.lean:35:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 1 simp
+../../Probes.lean:38:0: warning: declaration uses `sorry`
+../../Probes.lean:40:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 1 omega
+../../Probes.lean:43:0: warning: declaration uses `sorry`
+../../Probes.lean:45:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 1 grind
+../../Probes.lean:48:0: warning: declaration uses `sorry`
+../../Probes.lean:50:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 1 aesop
+../../Probes.lean:53:0: warning: declaration uses `sorry`
+../../Probes.lean:55:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 2 rfl
+../../Probes.lean:58:0: warning: declaration uses `sorry`
+../../Probes.lean:60:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 2 decide
+../../Probes.lean:63:0: warning: declaration uses `sorry`
+../../Probes.lean:65:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 2 simp
+../../Probes.lean:68:0: warning: declaration uses `sorry`
+未关 2 omega
+../../Probes.lean:73:0: warning: declaration uses `sorry`
+../../Probes.lean:75:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 2 grind
+../../Probes.lean:78:0: warning: declaration uses `sorry`
+../../Probes.lean:80:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 2 aesop
+../../Probes.lean:83:0: warning: declaration uses `sorry`
+未关 3 rfl
+../../Probes.lean:88:0: warning: declaration uses `sorry`
+../../Probes.lean:90:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 3 decide
+../../Probes.lean:93:0: warning: declaration uses `sorry`
+../../Probes.lean:95:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 3 simp
+../../Probes.lean:98:0: warning: declaration uses `sorry`
+未关 3 omega
+../../Probes.lean:103:0: warning: declaration uses `sorry`
+../../Probes.lean:105:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 3 grind
+../../Probes.lean:108:0: warning: declaration uses `sorry`
+../../Probes.lean:110:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 3 aesop
+../../Probes.lean:113:0: warning: declaration uses `sorry`
+未关 4 rfl
+../../Probes.lean:118:0: warning: declaration uses `sorry`
+../../Probes.lean:120:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 4 decide
+../../Probes.lean:123:0: warning: declaration uses `sorry`
+../../Probes.lean:125:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 4 simp
+../../Probes.lean:128:0: warning: declaration uses `sorry`
+../../Probes.lean:130:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 4 omega
+../../Probes.lean:133:0: warning: declaration uses `sorry`
+../../Probes.lean:135:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 4 grind
+../../Probes.lean:138:0: warning: declaration uses `sorry`
+../../Probes.lean:140:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 4 aesop
+../../Probes.lean:143:0: warning: declaration uses `sorry`
+../../Probes.lean:145:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 5 rfl
+../../Probes.lean:148:0: warning: declaration uses `sorry`
+../../Probes.lean:150:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 5 decide
+../../Probes.lean:153:0: warning: declaration uses `sorry`
+../../Probes.lean:155:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 5 simp
+../../Probes.lean:158:0: warning: declaration uses `sorry`
+../../Probes.lean:160:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 5 omega
+../../Probes.lean:163:0: warning: declaration uses `sorry`
+../../Probes.lean:165:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 5 grind
+../../Probes.lean:168:0: warning: declaration uses `sorry`
+../../Probes.lean:170:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 5 aesop
+../../Probes.lean:173:0: warning: declaration uses `sorry`
+../../Probes.lean:175:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 6 rfl
+../../Probes.lean:178:0: warning: declaration uses `sorry`
+../../Probes.lean:182:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 6 decide
+../../Probes.lean:185:0: warning: declaration uses `sorry`
+../../Probes.lean:189:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 6 simp
+../../Probes.lean:192:0: warning: declaration uses `sorry`
+../../Probes.lean:196:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 6 omega
+../../Probes.lean:199:0: warning: declaration uses `sorry`
+../../Probes.lean:203:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 6 grind
+../../Probes.lean:206:0: warning: declaration uses `sorry`
+../../Probes.lean:210:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 6 aesop
+../../Probes.lean:213:0: warning: declaration uses `sorry`
+未关 7 rfl
+../../Probes.lean:220:0: warning: declaration uses `sorry`
+../../Probes.lean:222:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 7 decide
+../../Probes.lean:225:0: warning: declaration uses `sorry`
+../../Probes.lean:227:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 7 simp
+../../Probes.lean:230:0: warning: declaration uses `sorry`
+../../Probes.lean:232:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 7 omega
+../../Probes.lean:235:0: warning: declaration uses `sorry`
+../../Probes.lean:237:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 7 grind
+../../Probes.lean:240:0: warning: declaration uses `sorry`
+../../Probes.lean:242:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 7 aesop
+../../Probes.lean:245:0: warning: declaration uses `sorry`
+../../Probes.lean:247:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 8 rfl
+../../Probes.lean:250:0: warning: declaration uses `sorry`
+../../Probes.lean:253:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 8 decide
+../../Probes.lean:256:0: warning: declaration uses `sorry`
+../../Probes.lean:259:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 8 simp
+../../Probes.lean:262:0: warning: declaration uses `sorry`
+../../Probes.lean:265:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 8 omega
+../../Probes.lean:268:0: warning: declaration uses `sorry`
+../../Probes.lean:271:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 8 grind
+../../Probes.lean:274:0: warning: declaration uses `sorry`
+../../Probes.lean:277:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 8 aesop
+../../Probes.lean:280:0: warning: declaration uses `sorry`
+../../Probes.lean:283:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 9 rfl
+../../Probes.lean:286:0: warning: declaration uses `sorry`
+../../Probes.lean:289:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 9 decide
+../../Probes.lean:292:0: warning: declaration uses `sorry`
+../../Probes.lean:295:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 9 simp
+../../Probes.lean:298:0: warning: declaration uses `sorry`
+../../Probes.lean:301:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 9 omega
+../../Probes.lean:304:0: warning: declaration uses `sorry`
+../../Probes.lean:307:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 9 grind
+../../Probes.lean:310:0: warning: declaration uses `sorry`
+../../Probes.lean:313:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 9 aesop
+../../Probes.lean:316:0: warning: declaration uses `sorry`
+../../Probes.lean:319:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:325:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:325:23: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 10 decide
+../../Probes.lean:327:0: warning: declaration uses `sorry`
+../../Probes.lean:329:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 10 simp
+../../Probes.lean:332:0: warning: declaration uses `sorry`
+../../Probes.lean:334:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 10 omega
+../../Probes.lean:337:0: warning: declaration uses `sorry`
+../../Probes.lean:339:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 10 grind
+../../Probes.lean:342:0: warning: declaration uses `sorry`
+../../Probes.lean:344:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:350:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:350:25: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:356:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:356:23: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 11 decide
+../../Probes.lean:358:0: warning: declaration uses `sorry`
+../../Probes.lean:361:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 11 simp
+../../Probes.lean:364:0: warning: declaration uses `sorry`
+../../Probes.lean:367:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 11 omega
+../../Probes.lean:370:0: warning: declaration uses `sorry`
+../../Probes.lean:373:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 11 grind
+../../Probes.lean:376:0: warning: declaration uses `sorry`
+../../Probes.lean:379:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:386:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:386:25: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:392:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:392:23: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 12 decide
+../../Probes.lean:394:0: warning: declaration uses `sorry`
+../../Probes.lean:397:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 12 simp
+../../Probes.lean:400:0: warning: declaration uses `sorry`
+../../Probes.lean:403:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 12 omega
+../../Probes.lean:406:0: warning: declaration uses `sorry`
+../../Probes.lean:409:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 12 grind
+../../Probes.lean:412:0: warning: declaration uses `sorry`
+../../Probes.lean:415:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:422:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:422:25: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 13 rfl
+../../Probes.lean:424:0: warning: declaration uses `sorry`
+../../Probes.lean:427:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 13 decide
+../../Probes.lean:430:0: warning: declaration uses `sorry`
+../../Probes.lean:433:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 13 simp
+../../Probes.lean:436:0: warning: declaration uses `sorry`
+../../Probes.lean:439:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 13 omega
+../../Probes.lean:442:0: warning: declaration uses `sorry`
+../../Probes.lean:445:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 13 grind
+../../Probes.lean:448:0: warning: declaration uses `sorry`
+../../Probes.lean:451:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 13 aesop
+../../Probes.lean:454:0: warning: declaration uses `sorry`
+../../Probes.lean:457:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 14 rfl
+../../Probes.lean:460:0: warning: declaration uses `sorry`
+../../Probes.lean:463:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 14 decide
+../../Probes.lean:466:0: warning: declaration uses `sorry`
+../../Probes.lean:469:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 14 simp
+../../Probes.lean:472:0: warning: declaration uses `sorry`
+../../Probes.lean:475:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 14 omega
+../../Probes.lean:478:0: warning: declaration uses `sorry`
+../../Probes.lean:481:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 14 grind
+../../Probes.lean:484:0: warning: declaration uses `sorry`
+../../Probes.lean:487:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 14 aesop
+../../Probes.lean:490:0: warning: declaration uses `sorry`
+../../Probes.lean:493:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 15 rfl
+../../Probes.lean:496:0: warning: declaration uses `sorry`
+../../Probes.lean:499:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 15 decide
+../../Probes.lean:502:0: warning: declaration uses `sorry`
+../../Probes.lean:505:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 15 simp
+../../Probes.lean:508:0: warning: declaration uses `sorry`
+../../Probes.lean:511:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 15 omega
+../../Probes.lean:514:0: warning: declaration uses `sorry`
+../../Probes.lean:517:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 15 grind
+../../Probes.lean:520:0: warning: declaration uses `sorry`
+../../Probes.lean:523:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 15 aesop
+../../Probes.lean:526:0: warning: declaration uses `sorry`
+../../Probes.lean:529:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 16 rfl
+../../Probes.lean:532:0: warning: declaration uses `sorry`
+../../Probes.lean:535:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 16 decide
+../../Probes.lean:538:0: warning: declaration uses `sorry`
+../../Probes.lean:541:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 16 simp
+../../Probes.lean:544:0: warning: declaration uses `sorry`
+../../Probes.lean:547:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 16 omega
+../../Probes.lean:550:0: warning: declaration uses `sorry`
+../../Probes.lean:553:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 16 grind
+../../Probes.lean:556:0: warning: declaration uses `sorry`
+../../Probes.lean:559:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 16 aesop
+../../Probes.lean:562:0: warning: declaration uses `sorry`
+../../Probes.lean:565:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 17 rfl
+../../Probes.lean:568:0: warning: declaration uses `sorry`
+../../Probes.lean:570:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 17 decide
+../../Probes.lean:573:0: warning: declaration uses `sorry`
+../../Probes.lean:575:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 17 simp
+../../Probes.lean:578:0: warning: declaration uses `sorry`
+../../Probes.lean:580:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 17 omega
+../../Probes.lean:583:0: warning: declaration uses `sorry`
+../../Probes.lean:585:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 17 grind
+../../Probes.lean:588:0: warning: declaration uses `sorry`
+../../Probes.lean:590:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 17 aesop
+../../Probes.lean:593:0: warning: declaration uses `sorry`
+../../Probes.lean:595:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 18 rfl
+../../Probes.lean:598:0: warning: declaration uses `sorry`
+../../Probes.lean:601:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 18 decide
+../../Probes.lean:604:0: warning: declaration uses `sorry`
+../../Probes.lean:607:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 18 simp
+../../Probes.lean:610:0: warning: declaration uses `sorry`
+../../Probes.lean:613:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 18 omega
+../../Probes.lean:616:0: warning: declaration uses `sorry`
+../../Probes.lean:619:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 18 grind
+../../Probes.lean:622:0: warning: declaration uses `sorry`
+../../Probes.lean:625:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 18 aesop
+../../Probes.lean:628:0: warning: declaration uses `sorry`
+../../Probes.lean:631:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 19 rfl
+../../Probes.lean:634:0: warning: declaration uses `sorry`
+../../Probes.lean:637:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 19 decide
+../../Probes.lean:640:0: warning: declaration uses `sorry`
+../../Probes.lean:643:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 19 simp
+../../Probes.lean:646:0: warning: declaration uses `sorry`
+../../Probes.lean:649:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 19 omega
+../../Probes.lean:652:0: warning: declaration uses `sorry`
+../../Probes.lean:655:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 19 grind
+../../Probes.lean:658:0: warning: declaration uses `sorry`
+../../Probes.lean:661:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 19 aesop
+../../Probes.lean:664:0: warning: declaration uses `sorry`
+../../Probes.lean:667:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 20 rfl
+../../Probes.lean:670:0: warning: declaration uses `sorry`
+../../Probes.lean:673:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 20 decide
+../../Probes.lean:676:0: warning: declaration uses `sorry`
+../../Probes.lean:679:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 20 simp
+../../Probes.lean:682:0: warning: declaration uses `sorry`
+../../Probes.lean:685:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 20 omega
+../../Probes.lean:688:0: warning: declaration uses `sorry`
+../../Probes.lean:691:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 20 grind
+../../Probes.lean:694:0: warning: declaration uses `sorry`
+../../Probes.lean:697:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 20 aesop
+../../Probes.lean:700:0: warning: declaration uses `sorry`
+../../Probes.lean:703:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 21 rfl
+../../Probes.lean:706:0: warning: declaration uses `sorry`
+../../Probes.lean:709:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 21 decide
+../../Probes.lean:712:0: warning: declaration uses `sorry`
+../../Probes.lean:715:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 21 simp
+../../Probes.lean:718:0: warning: declaration uses `sorry`
+../../Probes.lean:721:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 21 omega
+../../Probes.lean:724:0: warning: declaration uses `sorry`
+../../Probes.lean:727:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 21 grind
+../../Probes.lean:730:0: warning: declaration uses `sorry`
+../../Probes.lean:733:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 21 aesop
+../../Probes.lean:736:0: warning: declaration uses `sorry`
+../../Probes.lean:739:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 22 rfl
+../../Probes.lean:742:0: warning: declaration uses `sorry`
+../../Probes.lean:745:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 22 decide
+../../Probes.lean:748:0: warning: declaration uses `sorry`
+../../Probes.lean:751:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 22 simp
+../../Probes.lean:754:0: warning: declaration uses `sorry`
+../../Probes.lean:757:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 22 omega
+../../Probes.lean:760:0: warning: declaration uses `sorry`
+../../Probes.lean:763:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 22 grind
+../../Probes.lean:766:0: warning: declaration uses `sorry`
+../../Probes.lean:769:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 22 aesop
+../../Probes.lean:772:0: warning: declaration uses `sorry`
+../../Probes.lean:775:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 23 rfl
+../../Probes.lean:778:0: warning: declaration uses `sorry`
+../../Probes.lean:782:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 23 decide
+../../Probes.lean:785:0: warning: declaration uses `sorry`
+../../Probes.lean:789:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 23 simp
+../../Probes.lean:792:0: warning: declaration uses `sorry`
+../../Probes.lean:796:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 23 omega
+../../Probes.lean:799:0: warning: declaration uses `sorry`
+../../Probes.lean:803:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 23 grind
+../../Probes.lean:806:0: warning: declaration uses `sorry`
+../../Probes.lean:810:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 23 aesop
+../../Probes.lean:813:0: warning: declaration uses `sorry`
+../../Probes.lean:823:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:823:23: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 24 decide
+../../Probes.lean:825:0: warning: declaration uses `sorry`
+../../Probes.lean:827:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 24 simp
+../../Probes.lean:830:0: warning: declaration uses `sorry`
+../../Probes.lean:832:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 24 omega
+../../Probes.lean:835:0: warning: declaration uses `sorry`
+../../Probes.lean:837:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 24 grind
+../../Probes.lean:840:0: warning: declaration uses `sorry`
+../../Probes.lean:842:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:848:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:848:25: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:854:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:854:23: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 25 decide
+../../Probes.lean:856:0: warning: declaration uses `sorry`
+../../Probes.lean:859:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 25 simp
+../../Probes.lean:862:0: warning: declaration uses `sorry`
+../../Probes.lean:865:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 25 omega
+../../Probes.lean:868:0: warning: declaration uses `sorry`
+../../Probes.lean:871:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 25 grind
+../../Probes.lean:874:0: warning: declaration uses `sorry`
+../../Probes.lean:877:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:884:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:884:25: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:890:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:890:23: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 26 decide
+../../Probes.lean:892:0: warning: declaration uses `sorry`
+../../Probes.lean:895:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 26 simp
+../../Probes.lean:898:0: warning: declaration uses `sorry`
+../../Probes.lean:901:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 26 omega
+../../Probes.lean:904:0: warning: declaration uses `sorry`
+../../Probes.lean:907:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 26 grind
+../../Probes.lean:910:0: warning: declaration uses `sorry`
+../../Probes.lean:913:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:920:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:920:25: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 27 rfl
+../../Probes.lean:922:0: warning: declaration uses `sorry`
+../../Probes.lean:925:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 27 decide
+../../Probes.lean:928:0: warning: declaration uses `sorry`
+../../Probes.lean:931:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 27 simp
+../../Probes.lean:934:0: warning: declaration uses `sorry`
+../../Probes.lean:937:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 27 omega
+../../Probes.lean:940:0: warning: declaration uses `sorry`
+../../Probes.lean:943:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 27 grind
+../../Probes.lean:946:0: warning: declaration uses `sorry`
+../../Probes.lean:949:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:956:4: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+../../Probes.lean:956:25: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 28 rfl
+../../Probes.lean:958:0: warning: declaration uses `sorry`
+../../Probes.lean:962:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 28 decide
+../../Probes.lean:965:0: warning: declaration uses `sorry`
+../../Probes.lean:969:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 28 simp
+../../Probes.lean:972:0: warning: declaration uses `sorry`
+未关 28 omega
+../../Probes.lean:979:0: warning: declaration uses `sorry`
+../../Probes.lean:983:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 28 grind
+../../Probes.lean:986:0: warning: declaration uses `sorry`
+../../Probes.lean:990:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 28 aesop
+../../Probes.lean:993:0: warning: declaration uses `sorry`
+未关 29 rfl
+../../Probes.lean:1000:0: warning: declaration uses `sorry`
+../../Probes.lean:1005:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 29 decide
+../../Probes.lean:1008:0: warning: declaration uses `sorry`
+../../Probes.lean:1013:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 29 simp
+../../Probes.lean:1016:0: warning: declaration uses `sorry`
+未关 29 omega
+../../Probes.lean:1024:0: warning: declaration uses `sorry`
+../../Probes.lean:1029:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 29 grind
+../../Probes.lean:1032:0: warning: declaration uses `sorry`
+../../Probes.lean:1037:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 29 aesop
+../../Probes.lean:1040:0: warning: declaration uses `sorry`
+未关 30 rfl
+../../Probes.lean:1048:0: warning: declaration uses `sorry`
+../../Probes.lean:1051:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 30 decide
+../../Probes.lean:1054:0: warning: declaration uses `sorry`
+../../Probes.lean:1057:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 30 simp
+../../Probes.lean:1060:0: warning: declaration uses `sorry`
+../../Probes.lean:1063:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 30 omega
+../../Probes.lean:1066:0: warning: declaration uses `sorry`
+../../Probes.lean:1069:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 30 grind
+../../Probes.lean:1072:0: warning: declaration uses `sorry`
+../../Probes.lean:1075:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 30 aesop
+../../Probes.lean:1078:0: warning: declaration uses `sorry`
+未关 31 rfl
+../../Probes.lean:1084:0: warning: declaration uses `sorry`
+../../Probes.lean:1087:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 31 decide
+../../Probes.lean:1090:0: warning: declaration uses `sorry`
+../../Probes.lean:1093:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 31 simp
+../../Probes.lean:1096:0: warning: declaration uses `sorry`
+../../Probes.lean:1099:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 31 omega
+../../Probes.lean:1102:0: warning: declaration uses `sorry`
+../../Probes.lean:1105:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 31 grind
+../../Probes.lean:1108:0: warning: declaration uses `sorry`
+../../Probes.lean:1111:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 31 aesop
+../../Probes.lean:1114:0: warning: declaration uses `sorry`
+未关 32 rfl
+../../Probes.lean:1120:0: warning: declaration uses `sorry`
+../../Probes.lean:1124:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 32 decide
+../../Probes.lean:1127:0: warning: declaration uses `sorry`
+../../Probes.lean:1131:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 32 simp
+../../Probes.lean:1134:0: warning: declaration uses `sorry`
+未关 32 omega
+../../Probes.lean:1141:0: warning: declaration uses `sorry`
+../../Probes.lean:1145:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 32 grind
+../../Probes.lean:1148:0: warning: declaration uses `sorry`
+../../Probes.lean:1152:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 32 aesop
+../../Probes.lean:1155:0: warning: declaration uses `sorry`
+未关 33 rfl
+../../Probes.lean:1162:0: warning: declaration uses `sorry`
+../../Probes.lean:1168:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 33 decide
+../../Probes.lean:1171:0: warning: declaration uses `sorry`
+../../Probes.lean:1177:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 33 simp
+../../Probes.lean:1180:0: warning: declaration uses `sorry`
+../../Probes.lean:1186:11: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 33 omega
+../../Probes.lean:1189:0: warning: declaration uses `sorry`
+../../Probes.lean:1195:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 33 grind
+../../Probes.lean:1198:0: warning: declaration uses `sorry`
+../../Probes.lean:1204:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 33 aesop
+../../Probes.lean:1207:0: warning: declaration uses `sorry`
+未关 34 rfl
+../../Probes.lean:1216:0: warning: declaration uses `sorry`
+../../Probes.lean:1221:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 34 decide
+../../Probes.lean:1224:0: warning: declaration uses `sorry`
+../../Probes.lean:1229:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 34 simp
+../../Probes.lean:1232:0: warning: declaration uses `sorry`
+未关 34 omega
+../../Probes.lean:1240:0: warning: declaration uses `sorry`
+../../Probes.lean:1245:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 34 grind
+../../Probes.lean:1248:0: warning: declaration uses `sorry`
+../../Probes.lean:1253:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 34 aesop
+../../Probes.lean:1256:0: warning: declaration uses `sorry`
+未关 35 rfl
+../../Probes.lean:1264:0: warning: declaration uses `sorry`
+../../Probes.lean:1269:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 35 decide
+../../Probes.lean:1272:0: warning: declaration uses `sorry`
+../../Probes.lean:1277:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 35 simp
+../../Probes.lean:1280:0: warning: declaration uses `sorry`
+未关 35 omega
+../../Probes.lean:1288:0: warning: declaration uses `sorry`
+../../Probes.lean:1293:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 35 grind
+../../Probes.lean:1296:0: warning: declaration uses `sorry`
+../../Probes.lean:1301:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 35 aesop
+../../Probes.lean:1304:0: warning: declaration uses `sorry`
+未关 36 rfl
+../../Probes.lean:1312:0: warning: declaration uses `sorry`
+../../Probes.lean:1317:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 36 decide
+../../Probes.lean:1320:0: warning: declaration uses `sorry`
+../../Probes.lean:1325:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 36 simp
+../../Probes.lean:1328:0: warning: declaration uses `sorry`
+未关 36 omega
+../../Probes.lean:1336:0: warning: declaration uses `sorry`
+../../Probes.lean:1341:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 36 grind
+../../Probes.lean:1344:0: warning: declaration uses `sorry`
+../../Probes.lean:1349:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 36 aesop
+../../Probes.lean:1352:0: warning: declaration uses `sorry`
+未关 37 rfl
+../../Probes.lean:1360:0: warning: declaration uses `sorry`
+../../Probes.lean:1364:10: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 37 decide
+../../Probes.lean:1367:0: warning: declaration uses `sorry`
+../../Probes.lean:1371:13: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 37 simp
+../../Probes.lean:1374:0: warning: declaration uses `sorry`
+未关 37 omega
+../../Probes.lean:1381:0: warning: declaration uses `sorry`
+../../Probes.lean:1385:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 37 grind
+../../Probes.lean:1388:0: warning: declaration uses `sorry`
+../../Probes.lean:1392:12: warning: this tactic is never executed
+
+Note: This linter can be disabled with `set_option linter.unreachableTactic false`
+未关 37 aesop
+../../Probes.lean:1395:0: warning: declaration uses `sorry`
+True : Prop

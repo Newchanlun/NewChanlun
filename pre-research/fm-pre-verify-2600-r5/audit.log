@@ -1,0 +1,75 @@
+git rev-parse --is-shallow-repository: false
+git rev-parse HEAD: a4984f9c1204ea7bc6bc12c4c78be0175323e3f0
+objects/info/alternates: False
+git merge-base B2 H2: a4984f9c1204ea7bc6bc12c4c78be0175323e3f0
+git rev-list --parents -1 e49ce6e2661bc19826a86d0582d3fe601c009b1c 09315a3c1862ce5947233cebb954d99804fa5e6f 8773b265ef978d80e515e435d837102298d12fb2
+git merge-tree --write-tree / git rev-parse H^{tree}: 353874820bfe6a5ae5f6f963510be45f5006dc1c 353874820bfe6a5ae5f6f963510be45f5006dc1c
+git rev-list --parents -1 c27f31d66244c15e1d5b1242970afff839edd47f e49ce6e2661bc19826a86d0582d3fe601c009b1c a4984f9c1204ea7bc6bc12c4c78be0175323e3f0
+git merge-tree --write-tree / git rev-parse H^{tree}: 54cf9ef0477d811ca38802d2c6a1c4ac765ae340 54cf9ef0477d811ca38802d2c6a1c4ac765ae340
+git diff --raw -z --no-renames --no-abbrev B0 H0: 720 字节 b':000000 100644 0000000000000000000000000000000000000000 7705bcb9566e9fd966b779268ad66bbbe2b9c649 A\x00formal_math/Chan/Proofs/CutChainBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 d86c0e2e5896840aab3156b062633bb81c4cdc13 A\x00formal_math/Chan/Proofs/HistoryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 16a0c69611c8234a5bbf247577993d215bee74c6 A\x00formal_math/Chan/Proofs/OrderIntervals.lean\x00:000000 100644 0000000000000000000000000000000000000000 cb29922a0e9be7ea9a851fc305899a9bb05b8e5a A\x00formal_math/Chan/Proofs/SymmetryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 3bab7a48223a0a9ced6d495d21369537dd6f8f6b A\x00formal_math/ChanTest/OrderIntervalsWitnesses.lean\x00'
+git diff B0 H0 | git patch-id --stable: 3a3d853a82e213ee043517163842a48082b2e613 0000000000000000000000000000000000000000
+git rev-parse H0:formal_math: 31018d4dbed59dc707102024d9937459c507774f
+git diff --raw -z --no-renames --no-abbrev B1 H1: 720 字节 b':000000 100644 0000000000000000000000000000000000000000 7705bcb9566e9fd966b779268ad66bbbe2b9c649 A\x00formal_math/Chan/Proofs/CutChainBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 d86c0e2e5896840aab3156b062633bb81c4cdc13 A\x00formal_math/Chan/Proofs/HistoryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 16a0c69611c8234a5bbf247577993d215bee74c6 A\x00formal_math/Chan/Proofs/OrderIntervals.lean\x00:000000 100644 0000000000000000000000000000000000000000 cb29922a0e9be7ea9a851fc305899a9bb05b8e5a A\x00formal_math/Chan/Proofs/SymmetryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 3bab7a48223a0a9ced6d495d21369537dd6f8f6b A\x00formal_math/ChanTest/OrderIntervalsWitnesses.lean\x00'
+git diff B1 H1 | git patch-id --stable: 3a3d853a82e213ee043517163842a48082b2e613 0000000000000000000000000000000000000000
+git rev-parse H1:formal_math: 31018d4dbed59dc707102024d9937459c507774f
+git diff --raw -z --no-renames --no-abbrev B2 H2: 720 字节 b':000000 100644 0000000000000000000000000000000000000000 7705bcb9566e9fd966b779268ad66bbbe2b9c649 A\x00formal_math/Chan/Proofs/CutChainBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 d86c0e2e5896840aab3156b062633bb81c4cdc13 A\x00formal_math/Chan/Proofs/HistoryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 16a0c69611c8234a5bbf247577993d215bee74c6 A\x00formal_math/Chan/Proofs/OrderIntervals.lean\x00:000000 100644 0000000000000000000000000000000000000000 cb29922a0e9be7ea9a851fc305899a9bb05b8e5a A\x00formal_math/Chan/Proofs/SymmetryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 3bab7a48223a0a9ced6d495d21369537dd6f8f6b A\x00formal_math/ChanTest/OrderIntervalsWitnesses.lean\x00'
+git diff B2 H2 | git patch-id --stable: 3a3d853a82e213ee043517163842a48082b2e613 0000000000000000000000000000000000000000
+git rev-parse H2:formal_math: 08198de01555ab55c0d752f1de53976de5fb4a65
+cmp delta0.raw delta1.raw: 退出 0
+cmp delta0.raw delta2.raw: 退出 0
+git diff --name-status B2 H2:
+A	formal_math/Chan/Proofs/CutChainBasics.lean
+A	formal_math/Chan/Proofs/HistoryBasics.lean
+A	formal_math/Chan/Proofs/OrderIntervals.lean
+A	formal_math/Chan/Proofs/SymmetryBasics.lean
+A	formal_math/ChanTest/OrderIntervalsWitnesses.lean
+git diff --name-only cf482eae3b411769f6e7de4813453fdbf59e94ec 8773b265ef978d80e515e435d837102298d12fb2 
+.github/scripts/s-native-delta-weights.tsv
+.github/scripts/s-session-test-weights.tsv
+.github/workflows/ci.yml
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/history.rs
+rust/src/s_content.rs
+git diff --name-only 8773b265ef978d80e515e435d837102298d12fb2 a4984f9c1204ea7bc6bc12c4c78be0175323e3f0 
+formal_math/Chan/Defs/Base/Segment.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+git diff --name-only cf482eae3b411769f6e7de4813453fdbf59e94ec a4984f9c1204ea7bc6bc12c4c78be0175323e3f0 
+.github/scripts/s-native-delta-weights.tsv
+.github/scripts/s-session-test-weights.tsv
+.github/workflows/ci.yml
+formal_math/Chan/Defs/Base/Segment.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/history.rs
+rust/src/s_content.rs
+受信路径与声明锁差分： ''
+cf482eae3b411769f6e7de4813453fdbf59e94ec 锁 95bfabf4686d0c46b8262f212c5f289159602741
+a4984f9c1204ea7bc6bc12c4c78be0175323e3f0 锁 95bfabf4686d0c46b8262f212c5f289159602741
+c27f31d66244c15e1d5b1242970afff839edd47f 锁 95bfabf4686d0c46b8262f212c5f289159602741
+diff --git a/formal_math/Chan/Defs/Base/Segment.lean b/formal_math/Chan/Defs/Base/Segment.lean
+index 11bcb5dfa1..a1b84d66a7 100644
+--- a/formal_math/Chan/Defs/Base/Segment.lean
++++ b/formal_math/Chan/Defs/Base/Segment.lean
+@@ -491,7 +491,7 @@ def alternateRanges (d : Dir) (xs : List (Bar P × Span)) :
+ /-- 以调用者给定的笔下标为唯一起点，返回保留各线段真实端价与真实凸包的 M4 交替区间列。
+ [079:58] 其实，明白了上几节课，这两个图一定都不难分辨，首先，前提是这两个的前面都没有其他走势了，否则这种分析没意义，前面有其他走势，就有这很多不同的可能变化。
+ [070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。
+-[二级旁证 078:206] 请问老大,上图分几段,怎样分?==如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。 -/
++[二级旁证 078:206] 如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。 -/
+ def parseSegments (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : AltSeq P :=
+   match (segmentTrace cfg pens start).map Segment.toSeg with
+   | [] => ⟨[], .nil⟩
+formal_math/Chan/Proofs/CutChainBasics.lean 直接导入 Chan.Defs.Alt.CutChain 传递导入 Segment: False
+formal_math/Chan/Proofs/HistoryBasics.lean 直接导入 Chan.Defs.Path.History 传递导入 Segment: False
+formal_math/Chan/Proofs/OrderIntervals.lean 直接导入 Chan.Defs.Order.IntervalAlg,Chan.Defs.Path.Symmetry 传递导入 Segment: False
+formal_math/Chan/Proofs/SymmetryBasics.lean 直接导入 Chan.Defs.Path.Symmetry,Chan.Defs.Order.IntervalAlg,Chan.Proofs.InterfaceLaws,Mathlib.Data.Finset.Sort,Mathlib.Data.Fintype.Prod 传递导入 Segment: False
+formal_math/ChanTest/OrderIntervalsWitnesses.lean 直接导入 Chan.Defs.Order.IntervalAlg,Mathlib.Order.Fin.Basic 传递导入 Segment: False
+Orb precheck.py: 0 PRECHECK GREEN OK e49ce6e2661bc19826a86d0582d3fe601c009b1c role=proof 
+Orb precheck.py: 0 PRECHECK GREEN OK c27f31d66244c15e1d5b1242970afff839edd47f role=proof 
+第三轮到本轮的正文差分 [('insert', 49, 49, 49, 51)]
+新增两行：
+- `e49ce6e2661bc19826a86d0582d3fe601c009b1c`：把主干 `8773b265ef978d80e515e435d837102298d12fb2` 并入，父提交依次是 `09315a3c1862ce5947233cebb954d99804fa5e6f` 与 `8773b265ef978d80e515e435d837102298d12fb2`。主干从 `cf482eae3b411769f6e7de4813453fdbf59e94ec` 到 `8773b265ef978d80e515e435d837102298d12fb2` 的差分是 6 个文件：`.github/` 下 3 个，`rust/src/` 下 3 个。合并前后 `formal_math` 子树的树对象同为 `31018d4dbed59dc707102024d9937459c507774f`；`git diff 8773b265ef978d80e515e435d837102298d12fb2 e49ce6e2661bc19826a86d0582d3fe601c009b1c | git patch-id --stable` 为 `3a3d853a82e213ee043517163842a48082b2e613`，与 `git diff cf482eae3b411769f6e7de4813453fdbf59e94ec 09315a3c1862ce5947233cebb954d99804fa5e6f` 的结果相同；预检输出 `PRECHECK GREEN OK e49ce6e2661bc19826a86d0582d3fe601c009b1c role=proof`。这次追平引入的改动涉及 `.github/`，按 `.agents/playbooks/shipping.md` 不走机械重绑定豁免。
+- `c27f31d66244c15e1d5b1242970afff839edd47f`：把主干 `a4984f9c1204ea7bc6bc12c4c78be0175323e3f0` 并入，父提交依次是 `e49ce6e2661bc19826a86d0582d3fe601c009b1c` 与 `a4984f9c1204ea7bc6bc12c4c78be0175323e3f0`。主干从 `8773b265ef978d80e515e435d837102298d12fb2` 到 `a4984f9c1204ea7bc6bc12c4c78be0175323e3f0` 的差分是 3 个文件：`formal_math/Chan/Defs/Base/Segment.lean`、`formal_math/HISTORY.md`、`formal_math/formalization.yaml`。本 PR 新增的五个文件在合并前后的 blob 对象逐个相同；`formal_math` 子树的树对象随主干的改动变为 `08198de01555ab55c0d752f1de53976de5fb4a65`；`git diff a4984f9c1204ea7bc6bc12c4c78be0175323e3f0 c27f31d66244c15e1d5b1242970afff839edd47f | git patch-id --stable` 为 `3a3d853a82e213ee043517163842a48082b2e613`；预检输出 `PRECHECK GREEN OK c27f31d66244c15e1d5b1242970afff839edd47f role=proof`；主控在本机对该提交的 `formal_math` 源码断网 `lake build --wfail Chan.Proofs.OrderIntervals Chan.Proofs.HistoryBasics Chan.Proofs.SymmetryBasics Chan.Proofs.CutChainBasics ChanTest.OrderIntervalsWitnesses` 退出 0。这次追平引入的改动落在 `formal_math/` 下，按 `.agents/playbooks/shipping.md` 不走机械重绑定豁免。
+shipping.md 第19行：      - 追平引入改动（`verified_base` 到 `new_base`）与本 PR 改动路径零交集，且按 **ASCII 忽略大小写**匹配均不得命中以下任一排除路径：`^formal_math(/|$)`、`^\.github(/|$)`、`^scripts(/|$)`（覆盖 `scripts/fm_env.sh`、`scripts/devskim_*` 及 `precheck.py` 的 `MANAGED_CASE` 大小写变体）、`^\.agents/playbooks/shipping\.md$`、`^AGENTS\.md$`，以及任何不含 `/` 的根目录文件（如根清单与锁文件）。

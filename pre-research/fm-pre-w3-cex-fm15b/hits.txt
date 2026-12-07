@@ -1,0 +1,82 @@
+build/formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:265:theorem alternatingJoined :
+build/formal_math/ChanTest/OrderIntervalsWitnesses.lean:43:theorem joined_three_no_common : (2 : Price) < 3 ∧ (0 : Price) < 3 ∧ (0 : Price) < 1 ∧
+build/formal_math/ChanTest/OrderIntervalsWitnesses.lean:56:theorem joined_three_single_price : overlapsList (seg 2 3) [seg 3 0, seg 0 2] ∧
+build/formal_math/ChanTest/SameLevelSearchLeadWitnesses.lean:157:theorem witness_zigzag_premise_counterexamples :
+build/formal_math/ChanTest/Fm10dBaseRegressionsB.lean:330:theorem w8Touch_equal_touch_not_flip : penRuns.all (fun (r, tie) => onlineMirrored r tie w8Touch .down .forming) = true := by
+build/formal_math/ChanTest/Closeout2320Witnesses.lean:104:theorem oscillationBuy_flip_reachable :
+build/formal_math/ChanTest/Closeout2320Witnesses.lean:199:theorem trendFirstBuy_flip_reachable :
+build/formal_math/ChanTest/Closeout2321Regressions.lean:148:theorem w4_disjointFractalPenRule_default :
+build/formal_math/ChanTest/PenInvariantsWitnesses.lean:216:theorem witness_r10_disjoint_switch_separation :
+build/formal_math/ChanTest/Fm10bParity.lean:62:private theorem opposite {a b : Dir} (h : a ≠ b) : b = a.flip := by
+build/formal_math/ChanTest/Fm10bParity.lean:65:private theorem flip_flip (d : Dir) : d.flip.flip = d := by cases d <;> rfl
+build/formal_math/ChanTest/Fm10bParity.lean:67:private theorem not_flip (d : Dir) : d ≠ d.flip := by cases d <;> decide
+build/formal_math/ChanTest/Fm10bParity.lean:169:theorem O3 (r : CutRow xs m) (hj : Joined xs) (i : Nat) (hi : i+1 < m) :
+build/formal_math/ChanTest/Fm10bParity.lean:214:private theorem joinedOfChain (h : xs.IsChain (fun a b => a.zigEnd = b.zigStart)) :
+build/formal_math/ChanTest/Fm10bParity.lean:222:theorem O4Witness : Alternating counterXs ∧ Joined counterXs ∧
+build/formal_math/ChanTest/Fm10bParity.lean:257:theorem O4Minimal (r : CutRow xs m) (hj : Joined xs) (ho : AllOdd r) (hl : xs.length < 4) :
+build/formal_math/ChanTest/Fm10bParity.lean:272:theorem O4Sufficient (r : CutRow xs m) (hj : Joined xs) (he : HullAtEnds r) :
+build/formal_math/ChanTest/Fm10bParity.lean:280:theorem O5 (r : CutRow xs m) (ha : Alternating xs) (hj : Joined xs)
+build/formal_math/ChanTest/Fm10bParity.lean:285:theorem O5B3 (r : CutRow xs m) (ha : Alternating xs) (hj : Joined xs)
+build/formal_math/ChanTest/Fm2555StructureWitnesses.lean:413:theorem odd3_zigzag_flat_price_ne_open :
+build/formal_math/ChanTest/Fm2555StructureWitnesses.lean:431:theorem odd5_zigzag_lead_price_opp_open :
+build/formal_math/ChanTest/Fm10dBaseRegressions.lean:95:theorem w4_disjointFractalPenRule_counts : (disjointFractalPenRule).minRawSpan = 3 ∧
+build/formal_math/ChanTest/Closeout2320Regressions.lean:145:theorem w4_empty_direction : (dualAltSeq emptySeq).items = [] := by
+build/formal_math/ChanTest/Closeout2320Regressions.lean:157:theorem w5a_non_extremal_joint :
+build/formal_math/ChanTest/Closeout2320Regressions.lean:244:theorem w11a_nine_with_disjoint_hulls :
+build/formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean:335:theorem seeded_joined_79segs_history :
+build/formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean:360:theorem seeded_mayIncludeFirst_t_joined_79segs :
+build/formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean:369:theorem seeded_mayIncludeFirst_f_joined_79segs :
+build/formal_math/Chan/Audit/Math/LiteralRefutations.lean:136:theorem refute_b3_literalThirdDisjointFromOscillation :
+build/formal_math/Chan/Proofs/SegLandStability.lean:151:private theorem liftL_flip_eq_stop (d : Dir) (tip e : P)
+build/formal_math/Chan/Audit/Separation/CenterChoice.lean:307:theorem away_disjoint {z : Center P} {d : Dir} {b : Seg P} (h : away z d b) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:635:theorem seg_mapEmb_inj : Function.Injective (Seg.mapEmb f) := by
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:857:theorem dualSeg_seedBounds (a b c : Seg A) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:868:theorem dual_cover (z : Center A) : z.dual.cover = z.cover.map dualSeg := rfl
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:1027:theorem dir_flip_inj (a b : Dir) : a.flip = b.flip ↔ a = b := by
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:1030:theorem zSegs_dual (z : Center A) : z.dual.zSegs = z.zSegs.map dualSeg := by
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:1113:theorem dualSeg_inj : Function.Injective (dualSeg (P := A)) := by
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:270:private theorem zigzag_adj_eq (z : Zigzag P) {k : Nat} (hk : k + 1 < z.val.items.length) :
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:281:private theorem zigEnd_mem_range (s : Seg P) : s.range.lo ≤ s.zigEnd ∧ s.zigEnd ≤ s.range.hi := by
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:284:private theorem zigStart_mem_range (s : Seg P) : s.range.lo ≤ s.zigStart ∧ s.zigStart ≤ s.range.hi := by
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:297:theorem zigzag_window9_imp_nineAt (z : Zigzag P) {s : Nat}
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:361:theorem zigzag_window9_imp_mid_seed (z : Zigzag P) {s : Nat}
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:623:private theorem zigzag_len_le_12_carry_no_l1 (z : Zigzag P) (hlen : z.val.items.length ≤ 12)
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:680:private theorem zigzag_len_le_12_clean_no_l1 (z : Zigzag P) (hlen : z.val.items.length ≤ 12)
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:986:theorem zigzag_len_le_12_no_l1_cuts (z : Zigzag P) (hlen : z.val.items.length ≤ 12)
+build/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:227:private theorem hasDisjointStepsFrom_mono_xs {xs ys : List (Seg ℚ)}
+build/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:239:theorem liveness_accumulates_K_disjoint_steps
+build/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:331:theorem joined_alt_four_must_seed (p₀ p₁ p₂ p₃ p₄ : ℚ)
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:788:theorem prop3_zigzag_B : Prop3_SameAnchor_Zigzag scanHitB? := by
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:793:theorem prop1_zigzag_B {P : Type} [LinearOrder P] {xs : List (Seg P)} {seed : Nat} {hit : ScanHit P}
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:801:theorem prop7_zigzag_B {P : Type} [LinearOrder P] {xs : List (Seg P)} {seed : Nat} {hit : ScanHit P}
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1100:private theorem joined_of_list_check {xs : List (Seg Int)}
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1130:private theorem ceV39_alt_joined : Alternating ceV39 ∧ Joined ceV39 :=
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1134:theorem not_prop3_zigzag_S0 : ¬ Prop3_SameAnchor_Zigzag scanHitS0? := by
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:1148:theorem not_prop3_zigzag_A : ¬ Prop3_SameAnchor_Zigzag scanHitA? := by
+build/formal_math/Chan/Proofs/DirectionReadersCoupling.lean:52:theorem firstPoint_oscillation_disjoint
+build/formal_math/Chan/Proofs/DirectionReadersCoupling.lean:65:theorem oscillation_buy_sell_disjoint
+build/formal_math/Chan/Proofs/DirectionReadersCoupling.lean:87:theorem firstPoint_buy_sell_disjoint
+build/formal_math/Chan/Proofs/RealEndpoints.lean:96:theorem priceDir?_eq_none_iff (s : Seg P) : s.priceDir? = none ↔ s.entry = s.exit := by
+build/formal_math/Chan/Proofs/RealEndpoints.lean:106:theorem priceDir?_mapEmb (f : OrderEmb P Q) (s : Seg P) :
+build/formal_math/Chan/Proofs/RealEndpoints.lean:114:theorem priceDir?_dualSeg (s : Seg P) :
+build/formal_math/Chan/Proofs/RealEndpoints.lean:444:theorem tower_allStages_trueJoined {r : BlockRule.{u}} {base : AltSeq P}
+build/formal_math/Chan/Proofs/RealEndpoints.lean:571:private theorem bounds_join_contig {h : List ℚ} {w1 w2 : Span} {lo1 hi1 lo2 hi2 : ℚ}
+build/formal_math/Chan/Proofs/SegLandBase.lean:458:private theorem liftL_eq_stop (d : Dir) (L e : P) (h : advances d.flip L e ≠ true) :
+build/formal_math/Chan/Proofs/SegLandBase.lean:462:private theorem liftL_eq_L (d : Dir) (L e : P) (h : advances d.flip L e = true) :
+build/formal_math/Chan/Proofs/CutChainBasics.lean:401:theorem blocksOf_pairwise_disjoint {n : Nat} (row : CutChain n) :
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:91:theorem dir_flip_flip (x : Dir) : x.flip.flip = x := by cases x <;> rfl
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:96:theorem dir_flip_inj {x y : Dir} (h : x.flip = y.flip) : x = y :=
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:124:private theorem option_map_eq_some_iff_flip (o : Option Dir) (x : Dir) :
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:639:theorem seg_priceDir?_eq_open_iff (s : Seg P) :
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:670:theorem segment_toSeg_priceDir? (s : Segment P) :
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:763:private theorem altSeq_dir_period (base : AltSeq P) (i n : Nat) (h : i + n < base.items.length) :
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:1132:theorem item6_r10_unique_decomp_disjoint (r : PenRule) (bars : List (MergedBar P))
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1021:private theorem zigzag_get_joined (z : Zigzag P) {i : Nat} (hi : i + 1 < z.val.items.length) :
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1032:private theorem zigzag_get_alt (z : Zigzag P) {i : Nat} (hi : i + 1 < z.val.items.length) :
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1040:theorem zigzag_seed_or_next_seed (z : Zigzag P) {i : Nat} (hi : i + 4 ≤ z.val.items.length) :
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1146:theorem zigzag_firstSeedFrom_le_succ (z : Zigzag P) {i s : Nat}
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1166:theorem zigzag_firstSeedFrom_isSome_iff (z : Zigzag P) :
+build/formal_math/Chan/Proofs/SameLevelSearchLead.lean:1192:theorem sameLevelSearchLead_zero_nonempty_zigzag_iff (sub : BlockRule.{u}) {dir : CoarseDirPolicy}
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:757:theorem searchLead_zigzag_len4_price_eq_close
+build/formal_math/Chan/Proofs/SegLandModel.lean:270:theorem not_adv_flip_iff (d : Dir) (a b : P) :
+build/formal_math/Chan/Proofs/SegLandModel.lean:275:theorem adv_flip_not_adv (d : Dir) (a b : P) (h : advances d.flip a b = true) :
