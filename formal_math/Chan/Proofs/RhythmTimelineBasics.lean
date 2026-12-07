@@ -504,7 +504,7 @@ theorem reorigin?_fields (d : Decomposition P) (o : Nat) {e : Decomposition P}
       e.ledger.centers = d.ledger.centers := by
   exact reorigin?_fields_aux d o h
 
-/-- 先换到 `o` 再换到 `k`，与直接换到 `k` 相同。 -/
+/-- 若把观察起点换到 `o` 得到分解 `e`，则从 `e` 换到 `k` 与从原分解直接换到 `k` 的返回值相同。 -/
 theorem reorigin?_reorigin? (d : Decomposition P) (o k : Nat) {e : Decomposition P}
     (h : d.reorigin? o = some e) : e.reorigin? k = d.reorigin? k := by
   unfold Decomposition.reorigin? at h
@@ -1095,7 +1095,7 @@ theorem not_both_active_of_noOverlap (d : Decomposition P) (judge : StrengthJudg
   subst od
   exact firstPointAt_sides_exclusive d judge ou ⟨hpu, hpd⟩
 
-/-- 一致域之二：没有重叠的构造时，最近点策略与活动策略选出同一个起点，不论选择函数是什么。 -/
+/-- 一致域之二：到观察切点为止没有重叠的构造时，最近点策略与任意选择函数下的活动策略返回相同的可选起点，也可能都没有起点。 -/
 theorem rhythmAnchor?_policy_eq_of_noOverlap
     (choose : Decomposition P → StrengthJudge P → Nat → Option Nat)
     (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) (h : NoOverlap d judge cut) :

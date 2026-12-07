@@ -21,7 +21,7 @@ def f : Finished xs :=
 /-- 止于 19 的第二块，含第三、第四个中枢。 -/
 def g : Finished xs :=
   ⟨8,19,by decide,(zs.drop 2).take 2,by decide,by decide,by decide⟩
-/-- 仅为这两个完成块提供秩零证书的规则。 -/
+/-- 秩函数仅在起止下标为 `(0,8)` 或 `(8,19)` 时返回 `some 0`，不检查层深、段表或既往块首；确认标志恒为假。 -/
 def rr : BlockRule.{0} where
   rank _ _ _ i k := if (i,k) == (0,8) || (i,k) == (8,19) then some 0 else none
   confirmed _ _ _ _ _ := false
@@ -77,7 +77,7 @@ def xs := segs [32,34,32,34,26,28,26,28,21,24,22,24,22,28,24,32,30,32,30,36,
 /-- 四个完成块各自的两个实取中枢。 -/
 def zs := [(0,3),(4,7),(9,13),(15,18),(20,24),(26,29),(30,34),(36,39)].filterMap
   fun (a,b) => Center.window? xs a b
-/-- 各块只取本块的两座中枢。 -/
+/-- 从 `zs` 跳过前 `i` 座中枢，至多取接下来的两座，连同所给证明构造起止下标为 `a`、`b` 的完成块。 -/
 def block (i a b : Nat) (h : (a < b ∧ b ≤ xs.length))
     (locality : ∀ z ∈ (zs.drop i).take 2, a ≤ z.start ∧ z.stop ≤ b ∧ xs.extract z.start z.stop = z.cover)
     (order : ((zs.drop i).take 2).Pairwise (fun x y => x.stop ≤ y.start))
@@ -114,14 +114,14 @@ namespace W17
 def xs := segs [32, 34, 32, 34, 26, 28, 26, 28, 21, 23, 21, 23, 28, 30, 28, 30, 35, 33]
 /-- 由指定覆盖窗读出的中枢。 -/
 def zs := [(0, 3), (4, 7), (8, 11), (12, 15)].filterMap fun (a,b) => Center.window? xs a b
-/-- 用该块的两座中枢及其覆盖证明构造完成块。 -/
+/-- 从 `zs` 跳过前 `i` 座中枢，至多取接下来的两座，连同所给证明构造起止下标为 `a`、`b` 的完成块。 -/
 def block (i a b : Nat) (h : (a < b ∧ b ≤ xs.length))
     (locality : ∀ z ∈ (zs.drop i).take 2, a ≤ z.start ∧ z.stop ≤ b ∧ xs.extract z.start z.stop = z.cover)
     (order : ((zs.drop i).take 2).Pairwise (fun x y => x.stop ≤ y.start))
     (cover : ∀ k ∈ List.range b, a ≤ k → k+3 ≤ b → CanSeedCenter xs k = true →
       ((zs.drop i).take 2).any (fun z => decide (k < z.stop ∧ z.start < k+3)) = true) :
     Finished xs := ⟨a,b,h,_,locality,order,cover⟩
-/-- 只核准下列完成块的秩零规则。 -/
+/-- 秩函数仅在起止下标为 `(0,8)` 或 `(8,16)` 时返回 `some 0`，不检查层深、段表或既往块首；确认标志恒为假。 -/
 def rule : BlockRule.{0} where
   rank _ _ _ i k := if [(0, 8), (8, 16)].contains (i,k) then some 0 else none
   confirmed _ _ _ _ _ := false
@@ -135,14 +135,14 @@ namespace W29
 def xs := segs [32, 34, 32, 34, 26, 28, 26, 28, 21, 23, 21, 23, 28, 30, 28, 30, 35, 33, 35, 33, 28, 26, 28, 26, 21, 24, 22, 24, 20, 21]
 /-- 由指定覆盖窗读出的中枢。 -/
 def zs := [(0, 3), (4, 7), (8, 11), (12, 15), (16, 19), (20, 23), (24, 28)].filterMap fun (a,b) => Center.window? xs a b
-/-- 用该块的两座中枢及其覆盖证明构造完成块。 -/
+/-- 从 `zs` 跳过前 `i` 座中枢，至多取接下来的两座，连同所给证明构造起止下标为 `a`、`b` 的完成块。 -/
 def block (i a b : Nat) (h : (a < b ∧ b ≤ xs.length))
     (locality : ∀ z ∈ (zs.drop i).take 2, a ≤ z.start ∧ z.stop ≤ b ∧ xs.extract z.start z.stop = z.cover)
     (order : ((zs.drop i).take 2).Pairwise (fun x y => x.stop ≤ y.start))
     (cover : ∀ k ∈ List.range b, a ≤ k → k+3 ≤ b → CanSeedCenter xs k = true →
       ((zs.drop i).take 2).any (fun z => decide (k < z.stop ∧ z.start < k+3)) = true) :
     Finished xs := ⟨a,b,h,_,locality,order,cover⟩
-/-- 只核准下列完成块的秩零规则。 -/
+/-- 秩函数仅在起止下标为 `(0,8)`、`(8,16)` 或 `(16,24)` 时返回 `some 0`，不检查层深、段表或既往块首；确认标志恒为假。 -/
 def rule : BlockRule.{0} where
   rank _ _ _ i k := if [(0, 8), (8, 16), (16, 24)].contains (i,k) then some 0 else none
   confirmed _ _ _ _ _ := false
@@ -152,7 +152,7 @@ def path : Decomposition Nat :=
     [block 0 0 8 (by decide) (by decide) (by decide) (by decide),block 2 8 16 (by decide) (by decide) (by decide) (by decide),block 4 16 24 (by decide) (by decide) (by decide) (by decide)],by decide,zs,by decide,by decide,by decide,by decide,0,by decide⟩,fun i => xs[i]?.map Seg.dir,fun _ _ => rfl⟩
 end W29
 /-- U 由最近一类点定双活时的侧；V 在非新点双活时，优先最近已有中枢的活动构造的侧。
-两者在所选侧取最晚的活动起点，无活动则取最近点。 -/
+观察切点越界或此前及当下没有一类点时，U、V 都返回 `none`；其余情况下，有活动构造就取所选侧最晚的活动起点，没有活动构造就取最近的一类点。 -/
 def unionChoose (v : Bool) (d : Decomposition Nat) (w : StrengthJudge Nat) (c : Nat) : Option Nat := do
   if d.steps.length < c then none else
     let es := (List.range (c+1)).flatMap fun k =>
@@ -166,7 +166,7 @@ def unionChoose (v : Bool) (d : Decomposition Nat) (w : StrengthJudge Nat) (c : 
     let side := if b && !t then Dir.up else if t && !b then .down else pref.2
     return ((live.reverse.find? fun p => p.2 == side).getD last).1
 
-/-- 同一个非新切点，恒选 8 的活动策略读底，最近活动读顶。 -/
+/-- 在 `W17.path` 的非新切点 17，选择函数恒建议 8 的活动策略读底，最近活动策略读顶。 -/
 theorem custom : rhythmTimeline? (.active fun _ _ _ => some 8) W17.path j 17 = some .bottom ∧
     rhythmTimeline? .latestActive W17.path j 17 = some .top := by decide +kernel
 
