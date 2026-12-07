@@ -1348,7 +1348,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "一级正文 043:34 与 044:24 将“小级别转大级别”界定为小级别背驰引发大级别转折（必要条件为该级别最后次级别中枢出现反向第三类买卖点）；而二级旁证 105:452 将同一词用于下跌第二中枢不破位直接出现第三类买点反转的结构情形。二者语义定义不同，主线 Chan/Defs/Dynamics/Divergence.lean 已分立落为 SmallDivTriggersBigTurn 与 trendEndClassify 的 .reverseThird 路径；#2479 在抽象分析器上已证得二者相交且互不蕴含（同一行情经现行规则生成两层规范塔的情形尚待核实）。"
+  exact_proposition: "一级正文 043:34 与 044:24 将“小级别转大级别”界定为小级别背驰引发大级别转折（必要条件为该级别最后次级别中枢出现反向第三类买卖点）；而二级旁证 105:452 将同一词用于下跌第二中枢不破位直接出现第三类买点反转的结构情形。主线以 SmallDivTriggersBigTurn 表达小级别背驰引发大级别转折；另以 trendEndClassify 的 .reverseThird 表达本级末枢的反向第三类事件，不把这一路径直接等同于 105:452 的第二中枢情形。#2479 在抽象分析器上已证得二者相交且互不蕴含（同一行情经现行规则生成两层规范塔的情形尚待核实）。"
   citations:
     - cite: "043:34"
       tier: 1
@@ -1556,7 +1556,7 @@
       admit_id: 141
       quote: "“缠中说禅技术分析基本原理二”：任何级别任何完成的走势类型，必然包含一个以上的缠中说禅走势中枢。"
   literal_lean_defs: []
-  history_revision: "主线不再使用多义统称“走势必完美”，将其承载的不同层面陈述分别归口，明确区分已在所列模块定义的 Lean 规格命题（其本身为 Defs 层的命题定义，其中 CanonicalUniqueSpec 已在 Chan/Proofs/ 为多套具体规则证出实例）与仅具原典或项目规则依据、尚未在所列模块单设独立命名规格的层面。已在所列模块定义的 Lean 规格包括：活性假设与有界终结规格（Chan.Hypotheses.LivenessHyp、Chan.Defs.Limits.BoundedTerminationSpec）、分解存在性规格（Chan.Defs.Limits.DecompExistsSpec）及规范分解唯一性规格（Chan.Defs.Limits.CanonicalUniqueSpec，配合 Chan/Defs/Level/Canonical.lean 与 Chan/Defs/Level/Tower.lean 中的 LevelTower 与 ValidDecomp 等定义）；其中 Chan.Defs.Limits.DecompExistsSpec 已加强为有条件实质进展规格：对任意有限历史存在合法 LevelTower（ValidDecomp），且当起点 0 存在合法块尾（rule.ends 0 (extractBase h).items [] 0 ≠ []）时首层须从 0 切出合法首块 [0, j) 且 rank 有值，尚不可成块前缀仍允许空塔；该规格不要求 InterfaceLaws，亦不蕴含全覆盖、规范存在或唯一。另两项在所列模块中没有对应的独立命名 Lean 规格，各自标明依据如下：结构下界依据原典 017:52（已完成走势类型至少含一个同级中枢）与 022:686（已自明三段次级别与至少一中枢等价），所列模块未单设独立规格（Chan/Defs/Level/TrendType.lean 的 Finished 结构本身允许零中枢对象，此时 classifyTrend 返回 none）；级别无关性依据原典 081:44（不同级别结构自相似）与项目总缝规则 #804（同一判定在各级运行同一规则，级别差异仅由输入值体现），所列模块未单设独立规格。"
+  history_revision: "主线不再使用多义统称“走势必完美”，将其承载的不同层面陈述分别归口，明确区分已在所列模块定义的 Lean 规格命题（LivenessHyp 是 Hypotheses 层的命名假设，另三项是 Defs 层的规格定义；CanonicalUniqueSpec 已在 Chan/Proofs/ 为多套具体规则证出实例）与仅具原典或项目规则依据、尚未在所列模块单设独立命名规格的层面。已在所列模块定义的 Lean 规格包括：活性假设与有界终结规格（Chan.Hypotheses.LivenessHyp、Chan.Defs.Limits.BoundedTerminationSpec）、分解存在性规格（Chan.Defs.Limits.DecompExistsSpec）及规范分解唯一性规格（Chan.Defs.Limits.CanonicalUniqueSpec，配合 Chan/Defs/Level/Canonical.lean 与 Chan/Defs/Level/Tower.lean 中的 LevelTower 与 ValidDecomp 等定义）；其中 Chan.Defs.Limits.DecompExistsSpec 已加强为有条件实质进展规格：对任意有限历史存在合法 LevelTower（ValidDecomp），且当起点 0 存在合法块尾（rule.ends 0 (extractBase h).items [] 0 ≠ []）时首层须从 0 切出合法首块 [0, j) 且 rank 有值，尚不可成块前缀仍允许空塔；该规格不要求 InterfaceLaws，亦不蕴含全覆盖、规范存在或唯一。另两项在所列模块中没有对应的独立命名 Lean 规格，各自标明依据如下：结构下界依据原典 017:52（已完成走势类型至少含一个同级中枢）与 022:686（已自明三段次级别与至少一中枢等价），所列模块未单设独立规格（Chan/Defs/Level/TrendType.lean 的 Finished 结构本身允许零中枢对象，此时 classifyTrend 返回 none）；级别无关性依据原典 081:44（不同级别结构自相似）与项目总缝规则 #804（同一判定在各级运行同一规则，级别差异仅由输入值体现），所列模块未单设独立规格。"
 
 - id: "B-25"
   title: "均线/MACD 辅助口径定位（含 103:32 例外恢复及 M14 非退化参数域逐点同号加强命题）"
@@ -2645,7 +2645,7 @@
   delivery_state: "已排除"
   audit_status: null
   target_audit_status: null
-  exact_proposition: "解盘与课间博文中的 360 度速率线（051:100/072:100）、八分位与六分位点位（092:264/103:58）、3% 技术位置宽容（104:64）、波浪借题发挥（105:352）与时间周期倍增（107:100）均属作者在二级旁证 080:314/096:174/105:566 自认的（大意为非本理论体系的经验预测辅助），全部排除出主线 Defs。"
+  exact_proposition: "解盘与课间博文中的 360 度速率线（051:100/072:100）、八分位与六分位点位（092:264/103:58）、3% 技术位置宽容（104:64）、波浪借题发挥（105:352）与时间周期倍增（107:100）均由本项目归为辅助方法，不纳入主线 Defs。080:314 谈一次未用本理论的预测分析，096:174 区分机会显发与点位、时间预测，105:566 明称前述 K 线方法属于经验辅助。"
   citations:
     - cite: "051:100"
       tier: 2
