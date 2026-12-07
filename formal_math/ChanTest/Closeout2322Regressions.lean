@@ -36,7 +36,7 @@ import Mathlib.Tactic.Ring
 
 按主干既有做法（`ChanDyn/` 存放模型与定义，`ChanTest/` 存放见证与回归），
 涉及 `ChanDyn.ThrustModel`、`ChanDyn.WellModel` 与 `ChanDyn.AsyncAgentSystem` 的具体模型回归置入本模块。
-所有断言均只陈述主干现行定义在对应具体输入上的取值，不搬入历史 `Fm10eSeparation.lean`。
+本模块记录主干现行定义在具体输入上的取值，以及各声明显式量化的性质。具体见证的结论限于列出的输入和条件。不搬入历史 `Fm10eSeparation.lean`。
 -/
 
 @[expose] public section
@@ -1323,7 +1323,7 @@ def noTopDiv : DivAnalysis rule := fun k h =>
   (atHistory strongFrame k h).orElse (fun _ => atHistory strongLowerFrame k h)
 
 -- W17a：允许跳级与等跨度，但下层跨度必须真的出现在分解中。
-/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。允许跳层与等跨度，但下层跨度须实际被分解观察；可观察时 `NestedDivChain` 为真而 `StrictNestedDivChain` 为假。区间套右端点读法另待 #2556 裁定。 -/
+/-- 来源票 #2322，历史见证 W17a（对撞盘点组，保留原名）。在 `crossingH` 与链 `[(2, topSpan), (0, topSpan)]` 上，`missingLower` 的主链 `NestedDivChain` 为假；换为 `validLower` 后主链 `NestedDivChain` 为真、严格链 `StrictNestedDivChain` 为假。区间套右端点读法另待 #2556 裁定。 -/
 theorem w17a_rejects_unobserved_lower_span :
     DivSegment rule missingLower 2 0 crossingH .up afterBridge .strict topSpan = true ∧
     observedSpan absentLowerFrame topSpan = false ∧
@@ -1547,10 +1547,10 @@ theorem clock_read (k n : Nat) (x : InfPath ℚ) :
   split <;> rename_i h
   · simp [completeClock,w23Formed,w23Steps,w23Legs,h]
   · simp [completeClock,w23Before,h]
-/-- 来源票 #2322，有界终结按层取界正例（独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。该处有界终结规格的跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+/-- 来源票 #2322，L4（有界终结按层取界正例，独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。该处有界终结规格的跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
 theorem per_layer (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val := by
   refine ⟨n+(k+1),by omega,le_rfl,(clock_read ..).mpr (by omega)⟩
-/-- 来源票 #2322，有界终结统一跨层界否证（独审原名 `no_uniform`）。同一读层器 `stageClock` 对任意自然数跨层常数界 `B` 均不满足主干 `BoundedTerminationSpec`。该处跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
+/-- 来源票 #2322，L4（有界终结统一跨层界否证，独审原名 `no_uniform`）。固定 `rule`、`stageClock`，令 `live`、`pending` 恒真，`complete = completeClock`、`promoted` 恒假，则对每个跨层常数界 `B`，主干 `BoundedTerminationSpec` 均失败。该处跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
 theorem no_uniform (B : Nat) :
     ¬ BoundedTerminationSpec rule stageClock (fun _ => True) B (fun (_ : Unit) _ => True) completeClock (fun _ _ => False) := by
   intro H
@@ -1559,7 +1559,7 @@ theorem no_uniform (B : Nat) :
   · have := (clock_read ..).mp hh
     omega
   · exact hh
-/-- 来源票 #2322，历史见证 W22（对撞盘点组，独审原名 `w22`）。期限 `bound = 0` 时不存在 `n < m ≤ n`，对任意读层器 `BoundedTerminationSpec` 为假。 -/
+/-- 来源票 #2322，历史见证 W22（对撞盘点组，独审原名 `w22`）。本例固定 `live`、`pending`、`complete` 恒真，`promoted` 恒假；`bound = 0` 时不存在 `n < m ≤ n`，故任意读层器在这组参数下均不满足 `BoundedTerminationSpec`。 -/
 theorem w22 (rs : StageReader ℚ rule) :
     ¬ BoundedTerminationSpec rule rs (fun _ => True) 0 (fun (_ : Unit) _ => True) (fun _ _ => True) (fun _ _ => False) := by
   intro H

@@ -18,19 +18,19 @@ import Mathlib.Tactic.NormNum
 中的具体见证与研究库模型否证定理（一般性定理 `second_branch_entry_always_none` 已入库至
 `Chan.Proofs.DivergenceCloseout`）：
 
-1. `internal_reversal_reachable`（来自 `Internal.lean` 原名 `internal_reachable`）：
+1. `internal_reversal_reachable`（L2，来自 `Internal.lean` 原名 `internal_reachable`）：
    在末枢作用域为单元素 `[irZ]` 且入枢窗为 `none` 的前提下，经再离窗仍可触发
    `DivGeometry.confirmedCase? = some .internalReversal`。该处读法待 #2556 裁定。
-2. `wit_k3_reference_set_gap`（来自 `CloseoutWitnesses.lean`，K-3）：
+2. `wit_k3_reference_set_gap`（L1/K-3，来自 `CloseoutWitnesses.lean`）：
    同一 `MakesNewExtreme` 在前窗 `[0, 1]` 与扩窗 `[0, 4]` 上分别取 `true` 与 `false`。该处读法待 #2556 裁定。
-3. `wit_checkedChain_early_right_end`（来自 `CloseoutWitnesses.lean`）：
+3. `wit_checkedChain_early_right_end`（L3，来自 `CloseoutWitnesses.lean`）：
    在长度为 7 的历史 `hChain` 上，下层跨度右端点为 `5 < 6` 早于当下，主干 `NestedDivChain` 与
    `StrictNestedDivChain` 均取 `true`。该处读法待 #2556 裁定。
-4. `wit_firstPoint_connector_dir_asymmetry`（来自 `CloseoutWitnesses.lean`）：
+4. `wit_firstPoint_connector_dir_asymmetry`（L6，来自 `CloseoutWitnesses.lean`）：
    手构深度 1 合法分解（非 `ofTowerStage?` 提取）中，仅改变连接段 3 的起笔方向 `Seg.dir`
    而保持收笔、净价与力度判定不变时，`isFirstBuy` 由 `false` 变为 `true`。该处读法待 #2555 裁定。
 5. `thm_returnUnderBudget_refuted_all_deadlines` 与 `thm_overshoot_satisfies_crossing`
-   （来自 `CloseoutWitnesses.lean`）：对研究库模型 `ChanDyn.ThrustModel` 上的过冲轨道 `0, 3, 0, 3, ...`，
+   （L11，来自 `CloseoutWitnesses.lean`）：对研究库模型 `ChanDyn.ThrustModel` 上的过冲轨道 `0, 3, 0, 3, ...`，
    对任意自然数期限 `deadline` 证否 `ChanDyn.ReturnUnderBudgetStmt`，同时对任意正期限 `0 < deadline`
    给出 `ChanDyn.BoundedCrossingReturn` 的正例。按主干既有做法（`ChanDyn/` 存放模型定义，
    `ChanTest/` 存放见证与反模型，例如 `ChanTest/DynamicsCrossingWitnesses.lean`），本组否证置入 `ChanTest/`。
@@ -213,7 +213,7 @@ def irEFrame : DivFrame witnessRule 0 irEH where
 
 def irSpec : ForceSpec := stdSpec 6 7 8 9 (by decide) (by decide) (by decide)
 
-/-- 来源票 #2322（独审 `Internal.lean`，原名 `Audit2322.internal_reachable`）。
+/-- 来源票 #2322，L2（独审 `Internal.lean`，原名 `Audit2322.internal_reachable`）。
 在前缀 `irPH`（延拓 `[12]`）上，末枢作用域为单元素 `[irZ]`，入枢窗为 `none` 而再离窗为 `some`，
 完整 `DivGeometry.confirmedCase?` 返回 `some .internalReversal`。
 说明入枢窗为空不排除再离窗触发内部反转；该处读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
@@ -234,7 +234,7 @@ def spanB_K3 : Span := ⟨0, 1, by decide⟩
 def spanExt_K3 : Span := ⟨0, 4, by decide⟩
 def spanC_K3 : Span := ⟨4, 5, by decide⟩
 
-/-- 来源票 #2322，留待项 K-3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_k3_reference_set_gap`）。
+/-- 来源票 #2322，L1/K-3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_k3_reference_set_gap`）。
 在同一 `MakesNewExtreme` 上，前窗取 `[0, 1]` 时后窗 `[4, 5]` 判为 `true`，
 前窗扩为 `[0, 4]`（含原始价格 25）时判为 `false`。
 该处参照集读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
@@ -358,7 +358,7 @@ def specChain : ForceSpec :=
 
 def earlyEndChain : List (Nat × Span) := [(1, ⟨4, 6, by decide⟩), (0, ⟨4, 5, by decide⟩)]
 
-/-- 来源票 #2322（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_checkedChain_early_right_end`）。
+/-- 来源票 #2322，L3（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_checkedChain_early_right_end`）。
 在长度 7 的历史 `hChain` 上，链 `[(1, [4, 6]), (0, [4, 5])]` 的下层右端点 5 严格早于当下 6，
 而主干 `NestedDivChain` 与 `StrictNestedDivChain` 均求值为 `true`。
 该处区间套右端点读法待 #2556 裁定，此处只陈述现行取值，不判对错。 -/
@@ -462,7 +462,7 @@ def hFP : List ℚ := [22, 19, 20, 18, 10, 9, 10, 8, 5]
 
 def fpRecipe : ForceRecipe := ⟨⟨fun _ x => x⟩, .endpointDiff, .interiorOnly⟩
 
-/-- 来源票 #2322（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_firstPoint_connector_dir_asymmetry`）。
+/-- 来源票 #2322，L6（盘点见证 `CloseoutWitnesses.lean`，保留原名 `wit_firstPoint_connector_dir_asymmetry`）。
 在手构深度 1 合法分解 `fpDecomp` 上（账本与 `closingDir?` 均为手工给出，未调用 `ofTowerStage?`），
 仅把连接段 3 的起笔方向由 `.up` 改为 `.down` 而保持收笔、净价方向与 `divJudge` 不变时，
 主干 `isFirstBuy` 在切点 8 由 `false` 变为 `true`。
@@ -505,7 +505,7 @@ def overshootModel : ThrustModel where
     · have h1 : (t + 1) % 2 = 0 := by omega
       simp [h, h1]
 
-/-- 来源票 #2322（盘点见证 `CloseoutWitnesses.lean`，保留原名 `thm_returnUnderBudget_refuted_all_deadlines`）。
+/-- 来源票 #2322，L11（盘点见证 `CloseoutWitnesses.lean`，保留原名 `thm_returnUnderBudget_refuted_all_deadlines`）。
 在 `ChanDyn.ThrustModel` 实例 `overshootModel` 上，内向场、零预算与离带出发前件均成立，
 而轨道始终在 0 与 3 间跳穿闭核 `[1, 2]`，故对任意自然数期限 `deadline` 证否 `ChanDyn.ReturnUnderBudgetStmt`。 -/
 theorem thm_returnUnderBudget_refuted_all_deadlines (deadline : ℕ) :
@@ -536,7 +536,7 @@ theorem thm_returnUnderBudget_refuted_all_deadlines (deadline : ℕ) :
   · simp [hp] at hlo; norm_num at hlo
   · simp [hp] at hhi; norm_num at hhi
 
-/-- 来源票 #2322（盘点见证 `CloseoutWitnesses.lean`，保留原名 `thm_overshoot_satisfies_crossing`）。
+/-- 来源票 #2322，L11（盘点见证 `CloseoutWitnesses.lean`，保留原名 `thm_overshoot_satisfies_crossing`）。
 同一过冲模型 `overshootModel` 对任意正期限 `0 < deadline` 在第一步（`k = 0`）即越过出发侧核沿，
 给出 `ChanDyn.BoundedCrossingReturn` 的正例。 -/
 theorem thm_overshoot_satisfies_crossing (deadline : ℕ) (hd : 0 < deadline) :

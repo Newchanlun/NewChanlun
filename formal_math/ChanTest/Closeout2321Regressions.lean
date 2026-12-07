@@ -9,7 +9,7 @@ public import Chan.Defs.Base.Instance
 中对应 15 条历史分离定理的全部 16 条主干路径断言（`w1_ok` 至 `w16_ok`，含 `w3_empty`），
 以及 `R9Tracking.lean` 中的 `R-9` 内部栈核验定理（`r9_internal_stack_tracking`）。
 
-所有断言均陈述主干现行定义在对应输入上的取值，不搬入历史 `Fm10dSeparation.lean`。
+本模块记录主干现行定义在具体输入上的取值，以及各声明显式量化的性质。具体见证的结论限于列出的输入和条件。不搬入历史 `Fm10dSeparation.lean`。
 -/
 
 @[expose] public section

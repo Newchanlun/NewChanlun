@@ -20,7 +20,7 @@ open Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Base ChanTest.Fm10dBaseRegressions
 -- 两轮后仍保留最先成的笔，并逐次确认其余四笔。
 def oscillationKeys : List (Dir × Int × Int × Nat × Nat) :=
   [(.up,0,15,5,9),(.down,2,15,9,13),(.up,2,17,13,17),(.down,2,17,17,21),(.up,2,18,21,25)]
-/-- 来源票 #2321（历史原件 Fm10dRegression.lean 第 335 行，震荡延拓）。核验四组合在 tieDropEarlierOscillates 前 15/19/23/27 根上逐次确认五笔。 -/
+/-- 来源票 #2321（历史原件 Fm10dRegression.lean 第 335 行，震荡延拓）。四组规则与破平组合在 `tieDropEarlierOscillates` 前 15、19、23、27 根上，`keysFor` 分别等于 `oscillationKeys` 的前 2、3、4、5 项。 -/
 theorem tieDropEarlierOscillates_prefix_stability : penRuns.all (fun (r, tie) =>
     [15,19,23,27].all (fun n =>
       decide (keysFor r tie (tieDropEarlierOscillates.take n) =

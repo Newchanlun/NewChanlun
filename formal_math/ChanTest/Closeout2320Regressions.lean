@@ -16,7 +16,7 @@ public import Chan.Defs.Path.History
 1 条反向对照（`w5bData`，对应旧稿私有表示的 `w5b_opus_two_lifts`）以及对撞报告中 10 组未写成历史定理的见证
 （`W2`、`W3`、`W6`、`W9a`、`W12`、`W13`、`W15`、`W16`、`W20b`、`W20c`）。
 
-所有断言均只陈述主干现行定义在对应具体输入上的取值，不搬入旧盲写稿或历史 `Fm10cSeparation.lean`。
+本模块记录主干现行定义在具体输入上的取值，以及各声明显式量化的性质。具体见证的结论限于列出的输入和条件。不搬入旧盲写稿或历史 `Fm10cSeparation.lean`。
 -/
 
 @[expose] public section
@@ -208,7 +208,7 @@ theorem w9c_extension_count_not_block_length :
   decide
 
 /-- 来源票 #2320，历史见证 W9d（原历史定理 `w9d_later_seed_breaks_tail_monotonicity`，独审原名 `w9d`）。
-主干 `sameRule0` 在 `w9dSteps` 切点 `[0]` 上满足 `DeterministicBlocks = true`。 -/
+本模块的 `sameRule0`（即主干的 `sameLevelRule 0 noCapRule`）在 `w9dSteps` 切点 `[0]` 上满足 `DeterministicBlocks = true`。 -/
 theorem w9d_deterministic_blocks : DeterministicBlocks sameRule0 0 w9dSteps [0] = true := by
   decide
 
@@ -324,7 +324,7 @@ def w17sellDecomp : Decomposition Int :=
   ⟨1, permitStop 8, w17sellSteps, [0, 8], w17sellDL, segDirAt w17sellSteps, by intros; rfl⟩
 
 /-- 来源票 #2320，历史见证 W17a 卖侧镜像（原历史定理 `w17a_core_vs_hull_sell`，独审原名 `w17sellPoint`）。
-关于 `60` 取镜像后的两中枢卖侧分解 `w17sellDecomp` 上，`isFirstSell` 在切点 `8` 为真，`isSecondSell` 在切点 `10` 为真。 -/
+在对买侧价格作 `x ↦ 60 - x` 后的卖侧分解 `w17sellDecomp` 上，`isFirstSell` 在切点 `8` 为真，`isSecondSell` 在切点 `10` 为真。 -/
 theorem w17a_core_vs_hull_sell :
     isFirstSell w17sellDecomp alwaysTrueJudge 8 = true ∧
     isSecondSell w17sellDecomp alwaysTrueJudge 10 = true := by
@@ -726,7 +726,7 @@ def twoWickSteps : List (Seg Int) := [wickSeg, mkSeg .down 25 30 1]
 
 /-- 来源票 #2320，历史见证 W16（对撞报告 389 至 393 行，独审原名 `w16`）。
 无触界前段的两段跳空例 `twoGapSteps` 在 `BreakoutRetest` 四种开关组合下均为假；
-带长影线 `(15, 18)` 收束、极高 `30` 的刺破例 `twoWickSteps` 在 `useExitEndpoint = true` 时为假、`false` 时为真。 -/
+带长影线 `(15, 18)` 收束、极高 `30` 的刺破例 `twoWickSteps` 在固定 `allowGapLeave = true` 下，`useExitEndpoint = true` 时为假，改为 `false` 时为真。 -/
 theorem w16_breakout_retest_switches :
     ([false, true].all fun gap => [false, true].all fun act => !(breakoutTest gap act twoGapSteps (22, 30))) = true ∧
     breakoutTest true true twoWickSteps (15, 18) = false ∧

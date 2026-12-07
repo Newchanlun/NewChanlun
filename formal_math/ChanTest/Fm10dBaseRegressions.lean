@@ -7,10 +7,10 @@ public import Chan.Defs.Base.Instance
 
 本模块将 Mac 本机留存的历史回归原件
 `Fm10dRegression.lean`（599 行，sha256 `a29a2ad8b66dfc8c09cb2ced0c0282bf17cdbec009be705ffa30d4a618393a31`）
-中的全部 92 条断言（原 9 条具名 `theorem` 与 83 条匿名 `example`）拆为两模块入库（避免单文件 92 条并行核检任务触及沙箱 64 GiB 虚拟地址空间上限）：
+中的全部 92 条断言（原 9 条具名 `theorem` 与 83 条匿名 `example`）拆为两模块入库（作者记录单文件核检在 `--as=64GiB --nproc=1024` 下创建线程失败，退出 134；拆分后的两模块通过）：
 本模块收录前 46 条（W1 至 W16、`badRewind` 与 `tieDrop` 基础段），后 46 条见 `ChanTest.Fm10dBaseRegressionsB`，
 逐条保留原断言内容并添加文档串，便于内核验证与逐条公理核查。
-所有断言均只陈述主干现行定义在对应输入上的取值。
+本模块记录主干现行定义在具体输入上的取值，以及各声明显式量化的性质。具体见证的结论限于列出的输入和条件。
 -/
 
 @[expose] public section

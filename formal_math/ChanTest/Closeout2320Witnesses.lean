@@ -15,7 +15,7 @@ public import Chan.Defs.Signal.Points
    在 10 段共端交替折线与 `sameLevelSearchLeadRule 0 noCapRule` 的规范塔上，经 `Decomposition.ofTowerStage?`
    提取深度 1 分解，第 2 号粗段起笔向上、收笔向下、净价向下；固定同一账本在 `cut = 3` 处，主干现行
    `oscillationPoint` 买侧为假，仅改读收笔方向或净价方向均为真。
-2. 一买翻转见证（`trendTower_canonical_valid`、`trendFirstBuy_flip_reachable`）：
+2. 一买翻转见证（`trendTower_canonical_valid`、`trendFirstBuy_flip_reachable`，独审对 F3 的规范塔补证）：
    在 86 段共端交替折线与 `carryNineRule { default with timing := .seeded, entry := .requireEntry }` 的规范塔上，
    经 `Decomposition.ofTowerStage?` 提取深度 1 分解，连接段 3 起笔向上、收笔向下、净价向下；固定同一账本与恒真力度判定
    在 `cut = 11` 处，主干现行 `firstPoint` 买侧为假，仅改读连接段收笔方向或净价方向均为真。
@@ -185,13 +185,13 @@ def firstPointWithConnectorDir (read : Nat → Option Dir) (d : Decomposition In
               decide (read i = some closing) && judge d z i (cut - 1)
       | _, _, _ => false
 
-/-- 来源票 #2320（`ReachableTrend.lean`，独审原名 `Audit2320Trend.canon`）。
+/-- 来源票 #2320，独审对 F3 的规范塔补证（`ReachableTrend.lean`，独审原名 `Audit2320Trend.canon`）。
 一买翻转见证所用的 86 段规范塔 `trendTower` 满足 `IsCanonical = true` 与 `ValidDecomp = true`。 -/
 theorem trendTower_canonical_valid :
     IsCanonical trendTower = true ∧ ValidDecomp trendTower = true := by
   decide +kernel
 
-/-- 来源票 #2320（`ReachableTrend.lean`，独审原名 `Audit2320Trend.flipReachable`）。
+/-- 来源票 #2320，独审对 F3 的规范塔补证（`ReachableTrend.lean`，独审原名 `Audit2320Trend.flipReachable`）。
 在真实规范塔 `trendTower` 经 `ofTowerStage?` 提取出的深度 1 分解 `trendDecomp` 上，
 连接段 3 起笔为 `.up`、收笔为 `.down`、净价方向为 `.down`；固定同一账本、恒真力度判定与 `cut = 11`，
 主干 `firstPoint` 买侧取 `false`，仅改读连接段收笔方向或净价方向均取 `true`。

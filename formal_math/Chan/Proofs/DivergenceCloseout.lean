@@ -109,7 +109,7 @@ theorem maSignedArea_eq_endpointDiff (p q : EmaParams) (x : ℕ → ℚ) (s e : 
 /-- 来源票 #2322（裁定 §3.1，独审原名 `Audit2322.Lemmas.divTouchedCore_imp_crossedCore`）。
 `DivAnalysis` 主干接口固定在 `ℚ` 上，故价格类型保持 `ℚ`。
 同一规则、分析器、层深、历史、延拓、方向、比较规格与比较档下，落核确认（`DivTouchedCore`）推出越沿确认（`DivCrossedCore`）。
-本定理为单向蕴含，反向不成立（跳穿反例见 `ChanTest.Closeout2322Regressions.w15_div_confirmed_gap_through`）。 -/
+本定理为单向蕴含，反向不成立（跳穿反例见 `ChanTest.Closeout2322Regressions.w15`）。 -/
 theorem divTouchedCore_imp_crossedCore (r : BlockRule.{0}) (a : DivAnalysis r) (k n : Nat)
     (h t : List ℚ) (d : Dir) (s : ForceSpec) (m : ForceCompareMode) :
     DivTouchedCore r a k n h t d s m = true → DivCrossedCore r a k n h t d s m = true := by
@@ -235,7 +235,7 @@ theorem third_leg_of_observed (x : ℕ → ℚ) (z : Center ℚ) (buy N : ℕ)
 private theorem center_start_lt_stop (z : Center ℚ) : z.start < z.stop := by
   simp [Center.stop, Center.cover]
 
-/-- 来源票 #2322（独审 `Scope.lean`，原名 `Audit2322.last_scope_is_singleton`）。
+/-- 来源票 #2322，L2（独审 `Scope.lean`，原名 `Audit2322.last_scope_is_singleton`）。
 `DivGeometry.sameScope` 主干接口固定在 `ℚ` 上，故价格类型保持 `ℚ`。
 对任意合法分解 `d`、起始坐标 `s`、前缀长度 `n` 与中枢 `z`，若外层 `(sameScope d s n).getLast? = some z`，
 则以 `z.start` 重筛作用域必得单元素表 `sameScope d z.start n = [z]`。
@@ -284,7 +284,7 @@ theorem last_scope_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center 
     simp [not_le.mpr (lt_of_lt_of_le (center_start_lt_stop a) hs)]
   simp [gone]
 
-/-- 来源票 #2322（盘点见证 `inventory/CloseoutWitnesses.lean`，原名 `Closeout2322.thm_second_branch_entry_always_none`）。
+/-- 来源票 #2322，L2（盘点见证 `inventory/CloseoutWitnesses.lean`，原名 `Closeout2322.thm_second_branch_entry_always_none`）。
 `DivFrame` 与 `consolWindowPair` 主干接口固定在 `ℚ` 上，故价格类型保持 `ℚ`。
 当 `sameScope f.stage z.start h.length = [z]`（结合 `last_scope_is_singleton` 可由外层末枢直接推出）时，
 `consolWindowPair f z.start side` 的第一分量（入枢窗）恒为 `none`。
