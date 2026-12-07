@@ -1,0 +1,95 @@
+Chan.Audit.Literal.b7_penDecompUniqueLiteral : Prop
+Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral : Prop
+@Chan.Defs.Base.ValidPenDecomp : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule → List (Chan.Defs.Base.MergedBar P) → List (Chan.Defs.Base.LocalFractal P) → Prop
+@Chan.Defs.Base.parsePens : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier → List (Chan.Defs.Base.Pen P)
+@Chan.Defs.Base.penOnlineState : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier →
+          Option Chan.Defs.Base.PenOnlineState
+Chan.Audit.Math.MainlinePenRefutations.exW8c_penOnlineState_some : Chan.Defs.Base.IsInclusionFree
+    Chan.Audit.Math.MainlinePenRefutations.exW8c ∧
+  Chan.Audit.Math.MainlinePenRefutations.exW8c ≠ [] ∧
+    Chan.Defs.Base.penOnlineState Chan.Defs.Base.oldPenRule Chan.Audit.Math.MainlinePenRefutations.exW8c =
+      some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+ChanTest.Fm10dBaseRegressions.w7c : List (Chan.Defs.Order.Bar ℤ)
+ChanTest.Closeout2321Regressions.w7c : List (Chan.Defs.Order.Bar ℤ)
+@Chan.Defs.Base.klineNormalize : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → List (Chan.Defs.Order.Bar P) → List (Chan.Defs.Base.MergedBar P)
+Chan.Defs.Alt.Dir.up : Chan.Defs.Alt.Dir
+Chan.Audit.Math.MainlinePenRefutations.mkZRaw : List ℤ → List (Chan.Defs.Order.Bar ℤ)
+ChanTest.Fm10dBaseRegressionsB.f6 : List (Chan.Defs.Order.Bar ℤ)
+Chan.Audit.Math.MainlinePenRefutations.exW7c : List (Chan.Defs.Base.MergedBar ℤ)
+@Chan.Defs.Base.IsInclusionFree : {P : Type u_1} → [inst : LinearOrder P] → List (Chan.Defs.Base.MergedBar P) → Prop
+Chan.Audit.Math.MainlinePenRefutations.exF6 : List (Chan.Defs.Base.MergedBar ℤ)
+@Chan.Defs.Base.scanLocalFractals : {P : Type u_1} →
+  [inst : LinearOrder P] → List (Chan.Defs.Base.MergedBar P) → List (Chan.Defs.Base.LocalFractal P)
+Chan.Defs.Base.oldPenRule : Chan.Defs.Base.PenRule
+Chan.Audit.Math.MainlinePenRefutations.w7c_two_valid_pen_decomps : let fs :=
+  Chan.Defs.Base.scanLocalFractals Chan.Audit.Math.MainlinePenRefutations.exW7c;
+have c1 := [fs[0], fs[3]];
+have c2 := [fs[1], fs[2], fs[3]];
+c1 ≠ c2 ∧
+  Chan.Defs.Base.ValidPenDecomp Chan.Defs.Base.oldPenRule Chan.Audit.Math.MainlinePenRefutations.exW7c c1 ∧
+    Chan.Defs.Base.ValidPenDecomp Chan.Defs.Base.oldPenRule Chan.Audit.Math.MainlinePenRefutations.exW7c c2
+Chan.Audit.Math.MainlinePenRefutations.f6_sameStart_two_valid_pen_decomps : let fs :=
+  Chan.Defs.Base.scanLocalFractals Chan.Audit.Math.MainlinePenRefutations.exF6;
+have d1 := [fs[0], fs[1], fs[2]];
+have d2 := [fs[0], fs[3]];
+d1 ≠ d2 ∧
+  d1.head? = d2.head? ∧
+    Chan.Defs.Base.ValidPenDecomp Chan.Defs.Base.oldPenRule Chan.Audit.Math.MainlinePenRefutations.exF6 d1 ∧
+      Chan.Defs.Base.ValidPenDecomp Chan.Defs.Base.oldPenRule Chan.Audit.Math.MainlinePenRefutations.exF6 d2
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral_by_f6 : ¬Chan.Audit.Literal.b7_penDecompUniqueLiteral
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral : ¬Chan.Audit.Literal.b7_penDecompUniqueLiteral
+ChanTest.Fm10dBaseRegressions.w8a : List (Chan.Defs.Order.Bar ℤ)
+ChanTest.Closeout2321Regressions.w8a : List (Chan.Defs.Order.Bar ℤ)
+ChanTest.Fm10dBaseRegressionsB.w8c : List (Chan.Defs.Order.Bar ℤ)
+Chan.Audit.Math.MainlinePenRefutations.exW8a : List (Chan.Defs.Base.MergedBar ℤ)
+Chan.Defs.Base.PenTiePolicy.preferEarlier : Chan.Defs.Base.PenTiePolicy
+Chan.Audit.Math.MainlinePenRefutations.exW8c : List (Chan.Defs.Base.MergedBar ℤ)
+List (Chan.Defs.Order.Bar ℤ) : Type
+Chan.Defs.Base.ValidPenDecomp
+  Chan.Defs.Base.oldPenRule : List (Chan.Defs.Base.MergedBar ?m.1) → List (Chan.Defs.Base.LocalFractal ?m.1) → Prop
+¬Chan.Audit.Literal.b7_penDecompUniqueLiteral : Prop
+some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } : Option Chan.Defs.Base.PenOnlineState
+Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral : Prop
+Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral : Prop
+Chan.Audit.Math.LiteralRefutations.b36_longWitness_no_top_fractal : Chan.Audit.Literal.b36_closedPostStandFailureTraceBool
+      Chan.Audit.Math.LiteralRefutations.b36K1 Chan.Audit.Math.LiteralRefutations.b36K2
+      Chan.Audit.Math.LiteralRefutations.b36K3 Chan.Audit.Math.LiteralRefutations.b36ConfirmBarsLong
+      Chan.Audit.Math.LiteralRefutations.b36FollowUpLong =
+    true ∧
+  (List.drop 3
+          (Chan.Audit.Literal.mergeBarsDirectional true
+            ([Chan.Audit.Math.LiteralRefutations.b36K1, Chan.Audit.Math.LiteralRefutations.b36K2,
+                  Chan.Audit.Math.LiteralRefutations.b36K3] ++
+                Chan.Audit.Math.LiteralRefutations.b36ConfirmBarsLong ++
+              Chan.Audit.Literal.b36_takeThroughFirstBreak Chan.Audit.Math.LiteralRefutations.b36K2.lo
+                Chan.Audit.Math.LiteralRefutations.b36FollowUpLong))).length =
+      7 ∧
+    Chan.Audit.Literal.b6_containsTopFractal
+        (List.drop 3
+          (Chan.Audit.Literal.mergeBarsDirectional true
+            ([Chan.Audit.Math.LiteralRefutations.b36K1, Chan.Audit.Math.LiteralRefutations.b36K2,
+                  Chan.Audit.Math.LiteralRefutations.b36K3] ++
+                Chan.Audit.Math.LiteralRefutations.b36ConfirmBarsLong ++
+              Chan.Audit.Literal.b36_takeThroughFirstBreak Chan.Audit.Math.LiteralRefutations.b36K2.lo
+                Chan.Audit.Math.LiteralRefutations.b36FollowUpLong))) =
+      false
+Chan.Audit.Math.LiteralRefutations.b38_sameLevelDistinct_no_branch : Chan.Audit.Literal.b38_validSameLevelDecompChain
+    Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct ∧
+  ¬(Chan.Audit.Literal.b38_centerRelDownLiteral Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c1
+        Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c2 ∨
+      Chan.Audit.Literal.b38_centerRelUpLiteral Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c1
+          Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c2 ∨
+        Chan.Audit.Literal.b38_centerRelHigherLiteral Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c1
+          Chan.Audit.Math.LiteralRefutations.b38TraceSameLevelDistinct.c2)
