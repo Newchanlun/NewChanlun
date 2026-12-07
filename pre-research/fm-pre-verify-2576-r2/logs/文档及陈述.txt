@@ -1,0 +1,1605 @@
+DirectionReadersCoupling.lean:5 /-!
+# 方向读取的跨读点互斥与塔接缝耦合定理（#2555，Refs #2570）
+
+本模块收纳票 #2555 研究稿 `Consistency.lean` 中的八条一般性定理：
+
+1. **相位与买卖侧互斥**（不依赖塔提取，对任意分解与对应读取器成立）：
+   - `Chan.Proofs.DirectionReadersCoupling.firstPoint_oscillation_disjoint`：
+     同一切点不可能同时使一类点与震荡点为真；
+   - `Chan.Proofs.DirectionReadersCoupling.oscillation_buy_sell_disjoint`：
+     单一触边读取器下，同一切点不可能同时为震荡买点与震荡卖点；
+   - `Chan.Proofs.DirectionReadersCoupling.firstPoint_buy_sell_disjoint`：
+     同一组离开与连接读取器及力度判定下，同一切点不可能同时为一买与一卖。
+2. **塔接缝耦合**（均以正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 成功提取分解为前提；
+   索引式要求后继存在，切点式另有 `0 < cut < d.steps.length`）：
+   - `Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq`：
+     若段 `i` 起收不同且 `i + 1 < d.steps.length`，则后继段 `i + 1` 起笔与段 `i` 起笔同向；
+   - `Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`：
+     触边块起收不同且有后继段时，在线起笔震荡点为真推出即时后继起笔方向门
+     `(d.steps[cut]?).any (fun s => s.dir == side)` 为 `false`（从而该切点上现行确认版
+     `Chan.Defs.Signal.isConfirmedOscillationBuy` 或 `Chan.Defs.Signal.isConfirmedOscillationSell` 为 `false`；
+     本定理固定当前塔、切点与后继起笔门，不对改读后继或走势延拓作断言，
+     改读后继可恢复确认的 23 段规范塔见证见 `ChanTest.Fm2555CouplingWitnesses.osc_next_restore_23segs`）；
+   - `Chan.Proofs.DirectionReadersCoupling.oscillation_close_guarantees_confirmation`：
+     触边改读收笔且存在后继段时，在线为真即自动使即时后继起笔方向门为 `true`（代价是该门不再独立筛选）；
+   - `Chan.Proofs.DirectionReadersCoupling.firstPoint_leave_open_blocks_rebound_on_even`：
+     离开块起收不同且存在后继段时，离开段改读起笔的一类点为真会令后继反弹段的起笔方向门为 `false`；
+   - `Chan.Proofs.DirectionReadersCoupling.firstPoint_leave_close_guarantees_rebound`：
+     离开段按既有裁定（#2320 裁定四）读收笔且存在后继段时，一类点为真自动保证后继反弹段起笔方向门为 `true`
+     （仅断言该方向门，不保证整套 `secondStrength?` 成立）。
+-/
+
+
+DirectionReadersCoupling.lean:50 /-- 来源研究稿 `Research2555/Consistency.lean`（`firstPoint_oscillation_disjoint`）。
+同一切点不可能同时为一类点与中枢震荡点（对任意读取器成立）。 -/
+theorem firstPoint_oscillation_disjoint
+    (rL rC rT : DirReader P) (d : Decomposition P) (judge : StrengthJudge P)
+    (s1 s2 : Dir) (cut : Nat)
+    (hf : firstPointWith rL rC d judge s1 cut = true) :
+    oscillationPointWith rT d s2 cut = false 
+
+DirectionReadersCoupling.lean:63 /-- 来源研究稿 `Research2555/Consistency.lean`（`oscillation_buy_sell_disjoint`）。
+单一触边段读取器下，同一切点不可能同时为震荡买点与震荡卖点。 -/
+theorem oscillation_buy_sell_disjoint
+    (rT : DirReader P) (d : Decomposition P) (cut : Nat)
+    (hbuy : oscillationPointWith rT d .up cut = true) :
+    oscillationPointWith rT d .down cut = false 
+
+DirectionReadersCoupling.lean:85 /-- 来源研究稿 `Research2555/Consistency.lean`（`firstPoint_buy_sell_disjoint`）。
+同一组离开与连接读取器及力度判定下，同一切点不可能同时为一买与一卖。 -/
+theorem firstPoint_buy_sell_disjoint
+    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat)
+    (hbuy : firstPointWith rL rC d judge .up cut = true) :
+    firstPointWith rL rC d judge .down cut = false 
+
+DirectionReadersCoupling.lean:127 /-- 来源研究稿 `Research2555/Consistency.lean`（`tower_even_next_open_eq`）。
+深度 `n + 1` 经塔提取的分解上，若段 `i` 与段 `i + 1` 均在界内，且段 `i` 起收不同
+（`readOpen d i ≠ readClose d i`），则相邻后继段起笔与本段起笔同向（`readOpen d (i + 1) = readOpen d i`）。 -/
+theorem tower_even_next_open_eq {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    {i : Nat} (hi1 : i + 1 < d.steps.length)
+    (hne : readOpen d i ≠ readClose d i) :
+    readOpen d (i + 1) = readOpen d i 
+
+DirectionReadersCoupling.lean:148 /-- 来源研究稿 `Research2555/Consistency.lean`（`oscillation_open_blocks_confirmation_on_even`）。
+在正深度 `n + 1` 经塔提取的分解上，若 `0 < cut < d.steps.length`、触边段 `cut - 1` 起收不同
+（偶数块），且在线起笔震荡点 `oscillationPoint_open d side cut = true`，
+则即时后继段起笔方向门 `(d.steps[cut]?).any (fun s => s.dir == side)` 必为 `false`
+（从而固定该塔、切点与后继起笔门时，主干确认版震荡点为 `false`）。
+该矛盾可从触边段或后继段任一头消除，原文未定，并列登记。 -/
+theorem oscillation_open_blocks_confirmation_on_even {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+    (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1))
+    (hosc : oscillationPoint_open d side cut = true) :
+    (d.steps[cut]?).any (fun s => s.dir == side) = false 
+
+DirectionReadersCoupling.lean:185 /-- 来源研究稿 `Research2555/Consistency.lean`（`oscillation_close_guarantees_confirmation`）。
+在正深度 `n + 1` 经塔提取的分解上，若 `0 < cut < d.steps.length` 且 `oscillationPoint_close d side cut = true`，
+则由塔接缝交替律，即时后继段起笔方向门 `(d.steps[cut]?).any (fun s => s.dir == side)` 自动为 `true`
+（该方向门在有后继时不再提供独立筛选）。 -/
+theorem oscillation_close_guarantees_confirmation {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+    (hosc : oscillationPoint_close d side cut = true) :
+    (d.steps[cut]?).any (fun s => s.dir == side) = true 
+
+DirectionReadersCoupling.lean:221 /-- 来源研究稿 `Research2555/Consistency.lean`（`firstPoint_leave_open_blocks_rebound_on_even`）。
+在正深度 `n + 1` 经塔提取的分解上，若 `0 < cut < d.steps.length`、离开段 `cut - 1` 起收不同
+（偶数块），且离开段改读起笔的 `firstPointWith readOpen rC d judge side cut = true`，
+则即时后继反弹段的起笔方向门 `(d.steps[cut]?).any (fun s => s.dir == side)` 为 `false`。 -/
+theorem firstPoint_leave_open_blocks_rebound_on_even {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    (rC : DirReader P) (judge : StrengthJudge P)
+    {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+    (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1))
+    (hf : firstPointWith readOpen rC d judge side cut = true) :
+    (d.steps[cut]?).any (fun s => s.dir == side) = false 
+
+DirectionReadersCoupling.lean:261 /-- 来源研究稿 `Research2555/Consistency.lean`（`firstPoint_leave_close_guarantees_rebound`）。
+在正深度 `n + 1` 经塔提取的分解上，若 `0 < cut < d.steps.length` 且离开段按现行收笔读法的
+`firstPointWith readClose rC d judge side cut = true`，则后继反弹段的起笔方向门
+`(d.steps[cut]?).any (fun s => s.dir == side)` 自动为 `true`（不保证整套 `secondStrength?` 成立）。 -/
+theorem firstPoint_leave_close_guarantees_rebound {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    (rC : DirReader P) (judge : StrengthJudge P)
+    {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+    (hf : firstPointWith readClose rC d judge side cut = true) :
+    (d.steps[cut]?).any (fun s => s.dir == side) = true 
+
+DirectionReadersDefs.lean:6 /-!
+# 方向读取候选定义、主干等价与 C8 和 C9 关系（#2555，Refs #2570）
+
+本模块收纳票 #2555 研究稿 `Defs.lean` 与独审补证 `Probe.lean`、`Domain.lean` 中，
+被一般性定理陈述直接依赖的带参数方向读取候选定义，以及主干等价和 C9 与 C8 关系定理。
+本模块不修改 `Chan/Defs/` 下任何受锁声明；下列候选定义均为 #2555 留档的未落地候选读法，
+仅用于研究对照与定理陈述，不构成主干现行定义：
+
+1. 七个单段方向读取器（`Chan.Proofs.DirectionReadersDefs.readOpen`、
+   `Chan.Proofs.DirectionReadersDefs.readClose`、
+   `Chan.Proofs.DirectionReadersDefs.readPrice`、
+   `Chan.Proofs.DirectionReadersDefs.readOpenClose`、
+   `Chan.Proofs.DirectionReadersDefs.readOpenPrice`、
+   `Chan.Proofs.DirectionReadersDefs.readClosePrice`、
+   `Chan.Proofs.DirectionReadersDefs.readAllThree`），
+   分别对应 C1 至 C7。
+2. 参数化一类买卖点 `Chan.Proofs.DirectionReadersDefs.firstPointWith`、
+   连接段不设方向门的 C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir` 及简写
+   `Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`）以及连接窗整段净方向门 C9
+   （`Chan.Proofs.DirectionReadersDefs.net` 与 `Chan.Proofs.DirectionReadersDefs.c9`）。
+   主干现行声明为 `Chan.Defs.Signal.firstPoint`；取所列读取器组合（离开段 `readClose`、连接段
+   `readOpen`）时，与主干逐点相等（给出充分条件，不主张唯一性；见 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`）。
+3. 参数化中枢震荡买卖点 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith`
+   （含简写 `Chan.Proofs.DirectionReadersDefs.oscillationPoint_open` 与
+   `Chan.Proofs.DirectionReadersDefs.oscillationPoint_close`）与确认版
+   `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith`、
+   `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith`。
+   主干现行声明分别为 `Chan.Defs.Signal.oscillationPoint`、
+   `Chan.Defs.Signal.isConfirmedOscillationBuy` 与 `Chan.Defs.Signal.isConfirmedOscillationSell`；
+   取所列读取器组合（`readOpen` 或 `(readOpen, readOpen)`）时，与主干逐点相等（给出充分条件，不主张唯一性；见
+   `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
+   `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq`、
+   `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq`）。
+4. 参数化活性假设 `Chan.Proofs.DirectionReadersDefs.LivenessHypWith`。
+   主干现行声明为 `Chan.Hypotheses.LivenessHyp`；取所列读取器组合 `(readOpen, true)` 时，与主干逻辑等价
+   （给出充分条件，不主张唯一性；见 `Chan.Proofs.DirectionReadersDefs.livenessHypWith_main_iff`）。
+5. C9 与 C8 的关系：`Chan.Proofs.DirectionReadersDefs.c9_implies_c8` 证明在 `P : Type` 线性序、任意分解与力度判定下
+   C9 为真蕴含 C8 为真；`Chan.Proofs.DirectionReadersDefs.c9_eq_c8` 证明当每个完成块末双枢满足整窗净方向
+   与离开段收笔方向一致时，C9 与 C8 同真值。
+
+口径说明（依 #2555 结论）：三个读取点均不改受锁定义。离开段保留收笔是 #2320 裁定四的既有裁定；
+连接段（C1 至 C9）与触边段（C1 至 C7）原文未定，并列登记，主干保持现行。
+取所列读取器组合时，与主干逐点相等（活性假设为逻辑等价）。五条定理给出充分条件，不主张唯一性。
+仅由见证使用的候选简写与平端偏多对照读法置入 `ChanTest.Fm2555StructureWitnesses`。
+-/
+
+
+DirectionReadersDefs.lean:65 /-- #2555 未落地候选读法接口：接口返回 `Option Dir`，具体读取器决定何时返回 `none`，类型本身不约束界外读数。 -/
+
+
+DirectionReadersDefs.lean:68 /-- #2555 未落地候选 C1（起笔方向）：读取粗化段的 `Chan.Defs.Alt.Seg.dir`
+（主干 `Chan.Defs.Signal.firstPoint` 连接段、`Chan.Defs.Signal.oscillationPoint` 触边段及确认版后继段的现行读法）。 -/
+
+
+DirectionReadersDefs.lean:73 /-- #2555 未落地候选 C2（收笔方向）：读取分解的 `Chan.Defs.Signal.Decomposition.closingDir?`
+（主干 `Chan.Defs.Signal.firstPoint` 离开段的现行读法，对应 #2320 裁定四既有裁定）。 -/
+
+
+DirectionReadersDefs.lean:78 /-- #2555 未落地候选 C3（净价格方向）：读取段的 `Chan.Defs.Alt.Seg.priceDir?`（平端为 `none`）。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
+
+
+DirectionReadersDefs.lean:83 /-- #2555 未落地候选 C4（起收一致）：起笔方向与收笔方向同向时返回该方向，否则返回 `none`。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
+
+
+DirectionReadersDefs.lean:91 /-- #2555 未落地候选 C5（起价一致）：起笔方向与净价格方向同向时返回该方向，否则返回 `none`。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
+
+
+DirectionReadersDefs.lean:99 /-- #2555 未落地候选 C6（收价一致）：收笔方向与净价格方向同向时返回该方向，否则返回 `none`。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
+
+
+DirectionReadersDefs.lean:107 /-- #2555 未落地候选 C7（三者全一致）：起笔、收笔与净价格方向全部同向时返回该方向，否则返回 `none`。
+与现行信号的关系见本模块头五条主干组合定理；此候选本身不据此等同于主干。 -/
+
+
+DirectionReadersDefs.lean:121 /-- #2555 未落地候选参数化一类买卖点：分别参数化离开段方向读取器 `readLeave` 与连接段方向读取器 `readConn`。
+主干现行声明为 `Chan.Defs.Signal.firstPoint`；取所列读取器组合 `(readClose, readOpen)` 时，与主干逐点相等
+（给出充分条件，不主张唯一性），见 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`。连接段读法原文未定，并列登记。 -/
+
+
+DirectionReadersDefs.lean:140 /-- #2555 未落地候选 C8（连接段不设方向门）：C8 保留选定的离开读取器，不要求连接段方向，
+只要求窗内有实段通过力度判定；离开取收笔时，相对主干只去掉连接方向门。
+主干现行声明为 `Chan.Defs.Signal.firstPoint`；连接段方向对象原文未定，并列登记。 -/
+
+
+DirectionReadersDefs.lean:158 /-- #2555 未落地候选 C8 离开段取收笔简写：主干现行声明为 `Chan.Defs.Signal.firstPoint`，
+与 C9 的关系见 `Chan.Proofs.DirectionReadersDefs.c9_implies_c8` 与 `Chan.Proofs.DirectionReadersDefs.c9_eq_c8`。 -/
+
+
+DirectionReadersDefs.lean:163 /-- 来源研究稿 `Research2555/Defs.lean`（`firstPointWith_main_eq`）。
+在给定主干组合 `(readClose, readOpen)` 下，`Chan.Proofs.DirectionReadersDefs.firstPointWith`
+与主干 `Chan.Defs.Signal.firstPoint` 逐点相等。 -/
+theorem firstPointWith_main_eq (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat) :
+    firstPointWith readClose readOpen d judge side cut = firstPoint d judge side cut 
+
+DirectionReadersDefs.lean:196 /-- #2555 未落地候选参数化中枢震荡买卖点：仅将主干 `Chan.Defs.Signal.oscillationPoint` 对触边段方向的读取
+替换为参数 `readTouch`。取 `readTouch = readOpen` 时，与主干逐点相等（给出充分条件，不主张唯一性），
+见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`。触边段读法原文未定，并列登记。 -/
+
+
+DirectionReadersDefs.lean:208 /-- 来源研究稿 `Research2555/Defs.lean`（`oscillationPointWith_main_eq`）。
+在给定主干读法 `readOpen` 下，`Chan.Proofs.DirectionReadersDefs.oscillationPointWith`
+与主干 `Chan.Defs.Signal.oscillationPoint` 逐点相等。 -/
+theorem oscillationPointWith_main_eq (d : Decomposition P) (side : Dir) (cut : Nat) :
+    oscillationPointWith readOpen d side cut = oscillationPoint d side cut 
+
+DirectionReadersDefs.lean:225 /-- #2555 未落地候选简写（触边段起笔，等价于主干 `Chan.Defs.Signal.oscillationPoint`，
+见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`）。 -/
+
+
+DirectionReadersDefs.lean:230 /-- #2555 未落地候选简写（触边段收笔；主干现行声明为 `Chan.Defs.Signal.oscillationPoint`，
+触边段读法原文未定，并列登记）。 -/
+
+
+DirectionReadersDefs.lean:235 /-- #2555 未落地候选参数化确认版中枢震荡买点：同时参数化触边段读取器 `readTouch` 与后继段读取器 `readNext`。
+主干现行声明为 `Chan.Defs.Signal.isConfirmedOscillationBuy`；取所列读取器组合 `(readOpen, readOpen)` 时，
+与主干逐点相等（给出充分条件，不主张唯一性），见 `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq`。 -/
+
+
+DirectionReadersDefs.lean:242 /-- #2555 未落地候选参数化确认版中枢震荡卖点：同时参数化触边段读取器 `readTouch` 与后继段读取器 `readNext`。
+主干现行声明为 `Chan.Defs.Signal.isConfirmedOscillationSell`；取所列读取器组合 `(readOpen, readOpen)` 时，
+与主干逐点相等（给出充分条件，不主张唯一性），见 `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq`。 -/
+
+
+DirectionReadersDefs.lean:249 /-- 来源研究稿 `Research2555/Defs.lean`（`confirmedOscBuyWith_main_eq`）。
+在给定主干组合 `(readOpen, readOpen)` 下，`Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith`
+与主干 `Chan.Defs.Signal.isConfirmedOscillationBuy` 逐点相等。 -/
+theorem confirmedOscBuyWith_main_eq (d : Decomposition P) (cut : Nat) :
+    confirmedOscBuyWith readOpen readOpen d cut = isConfirmedOscillationBuy d cut 
+
+DirectionReadersDefs.lean:262 /-- 来源研究稿 `Research2555/Defs.lean`（`confirmedOscSellWith_main_eq`）。
+在给定主干组合 `(readOpen, readOpen)` 下，`Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith`
+与主干 `Chan.Defs.Signal.isConfirmedOscillationSell` 逐点相等。 -/
+theorem confirmedOscSellWith_main_eq (d : Decomposition P) (cut : Nat) :
+    confirmedOscSellWith readOpen readOpen d cut = isConfirmedOscillationSell d cut 
+
+DirectionReadersDefs.lean:279 /-- #2555 未落地候选参数化活性假设：将 `Chan.Hypotheses.LivenessHyp` 中的段方向判定替换为
+`readDir d i.val = some side`，并以 `requirePathStrict` 控制是否保留原始路径端点的严格不等约束。
+取所列读取器组合 `(readOpen, true)` 时，与主干 `Chan.Hypotheses.LivenessHyp` 逻辑等价
+（给出充分条件，不主张唯一性），见 `Chan.Proofs.DirectionReadersDefs.livenessHypWith_main_iff`。 -/
+
+
+DirectionReadersDefs.lean:297 /-- 来源研究稿 `Research2555/Defs.lean`（`livenessHypWith_main_iff`）。
+在给定主干组合 `(readOpen, true)` 下，`Chan.Proofs.DirectionReadersDefs.LivenessHypWith`
+与主干 `Chan.Hypotheses.LivenessHyp` 逻辑等价。 -/
+theorem livenessHypWith_main_iff (rule : BlockRule.{0}) (readStage : StageReader Rat rule)
+    (depth bound : Nat) (x : InfPath Rat) :
+    LivenessHypWith readOpen true rule readStage depth bound x ↔
+      LivenessHyp rule readStage depth bound x 
+
+DirectionReadersDefs.lean:327 /-- #2555 独审补充的未落地候选辅助读数（原名 `Audit2555.net`）：
+取区间 `[start, stop)` 首段 `Seg.entry` 与末段 `Seg.exit` 的严格比较净方向，平端或空区间返回 `none`。
+供 `Chan.Proofs.DirectionReadersDefs.c9` 读取连接窗整段净方向；不改主干 `Chan.Defs.Signal.firstPoint`。 -/
+
+
+DirectionReadersDefs.lean:336 /-- #2555 独审补充的未落地候选 C9（原名 `Audit2555.c9`）：
+在 `Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`（C8）的全部条件之上，
+额外要求末两枢之间的整段连接窗 `[prev.stop, z.start)` 的净方向 `net d prev.stop z.start`
+等于离开段收笔方向 `closing`（平端拒绝）。
+主干现行声明为 `Chan.Defs.Signal.firstPoint`；连接段方向对象原文未定，C8 与 C9 并列登记。
+与 C8 的蕴含及一致域见 `Chan.Proofs.DirectionReadersDefs.c9_implies_c8` 与
+`Chan.Proofs.DirectionReadersDefs.c9_eq_c8`。 -/
+
+
+DirectionReadersDefs.lean:357 /-- 来源独审补证 `Domain.lean`（`Audit2555.Domain.c9ImpliesC8`）。
+对任意 `P : Type` 的线性序、分解 `d`、力度判定 `j`、买卖侧 `s` 与切点 `c`，
+`c9 d j s c = true` 蕴含 `firstPoint_noConnDir d j s c = true`（保留同一完成块及力度见证）。 -/
+theorem c9_implies_c8 (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat)
+    (yes : c9 d j s c = true) : firstPoint_noConnDir d j s c = true 
+
+DirectionReadersDefs.lean:371 /-- 来源独审补证 `Domain.lean`（`Audit2555.Domain.c9EqC8`）。
+若 `d.ledger.completed` 中每个具备末双枢 `z :: p :: rest` 的完成块在 `readClose d (c - 1) = some cl`
+时均满足整窗净方向 `net d p.stop z.start = some cl`，则 `c9 d j s c = firstPoint_noConnDir d j s c`。 -/
+theorem c9_eq_c8 (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat)
+    (align : ∀ b ∈ d.ledger.completed, ∀ z p rest cl,
+      b.centers.reverse = z :: p :: rest → readClose d (c - 1) = some cl → net d p.stop z.start = some cl) :
+    c9 d j s c = firstPoint_noConnDir d j s c 
+
+DirectionReadersReachability.lean:13 /-!
+# 方向读取的四条一类点恒假定理、同级别起收恒等与四段前导折线定理（#2555，Refs #2570）
+
+本模块收纳票 #2555 研究稿 `Reachability.lean` 中的六条一般性定理：
+
+1. 四条与读取器无关的一类买卖点恒假定理（对 `Chan.Proofs.DirectionReadersDefs.firstPointWith` 成立，
+   代入主干组合 `(readClose, readOpen)` 并结合 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`
+   即得主干 `Chan.Defs.Signal.firstPoint` 恒为 `false`；四条均对任意持证 `Decomposition` 成立，
+   不限经塔提取，也不限规范塔）：
+   - `Chan.Proofs.DirectionReadersReachability.sameLevel0_firstPoint_false`：
+     任意宇宙 `Type u` 的线性序价格、`sameLevelRule 0 sub`、深度 1；
+   - `Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead0_firstPoint_false`：
+     任意宇宙 `Type u` 的线性序价格、`sameLevelSearchLeadRule 0 sub`、深度 1；
+   - `Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead1_firstPoint_false`：
+     任意宇宙 `Type u` 的线性序价格、`sameLevelSearchLeadRule 1 sub`、深度 1
+     （若最早种子始于 `s`，该完成块终止于 `s + 3`，容不下两个时间不重叠的中枢）；
+   - `Chan.Proofs.DirectionReadersReachability.noCap_firstPoint_false`：
+     宇宙 `Type` 中的线性序价格、`noCapRule`、任意深度
+     （对 `noCapRule`，零枢分类为 `none`，单枢为 `some .consolidation`；至少两枢时首对外缘不严格分离，
+     分类为 `none`。三种情况都不是目标趋势；该证明不陈述任意两个非首中枢的外缘相交）。
+2. `Chan.Proofs.DirectionReadersReachability.sameLevel0_open_eq_close`：
+   对任意合法塔（`ValidDecomp t = true`）在 `sameLevelRule 0 sub` 深度 1 经
+   `Chan.Defs.Signal.Decomposition.ofTowerStage?` 提取的分解，任意有效段 `i` 必有
+   `readOpen d i = readClose d i`。
+3. `Chan.Proofs.DirectionReadersReachability.searchLead_zigzag_len4_price_eq_close`（与 #2487 相关）：
+   对任意共端折线 `z : Zigzag P`，在满足长度界 `i + 4 ≤ z.val.items.length`、
+   前三段不成核（`CanSeedCenter z.val.items i = false`）、每段真实端价等于折线端点
+   （`s.entry = s.zigStart ∧ s.exit = s.zigEnd`）且严格非退化（`s.range.lo < s.range.hi`）的前提下，
+   经 `BlockRule.coarsen z.val.items i (i + 4) .firstSegment` 得到的 4 段前导粗化段 `u`，
+   其净价方向等于末子段方向（此处指这四个输入段中末段的方向）且与起笔方向相反。
+-/
+
+
+DirectionReadersReachability.lean:59 /-- 辅助：`StageLedger.completed` 为空时，任意读法下 `firstPointWith` 恒为 `false`。 -/
+private theorem firstPointWith_eq_false_of_no_completed
+    {rL rC : DirReader P} {d : Decomposition P} {judge : StrengthJudge P} {side : Dir} {cut : Nat}
+    (h : d.ledger.completed = []) :
+    firstPointWith rL rC d judge side cut = false 
+
+DirectionReadersReachability.lean:68 /-- 辅助：规则在 `d.depth` 层 `rank` 恒为 `none` 时，`StageLedger.completed` 必为空，故 `firstPointWith` 恒为 `false`。 -/
+private theorem firstPointWith_eq_false_of_rank_none
+    {rL rC : DirReader P} {d : Decomposition P} {judge : StrengthJudge P} {side : Dir} {cut : Nat}
+    (hnone : ∀ past i j, d.rule.rank d.depth d.steps past i j = none) :
+    firstPointWith rL rC d judge side cut = false 
+
+DirectionReadersReachability.lean:92 /-- 来源研究稿 `Research2555/Reachability.lean`（`sameLevel0_firstPoint_false`）。
+对任意宇宙 `Type u` 的线性序价格、任意子规则 `sub`、任意离开与连接读取器及任意持证分解 `d`，
+若 `d.rule = sameLevelRule 0 sub` 且 `d.depth = 1`，则 `firstPointWith` 恒为 `false`
+（该层 `rank` 恒为 `none`，合法账本无完成块）。 -/
+theorem sameLevel0_firstPoint_false (sub : BlockRule.{u})
+    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+    (hrule : d.rule = sameLevelRule 0 sub) (hd : d.depth = 1) :
+    firstPointWith rL rC d judge side cut = false 
+
+DirectionReadersReachability.lean:105 /-- 来源研究稿 `Research2555/Reachability.lean`（`sameLevelSearchLead0_firstPoint_false`）。
+对任意宇宙 `Type u` 的线性序价格、任意子规则 `sub`、任意离开与连接读取器及任意持证分解 `d`，
+若 `d.rule = sameLevelSearchLeadRule 0 sub` 且 `d.depth = 1`，则 `firstPointWith` 恒为 `false`
+（该层 `rank` 恒为 `none`，合法账本无完成块）。 -/
+theorem sameLevelSearchLead0_firstPoint_false (sub : BlockRule.{u})
+    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+    (hrule : d.rule = sameLevelSearchLeadRule 0 sub) (hd : d.depth = 1) :
+    firstPointWith rL rC d judge side cut = false 
+
+DirectionReadersReachability.lean:118 /-- 来源研究稿 `Research2555/Reachability.lean`（`sameLevelSearchLead1_firstPoint_false`）。
+对任意宇宙 `Type u` 的线性序价格、任意子规则 `sub`、任意离开与连接读取器及任意持证分解 `d`，
+若 `d.rule = sameLevelSearchLeadRule 1 sub` 且 `d.depth = 1`，则对每个合法完成块，若最早种子始于 `s`，
+该完成块终止于 `s + 3`，在 `s` 之前不成核、之后仅余 3 段，最多包含一个中枢，故任意读取器下 `firstPointWith` 恒为 `false`。 -/
+theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
+    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+    (hrule : d.rule = sameLevelSearchLeadRule 1 sub) (hd : d.depth = 1) :
+    firstPointWith rL rC d judge side cut = false 
+
+DirectionReadersReachability.lean:228 /-- 来源研究稿 `Research2555/Reachability.lean`（`sameLevel0_open_eq_close`）。
+对 `sameLevelRule 0 sub` 下任意合法塔（`ValidDecomp t = true`），经
+`Chan.Defs.Signal.Decomposition.ofTowerStage?` 在深度 1 提取的分解中，每个底层块长恰为 3，
+故所有有效段上 `readOpen d i = readClose d i`。 -/
+theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
+    (t : LevelTower (sameLevelRule 0 sub) .firstSegment base)
+    (hvalid : ValidDecomp t = true) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+    {i : Nat} (hi : i < d.steps.length) :
+    readOpen d i = readClose d i 
+
+DirectionReadersReachability.lean:519 /-- 来源研究稿 `Research2555/Reachability.lean`（`noCap_firstPoint_false`）。
+对任意 `P : Type`（宇宙 0）上的线性序价格、任意深度、任意离开与连接读取器 `rL, rC`、
+任意 `judge, side, cut` 及 `noCapRule` 下的任意持证分解 `d`（不限从塔取出，也不限规范塔），
+`firstPointWith rL rC d judge side cut = false`。
+证明要点：对 `noCapRule`，零枢分类为 `none`，单枢为 `some .consolidation`；
+至少两枢时，完成块 `[b.first, b.stop)` 的块尾不超过最早种子核 `z0` 的最大连续延伸 `z0.stop`，
+首账内中枢 `c0` 的首段包含 `z0.core`，第二账内中枢 `c1` 的首段与 `z0.core` 相交，
+且各自首段均位于自身的 `zZone.hull` 内，故首对外缘不严格分离，`classifyTrend b = none`。三种情况都不是目标趋势。 -/
+theorem noCap_firstPoint_false
+    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+    (hrule : d.rule = noCapRule) :
+    firstPointWith rL rC d judge side cut = false 
+
+DirectionReadersReachability.lean:753 /-- 来源研究稿 `Research2555/Reachability.lean`（`searchLead_zigzag_len4_price_eq_close`）。
+设 `z : Zigzag P` 且 `i + 4 ≤ z.val.items.length`，若前三段不成核（`CanSeedCenter z.val.items i = false`），
+每段真实端价等于折线端点（`s.entry = s.zigStart ∧ s.exit = s.zigEnd`）且严格非退化（`s.range.lo < s.range.hi`），
+则 4 段前导粗化段 `u` 的净价格方向等于末子段方向（此处指这四个输入段中末段的方向），且与起笔方向 `Seg.dir` 相反。 -/
+theorem searchLead_zigzag_len4_price_eq_close
+    (z : Zigzag P) {i : Nat} (hi4 : i + 4 ≤ z.val.items.length)
+    (hnoSeed : CanSeedCenter z.val.items i = false)
+    (hzigEnds : ∀ s ∈ z.val.items, s.entry = s.zigStart ∧ s.exit = s.zigEnd)
+    (hstrict : ∀ s ∈ z.val.items, s.range.lo < s.range.hi)
+    {u : Seg P} (hco : BlockRule.coarsen z.val.items i (i + 4) .firstSegment = some u) :
+    u.priceDir? = some (z.val.items[i + 3]'(by omega)).dir ∧
+    u.priceDir? = some u.dir.flip 
+
+DirectionReadersStructure.lean:9 /-!
+# 方向读取的镜像等变、深度 0 一致、塔上奇偶律与下界定理（#2555，Refs #2570）
+
+本模块收纳票 #2555 研究稿 `Structure.lean` 与独审补证 `Agreement.lean`、`Bounds.lean`、
+`More.lean`、`Mirror9.lean` 中的全部一般性结构定理，分为五个部分：
+
+1. **镜像等变（`OrderDual` 对偶）**：在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp` 下，
+   七个单段方向读取器（C1 至 C7）满足 `Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv`；
+   连接窗整段净方向 `Chan.Proofs.DirectionReadersDefs.net` 满足 `Chan.Proofs.DirectionReadersStructure.net_mirror`；
+   在成对镜像分解上，震荡点（`Chan.Proofs.DirectionReadersDefs.oscillationPointWith`）需要触边读取器等变；
+   参数化一类点（`Chan.Proofs.DirectionReadersDefs.firstPointWith`）需要离开与连接读取器等变，
+   C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`）只需离开读取器等变。
+   C9（`Chan.Proofs.DirectionReadersDefs.c9`）固定离开收笔与整窗净向，当前定理取 `P : Type`。
+   三类一类点判定还要求两侧力度在对应分解、对偶中枢和相同下标上相等。
+   复用主干 `Chan.Proofs.InterfaceLaws.dir_flip_inj`、`Chan.Proofs.InterfaceLaws.dual_core`、
+   `Chan.Proofs.InterfaceLaws.dual_stop`、`Chan.Proofs.InterfaceLaws.zZone_dual` 与
+   `Chan.Proofs.InterfaceLaws.dualBar_overlaps`。
+   平端偏多反例见 `ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirror` 与
+   `ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirrorEquiv`。
+2. **深度 0 一致**：在任意深度 0 分解上，起笔与收笔及起收一致三者相等
+   （`Chan.Proofs.DirectionReadersStructure.depth0_close_eq_open`、
+   `Chan.Proofs.DirectionReadersStructure.depth0_openClose_eq_open`）；
+   若全部段满足 `Seg.priceDir? = some Seg.dir`（由 `Chan.Defs.Base.Segment.toSeg` 构造的段自动满足，
+   见 `Chan.Proofs.DirectionReadersStructure.segment_toSeg_priceDir?`），则 C1 至 C7 全部一致
+   （`Chan.Proofs.DirectionReadersStructure.depth0_all_seven_agree_of_aligned`）。
+3. **逐对一致域精确表**：对任意分解上起笔与收笔均有值的位置，`Chan.Proofs.DirectionReadersStructure.agreement_exactRow`
+   按收笔同异及净价同向、反向或无值分六类给出 C1 至 C7 的完整取值向量。
+4. **塔上奇偶律与衔接交替律**：对任意线性序价格、任意块规则、任意交替基底 `AltSeq P` 与
+   `LevelTower r .firstSegment base`，只要在正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?`
+   成功提取分解（不要求规范塔或共端折线），有效段上起笔等于收笔当且仅当对应两切点差为奇数
+   （`Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`），相邻两有效段满足前段收笔等于后段起笔反向
+   （`Chan.Proofs.DirectionReadersStructure.tower_seam_alternates`）；
+   奇数块长并附加净价与起笔同向时七者一致
+   （`Chan.Proofs.DirectionReadersStructure.tower_all_seven_agree_on_odd_aligned`）。
+   与 `ChanTest.Fm10bParity.O1`（单行非末块奇偶刻画上层起笔交替）和 `ChanTest.Fm10bParity.O2`（底层奇长切片首末同向）
+   相比，本组定理将底层两端绑定到经塔提取的正深度分解与收笔函数，并覆盖末块与跨块收起接缝。
+   奇数块上起收相同但净价不同或无值的反例见 `ChanTest.Fm2555StructureWitnesses`。
+5. **底层段数下界**：在深度 1 经塔提取且首行相邻切点间距至少为 3（`Chan.Proofs.DirectionReadersStructure.RowMin`）
+   的范围内，存在有效段至少需 3 段（`Chan.Proofs.DirectionReadersStructure.min_base_len_block_three`），
+   起收不同至少需 4 段（`Chan.Proofs.DirectionReadersStructure.min_base_len_open_ne_close_block`），
+   存在震荡买卖点至少需 9 段（`Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_nine`），
+   震荡切点 `3 ≤ cut ≤ d.steps.length` 且触边段起收不同至少需 10 段
+   （`Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_open_ne_close`）。
+   四个下界均不含更深塔或单条规则各自的最优长度。
+-/
+
+
+DirectionReadersStructure.lean:65 /-! ### 1. 镜像等变（OrderDual 对偶） -/
+
+
+DirectionReadersStructure.lean:71 /-- 两个分解（原序与对偶序）满足结构镜像对应关系：层深、切点标记、起点相同，
+段表逐段对偶，中枢列表逐个对偶，完成块的首尾与中枢列表对偶匹配，收笔方向逐下标翻转。 -/
+
+
+DirectionReadersStructure.lean:83 /-- 方向读取器的镜像等变性：对任意满足 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp` 的成对分解，
+对偶侧读数等于原侧读数经 `Dir.flip` 翻转。 -/
+
+
+DirectionReadersStructure.lean:89 /-- 来源研究稿 `Research2555/Structure.lean`（`dir_flip_flip`）。方向翻转两次还原。
+公开 `dir_flip_flip` 与测试道 `ChanTest.Fm10bParity` 私有 `flip_flip` 同题异名（证明道不导入测试道）。 -/
+theorem dir_flip_flip (x : Dir) : x.flip.flip = x 
+
+DirectionReadersStructure.lean:93 /-- 来源研究稿 `Research2555/Structure.lean`（`Chan.Proofs.DirectionReadersStructure.dir_flip_inj`）。
+`Chan.Proofs.DirectionReadersStructure.dir_flip_inj` 取主干等价式 `Chan.Proofs.InterfaceLaws.dir_flip_inj` 的 `.mp`，
+由翻转后相等推出原方向相等。 -/
+theorem dir_flip_inj {x y : Dir} (h : x.flip = y.flip) : x = y 
+
+DirectionReadersStructure.lean:99 /-- 来源研究稿 `Research2555/Structure.lean`（`readOpen_mirror`）。C1（起笔方向）镜像等变。 -/
+theorem readOpen_mirror : ReaderMirrorEquiv (readOpen (P 
+
+DirectionReadersStructure.lean:108 /-- 来源研究稿 `Research2555/Structure.lean`（`readClose_mirror`）。C2（收笔方向）镜像等变。 -/
+theorem readClose_mirror : ReaderMirrorEquiv (readClose (P 
+
+DirectionReadersStructure.lean:113 /-- 来源研究稿 `Research2555/Structure.lean`（`readPrice_mirror`）。C3（净价格方向）镜像等变。 -/
+theorem readPrice_mirror : ReaderMirrorEquiv (readPrice (P 
+
+DirectionReadersStructure.lean:132 /-- 来源研究稿 `Research2555/Structure.lean`（`readOpenClose_mirror`）。C4（起收一致）镜像等变。 -/
+theorem readOpenClose_mirror :
+    ReaderMirrorEquiv (readOpenClose (P 
+
+DirectionReadersStructure.lean:145 /-- 来源研究稿 `Research2555/Structure.lean`（`readOpenPrice_mirror`）。C5（起价一致）镜像等变。 -/
+theorem readOpenPrice_mirror :
+    ReaderMirrorEquiv (readOpenPrice (P 
+
+DirectionReadersStructure.lean:158 /-- 来源研究稿 `Research2555/Structure.lean`（`readClosePrice_mirror`）。C6（收价一致）镜像等变。 -/
+theorem readClosePrice_mirror :
+    ReaderMirrorEquiv (readClosePrice (P 
+
+DirectionReadersStructure.lean:171 /-- 来源研究稿 `Research2555/Structure.lean`（`readAllThree_mirror`）。C7（三者全一致）镜像等变。 -/
+theorem readAllThree_mirror :
+    ReaderMirrorEquiv (readAllThree (P 
+
+DirectionReadersStructure.lean:259 /-- 来源研究稿 `Research2555/Structure.lean`（`oscillationPointWith_mirror`）。
+在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp` 与镜像等变触边读取器下，
+`Chan.Proofs.DirectionReadersDefs.oscillationPointWith` 严格镜像等变。 -/
+theorem oscillationPointWith_mirror {rP : DirReader P} {rD : DirReader (OrderDual P)}
+    (hr : ReaderMirrorEquiv rP rD)
+    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+    (side : Dir) (cut : Nat) :
+    oscillationPointWith rD d' side.flip cut = oscillationPointWith rP d side cut 
+
+DirectionReadersStructure.lean:380 /-- 来源研究稿 `Research2555/Structure.lean`（`firstPointWith_mirror`）。
+在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`、镜像等变离开与连接读取器，
+以及两侧力度在对应分解、对偶中枢和相同下标上相等的前提下，`Chan.Proofs.DirectionReadersDefs.firstPointWith` 严格镜像等变。 -/
+theorem firstPointWith_mirror
+    {rLP rCP : DirReader P} {rLD rCD : DirReader (OrderDual P)}
+    (hrL : ReaderMirrorEquiv rLP rLD) (hrC : ReaderMirrorEquiv rCP rCD)
+    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+    (side : Dir) (cut : Nat) :
+    firstPointWith rLD rCD d' jD side.flip cut = firstPointWith rLP rCP d jP side cut 
+
+DirectionReadersStructure.lean:451 /-- 来源研究稿 `Research2555/Structure.lean`（`firstPointNoConnDir_mirror`）。
+在成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`、镜像等变离开读取器，
+以及两侧力度在对应分解、对偶中枢和相同下标上相等的前提下，C8（`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`）严格镜像等变。 -/
+theorem firstPointNoConnDir_mirror
+    {rLP : DirReader P} {rLD : DirReader (OrderDual P)}
+    (hrL : ReaderMirrorEquiv rLP rLD)
+    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+    (side : Dir) (cut : Nat) :
+    firstPointNoConnDir rLD d' jD side.flip cut = firstPointNoConnDir rLP d jP side cut 
+
+DirectionReadersStructure.lean:523 /-- 来源独审补证 `More.lean`（`Audit2555.More.netMirror`）。
+对 `P : Type` 上的成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`，
+连接窗整段净方向 `Chan.Proofs.DirectionReadersDefs.net` 逐区间翻转。 -/
+theorem net_mirror {d : Decomposition P} {dd : Decomposition (OrderDual P)}
+    (h : IsDualDecomp d dd) (i j : Nat) :
+    net dd i j = (net d i j).map Dir.flip 
+
+DirectionReadersStructure.lean:544 /-- 来源独审补证 `Mirror9.lean`（`Audit2555.Mirror9.c9Mirror`）。
+对 `P : Type` 上的成对镜像分解 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp`，
+在两侧力度于对应分解、对偶中枢和相同下标上相等的前提下，固定离开收笔与整窗净向的候选 C9（`Chan.Proofs.DirectionReadersDefs.c9`）严格镜像等变。 -/
+theorem c9_mirror
+    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+    {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+    (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+    (side : Dir) (cut : Nat) :
+    c9 d' jD side.flip cut = c9 d jP side cut 
+
+DirectionReadersStructure.lean:615 /-! ### 2. 深度 0 一致定理 -/
+
+
+DirectionReadersStructure.lean:621 /-- 来源研究稿 `Research2555/Structure.lean`（`depth0_close_eq_open`）。
+深度 0 上，收笔方向恒等于起笔方向（直接来自 `Chan.Defs.Signal.Decomposition.closingAtBase`）。 -/
+theorem depth0_close_eq_open (d : Decomposition P) (h0 : d.depth = 0) (i : Nat) :
+    readClose d i = readOpen d i 
+
+DirectionReadersStructure.lean:627 /-- 来源研究稿 `Research2555/Structure.lean`（`depth0_openClose_eq_open`）。
+深度 0 上，起收一致读法恒等于起笔方向。 -/
+theorem depth0_openClose_eq_open (d : Decomposition P) (h0 : d.depth = 0) (i : Nat) :
+    readOpenClose d i = readOpen d i 
+
+DirectionReadersStructure.lean:637 /-- 来源研究稿 `Research2555/Structure.lean`（`seg_priceDir?_eq_open_iff`）。
+单段净价格方向等于起笔方向的精确充要条件：起笔向上时 `s.entry < s.exit`，向下时 `s.exit < s.entry`。 -/
+theorem seg_priceDir?_eq_open_iff (s : Seg P) :
+    s.priceDir? = some s.dir ↔
+      (s.dir = .up → s.entry < s.exit) ∧ (s.dir = .down → s.exit < s.entry) 
+
+DirectionReadersStructure.lean:668 /-- 来源研究稿 `Research2555/Structure.lean`（`segment_toSeg_priceDir?`）。
+由主干线段 `Chan.Defs.Base.Segment` 转换而来的基底段满足净价格方向等于起笔方向（由 `Segment.forward` 保证）。 -/
+theorem segment_toSeg_priceDir? (s : Segment P) :
+    s.toSeg.priceDir? = some s.toSeg.dir 
+
+DirectionReadersStructure.lean:685 /-- 来源研究稿 `Research2555/Structure.lean`（`depth0_all_seven_agree_of_aligned`）。
+深度 0 上，若 `d.steps` 中每段均满足 `s.priceDir? = some s.dir`，则 C1 至 C7 全部读取器逐点相等。 -/
+theorem depth0_all_seven_agree_of_aligned (d : Decomposition P) (h0 : d.depth = 0)
+    (halign : ∀ s ∈ d.steps, s.priceDir? = some s.dir) (i : Nat) :
+    readClose d i = readOpen d i ∧
+    readPrice d i = readOpen d i ∧
+    readOpenClose d i = readOpen d i ∧
+    readOpenPrice d i = readOpen d i ∧
+    readClosePrice d i = readOpen d i ∧
+    readAllThree d i = readOpen d i 
+
+DirectionReadersStructure.lean:711 /-! ### 3. 七读取器逐对一致域精确表 -/
+
+
+DirectionReadersStructure.lean:717 /-- 来源独审补证 `Agreement.lean`（`Audit2555.Agreement.vector`）。
+给定分解 `d` 与下标 `i`，按 C1 至 C7 顺序排成七元读数向量。 -/
+
+
+DirectionReadersStructure.lean:723 /-- 来源独审补证 `Agreement.lean`（`Audit2555.Agreement.row`）。
+在起笔为 `some a`、收笔为 `some b`、净价为 `p` 时，按收笔同异与净价同向、反向或无值分六类给出七读取器的理论向量。 -/
+
+
+DirectionReadersStructure.lean:738 /-- 来源独审补证 `Agreement.lean`（`Audit2555.Agreement.exactRow`）。
+对任意分解上起笔 `readOpen d i = some a` 与收笔 `readClose d i = some b` 均有值的位置，
+C1 至 C7 的实际读数向量精确等于六类表项 `agreementRow a b (readPrice d i)`。
+特别地，当 `a ≠ b` 时（如经塔提取的偶数块上），C1 与 C2 相反且 C4 为 `none`，C5 与 C6 仍可随净价方向取有值。 -/
+theorem agreement_exactRow (d : Decomposition P) (i : Nat) (a b : Dir)
+    (ho : readOpen d i = some a) (hc : readClose d i = some b) :
+    readerVector d i = agreementRow a b (readPrice d i) 
+
+DirectionReadersStructure.lean:757 /-! ### 4. 塔上奇偶充要定理、衔接交替律与四个底层段数下界 -/
+
+
+DirectionReadersStructure.lean:786 /-- 某层段表与底层切点及起笔方向对齐的辅助谓词。 -/
+
+
+DirectionReadersStructure.lean:967 /-- 来源研究稿 `Research2555/Structure.lean`（`tower_open_close_iff_odd`）。
+对任意线性序价格、任意块规则、任意交替基底与塔，在正深度 `n + 1` 经
+`Chan.Defs.Signal.Decomposition.ofTowerStage?` 成功提取分解 `d`（不要求规范塔或价格共端），
+有效下标 `i < d.steps.length` 处给出切点行 `row = t.cuts[n]` 的对应区间 `[r0, r1)`，使得：
+起笔方向等于底层 `base.items[r0].dir`，收笔方向等于底层 `base.items[r1 - 1].dir`，
+且起笔等于收笔当且仅当 `r1 - r0` 为奇数。
+其中 `d.closingDir? = t.closingDir? (n + 1)` 亦由 `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq` 给出。 -/
+theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    {i : Nat} (hi : i < d.steps.length) :
+    ∃ (row : List Nat) (_hrow : t.cuts[n]? = some row)
+      (hri : i < row.length) (hri1 : i + 1 < row.length)
+      (h0 : row[i]'hri < base.items.length)
+      (h1 : row[i + 1]'hri1 - 1 < base.items.length),
+      row[i]'hri < row[i + 1]'hri1 ∧
+      readOpen d i = some (base.items[row[i]'hri]'h0).dir ∧
+      readClose d i = some (base.items[row[i + 1]'hri1 - 1]'h1).dir ∧
+      (readOpen d i = readClose d i ↔ (row[i + 1]'hri1 - row[i]'hri) % 2 = 1) 
+
+DirectionReadersStructure.lean:1082 /-- 来源研究稿 `Research2555/Structure.lean`（`tower_seam_alternates`）。
+塔上衔接交替律：在任意正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 成功提取的分解上，
+任意相邻两个有效上层段 `i` 与 `i + 1` 满足前段收笔等于后段起笔的反向，与块长奇偶无关，
+不要求规范塔或价格共端。 -/
+theorem tower_seam_alternates {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    {i : Nat} (hi1 : i + 1 < d.steps.length) :
+    readClose d i = (readOpen d (i + 1)).map Dir.flip 
+
+DirectionReadersStructure.lean:1106 /-- 来源研究稿 `Research2555/Structure.lean`（`tower_all_seven_agree_on_odd_aligned`）。
+塔上七候选一致域充分定理：在正深度 `n + 1` 经塔提取的分解上，若第 `i` 块含奇数个底层段，
+且该粗化段额外满足净价格方向与起笔方向一致，则 C1 至 C7 在该位置全部相等。
+仅有奇数块长不足以推出净价同向（反例见 `ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open`
+与 `ChanTest.Fm2555StructureWitnesses.odd5_zigzag_lead_price_opp_open`）。 -/
+theorem tower_all_seven_agree_on_odd_aligned {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+    {i : Nat} (hi : i < d.steps.length)
+    (hodd : ∀ row, t.cuts[n]? = some row → ∀ (hri : i < row.length) (hri1 : i + 1 < row.length),
+      (row[i + 1]'hri1 - row[i]'hri) % 2 = 1)
+    (hprice : (d.steps[i]'hi).priceDir? = some (d.steps[i]'hi).dir) :
+    readClose d i = readOpen d i ∧
+    readPrice d i = readOpen d i ∧
+    readOpenClose d i = readOpen d i ∧
+    readOpenPrice d i = readOpen d i ∧
+    readClosePrice d i = readOpen d i ∧
+    readAllThree d i = readOpen d i 
+
+DirectionReadersStructure.lean:1137 /-- 来源独审补证 `Bounds.lean`（`Audit2555.Bounds.RowMin`）。
+塔首行切点 `t.cuts[0]` 上每对相邻切点间距至少为 3 的行条件。 -/
+
+
+DirectionReadersStructure.lean:1143 /-- 来源独审补证 `Bounds.lean`（`Audit2555.Bounds.three`）。
+深度 1 经塔提取且满足首行间距至少为 3（`RowMin t`）时，存在任一有效粗段 `i < d.steps.length`
+即推出底层至少含 3 条段（与 3 段奇数块净价平端见证
+`ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open` 配对）。 -/
+theorem min_base_len_block_three {r : BlockRule.{u}} {b : AltSeq P}
+    (t : LevelTower r .firstSegment b) (cert) (d : Decomposition P)
+    (h : Decomposition.ofTowerStage? t 1 cert = some d) (hm : RowMin t)
+    {i : Nat} (hi : i < d.steps.length) : 3 ≤ b.items.length 
+
+DirectionReadersStructure.lean:1155 /-- 来源研究稿 `Research2555/Structure.lean`（`min_base_len_open_ne_close_block`）。
+深度 1 经塔提取且满足首行相邻切点间距至少为 3 时，有效段 `i` 出现起笔与收笔不同至少需要 4 条底层段
+（与 4 段见证 `ChanTest.Fm2555StructureWitnesses.shortest4_all_three_distinct` 和
+`ChanTest.Fm2555StructureWitnesses.shortest4_open_eq_price_ne_close` 配对）。 -/
+theorem min_base_len_open_ne_close_block {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+    (hmin3 : ∀ row, t.cuts[0]? = some row → ∀ k (hk : k + 1 < row.length),
+      row[k]'(by omega) + 3 ≤ row[k + 1]'hk)
+    {i : Nat} (hi : i < d.steps.length)
+    (hne : readOpen d i ≠ readClose d i) :
+    4 ≤ base.items.length 
+
+DirectionReadersStructure.lean:1173 /-- 来源独审补证 `Bounds.lean`（`Audit2555.Bounds.oscBounds`）。
+对任意读取器 `reader`，若 `oscillationPointWith reader d side cut = true`，
+则切点必满足 `3 ≤ cut ∧ cut ≤ d.steps.length`。 -/
+theorem oscillationPointWith_cut_bounds (reader : DirReader P) (d : Decomposition P)
+    (side : Dir) (cut : Nat)
+    (h : oscillationPointWith reader d side cut = true) :
+    3 ≤ cut ∧ cut ≤ d.steps.length 
+
+DirectionReadersStructure.lean:1198 /-- 来源独审补证 `Bounds.lean`（`Audit2555.Bounds.nine`）。
+深度 1 经塔提取且满足首行间距至少为 3（`RowMin t`）时，任意读取器下 `oscillationPointWith` 为真
+即推出底层至少含 9 条段（与 9 段见证 `ChanTest.Fm2555OscReachabilityWitnesses.sameLevel0_osc_flat_9segs` 配对）。 -/
+theorem min_base_len_oscillation_nine {r : BlockRule.{u}} {b : AltSeq P}
+    (t : LevelTower r .firstSegment b) (cert) (d : Decomposition P)
+    (h : Decomposition.ofTowerStage? t 1 cert = some d) (hm : RowMin t)
+    (reader : DirReader P) (side : Dir) (cut : Nat)
+    (hs : oscillationPointWith reader d side cut = true) :
+    9 ≤ b.items.length 
+
+DirectionReadersStructure.lean:1216 /-- 来源研究稿 `Research2555/Structure.lean`（`min_base_len_oscillation_open_ne_close`）。
+深度 1 经塔提取且满足首行相邻切点间距至少为 3 时，切点满足 `3 ≤ cut ≤ d.steps.length`
+且触边段 `cut - 1` 出现起笔与收笔不同至少需要 10 条底层段
+（与 10 段见证 `ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead0_osc_10segs` 配对）。 -/
+theorem min_base_len_oscillation_open_ne_close {r : BlockRule.{u}} {base : AltSeq P}
+    (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
+    (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+    (hmin3 : ∀ row, t.cuts[0]? = some row → ∀ k (hk : k + 1 < row.length),
+      row[k]'(by omega) + 3 ≤ row[k + 1]'hk)
+    {cut : Nat} (hge3 : 3 ≤ cut) (hcut : cut ≤ d.steps.length)
+    (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1)) :
+    10 ≤ base.items.length 
+
+Fm2555BridgeFramesWitnesses.lean:10 /-!
+# 33 段与 49 段规范塔同一历史绑定 `DivFrame` 与主干真实 `divJudge` 核验（#2555，Refs #2570）
+
+本模块收纳票 #2555 独审补证 `BridgeFrames.lean` 中的两组同一历史绑定帧见证：
+将 33 段与 49 段两条原折线原样提升至有理数，每条底层段以区间 `[i, i + 1]` 绑定价格历史，
+经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 取出深度 1 规范合法分解并构造
+`Chan.Defs.Dynamics.DivFrame`，再接入主干真实 `Chan.Defs.Dynamics.divJudge`
+（价格势 `fun _ x => x`、端点差 `.endpointDiff`、`.interiorOnly` 与 `.strict`）：
+
+1. `ChanTest.Fm2555BridgeFramesWitnesses.P33`（33 段塔，`cut = 9` 买侧）：
+   主干 `firstPoint`（连接段起笔）为 `false`，连接段读收笔、读净价、C8 与 C9 均为 `true`。
+2. `ChanTest.Fm2555BridgeFramesWitnesses.P49`（49 段塔，`cut = 10` 买侧）：
+   主干 `firstPoint`（连接段起笔）、读净价、C8 与 C9 均为 `true`，连接段读收笔为 `false`。
+
+在这两组见证上，单段方向门会在整窗真实力度已通过时挡住一类买点；
+至于被挡那一次算不算挡错并无原文标签可判，连接段读法原文未定，并列登记。
+-/
+
+
+Fm2555BridgeFramesWitnesses.lean:41 /-- 测试夹具：恒等价格势（供 33 段与 49 段同一历史绑定帧的 `divJudge` 使用）。 -/
+
+
+Fm2555BridgeFramesWitnesses.lean:56 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P33.history`）。
+核验 33 段有理价折线共端、连续来源下标与严格非退化。 -/
+theorem history : base.items.length = 33 ∧
+    (base.items.zip base.items.tail).all
+      (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧
+    base.items.all
+      (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true 
+
+Fm2555BridgeFramesWitnesses.lean:69 /-- 测试夹具：由输入 33 段有理价塔构造深度 1 分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555BridgeFramesWitnesses.lean:127 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P33.frame_t`）。
+33 段有理价规范塔与 `ChanTest.Fm2555BridgeFramesWitnesses.P33.prices` 同一历史绑定的 `Chan.Defs.Dynamics.DivFrame`。 -/
+
+
+Fm2555BridgeFramesWitnesses.lean:138 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P33.verified_t`）。
+在 33 段同一历史绑定帧与主干真实 `divJudge` 下，买侧 `cut = 9` 处主干 `firstPoint` 为 `false`，
+收笔、净价、C8 与 C9 均为 `true`。 -/
+theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+    firstPoint dec_t judge .up 9 = false ∧ firstPoint_close dec_t judge .up 9 = true ∧
+    firstPoint_price dec_t judge .up 9 = true ∧ firstPoint_noConnDir dec_t judge .up 9 = true ∧
+    c9 dec_t judge .up 9 = true 
+
+Fm2555BridgeFramesWitnesses.lean:159 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P49.history`）。
+核验 49 段有理价折线共端、连续来源下标与严格非退化。 -/
+theorem history : base.items.length = 49 ∧
+    (base.items.zip base.items.tail).all
+      (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧
+    base.items.all
+      (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true 
+
+Fm2555BridgeFramesWitnesses.lean:172 /-- 测试夹具：由输入 49 段有理价塔构造深度 1 分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555BridgeFramesWitnesses.lean:230 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P49.frame_t`）。
+49 段有理价规范塔与 `ChanTest.Fm2555BridgeFramesWitnesses.P49.prices` 同一历史绑定的 `Chan.Defs.Dynamics.DivFrame`。 -/
+
+
+Fm2555BridgeFramesWitnesses.lean:241 /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P49.verified_t`）。
+在 49 段同一历史绑定帧与主干真实 `divJudge` 下，买侧 `cut = 10` 处主干 `firstPoint`、
+净价、C8 与 C9 均为 `true`，连接段读收笔为 `false`。 -/
+theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+    firstPoint dec_t judge .up 10 = true ∧ firstPoint_close dec_t judge .up 10 = false ∧
+    firstPoint_price dec_t judge .up 10 = true ∧ firstPoint_noConnDir dec_t judge .up 10 = true ∧
+    c9 dec_t judge .up 10 = true 
+
+Fm2555CasesWitnesses.lean:9 /-!
+# 研究稿三个数字化回归算例（#2555，Refs #2570）
+
+本模块收纳票 #2555 研究稿 `Cases.lean` 中的三个数字化算例，**仅作回归入库，不作读法选型依据**。
+依 #2555 结论与独审订正表：三个算例中的价格、切点与侧别均为研究者的构造选择，
+**不是缠论博文原文实例的复算**：
+
+1. `ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree`：
+   以第 54 课 `d1 = g2` 情形为蓝本构造的深度 0 输入（截到 `g3`，未覆盖 `d2 = g4`），
+   中枢核为 `[160, 160]`；在 `cut = 4` 处卖侧七种触边候选全真，买侧前三候选全假
+   （买侧七种全假由 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases` 补齐）。
+   原文仅称该段属震荡，未在该切点明定震荡卖点。
+2. `ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree`：
+   四组 3 段奇数块构造的深度 1 规范塔示意，本定理核验合法与规范性、中枢核为 `[150, 165]`，
+   在 `cut = 4` 买侧七种触边候选全真、卖侧前三候选全假（卖侧七种全假见
+   `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。
+   第 54 课原文 `d7g7` 向上且三卖与否随分解而变，本例不对应 `d7g7` 的数字化复算。
+3. `ChanTest.Fm2555CasesWitnesses.case033_d1_all_agree`：
+   基于 28 段构造输入 `path033_d1` 与默认 `carryNineRule` 的深度 1 算例（九个 3 段奇数块、恒真力度判定、下跌买侧），
+   C1 至 C8 在 `cut = 9` 买侧全真、卖侧前三候选全假（卖侧八种全假与非规范性由
+   `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases` 核验）。
+   **特别说明**：本例所用的塔 `ChanTest.Fm2555CasesWitnesses.tower033_cn` 满足 `ValidDecomp = true`，
+   但**不是规范塔**（`IsCanonical = false`）。
+-/
+
+
+Fm2555CasesWitnesses.lean:46 /-! ### 回归算例 1（深度 0 单点核构造输入） -/
+
+
+Fm2555CasesWitnesses.lean:72 /-- 来源研究稿 `Research2555/Cases.lean`（`case054_d0_all_agree`），仅作回归。
+构造的深度 0 单点核输入（非原文实例复算）：中枢核 `[160, 160]`，
+`cut = 4` 处卖侧 C1 至 C7 全为 `true`，买侧 C1 至 C3 为 `false`
+（买侧七项全假见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+theorem case054_d0_all_agree :
+    z054_d0.core = ⟨160, 160, by decide⟩ ∧
+    oscillationPoint_open decomp054_d0 .down 4 = true ∧
+    oscillationPoint_close decomp054_d0 .down 4 = true ∧
+    oscillationPoint_price decomp054_d0 .down 4 = true ∧
+    oscillationPoint_openClose decomp054_d0 .down 4 = true ∧
+    oscillationPoint_openPrice decomp054_d0 .down 4 = true ∧
+    oscillationPoint_closePrice decomp054_d0 .down 4 = true ∧
+    oscillationPoint_allThree decomp054_d0 .down 4 = true ∧
+    oscillationPoint_open decomp054_d0 .up 4 = false ∧
+    oscillationPoint_close decomp054_d0 .up 4 = false ∧
+    oscillationPoint_price decomp054_d0 .up 4 = false 
+
+Fm2555CasesWitnesses.lean:89 /-! ### 回归算例 2（深度 1 四组 3 段奇数块示意） -/
+
+
+Fm2555CasesWitnesses.lean:120 /-- 来源研究稿 `Research2555/Cases.lean`（`case054_d1_all_agree`），仅作回归。
+构造的四组 3 段奇数块深度 1 规范塔示意（非第 54 课 `d7g7` 原文实例复算）：中枢核 `[150, 165]`，
+`cut = 4` 处买侧 C1 至 C7 全为 `true`，卖侧 C1 至 C3 为 `false`
+（卖侧七项全假见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+theorem case054_d1_all_agree :
+    ValidDecomp tower054_d1 = true ∧ IsCanonical tower054_d1 = true ∧
+    z054_d1.core = ⟨150, 165, by decide⟩ ∧
+    oscillationPoint_open decomp054_d1 .up 4 = true ∧
+    oscillationPoint_close decomp054_d1 .up 4 = true ∧
+    oscillationPoint_price decomp054_d1 .up 4 = true ∧
+    oscillationPoint_openClose decomp054_d1 .up 4 = true ∧
+    oscillationPoint_openPrice decomp054_d1 .up 4 = true ∧
+    oscillationPoint_closePrice decomp054_d1 .up 4 = true ∧
+    oscillationPoint_allThree decomp054_d1 .up 4 = true ∧
+    oscillationPoint_open decomp054_d1 .down 4 = false ∧
+    oscillationPoint_close decomp054_d1 .down 4 = false ∧
+    oscillationPoint_price decomp054_d1 .down 4 = false 
+
+Fm2555CasesWitnesses.lean:138 /-! ### 回归算例 3（深度 1 九个 3 段奇数块构造算例，塔合法但非规范） -/
+
+
+Fm2555CasesWitnesses.lean:186 /-- 来源研究稿 `Research2555/Cases.lean`（`case033_d1_all_agree`），仅作回归。
+基于 28 段构造输入 `path033_d1` 的深度 1 下跌侧恒真力度算例（非第 33 课原文实例复算）：所用塔 `tower033_cn` 合法
+（`ValidDecomp = true`）但不是规范塔（`IsCanonical = false`，见
+`ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）；
+`cut = 9` 买侧 C1 至 C8 全为 `true`，卖侧 C1 至 C3 为 `false`
+（卖侧八项全假亦见 `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`）。 -/
+theorem case033_d1_all_agree :
+    ValidDecomp tower033_cn = true ∧
+    firstPoint_open decomp033_cn trueJudge .up 9 = true ∧
+    firstPoint_close decomp033_cn trueJudge .up 9 = true ∧
+    firstPoint_price decomp033_cn trueJudge .up 9 = true ∧
+    firstPoint_openClose decomp033_cn trueJudge .up 9 = true ∧
+    firstPoint_openPrice decomp033_cn trueJudge .up 9 = true ∧
+    firstPoint_closePrice decomp033_cn trueJudge .up 9 = true ∧
+    firstPoint_allThree decomp033_cn trueJudge .up 9 = true ∧
+    firstPoint_noConnDir decomp033_cn trueJudge .up 9 = true ∧
+    firstPoint_open decomp033_cn trueJudge .down 9 = false ∧
+    firstPoint_close decomp033_cn trueJudge .down 9 = false ∧
+    firstPoint_price decomp033_cn trueJudge .down 9 = false 
+
+Fm2555CouplingWitnesses.lean:8 /-!
+# 塔接缝耦合、连接段反向分歧与离开段极性错配见证（#2555，Refs #2570）
+
+本模块收纳票 #2555 研究稿 `Consistency.lean` 与独审补证 `Next.lean` 中的四条具体见证：
+
+1. `ChanTest.Fm2555CouplingWitnesses.osc_open_blocks_confirmed_witness`：
+   两座 18 段规范塔（`tOscBlock` 与 `tOscConfirm`）。前者上主干在线震荡买为真、后继段存在，
+   而主干确认版因后继段起笔方向为 `.down` 为假；后者上主干起笔在线为假、收笔在线为真，
+   且触边取收笔或净价配后继起笔的确认买均为真。
+2. `ChanTest.Fm2555CouplingWitnesses.osc_next_restore_23segs`（来源独审 `Next.lean`）：
+   23 段共端折线规范塔（构造切点行 `[0, 3, 6, 14, 22]`，切点 `cut = 3`），保持在线起笔震荡买为真不动，
+   主干确认版（后继读起笔）为假，仅将确认版后继读法改为收笔或净价即变为真（且双净价也为真），
+   证明偶数触边块上在线真而确认假的矛盾也可从后继读法一头消除。
+3. `ChanTest.Fm2555CouplingWitnesses.conn_open_price_vs_close_witness`：
+   49 段规范塔（两枢下标区间 `[(0, 4), (6, 9)]` 另由 `ChanTest.Fm2555MatrixAndExtraWitnesses.probe_conn_twoWindows` 核验），
+   在该见证的买侧切点 10，恒真力度下，以起笔、净价、起价一致或 C8 判定的一买为真，以收笔、C4、C6、C7 判定的一买为假
+   （同一历史绑定 `DivFrame` 接主干真实 `divJudge` 的核验见
+   `ChanTest.Fm2555BridgeFramesWitnesses.P49.verified_t`）。
+4. `ChanTest.Fm2555CouplingWitnesses.leave_open_vs_divJudge_polarity_witness`：
+   56 段有理价规范塔与独立价表 `hPol`。**口径限定**：本见证中传入 `divJudge` 的价格表 `hPol`
+   与粗段分解 `dLeavePolQ` 的端价**不是同一历史**（`ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory`
+   已核验 `dLeavePolQ.steps[0]` 起点端价为 500 而 `hPol[0] = 100`），因此本见证只说明
+   离开段改读起笔时与主干 `divJudge`（按收笔取极性）在**函数输入上的极性错配**，
+   不是同一历史绑定 `DivFrame` 上的行情反例。
+-/
+
+
+Fm2555CouplingWitnesses.lean:46 /-! ### 1. 18 段规范塔：在线震荡买与确认版震荡买对照 -/
+
+
+Fm2555CouplingWitnesses.lean:78 /-- 来源研究稿 `Research2555/Consistency.lean`（`osc_open_blocks_confirmed_witness`）。
+18 段规范塔 `tOscBlock` 上主干在线震荡买为真、后继段存在而主干确认版为假；
+对照 18 段规范塔 `tOscConfirm` 上主干起笔在线为假、收笔在线为真，且触边取收笔或净价配后继起笔的确认买均为真。 -/
+theorem osc_open_blocks_confirmed_witness :
+    (baseOscBlock.items.length = 18 ∧
+      ValidDecomp tOscBlock = true ∧ IsCanonical tOscBlock = true ∧
+      readOpen dOscBlock 2 = some .down ∧ readClose dOscBlock 2 = some .up ∧
+      readPrice dOscBlock 2 = some .down ∧ readOpen dOscBlock 3 = some .down ∧
+      isOscillationBuy dOscBlock 3 = true ∧
+      (dOscBlock.steps[3]?).isSome = true ∧
+      isConfirmedOscillationBuy dOscBlock 3 = false ∧
+      oscillationPoint_close dOscBlock .up 3 = false) ∧
+    (baseOscConfirm.items.length = 18 ∧
+      ValidDecomp tOscConfirm = true ∧ IsCanonical tOscConfirm = true ∧
+      readOpen dOscConfirm 2 = some .up ∧ readClose dOscConfirm 2 = some .down ∧
+      readPrice dOscConfirm 2 = some .down ∧ readOpen dOscConfirm 3 = some .up ∧
+      isOscillationBuy dOscConfirm 3 = false ∧
+      oscillationPoint_close dOscConfirm .up 3 = true ∧
+      confirmedOscBuyWith readClose readOpen dOscConfirm 3 = true ∧
+      confirmedOscBuyWith readPrice readOpen dOscConfirm 3 = true) 
+
+Fm2555CouplingWitnesses.lean:99 /-! ### 2. 23 段规范塔：保持在线起笔不动、仅改确认后继读法恢复确认（来源独审 `Next.lean`） -/
+
+
+Fm2555CouplingWitnesses.lean:111 /-- 来源独审补证 `Next.lean`（`Audit2555.Next.restore`）。
+23 段共端折线规范塔上，`cut = 3` 处在线起笔震荡买为真、主干确认版（后继起笔）为假，
+而保持在线读法不动、仅将后继读法改为收笔或净价即可使确认买变为真（双净价亦为真）。 -/
+theorem osc_next_restore_23segs :
+    baseOscNext23.items.length = 23 ∧ ValidDecomp tOscNext23 = true ∧ IsCanonical tOscNext23 = true ∧
+    readOpen dOscNext23 2 = some .down ∧ readClose dOscNext23 2 = some .up ∧ readPrice dOscNext23 2 = some .down ∧
+    readOpen dOscNext23 3 = some .down ∧ readClose dOscNext23 3 = some .up ∧ readPrice dOscNext23 3 = some .up ∧
+    oscillationPoint_open dOscNext23 .up 3 = true ∧ isConfirmedOscillationBuy dOscNext23 3 = false ∧
+    confirmedOscBuyWith readOpen readClose dOscNext23 3 = true ∧
+    confirmedOscBuyWith readOpen readPrice dOscNext23 3 = true ∧
+    confirmedOscBuyWith readPrice readPrice dOscNext23 3 = true 
+
+Fm2555CouplingWitnesses.lean:123 /-! ### 3. 49 段规范塔：连接段读起笔与净价为真而读收笔为假 -/
+
+
+Fm2555CouplingWitnesses.lean:147 /-- 测试夹具：由输入 49 段塔构造深度 1 完成块 `[0, 10)` 与两枢 `[0, 4)`、`[6, 9)` 的分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555CouplingWitnesses.lean:202 /-- 来源研究稿 `Research2555/Consistency.lean`（`conn_open_price_vs_close_witness`）。
+在该 49 段见证的买侧切点 10，恒真力度下，以起笔、净价、起价一致或 C8 判定的一买为真，
+以收笔、C4、C6、C7 判定的一买为假（同时核验长度 49、合法与规范性，以及段 4 与段 5 的起收净读数）。 -/
+theorem conn_open_price_vs_close_witness :
+    baseConnOpenOnly.items.length = 49 ∧
+    ValidDecomp tConnOpenOnly = true ∧ IsCanonical tConnOpenOnly = true ∧
+    readOpen dConnOpenOnly 4 = some .up ∧ readClose dConnOpenOnly 4 = some .up ∧ readPrice dConnOpenOnly 4 = some .up ∧
+    readOpen dConnOpenOnly 5 = some .down ∧ readClose dConnOpenOnly 5 = some .up ∧ readPrice dConnOpenOnly 5 = some .down ∧
+    firstPoint_open dConnOpenOnly trueJudge .up 10 = true ∧
+    firstPoint_close dConnOpenOnly trueJudge .up 10 = false ∧
+    firstPoint_price dConnOpenOnly trueJudge .up 10 = true ∧
+    firstPoint_openClose dConnOpenOnly trueJudge .up 10 = false ∧
+    firstPoint_openPrice dConnOpenOnly trueJudge .up 10 = true ∧
+    firstPoint_closePrice dConnOpenOnly trueJudge .up 10 = false ∧
+    firstPoint_allThree dConnOpenOnly trueJudge .up 10 = false ∧
+    firstPoint_noConnDir dConnOpenOnly trueJudge .up 10 = true 
+
+Fm2555CouplingWitnesses.lean:219 /-! ### 4. 56 段规范塔与独立价表：函数输入上的离开段与 `divJudge` 极性错配 -/
+
+
+Fm2555CouplingWitnesses.lean:221 /-- 测试夹具：恒等价格势（供 56 段极性错配见证的 `divJudge` 使用）。 -/
+
+
+Fm2555CouplingWitnesses.lean:223 /-- 测试夹具：端点差力度配方（供 56 段极性错配见证的 `divJudge` 使用）。 -/
+
+
+Fm2555CouplingWitnesses.lean:248 /-- 测试夹具：由输入 56 段有理价塔构造深度 1 完成块 `[0, 10)` 与两枢 `[0, 4)`、`[6, 9)` 的分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555CouplingWitnesses.lean:303 /-- 独立构造的价格表（长度 56），与 `dLeavePolQ` 的粗段端价不是同一历史。 -/
+
+
+Fm2555CouplingWitnesses.lean:310 /-- 来源研究稿 `Research2555/Consistency.lean`（`leave_open_vs_divJudge_polarity_witness`）。
+56 段有理价规范塔 `tLeavePolQ` 上离开段 9 起笔 `.down`、收笔 `.up`。
+注意：`hPol` 与 `dLeavePolQ` 的粗段端价不是同一历史（见
+`ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory`）；
+本定理仅展示函数输入上的极性错配：当 `firstPointWith` 离开段改读 `readOpen` 而 `divJudge` 按主干读
+`closingDir?` 时，买侧在 `hPol` 上求值为 `true`，而离开段读收笔的 `firstPoint_open` 为 `false`。 -/
+theorem leave_open_vs_divJudge_polarity_witness :
+    baseLeavePolQ.items.length = 56 ∧
+    ValidDecomp tLeavePolQ = true ∧ IsCanonical tLeavePolQ = true ∧
+    readOpen dLeavePolQ 9 = some .down ∧
+    dLeavePolQ.closingDir? 9 = some .up ∧
+    firstPointWith readOpen readOpen dLeavePolQ (divJudge dispRecipe .strict hPol) .up 10 = true ∧
+    firstPoint_open dLeavePolQ (divJudge dispRecipe .strict hPol) .up 10 = false 
+
+Fm2555JoinedFrameWitnesses.lean:9 /-!
+# 79 段规范塔第 7 与第 8 组同一历史绑定 `DivFrame` 与主干真实 `divJudge` 核验（#2555，Refs #2570）
+
+本模块收纳票 #2555 独审补证 `JoinedFrame.lean` 中的同一历史绑定帧见证：
+将 79 段非退化共端折线放入有理价历史 `prices`，以每条底层段 `[i, i + 1]` 绑定历史，
+在 `carryNineRule` 第 7 组（`seeded`、`mayIncludeFirst`、`searchLead = true`）与第 8 组
+（`searchLead = false`）两座深度 1 规范塔上经 `Chan.Defs.Signal.Decomposition.ofTowerStage?`
+提取分解并构造 `Chan.Defs.Dynamics.DivFrame`，接主干真实 `Chan.Defs.Dynamics.divJudge`
+（价格势 `fun _ x => x`、端点差 `.endpointDiff`、`.interiorOnly` 与 `.strict`）：
+
+- `ChanTest.Fm2555JoinedFrameWitnesses.history`：核验 79 段有理价折线共端、连续来源下标与严格非退化；
+- `ChanTest.Fm2555JoinedFrameWitnesses.frame_t` 与 `ChanTest.Fm2555JoinedFrameWitnesses.verified_t`：
+  组 7 上买侧 `cut = 9` 处主干 `firstPoint`、净价、C8 与 C9 均为 `true`，连接段读收笔为 `false`；
+- `ChanTest.Fm2555JoinedFrameWitnesses.frame_f` 与 `ChanTest.Fm2555JoinedFrameWitnesses.verified_f`：
+  组 8 上同样成立。
+
+本见证不宣称 79 段是第 7、8 组规则下的最短长度。
+-/
+
+
+Fm2555JoinedFrameWitnesses.lean:54 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.history`）。
+核验 79 段有理价折线共端、连续来源下标与严格非退化。 -/
+theorem history : base.items.length = 79 ∧
+    (base.items.zip base.items.tail).all
+      (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧
+    base.items.all
+      (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true 
+
+Fm2555JoinedFrameWitnesses.lean:67 /-- 测试夹具：由输入 79 段有理价塔构造深度 1 分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555JoinedFrameWitnesses.lean:120 /-- 测试夹具：恒等价格势（供 79 段同一历史绑定帧的 `divJudge` 使用）。 -/
+
+
+Fm2555JoinedFrameWitnesses.lean:128 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.frame_t`）。
+79 段有理价规范塔在组 7 下与 `prices` 同一历史绑定的 `DivFrame`。 -/
+
+
+Fm2555JoinedFrameWitnesses.lean:139 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.verified_t`）。
+组 7 同一历史绑定帧接主干真实 `divJudge`，买侧 `cut = 9` 处主干 `firstPoint`、净价、C8 与 C9 均为 `true`，
+连接段读收笔为 `false`。 -/
+theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+    firstPoint dec_t judge .up 9 = true ∧ firstPoint_close dec_t judge .up 9 = false ∧
+    firstPoint_price dec_t judge .up 9 = true ∧ firstPoint_noConnDir dec_t judge .up 9 = true ∧
+    c9 dec_t judge .up 9 = true 
+
+Fm2555JoinedFrameWitnesses.lean:150 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.frame_f`）。
+79 段有理价规范塔在组 8 下与 `prices` 同一历史绑定的 `DivFrame`。 -/
+
+
+Fm2555JoinedFrameWitnesses.lean:161 /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.verified_f`）。
+组 8 同一历史绑定帧接主干真实 `divJudge`，买侧 `cut = 9` 处主干 `firstPoint`、净价、C8 与 C9 均为 `true`，
+连接段读收笔为 `false`。 -/
+theorem verified_f : ValidDecomp towerf = true ∧ IsCanonical towerf = true ∧
+    firstPoint dec_f judge .up 9 = true ∧ firstPoint_close dec_f judge .up 9 = false ∧
+    firstPoint_price dec_f judge .up 9 = true ∧ firstPoint_noConnDir dec_f judge .up 9 = true ∧
+    c9 dec_f judge .up 9 = true 
+
+Fm2555MatrixAndExtraWitnesses.lean:7 /-!
+# 独审矩阵核对、反侧全假、F2 第二层反例与独立历史检查（#2555，Refs #2570）
+
+本模块收纳票 #2555 独审补证 `Probe.lean` 与 `Extra.lean` 中的七条回归与核对定理：
+
+1. `ChanTest.Fm2555MatrixAndExtraWitnesses.probe_osc_grids`（来源 `Probe.lean` 的 `grids`）：
+   在 10 段、11 段与两座 18 段规范塔上给出触边段与确认后继段（起、收、净）的 `3 × 3` 布尔矩阵。
+2. `ChanTest.Fm2555MatrixAndExtraWitnesses.probe_conn_twoWindows`（来源 `Probe.lean` 的 `twoWindows`）：
+   在 33 段与 49 段规范塔上给出 C1 至 C9 九项真值向量以及两座塔的实际中枢下标区间
+   `[(0, 3), (5, 8)]` 与 `[(0, 4), (6, 9)]`。
+3. `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases`（来源 `Extra.lean` 的 `negativeCases`）：
+   三组价格、侧别与切点是构造选择，不是原文实例的复算，仅作回归。
+   反侧分别有 7、7、8 项全假；033 的塔（`ChanTest.Fm2555CasesWitnesses.tower033_cn`）合法但非规范（`IsCanonical = false`）。
+4. `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_sellAbsent`（来源 `Extra.lean` 的 `sellAbsent`）：
+   核验 10 段与 11 段三粗段账本卖侧七项全假、粗段数为 3，并核验两座 18 段塔第 3 粗段的起收净方向。
+5. `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_combinationTable`（来源 `Extra.lean` 的 `table`）：
+   固定后继起笔、离开收笔时，六组连接段与触边段读法组合在五座账本上的可重复布尔表
+   （不同账本上的读数不拼成同一切点的并发信号）。
+6. `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_f2Deep`（来源 `Extra.lean` 的 `f2Deep`）：
+   `F2` 第二层反例。在规范塔 `ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_t` 第二层，
+   底层真实收笔 `closingDir? 2 0` 为 `some .down`，而第 1 层末子段 2 起笔为 `some .up`、收笔为 `some .down`
+   （说明若将收笔下沉为段字段，粗化必须递归传递末子段的收笔，而非末子段的起笔）；
+   另确认偶数块 `dOscBlock` 段 2 上 C5（`readOpenPrice`）有值 `some .down`（非在一切偶数块上恒返回 `none`）。
+7. `ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory`（来源 `Extra.lean` 的 `independentHistory`）：
+   核验 56 段极性见证中 `dLeavePolQ.steps[0]` 的 `(source.first, entry)` 为 `(0, 500)` 而 `hPol[0]` 为 `100`
+   （两者非同一历史），且 `hPol.take 55` 上窗口 `[14, 30]` 与 `[51, 54]` 满足顶侧新高、不满足底侧新低。
+-/
+
+
+Fm2555MatrixAndExtraWitnesses.lean:61 /-- 来源独审补证 `Probe.lean`（`Audit2555.grids`）。
+四座规范塔上触边段与确认后继段（起、收、净）的 `3 × 3` 在线与确认买矩阵。 -/
+theorem probe_osc_grids :
+    agrid dSLSearch0 =
+      [[(false, false), (false, false), (false, false)],
+       [(true, false), (true, false), (true, false)],
+       [(true, false), (true, false), (true, false)]] ∧
+    agrid dCN_cb_may_t = agrid dSLSearch0 ∧
+    agrid dOscBlock =
+      [[(true, false), (true, false), (true, false)],
+       [(false, false), (false, false), (false, false)],
+       [(true, false), (true, false), (true, false)]] ∧
+    agrid dOscConfirm =
+      [[(false, false), (false, false), (false, false)],
+       [(true, true), (true, true), (true, true)],
+       [(true, true), (true, true), (true, true)]] 
+
+Fm2555MatrixAndExtraWitnesses.lean:78 /-- 来源独审补证 `Probe.lean`（`Audit2555.twoWindows`）。
+33 段与 49 段规范塔在恒真力度判定下的 C1 至 C9 九项真值向量及两枢区间核对。 -/
+theorem probe_conn_twoWindows :
+    connNine dFP33_def 9 = [false, true, true, false, false, true, false, true, true] ∧
+    connNine dConnOpenOnly 10 = [true, false, true, false, true, false, false, true, true] ∧
+    dFP33_def.ledger.centers.map (fun z => (z.start, z.stop)) = [(0, 3), (5, 8)] ∧
+    dConnOpenOnly.ledger.centers.map (fun z => (z.start, z.stop)) = [(0, 4), (6, 9)] 
+
+Fm2555MatrixAndExtraWitnesses.lean:96 /-- 来源独审补证 `Extra.lean`（`Audit2555.Extra.negativeCases`）。
+三组价格、侧别与切点是构造选择，不是原文实例的复算，仅作回归。
+反侧分别有 7、7、8 项全假；033 的塔（`tower033_cn`）合法但非规范（`IsCanonical = false`）。 -/
+theorem extra_negativeCases :
+    rOsc decomp054_d0 .up 4 = List.replicate 7 false ∧
+    rOsc decomp054_d1 .down 4 = List.replicate 7 false ∧
+    rConn decomp033_cn .down 9 = List.replicate 8 false ∧
+    IsCanonical tower033_cn = false 
+
+Fm2555MatrixAndExtraWitnesses.lean:105 /-- 来源独审补证 `Extra.lean`（`Audit2555.Extra.sellAbsent`）。
+核验 10 段与 11 段三粗段账本卖侧七项全假，以及两座 18 段规范塔后继段 3 的起收净方向。 -/
+theorem extra_sellAbsent :
+    rOsc dSLSearch0 .down 3 = List.replicate 7 false ∧
+    rOsc dCN_cb_may_t .down 3 = List.replicate 7 false ∧
+    dSLSearch0.steps.length = 3 ∧ dCN_cb_may_t.steps.length = 3 ∧
+    readOpen dOscBlock 3 = some .down ∧ readClose dOscBlock 3 = some .down ∧ readPrice dOscBlock 3 = some .down ∧
+    readOpen dOscConfirm 3 = some .up ∧ readClose dOscConfirm 3 = some .up ∧ readPrice dOscConfirm 3 = some .up 
+
+Fm2555MatrixAndExtraWitnesses.lean:115 /-- 六行组合对照表构造器：固定后继起笔、离开收笔，分别在五座独立账本上求值。 -/
+
+
+Fm2555MatrixAndExtraWitnesses.lean:128 /-- 来源独审补证 `Extra.lean`（`Audit2555.Extra.table`）。
+六组连接段与触边段读法在五座独立账本上的布尔对照表。 -/
+theorem extra_combinationTable :
+    comboSix =
+      [[false, true, true, false, false, false, true, false],
+       [true, false, false, false, true, true, true, false],
+       [true, true, true, false, true, true, false, false],
+       [true, true, false, false, true, true, true, false],
+       [true, true, true, false, true, true, false, false],
+       [true, false, false, false, true, true, false, false]] 
+
+Fm2555MatrixAndExtraWitnesses.lean:139 /-- 来源独审补证 `Extra.lean`（`Audit2555.Extra.f2Deep`）。
+`F2` 第二层反例（规范塔第二层真收为 `.down` 而末子段起笔为 `.up`），并确认偶数块上 `readOpenPrice` 可返回有值。 -/
+theorem extra_f2Deep :
+    tCN_sd_may_t.closingDir? 2 0 = some .down ∧
+    readOpen dCN_sd_may_t 2 = some .up ∧ readClose dCN_sd_may_t 2 = some .down ∧
+    readOpenPrice dOscBlock 2 = some .down 
+
+Fm2555MatrixAndExtraWitnesses.lean:146 /-- 来源独审补证 `Extra.lean`（`Audit2555.Extra.independentHistory`）。
+核验 56 段极性见证中 `dLeavePolQ` 首段端价（500）与 `hPol[0]`（100）不属于同一历史，
+以及 `hPol.take 55` 上窗口 `[14, 30]` 与 `[51, 54]` 创新高而不创新低。 -/
+theorem extra_independentHistory :
+    dLeavePolQ.steps[0]?.map (fun s => (s.source.first, s.entry)) = some (0, 500) ∧
+    hPol[0]? = some 100 ∧
+    Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .up ⟨14, 30, by decide⟩ ⟨51, 54, by decide⟩ = true ∧
+    Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .down ⟨14, 30, by decide⟩ ⟨51, 54, by decide⟩ = false 
+
+Fm2555OscReachabilityWitnesses.lean:12 /-!
+# 震荡买卖点逐规则可达性见证（深度 1 规范塔，#2555，Refs #2570）
+
+本模块收纳票 #2555 研究稿 `Reachability.lean` 与独审补证 `Delegate.lean` 中，
+主干五族块规则在深度 1 规范塔上因触边段读法不同而翻转震荡买卖点的全部五条见证：
+
+1. `ChanTest.Fm2555OscReachabilityWitnesses.sameLevel0_osc_flat_9segs`：
+   `sameLevelRule 0 noCapRule` 的 9 段平端折线规范塔（该规则深度 1 合法塔有效段起收恒等，见
+   `Chan.Proofs.DirectionReadersReachability.sameLevel0_open_eq_close`；
+   本例翻转起收与净价，配对 9 段下界 `Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_nine`）。
+2. `ChanTest.Fm2555OscReachabilityWitnesses.noCap_osc_13segs`：
+   `noCapRule` 的 13 段折线规范塔，买侧起笔为假、收笔与净价为真。
+3. `ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead0_osc_10segs`：
+   `sameLevelSearchLeadRule 0 noCapRule` 的 10 段折线规范塔，买侧起笔为假、收笔与净价为真
+   （配对 10 段下界 `Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_open_ne_close`；
+   所用 10 段折线与规范塔同 `ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable` 及
+   `ChanTest.Closeout2320Witnesses.oscillationTower_canonical_valid`，此处对接 #2555 候选读取器接口
+   并供 `ChanTest.Fm2555MatrixAndExtraWitnesses` 矩阵核对）。
+4. `ChanTest.Fm2555OscReachabilityWitnesses.carryNine_all8_and_cleanSplit_osc_reachable`：
+   `carryNineRule` 全部八组参数与 `cleanSplitRule` 的逐组深度 1 规范塔见证（第 1 至 7 组及
+   `cleanSplitRule` 为买侧假真真，第 8 组为卖侧真假真）。
+5. `ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead1_delegate_osc_11segs`（来源独审 `Delegate.lean`）：
+   `sameLevelSearchLeadRule 1` 取具体子规则 `carryNineRule CarryNineParams.default` 的 11 段规范塔见证，
+   买侧起笔为假、收笔与净价为真（该见证说明存在具体子规则可达，不声称对任意出偶块子规则均成立）。
+
+上述见证均只记录各候选读法在同一规范塔分解上的真值差异，不判定对错；触边段读法原文未定，并列登记。
+-/
+
+
+Fm2555OscReachabilityWitnesses.lean:51 /-! ### 1. `sameLevelRule 0 noCapRule`（9 段平端折线） -/
+
+
+Fm2555OscReachabilityWitnesses.lean:62 /-- 来源研究稿 `Research2555/Reachability.lean`（`sameLevel0_osc_flat_9segs`）。
+在 `sameLevelRule 0 noCapRule` 的 9 段平端规范塔上，第 2 粗段起笔与收笔均为 `.down`、净价为 `none`，
+买侧 `cut = 3` 处起笔与收笔为 `true`，净价为 `false`。 -/
+theorem sameLevel0_osc_flat_9segs :
+    baseSL0Flat.items.length = 9 ∧
+    ValidDecomp towerSL0Flat = true ∧ IsCanonical towerSL0Flat = true ∧
+    readOpen decompSL0Flat 2 = some .down ∧ readClose decompSL0Flat 2 = some .down ∧
+    readPrice decompSL0Flat 2 = none ∧
+    oscillationPoint_open decompSL0Flat .up 3 = true ∧
+    oscillationPoint_close decompSL0Flat .up 3 = true ∧
+    oscillationPoint_price decompSL0Flat .up 3 = false 
+
+Fm2555OscReachabilityWitnesses.lean:74 /-! ### 2. `noCapRule`（13 段折线） -/
+
+
+Fm2555OscReachabilityWitnesses.lean:85 /-- 来源研究稿 `Research2555/Reachability.lean`（`noCap_osc_13segs`）。
+在 `noCapRule` 的 13 段规范塔上，第 2 粗段起笔为 `.up`、收笔与净价均为 `.down`，
+买侧 `cut = 3` 处起笔为 `false`，收笔与净价为 `true`。 -/
+theorem noCap_osc_13segs :
+    baseNoCap.items.length = 13 ∧
+    ValidDecomp towerNoCap = true ∧ IsCanonical towerNoCap = true ∧
+    readOpen decompNoCap 2 = some .up ∧ readClose decompNoCap 2 = some .down ∧
+    readPrice decompNoCap 2 = some .down ∧
+    oscillationPoint_open decompNoCap .up 3 = false ∧
+    oscillationPoint_close decompNoCap .up 3 = true ∧
+    oscillationPoint_price decompNoCap .up 3 = true 
+
+Fm2555OscReachabilityWitnesses.lean:97 /-! ### 3. `carryNineRule` 八组参数、`cleanSplitRule` 与 `sameLevelSearchLeadRule 0` -/
+
+
+Fm2555OscReachabilityWitnesses.lean:162 /-- 来源研究稿 `Research2555/Reachability.lean`（`sameLevelSearchLead0_osc_10segs`）。
+在 `sameLevelSearchLeadRule 0 noCapRule` 的 10 段规范塔上，第 2 粗段起笔 `.up`、收笔与净价 `.down`，
+买侧 `cut = 3` 处起笔为 `false`，收笔与净价为 `true`。
+所用 10 段折线与规范塔与 `ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable` 重叠，
+本条以 #2555 参数化读取器接口陈述并显式给出长度 10。 -/
+theorem sameLevelSearchLead0_osc_10segs :
+    baseSdMayT.items.length = 10 ∧
+    ValidDecomp tSLSearch0 = true ∧ IsCanonical tSLSearch0 = true ∧
+    readOpen dSLSearch0 2 = some .up ∧ readClose dSLSearch0 2 = some .down ∧
+    readPrice dSLSearch0 2 = some .down ∧
+    oscillationPoint_open dSLSearch0 .up 3 = false ∧
+    oscillationPoint_close dSLSearch0 .up 3 = true ∧
+    oscillationPoint_price dSLSearch0 .up 3 = true 
+
+Fm2555OscReachabilityWitnesses.lean:176 /-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_all8_and_cleanSplit_osc_reachable`）。
+`carryNineRule` 全部八组参数与 `cleanSplitRule` 在深度 1 规范塔上的震荡买卖点翻转见证。 -/
+theorem carryNine_all8_and_cleanSplit_osc_reachable :
+    (ValidDecomp tCN_cb_may_t = true ∧ IsCanonical tCN_cb_may_t = true ∧
+      oscillationPoint_open dCN_cb_may_t .up 3 = false ∧ oscillationPoint_close dCN_cb_may_t .up 3 = true ∧
+      oscillationPoint_price dCN_cb_may_t .up 3 = true) ∧
+    (ValidDecomp tCN_cb_may_f = true ∧ IsCanonical tCN_cb_may_f = true ∧
+      oscillationPoint_open dCN_cb_may_f .up 3 = false ∧ oscillationPoint_close dCN_cb_may_f .up 3 = true ∧
+      oscillationPoint_price dCN_cb_may_f .up 3 = true) ∧
+    (ValidDecomp tCN_cb_req_t = true ∧ IsCanonical tCN_cb_req_t = true ∧
+      oscillationPoint_open dCN_cb_req_t .up 3 = false ∧ oscillationPoint_close dCN_cb_req_t .up 3 = true ∧
+      oscillationPoint_price dCN_cb_req_t .up 3 = true) ∧
+    (ValidDecomp tCN_cb_req_f = true ∧ IsCanonical tCN_cb_req_f = true ∧
+      oscillationPoint_open dCN_cb_req_f .up 3 = false ∧ oscillationPoint_close dCN_cb_req_f .up 3 = true ∧
+      oscillationPoint_price dCN_cb_req_f .up 3 = true) ∧
+    (ValidDecomp tCN_sd_req_t = true ∧ IsCanonical tCN_sd_req_t = true ∧
+      oscillationPoint_open dCN_sd_req_t .up 3 = false ∧ oscillationPoint_close dCN_sd_req_t .up 3 = true ∧
+      oscillationPoint_price dCN_sd_req_t .up 3 = true) ∧
+    (ValidDecomp tCN_sd_req_f = true ∧ IsCanonical tCN_sd_req_f = true ∧
+      oscillationPoint_open dCN_sd_req_f .up 3 = false ∧ oscillationPoint_close dCN_sd_req_f .up 3 = true ∧
+      oscillationPoint_price dCN_sd_req_f .up 3 = true) ∧
+    (ValidDecomp tCN_sd_may_t = true ∧ IsCanonical tCN_sd_may_t = true ∧
+      oscillationPoint_open dCN_sd_may_t .up 3 = false ∧ oscillationPoint_close dCN_sd_may_t .up 3 = true ∧
+      oscillationPoint_price dCN_sd_may_t .up 3 = true) ∧
+    (ValidDecomp tCN_sd_may_f = true ∧ IsCanonical tCN_sd_may_f = true ∧
+      oscillationPoint_open dCN_sd_may_f .down 3 = true ∧ oscillationPoint_close dCN_sd_may_f .down 3 = false ∧
+      oscillationPoint_price dCN_sd_may_f .down 3 = true) ∧
+    (ValidDecomp tClean_osc = true ∧ IsCanonical tClean_osc = true ∧
+      oscillationPoint_open dClean_osc .up 3 = false ∧ oscillationPoint_close dClean_osc .up 3 = true ∧
+      oscillationPoint_price dClean_osc .up 3 = true) 
+
+Fm2555OscReachabilityWitnesses.lean:207 /-! ### 4. `sameLevelSearchLeadRule 1` 具体子规则（11 段折线，来源独审 `Delegate.lean`） -/
+
+
+Fm2555OscReachabilityWitnesses.lean:216 /-- 来源独审补证 `Delegate.lean`（`Audit2555.Delegate.concrete`）。
+基于 11 段折线 `baseCB` 构造的 `sameLevelSearchLeadRule 1 (carryNineRule CarryNineParams.default)` 塔上，
+本定理核验合法与规范性，以及买侧 `cut = 3` 处起笔为 `false`，收笔与净价为 `true`（具体子规则可达见证）。 -/
+theorem sameLevelSearchLead1_delegate_osc_11segs :
+    ValidDecomp tSLSearch1Delegate = true ∧ IsCanonical tSLSearch1Delegate = true ∧
+    oscillationPoint_open dSLSearch1Delegate .up 3 = false ∧
+    oscillationPoint_close dSLSearch1Delegate .up 3 = true ∧
+    oscillationPoint_price dSLSearch1Delegate .up 3 = true 
+
+Fm2555StructureWitnesses.lean:11 /-!
+# 方向读取见证侧候选简写、镜像反例与最短块见证（#2555，Refs #2570）
+
+本模块收纳票 #2555 仅由见证使用的未落地候选读法与简写（均不进 `Chan/Defs/`），
+测试夹具构造函数，以及研究稿 `Structure.lean` 与独审补证 `More.lean` 中的七条具体见证：
+
+1. 见证侧候选定义与简写：
+   - 对照读法 `ChanTest.Fm2555StructureWitnesses.readPriceBiasUp`（平端一律判向上，仅作破坏镜像等变的反例）；
+   - 连接段简写 `firstPointConn`、`firstPoint_open` 至 `firstPoint_allThree`（对应主干 `Chan.Defs.Signal.firstPoint`，
+     在 `(readClose, readOpen)` 下相等见 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`）；
+   - 触边段简写 `oscillationPoint_price` 至 `oscillationPoint_allThree`（对应主干 `Chan.Defs.Signal.oscillationPoint`，
+     在 `readOpen` 下相等见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`）；
+   - 活性假设简写 `LivenessHyp_open` 至 `LivenessHyp_allThree`（对应主干 `Chan.Hypotheses.LivenessHyp`，
+     在 `(readOpen, true)` 下等价见 `Chan.Proofs.DirectionReadersDefs.livenessHypWith_main_iff`）。
+2. 镜像反例：
+   - `ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirror`：在平端段 `entry = exit = 10` 上，
+     原序与对偶序的平端偏多分支均返回 `.up`；
+   - `ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirrorEquiv`：在成对合法分解上否证
+     `Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv`
+     （被排除的是不随镜像翻转的平端固定偏置，不是 C1 至 C9）。
+3. 深度 0 平端反例：`ChanTest.Fm2555StructureWitnesses.depth0_flat_price_ne_open`
+   在具体的深度 0 分解 `d0FlatDecomp` 上，买侧切点 3 以起笔或收笔判断为真，以净价判断为假。
+4. 奇数块净价反例（订正「奇数块三者必一致」的说法）：
+   - `ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open`：`sameLevelRule 0 noCapRule`
+     规范塔上端价 `10, 20, 5, 10` 的 3 段块，起笔向上、收笔向上、净价无方向（`none`），配对 3 段下界
+     `Chan.Proofs.DirectionReadersStructure.min_base_len_block_three`；
+   - `ChanTest.Fm2555StructureWitnesses.odd5_zigzag_lead_price_opp_open`：默认 `carryNineRule`
+     规范塔上端价 `20, 25, 10, 14, 11, 18, 16` 的头 5 段块，起笔向上、收笔向上、净价向下。
+5. 最短 4 段块见证（配对 4 段下界 `Chan.Proofs.DirectionReadersStructure.min_base_len_open_ne_close_block`）：
+   - `ChanTest.Fm2555StructureWitnesses.shortest4_all_three_distinct`：4 段规范塔上起笔向上、收笔向下、净价无方向；
+   - `ChanTest.Fm2555StructureWitnesses.shortest4_open_eq_price_ne_close`：4 段规范塔上起笔与净价向上、收笔向下。
+-/
+
+
+Fm2555StructureWitnesses.lean:61 /-- #2555 见证侧对照候选（平端偏多净价方向，未落地）：将 `entry ≤ exit` 统一判为 `.up`、
+`exit < entry` 判为 `.down`，仅用于演示固定偏置不满足镜像等变（见
+`ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirror` 与
+`ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirrorEquiv`）。 -/
+
+
+Fm2555StructureWitnesses.lean:69 /-- #2555 见证侧未落地简写：离开段固定沿用主干收笔 `readClose`、仅参数化连接段方向的一类买卖点。
+主干现行声明为 `Chan.Defs.Signal.firstPoint`，在 `readOpen` 处相等见
+`Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`。 -/
+
+
+Fm2555StructureWitnesses.lean:74 /-- #2555 见证侧未落地简写（连接段读 C1 起笔，等价于主干 `Chan.Defs.Signal.firstPoint`）。 -/
+
+
+Fm2555StructureWitnesses.lean:78 /-- #2555 见证侧未落地简写（连接段读 C2 收笔；主干为 `Chan.Defs.Signal.firstPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:82 /-- #2555 见证侧未落地简写（连接段读 C3 净价；主干为 `Chan.Defs.Signal.firstPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:86 /-- #2555 见证侧未落地简写（连接段读 C4 起收一致；主干为 `Chan.Defs.Signal.firstPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:90 /-- #2555 见证侧未落地简写（连接段读 C5 起价一致；主干为 `Chan.Defs.Signal.firstPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:94 /-- #2555 见证侧未落地简写（连接段读 C6 收价一致；主干为 `Chan.Defs.Signal.firstPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:98 /-- #2555 见证侧未落地简写（连接段读 C7 三者全一致；主干为 `Chan.Defs.Signal.firstPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:102 /-- #2555 见证侧未落地简写（触边段读 C3 净价；主干为 `Chan.Defs.Signal.oscillationPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:106 /-- #2555 见证侧未落地简写（触边段读 C4 起收一致；主干为 `Chan.Defs.Signal.oscillationPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:110 /-- #2555 见证侧未落地简写（触边段读 C5 起价一致；主干为 `Chan.Defs.Signal.oscillationPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:114 /-- #2555 见证侧未落地简写（触边段读 C6 收价一致；主干为 `Chan.Defs.Signal.oscillationPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:118 /-- #2555 见证侧未落地简写（触边段读 C7 三者全一致；主干为 `Chan.Defs.Signal.oscillationPoint`，原文未定，并列登记）。 -/
+
+
+Fm2555StructureWitnesses.lean:122 /-- #2555 见证侧未落地简写（活性假设起笔加路径严不等，等价于主干 `Chan.Hypotheses.LivenessHyp`，
+见 `Chan.Proofs.DirectionReadersDefs.livenessHypWith_main_iff`）。 -/
+
+
+Fm2555StructureWitnesses.lean:126 /-- #2555 见证侧未落地简写（活性假设收笔加路径严不等；主干 `Chan.Hypotheses.LivenessHyp` 不改）。 -/
+
+
+Fm2555StructureWitnesses.lean:129 /-- #2555 见证侧未落地简写（活性假设仅净价；主干 `Chan.Hypotheses.LivenessHyp` 不改）。 -/
+
+
+Fm2555StructureWitnesses.lean:132 /-- #2555 见证侧未落地简写（活性假设三者全一致加路径严不等；主干 `Chan.Hypotheses.LivenessHyp` 不改）。 -/
+
+
+Fm2555StructureWitnesses.lean:139 /-- 测试夹具：由单步下标与起止整数价构造 `Seg Int`，`source` 为单点 `[i, i]`。 -/
+
+
+Fm2555StructureWitnesses.lean:147 /-- 测试夹具：将整数折线端价序列转为相邻段列表。 -/
+
+
+Fm2555StructureWitnesses.lean:151 /-- 测试夹具：由单步下标与起止有理价构造 `Seg ℚ`，`source` 为单点 `[i, i]`。 -/
+
+
+Fm2555StructureWitnesses.lean:159 /-- 测试夹具：将有理数折线端价序列转为相邻段列表。 -/
+
+
+Fm2555StructureWitnesses.lean:163 /-- 测试夹具：恒真力度判定（多态，对应独审 `Audit2555.tj`）。 -/
+
+
+Fm2555StructureWitnesses.lean:166 /-- 测试夹具：由单层塔（深度 1 为顶层，含前 3 粗段构成的中枢 `[0, 3)`）经 `ofTowerStage?` 构造无完成块震荡分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555StructureWitnesses.lean:225 /-- 测试夹具：由双层塔（深度 1 含 1 个 3 段完成块 `[0, 3)` 且 `origin = 0`）经 `ofTowerStage?` 构造震荡分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555StructureWitnesses.lean:312 /-- 测试夹具：平端段（`range = [5, 15]`、`entry = exit = 10`）。 -/
+
+
+Fm2555StructureWitnesses.lean:316 /-- 来源研究稿 `Research2555/Structure.lean`（`readPriceBiasUp_not_mirror`）。
+在平端段 `flatSeg`（`entry = exit = 10`）及其对偶段 `dualSeg flatSeg` 上，
+平端一律判向上的比较式两端均取 `.up`，与 `.up.flip` 不等。 -/
+theorem readPriceBiasUp_not_mirror :
+    (if flatSeg.exit < flatSeg.entry then Dir.down else Dir.up) = .up ∧
+    (if (dualSeg flatSeg).exit < (dualSeg flatSeg).entry then Dir.down else Dir.up) = .up ∧
+    Dir.up ≠ Dir.up.flip 
+
+Fm2555StructureWitnesses.lean:324 /-- 测试夹具（来源独审 `More.lean` 的 `small`）：将单段 `s` 包装为深度 0 合法分解，供镜像反例使用。 -/
+
+
+Fm2555StructureWitnesses.lean:343 /-- 来源独审补证 `More.lean`（`Audit2555.More.biasNotMirror`）。
+在成对合法镜像分解 `smallDecomp Int flatSeg` 与 `smallDecomp (OrderDual Int) (dualSeg flatSeg)` 上，
+直接否证 `Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv` 对 `readPriceBiasUp` 成立。
+被排除的是不随镜像翻转的平端固定偏置，不是 C1 至 C9。 -/
+theorem readPriceBiasUp_not_mirrorEquiv :
+    ¬ ReaderMirrorEquiv (readPriceBiasUp (P 
+
+Fm2555StructureWitnesses.lean:387 /-- 来源研究稿 `Research2555/Structure.lean`（`depth0_flat_price_ne_open`）。
+在具体的深度 0 分解 `d0FlatDecomp`（其第 2 段构造为平端 `entry = exit = 0`）上，本定理核验 `depth = 0`、
+第 2 段起笔与收笔为 `some .down`、净价为 `none`，且买侧切点 3 以起笔或收笔判断为真，以净价判断为假。 -/
+theorem depth0_flat_price_ne_open :
+    d0FlatDecomp.depth = 0 ∧
+    readOpen d0FlatDecomp 2 = some .down ∧
+    readClose d0FlatDecomp 2 = some .down ∧
+    readPrice d0FlatDecomp 2 = none ∧
+    oscillationPoint_open d0FlatDecomp .up 3 = true ∧
+    oscillationPoint_close d0FlatDecomp .up 3 = true ∧
+    oscillationPoint_price d0FlatDecomp .up 3 = false 
+
+Fm2555StructureWitnesses.lean:409 /-- 来源研究稿 `Research2555/Structure.lean`（`odd3_zigzag_flat_price_ne_open`）。
+在 `sameLevelRule 0 noCapRule` 的规范塔上，3 段折线 `10, 20, 5, 10` 的奇数块起笔与收笔均为 `.up`，
+净价方向为 `none`；表明奇数块仅保证起收相同，不保证净价同向，并与 3 段下界
+`Chan.Proofs.DirectionReadersStructure.min_base_len_block_three` 配对。 -/
+theorem odd3_zigzag_flat_price_ne_open :
+    odd3FlatBase.items.length = 3 ∧
+    ValidDecomp odd3FlatTower = true ∧ IsCanonical odd3FlatTower = true ∧
+    (((odd3FlatTower.stages?).get (by decide)).2.items[0]?.map Seg.dir) = some .up ∧
+    odd3FlatTower.closingDir? 1 0 = some .up ∧
+    (((odd3FlatTower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = none 
+
+Fm2555StructureWitnesses.lean:428 /-- 来源研究稿 `Research2555/Structure.lean`（`odd5_zigzag_lead_price_opp_open`）。
+在默认 `carryNineRule` 与构造输入（端价 `20, 25, 10, 14, 11, 18, 16`、切点行 `[0, 5]`）构成的塔上，
+本定理核验合法与规范性，以及第 0 粗段起笔与收笔为 `some .up`、净价方向为 `some .down`（与起收笔相反）。 -/
+theorem odd5_zigzag_lead_price_opp_open :
+    ValidDecomp odd5OppTower = true ∧ IsCanonical odd5OppTower = true ∧
+    (odd5OppStage.2.items[0]?.map Seg.dir) = some .up ∧
+    odd5OppTower.closingDir? 1 0 = some .up ∧
+    (odd5OppStage.2.items[0]?.bind Seg.priceDir?) = some .down 
+
+Fm2555StructureWitnesses.lean:446 /-- 来源研究稿 `Research2555/Structure.lean`（`shortest4_all_three_distinct`）。
+4 段规范塔（`[5, 20, 12, 18, 5]`）上起笔 `.up`、收笔 `.down`、净价 `none` 三者两两不同，
+与 4 段下界 `Chan.Proofs.DirectionReadersStructure.min_base_len_open_ne_close_block` 配对。 -/
+theorem shortest4_all_three_distinct :
+    even4All3Base.items.length = 4 ∧
+    ValidDecomp even4All3Tower = true ∧ IsCanonical even4All3Tower = true ∧
+    (((even4All3Tower.stages?).get (by decide)).2.items[0]?.map Seg.dir) = some .up ∧
+    even4All3Tower.closingDir? 1 0 = some .down ∧
+    (((even4All3Tower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = none 
+
+Fm2555StructureWitnesses.lean:462 /-- 来源研究稿 `Research2555/Structure.lean`（`shortest4_open_eq_price_ne_close`）。
+4 段规范塔（`[4, 20, 12, 18, 5]`）上起笔与净价同为 `.up`、收笔为 `.down`，
+与 4 段下界 `Chan.Proofs.DirectionReadersStructure.min_base_len_open_ne_close_block` 配对。 -/
+theorem shortest4_open_eq_price_ne_close :
+    even4OpenPriceBase.items.length = 4 ∧
+    ValidDecomp even4OpenPriceTower = true ∧ IsCanonical even4OpenPriceTower = true ∧
+    (((even4OpenPriceTower.stages?).get (by decide)).2.items[0]?.map Seg.dir) = some .up ∧
+    even4OpenPriceTower.closingDir? 1 0 = some .down ∧
+    (((even4OpenPriceTower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = some .up 
+
+Fm2555TrendReachabilityWitnesses.lean:9 /-!
+# 一类买卖点逐规则可达性与 C8 和 C9 分离见证（深度 1 规范塔，#2555，Refs #2570）
+
+本模块收纳票 #2555 研究稿 `Reachability.lean` 与独审补证 `Seeded.lean`、`Joined.lean` 中，
+`cleanSplitRule` 与 `carryNineRule` 全部八组参数在深度 1 规范塔上的一类买卖点连接段读法翻转见证：
+
+1. `ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_default_and_cleanSplit_firstPoint_33segs`：
+   33 段例中，第 1、2 组及 `cleanSplitRule` 均是起笔一买假、收笔和净价一买真（`cut = 9`，恒真力度）。
+   本定理另列第 1 组及 `cleanSplitRule` 的 C8 真（以及第 1 组的 C4 假、C6 真）；
+   `ChanTest.Fm2555BridgeFramesWitnesses.P33.verified_t` 的真实力度证书针对默认第 1 组。
+2. `ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_requireEntry_all4_firstPoint_41segs`：
+   41 段共端折线规范塔，覆盖 `carryNineRule` 第 3 至 6 组（`requireEntry` 四组），
+   在恒真力度判定与 `cut = 10` 买侧上起笔为假，收笔与净价为真（与主干 86 段见证
+   `ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable` 覆盖组 5 有交集，此处覆盖全部四组且长度为 41）。
+3. `ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_t_firstPoint_37segs` 与
+   `ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_f_firstPoint_37segs`（来源独审 `Seeded.lean`）：
+   37 段一般交替基底规范塔（含退化与跳空，不作连续行情），覆盖 `carryNineRule` 第 7、8 组，
+   在恒真力度判定与 `cut = 9` 买侧上 C1 与 C8 为真、C2 与 C9 为假，同时给出规范塔上 C8 为真而 C9 为假的分离见证。
+4. `ChanTest.Fm2555TrendReachabilityWitnesses.seeded_joined_79segs_history`、
+   `ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_t_joined_79segs` 与
+   `ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_f_joined_79segs`（来源独审 `Joined.lean`）：
+   79 段非退化共端折线规范塔，覆盖 `carryNineRule` 第 7、8 组（不宣称最短；
+   接同一历史 `Chan.Defs.Dynamics.DivFrame` 与主干真实 `Chan.Defs.Dynamics.divJudge` 的版本见 `ChanTest.Fm2555JoinedFrameWitnesses`）。
+
+连接段读法（C1 至 C9）原文未定，并列登记；上述见证只报告在指定规则与力度判定下的真值差异。
+-/
+
+
+Fm2555TrendReachabilityWitnesses.lean:47 /-! ### 1. 33 段规范塔：`carryNineRule` 第 1、2 组与 `cleanSplitRule` -/
+
+
+Fm2555TrendReachabilityWitnesses.lean:74 /-- 测试夹具：由深度 1 含完成块 `[0, 9)` 与两枢 `[0, 3)`、`[5, 8)` 的塔构造整数价一类点分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555TrendReachabilityWitnesses.lean:131 /-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_default_and_cleanSplit_firstPoint_33segs`）。
+33 段共端折线规范塔，在 `carryNineRule` 第 1、2 组与 `cleanSplitRule` 上以恒真力度判定于 `cut = 9` 买侧翻转连接段读法；
+本定理另列第 1 组及 `cleanSplitRule` 的 C8 真（以及第 1 组的 C4 假、C6 真）。 -/
+theorem carryNine_default_and_cleanSplit_firstPoint_33segs :
+    baseFP33.items.length = 33 ∧
+    (ValidDecomp tFP33_def = true ∧ IsCanonical tFP33_def = true ∧
+      firstPoint_open dFP33_def trueJudge .up 9 = false ∧
+      firstPoint_close dFP33_def trueJudge .up 9 = true ∧
+      firstPoint_price dFP33_def trueJudge .up 9 = true ∧
+      firstPoint_openClose dFP33_def trueJudge .up 9 = false ∧
+      firstPoint_closePrice dFP33_def trueJudge .up 9 = true ∧
+      firstPoint_noConnDir dFP33_def trueJudge .up 9 = true) ∧
+    (ValidDecomp tFP33_nolead = true ∧ IsCanonical tFP33_nolead = true ∧
+      firstPoint_open dFP33_nolead trueJudge .up 9 = false ∧
+      firstPoint_close dFP33_nolead trueJudge .up 9 = true ∧
+      firstPoint_price dFP33_nolead trueJudge .up 9 = true) ∧
+    (ValidDecomp tFP33_clean = true ∧ IsCanonical tFP33_clean = true ∧
+      firstPoint_open dFP33_clean trueJudge .up 9 = false ∧
+      firstPoint_close dFP33_clean trueJudge .up 9 = true ∧
+      firstPoint_price dFP33_clean trueJudge .up 9 = true ∧
+      firstPoint_noConnDir dFP33_clean trueJudge .up 9 = true) 
+
+Fm2555TrendReachabilityWitnesses.lean:153 /-! ### 2. 41 段规范塔：`carryNineRule` 四组 `requireEntry` 参数 -/
+
+
+Fm2555TrendReachabilityWitnesses.lean:183 /-- 测试夹具：由深度 1 含完成块 `[0, 10)` 与两枢 `[1, 4)`、`[6, 9)` 的塔构造 41 段 `requireEntry` 分解；
+仅构造分解，本身不保证 `ValidDecomp` 或 `IsCanonical`（具体输入在对应见证定理中另行核验）。 -/
+
+
+Fm2555TrendReachabilityWitnesses.lean:241 /-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_requireEntry_all4_firstPoint_41segs`）。
+41 段共端折线规范塔，在 `carryNineRule` 四组 `requireEntry` 参数上以恒真力度判定于 `cut = 10` 买侧翻转连接段读法。 -/
+theorem carryNine_requireEntry_all4_firstPoint_41segs :
+    baseFPReq41.items.length = 41 ∧
+    (ValidDecomp tFP41_cb_req_t = true ∧ IsCanonical tFP41_cb_req_t = true ∧
+      firstPoint_open dFP41_cb_req_t trueJudge .up 10 = false ∧
+      firstPoint_close dFP41_cb_req_t trueJudge .up 10 = true ∧
+      firstPoint_price dFP41_cb_req_t trueJudge .up 10 = true) ∧
+    (ValidDecomp tFP41_cb_req_f = true ∧ IsCanonical tFP41_cb_req_f = true ∧
+      firstPoint_open dFP41_cb_req_f trueJudge .up 10 = false ∧
+      firstPoint_close dFP41_cb_req_f trueJudge .up 10 = true ∧
+      firstPoint_price dFP41_cb_req_f trueJudge .up 10 = true) ∧
+    (ValidDecomp tFP41_sd_req_t = true ∧ IsCanonical tFP41_sd_req_t = true ∧
+      firstPoint_open dFP41_sd_req_t trueJudge .up 10 = false ∧
+      firstPoint_close dFP41_sd_req_t trueJudge .up 10 = true ∧
+      firstPoint_price dFP41_sd_req_t trueJudge .up 10 = true) ∧
+    (ValidDecomp tFP41_sd_req_f = true ∧ IsCanonical tFP41_sd_req_f = true ∧
+      firstPoint_open dFP41_sd_req_f trueJudge .up 10 = false ∧
+      firstPoint_close dFP41_sd_req_f trueJudge .up 10 = true ∧
+      firstPoint_price dFP41_sd_req_f trueJudge .up 10 = true) 
+
+Fm2555TrendReachabilityWitnesses.lean:262 /-! ### 3. 37 段一般交替基底规范塔：`carryNineRule` 第 7、8 组与 C8 和 C9 分离（来源独审 `Seeded.lean`） -/
+
+
+Fm2555TrendReachabilityWitnesses.lean:264 /-- 测试夹具（一般交替基底，含退化与跳空，不作连续行情）。 -/
+
+
+Fm2555TrendReachabilityWitnesses.lean:294 /-- 来源独审补证 `Seeded.lean`（`Audit2555.Seeded.witness_t`）。
+基于含退化与跳空的 37 段一般 `AltSeq` 夹具 `seeded37Base`（组 7：`seeded`、`mayIncludeFirst`、`searchLead = true`），
+本定理核验合法与规范性，买侧 `cut = 9` 处 C1 与 C8 为 `true`、C2 与 C9 为 `false`，且整窗 `[3, 5)` 净方向为 `some .up`。 -/
+theorem seeded_mayIncludeFirst_t_firstPoint_37segs :
+    ValidDecomp seeded37TowerT = true ∧ IsCanonical seeded37TowerT = true ∧
+    firstPoint_open seeded37DecT trueJudge .up 9 = true ∧
+    firstPoint_close seeded37DecT trueJudge .up 9 = false ∧
+    firstPoint_noConnDir seeded37DecT trueJudge .up 9 = true ∧
+    c9 seeded37DecT trueJudge .up 9 = false ∧
+    net seeded37DecT 3 5 = some .up 
+
+Fm2555TrendReachabilityWitnesses.lean:305 /-- 来源独审补证 `Seeded.lean`（`Audit2555.Seeded.witness_f`）。
+同一 37 段一般 `AltSeq` 夹具在组 8（`seeded`、`mayIncludeFirst`、`searchLead = false`）上同样核验合法与规范性、
+买侧 `cut = 9` 处 C1 与 C8 为 `true`、C2 与 C9 为 `false`，且整窗 `[3, 5)` 净方向为 `some .up`。 -/
+theorem seeded_mayIncludeFirst_f_firstPoint_37segs :
+    ValidDecomp seeded37TowerF = true ∧ IsCanonical seeded37TowerF = true ∧
+    firstPoint_open seeded37DecF trueJudge .up 9 = true ∧
+    firstPoint_close seeded37DecF trueJudge .up 9 = false ∧
+    firstPoint_noConnDir seeded37DecF trueJudge .up 9 = true ∧
+    c9 seeded37DecF trueJudge .up 9 = false ∧
+    net seeded37DecF 3 5 = some .up 
+
+Fm2555TrendReachabilityWitnesses.lean:316 /-! ### 4. 79 段非退化共端折线规范塔：`carryNineRule` 第 7、8 组（来源独审 `Joined.lean`） -/
+
+
+Fm2555TrendReachabilityWitnesses.lean:333 /-- 来源独审补证 `Joined.lean`（`Audit2555.Joined.history`）。
+核验 79 段折线相邻段共享端价与来源下标，且每段严格非退化、真实端价等于折线端点。 -/
+theorem seeded_joined_79segs_history :
+    joined79Base.items.length = 79 ∧
+    (joined79Base.items.zip joined79Base.items.tail).all
+      (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧
+    joined79Base.items.all
+      (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true 
+
+Fm2555TrendReachabilityWitnesses.lean:357 /-- 来源独审补证 `Joined.lean`（`Audit2555.Joined.witness_t`）。
+79 段非退化共端折线规范塔在组 7（`seeded`、`mayIncludeFirst`、`searchLead = true`）下，
+恒真力度判定买侧 `cut = 9` 处 C1 与 C8 为 `true`、C2 为 `false`。 -/
+theorem seeded_mayIncludeFirst_t_joined_79segs :
+    ValidDecomp joined79TowerT = true ∧ IsCanonical joined79TowerT = true ∧
+    firstPoint_open joined79DecT trueJudge .up 9 = true ∧
+    firstPoint_close joined79DecT trueJudge .up 9 = false ∧
+    firstPoint_noConnDir joined79DecT trueJudge .up 9 = true 
+
+Fm2555TrendReachabilityWitnesses.lean:366 /-- 来源独审补证 `Joined.lean`（`Audit2555.Joined.witness_f`）。
+79 段非退化共端折线规范塔在组 8（`seeded`、`mayIncludeFirst`、`searchLead = false`）下，
+恒真力度判定买侧 `cut = 9` 处 C1 与 C8 为 `true`、C2 为 `false`。 -/
+theorem seeded_mayIncludeFirst_f_joined_79segs :
+    ValidDecomp joined79TowerF = true ∧ IsCanonical joined79TowerF = true ∧
+    firstPoint_open joined79DecF trueJudge .up 9 = true ∧
+    firstPoint_close joined79DecF trueJudge .up 9 = false ∧
+    firstPoint_noConnDir joined79DecF trueJudge .up 9 = true 

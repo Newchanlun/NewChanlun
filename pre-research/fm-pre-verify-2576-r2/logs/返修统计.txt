@@ -1,0 +1,13 @@
+ .../Chan/Proofs/DirectionReadersCoupling.lean      |  8 +--
+ formal_math/Chan/Proofs/DirectionReadersDefs.lean  | 60 ++++++++++++----------
+ .../Chan/Proofs/DirectionReadersReachability.lean  | 21 ++++----
+ .../Chan/Proofs/DirectionReadersStructure.lean     | 34 ++++++------
+ .../ChanTest/Fm2555BridgeFramesWitnesses.lean      |  8 +--
+ formal_math/ChanTest/Fm2555CasesWitnesses.lean     |  8 +--
+ formal_math/ChanTest/Fm2555CouplingWitnesses.lean  | 22 ++++----
+ .../ChanTest/Fm2555JoinedFrameWitnesses.lean       |  3 +-
+ .../ChanTest/Fm2555MatrixAndExtraWitnesses.lean    |  7 +--
+ .../ChanTest/Fm2555OscReachabilityWitnesses.lean   |  6 +--
+ formal_math/ChanTest/Fm2555StructureWitnesses.lean | 17 +++---
+ .../ChanTest/Fm2555TrendReachabilityWitnesses.lean | 27 +++++-----
+ 12 files changed, 120 insertions(+), 101 deletions(-)

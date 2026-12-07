@@ -1,0 +1,29 @@
+=== 1. Style & Forbidden Token Scan ===
+Style/forbidden issues: 0
+
+=== 2. Theorem Enumeration ===
+  Chan.Proofs.DirectionReadersDefs              lines= 399  pub_thm= 7  priv_thm= 0
+  Chan.Proofs.DirectionReadersStructure         lines=1255  pub_thm=28  priv_thm=19
+  Chan.Proofs.DirectionReadersReachability      lines= 855  pub_thm= 6  priv_thm= 6
+  Chan.Proofs.DirectionReadersCoupling          lines= 304  pub_thm= 8  priv_thm= 0
+  ChanTest.Fm2555StructureWitnesses             lines= 474  pub_thm= 7  priv_thm= 0
+  ChanTest.Fm2555OscReachabilityWitnesses       lines= 225  pub_thm= 5  priv_thm= 0
+  ChanTest.Fm2555TrendReachabilityWitnesses     lines= 375  pub_thm= 7  priv_thm= 0
+  ChanTest.Fm2555CasesWitnesses                 lines= 206  pub_thm= 3  priv_thm= 0
+  ChanTest.Fm2555CouplingWitnesses              lines= 324  pub_thm= 4  priv_thm= 0
+  ChanTest.Fm2555MatrixAndExtraWitnesses        lines= 156  pub_thm= 7  priv_thm= 0
+  ChanTest.Fm2555BridgeFramesWitnesses          lines= 251  pub_thm= 4  priv_thm= 0
+  ChanTest.Fm2555JoinedFrameWitnesses           lines= 169  pub_thm= 3  priv_thm= 0
+TOTAL: lines=4993  pub_thm=89  priv_thm=25
+
+=== 3. Axiom Audit ===
+Checked 93 declarations, forbidden=0
+  pub_thms []: 2
+  pub_thms ['Classical.choice', 'Quot.sound', 'propext']: 32
+  pub_thms ['Quot.sound', 'propext']: 54
+  pub_thms ['propext']: 1
+
+=== 4. Docstring Reference Audit ===
+FQN docstring refs checked: 126, exit=0
+Short docstring refs checked: 126, exit=0
+ALL AUDIT CHECKS PASSED (0 FAILURES)!

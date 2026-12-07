@@ -1,0 +1,1074 @@
+=== Chan/Proofs/DirectionReadersDefs.lean ===
+    65: abbrev DirReader (P : Type u) [LinearOrder P] := Decomposition P → Nat → Option Dir
+    66: 
+    67: /-- #2555 未落地候选 C1（起笔方向）：读取粗化段的 `Chan.Defs.Alt.Seg.dir`
+    68: （主干 `Chan.Defs.Signal.firstPoint` 连接段、`Chan.Defs.Signal.oscillationPoint` 触边段及确认版后继段的现行读法）。 -/
+    69: def readOpen : DirReader P :=
+    74: def readClose : DirReader P :=
+    78: def readPrice : DirReader P :=
+    82: def readOpenClose : DirReader P :=
+    89: def readOpenPrice : DirReader P :=
+    96: def readClosePrice : DirReader P :=
+   103: def readAllThree : DirReader P :=
+   118: def firstPointWith (readLeave readConn : DirReader P)
+   119:     (d : Decomposition P) (judge : StrengthJudge P)
+   120:     (side : Dir) (cut : Nat) : Bool :=
+   137: def firstPointNoConnDir (readLeave : DirReader P)
+   138:     (d : Decomposition P) (judge : StrengthJudge P)
+   139:     (side : Dir) (cut : Nat) : Bool :=
+   154: abbrev firstPoint_noConnDir (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+   160: theorem firstPointWith_main_eq (d : Decomposition P) (judge : StrengthJudge P)
+   161:     (side : Dir) (cut : Nat) :
+   162:     firstPointWith readClose readOpen d judge side cut = firstPoint d judge side cut := by
+   193: def oscillationPointWith (readTouch : DirReader P)
+   194:     (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+   205: theorem oscillationPointWith_main_eq (d : Decomposition P) (side : Dir) (cut : Nat) :
+   206:     oscillationPointWith readOpen d side cut = oscillationPoint d side cut := by
+   221: abbrev oscillationPoint_open (d : Decomposition P) (s : Dir) (c : Nat) :=
+   226: abbrev oscillationPoint_close (d : Decomposition P) (s : Dir) (c : Nat) :=
+   232: def confirmedOscBuyWith (readTouch readNext : DirReader P)
+   233:     (d : Decomposition P) (cut : Nat) : Bool :=
+   239: def confirmedOscSellWith (readTouch readNext : DirReader P)
+   240:     (d : Decomposition P) (cut : Nat) : Bool :=
+   246: theorem confirmedOscBuyWith_main_eq (d : Decomposition P) (cut : Nat) :
+   247:     confirmedOscBuyWith readOpen readOpen d cut = isConfirmedOscillationBuy d cut := by
+   259: theorem confirmedOscSellWith_main_eq (d : Decomposition P) (cut : Nat) :
+   260:     confirmedOscSellWith readOpen readOpen d cut = isConfirmedOscillationSell d cut := by
+   277: def LivenessHypWith (readDir : DirReader Rat) (requirePathStrict : Bool)
+   278:     (rule : BlockRule.{0}) (readStage : StageReader Rat rule)
+   279:     (depth bound : Nat) (x : InfPath Rat) : Prop :=
+   294: theorem livenessHypWith_main_iff (rule : BlockRule.{0}) (readStage : StageReader Rat rule)
+   295:     (depth bound : Nat) (x : InfPath Rat) :
+   296:     LivenessHypWith readOpen true rule readStage depth bound x ↔
+   297:       LivenessHyp rule readStage depth bound x := by
+   324: def net (d : Decomposition P) (start stop : Nat) : Option Dir := do
+   337: def c9 (d : Decomposition P) (judge : StrengthJudge P)
+   338:     (side : Dir) (cut : Nat) : Bool :=
+   354: theorem c9_implies_c8 (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat)
+   355:     (yes : c9 d j s c = true) : firstPoint_noConnDir d j s c = true := by
+   368: theorem c9_eq_c8 (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat)
+   369:     (align : ∀ b ∈ d.ledger.completed, ∀ z p rest cl,
+   370:       b.centers.reverse = z :: p :: rest → readClose d (c - 1) = some cl → net d p.stop z.start = some cl) :
+   371:     c9 d j s c = firstPoint_noConnDir d j s c := by
+=== Chan/Proofs/DirectionReadersStructure.lean ===
+    72: structure IsDualDecomp (d : Decomposition P) (d' : Decomposition (OrderDual P)) : Prop where
+    73:   depthEq : d'.depth = d.depth
+    74:   stepsEq : d'.steps = d.steps.map dualSeg
+    75:   marksEq : d'.marks = d.marks
+    76:   originEq : d'.origin = d.origin
+    77:   centersEq : d'.ledger.centers = d.ledger.centers.map Center.dual
+    78:   completedEq : d'.ledger.completed.map (fun b => (b.first, b.stop, b.centers)) =
+    79:     d.ledger.completed.map (fun b => (b.first, b.stop, b.centers.map Center.dual))
+    80:   closingEq : ∀ i, d'.closingDir? i = (d.closingDir? i).map Dir.flip
+    81: 
+    82: /-- 方向读取器的镜像等变性：对任意满足 `Chan.Proofs.DirectionReadersStructure.IsDualDecomp` 的成对分解，
+    83: 对偶侧读数等于原侧读数经 `Dir.flip` 翻转。 -/
+    84: def ReaderMirrorEquiv (rP : DirReader P) (rD : DirReader (OrderDual P)) : Prop :=
+    90: theorem dir_flip_flip (x : Dir) : x.flip.flip = x := by cases x <;> rfl
+    94: theorem dir_flip_inj {x y : Dir} (h : x.flip = y.flip) : x = y :=
+    98: theorem readOpen_mirror : ReaderMirrorEquiv (readOpen (P := P)) (readOpen (P := OrderDual P)) := by
+   107: theorem readClose_mirror : ReaderMirrorEquiv (readClose (P := P)) (readClose (P := OrderDual P)) := by
+   112: theorem readPrice_mirror : ReaderMirrorEquiv (readPrice (P := P)) (readPrice (P := OrderDual P)) := by
+   122: private theorem option_map_eq_some_iff_flip (o : Option Dir) (x : Dir) :
+   123:     o.map Dir.flip = some x.flip ↔ o = some x := by
+   131: theorem readOpenClose_mirror :
+   132:     ReaderMirrorEquiv (readOpenClose (P := P)) (readOpenClose (P := OrderDual P)) := by
+   144: theorem readOpenPrice_mirror :
+   145:     ReaderMirrorEquiv (readOpenPrice (P := P)) (readOpenPrice (P := OrderDual P)) := by
+   157: theorem readClosePrice_mirror :
+   158:     ReaderMirrorEquiv (readClosePrice (P := P)) (readClosePrice (P := OrderDual P)) := by
+   170: theorem readAllThree_mirror :
+   171:     ReaderMirrorEquiv (readAllThree (P := P)) (readAllThree (P := OrderDual P)) := by
+   185: private theorem ahead_dual (side : Dir) (x y : P) :
+   186:     ahead side.flip (OrderDual.toDual x) (OrderDual.toDual y) = ahead side x y := by
+   189: private theorem edge_dual (side : Dir) (b : Bar P) :
+   190:     edge side.flip (dualBar b) = OrderDual.toDual (edge side b) := by
+   193: private theorem dualCenter_extendsWith (z : Center P) (s : Seg P) :
+   194:     z.dual.extendsWith (dualSeg s) ↔ z.extendsWith s := by
+   199: private theorem decide_eq_of_iff {p q : Prop} [Decidable p] [Decidable q] (h : p ↔ q) :
+   200:     decide p = decide q := by
+   205: private theorem dualDecomp_prices? {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+   206:     (h : IsDualDecomp d d') (i : Nat) :
+   207:     d'.prices? i = (d.prices? i).map (fun p => (OrderDual.toDual p.1, OrderDual.toDual p.2)) := by
+   222: private theorem dualDecomp_recent {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+   223:     (h : IsDualDecomp d d') (since cut : Nat) :
+   224:     d'.recent since cut = (d.recent since cut).map Center.dual := by
+   232: private theorem dualDecomp_phaseAt {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+   233:     (h : IsDualDecomp d d') (cut : Nat) :
+   234:     phaseAt d' cut = phaseAt d cut := by
+   260: theorem oscillationPointWith_mirror {rP : DirReader P} {rD : DirReader (OrderDual P)}
+   261:     (hr : ReaderMirrorEquiv rP rD)
+   262:     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+   263:     (side : Dir) (cut : Nat) :
+   264:     oscillationPointWith rD d' side.flip cut = oscillationPointWith rP d side cut := by
+   294: private theorem dualCenter_zZone_hull (z : Center P) :
+   295:     z.dual.zZone.hull = dualBar z.zZone.hull := by
+   299: private theorem gapUp_dualBar (a b : Bar P) :
+   300:     gapUp (dualBar a) (dualBar b) ↔ gapDown a b := by
+   303: private theorem gapDown_dualBar (a b : Bar P) :
+   304:     gapDown (dualBar a) (dualBar b) ↔ gapUp a b := by
+   307: private theorem classifyTrend_dual {xs : List (Seg P)} {xs' : List (Seg (OrderDual P))}
+   308:     (b : Finished xs) (b' : Finished xs')
+   309:     (hcs : b'.centers = b.centers.map Center.dual) :
+   310:     classifyTrend b' = (classifyTrend b).map TrendKind.dual := by
+   361: private theorem any_eq_of_map_eq {α β γ : Type _} (xs : List α) (ys : List β)
+   362:     (f : α → γ) (g : β → γ) (p : α → Bool) (q : β → Bool)
+   363:     (hm : xs.map f = ys.map g) (hpq : ∀ a b, f a = g b → p a = q b) :
+   364:     xs.any p = ys.any q := by
+   381: theorem firstPointWith_mirror
+   382:     {rLP rCP : DirReader P} {rLD rCD : DirReader (OrderDual P)}
+   383:     (hrL : ReaderMirrorEquiv rLP rLD) (hrC : ReaderMirrorEquiv rCP rCD)
+   384:     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+   385:     {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+   386:     (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+   387:     (side : Dir) (cut : Nat) :
+   388:     firstPointWith rLD rCD d' jD side.flip cut = firstPointWith rLP rCP d jP side cut := by
+   452: theorem firstPointNoConnDir_mirror
+   453:     {rLP : DirReader P} {rLD : DirReader (OrderDual P)}
+   454:     (hrL : ReaderMirrorEquiv rLP rLD)
+   455:     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+   456:     {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+   457:     (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+   458:     (side : Dir) (cut : Nat) :
+   459:     firstPointNoConnDir rLD d' jD side.flip cut = firstPointNoConnDir rLP d jP side cut := by
+   524: theorem net_mirror {d : Decomposition P} {dd : Decomposition (OrderDual P)}
+   525:     (h : IsDualDecomp d dd) (i j : Nat) :
+   526:     net dd i j = (net d i j).map Dir.flip := by
+   545: theorem c9_mirror
+   546:     {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+   547:     {jP : StrengthJudge P} {jD : StrengthJudge (OrderDual P)}
+   548:     (hj : ∀ z i k, jD d' z.dual i k = jP d z i k)
+   549:     (side : Dir) (cut : Nat) :
+   550:     c9 d' jD side.flip cut = c9 d jP side cut := by
+   621: theorem depth0_close_eq_open (d : Decomposition P) (h0 : d.depth = 0) (i : Nat) :
+   622:     readClose d i = readOpen d i :=
+   627: theorem depth0_openClose_eq_open (d : Decomposition P) (h0 : d.depth = 0) (i : Nat) :
+   628:     readOpenClose d i = readOpen d i := by
+   637: theorem seg_priceDir?_eq_open_iff (s : Seg P) :
+   638:     s.priceDir? = some s.dir ↔
+   639:       (s.dir = .up → s.entry < s.exit) ∧ (s.dir = .down → s.exit < s.entry) := by
+   668: theorem segment_toSeg_priceDir? (s : Segment P) :
+   669:     s.toSeg.priceDir? = some s.toSeg.dir := by
+   685: theorem depth0_all_seven_agree_of_aligned (d : Decomposition P) (h0 : d.depth = 0)
+   686:     (halign : ∀ s ∈ d.steps, s.priceDir? = some s.dir) (i : Nat) :
+   687:     readClose d i = readOpen d i ∧
+   688:     readPrice d i = readOpen d i ∧
+   689:     readOpenClose d i = readOpen d i ∧
+   690:     readOpenPrice d i = readOpen d i ∧
+   691:     readClosePrice d i = readOpen d i ∧
+   692:     readAllThree d i = readOpen d i := by
+   717: def readerVector (d : Decomposition P) (i : Nat) : List (Option Dir) :=
+   723: def agreementRow (a b : Dir) (p : Option Dir) : List (Option Dir) :=
+   740: theorem agreement_exactRow (d : Decomposition P) (i : Nat) (a b : Dir)
+   741:     (ho : readOpen d i = some a) (hc : readClose d i = some b) :
+   742:     readerVector d i = agreementRow a b (readPrice d i) := by
+   761: private theorem altSeq_dir_period (base : AltSeq P) (i n : Nat) (h : i + n < base.items.length) :
+   762:     (base.items[i + n]'h).dir =
+   763:       if n % 2 = 0 then (base.items[i]'(by omega)).dir else (base.items[i]'(by omega)).dir.flip := by
+   791: private theorem mapM_coarsen_len_get {xs ys : List (Seg P)} {pairs : List (Nat × Nat)}
+   792:     (hm : pairs.mapM (fun p => BlockRule.coarsen xs p.1 p.2 .firstSegment) = some ys) :
+   793:     ∃ hlen : ys.length = pairs.length,
+   794:       ∀ (k : Nat) (hk : k < pairs.length),
+   795:         BlockRule.coarsen xs pairs[k].1 pairs[k].2 .firstSegment = some (ys[k]'(by omega)) := by
+   814: private theorem stage_ascend_dir_aligned {base : AltSeq P} {st up : Stage P} {marks localCuts : List Nat}
+   815:     (hda : StageDirAligned base st)
+   816:     (hasc : st.ascend .firstSegment marks = some (localCuts, up)) :
+   817:     StageDirAligned base up := by
+   867: private theorem realize_len_eq {st top : Stage P} {cuts : List (List Nat)}
+   868:     {levels : List (Stage P × List Nat)}
+   869:     (hreal : realize .firstSegment st cuts = some (levels, top)) :
+   870:     levels.length = cuts.length := by
+   887: private theorem ascend_raw_eq {st up : Stage P} {row localCuts : List Nat}
+   888:     (ha : st.ascend .firstSegment row = some (localCuts, up)) :
+   889:     up.raw = row := by
+   900: private theorem realize_dir_aligned {base : AltSeq P} {st top : Stage P} {cuts : List (List Nat)}
+   901:     {levels : List (Stage P × List Nat)}
+   902:     (hda : StageDirAligned base st)
+   903:     (hreal : realize .firstSegment st cuts = some (levels, top)) :
+   904:     (∀ (n : Nat) (hn : n < levels.length),
+   905:       StageDirAligned base levels[n].1 ∧
+   906:       (∀ (hpos : 0 < n), levels[n].1.raw = cuts[n - 1]'(by have := realize_len_eq hreal; omega))) ∧
+   907:     StageDirAligned base top ∧
+   908:     (∀ (hpos : 0 < cuts.length), top.raw = cuts[cuts.length - 1]'(by omega)) := by
+   972: theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
+   973:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+   974:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+   975:     {i : Nat} (hi : i < d.steps.length) :
+   976:     ∃ (row : List Nat) (_hrow : t.cuts[n]? = some row)
+   977:       (hri : i < row.length) (hri1 : i + 1 < row.length)
+   978:       (h0 : row[i]'hri < base.items.length)
+   979:       (h1 : row[i + 1]'hri1 - 1 < base.items.length),
+   980:       row[i]'hri < row[i + 1]'hri1 ∧
+   981:       readOpen d i = some (base.items[row[i]'hri]'h0).dir ∧
+   982:       readClose d i = some (base.items[row[i + 1]'hri1 - 1]'h1).dir ∧
+   983:       (readOpen d i = readClose d i ↔ (row[i + 1]'hri1 - row[i]'hri) % 2 = 1) := by
+  1084: theorem tower_seam_alternates {r : BlockRule.{u}} {base : AltSeq P}
+  1085:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+  1086:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+  1087:     {i : Nat} (hi1 : i + 1 < d.steps.length) :
+  1088:     readClose d i = (readOpen d (i + 1)).map Dir.flip := by
+  1109: theorem tower_all_seven_agree_on_odd_aligned {r : BlockRule.{u}} {base : AltSeq P}
+  1110:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+  1111:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+  1112:     {i : Nat} (hi : i < d.steps.length)
+  1113:     (hodd : ∀ row, t.cuts[n]? = some row → ∀ (hri : i < row.length) (hri1 : i + 1 < row.length),
+  1114:       (row[i + 1]'hri1 - row[i]'hri) % 2 = 1)
+  1115:     (hprice : (d.steps[i]'hi).priceDir? = some (d.steps[i]'hi).dir) :
+  1116:     readClose d i = readOpen d i ∧
+  1117:     readPrice d i = readOpen d i ∧
+  1118:     readOpenClose d i = readOpen d i ∧
+  1119:     readOpenPrice d i = readOpen d i ∧
+  1120:     readClosePrice d i = readOpen d i ∧
+  1121:     readAllThree d i = readOpen d i := by
+  1137: abbrev RowMin {r : BlockRule.{u}} {b : AltSeq P} (t : LevelTower r .firstSegment b) : Prop :=
+  1145: theorem min_base_len_block_three {r : BlockRule.{u}} {b : AltSeq P}
+  1146:     (t : LevelTower r .firstSegment b) (cert) (d : Decomposition P)
+  1147:     (h : Decomposition.ofTowerStage? t 1 cert = some d) (hm : RowMin t)
+  1148:     {i : Nat} (hi : i < d.steps.length) : 3 ≤ b.items.length := by
+  1157: theorem min_base_len_open_ne_close_block {r : BlockRule.{u}} {base : AltSeq P}
+  1158:     (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
+  1159:     (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+  1160:     (hmin3 : ∀ row, t.cuts[0]? = some row → ∀ k (hk : k + 1 < row.length),
+  1161:       row[k]'(by omega) + 3 ≤ row[k + 1]'hk)
+  1162:     {i : Nat} (hi : i < d.steps.length)
+  1163:     (hne : readOpen d i ≠ readClose d i) :
+  1164:     4 ≤ base.items.length := by
+  1174: theorem oscillationPointWith_cut_bounds (reader : DirReader P) (d : Decomposition P)
+  1175:     (side : Dir) (cut : Nat)
+  1176:     (h : oscillationPointWith reader d side cut = true) :
+  1177:     3 ≤ cut ∧ cut ≤ d.steps.length := by
+  1199: theorem min_base_len_oscillation_nine {r : BlockRule.{u}} {b : AltSeq P}
+  1200:     (t : LevelTower r .firstSegment b) (cert) (d : Decomposition P)
+  1201:     (h : Decomposition.ofTowerStage? t 1 cert = some d) (hm : RowMin t)
+  1202:     (reader : DirReader P) (side : Dir) (cut : Nat)
+  1203:     (hs : oscillationPointWith reader d side cut = true) :
+  1204:     9 ≤ b.items.length := by
+  1218: theorem min_base_len_oscillation_open_ne_close {r : BlockRule.{u}} {base : AltSeq P}
+  1219:     (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
+  1220:     (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+  1221:     (hmin3 : ∀ row, t.cuts[0]? = some row → ∀ k (hk : k + 1 < row.length),
+  1222:       row[k]'(by omega) + 3 ≤ row[k + 1]'hk)
+  1223:     {cut : Nat} (hge3 : 3 ≤ cut) (hcut : cut ≤ d.steps.length)
+  1224:     (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1)) :
+  1225:     10 ≤ base.items.length := by
+=== Chan/Proofs/DirectionReadersReachability.lean ===
+    60: private theorem firstPointWith_eq_false_of_no_completed
+    61:     {rL rC : DirReader P} {d : Decomposition P} {judge : StrengthJudge P} {side : Dir} {cut : Nat}
+    62:     (h : d.ledger.completed = []) :
+    63:     firstPointWith rL rC d judge side cut = false := by
+    69: private theorem firstPointWith_eq_false_of_rank_none
+    70:     {rL rC : DirReader P} {d : Decomposition P} {judge : StrengthJudge P} {side : Dir} {cut : Nat}
+    71:     (hnone : ∀ past i j, d.rule.rank d.depth d.steps past i j = none) :
+    72:     firstPointWith rL rC d judge side cut = false := by
+    96: theorem sameLevel0_firstPoint_false (sub : BlockRule.{u})
+    97:     (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+    98:     (hrule : d.rule = sameLevelRule 0 sub) (hd : d.depth = 1) :
+    99:     firstPointWith rL rC d judge side cut = false := by
+   109: theorem sameLevelSearchLead0_firstPoint_false (sub : BlockRule.{u})
+   110:     (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+   111:     (hrule : d.rule = sameLevelSearchLeadRule 0 sub) (hd : d.depth = 1) :
+   112:     firstPointWith rL rC d judge side cut = false := by
+   122: theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
+   123:     (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+   124:     (hrule : d.rule = sameLevelSearchLeadRule 1 sub) (hd : d.depth = 1) :
+   125:     firstPointWith rL rC d judge side cut = false := by
+   232: theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
+   233:     (t : LevelTower (sameLevelRule 0 sub) .firstSegment base)
+   234:     (hvalid : ValidDecomp t = true) (cert) (d : Decomposition P)
+   235:     (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+   236:     {i : Nat} (hi : i < d.steps.length) :
+   237:     readOpen d i = readClose d i := by
+   348: private theorem win_start_stop {P : Type u} [LinearOrder P] {xs : List (Seg P)} {s j : Nat} {z : Center P}
+   349:     (h : Center.window? xs s j = some z) :
+   350:     z.start = s ∧ z.stop = j ∧ xs.extract s j = z.cover ∧ j ≤ xs.length := by
+   381: private theorem zZone_contains_zSeg (z : Center P) {s : Seg P} (hs : s ∈ z.zSegs) :
+   382:     z.zZone.hull.lo ≤ s.range.lo ∧ s.range.hi ≤ z.zZone.hull.hi := by
+   417: private theorem zZone_contains_a (z : Center P) :
+   418:     z.zZone.hull.lo ≤ z.a.range.lo ∧ z.a.range.hi ≤ z.zZone.hull.hi :=
+   421: private theorem firstBreakOrExpand?_stop_le {xs : List (Seg P)} {seed stop : Nat} {reqThird flag : Bool}
+   422:     (h : firstBreakOrExpand? xs seed reqThird = some (stop, flag)) :
+   423:     ∃ z0 : Center P,
+   424:       Center.window? xs seed (seed + extRun xs seed) = some z0 ∧
+   425:       stop ≤ z0.stop := by
+   526: theorem noCap_firstPoint_false
+   527:     (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+   528:     (hrule : d.rule = noCapRule) :
+   529:     firstPointWith rL rC d judge side cut = false := by
+   756: theorem searchLead_zigzag_len4_price_eq_close
+   757:     (z : Zigzag P) {i : Nat} (hi4 : i + 4 ≤ z.val.items.length)
+   758:     (hnoSeed : CanSeedCenter z.val.items i = false)
+   759:     (hzigEnds : ∀ s ∈ z.val.items, s.entry = s.zigStart ∧ s.exit = s.zigEnd)
+   760:     (hstrict : ∀ s ∈ z.val.items, s.range.lo < s.range.hi)
+   761:     {u : Seg P} (hco : BlockRule.coarsen z.val.items i (i + 4) .firstSegment = some u) :
+   762:     u.priceDir? = some (z.val.items[i + 3]'(by omega)).dir ∧
+   763:     u.priceDir? = some u.dir.flip := by
+=== Chan/Proofs/DirectionReadersCoupling.lean ===
+    52: theorem firstPoint_oscillation_disjoint
+    53:     (rL rC rT : DirReader P) (d : Decomposition P) (judge : StrengthJudge P)
+    54:     (s1 s2 : Dir) (cut : Nat)
+    55:     (hf : firstPointWith rL rC d judge s1 cut = true) :
+    56:     oscillationPointWith rT d s2 cut = false := by
+    65: theorem oscillation_buy_sell_disjoint
+    66:     (rT : DirReader P) (d : Decomposition P) (cut : Nat)
+    67:     (hbuy : oscillationPointWith rT d .up cut = true) :
+    68:     oscillationPointWith rT d .down cut = false := by
+    87: theorem firstPoint_buy_sell_disjoint
+    88:     (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat)
+    89:     (hbuy : firstPointWith rL rC d judge .up cut = true) :
+    90:     firstPointWith rL rC d judge .down cut = false := by
+   130: theorem tower_even_next_open_eq {r : BlockRule.{u}} {base : AltSeq P}
+   131:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+   132:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+   133:     {i : Nat} (hi1 : i + 1 < d.steps.length)
+   134:     (hne : readOpen d i ≠ readClose d i) :
+   135:     readOpen d (i + 1) = readOpen d i := by
+   154: theorem oscillation_open_blocks_confirmation_on_even {r : BlockRule.{u}} {base : AltSeq P}
+   155:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+   156:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+   157:     {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+   158:     (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1))
+   159:     (hosc : oscillationPoint_open d side cut = true) :
+   160:     (d.steps[cut]?).any (fun s => s.dir == side) = false := by
+   189: theorem oscillation_close_guarantees_confirmation {r : BlockRule.{u}} {base : AltSeq P}
+   190:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+   191:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+   192:     {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+   193:     (hosc : oscillationPoint_close d side cut = true) :
+   194:     (d.steps[cut]?).any (fun s => s.dir == side) = true := by
+   225: theorem firstPoint_leave_open_blocks_rebound_on_even {r : BlockRule.{u}} {base : AltSeq P}
+   226:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+   227:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+   228:     (rC : DirReader P) (judge : StrengthJudge P)
+   229:     {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+   230:     (hne : readOpen d (cut - 1) ≠ readClose d (cut - 1))
+   231:     (hf : firstPointWith readOpen rC d judge side cut = true) :
+   232:     (d.steps[cut]?).any (fun s => s.dir == side) = false := by
+   265: theorem firstPoint_leave_close_guarantees_rebound {r : BlockRule.{u}} {base : AltSeq P}
+   266:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+   267:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+   268:     (rC : DirReader P) (judge : StrengthJudge P)
+   269:     {side : Dir} {cut : Nat} (hpos : 0 < cut) (hcut : cut < d.steps.length)
+   270:     (hf : firstPointWith readClose rC d judge side cut = true) :
+   271:     (d.steps[cut]?).any (fun s => s.dir == side) = true := by
+=== ChanTest/Fm2555StructureWitnesses.lean ===
+    65: def readPriceBiasUp : DirReader P :=
+    72: abbrev firstPointConn (readConn : DirReader P) := firstPointWith readClose readConn
+    73: 
+    74: /-- #2555 见证侧未落地简写（连接段读 C1 起笔，等价于主干 `Chan.Defs.Signal.firstPoint`）。 -/
+    75: abbrev firstPoint_open (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+    79: abbrev firstPoint_close (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+    83: abbrev firstPoint_price (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+    87: abbrev firstPoint_openClose (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+    91: abbrev firstPoint_openPrice (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+    95: abbrev firstPoint_closePrice (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+    99: abbrev firstPoint_allThree (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+   103: abbrev oscillationPoint_price (d : Decomposition P) (s : Dir) (c : Nat) :=
+   107: abbrev oscillationPoint_openClose (d : Decomposition P) (s : Dir) (c : Nat) :=
+   111: abbrev oscillationPoint_openPrice (d : Decomposition P) (s : Dir) (c : Nat) :=
+   115: abbrev oscillationPoint_closePrice (d : Decomposition P) (s : Dir) (c : Nat) :=
+   119: abbrev oscillationPoint_allThree (d : Decomposition P) (s : Dir) (c : Nat) :=
+   124: abbrev LivenessHyp_open := LivenessHypWith readOpen true
+   125: 
+   126: /-- #2555 见证侧未落地简写（活性假设收笔加路径严不等；主干 `Chan.Hypotheses.LivenessHyp` 不改）。 -/
+   127: abbrev LivenessHyp_close := LivenessHypWith readClose true
+   128: 
+   129: /-- #2555 见证侧未落地简写（活性假设仅净价；主干 `Chan.Hypotheses.LivenessHyp` 不改）。 -/
+   130: abbrev LivenessHyp_price := LivenessHypWith readPrice false
+   131: 
+   132: /-- #2555 见证侧未落地简写（活性假设三者全一致加路径严不等；主干 `Chan.Hypotheses.LivenessHyp` 不改）。 -/
+   133: abbrev LivenessHyp_allThree := LivenessHypWith readAllThree true
+   134: 
+   135: end WitnessOnlyCandidates
+   136: 
+   137: section SharedFixtures
+   138: 
+   139: /-- 测试夹具：由单步下标与起止整数价构造 `Seg Int`，`source` 为单点 `[i, i]`。 -/
+   140: def mkSegInt (i : Nat) (a b : Int) : Seg Int :=
+   148: def segsOfPathInt (path : List Int) : List (Seg Int) :=
+   152: def mkSegRat (i : Nat) (a b : ℚ) : Seg ℚ :=
+   160: def segsOfPathRat (path : List ℚ) : List (Seg ℚ) :=
+   164: def trueJudge {P : Type} [LinearOrder P] : StrengthJudge P := fun _ _ _ _ => true
+   167: def mkOscDecomp (r : BlockRule.{0}) (base : AltSeq Int)
+   168:     (t : LevelTower r .firstSegment base)
+   169:     (hs : t.stages?.isSome = true)
+   170:     (hz : (Center.window? ((t.stages?).get hs).2.items 0 3).isSome = true) :
+   171:     Option (Decomposition Int) :=
+   225: def mkOscDecompCompleted (r : BlockRule.{0}) (base : AltSeq Int)
+   226:     (t : LevelTower r .firstSegment base)
+   227:     (hs : t.stages?.isSome = true)
+   228:     (hl : 1 < ((t.stages?).get hs).1.length)
+   229:     (hleg : (r.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 3).isSome = true)
+   230:     (hz : (Center.window? (((t.stages?).get hs).1[1]'hl).1.items 0 3).isSome = true) :
+   231:     Option (Decomposition Int) :=
+   311: def flatSeg : Seg Int :=
+   317: theorem readPriceBiasUp_not_mirror :
+   318:     (if flatSeg.exit < flatSeg.entry then Dir.down else Dir.up) = .up ∧
+   319:     (if (dualSeg flatSeg).exit < (dualSeg flatSeg).entry then Dir.down else Dir.up) = .up ∧
+   320:     Dir.up ≠ Dir.up.flip := by decide
+   323: def smallDecomp (P : Type) [LinearOrder P] (s : Seg P) : Decomposition P :=
+   345: theorem readPriceBiasUp_not_mirrorEquiv :
+   346:     ¬ ReaderMirrorEquiv (readPriceBiasUp (P := Int)) (readPriceBiasUp (P := OrderDual Int)) := by
+   360: def d0FlatSteps : List (Seg Int) :=
+   365: def d0FlatZ : Center Int := (Center.window? d0FlatSteps 0 3).get (by decide)
+   366: 
+   367: def d0FlatLed : StageLedger (sameLevelRule 0 noCapRule) 0 d0FlatSteps [0] where
+   368:   validMarks := by decide
+   381: def d0FlatDecomp : Decomposition Int :=
+   389: theorem depth0_flat_price_ne_open :
+   390:     d0FlatDecomp.depth = 0 ∧
+   391:     readOpen d0FlatDecomp 2 = some .down ∧
+   392:     readClose d0FlatDecomp 2 = some .down ∧
+   393:     readPrice d0FlatDecomp 2 = none ∧
+   394:     oscillationPoint_open d0FlatDecomp .up 3 = true ∧
+   395:     oscillationPoint_close d0FlatDecomp .up 3 = true ∧
+   396:     oscillationPoint_price d0FlatDecomp .up 3 = false := by decide
+   402: def odd3FlatBase : AltSeq Int := ⟨segsOfPathInt [10, 20, 5, 10], by decide⟩
+   403: def odd3FlatZig : Zigzag Int := ⟨odd3FlatBase, by decide⟩
+   404: def odd3FlatRow : CutChain odd3FlatBase.items.length := ⟨[0, 3], by decide, by decide, by decide⟩
+   405: def odd3FlatTower : LevelTower (sameLevelRule 0 noCapRule) .firstSegment odd3FlatBase :=
+   412: theorem odd3_zigzag_flat_price_ne_open :
+   413:     odd3FlatBase.items.length = 3 ∧
+   414:     ValidDecomp odd3FlatTower = true ∧ IsCanonical odd3FlatTower = true ∧
+   415:     (((odd3FlatTower.stages?).get (by decide)).2.items[0]?.map Seg.dir) = some .up ∧
+   416:     odd3FlatTower.closingDir? 1 0 = some .up ∧
+   417:     (((odd3FlatTower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = none := by decide
+   419: def odd5OppBase : AltSeq Int := ⟨segsOfPathInt [20, 25, 10, 14, 11, 18, 16], by decide⟩
+   420: def odd5OppZig : Zigzag Int := ⟨odd5OppBase, by decide⟩
+   421: def odd5OppRow : CutChain odd5OppBase.items.length := ⟨[0, 5], by decide, by decide, by decide⟩
+   422: def ruleCNDef0 : BlockRule.{0} := carryNineRule CarryNineParams.default
+   423: def odd5OppTower : LevelTower ruleCNDef0 .firstSegment odd5OppBase :=
+   425: def odd5OppStage := (odd5OppTower.stages?).get (by decide)
+   426: 
+   427: /-- 来源研究稿 `Research2555/Structure.lean`（`odd5_zigzag_lead_price_opp_open`）。
+   428: 在默认 `carryNineRule` 的规范塔上，端价 `20, 25, 10, 14, 11, 18, 16` 的头 5 段奇数块 `[0, 5)`
+   429: 起笔与收笔均为 `.up`，但净价由 20 降至 18，净价方向为 `some .down`（与起收笔严格相反）。 -/
+   430: theorem odd5_zigzag_lead_price_opp_open :
+   431:     ValidDecomp odd5OppTower = true ∧ IsCanonical odd5OppTower = true ∧
+   432:     (odd5OppStage.2.items[0]?.map Seg.dir) = some .up ∧
+   433:     odd5OppTower.closingDir? 1 0 = some .up ∧
+   434:     (odd5OppStage.2.items[0]?.bind Seg.priceDir?) = some .down := by decide
+   436: def ruleSeedReq : BlockRule.{0} :=
+   439: def even4All3Base : AltSeq Int := ⟨segsOfPathInt [5, 20, 12, 18, 5], by decide⟩
+   440: def even4All3Zig : Zigzag Int := ⟨even4All3Base, by decide⟩
+   441: def even4All3Row : CutChain even4All3Base.items.length := ⟨[0, 4], by decide, by decide, by decide⟩
+   442: def even4All3Tower : LevelTower ruleSeedReq .firstSegment even4All3Base :=
+   448: theorem shortest4_all_three_distinct :
+   449:     even4All3Base.items.length = 4 ∧
+   450:     ValidDecomp even4All3Tower = true ∧ IsCanonical even4All3Tower = true ∧
+   451:     (((even4All3Tower.stages?).get (by decide)).2.items[0]?.map Seg.dir) = some .up ∧
+   452:     even4All3Tower.closingDir? 1 0 = some .down ∧
+   453:     (((even4All3Tower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = none := by decide
+   455: def even4OpenPriceBase : AltSeq Int := ⟨segsOfPathInt [4, 20, 12, 18, 5], by decide⟩
+   456: def even4OpenPriceZig : Zigzag Int := ⟨even4OpenPriceBase, by decide⟩
+   457: def even4OpenPriceRow : CutChain even4OpenPriceBase.items.length := ⟨[0, 4], by decide, by decide, by decide⟩
+   458: def even4OpenPriceTower : LevelTower ruleSeedReq .firstSegment even4OpenPriceBase :=
+   464: theorem shortest4_open_eq_price_ne_close :
+   465:     even4OpenPriceBase.items.length = 4 ∧
+   466:     ValidDecomp even4OpenPriceTower = true ∧ IsCanonical even4OpenPriceTower = true ∧
+   467:     (((even4OpenPriceTower.stages?).get (by decide)).2.items[0]?.map Seg.dir) = some .up ∧
+   468:     even4OpenPriceTower.closingDir? 1 0 = some .down ∧
+   469:     (((even4OpenPriceTower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = some .up := by decide
+=== ChanTest/Fm2555OscReachabilityWitnesses.lean ===
+    53: def ruleSL0 : BlockRule.{0} := sameLevelRule 0 noCapRule
+    54: def pathSL0Flat : List Int := [20, 14, 18, 12, 18, 10, 12, 10, 16, 12]
+    55: def baseSL0Flat : AltSeq Int := ⟨segsOfPathInt pathSL0Flat, by decide⟩
+    56: def zigSL0Flat : Zigzag Int := ⟨baseSL0Flat, by decide⟩
+    57: def rowSL0Flat : CutChain baseSL0Flat.items.length := ⟨[0, 3, 6, 9], by decide, by decide, by decide⟩
+    58: def towerSL0Flat : LevelTower ruleSL0 .firstSegment baseSL0Flat := ⟨⟨[rowSL0Flat], by decide⟩, by decide, by decide⟩
+    59: def decompSL0Flat : Decomposition Int :=
+    65: theorem sameLevel0_osc_flat_9segs :
+    66:     baseSL0Flat.items.length = 9 ∧
+    67:     ValidDecomp towerSL0Flat = true ∧ IsCanonical towerSL0Flat = true ∧
+    68:     readOpen decompSL0Flat 2 = some .down ∧ readClose decompSL0Flat 2 = some .down ∧
+    69:     readPrice decompSL0Flat 2 = none ∧
+    70:     oscillationPoint_open decompSL0Flat .up 3 = true ∧
+    71:     oscillationPoint_close decompSL0Flat .up 3 = true ∧
+    72:     oscillationPoint_price decompSL0Flat .up 3 = false := by decide
+    76: def ruleNoCap0 : BlockRule.{0} := noCapRule
+    77: def pathNoCap : List Int := [10, 20, 12, 18, 5, 11, 7, 10, 5, 6, 4, 12, 3, 4]
+    78: def baseNoCap : AltSeq Int := ⟨segsOfPathInt pathNoCap, by decide⟩
+    79: def zigNoCap : Zigzag Int := ⟨baseNoCap, by decide⟩
+    80: def rowNoCap : CutChain baseNoCap.items.length := ⟨[0, 4, 8, 12], by decide, by decide, by decide⟩
+    81: def towerNoCap : LevelTower ruleNoCap0 .firstSegment baseNoCap := ⟨⟨[rowNoCap], by decide⟩, by decide, by decide⟩
+    82: def decompNoCap : Decomposition Int :=
+    88: theorem noCap_osc_13segs :
+    89:     baseNoCap.items.length = 13 ∧
+    90:     ValidDecomp towerNoCap = true ∧ IsCanonical towerNoCap = true ∧
+    91:     readOpen decompNoCap 2 = some .up ∧ readClose decompNoCap 2 = some .down ∧
+    92:     readPrice decompNoCap 2 = some .down ∧
+    93:     oscillationPoint_open decompNoCap .up 3 = false ∧
+    94:     oscillationPoint_close decompNoCap .up 3 = true ∧
+    95:     oscillationPoint_price decompNoCap .up 3 = true := by decide
+    99: def pathCB : List Int := [10, 18, 14, 22, 20, 21, 10, 16, 12, 15, 6, 8]
+   100: def baseCB : AltSeq Int := ⟨segsOfPathInt pathCB, by decide⟩
+   101: def zigCB : Zigzag Int := ⟨baseCB, by decide⟩
+   102: def rowCB : CutChain baseCB.items.length := ⟨[0, 3, 6, 10], by decide, by decide, by decide⟩
+   104: def rCN_cb_may_t : BlockRule.{0} := carryNineRule ⟨.coreBroken, .afterNine, .mayIncludeFirst, true⟩
+   105: def rCN_cb_may_f : BlockRule.{0} := carryNineRule ⟨.coreBroken, .afterNine, .mayIncludeFirst, false⟩
+   106: def rClean0 : BlockRule.{0} := cleanSplitRule
+   107: 
+   108: def tCN_cb_may_t : LevelTower rCN_cb_may_t .firstSegment baseCB := ⟨⟨[rowCB], by decide⟩, by decide, by decide⟩
+   109: def tCN_cb_may_f : LevelTower rCN_cb_may_f .firstSegment baseCB := ⟨⟨[rowCB], by decide⟩, by decide, by decide⟩
+   110: def tClean_osc : LevelTower rClean0 .firstSegment baseCB := ⟨⟨[rowCB], by decide⟩, by decide, by decide⟩
+   112: def dCN_cb_may_t := (mkOscDecomp rCN_cb_may_t baseCB tCN_cb_may_t (by decide) (by decide)).get (by decide)
+   113: def dCN_cb_may_f := (mkOscDecomp rCN_cb_may_f baseCB tCN_cb_may_f (by decide) (by decide)).get (by decide)
+   114: def dClean_osc := (mkOscDecomp rClean0 baseCB tClean_osc (by decide) (by decide)).get (by decide)
+   115: 
+   116: def pathReq : List Int := [15, 22, 14, 18, 10, 13, 11, 20, 8, 10, 9, 15, 5, 6]
+   117: def baseReq : AltSeq Int := ⟨segsOfPathInt pathReq, by decide⟩
+   118: def zigReq : Zigzag Int := ⟨baseReq, by decide⟩
+   119: def rowReq : CutChain baseReq.items.length := ⟨[0, 4, 8, 12], by decide, by decide, by decide⟩
+   121: def rCN_cb_req_t : BlockRule.{0} := carryNineRule ⟨.coreBroken, .afterNine, .requireEntry, true⟩
+   122: def rCN_cb_req_f : BlockRule.{0} := carryNineRule ⟨.coreBroken, .afterNine, .requireEntry, false⟩
+   123: def rCN_sd_req_t : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .requireEntry, true⟩
+   124: def rCN_sd_req_f : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .requireEntry, false⟩
+   125: 
+   126: def tCN_cb_req_t : LevelTower rCN_cb_req_t .firstSegment baseReq := ⟨⟨[rowReq], by decide⟩, by decide, by decide⟩
+   127: def tCN_cb_req_f : LevelTower rCN_cb_req_f .firstSegment baseReq := ⟨⟨[rowReq], by decide⟩, by decide, by decide⟩
+   128: def tCN_sd_req_t : LevelTower rCN_sd_req_t .firstSegment baseReq := ⟨⟨[rowReq], by decide⟩, by decide, by decide⟩
+   129: def tCN_sd_req_f : LevelTower rCN_sd_req_f .firstSegment baseReq := ⟨⟨[rowReq], by decide⟩, by decide, by decide⟩
+   131: def dCN_cb_req_t := (mkOscDecomp rCN_cb_req_t baseReq tCN_cb_req_t (by decide) (by decide)).get (by decide)
+   132: def dCN_cb_req_f := (mkOscDecomp rCN_cb_req_f baseReq tCN_cb_req_f (by decide) (by decide)).get (by decide)
+   133: def dCN_sd_req_t := (mkOscDecomp rCN_sd_req_t baseReq tCN_sd_req_t (by decide) (by decide)).get (by decide)
+   134: def dCN_sd_req_f := (mkOscDecomp rCN_sd_req_f baseReq tCN_sd_req_f (by decide) (by decide)).get (by decide)
+   135: 
+   136: def pathSdMayT : List Int := [10, 20, 10, 20, 10, 20, 10, 12, 5, 8, 4]
+   137: def baseSdMayT : AltSeq Int := ⟨segsOfPathInt pathSdMayT, by decide⟩
+   138: def zigSdMayT : Zigzag Int := ⟨baseSdMayT, by decide⟩
+   139: def rowSdMayT : CutChain baseSdMayT.items.length := ⟨[0, 3, 6, 10], by decide, by decide, by decide⟩
+   140: def rowSdMayT_1 : CutChain baseSdMayT.items.length := ⟨[0, 10], by decide, by decide, by decide⟩
+   141: def rSLSearch0 : BlockRule.{0} := sameLevelSearchLeadRule 0 noCapRule
+   142: def tSLSearch0 : LevelTower rSLSearch0 .firstSegment baseSdMayT := ⟨⟨[rowSdMayT], by decide⟩, by decide, by decide⟩
+   143: def dSLSearch0 := (mkOscDecomp rSLSearch0 baseSdMayT tSLSearch0 (by decide) (by decide)).get (by decide)
+   144: 
+   145: def rCN_sd_may_t : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .mayIncludeFirst, true⟩
+   146: def tCN_sd_may_t : LevelTower rCN_sd_may_t .firstSegment baseSdMayT :=
+   148: def dCN_sd_may_t :=
+   151: def pathSdMayF : List Int := [10, 20, 14, 26, 24, 25, 10, 20, 12, 18, 14, 30, 22, 32, 27]
+   152: def baseSdMayF : AltSeq Int := ⟨segsOfPathInt pathSdMayF, by decide⟩
+   153: def zigSdMayF : Zigzag Int := ⟨baseSdMayF, by decide⟩
+   154: def rowSdMayF : CutChain baseSdMayF.items.length := ⟨[0, 3, 6, 14], by decide, by decide, by decide⟩
+   155: def rowSdMayF_1 : CutChain baseSdMayF.items.length := ⟨[0, 14], by decide, by decide, by decide⟩
+   156: def rCN_sd_may_f : BlockRule.{0} := carryNineRule ⟨.seeded, .afterNine, .mayIncludeFirst, false⟩
+   157: def tCN_sd_may_f : LevelTower rCN_sd_may_f .firstSegment baseSdMayF :=
+   159: def dCN_sd_may_f :=
+   167: theorem sameLevelSearchLead0_osc_10segs :
+   168:     baseSdMayT.items.length = 10 ∧
+   169:     ValidDecomp tSLSearch0 = true ∧ IsCanonical tSLSearch0 = true ∧
+   170:     readOpen dSLSearch0 2 = some .up ∧ readClose dSLSearch0 2 = some .down ∧
+   171:     readPrice dSLSearch0 2 = some .down ∧
+   172:     oscillationPoint_open dSLSearch0 .up 3 = false ∧
+   173:     oscillationPoint_close dSLSearch0 .up 3 = true ∧
+   174:     oscillationPoint_price dSLSearch0 .up 3 = true := by decide
+   178: theorem carryNine_all8_and_cleanSplit_osc_reachable :
+   179:     (ValidDecomp tCN_cb_may_t = true ∧ IsCanonical tCN_cb_may_t = true ∧
+   180:       oscillationPoint_open dCN_cb_may_t .up 3 = false ∧ oscillationPoint_close dCN_cb_may_t .up 3 = true ∧
+   181:       oscillationPoint_price dCN_cb_may_t .up 3 = true) ∧
+   182:     (ValidDecomp tCN_cb_may_f = true ∧ IsCanonical tCN_cb_may_f = true ∧
+   183:       oscillationPoint_open dCN_cb_may_f .up 3 = false ∧ oscillationPoint_close dCN_cb_may_f .up 3 = true ∧
+   184:       oscillationPoint_price dCN_cb_may_f .up 3 = true) ∧
+   185:     (ValidDecomp tCN_cb_req_t = true ∧ IsCanonical tCN_cb_req_t = true ∧
+   186:       oscillationPoint_open dCN_cb_req_t .up 3 = false ∧ oscillationPoint_close dCN_cb_req_t .up 3 = true ∧
+   187:       oscillationPoint_price dCN_cb_req_t .up 3 = true) ∧
+   188:     (ValidDecomp tCN_cb_req_f = true ∧ IsCanonical tCN_cb_req_f = true ∧
+   189:       oscillationPoint_open dCN_cb_req_f .up 3 = false ∧ oscillationPoint_close dCN_cb_req_f .up 3 = true ∧
+   190:       oscillationPoint_price dCN_cb_req_f .up 3 = true) ∧
+   191:     (ValidDecomp tCN_sd_req_t = true ∧ IsCanonical tCN_sd_req_t = true ∧
+   192:       oscillationPoint_open dCN_sd_req_t .up 3 = false ∧ oscillationPoint_close dCN_sd_req_t .up 3 = true ∧
+   193:       oscillationPoint_price dCN_sd_req_t .up 3 = true) ∧
+   194:     (ValidDecomp tCN_sd_req_f = true ∧ IsCanonical tCN_sd_req_f = true ∧
+   195:       oscillationPoint_open dCN_sd_req_f .up 3 = false ∧ oscillationPoint_close dCN_sd_req_f .up 3 = true ∧
+   196:       oscillationPoint_price dCN_sd_req_f .up 3 = true) ∧
+   197:     (ValidDecomp tCN_sd_may_t = true ∧ IsCanonical tCN_sd_may_t = true ∧
+   198:       oscillationPoint_open dCN_sd_may_t .up 3 = false ∧ oscillationPoint_close dCN_sd_may_t .up 3 = true ∧
+   199:       oscillationPoint_price dCN_sd_may_t .up 3 = true) ∧
+   200:     (ValidDecomp tCN_sd_may_f = true ∧ IsCanonical tCN_sd_may_f = true ∧
+   201:       oscillationPoint_open dCN_sd_may_f .down 3 = true ∧ oscillationPoint_close dCN_sd_may_f .down 3 = false ∧
+   202:       oscillationPoint_price dCN_sd_may_f .down 3 = true) ∧
+   203:     (ValidDecomp tClean_osc = true ∧ IsCanonical tClean_osc = true ∧
+   204:       oscillationPoint_open dClean_osc .up 3 = false ∧ oscillationPoint_close dClean_osc .up 3 = true ∧
+   205:       oscillationPoint_price dClean_osc .up 3 = true) := by decide
+   209: def rSLSearch1Delegate : BlockRule.{0} := sameLevelSearchLeadRule 1 rCN_cb_may_t
+   210: def rowSLSearch1Delegate1 : CutChain baseCB.items.length := ⟨[0, 10], by decide, by decide, by decide⟩
+   211: def tSLSearch1Delegate : LevelTower rSLSearch1Delegate .firstSegment baseCB :=
+   213: def dSLSearch1Delegate :=
+   219: theorem sameLevelSearchLead1_delegate_osc_11segs :
+   220:     ValidDecomp tSLSearch1Delegate = true ∧ IsCanonical tSLSearch1Delegate = true ∧
+   221:     oscillationPoint_open dSLSearch1Delegate .up 3 = false ∧
+   222:     oscillationPoint_close dSLSearch1Delegate .up 3 = true ∧
+   223:     oscillationPoint_price dSLSearch1Delegate .up 3 = true := by decide +kernel
+=== ChanTest/Fm2555TrendReachabilityWitnesses.lean ===
+    49: def pathFP33 : List Int :=
+    61: def baseFP33 : AltSeq Int := ⟨segsOfPathInt pathFP33, by decide⟩
+    62: def zigFP33 : Zigzag Int := ⟨baseFP33, by decide⟩
+    63: def rowFP33_0 : CutChain baseFP33.items.length :=
+    65: def rowFP33_1 : CutChain baseFP33.items.length := ⟨[0, 32], by decide, by decide, by decide⟩
+    67: def tFP33_def : LevelTower rCN_cb_may_t .firstSegment baseFP33 :=
+    69: def tFP33_nolead : LevelTower rCN_cb_may_f .firstSegment baseFP33 :=
+    71: def tFP33_clean : LevelTower rClean0 .firstSegment baseFP33 :=
+    75: def mkFPDecomp9 (base : AltSeq Int) (r : BlockRule.{0}) (t : LevelTower r .firstSegment base)
+    76:     (hs : t.stages?.isSome = true)
+    77:     (hl : 1 < ((t.stages?).get hs).1.length)
+    78:     (hleg : (r.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 9).isSome = true) :
+    79:     Option (Decomposition Int) :=
+   126: def dFP33_def := (mkFPDecomp9 baseFP33 rCN_cb_may_t tFP33_def (by decide) (by decide) (by decide)).get (by decide)
+   127: def dFP33_nolead := (mkFPDecomp9 baseFP33 rCN_cb_may_f tFP33_nolead (by decide) (by decide) (by decide)).get (by decide)
+   128: def dFP33_clean := (mkFPDecomp9 baseFP33 rClean0 tFP33_clean (by decide) (by decide) (by decide)).get (by decide)
+   129: 
+   130: /-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_default_and_cleanSplit_firstPoint_33segs`）。
+   131: 33 段非退化共端折线规范塔，在 `carryNineRule` 第 1、2 组与 `cleanSplitRule` 上以恒真力度判定于 `cut = 9` 买侧翻转连接段读法。 -/
+   132: theorem carryNine_default_and_cleanSplit_firstPoint_33segs :
+   133:     baseFP33.items.length = 33 ∧
+   134:     (ValidDecomp tFP33_def = true ∧ IsCanonical tFP33_def = true ∧
+   135:       firstPoint_open dFP33_def trueJudge .up 9 = false ∧
+   136:       firstPoint_close dFP33_def trueJudge .up 9 = true ∧
+   137:       firstPoint_price dFP33_def trueJudge .up 9 = true ∧
+   138:       firstPoint_openClose dFP33_def trueJudge .up 9 = false ∧
+   139:       firstPoint_closePrice dFP33_def trueJudge .up 9 = true ∧
+   140:       firstPoint_noConnDir dFP33_def trueJudge .up 9 = true) ∧
+   141:     (ValidDecomp tFP33_nolead = true ∧ IsCanonical tFP33_nolead = true ∧
+   142:       firstPoint_open dFP33_nolead trueJudge .up 9 = false ∧
+   143:       firstPoint_close dFP33_nolead trueJudge .up 9 = true ∧
+   144:       firstPoint_price dFP33_nolead trueJudge .up 9 = true) ∧
+   145:     (ValidDecomp tFP33_clean = true ∧ IsCanonical tFP33_clean = true ∧
+   146:       firstPoint_open dFP33_clean trueJudge .up 9 = false ∧
+   147:       firstPoint_close dFP33_clean trueJudge .up 9 = true ∧
+   148:       firstPoint_price dFP33_clean trueJudge .up 9 = true ∧
+   149:       firstPoint_noConnDir dFP33_clean trueJudge .up 9 = true) := by decide +kernel
+   153: def pathFPReq41 : List Int :=
+   166: def baseFPReq41 : AltSeq Int := ⟨segsOfPathInt pathFPReq41, by decide⟩
+   167: def zigFPReq41 : Zigzag Int := ⟨baseFPReq41, by decide⟩
+   168: def rowFPReq41_0 : CutChain baseFPReq41.items.length :=
+   170: def rowFPReq41_1 : CutChain baseFPReq41.items.length := ⟨[0, 40], by decide, by decide, by decide⟩
+   172: def tFP41_cb_req_t : LevelTower rCN_cb_req_t .firstSegment baseFPReq41 :=
+   174: def tFP41_cb_req_f : LevelTower rCN_cb_req_f .firstSegment baseFPReq41 :=
+   176: def tFP41_sd_req_t : LevelTower rCN_sd_req_t .firstSegment baseFPReq41 :=
+   178: def tFP41_sd_req_f : LevelTower rCN_sd_req_f .firstSegment baseFPReq41 :=
+   182: def mkFPDecompReq (r : BlockRule.{0}) (t : LevelTower r .firstSegment baseFPReq41)
+   183:     (hs : t.stages?.isSome = true)
+   184:     (hl : 1 < ((t.stages?).get hs).1.length)
+   185:     (hleg : (r.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 10).isSome = true) :
+   186:     Option (Decomposition Int) :=
+   233: def dFP41_cb_req_t := (mkFPDecompReq rCN_cb_req_t tFP41_cb_req_t (by decide) (by decide) (by decide)).get (by decide)
+   234: def dFP41_cb_req_f := (mkFPDecompReq rCN_cb_req_f tFP41_cb_req_f (by decide) (by decide) (by decide)).get (by decide)
+   235: def dFP41_sd_req_t := (mkFPDecompReq rCN_sd_req_t tFP41_sd_req_t (by decide) (by decide) (by decide)).get (by decide)
+   236: def dFP41_sd_req_f := (mkFPDecompReq rCN_sd_req_f tFP41_sd_req_f (by decide) (by decide) (by decide)).get (by decide)
+   237: 
+   238: /-- 来源研究稿 `Research2555/Reachability.lean`（`carryNine_requireEntry_all4_firstPoint_41segs`）。
+   239: 41 段非退化共端折线规范塔，在 `carryNineRule` 四组 `requireEntry` 参数上以恒真力度判定于 `cut = 10` 买侧翻转连接段读法。 -/
+   240: theorem carryNine_requireEntry_all4_firstPoint_41segs :
+   241:     baseFPReq41.items.length = 41 ∧
+   242:     (ValidDecomp tFP41_cb_req_t = true ∧ IsCanonical tFP41_cb_req_t = true ∧
+   243:       firstPoint_open dFP41_cb_req_t trueJudge .up 10 = false ∧
+   244:       firstPoint_close dFP41_cb_req_t trueJudge .up 10 = true ∧
+   245:       firstPoint_price dFP41_cb_req_t trueJudge .up 10 = true) ∧
+   246:     (ValidDecomp tFP41_cb_req_f = true ∧ IsCanonical tFP41_cb_req_f = true ∧
+   247:       firstPoint_open dFP41_cb_req_f trueJudge .up 10 = false ∧
+   248:       firstPoint_close dFP41_cb_req_f trueJudge .up 10 = true ∧
+   249:       firstPoint_price dFP41_cb_req_f trueJudge .up 10 = true) ∧
+   250:     (ValidDecomp tFP41_sd_req_t = true ∧ IsCanonical tFP41_sd_req_t = true ∧
+   251:       firstPoint_open dFP41_sd_req_t trueJudge .up 10 = false ∧
+   252:       firstPoint_close dFP41_sd_req_t trueJudge .up 10 = true ∧
+   253:       firstPoint_price dFP41_sd_req_t trueJudge .up 10 = true) ∧
+   254:     (ValidDecomp tFP41_sd_req_f = true ∧ IsCanonical tFP41_sd_req_f = true ∧
+   255:       firstPoint_open dFP41_sd_req_f trueJudge .up 10 = false ∧
+   256:       firstPoint_close dFP41_sd_req_f trueJudge .up 10 = true ∧
+   257:       firstPoint_price dFP41_sd_req_f trueJudge .up 10 = true) := by decide +kernel
+   262: def seeded37Vals : List (Int × Int) :=
+   270: def seeded37BaseSeg (i : Nat) (a b : Int) : Seg Int :=
+   276: def seeded37Base : AltSeq Int := ⟨seeded37Vals.zipIdx.map (fun ((a, b), i) => seeded37BaseSeg i a b), by decide⟩
+   277: def seeded37Row0 : CutChain seeded37Base.items.length :=
+   279: def seeded37Row1 : CutChain seeded37Base.items.length := ⟨[0, 37], by decide, by decide, by decide⟩
+   281: def seeded37TowerT : LevelTower rCN_sd_may_t .firstSegment seeded37Base :=
+   283: def seeded37DecT :=
+   286: def seeded37TowerF : LevelTower rCN_sd_may_f .firstSegment seeded37Base :=
+   288: def seeded37DecF :=
+   294: theorem seeded_mayIncludeFirst_t_firstPoint_37segs :
+   295:     ValidDecomp seeded37TowerT = true ∧ IsCanonical seeded37TowerT = true ∧
+   296:     firstPoint_open seeded37DecT trueJudge .up 9 = true ∧
+   297:     firstPoint_close seeded37DecT trueJudge .up 9 = false ∧
+   298:     firstPoint_noConnDir seeded37DecT trueJudge .up 9 = true ∧
+   299:     c9 seeded37DecT trueJudge .up 9 = false ∧
+   300:     net seeded37DecT 3 5 = some .up := by decide +kernel
+   305: theorem seeded_mayIncludeFirst_f_firstPoint_37segs :
+   306:     ValidDecomp seeded37TowerF = true ∧ IsCanonical seeded37TowerF = true ∧
+   307:     firstPoint_open seeded37DecF trueJudge .up 9 = true ∧
+   308:     firstPoint_close seeded37DecF trueJudge .up 9 = false ∧
+   309:     firstPoint_noConnDir seeded37DecF trueJudge .up 9 = true ∧
+   310:     c9 seeded37DecF trueJudge .up 9 = false ∧
+   311:     net seeded37DecF 3 5 = some .up := by decide +kernel
+   315: def joined79Prices : List Int :=
+   322: def joined79Seg (i : Nat) (a b : Int) : Seg Int :=
+   325: def joined79Base : AltSeq Int :=
+   328: def joined79Zig : Zigzag Int := ⟨joined79Base, by decide⟩
+   332: theorem seeded_joined_79segs_history :
+   333:     joined79Base.items.length = 79 ∧
+   334:     (joined79Base.items.zip joined79Base.items.tail).all
+   335:       (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧
+   336:     joined79Base.items.all
+   337:       (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true := by
+   340: def joined79Row0 : CutChain joined79Base.items.length :=
+   342: def joined79Row1 : CutChain joined79Base.items.length := ⟨[0, 79], by decide, by decide, by decide⟩
+   344: def joined79TowerT : LevelTower rCN_sd_may_t .firstSegment joined79Base :=
+   346: def joined79DecT :=
+   349: def joined79TowerF : LevelTower rCN_sd_may_f .firstSegment joined79Base :=
+   351: def joined79DecF :=
+   357: theorem seeded_mayIncludeFirst_t_joined_79segs :
+   358:     ValidDecomp joined79TowerT = true ∧ IsCanonical joined79TowerT = true ∧
+   359:     firstPoint_open joined79DecT trueJudge .up 9 = true ∧
+   360:     firstPoint_close joined79DecT trueJudge .up 9 = false ∧
+   361:     firstPoint_noConnDir joined79DecT trueJudge .up 9 = true := by decide +kernel
+   366: theorem seeded_mayIncludeFirst_f_joined_79segs :
+   367:     ValidDecomp joined79TowerF = true ∧ IsCanonical joined79TowerF = true ∧
+   368:     firstPoint_open joined79DecF trueJudge .up 9 = true ∧
+   369:     firstPoint_close joined79DecF trueJudge .up 9 = false ∧
+   370:     firstPoint_noConnDir joined79DecF trueJudge .up 9 = true := by decide +kernel
+=== ChanTest/Fm2555CasesWitnesses.lean ===
+    44: def ruleSL0Cases : BlockRule.{0} := sameLevelRule 0 (carryNineRule CarryNineParams.default)
+    45: 
+    46: /-! ### 回归算例 1（深度 0 单点核构造输入） -/
+    47: 
+    48: def path054_d0 : List Int := [185, 160, 170, 150, 160, 140, 155]
+    49: def base054_d0 : AltSeq Int := ⟨segsOfPathInt path054_d0, by decide⟩
+    50: def zig054_d0 : Zigzag Int := ⟨base054_d0, by decide⟩
+    52: def z054_d0 : Center Int := (Center.window? base054_d0.items 1 4).get (by decide)
+    53: 
+    54: def led054_d0 : StageLedger ruleSL0Cases 0 base054_d0.items [0] where
+    55:   validMarks := by decide
+    68: def decomp054_d0 : Decomposition Int :=
+    76: theorem case054_d0_all_agree :
+    77:     z054_d0.core = ⟨160, 160, by decide⟩ ∧
+    78:     oscillationPoint_open decomp054_d0 .down 4 = true ∧
+    79:     oscillationPoint_close decomp054_d0 .down 4 = true ∧
+    80:     oscillationPoint_price decomp054_d0 .down 4 = true ∧
+    81:     oscillationPoint_openClose decomp054_d0 .down 4 = true ∧
+    82:     oscillationPoint_openPrice decomp054_d0 .down 4 = true ∧
+    83:     oscillationPoint_closePrice decomp054_d0 .down 4 = true ∧
+    84:     oscillationPoint_allThree decomp054_d0 .down 4 = true ∧
+    85:     oscillationPoint_open decomp054_d0 .up 4 = false ∧
+    86:     oscillationPoint_close decomp054_d0 .up 4 = false ∧
+    87:     oscillationPoint_price decomp054_d0 .up 4 = false := by decide
+    91: def path054_d1 : List Int := [150, 165, 155, 170, 145, 160, 140, 162, 148, 165, 145, 155, 148]
+    92: def base054_d1 : AltSeq Int := ⟨segsOfPathInt path054_d1, by decide⟩
+    93: def zig054_d1 : Zigzag Int := ⟨base054_d1, by decide⟩
+    94: def row054_d1 : CutChain base054_d1.items.length := ⟨[0, 3, 6, 9, 12], by decide, by decide, by decide⟩
+    95: def tower054_d1 : LevelTower ruleSL0Cases .firstSegment base054_d1 := ⟨⟨[row054_d1], by decide⟩, by decide, by decide⟩
+    97: def xs054_d1 := ((tower054_d1.stages?).get (by decide)).2.items
+    98: def z054_d1 : Center Int := (Center.window? xs054_d1 0 4).get (by decide)
+    99: 
+   100: def led054_d1 : StageLedger ruleSL0Cases 1 xs054_d1 [0] where
+   101:   validMarks := by decide
+   114: def cert054_d1 (ys : List (Seg Int)) (ms : List Nat) : Option (StageLedger ruleSL0Cases 1 ys ms) :=
+   117: def decomp054_d1 : Decomposition Int :=
+   124: theorem case054_d1_all_agree :
+   125:     ValidDecomp tower054_d1 = true ∧ IsCanonical tower054_d1 = true ∧
+   126:     z054_d1.core = ⟨150, 165, by decide⟩ ∧
+   127:     oscillationPoint_open decomp054_d1 .up 4 = true ∧
+   128:     oscillationPoint_close decomp054_d1 .up 4 = true ∧
+   129:     oscillationPoint_price decomp054_d1 .up 4 = true ∧
+   130:     oscillationPoint_openClose decomp054_d1 .up 4 = true ∧
+   131:     oscillationPoint_openPrice decomp054_d1 .up 4 = true ∧
+   132:     oscillationPoint_closePrice decomp054_d1 .up 4 = true ∧
+   133:     oscillationPoint_allThree decomp054_d1 .up 4 = true ∧
+   134:     oscillationPoint_open decomp054_d1 .down 4 = false ∧
+   135:     oscillationPoint_close decomp054_d1 .down 4 = false ∧
+   136:     oscillationPoint_price decomp054_d1 .down 4 = false := by decide
+   140: def path033_d1 : List Int :=
+   152: def base033_d1 : AltSeq Int := ⟨segsOfPathInt path033_d1, by decide⟩
+   153: def zig033_d1 : Zigzag Int := ⟨base033_d1, by decide⟩
+   154: def ruleCNDefCases : BlockRule.{0} := carryNineRule CarryNineParams.default
+   155: def row033_d1 : CutChain base033_d1.items.length :=
+   157: def row033_d2 : CutChain base033_d1.items.length := ⟨[0, 27], by decide, by decide, by decide⟩
+   158: def tower033_cn : LevelTower ruleCNDefCases .firstSegment base033_d1 :=
+   161: def xs033_cn := (((tower033_cn.stages?).get (by decide)).1[1]'(by decide)).1.items
+   162: def zA033_cn : Center Int := (Center.window? xs033_cn 0 3).get (by decide)
+   163: def zB033_cn : Center Int := (Center.window? xs033_cn 5 8).get (by decide)
+   164: def fin033_cn : Finished xs033_cn := ⟨0, 9, by decide, [zA033_cn, zB033_cn], by decide, by decide, by decide⟩
+   166: def led033_cn : StageLedger ruleCNDefCases 1 xs033_cn [0, 9] where
+   167:   validMarks := by decide
+   180: def cert033_cn (ys : List (Seg Int)) (ms : List Nat) : Option (StageLedger ruleCNDefCases 1 ys ms) :=
+   183: def decomp033_cn : Decomposition Int :=
+   192: theorem case033_d1_all_agree :
+   193:     ValidDecomp tower033_cn = true ∧
+   194:     firstPoint_open decomp033_cn trueJudge .up 9 = true ∧
+   195:     firstPoint_close decomp033_cn trueJudge .up 9 = true ∧
+   196:     firstPoint_price decomp033_cn trueJudge .up 9 = true ∧
+   197:     firstPoint_openClose decomp033_cn trueJudge .up 9 = true ∧
+   198:     firstPoint_openPrice decomp033_cn trueJudge .up 9 = true ∧
+   199:     firstPoint_closePrice decomp033_cn trueJudge .up 9 = true ∧
+   200:     firstPoint_allThree decomp033_cn trueJudge .up 9 = true ∧
+   201:     firstPoint_noConnDir decomp033_cn trueJudge .up 9 = true ∧
+   202:     firstPoint_open decomp033_cn trueJudge .down 9 = false ∧
+   203:     firstPoint_close decomp033_cn trueJudge .down 9 = false ∧
+   204:     firstPoint_price decomp033_cn trueJudge .down 9 = false := by decide
+=== ChanTest/Fm2555CouplingWitnesses.lean ===
+    48: def pathOscBlock : List Int :=
+    55: def baseOscBlock : AltSeq Int := ⟨segsOfPathInt pathOscBlock, by decide⟩
+    56: def zigOscBlock : Zigzag Int := ⟨baseOscBlock, by decide⟩
+    57: def rowOscBlock : CutChain baseOscBlock.items.length := ⟨[0, 3, 6, 14, 17], by decide, by decide, by decide⟩
+    58: def tOscBlock : LevelTower rCN_cb_may_t .firstSegment baseOscBlock :=
+    60: def dOscBlock : Decomposition Int :=
+    63: def pathOscConfirm : List Int :=
+    70: def baseOscConfirm : AltSeq Int := ⟨segsOfPathInt pathOscConfirm, by decide⟩
+    71: def zigOscConfirm : Zigzag Int := ⟨baseOscConfirm, by decide⟩
+    72: def rowOscConfirm : CutChain baseOscConfirm.items.length := ⟨[0, 3, 6, 14, 17], by decide, by decide, by decide⟩
+    73: def tOscConfirm : LevelTower rCN_cb_may_t .firstSegment baseOscConfirm :=
+    75: def dOscConfirm : Decomposition Int :=
+    81: theorem osc_open_blocks_confirmed_witness :
+    82:     (baseOscBlock.items.length = 18 ∧
+    83:       ValidDecomp tOscBlock = true ∧ IsCanonical tOscBlock = true ∧
+    84:       readOpen dOscBlock 2 = some .down ∧ readClose dOscBlock 2 = some .up ∧
+    85:       readPrice dOscBlock 2 = some .down ∧ readOpen dOscBlock 3 = some .down ∧
+    86:       isOscillationBuy dOscBlock 3 = true ∧
+    87:       (dOscBlock.steps[3]?).isSome = true ∧
+    88:       isConfirmedOscillationBuy dOscBlock 3 = false ∧
+    89:       oscillationPoint_close dOscBlock .up 3 = false) ∧
+    90:     (baseOscConfirm.items.length = 18 ∧
+    91:       ValidDecomp tOscConfirm = true ∧ IsCanonical tOscConfirm = true ∧
+    92:       readOpen dOscConfirm 2 = some .up ∧ readClose dOscConfirm 2 = some .down ∧
+    93:       readPrice dOscConfirm 2 = some .down ∧ readOpen dOscConfirm 3 = some .up ∧
+    94:       isOscillationBuy dOscConfirm 3 = false ∧
+    95:       oscillationPoint_close dOscConfirm .up 3 = true ∧
+    96:       confirmedOscBuyWith readClose readOpen dOscConfirm 3 = true ∧
+    97:       confirmedOscBuyWith readPrice readOpen dOscConfirm 3 = true) := by decide
+   101: def pathOscNext23 : List Int :=
+   103: def baseOscNext23 : AltSeq Int := ⟨segsOfPathInt pathOscNext23, by decide⟩
+   104: def zigOscNext23 : Zigzag Int := ⟨baseOscNext23, by decide⟩
+   105: def rowOscNext23 : CutChain baseOscNext23.items.length := ⟨[0, 3, 6, 14, 22], by decide, by decide, by decide⟩
+   106: def tOscNext23 : LevelTower rCN_cb_may_t .firstSegment baseOscNext23 :=
+   108: def dOscNext23 : Decomposition Int :=
+   114: theorem osc_next_restore_23segs :
+   115:     baseOscNext23.items.length = 23 ∧ ValidDecomp tOscNext23 = true ∧ IsCanonical tOscNext23 = true ∧
+   116:     readOpen dOscNext23 2 = some .down ∧ readClose dOscNext23 2 = some .up ∧ readPrice dOscNext23 2 = some .down ∧
+   117:     readOpen dOscNext23 3 = some .down ∧ readClose dOscNext23 3 = some .up ∧ readPrice dOscNext23 3 = some .up ∧
+   118:     oscillationPoint_open dOscNext23 .up 3 = true ∧ isConfirmedOscillationBuy dOscNext23 3 = false ∧
+   119:     confirmedOscBuyWith readOpen readClose dOscNext23 3 = true ∧
+   120:     confirmedOscBuyWith readOpen readPrice dOscNext23 3 = true ∧
+   121:     confirmedOscBuyWith readPrice readPrice dOscNext23 3 = true := by decide +kernel
+   125: def pathConnOpenOnly : List Int :=
+   138: def baseConnOpenOnly : AltSeq Int := ⟨segsOfPathInt pathConnOpenOnly, by decide⟩
+   139: def zigConnOpenOnly : Zigzag Int := ⟨baseConnOpenOnly, by decide⟩
+   140: def rowConnOpenOnly_0 : CutChain baseConnOpenOnly.items.length :=
+   142: def rowConnOpenOnly_1 : CutChain baseConnOpenOnly.items.length :=
+   144: def tConnOpenOnly : LevelTower rCN_cb_may_t .firstSegment baseConnOpenOnly :=
+   148: def mkFP10Int (t : LevelTower rCN_cb_may_t .firstSegment baseConnOpenOnly)
+   149:     (hs : t.stages?.isSome = true)
+   150:     (hl : 1 < ((t.stages?).get hs).1.length)
+   151:     (hleg : (rCN_cb_may_t.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 10).isSome = true) :
+   152:     Option (Decomposition Int) :=
+   199: def dConnOpenOnly := (mkFP10Int tConnOpenOnly (by decide) (by decide) (by decide)).get (by decide)
+   200: 
+   201: /-- 来源研究稿 `Research2555/Consistency.lean`（`conn_open_price_vs_close_witness`）。
+   202: 49 段共端折线规范塔（两枢 `[0, 4)` 与 `[6, 9)`，连接段 4 与 5），在恒真力度判定与 `cut = 10` 买侧上，
+   203: `readOpen`、`readPrice`、`readOpenPrice` 与 C8 为 `true`，`readClose` 及 C4、C6、C7 为 `false`。 -/
+   204: theorem conn_open_price_vs_close_witness :
+   205:     baseConnOpenOnly.items.length = 49 ∧
+   206:     ValidDecomp tConnOpenOnly = true ∧ IsCanonical tConnOpenOnly = true ∧
+   207:     readOpen dConnOpenOnly 4 = some .up ∧ readClose dConnOpenOnly 4 = some .up ∧ readPrice dConnOpenOnly 4 = some .up ∧
+   208:     readOpen dConnOpenOnly 5 = some .down ∧ readClose dConnOpenOnly 5 = some .up ∧ readPrice dConnOpenOnly 5 = some .down ∧
+   209:     firstPoint_open dConnOpenOnly trueJudge .up 10 = true ∧
+   210:     firstPoint_close dConnOpenOnly trueJudge .up 10 = false ∧
+   211:     firstPoint_price dConnOpenOnly trueJudge .up 10 = true ∧
+   212:     firstPoint_openClose dConnOpenOnly trueJudge .up 10 = false ∧
+   213:     firstPoint_openPrice dConnOpenOnly trueJudge .up 10 = true ∧
+   214:     firstPoint_closePrice dConnOpenOnly trueJudge .up 10 = false ∧
+   215:     firstPoint_allThree dConnOpenOnly trueJudge .up 10 = false ∧
+   216:     firstPoint_noConnDir dConnOpenOnly trueJudge .up 10 = true := by decide +kernel
+   221: def pricePot : CausalPotential := ⟨fun _ x => x⟩
+   223: def dispRecipe : ForceRecipe := ⟨pricePot, .endpointDiff, .interiorOnly⟩
+   225: def pathLeavePolQ : List ℚ :=
+   238: def baseLeavePolQ : AltSeq ℚ := ⟨segsOfPathRat pathLeavePolQ, by decide⟩
+   239: def rowLeavePol_0 : CutChain baseLeavePolQ.items.length :=
+   241: def rowLeavePol_1 : CutChain baseLeavePolQ.items.length :=
+   243: def rCN_Q : BlockRule.{0} := carryNineRule CarryNineParams.default
+   244: def tLeavePolQ : LevelTower rCN_Q .firstSegment baseLeavePolQ :=
+   248: def mkFP10Q (t : LevelTower rCN_Q .firstSegment baseLeavePolQ)
+   249:     (hs : t.stages?.isSome = true)
+   250:     (hl : 1 < ((t.stages?).get hs).1.length)
+   251:     (hleg : (rCN_Q.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 10).isSome = true) :
+   252:     Option (Decomposition ℚ) :=
+   299: def dLeavePolQ := (mkFP10Q tLeavePolQ (by decide) (by decide) (by decide)).get (by decide)
+   300: 
+   301: /-- 独立构造的价格表（长度 56），与 `dLeavePolQ` 的粗段端价不是同一历史。 -/
+   302: def hPol : List ℚ :=
+   314: theorem leave_open_vs_divJudge_polarity_witness :
+   315:     baseLeavePolQ.items.length = 56 ∧
+   316:     ValidDecomp tLeavePolQ = true ∧ IsCanonical tLeavePolQ = true ∧
+   317:     readOpen dLeavePolQ 9 = some .down ∧
+   318:     dLeavePolQ.closingDir? 9 = some .up ∧
+   319:     firstPointWith readOpen readOpen dLeavePolQ (divJudge dispRecipe .strict hPol) .up 10 = true ∧
+   320:     firstPoint_open dLeavePolQ (divJudge dispRecipe .strict hPol) .up 10 = false := by decide +kernel
+=== ChanTest/Fm2555MatrixAndExtraWitnesses.lean ===
+    49: def acell (d : Decomposition Int) (r s : DirReader Int) : Bool × Bool :=
+    52: def agrid (d : Decomposition Int) :=
+    56: def connNine (d : Decomposition Int) (cut : Nat) :=
+    63: theorem probe_osc_grids :
+    64:     agrid dSLSearch0 =
+    65:       [[(false, false), (false, false), (false, false)],
+    66:        [(true, false), (true, false), (true, false)],
+    67:        [(true, false), (true, false), (true, false)]] ∧
+    68:     agrid dCN_cb_may_t = agrid dSLSearch0 ∧
+    69:     agrid dOscBlock =
+    70:       [[(true, false), (true, false), (true, false)],
+    71:        [(false, false), (false, false), (false, false)],
+    72:        [(true, false), (true, false), (true, false)]] ∧
+    73:     agrid dOscConfirm =
+    74:       [[(false, false), (false, false), (false, false)],
+    75:        [(true, true), (true, true), (true, true)],
+    76:        [(true, true), (true, true), (true, true)]] := by decide +kernel
+    80: theorem probe_conn_twoWindows :
+    81:     connNine dFP33_def 9 = [false, true, true, false, false, true, false, true, true] ∧
+    82:     connNine dConnOpenOnly 10 = [true, false, true, false, true, false, false, true, true] ∧
+    83:     dFP33_def.ledger.centers.map (fun z => (z.start, z.stop)) = [(0, 3), (5, 8)] ∧
+    84:     dConnOpenOnly.ledger.centers.map (fun z => (z.start, z.stop)) = [(0, 4), (6, 9)] := by decide +kernel
+    86: def sevenReaders : List (DirReader Int) :=
+    89: def rOsc (d : Decomposition Int) (side : Dir) (cut : Nat) :=
+    92: def rConn (d : Decomposition Int) (side : Dir) (cut : Nat) :=
+    98: theorem extra_negativeCases :
+    99:     rOsc decomp054_d0 .up 4 = List.replicate 7 false ∧
+   100:     rOsc decomp054_d1 .down 4 = List.replicate 7 false ∧
+   101:     rConn decomp033_cn .down 9 = List.replicate 8 false ∧
+   102:     IsCanonical tower033_cn = false := by decide +kernel
+   106: theorem extra_sellAbsent :
+   107:     rOsc dSLSearch0 .down 3 = List.replicate 7 false ∧
+   108:     rOsc dCN_cb_may_t .down 3 = List.replicate 7 false ∧
+   109:     dSLSearch0.steps.length = 3 ∧ dCN_cb_may_t.steps.length = 3 ∧
+   110:     readOpen dOscBlock 3 = some .down ∧ readClose dOscBlock 3 = some .down ∧ readPrice dOscBlock 3 = some .down ∧
+   111:     readOpen dOscConfirm 3 = some .up ∧ readClose dOscConfirm 3 = some .up ∧ readPrice dOscConfirm 3 = some .up := by
+   115: def comboLine (a : DirReader Int) (b : DirReader Int) (noGate := false) : List Bool :=
+   122: def comboSix :=
+   129: theorem extra_combinationTable :
+   130:     comboSix =
+   131:       [[false, true, true, false, false, false, true, false],
+   132:        [true, false, false, false, true, true, true, false],
+   133:        [true, true, true, false, true, true, false, false],
+   134:        [true, true, false, false, true, true, true, false],
+   135:        [true, true, true, false, true, true, false, false],
+   136:        [true, false, false, false, true, true, false, false]] := by decide +kernel
+   140: theorem extra_f2Deep :
+   141:     tCN_sd_may_t.closingDir? 2 0 = some .down ∧
+   142:     readOpen dCN_sd_may_t 2 = some .up ∧ readClose dCN_sd_may_t 2 = some .down ∧
+   143:     readOpenPrice dOscBlock 2 = some .down := by decide +kernel
+   148: theorem extra_independentHistory :
+   149:     dLeavePolQ.steps[0]?.map (fun s => (s.source.first, s.entry)) = some (0, 500) ∧
+   150:     hPol[0]? = some 100 ∧
+   151:     Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .up ⟨14, 30, by decide⟩ ⟨51, 54, by decide⟩ = true ∧
+   152:     Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .down ⟨14, 30, by decide⟩ ⟨51, 54, by decide⟩ = false := by
+=== ChanTest/Fm2555BridgeFramesWitnesses.lean ===
+    42: def pot : CausalPotential := ⟨fun _ x => x⟩
+    43: def recipe : ForceRecipe := ⟨pot, .endpointDiff, .interiorOnly⟩
+    47: def prices : List ℚ := pathFP33.map Int.cast
+    48: 
+    49: def seg (i : Nat) (a b : ℚ) : Seg ℚ :=
+    53: def base : AltSeq ℚ := ⟨(prices.zip prices.tail).zipIdx.map (fun ((a, b), i) => seg i a b), by decide⟩
+    54: def zig : Zigzag ℚ := ⟨base, by decide⟩
+    58: theorem history : base.items.length = 33 ∧
+    59:     (base.items.zip base.items.tail).all
+    60:       (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧
+    61:     base.items.all
+    62:       (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true := by
+    65: def row0 : CutChain base.items.length :=
+    67: def row1 : CutChain base.items.length := ⟨[0, 32], by decide, by decide, by decide⟩
+    70: def mkFPDecomp (r : BlockRule.{0}) (t : LevelTower r .firstSegment base)
+    71:     (hs : t.stages?.isSome = true)
+    72:     (hl : 1 < ((t.stages?).get hs).1.length)
+    73:     (hleg : (r.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 9).isSome = true) :
+    74:     Option (Decomposition ℚ) :=
+   121: def judge := divJudge recipe .strict prices
+   122: 
+   123: def towert : LevelTower rCN_cb_may_t .firstSegment base := ⟨⟨[row0, row1], by decide⟩, by decide, by decide⟩
+   124: def dec_t := (mkFPDecomp rCN_cb_may_t towert (by decide) (by decide) (by decide)).get (by decide)
+   125: 
+   126: /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P33.frame_t`）。
+   127: 33 段有理价规范塔与 `ChanTest.Fm2555BridgeFramesWitnesses.P33.prices` 同一历史绑定的 `Chan.Defs.Dynamics.DivFrame`。 -/
+   128: def frame_t : DivFrame rCN_cb_may_t 1 prices where
+   129:   stage := dec_t
+   130:   atRule := rfl
+   131:   atDepth := rfl
+   132:   observed := by decide +kernel
+   140: theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+   141:     firstPoint dec_t judge .up 9 = false ∧ firstPoint_close dec_t judge .up 9 = true ∧
+   142:     firstPoint_price dec_t judge .up 9 = true ∧ firstPoint_noConnDir dec_t judge .up 9 = true ∧
+   143:     c9 dec_t judge .up 9 = true := by decide +kernel
+   149: def prices : List ℚ := pathConnOpenOnly.map Int.cast
+   150: 
+   151: def seg (i : Nat) (a b : ℚ) : Seg ℚ :=
+   155: def base : AltSeq ℚ := ⟨(prices.zip prices.tail).zipIdx.map (fun ((a, b), i) => seg i a b), by decide⟩
+   156: def zig : Zigzag ℚ := ⟨base, by decide⟩
+   160: theorem history : base.items.length = 49 ∧
+   161:     (base.items.zip base.items.tail).all
+   162:       (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧
+   163:     base.items.all
+   164:       (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true := by
+   167: def row0 : CutChain base.items.length :=
+   169: def row1 : CutChain base.items.length := ⟨[0, 48], by decide, by decide, by decide⟩
+   172: def mkFPDecomp (r : BlockRule.{0}) (t : LevelTower r .firstSegment base)
+   173:     (hs : t.stages?.isSome = true)
+   174:     (hl : 1 < ((t.stages?).get hs).1.length)
+   175:     (hleg : (r.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 10).isSome = true) :
+   176:     Option (Decomposition ℚ) :=
+   223: def judge := divJudge recipe .strict prices
+   224: 
+   225: def towert : LevelTower rCN_cb_may_t .firstSegment base := ⟨⟨[row0, row1], by decide⟩, by decide, by decide⟩
+   226: def dec_t := (mkFPDecomp rCN_cb_may_t towert (by decide) (by decide) (by decide)).get (by decide)
+   227: 
+   228: /-- 来源独审补证 `BridgeFrames.lean`（`Audit2555.BridgeFrames.P49.frame_t`）。
+   229: 49 段有理价规范塔与 `ChanTest.Fm2555BridgeFramesWitnesses.P49.prices` 同一历史绑定的 `Chan.Defs.Dynamics.DivFrame`。 -/
+   230: def frame_t : DivFrame rCN_cb_may_t 1 prices where
+   231:   stage := dec_t
+   232:   atRule := rfl
+   233:   atDepth := rfl
+   234:   observed := by decide +kernel
+   242: theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+   243:     firstPoint dec_t judge .up 10 = true ∧ firstPoint_close dec_t judge .up 10 = false ∧
+   244:     firstPoint_price dec_t judge .up 10 = true ∧ firstPoint_noConnDir dec_t judge .up 10 = true ∧
+   245:     c9 dec_t judge .up 10 = true := by decide +kernel
+=== ChanTest/Fm2555JoinedFrameWitnesses.lean ===
+    40: def prices : List ℚ :=
+    47: def seg (i : Nat) (a b : ℚ) : Seg ℚ :=
+    51: def base : AltSeq ℚ := ⟨(prices.zip prices.tail).zipIdx.map (fun ((a, b), i) => seg i a b), by decide⟩
+    52: def zig : Zigzag ℚ := ⟨base, by decide⟩
+    56: theorem history : base.items.length = 79 ∧
+    57:     (base.items.zip base.items.tail).all
+    58:       (fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) = true ∧
+    59:     base.items.all
+    60:       (fun s => decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) = true := by
+    63: def row0 : CutChain base.items.length :=
+    65: def row1 : CutChain base.items.length := ⟨[0, 79], by decide, by decide, by decide⟩
+    68: def mkFPDecomp (r : BlockRule.{0}) (t : LevelTower r .firstSegment base)
+    69:     (hs : t.stages?.isSome = true)
+    70:     (hl : 1 < ((t.stages?).get hs).1.length)
+    71:     (hleg : (r.rank 1 (((t.stages?).get hs).1[1]'hl).1.items [] 0 9).isSome = true) :
+    72:     Option (Decomposition ℚ) :=
+   120: def pot : CausalPotential := ⟨fun _ x => x⟩
+   121: def recipe : ForceRecipe := ⟨pot, .endpointDiff, .interiorOnly⟩
+   122: def judge := divJudge recipe .strict prices
+   123: 
+   124: def towert : LevelTower rCN_sd_may_t .firstSegment base := ⟨⟨[row0, row1], by decide⟩, by decide, by decide⟩
+   125: def dec_t := (mkFPDecomp rCN_sd_may_t towert (by decide) (by decide) (by decide)).get (by decide)
+   126: 
+   127: /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.frame_t`）。
+   128: 79 段有理价规范塔在组 7 下与 `prices` 同一历史绑定的 `DivFrame`。 -/
+   129: def frame_t : DivFrame rCN_sd_may_t 1 prices where
+   130:   stage := dec_t
+   131:   atRule := rfl
+   132:   atDepth := rfl
+   133:   observed := by decide +kernel
+   141: theorem verified_t : ValidDecomp towert = true ∧ IsCanonical towert = true ∧
+   142:     firstPoint dec_t judge .up 9 = true ∧ firstPoint_close dec_t judge .up 9 = false ∧
+   143:     firstPoint_price dec_t judge .up 9 = true ∧ firstPoint_noConnDir dec_t judge .up 9 = true ∧
+   144:     c9 dec_t judge .up 9 = true := by decide +kernel
+   146: def towerf : LevelTower rCN_sd_may_f .firstSegment base := ⟨⟨[row0, row1], by decide⟩, by decide, by decide⟩
+   147: def dec_f := (mkFPDecomp rCN_sd_may_f towerf (by decide) (by decide) (by decide)).get (by decide)
+   148: 
+   149: /-- 来源独审补证 `JoinedFrame.lean`（`Audit2555.JoinedFrame.frame_f`）。
+   150: 79 段有理价规范塔在组 8 下与 `prices` 同一历史绑定的 `DivFrame`。 -/
+   151: def frame_f : DivFrame rCN_sd_may_f 1 prices where
+   152:   stage := dec_f
+   153:   atRule := rfl
+   154:   atDepth := rfl
+   155:   observed := by decide +kernel
+   163: theorem verified_f : ValidDecomp towerf = true ∧ IsCanonical towerf = true ∧
+   164:     firstPoint dec_f judge .up 9 = true ∧ firstPoint_close dec_f judge .up 9 = false ∧
+   165:     firstPoint_price dec_f judge .up 9 = true ∧ firstPoint_noConnDir dec_f judge .up 9 = true ∧
+   166:     c9 dec_f judge .up 9 = true := by decide +kernel

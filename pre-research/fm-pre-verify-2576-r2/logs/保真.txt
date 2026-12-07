@@ -1,0 +1,15 @@
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean 304 10192 去注释字节相等，返修至合并原字节相等
+formal_math/Chan/Proofs/DirectionReadersDefs.lean 399 11035 去注释字节相等，返修至合并原字节相等
+formal_math/Chan/Proofs/DirectionReadersReachability.lean 855 40905 去注释字节相等，返修至合并原字节相等
+formal_math/Chan/Proofs/DirectionReadersStructure.lean 1255 49635 去注释字节相等，返修至合并原字节相等
+formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean 251 9131 去注释字节相等，返修至合并原字节相等
+formal_math/ChanTest/Fm2555CasesWitnesses.lean 206 6835 去注释字节相等，返修至合并原字节相等
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean 324 12664 去注释字节相等，返修至合并原字节相等
+formal_math/ChanTest/Fm2555JoinedFrameWitnesses.lean 169 6030 去注释字节相等，返修至合并原字节相等
+formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean 156 5399 去注释字节相等，返修至合并原字节相等
+formal_math/ChanTest/Fm2555OscReachabilityWitnesses.lean 225 11204 去注释字节相等，返修至合并原字节相等
+formal_math/ChanTest/Fm2555StructureWitnesses.lean 474 15148 去注释字节相等，返修至合并原字节相等
+formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean 375 15959 去注释字节相等，返修至合并原字节相等
+主干对声明与证明无改动 formal_math/Chan/Defs/Base/Pen.lean
+主干对声明与证明无改动 formal_math/Chan/Defs/Dynamics/Divergence.lean
+声明锁文件无差分
