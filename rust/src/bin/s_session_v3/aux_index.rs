@@ -4121,6 +4121,7 @@ mod tests {
             "observations":index.observations.iter().map(|r|json!({"id":r.id,"kind":r.kind,"window_start":r.window_start,"generated":r.generated,"wire":r.wire,"batch":r.batch,"first":r.first})).collect::<Vec<_>>()})
     }
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_aux_actual_sql_load_matches_normal_types_order_refs_and_projection() {
         let mut conn = owned_aux_fixture();
@@ -4295,6 +4296,7 @@ mod tests {
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
     }
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_aux_public_sets_sequence_keys_growth_one_byte_short_preserves_roots_and_discard_releases(
     ) {
@@ -4354,6 +4356,7 @@ mod tests {
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
     }
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_aux_existing_rows_clone_and_growth_one_byte_short_refuse_before_change() {
         let mut conn = owned_aux_fixture();
@@ -4428,6 +4431,7 @@ mod tests {
         drop(capture);
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn real_generations_preserve_first_records_and_emit_only_new_auxiliary_members() {
         let files = TestFiles::new();
@@ -4927,6 +4931,7 @@ mod tests {
 
     /// #1488 S3：plan 的暖口（跨代 Runtime 记忆）与冷口（每代新 Runtime）逐位相同，
     /// 并打出每代暖口 SQL 读量，供 D6「读量 ∝ 本代重建后缀与 Δ_R」核对。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn aux_plan_warm_matches_cold_and_reads_track_delta() {
         fn rows_of(index: &Index) -> Value {
@@ -5102,6 +5107,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn observation_detail_remains_a_shared_edge_and_identity_matches_both_old_recipes() {
         let mut conn = database();
@@ -5127,6 +5133,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn staged_observation_rolls_back_with_its_content_and_rejects_repeated_insert() {
         let mut conn = database();
@@ -5167,6 +5174,7 @@ mod tests {
         assert_eq!(count(&conn, "s_content_nodes"), 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn persisted_index_metadata_and_wire_cannot_be_rebound() {
         let mut f = super::super::commit::tests::fixture();

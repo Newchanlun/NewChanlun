@@ -389,6 +389,7 @@ mod tests {
     use std::cell::Cell;
     use std::rc::Rc;
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn indexed_core_matches_slice_with_dead_history_and_duplicate_slots() {
         for mask in 0..16usize {
@@ -445,6 +446,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn indexed_core_preserves_distinct_last_known_and_last_active_duplicate_id() {
         for old in [
@@ -567,6 +569,7 @@ mod tests {
     }
 
     /// keep：同 ID / 同槽位 / 同不可变内容 = 未变化，不重发。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn unchanged_identity_is_not_a_change() {
         let new = vec![ready_key("a", "S1", "v1")];
@@ -578,6 +581,7 @@ mod tests {
     }
 
     /// birth：既无活动也无历史身份的 ID 才是真实出生，且按候选序给索引。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn birth_is_real_only_without_history_and_follows_candidate_order() {
         // `a` 是已撤回历史身份（也没出现在候选里）；`b` 是既有活动（未变化）；`c` 无任何历史 = 出生。
@@ -595,6 +599,7 @@ mod tests {
     }
 
     /// removed：活动身份在本轮槽位消失 = 撤（按旧活动主序给索引），不是「新生」。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn vanished_slot_is_withdrawn_in_old_order() {
         let new = vec![ready_key("b", "S2", "v2")];
@@ -619,6 +624,7 @@ mod tests {
     }
 
     /// replace：同槽位换了身份 = 撤旧 + 替代对；替代目标同时是真实出生（它本代才首次获知）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_slot_new_identity_is_a_replace_not_a_birth() {
         let new = vec![ready_key("b", "S1", "v2")];
@@ -639,6 +645,7 @@ mod tests {
     }
 
     /// 同槽位多候选：取末位（与旧实现 `collect()` 同语义），撤/替/出生三件事互不顶替。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn last_candidate_of_a_slot_wins() {
         let new = vec![ready_key("a", "S1", "v1"), ready_key("b", "S1", "v2")];
@@ -653,6 +660,7 @@ mod tests {
     }
 
     /// withdrawn-reuse：已撤回历史身份（含撤回身份）不得复活；内容不同则先是内容冲突。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn withdrawn_history_cannot_be_revived() {
         let new = vec![ready_key("a", "S1", "v1")];
@@ -669,6 +677,7 @@ mod tests {
     }
 
     /// conflicting-ID：同 ID 异内容一律拒绝；同 ID 同内容但槽位漂移也是存储不可用。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_id_conflicts_are_refused() {
         let old = vec![stored("a", "S1", "v1", true)];
@@ -682,6 +691,7 @@ mod tests {
     }
 
     /// 读取边界：出生候选、被撤槽位、未被引用的历史身份都不读不可变内容；只有同 ID 对拍才读。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn immutable_content_is_read_only_at_the_comparison() {
         // ① 出生：不读。
@@ -726,6 +736,7 @@ mod tests {
     }
 
     /// 读失败原样上报：不吞、不换成 `IdentityConflict`。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_failure_is_reported_as_is() {
         let (old_view, _) = View::unreadable();
@@ -741,6 +752,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_plan_matches_legacy_order_conflicts_and_slot_last_wins() {
         let budget = OwnedBudget::new(1_000_000);
@@ -793,6 +805,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_plan_lazy_reads_prior_failure_and_budget_refusal_release_all() {
         let budget = OwnedBudget::new(1_000_000);

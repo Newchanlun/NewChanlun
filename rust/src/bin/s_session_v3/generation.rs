@@ -2622,6 +2622,7 @@ fn codec_error(error: sc::CodecError) -> String {
     )
 ))]
 mod tests {
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn borrowed_json_write_keeps_old_integer_oracle_and_rejects_before_put() {
         let original = serde_json::json!({"items": [i64::MIN, u64::MAX], "text": "1.5"});
@@ -2642,6 +2643,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_axis_view_uses_same_integer_guard_and_codec_root() {
         let original = serde_json::json!({"CC-004": {"count": 2, "ids": ["a", "b"]}});
@@ -2736,6 +2738,7 @@ mod tests {
         assert_eq!(budget.live(), baseline);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn fixed_shape_observations_match_old_json_roots() {
         // Oracles copy the frozen pre-G1 JSON recipes, independently of helper inputs.
@@ -3637,6 +3640,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn delta_full_owned_is_explicitly_rejected_and_lease_revoked() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3782,6 +3786,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn delta_raw_owned_append_revision_swap_and_roots_match_full_oracle() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 24);
@@ -3871,6 +3876,7 @@ mod tests {
         runtime.advance_raw_bound(&mut store, &cold).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn streamed_witness_identity_matches_normal_recipe_at_decimal_boundaries() {
         let raw = json!([{"source_coord":"0", "open":"12.5", "note":"原件"}]);
@@ -4374,6 +4380,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn delta_sequence_owned_rank_splice_matches_independent_full_writer() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 20);
@@ -4458,6 +4465,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn delta_sequence_owned_failures_do_not_advance_keys_or_root() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 20);
@@ -4465,6 +4473,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn delta_sequence_foreign_budget_and_allocation_failure_preserve_binding() {
         let budget = sc::capture_allocation::OwnedBudget::new(1 << 20);
@@ -5603,6 +5612,7 @@ mod tests {
         (total, ids)
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn bounded_layout_cc007_batches_crosswalk_layout1_and_fractals_born_once() {
         let events = delta_long_fixture();
@@ -5654,6 +5664,7 @@ mod tests {
         assert!(!previous_ids.is_empty());
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn bounded_layout_cc007_batches_survive_revision_swap_insertion_incremental_equals_cold() {
         // 同 `delta_full_bi_prior_tail_revision_and_reactivated_windows_match_full` 的输入：早期 bar
@@ -5732,6 +5743,7 @@ mod tests {
     /// #1780 独审 C-1 真负控：中段 bar（不是任何分型的首/末单元）换坐标。其旧坐标的批记录必须
     /// 判脏移除，与冷算逐字节相同；判脏起点取 producer 失效水位（min(旧坐标, 新坐标)）。
     /// 覆盖后移到尾（b5/b6/b10/b11/b12 → 1000）、前移（b10 100→105）与同代两根中段互换。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn bounded_layout_cc007_batches_mid_coordinate_move_incremental_equals_cold() {
         let cases: Vec<(&str, Vec<(usize, &str)>)> = vec![
@@ -5859,6 +5871,7 @@ mod tests {
     /// #1780 独审 M-1：layout/1 车道（含 CC-007 分型）生成态根逐代冻结。期望值取自 base main
     /// `5123c9e273`（ADR 0037 段 B 之前）同一输入的逐代 `state_without_axes` 根（独审探针
     /// `1780-review-7cf8-probes/neutral-main-roots.txt`），锁住「本段 B 对 layout/1 生产逐位中性」。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn layout1_generation_roots_frozen_from_base_main() {
         fn run(events: &[Value], cuts: &[usize], rule: &str, expected: &[&str]) {
@@ -5979,6 +5992,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn layout1_generation_has_no_development_batch_and_keeps_line_order_requests() {
         let events = delta_long_fixture();
