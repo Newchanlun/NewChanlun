@@ -1,0 +1,13 @@
+Applications.lean:33:20: warning: Unused tactic linter: `<;>` can be replaced with `;`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+Applications.lean:33:20: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`
+'Fm14Review.overlap_trial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm14Review.relPos_trial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm14Review.center_trial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm14Review.center_seg_trial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm14Review.nonnatural_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm14Review.seg_model_reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm14Review.small_model_reduction' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]

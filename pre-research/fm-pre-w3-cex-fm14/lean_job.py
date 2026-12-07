@@ -6,7 +6,7 @@ src = root / 'build/formal_math'
 lib = src / '.lake/build/lib/lean'
 lib.mkdir(parents=True, exist_ok=True)
 pkgs = sorted((src / '.lake/packages').glob('*/.lake/build/lib/lean'))
-assert any(p.parts[-5]=='mathlib' for p in pkgs) if False else pkgs
+assert (src / '.lake/packages/mathlib/.lake/build/lib/lean') in pkgs
 bin = Path.home()/'.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean'
 env = dict(os.environ, LEAN_PATH=':'.join(map(str,[lib,*pkgs])), LEAN_NUM_THREADS='4')
 def run(args,cwd):

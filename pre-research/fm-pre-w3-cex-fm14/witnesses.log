@@ -1,0 +1,9 @@
+oldConclusion (Fin 4) : ∀ (xs : List (Bar (Fin 4))), xs.length = 1 → lenOne (Fin 4) xs
+Application type mismatch: The argument
+  ULift.{1, 0} (Fin 4)
+has type
+  Type 1
+of sort `Type 2` but is expected to have type
+  Type
+of sort `Type 1` in the application
+  @oldConclusion (ULift.{1, 0} (Fin 4))

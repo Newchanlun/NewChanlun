@@ -30,3 +30,6 @@ example : step [0,1,0,1] 2 DF UE := by decide
 example : step [1,2,1] 2 DE DF := by decide
 example : step [1,2,1] 0 DE DE := by decide
 example : step [0,1,0] 2 DE UE := by decide
+
+-- 新根没有跌破旧底，却确认了中心距为四的顶：只挡破底不能修复上延行。
+example : step [1,0,1,2,3,4] 3 UE DE := by decide

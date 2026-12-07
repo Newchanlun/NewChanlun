@@ -1,0 +1,18 @@
+Design.lean:84:32: error: invalid `▸` notation, failed to compute motive for the substitution
+Design.lean:83:4: error: Type mismatch: After simplification, term
+  hs
+ has type
+  some (xs[↑i].dir, xs[↑i].source) = Option.map (fun s => (s.dir, s.source)) ys[↑i]?
+but is expected to have type
+  ((X i).dir, (X i).source) = ((Y i).dir, (Y i).source)
+Traceback (most recent call last):
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm14/lean_job.py", line 29, in <module>
+    name = arg[1:];run(['-o',lib/(name+'.olean'), name+'.lean'],root)
+                   ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm14/lean_job.py", line 13, in run
+    subprocess.run([bin,*map(str,args)],cwd=cwd,env=env,check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '[PosixPath('/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean'), '-o', '/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm14/build/formal_math/.lake/build/lib/lean/Design.olean', 'Design.lean']' returned non-zero exit status 1.

@@ -42,9 +42,20 @@ private theorem eqBar {a b : Bar P} (l : a.lo = b.lo) (r : a.hi = b.hi) :
 def BarImage {m : Nat} (cs : List (Bar (Fin m))) (xs : List (Bar P)) : Prop :=
   ∃ f : OrderEmb (Fin m) P, cs.map (mapBarEmb f) = xs
 
-theorem common_bar_model {xs : List (Bar P)} {ys : List (Bar Q)}
-    (h : SameOrderType xs ys) :
-    ∃ m ≤ 2 * xs.length, ∃ cs : List (Bar (Fin m)), BarImage cs xs ∧ BarImage cs ys := by
+theorem common_bar_model {xs : List (Bar P)} {ys : List (Bar Q)} :
+    SameOrderType xs ys ↔
+      ∃ m ≤ 2 * xs.length, ∃ cs : List (Bar (Fin m)), BarImage cs xs ∧ BarImage cs ys := by
+  constructor
+  swap
+  · rintro ⟨_, _, cs, ⟨f,rfl⟩, ⟨g,rfl⟩⟩
+    refine ⟨by simp, ?_⟩
+    intro i j a b c d ha hb hc hd
+    simp only [List.getElem?_map] at ha hb hc hd
+    cases h1 : cs[i]? <;> simp [h1] at ha hc
+    cases h2 : cs[j]? <;> simp [h2] at hb hd
+    subst a; subst b; subst c; subst d
+    simp [mapBarEmb, f.le_iff, g.le_iff]
+  intro h
   let I := Fin xs.length × Bool
   let X (i : Fin xs.length) := xs[i.val]
   let Y (i : Fin xs.length) := ys[i.val]'(h.1 ▸ i.isLt)

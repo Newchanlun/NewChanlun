@@ -1,0 +1,17 @@
+../../Replacements.lean:9:8: warning: declaration uses `sorry`
+../../Replacements.lean:15:8: warning: declaration uses `sorry`
+../../Replacements.lean:21:8: warning: declaration uses `sorry`
+Chan.Proofs.PenStateMachine.transition_allowed091.{u_1} {P : Type u_1} [LinearOrder P] (r : PenRule)
+  (tie : PenTiePolicy) (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+  {s t : PenOnlineState} (hs : penOnlineState r bars tie = some s) (ht : penOnlineState r (bars ++ [b]) tie = some t)
+  (hstep : oneEvent091 r tie bars b s = true) : allowed091 s t = true
+Chan.Proofs.PenStateMachine.transition_from_up_extending.{u_1} {P : Type u_1} [LinearOrder P] (r : PenRule)
+  (tie : PenTiePolicy) (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+  {t : PenOnlineState} (hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending })
+  (ht : penOnlineState r (bars ++ [b]) tie = some t)
+  (hstep : oneEvent091 r tie bars b { dir := Dir.up, phase := PenPhase.extending } = true) : t.dir = Dir.up
+Chan.Proofs.PenStateMachine.transition_from_down_extending.{u_1} {P : Type u_1} [LinearOrder P] (r : PenRule)
+  (tie : PenTiePolicy) (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+  {t : PenOnlineState} (hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending })
+  (ht : penOnlineState r (bars ++ [b]) tie = some t)
+  (hstep : oneEvent091 r tie bars b { dir := Dir.down, phase := PenPhase.extending } = true) : t.dir = Dir.down

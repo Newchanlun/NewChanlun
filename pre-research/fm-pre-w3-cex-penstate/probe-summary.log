@@ -1,0 +1,12 @@
+code_injective rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+code_mem rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+code_surjective_on rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+state_cases rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+state_reachable rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+state_persists rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+transition_allowed091 rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+transition_from_up_extending rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+transition_from_down_extending rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+transition_from_up_forming rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+transition_from_down_forming rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完
+transition_realized rfl：未证完；decide：未证完；simp：未证完；omega：未证完；grind：未证完；aesop：未证完

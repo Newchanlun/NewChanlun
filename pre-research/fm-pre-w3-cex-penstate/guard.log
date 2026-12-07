@@ -1,0 +1,3 @@
+连接表按上构、上延、下构、下延顺序：#[true, true, false, true, true, true, false, false, false, true, true, true, false, false, true, true]
+分组 112，有值 85677264，前提成立 72726444，排除 12950820，前提内反例 0
+前提内逐行配置数：#[23766368, 12596854, 23766368, 12596854]

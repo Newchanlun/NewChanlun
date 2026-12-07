@@ -12,10 +12,12 @@ _Static_assert(sizeof(uint64_t)==sizeof(unsigned long),"Linux aarch64");
 #define CAP (1u<<19)
 typedef struct { uint64_t key; int used,ord,st[4],tail[4]; } Slot;
 static Slot tab[CAP];
-static int total, stage,lo[9],hi[9],num[9];
+static int total, stage,lo[9],hi[9];
 static uint64_t lengths[9],m[4][5][5], gm[4][5][5];
 static int best[4][5][5]; static char witness[4][5][5][20];
 static FILE *reps;
+typedef struct {uint64_t n; char word[20];} Group;
+static Group groups[4][4][4][2][2][2][2];
 static uint64_t signature(int n) {
   int ex[8]={0},kind[8]={0};
   uint64_t key=(uint64_t)n<<40;
@@ -71,6 +73,9 @@ static void walk(int n,Slot *prev){
       int newBreak=(s/2==top && broken);
       int guard=(f==g && (!(s%2) || !newBreak)) || (!(s%2) && g==n-2);
       if(guard)gm[r][s][t]++;
+      Group*z=&groups[r][s][t][f==g][g==n-2][top][broken];
+      if(!z->n)word(n,z->word);
+      ++z->n;
     }
   }
   if(n==8)return;
@@ -96,4 +101,13 @@ int main(int argc,char**argv){
   for(int n=0;n<=8;n++)printf("length %d %" PRIu64 "\n",n,lengths[n]);
   if(stage)for(int r=0;r<4;r++)for(int s=0;s<5;s++)for(int t=0;t<5;t++)
     printf("cell %d %d %d %" PRIu64 " %" PRIu64 " %s\n",r,s,t,m[r][s][t],gm[r][s][t],witness[r][s][t]);
+  if(stage){
+    FILE*f=fopen("guard-groups.txt","w"); if(!f)abort();
+    for(int r=0;r<4;r++)for(int s=0;s<4;s++)for(int t=0;t<4;t++)
+      for(int e=0;e<2;e++)for(int v=0;v<2;v++)for(int k=0;k<2;k++)for(int b=0;b<2;b++){
+        Group*z=&groups[r][s][t][e][v][k][b];
+        if(z->n)fprintf(f,"%d %d %d %d %d %d %d %lu %s\n",r,s,t,e,v,k,b,z->n,z->word);
+      }
+    fclose(f);
+  }
 }
