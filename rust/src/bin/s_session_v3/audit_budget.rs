@@ -17,8 +17,14 @@ use std::{cell::RefCell, mem::size_of};
 
 pub(crate) trait Budget {
     fn precheck(&self) -> Result<(), sc::CodecError>;
+    fn precheck_at(&self, _now: std::time::Instant) -> Result<(), sc::CodecError> {
+        self.precheck()
+    }
     /// Found 后、计算 F 前；Missing 不调用。
     fn prepare_node(&self) -> Result<(), sc::CodecError>;
+    fn prepare_node_at(&self, _now: std::time::Instant) -> Result<(), sc::CodecError> {
+        self.prepare_node()
+    }
     /// 只接纳本次读取当场形成的帧；调用方已完成 prepare_node。
     fn accept_prepared_frame(&self, frame: &CheckedFrame) -> Result<(), sc::CodecError>;
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError>;

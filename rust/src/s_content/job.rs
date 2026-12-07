@@ -486,6 +486,26 @@ pub struct SharedCheckedFrame {
     usage: CheckedNodeUsage,
 }
 impl SharedCheckedFrame {
+    /// 直接从借用切片执行一次唯一 F，优先按单次共享块分配构造已核帧；若共享块分配失败则沿同次已核用量回退 `CheckedFrame`，不重复执行 F。
+    pub fn try_checked_or_owned(
+        digest: &NodeDigest,
+        tag: u8,
+        body: &[u8],
+    ) -> Result<Result<Self, CheckedFrame>, CodecError> {
+        let usage = CheckedNodeUsage::checked(digest, tag, body)?;
+        match SharedBytes::try_from_slice(body) {
+            Some(shared) => Ok(Ok(Self {
+                tag,
+                body: shared,
+                usage,
+            })),
+            None => Ok(Err(CheckedFrame {
+                tag,
+                body: body.to_vec(),
+                usage,
+            })),
+        }
+    }
     #[inline]
     pub fn digest(&self) -> &NodeDigest {
         &self.usage.digest
@@ -1156,7 +1176,16 @@ impl Job {
     /// adapter 在第一个字节真正开始流动时调用；`charge_*`／`accept_node` 与读包装也会代为开始。
     #[inline]
     pub fn begin_first_read(&mut self) -> Result<(), CodecError> {
-        self.gate()?;
+        self.begin_first_read_at(None)
+    }
+
+    #[doc(hidden)]
+    #[inline]
+    pub fn begin_first_read_at(
+        &mut self,
+        monotonic_now: Option<Instant>,
+    ) -> Result<(), CodecError> {
+        self.gate_at(monotonic_now)?;
         if self.started.is_none() {
             let now = self.clock.now();
             self.started = Some(now);
@@ -1206,7 +1235,13 @@ impl Job {
     /// [`Job::charge_wire_bytes`]；停止后本口即拒绝后续 I/O。
     #[inline]
     pub fn pre_io_check(&mut self) -> Result<(), CodecError> {
-        self.gate()
+        self.gate_at(None)
+    }
+
+    #[doc(hidden)]
+    #[inline]
+    pub fn pre_io_check_at(&mut self, monotonic_now: Instant) -> Result<(), CodecError> {
+        self.gate_at(Some(monotonic_now))
     }
 
     /// 实际 wire 字节的入账口（#1394 C §5.6.1）：**先照实记录，再核上限与绝对期限**。
@@ -1968,13 +2003,22 @@ impl Job {
 
     #[inline]
     fn deadline_gate(&self) -> Result<(), CodecError> {
+        self.deadline_gate_at(None)
+    }
+
+    #[inline]
+    fn deadline_gate_at(&self, monotonic_now: Option<Instant>) -> Result<(), CodecError> {
         let Some(started) = self.started else {
             return Ok(());
         };
+        let now = match (&self.clock, monotonic_now) {
+            (JobClock::Monotonic, Some(now)) => now,
+            _ => self.clock.now(),
+        };
         let expired = match self.deadline {
-            Some(deadline) => self.clock.now() >= deadline,
+            Some(deadline) => now >= deadline,
             None => {
-                let elapsed = self.clock.now().saturating_duration_since(started);
+                let elapsed = now.saturating_duration_since(started);
                 elapsed >= Duration::from_millis(self.limits.max_elapsed_ms)
             }
         };
@@ -1993,10 +2037,15 @@ impl Job {
     /// 变更入口的统一门：已停止即原样报停止原因；期限已过则**就此停止**。
     #[inline]
     fn gate(&mut self) -> Result<(), CodecError> {
+        self.gate_at(None)
+    }
+
+    #[inline]
+    fn gate_at(&mut self, monotonic_now: Option<Instant>) -> Result<(), CodecError> {
         if let Some(err) = self.stopped_err() {
             return Err(err);
         }
-        if let Err(err) = self.deadline_gate() {
+        if let Err(err) = self.deadline_gate_at(monotonic_now) {
             return Err(self.stop(DEADLINE, self.stop_detail(format_args!("{}", err.detail()))));
         }
         Ok(())

@@ -388,24 +388,41 @@ pub fn parse_root(root: &str) -> Result<NodeDigest, CodecError> {
     }
     let mut d = [0u8; 32];
     let bytes = hex.as_bytes();
+    let mut bad = 0u8;
     for i in 0..32 {
-        let hi = hex_val(bytes[2 * i]).ok_or_else(|| {
-            CodecError::new(code::ROOT, format!("根文本 `{root}` 含非小写十六进制字符"))
-        })?;
-        let lo = hex_val(bytes[2 * i + 1]).ok_or_else(|| {
-            CodecError::new(code::ROOT, format!("根文本 `{root}` 含非小写十六进制字符"))
-        })?;
+        let hi = HEX_LUT[bytes[2 * i] as usize];
+        let lo = HEX_LUT[bytes[2 * i + 1] as usize];
+        bad |= hi | lo;
         d[i] = (hi << 4) | lo;
+    }
+    if (bad & 0xF0) != 0 {
+        return Err(CodecError::new(
+            code::ROOT,
+            format!("根文本 `{root}` 含非小写十六进制字符"),
+        ));
     }
     Ok(d)
 }
 
-fn hex_val(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        _ => None,
+const HEX_LUT: [u8; 256] = {
+    let mut t = [0xFFu8; 256];
+    let mut i = 0u8;
+    while i < 10 {
+        t[(b'0' + i) as usize] = i;
+        i += 1;
     }
+    let mut j = 0u8;
+    while j < 6 {
+        t[(b'a' + j) as usize] = 10 + j;
+        j += 1;
+    }
+    t
+};
+
+#[inline]
+fn hex_val(b: u8) -> Option<u8> {
+    let v = HEX_LUT[b as usize];
+    (v < 16).then_some(v)
 }
 
 /// k = 严格小于 n 的最大 2 的幂（n ≤ 1 时为 None）。序列分解形状由 k 唯一确定。
@@ -588,6 +605,16 @@ pub trait NodeSource {
                 job::CheckedFrame::checked(digest, tag, body).map(Some)
             }
         }
+    }
+
+    /// 内部提示变体：`prepare(true)` 仅在本次命中进程内只读原件缓存且未发生任何 I/O 时发出。
+    #[doc(hidden)]
+    fn checked_read_observed_hint(
+        &mut self,
+        digest: &NodeDigest,
+        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+    ) -> Result<Option<job::CheckedFrame>, CodecError> {
+        self.checked_read_observed(digest, &mut || prepare(false))
     }
 
     /// 审计源可显式限制单次渲染物化；普通流式源不擅自填默认上限。
@@ -5473,6 +5500,7 @@ struct Verifier<'a, 'capture> {
     elem_counts: WorkVec<u64>,
     field_steps: WorkVec<FieldStep>,
     field_aggs: WorkVec<FieldAgg>,
+    track_read_digests: bool,
 }
 
 impl<'a, 'capture> Verifier<'a, 'capture> {
@@ -5511,6 +5539,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             pushed: memo.pushed,
             todo: memo.todo,
             read_digests: memo.read_digests,
+            track_read_digests: true,
             bytes_memo: memo.bytes_memo,
             elem_memo: memo.elem_memo,
             field_memo: memo.field_memo,
@@ -5557,7 +5586,9 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
         digest: &NodeDigest,
     ) -> Result<(u8, VerifierBody<'capture>), CodecError> {
         let got = self.source.read(digest)?;
-        self.read_digests.insert(*digest)?;
+        if self.track_read_digests {
+            self.read_digests.insert(*digest)?;
+        }
         Ok(got)
     }
 
@@ -8598,6 +8629,7 @@ pub fn audit_verify_many_refview<'a>(
     mode: Mode,
 ) -> Result<(), CodecError> {
     let mut verifier = Verifier::new(source, mode);
+    verifier.track_read_digests = verifier.work.is_some();
     for r in refs {
         verifier.verify_refview(r)?;
     }
@@ -8656,6 +8688,7 @@ impl AuditPublicMemo {
     ) -> Result<(), CodecError> {
         let memo = std::mem::take(&mut self.0);
         let mut verifier = Verifier::with_context(CodecContext::Source(source), Mode::Public, memo);
+        verifier.track_read_digests = verifier.work.is_some();
         for reference in refs {
             verifier.verify_refview(reference)?;
         }
@@ -8669,6 +8702,7 @@ impl AuditPublicMemo {
         refs: impl IntoIterator<Item = RefView<'a>>,
     ) -> Result<(), CodecError> {
         let mut verifier = Verifier::new(source, Mode::Template);
+        verifier.track_read_digests = verifier.work.is_some();
         verifier.public_prior = Some(&self.0);
         verifier.template_taint = Some(TemplateTaint::default());
         for reference in refs {
