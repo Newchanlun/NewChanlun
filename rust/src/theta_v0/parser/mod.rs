@@ -68,6 +68,7 @@ pub mod stroke;
 pub mod tail;
 
 /// 性能 profile（cfg(test) only，#93 标度测量，不入产物）。
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod profile;
 
@@ -659,17 +660,23 @@ fn parse_layer_from_strokes(
     (layer, segment_facts)
 }
 
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tb02c_tests;
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tb1493_replay_tests;
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 pub(crate) mod tb1581_tests;
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tb1604_tests;
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tb1978_tests;
 
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

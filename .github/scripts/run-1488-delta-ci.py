@@ -29,9 +29,21 @@ PREBUILT_NATIVE_FEATURE_CLOSURE = FEATURE_CLOSURES["Native"] | {
     "s_native_delta_subset_testonly",
 }
 
+SLIM_LIB_EXTRA_FEATURES = frozenset({
+    "s_bin_slim_lib_testonly",
+    "s_1488_slim_lib_testonly",
+})
 
-def check_feature_closure(mode: str, features, *, prebuilt_bin: bool = False) -> None:
-    expected = PREBUILT_NATIVE_FEATURE_CLOSURE if (prebuilt_bin and mode == "Native") else FEATURE_CLOSURES[mode]
+
+def check_feature_closure(mode: str, features, *, prebuilt_bin: bool = False, slim_lib: bool = False) -> None:
+    if prebuilt_bin and slim_lib:
+        raise ValueError("prebuilt_bin 与 slim_lib 不得同时启用")
+    if prebuilt_bin and mode == "Native":
+        expected = PREBUILT_NATIVE_FEATURE_CLOSURE
+    elif slim_lib:
+        expected = FEATURE_CLOSURES[mode] | SLIM_LIB_EXTRA_FEATURES
+    else:
+        expected = FEATURE_CLOSURES[mode]
     if set(features) != expected:
         raise ValueError(f"实际编译 features 不符：{features}")
 
@@ -1205,7 +1217,7 @@ def checkout_identity(repo: Path) -> dict:
 RETRY_MARKER = "::warning title=Boat transient cargo error retry::"
 
 
-def select_binary(log: str, rust: Path, target_dir: Path, target: str, mode: str) -> dict:
+def select_binary(log: str, rust: Path, target_dir: Path, target: str, mode: str, *, slim_lib: bool = False) -> dict:
     """只接受本次成功 cargo JSON 指出的唯一当前包测试二进制。"""
     lines = log.splitlines()
     retried = [i for i, line in enumerate(lines) if line.startswith(RETRY_MARKER)]
@@ -1236,7 +1248,7 @@ def select_binary(log: str, rust: Path, target_dir: Path, target: str, mode: str
             or Path(meta.get("src_path", "")).resolve() != expected_source.resolve()
             or Path(artifact.get("manifest_path", "")).resolve() != (rust / "Cargo.toml").resolve()):
         raise ValueError("cargo executable 的 target/source/manifest 不属当前目标")
-    check_feature_closure(mode, artifact.get("features", []))
+    check_feature_closure(mode, artifact.get("features", []), slim_lib=slim_lib)
     binary = Path(artifact["executable"]).resolve()
     if not binary.is_relative_to(target_dir.resolve()) or not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError("测试 executable 不存在、不可执行或不属本 job target")
@@ -1466,7 +1478,8 @@ def run_target(rust: Path, target_dir: Path | None, output: Path, target: str, m
                report: dict, *, prebuilt_bin: Path | None = None,
                prebuilt_artifact: Path | None = None, checkout: dict | None = None,
                expected_binary_sha256: str | None = None,
-               expected_metadata_sha256: str | None = None) -> bool:
+               expected_metadata_sha256: str | None = None,
+               slim_lib: bool = False) -> bool:
     locks = required_locks(mode, target)
     result = {"required": [lock["name"] for lock in locks], "commands": [],
               "tests": [], "success": False}
@@ -1506,11 +1519,16 @@ def run_target(rust: Path, target_dir: Path | None, output: Path, target: str, m
                 args.extend(["--config", f"profile.dev.package.newchan_rust.opt-level={lib_opt}"])
             build_log = output / f"{target}-build.log"
             # #1875：经 cargo-eacces-retry.sh 执行，Boat 上 build-script EACCES / rlib rename EXDEV 偶发时只重试一次（其余失败原样返回）。
+            build_features = f"{FEATURES[mode]},s_1488_slim_lib_testonly" if slim_lib else FEATURES[mode]
             command = [str(rust.parent / ".github/scripts/cargo-eacces-retry.sh"), "cargo", "test", "--offline", "--locked", "-j", "6", "--features",
-                       FEATURES[mode], "--no-run", "--message-format=json", *args]
+                       build_features, "--no-run", "--message-format=json", *args]
             if run_logged(command, rust, build_log, result["commands"]) != 0:
                 raise ValueError("cargo编译失败；不得寻找或执行旧二进制")
-            binary = select_binary(build_log.read_text(), rust, target_dir, target, mode)
+            binary = (
+                select_binary(build_log.read_text(), rust, target_dir, target, mode, slim_lib=True)
+                if slim_lib
+                else select_binary(build_log.read_text(), rust, target_dir, target, mode)
+            )
         result["binary"] = binary
         names = result["required"]
         if not names:
@@ -1599,11 +1617,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prebuilt-artifact", type=Path, help="预构建 Native bin 对应的产物目录（含 metadata.json/bin.feature/归档）")
     parser.add_argument("--expected-binary-sha256", help="unpack-bin 阶段固定下来的预构建二进制 SHA-256")
     parser.add_argument("--expected-metadata-sha256", help="unpack-bin 阶段固定下来的 metadata.json SHA-256")
+    parser.add_argument("--slim-lib", action="store_true", help="附加 s_1488_slim_lib_testonly 窄库特征（仅用于跳过无关库子树，严格核验闭包）")
     args = parser.parse_args(argv)
     targets = ("lib", "bin") if args.target == "all" else (args.target,)
+    prebuilt_flags = (
+        args.prebuilt_bin,
+        args.prebuilt_artifact,
+        args.expected_binary_sha256,
+        args.expected_metadata_sha256,
+    )
+    using_prebuilt = any(flag is not None for flag in prebuilt_flags)
+    if using_prebuilt and args.slim_lib:
+        parser.error("--prebuilt-bin与--slim-lib不得同时使用")
     plan = {
         "mode": args.mode,
-        "features": FEATURES[args.mode],
+        "features": f"{FEATURES[args.mode]},s_1488_slim_lib_testonly" if args.slim_lib else FEATURES[args.mode],
         "locks": [lock for lock in LOCKS if args.mode in lock["modes"] and lock["target"] in targets],
     }
     if args.target != "all":
@@ -1617,13 +1645,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--output必须是runner上的绝对路径")
     if os.environ.get("FEATURES") != FEATURES[args.mode]:
         parser.error("FEATURES与所选模式不一致")
-    prebuilt_flags = (
-        args.prebuilt_bin,
-        args.prebuilt_artifact,
-        args.expected_binary_sha256,
-        args.expected_metadata_sha256,
-    )
-    using_prebuilt = any(flag is not None for flag in prebuilt_flags)
     if using_prebuilt:
         if any(flag is None for flag in prebuilt_flags):
             parser.error("--prebuilt-bin、--prebuilt-artifact、--expected-binary-sha256与--expected-metadata-sha256必须同时提供")
@@ -1672,6 +1693,9 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 for target in targets
             ]
+        elif args.slim_lib:
+            passed = [run_target(rust, target_dir, output, target, args.mode, report, slim_lib=True)
+                      for target in targets]
         else:
             passed = [run_target(rust, target_dir, output, target, args.mode, report)
                       for target in targets]

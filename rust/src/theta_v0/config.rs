@@ -958,6 +958,7 @@ impl ThetaConfig {
     }
 }
 
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

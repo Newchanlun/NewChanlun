@@ -733,6 +733,7 @@ impl IncrStrokes {
     }
 }
 
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1755,6 +1756,7 @@ mod tests {
     }
 }
 
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 #[path = "stroke_tb02v_tests.rs"]
 mod tb02v_tests;
