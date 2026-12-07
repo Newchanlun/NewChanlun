@@ -2067,7 +2067,7 @@ fn verify_generated_members_in_view(
 
     let use_verified_fast =
         verified_ordinary && native.is_none() && owned_budget.is_none() && s.codec_work().is_none();
-    let use_witness_digest_fast = use_verified_fast && s.ordinary_unmetered_fast_qualified();
+    let use_witness_digest_fast = use_verified_fast && s.ordinary_verified_read_qualified();
     let mut witness_by_id = work_map::<&str, &Witness>(owned_budget.as_ref());
     let mut witness_by_digest =
         use_witness_digest_fast.then(|| std::collections::HashMap::<NodeDigest, &Witness>::new());

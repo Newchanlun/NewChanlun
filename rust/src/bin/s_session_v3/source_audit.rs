@@ -580,6 +580,9 @@ impl CodecRead for ArrayAuditSource<'_, '_, '_, '_> {
             && self.fields.is_none()
             && self.source.ordinary_unmetered_fast_qualified()
     }
+    fn ordinary_verified_read_qualified(&self) -> bool {
+        self.fields.is_none() && self.source.ordinary_verified_read_qualified()
+    }
     fn has_verified_history_public_root(&self) -> bool {
         self.source.has_verified_history_public_root()
     }
@@ -637,7 +640,7 @@ impl CodecRead for ArrayAuditSource<'_, '_, '_, '_> {
         r: sc::RefView<'_>,
         n: &[(&'a str, sc::NodeDigest)],
     ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
-        if self.ordinary_unmetered_fast_qualified() {
+        if self.ordinary_verified_read_qualified() {
             sc::path::lookup_fields_verified_sorted_native(self, r, n, true)
                 .map(super::audit_store::RefFields::Plain)
         } else {
@@ -2424,7 +2427,7 @@ fn audit_witness_record_with_slots(
         "merged_close",
         "raw_bars",
     ];
-    let fields = if s.has_verified_history_public_root() && s.ordinary_unmetered_fast_qualified() {
+    let fields = if s.has_verified_history_public_root() && s.ordinary_verified_read_qualified() {
         static WITNESS_SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 9]> =
             std::sync::OnceLock::new();
         let sorted =
@@ -5821,7 +5824,7 @@ fn elements_ref(
     if r.kind() != Kind::Array {
         return Err(err("预期数组"));
     }
-    if s.audit_full_array_scan() {
+    if s.audit_full_array_scan() || s.ordinary_verified_read_qualified() {
         return s.lookup_array_ref(r).map_err(err);
     }
     let b = s.allocation_budget();

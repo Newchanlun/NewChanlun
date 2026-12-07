@@ -3628,7 +3628,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         let fields = match self.previous.get(&k) {
             Some(fields) => std::rc::Rc::clone(fields),
             None => {
-                if store.ordinary_unmetered_fast_qualified() {
+                if store.ordinary_verified_read_qualified() {
                     if let Ok(found) = store.lookup_subset_ref(r, ORDINARY_OBJECT_FIELD_NAMES) {
                         #[cfg(test)]
                         NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.set(v.get() + 1));

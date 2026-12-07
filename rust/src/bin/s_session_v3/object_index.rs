@@ -1741,6 +1741,7 @@ struct OrdinaryBindMemo {
     leaves: std::collections::HashSet<[NodeDigest; 2]>,
     groups: std::collections::HashSet<[NodeDigest; 2]>,
     comparisons: std::collections::HashSet<[NodeDigest; 2]>,
+    json_text: std::collections::HashSet<(NodeDigest, NodeDigest, &'static str, Option<u64>)>,
 }
 
 /// 对持久三种记录逐字段对拍，不展开 payload/input_refs/source_coords 大载荷。
@@ -1751,10 +1752,11 @@ fn bind_originals(
     mut ordinary_memo: Option<&mut OrdinaryBindMemo>,
 ) -> Result<(), String> {
     let ordinary_fast = ordinary_memo.is_some() && s.ordinary_unmetered_fast_qualified();
+    let verified_fields = ordinary_memo.is_some() && s.ordinary_verified_read_qualified();
     let shape = e.slot.is_shape();
     let generated_ref = built_ref(s, &e.generated)?;
     let internal_ref = built_ref(s, &e.internal)?;
-    let (r, i, w) = if ordinary_fast {
+    let (r, i, w) = if verified_fields {
         (
             OwnerFields::read_verified(
                 s,
@@ -1856,7 +1858,7 @@ fn bind_originals(
         ("input_refs_json", "input_refs"),
         ("source_coords_json", "source_coords"),
     ] {
-        i.bind_json_text(s, json, value)?;
+        i.bind_json_text_memo(s, json, value, ordinary_fast, ordinary_memo.as_deref_mut())?;
     }
     i.equal(s, "source_coords", &w, "source_coords")?;
     if shape {
@@ -1937,7 +1939,13 @@ fn bind_originals(
             ordinary_fast,
         )?;
     } else {
-        i.bind_json_text(s, "payload_json", "payload")?;
+        i.bind_json_text_memo(
+            s,
+            "payload_json",
+            "payload",
+            ordinary_fast,
+            ordinary_memo.as_deref_mut(),
+        )?;
         for key in ["fact_key", "payload", "input_refs"] {
             i.equal(s, key, &w, key)?;
         }
@@ -3488,7 +3496,7 @@ fn verify_generated_members_swept_with_records_mode(
     } else {
         None
     };
-    let fast_member_scan = sweep.is_none() && s.ordinary_unmetered_fast_qualified();
+    let fast_member_scan = sweep.is_none() && s.ordinary_verified_read_qualified();
     let verified_fast = fast_member_scan && verified_state;
     let mut by_id_digest: Option<std::collections::HashMap<NodeDigest, &Entry>> = None;
     let mut seen_digests: Option<std::collections::HashSet<NodeDigest>> = None;
@@ -7520,6 +7528,49 @@ impl<'a> OwnerFields<'a> {
             .map_err(err)?;
         if parsed != self.get(s, value)? {
             return Err(err("内部JSON视图与值边不同"));
+        }
+        Ok(())
+    }
+    fn bind_json_text_memo(
+        &self,
+        s: &mut (impl CodecRead + ?Sized),
+        json: &str,
+        value: &str,
+        ordinary_fast: bool,
+        ordinary_memo: Option<&mut OrdinaryBindMemo>,
+    ) -> Result<(), String> {
+        let key = if ordinary_fast {
+            self.0
+                .get(json)
+                .filter(|v| {
+                    v.format() == sc::CONTENT_FORMAT
+                        && v.kind() == Kind::JsonText
+                        && v.extent().is_none()
+                })
+                .zip(
+                    self.0
+                        .get(value)
+                        .filter(|v| v.format() == sc::CONTENT_FORMAT),
+                )
+                .and_then(|(input, target)| {
+                    Some((
+                        input.digest().ok()?,
+                        target.digest().ok()?,
+                        target.kind().name(),
+                        target.extent(),
+                    ))
+                })
+        } else {
+            None
+        };
+        if let (Some(k), Some(memo)) = (key, ordinary_memo.as_deref()) {
+            if memo.json_text.contains(&k) {
+                return Ok(());
+            }
+        }
+        self.bind_json_text(s, json, value)?;
+        if let (Some(k), Some(memo)) = (key, ordinary_memo) {
+            memo.json_text.insert(k);
         }
         Ok(())
     }

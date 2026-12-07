@@ -168,6 +168,10 @@ pub(crate) trait CodecRead: NodeSource {
     fn ordinary_unmetered_fast_qualified(&self) -> bool {
         false
     }
+    /// 普通只读、无捕获、无渲染上限/Native预算的已核闭合纯读快速路径资格门（仅加速已核节点的只读访问，不跳过任何派生 put 或 deadline/budget 检查）。
+    fn ordinary_verified_read_qualified(&self) -> bool {
+        self.ordinary_unmetered_fast_qualified()
+    }
     fn has_verified_history_public_root(&self) -> bool {
         false
     }
@@ -841,6 +845,12 @@ impl CodecRead for StoreView<'_, '_> {
         match &self.backend {
             Backend::Generic(_) => false,
             Backend::Audit(s) => s.ordinary_unmetered_fast_qualified(),
+        }
+    }
+    fn ordinary_verified_read_qualified(&self) -> bool {
+        match &self.backend {
+            Backend::Generic(_) => false,
+            Backend::Audit(s) => s.ordinary_verified_read_qualified(),
         }
     }
     fn has_verified_history_public_root(&self) -> bool {

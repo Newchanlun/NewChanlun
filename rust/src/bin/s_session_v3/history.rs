@@ -1498,26 +1498,26 @@ fn audit_one_published_cut<'capture>(
     if let Some(sweep) = object_sweep.as_mut() {
         sweep.advance_admitted(generation, store)?;
     }
-    let members_result =
-        if verified_templates.is_some() && store.ordinary_unmetered_fast_qualified() {
-            object_index::verify_generated_members_swept_with_records_verified(
-                store,
-                objects.entries(),
-                roots.generated_state.view(),
-                generation,
-                object_sweep.as_ref(),
-                records.as_deref_mut(),
-            )
-        } else {
-            object_index::verify_generated_members_swept_with_records(
-                store,
-                objects.entries(),
-                roots.generated_state.view(),
-                generation,
-                object_sweep.as_ref(),
-                records.as_deref_mut(),
-            )
-        };
+    let members_result = if verified_templates.is_some() && store.ordinary_verified_read_qualified()
+    {
+        object_index::verify_generated_members_swept_with_records_verified(
+            store,
+            objects.entries(),
+            roots.generated_state.view(),
+            generation,
+            object_sweep.as_ref(),
+            records.as_deref_mut(),
+        )
+    } else {
+        object_index::verify_generated_members_swept_with_records(
+            store,
+            objects.entries(),
+            roots.generated_state.view(),
+            generation,
+            object_sweep.as_ref(),
+            records.as_deref_mut(),
+        )
+    };
     #[cfg(test)]
     snap.trace_end("ord_obj_members", &members_result);
     members_result?;
@@ -3719,7 +3719,7 @@ impl<'a> HashReader<'a> {
             && self.work.is_none()
             && matches!(self.source, ReadOwner::Dynamic(_))
     }
-    pub(crate) fn ordinary_unmetered_fast_qualified(&self) -> bool {
+    pub(crate) fn ordinary_verified_read_qualified(&self) -> bool {
         let native_budget_none = {
             #[cfg(feature = "s_incremental")]
             {
@@ -3731,12 +3731,13 @@ impl<'a> HashReader<'a> {
             }
         };
         self.ordinary_bound_births_qualified()
-            && self.budget.is_none()
-            && self.deadline.is_none()
             && self.max_render_bytes().is_none()
             && self.native_measure().is_none()
             && !self.preserve_sequence_read_trace()
             && native_budget_none
+    }
+    pub(crate) fn ordinary_unmetered_fast_qualified(&self) -> bool {
+        self.ordinary_verified_read_qualified() && self.budget.is_none() && self.deadline.is_none()
     }
     pub(crate) fn owned_codec_active(&self) -> bool {
         self.owned.is_some()
@@ -4179,6 +4180,9 @@ impl CodecRead for HashReader<'_> {
     fn ordinary_unmetered_fast_qualified(&self) -> bool {
         HashReader::ordinary_unmetered_fast_qualified(self)
     }
+    fn ordinary_verified_read_qualified(&self) -> bool {
+        HashReader::ordinary_verified_read_qualified(self)
+    }
     fn has_verified_history_public_root(&self) -> bool {
         self.history_public_roots.is_some()
     }
@@ -4305,7 +4309,7 @@ impl CodecRead for HashReader<'_> {
         r: sc::RefView<'_>,
         n: &[(&'a str, sc::NodeDigest)],
     ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
-        if HashReader::ordinary_unmetered_fast_qualified(self) {
+        if HashReader::ordinary_verified_read_qualified(self) {
             sc::path::lookup_fields_verified_sorted_native(self, r, n, false)
                 .map(super::audit_store::RefFields::Plain)
         } else {
@@ -4318,7 +4322,7 @@ impl CodecRead for HashReader<'_> {
         r: sc::RefView<'_>,
         n: &[(&'a str, sc::NodeDigest)],
     ) -> Result<super::audit_store::RefFields<'a>, sc::CodecError> {
-        if HashReader::ordinary_unmetered_fast_qualified(self) {
+        if HashReader::ordinary_verified_read_qualified(self) {
             sc::path::lookup_fields_verified_sorted_native(self, r, n, true)
                 .map(super::audit_store::RefFields::Plain)
         } else {
