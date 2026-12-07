@@ -3703,6 +3703,803 @@ private theorem penRepair_preserves_last_z_of_no_escape (tie : PenTiePolicy) (r 
               rw [hys'_eq] at hlast_ys'
               simpa [List.getLast?_cons_cons] using hlast_ys'
 
+/-! ## 第六层：左桥接引理、栈簇完备性与左影不变量（私有） -/
+
+private theorem validPenPair_bridge_left {policy : InitIncludePolicy} {raw : List (Bar P)}
+    {r : PenRule} {bs : List (MergedBar P)} (hnorm : klineNormalize policy raw = bs)
+    {u₁ u₂ v₁ v₂ : LocalFractal P}
+    (hv₁ : v₁ ∈ scanLocalFractals bs) (hv₂ : v₂ ∈ scanLocalFractals bs)
+    (huk : u₁.kind = u₂.kind) (hvk : v₁.kind = v₂.kind)
+    (hueq : u₁.extreme = u₂.extreme)
+    (hu2_v1 : u₂.first ≤ v₁.first) (hv_le : v₁.first ≤ v₂.first)
+    (h11 : ValidPenPair r bs u₁ v₁) (h22 : ValidPenPair r bs u₂ v₂) :
+    ValidPenPair r bs u₁ v₂ := by
+  have h22_ord := validPenPair_extreme_order h22
+  have hv_at : v₁.extremeAt ≤ v₂.extremeAt := extremeAt_le_of_first_le hnorm hv₁ hv₂ hv_le
+  have hrange_v₁ : min u₂.extreme v₂.extreme ≤ v₁.middle.range.lo ∧
+      v₁.middle.range.hi ≤ max u₂.extreme v₂.extreme :=
+    validPenPair_middle_range h22 hv₁ hu2_v1 hv_le
+  have hne22 : u₂.kind ≠ v₂.kind := h22.1
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [huk]; exact hne22
+  · have := h11.2.1; omega
+  · have := h11.2.2.1; simp only [LocalFractal.center] at *; omega
+  · have := h11.2.2.2.1; omega
+  · cases hk1 : u₁.kind with
+    | bottom =>
+      have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+      have hvk2 : v₂.kind = .top := by cases h : v₂.kind <;> simp_all
+      have hvk1 : v₁.kind = .top := hvk.trans hvk2
+      have hlt22 : u₂.extreme < v₂.extreme := h22_ord.1 hk2
+      have hv12_le : v₁.extreme ≤ v₂.extreme := by
+        have h2 := hrange_v₁.2
+        rw [max_eq_right hlt22.le] at h2
+        simpa only [LocalFractal.extreme, hvk1] using h2
+      have hm11 := h11.2.2.2.2.1
+      have hm22 := h22.2.2.2.2.1
+      simp only [hk1, hk2, ↓reduceIte, Bar.strictUp] at hm11 hm22 ⊢
+      refine ⟨?_, ?_⟩
+      · simp only [LocalFractal.extreme, hk1, hk2] at hueq
+        rw [hueq]; exact hm22.1
+      · simp only [LocalFractal.extreme, hvk1, hvk2] at hv12_le
+        exact lt_of_lt_of_le hm11.2 hv12_le
+    | top =>
+      have hk2 : u₂.kind = .top := huk.symm.trans hk1
+      have hvk2 : v₂.kind = .bottom := by cases h : v₂.kind <;> simp_all
+      have hvk1 : v₁.kind = .bottom := hvk.trans hvk2
+      have hlt22 : v₂.extreme < u₂.extreme := h22_ord.2 hk2
+      have hv21_le : v₂.extreme ≤ v₁.extreme := by
+        have h1 := hrange_v₁.1
+        rw [min_eq_right hlt22.le] at h1
+        simpa only [LocalFractal.extreme, hvk1] using h1
+      have hm11 := h11.2.2.2.2.1
+      have hm22 := h22.2.2.2.2.1
+      simp only [hk1, hk2, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hm11 hm22 ⊢
+      refine ⟨?_, ?_⟩
+      · simp only [LocalFractal.extreme, hvk1, hvk2] at hv21_le
+        exact lt_of_le_of_lt hv21_le hm11.1
+      · simp only [LocalFractal.extreme, hk1, hk2] at hueq
+        rw [hueq]; exact hm22.2
+  · intro hdisj
+    have hd11 := h11.2.2.2.2.2.1 hdisj
+    have hd22 := h22.2.2.2.2.2.1 hdisj
+    cases hk1 : u₁.kind with
+    | bottom =>
+      have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+      have hvk2 : v₂.kind = .top := by cases h : v₂.kind <;> simp_all
+      have hvk1 : v₁.kind = .top := hvk.trans hvk2
+      have hlt22 : u₂.extreme < v₂.extreme := h22_ord.1 hk2
+      have hv12_le : v₁.extreme ≤ v₂.extreme := by
+        have h2 := hrange_v₁.2
+        rw [max_eq_right hlt22.le] at h2
+        simpa only [LocalFractal.extreme, hvk1] using h2
+      simp only [hk1, hk2, ↓reduceIte, Bar.strictUp] at hd11 hd22 ⊢
+      refine ⟨?_, ?_⟩
+      · rw [localFractal_range_lo_of_bottom hk1, hueq, ← localFractal_range_lo_of_bottom hk2]
+        exact hd22.1
+      · rw [localFractal_range_hi_of_top hvk2]
+        rw [localFractal_range_hi_of_top hvk1] at hd11
+        exact lt_of_lt_of_le hd11.2 hv12_le
+    | top =>
+      have hk2 : u₂.kind = .top := huk.symm.trans hk1
+      have hvk2 : v₂.kind = .bottom := by cases h : v₂.kind <;> simp_all
+      have hvk1 : v₁.kind = .bottom := hvk.trans hvk2
+      have hlt22 : v₂.extreme < u₂.extreme := h22_ord.2 hk2
+      have hv21_le : v₂.extreme ≤ v₁.extreme := by
+        have h1 := hrange_v₁.1
+        rw [min_eq_right hlt22.le] at h1
+        simpa only [LocalFractal.extreme, hvk1] using h1
+      simp only [hk1, hk2, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd11 hd22 ⊢
+      refine ⟨?_, ?_⟩
+      · rw [localFractal_range_lo_of_bottom hvk2]
+        rw [localFractal_range_lo_of_bottom hvk1] at hd11
+        exact lt_of_le_of_lt hv21_le hd11.1
+      · rw [localFractal_range_hi_of_top hk1, hueq, ← localFractal_range_hi_of_top hk2]
+        exact hd22.2
+  · rw [List.all_eq_true]
+    intro k hk
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hk
+    have hj_lt : j < v₂.center - u₁.center + 1 := by
+      have := List.length_take_le (v₂.center - u₁.center + 1) (bs.drop u₁.center)
+      omega
+    have hj_drop : j < (bs.drop u₁.center).length := by
+      have := List.length_take_le' (v₂.center - u₁.center + 1) (bs.drop u₁.center)
+      omega
+    have hidx_lt : u₁.center + j < bs.length := by
+      rw [List.length_drop] at hj_drop; omega
+    have hget1 : ((bs.drop u₁.center).take (v₂.center - u₁.center + 1))[j] = bs[u₁.center + j] := by
+      rw [List.getElem_take, List.getElem_drop]
+    rw [hget1]
+    by_cases hge : u₂.center ≤ u₁.center + j
+    · have hmem22 : bs[u₁.center + j] ∈ (bs.drop u₂.center).take (v₂.center - u₂.center + 1) := by
+        have hsub_lt : (u₁.center + j - u₂.center) < v₂.center - u₂.center + 1 := by
+          simp only [LocalFractal.center] at *; omega
+        have hadd : u₂.center + (u₁.center + j - u₂.center) = u₁.center + j := by omega
+        have hdrop_len : u₁.center + j - u₂.center < (bs.drop u₂.center).length := by
+          rw [List.length_drop]; omega
+        have htake_len : u₁.center + j - u₂.center < ((bs.drop u₂.center).take (v₂.center - u₂.center + 1)).length := by
+          rw [List.length_take]; omega
+        have hget22 : ((bs.drop u₂.center).take (v₂.center - u₂.center + 1))[u₁.center + j - u₂.center] = bs[u₁.center + j] := by
+          rw [List.getElem_take, List.getElem_drop]; congr 1
+        rw [← hget22]
+        exact List.getElem_mem htake_len
+      have hall22 := List.all_eq_true.mp h22.2.2.2.2.2.2 bs[u₁.center + j] hmem22
+      simpa only [hueq] using hall22
+    · have hj_le_v1 : j < v₁.center - u₁.center + 1 := by
+        simp only [LocalFractal.center] at *; omega
+      have htake_len : j < ((bs.drop u₁.center).take (v₁.center - u₁.center + 1)).length := by
+        rw [List.length_take]; omega
+      have hget11 : ((bs.drop u₁.center).take (v₁.center - u₁.center + 1))[j] = bs[u₁.center + j] := by
+        rw [List.getElem_take, List.getElem_drop]
+      have hmem11 : bs[u₁.center + j] ∈ (bs.drop u₁.center).take (v₁.center - u₁.center + 1) := by
+        rw [← hget11]; exact List.getElem_mem htake_len
+      have hall11 := List.all_eq_true.mp h11.2.2.2.2.2.2 bs[u₁.center + j] hmem11
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hall11 ⊢
+      have hmin_le : min u₁.extreme v₂.extreme ≤ min u₁.extreme v₁.extreme := by
+        rw [hueq]
+        cases hk2 : u₂.kind with
+        | bottom =>
+          have hvk2 : v₂.kind = .top := by cases h : v₂.kind <;> simp_all
+          have hvk1 : v₁.kind = .top := hvk.trans hvk2
+          have hlt22 : u₂.extreme < v₂.extreme := h22_ord.1 hk2
+          have hlt11 : u₁.extreme < v₁.extreme := (validPenPair_extreme_order h11).1 (huk.trans hk2)
+          rw [hueq] at hlt11
+          rw [min_eq_left hlt22.le, min_eq_left hlt11.le]
+        | top =>
+          have hvk2 : v₂.kind = .bottom := by cases h : v₂.kind <;> simp_all
+          have hvk1 : v₁.kind = .bottom := hvk.trans hvk2
+          have hlt22 : v₂.extreme < u₂.extreme := h22_ord.2 hk2
+          have hlt11 : v₁.extreme < u₁.extreme := (validPenPair_extreme_order h11).2 (huk.trans hk2)
+          rw [hueq] at hlt11
+          have hv21_le : v₂.extreme ≤ v₁.extreme := by
+            have h1 := hrange_v₁.1
+            rw [min_eq_right hlt22.le] at h1
+            simpa only [LocalFractal.extreme, hvk1] using h1
+          rw [min_eq_right hlt22.le, min_eq_right hlt11.le]
+          exact hv21_le
+      have hmax_le : max u₁.extreme v₁.extreme ≤ max u₁.extreme v₂.extreme := by
+        rw [hueq]
+        cases hk2 : u₂.kind with
+        | bottom =>
+          have hvk2 : v₂.kind = .top := by cases h : v₂.kind <;> simp_all
+          have hvk1 : v₁.kind = .top := hvk.trans hvk2
+          have hlt22 : u₂.extreme < v₂.extreme := h22_ord.1 hk2
+          have hlt11 : u₁.extreme < v₁.extreme := (validPenPair_extreme_order h11).1 (huk.trans hk2)
+          rw [hueq] at hlt11
+          have hv12_le : v₁.extreme ≤ v₂.extreme := by
+            have h2 := hrange_v₁.2
+            rw [max_eq_right hlt22.le] at h2
+            simpa only [LocalFractal.extreme, hvk1] using h2
+          rw [max_eq_right hlt11.le, max_eq_right hlt22.le]
+          exact hv12_le
+        | top =>
+          have hvk2 : v₂.kind = .bottom := by cases h : v₂.kind <;> simp_all
+          have hvk1 : v₁.kind = .bottom := hvk.trans hvk2
+          have hlt22 : v₂.extreme < u₂.extreme := h22_ord.2 hk2
+          have hlt11 : v₁.extreme < u₁.extreme := (validPenPair_extreme_order h11).2 (huk.trans hk2)
+          rw [hueq] at hlt11
+          rw [max_eq_left hlt11.le, max_eq_left hlt22.le]
+      exact ⟨le_trans hmin_le hall11.1, le_trans hall11.2 hmax_le⟩
+
+/-- 栈内簇成员前缀路径与下方簇列一一对应。 -/
+private def PathInClusters : List (LocalFractal P) → List (PenPivotCluster P) → Prop
+  | [], [] => True
+  | p :: ps, d :: ds => (∃ dm ∈ d.first :: d.laterRev, dm.1 = p) ∧ PathInClusters ps ds
+  | _, _ => False
+
+private def StackPathMem : List (PenPivotCluster P) → Prop
+  | [] => True
+  | c :: rest => (∀ m ∈ c.first :: c.laterRev, PathInClusters m.2 rest) ∧ StackPathMem rest
+
+private theorem linkPivot_pathInClusters (edge : LocalFractal P → LocalFractal P → Bool)
+    (rest : List (PenPivotCluster P)) (x : LocalFractal P) (m : LocalFractal P × List (LocalFractal P))
+    (hpm : StackPathMem rest)
+    (hlink : penPivots.linkPivot edge rest.head? x = some m) :
+    PathInClusters m.2 rest := by
+  obtain ⟨_, hnone, hsome⟩ := linkPivot_some_info hlink
+  cases rest with
+  | nil => rw [hnone rfl]; trivial
+  | cons d ds =>
+    obtain ⟨dm, hdm, hpref, _⟩ := hsome d rfl
+    rw [hpref]
+    exact ⟨⟨dm, hdm, rfl⟩, hpm.1 dm hdm⟩
+
+private theorem rewindPivots_preserves_pathMem (edge : LocalFractal P → LocalFractal P → Bool)
+    (x : LocalFractal P) (st ys : List (PenPivotCluster P))
+    (hpm : StackPathMem st)
+    (hrew : penPivots.rewindPivots edge x st = some ys) :
+    StackPathMem ys := by
+  cases st with
+  | nil => simp [penPivots.rewindPivots] at hrew
+  | cons p rest =>
+    unfold penPivots.rewindPivots at hrew
+    split at hrew
+    · cases hlink : penPivots.linkPivot edge rest.head? x with
+      | some m =>
+        rw [hlink] at hrew
+        cases Option.some.inj hrew
+        refine ⟨?_, hpm.2⟩
+        intro m' hm'
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hm'
+        subst m'
+        exact linkPivot_pathInClusters edge rest x m hpm.2 hlink
+      | none =>
+        rw [hlink] at hrew
+        cases rest with
+        | nil => cases hrew
+        | cons q earlier =>
+          exact rewindPivots_preserves_pathMem edge x earlier ys hpm.2.2 hrew
+    · cases hrew
+termination_by st.length
+
+private theorem stepPivots_preserves_pathMem (edge : LocalFractal P → LocalFractal P → Bool)
+    (st : List (PenPivotCluster P)) (x : LocalFractal P)
+    (hpm : StackPathMem st) :
+    StackPathMem (penPivots.stepPivots edge st x) := by
+  cases st with
+  | nil =>
+    simp only [penPivots.stepPivots]
+    refine ⟨?_, trivial⟩
+    intro m hm
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+    subst hm; trivial
+  | cons a rest =>
+    simp only [penPivots.stepPivots]
+    split
+    · cases hlink : penPivots.linkPivot edge rest.head? x with
+      | none => exact hpm
+      | some m =>
+        refine ⟨?_, hpm.2⟩
+        intro m' hm'
+        simp only [List.mem_cons] at hm'
+        rcases hm' with h1 | h2 | hm_lat
+        · subst m'; exact hpm.1 a.first (by simp)
+        · subst m'; exact linkPivot_pathInClusters edge rest x m hpm.2 hlink
+        · exact hpm.1 m' (by simp [hm_lat])
+    · split
+      · cases hrew : penPivots.rewindPivots edge x (a :: rest) with
+        | none => exact hpm
+        | some ys => exact rewindPivots_preserves_pathMem edge x (a :: rest) ys hpm hrew
+      · cases hlink : penPivots.linkPivot edge (some a) x with
+        | some m =>
+          refine ⟨?_, hpm⟩
+          intro m' hm'
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hm'
+          subst m'
+          exact linkPivot_pathInClusters edge (a :: rest) x m hpm hlink
+        | none =>
+          cases hrew : penPivots.rewindPivots edge x rest with
+          | none => exact hpm
+          | some ys => exact rewindPivots_preserves_pathMem edge x rest ys hpm.2 hrew
+
+private theorem foldl_stepPivots_pathMem (edge : LocalFractal P → LocalFractal P → Bool)
+    (xs : List (LocalFractal P)) (st : List (PenPivotCluster P)) (hpm : StackPathMem st) :
+    StackPathMem (xs.foldl (penPivots.stepPivots edge) st) := by
+  induction xs generalizing st with
+  | nil => exact hpm
+  | cons x xs ih => exact ih _ (stepPivots_preserves_pathMem edge st x hpm)
+
+/-- 簇内等值前驱完备性：每个簇包含所有满足前驱连边且时间不晚于簇内成员（顶簇无时间上限）的同极值已见分型。 -/
+private def ClusterCompleteBelow (edge : LocalFractal P → LocalFractal P → Bool)
+    (seen : List (LocalFractal P)) (c : PenPivotCluster P) (below : List (PenPivotCluster P))
+    (isTop : Bool) : Prop :=
+  ∀ y ∈ seen, penPivots.equalExtreme y c.first.1 = true →
+    (isTop = true ∨ ∃ m ∈ c.first :: c.laterRev, y.first ≤ m.1.first) →
+    (match below with
+      | [] => True
+      | prev :: _ => ∃ u ∈ prev.first :: prev.laterRev, edge u.1 y = true) →
+    ∃ m' ∈ c.first :: c.laterRev, m'.1 = y
+
+private def StackClusterComplete (edge : LocalFractal P → LocalFractal P → Bool)
+    (seen : List (LocalFractal P)) (st : List (PenPivotCluster P)) : Prop :=
+  (∀ c below, st = c :: below → ClusterCompleteBelow edge seen c below true) ∧
+  (∀ above c below, st = above ++ c :: below → ClusterCompleteBelow edge seen c below false)
+
+private theorem stepPivots_preserves_clusterComplete (r : PenRule) (bars : List (MergedBar P))
+    (k0 : FractalKind) (seen : List (LocalFractal P)) (st : List (PenPivotCluster P))
+    (w : LocalFractal P)
+    (hw_scan : w ∈ scanLocalFractals bars)
+    (hpol : Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 st)
+    (htime : StackTimeOrdR2 st)
+    (hmem : ∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ scanLocalFractals bars ∧ m.1.first < w.first)
+    (hbest : ∀ x ∈ seen, x.kind = k0 → HasPeakGe x st)
+    (hnb : ∀ z : LocalFractal P, StackNoBypass (fun a b => decide (ValidPenPair r bars a b)) z seen st)
+    (hcc : StackClusterComplete (fun a b => decide (ValidPenPair r bars a b)) seen st) :
+    StackClusterComplete (fun a b => decide (ValidPenPair r bars a b)) (seen ++ [w])
+      (penPivots.stepPivots (fun a b => decide (ValidPenPair r bars a b)) st w) := by
+  set edge : LocalFractal P → LocalFractal P → Bool := fun a b => decide (ValidPenPair r bars a b)
+  -- Helper: existing suffixes inside `st` keep `ClusterCompleteBelow ... false` when `seen` grows by `w`
+  have hkeep_false : ∀ above c below, st = above ++ c :: below →
+      ClusterCompleteBelow edge (seen ++ [w]) c below false := by
+    intro above c below hst y hy hy_eq hbound hprev
+    rcases List.mem_append.mp hy with hy_s | hy_w
+    · exact hcc.2 above c below hst y hy_s hy_eq hbound hprev
+    · simp only [List.mem_singleton] at hy_w; subst y
+      rcases hbound with hfalse | ⟨m, hm, hle⟩
+      · cases hfalse
+      · have hlt := (hmem c (by rw [hst]; simp) m hm).2
+        omega
+  -- Helper: new cluster `⟨m_w, []⟩ :: rest'` produced by `rewindPivots`
+  have hrew_new : ∀ (pref_st sub_st ys : List (PenPivotCluster P)),
+      st = pref_st ++ sub_st →
+      (∀ T ∈ pref_st, T.first.1.kind ≠ w.kind) →
+      Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 sub_st →
+      StackTimeOrdR2 sub_st →
+      (∀ h : sub_st ≠ [], (sub_st.head h).first.1.kind = w.kind) →
+      penPivots.rewindPivots edge w sub_st = some ys →
+      StackClusterComplete edge (seen ++ [w]) ys := by
+    intro pref_st sub_st ys hsplit hpref_ne hpol_s htime_s hhead_s hrew
+    have hmem_s : ∀ c ∈ sub_st, ∀ m ∈ c.first :: c.laterRev,
+        m.1 ∈ scanLocalFractals bars ∧ m.1.first < w.first :=
+      fun c hc => hmem c (by rw [hsplit]; exact List.mem_append_right _ hc)
+    obtain ⟨popped, rest', m_w, hsub_pop, _, hys_m, hm_w1, hpop_bet, _, _, _⟩ :=
+      rewindPivots_spec r bars w hw_scan sub_st k0 ys hpol_s htime_s hmem_s hhead_s hrew
+    have htop : ClusterCompleteBelow edge (seen ++ [w]) ⟨m_w, []⟩ rest' true := by
+      intro y hy hy_eq _ hprev
+      rcases List.mem_append.mp hy with hy_s | hy_w
+      · exfalso
+        rw [hm_w1] at hy_eq
+        cases hrc : rest' with
+        | nil =>
+          have hwk_k0 : w.kind = k0 := by
+            have hbot_s : (sub_st.getLast hpol_s.nonempty).first.1.kind = k0 := hpol_s.bottom_kind
+            have hys_sing : penPivots.rewindPivots edge w sub_st = some [⟨m_w, []⟩] := by
+              rw [hrew, hys_m, hrc]
+            have hlast_w := rewindPivots_singleton_last_kind edge w sub_st hpol_s.alt hhead_s m_w hys_sing hpol_s.nonempty
+            exact hlast_w.symm.trans hbot_s
+          have hyk : y.kind = w.kind := ((equalExtreme_iff_r2 y w).mp hy_eq).1
+          obtain ⟨T, hT_st, hTk, hTnb⟩ := hbest y hy_s (hyk.trans hwk_k0)
+          rw [hsplit, List.mem_append] at hT_st
+          rcases hT_st with hT_pref | hT_sub
+          · exact absurd (hTk.trans hyk) (hpref_ne T hT_pref)
+          · rw [hsub_pop, hrc, List.append_nil] at hT_sub
+            have hwt := hpop_bet T hT_sub (hTk.trans hyk)
+            have hyt := betterExtreme_of_eq_left hy_eq hwt
+            simp [hTnb] at hyt
+        | cons prev below =>
+          rw [hrc] at hprev
+          obtain ⟨u, hu_prev, huy⟩ := hprev
+          have hst_split : st = (pref_st ++ popped) ++ prev :: below := by
+            rw [hsplit, hsub_pop, hrc, List.append_assoc]
+          obtain ⟨T, hT_ab, hTk, hTnb⟩ := hnb w (pref_st ++ popped) prev below hst_split ⟨u, hu_prev, y, hy_s, hy_eq, huy⟩
+          rw [List.mem_append] at hT_ab
+          rcases hT_ab with hT_pref | hT_pop
+          · exact hpref_ne T hT_pref hTk
+          · have hwt := hpop_bet T hT_pop hTk
+            simp [hTnb] at hwt
+      · simp only [List.mem_singleton] at hy_w; subst y
+        exact ⟨m_w, by simp, hm_w1⟩
+    constructor
+    · intro c below hys_eq
+      rw [hys_m] at hys_eq
+      obtain ⟨rfl, rfl⟩ := List.cons.inj hys_eq
+      exact htop
+    · intro above c below hys_eq
+      cases above with
+      | nil =>
+        simp only [List.nil_append] at hys_eq
+        rw [hys_m] at hys_eq
+        obtain ⟨rfl, rfl⟩ := List.cons.inj hys_eq
+        intro y hy hy_eq _ hprev
+        exact htop y hy hy_eq (Or.inl rfl) hprev
+      | cons hd tl =>
+        rw [hys_m] at hys_eq
+        have htl : rest' = tl ++ c :: below := (List.cons.inj hys_eq).2
+        have hst_split : st = (pref_st ++ popped ++ tl) ++ c :: below := by
+          rw [hsplit, hsub_pop, htl, List.append_assoc, List.append_assoc]
+        exact hkeep_false (pref_st ++ popped ++ tl) c below hst_split
+  -- Split `st`
+  cases hst : st with
+  | nil => exact absurd hst hpol.nonempty
+  | cons a rest =>
+    rw [hst] at hpol htime hmem hbest hnb hcc hkeep_false hrew_new
+    simp only [penPivots.stepPivots]
+    split
+    · rename_i heq_wa
+      cases hlink : penPivots.linkPivot edge rest.head? w with
+      | none =>
+        constructor
+        · intro c below hce
+          obtain ⟨rfl, rfl⟩ := List.cons.inj hce
+          intro y hy hy_eq _ hprev
+          rcases List.mem_append.mp hy with hy_s | hy_w
+          · exact hcc.1 a rest rfl y hy_s hy_eq (Or.inl rfl) hprev
+          · simp only [List.mem_singleton] at hy_w; subst y
+            exfalso
+            cases hrc : rest with
+            | nil =>
+              rw [hrc] at hlink; simp [penPivots.linkPivot] at hlink
+            | cons prev below' =>
+              rw [hrc] at hprev hlink
+              obtain ⟨u, hu, huw⟩ := hprev
+              obtain ⟨m, hm⟩ := linkPivot_some_of_mem hu huw
+              simp [hm] at hlink
+        · intro above c below hst_eq
+          exact hkeep_false above c below hst_eq
+      | some m_w =>
+        have hm_w1 := (linkPivot_some_info hlink).1
+        have htop_new : ClusterCompleteBelow edge (seen ++ [w]) { a with laterRev := m_w :: a.laterRev } rest true := by
+          intro y hy hy_eq _ hprev
+          rcases List.mem_append.mp hy with hy_s | hy_w
+          · obtain ⟨m', hm', hm1⟩ := hcc.1 a rest rfl y hy_s hy_eq (Or.inl rfl) hprev
+            refine ⟨m', ?_, hm1⟩
+            simp only [List.mem_cons] at hm' ⊢
+            rcases hm' with rfl | hm_lat
+            · exact Or.inl rfl
+            · exact Or.inr (Or.inr hm_lat)
+          · simp only [List.mem_singleton] at hy_w; subst y
+            exact ⟨m_w, by simp, hm_w1⟩
+        constructor
+        · intro c below hce
+          obtain ⟨rfl, rfl⟩ := List.cons.inj hce
+          exact htop_new
+        · intro above c below hst_eq
+          cases above with
+          | nil =>
+            simp only [List.nil_append] at hst_eq
+            obtain ⟨rfl, rfl⟩ := List.cons.inj hst_eq
+            intro y hy hy_eq _ hprev
+            exact htop_new y hy hy_eq (Or.inl rfl) hprev
+          | cons hd tl =>
+            have htl : rest = tl ++ c :: below := (List.cons.inj hst_eq).2
+            exact hkeep_false (a :: tl) c below (by simp [htl])
+    · rename_i hneq_wa
+      split
+      · rename_i hwk_a
+        cases hrew : penPivots.rewindPivots edge w (a :: rest) with
+        | none =>
+          simp only [Option.getD_none]
+          constructor
+          · intro c below hce
+            obtain ⟨rfl, rfl⟩ := List.cons.inj hce
+            intro y hy hy_eq _ hprev
+            rcases List.mem_append.mp hy with hy_s | hy_w
+            · exact hcc.1 a rest rfl y hy_s hy_eq (Or.inl rfl) hprev
+            · simp only [List.mem_singleton] at hy_w; subst y
+              exact absurd hy_eq hneq_wa
+          · exact hkeep_false
+        | some ys =>
+          simp only [Option.getD_some]
+          exact hrew_new [] (a :: rest) ys (by simp) (by simp) hpol htime (fun _ => hwk_a.symm) hrew
+      · rename_i hwk_ne_a
+        cases hlink : penPivots.linkPivot edge (some a) w with
+        | some m_w =>
+          have hm_w1 := (linkPivot_some_info hlink).1
+          have htop_new : ClusterCompleteBelow edge (seen ++ [w]) ⟨m_w, []⟩ (a :: rest) true := by
+            intro y hy hy_eq _ hprev
+            rcases List.mem_append.mp hy with hy_s | hy_w
+            · exfalso
+              rw [hm_w1] at hy_eq
+              obtain ⟨u, hu, huy⟩ := hprev
+              obtain ⟨T, hT, _, _⟩ := hnb w [] a rest rfl ⟨u, hu, y, hy_s, hy_eq, huy⟩
+              simp at hT
+            · simp only [List.mem_singleton] at hy_w; subst y
+              exact ⟨m_w, by simp, hm_w1⟩
+          constructor
+          · intro c below hce
+            obtain ⟨rfl, rfl⟩ := List.cons.inj hce
+            exact htop_new
+          · intro above c below hst_eq
+            cases above with
+            | nil =>
+              simp only [List.nil_append] at hst_eq
+              obtain ⟨rfl, rfl⟩ := List.cons.inj hst_eq
+              intro y hy hy_eq _ hprev
+              exact htop_new y hy hy_eq (Or.inl rfl) hprev
+            | cons hd tl =>
+              have htl : a :: rest = tl ++ c :: below := (List.cons.inj hst_eq).2
+              exact hkeep_false tl c below htl
+        | none =>
+          cases hrew : penPivots.rewindPivots edge w rest with
+          | none =>
+            simp only [Option.getD_none]
+            constructor
+            · intro c below hce
+              obtain ⟨rfl, rfl⟩ := List.cons.inj hce
+              intro y hy hy_eq _ hprev
+              rcases List.mem_append.mp hy with hy_s | hy_w
+              · exact hcc.1 a rest rfl y hy_s hy_eq (Or.inl rfl) hprev
+              · simp only [List.mem_singleton] at hy_w; subst y
+                exact absurd hy_eq hneq_wa
+            · exact hkeep_false
+          | some ys =>
+            simp only [Option.getD_some]
+            cases rest with
+            | nil => simp [penPivots.rewindPivots] at hrew
+            | cons d ds =>
+              have had : a.first.1.kind ≠ d.first.1.kind := (List.isChain_cons_cons.mp hpol.alt).1
+              have hdw : d.first.1.kind = w.kind := by
+                cases ha1 : a.first.1.kind <;> cases hd1 : d.first.1.kind <;>
+                  cases hw1 : w.kind <;> simp_all
+              have hpol_r : Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 (d :: ds) := {
+                nonempty := by simp
+                cluster_eq := fun c hc => hpol.cluster_eq c (by simp [hc])
+                alt := (List.isChain_cons_cons.mp hpol.alt).2
+                bottom_kind := by simpa using hpol.bottom_kind
+              }
+              exact hrew_new [a] (d :: ds) ys (by simp)
+                (by intro T hT; simp only [List.mem_singleton] at hT; subst T; exact fun h => hwk_ne_a h.symm)
+                hpol_r htime.2 (fun _ => hdw) hrew
+
+private theorem foldl_stepPivots_clusterComplete_aux (r : PenRule) (bars : List (MergedBar P))
+    (k0 : FractalKind) :
+    ∀ (rest seen : List (LocalFractal P)) (st : List (PenPivotCluster P)),
+      rest ⊆ scanLocalFractals bars →
+      rest.Pairwise (fun a b => a.first < b.first) →
+      (∀ u ∈ seen, ∀ v ∈ rest, u.first < v.first) →
+      Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 st →
+      StackTimeOrdR2 st →
+      (∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ seen ∧ m.1 ∈ scanLocalFractals bars) →
+      (∀ x ∈ seen, x.kind = k0 → HasPeakGe x st) →
+      (∀ z : LocalFractal P, StackNoBypass (fun a b => decide (ValidPenPair r bars a b)) z seen st) →
+      StackClusterComplete (fun a b => decide (ValidPenPair r bars a b)) seen st →
+      let st' := rest.foldl (penPivots.stepPivots (fun a b => decide (ValidPenPair r bars a b))) st
+      StackClusterComplete (fun a b => decide (ValidPenPair r bars a b)) (seen ++ rest) st' := by
+  intro rest
+  induction rest with
+  | nil =>
+    intro seen st _ _ _ _ _ _ _ _ hcc
+    rw [List.append_nil]
+    exact hcc
+  | cons w ws ih =>
+    intro seen st hsub hpw hord hpol htime hmem hbest hnb hcc
+    obtain ⟨hw_scan, hws_sub⟩ := List.cons_subset.mp hsub
+    obtain ⟨hw_lt, hws_pw⟩ := List.pairwise_cons.mp hpw
+    set edge : LocalFractal P → LocalFractal P → Bool := fun a b => decide (ValidPenPair r bars a b)
+    have hseen_lt : ∀ u ∈ seen, u.first < w.first := fun u hu => hord u hu w (by simp)
+    have hmem_w : ∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ scanLocalFractals bars ∧ m.1.first < w.first :=
+      fun c hc m hm => ⟨(hmem c hc m hm).2, hseen_lt m.1 (hmem c hc m hm).1⟩
+    obtain ⟨hpol', _⟩ := Chan.Proofs.PenInvariantsPolarity.inv_p2_stack_bottom_monotone_replace edge k0 st w hpol
+    have htime' : StackTimeOrdR2 (penPivots.stepPivots edge st w) :=
+      stepPivots_preserves_time_ord rfl hpol htime hmem_w hw_scan
+    have hmem' : ∀ c ∈ penPivots.stepPivots edge st w, ∀ m ∈ c.first :: c.laterRev,
+        m.1 ∈ seen ++ [w] ∧ m.1 ∈ scanLocalFractals bars :=
+      fun c hc m hm =>
+        ⟨stepPivots_preserves_mem (S := seen ++ [w]) edge st w (by simp)
+          (fun c hc m hm => List.mem_append_left _ (hmem c hc m hm).1) c hc m hm,
+         stepPivots_preserves_mem (S := scanLocalFractals bars) edge st w hw_scan
+          (fun c hc m hm => (hmem c hc m hm).2) c hc m hm⟩
+    have hbest' : ∀ x ∈ seen ++ [w], x.kind = k0 → HasPeakGe x (penPivots.stepPivots edge st w) := by
+      intro x hx hxk
+      rcases List.mem_append.mp hx with hx_s | hx_w
+      · exact stepPivots_preserves_hasPeakGe_all r bars x w hw_scan hpol htime hmem_w hxk (hbest x hx_s hxk)
+      · simp only [List.mem_singleton] at hx_w; cases hx_w
+        have hpol_w : Chan.Proofs.PenInvariantsPolarity.StackPolInv w.kind st := hxk ▸ hpol
+        exact stepPivots_hasPeakGe_self r bars w hw_scan hpol_w htime hmem_w
+    have hnb' : ∀ z : LocalFractal P, StackNoBypass edge z (seen ++ [w]) (penPivots.stepPivots edge st w) :=
+      fun z => stepPivots_preserves_noBypass r bars z w hw_scan hpol htime
+        (fun c hc m hm => (hmem c hc m hm).1) hmem_w hseen_lt (hnb z)
+    have hcc' : StackClusterComplete edge (seen ++ [w]) (penPivots.stepPivots edge st w) :=
+      stepPivots_preserves_clusterComplete r bars k0 seen st w hw_scan hpol htime hmem_w hbest hnb hcc
+    have hord' : ∀ u ∈ seen ++ [w], ∀ v ∈ ws, u.first < v.first := by
+      intro u hu v hv
+      rcases List.mem_append.mp hu with hu_s | hu_w
+      · exact hord u hu_s v (by simp [hv])
+      · simp only [List.mem_singleton] at hu_w; subst hu_w; exact hw_lt v hv
+    have hres := ih (seen ++ [w]) (penPivots.stepPivots edge st w) hws_sub hws_pw hord' hpol' htime' hmem' hbest' hnb' hcc'
+    have happ : seen ++ [w] ++ ws = seen ++ w :: ws := by simp [List.append_assoc]
+    rw [happ] at hres
+    exact hres
+
+private theorem foldl_stepPivots_clusterComplete (r : PenRule) (bars : List (MergedBar P))
+    {f0 : LocalFractal P} {fs : List (LocalFractal P)}
+    (hscan : scanLocalFractals bars = f0 :: fs) :
+    let edge : LocalFractal P → LocalFractal P → Bool := fun a b => decide (ValidPenPair r bars a b)
+    let st := (scanLocalFractals bars).foldl (penPivots.stepPivots edge) []
+    StackPathMem st ∧ StackClusterComplete edge (scanLocalFractals bars) st := by
+  intro edge st
+  constructor
+  · exact foldl_stepPivots_pathMem edge (scanLocalFractals bars) [] trivial
+  · have hpw := scanLocalFractals_pairwise_first bars
+    rw [hscan] at hpw
+    obtain ⟨hf0_lt, hfs_pw⟩ := List.pairwise_cons.mp hpw
+    have hpol0 : Chan.Proofs.PenInvariantsPolarity.StackPolInv f0.kind [⟨(f0, []), []⟩] := {
+      nonempty := by simp
+      cluster_eq := by
+        intro c hc m hm
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+        subst hc
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+        subst hm; simp [penPivots.equalExtreme]
+      alt := List.isChain_singleton _
+      bottom_kind := by simp
+    }
+    have htime0 : StackTimeOrdR2 [⟨(f0, []), []⟩] := ⟨by simp, trivial⟩
+    have hbest0 : ∀ x ∈ [f0], x.kind = f0.kind → HasPeakGe x [⟨(f0, []), []⟩] := by
+      intro x hx _
+      simp only [List.mem_singleton] at hx; cases hx
+      exact ⟨⟨(f0, []), []⟩, by simp, rfl, by simp [penPivots.betterExtreme]⟩
+    have hnb0 : ∀ z : LocalFractal P, StackNoBypass edge z [f0] [⟨(f0, []), []⟩] := by
+      intro z above c below hst ⟨m, hm_c, x, hx_mem, _, hmx⟩
+      simp only [List.mem_singleton] at hx_mem; subst x
+      have hm1 : m.1 = f0 := by
+        cases above with
+        | nil =>
+          simp only [List.nil_append] at hst
+          have hc := (List.cons.inj hst).1; subst c
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hm_c; subst m; rfl
+        | cons _ tl =>
+          simp only [List.cons_append] at hst
+          have hnil := (List.cons.inj hst).2
+          exact absurd hnil.symm (List.append_ne_nil_of_right_ne_nil tl (List.cons_ne_nil _ _))
+      rw [hm1] at hmx
+      have hvp : ValidPenPair r bars f0 f0 := of_decide_eq_true hmx
+      exact absurd rfl hvp.1
+    have hcc0 : StackClusterComplete edge [f0] [⟨(f0, []), []⟩] := by
+      constructor
+      · intro c below hce
+        obtain ⟨rfl, rfl⟩ := List.cons.inj hce
+        intro y hy _ _ _
+        simp only [List.mem_singleton] at hy; subst y
+        exact ⟨(f0, []), by simp, rfl⟩
+      · intro above c below hst
+        cases above with
+        | nil =>
+          simp only [List.nil_append] at hst
+          obtain ⟨rfl, rfl⟩ := List.cons.inj hst
+          intro y hy _ _ _
+          simp only [List.mem_singleton] at hy; subst y
+          exact ⟨(f0, []), by simp, rfl⟩
+        | cons _ tl =>
+          simp only [List.cons_append] at hst
+          have hnil := (List.cons.inj hst).2
+          exact absurd hnil.symm (List.append_ne_nil_of_right_ne_nil tl (List.cons_ne_nil _ _))
+    have hres := foldl_stepPivots_clusterComplete_aux r bars f0.kind fs [f0] [⟨(f0, []), []⟩]
+      (fun u hu => by rw [hscan]; exact List.mem_cons_of_mem _ hu)
+      hfs_pw
+      (fun u hu v hv => by simp only [List.mem_singleton] at hu; subst hu; exact hf0_lt v hv)
+      hpol0 htime0
+      (by
+        intro c hc m hm
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hc; subst hc
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hm; subst hm
+        exact ⟨by simp, by rw [hscan]; simp⟩)
+      hbest0 hnb0 hcc0
+    have hst_eq : st = fs.foldl (penPivots.stepPivots edge) [⟨(f0, []), []⟩] := by
+      simp [st, hscan, penPivots.stepPivots]
+    rw [hst_eq, hscan]
+    exact hres
+
+/-- 左影可达谓词：沿链逐节允许向左替换同极值前驱，刻画 `preferEarlier` 链的可达左影集合。 -/
+private def ReachShadow (A : List (LocalFractal P)) (e : LocalFractal P → LocalFractal P → Bool)
+    (src : LocalFractal P → Prop) : List (LocalFractal P) → LocalFractal P → Prop
+  | [], y => src y
+  | a :: rest, y =>
+      ReachShadow A e (fun v => v ∈ A ∧ penPivots.equalExtreme v a = true ∧ v.first ≤ a.first ∧
+        ∃ u, src u ∧ e u v = true) rest y
+
+private def InLeftShadow (A : List (LocalFractal P)) (e : LocalFractal P → LocalFractal P → Bool) :
+    List (LocalFractal P) → LocalFractal P → Prop
+  | [] => fun _ => False
+  | a :: rest => ReachShadow A e (fun v => v ∈ A ∧ penPivots.equalExtreme v a = true ∧ v.first ≤ a.first) rest
+
+private theorem reachShadow_mono {A : List (LocalFractal P)} {e : LocalFractal P → LocalFractal P → Bool}
+    {src₁ src₂ : LocalFractal P → Prop} (himp : ∀ u, src₁ u → src₂ u) :
+    ∀ (rest : List (LocalFractal P)) (y : LocalFractal P),
+      ReachShadow A e src₁ rest y → ReachShadow A e src₂ rest y := by
+  intro rest
+  induction rest generalizing src₁ src₂ with
+  | nil => exact fun y hy => himp y hy
+  | cons a rest ih =>
+    intro y hy
+    apply ih (src₁ := fun v => v ∈ A ∧ penPivots.equalExtreme v a = true ∧ v.first ≤ a.first ∧ ∃ u, src₁ u ∧ e u v = true)
+      (src₂ := fun v => v ∈ A ∧ penPivots.equalExtreme v a = true ∧ v.first ≤ a.first ∧ ∃ u, src₂ u ∧ e u v = true)
+    · intro v ⟨hv1, hv2, hv3, u, hu, huv⟩
+      exact ⟨hv1, hv2, hv3, u, himp u hu, huv⟩
+    · exact hy
+
+private theorem reachShadow_append {A : List (LocalFractal P)} {e : LocalFractal P → LocalFractal P → Bool}
+    (src : LocalFractal P → Prop) (l₁ l₂ : List (LocalFractal P)) (y : LocalFractal P) :
+    ReachShadow A e src (l₁ ++ l₂) y ↔ ReachShadow A e (ReachShadow A e src l₁) l₂ y := by
+  induction l₁ generalizing src with
+  | nil => rfl
+  | cons a rest ih => exact ih _
+
+private theorem inLeftShadow_self {A : List (LocalFractal P)} {e : LocalFractal P → LocalFractal P → Bool} :
+    ∀ (xs : List (LocalFractal P)) (p : LocalFractal P),
+      xs ⊆ A → xs.IsChain (EdgeRel e) → xs.getLast? = some p → InLeftShadow A e xs p := by
+  intro xs
+  induction xs with
+  | nil => intro _ _ _ h; simp at h
+  | cons a rest ih =>
+    intro p hsub hch hlast
+    cases rest with
+    | nil =>
+      have hap : a = p := by simpa using hlast
+      subst hap
+      exact ⟨hsub (by simp), by simp [penPivots.equalExtreme], le_rfl⟩
+    | cons b bs =>
+      have haA : a ∈ A := hsub (by simp)
+      have hab : e a b = true := (List.isChain_cons_cons.mp hch).1
+      have hrest_in := ih p (fun u hu => hsub (List.mem_cons_of_mem _ hu)) (List.isChain_cons_cons.mp hch).2 (by simpa using hlast)
+      -- Show `ReachShadow A e (fun v => v ∈ A ∧ equalExtreme v b ∧ v.first ≤ b.first) bs p` strengthens when we only require `v = b`?
+      -- Actually, `b` itself is in the step-1 predicate starting from `a`!
+      have hstep : ∀ v, (v ∈ A ∧ penPivots.equalExtreme v b = true ∧ v.first ≤ b.first ∧ ∃ u, (u ∈ A ∧ penPivots.equalExtreme u a = true ∧ u.first ≤ a.first) ∧ e u v = true) →
+          v ∈ A ∧ penPivots.equalExtreme v b = true ∧ v.first ≤ b.first := fun _ h => ⟨h.1, h.2.1, h.2.2.1⟩
+      -- Wait: we want the reverse direction! Better: prove directly by generalizing `src`!
+      clear hstep hrest_in
+      suffices ∀ (l : List (LocalFractal P)) (src : LocalFractal P → Prop) (q : LocalFractal P),
+          l ⊆ A → l.IsChain (EdgeRel e) → l.getLast? = some q →
+          (∀ h : l ≠ [], src (l.head h)) →
+          ReachShadow A e src (l.tail) q by
+        exact this (a :: b :: bs) (fun v => v ∈ A ∧ penPivots.equalExtreme v a = true ∧ v.first ≤ a.first) p
+          hsub hch hlast (fun _ => ⟨haA, by simp [penPivots.equalExtreme], le_rfl⟩)
+      intro l
+      induction l with
+      | nil => intro _ _ _ _ h _; simp at h
+      | cons x xs ihx =>
+        intro src q hsub' hch' hlast' hsrc'
+        cases xs with
+        | nil =>
+          have hxq : x = q := by simpa using hlast'
+          subst hxq
+          exact hsrc' (by simp)
+        | cons y ys =>
+          have hxy : e x y = true := (List.isChain_cons_cons.mp hch').1
+          have hyA : y ∈ A := hsub' (by simp)
+          exact ihx (fun v => v ∈ A ∧ penPivots.equalExtreme v y = true ∧ v.first ≤ y.first ∧ ∃ u, src u ∧ e u v = true) q
+            (fun u hu => hsub' (List.mem_cons_of_mem _ hu)) (List.isChain_cons_cons.mp hch').2 (by simpa using hlast')
+            (fun _ => ⟨hyA, by simp [penPivots.equalExtreme], le_rfl, x, hsrc' (by simp), hxy⟩)
+
+/-- 沿栈内前缀路径 `ps` 对应的簇列 `cs`，`ps.reverse` 的整个左影集合完全落入顶簇 `c` 的成员集合中。 -/
+private theorem inLeftShadow_reverse_mem_cluster {A : List (LocalFractal P)}
+    {e : LocalFractal P → LocalFractal P → Bool}
+    {st : List (PenPivotCluster P)}
+    (hpol_eq : ∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, penPivots.equalExtreme m.1 c.first.1 = true)
+    (hcc : StackClusterComplete e A st) :
+    ∀ (above : List (PenPivotCluster P)) (c : PenPivotCluster P) (below : List (PenPivotCluster P)),
+      st = above ++ c :: below →
+      ∀ (p : LocalFractal P) (ps : List (LocalFractal P)),
+        (∃ m ∈ c.first :: c.laterRev, m.1 = p) →
+        PathInClusters ps below →
+        ∀ y, InLeftShadow A e (ps.reverse ++ [p]) y →
+          ∃ m' ∈ c.first :: c.laterRev, m'.1 = y := by
+  intro above c below
+  induction below generalizing above c with
+  | nil =>
+    intro hst p ps ⟨m, hm_c, hm1⟩ hpath y hy
+    cases ps with
+    | nil =>
+      simp only [List.reverse_nil, List.nil_append, InLeftShadow, ReachShadow] at hy
+      obtain ⟨hyA, hy_eq_p, hy_le⟩ := hy
+      have hm_eq_c : penPivots.equalExtreme m.1 c.first.1 = true :=
+        hpol_eq c (by rw [hst]; simp) m hm_c
+      have hy_eq_c : penPivots.equalExtreme y c.first.1 = true := by
+        rw [equalExtreme_iff_r2] at hy_eq_p hm_eq_c ⊢
+        rw [hm1] at hm_eq_c
+        exact ⟨hy_eq_p.1.trans hm_eq_c.1, hy_eq_p.2.trans hm_eq_c.2⟩
+      exact hcc.2 above c [] hst y hyA hy_eq_c (Or.inr ⟨m, hm_c, hm1 ▸ hy_le⟩) trivial
+    | cons _ _ => simp [PathInClusters] at hpath
+  | cons d ds ih =>
+    intro hst p ps ⟨m, hm_c, hm1⟩ hpath y hy
+    cases ps with
+    | nil => simp [PathInClusters] at hpath
+    | cons q qs =>
+      obtain ⟨hq_d, hpath_qs⟩ := hpath
+      have hrev_ne : (q :: qs).reverse ≠ [] := by simp
+      have hhy : y ∈ A ∧ penPivots.equalExtreme y p = true ∧ y.first ≤ p.first ∧
+          ∃ u, InLeftShadow A e (q :: qs).reverse u ∧ e u y = true := by
+        cases hrl : (q :: qs).reverse with
+        | nil => exact absurd hrl hrev_ne
+        | cons r0 rs =>
+          rw [hrl, List.cons_append] at hy
+          simp only [InLeftShadow] at hy ⊢
+          rw [reachShadow_append] at hy
+          simpa [ReachShadow] using hy
+      obtain ⟨hyA, hy_eq_p, hy_le, u, hu_sh, huy⟩ := hhy
+      have hst' : st = (above ++ [c]) ++ d :: ds := by rw [hst, List.append_assoc]; rfl
+      have hu_sh' : InLeftShadow A e (qs.reverse ++ [q]) u := by
+        simpa [List.reverse_cons] using hu_sh
+      obtain ⟨um, hum_d, hum1⟩ := ih (above ++ [c]) d hst' q qs hq_d hpath_qs u hu_sh'
+      have hm_eq_c : penPivots.equalExtreme m.1 c.first.1 = true :=
+        hpol_eq c (by rw [hst]; simp) m hm_c
+      have hy_eq_c : penPivots.equalExtreme y c.first.1 = true := by
+        rw [equalExtreme_iff_r2] at hy_eq_p hm_eq_c ⊢
+        rw [hm1] at hm_eq_c
+        exact ⟨hy_eq_p.1.trans hm_eq_c.1, hy_eq_p.2.trans hm_eq_c.2⟩
+      exact hcc.2 above c (d :: ds) hst y hyA hy_eq_c (Or.inr ⟨m, hm_c, hm1 ▸ hy_le⟩)
+        ⟨um, hum_d, hum1 ▸ huy⟩
+
 end Chan.Proofs.PenStateMachine
 
 end
