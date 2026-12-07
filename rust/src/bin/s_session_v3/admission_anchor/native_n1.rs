@@ -2095,6 +2095,11 @@ unsafe fn install_once() -> Result<(), NativeCode> {
     Ok(())
 }
 
-#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_s4_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 #[path = "../../../../../s_session/tests/issue1527_recovery/native_n1_tests.rs"]
 mod tests;
