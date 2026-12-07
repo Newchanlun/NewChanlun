@@ -1,0 +1,37 @@
+$ git rev-parse origin/pr origin/main 
+退出码 0 ； 3127c854a601c4438679fd057cb1cb03290ca5a6
+acd29594bf85431ada5fe198b5e261c01bff5556
+$ git merge-base --is-ancestor b29b1f92c761b6b19f1f810e37f245396ed0459d acd29594bf85431ada5fe198b5e261c01bff5556 
+退出码 0 ； 
+$ git rev-list --parents -n 1 3127c854a601c4438679fd057cb1cb03290ca5a6 
+退出码 0 ； 3127c854a601c4438679fd057cb1cb03290ca5a6 ad715a3d36c0d04a5899b658a9c1537e0d40da26 acd29594bf85431ada5fe198b5e261c01bff5556
+$ git diff --raw -z --no-renames --no-abbrev acd29594bf85431ada5fe198b5e261c01bff5556 3127c854a601c4438679fd057cb1cb03290ca5a6 
+退出码 0 ； 二进制长度 533
+$ git diff --raw -z --no-renames --no-abbrev b29b1f92c761b6b19f1f810e37f245396ed0459d ad715a3d36c0d04a5899b658a9c1537e0d40da26 
+退出码 0 ； 二进制长度 533
+$ git diff acd29594bf85431ada5fe198b5e261c01bff5556 3127c854a601c4438679fd057cb1cb03290ca5a6 
+退出码 0 ； 二进制长度 171274
+$ git patch-id --stable 
+退出码 0 ； cc3d1b9f4f1ec4db309dbbbbc45a94c9f9469798 0000000000000000000000000000000000000000
+$ git merge-tree --write-tree ad715a3d36c0d04a5899b658a9c1537e0d40da26 acd29594bf85431ada5fe198b5e261c01bff5556 
+退出码 0 ； 41afc408e9855c277fa262856177ece64ea6cafd
+$ git rev-parse '3127c854a601c4438679fd057cb1cb03290ca5a6^{tree}' 
+退出码 0 ； 41afc408e9855c277fa262856177ece64ea6cafd
+$ git rev-parse 3127c854a601c4438679fd057cb1cb03290ca5a6:formal_math 
+退出码 0 ； 5f8e165dc02f2c37285d8c3865518835631ce92c
+$ git rev-parse ad715a3d36c0d04a5899b658a9c1537e0d40da26:formal_math 
+退出码 0 ； 5f8e165dc02f2c37285d8c3865518835631ce92c
+$ git diff --name-only acd29594bf85431ada5fe198b5e261c01bff5556 3127c854a601c4438679fd057cb1cb03290ca5a6 
+退出码 0 ； formal_math/Chan/Defs/Base/Pen.lean
+formal_math/Chan/Defs/Dynamics/Divergence.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+$ git diff --name-only b29b1f92c761b6b19f1f810e37f245396ed0459d acd29594bf85431ada5fe198b5e261c01bff5556 
+退出码 0 ； .github/scripts/s-session-test-weights.tsv
+.github/workflows/ci.yml
+$ git diff --exit-code acd29594bf85431ada5fe198b5e261c01bff5556 3127c854a601c4438679fd057cb1cb03290ca5a6 -- formal_math/statement-lock.json 
+退出码 0 ； 
+$ git log --oneline b29b1f92c761b6b19f1f810e37f245396ed0459d..acd29594bf85431ada5fe198b5e261c01bff5556 
+退出码 0 ； acd2959 ci(#1875): refresh s-session-test-weights.tsv and stagger rust-prod-artifact-hooks-1640 behind s-observer (#2575)
+$ git -C /Volumes/AgentStorage/fm/tmp/pre-research-mirror-git show '37856982ed4c20ac6b65a8b197c9b43055e7e4ee:pre-research/fm-pre-verify-2574-r2/核验.md' 
+退出码 0 ； 二进制长度 8342
