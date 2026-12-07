@@ -1,13 +1,10 @@
 module
 
-public import Chan.Defs.Base.Pen
-
 /-!
 # 缠论原典字面版定义：分型、笔与线段（B-6 / B-7 / B-36 / B-42）
 
-本模块收载原典字面表述的形式化定义与可判定实例，供后续 `Chan/Audit/Math`
-进行反例构造与逻辑核验，不包含定理证明；其中 B-7 针对主干笔分解与在线笔状态的字面命题
-导入 `Chan.Defs.Base.Pen`。
+本模块仅收载原典字面表述的形式化定义与可判定实例，供后续 `Chan/Audit/Math`
+进行反例构造与逻辑核验；完全独立自包含，不导入任何主线模块或外部数学库，亦不包含定理证明。
 -/
 
 @[expose] public section
@@ -375,37 +372,6 @@ instance instDecidableB7Lesson106PenFromBars (raw : List KBar) :
 def b7_oldNewPenRuleSeparated : Prop :=
   ∃ raw : List KBar,
     b7_newPenFromBars raw ∧ ¬ b7_oldPenFromBars raw
-
-/-- B-7 笔划分全称唯一性字面命题（来自 #2321 裁定 R-7，`077:40`）：
-对给定笔规则 `r` 与无包含合并 K 线列 `bars`，满足主干声明式合法笔分解谓词
-`Chan.Defs.Base.ValidPenDecomp r bars` 的分解至多一个（即任意两条均相等）。
-所刻画确切命题：`077:40` 原文未附加相邻局部分型两两成笔的充分前提；
-在无该前提的一般无包含序列上，#2321 的见证 `W7c`（首端不同）与 `F6`（同首端）在主干老笔规则
-`Chan.Defs.Base.oldPenRule` 上各自给出两条不同的 `ValidPenDecomp` 分解。
-引文：[077:40]「因此，在确定笔的过程中，必须要满足上面的条件，这样可以唯一确定出笔的划分。」 -/
-def b7_penDecompUniqueLiteral : Prop :=
-  ∀ (r : Chan.Defs.Base.PenRule)
-    (bars : List (Chan.Defs.Base.MergedBar Int))
-    (xs ys : List (Chan.Defs.Base.LocalFractal Int)),
-    Chan.Defs.Base.IsInclusionFree bars →
-    Chan.Defs.Base.ValidPenDecomp r bars xs →
-    Chan.Defs.Base.ValidPenDecomp r bars ys →
-    xs = ys
-
-/-- B-7 笔定理「任何的当下」字面命题（来自 #2321 裁定 R-7，`091:28`）：
-对给定笔规则 `r`、破平策略 `tie` 与非空无包含合并 K 线列 `bars`，
-主干在线笔状态 `Chan.Defs.Base.penOnlineState r bars tie` 存在确定的方向与阶段（不为 `none`）。
-所刻画确切命题：`091:28` 原文未排除首个局部分型出现之前的初始阶段；
-#2321 的见证 `W8a`（两根上升合并 K 线）非空且无包含，但尚未出现局部分型，
-`penOnlineState` 返回 `none`（主干以 `Option PenOnlineState` 显式保留该无状态情形）。
-引文：[091:28]「缠中说禅笔定理：任何的当下，在任何时间周期的K线图中，走势必然落在一确定的具有明确方向的笔当中（向上笔或向下笔），而在笔当中的位置，必然只有两种情况：一、在分型构造中。二、分型构造确认后延伸为笔的过程中。」 -/
-def b7_penOnlineStateAlwaysSomeLiteral : Prop :=
-  ∀ (r : Chan.Defs.Base.PenRule)
-    (bars : List (Chan.Defs.Base.MergedBar Int))
-    (tie : Chan.Defs.Base.PenTiePolicy),
-    Chan.Defs.Base.IsInclusionFree bars →
-    bars ≠ [] →
-    ∃ s, Chan.Defs.Base.penOnlineState r bars tie = some s
 
 /-- B-42 笔唯一性证明第一情形局部转写（`077:42`，独立于 B-7 新老笔分离）：前面的底高于后面的底（`d1 > d2`）。
 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」 -/
