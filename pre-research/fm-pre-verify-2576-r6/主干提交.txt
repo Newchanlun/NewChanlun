@@ -1,0 +1,1 @@
+fcaa14a160bbba3ed13806c229c2c3a16f1ff14c 92813154b5a82427a9604cb2ee24a1e4dbe33925 perf(#1875): verified-template digest fast path for ordinary PublicationProjection (#2577)

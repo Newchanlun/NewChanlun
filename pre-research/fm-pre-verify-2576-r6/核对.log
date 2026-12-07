@@ -1,0 +1,59 @@
++ a=92813154b5a82427a9604cb2ee24a1e4dbe33925
++ v=3c5aaef0a1008aedd2d4b403cdf5f78387840d69
++ b=fcaa14a160bbba3ed13806c229c2c3a16f1ff14c
++ h=44cf3066cc750523b5e7755cb6bd0c717c571230
++ url=https://github.com/Newchanlun/NewChanlun.git
++ git ls-remote https://github.com/Newchanlun/NewChanlun.git refs/heads/main refs/pull/2576/head
+fcaa14a160bbba3ed13806c229c2c3a16f1ff14c	refs/heads/main
+44cf3066cc750523b5e7755cb6bd0c717c571230	refs/pull/2576/head
++ gh pr view 2576 -R Newchanlun/NewChanlun --json headRefName,headRefOid,baseRefOid,baseRefName,body
++ jq -jr .body pr.json
++ diff -u ../fm-pre-verify-2576-r5/PR.md PR.md
++ test 1 = 1
++ git init -q checkout
++ cd checkout
++ git remote add origin https://github.com/Newchanlun/NewChanlun.git
++ git config remote.origin.promisor true
++ git config remote.origin.partialclonefilter blob:none
++ git fetch -q --depth=16 --filter=blob:none origin 44cf3066cc750523b5e7755cb6bd0c717c571230 fcaa14a160bbba3ed13806c229c2c3a16f1ff14c
++ git sparse-checkout set --no-cone /formal_math/
++ git checkout -q --detach 44cf3066cc750523b5e7755cb6bd0c717c571230
++ git merge-base --is-ancestor 92813154b5a82427a9604cb2ee24a1e4dbe33925 fcaa14a160bbba3ed13806c229c2c3a16f1ff14c
++ git rev-list --parents -n1 44cf3066cc750523b5e7755cb6bd0c717c571230
+44cf3066cc750523b5e7755cb6bd0c717c571230 3c5aaef0a1008aedd2d4b403cdf5f78387840d69 fcaa14a160bbba3ed13806c229c2c3a16f1ff14c
++ git diff --raw -z --no-renames --no-abbrev fcaa14a160bbba3ed13806c229c2c3a16f1ff14c 44cf3066cc750523b5e7755cb6bd0c717c571230
++ git diff --raw -z --no-renames --no-abbrev 92813154b5a82427a9604cb2ee24a1e4dbe33925 3c5aaef0a1008aedd2d4b403cdf5f78387840d69
++ cmp ../new.raw ../old.raw
++ git diff fcaa14a160bbba3ed13806c229c2c3a16f1ff14c 44cf3066cc750523b5e7755cb6bd0c717c571230
++ git patch-id --stable
+35d7c79b57050de3cdf0e598118c0d1c8dd08083 0000000000000000000000000000000000000000
++ git merge-tree --write-tree 3c5aaef0a1008aedd2d4b403cdf5f78387840d69 fcaa14a160bbba3ed13806c229c2c3a16f1ff14c
+c477a264af22fa406576496d632d650ec91845a2
++ git rev-parse '44cf3066cc750523b5e7755cb6bd0c717c571230^{tree}' 44cf3066cc750523b5e7755cb6bd0c717c571230:formal_math 3c5aaef0a1008aedd2d4b403cdf5f78387840d69:formal_math
+c477a264af22fa406576496d632d650ec91845a2
+4d4afac810cef976af8de9b3edf68775afb90b93
+4d4afac810cef976af8de9b3edf68775afb90b93
++ git diff --name-only 92813154b5a82427a9604cb2ee24a1e4dbe33925 fcaa14a160bbba3ed13806c229c2c3a16f1ff14c
+rust/src/bin/s_session_v2/content_publication.rs
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/history.rs
+rust/src/s_content/path.rs
++ git diff --stat fcaa14a160bbba3ed13806c229c2c3a16f1ff14c 44cf3066cc750523b5e7755cb6bd0c717c571230
+ .../Chan/Proofs/DirectionReadersCoupling.lean      |  304 +++++
+ formal_math/Chan/Proofs/DirectionReadersDefs.lean  |  399 +++++++
+ .../Chan/Proofs/DirectionReadersReachability.lean  |  855 +++++++++++++
+ .../Chan/Proofs/DirectionReadersStructure.lean     | 1255 ++++++++++++++++++++
+ .../ChanTest/Fm2555BridgeFramesWitnesses.lean      |  251 ++++
+ formal_math/ChanTest/Fm2555CasesWitnesses.lean     |  206 ++++
+ formal_math/ChanTest/Fm2555CouplingWitnesses.lean  |  324 +++++
+ .../ChanTest/Fm2555JoinedFrameWitnesses.lean       |  169 +++
+ .../ChanTest/Fm2555MatrixAndExtraWitnesses.lean    |  156 +++
+ .../ChanTest/Fm2555OscReachabilityWitnesses.lean   |  225 ++++
+ formal_math/ChanTest/Fm2555StructureWitnesses.lean |  474 ++++++++
+ .../ChanTest/Fm2555TrendReachabilityWitnesses.lean |  375 ++++++
+ 12 files changed, 4993 insertions(+)
++ git archive fcaa14a160bbba3ed13806c229c2c3a16f1ff14c formal_math
++ cd ..
++ cp -cR /Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages packages
+++ jq -r .headRefName pr.json
++ orb python3 -I /Volumes/AgentStorage/fm/work/fm-pre-verify-2576-r6/checkout/formal_math/verification/runner/run.py --repo /Volumes/AgentStorage/fm/work/fm-pre-verify-2576-r6/checkout --base fcaa14a160bbba3ed13806c229c2c3a16f1ff14c --head 44cf3066cc750523b5e7755cb6bd0c717c571230 --branch proof/2570-direction-readers --packages /Volumes/AgentStorage/fm/work/fm-pre-verify-2576-r6/packages --workdir /tmp/fm-pre-verify-2576-r6
