@@ -12,6 +12,7 @@ fn put(tx: &rusqlite::Transaction<'_>, tag: u8, body: &[u8]) -> NodeDigest {
         .unwrap();
     d
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn three_read_ports_cold_sql_hot_f_and_independent_return_bytes() {
     let mut f = commit::tests::fixture();
@@ -48,6 +49,7 @@ fn three_read_ports_cold_sql_hot_f_and_independent_return_bytes() {
         (1, 3, 3, 6)
     );
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn missing_bad_frame_type_and_first_error_equal_all_ports() {
     let mut f = commit::tests::fixture();
@@ -97,6 +99,7 @@ fn missing_bad_frame_type_and_first_error_equal_all_ports() {
     }
     assert_eq!((p.stats.saved_entries, p.stats.sql_material_reads), (0, 2));
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn cap_zero_small_entries_and_body_do_not_change_values() {
     let mut f = commit::tests::fixture();
@@ -126,6 +129,7 @@ fn cap_zero_small_entries_and_body_do_not_change_values() {
         }
     }
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn full_digest_collisions_finite_probe_and_layout_overflow() {
     assert!(Layout::checked(usize::MAX, usize::MAX, usize::MAX).is_none());
@@ -164,6 +168,7 @@ fn full_digest_collisions_finite_probe_and_layout_overflow() {
     assert_eq!(p.slot(&absent), Err(usize::MAX));
     assert_eq!(p.stats.max_probes, 16);
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn hit_rechecks_f_without_sql_fallback_and_drop_releases_owner() {
     let mut f = commit::tests::fixture();
@@ -194,6 +199,7 @@ fn hit_rechecks_f_without_sql_fallback_and_drop_releases_owner() {
         .unwrap();
     assert_eq!(content_store::sql_reads_on_thread() - before, 1);
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn independent_audit_pool_observes_same_tx_update_and_delete() {
     let mut f = commit::tests::fixture();
@@ -233,6 +239,7 @@ fn independent_audit_pool_observes_same_tx_update_and_delete() {
         .unwrap()
         .is_none());
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn overlay_bad_first_and_clear_returns_only_persistent_material() {
     let mut f = commit::tests::fixture();
@@ -258,6 +265,7 @@ fn overlay_bad_first_and_clear_returns_only_persistent_material() {
     }
     assert_eq!((p.stats.sql_material_reads, p.stats.material_hits), (2, 1));
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn mode_flavor_kind_extent_and_bad_payload_errors_match() {
     let mut f = commit::tests::fixture();
@@ -306,6 +314,7 @@ fn mode_flavor_kind_extent_and_bad_payload_errors_match() {
         );
     }
 }
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn exact_production_capacity_accounting() {
     let layout = Layout::checked(
@@ -323,6 +332,7 @@ fn exact_production_capacity_accounting() {
     println!("MATERIAL_LAYOUT {{\"owner\":{},\"wrapper\":{},\"stats\":{},\"metadata_charged\":{},\"slab_len\":{},\"slab_capacity\":{},\"retained_highwater\":{},\"entry_bytes\":42,\"entry_limit\":65536,\"bucket_limit\":131072}}",std::mem::size_of::<OrdinaryAuditMaterials>(),std::mem::size_of::<AuditMaterialSource<'_, '_>>(),std::mem::size_of::<Stats>(),METADATA_BYTES,p.slab.len(),p.slab.capacity(),p.stats.retained_capacity_highwater);
 }
 
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn optional_allocation_failure_is_cold_disabled_not_validation_retry() {
     let mut f = commit::tests::fixture();
@@ -343,6 +353,7 @@ fn optional_allocation_failure_is_cold_disabled_not_validation_retry() {
     assert_eq!(p.stats.material_hits, 0);
 }
 
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
 #[test]
 fn ordinary_material_readonly_owner_and_some_gates_match_uncached_source() {
     use std::cell::RefCell;

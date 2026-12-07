@@ -571,14 +571,17 @@ mod control_lock_tests {
         assert_eq!(std::fs::read(&f.control).unwrap(), vec![0x52; 4096]);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn held_controller_lock_is_pinned_and_physically_counted_without_relocking() {
         control_lock_is_measured(true);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn closed_controller_fd_with_retained_path_is_pinned_and_physically_counted() {
         control_lock_is_measured(false);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn known_control_lock_does_not_allow_unknown_sidecars() {
         let f = Fixture::new();
@@ -590,6 +593,7 @@ mod control_lock_tests {
             .unwrap()
             .contains("UnknownDatabaseSidecar"));
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn h1_ledger_cache_sidecars_are_pinned_and_physically_counted() {
         let f = Fixture::new();
@@ -622,6 +626,7 @@ mod control_lock_tests {
         assert!(source.wal_fd().unwrap().is_none());
         source.verify_before_open().unwrap();
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn h1_ledger_cache_registration_still_rejects_unknown_sidecars() {
         for suffix in [
@@ -640,6 +645,7 @@ mod control_lock_tests {
             assert_eq!(std::fs::read(sidecar(&f.db, suffix)).unwrap(), b"unknown");
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn h1_ledger_cache_substitutes_are_rejected() {
         for suffix in AUDIT_LEDGER_SUFFIXES {
@@ -762,6 +768,7 @@ mod control_lock_tests {
             assert!(handoff.verify().is_err(), "{changed}");
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn control_lock_substitutes_are_rejected() {
         for kind in ["symlink", "hardlink", "directory"] {
@@ -775,6 +782,7 @@ mod control_lock_tests {
             assert!(MeasuredDomain::measure(&consumed).is_err(), "{kind}");
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn same_bytes_replacement_cannot_replace_the_pinned_control_lock() {
         let f = Fixture::new();

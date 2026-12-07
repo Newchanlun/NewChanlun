@@ -2571,6 +2571,7 @@ pub(super) mod borrowed_field_probe {
             self
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn state_field_uses_borrowed_entry_without_generic_retry() {
         let mut probe = Probe::new();
@@ -2760,6 +2761,7 @@ mod tests {
         assert_eq!(f.publish(&e, &token).unwrap().generation, 1);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn cold_audit_re_reads_after_drop_reopen_and_node_damage() {
         use super::cold_audit_probe as probe;
@@ -2838,6 +2840,7 @@ mod tests {
     }
 
     /// generation=0 的空初态也必须被真实核过：控制域/原始账/目录都读，空初态不是「什么都不查」。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn generation_zero_empty_state_is_audited_and_still_checks_control_raw_and_catalog() {
         let mut f = Fixture::new();
@@ -2864,6 +2867,7 @@ mod tests {
 
     /// 只读入口：同一审计器在 `PRAGMA query_only=ON` 连接上必须成功。
     /// 该连接上任何写入都会失败，故成功即证明审计全程只有读。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn published_state_audits_on_query_only_connection() {
         let mut f = Fixture::new();
@@ -2930,6 +2934,7 @@ mod tests {
     }
 
     /// 历史根被改：控制索引行仍是 32 字节（控制审计照样过），但内容闭包解析不到该根 → 明确拒绝。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn damaged_published_history_root_is_rejected_by_audit() {
         let mut f = Fixture::new();
@@ -2948,6 +2953,7 @@ mod tests {
     }
 
     /// 原始 source 内容被改（OHLC 与接纳时内容 hash 不再一致）→ 明确拒绝。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn damaged_raw_source_is_rejected_by_audit() {
         let mut f = Fixture::new();
@@ -2966,6 +2972,7 @@ mod tests {
     }
 
     /// 当前目录（13 轴行）与生成态轴值不一致 → 明确拒绝。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn damaged_current_catalog_row_is_rejected_by_audit() {
         let mut f = Fixture::new();
@@ -2984,6 +2991,7 @@ mod tests {
     }
 
     /// 发布之后，13 轴之外的未运行行仍必须保持 `not_run`；被赋状态即拒绝。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn unrun_catalog_row_assigned_status_is_rejected_by_audit() {
         let mut f = Fixture::new();
@@ -3003,6 +3011,7 @@ mod tests {
 #[cfg(all(test, not(feature = "s_lock_subset_testonly")))]
 mod scoped_prototype_probe {
     use super::*;
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     #[ignore]
     fn owned_current_material() {
@@ -3103,6 +3112,7 @@ mod shared_sqlite_probe {
             }
         });
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     #[ignore]
     fn actual_current_material_shared_sqlite() {
@@ -3565,6 +3575,7 @@ mod audit_capture_gate_tests {
         assert_eq!(after["native_frame_reuse"], before["native_frame_reuse"]);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn audit_capture_budget_deadline_original_trace_and_outputs() {
         let mut f = prepared::tests::Fixture::new();
@@ -3662,6 +3673,7 @@ mod unrun_catalog_owner_tests {
     use newchan_rust::s_content::capture_allocation::OwnedBudget;
     use rusqlite::Connection;
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn audit_profile_sql_text_layout_missing_types_and_read_errors_release() {
         let mut conn = Connection::open_in_memory().unwrap();
@@ -3716,6 +3728,7 @@ mod unrun_catalog_owner_tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_formal_audit_skips_retention_dto_and_named_diagnostic_keeps_it() {
         let mut fixture = super::super::prepared::tests::Fixture::new();
@@ -3795,6 +3808,7 @@ mod unrun_catalog_owner_tests {
         }
         Ok(())
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_unrun_catalog_preserves_types_first_error_layout_refusal_and_zero_release() {
         let mut conn = Connection::open_in_memory().unwrap();
@@ -4146,6 +4160,7 @@ mod transaction_material_qualification {
             Ok(())
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn actual_entry_seven_exclusions_and_fresh_drop() {
         let mut f = prepared::tests::Fixture::new();

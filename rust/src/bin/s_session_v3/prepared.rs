@@ -5039,6 +5039,7 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn allocation_testonly_sqlite_commit_failure_cannot_return_receipt_or_keep_prepared_state() {
         let profile = q_allocation::Profile {
@@ -5095,6 +5096,7 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn allocation_testonly_second_commit_fault_discards_real_cache_and_reloads_current_ledger() {
         for foreign_ledger in [false, true] {
