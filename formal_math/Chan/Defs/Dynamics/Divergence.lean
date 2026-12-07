@@ -208,6 +208,15 @@ def DivGeometry.passes (mode : ForceCompareMode) (spec : ForceSpec) (h : List �
 `prev` 依赖 `d.ledger.centers` 的时间序；b 由两枢之间的全部连接段合成，`i` 不参与求值。
 c 从末枢结束处的第一段起，到第 `j` 段终点（含）；价格只读截至该终点的前缀。
 依据契约 S1–S5，不重复检查在线 `progresses` 守卫。
+方向读取现状（#2555、#2570）：本函数按 #2320 裁定四取离开段收笔方向 `Chan.Defs.Signal.Decomposition.closingDir?`
+作为极性（#2555 未重开此项既有裁定），并以末两枢之间的整段连接窗构造比较段 `b`、与传入的连接段下标无关
+（规格见 `Chan.Defs.Dynamics.DivJudgeIndepOfIndex`）；而在调用方 `Chan.Defs.Signal.firstPoint` 中，
+连接段方向门是逐段读取连接段起笔方向 `Chan.Defs.Alt.Seg.dir`。
+连接段的两个未定点原文未定，并列登记（见 `Chan.Proofs.DirectionReadersDefs.firstPointWith`、
+`Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`、`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`、
+`Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`、`Chan.Proofs.DirectionReadersDefs.c9`，
+其中主干组合相等定理给的是充分条件、不主张唯一性），留给 #2296 冻结时定：
+方向条件加在逐段、整段连接窗还是不设；读起笔方向、收笔方向还是净价格方向（及相应合取组合）。
 [033:26] 「对a+A+b+B+c，背驰的大概意思就是c段的力度比b的小了。」
 -/
 def divJudge (recipe : ForceRecipe) (mode : ForceCompareMode) (h : List ℚ) : StrengthJudge ℚ :=

@@ -58,6 +58,15 @@ def firstExit (z : Center P) (departure : Dir) (lastPrice : P) : Bool :=
 
 /-- 转折必须是已完成反向趋势的结束切点；最后中枢之后确有 c 段，并由同向比较段检验背驰。
 在 `cut = origin` 处阶段恒为中阴；此处真正的准入约束是结束于该切点的 `Finished` 认证。
+方向读取现状（#2555、#2570）：离开段沿用 #2320 裁定四读收笔方向
+`Chan.Defs.Signal.Decomposition.closingDir?`（#2555 未重开此项既有裁定）；
+连接段的方向门在末两枢之间逐段读起笔方向 `Chan.Defs.Alt.Seg.dir`，而主干 `Chan.Defs.Dynamics.divJudge`
+的力度比较使用两枢之间的整段连接窗、与传入的段下标无关（规格见 `Chan.Defs.Dynamics.DivJudgeIndepOfIndex`）。
+连接段的两个未定点原文未定，并列登记（参数化候选与主干组合充分相等见
+`Chan.Proofs.DirectionReadersDefs.firstPointWith`、`Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`、
+`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`、`Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`、
+`Chan.Proofs.DirectionReadersDefs.c9`，其中主干组合相等定理给的是充分条件、不主张唯一性），
+留给 #2296 冻结时定：方向条件加在逐段、整段连接窗还是不设；读起笔方向、收笔方向还是净价格方向（及相应合取组合）。
 [017:60] 因为某种类型的走势完成以后就会转化为其他类型的走势，对于下跌的走势来说，一旦完成，只能转化为上涨与盘整，因此，一旦能把握下跌走势转化的关节点买入，就在市场中占据了一个最有利的位置，而这个买点，就是前面反复强调的“第一类买点”；
 [053:28] 第一类买卖点，就是该级别的背驰点，这足以应付最大多数的情况，但有一种情况是不可以的，就是前面反复强调的小级别转大级别的情况。 -/
 def firstPoint (d : Decomposition P) (judge : StrengthJudge P)
@@ -187,6 +196,23 @@ def isPseudoThirdSell (d : Decomposition P) (cut : Nat) :=
   decide (d.depth = 0) && thirdPoint d .down cut
 
 /-- 在线版：在触边段结束时即可判断；以最近中枢的阶段与实际终点为准。
+方向读取现状与耦合（#2555、#2570）：本函数读取触边段起笔方向 `Chan.Defs.Alt.Seg.dir`
+（对应参数化定义与主干组合充分相等见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith` 与
+`Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`，不主张唯一性）。
+在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+`Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数（由
+`Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd` 等价于起笔与收笔不同）且后面还有粗段
+（`0 < cut` 且 `cut < d.steps.length`），则现行在线震荡买卖点为真时，即时后继段的起笔方向门必为假，
+从而这一次现行确认版 `Chan.Defs.Signal.isConfirmedOscillationBuy` 或
+`Chan.Defs.Signal.isConfirmedOscillationSell` 必为假（见
+`Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
+`Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`；
+反过来，触边段改读收笔且存在后继段时该门自动为真，见
+`Chan.Proofs.DirectionReadersCoupling.oscillation_close_guarantees_confirmation`）。
+以下三个未定点原文未定，并列登记（见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith`、
+`Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith`、`Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith`），
+留给 #2296 冻结时定：在线版触边段读哪个方向量；确认版后继段读哪个方向量；
+是否接受在线成立而确认版在偶数触边块上不可用。
 
 [101:42] 注意，只有在这回升的中阴状态下才有第一、二类买点，中阴状态结束后，所有的中枢震荡只存在第三类买卖点以及中枢震荡的买卖点，就不存在第一、二类买卖点了。
 -/
@@ -209,11 +235,37 @@ def isOscillationBuy (d : Decomposition P) (cut : Nat) := oscillationPoint d .up
 -/
 def isOscillationSell (d : Decomposition P) (cut : Nat) := oscillationPoint d .down cut
 
-/-- 后继反转段已完成的确认版；不要求前后端点相接。 -/
+/-- 后继反转段已完成的确认版；不要求前后端点相接。
+本函数检查在线版 `Chan.Defs.Signal.isOscillationBuy` 与后继段 `cut` 的起笔方向 `Chan.Defs.Alt.Seg.dir` 为
+`Chan.Defs.Alt.Dir.up`（对应参数化定义与主干组合充分相等见
+`Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith` 与
+`Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq`，不主张唯一性）。
+在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+`Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数且后面还有粗段
+（`0 < cut` 且 `cut < d.steps.length`），则在线震荡买点为真时，这一次本确认版必为假（见
+`Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`、
+`Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
+`Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
+`Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`）。
+以下三个未定点原文未定，并列登记，留给 #2296 冻结时定：在线版触边段读哪个方向量；
+确认版后继段读哪个方向量；是否接受在线成立而确认版在偶数触边块上不可用。 -/
 def isConfirmedOscillationBuy (d : Decomposition P) (cut : Nat) : Bool :=
   isOscillationBuy d cut && (d.steps[cut]?).any (fun s => s.dir == .up)
 
-/-- 后继向下段完成后确认震荡卖点。 -/
+/-- 后继向下段完成后确认震荡卖点。
+本函数检查在线版 `Chan.Defs.Signal.isOscillationSell` 与后继段 `cut` 的起笔方向 `Chan.Defs.Alt.Seg.dir` 为
+`Chan.Defs.Alt.Dir.down`（对应参数化定义与主干组合充分相等见
+`Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith` 与
+`Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq`，不主张唯一性）。
+在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+`Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数且后面还有粗段
+（`0 < cut` 且 `cut < d.steps.length`），则在线震荡卖点为真时，这一次本确认版必为假（见
+`Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`、
+`Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
+`Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
+`Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`）。
+以下三个未定点原文未定，并列登记，留给 #2296 冻结时定：在线版触边段读哪个方向量；
+确认版后继段读哪个方向量；是否接受在线成立而确认版在偶数触边块上不可用。 -/
 def isConfirmedOscillationSell (d : Decomposition P) (cut : Nat) : Bool :=
   isOscillationSell d cut && (d.steps[cut]?).any (fun s => s.dir == .down)
 
