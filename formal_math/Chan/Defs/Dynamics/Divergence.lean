@@ -203,15 +203,16 @@ def DivGeometry.passes (mode : ForceCompareMode) (spec : ForceSpec) (h : List �
     forceWeaker mode spec h side
 
 /-- #2322 K-2/K-4/K-5/K-6：复用 M15 传入的分解及末枢，不再分解或复验一类点结构。
-取离开段收笔方向 `d.closingDir? j`：深度 0 恒等于 `Seg.dir`，深度 ≥ 1 时偶数块的
-收笔方向与起笔方向相反。与 M15 `firstPoint` 的收笔方向门一致：`isFirstBuy` 判底背驰。
+取离开段收笔方向 `d.closingDir? j`。深度 0 的有效段上，收笔等于起笔。正深度从采用
+`Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的塔成功提取时，有效段对应的底层块长为偶数才有收笔与起笔反向结论；
+对直接构造的正深度分解不作此断言。与 M15 `firstPoint` 的收笔方向门一致：`isFirstBuy` 判底背驰。
 `prev` 依赖 `d.ledger.centers` 的时间序；b 由两枢之间的全部连接段合成，`i` 不参与求值。
 c 从末枢结束处的第一段起，到第 `j` 段终点（含）；价格只读截至该终点的前缀。
 依据契约 S1–S5，不重复检查在线 `progresses` 守卫。
 方向读取现状（#2555、#2570）：本函数按 #2320 裁定四取离开段收笔方向 `Chan.Defs.Signal.Decomposition.closingDir?`
-作为极性（#2555 未重开此项既有裁定），并以末两枢之间的整段连接窗构造比较段 `b`、与传入的连接段下标无关
-（规格见 `Chan.Defs.Dynamics.DivJudgeIndepOfIndex`）；而在调用方 `Chan.Defs.Signal.firstPoint` 中，
-连接段方向门是逐段读取连接段起笔方向 `Chan.Defs.Alt.Seg.dir`。
+作为极性（#2555 未重开此项既有裁定），并以末两枢之间的整段连接窗构造比较段 `b`，不依赖传入的连接段下标 `i`，
+仍依赖离开段下标 `j`（规格见 `Chan.Defs.Dynamics.DivJudgeIndepOfIndex`）；而在调用方 `Chan.Defs.Signal.firstPoint` 中，
+连接段方向门逐段读取连接段起笔方向 `Chan.Defs.Alt.Seg.dir`。
 连接段的两个未定点原文未定，并列登记（见 `Chan.Proofs.DirectionReadersDefs.firstPointWith`、
 `Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`、`Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`、
 `Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`、`Chan.Proofs.DirectionReadersDefs.c9`，

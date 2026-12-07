@@ -60,8 +60,9 @@ def firstExit (z : Center P) (departure : Dir) (lastPrice : P) : Bool :=
 在 `cut = origin` 处阶段恒为中阴；此处真正的准入约束是结束于该切点的 `Finished` 认证。
 方向读取现状（#2555、#2570）：离开段沿用 #2320 裁定四读收笔方向
 `Chan.Defs.Signal.Decomposition.closingDir?`（#2555 未重开此项既有裁定）；
-连接段的方向门在末两枢之间逐段读起笔方向 `Chan.Defs.Alt.Seg.dir`，而主干 `Chan.Defs.Dynamics.divJudge`
-的力度比较使用两枢之间的整段连接窗、与传入的段下标无关（规格见 `Chan.Defs.Dynamics.DivJudgeIndepOfIndex`）。
+连接段方向门逐段读取连接段起笔方向 `Chan.Defs.Alt.Seg.dir`；主干 `Chan.Defs.Dynamics.divJudge`
+用整个连接窗比较力度，不依赖传入的连接段下标 `i`，仍依赖离开段下标 `j`
+（规格见 `Chan.Defs.Dynamics.DivJudgeIndepOfIndex`）。
 连接段的两个未定点原文未定，并列登记（参数化候选与主干组合充分相等见
 `Chan.Proofs.DirectionReadersDefs.firstPointWith`、`Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq`、
 `Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir`、`Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir`、
@@ -200,15 +201,15 @@ def isPseudoThirdSell (d : Decomposition P) (cut : Nat) :=
 （对应参数化定义与主干组合充分相等见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith` 与
 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`，不主张唯一性）。
 在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
-`Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数（由
-`Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd` 等价于起笔与收笔不同）且后面还有粗段
-（`0 < cut` 且 `cut < d.steps.length`），则现行在线震荡买卖点为真时，即时后继段的起笔方向门必为假，
-从而这一次现行确认版 `Chan.Defs.Signal.isConfirmedOscillationBuy` 或
-`Chan.Defs.Signal.isConfirmedOscillationSell` 必为假（见
+`Chan.Defs.Level.LevelTower` 成功提取的分解上，若 `0 < cut < d.steps.length`、触边段 `cut - 1` 对应底层块长为偶数（由
+`Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd` 等价于起笔与收笔不同），且该侧现行在线震荡点为真，
+则该侧即时后继段的起笔方向门为假，从而这一次同侧现行确认版 `Chan.Defs.Signal.isConfirmedOscillationBuy` 或
+`Chan.Defs.Signal.isConfirmedOscillationSell` 为假（见
 `Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
-`Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`；
-反过来，触边段改读收笔且存在后继段时该门自动为真，见
-`Chan.Proofs.DirectionReadersCoupling.oscillation_close_guarantees_confirmation`）。
+`Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even`）。
+在上述正深度成功提取的分解上，若 `0 < cut < d.steps.length`，且改读收笔后的同侧在线震荡点
+（`Chan.Proofs.DirectionReadersDefs.oscillationPoint_close`）为真，则该侧的后继起笔方向门自动为真；
+此结论不要求偶数块（见 `Chan.Proofs.DirectionReadersCoupling.oscillation_close_guarantees_confirmation`）。
 以下三个未定点原文未定，并列登记（见 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith`、
 `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith`、`Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith`），
 留给 #2296 冻结时定：在线版触边段读哪个方向量；确认版后继段读哪个方向量；
@@ -241,8 +242,8 @@ def isOscillationSell (d : Decomposition P) (cut : Nat) := oscillationPoint d .d
 `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith` 与
 `Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq`，不主张唯一性）。
 在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
-`Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数且后面还有粗段
-（`0 < cut` 且 `cut < d.steps.length`），则在线震荡买点为真时，这一次本确认版必为假（见
+`Chan.Defs.Level.LevelTower` 成功提取的分解上，若 `0 < cut < d.steps.length`、触边段 `cut - 1` 对应底层块长为偶数，
+且在线震荡买点为真，则买侧后继起笔方向门为假，从而这一次本确认版为假（见
 `Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`、
 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
 `Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
@@ -258,8 +259,8 @@ def isConfirmedOscillationBuy (d : Decomposition P) (cut : Nat) : Bool :=
 `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith` 与
 `Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq`，不主张唯一性）。
 在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
-`Chan.Defs.Level.LevelTower` 取出的分解上，若触边块对应底层段数为偶数且后面还有粗段
-（`0 < cut` 且 `cut < d.steps.length`），则在线震荡卖点为真时，这一次本确认版必为假（见
+`Chan.Defs.Level.LevelTower` 成功提取的分解上，若 `0 < cut < d.steps.length`、触边段 `cut - 1` 对应底层块长为偶数，
+且在线震荡卖点为真，则卖侧后继起笔方向门为假，从而这一次本确认版为假（见
 `Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`、
 `Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq`、
 `Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq` 与
