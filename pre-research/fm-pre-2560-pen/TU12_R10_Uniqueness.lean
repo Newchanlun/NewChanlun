@@ -12,7 +12,7 @@ variable {P : Type u} [LinearOrder P]
 theorem strictUp_or_strictDown_of_not_hasInclusion {a b : Bar P}
     (h : ¬ hasInclusion a b) : a.strictUp b ∨ b.strictUp a := by
   unfold hasInclusion Bar.contains Bar.strictUp at *
-  push_neg at h
+  push Not at h
   obtain ⟨h1, h2⟩ := h
   rcases lt_trichotomy a.lo b.lo with hlt | heq | hgt
   · left; exact ⟨hlt, h1 (le_of_lt hlt)⟩
@@ -84,15 +84,19 @@ private theorem scanFractalsFrom_mem_top (i : Nat) (bs : List (MergedBar P))
       · exact List.mem_cons_of_mem _ hmem
       · exact List.mem_cons_of_mem _ hmem
       · exact hmem
-  | [] | [_] | [_, _] => simp at hk
+  | [] => simp at hk
+  | [_] => simp at hk
+  | [_, _] => simp at hk; omega
 termination_by bs.length
 
-/-- 有限区间 `(L, R)` 上若某项函数值大于两端，则存在局部最大值下标 `m ∈ (L, R)`。 -/
+/-- 有限区间 `(L, L + d]` 上存在最大值下标 `m`。 -/
 private theorem exists_argmax_range {α : Type _} [LinearOrder α] (f : Nat → α) :
     ∀ (d L : Nat), 0 < d →
       ∃ m, L < m ∧ m ≤ L + d ∧ ∀ j, L < j → j ≤ L + d → f j ≤ f m
   | 0, _, h => by omega
-  | 1, L, _ => ⟨L + 1, by omega, by omega, fun j hj1 hj2 => by have : j = L + 1 := by omega; rw [this]⟩
+  | 1, L, _ => ⟨L + 1, by omega, by omega, fun j hj1 hj2 => by
+      have hjeq : j = L + 1 := by omega
+      rw [hjeq]⟩
   | d + 2, L, _ => by
     obtain ⟨m, hm1, hm2, hmax⟩ := exists_argmax_range f (d + 1) L (by omega)
     rcases le_total (f (L + d + 2)) (f m) with hle | hle
@@ -121,34 +125,29 @@ theorem exists_top_between_of_hi_gt {bars : List (MergedBar P)} (hfree : IsInclu
     simpa [f, show k < bars.length by omega, hm_lt] using hk_le
   have hL_lt_m : bars[L].range.hi < bars[m].range.hi := lt_of_lt_of_le hgtL hkm
   have hR_lt_m : bars[R].range.hi < bars[m].range.hi := lt_of_lt_of_le hgtR hkm
+  have hadj_prev : ¬ hasInclusion bars[m - 1].range bars[m].range := by
+    have h := isInclusionFree_adj hfree (k := m - 1) (by omega)
+    simpa [show m - 1 + 1 = m by omega] using h
+  have hadj_next : ¬ hasInclusion bars[m].range bars[m + 1].range :=
+    isInclusionFree_adj hfree (k := m) (by omega)
   have hprev_lt : bars[m - 1].range.hi < bars[m].range.hi := by
     by_cases hEq : m - 1 = L
     · simp only [hEq]; exact hL_lt_m
     · have hle : bars[m - 1].range.hi ≤ bars[m].range.hi := by
         have h := hmax (m - 1) (by omega) (by omega)
         simpa [f, show m - 1 < bars.length by omega, hm_lt] using h
-      have hne : bars[m - 1].range.hi ≠ bars[m].range.hi := by
-        have hadj := isInclusionFree_adj hfree (k := m - 1) (by omega)
-        have h1 : m - 1 + 1 = m := by omega
-        rw [h1] at hadj
-        exact hi_ne_of_not_hasInclusion hadj
-      exact lt_of_le_of_ne hle hne
+      exact lt_of_le_of_ne hle (hi_ne_of_not_hasInclusion hadj_prev)
   have hnext_lt : bars[m + 1].range.hi < bars[m].range.hi := by
     by_cases hEq : m + 1 = R
     · simp only [hEq]; exact hR_lt_m
     · have hle : bars[m + 1].range.hi ≤ bars[m].range.hi := by
         have h := hmax (m + 1) (by omega) (by omega)
         simpa [f, show m + 1 < bars.length by omega, hm_lt] using h
-      have hne : bars[m].range.hi ≠ bars[m + 1].range.hi :=
-        hi_ne_of_not_hasInclusion (isInclusionFree_adj hfree (k := m) (by omega))
-      exact lt_of_le_of_ne hle hne.symm
-  have hup : bars[m - 1].range.strictUp bars[m].range := by
-    have hadj := isInclusionFree_adj hfree (k := m - 1) (by omega)
-    have h1 : m - 1 + 1 = m := by omega
-    rw [h1] at hadj
-    exact strictUp_of_not_hasInclusion_hi_lt hadj hprev_lt
+      exact lt_of_le_of_ne hle (hi_ne_of_not_hasInclusion hadj_next).symm
+  have hup : bars[m - 1].range.strictUp bars[m].range :=
+    strictUp_of_not_hasInclusion_hi_lt hadj_prev hprev_lt
   have hdown : bars[m].range.strictDown bars[m + 1].range :=
-    strictDown_of_not_hasInclusion_hi_gt (isInclusionFree_adj hfree (k := m) (by omega)) hnext_lt
+    strictDown_of_not_hasInclusion_hi_gt hadj_next hnext_lt
   have hnot_up : ¬ bars[m].range.strictUp bars[m + 1].range := fun hc => lt_asymm hc.2 hnext_lt
   have hct : classifyTriple bars[m - 1].range bars[m - 1 + 1].range bars[m - 1 + 2].range = some .top := by
     have h1 : m - 1 + 1 = m := by omega
@@ -235,7 +234,6 @@ theorem bottom_range_lo_eq_extreme {f : LocalFractal P} (hk : f.kind = .bottom) 
   simp [LocalFractal.range, hullInterval, LocalFractal.extreme, hk,
     min_eq_left hleft, min_eq_left hright]
 
-/-- 链中任意相邻索引成立 `ValidPenPair`。 -/
 theorem isChain_getElem {α : Type _} {R : α → α → Prop} {l : List α} (h : l.IsChain R)
     {k : Nat} (hk : k + 1 < l.length) : R l[k] l[k + 1] := by
   induction l generalizing k with
@@ -249,7 +247,6 @@ theorem isChain_getElem {α : Type _} {R : α → α → Prop} {l : List α} (h 
       | zero => exact hab
       | succ k' => exact ih htail (by simpa using hk)
 
-/-- 若全表满足 `IsChain (ValidPenPair r bars)`，则任意 `i < j` 均满足三种间距条件，且极性按奇偶交替。 -/
 private theorem chain_trans_spacings {r : PenRule} {bars : List (MergedBar P)}
     {vs : List (LocalFractal P)} (hch : vs.IsChain (ValidPenPair r bars)) :
     ∀ {i j : Nat} (hi : i < j) (hj : j < vs.length),
@@ -282,70 +279,78 @@ private theorem chain_trans_spacings {r : PenRule} {bars : List (MergedBar P)}
         simp [hk1, hk2, hk3] at h1 h2 ⊢ <;> omega
     exact ⟨hf1, hc1, he1, hkind⟩
 
-/-! ## 第三部分：核心细分引理（同时覆盖 `requireDisjointFractal = false` 与 `true`） -/
+/-! ## 第三部分：核心细分引理（拆分三边，同时覆盖 `requireDisjointFractal = false` 与 `true`） -/
 
-/-- 在有限列表中找满足谓词的最大值下标。 -/
-private theorem exists_max_idx_in_range {vs : List (LocalFractal P)}
-    {lo hi : Nat} (hhi : hi < vs.length) (k : FractalKind)
-    (hex : ∃ t, lo < t ∧ t < hi ∧ vs[t]'(by omega) |>.kind = k) :
-    ∃ p, lo < p ∧ p < hi ∧ (vs[p]'(by omega)).kind = k ∧
-      ∀ t (ht1 : lo < t) (ht2 : t < hi), (vs[t]'(by omega)).kind = k →
-        (vs[t]'(by omega)).extreme ≤ (vs[p]'(by omega)).extreme := by
-  obtain ⟨d, hd⟩ : ∃ d, hi = lo + d := ⟨hi - lo, by omega⟩
-  revert hi hex
-  induction d with
-  | zero =>
-    intro hi _ _ ⟨t, ht1, ht2, _⟩; omega
-  | succ d ih =>
-    intro hi hhi hd hex
-    by_cases hlast : (vs[lo + d]'(by omega)).kind = k ∧ lo < lo + d
-    · by_cases hprev : ∃ t, lo < t ∧ t < lo + d ∧ (vs[t]'(by omega)).kind = k
-      · obtain ⟨p, hp1, hp2, hpk, hpmax⟩ := ih (hi := lo + d) (by omega) rfl hprev
-        rcases le_total (vs[lo + d]'(by omega)).extreme (vs[p]'(by omega)).extreme with hle | hle
-        · refine ⟨p, hp1, by omega, hpk, fun t ht1 ht2 htk => ?_⟩
+private theorem exists_max_idx_aux (vs : List (LocalFractal P)) (lo : Nat) (k : FractalKind) :
+    ∀ (d : Nat) (hbound : lo + d < vs.length),
+      (∃ t, ∃ ht : t < lo + d, lo < t ∧ (vs[t]'(by omega)).kind = k) →
+      ∃ p, ∃ hp2 : p < lo + d, lo < p ∧ (vs[p]'(by omega)).kind = k ∧
+        ∀ t (_ : lo < t) (ht2 : t < lo + d), (vs[t]'(by omega)).kind = k →
+          (vs[t]'(by omega)).extreme ≤ (vs[p]'(by omega)).extreme
+  | 0, _, ⟨_, ht2, ht1, _⟩ => by omega
+  | d + 1, hbound, hex => by
+    have hd_lt : lo + d < vs.length := by omega
+    by_cases hlast : lo < lo + d ∧ (vs[lo + d]'hd_lt).kind = k
+    · by_cases hprev : ∃ t, ∃ ht : t < lo + d, lo < t ∧ (vs[t]'(by omega)).kind = k
+      · obtain ⟨p, hp2, hp1, hpk, hpmax⟩ := exists_max_idx_aux vs lo k d hd_lt hprev
+        rcases le_total (vs[lo + d]'hd_lt).extreme (vs[p]'(by omega)).extreme with hle | hle
+        · refine ⟨p, by omega, hp1, hpk, fun t ht1 ht2 htk => ?_⟩
           by_cases hteq : t = lo + d
           · subst hteq; exact hle
           · exact hpmax t ht1 (by omega) htk
-        · refine ⟨lo + d, hlast.2, by omega, hlast.1, fun t ht1 ht2 htk => ?_⟩
+        · refine ⟨lo + d, by omega, hlast.1, hlast.2, fun t ht1 ht2 htk => ?_⟩
           by_cases hteq : t = lo + d
           · subst hteq; exact le_refl _
           · exact le_trans (hpmax t ht1 (by omega) htk) hle
-      · refine ⟨lo + d, hlast.2, by omega, hlast.1, fun t ht1 ht2 htk => ?_⟩
+      · refine ⟨lo + d, by omega, hlast.1, hlast.2, fun t ht1 ht2 htk => ?_⟩
         by_cases hteq : t = lo + d
         · subst hteq; exact le_refl _
-        · exact absurd ⟨t, ht1, by omega, htk⟩ hprev
-    · have hprev : ∃ t, lo < t ∧ t < lo + d ∧ (vs[t]'(by omega)).kind = k := by
-        obtain ⟨t, ht1, ht2, htk⟩ := hex
+        · exact absurd ⟨t, by omega, ht1, htk⟩ hprev
+    · have hprev : ∃ t, ∃ ht : t < lo + d, lo < t ∧ (vs[t]'(by omega)).kind = k := by
+        obtain ⟨t, ht2, ht1, htk⟩ := hex
         by_cases hteq : t = lo + d
-        · subst hteq; exact absurd ⟨htk, ht1⟩ hlast
-        · exact ⟨t, ht1, by omega, htk⟩
-      obtain ⟨p, hp1, hp2, hpk, hpmax⟩ := ih (hi := lo + d) (by omega) rfl hprev
-      refine ⟨p, hp1, by omega, hpk, fun t ht1 ht2 htk => ?_⟩
+        · subst hteq; exact absurd ⟨ht1, htk⟩ hlast
+        · exact ⟨t, by omega, ht1, htk⟩
+      obtain ⟨p, hp2, hp1, hpk, hpmax⟩ := exists_max_idx_aux vs lo k d hd_lt hprev
+      refine ⟨p, by omega, hp1, hpk, fun t ht1 ht2 htk => ?_⟩
       by_cases hteq : t = lo + d
-      · subst hteq; exact absurd ⟨htk, ht1⟩ hlast
+      · subst hteq; exact absurd ⟨ht1, htk⟩ hlast
       · exact hpmax t ht1 (by omega) htk
+
+private theorem exists_max_idx_in_range {vs : List (LocalFractal P)}
+    {lo hi : Nat} (hhi : hi < vs.length) (k : FractalKind)
+    (hex : ∃ t, ∃ ht : t < hi, lo < t ∧ (vs[t]'(by omega)).kind = k) :
+    ∃ p, ∃ hp2 : p < hi, lo < p ∧ (vs[p]'(by omega)).kind = k ∧
+      ∀ t (_ : lo < t) (ht2 : t < hi), (vs[t]'(by omega)).kind = k →
+        (vs[t]'(by omega)).extreme ≤ (vs[p]'(by omega)).extreme := by
+  have hlo_lt : lo < hi := by obtain ⟨t, ht2, ht1, _⟩ := hex; omega
+  have hbound : lo + (hi - lo) < vs.length := by omega
+  have hex' : ∃ t, ∃ ht : t < lo + (hi - lo), lo < t ∧ (vs[t]'(by omega)).kind = k := by
+    obtain ⟨t, ht2, ht1, htk⟩ := hex
+    exact ⟨t, by omega, ht1, htk⟩
+  obtain ⟨p, hp2, hp1, hpk, hpmax⟩ := exists_max_idx_aux vs lo k (hi - lo) hbound hex'
+  exact ⟨p, by omega, hp1, hpk, fun t ht1 ht2 htk => hpmax t ht1 (by omega) htk⟩
 
 private theorem exists_min_idx_in_range {vs : List (LocalFractal P)}
     {lo hi : Nat} (hhi : hi < vs.length) (k : FractalKind)
-    (hex : ∃ t, lo < t ∧ t < hi ∧ (vs[t]'(by omega)).kind = k) :
-    ∃ q, lo < q ∧ q < hi ∧ (vs[q]'(by omega)).kind = k ∧
-      ∀ t (ht1 : lo < t) (ht2 : t < hi), (vs[t]'(by omega)).kind = k →
+    (hex : ∃ t, ∃ ht : t < hi, lo < t ∧ (vs[t]'(by omega)).kind = k) :
+    ∃ q, ∃ hq2 : q < hi, lo < q ∧ (vs[q]'(by omega)).kind = k ∧
+      ∀ t (_ : lo < t) (ht2 : t < hi), (vs[t]'(by omega)).kind = k →
         (vs[q]'(by omega)).extreme ≤ (vs[t]'(by omega)).extreme := by
   let vsD := vs.map dualLocalFractal
   have hhiD : hi < vsD.length := by simpa [vsD] using hhi
-  have hexD : ∃ t, lo < t ∧ t < hi ∧ (vsD[t]'(by omega)).kind = flipKind k := by
-    obtain ⟨t, ht1, ht2, htk⟩ := hex
-    exact ⟨t, ht1, ht2, by simp [vsD, dualLocalFractal, htk]⟩
-  obtain ⟨q, hq1, hq2, hqk, hqmax⟩ := exists_max_idx_in_range hhiD (flipKind k) hexD
+  have hexD : ∃ t, ∃ ht : t < hi, lo < t ∧ (vsD[t]'(by omega)).kind = flipKind k := by
+    obtain ⟨t, ht2, ht1, htk⟩ := hex
+    exact ⟨t, ht2, ht1, by simp [vsD, dualLocalFractal, htk]⟩
+  obtain ⟨q, hq2, hq1, hqk, hqmax⟩ := exists_max_idx_in_range hhiD (flipKind k) hexD
   have hqk' : (vs[q]'(by omega)).kind = k := by
     simp only [vsD, List.getElem_map, dualLocalFractal] at hqk
     cases h1 : (vs[q]'(by omega)).kind <;> cases k <;> simp [flipKind, h1] at hqk ⊢
-  refine ⟨q, hq1, hq2, hqk', fun t ht1 ht2 htk => ?_⟩
+  refine ⟨q, hq2, hq1, hqk', fun t ht1 ht2 htk => ?_⟩
   have htkD : (vsD[t]'(by omega)).kind = flipKind k := by simp [vsD, dualLocalFractal, htk]
   have hleD := hqmax t ht1 ht2 htkD
   simpa [vsD, dualLocalFractal_extreme] using hleD
 
-/-- 由 `ValidPenPair` 包络提取中间某根的上下界。 -/
 private theorem validPenPair_env_at {r : PenRule} {bars : List (MergedBar P)}
     {a b : LocalFractal P} (hvp : ValidPenPair r bars a b)
     {c : Nat} (hc1 : a.center ≤ c) (hc2 : c ≤ b.center) (hc_len : c < bars.length) :
@@ -361,7 +366,6 @@ private theorem validPenPair_env_at {r : PenRule} {bars : List (MergedBar P)}
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hbound
   exact hbound
 
-/-- 由 `ValidPenPair` 与 `a.kind = .bottom` 得 `a.extreme < b.extreme`。 -/
 private theorem extreme_lt_of_validPenPair_bottom {r : PenRule} {bars : List (MergedBar P)}
     {a b : LocalFractal P} (hvp : ValidPenPair r bars a b) (ha : a.kind = .bottom) :
     a.extreme < b.extreme := by
@@ -374,8 +378,8 @@ private theorem extreme_lt_of_validPenPair_bottom {r : PenRule} {bars : List (Me
   simp only [LocalFractal.extreme, ha, hb]
   exact lt_of_lt_of_le hmid.1 b.middle.range.ordered
 
-/-- 辅助：验证 `((bars.drop a.center).take (b.center - a.center + 1)).all ... = true`。 -/
 private theorem env_all_of_forall {bars : List (MergedBar P)} {a b : LocalFractal P}
+    (hle : a.center ≤ b.center)
     (h : ∀ k, a.center ≤ k → k ≤ b.center → (hk : k < bars.length) →
       min a.extreme b.extreme ≤ bars[k].range.lo ∧ bars[k].range.hi ≤ max a.extreme b.extreme) :
     ((bars.drop a.center).take (b.center - a.center + 1)).all
@@ -383,13 +387,8 @@ private theorem env_all_of_forall {bars : List (MergedBar P)} {a b : LocalFracta
   rw [List.all_eq_true]
   intro bar hbar
   obtain ⟨idx, hidx, hget⟩ := List.getElem_of_mem hbar
-  have hlen_take : ((bars.drop a.center).take (b.center - a.center + 1)).length ≤ b.center - a.center + 1 :=
-    List.length_take_le _ _
-  have hlen_drop : ((bars.drop a.center).take (b.center - a.center + 1)).length ≤ bars.length - a.center := by
-    calc ((bars.drop a.center).take (b.center - a.center + 1)).length
-        ≤ (bars.drop a.center).length := List.length_take_le' _ _
-      _ = bars.length - a.center := List.length_drop
-  have hidx_lt_span : idx < b.center - a.center + 1 := by omega
+  rw [List.length_take, List.length_drop] at hidx
+  have ⟨hidx_lt_span, hidx_lt_drop⟩ := Nat.lt_min.mp hidx
   have hpos_lt : a.center + idx < bars.length := by omega
   have hbar_eq : bars[a.center + idx] = bar := by
     rw [List.getElem_take, List.getElem_drop] at hget
@@ -398,8 +397,384 @@ private theorem env_all_of_forall {bars : List (MergedBar P)} {a b : LocalFracta
   have hb := h (a.center + idx) (by omega) (by omega) hpos_lt
   simp [hb.1, hb.2]
 
-/-- 核心细分引理（底起顶终，对任意 `r : PenRule` 均成立）：
-若无包含且全表相邻两两成笔，则跨越至少两个中间分型的合法笔 `v_i → v_j` 必可在内部细分为三段合法笔。 -/
+private theorem scan_center_lt {bars : List (MergedBar P)} {t : Nat}
+    (ht : t < (scanLocalFractals bars).length) :
+    (scanLocalFractals bars)[t].center < bars.length := by
+  have hget := (scanLocalFractals_bars_getElem? bars (List.getElem_mem ht)).2.1
+  exact (List.getElem?_eq_some_iff.mp hget).1
+
+private theorem scan_middle_eq {bars : List (MergedBar P)} {t : Nat}
+    (ht : t < (scanLocalFractals bars).length) :
+    bars[(scanLocalFractals bars)[t].center]'(scan_center_lt ht) = (scanLocalFractals bars)[t].middle := by
+  have hget := (scanLocalFractals_bars_getElem? bars (List.getElem_mem ht)).2.1
+  exact (List.getElem?_eq_some_iff.mp hget).2
+
+private theorem scan_mono_center {r : PenRule} {bars : List (MergedBar P)}
+    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+    {u v : Nat} (huv : u < v) (hv : v < (scanLocalFractals bars).length) :
+    (scanLocalFractals bars)[u].center < (scanLocalFractals bars)[v].center := by
+  have h := (chain_trans_spacings hch huv hv).1
+  simp only [LocalFractal.center]; omega
+
+/-- 细分边 1：`ValidPenPair r bars vs[i] vs[p]`。 -/
+private theorem subdiv_edge_ip {r : PenRule} {bars : List (MergedBar P)}
+    (hfree : IsInclusionFree bars)
+    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+    {i p j : Nat} (hp1 : i < p) (hp2 : p < j) (hj : j < (scanLocalFractals bars).length)
+    (hi_bot : (scanLocalFractals bars)[i].kind = .bottom)
+    (hp_top : (scanLocalFractals bars)[p].kind = .top)
+    (hvp_ij : ValidPenPair r bars (scanLocalFractals bars)[i] (scanLocalFractals bars)[j])
+    (hp_max : ∀ t (_ : i < t) (_ : t < j), ((scanLocalFractals bars)[t]'(by omega)).kind = .top →
+      ((scanLocalFractals bars)[t]'(by omega)).extreme ≤ (scanLocalFractals bars)[p].extreme) :
+    ValidPenPair r bars (scanLocalFractals bars)[i] (scanLocalFractals bars)[p] := by
+  have hstep_i : ValidPenPair r bars (scanLocalFractals bars)[i] (scanLocalFractals bars)[i + 1] :=
+    isChain_getElem hch (k := i) (by omega)
+  by_cases hpi : p = i + 1
+  · subst hpi; exact hstep_i
+  · have hi1_top : (scanLocalFractals bars)[i + 1].kind = .top := by
+      cases h : (scanLocalFractals bars)[i + 1].kind
+      · rfl
+      · exact absurd (hi_bot.trans h.symm) hstep_i.1
+    have hstep_p_prev : ValidPenPair r bars (scanLocalFractals bars)[p - 1] (scanLocalFractals bars)[p] := by
+      have h := isChain_getElem hch (k := p - 1) (by omega)
+      simpa [show p - 1 + 1 = p by omega] using h
+    have hp_prev_bot : (scanLocalFractals bars)[p - 1].kind = .bottom := by
+      cases h : (scanLocalFractals bars)[p - 1].kind
+      · exact absurd (h.trans hp_top.symm) hstep_p_prev.1
+      · rfl
+    have hsp := chain_trans_spacings hch hp1 (by omega)
+    have hij_ext := extreme_lt_of_validPenPair_bottom hvp_ij hi_bot
+    have hmin_ij : min (scanLocalFractals bars)[i].extreme (scanLocalFractals bars)[j].extreme =
+        (scanLocalFractals bars)[i].extreme := min_eq_left (le_of_lt hij_ext)
+    have hp_prev_env := validPenPair_env_at hvp_ij
+      (c := (scanLocalFractals bars)[p - 1].center)
+      (le_of_lt (scan_mono_center hch (u := i) (v := p - 1) (by omega) (by omega)))
+      (le_of_lt (scan_mono_center hch (u := p - 1) (v := j) (by omega) hj))
+      (scan_center_lt (t := p - 1) (by omega))
+    rw [hmin_ij, scan_middle_eq (t := p - 1) (by omega)] at hp_prev_env
+    have hi1_le_p := hp_max (i + 1) (by omega) (by omega) hi1_top
+    have hmid_ip : (scanLocalFractals bars)[i].middle.range.strictUp (scanLocalFractals bars)[p].middle.range := by
+      have hm1 := hstep_p_prev.2.2.2.2.1
+      simp only [hp_prev_bot, ↓reduceIte, Bar.strictUp] at hm1
+      have hm2 := hstep_i.2.2.2.2.1
+      simp only [hi_bot, ↓reduceIte, Bar.strictUp] at hm2
+      simp only [LocalFractal.extreme, hi_bot, hi1_top, hp_top] at hp_prev_env hi1_le_p
+      exact ⟨lt_of_le_of_lt hp_prev_env.1 hm1.1, lt_of_lt_of_le hm2.2 hi1_le_p⟩
+    have hdisj_ip : r.requireDisjointFractal = true →
+        (scanLocalFractals bars)[i].range.strictUp (scanLocalFractals bars)[p].range := by
+      intro hreq
+      have hd1 := hstep_p_prev.2.2.2.2.2.1 hreq
+      simp only [hp_prev_bot, ↓reduceIte, Bar.strictUp] at hd1
+      have hd2 := hstep_i.2.2.2.2.2.1 hreq
+      simp only [hi_bot, ↓reduceIte, Bar.strictUp] at hd2
+      have hlo_le : (scanLocalFractals bars)[i].extreme ≤ (scanLocalFractals bars)[p - 1].extreme := by
+        simpa [LocalFractal.extreme, hp_prev_bot] using hp_prev_env.1
+      exact ⟨by rw [bottom_range_lo_eq_extreme hi_bot]
+                exact lt_of_le_of_lt hlo_le (by rw [← bottom_range_lo_eq_extreme hp_prev_bot]; exact hd1.1),
+             by rw [top_range_hi_eq_extreme hp_top]
+                exact lt_of_lt_of_le (by rw [← top_range_hi_eq_extreme hi1_top]; exact hd2.2) hi1_le_p⟩
+    have hip_ext : (scanLocalFractals bars)[i].extreme < (scanLocalFractals bars)[p].extreme := by
+      simp only [LocalFractal.extreme, hi_bot, hp_top]
+      exact lt_of_lt_of_le hmid_ip.1 (scanLocalFractals bars)[p].middle.range.ordered
+    have henv_ip : ((bars.drop (scanLocalFractals bars)[i].center).take
+        ((scanLocalFractals bars)[p].center - (scanLocalFractals bars)[i].center + 1)).all
+        (fun k => min (scanLocalFractals bars)[i].extreme (scanLocalFractals bars)[p].extreme ≤ k.range.lo &&
+          k.range.hi ≤ max (scanLocalFractals bars)[i].extreme (scanLocalFractals bars)[p].extreme) = true := by
+      apply env_all_of_forall (le_of_lt (scan_mono_center hch hp1 (by omega)))
+      intro k hk1 hk2 hk_len
+      have hk_ij := validPenPair_env_at hvp_ij hk1
+        (le_trans hk2 (le_of_lt (scan_mono_center hch hp2 hj))) hk_len
+      rw [hmin_ij] at hk_ij
+      rw [min_eq_left (le_of_lt hip_ext), max_eq_right (le_of_lt hip_ext)]
+      refine ⟨hk_ij.1, ?_⟩
+      by_contra hgt
+      have hlt : (scanLocalFractals bars)[p].extreme < bars[k].range.hi := not_le.mp hgt
+      have hk_ne_i : k ≠ (scanLocalFractals bars)[i].center := by
+        intro heq
+        have hlt' : (scanLocalFractals bars)[p].extreme <
+            (bars[(scanLocalFractals bars)[i].center]'(scan_center_lt (by omega))).range.hi := by
+          simpa [heq] using hlt
+        rw [scan_middle_eq (t := i) (by omega)] at hlt'
+        exact lt_asymm hlt' (by simpa [LocalFractal.extreme, hp_top] using hmid_ip.2)
+      have hk_ne_p : k ≠ (scanLocalFractals bars)[p].center := by
+        intro heq
+        have hlt' : (scanLocalFractals bars)[p].extreme <
+            (bars[(scanLocalFractals bars)[p].center]'(scan_center_lt (by omega))).range.hi := by
+          simpa [heq] using hlt
+        rw [scan_middle_eq (t := p) (by omega)] at hlt'
+        simp [LocalFractal.extreme, hp_top] at hlt'
+      have hgtL : (bars[(scanLocalFractals bars)[i].center]'(scan_center_lt (by omega))).range.hi < bars[k].range.hi := by
+        rw [scan_middle_eq (t := i) (by omega)]
+        exact lt_trans (by simpa [LocalFractal.extreme, hp_top] using hmid_ip.2) hlt
+      have hgtR : (bars[(scanLocalFractals bars)[p].center]'(scan_center_lt (by omega))).range.hi < bars[k].range.hi := by
+        rw [scan_middle_eq (t := p) (by omega)]
+        simpa [LocalFractal.extreme, hp_top] using hlt
+      obtain ⟨t, ht_mem, ht_k, htL, htR, ht_ext⟩ :=
+        exists_top_between_of_hi_gt hfree (by omega) (by omega) (scan_center_lt (by omega)) hgtL hgtR
+      obtain ⟨idx, hidx, rfl⟩ := List.getElem_of_mem ht_mem
+      have hidx1 : i < idx := by
+        by_contra hle; push Not at hle
+        rcases eq_or_lt_of_le hle with rfl | hlt'
+        · omega
+        · have := scan_mono_center hch hlt' (by omega); omega
+      have hidx2 : idx < j := by
+        by_contra hle; push Not at hle
+        rcases eq_or_lt_of_le hle with rfl | hlt'
+        · have := scan_mono_center hch hp2 hj; omega
+        · have := scan_mono_center hch hp2 hj; have := scan_mono_center hch hlt' hidx; omega
+      exact not_lt_of_ge (le_trans ht_ext (hp_max idx hidx1 hidx2 ht_k)) hlt
+    exact ⟨by rw [hi_bot, hp_top]; simp, hsp.1, hsp.2.1, hsp.2.2.1,
+      by simp only [hi_bot, ↓reduceIte]; exact hmid_ip,
+      fun hreq => by simp only [hi_bot, ↓reduceIte]; exact hdisj_ip hreq,
+      henv_ip⟩
+
+/-- 细分边 2：`ValidPenPair r bars vs[p] vs[q]`。 -/
+private theorem subdiv_edge_pq {r : PenRule} {bars : List (MergedBar P)}
+    (hfree : IsInclusionFree bars)
+    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+    {i p q j : Nat} (hp1 : i < p) (hq1 : p < q) (hq2 : q < j) (hj : j < (scanLocalFractals bars).length)
+    (hp_top : (scanLocalFractals bars)[p].kind = .top)
+    (hq_bot : (scanLocalFractals bars)[q].kind = .bottom)
+    (hp_max : ∀ t (_ : i < t) (_ : t < j), ((scanLocalFractals bars)[t]'(by omega)).kind = .top →
+      ((scanLocalFractals bars)[t]'(by omega)).extreme ≤ (scanLocalFractals bars)[p].extreme)
+    (hq_min : ∀ t (_ : p < t) (_ : t < j), ((scanLocalFractals bars)[t]'(by omega)).kind = .bottom →
+      (scanLocalFractals bars)[q].extreme ≤ ((scanLocalFractals bars)[t]'(by omega)).extreme) :
+    ValidPenPair r bars (scanLocalFractals bars)[p] (scanLocalFractals bars)[q] := by
+  have hstep_p_next : ValidPenPair r bars (scanLocalFractals bars)[p] (scanLocalFractals bars)[p + 1] :=
+    isChain_getElem hch (k := p) (by omega)
+  by_cases hqp : q = p + 1
+  · subst hqp; exact hstep_p_next
+  · have hp_next_bot : (scanLocalFractals bars)[p + 1].kind = .bottom := by
+      cases h : (scanLocalFractals bars)[p + 1].kind
+      · exact absurd (hp_top.trans h.symm) hstep_p_next.1
+      · rfl
+    have hstep_q_prev : ValidPenPair r bars (scanLocalFractals bars)[q - 1] (scanLocalFractals bars)[q] := by
+      have h := isChain_getElem hch (k := q - 1) (by omega)
+      simpa [show q - 1 + 1 = q by omega] using h
+    have hq_prev_top : (scanLocalFractals bars)[q - 1].kind = .top := by
+      cases h : (scanLocalFractals bars)[q - 1].kind
+      · rfl
+      · exact absurd (h.trans hq_bot.symm) hstep_q_prev.1
+    have hsp := chain_trans_spacings hch hq1 (by omega)
+    have hq_le_p1 := hq_min (p + 1) (by omega) (by omega) hp_next_bot
+    have hq1_le_p := hp_max (q - 1) (by omega) (by omega) hq_prev_top
+    have hmid_pq : (scanLocalFractals bars)[q].middle.range.strictUp (scanLocalFractals bars)[p].middle.range := by
+      have hm1 := hstep_p_next.2.2.2.2.1
+      simp only [hp_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hm1
+      have hm2 := hstep_q_prev.2.2.2.2.1
+      simp only [hq_prev_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hm2
+      simp only [LocalFractal.extreme, hp_top, hq_bot, hp_next_bot, hq_prev_top] at hq_le_p1 hq1_le_p
+      exact ⟨lt_of_le_of_lt hq_le_p1 hm1.1, lt_of_lt_of_le hm2.2 hq1_le_p⟩
+    have hdisj_pq : r.requireDisjointFractal = true →
+        (scanLocalFractals bars)[q].range.strictUp (scanLocalFractals bars)[p].range := by
+      intro hreq
+      have hd1 := hstep_p_next.2.2.2.2.2.1 hreq
+      simp only [hp_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd1
+      have hd2 := hstep_q_prev.2.2.2.2.2.1 hreq
+      simp only [hq_prev_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd2
+      exact ⟨by rw [bottom_range_lo_eq_extreme hq_bot]
+                exact lt_of_le_of_lt hq_le_p1 (by rw [← bottom_range_lo_eq_extreme hp_next_bot]; exact hd1.1),
+             by rw [top_range_hi_eq_extreme hp_top]
+                exact lt_of_lt_of_le (by rw [← top_range_hi_eq_extreme hq_prev_top]; exact hd2.2) hq1_le_p⟩
+    have hpq_ext : (scanLocalFractals bars)[q].extreme < (scanLocalFractals bars)[p].extreme := by
+      simp only [LocalFractal.extreme, hp_top, hq_bot]
+      exact lt_of_lt_of_le hmid_pq.1 (scanLocalFractals bars)[p].middle.range.ordered
+    have henv_pq : ((bars.drop (scanLocalFractals bars)[p].center).take
+        ((scanLocalFractals bars)[q].center - (scanLocalFractals bars)[p].center + 1)).all
+        (fun k => min (scanLocalFractals bars)[p].extreme (scanLocalFractals bars)[q].extreme ≤ k.range.lo &&
+          k.range.hi ≤ max (scanLocalFractals bars)[p].extreme (scanLocalFractals bars)[q].extreme) = true := by
+      apply env_all_of_forall (le_of_lt (scan_mono_center hch hq1 (by omega)))
+      intro k hk1 hk2 hk_len
+      rw [min_eq_right (le_of_lt hpq_ext), max_eq_left (le_of_lt hpq_ext)]
+      constructor
+      · by_contra hlt_q
+        have hlt : bars[k].range.lo < (scanLocalFractals bars)[q].extreme := not_le.mp hlt_q
+        have hk_ne_p : k ≠ (scanLocalFractals bars)[p].center := by
+          intro heq
+          have hlt' : (bars[(scanLocalFractals bars)[p].center]'(scan_center_lt (by omega))).range.lo <
+              (scanLocalFractals bars)[q].extreme := by simpa [heq] using hlt
+          rw [scan_middle_eq (t := p) (by omega)] at hlt'
+          exact lt_asymm hlt' (by simpa [LocalFractal.extreme, hq_bot] using hmid_pq.1)
+        have hk_ne_q : k ≠ (scanLocalFractals bars)[q].center := by
+          intro heq
+          have hlt' : (bars[(scanLocalFractals bars)[q].center]'(scan_center_lt (by omega))).range.lo <
+              (scanLocalFractals bars)[q].extreme := by simpa [heq] using hlt
+          rw [scan_middle_eq (t := q) (by omega)] at hlt'
+          simp [LocalFractal.extreme, hq_bot] at hlt'
+        have hltL : bars[k].range.lo < (bars[(scanLocalFractals bars)[p].center]'(scan_center_lt (by omega))).range.lo := by
+          rw [scan_middle_eq (t := p) (by omega)]
+          exact lt_trans hlt (by simpa [LocalFractal.extreme, hq_bot] using hmid_pq.1)
+        have hltR : bars[k].range.lo < (bars[(scanLocalFractals bars)[q].center]'(scan_center_lt (by omega))).range.lo := by
+          rw [scan_middle_eq (t := q) (by omega)]
+          simpa [LocalFractal.extreme, hq_bot] using hlt
+        obtain ⟨b, hb_mem, hb_k, hbL, hbR, hb_ext⟩ :=
+          exists_bottom_between_of_lo_lt hfree (by omega) (by omega) (scan_center_lt (t := q) (by omega)) hltL hltR
+        obtain ⟨idx, hidx, rfl⟩ := List.getElem_of_mem hb_mem
+        have hidx1 : p < idx := by
+          by_contra hle; push Not at hle
+          rcases eq_or_lt_of_le hle with rfl | hlt'
+          · omega
+          · have := scan_mono_center hch hlt' (by omega); omega
+        have hidx2 : idx < j := by
+          by_contra hle; push Not at hle
+          rcases eq_or_lt_of_le hle with rfl | hlt'
+          · have := scan_mono_center hch hq2 hj; omega
+          · have := scan_mono_center hch hq2 hj; have := scan_mono_center hch hlt' hidx; omega
+        exact not_lt_of_ge (le_trans (hq_min idx hidx1 hidx2 hb_k) hb_ext) hlt
+      · by_contra hgt_p
+        have hlt : (scanLocalFractals bars)[p].extreme < bars[k].range.hi := not_le.mp hgt_p
+        have hk_ne_p : k ≠ (scanLocalFractals bars)[p].center := by
+          intro heq
+          have hlt' : (scanLocalFractals bars)[p].extreme <
+              (bars[(scanLocalFractals bars)[p].center]'(scan_center_lt (by omega))).range.hi := by
+            simpa [heq] using hlt
+          rw [scan_middle_eq (t := p) (by omega)] at hlt'
+          simp [LocalFractal.extreme, hp_top] at hlt'
+        have hk_ne_q : k ≠ (scanLocalFractals bars)[q].center := by
+          intro heq
+          have hlt' : (scanLocalFractals bars)[p].extreme <
+              (bars[(scanLocalFractals bars)[q].center]'(scan_center_lt (by omega))).range.hi := by
+            simpa [heq] using hlt
+          rw [scan_middle_eq (t := q) (by omega)] at hlt'
+          exact lt_asymm hlt' (by simpa [LocalFractal.extreme, hp_top] using hmid_pq.2)
+        have hgtL : (bars[(scanLocalFractals bars)[p].center]'(scan_center_lt (by omega))).range.hi < bars[k].range.hi := by
+          rw [scan_middle_eq (t := p) (by omega)]
+          simpa [LocalFractal.extreme, hp_top] using hlt
+        have hgtR : (bars[(scanLocalFractals bars)[q].center]'(scan_center_lt (by omega))).range.hi < bars[k].range.hi := by
+          rw [scan_middle_eq (t := q) (by omega)]
+          exact lt_trans (by simpa [LocalFractal.extreme, hp_top] using hmid_pq.2) hlt
+        obtain ⟨t, ht_mem, ht_k, htL, htR, ht_ext⟩ :=
+          exists_top_between_of_hi_gt hfree (by omega) (by omega) (scan_center_lt (t := q) (by omega)) hgtL hgtR
+        obtain ⟨idx, hidx, rfl⟩ := List.getElem_of_mem ht_mem
+        have hidx1 : i < idx := by
+          by_contra hle; push Not at hle
+          rcases eq_or_lt_of_le hle with rfl | hlt'
+          · have := scan_mono_center hch hp1 (by omega); omega
+          · have := scan_mono_center hch hp1 (by omega); have := scan_mono_center hch hlt' (by omega); omega
+        have hidx2 : idx < j := by
+          by_contra hle; push Not at hle
+          rcases eq_or_lt_of_le hle with rfl | hlt'
+          · have := scan_mono_center hch hq2 hj; omega
+          · have := scan_mono_center hch hq2 hj; have := scan_mono_center hch hlt' hidx; omega
+        exact not_lt_of_ge (le_trans ht_ext (hp_max idx hidx1 hidx2 ht_k)) hlt
+    exact ⟨by rw [hp_top, hq_bot]; simp, hsp.1, hsp.2.1, hsp.2.2.1,
+      by simp only [hp_top, reduceCtorEq, ↓reduceIte]; exact hmid_pq,
+      fun hreq => by simp only [hp_top, reduceCtorEq, ↓reduceIte]; exact hdisj_pq hreq,
+      henv_pq⟩
+
+/-- 细分边 3：`ValidPenPair r bars vs[q] vs[j]`。 -/
+private theorem subdiv_edge_qj {r : PenRule} {bars : List (MergedBar P)}
+    (hfree : IsInclusionFree bars)
+    (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
+    {i p q j : Nat} (hp1 : i < p) (hq1 : p < q) (hq2 : q < j) (hj : j < (scanLocalFractals bars).length)
+    (hi_bot : (scanLocalFractals bars)[i].kind = .bottom)
+    (hq_bot : (scanLocalFractals bars)[q].kind = .bottom)
+    (hj_top : (scanLocalFractals bars)[j].kind = .top)
+    (hvp_ij : ValidPenPair r bars (scanLocalFractals bars)[i] (scanLocalFractals bars)[j])
+    (hq_min : ∀ t (_ : p < t) (_ : t < j), ((scanLocalFractals bars)[t]'(by omega)).kind = .bottom →
+      (scanLocalFractals bars)[q].extreme ≤ ((scanLocalFractals bars)[t]'(by omega)).extreme) :
+    ValidPenPair r bars (scanLocalFractals bars)[q] (scanLocalFractals bars)[j] := by
+  have hstep_j : ValidPenPair r bars (scanLocalFractals bars)[j - 1] (scanLocalFractals bars)[j] := by
+    have h := isChain_getElem hch (k := j - 1) (by omega)
+    simpa [show j - 1 + 1 = j by omega] using h
+  by_cases hqj : q + 1 = j
+  · have h : q = j - 1 := by omega
+    simpa [h] using hstep_j
+  · have hj_prev_bot : (scanLocalFractals bars)[j - 1].kind = .bottom := by
+      cases h : (scanLocalFractals bars)[j - 1].kind
+      · exact absurd (h.trans hj_top.symm) hstep_j.1
+      · rfl
+    have hstep_q_next : ValidPenPair r bars (scanLocalFractals bars)[q] (scanLocalFractals bars)[q + 1] :=
+      isChain_getElem hch (k := q) (by omega)
+    have hq_next_top : (scanLocalFractals bars)[q + 1].kind = .top := by
+      cases h : (scanLocalFractals bars)[q + 1].kind
+      · rfl
+      · exact absurd (hq_bot.trans h.symm) hstep_q_next.1
+    have hsp := chain_trans_spacings hch hq2 hj
+    have hij_ext := extreme_lt_of_validPenPair_bottom hvp_ij hi_bot
+    have hmax_ij : max (scanLocalFractals bars)[i].extreme (scanLocalFractals bars)[j].extreme =
+        (scanLocalFractals bars)[j].extreme := max_eq_right (le_of_lt hij_ext)
+    have hq_next_env := validPenPair_env_at hvp_ij
+      (c := (scanLocalFractals bars)[q + 1].center)
+      (le_of_lt (scan_mono_center hch (u := i) (v := q + 1) (by omega) (by omega)))
+      (le_of_lt (scan_mono_center hch (u := q + 1) (v := j) (by omega) hj))
+      (scan_center_lt (t := q + 1) (by omega))
+    rw [hmax_ij, scan_middle_eq (t := q + 1) (by omega)] at hq_next_env
+    have hq_le_j1 := hq_min (j - 1) (by omega) (by omega) hj_prev_bot
+    have hmid_qj : (scanLocalFractals bars)[q].middle.range.strictUp (scanLocalFractals bars)[j].middle.range := by
+      have hm1 := hstep_j.2.2.2.2.1
+      simp only [hj_prev_bot, ↓reduceIte, Bar.strictUp] at hm1
+      have hm2 := hstep_q_next.2.2.2.2.1
+      simp only [hq_bot, ↓reduceIte, Bar.strictUp] at hm2
+      simp only [LocalFractal.extreme, hq_bot, hj_prev_bot, hj_top] at hq_le_j1 hq_next_env
+      exact ⟨lt_of_le_of_lt hq_le_j1 hm1.1, lt_of_lt_of_le hm2.2 hq_next_env.2⟩
+    have hdisj_qj : r.requireDisjointFractal = true →
+        (scanLocalFractals bars)[q].range.strictUp (scanLocalFractals bars)[j].range := by
+      intro hreq
+      have hd1 := hstep_j.2.2.2.2.2.1 hreq
+      simp only [hj_prev_bot, ↓reduceIte, Bar.strictUp] at hd1
+      have hd2 := hstep_q_next.2.2.2.2.2.1 hreq
+      simp only [hq_bot, ↓reduceIte, Bar.strictUp] at hd2
+      have hhi_le : (scanLocalFractals bars)[q + 1].extreme ≤ (scanLocalFractals bars)[j].extreme := by
+        simpa [LocalFractal.extreme, hq_next_top] using hq_next_env.2
+      exact ⟨by rw [bottom_range_lo_eq_extreme hq_bot]
+                exact lt_of_le_of_lt hq_le_j1 (by rw [← bottom_range_lo_eq_extreme hj_prev_bot]; exact hd1.1),
+             by rw [top_range_hi_eq_extreme hj_top]
+                exact lt_of_lt_of_le (by rw [← top_range_hi_eq_extreme hq_next_top]; exact hd2.2) hhi_le⟩
+    have hqj_ext : (scanLocalFractals bars)[q].extreme < (scanLocalFractals bars)[j].extreme := by
+      simp only [LocalFractal.extreme, hq_bot, hj_top]
+      exact lt_of_lt_of_le hmid_qj.1 (scanLocalFractals bars)[j].middle.range.ordered
+    have henv_qj : ((bars.drop (scanLocalFractals bars)[q].center).take
+        ((scanLocalFractals bars)[j].center - (scanLocalFractals bars)[q].center + 1)).all
+        (fun k => min (scanLocalFractals bars)[q].extreme (scanLocalFractals bars)[j].extreme ≤ k.range.lo &&
+          k.range.hi ≤ max (scanLocalFractals bars)[q].extreme (scanLocalFractals bars)[j].extreme) = true := by
+      apply env_all_of_forall (le_of_lt (scan_mono_center hch hq2 hj))
+      intro k hk1 hk2 hk_len
+      have hk_ij := validPenPair_env_at hvp_ij
+        (le_trans (le_of_lt (scan_mono_center hch (by omega) (by omega))) hk1) hk2 hk_len
+      rw [hmax_ij] at hk_ij
+      rw [min_eq_left (le_of_lt hqj_ext), max_eq_right (le_of_lt hqj_ext)]
+      refine ⟨?_, hk_ij.2⟩
+      by_contra hlt_q
+      have hlt : bars[k].range.lo < (scanLocalFractals bars)[q].extreme := not_le.mp hlt_q
+      have hk_ne_q : k ≠ (scanLocalFractals bars)[q].center := by
+        intro heq
+        have hlt' : (bars[(scanLocalFractals bars)[q].center]'(scan_center_lt (by omega))).range.lo <
+            (scanLocalFractals bars)[q].extreme := by simpa [heq] using hlt
+        rw [scan_middle_eq (t := q) (by omega)] at hlt'
+        simp [LocalFractal.extreme, hq_bot] at hlt'
+      have hk_ne_j : k ≠ (scanLocalFractals bars)[j].center := by
+        intro heq
+        have hlt' : (bars[(scanLocalFractals bars)[j].center]'(scan_center_lt hj)).range.lo <
+            (scanLocalFractals bars)[q].extreme := by simpa [heq] using hlt
+        rw [scan_middle_eq (t := j) hj] at hlt'
+        exact lt_asymm hlt' (by simpa [LocalFractal.extreme, hq_bot] using hmid_qj.1)
+      have hltL : bars[k].range.lo < (bars[(scanLocalFractals bars)[q].center]'(scan_center_lt (by omega))).range.lo := by
+        rw [scan_middle_eq (t := q) (by omega)]
+        simpa [LocalFractal.extreme, hq_bot] using hlt
+      have hltR : bars[k].range.lo < (bars[(scanLocalFractals bars)[j].center]'(scan_center_lt hj)).range.lo := by
+        rw [scan_middle_eq (t := j) hj]
+        exact lt_trans hlt (by simpa [LocalFractal.extreme, hq_bot] using hmid_qj.1)
+      obtain ⟨b, hb_mem, hb_k, hbL, hbR, hb_ext⟩ :=
+        exists_bottom_between_of_lo_lt hfree (by omega) (by omega) (scan_center_lt (t := j) hj) hltL hltR
+      obtain ⟨idx, hidx, rfl⟩ := List.getElem_of_mem hb_mem
+      have hidx1 : p < idx := by
+        by_contra hle; push Not at hle
+        rcases eq_or_lt_of_le hle with rfl | hlt'
+        · have := scan_mono_center hch hq1 (by omega); omega
+        · have := scan_mono_center hch hq1 (by omega); have := scan_mono_center hch hlt' (by omega); omega
+      have hidx2 : idx < j := by
+        by_contra hle; push Not at hle
+        rcases eq_or_lt_of_le hle with rfl | hlt'
+        · omega
+        · have := scan_mono_center hch hlt' hidx; omega
+      exact not_lt_of_ge (le_trans (hq_min idx hidx1 hidx2 hb_k) hb_ext) hlt
+    exact ⟨by rw [hq_bot, hj_top]; simp, hsp.1, hsp.2.1, hsp.2.2.1,
+      by simp only [hq_bot, ↓reduceIte]; exact hmid_qj,
+      fun hreq => by simp only [hq_bot, ↓reduceIte]; exact hdisj_qj hreq,
+      henv_qj⟩
+
+/-- 核心细分引理（底起顶终，拼装三边）。 -/
 private theorem exists_subdiv_bottom {r : PenRule} {bars : List (MergedBar P)}
     (hfree : IsInclusionFree bars)
     (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
@@ -410,380 +785,67 @@ private theorem exists_subdiv_bottom {r : PenRule} {bars : List (MergedBar P)}
       ValidPenPair r bars (scanLocalFractals bars)[i] x ∧
       ∃ y ∈ (scanLocalFractals bars).filter (fun z => (scanLocalFractals bars)[i].first < z.first && z.first < (scanLocalFractals bars)[j].first),
         ValidPenPair r bars x y ∧ ValidPenPair r bars y (scanLocalFractals bars)[j] := by
-  let vs := scanLocalFractals bars
-  have hj_top : vs[j].kind = .top := by
-    cases h : vs[j].kind
+  have hj_top : (scanLocalFractals bars)[j].kind = .top := by
+    cases h : (scanLocalFractals bars)[j].kind
     · rfl
     · exact absurd (hi_bot.trans h.symm) hvp_ij.1
   have hparity_ij : i % 2 ≠ j % 2 := by
     have h := (chain_trans_spacings hch (i := i) (j := j) (by omega) hj).2.2.2
-    intro heq
-    have hk := h.mpr heq
-    rw [hi_bot, hj_top] at hk
-    contradiction
-  have hkind_of_mod : ∀ t (ht : t < vs.length),
-      (t % 2 = i % 2 → vs[t].kind = .bottom) ∧ (t % 2 ≠ i % 2 → vs[t].kind = .top) := by
+    intro heq; have hk := h.mpr heq; rw [hi_bot, hj_top] at hk; contradiction
+  have hkind_of_mod : ∀ t (ht : t < (scanLocalFractals bars).length),
+      (t % 2 = i % 2 → (scanLocalFractals bars)[t].kind = .bottom) ∧
+      (t % 2 ≠ i % 2 → (scanLocalFractals bars)[t].kind = .top) := by
     intro t ht
     by_cases hti : t = i
     · subst hti; exact ⟨fun _ => hi_bot, fun h => absurd rfl h⟩
-    · have hiff : vs[i].kind = vs[t].kind ↔ i % 2 = t % 2 := by
+    · have hiff : (scanLocalFractals bars)[i].kind = (scanLocalFractals bars)[t].kind ↔ i % 2 = t % 2 := by
         rcases lt_or_gt_of_ne hti with hlt | hgt
-        · exact (chain_trans_spacings hch hlt (by omega)).2.2.2.symm.trans (by
-            have h1 := (chain_trans_spacings hch hlt (by omega)).2.2.2
-            exact ⟨fun he => h1.mp he.symm |>.symm, fun hm => (h1.mpr hm.symm).symm⟩)
+        · have h1 := (chain_trans_spacings hch hlt (by omega)).2.2.2
+          exact ⟨fun he => (h1.mp he.symm).symm, fun hm => (h1.mpr hm.symm).symm⟩
         · exact (chain_trans_spacings hch hgt ht).2.2.2
       constructor
+      · intro hm; have := hiff.mpr hm.symm; rw [hi_bot] at this; exact this.symm
       · intro hm
-        have := hiff.mpr hm.symm
-        rw [hi_bot] at this; exact this.symm
-      · intro hm
-        cases htk : vs[t].kind
+        cases htk : (scanLocalFractals bars)[t].kind
         · rfl
-        · exfalso; apply hm
-          have := hiff.mp (hi_bot.trans htk.symm)
-          exact this.symm
-  -- 1. 取 (i, j) 内极值最高的顶 p
-  have hex_top : ∃ t, i < t ∧ t < j ∧ (vs[t]'(by omega)).kind = .top :=
+        · exfalso; exact hm (hiff.mp (hi_bot.trans htk.symm)).symm
+  have hex_top : ∃ t, ∃ ht : t < j, i < t ∧ ((scanLocalFractals bars)[t]'(by omega)).kind = .top :=
     ⟨i + 1, by omega, by omega, (hkind_of_mod (i + 1) (by omega)).2 (by omega)⟩
-  obtain ⟨p, hp1, hp2, hp_top, hp_max⟩ := exists_max_idx_in_range hj .top hex_top
-  -- 2. 取 (p, j) 内极值最低的底 q
-  have hex_bot : ∃ t, p < t ∧ t < j ∧ (vs[t]'(by omega)).kind = .bottom :=
-    ⟨j - 1, by
-      have hp_mod : p % 2 ≠ i % 2 := by
-        intro hm; have := (hkind_of_mod p (by omega)).1 hm; rw [hp_top] at this; contradiction
-      omega, by omega, (hkind_of_mod (j - 1) (by omega)).1 (by omega)⟩
-  obtain ⟨q, hq1, hq2, hq_bot, hq_min⟩ := exists_min_idx_in_range hj .bottom hex_bot
-  -- 辅助：每个分型中心在 bars 内且 middle = bars[center]
-  have hbar_at : ∀ t (ht : t < vs.length), vs[t].center < bars.length ∧
-      bars[vs[t].center]'(by
-        have hget := (scanLocalFractals_bars_getElem? bars (List.getElem_mem ht)).2.1
-        exact (List.getElem?_eq_some_iff.mp hget).1) = vs[t].middle := by
-    intro t ht
-    have hget := (scanLocalFractals_bars_getElem? bars (List.getElem_mem ht)).2.1
-    obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hget
-    exact ⟨hlt, heq⟩
-  have hcenter_lt : ∀ t (ht : t < vs.length), vs[t].center < bars.length :=
-    fun t ht => (hbar_at t ht).1
-  have hmiddle_eq : ∀ t (ht : t < vs.length), bars[vs[t].center]'(hcenter_lt t ht) = vs[t].middle :=
-    fun t ht => (hbar_at t ht).2
-  have hmono_first : ∀ {u v : Nat}, u < v → (hv : v < vs.length) → vs[u].first < vs[v].first := by
-    intro u v huv hv
-    have := (chain_trans_spacings hch huv hv).1
-    omega
-  have hmono_center : ∀ {u v : Nat}, u < v → (hv : v < vs.length) → vs[u].center < vs[v].center := by
-    intro u v huv hv
-    have := hmono_first huv hv
-    simp only [LocalFractal.center]; omega
-  -- 关键性质：对 (i, j) 内任意顶 t，其极值 ≤ vs[p].extreme
-  have htop_le_p : ∀ f ∈ vs, vs[i].center < f.center → f.center < vs[j].center → f.kind = .top →
-      f.extreme ≤ vs[p].extreme := by
-    intro f hf hfc1 hfc2 hfk
-    obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hf
-    have ht1 : i < t := by
-      by_contra hle; push_neg at hle
-      rcases eq_or_lt_of_le hle with rfl | hlt
-      · omega
-      · have := hmono_center hlt (by omega); omega
-    have ht2 : t < j := by
-      by_contra hle; push_neg at hle
-      rcases eq_or_lt_of_le hle with rfl | hlt
-      · omega
-      · have := hmono_center hlt ht; omega
-    exact hp_max t ht1 ht2 hfk
-  -- 对 (p, j) 内任意底 t，vs[q].extreme ≤ 其极值
-  have hbot_ge_q : ∀ f ∈ vs, vs[p].center < f.center → f.center < vs[j].center → f.kind = .bottom →
-      vs[q].extreme ≤ f.extreme := by
-    intro f hf hfc1 hfc2 hfk
-    obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hf
-    have ht1 : p < t := by
-      by_contra hle; push_neg at hle
-      rcases eq_or_lt_of_le hle with rfl | hlt
-      · omega
-      · have := hmono_center hlt (by omega); omega
-    have ht2 : t < j := by
-      by_contra hle; push_neg at hle
-      rcases eq_or_lt_of_le hle with rfl | hlt
-      · omega
-      · have := hmono_center hlt ht; omega
-    exact hq_min t ht1 ht2 hfk
-  -- 预备：hvp_ij 的两端极值顺序
-  have hij_ext : vs[i].extreme < vs[j].extreme := extreme_lt_of_validPenPair_bottom hvp_ij hi_bot
-  have hmin_ij : min vs[i].extreme vs[j].extreme = vs[i].extreme := min_eq_left (le_of_lt hij_ext)
-  have hmax_ij : max vs[i].extreme vs[j].extreme = vs[j].extreme := max_eq_right (le_of_lt hij_ext)
-  -- 预备：三个关键相邻边
-  have hstep_i : ValidPenPair r bars vs[i] vs[i + 1] := isChain_getElem hch (k := i) (by omega)
-  have hstep_p_prev : ValidPenPair r bars vs[p - 1] vs[p] := by
-    have h := isChain_getElem hch (k := p - 1) (by omega)
-    have h1 : p - 1 + 1 = p := by omega
-    simpa [h1] using h
-  have hstep_p_next : ValidPenPair r bars vs[p] vs[p + 1] := isChain_getElem hch (k := p) (by omega)
-  have hstep_q_prev : ValidPenPair r bars vs[q - 1] vs[q] := by
-    have h := isChain_getElem hch (k := q - 1) (by omega)
-    have h1 : q - 1 + 1 = q := by omega
-    simpa [h1] using h
-  have hstep_q_next : ValidPenPair r bars vs[q] vs[q + 1] := isChain_getElem hch (k := q) (by omega)
-  have hstep_j : ValidPenPair r bars vs[j - 1] vs[j] := by
-    have h := isChain_getElem hch (k := j - 1) (by omega)
-    have h1 : j - 1 + 1 = j := by omega
-    simpa [h1] using h
-  -- 极性记录
-  have hi1_top : vs[i + 1].kind = .top := (hkind_of_mod (i + 1) (by omega)).2 (by omega)
-  have hp_prev_bot : vs[p - 1].kind = .bottom := by
-    cases h : vs[p - 1].kind
-    · exact absurd (h.trans hp_top.symm) hstep_p_prev.1
-    · rfl
-  have hp_next_bot : vs[p + 1].kind = .bottom := by
-    cases h : vs[p + 1].kind
-    · exact absurd (hp_top.trans h.symm) hstep_p_next.1
-    · rfl
-  have hq_prev_top : vs[q - 1].kind = .top := by
-    cases h : vs[q - 1].kind
-    · rfl
-    · exact absurd (h.trans hq_bot.symm) hstep_q_prev.1
-  have hq_next_top : vs[q + 1].kind = .top := by
-    cases h : vs[q + 1].kind
-    · rfl
-    · exact absurd (hq_bot.trans h.symm) hstep_q_next.1
-  have hj_prev_bot : vs[j - 1].kind = .bottom := by
-    cases h : vs[j - 1].kind
-    · exact absurd (h.trans hj_top.symm) hstep_j.1
-    · rfl
-  -- (A) 证明 ValidPenPair r bars vs[i] vs[p]
-  have hvp_ip : ValidPenPair r bars vs[i] vs[p] := by
-    by_cases hpi : p = i + 1
-    · simpa [hpi] using hstep_i
-    · have hsp := chain_trans_spacings hch hp1 (by omega)
-      have hp_prev_in : vs[i].center ≤ vs[p - 1].center ∧ vs[p - 1].center ≤ vs[j].center :=
-        ⟨le_of_lt (hmono_center (by omega) (by omega)), le_of_lt (hmono_center (by omega) hj)⟩
-      have hp_prev_env := validPenPair_env_at hvp_ij hp_prev_in.1 hp_prev_in.2 (hcenter_lt (p - 1) (by omega))
-      rw [hmin_ij, hmiddle_eq (p - 1) (by omega)] at hp_prev_env
-      have hmid_ip : vs[i].middle.range.strictUp vs[p].middle.range := by
-        have hm1 := hstep_p_prev.2.2.2.2.1
-        simp only [hp_prev_bot, ↓reduceIte, Bar.strictUp] at hm1
-        have hm2 := hstep_i.2.2.2.2.1
-        simp only [hi_bot, ↓reduceIte, Bar.strictUp] at hm2
-        have hi1_le_p : vs[i + 1].extreme ≤ vs[p].extreme := hp_max (i + 1) (by omega) (by omega) hi1_top
-        simp only [LocalFractal.extreme, hi_bot, hi1_top, hp_top] at hp_prev_env hi1_le_p
-        exact ⟨lt_of_le_of_lt hp_prev_env.1 hm1.1, lt_of_lt_of_le hm2.2 hi1_le_p⟩
-      have hdisj_ip : r.requireDisjointFractal = true → vs[i].range.strictUp vs[p].range := by
-        intro hreq
-        have hd1 := hstep_p_prev.2.2.2.2.2.1 hreq
-        simp only [hp_prev_bot, ↓reduceIte, Bar.strictUp] at hd1
-        have hd2 := hstep_i.2.2.2.2.2.1 hreq
-        simp only [hi_bot, ↓reduceIte, Bar.strictUp] at hd2
-        have hi1_le_p : vs[i + 1].extreme ≤ vs[p].extreme := hp_max (i + 1) (by omega) (by omega) hi1_top
-        have hr_i_lo : vs[i].range.lo = vs[i].extreme := bottom_range_lo_eq_extreme hi_bot
-        have hr_prev_lo : vs[p - 1].range.lo = vs[p - 1].extreme := bottom_range_lo_eq_extreme hp_prev_bot
-        have hr_i1_hi : vs[i + 1].range.hi = vs[i + 1].extreme := top_range_hi_eq_extreme hi1_top
-        have hr_p_hi : vs[p].range.hi = vs[p].extreme := top_range_hi_eq_extreme hp_top
-        have hlo_le : vs[i].extreme ≤ vs[p - 1].extreme := by
-          simpa [LocalFractal.extreme, hp_prev_bot] using hp_prev_env.1
-        exact ⟨by rw [hr_i_lo]; exact lt_of_le_of_lt hlo_le (by rw [← hr_prev_lo]; exact hd1.1),
-               by rw [hr_p_hi]; exact lt_of_lt_of_le (by rw [← hr_i1_hi]; exact hd2.2) hi1_le_p⟩
-      have hip_ext : vs[i].extreme < vs[p].extreme := by
-        simp only [LocalFractal.extreme, hi_bot, hp_top]
-        exact lt_of_lt_of_le hmid_ip.1 vs[p].middle.range.ordered
-      have henv_ip : ((bars.drop vs[i].center).take (vs[p].center - vs[i].center + 1)).all
-          (fun k => min vs[i].extreme vs[p].extreme ≤ k.range.lo &&
-            k.range.hi ≤ max vs[i].extreme vs[p].extreme) = true := by
-        apply env_all_of_forall
-        intro k hk1 hk2 hk_len
-        have hk_ij := validPenPair_env_at hvp_ij hk1
-          (le_trans hk2 (le_of_lt (hmono_center hp2 hj))) hk_len
-        rw [hmin_ij] at hk_ij
-        rw [min_eq_left (le_of_lt hip_ext), max_eq_right (le_of_lt hip_ext)]
-        refine ⟨hk_ij.1, ?_⟩
-        by_contra hgt
-        have hlt : vs[p].extreme < bars[k].range.hi := not_le.mp hgt
-        have hk_ne_i : k ≠ vs[i].center := by
-          intro heq; subst heq
-          rw [hmiddle_eq i (by omega)] at hlt
-          have : vs[i].middle.range.hi < vs[p].extreme := by simpa [LocalFractal.extreme, hp_top] using hmid_ip.2
-          exact lt_asymm hlt this
-        have hk_ne_p : k ≠ vs[p].center := by
-          intro heq; subst heq
-          rw [hmiddle_eq p (by omega)] at hlt
-          simp [LocalFractal.extreme, hp_top] at hlt
-        have hgtL : bars[vs[i].center].range.hi < bars[k].range.hi := by
-          rw [hmiddle_eq i (by omega)]
-          exact lt_trans (by simpa [LocalFractal.extreme, hp_top] using hmid_ip.2) hlt
-        have hgtR : bars[vs[p].center].range.hi < bars[k].range.hi := by
-          rw [hmiddle_eq p (by omega)]
-          simpa [LocalFractal.extreme, hp_top] using hlt
-        obtain ⟨t, ht_mem, ht_k, htL, htR, ht_ext⟩ :=
-          exists_top_between_of_hi_gt hfree (by omega) (by omega) (hcenter_lt p (by omega)) hgtL hgtR
-        have ht_le := htop_le_p t ht_mem htL (lt_trans htR (hmono_center hp2 hj)) ht_k
-        exact not_lt_of_ge (le_trans ht_ext ht_le) hlt
-      exact ⟨by rw [hi_bot, hp_top]; simp, hsp.1, hsp.2.1, hsp.2.2.1,
-        by simp only [hi_bot, ↓reduceIte]; exact hmid_ip,
-        fun hreq => by simp only [hi_bot, ↓reduceIte]; exact hdisj_ip hreq,
-        henv_ip⟩
-  -- (B) 证明 ValidPenPair r bars vs[p] vs[q]
-  have hvp_pq : ValidPenPair r bars vs[p] vs[q] := by
-    by_cases hqp : q = p + 1
-    · simpa [hqp] using hstep_p_next
-    · have hsp := chain_trans_spacings hch hq1 (by omega)
-      have hmid_pq : vs[q].middle.range.strictUp vs[p].middle.range := by
-        have hm1 := hstep_p_next.2.2.2.2.1
-        simp only [hp_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hm1
-        have hm2 := hstep_q_prev.2.2.2.2.1
-        simp only [hq_prev_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hm2
-        have hq_le_p1 : vs[q].extreme ≤ vs[p + 1].extreme := hq_min (p + 1) (by omega) (by omega) hp_next_bot
-        have hq1_le_p : vs[q - 1].extreme ≤ vs[p].extreme := hp_max (q - 1) (by omega) (by omega) hq_prev_top
-        simp only [LocalFractal.extreme, hp_top, hq_bot, hp_next_bot, hq_prev_top] at hq_le_p1 hq1_le_p
-        exact ⟨lt_of_le_of_lt hq_le_p1 hm1.1, lt_of_lt_of_le hm2.2 hq1_le_p⟩
-      have hdisj_pq : r.requireDisjointFractal = true → vs[q].range.strictUp vs[p].range := by
-        intro hreq
-        have hd1 := hstep_p_next.2.2.2.2.2.1 hreq
-        simp only [hp_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd1
-        have hd2 := hstep_q_prev.2.2.2.2.2.1 hreq
-        simp only [hq_prev_top, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd2
-        have hq_le_p1 : vs[q].extreme ≤ vs[p + 1].extreme := hq_min (p + 1) (by omega) (by omega) hp_next_bot
-        have hq1_le_p : vs[q - 1].extreme ≤ vs[p].extreme := hp_max (q - 1) (by omega) (by omega) hq_prev_top
-        have hr_q_lo : vs[q].range.lo = vs[q].extreme := bottom_range_lo_eq_extreme hq_bot
-        have hr_p1_lo : vs[p + 1].range.lo = vs[p + 1].extreme := bottom_range_lo_eq_extreme hp_next_bot
-        have hr_q1_hi : vs[q - 1].range.hi = vs[q - 1].extreme := top_range_hi_eq_extreme hq_prev_top
-        have hr_p_hi : vs[p].range.hi = vs[p].extreme := top_range_hi_eq_extreme hp_top
-        exact ⟨by rw [hr_q_lo]; exact lt_of_le_of_lt hq_le_p1 (by rw [← hr_p1_lo]; exact hd1.1),
-               by rw [hr_p_hi]; exact lt_of_lt_of_le (by rw [← hr_q1_hi]; exact hd2.2) hq1_le_p⟩
-      have hpq_ext : vs[q].extreme < vs[p].extreme := by
-        simp only [LocalFractal.extreme, hp_top, hq_bot]
-        exact lt_of_lt_of_le hmid_pq.1 vs[p].middle.range.ordered
-      have henv_pq : ((bars.drop vs[p].center).take (vs[q].center - vs[p].center + 1)).all
-          (fun k => min vs[p].extreme vs[q].extreme ≤ k.range.lo &&
-            k.range.hi ≤ max vs[p].extreme vs[q].extreme) = true := by
-        apply env_all_of_forall
-        intro k hk1 hk2 hk_len
-        rw [min_eq_right (le_of_lt hpq_ext), max_eq_left (le_of_lt hpq_ext)]
-        constructor
-        · by_contra hlt_q
-          have hlt : bars[k].range.lo < vs[q].extreme := not_le.mp hlt_q
-          have hk_ne_p : k ≠ vs[p].center := by
-            intro heq; subst heq
-            rw [hmiddle_eq p (by omega)] at hlt
-            have : vs[q].extreme < vs[p].middle.range.lo := by simpa [LocalFractal.extreme, hq_bot] using hmid_pq.1
-            exact lt_asymm hlt this
-          have hk_ne_q : k ≠ vs[q].center := by
-            intro heq; subst heq
-            rw [hmiddle_eq q (by omega)] at hlt
-            simp [LocalFractal.extreme, hq_bot] at hlt
-          have hltL : bars[k].range.lo < bars[vs[p].center].range.lo := by
-            rw [hmiddle_eq p (by omega)]
-            exact lt_trans hlt (by simpa [LocalFractal.extreme, hq_bot] using hmid_pq.1)
-          have hltR : bars[k].range.lo < bars[vs[q].center].range.lo := by
-            rw [hmiddle_eq q (by omega)]
-            simpa [LocalFractal.extreme, hq_bot] using hlt
-          obtain ⟨b, hb_mem, hb_k, hbL, hbR, hb_ext⟩ :=
-            exists_bottom_between_of_lo_lt hfree (by omega) (by omega) (hcenter_lt q (by omega)) hltL hltR
-          have hb_ge := hbot_ge_q b hb_mem hbL (lt_trans hbR (hmono_center hq2 hj)) hb_k
-          exact not_lt_of_ge (le_trans hb_ge hb_ext) hlt
-        · by_contra hgt_p
-          have hlt : vs[p].extreme < bars[k].range.hi := not_le.mp hgt_p
-          have hk_ne_p : k ≠ vs[p].center := by
-            intro heq; subst heq
-            rw [hmiddle_eq p (by omega)] at hlt
-            simp [LocalFractal.extreme, hp_top] at hlt
-          have hk_ne_q : k ≠ vs[q].center := by
-            intro heq; subst heq
-            rw [hmiddle_eq q (by omega)] at hlt
-            have : vs[q].middle.range.hi < vs[p].extreme := by simpa [LocalFractal.extreme, hp_top] using hmid_pq.2
-            exact lt_asymm hlt this
-          have hgtL : bars[vs[p].center].range.hi < bars[k].range.hi := by
-            rw [hmiddle_eq p (by omega)]
-            simpa [LocalFractal.extreme, hp_top] using hlt
-          have hgtR : bars[vs[q].center].range.hi < bars[k].range.hi := by
-            rw [hmiddle_eq q (by omega)]
-            exact lt_trans (by simpa [LocalFractal.extreme, hp_top] using hmid_pq.2) hlt
-          obtain ⟨t, ht_mem, ht_k, htL, htR, ht_ext⟩ :=
-            exists_top_between_of_hi_gt hfree (by omega) (by omega) (hcenter_lt q (by omega)) hgtL hgtR
-          have ht_le := htop_le_p t ht_mem (lt_trans (hmono_center hp1 (by omega)) htL)
-            (lt_trans htR (hmono_center hq2 hj)) ht_k
-          exact not_lt_of_ge (le_trans ht_ext ht_le) hlt
-      exact ⟨by rw [hp_top, hq_bot]; simp, hsp.1, hsp.2.1, hsp.2.2.1,
-        by simp only [hp_top, reduceCtorEq, ↓reduceIte]; exact hmid_pq,
-        fun hreq => by simp only [hp_top, reduceCtorEq, ↓reduceIte]; exact hdisj_pq hreq,
-        henv_pq⟩
-  -- (C) 证明 ValidPenPair r bars vs[q] vs[j]
-  have hvp_qj : ValidPenPair r bars vs[q] vs[j] := by
-    by_cases hqj : q + 1 = j
-    · have h : q = j - 1 := by omega
-      simpa [h] using hstep_j
-    · have hsp := chain_trans_spacings hch hq2 hj
-      have hq_next_in : vs[i].center ≤ vs[q + 1].center ∧ vs[q + 1].center ≤ vs[j].center :=
-        ⟨le_of_lt (hmono_center (by omega) (by omega)), le_of_lt (hmono_center (by omega) hj)⟩
-      have hq_next_env := validPenPair_env_at hvp_ij hq_next_in.1 hq_next_in.2 (hcenter_lt (q + 1) (by omega))
-      rw [hmax_ij, hmiddle_eq (q + 1) (by omega)] at hq_next_env
-      have hmid_qj : vs[q].middle.range.strictUp vs[j].middle.range := by
-        have hm1 := hstep_j.2.2.2.2.1
-        simp only [hj_prev_bot, ↓reduceIte, Bar.strictUp] at hm1
-        have hm2 := hstep_q_next.2.2.2.2.1
-        simp only [hq_bot, ↓reduceIte, Bar.strictUp] at hm2
-        have hq_le_j1 : vs[q].extreme ≤ vs[j - 1].extreme := hq_min (j - 1) (by omega) (by omega) hj_prev_bot
-        simp only [LocalFractal.extreme, hq_bot, hj_prev_bot, hj_top] at hq_le_j1 hq_next_env
-        exact ⟨lt_of_le_of_lt hq_le_j1 hm1.1, lt_of_lt_of_le hm2.2 hq_next_env.2⟩
-      have hdisj_qj : r.requireDisjointFractal = true → vs[q].range.strictUp vs[j].range := by
-        intro hreq
-        have hd1 := hstep_j.2.2.2.2.2.1 hreq
-        simp only [hj_prev_bot, ↓reduceIte, Bar.strictUp] at hd1
-        have hd2 := hstep_q_next.2.2.2.2.2.1 hreq
-        simp only [hq_bot, ↓reduceIte, Bar.strictUp] at hd2
-        have hq_le_j1 : vs[q].extreme ≤ vs[j - 1].extreme := hq_min (j - 1) (by omega) (by omega) hj_prev_bot
-        have hr_q_lo : vs[q].range.lo = vs[q].extreme := bottom_range_lo_eq_extreme hq_bot
-        have hr_j1_lo : vs[j - 1].range.lo = vs[j - 1].extreme := bottom_range_lo_eq_extreme hj_prev_bot
-        have hr_qn_hi : vs[q + 1].range.hi = vs[q + 1].extreme := top_range_hi_eq_extreme hq_next_top
-        have hr_j_hi : vs[j].range.hi = vs[j].extreme := top_range_hi_eq_extreme hj_top
-        have hhi_le : vs[q + 1].extreme ≤ vs[j].extreme := by
-          simpa [LocalFractal.extreme, hq_next_top] using hq_next_env.2
-        exact ⟨by rw [hr_q_lo]; exact lt_of_le_of_lt hq_le_j1 (by rw [← hr_j1_lo]; exact hd1.1),
-               by rw [hr_j_hi]; exact lt_of_lt_of_le (by rw [← hr_qn_hi]; exact hd2.2) hhi_le⟩
-      have hqj_ext : vs[q].extreme < vs[j].extreme := by
-        simp only [LocalFractal.extreme, hq_bot, hj_top]
-        exact lt_of_lt_of_le hmid_qj.1 vs[j].middle.range.ordered
-      have henv_qj : ((bars.drop vs[q].center).take (vs[j].center - vs[q].center + 1)).all
-          (fun k => min vs[q].extreme vs[j].extreme ≤ k.range.lo &&
-            k.range.hi ≤ max vs[q].extreme vs[j].extreme) = true := by
-        apply env_all_of_forall
-        intro k hk1 hk2 hk_len
-        have hk_ij := validPenPair_env_at hvp_ij
-          (le_trans (le_of_lt (hmono_center (by omega) (by omega))) hk1) hk2 hk_len
-        rw [hmax_ij] at hk_ij
-        rw [min_eq_left (le_of_lt hqj_ext), max_eq_right (le_of_lt hqj_ext)]
-        refine ⟨?_, hk_ij.2⟩
-        by_contra hlt_q
-        have hlt : bars[k].range.lo < vs[q].extreme := not_le.mp hlt_q
-        have hk_ne_q : k ≠ vs[q].center := by
-          intro heq; subst heq
-          rw [hmiddle_eq q (by omega)] at hlt
-          simp [LocalFractal.extreme, hq_bot] at hlt
-        have hk_ne_j : k ≠ vs[j].center := by
-          intro heq; subst heq
-          rw [hmiddle_eq j hj] at hlt
-          have : vs[q].extreme < vs[j].middle.range.lo := by simpa [LocalFractal.extreme, hq_bot] using hmid_qj.1
-          exact lt_asymm hlt this
-        have hltL : bars[k].range.lo < bars[vs[q].center].range.lo := by
-          rw [hmiddle_eq q (by omega)]
-          simpa [LocalFractal.extreme, hq_bot] using hlt
-        have hltR : bars[k].range.lo < bars[vs[j].center].range.lo := by
-          rw [hmiddle_eq j hj]
-          exact lt_trans hlt (by simpa [LocalFractal.extreme, hq_bot] using hmid_qj.1)
-        obtain ⟨b, hb_mem, hb_k, hbL, hbR, hb_ext⟩ :=
-          exists_bottom_between_of_lo_lt hfree (by omega) (by omega) (hcenter_lt j hj) hltL hltR
-        have hb_ge := hbot_ge_q b hb_mem (lt_trans (hmono_center hq1 (by omega)) hbL) hbR hb_k
-        exact not_lt_of_ge (le_trans hb_ge hb_ext) hlt
-      exact ⟨by rw [hq_bot, hj_top]; simp, hsp.1, hsp.2.1, hsp.2.2.1,
-        by simp only [hq_bot, ↓reduceIte]; exact hmid_qj,
-        fun hreq => by simp only [hq_bot, ↓reduceIte]; exact hdisj_qj hreq,
-        henv_qj⟩
-  -- 打包回 interior filter
-  have hp_int : vs[p] ∈ vs.filter (fun z => vs[i].first < z.first && z.first < vs[j].first) :=
+  obtain ⟨p, hp2, hp1, hp_top, hp_max⟩ := exists_max_idx_in_range hj .top hex_top
+  have hp_mod : p % 2 ≠ i % 2 := by
+    intro hm; have := (hkind_of_mod p (by omega)).1 hm; rw [hp_top] at this; contradiction
+  have hex_bot : ∃ t, ∃ ht : t < j, p < t ∧ ((scanLocalFractals bars)[t]'(by omega)).kind = .bottom :=
+    ⟨j - 1, by omega, by omega, (hkind_of_mod (j - 1) (by omega)).1 (by omega)⟩
+  obtain ⟨q, hq2, hq1, hq_bot, hq_min⟩ := exists_min_idx_in_range hj .bottom hex_bot
+  have hvp_ip := subdiv_edge_ip hfree hch hp1 hp2 hj hi_bot hp_top hvp_ij hp_max
+  have hvp_pq := subdiv_edge_pq hfree hch hp1 hq1 hq2 hj hp_top hq_bot hp_max hq_min
+  have hvp_qj := subdiv_edge_qj hfree hch hp1 hq1 hq2 hj hi_bot hq_bot hj_top hvp_ij hq_min
+  have hmono_first : ∀ {u v : Nat} (huv : u < v) (hv : v < (scanLocalFractals bars).length),
+      ((scanLocalFractals bars)[u]'(by omega)).first < (scanLocalFractals bars)[v].first := by
+    intro u v huv hv; have := (chain_trans_spacings hch huv hv).1; omega
+  have hp_int : (scanLocalFractals bars)[p] ∈
+      (scanLocalFractals bars).filter (fun z => (scanLocalFractals bars)[i].first < z.first && z.first < (scanLocalFractals bars)[j].first) :=
     List.mem_filter.mpr ⟨List.getElem_mem (by omega), by
       simp [hmono_first hp1 (by omega), hmono_first hp2 hj]⟩
-  have hq_int : vs[q] ∈ vs.filter (fun z => vs[i].first < z.first && z.first < vs[j].first) :=
+  have hq_int : (scanLocalFractals bars)[q] ∈
+      (scanLocalFractals bars).filter (fun z => (scanLocalFractals bars)[i].first < z.first && z.first < (scanLocalFractals bars)[j].first) :=
     List.mem_filter.mpr ⟨List.getElem_mem (by omega), by
-      simp [hmono_first (by omega) (by omega), hmono_first hq2 hj]⟩
-  exact ⟨vs[p], hp_int, hvp_ip, vs[q], hq_int, hvp_pq, hvp_qj⟩
+      simp [hmono_first (lt_trans hp1 hq1) (by omega), hmono_first hq2 hj]⟩
+  exact ⟨(scanLocalFractals bars)[p], hp_int, hvp_ip, (scanLocalFractals bars)[q], hq_int, hvp_pq, hvp_qj⟩
 
-/-- 一般细分引理（同时覆盖底起与顶起，经序对偶秒证顶起分支）。 -/
+private theorem isChain_dual_iff_aux (r : PenRule) (bars : List (MergedBar P)) (xs : List (LocalFractal P)) :
+    (xs.map dualLocalFractal).IsChain (ValidPenPair r (bars.map dualMergedBar)) ↔
+      xs.IsChain (ValidPenPair r bars) := by
+  induction xs with
+  | nil => simp
+  | cons a rest ih =>
+    cases rest with
+    | nil => simp
+    | cons b bs =>
+      simp only [List.map_cons, List.isChain_cons_cons, validPenPair_dual]
+      exact and_congr_right fun _ => ih
+
+/-- 一般细分引理（经序对偶秒证顶起分支）。 -/
 private theorem exists_subdiv_any {r : PenRule} {bars : List (MergedBar P)}
     (hfree : IsInclusionFree bars)
     (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars))
@@ -809,7 +871,7 @@ private theorem exists_subdiv_any {r : PenRule} {bars : List (MergedBar P)}
     have hget_j : (scanLocalFractals (bars.map dualMergedBar))[j]'hjD =
         dualLocalFractal (scanLocalFractals bars)[j] := by
       simp [scanLocalFractals_dual]
-    have hiD : (scanLocalFractals (bars.map dualMergedBar))[i]'(by omega) |>.kind = .bottom := by
+    have hiD : ((scanLocalFractals (bars.map dualMergedBar))[i]'(by omega)).kind = .bottom := by
       rw [hget_i]; simp [dualLocalFractal, flipKind, hi]
     have hvpD : ValidPenPair r (bars.map dualMergedBar)
         ((scanLocalFractals (bars.map dualMergedBar))[i]'(by omega))
@@ -818,28 +880,17 @@ private theorem exists_subdiv_any {r : PenRule} {bars : List (MergedBar P)}
       exact (validPenPair_dual r bars _ _).mpr hvp_ij
     obtain ⟨xD, hxD_int, hixD, yD, hyD_int, hxyD, hyjD⟩ :=
       exists_subdiv_bottom hfreeD hchD hij hjD hiD hvpD
-    rw [hget_i, hget_j, scanLocalFractals_dual, List.filter_map] at hxD_int hyD_int hixD hyjD
+    rw [hget_i] at hixD
+    rw [hget_j] at hyjD
+    rw [hget_i, hget_j, scanLocalFractals_dual, List.filter_map] at hxD_int hyD_int
     obtain ⟨x, hx_int, rfl⟩ := List.mem_map.mp hxD_int
     obtain ⟨y, hy_int, rfl⟩ := List.mem_map.mp hyD_int
     exact ⟨x, hx_int, (validPenPair_dual r bars _ _).mp hixD,
            y, hy_int, (validPenPair_dual r bars _ _).mp hxyD,
            (validPenPair_dual r bars _ _).mp hyjD⟩
-where
-  isChain_dual_iff_aux (r : PenRule) (bars : List (MergedBar P)) (xs : List (LocalFractal P)) :
-      (xs.map dualLocalFractal).IsChain (ValidPenPair r (bars.map dualMergedBar)) ↔
-        xs.IsChain (ValidPenPair r bars) := by
-    induction xs with
-    | nil => simp
-    | cons a rest ih =>
-      cases rest with
-      | nil => simp
-      | cons b bs =>
-        simp only [List.map_cons, List.isChain_cons_cons, validPenPair_dual]
-        exact and_congr_right fun _ => ih
 
 /-! ## 第四部分：唯一性定理（同时覆盖第 5 项 T-U1-2 与第 6 项 R-10） -/
 
-/-- 由 `penChoicesSaturatedOld` 从任意前缀位置拆出：链尾不可延伸、相邻不可细分。 -/
 private theorem satOld_tail_no_append {r : PenRule} {bars : List (MergedBar P)}
     {allPivots : List (LocalFractal P)} :
     ∀ (xs : List (LocalFractal P)) (prior : Option (LocalFractal P)),
@@ -890,45 +941,32 @@ private theorem satOld_no_subdiv {r : PenRule} {bars : List (MergedBar P)}
       | cons b bs =>
         have hsub := hsat.1.2
         simp only [List.head?_cons, Option.any_some, List.any_eq_false] at hsub
-        rintro ⟨u, hu, hxu, v, hv, huv, hvb⟩
+        dsimp only
+        intro h
+        obtain ⟨u, hu, hxu, v, hv, huv, hvb⟩ := h
         have h1 := hsub u hu
         simp only [Bool.and_eq_true, not_and] at h1
         have h2 := h1 (decide_eq_true hxu)
-        have h3 := List.any_eq_true.mpr ⟨v, hv, by simp [huv, hvb]⟩
-        exact h2 h3
+        have hvb' : ValidPenPair r bars v b := hvb
+        exact h2 (List.any_eq_true.mpr ⟨v, hv, by rw [decide_eq_true huv, decide_eq_true hvb']; rfl⟩)
     | succ k' =>
       exact ih (some x) hsat.2 k' (by simpa using hk)
 
-/-- 若 `xs.Sublist vs`，且 `vs` 按 `first` 严格递增，则 `xs` 各项对应 `vs` 中严格递增下标。 -/
-private theorem sublist_index_step {vs : List (LocalFractal P)}
-    (hpw : vs.Pairwise (fun a b => a.first < b.first)) :
+private theorem sublist_index_step {vs : List (LocalFractal P)} :
     ∀ {xs : List (LocalFractal P)}, xs.Sublist vs →
       ∀ (k : Nat) (hk : k < xs.length),
-        ∃ idx, (hidx : idx < vs.length) ∧ vs[idx] = xs[k] := by
+        ∃ idx, ∃ hidx : idx < vs.length, vs[idx]'hidx = xs[k] := by
   intro xs hsub k hk
   have hmem : xs[k] ∈ vs := hsub.subset (List.getElem_mem hk)
   obtain ⟨idx, hidx, heq⟩ := List.getElem_of_mem hmem
   exact ⟨idx, hidx, heq⟩
-
-private theorem idx_unique_of_pairwise {vs : List (LocalFractal P)}
-    (hpw : vs.Pairwise (fun a b => a.first < b.first))
-    {i j : Nat} (hi : i < vs.length) (hj : j < vs.length)
-    (heq : vs[i] = vs[j]) : i = j := by
-  rcases lt_trichotomy i j with hlt | rfl | hgt
-  · have hlt_f := (List.pairwise_iff_getElem.mp hpw) i j hi hj hlt
-    rw [heq] at hlt_f
-    exact absurd hlt_f (Nat.lt_irrefl _)
-  · rfl
-  · have hlt_f := (List.pairwise_iff_getElem.mp hpw) j i hj hi hgt
-    rw [heq] at hlt_f
-    exact absurd hlt_f (Nat.lt_irrefl _)
 
 private theorem idx_lt_of_first_lt {vs : List (LocalFractal P)}
     (hpw : vs.Pairwise (fun a b => a.first < b.first))
     {i j : Nat} (hi : i < vs.length) (hj : j < vs.length)
     (hlt : vs[i].first < vs[j].first) : i < j := by
   by_contra hge
-  push_neg at hge
+  push Not at hge
   rcases eq_or_lt_of_le hge with rfl | hgt
   · exact Nat.lt_irrefl _ hlt
   · have h2 := (List.pairwise_iff_getElem.mp hpw) j i hj hi hgt
@@ -937,10 +975,7 @@ private theorem idx_lt_of_first_lt {vs : List (LocalFractal P)}
 /-- 统一条件唯一性主定理（同时覆盖第 5 项 `T-U1-2` 与第 6 项 `R-10`）：
 对任意线性序价格、任意笔规则 `r : PenRule`（无论 `r.requireDisjointFractal` 为假还是为真）、
 任意无包含合并 K 线列 `bars`，若 `allPivots := scanLocalFractals bars` 满足相邻两两成笔，
-则：
-1. 满足旧版合法分解谓词 S 的分解 `xs` 必等于全表 `allPivots`；
-2. 全表 `allPivots` 本身满足强化合法分解谓词 `ValidPenDecomp`（S⁺）；
-3. 满足 S⁺ 的分解亦恰为全表 `allPivots`，且 `penPivots r bars tie = allPivots`。 -/
+则满足旧 S 与强化 S⁺ 的分解均恰为全表 `allPivots`，且 `penPivots r bars tie = allPivots`。 -/
 theorem tu12_r10_unique_decomp_any_rule (r : PenRule) (bars : List (MergedBar P))
     (hfree : IsInclusionFree bars)
     (hch : (scanLocalFractals bars).IsChain (ValidPenPair r bars)) :
@@ -948,29 +983,26 @@ theorem tu12_r10_unique_decomp_any_rule (r : PenRule) (bars : List (MergedBar P)
     (∀ xs, ValidPenDecomp r bars xs ↔ xs = scanLocalFractals bars) ∧
     ValidPenDecomp r bars (scanLocalFractals bars) ∧
     (∀ tie, penPivots r bars tie = scanLocalFractals bars) := by
-  let vs := scanLocalFractals bars
   have hpw := scanLocalFractals_pairwise_first bars
-  have honly : ∀ xs, ValidPenDecompOld r bars xs → xs = vs := by
+  have honly : ∀ xs, ValidPenDecompOld r bars xs → xs = scanLocalFractals bars := by
     intro xs ⟨hsub, hxch, hne, hsat⟩
-    cases hvs : vs with
-    | nil =>
-      rw [hvs] at hsub
+    by_cases hvs_nil : scanLocalFractals bars = []
+    · rw [hvs_nil] at hsub ⊢
       exact List.sublist_nil.mp hsub
-    | cons v0 vrest =>
-      have hxs_ne : xs ≠ [] := by
+    · have hxs_ne : xs ≠ [] := by
         intro hnil
         have h1 := hne (by simp [hnil])
-        simp [vs, hvs] at h1
+        exact hvs_nil (List.isEmpty_iff.mp h1)
       have hxs_pos : 0 < xs.length := List.length_pos_iff.mpr hxs_ne
-      have hvs_pos : 0 < vs.length := by simp [hvs]
-      -- 首项必为 vs[0]
-      have hhead_eq : xs[0] = vs[0] := by
-        obtain ⟨idx, hidx, hget⟩ := sublist_index_step hpw hsub 0 hxs_pos
+      have hvs_pos : 0 < (scanLocalFractals bars).length := List.length_pos_iff.mpr hvs_nil
+      have hhead_eq : xs[0] = (scanLocalFractals bars)[0] := by
+        obtain ⟨idx, hidx, hget⟩ := sublist_index_step hsub 0 hxs_pos
         cases idx with
         | zero => exact hget.symm
         | succ idx' =>
           exfalso
-          have hprev_vp : ValidPenPair r bars vs[idx'] vs[idx' + 1] :=
+          have hprev_vp : ValidPenPair r bars (scanLocalFractals bars)[idx']
+              (scanLocalFractals bars)[idx' + 1] :=
             isChain_getElem hch (k := idx') hidx
           rw [hget] at hprev_vp
           cases hxs_cons : xs with
@@ -983,17 +1015,18 @@ theorem tu12_r10_unique_decomp_any_rule (r : PenRule) (bars : List (MergedBar P)
             dsimp only at hsat
             simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff,
               Option.isNone_none, Bool.true_and, List.any_eq_false] at hsat
-            exact hsat.1.1.1.1 vs[idx'] (List.getElem_mem (by omega)) (decide_eq_true hprev_vp)
-      -- 归纳证对所有 k < xs.length，k < vs.length 且 xs[k] = vs[k]
-      have hprefix : ∀ (k : Nat) (hk : k < xs.length), ∃ hkv : k < vs.length, xs[k] = vs[k] := by
+            exact hsat.1.1.1.1 (scanLocalFractals bars)[idx'] (List.getElem_mem (by omega))
+              (decide_eq_true hprev_vp)
+      have hprefix : ∀ (k : Nat) (hk : k < xs.length),
+          ∃ hkv : k < (scanLocalFractals bars).length, xs[k] = (scanLocalFractals bars)[k] := by
         intro k
         induction k with
         | zero => intro _; exact ⟨hvs_pos, hhead_eq⟩
         | succ k ih =>
           intro hk
           obtain ⟨hkv, hprev_eq⟩ := ih (by omega)
-          obtain ⟨j, hj, hget_j⟩ := sublist_index_step hpw hsub (k + 1) hk
-          have hvp_kj : ValidPenPair r bars vs[k] vs[j] := by
+          obtain ⟨j, hj, hget_j⟩ := sublist_index_step hsub (k + 1) hk
+          have hvp_kj : ValidPenPair r bars (scanLocalFractals bars)[k] (scanLocalFractals bars)[j] := by
             have h := isChain_getElem hxch (k := k) hk
             rw [hprev_eq, ← hget_j] at h
             exact h
@@ -1011,30 +1044,29 @@ theorem tu12_r10_unique_decomp_any_rule (r : PenRule) (bars : List (MergedBar P)
             have hno := satOld_no_subdiv xs none hsat k hk
             rw [hprev_eq, ← hget_j] at hno
             exact hno ⟨x, hx_int, hkx, y, hy_int, hxy, hyj⟩
-      -- 长度必等于 vs.length（否则尾端可向后延伸）
-      have hlen_eq : xs.length = vs.length := by
+      have hlen_eq : xs.length = (scanLocalFractals bars).length := by
         obtain ⟨hlv, hlast_eq⟩ := hprefix (xs.length - 1) (by omega)
         by_contra hne_len
-        have hlt_len : xs.length < vs.length := by
+        have hlt_len : xs.length < (scanLocalFractals bars).length := by
           have := hsub.length_le; omega
-        have hnext_vp : ValidPenPair r bars vs[xs.length - 1] vs[xs.length] := by
+        have hnext_vp : ValidPenPair r bars (scanLocalFractals bars)[xs.length - 1]
+            (scanLocalFractals bars)[xs.length] := by
           have h := isChain_getElem hch (k := xs.length - 1) (by omega)
-          have h1 : xs.length - 1 + 1 = xs.length := by omega
-          simpa [h1] using h
+          simpa [show xs.length - 1 + 1 = xs.length by omega] using h
         have hlast_opt : xs.getLast? = some xs[xs.length - 1] := by
           rw [List.getLast?_eq_getElem?]
           exact List.getElem?_eq_getElem (by omega)
         rw [hlast_eq] at hlast_opt
-        exact satOld_tail_no_append xs none hsat vs[xs.length - 1] hlast_opt
-          vs[xs.length] (List.getElem_mem hlt_len) hnext_vp
+        exact satOld_tail_no_append xs none hsat (scanLocalFractals bars)[xs.length - 1] hlast_opt
+          (scanLocalFractals bars)[xs.length] (List.getElem_mem hlt_len) hnext_vp
       exact List.ext_getElem hlen_eq (fun k hk _ => (hprefix k hk).2)
-  have hparse_eq : ∀ tie, penPivots r bars tie = vs := fun tie =>
+  have hparse_eq : ∀ tie, penPivots r bars tie = scanLocalFractals bars := fun tie =>
     honly (penPivots r bars tie) (inv1_validPenDecompOld r bars tie)
-  have hvs_sat_plus : ValidPenDecomp r bars vs := by
+  have hvs_sat_plus : ValidPenDecomp r bars (scanLocalFractals bars) := by
     rw [← hparse_eq .preferEarlier]
     exact inv1_validPenDecomp r bars .preferEarlier
-  have hvs_sat_old : ValidPenDecompOld r bars vs :=
-    validPenDecompOld_of_validPenDecomp r bars vs hvs_sat_plus
+  have hvs_sat_old : ValidPenDecompOld r bars (scanLocalFractals bars) :=
+    validPenDecompOld_of_validPenDecomp r bars (scanLocalFractals bars) hvs_sat_plus
   refine ⟨?_, ?_, hvs_sat_plus, hparse_eq⟩
   · intro xs
     exact ⟨honly xs, fun h => h ▸ hvs_sat_old⟩

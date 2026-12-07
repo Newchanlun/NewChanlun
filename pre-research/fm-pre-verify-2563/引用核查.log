@@ -1,0 +1,18 @@
+ChanTest.Closeout2322Regressions.w15 :
+  Chan.Defs.Dynamics.DivConfirmed ChanTest.Closeout2322Regressions.witnessRule
+        (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w15H
+          ChanTest.Closeout2322Regressions.w15Frame)
+        0 0 ChanTest.Closeout2322Regressions.w15H [8] Chan.Defs.Alt.Dir.up
+        (ChanTest.Closeout2322Regressions.std 4 5 6 7 ChanTest.Closeout2322Regressions.w13._proof_2
+          ChanTest.Closeout2322Regressions.w15._proof_2 ChanTest.Closeout2322Regressions.w15._proof_4)
+        Chan.Defs.Dynamics.ForceCompareMode.strict =
+      true ∧
+    Chan.Defs.Dynamics.DivTouchedCore ChanTest.Closeout2322Regressions.witnessRule
+        (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w15H
+          ChanTest.Closeout2322Regressions.w15Frame)
+        0 0 ChanTest.Closeout2322Regressions.w15H [8] Chan.Defs.Alt.Dir.up
+        (ChanTest.Closeout2322Regressions.std 4 5 6 7 ChanTest.Closeout2322Regressions.w13._proof_2
+          ChanTest.Closeout2322Regressions.w15._proof_2 ChanTest.Closeout2322Regressions.w15._proof_4)
+        Chan.Defs.Dynamics.ForceCompareMode.strict =
+      false
+build/DocReference.lean:3:7: error(lean.unknownIdentifier): Unknown identifier `ChanTest.Closeout2322Regressions.w15_div_confirmed_gap_through`

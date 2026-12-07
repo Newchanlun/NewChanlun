@@ -1,0 +1,210 @@
+
+Closeout2320Regressions.sample
+w1 57 => w1_revision_count 139 
+ 来源票 #2320，历史见证 W1（原历史定理 `w1_revision_count`，独审原名 `w1`）。 在前缀 `[0, 1]` 追加 `[2]` 后，稳定地址 `0` 的读值被撤回、地址 `1` 保持不变， 主干 `RevisionCount.measure` 取值为 `⟨1, some 0⟩`。 
+源 : RevisionCount.measure [0,1] [2] [0,1] (by decide) (fun _ => 0) readAt = ⟨1,some 0⟩  
+新 :     RevisionCount.measure [0, 1] [2] [0, 1] (by decide) (fun _ => 0) readAt = ⟨1, some 0⟩ 
+w5b 62 => w5b_unique_lift 166 
+ 来源票 #2320，历史见证 W5b（原历史定理 `w5b_astra_unique_lift`，独审原名 `w5b`）。 在单段 `(0, 10)` 上，投影 `toAltSeq` 相等推出 `Zigzag` 相等（主干一般结论已有 `Zigzag.toAltSeq_injective`）。 
+源 (z : Zigzag Int) (h : z.toAltSeq = single.toAltSeq) : z = single  
+新 (z : Zigzag Int) (h : z.toAltSeq = singleZig.toAltSeq) : z = singleZig 
+w9c 67 => w9c_extension_count_not_block_length 204 
+ 来源票 #2320，历史见证 W9c（原历史定理 `w9c_extension_count_not_block_length`，独审原名 `w9c`）。 独立进入段档（`entry := .requireEntry`）在十段块 `w9cSteps` 上 `rank = some 2`， 块内单核延伸不超过 9（`blockExtWithin 9 = true`），而块总长不超过 9 为假（`BlockLengthBounded = false`）。 
+源 : (carryNineRule {par with entry := .requireEntry}).rank 0 w9cSteps [] 0 10 = some 2 ∧ blockExtWithin 9 w9cSteps = true ∧ BlockLengthBounded (carryNineRule {par with entry := .requireEntry}) 9 0 w9cSteps [] 0 = false  
+新 :     (carryNineRule { defaultParams with entry := .requireEntry }).rank 0 w9cSteps [] 0 10 = some 2 ∧     blockExtWithin 9 w9cSteps = true ∧     BlockLengthBounded (carryNineRule { defaultParams with entry := .requireEntry }) 9 0 w9cSteps [] 0 = false 
+w11a 73 => w11a_nine_with_disjoint_hulls 244 
+ 来源票 #2320，历史见证 W11a（原历史定理 `w11a_nine_with_disjoint_hulls`，独审原名 `w11a`）。 在 `w11aSteps` 上 `nineAt = false`（三凸包无公共交，不构成升级），默认档 `carryRule` 仍以 `some 0` 封顶且 `confirmed = true`。 
+源 : nineAt w11aSteps 0 = false ∧ carry.rank 0 w11aSteps [] 0 9 = some 0 ∧ carry.confirmed 0 w11aSteps [] 0 9 = true  
+新 :     nineAt w11aSteps 0 = false ∧     carryRule.rank 0 w11aSteps [] 0 9 = some 0 ∧     carryRule.confirmed 0 w11aSteps [] 0 9 = true 
+w14b 78 => w14b_gap_leave_requires_progress 275 
+ 来源票 #2320，历史见证 W14b（原历史定理 `w14b_gap_leave_requires_progress`，独审原名 `w14b`）。 跳空离开例在推进高点为 `40`（`q140`）时 `TrendFormingProspect = true`，在 `29`（`q129`）时为 `false`。 
+源 : ((Center.window? q140 0 3).any fun z => TrendFormingProspect q140 [z] .up 6) = true ∧ ((Center.window? q129 0 3).any fun z => TrendFormingProspect q129 [z] .up 6) = false  
+新 :     ((Center.window? q140 0 3).any fun z => TrendFormingProspect q140 [z] .up 6) = true ∧     ((Center.window? q129 0 3).any fun z => TrendFormingProspect q129 [z] .up 6) = false 
+w17bFake 149 => w17b_fabricated_prev_and_underflow 381 
+ 来源票 #2320，历史见证 W17b（原历史定理 `w17b_fabricated_prev_and_underflow`，独审原名 `w17bFake`）。 单中枢账本 `singF` 的 `classifyTrend` 为 `some .consolidation`，`isFirstBuy` 在切点 `4` 为假。 
+源 : classifyTrend singF = some .consolidation ∧ isFirstBuy sing yes 4 = false  
+新 :     classifyTrend singF = some .consolidation ∧ isFirstBuy singDecomp alwaysTrueJudge 4 = false 
+w20a 321 => w20a_oscillation_waits_for_reversal 614 
+ 来源票 #2320，历史见证 W20a（原历史定理 `w20a_oscillation_waits_for_reversal`，独审原名 `w20a`）。 在 `touchDecomp`（无后继段）上在线震荡买为真、确认震荡买为假； 补入 `(8, 18)` 向上后继段得 `reversalDecomp` 后，确认震荡买为真。 
+源 : isOscillationBuy touch 5 = true ∧ isConfirmedOscillationBuy touch 5 = false ∧ isConfirmedOscillationBuy reversal 5 = true  
+新 :     isOscillationBuy touchDecomp 5 = true ∧     isConfirmedOscillationBuy touchDecomp 5 = false ∧     isConfirmedOscillationBuy reversalDecomp 5 = true 
+w3 326 => w3_small_model_compress 650 
+ 来源票 #2320，历史见证 W3（对撞报告 278 至 283 行，独审原名 `w3`）。 区间 `[10, 20]` 与 `[20, 30]` 经 `SmallModel.compress` 压缩为 `[(0, 1), (1, 2)]`。 
+源 : ((SmallModel.compress ([⟨10,20,by decide⟩,⟨20,30,by decide⟩] : List (Bar Int))).cells.map (fun b => (b.lo.val,b.hi.val))) = [(0,1),(1,2)]  
+新 :     ((SmallModel.compress ([⟨10, 20, by decide⟩, ⟨20, 30, by decide⟩] : List (Bar Int))).cells.map       (fun b => (b.lo.val, b.hi.val))) = [(0, 1), (1, 2)] 
+w13 334 => w13_nocap_continuous_vs_unretested 688 
+ 来源票 #2320，历史见证 W13（对撞报告 368 至 373 行，独审原名 `w13`）。 `noCapRule` 在五段连续破坏例 `w8bSteps` 上对 `[0, 4)` 给 `some 0`，在四段无回试例 `w11cSteps` 上对 `[0, 3)` 给 `none`。 
+源 : noCapRule.rank 0 w8bSteps [] 0 4 = some 0 ∧ noCapRule.rank 0 w11cSteps [] 0 3 = none  
+新 :     noCapRule.rank 0 w8bSteps [] 0 4 = some 0 ∧ noCapRule.rank 0 w11cSteps [] 0 3 = none 
+w10aRule 365 => w10a_nocap_rule_ranks 755 
+ 来源票 #2320，历史见证 W10a 规则合法性对照（独审原名 `w10aRule`）。 在 `w10aSteps` 上，`noCapRule` 对首块 `[0, 4)` 给 `some 0`，对次块 `[4, 7)` 给 `none`。 
+源 : noCapRule.rank 0 w10aSteps [] 0 4 = some 0 ∧     noCapRule.rank 0 w10aSteps [0] 4 7 = none  
+新 :     noCapRule.rank 0 w10aSteps [] 0 4 = some 0 ∧ noCapRule.rank 0 w10aSteps [0] 4 7 = none 
+
+Closeout2321Regressions.sample
+rejected 12 => r9_internal_stack_tracking 260 
+ 来源票 #2321，留待项 R-9 内部栈核验（`R9Tracking.lean`，独审原名 `R9Tracking.rejected`）。 在 23 根输入 `r9Bars` 上，第 12 号局部分型中心为 17，处理该分型前后在线栈不变（`r9Stack 13 = r9Stack 12`）； 栈内各簇的 `(first 中心, laterRev 中心表)` 为 `[(13, []), (9, []), (4, [6])]`（栈底簇 `first` 在 4、`laterRev` 含 6）； 对第 5 号（中心 9）与第 12 号（中心 17）分型，开启不相交开关的 `r9Rule` 拒绝成笔，关闭开关的 `⟨3, 0, false⟩` 允许成笔。 
+源 : fs[12].center = 17 ∧ st 13 = st 12 ∧     ((st 12).map fun c => (c.first.1.center, c.laterRev.map (·.1.center))) = [(13,[]),(9,[]),(4,[6])] ∧     ¬ ValidPenPair rule bs fs[5] fs[12] ∧ ValidPenPair ⟨3,0,false⟩ bs fs[5] fs[12]  
+新 :     r9Fractals[12].center = 17 ∧     r9Stack 13 = r9Stack 12 ∧     ((r9Stack 12).map fun c => (c.first.1.center, c.laterRev.map (·.1.center))) =       [(13, []), (9, []), (4, [6])] ∧     ¬ ValidPenPair r9Rule r9Bars r9Fractals[5] r9Fractals[12] ∧     ValidPenPair ⟨3, 0, false⟩ r9Bars r9Fractals[5] r9Fractals[12] 
+w1_ok 80 => w1_klineNormalize_lengths 119 
+ 来源票 #2321，历史见证 W1（原历史定理 `sep_klineNormalize_pending`，独审原名 `w1_ok`）。 主干 `klineNormalize` 在初始向上与向下策略下对 `w1` 均输出 2 根合并 K 线。 
+源 : (klineNormalize ⟨.up⟩ w1).length = 2 ∧ (klineNormalize ⟨.down⟩ w1).length = 2  
+新 :     (klineNormalize ⟨.up⟩ w1).length = 2 ∧ (klineNormalize ⟨.down⟩ w1).length = 2 
+w3_ok 84 => w3_shared_bar_not_separated 133 
+ 来源票 #2321，历史见证 W3（原历史定理 `sep_retainedFractal_shared_bar`，独审原名 `w3_ok`）。 在 `w3` 扫出的前两个局部分型 `w3f₁`、`w3f₂` 上，异性且起点相隔至少 3 的合取不成立。 
+源 : ¬ (w3f₁.kind ≠ w3f₂.kind ∧ w3f₁.first + 3 ≤ w3f₂.first)  
+新 :     ¬ (w3f₁.kind ≠ w3f₂.kind ∧ w3f₁.first + 3 ≤ w3f₂.first) 
+w4_ok 89 => w4_disjointFractalPenRule_default 148 
+ 来源票 #2321，历史见证 W4（原历史定理 `sep_disjointFractalPenRule_default`，独审原名 `w4_ok`）。 在 `w4` 上，默认修饰 `disjointFractalPenRule`（修饰 `newPenRule`）输出 0 笔， 修饰 `⟨3, 0, false⟩` 时输出 1 笔。 
+源 : (parsePens disjointFractalPenRule (abars w4)).length = 0 ∧     (parsePens (disjointFractalPenRule ⟨3,0,false⟩) (abars w4)).length = 1  
+新 :     (parsePens disjointFractalPenRule (mkSingletonMerged w4)).length = 0 ∧     (parsePens (disjointFractalPenRule ⟨3, 0, false⟩) (mkSingletonMerged w4)).length = 1 
+w6_ok 94 => w6_validPenDecomp_empty_and_skip 165 
+ 来源票 #2321，历史见证 W6a 与 W6b（原历史定理 `sep_validPenDecomp_empty_and_skip`，独审原名 `w6_ok`）。 主干 `ValidPenDecomp oldPenRule`（现行 S⁺）拒绝 `w6a` 的空链与 `w6b` 跳过中间两点的链。 
+源 : ¬ ValidPenDecomp oldPenRule (abars w6a) [] ∧     ¬ ValidPenDecomp oldPenRule (abars w6b) [w6ba[0],w6ba[3]]  
+新 :     ¬ ValidPenDecomp oldPenRule (mkSingletonMerged w6a) [] ∧     ¬ ValidPenDecomp oldPenRule (mkSingletonMerged w6b) [w6bFractals[0], w6bFractals[3]] 
+w7a_ok 96 => w7a_parsePens_tie_break 173 
+ 来源票 #2321，历史见证 W7a（原历史定理 `sep_parsePens_tie_break`，独审原名 `w7a_ok`）。 在 `w7a` 上，`parsePens oldPenRule` 默认（`.preferEarlier`）取 `(.up, 0, 14, 1, 9)`， `.preferLater` 取 `(.up, 0, 14, 5, 9)`。 
+源 : (parsePens oldPenRule (abars w7a)).map aview = [(.up,0,14,1,9)] ∧     (parsePens oldPenRule (abars w7a) .preferLater).map aview = [(.up,0,14,5,9)]  
+新 :     (parsePens oldPenRule (mkSingletonMerged w7a)).map penView = [(.up, 0, 14, 1, 9)] ∧     (parsePens oldPenRule (mkSingletonMerged w7a) .preferLater).map penView = [(.up, 0, 14, 5, 9)] 
+w7c_ok 99 => w7c_parsePens_nonunique_saturated 186 
+ 来源票 #2321，历史见证 W7c（原历史定理 `sep_parsePens_nonunique_saturated`，独审原名 `w7c_ok`）。 在 `w7c` 上两条不同候选链均满足完整 `ValidPenDecomp oldPenRule`，默认策略实际输出 `[(.up, 0, 20, 1, 11)]`。 
+源 : ValidPenDecomp oldPenRule (abars w7c) [w7ca[0],w7ca[3]] ∧     ValidPenDecomp oldPenRule (abars w7c) [w7ca[1],w7ca[2],w7ca[3]] ∧     (parsePens oldPenRule (abars w7c)).map aview = [(.up,0,20,1,11)]  
+新 :     ValidPenDecomp oldPenRule (mkSingletonMerged w7c) [w7cFractals[0], w7cFractals[3]] ∧     ValidPenDecomp oldPenRule (mkSingletonMerged w7c) [w7cFractals[1], w7cFractals[2], w7cFractals[3]] ∧     (parsePens oldPenRule (mkSingletonMerged w7c)).map penView = [(.up, 0, 20, 1, 11)] 
+w10_ok 104 => w10_stdFeatureSeq_cascade_inclusion 201 
+ 来源票 #2321，历史见证 W10（原历史定理 `sep_stdFeatureSeq_cascade_inclusion`，独审原名 `w10_ok`）。 主干 `stdFeatureSeq .up` 对 `w10Raw` 级联消包含后仅余单元素，区间 `[12, 20]`、笔跨度 `[1, 5]`。 
+源 : w10a = [⟨(bars [(12,20)])[0], ⟨1,5,by decide⟩⟩]  
+新 :     w10Std = [⟨(mkBars [(12, 20)])[0], ⟨1, 5, by decide⟩⟩] 
+w13_ok 111 => w13_segmentBase_end_to_end 220 
+ 来源票 #2321，历史见证 W13（原历史定理 `sep_segmentBase_end_to_end`，独审原名 `w13_ok`）。 原始点价序列 `w13` 经 `segmentBase ⟨.up⟩` 端到端构造得 `[(.up, 5, 20, 1, 13)]`。 
+源 : ((segmentBase (P := Int) ⟨.up⟩).build w13).seq.items.map view =     [(.up,5,20,1,13)]  
+新 :     ((segmentBase (P := Int) ⟨.up⟩).build w13).seq.items.map segView = [(.up, 5, 20, 1, 13)] 
+w16_ok 117 => w16_tickBase_flat_span 236 
+ 来源票 #2321，历史见证 W16a 与 W16b（原历史定理 `sep_tickBase_flat_span`，独审原名 `w16_ok`）。 主干 `tickBase` 在 `w16aa` 上得 `[(.up, 10, 15, 0, 2)]`，在 `w16ab` 上得 `[(.up, 10, 15, 0, 2), (.down, 12, 15, 2, 3)]`。 
+源 : ((tickBase (P := Int)).build ⟨w16aa,by decide⟩).seq.items.map view = [(.up,10,15,0,2)] ∧     ((tickBase (P := Int)).build ⟨w16ab,by decide⟩).seq.items.map view =       [(.up,10,15,0,2),(.down,12,15,2,3)]  
+新 :     ((tickBase (P := Int)).build ⟨w16aa, by decide⟩).seq.items.map segView = [(.up, 10, 15, 0, 2)] ∧     ((tickBase (P := Int)).build ⟨w16ab, by decide⟩).seq.items.map segView =       [(.up, 10, 15, 0, 2), (.down, 12, 15, 2, 3)] 
+
+Closeout2322Regressions.sample
+reversed_interval_endpoint_counterexample 152 => reversed_interval_endpoint_counterexample 1939 
+ 来源票 #2322（独审 `Lemmas.lean`，保留原名 `reversed_interval_endpoint_counterexample`）。 去掉 `s ≤ e` 前提允许倒窗时，`maSignedArea_eq_endpointDiff` 失败： 在阶跃价格 `0, 2, 2, ...`、快慢参数 `α = 1` 与 `α = 1/2`、倒窗 `s = 3, e = 0` 上， 左侧 `maSignedArea f g 3 0 = 0`，右侧端点差为 `-3/2`。 
+源 :     let x : Nat → ℚ := fun t => if t = 0 then 0 else 2     let f := emaSeq ⟨1,by decide,by decide,.firstValue⟩ x     let g := emaSeq ⟨1/2,by norm_num,by norm_num,.firstValue⟩ x     maSignedArea f g 3 0 = 0 ∧ g 0 - g (3-1) = -(3/2 : ℚ)  
+新 :     let x : Nat → ℚ := fun t => if t = 0 then 0 else 2     let f := emaSeq ⟨1, by decide, by decide, .firstValue⟩ x     let g := emaSeq ⟨1 / 2, by norm_num, by norm_num, .firstValue⟩ x     maSignedArea f g 3 0 = 0 ∧ g 0 - g (3 - 1) = -(3 / 2 : ℚ) 
+w5 50 => w5 77 
+ 来源票 #2322，历史见证 W5（原历史定理 `sep_ma_avg_force_sign`，独审原名 `w5`）。两组输入在主干并列的无向 `maAvgForce` 与带号 `maSignedAvgForce` 下分别得 `(3, -3)` 与 `(2, 0)`。 
+源 : let l := price [10,10]; let b := price [8,6]; let c := price [12,8]; [maAvgForce b l 0 1 (by decide +kernel), maSignedAvgForce b l 0 1 (by decide +kernel),maAvgForce c l 0 1 (by decide +kernel),maSignedAvgForce c l 0 1 (by decide +kernel)] = [3,-3,2,0]  
+新 : let l := price [10,10]; let b := price [8,6]; let c := price [12,8]; [maAvgForce b l 0 1 (by decide +kernel), maSignedAvgForce b l 0 1 (by decide +kernel),maAvgForce c l 0 1 (by decide +kernel),maSignedAvgForce c l 0 1 (by decide +kernel)] = [3,-3,2,0] 
+w10 74 => w10 106 
+ 来源票 #2322，历史见证 W10（对撞盘点组，独审原名 `w10`）。前后窗 `[0, 2]`、`[5, 7]` 可同时挂时间锚 `[2, 5]` 与价格核 `[10, 12]`，反序不满足有序条件。 
+源 : let w : ForceWindow := ⟨span 0 2 (by decide +kernel),span 5 7 (by decide +kernel),some (span 2 5 (by decide +kernel),⟨10,12,by decide +kernel⟩),by decide +kernel⟩; w.anchor.isSome = true ∧ ¬ ((span 5 7 (by decide +kernel)).last ≤ (span 0 2 (by decide +kernel)).first)  
+新 : let w : ForceWindow := ⟨span 0 2 (by decide +kernel),span 5 7 (by decide +kernel),some (span 2 5 (by decide +kernel),⟨10,12,by decide +kernel⟩),by decide +kernel⟩; w.anchor.isSome = true ∧ ¬ ((span 5 7 (by decide +kernel)).last ≤ (span 0 2 (by decide +kernel)).first) 
+w16 592 => w16 629 
+ 来源票 #2322，历史见证 W16（原历史定理 `sep_trend_end_non_exhaustive`，独审原名 `w16`）。无背驰离开后反向三类点输入上，`trendEndClassify` 对 `.reverseThird` 返回 `true`。 
+源 : trendEndClassify witnessRule (twoFrames w16PH w16EH w16PFrame w16EFrame) 0 0 w16PH [8,9] .up (std 3 4 7 8 (by decide +kernel) (by decide +kernel) (by decide +kernel)) .strict .reverseThird = true  
+新 : trendEndClassify witnessRule (twoFrames w16PH w16EH w16PFrame w16EFrame) 0 0 w16PH [8,9] .up (std 3 4 7 8 (by decide +kernel) (by decide +kernel) (by decide +kernel)) .strict .reverseThird = true 
+w29w32 652 => w29w32 694 
+ 来源票 #2322，历史见证 W29 与 W32（原历史定理 `sep_modelA_damping_and_budget`，独审原名 `w29w32`）。锁定研究库 `ChanDyn.ThrustModel` 在 `ρ = 1/2` 与 `ρ = 1` 处的第二步位置与 `BudgetBound` 读数。 
+源 : let m := mA (1/2) (by decide +kernel); (m (thrust 0 (8/3))).position 2 = 0 ∧ (m (thrust 0 3)).position 2 = 1/2 ∧ (mA 1 (by decide +kernel) (thrust 0 (8/3))).position 2 = 1/3 ∧ BudgetBound (m (thrust 0 (8/3))) 0 2 (8/3) (8/3) ∧ BudgetBound (m (thrust 2 1)) 2 2 1 (5/2)  
+新 : let m := mA (1/2) (by decide +kernel); (m (thrust 0 (8/3))).position 2 = 0 ∧ (m (thrust 0 3)).position 2 = 1/2 ∧ (mA 1 (by decide +kernel) (thrust 0 (8/3))).position 2 = 1/3 ∧ BudgetBound (m (thrust 0 (8/3))) 0 2 (8/3) (8/3) ∧ BudgetBound (m (thrust 2 1)) 2 2 1 (5/2) 
+w23_unbounded_on_path 1385 => w23_unbounded_on_path 1433 
+ 来源票 #2322，历史见证 W23 路径断言（对撞盘点组，保留原名）。将无界弱安全限制在具体见证路径 `w23Price` 上成立；本定理是单路径断言，不升级为全路径全称规格（全路径反例见 `w23_global_unbounded_fails`）。 
+源 (depth buy t : Nat) :     buy < t →     w23Buy (w23Read depth (Chan.Defs.Limits.prefixOf w23Price (buy+1))).val →     (∃ z ∈ (w23Read depth (Chan.Defs.Limits.prefixOf w23Price (t+1))).val.ledger.centers,       buy < z.c.source.last ∧ z.c.source.last ≤ t) →     ∃ exitTime, buy < exitTime ∧ w23Price buy ≤ w23Price exitTime  
+新 (depth buy t : Nat) :     buy < t →     w23Buy (w23Read depth (Chan.Defs.Limits.prefixOf w23Price (buy+1))).val →     (∃ z ∈ (w23Read depth (Chan.Defs.Limits.prefixOf w23Price (t+1))).val.ledger.centers,       buy < z.c.source.last ∧ z.c.source.last ≤ t) →     ∃ exitTime, buy < exitTime ∧ w23Price buy ≤ w23Price exitTime 
+per_layer 1498 => per_layer 1551 
+ 来源票 #2322，有界终结按层取界正例（独审原名 `per_layer`）。对读层器 `stageClock`，按层取界 `B(k) = k + 1` 时每层均可按期完成。该处有界终结规格的跨层界读法待 #2556 裁定，此处只陈述现行取值，不判对错。 
+源 (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val  
+新 (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val 
+w30 1540 => w30 1598 
+ 来源票 #2322，历史见证 W30（对撞盘点组，独审原名 `w30`）。在研究库 `ChanDyn.WellModel` 上，核 `[0, 2]`、中点回复 1 且外侧等距反号的回复场满足 `WellSymmetric`。 
+源 : WellSymmetric (staticWell ⟨0,2,by decide +kernel⟩ 0 symF)  
+新 : WellSymmetric (staticWell ⟨0,2,by decide +kernel⟩ 0 symF) 
+w17b_literal 1799 => w17b_literal 1862 
+ 来源票 #2322，历史见证 W17b 字面跨度版（对撞盘点组，保留原名）。若顶层跨度 `[0, 6]` 不构成 `DivSegment`，则 `NestedDivChain` 对 `[(1, [0, 6]), (0, [4, 6])]` 返回 `false`。 
+源 (a : DivAnalysis rule) (h : List ℚ) (n : Nat) (d : Dir) (s : ForceSpec) (m : ForceCompareMode)     (ht : DivSegment rule a 1 n h d s m ⟨0,6,by decide⟩ = false) :     NestedDivChain rule a n h d s m [(1,⟨0,6,by decide⟩),(0,⟨4,6,by decide⟩)] = false  
+新 (a : DivAnalysis rule) (h : List ℚ) (n : Nat) (d : Dir) (s : ForceSpec) (m : ForceCompareMode)     (ht : DivSegment rule a 1 n h d s m ⟨0,6,by decide⟩ = false) :     NestedDivChain rule a n h d s m [(1,⟨0,6,by decide⟩),(0,⟨4,6,by decide⟩)] = false 
+w13_combined 1862 => w13_combined 1931 
+ 来源票 #2322，历史见证 W13 合并版（原历史定理 `sep_consol_div_disjoint`，独审原名 `w13_combined`）。主干 `ConsolDiv` 在 W13a（入枢窗）与 W13b（再离窗）两个指名窗上均求值为 `true`。 
+源 :     ConsolDiv witnessRule (oneFrame w13aH w13aAFrame) 0 0 w13aH .up (std 0 1 4 5 (by decide) (by decide) (by decide)) .strict = true ∧     ConsolDiv witnessRule (oneFrame w13bH w13bAFrame) 0 0 w13bH .up (std 2 3 4 5 (by decide) (by decide) (by decide)) .strict = true  
+新 :     ConsolDiv witnessRule (oneFrame w13aH w13aAFrame) 0 0 w13aH .up (std 0 1 4 5 (by decide) (by decide) (by decide)) .strict = true ∧     ConsolDiv witnessRule (oneFrame w13bH w13bAFrame) 0 0 w13bH .up (std 2 3 4 5 (by decide) (by decide) (by decide)) .strict = true 
+
+Fm10dBaseRegressions.sample
+匿名1 39 => w1_klineNormalize_barKeys 56 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 39 行，见证 W1）。核验 klineNormalize 在初始向上与向下策略下对 w1 输出的区间、来源跨度、原始根数与极值下标。 
+源 : barKeys id (klineNormalize up w1) = [⟨12,20,(0,1),2,(1,0)⟩,⟨11,19,(2,2),1,(2,2)⟩] ∧     barKeys id (klineNormalize down w1) = [⟨10,18,(0,1),2,(0,1)⟩,⟨11,19,(2,2),1,(2,2)⟩]  
+新 : barKeys id (klineNormalize up w1) = [⟨12,20,(0,1),2,(1,0)⟩,⟨11,19,(2,2),1,(2,2)⟩] ∧     barKeys id (klineNormalize down w1) = [⟨10,18,(0,1),2,(0,1)⟩,⟨11,19,(2,2),1,(2,2)⟩] 
+匿名6 51 => w2_classifyTriple_rising_falling_dual 73 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 51 行，见证 W2 对偶）。核验严格上升三根返回 some .rising，其序对偶返回 some .falling。 
+源 : classifyTriple (bar 0 2) (bar 1 3) (bar 2 4) = some .rising ∧     classifyTriple (mirrorBar (bar 0 2)) (mirrorBar (bar 1 3)) (mirrorBar (bar 2 4)) = some .falling  
+新 : classifyTriple (bar 0 2) (bar 1 3) (bar 2 4) = some .rising ∧     classifyTriple (mirrorBar (bar 0 2)) (mirrorBar (bar 1 3)) (mirrorBar (bar 2 4)) = some .falling 
+匿名11 80 => w5a_rejects_midway_break 107 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 80 行，见证 W5a）。核验 oldPenRule 拒绝 w5a 中中心 1 到 5 的中途下破候选对。 
+源 : rejectsPair w5a 1 5 = true  
+新 : rejectsPair w5a 1 5 = true 
+匿名16 113 => w7b_parsePens_backtrack 145 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 113 行，见证 W7b）。核验 oldPenRule 在 w7b 上回溯后得 [(.down, 12, 25, 7, 11)]。 
+源 : pend w7b = [(.down,12,25,7,11)]  
+新 : pend w7b = [(.down,12,25,7,11)] 
+匿名21 159 => w8_onlineState_code_values 196 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 159 行，见证 W8 编码）。核验 PenOnlineState.code 在 w8b 上为 some (1, 1)，在 w8Pending 镜像上为 some (-1, 0)。 
+源 : (penOnlineState oldPenRule (indexed w8b)).map PenOnlineState.code = some (1,1) ∧     (penOnlineState oldPenRule (indexed (w8Pending.map mirrorBar))).map PenOnlineState.code =       some (-1,0)  
+新 : (penOnlineState oldPenRule (indexed w8b)).map PenOnlineState.code = some (1,1) ∧     (penOnlineState oldPenRule (indexed (w8Pending.map mirrorBar))).map PenOnlineState.code =       some (-1,0) 
+匿名26 202 => w12_parseSegments_main_cases 244 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 202 行，见证 W12a/b/c）。核验 w12a（起点 0 与 1）、w12b、w12c 在主配置 .main 下的划段投影。 
+源 : segCases (parseSegments strict (zigPens id w12a) 0) = [(.up,5,20)] ∧     segCases (parseSegments strict (zigPens id w12a) 1) = [(.down,2,20)] ∧     segCases (parseSegments strict (zigPens id w12b) 0) = [(.up,0,30)] ∧     segCases (parseSegments strict (zigPens id w12c) 0) = [(.up,0,20)]  
+新 : segCases (parseSegments strict (zigPens id w12a) 0) = [(.up,5,20)] ∧     segCases (parseSegments strict (zigPens id w12a) 1) = [(.down,2,20)] ∧     segCases (parseSegments strict (zigPens id w12b) 0) = [(.up,0,30)] ∧     segCases (parseSegments strict (zigPens id w12c) 0) = [(.up,0,20)] 
+匿名31 248 => w13_segmentBase_w9_end_to_end 295 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 248 行，见证 W13）。核验 rawZig w9 经 segmentBase 在主配置与宽松配置下的端到端输出及镜像等变。 
+源 : segCases (((segmentBase up).build w13).seq) = [(.up,0,80)] ∧     segCases (segBase up relaxed w13) = [(.up,0,80),(.down,40,80)] ∧     (segBase down relaxed (w13.map mirrorBar)).items = (segBase up relaxed w13).items.map dualSeg  
+新 : segCases (((segmentBase up).build w13).seq) = [(.up,0,80)] ∧     segCases (segBase up relaxed w13) = [(.up,0,80),(.down,40,80)] ∧     (segBase down relaxed (w13.map mirrorBar)).items = (segBase up relaxed w13).items.map dualSeg 
+匿名36 280 => w16_tickBase_spans_and_dual 332 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 280 行，见证 W16a/W16b）。核验 tickBase 在 w16a、w16b 上的来源跨度与序对偶镜像等变。 
+源 : spanKeys (tickRuns ⟨w16a,by decide⟩) = [(0,2)] ∧     spanKeys (tickRuns ⟨w16b,by decide⟩) = [(0,2),(2,3)] ∧     tickRuns ⟨w16dual,by decide⟩ = (tickRuns ⟨w16b,by decide⟩).map dualSeg  
+新 : spanKeys (tickRuns ⟨w16a,by decide⟩) = [(0,2)] ∧     spanKeys (tickRuns ⟨w16b,by decide⟩) = [(0,2),(2,3)] ∧     tickRuns ⟨w16dual,by decide⟩ = (tickRuns ⟨w16b,by decide⟩).map dualSeg 
+匿名41 318 => badRewind_full_dualPenOK 375 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 318 行）。核验四组合在 badRewind 全列上满足 dualPenOK。 
+源 : penRuns.all (fun (r, tie) => dualPenOK r tie badRewind) = true  
+新 : penRuns.all (fun (r, tie) => dualPenOK r tie badRewind) = true 
+匿名46 330 => tieDropLater_dualPenOK 392 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 330 行）。核验四组合在 tieDropLater 上满足 dualPenOK。 
+源 : penRuns.all (fun (r, tie) => dualPenOK r tie tieDropLater) = true  
+新 : penRuns.all (fun (r, tie) => dualPenOK r tie tieDropLater) = true 
+
+Fm10dBaseRegressionsB.sample
+匿名47 335 => tieDropEarlierOscillates_prefix_stability 24 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 335 行，震荡延拓）。核验四组合在 tieDropEarlierOscillates 前 15/19/23/27 根上逐次确认五笔。 
+源 : penRuns.all (fun (r, tie) =>     [15,19,23,27].all (fun n =>       decide (keysFor r tie (tieDropEarlierOscillates.take n) =         oscillationKeys.take ((n - 11) / 4 + 1)))) = true  
+新 : penRuns.all (fun (r, tie) =>     [15,19,23,27].all (fun n =>       decide (keysFor r tie (tieDropEarlierOscillates.take n) =         oscillationKeys.take ((n - 11) / 4 + 1)))) = true 
+匿名52 351 => loneAnchor_pens_and_dual 45 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 351 行，孤立锚点）。核验四组合在删去前 4 根后的 loneAnchor 上稳定成两笔且满足 dualPenOK。 
+源 : penRuns.all (fun (r, tie) =>     decide (keysFor r tie loneAnchor = [(.up,8,15,1,5),(.down,5,15,5,9)]) &&     dualPenOK r tie loneAnchor) = true  
+新 : penRuns.all (fun (r, tie) =>     decide (keysFor r tie loneAnchor = [(.up,8,15,1,5),(.down,5,15,5,9)]) &&     dualPenOK r tie loneAnchor) = true 
+匿名57 381 => tieDrop_family_onlineMirrored 80 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 381 行）。核验四组合在 tieDropEarlier、tieDropLater、tieDropEarlierOscillates 上在线状态均为 .down/.extending 且镜像对称。 
+源 : penRuns.all (fun (r, tie) => [tieDropEarlier,tieDropLater,tieDropEarlierOscillates].all     (fun xs => onlineMirrored r tie xs .down .extending)) = true  
+新 : penRuns.all (fun (r, tie) => [tieDropEarlier,tieDropLater,tieDropEarlierOscillates].all     (fun xs => onlineMirrored r tie xs .down .extending)) = true 
+匿名62 424 => equalRewindDestroy_pens_all_runs 128 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 424 行，R3/B-1-R2 等值帧不弹出）。核验四组合在 equalRewindDestroy 前 7、9 根及全列上均稳定得单笔 [(.up, 0, 20, 1, 5)] 且满足对偶检查。 
+源 : penRuns.all (fun (r, tie) =>     [equalRewindDestroy.take 7, equalRewindDestroy.take 9, equalRewindDestroy].all (fun xs =>       rewindPensOK r tie xs [(.up,0,20,1,5)])) = true  
+新 : penRuns.all (fun (r, tie) =>     [equalRewindDestroy.take 7, equalRewindDestroy.take 9, equalRewindDestroy].all (fun xs =>       rewindPensOK r tie xs [(.up,0,20,1,5)])) = true 
+匿名67 454 => equalPassThroughWithB4_take29_full_onlineMirrored 163 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 454 行）。核验四组合在 equalPassThroughWithB4 前 29 根及全列上在线状态为 .up/.forming 且镜像对称。 
+源 : penRuns.all (fun (r, tie) =>     [equalPassThroughWithB4.take 29, equalPassThroughWithB4].all       (fun xs => onlineMirrored r tie xs .up .forming)) = true  
+新 : penRuns.all (fun (r, tie) =>     [equalPassThroughWithB4.take 29, equalPassThroughWithB4].all       (fun xs => onlineMirrored r tie xs .up .forming)) = true 
+匿名69 493 => fable_F2_saturated_but_dominated_and_history 207 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 493 行，留待项 R-2）。核验 f2 后缀链虽通过饱和检查但被历史链压过，实际输出为 [1, 5, 9, 13] 共 3 笔且对偶一致。 
+源 : (atCenters f2 f2Suffix).map LocalFractal.center = f2Suffix ∧     acceptsEdge f2 1 13 = true ∧     penChoicesSaturated oldPenRule (indexed f2) (scanLocalFractals (indexed f2))       none (atCenters f2 f2Suffix) = true ∧     decomp oldPenRule f2 f2History = true ∧     (penPivots oldPenRule (indexed f2)).map LocalFractal.center = f2History ∧     (parsePens oldPenRule (indexed f2)).length = 3 ∧     parsedValid oldPenRule .preferEarlier f2 = true ∧     decompDual oldPenRule f2 f2History = true ∧ decompDual oldPenRule f2 f2Suffix = true  
+新 : (atCenters f2 f2Suffix).map LocalFractal.center = f2Suffix ∧     acceptsEdge f2 1 13 = true ∧     penChoicesSaturated oldPenRule (indexed f2) (scanLocalFractals (indexed f2))       none (atCenters f2 f2Suffix) = true ∧     decomp oldPenRule f2 f2History = true ∧     (penPivots oldPenRule (indexed f2)).map LocalFractal.center = f2History ∧     (parsePens oldPenRule (indexed f2)).length = 3 ∧     parsedValid oldPenRule .preferEarlier f2 = true ∧     decompDual oldPenRule f2 f2History = true ∧ decompDual oldPenRule f2 f2Suffix = true 
+fable_W8d_14 512 => fable_W8d_14 231 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 512 行，保留原名 `fable_W8d_14`，见证 W8d）。核验 penOnlineState oldPenRule 在 w8d 前 14 根上为 some ⟨.up, .extending⟩。 
+源 : online (w8d.take 14) = some ⟨.up,.extending⟩  
+新 : online (w8d.take 14) = some ⟨.up,.extending⟩ 
+匿名75 532 => f7_take7_tie_agrees 256 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 532 行，见证 F7）。核验 oldPenRule 在 f7 前 7 根上取早与取晚均得 [(.down, 0, 43, 1, 5)]。 
+源 : pend (f7.take 7) = [(.down,0,43,1,5)] ∧     pend (f7.take 7) .preferLater = [(.down,0,43,1,5)]  
+新 : pend (f7.take 7) = [(.down,0,43,1,5)] ∧     pend (f7.take 7) .preferLater = [(.down,0,43,1,5)] 
+匿名79 550 => rangeStep_all_orientations 279 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 550 行）。核验 rangeStep 在反向单边等值、全等、外包上均返回 none，在严格升/降上分别返回 some .up 与 some .down。 
+源 : rangeStep (bar 10 25) (bar 10 20) = none ∧     rangeStep (bar 10 20) (bar 10 20) = none ∧     rangeStep (bar 10 20) (bar 9 25) = none ∧     rangeStep (bar 10 20) (bar 11 21) = some .up ∧     rangeStep (bar 11 21) (bar 10 20) = some .down  
+新 : rangeStep (bar 10 25) (bar 10 20) = none ∧     rangeStep (bar 10 20) (bar 10 20) = none ∧     rangeStep (bar 10 20) (bar 9 25) = none ∧     rangeStep (bar 10 20) (bar 11 21) = some .up ∧     rangeStep (bar 11 21) (bar 10 20) = some .down 
+匿名83 596 => w8Touch_equal_touch_not_flip 330 
+ 来源票 #2321（历史原件 Fm10dRegression.lean 第 596 行，等值触及不翻转）。核验四组合在尾端极值被等值触及的 w8Touch 上在线状态为 .down/.forming 且镜像对称。 
+源 : penRuns.all (fun (r, tie) => onlineMirrored r tie w8Touch .down .forming) = true  
+新 : penRuns.all (fun (r, tie) => onlineMirrored r tie w8Touch .down .forming) = true 
