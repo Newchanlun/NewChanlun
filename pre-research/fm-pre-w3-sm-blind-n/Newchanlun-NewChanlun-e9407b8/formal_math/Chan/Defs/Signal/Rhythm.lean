@@ -6,7 +6,7 @@ public import Chan.Defs.Signal.Points
 
 namespace Chan.Defs.Signal
 
-open Chan.Defs.Alt Chan.Defs.Center
+open Chan.Defs.Alt
 universe u
 variable {P : Type u} [LinearOrder P]
 
@@ -34,9 +34,14 @@ def constructionOutcome? (d : Decomposition P) (judge : StrengthJudge P)
     | none => some .forming
     | some z =>
       let hasThird (s : Dir) (k : Nat) : Bool :=
-        match s with
-        | .up => isThirdBuy d k || isPseudoThirdBuy d k
-        | .down => isThirdSell d k || isPseudoThirdSell d k
+        if 0 < d.depth then
+          match s with
+          | .up => isThirdBuy d k
+          | .down => isThirdSell d k
+        else
+          match s with
+          | .up => isPseudoThirdBuy d k
+          | .down => isPseudoThirdSell d k
       let hit := (List.range (cut + 1 - d.origin)).findSome? fun offset =>
         let k := d.origin + offset
         if decide (d.recent d.origin k = some z) then

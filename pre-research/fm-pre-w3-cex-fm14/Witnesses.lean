@@ -1,5 +1,6 @@
 module
 import Applications
+import EmbTargets
 import Mathlib.Order.ULift
 open Chan.Defs.Path Chan.Defs.Order Chan.Defs.Alt Chan.Defs
 open Chan.Proofs.SymmetryBasics
@@ -37,6 +38,19 @@ theorem oldConclusion : ∀ (T : Type) [LinearOrder T] (xs : List (Bar T)),
   (fun _ _ _ _ xs ys h => by change xs.length = 1 ↔ ys.length = 1; rw [h.1])
   (fun _ h => h)
 #check oldConclusion (Fin 4)
+def liftFin4 : OrderEmb (Fin 4) (ULift.{1} (Fin 4)) :=
+  ⟨ULift.up, fun _ _ => Iff.rfl⟩
+#check_failure Chan.Proofs.SymmetryBasics.mapBarEmb_contains liftFin4
+#check Fm14Review.mapBarEmb_contains liftFin4
+#check_failure Chan.Proofs.SymmetryBasics.mapBarEmb_gapUp liftFin4
+#check Fm14Review.mapBarEmb_gapUp liftFin4
+#check_failure Chan.Proofs.SymmetryBasics.mapBarEmb_gapDown liftFin4
+#check Fm14Review.mapBarEmb_gapDown liftFin4
+#check_failure Chan.Proofs.SymmetryBasics.mapBarEmb_strictUp liftFin4
+#check Fm14Review.mapBarEmb_strictUp liftFin4
+#check_failure Chan.Proofs.SymmetryBasics.mapBarEmb_strictDown liftFin4
+#check Fm14Review.mapBarEmb_strictDown liftFin4
+#check Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps liftFin4
 #check_failure oldConclusion (ULift.{1} (Fin 4))
 
 example (xs : List (Bar (ULift.{1} (Fin 4)))) (h : xs.length = 1) : overlapsList? xs := by

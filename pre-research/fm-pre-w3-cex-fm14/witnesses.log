@@ -1,5 +1,57 @@
 oldConclusion (Fin 4) : ∀ (xs : List (Bar (Fin 4))), xs.length = 1 → lenOne (Fin 4) xs
 Application type mismatch: The argument
+  liftFin4
+has type
+  OrderEmb.{0, 1} (Fin 4) (ULift.{1, 0} (Fin 4))
+but is expected to have type
+  OrderEmb.{1, 1} ?m.1 ?m.2
+in the application
+  mapBarEmb_contains liftFin4
+Fm14Review.mapBarEmb_contains
+  liftFin4 : ∀ (a b : Bar (Fin 4)), (mapBarEmb liftFin4 a).contains (mapBarEmb liftFin4 b) ↔ a.contains b
+Application type mismatch: The argument
+  liftFin4
+has type
+  OrderEmb.{0, 1} (Fin 4) (ULift.{1, 0} (Fin 4))
+but is expected to have type
+  OrderEmb.{1, 1} ?m.1 ?m.2
+in the application
+  mapBarEmb_gapUp liftFin4
+Fm14Review.mapBarEmb_gapUp
+  liftFin4 : ∀ (a b : Bar (Fin 4)), gapUp (mapBarEmb liftFin4 a) (mapBarEmb liftFin4 b) ↔ gapUp a b
+Application type mismatch: The argument
+  liftFin4
+has type
+  OrderEmb.{0, 1} (Fin 4) (ULift.{1, 0} (Fin 4))
+but is expected to have type
+  OrderEmb.{1, 1} ?m.1 ?m.2
+in the application
+  mapBarEmb_gapDown liftFin4
+Fm14Review.mapBarEmb_gapDown
+  liftFin4 : ∀ (a b : Bar (Fin 4)), gapDown (mapBarEmb liftFin4 a) (mapBarEmb liftFin4 b) ↔ gapDown a b
+Application type mismatch: The argument
+  liftFin4
+has type
+  OrderEmb.{0, 1} (Fin 4) (ULift.{1, 0} (Fin 4))
+but is expected to have type
+  OrderEmb.{1, 1} ?m.1 ?m.2
+in the application
+  mapBarEmb_strictUp liftFin4
+Fm14Review.mapBarEmb_strictUp
+  liftFin4 : ∀ (a b : Bar (Fin 4)), (mapBarEmb liftFin4 a).strictUp (mapBarEmb liftFin4 b) ↔ a.strictUp b
+Application type mismatch: The argument
+  liftFin4
+has type
+  OrderEmb.{0, 1} (Fin 4) (ULift.{1, 0} (Fin 4))
+but is expected to have type
+  OrderEmb.{1, 1} ?m.1 ?m.2
+in the application
+  mapBarEmb_strictDown liftFin4
+Fm14Review.mapBarEmb_strictDown
+  liftFin4 : ∀ (a b : Bar (Fin 4)), (mapBarEmb liftFin4 a).strictDown (mapBarEmb liftFin4 b) ↔ a.strictDown b
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps
+  liftFin4 : ∀ (a b : Bar (Fin 4)), overlaps (mapBarEmb liftFin4 a) (mapBarEmb liftFin4 b) ↔ overlaps a b
+Application type mismatch: The argument
   ULift.{1, 0} (Fin 4)
 has type
   Type 1

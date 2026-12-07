@@ -36,10 +36,17 @@ note = """1 辅助。对偶保留确定原区间所需的两个端点。
 names=re.findall(r'^theorem (\S+)',Path('Fm14Stmts.lean').read_text(),re.M)
 assert len(names)==len(note)==29
 def row(n,count,detail='',decision=None):
-    decision=decision or ('须改' if n==names[-1] else '可冻结')
+    decision=decision or ('须改' if n in names[14:19]+[names[-1]] else '可冻结')
     bound='格 0 至 4'+('，长 0 至 3' if n in names[21:] and n!=names[26] else '')
-    with Path('REPORT.md').open('a') as out:
-        out.write(f'| `{n}` | 无反例；{bound}；{count}{detail} | {'、'.join(tactics[n]) or "都不行"} | {decision} | {note[names.index(n)]} |\n')
+    why=note[names.index(n)]
+    if n in names[14:19]: why='2 正项。有限实例方向正确；签名只接同宇宙嵌入，漏掉锁定 OrderEmb 的跨层实例。'
+    path=Path('REPORT.md')
+    probes='、'.join(tactics[n]) or '都不行'
+    line=f'| `{n}` | 无反例；{bound}；{count}{detail} | {probes} | {decision} | {why} |'
+    prior=[s for s in path.read_text().splitlines() if s.startswith(f'| `{n}` |')]
+    if prior:
+        assert prior==[line];return
+    with path.open('a') as out: out.write(line+'\n')
 if __name__=='__main__':
     for n,c,b in re.findall(r'^ROW (\S+) (\d+) (\d+)$',Path('enum.log').read_text(),re.M):
         if n in names[:21]:
