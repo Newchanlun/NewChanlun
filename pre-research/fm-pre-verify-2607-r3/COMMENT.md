@@ -71,4 +71,4 @@ A  formal_math/sources/admit-tier2/selftest_tier2.py
 
 新增提交说明中的父序、PR #2608 的八个路径及唯一冲突与第 1、2 项一致。SafeCode 新增五项中，清单、摘要和 blob 对应第 1、4、5 项；预检实跑输出 `PRECHECK GREEN OK 42fba2571d54e66ead584f25156190d3bea9fcdc role=decl`；`git diff "$base_sha" "$head_sha" | git patch-id --stable` 重算值与正文一致。末项“本机没有 DevSkim 扫描镜像，没有复跑扫描门”指 SafeCode，是主控对其机器的记录；第 4 项是本轮在 Mac 上独立取得的扫描结果。
 
-**观察。** 开工与发评前，PR 头均为绑定 head。发评前远端 main 仍为绑定基线。三次设施重试已用完；主控需安排独占窗口后另行取得完整的七步结果。
+**观察。** 开工、发评前及收尾时，PR 头均为绑定 head。发评前 PR 的 `baseRefOid` 仍报绑定基线；收尾直接查询 `refs/heads/main` 得到 `922986af6a5e4fe707e261bd48fec89e9b8a0c7c`，比绑定基线前进 1 个提交。主干前进不改变本轮 INFRA。三次尝试已用完；主控需安排独占窗口，对拟合入的绑定另行取得完整的七步结果。
