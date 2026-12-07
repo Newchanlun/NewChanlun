@@ -139,7 +139,9 @@ def inspect {P : Type} [LinearOrder P] (d : Decomposition P) (s : Stats) : Stats
       let u := firstPoint dec j .up o.val
       let v := firstPoint dec j .down o.val
       pos := pos || u || v
-      stat := {stat with buy := stat.buy + u.toNat, sell := stat.sell + v.toNat,
+      stat := {stat with
+        buy := stat.buy + u.toNat
+        sell := stat.sell + v.toNat
         falseJudge := stat.falseJudge + ((!b && (u || v)).toNat)}
       for k in [:d.steps.length+2] do
         let bad := ((F.rhythmAt? dec j k).map Collision.rhF != N.rhythmAt? dec j k) ||

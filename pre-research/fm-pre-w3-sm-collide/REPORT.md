@@ -17,3 +17,6 @@ d6d48f225d2a0bf4e12d479a9bfbb01c22c998c7875449fb6c475bd09034a3a6  RhythmF.lean
 
 | ConstructionOutcome | 等价 | outLeft 与 outRight，两方向的复合都是恒等。 |
 | Rhythm | 等价 | rhLeft 与 rhRight，两方向的复合都是恒等。 |
+| constructionOutcome? | 等价 | outcomeEq：所有分解、力度、方向、切点上，甲的结果经 Option.map outF 等于乙的结果。 |
+| inConstruction | 等价 | insideEq：对 outcomeEq 的可选结果及其三个构造子分情形，两个 Bool 相等。 |
+| rhythmAt? | 等价 | rhythmEq：用主干同切点一买一卖互斥，排除乙比甲多出的无值分支，逐点 Option.map rhF 相等。 |

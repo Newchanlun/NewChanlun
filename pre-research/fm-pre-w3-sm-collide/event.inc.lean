@@ -25,7 +25,7 @@ private theorem thirdDisjoint (d : Decomposition P) (k : Nat)
   split at a
   · contradiction
   · rename_i h
-    simp only [h, if_false] at b
+    simp only [h, ite_false] at b
     cases hz : d.recent d.origin k <;> cases hp : d.prices? (k-2) <;>
       simp only [hz, hp, Bool.false_eq_true, Bool.and_eq_true] at a b
     exact thirdAtDisjoint a.1 b.1
