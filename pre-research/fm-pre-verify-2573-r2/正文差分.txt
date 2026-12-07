@@ -1,0 +1,41 @@
+--- ../fm-pre-verify-2573-r1/PR.md	2026-12-06 20:29:01
++++ PR.md	2026-12-06 20:37:32
+@@ -30,7 +30,7 @@
+ - `Chan.Audit.Math.MainlinePenRefutations.exW8a_nonempty`：`exW8a ≠ []`（公理 `[propext]`）
+ - `Chan.Audit.Math.MainlinePenRefutations.exW8a_penOnlineState_none`：`penOnlineState oldPenRule exW8a .preferEarlier = none`（公理 `[propext]`）
+ 
+-范围口径：两条否定针对的是相对主干 `Chan.Defs.Base.ValidPenDecomp` 与 `Chan.Defs.Base.penOnlineState` 的未附加前提字面读法，不表示原文表述有误。第一条不否定固定解析函数 `Chan.Defs.Base.parsePens` 的确定性，也不与 #2560 所证带前提唯一性（无包含、相邻局部分型均能成笔）相矛盾；第二条否定的是非空历史上任何当下均落入某一笔的字面读法，在首个局部分型出现之前主干显式返回 `none`，`W8c` 正向补充见证说明该命题并非因陈述过强而平凡为假。
++范围口径：两条否定针对的是相对主干 `Chan.Defs.Base.ValidPenDecomp` 与 `Chan.Defs.Base.penOnlineState` 的未附加前提字面读法，不表示原文表述有误。第一条不否定固定解析函数 `Chan.Defs.Base.parsePens` 的确定性，也不与 #2560 所证带前提唯一性（无包含、相邻局部分型均能成笔）相矛盾；第二条否定的是非空历史上任何当下均落入某一笔的字面读法，在首个局部分型出现之前主干显式返回 `none`，同一规则与破平策略下，`W8a` 返回 `none`，`W8c` 返回 `some ⟨.up, .extending⟩`。正例说明存在有状态的历史，反例否定所有非空无包含历史都有状态。
+ 
+ ## 见证数据与主干已有数据的对应
+ 
+@@ -84,7 +84,7 @@
+ 
+ ## 七步闸门读数与公理汇总
+ 
+-在独立检出分支 `audit/2558-b7-refutations` 上合并最新主干 `beca2bbd4b39f744ce1a535136cd449c97fa8a3f` 后，对最终提交头 `f192d08f45fc00d69d4cbb04eac1d1c298883cb1`（基线 `beca2bbd4b39f744ce1a535136cd449c97fa8a3f`，稳定 patch-id `45b5fe982830c8e8978608d8a1d3a56759100ca9`）于 OrbStack Linux 运行 `python3 -I formal_math/verification/runner/run.py`，单次运行日志全部七步通过，总退出码 `0`，末行 `FM RESULT GREEN 七步全绿`：
++在独立检出分支 `audit/2558-b7-refutations` 上合并本轮基线提交 `beca2bbd4b39f744ce1a535136cd449c97fa8a3f` 后，对作者提交的头 `f192d08f45fc00d69d4cbb04eac1d1c298883cb1`（基线 `beca2bbd4b39f744ce1a535136cd449c97fa8a3f`，稳定 patch-id `45b5fe982830c8e8978608d8a1d3a56759100ca9`）于 OrbStack Linux 运行 `python3 -I formal_math/verification/runner/run.py`，单次运行日志全部七步通过，总退出码 `0`，末行 `FM RESULT GREEN 七步全绿`：
+ 
+ 1. `precheck`：GREEN（0.4s，`role=audit`）
+ 2. `fetch`：GREEN（3.0s，受信 840 个文件，内容 115 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树）
+@@ -96,11 +96,18 @@
+ 
+ 公理与文档串核验（仓外 Lean 4.36.0 逐条检查）：
+ - 新增模块 11 条公开定理全部完成 `#print axioms`：8 条仅依赖 `[propext]`，3 条（`exF6_inclusionFree`、`f6_sameStart_two_valid_pen_decomps`、`refute_b7_penDecompUniqueLiteral_by_f6`）仅依赖 `[propext, Quot.sound]`；零 `sorry`、零 `native_decide`、零自定义公理、零 `set_option`。
+-- 文档串内出现的全部全限定声明名与组合表达式逐一经 `#check` 通过；四份见证数据与 `ChanTest` 对应声明的相等性、列表长度与分型中心下标均由 Lean 内核 `decide` 核实。
++- 用 `#check` 核对了文档串中的项目声明名及四个组合表达式。四份原始数据与测试声明的对应、四份归一化结果与 `indexed` 的相等性、四份数据的长度及 W7c、F6、W8a 的分型中心均经 `decide` 核实；W8c 的局部分型与保留分型由 `#eval` 读回。
+ 
+ ## 未做事项
+ 
+ - 票 #2558 涉及的台账 `formalization.yaml`（B-7 修订句收尾）与 `HISTORY.md` 更新属 `decl` 角色范围，不在本 PR 内处理。
+ 
+-作者模型：gemini-4-neon。
++## 第一轮核验与返修（主控 Claude Fable 5.2 补记）
+ 
++- 上文的头提交与七步读数是作者提交时的读数（头 `f192d08f45fc00d69d4cbb04eac1d1c298883cb1`，基线 `beca2bbd4b39f744ce1a535136cd449c97fa8a3f`）。
++- 第一轮非作者核验（`gpt-6.2-astra`）在该头上给出 `BLOCK`：三条否定定理的结论恰为两条主干字面命题的否定，没有弱化命题、换规则或换数据；四份见证与 #2321 裁定及主干测试数据一致；七步闸门全绿（115 个模块，3774 个作业，3564 条锁行，声明锁零差分）；11 条公开定理零 `sorry`、零 `native_decide`、零自定义公理。核验另核出两份不唯一见证确实不满足 #2560 唯一性定理的「相邻分型成笔」前提（`W7c` 的中心 1 到 3 间距为 2，`F6` 的 9 到 10 间距为 1，老笔规则要求至少 4），两例都满足无包含。阻塞项是两处表述：把 `W8c` 正例说成能说明命题「并非平凡为假」（一个正例不能说明这一点，它的用途是与 `W8a` 对照）；把 `W8c` 的 `#eval` 读数写成了 `decide` 证明。这句用途说明出自主控给作者的任务书，不是作者自拟。记录在分支 `wip/fm-pre-research-mirror` 提交 `c137145904cff2f3d14cec1a9e71d7d2b39793f1` 的 `pre-research/fm-pre-verify-2573-r1/核验.md`。
++- 返修（主控，提交 `967a8fb10d663bb0e68eca163f6e6724e2599205`）：`MainlinePenRefutations.lean` 的模块头与 `exW8c_penOnlineState_some` 文档串两处按核验给的文字订正，只改文档串；本正文三处同步订正。核验另用 `decide` 证实 `W8c` 的局部分型中心为 `[1, 2]`，保留的是中心 1、极值 12 的顶分型。
++- 追平：主干在核验期间前进到 `5231e791b9d0a748838fde20c330745b259206b4`（13 个 `rust/` 路径，不涉及 `formal_math`），主控已合并进本分支。现头 `708071162e10256d67ff8e477557bfba8732d4f2`，相对新主干仍是同两个文件，`git patch-id --stable` 为 `23fc278861aa1f390584dd2610fc3a3bc84e052e`。现头的七步闸门由第二轮非作者核验重跑。
++
++作者模型：gemini-4-neon（返修提交与本节由主控 Claude Fable 5.2 所作）。
++

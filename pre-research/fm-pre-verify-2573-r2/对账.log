@@ -1,0 +1,47 @@
+708071162e10256d67ff8e477557bfba8732d4f2 967a8fb10d663bb0e68eca163f6e6724e2599205 5231e791b9d0a748838fde20c330745b259206b4 de95992a3ca4d9463e4d154ec87fcd9fdc95db8f
+5231e791b9d0a748838fde20c330745b259206b4
+23fc278861aa1f390584dd2610fc3a3bc84e052e 0000000000000000000000000000000000000000
+formal_math/Chan/Audit/Math/LiteralRefutations.lean
+formal_math/Chan/Audit/Math/MainlinePenRefutations.lean
+5231e79 ci(#1875): trim unrun tests from s_owned_lock_subset_testonly and s_h1_lock_subset_testonly (#2572)
+rust/src/bin/s_session_v2/staged_nodes.rs
+rust/src/bin/s_session_v3/admission_provider.rs
+rust/src/bin/s_session_v3/audit_ledger.rs
+rust/src/bin/s_session_v3/audit_owner.rs
+rust/src/bin/s_session_v3/commit.rs
+rust/src/bin/s_session_v3/driver.rs
+rust/src/bin/s_session_v3/generation.rs
+rust/src/bin/s_session_v3/history.rs
+rust/src/bin/s_session_v3/object_index.rs
+rust/src/bin/s_session_v3/prepared.rs
+rust/src/bin/s_session_v3/state.rs
+rust/src/bin/s_session_v3/writer_cli.rs
+s_session/tests/issue1527_recovery/native_n1_tests.rs
+diff --git a/formal_math/Chan/Audit/Math/MainlinePenRefutations.lean b/formal_math/Chan/Audit/Math/MainlinePenRefutations.lean
+index f24c517..22de5f4 100644
+--- a/formal_math/Chan/Audit/Math/MainlinePenRefutations.lean
++++ b/formal_math/Chan/Audit/Math/MainlinePenRefutations.lean
+@@ -23,9 +23,9 @@ B-7 字面命题（`Chan.Audit.Literal.b7_penDecompUniqueLiteral` 与
+ 2. `Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral`（`091:28`，引文见该命题文档串）：
+    否定的是「非空无包含历史上任何当下都已落在某一笔中，即 `Chan.Defs.Base.penOnlineState`
+    必返回 `some`」这一字面读法，而不是断言原文表述有误。在首个局部分型出现之前不存在保留分型，
+-   主干 `Chan.Defs.Base.penOnlineState` 显式返回 `none`。补充正向见证
++   主干 `Chan.Defs.Base.penOnlineState` 显式返回 `none`。正向见证
+    `Chan.Audit.Math.MainlinePenRefutations.exW8c_penOnlineState_some`
+-   说明该命题并非因陈述过强而平凡为假。
++   给出另一份非空无包含历史：在同一规则和破平策略下，它已有保留分型，返回向上延伸状态。
+ 
+ 由于审计道不得导入测试道，本模块内重新定义了 #2321 的四份见证数据（`W7c`、`F6`、`W8a`、`W8c`），
+ 各定义文档串均写明其与主干 `ChanTest` 已有声明的对应关系。
+@@ -231,8 +231,8 @@ theorem exW8a_penOnlineState_none :
+ （`Chan.Defs.Base.IsInclusionFree` 且非空），且主干 `Chan.Defs.Base.penOnlineState` 在
+ `Chan.Defs.Base.oldPenRule` 与 `Chan.Defs.Base.PenTiePolicy.preferEarlier` 下返回
+ `some ⟨Chan.Defs.Alt.Dir.up, Chan.Defs.Base.PenPhase.extending⟩`。
+-用途：说明 `Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral`
+-并非因陈述过强而平凡为假；一旦出现保留分型，`Chan.Defs.Base.penOnlineState` 即给出方向与阶段。 -/
++用途：与 `Chan.Audit.Math.MainlinePenRefutations.exW8a_penOnlineState_none` 对照；同用老笔规则与取早策略，
++W8a 无保留分型，返回无状态，W8c 已有保留分型，返回向上延伸状态。 -/
+ theorem exW8c_penOnlineState_some :
+     IsInclusionFree exW8c ∧ exW8c ≠ [] ∧
+     penOnlineState oldPenRule exW8c .preferEarlier = some ⟨.up, .extending⟩ := by
+重建树 de95992a3ca4d9463e4d154ec87fcd9fdc95db8f
