@@ -1,4 +1,1 @@
-/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2562-r2/量词核对.lean:11:38: warning: `List.IsChain.rel_head` has been deprecated: Use `List.IsChain.rel` instead
-/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2562-r2/量词核对.lean:12:38: warning: `List.IsChain.rel_head` has been deprecated: Use `List.IsChain.rel` instead
-/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2562-r2/量词核对.lean:15:38: warning: `List.IsChain.rel_head` has been deprecated: Use `List.IsChain.rel` instead
 'R1Review.no_pen_if_extreme_has_no_edge' depends on axioms: [propext, Classical.choice, Quot.sound]
