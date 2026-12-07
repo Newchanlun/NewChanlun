@@ -1657,6 +1657,10 @@ pub(super) mod tests {
         result
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_raw_partition_cannot_reopen_or_append_to_complete_certified_ledger() {
         let (f, _, token, metadata, roots) = prepared::tests::p6_candidate();
@@ -1694,6 +1698,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_ledger_component_fold_matches_online_rows_and_partition_keys() {
         let (f, _, token, mut m, r) = prepared::tests::p6_candidate();
@@ -1732,6 +1740,10 @@ pub(super) mod tests {
         assert_eq!(online.through().unwrap(), 3);
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_verified_units_difference_keeps_mode_and_first_generation() {
         let (f, _, token, mut metadata, mut roots) = prepared::tests::p6_candidate();
@@ -1797,6 +1809,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_ledger_duplicate_unit_rolls_back_every_partition_and_discards() {
         let (f, _, token, mut m, r) = prepared::tests::p6_candidate();
@@ -1814,6 +1830,10 @@ pub(super) mod tests {
         assert!(l.stage(&token, &second).is_err());
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_ledger_fresh_never_trusts_or_overwrites_previous_file() {
         let (f, _, token, m, r) = prepared::tests::p6_candidate();
@@ -1835,6 +1855,10 @@ pub(super) mod tests {
         assert_eq!(dump(&l.path), before);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_ledger_pending_request_roots_and_sequence_are_bound() {
         let (f, _, token, m, r) = prepared::tests::p6_candidate();
@@ -1886,6 +1910,10 @@ pub(super) mod tests {
         }
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_two_object_generations_commit_disjoint_closure_deltas() {
         use newchan_rust::s_content::{self as sc, closure_delta as cd};
@@ -1957,6 +1985,10 @@ pub(super) mod tests {
         );
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_ledger_committed_queries_reject_pending_bound_and_stale() {
         let (f, _, token, m, r) = prepared::tests::p6_candidate();
@@ -1983,6 +2015,10 @@ pub(super) mod tests {
         assert!(l.contains_committed_unit(unit).is_err());
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_ledger_budget_counts_content_and_sidecar_together() {
         let (f, _, _, m, _) = prepared::tests::p6_candidate();
@@ -2004,6 +2040,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn streamed_stage_digests_match_canonical_json_value_oracle_byte_for_byte() {
         let (_, _, _, m, r) = prepared::tests::p6_candidate();
