@@ -115,6 +115,44 @@
       "note": ""
     },
     {
+      "file": "baostock/index_sh000001_m.csv",
+      "sha256": "0529375dc0c29fa86ec7b3ff253997d09c04633f4843ed3e444824e56fcd2a7d",
+      "bytes": 23798,
+      "rows": 217,
+      "first_date": "1990-12-31",
+      "last_date": "2008-12-31",
+      "source": "BaoStock",
+      "interface": "query_history_k_data_plus",
+      "params": {
+        "code": "sh.000001",
+        "start_date": "1990-12-01",
+        "end_date": "2008-12-31",
+        "frequency": "m",
+        "adjustflag": "3"
+      },
+      "fetched_at_utc": "2026-11-25T23:15:20Z",
+      "note": ""
+    },
+    {
+      "file": "baostock/index_sh000001_w.csv",
+      "sha256": "10be5f9f09b67a5c8ff3f7b4157b3b4d2c85c4ccdc92728feb79713b31154c08",
+      "bytes": 97614,
+      "rows": 906,
+      "first_date": "1990-12-21",
+      "last_date": "2008-12-31",
+      "source": "BaoStock",
+      "interface": "query_history_k_data_plus",
+      "params": {
+        "code": "sh.000001",
+        "start_date": "1990-12-01",
+        "end_date": "2008-12-31",
+        "frequency": "w",
+        "adjustflag": "3"
+      },
+      "fetched_at_utc": "2026-11-25T23:15:18Z",
+      "note": ""
+    },
+    {
       "file": "baostock/stock_600497_d_none.csv",
       "sha256": "c8fba9095536c77054586fe4f3d323ae91de78c2806f423101902ba590b7d082",
       "bytes": 67120,
