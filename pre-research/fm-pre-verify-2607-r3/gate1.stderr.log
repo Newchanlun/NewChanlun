@@ -1,0 +1,12 @@
+FM LOG auditor ✔ [2/14] Built Auditor.EnvGates (515ms)
+FM LOG auditor ✔ [4/14] Built Auditor.Headers (389ms)
+FM LOG auditor ✔ [6/14] Built Auditor.EnvGates:c.o (634ms)
+FM LOG auditor ✔ [7/14] Built Auditor.Headers:c.o (252ms)
+FM LOG auditor ✔ [8/14] Built Auditor.Shape (1.5s)
+FM LOG auditor ✔ [10/14] Built Main (511ms)
+FM LOG auditor ✔ [12/14] Built Main:c.o (878ms)
+FM LOG auditor ✔ [13/14] Built Auditor.Shape:c.o (1.5s)
+FM LOG auditor ✔ [14/14] Built fm_audit:exe (509ms)
+FM LOG auditor Build completed successfully (14 jobs).
+FM LOG shape-closure 3428 个模块（含工具链），1764 个包缓存目标
+FM FAULT shape SIGNAL - 运行脚本收到信号 15，中止

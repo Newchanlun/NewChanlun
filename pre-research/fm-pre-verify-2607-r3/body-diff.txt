@@ -1,0 +1,16 @@
+--- 第二轮正文
++++ 本轮正文
+@@ -5 +5 @@
+-`git diff --numstat dacdab9ead1f96e4abd55bf39a8cc9207fd17d37 755fbafe43e82031caa164f4163eb4f317a0e4e2` 是五个文件：
++`git diff --numstat a12c0e897f0361073503f9b34d051be8c5631173 42fba2571d54e66ead584f25156190d3bea9fcdc` 是五个文件：
+@@ -34,0 +35 @@
++- `42fba2571d54e66ead584f25156190d3bea9fcdc`：主控把主干 `a12c0e897f0361073503f9b34d051be8c5631173` 并入，父提交依次是 `755fbafe43e82031caa164f4163eb4f317a0e4e2` 与 `a12c0e897f0361073503f9b34d051be8c5631173`。主干从 `dacdab9ead1f96e4abd55bf39a8cc9207fd17d37` 到 `a12c0e897f0361073503f9b34d051be8c5631173`（PR #2608）的差分是 8 个文件：`.github/devskim-reviewed-1488.json` 与 `formal_math/sources/admit-tier2/` 下 7 个新文件。**这次合并有一处手工冲突消解**：`.github/devskim-reviewed-1488.json` 是单行 JSON，主干给它新增了 `formal_math/sources/admit-tier2/check_tier2.py` 一项，本分支更新了 `formal_math/statement-lock.json` 一项。消解的做法是取主干版本，把其中 `formal_math/statement-lock.json` 一项换成 `755fbafe43e82031caa164f4163eb4f317a0e4e2` 上的那一项，再按原文件的写法（紧凑分隔符、末尾一个换行）写回。其余文件由 Git 自动合并。
+@@ -54,0 +56,8 @@
++在 `42fba2571d54e66ead584f25156190d3bea9fcdc` 上：
++
++- `.github/devskim-reviewed-1488.json` 相对主干 `a12c0e897f0361073503f9b34d051be8c5631173`：各项的路径次序相同，顶层其余字段相同，内容不同的只有 `formal_math/statement-lock.json` 一项；该项与 `755fbafe43e82031caa164f4163eb4f317a0e4e2` 上的那一项相等，其中登记的摘要等于该提交上 `formal_math/statement-lock.json` 的 SHA-256（`7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca`）。
++- `formal_math/statement-lock.json` 的 blob 与 `755fbafe43e82031caa164f4163eb4f317a0e4e2` 上的相同（`2a0cd228a72bb87d1ec820ff9e26ff763a01fcf2`）；`Rhythm.lean` 的 SHA-256 仍是 `375af84a0ecdcc0e62294e8e2f91cb08e6a7e39438ac1c1f01535bdd679d3c5c`。
++- 预检输出 `PRECHECK GREEN OK 42fba2571d54e66ead584f25156190d3bea9fcdc role=decl`。
++- `git diff a12c0e897f0361073503f9b34d051be8c5631173 42fba2571d54e66ead584f25156190d3bea9fcdc | git patch-id --stable` 为 `bc53f3bb41605149674d9f6c954654bf0177e38d`。
++- 本机没有 DevSkim 扫描镜像，没有复跑扫描门。
++

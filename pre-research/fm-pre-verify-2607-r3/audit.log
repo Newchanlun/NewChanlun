@@ -1,0 +1,41 @@
+父提交: 42fba2571d54e66ead584f25156190d3bea9fcdc 755fbafe43e82031caa164f4163eb4f317a0e4e2 a12c0e897f0361073503f9b34d051be8c5631173
+自动合并退出码: 1 树: 26f64c004e8e445d9d648079a236715db1f283ad
+100644 1d666c6e4c32d90e7ec314a3b65823ef31e95764 1	.github/devskim-reviewed-1488.json
+100644 84234bc4106b81cd7f68c688d36ccf846396778a 2	.github/devskim-reviewed-1488.json
+100644 345d9448df54f65c4ec12e4af23ae9f11349ca45 3	.github/devskim-reviewed-1488.json
+
+Auto-merging .github/devskim-reviewed-1488.json
+CONFLICT (content): Merge conflict in .github/devskim-reviewed-1488.json
+自动树、实树叶路径数: 6824 6824 差异: ['.github/devskim-reviewed-1488.json']
+清单路径、顺序相同: 50 顶层其他字段相同; 唯一变项: ['formal_math/statement-lock.json']
+第二轮项替入主干后按原格式编码与 head 逐字节相同; base、head 均紧凑单行加一个换行; 主干新增脚本项原样保留
+锁摘要(实算/登记): 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca 登记结果: 3628
+主干差分:
+M	.github/devskim-reviewed-1488.json
+A	formal_math/sources/admit-tier2/DEFERRED.md
+A	formal_math/sources/admit-tier2/README.md
+A	formal_math/sources/admit-tier2/SHA256SUMS
+A	formal_math/sources/admit-tier2/SPEC-TIER2.md
+A	formal_math/sources/admit-tier2/batch-0001.jsonl
+A	formal_math/sources/admit-tier2/check_tier2.py
+A	formal_math/sources/admit-tier2/selftest_tier2.py
+指定受信路径、Chan 下 Lean、锁、台账命中: []
+PR 差分:
+1	1	.github/devskim-reviewed-1488.json
+86	0	formal_math/Chan/Defs/Signal/Rhythm.lean
+1	1	formal_math/HISTORY.md
+2	1	formal_math/formalization.yaml
+64	0	formal_math/statement-lock.json
+M	.github/devskim-reviewed-1488.json
+A	formal_math/Chan/Defs/Signal/Rhythm.lean
+M	formal_math/HISTORY.md
+M	formal_math/formalization.yaml
+M	formal_math/statement-lock.json
+patch-id: bc53f3bb41605149674d9f6c954654bf0177e38d
+第二轮与本轮相同的 blob:
+432b5fcf0ce0596010133241164658c25bb245f5 formal_math/Chan/Defs/Signal/Rhythm.lean
+2a0cd228a72bb87d1ec820ff9e26ff763a01fcf2 formal_math/statement-lock.json
+83d5e2deeafc2fbc3d30a65f666264da848f7c8c formal_math/HISTORY.md
+3020d4a466c8aa19a03e2986f8c3ee876f18583f formal_math/formalization.yaml
+正文差分区段: @@ -5 +5 @@ @@ -34,0 +35 @@ @@ -54,0 +56,8 @@
+基线提交: a12c0e897f decl(formal_math): #2336 发布 FM-09c 二级引文提升规格与第一批增补表（7 条、20 处引用） (#2608)
