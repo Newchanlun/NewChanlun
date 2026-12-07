@@ -3617,7 +3617,7 @@ private theorem penRepair_preserves_last_z_of_no_escape (tie : PenTiePolicy) (r 
                   intro hvp
                   exact hvp.1 ((equalExtreme_iff_r2 x z).mp heq_xz).1
               rw [hfz]; simp
-            · simp [hcond]
+            · simp only [Bool.eq_false_iff.mpr hcond, Bool.false_eq_true, ↓reduceIte]
         rw [happ_none] at hrep
         -- Check replace: impossible!
         have hrep_none : (A ++ [z]).find? (fun x => penPivots.preferPivot tie x z && prior.all (e1 · x)) = none := by
@@ -5494,6 +5494,1894 @@ private theorem saturatePivots_last_mem_top_cluster_preferLater {policy : InitIn
       obtain ⟨hys_last, hys_prev, hys_len2⟩ :=
         penRepair_preferLater_preserves_top_cluster hnorm hscan hst xs ys hsub hch hlen hlast hprev hlen2 hrep
       exact ih ys hys_sub hys_ch hys_len hys_last hys_prev hys_len2
+
+/-! ## 第七层：前缀锁定、带下界左影与 `preferEarlier` 顶簇闭环（私有） -/
+
+private theorem validPenPair_bridge_left_or_better {policy : InitIncludePolicy} {raw : List (Bar P)}
+    {r : PenRule} {bs : List (MergedBar P)} (hnorm : klineNormalize policy raw = bs)
+    {u₁ u₂ v₁ v₂ : LocalFractal P}
+    (hv₁ : v₁ ∈ scanLocalFractals bs) (hv₂ : v₂ ∈ scanLocalFractals bs)
+    (hvk : v₁.kind = v₂.kind)
+    (hu2_v1 : u₂.first ≤ v₁.first) (hv_le : v₁.first ≤ v₂.first)
+    (h11 : ValidPenPair r bs u₁ v₁) (h22 : ValidPenPair r bs u₂ v₂)
+    (hu_rel : penPivots.equalExtreme u₁ u₂ = true ∨ (penPivots.betterExtreme u₁ u₂ = true ∧ u₁.first ≤ u₂.first)) :
+    ValidPenPair r bs u₁ v₂ := by
+  rcases hu_rel with heq | ⟨hbet, _⟩
+  · obtain ⟨huk, hueq⟩ := (equalExtreme_iff_r2 u₁ u₂).mp heq
+    exact validPenPair_bridge_left hnorm hv₁ hv₂ huk hvk hueq hu2_v1 hv_le h11 h22
+  · have huk : u₁.kind = u₂.kind := ((betterExtreme_iff_r2 u₁ u₂).mp hbet).1
+    have hu_ord : (u₁.kind = .bottom → u₁.extreme ≤ u₂.extreme) ∧ (u₁.kind = .top → u₂.extreme ≤ u₁.extreme) := by
+      rw [betterExtreme_iff_r2] at hbet
+      constructor
+      · intro hk1
+        have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+        simp only [hk2, reduceCtorEq, ↓reduceIte] at hbet; exact le_of_lt hbet.2
+      · intro hk1
+        have hk2 : u₂.kind = .top := huk.symm.trans hk1
+        simp only [hk2, ↓reduceIte] at hbet; exact le_of_lt hbet.2
+    have h22_ord := validPenPair_extreme_order h22
+    have h11_ord := validPenPair_extreme_order h11
+    have hv_at : v₁.extremeAt ≤ v₂.extremeAt := extremeAt_le_of_first_le hnorm hv₁ hv₂ hv_le
+    have hrange_v₁ := validPenPair_middle_range h22 hv₁ hu2_v1 hv_le
+    have hne22 : u₂.kind ≠ v₂.kind := h22.1
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [huk]; exact hne22
+    · have := h11.2.1; omega
+    · have := h11.2.2.1; simp only [LocalFractal.center] at *; omega
+    · have := h11.2.2.2.1; omega
+    · cases hk1 : u₁.kind with
+      | bottom =>
+        have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+        have hvk2 : v₂.kind = .top := by cases h : v₂.kind <;> simp_all
+        have hvk1 : v₁.kind = .top := hvk.trans hvk2
+        have hlt22 : u₂.extreme < v₂.extreme := h22_ord.1 hk2
+        have hv12_le : v₁.extreme ≤ v₂.extreme := by
+          have h2 := hrange_v₁.2; rw [max_eq_right hlt22.le] at h2
+          simpa only [LocalFractal.extreme, hvk1] using h2
+        have hm11 := h11.2.2.2.2.1
+        have hm22 := h22.2.2.2.2.1
+        simp only [hk1, hk2, ↓reduceIte, Bar.strictUp] at hm11 hm22 ⊢
+        have hu12 : u₁.middle.range.lo ≤ u₂.middle.range.lo := by
+          simpa only [LocalFractal.extreme, hk1, hk2] using hu_ord.1 hk1
+        have hv12' : v₁.middle.range.hi ≤ v₂.middle.range.hi := by
+          simpa only [LocalFractal.extreme, hvk1, hvk2] using hv12_le
+        exact ⟨lt_of_le_of_lt hu12 hm22.1, lt_of_lt_of_le hm11.2 hv12'⟩
+      | top =>
+        have hk2 : u₂.kind = .top := huk.symm.trans hk1
+        have hvk2 : v₂.kind = .bottom := by cases h : v₂.kind <;> simp_all
+        have hvk1 : v₁.kind = .bottom := hvk.trans hvk2
+        have hlt22 : v₂.extreme < u₂.extreme := h22_ord.2 hk2
+        have hv21_le : v₂.extreme ≤ v₁.extreme := by
+          have h1 := hrange_v₁.1; rw [min_eq_right hlt22.le] at h1
+          simpa only [LocalFractal.extreme, hvk1] using h1
+        have hm11 := h11.2.2.2.2.1
+        have hm22 := h22.2.2.2.2.1
+        simp only [hk1, hk2, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hm11 hm22 ⊢
+        have hu21 : u₂.middle.range.hi ≤ u₁.middle.range.hi := by
+          simpa only [LocalFractal.extreme, hk1, hk2] using hu_ord.2 hk1
+        have hv21' : v₂.middle.range.lo ≤ v₁.middle.range.lo := by
+          simpa only [LocalFractal.extreme, hvk1, hvk2] using hv21_le
+        exact ⟨lt_of_le_of_lt hv21' hm11.1, lt_of_lt_of_le hm22.2 hu21⟩
+    · intro hdisj
+      have hd11 := h11.2.2.2.2.2.1 hdisj
+      have hd22 := h22.2.2.2.2.2.1 hdisj
+      cases hk1 : u₁.kind with
+      | bottom =>
+        have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+        have hvk2 : v₂.kind = .top := by cases h : v₂.kind <;> simp_all
+        have hvk1 : v₁.kind = .top := hvk.trans hvk2
+        have hlt22 : u₂.extreme < v₂.extreme := h22_ord.1 hk2
+        have hv12_le : v₁.extreme ≤ v₂.extreme := by
+          have h2 := hrange_v₁.2; rw [max_eq_right hlt22.le] at h2
+          simpa only [LocalFractal.extreme, hvk1] using h2
+        simp only [hk1, hk2, ↓reduceIte, Bar.strictUp] at hd11 hd22 ⊢
+        have hu12 : u₁.range.lo ≤ u₂.range.lo := by
+          rw [localFractal_range_lo_of_bottom hk1, localFractal_range_lo_of_bottom hk2]
+          exact hu_ord.1 hk1
+        have hv12' : v₁.range.hi ≤ v₂.range.hi := by
+          rw [localFractal_range_hi_of_top hvk1, localFractal_range_hi_of_top hvk2]
+          exact hv12_le
+        exact ⟨lt_of_le_of_lt hu12 hd22.1, lt_of_lt_of_le hd11.2 hv12'⟩
+      | top =>
+        have hk2 : u₂.kind = .top := huk.symm.trans hk1
+        have hvk2 : v₂.kind = .bottom := by cases h : v₂.kind <;> simp_all
+        have hvk1 : v₁.kind = .bottom := hvk.trans hvk2
+        have hlt22 : v₂.extreme < u₂.extreme := h22_ord.2 hk2
+        have hv21_le : v₂.extreme ≤ v₁.extreme := by
+          have h1 := hrange_v₁.1; rw [min_eq_right hlt22.le] at h1
+          simpa only [LocalFractal.extreme, hvk1] using h1
+        simp only [hk1, hk2, reduceCtorEq, ↓reduceIte, Bar.strictUp] at hd11 hd22 ⊢
+        have hu21 : u₂.range.hi ≤ u₁.range.hi := by
+          rw [localFractal_range_hi_of_top hk1, localFractal_range_hi_of_top hk2]
+          exact hu_ord.2 hk1
+        have hv21' : v₂.range.lo ≤ v₁.range.lo := by
+          rw [localFractal_range_lo_of_bottom hvk1, localFractal_range_lo_of_bottom hvk2]
+          exact hv21_le
+        exact ⟨lt_of_le_of_lt hv21' hd11.1, lt_of_lt_of_le hd22.2 hu21⟩
+    · rw [List.all_eq_true]
+      intro k hk
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hk
+      have hj_lt : j < v₂.center - u₁.center + 1 := by
+        have := List.length_take_le (v₂.center - u₁.center + 1) (bs.drop u₁.center); omega
+      have hj_drop : j < (bs.drop u₁.center).length := by
+        have := List.length_take_le' (v₂.center - u₁.center + 1) (bs.drop u₁.center); omega
+      have hidx_lt : u₁.center + j < bs.length := by rw [List.length_drop] at hj_drop; omega
+      have hget1 : ((bs.drop u₁.center).take (v₂.center - u₁.center + 1))[j] = bs[u₁.center + j] := by
+        rw [List.getElem_take, List.getElem_drop]
+      rw [hget1]
+      by_cases hge : u₂.center ≤ u₁.center + j
+      · have hmem22 : bs[u₁.center + j] ∈ (bs.drop u₂.center).take (v₂.center - u₂.center + 1) := by
+          have hsub_lt : (u₁.center + j - u₂.center) < v₂.center - u₂.center + 1 := by
+            simp only [LocalFractal.center] at *; omega
+          have hdrop_len : u₁.center + j - u₂.center < (bs.drop u₂.center).length := by
+            rw [List.length_drop]; omega
+          have htake_len : u₁.center + j - u₂.center < ((bs.drop u₂.center).take (v₂.center - u₂.center + 1)).length := by
+            rw [List.length_take]; omega
+          have hget22 : ((bs.drop u₂.center).take (v₂.center - u₂.center + 1))[u₁.center + j - u₂.center] = bs[u₁.center + j] := by
+            rw [List.getElem_take, List.getElem_drop]; congr 1; omega
+          rw [← hget22]; exact List.getElem_mem htake_len
+        have hall22 := List.all_eq_true.mp h22.2.2.2.2.2.2 bs[u₁.center + j] hmem22
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hall22 ⊢
+        have hmin_le : min u₁.extreme v₂.extreme ≤ min u₂.extreme v₂.extreme := by
+          cases hk1 : u₁.kind with
+          | bottom =>
+            have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+            have hlt22 := h22_ord.1 hk2
+            have hu12 := hu_ord.1 hk1
+            rw [min_eq_left (le_trans hu12 hlt22.le), min_eq_left hlt22.le]; exact hu12
+          | top =>
+            have hk2 : u₂.kind = .top := huk.symm.trans hk1
+            have hlt22 := h22_ord.2 hk2
+            have hu21 := hu_ord.2 hk1
+            rw [min_eq_right (le_trans hlt22.le hu21), min_eq_right hlt22.le]
+        have hmax_le : max u₂.extreme v₂.extreme ≤ max u₁.extreme v₂.extreme := by
+          cases hk1 : u₁.kind with
+          | bottom =>
+            have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+            have hlt22 := h22_ord.1 hk2
+            have hu12 := hu_ord.1 hk1
+            rw [max_eq_right hlt22.le, max_eq_right (le_trans hu12 hlt22.le)]
+          | top =>
+            have hk2 : u₂.kind = .top := huk.symm.trans hk1
+            have hlt22 := h22_ord.2 hk2
+            have hu21 := hu_ord.2 hk1
+            rw [max_eq_left hlt22.le, max_eq_left (le_trans hlt22.le hu21)]; exact hu21
+        exact ⟨le_trans hmin_le hall22.1, le_trans hall22.2 hmax_le⟩
+      · have hj_le_v1 : j < v₁.center - u₁.center + 1 := by
+          simp only [LocalFractal.center] at *; omega
+        have htake_len : j < ((bs.drop u₁.center).take (v₁.center - u₁.center + 1)).length := by
+          rw [List.length_take]; omega
+        have hget11 : ((bs.drop u₁.center).take (v₁.center - u₁.center + 1))[j] = bs[u₁.center + j] := by
+          rw [List.getElem_take, List.getElem_drop]
+        have hmem11 : bs[u₁.center + j] ∈ (bs.drop u₁.center).take (v₁.center - u₁.center + 1) := by
+          rw [← hget11]; exact List.getElem_mem htake_len
+        have hall11 := List.all_eq_true.mp h11.2.2.2.2.2.2 bs[u₁.center + j] hmem11
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hall11 ⊢
+        have hmin_le : min u₁.extreme v₂.extreme ≤ min u₁.extreme v₁.extreme := by
+          cases hk1 : u₁.kind with
+          | bottom =>
+            have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+            have hlt22 := h22_ord.1 hk2
+            have hlt11 := h11_ord.1 hk1
+            have hu12 := hu_ord.1 hk1
+            rw [min_eq_left (le_trans hu12 hlt22.le), min_eq_left hlt11.le]
+          | top =>
+            have hk2 : u₂.kind = .top := huk.symm.trans hk1
+            have hvk2 : v₂.kind = .bottom := by cases h : v₂.kind <;> simp_all
+            have hvk1 : v₁.kind = .bottom := hvk.trans hvk2
+            have hlt22 := h22_ord.2 hk2
+            have hlt11 := h11_ord.2 hk1
+            have hu21 := hu_ord.2 hk1
+            have hv21_le : v₂.extreme ≤ v₁.extreme := by
+              have h1 := hrange_v₁.1; rw [min_eq_right hlt22.le] at h1
+              simpa only [LocalFractal.extreme, hvk1] using h1
+            rw [min_eq_right (le_trans hlt22.le hu21), min_eq_right hlt11.le]; exact hv21_le
+        have hmax_le : max u₁.extreme v₁.extreme ≤ max u₁.extreme v₂.extreme := by
+          cases hk1 : u₁.kind with
+          | bottom =>
+            have hk2 : u₂.kind = .bottom := huk.symm.trans hk1
+            have hvk2 : v₂.kind = .top := by cases h : v₂.kind <;> simp_all
+            have hvk1 : v₁.kind = .top := hvk.trans hvk2
+            have hlt22 := h22_ord.1 hk2
+            have hlt11 := h11_ord.1 hk1
+            have hu12 := hu_ord.1 hk1
+            have hv12_le : v₁.extreme ≤ v₂.extreme := by
+              have h2 := hrange_v₁.2; rw [max_eq_right hlt22.le] at h2
+              simpa only [LocalFractal.extreme, hvk1] using h2
+            rw [max_eq_right hlt11.le, max_eq_right (le_trans hu12 hlt22.le)]; exact hv12_le
+          | top =>
+            have hk2 : u₂.kind = .top := huk.symm.trans hk1
+            have hlt22 := h22_ord.2 hk2
+            have hlt11 := h11_ord.2 hk1
+            have hu21 := hu_ord.2 hk1
+            rw [max_eq_left hlt11.le, max_eq_left (le_trans hlt22.le hu21)]
+        exact ⟨le_trans hmin_le hall11.1, le_trans hall11.2 hmax_le⟩
+
+/-- 节点 `a`（紧邻前驱 `prior`，紧邻后继 `b`）无 `prepend` 且无 `replace`（在 `preferEarlier` 下）。 -/
+private def NoPrependReplaceAt (e : LocalFractal P → LocalFractal P → Bool)
+    (allP : List (LocalFractal P)) (prior : Option (LocalFractal P)) (a b : LocalFractal P) : Prop :=
+  (prior = none → (a :: allP).findSome? (fun x =>
+    if penPivots.equalExtreme x a && e x b then (allP.find? (e · x)).map (·, x) else none) = none) ∧
+  (allP.find? (fun x => penPivots.preferPivot .preferEarlier x a && prior.all (e · x) && e x b) = none)
+
+/-- 节点 `a` 在 `preferEarlier` 下无 `prepend`、无 `replace` 且 `(a, b)` 间无 `insertions`。 -/
+private def NoLocalRepairAt (e : LocalFractal P → LocalFractal P → Bool)
+    (allP : List (LocalFractal P)) (prior : Option (LocalFractal P)) (a b : LocalFractal P) : Prop :=
+  NoPrependReplaceAt e allP prior a b ∧
+  (let interior := allP.filter (fun x => decide (a.first < x.first) && decide (x.first < b.first))
+   interior.findSome? (fun x => if e a x then (interior.find? (fun y => e x y && e y b)).map (x, ·) else none) = none)
+
+/-- 锁定前缀：除末节点仅要求无 `prepend`/`replace` 外，其余节点均满足 `NoLocalRepairAt`。 -/
+private def PrefixLocked (e : LocalFractal P → LocalFractal P → Bool)
+    (allP : List (LocalFractal P)) (prior : Option (LocalFractal P)) :
+    List (LocalFractal P) → LocalFractal P → Prop
+  | [], _ => True
+  | [l], r0 => NoPrependReplaceAt e allP prior l r0
+  | l :: l' :: ls, r0 => NoLocalRepairAt e allP prior l l' ∧ PrefixLocked e allP (some l) (l' :: ls) r0
+
+private theorem noPrependReplaceAt_shrink_right {policy : InitIncludePolicy} {raw : List (Bar P)}
+    {r : PenRule} {bs : List (MergedBar P)} (hnorm : klineNormalize policy raw = bs)
+    {prior : Option (LocalFractal P)} {a b b' : LocalFractal P}
+    (hb : b ∈ scanLocalFractals bs) (hb' : b' ∈ scanLocalFractals bs)
+    (hbk : b'.kind = b.kind) (hab' : ValidPenPair r bs a b') (hab : ValidPenPair r bs a b)
+    (hb_le : b'.first ≤ b.first)
+    (hno : NoPrependReplaceAt (fun x y => decide (ValidPenPair r bs x y)) (scanLocalFractals bs) prior a b) :
+    NoPrependReplaceAt (fun x y => decide (ValidPenPair r bs x y)) (scanLocalFractals bs) prior a b' := by
+  set allP := scanLocalFractals bs
+  set e : LocalFractal P → LocalFractal P → Bool := fun x y => decide (ValidPenPair r bs x y)
+  have ha_b'_le : a.first ≤ b'.first := by have := hab'.2.1; omega
+  constructor
+  · intro hpi
+    have h1 := list_findSome?_eq_none_iff_r2.mp (hno.1 hpi)
+    apply list_findSome?_eq_none_iff_r2.mpr
+    intro x hx_mem
+    by_cases hcond : (penPivots.equalExtreme x a && e x b') = true
+    · obtain ⟨hxa, hxb'⟩ := Bool.and_eq_true _ _ |>.mp hcond
+      have hxb : e x b = true := decide_eq_true (validPenPair_bridge_left_or_better hnorm hb' hb hbk
+        ha_b'_le hb_le (of_decide_eq_true hxb') hab (Or.inl hxa))
+      have h1x := h1 x hx_mem
+      simp only [hxa, hxb, Bool.and_self, ↓reduceIte] at h1x
+      simp only [hcond, ↓reduceIte, h1x]
+    · simp [hcond]
+  · have h2 := list_find?_eq_none_iff_r2.mp hno.2
+    apply list_find?_eq_none_iff_r2.mpr
+    intro x hx_all
+    by_cases hcond : (penPivots.preferPivot .preferEarlier x a && prior.all (e · x) && e x b') = true
+    · exfalso
+      obtain ⟨h1, hxb'⟩ := Bool.and_eq_true _ _ |>.mp hcond
+      obtain ⟨hpref, hpr_x⟩ := Bool.and_eq_true _ _ |>.mp h1
+      have hxb'_vp : ValidPenPair r bs x b' := of_decide_eq_true hxb'
+      have hu_rel : penPivots.equalExtreme x a = true ∨ (penPivots.betterExtreme x a = true ∧ x.first ≤ a.first) := by
+        simp only [penPivots.preferPivot, ↓reduceIte, Bool.or_eq_true, Bool.and_eq_true] at hpref
+        rcases hpref with hbet | ⟨heq, _⟩
+        · by_cases hxa_le : x.first ≤ a.first
+          · exact Or.inr ⟨hbet, hxa_le⟩
+          · exfalso
+            have hx_b'_le : x.first ≤ b'.first := by have := hxb'_vp.2.1; omega
+            have hnb := validPenPair_not_better_left_between hab' hx_all (by omega) hx_b'_le
+            simp [hnb] at hbet
+        · exact Or.inl heq
+      have hxb : e x b = true := decide_eq_true (validPenPair_bridge_left_or_better hnorm hb' hb hbk
+        ha_b'_le hb_le hxb'_vp hab hu_rel)
+      have h2x := h2 x hx_all
+      simp [hpref, hpr_x, hxb] at h2x
+    · exact Bool.eq_false_iff.mpr hcond
+
+private theorem prefixLocked_shrink_right {policy : InitIncludePolicy} {raw : List (Bar P)}
+    {r : PenRule} {bs : List (MergedBar P)} (hnorm : klineNormalize policy raw = bs)
+    (locked : List (LocalFractal P)) (prior : Option (LocalFractal P)) {b b' : LocalFractal P}
+    (hb : b ∈ scanLocalFractals bs) (hb' : b' ∈ scanLocalFractals bs)
+    (hbk : b'.kind = b.kind) (hb_le : b'.first ≤ b.first)
+    (hlast_edge : ∀ l, locked.getLast? = some l → ValidPenPair r bs l b' ∧ ValidPenPair r bs l b)
+    (hpl : PrefixLocked (fun x y => decide (ValidPenPair r bs x y)) (scanLocalFractals bs) prior locked b) :
+    PrefixLocked (fun x y => decide (ValidPenPair r bs x y)) (scanLocalFractals bs) prior locked b' := by
+  induction locked generalizing prior with
+  | nil => trivial
+  | cons l ls ih =>
+    cases ls with
+    | nil =>
+      obtain ⟨hlb', hlb⟩ := hlast_edge l (by simp)
+      exact noPrependReplaceAt_shrink_right hnorm hb hb' hbk hlb' hlb hb_le hpl
+    | cons l' ls' =>
+      refine ⟨hpl.1, ih (some l) ?_ hpl.2⟩
+      intro x hx
+      exact hlast_edge x (by simpa [List.getLast?_cons_cons] using hx)
+
+/-- 锁定前缀下的一步 `penRepair .preferEarlier`：要么在末锁定节点与 `r0` 之间插入 `(v₁, v₂)`，
+要么跳过整个锁定前缀直接递归到 `r0 :: tail`。 -/
+private theorem penRepair_on_prefixLocked (e : LocalFractal P → LocalFractal P → Bool)
+    (allP : List (LocalFractal P)) :
+    ∀ (locked : List (LocalFractal P)) (prior : Option (LocalFractal P))
+      (r0 : LocalFractal P) (tail ys : List (LocalFractal P)),
+      PrefixLocked e allP prior locked r0 →
+      penPivots.penRepair .preferEarlier e allP prior (locked ++ r0 :: tail) = some ys →
+      (∃ l_last init v₁ v₂, locked = init ++ [l_last] ∧
+        ys = locked ++ v₁ :: v₂ :: r0 :: tail ∧
+        v₁ ∈ allP ∧ v₂ ∈ allP ∧
+        l_last.first < v₁.first ∧ v₁.first < r0.first ∧
+        l_last.first < v₂.first ∧ v₂.first < r0.first ∧
+        e l_last v₁ = true ∧ e v₁ v₂ = true ∧ e v₂ r0 = true) ∨
+      (∃ ys', penPivots.penRepair .preferEarlier e allP (locked.getLast?.or prior) (r0 :: tail) = some ys' ∧
+        ys = locked ++ ys' ∧
+        (∀ l_last, locked.getLast? = some l_last → NoLocalRepairAt e allP (locked.dropLast.getLast?.or prior) l_last r0)) := by
+  intro locked
+  induction locked with
+  | nil =>
+    intro prior r0 tail ys _ hrep
+    right
+    exact ⟨ys, by simpa using hrep, by simp, fun _ h => by simp at h⟩
+  | cons l ls ih =>
+    intro prior r0 tail ys hpl hrep
+    cases ls with
+    | nil =>
+      simp only [List.singleton_append] at hrep
+      unfold penPivots.penRepair at hrep
+      dsimp only at hrep
+      have hprep : (if prior.isNone then (l :: allP).findSome? (fun x =>
+          if penPivots.equalExtreme x l && (r0 :: tail).head?.all (e x ·) then (allP.find? (e · x)).map (·, x) else none) else none) = none := by
+        cases hpi : prior with
+        | none => simpa using hpl.1 hpi
+        | some _ => rfl
+      have happ : (if (r0 :: tail).head?.isNone then (l :: allP).findSome? (fun x =>
+          if penPivots.equalExtreme x l && prior.all (e · x) then (allP.find? (e x ·)).map (x, ·) else none) else none) = none := rfl
+      have hrep0 : allP.find? (fun x => penPivots.preferPivot .preferEarlier x l && prior.all (e · x) &&
+          (r0 :: tail).head?.all (e x ·)) = none := by
+        simpa using hpl.2
+      rw [hprep, happ, hrep0] at hrep
+      dsimp only at hrep
+      cases hins : ((r0 :: tail).head?.bind fun b =>
+          let interior := allP.filter (fun x => decide (l.first < x.first) && decide (x.first < b.first))
+          interior.findSome? fun x => if e l x then (interior.find? (fun y => e x y && e y b)).map (x, ·) else none) with
+      | some uv =>
+        rw [hins] at hrep
+        cases Option.some.inj hrep
+        simp only [List.head?_cons, Option.bind_some] at hins
+        obtain ⟨x, hx_int, hfx⟩ := list_findSome?_eq_some_mem_r2 hins
+        obtain ⟨hx_all, hx_flt⟩ := List.mem_filter.mp hx_int
+        obtain ⟨hlx, hxr⟩ := Bool.and_eq_true _ _ |>.mp hx_flt
+        split at hfx
+        · rename_i helx
+          simp only [Option.map_eq_some_iff] at hfx
+          obtain ⟨y, hy_find, hxy⟩ := hfx
+          obtain ⟨hy_int, hy_cond⟩ := list_find?_eq_some_mem_r2 hy_find
+          obtain ⟨hy_all, hy_flt⟩ := List.mem_filter.mp hy_int
+          obtain ⟨hly, hyr⟩ := Bool.and_eq_true _ _ |>.mp hy_flt
+          obtain ⟨hexy, heyr⟩ := Bool.and_eq_true _ _ |>.mp hy_cond
+          have hu_eq : uv.1 = x := congrArg Prod.fst hxy.symm
+          have hv_eq : uv.2 = y := congrArg Prod.snd hxy.symm
+          left
+          refine ⟨l, [], uv.1, uv.2, rfl, rfl, hu_eq ▸ hx_all, hv_eq ▸ hy_all,
+            hu_eq ▸ of_decide_eq_true hlx, hu_eq ▸ of_decide_eq_true hxr,
+            hv_eq ▸ of_decide_eq_true hly, hv_eq ▸ of_decide_eq_true hyr,
+            hu_eq ▸ helx, hu_eq ▸ hv_eq ▸ hexy, hv_eq ▸ heyr⟩
+        · cases hfx
+      | none =>
+        rw [hins] at hrep
+        simp only [Option.map_eq_some_iff] at hrep
+        obtain ⟨ys', hrep', rfl⟩ := hrep
+        right
+        refine ⟨ys', hrep', rfl, ?_⟩
+        intro l' hl'
+        have hll' : l = l' := by simpa using hl'
+        subst l'
+        exact ⟨hpl, by simpa using hins⟩
+    | cons l' ls' =>
+      simp only [List.cons_append] at hrep
+      unfold penPivots.penRepair at hrep
+      dsimp only at hrep
+      have hprep : (if prior.isNone then (l :: allP).findSome? (fun x =>
+          if penPivots.equalExtreme x l && (l' :: (ls' ++ r0 :: tail)).head?.all (e x ·) then (allP.find? (e · x)).map (·, x) else none) else none) = none := by
+        cases hpi : prior with
+        | none => simpa using hpl.1.1.1 hpi
+        | some _ => rfl
+      have happ : (if (l' :: (ls' ++ r0 :: tail)).head?.isNone then (l :: allP).findSome? (fun x =>
+          if penPivots.equalExtreme x l && prior.all (e · x) then (allP.find? (e x ·)).map (x, ·) else none) else none) = none := rfl
+      have hrep0 : allP.find? (fun x => penPivots.preferPivot .preferEarlier x l && prior.all (e · x) &&
+          (l' :: (ls' ++ r0 :: tail)).head?.all (e x ·)) = none := by
+        simpa using hpl.1.1.2
+      have hins0 : ((l' :: (ls' ++ r0 :: tail)).head?.bind fun b =>
+          let interior := allP.filter (fun x => decide (l.first < x.first) && decide (x.first < b.first))
+          interior.findSome? fun x => if e l x then (interior.find? (fun y => e x y && e y b)).map (x, ·) else none) = none := by
+        simpa using hpl.1.2
+      rw [hprep, happ, hrep0, hins0] at hrep
+      simp only [Option.map_eq_some_iff] at hrep
+      obtain ⟨ys₁, hrep₁, rfl⟩ := hrep
+      rcases ih (some l) r0 tail ys₁ hpl.2 hrep₁ with
+        ⟨l_last, init, v₁, v₂, hls_eq, hys₁_eq, hv1, hv2, h1, h2, h3, h4, h5, h6, h7⟩ |
+        ⟨ys', hrep', hys₁_eq, hloc⟩
+      · left
+        exact ⟨l_last, l :: init, v₁, v₂, by simp [hls_eq], by simp [hys₁_eq], hv1, hv2, h1, h2, h3, h4, h5, h6, h7⟩
+      · right
+        have hgl_eq : (l :: l' :: ls').getLast?.or prior = (l' :: ls').getLast?.or (some l) := by
+          obtain ⟨z, hz⟩ : ∃ z, (l' :: ls').getLast? = some z :=
+            ⟨(l' :: ls').getLast (by simp), List.getLast?_eq_some_getLast (by simp)⟩
+          simp [List.getLast?_cons_cons, hz]
+        refine ⟨ys', by rw [hgl_eq]; exact hrep', by simp [hys₁_eq], ?_⟩
+        intro l_last hl_last
+        have hl_last' : (l' :: ls').getLast? = some l_last := by simpa [List.getLast?_cons_cons] using hl_last
+        have hres := hloc l_last hl_last'
+        have hdl_eq : (l :: l' :: ls').dropLast.getLast?.or prior = (l' :: ls').dropLast.getLast?.or (some l) := by
+          cases ls' with
+          | nil => simp
+          | cons l2 ls2 =>
+            obtain ⟨z, hz⟩ : ∃ z, (l' :: (l2 :: ls2).dropLast).getLast? = some z :=
+              ⟨_, List.getLast?_eq_some_getLast (by simp)⟩
+            simp [List.dropLast_cons_of_ne_nil, List.getLast?_cons_cons, hz]
+        rw [hdl_eq]
+        exact hres
+
+/-- 将一个新锁定节点追加到 `PrefixLocked` 末尾。 -/
+private theorem prefixLocked_append_one (e : LocalFractal P → LocalFractal P → Bool)
+    (allP : List (LocalFractal P)) :
+    ∀ (locked : List (LocalFractal P)) (prior : Option (LocalFractal P)) (r0 r1 : LocalFractal P),
+      PrefixLocked e allP prior locked r0 →
+      (∀ l_last, locked.getLast? = some l_last → NoLocalRepairAt e allP (locked.dropLast.getLast?.or prior) l_last r0) →
+      NoPrependReplaceAt e allP (locked.getLast?.or prior) r0 r1 →
+      PrefixLocked e allP prior (locked ++ [r0]) r1 := by
+  intro locked
+  induction locked with
+  | nil =>
+    intro prior r0 r1 _ _ hno
+    exact hno
+  | cons l ls ih =>
+    intro prior r0 r1 hpl hloc hno
+    cases ls with
+    | nil =>
+      exact ⟨hloc l (by simp), hno⟩
+    | cons l' ls' =>
+      have hgl_eq : (l :: l' :: ls').getLast?.or prior = (l' :: ls').getLast?.or (some l) := by
+        obtain ⟨z, hz⟩ : ∃ z, (l' :: ls').getLast? = some z :=
+          ⟨(l' :: ls').getLast (by simp), List.getLast?_eq_some_getLast (by simp)⟩
+        simp [List.getLast?_cons_cons, hz]
+      refine ⟨hpl.1, ih (some l) r0 r1 hpl.2 ?_ (by rw [← hgl_eq]; exact hno)⟩
+      intro l_last hl_last
+      have hres := hloc l_last (by simpa [List.getLast?_cons_cons] using hl_last)
+      have hdl_eq : (l :: l' :: ls').dropLast.getLast?.or prior = (l' :: ls').dropLast.getLast?.or (some l) := by
+        cases ls' with
+        | nil => simp
+        | cons l2 ls2 =>
+          obtain ⟨z, hz⟩ : ∃ z, (l' :: (l2 :: ls2).dropLast).getLast? = some z :=
+            ⟨_, List.getLast?_eq_some_getLast (by simp)⟩
+          simp [List.dropLast_cons_of_ne_nil, List.getLast?_cons_cons, hz]
+      rw [hdl_eq] at hres
+      exact hres
+
+/-- 带可选前驱下界的左影集合。 -/
+private def InLeftShadowBounded (A : List (LocalFractal P)) (e : LocalFractal P → LocalFractal P → Bool)
+    (lb : Option (LocalFractal P)) : List (LocalFractal P) → LocalFractal P → Prop
+  | [] => fun _ => False
+  | a :: rest =>
+      ReachShadow A e (fun v => v ∈ A ∧ penPivots.equalExtreme v a = true ∧ v.first ≤ a.first ∧ lb.all (e · v) = true) rest
+
+private theorem inLeftShadowBounded_none_iff (A : List (LocalFractal P)) (e : LocalFractal P → LocalFractal P → Bool)
+    (l : List (LocalFractal P)) (y : LocalFractal P) :
+    InLeftShadowBounded A e none l y ↔ InLeftShadow A e l y := by
+  cases l with
+  | nil => rfl
+  | cons a rest =>
+    simp only [InLeftShadowBounded, InLeftShadow, Option.all_none, and_true]
+
+private theorem inLeftShadowBounded_self (A : List (LocalFractal P)) (e : LocalFractal P → LocalFractal P → Bool) :
+    ∀ (l : List (LocalFractal P)) (lb : Option (LocalFractal P)) (p : LocalFractal P),
+      l ⊆ A → l.IsChain (EdgeRel e) → l.getLast? = some p →
+      (∀ h : l ≠ [], lb.all (e · (l.head h)) = true) →
+      InLeftShadowBounded A e lb l p := by
+  intro l lb p hsub hch hlast hlb
+  cases l with
+  | nil => simp at hlast
+  | cons a rest =>
+    suffices ∀ (xs : List (LocalFractal P)) (src : LocalFractal P → Prop) (q : LocalFractal P),
+        xs ⊆ A → xs.IsChain (EdgeRel e) → xs.getLast? = some q →
+        (∀ h : xs ≠ [], src (xs.head h)) →
+        ReachShadow A e src xs.tail q by
+      exact this (a :: rest) (fun v => v ∈ A ∧ penPivots.equalExtreme v a = true ∧ v.first ≤ a.first ∧ lb.all (e · v) = true)
+        p hsub hch hlast (fun _ => ⟨hsub (by simp), by simp [penPivots.equalExtreme], le_rfl, hlb (by simp)⟩)
+    intro xs
+    induction xs with
+    | nil => intro _ _ _ _ h _; simp at h
+    | cons x xs' ihx =>
+      intro src q hsub' hch' hlast' hsrc'
+      cases xs' with
+      | nil =>
+        have hxq : x = q := by simpa using hlast'
+        subst x; exact hsrc' (by simp)
+      | cons y ys =>
+        have hxy : e x y = true := (List.isChain_cons_cons.mp hch').1
+        exact ihx (fun v => v ∈ A ∧ penPivots.equalExtreme v y = true ∧ v.first ≤ y.first ∧ ∃ u, src u ∧ e u v = true) q
+          (fun u hu => hsub' (List.mem_cons_of_mem _ hu)) (List.isChain_cons_cons.mp hch').2 (by simpa using hlast')
+          (fun _ => ⟨hsub' (by simp), by simp [penPivots.equalExtreme], le_rfl, x, hsrc' (by simp), hxy⟩)
+
+private theorem reachShadow_replace_left {A : List (LocalFractal P)} {e : LocalFractal P → LocalFractal P → Bool}
+    {src : LocalFractal P → Prop} :
+    ∀ (l₁ : List (LocalFractal P)) (a a' : LocalFractal P) (l₂ : List (LocalFractal P)) (y : LocalFractal P),
+      penPivots.equalExtreme a' a = true → a'.first ≤ a.first →
+      ReachShadow A e src (l₁ ++ a' :: l₂) y →
+      ReachShadow A e src (l₁ ++ a :: l₂) y := by
+  intro l₁
+  induction l₁ generalizing src with
+  | nil =>
+    intro a a' l₂ y heq hle hy
+    simp only [List.nil_append, ReachShadow] at hy ⊢
+    apply reachShadow_mono _ l₂ y hy
+    intro v ⟨hv1, hv2, hv3, u, hu, huv⟩
+    have hv_eq : penPivots.equalExtreme v a = true := by
+      rw [equalExtreme_iff_r2] at hv2 heq ⊢
+      exact ⟨hv2.1.trans heq.1, hv2.2.trans heq.2⟩
+    exact ⟨hv1, hv_eq, le_trans hv3 hle, u, hu, huv⟩
+  | cons x xs ih =>
+    intro a a' l₂ y heq hle hy
+    exact ih a a' l₂ y heq hle hy
+
+private theorem inLeftShadowBounded_replace_left {A : List (LocalFractal P)} {e : LocalFractal P → LocalFractal P → Bool}
+    {lb : Option (LocalFractal P)} :
+    ∀ (l₁ : List (LocalFractal P)) (a a' : LocalFractal P) (l₂ : List (LocalFractal P)) (y : LocalFractal P),
+      penPivots.equalExtreme a' a = true → a'.first ≤ a.first →
+      InLeftShadowBounded A e lb (l₁ ++ a' :: l₂) y →
+      InLeftShadowBounded A e lb (l₁ ++ a :: l₂) y := by
+  intro l₁ a a' l₂ y heq hle hy
+  cases l₁ with
+  | nil =>
+    simp only [List.nil_append, InLeftShadowBounded] at hy ⊢
+    apply reachShadow_mono _ l₂ y hy
+    intro v ⟨hv1, hv2, hv3, hv4⟩
+    have hv_eq : penPivots.equalExtreme v a = true := by
+      rw [equalExtreme_iff_r2] at hv2 heq ⊢
+      exact ⟨hv2.1.trans heq.1, hv2.2.trans heq.2⟩
+    exact ⟨hv1, hv_eq, le_trans hv3 hle, hv4⟩
+  | cons x xs =>
+    simp only [List.cons_append, InLeftShadowBounded] at hy ⊢
+    exact reachShadow_replace_left xs a a' l₂ y heq hle hy
+
+private theorem inLeftShadowBounded_of_insert {policy : InitIncludePolicy} {raw : List (Bar P)}
+    {r : PenRule} {bs : List (MergedBar P)} (hnorm : klineNormalize policy raw = bs)
+    {b v₁ v₂ r₁ : LocalFractal P} {tail : List (LocalFractal P)}
+    (hb : b ∈ scanLocalFractals bs)
+    (hbr1 : ValidPenPair r bs b r₁)
+    {src : LocalFractal P → Prop} (hb_src : src b)
+    (y : LocalFractal P)
+    (hy : InLeftShadowBounded (scanLocalFractals bs) (fun u v => decide (ValidPenPair r bs u v)) (some b) (v₁ :: v₂ :: r₁ :: tail) y) :
+    ReachShadow (scanLocalFractals bs) (fun u v => decide (ValidPenPair r bs u v)) src (r₁ :: tail) y := by
+  set allP := scanLocalFractals bs
+  set e : LocalFractal P → LocalFractal P → Bool := fun u v => decide (ValidPenPair r bs u v)
+  simp only [InLeftShadowBounded, ReachShadow] at hy ⊢
+  apply reachShadow_mono _ tail y hy
+  intro y1 ⟨hy1_all, hy1_eq, hy1_le, u2, ⟨hu2_all, _, _, u1, ⟨_, _, _, hbu1⟩, hu12⟩, hu2_y1⟩
+  have hbu1_vp : ValidPenPair r bs b u1 := of_decide_eq_true (by simpa [e] using hbu1)
+  have hu12_vp : ValidPenPair r bs u1 u2 := of_decide_eq_true hu12
+  have hu2y1_vp : ValidPenPair r bs u2 y1 := of_decide_eq_true hu2_y1
+  have hbu2_le : b.first ≤ u2.first := by have := hbu1_vp.2.1; have := hu12_vp.2.1; omega
+  have hbu2_kind : b.kind = u2.kind := by
+    have h1 := hbu1_vp.1; have h2 := hu12_vp.1
+    cases hb1 : b.kind <;> cases h1' : u1.kind <;> cases h2' : u2.kind <;> simp_all
+  obtain ⟨hy1k, hy1e⟩ := (equalExtreme_iff_r2 y1 r₁).mp hy1_eq
+  have hby1 : ValidPenPair r bs b y1 :=
+    validPenPair_left_crossing hnorm hb hu2_all hbu2_kind hy1k hbu2_le hy1_le hy1e hbr1 hu2y1_vp
+  exact ⟨hy1_all, hy1_eq, hy1_le, b, hb_src, decide_eq_true hby1⟩
+
+private theorem inLeftShadowBounded_gt_lb {r : PenRule} {bs : List (MergedBar P)}
+    {b : LocalFractal P} {l : List (LocalFractal P)} (hl : l ≠ []) (y : LocalFractal P)
+    (hy : InLeftShadowBounded (scanLocalFractals bs) (fun u v => decide (ValidPenPair r bs u v)) (some b) l y) :
+    b.first < y.first := by
+  cases l with
+  | nil => exact absurd rfl hl
+  | cons a rest =>
+    suffices ∀ (xs : List (LocalFractal P)) (src : LocalFractal P → Prop) (q : LocalFractal P),
+        (∀ u, src u → b.first < u.first) →
+        ReachShadow (scanLocalFractals bs) (fun u v => decide (ValidPenPair r bs u v)) src xs q →
+        b.first < q.first by
+      apply this rest _ y _ hy
+      intro u ⟨_, _, _, hbu⟩
+      have hvp : ValidPenPair r bs b u := of_decide_eq_true (by simpa using hbu)
+      have := hvp.2.1; omega
+    intro xs
+    induction xs with
+    | nil => intro src q hsrc hq; exact hsrc q hq
+    | cons x xs' ihx =>
+      intro src q hsrc hq
+      apply ihx _ q _ hq
+      intro v ⟨_, _, _, u, hu, huv⟩
+      have hvp : ValidPenPair r bs u v := of_decide_eq_true huv
+      have := hsrc u hu; have := hvp.2.1; omega
+
+/-- 在归一化 K 线列上，对 `tie = .preferEarlier`，`saturatePivots` 保持末端点落入折栈顶簇 `c_top`。 -/
+private theorem penRepair_preferEarlier_tail_step {policy : InitIncludePolicy} {raw : List (Bar P)}
+    {r : PenRule} {bs : List (MergedBar P)} (hnorm : klineNormalize policy raw = bs)
+    {c_top prev : PenPivotCluster P} {below' : List (PenPivotCluster P)}
+    (hst_inv : StackInv (scanLocalFractals bs) (fun x y => decide (ValidPenPair r bs x y)) (c_top :: prev :: below'))
+    (htop_no_out : ∀ m ∈ c_top.first :: c_top.laterRev, ∀ w ∈ scanLocalFractals bs,
+      decide (ValidPenPair r bs m.1 w) = false)
+    (hmem_top : ∀ x ∈ scanLocalFractals bs, penPivots.equalExtreme x c_top.first.1 = true →
+      (∃ u ∈ prev.first :: prev.laterRev, decide (ValidPenPair r bs u.1 x) = true) →
+      ∃ m ∈ c_top.first :: c_top.laterRev, m.1 = x)
+    (hbelow_cons_no_bet : ∀ u x, u ∈ prev.first :: prev.laterRev → x ∈ scanLocalFractals bs →
+      decide (ValidPenPair r bs u.1 x) = true → penPivots.betterExtreme x c_top.first.1 = false)
+    (pref : List (LocalFractal P)) (r0 : LocalFractal P) (rest_tl : List (LocalFractal P))
+    (a : LocalFractal P) (lb : Option (LocalFractal P))
+    (ma : LocalFractal P × List (LocalFractal P))
+    (hma : ma ∈ c_top.first :: c_top.laterRev) (hma1 : ma.1 = a)
+    (ha_eq_top : penPivots.equalExtreme a c_top.first.1 = true)
+    (ha_mem : a ∈ scanLocalFractals bs)
+    (hrest_sub : r0 :: rest_tl ⊆ scanLocalFractals bs)
+    (hrest_a_ch : ((r0 :: rest_tl) ++ [a]).IsChain (EdgeRel (fun x y => decide (ValidPenPair r bs x y))))
+    (hrest_ch : (r0 :: rest_tl).IsChain (EdgeRel (fun x y => decide (ValidPenPair r bs x y))))
+    (hlb_ok : match lb with
+      | none => pref = [] → ∀ r0', (r0 :: rest_tl).head? = some r0' → ∀ x ∈ scanLocalFractals bs,
+          x.first ≤ r0'.first → penPivots.betterExtreme x r0' = false
+      | some b => pref.getLast? = some b ∧ ∀ r0', (r0 :: rest_tl).head? = some r0' →
+          PrefixLocked (fun x y => decide (ValidPenPair r bs x y)) (scanLocalFractals bs) none pref r0')
+    (hsh_ok : ∀ y, InLeftShadowBounded (scanLocalFractals bs) (fun x y => decide (ValidPenPair r bs x y)) lb (r0 :: rest_tl) y →
+      decide (ValidPenPair r bs y a) = true →
+      ∃ u ∈ prev.first :: prev.laterRev, u.1.first ≤ y.first ∧ decide (ValidPenPair r bs u.1 a) = true)
+    (prior_r : Option (LocalFractal P)) (ys_r : List (LocalFractal P))
+    (hpr_eq : prior_r = pref.getLast?)
+    (hpref_last : ∀ l_last, pref.getLast? = some l_last → ValidPenPair r bs l_last r0 ∧
+      NoLocalRepairAt (fun x y => decide (ValidPenPair r bs x y)) (scanLocalFractals bs) pref.dropLast.getLast? l_last r0)
+    (hpref_lock : PrefixLocked (fun x y => decide (ValidPenPair r bs x y)) (scanLocalFractals bs) none pref r0)
+    (hrep_r : penPivots.penRepair .preferEarlier (fun x y => decide (ValidPenPair r bs x y)) (scanLocalFractals bs) prior_r ((r0 :: rest_tl) ++ [a]) = some ys_r) :
+    let allP := scanLocalFractals bs
+    let e : LocalFractal P → LocalFractal P → Bool := fun x y => decide (ValidPenPair r bs x y)
+    (∃ m ∈ c_top.first :: c_top.laterRev, (pref ++ ys_r).getLast? = some m.1) ∧
+    (∃ (pref' rest' : List (LocalFractal P)) (a' : LocalFractal P) (lb' : Option (LocalFractal P)),
+      pref ++ ys_r = pref' ++ rest' ++ [a'] ∧
+      rest' ≠ [] ∧
+      (match lb' with
+        | none => pref' = [] → ∀ r0', rest'.head? = some r0' → ∀ x ∈ allP, x.first ≤ r0'.first → penPivots.betterExtreme x r0' = false
+        | some b => pref'.getLast? = some b ∧ ∀ r0', rest'.head? = some r0' → PrefixLocked e allP none pref' r0') ∧
+      (∀ y, InLeftShadowBounded allP e lb' rest' y → e y a' = true →
+        ∃ u ∈ prev.first :: prev.laterRev, u.1.first ≤ y.first ∧ e u.1 a' = true)) := by
+  intro allP e
+  suffices ∀ (cur done : List (LocalFractal P)) (out : List (LocalFractal P)),
+      r0 :: rest_tl = done ++ cur →
+      PrefixLocked e allP none (pref ++ done) ((cur ++ [a]).head (by simp)) →
+      (∀ l_last, (pref ++ done).getLast? = some l_last →
+        ValidPenPair r bs l_last ((cur ++ [a]).head (by simp)) ∧
+        NoLocalRepairAt e allP (pref ++ done).dropLast.getLast? l_last ((cur ++ [a]).head (by simp))) →
+      penPivots.penRepair .preferEarlier e allP (pref ++ done).getLast? (cur ++ [a]) = some out →
+      (∃ m ∈ c_top.first :: c_top.laterRev, (pref ++ done ++ out).getLast? = some m.1) ∧
+      (∃ (pref' rest' : List (LocalFractal P)) (a' : LocalFractal P) (lb' : Option (LocalFractal P)),
+        pref ++ done ++ out = pref' ++ rest' ++ [a'] ∧
+        rest' ≠ [] ∧
+        (match lb' with
+          | none => pref' = [] → ∀ r0', rest'.head? = some r0' → ∀ x ∈ allP, x.first ≤ r0'.first → penPivots.betterExtreme x r0' = false
+          | some b => pref'.getLast? = some b ∧ ∀ r0', rest'.head? = some r0' → PrefixLocked e allP none pref' r0') ∧
+        (∀ y, InLeftShadowBounded allP e lb' rest' y → e y a' = true →
+          ∃ u ∈ prev.first :: prev.laterRev, u.1.first ≤ y.first ∧ e u.1 a' = true)) by
+    have h := this (r0 :: rest_tl) [] ys_r (by simp only [List.nil_append])
+      (by simpa only [List.append_nil, List.cons_append, List.head_cons] using hpref_lock)
+      (by simpa only [List.append_nil, List.cons_append, List.head_cons] using hpref_last)
+      (by simpa only [List.append_nil, hpr_eq] using hrep_r)
+    simpa only [List.append_nil] using h
+  intro cur
+  induction cur with
+  | nil =>
+    -- Reached `[a]`! `r0 :: rest_tl = done`, so `p := done.getLast` is in `InLeftShadowBounded`!
+    intro done out hdone_eq hpl_d hlast_d hrep_a
+    have hdone_ne : done ≠ [] := by intro h; rw [h, List.append_nil] at hdone_eq; cases hdone_eq
+    obtain ⟨d_init, p, hdone_snoc⟩ : ∃ d_init p, done = d_init ++ [p] :=
+      ⟨done.dropLast, done.getLast hdone_ne, (List.dropLast_append_getLast hdone_ne).symm⟩
+    have hp_last : (pref ++ done).getLast? = some p := by
+      rw [hdone_snoc, ← List.append_assoc, List.getLast?_append_of_ne_nil _ (by simp)]; simp
+    have hp_mem : p ∈ allP := hrest_sub (by rw [hdone_eq, hdone_snoc]; simp)
+    have hpa_vp : ValidPenPair r bs p a := (hlast_d p hp_last).1
+    have hp_sh : InLeftShadowBounded allP e lb (r0 :: rest_tl) p := by
+      apply inLeftShadowBounded_self allP e (r0 :: rest_tl) lb p hrest_sub hrest_ch
+      · rw [hdone_eq, List.append_nil, hdone_snoc, List.getLast?_append_of_ne_nil _ (by simp)]; simp
+      · intro _
+        cases lb with
+        | none => rfl
+        | some b =>
+          have hpb : pref.getLast? = some b := hlb_ok.1
+          have hbr0 : ValidPenPair r bs b r0 := (hpref_last b hpb).1
+          exact decide_eq_true hbr0
+    obtain ⟨u_p, hu_p, hup_le, hupa⟩ := hsh_ok p hp_sh (decide_eq_true hpa_vp)
+    have hu_p_all : u_p.1 ∈ allP := (hst_inv prev (by simp) u_p hu_p).1
+    -- `append` at `[a]` is impossible!
+    have happ_none : (if ([] : List (LocalFractal P)).head?.isNone then (a :: allP).findSome? (fun x =>
+        if penPivots.equalExtreme x a && (pref ++ done).getLast?.all (e · x) then
+          (allP.find? (e x ·)).map (x, ·)
+        else none) else none) = none := by
+      simp only [List.head?_nil, Option.isNone_none, ↓reduceIte]
+      apply list_findSome?_eq_none_iff_r2.mpr
+      intro x hx_mem
+      have hx_all : x ∈ allP := by rcases List.mem_cons.mp hx_mem with rfl | h <;> assumption
+      by_cases hcond : (penPivots.equalExtreme x a && (pref ++ done).getLast?.all (e · x)) = true
+      · simp only [hcond, ↓reduceIte]
+        obtain ⟨hxa, hpr_x⟩ := Bool.and_eq_true _ _ |>.mp hcond
+        have hpx : ValidPenPair r bs p x := of_decide_eq_true (by simpa [hp_last, e] using hpr_x)
+        have hux : ValidPenPair r bs u_p.1 x :=
+          validPenPair_pullback_left hnorm hu_p_all hp_mem ha_mem hx_all hup_le (of_decide_eq_true hupa) hpa_vp hpx (Or.inl hxa)
+        have hxeq_top : penPivots.equalExtreme x c_top.first.1 = true := by
+          rw [equalExtreme_iff_r2] at hxa ha_eq_top ⊢; exact ⟨hxa.1.trans ha_eq_top.1, hxa.2.trans ha_eq_top.2⟩
+        obtain ⟨mx, hmx, hmx1⟩ := hmem_top x hx_all hxeq_top ⟨u_p, hu_p, decide_eq_true hux⟩
+        have hfz : allP.find? (e x ·) = none :=
+          list_find?_eq_none_iff_r2.mpr (fun w hw => hmx1 ▸ htop_no_out mx hmx w hw)
+        rw [hfz]; rfl
+      · simp only [Bool.eq_false_iff.mpr hcond, Bool.false_eq_true, ↓reduceIte]
+    simp only [List.nil_append] at hrep_a
+    unfold penPivots.penRepair at hrep_a
+    dsimp only at hrep_a
+    have hprep_none : (if (pref ++ done).getLast?.isNone then (a :: allP).findSome? (fun x =>
+        if penPivots.equalExtreme x a && ([] : List (LocalFractal P)).head?.all (e x ·) then
+          (allP.find? (e · x)).map (·, x) else none) else none) = none := by
+      simp [hp_last]
+    rw [hprep_none, happ_none] at hrep_a
+    dsimp only at hrep_a
+    split at hrep_a
+    · -- `replace` at `a` -> `[a']`!
+      rename_i _ a' hfind
+      cases Option.some.inj hrep_a
+      obtain ⟨ha'_all, hcond⟩ := list_find?_eq_some_mem_r2 hfind
+      obtain ⟨h1, _⟩ := Bool.and_eq_true _ _ |>.mp hcond
+      obtain ⟨hpref_a', hpr_a'⟩ := Bool.and_eq_true _ _ |>.mp h1
+      have hpa' : ValidPenPair r bs p a' := of_decide_eq_true (by simpa [hp_last, e] using hpr_a')
+      have ha'a_or : penPivots.equalExtreme a' a = true ∨ penPivots.betterExtreme a' a = true := by
+        simp only [penPivots.preferPivot, ↓reduceIte, Bool.or_eq_true, Bool.and_eq_true] at hpref_a'
+        rcases hpref_a' with hbet | ⟨heq, _⟩
+        · exact Or.inr hbet
+        · exact Or.inl heq
+      have hua' : ValidPenPair r bs u_p.1 a' :=
+        validPenPair_pullback_left hnorm hu_p_all hp_mem ha_mem ha'_all hup_le (of_decide_eq_true hupa) hpa_vp hpa' ha'a_or
+      have hnbet_top := hbelow_cons_no_bet u_p a' hu_p ha'_all (decide_eq_true hua')
+      have hnbet_a : penPivots.betterExtreme a' a = false := by
+        by_contra hne
+        have hb := Bool.eq_true_of_not_eq_false hne
+        have hb' := betterExtreme_of_eq_right hb ha_eq_top
+        simp [hnbet_top] at hb'
+      have ha'a_eq : penPivots.equalExtreme a' a = true := by
+        rcases ha'a_or with heq | hbet
+        · exact heq
+        · simp [hnbet_a] at hbet
+      have ha'_lt : a'.first < a.first := by
+        simp only [penPivots.preferPivot, hnbet_a, ↓reduceIte, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq] at hpref_a'
+        exact hpref_a'.2
+      have ha'_eq_top : penPivots.equalExtreme a' c_top.first.1 = true := by
+        rw [equalExtreme_iff_r2] at ha'a_eq ha_eq_top ⊢; exact ⟨ha'a_eq.1.trans ha_eq_top.1, ha'a_eq.2.trans ha_eq_top.2⟩
+      obtain ⟨ma', hma', hma'1⟩ := hmem_top a' ha'_all ha'_eq_top ⟨u_p, hu_p, decide_eq_true hua'⟩
+      refine ⟨⟨ma', hma', by rw [List.append_assoc, List.getLast?_append_of_ne_nil _ (by simp)]; simp [hma'1]⟩,
+        pref, r0 :: rest_tl, a', lb, ?_, by simp, hlb_ok, ?_⟩
+      · rw [hdone_eq, List.append_nil]
+      · -- Check `(iv)` for `a'`: for any `y ∈ InLeftShadowBounded ... (r0 :: rest_tl)` with `e y a' = true`!
+        intro y hy_sh hya'
+        have hy_vp : ValidPenPair r bs y a' := of_decide_eq_true hya'
+        -- Since `y ∈ InLeftShadowBounded` of `done = d_init ++ [p]`, `equalExtreme y p = true`!
+        have hyp_eq : penPivots.equalExtreme y p = true := by
+          have hdone_r : r0 :: rest_tl = d_init ++ [p] := by rw [hdone_eq, List.append_nil, hdone_snoc]
+          cases d_init with
+          | nil =>
+            simp only [List.nil_append] at hdone_r
+            rw [hdone_r] at hy_sh
+            exact hy_sh.2.1
+          | cons d0 ds =>
+            simp only [List.cons_append] at hdone_r
+            rw [hdone_r] at hy_sh
+            simp only [InLeftShadowBounded] at hy_sh
+            rw [reachShadow_append] at hy_sh
+            exact hy_sh.2.1
+        have hpa'_le : p.first ≤ a'.first := by have := hpa'.2.1; omega
+        have hya_vp : ValidPenPair r bs y a :=
+          validPenPair_bridge_left_or_better hnorm ha'_all ha_mem ((equalExtreme_iff_r2 a' a).mp ha'a_eq).1
+            hpa'_le (le_of_lt ha'_lt) hy_vp hpa_vp (Or.inl hyp_eq)
+        obtain ⟨uy, huy, huy_le, huy_a⟩ := hsh_ok y hy_sh (decide_eq_true hya_vp)
+        have huy_all : uy.1 ∈ allP := (hst_inv prev (by simp) uy huy).1
+        have hy_all : y ∈ allP := by
+          have hdone_r : r0 :: rest_tl = d_init ++ [p] := by rw [hdone_eq, List.append_nil, hdone_snoc]
+          cases d_init with
+          | nil => simp only [List.nil_append] at hdone_r; rw [hdone_r] at hy_sh; exact hy_sh.1
+          | cons d0 ds =>
+            simp only [List.cons_append] at hdone_r; rw [hdone_r] at hy_sh
+            simp only [InLeftShadowBounded] at hy_sh; rw [reachShadow_append] at hy_sh; exact hy_sh.1
+        have huy_a' : ValidPenPair r bs uy.1 a' :=
+          validPenPair_pullback_left hnorm huy_all hy_all ha_mem ha'_all huy_le
+            (of_decide_eq_true huy_a) hya_vp hy_vp (Or.inl ha'a_eq)
+        exact ⟨uy, huy, huy_le, decide_eq_true huy_a'⟩
+    · simp [penPivots.penRepair] at hrep_a
+  | cons c cs ih =>
+    intro done out hdone_eq hpl_d hlast_d hrep_c
+    simp only [List.cons_append] at hrep_c
+    unfold penPivots.penRepair at hrep_c
+    dsimp only at hrep_c
+    have hc_mem : c ∈ allP := hrest_sub (by rw [hdone_eq]; simp)
+    have hnext_head : ((cs ++ [a]).head (by simp)) = match cs with | [] => a | c' :: _ => c' := by
+      cases cs <;> rfl
+    have hc_next_vp : ValidPenPair r bs c ((cs ++ [a]).head (by simp)) := by
+      have hch_d : ((done ++ c :: cs) ++ [a]).IsChain (EdgeRel e) := hdone_eq ▸ hrest_a_ch
+      rw [List.append_assoc] at hch_d
+      have hch_c : (c :: (cs ++ [a])).IsChain (EdgeRel e) := (List.isChain_append.mp hch_d).2.1
+      cases hcs : cs with
+      | nil =>
+        rw [hcs] at hch_c; exact of_decide_eq_true (List.isChain_cons_cons.mp hch_c).1
+      | cons c' cs' =>
+        rw [hcs] at hch_c; exact of_decide_eq_true (List.isChain_cons_cons.mp hch_c).1
+    split at hrep_c
+    · -- `prepend` at `c`: only possible when `pref ++ done = []`, so `pref = []`, `done = []`, `c = r0`, `cs = rest_tl`, `lb = none`!
+      rename_i _ _ q c' hprep
+      cases Option.some.inj hrep_c
+      have hpd_nil : pref ++ done = [] := by
+        cases hpd : pref ++ done with
+        | nil => rfl
+        | cons z zs =>
+          have hgl : (pref ++ done).getLast? = some ((z :: zs).getLast (by simp)) := by
+            rw [hpd]; exact List.getLast?_eq_some_getLast (by simp)
+          simp [hgl] at hprep
+      have hpref_nil : pref = [] := (List.append_eq_nil_iff.mp hpd_nil).1
+      have hdone_nil : done = [] := (List.append_eq_nil_iff.mp hpd_nil).2
+      subst hpref_nil; subst hdone_nil
+      have hcr0 : r0 = c := (List.cons.inj hdone_eq).1
+      have hcsr : rest_tl = cs := (List.cons.inj hdone_eq).2
+      subst c; subst cs
+      have hlb_none : lb = none := by
+        cases lb with
+        | none => rfl
+        | some b => exact absurd hlb_ok.1 (by simp)
+      subst hlb_none
+      simp only [List.nil_append, List.getLast?_nil, Option.isNone_none, ↓reduceIte] at hprep
+      obtain ⟨x, hx_mem, hfx⟩ := list_findSome?_eq_some_mem_r2 hprep
+      have hx_all : x ∈ allP := by rcases List.mem_cons.mp hx_mem with rfl | h <;> assumption
+      split at hfx
+      · rename_i hcond
+        obtain ⟨hxr0, hx_nxt⟩ := Bool.and_eq_true _ _ |>.mp hcond
+        simp only [Option.map_eq_some_iff] at hfx
+        obtain ⟨_, _, hyx⟩ := hfx
+        have hc'_eq : c' = x := congrArg Prod.snd hyx.symm
+        subst c'
+        refine ⟨⟨ma, hma, by rw [List.nil_append, List.nil_append, List.getLast?_cons_cons, ← List.cons_append, List.getLast?_append_of_ne_nil _ (by simp)]; simp [hma1]⟩,
+          [q], x :: rest_tl, a, none, by simp, by simp, (fun h => by cases h), ?_⟩
+        intro y hy_sh hya
+        rw [inLeftShadowBounded_none_iff] at hy_sh
+        cases rest_tl with
+        | nil =>
+          simp only [InLeftShadow, ReachShadow] at hy_sh
+          obtain ⟨hy_all, hy_eq_x, _⟩ := hy_sh
+          by_cases hyr0 : y.first ≤ r0.first
+          · have hy_eq_r0 : penPivots.equalExtreme y r0 = true := by
+              rw [equalExtreme_iff_r2] at hy_eq_x hxr0 ⊢; exact ⟨hy_eq_x.1.trans hxr0.1, hy_eq_x.2.trans hxr0.2⟩
+            exact hsh_ok y (by rw [inLeftShadowBounded_none_iff]; exact ⟨hy_all, hy_eq_r0, hyr0⟩) hya
+          · have hr0_sh : InLeftShadowBounded allP e none [r0] r0 :=
+              ⟨hc_mem, by simp [penPivots.equalExtreme], le_rfl, rfl⟩
+            obtain ⟨u, hu, hu_le, hua⟩ := hsh_ok r0 hr0_sh (decide_eq_true hc_next_vp)
+            exact ⟨u, hu, le_trans hu_le (by omega), hua⟩
+        | cons r1 rs =>
+          have hhy : ReachShadow allP e (fun v => v ∈ allP ∧ penPivots.equalExtreme v r1 = true ∧ v.first ≤ r1.first ∧
+              ∃ w, (w ∈ allP ∧ penPivots.equalExtreme w r0 = true ∧ w.first ≤ r0.first) ∧ e w v = true) rs y := by
+            simp only [InLeftShadow, ReachShadow] at hy_sh
+            apply reachShadow_mono _ rs y hy_sh
+            intro v ⟨hv_all, hv_eq, hv_le, w, ⟨hw_all, hw_eq_x, _⟩, hwv⟩
+            have hw_eq_r0 : penPivots.equalExtreme w r0 = true := by
+              rw [equalExtreme_iff_r2] at hw_eq_x hxr0 ⊢; exact ⟨hw_eq_x.1.trans hxr0.1, hw_eq_x.2.trans hxr0.2⟩
+            by_cases hwr0 : w.first ≤ r0.first
+            · exact ⟨hv_all, hv_eq, hv_le, w, ⟨hw_all, hw_eq_r0, hwr0⟩, hwv⟩
+            · obtain ⟨hwk, hwe⟩ := (equalExtreme_iff_r2 w r0).mp hw_eq_r0
+              obtain ⟨hvk, hve⟩ := (equalExtreme_iff_r2 v r1).mp hv_eq
+              have hr0v : ValidPenPair r bs r0 v :=
+                validPenPair_left_crossing hnorm hc_mem hw_all hwk.symm hvk (by omega) hv_le hve hc_next_vp (of_decide_eq_true hwv)
+              exact ⟨hv_all, hv_eq, hv_le, r0, ⟨hc_mem, by simp [penPivots.equalExtreme], le_rfl⟩, decide_eq_true hr0v⟩
+          exact hsh_ok y (by rw [inLeftShadowBounded_none_iff]; exact hhy) hya
+      · cases hfx
+    · -- `append` impossible since `(cs ++ [a]).head?.isNone = false`
+      rename_i _ _ _ _ happ _
+      have hne : (cs ++ [a]) ≠ [] := by simp
+      cases hcsa : cs ++ [a] with
+      | nil => exact absurd hcsa hne
+      | cons _ _ => rw [hcsa] at happ; simp at happ
+    · rename_i hprep_none' happ_none'
+      split at hrep_c
+      · -- `replace` at `c` -> `x :: cs ++ [a]`!
+        rename_i _ x hfind
+        cases Option.some.inj hrep_c
+        obtain ⟨hx_all, hcond⟩ := list_find?_eq_some_mem_r2 hfind
+        obtain ⟨h1, hx_nxt⟩ := Bool.and_eq_true _ _ |>.mp hcond
+        obtain ⟨hpref_x, hpr_x⟩ := Bool.and_eq_true _ _ |>.mp h1
+        have hx_nxt_vp : ValidPenPair r bs x ((cs ++ [a]).head (by simp)) := by
+          cases cs with
+          | nil =>
+            exact of_decide_eq_true (show e x a = true from by simpa only [List.nil_append, List.head?_cons, Option.all_some] using hx_nxt)
+          | cons c' cs' =>
+            exact of_decide_eq_true (show e x c' = true from by simpa only [List.cons_append, List.head?_cons, Option.all_some] using hx_nxt)
+        -- Show `betterExtreme x c = false`!
+        have hnbet_xc : penPivots.betterExtreme x c = false := by
+          by_cases hxc_le : x.first ≤ c.first
+          · cases hpd : (pref ++ done).getLast? with
+            | some q =>
+              have hqc : ValidPenPair r bs q c := (hlast_d q hpd).1
+              have hqx : ValidPenPair r bs q x :=
+                of_decide_eq_true (by rw [hpd] at hpr_x; simpa only [Option.all_some] using hpr_x)
+              have hqx_le : q.first ≤ x.first := by have := hqx.2.1; omega
+              exact validPenPair_not_better_right_between hqc hx_all hqx_le hxc_le
+            | none =>
+              have hpd_nil : pref ++ done = [] := List.getLast?_eq_none_iff.mp hpd
+              have hpref_nil : pref = [] := (List.append_eq_nil_iff.mp hpd_nil).1
+              have hdone_nil : done = [] := (List.append_eq_nil_iff.mp hpd_nil).2
+              have hcr0 : r0 = c := by rw [hdone_nil] at hdone_eq; exact (List.cons.inj hdone_eq).1
+              have hlb_none : lb = none := by
+                cases lb with
+                | none => rfl
+                | some b => rw [hpref_nil] at hlb_ok; simp at hlb_ok
+              rw [hlb_none] at hlb_ok
+              exact hcr0 ▸ hlb_ok hpref_nil r0 rfl x hx_all (hcr0 ▸ hxc_le)
+          · have hxn_le : x.first ≤ ((cs ++ [a]).head (by simp)).first := by have := hx_nxt_vp.2.1; omega
+            exact validPenPair_not_better_left_between hc_next_vp hx_all (by omega) hxn_le
+        have hxc_eq : penPivots.equalExtreme x c = true := by
+          simp only [penPivots.preferPivot, hnbet_xc, ↓reduceIte, Bool.false_or, Bool.and_eq_true] at hpref_x
+          exact hpref_x.1
+        have hxc_lt : x.first < c.first := by
+          simp only [penPivots.preferPivot, hnbet_xc, ↓reduceIte, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq] at hpref_x
+          exact hpref_x.2
+        refine ⟨⟨ma, hma, by
+            have hgl : (pref ++ done ++ x :: (cs ++ [a])).getLast? =
+                ((pref ++ done ++ x :: cs) ++ [a]).getLast? := by
+              simp only [List.append_assoc, List.cons_append]
+            rw [hgl, List.getLast?_append_of_ne_nil _ (by simp)]
+            simp [hma1]⟩,
+          pref, done ++ x :: cs, a, lb, ?_, by simp, ?_, ?_⟩
+        · simp [List.append_assoc]
+        · cases lb with
+          | none =>
+            intro hpref_nil r0' hr0' x' hx' hx'_le
+            cases done with
+            | nil =>
+              have hxr0' : x = r0' := by simpa using hr0'
+              subst r0'
+              have hcr0 : r0 = c := by simpa using (List.cons.inj hdone_eq).1
+              have hnb := hlb_ok hpref_nil r0 rfl x' hx' (by rw [hcr0]; omega)
+              rw [hcr0] at hnb
+              by_contra hne
+              have hb := Bool.eq_true_of_not_eq_false hne
+              have hb' := betterExtreme_of_eq_right hb hxc_eq
+              simp [hnb] at hb'
+            | cons d0 ds =>
+              have hd0r0 : r0 = d0 := by simpa using (List.cons.inj hdone_eq).1
+              have hd0r0' : d0 = r0' := by simpa using hr0'
+              subst r0'; rw [← hd0r0] at hx'_le ⊢; exact hlb_ok hpref_nil r0 rfl x' hx' hx'_le
+          | some b =>
+            refine ⟨hlb_ok.1, fun r0' hr0' => ?_⟩
+            cases done with
+            | nil =>
+              have hxr0' : x = r0' := by simpa using hr0'
+              subst r0'
+              have hcr0 : r0 = c := by simpa using (List.cons.inj hdone_eq).1
+              apply prefixLocked_shrink_right hnorm pref none hc_mem hx_all
+                ((equalExtreme_iff_r2 x c).mp hxc_eq).1 (le_of_lt hxc_lt)
+              · intro l hl
+                have hl' : (pref ++ []).getLast? = some l := by simpa using hl
+                have hlx_e : e l x = true := by rw [hl'] at hpr_x; simpa only [Option.all_some] using hpr_x
+                exact ⟨of_decide_eq_true hlx_e, (hlast_d l hl').1⟩
+              · exact hcr0 ▸ hlb_ok.2 r0 rfl
+            | cons d0 ds =>
+              have hd0r0 : r0 = d0 := by simpa using (List.cons.inj hdone_eq).1
+              have hd0r0' : d0 = r0' := by simpa using hr0'
+              subst r0'; rw [← hd0r0]; exact hlb_ok.2 r0 rfl
+        · intro y hy_sh hya
+          have hy_old : InLeftShadowBounded allP e lb (r0 :: rest_tl) y := by
+            rw [hdone_eq]
+            exact inLeftShadowBounded_replace_left done c x cs y hxc_eq (le_of_lt hxc_lt) hy_sh
+          exact hsh_ok y hy_old hya
+      · rename_i hfind_none
+        split at hrep_c
+        · -- `insertions` between `c` and `(cs ++ [a]).head` -> `c :: u :: v :: cs ++ [a]`!
+          rename_i _ u v hins
+          cases Option.some.inj hrep_c
+          have hcsa_head : (cs ++ [a]).head? = some ((cs ++ [a]).head (by simp)) := by
+            cases cs <;> rfl
+          rw [hcsa_head, Option.bind_some] at hins
+          obtain ⟨x, hx_int, hfx⟩ := list_findSome?_eq_some_mem_r2 hins
+          obtain ⟨hx_all, hx_flt⟩ := List.mem_filter.mp hx_int
+          obtain ⟨hcx, hxn⟩ := Bool.and_eq_true _ _ |>.mp hx_flt
+          split at hfx
+          · rename_i hecx
+            simp only [Option.map_eq_some_iff] at hfx
+            obtain ⟨y, hy_find, hxy⟩ := hfx
+            obtain ⟨hy_int, hy_cond⟩ := list_find?_eq_some_mem_r2 hy_find
+            obtain ⟨hy_all, hy_flt⟩ := List.mem_filter.mp hy_int
+            obtain ⟨hcy, hyn⟩ := Bool.and_eq_true _ _ |>.mp hy_flt
+            obtain ⟨hexy, heyn⟩ := Bool.and_eq_true _ _ |>.mp hy_cond
+            have hu_eq : u = x := congrArg Prod.fst hxy.symm
+            have hv_eq : v = y := congrArg Prod.snd hxy.symm
+            subst u; subst v
+            -- `pref ++ done ++ [c]` is now `PrefixLocked` with `x`!!
+            have hno_c_next : NoPrependReplaceAt e allP (pref ++ done).getLast? c ((cs ++ [a]).head (by simp)) := by
+              constructor
+              · intro hpi
+                have hprep0 : (if (pref ++ done).getLast?.isNone then (c :: allP).findSome? (fun x =>
+                    if penPivots.equalExtreme x c && (cs ++ [a]).head?.all (e x ·) then
+                      (allP.find? (e · x)).map (·, x) else none) else none) = none := by
+                  cases hf : (if (pref ++ done).getLast?.isNone then (c :: allP).findSome? (fun x =>
+                      if penPivots.equalExtreme x c && (cs ++ [a]).head?.all (e x ·) then
+                        (allP.find? (e · x)).map (·, x) else none) else none) with
+                  | none => rfl
+                  | some xy => exact absurd hf (hprep_none' xy.1 xy.2)
+                simpa only [hpi, Option.isNone_none, ↓reduceIte, hcsa_head, Option.all_some] using hprep0
+              · simpa only [hcsa_head, Option.all_some] using hfind_none
+            have hcx_vp : ValidPenPair r bs c x := of_decide_eq_true hecx
+            have hxk_eq : x.kind = ((cs ++ [a]).head (by simp)).kind := by
+              have h1 := hcx_vp.1; have h2 := hc_next_vp.1
+              cases hc1 : c.kind <;> rw [hc1] at h1 h2 <;>
+                cases hx1 : x.kind <;> rw [hx1] at h1 <;>
+                cases hn1 : ((cs ++ [a]).head (by simp)).kind <;> rw [hn1] at h2 <;>
+                first | exact absurd rfl h1 | exact absurd rfl h2
+            have hnext_mem : ((cs ++ [a]).head (by simp)) ∈ allP := by
+              cases cs with
+              | nil => exact ha_mem
+              | cons c' cs' => exact hrest_sub (by rw [hdone_eq]; simp)
+            have hno_c_x : NoPrependReplaceAt e allP (pref ++ done).getLast? c x :=
+              noPrependReplaceAt_shrink_right hnorm hnext_mem hx_all hxk_eq hcx_vp hc_next_vp
+                (le_of_lt (of_decide_eq_true hxn)) hno_c_next
+            have hpl_new : PrefixLocked e allP none (pref ++ done ++ [c]) x := by
+              apply prefixLocked_append_one e allP (pref ++ done) none c x hpl_d
+              · intro l_last hl_last; simpa using (hlast_d l_last hl_last).2
+              · simpa using hno_c_x
+            refine ⟨⟨ma, hma, by
+                have hgl : (pref ++ done ++ c :: x :: y :: (cs ++ [a])).getLast? =
+                    ((pref ++ done ++ c :: x :: y :: cs) ++ [a]).getLast? := by
+                  simp only [List.append_assoc, List.cons_append]
+                rw [hgl, List.getLast?_append_of_ne_nil _ (by simp)]
+                simp [hma1]⟩,
+              pref ++ done ++ [c], x :: y :: cs, a, some c, ?_, by simp, ?_, ?_⟩
+            · simp [List.append_assoc]
+            · refine ⟨by simp, fun r0' hr0' => ?_⟩
+              have hxr0' : x = r0' := by simpa using hr0'
+              subst r0'; exact hpl_new
+            · intro z hz_sh hza
+              cases cs with
+              | nil =>
+                -- Insertion right before `a` (`done ++ [c] = r0 :: rest_tl`): `c.first < z.first`!
+                have hcz_lt : c.first < z.first := inLeftShadowBounded_gt_lb (by simp) z hz_sh
+                have hc_sh : InLeftShadowBounded allP e lb (r0 :: rest_tl) c := by
+                  apply inLeftShadowBounded_self allP e (r0 :: rest_tl) lb c hrest_sub hrest_ch
+                  · rw [hdone_eq, List.getLast?_append_of_ne_nil _ (by simp)]; simp
+                  · intro _
+                    cases lb with
+                    | none => rfl
+                    | some b => exact decide_eq_true (hpref_last b hlb_ok.1).1
+                obtain ⟨u_c, hu_c, huc_le, huca⟩ := hsh_ok c hc_sh (decide_eq_true hc_next_vp)
+                exact ⟨u_c, hu_c, le_trans huc_le (le_of_lt hcz_lt), huca⟩
+              | cons r1 rs =>
+                -- Insertion inside `r0 :: rest_tl`: use `inLeftShadowBounded_of_insert`!
+                have hc_in_done : InLeftShadowBounded allP e lb (done ++ [c]) c := by
+                  apply inLeftShadowBounded_self allP e (done ++ [c]) lb c
+                  · intro w hw
+                    apply hrest_sub
+                    rw [hdone_eq]
+                    rcases List.mem_append.mp hw with hw1 | hw2
+                    · exact List.mem_append_left _ hw1
+                    · simp only [List.mem_singleton] at hw2; subst w; exact List.mem_append_right _ (by simp)
+                  · have hch_d : (done ++ c :: r1 :: rs).IsChain (EdgeRel e) := by rw [← hdone_eq]; exact hrest_ch
+                    have hsub_ch : ((done ++ [c]) ++ (r1 :: rs)).IsChain (EdgeRel e) := by
+                      simpa only [List.append_assoc, List.singleton_append] using hch_d
+                    exact (List.isChain_append.mp hsub_ch).1
+                  · rw [List.getLast?_append_of_ne_nil _ (by simp)]; simp
+                  · intro hne
+                    cases lb with
+                    | none => rfl
+                    | some b =>
+                      have hhd : (done ++ [c]).head hne = r0 := by
+                        cases done with
+                        | nil => exact (List.cons.inj hdone_eq).1.symm
+                        | cons d0 ds => exact (List.cons.inj hdone_eq).1.symm
+                      rw [hhd]; exact decide_eq_true (hpref_last b hlb_ok.1).1
+                have hz_old : InLeftShadowBounded allP e lb (r0 :: rest_tl) z := by
+                  rw [hdone_eq]
+                  have hsplit : done ++ c :: r1 :: rs = (done ++ [c]) ++ (r1 :: rs) := by simp [List.append_assoc]
+                  rw [hsplit]
+                  cases hdc : done ++ [c] with
+                  | nil => simp at hdc
+                  | cons d0 ds =>
+                    rw [hdc] at hc_in_done
+                    simp only [List.cons_append, InLeftShadowBounded] at hc_in_done ⊢
+                    rw [reachShadow_append]
+                    exact inLeftShadowBounded_of_insert hnorm hc_mem hc_next_vp hc_in_done z hz_sh
+                exact hsh_ok z hz_old hza
+          · cases hfx
+        · -- Recurse into `cs ++ [a]`! Push `c` onto `done`!
+          rename_i hins_none
+          simp only [Option.map_eq_some_iff] at hrep_c
+          obtain ⟨out', hrep', rfl⟩ := hrep_c
+          have hcsa_head : (cs ++ [a]).head? = some ((cs ++ [a]).head (by simp)) := by
+            cases cs <;> rfl
+          have hloc_c : NoLocalRepairAt e allP (pref ++ done).getLast? c ((cs ++ [a]).head (by simp)) := by
+            refine ⟨⟨?_, by simpa only [hcsa_head, Option.all_some] using hfind_none⟩,
+              by simpa only [hcsa_head, Option.bind_some] using hins_none⟩
+            intro hpi
+            have hprep0 : (if (pref ++ done).getLast?.isNone then (c :: allP).findSome? (fun x =>
+                if penPivots.equalExtreme x c && (cs ++ [a]).head?.all (e x ·) then
+                  (allP.find? (e · x)).map (·, x) else none) else none) = none := by
+              cases hf : (if (pref ++ done).getLast?.isNone then (c :: allP).findSome? (fun x =>
+                  if penPivots.equalExtreme x c && (cs ++ [a]).head?.all (e x ·) then
+                    (allP.find? (e · x)).map (·, x) else none) else none) with
+              | none => rfl
+              | some xy => exact absurd hf (hprep_none' xy.1 xy.2)
+            simpa only [hpi, Option.isNone_none, ↓reduceIte, hcsa_head, Option.all_some] using hprep0
+          have hpl_next : PrefixLocked e allP none (pref ++ (done ++ [c])) ((cs ++ [a]).head (by simp)) := by
+            rw [← List.append_assoc]
+            apply prefixLocked_append_one e allP (pref ++ done) none c ((cs ++ [a]).head (by simp)) hpl_d
+            · intro l_last hl_last; simpa using (hlast_d l_last hl_last).2
+            · simpa using hloc_c.1
+          have hlast_next : ∀ l_last, (pref ++ (done ++ [c])).getLast? = some l_last →
+              ValidPenPair r bs l_last ((cs ++ [a]).head (by simp)) ∧
+              NoLocalRepairAt e allP (pref ++ (done ++ [c])).dropLast.getLast? l_last ((cs ++ [a]).head (by simp)) := by
+            intro l_last hl_last
+            have hlc : c = l_last := by
+              rw [← List.append_assoc, List.getLast?_append_of_ne_nil _ (by simp)] at hl_last
+              simpa using hl_last
+            subst l_last
+            have hdl_eq : (pref ++ (done ++ [c])).dropLast = pref ++ done := by
+              rw [← List.append_assoc, List.dropLast_concat]
+            rw [hdl_eq]
+            exact ⟨hc_next_vp, hloc_c⟩
+          have hrep'_eq : penPivots.penRepair .preferEarlier e allP (pref ++ (done ++ [c])).getLast? (cs ++ [a]) = some out' := by
+            rw [← List.append_assoc, List.getLast?_append_of_ne_nil _ (by simp)]
+            simpa using hrep'
+          have hres := ih (done ++ [c]) out' (by simp [hdone_eq, List.append_assoc]) hpl_next hlast_next hrep'_eq
+          simpa [List.append_assoc] using hres
+
+private theorem penRepair_preferEarlier_preserves_top_cluster {policy : InitIncludePolicy} {raw : List (Bar P)}
+    {r : PenRule} {bs : List (MergedBar P)} (hnorm : klineNormalize policy raw = bs)
+    {f0 : LocalFractal P} {fs : List (LocalFractal P)}
+    (hscan : scanLocalFractals bs = f0 :: fs)
+    {c_top : PenPivotCluster P} {below : List (PenPivotCluster P)}
+    (hst : (scanLocalFractals bs).foldl (penPivots.stepPivots (fun x y => decide (ValidPenPair r bs x y))) [] = c_top :: below) :
+    let allP := scanLocalFractals bs
+    let e : LocalFractal P → LocalFractal P → Bool := fun x y => decide (ValidPenPair r bs x y)
+    ∀ (xs ys : List (LocalFractal P)),
+      xs ⊆ allP →
+      xs.IsChain (EdgeRel e) →
+      (c_top :: below).length ≤ xs.length →
+      (∃ m ∈ c_top.first :: c_top.laterRev, xs.getLast? = some m.1) →
+      (∀ prev below', below = prev :: below' →
+        ∃ (pref rest : List (LocalFractal P)) (a : LocalFractal P) (lb : Option (LocalFractal P)),
+          xs = pref ++ rest ++ [a] ∧
+          rest ≠ [] ∧
+          (match lb with
+            | none => pref = [] → ∀ r0, rest.head? = some r0 → ∀ x ∈ allP, x.first ≤ r0.first → penPivots.betterExtreme x r0 = false
+            | some b => pref.getLast? = some b ∧ ∀ r0, rest.head? = some r0 → PrefixLocked e allP none pref r0) ∧
+          (∀ y, InLeftShadowBounded allP e lb rest y → e y a = true →
+            ∃ u ∈ prev.first :: prev.laterRev, u.1.first ≤ y.first ∧ e u.1 a = true)) →
+      penPivots.penRepair .preferEarlier e allP none xs = some ys →
+      (∃ m ∈ c_top.first :: c_top.laterRev, ys.getLast? = some m.1) ∧
+      (∀ prev below', below = prev :: below' →
+        ∃ (pref rest : List (LocalFractal P)) (a : LocalFractal P) (lb : Option (LocalFractal P)),
+          ys = pref ++ rest ++ [a] ∧
+          rest ≠ [] ∧
+          (match lb with
+            | none => pref = [] → ∀ r0, rest.head? = some r0 → ∀ x ∈ allP, x.first ≤ r0.first → penPivots.betterExtreme x r0 = false
+            | some b => pref.getLast? = some b ∧ ∀ r0, rest.head? = some r0 → PrefixLocked e allP none pref r0) ∧
+          (∀ y, InLeftShadowBounded allP e lb rest y → e y a = true →
+            ∃ u ∈ prev.first :: prev.laterRev, u.1.first ≤ y.first ∧ e u.1 a = true)) := by
+  intro allP e
+  have hbest := foldl_stepPivots_hasBest_k0 r bs hscan
+  obtain ⟨hpm, hcc⟩ := foldl_stepPivots_clusterComplete r bs hscan
+  have hpol_nb : ∀ z : LocalFractal P,
+      Chan.Proofs.PenInvariantsPolarity.StackPolInv f0.kind (c_top :: below) ∧
+      StackNoBypass e z allP (c_top :: below) := by
+    intro z
+    obtain ⟨hpol, _, hnb⟩ := foldl_stepPivots_noBypass r bs z hscan
+    rw [hst] at hpol hnb
+    exact ⟨hpol, hnb⟩
+  have hpol : Chan.Proofs.PenInvariantsPolarity.StackPolInv f0.kind (c_top :: below) := (hpol_nb f0).1
+  have hst_inv : StackInv allP e (c_top :: below) := by
+    have hinv := (foldl_stepPivots_inv e allP (fun _ h => h) [] (by simp [StackInv])).1
+    rw [hst] at hinv; exact hinv
+  dsimp only at hbest hpm hcc
+  rw [hst] at hbest hpm hcc
+  have htop_no_out : ∀ m ∈ c_top.first :: c_top.laterRev, ∀ w ∈ allP, e m.1 w = false := by
+    intro m hm w hw
+    by_contra hne
+    have hmw : e m.1 w = true := Bool.eq_true_of_not_eq_false hne
+    obtain ⟨T, hT, _, _⟩ := (hpol_nb w).2 [] c_top below rfl ⟨m, hm, w, hw, by simp [penPivots.equalExtreme], hmw⟩
+    simp at hT
+  have hmem_top : ∀ x ∈ allP, penPivots.equalExtreme x c_top.first.1 = true →
+      (below = [] ∨ ∃ prev below' u, below = prev :: below' ∧ u ∈ prev.first :: prev.laterRev ∧ e u.1 x = true) →
+      ∃ m ∈ c_top.first :: c_top.laterRev, m.1 = x := by
+    intro x hx hxeq hcond
+    apply hcc.1 c_top below rfl x hx hxeq (Or.inl rfl)
+    rcases hcond with rfl | ⟨prev, below', u, rfl, hu, hux⟩
+    · trivial
+    · exact ⟨u, hu, hux⟩
+  have hbelow_nil_facts : below = [] →
+      (∀ x ∈ allP, penPivots.equalExtreme x c_top.first.1 = true → ∃ m ∈ c_top.first :: c_top.laterRev, m.1 = x) ∧
+      (∀ x ∈ allP, penPivots.betterExtreme x c_top.first.1 = false) := by
+    intro hbn
+    constructor
+    · intro x hx hxeq; exact hmem_top x hx hxeq (Or.inl hbn)
+    · intro x hx
+      by_contra hne
+      have hbet : penPivots.betterExtreme x c_top.first.1 = true := Bool.eq_true_of_not_eq_false hne
+      have hbot : c_top.first.1.kind = f0.kind := by have := hpol.bottom_kind; simp [hbn] at this; exact this
+      have hxk : x.kind = f0.kind := ((betterExtreme_iff_r2 x c_top.first.1).mp hbet).1.trans hbot
+      obtain ⟨T, hT, _, hTnb⟩ := hbest x hx hxk
+      rw [hbn] at hT
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
+      subst T; simp [hTnb] at hbet
+  have hbelow_cons_no_bet : ∀ prev below' u x, below = prev :: below' →
+      u ∈ prev.first :: prev.laterRev → x ∈ allP → e u.1 x = true →
+      penPivots.betterExtreme x c_top.first.1 = false := by
+    intro prev below' u x hbc hu hx hux
+    obtain ⟨T, hT, _, hTnb⟩ := (hpol_nb x).2 [c_top] prev below' (by simp [hbc])
+      ⟨u, hu, x, hx, by simp [penPivots.equalExtreme], hux⟩
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
+    subst T; exact hTnb
+  -- Step 1: Handle `below = []` directly (vacuous second part, same 30-line induction as preferLater)
+  intro xs ys hsub hch hlen hlast hsh hrep
+  cases hbc : below with
+  | nil =>
+    refine ⟨?_, fun _ _ hc => by cases hc⟩
+    -- When `below = []`, for ANY `xs` ending in `c_top`, `penRepair .preferEarlier` keeps `ys.getLast? ∈ c_top`!
+    suffices ∀ (l : List (LocalFractal P)) (prior : Option (LocalFractal P)) (out : List (LocalFractal P)),
+        l ⊆ allP → (∃ m ∈ c_top.first :: c_top.laterRev, l.getLast? = some m.1) →
+        penPivots.penRepair .preferEarlier e allP prior l = some out →
+        ∃ m ∈ c_top.first :: c_top.laterRev, out.getLast? = some m.1 by
+      exact this xs none ys hsub hlast hrep
+    intro l
+    induction l with
+    | nil => intro _ _ _ h; simp at h
+    | cons a rest ih =>
+      intro prior out hl_sub hl_last hl_rep
+      cases rest with
+      | nil =>
+        obtain ⟨ma, hma, hlm⟩ := hl_last
+        have hma1 : ma.1 = a := by simpa using hlm.symm
+        have ha_eq_top : penPivots.equalExtreme a c_top.first.1 = true := by
+          rw [← hma1]; exact hpol.cluster_eq c_top (by simp) ma hma
+        have happ_none : (if ([] : List (LocalFractal P)).head?.isNone then (a :: allP).findSome? (fun x =>
+            if penPivots.equalExtreme x a && prior.all (e · x) then
+              (allP.find? (e x ·)).map (x, ·)
+            else none) else none) = none := by
+          simp only [List.head?_nil, Option.isNone_none, ↓reduceIte]
+          apply list_findSome?_eq_none_iff_r2.mpr
+          intro x hx_mem
+          have hx_all : x ∈ allP := by rcases List.mem_cons.mp hx_mem with rfl | h <;> [exact hl_sub (by simp); exact h]
+          by_cases hcond : (penPivots.equalExtreme x a && prior.all (e · x)) = true
+          · simp only [hcond, ↓reduceIte]
+            obtain ⟨hxa, _⟩ := Bool.and_eq_true _ _ |>.mp hcond
+            have hxeq_top : penPivots.equalExtreme x c_top.first.1 = true := by
+              rw [equalExtreme_iff_r2] at hxa ha_eq_top ⊢; exact ⟨hxa.1.trans ha_eq_top.1, hxa.2.trans ha_eq_top.2⟩
+            obtain ⟨mx, hmx, hmx1⟩ := (hbelow_nil_facts hbc).1 x hx_all hxeq_top
+            have hfz : allP.find? (e x ·) = none :=
+              list_find?_eq_none_iff_r2.mpr (fun w hw => hmx1 ▸ htop_no_out mx hmx w hw)
+            rw [hfz]; rfl
+          · simp [hcond]
+        unfold penPivots.penRepair at hl_rep
+        dsimp only at hl_rep
+        rw [happ_none] at hl_rep
+        split at hl_rep
+        · rename_i _ _ u v hprep
+          cases Option.some.inj hl_rep
+          have hpi_none : prior = none := by cases hpi : prior <;> simp_all
+          simp only [hpi_none, Option.isNone_none, ↓reduceIte] at hprep
+          obtain ⟨x, hx_mem, hfx⟩ := list_findSome?_eq_some_mem_r2 hprep
+          have hx_all : x ∈ allP := by rcases List.mem_cons.mp hx_mem with rfl | h <;> [exact hl_sub (by simp); exact h]
+          split at hfx
+          · rename_i hcond
+            obtain ⟨hxa, _⟩ := Bool.and_eq_true _ _ |>.mp hcond
+            simp only [Option.map_eq_some_iff] at hfx
+            obtain ⟨_, _, hyx⟩ := hfx
+            have hv_eq : v = x := congrArg Prod.snd hyx.symm
+            subst v
+            have hxeq_top : penPivots.equalExtreme x c_top.first.1 = true := by
+              rw [equalExtreme_iff_r2] at hxa ha_eq_top ⊢; exact ⟨hxa.1.trans ha_eq_top.1, hxa.2.trans ha_eq_top.2⟩
+            obtain ⟨mx, hmx, hmx1⟩ := (hbelow_nil_facts hbc).1 x hx_all hxeq_top
+            exact ⟨mx, hmx, by simp [hmx1]⟩
+          · cases hfx
+        · rename_i _ _ _ _ hc _; cases hc
+        · split at hl_rep
+          · rename_i _ _ _ _ x hfind
+            cases Option.some.inj hl_rep
+            obtain ⟨hx_all, hcond⟩ := list_find?_eq_some_mem_r2 hfind
+            obtain ⟨h1, _⟩ := Bool.and_eq_true _ _ |>.mp hcond
+            obtain ⟨hpref, _⟩ := Bool.and_eq_true _ _ |>.mp h1
+            have hnbet_top := (hbelow_nil_facts hbc).2 x hx_all
+            have hxa : penPivots.equalExtreme x a = true := by
+              simp only [penPivots.preferPivot, ↓reduceIte, Bool.or_eq_true, Bool.and_eq_true] at hpref
+              rcases hpref with hbet | ⟨heq, _⟩
+              · exfalso; have := betterExtreme_of_eq_right hbet ha_eq_top; simp [hnbet_top] at this
+              · exact heq
+            have hxeq_top : penPivots.equalExtreme x c_top.first.1 = true := by
+              rw [equalExtreme_iff_r2] at hxa ha_eq_top ⊢; exact ⟨hxa.1.trans ha_eq_top.1, hxa.2.trans ha_eq_top.2⟩
+            obtain ⟨mx, hmx, hmx1⟩ := (hbelow_nil_facts hbc).1 x hx_all hxeq_top
+            exact ⟨mx, hmx, by simp [hmx1]⟩
+          · simp [penPivots.penRepair] at hl_rep
+      | cons nxt tail =>
+        obtain ⟨m, hm, hlm⟩ := hl_last
+        have hlm_rest : (nxt :: tail).getLast? = some m.1 := by simpa [List.getLast?_cons_cons] using hlm
+        unfold penPivots.penRepair at hl_rep
+        dsimp only at hl_rep
+        split at hl_rep
+        · cases Option.some.inj hl_rep; exact ⟨m, hm, by simpa [List.getLast?_cons_cons] using hlm_rest⟩
+        · rename_i _ _ _ _ happ _; simp at happ
+        · split at hl_rep
+          · cases Option.some.inj hl_rep; exact ⟨m, hm, by simpa [List.getLast?_cons_cons] using hlm_rest⟩
+          · split at hl_rep
+            · cases Option.some.inj hl_rep; exact ⟨m, hm, by simpa [List.getLast?_cons_cons] using hlm_rest⟩
+            · simp only [Option.map_eq_some_iff] at hl_rep
+              obtain ⟨out', hrep', rfl⟩ := hl_rep
+              have hout'_ne : out' ≠ [] := by
+                have := penRepair_length_le .preferEarlier e allP (nxt :: tail) (some a) out' hrep'
+                intro hnil; rw [hnil] at this; simp at this
+              obtain ⟨m', hm', hlm'⟩ := ih (some a) out' (fun u hu => hl_sub (List.mem_cons_of_mem _ hu)) ⟨m, hm, hlm_rest⟩ hrep'
+              cases hout'_eq : out' with
+              | nil => exact absurd hout'_eq hout'_ne
+              | cons y0 ys' =>
+                rw [hout'_eq] at hlm'
+                exact ⟨m', hm', by simpa [List.getLast?_cons_cons] using hlm'⟩
+  | cons prev below' =>
+    obtain ⟨pref, rest, a, lb, hxs_eq, hrest_ne, hlb_ok, hsh_ok⟩ := hsh prev below' hbc
+    -- Extract `r0, rest_tl` from `rest ≠ []`
+    cases hrest_eq : rest with
+    | nil => exact absurd hrest_eq hrest_ne
+    | cons r0 rest_tl =>
+      rw [hrest_eq] at hxs_eq hlb_ok hsh_ok
+      -- Extract `a ∈ c_top` and chain facts on `pref ++ (r0 :: rest_tl) ++ [a]`
+      have ha_top : ∃ m ∈ c_top.first :: c_top.laterRev, m.1 = a := by
+        obtain ⟨m, hm, hlm⟩ := hlast
+        rw [hxs_eq, List.getLast?_append_of_ne_nil _ (by simp)] at hlm
+        have hma : m.1 = a := by simpa using hlm.symm
+        exact ⟨m, hm, hma⟩
+      obtain ⟨ma, hma, hma1⟩ := ha_top
+      have ha_eq_top : penPivots.equalExtreme a c_top.first.1 = true := by
+        rw [← hma1]; exact hpol.cluster_eq c_top (by simp) ma hma
+      have ha_mem : a ∈ allP := hsub (by rw [hxs_eq]; simp)
+      have hrest_sub : r0 :: rest_tl ⊆ allP := fun u hu => hsub (by
+        rw [hxs_eq]
+        exact List.mem_append_left _ (List.mem_append_right _ hu))
+      have hrest_a_ch : ((r0 :: rest_tl) ++ [a]).IsChain (EdgeRel e) := by
+        rw [hxs_eq, List.append_assoc] at hch
+        exact (List.isChain_append.mp hch).2.1
+      have hrest_ch : (r0 :: rest_tl).IsChain (EdgeRel e) := (List.isChain_append.mp hrest_a_ch).1
+      -- Helper: any step of `penRepair .preferEarlier e allP prior_r (r0 :: rest_tl ++ [a]) = some ys_r`
+      -- where `prior_r` is `pref.getLast?` and `pref` is ALREADY `PrefixLocked` with `r0` (when `lb` is updated or `pref` skipped)
+      have htail_step := penRepair_preferEarlier_tail_step hnorm
+        (by rw [← hbc]; exact hst_inv)
+        htop_no_out
+        (fun x hx hxeq ⟨u, hu, hux⟩ => hmem_top x hx hxeq (Or.inr ⟨prev, below', u, hbc, hu, hux⟩))
+        (fun u x hu hx hux => hbelow_cons_no_bet prev below' u x hbc hu hx hux)
+        pref r0 rest_tl a lb ma hma hma1 ha_eq_top ha_mem hrest_sub hrest_a_ch hrest_ch hlb_ok hsh_ok
+      -- Now dispatch on `lb`: `some b` (locked `pref`) vs `none` (free `pref`)!
+      cases hlb_eq : lb with
+      | some b =>
+        rw [hlb_eq] at hlb_ok hsh_ok
+        have hrep_xs : penPivots.penRepair .preferEarlier e allP none (pref ++ r0 :: (rest_tl ++ [a])) = some ys := by
+          simpa [hxs_eq, List.append_assoc] using hrep
+        rcases penRepair_on_prefixLocked e allP pref none r0 (rest_tl ++ [a]) ys (hlb_ok.2 r0 rfl) hrep_xs with
+          ⟨l_last, p_init, v₁, v₂, hpref_snoc, hys_eq, hv1_all, _, _, hv1_lt, _, _, helv1, _, _⟩ |
+          ⟨ys_r, hrep_r, hys_eq, hloc_p⟩
+        · -- Insertion right between `b = l_last` and `r0`!
+          have hbl : l_last = b := by
+            have := hlb_ok.1; rw [hpref_snoc, List.getLast?_append_of_ne_nil _ (by simp)] at this
+            simpa using this
+          subst l_last
+          have hb_mem : b ∈ allP := hsub (by rw [hxs_eq, hpref_snoc]; simp)
+          have hbr0_vp : ValidPenPair r bs b r0 := by
+            rw [hxs_eq, hpref_snoc, List.append_assoc, List.append_assoc] at hch
+            have h1 := (List.isChain_append.mp hch).2.1
+            exact of_decide_eq_true (List.isChain_cons_cons.mp h1).1
+          have hbv1_vp : ValidPenPair r bs b v₁ := of_decide_eq_true helv1
+          have hv1k : v₁.kind = r0.kind := by
+            have h1 := hbv1_vp.1; have h2 := hbr0_vp.1
+            cases hb1 : b.kind <;> rw [hb1] at h1 h2 <;>
+              cases hv1' : v₁.kind <;> rw [hv1'] at h1 <;>
+              cases hr1 : r0.kind <;> rw [hr1] at h2 <;>
+              first | exact absurd rfl h1 | exact absurd rfl h2
+          have hpl_v1 : PrefixLocked e allP none pref v₁ :=
+            prefixLocked_shrink_right hnorm pref none (hrest_sub (by simp)) hv1_all hv1k (le_of_lt hv1_lt)
+              (fun l hl => by rw [hlb_ok.1] at hl; cases Option.some.inj hl; exact ⟨hbv1_vp, hbr0_vp⟩)
+              (hlb_ok.2 r0 rfl)
+          refine ⟨⟨ma, hma, by
+              rw [hys_eq, List.getLast?_append_of_ne_nil _ (by simp), List.getLast?_cons_cons,
+                List.getLast?_cons_cons, ← List.cons_append, List.getLast?_append_of_ne_nil _ (by simp)]
+              simp [hma1]⟩,
+            fun prev' below'' hbc' => ?_⟩
+          obtain ⟨rfl, rfl⟩ := List.cons.inj hbc'
+          refine ⟨pref, v₁ :: v₂ :: r0 :: rest_tl, a, some b, by simp [hys_eq, List.append_assoc], by simp,
+            ⟨hlb_ok.1, fun r0' hr0' => by cases Option.some.inj hr0'; exact hpl_v1⟩, ?_⟩
+          intro y hy_sh hya
+          -- Use `inLeftShadowBounded_of_insert`!
+          have hy_old : InLeftShadowBounded allP e (some b) (r0 :: rest_tl) y := by
+            have hsrc_ok := inLeftShadowBounded_of_insert hnorm hb_mem hbr0_vp (src := fun u => u = b) rfl y hy_sh
+            simp only [InLeftShadowBounded, ReachShadow] at hsrc_ok ⊢
+            apply reachShadow_mono _ rest_tl y hsrc_ok
+            intro v ⟨hv1, hv2, hv3, u, hu_eq, huv⟩
+            subst u
+            exact ⟨hv1, hv2, hv3, huv⟩
+          exact hsh_ok y hy_old hya
+        · -- `penRepair` skipped `pref` and acted on `(r0 :: rest_tl) ++ [a]`!
+          have hpref_last : ∀ l_last, pref.getLast? = some l_last →
+              ValidPenPair r bs l_last r0 ∧ NoLocalRepairAt e allP pref.dropLast.getLast? l_last r0 := by
+            intro l_last hl
+            have hloc := hloc_p l_last hl
+            have hne : pref ≠ [] := by intro h; rw [h] at hl; simp at hl
+            have hsnoc := (List.dropLast_append_getLast hne).symm
+            have hlg : pref.getLast hne = l_last := by
+              have := List.getLast?_eq_some_getLast hne; rw [hl] at this; exact Option.some.inj this.symm
+            have hch_l : ValidPenPair r bs l_last r0 := by
+              rw [hxs_eq, List.append_assoc, hsnoc, hlg, List.append_assoc] at hch
+              have h1 := (List.isChain_append.mp hch).2.1
+              exact of_decide_eq_true (List.isChain_cons_cons.mp h1).1
+            exact ⟨hch_l, by simpa using hloc⟩
+          have hres := htail_step pref.getLast? ys_r rfl hpref_last (hlb_ok.2 r0 rfl)
+            (by simpa only [Option.or_none, List.cons_append] using hrep_r)
+          refine ⟨by rw [hys_eq]; exact hres.1, fun prev' below'' hbc' => ?_⟩
+          obtain ⟨rfl, rfl⟩ := List.cons.inj hbc'
+          rw [hys_eq]; exact hres.2
+      | none =>
+        rw [hlb_eq] at hlb_ok hsh_ok
+        -- Free `pref`: walk down `pref`; either `penRepair` fires inside `pref` (leaving `r0 :: rest_tl ++ [a]` intact!)
+        -- OR `penRepair` skips all of `pref` (proving `PrefixLocked` on `pref`!) and enters `htail_step`!
+        suffices ∀ (p_rem p_done : List (LocalFractal P)) (hd : LocalFractal P) (out : List (LocalFractal P)),
+            pref = p_done ++ p_rem →
+            (p_rem ++ r0 :: rest_tl ++ [a]).head? = some hd →
+            PrefixLocked e allP none p_done hd →
+            (∀ l_last, p_done.getLast? = some l_last →
+              ValidPenPair r bs l_last hd ∧
+              NoLocalRepairAt e allP p_done.dropLast.getLast? l_last hd) →
+            penPivots.penRepair .preferEarlier e allP p_done.getLast? (p_rem ++ r0 :: rest_tl ++ [a]) = some out →
+            (∃ m ∈ c_top.first :: c_top.laterRev, (p_done ++ out).getLast? = some m.1) ∧
+            (∃ (pref' rest' : List (LocalFractal P)) (a' : LocalFractal P) (lb' : Option (LocalFractal P)),
+              p_done ++ out = pref' ++ rest' ++ [a'] ∧
+              rest' ≠ [] ∧
+              (match lb' with
+                | none => pref' = [] → ∀ r0', rest'.head? = some r0' → ∀ x ∈ allP, x.first ≤ r0'.first → penPivots.betterExtreme x r0' = false
+                | some b => pref'.getLast? = some b ∧ ∀ r0', rest'.head? = some r0' → PrefixLocked e allP none pref' r0') ∧
+              (∀ y, InLeftShadowBounded allP e lb' rest' y → e y a' = true →
+                ∃ u ∈ prev.first :: prev.laterRev, u.1.first ≤ y.first ∧ e u.1 a' = true)) by
+          have hhd0 : ∃ hd, (pref ++ r0 :: rest_tl ++ [a]).head? = some hd := by
+            cases pref with
+            | nil => exact ⟨r0, rfl⟩
+            | cons p0 _ => exact ⟨p0, rfl⟩
+          obtain ⟨hd0, hhd0⟩ := hhd0
+          have h := this pref [] hd0 ys (by simp only [List.nil_append]) hhd0 trivial
+            (fun _ h => by simp at h) (by simpa only [List.nil_append, List.getLast?_nil, hxs_eq, List.append_assoc] using hrep)
+          refine ⟨by simpa only [List.nil_append] using h.1, fun prev' below'' hbc' => ?_⟩
+          obtain ⟨rfl, rfl⟩ := List.cons.inj hbc'
+          simpa only [List.nil_append] using h.2
+        intro p_rem
+        induction p_rem with
+        | nil =>
+          intro p_done hd out hpd_eq hhd hpl_pd hlast_pd hrep_r
+          have hpd : pref = p_done := by simpa only [List.append_nil] using hpd_eq
+          subst hpd
+          have hr0_hd : r0 = hd := by
+            simp only [List.nil_append, List.cons_append, List.head?_cons, Option.some.injEq] at hhd
+            exact hhd
+          subst hd
+          exact htail_step pref.getLast? out rfl hlast_pd hpl_pd
+            (by simpa only [List.nil_append, List.cons_append] using hrep_r)
+        | cons x xs_p ihp =>
+          intro p_done hd out hpd_eq hhd hpl_pd hlast_pd hrep_x
+          have hxhd : x = hd := by
+            simp only [List.cons_append, List.head?_cons, Option.some.injEq] at hhd
+            exact hhd
+          subst hd
+          simp only [List.cons_append] at hrep_x
+          unfold penPivots.penRepair at hrep_x
+          dsimp only at hrep_x
+          have hnxt_ex : ∃ nxt_hd, (xs_p ++ r0 :: rest_tl ++ [a]).head? = some nxt_hd := by
+            cases xs_p with
+            | nil => exact ⟨r0, rfl⟩
+            | cons x2 _ => exact ⟨x2, rfl⟩
+          obtain ⟨nxt_hd, htail_head⟩ := hnxt_ex
+          split at hrep_x
+          · -- `prepend` inside `pref`: `rest` untouched!
+            rename_i _ _ u v _
+            cases Option.some.inj hrep_x
+            refine ⟨⟨ma, hma, by
+                have hgl : (p_done ++ u :: v :: (xs_p ++ r0 :: rest_tl ++ [a])).getLast? =
+                    ((p_done ++ u :: v :: xs_p ++ r0 :: rest_tl) ++ [a]).getLast? := by
+                  simp only [List.append_assoc, List.cons_append]
+                rw [hgl, List.getLast?_append_of_ne_nil _ (by simp)]; simp [hma1]⟩,
+              p_done ++ u :: v :: xs_p, r0 :: rest_tl, a, none, by simp [List.append_assoc], by simp,
+              (fun h => by simp at h), hsh_ok⟩
+          · -- `append` impossible
+            rename_i _ _ _ _ happ _
+            cases xs_p <;> simp at happ
+          · rename_i hprep_none' happ_none'
+            split at hrep_x
+            · -- `replace` inside `pref`: `rest` untouched!
+              rename_i _ x' _
+              cases Option.some.inj hrep_x
+              refine ⟨⟨ma, hma, by
+                  have hgl : (p_done ++ x' :: (xs_p ++ r0 :: rest_tl ++ [a])).getLast? =
+                      ((p_done ++ x' :: xs_p ++ r0 :: rest_tl) ++ [a]).getLast? := by
+                    simp only [List.append_assoc, List.cons_append]
+                  rw [hgl, List.getLast?_append_of_ne_nil _ (by simp)]; simp [hma1]⟩,
+                p_done ++ x' :: xs_p, r0 :: rest_tl, a, none, by simp [List.append_assoc], by simp,
+                (fun h => by simp at h), hsh_ok⟩
+            · rename_i hfind_none
+              split at hrep_x
+              · -- `insertions` inside `pref` (or between `pref.last` and `r0`): `rest` untouched!
+                rename_i _ u v _
+                cases Option.some.inj hrep_x
+                refine ⟨⟨ma, hma, by
+                    have hgl : (p_done ++ x :: u :: v :: (xs_p ++ r0 :: rest_tl ++ [a])).getLast? =
+                        ((p_done ++ x :: u :: v :: xs_p ++ r0 :: rest_tl) ++ [a]).getLast? := by
+                      simp only [List.append_assoc, List.cons_append]
+                    rw [hgl, List.getLast?_append_of_ne_nil _ (by simp)]; simp [hma1]⟩,
+                  p_done ++ x :: u :: v :: xs_p, r0 :: rest_tl, a, none, by simp [List.append_assoc], by simp,
+                  (fun h => by simp at h), hsh_ok⟩
+              · -- Skipped `x`: push `x` onto `p_done` and recurse!
+                rename_i hins_none
+                simp only [Option.map_eq_some_iff] at hrep_x
+                obtain ⟨out', hrep', rfl⟩ := hrep_x
+                have hloc_x : NoLocalRepairAt e allP p_done.getLast? x nxt_hd := by
+                  refine ⟨⟨?_, by simpa only [htail_head, Option.all_some] using hfind_none⟩,
+                    by simpa only [htail_head, Option.bind_some] using hins_none⟩
+                  intro hpi
+                  have hprep0 : (if p_done.getLast?.isNone then (x :: allP).findSome? (fun y =>
+                      if penPivots.equalExtreme y x && (xs_p ++ r0 :: rest_tl ++ [a]).head?.all (e y ·) then
+                        (allP.find? (e · y)).map (·, y) else none) else none) = none := by
+                    cases hf : (if p_done.getLast?.isNone then (x :: allP).findSome? (fun y =>
+                        if penPivots.equalExtreme y x && (xs_p ++ r0 :: rest_tl ++ [a]).head?.all (e y ·) then
+                          (allP.find? (e · y)).map (·, y) else none) else none) with
+                    | none => rfl
+                    | some xy => exact absurd hf (hprep_none' xy.1 xy.2)
+                  simpa only [hpi, Option.isNone_none, ↓reduceIte, htail_head, Option.all_some] using hprep0
+                have hx_next_vp : ValidPenPair r bs x nxt_hd := by
+                  rw [hxs_eq, hpd_eq, List.append_assoc, List.append_assoc] at hch
+                  have h1 := (List.isChain_append.mp hch).2.1
+                  cases xs_p with
+                  | nil =>
+                    simp only [List.nil_append, List.cons_append, List.head?_cons, Option.some.injEq] at htail_head
+                    subst nxt_hd
+                    exact of_decide_eq_true (List.isChain_cons_cons.mp h1).1
+                  | cons x2 xs2 =>
+                    simp only [List.cons_append, List.head?_cons, Option.some.injEq] at htail_head
+                    subst nxt_hd
+                    exact of_decide_eq_true (List.isChain_cons_cons.mp h1).1
+                have hpl_next : PrefixLocked e allP none (p_done ++ [x]) nxt_hd := by
+                  apply prefixLocked_append_one e allP p_done none x nxt_hd hpl_pd
+                  · intro l_last hl_last
+                    simpa only [Option.or_none] using (hlast_pd l_last hl_last).2
+                  · simpa only [Option.or_none] using hloc_x.1
+                have hlast_next : ∀ l_last, (p_done ++ [x]).getLast? = some l_last →
+                    ValidPenPair r bs l_last nxt_hd ∧
+                    NoLocalRepairAt e allP (p_done ++ [x]).dropLast.getLast? l_last nxt_hd := by
+                  intro l_last hl_last
+                  have hlx : x = l_last := by
+                    rw [List.getLast?_append_of_ne_nil _ (List.cons_ne_nil _ _)] at hl_last
+                    exact Option.some.inj hl_last
+                  subst l_last
+                  have hdl_eq : (p_done ++ [x]).dropLast = p_done := by
+                    rw [List.dropLast_append_of_ne_nil (List.cons_ne_nil _ _), List.dropLast_singleton, List.append_nil]
+                  exact ⟨hx_next_vp, hdl_eq.symm ▸ hloc_x⟩
+                have hrep'_eq : penPivots.penRepair .preferEarlier e allP (p_done ++ [x]).getLast? (xs_p ++ r0 :: rest_tl ++ [a]) = some out' := by
+                  rw [List.getLast?_append_of_ne_nil _ (List.cons_ne_nil _ _)]
+                  exact hrep'
+                have hres := ihp (p_done ++ [x]) nxt_hd out' (by simp only [hpd_eq, List.append_assoc, List.singleton_append])
+                  htail_head hpl_next hlast_next hrep'_eq
+                simpa only [List.append_assoc, List.singleton_append] using hres
+
+/-- 栈底簇最优性：栈底簇成员之前出现的任何同性质已见分型均不能严格胜过栈底簇。 -/
+private def StackBottomBestBefore (seen : List (LocalFractal P)) (st : List (PenPivotCluster P)) : Prop :=
+  ∀ cb, st.getLast? = some cb → ∀ m ∈ cb.first :: cb.laterRev, ∀ x ∈ seen,
+    x.first ≤ m.1.first → penPivots.betterExtreme x cb.first.1 = false
+
+private theorem foldl_stepPivots_bottomBestBefore_aux (r : PenRule) (bars : List (MergedBar P))
+    (k0 : FractalKind) :
+    ∀ (rest seen : List (LocalFractal P)) (st : List (PenPivotCluster P)),
+      rest ⊆ scanLocalFractals bars →
+      rest.Pairwise (fun a b => a.first < b.first) →
+      (∀ u ∈ seen, ∀ v ∈ rest, u.first < v.first) →
+      Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 st →
+      StackTimeOrdR2 st →
+      (∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ seen ∧ m.1 ∈ scanLocalFractals bars) →
+      (∀ x ∈ seen, x.kind = k0 → HasPeakGe x st) →
+      StackBottomBestBefore seen st →
+      let st' := rest.foldl (penPivots.stepPivots (fun a b => decide (ValidPenPair r bars a b))) st
+      StackBottomBestBefore (seen ++ rest) st' := by
+  intro rest
+  induction rest with
+  | nil =>
+    intro seen st _ _ _ _ _ _ _ hbb
+    rw [List.append_nil]; exact hbb
+  | cons w ws ih =>
+    intro seen st hsub hpw hord hpol htime hmem hbest hbb
+    obtain ⟨hw_scan, hws_sub⟩ := List.cons_subset.mp hsub
+    obtain ⟨hw_lt, hws_pw⟩ := List.pairwise_cons.mp hpw
+    set edge : LocalFractal P → LocalFractal P → Bool := fun a b => decide (ValidPenPair r bars a b)
+    have hseen_lt : ∀ u ∈ seen, u.first < w.first := fun u hu => hord u hu w (by simp)
+    have hmem_w : ∀ c ∈ st, ∀ m ∈ c.first :: c.laterRev, m.1 ∈ scanLocalFractals bars ∧ m.1.first < w.first :=
+      fun c hc m hm => ⟨(hmem c hc m hm).2, hseen_lt m.1 (hmem c hc m hm).1⟩
+    obtain ⟨hpol', _⟩ := Chan.Proofs.PenInvariantsPolarity.inv_p2_stack_bottom_monotone_replace edge k0 st w hpol
+    have htime' : StackTimeOrdR2 (penPivots.stepPivots edge st w) :=
+      stepPivots_preserves_time_ord rfl hpol htime hmem_w hw_scan
+    have hmem' : ∀ c ∈ penPivots.stepPivots edge st w, ∀ m ∈ c.first :: c.laterRev,
+        m.1 ∈ seen ++ [w] ∧ m.1 ∈ scanLocalFractals bars :=
+      fun c hc m hm =>
+        ⟨stepPivots_preserves_mem (S := seen ++ [w]) edge st w (by simp)
+          (fun c hc m hm => List.mem_append_left _ (hmem c hc m hm).1) c hc m hm,
+         stepPivots_preserves_mem (S := scanLocalFractals bars) edge st w hw_scan
+          (fun c hc m hm => (hmem c hc m hm).2) c hc m hm⟩
+    have hbest' : ∀ x ∈ seen ++ [w], x.kind = k0 → HasPeakGe x (penPivots.stepPivots edge st w) := by
+      intro x hx hxk
+      rcases List.mem_append.mp hx with hx_s | hx_w
+      · exact stepPivots_preserves_hasPeakGe_all r bars x w hw_scan hpol htime hmem_w hxk (hbest x hx_s hxk)
+      · simp only [List.mem_singleton] at hx_w; cases hx_w
+        have hpol_w : Chan.Proofs.PenInvariantsPolarity.StackPolInv w.kind st := hxk ▸ hpol
+        exact stepPivots_hasPeakGe_self r bars w hw_scan hpol_w htime hmem_w
+    have hbb' : StackBottomBestBefore (seen ++ [w]) (penPivots.stepPivots edge st w) := by
+      intro cb hcb_last m hm x hx hxm
+      -- Case 1: `stepPivots` produced a singleton `[cb]` -> `hbest'` proves NO `x ∈ seen ++ [w]` beats `cb`!
+      cases hst' : penPivots.stepPivots edge st w with
+      | nil => rw [hst'] at hcb_last; simp at hcb_last
+      | cons hd tl =>
+        cases tl with
+        | nil =>
+          rw [hst'] at hcb_last hpol' hbest'
+          have hhd_cb : hd = cb := by simpa using hcb_last
+          subst hd
+          by_contra hne
+          have hbet := Bool.eq_true_of_not_eq_false hne
+          have hbot : cb.first.1.kind = k0 := by simpa using hpol'.bottom_kind
+          have hxk : x.kind = k0 := ((betterExtreme_iff_r2 x cb.first.1).mp hbet).1.trans hbot
+          obtain ⟨T, hT, _, hTnb⟩ := hbest' x hx hxk
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
+          subst T; simp [hTnb] at hbet
+        | cons hd2 tl2 =>
+          -- `st'` has length ≥ 2, so `cb` was ALREADY the bottom cluster of `st` and unchanged!
+          have hcb_old : st.getLast? = some cb := by
+            have hst_ne : st ≠ [] := hpol.nonempty
+            cases hst0 : st with
+            | nil => exact absurd hst0 hst_ne
+            | cons a rest0 =>
+              rw [hst0] at hst' hcb_last
+              simp only [penPivots.stepPivots] at hst' hcb_last
+              rw [hst'] at hcb_last
+              split at hst'
+              · cases hlink : penPivots.linkPivot edge rest0.head? w with
+                | none => rw [hlink] at hst'; rw [← hst'] at hcb_last; exact hcb_last
+                | some mw =>
+                  rw [hlink] at hst'
+                  cases rest0 with
+                  | nil => simp at hst'
+                  | cons _ _ =>
+                    rw [← hst'] at hcb_last
+                    simpa [List.getLast?_cons_cons] using hcb_last
+              · split at hst'
+                · cases hrew : penPivots.rewindPivots edge w (a :: rest0) with
+                  | none => rw [hrew, Option.getD_none] at hst'; rw [← hst'] at hcb_last; exact hcb_last
+                  | some ys =>
+                    rw [hrew, Option.getD_some] at hst'
+                    rw [hst0] at hpol htime hmem_w
+                    rename_i _ hwk_a
+                    obtain ⟨popped, rest', mw, hpop, _, hys_m, _, _, _, _, _⟩ :=
+                      rewindPivots_spec r bars w hw_scan (a :: rest0) k0 ys hpol htime hmem_w (fun _ => hwk_a.symm) hrew
+                    rw [hys_m] at hst'
+                    cases rest' with
+                    | nil => simp at hst'
+                    | cons r1 rs1 =>
+                      rw [← hst'] at hcb_last
+                      have hcb_r : (r1 :: rs1).getLast? = some cb := by simpa [List.getLast?_cons_cons] using hcb_last
+                      rw [hpop, List.getLast?_append_of_ne_nil _ (by simp)]
+                      exact hcb_r
+                · cases hlink : penPivots.linkPivot edge (some a) w with
+                  | some mw =>
+                    rw [hlink] at hst'
+                    rw [← hst'] at hcb_last
+                    simpa [List.getLast?_cons_cons] using hcb_last
+                  | none =>
+                    rw [hlink] at hst'
+                    cases hrew : penPivots.rewindPivots edge w rest0 with
+                    | none => rw [hrew, Option.getD_none] at hst'; rw [← hst'] at hcb_last; exact hcb_last
+                    | some ys =>
+                      rw [hrew, Option.getD_some] at hst'
+                      cases rest0 with
+                      | nil => simp [penPivots.rewindPivots] at hrew
+                      | cons d ds =>
+                        rw [hst0] at hpol htime hmem_w
+                        rename_i _ hwk_ne
+                        have had : a.first.1.kind ≠ d.first.1.kind := (List.isChain_cons_cons.mp hpol.alt).1
+                        have hdw : d.first.1.kind = w.kind := by
+                          cases ha1 : a.first.1.kind <;> rw [ha1] at had hwk_ne <;>
+                            cases hd1 : d.first.1.kind <;> rw [hd1] at had <;>
+                            cases hw1 : w.kind <;> rw [hw1] at hwk_ne <;>
+                            first | exact absurd rfl had | exact absurd rfl hwk_ne
+                        have hpol_r : Chan.Proofs.PenInvariantsPolarity.StackPolInv k0 (d :: ds) := {
+                          nonempty := by simp
+                          cluster_eq := fun c hc => hpol.cluster_eq c (by simp [hc])
+                          alt := (List.isChain_cons_cons.mp hpol.alt).2
+                          bottom_kind := by simpa using hpol.bottom_kind
+                        }
+                        obtain ⟨popped, rest', mw, hpop, _, hys_m, _, _, _, _, _⟩ :=
+                          rewindPivots_spec r bars w hw_scan (d :: ds) k0 ys hpol_r htime.2
+                            (fun c hc => hmem_w c (by simp [hc])) (fun _ => hdw) hrew
+                        rw [hys_m] at hst'
+                        cases rest' with
+                        | nil => simp at hst'
+                        | cons r1 rs1 =>
+                          rw [← hst'] at hcb_last
+                          have hcb_r : (r1 :: rs1).getLast? = some cb := by simpa [List.getLast?_cons_cons] using hcb_last
+                          rw [List.getLast?_cons_cons, hpop, List.getLast?_append_of_ne_nil _ (by simp)]
+                          exact hcb_r
+          have hcb_mem_old : cb ∈ st := List.mem_of_getLast? hcb_old
+          have hm_lt : m.1.first < w.first := (hmem_w cb hcb_mem_old m hm).2
+          rcases List.mem_append.mp hx with hx_s | hx_w
+          · exact hbb cb hcb_old m hm x hx_s hxm
+          · simp only [List.mem_singleton] at hx_w; subst x; omega
+    have hord' : ∀ u ∈ seen ++ [w], ∀ v ∈ ws, u.first < v.first := by
+      intro u hu v hv
+      rcases List.mem_append.mp hu with hu_s | hu_w
+      · exact hord u hu_s v (by simp [hv])
+      · simp only [List.mem_singleton] at hu_w; subst hu_w; exact hw_lt v hv
+    have hres := ih (seen ++ [w]) (penPivots.stepPivots edge st w) hws_sub hws_pw hord' hpol' htime' hmem' hbest' hbb'
+    have happ : seen ++ [w] ++ ws = seen ++ w :: ws := by simp [List.append_assoc]
+    rw [happ] at hres; exact hres
+
+private theorem foldl_stepPivots_bottomBestBefore (r : PenRule) (bars : List (MergedBar P))
+    {f0 : LocalFractal P} {fs : List (LocalFractal P)}
+    (hscan : scanLocalFractals bars = f0 :: fs) :
+    let edge : LocalFractal P → LocalFractal P → Bool := fun a b => decide (ValidPenPair r bars a b)
+    let st := (scanLocalFractals bars).foldl (penPivots.stepPivots edge) []
+    StackBottomBestBefore (scanLocalFractals bars) st := by
+  intro edge st
+  have hpw := scanLocalFractals_pairwise_first bars
+  rw [hscan] at hpw
+  obtain ⟨hf0_lt, hfs_pw⟩ := List.pairwise_cons.mp hpw
+  have hpol0 : Chan.Proofs.PenInvariantsPolarity.StackPolInv f0.kind [⟨(f0, []), []⟩] := {
+    nonempty := by simp
+    cluster_eq := by
+      intro c hc m hm
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc; subst hc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hm; subst hm
+      simp [penPivots.equalExtreme]
+    alt := List.isChain_singleton _
+    bottom_kind := by simp
+  }
+  have htime0 : StackTimeOrdR2 [⟨(f0, []), []⟩] := ⟨by simp, trivial⟩
+  have hbest0 : ∀ x ∈ [f0], x.kind = f0.kind → HasPeakGe x [⟨(f0, []), []⟩] := by
+    intro x hx _; simp only [List.mem_singleton] at hx; cases hx
+    exact ⟨⟨(f0, []), []⟩, by simp, rfl, by simp [penPivots.betterExtreme]⟩
+  have hbb0 : StackBottomBestBefore [f0] [⟨(f0, []), []⟩] := by
+    intro cb hcb _ _ x hx _
+    have hcb_eq : ⟨(f0, []), []⟩ = cb := by simpa using hcb
+    subst cb
+    simp only [List.mem_singleton] at hx; subst x
+    simp [penPivots.betterExtreme]
+  have hres := foldl_stepPivots_bottomBestBefore_aux r bars f0.kind fs [f0] [⟨(f0, []), []⟩]
+    (fun u hu => by rw [hscan]; exact List.mem_cons_of_mem _ hu)
+    hfs_pw
+    (fun u hu v hv => by simp only [List.mem_singleton] at hu; subst hu; exact hf0_lt v hv)
+    hpol0 htime0
+    (by
+      intro c hc m hm
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc; subst hc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hm; subst hm
+      exact ⟨by simp, by rw [hscan]; simp⟩)
+    hbest0 hbb0
+  have hst_eq : st = fs.foldl (penPivots.stepPivots edge) [⟨(f0, []), []⟩] := by
+    simp [st, hscan, penPivots.stepPivots]
+  rw [hst_eq, hscan]
+  exact hres
+
+/-- 在归一化 K 线列上，对 `tie = .preferEarlier`，`saturatePivots` 输出链的末端点必在折栈顶簇 `c_top` 中。 -/
+private theorem saturatePivots_last_mem_top_cluster_preferEarlier {policy : InitIncludePolicy} {raw : List (Bar P)}
+    {r : PenRule} {bs : List (MergedBar P)} (hnorm : klineNormalize policy raw = bs)
+    {f0 : LocalFractal P} {fs : List (LocalFractal P)}
+    (hscan : scanLocalFractals bs = f0 :: fs)
+    {c_top : PenPivotCluster P} {below : List (PenPivotCluster P)}
+    (hst : (scanLocalFractals bs).foldl (penPivots.stepPivots (fun x y => decide (ValidPenPair r bs x y))) [] = c_top :: below)
+    (fuel : Nat) :
+    let allP := scanLocalFractals bs
+    let e : LocalFractal P → LocalFractal P → Bool := fun x y => decide (ValidPenPair r bs x y)
+    let anc := (c_top.first.1 :: c_top.first.2).reverse
+    ∃ m ∈ c_top.first :: c_top.laterRev,
+      (penPivots.saturatePivots .preferEarlier e allP fuel anc).getLast? = some m.1 := by
+  intro allP e anc
+  have hst_inv : StackInv allP e (c_top :: below) := by
+    have hinv := (foldl_stepPivots_inv e allP (fun _ h => h) [] (by simp [StackInv])).1
+    rw [hst] at hinv; exact hinv
+  have hbb := foldl_stepPivots_bottomBestBefore r bs hscan
+  obtain ⟨hpm, hcc⟩ := foldl_stepPivots_clusterComplete r bs hscan
+  obtain ⟨hpol, _, _⟩ := foldl_stepPivots_noBypass r bs f0 hscan
+  dsimp only at hbb hpm hcc hpol
+  rw [hst] at hbb hpm hcc hpol
+  obtain ⟨hf_mem, hf_sub, hf_ch⟩ := hst_inv c_top (by simp) c_top.first (by simp)
+  have hanc_sub : anc ⊆ allP := by
+    intro u hu
+    simp only [anc, List.mem_reverse, List.mem_cons] at hu
+    rcases hu with rfl | hu'
+    · exact hf_mem
+    · exact hf_sub hu'
+  have hanc_len : (c_top :: below).length ≤ anc.length := by
+    have hp_len := pathInClusters_length c_top.first.2 below (hpm.1 c_top.first (by simp))
+    simp [anc, hp_len]
+  have hanc_last : ∃ m ∈ c_top.first :: c_top.laterRev, anc.getLast? = some m.1 :=
+    ⟨c_top.first, by simp, by simp [anc]⟩
+  have hanc_sh : ∀ prev below', below = prev :: below' →
+      ∃ (pref rest : List (LocalFractal P)) (a : LocalFractal P) (lb : Option (LocalFractal P)),
+        anc = pref ++ rest ++ [a] ∧
+        rest ≠ [] ∧
+        (match lb with
+          | none => pref = [] → ∀ r0, rest.head? = some r0 → ∀ x ∈ allP, x.first ≤ r0.first → penPivots.betterExtreme x r0 = false
+          | some b => pref.getLast? = some b ∧ ∀ r0, rest.head? = some r0 → PrefixLocked e allP none pref r0) ∧
+        (∀ y, InLeftShadowBounded allP e lb rest y → e y a = true →
+          ∃ u ∈ prev.first :: prev.laterRev, u.1.first ≤ y.first ∧ e u.1 a = true) := by
+    intro prev below' hbc
+    have hpath := hpm.1 c_top.first (by simp)
+    rw [hbc] at hpath
+    cases hc2 : c_top.first.2 with
+    | nil => rw [hc2] at hpath; cases hpath
+    | cons p0 ps =>
+      rw [hc2] at hpath
+      obtain ⟨hp0_prev, hpath_ps⟩ := hpath
+      refine ⟨[], (p0 :: ps).reverse, c_top.first.1, none, by simp [anc, hc2], by simp, ?_, ?_⟩
+      · intro _ r0 hr0 x hx hx_le
+        have hr0_bot : ∃ cb, (c_top :: below).getLast? = some cb ∧ ∃ m ∈ cb.first :: cb.laterRev, m.1 = r0 := by
+          have haux : ∀ (ql : List (LocalFractal P)) (cl : List (PenPivotCluster P)),
+              ql ≠ [] → PathInClusters ql cl →
+              ∀ q0, ql.reverse.head? = some q0 →
+              ∃ cb, cl.getLast? = some cb ∧ ∃ m ∈ cb.first :: cb.laterRev, m.1 = q0 := by
+            intro ql
+            induction ql with
+            | nil => intro _ h; exact absurd rfl h
+            | cons q qs ihq =>
+              intro cl _ hpath_q q0 hq0
+              cases cl with
+              | nil => cases hpath_q
+              | cons d ds =>
+                cases qs with
+                | nil =>
+                  cases ds with
+                  | nil =>
+                    have hqq0 : q = q0 := by simpa using hq0
+                    subst q0
+                    exact ⟨d, by simp, hpath_q.1⟩
+                  | cons _ _ => cases hpath_q.2
+                | cons q' qs' =>
+                  have hds_ne : ds ≠ [] := by cases ds with | nil => cases hpath_q.2 | cons _ _ => simp
+                  have hq0' : (q' :: qs').reverse.head? = some q0 := by
+                    rw [List.reverse_cons, List.head?_append_of_ne_nil _ (by simp)] at hq0
+                    exact hq0
+                  obtain ⟨cb, hcb_last, hm_cb⟩ := ihq ds (by simp) hpath_q.2 q0 hq0'
+                  cases hds : ds with
+                  | nil => exact absurd hds hds_ne
+                  | cons d' ds' =>
+                    rw [hds] at hcb_last
+                    exact ⟨cb, by simpa [List.getLast?_cons_cons] using hcb_last, hm_cb⟩
+          obtain ⟨cb, hcb, hm⟩ := haux (p0 :: ps) (prev :: below') (by simp) ⟨hp0_prev, hpath_ps⟩ r0 hr0
+          exact ⟨cb, by rw [hbc]; simpa [List.getLast?_cons_cons] using hcb, hm⟩
+        obtain ⟨cb, hcb_last, m_cb, hm_cb, hm_cb1⟩ := hr0_bot
+        have hcb_mem : cb ∈ c_top :: below := List.mem_of_getLast? hcb_last
+        have hr0_eq_cb : penPivots.equalExtreme r0 cb.first.1 = true := by
+          rw [← hm_cb1]; exact hpol.cluster_eq cb hcb_mem m_cb hm_cb
+        have hnb_cb := hbb cb hcb_last m_cb hm_cb x hx (hm_cb1.symm ▸ hx_le)
+        by_contra hne
+        have hbet_x := Bool.eq_true_of_not_eq_false hne
+        have hbet_cb := betterExtreme_of_eq_right hbet_x hr0_eq_cb
+        simp [hnb_cb] at hbet_cb
+      · intro y hy_sh hya
+        rw [inLeftShadowBounded_none_iff] at hy_sh
+        have hy_sh' : InLeftShadow allP e (ps.reverse ++ [p0]) y := by simpa [List.reverse_cons] using hy_sh
+        obtain ⟨m', hm', hm'1⟩ := inLeftShadow_reverse_mem_cluster hpol.cluster_eq hcc [c_top] prev below'
+          (by simp [hbc]) p0 ps hp0_prev hpath_ps y hy_sh'
+        exact ⟨m', hm', by rw [hm'1], hm'1.symm ▸ hya⟩
+  suffices ∀ (k : Nat) (xs : List (LocalFractal P)),
+      xs ⊆ allP → xs.IsChain (EdgeRel e) → (c_top :: below).length ≤ xs.length →
+      (∃ m ∈ c_top.first :: c_top.laterRev, xs.getLast? = some m.1) →
+      (∀ prev below', below = prev :: below' →
+        ∃ (pref rest : List (LocalFractal P)) (a : LocalFractal P) (lb : Option (LocalFractal P)),
+          xs = pref ++ rest ++ [a] ∧
+          rest ≠ [] ∧
+          (match lb with
+            | none => pref = [] → ∀ r0, rest.head? = some r0 → ∀ x ∈ allP, x.first ≤ r0.first → penPivots.betterExtreme x r0 = false
+            | some b => pref.getLast? = some b ∧ ∀ r0, rest.head? = some r0 → PrefixLocked e allP none pref r0) ∧
+          (∀ y, InLeftShadowBounded allP e lb rest y → e y a = true →
+            ∃ u ∈ prev.first :: prev.laterRev, u.1.first ≤ y.first ∧ e u.1 a = true)) →
+      ∃ m ∈ c_top.first :: c_top.laterRev,
+        (penPivots.saturatePivots .preferEarlier e allP k xs).getLast? = some m.1 by
+    exact this fuel anc hanc_sub hf_ch hanc_len hanc_last hanc_sh
+  intro k
+  induction k with
+  | zero => intro xs _ _ _ hlast _; exact hlast
+  | succ k ih =>
+    intro xs hsub hch hlen hlast hsh
+    unfold penPivots.saturatePivots
+    cases hrep : penPivots.penRepair .preferEarlier e allP none xs with
+    | none => exact hlast
+    | some ys =>
+      obtain ⟨hys_sub, hys_ch, _⟩ := penRepair_preserves_sub_chain .preferEarlier e allP xs none ys hsub hch (by simp) hrep
+      have hys_len : (c_top :: below).length ≤ ys.length :=
+        le_trans hlen (penRepair_length_le .preferEarlier e allP xs none ys hrep)
+      obtain ⟨hys_last, hys_sh⟩ :=
+        penRepair_preferEarlier_preserves_top_cluster hnorm hscan hst xs ys hsub hch hlen hlast hsh hrep
+      exact ih ys hys_sub hys_ch hys_len hys_last hys_sh
 
 end Chan.Proofs.PenStateMachine
 
