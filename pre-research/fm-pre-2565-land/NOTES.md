@@ -4,7 +4,7 @@
 - PR 链接：https://github.com/Newchanlun/NewChanlun/pull/2568
 - 分支名：`proof/2565-divergence-limits`
 - 基线主干提交：`7839cd90b09f9342f091d49d69c942c249323b8e`
-- 头提交 SHA：`92bbdf8b5579e765a2d8ed9babf10deb2ab2ecba`
+- 头提交 SHA：`8a767cdcbd1f34c9c83773a715fabed129618679`
 - `git patch-id --stable`：`b5031a0abf0ba03a30c6efa6042579ac32c87bbe`
 - 新增文件：10 个（`Chan/Proofs/` 5 个、`ChanTest/` 5 个），合计 5,181 行、91 条公开定理与见证、36 条私有引理、0 条匿名 `example`。
 - 去向表自核：八份源文件合计 127 条声明（91 公开 + 36 私有）与入库 127 条声明严格一一对应，见 `check_disposition.py` 与 `disposition-table.md`。

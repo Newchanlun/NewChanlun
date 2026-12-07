@@ -79,7 +79,7 @@ body = f"""Refs #2565
 ## 七步闸门实测结果（独立检出）
 
 - 基线主干提交：`7839cd90b09f9342f091d49d69c942c249323b8e`
-- 头提交 SHA：`92bbdf8b5579e765a2d8ed9babf10deb2ab2ecba`
+- 头提交 SHA：`8a767cdcbd1f34c9c83773a715fabed129618679`
 - `git patch-id --stable`：`b5031a0abf0ba03a30c6efa6042579ac32c87bbe`
 - 退出码：`0`（`FM RESULT GREEN 七步全绿`）
 - 第 1 步 `precheck`：`GREEN`（`0.6s`，`role=proof`）
