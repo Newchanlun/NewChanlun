@@ -1,0 +1,11 @@
+formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean 86e0ae1b9c24b48db53a74bb5f54e5c7b1aac160
+formal_math/Chan/Audit/Literal/OrderAndCenter.lean b64b3e2d1d1e5b1bec49cd600a83e07d7527520a
+formal_math/Chan/Audit/Literal/PenAndSegment.lean f6087e27e67f4c01b05a65b497ead53b5c62257a
+formal_math/Chan/Audit/Literal/SignalsAndLevels.lean d9557d536cf6792262777e89de244927b1bbc49c
+formal_math/Chan/Defs/Signal/Points.lean ece1c054e28ed985dac73c112c29ff37b7c74331
+formal_math/statement-lock.json 5076ee58c4d48c7c71256adb472b1024365b7d7e
+formal_math/formalization.yaml 与要求的逐字回放有差异的行 [1559]
+formal_math/HISTORY.md 与要求的逐字回放有差异的行 [28]
+台账状态相等 46，修订一致 35
+指定引文 [(('台账', 1), 238), (('台账', 2), 141), (('字面层', 1), 273), (('字面层', 2), 21)] 总数 673 失败 0
+首提交逐字回放 51，草稿引文片段 34，明示节引句中 4、句尾 2
