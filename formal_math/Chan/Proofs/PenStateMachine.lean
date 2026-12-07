@@ -3024,6 +3024,685 @@ private theorem stepPivots_last_z_cases (r : PenRule) (bars : List (MergedBar P)
                   (by intro T hT; simp only [List.mem_singleton] at hT; subst hT; exact fun h => hzk_ne_a h.symm)
                   hpol_r htime0.2 (fun _ => hdz) hrew
 
+/-! ## 第五层：收尾修补在追加末分型时的分叉与保尾引理（私有） -/
+
+private theorem validPenPair_not_from_max_first (r : PenRule) (bars : List (MergedBar P))
+    {A : List (LocalFractal P)} {z x : LocalFractal P}
+    (hmax : ∀ u ∈ A, u.first < z.first) (hx : x ∈ A ++ [z]) :
+    decide (ValidPenPair r bars z x) = false := by
+  rw [decide_eq_false_iff_not]
+  intro hvp
+  have hsep := hvp.2.1
+  rcases List.mem_append.mp hx with hxA | hxz
+  · have := hmax x hxA; omega
+  · simp only [List.mem_singleton] at hxz; subst hxz; omega
+
+private theorem list_find?_append_singleton {α : Type _} (l : List α) (z : α) (p : α → Bool) :
+    (l ++ [z]).find? p = match l.find? p with | some x => some x | none => if p z then some z else none := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.cons_append, List.find?_cons]
+    cases p x <;> simp [ih]
+
+private theorem list_findSome?_append_singleton {α β : Type _} (l : List α) (z : α) (f : α → Option β) :
+    (l ++ [z]).findSome? f = match l.findSome? f with | some y => some y | none => f z := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.cons_append, List.findSome?_cons]
+    cases f x <;> simp [ih]
+
+private theorem list_find?_eq_none_iff_r2 {α : Type _} {l : List α} {p : α → Bool} :
+    l.find? p = none ↔ ∀ x ∈ l, p x = false := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.find?_cons, List.mem_cons]
+    cases hpx : p x with
+    | true =>
+      simp only [reduceCtorEq, false_iff, not_forall]
+      exact ⟨x, Or.inl rfl, by simp [hpx]⟩
+    | false =>
+      simp only [ih]
+      constructor
+      · intro h y hy
+        rcases hy with rfl | hy'
+        · exact hpx
+        · exact h y hy'
+      · intro h y hy
+        exact h y (Or.inr hy)
+
+private theorem list_findSome?_eq_none_iff_r2 {α β : Type _} {l : List α} {f : α → Option β} :
+    l.findSome? f = none ↔ ∀ x ∈ l, f x = none := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.findSome?_cons, List.mem_cons]
+    cases hfx : f x with
+    | some y =>
+      simp only [reduceCtorEq, false_iff, not_forall]
+      exact ⟨x, Or.inl rfl, by simp [hfx]⟩
+    | none =>
+      simp only [ih]
+      constructor
+      · intro h y hy
+        rcases hy with rfl | hy'
+        · exact hfx
+        · exact h y hy'
+      · intro h y hy
+        exact h y (Or.inr hy)
+
+private theorem list_findSome?_eq_some_mem_r2 {α β : Type _} {l : List α} {f : α → Option β} {y : β}
+    (h : l.findSome? f = some y) : ∃ x ∈ l, f x = some y := by
+  induction l with
+  | nil => simp at h
+  | cons a as ih =>
+    simp only [List.findSome?_cons] at h
+    cases hfa : f a with
+    | some b =>
+      rw [hfa] at h
+      cases Option.some.inj h
+      exact ⟨a, by simp, hfa⟩
+    | none =>
+      rw [hfa] at h
+      obtain ⟨x, hx, hfx⟩ := ih h
+      exact ⟨x, by simp [hx], hfx⟩
+
+private theorem list_find?_eq_some_mem_r2 {α : Type _} {l : List α} {p : α → Bool} {x : α}
+    (h : l.find? p = some x) : x ∈ l ∧ p x = true := by
+  induction l with
+  | nil => simp at h
+  | cons a as ih =>
+    simp only [List.find?_cons] at h
+    cases hpa : p a with
+    | true =>
+      rw [hpa] at h
+      cases Option.some.inj h
+      exact ⟨by simp, hpa⟩
+    | false =>
+      rw [hpa] at h
+      obtain ⟨hx, hpx⟩ := ih h
+      exact ⟨by simp [hx], hpx⟩
+
+/-- 当 `xs ⊆ A` 时，在 `A ++ [z]` 上做一步 `penRepair` 要么与在 `A` 上完全一致，
+要么直接产出以 `z` 为末元素的链 `ys`。 -/
+private theorem penRepair_on_append_z_cases (tie : PenTiePolicy) (r : PenRule)
+    (bars : List (MergedBar P)) (b : MergedBar P) {z : LocalFractal P}
+    (hscan1 : scanLocalFractals (bars ++ [b]) = scanLocalFractals bars ++ [z]) :
+    let A := scanLocalFractals bars
+    let e0 : LocalFractal P → LocalFractal P → Bool := fun x y => decide (ValidPenPair r bars x y)
+    let e1 : LocalFractal P → LocalFractal P → Bool := fun x y => decide (ValidPenPair r (bars ++ [b]) x y)
+    ∀ (xs : List (LocalFractal P)) (prior : Option (LocalFractal P)),
+      xs ⊆ A → (∀ p ∈ prior, p ∈ A) →
+      penPivots.penRepair tie e1 (A ++ [z]) prior xs = penPivots.penRepair tie e0 A prior xs ∨
+        ∃ ys, penPivots.penRepair tie e1 (A ++ [z]) prior xs = some ys ∧ ys.getLast? = some z := by
+  intro A e0 e1
+  have he : ∀ x ∈ A, ∀ y ∈ A, e1 x y = e0 x y := by
+    intro x hx y hy
+    simp only [e0, e1, decide_eq_decide]
+    exact validPenPair_append_iff r bars b hx hy
+  have hpw1 := scanLocalFractals_pairwise_first (bars ++ [b])
+  rw [hscan1] at hpw1
+  have hz_gt : ∀ u ∈ A, u.first < z.first := by
+    intro u hu
+    exact (List.pairwise_append.mp hpw1).2.2 u hu z (by simp)
+  have hno_from_z : ∀ x ∈ A ++ [z], e1 z x = false :=
+    fun x hx => validPenPair_not_from_max_first r (bars ++ [b]) hz_gt hx
+  intro xs
+  induction xs with
+  | nil =>
+    intro prior _ _
+    left; simp [penPivots.penRepair]
+  | cons a rest ih =>
+    intro prior hxs hpr
+    obtain ⟨ha, hrest⟩ := List.cons_subset.mp hxs
+    unfold penPivots.penRepair
+    dsimp only
+    cases rest with
+    | nil =>
+      -- Last element `[a]` (`rest = []`, `next = none`)
+      -- Compare `prepend`
+      have hprep_eq :
+          (if prior.isNone then (a :: (A ++ [z])).findSome? (fun x =>
+            if penPivots.equalExtreme x a then ((A ++ [z]).find? (e1 · x)).map (·, x) else none)
+          else none) =
+          (if prior.isNone then
+            match (a :: A).findSome? (fun x =>
+              if penPivots.equalExtreme x a then (A.find? (e0 · x)).map (·, x) else none) with
+            | some xy => some xy
+            | none => if penPivots.equalExtreme z a then ((A ++ [z]).find? (e1 · z)).map (·, z) else none
+          else none) := by
+        split
+        · rw [show a :: (A ++ [z]) = (a :: A) ++ [z] from rfl, list_findSome?_append_singleton]
+          have hsub_eq : (a :: A).findSome? (fun x =>
+              if penPivots.equalExtreme x a then ((A ++ [z]).find? (e1 · x)).map (·, x) else none) =
+            (a :: A).findSome? (fun x =>
+              if penPivots.equalExtreme x a then (A.find? (e0 · x)).map (·, x) else none) := by
+            apply list_findSome?_congr
+            intro x hx
+            have hxA : x ∈ A := by rcases List.mem_cons.mp hx with rfl | h <;> assumption
+            have hfz : (A ++ [z]).find? (e1 · x) = A.find? (e0 · x) := by
+              rw [list_find?_append_singleton, hno_from_z x (List.mem_append_left _ hxA)]
+              have hcongr : A.find? (e1 · x) = A.find? (e0 · x) :=
+                list_find?_congr (fun y hy => he y hy x hxA)
+              rw [hcongr]
+              cases A.find? (e0 · x) <;> rfl
+            rw [hfz]
+          rw [hsub_eq]
+          cases (a :: A).findSome? (fun x =>
+            if penPivots.equalExtreme x a then (A.find? (e0 · x)).map (·, x) else none) <;> rfl
+        · rfl
+      have hprep1_iff : (if prior.isNone then (a :: (A ++ [z])).findSome? (fun x =>
+          if penPivots.equalExtreme x a && [].head?.all (e1 x ·) then ((A ++ [z]).find? (e1 · x)).map (·, x) else none)
+          else none) =
+        (if prior.isNone then (a :: (A ++ [z])).findSome? (fun x =>
+          if penPivots.equalExtreme x a then ((A ++ [z]).find? (e1 · x)).map (·, x) else none)
+          else none) := by
+        split
+        · apply list_findSome?_congr; intro x _; simp
+        · rfl
+      have hprep0_iff : (if prior.isNone then (a :: A).findSome? (fun x =>
+          if penPivots.equalExtreme x a && [].head?.all (e0 x ·) then (A.find? (e0 · x)).map (·, x) else none)
+          else none) =
+        (if prior.isNone then (a :: A).findSome? (fun x =>
+          if penPivots.equalExtreme x a then (A.find? (e0 · x)).map (·, x) else none)
+          else none) := by
+        split
+        · apply list_findSome?_congr; intro x _; simp
+        · rfl
+      rw [hprep1_iff, hprep0_iff]
+      -- Case split on `prepend` on `A`:
+      cases hprep0 : (if prior.isNone then (a :: A).findSome? (fun x =>
+          if penPivots.equalExtreme x a then (A.find? (e0 · x)).map (·, x) else none) else none) with
+      | some xy =>
+        have hprep1 : (if prior.isNone then (a :: (A ++ [z])).findSome? (fun x =>
+            if penPivots.equalExtreme x a then ((A ++ [z]).find? (e1 · x)).map (·, x) else none)
+          else none) = some xy := by
+          rw [hprep_eq]
+          cases hpi : prior.isNone <;> simp_all
+        left; rw [hprep1]
+      | none =>
+        -- Check whether `prepend` on `A ++ [z]` becomes `some (_, z)`!
+        cases hprep1 : (if prior.isNone then (a :: (A ++ [z])).findSome? (fun x =>
+            if penPivots.equalExtreme x a then ((A ++ [z]).find? (e1 · x)).map (·, x) else none)
+          else none) with
+        | some xy =>
+          right
+          have hxy2 : xy.2 = z := by
+            rw [hprep_eq] at hprep1
+            cases hpi : prior.isNone
+            · simp [hpi] at hprep1
+            · simp only [hpi, ↓reduceIte] at hprep0 hprep1
+              rw [hprep0] at hprep1
+              dsimp only at hprep1
+              split at hprep1
+              · simp only [Option.map_eq_some_iff] at hprep1
+                obtain ⟨y, _, hyz⟩ := hprep1
+                exact congrArg Prod.snd hyz.symm
+              · cases hprep1
+          exact ⟨[xy.1, xy.2], rfl, by simp [hxy2]⟩
+        | none =>
+          -- Now both `prepend` are `none`; compare `append`!
+          have happ_cases :
+              (a :: (A ++ [z])).findSome? (fun x =>
+                if penPivots.equalExtreme x a && prior.all (e1 · x) then
+                  ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+                else none) =
+              (a :: A).findSome? (fun x =>
+                if penPivots.equalExtreme x a && prior.all (e0 · x) then
+                  (A.find? (e0 x ·)).map (x, ·)
+                else none) ∨
+              ∃ p, (a :: (A ++ [z])).findSome? (fun x =>
+                if penPivots.equalExtreme x a && prior.all (e1 · x) then
+                  ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+                else none) = some (p, z) := by
+            rw [show a :: (A ++ [z]) = (a :: A) ++ [z] from rfl, list_findSome?_append_singleton]
+            have hz_none : (if penPivots.equalExtreme z a && prior.all (e1 · z) then
+                ((A ++ [z]).find? (e1 z ·)).map (z, ·) else none) = none := by
+              have hfz : (A ++ [z]).find? (e1 z ·) = none :=
+                list_find?_eq_none_iff_r2.mpr (fun y hy => hno_from_z y hy)
+              simp [hfz]
+            suffices ∀ l : List (LocalFractal P), l ⊆ A →
+                l.findSome? (fun x =>
+                  if penPivots.equalExtreme x a && prior.all (e1 · x) then
+                    ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+                  else none) =
+                l.findSome? (fun x =>
+                  if penPivots.equalExtreme x a && prior.all (e0 · x) then
+                    (A.find? (e0 x ·)).map (x, ·)
+                  else none) ∨
+                ∃ p, l.findSome? (fun x =>
+                  if penPivots.equalExtreme x a && prior.all (e1 · x) then
+                    ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+                  else none) = some (p, z) by
+              rcases this (a :: A) (List.cons_subset.mpr ⟨ha, fun _ h => h⟩) with heq | ⟨p, hp⟩
+              · left
+                rw [heq]
+                cases (a :: A).findSome? (fun x =>
+                  if penPivots.equalExtreme x a && prior.all (e0 · x) then
+                    (A.find? (e0 x ·)).map (x, ·)
+                  else none) with
+                | some _ => rfl
+                | none => exact hz_none
+              · right; exact ⟨p, by rw [hp]⟩
+            intro l hl
+            induction l with
+            | nil => left; rfl
+            | cons x xs' ihl =>
+              obtain ⟨hxA, hxs'⟩ := List.cons_subset.mp hl
+              have hp_eq : prior.all (e1 · x) = prior.all (e0 · x) := by
+                cases hph : prior with
+                | none => rfl
+                | some p => exact he p (hpr p (by simp [hph])) x hxA
+              have hf_eq : A.find? (e1 x ·) = A.find? (e0 x ·) :=
+                list_find?_congr (fun y hy => he x hxA y hy)
+              have hfx1 : (A ++ [z]).find? (e1 x ·) =
+                  match A.find? (e0 x ·) with
+                  | some y => some y
+                  | none => if e1 x z then some z else none := by
+                rw [list_find?_append_singleton, hf_eq]
+                cases A.find? (e0 x ·) <;> rfl
+              simp only [List.findSome?_cons]
+              rw [hp_eq, hfx1]
+              by_cases hcond : (penPivots.equalExtreme x a && prior.all (e0 · x)) = true
+              · simp only [hcond, ↓reduceIte]
+                cases hfx : A.find? (e0 x ·) with
+                | some y => left; rfl
+                | none =>
+                  cases hxz : e1 x z with
+                  | true => right; exact ⟨x, by simp⟩
+                  | false => simpa using ihl hxs'
+              · have hcond' : (penPivots.equalExtreme x a && prior.all (e0 · x)) = false :=
+                  Bool.eq_false_iff.mpr hcond
+                simp only [hcond', Bool.false_eq_true, ↓reduceIte]
+                exact ihl hxs'
+          have happ1_iff : (if ([] : List (LocalFractal P)).head?.isNone then (a :: (A ++ [z])).findSome? (fun x =>
+              if penPivots.equalExtreme x a && prior.all (e1 · x) then
+                ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+              else none) else none) =
+            (a :: (A ++ [z])).findSome? (fun x =>
+              if penPivots.equalExtreme x a && prior.all (e1 · x) then
+                ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+              else none) := rfl
+          have happ0_iff : (if ([] : List (LocalFractal P)).head?.isNone then (a :: A).findSome? (fun x =>
+              if penPivots.equalExtreme x a && prior.all (e0 · x) then
+                (A.find? (e0 x ·)).map (x, ·)
+              else none) else none) =
+            (a :: A).findSome? (fun x =>
+              if penPivots.equalExtreme x a && prior.all (e0 · x) then
+                (A.find? (e0 x ·)).map (x, ·)
+              else none) := rfl
+          rw [happ1_iff, happ0_iff]
+          rcases happ_cases with happ_eq | ⟨p, happ_z⟩
+          · rw [happ_eq]
+            cases (a :: A).findSome? (fun x =>
+                if penPivots.equalExtreme x a && prior.all (e0 · x) then
+                  (A.find? (e0 x ·)).map (x, ·)
+                else none) with
+            | some xy => left; rfl
+            | none =>
+              have hrep_iff1 : (A ++ [z]).find? (fun x => penPivots.preferPivot tie x a && prior.all (e1 · x) &&
+                  ([] : List (LocalFractal P)).head?.all (e1 x ·)) =
+                (A ++ [z]).find? (fun x => penPivots.preferPivot tie x a && prior.all (e1 · x)) :=
+                list_find?_congr (fun _ _ => by simp)
+              have hrep_iff0 : A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e0 · x) &&
+                  ([] : List (LocalFractal P)).head?.all (e0 x ·)) =
+                A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e0 · x)) :=
+                list_find?_congr (fun _ _ => by simp)
+              rw [hrep_iff1, hrep_iff0, list_find?_append_singleton]
+              have hrep_eq : A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e1 · x)) =
+                  A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e0 · x)) := by
+                apply list_find?_congr
+                intro x hxA
+                have hp_eq : prior.all (e1 · x) = prior.all (e0 · x) := by
+                  cases hph : prior with
+                  | none => rfl
+                  | some p => exact he p (hpr p (by simp [hph])) x hxA
+                rw [hp_eq]
+              rw [hrep_eq]
+              cases A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e0 · x)) with
+              | some x => left; rfl
+              | none =>
+                cases hrepz : (penPivots.preferPivot tie z a && prior.all (e1 · z)) with
+                | true => right; exact ⟨[z], rfl, rfl⟩
+                | false => left; simp [penPivots.penRepair]
+          · right; rw [happ_z]; exact ⟨[p, z], rfl, rfl⟩
+    | cons nxt tail =>
+      have hnxt : nxt ∈ A := hrest (by simp)
+      have hprep_eq :
+          (if prior.isNone then (a :: (A ++ [z])).findSome? (fun x =>
+            if penPivots.equalExtreme x a && (nxt :: tail).head?.all (e1 x ·) then ((A ++ [z]).find? (e1 · x)).map (·, x) else none)
+          else none) =
+          (if prior.isNone then (a :: A).findSome? (fun x =>
+            if penPivots.equalExtreme x a && (nxt :: tail).head?.all (e0 x ·) then (A.find? (e0 · x)).map (·, x) else none)
+          else none) := by
+        split
+        · rw [show a :: (A ++ [z]) = (a :: A) ++ [z] from rfl, list_findSome?_append_singleton]
+          have hsub : (a :: A).findSome? (fun x =>
+              if penPivots.equalExtreme x a && (nxt :: tail).head?.all (e1 x ·) then ((A ++ [z]).find? (e1 · x)).map (·, x) else none) =
+            (a :: A).findSome? (fun x =>
+              if penPivots.equalExtreme x a && (nxt :: tail).head?.all (e0 x ·) then (A.find? (e0 · x)).map (·, x) else none) := by
+            apply list_findSome?_congr
+            intro x hx
+            have hxA : x ∈ A := by rcases List.mem_cons.mp hx with rfl | h <;> assumption
+            have hxn : (nxt :: tail).head?.all (e1 x ·) = (nxt :: tail).head?.all (e0 x ·) := by
+              simpa using he x hxA nxt hnxt
+            have hfz : (A ++ [z]).find? (e1 · x) = A.find? (e0 · x) := by
+              rw [list_find?_append_singleton, hno_from_z x (List.mem_append_left _ hxA)]
+              rw [list_find?_congr (fun y hy => he y hy x hxA)]
+              cases A.find? (e0 · x) <;> rfl
+            rw [hxn, hfz]
+          rw [hsub]
+          have hz0 : (nxt :: tail).head?.all (e1 z ·) = false := by
+            simpa using hno_from_z nxt (List.mem_append_left _ hnxt)
+          cases (a :: A).findSome? (fun x =>
+              if penPivots.equalExtreme x a && (nxt :: tail).head?.all (e0 x ·) then (A.find? (e0 · x)).map (·, x) else none) with
+          | some _ => rfl
+          | none => rw [hz0]; simp
+        · rfl
+      have happ_nil1 : (if (nxt :: tail).head?.isNone then (a :: (A ++ [z])).findSome? (fun x =>
+            if penPivots.equalExtreme x a && prior.all (e1 · x) then ((A ++ [z]).find? (e1 x ·)).map (x, ·) else none)
+          else none) = none := rfl
+      have happ_nil0 : (if (nxt :: tail).head?.isNone then (a :: A).findSome? (fun x =>
+            if penPivots.equalExtreme x a && prior.all (e0 · x) then (A.find? (e0 x ·)).map (x, ·) else none)
+          else none) = none := rfl
+      have hrep_eq :
+          (A ++ [z]).find? (fun x => penPivots.preferPivot tie x a && prior.all (e1 · x) && (nxt :: tail).head?.all (e1 x ·)) =
+          A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e0 · x) && (nxt :: tail).head?.all (e0 x ·)) := by
+        rw [list_find?_append_singleton]
+        have hz0 : (nxt :: tail).head?.all (e1 z ·) = false := by
+          simpa using hno_from_z nxt (List.mem_append_left _ hnxt)
+        have hsub : A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e1 · x) && (nxt :: tail).head?.all (e1 x ·)) =
+            A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e0 · x) && (nxt :: tail).head?.all (e0 x ·)) := by
+          apply list_find?_congr
+          intro x hxA
+          have hp_eq : prior.all (e1 · x) = prior.all (e0 · x) := by
+            cases hph : prior with
+            | none => rfl
+            | some p => exact he p (hpr p (by simp [hph])) x hxA
+          have hxn : (nxt :: tail).head?.all (e1 x ·) = (nxt :: tail).head?.all (e0 x ·) := by
+            simpa using he x hxA nxt hnxt
+          rw [hp_eq, hxn]
+        rw [hsub, hz0]
+        cases A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e0 · x) && (nxt :: tail).head?.all (e0 x ·)) <;> simp
+      have hins_eq :
+          ((nxt :: tail).head?.bind fun b' =>
+            let interior := (A ++ [z]).filter (fun x => decide (a.first < x.first) && decide (x.first < b'.first))
+            interior.findSome? fun x =>
+              if e1 a x then (interior.find? (fun y => e1 x y && e1 y b')).map (x, ·) else none) =
+          ((nxt :: tail).head?.bind fun b' =>
+            let interior := A.filter (fun x => decide (a.first < x.first) && decide (x.first < b'.first))
+            interior.findSome? fun x =>
+              if e0 a x then (interior.find? (fun y => e0 x y && e0 y b')).map (x, ·) else none) := by
+        simp only [List.head?_cons, Option.bind_some]
+        have hint_eq : (A ++ [z]).filter (fun x => decide (a.first < x.first) && decide (x.first < nxt.first)) =
+            A.filter (fun x => decide (a.first < x.first) && decide (x.first < nxt.first)) := by
+          rw [List.filter_append]
+          have hnz : ¬ (z.first < nxt.first) := by have := hz_gt nxt hnxt; omega
+          simp [hnz]
+        rw [hint_eq]
+        set interior := A.filter (fun x => decide (a.first < x.first) && decide (x.first < nxt.first))
+        have hint_sub : interior ⊆ A := fun x hx => (List.mem_filter.mp hx).1
+        apply list_findSome?_congr
+        intro x hx
+        have hxA := hint_sub hx
+        rw [he a ha x hxA]
+        have hfy : interior.find? (fun y => e1 x y && e1 y nxt) =
+            interior.find? (fun y => e0 x y && e0 y nxt) := by
+          apply list_find?_congr
+          intro y hy
+          rw [he x hxA y (hint_sub hy), he y (hint_sub hy) nxt hnxt]
+        rw [hfy]
+      rw [hprep_eq, happ_nil1, happ_nil0, hrep_eq, hins_eq]
+      cases (if prior.isNone then (a :: A).findSome? (fun x =>
+          if penPivots.equalExtreme x a && (nxt :: tail).head?.all (e0 x ·) then (A.find? (e0 · x)).map (·, x) else none) else none) with
+      | some _ => left; rfl
+      | none =>
+        cases A.find? (fun x => penPivots.preferPivot tie x a && prior.all (e0 · x) && (nxt :: tail).head?.all (e0 x ·)) with
+        | some _ => left; rfl
+        | none =>
+          cases ((nxt :: tail).head?.bind fun b' =>
+              let interior := A.filter (fun x => decide (a.first < x.first) && decide (x.first < b'.first))
+              interior.findSome? fun x =>
+                if e0 a x then (interior.find? (fun y => e0 x y && e0 y b')).map (x, ·) else none) with
+          | some _ => left; rfl
+          | none =>
+            rcases ih (some a) hrest (by simpa using ha) with hrec | ⟨ys, hys, hlast⟩
+            · left; rw [hrec]
+            · right
+              refine ⟨a :: ys, by simp [hys], ?_⟩
+              cases hys_eq : ys with
+              | nil => rw [hys_eq] at hlast; simp at hlast
+              | cons u us =>
+                rw [hys_eq] at hlast
+                simpa [List.getLast?_cons_cons] using hlast
+
+/-- 若以 `z` 为末元素的链在 `z` 处满足无逃逸条件（无更早等值可 `prepend`/`append`/`replace`），
+则一步 `penRepair` 之后末元素仍为 `z`。 -/
+private theorem penRepair_preserves_last_z_of_no_escape (tie : PenTiePolicy) (r : PenRule)
+    (bars : List (MergedBar P)) (b : MergedBar P) {z : LocalFractal P}
+    (hscan1 : scanLocalFractals (bars ++ [b]) = scanLocalFractals bars ++ [z]) :
+    let A := scanLocalFractals bars
+    let e1 : LocalFractal P → LocalFractal P → Bool := fun x y => decide (ValidPenPair r (bars ++ [b]) x y)
+    ∀ (xs : List (LocalFractal P)) (prior : Option (LocalFractal P)) (ys : List (LocalFractal P)),
+      xs ⊆ A ++ [z] →
+      (hlast : xs.getLast? = some z) →
+      xs.IsChain (EdgeRel e1) →
+      (∀ p ∈ prior, p ∈ A ∧ EdgeRel e1 p (xs.head (by intro h; simp [h] at hlast))) →
+      (xs.length = 1 →
+        (∀ x ∈ A, penPivots.equalExtreme x z = true →
+          (prior = none → ∀ w ∈ A, e1 w x = false) ∧
+          (prior.all (e1 · x) = true → (∀ w ∈ A, e1 x w = false) ∧ penPivots.preferPivot tie x z = false)) ∧
+        (prior = none → ∀ x ∈ A, penPivots.betterExtreme x z = false)) →
+      (∀ p, xs.dropLast.getLast? = some p →
+        ∀ x ∈ A, penPivots.equalExtreme x z = true → e1 p x = true →
+          (∀ w ∈ A, e1 x w = false) ∧ penPivots.preferPivot tie x z = false) →
+      penPivots.penRepair tie e1 (A ++ [z]) prior xs = some ys →
+      ys.getLast? = some z := by
+  intro A e1
+  have hpw1 := scanLocalFractals_pairwise_first (bars ++ [b])
+  rw [hscan1] at hpw1
+  have hz_gt : ∀ u ∈ A, u.first < z.first := by
+    intro u hu
+    exact (List.pairwise_append.mp hpw1).2.2 u hu z (by simp)
+  have hno_from_z : ∀ x ∈ A ++ [z], e1 z x = false :=
+    fun x hx => validPenPair_not_from_max_first r (bars ++ [b]) hz_gt hx
+  intro xs
+  induction xs with
+  | nil => intro _ _ _ hlast; simp at hlast
+  | cons a rest ih =>
+    intro prior ys hsub hlast hch hpr hlen1 hlen2 hrep
+    cases rest with
+    | nil =>
+      have haz : a = z := by simpa using hlast
+      subst a
+      obtain ⟨h1_eq, h1_bet⟩ := hlen1 rfl
+      unfold penPivots.penRepair at hrep
+      dsimp only at hrep
+      have hprep_iff : (if prior.isNone then (z :: (A ++ [z])).findSome? (fun x =>
+          if penPivots.equalExtreme x z && ([] : List (LocalFractal P)).head?.all (e1 x ·) then
+            ((A ++ [z]).find? (e1 · x)).map (·, x)
+          else none) else none) =
+        (if prior.isNone then (z :: (A ++ [z])).findSome? (fun x =>
+          if penPivots.equalExtreme x z then ((A ++ [z]).find? (e1 · x)).map (·, x) else none) else none) := by
+        split
+        · apply list_findSome?_congr; intro x _; simp
+        · rfl
+      have happ_iff : (if ([] : List (LocalFractal P)).head?.isNone then (z :: (A ++ [z])).findSome? (fun x =>
+          if penPivots.equalExtreme x z && prior.all (e1 · x) then
+            ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+          else none) else none) =
+        (z :: (A ++ [z])).findSome? (fun x =>
+          if penPivots.equalExtreme x z && prior.all (e1 · x) then
+            ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+          else none) := rfl
+      have hrep_iff : (A ++ [z]).find? (fun x => penPivots.preferPivot tie x z && prior.all (e1 · x) &&
+          ([] : List (LocalFractal P)).head?.all (e1 x ·)) =
+        (A ++ [z]).find? (fun x => penPivots.preferPivot tie x z && prior.all (e1 · x)) :=
+        list_find?_congr (fun _ _ => by simp)
+      rw [hprep_iff, happ_iff, hrep_iff] at hrep
+      -- Check prepend: if `some (u, v)`, then `v = z` (because no `x ∈ A` with `equalExtreme x z` has `e1 w x`)!
+      cases hprep : (if prior.isNone then (z :: (A ++ [z])).findSome? (fun x =>
+          if penPivots.equalExtreme x z then ((A ++ [z]).find? (e1 · x)).map (·, x) else none) else none) with
+      | some uv =>
+        rw [hprep] at hrep
+        simp only [Option.some.injEq] at hrep
+        subst ys
+        have hprior_none : prior = none := by
+          cases hpi : prior with
+          | none => rfl
+          | some _ => simp [hpi] at hprep
+        simp only [hprior_none, Option.isNone_none, ↓reduceIte] at hprep
+        obtain ⟨x, hx_mem, hfx⟩ := list_findSome?_eq_some_mem_r2 hprep
+        by_cases hxz : x = z
+        · subst x
+          split at hfx
+          · simp only [Option.map_eq_some_iff] at hfx
+            obtain ⟨y, _, hyz⟩ := hfx
+            have hvz : uv.2 = z := congrArg Prod.snd hyz.symm
+            simp [hvz]
+          · cases hfx
+        · exfalso
+          have hxA : x ∈ A := by
+            simp only [List.mem_cons, List.mem_append, List.not_mem_nil, or_false] at hx_mem
+            rcases hx_mem with h1 | hxA | h2
+            · exact absurd h1 hxz
+            · exact hxA
+            · exact absurd h2 hxz
+          split at hfx
+          · rename_i heq_xz
+            simp only [Option.map_eq_some_iff] at hfx
+            obtain ⟨y, hy_find, _⟩ := hfx
+            obtain ⟨hy_mem, hyx⟩ := list_find?_eq_some_mem_r2 hy_find
+            rcases List.mem_append.mp hy_mem with hyA | hyz
+            · have := (h1_eq x hxA heq_xz).1 hprior_none y hyA
+              simp [this] at hyx
+            · simp only [List.mem_singleton] at hyz; subst hyz
+              have := hno_from_z x (List.mem_append_left _ hxA)
+              simp [this] at hyx
+          · cases hfx
+      | none =>
+        rw [hprep] at hrep
+        -- Check append: impossible!
+        have happ_none : (z :: (A ++ [z])).findSome? (fun x =>
+            if penPivots.equalExtreme x z && prior.all (e1 · x) then
+              ((A ++ [z]).find? (e1 x ·)).map (x, ·)
+            else none) = none := by
+          apply list_findSome?_eq_none_iff_r2.mpr
+          intro x hx_mem
+          by_cases hxz : x = z
+          · subst x
+            have hfz : (A ++ [z]).find? (e1 z ·) = none :=
+              list_find?_eq_none_iff_r2.mpr (fun w hw => hno_from_z w hw)
+            rw [hfz]; simp
+          · have hxA : x ∈ A := by
+              simp only [List.mem_cons, List.mem_append, List.not_mem_nil, or_false] at hx_mem
+              rcases hx_mem with h1 | hxA | h2
+              · exact absurd h1 hxz
+              · exact hxA
+              · exact absurd h2 hxz
+            by_cases hcond : (penPivots.equalExtreme x z && prior.all (e1 · x)) = true
+            · simp only [hcond, ↓reduceIte]
+              obtain ⟨heq_xz, hpr_x⟩ := Bool.and_eq_true _ _ |>.mp hcond
+              have hno_w := (h1_eq x hxA heq_xz).2 hpr_x |>.1
+              have hfz : (A ++ [z]).find? (e1 x ·) = none := by
+                apply list_find?_eq_none_iff_r2.mpr
+                intro w hw
+                rcases List.mem_append.mp hw with hwA | hwz
+                · exact hno_w w hwA
+                · simp only [List.mem_singleton] at hwz; subst w
+                  -- `e1 x z = false` because `equalExtreme x z` implies `x.kind = z.kind`!
+                  rw [decide_eq_false_iff_not]
+                  intro hvp
+                  exact hvp.1 ((equalExtreme_iff_r2 x z).mp heq_xz).1
+              rw [hfz]; simp
+            · simp [hcond]
+        rw [happ_none] at hrep
+        -- Check replace: impossible!
+        have hrep_none : (A ++ [z]).find? (fun x => penPivots.preferPivot tie x z && prior.all (e1 · x)) = none := by
+          apply list_find?_eq_none_iff_r2.mpr
+          intro x hx_mem
+          rcases List.mem_append.mp hx_mem with hxA | hxz
+          · by_cases hpr_x : prior.all (e1 · x) = true
+            · simp only [hpr_x, Bool.and_true]
+              by_cases heq_xz : penPivots.equalExtreme x z = true
+              · exact ((h1_eq x hxA heq_xz).2 hpr_x).2
+              · -- Not equalExtreme, so preferPivot reduces to betterExtreme x z!
+                have hnbet : penPivots.betterExtreme x z = false := by
+                  cases hpi : prior with
+                  | none => exact h1_bet hpi x hxA
+                  | some p =>
+                    obtain ⟨hpA, hpz⟩ := hpr p (by simp [hpi])
+                    have hpx : ValidPenPair r (bars ++ [b]) p x := of_decide_eq_true (by simpa [hpi, e1] using hpr_x)
+                    have hpz' : ValidPenPair r (bars ++ [b]) p z := of_decide_eq_true hpz
+                    have hpx_le : p.first ≤ x.first := by have := hpx.2.1; omega
+                    have hxz_le : x.first ≤ z.first := Nat.le_of_lt (hz_gt x hxA)
+                    exact validPenPair_not_better_right_between hpz' (by rw [hscan1]; exact List.mem_append_left _ hxA)
+                      hpx_le hxz_le
+                simp [penPivots.preferPivot, hnbet, heq_xz]
+            · simp [Bool.eq_false_iff.mpr hpr_x]
+          · simp only [List.mem_singleton] at hxz; subst x
+            simp [penPivots.preferPivot, penPivots.betterExtreme]
+        rw [hrep_none] at hrep
+        simp [penPivots.penRepair] at hrep
+    | cons nxt tail =>
+      -- Non-last element `a`, `rest = nxt :: tail`
+      have hlast_rest : (nxt :: tail).getLast? = some z := by
+        simpa using hlast
+      have hch_rest : (nxt :: tail).IsChain (EdgeRel e1) := (List.isChain_cons_cons.mp hch).2
+      have ha_nxt : EdgeRel e1 a nxt := (List.isChain_cons_cons.mp hch).1
+      unfold penPivots.penRepair at hrep
+      dsimp only at hrep
+      split at hrep
+      · cases Option.some.inj hrep; simpa using hlast_rest
+      · exfalso
+        rename_i _ _ happ_some _
+        simp at happ_some
+      · split at hrep
+        · cases Option.some.inj hrep; simpa using hlast_rest
+        · split at hrep
+          · cases Option.some.inj hrep; simpa using hlast_rest
+          · simp only [Option.map_eq_some_iff] at hrep
+            obtain ⟨ys', hrep', rfl⟩ := hrep
+            have haA : a ∈ A := by
+              obtain ⟨ha_mem, hrest_sub⟩ := List.cons_subset.mp hsub
+              rcases List.mem_append.mp ha_mem with haA' | haz
+              · exact haA'
+              · exfalso
+                simp only [List.mem_singleton] at haz; subst a
+                have hno := hno_from_z nxt (hrest_sub (by simp))
+                simp only [EdgeRel] at ha_nxt
+                simp [hno] at ha_nxt
+            have hlast_ys' : ys'.getLast? = some z := by
+              apply ih (some a) ys' (fun u hu => hsub (List.mem_cons_of_mem _ hu)) hlast_rest hch_rest
+              · intro p hp
+                simp only [Option.mem_def, Option.some.injEq] at hp
+                subst hp
+                exact ⟨haA, ha_nxt⟩
+              · intro hlen1'
+                have htail_nil : tail = [] := by simp at hlen1'; exact hlen1'
+                subst htail_nil
+                have hnz : nxt = z := by simpa using hlast_rest
+                subst nxt
+                refine ⟨?_, fun hc => by cases hc⟩
+                intro x hxA hxz
+                refine ⟨(fun hc => by cases hc), fun hax => ?_⟩
+                have hax' : e1 a x = true := by simpa using hax
+                exact hlen2 a (by simp) x hxA hxz hax'
+              · intro p hp x hxA hxz hpx
+                have hp' : (a :: nxt :: tail).dropLast.getLast? = some p := by
+                  cases tail with
+                  | nil => simp at hp
+                  | cons _ _ => simpa using hp
+                exact hlen2 p hp' x hxA hxz hpx
+              · exact hrep'
+            cases hys'_eq : ys' with
+            | nil => rw [hys'_eq] at hlast_ys'; simp at hlast_ys'
+            | cons u us =>
+              rw [hys'_eq] at hlast_ys'
+              simpa [List.getLast?_cons_cons] using hlast_ys'
+
 end Chan.Proofs.PenStateMachine
 
 end
