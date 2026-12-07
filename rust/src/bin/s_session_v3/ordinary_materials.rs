@@ -219,27 +219,27 @@ impl OrdinaryAuditMaterials {
         }
         res
     }
-    fn hit_raw(&mut self, digest: &NodeDigest) -> Option<(u8, Vec<u8>)> {
+    fn hit_raw_or_slot(&mut self, digest: &NodeDigest) -> Result<(u8, Vec<u8>), usize> {
         if self.slab.is_empty() {
-            return None;
+            return Err(usize::MAX);
         }
-        let Ok(at) = self.slot(digest) else {
-            return None;
-        };
+        let at = self.slot(digest)?;
         let offset = self.u32_at(at + 33) as usize;
         let len = self.u32_at(at + 37) as usize;
         let body = self.slab[offset..offset + len].to_vec();
         self.stats.material_hits = self.stats.material_hits.saturating_add(1);
         self.stats.copied_for_return = self.stats.copied_for_return.saturating_add(len as u64);
-        Some((self.slab[at + 32], body))
+        Ok((self.slab[at + 32], body))
     }
+    #[cfg(test)]
     fn hit(&mut self, digest: &NodeDigest) -> Result<Option<CheckedFrame>, CodecError> {
-        let Some((tag, body)) = self.hit_raw(digest) else {
+        let Ok((tag, body)) = self.hit_raw_or_slot(digest) else {
             return Ok(None);
         };
         // 原件命中不意味着F/role/closure成功：每次重新执行唯一F。
         CheckedFrame::checked(digest, tag, body).map(Some)
     }
+    #[cfg(test)]
     fn save(&mut self, digest: &NodeDigest, frame: &CheckedFrame) -> bool {
         if self.slab.is_empty() {
             return false;
@@ -248,6 +248,12 @@ impl OrdinaryAuditMaterials {
             Ok(_) => return true,
             Err(slot) => slot,
         };
+        self.save_at_slot(digest, frame, slot)
+    }
+    fn save_at_slot(&mut self, digest: &NodeDigest, frame: &CheckedFrame, slot: usize) -> bool {
+        if self.slab.is_empty() {
+            return false;
+        }
         if slot == usize::MAX || self.stats.saved_entries == self.layout.entries {
             self.stats.save_rejected_entries = self.stats.save_rejected_entries.saturating_add(1);
             return false;
@@ -303,13 +309,17 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
     }
     fn checked_read(&mut self, digest: &NodeDigest) -> Result<Option<CheckedFrame>, CodecError> {
         self.pool.stats.logical_reads = self.pool.stats.logical_reads.saturating_add(1);
-        if let Some(frame) = self.pool.hit(digest)? {
-            return Ok(Some(frame));
-        }
+        let miss_slot = match self.pool.hit_raw_or_slot(digest) {
+            Ok((tag, body)) => {
+                // 原件命中不意味着F/role/closure成功：每次重新执行唯一F。
+                return CheckedFrame::checked(digest, tag, body).map(Some);
+            }
+            Err(slot) => slot,
+        };
         self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
         let frame = self.reader.checked_read(digest)?;
         if let Some(frame) = frame.as_ref() {
-            self.pool.save(digest, frame);
+            self.pool.save_at_slot(digest, frame, miss_slot);
         }
         Ok(frame)
     }
@@ -326,10 +336,13 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
         prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
     ) -> Result<Option<CheckedFrame>, CodecError> {
         self.pool.stats.logical_reads = self.pool.stats.logical_reads.saturating_add(1);
-        if let Some((tag, body)) = self.pool.hit_raw(digest) {
-            prepare(true)?;
-            return CheckedFrame::checked(digest, tag, body).map(Some);
-        }
+        let miss_slot = match self.pool.hit_raw_or_slot(digest) {
+            Ok((tag, body)) => {
+                prepare(true)?;
+                return CheckedFrame::checked(digest, tag, body).map(Some);
+            }
+            Err(slot) => slot,
+        };
         self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
         let Some((frame, from_snapshot_frames)) = self
             .reader
@@ -337,7 +350,7 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
         else {
             return Ok(None);
         };
-        if !from_snapshot_frames && !self.pool.save(digest, &frame) {
+        if !from_snapshot_frames && !self.pool.save_at_slot(digest, &frame, miss_slot) {
             self.reader.keep_snapshot_frame(digest, &frame);
         }
         Ok(Some(frame))

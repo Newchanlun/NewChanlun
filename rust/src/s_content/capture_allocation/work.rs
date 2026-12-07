@@ -70,8 +70,21 @@ impl Hasher for WorkHasher {
     #[inline(always)]
     fn write(&mut self, mut bytes: &[u8]) {
         // 先以独立密钥 k2 混入长度，再用 k1 处理 8 字节整块、k2 处理尾块，避免跨长度结构性碰撞。
-        let mut acc = fold_mul(self.acc ^ (bytes.len() as u64), self.k2);
         let k1 = self.k1;
+        if bytes.len() == 32 {
+            let mut acc = fold_mul(self.acc ^ 32u64, self.k2);
+            let c0 = u64::from_ne_bytes(bytes[0..8].try_into().unwrap());
+            let c1 = u64::from_ne_bytes(bytes[8..16].try_into().unwrap());
+            let c2 = u64::from_ne_bytes(bytes[16..24].try_into().unwrap());
+            let c3 = u64::from_ne_bytes(bytes[24..32].try_into().unwrap());
+            acc = fold_mul(acc ^ c0, k1);
+            acc = fold_mul(acc ^ c1, k1);
+            acc = fold_mul(acc ^ c2, k1);
+            acc = fold_mul(acc ^ c3, k1);
+            self.acc = acc;
+            return;
+        }
+        let mut acc = fold_mul(self.acc ^ (bytes.len() as u64), self.k2);
         while bytes.len() >= 8 {
             let chunk = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
             acc = fold_mul(acc ^ chunk, k1);

@@ -1039,10 +1039,12 @@ impl<'a> AdmissionAccounting<'a> {
         self.job.first_read_deadline()
     }
 
+    #[inline]
     pub(crate) fn pre_io_check(&mut self) -> Result<(), AccountingError> {
         self.job.pre_io_check()
     }
 
+    #[inline]
     pub(crate) fn pre_io_check_at(&mut self, now: Instant) -> Result<(), AccountingError> {
         self.job.pre_io_check_at(now)
     }
@@ -1089,6 +1091,7 @@ impl<'a> AdmissionAccounting<'a> {
         self.job.accept_frame(digest, tag, body)
     }
 
+    #[inline]
     pub(crate) fn accept_checked_usage(
         &mut self,
         usage: &admission_job::CheckedNodeUsage,

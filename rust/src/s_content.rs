@@ -1045,29 +1045,60 @@ fn write_sequence_ctx(
         ));
     }
     let budget = sink.work_budget();
-    let mut stack: WorkVec<(u64, NodeDigest)> = WorkVec::new_work(budget.as_ref());
-    for leaf in leaves {
-        let leaf_node = put_node(sink, tag::SEQ_LEAF, leaf)?;
-        stack.push((1, leaf_node))?;
-        while stack.len() >= 2 {
-            let (n1, d1) = stack[stack.len() - 1];
-            let (n2, d2) = stack[stack.len() - 2];
-            if n1 != n2 {
-                break;
+    let (count, digest) = if budget.is_none() {
+        // 二进制进位归并栈深度上界为 log2(2^63-1)+1 <= 65（与 seq_root 一致）；无工作预算路径零堆分配。
+        let mut stack = [(0u64, [0u8; 32]); 65];
+        let mut sp = 0usize;
+        for leaf in leaves {
+            let leaf_node = put_node(sink, tag::SEQ_LEAF, leaf)?;
+            stack[sp] = (1, leaf_node);
+            sp += 1;
+            while sp >= 2 {
+                let (n1, d1) = stack[sp - 1];
+                let (n2, d2) = stack[sp - 2];
+                if n1 != n2 {
+                    break;
+                }
+                sp -= 2;
+                let n = n1 + n2;
+                let merged = put_branch(sink, &d2, &d1, n)?;
+                stack[sp] = (n, merged);
+                sp += 1;
             }
-            stack.truncate(stack.len() - 2);
-            let n = n1 + n2;
-            let digest = put_branch(sink, &d2, &d1, n)?;
-            stack.push((n, digest))?;
         }
-    }
-    let mut it = stack.into_iter().rev();
-    let (mut count, mut digest) = it.next().expect("leaves 非空");
-    for (left_count, left) in it {
-        let total = left_count + count;
-        digest = put_branch(sink, &left, &digest, total)?;
-        count = total;
-    }
+        let (mut count, mut digest) = stack[sp - 1];
+        for &(left_count, left) in stack[..sp - 1].iter().rev() {
+            let total = left_count + count;
+            digest = put_branch(sink, &left, &digest, total)?;
+            count = total;
+        }
+        (count, digest)
+    } else {
+        let mut stack: WorkVec<(u64, NodeDigest)> = WorkVec::new_work(budget.as_ref());
+        for leaf in leaves {
+            let leaf_node = put_node(sink, tag::SEQ_LEAF, leaf)?;
+            stack.push((1, leaf_node))?;
+            while stack.len() >= 2 {
+                let (n1, d1) = stack[stack.len() - 1];
+                let (n2, d2) = stack[stack.len() - 2];
+                if n1 != n2 {
+                    break;
+                }
+                stack.truncate(stack.len() - 2);
+                let n = n1 + n2;
+                let digest = put_branch(sink, &d2, &d1, n)?;
+                stack.push((n, digest))?;
+            }
+        }
+        let mut it = stack.into_iter().rev();
+        let (mut count, mut digest) = it.next().expect("leaves 非空");
+        for (left_count, left) in it {
+            let total = left_count + count;
+            digest = put_branch(sink, &left, &digest, total)?;
+            count = total;
+        }
+        (count, digest)
+    };
     let expected = u64::try_from(leaves.len()).expect("叶数可表达");
     if count != expected {
         return Err(CodecError::new(
@@ -1194,10 +1225,18 @@ fn write_steps_inner<'a>(
                 let children = &done[base..];
                 let n = u64::try_from(children.len()).expect("元素数可表达");
                 let fields = write_sequence_ctx(sink, children)?;
-                let mut body = WorkVec::with_work_capacity(40, sink.work_budget().as_ref())?;
-                body.extend_from_slice(&checked_frame_len(n)?)?;
-                body.extend_from_slice(&fields)?;
-                let digest = put_node(sink, tag::ARRAY, &body)?;
+                let len_bytes = checked_frame_len(n)?;
+                let digest = if budget.is_none() {
+                    let mut body = [0u8; 40];
+                    body[..8].copy_from_slice(&len_bytes);
+                    body[8..].copy_from_slice(&fields);
+                    put_node(sink, tag::ARRAY, &body)?
+                } else {
+                    let mut body = WorkVec::with_work_capacity(40, budget.as_ref())?;
+                    body.extend_from_slice(&len_bytes)?;
+                    body.extend_from_slice(&fields)?;
+                    put_node(sink, tag::ARRAY, &body)?
+                };
                 done.truncate(base);
                 done.push(digest)?;
             }
@@ -1209,32 +1248,67 @@ fn write_steps_inner<'a>(
                         "对象字段记账与已写入子值不符".to_string(),
                     ));
                 }
-                let mut order = WorkVec::with_work_capacity(keys.len(), budget.as_ref())?;
-                for i in 0..keys.len() {
-                    order.push(i)?;
-                }
-                order.sort_by(|&a, &b| keys[a].as_bytes().cmp(keys[b].as_bytes()));
-                for w in order.windows(2) {
-                    if keys[w[0]] == keys[w[1]] {
-                        return Err(CodecError::new(
-                            code::DUPLICATE_KEY,
-                            format!("对象出现重复键 `{}`", keys[w[0]]),
-                        ));
+                let fields = if budget.is_none() && keys.len() <= 32 {
+                    let klen = keys.len();
+                    let mut order = [0usize; 32];
+                    for (slot, item) in order[..klen].iter_mut().enumerate() {
+                        *item = slot;
                     }
-                }
-                let mut field_digests = WorkVec::with_work_capacity(order.len(), budget.as_ref())?;
-                for &i in &order {
-                    let key_digest = write_string_node(sink, keys[i])?;
-                    let mut body = [0u8; 64];
-                    body[..32].copy_from_slice(&key_digest);
-                    body[32..].copy_from_slice(&done[base + i]);
-                    field_digests.push(put_node(sink, tag::OBJECT_FIELD, &body)?)?;
-                }
-                let fields = write_sequence_ctx(sink, &field_digests)?;
-                let mut body = WorkVec::with_work_capacity(40, sink.work_budget().as_ref())?;
-                body.extend_from_slice(&checked_frame_len(n)?)?;
-                body.extend_from_slice(&fields)?;
-                let digest = put_node(sink, tag::OBJECT, &body)?;
+                    order[..klen].sort_by(|&a, &b| keys[a].as_bytes().cmp(keys[b].as_bytes()));
+                    for w in order[..klen].windows(2) {
+                        if keys[w[0]] == keys[w[1]] {
+                            return Err(CodecError::new(
+                                code::DUPLICATE_KEY,
+                                format!("对象出现重复键 `{}`", keys[w[0]]),
+                            ));
+                        }
+                    }
+                    let mut field_digests = [[0u8; 32]; 32];
+                    for (out, &i) in field_digests[..klen].iter_mut().zip(&order[..klen]) {
+                        let key_digest = write_string_node(sink, keys[i])?;
+                        let mut body = [0u8; 64];
+                        body[..32].copy_from_slice(&key_digest);
+                        body[32..].copy_from_slice(&done[base + i]);
+                        *out = put_node(sink, tag::OBJECT_FIELD, &body)?;
+                    }
+                    write_sequence_ctx(sink, &field_digests[..klen])?
+                } else {
+                    let mut order = WorkVec::with_work_capacity(keys.len(), budget.as_ref())?;
+                    for i in 0..keys.len() {
+                        order.push(i)?;
+                    }
+                    order.sort_by(|&a, &b| keys[a].as_bytes().cmp(keys[b].as_bytes()));
+                    for w in order.windows(2) {
+                        if keys[w[0]] == keys[w[1]] {
+                            return Err(CodecError::new(
+                                code::DUPLICATE_KEY,
+                                format!("对象出现重复键 `{}`", keys[w[0]]),
+                            ));
+                        }
+                    }
+                    let mut field_digests =
+                        WorkVec::with_work_capacity(order.len(), budget.as_ref())?;
+                    for &i in &order {
+                        let key_digest = write_string_node(sink, keys[i])?;
+                        let mut body = [0u8; 64];
+                        body[..32].copy_from_slice(&key_digest);
+                        body[32..].copy_from_slice(&done[base + i]);
+                        field_digests.push(put_node(sink, tag::OBJECT_FIELD, &body)?)?;
+                    }
+                    write_sequence_ctx(sink, &field_digests)?
+                };
+                let len_bytes = checked_frame_len(n)?;
+                let digest = if budget.is_none() {
+                    let mut body = [0u8; 40];
+                    body[..8].copy_from_slice(&len_bytes);
+                    body[8..].copy_from_slice(&fields);
+                    put_node(sink, tag::OBJECT, &body)?
+                } else {
+                    let mut body = WorkVec::with_work_capacity(40, budget.as_ref())?;
+                    body.extend_from_slice(&len_bytes)?;
+                    body.extend_from_slice(&fields)?;
+                    put_node(sink, tag::OBJECT, &body)?
+                };
                 done.truncate(base);
                 done.push(digest)?;
             }
@@ -1732,6 +1806,7 @@ fn read_checked(
     }
 }
 
+#[inline]
 fn read_scoped_checked<'a>(
     source: &mut dyn NodeSource,
     digest: &NodeDigest,
