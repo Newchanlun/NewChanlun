@@ -34,7 +34,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2493-units-audit` | 86 | 61 | 1354845 |
 | `fm-pre-2500-design` | 168 | 126 | 3824017 |
 | `fm-pre-2500-design-audit` | 3857 | 2435 | 14062257 |
-| `fm-pre-2555-dir` | 14 | 5 | 242889 |
+| `fm-pre-2555-dir` | 14 | 5 | 244187 |
 | `fm-pre-2556-audit` | 22 | 8 | 328184 |
 | `fm-pre-2556-div` | 12 | 5 | 245716 |
 | `fm-pre-2557-land` | 5 | 0 | 76956 |
@@ -94,4 +94,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **11219** | **7490** | **105682112** |
+| **TOTAL** | **11219** | **7490** | **105683410** |
