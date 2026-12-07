@@ -427,6 +427,7 @@ def is_post_meta_line(text):
     return bool(
         re.search(r"(?:标签|分类)\s*[:：]", stripped)
         or re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", stripped)
+        or AUTHOR_HEAD.fullmatch(stripped)
         or EDITORIAL_HEAD.fullmatch(stripped)
         or SECTION_HEAD.fullmatch(stripped)
     )
@@ -505,6 +506,17 @@ def body_partition(lesson, source, target):
     return boundary[0], boundary
 
 
+def has_meta_byline(s, text):
+    clean = text.strip()
+    if not re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", clean):
+        return False
+    m = re.search(PAREN_STAMP, s)
+    tail = s[m.end():] if (is_dated_head(s) or re.match(PAREN_STAMP, s)) and m else s
+    tail = re.split(r"分类\s*[:：]", tail, maxsplit=1)[0]
+    tail = re.sub(r"标签\s*[:：]\s*\S+", "", tail)
+    return bool(re.search(r"(?:^|\s)\*{0,2}缠中说禅\*{0,2}[：:]?(?:\s|$)", tail))
+
+
 def valid_author_byline(source, line, text, zone, first, question, separator):
     s = source[line - 1].strip()
     if not s or "缠中说禅" not in text or s.startswith("![") or EDITOR_NOTE_HEAD.match(s):
@@ -520,8 +532,13 @@ def valid_author_byline(source, line, text, zone, first, question, separator):
             return text in ah.group()
         if re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", s):
             return True
-        if is_dated_head(s) or COMMENTARY_HEAD.match(s) or is_post_meta_line(s) or re.fullmatch(POST_STAMP_LINE, s):
-            return True
+        ch = COMMENTARY_HEAD.match(s)
+        if ch:
+            tail = s[ch.end():].lstrip()
+            tah = AUTHOR_HEAD.match(tail)
+            return bool((tah and text in tah.group()) or has_meta_byline(tail, text))
+        if is_dated_head(s) or is_post_meta_line(s) or re.fullmatch(POST_STAMP_LINE, s):
+            return has_meta_byline(s, text)
         return False
     ah = AUTHOR_HEAD.match(s)
     if ah and text in ah.group():
@@ -532,12 +549,9 @@ def valid_author_byline(source, line, text, zone, first, question, separator):
     if ch:
         tail = s[ch.end():].lstrip()
         tah = AUTHOR_HEAD.match(tail)
-        return bool((tah and text in tah.group()) or re.match(r"缠中说禅(?:[：:]|$|\s)", tail))
-    if is_dated_head(s):
-        m = re.search(PAREN_STAMP, s)
-        return bool(m and text in s[m.end():])
-    if is_post_meta_line(s) or re.fullmatch(POST_STAMP_LINE, s):
-        return True
+        return bool((tah and text in tah.group()) or has_meta_byline(tail, text))
+    if is_dated_head(s) or is_post_meta_line(s) or re.fullmatch(POST_STAMP_LINE, s):
+        return has_meta_byline(s, text)
     return False
 
 
@@ -551,20 +565,29 @@ def valid_qa_date(source, line, text, first, question, separator):
         ah = AUTHOR_HEAD.match(s)
         if ah:
             return text in ah.group()
-        return bool(
-            re.fullmatch(rf"(?:{STAMP}(?:\s*\[举报\])?|{POST_STAMP_LINE})", s)
-            or COMMENTARY_HEAD.match(s)
-            or is_dated_head(s)
-        )
+        ch = COMMENTARY_HEAD.match(s)
+        if ch:
+            return text in ch.group()
+        if is_dated_head(s):
+            m = re.search(PAREN_STAMP, s)
+            return bool(m and text in m.group())
+        return bool(re.fullmatch(rf"(?:{STAMP}(?:\s*\[举报\])?|{POST_STAMP_LINE})", s))
     if line == question:
         ah = AUTHOR_HEAD.match(s)
         if ah and text in ah.group():
             return True
+        lead_stamp = re.match(STAMP, s)
+        if lead_stamp and first < line <= first + 2:
+            prev_s = source[first - 1].strip()
+            if (AUTHOR_HEAD.match(prev_s) or prev_s == "缠中说禅") and not re.search(STAMP, prev_s):
+                if text.strip("（）() \u3000\xa0") == lead_stamp.group():
+                    return True
         tail = reader_anchor_tail(s) or s
         first_stamp = re.search(STAMP, tail)
         return bool(first_stamp and text.strip("（）() \u3000\xa0") == first_stamp.group())
     if question < line < separator:
-        if line <= question + 2:
+        q_s = source[question - 1].strip()
+        if line <= question + 2 and not re.search(STAMP, reader_anchor_tail(q_s) or q_s):
             lead = re.match(STAMP, s)
             return bool(lead and text.strip("（）() \u3000\xa0") == lead.group())
         return False
