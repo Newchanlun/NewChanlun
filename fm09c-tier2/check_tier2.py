@@ -186,8 +186,35 @@ def post_date_line(source, line):
     return None
 
 
+def is_same_post_byline(source, line):
+    text = source[line - 1].strip()
+    ah = AUTHOR_HEAD.match(text)
+    if not ((ah is not None and ah.end() == len(text)) or text == "缠中说禅"):
+        return False
+    prev_idx = prev_nonblank_index(source, line, skip_images=True)
+    if prev_idx is None:
+        return False
+    prev = source[prev_idx - 1].strip()
+    if not (COMMENTARY_HEAD.match(prev) or is_dated_head(prev) or re.fullmatch(POST_STAMP_LINE, prev)):
+        return False
+    prev_stamp = re.search(STAMP, prev)
+    if not prev_stamp:
+        return False
+    cur_stamp = re.search(STAMP, text)
+    if cur_stamp:
+        return cur_stamp.group() == prev_stamp.group()
+    nxt_idx = next((j for j in range(line + 1, len(source) + 1)
+                    if source[j - 1].strip() and not source[j - 1].strip().startswith("![")), None)
+    if nxt_idx is None:
+        return False
+    nxt_stamp = re.match(STAMP, source[nxt_idx - 1].strip())
+    return bool(nxt_stamp and nxt_stamp.group() == prev_stamp.group())
+
+
 def post_head(source, line):
     text = source[line - 1].strip()
+    if is_same_post_byline(source, line):
+        return False
     if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text):
         return True
     if text == "缠中说禅" and re.match(STAMP, following_text(source, line)):
@@ -271,7 +298,7 @@ def dash_turn_text(text):
 
 def reader_head(source, line):
     text = source[line - 1].strip()
-    if not text or post_head(source, line):
+    if not text or post_head(source, line) or is_same_post_byline(source, line):
         return False
     return bool(READER_HEAD.match(text) or (
         re.fullmatch(r"[^\W_]{1,24}(?:[：:]|\s*删除此人所有评论)?", text) and re.match(STAMP, following_text(source, line))
@@ -357,7 +384,7 @@ def commentary_line_intrusion(source, line, first):
 
 def explicit_boundary(source, line):
     text = source[line - 1].strip()
-    if not text:
+    if not text or is_same_post_byline(source, line):
         return False
     if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text):
         return True
@@ -452,6 +479,8 @@ def unit_boundary(source, line):
 def next_boundary(source, target):
     for line in range(target + 1, len(source) + 1):
         text = source[line - 1].strip()
+        if is_same_post_byline(source, line):
+            continue
         head = AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text)
         if head:
             return line, head.group().lstrip("-").lstrip()
@@ -474,6 +503,75 @@ def body_partition(lesson, source, target):
     boundary = BODY_BOUNDARY[lesson]
     require(target >= boundary[0], "课行尚未进入有替代分区证据的课后区")
     return boundary[0], boundary
+
+
+def valid_author_byline(source, line, text, zone, first, question, separator):
+    s = source[line - 1].strip()
+    if not s or "缠中说禅" not in text or s.startswith("![") or EDITOR_NOTE_HEAD.match(s):
+        return False
+    if zone == "qa":
+        if line > question:
+            return False
+        if line == question:
+            ah = AUTHOR_HEAD.match(s)
+            return bool(ah and text in ah.group())
+        ah = AUTHOR_HEAD.match(s)
+        if ah:
+            return text in ah.group()
+        if re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", s):
+            return True
+        if is_dated_head(s) or COMMENTARY_HEAD.match(s) or is_post_meta_line(s) or re.fullmatch(POST_STAMP_LINE, s):
+            return True
+        return False
+    ah = AUTHOR_HEAD.match(s)
+    if ah and text in ah.group():
+        return True
+    if re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", s):
+        return True
+    ch = COMMENTARY_HEAD.match(s)
+    if ch:
+        tail = s[ch.end():].lstrip()
+        tah = AUTHOR_HEAD.match(tail)
+        return bool((tah and text in tah.group()) or re.match(r"缠中说禅(?:[：:]|$|\s)", tail))
+    if is_dated_head(s):
+        m = re.search(PAREN_STAMP, s)
+        return bool(m and text in s[m.end():])
+    if is_post_meta_line(s) or re.fullmatch(POST_STAMP_LINE, s):
+        return True
+    return False
+
+
+def valid_qa_date(source, line, text, first, question, separator):
+    s = source[line - 1].strip()
+    if not s or s.startswith("![") or EDITOR_NOTE_HEAD.match(s):
+        return False
+    if not re.search(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+        return False
+    if line < question:
+        ah = AUTHOR_HEAD.match(s)
+        if ah:
+            return text in ah.group()
+        return bool(
+            re.fullmatch(rf"(?:{STAMP}(?:\s*\[举报\])?|{POST_STAMP_LINE})", s)
+            or COMMENTARY_HEAD.match(s)
+            or is_dated_head(s)
+        )
+    if line == question:
+        ah = AUTHOR_HEAD.match(s)
+        if ah and text in ah.group():
+            return True
+        tail = reader_anchor_tail(s) or s
+        first_stamp = re.search(STAMP, tail)
+        return bool(first_stamp and text.strip("（）() \u3000\xa0") == first_stamp.group())
+    if question < line < separator:
+        if line <= question + 2:
+            lead = re.match(STAMP, s)
+            return bool(lead and text.strip("（）() \u3000\xa0") == lead.group())
+        return False
+    if re.fullmatch(rf"(?:{STAMP}(?:\s*\[举报\])?|{POST_STAMP_LINE})", s):
+        return True
+    trailing = re.search(rf"{PAREN_STAMP}\s*$", s)
+    return bool(trailing and text in trailing.group())
 
 
 def check_context(context, source, target, zone, after_body, body_boundary):
@@ -518,9 +616,6 @@ def check_context(context, source, target, zone, after_body, body_boundary):
     require(last == expected_end,
             f"context.end_line 不得跨过 next_boundary，且须完整覆盖至本单元末行（第 {expected_end} 行）")
     require(roles.keys() & {"author_byline", "corroboration"}, "缺署名或可复核的说话者佐证")
-    for ln, txt in roles.get("author_byline", []):
-        require("缠中说禅" in txt and not EDITOR_NOTE_HEAD.match(source[ln - 1].strip()),
-                "author_byline 须锚定可见作者署名，不能指向编者注或非署名文字")
 
     target_text = source[target - 1]
     switches = answer_marks(target_text)
@@ -541,14 +636,16 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             "图片标记或纯横隔行不得作为作者原话")
     if zone == "qa":
         require("post_header" not in roles, "答疑不得声明 post_header 标记")
-        for ln, txt in roles.get("date", []):
-            require(not EDITOR_NOTE_HEAD.match(source[ln - 1].strip())
-                    and bool(re.search(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", txt)),
-                    "答疑 date 标记须锚定可见日期时间")
         questions, separators = roles.get("questioner", []), roles.get("answer_separator", [])
         require(len(questions) == len(separators) == 1, "答疑须锚定一个问者和一个问答分隔符")
         question, question_text = questions[0]
         separator, text = separators[0]
+        for ln, txt in roles.get("author_byline", []):
+            require(valid_author_byline(source, ln, txt, zone, first, question, separator),
+                    "author_byline 须锚定本轮作者署名位置，不能指向图片说明、问者正文或读者转引")
+        for ln, txt in roles.get("date", []):
+            require(valid_qa_date(source, ln, txt, first, question, separator),
+                    "答疑 date 标记须锚定本轮作者、当前问者或答语收尾的可见日期时间，不能指向转引旧时间")
         require(is_unit_opener(source, first) or first == question,
                 "答疑上下文须从本轮所属帖头或问者起始")
         q_line = source[question - 1].lstrip()
@@ -582,13 +679,10 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                 in_answer = False
             if turn_answer_start(line_text):
                 in_answer = True
-        enc_text = source[enclosing_start - 1].strip()
         require((not readers or readers[-1] == question)
                 and (readers or first == enclosing_start or (
                     (MERGED_BOUNDARY.search(source[enclosing_start - 1])
-                     or unheaded_rule_boundary(source, enclosing_start)
-                     or SECTION_HEAD.fullmatch(enc_text)
-                     or EDITORIAL_HEAD.fullmatch(enc_text))
+                     or unheaded_rule_boundary(source, enclosing_start))
                     and first == question
                 ))
                 and not any(answer_marks(line) or dash_turn_text(line) or PURE_RULE.match(line.strip())
@@ -615,6 +709,9 @@ def check_context(context, source, target, zone, after_body, body_boundary):
     else:
         require("questioner" not in roles and "answer_separator" not in roles,
                 "独立帖不得声明 questioner 或 answer_separator 标记")
+        for ln, txt in roles.get("author_byline", []):
+            require(valid_author_byline(source, ln, txt, zone, first, None, None),
+                    "author_byline 须锚定本帖作者署名位置，不能指向图片说明、编者注或普通正文")
         headers, dates = roles.get("post_header", []), roles.get("date", [])
         require(len(headers) == len(dates) == 1, "独立帖须各声明一个帖头和日期")
         _, title = headers[0]

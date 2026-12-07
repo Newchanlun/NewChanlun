@@ -512,11 +512,11 @@ def run_suite(root):
     run("R8：009:720 不得跨 714 回退借用旧问者 704",
         [qa09(720, 704, 718, 728, 730, "本ID对套牢者的问题总要优先回答")], 1, "较近的帖头或区段起点")
 
-    r21_92_bad = excerpt(qa, "021", 92, "commentary", 92, 92,
+    r21_92_bad = excerpt(qa, "021", 92, "commentary", 92, 96,
                          [marker("post_header", 92, "每日解盘"),
                           marker("date", 92, "（2007-01-09 15:13:32\xa0）"),
-                          marker("corroboration", 94, "缠中说禅："),
-                          marker("next_boundary", 94, "缠中说禅：")],
+                          marker("author_byline", 94, "缠中说禅："),
+                          marker("next_boundary", 98, "缠中说禅：")],
                          dict(qa["demands"][0], quote="本帖最后由 旁观者"))
     run("R8：021:92 旁观者编辑回执后缀不得收入作者原话", [r21_92_bad], 1, "仅可扣除同行解盘")
     r23_28_bad = excerpt(qa, "023", 28, "commentary", 26, 28,
@@ -914,6 +914,66 @@ def run_suite(root):
                           marker("next_boundary", 356, blog_line("010", 356))],
                          dict(qa["demands"][0], quote="你的不对，找找原因，另外，年线一般用250天。"))
     run("R13：010:352 独行等号后带收尾时间的真答语合法通过", [r10_352_ok])
+
+    # R14：author_byline 与答疑 date 须绑定本轮合法角色位置（拒绝图片说明 019:972、问者正文 025:282、读者转引旧署名/旧时间 031:722）；同秒拆行署名归属同一解盘单元（021:92/94/96、030:42/44/46、048:34/36/38/40）。
+    r19_970_img = excerpt(qa, "019", 970, "qa", 964, 974,
+                          [marker("questioner", 964, blog_line("019", 964)),
+                           marker("answer_separator", 968, blog_line("019", 968)),
+                           marker("author_byline", 972, "缠中说禅"),
+                           marker("next_boundary", 976, "------")],
+                          dict(qa["demands"][0], quote=blog_line("019", 970)[:12]))
+    run("R14：019:970 不得以图片说明 972 中的作者词充当 author_byline", [r19_970_img], 1, "author_byline")
+    r25_284_qby = deepcopy(qa)
+    r25_284_qby["context"]["markers"] = [
+        marker("author_byline", 282, "缠中说禅") if m["kind"] == "author_byline" else m
+        for m in r25_284_qby["context"]["markers"]
+    ]
+    run("R14：025:284 不得以读者问句 282 中的作者词充当 author_byline", [r25_284_qby], 1, "author_byline")
+    r31_736_qby = excerpt(qa, "031", 736, "qa", 720, 736,
+                          [marker("author_byline", 722, "缠中说禅"),
+                           marker("questioner", 722, "[匿名]\xa0缠文观止"),
+                           marker("answer_separator", 734, "========"),
+                           marker("next_boundary", 738, blog_line("031", 738).split("[匿名]")[0].rstrip())],
+                          dict(qa["demands"][0], quote="你说的对，上面说的不太严谨"))
+    run("R14：031:736 不得以读者转引旧署名 722 充当 author_byline", [r31_736_qby], 1, "author_byline")
+    r31_736_qdt = excerpt(qa, "031", 736, "qa", 720, 736,
+                          [marker("author_byline", 720, "缠中说禅"),
+                           marker("questioner", 722, "[匿名]\xa0缠文观止"),
+                           marker("date", 722, "2007-02-27\xa016:17:45"),
+                           marker("answer_separator", 734, "========"),
+                           marker("next_boundary", 738, blog_line("031", 738).split("[匿名]")[0].rstrip())],
+                          dict(qa["demands"][0], quote="你说的对，上面说的不太严谨"))
+    run("R14：031:736 不得以读者转引旧时间 722 充当答疑 date", [r31_736_qdt], 1, "答疑 date")
+    r31_736_qdt_ok = excerpt(qa, "031", 736, "qa", 720, 736,
+                             [marker("author_byline", 720, "缠中说禅"),
+                              marker("questioner", 722, "[匿名]\xa0缠文观止"),
+                              marker("date", 722, "2007-02-27\xa017:06:13"),
+                              marker("answer_separator", 734, "========"),
+                              marker("next_boundary", 738, blog_line("031", 738).split("[匿名]")[0].rstrip())],
+                             dict(qa["demands"][0], quote="你说的对，上面说的不太严谨"))
+    run("R14：031:736 当前问者提问时间 722 合法通过", [r31_736_qdt_ok])
+
+    r21_96_ok = excerpt(qa, "021", 96, "commentary", 92, 96,
+                        [marker("post_header", 92, "每日解盘"),
+                         marker("date", 92, "（2007-01-09 15:13:32\xa0）"),
+                         marker("author_byline", 94, "缠中说禅："),
+                         marker("next_boundary", 98, "缠中说禅：")],
+                        dict(qa["demands"][0], quote="大盘没什么可说的，人寿开在40附近"))
+    run("R14：021:96 题头 92 与同秒拆行署名 94 及复写时间正文 96 合并通过", [r21_96_ok])
+    r30_46_ok = excerpt(qa, "030", 46, "commentary", 42, 50,
+                        [marker("post_header", 42, "每日解盘"),
+                         marker("date", 42, "（2007-02-13 15:09:43 )"),
+                         marker("author_byline", 44, "缠中说禅：2007-02-13 15:09:43"),
+                         marker("next_boundary", 52, "每日解盘（2007-02-14 15:13:25 )")],
+                        dict(qa["demands"][0], quote="大盘在前面强调的2850压力下"))
+    run("R14：030:46 题头 42 与同秒拆行署名 44 合并通过", [r30_46_ok])
+    r48_40_ok = excerpt(qa, "048", 40, "commentary", 34, 50,
+                        [marker("post_header", 34, "每日解盘"),
+                         marker("date", 34, "(2007-04-24 15:23:54)"),
+                         marker("author_byline", 36, "缠中说禅："),
+                         marker("next_boundary", 52, "[匿名]\xa0技术学习ing")],
+                        dict(qa["demands"][0], quote="今天大盘在昨天的一个小中枢3688到3692受到支持"))
+    run("R14：048:40 题头 34 与同秒拆行署名 36 及同秒时间行 38 合并通过", [r48_40_ok])
 
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
