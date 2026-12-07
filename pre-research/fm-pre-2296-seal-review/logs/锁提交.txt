@@ -1,0 +1,16 @@
+7e2a35d9e7 decl(formal_math): #2558 补两条笔的字面命题并登记七组否证状态 (#2569)
+60c66f9c88 decl(formal_math): #2539 新增同级别规则的前导搜索实例 sameLevelSearchLeadRule (#2540)
+e1fa810862 decl(formal_math): #2484 B-17 命题改为显式经验假设 DivReturnsToCenterHyp (#2537)
+9a3bba4637 decl(formal_math): #2515 新增九段三分规则实例 cleanSplitRule (#2528)
+3f3b46c4e0 decl(formal_math): #2517 线段主配置改走 SegLand，另三种配置不变 (#2522)
+69364358c2 decl(formal_math): #2500 Seg 追加首尾价与段内证书，背驰帧改读净价格方向 (#2518)
+56f70b38e3 decl(formal_math): #2500 段与端点证书的构造助手 (#2512)
+e309b4600e decl(formal_math): #2486 规范塔顶层条款只查起点 0，CanonicalUniqueSpec 去掉自由参数 (#2488)
+100644 blob 95bfabf4686d0c46b8262f212c5f289159602741	formal_math/statement-lock.json
+4f151271be6c716cac7cea797d02f02b5a54b4cd decl(formal_math): #2296 订正两处文档串与三条台账首句 (#2595)
+M	formal_math/Chan/Defs/Level/Canonical.lean
+M	formal_math/Chan/Defs/Path/History.lean
+M	formal_math/HISTORY.md
+M	formal_math/formalization.yaml
+ref: refs/heads/main	HEAD
+4f151271be6c716cac7cea797d02f02b5a54b4cd	HEAD

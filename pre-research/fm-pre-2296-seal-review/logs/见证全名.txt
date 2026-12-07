@@ -1,0 +1,405 @@
+Chan.Audit.Math.MainlinePenRefutations.exW8c_penOnlineState_some : Chan.Defs.Base.IsInclusionFree
+    Chan.Audit.Math.MainlinePenRefutations.exW8c ∧
+  Chan.Audit.Math.MainlinePenRefutations.exW8c ≠ [] ∧
+    Chan.Defs.Base.penOnlineState Chan.Defs.Base.oldPenRule Chan.Audit.Math.MainlinePenRefutations.exW8c =
+      some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral : ¬Chan.Audit.Literal.b7_penDecompUniqueLiteral
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral_by_f6 : ¬Chan.Audit.Literal.b7_penDecompUniqueLiteral
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penOnlineStateAlwaysSomeLiteral : ¬Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral
+Chan.Proofs.CanonicalTower.History.empty_localCanonical_carry_bC : ∀ (dir : Chan.Defs.Level.CoarseDirPolicy),
+  ∃ a,
+    (↑a).cuts = [] ∧
+      ∀
+        (b :
+          Chan.Defs.Level.LocalCanonicalDecomp Chan.Proofs.CanonicalTower.History.defaultCarryRule dir
+            Chan.Proofs.CanonicalTower.History.bC),
+        (↑b).cuts = []
+Chan.Proofs.CanonicalTower.History.legacy_missing_carry_default : ∀ (dir : Chan.Defs.Level.CoarseDirPolicy),
+  ¬Nonempty
+      (Chan.Proofs.CanonicalTower.History.LegacyAllStartsDecomp Chan.Proofs.CanonicalTower.History.defaultCarryRule dir
+        Chan.Proofs.CanonicalTower.History.bC)
+@Chan.Proofs.CanonicalTower.History.sameCuts_legacy_and_localCanonical : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (old new : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Proofs.CanonicalTower.History.IsLegacyAllStartsCanonical old = true →
+    Chan.Defs.Level.IsLocalCanonical new = true → old.sameCuts new
+@Chan.Proofs.CanonicalTower.canonicalUniqueSpec_carry_param : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {dir : Chan.Defs.Level.CoarseDirPolicy} (p : Chan.Defs.Level.CarryNineParams)
+  (extract : Chan.Defs.Path.History P → Chan.Defs.Alt.AltSeq P),
+  Chan.Defs.Limits.CanonicalUniqueSpec (Chan.Defs.Level.carryNineRule p) dir extract
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_vacuous_on_badRule : ∀ (dir : Chan.Defs.Level.CoarseDirPolicy)
+  (extract : Chan.Defs.Path.History ℕ → Chan.Defs.Alt.AltSeq ℕ),
+  Chan.Defs.Limits.CanonicalUniqueSpec Chan.Proofs.CanonicalTower.badNoLawsRule dir extract
+@Chan.Proofs.CanonicalTower.silentRule_canonicalUniqueSpec : ∀ {A : Type u_1} [inst : LinearOrder A]
+  (dir : Chan.Defs.Level.CoarseDirPolicy) (extract : Chan.Defs.Path.History A → Chan.Defs.Alt.AltSeq A),
+  Chan.Defs.Limits.CanonicalUniqueSpec Chan.Proofs.CanonicalTower.silentRule dir extract
+@Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine : ∀ {P : Type u_1} [inst : LinearOrder P] (k : ℕ)
+  (xs : List (Chan.Defs.Alt.Seg P)) (past : List ℕ) (i j : ℕ),
+  Chan.Defs.Level.evalCleanSplitState xs past i = Chan.Defs.Level.CleanSplitState.fresh →
+    Chan.Defs.Level.isCleanNineUpgradeAt xs i = false →
+      Chan.Defs.Level.cleanSplitRule.rank k xs past i j =
+          (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default).rank k xs past i j ∧
+        Chan.Defs.Level.cleanSplitRule.confirmed k xs past i j =
+          (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default).confirmed k xs past i j
+@Chan.Proofs.CleanSplit.cleanSplit_eq_carry_tower_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (dir : Chan.Defs.Level.CoarseDirPolicy) (base : Chan.Defs.Alt.AltSeq P)
+  (tCarry :
+    Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) dir
+      base)
+  (tClean : Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule dir base)
+  {levels : List (Chan.Defs.Level.Stage P × List ℕ)} {top : Chan.Defs.Level.Stage P},
+  (↑tCarry).stages? = some (levels, top) →
+    ((↑tClean).cuts = (↑tCarry).cuts ↔
+      ∀ entry ∈ levels, ∀ i ∈ entry.2.dropLast, Chan.Defs.Level.isCleanNineUpgradeAt entry.1.items i = false)
+@Chan.Proofs.CleanSplit.cleanSplit_interfaceLaws : Chan.Defs.Level.InterfaceLaws Chan.Defs.Level.cleanSplitRule
+@Chan.Proofs.DirectionReadersReachability.noCap_firstPoint_false : ∀ {P : Type} [inst : LinearOrder P]
+  (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir) (cut : ℕ),
+  d.rule = Chan.Defs.Level.noCapRule → Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge side cut = false
+@Chan.Proofs.DirectionReadersReachability.sameLevel0_firstPoint_false : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (sub : Chan.Defs.Level.BlockRule) (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  d.rule = Chan.Defs.Level.sameLevelRule 0 sub →
+    d.depth = 1 → Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge side cut = false
+@Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead0_firstPoint_false : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (sub : Chan.Defs.Level.BlockRule) (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  d.rule = Chan.Defs.Level.sameLevelSearchLeadRule 0 sub →
+    d.depth = 1 → Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge side cut = false
+@Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead1_firstPoint_false : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (sub : Chan.Defs.Level.BlockRule) (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  d.rule = Chan.Defs.Level.sameLevelSearchLeadRule 1 sub →
+    d.depth = 1 → Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge side cut = false
+@Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_zStart_entry_none : ∀ {r : Chan.Defs.Level.BlockRule}
+  {k : ℕ} {h : List ℚ} (f : Chan.Defs.Dynamics.DivFrame r k h) (side : Chan.Defs.Alt.Dir) (z : Chan.Defs.Center ℚ),
+  Chan.Defs.Dynamics.DivGeometry.sameScope f.stage z.start h.length = [z] →
+    (Chan.Defs.Dynamics.DivGeometry.consolWindowPair f z.start side).1 = none
+Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback : ∀ (s : Chan.Hypotheses.DynamicsInputs),
+  Chan.Hypotheses.ExhaustionHyp s.residual s.side s.onset s.thrustBudget →
+    Chan.Hypotheses.PullbackHyp s.anchor s.restore s.minRestoringForce →
+      ∃ t,
+        s.onset < t ∧
+          match s.side with
+          | Chan.Defs.Alt.Dir.up => s.price t ≤ s.anchor.hi
+          | Chan.Defs.Alt.Dir.down => s.anchor.lo ≤ s.price t
+Chan.Proofs.DynamicsCrossing.divReturnsToCenterHyp_of_exists_exhaustion_pullback : ∀
+  (s : Chan.Hypotheses.DynamicsInputs)
+  (q : Chan.Defs.Path.History ℚ → Chan.Defs.Signal.Decomposition ℚ → Chan.Defs.Alt.Dir → Prop),
+  (∃ budget, Chan.Hypotheses.ExhaustionHyp s.residual s.side s.onset budget) →
+    Chan.Hypotheses.PullbackHyp s.anchor s.restore s.minRestoringForce → Chan.Hypotheses.DivReturnsToCenterHyp s q
+@Chan.Proofs.RealEndpoints.canSeedCenter_eq_of_sameDirRange : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {xs ys : List (Chan.Defs.Alt.Seg P)},
+  Chan.Proofs.RealEndpoints.SameDirRange xs ys →
+    ∀ (i : ℕ), Chan.Defs.Center.CanSeedCenter xs i = Chan.Defs.Center.CanSeedCenter ys i
+@Chan.Proofs.RealEndpoints.coarsen_first_endpoints : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {xs : List (Chan.Defs.Alt.Seg P)} {i j : ℕ} {u : Chan.Defs.Alt.Seg P},
+  Chan.Defs.Level.BlockRule.coarsen xs i j Chan.Defs.Level.CoarseDirPolicy.firstSegment = some u →
+    ∃ (hi : i < xs.length) (hj1 : j - 1 < xs.length),
+      i < j ∧
+        j ≤ xs.length ∧
+          u.entry = xs[i].entry ∧
+            u.exit = xs[j - 1].exit ∧ u.dir = Chan.Defs.Level.CoarseDirPolicy.firstSegment.dirOf xs[i]
+@Chan.Proofs.RealEndpoints.priceDir?_dualSeg : ∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.Seg P),
+  (Chan.Defs.Alt.dualSeg s).priceDir? = Option.map Chan.Defs.Alt.Dir.flip s.priceDir?
+@Chan.Proofs.RealEndpoints.priceDir?_eq_none_iff : ∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.Seg P),
+  s.priceDir? = none ↔ s.entry = s.exit
+@Chan.Proofs.RealEndpoints.priceDir?_mapEmb : ∀ {P Q : Type u_1} [inst : LinearOrder P] [inst_1 : LinearOrder Q]
+  (f : Chan.Defs.Path.OrderEmb P Q) (s : Chan.Defs.Alt.Seg P), (Chan.Defs.Alt.Seg.mapEmb f s).priceDir? = s.priceDir?
+@Chan.Proofs.RealEndpoints.tower_valid_canonical_eq_of_sameDirRange : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule},
+  Chan.Proofs.RealEndpoints.DirRangeRule r →
+    ∀ {b1 b2 : Chan.Defs.Alt.AltSeq P},
+      Chan.Proofs.RealEndpoints.SameDirRange b1.items b2.items →
+        ∀ (t1 : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment b1)
+          (t2 : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment b2),
+          t1.cuts = t2.cuts →
+            Chan.Defs.Level.ValidDecomp t1 = Chan.Defs.Level.ValidDecomp t2 ∧
+              Chan.Defs.Level.IsLocalCanonical t1 = Chan.Defs.Level.IsLocalCanonical t2
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_interfaceLaws : ∀ (sub : Chan.Defs.Level.BlockRule),
+  Chan.Defs.Level.InterfaceLaws (Chan.Defs.Level.sameLevelSearchLeadRule 0 sub)
+@Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_nonempty_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (sub : Chan.Defs.Level.BlockRule) {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.sameLevelSearchLeadRule 0 sub) dir base),
+  (↑t).cuts ≠ [] ↔ (Chan.Defs.Level.firstSeedFrom base.items 0).isSome = true
+@Chan.Proofs.SameLevelSearchLead.sameLevel_eq_searchLead_zero_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (sub : Chan.Defs.Level.BlockRule) {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (tA : Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.sameLevelRule 0 sub) dir base)
+  (tB : Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.sameLevelSearchLeadRule 0 sub) dir base),
+  (↑tA).cuts = (↑tB).cuts ↔
+    Chan.Defs.Level.firstSeedFrom base.items (Chan.Proofs.SameLevelSearchLead.sameLevelStop base.items) = none
+@Chan.Proofs.SegLand.parseSegments_eq_nonmainRef_of_ne_main : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (cfg : Chan.Defs.Base.SegRuleConfig),
+  cfg ≠ Chan.Defs.Base.SegRuleConfig.main →
+    ∀ (pens : List (Chan.Defs.Base.Pen P)) (start : ℕ),
+      Chan.Defs.Base.parseSegments cfg pens start = Chan.Proofs.SegLand.nonmainRefParseSegments cfg pens start
+@Chan.Proofs.SegLand.parseSegments_main_eq_map_toSeg : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (pens : List (Chan.Defs.Base.Pen P)) (start : ℕ),
+  List.IsChain Chan.Proofs.PenBridge.penLinks pens →
+    (∀ (d' : Chan.Defs.Alt.Dir), Chan.Proofs.PenBridge.penGeometry d' pens) →
+      (Chan.Defs.Base.parseSegments Chan.Defs.Base.SegRuleConfig.main pens start).items =
+        List.map Chan.Defs.Base.Segment.toSeg (Chan.Defs.Base.segmentTrace Chan.Defs.Base.SegRuleConfig.main pens start)
+@Chan.Proofs.SegLand.parseSegments_preserves_fields : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (cfg : Chan.Defs.Base.SegRuleConfig) (pens : List (Chan.Defs.Base.Pen P)) (start : ℕ),
+  List.map (fun s => (s.entry, s.exit, s.range, s.source)) (Chan.Defs.Base.parseSegments cfg pens start).items =
+    List.map (fun s => (s.entry, s.exit, s.range, s.source))
+      (List.map Chan.Defs.Base.Segment.toSeg (Chan.Defs.Base.segmentTrace cfg pens start))
+@Chan.Proofs.SegLand.segmentTrace_main_confirmed_stable_append : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (pens extra : List (Chan.Defs.Base.Pen P)) (start : ℕ),
+  List.IsChain Chan.Proofs.PenBridge.penLinks (pens ++ extra) →
+    (∀ (d' : Chan.Defs.Alt.Dir), Chan.Proofs.PenBridge.penGeometry d' (pens ++ extra)) →
+      List.filter (fun s => s.endedBy.isSome)
+          (Chan.Defs.Base.segmentTrace Chan.Defs.Base.SegRuleConfig.main pens start) <+:
+        List.filter (fun s => s.endedBy.isSome)
+          (Chan.Defs.Base.segmentTrace Chan.Defs.Base.SegRuleConfig.main (pens ++ extra) start)
+@Chan.Proofs.SegLand.segmentTrace_main_eq_modelSegmentTrace : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (pens : List (Chan.Defs.Base.Pen P)) (start : ℕ),
+  Chan.Defs.Base.segmentTrace Chan.Defs.Base.SegRuleConfig.main pens start =
+    Chan.Proofs.SegLand.modelSegmentTrace pens start
+ChanTest.CleanSplitWitnesses.witness_interface_gate7 : ChanTest.CleanSplitWitnesses.wInterfaceGate7.length = 7 ∧
+  Chan.Defs.Level.extRun ChanTest.CleanSplitWitnesses.wInterfaceGate7 0 = 7 ∧
+    Chan.Defs.Level.evalCleanSplitState ChanTest.CleanSplitWitnesses.wInterfaceGate7 [0] 3 =
+        Chan.Defs.Level.CleanSplitState.invalid ∧
+      Chan.Defs.Level.isCleanNineUpgradeAt ChanTest.CleanSplitWitnesses.wInterfaceGate7 3 = false ∧
+        Chan.Defs.Level.cleanSplitRule.rank 0 ChanTest.CleanSplitWitnesses.wInterfaceGate7 [0] 3 6 = none ∧
+          (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default).rank 0
+              ChanTest.CleanSplitWitnesses.wInterfaceGate7 [0] 3 6 =
+            some 0
+ChanTest.CleanSplitWitnesses.witness_interface_nonfresh : have yNonClean :=
+  (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items;
+have yClean9 := (↑ChanTest.CleanSplitWitnesses.wShortestL0Diff9).items;
+Chan.Defs.Level.evalCleanSplitState yNonClean [0] 0 = Chan.Defs.Level.CleanSplitState.invalid ∧
+  Chan.Defs.Level.isCleanNineUpgradeAt yNonClean 0 = false ∧
+    Chan.Defs.Level.cleanSplitRule.confirmed 0 yNonClean [0] 0 9 = false ∧
+      (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default).confirmed 0 yNonClean [0] 0 9 = true ∧
+        Chan.Defs.Level.isCleanNineUpgradeAt yClean9 3 = false ∧
+          Chan.Defs.Level.evalCleanSplitState yClean9 [0] 3 = Chan.Defs.Level.CleanSplitState.mid 6 9 ∧
+            Chan.Defs.Level.cleanSplitRule.rank 0 yClean9 [0] 3 6 = some 2 ∧
+              (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default).rank 0 yClean9 [0] 3 6 = none
+ChanTest.CleanSplitWitnesses.witness_nonclean_last_fail9 : (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items.length =
+    9 ∧
+  Chan.Defs.Level.nineAt (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 0 = true ∧
+    Chan.Defs.Center.CanSeedCenter (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 0 = true ∧
+      Chan.Defs.Center.CanSeedCenter (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 3 = true ∧
+        Chan.Defs.Center.CanSeedCenter (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 6 = false ∧
+          Chan.Defs.Level.cleanNineAt (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 0 = false ∧
+            (∃ tCarry, (↑tCarry).cuts = [[0, 9]]) ∧
+              (∀
+                  (tCarry :
+                    Chan.Defs.Level.LocalCanonicalDecomp
+                      (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+                      Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9),
+                  (↑tCarry).cuts = [[0, 9]]) ∧
+                (∃ tClean, (↑tClean).cuts = [[0, 9]]) ∧
+                  ∀
+                    (tClean :
+                      Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule
+                        Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9),
+                    (↑tClean).cuts = [[0, 9]]
+ChanTest.CleanSplitWitnesses.witness_shortest_l1_diff13 : (↑ChanTest.CleanSplitWitnesses.wShortestL1Diff13).items.length =
+    13 ∧
+  (∃ tCarry, (↑tCarry).cuts = [[0, 9, 12]] ∧ (↑tCarry).cuts[1]? = none) ∧
+    (∀
+        (tCarry :
+          Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+            Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wShortestL1Diff13),
+        (↑tCarry).cuts = [[0, 9, 12]] ∧ (↑tCarry).cuts[1]? = none) ∧
+      (∃ tClean, (↑tClean).cuts = [[0, 3, 6, 9, 12], [0, 9]] ∧ (↑tClean).cuts[1]? = some [0, 9]) ∧
+        ∀
+          (tClean :
+            Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule
+              Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wShortestL1Diff13),
+          (↑tClean).cuts = [[0, 3, 6, 9, 12], [0, 9]] ∧ (↑tClean).cuts[1]? = some [0, 9]
+ChanTest.DynamicsCrossingWitnesses.wit_active_agreement : Chan.Defs.Dynamics.ConsolDivEntry
+      ChanTest.DynamicsCrossingWitnesses.baseRule ChanTest.DynamicsCrossingWitnesses.analyseC 0 3
+      ChanTest.DynamicsCrossingWitnesses.obsC Chan.Defs.Alt.Dir.up ChanTest.DynamicsCrossingWitnesses.specC
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true ∧
+  Chan.Defs.Dynamics.DivOnline ChanTest.DynamicsCrossingWitnesses.baseRule ChanTest.DynamicsCrossingWitnesses.analyseC 0
+        3 ChanTest.DynamicsCrossingWitnesses.obsC Chan.Defs.Alt.Dir.up ChanTest.DynamicsCrossingWitnesses.specC
+        Chan.Defs.Dynamics.ForceCompareMode.strict =
+      true ∧
+    Chan.Hypotheses.LivenessHyp ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.rule
+        ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.readStage
+        ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.depth
+        ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.livenessBound
+        ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.price ∧
+      Chan.Hypotheses.InertiaHyp ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.price
+          ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.accelerationCap ∧
+        Chan.Hypotheses.PullbackHyp ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.anchor
+            ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.restore
+            ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.minRestoringForce ∧
+          Chan.Hypotheses.ExhaustionHyp ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.residual
+              ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.side
+              ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.onset
+              ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.thrustBudget ∧
+            ChanTest.DynamicsCrossingWitnesses.signalC
+                (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.price 9)
+                (↑(ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.readStage 0
+                    (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.price 9)))
+                Chan.Defs.Alt.Dir.up ∧
+              (∃ z,
+                  (↑(ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.readStage 0
+                              (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.price
+                                9))).recent
+                        0
+                        (↑(ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.readStage 0
+                                (Chan.Defs.Limits.prefixOf
+                                  ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.price 9))).steps.length =
+                      some z ∧
+                    z.core = ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.anchor) ∧
+                Chan.Hypotheses.DivReturnsToCenterHyp ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement
+                    ChanTest.DynamicsCrossingWitnesses.signalC ∧
+                  ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.onset < 9 ∧
+                    ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.price 9 ≤
+                      ChanTest.DynamicsCrossingWitnesses.consolActiveAgreement.anchor.hi
+ChanTest.DynamicsCrossingWitnesses.wit_crossed_without_budget : Chan.Defs.Dynamics.ConsolDivEntry
+      ChanTest.DynamicsCrossingWitnesses.baseRule ChanTest.DynamicsCrossingWitnesses.analyseC 0 3
+      ChanTest.DynamicsCrossingWitnesses.obsC Chan.Defs.Alt.Dir.up ChanTest.DynamicsCrossingWitnesses.specC
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true ∧
+  Chan.Defs.Dynamics.DivOnline ChanTest.DynamicsCrossingWitnesses.baseRule ChanTest.DynamicsCrossingWitnesses.analyseC 0
+        3 ChanTest.DynamicsCrossingWitnesses.obsC Chan.Defs.Alt.Dir.up ChanTest.DynamicsCrossingWitnesses.specC
+        Chan.Defs.Dynamics.ForceCompareMode.strict =
+      true ∧
+    Chan.Hypotheses.LivenessHyp ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.rule
+        ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.readStage
+        ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.depth
+        ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.livenessBound
+        ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.price ∧
+      Chan.Hypotheses.InertiaHyp ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.price
+          ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.accelerationCap ∧
+        Chan.Hypotheses.PullbackHyp ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.anchor
+            ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.restore
+            ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.minRestoringForce ∧
+          Chan.Hypotheses.LinearPullbackHyp ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.anchor
+              ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.restore 1 0 ∧
+            ChanTest.DynamicsCrossingWitnesses.signalC
+                (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.price 9)
+                (↑(ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.readStage 0
+                    (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.price 9)))
+                Chan.Defs.Alt.Dir.up ∧
+              (∃ z,
+                  (↑(ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.readStage 0
+                              (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.price
+                                9))).recent
+                        0
+                        (↑(ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.readStage 0
+                                (Chan.Defs.Limits.prefixOf
+                                  ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.price 9))).steps.length =
+                      some z ∧
+                    z.core = ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.anchor) ∧
+                Chan.Hypotheses.DivReturnsToCenterHyp ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget
+                    ChanTest.DynamicsCrossingWitnesses.signalC ∧
+                  ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.onset < 9 ∧
+                    ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.price 9 ≤
+                        ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.anchor.hi ∧
+                      ∀ (b : ℚ),
+                        ¬Chan.Hypotheses.ExhaustionHyp ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.residual
+                            ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.side
+                            ChanTest.DynamicsCrossingWitnesses.consolCrossedNoBudget.onset b
+ChanTest.DynamicsCrossingWitnesses.wit_trend_refutes_divReturnsToCenterHyp : Chan.Defs.Dynamics.TrendDiv
+      ChanTest.DynamicsCrossingWitnesses.baseRule ChanTest.DynamicsCrossingWitnesses.analyseT 0 0
+      ChanTest.DynamicsCrossingWitnesses.obsT Chan.Defs.Alt.Dir.up ChanTest.DynamicsCrossingWitnesses.specT
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true ∧
+  Chan.Defs.Dynamics.DivOnline ChanTest.DynamicsCrossingWitnesses.baseRule ChanTest.DynamicsCrossingWitnesses.analyseT 0
+        0 ChanTest.DynamicsCrossingWitnesses.obsT Chan.Defs.Alt.Dir.up ChanTest.DynamicsCrossingWitnesses.specT
+        Chan.Defs.Dynamics.ForceCompareMode.strict =
+      true ∧
+    Chan.Hypotheses.LivenessHyp ChanTest.DynamicsCrossingWitnesses.trendNoBudget.rule
+        ChanTest.DynamicsCrossingWitnesses.trendNoBudget.readStage
+        ChanTest.DynamicsCrossingWitnesses.trendNoBudget.depth
+        ChanTest.DynamicsCrossingWitnesses.trendNoBudget.livenessBound
+        ChanTest.DynamicsCrossingWitnesses.trendNoBudget.price ∧
+      Chan.Hypotheses.InertiaHyp ChanTest.DynamicsCrossingWitnesses.trendNoBudget.price
+          ChanTest.DynamicsCrossingWitnesses.trendNoBudget.accelerationCap ∧
+        Chan.Hypotheses.PullbackHyp ChanTest.DynamicsCrossingWitnesses.trendNoBudget.anchor
+            ChanTest.DynamicsCrossingWitnesses.trendNoBudget.restore
+            ChanTest.DynamicsCrossingWitnesses.trendNoBudget.minRestoringForce ∧
+          Chan.Hypotheses.LinearPullbackHyp ChanTest.DynamicsCrossingWitnesses.trendNoBudget.anchor
+              ChanTest.DynamicsCrossingWitnesses.trendNoBudget.restore 1 0 ∧
+            ChanTest.DynamicsCrossingWitnesses.signalT
+                (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.trendNoBudget.price 9)
+                (↑(ChanTest.DynamicsCrossingWitnesses.trendNoBudget.readStage 0
+                    (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.trendNoBudget.price 9)))
+                Chan.Defs.Alt.Dir.up ∧
+              (∃ z,
+                  (↑(ChanTest.DynamicsCrossingWitnesses.trendNoBudget.readStage 0
+                              (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.trendNoBudget.price
+                                9))).recent
+                        0
+                        (↑(ChanTest.DynamicsCrossingWitnesses.trendNoBudget.readStage 0
+                                (Chan.Defs.Limits.prefixOf ChanTest.DynamicsCrossingWitnesses.trendNoBudget.price
+                                  9))).steps.length =
+                      some z ∧
+                    z.core = ChanTest.DynamicsCrossingWitnesses.trendNoBudget.anchor) ∧
+                ¬Chan.Hypotheses.DivReturnsToCenterHyp ChanTest.DynamicsCrossingWitnesses.trendNoBudget
+                    ChanTest.DynamicsCrossingWitnesses.signalT
+ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2500RealEndpoints.towerBTC =
+    true ∧
+  Chan.Defs.Level.IsLocalCanonical ChanTest.Fm2500RealEndpoints.towerBTC = true ∧
+    (ChanTest.Fm2500RealEndpoints.towerBTC.stages?.bind fun q =>
+          q.1[1]?.bind fun row => Option.map (fun s => (s.dir, s.priceDir?, s.entry, s.exit)) row.1.items[0]?) =
+        some (Chan.Defs.Alt.Dir.up, some Chan.Defs.Alt.Dir.down, 110, 107) ∧
+      ∃ levels top,
+        ChanTest.Fm2500RealEndpoints.towerBTCQ.stages? = some (levels, top) ∧
+          (∀ (d : ℕ) (st : Chan.Defs.Level.Stage ℚ) (marks : List ℕ),
+              levels[d]? = some (st, marks) → ∃ f, f.stage.steps = st.items) ∧
+            ∃ f, f.stage.steps = top.items
+ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2500RealEndpoints.towerFlat =
+    true ∧
+  Chan.Defs.Level.IsLocalCanonical ChanTest.Fm2500RealEndpoints.towerFlat = true ∧
+    List.map (fun s => (s.dir, s.priceDir?, s.entry, s.exit))
+          (ChanTest.Fm2500RealEndpoints.level1Of ChanTest.Fm2500RealEndpoints.towerFlat) =
+        [(Chan.Defs.Alt.Dir.up, none, 4, 4)] ∧
+      ∃ levels top,
+        ChanTest.Fm2500RealEndpoints.towerFlatQ.stages? = some (levels, top) ∧
+          levels.length = 1 ∧
+            (∀ (d : ℕ) (st : Chan.Defs.Level.Stage ℚ) (marks : List ℕ),
+                levels[d]? = some (st, marks) → ∃ f, f.stage.steps = st.items) ∧
+              ∃ f,
+                f.stage.steps = top.items ∧
+                  ∀ (z : Chan.Defs.Center ℚ) (side : Chan.Defs.Alt.Dir),
+                    Chan.Defs.Dynamics.DivGeometry.leaveAt f.stage z side 0 = false
+ChanTest.SameLevelSearchLeadWitnesses.witness_empty_no_seed3 : (↑ChanTest.SameLevelSearchLeadWitnesses.wEmptyNoSeed3).items.length =
+    3 ∧
+  Chan.Defs.Center.CanSeedCenter (↑ChanTest.SameLevelSearchLeadWitnesses.wEmptyNoSeed3).items 0 = false ∧
+    Chan.Defs.Level.firstSeedFrom (↑ChanTest.SameLevelSearchLeadWitnesses.wEmptyNoSeed3).items 0 = none ∧
+      ((∃ tB, (↑tB).cuts = []) ∧
+          ∀
+            (tB :
+              Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.sameLevelSearchLeadRule 0 Chan.Defs.Level.noCapRule)
+                Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.SameLevelSearchLeadWitnesses.wEmptyNoSeed3),
+            (↑tB).cuts = []) ∧
+        (∃ tA, (↑tA).cuts = []) ∧
+          ∀
+            (tA :
+              Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.sameLevelRule 0 Chan.Defs.Level.noCapRule)
+                Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.SameLevelSearchLeadWitnesses.wEmptyNoSeed3),
+            (↑tA).cuts = []
+ChanTest.SameLevelSearchLeadWitnesses.witness_nonempty_two_blocks6 : (↑ChanTest.SameLevelSearchLeadWitnesses.wNonempty6).items.length =
+    6 ∧
+  Chan.Defs.Level.firstSeedFrom (↑ChanTest.SameLevelSearchLeadWitnesses.wNonempty6).items 0 = some 0 ∧
+    Chan.Proofs.SameLevelSearchLead.sameLevelStop (↑ChanTest.SameLevelSearchLeadWitnesses.wNonempty6).items = 6 ∧
+      Chan.Defs.Level.firstSeedFrom (↑ChanTest.SameLevelSearchLeadWitnesses.wNonempty6).items
+            (Chan.Proofs.SameLevelSearchLead.sameLevelStop (↑ChanTest.SameLevelSearchLeadWitnesses.wNonempty6).items) =
+          none ∧
+        ((∃ tB, (↑tB).cuts = [[0, 3, 6]]) ∧
+            ∀
+              (tB :
+                Chan.Defs.Level.LocalCanonicalDecomp
+                  (Chan.Defs.Level.sameLevelSearchLeadRule 0 Chan.Defs.Level.noCapRule)
+                  Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.SameLevelSearchLeadWitnesses.wNonempty6),
+              (↑tB).cuts = [[0, 3, 6]]) ∧
+          (∃ tA, (↑tA).cuts = [[0, 3, 6]]) ∧
+            ∀
+              (tA :
+                Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.sameLevelRule 0 Chan.Defs.Level.noCapRule)
+                  Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.SameLevelSearchLeadWitnesses.wNonempty6),
+              (↑tA).cuts = [[0, 3, 6]]

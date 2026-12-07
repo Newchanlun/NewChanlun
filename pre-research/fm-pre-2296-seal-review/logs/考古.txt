@@ -1,0 +1,74 @@
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Defs/Level/Canonical.lean:39:      (List.range top.items.length).all
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Defs/Level/Canonical.lean:40:        (fun i => (r.ends levels.length top.items [] i).isEmpty)
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Defs/Base/Segment.lean:280:def parseSegments (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : AltSeq P :=
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Defs/Base/Segment.lean:281:  match (segmentTrace cfg pens start).map Segment.toSeg with
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Defs/Base/Segment.lean:283:  | s :: ss => (alternateRanges s.dir ((s :: ss).map (fun x => (x.range, x.source)))).1
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean:101:def DivReturnsToCenterStmt (s : DynamicsInputs)
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-102-    (divNow : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop) : Prop :=
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-103-  let h := prefixOf s.price (s.onset + 1)
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-104-  let d := (s.readStage s.depth h).val
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-105-  LivenessHyp s.rule s.readStage s.depth s.livenessBound s.price →
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-106-  InertiaHyp s.price s.accelerationCap →
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-107-  ExhaustionHyp s.residual s.side s.onset s.thrustBudget →
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-108-  PullbackHyp s.anchor s.restore s.minRestoringForce →
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-109-  divNow h d s.side →
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-110-    (∃ z, d.recent 0 d.steps.length = some z ∧ z.core = s.anchor) →
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-111-    ∃ t, s.onset < t ∧
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-112-      match s.side with
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-113-      | .up => s.price t ≤ s.anchor.hi
+525dc7f3ebed4b5e2aadf1629c36eaa824402b84:formal_math/Chan/Hypotheses/Dynamics.lean-114-      | .down => s.anchor.lo ≤ s.price t
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Level/Canonical.lean:39:      (r.ends levels.length top.items [] 0).isEmpty
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean:495:def parseSegments (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : AltSeq P :=
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean:496:  match (segmentTrace cfg pens start).map Segment.toSeg with
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean:498:  | s :: ss => (go s.dir (s :: ss)).1
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean:100:def DivReturnsToCenterHyp (s : DynamicsInputs)
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-101-    (divNow : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop) : Prop :=
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-102-  let h := prefixOf s.price (s.onset + 1)
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-103-  let d := (s.readStage s.depth h).val
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-104-  divNow h d s.side →
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-105-    (∃ z, d.recent 0 d.steps.length = some z ∧ z.core = s.anchor) →
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-106-    ∃ t, s.onset < t ∧
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-107-      match s.side with
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-108-      | .up => s.price t ≤ s.anchor.hi
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-109-      | .down => s.anchor.lo ≤ s.price t
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-110-
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-111-/-- 参与者标签；同方向、同价格的成交仍可区分不同参与者。
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-112-[030:24] 「其次，社会结构的现实多层性以及个体的差异性决定了，任何的群体性交易都不具有同时性，也就是说，即使是相同原因造成的相同买卖，都不可能同时出现，必然有先后，也就是说，交易具有延异性，不会完全地趋同，这是交易能形成可分析走势的现实基础。」 -/
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Hypotheses/Dynamics.lean-113-structure MarketParticipant where
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Alt/Zigzag.lean:13:def Seg.zigStart (s : Seg P) : P :=
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Alt/Zigzag.lean:25:  { xs : AltSeq P // ∀ p ∈ xs.items.zip xs.items.tail, p.1.zigEnd = p.2.zigStart }
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Proofs/RealEndpoints.lean:189:theorem coarsen_first_endpoints {xs : List (Seg P)} {i j : Nat} {u : Seg P}
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Proofs/RealEndpoints.lean:227:  xs.IsChain (fun a b => a.exit = b.entry)
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Proofs/RealEndpoints.lean:340:        exact (coarsen_first_endpoints hck).2.2.1
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Proofs/RealEndpoints.lean:351:      obtain ⟨hi_st, hj1_st, hij, hj_st, hent, hext, _⟩ := coarsen_first_endpoints hck
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Proofs/RealEndpoints.lean:772:        exact (coarsen_first_endpoints hck).2.2.1
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Proofs/RealEndpoints.lean:792:        obtain ⟨_, _, hij, hjle, _, _, _⟩ := coarsen_first_endpoints hck
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean-492-[079:58] 其实，明白了上几节课，这两个图一定都不难分辨，首先，前提是这两个的前面都没有其他走势了，否则这种分析没意义，前面有其他走势，就有这很多不同的可能变化。
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean-493-[070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean:494:[二级旁证 078:206] 请问老大,上图分几段,怎样分?==如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。 -/
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean-495-def parseSegments (cfg : SegRuleConfig) (pens : List (Pen P)) (start : Nat) : AltSeq P :=
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean-496-  match (segmentTrace cfg pens start).map Segment.toSeg with
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/Chan/Defs/Base/Segment.lean-497-  | [] => ⟨[], .nil⟩
+--
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-337-  audit_status: null
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-338-  target_audit_status: "已分离"
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml:339:  exact_proposition: "线段定义在一级正文 067:48 宣称精确化定稿后仍经 71/78/81 课持续补丁与细化：（1）明确区分 067:20「把每一元素看成是一K线，那么，如同一般K线图中找分型的方法，也存在所谓的包含关系，也可以对此进行非包含处理」与 071:18,40,42（概括：包含关系前提是元素同属一特征序列，假设转折点前后两元素因待定而不一定是同一特征序列，故禁跨界包含；原句见 071:42「在这假设的转折点前后那两元素，是不存在包含关系的」）的适用范围差异（不将两课误写为直接文本矛盾）；在两侧共用同一方向正确追踪算法且限定合法第一种情况分界点 b6_validCase1Boundary 时，b6_case1IgnoreBoundaryBanEquivLiteral 严格比较**指定候选分界点位置 `before.length`** 上的顶分型判定（绝不扫描序列其余无关位置），以检验忽略跨界禁令与遵守分界点禁包含是否给出不同结果；（2）二级旁证答疑 067:194“这种情况，任何三笔其实都构成对前面线段的破坏”与一级正文 071:30「其中第三笔破点第一笔的结束位置，那么，新的线段一定形成，前线段一定结束」及答疑 081:222 待破坏顶点取法表述不一；（3）二级旁证答疑 078:206 承认划分依赖起点而无收敛证明，且缺口存在一级正文 064:26（突然逆势缺口当一段）与二级旁证 075:137（退回笔/线段内部）两种处理。待下游 Chan/Audit/Math 检验 b6_case1IgnoreBoundaryBanEquivLiteral。"
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-340-  citations:
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-341-    - cite: "057:30"
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-342-      tier: 1
+--
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-439-      admit_id: null
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-440-      quote: "3还没1高，显然不构成待破坏的顶点。"
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml:441:    - cite: "078:206"
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-442-      tier: 2
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-443-      source_tag: "[二级旁证]"
+4f151271be6c716cac7cea797d02f02b5a54b4cd:formal_math/formalization.yaml-444-      admit_id: null
+   198	缠中说禅：
+   199	
+   200	2007-09-10 16:23:39  [举报]
+   201	
+   202	[匿名] 天眼2007-09-10  16:16:44......................4....................../\...................8...................../..\.................../\..................../....\...........6...../..\.\0......2........./......\........./\..../....\.\....../\......../........\......./...\../......\..\..../..\....../..........\..../......\/........\.....10...\../....\..../............\../.....7.............\..../\...1\/......\../..............\/......................\../..\.............\/................5........................\/....\.............3...........................................9.....\..................................................................\...................................................................\11
+   203	
+   204	![缠论第78课：继续说线段的划分-图片11](https://www.fengmr.com/wp-content/uploads/2022/05/img_6271483498e06.png)
+   205	
+   206	请问老大,上图分几段,怎样分?==如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。

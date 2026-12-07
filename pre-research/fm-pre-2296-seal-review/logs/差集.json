@@ -1,0 +1,2382 @@
+[
+ {
+  "key": "Chan.Audit.Literal.b7_penDecompUniqueLiteral",
+  "status": "新增",
+  "history": [
+   [
+    2569,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "630b8d5ddad1f25de0f75e9490a90eb9cc2afe8fda80524e36428857fa112db4"
+ },
+ {
+  "key": "Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral",
+  "status": "新增",
+  "history": [
+   [
+    2569,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "d55de8b10d66ccff277835caf47c7de54bc03cda8c26223874d7c7f5f28d99d7"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.entry",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "4adc855b971ee7c309f652f2f68dd649aed40367dabfb2645234aac2fed95c95"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.entryInside",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "03a1e8b41b0f641edae9055d3be847cbab7206b71cfac95f72140f48321708d7"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.exit",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "8e609be14a1d5cc9a94f783b658a24e6b41a9e9b52d4a8419e59b4a61afbcc6b"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.exitInside",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "0f2013d0f831353547c0b676082530e298c0cddd58985ecdb073be581a693ea8"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mapEmb._proof_1",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "7a251a825484658e12cf8343a4e7927b33c63e0632678581addc59dd75e7c8bb"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mapEmb._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "9a4cee952f15aa2416e9f7586c96b22c700476da772b7a686fc0af5fbbb7072c"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mk.congr_simp",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "5715133955a146ed68cee9d69247816cabea4deb2a72eac12fca3814a36053a7"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.ofBounds",
+  "status": "新增",
+  "history": [
+   [
+    2512,
+    "新增"
+   ],
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": null,
+  "new": "521379868ec8e92705f52c1a0ee96966fc8fdad272600ddbcf872a911cc729a9"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.priceDir?",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "0d75a2e354ca984ddcaa63e1e1da663d32ee647adfeeaa3d9d207870cf23d277"
+ },
+ {
+  "key": "Chan.Defs.Alt.dualSeg._proof_1",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "b4a5f103e075269326e5858e28ac888d593acc9de5636a4892b4e7e94561dadd"
+ },
+ {
+  "key": "Chan.Defs.Alt.dualSeg._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "61a068056b14fb973f1b7b4ac3aa3377a69d1119fe239954c9376810d02c2ade"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "5abd987290ce712343a097535e3447fec3dbfe6d3610f5244c4e7ce65d50f964"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_6",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "6904998a86138b9e42fc4ffd50d61306a181ebf4b5fb66652774de5b52a7d083"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_7",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "ef973518d292ae779d2e4ed9b6665d0eb222dd6869dcdd2bab0084cc2ac2cdc7"
+ },
+ {
+  "key": "Chan.Defs.Base.Segment.toSeg._proof_1",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "910203c3d010f06cf9ab915a1aaf03ae3f7e16245a04d3cef8cc4d4e96908880"
+ },
+ {
+  "key": "Chan.Defs.Base.Segment.toSeg._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "e79e9f3d9426e3191a425c9691a13c75c948527efb443e0cf07c82b90e483375"
+ },
+ {
+  "key": "Chan.Defs.Base.Segment.toSeg._proof_3",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "ed2510a03f9fb7c154ee1b869af6d8cbd79e2c8b89690d2372945082db3a49f8"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "5c4d550d280c4c4152f49766462bde434d7286e8ec343cf055bbff310416c0aa"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges._proof_3",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "7d4f8bff2f9e56d3be9a72bd2b3c047a1549898087c6e61a188af39d3365e615"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges._proof_8",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "431e9ffc09e1fdce3653c9b219b95f7e7390168355207de0c14a10d5573c61c8"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges_ends_inside",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "d2d26e178bb81cb48988e187768cf66aee479824c22be8d1bf0dab79d254636f"
+ },
+ {
+  "key": "Chan.Defs.Base.atTimeMain",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "b00a6ceea8e3522eabcc0f76ef6bc48559505986c101a9cfbddd6d9a11c171f4"
+ },
+ {
+  "key": "Chan.Defs.Base.atTimeMain.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "294680bfcc0616bd7e946fb9553371dfbcf52a50d508fa995d501066d814bf2b"
+ },
+ {
+  "key": "Chan.Defs.Base.atTimeMain.match_3",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "6e1dbb6f204da649b31991917f58640becf697883c16c3e532b3038b554ff553"
+ },
+ {
+  "key": "Chan.Defs.Base.atTimeMain.match_5",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "d84710a3cd2c5088145ae0e7369550405a2e55915ccdd94a8c06027f11582f7d"
+ },
+ {
+  "key": "Chan.Defs.Base.atTimeMain.match_7",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "0c8c2fc7b6f9f591c7f691955021caa635cb2804d40fbad7a75b6fd1a0edbd0d"
+ },
+ {
+  "key": "Chan.Defs.Base.editConfirmOnce",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "ce9e8f67badb541701b2879bed1a7fd3fd18c9c01e15e00551a77612499dacfd"
+ },
+ {
+  "key": "Chan.Defs.Base.editConfirmOnce._f",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "9ce19d95e284cd2c7dbe35542cd3188de01bb917afae3bc972187acd6392c7f7"
+ },
+ {
+  "key": "Chan.Defs.Base.editConfirmOnce._sunfold",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "e56cad7fd4d7b92f7ffa5304e7b4a4557eb92228d38ba5d96dad26456cf81409"
+ },
+ {
+  "key": "Chan.Defs.Base.editConfirmOnce._unsafe_rec",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "49ed161dd56250b3eae4fe09d86b0ac6add378ed8cce627970386c226a7f6d4b"
+ },
+ {
+  "key": "Chan.Defs.Base.editConfirmOnce.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "d33346bf7c93b0f8248e65e15f83945f67ad6b093828ed421e0c0003a5e85694"
+ },
+ {
+  "key": "Chan.Defs.Base.editConfirmOnce.match_3",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f3bb7ecd65062c09c419ecc12d4f20a5e69525a1a224f5bb65b6f2cb42803909"
+ },
+ {
+  "key": "Chan.Defs.Base.editConfirmOnce.match_5",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "1d84a455a72d90068527bb8e4cb3474d5542afd0a6c634f9e690d03a733688e4"
+ },
+ {
+  "key": "Chan.Defs.Base.editConfirmOnce.match_7",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "85be0e638237383c0fcc6c8551fc0a5a2774ee0fad4faa695d71febccb3d1be1"
+ },
+ {
+  "key": "Chan.Defs.Base.markFirstAbsorb",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "946ebdcb08bb0afe6119ae56712cbdb94c567d814f8363c19002d3654f7a5062"
+ },
+ {
+  "key": "Chan.Defs.Base.markFirstAbsorb._f",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "e0ab9a2e401906b1131260778329fcfa04c5474d2fcffda544efafe0ec987d17"
+ },
+ {
+  "key": "Chan.Defs.Base.markFirstAbsorb._sunfold",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "28b702c724187ef1be98e3fc8dfe2ad919bc133b790f51e0f509b6c127a53385"
+ },
+ {
+  "key": "Chan.Defs.Base.markFirstAbsorb._unsafe_rec",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "87502a870c4eaefc8084cd23832c4a4134b9bd47cc76f795ee686e03670d8ca3"
+ },
+ {
+  "key": "Chan.Defs.Base.nextSegment.match_5",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "98a0b2d8f0c2f9f99731d1ef8d0beeaec7e6d7e70f4be58654c3ca976baa8f68"
+ },
+ {
+  "key": "Chan.Defs.Base.observeBreakMain",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "58723395652d09648b5ce9eea67ede5a196ad6ddcc0998ec8fb1d7b64e42a86b"
+ },
+ {
+  "key": "Chan.Defs.Base.observeBreakMain._f",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "60b29479970b22a9c1ef5ac07c6cbf58876bb25d06ef7d8ea6291c146555b30e"
+ },
+ {
+  "key": "Chan.Defs.Base.observeBreakMain._sunfold",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "e802b9e1a959d93e5744f8dd117dcc5f5e5338908038ab3738599d33a08a5034"
+ },
+ {
+  "key": "Chan.Defs.Base.observeBreakMain._unsafe_rec",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "0012c86212ae59c650cad32e443367663a7c1c1eef6dfc25aeb3af6702e22668"
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments._proof_1",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "32bbbb4706d96260d667844dde7122b9c618bbe83f62a052fec63feaecefdc83"
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "28d99aff440974a88e8c35dbf92d43abb1e416a8938754acfe519c85fae7bdf9"
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments.go",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "7261017fae49fda0612a48b12658f80656a709fab0b37b1dc5fc566ebc2d7983"
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments.go._f",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f57140e2d43d223dc5090a0475a6be3bd56ae12f7a5e6743839d60570a92a934"
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments.go._sunfold",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "441652c95522775f57ceca5c46c6dcd5f3437ed792c0395e4150cc6d87937b58"
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments.go._unsafe_rec",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f4d6c32de6a2be907989a389bb73b923ee501215a8466a5b0184e0587c08e8ff"
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments.go.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "7cd894c17a419b945b749f9783c4cb83fbd19dbc2e39a316233db5fddb047a52"
+ },
+ {
+  "key": "Chan.Defs.Base.segmentTrace.walkMain",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "0296e9cb3441e736f2b4eefdfada7107a446bd1666ee135106cf76fefad4106e"
+ },
+ {
+  "key": "Chan.Defs.Base.segmentTrace.walkMain._f",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "1a98b77a7e00d79325f7428461b0f2ff5828b8b15c4f5a44c10e25f16e876455"
+ },
+ {
+  "key": "Chan.Defs.Base.segmentTrace.walkMain._sunfold",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f69787d68894a8fa134b2ff64e20be9d497b48bb4b694a831b43482da1f4b473"
+ },
+ {
+  "key": "Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "4c1f7ff2fe9e1efb588e56ec68a8131b09423048c130d25906e8546a4cef67e6"
+ },
+ {
+  "key": "Chan.Defs.Base.segmentTrace.walkMain.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "494bc3bf07abe4a63674a0f92637288bdbe745d68b186d9e1562840a505771c2"
+ },
+ {
+  "key": "Chan.Defs.Base.segmentTrace.walkMain.match_3",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "b8966bab207b734a718c2aa5cbf2f529256f75b053acbe4e9be938d92dc7821a"
+ },
+ {
+  "key": "Chan.Defs.Base.segment_ends_inside",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "68f1b56420f448d09e1079566c77b78bdafc3ae1ce8df11a4f6becd15ca2ab04"
+ },
+ {
+  "key": "Chan.Defs.Base.splicePen?",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "99b3c87a2392c3803a89f6bbab18d27cf37517dc6040295a9188b630f8f2846d"
+ },
+ {
+  "key": "Chan.Defs.Base.splicePen?._proof_1",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "1733fefa8a46e47dea413a70445a86137b34a6c970f0fbf28a39ab1525ab95c7"
+ },
+ {
+  "key": "Chan.Defs.Base.splicePen?._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2522,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "caecdd8ab96baaa936b03b8c1cfbead020e5bcd2474ea09e4768de6a13bc4b8a"
+ },
+ {
+  "key": "Chan.Defs.Level.BlockRule.coarsen._proof_1",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "290498e731da5508fce704683c2404aabdb31c62a9fd2b7440da75b52ed4dedd"
+ },
+ {
+  "key": "Chan.Defs.Level.BlockRule.coarsen._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "1a6ca557ace49767d1a0d4c75fd75947672ebc931ec9f85606a712612766a9ab"
+ },
+ {
+  "key": "Chan.Defs.Level.BlockRule.coarsen._proof_3",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f52b790f432c45010fcd45821110ab7dbe2e1a9186544dc7d343b2d575af45af"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f060a229456965950efef4b5761a52ed9c50df5ce3b9b25a95e9ae926ce7bcf9"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState._sizeOf_1",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "fb737f5744c3cb70b185d16d77441e5ae47bf09ccf2b76b6c8697907ac75c77f"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState._sizeOf_inst",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "805905fc0d0f62c0c60de01796392ef98aba0627ee19293844f2d6ff714c5df0"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.casesOn",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "91b47d9d677f9825c0d004562ae3464c02e0112cea4daf7e603784abe1a9ce8b"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.ctorElim",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "8f9f43dd3e05eb4733275455975755a03bf3a068748f736de651bf9e5d68e3b3"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.ctorElimType",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "b7fb2a5b5f12add0f6acc78c0719cd5c193060304bc02587627ed6994c7915a7"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.ctorIdx",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "ba52aeae0192beb514b769289e85b09e6048a9828294786051252fb210715186"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.ctorIdx._impl",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "1c673e4a30fc27fd8d79c4e961d48de1d3833568eeaea91fb6d7705aac2c0e66"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.fresh",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "d73e165ef0bc1e101b5cea5e00c376155e1bbe854ba8446d7b432c2a05da2c48"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.fresh.elim",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "40f01e756392524c60dd72879207d5c1411264d244ce936ae8174926095b7b16"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.fresh.sizeOf_spec",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "75282c620d1d5996e98023255e797f6ba6b1d902ec3cd88ea770c6783bfc3a6a"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.invalid",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "0e1c1428b08154d03187917308d1978f51f42db594936687bac782c6e6d2d166"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.invalid.elim",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "20fb4551afb68a68cfa8c2a1d4f1ef3314eaffc39d1da36bfc4e678a781100e3"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.invalid.sizeOf_spec",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "96602547f150237ea51a02e0affa29d3ae138b2d39c2a040d2b7dd7d26345f22"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.last",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "ff8e81c60074c7a86e7050f9b230a16181858a1c8a49b27f15e9d5073db3d7df"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.last.elim",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "9acd41a01fade6ae546b2b6bc94543339f7cd60f3ed2cb2829a5c97b565cf4ee"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.last.inj",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "034d5d468ccde2346c999587292d17fb82daaabbc72f178311a1a6821ecd3457"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.last.injEq",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "aada704130ba039b3181dadc0d9382738d2580efc72331b759c6534e660706e9"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.last.noConfusion",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "bc91a827e2112094e120ad9d3fef08dd237fa1c635bbeadc8ecfe245fce97e0e"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.last.sizeOf_spec",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "05d35fd9b00140f3506079a819340df16f1d3c0d66926b615f31ae1ccf90da47"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.mid",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "eb6005efb9c626aec80f52980fd208ce061a5d6155e34df8e2143a347324c168"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.mid.elim",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "5196f55dce35c16bef322d6da429b7d07062190ad0ae36b2ad4ec43ebd74e1a4"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.mid.inj",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "8e0ac8ee11de6ba6ed98a5e4c9bc7011468f9c53bb90bd9429956978b6bab88c"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.mid.injEq",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "971359e3731b7eced38430e7868d87aa8cdf7906474a9972187ba7660caa0f73"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.mid.noConfusion",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "687804d1eb33c5f0fbc28240798bc561b38c86225f65023d2bc0e6e6c14a68d4"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.mid.sizeOf_spec",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "31aed79a959fdacac533c6c2b97ab392755117959adbbff57c6556f92da50104"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.noConfusion",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "0e80648fb5830722a142e07df65f9ba4b967f70a17e9ddb2b0b090c1a4ce13b1"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.noConfusionType",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "b8800e3f41f2d2eabd169d1b27e17d1d39f7344367cfd0663c44da50ff8030ba"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.rec",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "bbc8f6b2435bc1c4ffe5430da9c1c2e4b8b2565d56fe654af0840210fe1af79d"
+ },
+ {
+  "key": "Chan.Defs.Level.CleanSplitState.recOn",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "8c330ccb7ea9a60a6f97bc078148a274cc43893ad255d99a1f9deed38edbfc84"
+ },
+ {
+  "key": "Chan.Defs.Level.cleanNineAt",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "90861556911cdb41379376e09bb4d38eaea0665d51c1945d0a46fda51eab2d85"
+ },
+ {
+  "key": "Chan.Defs.Level.cleanSplitClass",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "595ba47d77226e97b87d4d46f106e2e832cb56e1ccbf62b5684b6de1ba6a10f7"
+ },
+ {
+  "key": "Chan.Defs.Level.cleanSplitClass._sparseCasesOn_1",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "9403f06a7a1f818611dc81ec828fe90d0202914e3404463c7c210c885cfd6f6f"
+ },
+ {
+  "key": "Chan.Defs.Level.cleanSplitClass.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "d344ee6648a90a552765e2107316f104bc19642f44ea708db91af55f079a35c2"
+ },
+ {
+  "key": "Chan.Defs.Level.cleanSplitConfirmed",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "93f26bd2e73ef5a8f0d2f7b9c94be2419c19feede58141094c8e50b35f748c7d"
+ },
+ {
+  "key": "Chan.Defs.Level.cleanSplitRule",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "afae9089e6fcbb2b3127095ad9825f2de80aa14dee2e328ebd4085216c777e17"
+ },
+ {
+  "key": "Chan.Defs.Level.cleanSplitScore",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "437542353f25f058f58df35068cf71fb433155ec5c0f6929d448f069f591fb6e"
+ },
+ {
+  "key": "Chan.Defs.Level.cleanSplitScore.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "c8402ae5326985fd24e3681528d8273b48f58cdc31138de4bb3b653342bfdc81"
+ },
+ {
+  "key": "Chan.Defs.Level.coarsen_ends_inside",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "6f81dc05a2d62846affaca1a4b413aa8796d0de0a8f4fc6b7376aff5035ccda2"
+ },
+ {
+  "key": "Chan.Defs.Level.evalCleanSplitState",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "4884bdc3d83a050600f63643ae758a952590cdd2215209ebff6832a93293c767"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "4188ab8d026babcdd13920d05fbdee147dd547f3c10396aa6cd78bedc0367e90"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "580dd752f7e0f956060e841e1578f94f3cd431c5de3742404c7970bcb8ab4825"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_1",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "dd3d4fec6a3ec7c221375b8a79a69edfaa89e9baae947fceea94259047e2ff65"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_10",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "7f32f68b69ada7dfcd4bff96dae572497a034d2132d83867911ab1f41e94a17d"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_11",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "e5db8ab573fd5786729e619792ff4c8eb91b444bcebdeed268185c0d8af6b27e"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_12",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "a921de69e64e0a1aeb7127d8dc6afa7f9f4fd35dd8234f5cda4d1ead6f51d99c"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_13",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "dc87b41cb8ff2b7188dd58dbfdde22e8f72d6da9866e88c5a0a31ed41307ff1c"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_14",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f61f7363a30984d2195c4bd17f1f3760524614b02cd320f9a6042c7bc2464b6e"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_15",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "510623159c13f67e6d392aec73ca1946c0ded88b5275bd59fcabd3d38638b511"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_16",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "de53948462c91187310e77f05b1a5c25c5fbb637bfb278a832a465c852ac19d3"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_17",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "72586454419b32a3ca518de3a0ff2b89d85cad84f7d56610f3285329d04916f3"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "891ff3491421bc0b25370a63d4f6d81460ebba468c272af37fd50c92ccaaeb0c"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_3",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "82732af99517d0eeb7bf4e4947d1fdd30d9f99e377d94801d7eb57cace563fa8"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_4",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "29d82612eddfbc3e4e90d1337c8750916376119f0c5ea5eb56d5a73839dc5daf"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_5",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "c9ea46c6b214802e303c1aa34a55cedfa55452bb58091e2aba65230cb507d1ff"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_6",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "5b37c73f95a06f676d46e18e44ffaa65d5b23abee825a5e8a6295872f7781085"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_7",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "12f8ccba4ed37ff6db75494ff2f26fbabfeca6efcbea786b8996ddcf7e6b3bfd"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_8",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "ab2de4b199d099e8bc4a73f89ed9ab08009f891d8c9d5e9867431c59facf6e72"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_9",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "16e3e4f30e72be79fe7323c169edf3e1a2c7071c46b69fdf7c351c34caef63d9"
+ },
+ {
+  "key": "Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f4e1f9462bdba526523d0e92668c898f66ee6c1b9613e6e1246e4b53d4caa400"
+ },
+ {
+  "key": "Chan.Defs.Level.isCleanNineUpgradeAt",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "56e9902ccf35a75b4778d2693731dbbab5df423d4b6c379d18e76a7d31efa4d9"
+ },
+ {
+  "key": "Chan.Defs.Level.sameLevelSearchLeadRule",
+  "status": "新增",
+  "history": [
+   [
+    2540,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "33c7b8622551d27112e4cb8f86a34216010c6260089788043bf8d78fd5e91d3b"
+ },
+ {
+  "key": "Chan.Defs.Level.sameLevelSearchLeadRule.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2540,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "a146bb437e0f35b28605f4d9426e759bcdaae802becce4d8adfc28f9ff1f24c6"
+ },
+ {
+  "key": "Chan.Defs.Level.stepCleanSplitState",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "597aded332f1a66042fc22529ba253bd87290a69a62ae22177af55b653e34e19"
+ },
+ {
+  "key": "Chan.Defs.Level.stepCleanSplitState.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "b7b3855f09e424fcfb508bf84d3782a9e79d03c32b47160d862f9a32189c6dae"
+ },
+ {
+  "key": "Chan.Defs.Level.stepCleanSplitState.match_3",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "f17c8beb720e74538efa71fc6f339736a515df0290ae2a72354d1ebe4e0051a1"
+ },
+ {
+  "key": "Chan.Defs.Level.walkCleanSplitState",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "58dd186d0d0ffcb25b639428820fc6a59f4a57b423b55d4ecb02fd6ee7735b23"
+ },
+ {
+  "key": "Chan.Defs.Level.walkCleanSplitState._f",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "a945ba2449232c9137811a2630579d86182b686d062be6a08cdbd7d9cdb036f0"
+ },
+ {
+  "key": "Chan.Defs.Level.walkCleanSplitState._sunfold",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "3b6a3be578bc65a1e96f10111d4b6bd8f076d24436c6aaff8d1651116e3cb26b"
+ },
+ {
+  "key": "Chan.Defs.Level.walkCleanSplitState._unsafe_rec",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "efac1fc300be78ccb10c881b9e0832d2da03481fff563e075a62209de54bf526"
+ },
+ {
+  "key": "Chan.Defs.Level.walkCleanSplitState.match_1",
+  "status": "新增",
+  "history": [
+   [
+    2528,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "8b0e9ae51a229dac176c8a52e146edb9b6ecffb4713282cb6d401445ca6b0313"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.bound",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "36c94427558d7d37c4b8de18a65b829f066ee472b301470e326a233301f97fa3"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.fromSeg",
+  "status": "新增",
+  "history": [
+   [
+    2512,
+    "新增"
+   ],
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": null,
+  "new": "edfc3a2f29837a4544db47437ed8559a5b36352d2e49bdb075f7fb9198375919"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1",
+  "status": "新增",
+  "history": [
+   [
+    2512,
+    "新增"
+   ],
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": null,
+  "new": "a76da052d82857b7f53ee95e18fae41f13afc206d1e177a77f40db8bfdc8ee53"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_2",
+  "status": "新增",
+  "history": [
+   [
+    2512,
+    "新增"
+   ],
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": null,
+  "new": "8c752ad3ebe5a0ebf70cfe92d37d056c1979045e3fc43884eab61dbf02f79a2f"
+ },
+ {
+  "key": "Chan.Hypotheses.DivReturnsToCenterHyp",
+  "status": "新增",
+  "history": [
+   [
+    2537,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "be0f80cfd2522f850737e0b8ac51ed546c3fd44597c756aed8642423cc15d64f"
+ },
+ {
+  "key": "_private.Chan.Defs.Base.Segment.0.Chan.Defs.Base.segment_ends_inside._simp_1_1",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "e5085dfa6fd19b2c7f8087d617353bbb454cc098ee8fe748613f71afba933f3d"
+ },
+ {
+  "key": "_private.Chan.Defs.Level.Rule.0.Chan.Defs.Level.coarsen_ends_inside._simp_1_1",
+  "status": "新增",
+  "history": [
+   [
+    2518,
+    "新增"
+   ]
+  ],
+  "old": null,
+  "new": "3882a8875966babd26c90958c4683a63ef56bc4f601ff1f9a1fdc2f08b31cd29"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges._proof_7",
+  "status": "删除",
+  "history": [
+   [
+    2518,
+    "删除"
+   ]
+  ],
+  "old": "8a60b7099cfcae8f407b7b0138e16caeca7fe70290db2d61ac0298fcd8af07e1",
+  "new": null
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments.match_1",
+  "status": "删除",
+  "history": [
+   [
+    2518,
+    "删除"
+   ]
+  ],
+  "old": "f8a70d3a3be1586f6c1b86b788ea34f2785a5408856210039817ec98a97dd879",
+  "new": null
+ },
+ {
+  "key": "Chan.Hypotheses.DivReturnsToCenterStmt",
+  "status": "删除",
+  "history": [
+   [
+    2537,
+    "删除"
+   ]
+  ],
+  "old": "2d03d46fa0a6412902f5eea0493d2fa32c2eadec2cff0d06f660ec2c13fe1964",
+  "new": null
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg._sizeOf_1",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "9aa3c12d20d5aa81cd5038a865d085c66850729f81c89d2355fe471c641994c7",
+  "new": "421d55b6254a16193f746cb14498c10130af26ea9882161c67853485c25f501b"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.casesOn",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "8a77e87dca900c78fbf0ec3af27e688838d583122436f3728225fff50e85a078",
+  "new": "7d05e946e245c1411be08603a8018df66a4f7de219be92792a3c4ce01bd25198"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mapEmb",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "7d99d0a41a89c2fcdd06d4afb585313333bab3d2546e03c1c0ac932fdaf620e8",
+  "new": "04066a9e4f37b2331e9a754ff467b0439a8392ea14c4f0dd159e48d73b6256b5"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mk",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "fc88b37eccbff3f02ea55ca08486d96cd69253d1eb1b8620a496877c8787958c",
+  "new": "74204d677558ff2833fbaaf9380405ee19cceda433ef114d92d83bc03ccb242c"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mk._flat_ctor",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "07b73f669d1cee8e942f4f07d8ac17339d424ed9bc8d9143adcc91389922167a",
+  "new": "f20d9a6bba08a64484b971a4beac8c2c49cada4a417ed2c11bec038cce0edc70"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mk.inj",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "d7f3f472676152b4d74714a0ca1fba5d4e04a30ed57ed0aa81add7e28bfd1557",
+  "new": "e8adf0076d2014f381a6ef7de6fda4dcb48942797347881aa5ad1f4613c8322b"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mk.injEq",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "43ab173cd523de0645f2043556bbe4721c5a961f74b71885a3eb261f5f5152e3",
+  "new": "b5e6fa85abbfded433a4dc4c514c8e8b0035e7d1a9ea04ecb07ddc63fc5af5c7"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mk.noConfusion",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "d102afcfbb4cbe31e96548cc2dcf8509395cf21e8870d1d94bf0bf458d993931",
+  "new": "9c6b754cea47248154e97c9fdea55c00af7593e746caad3543307a123046315d"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.mk.sizeOf_spec",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "c428439638364ec78778b26567ea0766b89b12b91c303e69837a6da4952255b5",
+  "new": "58951e60901ba0af8cfc277a72abf2ef57273233173f87b13d18b75df2f27598"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.noConfusion",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "7d5736f163cb977e2cb7c3fcbc928de23d127eec53cba6c93e1cb4861dfc4cf3",
+  "new": "75a39919937c76b1eb1fd51e342436c25155498556056c12a99eded64f9b6d83"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.noConfusionType",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "86c15610c5433c3eaf82ffc2f1d415db1bce853e7eeab145ebaf12fe2b1cd7a4",
+  "new": "5bd7e8cf6d14675881158346f5889cc8c70c2e13ec6aaa314b3668070183a655"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.rec",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "fed77a0176881e2af71768d51e94d0ff190684005ee052905273d052391ac6e1",
+  "new": "bce80beb0735359712c9686e1bb683d07af0e7896cfd4f681b902c3605734b04"
+ },
+ {
+  "key": "Chan.Defs.Alt.Seg.recOn",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "0c3850f42d963a90e57d89436c01770d98f0bf183f20705a11decce5ab3cc58f",
+  "new": "b72f2a260f5d006bb5bf47727cf8bd147ae8263202e40766e2c1c5cc98485384"
+ },
+ {
+  "key": "Chan.Defs.Alt.dualSeg",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "3a7996a87a88765ab0e175e35af1f2e58724a25dd31be35aa13333a9c7837f64",
+  "new": "ee2a4250674e0155d874c7a6c6e9c2586e7a24c663ae6e5e49ca920be7f1e0e2"
+ },
+ {
+  "key": "Chan.Defs.Alt.dualSeg.eq_1",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "e1925c483aa80c2b5556db9ca829465a29b76d988af336828930dd5eae167616",
+  "new": "84e2f4c0f31c4d63c1bd706206d89cf5c018b0adffa7a0299273def0b8fe3c4a"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "ccf8a72afcdccc2ba7111077eeb32983dbff0af30b6f55a53c7921d6027b23f3",
+  "new": "07568a2eb1bf7b72cc23f08ae4328e5b61b57d66a6023656270d064d403b7a58"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_1",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "7b7fab086aaf3349ab8bddbf940124a989e39cb9ef860478a8a4df89007e0120",
+  "new": "72a26610090dcc9c68e3ebf52e26a72036591584c7a00c84022a2b6255c26130"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_3",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "9303d3b1ed288204ef85875d9e0ce56288d712a629a3a57b69bee4a2efea57f6",
+  "new": "a7be30a222e278bb212e3e47a0149dec552c298ec832b4892aadb48db8bfcab5"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_4",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "55a34d9cc448bba8e332a1ac3dcf8bef1180266ffe0be34c564189a6175d3fb9",
+  "new": "f566fe7d1b032fe14c9c476afbabe700859313ba565a2cb3f71c825023fc4455"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_5",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "4baed516bbe3e9a2daff6884447f62ccbfbf442667b45180a5ca25bfa97deb19",
+  "new": "3c09418d7858cf35fe3e99b346ef875a1a83bfdc2aa82d80cf3bc487f31ea0d4"
+ },
+ {
+  "key": "Chan.Defs.Alt.instDecidableEqSeg.decEq.match_1",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "42726ea11d744c3ea185d30daedf7d8b7e0ad07f2b46b1671adf134a6c7ea35a",
+  "new": "1dbd0bd3d4b1b5d49777c3de192f2ba6f26cd5e99bb8280ebda5deb697216fee"
+ },
+ {
+  "key": "Chan.Defs.Base.Segment.toSeg",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "38199f40b570aedcf9bdc4538d014024b9482a3404054fa62eca5125bac99cd5",
+  "new": "51b6c8e4e43fd17b4cbc5390f59ea9c85be6e8b4fe7c146564b8d8b867f41635"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges._f",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "ac18e41967ab965e05d3879c5241b0caf852cc724ab643213ecb730580283d1f",
+  "new": "5effe7bb3eec40b31e2f486da275af59dfe341b3a747f3dd98e048f3059e6dd9"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges._proof_6",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "d5270cb90ec27ebbe7f370a6f20e40ed2d688e3f8186c84d318526f0c26be784",
+  "new": "44206bf1b7a018e14f643a912e075987b6385715c0e128239727e3d65e9072ee"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges._sunfold",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "28fcf3283550e927f00f5257a9da9446283979865200ec2a149e6143bf45af1a",
+  "new": "a7c636a9baa7f4f97bddda1855f0ef42183bdb4d343f8bb15cf9e370f61afc72"
+ },
+ {
+  "key": "Chan.Defs.Base.alternateRanges._unsafe_rec",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "89a10dd5735be89bc752587d680d54a90ff9b0b4b790aa0873bbf90c078f5a37",
+  "new": "cf054071335a9216660d48fbeb9bbac75bc4bf33280e229f5fe7d8349baf11e1"
+ },
+ {
+  "key": "Chan.Defs.Base.nextSegment",
+  "status": "同名变值",
+  "history": [
+   [
+    2522,
+    "同名变值"
+   ]
+  ],
+  "old": "da20e038ba0bb1b5d9b7da660bbc77837509a3e13619515db81c65274f0c4509",
+  "new": "d20ad0097de857fa5e620c4cda5bc127227990718ef4008020e631fac983187a"
+ },
+ {
+  "key": "Chan.Defs.Base.nextSegment.match_1",
+  "status": "同名变值",
+  "history": [
+   [
+    2522,
+    "同名变值"
+   ]
+  ],
+  "old": "f8f4f32115e9246aaf50a146c81293d4579611436340214521b726efc4159d17",
+  "new": "862fe9fab6c73423f533fb4168f74bf0bb61a5111a36da8658b5643b7894c912"
+ },
+ {
+  "key": "Chan.Defs.Base.nextSegment.match_3",
+  "status": "同名变值",
+  "history": [
+   [
+    2522,
+    "同名变值"
+   ]
+  ],
+  "old": "e3b633d6dbab1f63fd12a12ba3e3efbeeca0dca1cd008d3ad776c10cba55ad09",
+  "new": "e889adf1310ce910b8a1f8d5e8d2db6c5df3bbd3ebb04ee8dd3540e08ef653db"
+ },
+ {
+  "key": "Chan.Defs.Base.parseSegments",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "5d4f20b5a6c56a3227ce65751768b2af640fc70c46d716d6fbc2446a471eed3c",
+  "new": "0a39f60391313c54a67c1935ac08b68e509f6d9282c51006f96767b520e1a4f7"
+ },
+ {
+  "key": "Chan.Defs.Base.segmentBreak",
+  "status": "同名变值",
+  "history": [
+   [
+    2522,
+    "同名变值"
+   ]
+  ],
+  "old": "36c9f0b69bc448911f717bbc2d054a611f857f57e58ab4eaf32691aa49e2a99c",
+  "new": "a269c04e589d07dd9795c9e6d2e981c3a9b4c6addd2707a9106b9fffd44b1f55"
+ },
+ {
+  "key": "Chan.Defs.Base.segmentTrace",
+  "status": "同名变值",
+  "history": [
+   [
+    2522,
+    "同名变值"
+   ]
+  ],
+  "old": "8a3de7d8d18786b180bb9e7c10aa476cdd1046efe41a98f559222a97da371ef3",
+  "new": "66c8a53178429ab6460d0dab6ccee4203e49f3bcee4fee19e389300f21204d64"
+ },
+ {
+  "key": "Chan.Defs.Dynamics.DivGeometry.consolWindowPair",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "83f883f6e736f942f472a1baf5607519446d637c62e290eff80cb09a1b328e72",
+  "new": "fb8d8d3213f12007655dd03ef0e12cff8680b25b27f61aa76c90f13bc3f6f044"
+ },
+ {
+  "key": "Chan.Defs.Dynamics.DivGeometry.leaveAt",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "82036e1c1d34305bc8fa485aa5470fefbed7007fa7fddf50d530dafcdd46f854",
+  "new": "2a1c2f0378e668ed27d17779dfa039504a23ac38404604c4f6d10b2af07e57fa"
+ },
+ {
+  "key": "Chan.Defs.Level.BlockRule.coarsen",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "6a5810b1a5570c97a9e64653b20dba51ef1043614a2919ab5a8b2ea1834f1fa0",
+  "new": "1f06ea30bd342d7b02d4a797e91509b4557e0785f9d9fc3568ac4ed06e9b3844"
+ },
+ {
+  "key": "Chan.Defs.Level.IsLocalCanonical",
+  "status": "同名变值",
+  "history": [
+   [
+    2488,
+    "同名变值"
+   ]
+  ],
+  "old": "3be646b61d05c043a36699d0a1e181c1b80069b06a94f430421f367e7f1bd186",
+  "new": "12dc193918fd10b894ba8fa57a27b99e0fbff37a671e8eb5fffd591f17695333"
+ },
+ {
+  "key": "Chan.Defs.Limits.CanonicalUniqueSpec",
+  "status": "同名变值",
+  "history": [
+   [
+    2488,
+    "同名变值"
+   ]
+  ],
+  "old": "7fc9852ade655f6b376e0143cee26ccf308824581756b4fdff0f7180f02971c0",
+  "new": "51b6cceb854d92f685e3506fa09f9d71eec09f00e107894f5519dfd1d426bd94"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints._sizeOf_1",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "e6294ba0aeb73909cd853e9f91f9fff52cc6baf00aeff2dd2495c5c3c99e0d94",
+  "new": "4b63d904c5d6a54d3f3725bfedd635d1b438ec77c2306acf7047642adb5c1c92"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.casesOn",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "5d1ac46624299bcb460dfc04d62a86225b4c7a1e3e062a31f674c1712f39627d",
+  "new": "6ac97ca2132d5f9bbdb0563bc805358deb981e9a5e53063bd8d7532a9f014eb9"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.directed",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "e57504996310b9bff9eb85bbf37a66b2f681329a7b8e3239739b6eac762b99db",
+  "new": "ee827d188bb467e67e1daefed14f4f350014fb0c48ffc217d621291a6cfa9c50"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.match_1",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "94a0ceb01ce9578d51e198847b1d5348ba75021458d17d7cc0c113a4f0a71edd",
+  "new": "60ad1ccbe155d77ea6ecf79d64fd9898eb1d9302432572649532cdd92289b371"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.mk",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "8469c2836ffb2405484109050a005f89f55e89d58ad99d802bef43f3198d8412",
+  "new": "8f962cb747d75395a0866462e23fef32eefff3bacf2e21968bafa1d3fafc218a"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "805d4d2410fba60c9142353e24718cf3569f5b5e325ac41e47bd6e14ad137919",
+  "new": "60ee96925b3fdc574402483d54bc8123532fa731ee66a7216b45f381e4da6a17"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.mk.inj",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "62ccce454f4478af09a0be0a3ae9df8b6c18209e65685b513edef67fba2b74a4",
+  "new": "8fa6bbb26118385e0ae89186f0d11d10d7b829afbab34e4bcf572097f64f48e5"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.mk.injEq",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "8d8007308e8a47287ae8a3cce2fc40978f56f645772a348f3747e785658d4b8d",
+  "new": "5c09ebb8dfdd962faed6c88116d769a677c8f07e76bb8d16713c1eeaabe8f8f5"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "759177578ab1b108e09efdba57994c62ad4c38a13c38ec6473d48a3bb68003f4",
+  "new": "1c216084ebce4507eb428cc3094b6d18b12b4e9d071c719db076a051f9a17f3d"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "57a8004ca517139d3bcf0317f350413dfcf2b1151dc95c221a65c31387bf88c3",
+  "new": "c03b52a2c2ea4e784e1e27d7fd5d4b4e0b3e2f79eb1f3b6f167f85cd4cbaaca6"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.noConfusion",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "f82344c9229cf29d504215e8f5870e157ea0a4eb6e61cc78fb6be1fb0eaf6820",
+  "new": "66781eb1a2142305514f1dbf3e56a389eee12601affcb037bb61babfad51ecaf"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.noConfusionType",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "430eb9449c199fd098ed891a6fab60378a821a1f481272aab7ca4a421e89f478",
+  "new": "78f04d8c496aa6e1817b71428b02650c82444efb1ce7cd9f984627b5091610ae"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.rec",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "541dfbb51d148a045c6cae15342ee3eeaa9f6aa758fcb943e159e9868d62ef49",
+  "new": "f64af6d521d4dc86c8b01795f040ff8519e2e5acae63df05050a0970d7b427bb"
+ },
+ {
+  "key": "Chan.Defs.Signal.DirectedEndpoints.recOn",
+  "status": "同名变值",
+  "history": [
+   [
+    2518,
+    "同名变值"
+   ]
+  ],
+  "old": "910c8966745287067770b2c546b2157d0270d10395f689a47726d69fb505ff62",
+  "new": "df4b52b039d42c2e24e51170fbb6f460eb50156be844fba1462d844f666f60a4"
+ }
+]

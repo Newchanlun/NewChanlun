@@ -1,0 +1,15 @@
+diff --git a/formal_math/Chan/Defs/Level/Canonical.lean b/formal_math/Chan/Defs/Level/Canonical.lean
+index 540ac0aec9..aca811158d 100644
+--- a/formal_math/Chan/Defs/Level/Canonical.lean
++++ b/formal_math/Chan/Defs/Level/Canonical.lean
+@@ -71 +71,2 @@ structure GlobalPrefLaws
+-/-- 在合法分解中没有严格更优的切点表。调用方按 `GlobalPrefLaws` 提供偏好。
++/-- 本谓词要求塔合法，且不存在被 `pref` 判为比它更优的合法塔。它接收本输入上的二元关系，不要求提供偏好族或法则证明；
++传入恒真关系时，对任意塔都不成立。需要由类型要求偏好族 `onBase` 随附 `Chan.Defs.Level.GlobalPrefLaws onBase` 的证明时，使用 `Chan.Defs.Level.IsGlobalCanonicalBy`。
+diff --git a/formal_math/Chan/Defs/Path/History.lean b/formal_math/Chan/Defs/Path/History.lean
+index 7478d8f208..6c6e8ccc83 100644
+--- a/formal_math/Chan/Defs/Path/History.lean
++++ b/formal_math/Chan/Defs/Path/History.lean
+@@ -89 +89 @@ instance [DecidableEq B] (f : History A → B) (stream : Nat → A) (value : B)
+-/-- 用稳定的对象地址查旧输出，改写或撤销各计一次；新输出不算修订，零修订时没有最深层。
++/-- `rewritten` 记录修订次数，`deepest` 记录最深修订层。调用方提供无重复键，并负责同一键在延拓前后指向同一对象；`Chan.Defs.Path.RevisionCount.measure` 逐键比较旧值与新值，旧值存在且变更或撤销时计一次，新增不计。计数为零时其结果的 `deepest = none`；裸结构不强制这一关系。

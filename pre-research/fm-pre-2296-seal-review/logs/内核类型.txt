@@ -1,0 +1,789 @@
+旧为 #2451 合入头，新为指定审阅头。Lean 漂亮信息中的省略号是证明项的显示省略。签名相同仍容许定义体改变。
+
+Chan.Audit.Literal.b7_penDecompUniqueLiteral　新增
+旧：无此键
+新：Chan.Audit.Literal.MainlinePen　Prop
+
+Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral　新增
+旧：无此键
+新：Chan.Audit.Literal.MainlinePen　Prop
+
+Chan.Defs.Alt.Seg._sizeOf_1　同名变值
+旧：{P : Type u_1} → {inst : LinearOrder P} → [SizeOf P] → Chan.Defs.Alt.Seg P → ℕ
+新：Chan.Defs.Alt.Basic　{P : Type u_1} → {inst : LinearOrder P} → [SizeOf P] → Chan.Defs.Alt.Seg P → ℕ
+
+Chan.Defs.Alt.Seg.casesOn　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     {motive : Chan.Defs.Alt.Seg P → Sort u} →       (t : Chan.Defs.Alt.Seg P) →         ((dir : Chan.Defs.Alt.Dir) →             (range : Chan.Defs.Order.Bar P) →               (source : Chan.Defs.Alt.Span) → motive { dir := dir, range := range, source := source }) →           motive t
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   [inst : LinearOrder P] →     {motive : Chan.Defs.Alt.Seg P → Sort u} →       (t : Chan.Defs.Alt.Seg P) →         ((dir : Chan.Defs.Alt.Dir) →             (range : Chan.Defs.Order.Bar P) →               (source : Chan.Defs.Alt.Span) →                 (entry exit : P) →                   (entryInside : range.lo ≤ entry ∧ entry ≤ range.hi) →                     (exitInside : range.lo ≤ exit ∧ exit ≤ range.hi) →                       motive                         { dir := dir, range := range, source := source, entry := entry, exit := exit,                           entryInside := entryInside, exitInside := exitInside }) →           motive t
+
+Chan.Defs.Alt.Seg.entry　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → P
+
+Chan.Defs.Alt.Seg.entryInside　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} [inst : LinearOrder P] (self : Chan.Defs.Alt.Seg P),   self.range.lo ≤ self.entry ∧ self.entry ≤ self.range.hi
+
+Chan.Defs.Alt.Seg.exit　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → P
+
+Chan.Defs.Alt.Seg.exitInside　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} [inst : LinearOrder P] (self : Chan.Defs.Alt.Seg P),   self.range.lo ≤ self.exit ∧ self.exit ≤ self.range.hi
+
+Chan.Defs.Alt.Seg.mapEmb　同名变值
+旧：{P : Type u_1} →   {Q : Type u_2} →     [inst : LinearOrder P] →       [inst_1 : LinearOrder Q] → Chan.Defs.Path.OrderEmb P Q → Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Seg Q
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   {Q : Type u_2} →     [inst : LinearOrder P] →       [inst_1 : LinearOrder Q] → Chan.Defs.Path.OrderEmb P Q → Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Seg Q
+
+Chan.Defs.Alt.Seg.mapEmb._proof_1　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_2} {Q : Type u_1} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)   (s : Chan.Defs.Alt.Seg P),   (Chan.Defs.Path.mapBarEmb f s.range).lo ≤ f.apply s.entry ∧ f.apply s.entry ≤ (Chan.Defs.Path.mapBarEmb f s.range).hi
+
+Chan.Defs.Alt.Seg.mapEmb._proof_2　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_2} {Q : Type u_1} [inst : LinearOrder P] [inst_1 : LinearOrder Q] (f : Chan.Defs.Path.OrderEmb P Q)   (s : Chan.Defs.Alt.Seg P),   (Chan.Defs.Path.mapBarEmb f s.range).lo ≤ f.apply s.exit ∧ f.apply s.exit ≤ (Chan.Defs.Path.mapBarEmb f s.range).hi
+
+Chan.Defs.Alt.Seg.mk　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] → Chan.Defs.Alt.Dir → Chan.Defs.Order.Bar P → Chan.Defs.Alt.Span → Chan.Defs.Alt.Seg P
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Alt.Dir →       (range : Chan.Defs.Order.Bar P) →         Chan.Defs.Alt.Span →           (entry exit : P) →             range.lo ≤ entry ∧ entry ≤ range.hi → range.lo ≤ exit ∧ exit ≤ range.hi → Chan.Defs.Alt.Seg P
+
+Chan.Defs.Alt.Seg.mk._flat_ctor　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] → Chan.Defs.Alt.Dir → Chan.Defs.Order.Bar P → Chan.Defs.Alt.Span → Chan.Defs.Alt.Seg P
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Alt.Dir →       (range : Chan.Defs.Order.Bar P) →         Chan.Defs.Alt.Span →           (entry exit : P) →             range.lo ≤ entry ∧ entry ≤ range.hi → range.lo ≤ exit ∧ exit ≤ range.hi → Chan.Defs.Alt.Seg P
+
+Chan.Defs.Alt.Seg.mk.congr_simp　新增
+旧：无此键
+新：Chan.Defs.Center.Center　∀ {P : Type u_1} [inst : LinearOrder P] (dir dir_1 : Chan.Defs.Alt.Dir),   dir = dir_1 →     ∀ (range range_1 : Chan.Defs.Order.Bar P) (e_range : range = range_1) (source source_1 : Chan.Defs.Alt.Span),       source = source_1 →         ∀ (entry entry_1 : P) (e_entry : entry = entry_1) (exit exit_1 : P) (e_exit : exit = exit_1)           (entryInside : range.lo ≤ entry ∧ entry ≤ range.hi) (exitInside : range.lo ≤ exit ∧ exit ≤ range.hi),           { dir := dir, range := range, source := source, entry := entry, exit := exit, entryInside := entryInside,               exitInside := exitInside } =             { dir := dir_1, range := range_1, source := source_1, entry := entry_1, exit := exit_1, entryInside := ⋯,               exitInside := ⋯ }
+
+Chan.Defs.Alt.Seg.mk.inj　同名变值
+旧：∀ {P : Type u_1} {inst : LinearOrder P} {dir : Chan.Defs.Alt.Dir} {range : Chan.Defs.Order.Bar P}   {source : Chan.Defs.Alt.Span} {dir_1 : Chan.Defs.Alt.Dir} {range_1 : Chan.Defs.Order.Bar P}   {source_1 : Chan.Defs.Alt.Span},   { dir := dir, range := range, source := source } = { dir := dir_1, range := range_1, source := source_1 } →     dir = dir_1 ∧ range = range_1 ∧ source = source_1
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} {inst : LinearOrder P} {dir : Chan.Defs.Alt.Dir} {range : Chan.Defs.Order.Bar P}   {source : Chan.Defs.Alt.Span} {entry exit : P} {entryInside : range.lo ≤ entry ∧ entry ≤ range.hi}   {exitInside : range.lo ≤ exit ∧ exit ≤ range.hi} {dir_1 : Chan.Defs.Alt.Dir} {range_1 : Chan.Defs.Order.Bar P}   {source_1 : Chan.Defs.Alt.Span} {entry_1 exit_1 : P} {entryInside_1 : range_1.lo ≤ entry_1 ∧ entry_1 ≤ range_1.hi}   {exitInside_1 : range_1.lo ≤ exit_1 ∧ exit_1 ≤ range_1.hi},   { dir := dir, range := range, source := source, entry := entry, exit := exit, entryInside := entryInside,         exitInside := exitInside } =       { dir := dir_1, range := range_1, source := source_1, entry := entry_1, exit := exit_1,         entryInside := entryInside_1, exitInside := exitInside_1 } →     dir = dir_1 ∧ range = range_1 ∧ source = source_1 ∧ entry = entry_1 ∧ exit = exit_1
+
+Chan.Defs.Alt.Seg.mk.injEq　同名变值
+旧：∀ {P : Type u_1} [inst : LinearOrder P] (dir : Chan.Defs.Alt.Dir) (range : Chan.Defs.Order.Bar P)   (source : Chan.Defs.Alt.Span) (dir_1 : Chan.Defs.Alt.Dir) (range_1 : Chan.Defs.Order.Bar P)   (source_1 : Chan.Defs.Alt.Span),   ({ dir := dir, range := range, source := source } = { dir := dir_1, range := range_1, source := source_1 }) =     (dir = dir_1 ∧ range = range_1 ∧ source = source_1)
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} [inst : LinearOrder P] (dir : Chan.Defs.Alt.Dir) (range : Chan.Defs.Order.Bar P)   (source : Chan.Defs.Alt.Span) (entry exit : P) (entryInside : range.lo ≤ entry ∧ entry ≤ range.hi)   (exitInside : range.lo ≤ exit ∧ exit ≤ range.hi) (dir_1 : Chan.Defs.Alt.Dir) (range_1 : Chan.Defs.Order.Bar P)   (source_1 : Chan.Defs.Alt.Span) (entry_1 exit_1 : P) (entryInside_1 : range_1.lo ≤ entry_1 ∧ entry_1 ≤ range_1.hi)   (exitInside_1 : range_1.lo ≤ exit_1 ∧ exit_1 ≤ range_1.hi),   ({ dir := dir, range := range, source := source, entry := entry, exit := exit, entryInside := entryInside,         exitInside := exitInside } =       { dir := dir_1, range := range_1, source := source_1, entry := entry_1, exit := exit_1,         entryInside := entryInside_1, exitInside := exitInside_1 }) =     (dir = dir_1 ∧ range = range_1 ∧ source = source_1 ∧ entry = entry_1 ∧ exit = exit_1)
+
+Chan.Defs.Alt.Seg.mk.noConfusion　同名变值
+旧：{P : Type u_1} →   {inst : LinearOrder P} →     {P_1 : Sort u} →       {dir : Chan.Defs.Alt.Dir} →         {range : Chan.Defs.Order.Bar P} →           {source : Chan.Defs.Alt.Span} →             {dir' : Chan.Defs.Alt.Dir} →               {range' : Chan.Defs.Order.Bar P} →                 {source' : Chan.Defs.Alt.Span} →                   { dir := dir, range := range, source := source } =                       { dir := dir', range := range', source := source' } →                     (dir = dir' → range ≍ range' → source = source' → P_1) → P_1
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   {inst : LinearOrder P} →     {P_1 : Sort u} →       {dir : Chan.Defs.Alt.Dir} →         {range : Chan.Defs.Order.Bar P} →           {source : Chan.Defs.Alt.Span} →             {entry exit : P} →               {entryInside : range.lo ≤ entry ∧ entry ≤ range.hi} →                 {exitInside : range.lo ≤ exit ∧ exit ≤ range.hi} →                   {dir' : Chan.Defs.Alt.Dir} →                     {range' : Chan.Defs.Order.Bar P} →                       {source' : Chan.Defs.Alt.Span} →                         {entry' exit' : P} →                           {entryInside' : range'.lo ≤ entry' ∧ entry' ≤ range'.hi} →                             {exitInside' : range'.lo ≤ exit' ∧ exit' ≤ range'.hi} →                               { dir := dir, range := range, source := source, entry := entry, exit := exit,                                     entryInside := entryInside, exitInside := exitInside } =                                   { dir := dir', range := range', source := source', entry := entry', exit := exit',                                     entryInside := entryInside', exitInside := exitInside' } →                                 (dir = dir' → range ≍ range' → source = source' → entry ≍ entry' → exit ≍ exit' → P_1) →                                   P_1
+
+Chan.Defs.Alt.Seg.mk.sizeOf_spec　同名变值
+旧：∀ {P : Type u_1} [inst : LinearOrder P] [inst_1 : SizeOf P] (dir : Chan.Defs.Alt.Dir) (range : Chan.Defs.Order.Bar P)   (source : Chan.Defs.Alt.Span),   sizeOf { dir := dir, range := range, source := source } = 1 + sizeOf dir + sizeOf range + sizeOf source
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} [inst : LinearOrder P] [inst_1 : SizeOf P] (dir : Chan.Defs.Alt.Dir) (range : Chan.Defs.Order.Bar P)   (source : Chan.Defs.Alt.Span) (entry exit : P) (entryInside : range.lo ≤ entry ∧ entry ≤ range.hi)   (exitInside : range.lo ≤ exit ∧ exit ≤ range.hi),   sizeOf       { dir := dir, range := range, source := source, entry := entry, exit := exit, entryInside := entryInside,         exitInside := exitInside } =     1 + sizeOf dir + sizeOf range + sizeOf source + sizeOf entry + sizeOf exit + sizeOf entryInside + sizeOf exitInside
+
+Chan.Defs.Alt.Seg.noConfusion　同名变值
+旧：{P : Sort u} →   {P_1 : Type u_1} →     {inst : LinearOrder P_1} →       {t : Chan.Defs.Alt.Seg P_1} →         {P' : Type u_1} →           {inst' : LinearOrder P'} →             {t' : Chan.Defs.Alt.Seg P'} → P_1 = P' → inst ≍ inst' → t ≍ t' → Chan.Defs.Alt.Seg.noConfusionType P t t'
+新：Chan.Defs.Alt.Basic　{P : Sort u} →   {P_1 : Type u_1} →     {inst : LinearOrder P_1} →       {t : Chan.Defs.Alt.Seg P_1} →         {P' : Type u_1} →           {inst' : LinearOrder P'} →             {t' : Chan.Defs.Alt.Seg P'} → P_1 = P' → inst ≍ inst' → t ≍ t' → Chan.Defs.Alt.Seg.noConfusionType P t t'
+
+Chan.Defs.Alt.Seg.noConfusionType　同名变值
+旧：Sort u →   {P : Type u_1} →     [inst : LinearOrder P] →       Chan.Defs.Alt.Seg P → {P' : Type u_1} → [inst' : LinearOrder P'] → Chan.Defs.Alt.Seg P' → Sort u
+新：Chan.Defs.Alt.Basic　Sort u →   {P : Type u_1} →     [inst : LinearOrder P] →       Chan.Defs.Alt.Seg P → {P' : Type u_1} → [inst' : LinearOrder P'] → Chan.Defs.Alt.Seg P' → Sort u
+
+Chan.Defs.Alt.Seg.ofBounds　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Alt.Dir →       (r : Chan.Defs.Order.Bar P) →         Chan.Defs.Alt.Span → (_en _ex : P) → r.lo ≤ _en ∧ _en ≤ r.hi → r.lo ≤ _ex ∧ _ex ≤ r.hi → Chan.Defs.Alt.Seg P
+
+Chan.Defs.Alt.Seg.priceDir?　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → Option Chan.Defs.Alt.Dir
+
+Chan.Defs.Alt.Seg.rec　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     {motive : Chan.Defs.Alt.Seg P → Sort u} →       ((dir : Chan.Defs.Alt.Dir) →           (range : Chan.Defs.Order.Bar P) →             (source : Chan.Defs.Alt.Span) → motive { dir := dir, range := range, source := source }) →         (t : Chan.Defs.Alt.Seg P) → motive t
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   [inst : LinearOrder P] →     {motive : Chan.Defs.Alt.Seg P → Sort u} →       ((dir : Chan.Defs.Alt.Dir) →           (range : Chan.Defs.Order.Bar P) →             (source : Chan.Defs.Alt.Span) →               (entry exit : P) →                 (entryInside : range.lo ≤ entry ∧ entry ≤ range.hi) →                   (exitInside : range.lo ≤ exit ∧ exit ≤ range.hi) →                     motive                       { dir := dir, range := range, source := source, entry := entry, exit := exit,                         entryInside := entryInside, exitInside := exitInside }) →         (t : Chan.Defs.Alt.Seg P) → motive t
+
+Chan.Defs.Alt.Seg.recOn　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     {motive : Chan.Defs.Alt.Seg P → Sort u} →       (t : Chan.Defs.Alt.Seg P) →         ((dir : Chan.Defs.Alt.Dir) →             (range : Chan.Defs.Order.Bar P) →               (source : Chan.Defs.Alt.Span) → motive { dir := dir, range := range, source := source }) →           motive t
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   [inst : LinearOrder P] →     {motive : Chan.Defs.Alt.Seg P → Sort u} →       (t : Chan.Defs.Alt.Seg P) →         ((dir : Chan.Defs.Alt.Dir) →             (range : Chan.Defs.Order.Bar P) →               (source : Chan.Defs.Alt.Span) →                 (entry exit : P) →                   (entryInside : range.lo ≤ entry ∧ entry ≤ range.hi) →                     (exitInside : range.lo ≤ exit ∧ exit ≤ range.hi) →                       motive                         { dir := dir, range := range, source := source, entry := entry, exit := exit,                           entryInside := entryInside, exitInside := exitInside }) →           motive t
+
+Chan.Defs.Alt.dualSeg　同名变值
+旧：{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Seg Pᵒᵈ
+新：Chan.Defs.Alt.Basic　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Seg Pᵒᵈ
+
+Chan.Defs.Alt.dualSeg._proof_1　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.Seg P),   (Chan.Defs.Path.dualBar s.range).lo ≤ OrderDual.toDual s.entry ∧     OrderDual.toDual s.entry ≤ (Chan.Defs.Path.dualBar s.range).hi
+
+Chan.Defs.Alt.dualSeg._proof_2　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.Seg P),   (Chan.Defs.Path.dualBar s.range).lo ≤ OrderDual.toDual s.exit ∧     OrderDual.toDual s.exit ≤ (Chan.Defs.Path.dualBar s.range).hi
+
+Chan.Defs.Alt.dualSeg.eq_1　同名变值
+旧：∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.Seg P),   Chan.Defs.Alt.dualSeg s = { dir := s.dir.flip, range := Chan.Defs.Path.dualBar s.range, source := s.source }
+新：Chan.Defs.Center.Center　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.Seg P),   Chan.Defs.Alt.dualSeg s =     { dir := s.dir.flip, range := Chan.Defs.Path.dualBar s.range, source := s.source, entry := OrderDual.toDual s.entry,       exit := OrderDual.toDual s.exit, entryInside := ⋯, exitInside := ⋯ }
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq　同名变值
+旧：{P : Type u_1} → {inst : LinearOrder P} → [DecidableEq P] → (x x_1 : Chan.Defs.Alt.Seg P) → Decidable (x = x_1)
+新：Chan.Defs.Alt.Basic　{P : Type u_1} → {inst : LinearOrder P} → [DecidableEq P] → (x x_1 : Chan.Defs.Alt.Seg P) → Decidable (x = x_1)
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_1　同名变值
+旧：∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P)   (a_2 : Chan.Defs.Alt.Span), { dir := a, range := a_1, source := a_2 } = { dir := a, range := a_1, source := a_2 }
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Order.Bar P) (a_1 : P) (a_2 : a.lo ≤ a_1 ∧ a_1 ≤ a.hi), a_2 = a_2
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_2　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P) (a_2 : Chan.Defs.Alt.Span)   (a_3 a_4 : P) (a_5 : a_1.lo ≤ a_3 ∧ a_3 ≤ a_1.hi) (a_6 : a_1.lo ≤ a_4 ∧ a_4 ≤ a_1.hi),   { dir := a, range := a_1, source := a_2, entry := a_3, exit := a_4, entryInside := a_5, exitInside := a_6 } =     { dir := a, range := a_1, source := a_2, entry := a_3, exit := a_4, entryInside := a_5, exitInside := a_6 }
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_3　同名变值
+旧：∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P)   (a_2 b : Chan.Defs.Alt.Span),   ¬a_2 = b → ¬{ dir := a, range := a_1, source := a_2 } = { dir := a, range := a_1, source := b }
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P) (a_2 : Chan.Defs.Alt.Span)   (a_3 a_4 : P) (a_5 : a_1.lo ≤ a_3 ∧ a_3 ≤ a_1.hi) (a_6 : a_1.lo ≤ a_4 ∧ a_4 ≤ a_1.hi) (b : P)   (b_1 : a_1.lo ≤ b ∧ b ≤ a_1.hi) (b_2 : a_1.lo ≤ a_3 ∧ a_3 ≤ a_1.hi),   ¬a_4 = b →     ¬{ dir := a, range := a_1, source := a_2, entry := a_3, exit := a_4, entryInside := a_5, exitInside := a_6 } =         { dir := a, range := a_1, source := a_2, entry := a_3, exit := b, entryInside := b_2, exitInside := b_1 }
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_4　同名变值
+旧：∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P) (a_2 : Chan.Defs.Alt.Span)   (b : Chan.Defs.Order.Bar P) (b_1 : Chan.Defs.Alt.Span),   ¬a_1 = b → ¬{ dir := a, range := a_1, source := a_2 } = { dir := a, range := b, source := b_1 }
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P) (a_2 : Chan.Defs.Alt.Span)   (a_3 a_4 : P) (a_5 : a_1.lo ≤ a_3 ∧ a_3 ≤ a_1.hi) (a_6 : a_1.lo ≤ a_4 ∧ a_4 ≤ a_1.hi) (b b_1 : P)   (b_2 : a_1.lo ≤ b ∧ b ≤ a_1.hi) (b_3 : a_1.lo ≤ b_1 ∧ b_1 ≤ a_1.hi),   ¬a_3 = b →     ¬{ dir := a, range := a_1, source := a_2, entry := a_3, exit := a_4, entryInside := a_5, exitInside := a_6 } =         { dir := a, range := a_1, source := a_2, entry := b, exit := b_1, entryInside := b_2, exitInside := b_3 }
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_5　同名变值
+旧：∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P) (a_2 : Chan.Defs.Alt.Span)   (b : Chan.Defs.Alt.Dir) (b_1 : Chan.Defs.Order.Bar P) (b_2 : Chan.Defs.Alt.Span),   ¬a = b → ¬{ dir := a, range := a_1, source := a_2 } = { dir := b, range := b_1, source := b_2 }
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P) (a_2 : Chan.Defs.Alt.Span)   (a_3 a_4 : P) (a_5 : a_1.lo ≤ a_3 ∧ a_3 ≤ a_1.hi) (a_6 : a_1.lo ≤ a_4 ∧ a_4 ≤ a_1.hi) (b : Chan.Defs.Alt.Span)   (b_1 b_2 : P) (b_3 : a_1.lo ≤ b_1 ∧ b_1 ≤ a_1.hi) (b_4 : a_1.lo ≤ b_2 ∧ b_2 ≤ a_1.hi),   ¬a_2 = b →     ¬{ dir := a, range := a_1, source := a_2, entry := a_3, exit := a_4, entryInside := a_5, exitInside := a_6 } =         { dir := a, range := a_1, source := b, entry := b_1, exit := b_2, entryInside := b_3, exitInside := b_4 }
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_6　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P) (a_2 : Chan.Defs.Alt.Span)   (a_3 a_4 : P) (a_5 : a_1.lo ≤ a_3 ∧ a_3 ≤ a_1.hi) (a_6 : a_1.lo ≤ a_4 ∧ a_4 ≤ a_1.hi) (b : Chan.Defs.Order.Bar P)   (b_1 : Chan.Defs.Alt.Span) (b_2 b_3 : P) (b_4 : b.lo ≤ b_2 ∧ b_2 ≤ b.hi) (b_5 : b.lo ≤ b_3 ∧ b_3 ≤ b.hi),   ¬a_1 = b →     ¬{ dir := a, range := a_1, source := a_2, entry := a_3, exit := a_4, entryInside := a_5, exitInside := a_6 } =         { dir := a, range := b, source := b_1, entry := b_2, exit := b_3, entryInside := b_4, exitInside := b_5 }
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_7　新增
+旧：无此键
+新：Chan.Defs.Alt.Basic　∀ {P : Type u_1} {inst : LinearOrder P} (a : Chan.Defs.Alt.Dir) (a_1 : Chan.Defs.Order.Bar P) (a_2 : Chan.Defs.Alt.Span)   (a_3 a_4 : P) (a_5 : a_1.lo ≤ a_3 ∧ a_3 ≤ a_1.hi) (a_6 : a_1.lo ≤ a_4 ∧ a_4 ≤ a_1.hi) (b : Chan.Defs.Alt.Dir)   (b_1 : Chan.Defs.Order.Bar P) (b_2 : Chan.Defs.Alt.Span) (b_3 b_4 : P) (b_5 : b_1.lo ≤ b_3 ∧ b_3 ≤ b_1.hi)   (b_6 : b_1.lo ≤ b_4 ∧ b_4 ≤ b_1.hi),   ¬a = b →     ¬{ dir := a, range := a_1, source := a_2, entry := a_3, exit := a_4, entryInside := a_5, exitInside := a_6 } =         { dir := b, range := b_1, source := b_2, entry := b_3, exit := b_4, entryInside := b_5, exitInside := b_6 }
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq.match_1　同名变值
+旧：{P : Type u_1} →   {inst : LinearOrder P} →     (motive : Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Seg P → Sort u_2) →       (x x_1 : Chan.Defs.Alt.Seg P) →         ((a : Chan.Defs.Alt.Dir) →             (a_1 : Chan.Defs.Order.Bar P) →               (a_2 : Chan.Defs.Alt.Span) →                 (b : Chan.Defs.Alt.Dir) →                   (b_1 : Chan.Defs.Order.Bar P) →                     (b_2 : Chan.Defs.Alt.Span) →                       motive { dir := a, range := a_1, source := a_2 } { dir := b, range := b_1, source := b_2 }) →           motive x x_1
+新：Chan.Defs.Alt.Basic　{P : Type u_1} →   {inst : LinearOrder P} →     (motive : Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Seg P → Sort u_2) →       (x x_1 : Chan.Defs.Alt.Seg P) →         ((a : Chan.Defs.Alt.Dir) →             (a_1 : Chan.Defs.Order.Bar P) →               (a_2 : Chan.Defs.Alt.Span) →                 (a_3 a_4 : P) →                   (a_5 : a_1.lo ≤ a_3 ∧ a_3 ≤ a_1.hi) →                     (a_6 : a_1.lo ≤ a_4 ∧ a_4 ≤ a_1.hi) →                       (b : Chan.Defs.Alt.Dir) →                         (b_1 : Chan.Defs.Order.Bar P) →                           (b_2 : Chan.Defs.Alt.Span) →                             (b_3 b_4 : P) →                               (b_5 : b_1.lo ≤ b_3 ∧ b_3 ≤ b_1.hi) →                                 (b_6 : b_1.lo ≤ b_4 ∧ b_4 ≤ b_1.hi) →                                   motive                                     { dir := a, range := a_1, source := a_2, entry := a_3, exit := a_4,                                       entryInside := a_5, exitInside := a_6 }                                     { dir := b, range := b_1, source := b_2, entry := b_3, exit := b_4,                                       entryInside := b_5, exitInside := b_6 }) →           motive x x_1
+
+Chan.Defs.Base.Segment.toSeg　同名变值
+旧：{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Base.Segment P → Chan.Defs.Alt.Seg P
+新：Chan.Defs.Base.Segment　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Base.Segment P → Chan.Defs.Alt.Seg P
+
+Chan.Defs.Base.Segment.toSeg._proof_1　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Base.Segment P), s.c :: s.more ≠ []
+
+Chan.Defs.Base.Segment.toSeg._proof_2　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Base.Segment P),   (Chan.Defs.Order.hullInterval s.a.range (List.map Chan.Defs.Base.Pen.range (s.b :: s.c :: s.more))).lo ≤       s.a.start.pivot.extreme ∧     s.a.start.pivot.extreme ≤       (Chan.Defs.Order.hullInterval s.a.range (List.map Chan.Defs.Base.Pen.range (s.b :: s.c :: s.more))).hi
+
+Chan.Defs.Base.Segment.toSeg._proof_3　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Base.Segment P),   (Chan.Defs.Order.hullInterval s.a.range (List.map Chan.Defs.Base.Pen.range (s.b :: s.c :: s.more))).lo ≤       ((s.c :: s.more).getLast ⋯).stop.pivot.extreme ∧     ((s.c :: s.more).getLast ⋯).stop.pivot.extreme ≤       (Chan.Defs.Order.hullInterval s.a.range (List.map Chan.Defs.Base.Pen.range (s.b :: s.c :: s.more))).hi
+
+Chan.Defs.Base.alternateRanges._f　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     (xs : List (Chan.Defs.Order.Bar P × Chan.Defs.Alt.Span)) →       List.below (motive := fun xs => (d : Chan.Defs.Alt.Dir) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }) xs →         (d : Chan.Defs.Alt.Dir) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (xs : List (Chan.Defs.Order.Bar P × Chan.Defs.Alt.Span)) →       List.below (motive := fun xs => (d : Chan.Defs.Alt.Dir) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }) xs →         (d : Chan.Defs.Alt.Dir) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }
+
+Chan.Defs.Base.alternateRanges._proof_2　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (r : Chan.Defs.Order.Bar P),   (r.lo ≤ if d = Chan.Defs.Alt.Dir.up then r.lo else r.hi) ∧ (if d = Chan.Defs.Alt.Dir.up then r.lo else r.hi) ≤ r.hi
+
+Chan.Defs.Base.alternateRanges._proof_3　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (r : Chan.Defs.Order.Bar P),   (r.lo ≤ if d = Chan.Defs.Alt.Dir.up then r.hi else r.lo) ∧ (if d = Chan.Defs.Alt.Dir.up then r.hi else r.lo) ≤ r.hi
+
+Chan.Defs.Base.alternateRanges._proof_6　同名变值
+旧：∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (r : Chan.Defs.Order.Bar P) (span : Chan.Defs.Alt.Span)   (tail : List (Chan.Defs.Alt.Seg P)) (chain : List.IsChain (fun a b => a.dir ≠ b.dir) tail),   (∀ s ∈ { items := tail, alternating := chain }.items.head?, s.dir = d.flip) →     List.IsChain (fun a b => a.dir ≠ b.dir) ({ dir := d, range := r, source := span } :: tail)
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (r : Chan.Defs.Order.Bar P) (span : Chan.Defs.Alt.Span)   (tail : List (Chan.Defs.Alt.Seg P)) (chain : List.IsChain (fun a b => a.dir ≠ b.dir) tail),   (∀ s ∈ { items := tail, alternating := chain }.items.head?, s.dir = d.flip) →     List.IsChain (fun a b => a.dir ≠ b.dir)       ({ dir := d, range := r, source := span, entry := if d = Chan.Defs.Alt.Dir.up then r.lo else r.hi,           exit := if d = Chan.Defs.Alt.Dir.up then r.hi else r.lo, entryInside := ⋯, exitInside := ⋯ } ::         tail)
+
+Chan.Defs.Base.alternateRanges._proof_7　删除
+旧：∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (r : Chan.Defs.Order.Bar P) (span : Chan.Defs.Alt.Span)   (tail : List (Chan.Defs.Alt.Seg P)) (chain : List.IsChain (fun a b => a.dir ≠ b.dir) tail)   (headDir : ∀ s ∈ { items := tail, alternating := chain }.items.head?, s.dir = d.flip),   ∀ s ∈ { items := { dir := d, range := r, source := span } :: tail, alternating := ⋯ }.items.head?, s.dir = d
+新：无此键
+
+Chan.Defs.Base.alternateRanges._proof_8　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (r : Chan.Defs.Order.Bar P) (span : Chan.Defs.Alt.Span)   (tail : List (Chan.Defs.Alt.Seg P)) (chain : List.IsChain (fun a b => a.dir ≠ b.dir) tail)   (headDir : ∀ s ∈ { items := tail, alternating := chain }.items.head?, s.dir = d.flip),   ∀     s ∈       {             items :=               { dir := d, range := r, source := span, entry := if d = Chan.Defs.Alt.Dir.up then r.lo else r.hi,                   exit := if d = Chan.Defs.Alt.Dir.up then r.hi else r.lo, entryInside := ⋯, exitInside := ⋯ } ::                 tail,             alternating := ⋯ }.items.head?,     s.dir = d
+
+Chan.Defs.Base.alternateRanges._sunfold　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     (d : Chan.Defs.Alt.Dir) →       List (Chan.Defs.Order.Bar P × Chan.Defs.Alt.Span) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (d : Chan.Defs.Alt.Dir) →       List (Chan.Defs.Order.Bar P × Chan.Defs.Alt.Span) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }
+
+Chan.Defs.Base.alternateRanges._unsafe_rec　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     (d : Chan.Defs.Alt.Dir) →       List (Chan.Defs.Order.Bar P × Chan.Defs.Alt.Span) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (d : Chan.Defs.Alt.Dir) →       List (Chan.Defs.Order.Bar P × Chan.Defs.Alt.Span) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }
+
+Chan.Defs.Base.alternateRanges_ends_inside　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (r : Chan.Defs.Order.Bar P),   ((r.lo ≤ if d = Chan.Defs.Alt.Dir.up then r.lo else r.hi) ∧       (if d = Chan.Defs.Alt.Dir.up then r.lo else r.hi) ≤ r.hi) ∧     (r.lo ≤ if d = Chan.Defs.Alt.Dir.up then r.hi else r.lo) ∧ (if d = Chan.Defs.Alt.Dir.up then r.hi else r.lo) ≤ r.hi
+
+Chan.Defs.Base.atTimeMain　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     List (Chan.Defs.Base.Pen P) → Option (ℕ × Chan.Defs.Base.SegTermKind × ℕ × Chan.Defs.Base.Pen P × ℕ)
+
+Chan.Defs.Base.atTimeMain.match_1　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : Option (Chan.Defs.Base.Pen P) → Sort u_2) →       (x : Option (Chan.Defs.Base.Pen P)) →         (Unit → motive none) → ((g : Chan.Defs.Base.Pen P) → motive (some g)) → motive x
+
+Chan.Defs.Base.atTimeMain.match_3　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : Option (Chan.Defs.Base.Pen P × ℕ) → Sort u_2) →       (cut? : Option (Chan.Defs.Base.Pen P × ℕ)) →         (Unit → motive none) → ((head : Chan.Defs.Base.Pen P) → (extra : ℕ) → motive (some (head, extra))) → motive cut?
+
+Chan.Defs.Base.atTimeMain.match_5　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : Option (Chan.Defs.Base.Segment P) → List (Chan.Defs.Base.Pen P) → Sort u_2) →       (x : Option (Chan.Defs.Base.Segment P)) →         (after : List (Chan.Defs.Base.Pen P)) →           ((val : Chan.Defs.Base.Segment P) →               (f : Chan.Defs.Base.Pen P) → (rest : List (Chan.Defs.Base.Pen P)) → motive (some val) (f :: rest)) →             ((x : Option (Chan.Defs.Base.Segment P)) → (x_1 : List (Chan.Defs.Base.Pen P)) → motive x x_1) →               motive x after
+
+Chan.Defs.Base.atTimeMain.match_7　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　(motive : Option Chan.Defs.Base.SegTermKind → Sort u_1) →   (x : Option Chan.Defs.Base.SegTermKind) →     (Unit → motive none) → ((r : Chan.Defs.Base.SegTermKind) → motive (some r)) → motive x
+
+Chan.Defs.Base.editConfirmOnce　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} → [inst : LinearOrder P] → ℕ → List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Pen P) × ℕ
+
+Chan.Defs.Base.editConfirmOnce._f　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (x : ℕ) →       Nat.below (motive := fun x => List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Pen P) × ℕ) x →         List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Pen P) × ℕ
+
+Chan.Defs.Base.editConfirmOnce._sunfold　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} → [inst : LinearOrder P] → ℕ → List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Pen P) × ℕ
+
+Chan.Defs.Base.editConfirmOnce._unsafe_rec　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} → [inst : LinearOrder P] → ℕ → List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Pen P) × ℕ
+
+Chan.Defs.Base.editConfirmOnce.match_1　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : Option (Chan.Defs.Base.Pen P) → Sort u_2) →       (x : Option (Chan.Defs.Base.Pen P)) →         ((g : Chan.Defs.Base.Pen P) → motive (some g)) → (Unit → motive none) → motive x
+
+Chan.Defs.Base.editConfirmOnce.match_3　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : List (Chan.Defs.Base.Pen P) → Sort u_2) →       (as : List (Chan.Defs.Base.Pen P)) →         ((head b : Chan.Defs.Base.Pen P) → (rest : List (Chan.Defs.Base.Pen P)) → motive (head :: b :: rest)) →           ((x : List (Chan.Defs.Base.Pen P)) → motive x) → motive as
+
+Chan.Defs.Base.editConfirmOnce.match_5　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : List (Chan.Defs.Base.Pen P) × ℕ → Sort u_2) →       (x : List (Chan.Defs.Base.Pen P) × ℕ) → ((bs : List (Chan.Defs.Base.Pen P)) → (e : ℕ) → motive (bs, e)) → motive x
+
+Chan.Defs.Base.editConfirmOnce.match_7　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : ℕ → List (Chan.Defs.Base.Pen P) → Sort u_2) →       (x : ℕ) →         (x_1 : List (Chan.Defs.Base.Pen P)) →           ((x : ℕ) → motive x []) →             ((a : Chan.Defs.Base.Pen P) → (as : List (Chan.Defs.Base.Pen P)) → motive 0 (a :: as)) →               ((j : ℕ) → (a : Chan.Defs.Base.Pen P) → (as : List (Chan.Defs.Base.Pen P)) → motive j.succ (a :: as)) →                 motive x x_1
+
+Chan.Defs.Base.markFirstAbsorb　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Dir → P → P → P → ℕ → ℕ → List (Chan.Defs.Base.Pen P) → ℕ
+
+Chan.Defs.Base.markFirstAbsorb._f　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Alt.Dir →       P → P → (x : List (Chan.Defs.Base.Pen P)) → List.below (motive := fun x => P → ℕ → ℕ → ℕ) x → P → ℕ → ℕ → ℕ
+
+Chan.Defs.Base.markFirstAbsorb._sunfold　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Dir → P → P → P → ℕ → ℕ → List (Chan.Defs.Base.Pen P) → ℕ
+
+Chan.Defs.Base.markFirstAbsorb._unsafe_rec　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Dir → P → P → P → ℕ → ℕ → List (Chan.Defs.Base.Pen P) → ℕ
+
+Chan.Defs.Base.nextSegment　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Base.SegRuleConfig → ℕ → List (Chan.Defs.Base.Pen P) → Option (Chan.Defs.Base.Segment P)
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Base.SegRuleConfig → ℕ → List (Chan.Defs.Base.Pen P) → Option (Chan.Defs.Base.Segment P)
+
+Chan.Defs.Base.nextSegment.match_1　同名变值
+旧：(motive : Option Chan.Defs.Base.SegTermKind → Sort u_1) →   (x : Option Chan.Defs.Base.SegTermKind) →     (Unit → motive none) →       ((reason : Option Chan.Defs.Base.SegTermKind) →           (val : Chan.Defs.Base.SegTermKind) → (h : reason = some val) → motive (namedPattern reason (some val) h)) →         motive x
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : Option (ℕ × Chan.Defs.Base.SegTermKind × ℕ × Chan.Defs.Base.Pen P × ℕ) → Sort u_2) →       (x : Option (ℕ × Chan.Defs.Base.SegTermKind × ℕ × Chan.Defs.Base.Pen P × ℕ)) →         ((n : ℕ) →             (r : Chan.Defs.Base.SegTermKind) →               (fst : ℕ) → (fst_1 : Chan.Defs.Base.Pen P) → (snd : ℕ) → motive (some (n, r, fst, fst_1, snd))) →           (Unit → motive none) → motive x
+
+Chan.Defs.Base.nextSegment.match_3　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     (motive : List (Chan.Defs.Base.Pen P) → Sort u_2) →       (pens : List (Chan.Defs.Base.Pen P)) →         ((p : Chan.Defs.Base.Pen P) → (tail : List (Chan.Defs.Base.Pen P)) → motive (p :: tail)) →           (Unit → motive []) → motive pens
+新：Chan.Defs.Base.Segment　(motive : Option Chan.Defs.Base.SegTermKind → Sort u_1) →   (x : Option Chan.Defs.Base.SegTermKind) →     (Unit → motive none) →       ((reason : Option Chan.Defs.Base.SegTermKind) →           (val : Chan.Defs.Base.SegTermKind) → (h : reason = some val) → motive (namedPattern reason (some val) h)) →         motive x
+
+Chan.Defs.Base.nextSegment.match_5　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : List (Chan.Defs.Base.Pen P) → Sort u_2) →       (pens : List (Chan.Defs.Base.Pen P)) →         ((p : Chan.Defs.Base.Pen P) → (tail : List (Chan.Defs.Base.Pen P)) → motive (p :: tail)) →           (Unit → motive []) → motive pens
+
+Chan.Defs.Base.observeBreakMain　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Alt.Dir →       Chan.Defs.Base.SegTermKind →         P →           P →             ℕ →               List (Chan.Defs.Base.FeatureElem P) →                 List (Chan.Defs.Base.FeatureElem P) →                   Bool → Bool → List (Chan.Defs.Base.Pen P) → Option Chan.Defs.Base.SegTermKind
+
+Chan.Defs.Base.observeBreakMain._f　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Alt.Dir →       Chan.Defs.Base.SegTermKind →         P →           P →             (x : List (Chan.Defs.Base.Pen P)) →               List.below (motive := fun x =>                   ℕ →                     List (Chan.Defs.Base.FeatureElem P) →                       List (Chan.Defs.Base.FeatureElem P) → Bool → Bool → Option Chan.Defs.Base.SegTermKind)                   x →                 ℕ →                   List (Chan.Defs.Base.FeatureElem P) →                     List (Chan.Defs.Base.FeatureElem P) → Bool → Bool → Option Chan.Defs.Base.SegTermKind
+
+Chan.Defs.Base.observeBreakMain._sunfold　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Alt.Dir →       Chan.Defs.Base.SegTermKind →         P →           P →             ℕ →               List (Chan.Defs.Base.FeatureElem P) →                 List (Chan.Defs.Base.FeatureElem P) →                   Bool → Bool → List (Chan.Defs.Base.Pen P) → Option Chan.Defs.Base.SegTermKind
+
+Chan.Defs.Base.observeBreakMain._unsafe_rec　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Alt.Dir →       Chan.Defs.Base.SegTermKind →         P →           P →             ℕ →               List (Chan.Defs.Base.FeatureElem P) →                 List (Chan.Defs.Base.FeatureElem P) →                   Bool → Bool → List (Chan.Defs.Base.Pen P) → Option Chan.Defs.Base.SegTermKind
+
+Chan.Defs.Base.parseSegments　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] → Chan.Defs.Base.SegRuleConfig → List (Chan.Defs.Base.Pen P) → ℕ → Chan.Defs.Alt.AltSeq P
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] → Chan.Defs.Base.SegRuleConfig → List (Chan.Defs.Base.Pen P) → ℕ → Chan.Defs.Alt.AltSeq P
+
+Chan.Defs.Base.parseSegments._proof_1　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (x : Chan.Defs.Alt.Seg P)   (tail : List (Chan.Defs.Alt.Seg P)) (chain : List.IsChain (fun a b => a.dir ≠ b.dir) tail),   (∀ x ∈ { items := tail, alternating := chain }.items.head?, x.dir = d.flip) →     List.IsChain (fun a b => a.dir ≠ b.dir)       ({ dir := d, range := x.range, source := x.source, entry := x.entry, exit := x.exit, entryInside := ⋯,           exitInside := ⋯ } ::         tail)
+
+Chan.Defs.Base.parseSegments._proof_2　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir) (x : Chan.Defs.Alt.Seg P)   (tail : List (Chan.Defs.Alt.Seg P)) (chain : List.IsChain (fun a b => a.dir ≠ b.dir) tail)   (headDir : ∀ x ∈ { items := tail, alternating := chain }.items.head?, x.dir = d.flip),   ∀     x_1 ∈       {             items :=               { dir := d, range := x.range, source := x.source, entry := x.entry, exit := x.exit, entryInside := ⋯,                   exitInside := ⋯ } ::                 tail,             alternating := ⋯ }.items.head?,     x_1.dir = d
+
+Chan.Defs.Base.parseSegments.go　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (d : Chan.Defs.Alt.Dir) → List (Chan.Defs.Alt.Seg P) → { seq // ∀ x ∈ seq.items.head?, x.dir = d }
+
+Chan.Defs.Base.parseSegments.go._f　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (a : List (Chan.Defs.Alt.Seg P)) →       List.below (motive := fun a => (d : Chan.Defs.Alt.Dir) → { seq // ∀ x ∈ seq.items.head?, x.dir = d }) a →         (d : Chan.Defs.Alt.Dir) → { seq // ∀ x ∈ seq.items.head?, x.dir = d }
+
+Chan.Defs.Base.parseSegments.go._sunfold　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (d : Chan.Defs.Alt.Dir) → List (Chan.Defs.Alt.Seg P) → { seq // ∀ x ∈ seq.items.head?, x.dir = d }
+
+Chan.Defs.Base.parseSegments.go._unsafe_rec　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (d : Chan.Defs.Alt.Dir) → List (Chan.Defs.Alt.Seg P) → { seq // ∀ x ∈ seq.items.head?, x.dir = d }
+
+Chan.Defs.Base.parseSegments.go.match_1　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : List (Chan.Defs.Alt.Seg P) → Sort u_2) →       (x : List (Chan.Defs.Alt.Seg P)) →         (Unit → motive []) →           ((x : Chan.Defs.Alt.Seg P) → (xs : List (Chan.Defs.Alt.Seg P)) → motive (x :: xs)) → motive x
+
+Chan.Defs.Base.parseSegments.match_1　删除
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     (motive : List (Chan.Defs.Alt.Seg P) → Sort u_2) →       (x : List (Chan.Defs.Alt.Seg P)) →         (Unit → motive []) →           ((s : Chan.Defs.Alt.Seg P) → (ss : List (Chan.Defs.Alt.Seg P)) → motive (s :: ss)) → motive x
+新：无此键
+
+Chan.Defs.Base.segmentBreak　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Base.SegRuleConfig →       Chan.Defs.Alt.Dir → List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Pen P) → Option Chan.Defs.Base.SegTermKind
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Base.SegRuleConfig →       Chan.Defs.Alt.Dir → List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Pen P) → Option Chan.Defs.Base.SegTermKind
+
+Chan.Defs.Base.segmentTrace　同名变值
+旧：{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Base.SegRuleConfig → List (Chan.Defs.Base.Pen P) → ℕ → List (Chan.Defs.Base.Segment P)
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     Chan.Defs.Base.SegRuleConfig → List (Chan.Defs.Base.Pen P) → ℕ → List (Chan.Defs.Base.Segment P)
+
+Chan.Defs.Base.segmentTrace.walkMain　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     List (Chan.Defs.Base.Pen P) → (ℕ → ℕ) → List (Chan.Defs.Base.Pen P) → ℕ → List (Chan.Defs.Base.Segment P)
+
+Chan.Defs.Base.segmentTrace.walkMain._f　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     List (Chan.Defs.Base.Pen P) →       (a : ℕ) →         Nat.below (motive := fun a => (ℕ → ℕ) → List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Segment P)) a →           (ℕ → ℕ) → List (Chan.Defs.Base.Pen P) → List (Chan.Defs.Base.Segment P)
+
+Chan.Defs.Base.segmentTrace.walkMain._sunfold　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     List (Chan.Defs.Base.Pen P) → (ℕ → ℕ) → List (Chan.Defs.Base.Pen P) → ℕ → List (Chan.Defs.Base.Segment P)
+
+Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     List (Chan.Defs.Base.Pen P) → (ℕ → ℕ) → List (Chan.Defs.Base.Pen P) → ℕ → List (Chan.Defs.Base.Segment P)
+
+Chan.Defs.Base.segmentTrace.walkMain.match_1　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : Option (Chan.Defs.Base.Segment P) → Sort u_2) →       (x : Option (Chan.Defs.Base.Segment P)) →         ((val : Chan.Defs.Base.Segment P) → motive (some val)) → (Unit → motive none) → motive x
+
+Chan.Defs.Base.segmentTrace.walkMain.match_3　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : Option (ℕ × Chan.Defs.Base.SegTermKind × ℕ × Chan.Defs.Base.Pen P × ℕ) → Sort u_2) →       (x : Option (ℕ × Chan.Defs.Base.SegTermKind × ℕ × Chan.Defs.Base.Pen P × ℕ)) →         (Unit → motive none) →           ((n : ℕ) →               (r : Chan.Defs.Base.SegTermKind) →                 (k : ℕ) → (head : Chan.Defs.Base.Pen P) → (extra : ℕ) → motive (some (n, r, k, head, extra))) →             motive x
+
+Chan.Defs.Base.segment_ends_inside　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Base.Segment P),   have tail := s.b :: s.c :: s.more;   have hull := Chan.Defs.Order.hullInterval s.a.range (List.map Chan.Defs.Base.Pen.range tail);   have ex := ((s.c :: s.more).getLast ⋯).stop.pivot.extreme;   (hull.lo ≤ s.a.start.pivot.extreme ∧ s.a.start.pivot.extreme ≤ hull.hi) ∧ hull.lo ≤ ex ∧ ex ≤ hull.hi
+
+Chan.Defs.Base.splicePen?　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　{P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Base.Pen P → Chan.Defs.Base.Pen P → Option (Chan.Defs.Base.Pen P)
+
+Chan.Defs.Base.splicePen?._proof_1　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (f p : Chan.Defs.Base.Pen P),   f.start.pivot.kind ≠ p.stop.pivot.kind ∧ f.start.pivot.first + 3 ≤ p.stop.pivot.first →     ∀ p_1 ∈ some f.start.pivot, p_1.kind ≠ p.stop.pivot.kind ∧ p_1.first + 3 ≤ p.stop.pivot.first
+
+Chan.Defs.Base.splicePen?._proof_2　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {P : Type u_1} [inst : LinearOrder P] (f p : Chan.Defs.Base.Pen P)   (h : f.start.pivot.kind ≠ p.stop.pivot.kind ∧ f.start.pivot.first + 3 ≤ p.stop.pivot.first),   { pivot := p.stop.pivot, previous := some f.start.pivot, separated := ⋯ }.previous =     { pivot := p.stop.pivot, previous := some f.start.pivot, separated := ⋯ }.previous
+
+Chan.Defs.Dynamics.DivGeometry.consolWindowPair　同名变值
+旧：{r : Chan.Defs.Level.BlockRule} →   {k : ℕ} →     {h : List ℚ} →       Chan.Defs.Dynamics.DivFrame r k h →         ℕ → Chan.Defs.Alt.Dir → Option Chan.Defs.Dynamics.ForceWindow × Option Chan.Defs.Dynamics.ForceWindow
+新：Chan.Defs.Dynamics.Divergence　{r : Chan.Defs.Level.BlockRule} →   {k : ℕ} →     {h : List ℚ} →       Chan.Defs.Dynamics.DivFrame r k h →         ℕ → Chan.Defs.Alt.Dir → Option Chan.Defs.Dynamics.ForceWindow × Option Chan.Defs.Dynamics.ForceWindow
+
+Chan.Defs.Dynamics.DivGeometry.leaveAt　同名变值
+旧：Chan.Defs.Signal.Decomposition ℚ → Chan.Defs.Center ℚ → Chan.Defs.Alt.Dir → ℕ → Bool
+新：Chan.Defs.Dynamics.Divergence　Chan.Defs.Signal.Decomposition ℚ → Chan.Defs.Center ℚ → Chan.Defs.Alt.Dir → ℕ → Bool
+
+Chan.Defs.Level.BlockRule.coarsen　同名变值
+旧：{P : Type u} →   [inst : LinearOrder P] →     List (Chan.Defs.Alt.Seg P) → ℕ → ℕ → Chan.Defs.Level.CoarseDirPolicy → Option (Chan.Defs.Alt.Seg P)
+新：Chan.Defs.Level.Rule　{P : Type u} →   [inst : LinearOrder P] →     List (Chan.Defs.Alt.Seg P) → ℕ → ℕ → Chan.Defs.Level.CoarseDirPolicy → Option (Chan.Defs.Alt.Seg P)
+
+Chan.Defs.Level.BlockRule.coarsen._proof_1　新增
+旧：无此键
+新：Chan.Defs.Level.Rule　∀ {P : Type u_1} [inst : LinearOrder P] (a : Chan.Defs.Alt.Seg P) (tail : List (Chan.Defs.Alt.Seg P)), a :: tail ≠ []
+
+Chan.Defs.Level.BlockRule.coarsen._proof_2　新增
+旧：无此键
+新：Chan.Defs.Level.Rule　∀ {P : Type u_1} [inst : LinearOrder P] (a : Chan.Defs.Alt.Seg P) (tail : List (Chan.Defs.Alt.Seg P)),   (Chan.Defs.Order.hullInterval a.range (List.map Chan.Defs.Alt.Seg.range tail)).lo ≤ a.entry ∧     a.entry ≤ (Chan.Defs.Order.hullInterval a.range (List.map Chan.Defs.Alt.Seg.range tail)).hi
+
+Chan.Defs.Level.BlockRule.coarsen._proof_3　新增
+旧：无此键
+新：Chan.Defs.Level.Rule　∀ {P : Type u_1} [inst : LinearOrder P] (a : Chan.Defs.Alt.Seg P) (tail : List (Chan.Defs.Alt.Seg P)),   (Chan.Defs.Order.hullInterval a.range (List.map Chan.Defs.Alt.Seg.range tail)).lo ≤ ((a :: tail).getLast ⋯).exit ∧     ((a :: tail).getLast ⋯).exit ≤ (Chan.Defs.Order.hullInterval a.range (List.map Chan.Defs.Alt.Seg.range tail)).hi
+
+Chan.Defs.Level.CleanSplitState　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　Type
+
+Chan.Defs.Level.CleanSplitState._sizeOf_1　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　Chan.Defs.Level.CleanSplitState → ℕ
+
+Chan.Defs.Level.CleanSplitState._sizeOf_inst　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　SizeOf Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.CleanSplitState.casesOn　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} →   (t : Chan.Defs.Level.CleanSplitState) →     motive Chan.Defs.Level.CleanSplitState.fresh →       ((e2 e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.mid e2 e3)) →         ((e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.last e3)) →           motive Chan.Defs.Level.CleanSplitState.invalid → motive t
+
+Chan.Defs.Level.CleanSplitState.ctorElim　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} →   (ctorIdx : ℕ) →     (t : Chan.Defs.Level.CleanSplitState) →       ctorIdx = t.ctorIdx → Chan.Defs.Level.CleanSplitState.ctorElimType ctorIdx → motive t
+
+Chan.Defs.Level.CleanSplitState.ctorElimType　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} → ℕ → Sort (max 1 u)
+
+Chan.Defs.Level.CleanSplitState.ctorIdx　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　Chan.Defs.Level.CleanSplitState → ℕ
+
+Chan.Defs.Level.CleanSplitState.ctorIdx._impl　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　Chan.Defs.Level.CleanSplitState → ℕ
+
+Chan.Defs.Level.CleanSplitState.fresh　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.CleanSplitState.fresh.elim　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} →   (t : Chan.Defs.Level.CleanSplitState) → t.ctorIdx = 0 → motive Chan.Defs.Level.CleanSplitState.fresh → motive t
+
+Chan.Defs.Level.CleanSplitState.fresh.sizeOf_spec　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　sizeOf Chan.Defs.Level.CleanSplitState.fresh = 1
+
+Chan.Defs.Level.CleanSplitState.invalid　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.CleanSplitState.invalid.elim　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} →   (t : Chan.Defs.Level.CleanSplitState) → t.ctorIdx = 3 → motive Chan.Defs.Level.CleanSplitState.invalid → motive t
+
+Chan.Defs.Level.CleanSplitState.invalid.sizeOf_spec　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　sizeOf Chan.Defs.Level.CleanSplitState.invalid = 1
+
+Chan.Defs.Level.CleanSplitState.last　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　ℕ → Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.CleanSplitState.last.elim　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} →   (t : Chan.Defs.Level.CleanSplitState) →     t.ctorIdx = 2 → ((e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.last e3)) → motive t
+
+Chan.Defs.Level.CleanSplitState.last.inj　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ {e3 e3_1 : ℕ}, Chan.Defs.Level.CleanSplitState.last e3 = Chan.Defs.Level.CleanSplitState.last e3_1 → e3 = e3_1
+
+Chan.Defs.Level.CleanSplitState.last.injEq　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e3 e3_1 : ℕ), (Chan.Defs.Level.CleanSplitState.last e3 = Chan.Defs.Level.CleanSplitState.last e3_1) = (e3 = e3_1)
+
+Chan.Defs.Level.CleanSplitState.last.noConfusion　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Sort u} →   {e3 e3' : ℕ} → Chan.Defs.Level.CleanSplitState.last e3 = Chan.Defs.Level.CleanSplitState.last e3' → (e3 = e3' → P) → P
+
+Chan.Defs.Level.CleanSplitState.last.sizeOf_spec　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e3 : ℕ), sizeOf (Chan.Defs.Level.CleanSplitState.last e3) = 1 + sizeOf e3
+
+Chan.Defs.Level.CleanSplitState.mid　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　ℕ → ℕ → Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.CleanSplitState.mid.elim　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} →   (t : Chan.Defs.Level.CleanSplitState) →     t.ctorIdx = 1 → ((e2 e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.mid e2 e3)) → motive t
+
+Chan.Defs.Level.CleanSplitState.mid.inj　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ {e2 e3 e2_1 e3_1 : ℕ},   Chan.Defs.Level.CleanSplitState.mid e2 e3 = Chan.Defs.Level.CleanSplitState.mid e2_1 e3_1 → e2 = e2_1 ∧ e3 = e3_1
+
+Chan.Defs.Level.CleanSplitState.mid.injEq　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e2 e3 e2_1 e3_1 : ℕ),   (Chan.Defs.Level.CleanSplitState.mid e2 e3 = Chan.Defs.Level.CleanSplitState.mid e2_1 e3_1) = (e2 = e2_1 ∧ e3 = e3_1)
+
+Chan.Defs.Level.CleanSplitState.mid.noConfusion　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Sort u} →   {e2 e3 e2' e3' : ℕ} →     Chan.Defs.Level.CleanSplitState.mid e2 e3 = Chan.Defs.Level.CleanSplitState.mid e2' e3' →       (e2 = e2' → e3 = e3' → P) → P
+
+Chan.Defs.Level.CleanSplitState.mid.sizeOf_spec　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e2 e3 : ℕ), sizeOf (Chan.Defs.Level.CleanSplitState.mid e2 e3) = 1 + sizeOf e2 + sizeOf e3
+
+Chan.Defs.Level.CleanSplitState.noConfusion　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Sort u} →   {t t' : Chan.Defs.Level.CleanSplitState} → t = t' → Chan.Defs.Level.CleanSplitState.noConfusionType P t t'
+
+Chan.Defs.Level.CleanSplitState.noConfusionType　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　Sort u → Chan.Defs.Level.CleanSplitState → Chan.Defs.Level.CleanSplitState → Sort u
+
+Chan.Defs.Level.CleanSplitState.rec　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} →   motive Chan.Defs.Level.CleanSplitState.fresh →     ((e2 e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.mid e2 e3)) →       ((e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.last e3)) →         motive Chan.Defs.Level.CleanSplitState.invalid → (t : Chan.Defs.Level.CleanSplitState) → motive t
+
+Chan.Defs.Level.CleanSplitState.recOn　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{motive : Chan.Defs.Level.CleanSplitState → Sort u} →   (t : Chan.Defs.Level.CleanSplitState) →     motive Chan.Defs.Level.CleanSplitState.fresh →       ((e2 e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.mid e2 e3)) →         ((e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.last e3)) →           motive Chan.Defs.Level.CleanSplitState.invalid → motive t
+
+Chan.Defs.Level.IsLocalCanonical　同名变值
+旧：{P : Type u} →   [inst : LinearOrder P] →     {r : Chan.Defs.Level.BlockRule} →       {dir : Chan.Defs.Level.CoarseDirPolicy} →         {base : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.LevelTower r dir base → Bool
+新：Chan.Defs.Level.Canonical　{P : Type u} →   [inst : LinearOrder P] →     {r : Chan.Defs.Level.BlockRule} →       {dir : Chan.Defs.Level.CoarseDirPolicy} →         {base : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.LevelTower r dir base → Bool
+
+Chan.Defs.Level.cleanNineAt　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} → [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → ℕ → Bool
+
+Chan.Defs.Level.cleanSplitClass　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} → [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → List ℕ → ℕ → ℕ → Option ℕ
+
+Chan.Defs.Level.cleanSplitClass._sparseCasesOn_1　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{α : Type u} →   {motive : Option α → Sort u_1} →     (t : Option α) → ((val : α) → motive (some val)) → (Nat.hasNotBit 2 t.ctorIdx → motive t) → motive t
+
+Chan.Defs.Level.cleanSplitClass.match_1　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u_1} →   [inst : LinearOrder P] →     (motive : Option (Chan.Defs.Center P) → Option (Chan.Defs.Alt.Seg P) → Sort u_2) →       (x : Option (Chan.Defs.Center P)) →         (x_1 : Option (Chan.Defs.Alt.Seg P)) →           ((z : Chan.Defs.Center P) → (leave : Chan.Defs.Alt.Seg P) → motive (some z) (some leave)) →             ((x : Option (Chan.Defs.Center P)) → (x_2 : Option (Chan.Defs.Alt.Seg P)) → motive x x_2) → motive x x_1
+
+Chan.Defs.Level.cleanSplitConfirmed　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} → [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → List ℕ → ℕ → ℕ → Bool
+
+Chan.Defs.Level.cleanSplitRule　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　Chan.Defs.Level.BlockRule
+
+Chan.Defs.Level.cleanSplitScore　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} → [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → List ℕ → ℕ → ℕ → Option ℕ
+
+Chan.Defs.Level.cleanSplitScore.match_1　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　(motive : Option ℕ → Sort u_1) →   (x : Option ℕ) → (Unit → motive (some 1)) → (Unit → motive (some 0)) → ((x : Option ℕ) → motive x) → motive x
+
+Chan.Defs.Level.coarsen_ends_inside　新增
+旧：无此键
+新：Chan.Defs.Level.Rule　∀ {P : Type u} [inst : LinearOrder P] (a : Chan.Defs.Alt.Seg P) (tail : List (Chan.Defs.Alt.Seg P)),   have hull := Chan.Defs.Order.hullInterval a.range (List.map Chan.Defs.Alt.Seg.range tail);   have z := (a :: tail).getLast ⋯;   (hull.lo ≤ a.entry ∧ a.entry ≤ hull.hi) ∧ hull.lo ≤ z.exit ∧ z.exit ≤ hull.hi
+
+Chan.Defs.Level.evalCleanSplitState　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} → [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → List ℕ → ℕ → Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.instDecidableEqCleanSplitState　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　DecidableEq Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　(x x_1 : Chan.Defs.Level.CleanSplitState) → Decidable (x = x_1)
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_1　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (a a_1 : ℕ), Chan.Defs.Level.CleanSplitState.mid a a_1 = Chan.Defs.Level.CleanSplitState.mid a a_1
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_10　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e2 e3 : ℕ), ¬Chan.Defs.Level.CleanSplitState.mid e2 e3 = Chan.Defs.Level.CleanSplitState.invalid
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_11　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e3 : ℕ), ¬Chan.Defs.Level.CleanSplitState.last e3 = Chan.Defs.Level.CleanSplitState.fresh
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_12　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e3 e2 e3_1 : ℕ), ¬Chan.Defs.Level.CleanSplitState.last e3 = Chan.Defs.Level.CleanSplitState.mid e2 e3_1
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_13　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (a b : ℕ), ¬a = b → ¬Chan.Defs.Level.CleanSplitState.last a = Chan.Defs.Level.CleanSplitState.last b
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_14　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e3 : ℕ), ¬Chan.Defs.Level.CleanSplitState.last e3 = Chan.Defs.Level.CleanSplitState.invalid
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_15　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　¬Chan.Defs.Level.CleanSplitState.invalid = Chan.Defs.Level.CleanSplitState.fresh
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_16　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e2 e3 : ℕ), ¬Chan.Defs.Level.CleanSplitState.invalid = Chan.Defs.Level.CleanSplitState.mid e2 e3
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_17　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e3 : ℕ), ¬Chan.Defs.Level.CleanSplitState.invalid = Chan.Defs.Level.CleanSplitState.last e3
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_2　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (a : ℕ), Chan.Defs.Level.CleanSplitState.last a = Chan.Defs.Level.CleanSplitState.last a
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_3　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e2 e3 : ℕ), ¬Chan.Defs.Level.CleanSplitState.fresh = Chan.Defs.Level.CleanSplitState.mid e2 e3
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_4　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e3 : ℕ), ¬Chan.Defs.Level.CleanSplitState.fresh = Chan.Defs.Level.CleanSplitState.last e3
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_5　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　¬Chan.Defs.Level.CleanSplitState.fresh = Chan.Defs.Level.CleanSplitState.invalid
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_6　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e2 e3 : ℕ), ¬Chan.Defs.Level.CleanSplitState.mid e2 e3 = Chan.Defs.Level.CleanSplitState.fresh
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_7　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (a a_1 b : ℕ), ¬a_1 = b → ¬Chan.Defs.Level.CleanSplitState.mid a a_1 = Chan.Defs.Level.CleanSplitState.mid a b
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_8　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (a a_1 b b_1 : ℕ), ¬a = b → ¬Chan.Defs.Level.CleanSplitState.mid a a_1 = Chan.Defs.Level.CleanSplitState.mid b b_1
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_9　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　∀ (e2 e3 e3_1 : ℕ), ¬Chan.Defs.Level.CleanSplitState.mid e2 e3 = Chan.Defs.Level.CleanSplitState.last e3_1
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　(motive : Chan.Defs.Level.CleanSplitState → Chan.Defs.Level.CleanSplitState → Sort u_1) →   (x x_1 : Chan.Defs.Level.CleanSplitState) →     (Unit → motive Chan.Defs.Level.CleanSplitState.fresh Chan.Defs.Level.CleanSplitState.fresh) →       ((e2 e3 : ℕ) → motive Chan.Defs.Level.CleanSplitState.fresh (Chan.Defs.Level.CleanSplitState.mid e2 e3)) →         ((e3 : ℕ) → motive Chan.Defs.Level.CleanSplitState.fresh (Chan.Defs.Level.CleanSplitState.last e3)) →           (Unit → motive Chan.Defs.Level.CleanSplitState.fresh Chan.Defs.Level.CleanSplitState.invalid) →             ((e2 e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.mid e2 e3) Chan.Defs.Level.CleanSplitState.fresh) →               ((a a_1 b b_1 : ℕ) →                   motive (Chan.Defs.Level.CleanSplitState.mid a a_1) (Chan.Defs.Level.CleanSplitState.mid b b_1)) →                 ((e2 e3 e3_1 : ℕ) →                     motive (Chan.Defs.Level.CleanSplitState.mid e2 e3) (Chan.Defs.Level.CleanSplitState.last e3_1)) →                   ((e2 e3 : ℕ) →                       motive (Chan.Defs.Level.CleanSplitState.mid e2 e3) Chan.Defs.Level.CleanSplitState.invalid) →                     ((e3 : ℕ) →                         motive (Chan.Defs.Level.CleanSplitState.last e3) Chan.Defs.Level.CleanSplitState.fresh) →                       ((e3 e2 e3_1 : ℕ) →                           motive (Chan.Defs.Level.CleanSplitState.last e3)                             (Chan.Defs.Level.CleanSplitState.mid e2 e3_1)) →                         ((a b : ℕ) →                             motive (Chan.Defs.Level.CleanSplitState.last a) (Chan.Defs.Level.CleanSplitState.last b)) →                           ((e3 : ℕ) →                               motive (Chan.Defs.Level.CleanSplitState.last e3)                                 Chan.Defs.Level.CleanSplitState.invalid) →                             (Unit →                                 motive Chan.Defs.Level.CleanSplitState.invalid Chan.Defs.Level.CleanSplitState.fresh) →                               ((e2 e3 : ℕ) →                                   motive Chan.Defs.Level.CleanSplitState.invalid                                     (Chan.Defs.Level.CleanSplitState.mid e2 e3)) →                                 ((e3 : ℕ) →                                     motive Chan.Defs.Level.CleanSplitState.invalid                                       (Chan.Defs.Level.CleanSplitState.last e3)) →                                   (Unit →                                       motive Chan.Defs.Level.CleanSplitState.invalid                                         Chan.Defs.Level.CleanSplitState.invalid) →                                     motive x x_1
+
+Chan.Defs.Level.isCleanNineUpgradeAt　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} → [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → ℕ → Bool
+
+Chan.Defs.Level.sameLevelSearchLeadRule　新增
+旧：无此键
+新：Chan.Defs.Level.SameLevelSearchLead　optParam ℕ 0 → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule
+
+Chan.Defs.Level.sameLevelSearchLeadRule.match_1　新增
+旧：无此键
+新：Chan.Defs.Level.SameLevelSearchLead　(motive : Option ℕ → Sort u_1) → (x : Option ℕ) → ((s : ℕ) → motive (some s)) → (Unit → motive none) → motive x
+
+Chan.Defs.Level.stepCleanSplitState　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} →   [inst : LinearOrder P] →     List (Chan.Defs.Alt.Seg P) → Chan.Defs.Level.CleanSplitState → ℕ → ℕ → Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.stepCleanSplitState.match_1　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　(motive : Option ℕ → Sort u_1) → (x : Option ℕ) → (Unit → motive none) → ((s : ℕ) → motive (some s)) → motive x
+
+Chan.Defs.Level.stepCleanSplitState.match_3　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　(motive : Chan.Defs.Level.CleanSplitState → Sort u_1) →   (st : Chan.Defs.Level.CleanSplitState) →     (Unit → motive Chan.Defs.Level.CleanSplitState.invalid) →       ((e2 e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.mid e2 e3)) →         ((e3 : ℕ) → motive (Chan.Defs.Level.CleanSplitState.last e3)) →           (Unit → motive Chan.Defs.Level.CleanSplitState.fresh) → motive st
+
+Chan.Defs.Level.walkCleanSplitState　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} →   [inst : LinearOrder P] →     List (Chan.Defs.Alt.Seg P) → Chan.Defs.Level.CleanSplitState → List ℕ → Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.walkCleanSplitState._f　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} →   [inst : LinearOrder P] →     List (Chan.Defs.Alt.Seg P) →       (x : List ℕ) →         List.below (motive := fun x => Chan.Defs.Level.CleanSplitState → Chan.Defs.Level.CleanSplitState) x →           Chan.Defs.Level.CleanSplitState → Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.walkCleanSplitState._sunfold　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} →   [inst : LinearOrder P] →     List (Chan.Defs.Alt.Seg P) → Chan.Defs.Level.CleanSplitState → List ℕ → Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.walkCleanSplitState._unsafe_rec　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　{P : Type u} →   [inst : LinearOrder P] →     List (Chan.Defs.Alt.Seg P) → Chan.Defs.Level.CleanSplitState → List ℕ → Chan.Defs.Level.CleanSplitState
+
+Chan.Defs.Level.walkCleanSplitState.match_1　新增
+旧：无此键
+新：Chan.Defs.Level.CleanSplit　(motive : Chan.Defs.Level.CleanSplitState → List ℕ → Sort u_1) →   (x : Chan.Defs.Level.CleanSplitState) →     (x_1 : List ℕ) →       ((st : Chan.Defs.Level.CleanSplitState) → motive st []) →         ((st : Chan.Defs.Level.CleanSplitState) → (head : ℕ) → motive st [head]) →           ((st : Chan.Defs.Level.CleanSplitState) →               (cur next : ℕ) → (rest : List ℕ) → motive st (cur :: next :: rest)) →             motive x x_1
+
+Chan.Defs.Limits.CanonicalUniqueSpec　同名变值
+旧：{P : Type u} →   [inst : LinearOrder P] →     (rule : Chan.Defs.Level.BlockRule) →       (dir : Chan.Defs.Level.CoarseDirPolicy) →         (extractBase : Chan.Defs.Path.History P → Chan.Defs.Alt.AltSeq P) →           ((h : Chan.Defs.Path.History P) → Chan.Defs.Level.LevelTower rule dir (extractBase h) → Prop) → Prop
+新：Chan.Defs.Limits.Liveness　{P : Type u} →   [inst : LinearOrder P] →     Chan.Defs.Level.BlockRule →       Chan.Defs.Level.CoarseDirPolicy → (Chan.Defs.Path.History P → Chan.Defs.Alt.AltSeq P) → Prop
+
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_1　同名变值
+旧：{P : Type u} →   {inst : LinearOrder P} → {s : Chan.Defs.Alt.Seg P} → [SizeOf P] → Chan.Defs.Signal.DirectedEndpoints s → ℕ
+新：Chan.Defs.Signal.Phase　{P : Type u} →   {inst : LinearOrder P} → {s : Chan.Defs.Alt.Seg P} → [SizeOf P] → Chan.Defs.Signal.DirectedEndpoints s → ℕ
+
+Chan.Defs.Signal.DirectedEndpoints.bound　新增
+旧：无此键
+新：Chan.Defs.Signal.Phase　∀ {P : Type u} [inst : LinearOrder P] {s : Chan.Defs.Alt.Seg P} (self : Chan.Defs.Signal.DirectedEndpoints s),   self.entry = s.entry ∧ self.exit = s.exit
+
+Chan.Defs.Signal.DirectedEndpoints.casesOn　同名变值
+旧：{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       {motive : Chan.Defs.Signal.DirectedEndpoints s → Sort u_1} →         (t : Chan.Defs.Signal.DirectedEndpoints s) →           ((entry exit : P) →               (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) →                 (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi) →                   (directed :                       match s.dir with                       | Chan.Defs.Alt.Dir.up => entry ≤ exit                       | Chan.Defs.Alt.Dir.down => exit ≤ entry) →                     motive                       { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside,                         directed := directed }) →             motive t
+新：Chan.Defs.Signal.Phase　{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       {motive : Chan.Defs.Signal.DirectedEndpoints s → Sort u_1} →         (t : Chan.Defs.Signal.DirectedEndpoints s) →           ((entry exit : P) →               (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) →                 (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi) →                   (bound : entry = s.entry ∧ exit = s.exit) →                     (directed :                         match s.priceDir? with                         | some Chan.Defs.Alt.Dir.up => entry ≤ exit                         | some Chan.Defs.Alt.Dir.down => exit ≤ entry                         | none => entry = exit) →                       motive                         { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside,                           bound := bound, directed := directed }) →             motive t
+
+Chan.Defs.Signal.DirectedEndpoints.directed　同名变值
+旧：∀ {P : Type u} [inst : LinearOrder P] {s : Chan.Defs.Alt.Seg P} (self : Chan.Defs.Signal.DirectedEndpoints s),   match s.dir with   | Chan.Defs.Alt.Dir.up => self.entry ≤ self.exit   | Chan.Defs.Alt.Dir.down => self.exit ≤ self.entry
+新：Chan.Defs.Signal.Phase　∀ {P : Type u} [inst : LinearOrder P] {s : Chan.Defs.Alt.Seg P} (self : Chan.Defs.Signal.DirectedEndpoints s),   match s.priceDir? with   | some Chan.Defs.Alt.Dir.up => self.entry ≤ self.exit   | some Chan.Defs.Alt.Dir.down => self.exit ≤ self.entry   | none => self.entry = self.exit
+
+Chan.Defs.Signal.DirectedEndpoints.fromSeg　新增
+旧：无此键
+新：Chan.Defs.Signal.Phase　{P : Type u} → [inst : LinearOrder P] → (s : Chan.Defs.Alt.Seg P) → Chan.Defs.Signal.DirectedEndpoints s
+
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1　新增
+旧：无此键
+新：Chan.Defs.Signal.Phase　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.Seg P),   match s.priceDir? with   | some Chan.Defs.Alt.Dir.up => s.entry ≤ s.exit   | some Chan.Defs.Alt.Dir.down => s.exit ≤ s.entry   | none => s.entry = s.exit
+
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_2　新增
+旧：无此键
+新：Chan.Defs.Signal.Phase　∀ {P : Type u_1} [inst : LinearOrder P] (s : Chan.Defs.Alt.Seg P), s.entry = s.entry ∧ s.exit = s.exit
+
+Chan.Defs.Signal.DirectedEndpoints.match_1　同名变值
+旧：(motive : Chan.Defs.Alt.Dir → Sort u_1) →   (x : Chan.Defs.Alt.Dir) → (Unit → motive Chan.Defs.Alt.Dir.up) → (Unit → motive Chan.Defs.Alt.Dir.down) → motive x
+新：Chan.Defs.Signal.Phase　(motive : Option Chan.Defs.Alt.Dir → Sort u_1) →   (x : Option Chan.Defs.Alt.Dir) →     (Unit → motive (some Chan.Defs.Alt.Dir.up)) →       (Unit → motive (some Chan.Defs.Alt.Dir.down)) → (Unit → motive none) → motive x
+
+Chan.Defs.Signal.DirectedEndpoints.mk　同名变值
+旧：{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       (entry exit : P) →         s.range.lo ≤ entry ∧ entry ≤ s.range.hi →           s.range.lo ≤ exit ∧ exit ≤ s.range.hi →             (match s.dir with               | Chan.Defs.Alt.Dir.up => entry ≤ exit               | Chan.Defs.Alt.Dir.down => exit ≤ entry) →               Chan.Defs.Signal.DirectedEndpoints s
+新：Chan.Defs.Signal.Phase　{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       (entry exit : P) →         s.range.lo ≤ entry ∧ entry ≤ s.range.hi →           s.range.lo ≤ exit ∧ exit ≤ s.range.hi →             entry = s.entry ∧ exit = s.exit →               (match s.priceDir? with                 | some Chan.Defs.Alt.Dir.up => entry ≤ exit                 | some Chan.Defs.Alt.Dir.down => exit ≤ entry                 | none => entry = exit) →                 Chan.Defs.Signal.DirectedEndpoints s
+
+Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor　同名变值
+旧：{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       (entry exit : P) →         s.range.lo ≤ entry ∧ entry ≤ s.range.hi →           s.range.lo ≤ exit ∧ exit ≤ s.range.hi →             (match s.dir with               | Chan.Defs.Alt.Dir.up => entry ≤ exit               | Chan.Defs.Alt.Dir.down => exit ≤ entry) →               Chan.Defs.Signal.DirectedEndpoints s
+新：Chan.Defs.Signal.Phase　{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       (entry exit : P) →         s.range.lo ≤ entry ∧ entry ≤ s.range.hi →           s.range.lo ≤ exit ∧ exit ≤ s.range.hi →             entry = s.entry ∧ exit = s.exit →               (match s.priceDir? with                 | some Chan.Defs.Alt.Dir.up => entry ≤ exit                 | some Chan.Defs.Alt.Dir.down => exit ≤ entry                 | none => entry = exit) →                 Chan.Defs.Signal.DirectedEndpoints s
+
+Chan.Defs.Signal.DirectedEndpoints.mk.inj　同名变值
+旧：∀ {P : Type u} {inst : LinearOrder P} {s : Chan.Defs.Alt.Seg P} {entry exit : P}   {entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi} {exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi}   {directed :     match s.dir with     | Chan.Defs.Alt.Dir.up => entry ≤ exit     | Chan.Defs.Alt.Dir.down => exit ≤ entry}   {entry_1 exit_1 : P} {entryInside_1 : s.range.lo ≤ entry_1 ∧ entry_1 ≤ s.range.hi}   {exitInside_1 : s.range.lo ≤ exit_1 ∧ exit_1 ≤ s.range.hi}   {directed_1 :     match s.dir with     | Chan.Defs.Alt.Dir.up => entry_1 ≤ exit_1     | Chan.Defs.Alt.Dir.down => exit_1 ≤ entry_1},   { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside, directed := directed } =       { entry := entry_1, exit := exit_1, entryInside := entryInside_1, exitInside := exitInside_1,         directed := directed_1 } →     entry = entry_1 ∧ exit = exit_1
+新：Chan.Defs.Signal.Phase　∀ {P : Type u} {inst : LinearOrder P} {s : Chan.Defs.Alt.Seg P} {entry exit : P}   {entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi} {exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi}   {bound : entry = s.entry ∧ exit = s.exit}   {directed :     match s.priceDir? with     | some Chan.Defs.Alt.Dir.up => entry ≤ exit     | some Chan.Defs.Alt.Dir.down => exit ≤ entry     | none => entry = exit}   {entry_1 exit_1 : P} {entryInside_1 : s.range.lo ≤ entry_1 ∧ entry_1 ≤ s.range.hi}   {exitInside_1 : s.range.lo ≤ exit_1 ∧ exit_1 ≤ s.range.hi} {bound_1 : entry_1 = s.entry ∧ exit_1 = s.exit}   {directed_1 :     match s.priceDir? with     | some Chan.Defs.Alt.Dir.up => entry_1 ≤ exit_1     | some Chan.Defs.Alt.Dir.down => exit_1 ≤ entry_1     | none => entry_1 = exit_1},   { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside, bound := bound,         directed := directed } =       { entry := entry_1, exit := exit_1, entryInside := entryInside_1, exitInside := exitInside_1, bound := bound_1,         directed := directed_1 } →     entry = entry_1 ∧ exit = exit_1
+
+Chan.Defs.Signal.DirectedEndpoints.mk.injEq　同名变值
+旧：∀ {P : Type u} [inst : LinearOrder P] {s : Chan.Defs.Alt.Seg P} (entry exit : P)   (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi)   (directed :     match s.dir with     | Chan.Defs.Alt.Dir.up => entry ≤ exit     | Chan.Defs.Alt.Dir.down => exit ≤ entry)   (entry_1 exit_1 : P) (entryInside_1 : s.range.lo ≤ entry_1 ∧ entry_1 ≤ s.range.hi)   (exitInside_1 : s.range.lo ≤ exit_1 ∧ exit_1 ≤ s.range.hi)   (directed_1 :     match s.dir with     | Chan.Defs.Alt.Dir.up => entry_1 ≤ exit_1     | Chan.Defs.Alt.Dir.down => exit_1 ≤ entry_1),   ({ entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside, directed := directed } =       { entry := entry_1, exit := exit_1, entryInside := entryInside_1, exitInside := exitInside_1,         directed := directed_1 }) =     (entry = entry_1 ∧ exit = exit_1)
+新：Chan.Defs.Signal.Phase　∀ {P : Type u} [inst : LinearOrder P] {s : Chan.Defs.Alt.Seg P} (entry exit : P)   (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi)   (bound : entry = s.entry ∧ exit = s.exit)   (directed :     match s.priceDir? with     | some Chan.Defs.Alt.Dir.up => entry ≤ exit     | some Chan.Defs.Alt.Dir.down => exit ≤ entry     | none => entry = exit)   (entry_1 exit_1 : P) (entryInside_1 : s.range.lo ≤ entry_1 ∧ entry_1 ≤ s.range.hi)   (exitInside_1 : s.range.lo ≤ exit_1 ∧ exit_1 ≤ s.range.hi) (bound_1 : entry_1 = s.entry ∧ exit_1 = s.exit)   (directed_1 :     match s.priceDir? with     | some Chan.Defs.Alt.Dir.up => entry_1 ≤ exit_1     | some Chan.Defs.Alt.Dir.down => exit_1 ≤ entry_1     | none => entry_1 = exit_1),   ({ entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside, bound := bound,         directed := directed } =       { entry := entry_1, exit := exit_1, entryInside := entryInside_1, exitInside := exitInside_1, bound := bound_1,         directed := directed_1 }) =     (entry = entry_1 ∧ exit = exit_1)
+
+Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion　同名变值
+旧：{P : Type u} →   {inst : LinearOrder P} →     {s : Chan.Defs.Alt.Seg P} →       {P_1 : Sort u_1} →         {entry exit : P} →           {entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi} →             {exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi} →               {directed :                   match s.dir with                   | Chan.Defs.Alt.Dir.up => entry ≤ exit                   | Chan.Defs.Alt.Dir.down => exit ≤ entry} →                 {entry' exit' : P} →                   {entryInside' : s.range.lo ≤ entry' ∧ entry' ≤ s.range.hi} →                     {exitInside' : s.range.lo ≤ exit' ∧ exit' ≤ s.range.hi} →                       {directed' :                           match s.dir with                           | Chan.Defs.Alt.Dir.up => entry' ≤ exit'                           | Chan.Defs.Alt.Dir.down => exit' ≤ entry'} →                         { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside,                               directed := directed } =                             { entry := entry', exit := exit', entryInside := entryInside', exitInside := exitInside',                               directed := directed' } →                           (entry ≍ entry' → exit ≍ exit' → P_1) → P_1
+新：Chan.Defs.Signal.Phase　{P : Type u} →   {inst : LinearOrder P} →     {s : Chan.Defs.Alt.Seg P} →       {P_1 : Sort u_1} →         {entry exit : P} →           {entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi} →             {exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi} →               {bound : entry = s.entry ∧ exit = s.exit} →                 {directed :                     match s.priceDir? with                     | some Chan.Defs.Alt.Dir.up => entry ≤ exit                     | some Chan.Defs.Alt.Dir.down => exit ≤ entry                     | none => entry = exit} →                   {entry' exit' : P} →                     {entryInside' : s.range.lo ≤ entry' ∧ entry' ≤ s.range.hi} →                       {exitInside' : s.range.lo ≤ exit' ∧ exit' ≤ s.range.hi} →                         {bound' : entry' = s.entry ∧ exit' = s.exit} →                           {directed' :                               match s.priceDir? with                               | some Chan.Defs.Alt.Dir.up => entry' ≤ exit'                               | some Chan.Defs.Alt.Dir.down => exit' ≤ entry'                               | none => entry' = exit'} →                             { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside,                                   bound := bound, directed := directed } =                                 { entry := entry', exit := exit', entryInside := entryInside',                                   exitInside := exitInside', bound := bound', directed := directed' } →                               (entry ≍ entry' → exit ≍ exit' → P_1) → P_1
+
+Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec　同名变值
+旧：∀ {P : Type u} [inst : LinearOrder P] {s : Chan.Defs.Alt.Seg P} [inst_1 : SizeOf P] (entry exit : P)   (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi)   (directed :     match s.dir with     | Chan.Defs.Alt.Dir.up => entry ≤ exit     | Chan.Defs.Alt.Dir.down => exit ≤ entry),   sizeOf { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside, directed := directed } =     1 + sizeOf entry + sizeOf exit + sizeOf entryInside + sizeOf exitInside + sizeOf directed
+新：Chan.Defs.Signal.Phase　∀ {P : Type u} [inst : LinearOrder P] {s : Chan.Defs.Alt.Seg P} [inst_1 : SizeOf P] (entry exit : P)   (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi)   (bound : entry = s.entry ∧ exit = s.exit)   (directed :     match s.priceDir? with     | some Chan.Defs.Alt.Dir.up => entry ≤ exit     | some Chan.Defs.Alt.Dir.down => exit ≤ entry     | none => entry = exit),   sizeOf       { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside, bound := bound,         directed := directed } =     1 + sizeOf entry + sizeOf exit + sizeOf entryInside + sizeOf exitInside + sizeOf bound + sizeOf directed
+
+Chan.Defs.Signal.DirectedEndpoints.noConfusion　同名变值
+旧：{P : Sort u_1} →   {P_1 : Type u} →     {inst : LinearOrder P_1} →       {s : Chan.Defs.Alt.Seg P_1} →         {t : Chan.Defs.Signal.DirectedEndpoints s} →           {P' : Type u} →             {inst' : LinearOrder P'} →               {s' : Chan.Defs.Alt.Seg P'} →                 {t' : Chan.Defs.Signal.DirectedEndpoints s'} →                   P_1 = P' → inst ≍ inst' → s ≍ s' → t ≍ t' → Chan.Defs.Signal.DirectedEndpoints.noConfusionType P t t'
+新：Chan.Defs.Signal.Phase　{P : Sort u_1} →   {P_1 : Type u} →     {inst : LinearOrder P_1} →       {s : Chan.Defs.Alt.Seg P_1} →         {t : Chan.Defs.Signal.DirectedEndpoints s} →           {P' : Type u} →             {inst' : LinearOrder P'} →               {s' : Chan.Defs.Alt.Seg P'} →                 {t' : Chan.Defs.Signal.DirectedEndpoints s'} →                   P_1 = P' → inst ≍ inst' → s ≍ s' → t ≍ t' → Chan.Defs.Signal.DirectedEndpoints.noConfusionType P t t'
+
+Chan.Defs.Signal.DirectedEndpoints.noConfusionType　同名变值
+旧：Sort u_1 →   {P : Type u} →     [inst : LinearOrder P] →       {s : Chan.Defs.Alt.Seg P} →         Chan.Defs.Signal.DirectedEndpoints s →           {P' : Type u} →             [inst' : LinearOrder P'] → {s' : Chan.Defs.Alt.Seg P'} → Chan.Defs.Signal.DirectedEndpoints s' → Sort u_1
+新：Chan.Defs.Signal.Phase　Sort u_1 →   {P : Type u} →     [inst : LinearOrder P] →       {s : Chan.Defs.Alt.Seg P} →         Chan.Defs.Signal.DirectedEndpoints s →           {P' : Type u} →             [inst' : LinearOrder P'] → {s' : Chan.Defs.Alt.Seg P'} → Chan.Defs.Signal.DirectedEndpoints s' → Sort u_1
+
+Chan.Defs.Signal.DirectedEndpoints.rec　同名变值
+旧：{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       {motive : Chan.Defs.Signal.DirectedEndpoints s → Sort u_1} →         ((entry exit : P) →             (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) →               (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi) →                 (directed :                     match s.dir with                     | Chan.Defs.Alt.Dir.up => entry ≤ exit                     | Chan.Defs.Alt.Dir.down => exit ≤ entry) →                   motive                     { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside,                       directed := directed }) →           (t : Chan.Defs.Signal.DirectedEndpoints s) → motive t
+新：Chan.Defs.Signal.Phase　{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       {motive : Chan.Defs.Signal.DirectedEndpoints s → Sort u_1} →         ((entry exit : P) →             (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) →               (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi) →                 (bound : entry = s.entry ∧ exit = s.exit) →                   (directed :                       match s.priceDir? with                       | some Chan.Defs.Alt.Dir.up => entry ≤ exit                       | some Chan.Defs.Alt.Dir.down => exit ≤ entry                       | none => entry = exit) →                     motive                       { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside,                         bound := bound, directed := directed }) →           (t : Chan.Defs.Signal.DirectedEndpoints s) → motive t
+
+Chan.Defs.Signal.DirectedEndpoints.recOn　同名变值
+旧：{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       {motive : Chan.Defs.Signal.DirectedEndpoints s → Sort u_1} →         (t : Chan.Defs.Signal.DirectedEndpoints s) →           ((entry exit : P) →               (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) →                 (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi) →                   (directed :                       match s.dir with                       | Chan.Defs.Alt.Dir.up => entry ≤ exit                       | Chan.Defs.Alt.Dir.down => exit ≤ entry) →                     motive                       { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside,                         directed := directed }) →             motive t
+新：Chan.Defs.Signal.Phase　{P : Type u} →   [inst : LinearOrder P] →     {s : Chan.Defs.Alt.Seg P} →       {motive : Chan.Defs.Signal.DirectedEndpoints s → Sort u_1} →         (t : Chan.Defs.Signal.DirectedEndpoints s) →           ((entry exit : P) →               (entryInside : s.range.lo ≤ entry ∧ entry ≤ s.range.hi) →                 (exitInside : s.range.lo ≤ exit ∧ exit ≤ s.range.hi) →                   (bound : entry = s.entry ∧ exit = s.exit) →                     (directed :                         match s.priceDir? with                         | some Chan.Defs.Alt.Dir.up => entry ≤ exit                         | some Chan.Defs.Alt.Dir.down => exit ≤ entry                         | none => entry = exit) →                       motive                         { entry := entry, exit := exit, entryInside := entryInside, exitInside := exitInside,                           bound := bound, directed := directed }) →             motive t
+
+Chan.Hypotheses.DivReturnsToCenterHyp　新增
+旧：无此键
+新：Chan.Hypotheses.Dynamics　Chan.Hypotheses.DynamicsInputs →   (Chan.Defs.Path.History ℚ → Chan.Defs.Signal.Decomposition ℚ → Chan.Defs.Alt.Dir → Prop) → Prop
+
+Chan.Hypotheses.DivReturnsToCenterStmt　删除
+旧：Chan.Hypotheses.DynamicsInputs →   (Chan.Defs.Path.History ℚ → Chan.Defs.Signal.Decomposition ℚ → Chan.Defs.Alt.Dir → Prop) → Prop
+新：无此键
+
+_private.Chan.Defs.Base.Segment.0.Chan.Defs.Base.segment_ends_inside._simp_1_1　新增
+旧：无此键
+新：Chan.Defs.Base.Segment　∀ {α : Type u_1} {b : α} {l : List α} {a : α}, (a ∈ b :: l) = (a = b ∨ a ∈ l)
+
+_private.Chan.Defs.Level.Rule.0.Chan.Defs.Level.coarsen_ends_inside._simp_1_1　新增
+旧：无此键
+新：Chan.Defs.Level.Rule　∀ {α : Type u_1} {b : α} {l : List α} {a : α}, (a ∈ b :: l) = (a = b ∨ a ∈ l)

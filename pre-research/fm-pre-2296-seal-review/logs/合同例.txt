@@ -1,0 +1,32 @@
+def Chan.Defs.Base.parseSegments.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder P] → SegRuleConfig → List (Pen P) → ℕ → AltSeq P :=
+fun {P} [LinearOrder P] cfg pens start =>
+  parseSegments.go.match_1 (fun x => AltSeq P) (List.map Segment.toSeg (segmentTrace cfg pens start))
+    (fun _ => { items := [], alternating := ⋯ }) fun s ss => ↑(parseSegments.go s.dir (s :: ss))
+@alternateRanges._proof_8 : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Dir) (r : Bar P) (span : Span)
+  (tail : List (Seg P)) (chain : List.IsChain (fun a b => a.dir ≠ b.dir) tail)
+  (headDir : ∀ s ∈ { items := tail, alternating := chain }.items.head?, s.dir = d.flip),
+  ∀
+    s ∈
+      {
+            items :=
+              { dir := d, range := r, source := span, entry := if d = Dir.up then r.lo else r.hi,
+                  exit := if d = Dir.up then r.hi else r.lo, entryInside := ⋯, exitInside := ⋯ } ::
+                tail,
+            alternating := ⋯ }.items.head?,
+    s.dir = d
+scripts/Contracts.lean:39:8: warning: `Chan.Defs.Base.alternateRanges._proof_8` refers to an auto-generated auxiliary declaration. These are not stable across refactors; consider using a different approach.
+
+Note: This linter can be disabled with `set_option linter.auxLemma false`
+@parseSegments.go.match_1 : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (motive : List (Seg P) → Sort u_2) →
+      (x : List (Seg P)) → (Unit → motive []) → ((x : Seg P) → (xs : List (Seg P)) → motive (x :: xs)) → motive x
+scripts/Contracts.lean:40:8: warning: `Chan.Defs.Base.parseSegments.go.match_1` refers to an auto-generated auxiliary declaration. These are not stable across refactors; consider using a different approach.
+
+Note: This linter can be disabled with `set_option linter.auxLemma false`
+直接引用 Chan.Defs.Base.parseSegments #[LinearOrder, Chan.Defs.Base.SegRuleConfig, List, Chan.Defs.Base.Pen, Nat, Chan.Defs.Base.parseSegments.go.match_1, Chan.Defs.Alt.Seg, Chan.Defs.Alt.AltSeq, List.map, Chan.Defs.Base.Segment, Chan.Defs.Base.Segment.toSeg, Chan.Defs.Base.segmentTrace, Unit, Chan.Defs.Alt.AltSeq.mk, List.nil, Chan.Defs.Base.alternateRanges._proof_1, Subtype.val, Membership.mem, Option, Option.instMembership, List.head?, Chan.Defs.Alt.AltSeq.items, Eq, Chan.Defs.Alt.Dir, Chan.Defs.Alt.Seg.dir, Chan.Defs.Base.parseSegments.go, List.cons]
+直接引用 Chan.Defs.Base.parseSegments.go #[LinearOrder, Chan.Defs.Alt.Dir, List, Chan.Defs.Alt.Seg, List.brecOn, Subtype, Chan.Defs.Alt.AltSeq, Membership.mem, Option, Option.instMembership, List.head?, Chan.Defs.Alt.AltSeq.items, Eq, Chan.Defs.Alt.Seg.dir, Chan.Defs.Base.parseSegments.go._f]
+本环境无 Chan.Defs.Base.alternateRanges._proof_7
+本环境无 Chan.Defs.Base.parseSegments.match_1
+本环境无 Chan.Hypotheses.DivReturnsToCenterStmt

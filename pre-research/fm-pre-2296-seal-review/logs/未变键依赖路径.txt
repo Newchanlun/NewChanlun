@@ -1,0 +1,574 @@
+候选影响，不代表输出一定变化。每个锁值未变且可达的键列一条最短依赖链。
+Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Alt.AltSeq._sizeOf_inst → Chan.Defs.Alt.AltSeq._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Alt.AltSeq.alternating → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.ctorIdx → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.items → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Alt.AltSeq.mapEmb._proof_1 → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.mk.sizeOf_spec → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Alt.AltSeq.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.AltSeq.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Alt.Seg.ctorIdx → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Seg.range → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Seg.source → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Seg.zigEnd → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Seg.zigStart → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Zigzag → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Zigzag.toAltSeq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.Zigzag.toAltSeq_injective → Chan.Defs.Alt.Zigzag → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.dualAltSeq → Chan.Defs.Alt.dualSeg
+Chan.Defs.Alt.dualAltSeq._proof_1 → Chan.Defs.Alt.dualSeg
+Chan.Defs.Alt.dualAltSeq._proof_3 → Chan.Defs.Alt.dualSeg
+Chan.Defs.Alt.instDecidableEqAltSeq → Chan.Defs.Alt.instDecidableEqAltSeq.decEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.instDecidableEqAltSeq.decEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.instDecidableEqAltSeq.decEq._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.instDecidableEqAltSeq.decEq._proof_2 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.instDecidableEqAltSeq.decEq._proof_3 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.instDecidableEqAltSeq.decEq.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Alt.instDecidableEqSeg → Chan.Defs.Alt.instDecidableEqSeg.decEq
+Chan.Defs.Base.BaseInterface → Chan.Defs.Base.BaseInterface.mk → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.Input → Chan.Defs.Base.BaseInterface → Chan.Defs.Base.BaseInterface.mk → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface._sizeOf_1 → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface._sizeOf_inst → Chan.Defs.Base.BaseInterface._sizeOf_1 → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.build → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.casesOn → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.ctorIdx → Chan.Defs.Base.BaseInterface → Chan.Defs.Base.BaseInterface.mk → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.mk → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.mk._flat_ctor → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.mk.inj → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.mk.injEq → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.mk.noConfusion → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.mk.sizeOf_spec → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.noConfusion → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.noConfusionType → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.rec → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseInterface.recOn → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput._sizeOf_1 → Chan.Defs.Alt.AltSeq._sizeOf_inst → Chan.Defs.Alt.AltSeq._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Base.BaseOutput._sizeOf_inst → Chan.Defs.Base.BaseOutput._sizeOf_1 → Chan.Defs.Alt.AltSeq._sizeOf_inst → Chan.Defs.Alt.AltSeq._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Base.BaseOutput.casesOn → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.ctorIdx → Chan.Defs.Base.BaseOutput → Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.mk → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.mk._flat_ctor → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.mk.inj → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.mk.injEq → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.mk.noConfusion → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.mk.sizeOf_spec → Chan.Defs.Alt.AltSeq._sizeOf_inst → Chan.Defs.Alt.AltSeq._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Base.BaseOutput.noConfusion → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.noConfusionType → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.rec → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.recOn → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.BaseOutput.seq → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.alternateRanges → Chan.Defs.Base.alternateRanges._f
+Chan.Defs.Base.alternateRanges._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.alternateRanges._proof_5 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.alternateRanges.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.fractalDirectBase → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.fractalDirectBase._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.instDecidableEqBaseOutput → Chan.Defs.Base.instDecidableEqBaseOutput.decEq → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.instDecidableEqBaseOutput.decEq → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.instDecidableEqBaseOutput.decEq._proof_1 → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.instDecidableEqBaseOutput.decEq._proof_3 → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.instDecidableEqBaseOutput.decEq.match_1 → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.klineOverlapBase → Chan.Defs.Base.priceRuns → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.priceRuns → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Base.segmentBase → Chan.Defs.Base.parseSegments
+Chan.Defs.Base.segmentTrace.walk → Chan.Defs.Base.segmentTrace.walk._f → Chan.Defs.Base.nextSegment
+Chan.Defs.Base.segmentTrace.walk._f → Chan.Defs.Base.nextSegment
+Chan.Defs.Base.segmentTrace.walk._sunfold → Chan.Defs.Base.nextSegment
+Chan.Defs.Base.segmentTrace.walk._unsafe_rec → Chan.Defs.Base.nextSegment
+Chan.Defs.Base.standardizeSegment → Chan.Defs.Base.Segment.toSeg
+Chan.Defs.Base.tickBase → Chan.Defs.Base.priceRuns → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.CanSeedCenter → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.CanSeedCenter.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Center._sizeOf_inst → Chan.Defs.Center._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Center.a → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.b → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.c → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.core → Chan.Defs.Center.a → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.cover → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.ctorIdx → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.departureIndex? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.destroyed → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.dual → Chan.Defs.Alt.dualSeg
+Chan.Defs.Center.dual._proof_1 → Chan.Defs.Alt.dualSeg
+Chan.Defs.Center.dual._proof_2 → Chan.Defs.Alt.dualSeg
+Chan.Defs.Center.extendsWith → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.extension → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.firstShapeIndex? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.leavesDown → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.leavesUp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.mk.sizeOf_spec → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Center.more → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.seed → Chan.Defs.Center.a → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.seedBounds → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.seedBounds.eq_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.start → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.stop → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.thirdAt → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.thirdBuyAt → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.thirdBuyEvent → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.thirdSellAt → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.thirdSellEvent → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.thirdShapeAt → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.thirdShapeAt.match_3 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.window? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.window?.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.zSegs → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.zZone → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.zone → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.zone._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.zone._proof_2 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Center.zone._proof_3 → Chan.Defs.Center.core → Chan.Defs.Center.a → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ConsolDiv → Chan.Defs.Dynamics.DivGeometry.consolWindows → Chan.Defs.Dynamics.DivGeometry.consolWindowPair
+Chan.Defs.Dynamics.ConsolDivEntry → Chan.Defs.Dynamics.DivGeometry.consolWindowPair
+Chan.Defs.Dynamics.ConsolDivRepeat → Chan.Defs.Dynamics.DivGeometry.consolWindowPair
+Chan.Defs.Dynamics.DivAnalysis → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivConfirmed → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivCrossedCore → Chan.Defs.Center.core → Chan.Defs.Center.a → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame._proof_2 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame._sizeOf_inst → Chan.Defs.Dynamics.DivFrame._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.atDepth → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.atRule → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.boundary → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.chronological → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.ctorIdx → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.match_3 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.mk.sizeOf_spec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.observed → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.opened → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivFrame.stage → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.checkedChain → Chan.Defs.Dynamics.DivGeometry.observedSpan → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.confirmedBy → Chan.Defs.Dynamics.DivGeometry.sameScope → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.confirmedBy.match_1 → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.confirmedCase? → Chan.Defs.Dynamics.DivGeometry.leaveAt
+Chan.Defs.Dynamics.DivGeometry.confirmedCase?.match_1 → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.confirmedCase?.match_3 → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.consolWindowPair.match_9 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.consolWindows → Chan.Defs.Dynamics.DivGeometry.consolWindowPair
+Chan.Defs.Dynamics.DivGeometry.lastRaw? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.leaveAt.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.observedSpan → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.oldTrend? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.oldTrend?.match_1 → Chan.Defs.Level.Finished → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.sameScope → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.subBreak → Chan.Defs.Dynamics.DivGeometry.leaveAt
+Chan.Defs.Dynamics.DivGeometry.touches → Chan.Defs.Center.core → Chan.Defs.Center.a → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.trendSide → Chan.Defs.Center.zZone → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.trendSide.match_1 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.trendWindow? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.trendWindow?.match_1 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.trendWindowOfDecomp? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivGeometry.window? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivJudgeCausal → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivJudgeIndepOfIndex → Chan.Defs.Dynamics.divJudge → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivJudgeMirrorEquiv → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivOnline → Chan.Defs.Dynamics.ConsolDiv → Chan.Defs.Dynamics.DivGeometry.consolWindows → Chan.Defs.Dynamics.DivGeometry.consolWindowPair
+Chan.Defs.Dynamics.DivSegment → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.DivTouchedCore → Chan.Defs.Dynamics.DivGeometry.confirmedBy → Chan.Defs.Dynamics.DivGeometry.sameScope → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ForceWindow.ofDecomp? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Dynamics.ImpulseLeg._sizeOf_inst → Chan.Defs.Dynamics.ImpulseLeg._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Dynamics.ImpulseLeg.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.ctorIdx → Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.elapsed → Chan.Defs.Alt.Seg.source → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.mk.sizeOf_spec → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Dynamics.ImpulseLeg.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.prices → Chan.Defs.Signal.DirectedEndpoints → Chan.Defs.Signal.DirectedEndpoints.mk
+Chan.Defs.Dynamics.ImpulseLeg.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.seg → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseLeg.speedAlong → Chan.Defs.Dynamics.ImpulseLeg.seg → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow → Chan.Defs.Dynamics.ImpulseWindow.mk → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow._sizeOf_1 → Chan.Defs.Dynamics.ImpulseLeg._sizeOf_inst → Chan.Defs.Dynamics.ImpulseLeg._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Dynamics.ImpulseWindow._sizeOf_inst → Chan.Defs.Dynamics.ImpulseWindow._sizeOf_1 → Chan.Defs.Dynamics.ImpulseLeg._sizeOf_inst → Chan.Defs.Dynamics.ImpulseLeg._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Dynamics.ImpulseWindow.casesOn → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.connected → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.ctorIdx → Chan.Defs.Dynamics.ImpulseWindow → Chan.Defs.Dynamics.ImpulseWindow.mk → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.first → Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.mk → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.mk._flat_ctor → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.mk.inj → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.mk.injEq → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.mk.noConfusion → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.mk.sizeOf_spec → Chan.Defs.Dynamics.ImpulseLeg._sizeOf_inst → Chan.Defs.Dynamics.ImpulseLeg._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Dynamics.ImpulseWindow.noConfusion → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.noConfusionType → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.rec → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.recOn → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.ImpulseWindow.rest → Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.NestedDivChain → Chan.Defs.Dynamics.DivGeometry.checkedChain → Chan.Defs.Dynamics.DivGeometry.observedSpan → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.SmallDivTriggersBigTurn → Chan.Defs.Dynamics.DivGeometry.subBreak → Chan.Defs.Dynamics.DivGeometry.leaveAt
+Chan.Defs.Dynamics.SmallDivTriggersBigTurn.match_1 → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.StrictNestedDivChain → Chan.Defs.Dynamics.DivGeometry.checkedChain → Chan.Defs.Dynamics.DivGeometry.observedSpan → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.TrendDiv → Chan.Defs.Dynamics.DivGeometry.trendWindow? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.TurnWithoutSameLevelDiv → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.TurnWithoutSameLevelDiv.match_1 → Chan.Defs.Dynamics.DivFrame → Chan.Defs.Dynamics.DivFrame.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.divJudge → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.divJudge.match_3 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.divJudge.match_7 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.impulseFromRest → Chan.Defs.Dynamics.impulseZero → Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.impulseIn → Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.impulsePre → Chan.Defs.Dynamics.ImpulseLeg.followedBy → Chan.Defs.Alt.Seg.dir → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.impulseZero → Chan.Defs.Dynamics.ImpulseLeg → Chan.Defs.Dynamics.ImpulseLeg.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.segSlope → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Dynamics.trendEndClassify → Chan.Defs.Dynamics.DivGeometry.confirmedCase? → Chan.Defs.Dynamics.DivGeometry.leaveAt
+Chan.Defs.Level.BlockLengthBounded → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule._sizeOf_inst → Chan.Defs.Level.BlockRule._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.coarsen.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.confirmed → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.ctorIdx → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.ends → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.mk.sizeOf_spec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.preferred → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.rank → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.BlockRule.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.CanonicalDecomp → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.CarryBounded → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.CarryBoundedProp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.CoarseDirPolicy.dirOf → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.DeterministicBlocks → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.DeterministicRule → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.ExtRun → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished._sizeOf_inst → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.accounted → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.bounded → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.centers → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.ctorIdx → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.first → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.inside → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.mk.sizeOf_spec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.ordered → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Finished.stop → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.GlobalPrefLaws → Chan.Defs.Level.GlobalPrefLaws.mk → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.GlobalPrefLaws.casesOn → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.GlobalPrefLaws.irrefl → Chan.Defs.Level.GlobalPrefLaws → Chan.Defs.Level.GlobalPrefLaws.mk → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.GlobalPrefLaws.mirrorEquivariant → Chan.Defs.Alt.dualAltSeq → Chan.Defs.Alt.dualSeg
+Chan.Defs.Level.GlobalPrefLaws.mk → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.GlobalPrefLaws.mk._flat_ctor → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.GlobalPrefLaws.orderInvariant → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.GlobalPrefLaws.rec → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.GlobalPrefLaws.recOn → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.GlobalPrefLaws.trans → Chan.Defs.Level.GlobalPrefLaws → Chan.Defs.Level.GlobalPrefLaws.mk → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.InterfaceLaws → Chan.Defs.Level.checkStageInterfaceLaws → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.IsCanonical → Chan.Defs.Level.IsLocalCanonical
+Chan.Defs.Level.IsGlobalCanonical → Chan.Defs.Level.LevelTower.cuts → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.IsGlobalCanonicalBy → Chan.Defs.Level.GlobalPrefLaws → Chan.Defs.Level.GlobalPrefLaws.mk → Chan.Defs.Alt.AltSeq.mapEmb → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.LevelTower → Chan.Defs.Level.LevelTower.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower._sizeOf_inst → Chan.Defs.Level.LevelTower._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.anchored → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.closingDir? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.ctorIdx → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.cuts → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.mk.sizeOf_spec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.partition → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.realized → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.sameCuts → Chan.Defs.Level.LevelTower.cuts → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LevelTower.stages? → Chan.Defs.Level.LevelTower.cuts → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.LocalCanonicalDecomp → Chan.Defs.Level.IsCanonical → Chan.Defs.Level.IsLocalCanonical
+Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Level.Stage._sizeOf_inst → Chan.Defs.Level.Stage._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Level.Stage.ascend → Chan.Defs.Level.BlockRule.coarsen
+Chan.Defs.Level.Stage.bottom → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.ctorIdx → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.items → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.mk.sizeOf_spec → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Level.Stage.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.raw → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.Stage.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.TrendFormingProspect → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.TrendFormingProspect.match_3 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.TrendFormingProspect.match_7 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.ValidDecomp → Chan.Defs.Level.BlockRule.rank → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.ValidDecomp.match_1 → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.ValidDecomp.match_3 → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.atCarryCap → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.blockExtWithin → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.carryClass → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.carryClass.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.carryNineRule → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.carryScore → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.carrySeed? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.checkInterfaceLaws → Chan.Defs.Level.checkStageInterfaceLaws → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.checkStageInterfaceLaws → Chan.Defs.Alt.Seg.mapEmb
+Chan.Defs.Level.classifyTrend → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.classifyTrend.match_1 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.closingDirBefore? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.completesUncapped → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.earlyTimingPullback → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.earlyTimingPullback.match_1 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.expandsWith → Chan.Defs.Center.zZone → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.extRun → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.extRun.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.firstBreakOrExpand? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.firstOnlineBreakOrExpand? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.firstSeedFrom → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.hasExpansionAfter → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq._proof_2 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq._proof_3 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq._proof_4 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq._proof_5 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq._proof_6 → Chan.Defs.Center.stop → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq._proof_7 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq._proof_8 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.instDecidableEqFinished.decEq.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.isLocalCanonical_eq_of_sameCuts → Chan.Defs.Level.IsLocalCanonical
+Chan.Defs.Level.nineAt → Chan.Defs.Level.BlockRule.coarsen
+Chan.Defs.Level.nineAt.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.nineEnd? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.noCapRule → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.realize → Chan.Defs.Level.realize._f → Chan.Defs.Level.Stage.ascend → Chan.Defs.Level.BlockRule.coarsen
+Chan.Defs.Level.realize._f → Chan.Defs.Level.Stage.ascend → Chan.Defs.Level.BlockRule.coarsen
+Chan.Defs.Level.realize._sunfold → Chan.Defs.Level.Stage.ascend → Chan.Defs.Level.BlockRule.coarsen
+Chan.Defs.Level.realize._unsafe_rec → Chan.Defs.Level.Stage.ascend → Chan.Defs.Level.BlockRule.coarsen
+Chan.Defs.Level.realize.eq_1 → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.realize.eq_2 → Chan.Defs.Level.Stage.ascend → Chan.Defs.Level.BlockRule.coarsen
+Chan.Defs.Level.realize.match_1 → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.realize.match_3 → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.sameLevelRule → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Level.validDecomp_eq_of_sameCuts → Chan.Defs.Alt.AltSeq → Chan.Defs.Alt.AltSeq.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Limits.BoundedTerminationSpec → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Limits.DecompExistsSpec → Chan.Defs.Alt.AltSeq.items → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Limits.StageReader → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Limits.UnboundedWeakSafetySpec → Chan.Defs.Alt.Seg.source → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Limits.WeakSafetySpec → Chan.Defs.Alt.Seg.source → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.BreakoutRetest → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.BreakoutRetest.match_3 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Signal.Decomposition._sizeOf_inst → Chan.Defs.Signal.Decomposition._sizeOf_1 → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Signal.Decomposition.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.closingAtBase → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.closingDir? → Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.ctorIdx → Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.depth → Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.ledger → Chan.Defs.Signal.Decomposition.steps → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.marks → Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.mk.sizeOf_spec → Chan.Defs.Alt.Seg._sizeOf_inst → Chan.Defs.Alt.Seg._sizeOf_1
+Chan.Defs.Signal.Decomposition.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.ofTowerStage? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.ofTowerStage?._proof_7 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.ofTowerStage?.match_1 → Chan.Defs.Level.Stage.items → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.ofTowerStage?.match_3 → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.ofTowerStage?.match_5 → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.origin → Chan.Defs.Signal.Decomposition.steps → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.prices? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.prices?._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.recent → Chan.Defs.Signal.Decomposition.steps → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.rule → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Decomposition.steps → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.DirectedEndpoints → Chan.Defs.Signal.DirectedEndpoints.mk
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_inst → Chan.Defs.Signal.DirectedEndpoints._sizeOf_1
+Chan.Defs.Signal.DirectedEndpoints.ctorIdx → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.DirectedEndpoints.entry → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.DirectedEndpoints.entryInside → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.DirectedEndpoints.exit → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.DirectedEndpoints.exitInside → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.Endpoints → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger._proof_2 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger._sizeOf_inst → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.accounts → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.actual → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.aligned → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.casesOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.centers → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.chronological → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.completed → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.ctorIdx → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.legal → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.mk._flat_ctor → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.mk.inj → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.mk.injEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.mk.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.mk.sizeOf_spec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.noConfusion → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.noConfusionType → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.origin → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.originBounded → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.price → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.rec → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.recOn → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.respectsCuts → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StageLedger.validMarks → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.StrengthJudge → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.firstExit → Chan.Defs.Center.core → Chan.Defs.Center.a → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.firstPoint → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.firstPoint.match_1 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isConfirmedOscillationBuy → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isConfirmedOscillationSell → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isFirstBuy → Chan.Defs.Signal.firstPoint → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isFirstSell → Chan.Defs.Signal.firstPoint → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isOscillationBuy → Chan.Defs.Signal.oscillationPoint → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isOscillationSell → Chan.Defs.Signal.oscillationPoint → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isPseudoThirdBuy → Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isPseudoThirdSell → Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isSecondBuy → Chan.Defs.Signal.secondStrength? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isSecondSell → Chan.Defs.Signal.secondStrength? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isThirdBuy → Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.isThirdSell → Chan.Defs.Signal.Decomposition → Chan.Defs.Signal.Decomposition.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.oscillationPoint → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.oscillationPoint.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.phaseAt → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.phaseAt.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.phaseAt.match_3 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.secondStrength? → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.thirdGeometry → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.thirdGeometry.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.thirdGeometry.match_3 → Chan.Defs.Center → Chan.Defs.Center.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.Signal.thirdPoint → Chan.Defs.Signal.phaseAt → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter → Chan.Defs.instDecidableEqCenter.decEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq._proof_2 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq._proof_3 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq._proof_4 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq._proof_5 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq._proof_6 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq._proof_7 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq._proof_8 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Defs.instDecidableEqCenter.decEq.match_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle → Chan.Hypotheses.DynamicsHypBundle.mk → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.bars → Chan.Hypotheses.DynamicsHypBundle → Chan.Hypotheses.DynamicsHypBundle.mk → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.casesOn → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.exhaustion → Chan.Hypotheses.DynamicsHypBundle → Chan.Hypotheses.DynamicsHypBundle.mk → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.inertia → Chan.Hypotheses.DynamicsHypBundle → Chan.Hypotheses.DynamicsHypBundle.mk → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.liveness → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.mk → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.mk._flat_ctor → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.pullback → Chan.Hypotheses.DynamicsHypBundle → Chan.Hypotheses.DynamicsHypBundle.mk → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.rec → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsHypBundle.recOn → Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs._sizeOf_1 → Chan.Defs.Level.BlockRule._sizeOf_inst → Chan.Defs.Level.BlockRule._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs._sizeOf_inst → Chan.Hypotheses.DynamicsInputs._sizeOf_1 → Chan.Defs.Level.BlockRule._sizeOf_inst → Chan.Defs.Level.BlockRule._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.accelerationCap → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.anchor → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.casesOn → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.ctorIdx → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.depth → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.livenessBound → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.minRestoringForce → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.mk._flat_ctor → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.mk.inj → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.mk.injEq → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.mk.noConfusion → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.mk.sizeOf_spec → Chan.Defs.Level.BlockRule._sizeOf_inst → Chan.Defs.Level.BlockRule._sizeOf_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.noConfusion → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.noConfusionType → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.onset → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.price → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.readStage → Chan.Defs.Limits.StageReader → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.rec → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.recOn → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.residual → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.restore → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.rule → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.side → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.DynamicsInputs.thrustBudget → Chan.Hypotheses.DynamicsInputs → Chan.Hypotheses.DynamicsInputs.mk → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+Chan.Hypotheses.LivenessHyp → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+_private.Chan.Defs.Dynamics.Divergence.0.Chan.Defs.Dynamics.DivFrame._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+_private.Chan.Defs.Signal.Phase.0.Chan.Defs.Signal.StageLedger._proof_1 → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk
+_private.Chan.Defs.Signal.Phase.0.Chan.Defs.Signal.realizeZeroStage → Chan.Defs.Level.Stage → Chan.Defs.Level.Stage.mk → Chan.Defs.Alt.Seg → Chan.Defs.Alt.Seg.mk

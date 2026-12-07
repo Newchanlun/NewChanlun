@@ -1,0 +1,2040 @@
+每行依次给出引用者、所属模块、是否在其类型中直接出现、引用者是否 theorem。取项目类型、定义体、归纳体至构造子，不透开不透明定理证明；没有直接命中不等于没有间接见证。
+
+Chan.Audit.Literal.b7_penDecompUniqueLiteral（2 条）
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral	Chan.Audit.Math.MainlinePenRefutations	true	true
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral_by_f6	Chan.Audit.Math.MainlinePenRefutations	true	true
+
+Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral（1 条）
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penOnlineStateAlwaysSomeLiteral	Chan.Audit.Math.MainlinePenRefutations	true	true
+
+Chan.Defs.Alt.Seg._sizeOf_1（1 条）
+Chan.Defs.Alt.Seg._sizeOf_inst	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.Seg.casesOn（3 条）
+Chan.Defs.Alt.Seg.noConfusion	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.noConfusionType	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.instDecidableEqSeg.decEq.match_1	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.Seg.entry（74 条）
+Chan.Defs.Alt.Seg.entryInside	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.Seg.mapEmb	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.mapEmb._proof_1	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.Seg.mapEmb.eq_1	Chan.Proofs.InterfaceLaws	true	true
+Chan.Defs.Alt.Seg.priceDir?	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.dualSeg	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.dualSeg._proof_1	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.dualSeg.eq_1	Chan.Defs.Center.Center	true	true
+Chan.Defs.Base.parseSegments._proof_1	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments._proof_2	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments.go._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Level.BlockRule.coarsen	Chan.Defs.Level.Rule	false	false
+Chan.Defs.Level.BlockRule.coarsen._proof_2	Chan.Defs.Level.Rule	true	true
+Chan.Defs.Level.BlockRule.coarsen.eq_1	ChanTest.Fm10bParity	true	true
+Chan.Defs.Level.coarsen_ends_inside	Chan.Defs.Level.Rule	true	true
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_1	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.bound	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.casesOn	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.fromSeg	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_2	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.inj	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.injEq	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.noConfusion	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.noConfusionType	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.rec	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.recOn	Chan.Defs.Signal.Phase	true	false
+Chan.Proofs.DirectionReadersDefs.net	Chan.Proofs.DirectionReadersDefs	false	false
+Chan.Proofs.DirectionReadersReachability.searchLead_zigzag_len4_price_eq_close	Chan.Proofs.DirectionReadersReachability	true	true
+Chan.Proofs.DirectionReadersStructure.seg_priceDir?_eq_open_iff	Chan.Proofs.DirectionReadersStructure	true	true
+Chan.Proofs.RealEndpoints.HistoryBoundContig	Chan.Proofs.RealEndpoints	false	false
+Chan.Proofs.RealEndpoints.StageEndpointsAligned	Chan.Proofs.RealEndpoints	false	false
+Chan.Proofs.RealEndpoints.TrueJoined	Chan.Proofs.RealEndpoints	false	false
+Chan.Proofs.RealEndpoints.coarsen_first_endpoints	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.coarsen_preserves_historyBound	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.parseSegments_go_preserves_fields	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.priceDir?_eq_none_iff	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.segDirectedEndpoints	Chan.Proofs.RealEndpoints	false	false
+Chan.Proofs.RealEndpoints.segDirectedEndpoints._proof_1	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.segDirectedEndpoints._proof_2	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.tower_allStages_directedEndpoints	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.SegLand.parseSegments_preserves_fields	Chan.Proofs.SegLandMain	true	true
+ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_D4_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2555BridgeFramesWitnesses.P33.history	ChanTest.Fm2555BridgeFramesWitnesses	true	true
+ChanTest.Fm2555BridgeFramesWitnesses.P49.history	ChanTest.Fm2555BridgeFramesWitnesses	true	true
+ChanTest.Fm2555JoinedFrameWitnesses.history	ChanTest.Fm2555JoinedFrameWitnesses	true	true
+ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory	ChanTest.Fm2555MatrixAndExtraWitnesses	true	true
+ChanTest.Fm2555StructureWitnesses.readPriceBiasUp	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirror	ChanTest.Fm2555StructureWitnesses	true	true
+ChanTest.Fm2555TrendReachabilityWitnesses.joined79Seg	ChanTest.Fm2555TrendReachabilityWitnesses	false	false
+ChanTest.Fm2555TrendReachabilityWitnesses.seeded_joined_79segs_history	ChanTest.Fm2555TrendReachabilityWitnesses	true	true
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined	ChanTest.Fm2556ExtremeRefWitnesses	true	true
+ChanTest.Fm2556ExtremeRefWitnesses.wit_c1_not_implies_window_exit_even_polyline	ChanTest.Fm2556ExtremeRefWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse	ChanTest.SegLandWitnesses	true	true
+_private.Chan.Proofs.DirectionReadersStructure.0.Chan.Proofs.DirectionReadersStructure.StageDirAligned._proof_2	Chan.Proofs.DirectionReadersStructure	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.prices_getElem	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_D4_realEndpoints_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2555BridgeFramesWitnesses.0.ChanTest.Fm2555BridgeFramesWitnesses.P33.history._proof_1_1	ChanTest.Fm2555BridgeFramesWitnesses	true	true
+_private.ChanTest.Fm2555BridgeFramesWitnesses.0.ChanTest.Fm2555BridgeFramesWitnesses.P49.history._proof_1_1	ChanTest.Fm2555BridgeFramesWitnesses	true	true
+_private.ChanTest.Fm2555JoinedFrameWitnesses.0.ChanTest.Fm2555JoinedFrameWitnesses.history._proof_1_1	ChanTest.Fm2555JoinedFrameWitnesses	true	true
+_private.ChanTest.Fm2555MatrixAndExtraWitnesses.0.ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory._proof_1_1	ChanTest.Fm2555MatrixAndExtraWitnesses	true	true
+_private.ChanTest.Fm2555TrendReachabilityWitnesses.0.ChanTest.Fm2555TrendReachabilityWitnesses.seeded_joined_79segs_history._proof_1_1	ChanTest.Fm2555TrendReachabilityWitnesses	true	true
+_private.ChanTest.Fm2556ExtremeRefWitnesses.0.ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined._proof_1_1	ChanTest.Fm2556ExtremeRefWitnesses	true	true
+_private.ChanTest.Fm2556ExtremeRefWitnesses.0.ChanTest.Fm2556ExtremeRefWitnesses.wit_c1_not_implies_window_exit_even_polyline._proof_1_1	ChanTest.Fm2556ExtremeRefWitnesses	true	true
+
+Chan.Defs.Alt.Seg.entryInside（8 条）
+Chan.Defs.Base.parseSegments._proof_1	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments._proof_2	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments.go._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Signal.DirectedEndpoints.fromSeg	Chan.Defs.Signal.Phase	false	false
+Chan.Proofs.RealEndpoints.segDirectedEndpoints	Chan.Proofs.RealEndpoints	false	false
+ChanTest.Fm2555TrendReachabilityWitnesses.joined79Seg	ChanTest.Fm2555TrendReachabilityWitnesses	false	false
+
+Chan.Defs.Alt.Seg.exit（72 条）
+Chan.Defs.Alt.Seg.exitInside	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.Seg.mapEmb	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.mapEmb._proof_2	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.Seg.mapEmb.eq_1	Chan.Proofs.InterfaceLaws	true	true
+Chan.Defs.Alt.Seg.priceDir?	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.dualSeg	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.dualSeg._proof_2	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.dualSeg.eq_1	Chan.Defs.Center.Center	true	true
+Chan.Defs.Base.parseSegments._proof_1	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments._proof_2	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments.go._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Level.BlockRule.coarsen	Chan.Defs.Level.Rule	false	false
+Chan.Defs.Level.BlockRule.coarsen._proof_3	Chan.Defs.Level.Rule	true	true
+Chan.Defs.Level.BlockRule.coarsen.eq_1	ChanTest.Fm10bParity	true	true
+Chan.Defs.Level.coarsen_ends_inside	Chan.Defs.Level.Rule	true	true
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_1	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.bound	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.casesOn	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.fromSeg	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_2	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.inj	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.injEq	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.noConfusion	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.noConfusionType	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.rec	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.recOn	Chan.Defs.Signal.Phase	true	false
+Chan.Proofs.DirectionReadersDefs.net	Chan.Proofs.DirectionReadersDefs	false	false
+Chan.Proofs.DirectionReadersReachability.searchLead_zigzag_len4_price_eq_close	Chan.Proofs.DirectionReadersReachability	true	true
+Chan.Proofs.DirectionReadersStructure.seg_priceDir?_eq_open_iff	Chan.Proofs.DirectionReadersStructure	true	true
+Chan.Proofs.RealEndpoints.HistoryBoundContig	Chan.Proofs.RealEndpoints	false	false
+Chan.Proofs.RealEndpoints.StageEndpointsAligned	Chan.Proofs.RealEndpoints	false	false
+Chan.Proofs.RealEndpoints.TrueJoined	Chan.Proofs.RealEndpoints	false	false
+Chan.Proofs.RealEndpoints.coarsen_first_endpoints	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.coarsen_preserves_historyBound	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.parseSegments_go_preserves_fields	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.priceDir?_eq_none_iff	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.segDirectedEndpoints	Chan.Proofs.RealEndpoints	false	false
+Chan.Proofs.RealEndpoints.segDirectedEndpoints._proof_1	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.segDirectedEndpoints._proof_2	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.tower_allStages_directedEndpoints	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.SegLand.parseSegments_preserves_fields	Chan.Proofs.SegLandMain	true	true
+ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_D4_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2555BridgeFramesWitnesses.P33.history	ChanTest.Fm2555BridgeFramesWitnesses	true	true
+ChanTest.Fm2555BridgeFramesWitnesses.P49.history	ChanTest.Fm2555BridgeFramesWitnesses	true	true
+ChanTest.Fm2555JoinedFrameWitnesses.history	ChanTest.Fm2555JoinedFrameWitnesses	true	true
+ChanTest.Fm2555StructureWitnesses.readPriceBiasUp	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirror	ChanTest.Fm2555StructureWitnesses	true	true
+ChanTest.Fm2555TrendReachabilityWitnesses.joined79Seg	ChanTest.Fm2555TrendReachabilityWitnesses	false	false
+ChanTest.Fm2555TrendReachabilityWitnesses.seeded_joined_79segs_history	ChanTest.Fm2555TrendReachabilityWitnesses	true	true
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined	ChanTest.Fm2556ExtremeRefWitnesses	true	true
+ChanTest.Fm2556ExtremeRefWitnesses.wit_c1_not_implies_window_exit_even_polyline	ChanTest.Fm2556ExtremeRefWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse	ChanTest.SegLandWitnesses	true	true
+_private.Chan.Proofs.DirectionReadersStructure.0.Chan.Proofs.DirectionReadersStructure.StageDirAligned._proof_2	Chan.Proofs.DirectionReadersStructure	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.prices_getElem	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_D4_realEndpoints_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2555BridgeFramesWitnesses.0.ChanTest.Fm2555BridgeFramesWitnesses.P33.history._proof_1_1	ChanTest.Fm2555BridgeFramesWitnesses	true	true
+_private.ChanTest.Fm2555BridgeFramesWitnesses.0.ChanTest.Fm2555BridgeFramesWitnesses.P49.history._proof_1_1	ChanTest.Fm2555BridgeFramesWitnesses	true	true
+_private.ChanTest.Fm2555JoinedFrameWitnesses.0.ChanTest.Fm2555JoinedFrameWitnesses.history._proof_1_1	ChanTest.Fm2555JoinedFrameWitnesses	true	true
+_private.ChanTest.Fm2555TrendReachabilityWitnesses.0.ChanTest.Fm2555TrendReachabilityWitnesses.seeded_joined_79segs_history._proof_1_1	ChanTest.Fm2555TrendReachabilityWitnesses	true	true
+_private.ChanTest.Fm2556ExtremeRefWitnesses.0.ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined._proof_1_1	ChanTest.Fm2556ExtremeRefWitnesses	true	true
+_private.ChanTest.Fm2556ExtremeRefWitnesses.0.ChanTest.Fm2556ExtremeRefWitnesses.wit_c1_not_implies_window_exit_even_polyline._proof_1_1	ChanTest.Fm2556ExtremeRefWitnesses	true	true
+
+Chan.Defs.Alt.Seg.exitInside（8 条）
+Chan.Defs.Base.parseSegments._proof_1	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments._proof_2	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments.go._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Signal.DirectedEndpoints.fromSeg	Chan.Defs.Signal.Phase	false	false
+Chan.Proofs.RealEndpoints.segDirectedEndpoints	Chan.Proofs.RealEndpoints	false	false
+ChanTest.Fm2555TrendReachabilityWitnesses.joined79Seg	ChanTest.Fm2555TrendReachabilityWitnesses	false	false
+
+Chan.Defs.Alt.Seg.mapEmb（48 条）
+Chan.Defs.Alt.AltSeq.mapEmb	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.AltSeq.mapEmb._proof_1	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.Seg.mapEmb.eq_1	Chan.Proofs.InterfaceLaws	true	true
+Chan.Defs.Level.checkStageInterfaceLaws	Chan.Defs.Level.Rule	false	false
+Chan.Defs.Level.checkStageInterfaceLaws.eq_1	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.CleanSplit.canSeedCenter_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanNineAt_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitClass_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitConfirmed_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitScore_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_mapEmb._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.InterfaceLaws.LawOrderInvariant	Chan.Proofs.InterfaceLaws	false	false
+Chan.Proofs.InterfaceLaws.atCarryCap_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.blockExtWithin_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.carryClass_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.carryScore_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.carrySeed?_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.centerMapEmb	Chan.Proofs.InterfaceLaws	false	false
+Chan.Proofs.InterfaceLaws.centerMapEmb._proof_1	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.centerMapEmb._proof_3	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.centerMapEmb.eq_1	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.centerMapEmb_cover	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.coarsen_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.completesUncapped_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.departureIndex?_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.earlyTimingPullback_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.extRun_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.firstBreakOrExpand?_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.firstOnlineBreakOrExpand?_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.firstSeedFrom_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.firstShapeIndex?_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.hasExpansionAfter_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.mapSeg_seedBounds	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.nineAt_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.nineEnd?_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.seg_mapEmb_inj	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.thirdAt_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.thirdShapeAt_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.window?_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.zSegs_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.RealEndpoints.priceDir?_mapEmb	Chan.Proofs.RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.pricesQ	ChanTest.Fm2500RealEndpoints	false	false
+ChanTest.Fm2500RealEndpoints.pricesQ.eq_1	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.quadSegsQ	ChanTest.Fm2500RealEndpoints	false	false
+ChanTest.Fm2500RealEndpoints.quadSegsQ.eq_1	ChanTest.Fm2500RealEndpoints	true	true
+
+Chan.Defs.Alt.Seg.mapEmb._proof_1（2 条）
+Chan.Defs.Alt.Seg.mapEmb	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.mapEmb.eq_1	Chan.Proofs.InterfaceLaws	true	true
+
+Chan.Defs.Alt.Seg.mapEmb._proof_2（2 条）
+Chan.Defs.Alt.Seg.mapEmb	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.mapEmb.eq_1	Chan.Proofs.InterfaceLaws	true	true
+
+Chan.Defs.Alt.Seg.mk（51 条）
+Chan.Defs.Alt.Seg	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.casesOn	Chan.Defs.Alt.Basic	true	false
+Chan.Defs.Alt.Seg.mapEmb	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.mapEmb.eq_1	Chan.Proofs.InterfaceLaws	true	true
+Chan.Defs.Alt.Seg.mk._flat_ctor	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.mk.congr_simp	Chan.Defs.Center.Center	true	true
+Chan.Defs.Alt.Seg.mk.inj	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.Seg.mk.injEq	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.Seg.mk.noConfusion	Chan.Defs.Alt.Basic	true	false
+Chan.Defs.Alt.Seg.mk.sizeOf_spec	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.Seg.ofBounds	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.ofBounds.eq_1	ChanTest.DynamicsCrossingWitnesses	true	true
+Chan.Defs.Alt.Seg.rec	Chan.Defs.Alt.Basic	true	false
+Chan.Defs.Alt.Seg.recOn	Chan.Defs.Alt.Basic	true	false
+Chan.Defs.Alt.dualSeg	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.dualSeg.eq_1	Chan.Defs.Center.Center	true	true
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_2	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_3	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_4	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_5	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_6	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_7	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.instDecidableEqSeg.decEq.match_1	Chan.Defs.Alt.Basic	true	false
+Chan.Defs.Base.Segment.toSeg	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.alternateRanges._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.alternateRanges._proof_6	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.alternateRanges._proof_8	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.alternateRanges._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.alternateRanges._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments._proof_1	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments._proof_2	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments.go._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Level.BlockRule.coarsen	Chan.Defs.Level.Rule	false	false
+Chan.Defs.Level.BlockRule.coarsen.eq_1	ChanTest.Fm10bParity	true	true
+ChanTest.Closeout2320Regressions.mkSeg	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.reversedEndSeg	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.wickSeg	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Witnesses.mkStepSeg	ChanTest.Closeout2320Witnesses	false	false
+ChanTest.Fm2500RealEndpoints.mkQuadSeg	ChanTest.Fm2500RealEndpoints	false	false
+ChanTest.Fm2555BridgeFramesWitnesses.P33.seg	ChanTest.Fm2555BridgeFramesWitnesses	false	false
+ChanTest.Fm2555BridgeFramesWitnesses.P49.seg	ChanTest.Fm2555BridgeFramesWitnesses	false	false
+ChanTest.Fm2555JoinedFrameWitnesses.seg	ChanTest.Fm2555JoinedFrameWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.d0FlatSteps	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.flatSeg	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.mkSegInt	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.mkSegRat	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555TrendReachabilityWitnesses.joined79Seg	ChanTest.Fm2555TrendReachabilityWitnesses	false	false
+ChanTest.Fm2555TrendReachabilityWitnesses.seeded37BaseSeg	ChanTest.Fm2555TrendReachabilityWitnesses	false	false
+
+Chan.Defs.Alt.Seg.mk._flat_ctor（0 条）
+
+Chan.Defs.Alt.Seg.mk.congr_simp（0 条）
+
+Chan.Defs.Alt.Seg.mk.inj（0 条）
+
+Chan.Defs.Alt.Seg.mk.injEq（0 条）
+
+Chan.Defs.Alt.Seg.mk.noConfusion（0 条）
+
+Chan.Defs.Alt.Seg.mk.sizeOf_spec（0 条）
+
+Chan.Defs.Alt.Seg.noConfusion（1 条）
+Chan.Defs.Alt.Seg.mk.noConfusion	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.Seg.noConfusionType（1 条）
+Chan.Defs.Alt.Seg.noConfusion	Chan.Defs.Alt.Basic	true	false
+
+Chan.Defs.Alt.Seg.ofBounds（27 条）
+Chan.Defs.Alt.Seg.ofBounds.congr_simp	ChanTest.Fm2500RealEndpoints	true	true
+Chan.Defs.Alt.Seg.ofBounds.eq_1	ChanTest.DynamicsCrossingWitnesses	true	true
+Chan.Proofs.CanonicalTower.prices	Chan.Proofs.CanonicalTowerExistence	false	false
+Chan.Proofs.CanonicalTower.prices.eq_1	ChanTest.Fm2500RealEndpoints	true	true
+Chan.Proofs.Fm10bExpandBranch.mkSegI	Chan.Proofs.Fm10bExpandBranch	false	false
+ChanTest.CleanSplitWitnesses.segsOfSpecs	ChanTest.CleanSplitWitnesses	false	false
+ChanTest.Closeout2322Regressions.Paper.legSeg	ChanTest.Closeout2322Regressions	false	false
+ChanTest.Closeout2322Regressions.leg	ChanTest.Closeout2322Regressions	false	false
+ChanTest.Closeout2322Regressions.w6	ChanTest.Closeout2322Regressions	true	true
+ChanTest.Closeout2322Regressions.w6._proof_10	ChanTest.Closeout2322Regressions	true	true
+ChanTest.Closeout2322Witnesses.mkBoundSeg	ChanTest.Closeout2322Witnesses	false	false
+ChanTest.DynamicsCrossingWitnesses.mkEdge	ChanTest.DynamicsCrossingWitnesses	false	false
+ChanTest.DynamicsCrossingWitnesses.mkEdge.eq_1	ChanTest.DynamicsCrossingWitnesses	true	true
+ChanTest.Fm10bChoiceCases.seg	ChanTest.Fm10bChoiceCases	false	false
+ChanTest.Fm10bParity.counterRow	ChanTest.Fm10bParity	false	false
+ChanTest.Fm10bParity.counterRow._proof_11	ChanTest.Fm10bParity	true	true
+ChanTest.Fm2556ExtremeRefWitnesses.mkSegP	ChanTest.Fm2556ExtremeRefWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.mkSeg2	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.altSegAt	ChanTest.Fm2556NestedAndLimitsWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.altSegAt.eq_1	ChanTest.Fm2556NestedAndLimitsWitnesses	true	true
+ChanTest.Fm2556NestedAndLimitsWitnesses.gapSeg	ChanTest.Fm2556NestedAndLimitsWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.gapSeg.eq_1	ChanTest.Fm2556NestedAndLimitsWitnesses	true	true
+ChanTest.Fm2556NestedAndLimitsWitnesses.mkSeg3	ChanTest.Fm2556NestedAndLimitsWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.mkTrivialSeg	ChanTest.Fm2556NestedAndLimitsWitnesses	false	false
+ChanTest.Fm2556SmallToBigWitnesses.mkSeg5	ChanTest.Fm2556SmallToBigWitnesses	false	false
+_private.ChanTest.Closeout2322Regressions.0.ChanTest.Closeout2322Regressions.w6._proof_1_1	ChanTest.Closeout2322Regressions	true	true
+_private.ChanTest.Closeout2322Regressions.0.ChanTest.Closeout2322Regressions.w6._proof_9	ChanTest.Closeout2322Regressions	true	true
+
+Chan.Defs.Alt.Seg.priceDir?（45 条）
+Chan.Defs.Dynamics.DivGeometry.consolWindowPair	Chan.Defs.Dynamics.Divergence	false	false
+Chan.Defs.Dynamics.DivGeometry.leaveAt	Chan.Defs.Dynamics.Divergence	false	false
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_1	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.casesOn	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.directed	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.inj	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.injEq	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.noConfusion	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.noConfusionType	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.rec	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.recOn	Chan.Defs.Signal.Phase	true	false
+Chan.Proofs.DirectionReadersDefs.readPrice	Chan.Proofs.DirectionReadersDefs	false	false
+Chan.Proofs.DirectionReadersReachability.searchLead_zigzag_len4_price_eq_close	Chan.Proofs.DirectionReadersReachability	true	true
+Chan.Proofs.DirectionReadersStructure.depth0_all_seven_agree_of_aligned	Chan.Proofs.DirectionReadersStructure	true	true
+Chan.Proofs.DirectionReadersStructure.seg_priceDir?_eq_open_iff	Chan.Proofs.DirectionReadersStructure	true	true
+Chan.Proofs.DirectionReadersStructure.segment_toSeg_priceDir?	Chan.Proofs.DirectionReadersStructure	true	true
+Chan.Proofs.DirectionReadersStructure.tower_all_seven_agree_on_odd_aligned	Chan.Proofs.DirectionReadersStructure	true	true
+Chan.Proofs.RealEndpoints.priceDir?_dualSeg	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.priceDir?_eq_none_iff	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.priceDir?_mapEmb	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.segDirectedEndpoints._proof_1	Chan.Proofs.RealEndpoints	true	true
+ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable	ChanTest.Closeout2320Witnesses	true	true
+ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable	ChanTest.Closeout2320Witnesses	true	true
+ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry	ChanTest.Closeout2322Witnesses	true	true
+ChanTest.Fm2500RealEndpoints.wit_A6_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_A7_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_D4_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open	ChanTest.Fm2555StructureWitnesses	true	true
+ChanTest.Fm2555StructureWitnesses.odd5_zigzag_lead_price_opp_open	ChanTest.Fm2555StructureWitnesses	true	true
+ChanTest.Fm2555StructureWitnesses.shortest4_all_three_distinct	ChanTest.Fm2555StructureWitnesses	true	true
+ChanTest.Fm2555StructureWitnesses.shortest4_open_eq_price_ne_close	ChanTest.Fm2555StructureWitnesses	true	true
+_private.ChanTest.Closeout2322Witnesses.0.ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry._proof_1_1	ChanTest.Closeout2322Witnesses	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_A6_realEndpoints_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_A7_realEndpoints_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_D4_realEndpoints_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame._proof_1_3	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame._proof_1_5	ChanTest.Fm2500RealEndpoints	true	true
+
+Chan.Defs.Alt.Seg.rec（3 条）
+Chan.Defs.Alt.Seg._sizeOf_1	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.casesOn	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.Seg.recOn	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.Seg.recOn（0 条）
+
+Chan.Defs.Alt.dualSeg（66 条）
+Chan.Defs.Alt.dualAltSeq	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.dualAltSeq._proof_1	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.dualAltSeq._proof_3	Chan.Defs.Alt.Basic	true	true
+Chan.Defs.Alt.dualSeg.eq_1	Chan.Defs.Center.Center	true	true
+Chan.Defs.Center.dual	Chan.Defs.Center.Center	false	false
+Chan.Defs.Center.dual._proof_1	Chan.Defs.Center.Center	true	true
+Chan.Defs.Center.dual._proof_2	Chan.Defs.Center.Center	true	true
+Chan.Defs.Center.dual.eq_1	Chan.Proofs.InterfaceLaws	true	true
+Chan.Defs.Level.checkStageInterfaceLaws	Chan.Defs.Level.Rule	false	false
+Chan.Defs.Level.checkStageInterfaceLaws.eq_1	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.CleanSplit.canSeedCenter_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanNineAt_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitClass_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitConfirmed_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitScore_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_dual._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.DirectionReadersStructure.IsDualDecomp.casesOn	Chan.Proofs.DirectionReadersStructure	true	false
+Chan.Proofs.DirectionReadersStructure.IsDualDecomp.mk	Chan.Proofs.DirectionReadersStructure	true	false
+Chan.Proofs.DirectionReadersStructure.IsDualDecomp.mk._flat_ctor	Chan.Proofs.DirectionReadersStructure	true	false
+Chan.Proofs.DirectionReadersStructure.IsDualDecomp.rec	Chan.Proofs.DirectionReadersStructure	true	false
+Chan.Proofs.DirectionReadersStructure.IsDualDecomp.recOn	Chan.Proofs.DirectionReadersStructure	true	false
+Chan.Proofs.DirectionReadersStructure.IsDualDecomp.stepsEq	Chan.Proofs.DirectionReadersStructure	true	true
+Chan.Proofs.InterfaceLaws.LawMirrorInvariant	Chan.Proofs.InterfaceLaws	false	false
+Chan.Proofs.InterfaceLaws.atCarryCap_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.blockExtWithin_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.carryClass_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.carryScore_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.carrySeed?_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.coarsen_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.completesUncapped_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.departureIndex?_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.dualSeg_inj	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.dualSeg_seedBounds	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.dual_cover	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.earlyTimingPullback_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.extRun_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.firstBreakOrExpand?_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.firstOnlineBreakOrExpand?_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.firstSeedFrom_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.firstShapeIndex?_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.hasExpansionAfter_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.nineAt_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.nineEnd?_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.thirdAt_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.thirdShapeAt_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.window?_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.zSegs_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.RealEndpoints.priceDir?_dualSeg	Chan.Proofs.RealEndpoints	true	true
+ChanTest.Fm10dBaseRegressions.baseDownOK	ChanTest.Fm10dBaseRegressions	false	false
+ChanTest.Fm10dBaseRegressions.segDualOK	ChanTest.Fm10dBaseRegressions	false	false
+ChanTest.Fm10dBaseRegressions.w13_segmentBase_w12a_end_to_end	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressions.w13_segmentBase_w9_end_to_end	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressions.w14_fractalDirectBase_policies_and_dual	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressions.w15_klineOverlapBase_empty_and_w14_dual	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressions.w16_tickBase_spans_and_dual	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressionsB.rewindSegmentsOK	ChanTest.Fm10dBaseRegressionsB	false	false
+ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirror	ChanTest.Fm2555StructureWitnesses	true	true
+_private.Chan.Proofs.DirectionReadersStructure.0.Chan.Proofs.DirectionReadersStructure.dualCenter_extendsWith	Chan.Proofs.DirectionReadersStructure	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w13_segmentBase_w12a_end_to_end._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w13_segmentBase_w9_end_to_end._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w14_fractalDirectBase_policies_and_dual._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w15_klineOverlapBase_empty_and_w14_dual._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w16_tickBase_spans_and_dual._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+
+Chan.Defs.Alt.dualSeg._proof_1（2 条）
+Chan.Defs.Alt.dualSeg	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.dualSeg.eq_1	Chan.Defs.Center.Center	true	true
+
+Chan.Defs.Alt.dualSeg._proof_2（2 条）
+Chan.Defs.Alt.dualSeg	Chan.Defs.Alt.Basic	false	false
+Chan.Defs.Alt.dualSeg.eq_1	Chan.Defs.Center.Center	true	true
+
+Chan.Defs.Alt.dualSeg.eq_1（0 条）
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq（1 条）
+Chan.Defs.Alt.instDecidableEqSeg	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_1（1 条）
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_2（1 条）
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_3（1 条）
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_4（1 条）
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_5（1 条）
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_6（1 条）
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq._proof_7（1 条）
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Alt.instDecidableEqSeg.decEq.match_1（1 条）
+Chan.Defs.Alt.instDecidableEqSeg.decEq	Chan.Defs.Alt.Basic	false	false
+
+Chan.Defs.Base.Segment.toSeg（24 条）
+Chan.Defs.Base.parseSegments	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.standardizeSegment	Chan.Defs.Base.Segment	false	false
+Chan.Proofs.DirectionReadersStructure.segment_toSeg_priceDir?	Chan.Proofs.DirectionReadersStructure	true	true
+Chan.Proofs.SegLand.nonmainRefParseSegments	Chan.Proofs.SegLandMain	false	false
+Chan.Proofs.SegLand.parsePens_main_rawValid_and_extrema	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.parsePens_main_wellformed_and_parseSegments_eq	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.parseSegments_main_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_nonmain_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_preserves_fields	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_three_nonmain_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.pipeline_main_rawValid_and_extrema	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.pipeline_main_wellformed_and_m4_exact	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.pipeline_nonmain_m4_exact	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.segmentTrace_main_toSeg_extrema	Chan.Proofs.SegLandMain	true	true
+ChanTest.SegLandCases.segland_main_lesson79_actual_highs	ChanTest.SegLandCases	true	true
+ChanTest.SegLandWitnesses.witness_lesson81_2g_four_properties_and_oob	ChanTest.SegLandWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_sample79_four_properties_and_oob	ChanTest.SegLandWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_1	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_3	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_5	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_7	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_9	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse._proof_1_3	ChanTest.SegLandWitnesses	true	true
+
+Chan.Defs.Base.Segment.toSeg._proof_1（2 条）
+Chan.Defs.Base.Segment.toSeg	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.Segment.toSeg._proof_3	Chan.Defs.Base.Segment	true	true
+
+Chan.Defs.Base.Segment.toSeg._proof_2（1 条）
+Chan.Defs.Base.Segment.toSeg	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.Segment.toSeg._proof_3（1 条）
+Chan.Defs.Base.Segment.toSeg	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.alternateRanges._f（1 条）
+Chan.Defs.Base.alternateRanges	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.alternateRanges._proof_2（1 条）
+Chan.Defs.Base.alternateRanges._sunfold	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.alternateRanges._proof_3（1 条）
+Chan.Defs.Base.alternateRanges._sunfold	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.alternateRanges._proof_6（4 条）
+Chan.Defs.Base.alternateRanges._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.alternateRanges._proof_8	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.alternateRanges._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.alternateRanges._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.alternateRanges._proof_8（3 条）
+Chan.Defs.Base.alternateRanges._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.alternateRanges._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.alternateRanges._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.alternateRanges._sunfold（0 条）
+
+Chan.Defs.Base.alternateRanges._unsafe_rec（1 条）
+Chan.Defs.Base.alternateRanges._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.alternateRanges_ends_inside（4 条）
+Chan.Defs.Base.alternateRanges._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.alternateRanges._proof_6	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.alternateRanges._proof_8	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.alternateRanges._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.atTimeMain（12 条）
+Chan.Defs.Base.atTimeMain.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.atTimeMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.nextSegment	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.nextSegment.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain.eq_def	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_walkMain_eq_filterMap_modelWalk._f	Chan.Proofs.SegLandMain	false	false
+_private.Chan.Proofs.SegLandMain.0.Chan.Proofs.SegLand.atTimeMain_eq_map_modelAtTime	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Proofs.SegLand.winnerMain_eq_map_modelWinner	Chan.Proofs.SegLandMain	true	true
+
+Chan.Defs.Base.atTimeMain.match_1（2 条）
+Chan.Defs.Base.atTimeMain	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.atTimeMain.eq_2	Chan.Proofs.SegLandMain	true	true
+
+Chan.Defs.Base.atTimeMain.match_3（2 条）
+Chan.Defs.Base.atTimeMain	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.atTimeMain.eq_2	Chan.Proofs.SegLandMain	true	true
+
+Chan.Defs.Base.atTimeMain.match_5（2 条）
+Chan.Defs.Base.atTimeMain	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.atTimeMain.eq_2	Chan.Proofs.SegLandMain	true	true
+
+Chan.Defs.Base.atTimeMain.match_7（2 条）
+Chan.Defs.Base.atTimeMain	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.atTimeMain.eq_2	Chan.Proofs.SegLandMain	true	true
+
+Chan.Defs.Base.editConfirmOnce（26 条）
+Chan.Defs.Base.editConfirmOnce._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce.eq_1	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.editConfirmOnce.eq_2	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.editConfirmOnce.eq_3	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.editConfirmOnce.eq_4	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.editConfirmOnce.eq_def	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.segmentTrace.walkMain._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain.eq_def	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.editConfirmOnce_append	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.editConfirmOnce_even	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.editConfirmOnce_good	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.editConfirmOnce_len	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.editConfirmOnce_zero_cons	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.modelReduceB1	Chan.Proofs.SegLandModel	false	false
+Chan.Proofs.SegLand.modelReduceB1.eq_1	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.segmentTrace_walkMain_eq_filterMap_modelWalk._f	Chan.Proofs.SegLandMain	false	false
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.modelReduceB1_len_step._proof_1_3	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Proofs.SegLand.editConfirmOnce_len._proof_1_7	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.editConfirmOnce_get_endpoints_u	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.editConfirmOnce_get_endpoints_u._proof_1_6	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.penMapInv_modelReduceB1._proof_1_3	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.penMapInv_modelReduceB1._proof_1_8	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.penMapInv_modelReduceB1._proof_1_9	Chan.Proofs.SegLandStability	true	true
+
+Chan.Defs.Base.editConfirmOnce._f（1 条）
+Chan.Defs.Base.editConfirmOnce	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.editConfirmOnce._sunfold（0 条）
+
+Chan.Defs.Base.editConfirmOnce._unsafe_rec（1 条）
+Chan.Defs.Base.editConfirmOnce._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.editConfirmOnce.match_1（8 条）
+Chan.Defs.Base.editConfirmOnce._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce.eq_2	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.editConfirmOnce.eq_def	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_1.eq_1	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_1.eq_2	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_1.splitter	Chan.Proofs.SegLandModel	false	false
+
+Chan.Defs.Base.editConfirmOnce.match_3（6 条）
+Chan.Defs.Base.editConfirmOnce._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce.eq_def	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_3.eq_1	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_3.eq_2	Chan.Proofs.SegLandModel	true	true
+
+Chan.Defs.Base.editConfirmOnce.match_5（15 条）
+Chan.Defs.Base.editConfirmOnce._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce.eq_4	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.editConfirmOnce.eq_def	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.segmentTrace.walkMain._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain.eq_def	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_walkMain_eq_filterMap_modelWalk._f	Chan.Proofs.SegLandMain	false	false
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.editConfirmOnce.match_5.eq_1	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.editConfirmOnce.match_5.splitter	Chan.Proofs.SegLandMain	false	false
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_5.eq_1	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_5.splitter	Chan.Proofs.SegLandModel	false	false
+
+Chan.Defs.Base.editConfirmOnce.match_7（8 条）
+Chan.Defs.Base.editConfirmOnce._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce.eq_def	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_7.eq_1	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_7.eq_2	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_7.eq_3	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Defs.Base.editConfirmOnce.match_7.splitter	Chan.Proofs.SegLandModel	false	false
+
+Chan.Defs.Base.markFirstAbsorb（29 条）
+Chan.Defs.Base.atTimeMain	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.atTimeMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.markFirstAbsorb._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.markFirstAbsorb.eq_1	Chan.Proofs.SegLandBase	true	true
+Chan.Defs.Base.markFirstAbsorb.eq_2	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.locate_land_all	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.markFirstAbsorb_even	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.markFirstAbsorb_le	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.modelCutAt	Chan.Proofs.SegLandModel	false	false
+Chan.Proofs.SegLand.modelCutAt.eq_1	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.modelCutAt_located	Chan.Proofs.SegLandBase	true	true
+ChanTest.SegLandWitnesses.witness_tie_auxiliary_facts	ChanTest.SegLandWitnesses	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.locate_land_aux	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.markFirstAbsorb_le._proof_1_6	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.markFirstAbsorb_le._proof_1_8	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.markFirstAbsorb_valid	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.modelCutAt_bounds._proof_1_3	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.modelCutAt_bounds._proof_1_5	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.modelCutAt_bounds._proof_1_6	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.modelCutAt_even_chain._proof_1_2	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.modelWinner_extract._proof_1_23	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.markFirstAbsorb_mono	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.markFirstAbsorb_reaches_s	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.markFirstAbsorb_reaches_s._proof_1_2	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.markFirstAbsorb_reaches_s._proof_1_4	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.modelWalk_rawValidAll._proof_1_39	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.segLand_step_extract._proof_1_6	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.segLand_step_extract._proof_1_7	Chan.Proofs.SegLandStability	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_tie_auxiliary_facts._proof_1_1	ChanTest.SegLandWitnesses	true	true
+
+Chan.Defs.Base.markFirstAbsorb._f（1 条）
+Chan.Defs.Base.markFirstAbsorb	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.markFirstAbsorb._sunfold（0 条）
+
+Chan.Defs.Base.markFirstAbsorb._unsafe_rec（1 条）
+Chan.Defs.Base.markFirstAbsorb._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.nextSegment（10 条）
+Chan.Defs.Base.nextSegment.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.nextSegment.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walk._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walk._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walk._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walk.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walk.eq_def	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.nextSegment_eq_nonmainRef_of_ne_main	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Proofs.SegLand.nextSegment_nonmain_spec	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Proofs.SegLand.walk_eq_nonmainRef_of_ne_main._f	Chan.Proofs.SegLandMain	false	false
+
+Chan.Defs.Base.nextSegment.match_1（5 条）
+Chan.Defs.Base.nextSegment	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.nextSegment.eq_1	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.nextSegment.match_1.eq_1	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.nextSegment.match_1.eq_2	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.nextSegment.match_1.splitter	Chan.Proofs.SegLandMain	false	false
+
+Chan.Defs.Base.nextSegment.match_3（4 条）
+Chan.Defs.Base.nextSegment	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.nextSegment.eq_1	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.nextSegment.match_3.eq_1	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.nextSegment.match_3.eq_2	Chan.Proofs.SegLandMain	true	true
+
+Chan.Defs.Base.nextSegment.match_5（1 条）
+Chan.Defs.Base.nextSegment	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.observeBreakMain（14 条）
+Chan.Defs.Base.observeBreakMain._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.observeBreakMain.eq_1	Chan.Proofs.SegLandBase	true	true
+Chan.Defs.Base.observeBreakMain.eq_2	Chan.Proofs.SegLandBase	true	true
+Chan.Defs.Base.observeBreakMain.eq_def	Chan.Proofs.SegLandBase	true	true
+Chan.Defs.Base.segmentBreak	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentBreak.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.observeBreakMain_kind	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.observeBreakMain_noGap_eq_scanLand	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.short_obsLand_none	Chan.Proofs.SegLandBase	true	true
+ChanTest.SegLandWitnesses.witness_tie_auxiliary_facts	ChanTest.SegLandWitnesses	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.observeBreakMain_aux	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.observeBreakMain_first_advances_none	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.secondFractal_two_none_land	Chan.Proofs.SegLandStability	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_tie_auxiliary_facts._proof_1_1	ChanTest.SegLandWitnesses	true	true
+
+Chan.Defs.Base.observeBreakMain._f（1 条）
+Chan.Defs.Base.observeBreakMain	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.observeBreakMain._sunfold（0 条）
+
+Chan.Defs.Base.observeBreakMain._unsafe_rec（1 条）
+Chan.Defs.Base.observeBreakMain._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.parseSegments（27 条）
+Chan.Defs.Base.segmentBase	Chan.Defs.Base.Instance	false	false
+Chan.Defs.Base.segmentBase.eq_1	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.parsePens_main_wellformed_and_parseSegments_eq	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.parseSegments_eq_nil_of_le	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_eq_nonmainRef_of_ne_main	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_main_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_nonmain_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_preserves_fields	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_three_nonmain_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.three_nonmain_arms_eq_nonmainRef	Chan.Proofs.SegLandMain	true	true
+ChanTest.Closeout2321Regressions.segsView	ChanTest.Closeout2321Regressions	false	false
+ChanTest.Fm10dBaseRegressions.segDualOK	ChanTest.Fm10dBaseRegressions	false	false
+ChanTest.Fm10dBaseRegressions.w12_parseSegments_main_cases	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressions.w9Pivot_parseSegments_configs	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressions.w9_parseSegments_strict_vs_relaxed	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressionsB.rewindSegmentsOK	ChanTest.Fm10dBaseRegressionsB	false	false
+ChanTest.SegLandCases.segland_main_lesson79_actual_highs	ChanTest.SegLandCases	true	true
+ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w12_parseSegments_main_cases._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w9Pivot_parseSegments_configs._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w9_parseSegments_strict_vs_relaxed._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_10	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_2	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_4	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_6	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_8	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse._proof_1_2	ChanTest.SegLandWitnesses	true	true
+
+Chan.Defs.Base.parseSegments._proof_1（4 条）
+Chan.Defs.Base.parseSegments._proof_2	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.parseSegments.go._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.parseSegments._proof_2（3 条）
+Chan.Defs.Base.parseSegments.go._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.parseSegments.go（5 条）
+Chan.Defs.Base.parseSegments	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Proofs.RealEndpoints.parseSegments_go_eq_of_alternating	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.parseSegments_go_preserves_fields	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.SegLand.nonmainRefParseSegments	Chan.Proofs.SegLandMain	false	false
+
+Chan.Defs.Base.parseSegments.go._f（1 条）
+Chan.Defs.Base.parseSegments.go	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.parseSegments.go._sunfold（0 条）
+
+Chan.Defs.Base.parseSegments.go._unsafe_rec（1 条）
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.parseSegments.go.match_1（4 条）
+Chan.Defs.Base.parseSegments	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.parseSegments.go._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.segmentBreak（19 条）
+Chan.Defs.Base.atTimeMain	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.atTimeMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.nextSegment	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.nextSegment.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentBreak.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentBreak.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.modelAtTime	Chan.Proofs.SegLandModel	false	false
+Chan.Proofs.SegLand.modelWinner_base_props	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.modelWinner_extract	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.segmentBreak_eq_nonmainRef_of_ne_main	Chan.Proofs.SegLandMain	true	true
+ChanTest.SegLandWitnesses.witness_tie_auxiliary_facts	ChanTest.SegLandWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_tie_unlinked_latched_confirm	ChanTest.SegLandWitnesses	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.modelWalk_fuel_indep._proof_1_8	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandBase.0.Chan.Proofs.SegLand.modelWalk_fuel_indep._proof_1_9	Chan.Proofs.SegLandBase	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Proofs.SegLand.ofBreak_nonmain	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.segmentBreak_main_first_advances_false	Chan.Proofs.SegLandStability	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_tie_auxiliary_facts._proof_1_1	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_tie_unlinked_latched_confirm._proof_1_1	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_tie_unlinked_latched_confirm._proof_1_2	ChanTest.SegLandWitnesses	true	true
+
+Chan.Defs.Base.segmentTrace（53 条）
+Chan.Defs.Base.parseSegments	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parsePens_main_confirmed_stable_prefix	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.parsePens_main_deterministic	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.parsePens_main_rawValid_and_extrema	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.parsePens_main_wellformed_and_parseSegments_eq	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.parseSegments_main_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_nonmain_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_preserves_fields	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parseSegments_three_nonmain_eq_map_toSeg	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.pipeline_main_confirmed_stable_kline_of_pen_prefix	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.pipeline_main_confirmed_stable_pen_prefix	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.pipeline_main_deterministic	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.pipeline_main_rawValid_and_extrema	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.pipeline_main_wellformed_and_m4_exact	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.pipeline_nonmain_m4_exact	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.segmentTrace_eq_nil_of_le	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_eq_nonmainRef_of_ne_main	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_alternates	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_confirmed_stable_append	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_confirmed_stable_take	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_deterministic	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_eq_modelSegmentTrace	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_eq_nil_of_gt	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_length_eq	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_proj_eq	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_rawValid	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_toSeg_extrema	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_main_wellformed	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_nonmain_alternates	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.three_nonmain_arms_eq_nonmainRef	Chan.Proofs.SegLandMain	true	true
+ChanTest.Fm10dBaseRegressions.w12a_standardizeSegment	ChanTest.Fm10dBaseRegressions	true	true
+ChanTest.Fm10dBaseRegressionsB.endsNoGapThenOpen	ChanTest.Fm10dBaseRegressionsB	false	false
+ChanTest.SegLandCases.mainCuts	ChanTest.SegLandCases	false	false
+ChanTest.SegLandCases.segland_main_lesson79_actual_highs	ChanTest.SegLandCases	true	true
+ChanTest.SegLandWitnesses.witness_lesson81_2g_four_properties_and_oob	ChanTest.SegLandWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_sample79_four_properties_and_oob	ChanTest.SegLandWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_sample79_nonvacuous_all_rules	ChanTest.SegLandWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_tie_unlinked_latched_confirm	ChanTest.SegLandWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.Fm10dBaseRegressions.0.ChanTest.Fm10dBaseRegressions.w12a_standardizeSegment._proof_1_1	ChanTest.Fm10dBaseRegressions	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_1	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_3	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_5	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_7	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandCases.0.ChanTest.SegLandCases.segland_main_lesson79_actual_highs._proof_1_9	ChanTest.SegLandCases	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_lesson81_2g_four_properties_and_oob._proof_1_4	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_lesson81_2g_four_properties_and_oob._proof_1_5	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_sample79_four_properties_and_oob._proof_1_2	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_sample79_nonvacuous_all_rules._proof_1_1	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_tie_unlinked_latched_confirm._proof_1_6	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse._proof_1_1	ChanTest.SegLandWitnesses	true	true
+_private.ChanTest.SegLandWitnesses.0.ChanTest.SegLandWitnesses.witness_unlinked_counterexample_trace_and_parse._proof_1_3	ChanTest.SegLandWitnesses	true	true
+
+Chan.Defs.Base.segmentTrace.walkMain（14 条）
+Chan.Defs.Base.segmentTrace	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain.eq_1	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain.eq_def	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.parsePens_main_deterministic	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.pipeline_main_deterministic	Chan.Proofs.SegLandPipeline	true	true
+Chan.Proofs.SegLand.segmentTrace_main_deterministic	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_walkMain_eq_filterMap_modelWalk	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_walkMain_eq_filterMap_modelWalk._f	Chan.Proofs.SegLandMain	true	false
+Chan.Proofs.SegLand.segmentTrace_walkMain_nil	Chan.Proofs.SegLandMain	true	true
+ChanTest.SegLandWitnesses.witness_lesson81_2g_four_properties_and_oob	ChanTest.SegLandWitnesses	true	true
+ChanTest.SegLandWitnesses.witness_sample79_four_properties_and_oob	ChanTest.SegLandWitnesses	true	true
+
+Chan.Defs.Base.segmentTrace.walkMain._f（1 条）
+Chan.Defs.Base.segmentTrace.walkMain	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.segmentTrace.walkMain._sunfold（0 条）
+
+Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec（1 条）
+Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec	Chan.Defs.Base.Segment	false	false
+
+Chan.Defs.Base.segmentTrace.walkMain.match_1（9 条）
+Chan.Defs.Base.segmentTrace.walkMain._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain.eq_def	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_walkMain_eq_filterMap_modelWalk._f	Chan.Proofs.SegLandMain	false	false
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.segmentTrace.walkMain.match_1.eq_1	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.segmentTrace.walkMain.match_1.eq_2	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.segmentTrace.walkMain.match_1.splitter	Chan.Proofs.SegLandMain	false	false
+
+Chan.Defs.Base.segmentTrace.walkMain.match_3（9 条）
+Chan.Defs.Base.segmentTrace.walkMain._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.segmentTrace.walkMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.segmentTrace.walkMain.eq_def	Chan.Proofs.SegLandMain	true	true
+Chan.Proofs.SegLand.segmentTrace_walkMain_eq_filterMap_modelWalk._f	Chan.Proofs.SegLandMain	false	false
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.segmentTrace.walkMain.match_3.eq_1	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.segmentTrace.walkMain.match_3.eq_2	Chan.Proofs.SegLandMain	true	true
+_private.Chan.Proofs.SegLandMain.0.Chan.Defs.Base.segmentTrace.walkMain.match_3.splitter	Chan.Proofs.SegLandMain	false	false
+
+Chan.Defs.Base.segment_ends_inside（0 条）
+
+Chan.Defs.Base.splicePen?（24 条）
+Chan.Defs.Base.atTimeMain	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.atTimeMain.eq_2	Chan.Proofs.SegLandMain	true	true
+Chan.Defs.Base.editConfirmOnce._f	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._sunfold	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce._unsafe_rec	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.editConfirmOnce.eq_2	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.editConfirmOnce.eq_def	Chan.Proofs.SegLandModel	true	true
+Chan.Defs.Base.splicePen?.eq_1	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.advances_of_no_overlap_sweep1	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.modelCutAt	Chan.Proofs.SegLandModel	false	false
+Chan.Proofs.SegLand.modelCutAt.eq_1	Chan.Proofs.SegLandBase	true	true
+Chan.Proofs.SegLand.modelSweep1	Chan.Proofs.SegLandModel	false	false
+Chan.Proofs.SegLand.modelSweep1.eq_1	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.modelSweep1_cases	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.splice_ends	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.splice_ready	Chan.Proofs.SegLandModel	true	true
+Chan.Proofs.SegLand.step_good	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandModel.0.Chan.Proofs.SegLand.splice_fits	Chan.Proofs.SegLandModel	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.LandInv.casesOn	Chan.Proofs.SegLandStability	true	false
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.LandInv.mk	Chan.Proofs.SegLandStability	true	false
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.LandInv.mk._flat_ctor	Chan.Proofs.SegLandStability	true	false
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.LandInv.rawTail	Chan.Proofs.SegLandStability	true	true
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.LandInv.rec	Chan.Proofs.SegLandStability	true	false
+_private.Chan.Proofs.SegLandStability.0.Chan.Proofs.SegLand.LandInv.recOn	Chan.Proofs.SegLandStability	true	false
+
+Chan.Defs.Base.splicePen?._proof_1（3 条）
+Chan.Defs.Base.splicePen?	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.splicePen?._proof_2	Chan.Defs.Base.Segment	true	true
+Chan.Defs.Base.splicePen?.eq_1	Chan.Proofs.SegLandModel	true	true
+
+Chan.Defs.Base.splicePen?._proof_2（2 条）
+Chan.Defs.Base.splicePen?	Chan.Defs.Base.Segment	false	false
+Chan.Defs.Base.splicePen?.eq_1	Chan.Proofs.SegLandModel	true	true
+
+Chan.Defs.Dynamics.DivGeometry.consolWindowPair（17 条）
+Chan.Defs.Dynamics.ConsolDivEntry	Chan.Defs.Dynamics.Divergence	false	false
+Chan.Defs.Dynamics.ConsolDivRepeat	Chan.Defs.Dynamics.Divergence	false	false
+Chan.Defs.Dynamics.DivGeometry.consolWindows	Chan.Defs.Dynamics.Divergence	false	false
+Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none	Chan.Proofs.DivergenceCloseout	true	true
+Chan.Proofs.DivergenceLimitsInternalBranch.b1_eq_b4_when_entry_window_fails	Chan.Proofs.DivergenceLimitsInternalBranch	true	true
+Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_departure_eq_of_same_singleton	Chan.Proofs.DivergenceLimitsInternalBranch	true	true
+Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_of_length_ge_two	Chan.Proofs.DivergenceLimitsInternalBranch	true	true
+Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_zStart_entry_none	Chan.Proofs.DivergenceLimitsInternalBranch	true	true
+ChanTest.Closeout2322Witnesses.internal_reversal_reachable	ChanTest.Closeout2322Witnesses	true	true
+ChanTest.Fm2556InternalBranchWitnesses.P21.entryRefChanges	ChanTest.Fm2556InternalBranchWitnesses	true	true
+ChanTest.Fm2556InternalBranchWitnesses.P25.multiConnection	ChanTest.Fm2556InternalBranchWitnesses	true	true
+ChanTest.Fm2556InternalBranchWitnesses.confirmedWholeEntry	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.wit_b4_entry_internal_b1235_none	ChanTest.Fm2556InternalBranchWitnesses	true	true
+_private.ChanTest.Closeout2322Witnesses.0.ChanTest.Closeout2322Witnesses.internal_reversal_reachable._proof_1_1	ChanTest.Closeout2322Witnesses	true	true
+_private.ChanTest.Fm2556InternalBranchWitnesses.0.ChanTest.Fm2556InternalBranchWitnesses.P21.entryRefChanges._proof_1_1	ChanTest.Fm2556InternalBranchWitnesses	true	true
+_private.ChanTest.Fm2556InternalBranchWitnesses.0.ChanTest.Fm2556InternalBranchWitnesses.P25.multiConnection._proof_1_1	ChanTest.Fm2556InternalBranchWitnesses	true	true
+_private.ChanTest.Fm2556InternalBranchWitnesses.0.ChanTest.Fm2556InternalBranchWitnesses.wit_b4_entry_internal_b1235_none._proof_1_1	ChanTest.Fm2556InternalBranchWitnesses	true	true
+
+Chan.Defs.Dynamics.DivGeometry.leaveAt（7 条）
+Chan.Defs.Dynamics.DivGeometry.confirmedCase?	Chan.Defs.Dynamics.Divergence	false	false
+Chan.Defs.Dynamics.DivGeometry.consolWindowPair	Chan.Defs.Dynamics.Divergence	false	false
+Chan.Defs.Dynamics.DivGeometry.subBreak	Chan.Defs.Dynamics.Divergence	false	false
+Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith	Chan.Proofs.DivergenceLimitsInternalBranch	false	false
+ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2556InternalBranchWitnesses.confirmedWholeEntry	ChanTest.Fm2556InternalBranchWitnesses	false	false
+_private.Chan.Proofs.DivergenceLimitsInternalBranch.0.Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseSuffix	Chan.Proofs.DivergenceLimitsInternalBranch	false	false
+
+Chan.Defs.Level.BlockRule.coarsen（38 条）
+Chan.Defs.Level.BlockRule.coarsen.eq_1	ChanTest.Fm10bParity	true	true
+Chan.Defs.Level.Stage.ascend	Chan.Defs.Level.Tower	false	false
+Chan.Defs.Level.nineAt	Chan.Defs.Level.CarryNine	false	false
+Chan.Proofs.CanonicalTower.coarsen_exists	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.CanonicalTower.walk_geometry	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.CleanSplit.cleanNine_coarsen_upper_seeds	Chan.Proofs.CleanSplitUpper	true	true
+Chan.Proofs.DirectionReadersReachability.searchLead_zigzag_len4_price_eq_close	Chan.Proofs.DirectionReadersReachability	true	true
+Chan.Proofs.InterfaceLaws.coarsen_dual	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.coarsen_mapEmb	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.InterfaceLaws.coarsen_prefix	Chan.Proofs.InterfaceLaws	true	true
+Chan.Proofs.RealEndpoints.coarsen_first_endpoints	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.coarsen_preserves_historyBound	Chan.Proofs.RealEndpoints	true	true
+Chan.Proofs.RealEndpoints.coarsen_sameDirRange	Chan.Proofs.RealEndpoints	true	true
+ChanTest.Closeout2320Regressions.w9a_coarsen_out_of_bounds	ChanTest.Closeout2320Regressions	true	true
+ChanTest.Fm10bParity.CutRow._sizeOf_1	ChanTest.Fm10bParity	false	false
+ChanTest.Fm10bParity.CutRow.casesOn	ChanTest.Fm10bParity	true	false
+ChanTest.Fm10bParity.CutRow.coarsened	ChanTest.Fm10bParity	true	true
+ChanTest.Fm10bParity.CutRow.mk	ChanTest.Fm10bParity	true	false
+ChanTest.Fm10bParity.CutRow.mk._flat_ctor	ChanTest.Fm10bParity	true	false
+ChanTest.Fm10bParity.CutRow.mk.inj	ChanTest.Fm10bParity	true	true
+ChanTest.Fm10bParity.CutRow.mk.injEq	ChanTest.Fm10bParity	true	true
+ChanTest.Fm10bParity.CutRow.mk.noConfusion	ChanTest.Fm10bParity	true	false
+ChanTest.Fm10bParity.CutRow.mk.sizeOf_spec	ChanTest.Fm10bParity	true	true
+ChanTest.Fm10bParity.CutRow.noConfusion	ChanTest.Fm10bParity	false	false
+ChanTest.Fm10bParity.CutRow.noConfusionType	ChanTest.Fm10bParity	false	false
+ChanTest.Fm10bParity.CutRow.rec	ChanTest.Fm10bParity	true	false
+ChanTest.Fm10bParity.CutRow.recOn	ChanTest.Fm10bParity	true	false
+ChanTest.Fm10bParity.coarsenExists	ChanTest.Fm10bParity	true	true
+ChanTest.Fm10bParity.counterRow._proof_11	ChanTest.Fm10bParity	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Proofs.CleanSplit.coarsen_contains_mem	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Proofs.CleanSplit.coarsen_contains_sub	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Proofs.CleanSplit.coarsen_range_eq	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Proofs.CleanSplit.coarsen_range_indep_dir	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.DirectionReadersStructure.0.Chan.Proofs.DirectionReadersStructure.mapM_coarsen_len_get	Chan.Proofs.DirectionReadersStructure	true	true
+_private.Chan.Proofs.RealEndpoints.0.Chan.Proofs.RealEndpoints.mapM_coarsen_sameDirRange	Chan.Proofs.RealEndpoints	true	true
+_private.Chan.Proofs.RealEndpoints.0.Chan.Proofs.RealEndpoints.mapM_coarsen_spec	Chan.Proofs.RealEndpoints	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.run_single_layer_iff.match_1_1	Chan.Proofs.SameLevelSearchLead	true	false
+_private.ChanTest.Fm10bParity.0.ChanTest.Fm10bParity.singletonCoarse	ChanTest.Fm10bParity	true	true
+
+Chan.Defs.Level.BlockRule.coarsen._proof_1（3 条）
+Chan.Defs.Level.BlockRule.coarsen	Chan.Defs.Level.Rule	false	false
+Chan.Defs.Level.BlockRule.coarsen._proof_3	Chan.Defs.Level.Rule	true	true
+Chan.Defs.Level.BlockRule.coarsen.eq_1	ChanTest.Fm10bParity	true	true
+
+Chan.Defs.Level.BlockRule.coarsen._proof_2（2 条）
+Chan.Defs.Level.BlockRule.coarsen	Chan.Defs.Level.Rule	false	false
+Chan.Defs.Level.BlockRule.coarsen.eq_1	ChanTest.Fm10bParity	true	true
+
+Chan.Defs.Level.BlockRule.coarsen._proof_3（2 条）
+Chan.Defs.Level.BlockRule.coarsen	Chan.Defs.Level.Rule	false	false
+Chan.Defs.Level.BlockRule.coarsen.eq_1	ChanTest.Fm10bParity	true	true
+
+Chan.Defs.Level.CleanSplitState（114 条）
+Chan.Defs.Level.CleanSplitState._sizeOf_1	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState._sizeOf_inst	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.casesOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.ctorElim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.ctorElimType	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.ctorIdx	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.ctorIdx._impl	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.fresh	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.fresh.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.fresh.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.invalid	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.invalid.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.invalid.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.last	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.last.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.last.inj	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.last.injEq	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.last.noConfusion	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.last.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.mid	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.mid.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.mid.inj	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.mid.injEq	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.mid.noConfusion	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.mid.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.noConfusion	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.noConfusionType	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.rec	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.recOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.cleanSplitClass	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitConfirmed	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitConfirmed.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Defs.Level.evalCleanSplitState	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.instDecidableEqCleanSplitState	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_1	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_10	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_11	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_12	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_13	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_14	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_15	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_16	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_17	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_2	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_3	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_4	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_5	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_6	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_7	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_8	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_9	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.stepCleanSplitState	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.stepCleanSplitState.match_3	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.walkCleanSplitState	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.walkCleanSplitState._f	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.walkCleanSplitState._sunfold	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.walkCleanSplitState._unsafe_rec	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.walkCleanSplitState.eq_1	Chan.Proofs.CleanSplitBase	true	true
+Chan.Defs.Level.walkCleanSplitState.eq_2	Chan.Proofs.CleanSplitBase	true	true
+Chan.Defs.Level.walkCleanSplitState.eq_3	Chan.Proofs.CleanSplitBase	true	true
+Chan.Defs.Level.walkCleanSplitState.match_1	Chan.Defs.Level.CleanSplit	true	false
+Chan.Proofs.CleanSplit.CleanSplitState.Valid	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.match_1	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_online_timing_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_walk_expand_carry	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_cons	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_valid	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_dual._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_mapEmb._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_prefix._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_snoc	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_snoc._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_valid	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_valid._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.SameLevelSearchLead.cleanSplitRule_first_block_absorbs_lead	Chan.Proofs.SameLevelSearchLead	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_gate7	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_nonfresh	ChanTest.CleanSplitWitnesses	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_class_zero	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.walkCleanSplitState_dual.match_1_1	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.walkCleanSplitState_mapEmb.match_1_1	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.walkCleanSplitState_prefix.match_1_1	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.walkCleanSplitState_snoc.match_1_1	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.walkCleanSplitState_valid.match_1_1	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitLaws	true	false
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Proofs.CleanSplit.cleanSplitClass_fresh_eq_one_prefix	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Proofs.CleanSplit.cleanSplitClass_fresh_gt9_none	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitUpper	true	false
+
+Chan.Defs.Level.CleanSplitState._sizeOf_1（1 条）
+Chan.Defs.Level.CleanSplitState._sizeOf_inst	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState._sizeOf_inst（4 条）
+Chan.Defs.Level.CleanSplitState.fresh.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.invalid.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.last.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.mid.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+
+Chan.Defs.Level.CleanSplitState.casesOn（7 条）
+Chan.Defs.Level.CleanSplitState.ctorElim	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.ctorIdx	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.noConfusion	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.noConfusionType	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.stepCleanSplitState.match_3	Chan.Defs.Level.CleanSplit	false	false
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.match_1	Chan.Proofs.CleanSplitBase	false	false
+
+Chan.Defs.Level.CleanSplitState.ctorElim（4 条）
+Chan.Defs.Level.CleanSplitState.fresh.elim	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.invalid.elim	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.last.elim	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.mid.elim	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState.ctorElimType（1 条）
+Chan.Defs.Level.CleanSplitState.ctorElim	Chan.Defs.Level.CleanSplit	true	false
+
+Chan.Defs.Level.CleanSplitState.ctorIdx（6 条）
+Chan.Defs.Level.CleanSplitState.ctorElim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.fresh.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.invalid.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.last.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.mid.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.noConfusionType	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState.ctorIdx._impl（0 条）
+
+Chan.Defs.Level.CleanSplitState.fresh（46 条）
+Chan.Defs.Level.CleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.casesOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.ctorElim	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.ctorElimType	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.fresh.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.fresh.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.rec	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.recOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.cleanSplitConfirmed	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitConfirmed.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Defs.Level.evalCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_11	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_15	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_3	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_4	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_5	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_6	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.stepCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.stepCleanSplitState.match_3	Chan.Defs.Level.CleanSplit	true	false
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.eq_2	Chan.Proofs.CleanSplitUpper	true	true
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.match_1	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_online_timing_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_walk_expand_carry	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	false	false
+Chan.Proofs.SameLevelSearchLead.cleanSplitRule_first_block_absorbs_lead	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_class_zero	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitLaws	true	false
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Proofs.CleanSplit.cleanSplitClass_fresh_eq_one_prefix	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Proofs.CleanSplit.cleanSplitClass_fresh_gt9_none	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitUpper	true	false
+
+Chan.Defs.Level.CleanSplitState.fresh.elim（1 条）
+Chan.Defs.Level.CleanSplitState.noConfusionType	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState.fresh.sizeOf_spec（0 条）
+
+Chan.Defs.Level.CleanSplitState.invalid（44 条）
+Chan.Defs.Level.CleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.casesOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.ctorElim	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.ctorElimType	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.invalid.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.invalid.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.rec	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.recOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_10	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_14	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_15	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_16	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_17	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_5	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.stepCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.stepCleanSplitState.match_3	Chan.Defs.Level.CleanSplit	true	false
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.eq_1	Chan.Proofs.CleanSplitUpper	true	true
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.match_1	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.evalCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_prefix._f	Chan.Proofs.CleanSplitBase	true	false
+ChanTest.CleanSplitWitnesses.witness_interface_gate7	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_nonfresh	ChanTest.CleanSplitWitnesses	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.walkCleanSplitState_prefix.match_1_1	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitLaws	true	false
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitUpper	true	false
+
+Chan.Defs.Level.CleanSplitState.invalid.elim（1 条）
+Chan.Defs.Level.CleanSplitState.noConfusionType	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState.invalid.sizeOf_spec（0 条）
+
+Chan.Defs.Level.CleanSplitState.last（41 条）
+Chan.Defs.Level.CleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.casesOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.ctorElim	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.ctorElimType	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.last.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.last.inj	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.last.injEq	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.last.noConfusion	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.last.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.rec	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.recOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_11	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_12	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_13	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_14	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_17	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_2	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_4	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_9	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.stepCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.stepCleanSplitState.match_3	Chan.Defs.Level.CleanSplit	true	false
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.eq_4	Chan.Proofs.CleanSplitUpper	true	true
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.match_1	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	false	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitLaws	true	false
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitUpper	true	false
+
+Chan.Defs.Level.CleanSplitState.last.elim（1 条）
+Chan.Defs.Level.CleanSplitState.noConfusionType	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState.last.inj（0 条）
+
+Chan.Defs.Level.CleanSplitState.last.injEq（0 条）
+
+Chan.Defs.Level.CleanSplitState.last.noConfusion（0 条）
+
+Chan.Defs.Level.CleanSplitState.last.sizeOf_spec（0 条）
+
+Chan.Defs.Level.CleanSplitState.mid（43 条）
+Chan.Defs.Level.CleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.casesOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.ctorElim	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.ctorElimType	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.mid.elim	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.mid.inj	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.mid.injEq	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.mid.noConfusion	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.mid.sizeOf_spec	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.CleanSplitState.rec	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.CleanSplitState.recOn	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_1	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_10	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_12	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_16	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_3	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_6	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_7	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_8	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_9	Chan.Defs.Level.CleanSplit	true	true
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1	Chan.Defs.Level.CleanSplit	true	false
+Chan.Defs.Level.stepCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.stepCleanSplitState.match_3	Chan.Defs.Level.CleanSplit	true	false
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.eq_3	Chan.Proofs.CleanSplitUpper	true	true
+Chan.Proofs.CleanSplit.CleanSplitState.Valid.match_1	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	false	false
+ChanTest.CleanSplitWitnesses.witness_interface_nonfresh	ChanTest.CleanSplitWitnesses	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitLaws	true	false
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitUpper	true	false
+
+Chan.Defs.Level.CleanSplitState.mid.elim（1 条）
+Chan.Defs.Level.CleanSplitState.noConfusionType	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState.mid.inj（0 条）
+
+Chan.Defs.Level.CleanSplitState.mid.injEq（0 条）
+
+Chan.Defs.Level.CleanSplitState.mid.noConfusion（0 条）
+
+Chan.Defs.Level.CleanSplitState.mid.sizeOf_spec（0 条）
+
+Chan.Defs.Level.CleanSplitState.noConfusion（2 条）
+Chan.Defs.Level.CleanSplitState.last.noConfusion	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.mid.noConfusion	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState.noConfusionType（1 条）
+Chan.Defs.Level.CleanSplitState.noConfusion	Chan.Defs.Level.CleanSplit	true	false
+
+Chan.Defs.Level.CleanSplitState.rec（3 条）
+Chan.Defs.Level.CleanSplitState._sizeOf_1	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.casesOn	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.CleanSplitState.recOn	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.CleanSplitState.recOn（0 条）
+
+Chan.Defs.Level.IsLocalCanonical（47 条）
+Chan.Defs.Level.IsCanonical	Chan.Defs.Level.Canonical	false	false
+Chan.Defs.Level.IsLocalCanonical.eq_1	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Defs.Level.isLocalCanonical_eq_of_sameCuts	Chan.Defs.Level.Canonical	true	true
+Chan.Proofs.CanonicalTower.History.legacy_tower_eq_of_localCanonical	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.localCanonical_not_iff_legacy	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.localCanonical_of_legacy	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.no_legacy_of_local_not_legacy	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.pos_checks_carry	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.pos_checks_nocap	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.pos_checks_sameLevel	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.recovered_C22	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.recovered_N28	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.recovered_S1C	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.recovered_S1N	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.sameCuts_legacy_and_localCanonical	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.History.sameLevel0_nonempty_is_legacy	Chan.Proofs.CanonicalTowerHistory	true	true
+Chan.Proofs.CanonicalTower.emptyCuts_iff_localCanonical_on_emptyBase	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.emptyTower_checks	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.CanonicalTower.layerExhaustive_of_localCanonical	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.run_of_localCanonical	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.CanonicalTower.sameCuts_of_localCanonical	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.CanonicalTower.topZeroExhaust_of_localCanonical	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.validDecomp_of_localCanonical	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.RealEndpoints.tower_valid_canonical_eq_of_sameDirRange	Chan.Proofs.RealEndpoints	true	true
+ChanTest.CleanSplitWitnesses.exists_and_unique_cuts_of_witness	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.mkLocalCanonicalOfCuts	ChanTest.CleanSplitWitnesses	true	false
+ChanTest.CleanSplitWitnesses.mkLocalCanonicalOfCuts._proof_1	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.mkLocalCanonicalOfCuts.eq_1	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.mkLocalCanonicalOfCuts_cuts	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.Fm2500RealEndpoints.wit_A6_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_A7_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_D4_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame	ChanTest.Fm2500RealEndpoints	true	true
+_private.Chan.Proofs.CanonicalTowerHistory.0.Chan.Proofs.CanonicalTower.History.localCanonical_not_iff_legacy._proof_1_1	Chan.Proofs.CanonicalTowerHistory	true	true
+_private.Chan.Proofs.CanonicalTowerHistory.0.Chan.Proofs.CanonicalTower.History.pos_checks_carry._proof_1_1	Chan.Proofs.CanonicalTowerHistory	true	true
+_private.Chan.Proofs.CanonicalTowerHistory.0.Chan.Proofs.CanonicalTower.History.pos_checks_nocap._proof_1_1	Chan.Proofs.CanonicalTowerHistory	true	true
+_private.Chan.Proofs.CanonicalTowerHistory.0.Chan.Proofs.CanonicalTower.History.pos_checks_sameLevel._proof_1_1	Chan.Proofs.CanonicalTowerHistory	true	true
+_private.Chan.Proofs.CanonicalTowerHistory.0.Chan.Proofs.CanonicalTower.History.recovered_C22._proof_1_3	Chan.Proofs.CanonicalTowerHistory	true	true
+_private.Chan.Proofs.CanonicalTowerHistory.0.Chan.Proofs.CanonicalTower.History.recovered_N28._proof_1_3	Chan.Proofs.CanonicalTowerHistory	true	true
+_private.Chan.Proofs.CanonicalTowerHistory.0.Chan.Proofs.CanonicalTower.History.recovered_S1C._proof_1_3	Chan.Proofs.CanonicalTowerHistory	true	true
+_private.Chan.Proofs.CanonicalTowerHistory.0.Chan.Proofs.CanonicalTower.History.recovered_S1N._proof_1_3	Chan.Proofs.CanonicalTowerHistory	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_A6_realEndpoints_divFrame._proof_1_2	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_A7_realEndpoints_divFrame._proof_1_2	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_BTC_realEndpoints_canonical_and_divFrame._proof_1_2	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_D4_realEndpoints_divFrame._proof_1_2	ChanTest.Fm2500RealEndpoints	true	true
+_private.ChanTest.Fm2500RealEndpoints.0.ChanTest.Fm2500RealEndpoints.wit_flat_realEndpoints_divFrame._proof_1_2	ChanTest.Fm2500RealEndpoints	true	true
+
+Chan.Defs.Level.cleanNineAt（29 条）
+Chan.Defs.Level.cleanSplitClass	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.isCleanNineUpgradeAt	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.stepCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Proofs.CleanSplit.NoCleanNineStage	Chan.Proofs.CleanSplitRelations	false	false
+Chan.Proofs.CleanSplit.cleanNineAt_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanNineAt_imp_nineAt	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanNineAt_imp_seeds	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanNineAt_imp_window9	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanNineAt_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanNineAt_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanNine_ascend_upper_seeds	Chan.Proofs.CleanSplitUpper	true	true
+Chan.Proofs.CleanSplit.cleanNine_coarsen_upper_seeds	Chan.Proofs.CleanSplitUpper	true	true
+Chan.Proofs.CleanSplit.cleanSplit_online_timing_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.collapseCleanNineSplits	Chan.Proofs.CleanSplitRelations	false	false
+Chan.Proofs.CleanSplit.collapseCleanNineSplits._unsafe_rec	Chan.Proofs.CleanSplitRelations	false	false
+Chan.Proofs.CleanSplit.collapseCleanNineSplits.eq_3	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.collapseCleanNineSplits.eq_def	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.expandCleanNineSplits._f	Chan.Proofs.CleanSplitRelations	false	false
+Chan.Proofs.CleanSplit.expandCleanNineSplits._sunfold	Chan.Proofs.CleanSplitRelations	false	false
+Chan.Proofs.CleanSplit.expandCleanNineSplits._unsafe_rec	Chan.Proofs.CleanSplitRelations	false	false
+Chan.Proofs.CleanSplit.expandCleanNineSplits.eq_3	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.expandCleanNineSplits.eq_def	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	false	false
+Chan.Proofs.SameLevelSearchLead.cleanSplitRule_first_block_absorbs_lead	Chan.Proofs.SameLevelSearchLead	true	true
+ChanTest.CleanSplitWitnesses.witness_nonclean_last_fail9	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_shortest_l0_diff9	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_upper_window9_not_nineAt	ChanTest.CleanSplitWitnesses	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Proofs.CleanSplit.collapse_expand_of_carry_walk.match_1_8	Chan.Proofs.CleanSplitRelations	true	false
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Proofs.CleanSplit.expandCleanNineSplits_even_block_count_eq.match_1_3	Chan.Proofs.CleanSplitRelations	true	false
+
+Chan.Defs.Level.cleanSplitClass（14 条）
+Chan.Defs.Level.cleanSplitConfirmed	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitConfirmed.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Defs.Level.cleanSplitScore	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitScore.eq_1	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitClass_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitClass_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_score_info	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_class_zero	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_det._proof_1_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_det._proof_1_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_upgraded_score	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_zero_unique	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Proofs.CleanSplit.cleanSplitClass_fresh_eq_one_prefix	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Proofs.CleanSplit.cleanSplitClass_fresh_gt9_none	Chan.Proofs.CleanSplitLaws	true	true
+
+Chan.Defs.Level.cleanSplitClass._sparseCasesOn_1（3 条）
+Chan.Defs.Level.cleanSplitClass._sparseCasesOn_1.else_eq	Chan.Proofs.CleanSplitBase	true	true
+Chan.Defs.Level.cleanSplitClass.match_1	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitScore.match_1	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.cleanSplitClass.match_1（9 条）
+Chan.Defs.Level.cleanSplitClass	Chan.Defs.Level.CleanSplit	false	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_2	Chan.Proofs.CleanSplitRelations	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_1	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Defs.Level.cleanSplitClass.match_1.eq_2	Chan.Proofs.SameLevelSearchLead	true	true
+
+Chan.Defs.Level.cleanSplitConfirmed（5 条）
+Chan.Defs.Level.cleanSplitConfirmed.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Defs.Level.cleanSplitRule	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitRule.eq_1	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitConfirmed_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitConfirmed_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+
+Chan.Defs.Level.cleanSplitRule（39 条）
+Chan.Defs.Level.cleanSplitRule.eq_1	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_canonicalUniqueSpec	Chan.Proofs.CleanSplitLaws	true	true
+Chan.Proofs.CleanSplit.cleanSplit_carryBounded9	Chan.Proofs.CleanSplitLaws	true	true
+Chan.Proofs.CleanSplit.cleanSplit_contracts	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_det	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_len_le_8	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_tower_iff	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_tower_of_noCleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_interfaceLaws	Chan.Proofs.CleanSplitLaws	true	true
+Chan.Proofs.CleanSplit.cleanSplit_l0_collapse_carry	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_localCanonical_exists_eq	Chan.Proofs.CleanSplitLaws	true	true
+Chan.Proofs.CleanSplit.cleanSplit_localCanonical_unique	Chan.Proofs.CleanSplitLaws	true	true
+Chan.Proofs.CleanSplit.cleanSplit_minThree	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_mirrorInvariant	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_online_timing_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_orderInvariant	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_seeded	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_stable	Chan.Proofs.CleanSplitLaws	true	true
+Chan.Proofs.CleanSplit.cleanSplit_stage_expand_collapse	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_walk_expand_carry	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.zigzag_len_le_12_no_l1_cuts	Chan.Proofs.CleanSplitUpper	true	true
+Chan.Proofs.SameLevelSearchLead.cleanSplitRule_first_block_absorbs_lead	Chan.Proofs.SameLevelSearchLead	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_gate7	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_nonfresh	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_nonclean_last_fail9	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_over_nine_restart	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_shortest_l0_diff9	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_shortest_l1_diff13	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_upper_window9_not_nineAt	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.Fm2555OscReachabilityWitnesses.rClean0	ChanTest.Fm2555OscReachabilityWitnesses	false	false
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Proofs.CleanSplit.cleanSplit_eq_carry_tower_iff.match_1_1	Chan.Proofs.CleanSplitRelations	true	false
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Proofs.CleanSplit.cleanSplit_l0_collapse_of_runs	Chan.Proofs.CleanSplitRelations	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Proofs.CleanSplit.cleanSplit_l0_collapse_of_runs.match_1_1	Chan.Proofs.CleanSplitRelations	true	false
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Proofs.CleanSplit.cleanSplit_walk_expand_carry.match_1_1	Chan.Proofs.CleanSplitRelations	true	false
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Proofs.CleanSplit.cleanSplit_no_block_of_len4_window4	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Proofs.CleanSplit.cleanSplit_no_l1_of_len_le_3	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Proofs.CleanSplit.cleanSplit_no_l1_of_len_le_3.match_1_2	Chan.Proofs.CleanSplitUpper	true	false
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Proofs.CleanSplit.zigzag_len_le_12_clean_no_l1	Chan.Proofs.CleanSplitUpper	true	true
+
+Chan.Defs.Level.cleanSplitScore（10 条）
+Chan.Defs.Level.cleanSplitConfirmed	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitConfirmed.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Defs.Level.cleanSplitRule	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitRule.eq_1	Chan.Proofs.CleanSplitBase	true	true
+Chan.Defs.Level.cleanSplitScore.eq_1	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitScore_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitScore_le_two	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplitScore_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.cleanSplit_score_info	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_upgraded_score	Chan.Proofs.CleanSplitBase	true	true
+
+Chan.Defs.Level.cleanSplitScore.match_1（11 条）
+Chan.Defs.Level.cleanSplitScore	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitScore.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_3	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_3	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_2	Chan.Proofs.CleanSplitRelations	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Defs.Level.cleanSplitScore.match_1.eq_3	Chan.Proofs.CleanSplitRelations	true	true
+
+Chan.Defs.Level.coarsen_ends_inside（0 条）
+
+Chan.Defs.Level.evalCleanSplitState（17 条）
+Chan.Defs.Level.cleanSplitClass	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitConfirmed	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitConfirmed.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_online_timing_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_walk_expand_carry	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_cons	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_valid	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.SameLevelSearchLead.cleanSplitRule_first_block_absorbs_lead	Chan.Proofs.SameLevelSearchLead	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_gate7	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_nonfresh	ChanTest.CleanSplitWitnesses	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.cleanSplit_class_zero	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Proofs.CleanSplit.cleanSplitClass_fresh_eq_one_prefix	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Proofs.CleanSplit.cleanSplitClass_fresh_gt9_none	Chan.Proofs.CleanSplitLaws	true	true
+
+Chan.Defs.Level.instDecidableEqCleanSplitState（2 条）
+Chan.Defs.Level.cleanSplitConfirmed	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.cleanSplitConfirmed.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_1（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_10（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_11（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_12（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_13（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_14（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_15（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_16（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_17（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_2（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_3（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_4（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_5（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_6（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_7（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_8（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq._proof_9（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq.match_1（1 条）
+Chan.Defs.Level.instDecidableEqCleanSplitState.decEq	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.isCleanNineUpgradeAt（5 条）
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine	Chan.Proofs.CleanSplitRelations	true	true
+Chan.Proofs.CleanSplit.cleanSplit_eq_carry_tower_iff	Chan.Proofs.CleanSplitRelations	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_gate7	ChanTest.CleanSplitWitnesses	true	true
+ChanTest.CleanSplitWitnesses.witness_interface_nonfresh	ChanTest.CleanSplitWitnesses	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Proofs.CleanSplit.expandCleanNineSplits_eq_self_iff	Chan.Proofs.CleanSplitRelations	true	true
+
+Chan.Defs.Level.sameLevelSearchLeadRule（49 条）
+Chan.Defs.Level.sameLevelSearchLeadRule.eq_1	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead0_firstPoint_false	Chan.Proofs.DirectionReadersReachability	true	true
+Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead1_firstPoint_false	Chan.Proofs.DirectionReadersReachability	true	true
+Chan.Proofs.SameLevelSearchLead.canonicalUniqueSpec_sameLevelSearchLead	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.canonicalUniqueSpec_sameLevelSearchLead_zero	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.cleanSplitRule_first_block_absorbs_lead	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.localCanonical_sameLevelSearchLead_unique	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.localCanonical_sameLevelSearchLead_zero_eq	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.localCanonical_sameLevelSearchLead_zero_unique	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_contracts	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_det	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_interfaceLaws	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_minThree	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_mirrorInvariant	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_orderInvariant	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_seeded	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_stable	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_carryBounded3	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_contracts	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_det	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_interfaceLaws	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_minThree	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_mirrorInvariant	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_nonempty_iff	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_nonempty_zigzag_iff	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_orderInvariant	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_seeded	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_stable	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevel_eq_searchLead_prefix_layers	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevel_eq_searchLead_zero_iff	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.sameLevel_eq_searchLead_zero_of_len_le_3	Chan.Proofs.SameLevelSearchLead	true	true
+ChanTest.Closeout2320Witnesses.oscRule	ChanTest.Closeout2320Witnesses	false	false
+ChanTest.Fm2555OscReachabilityWitnesses.rSLSearch0	ChanTest.Fm2555OscReachabilityWitnesses	false	false
+ChanTest.Fm2555OscReachabilityWitnesses.rSLSearch1Delegate	ChanTest.Fm2555OscReachabilityWitnesses	false	false
+ChanTest.SameLevelSearchLeadWitnesses.witness_empty_no_seed3	ChanTest.SameLevelSearchLeadWitnesses	true	true
+ChanTest.SameLevelSearchLeadWitnesses.witness_lead4_divergence	ChanTest.SameLevelSearchLeadWitnesses	true	true
+ChanTest.SameLevelSearchLeadWitnesses.witness_nonempty_two_blocks6	ChanTest.SameLevelSearchLeadWitnesses	true	true
+ChanTest.SameLevelSearchLeadWitnesses.witness_odd_lead_nonfinal_upper_same_dir7	ChanTest.SameLevelSearchLeadWitnesses	true	true
+ChanTest.SameLevelSearchLeadWitnesses.witness_zigzag_premise_counterexamples	ChanTest.SameLevelSearchLeadWitnesses	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.sameLevelSearchLead_zero_carryBounded3.match_1_3	Chan.Proofs.SameLevelSearchLead	true	false
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.searchLead_ge_contracts	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.searchLead_ge_det	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.searchLead_ge_minThree	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.searchLead_ge_preferred	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.searchLead_ge_seeded	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.searchLead_ge_stable	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.searchLead_walk_eq_sameLevelTail_iff	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.searchLead_walk_eq_sameLevelTail_iff._unary	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Proofs.SameLevelSearchLead.stop1_searchLead	Chan.Proofs.SameLevelSearchLead	true	true
+
+Chan.Defs.Level.sameLevelSearchLeadRule.match_1（8 条）
+Chan.Defs.Level.sameLevelSearchLeadRule	Chan.Defs.Level.SameLevelSearchLead	false	false
+Chan.Defs.Level.sameLevelSearchLeadRule.eq_1	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.DirectionReadersReachability.0.Chan.Defs.Level.sameLevelSearchLeadRule.match_1.eq_1	Chan.Proofs.DirectionReadersReachability	true	true
+_private.Chan.Proofs.DirectionReadersReachability.0.Chan.Defs.Level.sameLevelSearchLeadRule.match_1.eq_2	Chan.Proofs.DirectionReadersReachability	true	true
+_private.Chan.Proofs.DirectionReadersReachability.0.Chan.Defs.Level.sameLevelSearchLeadRule.match_1.splitter	Chan.Proofs.DirectionReadersReachability	false	false
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Defs.Level.sameLevelSearchLeadRule.match_1.eq_1	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Defs.Level.sameLevelSearchLeadRule.match_1.eq_2	Chan.Proofs.SameLevelSearchLead	true	true
+_private.Chan.Proofs.SameLevelSearchLead.0.Chan.Defs.Level.sameLevelSearchLeadRule.match_1.splitter	Chan.Proofs.SameLevelSearchLead	false	false
+
+Chan.Defs.Level.stepCleanSplitState（16 条）
+Chan.Defs.Level.walkCleanSplitState._f	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.walkCleanSplitState._sunfold	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.walkCleanSplitState._unsafe_rec	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.walkCleanSplitState.eq_3	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.evalCleanSplitState_cons	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.stepCleanSplitState_valid	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_dual._f	Chan.Proofs.CleanSplitBase	false	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	false	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_mapEmb._f	Chan.Proofs.CleanSplitBase	false	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_prefix._f	Chan.Proofs.CleanSplitBase	false	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_snoc	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_snoc._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_valid._f	Chan.Proofs.CleanSplitBase	false	false
+
+Chan.Defs.Level.stepCleanSplitState.match_1（15 条）
+Chan.Defs.Level.cleanSplitClass	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.stepCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	false	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_1.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_1.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_1.splitter	Chan.Proofs.CleanSplitBase	false	false
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_1.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_1.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_1.splitter	Chan.Proofs.CleanSplitLaws	false	false
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Defs.Level.stepCleanSplitState.match_1.eq_1	Chan.Proofs.CleanSplitRelations	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Defs.Level.stepCleanSplitState.match_1.eq_2	Chan.Proofs.CleanSplitRelations	true	true
+_private.Chan.Proofs.CleanSplitRelations.0.Chan.Defs.Level.stepCleanSplitState.match_1.splitter	Chan.Proofs.CleanSplitRelations	false	false
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_1.eq_1	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_1.eq_2	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_1.splitter	Chan.Proofs.CleanSplitUpper	false	false
+
+Chan.Defs.Level.stepCleanSplitState.match_3（18 条）
+Chan.Defs.Level.cleanSplitClass	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.stepCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	false	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitBase	true	true
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitBase	false	false
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitLaws	true	true
+_private.Chan.Proofs.CleanSplitLaws.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitLaws	false	false
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_1	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_2	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_3	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.eq_4	Chan.Proofs.CleanSplitUpper	true	true
+_private.Chan.Proofs.CleanSplitUpper.0.Chan.Defs.Level.stepCleanSplitState.match_3.splitter	Chan.Proofs.CleanSplitUpper	false	false
+
+Chan.Defs.Level.walkCleanSplitState（18 条）
+Chan.Defs.Level.evalCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.walkCleanSplitState._sunfold	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.walkCleanSplitState.eq_1	Chan.Proofs.CleanSplitBase	true	true
+Chan.Defs.Level.walkCleanSplitState.eq_2	Chan.Proofs.CleanSplitBase	true	true
+Chan.Defs.Level.walkCleanSplitState.eq_3	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_dual	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_dual._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_invalid._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_mapEmb	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_mapEmb._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_prefix	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_prefix._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_snoc	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_snoc._f	Chan.Proofs.CleanSplitBase	true	false
+Chan.Proofs.CleanSplit.walkCleanSplitState_valid	Chan.Proofs.CleanSplitBase	true	true
+Chan.Proofs.CleanSplit.walkCleanSplitState_valid._f	Chan.Proofs.CleanSplitBase	true	false
+_private.Chan.Proofs.CleanSplitBase.0.Chan.Proofs.CleanSplit.walkCleanSplitState_prefix.match_1_1	Chan.Proofs.CleanSplitBase	true	false
+
+Chan.Defs.Level.walkCleanSplitState._f（1 条）
+Chan.Defs.Level.walkCleanSplitState	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.walkCleanSplitState._sunfold（0 条）
+
+Chan.Defs.Level.walkCleanSplitState._unsafe_rec（1 条）
+Chan.Defs.Level.walkCleanSplitState._unsafe_rec	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Level.walkCleanSplitState.match_1（3 条）
+Chan.Defs.Level.walkCleanSplitState._f	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.walkCleanSplitState._sunfold	Chan.Defs.Level.CleanSplit	false	false
+Chan.Defs.Level.walkCleanSplitState._unsafe_rec	Chan.Defs.Level.CleanSplit	false	false
+
+Chan.Defs.Limits.CanonicalUniqueSpec（17 条）
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_carry_default	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_carry_param	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_nocap	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_of_det_minThree	Chan.Proofs.CanonicalTowerBase	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_sameLevel	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_sameLevel_carry_default	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_sameLevel_carry_param	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_sameLevel_nocap	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_sameLevel_zero	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.canonicalUniqueSpec_vacuous_on_badRule	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.closed_unique_from_spec	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.localCanonical_unique_nonempty_of_ends	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CanonicalTower.silentRule_canonicalUniqueSpec	Chan.Proofs.CanonicalTowerExistence	true	true
+Chan.Proofs.CleanSplit.cleanSplit_canonicalUniqueSpec	Chan.Proofs.CleanSplitLaws	true	true
+Chan.Proofs.SameLevelSearchLead.canonicalUniqueSpec_sameLevelSearchLead	Chan.Proofs.SameLevelSearchLead	true	true
+Chan.Proofs.SameLevelSearchLead.canonicalUniqueSpec_sameLevelSearchLead_zero	Chan.Proofs.SameLevelSearchLead	true	true
+ChanTest.Closeout2322Regressions.Ties.w21	ChanTest.Closeout2322Regressions	true	true
+
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_1（1 条）
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_inst	Chan.Defs.Signal.Phase	false	false
+
+Chan.Defs.Signal.DirectedEndpoints.bound（0 条）
+
+Chan.Defs.Signal.DirectedEndpoints.casesOn（2 条）
+Chan.Defs.Signal.DirectedEndpoints.noConfusion	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.noConfusionType	Chan.Defs.Signal.Phase	false	false
+
+Chan.Defs.Signal.DirectedEndpoints.directed（0 条）
+
+Chan.Defs.Signal.DirectedEndpoints.fromSeg（61 条）
+ChanTest.Closeout2320Regressions.gapRevL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.phaseDL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.priorDL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.reversalL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.singL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.touchL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.touchSellL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w17aDL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w17sellDL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w18DL	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w19a0L	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w19a1L	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w19b0L	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w19b1L	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w19c3L	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Regressions.w19c4L	ChanTest.Closeout2320Regressions	false	false
+ChanTest.Closeout2320Witnesses.oscLedger	ChanTest.Closeout2320Witnesses	false	false
+ChanTest.Closeout2320Witnesses.trendLedger	ChanTest.Closeout2320Witnesses	false	false
+ChanTest.Fm10bChoiceCases.endpoints	ChanTest.Fm10bChoiceCases	false	false
+ChanTest.Fm2555BridgeFramesWitnesses.P33.mkFPDecomp	ChanTest.Fm2555BridgeFramesWitnesses	false	false
+ChanTest.Fm2555BridgeFramesWitnesses.P49.mkFPDecomp	ChanTest.Fm2555BridgeFramesWitnesses	false	false
+ChanTest.Fm2555CasesWitnesses.led033_cn	ChanTest.Fm2555CasesWitnesses	false	false
+ChanTest.Fm2555CasesWitnesses.led054_d0	ChanTest.Fm2555CasesWitnesses	false	false
+ChanTest.Fm2555CasesWitnesses.led054_d1	ChanTest.Fm2555CasesWitnesses	false	false
+ChanTest.Fm2555CouplingWitnesses.mkFP10Int	ChanTest.Fm2555CouplingWitnesses	false	false
+ChanTest.Fm2555CouplingWitnesses.mkFP10Q	ChanTest.Fm2555CouplingWitnesses	false	false
+ChanTest.Fm2555JoinedFrameWitnesses.mkFPDecomp	ChanTest.Fm2555JoinedFrameWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.d0FlatLed	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.mkOscDecomp	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.mkOscDecompCompleted	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555StructureWitnesses.smallDecomp	ChanTest.Fm2555StructureWitnesses	false	false
+ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecomp9	ChanTest.Fm2555TrendReachabilityWitnesses	false	false
+ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecompReq	ChanTest.Fm2555TrendReachabilityWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.P21.eExt1Stage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.P21.ePreStage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.P25.eExt1Stage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.P25.ePreStage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.eExt1Stage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.eExt2Stage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.ePreStage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.rExtStage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556InternalBranchWitnesses.rPreStage	ChanTest.Fm2556InternalBranchWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.altStage0	ChanTest.Fm2556NestedAndLimitsWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.altStage0._proof_10	ChanTest.Fm2556NestedAndLimitsWitnesses	true	true
+ChanTest.Fm2556NestedAndLimitsWitnesses.altStage0.eq_1	ChanTest.Fm2556NestedAndLimitsWitnesses	true	true
+ChanTest.Fm2556NestedAndLimitsWitnesses.nDecomp0	ChanTest.Fm2556NestedAndLimitsWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.nDecomp1	ChanTest.Fm2556NestedAndLimitsWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.oneSegDecomp	ChanTest.Fm2556NestedAndLimitsWitnesses	false	false
+ChanTest.Fm2556NestedAndLimitsWitnesses.oneSegDecomp._proof_10	ChanTest.Fm2556NestedAndLimitsWitnesses	true	true
+ChanTest.Fm2556NestedAndLimitsWitnesses.oneSegDecomp.eq_1	ChanTest.Fm2556NestedAndLimitsWitnesses	true	true
+ChanTest.Fm2556Replay2479Witnesses.ledger0_fullW1	ChanTest.Fm2556Replay2479Witnesses	false	false
+ChanTest.Fm2556Replay2479Witnesses.ledger0_fullW3	ChanTest.Fm2556Replay2479Witnesses	false	false
+ChanTest.Fm2556Replay2479Witnesses.ledger0_hW1	ChanTest.Fm2556Replay2479Witnesses	false	false
+ChanTest.Fm2556Replay2479Witnesses.ledger1_fullW1	ChanTest.Fm2556Replay2479Witnesses	false	false
+ChanTest.Fm2556Replay2479Witnesses.ledger1_fullW3	ChanTest.Fm2556Replay2479Witnesses	false	false
+ChanTest.Fm2556Replay2479Witnesses.ledger1_hW1	ChanTest.Fm2556Replay2479Witnesses	false	false
+ChanTest.Fm2556SmallToBigWitnesses.bigDecompNow	ChanTest.Fm2556SmallToBigWitnesses	false	false
+ChanTest.Fm2556SmallToBigWitnesses.bigStageExt	ChanTest.Fm2556SmallToBigWitnesses	false	false
+ChanTest.Fm2556SmallToBigWitnesses.bigStageOnline	ChanTest.Fm2556SmallToBigWitnesses	false	false
+ChanTest.Fm2556SmallToBigWitnesses.subStageExt	ChanTest.Fm2556SmallToBigWitnesses	false	false
+ChanTest.Fm2556SmallToBigWitnesses.subStageNow	ChanTest.Fm2556SmallToBigWitnesses	false	false
+
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1（1 条）
+Chan.Defs.Signal.DirectedEndpoints.fromSeg	Chan.Defs.Signal.Phase	false	false
+
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_2（1 条）
+Chan.Defs.Signal.DirectedEndpoints.fromSeg	Chan.Defs.Signal.Phase	false	false
+
+Chan.Defs.Signal.DirectedEndpoints.match_1（15 条）
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_1	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.casesOn	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.directed	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.fromSeg._proof_1	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.inj	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.injEq	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.noConfusion	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.noConfusionType	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.rec	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.recOn	Chan.Defs.Signal.Phase	true	false
+Chan.Proofs.RealEndpoints.segDirectedEndpoints._proof_1	Chan.Proofs.RealEndpoints	true	true
+
+Chan.Defs.Signal.DirectedEndpoints.mk（11 条）
+Chan.Defs.Signal.DirectedEndpoints	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.casesOn	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.fromSeg	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.mk.inj	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.injEq	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec	Chan.Defs.Signal.Phase	true	true
+Chan.Defs.Signal.DirectedEndpoints.rec	Chan.Defs.Signal.Phase	true	false
+Chan.Defs.Signal.DirectedEndpoints.recOn	Chan.Defs.Signal.Phase	true	false
+Chan.Proofs.RealEndpoints.segDirectedEndpoints	Chan.Proofs.RealEndpoints	false	false
+
+Chan.Defs.Signal.DirectedEndpoints.mk._flat_ctor（0 条）
+
+Chan.Defs.Signal.DirectedEndpoints.mk.inj（0 条）
+
+Chan.Defs.Signal.DirectedEndpoints.mk.injEq（0 条）
+
+Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion（0 条）
+
+Chan.Defs.Signal.DirectedEndpoints.mk.sizeOf_spec（0 条）
+
+Chan.Defs.Signal.DirectedEndpoints.noConfusion（1 条）
+Chan.Defs.Signal.DirectedEndpoints.mk.noConfusion	Chan.Defs.Signal.Phase	false	false
+
+Chan.Defs.Signal.DirectedEndpoints.noConfusionType（1 条）
+Chan.Defs.Signal.DirectedEndpoints.noConfusion	Chan.Defs.Signal.Phase	true	false
+
+Chan.Defs.Signal.DirectedEndpoints.rec（3 条）
+Chan.Defs.Signal.DirectedEndpoints._sizeOf_1	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.casesOn	Chan.Defs.Signal.Phase	false	false
+Chan.Defs.Signal.DirectedEndpoints.recOn	Chan.Defs.Signal.Phase	false	false
+
+Chan.Defs.Signal.DirectedEndpoints.recOn（0 条）
+
+Chan.Hypotheses.DivReturnsToCenterHyp（5 条）
+Chan.Proofs.DynamicsCrossing.divReturnsToCenterHyp_of_exists_exhaustion_pullback	Chan.Proofs.DynamicsCrossing	true	true
+ChanTest.DynamicsCrossingWitnesses.wit_active_agreement	ChanTest.DynamicsCrossingWitnesses	true	true
+ChanTest.DynamicsCrossingWitnesses.wit_consol_refutes_divReturnsToCenterHyp	ChanTest.DynamicsCrossingWitnesses	true	true
+ChanTest.DynamicsCrossingWitnesses.wit_crossed_without_budget	ChanTest.DynamicsCrossingWitnesses	true	true
+ChanTest.DynamicsCrossingWitnesses.wit_trend_refutes_divReturnsToCenterHyp	ChanTest.DynamicsCrossingWitnesses	true	true
+
+_private.Chan.Defs.Base.Segment.0.Chan.Defs.Base.segment_ends_inside._simp_1_1（0 条）
+
+_private.Chan.Defs.Level.Rule.0.Chan.Defs.Level.coarsen_ends_inside._simp_1_1（0 条）

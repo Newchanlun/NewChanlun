@@ -1,0 +1,27 @@
+@Chan.Defs.Base.alternateRanges._proof_7 : ∀ {P : Type u_1} [inst : LinearOrder P] (d : Chan.Defs.Alt.Dir)
+  (r : Chan.Defs.Order.Bar P) (span : Chan.Defs.Alt.Span) (tail : List (Chan.Defs.Alt.Seg P))
+  (chain : List.IsChain (fun a b => a.dir ≠ b.dir) tail)
+  (headDir : ∀ s ∈ { items := tail, alternating := chain }.items.head?, s.dir = d.flip),
+  ∀
+    s ∈
+      { items := { dir := d, range := r, source := span } :: tail,
+            alternating := Chan.Defs.Base.alternateRanges._proof_6 d r span tail chain headDir }.items.head?,
+    s.dir = d
+Old.lean:4:8: warning: `Chan.Defs.Base.alternateRanges._proof_7` refers to an auto-generated auxiliary declaration. These are not stable across refactors; consider using a different approach.
+
+Note: This linter can be disabled with `set_option linter.auxLemma false`
+@Chan.Defs.Base.parseSegments.match_1 : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (motive : List (Chan.Defs.Alt.Seg P) → Sort u_2) →
+      (x : List (Chan.Defs.Alt.Seg P)) →
+        (Unit → motive []) →
+          ((s : Chan.Defs.Alt.Seg P) → (ss : List (Chan.Defs.Alt.Seg P)) → motive (s :: ss)) → motive x
+Old.lean:5:8: warning: `Chan.Defs.Base.parseSegments.match_1` refers to an auto-generated auxiliary declaration. These are not stable across refactors; consider using a different approach.
+
+Note: This linter can be disabled with `set_option linter.auxLemma false`
+def Chan.Defs.Base.parseSegments.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.SegRuleConfig → List (Chan.Defs.Base.Pen P) → ℕ → Chan.Defs.Alt.AltSeq P :=
+fun {P} [LinearOrder P] cfg pens start =>
+  match List.map Chan.Defs.Base.Segment.toSeg (Chan.Defs.Base.segmentTrace cfg pens start) with
+  | [] => { items := [], alternating := Chan.Defs.Base.alternateRanges._proof_1 }
+  | s :: ss => ↑(Chan.Defs.Base.alternateRanges s.dir (List.map (fun x => (x.range, x.source)) (s :: ss)))
