@@ -1,0 +1,116 @@
+同文件 /Users/silencehan/.t3/worktrees/NewChanlun/infra-2312-b-env-gates-2428b08ce810d112/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d1/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d1/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/capture/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/capture/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/capture/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/replay.qc62A4TM/独立 重放/_runs/run.OSXmfnnz/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/replay.qc62A4TM/独立 重放/_runs/run.OSXmfnnz/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/replay.qc62A4TM/独立 重放/_runs/run.OSXmfnnz/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/revised/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/revised/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d2/_runs/revised/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/capture/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/capture/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/capture/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/replay.S1l6cOij/独立 重放/_runs/run.L2m2H6oe/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/replay.S1l6cOij/独立 重放/_runs/run.L2m2H6oe/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/replay.S1l6cOij/独立 重放/_runs/run.L2m2H6oe/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/replay.qG3ezgq6/独立 重放/_runs/run.XIxaAV7l/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/replay.qG3ezgq6/独立 重放/_runs/run.XIxaAV7l/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/replay.qG3ezgq6/独立 重放/_runs/run.XIxaAV7l/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/runfinal/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/runfinal/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d3/_runs/runfinal/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d4/_runs/replay.KgU8CLOa/独立 重放/_runs/run.KOkDY3X4/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d4/_runs/replay.KgU8CLOa/独立 重放/_runs/run.KOkDY3X4/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d4/_runs/replay.KgU8CLOa/独立 重放/_runs/run.KOkDY3X4/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d4/_runs/run.XBSZxcPc/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d4/_runs/run.XBSZxcPc/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d4/_runs/run.XBSZxcPc/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/gate-fixture/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/gate-fixture/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/ind/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/ind/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/ordered/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/ordered/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/ordered-native/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/ordered-native/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/replay/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d1/replay/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d2/mutations/04-name-replay/_runs/run.UoyfEpu1/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d2/mutations/04-name-replay/_runs/run.UoyfEpu1/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d2/mutations/04-name-replay/_runs/run.UoyfEpu1/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d2/replay/_runs/run.7BSIrQMy/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d2/replay/_runs/run.7BSIrQMy/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d2/replay/_runs/run.7BSIrQMy/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/mutations/extra-module/_runs/run.YTEEON8k/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/mutations/extra-module/_runs/run.YTEEON8k/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/mutations/extra-module/_runs/run.YTEEON8k/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/mutations/extra-module/_runs/run.b5JDEaMg/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/mutations/extra-module/_runs/run.b5JDEaMg/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/mutations/extra-module/_runs/run.b5JDEaMg/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/replay/_runs/run.v14HiPFT/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/replay/_runs/run.v14HiPFT/NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d3/replay/_runs/run.v14HiPFT/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-review-d4/replay/_runs/run.VGvQ7OZ7/OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-delivery-plan-review/work_NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-delivery-plan-review/work_OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-expand-branch-proof/work_NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-ruling-review-r2/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-semantic-review-s1/work/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-semantic-review-s2/work/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-source-review-neon/work_NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-source-review-neon/work_OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-source-review-new4/work_NEW3/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-source-review-new4/work_NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-source-review-new4/work_OLD/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2296-witness-r1/NEW2/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2312-b-baseline/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/2312-v3-review/scratch/tpl_mathlib/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm-pre-2476-audit/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm-pre-2476-nine/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm10d-base-evidence-fable/r3-build.qhJxIm/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm10e-dyn-evidence-fable/local-build.t8TGrJ/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm10e-dyn-evidence-fable/local-build.yLV9xc/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm10e-dyn-evidence-fable-r2/local-build.u04GNJ/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm11-r21.sB5TTk/rebase/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-079-check/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit2/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit3/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit4/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-audit5/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-bridge/research/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-stability/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step3/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step4/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step5/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-step6/research/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-2474-table/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-absorb/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-absorb-b/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-absorb-c/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-079-check/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-closed-form/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-audit/work/fm33-pre-stability/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-audit2/work/fm33-pre-absorb/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-audit2/work/fm33-pre-parsepens/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-audit3/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-audit3/baseline/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-closed-form/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-parsepens/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/fm33-pre-stability/NEW4/.lake/packages
+同文件 /Volumes/AgentStorage/fm/tmp/w2-math-explore/work/.lake/packages
+同文件 /Volumes/AgentStorage/wt-2312-c-gates-v3/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/wt-2312-d-perimeter/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/wt-2312-d-review/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/wt-2312-r5-work/formal_math/.lake/packages
+同文件 /Volumes/AgentStorage/wt-2312-v3-review/formal_math/.lake/packages
+发现 packages 路径 128 匹配计数 {'整根指向共享': 109, '包指向共享': 981, '同一个 Fin': 109, 'packages 符号链接': 111}
+示例 /Users/silencehan/.t3/worktrees/NewChanlun/infra-2312-b-env-gates-2428b08ce810d112/formal_math/.lake/packages => /Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages
+示例 /Volumes/AgentStorage/fm/2311-mac/verso-probe/.lake/packages => /Volumes/AgentStorage/fm/2311-mac/verso-probe/.lake/packages
+示例 /Volumes/AgentStorage/fm/2311-mac/verso-probe/control-435/.lake/packages => /Volumes/AgentStorage/fm/2311-mac/verso-probe/control-435/.lake/packages
+示例 /Volumes/AgentStorage/fm/2311-mac/wt1/formal_math/.lake/packages => /Volumes/AgentStorage/fm/lake/probe-a4-fm02-mac-build-7f3b9652edd93e1a/packages
+示例 /Volumes/AgentStorage/fm/2311-mac/wt2/formal_math/.lake/packages => /Volumes/AgentStorage/fm/lake/probe-a4-fm02-mac-build-7f3b9652edd93e1a/packages
+示例 /Volumes/AgentStorage/fm/tmp/2296-decl-diff-d1/NEW2/.lake/packages => /Volumes/AgentStorage/fm/lake/infra-2312-b-env-gates-2428b08ce810d112/packages
