@@ -84,7 +84,7 @@
     - "Chan.Audit.Literal.b1_ruleC_sameLevelDecompLiteral"
     - "Chan.Audit.Literal.b1_ruleAAndRuleBAgreeOnLevelLiteral"
     - "Chan.Audit.Literal.b1_threeLevelRulesSeparated"
-  history_revision: "统一高一级中枢定义为三个连续本级别走势类型存在公共重叠，并在主线保留三套独立 BlockRule 实例（carryNineRule、noCapRule、sameLevelRule），三条规则的闭合路径各自独立：carryNineRule 经 carryClass 与 carryScore 闭合，将九段封顶（单段脱核档下普通封顶块可记 some 0）与真正升级（nineAt 检验九段延伸且三段粗化三凸包共交，或未命中首核九段封顶分支时的途径二 earlyTimingPullback 经 departureIndex? / Center.thirdAt 定位离开并在块尾由 Chan.Defs.Level.expandsWith 按教义外缘 Center.zZone 判定前后枢波动区间重叠，同时校验 blockExtWithin：块内每个起点的连续延伸长度不超过界，限的是单个核的连续延伸而不是块的总长，合并前后枢的块总长可以达到或超过九段）分开，块尾早于首核九段封顶位置（j < seed + 9）且无途径二升级时按 timing 档以单段脱核（coreBroken，¬ z.extendsWith leave）或三段成核（seeded，j = seed + 3）闭合为普通块，不调用 firstBreakOrExpand?；noCapRule 经 completesUncapped 调用在线闭合扫描器 firstOnlineBreakOrExpand?（逐前缀调用 Chan.Defs.Level.firstBreakOrExpand?，传入 requireThird = false），由正式 Center.thirdAt 或 !requireThird 的扩展闭合分支（调用 hasExpansionAfter 与 Chan.Defs.Level.expandsWith，并同样要求 k ≤ z.stop 且 z.start + 3 ≤ k 以封死四段旁路与切点后移）确定切点；sameLevelRule 在目标层深 atDepth 以三段成核（j = i + 3 且 Center.window? 非空）直接闭合，其下委托调用方指定的 subRule，其上不再分解。按 #2296 语义裁定第 1 项保持架构不改（塔底 AltSeq、上层 List (Seg P) 不要求交替、级别规则为 BlockRule 参数、Chan/Defs/Base/Instance.lean 四基底不变），按语义裁定第 2 项正式第三类事件取 Center.thirdAt，固定首对对照读法 F1 移出 Chan/Defs 置审计层且不与 Center.thirdAt 互相兜底。未裁事项登记（本次不改代码）：（3）规范塔存在性需要什么前提（w2-2296-semantic.md:272 语义裁定未裁）：FM-规范塔存在性（#2475）已结论，落地在 #2486（详见 B-4、B-32；前导段读法已由 #2487 结论，见本条末）；（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），经 FM-noCapRule 上层语义（#2477）结论：三处行为在规范塔粗化出的上层段列上可达；候选修法归并为七个，主干五项接口律、局部规范塔存在唯一与已确认块尾的前缀稳定都淘汰不了，按原文也不能无条件排除其中任何一个，默认保持现行的 noCapRule，其余六个登记为可选读法；（9）firstBreakOrExpand? 外层循环（CarryNine.lean:91）收紧到 [z.stop - 1, z.stop] 两个候选位置后与现行定义全域逐点相等，等价定理已由 #2480 的 PR #2501 移入 Chan/Proofs/ScanLoopTight.lean；定义体保持现行未改。依 #2476 与 #2515，在 Chan/Defs/Level/CleanSplit.lean 新增块规则实例 cleanSplitRule，与现行 carryNineRule 并列，不替换现行、不设默认：当重建状态为初始态、首核处九段同核窗口与 nineAt 成立，且按 3+3+3 分段的三组在主干闭区间口径下各自满足 Center.CanSeedCenter（即 cleanNineAt 成立）时，将这九段连同首核前导段依次切成三块，三块结束后沿用 RestartPolicy.afterNine 从 s + 9 重新起算；在初始态，若首核 s 处的九段同核窗口成立但有一组不成核，则沿用现行默认档，将 [i, s+9) 记成一块（与旧教义严格不等口径的差异登记于 #2476）；从 fresh 步进时，若已找到首核且其九段同核窗口不成立，只有首核已脱核才允许该步保持 fresh；从 last e3 走到 e3 则直接回到 fresh；在初始态且当前块首不触发三分两个前件下与现行默认档给出相同的 rank 与 confirmed（充分条件，Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine），而在规则接口层面的某些非规范历史上存在 7 段反例（ChanTest.CleanSplitWitnesses.witness_interface_gate7）。现行规则把九段升级块记成上一层的一个单位，本规则在三组均成核时将其记成三个单位，两者并列保留；某组不成核时的另两种处置（等到每组成核的 regroupRule 与丢掉不成核子窗的 dropRule）登记为备选读法，其定理与见证在 #2476 的研究与独审目录；扩展触发的升级在上一层的表示无候选通过，维持现行记成一块；按定义构造（017:38）与按相邻两枢波动区间重叠（020:44）两种升级判据不等价（双向见证见 #2476）。依 #2487 与 #2539，在 Chan/Defs/Level/SameLevelSearchLead.lean 新增块规则实例 sameLevelSearchLeadRule，与现行 sameLevelRule 并列，不替换现行、不设默认：目标层从块首向右找最早的三段成核位置，以该核之末为块尾并立即确认，首核之前的段并入这一块；从块首起找不到核则不出块；目标层以下委托子规则，目标层以上不再分解。首三段不成核时前导段的处理，所核原文没有选出唯一读法（#2487）：现行不切与并入首块两种读法并列保留；把不成核的前导记成一个完成的走势块与 017:52 的含枢要求不合，不足三段时另与 017:58 的三段下界不合；前导作为不含中枢的连接单元、前导留在本次分解之外两种读法未被所核原文排除，但不能直接写成现行接口下的块规则或零锚的规范塔，登记为未落地的备选。并入首块的写法里取最早核、单一块尾这一种是结构与工程选择；本实例的下列结论已由 #2542 移入 Chan/Proofs/SameLevelSearchLead.lean（命名空间 Chan.Proofs.SameLevelSearchLead），见证在 ChanTest/SameLevelSearchLeadWitnesses.lean（命名空间 ChanTest.SameLevelSearchLeadWitnesses）：规则级确定性 sameLevelSearchLead_det、合法块至少三段 sameLevelSearchLead_minThree、五项接口律合取 sameLevelSearchLead_interfaceLaws，一般目标深度的版本各以子规则满足同一性质为充分条件，目标深度 0 的版本（sameLevelSearchLead_zero_det、sameLevelSearchLead_zero_minThree、sameLevelSearchLead_zero_interfaceLaws）不带子规则前提；规范塔存在且切点唯一（localCanonical_sameLevelSearchLead_unique，以子规则确定且满足三段下界为充分条件；目标深度 0 的 localCanonical_sameLevelSearchLead_zero_unique 不带前提）；目标深度 0 上规范塔非空当且仅当从位置 0 起找得到核（sameLevelSearchLead_zero_nonempty_iff）；目标深度 0、同一基底与方向策略下，与 sameLevelRule 的规范塔切点表相等当且仅当从 sameLevelRule 规范行停下的位置起再找不到核（sameLevel_eq_searchLead_zero_iff；停下的位置与规范行的对应见 sameLevel_zero_canonical_row_and_stop），段数不超过 3 时相等（sameLevel_eq_searchLead_zero_of_len_le_3），4 段的分歧见证为 witness_lead4_divergence；共端交替折线上，余量至少四段时当前位置或下一位置成核（zigzag_seed_or_next_seed），找到的首核在当前位置或下一位置（zigzag_firstSeedFrom_le_succ），去掉共端或去掉交替后的反例见 witness_zigzag_premise_counterexamples；并入 1 段前导且首块不是末块时上一层两段起笔同向的 7 段见证为 witness_odd_lead_nonfinal_upper_same_dir7。同族其他写法及其与本实例的比较、与 carryNineRule 入口参数的对照，出处仍是 #2487 的研究与独审目录。"
+  history_revision: "统一高一级中枢定义为三个连续本级别走势类型存在公共重叠，并在 #2296 冻结时保留三套独立 BlockRule 实例（carryNineRule、noCapRule、sameLevelRule；后续依 #2515 与 #2539 并列新增 cleanSplitRule 与 sameLevelSearchLeadRule），三条规则的闭合路径各自独立：carryNineRule 经 carryClass 与 carryScore 闭合，将九段封顶（单段脱核档下普通封顶块可记 some 0）与真正升级（nineAt 检验九段延伸且三段粗化三凸包共交，或未命中首核九段封顶分支时的途径二 earlyTimingPullback 经 departureIndex? / Center.thirdAt 定位离开并在块尾由 Chan.Defs.Level.expandsWith 按教义外缘 Center.zZone 判定前后枢波动区间重叠，同时校验 blockExtWithin：块内每个起点的连续延伸长度不超过界，限的是单个核的连续延伸而不是块的总长，合并前后枢的块总长可以达到或超过九段）分开，块尾早于首核九段封顶位置（j < seed + 9）且无途径二升级时按 timing 档以单段脱核（coreBroken，¬ z.extendsWith leave）或三段成核（seeded，j = seed + 3）闭合为普通块，不调用 firstBreakOrExpand?；noCapRule 经 completesUncapped 调用在线闭合扫描器 firstOnlineBreakOrExpand?（逐前缀调用 Chan.Defs.Level.firstBreakOrExpand?，传入 requireThird = false），由正式 Center.thirdAt 或 !requireThird 的扩展闭合分支（调用 hasExpansionAfter 与 Chan.Defs.Level.expandsWith，并同样要求 k ≤ z.stop 且 z.start + 3 ≤ k 以封死四段旁路与切点后移）确定切点；sameLevelRule 在目标层深 atDepth 以三段成核（j = i + 3 且 Center.window? 非空）直接闭合，其下委托调用方指定的 subRule，其上不再分解。按 #2296 语义裁定第 1 项保持架构不改（塔底 AltSeq、上层 List (Seg P) 不要求交替、级别规则为 BlockRule 参数、Chan/Defs/Base/Instance.lean 四基底不变），按语义裁定第 2 项正式第三类事件取 Center.thirdAt，固定首对对照读法 F1 移出 Chan/Defs 置审计层且不与 Center.thirdAt 互相兜底。#2296 冻结时未裁事项登记（下列三项均已结项）：（3）规范塔存在性需要什么前提（w2-2296-semantic.md:272 语义裁定未裁）：FM-规范塔存在性（#2475）已结论，落地在 #2486（详见 B-4、B-32；前导段读法已由 #2487 结论，见本条末）；（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），经 FM-noCapRule 上层语义（#2477）结论：三处行为在规范塔粗化出的上层段列上可达；候选修法归并为七个，主干五项接口律、局部规范塔存在唯一与已确认块尾的前缀稳定都淘汰不了，按原文也不能无条件排除其中任何一个，默认保持现行的 noCapRule，其余六个登记为可选读法；（9）firstBreakOrExpand? 外层循环（CarryNine.lean:91）收紧到 [z.stop - 1, z.stop] 两个候选位置后与现行定义全域逐点相等，等价定理已由 #2480 的 PR #2501 移入 Chan/Proofs/ScanLoopTight.lean；定义体保持现行未改。依 #2476 与 #2515，在 Chan/Defs/Level/CleanSplit.lean 新增块规则实例 cleanSplitRule，与现行 carryNineRule 并列，不替换现行、不设默认：当重建状态为初始态、首核处九段同核窗口与 nineAt 成立，且按 3+3+3 分段的三组在主干闭区间口径下各自满足 Center.CanSeedCenter（即 cleanNineAt 成立）时，将这九段连同首核前导段依次切成三块，三块结束后沿用 RestartPolicy.afterNine 从 s + 9 重新起算；在初始态，若首核 s 处的九段同核窗口成立但有一组不成核，则沿用现行默认档，将 [i, s+9) 记成一块（与旧教义严格不等口径的差异登记于 #2476）；从 fresh 步进时，若已找到首核且其九段同核窗口不成立，只有首核已脱核才允许该步保持 fresh；从 last e3 走到 e3 则直接回到 fresh；在初始态且当前块首不触发三分两个前件下与现行默认档给出相同的 rank 与 confirmed（充分条件，Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine），而在规则接口层面的某些非规范历史上存在 7 段反例（ChanTest.CleanSplitWitnesses.witness_interface_gate7）。现行规则把九段升级块记成上一层的一个单位，本规则在三组均成核时将其记成三个单位，两者并列保留；某组不成核时的另两种处置（等到每组成核的 regroupRule 与丢掉不成核子窗的 dropRule）登记为备选读法，其定理与见证在 #2476 的研究与独审目录；扩展触发的升级在上一层的表示无候选通过，维持现行记成一块；按定义构造（017:38）与按相邻两枢波动区间重叠（020:44）两种升级判据不等价（双向见证见 #2476）。依 #2487 与 #2539，在 Chan/Defs/Level/SameLevelSearchLead.lean 新增块规则实例 sameLevelSearchLeadRule，与现行 sameLevelRule 并列，不替换现行、不设默认：目标层从块首向右找最早的三段成核位置，以该核之末为块尾并立即确认，首核之前的段并入这一块；从块首起找不到核则不出块；目标层以下委托子规则，目标层以上不再分解。首三段不成核时前导段的处理，所核原文没有选出唯一读法（#2487）：现行不切与并入首块两种读法并列保留；把不成核的前导记成一个完成的走势块与 017:52 的含枢要求不合，不足三段时另与 017:58 的三段下界不合；前导作为不含中枢的连接单元、前导留在本次分解之外两种读法未被所核原文排除，但不能直接写成现行接口下的块规则或零锚的规范塔，登记为未落地的备选。并入首块的写法里取最早核、单一块尾这一种是结构与工程选择；本实例的下列结论已由 #2542 移入 Chan/Proofs/SameLevelSearchLead.lean（命名空间 Chan.Proofs.SameLevelSearchLead），见证在 ChanTest/SameLevelSearchLeadWitnesses.lean（命名空间 ChanTest.SameLevelSearchLeadWitnesses）：规则级确定性 sameLevelSearchLead_det、合法块至少三段 sameLevelSearchLead_minThree、五项接口律合取 sameLevelSearchLead_interfaceLaws，一般目标深度的版本各以子规则满足同一性质为充分条件，目标深度 0 的版本（sameLevelSearchLead_zero_det、sameLevelSearchLead_zero_minThree、sameLevelSearchLead_zero_interfaceLaws）不带子规则前提；规范塔存在且切点唯一（localCanonical_sameLevelSearchLead_unique，以子规则确定且满足三段下界为充分条件；目标深度 0 的 localCanonical_sameLevelSearchLead_zero_unique 不带前提）；目标深度 0 上规范塔非空当且仅当从位置 0 起找得到核（sameLevelSearchLead_zero_nonempty_iff）；目标深度 0、同一基底与方向策略下，与 sameLevelRule 的规范塔切点表相等当且仅当从 sameLevelRule 规范行停下的位置起再找不到核（sameLevel_eq_searchLead_zero_iff；停下的位置与规范行的对应见 sameLevel_zero_canonical_row_and_stop），段数不超过 3 时相等（sameLevel_eq_searchLead_zero_of_len_le_3），4 段的分歧见证为 witness_lead4_divergence；共端交替折线上，余量至少四段时当前位置或下一位置成核（zigzag_seed_or_next_seed），找到的首核在当前位置或下一位置（zigzag_firstSeedFrom_le_succ），去掉共端或去掉交替后的反例见 witness_zigzag_premise_counterexamples；并入 1 段前导且首块不是末块时上一层两段起笔同向的 7 段见证为 witness_odd_lead_nonfinal_upper_same_dir7。同族其他写法及其与本实例的比较、与 carryNineRule 入口参数的对照，出处仍是 #2487 的研究与独审目录。"
 
 - id: "B-2"
   title: "答疑 019:1058 的相连三段模型与正文 067:16 的同段相邻向上笔模型各有字面反例"
@@ -137,7 +137,7 @@
     - "Chan.Audit.Literal.b2_upTripleNoBreakPriorLow"
     - "Chan.Audit.Literal.b2_lesson67SameUpSegAdjacentPair"
     - "Chan.Audit.Literal.b2_lesson67SameUpSegAlwaysOverlapsLiteral"
-  history_revision: "答疑 019:1058“三段相连必有重叠”与正文 067:16 均不作无条件恒真式：019:1058 考察首尾相连、方向交替且端点即极值的三段；067:16 考察编码 071:32 等破坏规则的独立笔列模型。两个字面反例都不调用主线 segmentTrace。主线 Chan/Defs/ 中三段共交及相邻同向笔重叠按数据判定，不保证任意输入恒真，并将含相连、方向上/下/上且回落不破前低的充分条件 b2_upTripleNoBreakPriorLow（非裸价格不等式）单列为加强前提。"
+  history_revision: "答疑 019:1058“三段是互相连着的，三段必然有重叠”与正文 067:16 均不作无条件恒真式：019:1058 考察首尾相连、方向交替且端点即极值的三段；067:16 考察编码 071:32 等破坏规则的独立笔列模型。两个字面反例都不调用主线 segmentTrace。主线 Chan/Defs/ 中三段共交及相邻同向笔重叠按数据判定，不保证任意输入恒真，并将含相连、方向上/下/上且回落不破前低的充分条件 b2_upTripleNoBreakPriorLow（非裸价格不等式）单列为加强前提。"
 
 - id: "B-3"
   title: "五个核心谓词等号边界口径冲突（同列表首次回试绑定下 020:60 含等号三买卖 vs 054:24 触及属震荡）"
@@ -150,7 +150,7 @@
   delivery_state: "待证反例陈述"
   audit_status: null
   target_audit_status: "已否证"
-  exact_proposition: "在同一条已完成次级别走势列表 segs 上按连续下标 (i, i + 1) 严格绑定真实越界离开段（向上须 endPrice > ZG、向下须 endPrice < ZD，杜绝起终点仍在核内的段被认作离开）与紧接的首次回试段（所有 j < i 均仍触及中枢核心，且经 b3_noPriorLiteralThirdBool 按自身含等号判据排除先前位置已成立的字面第三类买卖点，杜绝如 [10,20] 上 15→30→20→31→24 重复产生两次首次回试；并依 020:60 仅约束回试低点及 078:42 允许向下线段起点非最高点，撤除多余的 retestSeg.hi ≤ leaveSeg.hi 及卖点侧对偶门，与纯价格分量 b3_priceNoBreakZg/b3_priceNoBreakZd 严格区分）的前提下，正文 020:60 对第三类买点字面写作“低点不跌破 ZG”（含等号 ≥），其对偶卖点允许回抽高点等于 ZD；而正文 054:24 明确判定 d1=g2 触及边界即属中枢震荡、必须严格 d1>g2 才构成第三类卖点。同时中枢重叠、包含关系、背驰力度与数值相等五个谓词的等号口径散见各处。待下游 Chan/Audit/Math 在同列表首次离开-回试前提下证伪 b3_literalThirdDisjointFromOscillation。"
+  exact_proposition: "在同一条已完成次级别走势列表 segs 上按连续下标 (i, i + 1) 严格绑定真实越界离开段（向上须 endPrice > ZG、向下须 endPrice < ZD，杜绝起终点仍在核内的段被认作离开）与紧接的首次回试段（所有 j < i 均仍触及中枢核心，且经 b3_noPriorLiteralThirdBool 按自身含等号判据排除先前位置已成立的字面第三类买卖点，杜绝如 [10,20] 上 15→30→20→31→24 重复产生两次首次回试；并依 020:60 仅约束回试低点及 078:42 允许向下线段起点非最高点，撤除多余的 retestSeg.hi ≤ leaveSeg.hi 及卖点侧对偶门，与纯价格分量 b3_priceNoBreakZg/b3_priceNoBreakZd 严格区分）的前提下，正文 020:60 对第三类买点字面写作“低点不跌破ZG”（含等号 ≥），其对偶卖点允许回抽高点等于 ZD；而正文 054:24 明确判定 d1=g2 触及边界即属中枢震荡、必须严格 d1>g2 才构成第三类卖点。同时中枢重叠、包含关系、背驰力度与数值相等五个谓词的等号口径散见各处。待下游 Chan/Audit/Math 在同列表首次离开-回试前提下证伪 b3_literalThirdDisjointFromOscillation。"
   citations:
     - cite: "020:56"
       tier: 1
@@ -218,7 +218,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "原典一方面在 038:18（明确限定于同级别分解规则下）、084:30 与 101:52 宣称走势分解具有唯一性，另一方面在 054:46/057:40/060:38/099:22 反复强调基于结合律的分解多样性，且 054:58 明确给出同一段走势在第二种合法分解下 g7 不再构成第三类卖点的实例。因此一般买卖点是 (走势, 分解) 的二元谓词而非裸走势的一元函数，固定规则下规范分解的存在性与唯一性仍须独立证明，在线确认与离线全局偏好亦须分离。"
+  exact_proposition: "原典一方面在 038:18（明确限定于同级别分解规则下）、084:30 与 101:52 宣称走势分解具有唯一性，另一方面在 054:46/057:40/060:38/099:22 反复强调基于结合律的分解多样性，且 054:58 明确给出同一段走势在第二种合法分解下 g7 不再构成第三类卖点的实例。因此一般买卖点是 (走势, 分解) 的二元谓词而非裸走势的一元函数，固定规则下规范分解的存在性与切点唯一性须依各自前提独立证明（主干 Chan/Proofs/CanonicalTowerExistence.lean 及后续新增规则证明已在 #2475/#2486/#2490/#2515/#2539 为现行具体规则给出对应定理），在线确认与离线全局偏好亦已在主线分离。"
   citations:
     - cite: "038:18"
       tier: 1
@@ -287,13 +287,13 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "原典对递归塔最底层的定义先后给出三根单位 K 线重叠（017:40）、连续三笔同价成交（035:16）、线段（063:22）和任意设计的分型 a0（101:58/084:54），四者在同一输入上产出的最小中枢互不相同；且“如何设计都不影响唯一分解证明”省略了基底自身必须满足唯一性与方向交替前提，“笔作基底稳定性极差”亦未给出稳定性度量。"
+  exact_proposition: "原典对递归塔最底层的定义先后给出三根单位 K 线重叠（017:40）、连续三笔同价成交（035:16）、线段（063:22）和任意设计的分型 a0（101:58/084:54），四者在同一输入上产出的最小中枢互不相同；且 101:58“如何设计都不会影响到唯一分解定理的证明”省略了基底自身必须满足唯一性与方向交替前提，083:14 评述用笔作最小中枢零件时称“其稳定性极差”亦未给出稳定性度量。"
   citations:
     - cite: "017:40"
       tier: 1
       source_tag: "[一级正文]"
       admit_id: 137
-      quote: "这里有一个递归的问题，就是这次级别不能无限下去，就像有些半吊子哲学胡诌什么，而“分”不是无限的，按照量子力学，物质之分是有极限的，同样，级别之次也不可能无限，在实际之中，对最后不能分解的级别，其缠中说禅走势中枢就不能用“至少三个连续次级别走势类型所重叠”定义，而定义为至少三个该级别单位K线重叠部分。"
+      quote: "按照量子力学，物质之分是有极限的，同样，级别之次也不可能无限，在实际之中，对最后不能分解的级别，其缠中说禅走势中枢就不能用“至少三个连续次级别走势类型所重叠”定义，而定义为至少三个该级别单位K线重叠部分。"
     - cite: "035:16"
       tier: 1
       source_tag: "[一级正文]"
@@ -549,7 +549,7 @@
   delivery_state: "待证反例陈述"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "059:36 自身已演示精度不同时 7-8-9 可分成一段或三段并仍称“按哪种精度都没有任何实质影响”，081:30/081:36 与二级旁证 061:150 实盘则显示 0.08 点差异即可改变成笔与中枢结论；此外 064:22/064:24 提出可选的两值容差比较（作者并未宣称其构成等价关系，且 064:24 自指 0.51 与 0.49 的边界问题）。形式化若要求比较关系构成等价类划分则需额外满足传递性（b8_approxEqEquivalenceTransitivityRequirement），待下游 Chan/Audit/Math 证伪正容差下该额外传递性要求，以论证主线应采用精确相等加显式单调量化预处理映射。"
+  exact_proposition: "059:36 自身已演示精度不同时 7-8-9 可分成一段或三段并仍称“按哪种精度，都没有任何实质影响”，081:30/081:36 与二级旁证 061:150 实盘则显示 0.08 点差异即可改变成笔与中枢结论；此外 064:22/064:24 提出可选的两值容差比较（作者并未宣称其构成等价关系，且 064:24 自指 0.51 与 0.49 的边界问题）。形式化若要求比较关系构成等价类划分则需额外满足传递性（b8_approxEqEquivalenceTransitivityRequirement），待下游 Chan/Audit/Math 证伪正容差下该额外传递性要求，以论证主线应采用精确相等加显式单调量化预处理映射。"
   citations:
     - cite: "059:36"
       tier: 1
@@ -726,7 +726,7 @@
   delivery_state: "待证反例陈述"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "原典第二类买点涉及定义来源与操作条件的演进分离：均线期 014:28 给出女上位第一吻回调定义（b10_maSecondBuyDef），013:26 在女上位第一吻该缠绕上下文（isFemaleFirstKiss = true）中规定“跌破前面男上位最低位则在反弹中出清”，属操作退出保护（b10_maSecondBuyExitTrigger）而非否定 014:28 成立；答疑 052:516 给出不破低点的版本一定义，086:80 则明确将“不破第一类买点就介入”定性为稳妥操作办法（b10_secondBuyNoBreakCriterion）；正文 053:28/057:40 写作不创新低或盘整背驰，至正文 101:22/101:32 定型为允许低于一买的版本四纯位置定义（b10_secondBuyV4PositionDef），且 053:30“必成更大中枢”在版本四下需补重叠前提。待下游 Chan/Audit/Math 给出版本分离见证 b10_v1AndV4Separated。"
+  exact_proposition: "原典第二类买点涉及定义来源与操作条件的演进分离：均线期 014:28 给出女上位第一吻回调定义（b10_maSecondBuyDef），013:26 在女上位第一吻该缠绕上下文（isFemaleFirstKiss = true）中规定（大意为跌破前面男上位的最低位则在反弹中出清），属操作退出保护（b10_maSecondBuyExitTrigger）而非否定 014:28 成立；答疑 052:516 给出不破低点的版本一定义，086:80 则明确将“只要不破第一类买点的位置，就介入”定性为稳妥操作办法（b10_secondBuyNoBreakCriterion）；正文 053:28/057:40 写作不创新低或盘整背驰，至正文 101:22/101:32 定型为允许低于一买的版本四纯位置定义（b10_secondBuyV4PositionDef），且 053:30“必然要形成更大级别的中枢”在版本四下需补重叠前提。待下游 Chan/Audit/Math 给出版本分离见证 b10_v1AndV4Separated。"
   citations:
     - cite: "014:28"
       tier: 1
@@ -795,7 +795,7 @@
     - "Chan.Audit.Literal.b10_secondBuyNoBreakCriterion"
     - "Chan.Audit.Literal.b10_secondBuyV4PositionDef"
     - "Chan.Audit.Literal.b10_v1AndV4Separated"
-  history_revision: "第二类买卖点采第 101 课版本四纯位置定义（允许二买低于一买）并按强弱三分法刻画，与答疑 052:516 不破低点表述及 013:26 女上位第一吻缠绕退出保护 / 086:80 稳妥策略分离；“必成更大级别中枢”改写为带重叠前提的条件定理。"
+  history_revision: "第二类买卖点采第 101 课版本四纯位置定义（允许二买低于一买）并按强弱三分法刻画，与答疑 052:516 不破低点表述及 013:26 女上位第一吻缠绕退出保护 / 086:80 稳妥策略分离；053:30“必然要形成更大级别的中枢”改写为带重叠前提的条件定理。"
 
 - id: "B-11"
   title: "第三类买卖点要件分散补齐及名称外借到单一价位与分型边沿"
@@ -808,7 +808,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "020:54 与 020:60 已明确定义中枢核心区间 [ZD, ZG] 并给出离开后首次回试（020:62）不跌破 ZG 的基本判据，018:64 与 101:20 将第三类买卖点与中枢破坏点关联；但后续课次与答疑才陆续补明五项关键限定要件：针对该级别最近中枢（058:28）、至少五段次级别（061:44；054:24 末句四段反事实单列审计）、离开与回试均须为已完成次级别走势类型（051:320/069:302/106:144）、显式区分核心区与震荡区（084:202）、最低级别线段仅属类买卖点（068:124）。同时解盘 105:88 将名称外借到单一关键价位，106:236 又收紧为最多类似于三买卖，需在主线中统一收束并与 BreakoutRetest 分离，且明确同侧结构事件 Center.thirdAt 与正式信号 isThirdBuy/isThirdSell 不全域同判。"
+  exact_proposition: "020:54 与 020:60 已明确定义中枢核心区间 [ZD, ZG] 并给出离开后首次回试（020:62）不跌破 ZG 的基本判据，018:64 与 101:20 将第三类买卖点与中枢破坏点关联；但后续课次与答疑才陆续补明五项关键限定要件：针对该级别最近中枢（058:28）、至少五段次级别（061:44；054:24 末句四段反事实单列审计）、离开与回试均须为已完成次级别走势类型（051:320/069:302/106:144）、显式区分核心区与震荡区（084:202）、最低级别线段仅属类买卖点（068:124）。同时解盘 105:88 将名称外借到单一关键价位，106:236 又收紧为最多类似于三买卖；主线已在 Chan/Defs/Center/Center.lean 与 Chan/Defs/Signal/Points.lean 中统一收束并与 BreakoutRetest 分离，同时明确同侧结构事件 Center.thirdAt 与正式信号 isThirdBuy/isThirdSell 不全域同判。"
   citations:
     - cite: "020:54"
       tier: 1
@@ -896,7 +896,7 @@
       admit_id: 1437
       quote: "第一类买卖点就是背驰点，第三类买卖点就是中枢破坏点，这都是很清楚的。"
   literal_lean_defs: []
-  history_revision: "以实际主线声明收束第三类事件与第三类买卖点要件，替代旧草拟名 ThirdBuy(d, Z)、ThirdBuyLike 与 BreakRetest：Chan.Defs.Center.thirdShapeAt 仅作单候选位置的纯几何检查（不带时序门），Chan.Defs.Center.firstShapeIndex? 在 [z.stop - 1, z.stop] 取最早成立的几何候选（对齐 020:62 首次回试），Chan.Defs.Center.thirdAt 叠加 z.start + 3 ≤ k（至少五段，对齐 061:44；054:24 末句四段反事实仅留审计记录）作为正式第三类事件与同侧中枢破坏判据，Chan.Defs.Center.thirdSellAt 为其向下侧包装（与 thirdBuyAt 镜像）。信号层 Chan.Defs.Signal.thirdGeometry 在最近枢上调用 thirdAt 并加连续离开起价落于先前波动凸包约束，Chan.Defs.Signal.thirdPoint 叠加震荡转离开阶段门；正式信号为 isThirdBuy/isThirdSell（0 < d.depth），最低级类信号为 isPseudoThirdBuy/isPseudoThirdSell（d.depth = 0），独立几何模板为 BreakoutRetest。按 #2296 语义裁定第 2 项，正式第三类事件取 Center.thirdAt，固定首对对照读法 F1 移出 Chan/Defs 置审计层且不与 Center.thirdAt 互相兜底；按语义裁定第 5 项（选项一），101:20「第一类买卖点就是背驰点，第三类买卖点就是中枢破坏点，这都是很清楚的。」中的中枢破坏点由同侧结构事件 Center.thirdAt 承载，isThirdBuy/isThirdSell 定义不改且不与 Center.thirdAt 全域同判（二者关系以有条件包含与等价为准，记为相对 101:20 的修复选择，锚 w2-2296-semantic.md:219-223）。未裁事项登记（本次不改代码）：（2）中枢破坏与正式信号不全域同判（语义裁定第 5 项已定，已登记入本条），教义同步入 FM-73；（5）五段条款尚未写入教义正本，后续票 FM-73。"
+  history_revision: "以实际主线声明收束第三类事件与第三类买卖点要件，替代旧草拟名 ThirdBuy(d, Z)、ThirdBuyLike 与 BreakRetest：Chan.Defs.Center.thirdShapeAt 仅作单候选位置的纯几何检查（不带时序门），Chan.Defs.Center.firstShapeIndex? 在 [z.stop - 1, z.stop] 取最早成立的几何候选（对齐 020:62 首次回试），Chan.Defs.Center.thirdAt 叠加 z.start + 3 ≤ k（至少五段，对齐 061:44；054:24 末句四段反事实仅留审计记录）作为正式第三类事件与同侧中枢破坏判据，Chan.Defs.Center.thirdSellAt 为其向下侧包装（与 thirdBuyAt 镜像）。信号层 Chan.Defs.Signal.thirdGeometry 在最近枢上调用 thirdAt 并加连续离开起价落于先前波动凸包约束，Chan.Defs.Signal.thirdPoint 叠加震荡转离开阶段门；正式信号为 isThirdBuy/isThirdSell（0 < d.depth），最低级类信号为 isPseudoThirdBuy/isPseudoThirdSell（d.depth = 0），独立几何模板为 BreakoutRetest。按 #2296 语义裁定第 2 项，正式第三类事件取 Center.thirdAt，固定首对对照读法 F1 移出 Chan/Defs 置审计层且不与 Center.thirdAt 互相兜底；按语义裁定第 5 项（选项一），101:20「第一类买卖点就是背驰点，第三类买卖点就是中枢破坏点，这都是很清楚的。」中的中枢破坏点由同侧结构事件 Center.thirdAt 承载，isThirdBuy/isThirdSell 定义不改且不与 Center.thirdAt 全域同判（二者关系以有条件包含与等价为准，记为相对 101:20 的修复选择，锚 w2-2296-semantic.md:219-223）。#2296 冻结时遗留事项登记（语义已裁定，教义正本同步留待 FM-73）：（2）中枢破坏与正式信号不全域同判（语义裁定第 5 项已定，已登记入本条），教义同步入 FM-73；（5）五段条款尚未写入教义正本，后续票 FM-73。"
 
 - id: "B-12"
   title: "买卖点保证从“100% 安全 / 必然赢利”收缩为“仅相对理论绝对安全”"
@@ -965,7 +965,7 @@
       admit_id: null
       quote: "这次反弹的技术性由此可见，昨天中午强调最恶劣情况下，最基本升幅已经达到，结果大盘无情选择最恶劣的情况，这是理论所允许，感情所必须接受的。"
   literal_lean_defs: []
-  history_revision: "主线买卖点安全性定理限定在明确前提下仅保留弱结构结论（若其后形成该级别中枢，则存在不低于买入价的时刻），将早期“100% 获利”及操作性收益断言（含 107:22“等上下上都完成才抛出”的具体卖出策略限制）剥离出定理。"
+  history_revision: "主线买卖点安全性定理限定在明确前提下仅保留弱结构结论（若其后形成该级别中枢，则存在不低于买入价的时刻），将早期“100%获利”及操作性收益断言（含 107:22“等上下上都完成才抛出”的具体卖出策略限制）剥离出定理。"
 
 - id: "B-13"
   title: "买卖点完备性定理与中枢震荡买卖点、多回试点的名称与结构分离"
@@ -976,7 +976,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "021:62 买卖点完备性定理宣称必然产生赢利的买卖点“只有第一、二、三类”，但 101:42 与 049:46 明确区分中阴阶段的第一、二类买卖点与中枢震荡阶段的第三类买卖点及“中枢震荡的买卖点”（盘整背驰点），060:50 亦说明盘整背驰严格上不算第一类买点；101:40 则说明二三买之间的震荡买点在名称上一般不另命名、亦可归作第二类买点（此处属名称归并讨论而非宣称互斥第四结构）。同时完备性未说明相对何种结构集合及为何附带“必然赢利”，主线需按阶段分层命名并改写为纯结构起终点覆盖命题。"
+  exact_proposition: "021:62 买卖点完备性定理宣称必然产生赢利的买卖点“只有第一、二、三类”，但 101:42 与 049:46 明确区分中阴阶段的第一、二类买卖点与中枢震荡阶段的第三类买卖点及“中枢震荡的买卖点”（盘整背驰点），060:50 亦说明盘整背驰严格上不算第一类买点；101:40 则说明二三买之间的震荡买点在名称上一般不另命名、亦可归作第二类买点（此处属名称归并讨论而非宣称互斥第四结构）。同时完备性未说明相对何种结构集合及为何附带“必然产生赢利”，主线需按阶段分层命名并改写为纯结构起终点覆盖命题。"
   citations:
     - cite: "021:62"
       tier: 1
@@ -1037,7 +1037,7 @@
       tier: 1
       source_tag: "[一级正文]"
       admit_id: 877
-      quote: "注意，并不是说一定要形成该级别第三类卖点后才能大幅度下跌，完全可以用该级别以下小级别的第三类卖点就突破中枢，但有一点是肯定的，就是只要足够长时间，该级别的这第三类卖点一定会出现的，当然，在最极端的情况下，这个卖点离中枢很远的位置了，但有一点是肯定的，就是该卖点后一定继续向下。"
+      quote: "并不是说一定要形成该级别第三类卖点后才能大幅度下跌，完全可以用该级别以下小级别的第三类卖点就突破中枢，但有一点是肯定的，就是只要足够长时间，该级别的这第三类卖点一定会出现的，当然，在最极端的情况下，这个卖点离中枢很远的位置了，但有一点是肯定的，就是该卖点后一定继续向下。"
   literal_lean_defs:
     - "Chan.Audit.Literal.BottomThirdSellScenario"
     - "Chan.Audit.Literal.b14_pureStructuralThirdSellLiteral"
@@ -1337,7 +1337,7 @@
     - "Chan.Audit.Literal.b20_validMultiLevelNestChain"
     - "Chan.Audit.Literal.b20_existsAllDivNestChainForTurn"
     - "Chan.Audit.Literal.b20_everyValidNestChainHasAllSameLevelDivProposal"
-  history_revision: "区间套改写为绑定目标转折时刻、连续逐级降级至 0 级且区间严格收缩的纯结构嵌套时间区间引理，分列 027:44,46 存在性“可以通过逐级定位”与强全称“每层必背驰”，显式容纳 056:66 小级别转大级别转折。"
+  history_revision: "区间套改写为绑定目标转折时刻、连续逐级降级至 0 级且区间严格收缩的纯结构嵌套时间区间引理，分列 027:44,46 存在性“可以通过”逐级收缩定位与强全称“每层必背驰”，显式容纳 056:66 小级别转大级别转折。"
 
 - id: "B-21"
   title: "“小转大”存在两种不同语境定义（小背驰引发大转折 vs 第二中枢反向三买反转）"
@@ -1348,7 +1348,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "一级正文 043:34 与 044:24 将“小级别转大级别”界定为小级别背驰引发大级别转折（必要条件为该级别最后次级别中枢出现反向第三类买卖点）；而二级旁证 105:452 将同一词用于下跌第二中枢不破位直接出现第三类买点反转的结构情形。二者语义定义不同，主线先分立为两个独立谓词，待后续形式化厘清其具体逻辑蕴含关系（不提前作无据的“互不蕴含”断言）。"
+  exact_proposition: "一级正文 043:34 与 044:24 将“小级别转大级别”界定为小级别背驰引发大级别转折（必要条件为该级别最后次级别中枢出现反向第三类买卖点）；而二级旁证 105:452 将同一词用于下跌第二中枢不破位直接出现第三类买点反转的结构情形。主线以 SmallDivTriggersBigTurn 表达小级别背驰引发大级别转折；另以 trendEndClassify 的 .reverseThird 表达本级末枢的反向第三类事件，不把这一路径直接等同于 105:452 的第二中枢情形。#2479 在抽象分析器上已证得二者相交且互不蕴含（同一行情经现行规则生成两层规范塔的情形尚待核实）。"
   citations:
     - cite: "043:34"
       tier: 1
@@ -1500,7 +1500,7 @@
     - "Chan.Audit.Literal.b23_validPostCompletedDownTrendTrace"
     - "Chan.Audit.Literal.b23_hasOverlappingCenterPair"
     - "Chan.Audit.Literal.b23_unconditionalHigherCenterWithoutLivenessLiteral"
-  history_revision: "走势类型完成后主线仅证同级别交替性定理（对齐 043:20）；099:30“至少大一级别中枢震荡”显式声明依赖活性公理（排除带真实三段成枢与连续连接段 b_n 见证的 018:42/020:36 反向趋势无止境延续，保证后续至少走出三段无缺口已完成同级走势，含 099:24 后续 f\\g\\h 独立成枢）后作条件定理。"
+  history_revision: "走势类型完成后主线仅证同级别交替性定理（对齐 043:20）；099:30“至少大一级别的中枢震荡”显式声明依赖活性公理（排除带真实三段成枢与连续连接段 b_n 见证的 018:42/020:36 反向趋势无止境延续，保证后续至少走出三段无缺口已完成同级走势，含 099:24 后续 f\\g\\h 独立成枢）后作条件定理。"
 
 - id: "B-24"
   title: "“走势必完美”在不同课次承载多个不同层面命题，需按语义拆分命名"
@@ -1556,7 +1556,7 @@
       admit_id: 141
       quote: "“缠中说禅技术分析基本原理二”：任何级别任何完成的走势类型，必然包含一个以上的缠中说禅走势中枢。"
   literal_lean_defs: []
-  history_revision: "主线不再使用多义统称“走势必完美”，将其承载的不同层面陈述分别归口，明确区分已在所列模块定义的 Lean 规格命题（均非已证定理）与仅具原典或项目规则依据、尚未在所列模块单设独立命名规格的层面。已在所列模块定义的 Lean 规格包括：活性假设与有界终结规格（Chan.Hypotheses.LivenessHyp、Chan.Defs.Limits.BoundedTerminationSpec）、分解存在性规格（Chan.Defs.Limits.DecompExistsSpec）及规范分解唯一性规格（Chan.Defs.Limits.CanonicalUniqueSpec，配合 Chan/Defs/Level/Canonical.lean 与 Chan/Defs/Level/Tower.lean 中的 LevelTower 与 ValidDecomp 等定义）；其中 Chan.Defs.Limits.DecompExistsSpec 已加强为有条件实质进展规格：对任意有限历史存在合法 LevelTower（ValidDecomp），且当起点 0 存在合法块尾（rule.ends 0 (extractBase h).items [] 0 ≠ []）时首层须从 0 切出合法首块 [0, j) 且 rank 有值，尚不可成块前缀仍允许空塔；该规格不要求 InterfaceLaws，亦不蕴含全覆盖、规范存在或唯一。另两项在所列模块中没有对应的独立命名 Lean 规格，各自标明依据如下：结构下界依据原典 017:52（已完成走势类型至少含一个同级中枢）与 022:686（已自明三段次级别与至少一中枢等价），所列模块未单设独立规格（Chan/Defs/Level/TrendType.lean 的 Finished 结构本身允许零中枢对象，此时 classifyTrend 返回 none）；级别无关性依据原典 081:44（不同级别结构自相似）与项目总缝规则 #804（同一判定在各级运行同一规则，级别差异仅由输入值体现），所列模块未单设独立规格。"
+  history_revision: "主线不再使用多义统称“走势必完美”，将其承载的不同层面陈述分别归口，明确区分已在所列模块定义的 Lean 规格命题（LivenessHyp 是 Hypotheses 层的命名假设，另三项是 Defs 层的规格定义；CanonicalUniqueSpec 已在 Chan/Proofs/ 为多套具体规则证出实例）与仅具原典或项目规则依据、尚未在所列模块单设独立命名规格的层面。已在所列模块定义的 Lean 规格包括：活性假设与有界终结规格（Chan.Hypotheses.LivenessHyp、Chan.Defs.Limits.BoundedTerminationSpec）、分解存在性规格（Chan.Defs.Limits.DecompExistsSpec）及规范分解唯一性规格（Chan.Defs.Limits.CanonicalUniqueSpec，配合 Chan/Defs/Level/Canonical.lean 与 Chan/Defs/Level/Tower.lean 中的 LevelTower 与 ValidDecomp 等定义）；其中 Chan.Defs.Limits.DecompExistsSpec 已加强为有条件实质进展规格：对任意有限历史存在合法 LevelTower（ValidDecomp），且当起点 0 存在合法块尾（rule.ends 0 (extractBase h).items [] 0 ≠ []）时首层须从 0 切出合法首块 [0, j) 且 rank 有值，尚不可成块前缀仍允许空塔；该规格不要求 InterfaceLaws，亦不蕴含全覆盖、规范存在或唯一。另两项在所列模块中没有对应的独立命名 Lean 规格，各自标明依据如下：结构下界依据原典 017:52（已完成走势类型至少含一个同级中枢）与 022:686（已自明三段次级别与至少一中枢等价），所列模块未单设独立规格（Chan/Defs/Level/TrendType.lean 的 Finished 结构本身允许零中枢对象，此时 classifyTrend 返回 none）；级别无关性依据原典 081:44（不同级别结构自相似）与项目总缝规则 #804（同一判定在各级运行同一规则，级别差异仅由输入值体现），所列模块未单设独立规格。"
 
 - id: "B-25"
   title: "均线/MACD 辅助口径定位（含 103:32 例外恢复及 M14 非退化参数域逐点同号加强命题）"
@@ -1567,7 +1567,7 @@
   delivery_state: "待证反例陈述"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "作者在 072:26（及二级旁证 052:458/031:368）称早期均线系统与本理论无关，但后续 106:18/106:22 及解盘仍作经验辅助并依已有走势拟合均线参数；103:22 的 MACD 零轴防狼术属面向初学者的傻瓜化回避纪律，同课已准入正文 103:32 明确给出“技术高点完全可以在背驰的情况下介入”的操作例外，故不与第一类买点构成直接逻辑冲突。关于 M14：063:24 与 050:18 讨论的是先选定比较段后的 MACD 累加与近似观察效果，并未宣称逐点柱号恒等；m14_pointwiseSignEquivStrengthenedProposal 显式标为项目审计提出的加强检验命题（在严格非退化参数域 k ≥ 2、1 ≤ fast < slow、sig > 1 且 sig' > 1 下，排除 EMA_1(DIF)=DIF 致柱恒为零的退化情形），仅用于界定严格代数意义下细周期调大参数与大周期下采样的分离界限，不冒称用它否证原句本身。"
+  exact_proposition: "作者在 072:26（及二级旁证 052:458/031:368）称早期均线系统与本理论无关，但后续 106:18/106:22 及解盘仍作经验辅助并依已有走势拟合均线参数；103:22 的 MACD 零轴防狼术属面向初学者的傻瓜化回避纪律，同课已准入正文 103:32 明确给出“技术高点，完全可以在背驰的情况下介入”的操作例外，故不与第一类买点构成直接逻辑冲突。关于 M14：063:24 与 050:18 讨论的是先选定比较段后的 MACD 累加与近似观察效果，并未宣称逐点柱号恒等；m14_pointwiseSignEquivStrengthenedProposal 显式标为项目审计提出的加强检验命题（在严格非退化参数域 k ≥ 2、1 ≤ fast < slow、sig > 1 且 sig' > 1 下，排除 EMA_1(DIF)=DIF 致柱恒为零的退化情形），仅用于界定严格代数意义下细周期调大参数与大周期下采样的分离界限，不冒称用它否证原句本身。"
   citations:
     - cite: "072:26"
       tier: 1
@@ -1652,7 +1652,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "084:60/102:28（及二级旁证 060:174）强调级别本质与时间周期图无关且名字可任意取，但 100:24 将 6124 下跌称为 30 分钟下跌、二级旁证 102:346 又称之为“60 分钟图上连 1 分钟中枢都没形成”，108:20 按图周期定义“分型意义上的日线级别底部”，091:46 状态矩阵亦按固定时间周期排列；跨基底既无换算定理，也须把分型意义级别与走势类型级别异名分立。"
+  exact_proposition: "084:60/102:28（及二级旁证 060:174）强调级别本质与时间周期图无关且名字可任意取，但 100:24 将 6124 下跌称为 30 分钟下跌、二级旁证 102:346 又称之为“连一个1分钟的中枢都没形成，注意，这是60分钟图上的1分钟中枢”，108:20 按图周期定义“分型意义上的日线级别底部”，091:46 状态矩阵亦按固定时间周期排列；跨基底既无换算定理，也须把分型意义级别与走势类型级别异名分立。"
   citations:
     - cite: "084:60"
       tier: 1
@@ -1835,7 +1835,7 @@
   history_revision: "将基底构造器与规范分解规则作为可替换参数纳入架构，剔除缺乏目标函数的“现行设计唯一最好”断言。"
 
 - id: "B-30"
-  title: "自称“纯公理化类几何系统”却缺显式公理表（修正 105:436,438 对象归属）"
+  title: "自称“纯公理化的类几何系统”却缺显式公理表（修正 105:436,438 对象归属）"
   target_modules:
     - "Chan.Defs.Axioms"
     - "#2323"
@@ -1843,7 +1843,7 @@
   delivery_state: "已转主线定义"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "作者在正文 030:32（及二级旁证 105:622）宣称理论是完全的数学公理化 / 纯公理化类几何系统，072:36 又指出“理论和理论的证明那是两回事情”，但全库未列出显式公理清单。注：二级旁证 105:436 与 105:438 原文讨论的是历史循环与六道轮回的类比性“数学化证明”及历史公理化思路，并非作者承认股票理论只有类比证明，此处仅作作者本人关于“公理化是纯数学证明前提”的方法论旁证，不混同对象归属。"
+  exact_proposition: "作者在正文 030:32（及二级旁证 105:622）宣称理论是完全的数学公理化 / 纯公理化类几何系统，072:36 又指出“理论和理论的证明那是两回事情”，但全库未列出显式公理清单。注：二级旁证 105:436 与 105:438 原文讨论的是历史循环与六道轮回的类比性“数学化证明”及历史公理化思路，并非作者承认股票理论只有类比证明，此处仅作作者本人关于公理化系纯数学证明前提的方法论旁证（大意，原句见 105:438「没有数学公理化，哪里会有什么纯数学的证明？」），不混同对象归属。"
   citations:
     - cite: "030:32"
       tier: 1
@@ -2128,7 +2128,7 @@
   delivery_state: "待证反例陈述"
   audit_status: null
   target_audit_status: "已否证"
-  exact_proposition: "080:30 在“离开就是唯一的选择”之后紧接明列顶分型后“1、形成笔；2、不形成笔”，并未承诺此后不创新高，故不建价格上界反驳（仅记 080:28 为顶点与顶分型的必要条件）。对 108:18“有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情”（及二级旁证 104:282），原文未定义“有效站住”；Lean 侧明确区分项目选定的因果站稳确认标准（b36_allHoldAtOrAboveEdge + b36_hasBarStandingAboveEdge）与 108:18 原句，并通过 b36_takeThroughFirstBreak 将首次跌破 k2.lo 严格锁定为观察终点再做包含合并与不共用顶分型检查，既杜绝截短上涨前缀的假反例，又保证破底之后追加的任何 K 线绝不改变结论；同时主线亦不把“站稳上边沿”错写为老笔成笔的必要条件。待下游 Chan/Audit/Math 证伪 b36_standAboveEdgeEnsuresPenBeforeFailureLiteral。"
+  exact_proposition: "080:30 在“离开就是唯一的选择”之后紧接明列顶分型后两种选择（大意为 1、形成笔；2、不形成笔），并未承诺此后不创新高，故不建价格上界反驳（仅记 080:28 为顶点与顶分型的必要条件）。对 108:18“有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情”（及二级旁证 104:282），原文未定义“有效站住”；Lean 侧明确区分项目选定的因果站稳确认标准（b36_allHoldAtOrAboveEdge + b36_hasBarStandingAboveEdge）与 108:18 原句，并通过 b36_takeThroughFirstBreak 将首次跌破 k2.lo 严格锁定为观察终点再做包含合并与不共用顶分型检查，既杜绝截短上涨前缀的假反例，又保证破底之后追加的任何 K 线绝不改变结论；同时主线亦不把“站稳上边沿”错写为老笔成笔的必要条件。待下游 Chan/Audit/Math 证伪 b36_standAboveEdgeEnsuresPenBeforeFailureLiteral。"
   citations:
     - cite: "080:28"
       tier: 1
@@ -2161,7 +2161,7 @@
     - "Chan.Audit.Literal.b36_allHoldAtOrAboveEdge"
     - "Chan.Audit.Literal.b36_closedPostStandFailureTrace"
     - "Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral"
-  history_revision: "主线将 080:28“所有顶点必然是顶分型”仅作顶点与顶分型的必要条件（080:30 后句亦明列形成笔与不形成笔），并将 108:18 的分型边沿站稳确认、行情演化至首次破底闭合与成笔确认彻底分立——既不把站稳上边沿当作老笔/新笔的充分条件，也不错写为老笔成笔的必要条件。"
+  history_revision: "主线将 080:28“所有的顶点都必然是顶分型”仅作顶点与顶分型的必要条件（080:30 后句亦明列形成笔与不形成笔），并将 108:18 的分型边沿站稳确认、行情演化至首次破底闭合与成笔确认彻底分立——既不把站稳上边沿当作老笔/新笔的充分条件，也不错写为老笔成笔的必要条件。"
 
 - id: "B-37"
   title: "中枢震荡中点 Zn 监控窗口区分（n ≤ 9 vs n > 9 升级）与剥离升级前提后的边界模型"
@@ -2287,7 +2287,7 @@
     - "Chan.Audit.Literal.b38_centerTheorem2ExhaustiveLiteral"
     - "Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral"
     - "Chan.Audit.Literal.b38_centerTheorem2ExhaustiveStrictGaplessBoundary"
-  history_revision: "绑定同一条连续走势链并按 020:52 同向 Z 走势段算教义外缘 DD/GG、按 020:48 三段公共交算核心 [ZD, ZG]，显式区分 020:60 字面破坏、038:26 同级别分解（含六段直连且禁跳枢）与 054:24 严格无缺口破坏边界，改用区间全序完备枚举核心重叠、外缘重叠与完全分离全部情形，并独立补记 093:26 正文缺失的第二类情形。在主线 Chan/Defs/Center/Center.lean 中，Chan.Defs.Center.zSegs 筛选与成核首段同向的覆盖段，Chan.Defs.Center.zZone 计算核与 Z 段凸包作为教义外缘，Chan.Defs.Center.zone 保留为全覆盖凸包供几何查询（并更正旧裁定 a7d769b328 对全覆盖凸包用途的界定）；前后两枢相对位置的教义分类统一读取 Center.zZone，覆盖 Chan.Defs.Level.expandsWith、Chan.Defs.Level.classifyTrend 与 Chan.Defs.Dynamics.DivGeometry.trendSide 三处生产入口。未裁事项登记（本次不改代码）：（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），经 FM-noCapRule 上层语义（#2477）结论：三处行为在规范塔粗化出的上层段列上可达；候选修法归并为七个，主干五项接口律、局部规范塔存在唯一与已确认块尾的前缀稳定都淘汰不了，按原文也不能无条件排除其中任何一个，默认保持现行的 noCapRule，其余六个登记为可选读法；（8）[020:58] 引文已从 Center.zone 的文档串归位到 Center.zZone 的文档串（#2481，decl）。依 #2493 与 #2500，Seg 追加入口价、出口价及段内证书并派生 Seg.priceDir?，但 Seg.dir 仍保持首段起笔方向不变；Chan.Defs.Center.zSegs 仍按起笔方向 s.dir = z.a.dir 筛选覆盖段，Chan.Defs.Center.zZone 定义不改，没有新定教义外缘。"
+  history_revision: "绑定同一条连续走势链并按 020:52 同向 Z 走势段算教义外缘 DD/GG、按 020:48 三段公共交算核心 [ZD, ZG]，显式区分 020:60 字面破坏、038:26 同级别分解（含六段直连且禁跳枢）与 054:24 严格无缺口破坏边界，改用区间全序完备枚举核心重叠、外缘重叠与完全分离全部情形，并独立补记 093:26 正文缺失的第二类情形。在主线 Chan/Defs/Center/Center.lean 中，Chan.Defs.Center.zSegs 筛选与成核首段同向的覆盖段，Chan.Defs.Center.zZone 计算核与 Z 段凸包作为教义外缘，Chan.Defs.Center.zone 保留为全覆盖凸包供几何查询（并更正旧裁定 a7d769b328 对全覆盖凸包用途的界定）；前后两枢相对位置的教义分类统一读取 Center.zZone，覆盖 Chan.Defs.Level.expandsWith、Chan.Defs.Level.classifyTrend 与 Chan.Defs.Dynamics.DivGeometry.trendSide 三处生产入口。#2296 冻结时未裁事项登记（下列两项均已结项，项（8）已由 #2481 改入文档串）：（7）无上限规则在不保证交替或共端的上层段列上的三处（k = z.stop 时 firstSeedFrom xs (k + 1) 跳过以离开段起步的中枢；与默认规则途径二对离开位置回答不一致；hasExpansionAfter 未限同侧，锚 2296-expand-branch-proof/REPORT.md:100），经 FM-noCapRule 上层语义（#2477）结论：三处行为在规范塔粗化出的上层段列上可达；候选修法归并为七个，主干五项接口律、局部规范塔存在唯一与已确认块尾的前缀稳定都淘汰不了，按原文也不能无条件排除其中任何一个，默认保持现行的 noCapRule，其余六个登记为可选读法；（8）[020:58] 引文已从 Center.zone 的文档串归位到 Center.zZone 的文档串（#2481，decl）。依 #2493 与 #2500，Seg 追加入口价、出口价及段内证书并派生 Seg.priceDir?，但 Seg.dir 仍保持首段起笔方向不变；Chan.Defs.Center.zSegs 仍按起笔方向 s.dir = z.a.dir 筛选覆盖段，Chan.Defs.Center.zZone 定义不改，没有新定教义外缘。"
 
 - id: "B-39"
   title: "解盘陈述中绝对模态词“必然”与经验概率词“通常”“基本”“90%”并置"
@@ -2298,7 +2298,7 @@
   delivery_state: "仅台账登记"
   audit_status: null
   target_audit_status: "已分离"
-  exact_proposition: "二级旁证 102:428（“按通常的情况下……是必然的事情”）与 108:192（“基本就是必然的，至少 90% 多以上的把握”）对同一事件并置绝对模态词“必然”与经验概率词；另 104:306（“站不住，就必然再次探底，而且破底的机会极大”）中“必然”修饰“再次探底”、“机会极大”修饰其后的“破底”，分属两个连续事件而不构成同一事件模态冲突。台账登记时须逐句拆分条件结构部分与经验概率部分。"
+  exact_proposition: "二级旁证 102:428（“按通常的情况下……是必然的事情”）与 108:192（“基本就是必然的，至少90%多以上的把握”）对同一事件并置绝对模态词“必然”与经验概率词；另 104:306（“站不住，就必然再次探底，而且破底的机会极大”）中“必然”修饰“再次探底”、“机会极大”修饰其后的“破底”，分属两个连续事件而不构成同一事件模态冲突。台账登记时须逐句拆分条件结构部分与经验概率部分。"
   citations:
     - cite: "102:428"
       tier: 2
@@ -2327,7 +2327,7 @@
   delivery_state: "已排除"
   audit_status: null
   target_audit_status: null
-  exact_proposition: "006:22 与二级旁证 006:42 声称认购与认沽行权价差价构成认购权证“最安全的底线 / 几乎绝对安全的标准”，依赖发行人不会让认沽兑现的行为假设，既非无套利数学界，亦与缠论走势结构体系无关，直接排除。"
+  exact_proposition: "006:22 与二级旁证 006:42 声称认购与认沽行权价差价构成认购权证“最安全的底线”与“几乎绝对安全的标准”，依赖发行人不会让认沽兑现的行为假设，既非无套利数学界，亦与缠论走势结构体系无关，直接排除。"
   citations:
     - cite: "006:22"
       tier: 1
@@ -2507,7 +2507,7 @@
     - "Chan.Audit.Literal.b42_penProofCase1Literal"
     - "Chan.Audit.Literal.b42_penProofCase2Literal"
     - "Chan.Audit.Literal.b42_penProofCasesPartitionLiteral"
-  history_revision: "订正原典三处关键笔误对主线定义/证明的影响——077:44 笔唯一性证明“不低于”订正为“不高于”、017:66 买卖点定律一补齐卖点侧、052:22“背驰级别不小于转折级别”订正为“转折级别不小于背驰级别”。"
+  history_revision: "订正原典三处关键笔误对主线定义/证明的影响——077:44 笔唯一性证明“不低于”订正为“不高于”、017:66 买卖点定律一补齐卖点侧、052:22“背驰的级别一定不小于转折的级别”订正为“转折级别不小于背驰级别”。"
 
 - id: "B-43"
   title: "承诺后续讲解而全库未展开的六项内容及作者自列未解开放问题（081:62）"
@@ -2645,7 +2645,7 @@
   delivery_state: "已排除"
   audit_status: null
   target_audit_status: null
-  exact_proposition: "解盘与课间博文中的 360 度速率线（051:100/072:100）、八分位与六分位点位（092:264/103:58）、3% 技术位置宽容（104:64）、波浪借题发挥（105:352）与时间周期倍增（107:100）均属作者在二级旁证 080:314/096:174/105:566 自认的“非本 ID 理论 / 经验预测辅助”，全部排除出主线 Defs。"
+  exact_proposition: "解盘与课间博文中的 360 度速率线（051:100/072:100）、八分位与六分位点位（092:264/103:58）、3% 技术位置宽容（104:64）、波浪借题发挥（105:352）与时间周期倍增（107:100）均由本项目归为辅助方法，不纳入主线 Defs。080:314 谈一次未用本理论的预测分析，096:174 区分机会显发与点位、时间预测，105:566 明称前述 K 线方法属于经验辅助。"
   citations:
     - cite: "051:100"
       tier: 2

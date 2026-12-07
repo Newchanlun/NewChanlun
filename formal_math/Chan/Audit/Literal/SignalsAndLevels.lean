@@ -215,7 +215,7 @@ instance instDecidableB14NextLegFormsNonBreakingSecondBuy (s : BottomThirdSellSc
     s.nextDownLegLow ≥ s.firstBuyLow))
 
 /-- 紧接三卖的同一时间窗口内（下一段向下走势）延续原下跌趋势继续破底创新低（`nextDownLegLow < firstBuyLow`）。
-引文：[054:60]「注意，并不是说一定要形成该级别第三类卖点后才能大幅度下跌，完全可以用该级别以下小级别的第三类卖点就突破中枢，但有一点是肯定的，就是只要足够长时间，该级别的这第三类卖点一定会出现的，当然，在最极端的情况下，这个卖点离中枢很远的位置了，但有一点是肯定的，就是该卖点后一定继续向下。」 -/
+引文：[054:60]「并不是说一定要形成该级别第三类卖点后才能大幅度下跌，完全可以用该级别以下小级别的第三类卖点就突破中枢，但有一点是肯定的，就是只要足够长时间，该级别的这第三类卖点一定会出现的，当然，在最极端的情况下，这个卖点离中枢很远的位置了，但有一点是肯定的，就是该卖点后一定继续向下。」 -/
 def b14_nextLegBreaksPriorLow (s : BottomThirdSellScenario) : Prop :=
   s.nextDownLegLow < s.firstBuyLow
 

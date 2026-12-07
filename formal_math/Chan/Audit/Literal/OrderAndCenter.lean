@@ -388,9 +388,9 @@ def b9_validStrokeSegBool (d : SegDir) (strokes : List PenStroke) : Bool :=
   | some seg => decide (directedSegValid seg)
   | none => false
 
-/-! ### B-2：答疑 `019:1058`“三段相连必有重叠”字面断言与 `067:16` 真实同线段前提分离 -/
+/-! ### B-2：答疑 `019:1058`“三段是互相连着的，三段必然有重叠”字面断言与 `067:16` 真实同线段前提分离 -/
 
-/-- 单段非退化且端点恰为极值的折线段谓词（用于精确刻画答疑 `019:1058` 所举的“N 字”三段）。
+/-- 单段非退化且端点恰为极值的折线段谓词（用于精确刻画答疑 `019:1058` 所举的“N字”三段）。
 引文：[二级旁证] [019:1058]「一个最简单的例子，你自己画一个N字，上、下、上，无论你怎么画都画不出一个没重合的。」 -/
 def b2_isEndpointExtremumSeg (s : DirectedSeg) : Prop :=
   (s.dir = .up ∧ s.lo = s.startPrice ∧ s.hi = s.endPrice ∧ s.startPrice < s.endPrice) ∨
@@ -449,7 +449,7 @@ instance instDecidableB2TripleStrictOverlap (a b c : RangeBounds) :
     intMax (intMax a.lo b.lo) c.lo < intMin (intMin a.hi b.hi) c.hi))
 
 /-- B-2 答疑字面断言一（单列自答疑 `019:1058`，不与正文 `067:16` 混同）：任意首尾相连且方向交替的 N 字三段必有非空公共重叠。
-所刻画确切命题：答疑 `019:1058` 宣称“三段是互相连着的，三段必然有重叠”“画一个 N 字无论怎么画都画不出一个没重合的”，随后在答疑 `031:912` 被作者自行否定。
+所刻画确切命题：答疑 `019:1058` 宣称“三段是互相连着的，三段必然有重叠”“你自己画一个N字，上、下、上，无论你怎么画都画不出一个没重合的。”，随后在答疑 `031:912` 被作者自行否定。
 引文：[二级旁证] [019:1058]「你说这话证明你连三段怎么找都没搞清楚，三段是互相连着的，三段必然有重叠，根本没有可能有什么光边界重叠的情况。」
 引文：[二级旁证] [019:1058]「一个最简单的例子，你自己画一个N字，上、下、上，无论你怎么画都画不出一个没重合的。」 -/
 def b2_reply019ConnectedThreeAlwaysOverlapLiteral : Prop :=
