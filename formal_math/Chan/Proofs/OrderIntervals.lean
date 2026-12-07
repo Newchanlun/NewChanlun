@@ -6,9 +6,7 @@ public import Chan.Defs.Path.Symmetry
 /-!
 # 区间、重叠、包络与相对位置的基础定理
 
-本模块在线性序价格载体上证明 `Bar` 的包含与严格升降、`NonemptyInterval` 互转、两区间与多区间的重叠和缺口、
-交区间 `interInterval`、包络区间 `hullInterval`、相对位置 `relPos` 与 `RelPos.Holds` 以及单调预处理映射
-`Quantizer.mapBar` 的性质，并定义相对位置标签交换函数 `relPosSwap`。
+本模块在线性序价格载体上证明区间包含与严格升降、`Bar` 与 `NonemptyInterval` 互转、两个区间的重叠与缺口、区间表的公共交和非空区间表的包络、相对位置及单调预处理映射的性质，并定义标签交换函数 `relPosSwap`。
 -/
 
 namespace Chan.Proofs.OrderIntervals

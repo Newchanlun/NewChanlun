@@ -5,9 +5,7 @@ public import Chan.Defs.Alt.CutChain
 /-!
 # 切点链的块分解、层状族、多级地址与块数界
 
-本模块基于 `Chan.Defs.Alt.CutChain` 定义单行块列表 `blocksOf`、跨行块列表 `allBlocks`
-与相邻行三倍覆盖谓词 `ThreeFold`，并给出切点行块长度与端点界、跨行层状性、
-`MultiAddress` 索引刻画与单调性，以及三倍覆盖下的块数界与深度界证明。
+本模块定义单行块列表 `blocksOf`、跨行块列表 `allBlocks` 与相邻行三倍覆盖谓词 `ThreeFold`，证明单行块数与端点界、跨行层状性和 `MultiAddress` 的索引性质。相邻行三倍覆盖给出相邻行块数界；若首行每块另至少跨三个原始段，则有逐层块数界；若所考察行还有块，则有深度界。
 -/
 
 namespace Chan.Proofs.CutChainBasics
@@ -26,7 +24,7 @@ def blocksOf {n : Nat} (row : CutChain n) : List (Nat × Nat) :=
 def allBlocks {n : Nat} (cuts : NestedCuts n) : List (Nat × Nat) :=
   cuts.rows.flatMap blocksOf
 
-/-- 相邻两行里，上一行的每个块至少覆盖下一行的三个块。 -/
+/-- 按 `cuts.rows` 的顺序，后一行（上一级）的每个块，至少包含前一行（下一级）的三个块。 -/
 def ThreeFold {n : Nat} (cuts : NestedCuts n) : Prop :=
   ∀ p ∈ cuts.rows.zip cuts.rows.tail, ∀ b ∈ blocksOf p.2,
     3 ≤ ((blocksOf p.1).filter (fun c => decide (b.1 ≤ c.1 ∧ c.2 ≤ b.2))).length

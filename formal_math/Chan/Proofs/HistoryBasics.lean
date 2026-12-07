@@ -210,7 +210,7 @@ theorem revision_deepest_spec {Key : Type*} [DecidableEq B] (h : History A)
   rw [List.mem_filter, Bool.and_eq_true, decide_eq_true_eq]
   exact ⟨hk', hsome, hne⟩
 
-/-- 修订量随延拓无界的例子：每个地址读出当前历史长度，追加一项就改写所有旧地址。 -/
+/-- 对任意 `n`，可取长度为 `n` 的历史和地址表 `List.range n`。每个旧地址原读数为 `n`，追加一个 `()` 后变为 `n + 1`，恰好改写 `n` 个地址。 -/
 theorem revision_unbounded (n : Nat) :
     ∃ (h : History Unit) (addresses : List Nat) (distinct : addresses.Nodup),
       (RevisionCount.measure h [()] addresses distinct (fun k => k)

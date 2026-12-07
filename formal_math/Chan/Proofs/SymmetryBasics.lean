@@ -444,8 +444,7 @@ theorem bar_natural_invariant (Φ : List (Bar P) → Prop) (Ψ : List (Bar Q) �
   obtain ⟨m, _, cs, ⟨f, rfl⟩, ⟨g, rfl⟩⟩ := common_bar_model.mp h
   exact (hP m cs f).trans (hQ m cs g).symm
 
-/-- 小模型归约：原域判定 `Φ` 与 `Fin (2 * n + 1)` 上的判定 `φ` 在端点序型相同的表上真假相同，
-且 `φ` 对长度为 `n` 的小表都成立时，`Φ` 对原域上长度为 `n` 的表都成立。 -/
+/-- 固定 `n`。若对原域中每张长度为 `n` 的表 `xs` 和小格上每张同端点序型的表 `ys`，都有 `Φ xs ↔ φ ys`，且 `φ` 对 `Fin (2 * n + 1)` 上每张长度为 `n` 的表都成立，则 `Φ` 对原域中每张长度为 `n` 的表都成立。 -/
 theorem small_model_reduction {n : Nat}
     (Φ : List (Bar P) → Prop) (φ : List (Bar (Fin (2 * n + 1))) → Prop)
     (hΦ : ∀ xs ys, xs.length = n → SameOrderType xs ys → (Φ xs ↔ φ ys))
