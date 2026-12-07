@@ -2542,17 +2542,6 @@ fn string_node_digest(name: &str) -> NodeDigest {
     super::frame(tag::STRING, &body)
 }
 
-fn sealed_meta_key_digests() -> &'static [NodeDigest; 3] {
-    static META: std::sync::OnceLock<[NodeDigest; 3]> = std::sync::OnceLock::new();
-    META.get_or_init(|| {
-        [
-            string_node_digest("first_known_cut"),
-            string_node_digest("first_known_generation"),
-            string_node_digest("published_generation"),
-        ]
-    })
-}
-
 #[doc(hidden)]
 pub fn sorted_verified_field_keys<const N: usize>(
     names: &[&'static str; N],
@@ -2608,11 +2597,6 @@ fn object_fields_output_verified_sorted<'names>(
     if exact && count != sorted_keys.len() as u64 {
         return Err(sequence_shape_error("对象字段数与固定 exact 清单不同"));
     }
-    let meta_digests = if !exact {
-        Some(sealed_meta_key_digests())
-    } else {
-        None
-    };
     let mut result = super::capture_allocation::native_owned::NativeRefFields::default();
     let mut stack = [(NodeDigest::default(), 0u64); 64];
     let mut sp = 1usize;
@@ -2643,10 +2627,8 @@ fn object_fields_output_verified_sorted<'names>(
                     *exp_name
                 } else if at < sorted_keys.len() && key == sorted_keys[at].1 {
                     sorted_keys[at].0
-                } else if meta_digests.is_some_and(|m| m.contains(&key)) {
-                    continue;
                 } else {
-                    return fallback(source);
+                    continue;
                 };
                 let (kind, extent) = reference_header(source, &value)?;
                 let reference = native_reference(source, kind, value, extent)?;
@@ -2768,6 +2750,63 @@ impl NativeArrayCursor {
         }
         Err(index_range_error(self.index, self.count))
     }
+
+    /// 仅用于已在同一不可变快照中通过完整闭合核验且无计费/预算/期限的数组遍历：
+    /// 交出下一个叶值摘要，避免对已缓存成员重复读取对象头或构造 ContentRef 文本。
+    #[doc(hidden)]
+    pub fn next_leaf_digest(
+        &mut self,
+        source: &mut dyn NodeSource,
+    ) -> Result<Option<NodeDigest>, CodecError> {
+        let mut source = CodecContext::Source(source);
+        if self.index == self.count {
+            return Ok(None);
+        }
+        source.before_path_index(&[], self.index)?;
+        if let Some((root, count)) = self.root.take() {
+            self.stack
+                .push((read_seq_node(&mut source, &root, count)?, count))?;
+        }
+        while let Some((node, count)) = self.stack.pop() {
+            match node {
+                SeqNode::Empty => return Err(index_range_error(self.index, self.count)),
+                SeqNode::Branch { k, left, right } => {
+                    let left = read_seq_node(&mut source, &left, k)?;
+                    let right = read_seq_node(&mut source, &right, count - k)?;
+                    self.stack.push((right, count - k))?;
+                    self.stack.push((left, k))?;
+                }
+                SeqNode::Leaf(value) => {
+                    self.index += 1;
+                    return Ok(Some(value));
+                }
+            }
+        }
+        Err(index_range_error(self.index, self.count))
+    }
+}
+
+/// 仅用于配合 `NativeArrayCursor::next_leaf_digest` 在缓存未命中时补读已核叶值头并构造规范引用。
+#[doc(hidden)]
+pub fn verified_member_ref_from_digest(
+    source: &mut dyn NodeSource,
+    value: NodeDigest,
+) -> Result<ContentRef, CodecError> {
+    let mut source = CodecContext::Source(source);
+    let (t, body) = source.read(&value)?;
+    if is_sequence_tag(t) {
+        return Err(sequence_shape_error(format!(
+            "元素序列的叶不能又是序列节点（tag={t:02x}）"
+        )));
+    }
+    let kind = Kind::from_tag(t).ok_or_else(|| unsupported_value_tag_error(t))?;
+    let extent = header_extent(t, &body)?;
+    Ok(ContentRef {
+        format: super::CONTENT_FORMAT.into(),
+        root: super::root_string(&value),
+        kind,
+        extent,
+    })
 }
 
 #[cfg(test)]
