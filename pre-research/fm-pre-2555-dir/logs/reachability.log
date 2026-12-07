@@ -1,0 +1,22 @@
+'Research2555.Reachability.sameLevel0_firstPoint_false' depends on axioms: [propext, Quot.sound]
+'Research2555.Reachability.sameLevelSearchLead0_firstPoint_false' depends on axioms: [propext, Quot.sound]
+'Research2555.Reachability.sameLevelSearchLead1_firstPoint_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.sameLevel0_open_eq_close' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.noCap_firstPoint_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.searchLead_zigzag_len4_price_eq_close' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.sameLevel0_osc_flat_9segs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.noCap_osc_13segs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.sameLevelSearchLead0_osc_10segs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.carryNine_all8_and_cleanSplit_osc_reachable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.carryNine_default_and_cleanSplit_firstPoint_33segs' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.carryNine_requireEntry_all4_firstPoint_41segs' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
