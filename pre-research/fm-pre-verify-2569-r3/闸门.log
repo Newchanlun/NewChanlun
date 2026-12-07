@@ -1,0 +1,142 @@
+FM MODE baseline trusted=f9ea058a94363ceacc5c9c07c206693d59ba0823 base=f9ea058a94363ceacc5c9c07c206693d59ba0823 head=779188dc97fc8d7eea600641b3f48b853c660622 受信代码取自基线
+FM RUNNER blob=d369ce6938e0c117e27c57f63c84d4e900feab97 from=f9ea058a94363ceacc5c9c07c206693d59ba0823:formal_math/verification/runner/run.py
+FM STEP 1 precheck GREEN 0.5s role=decl
+FM STEP 2 fetch GREEN 4.9s 受信 840 个文件，内容 105 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+FM LOG auditor ✔ [2/14] Built Auditor.EnvGates (618ms)
+FM LOG auditor ✔ [4/14] Built Auditor.Headers (364ms)
+FM LOG auditor ✔ [6/14] Built Auditor.EnvGates:c.o (614ms)
+FM LOG auditor ✔ [7/14] Built Auditor.Headers:c.o (251ms)
+FM LOG auditor ✔ [8/14] Built Auditor.Shape (1.5s)
+FM LOG auditor ✔ [10/14] Built Main (510ms)
+FM LOG auditor ✔ [12/14] Built Main:c.o (887ms)
+FM LOG auditor ✔ [13/14] Built Auditor.Shape:c.o (1.5s)
+FM LOG auditor ✔ [14/14] Built fm_audit:exe (491ms)
+FM LOG auditor Build completed successfully (14 jobs).
+FM STEP 3 auditor GREEN 4.7s binary=/tmp/fm-pre-verify-2569-r3/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369
+FM STEP 4 headers GREEN 0.1s 105 个文件头
+FM LOG shape-closure 3426 个模块（含工具链），1762 个包缓存目标
+FM STEP 5 shape GREEN 149.8s 105 个文件分 32 组库导入，4271 条命令，122 个派生目标类节点；传递闭包 3426 个模块（含工具链）；1762 个外部模块通过 Lake 只读缓存核验
+FM LOG build step6: 内核已拒绝 unshare：CLONE_NEWUSER=28 CLONE_NEWNS=1
+FM LOG build step6: seccomp 已拒绝 memfd_create/shmget（EPERM）
+FM LOG build step6: tmpfs/prlimit 已核对；Lean/Lake 4.36.0；UID/GID 65534；辅助器不可调试
+FM LOG build step6: 内核 inode 硬限 /tmp=4096 .lake=20000
+FM LOG build ✔ [3524/3668] Built Chan.Proxy.MaArea (458ms)
+FM LOG build ✔ [3525/3668] Built Chan.Defs.Order.Bar (400ms)
+FM LOG build ✔ [3527/3668] Built Chan.Defs.Alt.CutChain (440ms)
+FM LOG build ✔ [3528/3668] Built Chan.Proxy.Ema (598ms)
+FM LOG build ✔ [3529/3668] Built Chan.Audit.Literal.PenAndSegment (244ms)
+FM LOG build ✔ [3534/3668] Built Chan.Defs.Path.History (406ms)
+FM LOG build ✔ [3537/3668] Built Chan.Audit.Literal.SignalsAndLevels (290ms)
+FM LOG build ✔ [3540/3668] Built Chan.Audit.Literal.OrderAndCenter (481ms)
+FM LOG build ✔ [3543/3668] Built Chan.Audit.Literal.DynamicsAndAudit (288ms)
+FM LOG build ✔ [3547/3708] Built Chan.Defs.Order.IntervalAlg (407ms)
+FM LOG build ✔ [3549/3708] Built Chan.Audit.Math.LiteralRefutations (220ms)
+FM LOG build ✔ [3551/3733] Built Chan.Proxy.Macd (476ms)
+FM LOG build ✔ [3553/3733] Built Chan.Defs.Path.Symmetry (441ms)
+FM LOG build ✔ [3555/3733] Built ChanTest.Probe (86ms)
+FM LOG build ✔ [3563/3741] Built ChanDyn.Agents (452ms)
+FM LOG build ✔ [3564/3741] Built ChanDyn.Well (451ms)
+FM LOG build ℹ [3568/3741] Built Chan.Smoke (643ms)
+FM LOG build info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+FM LOG build info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+FM LOG build info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+FM LOG build info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+FM LOG build info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+FM LOG build info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+FM LOG build info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+FM LOG build info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+FM LOG build info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+FM LOG build info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+FM LOG build info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+FM LOG build ✔ [3570/3741] Built Chan.Defs.Alt.Basic (482ms)
+FM LOG build ✔ [3575/3741] Built ChanDyn.BuildAnchor (93ms)
+FM LOG build ✔ [3577/3741] Built ChanChallenge.BuildAnchor (96ms)
+FM LOG build ✔ [3578/3741] Built Chan (101ms)
+FM LOG build ✔ [3581/3754] Built ChanDyn.Thrust (437ms)
+FM LOG build ✔ [3583/3754] Built ChanDyn.Field (396ms)
+FM LOG build ✔ [3588/3754] Built Chan.Defs.Alt.Zigzag (376ms)
+FM LOG build ✔ [3590/3754] Built ChanExplore.Search (154ms)
+FM LOG build ✔ [3592/3754] Built ChanExplore.BuildAnchor (87ms)
+FM LOG build ✔ [3594/3754] Built Chan.Defs.Base.Kline (433ms)
+FM LOG build ✔ [3596/3754] Built Chan.Defs.Center.Center (515ms)
+FM LOG build ✔ [3598/3754] Built Chan.Defs.Base.Fractal (456ms)
+FM LOG build ✔ [3600/3754] Built Chan.Defs.Level.Rule (485ms)
+FM LOG build ✔ [3602/3754] Built Chan.Audit.Separation.CenterChoice (787ms)
+FM LOG build ✔ [3603/3754] Built Chan.Defs.Level.SameLevel (378ms)
+FM LOG build ✔ [3604/3754] Built Chan.Defs.Base.Pen (671ms)
+FM LOG build ✔ [3608/3754] Built Chan.Defs.Level.Tower (424ms)
+FM LOG build ✔ [3610/3754] Built Chan.Audit.Literal.MainlinePen (362ms)
+FM LOG build ✔ [3612/3754] Built Chan.Defs.Level.CarryNine (583ms)
+FM LOG build ✔ [3614/3754] Built Chan.Defs.Level.Canonical (386ms)
+FM LOG build ✔ [3616/3754] Built Chan.Defs.Level.TrendType (443ms)
+FM LOG build ✔ [3617/3754] Built Chan.Defs.Base.Segment (780ms)
+FM LOG build ✔ [3620/3754] Built Chan.Defs.Level.SameLevelSearchLead (377ms)
+FM LOG build ✔ [3622/3754] Built Chan.Defs.Level.CleanSplit (501ms)
+FM LOG build ✔ [3624/3754] Built Chan.Defs.Level.NoCap (433ms)
+FM LOG build ✔ [3625/3754] Built Chan.Defs.Signal.Phase (553ms)
+FM LOG build ✔ [3627/3754] Built Chan.Defs.Base.Instance (467ms)
+FM LOG build ✔ [3630/3754] Built Chan.Proofs.Fm10bExpandBranch (1.7s)
+FM LOG build ✔ [3631/3754] Built Chan.Proofs.PenBridge (679ms)
+FM LOG build ✔ [3632/3754] Built Chan.Defs.Limits.Liveness (436ms)
+FM LOG build ✔ [3633/3754] Built Chan.Proofs.TowerCloseout (392ms)
+FM LOG build ✔ [3634/3754] Built Chan.Defs.Dynamics.Potential (397ms)
+FM LOG build ✔ [3635/3754] Built Chan.Defs.Signal.Points (484ms)
+FM LOG build ✔ [3642/3754] Built ChanTest.Closeout2321Regressions (5.7s)
+FM LOG build ✔ [3644/3754] Built ChanExplore.Examples (10s)
+FM LOG build ✔ [3645/3754] Built Chan.Proofs.ScanLoopTight (851ms)
+FM LOG build ✔ [3646/3754] Built ChanTest.PenBridge (1.2s)
+FM LOG build ✔ [3647/3754] Built Chan.Proofs.PenSublist (743ms)
+FM LOG build ✔ [3648/3754] Built Chan.Hypotheses.Dynamics (515ms)
+FM LOG build ✔ [3649/3754] Built Chan.Proofs.CanonicalTowerBase (1.4s)
+FM LOG build ✔ [3650/3754] Built Chan.Defs.Dynamics.ForceSpec (462ms)
+FM LOG build ✔ [3651/3754] Built ChanTest.Fm10dBaseRegressions (11s)
+FM LOG build ✔ [3652/3754] Built Chan.Proofs.SegLandModel (4.9s)
+FM LOG build ✔ [3661/3754] Built ChanTest.Fm10bChoiceSignal (577ms)
+FM LOG build ✔ [3664/3754] Built ChanExplore (90ms)
+FM LOG build ✔ [3665/3754] Built ChanExplore.Bench (225ms)
+FM LOG build ✔ [3666/3754] Built Chan.Proofs.DynamicsCrossing (631ms)
+FM LOG build ✔ [3667/3754] Built ChanTest.Closeout2320Regressions (1.6s)
+FM LOG build ✔ [3668/3754] Built Chan.Defs.Dynamics.StructImpulse (404ms)
+FM LOG build ✔ [3669/3754] Built Chan.Defs.Dynamics.Divergence (744ms)
+FM LOG build ✔ [3670/3754] Built ChanTest.Closeout2320Witnesses (5.4s)
+FM LOG build ✔ [3671/3754] Built Chan.Proofs.InterfaceLaws (1.9s)
+FM LOG build ✔ [3676/3754] Built ChanTest.Fm10bChoiceCases (590ms)
+FM LOG build ✔ [3682/3754] Built Chan.Proofs.CanonicalTowerExistence (1.3s)
+FM LOG build ✔ [3683/3754] Built ChanTest.Fm10bParity (715ms)
+FM LOG build ✔ [3685/3754] Built ChanTest.Fm10bPerfect (489ms)
+FM LOG build ✔ [3688/3754] Built Chan.Proofs.SegLandBase (4.9s)
+FM LOG build ✔ [3689/3754] Built Chan.Proofs.RealEndpoints (2.7s)
+FM LOG build ✔ [3692/3754] Built ChanTest.Fm10dBaseRegressionsB (6.6s)
+FM LOG build ✔ [3694/3754] Built Chan.Proofs.CleanSplitBase (1.6s)
+FM LOG build ✔ [3695/3754] Built Chan.Proofs.DivergenceLimitsSmallToBig (601ms)
+FM LOG build ✔ [3696/3754] Built Chan.Proofs.DivergenceLimitsNestedRightEnd (755ms)
+FM LOG build ✔ [3697/3754] Built Chan.Proofs.DivergenceLimitsExtremeRef (825ms)
+FM LOG build ✔ [3698/3754] Built Chan.Proofs.DivergenceCloseout (772ms)
+FM LOG build ✔ [3699/3754] Built Chan.Proofs.CanonicalTowerHistory (3.7s)
+FM LOG build ✔ [3700/3754] Built Chan.Proofs.DivergenceLimitsBoundedTerm (713ms)
+FM LOG build ✔ [3708/3754] Built ChanTest.DynamicsCrossingWitnesses (2.3s)
+FM LOG build ✔ [3710/3754] Built ChanExplore.PenBudgetExhaustive (27s)
+FM LOG build ✔ [3711/3754] Built Chan.Proofs.SegLandStability (7.5s)
+FM LOG build ✔ [3712/3754] Built ChanTest.Fm2556SmallToBigWitnesses (1.3s)
+FM LOG build ✔ [3713/3754] Built Chan.Proofs.CleanSplitLaws (2.7s)
+FM LOG build ✔ [3714/3754] Built ChanTest.Fm2556ExtremeRefWitnesses (653ms)
+FM LOG build ✔ [3717/3754] Built Chan.Proofs.DivergenceLimitsInternalBranch (981ms)
+FM LOG build ✔ [3723/3754] Built ChanTest.Closeout2322Regressions (4.8s)
+FM LOG build ✔ [3724/3754] Built ChanTest.Fm2556NestedAndLimitsWitnesses (1.3s)
+FM LOG build ✔ [3725/3754] Built Chan.Proofs.SegLandMain (1.5s)
+FM LOG build ✔ [3729/3754] Built ChanTest.Fm2556InternalBranchWitnesses (2.0s)
+FM LOG build ✔ [3731/3754] Built ChanTest.Closeout2322Witnesses (1.4s)
+FM LOG build ✔ [3733/3754] Built Chan.Proofs.SegLandPipeline (541ms)
+FM LOG build ✔ [3735/3754] Built ChanTest.Fm2556Replay2479Witnesses (1.5s)
+FM LOG build ✔ [3737/3754] Built Chan.Proofs.CleanSplitRelations (7.0s)
+FM LOG build ✔ [3739/3754] Built Chan.Proofs.SameLevelSearchLead (1.3s)
+FM LOG build ✔ [3741/3754] Built Chan.Proofs.CleanSplitUpper (2.6s)
+FM LOG build ✔ [3744/3754] Built ChanTest.CleanSplitWitnesses (1.3s)
+FM LOG build ✔ [3746/3754] Built ChanTest.SameLevelSearchLeadWitnesses (543ms)
+FM LOG build ✔ [3748/3754] Built ChanTest.Fm2500RealEndpoints (21s)
+FM LOG build ✔ [3750/3754] Built ChanTest.SegLandCases (14s)
+FM LOG build ✔ [3752/3754] Built ChanTest.SegLandWitnesses (2.8s)
+FM LOG build Build completed successfully (3754 jobs).
+FM STEP 6 build GREEN 63.5s 105 个模块都有产物，.lake 全部目录项合乎形状表
+FM STEP 7 env GREEN 6.4s 105 个模块，3564 条锁行
+FM RESULT GREEN 七步全绿
