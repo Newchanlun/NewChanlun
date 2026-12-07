@@ -1,0 +1,51 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## 第一步核验时登记的四条字面层观察与一处文档串措辞（2026-12-07）
+
+PR #2561（第一步，11 条否定定理入库）两轮非作者核验中，核验人列了四条关于 `Chan/Audit/Literal/` 字面命题本身的观察。它们不属于 #2561 的改动范围，登记在这里，由第二步做 `decl` PR 时逐条处理：改字面层的文档串或命名，或写明不改的理由。
+
+1. **B-2 第二个命题的名字比公式弱。** `b2_reply019NoBoundaryOnlyOverlapLiteral` 的名字说的是「不能仅触边」，单看名字允许没有任何交集；公式要求的是每一组相连交替三段都有正宽公共交。#2561 用的是单点相交的见证，按名字或按公式都构成反例。
+2. **B-23 的名称容易倒读。** `b23_validPostCompletedDownTrendTrace` 的类型记录的是先前完成的向上走势及其后的下跌链，没有「后续下跌已经完成」这一前提，也没有价格下界或必然终止的条件。#2561 的无穷下降见证针对的是这个整数价格、不带活性的模型。
+3. **B-36 的确认标准没有最少持续根数。** 这是台账明示的项目选择。#2561 的补充见证说明，把确认期延长到三根也救不回现有结论。
+4. **B-38 的同级分解链不等于破坏后新生。** `b38_validSameLevelDecompChain` 允许空桥和价格区间重叠，不要求先以第三类点破坏前枢；它与字面破坏链、严格无缺口破坏链是不同的前提，一条链上的反例不能移用到另一条。
+
+另有一处 #2561 合入后留下的文档串措辞（非阻断，改它会让已核验的头失效，所以没有在 #2561 里改），第二步顺手订正：`Chan/Audit/Math/LiteralRefutations.lean` 两条补充见证定理（`b36_longWitness_no_top_fractal`、`b38_sameLevelDistinct_no_branch`）文档串里的「否定对象仍是……的前提与结论」容易读成前提也被否定，改为「本见证满足该字面命题的前提，但不满足其结论」。
+
+出处：分支 `wip/fm-pre-research-mirror` 提交 `c04f83f0ccbba8ee3da94bc8ea125075a2970b64` 的 `pre-research/fm-pre-verify-2561/` 与提交 `ae09d45715ea46c2cf3de5818a7f80888f62d430` 的 `pre-research/fm-pre-verify-2561-r2/`。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+第二、三步的 `decl` 部分已合入（2026-12-07）：PR #2569，合入提交 `7e2a35d9e7dbc5571fd6dfb12827b022a866c95a`。
+
+- 两条补缺的字面命题入库在新模块 `Chan/Audit/Literal/MainlinePen.lean`：`Chan.Audit.Literal.b7_penDecompUniqueLiteral`（`077:40`）与 `Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral`（`091:28`），登记在台账 B-7。它们的陈述引用主干笔定义，所以单独成模块；其余四个字面模块仍不导入主线模块。声明锁新增 2 行，其余不变。
+- 七组（B-2、B-3、B-9、B-23、B-36、B-38、B-42）的实际审核状态改为「已否证」，修订句写明各自的否定定理与适用范围。
+- 四条字面层观察的文档串已补（B-2、B-23、B-36 两处、B-38）。其中 B-36 的说法经核验订正为：确认段至少一根，且至少一根的低点严格高于上边沿；项目没有另设多根持续确认的门槛。
+- 核验：第一轮 `BLOCK`（三处文字），第二轮 `PASS+NOTES`，其后因 PR #2568 先合入而追平主干，经独立重绑定核验 `PASS` 后合入。结论见 https://github.com/Newchanlun/NewChanlun/pull/2569#issuecomment-7471159058 与 https://github.com/Newchanlun/NewChanlun/pull/2569#issuecomment-7471324099 。
+- 还欠两件：两条新命题的否定定理入库与 `LiteralRefutations.lean` 一处文档串措辞订正（`audit` 角色的 PR，已派出）；否定入库之后 B-7 修订句的收尾（并入合并的 `decl` 角色 PR）。本票在这两件完成后关闭。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+两条 B-7 字面命题的否定已入库（2026-12-07）：PR #2573，合入提交 `b29b1f92c761b6b19f1f810e37f245396ed0459d`。
+
+- 新模块 `Chan/Audit/Math/MainlinePenRefutations.lean`：
+  - `Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral`（经 `W7c`，两条分解首端不同）与 `refute_b7_penDecompUniqueLiteral_by_f6`（经 `F6`，两条分解同首端），结论都是 `¬ Chan.Audit.Literal.b7_penDecompUniqueLiteral`。
+  - `refute_b7_penOnlineStateAlwaysSomeLiteral`（经 `W8a`），结论是 `¬ Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral`。
+  - `exW8c_penOnlineState_some`：与 `W8a` 对照的正例，同一规则与破平策略下已有保留分型，返回向上延伸状态。
+- 否定的是相对主干 `ValidPenDecomp`、`penOnlineState` 的字面读法，不是说原文错了。它与 #2560 带前提的唯一性不矛盾：`W7c`、`F6` 都满足无包含，但不满足「相邻局部分型均能成笔」（`W7c` 的中心 1 到 3 间距为 2，`F6` 的 9 到 10 间距为 1，老笔规则要求至少 4）。
+- `LiteralRefutations.lean` 两条补充见证文档串的那处措辞已订正为「本见证满足该字面命题的前提，但不满足其结论」。
+- 三轮非作者核验（`gpt-6.2-astra`），第三轮 `PASS`，结论与绑定见 https://github.com/Newchanlun/NewChanlun/pull/2573#issuecomment-7472145987 。
+
+还欠一件：台账 B-7 的修订句现在写的是「两条否定已在仓外验证，待独立的 audit PR 入库」，要改成已入库并写上面的定理名；`decl` 角色，并入第二个合并的 `decl` PR（与 #2570 第二部分一起）。本票在那之后关闭。
+
+--
