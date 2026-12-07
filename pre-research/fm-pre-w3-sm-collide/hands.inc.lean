@@ -1,0 +1,67 @@
+def handRule : BlockRule.{0} where
+  rank _ _ _ i j := if i == 0 && j == 8 then some 0 else none
+  confirmed _ _ _ _ _ := false
+
+def hand? (ps : List Nat) (zstart depth : Nat) : Option (Decomposition Nat) := do
+  let xs := segs ps
+  let a ← Center.window? xs 0 3
+  let b ← Center.window? xs 4 7
+  let c ← Center.window? xs zstart (zstart+4)
+  if hf : (0 < 8 ∧ 8 ≤ xs.length) ∧
+      (∀ z ∈ [a,b], 0 ≤ z.start ∧ z.stop ≤ 8 ∧ xs.extract z.start z.stop = z.cover) ∧
+      [a,b].Pairwise (fun x y => x.stop ≤ y.start) ∧
+      (∀ i ∈ List.range 8, 0 ≤ i → i+3 ≤ 8 → CanSeedCenter xs i = true →
+        [a,b].any (fun z => decide (i < z.stop ∧ z.start < i+3)) = true) then
+    let f : Finished xs := ⟨0,8,hf.1,[a,b],hf.2.1,hf.2.2.1,hf.2.2.2⟩
+    let zs := [a,b,c]
+    if h : zs.Pairwise (fun x y => x.stop ≤ y.start) ∧
+        (∀ z ∈ zs, z.stop ≤ xs.length ∧ xs.extract z.start z.stop = z.cover) ∧
+        (∀ z ∈ zs, ∀ j ∈ ([0,8] : List Nat), j ≤ z.start ∨ z.stop ≤ j) ∧
+        (zs.filter (fun z => decide (0 ≤ z.start ∧ z.stop ≤ 8)) = [a,b]) then
+      let ledger : StageLedger handRule depth xs [0,8] := {
+        validMarks := ⟨by decide, by decide, by intro j hj; simp at hj; rcases hj with rfl | rfl <;> omega⟩
+        price i := DirectedEndpoints.fromSeg xs[i.val]
+        legal := by intro p hp; have he : p = ((0,8),0) := by simpa using hp; subst p; rfl
+        completed := [f]
+        aligned := rfl
+        centers := zs
+        chronological := h.1
+        actual := h.2.1
+        respectsCuts := h.2.2.1
+        accounts := by intro t ht; simp at ht; subst t; exact h.2.2.2
+        origin := 8
+        originBounded := hf.1.2 }
+      return ⟨depth,handRule,xs,[0,8],ledger,(fun i => xs[i]?.map Seg.dir),by intros; rfl⟩
+    else none
+  else none
+
+def failPrices := [12,14,12,14,6,8,6,8,1,4,2,4,0,1]
+def completePrices := [12,14,12,14,6,8,6,8,1,3,2,4,2,5,4]
+def buyFail := (hand? failPrices 8 0).get (by decide)
+def buyDone := (hand? completePrices 9 0).get (by decide)
+def sellFail := (hand? (failPrices.map (14-·)) 8 1).get (by decide)
+def sellDone := (hand? (completePrices.map (14-·)) 9 1).get (by decide)
+def j : StrengthJudge Nat := fun _ _ _ _ => true
+
+theorem handBoundaries :
+    firstPoint buyFail j .up 8 = true ∧ isPseudoThirdSell buyFail 13 = true ∧
+    F.rhythmAt? buyFail j 12 = some .bottom ∧
+    F.inConstruction buyFail j .up 13 = false ∧
+    F.constructionOutcome? buyFail j .up 13 = some .failed ∧
+    firstPoint buyDone j .up 8 = true ∧ isPseudoThirdBuy buyDone 14 = true ∧
+    F.rhythmAt? buyDone j 13 = some .bottom ∧
+    F.constructionOutcome? buyDone j .up 14 = some .completed ∧
+    F.rhythmAt? buyDone j 14 = some .middle ∧
+    firstPoint sellFail j .down 8 = true ∧ isThirdBuy sellFail 13 = true ∧
+    F.rhythmAt? sellFail j 12 = some .top ∧
+    F.constructionOutcome? sellFail j .down 13 = some .failed ∧
+    firstPoint sellDone j .down 8 = true ∧ isThirdSell sellDone 14 = true ∧
+    F.constructionOutcome? sellDone j .down 14 = some .completed := by decide +kernel
+
+def fromZero := { buyDone with ledger := {buyDone.ledger with origin := 0, originBounded := by decide}}
+theorem fixedOrigin :
+    F.rhythmAt? fromZero j 8 = none ∧ N.rhythmAt? fromZero j 8 = none ∧
+    F.rhythmAt? buyDone j 8 = some .bottom ∧ N.rhythmAt? buyDone j 8 = some .bottom := by decide
+
+end Sweep
+
