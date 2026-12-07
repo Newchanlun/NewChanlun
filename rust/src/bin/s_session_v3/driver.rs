@@ -1412,6 +1412,7 @@ mod tests {
     /// S4 锁：同输入 28 代（追加/中段修订/中段插入/末根修订），每代 warm owner delta 产物（回复、回执、非节点表、根可达节点闭包）
     /// 与「新 Runtime + 清车道 + oracle」冷全量重算逐位相同；六阶段标记逐代齐全。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     #[ignore = "release-only: run via cargo test --release --locked --features s_session,s_incremental --bin s_structure_session -- --ignored --exact v3::driver::tests::s4_generation_incremental_matches_cold_full_six_stages"]
     fn s4_generation_incremental_matches_cold_full_six_stages() {
@@ -1431,6 +1432,7 @@ mod tests {
     /// #1769：带声明的库经正式写入口（handle → accept_events）只接纳声明内 namespace；
     /// 声明外的同形 bar 以 InvalidDomain 拒收且不落行。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn declared_structure_source_gates_accept_input() {
         let rejected = Fixture::declared("hl.perp.BTC");
@@ -1456,6 +1458,7 @@ mod tests {
     /// #1774 AC7：synthetic v1 夹具（tick 已签、三项成本未签）经正式绑定步 open 失败并报 cost_inputs，
     /// 在任何 pending begin 之前；#1405 的「配置拒绝不消费 pending」语义随之保留。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn production_open_rejects_unsigned_profile_before_pending_begin() {
         use newchan_rust::theta_v0::run_records::{
@@ -1536,6 +1539,7 @@ mod tests {
     /// #1774 AC2：正式写入口绑定已签 synthetic v2，open 成功、配置 admissible、摘要 policy_records
     /// 带 synthetic 签署版本而非诊断夹具或 P0。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn production_open_binds_signed_synthetic_profile() {
         let f = Fixture::declared("testonly.ohlc");
@@ -1631,6 +1635,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn historical_bi_rule_is_readable_but_writer_and_recover_leave_it_unchanged() {
         let f = Fixture::new();
@@ -1687,6 +1692,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn historical_bi_rule_startup_epoch_precedes_rule_but_recover_checks_rule_first() {
         let f = Fixture::new();
@@ -1707,6 +1713,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn historical_bi_rule_bad_audit_precedes_epoch_and_rule() {
         let f = Fixture::new();
@@ -1759,6 +1766,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_prefix_preserves_business_epoch_rule_order_and_clears_context() {
         for bad_business in [false, true] {
@@ -1856,6 +1864,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_prefix_populated_capture_type_error_precedes_frame_and_epoch() {
         let f = Fixture::new();
@@ -1918,6 +1927,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_prefix_context_rechecks_real_connection_current_material() {
         for (change, expected_counts) in [
@@ -2024,6 +2034,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_prefix_outer_epoch_failure_clears_retained_slot_without_reviving_pool() {
         let f = Fixture::new();
@@ -2138,6 +2149,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_prefix_final_deadline_preserves_business_and_clears_retained_context() {
         use std::{
@@ -2248,6 +2260,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_prefix_success_keeps_actual_startup_validation() {
         let f = Fixture::new();
@@ -2287,6 +2300,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_driver_normal_requests_release_transactions_and_statements() {
         fn ended(driver: &Driver) {
@@ -2328,6 +2342,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_delta_explicit_policy_sql_receipt_and_failed_commit_retry() {
         // #1481 S1S：四次冷开的大值返回槽留在独立夹具帧，重试主体仅持指针。
@@ -2441,6 +2456,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn driver_external_receipts_keep_historical_policy_records_across_config_versions() {
         let fixture = Fixture::new();
@@ -2492,6 +2508,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn resumed_driver_receipt_uses_records_from_actual_recovery_generation() {
         let fixture = Fixture::new();
@@ -2546,6 +2563,7 @@ mod tests {
 
     /// #1527×#1602：写前准入只读审到迁移前精确源；迁移发生在 require_admitted 之后的 scope 内。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn pre_policy_records_source_is_admitted_unchanged_and_migrated_in_scope() {
         let f = Fixture::new();
@@ -2570,6 +2588,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn rejected_pre_policy_records_admission_leaves_source_unmigrated() {
         let f = Fixture::new();
@@ -2585,6 +2604,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn pre_policy_records_admission_rejects_every_other_shape_deviation() {
         for (sql, table) in [
@@ -2629,6 +2649,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn scope_admitted_on_current_source_refuses_an_unaudited_migration() {
         let f = Fixture::new();
@@ -2650,6 +2671,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn legacy_policy_records_migration_recovers_pending_with_current_records() {
         let fixture = Fixture::new();
@@ -2762,6 +2784,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_normal_idle_recover_and_reopen_preserve_old_receipt() {
         let fixture = Fixture::new();
@@ -2818,6 +2841,7 @@ mod tests {
 
     /// #1769：System 每个生命周期相位只取样一次；重投、回执、重开、冷审计都读持久值。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_samples_once_per_phase_through_driver() {
         use v2::system_clock_test as fake;
@@ -2893,6 +2917,7 @@ mod tests {
 
     /// #1769：Begin 后中断、换代恢复再续推：已持久相位可审计，未提交 attempt 不冒充已提交。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_recover_audits_persisted_phases() {
         use v2::system_clock_test as fake;
@@ -2975,6 +3000,7 @@ mod tests {
 
     /// #1769：Commit 取样早于持久 Begin 时拒绝，不落 commit、不发布；冷审计拒绝被改倒退的持久值。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_regression_rejected_through_driver() {
         use v2::system_clock_test as fake;
@@ -3020,6 +3046,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_orders_idle_recover_before_successful_begin() {
         use v2::system_clock_test as fake;
@@ -3089,6 +3116,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_keeps_epoch_entry_before_its_accept() {
         use v2::system_clock_test as fake;
@@ -3178,6 +3206,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_rejects_new_epoch_alias_before_old_epoch_advance() {
         use v2::system_clock_test as fake;
@@ -3211,6 +3240,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_rejects_alias_before_its_raw_publication() {
         use v2::system_clock_test as fake;
@@ -3235,6 +3265,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_rejects_old_epoch_alias_after_leaving_epoch() {
         use v2::system_clock_test as fake;
@@ -3269,6 +3300,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_cold_audit_rejects_out_of_order_accept_and_recover() {
         use v2::system_clock_test as fake;
@@ -3335,6 +3367,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn s_system_clock_budget_degrade_reuses_first_commit_reading() {
         use super::super::audit_owner::PUBLICATION_CANDIDATE_BUDGET_FAILURE;
@@ -3396,6 +3429,7 @@ mod tests {
 
     // 仅调用正常 Driver，覆盖“新消息携带既有 raw”而控制账继续变化的情况。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_new_message_raw_replay_matches_ordinary_complete_tables() {
         let native_fixture = Fixture::new();
@@ -3482,6 +3516,7 @@ mod tests {
     /// #1394 完整 owner 的验收锁：只有实际省去旧 C_g 才能通过。
     /// 不能将此断言改成接受 cold 重扫，也不能把事务入口收拢当作复用已完成。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_native_no_write_must_not_repeat_all_old_cut_semantics() {
         let fixture = Fixture::new();
@@ -3552,6 +3587,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_complete_ready_receipt_repost_keep_owned_state_and_match_ordinary() {
         let f = Fixture::new();
@@ -3623,6 +3659,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_complete_accept_tail_begin_recover_retry_and_revision_qualification() {
         fn context(d: &mut Driver) -> request_audit::RequestAuditContext {
@@ -3908,6 +3945,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_same_owner_promotes_and_voids_old_epoch_token_and_lease() {
         let f = Fixture::with_clock(
@@ -3966,6 +4004,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_non_increasing_epoch() {
         use super::super::audit_owner::AuditConnection;
@@ -4001,6 +4040,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_unclosed_recover_effects() {
         let f = Fixture::new();
@@ -4029,6 +4069,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_commit_failure_and_rollback_never_promote() {
         // 写后回滚：Recover 写已落事务、effects 闭合前出错。
@@ -4058,6 +4099,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_external_write_and_read_domain_change_still_revoke() {
         // Recover 前外写：不得以旧资格迁移。
@@ -4111,6 +4153,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_handoff_failure_revokes() {
         let f = Fixture::new();
@@ -4126,6 +4169,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_budget_live_and_peak_continue_across_recover() {
         let f = Fixture::new();
@@ -4158,6 +4202,7 @@ mod tests {
     // ---- #1488 0034 返修锁（按独审 0032）----
     /// P2-1(a)：资格持有 fee=Some 状态块许可时 Recover 迁移，许可原样随迁移、仍挂同父账。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_fee_permit_moves_on_same_parent_ledger() {
         let f = Fixture::new();
@@ -4208,6 +4253,7 @@ mod tests {
 
     /// P2-1(b)：无候选 / 无当前父账时的 Recover 被拒，原因逐字锁定。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_missing_candidate_or_parent_ledger() {
         let f = Fixture::new();
@@ -4240,6 +4286,7 @@ mod tests {
 
     /// P2-1(c)：Recover 晋升后，旧 serial 的 raw token 与旧 Begin token 实际发起调用均被拒。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_old_raw_token_and_begin_token_rejected_after_promotion() {
         let f = Fixture::new();
@@ -4298,6 +4345,7 @@ mod tests {
 
     /// P2-1(d)：schema 域变化与材料域（raw_events）外写后，Recover 迁移撤销。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_schema_and_material_change_revoke() {
         let f = Fixture::new();
@@ -4360,6 +4408,7 @@ mod tests {
 
     /// P3-6：资格戳 ≠ 本事务持久 from 时迁移被拒。时钟含 recover-3，去掉资格戳门即迁移成功。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_stale_qualification_stamp() {
         let f = Fixture::with_clock(
@@ -4388,6 +4437,7 @@ mod tests {
 
     /// P3-6：交给 confirm_recover 的持久 epoch 与换代证明不符时不得晋升。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_confirm_epoch_mismatch() {
         let f = Fixture::new();
@@ -4407,6 +4457,7 @@ mod tests {
 
     /// P3-1（主控裁定）：换代证明绑定父账身份与冻结域摘要；他账或同账他域交接一律拒绝。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_foreign_ledger_budget_handoff() {
         let f = Fixture::new();
@@ -4463,6 +4514,7 @@ mod tests {
     /// 或绕过 audit_admission 重绑点经同父账真实 handoff 进入下一冻结域，fee=None 的资格也一律拒绝；
     /// 经合法重绑点（新请求只读 admission）换域则记录随之前进、迁移成功（0041，主控裁定 (a)）。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_qualification_recorded_on_other_parent_or_domain() {
         let expected =
@@ -4537,6 +4589,7 @@ mod tests {
     /// 正控：Begin（请求 B）后同 owner 新请求 C 只读 ready——候选经 audit_admission 合法重绑点
     /// 换到 C 的冻结域，资格所记冻结域随之前进；随后同 owner Recover 成功晋升。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_promotes_after_new_request_readonly_rebind() {
         let f = Fixture::new();
@@ -4568,6 +4621,7 @@ mod tests {
 
     /// P3-3：资格缺父账记录与记录不符分开报；缺记录同样拒绝并撤销。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_qualification_without_parent_record() {
         let f = Fixture::new();
@@ -4589,6 +4643,7 @@ mod tests {
     /// P3-1：资格记录先改指他账或同账旧域，再经合法 ready 重绑——`BudgetStamp::advance` 的身份链核
     /// 不认 from，记录不前进；Recover 按记录拒绝并撤销。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rebind_does_not_advance_foreign_or_stale_qualification_record() {
         let expected =
@@ -4631,6 +4686,7 @@ mod tests {
 
     /// P3-2：receipt 轮询与 ready 同走 audit_admission 合法重绑点；Begin → receipt → Recover 成功晋升。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_promotes_after_new_request_receipt_rebind() {
         let f = Fixture::new();
@@ -4660,6 +4716,7 @@ mod tests {
     /// 每一步都经 audit_admission 重绑点换到本请求冻结域（stamp 逐步互异），资格所记冻结域逐步
     /// 跟随；链尾 Recover 成功晋升。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_promotes_after_duplicate_ingest_and_chained_rebinds() {
         let f = Fixture::new();
@@ -4702,6 +4759,7 @@ mod tests {
     /// P08（0036 P3-3）：迁移时 complete 候选不属本事务快照（seal 不等）——生产不可达分支以注入
     /// 锁定：精确拒绝、不迁移、资格撤销、持久 epoch 不动。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_rejects_missing_same_snapshot_complete() {
         let f = Fixture::new();
@@ -4721,6 +4779,7 @@ mod tests {
 
     /// P2-1：holds 门独立负控——资格所记父账与候选一致，唯状态块许可挂他账，迁移前即拒绝。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recover_lock_holds_gate_rejects_fee_permit_on_foreign_ledger() {
         let f = Fixture::new();
@@ -4750,6 +4809,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_complete_optional_budget_releases_without_changing_reply() {
         let f = Fixture::new();
@@ -4820,6 +4880,7 @@ mod tests {
     /// #1488 P1-1：生产暖路径入口的old_pool逐项分区——O恰为逐项合同额之和，同父L0只计一次
     /// （parent_paid+uncovered=L0，parent_paid+external=O），项键(role,item,origin)不重；回复不变。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p1_1_driver_warm_old_pool_partition_counts_l0_once() {
         let warm_fixture = Fixture::new();
@@ -4872,6 +4933,7 @@ mod tests {
     /// #1488 P3-1：冷根审计失败（1024 不足）且 legacy cache 保留开启时，根析构前根上不得残留许可；
     /// 回复与基线一致。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p3_1_cold_root_audit_failure_leaves_no_permit_on_destroyed_root() {
         let f = Fixture::new();
@@ -4921,6 +4983,7 @@ mod tests {
     /// #1488 P3-d（复审 0026）：冷根失败分支 clear_handles 后复核根残留；注入一张 legacy cache 之外、
     /// clear_handles 清不掉的根许可，须报错而非析构根后无票重跑；对照组（不注入）回复与基线一致。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p3_d_cold_root_residue_after_clear_handles_is_rejected() {
         let f = Fixture::new();
@@ -4988,6 +5051,7 @@ mod tests {
     /// 之后 allowance 变大（改 16M）使候选重新出生；后续 ingest 必须走 Carry 提交且与 ordinary 一致。
     /// 负控：去掉 `renew_after_cold_root_rerun` 的续租 → ingest-2 报“Carry租约已撤销”。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p24adj_cold_root_rerun_renews_lease_and_larger_cap_ingest_commits() {
         use crate::v3::audit_owner::cold_root_probe as probe;
@@ -5112,6 +5176,7 @@ mod tests {
     /// (b) 前序请求回滚（IdentityConflict 准入事务析构）已撤销租约：其后的冷根失败无票重跑提交不续租，
     ///     allowance 变大、候选重新出生后 ingest 照旧报“Carry租约已撤销”。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p24adj_cold_root_renewal_keeps_real_revocations() {
         use crate::v3::audit_owner::cold_root_probe as probe;
@@ -5191,6 +5256,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     // NOT_RUN：本轮只静态检查。
     fn cross_request_ready_first_write_and_two_requests_preserve_parent() {
@@ -5221,6 +5287,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_normal_append_keeps_candidate_below_old_multiplier_gate() {
         let f = Fixture::new();
@@ -5296,6 +5363,7 @@ mod tests {
     /// 开放风险：本锁只证明 8MiB 夹具下的上述关系，并未证明“8MiB 足够”
     /// （RUNTIME-INDEPENDENT-REVIEW【05】），随整票验收的资源读数一并报告。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_write_budget_retains_candidate_within_retention_cap_and_parent_limit() {
         use super::super::audit_owner::allocation_probe::Window;
@@ -5371,6 +5439,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_complete_normal_second_connection_and_new_life_are_cold() {
         let f = Fixture::new();
@@ -5461,6 +5530,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_bootstrap_idle_identity_hits_then_drops_and_ready_is_new_cold_default_paths_unchanged(
     ) {
@@ -5584,6 +5654,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_bootstrap_pending_drops_startup_slot_before_resume_then_identity_cold_matches_current_frontier(
     ) {
@@ -5671,6 +5742,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_bootstrap_two_transactions_reject_current_damage_or_sql_error_without_old_proof() {
         for sql in [
@@ -5742,6 +5814,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_bootstrap_epoch_profile_idle_and_illegal_request_reject_before_pending_resume_and_release(
     ) {
@@ -5836,6 +5909,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_startup_full_audit_and_pending_resume_before_write_guards() {
         let fixture = Fixture::new();
@@ -5880,6 +5954,7 @@ mod tests {
         );
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_startup_rejects_each_current_damage_before_pending_resume() {
         let faults=["UPDATE meta SET value='foreign' WHERE key='profile_hash'","UPDATE s_clock_events SET semantic_ns='999' WHERE phase='commit'","UPDATE raw_events SET raw_text='corrupt' WHERE seq=0","UPDATE s_content_objects SET immutable_root=generated_root WHERE rowid=(SELECT min(rowid) FROM s_content_objects)","UPDATE s_content_nodes SET body=x'00' WHERE digest=(SELECT snapshot_root FROM s_content_publications LIMIT 1)","UPDATE meta SET value='unknown' WHERE key='protocol_revision'","CREATE TABLE unknown_startup_domain(x)"];
@@ -5934,6 +6009,7 @@ mod tests {
         }
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_startup_sql_errors_propagate_without_ordinary_fallback() {
         let fixture = Fixture::new();
@@ -5958,6 +6034,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     #[ignore]
     fn staged_next106_cold_driver_observation() {
@@ -6113,6 +6190,7 @@ mod tests {
     /// 共享 S7；每次正常写由完整候选增量承载且来源池为空；repost 只复用完整 owner 结果、不调来源核；
     /// 重启后首个 repost 全 cold，其无写候选在 slot 内保留来源 Counts 候选。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn counts_subset_driver_normal_rows_append_repost_restart_and_shared_s7() {
         use super::super::prepared::tests::{
@@ -6275,6 +6353,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn source_keeper_driver_append_repost_restart_preserves_results_and_request_reuse() {
         let reference = Fixture::new();
@@ -6383,6 +6462,7 @@ mod tests {
     /// 19cae1dc09 起正常写由完整候选承载、写前来源候选随 slot 在固定写前释放，故第2、3次入口的
     /// 非空旧池是完整候选，来源池恒空。All actual rows and reachable originals must match cold Native and ordinary.
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn source_keeper_driver_workspace_shares_s7_with_nonempty_old_pool_and_exact_rows() {
         use super::super::prepared::tests::{
@@ -6487,6 +6567,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn source_keeper_driver_measured_cap_only_changes_retention() {
         let fixture = Fixture::new();
@@ -6535,6 +6616,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn request_history_real_driver_three_stages_reuse_and_repost_starts_cold() {
         let fixture = Fixture::new();
@@ -6591,6 +6673,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn request_history_handler_sql_and_commit_failures_release_context() {
         use s_allocation::{probe, Phase};
@@ -6644,6 +6727,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_capture_three_commits_and_restart_match_ordinary_current_state() {
         use s_allocation::{probe, Phase};
@@ -6699,6 +6783,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_mode_is_frozen_before_pending_resume_captures_advance_and_prepare() {
         use s_allocation::probe;
@@ -6723,6 +6808,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_capture_real_sql_failures_preserve_each_persistent_phase_boundary() {
         use s_allocation::{probe, Phase};
@@ -6766,6 +6852,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_capture_readonly_current_source_rejects_fresh_damage_without_writes() {
         let f = Fixture::new();
@@ -7130,6 +7217,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn history_public_coverage_cold_open_rejects_current_node_damage() {
         use super::super::admission_private::s4_read_trace;
@@ -7182,6 +7270,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn cold_audit_live_driver_requests_re_read_and_reject_current_node_damage() {
         use super::super::state::cold_audit_probe as probe;
@@ -7387,6 +7476,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn one_shot_conflicting_ingest_does_not_publish_prior_pending() {
         let f = Fixture::new();
@@ -7410,6 +7500,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn one_shot_conflicting_receipt_hash_does_not_publish_prior_pending() {
         let f = Fixture::new();
@@ -7432,6 +7523,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recovered_epoch_two_uses_frozen_profile_volume_unit_for_new_ingest() {
         let f = Fixture::new();
@@ -7469,6 +7561,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn old_tick_schema_cannot_enter_frozen_ohlc_s3_domain() {
         let f = Fixture::new();
@@ -7497,6 +7590,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn explicit_s3_cli_advances_stored_pending_and_preserves_receipt() {
         let f = Fixture::new();
@@ -7549,6 +7643,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn invalid_one_shot_input_does_not_resume_existing_pending() {
         let f = Fixture::new();
@@ -7609,6 +7704,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn explicit_s3_cli_recover_requires_higher_epoch_then_advances_original() {
         let f = Fixture::new();
@@ -7638,6 +7734,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn malformed_s3_cli_refuses_before_creating_database_or_writer_lock() {
         let dir =
@@ -7808,6 +7905,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn message_driver_publishes_and_returns_original_receipt_on_duplicate() {
         let f = Fixture::new();
@@ -7834,6 +7932,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn restart_after_accept_resumes_the_stored_original_without_reaccepting() {
         let f = Fixture::new();
@@ -7856,6 +7955,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn pending_redelivery_with_same_identity_uses_stored_original_headers() {
         let f = Fixture::new();
@@ -7885,6 +7985,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn fresh_message_cannot_overtake_an_accepted_unpublished_message() {
         let f = Fixture::new();
@@ -7913,6 +8014,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn opening_multiple_pending_originals_refuses_without_starting_a_batch() {
         let f = Fixture::new();
@@ -7948,6 +8050,7 @@ mod tests {
     /// 显式诊断：冻结9011来源的有界前缀，只测内部驱动，不产生服务资源默认值。
     /// 保留数据库/clock/逐代测量；目录分配是提交后采样，不能冒充过程峰值。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     #[ignore = "#1394 显式S3成本测量，设置S3_CONTENT_MEASURE_PREFIX"]
     fn testonly_s3_prefix_measurement() {
@@ -8024,6 +8127,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn recovered_writer_finishes_old_pending_bytes_and_preserves_earlier_cut() {
         let f = Fixture::new();
@@ -8109,6 +8213,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn damaged_state_cannot_be_cleared_by_supervisor_recovery() {
         let f = Fixture::new();
@@ -8139,6 +8244,7 @@ mod tests {
         assert_eq!(count(&c, "s_clock_events"), 2);
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn audit_owner_staged_normal_append_consumes_actual_nodes_and_suffix() {
         let f = Fixture::new();
@@ -8578,6 +8684,7 @@ mod tests {
         );
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn publication_candidate_budget_shortfall_degrades_and_keeps_admitting() {
         use super::super::audit_owner::PUBLICATION_CANDIDATE_BUDGET_FAILURE;
@@ -8663,6 +8770,7 @@ mod tests {
         assert_eq!(births(&events), ["startup", "discard"]);
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn publication_real_tail_failure_still_rejects_without_degrade() {
         use super::super::audit_owner::PUBLICATION_TAIL_FAILURE;
@@ -8672,6 +8780,7 @@ mod tests {
     /// 闭包再返回与预算无关的真实错误。改前被降级成功（reply_ok=true abandoned=1）；须拒绝、
     /// 不降级，且拒绝原因是闭包自身的真实错误。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn publication_real_error_after_budget_failure_rejects_without_degrade() {
         use super::super::audit_owner::PUBLICATION_REAL_ERROR_AFTER_BUDGET;
@@ -8685,6 +8794,7 @@ mod tests {
     /// `invalid` 沿真实调用链上抛。收紧后的判据须仍识别为预算不足并降级（补 0068 I3：原降级锁
     /// 只覆盖尾检注入）。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn publication_source_append_allocation_failure_degrades() {
         use super::super::audit_owner::SOURCE_APPEND_ALLOCATION_FAILURE;
@@ -8694,6 +8804,7 @@ mod tests {
     /// Allocation 经 prepared 的 `err` 以 `S3PrepareInvalid：` 包装上抛（S86 message-34 的真实形态）。
     /// 0069 文字白名单下此处被 fail-closed；类型化判据须降级成功，后续代照常。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn publication_prepare_wrapped_allocation_failure_degrades() {
         use super::super::audit_owner::PREPARE_ALLOCATION_FAILURE;
@@ -8702,6 +8813,7 @@ mod tests {
     /// #1488 0072 锁（独审 0070 R2，探针 g refs/r70-red/g 取反）：尾检先记 Allocation，再返回另一
     /// 作用域 Ledger 类 scratch 错误经 `invalid` 的渲染（与预算桥文字逐字相同）。须拒绝、不降级。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn publication_ledger_after_budget_failure_rejects_without_degrade() {
         use super::super::audit_owner::PUBLICATION_LEDGER_AFTER_BUDGET;
@@ -8749,6 +8861,7 @@ mod tests {
     // ── #1488 S4（主控 D4/D6，#799/#804）：整代六阶段读量/Δ_R 与 增量≡冷全量 对拍 ──
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn ordinary_proof_multicut_complete_outputs_match_frozen_oracle() {
         let steps = vec![
@@ -8850,6 +8963,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn ordinary_material_multicut_wire_comparison_keeps_same_proofs_and_all_cuts() {
         if std::env::var("S_ORDINARY_WIRE_CHILD").as_deref() != Ok("1") {
@@ -8929,6 +9043,7 @@ mod tests {
     /// 不缩代数、不削弱比较，由 ci.yml 的 release-locks 组与
     /// `.github/1488-uo-release-locks.txt` 以 `--release --ignored --exact` 执行。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     #[ignore = "release-only: run via cargo test --release --locked --features s_session,s_incremental --bin s_structure_session -- --ignored --exact v3::driver::tests::s4_generation_incremental_matches_cold_full_six_stages"]
     fn s4_generation_incremental_matches_cold_full_six_stages() {
@@ -8938,6 +9053,7 @@ mod tests {
     /// S5 测量面（ignored）：`S4_BARS` 指向 [[open,high,low,close],…] JSON，`S4_GENERATIONS`
     /// 取前 n 根（默认全部），每根一代只跑增量臂；`S4_COLD=1` 时逐代同跑冷全量对拍。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     #[ignore]
     fn s4_stage_measurement_from_bars() {
@@ -8969,6 +9085,7 @@ mod tests {
     /// （同一业务身份不得换源位置），代号、raw、台账水位与 cover 均不动——生效坐标集随前缀
     /// 单调不减，full-lease 导出无需表达 Removed。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn p6_complete_ledger_cover_matches_across_delta_and_full_lease_owner_paths() {
         use super::super::audit_ledger;

@@ -3782,6 +3782,10 @@ impl AuditConnection {
     feature = "s_incremental",
     not(feature = "s_s4_lock_subset_testonly")
 ))]
+#[cfg(all(
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
+))]
 #[test]
 fn audit_owner_ended_cannot_promote_earlier_context_or_fixture_life() {
     let mut f = prepared::tests::Fixture::new();
@@ -4754,6 +4758,10 @@ impl AuditConnection {
     feature = "s_incremental",
     not(feature = "s_s4_lock_subset_testonly")
 ))]
+#[cfg(all(
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
+))]
 #[test]
 fn audit_owner_q_itemized_normal_cold_growth_and_typed_limit() {
     use super::audit_retention::Retained;
@@ -4859,6 +4867,10 @@ fn audit_owner_q_itemized_normal_cold_growth_and_typed_limit() {
     test,
     feature = "s_incremental",
     not(feature = "s_s4_lock_subset_testonly")
+))]
+#[cfg(all(
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
 fn r13_cold_candidate_and_q_share_parent_and_preserve_complete_output() {
@@ -4973,6 +4985,10 @@ fn r13_cold_candidate_and_q_share_parent_and_preserve_complete_output() {
     test,
     feature = "s_incremental",
     not(feature = "s_s4_lock_subset_testonly")
+))]
+#[cfg(all(
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
 fn r13_optional_sql_rows_share_parent_without_changing_cells() {
@@ -5131,6 +5147,10 @@ fn seal_census_check(
     feature = "s_incremental",
     not(feature = "s_s4_lock_subset_testonly")
 ))]
+#[cfg(all(
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
+))]
 #[test]
 fn p2_4_seal_census_flags_duplicate_permit_on_real_seal_path() {
     use cross_request_source_cache::{SealFault, SEAL_FAULT};
@@ -5259,6 +5279,10 @@ fn p2_4_seal_census_flags_duplicate_permit_on_real_seal_path() {
     feature = "s_incremental",
     not(feature = "s_s4_lock_subset_testonly")
 ))]
+#[cfg(all(
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
+))]
 #[test]
 fn p1_2_keeper_pool_on_other_ledger_counts_physical_live_after_discard() {
     let mut f = prepared::tests::Fixture::new();
@@ -5368,6 +5392,10 @@ fn p1_2_keeper_pool_on_other_ledger_counts_physical_live_after_discard() {
     test,
     feature = "s_incremental",
     not(feature = "s_s4_lock_subset_testonly")
+))]
+#[cfg(all(
+    not(feature = "s_h1_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
 ))]
 #[test]
 fn p1_alpha_stray_on_keeper_ledger_survives_discard_retry_and_is_rejected() {
@@ -6105,6 +6133,10 @@ pub(super) mod construction_tests {
         assert_eq!(persisted, 2, "消费者失败/回滚不能抹掉上次真实Accept提交");
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_formal_accept_probe_is_scoped_to_owner_and_thread() {
         let f = fixture();
@@ -6170,14 +6202,26 @@ pub(super) mod construction_tests {
         );
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_formal_accept_append_commits_before_nonempty_delta() {
         formal_accept_case(false, false);
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_formal_accept_revision_commits_before_nonempty_delta() {
         formal_accept_case(true, false);
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_nonempty_consumer_failure_stales_after_formal_accept_commit() {
         formal_accept_case(true, true);
@@ -6285,6 +6329,10 @@ pub(super) mod construction_tests {
         begun.token
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn b2_native_warm_cold_and_ordinary_match_all_rows_nodes_roots_receipts_and_counts() {
         use super::super::prepared::tests::{
@@ -6511,6 +6559,10 @@ pub(super) mod construction_tests {
     /// `owner_suffix_complete`，且无 `publication_candidate_abandoned`（未降级为无候选重发）。
     /// 六代后 warm 库每个 cut 的五个累计数组：写者发布 ＝ 按库布局独立重建；按另一布局重建在
     /// 某个 cut 不等；两库发布值不同。
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_native_source_context_preserves_real_owner_multicut_contract() {
         // 实际effects/source-set/append消费路径；不以手造Counts或token模拟资格。
@@ -6519,6 +6571,7 @@ pub(super) mod construction_tests {
         });
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn h1_request_closure_real_owner_multicut_reuses_resolved_roots() {
         super::super::history::REQUEST_CLOSURE_REPEATS.with(|c| c.set((0, 0)));
@@ -6663,6 +6716,7 @@ pub(super) mod construction_tests {
     /// `history::append_owner_cut` 包此标记），整笔回滚，不涉冻结域。对象/撤回/观察次序不符先由
     /// native 双投影模板核报 `真实Template数组与独立有序双投影不同`；仅见证/关系不符时由
     /// 整数组核报 `<数组>与独立依据不同`。
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn b2_native_owner_restore_wrong_library_layout_rejects_in_append_owner_cut() {
         use super::super::history::tests::{
@@ -6756,6 +6810,10 @@ pub(super) mod construction_tests {
         }
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn b2_native_two_nonempty_formal_rounds_match_full_oracle_at_every_commit() {
         let f = fixture();
@@ -6815,6 +6873,10 @@ pub(super) mod construction_tests {
         owner.assert_complete_matches_cold();
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn b2_native_formal_failure_rollback_and_commit_failure_revoke_all_state() {
         use std::sync::atomic::{AtomicUsize, Ordering};
@@ -6936,6 +6998,10 @@ pub(super) mod construction_tests {
         assert_eq!(completed, ["consumer", "unknown-write", "commit"]);
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn b2_native_warm_missing_or_stale_originals_reject_before_full_source() {
         for failure in [
@@ -6991,6 +7057,10 @@ pub(super) mod construction_tests {
         }
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn b2_native_carry_budget_rejects_without_losing_committed_frontier() {
         let f = fixture();
@@ -7219,23 +7289,43 @@ pub(super) mod construction_tests {
         }
         owner.connection.commit_hook(None::<fn() -> bool>).unwrap();
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn cross_request_ready_first_publication_preserves_real_parent() {
         cross_request_publication_case(false, false);
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn cross_request_publication_tail_failure_cannot_commit() {
         cross_request_publication_case(true, false);
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn cross_request_actual_commit_failure_cannot_promote() {
         cross_request_publication_case(false, true);
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn publication_single_parent_scope_reaches_raw_runtime_material_and_validation() {
         publication_scope_case(false);
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn publication_resource_tail_failure_prevents_actual_sql_commit() {
         publication_scope_case(true);
@@ -7298,18 +7388,34 @@ pub(super) mod construction_tests {
         owner.connection.commit_hook(None::<fn() -> bool>).unwrap();
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_set_real_publish_stage_effects_commit_promotes() {
         set_publish_case(false, false);
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_set_real_publish_commit_failure_revokes_everything() {
         set_publish_case(true, false);
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_set_real_publish_unscoped_same_value_update_rejects() {
         set_publish_case(false, true);
     }
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_real_effects_only_promote_after_real_commit() {
         let f = fixture();
@@ -7346,6 +7452,10 @@ pub(super) mod construction_tests {
         assert!(owner.construction_lease.stale.get());
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_rollback_unknown_write_and_unclosed_commit_revoke() {
         for failure in ["rollback", "unknown", "unclosed", "after-close"] {
@@ -7398,6 +7508,10 @@ pub(super) mod construction_tests {
         }
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_commit_hook_failure_never_promotes() {
         let f = fixture();
@@ -7417,6 +7531,10 @@ pub(super) mod construction_tests {
     /// #1488 v4 反例A：无enable的生产冷入口由唯一BootstrapGrant在候选第一分配前出生根（ColdBuildGuard前移），
     /// 既有载荷在根账活工作域内持票出生；不经MoveIn事后预留，根账无未拆移入余额。
     /// （0022：原名 owner_cold_candidate_born_from_grant_with_move_in，MoveIn 退役后判据随之改为“无事后移入”。）
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_cold_candidate_born_from_grant_before_first_allocation() {
         let f = fixture();
@@ -7437,6 +7555,10 @@ pub(super) mod construction_tests {
     }
 
     /// #1488 v4 反例D：PendingRawState自身许可随状态持有，不在签发闭包出口提前归还。
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_pending_state_holds_its_fee_until_drop() {
         let f = fixture();
@@ -7454,6 +7576,10 @@ pub(super) mod construction_tests {
         );
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_external_commit_rejects_equal_length_material() {
         let f = fixture();
@@ -7485,6 +7611,10 @@ pub(super) mod construction_tests {
         assert!(owner.construction_lease.stale.get());
     }
 
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn owner_raw_schema_read_domain_and_consumer_failure_revoke() {
         for failure in ["schema", "domain", "consumer"] {

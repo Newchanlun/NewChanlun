@@ -2623,6 +2623,7 @@ fn codec_error(error: sc::CodecError) -> String {
 ))]
 mod tests {
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn borrowed_json_write_keeps_old_integer_oracle_and_rejects_before_put() {
         let original = serde_json::json!({"items": [i64::MIN, u64::MAX], "text": "1.5"});
@@ -2697,6 +2698,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn event_radix_memo_hit_requires_current_native_scope_and_keeps_root_recipe() {
         let event = serde_json::json!({"source_coord":"0","revision":1,"value":7});
@@ -2739,6 +2741,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn fixed_shape_observations_match_old_json_roots() {
         // Oracles copy the frozen pre-G1 JSON recipes, independently of helper inputs.
@@ -2781,6 +2784,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_stable_sort_matches_old_equal_key_order_and_refuses_atomically() {
         let input = (0..128usize).map(|i| ((i * 37) % 9, i)).collect::<Vec<_>>();
@@ -2826,6 +2830,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_sequence_cross_generation_same_parent_foreign_refusal_and_discard() {
         let mut nodes = MemoryNodes::new();
@@ -2897,6 +2902,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_generated_results_match_plain_and_keep_permits_until_drop() {
         let events = delta_raw_fixture();
@@ -2984,6 +2990,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn finish_axes_resource_rejection_preserves_published_roots() {
         let events = delta_raw_fixture();
@@ -3233,6 +3240,7 @@ mod tests {
         (witness_total, bi_total)
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_full_six_roots_revision_swap_insertion_and_metadata_match_full() {
         let events = delta_raw_fixture();
@@ -3250,6 +3258,7 @@ mod tests {
         })).collect()
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_full_bi_prior_tail_revision_and_reactivated_windows_match_full() {
         let mut events = delta_long_fixture();
@@ -3287,6 +3296,7 @@ mod tests {
         assert!(witnesses > 0 && bis > 0, "实际包含三槽见证及跨代 bi prior");
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_full_direction_correction_competing_extremes_and_coordinate_removal_match_full() {
         let mut events: Vec<Value> = [(10,10,5),(11,15,8),(37,15,6),(900,12,6),(9001,9,4),(12345,9,3)]
@@ -3320,6 +3330,7 @@ mod tests {
         bound_full_generation_parity(&events, &[1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_full_cold_matches_independent_sealed_v2_oracle() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3370,6 +3381,7 @@ mod tests {
         assert_non_vacuous_evidence("A2 独立封存 oracle", &mine);
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_full_foreign_expired_and_consumer_failure_revoke_without_fallback() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3459,6 +3471,7 @@ mod tests {
         assert_eq!(runtime.producer.source_root(2), None);
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_full_identity_preflight_preserves_full_first_error_and_zero_write_attempts() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3566,6 +3579,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_full_node_write_failures_revoke_pending_generation_and_all_six_memos() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3780,6 +3794,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_raw_plain_append_revision_swap_and_roots_match_full_oracle() {
         delta_raw_four_paths(None);
@@ -3793,6 +3808,7 @@ mod tests {
         delta_raw_four_paths(Some(&budget));
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_raw_expired_foreign_domain_and_rollback_cannot_reuse_pending_state() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3843,6 +3859,7 @@ mod tests {
         assert_eq!(got.raw_events, want);
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_raw_initial_write_failure_revokes_token_and_requires_new_owner_domain() {
         use super::super::audit_owner::RawAdvanceFixture;
@@ -3877,6 +3894,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn streamed_witness_identity_matches_normal_recipe_at_decimal_boundaries() {
         let raw = json!([{"source_coord":"0", "open":"12.5", "note":"原件"}]);
@@ -4093,6 +4111,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_allocation_json_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn sequence_keys_some_without_owned_build_refuses_plain_fallback() {
         let mut memo = SequenceMemo::default();
@@ -4240,6 +4259,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn sequence_sync_plain_matches_full_oracle_and_writes_only_reachable() {
         sequence_memo_full_oracle_transitions(None);
@@ -4307,6 +4327,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn sequence_sync_plain_errors_preserve_keys_and_root_without_full_fallback() {
         sequence_memo_failure_preserves_state(None);
@@ -4374,6 +4395,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_sequence_plain_rank_splice_matches_independent_full_writer() {
         delta_splice_matches_full_writer(None);
@@ -4459,6 +4481,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn delta_sequence_plain_failures_do_not_advance_keys_or_root() {
         delta_splice_failures(None);
@@ -5066,6 +5089,7 @@ mod tests {
         (bis, version)
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn oracle_prefix_parity_two_prefixes() {
         let rows = tb02b_oracle_rows();
@@ -5107,6 +5131,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn oracle_historical_revision_parity() {
         let rows = tb02b_oracle_rows();
@@ -5173,6 +5198,7 @@ mod tests {
         assert_non_vacuous_evidence("历史修订", &mine);
     }
 
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn oracle_incremental_second_generation_parity() {
         let rows = tb02b_oracle_rows();
