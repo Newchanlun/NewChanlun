@@ -1,9 +1,9 @@
 # #1588/#1875 ci-time：s_structure_session bin 测试（--skip v3::financial_session）的耗时权重，秒<TAB>测试名。
 # 只影响 test-shard.py 的分片均衡，不影响覆盖（表外测试取中位数权重照常入片）。
 # 来源（Belay Linux EPYC 7552，ee083f94e1 / PR #2594 后，-O1 debug=0）：全量 899 条单测实测，32 条 >=2.5s 重尾用例单线程独跑复测，执行项最低记 0.01 s。
-# 校准：tb02c 内部并发 2 Rust 线程×至多 4 Node 子进程占满 4 核（Belay 独跑 48.43 s，PR #2594 托管独跑 39.01 s），记 4 核等效权重 155.00 s 使其 4 片下独占 shard 0 且 2 片 Boat 保持 50/50；tb02w 在托管盘 fsync 放大下实测 40.28 s（Belay 26.93 s，原导致 shard 1 rest 拖至 48.56 s），记 58.00 s 平衡 4 片尾拖。
-155.00	tests::tb02c_persistent_first_kind_and_normal_recovery
-58.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
+# 校准（PR #2602 托管实测回调）：tb02c 4 片下改记 125.00 s（与少量 11 s 轻量用例并行，总耗时仍由 tb02c 决定）、tb02w 记 32.00 s，将原 shard 2/3 各 148.85 s 压回 136.39 s，4 片均齐且 2 片 Boat 保持 50/50（272.78 / 272.77 s）。
+125.00	tests::tb02c_persistent_first_kind_and_normal_recovery
+32.00	tests::tb02w_killed_case_two_scan_budget_resume_and_recover
 23.46	content_producer::tests::parser_fractal_sources_reuse_full_raw_once_with_exact_parity
 20.96	v3::aux_index::tests::aux_plan_warm_matches_cold_and_reads_track_delta
 17.68	content_producer::tests::fractal_history_suffix_writes_no_orphans_and_matches_cold

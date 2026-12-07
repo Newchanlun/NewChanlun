@@ -1887,10 +1887,10 @@ jobs:
   #   （debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
   #   在 push main 写入 1488-native-deps-v1 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
   s-fields-native-1488-lib:
-    # #1875：与带下游覆盖门的 rust-build-s-native-list 互换 Wave-2 触发，错峰排在 rust-build-s-economic-bin（~75 s）之后；
-    #   本作业无下游（仅汇入 ci-ok/rust-green），约 67 s 收尾不入关键路径；即使上游失败仍照常执行。
-    needs: [changes, rust-build-s-economic-bin]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
+    # #1875：回归 Wave-1（16 -> 17 CI 作业，含 DevSkim 与 formal-math 合计 19 <= 20 托管并发上限），
+    #   消除此前在 rust-build-s-economic-bin 之后排队至 +126..136 s 导致 +200..205 s 尾拖的等待，约 +80 s 即收尾并提前释放槽位。
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     name: "#1488 固定字段共享核 (Native lib)"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
