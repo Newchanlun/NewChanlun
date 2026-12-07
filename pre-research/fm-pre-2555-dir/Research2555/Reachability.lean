@@ -1115,7 +1115,7 @@ theorem carryNine_all8_and_cleanSplit_osc_reachable :
     (ValidDecomp tCN_sd_may_t = true ∧ IsCanonical tCN_sd_may_t = true ∧
       oscillationPoint_open dCN_sd_may_t .up 3 = false ∧ oscillationPoint_close dCN_sd_may_t .up 3 = true ∧
       oscillationPoint_price dCN_sd_may_t .up 3 = true) ∧
-    -- 8. (seeded, mayIncludeFirst, false) —— 卖侧翻转（open=price=.up, close=.down）
+    -- 8. (seeded, mayIncludeFirst, false)：卖侧翻转（open=price=.up, close=.down）
     (ValidDecomp tCN_sd_may_f = true ∧ IsCanonical tCN_sd_may_f = true ∧
       oscillationPoint_open dCN_sd_may_f .down 3 = true ∧ oscillationPoint_close dCN_sd_may_f .down 3 = false ∧
       oscillationPoint_price dCN_sd_may_f .down 3 = true) ∧
