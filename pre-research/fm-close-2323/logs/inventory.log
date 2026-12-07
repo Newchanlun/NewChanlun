@@ -1,0 +1,33 @@
+/Volumes/AgentStorage/fm/tmp/fm-close-2323/work/r8/formal_math 46 35 原始字符差 ['B-1', 'B-2', 'B-3', 'B-4', 'B-6', 'B-7', 'B-9', 'B-10', 'B-11', 'B-12', 'B-14', 'B-15', 'B-16', 'B-17', 'B-18', 'B-19', 'B-20', 'B-21', 'B-22', 'B-23', 'B-24', 'B-26', 'B-27', 'B-30', 'B-31', 'B-36', 'B-37', 'B-38', 'B-42']
+/Volumes/AgentStorage/fm/tmp/fm-close-2323/work/formal_math 46 35 原始字符差 ['B-3', 'B-7', 'B-10', 'B-12', 'B-14', 'B-16', 'B-19', 'B-20', 'B-23', 'B-26', 'B-27', 'B-30', 'B-31', 'B-36', 'B-37', 'B-42']
+525dc7f3eb decl(formal_math): 移植 #2296 FM-10b 冻结声明、台账修订与完整声明锁 (#2451)；YAML B-1,B-4,B-6,B-9,B-11,B-15,B-17,B-18,B-21,B-22,B-24,B-32,B-38；HISTORY B-1,B-4,B-6,B-9,B-11,B-15,B-17,B-18,B-21,B-22,B-24,B-32,B-38
+2c75c6b88b docs(formal_math): #2481 020:58 引文归位到 zZone，台账占位换成票号 (#2483)；YAML B-1,B-4,B-6,B-17,B-21,B-32,B-38；HISTORY B-1,B-4,B-6,B-17,B-21,B-32,B-38
+e309b4600e decl(formal_math): #2486 规范塔顶层条款只查起点 0，CanonicalUniqueSpec 去掉自由参数 (#2488)；YAML B-1,B-4,B-32；HISTORY B-1,B-4,B-32
+405fb24662 docs(formal_math): #2486 台账 B-4、B-32 记下证明已移入 Chan/Proofs (#2492)；YAML B-4,B-32；HISTORY B-4,B-32
+1dfeca99e7 docs(formal_math): #2480 台账 B-1、B-38 记下 #2477 与 #2480 的结论 (#2504)；YAML B-1,B-38；HISTORY B-1,B-38
+69364358c2 decl(formal_math): #2500 Seg 追加首尾价与段内证书，背驰帧改读净价格方向 (#2518)；YAML B-9,B-15,B-21,B-32,B-38；HISTORY B-9,B-15,B-21,B-32,B-38
+3f3b46c4e0 decl(formal_math): #2517 线段主配置改走 SegLand，另三种配置不变 (#2522)；YAML B-2,B-6,B-9；HISTORY B-2,B-6,B-9
+079ffa5792 decl(formal_math): #2500 台账登记真实端价的证明已入库 (#2525)；YAML B-15,B-32；HISTORY B-15,B-32
+9a3bba4637 decl(formal_math): #2515 新增九段三分规则实例 cleanSplitRule (#2528)；YAML B-1,B-4,B-32；HISTORY B-1,B-4,B-32
+604981ef2f decl(formal_math): #2517 台账 B-6、B-9 登记线段定理已入库 (#2530)；YAML B-6,B-9；HISTORY B-6,B-9
+6b25a7e9c4 decl(formal_math): #2515 台账 B-1、B-32 登记九段三分规则的定理已入库 (#2532)；YAML B-1,B-32；HISTORY B-1,B-32
+e1fa810862 decl(formal_math): #2484 B-17 命题改为显式经验假设 DivReturnsToCenterHyp (#2537)；YAML B-17；HISTORY B-17
+60c66f9c88 decl(formal_math): #2539 新增同级别规则的前导搜索实例 sameLevelSearchLeadRule (#2540)；YAML B-1,B-4,B-32；HISTORY B-1,B-4,B-32
+26548e43b2 decl(formal_math): #2484 台账 B-17 登记越沿定理与见证已入库 (#2543)；YAML B-17；HISTORY B-17
+42d3247ccf decl(formal_math): #2539 台账 B-1 登记同级别前导搜索实例的定理已入库 (#2549)；YAML B-1；HISTORY B-1
+源码 280 字段 127 127
+正文全名 ['Chan.Defs.Center.firstShapeIndex?', 'Chan.Defs.Center.thirdAt', 'Chan.Defs.Center.thirdSellAt', 'Chan.Defs.Center.thirdShapeAt', 'Chan.Defs.Center.zSegs', 'Chan.Defs.Center.zZone', 'Chan.Defs.Center.zone', 'Chan.Defs.Dynamics.DivCrossedCore', 'Chan.Defs.Dynamics.DivGeometry.trendSide', 'Chan.Defs.Dynamics.DivTouchedCore', 'Chan.Defs.Level.BlockRule.ends', 'Chan.Defs.Level.BlockRule.preferred', 'Chan.Defs.Level.IsLocalCanonical', 'Chan.Defs.Level.TrendFormingProspect', 'Chan.Defs.Level.classifyTrend', 'Chan.Defs.Level.expandsWith', 'Chan.Defs.Level.firstBreakOrExpand?', 'Chan.Defs.Limits.BoundedTerminationSpec', 'Chan.Defs.Limits.CanonicalUniqueSpec', 'Chan.Defs.Limits.DecompExistsSpec', 'Chan.Defs.Signal.thirdGeometry', 'Chan.Defs.Signal.thirdPoint', 'Chan.Hypotheses.DivReturnsToCenterHyp', 'Chan.Hypotheses.DivReturnsToCenterStmt', 'Chan.Hypotheses.LivenessHyp', 'Chan.Proofs.CleanSplit', 'Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine', 'Chan.Proofs.DynamicsCrossing', 'Chan.Proofs.DynamicsCrossing.crossing_of_exhaustion_pullback_budget', 'Chan.Proofs.SameLevelSearchLead', 'ChanTest.CleanSplitWitnesses.witness_interface_gate7', 'ChanTest.DynamicsCrossingWitnesses', 'ChanTest.DynamicsCrossingWitnesses.wit_active_agreement', 'ChanTest.DynamicsCrossingWitnesses.wit_consol_refutes_divReturnsToCenterHyp', 'ChanTest.DynamicsCrossingWitnesses.wit_crossed_without_budget', 'ChanTest.SameLevelSearchLeadWitnesses']
+模块不存在 ['Chan.Audit.Cases', 'Chan.Audit.Ledger', 'Chan.Defs.Axioms', 'Chan.Defs.Base', 'Chan.Defs.Center', 'Chan.Defs.Decomposition', 'Chan.Defs.Divergence', 'Chan.Defs.Glossary', 'Chan.Defs.Level', 'Chan.Defs.Nesting', 'Chan.Defs.Order', 'Chan.Defs.Pen', 'Chan.Defs.Signals'] 正文命名空间 set() 正文检测 312 补充短名 186
+Chan.Audit.Cases B-41,B-44,B-45
+Chan.Audit.Ledger B-33,B-34,B-35,B-39,B-40,B-43,B-46
+Chan.Defs.Axioms B-30,B-37
+Chan.Defs.Base B-5,B-29
+Chan.Defs.Center B-2,B-3
+Chan.Defs.Decomposition B-28
+Chan.Defs.Divergence B-16,B-19,B-31
+Chan.Defs.Glossary B-27
+Chan.Defs.Level B-23,B-26
+Chan.Defs.Nesting B-20
+Chan.Defs.Order B-3,B-8
+Chan.Defs.Pen B-7,B-36,B-42
+Chan.Defs.Signals B-10,B-12,B-13,B-14
