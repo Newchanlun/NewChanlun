@@ -256,7 +256,8 @@ def repeated_post_stamp_line(source, line):
         return False
     prev = source[prev_idx - 1].strip()
     if AUTHOR_HEAD.match(prev) or prev == "缠中说禅":
-        return True
+        prev_stamp = re.search(STAMP, prev)
+        return prev_stamp is None or prev_stamp.group() == leading.group()
     if post_head(source, prev_idx):
         prev_stamp = re.search(STAMP, prev)
         if prev_stamp and prev_stamp.group() == leading.group():
@@ -333,6 +334,10 @@ def unheaded_rule_boundary(source, line):
     return nxt is not None and not explicit_boundary(source, nxt)
 
 
+def unit_boundary(source, line):
+    return bool(post_head(source, line) or MERGED_BOUNDARY.search(source[line - 1]) or unheaded_rule_boundary(source, line))
+
+
 def next_boundary(source, target):
     for line in range(target + 1, len(source) + 1):
         text = source[line - 1].strip()
@@ -386,10 +391,10 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             exclusions.extend((m.start(), m.end()) for m in re.finditer(re.escape(text), source[line - 1]))
     require(roles.get("body_boundary", []) == ([] if body_boundary is None else [body_boundary]),
             "替代分区须逐字标出本课已核的课后区起点")
-    require(not any(post_head(source, i) or MERGED_BOUNDARY.search(source[i - 1]) for i in range(first + 1, target + 1)),
+    require(not any(unit_boundary(source, i) for i in range(first + 1, target + 1)),
             "section_anchor 到摘句之间已有较近的帖头或区段起点")
     enclosing_start = next(
-        (i for i in range(target, after_body - 1, -1) if post_head(source, i) or MERGED_BOUNDARY.search(source[i - 1])),
+        (i for i in range(target, after_body - 1, -1) if unit_boundary(source, i)),
         after_body,
     )
     declared_next = roles.get("next_boundary", [])
@@ -412,6 +417,8 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             "含合并换帖或换轮边界的原行不得直接进入作者区间")
     require(not re.fullmatch(rf"(?:{STAMP}|{POST_STAMP_LINE})", target_text.strip()),
             "独立日期或元数据行不得作为作者原话")
+    require(not re.match(r"本帖最后由\s+\S", target_text.strip()),
+            "编者编辑回执行不得作为作者原话")
     if zone == "qa":
         questions, separators = roles.get("questioner", []), roles.get("answer_separator", [])
         require(len(questions) == len(separators) == 1, "答疑须锚定一个问者和一个问答分隔符")
@@ -437,8 +444,8 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         for i in range(enclosing_start, target + 1):
             line_text = source[i - 1]
             stripped = line_text.strip()
-            if MERGED_BOUNDARY.search(stripped):
-                tail = merged_reader_tail(stripped)
+            if MERGED_BOUNDARY.search(stripped) or unheaded_rule_boundary(source, i):
+                tail = merged_reader_tail(stripped) if MERGED_BOUNDARY.search(stripped) else ""
                 readers = [i] if tail else []
                 in_answer = False
                 continue
@@ -451,7 +458,9 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             if turn_answer_start(line_text):
                 in_answer = True
         require((not readers or readers[-1] == question)
-                and (readers or first == enclosing_start)
+                and (readers or first == enclosing_start or (
+                    not post_head(source, enclosing_start) and first == question
+                ))
                 and not any(answer_marks(line) or dash_turn_text(line) for line in source[separator:target]),
                 "section_anchor 须绑定当前问答轮，不能沿用较早的问者或分隔符")
         if not readers:
@@ -490,9 +499,12 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         require(stamp_line < target if separate_date else stamp_line <= target, "帖头与日期须在摘句之前")
         if first == target:
             heading = COMMENTARY_HEAD.match(target_text.lstrip())
-            require(zone == "commentary" and heading and title in heading.group() and stamp in heading.group(),
+            lead = len(target_text) - len(target_text.lstrip())
+            tail = target_text[lead + heading.end():].lstrip() if heading else ""
+            require(zone == "commentary" and heading and title in heading.group() and stamp in heading.group()
+                    and not is_dated_head(target_text.strip()) and not re.match(POST_META, tail),
                     "帖头与日期须在摘句之前；仅可扣除同行解盘的标题和日期")
-            exclusions.append((0, len(target_text) - len(target_text.lstrip()) + heading.end()))
+            exclusions.append((0, lead + heading.end()))
         elif repeated_post_stamp_line(source, target):
             leading_stamp = re.match(rf"\s*{STAMP}", target_text)
             if leading_stamp:

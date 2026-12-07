@@ -369,6 +369,8 @@ def run_suite(root):
          mod.post_head((ROOT / BLOG / "048-第48课.md").read_text(encoding="utf-8").splitlines(), 90) is False),
         ("R8：008:58 后的无头分隔横线 60 必须为 next_boundary",
          mod.next_boundary((ROOT / BLOG / "008-第8课.md").read_text(encoding="utf-8").splitlines(), 56)[0] == 60),
+        ("R9：025:88 与 025:86 不同秒不得视为 repeated_post_stamp_line",
+         mod.repeated_post_stamp_line((ROOT / BLOG / "025-第25课.md").read_text(encoding="utf-8").splitlines(), 88) is False),
     ]:
         results.append(ok)
         print(f"{'相符' if ok else '失败'}：{label}")
@@ -492,6 +494,38 @@ def run_suite(root):
                            marker("next_boundary", 68, blog_line("035", 68))],
                           dict(qa["demands"][0], quote="先把帖子放上来"))
     run("R7：035:46 不得跨过 52 三月十二日解盘延至 68", [r35_46_over], 1, "首个边界（第 52 行）")
+
+    # R8/R9：无头横隔双向截断（009:714）与编辑回执元数据排除（021:92、023:28）。
+    def qa09(target, ask, sep, end, nb, quote):
+        return excerpt(qa, "009", target, "qa", ask, end,
+                       [marker("corroboration", 720, "本ID对套牢者的问题总要优先回答"),
+                        marker("questioner", ask, blog_line("009", ask)),
+                        marker("answer_separator", sep, blog_line("009", sep)),
+                        marker("next_boundary", nb, blog_line("009", nb))],
+                       dict(qa["demands"][0], quote=quote))
+    run("R8：009:710 酸辣粉轮应在 714 无头横隔前收尾",
+        [qa09(710, 704, 708, 712, 714, "首先不用考虑顶的问题")])
+    run("R8：009:716 新读者求助不得跨 714 沿用 704/708 冒作作者答语",
+        [qa09(716, 704, 708, 716, 718, "希望楼主帮我分析我该如何运作尽量减少亏损")], 1, "较近的帖头或区段起点")
+    run("R8：009:720 合法从 714 后本轮首问句 716 起读",
+        [qa09(720, 716, 718, 728, 730, "本ID对套牢者的问题总要优先回答")])
+    run("R8：009:720 不得跨 714 回退借用旧问者 704",
+        [qa09(720, 704, 718, 728, 730, "本ID对套牢者的问题总要优先回答")], 1, "较近的帖头或区段起点")
+
+    r21_92_bad = excerpt(qa, "021", 92, "commentary", 92, 92,
+                         [marker("post_header", 92, "每日解盘"),
+                          marker("date", 92, "（2007-01-09 15:13:32\xa0）"),
+                          marker("corroboration", 94, "缠中说禅："),
+                          marker("next_boundary", 94, "缠中说禅：")],
+                         dict(qa["demands"][0], quote="本帖最后由 旁观者"))
+    run("R8：021:92 旁观者编辑回执后缀不得收入作者原话", [r21_92_bad], 1, "仅可扣除同行解盘")
+    r23_28_bad = excerpt(qa, "023", 28, "commentary", 26, 28,
+                         [marker("post_header", 26, "每日解盘"),
+                          marker("date", 26, "(2007-01-15 16:08:06 )"),
+                          marker("corroboration", 30, "缠中说禅："),
+                          marker("next_boundary", 30, "缠中说禅：2007-01-14 15:16:32")],
+                         dict(qa["demands"][0], quote="本帖最后由 旁观者"))
+    run("R9：023:28 独立旁观者编辑回执行不得收入作者原话", [r23_28_bad], 1, "编者编辑回执行")
 
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
