@@ -3265,6 +3265,7 @@ impl OverlayOwner {
             Self::Bounded(s) => s.original(digest),
         }
     }
+    #[cfg(feature = "s_incremental")]
     fn contains_key(&self, d: &NodeDigest) -> bool {
         self.get(d).is_some()
     }
@@ -3463,10 +3464,13 @@ impl<'a> HashReader<'a> {
         &self,
         digest: &NodeDigest,
     ) -> Result<Option<sc::capture_allocation::scratch::NativeReservation>, sc::CodecError> {
+        let Some(work) = self.work else {
+            return Ok(None);
+        };
         match &self.source {
-            ReadOwner::Captured(capture) => {
-                self.reserve_copy(capture.original(digest).map_or(0, |(_, body)| body.len()))
-            }
+            ReadOwner::Captured(capture) => work
+                .reserve_native(capture.original(digest).map_or(0, |(_, body)| body.len()))
+                .map(Some),
             // 动态来源在自己的实际读取边界持账；不可在读取后补签许可。
             ReadOwner::Dynamic(_) => Ok(None),
         }
@@ -4078,34 +4082,51 @@ impl NodeSource for HashReader<'_> {
                 None => b.precheck()?,
             }
         }
-        if self.native_measured() && !self.overlay.contains_key(d) {
+        let overlay_hit = if self.overlay.is_empty() {
+            None
+        } else {
+            self.overlay.get(d)
+        };
+        if self.native_measured() && overlay_hit.is_none() {
             if let ReadOwner::Captured(capture) = &self.source {
-                let permit = self.reserve_source_copy(d)?;
                 let measure = self.native_measure().expect("NativeMeasured 同次观察器");
-                #[cfg(test)]
-                super::state::trace_read(false);
-                let frame = capture.reader_observed(&measure).checked_read(d)?;
+                let work = self.work;
+                let (permit, frame) =
+                    capture.checked_read_observed_reserved(d, Some(&measure), |bytes| {
+                        let permit = work.map(|w| w.reserve_native(bytes)).transpose()?;
+                        #[cfg(test)]
+                        super::state::trace_read(false);
+                        Ok(permit)
+                    })?;
                 return Ok(frame.map(|frame| sc::job::ScopedFrame::new(frame, permit)));
             }
         }
-        if self.budget.is_none() && !self.overlay.contains_key(d) {
-            #[cfg(test)]
-            super::state::trace_read(false);
-            if let ReadOwner::Dynamic(source) = &mut self.source {
-                let frame = source.checked_read_scoped(d)?;
-                if frame.as_ref().is_some_and(|f| f.digest() != d) {
-                    return Err(sc::CodecError::new(
-                        sc::code::NODE_DIGEST,
-                        "本次已核帧不属于请求摘要",
-                    ));
+        if self.budget.is_none() && overlay_hit.is_none() {
+            let work = self.work;
+            let (permit, frame) = match &mut self.source {
+                ReadOwner::Dynamic(source) => {
+                    #[cfg(test)]
+                    super::state::trace_read(false);
+                    let frame = source.checked_read_scoped(d)?;
+                    if frame.as_ref().is_some_and(|f| f.digest() != d) {
+                        return Err(sc::CodecError::new(
+                            sc::code::NODE_DIGEST,
+                            "本次已核帧不属于请求摘要",
+                        ));
+                    }
+                    check_deadline(self.deadline)
+                        .map_err(|e| sc::CodecError::new("verify_deadline", e))?;
+                    return Ok(frame);
                 }
-                check_deadline(self.deadline)
-                    .map_err(|e| sc::CodecError::new("verify_deadline", e))?;
-                return Ok(frame);
-            }
-            // 透传本次真实读取的已核帧；仅源层可逐字比较复用纯F，计费分支门序不变。
-            let permit = self.reserve_source_copy(d)?;
-            let frame = self.source.checked_read(d)?;
+                // 透传本次真实读取的已核帧；仅源层可逐字比较复用纯F，计费分支门序不变。
+                ReadOwner::Captured(capture) => {
+                    capture.checked_read_observed_reserved(d, None, |bytes| {
+                        #[cfg(test)]
+                        super::state::trace_read(false);
+                        work.map(|w| w.reserve_native(bytes)).transpose()
+                    })?
+                }
+            };
             if frame.as_ref().is_some_and(|f| f.digest() != d) {
                 return Err(sc::CodecError::new(
                     sc::code::NODE_DIGEST,
@@ -4115,12 +4136,8 @@ impl NodeSource for HashReader<'_> {
             check_deadline(self.deadline).map_err(|e| sc::CodecError::new("verify_deadline", e))?;
             return Ok(frame.map(|frame| sc::job::ScopedFrame::new(frame, permit)));
         }
-        let permit = if let Some((_, body)) = self.overlay.get(d) {
-            self.reserve_copy(body.len())?
-        } else {
-            self.reserve_source_copy(d)?
-        };
-        let checked = if let Some((tag, body)) = self.overlay.get(d) {
+        let (permit, checked) = if let Some((tag, body)) = overlay_hit {
+            let permit = self.reserve_copy(body.len())?;
             #[cfg(test)]
             super::state::trace_read(true);
             let body = body.to_vec();
@@ -4131,11 +4148,10 @@ impl NodeSource for HashReader<'_> {
             if let Some(b) = self.budget {
                 b.accept_prepared_frame(&frame)?;
             }
-            Some(frame)
+            (permit, Some(frame))
         } else {
-            #[cfg(test)]
-            super::state::trace_read(false);
             let budget = self.budget;
+            let work = self.work;
             let mut prepare = |in_memory_hit: bool| -> Result<(), sc::CodecError> {
                 if let Some(b) = budget {
                     match (in_memory_hit, pre_now) {
@@ -4145,15 +4161,22 @@ impl NodeSource for HashReader<'_> {
                 }
                 Ok(())
             };
-            let frame = match &mut self.source {
-                ReadOwner::Dynamic(source) => source.checked_read_observed_hint(d, &mut prepare)?,
-                ReadOwner::Captured(capture) => match capture.reader().read(d)? {
-                    NodeRead::Missing => None,
-                    NodeRead::Found { tag, body } => {
-                        prepare(false)?;
-                        Some(sc::job::CheckedFrame::checked(d, tag, body)?)
-                    }
-                },
+            let (permit, frame) = match &mut self.source {
+                ReadOwner::Dynamic(source) => {
+                    #[cfg(test)]
+                    super::state::trace_read(false);
+                    (None, source.checked_read_observed_hint(d, &mut prepare)?)
+                }
+                ReadOwner::Captured(capture) => capture.checked_read_with_prepare_reserved(
+                    d,
+                    |bytes| {
+                        let permit = work.map(|w| w.reserve_native(bytes)).transpose()?;
+                        #[cfg(test)]
+                        super::state::trace_read(false);
+                        Ok(permit)
+                    },
+                    || prepare(false),
+                )?,
             };
             if frame.as_ref().is_some_and(|f| f.digest() != d) {
                 return Err(sc::CodecError::new(
@@ -4164,7 +4187,7 @@ impl NodeSource for HashReader<'_> {
             if let (Some(frame), Some(b)) = (&frame, self.budget) {
                 b.accept_prepared_frame(frame)?;
             }
-            frame
+            (permit, frame)
         };
         if let Some(b) = self.budget {
             b.precheck()?;

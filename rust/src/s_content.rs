@@ -3922,6 +3922,84 @@ impl AuditCapture {
             observer: Some(observer),
         }
     }
+    /// 单次查表同时完成拷贝预算预留与受观察原件核验，保持 `reserve -> before_read -> prepare_node -> F -> accept` 顺序不变。
+    #[doc(hidden)]
+    pub fn checked_read_observed_reserved<P>(
+        &self,
+        digest: &NodeDigest,
+        observer: Option<&dyn CaptureReadObserver>,
+        reserve: impl FnOnce(usize) -> Result<P, CodecError>,
+    ) -> Result<(P, Option<job::CheckedFrame>), CodecError> {
+        #[cfg(feature = "s_incremental")]
+        if let CaptureNodes::Native(native) = &self.nodes {
+            let node = native.get(digest);
+            let permit = reserve(node.map_or(0, |n| n.body.len()))?;
+            if let Some(observer) = observer {
+                observer.before_read()?;
+            }
+            let reader = CaptureReader(self);
+            let result = reader.checked_native_node(digest, native, node, |node| {
+                let read = match node {
+                    Some(node) => NodeRead::Found {
+                        tag: node.tag,
+                        body: node.body.to_vec(),
+                    },
+                    None => NodeRead::Missing,
+                };
+                if matches!(&read, NodeRead::Found { .. }) {
+                    if let Some(observer) = observer {
+                        observer.prepare_node()?;
+                    }
+                }
+                Ok(read)
+            })?;
+            if let (Some(observer), Some(frame)) = (observer, result.as_ref()) {
+                observer.accept_prepared_frame(frame)?;
+            }
+            return Ok((permit, result));
+        }
+        let orig = self.original(digest);
+        let permit = reserve(orig.map_or(0, |(_, body)| body.len()))?;
+        if let Some(observer) = observer {
+            observer.before_read()?;
+        }
+        CaptureReader(self).record_read(digest);
+        let result = match orig {
+            None => None,
+            Some((tag, body)) => {
+                let body = body.to_vec();
+                if let Some(observer) = observer {
+                    observer.prepare_node()?;
+                }
+                Some(job::CheckedFrame::checked(digest, tag, body)?)
+            }
+        };
+        if let (Some(observer), Some(frame)) = (observer, result.as_ref()) {
+            observer.accept_prepared_frame(frame)?;
+        }
+        Ok((permit, result))
+    }
+    /// 单次查表同时完成拷贝预算预留与只读读取（带 `prepare` 钩子），供 HashReader 计费路径复用。
+    #[doc(hidden)]
+    pub fn checked_read_with_prepare_reserved<P>(
+        &self,
+        digest: &NodeDigest,
+        reserve: impl FnOnce(usize) -> Result<P, CodecError>,
+        prepare: impl FnOnce() -> Result<(), CodecError>,
+    ) -> Result<(P, Option<job::CheckedFrame>), CodecError> {
+        let orig = self.original(digest);
+        let permit = reserve(orig.map_or(0, |(_, body)| body.len()))?;
+        CaptureReader(self).record_read(digest);
+        let frame = match orig {
+            None => None,
+            Some((tag, body)) => {
+                let body = body.to_vec();
+                prepare()?;
+                Some(job::CheckedFrame::checked(digest, tag, body)?)
+            }
+        };
+        Ok((permit, frame))
+    }
     pub fn verify(&self, reference: &ContentRef, mode: Mode) -> Result<(), CodecError> {
         self.verify_refview(reference.into(), mode)
     }
@@ -4803,8 +4881,18 @@ impl CaptureReader<'_> {
         native: &NativeCaptureNodes,
         read_current: impl FnOnce(Option<&NativeNode>) -> Result<NodeRead, CodecError>,
     ) -> Result<Option<job::CheckedFrame>, CodecError> {
-        self.record_read(digest);
         let node = native.get(digest);
+        self.checked_native_node(digest, native, node, read_current)
+    }
+    #[cfg(feature = "s_incremental")]
+    fn checked_native_node(
+        &self,
+        digest: &NodeDigest,
+        native: &NativeCaptureNodes,
+        node: Option<&NativeNode>,
+        read_current: impl FnOnce(Option<&NativeNode>) -> Result<NodeRead, CodecError>,
+    ) -> Result<Option<job::CheckedFrame>, CodecError> {
+        self.record_read(digest);
         // 本次原件先实际读取/完整复制；proof 槽沿用同一次实际 get 返回的 entry。
         let current = read_current(node);
         let result = native
