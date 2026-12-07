@@ -764,7 +764,6 @@ writer/recover闭合后无SHM
 命中临时 key 和验证工作均归还，不重复持费
 命中仍重新执行 F
 命中副本各自拥有非空 ref 文本，不能共享或偷走 memo 的原件
-哈希表扩容峰值加已有载荷与 raw_staging 超过 128 MiB 时必须拒收
 四代每个完整record恰好承接kind与core两个source字段定位
 四字段对象不得被当成引用再求值摘要
 四投影进入同一 Job 节点核
@@ -1448,6 +1447,7 @@ writer/recover闭合后无SHM
 索引许可=槽数×现槽宽
 累计 11 超过上限 10
 纯 DDL 后 sentinel 必须过期
+纯 DDL 后消费端必须清空旧 cached_births
 纯F复用不放行当前Public判据
 纯统计callback读取真实owner overlay峰值
 组对象必须带请求
@@ -1654,6 +1654,7 @@ writer/recover闭合后无SHM
 非对象记录必须拒绝
 非法 tag 行跳过预加载并回退原 SQL 拒绝
 非真空 FIRST 成员关系
+非空表扩容瞬间旧表+新表峰值超过 128 MiB 时必须拒收
 顺序、ContentRef、kind、extent及render值一致
 顺序遍历必须实际减少重复祖先读取
 须原持有状态块许可
@@ -1664,8 +1665,9 @@ writer/recover闭合后无SHM
 须有跨代后续 bar 增加而分型不换版本
 须正额度换域
 须至少一例含第二种候选
-预先存在 TEMP VIEW s_content_nodes 时不得安装 raw_staging
+预伏 TEMP VIEW 必须在首次扫描前退回，不得重复求值视图
 预先存在 TEMP VIEW s_content_objects 时不得安装 cached_births
+预先存在投出有效节点的 TEMP VIEW s_content_nodes 时不得安装 raw_staging
 预加载命中不发单条 SQL
 预算 0 无调度检查点
 预算 1 须出现耗尽

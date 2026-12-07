@@ -3522,7 +3522,7 @@ mod tests {
             .unwrap();
             assert!(projection.cached_births.is_some());
             reader.clear_overlay();
-            // 纯 DDL（不改表数据、不推 total_changes）必须使旧 sentinel 过期并失效缓存。
+            // 纯 DDL（不改表数据、不推 total_changes）必须使旧 sentinel 过期，并在下一次消费时清空旧缓存。
             tx.execute_batch("CREATE TEMP TABLE unrelated_ddl_1875(x INTEGER);")
                 .unwrap();
             assert!(
@@ -3534,6 +3534,35 @@ mod tests {
                     .any_expired(),
                 "纯 DDL 后 sentinel 必须过期"
             );
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            assert!(
+                projection.cached_births.is_none(),
+                "纯 DDL 后消费端必须清空旧 cached_births"
+            );
+            reader.clear_overlay();
+            // 重开事务重新预热缓存，随后创建同名 temp 表遮蔽 s_content_objects。
+            tx.execute_batch("COMMIT; BEGIN").unwrap();
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            assert!(projection.cached_births.is_some());
+            reader.clear_overlay();
             tx.execute_batch(
                 "CREATE TEMP TABLE s_content_objects AS SELECT * FROM main.s_content_objects;
                  UPDATE temp.s_content_objects SET kind='shadowed' WHERE object_id='obj3-old';",
@@ -3553,9 +3582,10 @@ mod tests {
             assert!(err_shadow.contains("kind 与独立记录不同"), "{err_shadow}");
         }
 
-        // 1b. 只读连接事务外预先伏设 TEMP VIEW s_content_objects：即使首次查询返回合法行，
-        //     也不得安装 cached_births，避免非确定视图或动态视图被缓存冻结。
+        // 1b. 只读连接事务外预先伏设 TEMP VIEW s_content_objects：必须在首次扫描前退回，
+        //     视图求值次数与原路径逐次相等且绝不安装 cached_births。
         {
+            use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
             let mut fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
             fixture
                 .db
@@ -3563,11 +3593,44 @@ mod tests {
                     "CREATE TEMP VIEW s_content_objects AS SELECT * FROM main.s_content_objects;",
                 )
                 .unwrap();
+            let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let reads_hook = reads.clone();
+            fixture
+                .db
+                .authorizer(Some(move |ctx: AuthContext<'_>| {
+                    if let AuthAction::Read {
+                        table_name,
+                        column_name,
+                    } = ctx.action
+                    {
+                        if table_name.eq_ignore_ascii_case("s_content_objects")
+                            && column_name == "object_id"
+                        {
+                            reads_hook.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        }
+                    }
+                    Authorization::Allow
+                }))
+                .unwrap();
             let tx = fixture.db.transaction().unwrap();
             let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
             let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
             reader.enable_full_arrays_for_test();
+            reads.store(0, std::sync::atomic::Ordering::SeqCst);
+            resolve_indexed_templates_pending_view(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+            )
+            .unwrap();
+            let legacy_reads = reads.load(std::sync::atomic::Ordering::SeqCst);
+            assert!(legacy_reads > 0);
+            reader.clear_overlay();
             let mut projection = PublicationProjection::new(&tx, &reader).unwrap();
+            reads.store(0, std::sync::atomic::Ordering::SeqCst);
             resolve_ordinary_indexed_templates_pending_view_verified(
                 &tx,
                 &mut reader,
@@ -3578,6 +3641,11 @@ mod tests {
                 &mut projection,
             )
             .unwrap();
+            let actual_reads = reads.load(std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(
+                actual_reads, legacy_reads,
+                "预伏 TEMP VIEW 必须在首次扫描前退回，不得重复求值视图"
+            );
             assert!(
                 projection.cached_births.is_none(),
                 "预先存在 TEMP VIEW s_content_objects 时不得安装 cached_births"
@@ -5011,6 +5079,14 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             rusqlite::ffi::sqlite3_txn_state(tx.handle(), c"main".as_ptr())
                 == rusqlite::ffi::SQLITE_TXN_WRITE
         } {
+            return Ok(false);
+        }
+        // 先于首次查询验证三张表为未被 temp 表/视图遮蔽的 main 真表，
+        // 避免预伏动态 TEMP VIEW 在拒装回退时被重复求值。
+        if !content_store::main_tables_unshadowed(
+            tx,
+            &["s_content_objects", "s_content_observations", "meta"],
+        ) {
             return Ok(false);
         }
         let Some(sentinels) = BirthsSentinels::prepare(tx) else {

@@ -4122,11 +4122,11 @@ mod tests {
             );
         }
 
-        // 2b. 预先存在的 TEMP VIEW s_content_nodes：预加载与 SnapshotFrames 均不得安装缓存。
+        // 2b. 预先存在的 TEMP VIEW s_content_nodes（投出真实有效节点）：预加载必须拒装，但普通点查仍可读出该节点。
         {
             let (path, mut conn, valid) = snapshot_fixture();
             conn.execute_batch(
-                "CREATE TEMP VIEW s_content_nodes AS SELECT digest, tag, body FROM main.s_content_nodes WHERE 0",
+                "CREATE TEMP VIEW s_content_nodes AS SELECT digest, tag, body FROM main.s_content_nodes",
             )
             .unwrap();
             {
@@ -4135,17 +4135,16 @@ mod tests {
                 snap.preload_unmetered_raw_nodes();
                 assert!(
                     snap.frames.borrow().raw_staging.index.is_empty(),
-                    "预先存在 TEMP VIEW s_content_nodes 时不得安装 raw_staging"
+                    "预先存在投出有效节点的 TEMP VIEW s_content_nodes 时不得安装 raw_staging"
                 );
                 let mut reader = snap.store().unwrap();
-                assert!(reader.checked_read_scoped(&valid).unwrap().is_none());
-                assert!(snap.frames.borrow().frames.is_empty());
+                assert!(reader.checked_read_scoped(&valid).unwrap().is_some());
             }
             drop(conn);
             std::fs::remove_file(path).unwrap();
         }
 
-        // 3. 最后一个有效 staging 条目晋升后 slab 立即释放，且 SnapshotFrames 实占严格不超过 128 MiB。
+        // 3. 最后一个有效 staging 条目晋升后 slab 立即释放，且非空表扩容瞬间旧表+新表峰值超过 128 MiB 时拒收。
         {
             let (path, mut conn, valid) = snapshot_fixture();
             {
@@ -4165,20 +4164,46 @@ mod tests {
                     "SnapshotFrames 实际分配必须不超过 128 MiB"
                 );
             }
-            // 校验 projected_peak_bytes_for_insert 计入哈希表扩容峰值 + 已有载荷 + raw_staging。
+            // 填满一个真实非空哈希表（len == capacity, cur > 0），将剩余预算精确摆在
+            // “仅计新表可通过、旧表+新表共存峰值超 128 MiB”之间，验证拒收且原表容量/条目不变。
             let mut f = SnapshotFrames::default();
-            f.raw_staging.slab = Vec::with_capacity(48 << 20);
-            f.frames_payload_bytes = (80 << 20) - 64;
-            let small = s_content::job::CheckedFrame::checked(
-                &s_content::frame(s_content::tag::BYTES_CHUNK, b"x"),
+            let mut idx = 0u32;
+            loop {
+                let body = idx.to_le_bytes();
+                let frame = s_content::job::CheckedFrame::checked(
+                    &s_content::frame(s_content::tag::BYTES_CHUNK, &body),
+                    s_content::tag::BYTES_CHUNK,
+                    body.to_vec(),
+                )
+                .unwrap();
+                assert!(f.keep(frame.digest(), &frame));
+                idx += 1;
+                if f.frames.len() == f.frames.capacity() && f.frames.allocation_size() > 0 {
+                    break;
+                }
+            }
+            let cur = f.frames.allocation_size();
+            let entry = std::mem::size_of::<(NodeDigest, s_content::job::SharedCheckedFrame)>() + 1;
+            let next = cur.saturating_mul(2).max(16 * entry);
+            let before_len = f.frames.len();
+            let before_cap = f.frames.capacity();
+            let extra_payload = shared_frame_heap_bytes(1);
+            // 令预算剩余为 next + cur / 2：大于新表 next、小于旧新共存 cur + next。
+            let budget_headroom = next + cur / 2;
+            f.frames_payload_bytes = SNAPSHOT_FRAME_BYTES - budget_headroom - extra_payload;
+            let extra = s_content::job::CheckedFrame::checked(
+                &s_content::frame(s_content::tag::BYTES_CHUNK, b"z"),
                 s_content::tag::BYTES_CHUNK,
-                b"x".to_vec(),
+                b"z".to_vec(),
             )
             .unwrap();
             assert!(
-                !f.keep(small.digest(), &small),
-                "哈希表扩容峰值加已有载荷与 raw_staging 超过 128 MiB 时必须拒收"
+                !f.keep(extra.digest(), &extra),
+                "非空表扩容瞬间旧表+新表峰值超过 128 MiB 时必须拒收"
             );
+            assert_eq!(f.frames.len(), before_len);
+            assert_eq!(f.frames.capacity(), before_cap);
+            assert_eq!(f.frames.allocation_size(), cur);
             drop(conn);
             std::fs::remove_file(path).unwrap();
         }
