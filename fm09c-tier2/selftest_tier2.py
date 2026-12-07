@@ -724,6 +724,132 @@ def run_suite(root):
                          dict(qa["demands"][0], quote="12月要出现大幅震荡"))
     run("R11：015:56 不得把紧接显式界 60 的排版横线 58 报作 next_boundary", [r15_56_bad], 1, "首个边界（第 60 行）")
 
+    # R12：导航/标题/注者三角色一致（031:258/260、084:388/398、104:202/204/206/210、084:416/418/424）及帖头紧后标题复排排除（073:122/124/126、080:216/218/220、105:286/288，保留诗句 037:74）。
+    r31_258_ok = excerpt(qa, "031", 258, "qa", 252, 258,
+                         [marker("author_byline", 252, "缠中说禅"),
+                          marker("questioner", 254, blog_line("031", 254).split("2007")[0].rstrip()),
+                          marker("answer_separator", 256, blog_line("031", 256)),
+                          marker("next_boundary", 260, blog_line("031", 260))],
+                         dict(qa["demands"][0], quote=blog_line("031", 258)[:14]))
+    run("R12：031:258 真答语于 260 编者导航前闭合通过", [r31_258_ok])
+    r31_258_swallow = excerpt(qa, "031", 258, "qa", 252, 260,
+                              [marker("author_byline", 252, "缠中说禅"),
+                               marker("questioner", 254, blog_line("031", 254).split("2007")[0].rstrip()),
+                               marker("answer_separator", 256, blog_line("031", 256)),
+                               marker("next_boundary", 262, blog_line("031", 262))],
+                              dict(qa["demands"][0], quote=blog_line("031", 258)[:14]))
+    run("R12：031:258 不得吞入 260 编者导航延至 262", [r31_258_swallow], 1, "首个边界（第 260 行）")
+    r31_260_bad = excerpt(qa, "031", 260, "qa", 252, 260,
+                          [marker("author_byline", 252, "缠中说禅"),
+                           marker("questioner", 254, blog_line("031", 254).split("2007")[0].rstrip()),
+                           marker("answer_separator", 256, blog_line("031", 256)),
+                           marker("next_boundary", 262, blog_line("031", 262))],
+                          dict(qa["demands"][0], quote="教你炒股票31:回复"))
+    run("R12：031:260 编者导航行不得收入作者原话", [r31_260_bad], 1, "已有较近的帖头或区段起点")
+
+    r84_388_ok = excerpt(qa, "084", 388, "commentary", 354, 396,
+                         [marker("post_header", 354, blog_line("084", 354)),
+                          marker("date", 356, blog_line("084", 356)),
+                          marker("corroboration", 388, "先下，再见。"),
+                          marker("next_boundary", 398, blog_line("084", 398))],
+                         dict(qa["demands"][0], quote="先下，再见。"))
+    run("R12：084:388 解盘末句于 398 编者导航前闭合通过", [r84_388_ok])
+    r84_388_swallow = excerpt(qa, "084", 388, "commentary", 354, 398,
+                              [marker("post_header", 354, blog_line("084", 354)),
+                               marker("date", 356, blog_line("084", 356)),
+                               marker("corroboration", 388, "先下，再见。"),
+                               marker("next_boundary", 400, blog_line("084", 400))],
+                              dict(qa["demands"][0], quote="先下，再见。"))
+    run("R12：084:388 不得吞入 398 编者导航延至 400", [r84_388_swallow], 1, "首个边界（第 398 行）")
+    r84_398_bad = excerpt(qa, "084", 398, "commentary", 354, 398,
+                          [marker("post_header", 354, blog_line("084", 354)),
+                           marker("date", 356, blog_line("084", 356)),
+                           marker("corroboration", 388, "先下，再见。"),
+                           marker("next_boundary", 400, blog_line("084", 400))],
+                          dict(qa["demands"][0], quote="教你炒股票84：回复（二）"))
+    run("R12：084:398 编者导航行不得收入作者原话", [r84_398_bad], 1, "已有较近的帖头或区段起点")
+
+    r84_416_ok = excerpt(qa, "084", 416, "commentary", 400, 416,
+                         [marker("post_header", 400, blog_line("084", 400)),
+                          marker("date", 402, blog_line("084", 402)),
+                          marker("corroboration", 416, "经济的调控"),
+                          marker("next_boundary", 418, blog_line("084", 418))],
+                         dict(qa["demands"][0], quote="节奏第一"))
+    run("R12：084:416 上一帖于隔图标题 418 前闭合通过", [r84_416_ok])
+    r84_424_ok = excerpt(qa, "084", 424, "commentary", 418, 440,
+                         [marker("post_header", 418, blog_line("084", 418)),
+                          marker("date", 422, blog_line("084", 422)),
+                          marker("corroboration", 424, "今天站上6100点"),
+                          marker("next_boundary", 442, blog_line("084", 442))],
+                         dict(qa["demands"][0], quote="今天站上6100点"))
+    run("R12：084:424 隔图标题 418 配 422 日期合法通过", [r84_424_ok])
+
+    r104_202_ok = excerpt(qa, "104", 202, "commentary", 168, 202,
+                          [marker("post_header", 168, blog_line("104", 168)),
+                           marker("date", 170, blog_line("104", 170)),
+                           marker("corroboration", 202, "先下，再见。"),
+                           marker("next_boundary", 204, blog_line("104", 204))],
+                          dict(qa["demands"][0], quote="先下，再见。"))
+    run("R12：104:202 上一帖于隔娇注标题 204 前闭合通过", [r104_202_ok])
+    r104_204_bad = excerpt(qa, "104", 204, "commentary", 168, 204,
+                           [marker("post_header", 168, blog_line("104", 168)),
+                            marker("date", 170, blog_line("104", 170)),
+                            marker("corroboration", 202, "先下，再见。"),
+                            marker("next_boundary", 206, blog_line("104", 206))],
+                           dict(qa["demands"][0], quote="3613点成中短线关键位置"))
+    run("R12：104:204 新帖标题不得收入上一帖作者原话", [r104_204_bad], 1, "已有较近的帖头或区段起点")
+    r104_210_fake = excerpt(qa, "104", 210, "commentary", 206, 232,
+                            [marker("post_header", 206, blog_line("104", 206)),
+                             marker("date", 208, blog_line("104", 208)),
+                             marker("corroboration", 218, "3613点已经成为中短线关键位置"),
+                             marker("next_boundary", 234, blog_line("104", 234))],
+                            dict(qa["demands"][0], quote=blog_line("104", 210)[:14]))
+    run("R12：104:210 娇注 206 不得充当 post_header", [r104_210_fake], 1, "可见帖头")
+    r104_210_ok = excerpt(qa, "104", 210, "commentary", 204, 232,
+                          [marker("post_header", 204, blog_line("104", 204)),
+                           marker("date", 208, blog_line("104", 208)),
+                           marker("corroboration", 218, "3613点已经成为中短线关键位置"),
+                           marker("next_boundary", 234, blog_line("104", 234))],
+                          dict(qa["demands"][0], quote=blog_line("104", 210)[:14]))
+    run("R12：104:210 真标题 204 配隔娇注日期 208 合法通过", [r104_210_ok])
+
+    r73_marks = [marker("post_header", 120, "冲动的惩罚，基金将成为毁掉市场的那只手"),
+                 marker("date", 120, "(2007-08-27 20:45:41)"),
+                 marker("corroboration", 126, "本ID说请先听听"),
+                 marker("next_boundary", 150, "解盘及回帖")]
+    for ln, q in [(122, "冲动的惩罚"), (124, "基金将成为毁掉市场的那只手")]:
+        r73_rep = excerpt(qa, "073", ln, "commentary", 120, 148, r73_marks, dict(qa["demands"][0], quote=q))
+        run(f"R12：073:{ln} 帖头紧后拆分复排标题不得收入作者原话", [r73_rep], 1, "标题复排或拆分标题行")
+    r73_126_ok = excerpt(qa, "073", 126, "commentary", 120, 148, r73_marks,
+                         dict(qa["demands"][0], quote="上周末，本ID说请先听听"))
+    run("R12：073:126 真正文对照通过", [r73_126_ok])
+
+    r80_marks = [marker("post_header", 212, "各位注意，严重更正"),
+                 marker("date", 212, "(2007-09-13 20:55:15)"),
+                 marker("author_byline", 214, "缠中说禅"),
+                 marker("next_boundary", 234, "[匿名]\xa0赚到了")]
+    for ln, q in [(216, "各位注意"), (218, "严重更正")]:
+        r80_rep = excerpt(qa, "080", ln, "commentary", 212, 232, r80_marks, dict(qa["demands"][0], quote=q))
+        run(f"R12：080:{ln} 帖头紧后拆分复排标题不得收入作者原话", [r80_rep], 1, "标题复排或拆分标题行")
+    r80_220_ok = excerpt(qa, "080", 220, "commentary", 212, 232, r80_marks,
+                         dict(qa["demands"][0], quote="今天收盘后事情不断"))
+    run("R12：080:220 真正文对照通过", [r80_220_ok])
+
+    r105_286_bad = excerpt(qa, "105", 286, "commentary", 282, 294,
+                           [marker("post_header", 282, blog_line("105", 282)),
+                            marker("date", 284, blog_line("105", 284)),
+                            marker("corroboration", 292, "现在已经在全亚洲设备"),
+                            marker("next_boundary", 296, blog_line("105", 296))],
+                           dict(qa["demands"][0], quote="3840点成中线关键"))
+    run("R12：105:286 帖头紧后复排标题不得收入作者原话", [r105_286_bad], 1, "标题复排或拆分标题行")
+    r37_74_ok = excerpt(qa, "037", 74, "interlude", 70, 90,
+                        [marker("post_header", 70, "神州自有中天日，万国衣冠舞九韶"),
+                         marker("date", 70, "(2007-03-19 08:52:42)"),
+                         marker("corroboration", 76, "以美欧日为动力源"),
+                         marker("next_boundary", 92, "每日解盘（2007-03-20 15:24:15\xa0）")],
+                        dict(qa["demands"][0], quote="神州自有中天日，万国衣冠舞九韶。"))
+    run("R12：037:74 诗句正文不误判为标题复排", [r37_74_ok])
+
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
                           [marker("corroboration", r22_corr, "缠中说禅"),

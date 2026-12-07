@@ -55,8 +55,11 @@ DASH_TURN = re.compile(r"^[-－]{3,}\s*\S")
 EDITORIAL_HEAD = re.compile(
     r"^(?:"
     r"解盘及回帖"
+    r"|当日回复[:：]?"
+    r"|缠师回复节选"
     r"|\d+课(?:缠师的(?:解盘及)?回帖整理\d*|[（(]?\s*回复\s*[）)]?)"
-    r"|教你炒股票\d+课部分回复"
+    r"|\d+\s*[（(]\s*回复\s*[）)]"
+    r"|教你炒股票\d+(?:课部分|[:：]\s*)回复(?:\s*[（(][一二三四五六七八九十\d]+[）)])?"
     r"|[（(]\d+课后回复太多[^）)]*[）)]"
     r"|附[；;：:]\s*\d+课部分回复"
     r")$"
@@ -168,6 +171,21 @@ def is_dated_head(text):
     return len(prefix) <= 45 and "。" not in prefix[:-1] and ". " not in prefix
 
 
+def post_date_line(source, line):
+    skipped = 0
+    for j in range(line + 1, min(len(source) + 1, line + 6)):
+        t = source[j - 1].strip()
+        if not t:
+            continue
+        if re.fullmatch(POST_STAMP_LINE, t):
+            return j
+        if skipped == 0 and (EDITOR_NOTE_HEAD.match(t) or t.startswith("![")):
+            skipped += 1
+            continue
+        return None
+    return None
+
+
 def post_head(source, line):
     text = source[line - 1].strip()
     if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text) or is_dated_head(text):
@@ -176,17 +194,18 @@ def post_head(source, line):
         return True
     if SECTION_HEAD.fullmatch(text) or EDITORIAL_HEAD.fullmatch(text):
         return True
-    # 标题与括号时间分行时，日期紧随标题（可隔一空行）；答语（含等号起行或紧接纯等号分隔行）及答复时间（可附配图）后接横隔、读者帖头或 EOF，不作新帖标题。
+    # 标题与括号时间分行时，日期紧随标题（可隔一空行，或隔一行独立编者注/配图）；答语（含等号起行或紧接纯等号分隔行）及答复时间（可附配图）后接横隔、读者帖头或 EOF，不作新帖标题。
     if (not text or text.startswith(("![", ">")) or RULE_PREFIX.match(text)
-            or answer_marks(text) or re.fullmatch(POST_STAMP_LINE, text)):
+            or answer_marks(text) or re.fullmatch(POST_STAMP_LINE, text)
+            or EDITOR_NOTE_HEAD.match(text) or is_post_meta_line(text)):
         return False
     if len(text) > 45 or "。" in text[:-1] or ". " in text:
         return False
     prev = next((source[j - 1].strip() for j in range(line - 1, max(0, line - 3), -1) if source[j - 1].strip()), "")
     if prev and answer_marks(prev) and not prev.strip("=＝"):
         return False
-    ts_line = next((j for j in range(line + 1, min(len(source) + 1, line + 3)) if source[j - 1].strip()), None)
-    if not ts_line or not re.fullmatch(POST_STAMP_LINE, source[ts_line - 1].strip()):
+    ts_line = post_date_line(source, line)
+    if not ts_line:
         return False
     after_idx = next((j for j in range(ts_line + 1, min(len(source) + 1, ts_line + 4)) if source[j - 1].strip()), None)
     while after_idx is not None and source[after_idx - 1].strip().startswith("!["):
@@ -336,12 +355,40 @@ def explicit_boundary(source, line):
     return bool(answer_marks(text) or MERGED_BOUNDARY.search(text))
 
 
+def is_repeated_title_line(source, first, target):
+    if target <= first:
+        return False
+    head = source[first - 1].strip()
+    m = re.search(PAREN_STAMP, head)
+    core = head[:m.start()].strip() if m else head
+    core = re.sub(r"^\*\*|\*\*$", "", core).strip()
+    if len(core) < 4:
+        return False
+    for i in range(first + 1, target + 1):
+        s = source[i - 1].strip()
+        if not s:
+            continue
+        if (re.fullmatch(POST_STAMP_LINE, s) or is_post_meta_line(s)
+                or EDITOR_NOTE_HEAD.match(s) or s.startswith("![")):
+            if i == target:
+                return False
+            continue
+        clean = s.strip(" \u3000\xa0*")
+        is_rep = bool(clean and len(clean) >= 2 and "。" not in clean and clean in core)
+        if i == target:
+            return is_rep
+        if not is_rep:
+            return False
+    return False
+
+
 def is_post_meta_line(text):
     stripped = text.strip()
     if not stripped or len(stripped) > 80 or "。" in stripped:
         return False
     return bool(
         re.search(r"(?:标签|分类)\s*[:：]", stripped)
+        or re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", stripped)
         or EDITORIAL_HEAD.fullmatch(stripped)
         or SECTION_HEAD.fullmatch(stripped)
     )
@@ -535,17 +582,24 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         require(len(headers) == len(dates) == 1, "独立帖须各声明一个帖头和日期")
         _, title = headers[0]
         stamp_line, stamp = dates[0]
+        head_text = source[first - 1].strip()
         require(headers[0][0] == first and post_head(source, first)
+                and not EDITORIAL_HEAD.fullmatch(head_text) and not SECTION_HEAD.fullmatch(head_text)
+                and not EDITOR_NOTE_HEAD.match(head_text)
                 and source[first - 1].lstrip().startswith(title),
                 "section_anchor 须锚定本帖的可见帖头")
         inline_date = stamp_line == first and re.fullmatch(PAREN_STAMP, stamp)
         date_line = source[stamp_line - 1].strip()
-        separate_date = first < stamp_line <= first + 2 and re.fullmatch(POST_STAMP_LINE, date_line) and (
-            date_line == following_text(source, first)
+        expected_date_line = post_date_line(source, first)
+        separate_date = (
+            expected_date_line is not None
+            and stamp_line == expected_date_line
             and re.fullmatch(POST_STAMP_LINE, stamp)
             and date_line.startswith(stamp)
         )
         require(inline_date or separate_date, "独立帖日期须来自帖头同行或紧随其后的独立日期行")
+        require(not is_repeated_title_line(source, first, target),
+                "帖头紧后的标题复排或拆分标题行不得作为作者原话")
         require(not any(commentary_line_intrusion(source, i, first) for i in range(first, target + 1)),
                 "section_anchor 到摘句之间不得跨入可见问答轮或合并边界")
         require(stamp_line < target if separate_date else stamp_line <= target, "帖头与日期须在摘句之前")
