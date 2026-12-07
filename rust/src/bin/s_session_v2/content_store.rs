@@ -4840,7 +4840,7 @@ fn capture_originals_admitted(
         }
         let next = nodes
             .len()
-            .checked_add(usize::from(!nodes.contains(&digest)))
+            .checked_add(usize::from(unique))
             .ok_or_else(|| NativeAdmission(work).native_overflow())?;
         let next_permit = if next > nodes.len() {
             if let Some(work) = work {
@@ -4864,8 +4864,10 @@ fn capture_originals_admitted(
         let source_claim = work.map(|_| source_bytes);
         let (body, body_permit) = native_body_reserved(work, bytes)?;
         nodes.insert_unchecked(digest, tag, body);
-        if let Some(index) = body_permits.iter().position(|(old, _, _)| old == &digest) {
-            drop(body_permits.remove(index));
+        if !unique {
+            if let Some(index) = body_permits.iter().position(|(old, _, _)| old == &digest) {
+                drop(body_permits.remove(index));
+            }
         }
         body_permits.try_push((digest, body_permit, source_claim))?;
         if let Some(permit) = next_permit {
@@ -4954,7 +4956,7 @@ pub(crate) fn capture_for_request_prototype_measured(
         work.capture_builds += 1;
         work.node_scans += 1;
     });
-    let mut nodes = s_content::MemoryNodes::new();
+    let mut nodes = std::collections::HashMap::new();
     let mut stmt = tx
         .prepare("SELECT digest,tag,body FROM s_content_nodes")
         .map_err(storage_error)?;
@@ -4972,10 +4974,10 @@ pub(crate) fn capture_for_request_prototype_measured(
         }
         #[cfg(test)]
         record_prototype_row(body.len());
-        nodes.insert_unchecked(d, t, body);
+        nodes.insert(d, (t, body));
     }
     let count = nodes.len();
-    Ok((s_content::AuditCapture::new(nodes), count))
+    Ok((s_content::AuditCapture::from_hash_nodes(nodes), count))
 }
 
 /// 原SQL全扫描、原解码次序、原始digest/tag/body逐字节绑定；不创建第二份body owner。
@@ -5080,8 +5082,7 @@ pub(crate) fn capture_with_original_subset_for_source_cache_measured(
         work.node_scans += 1;
         work.rebind_scans += u64::from(prior.is_some());
     });
-    let mut nodes = s_content::MemoryNodes::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut nodes = std::collections::HashMap::new();
     let mut matched = 0usize;
     let mut same = prior.is_some();
     let mut stmt = tx
@@ -5101,7 +5102,7 @@ pub(crate) fn capture_with_original_subset_for_source_cache_measured(
         }
         #[cfg(test)]
         record_prototype_row(body.len());
-        let unique = seen.insert(digest);
+        let unique = !nodes.contains_key(&digest);
         same &= unique;
         if let Some((capture, _)) = prior {
             if let Some((old_tag, old_body)) = capture.original(&digest) {
@@ -5109,13 +5110,13 @@ pub(crate) fn capture_with_original_subset_for_source_cache_measured(
                 same &= old_tag == tag && old_body == body.as_slice();
             }
         }
-        nodes.insert_unchecked(digest, tag, body);
+        nodes.insert(digest, (tag, body));
     }
     drop(rows);
     stmt.finalize().map_err(storage_error)?;
     same &= prior.is_some_and(|(_, count)| matched == count);
     let count = nodes.len();
-    Ok((s_content::AuditCapture::new(nodes), count, same))
+    Ok((s_content::AuditCapture::from_hash_nodes(nodes), count, same))
 }
 
 #[cfg(test)]

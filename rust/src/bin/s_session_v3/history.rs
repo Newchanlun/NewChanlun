@@ -3251,6 +3251,8 @@ impl NodeSource for ReadOwner<'_> {
 
 enum OverlayOwner {
     Dynamic(super::audit_store::NativeTree<NodeDigest, (u8, sc::CodecVec<u8>)>),
+    // 无 WorkScope 路径使用标准 RandomState HashMap（O(1) 查找），不改变有界/计费路径的 tree_slots 账本。
+    Unmetered(std::collections::HashMap<NodeDigest, (u8, sc::CodecVec<u8>)>),
     #[cfg(test)]
     Bounded(sc::capture_allocation::overlay::OverlaySlab),
 }
@@ -3258,6 +3260,7 @@ impl OverlayOwner {
     fn get(&self, digest: &NodeDigest) -> Option<(u8, &[u8])> {
         match self {
             Self::Dynamic(m) => m.get(digest).map(|(t, b)| (*t, b.as_ref())),
+            Self::Unmetered(m) => m.get(digest).map(|(t, b)| (*t, b.as_ref())),
             #[cfg(test)]
             Self::Bounded(s) => s.original(digest),
         }
@@ -3272,6 +3275,15 @@ impl OverlayOwner {
         b: &[u8],
         work: Option<&sc::capture_allocation::scratch::WorkScope>,
     ) -> Result<(), sc::CodecError> {
+        if work.is_some() {
+            if let Self::Unmetered(m) = self {
+                assert!(
+                    m.is_empty(),
+                    "work-scoped overlay cannot reuse unmetered entries"
+                );
+                *self = Self::Dynamic(Default::default());
+            }
+        }
         match self {
             Self::Dynamic(m) => {
                 let admission = super::audit_store::NativeAdmission(work);
@@ -3281,6 +3293,14 @@ impl OverlayOwner {
                 m.insert_admitted(d, (t, body), &admission)?;
                 Ok(())
             }
+            Self::Unmetered(m) => {
+                let admission = super::audit_store::NativeAdmission(work);
+                let mut body = sc::CodecVec::default();
+                admission.native_codec_room(&mut body, b.len())?;
+                body.try_extend_bytes(b)?;
+                m.insert(d, (t, body));
+                Ok(())
+            }
             #[cfg(test)]
             Self::Bounded(s) => s.put(d, t, b),
         }
@@ -3288,6 +3308,7 @@ impl OverlayOwner {
     fn is_empty(&self) -> bool {
         match self {
             Self::Dynamic(m) => m.is_empty(),
+            Self::Unmetered(m) => m.is_empty(),
             #[cfg(test)]
             Self::Bounded(_) => false,
         }
@@ -3295,6 +3316,7 @@ impl OverlayOwner {
     fn clear(&mut self) {
         match self {
             Self::Dynamic(m) => m.clear(),
+            Self::Unmetered(m) => m.clear(),
             #[cfg(test)]
             Self::Bounded(s) => s.clear(),
         }
@@ -3700,7 +3722,7 @@ impl<'a> HashReader<'a> {
     pub(super) fn captured(capture: &'a sc::AuditCapture, max_render_bytes: Option<u64>) -> Self {
         Self {
             source: ReadOwner::Captured(capture),
-            overlay: OverlayOwner::Dynamic(Default::default()),
+            overlay: OverlayOwner::Unmetered(Default::default()),
             owned: None,
             work: None,
             #[cfg(feature = "s_incremental")]
@@ -3832,7 +3854,7 @@ impl<'a> HashReader<'a> {
     pub(super) fn new(source: &'a mut dyn NodeSource) -> Self {
         Self {
             source: ReadOwner::Dynamic(source),
-            overlay: OverlayOwner::Dynamic(Default::default()),
+            overlay: OverlayOwner::Unmetered(Default::default()),
             owned: None,
             work: None,
             #[cfg(feature = "s_incremental")]
@@ -3856,7 +3878,7 @@ impl<'a> HashReader<'a> {
     ) -> Self {
         Self {
             source: ReadOwner::Dynamic(source),
-            overlay: OverlayOwner::Dynamic(Default::default()),
+            overlay: OverlayOwner::Unmetered(Default::default()),
             owned: None,
             work: None,
             #[cfg(feature = "s_incremental")]
@@ -3881,7 +3903,7 @@ impl<'a> HashReader<'a> {
     ) -> Self {
         Self {
             source: ReadOwner::Dynamic(source),
-            overlay: OverlayOwner::Dynamic(Default::default()),
+            overlay: OverlayOwner::Unmetered(Default::default()),
             owned: None,
             work: None,
             #[cfg(feature = "s_incremental")]
@@ -3910,7 +3932,7 @@ impl<'a> HashReader<'a> {
     ) -> Self {
         Self {
             source: ReadOwner::Dynamic(source),
-            overlay: OverlayOwner::Dynamic(Default::default()),
+            overlay: OverlayOwner::Unmetered(Default::default()),
             owned: None,
             work: None,
             #[cfg(feature = "s_incremental")]
@@ -4189,7 +4211,11 @@ impl NodeSink for HashReader<'_> {
                     && (self.native_measured()
                         || (self.budget.is_none() && self.deadline.is_none()))
                     && self.max_render_bytes.is_none()
-                    && matches!(&self.overlay, OverlayOwner::Dynamic(nodes) if !nodes.contains_key(&digest))
+                    && matches!(
+                        &self.overlay,
+                        OverlayOwner::Dynamic(_) | OverlayOwner::Unmetered(_)
+                    )
+                    && !self.overlay.contains_key(&digest)
                 {
                     return Ok(());
                 }

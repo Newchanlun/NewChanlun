@@ -2221,8 +2221,71 @@ impl<'a> CapturedRequestVerifier<'a> {
 
 /// #1394 算法原型：完整自有节点捕获，无 NodeSink、无可变原件入口。
 /// 仅复用本捕获内 Public/Template 独立验证上下文，不授予来源或业务资格。
+enum LegacyNodes {
+    Tree(BTreeMap<NodeDigest, (u8, Vec<u8>)>),
+    // 标准 RandomState；未核摘要不使用弱哈希。
+    Hash(std::collections::HashMap<NodeDigest, (u8, Vec<u8>)>),
+}
+
+impl LegacyNodes {
+    fn len(&self) -> usize {
+        match self {
+            Self::Tree(m) => m.len(),
+            Self::Hash(m) => m.len(),
+        }
+    }
+
+    fn get(&self, digest: &NodeDigest) -> Option<&(u8, Vec<u8>)> {
+        match self {
+            Self::Tree(m) => m.get(digest),
+            Self::Hash(m) => m.get(digest),
+        }
+    }
+
+    fn body_totals(&self) -> (usize, usize) {
+        let sum = |it: &mut dyn Iterator<Item = &(u8, Vec<u8>)>| {
+            let mut len = 0usize;
+            let mut cap = 0usize;
+            for (_, b) in it {
+                len += b.len();
+                cap += b.capacity();
+            }
+            (len, cap)
+        };
+        match self {
+            Self::Tree(m) => sum(&mut m.values()),
+            Self::Hash(m) => sum(&mut m.values()),
+        }
+    }
+
+    #[cfg(feature = "s_incremental")]
+    fn all_match(&self, mut f: impl FnMut(&NodeDigest, u8, &[u8]) -> bool) -> bool {
+        match self {
+            Self::Tree(m) => m.iter().all(|(d, (t, b))| f(d, *t, b)),
+            Self::Hash(m) => m.iter().all(|(d, (t, b))| f(d, *t, b)),
+        }
+    }
+
+    #[cfg(feature = "s_incremental")]
+    fn try_body_len_sum(&self) -> Result<usize, CodecError> {
+        let mut sum = 0usize;
+        let mut acc = |it: &mut dyn Iterator<Item = &(u8, Vec<u8>)>| -> Result<usize, CodecError> {
+            for (_, body) in it {
+                sum = sum
+                    .checked_add(body.len())
+                    .ok_or_else(|| CodecError::new(code::SOURCE, "Native捕获body总长度溢出"))?;
+            }
+            Ok(sum)
+        };
+        match self {
+            Self::Tree(m) => acc(&mut m.values()),
+            Self::Hash(m) => acc(&mut m.values()),
+        }
+    }
+}
+
 enum CaptureNodes {
-    Legacy(BTreeMap<NodeDigest, (u8, Vec<u8>)>),
+    Legacy(LegacyNodes),
     #[cfg(feature = "s_incremental")]
     Native(NativeCaptureNodes),
     AllocationPrototype(capture_allocation::CaptureSlab),
@@ -3615,9 +3678,7 @@ impl AuditCapture {
             CaptureNodes::AllocationPrototype(_) => false,
         };
         Ok(match &self.nodes {
-            CaptureNodes::Legacy(nodes) => nodes
-                .iter()
-                .all(|(digest, (tag, body))| matches(digest, *tag, body)),
+            CaptureNodes::Legacy(nodes) => nodes.all_match(matches),
             CaptureNodes::Native(nodes) => nodes
                 .nodes
                 .iter()
@@ -3627,7 +3688,22 @@ impl AuditCapture {
     }
     pub fn new(nodes: MemoryNodes) -> Self {
         Self {
-            nodes: CaptureNodes::Legacy(nodes.nodes),
+            nodes: CaptureNodes::Legacy(LegacyNodes::Tree(nodes.nodes)),
+            public: Default::default(),
+            template: Default::default(),
+            reads: Default::default(),
+            #[cfg(feature = "s_incremental")]
+            codec_roots: Default::default(),
+            #[cfg(feature = "s_incremental")]
+            owner_codec: Default::default(),
+            #[cfg(feature = "s_incremental")]
+            original_fees: None,
+        }
+    }
+    #[doc(hidden)]
+    pub fn from_hash_nodes(nodes: std::collections::HashMap<NodeDigest, (u8, Vec<u8>)>) -> Self {
+        Self {
+            nodes: CaptureNodes::Legacy(LegacyNodes::Hash(nodes)),
             public: Default::default(),
             template: Default::default(),
             reads: Default::default(),
@@ -3668,7 +3744,7 @@ impl AuditCapture {
     ) -> Result<Self, CodecError> {
         bodies.sort_unstable_by(|a, b| b.0.cmp(&a.0));
         self.original_fees = Some(OriginalFees { bodies, table });
-        let CaptureNodes::Legacy(nodes) = &self.nodes else {
+        let CaptureNodes::Legacy(LegacyNodes::Tree(nodes)) = &self.nodes else {
             return Err(CodecError::scratch(
                 capture_allocation::scratch::ScratchFailure::Ledger,
             ));
@@ -3728,10 +3804,7 @@ impl AuditCapture {
                 "Native帧复用只接受本次Legacy捕获",
             ));
         };
-        let body_capacity_limit = nodes.values().try_fold(0usize, |sum, (_, body)| {
-            sum.checked_add(body.len())
-                .ok_or_else(|| CodecError::new(code::SOURCE, "Native捕获body总长度溢出"))
-        })?;
+        let body_capacity_limit = nodes.try_body_len_sum()?;
         let entry_limit = nodes.len();
         let mut native_nodes = std::collections::HashMap::new();
         let index_bytes = if entry_limit == 0 {
@@ -3756,41 +3829,57 @@ impl AuditCapture {
                 |w| w.reject(capture_allocation::scratch::ScratchFailure::Allocation),
             )
         })?;
-        let CaptureNodes::Legacy(nodes) =
-            std::mem::replace(&mut self.nodes, CaptureNodes::Legacy(BTreeMap::new()))
-        else {
+        let CaptureNodes::Legacy(nodes) = std::mem::replace(
+            &mut self.nodes,
+            CaptureNodes::Legacy(LegacyNodes::Tree(BTreeMap::new())),
+        ) else {
             unreachable!()
         };
         // 移动原件 Vec，不预核 F、不复制全部正文，不改变第一处严格拒绝的位置。
         let mut body_capacity = 0usize;
-        for (digest, (tag, body)) in nodes {
-            body_capacity = body_capacity
-                .checked_add(body.capacity())
-                .ok_or_else(|| CodecError::new(code::SOURCE, "原件capacity溢出"))?;
-            let mut body = CodecVec::from_plain(body);
-            let mut source_claim = None;
-            if let Some(fees) = &mut self.original_fees {
-                let (key, fee, source) = fees.bodies.pop().expect("已核原件费用条目");
-                debug_assert_eq!(key, digest);
-                if let Some(fee) = fee {
-                    body.attach_native_reservation(fee)?;
-                }
-                if let Some(bytes) = source {
-                    let claim = SourceClaim::on_body(&body)?;
-                    if claim.bytes != bytes {
-                        return Err(CodecError::scratch(
-                            capture_allocation::scratch::ScratchFailure::Ledger,
-                        ));
+        let mut original_fees = self.original_fees.take();
+        let mut insert_one =
+            |digest: NodeDigest, tag: u8, body: Vec<u8>| -> Result<(), CodecError> {
+                body_capacity = body_capacity
+                    .checked_add(body.capacity())
+                    .ok_or_else(|| CodecError::new(code::SOURCE, "原件capacity溢出"))?;
+                let mut body = CodecVec::from_plain(body);
+                let mut source_claim = None;
+                if let Some(fees) = &mut original_fees {
+                    let (key, fee, source) = fees.bodies.pop().expect("已核原件费用条目");
+                    debug_assert_eq!(key, digest);
+                    if let Some(fee) = fee {
+                        body.attach_native_reservation(fee)?;
                     }
-                    source_claim = Some(claim);
+                    if let Some(bytes) = source {
+                        let claim = SourceClaim::on_body(&body)?;
+                        if claim.bytes != bytes {
+                            return Err(CodecError::scratch(
+                                capture_allocation::scratch::ScratchFailure::Ledger,
+                            ));
+                        }
+                        source_claim = Some(claim);
+                    }
+                }
+                let mut node = NativeNode::new_codec(tag, body);
+                node.source_claim = source_claim;
+                native_nodes.insert(digest, node);
+                Ok(())
+            };
+        match nodes {
+            LegacyNodes::Tree(map) => {
+                for (digest, (tag, body)) in map {
+                    insert_one(digest, tag, body)?;
                 }
             }
-            let mut node = NativeNode::new_codec(tag, body);
-            node.source_claim = source_claim;
-            native_nodes.insert(digest, node);
+            LegacyNodes::Hash(map) => {
+                for (digest, (tag, body)) in map {
+                    insert_one(digest, tag, body)?;
+                }
+            }
         }
-        // Legacy BTree迭代器已耗尽，树节点已经释放；现在才归还旧表及费用索引容量。
-        drop(self.original_fees.take());
+        // Legacy 容器迭代器已耗尽，原容器节点已经释放；现在才归还旧表及费用索引容量。
+        drop(original_fees);
         self.nodes = CaptureNodes::Native(NativeCaptureNodes {
             nodes: native_nodes,
             index_permit: permit,
@@ -4118,12 +4207,10 @@ impl AuditCapture {
                 +m.key_cmp.capacity()*std::mem::size_of::<((NodeDigest,NodeDigest),std::cmp::Ordering)>()})
         };
         let (nodes, body_len, body_capacity, allocation) = match &self.nodes {
-            CaptureNodes::Legacy(nodes) => (
-                nodes.len(),
-                nodes.values().map(|(_, b)| b.len()).sum::<usize>(),
-                nodes.values().map(|(_, b)| b.capacity()).sum::<usize>(),
-                serde_json::Value::Null,
-            ),
+            CaptureNodes::Legacy(nodes) => {
+                let (len, cap) = nodes.body_totals();
+                (nodes.len(), len, cap, serde_json::Value::Null)
+            }
             #[cfg(feature = "s_incremental")]
             CaptureNodes::Native(native) => (
                 native.nodes.len(),
