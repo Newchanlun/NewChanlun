@@ -1,0 +1,10 @@
+✖ [954/1137] Building Chan.Defs.Order.Bar
+error: target is out-of-date and needs to be rebuilt
+✖ [1273/1357] Building Chan.Defs.Path.History
+error: target is out-of-date and needs to be rebuilt
+✖ [1287/1357] Building Chan.Defs.Alt.CutChain
+error: target is out-of-date and needs to be rebuilt
+Some required targets logged failures:
+- Chan.Defs.Order.Bar
+- Chan.Defs.Path.History
+- Chan.Defs.Alt.CutChain

@@ -1,0 +1,6 @@
+5a6ab76810cb223acaecc37c12d44b7bb241a74c	refs/heads/main
+ba17b8449a677874ef511bc28338af17a7b13f02	refs/heads/pack/w3-stmts
+aee45941fcd0d9950a6c854ab4ae8a2b40512735	refs/heads/proof/fm12-order-intervals
+2e35f8deb18d8bd9e6c68ccc3b6933f6287360df	refs/heads/proof/fm13-history-basics
+fc0332a9b0abd4a886b66f27edc6fdbe36b5ba33	refs/heads/proof/fm14-symmetry-basics
+fc6832a517336e4a8a1a00bf6bfdb6d1e3d20206	refs/heads/proof/fm15-cutchain-basics
