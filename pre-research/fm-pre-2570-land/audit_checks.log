@@ -1,0 +1,43 @@
+=== 1. Style & Forbidden Token Scan ===
+Style/forbidden issues: 0
+
+=== 2. Theorem Enumeration ===
+  Chan.Proofs.DirectionReadersDefs              lines= 393  pub_thm= 7  priv_thm= 0
+  Chan.Proofs.DirectionReadersStructure         lines=1253  pub_thm=28  priv_thm=19
+  Chan.Proofs.DirectionReadersReachability      lines= 854  pub_thm= 6  priv_thm= 6
+  Chan.Proofs.DirectionReadersCoupling          lines= 304  pub_thm= 8  priv_thm= 0
+  ChanTest.Fm2555StructureWitnesses             lines= 473  pub_thm= 7  priv_thm= 0
+  ChanTest.Fm2555OscReachabilityWitnesses       lines= 225  pub_thm= 5  priv_thm= 0
+  ChanTest.Fm2555TrendReachabilityWitnesses     lines= 372  pub_thm= 7  priv_thm= 0
+  ChanTest.Fm2555CasesWitnesses                 lines= 206  pub_thm= 3  priv_thm= 0
+  ChanTest.Fm2555CouplingWitnesses              lines= 322  pub_thm= 4  priv_thm= 0
+  ChanTest.Fm2555MatrixAndExtraWitnesses        lines= 155  pub_thm= 7  priv_thm= 0
+  ChanTest.Fm2555BridgeFramesWitnesses          lines= 249  pub_thm= 4  priv_thm= 0
+  ChanTest.Fm2555JoinedFrameWitnesses           lines= 168  pub_thm= 3  priv_thm= 0
+TOTAL: lines=4974  pub_thm=89  priv_thm=25
+
+=== 3. Axiom Audit ===
+Checked 93 declarations (expected 93)
+  []: 2
+  ['Classical.choice', 'Quot.sound', 'propext']: 36
+  ['Quot.sound', 'propext']: 54
+  ['propext']: 1
+Forbidden axioms: 0
+Public theorems only (89):
+  []: 2
+  ['Classical.choice', 'Quot.sound', 'propext']: 32
+  ['Quot.sound', 'propext']: 54
+  ['propext']: 1
+
+=== 4. Docstring Reference Audit ===
+FQN docstring refs checked: 125, exit=0
+Short docstring refs checked: 120, exit=1
+SHORT REF CHECK ERRORS:
+  /Volumes/AgentStorage/fm/work/fm-pre-2570-land/check_shortrefs.lean:36:8: error(lean.unknownIdentifier): Unknown identifier `exit`
+  /Volumes/AgentStorage/fm/work/fm-pre-2570-land/check_shortrefs.lean:51:8: error(lean.unknownIdentifier): Unknown identifier `completed`
+  /Volumes/AgentStorage/fm/work/fm-pre-2570-land/check_shortrefs.lean:60:8: error(lean.unknownIdentifier): Unknown identifier `u.dir`
+  /Volumes/AgentStorage/fm/work/fm-pre-2570-land/check_shortrefs.lean:73:7: error: Ambiguous term
+
+=== 5. Numerical Claims Verification ===
+Numerical claims check exit=0
+ALL AUDIT CHECKS PASSED!

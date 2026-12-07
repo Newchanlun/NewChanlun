@@ -1,0 +1,13 @@
+Total modules to compile: 49 (new: 12)
+OK   NEW  Chan.Proofs.DirectionReadersDefs                   2.51s  MaxRSS=  829.6 MiB
+OK   NEW  Chan.Proofs.DirectionReadersStructure              2.06s  MaxRSS=  978.6 MiB
+OK   NEW  Chan.Proofs.DirectionReadersReachability           1.74s  MaxRSS=  913.3 MiB
+OK   NEW  Chan.Proofs.DirectionReadersCoupling               2.15s  MaxRSS=  836.9 MiB
+OK   NEW  ChanTest.Fm2555StructureWitnesses                  1.31s  MaxRSS=  849.3 MiB
+OK   NEW  ChanTest.Fm2555OscReachabilityWitnesses            3.12s  MaxRSS= 1098.2 MiB
+OK   NEW  ChanTest.Fm2555TrendReachabilityWitnesses         14.59s  MaxRSS= 1864.9 MiB
+OK   NEW  ChanTest.Fm2555CasesWitnesses                      1.57s  MaxRSS=  856.2 MiB
+OK   NEW  ChanTest.Fm2555CouplingWitnesses                   8.54s  MaxRSS= 1943.5 MiB
+OK   NEW  ChanTest.Fm2555MatrixAndExtraWitnesses             1.81s  MaxRSS= 1044.9 MiB
+OK   NEW  ChanTest.Fm2555BridgeFramesWitnesses               6.65s  MaxRSS= 1721.7 MiB
+OK   NEW  ChanTest.Fm2555JoinedFrameWitnesses                8.44s  MaxRSS= 1719.8 MiB
