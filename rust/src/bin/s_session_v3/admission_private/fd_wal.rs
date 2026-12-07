@@ -785,7 +785,12 @@ unsafe extern "C" fn progress(data: *mut c_void) -> c_int {
     c_int::from(rc != ffi::SQLITE_OK)
 }
 
-#[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
+#[cfg(all(
+    test,
+    not(feature = "s_s4_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly"),
+    not(feature = "s_native_delta_subset_testonly")
+))]
 mod authorization_tests {
     use super::*;
     // NOT_RUN：仅策略源码锁，真实 SQLite authorizer 事件序列仍需具名运行。
