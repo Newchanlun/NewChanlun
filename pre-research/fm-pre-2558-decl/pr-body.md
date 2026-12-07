@@ -86,17 +86,17 @@ def b7_penOnlineStateAlwaysSomeLiteral : Prop :=
 
 ## 五、本地验证结果
 
-### 1. 七步闸门（`run.py`，角色 `decl`，基线 `d1e9d5a95b9ed5317a2efa902717d828219fe81b`，头提交 `c971ae5cfb2220e8af5a91df9434d15edbbcb74a`）
+### 1. 七步闸门（`run.py`，角色 `decl`，基线 `7839cd90b09f9342f091d49d69c942c249323b8e`，头提交 `bc4648a3b8417a684eaa35c8b20e54c47a44a088`）
 
 总退出码 `0`，末行 `FM RESULT GREEN 七步全绿`：
 
-- 第 1 步 `precheck`：GREEN（0.6s，`role=decl`）
-- 第 2 步 `fetch`：GREEN（5.0s，受信 840 个文件，内容 83 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树）
+- 第 1 步 `precheck`：GREEN（0.5s，`role=decl`）
+- 第 2 步 `fetch`：GREEN（4.6s，受信 840 个文件，内容 83 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树）
 - 第 3 步 `auditor`：GREEN（4.7s，`fm_audit` sha256 `f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369`）
 - 第 4 步 `headers`：GREEN（0.1s，83 个文件头）
-- 第 5 步 `shape`：GREEN（106.9s，83 个文件分 23 组库导入，2849 条命令，115 个派生目标类节点；传递闭包 3423 个模块含工具链；1759 个外部模块通过 Lake 只读缓存核验）
-- 第 6 步 `build`：GREEN（48.2s，83 个模块都有产物，`.lake` 全部目录项合乎形状表）
-- 第 7 步 `env`：GREEN（6.3s，83 个模块，3564 条锁行）
+- 第 5 步 `shape`：GREEN（108.9s，83 个文件分 23 组库导入，2849 条命令，115 个派生目标类节点；传递闭包 3423 个模块含工具链；1759 个外部模块通过 Lake 只读缓存核验）
+- 第 6 步 `build`：GREEN（48.0s，83 个模块都有产物，`.lake` 全部目录项合乎形状表）
+- 第 7 步 `env`：GREEN（6.4s，83 个模块，3564 条锁行）
 
 ### 2. 引文与台账脚本核对
 
