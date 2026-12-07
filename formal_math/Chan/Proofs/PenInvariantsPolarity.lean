@@ -11,7 +11,7 @@ public import Chan.Proofs.PenInvariantsBase
 - `inv_p2_stack_bottom_monotone_replace`（INV-P2）：单步折栈保持栈极性不变式，栈底帧首代表仅被
   同性质且严格更优的新分型替换；
 - `inv_p3_penPivots_has_global_best` 与 `inv_p3_penPivots_has_global_extreme`（INV-P3）：
-  最终输出链含首极性的全历史最优极值（允许等值）。
+  扫描非空时，最终输出链含首极性的全历史最优极值（允许等值）。
 -/
 
 @[expose] public section
@@ -110,7 +110,7 @@ private theorem betterExtreme_of_not_better {x a b : LocalFractal P}
     simp only [reduceCtorEq, ↓reduceIte]
     exact lt_of_lt_of_le hxa.2 hnb'
 
-/-- `rewindPivots` 保持栈极性不变式，且栈底要么不变、要么被 `x`（同性且严格更优）替换。 -/
+/-- `penPivots.rewindPivots` 保持栈极性不变式，且栈底要么不变、要么被 `x`（同性且严格更优）替换。 -/
 private theorem rewindPivots_pol_inv (edge : LocalFractal P → LocalFractal P → Bool)
     (x : LocalFractal P) (k0 : FractalKind)
     (st ys : List (PenPivotCluster P)) (hst : StackPolInv k0 st)
@@ -212,7 +212,7 @@ private theorem rewindPivots_pol_inv (edge : LocalFractal P → LocalFractal P �
     · simp [hbet] at hrew
 termination_by st.length
 
-/-- `stepPivots` 保持栈极性不变式（INV-P1），且栈底要么不变、要么被同性质严格更优者替换（INV-P2）。 -/
+/-- `penPivots.stepPivots` 保持栈极性不变式（INV-P1），且栈底要么不变、要么被同性质严格更优者替换（INV-P2）。 -/
 private theorem stepPivots_pol_inv (edge : LocalFractal P → LocalFractal P → Bool)
     (k0 : FractalKind) (st : List (PenPivotCluster P)) (x : LocalFractal P)
     (hst : StackPolInv k0 st) :
@@ -321,7 +321,7 @@ private theorem stepPivots_pol_inv (edge : LocalFractal P → LocalFractal P →
               · left; simpa [Option.getD] using congrArg (fun c : PenPivotCluster P => c.first.1) hsame
               · right; simpa [Option.getD] using hrep
 
-/-- `foldl stepPivots` 保持栈极性不变式（INV-P1）。 -/
+/-- `List.foldl (penPivots.stepPivots edge)` 保持栈极性不变式（INV-P1）。 -/
 private theorem foldl_stepPivots_pol_inv (edge : LocalFractal P → LocalFractal P → Bool)
     (k0 : FractalKind) (xs : List (LocalFractal P)) (st : List (PenPivotCluster P))
     (hst : StackPolInv k0 st) :
@@ -390,7 +390,7 @@ theorem inv_p2_stack_bottom_monotone_replace (edge : LocalFractal P → LocalFra
 
 /-! ## 第二部分：INV-P3（输出链含首极性的全历史最优极值） -/
 
-/-- 栈中每帧与链前缀的匹配关系：每帧成员的 `prefixRev` 由紧邻下方帧成员延展而来。 -/
+/-- 栈中每帧与链前缀的匹配关系：每帧成员 `m` 的反向前缀 `m.2` 由紧邻下方帧成员延展而来。 -/
 private def ClusterMatchesTail : List (PenPivotCluster P) → Prop
   | [] => True
   | [c] => ∀ m ∈ c.first :: c.laterRev, m.2 = []
@@ -398,7 +398,7 @@ private def ClusterMatchesTail : List (PenPivotCluster P) → Prop
     (∀ m ∈ c.first :: c.laterRev, ∃ dm ∈ d.first :: d.laterRev, m.2 = dm.1 :: dm.2) ∧
     ClusterMatchesTail (d :: rest)
 
-/-- 栈帧时间严格递减（栈顶较晚，栈底较早）：上方任意成员的 `first` 严格大于下方任意成员的 `first`。 -/
+/-- 栈帧时间严格递减（栈顶较晚，栈底较早）：上方任意成员的 `LocalFractal.first` 严格大于下方任意成员的 `LocalFractal.first`。 -/
 private def StackTimeOrd : List (PenPivotCluster P) → Prop
   | [] => True
   | c :: rest =>
@@ -440,8 +440,8 @@ private structure StackBestInv (bars : List (MergedBar P)) (k0 : FractalKind)
   has_best : ∃ c ∈ st, c.first.1.kind = k0 ∧
     ∀ y ∈ seen, y.kind = k0 → penPivots.betterExtreme y c.first.1 = false
 
-/-- 若 `x` 严格优于栈中所有与 `x` 同性的帧，且栈非空、栈底同性、相邻帧异性，
-则 `rewindPivots edge x st` 必返回 `some ys`，且 `ys` 的栈顶是单成员簇 `x`。 -/
+/-- 设栈满足 `StackPolInv x.kind st`，栈顶首代表与 `x` 同性，且 `x` 严格优于栈内每个同性帧的首代表。
+则 `penPivots.rewindPivots edge x st` 成功，结果栈顶是只含 `x` 的簇。 -/
 private theorem rewindPivots_succeeds_of_beats_all
     (edge : LocalFractal P → LocalFractal P → Bool) (x : LocalFractal P)
     (st : List (PenPivotCluster P)) (hst : StackPolInv x.kind st)
@@ -499,8 +499,8 @@ private theorem rewindPivots_succeeds_of_beats_all
           exact rewindPivots_succeeds_of_beats_all edge x (e :: es) he_inv he_head he_beats
 termination_by st.length
 
-/-- `ValidPenPair` 包络推论：若 `v, x` 成笔，`c` 落在 `v` 与 `x` 之间且与 `v` 同性质，
-则 `c` 不能严格优于 `v`。 -/
+/-- `ValidPenPair` 包络推论：若 `v`、`x` 在 `bars` 上成笔，`v.first < c.first < x.first`，
+`c` 与 `v` 同性，且 `bars[c.center]? = some c.middle`，则 `c` 不严格优于 `v`。 -/
 private theorem not_better_of_validPenPair_between (r : PenRule) (bars : List (MergedBar P))
     {v c x : LocalFractal P}
     (hc_bar : bars[c.center]? = some c.middle)
@@ -559,7 +559,7 @@ private theorem not_better_of_validPenPair_between (r : PenRule) (bars : List (M
     unfold penPivots.betterExtreme
     simp [hv, hnot]
 
-/-- 若 `x.kind ≠ k0` 且 `rewindPivots` 在满足 `StackPolInv k0` 的栈上成功，
+/-- 若 `x.kind ≠ k0` 且 `penPivots.rewindPivots` 在满足 `StackPolInv k0` 的栈上成功，
 则必定链接到栈内某个性质为 `k0` 的帧 `b` 上，且 `b` 留在结果栈 `ys` 中。 -/
 private theorem rewindPivots_extract_link (edge : LocalFractal P → LocalFractal P → Bool)
     (k0 : FractalKind) (x : LocalFractal P) (hxk : x.kind ≠ k0)
@@ -621,7 +621,7 @@ private theorem rewindPivots_extract_link (edge : LocalFractal P → LocalFracta
     · simp [hbet] at hrew
 termination_by st.length
 
-/-- 若 `a` 不劣于 `b`（同性），且 `y` 不严格优于 `a`，则 `y` 也不严格优于 `b`。 -/
+/-- 若 `a` 与 `b` 同性、`a` 不严格优于 `b`，且 `y` 不严格优于 `a`，则 `y` 不严格优于 `b`。 -/
 private theorem not_better_of_not_better_trans {y a b : LocalFractal P}
     (hkab : a.kind = b.kind)
     (hba : penPivots.betterExtreme a b = false)
@@ -646,7 +646,7 @@ private theorem not_better_of_not_better_trans {y a b : LocalFractal P}
       (betterExtreme_eq_true_iff y a).mpr ⟨h1.1.trans hkab.symm, hyb_lt⟩
     simp [hya] at this
 
-/-- `rewindPivots` 保持结构性质（成员、链匹配、时间序），且当 `x` 不严格优于全历史最优 `k0` 时，
+/-- `penPivots.rewindPivots` 保持结构性质（成员、链匹配、时间序），且当 `x` 不严格优于全历史最优 `k0` 时，
 新栈仍含全历史最优 `k0` 帧。 -/
 private theorem rewindPivots_preserves_best (r : PenRule) (bars : List (MergedBar P))
     (k0 : FractalKind) (seen : List (LocalFractal P)) (x : LocalFractal P)
@@ -817,7 +817,7 @@ private theorem rewindPivots_preserves_best (r : PenRule) (bars : List (MergedBa
     · simp [hbet] at hrew
 termination_by st.length
 
-/-- `stepPivots` 保持完整的 `StackBestInv`。 -/
+/-- `penPivots.stepPivots` 保持完整的 `StackBestInv`。 -/
 private theorem stepPivots_best_inv (r : PenRule) (bars : List (MergedBar P))
     (k0 : FractalKind) (seen : List (LocalFractal P)) (x : LocalFractal P)
     (st : List (PenPivotCluster P))
@@ -1178,9 +1178,9 @@ private theorem foldl_stepPivots_best_inv (r : PenRule) (bars : List (MergedBar 
     have hfin := ih (seen ++ [x]) _ hbars' hpw' hinv'
     simpa [happ] using hfin
 
-/-! ## 第三部分：`penRepair` 保持首极性最优极值，推出 INV-P3 -/
+/-! ## 第三部分：`penPivots.penRepair` 保持首极性最优极值，推出 INV-P3 -/
 
-/-- 若链 `xs` 含 `k0` 性质的全局最优元素，则一步 `penRepair` 后仍含 `k0` 性质的全局最优元素。 -/
+/-- 若链 `xs` 含 `k0` 性质的全局最优元素，则一步 `penPivots.penRepair` 后仍含 `k0` 性质的全局最优元素。 -/
 private theorem penRepair_preserves_best (tie : PenTiePolicy)
     (edge : LocalFractal P → LocalFractal P → Bool)
     (allPivots : List (LocalFractal P)) (k0 : FractalKind) :

@@ -116,7 +116,7 @@ private theorem scanFractalsFrom_mem_top (i : Nat) (bs : List (MergedBar P))
   | [_, _] => simp at hk; omega
 termination_by bs.length
 
-/-- 有限区间 `(L, L + d]` 上存在最大值下标 `m`。 -/
+/-- 当 `0 < d` 时，函数 `f` 在非空自然数区间 `(L, L + d]` 上至少有一个最大值下标 `m`。 -/
 private theorem exists_argmax_range {α : Type _} [LinearOrder α] (f : Nat → α) :
     ∀ (d L : Nat), 0 < d →
       ∃ m, L < m ∧ m ≤ L + d ∧ ∀ j, L < j → j ≤ L + d → f j ≤ f m
@@ -306,7 +306,7 @@ private theorem chain_trans_spacings {r : PenRule} {bars : List (MergedBar P)}
         simp [hk1, hk2, hk3] at h1 h2 ⊢ <;> omega
     exact ⟨hf1, hc1, he1, hkind⟩
 
-/-! ## 第三部分：核心细分引理（拆分三边，同时覆盖 `requireDisjointFractal = false` 与 `true`） -/
+/-! ## 第三部分：核心细分引理（拆分三边，同时覆盖 `PenRule.requireDisjointFractal` 取 `false` 与 `true`） -/
 
 private theorem exists_max_idx_aux (vs : List (LocalFractal P)) (lo : Nat) (k : FractalKind) :
     ∀ (d : Nat) (hbound : lo + d < vs.length),

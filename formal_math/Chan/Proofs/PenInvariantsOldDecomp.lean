@@ -7,7 +7,7 @@ public import Chan.Defs.Base.Pen
 
 本模块将 #2321 裁定前的旧版笔分解谓词（记作旧 S，含 `penChoicesSaturatedOld` 与
 `ValidPenDecompOld`）与是否满足该谓词的证明解耦，仅依赖 `Chan.Defs.Base.Pen`，
-以便对偶定理模块与唯一性定理模块独立引用，不引入对预算证明模块的编译依赖。
+以便其他模块单独引用；导入本模块本身不引入对预算证明模块的依赖（唯一性模块经 `Chan.Proofs.PenInvariantsDecomp` 仍传递导入预算模块）。
 -/
 
 @[expose] public section

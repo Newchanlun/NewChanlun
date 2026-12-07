@@ -6,7 +6,7 @@ public import Chan.Defs.Base.Pen
 # 笔解析器不变量的共享扫描与折栈修补基座（Refs #2560）
 
 本模块为 #2560 的笔解析器七项不变量提供跨模块复用的基础性质，涵盖：
-1. 局部分型扫描序列 `Chan.Defs.Base.scanLocalFractals` 按 `first` 严格递增，且各局部分型的
+1. 局部分型扫描序列 `Chan.Defs.Base.scanLocalFractals` 按 `Chan.Defs.Base.LocalFractal.first` 严格递增，且各局部分型的
    左、中、右三根与原合并 K 线列下标精确对应。
 2. 在线折栈 `Chan.Defs.Base.penPivots.stepPivots` 与单步修补 `Chan.Defs.Base.penPivots.penRepair`、
    饱和循环 `Chan.Defs.Base.penPivots.saturatePivots` 共同保持的成员包含、合法边链与非空性不变式。

@@ -10,7 +10,7 @@ public import Chan.Proofs.PenInvariantsOldDecomp
 本模块形式化证明 #2560 第 3 项（INV-2 对偶性），仅依赖 `Chan.Defs.Path.Symmetry`、
 `Chan.Defs.Base.Pen` 与 `Chan.Proofs.PenInvariantsOldDecomp`，不依赖第 1 项预算证明：
 价格类型替换为 `OrderDual P`、合并 K 线取 `dualMergedBar`（基于 `Chan.Defs.Path.dualBar` 并交换
-`lowAt` 与 `highAt`）、时间序与破平策略 `tie` 保持不变时，`Chan.Defs.Base.penPivots`、
+`MergedBar.lowAt` 与 `MergedBar.highAt`）、时间序与破平策略 `tie` 保持不变时，`Chan.Defs.Base.penPivots`、
 `Chan.Defs.Base.parsePens`、`Chan.Defs.Base.penOnlineState`、`Chan.Defs.Base.ValidPenDecomp`
 及 `Chan.Proofs.PenInvariantsOldDecomp.ValidPenDecompOld` 均严格等变或等价；配合
 `Chan.Defs.Base.klineNormalize` 翻转初始包含方向后，端到端取笔同样严格等变。
@@ -41,7 +41,7 @@ def flipKind : FractalKind → FractalKind
   | .top => .bottom
   | .bottom => .top
 
-/-- `MergedBar` 在序对偶下的像：区间取 `dualBar`，并交换实现高、低极值的原始下标 `lowAt` 与 `highAt`。 -/
+/-- `MergedBar` 在序对偶下的像：区间取 `dualBar`，并交换实现高、低极值的原始下标 `MergedBar.lowAt` 与 `MergedBar.highAt`。 -/
 def dualMergedBar (b : MergedBar P) : MergedBar (OrderDual P) :=
   ⟨dualBar b.range, b.source, b.highAt, b.lowAt⟩
 

@@ -32,7 +32,7 @@ open Chan.Proofs.PenInvariantsBase
 universe u
 variable {P : Type u} [LinearOrder P]
 
-/-! ## 第一部分：`preferPivot` 严格偏序与候选秩 `pivotRank` -/
+/-! ## 第一部分：`penPivots.preferPivot` 严格偏序与候选秩 `pivotRank` -/
 
 /-- 回答 #2560 第 1 项（R-5）势能基础：无额外前提，主干 `Chan.Defs.Base.penPivots.preferPivot` 非自反。 -/
 theorem preferPivot_irrefl (tie : PenTiePolicy) (x : LocalFractal P) :
@@ -293,7 +293,7 @@ theorem penRepair_potential_lt (tie : PenTiePolicy)
 /-! ## 第三部分：预算充分性定理（R-5）与饱和推论 -/
 
 /-- 回答 #2560 第 1 项（R-5）一般燃料充分引理（对 `fuel` 归纳）。
-前提是候选集 `allPivots` 按 `Chan.Defs.Base.LocalFractal.first` 严格递增、边沿 `first` 严格前进、
+前提是候选集 `allPivots` 按 `Chan.Defs.Base.LocalFractal.first` 严格递增、边沿两端的 `Chan.Defs.Base.LocalFractal.first` 严格前进、
 `xs ⊆ allPivots` 且为合法边链、且 `2 * allPivots.length ^ 2 ≤ chainPotential tie allPivots xs + fuel`；
 结论是经 `Chan.Defs.Base.penPivots.saturatePivots` 后再从链首调用 `Chan.Defs.Base.penPivots.penRepair`
 必得 `none`。 -/
@@ -394,7 +394,7 @@ theorem r5_saturatePivots_reaches_fixpoint (r : PenRule) (bars : List (MergedBar
     penPivots.penRepair tie edge allPivots none out = none :=
   r5_penPivots_budget_sufficient r bars tie
 
-/-! ## 第四部分：从 `penRepair = none` 推出 `penChoicesSaturated = true` -/
+/-! ## 第四部分：从 `penPivots.penRepair` 返回 `none` 推出 `penChoicesSaturated = true` -/
 
 /-- 回答 #2560 第 1 项与第 2 项的桥接引理（单向蕴含，反向不成立）：
 前提是 `Chan.Defs.Base.penPivots.penRepair` 对以 `Chan.Defs.Base.ValidPenPair` 决定的边谓词返回 `none`；
