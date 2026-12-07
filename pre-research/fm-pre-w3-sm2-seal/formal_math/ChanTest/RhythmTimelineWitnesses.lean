@@ -1,0 +1,59 @@
+module
+public import Chan.Defs.Signal.RhythmTimeline
+public import ChanTest.RhythmWitnesses
+@[expose] public section
+namespace ChanTest.RhythmTimelineWitnesses
+open Chan.Defs Chan.Defs.Alt Chan.Defs.Level Chan.Defs.Center Chan.Defs.Signal
+open ChanTest.RhythmWitnesses
+set_option maxRecDepth 65536
+set_option maxHeartbeats 10000000
+
+def xs := segs [32,34,32,34,26,28,26,28,21,24,22,24,22,28,24,32,30,32,30,36,
+  33,35,33,37,36]
+def windows := [(0,3),(4,7),(9,13),(15,18),(19,23)]
+def zs := windows.filterMap fun (i,k) => Center.window? xs i k
+def f : Finished xs :=
+  ⟨0,8,by decide,zs.take 2,by decide,by decide,by decide⟩
+def g : Finished xs :=
+  ⟨8,19,by decide,(zs.drop 2).take 2,by decide,by decide,by decide⟩
+def rr : BlockRule.{0} where
+  rank _ _ _ i k := if (i,k) == (0,8) || (i,k) == (8,19) then some 0 else none
+  confirmed _ _ _ _ _ := false
+
+/-- 深度零的持证分解。两个完成块分别止于 8、19，最后一个中枢在第二个完成块之后。 -/
+def extended : Decomposition Nat :=
+  ⟨0,rr,xs,[0,8,19],⟨by decide,fun i => DirectedEndpoints.fromSeg xs[i.val],
+    by decide,[f,g],by decide,zs,by decide,by decide,by decide,by decide,0,by decide⟩,
+    fun i => xs[i]?.map Seg.dir,fun _ _ => rfl⟩
+
+/-- 换到指定起点后读取主干的单次构造结局。 -/
+def outcome (o : Nat) (s : Dir) (c : Nat) :=
+  (extended.reorigin? o).bind fun e => constructionOutcome? e j s c
+
+/-- 19 处有两次不同起点、反侧且同时在进行的构造，各自的起点都是真实一类点。 -/
+theorem overlap :
+    firstPointAt extended j .up 8 = true ∧ firstPointAt extended j .down 19 = true ∧
+    (extended.reorigin? 8).any (fun e => inConstruction e j .up 19) = true ∧
+    (extended.reorigin? 19).any (fun e => inConstruction e j .down 19) = true := by decide +kernel
+
+/-- 相邻有效切点从底直接转到顶，没有采到中间。 -/
+theorem directSwitch :
+    rhythmTimeline? extended j 18 = some .bottom ∧
+    rhythmTimeline? extended j 19 = some .top := by decide +kernel
+
+/-- 24 处最近的一卖构造已失败，早先的一买构造仍在进行，最近点策略读中间。 -/
+theorem settledOverOlder :
+    rhythmAnchor? extended j 24 = some 19 ∧ outcome 19 .down 24 = some .failed ∧
+    outcome 8 .up 24 = some .forming ∧ rhythmTimeline? extended j 24 = some .middle := by
+  decide +kernel
+
+/-- 在此有限分解上，8 的首枢起于 9，切点 18 时已被起于 15 的枢替换。
+从 8 到末尾的每个有效切点，旧构造均没有结局。 -/
+theorem stranded :
+    extended.steps.length = 24 ∧
+    ((extended.recent 8 12).map (·.start)) = some 9 ∧
+    ((extended.recent 8 18).map (·.start)) = some 15 ∧
+    (List.range 17).all (fun n => outcome 8 .up (8+n) == some .forming) = true := by
+  decide +kernel
+
+end ChanTest.RhythmTimelineWitnesses

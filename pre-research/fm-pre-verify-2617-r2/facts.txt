@@ -1,0 +1,30 @@
+返修父提交：4f8f0ee2fffbbbd644b402143c34ae516c8515fd 7171ee197302ab0a101903ffd29b2ff4ec73a53e
+合并父提交：d57c5b1a75fd9c688ab190a99a02995319bc9077 4f8f0ee2fffbbbd644b402143c34ae516c8515fd 42ffbe3f4d9b96bcb28611cf54d8e13734683e5d
+自动合并退出 0，整树等于头：1865ca65779a7aca034588b8014ea6d25874833f
+合并前后 formal_math 子树：1bbcfd433405168e0e75740bff0a38ccd597fd22
+主干变更：M	.agents/playbooks/shipping.md
+本轮变更：A	formal_math/Chan/Proofs/AltBasics.lean
+A	formal_math/Chan/Proofs/PenStateMachine.lean
+A	formal_math/Chan/Proofs/RhythmBasics.lean
+A	formal_math/Chan/Proofs/RhythmBlindDraft.lean
+A	formal_math/Chan/Proofs/SmallModelSegs.lean
+A	formal_math/ChanTest/PenStateMachineWitnesses.lean
+A	formal_math/ChanTest/PenTransitionCounterexamples.lean
+A	formal_math/ChanTest/RhythmWitnesses.lean
+本轮 patch-id：a7f9f82f0ddd2673db205c3cac19d2392e07c757
+受信运行器：ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0
+预检：PRECHECK GREEN OK d57c5b1a75fd9c688ab190a99a02995319bc9077 role=proof
+本轮行数：472	0	formal_math/Chan/Proofs/AltBasics.lean
+8365	0	formal_math/Chan/Proofs/PenStateMachine.lean
+608	0	formal_math/Chan/Proofs/RhythmBasics.lean
+273	0	formal_math/Chan/Proofs/RhythmBlindDraft.lean
+193	0	formal_math/Chan/Proofs/SmallModelSegs.lean
+42	0	formal_math/ChanTest/PenStateMachineWitnesses.lean
+92	0	formal_math/ChanTest/PenTransitionCounterexamples.lean
+113	0	formal_math/ChanTest/RhythmWitnesses.lean
+返修行数：1	1	formal_math/Chan/Proofs/AltBasics.lean
+5	6	formal_math/Chan/Proofs/PenStateMachine.lean
+4	4	formal_math/Chan/Proofs/RhythmBasics.lean
+2	3	formal_math/Chan/Proofs/RhythmBlindDraft.lean
+2	2	formal_math/ChanTest/PenTransitionCounterexamples.lean
+冻结见证：初版逐字节相同；当前仅第 22、29 行不同。

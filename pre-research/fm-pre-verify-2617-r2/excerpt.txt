@@ -1,0 +1,366 @@
+AltBasics
+262: /-- 折线上连续三段值域下端点的最大值，等于首末两段下端点的最大值；三段值域上端点的最小值，等于首末两段上端点的最小值。这两个等式不要求三段有公共点。 -/
+263: theorem zigzag_triple_bounds (z : Zigzag P) {i : Nat} {a b c : Seg P}
+264:     (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+265:     (hc : z.val.items[i + 2]? = some c) :
+266:     max (max a.range.lo b.range.lo) c.range.lo = max a.range.lo c.range.lo ∧
+267:       min (min a.range.hi b.range.hi) c.range.hi = min a.range.hi c.range.hi := by
+268:   have hab_dir := altSeq_adjacent_dir z.val ha hb
+269:   have hbc_dir := altSeq_adjacent_dir z.val hb hc
+270:   have hab_eq := zigzag_adjacent_eq z ha hb
+271:   have hbc_eq := zigzag_adjacent_eq z hb hc
+PenStateMachine
+30: `(1,0)` 接 `(1,1)` 或 `(-1,1)`；`(-1,0)` 接 `(-1,1)` 或 `(1,1)`。 -/
+31: def allowed091 : PenOnlineState → PenOnlineState → Bool
+32:   | ⟨.up, .extending⟩, ⟨.up, _⟩ => true
+33:   | ⟨.down, .extending⟩, ⟨.down, _⟩ => true
+34:   | ⟨.up, .forming⟩, ⟨.up, _⟩ => true
+35:   | ⟨.up, .forming⟩, ⟨.down, .extending⟩ => true
+36:   | ⟨.down, .forming⟩, ⟨.down, _⟩ => true
+37:   | ⟨.down, .forming⟩, ⟨.up, .extending⟩ => true
+38:   | _, _ => false
+39: 
+40: /-- 追加一根合并 K 线只走连接表一步的结构条件，读追加前后的保留分型与新根的价格，不读追加后的状态。
+41: 延伸阶段：尾端分型的中心不变；若方向仍沿旧底向上或沿旧顶向下，新根不得严格突破该底或顶。
+42: 构造阶段：追加前后都须有尾端保留分型；在此前提下，两者中心相同或新中心恰是追加前的末根时，条件为真。 -/
+43: def oneEvent091 (r : PenRule) (tie : PenTiePolicy)
+44:     (bars : List (MergedBar P)) (b : MergedBar P) (s : PenOnlineState) : Bool :=
+45:   match (penPivots r bars tie).getLast?, (penPivots r (bars ++ [b]) tie).getLast? with
+46:   | some f, some g =>
+47:     let within := match s.dir, f.kind with
+48:       | .up, .bottom => decide (f.extreme ≤ b.range.lo)
+49:       | .down, .top => decide (b.range.hi ≤ f.extreme)
+50:       | _, _ => true
+51:     (f.center == g.center && (s.phase == .forming || within)) ||
+52:       (s.phase == .forming && g.center + 1 == bars.length)
+53:   | _, _ => false
+54: 
+55: end Chan.Proofs.PenStateMachine
+56: 
+57: end
+58: 
+59: public section
+60: 
+61: namespace Chan.Proofs.PenStateMachine
+62: 
+278: /-- 若追加后的整列无包含，且追加前的笔状态有值，则追加一根后仍有状态。 -/
+279: theorem state_persists (r : PenRule) (tie : PenTiePolicy) (bars : List (MergedBar P))
+280:     (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+281:     (h : (penOnlineState r bars tie).isSome) :
+282:     (penOnlineState r (bars ++ [b]) tie).isSome := by
+283:   have _ := hfree
+284:   have hne : penOnlineState r bars tie ≠ none := Option.isSome_iff_ne_none.mp h
+285:   have hscan_ne : scanLocalFractals bars ≠ [] := by
+286:     intro hnil
+419: /-- 若追加后的整列无包含，前状态为 `(1,1)`，后状态为 `some t`，且 `oneEvent091` 为真，则 `t.dir = .up`。 -/
+420: theorem transition_from_up_extending (r : PenRule) (tie : PenTiePolicy)
+421:     (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+422:     {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.up, .extending⟩)
+423:     (ht : penOnlineState r (bars ++ [b]) tie = some t)
+424:     (hstep : oneEvent091 r tie bars b ⟨.up, .extending⟩ = true) : t.dir = .up := by
+425:   have hall := transition_allowed091 r tie bars b hfree hs ht hstep
+426:   rcases t with ⟨td, tp⟩
+427:   cases td <;> cases tp <;> simp [allowed091] at hall ⊢
+428: 
+429: /-- 若追加后的整列无包含，前状态为 `(-1,1)`，后状态为 `some t`，且 `oneEvent091` 为真，则 `t.dir = .down`。 -/
+430: theorem transition_from_down_extending (r : PenRule) (tie : PenTiePolicy)
+431:     (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+432:     {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.down, .extending⟩)
+433:     (ht : penOnlineState r (bars ++ [b]) tie = some t)
+434:     (hstep : oneEvent091 r tie bars b ⟨.down, .extending⟩ = true) : t.dir = .down := by
+435:   have hall := transition_allowed091 r tie bars b hfree hs ht hstep
+436:   rcases t with ⟨td, tp⟩
+437:   cases td <;> cases tp <;> simp [allowed091] at hall ⊢
+8282: /-! ## 输入来自包含规范化时的四条转移（第二轮草稿）
+8283: 
+8284: 第一轮冻结的四个全称命题各有反例：反例整列的极值下标与来源跨度不可能来自任何原始 K 线列的规范化输出。这里加上「整列是某条原始 K 线列的
+8285: 规范化输出」这一前提。 -/
+8286: 
+8287: theorem transition_from_up_forming_normalized (r : PenRule) (tie : PenTiePolicy)
+8288:     (bars : List (MergedBar P)) (b : MergedBar P)
+8289:     (hnorm : ∃ (policy : InitIncludePolicy) (raw : List (Bar P)),
+8290:       klineNormalize policy raw = bars ++ [b])
+8291:     {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.up, .forming⟩)
+8292:     (ht : penOnlineState r (bars ++ [b]) tie = some t) : t ≠ ⟨.down, .forming⟩ := by
+8293:   obtain ⟨policy, raw, hnorm⟩ := hnorm
+8294:   cases hf : (penPivots r bars tie).getLast? with
+8295:   | none => simp [penOnlineState, hf] at hs
+8309:       klineNormalize policy raw = bars ++ [b])
+8310:     {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.down, .forming⟩)
+8311:     (ht : penOnlineState r (bars ++ [b]) tie = some t) : t ≠ ⟨.up, .forming⟩ := by
+8312:   obtain ⟨policy, raw, hnorm⟩ := hnorm
+8313:   cases hf : (penPivots r bars tie).getLast? with
+8314:   | none => simp [penOnlineState, hf] at hs
+8315:   | some f =>
+8316:     cases hg : (penPivots r (bars ++ [b]) tie).getLast? with
+8317:     | none => simp [penOnlineState, hg] at ht
+8318:     | some g =>
+8319:       intro hteq
+8320:       subst hteq
+8321:       have hloc := tail_locality_normalized hnorm hf hg
+8326:     (tie : PenTiePolicy) (bars : List (MergedBar P)) (b : MergedBar P)
+8327:     (hnorm : ∃ (policy : InitIncludePolicy) (raw : List (Bar P)),
+8328:       klineNormalize policy raw = bars ++ [b])
+8329:     {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.up, .extending⟩)
+8330:     (ht : penOnlineState r (bars ++ [b]) tie = some t) : t ≠ ⟨.down, .forming⟩ := by
+8331:   obtain ⟨policy, raw, hnorm⟩ := hnorm
+8332:   cases hf : (penPivots r bars tie).getLast? with
+8333:   | none => simp [penOnlineState, hf] at hs
+8334:   | some f =>
+8335:     cases hg : (penPivots r (bars ++ [b]) tie).getLast? with
+8336:     | none => simp [penOnlineState, hg] at ht
+8337:     | some g =>
+8338:       intro hteq
+8348:     {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.down, .extending⟩)
+8349:     (ht : penOnlineState r (bars ++ [b]) tie = some t) : t ≠ ⟨.up, .forming⟩ := by
+8350:   obtain ⟨policy, raw, hnorm⟩ := hnorm
+8351:   cases hf : (penPivots r bars tie).getLast? with
+8352:   | none => simp [penOnlineState, hf] at hs
+8353:   | some f =>
+8354:     cases hg : (penPivots r (bars ++ [b]) tie).getLast? with
+8355:     | none => simp [penOnlineState, hg] at ht
+8356:     | some g =>
+8357:       intro hteq
+8358:       subst hteq
+8359:       have hloc := tail_locality_normalized hnorm hf hg
+8360:       have hdir := local_no_flip_to_forming r tie bars b f g hf hg hloc hs ht rfl
+8361:       cases hdir
+8362: 
+8363: end Chan.Proofs.PenStateMachine
+8364: 
+8365: end
+RhythmBasics
+20:   | .bottom, .bottom => true
+21:   | .bottom, .middle => true
+22:   | .top, .top => true
+23:   | .top, .middle => true
+24:   | .middle, .middle => true
+25:   | _, _ => false
+26: 
+27: /-- 该侧的第三类买卖点判定：上侧读第三类买点或类第三类买点，下侧读第三类卖点或类第三类卖点。 -/
+28: def thirdOn (d : Decomposition P) (side : Dir) (k : Nat) : Bool :=
+29:   match side with
+30:   | .up => isThirdBuy d k || isPseudoThirdBuy d k
+31:   | .down => isThirdSell d k || isPseudoThirdSell d k
+32: 
+33: end
+34: 
+35: private def outcomeEvent (d : Decomposition P) (z : Chan.Defs.Center P)
+36:     (side : Dir) (offset : Nat) : Option ConstructionOutcome :=
+37:   let hasThird (s : Dir) (k : Nat) : Bool :=
+38:     if 0 < d.depth then
+39:       match s with
+40:       | .up => isThirdBuy d k
+41:       | .down => isThirdSell d k
+42:     else
+43:       match s with
+44:       | .up => isPseudoThirdBuy d k
+45:       | .down => isPseudoThirdSell d k
+46:   let k := d.origin + offset
+47:   if decide (d.recent d.origin k = some z) then
+48:     match hasThird side k, hasThird side.flip k with
+49:     | true, false => some ConstructionOutcome.completed
+50:     | false, true => some ConstructionOutcome.failed
+51:     | _, _ => none
+172: /-- 若当前结局为 `some .completed` 或 `some .failed`，则同侧读数在其后直到段表末尾都不变。 -/
+173: theorem constructionOutcome?_settled (d : Decomposition P) (judge : StrengthJudge P)
+174:     (side : Dir) {c c' : Nat} (hcc : c ≤ c') (hc' : c' ≤ d.steps.length)
+175:     {o : ConstructionOutcome} (ho : o ≠ .forming)
+176:     (h : constructionOutcome? d judge side c = some o) :
+177:     constructionOutcome? d judge side c' = some o := by
+178:   have hne_c : constructionOutcome? d judge side c ≠ none := by rw [h]; simp
+179:   have hguard_c : ¬ (c < d.origin ∨ d.steps.length < c ∨ firstPoint d judge side d.origin = false) :=
+180:     mt (constructionOutcome?_eq_none_iff d judge side c).mpr hne_c
+269: /-- 结局为完成时，从起点到观察切点之间至少有一个切点满足同侧 `thirdOn`：正深度为第三类点，深度零为类第三类点。 -/
+270: theorem completed_imp_third (d : Decomposition P) (judge : StrengthJudge P)
+271:     (side : Dir) (cut : Nat)
+272:     (h : constructionOutcome? d judge side cut = some .completed) :
+273:     ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side k = true := by
+274:   have hne : constructionOutcome? d judge side cut ≠ none := by rw [h]; simp
+275:   have hguard : ¬ (cut < d.origin ∨ d.steps.length < cut ∨ firstPoint d judge side d.origin = false) :=
+316: /-- 结局为失败时，从起点到观察切点之间至少有一个切点满足反侧 `thirdOn`：正深度为第三类点，深度零为类第三类点。 -/
+317: theorem failed_imp_third (d : Decomposition P) (judge : StrengthJudge P)
+318:     (side : Dir) (cut : Nat)
+319:     (h : constructionOutcome? d judge side cut = some .failed) :
+320:     ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side.flip k = true := by
+321:   have hne : constructionOutcome? d judge side cut ≠ none := by rw [h]; simp
+322:   have hguard : ¬ (cut < d.origin ∨ d.steps.length < cut ∨ firstPoint d judge side d.origin = false) :=
+530: /-- 固定分解与力度判定，若相邻切点分别读出 `some a` 和 `some b`，则 `rhythmStep a b = true`。 -/
+531: theorem rhythm_step (d : Decomposition P) (judge : StrengthJudge P) {c : Nat}
+532:     {a b : Rhythm} (ha : rhythmAt? d judge c = some a)
+533:     (hb : rhythmAt? d judge (c + 1) = some b) : rhythmStep a b = true := by
+534:   have hb_ne : rhythmAt? d judge (c + 1) ≠ none := by rw [hb]; simp
+535:   have hle : c + 1 ≤ d.steps.length := by
+536:     by_contra hgt
+537:     have hlt : d.steps.length < c + 1 := by omega
+RhythmBlindDraft
+23:   deriving DecidableEq
+24: 
+25: /-- 盲写对撞的甲方稿：观察起点以来按时间次序确立的首个同级中枢。
+26: 甲方稿从整份中枢列表中取首个 `d.origin ≤ z.start` 的中枢；主干构造结局函数内联了相同筛选。 -/
+27: def Decomposition.inducedCenter? (d : Decomposition P) : Option (Center P) :=
+28:   (d.ledger.centers.filter fun z => decide (d.origin ≤ z.start)).head?
+29: 
+30: /-- 甲方稿检查指定侧的第三类或类第三类点，并要求该切点的最近中枢就是首个满足 `d.origin ≤ z.start` 的中枢。主干在构造结局函数内按深度选读；`outcomeEq` 比较的是最终结局。 -/
+31: def inducedThird (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+32:   (match side with
+33:     | .up => isThirdBuy d cut || isPseudoThirdBuy d cut
+34:     | .down => isThirdSell d cut || isPseudoThirdSell d cut) &&
+35:     decide ((Decomposition.inducedCenter? d).isSome ∧ d.recent d.origin cut = (Decomposition.inducedCenter? d))
+36: 
+37: /-- 盲写对撞的甲方稿：以分解观察起点为该侧第一类买卖点时，在给定观察切点读出的构造结局。
+38: 经 `outF` 映射后与主干声明 `Chan.Defs.Signal.constructionOutcome?` 相等（见下文 `outcomeEq`），主干采用 `Chan.Defs.Signal.constructionOutcome?`。 -/
+39: def constructionOutcome? (d : Decomposition P) (judge : StrengthJudge P) (side : Dir)
+40:     (cut : Nat) : Option ConstructionOutcome :=
+41:   if !firstPoint d judge side d.origin then none
+42:   else if cut < d.origin || d.steps.length < cut then none
+210: theorem rhLeft (x) : rhN (rhF x) = x := by cases x <;> rfl
+211: 
+212: /-- `rhF` 是 `rhN` 的左逆。 -/
+213: theorem rhRight (x) : rhF (rhN x) = x := by cases x <;> rfl
+214: 
+215: /-- 对任意分解、力度判定、侧与观察切点，甲方稿构造结局经 `outF` 映射后等于主干 `Chan.Defs.Signal.constructionOutcome?`。 -/
+216: theorem outcomeEq (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (k : Nat) :
+217:     (constructionOutcome? d j s k).map outF = Chan.Defs.Signal.constructionOutcome? d j s k := by
+218:   unfold constructionOutcome? Chan.Defs.Signal.constructionOutcome?
+219:   by_cases hf : firstPoint d j s d.origin = true
+220:   · by_cases he : k < d.origin
+221:     · simp [hf, he]
+241: 
+242: /-- 对任意分解、力度判定、侧与观察切点，甲方稿 `inConstruction` 等于主干 `Chan.Defs.Signal.inConstruction`。 -/
+243: theorem insideEq (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (k : Nat) :
+244:     inConstruction d j s k = Chan.Defs.Signal.inConstruction d j s k := by
+245:   unfold inConstruction Chan.Defs.Signal.inConstruction
+246:   rw [← outcomeEq]
+247:   cases constructionOutcome? d j s k with
+248:   | none => rfl
+249:   | some a => cases a <;> rfl
+250: 
+251: /-- 对任意分解、力度判定与观察切点，甲方稿三阶段经 `rhF` 映射后等于主干 `Chan.Defs.Signal.rhythmAt?`。 -/
+252: theorem rhythmEq (d : Decomposition P) (j : StrengthJudge P) (k : Nat) :
+253:     (rhythmAt? d j k).map rhF = Chan.Defs.Signal.rhythmAt? d j k := by
+254:   unfold rhythmAt? Chan.Defs.Signal.rhythmAt?
+255:   simp only [← outcomeEq]
+PenTransitionCounterexamples
+12: def formingData : List (Nat × Nat) :=
+13:   [(2,0),(0,5),(2,0),(1,0),(2,9),(0,4),
+14:    (1,0),(3,0),(4,8),(1,0),(4,9),(2,0)]
+15: 
+16: /-- 每对为点价与极值下标，列表含追加的末根。 -/
+17: def extendingData : List (Nat × Nat) :=
+18:   [(3,0),(4,2),(1,0),(4,1),(0,6),(4,0),(0,0),
+19:    (2,0),(0,5),(4,4),(0,4),(3,0),(2,0),(4,8),
+20:    (2,0),(3,0),(1,12),(2,0),(0,8),(4,9),(2,0)]
+21: 
+22: /-- 来源跨度都取 `[0,0]`，极值下标取数据中的数。`formingData` 和 `extendingData` 均含非零极值下标，因此由这两份数据生成的整列不能是规范化输出。
+23: `dual` 为真时把价格 `v` 换成 `8 - v`，下标不变。 -/
+24: def mkBars (dual : Bool) (xs : List (Nat × Nat)) : List (MergedBar Nat) :=
+25:   xs.map fun (v, i) =>
+26:     let p := if dual then 8-v else v
+27:     ⟨⟨p,p,by rfl⟩,⟨0,0,by decide⟩,i,i⟩
+28: 
+29: /-- 对自然数价格的任意合并 K 线列，若追加后的整列无包含，前状态为 `some s`，后状态为 `some u`，则 `u ≠ t`。 -/
+30: def ExcludedOnFreeInputs (s t : PenOnlineState) : Prop :=
+31:   ∀ (r : PenRule) (tie : PenTiePolicy) (bs : List (MergedBar Nat)) (b : MergedBar Nat),
+32:     IsInclusionFree (bs ++ [b]) →
+33:     ∀ {u : PenOnlineState}, penOnlineState r bs tie = some s →
+34:       penOnlineState r (bs ++ [b]) tie = some u → u ≠ t
+35: 
+36: private theorem refute {s t : PenOnlineState} {tie : PenTiePolicy}
+37:     {bs : List (MergedBar Nat)} {b : MergedBar Nat}
+38:     (h : IsInclusionFree (bs ++ [b]) ∧
+39:       penOnlineState newPenRule bs tie = some s ∧
+40:       penOnlineState newPenRule (bs ++ [b]) tie = some t) : ¬ ExcludedOnFreeInputs s t :=
+41:   fun H => H newPenRule tie bs b h.1 h.2.1 h.2.2 rfl
+42: 
+43: theorem disproof_transition_from_up_forming :
+44:     ¬ ExcludedOnFreeInputs ⟨.up, .forming⟩ ⟨.down, .forming⟩ :=
+45:   refute (tie := .preferEarlier) (bs := mkBars false formingData.dropLast)
+46:     (b := (mkBars false formingData).getLast (by decide)) (by decide)
+47: 
+48: theorem disproof_transition_from_down_forming :
+49:     ¬ ExcludedOnFreeInputs ⟨.down, .forming⟩ ⟨.up, .forming⟩ :=
+50:   refute (tie := .preferEarlier) (bs := mkBars true formingData.dropLast)
+51:     (b := (mkBars true formingData).getLast (by decide)) (by decide)
+52: 
+53: theorem disproof_transition_from_up_extending_not_down_forming :
+54:     ¬ ExcludedOnFreeInputs ⟨.up, .extending⟩ ⟨.down, .forming⟩ :=
+55:   refute (tie := .preferLater) (bs := mkBars false extendingData.dropLast)
+56:     (b := (mkBars false extendingData).getLast (by decide)) (by decide)
+57: 
+58: theorem disproof_transition_from_down_extending_not_up_forming :
+59:     ¬ ExcludedOnFreeInputs ⟨.down, .extending⟩ ⟨.up, .forming⟩ :=
+60:   refute (tie := .preferLater) (bs := mkBars true extendingData.dropLast)
+61:     (b := (mkBars true extendingData).getLast (by decide)) (by decide)
+62: 
+63: /-! ## 以原始 K 线为时钟的反例 -/
+64: 
+65: /-- 七根原始 K 线的（低，高）。 -/
+66: def word : List (Nat × Nat) :=
+67:   [(3,5),(6,6),(1,4),(3,5),(2,3),(0,3),(1,5)]
+68: 
+69: /-- 由（低，高）造原始 K 线；`dual` 为真时把价格 `v` 换成 `6 - v`。 -/
+70: def rawBar (dual : Bool) (q : Nat × Nat) : Bar Nat :=
+71:   let (a,b) := if dual then (6-q.2,6-q.1) else q
+72:   ⟨min a b,max a b,(min_le_left ..).trans (le_max_left ..)⟩
+73: 
+74: /-- 原始 K 线列的规范化输出；初始包含方向在 `dual` 为真时取向上，否则取向下。 -/
+75: def norm (dual : Bool) (xs : List (Nat × Nat)) :=
+76:   klineNormalize ⟨if dual then .up else .down⟩ (xs.map (rawBar dual))
+77: 
+78: /-- 在分型区间不重合的新笔规则、取早破平下读规范化输出的笔状态。 -/
+79: def obs (dual : Bool) (xs : List (Nat × Nat)) :=
+80:   penOnlineState (disjointFractalPenRule newPenRule) (norm dual xs) .preferEarlier
+81: 
+82: /-- 追加一根原始 K 线 `(1,6)`，状态由 `(1,1)` 变为 `(-1,0)`。 -/
+83: theorem tick_up_extending_cex :
+84:     obs false word = some ⟨.up,.extending⟩ ∧
+85:     obs false (word ++ [(1,6)]) = some ⟨.down,.forming⟩ := by decide
+86: 
+87: /-- 上一条的价格对偶：追加一根原始 K 线后，状态由 `(-1,1)` 变为 `(1,0)`。 -/
+88: theorem tick_down_extending_cex :
+89:     obs true word = some ⟨.down,.extending⟩ ∧
+90:     obs true (word ++ [(1,6)]) = some ⟨.up,.forming⟩ := by decide
+91: 
+formal_math/Chan/Defs/Signal/Rhythm.lean
+23: 对原文未明说处的取法：
+24: 1. 「该买点所引发的中枢」取 `d.ledger.centers` 中满足 `d.origin ≤ z.start` 的首个同级中枢；仅承认 `d.recent d.origin k = some z` 处针对该中枢的三类买卖点。该中枢尚未出现时处于 `forming`。
+25: 2. 构造过程取左闭右开区间：含起点 `d.origin`，不含首次第三类买卖点出现的切点本身；自该切点起结局即转入 `completed` 或 `failed`。
+26: 3. 正深度（`0 < d.depth`）读主干正式三类买卖点 `isThirdBuy` 与 `isThirdSell`；零深度（`d.depth = 0`，基底不可再分）按深度分派读主干类三类买卖点 `isPseudoThirdBuy` 与 `isPseudoThirdSell`，两档按深度互斥且不互相兜底。
+27: [108:14] 何谓底部？这里给出精确的定义，以后就不会糊涂一片了。底部都是分级别的，如果站在精确走势类型的角度，那么第一类买点出现后一直到该买点所引发的中枢第一次走出第三类买卖点前，都可以看成底部构造的过程。只不过如果是第三类卖点先出现，就意味着这底部构造失败了，反之，第三类买点意味着底部构造的最终完成并展开新的行情。当然，顶部的情况，反过来定义就是。 -/
+28: def constructionOutcome? (d : Decomposition P) (judge : StrengthJudge P)
+29:     (side : Dir) (cut : Nat) : Option ConstructionOutcome :=
+30:   if cut < d.origin || d.steps.length < cut || !firstPoint d judge side d.origin then
+31:     none
+32:   else
+33:     match (d.ledger.centers.filter fun z => decide (d.origin ≤ z.start)).head? with
+34:     | none => some .forming
+35:     | some z =>
+36:       let hasThird (s : Dir) (k : Nat) : Bool :=
+37:         if 0 < d.depth then
+38:           match s with
+39:           | .up => isThirdBuy d k
+40:           | .down => isThirdSell d k
+41:         else
+42:           match s with
+43:           | .up => isPseudoThirdBuy d k
+44:           | .down => isPseudoThirdSell d k
+45:       let hit := (List.range (cut + 1 - d.origin)).findSome? fun offset =>
+46:         let k := d.origin + offset
+47:         if decide (d.recent d.origin k = some z) then
+48:           match hasThird side k, hasThird side.flip k with
+49:           | true, false => some ConstructionOutcome.completed
+50:           | false, true => some ConstructionOutcome.failed
+51:           | _, _ => none
+52:         else none
+53:       some (hit.getD .forming)
+54: 
+55: /-- 判断观察切点 `cut` 是否落在以 `d.origin` 为该侧第一类买卖点的走势类型版构造过程之内。
+56: `inConstruction d judge side cut = true` 当且仅当 `constructionOutcome? d judge side cut = some .forming`。若 `d.origin` 是该侧第一类买卖点，则起点本身在构造过程中，所引发中枢首次出现第三类买卖点的切点及其后不在其中；若起点不是该侧第一类买卖点，则对所有切点均返回 `false`。
+57: [108:14] 何谓底部？这里给出精确的定义，以后就不会糊涂一片了。底部都是分级别的，如果站在精确走势类型的角度，那么第一类买点出现后一直到该买点所引发的中枢第一次走出第三类买卖点前，都可以看成底部构造的过程。只不过如果是第三类卖点先出现，就意味着这底部构造失败了，反之，第三类买点意味着底部构造的最终完成并展开新的行情。当然，顶部的情况，反过来定义就是。 -/
+58: def inConstruction (d : Decomposition P) (judge : StrengthJudge P)
+59:     (side : Dir) (cut : Nat) : Bool :=
+60:   constructionOutcome? d judge side cut == some .forming
+61: 
+62: /-- 走势三阶段节奏：`bottom` 为底（处在底部构造过程之内），`middle` 为连接底与顶的中间过程，`top` 为顶（处在顶部构造过程之内）。
+63: 命名避开主干已占用的 `Chan.Defs.Level.Stage`，且对应走势类型版底部与顶部构造。

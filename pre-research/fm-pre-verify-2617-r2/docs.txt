@@ -1,0 +1,24 @@
+AltBasics.lean:262　折线上连续三段值域下端点的最大值，等于首末两段下端点的最大值；三段值域上端点的最小值，等于首末两段上端点的最小值。这两个等式不要求三段有公共点。
+AltBasics.lean：去注释后逐字节相同，1 处替换重建整份文件。
+PenStateMachine.lean:42　构造阶段：追加前后都须有尾端保留分型；在此前提下，两者中心相同或新中心恰是追加前的末根时，条件为真。
+PenStateMachine.lean:278　若追加后的整列无包含，且追加前的笔状态有值，则追加一根后仍有状态。
+PenStateMachine.lean:419　若追加后的整列无包含，前状态为 `(1,1)`，后状态为 `some t`，且 `oneEvent091` 为真，则 `t.dir = .up`。
+PenStateMachine.lean:429　若追加后的整列无包含，前状态为 `(-1,1)`，后状态为 `some t`，且 `oneEvent091` 为真，则 `t.dir = .down`。
+PenStateMachine.lean:8284　第一轮冻结的四个全称命题各有反例：反例整列的极值下标与来源跨度不可能来自任何原始 K 线列的规范化输出。
+PenStateMachine.lean：去注释后逐字节相同，5 处替换重建整份文件。
+RhythmBasics.lean:172　若当前结局为 `some .completed` 或 `some .failed`，则同侧读数在其后直到段表末尾都不变。
+RhythmBasics.lean:269　结局为完成时，从起点到观察切点之间至少有一个切点满足同侧 `thirdOn`：正深度为第三类点，深度零为类第三类点。
+RhythmBasics.lean:316　结局为失败时，从起点到观察切点之间至少有一个切点满足反侧 `thirdOn`：正深度为第三类点，深度零为类第三类点。
+RhythmBasics.lean:530　固定分解与力度判定，若相邻切点分别读出 `some a` 和 `some b`，则 `rhythmStep a b = true`。
+RhythmBasics.lean：去注释后逐字节相同，4 处替换重建整份文件。
+RhythmBlindDraft.lean:26　甲方稿从整份中枢列表中取首个 `d.origin ≤ z.start` 的中枢；主干构造结局函数内联了相同筛选。
+RhythmBlindDraft.lean:30　甲方稿检查指定侧的第三类或类第三类点，并要求该切点的最近中枢就是首个满足 `d.origin ≤ z.start` 的中枢。主干在构造结局函数内按深度选读；`outcomeEq` 比较的是最终结局。
+RhythmBlindDraft.lean：去注释后逐字节相同，2 处替换重建整份文件。
+SmallModelSegs.lean：去注释后逐字节相同，0 处替换重建整份文件。
+PenStateMachineWitnesses.lean：去注释后逐字节相同，0 处替换重建整份文件。
+PenTransitionCounterexamples.lean:22　来源跨度都取 `[0,0]`，极值下标取数据中的数。`formingData` 和 `extendingData` 均含非零极值下标，因此由这两份数据生成的整列不能是规范化输出。
+PenTransitionCounterexamples.lean:29　对自然数价格的任意合并 K 线列，若追加后的整列无包含，前状态为 `some s`，后状态为 `some u`，则 `u ≠ t`。
+PenTransitionCounterexamples.lean：去注释后逐字节相同，2 处替换重建整份文件。
+RhythmWitnesses.lean：去注释后逐字节相同，0 处替换重建整份文件。
+正文:27　`RhythmBasics.lean`：PR #2607 入锁的 `Chan.Defs.Signal.constructionOutcome?`、`inConstruction`、`rhythmAt?` 上的 17 条定理：结局无值的充要条件、起点处的读数、完成或失败后直到段表末尾不变、在构造中向起点方向封闭、完成与失败分别推出同侧与反侧的 `thirdOn` 见证（正深度为第三类点，深度零为类第三类点）、两侧不同时有值、三阶段与无值各自的充要条件、起点处读底或读顶的充要条件、有阶段之后直到段表末尾都有阶段、相邻切点均有阶段时其变化落在 `rhythmStep` 内、进入中间之后直到段表末尾都是中间。
+正文:28　`RhythmBlindDraft.lean`：保留甲方稿的七个声明、四个枚举转换函数和七条定理。四条证明转换来回互逆；另外三条中，`inConstruction` 的布尔结果直接逐点相等，`constructionOutcome?`、`rhythmAt?` 的结果分别经 `Option.map outF`、`Option.map rhF` 后才与主干逐点相等。
