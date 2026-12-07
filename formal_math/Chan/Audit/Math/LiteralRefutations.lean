@@ -309,8 +309,8 @@ def b36ConfirmBarsLong : List KBar :=
 def b36FollowUpLong : List KBar :=
   [{ lo := 22, hi := 32 }, { lo := 21, hi := 31 }, { lo := 15, hi := 29 }, { lo := 0, hi := 25 }]
 
-/-- B-36 的补充见证（台账组 B-36，否定对象仍是
-`Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral` 的前提与结论）。
+/-- B-36 的补充见证（台账组 B-36，针对字面命题
+`Chan.Audit.Literal.b36_standAboveEdgeEnsuresPenBeforeFailureLiteral`，本见证满足该字面命题的前提，但不满足其结论）。
 底分型仍取 `b36K1`、`b36K2`、`b36K3`，确认段取三根 `b36ConfirmBarsLong`，
 后续段 `b36FollowUpLong` 再过三根未破底 K 线，第四根才跌破 `k2.lo = 5`。
 该见证满足前提 `b36_closedPostStandFailureTraceBool`；截断至首次破底并去掉原底分型三根后余七根，
@@ -406,8 +406,8 @@ def b38TraceSameLevelDistinct : B38SequentialCentersTrace :=
     c2Seg3 := { dir := .down, startPrice := 22, endPrice := 15, lo := 15, hi := 22 }
     c2 := { level := 1, startT := 5, endT := 8, dd := 12, zd := 15, zg := 22, gg := 24 } }
 
-/-- B-38 同级别分解链的补充见证（台账组 B-38，否定对象仍是
-`Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral` 的前提与结论）。
+/-- B-38 同级别分解链的补充见证（台账组 B-38，针对字面命题
+`Chan.Audit.Literal.b38_centerTheorem2ExhaustiveSameLevelDecompLiteral`，本见证满足该字面命题的前提，但不满足其结论）。
 轨迹 `b38TraceSameLevelDistinct` 的两枢核心分别为 `[10, 20]` 与 `[15, 22]`，四个价格指标都不同，
 桥非空；它满足前提 `b38_validSameLevelDecompChain`，而下跌、上涨、高级别三个分支都不成立
 （两核在 `[15, 20]` 有正宽重叠）。它说明
