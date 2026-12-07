@@ -1,0 +1,318 @@
+diff --git a/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean b/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean
+index 266e8f0..0589465 100644
+--- a/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean
++++ b/formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean
+@@ -6,19 +6,17 @@ public import Chan.Proofs.DivergenceLimitsSmallToBig
+ /-!
+ # #2597 二类买卖点候选入口的前缀因果性与事后谓词退化定理（Refs #2604）
+ 
+-本模块收纳票 #2597 研究稿 `Structure.lean` 第二节的 8 条定理：
++本模块收纳票 #2597 研究稿 `Structure.lean` 第二节的 8 条定理
++（`realConsolRetestJudge_causal`、`divJudge_prefix_causal`、`secondStrengthWith_core_causal`、
++`c2b_prefix_causal`、`smallDivTriggersBigTurn_false_of_oldTrend_none`、
++`turnWithoutSameLevelDiv_false_of_oldTrend_none`、`c1a_empty_tail_at_turn_none`、
++`c1a_c1b_no_post_turn_block_none`）：
+ 
+-1. `realConsolRetestJudge_causal`、`divJudge_prefix_causal`：固定分解 `d` 与配方时，
+-   两项具体回调在相关段查表成功且截至该段原始右端的前缀相等时输出相同。
+-2. `secondStrengthWith_core_causal`、`c2b_prefix_causal`：在固定同一个分解 `d`、
+-   锚前段与回试段查表成功、两条价格历史在对应原始右端前缀相等的前提下（纯序族在 `subLevelFirst`
+-   分支另假定次级锚值相等），纯序核全族与 `cfgC2b` 输出相同。
+-   上述定理不量化从两条历史各自重新重建的分解、中枢账或分析器，不主张整条塔构造链前缀不变。
+-3. `smallDivTriggersBigTurn_false_of_oldTrend_none`、`turnWithoutSameLevelDiv_false_of_oldTrend_none`、
+-   `c1a_empty_tail_at_turn_none`、`c1a_c1b_no_post_turn_block_none`：事后小转大谓词与 `cfgC1a`、
+-   `cfgC1b` 在锚点延拓为空或大级帧尚无 `oldTrend?` 时恒返回假或空。
+-   其中 `c1a_empty_tail_at_turn_none` 的证明复用主干
+-   `Chan.Proofs.DivergenceLimitsSmallToBig.smallDivTriggersBigTurn_empty_tail_false`。
++固定分解、相应配方与比较模式，并满足对应段查表及两处前缀相等时，每个纯序配置在两条历史上的结果分别相等；次级一类锚另需锚值相等。C2b 另固定规则、分析器、小层参数、规格、力度及回试配方，在两份历史和任意两尾上比较 C2b 自身。锚前段存在且拼接延拓为空时 C1a 返回空。两种事后谓词分别在其大级帧旧趋势全空前提下为假；锚前段存在、其右端已观测且拼接历史大级帧均无对应旧趋势时，C1a、C1b 均为空。
++
++上述定理不量化从两条历史各自重新重建的分解、中枢账或分析器，不主张整条塔构造链前缀不变。
++其中 `c1a_empty_tail_at_turn_none` 的证明复用主干
++`Chan.Proofs.DivergenceLimitsSmallToBig.smallDivTriggersBigTurn_empty_tail_false`。
+ -/
+ 
+ public section
+@@ -49,7 +47,7 @@ theorem realConsolRetestJudge_causal (recipe : ForceRecipe) (mode : ForceCompare
+     · simp only [hord, ↓reduceDIte]
+ 
+ /-- 来源研究稿 `Research2597/Structure.lean`（`divJudge_prefix_causal`）。
+-固定分解 `d`、中枢 `z`、下标 `i, j` 与配方时，若 `d.steps[j]? = some cSeg` 且两条历史截至
++固定分解 `d`、中枢 `z`、下标 `i, j` 与配方及比较模式时，若 `d.steps[j]? = some cSeg` 且两条历史截至
+ `cSeg.source.last` 的前缀相等，则主干 `Chan.Defs.Dynamics.divJudge` 返回值相等。 -/
+ theorem divJudge_prefix_causal (recipe : ForceRecipe) (mode : ForceCompareMode)
+     (d : Decomposition ℚ) (z : Center ℚ) (i j : Nat) (h₁ h₂ : List ℚ)
+@@ -61,9 +59,9 @@ theorem divJudge_prefix_causal (recipe : ForceRecipe) (mode : ForceCompareMode)
+   simp only [Id.run, pure, hpre]
+ 
+ /-- 来源研究稿 `Research2597/Structure.lean`（`secondStrengthWith_core_causal`）。
+-在固定同一个分解 `d`、使用 `divJudge` 与 `realConsolRetestJudge`、锚前段与回试段查表成功、
++在固定同一个分解 `d`、使用 `divJudge` 与 `realConsolRetestJudge` 并固定两者各自的配方与比较模式、锚前段与回试段查表成功、
+ `h₁` 与 `h₂` 在两处原始右端前缀相等、且在 `subLevelFirst` 分支次级锚值相等的前提下，
+-任意纯序配置 `cfg` 对任意动力学上下文 `dyn1`、`dyn2` 输出相等。
++同一纯序配置 `cfg` 在两条历史与任意动力学上下文 `dyn1`、`dyn2` 上输出相等。
+ 本定理不量化从两条历史分别重新构建的分解或分析器。 -/
+ theorem secondStrengthWith_core_causal (cfg : CoreSecondConfig)
+     (recipe cRecipe : ForceRecipe) (mode cMode : ForceCompareMode)
+@@ -126,8 +124,9 @@ theorem secondStrengthWith_core_causal (cfg : CoreSecondConfig)
+             rw [hRet]
+ 
+ /-- 来源研究稿 `Research2597/Structure.lean`（`c2b_prefix_causal`）。
+-固定同一分解 `d`、规则 `rule`、分析器 `analyse`、小层参数、规格与比较模式时，
+-若锚前段与回试段查表成功且 `h₁` 与 `h₂` 在两处原始右端前缀相等，则 `cfgC2b` 对任意 `tail₁`、`tail₂` 返回值相等。
++固定同一分解 `d`、规则 `rule`、分析器 `analyse`、小层参数、规格、比较模式及同一回试配方与比较模式，
++使用各自历史的 `realConsolRetestJudge`，若锚前段与回试段查表成功且 `h₁` 与 `h₂` 在两处原始右端前缀相等，
++则 `cfgC2b` 在两条历史与任意 `tail₁`、`tail₂` 上返回值相等。
+ 本定理不量化从两条历史分别重新构建的分解或分析器。 -/
+ theorem c2b_prefix_causal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+     (small subSince bigSince : Nat) (subSpec bigSpec : ForceSpec) (mode : ForceCompareMode)
+diff --git a/formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean b/formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean
+index 1e03d61..d3065f1 100644
+--- a/formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean
++++ b/formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean
+@@ -245,7 +245,7 @@ def secondStrengthCore (cfg : CoreSecondConfig) (d : Decomposition P) (judge : S
+       else classifySecondStrength cfg.center d side cut test firstPrice secondPrice
+     | _, _, _, _ => none
+ 
+-/-- #2597 未落地候选纯序多态布尔投影。主干现行声明为 `Chan.Defs.Signal.isSecondBuy` 与 `Chan.Defs.Signal.isSecondSell`。 -/
++/-- #2597 未落地候选纯序多态布尔投影。主干分档入口为 Chan.Defs.Signal.secondStrength?，其买卖布尔投影分别为 isSecondBuy、isSecondSell。 -/
+ def secondPointCore (cfg : CoreSecondConfig) (d : Decomposition P) (judge : StrengthJudge P)
+     (consol : RetestConsolJudge P) (subCtx? : Option (SubFirstCtx P))
+     (side : Dir) (cut : Nat) : Bool :=
+@@ -307,7 +307,7 @@ def secondStrengthWith (cfg : SecondConfig) (d : Decomposition ℚ) (judge : Str
+       else classifySecondStrength cfg.center d side cut test firstPrice secondPrice
+     | _, _, _, _ => none
+ 
+-/-- #2597 未落地候选完整参数化布尔投影。主干现行声明为 `Chan.Defs.Signal.isSecondBuy` 与 `Chan.Defs.Signal.isSecondSell`。 -/
++/-- #2597 未落地候选完整参数化布尔投影。主干分档入口为 Chan.Defs.Signal.secondStrength?，其买卖布尔投影分别为 isSecondBuy、isSecondSell。 -/
+ def secondPointWith (cfg : SecondConfig) (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+     (consol : RetestConsolJudge ℚ) (subCtx? : Option (SubFirstCtx ℚ))
+     (dynCtx? : Option DynamicsCtx) (side : Dir) (cut : Nat) : Bool :=
+@@ -326,18 +326,17 @@ end FullDefs
+ 
+ /-! ### 一般性定理依赖的具名候选配置 -/
+ 
+-/-- #2597 配置 C0：对应主干现行 `Chan.Defs.Signal.secondStrength?`（已有本级一类点之后的子入口；
+-按全称定义用途淘汰，保留原函数）。 -/
++/-- #2597 配置 C0：这是 #2597 对现行子入口的研究配置，与 Chan.Defs.Signal.secondStrength? 等值；淘汰的是它覆盖全部二类点的读法。 -/
+ def cfgC0 : CoreSecondConfig :=
+   ⟨.sameLevelFirst, .positionOnly, .requireTransition, .requirePriorCenter⟩
+ 
+ /-- #2597 配置 C1a：以事后谓词 `Chan.Defs.Dynamics.SmallDivTriggersBigTurn` 为锚、带回试门与中阴门、
+-先导枢可选（按在线入口用途淘汰，主干事后谓词照旧保留）。 -/
++先导枢可选（主干事后谓词照旧保留）。这是 #2597 未落地的研究配置，主干现行二类入口为 Chan.Defs.Signal.secondStrength?；淘汰仅针对在线用途。 -/
+ def cfgC1a : SecondConfig :=
+   ⟨.smallDivTurnExPost, .noNewExtremeOrConsolDiv, .requireTransition, .optionalPriorCenter⟩
+ 
+ /-- #2597 配置 C1b：以事后谓词 `Chan.Defs.Dynamics.TurnWithoutSameLevelDiv` 为锚、带回试门与中阴门、
+-先导枢可选（按在线入口用途淘汰，主干事后谓词照旧保留）。 -/
++先导枢可选（主干事后谓词照旧保留）。这是 #2597 未落地的研究配置，主干现行二类入口为 Chan.Defs.Signal.secondStrength?；淘汰仅针对在线用途。 -/
+ def cfgC1b : SecondConfig :=
+   ⟨.turnNoSameDivExPost, .noNewExtremeOrConsolDiv, .requireTransition, .optionalPriorCenter⟩
+ 
+diff --git a/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean b/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean
+index 2c0c851..4481b10 100644
+--- a/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean
++++ b/formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean
+@@ -2,6 +2,7 @@ module
+ 
+ public import Chan.Proofs.SecondPointCandidatesDefs
+ public import Chan.Proofs.DirectionReadersStructure
++import Chan.Proofs.SymmetryBasics
+ 
+ /-!
+ # #2597 二类买卖点候选入口的买卖镜像定理（Refs #2604）
+@@ -115,12 +116,12 @@ private theorem dualCenter_zZone_hull (z : Center P) :
+   rfl
+ 
+ private theorem gapUp_dualBar (a b : Bar P) :
+-    gapUp (dualBar a) (dualBar b) ↔ gapDown a b := by
+-  simp [gapUp, gapDown, dualBar, OrderDual.toDual_lt_toDual]
++    gapUp (dualBar a) (dualBar b) ↔ gapDown a b :=
++  Chan.Proofs.SymmetryBasics.dualBar_gapUp a b
+ 
+ private theorem gapDown_dualBar (a b : Bar P) :
+-    gapDown (dualBar a) (dualBar b) ↔ gapUp a b := by
+-  simp [gapUp, gapDown, dualBar, OrderDual.toDual_lt_toDual]
++    gapDown (dualBar a) (dualBar b) ↔ gapUp a b :=
++  Chan.Proofs.SymmetryBasics.dualBar_gapDown a b
+ 
+ private theorem classifyTrend_dual {xs : List (Seg P)} {xs' : List (Seg (OrderDual P))}
+     (b : Finished xs) (b' : Finished xs')
+diff --git a/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean b/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean
+index 49c8487..327281e 100644
+--- a/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean
++++ b/formal_math/Chan/Proofs/SecondPointCandidatesRules.lean
+@@ -20,8 +20,8 @@ import Chan.Proofs.InterfaceLaws
+    `sameLevelSearchLead1_d1_c0_c3_c1_none`、`noCap_c0_c3_c1_none`：在 `ℚ` 上、限定深度（前三者为
+    `d.depth = 1`，`noCapRule` 任意深度）且动力学上下文满足同规则前提 `hdyn` 时，
+    `secondStrength?`、`cfgC3`、`cfgC1a`、`cfgC1b` 恒为 `none`。
+-   同规则前提 `hdyn` 对 `C1a`/`C1b` 不可省去（混用其他规则分析器的反例见
+-   `ChanTest.Fm2597AuditCandidatesWitnesses.hdynMatters`）。
++   对这四条定理整体而言，至少在 `searchLead 1` 这项不能删除同规则前提 `hdyn`
++   （混用 `ruleS` 分析器的反例见 `ChanTest.Fm2597AuditCandidatesWitnesses.hdynMatters`）。
+ 4. `sameRule_c2a_none_on_three_rules`：在 `ℚ` 上、上下分解采用同规则（`sameLevelRule 0` 深度 1、
+    `sameLevelSearchLeadRule 0` 深度 1 或 `noCapRule` 任意深度）时，`cfgC2a` 与 `cfgC2aPos` 恒为 `none`。
+ 5. `seamBad` 与 `cannotExtract`：若分解在段 2 与段 3 处违反 `tower_seam_alternates` 的接缝反向条件，
+diff --git a/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean b/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean
+index 2cdde45..a483641 100644
+--- a/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean
++++ b/formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean
+@@ -9,27 +9,27 @@ public import ChanTest.Fm2597CasesAndReachWitnesses
+ /-!
+ # #2597 独审补出的三类候选入口、完整求值矩阵与边界反例见证（Refs #2604）
+ 
+-本模块收纳票 #2597 独审补证中仅供见证使用的三类并列候选入口（`fromLeave`、`Event` 与 `fromEvent`、
+-`firstAtEnd`）与 14 条见证定理：
++本模块收纳票 #2597 独审补证中仅供见证使用的三个只报有无的未落地候选入口（`fromLeave`、`fromEvent`、
++`firstAtEnd`；另含供 `fromEvent` 选择旧账事件的三值枚举 `Event`）与 14 条见证定理：
+ 
+ 1. 来自 `Audit2597.lean`（8 条）：
+    - `startTwo`：在只给两段（20 跌到 12，再回到 18）的输入 `gTwo` 上，`fromLeave 0` 报卖而 `fromLeave 1`
+      不报，研究稿 `cfgC5a`/`cfgC6` 均返回 `none`（与研究稿多给一段前史的 `dT7` 分开对照）。
+-   - `independentAnchors`：在同层、前段前缀相同的两本账上，区分 `fromEvent` 的三种独立配置
++   - `independentAnchors`：在给定同层且锚切点前段前缀相同的构造账对上，区分 `fromEvent` 的三种独立配置
+      （`.thirdSame`、`.thirdOpposite`、`.oscill`）。
+-   - `gapAnchorChoice`：离开段跳开时，比较前段收价的 `cfgC5a` 与比较离开段起价的 `fromLeave` 产生分歧。
+-   - `originIsNotEnough`：仅把 `dT6New` 的 `origin` 改为 `0` 时，`thirdPoint` 仍为 `false`（须同时改账与延伸）。
+-   - `hdynMatters`：在 `dSL1Big` 上混用 `ruleS` 事后分析器帧时，`cfgC1a` 与 `cfgC1b` 均可返回 `some .intermediate`
+-     （证同规则前提 `hdyn` 不可省略）。
+-   - `localNotAtOrigin`：`cfgC5a` 的局部锚不检查 `d.origin = cut - 2`。
+-   - `firstTrueWeak`：在恒真力度回调使本级一买为真的输入上，主干返回 `some .weak` 而 `cfgC5a` 与 `cfgC4a` 返回 `none`。
++   - `gapAnchorChoice`：在 gapD 的卖侧切点 3，前收 20、离开起价 16、回试收 18，fromLeave 为假，C5a 在两个常假回调下报中档。
++   - `originIsNotEnough`：仅将 dT6New 的 origin 改为 0，切点 10 的三买仍为假。同段表的 dT6OldWithExt 报三买；该账还改了标记、完成块和末枢延伸。
++   - `hdynMatters`：在 `dSL1Big` 上混用 `ruleS` 事后分析器帧时，`cfgC1a` 与 `cfgC1b` 均返回 `some .intermediate`
++     （至少在 `searchLead 1` 这项不能删除该前提）。
++   - `localNotAtOrigin`：仅将 dT7 的 origin 改为 0，C5a 在卖侧切点 3 仍报中档，所以 origin = cut − 2 不是报点的必要条件。
++   - `firstTrueWeak`：在 dT5 用恒真力度，切点 8 的一买为真，主干在 10 报弱档。C5a 使用 realConsolRetestJudge recipe2597 .strict hT5、C4a 使用常假回试回调时均为空。
+    - `badSeams`：十个指定构造分解均满足 `seamBad = true`，配合 `Chan.Proofs.SecondPointCandidatesRules.cannotExtract`
+      排除它们是任意正深度 `firstSegment` 塔的提取值。
+ 2. 来自 `Matrix2597.lean`（5 条）：
+    - `allRows`：核验 10 组观察输入乘 12 个具体配置的全部 120 格输出。
+    - `smallerAtEnd`：分离把直接次级一类点对齐到回试末端的 `firstAtEnd` 与把较小级别一类点对齐到前转折的 `cfgC2a`。
+-   - `contextsAreIndependent`：`cfgC2a` 有值而 `cfgC2b` 缺动力学上下文返回 `none`。
+-   - `noneEvenAfterFirst`：本级一买为真但反弹与回试同向时，主干 `secondStrength?` 仍返回 `none`。
++   - `contextsAreIndependent`：在 `dT1a` 买侧切点 10 上，仅提供 `structuralSub` 而动力学上下文取 `none` 时，`cfgC2a` 返回 `some .intermediate`，`cfgC2b` 返回 `none`。
++   - `noneEvenAfterFirst`：在反弹与回试两段均取向上 `b8T2`、力度回调恒真的构造上，本级一买为真而主干 `secondStrength?` 返回 `none`。
+    - `t1aPriceAndT4Phases`：核验 `dT1a` 回试末价 `8` 位于 `bgZ2` 核 `[13, 14]` 下方，以及 `dT4` 在切点 2、3、6 的阶段。
+ 3. 来自 `Gates2597.lean`（1 条）：
+    - `nonemptyMirror`：在 `dT7` 及其取负买例 `t7Dual` 上逐项交付 `secondStrengthWith_mirror_of_anchor` 的前提，
+@@ -37,9 +37,7 @@ public import ChanTest.Fm2597CasesAndReachWitnesses
+ 
+ ## 口径说明（以 #2597 结论为准）
+ 
+-`fromLeave`、`Event`、`fromEvent`、`firstAtEnd` 均为 #2597 未落地的候选读法，仅供见证使用，
+-只报有无不分强弱，与研究稿六个并列候选一起登记、完整性未定；主干现行声明为
+-`Chan.Defs.Signal.secondStrength?`。
++fromLeave、fromEvent、firstAtEnd 是三个只报有无的未落地候选入口；Event 是 fromEvent 选择旧账事件的三值枚举。三个入口与研究稿六个候选并列，完整性未定。主干现行入口为 Chan.Defs.Signal.secondStrength?。
+ -/
+ 
+ @[expose] public section
+@@ -98,8 +96,8 @@ theorem startTwo :
+     secondStrengthCore cfgC6 gTwo alwaysFalseJudge alwaysFalseConsol none .down 2 = none := by
+   decide +kernel
+ 
+-/-- #2597 独审补出的未落地并列候选事件锚配置枚举（三种独立配置，不是取或总阀，仅供见证）。
+-主干现行声明为 `Chan.Defs.Signal.secondStrength?`。 -/
++/-- 供 `fromEvent` 选择旧账事件的三值枚举（三种独立配置，不是取或总阀，仅供见证）。
++主干现行入口为 `Chan.Defs.Signal.secondStrength?`。 -/
+ inductive Event where
+   | thirdSame
+   | thirdOpposite
+@@ -131,8 +129,9 @@ def afterOsc : Decomposition ℚ := blank (oSteps ++ [
+   mkSegQ .down 11 13 13 11 7 8 (by decide) (by decide) (by decide) (by decide)]) 1 6 (by decide)
+ 
+ /-- 来源独审补证 `Audit2597.lean`（`independentAnchors`）。
+-区分 `fromEvent` 的三种独立事件锚配置：旧三买后跟向上离开回试时 `.thirdSame` 为真而 `.oscill` 为假；
+-旧三买后跟向下离开回试时 `.thirdOpposite` 在卖侧为真；旧震荡买点后跟两段时 `.oscill` 为真而 `.thirdSame` 为假。 -/
++在给定构造账对上区分 `fromEvent` 的三种独立事件锚配置：在 `(dT6OldWithExt, afterThird)` 买侧切点 12 上
++`.thirdSame` 为真而 `.oscill` 为假；在 `(dT6OldWithExt, afterThirdRev)` 卖侧切点 12 上 `.thirdOpposite` 为真；
++在 `(dT4, afterOsc)` 买侧切点 8 上 `.oscill` 为真而 `.thirdSame` 为假。 -/
+ theorem independentAnchors :
+     fromEvent .thirdSame 1 dT6OldWithExt afterThird .up 12 = true ∧
+     fromEvent .oscill 1 dT6OldWithExt afterThird .up 12 = false ∧
+@@ -146,8 +145,7 @@ def gapReb : Seg ℚ := mkSegQ .down 12 16 16 12 1 2 (by decide) (by decide) (by
+ def gapD : Decomposition ℚ := blank [gPrev, gapReb, gTest] 0 1 (by decide)
+ 
+ /-- 来源独审补证 `Audit2597.lean`（`gapAnchorChoice`）。
+-离开段跳开导致前段收价（`20`）与离开段起价（`16`）不同时，以离开段起价为标尺的 `fromLeave` 返回 `false`，
+-而以前段收价为标尺的 `cfgC5a` 返回 `some .intermediate`。 -/
++在 gapD 的卖侧切点 3，前收 20、离开起价 16、回试收 18，fromLeave 为假，C5a 在两个常假回调下报中档。 -/
+ theorem gapAnchorChoice :
+     fromLeave 0 gapD .down 3 = false ∧
+     secondStrengthCore cfgC5a gapD alwaysFalseJudge alwaysFalseConsol none .down 3 = some .intermediate := by
+@@ -158,8 +156,7 @@ def justOrigin (d : Decomposition ℚ) (k : Nat) (h : k ≤ d.steps.length) : De
+   { d with ledger := { d.ledger with origin := k, originBounded := h } }
+ 
+ /-- 来源独审补证 `Audit2597.lean`（`originIsNotEnough`）。
+-仅将 `dT6New` 的 `origin` 改为 `0` 时，`thirdPoint` 仍返回 `false`；
+-`dT6OldWithExt` 与 `dT6New` 同段表，还同时更改了切点标记、完成块与末枢延伸。 -/
++仅将 dT6New 的 origin 改为 0，切点 10 的三买仍为假。同段表的 dT6OldWithExt 报三买；该账还改了标记、完成块和末枢延伸。 -/
+ theorem originIsNotEnough :
+     thirdPoint (justOrigin dT6New 0 (by decide)) .up 10 = false ∧
+     thirdPoint dT6OldWithExt .up 10 = true ∧
+@@ -171,7 +168,7 @@ def foreignRule : Option SecondStrength :=
+ 
+ /-- 来源独审补证 `Audit2597.lean`（`hdynMatters`）。
+ 在 `sameLevelSearchLeadRule 1 ruleS` 深度 1 主分解 `dSL1Big` 上混用 `ruleS` 动力学上下文 `dynCtxT1aExt` 时，
+-`cfgC1a` 与 `cfgC1b` 均返回 `some .intermediate`（证明同规则前提 `hdyn` 不可从四规则恒假定理中省去）。 -/
++`cfgC1a` 与 `cfgC1b` 均返回 `some .intermediate`（至少在 `searchLead 1` 这项不能删除该前提）。 -/
+ theorem hdynMatters :
+     foreignRule = some .intermediate ∧
+     secondStrengthWith cfgC1b dSL1Big alwaysFalseJudge alwaysFalseConsol none
+@@ -179,7 +176,7 @@ theorem hdynMatters :
+   decide +kernel
+ 
+ /-- 来源独审补证 `Audit2597.lean`（`localNotAtOrigin`）。
+-当 `d.origin = 0 ≠ 3 - 2` 时，`cfgC5a` 仍返回 `some .intermediate`（证局部锚不检查 `d.origin = cut - 2`）。 -/
++仅将 dT7 的 origin 改为 0，C5a 在卖侧切点 3 仍报中档，所以 origin = cut − 2 不是报点的必要条件。 -/
+ theorem localNotAtOrigin :
+     let d := justOrigin dT7 0 (by decide)
+     d.origin ≠ 3 - 2 ∧
+@@ -187,8 +184,7 @@ theorem localNotAtOrigin :
+   decide +kernel
+ 
+ /-- 来源独审补证 `Audit2597.lean`（`firstTrueWeak`）。
+-在恒真力度回调使 `firstPoint dT5 j .up 8 = true` 的抽象输入上，
+-主干 `secondStrength?` 返回 `some .weak`，而 `cfgC5a` 与 `cfgC4a` 均返回 `none`。 -/
++在 dT5 用恒真力度，切点 8 的一买为真，主干在 10 报弱档。C5a 使用 realConsolRetestJudge recipe2597 .strict hT5、C4a 使用常假回试回调时均为空。 -/
+ theorem firstTrueWeak :
+     let j : StrengthJudge ℚ := fun _ _ _ _ => true
+     firstPoint dT5 j .up 8 = true ∧ secondStrength? dT5 j .up 10 = some .weak ∧
+@@ -263,16 +259,16 @@ theorem smallerAtEnd :
+   decide +kernel
+ 
+ /-- 来源独审补证 `Matrix2597.lean`（`contextsAreIndependent`）。
+-`cfgC2a` 与 `cfgC2b` 各自读取不同上下文：`cfgC2a` 在仅给 `structuralSub` 时返回 `some .intermediate`，
+-而 `cfgC2b` 在动力学上下文为 `none` 时返回 `none`。 -/
++在 `dT1a` 买侧切点 10 上，仅提供次级上下文 `structuralSub` 而动力学上下文为 `none` 时，
++`cfgC2a` 返回 `some .intermediate`，`cfgC2b` 返回 `none`。 -/
+ theorem contextsAreIndependent :
+     secondStrengthCore cfgC2a dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) .up 10 = some .intermediate ∧
+     secondStrengthWith cfgC2b dT1a alwaysFalseJudge alwaysFalseConsol (some structuralSub) none .up 10 = none := by
+   decide +kernel
+ 
+ /-- 来源独审补证 `Matrix2597.lean`（`noneEvenAfterFirst`）。
+-即使本级一买 `firstPoint` 为真，若后续反弹与回试方向不满足要求（两段均取向上 `b8T2`），
+-主干 `secondStrength?` 仍返回 `none`。 -/
++在反弹与回试两段均取向上 `b8T2`（`mkBigDecomp10 b8T2 b8T2 8`）且力度回调恒真的构造上，
++切点 8 的本级一买 `firstPoint` 为真，而切点 10 的主干 `secondStrength?` 返回 `none`。 -/
+ theorem noneEvenAfterFirst :
+     let d := mkBigDecomp10 b8T2 b8T2 8 (by decide)
+     let j : StrengthJudge ℚ := fun _ _ _ _ => true
+diff --git a/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean b/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean
+index cccaf4f..7c3a982 100644
+--- a/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean
++++ b/formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean
+@@ -50,10 +50,10 @@ def mkSegQ (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
+     (hle : lo ≤ hi) (hfl : f ≤ l) (hen : lo ≤ en ∧ en ≤ hi) (hex : lo ≤ ex ∧ ex ≤ hi) : Seg ℚ :=
+   Seg.ofBounds d ⟨lo, hi, hle⟩ ⟨f, l, hfl⟩ en ex hen hex
+ 
+-/-- 严格端点差力度配方（同 `Fm2556SmallToBigWitnesses.recipeS`）。 -/
++/-- 端点差力度配方，使用恒等势和 interiorOnly 端点约定；严格比较由调用方传入 .strict。 -/
+ def recipe2597 : ForceRecipe := ⟨⟨fun _ x => x⟩, .endpointDiff, .interiorOnly⟩
+ 
+-/-- 常假力度回调（用于构造无本级背驰或无力度回调的测试场景）。 -/
++/-- 恒返回 false 的力度回调，用于让构造输入不通过相应力度门。 -/
+ def alwaysFalseJudge : StrengthJudge ℚ := fun _ _ _ _ => false
+ 
+ /-- 常假回试盘整背驰回调。 -/

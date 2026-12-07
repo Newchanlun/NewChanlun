@@ -1,0 +1,19 @@
+固定分解、相应配方 Chan/Proofs/SecondPointCandidatesCausality.lean 原样 1 去反引号与换行 1
+及比较模式 Chan/Proofs/SecondPointCandidatesCausality.lean 原样 1 去反引号与换行 1
+并固定两者各自 Chan/Proofs/SecondPointCandidatesCausality.lean 原样 1 去反引号与换行 1
+同一回试配方与比较模式 Chan/Proofs/SecondPointCandidatesCausality.lean 原样 0 去反引号与换行 1
+在 gapD ChanTest/Fm2597AuditCandidatesWitnesses.lean 原样 2 去反引号与换行 2
+仅将 dT6New ChanTest/Fm2597AuditCandidatesWitnesses.lean 原样 2 去反引号与换行 2
+仅将 dT7 ChanTest/Fm2597AuditCandidatesWitnesses.lean 原样 2 去反引号与换行 2
+在 dT5 ChanTest/Fm2597AuditCandidatesWitnesses.lean 原样 2 去反引号与换行 2
+fromLeave、fromEvent ChanTest/Fm2597AuditCandidatesWitnesses.lean 原样 1 去反引号与换行 1
+端点差力度配方 ChanTest/Fm2597SmallToBigWitnesses.lean 原样 1 去反引号与换行 1
+恒返回 false ChanTest/Fm2597SmallToBigWitnesses.lean 原样 1 去反引号与换行 1
+主干分档入口为 Chan/Proofs/SecondPointCandidatesDefs.lean 原样 2 去反引号与换行 2
+这是 #2597 未落地 Chan/Proofs/SecondPointCandidatesDefs.lean 原样 2 去反引号与换行 2
+这是 #2597 对现行 Chan/Proofs/SecondPointCandidatesDefs.lean 原样 1 去反引号与换行 1
+同题公开结果直接引用 PR正文.md 原样 1 去反引号与换行 1
+下表列 78 条 PR正文.md 原样 1 去反引号与换行 1
+导入三个研究模块 PR正文.md 原样 1 去反引号与换行 1
+离开、连接方向读取器 PR正文.md 原样 1 去反引号与换行 1
+至少在 searchLead ChanTest/Fm2597AuditCandidatesWitnesses.lean 原样 0 去反引号与换行 2

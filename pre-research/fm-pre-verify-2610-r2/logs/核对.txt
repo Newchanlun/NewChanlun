@@ -1,0 +1,60 @@
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean 596 19
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean 278 8
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean 471 4
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 605 8
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 836 8
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean 331 14
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean 97 2
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean 528 10
+代码逐行相同（扣除两个指定证明和一个普通导入） formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean 662 5
+统计 {'一般行': 2786, '一般定理': 47, '一般文件': 5, '见证行': 1618, '见证定理': 31, '见证文件': 4}
+Audit2597.lean 公开 10 私有 0 类型检查 6 公理打印 10
+Matrix2597.lean 公开 5 私有 0 类型检查 0 公理打印 5
+Phase2597.lean 公开 1 私有 0 类型检查 0 公理打印 1
+Gates2597.lean 公开 3 私有 0 类型检查 0 公理打印 3
+Compatibility2597.lean 公开 3 私有 1 类型检查 0 公理打印 3
+Structure.lean 公开 38 私有 22 类型检查 0 公理打印 0
+AxiomsCheck.lean 公开 0 私有 0 类型检查 0 公理打印 56
+Defs.lean 公开 3 私有 0 类型检查 0 公理打印 0
+CasesAndWitnesses.lean 公开 15 私有 2 类型检查 0 公理打印 0
+公开表：两端与逐行配对均相符，78 行。
+私有去向 Compatibility2597.lean 18 stageAfterTwo formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean 362 stageAfterTwo
+私有去向 Structure.lean 29 ahead_dual formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 41 ahead_dual
+私有去向 Structure.lean 33 edge_dual formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 45 edge_dual
+私有去向 Structure.lean 37 dualCenter_extendsWith formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 49 dualCenter_extendsWith
+私有去向 Structure.lean 43 decide_eq_of_iff formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 55 decide_eq_of_iff
+私有去向 Structure.lean 49 dualDecomp_prices? formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 61 dualDecomp_prices?
+私有去向 Structure.lean 66 dualDecomp_recent formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 78 dualDecomp_recent
+私有去向 Structure.lean 76 dualDecomp_phaseAt formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 88 dualDecomp_phaseAt
+私有去向 Structure.lean 101 dualCenter_zZone_hull formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 113 dualCenter_zZone_hull
+私有去向 Structure.lean 106 gapUp_dualBar formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 118 gapUp_dualBar
+私有去向 Structure.lean 110 gapDown_dualBar formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 122 gapDown_dualBar
+私有去向 Structure.lean 114 classifyTrend_dual formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 126 classifyTrend_dual
+私有去向 Structure.lean 168 any_eq_of_map_eq formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 180 any_eq_of_map_eq
+私有去向 Structure.lean 185 firstExit_dual formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 197 firstExit_dual
+私有去向 Structure.lean 1245 rank_none_implies_completed_nil formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 56 rank_none_implies_completed_nil
+私有去向 Structure.lean 1265 no_trend_completed_implies_completedTurnNoDiv_false formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 76 no_trend_completed_implies_completedTurnNoDiv_false
+私有去向 Structure.lean 1287 no_trend_completed_implies_oldTrend_none formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 98 no_trend_completed_implies_oldTrend_none
+私有去向 Structure.lean 1362 sameLevel_atDepth_no_trend formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 174 sameLevel_atDepth_no_trend
+私有去向 Structure.lean 1397 sameLevelSearchLead_atDepth_no_trend formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 208 sameLevelSearchLead_atDepth_no_trend
+私有去向 Structure.lean 1453 win_start_stop_aux formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 264 win_start_stop_aux
+私有去向 Structure.lean 1482 zZone_contains_a_aux formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 293 zZone_contains_a_aux
+私有去向 Structure.lean 1518 firstBreakOrExpand?_stop_le_aux formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 329 firstBreakOrExpand?_stop_le_aux
+私有去向 Structure.lean 1800 c1_none_of_no_trend_at_depth formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 611 c1_none_of_no_trend_at_depth
+私有去向 CasesAndWitnesses.lean 926 rsSteps_observed formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean 345 mkSubConsolFrame.observed
+私有去向 CasesAndWitnesses.lean 934 rsSteps_chronological formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean 355 mkSubConsolFrame.chronological
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 41 ahead_dual formal_math/Chan/Proofs/DirectionReadersStructure.lean 187 ahead_dual
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 45 edge_dual formal_math/Chan/Proofs/DirectionReadersStructure.lean 191 edge_dual
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 49 dualCenter_extendsWith formal_math/Chan/Proofs/DirectionReadersStructure.lean 195 dualCenter_extendsWith
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 55 decide_eq_of_iff formal_math/Chan/Proofs/DirectionReadersStructure.lean 201 decide_eq_of_iff
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 61 dualDecomp_prices? formal_math/Chan/Proofs/DirectionReadersStructure.lean 207 dualDecomp_prices?
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 78 dualDecomp_recent formal_math/Chan/Proofs/DirectionReadersStructure.lean 224 dualDecomp_recent
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 88 dualDecomp_phaseAt formal_math/Chan/Proofs/DirectionReadersStructure.lean 234 dualDecomp_phaseAt
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 126 classifyTrend_dual formal_math/Chan/Proofs/DirectionReadersStructure.lean 309 classifyTrend_dual
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean 180 any_eq_of_map_eq formal_math/Chan/Proofs/DirectionReadersStructure.lean 363 any_eq_of_map_eq
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 264 win_start_stop_aux formal_math/Chan/Proofs/DirectionReadersReachability.lean 348 win_start_stop
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 293 zZone_contains_a_aux formal_math/Chan/Proofs/DirectionReadersReachability.lean 417 zZone_contains_a
+私有同题 formal_math/Chan/Proofs/SecondPointCandidatesRules.lean 329 firstBreakOrExpand?_stop_le_aux formal_math/Chan/Proofs/DirectionReadersReachability.lean 421 firstBreakOrExpand?_stop_le
+作者原日志与正文逐行相同 gate-run5.log
+作者原日志与正文逐行相同 gate-run6-r2.log
+末行及返修逐文件统计相符。

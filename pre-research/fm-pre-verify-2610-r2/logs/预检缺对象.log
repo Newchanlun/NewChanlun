@@ -1,0 +1,6 @@
+FM MODE baseline trusted=dc21f39b075fdc0d91ebd3a45318b6e5c2104220 base=dc21f39b075fdc0d91ebd3a45318b6e5c2104220 head=3a06aad51d54aea8056cec71028733f52b336a7a 受信代码取自基线
+FM RUNNER blob=ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0 from=dc21f39b075fdc0d91ebd3a45318b6e5c2104220:formal_math/verification/runner/run.py
+FM LOG precheck PRECHECK FAULT GIT a661678e15c3e567d559c4329f3785c1c7af1bf9 对象缺失
+FM STEP 1 precheck FAULT 0.3s
+FM RESULT FAULT precheck PRECHECK_EXIT
+FM FAULT precheck PRECHECK_EXIT precheck.py 预检退出 2，输出 0 行，无法解读为绿或红

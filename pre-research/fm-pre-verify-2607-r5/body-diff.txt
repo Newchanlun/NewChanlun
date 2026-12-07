@@ -1,0 +1,14 @@
+--- body-r4.txt	2026-12-07 09:01:29
++++ body-r5.txt	2026-12-07 09:01:29
+@@ -5 +5 @@
+-`git diff --numstat a12c0e897f0361073503f9b34d051be8c5631173 42fba2571d54e66ead584f25156190d3bea9fcdc` 是五个文件：
++`git diff --numstat dc21f39b075fdc0d91ebd3a45318b6e5c2104220 5a343329235c0a6e41e95e386c10f7a18feecd5d` 是五个文件：
+@@ -35,0 +36 @@
++- `5a343329235c0a6e41e95e386c10f7a18feecd5d`：主控把主干 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220` 并入，父提交依次是 `42fba2571d54e66ead584f25156190d3bea9fcdc` 与 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220`。主干从 `a12c0e897f0361073503f9b34d051be8c5631173` 到 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220` 的差分是 4 个文件：`.github/workflows/ci.yml` 与 `rust/src/` 下 3 个。这次合并由 Git 自动完成，没有手工冲突消解。
+@@ -63,0 +65,6 @@
++在 `5a343329235c0a6e41e95e386c10f7a18feecd5d` 上：
++
++- `formal_math` 子树的树对象与 `42fba2571d54e66ead584f25156190d3bea9fcdc` 上的相同（`b7c33ec50de3e8478359cfde37892d254f25179f`）；`.github/devskim-reviewed-1488.json` 的 blob 与 `42fba2571d54e66ead584f25156190d3bea9fcdc` 上的相同（`b697036d6d1b36284c66a7b9703647d59782c688`）。
++- 预检输出 `PRECHECK GREEN OK 5a343329235c0a6e41e95e386c10f7a18feecd5d role=decl`。
++- `git diff dc21f39b075fdc0d91ebd3a45318b6e5c2104220 5a343329235c0a6e41e95e386c10f7a18feecd5d | git patch-id --stable` 为 `bc53f3bb41605149674d9f6c954654bf0177e38d`，与 `git diff a12c0e897f0361073503f9b34d051be8c5631173 42fba2571d54e66ead584f25156190d3bea9fcdc` 的结果相同。
++

@@ -1,0 +1,22 @@
+3a06aad51d54aea8056cec71028733f52b336a7a
+3a06aad51d54aea8056cec71028733f52b336a7a 5dc844ce97fac1e413835bb1f2358823f597f49b dc21f39b075fdc0d91ebd3a45318b6e5c2104220
+5dc844ce97fac1e413835bb1f2358823f597f49b f91b3d5849d928479d208386f020ca1337db854e
+dc21f39b075fdc0d91ebd3a45318b6e5c2104220
+14593a383f6ef4d0ec6dcefacd25f8d3c249c734 0000000000000000000000000000000000000000
+A	formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean
+A	formal_math/Chan/Proofs/SecondPointCandidatesRules.lean
+A	formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean
+A	formal_math/ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean
+A	formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean
+A	formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean
+16	17	formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean
+5	6	formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean
+5	4	formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean
+2	2	formal_math/Chan/Proofs/SecondPointCandidatesRules.lean
+26	30	formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean
+2	2	formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean
+ 6 files changed, 56 insertions(+), 61 deletions(-)
+       0

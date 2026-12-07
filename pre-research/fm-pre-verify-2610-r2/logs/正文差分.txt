@@ -1,0 +1,189 @@
+--- ../fm-pre-verify-2610-r1/PR正文.md	2026-12-07 08:55:03
++++ PR正文.md	2026-12-07 09:19:55
+@@ -1,6 +1,6 @@
+ Part of #2604
+ 
+-本 PR 按角色 `proof` 将 #2597 研究稿（4 份 Lean 文件）与独审补证（5 份 Lean 文件）的定理与见证整理入库，新增 5 份 `formal_math/Chan/Proofs/` 模块与 4 份 `formal_math/ChanTest/` 模块，共 9 个文件、4409 行、78 条公开定理（其中一般性定理 47 条进入 `Chan/Proofs/`，见证与回归 31 条进入 `ChanTest/`）。本 PR 不修改 `formal_math/Chan/Defs/`、`Chan/Hypotheses/`、`Chan/Audit/`、`statement-lock.json`、`formalization.yaml` 与 `HISTORY.md`，受锁声明零差分。候选入口按用途分层放置：仅供见证使用的配置与补入口（`cfgC4b`、`cfgC5b`、`fromLeave`、`Event`、`fromEvent`、`firstAtEnd`）置于 `ChanTest/`，被一般性定理陈述直接依赖的参数族与具名配置置于 `Chan/Proofs/SecondPointCandidatesDefs.lean` 专属命名空间；文档串均按 #2597 结论与独审订正表口径撰写，注明为未落地的候选读法并指向主干现行声明 `Chan.Defs.Signal.secondStrength?`。
++本 PR 按角色 `proof` 将 #2597 研究稿（4 份 Lean 文件）与独审补证（5 份 Lean 文件）的定理与见证整理入库，新增 5 份 `formal_math/Chan/Proofs/` 模块与 4 份 `formal_math/ChanTest/` 模块，共 9 个文件、4404 行、78 条公开定理（其中一般性定理 47 条进入 `Chan/Proofs/`，见证与回归 31 条进入 `ChanTest/`）。本 PR 不修改 `formal_math/Chan/Defs/`、`Chan/Hypotheses/`、`Chan/Audit/`、`statement-lock.json`、`formalization.yaml` 与 `HISTORY.md`，受锁声明零差分。候选入口按用途分层放置：仅供见证使用的无中阴门配置（`cfgC4b`、`cfgC5b`）置于 `ChanTest/Fm2597SmallToBigWitnesses.lean`；三个只报有无的未落地候选入口（`fromLeave`、`fromEvent`、`firstAtEnd`）及供 `fromEvent` 选择旧账事件的三值枚举 `Event` 置于 `ChanTest/Fm2597AuditCandidatesWitnesses.lean`；被一般性定理陈述直接依赖的参数族与具名配置置于 `Chan/Proofs/SecondPointCandidatesDefs.lean` 专属命名空间。各文档串按 #2597 结论与独审订正表口径撰写，准确区分二类入口与事后锚：主干现行二类分档入口为 `Chan.Defs.Signal.secondStrength?`（其买卖布尔投影分别为 `Chan.Defs.Signal.isSecondBuy`、`Chan.Defs.Signal.isSecondSell`）；`cfgC0` 是 #2597 对现行子入口的研究配置，与 `Chan.Defs.Signal.secondStrength?` 等值；`cfgC1a`、`cfgC1b` 是分别以主干事后小转大谓词 `Chan.Defs.Dynamics.SmallDivTriggersBigTurn`、`Chan.Defs.Dynamics.TurnWithoutSameLevelDiv` 为锚的未落地研究配置，淘汰仅针对在线用途；其余研究配置与三个补入口均注明为未落地的并列候选，完整性未定。
+ 
+ ## 新增文件与公开定理数
+ 
+@@ -9,30 +9,56 @@
+ | 文件路径 | 行数 | 公开定理数 | 命名空间 |
+ | --- | ---: | ---: | --- |
+ | `formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean` | 596 | 19 | `Chan.Proofs.SecondPointCandidatesAgreement` |
+-| `formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean` | 279 | 8 | `Chan.Proofs.SecondPointCandidatesCausality` |
+-| `formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean` | 472 | 4 | `Chan.Proofs.SecondPointCandidatesDefs` |
+-| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean` | 604 | 8 | `Chan.Proofs.SecondPointCandidatesMirror` |
++| `formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean` | 278 | 8 | `Chan.Proofs.SecondPointCandidatesCausality` |
++| `formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean` | 471 | 4 | `Chan.Proofs.SecondPointCandidatesDefs` |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean` | 605 | 8 | `Chan.Proofs.SecondPointCandidatesMirror` |
+ | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean` | 836 | 8 | `Chan.Proofs.SecondPointCandidatesRules` |
+-| `formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean` | 335 | 14 | `ChanTest.Fm2597AuditCandidatesWitnesses` |
++| `formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean` | 331 | 14 | `ChanTest.Fm2597AuditCandidatesWitnesses` |
+ | `formal_math/ChanTest/Fm2597AuditPhaseAndCompatWitnesses.lean` | 97 | 2 | `ChanTest.Fm2597AuditPhaseAndCompatWitnesses` |
+ | `formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean` | 528 | 10 | `ChanTest.Fm2597CasesAndReachWitnesses` |
+ | `formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean` | 662 | 5 | `ChanTest.Fm2597SmallToBigWitnesses` |
+-| 合计（9 个文件：5 份 `Chan/Proofs/`、4 份 `ChanTest/`） | 4409 | 78（`Chan/Proofs/` 47 条、`ChanTest/` 31 条） | |
++| 合计（9 个文件：5 份 `Chan/Proofs/` 共 2786 行、4 份 `ChanTest/` 共 1618 行） | 4404 | 78（`Chan/Proofs/` 47 条、`ChanTest/` 31 条） | |
+ 
+ ## 与主干已有声明的重叠与复用对照
+ 
+-| 本 PR 声明 | 主干已有声明 | 关系说明 |
++同题公开结果直接引用；下表另列来源模块未导出的同题私有辅助及其实际处置。
++
++### 公开结果复用对照
++
++| 本 PR 声明 | 主干已有公开声明 | 关系说明 |
+ | --- | --- | --- |
+-| `Chan.Proofs.SecondPointCandidatesMirror.firstPoint_mirror` | `Chan.Proofs.DirectionReadersStructure.firstPointWith_mirror` | 主干定理量化任意读写器对 `(rLeave, rConn)`；本 PR 特化为主干现行 `firstPoint`，证明体直接调用主干 `firstPointWith_mirror` 与 `firstPointWith_main_eq` |
++| `Chan.Proofs.SecondPointCandidatesMirror.firstPoint_mirror` | `Chan.Proofs.DirectionReadersStructure.firstPointWith_mirror` | 主干定理量化任意离开、连接方向读取器及其对偶读取器；本 PR 特化为主干现行 `firstPoint`，证明体直接调用主干 `firstPointWith_mirror` 与 `firstPointWith_main_eq` |
++| `Chan.Proofs.SecondPointCandidatesMirror.dualCenter_zZone_hull`（私有辅助，第 113 行） | `Chan.Proofs.InterfaceLaws.zZone_dual` | 证明体直接引用主干公开导出投影 `zZone_dual` |
++| `Chan.Proofs.SecondPointCandidatesMirror.gapUp_dualBar`（私有辅助，第 118 行） | `Chan.Proofs.SymmetryBasics.dualBar_gapUp` | 同题公开结果，证明体直接调用 `Chan.Proofs.SymmetryBasics.dualBar_gapUp a b` |
++| `Chan.Proofs.SecondPointCandidatesMirror.gapDown_dualBar`（私有辅助，第 122 行） | `Chan.Proofs.SymmetryBasics.dualBar_gapDown` | 同题公开结果，证明体直接调用 `Chan.Proofs.SymmetryBasics.dualBar_gapDown a b` |
+ | `Chan.Proofs.SecondPointCandidatesCausality.divJudge_prefix_causal` | `Chan.Proofs.DivergenceLimitsSmallToBig.s1_with_divJudge_causal` | 主干定理证明 `firstPointWith .unwired` 的前缀因果性并内联了 `divJudge` 的等式；本 PR 将 `divJudge` 单独提出供 `secondStrengthWith_core_causal` 复用，二者不同题 |
+ | `Chan.Proofs.SecondPointCandidatesCausality.c1a_empty_tail_at_turn_none` | `Chan.Proofs.DivergenceLimitsSmallToBig.smallDivTriggersBigTurn_empty_tail_false` | 不同题；本 PR 证明体直接复用主干 `smallDivTriggersBigTurn_empty_tail_false` 导出 `cfgC1a` 返回 `none` |
+ | `Chan.Proofs.SecondPointCandidatesRules.noCap_no_trend` | `Chan.Proofs.DirectionReadersReachability.noCap_firstPoint_false` | 主干定理直接证 `firstPointWith = false`；本 PR 证 `noCapRule` 下每个完成块既非 `.uptrend` 亦非 `.downtrend`，供 `C1a`/`C1b` 的 `oldTrend? = none` 推导复用，二者不同题 |
+ | `Chan.Proofs.SecondPointCandidatesRules.sameLevel0_d1_c0_c3_c1_none` 等 4 条四规则合取定理 | `Chan.Proofs.DirectionReadersReachability` 的 4 条 `*_firstPoint_false` | 主干定理针对 `firstPointWith`；本 PR 在 `C0` 分量直接调用主干对应 `*_firstPoint_false`，并补齐 `C3`、`C1a`、`C1b` 在 `ℚ` 及同规则动力学前提 `hdyn` 下的合取结论 |
+ | `Chan.Proofs.SecondPointCandidatesRules.cannotExtract` | `Chan.Proofs.DirectionReadersStructure.tower_seam_alternates` | 不同题；本 PR 证明体直接引用主干 `tower_seam_alternates` 排除 `seamBad d = true` 的分解来自正深度 `firstSegment` 塔 |
+ 
++### 来源模块未导出的 12 处同题私有辅助对照
++
++下表行号由脚本在提交 `3a06aad51d54aea8056cec71028733f52b336a7a` 与基线 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220` 上逐项提取：
++
++| 本 PR 文件与行号（声明名） | 主干来源模块与行号（声明名） | 处置 |
++| --- | --- | --- |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:41`（`ahead_dual`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:187`（`ahead_dual`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:45`（`edge_dual`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:191`（`edge_dual`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:49`（`dualCenter_extendsWith`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:195`（`dualCenter_extendsWith`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:55`（`decide_eq_of_iff`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:201`（`decide_eq_of_iff`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:61`（`dualDecomp_prices?`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:207`（`dualDecomp_prices?`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:78`（`dualDecomp_recent`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:224`（`dualDecomp_recent`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:88`（`dualDecomp_phaseAt`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:234`（`dualDecomp_phaseAt`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:126`（`classifyTrend_dual`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:309`（`classifyTrend_dual`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:180`（`any_eq_of_map_eq`） | `formal_math/Chan/Proofs/DirectionReadersStructure.lean:363`（`any_eq_of_map_eq`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:264`（`win_start_stop_aux`） | `formal_math/Chan/Proofs/DirectionReadersReachability.lean:348`（`win_start_stop`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:293`（`zZone_contains_a_aux`） | `formal_math/Chan/Proofs/DirectionReadersReachability.lean:417`（`zZone_contains_a`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++| `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:329`（`firstBreakOrExpand?_stop_le_aux`） | `formal_math/Chan/Proofs/DirectionReadersReachability.lean:421`（`firstBreakOrExpand?_stop_le`） | 来源未导出，本文件以私有声明重证，依据 #2604 的补充裁定 |
++
+ ## 研究稿（4 份文件，56 条）与独审补证（5 份文件，22 条）去向表
+ 
+-下表由脚本从源提交 `96436e0fb5ea131756ea1af9e655d1eba9536ae1`、`221bac0dc6ce93514daeecfd2c369ab62665fdee` 与本 PR 头提交逐条提取生成（入库 78 条公开定理，研究 56 条、独审 22 条；不入库项为 1 份仅含 `#print axioms` 的抽查脚本与 5 份独审文件末尾的 `#check`、`#print axioms` 调试命令）：
++下表列 78 条公开定理。材料另有 25 条私有辅助定理，23 条保留私有名；CasesAndWitnesses 的 rsSteps_observed、rsSteps_chronological 分别内联到 mkSubConsolFrame 的 observed、chronological 字段。另省略 AxiomsCheck 的 56 次公理打印及五份补证中合计 6 次类型检查、22 次公理打印。源提交为 `96436e0fb5ea131756ea1af9e655d1eba9536ae1` 与 `221bac0dc6ce93514daeecfd2c369ab62665fdee`。
+ 
+ | 来源 | 原文件 | 原声明或条目 | 去向路径或处置 | 入库声明名或不入库理由 |
+ | --- | --- | --- | --- | --- |
+@@ -92,7 +118,7 @@
+ | 研究 | `CasesAndWitnesses.lean` | `Research2597.wit_div_c3_vs_c2a_c5a` | `formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean` | `ChanTest.Fm2597CasesAndReachWitnesses.wit_div_c3_vs_c2a_c5a` |
+ | 研究 | `CasesAndWitnesses.lean` | `Research2597.wit_div_c3_vs_c2_no_sub` | `formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean` | `ChanTest.Fm2597CasesAndReachWitnesses.wit_div_c3_vs_c2_no_sub` |
+ | 研究 | `CasesAndWitnesses.lean` | `Research2597.wit_combined_c0_plus_c5a` | `formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean` | `ChanTest.Fm2597CasesAndReachWitnesses.wit_combined_c0_plus_c5a` |
+-| 研究 | `AxiomsCheck.lean` | 无公开定理（仅 56 条 `#print axioms` 命令） | 不入库 | 研究期公理抽查脚本；主干第 5 步源码形状门限制非白名单 `#print axioms`，第 7 步 `env` 检查已覆盖包内各模块公理闭包 |
++| 研究 | `AxiomsCheck.lean` | 导入三个研究模块后打印全部 56 条公开定理的公理依赖，无公开定理 | 不入库 | 研究期公理抽查脚本；主干第 5 步源码形状门限制非白名单 `#print axioms`，第 7 步 `env` 检查已覆盖包内各模块公理闭包 |
+ | 独审 | `Audit2597.lean` | `Audit2597.startTwo` | `formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean` | `ChanTest.Fm2597AuditCandidatesWitnesses.startTwo` |
+ | 独审 | `Audit2597.lean` | `Audit2597.allWith_needPrior` | `formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean` | `Chan.Proofs.SecondPointCandidatesDefs.allWith_needPrior` |
+ | 独审 | `Audit2597.lean` | `Audit2597.independentAnchors` | `formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean` | `ChanTest.Fm2597AuditCandidatesWitnesses.independentAnchors` |
+@@ -118,16 +144,48 @@
+ | 独审 | `Audit2597.lean` | 6 条 `#check` 与 10 条 `#print axioms` 调试命令 | 不入库 | 研究审计期类型与公理打印命令；主干第 5 步源码形状门限制非白名单 `#print axioms`，第 7 步 `env` 核验公理闭包 |
+ | 独审 | `Compatibility2597.lean` | 3 条 `#print axioms` 调试命令 | 不入库 | 同上，由主干第 7 步 `env` 核验公理闭包 |
+ | 独审 | `Gates2597.lean` | 3 条 `#print axioms` 调试命令 | 不入库 | 同上，由主干第 7 步 `env` 核验公理闭包 |
+-| 独审 | `Matrix2597.lean` | 5 条 `#print axioms` 调试命令 | 不入库 | 同上，由主干第 7 步 `env` 核验公理闭包 |
++| 独审 | `Matrix2597.lean` | 5 条 `#print axioms` 调试命令（其中第 58 行 1 条位于后续 2 条定理之前） | 不入库 | 同上，由主干第 7 步 `env` 核验公理闭包 |
+ | 独审 | `Phase2597.lean` | 1 条 `#print axioms` 调试命令 | 不入库 | 同上，由主干第 7 步 `env` 核验公理闭包 |
+ 
+-## 作者提交时的绑定与七步闸门读数
++### 25 条私有辅助定理去向表
+ 
+-以下绑定与读数为作者提交时的实测值（在独立检出 `/Volumes/AgentStorage/fm/work/fm-pre-2604-land/repo` 与 Orb 原生 btrfs 独占依赖副本上执行 `formal_math/verification/runner/run.py`，角色 `proof`，验证完毕后已删除临时依赖副本）：
++下表对应第一轮核验 `私有定理去向.md`，去向行号已由脚本在提交 `3a06aad51d54aea8056cec71028733f52b336a7a` 上逐项复核（23 条保留私有名，2 条内联为字段证明，不计入 78 条公开定理）：
+ 
++| 来源 | 去向 |
++| --- | --- |
++| `Compatibility2597.lean:18:stageAfterTwo` | `formal_math/Chan/Proofs/SecondPointCandidatesAgreement.lean:362:stageAfterTwo` |
++| `Structure.lean:29:ahead_dual` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:41:ahead_dual` |
++| `Structure.lean:33:edge_dual` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:45:edge_dual` |
++| `Structure.lean:37:dualCenter_extendsWith` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:49:dualCenter_extendsWith` |
++| `Structure.lean:43:decide_eq_of_iff` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:55:decide_eq_of_iff` |
++| `Structure.lean:49:dualDecomp_prices?` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:61:dualDecomp_prices?` |
++| `Structure.lean:66:dualDecomp_recent` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:78:dualDecomp_recent` |
++| `Structure.lean:76:dualDecomp_phaseAt` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:88:dualDecomp_phaseAt` |
++| `Structure.lean:101:dualCenter_zZone_hull` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:113:dualCenter_zZone_hull` |
++| `Structure.lean:106:gapUp_dualBar` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:118:gapUp_dualBar` |
++| `Structure.lean:110:gapDown_dualBar` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:122:gapDown_dualBar` |
++| `Structure.lean:114:classifyTrend_dual` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:126:classifyTrend_dual` |
++| `Structure.lean:168:any_eq_of_map_eq` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:180:any_eq_of_map_eq` |
++| `Structure.lean:185:firstExit_dual` | `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean:197:firstExit_dual` |
++| `Structure.lean:1245:rank_none_implies_completed_nil` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:56:rank_none_implies_completed_nil` |
++| `Structure.lean:1265:no_trend_completed_implies_completedTurnNoDiv_false` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:76:no_trend_completed_implies_completedTurnNoDiv_false` |
++| `Structure.lean:1287:no_trend_completed_implies_oldTrend_none` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:98:no_trend_completed_implies_oldTrend_none` |
++| `Structure.lean:1362:sameLevel_atDepth_no_trend` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:174:sameLevel_atDepth_no_trend` |
++| `Structure.lean:1397:sameLevelSearchLead_atDepth_no_trend` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:208:sameLevelSearchLead_atDepth_no_trend` |
++| `Structure.lean:1453:win_start_stop_aux` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:264:win_start_stop_aux` |
++| `Structure.lean:1482:zZone_contains_a_aux` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:293:zZone_contains_a_aux` |
++| `Structure.lean:1518:firstBreakOrExpand?_stop_le_aux` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:329:firstBreakOrExpand?_stop_le_aux` |
++| `Structure.lean:1800:c1_none_of_no_trend_at_depth` | `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean:611:c1_none_of_no_trend_at_depth` |
++| `CasesAndWitnesses.lean:926:rsSteps_observed` | `formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean:345:mkSubConsolFrame.observed`（字段内联证明） |
++| `CasesAndWitnesses.lean:934:rsSteps_chronological` | `formal_math/ChanTest/Fm2597CasesAndReachWitnesses.lean:355:mkSubConsolFrame.chronological`（字段内联证明） |
++
++## 历史记录：首次提交（`f91b3d5849d928479d208386f020ca1337db854e`）时的绑定与七步闸门读数
++
++以下为第一次提交时的历史实测记录（在独立检出 `/Volumes/AgentStorage/fm/work/fm-pre-2604-land/repo` 与 Orb 原生 btrfs 独占依赖副本上执行 `formal_math/verification/runner/run.py`，角色 `proof`，验证完毕后已删除临时依赖副本）：
++
+ - 开工时主干提交：`dacdab9ead1f96e4abd55bf39a8cc9207fd17d37`
+-- 合并追平后的基线提交：`922986af6a5e4fe707e261bd48fec89e9b8a0c7c`
+-- 作者提交时的头提交：`f91b3d5849d928479d208386f020ca1337db854e`
++- 第一次提交时的基线提交：`922986af6a5e4fe707e261bd48fec89e9b8a0c7c`
++- 第一次提交时的分支提交：`f91b3d5849d928479d208386f020ca1337db854e`（9 个文件，+4409/-0 行）
+ - `git diff 922986af6a5e4fe707e261bd48fec89e9b8a0c7c f91b3d5849d928479d208386f020ca1337db854e | git patch-id --stable`：`c7dc1715934cc1debc7b2d8c0e2c25e991b3fd15 0000000000000000000000000000000000000000`
+ - 声明锁差分：`git diff 922986af6a5e4fe707e261bd48fec89e9b8a0c7c f91b3d5849d928479d208386f020ca1337db854e -- formal_math/statement-lock.json` 为空（0 行变更）
+ - 七步闸门退出码：`0`
+@@ -145,6 +203,49 @@
+ FM RESULT GREEN 七步全绿
+ ```
+ 
+-复核命令提示：可用 `git diff --numstat <基线> <头>` 核对 9 个文件与 4409 行；可用 `git diff --name-only <基线> <头> | xargs -I{} sh -c 'echo "$(grep -c "^theorem " {}) {}"'` 核对各文件公开定理数（合计 78 条）。
++## 第一轮核验与返修
+ 
++### 第一轮非作者核验记录
++
++- 核验绑定：`head_sha = f91b3d5849d928479d208386f020ca1337db854e`，`base_sha = 922986af6a5e4fe707e261bd48fec89e9b8a0c7c`，`base_branch = main`，`git patch-id --stable = c7dc1715934cc1debc7b2d8c0e2c25e991b3fd15`
++- 核验裁定：`BLOCK`（阻塞项 7 处，备注 2 条）
++- 报告镜像：分支 `wip/fm-pre-research-mirror`，提交 `3ffddf3df5ab860c52cc860cbdcd01e8acf6003f`，路径 `pre-research/fm-pre-verify-2610-r1/`
++
++### 返修与追平合并提交
++
++- 返修提交：`5dc844ce97fac1e413835bb1f2358823f597f49b`（改动 6 个文件，+56/-61 行；可由 `git show --numstat --format= 5dc844ce97fac1e413835bb1f2358823f597f49b` 复核）：
++  - `formal_math/Chan/Proofs/SecondPointCandidatesCausality.lean`：+16/-17 行
++  - `formal_math/Chan/Proofs/SecondPointCandidatesDefs.lean`：+5/-6 行
++  - `formal_math/Chan/Proofs/SecondPointCandidatesMirror.lean`：+5/-4 行
++  - `formal_math/Chan/Proofs/SecondPointCandidatesRules.lean`：+2/-2 行
++  - `formal_math/ChanTest/Fm2597AuditCandidatesWitnesses.lean`：+26/-30 行
++  - `formal_math/ChanTest/Fm2597SmallToBigWitnesses.lean`：+2/-2 行
++- 追平合并提交：`3a06aad51d54aea8056cec71028733f52b336a7a`（`--no-ff` 合并 `origin/main`）
++  - 第一父：`5dc844ce97fac1e413835bb1f2358823f597f49b`
++  - 第二父：`dc21f39b075fdc0d91ebd3a45318b6e5c2104220`
++
++### 返修后绑定与七步闸门实跑读数
++
++以下读数在提交 `3a06aad51d54aea8056cec71028733f52b336a7a`（基线 `dc21f39b075fdc0d91ebd3a45318b6e5c2104220`）上于 Orb 原生 btrfs 独占依赖副本实跑获得，跑完已清理临时目录：
++
++- `git diff dc21f39b075fdc0d91ebd3a45318b6e5c2104220 3a06aad51d54aea8056cec71028733f52b336a7a | git patch-id --stable`：`14593a383f6ef4d0ec6dcefacd25f8d3c249c734 0000000000000000000000000000000000000000`
++- `git diff --shortstat dc21f39b075fdc0d91ebd3a45318b6e5c2104220 3a06aad51d54aea8056cec71028733f52b336a7a`：`9 files changed, 4404 insertions(+)`（0 行删除，最大单文件 836 行）
++- `git diff dc21f39b075fdc0d91ebd3a45318b6e5c2104220 3a06aad51d54aea8056cec71028733f52b336a7a -- formal_math/statement-lock.json`：0 字节（0 行变更）
++- 七步闸门退出码：`0`
++
++```text
++FM MODE baseline trusted=dc21f39b075fdc0d91ebd3a45318b6e5c2104220 base=dc21f39b075fdc0d91ebd3a45318b6e5c2104220 head=3a06aad51d54aea8056cec71028733f52b336a7a 受信代码取自基线
++FM RUNNER blob=ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0 from=dc21f39b075fdc0d91ebd3a45318b6e5c2104220:formal_math/verification/runner/run.py
++FM STEP 1 precheck GREEN 0.7s role=proof
++FM STEP 2 fetch GREEN 1.4s 受信 840 个文件，内容 141 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
++FM STEP 3 auditor GREEN 4.8s binary=/var/tmp/fm-2604-r2-work/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369
++FM STEP 4 headers GREEN 0.1s 141 个文件头
++FM STEP 5 shape GREEN 141.2s 141 个文件分 37 组库导入，5888 条命令，130 个派生目标类节点；传递闭包 3428 个模块（含工具链）；1764 个外部模块通过 Lake 只读缓存核验
++FM STEP 6 build GREEN 96.1s 141 个模块都有产物，.lake 全部目录项合乎形状表
++FM STEP 7 env GREEN 5.9s 141 个模块，3564 条锁行
++FM RESULT GREEN 七步全绿
++```
++
++复核命令提示：可用 `git diff --numstat dc21f39b075fdc0d91ebd3a45318b6e5c2104220 3a06aad51d54aea8056cec71028733f52b336a7a` 核对 9 个文件与 4404 行；可用 `git diff --name-only dc21f39b075fdc0d91ebd3a45318b6e5c2104220 3a06aad51d54aea8056cec71028733f52b336a7a | xargs -I{} sh -c 'echo "$(grep -c "^theorem " {}) {}"'` 核对各文件公开定理数（合计 78 条）。
++
+ 作者模型：gemini-4-neon。
