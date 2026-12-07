@@ -1,0 +1,35 @@
+=== probe_01_b2_overlap.lean (sha256=cc124d29277cdd9528a10648db87c16a8f82a68309a30e79be42452947e2916e) ===
+'AuditProbe.B2_1.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral' does not depend on any axioms
+EXIT=0
+=== probe_02_b2_strict.lean (sha256=d45300748d53b7ca8b2935bb8e4bf058932f87c9631654dff34242bfbe7ba6e2) ===
+'AuditProbe.B2_2.refute_b2_reply019NoBoundaryOnlyOverlapLiteral' does not depend on any axioms
+EXIT=0
+=== probe_03_b2_lesson67.lean (sha256=bd229ab4f5048ce895c4afb0ca98b619b036d1f3b088f0efd866817271652d63) ===
+'AuditProbe.B2_3.refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral' depends on axioms: [propext]
+EXIT=0
+=== probe_04_b3_disjoint.lean (sha256=35b8fe3484030eb8a7d2ceb63d3e9d5e41bb926b24816dbdd1e51374f435f107) ===
+'AuditProbe.B3.refute_b3_literalThirdDisjointFromOscillation' depends on axioms: [propext]
+EXIT=0
+=== probe_05_b9_strokes.lean (sha256=9b6864af0d09203dbcc95cdd0bcda5f38b8e430d7399fbc9f2b9dda76f2c1ef0) ===
+'AuditProbe.B9_1.refute_b9_standardizedStrokeSegsAlwaysConnectedLiteral' depends on axioms: [propext]
+EXIT=0
+=== probe_06_b9_abstract.lean (sha256=7bbeb671bb78d9a504a72a3743f2bd7a8f495bef4b6123a1a741c88decaab1be) ===
+'AuditProbe.B9_2.refute_b9_standardizedAlwaysConnectedLiteral' does not depend on any axioms
+EXIT=0
+=== probe_07_b23_liveness.lean (sha256=359694e816ca33093ba6351660620707b915f407843d79a39cb773a165a054fd) ===
+'AuditProbe.B23.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+EXIT=0
+=== probe_08_b36_stand.lean (sha256=1da4e4ff2a1b6ea4d1f5b5c145221d5358fff4a5129c28e8fd12f0bba95522d6) ===
+'AuditProbe.B36.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral' depends on axioms: [propext]
+EXIT=0
+=== probe_09_b38_literal.lean (sha256=d9d6ea022ef37f9b1f8f3d108e5bb8673a3cdf4d8d9664b840c9c3694cafebf8) ===
+'AuditProbe.B38_1.refute_b38_centerTheorem2ExhaustiveLiteral' depends on axioms: [propext]
+EXIT=0
+=== probe_10_b38_samelevel.lean (sha256=e7cf15a3b20d50bd0245e9cb274440bc2f4adb8ff6a495cb339ce00a8c744dbd) ===
+'AuditProbe.B38_2.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral' depends on axioms: [propext]
+EXIT=0
+=== probe_11_b42_partition.lean (sha256=021411707e0a4811cc756e21e0024e4d104f2b913a5845398ea2146a0193461c) ===
+'AuditProbe.B42.refute_b42_penProofCasesPartitionLiteral' does not depend on any axioms
+EXIT=0
