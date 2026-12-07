@@ -31,6 +31,7 @@ BODY_BOUNDARY = {
     "085": (52, "上升通道下轨支持如期反弹"),
 }
 STAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2}\s+[0-9]{2}:[0-9]{2}:[0-9]{2}"
+SHORT_STAMP = rf"(?:{STAMP}|[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}\s+[0-9]{{2}}:[0-9]{{2}})"
 PAREN_STAMP = rf"[（(]\s*{STAMP}\s*[）)]"
 POST_META = r"(?:缠中说禅|标签\s*[:：]|分类\s*[:：]|本帖最后由)"
 POST_STAMP_LINE = rf"(?:{PAREN_STAMP}(?:\s*{POST_META}.*)?|{STAMP}\s*[）)])"
@@ -65,6 +66,9 @@ EDITORIAL_HEAD = re.compile(
     r")$"
 )
 SECTION_HEAD = re.compile(r"(?:#{1,6}\s+\S.*|(?:-{3,}\s*)?(?:附录|提问\s*回复|回复)[：:;；]?\s*-*)$")
+QUOTE_INTRO = re.compile(
+    r"^(?:如下|原文|原帖|原贴|引文|引用|内容|问题|疑问|附|例如|比如|摘录|回复|回答|答复|如下所[述示]|转贴|转帖)[：:]$"
+)
 MARKERS = {
     "post_header", "date", "author_byline", "questioner", "answer_separator",
     "next_boundary", "body_boundary", "corroboration", "excluded_text",
@@ -211,13 +215,78 @@ def is_same_post_byline(source, line):
     return bool(nxt_stamp and nxt_stamp.group() == prev_stamp.group())
 
 
+def norm_stamp(value):
+    return re.sub(r"\s+", " ", value.strip())
+
+
+def pure_reader_header_stamp(source, line):
+    if line is None or line < 1:
+        return None
+    s = source[line - 1].strip()
+    if not s:
+        return None
+    if is_raw_reader_head(source, line) and not is_mangled_author_head(s):
+        p_tail = reader_anchor_tail(s) or s
+        p_ts = re.search(STAMP, p_tail)
+        if p_ts:
+            after_p = p_tail[p_ts.end():].strip()
+            if not after_p or after_p == "[举报]":
+                return line, norm_stamp(p_ts.group())
+        return None
+    if re.fullmatch(rf"{STAMP}(?:\s*\[举报\])?", s):
+        p2 = prev_nonblank_index(source, line, skip_images=True)
+        if p2 is not None and is_raw_reader_head(source, p2):
+            p2_s = source[p2 - 1].strip()
+            if not is_mangled_author_head(p2_s) and not re.search(STAMP, reader_anchor_tail(p2_s) or p2_s):
+                m = re.match(STAMP, s)
+                return p2, norm_stamp(m.group())
+    return None
+
+
+def is_quoted_author_head(source, line):
+    text = source[line - 1].strip()
+    if not text or is_same_post_byline(source, line):
+        return False
+    if AUTHOR_HEAD.match(text):
+        a_m = re.search(SHORT_STAMP, AUTHOR_HEAD.match(text).group())
+        if not a_m:
+            a_m = re.match(SHORT_STAMP, following_text(source, line))
+    elif re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", text):
+        a_m = re.match(SHORT_STAMP, following_text(source, line))
+    else:
+        return False
+    if not a_m:
+        return False
+    prev_idx = prev_nonblank_index(source, line, skip_images=True)
+    outer = pure_reader_header_stamp(source, prev_idx)
+    if outer is None:
+        return False
+    return norm_stamp(a_m.group()) < outer[1]
+
+
+def quoted_author_stamp(source, line):
+    if line is None or line < 1:
+        return None
+    if is_quoted_author_head(source, line):
+        text = source[line - 1].strip()
+        m = re.search(SHORT_STAMP, text) or re.match(SHORT_STAMP, following_text(source, line))
+        return norm_stamp(m.group()) if m else None
+    s = source[line - 1].strip()
+    if re.fullmatch(rf"{STAMP}(?:\s*\[举报\])?", s):
+        p2 = prev_nonblank_index(source, line, skip_images=True)
+        if p2 is not None and is_quoted_author_head(source, p2):
+            m = re.match(STAMP, s)
+            return norm_stamp(m.group()) if m else None
+    return None
+
+
 def post_head(source, line):
     text = source[line - 1].strip()
-    if is_same_post_byline(source, line):
+    if is_same_post_byline(source, line) or is_quoted_author_head(source, line):
         return False
     if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text):
         return True
-    if text == "缠中说禅" and re.match(STAMP, following_text(source, line)):
+    if re.fullmatch(r"\*{0,2}缠中说禅\*{0,2}[：:]?", text) and re.match(STAMP, following_text(source, line)):
         return True
     if SECTION_HEAD.fullmatch(text) or EDITORIAL_HEAD.fullmatch(text):
         return True
@@ -298,7 +367,9 @@ def dash_turn_text(text):
 
 def is_raw_reader_head(source, line):
     text = source[line - 1].strip()
-    if not text or post_head(source, line) or is_same_post_byline(source, line):
+    if not text or post_head(source, line) or is_same_post_byline(source, line) or is_quoted_author_head(source, line):
+        return False
+    if QUOTE_INTRO.match(text):
         return False
     return bool(READER_HEAD.match(text) or (
         re.fullmatch(r"[^\W_]{1,24}(?:[：:]|\s*删除此人所有评论)?", text) and re.match(STAMP, following_text(source, line))
@@ -306,7 +377,7 @@ def is_raw_reader_head(source, line):
 
 
 def is_mangled_author_head(text):
-    return bool(re.match(rf"^\[?缠?中说禅(?:\s*[:：]?\s*{STAMP}|\s*[:：]?\s*$)", text))
+    return bool(re.match(rf"^\[?缠?中说[禅缠](?:\s*[:：]?\s*{STAMP}|\s*[:：]?\s*$)", text))
 
 
 def is_quoted_stamp_author_line(source, line):
@@ -317,6 +388,20 @@ def is_quoted_stamp_author_line(source, line):
     if prev_idx is None:
         return False
     return is_raw_reader_head(source, prev_idx) and not is_mangled_author_head(source[prev_idx - 1].strip())
+
+
+def reader_turn_stamp(source, line):
+    s = source[line - 1].strip()
+    tail = reader_anchor_tail(s) or s
+    m = re.search(STAMP, tail)
+    if m:
+        return norm_stamp(m.group())
+    nxt = next((j for j in range(line + 1, min(len(source) + 1, line + 3)) if source[j - 1].strip()), None)
+    if nxt is not None:
+        lead = re.match(STAMP, source[nxt - 1].strip())
+        if lead:
+            return norm_stamp(lead.group())
+    return None
 
 
 def is_quoted_reader_line(source, line):
@@ -336,14 +421,15 @@ def is_quoted_reader_line(source, line):
             if is_raw_reader_head(source, prev_idx) or is_quoted_stamp_author_line(source, prev_idx):
                 return True
         return False
-    if is_raw_reader_head(source, prev_idx):
-        p_tail = reader_anchor_tail(prev_s) or prev_s
-        p_ts = re.search(STAMP, p_tail)
-        c_ts = re.search(STAMP, text)
-        if p_ts and c_ts:
-            after_p = p_tail[p_ts.end():].strip()
-            if (not after_p or after_p == "[举报]") and re.sub(r"\s+", " ", c_ts.group()) < re.sub(r"\s+", " ", p_ts.group()):
-                return True
+    c_ts = reader_turn_stamp(source, line)
+    if not c_ts:
+        return False
+    outer = pure_reader_header_stamp(source, prev_idx)
+    if outer is not None and c_ts < outer[1]:
+        return True
+    qa_ts = quoted_author_stamp(source, prev_idx)
+    if qa_ts is not None and c_ts < qa_ts:
+        return True
     return False
 
 
@@ -391,6 +477,7 @@ def bare_stamp_boundary(source, line):
     if prev_idx is not None:
         prev = source[prev_idx - 1].strip()
         if (is_raw_reader_head(source, prev_idx) or is_quoted_stamp_author_line(source, prev_idx)
+                or is_quoted_author_head(source, prev_idx) or QUOTE_INTRO.match(prev)
                 or inline_reader(prev) or merged_reader_tail(prev)):
             return False
     return True
@@ -431,7 +518,7 @@ def commentary_line_intrusion(source, line, first):
 
 def explicit_boundary(source, line):
     text = source[line - 1].strip()
-    if not text or is_same_post_byline(source, line):
+    if not text or is_same_post_byline(source, line) or is_quoted_author_head(source, line):
         return False
     if AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text):
         return True
@@ -527,7 +614,7 @@ def unit_boundary(source, line):
 def next_boundary(source, target):
     for line in range(target + 1, len(source) + 1):
         text = source[line - 1].strip()
-        if is_same_post_byline(source, line):
+        if is_same_post_byline(source, line) or is_quoted_author_head(source, line):
             continue
         head = AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text)
         if head:
@@ -615,7 +702,7 @@ def has_prior_turn_close(source, enclosing_start, after_line, question):
 
 def valid_author_byline(source, line, text, zone, enclosing_start, question, separator):
     s = source[line - 1].strip()
-    if not s or "缠中说禅" not in text or s.startswith("![") or EDITOR_NOTE_HEAD.match(s):
+    if not s or "缠中说禅" not in text or s.startswith("![") or EDITOR_NOTE_HEAD.match(s) or is_quoted_author_head(source, line):
         return False
     if zone == "qa":
         if line > question:
@@ -624,6 +711,8 @@ def valid_author_byline(source, line, text, zone, enclosing_start, question, sep
             ah = AUTHOR_HEAD.match(s)
             return bool(ah and text in ah.group())
         if not is_header_block_line(source, enclosing_start, line):
+            return False
+        if has_prior_turn_close(source, enclosing_start, line, question):
             return False
         ah = AUTHOR_HEAD.match(s)
         if ah:
@@ -702,7 +791,11 @@ def valid_qa_date(source, line, text, enclosing_start, after_body, question, sep
             lead = re.match(STAMP, s)
             return bool(lead and text.strip("（）() \u3000\xa0") == lead.group())
         return False
-    if any(re.fullmatch(POST_STAMP_LINE, source[j - 1].strip()) for j in range(separator, line)):
+    if any(
+        re.fullmatch(POST_STAMP_LINE, source[j - 1].strip())
+        or re.search(rf"{PAREN_STAMP}\s*$", source[j - 1].strip())
+        for j in range(separator, line)
+    ):
         return False
     if re.fullmatch(POST_STAMP_LINE, s):
         m = re.search(rf"(?:{PAREN_STAMP}|{STAMP}\s*[）)]?)", s)
@@ -789,8 +882,11 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         for ln, txt in roles.get("author_byline", []):
             require(valid_author_byline(source, ln, txt, zone, enclosing_start, question, separator),
                     "author_byline 须锚定本轮作者署名位置，不能指向图片说明、问者正文或读者转引")
-        require(is_unit_opener(source, first) or first == question,
-                "答疑上下文须从本轮所属帖头或问者起始")
+        require(
+            first == question
+            or (is_unit_opener(source, first) and not has_prior_turn_close(source, enclosing_start, first, question)),
+            "答疑上下文须从本轮所属帖头或问者起始（不得借用已闭合旧帖头）",
+        )
         q_line = source[question - 1].lstrip()
         require(not (post_head(source, question) and not inline_reader(q_line)),
                 "questioner 不能使用作者帖头或区段标题")
@@ -815,6 +911,13 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                 in_answer = False
                 continue
             if reader_head(source, i) or inline_reader(stripped) or bare_stamp_boundary(source, i):
+                if not in_answer and readers and not inline_reader(stripped) and reader_head(source, readers[-1]):
+                    cur_ts = reader_turn_stamp(source, readers[-1])
+                    cand_ts = reader_turn_stamp(source, i)
+                    if cur_ts and cand_ts and cand_ts < cur_ts and (
+                        cand_ts[:10] == cur_ts[:10] or bare_stamp_boundary(source, i)
+                    ):
+                        continue
                 readers.append(i)
                 in_answer = False
             elif in_answer and dash_turn_text(line_text):
@@ -844,6 +947,14 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             )
             require(first_body is not None and question == first_body,
                     "无显式读者帖头时，questioner 须锚定本轮首个非空问句行")
+        require(
+            not any(
+                re.fullmatch(POST_STAMP_LINE, source[j - 1].strip())
+                or re.search(rf"{PAREN_STAMP}\s*$", source[j - 1].strip())
+                for j in range(separator, target)
+            ),
+            "答语首个收尾时间戳之后的新内容不得归入本轮答语",
+        )
         for ln, txt in roles.get("date", []):
             require(valid_qa_date(source, ln, txt, enclosing_start, after_body, question, separator),
                     "答疑 date 标记须锚定本轮作者、当前问者或答语收尾的可见日期时间，不能指向转引或上轮旧时间")

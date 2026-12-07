@@ -1045,25 +1045,39 @@ def run_suite(root):
                          dict(qa["demands"][0], quote="这翻倍了，第一批都是元旦前说的"))
     run("R15：046:130 无时间问者后的跨行问者时间 128 合法通过", [r46_130_qd])
 
-    # R16：按轮归属答疑日期（010:500 封堵上轮收尾 486、上帖收尾 468 与已结旧帖头 464）；识别嵌套转引读者并绑定外层真问者（039:98、067:376、019:344）；无时作者署名后的前导时间与起点无关（046:130 从 126 起读）；机检落实窗口内可见答疑日期必填（052:516、025:284、046:130，同时保留真无时轮 046:134/009:720）；并封堵合并界旧时（048:58）、带句号引用标题误作读者（052:162）与首收尾后次帖时间（016:636）。
-    r10_500_base = [marker("author_byline", 464, "缠中说禅"),
-                    marker("questioner", 490, "[匿名]"),
-                    marker("answer_separator", 498, "=============="),
-                    marker("next_boundary", 508, blog_line("010", 508))]
-    run("R16：010:500 本轮问者时间 490 合法通过",
-        [excerpt(qa, "010", 500, "qa", 464, 506, r10_500_base + [marker("date", 490, "2006-11-24 21:42:35")],
+    # R16/R17：按轮归属答疑日期与直接署名（010:500 封堵已结旧帖头 464 作直接署名/起点，以及 486/468/464 旧时间；014:296 封堵已结旧帖 268 作直接署名）；识别单行/分行/非紧邻/含旧作者署名的嵌套转引并绑定外层真问者（039:98、067:376、019:344、052:124、019:958/954、021:210、033:491）；排除「如下：」引文提示语误作问者（023:828）；无时作者署名后的前导时间与起点无关（046:130 从 126 起读）；机检落实窗口内可见答疑日期必填（052:516、025:284、046:130，同时保留真无时轮 046:134/009:720）；封堵首个收尾后新帖文字归入旧答语（016:634）、合并界旧时（048:58）与带句号引用标题误作读者（052:162）。
+    r10_500_ok_base = [marker("corroboration", 464, "缠中说禅"),
+                       marker("questioner", 490, "[匿名]"),
+                       marker("answer_separator", 498, "=============="),
+                       marker("next_boundary", 508, blog_line("010", 508))]
+    run("R16/R17：010:500 从真问者 490 起读配本轮问者时间 490 合法通过",
+        [excerpt(qa, "010", 500, "qa", 490, 506, r10_500_ok_base + [marker("date", 490, "2006-11-24 21:42:35")],
                  dict(qa["demands"][0], quote="关键是她自己的兴趣"))])
-    run("R16：010:500 本轮答语收尾时间 504 合法通过",
-        [excerpt(qa, "010", 500, "qa", 464, 506, r10_500_base + [marker("date", 504, "2006-11-24 21:57:10")],
+    run("R16/R17：010:500 从真问者 490 起读配本轮答语收尾时间 504 合法通过",
+        [excerpt(qa, "010", 500, "qa", 490, 506, r10_500_ok_base + [marker("date", 504, "2006-11-24 21:57:10")],
                  dict(qa["demands"][0], quote="关键是她自己的兴趣"))])
+    r10_500_old_byline = [marker("author_byline", 464, "缠中说禅"),
+                          marker("questioner", 490, "[匿名]"),
+                          marker("answer_separator", 498, "=============="),
+                          marker("next_boundary", 508, blog_line("010", 508))]
+    run("R17：010:500 正确提问时间 490 不能使已结旧帖头 464 的直接署名有效",
+        [excerpt(qa, "010", 500, "qa", 464, 506, r10_500_old_byline + [marker("date", 490, "2006-11-24 21:42:35")],
+                 dict(qa["demands"][0], quote="关键是她自己的兴趣"))], 1, "author_byline")
+    run("R17：010:500 改用佐证仍不得把已结旧帖头 464 作为本轮 start_line",
+        [excerpt(qa, "010", 500, "qa", 464, 506, r10_500_ok_base + [marker("date", 490, "2006-11-24 21:42:35")],
+                 dict(qa["demands"][0], quote="关键是她自己的兴趣"))], 1, "不得借用已闭合旧帖头")
+    r10_src = (ROOT / BLOG / "010-第10课.md").read_text(encoding="utf-8").splitlines()
     for bad_ln, bad_ts, desc in [
         (486, "2006-11-24 21:49:57", "上轮收尾时间 486"),
         (468, "2006-11-24 21:46:39", "上帖收尾时间 468"),
         (464, "2006-11-24 15:00:18", "已结旧帖头时间 464"),
     ]:
-        run(f"R16：010:500 {desc} 不得冒充本轮 date",
-            [excerpt(qa, "010", 500, "qa", 464, 506, r10_500_base + [marker("date", bad_ln, bad_ts)],
-                     dict(qa["demands"][0], quote="关键是她自己的兴趣"))], 1, "答疑 date")
+        ok_dt = mod.valid_qa_date(r10_src, bad_ln, bad_ts, 464, 1, 490, 498) is False
+        results.append(ok_dt)
+        print(f"{'相符' if ok_dt else '失败'}：R16/R17：010:500 {desc} valid_qa_date 必须为 False")
+        run(f"R16/R17：010:500 {desc} 与已结旧帖 464 组合拒收",
+            [excerpt(qa, "010", 500, "qa", 464, 506, r10_500_old_byline + [marker("date", bad_ln, bad_ts)],
+                     dict(qa["demands"][0], quote="关键是她自己的兴趣"))], 1)
 
     r39_98_nb = blog_line("039", 100).split("\xa0")[0].rstrip()
     for q_ln, d_ln, d_ts, exp, diag, desc in [
@@ -1154,6 +1168,131 @@ def run_suite(root):
     run("R16：016:628 首个收尾 630 之后的后帖时间 636 不得冒充本轮 date",
         [excerpt(qa, "016", 628, "qa", 622, 636, r16_628_base + [marker("date", 636, "(2006-12-15 12:26:08)")],
                  dict(qa["demands"][0], quote="谢谢，改了。"))], 1, "答疑 date")
+    run("R17：016:634 首个收尾 630 之后的后帖公告文字不得归入上一答（报 630）",
+        [excerpt(qa, "016", 634, "qa", 622, 636, r16_628_base + [marker("date", 630, "(2006-12-15 12:19:51)")],
+                 dict(qa["demands"][0], quote="别真把这里搞成股票论坛了"))], 1, "首个收尾时间戳之后的新内容")
+    run("R17：016:634 首个收尾 630 之后的后帖公告文字不得归入上一答（报 636）",
+        [excerpt(qa, "016", 634, "qa", 622, 636, r16_628_base + [marker("date", 636, "(2006-12-15 12:26:08)")],
+                 dict(qa["demands"][0], quote="别真把这里搞成股票论坛了"))], 1, "首个收尾时间戳之后的新内容")
+
+    # R17：分行嵌套转引（052:124）、引文旧作者署名（019:958/954）、引文提示语「如下：」（023:828）、已结旧帖署名（014:296）及非紧邻同日早时嵌套转引（021:210、033:491）。
+    for q_ln, q_txt, d_ln, d_ts, exp, diag, desc in [
+        (102, "[匿名]\xa0墨香小老虎", 104, "2007-05-18\xa015:35:32", 0, None, "分行嵌套外层问者 102 配时间 104 通过"),
+        (102, "[匿名]\xa0墨香小老虎", 100, "2007-05-18 15:47:39", 0, None, "分行嵌套外层问者 102 配作者时间 100 通过"),
+        (106, "两只老虎", 108, "2007-05-18\xa015:14:59", 1, "当前问答轮", "分行嵌套内层被引者 106 配旧时间 108 拒收"),
+        (102, "[匿名]\xa0墨香小老虎", 108, "2007-05-18\xa015:14:59", 1, "答疑 date", "外层问者 102 不得借用内层旧时间 108"),
+    ]:
+        r52_124 = excerpt(qa, "052", 124, "qa", 98, 124,
+                          [marker("author_byline", 98, "缠中说禅"),
+                           marker("questioner", q_ln, q_txt),
+                           marker("answer_separator", 122, "="),
+                           marker("date", d_ln, d_ts),
+                           marker("next_boundary", 126, "缠中说禅：")],
+                          dict(qa["demands"][0], quote="应该把做错的原因找出来"))
+        run(f"R17：052:124 {desc}", [r52_124], exp, diag)
+
+    run("R17：019:958 引文旧作者署名 938 不截断真问者 936",
+        [excerpt(qa, "019", 958, "qa", 936, 962,
+                 [marker("corroboration", 920, "(2007-01-04 16:01:37)"),
+                  marker("questioner", 936, "[匿名]"),
+                  marker("date", 936, "2007-01-04 16:12:14"),
+                  marker("answer_separator", 956, "===="),
+                  marker("next_boundary", 964, blog_line("019", 964))],
+                 dict(qa["demands"][0], quote="千万要养成好习惯"))])
+    run("R17：019:958 引文内层读者 940 配旧时间不得顶替真问者 936",
+        [excerpt(qa, "019", 958, "qa", 938, 962,
+                 [marker("corroboration", 920, "(2007-01-04 16:01:37)"),
+                  marker("questioner", 940, "[匿名]"),
+                  marker("date", 940, "2007-01-04 15:55:13"),
+                  marker("answer_separator", 956, "===="),
+                  marker("next_boundary", 964, blog_line("019", 964))],
+                 dict(qa["demands"][0], quote="千万要养成好习惯"))], 1)
+    run("R17：019:954 不得拿引文旧署名 938 作唯一 author_byline 把读者反馈归为作者答语",
+        [excerpt(qa, "019", 954, "qa", 938, 954,
+                 [marker("author_byline", 938, "缠中说禅"),
+                  marker("questioner", 940, "[匿名]"),
+                  marker("date", 938, "2007-01-04 16:01:37"),
+                  marker("answer_separator", 952, "=========="),
+                  marker("next_boundary", 956, "====")],
+                 dict(qa["demands"][0], quote="经缠姐这么一说，我算是明白了"))], 1, "author_byline")
+
+    run("R17：023:828 引文提示语「如下：」812 与旧时间 814 不截断真问者 808",
+        [excerpt(qa, "023", 828, "qa", 808, 832,
+                 [marker("corroboration", 830, "(2007-01-16 16:53:57)"),
+                  marker("questioner", 808, "[匿名]\xa0新年好"),
+                  marker("date", 808, "2007-01-16 16:45:41"),
+                  marker("answer_separator", 826, "==="),
+                  marker("next_boundary", 834, blog_line("023", 834))],
+                 dict(qa["demands"][0], quote="12月4到28号，三段一目了然。"))])
+    run("R17：023:828 不得把「如下：」812 当问者并借用前一日时间 814",
+        [excerpt(qa, "023", 828, "qa", 812, 832,
+                 [marker("corroboration", 830, "(2007-01-16 16:53:57)"),
+                  marker("questioner", 812, "如下："),
+                  marker("date", 814, "2007-01-15 21:48:02"),
+                  marker("answer_separator", 826, "==="),
+                  marker("next_boundary", 834, blog_line("023", 834))],
+                 dict(qa["demands"][0], quote="12月4到28号，三段一目了然。"))], 1, "当前问答轮")
+
+    run("R17：014:296 不得以已闭合旧帖 268 作本轮唯一直接署名（配真时间 290）",
+        [excerpt(qa, "014", 296, "qa", 268, 300,
+                 [marker("author_byline", 268, "缠中说禅"),
+                  marker("questioner", 290, "[匿名]"),
+                  marker("date", 290, "2006-12-05 13:15:51"),
+                  marker("answer_separator", 294, "======="),
+                  marker("next_boundary", 302, blog_line("014", 302))],
+                 dict(qa["demands"][0], quote="在周线上,失败的例子还真不好找"))], 1, "author_byline")
+    run("R17：014:296 不得以已闭合旧帖 268 作直接署名配旧时间 268",
+        [excerpt(qa, "014", 296, "qa", 268, 300,
+                 [marker("author_byline", 268, "缠中说禅"),
+                  marker("questioner", 290, "[匿名]"),
+                  marker("date", 268, "2006-12-01 15:02:23"),
+                  marker("answer_separator", 294, "======="),
+                  marker("next_boundary", 302, blog_line("014", 302))],
+                 dict(qa["demands"][0], quote="在周线上,失败的例子还真不好找"))], 1, "author_byline")
+    run("R17：014:296 从真问者 290 起读并以 268 作窗口外待核佐证合法通过",
+        [excerpt(qa, "014", 296, "qa", 290, 300,
+                 [marker("corroboration", 268, "缠中说禅"),
+                  marker("questioner", 290, "[匿名]"),
+                  marker("date", 290, "2006-12-05 13:15:51"),
+                  marker("answer_separator", 294, "======="),
+                  marker("next_boundary", 302, blog_line("014", 302))],
+                 dict(qa["demands"][0], quote="在周线上,失败的例子还真不好找"))])
+
+    r21_210_nb = blog_line("021", 216)
+    run("R17：021:210 非紧邻同日自引 204 不顶替外层真问者 200",
+        [excerpt(qa, "021", 210, "qa", 200, 214,
+                 [marker("corroboration", 212, "(2007-01-09 21:41:07)"),
+                  marker("questioner", 200, "[匿名]\xa0舍小赢大"),
+                  marker("date", 200, "2007-01-09 21:32:50"),
+                  marker("answer_separator", 208, "==="),
+                  marker("next_boundary", 216, r21_210_nb)],
+                 dict(qa["demands"][0], quote="要学会从大角度看问题"))])
+    run("R17：021:210 不得以同日更早自引 204 冒充当前问者",
+        [excerpt(qa, "021", 210, "qa", 204, 214,
+                 [marker("corroboration", 212, "(2007-01-09 21:41:07)"),
+                  marker("questioner", 204, "[匿名]\xa0舍小赢大"),
+                  marker("date", 204, "2007-01-09 16:38:14"),
+                  marker("answer_separator", 208, "==="),
+                  marker("next_boundary", 216, r21_210_nb)],
+                 dict(qa["demands"][0], quote="要学会从大角度看问题"))], 1, "当前问答轮")
+
+    r33_491_nb = blog_line("033", 493)
+    run("R17：033:491 非紧邻同日转引 481 不顶替外层真问者 473",
+        [excerpt(qa, "033", 491, "qa", 473, 491,
+                 [marker("corroboration", 471, "2007-03-06 15:55:07"),
+                  marker("questioner", 473, "[匿名]\xa0无限"),
+                  marker("date", 475, "2007-03-06\xa015:52:31"),
+                  marker("answer_separator", 491, "=="),
+                  marker("next_boundary", 493, r33_491_nb)],
+                 dict(qa["demands"][0], quote="都跟着金融股涨了，他们不涨时，什么股涨？"))])
+    run("R17：033:491 不得以同日更早转引 481 冒充当前问者",
+        [excerpt(qa, "033", 491, "qa", 481, 491,
+                 [marker("corroboration", 471, "2007-03-06 15:55:07"),
+                  marker("questioner", 481, "两只老虎"),
+                  marker("date", 483, "2007-03-06\xa015:25:30"),
+                  marker("answer_separator", 491, "=="),
+                  marker("next_boundary", 493, r33_491_nb)],
+                 dict(qa["demands"][0], quote="都跟着金融股涨了，他们不涨时，什么股涨？"))], 1, "当前问答轮")
 
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
