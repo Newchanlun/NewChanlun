@@ -1,0 +1,20 @@
+Chan.Proofs.RealEndpoints.SameDirRange.{u} {P : Type u} [LinearOrder P] (xs ys : List (Chan.Defs.Alt.Seg P)) : Prop
+Chan.Proofs.RealEndpoints.canSeedCenter_eq_of_sameDirRange.{u} {P : Type u} [LinearOrder P]
+  {xs ys : List (Chan.Defs.Alt.Seg P)} (h : Chan.Proofs.RealEndpoints.SameDirRange xs ys) (i : ℕ) :
+  Chan.Defs.Center.CanSeedCenter xs i = Chan.Defs.Center.CanSeedCenter ys i
+Chan.Proofs.RealEndpoints.window?_zZone_eq_of_sameDirRange.{u} {P : Type u} [LinearOrder P]
+  {xs ys : List (Chan.Defs.Alt.Seg P)} (h : Chan.Proofs.RealEndpoints.SameDirRange xs ys) (i j : ℕ) :
+  (Chan.Defs.Center.window? xs i j).isSome = (Chan.Defs.Center.window? ys i j).isSome ∧
+    ∀ (z1 z2 : Chan.Defs.Center P),
+      Chan.Defs.Center.window? xs i j = some z1 →
+        Chan.Defs.Center.window? ys i j = some z2 →
+          Chan.Proofs.RealEndpoints.SameCenterDR z1 z2 ∧ z1.core = z2.core ∧ z1.zone = z2.zone ∧ z1.zZone = z2.zZone
+Chan.Proofs.DirectionReadersStructure.dir_flip_flip (x : Chan.Defs.Alt.Dir) : x.flip.flip = x
+Chan.Defs.Center.thirdBuyEvent.{u_1} {P : Type u_1} [LinearOrder P] (z : Chan.Defs.Center P)
+  (leave back : Chan.Defs.Alt.Seg P) : Prop
+Chan.Defs.Center.thirdSellEvent.{u_1} {P : Type u_1} [LinearOrder P] (z : Chan.Defs.Center P)
+  (leave back : Chan.Defs.Alt.Seg P) : Prop
+Chan.Defs.Center.thirdAt.{u_1} {P : Type u_1} [LinearOrder P] (z : Chan.Defs.Center P) (d : Chan.Defs.Alt.Dir)
+  (xs : List (Chan.Defs.Alt.Seg P)) (k : ℕ) : Bool
+Chan.Proofs.InterfaceLaws.emb_lt_iff.{u_1, u_2} {A : Type u_2} {B : Type u_1} [LinearOrder A] [LinearOrder B]
+  (f : Chan.Defs.Path.OrderEmb A B) (a b : A) : f.apply a < f.apply b ↔ a < b

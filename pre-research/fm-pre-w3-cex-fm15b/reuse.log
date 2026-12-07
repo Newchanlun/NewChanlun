@@ -1,0 +1,5 @@
+独立宇宙签名不能直接引用同宇宙原理
+../../Reuse.lean:10:0: warning: declaration uses `sorry`
+../../Reuse.lean:13:2: warning: Unused tactic linter: `trace "独立宇宙签名不能直接引用同宇宙原理"` does not change the goal.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`

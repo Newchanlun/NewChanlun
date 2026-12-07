@@ -33,3 +33,18 @@ OrbStack Linux，Lean 4.36.0。依赖金源 `/Volumes/AgentStorage/fm/cache-2579
 |27|`withSource_zig`|7|1,386|1,386|aesop|可冻结。同时保持几何起点与终点；不是段记录相等。|
 |30|`zigStart_mem_range`|5、6|462|462|无|可冻结。上下界含等号，私有同题 Chan.Proofs.CleanSplit.zigStart_mem_range。|
 |31|`zigEnd_mem_range`|5、6|462|462|无|可冻结。上下界含等号，私有同题 Chan.Proofs.CleanSplit.zigEnd_mem_range。|
+|17|`altSeq_ext`|4|743,643|495,767|无|可冻结。组成序列的唯一数据为 items，交替证明无关；同表重新构造与不同表对照。|
+|18|`dualAltSeq_length`|4|247,881|247,881|无|可冻结。可展开成 List.length_map；非空也可达。ChanTest.Closeout2320Regressions.w4_empty_direction 仅为空表。|
+|19|`altSeq_mapEmb_length`|4|2,263,276|2,263,276|无|可冻结。可展开成 List.length_map，且返回值本身携带交替证明。|
+|20|`dualAltSeq_dualAltSeq`|4|247,881|247,881|无|可冻结。比较整序列，覆盖空序列和非空两方向；表上逐段对合。|
+|21|`altSeq_mapEmb_dualAltSeq`|4|2,263,276|2,263,276|无|可冻结。换价与对偶在整表上交换，返回对象不是长度投影。|
+|22|`altSeq_adjacent_dir`|4|1,487,286|727,368|无|可冻结。相邻下标均存在才判，后继方向是前向的反向。List.isChain_iff_getElem 给出邻位关系。|
+|23|`altSeq_dir_eq_iff_parity`|4|8,923,716|3,854,532|无|可冻结。两个有效下标可同、可逆序；同向和反向均有。私有 Chan.Proofs.DirectionReadersStructure.altSeq_dir_period 是位移版。|
+|32|`zigzag_adjacent_overlaps`|5、6|497,946|241,404|无|可冻结。相邻几何共端给出实际公共价，不要求入口出口相等。|
+|33|`zigzag_triple_bounds`|5、6|497,946|158,494|无|可冻结。比较上下界本身；公共交为空时也检验两条等式。|
+|34|`zigzag_triple_overlaps_iff`|5、6|497,946|158,494|无|可冻结。有交、无交、只触一个价都出现；没有把同向三段误当输入。|
+|35|`zigzag_triple_overlaps_iff_up`|5、6|497,946|79,247|无|可冻结。向上首段，p₀ ≤ p₃；等号属于有交。|
+|36|`zigzag_triple_overlaps_iff_down`|5、6|497,946|79,247|无|可冻结。向下首段，p₃ ≤ p₀；不等方向正确。|
+|28|`withSource_alternating`|7|1,675,861|1,675,861|无|可冻结。改写保持已交替的列表；原文给单向保持，非交替的列表不是有效前提。|
+|29|`withSource_joined`|7|216,961|216,961|无|可冻结。改写保持已共端的列表；没有交替前提，故也检查同向列表。原文为单向保持。|
+|37|`nonzigzag_endpoint_criterion_fails`|8|3,596,859|359,478|无|须改。原存在式有见证，但没有真实共端、非极值或实际第四端价的条件，无关跳空亦能过。属 (c)，不是对存在命题的否证。|

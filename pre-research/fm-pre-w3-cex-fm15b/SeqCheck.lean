@@ -6,7 +6,7 @@ def seqCheck {k : Nat} (ss : List (AltSeq (Fin k))) : Counts := Id.run do
   let mut t := init
   for s in ss do
     let xs := s.items
-    -- 检查 h 为真时唯一的数据候选，另用相反起向（空表用自身）检验 h 的筛选。
+    -- 检查相同 items 的重新封装、双重对偶像，另用空表检验 h 对不同表的筛选。
     for b in [AltSeq.mk xs (by exact s.alternating), AltSeq.mapEmb embUndual (dualAltSeq (dualAltSeq s)), ⟨[],by simp⟩] do
       t := put t 17 (if xs = b.items then some (decide (s = b)) else none)
     t := put t 18 (decide ((dualAltSeq s).items.length = xs.length))

@@ -38,7 +38,7 @@ out("\n第一次运行在第 5 步发现另一任务启动闸门，按串行要�
 out("")
 out("**第 2、3 项：类型、定义体、公理和禁用构造。** 从冻结提交 `907fe04797fb00ff48ff659ed9ff2a50e3008b4b` 重新提取五份原稿，只给命名空间加隔离前缀。用[第二轮比对程序](https://github.com/Newchanlun/NewChanlun/blob/d681176ca940b7e95dc28deec176ff1f600b6c6b/pre-research/fm-pre-verify-2600-r2/OriginalCompare.lean)对照本轮构建产物：逐名核对宇宙参数个数，重命名宇宙参数后用 Lean `isDefEq` 比较完整类型。133 条定理及 16 个辅助定义的类型全部核同，16 个定义体也全部核同，清单外公开声明为 0。对 133 条定理逐条执行 `#print axioms`：5 条不依赖公理，其余 128 条只用到 `propext`、`Classical.choice`、`Quot.sound`。五个候选源文件中 `sorry`、`admit`、`native_decide`、`axiom`、`unsafe`、`implemented_by`、`partial`、`extern`、`set_option`、`#eval` 均为零命中。")
 out("")
-out("**第 6 项：父提交、合并树与原始差分。** 以下依次记第三轮、第一次追平、第二次追平的基线和头为 `B0/H0`、`B1/H1`、`B2/H2`。每行依次是 `git rev-list --parents -1` 输出的合并提交、第一父、第二父：")
+out("**第 6 项：父提交、合并树与原始差分。** 以下依次记第三轮、第一次追平、第二次追平的基线和头为 `B0/H0`、`B1/H1`、`B2/H2`。B0 为 `cf482eae3b411769f6e7de4813453fdbf59e94ec`。每行依次是 `git rev-list --parents -1` 输出的合并提交、第一父、第二父：")
 out("\n```text")
 for s in rows:
     if s.startswith("git rev-list --parents -1 "): out(s.removeprefix("git rev-list --parents -1 "))
@@ -63,8 +63,9 @@ out("\nOrb 对两次追平分别运行基线的 `precheck.py <repo> B H proof/fm
 out("\n第二条正文所列命令，在 H2 的导出源码上用 Orb 断网沙箱和只读依赖复现。先用 `--no-build` 确认目标均已就绪，再运行：\n\n```text\nlake build --wfail Chan.Proofs.OrderIntervals Chan.Proofs.HistoryBasics Chan.Proofs.SymmetryBasics Chan.Proofs.CutChainBasics ChanTest.OrderIntervalsWitnesses\nBuild completed successfully (1755 jobs).\n```\n\n退出码 0。SafeCode 本机那次执行为主控自述；这里记录的是 Orb 复现。未改的正文沿用[第三轮 PASS](https://github.com/Newchanlun/NewChanlun/pull/2600#issuecomment-7485895900)，其中第二轮指出的 `private abbrev rank` 已订正。")
 out("\n**第 4、7 项：文档与同题。** 两次追平没有改动五个文件的 blob。主干唯一的 Lean 差异是 `Segment.lean` 中 `parseSegments` 文档串删去“请问老大,上图分几段,怎样分?==”。从旧文件删去这段后，与新文件逐字节相等；没有新增或改写公开定理。五个文件均不直接或经仓内模块间接导入 `Chan.Defs.Base.Segment`。沿用[第二轮核验](https://github.com/Newchanlun/NewChanlun/pull/2600#issuecomment-7485761636)中的两项结果：五个文件的文档与对应声明相符；对基线 127 个模块、2081 个公开定理的同题核对未发现漏引。")
 out("\n**受信输入与观察。** 两次追平合计对 `formal_math/verification/`、`formal_math/lakefile.toml`、`formal_math/lake-manifest.json`、`formal_math/lean-toolchain`、`formal_math/ChanTest/Probe.lean`、`scripts/fm_env.sh`、`.github/workflows/formal-math*.yml` 的路径差分为空。`formal_math/statement-lock.json` 在 B0、B2、H2 的 blob 同为 `95bfabf4686d0c46b8262f212c5f289159602741`。")
-main=end["baseRefOid"]
-state="与绑定基线相同" if main==start["baseRefOid"] else "已从绑定基线前进；本结论仍绑定 B2"
+main, ref=read("main-end.txt").split()
+assert ref=="refs/heads/main"
+state="与绑定基线相同" if main=="a4984f9c1204ea7bc6bc12c4c78be0175323e3f0" else "已从绑定基线前进；本结论仍绑定 B2"
 out(f"\n发评前回读 PR 头和正文与开工快照相同；当时远端 `main` 为 `{main}`，{state}。必需 CI 由主控合入时核对。")
 out("\n[本轮完整命令输出与原始闸门日志](https://github.com/Newchanlun/NewChanlun/tree/wip/fm-pre-research-mirror/pre-research/fm-pre-verify-2600-r5)")
 
