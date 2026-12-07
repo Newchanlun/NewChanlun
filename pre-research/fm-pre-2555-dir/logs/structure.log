@@ -1,0 +1,1031 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:141:2: error: No applicable extensionality theorem found for type
+  Bar Pᵒᵈ
+
+Note: Extensionality theorems can be registered by marking them with the `[ext]` attribute
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:149:56: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+z : Center P
+s : Seg P
+⊢ (s.range.lo ≤ s.range.hi ∧ s.range.lo ≤ z.core.hi) ∧ z.core.lo ≤ s.range.hi ∧ z.core.lo ≤ z.core.hi ↔
+    (s.range.lo ≤ s.range.hi ∧ z.core.lo ≤ s.range.hi) ∧ s.range.lo ≤ z.core.hi ∧ z.core.lo ≤ z.core.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:239:8: error: Type mismatch
+  propext (and_congr hdir hext)
+has type
+  (rD d' (cut - 1) = some side.flip.flip ∧ z.dual.extendsWith (dualSeg a)) =
+    (rP d (cut - 1) = some side.flip ∧ z.extendsWith a)
+but is expected to have type
+  decide (rD d' (cut - 1) = some side.flip.flip ∧ z.dual.extendsWith (dualSeg a)) =
+    decide (rP d (cut - 1) = some side.flip ∧ z.extendsWith a)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:248:2: error: Tactic `apply` failed: could not unify the conclusion of `@funext`
+  ?f = ?g
+with the goal
+  List.filter
+      ((fun s =>
+          decide
+            (s.dir =
+              { start := z.start, a := dualSeg z.a, b := dualSeg z.b, c := dualSeg z.c, more := List.map dualSeg z.more,
+                    seed := ⋯, extension := ⋯ }.a.dir)) ∘
+        dualSeg)
+      (z.a :: z.b :: z.c :: z.more) =
+    List.filter (fun s => decide (s.dir = z.a.dir)) (z.a :: z.b :: z.c :: z.more)
+
+Note: The full type of `@funext` is
+  ∀ {α : Sort ?u.46} {β : α → Sort ?u.45} {f g : (x : α) → β x}, (∀ (x : α), f x = g x) → f = g
+
+case e_l
+P : Type u
+inst✝ : LinearOrder P
+z : Center P
+⊢ List.filter
+      ((fun s =>
+          decide
+            (s.dir =
+              { start := z.start, a := dualSeg z.a, b := dualSeg z.b, c := dualSeg z.c, more := List.map dualSeg z.more,
+                    seed := ⋯, extension := ⋯ }.a.dir)) ∘
+        dualSeg)
+      (z.a :: z.b :: z.c :: z.more) =
+    List.filter (fun s => decide (s.dir = z.a.dir)) (z.a :: z.b :: z.c :: z.more)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:269:18: error: don't know how to synthesize implicit argument `b`
+  @And.intro
+    ({ lo := min (dualBar acc.hull).lo (dualSeg s).range.lo, hi := max (dualBar acc.hull).hi (dualSeg s).range.hi,
+          ordered := ?m.269 }.lo ≤
+      (dualBar acc.core).lo)
+    ((dualBar acc.core).hi ≤
+      { lo := min (dualBar acc.hull).lo (dualSeg s).range.lo, hi := max (dualBar acc.hull).hi (dualSeg s).range.hi,
+          ordered := ?m.269 }.hi)
+    ?m.272 ?m.273
+context:
+P : Type u
+inst✝ : LinearOrder P
+s : Seg P
+ss : List (Seg P)
+ih :
+  ∀ (acc : CoreHull P),
+    let stepP := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let stepD := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let dualCH := fun c => { core := dualBar c.core, hull := dualBar c.hull, inside := ⋯ };
+    (List.foldl stepD (dualCH acc) (List.map dualSeg ss)).hull = dualBar (List.foldl stepP acc ss).hull
+acc : CoreHull P
+⊢ Prop
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:269:18: error: don't know how to synthesize implicit argument `a`
+  @And.intro
+    ({ lo := min (dualBar acc.hull).lo (dualSeg s).range.lo, hi := max (dualBar acc.hull).hi (dualSeg s).range.hi,
+          ordered := ?m.269 }.lo ≤
+      (dualBar acc.core).lo)
+    ((dualBar acc.core).hi ≤
+      { lo := min (dualBar acc.hull).lo (dualSeg s).range.lo, hi := max (dualBar acc.hull).hi (dualSeg s).range.hi,
+          ordered := ?m.269 }.hi)
+    ?m.272 ?m.273
+context:
+P : Type u
+inst✝ : LinearOrder P
+s : Seg P
+ss : List (Seg P)
+ih :
+  ∀ (acc : CoreHull P),
+    let stepP := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let stepD := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let dualCH := fun c => { core := dualBar c.core, hull := dualBar c.hull, inside := ⋯ };
+    (List.foldl stepD (dualCH acc) (List.map dualSeg ss)).hull = dualBar (List.foldl stepP acc ss).hull
+acc : CoreHull P
+⊢ Prop
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:271:11: error: don't know how to synthesize placeholder for argument `right`
+context:
+P : Type u
+inst✝ : LinearOrder P
+s : Seg P
+ss : List (Seg P)
+ih :
+  ∀ (acc : CoreHull P),
+    let stepP := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let stepD := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let dualCH := fun c => { core := dualBar c.core, hull := dualBar c.hull, inside := ⋯ };
+    (List.foldl stepD (dualCH acc) (List.map dualSeg ss)).hull = dualBar (List.foldl stepP acc ss).hull
+acc : CoreHull P
+⊢ (dualBar acc.core).hi ≤
+    { lo := min (dualBar acc.hull).lo (dualSeg s).range.lo, hi := max (dualBar acc.hull).hi (dualSeg s).range.hi,
+        ordered := ?m.269 }.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:271:8: error: don't know how to synthesize placeholder for argument `left`
+context:
+P : Type u
+inst✝ : LinearOrder P
+s : Seg P
+ss : List (Seg P)
+ih :
+  ∀ (acc : CoreHull P),
+    let stepP := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let stepD := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let dualCH := fun c => { core := dualBar c.core, hull := dualBar c.hull, inside := ⋯ };
+    (List.foldl stepD (dualCH acc) (List.map dualSeg ss)).hull = dualBar (List.foldl stepP acc ss).hull
+acc : CoreHull P
+⊢ { lo := min (dualBar acc.hull).lo (dualSeg s).range.lo, hi := max (dualBar acc.hull).hi (dualSeg s).range.hi,
+        ordered := ?m.269 }.lo ≤
+    (dualBar acc.core).lo
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:270:105: error: don't know how to synthesize placeholder for argument `ordered`
+context:
+P : Type u
+inst✝ : LinearOrder P
+s : Seg P
+ss : List (Seg P)
+ih :
+  ∀ (acc : CoreHull P),
+    let stepP := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let stepD := fun x s =>
+      { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+        inside := ⋯ };
+    let dualCH := fun c => { core := dualBar c.core, hull := dualBar c.hull, inside := ⋯ };
+    (List.foldl stepD (dualCH acc) (List.map dualSeg ss)).hull = dualBar (List.foldl stepP acc ss).hull
+acc : CoreHull P
+⊢ min (dualBar acc.hull).lo (dualSeg s).range.lo ≤ max (dualBar acc.hull).hi (dualSeg s).range.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:284:24: error: Tactic `rewrite` failed: motive is not type correct:
+  fun _a =>
+    (List.foldl
+          (fun x s =>
+            { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+              inside := ⋯ })
+          { core := _a, hull := _a, inside := ⋯ } (List.map dualSeg z.zSegs)).hull =
+      dualBar
+        (List.foldl
+            (fun x s =>
+              { core := x.core,
+                hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ }, inside := ⋯ })
+            { core := z.core, hull := z.core, inside := ⋯ } z.zSegs).hull
+Error: Application type mismatch: The argument
+  zone._proof_3 z.dual
+has type
+  z.dual.core.lo ≤ z.dual.core.lo ∧ z.dual.core.hi ≤ z.dual.core.hi
+but is expected to have type
+  _a.contains _a
+in the application
+  { core := _a, hull := _a, inside := ⋯ }
+
+Explanation: The rewrite tactic rewrites an expression 'e' using an equality 'a = b' by the following process. First, it looks for all 'a' in 'e'. Second, it tries to abstract these occurrences of 'a' to create a function 'm := fun _a => ...', called the *motive*, with the property that 'm a' is definitionally equal to 'e'. Third, we observe that 'congrArg' implies that 'm a = m b', which can be used with lemmas such as 'Eq.mpr' to change the goal. However, if 'e' depends on specific properties of 'a', then the motive 'm' might not typecheck.
+
+Possible solutions: use rewrite's 'occs' configuration option to limit which occurrences are rewritten, or use 'simp' or 'conv' mode, which have strategies for certain kinds of dependencies (these tactics can handle proofs and 'Decidable' instances whose types depend on the rewritten term, and 'simp' can apply user-defined '@[congr]' theorems as well).
+
+P : Type u
+inst✝ : LinearOrder P
+z : Center P
+⊢ (List.foldl
+        (fun x s =>
+          { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+            inside := ⋯ })
+        { core := z.dual.core, hull := z.dual.core, inside := ⋯ } (List.map dualSeg z.zSegs)).hull =
+    dualBar
+      (List.foldl
+          (fun x s =>
+            { core := x.core, hull := { lo := min x.hull.lo s.range.lo, hi := max x.hull.hi s.range.hi, ordered := ⋯ },
+              inside := ⋯ })
+          { core := z.core, hull := z.core, inside := ⋯ } z.zSegs).hull
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:310:14: error: Function expected at
+  List.map_cons
+but this term has type
+  List.map dual (?m.154 :: ?m.155) = dual ?m.154 :: List.map dual ?m.155
+
+Note: Expected a function because this term is being applied to the argument
+  c2
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:318:41: error(lean.synthInstanceFailed): failed to synthesize instance of type class
+  Decidable q
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:317:54: error: Application type mismatch: The argument
+  decide
+has type
+  (p : Prop) → [self : Decidable p] → Bool
+but is expected to have type
+  Prop → ?m.234
+in the application
+  congrArg decide
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:342:87: error(lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.uptrend` could not be determined
+
+Hint: Using `TrendKind.uptrend would be unambiguous:
+  [apply] `TrendKind.uptrend`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:344:89: error(lean.invalidDottedIdent): Invalid dotted identifier notation: The expected type of `.downtrend` could not be determined
+
+Hint: Using `TrendKind.downtrend would be unambiguous:
+  [apply] `TrendKind.downtrend`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:401:92: error: unsolved goals
+case some.up
+P : Type u
+inst✝ : LinearOrder P
+rLP rCP : DirReader P
+rLD rCD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+hrC : ReaderMirrorEquiv rCP rCD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+val✝ : TrendKind
+hct : classifyTrend b = some val✝
+⊢ (match val✝ with
+      | TrendKind.consolidation => TrendKind.consolidation
+      | TrendKind.uptrend => TrendKind.downtrend
+      | TrendKind.downtrend => TrendKind.uptrend) =
+      TrendKind.uptrend ↔
+    val✝ = TrendKind.downtrend
+
+case some.down
+P : Type u
+inst✝ : LinearOrder P
+rLP rCP : DirReader P
+rLD rCD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+hrC : ReaderMirrorEquiv rCP rCD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+val✝ : TrendKind
+hct : classifyTrend b = some val✝
+⊢ (match val✝ with
+      | TrendKind.consolidation => TrendKind.consolidation
+      | TrendKind.uptrend => TrendKind.downtrend
+      | TrendKind.downtrend => TrendKind.uptrend) =
+      TrendKind.downtrend ↔
+    val✝ = TrendKind.uptrend
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:408:6: error: unsolved goals
+case pos
+P : Type u
+inst✝ : LinearOrder P
+rLP rCP : DirReader P
+rLD rCD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+hrC : ReaderMirrorEquiv rCP rCD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+side : Dir
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+htr :
+  classifyTrend b' =
+      some
+        (match side.flip with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend) ↔
+    classifyTrend b =
+      some
+        (match side with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend)
+hp :
+  (?m.342 htr ∧
+      classifyTrend b' =
+        some
+          (match side.flip with
+          | Dir.up => TrendKind.downtrend
+          | Dir.down => TrendKind.uptrend)) =
+    (?m.342 htr ∧
+      classifyTrend b =
+        some
+          (match side with
+          | Dir.up => TrendKind.downtrend
+          | Dir.down => TrendKind.uptrend))
+h1 :
+  b.stop = cut ∧
+    classifyTrend b =
+      some
+        (match side with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend)
+⊢ (match side with
+    | Dir.up => TrendKind.downtrend
+    | Dir.down => TrendKind.uptrend) =
+    match side, htr with
+    | Dir.up, htr => TrendKind.downtrend
+    | Dir.down, htr => TrendKind.uptrend
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:409:6: error: unsolved goals
+case neg
+P : Type u
+inst✝ : LinearOrder P
+rLP rCP : DirReader P
+rLD rCD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+hrC : ReaderMirrorEquiv rCP rCD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+side : Dir
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+htr :
+  classifyTrend b' =
+      some
+        (match side.flip with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend) ↔
+    classifyTrend b =
+      some
+        (match side with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend)
+hp :
+  (?m.342 htr ∧
+      classifyTrend b' =
+        some
+          (match side.flip with
+          | Dir.up => TrendKind.downtrend
+          | Dir.down => TrendKind.uptrend)) =
+    (?m.342 htr ∧
+      classifyTrend b =
+        some
+          (match side with
+          | Dir.up => TrendKind.downtrend
+          | Dir.down => TrendKind.uptrend))
+h1 :
+  ¬(b.stop = cut ∧
+      classifyTrend b =
+        some
+          (match side with
+          | Dir.up => TrendKind.downtrend
+          | Dir.down => TrendKind.uptrend))
+⊢ b.stop = cut →
+    ¬classifyTrend b =
+        some
+          (match side, htr with
+          | Dir.up, htr => TrendKind.downtrend
+          | Dir.down, htr => TrendKind.uptrend)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:410:6: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  decide
+    (b'.stop = cut ∧
+      classifyTrend b' =
+        some
+          (match side.flip with
+          | Dir.up => TrendKind.downtrend
+          | Dir.down => TrendKind.uptrend))
+in the target expression
+  (decide
+        (b'.stop = cut ∧
+          classifyTrend b' =
+            some
+              (match side.flip with
+              | Dir.up => TrendKind.downtrend
+              | Dir.down => TrendKind.uptrend)) &&
+      match b'.centers.reverse, rLD d' (cut - 1), d'.prices? (cut - 1) with
+      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip.flip) &&
+            firstExit z side.flip.flip lastPrice &&
+          (List.range (z.start - prev.stop)).any fun n =>
+            Option.any (fun x => decide (rCD d' (prev.stop + n) = some closing) && jD d' z (prev.stop + n) (cut - 1))
+              d'.steps[prev.stop + n]?
+      | x, x_1, x_2 => false) =
+    (decide
+        (b.stop = cut ∧
+          classifyTrend b =
+            some
+              (match side with
+              | Dir.up => TrendKind.downtrend
+              | Dir.down => TrendKind.uptrend)) &&
+      match b.centers.reverse, rLP d (cut - 1), d.prices? (cut - 1) with
+      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
+          (List.range (z.start - prev.stop)).any fun n =>
+            Option.any (fun x => decide (rCP d (prev.stop + n) = some closing) && jP d z (prev.stop + n) (cut - 1))
+              d.steps[prev.stop + n]?
+      | x, x_1, x_2 => false)
+
+case e_y
+P : Type u
+inst✝ : LinearOrder P
+rLP rCP : DirReader P
+rLD rCD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+hrC : ReaderMirrorEquiv rCP rCD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+side : Dir
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+htr :
+  classifyTrend b' =
+      some
+        (match side.flip with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend) ↔
+    classifyTrend b =
+      some
+        (match side with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend)
+hhead :
+  decide
+      (b'.stop = cut ∧
+        classifyTrend b' =
+          some
+            (match side.flip with
+            | Dir.up => TrendKind.downtrend
+            | Dir.down => TrendKind.uptrend)) =
+    decide
+      (b.stop = cut ∧
+        classifyTrend b =
+          some
+            (match side, htr with
+            | Dir.up, htr => TrendKind.downtrend
+            | Dir.down, htr => TrendKind.uptrend))
+⊢ (decide
+        (b'.stop = cut ∧
+          classifyTrend b' =
+            some
+              (match side.flip with
+              | Dir.up => TrendKind.downtrend
+              | Dir.down => TrendKind.uptrend)) &&
+      match b'.centers.reverse, rLD d' (cut - 1), d'.prices? (cut - 1) with
+      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip.flip) &&
+            firstExit z side.flip.flip lastPrice &&
+          (List.range (z.start - prev.stop)).any fun n =>
+            Option.any (fun x => decide (rCD d' (prev.stop + n) = some closing) && jD d' z (prev.stop + n) (cut - 1))
+              d'.steps[prev.stop + n]?
+      | x, x_1, x_2 => false) =
+    (decide
+        (b.stop = cut ∧
+          classifyTrend b =
+            some
+              (match side with
+              | Dir.up => TrendKind.downtrend
+              | Dir.down => TrendKind.uptrend)) &&
+      match b.centers.reverse, rLP d (cut - 1), d.prices? (cut - 1) with
+      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
+          (List.range (z.start - prev.stop)).any fun n =>
+            Option.any (fun x => decide (rCP d (prev.stop + n) = some closing) && jP d z (prev.stop + n) (cut - 1))
+              d.steps[prev.stop + n]?
+      | x, x_1, x_2 => false)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:409:14: error: This simp argument is unused:
+  h1
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [mt hp.mp h1]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:475:92: error: unsolved goals
+case some.up
+P : Type u
+inst✝ : LinearOrder P
+rLP : DirReader P
+rLD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+val✝ : TrendKind
+hct : classifyTrend b = some val✝
+⊢ (match val✝ with
+      | TrendKind.consolidation => TrendKind.consolidation
+      | TrendKind.uptrend => TrendKind.downtrend
+      | TrendKind.downtrend => TrendKind.uptrend) =
+      TrendKind.uptrend ↔
+    val✝ = TrendKind.downtrend
+
+case some.down
+P : Type u
+inst✝ : LinearOrder P
+rLP : DirReader P
+rLD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+val✝ : TrendKind
+hct : classifyTrend b = some val✝
+⊢ (match val✝ with
+      | TrendKind.consolidation => TrendKind.consolidation
+      | TrendKind.uptrend => TrendKind.downtrend
+      | TrendKind.downtrend => TrendKind.uptrend) =
+      TrendKind.downtrend ↔
+    val✝ = TrendKind.uptrend
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:482:24: error: Application type mismatch: The argument
+  h1.right
+has type
+  classifyTrend b =
+    some
+      (match side, htr with
+      | Dir.up, htr => TrendKind.downtrend
+      | Dir.down, htr => TrendKind.uptrend)
+but is expected to have type
+  classifyTrend b =
+    some
+      (match side with
+      | Dir.up => TrendKind.downtrend
+      | Dir.down => TrendKind.uptrend)
+in the application
+  htr.mpr h1.right
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:482:4: error: unsolved goals
+case pos
+P : Type u
+inst✝ : LinearOrder P
+rLP : DirReader P
+rLD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+side : Dir
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+htr :
+  classifyTrend b' =
+      some
+        (match side.flip with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend) ↔
+    classifyTrend b =
+      some
+        (match side with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend)
+h1 :
+  b.stop = cut ∧
+    classifyTrend b =
+      some
+        (match side, htr with
+        | Dir.up, htr => TrendKind.downtrend
+        | Dir.down, htr => TrendKind.uptrend)
+⊢ classifyTrend b' =
+    some
+      (match side.flip with
+      | Dir.up => TrendKind.downtrend
+      | Dir.down => TrendKind.uptrend)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:484:28: error: Application type mismatch: The argument
+  htr.mp hx.right
+has type
+  classifyTrend b =
+    some
+      (match side with
+      | Dir.up => TrendKind.downtrend
+      | Dir.down => TrendKind.uptrend)
+but is expected to have type
+  classifyTrend b =
+    some
+      (match side, htr with
+      | Dir.up, htr => TrendKind.downtrend
+      | Dir.down, htr => TrendKind.uptrend)
+in the application
+  ⟨hx.left, htr.mp hx.right⟩
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:486:6: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  decide
+    (b'.stop = cut ∧
+      classifyTrend b' =
+        some
+          (match side.flip with
+          | Dir.up => TrendKind.downtrend
+          | Dir.down => TrendKind.uptrend))
+in the target expression
+  (decide
+        (b'.stop = cut ∧
+          classifyTrend b' =
+            some
+              (match side.flip with
+              | Dir.up => TrendKind.downtrend
+              | Dir.down => TrendKind.uptrend)) &&
+      match b'.centers.reverse, rLD d' (cut - 1), d'.prices? (cut - 1) with
+      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip.flip) &&
+            firstExit z side.flip.flip lastPrice &&
+          (List.range (z.start - prev.stop)).any fun n =>
+            Option.any (fun x => jD d' z (prev.stop + n) (cut - 1)) d'.steps[prev.stop + n]?
+      | x, x_1, x_2 => false) =
+    (decide
+        (b.stop = cut ∧
+          classifyTrend b =
+            some
+              (match side with
+              | Dir.up => TrendKind.downtrend
+              | Dir.down => TrendKind.uptrend)) &&
+      match b.centers.reverse, rLP d (cut - 1), d.prices? (cut - 1) with
+      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
+          (List.range (z.start - prev.stop)).any fun n =>
+            Option.any (fun x => jP d z (prev.stop + n) (cut - 1)) d.steps[prev.stop + n]?
+      | x, x_1, x_2 => false)
+
+case e_y
+P : Type u
+inst✝ : LinearOrder P
+rLP : DirReader P
+rLD : DirReader Pᵒᵈ
+hrL : ReaderMirrorEquiv rLP rLD
+d : Decomposition P
+d' : Decomposition Pᵒᵈ
+h : IsDualDecomp d d'
+jP : StrengthJudge P
+jD : StrengthJudge Pᵒᵈ
+hj : ∀ (z : Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k
+side : Dir
+cut : ℕ
+b' : Finished d'.steps
+b : Finished d.steps
+left✝ : b'.first = b.first
+hstop : b'.stop = b.stop
+hcs : b'.centers = List.map dual b.centers
+htr :
+  classifyTrend b' =
+      some
+        (match side.flip with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend) ↔
+    classifyTrend b =
+      some
+        (match side with
+        | Dir.up => TrendKind.downtrend
+        | Dir.down => TrendKind.uptrend)
+hhead :
+  decide
+      (b'.stop = cut ∧
+        classifyTrend b' =
+          some
+            (match side.flip with
+            | Dir.up => TrendKind.downtrend
+            | Dir.down => TrendKind.uptrend)) =
+    decide
+      (b.stop = cut ∧
+        classifyTrend b =
+          some
+            (match side, htr with
+            | Dir.up, htr => TrendKind.downtrend
+            | Dir.down, htr => TrendKind.uptrend))
+⊢ (decide
+        (b'.stop = cut ∧
+          classifyTrend b' =
+            some
+              (match side.flip with
+              | Dir.up => TrendKind.downtrend
+              | Dir.down => TrendKind.uptrend)) &&
+      match b'.centers.reverse, rLD d' (cut - 1), d'.prices? (cut - 1) with
+      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip.flip) &&
+            firstExit z side.flip.flip lastPrice &&
+          (List.range (z.start - prev.stop)).any fun n =>
+            Option.any (fun x => jD d' z (prev.stop + n) (cut - 1)) d'.steps[prev.stop + n]?
+      | x, x_1, x_2 => false) =
+    (decide
+        (b.stop = cut ∧
+          classifyTrend b =
+            some
+              (match side with
+              | Dir.up => TrendKind.downtrend
+              | Dir.down => TrendKind.uptrend)) &&
+      match b.centers.reverse, rLP d (cut - 1), d.prices? (cut - 1) with
+      | z :: prev :: tail, some closing, some (fst, lastPrice) =>
+        decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) && firstExit z side.flip lastPrice &&
+          (List.range (z.start - prev.stop)).any fun n =>
+            Option.any (fun x => jP d z (prev.stop + n) (cut - 1)) d.steps[prev.stop + n]?
+      | x, x_1, x_2 => false)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:575:13: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `And.intro` has 2 explicit field, but only 1 was provided
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:575:27: error: Missing eliminator: An eliminator must be provided when multiple induction targets are specified and no default eliminator has been registered
+
+Hint: Write `using <eliminator-name>` to specify an eliminator, or register a default eliminator with the attribute `[cases_eliminator]`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:591:23: error: Tactic `unfold` failed to unfold `advances` in
+  ((let tail := s.b :: s.c :: s.more;
+          { dir := s.a.dir, range := hullInterval s.a.range (List.map Pen.range tail),
+            source := List.foldl (fun span p => span.join p.source) s.a.source tail, entry := s.a.start.pivot.extreme,
+            exit := ((s.c :: s.more).getLast ⋯).stop.pivot.extreme, entryInside := ⋯, exitInside := ⋯ }).dir =
+        Dir.up →
+      (let tail := s.b :: s.c :: s.more;
+          { dir := s.a.dir, range := hullInterval s.a.range (List.map Pen.range tail),
+            source := List.foldl (fun span p => span.join p.source) s.a.source tail, entry := s.a.start.pivot.extreme,
+            exit := ((s.c :: s.more).getLast ⋯).stop.pivot.extreme, entryInside := ⋯, exitInside := ⋯ }).entry <
+        (let tail := s.b :: s.c :: s.more;
+          { dir := s.a.dir, range := hullInterval s.a.range (List.map Pen.range tail),
+            source := List.foldl (fun span p => span.join p.source) s.a.source tail, entry := s.a.start.pivot.extreme,
+            exit := ((s.c :: s.more).getLast ⋯).stop.pivot.extreme, entryInside := ⋯, exitInside := ⋯ }).exit) ∧
+    ((let tail := s.b :: s.c :: s.more;
+          { dir := s.a.dir, range := hullInterval s.a.range (List.map Pen.range tail),
+            source := List.foldl (fun span p => span.join p.source) s.a.source tail, entry := s.a.start.pivot.extreme,
+            exit := ((s.c :: s.more).getLast ⋯).stop.pivot.extreme, entryInside := ⋯, exitInside := ⋯ }).dir =
+        Dir.down →
+      (let tail := s.b :: s.c :: s.more;
+          { dir := s.a.dir, range := hullInterval s.a.range (List.map Pen.range tail),
+            source := List.foldl (fun span p => span.join p.source) s.a.source tail, entry := s.a.start.pivot.extreme,
+            exit := ((s.c :: s.more).getLast ⋯).stop.pivot.extreme, entryInside := ⋯, exitInside := ⋯ }).exit <
+        (let tail := s.b :: s.c :: s.more;
+          { dir := s.a.dir, range := hullInterval s.a.range (List.map Pen.range tail),
+            source := List.foldl (fun span p => span.join p.source) s.a.source tail, entry := s.a.start.pivot.extreme,
+            exit := ((s.c :: s.more).getLast ⋯).stop.pivot.extreme, entryInside := ⋯, exitInside := ⋯ }).entry)
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:677:8: error: `simp` failed: maximum number of steps exceeded
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:677:8: error: `simp` failed: maximum number of steps exceeded
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:677:8: error: `simp` failed: maximum number of steps exceeded
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:677:8: error: `simp` failed: maximum number of steps exceeded
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:678:8: error: Tactic `rewrite` failed: motive is not type correct:
+  fun _a => base.items[_a].dir = if (n + 1) % 2 = 0 then base.items[i].dir else base.items[i].dir.flip
+Error: Application type mismatch: The argument
+  h
+has type
+  i + (n + 1) < base.items.length
+but is expected to have type
+  _a < base.items.length
+in the application
+  base.items[_a]
+
+Explanation: The rewrite tactic rewrites an expression 'e' using an equality 'a = b' by the following process. First, it looks for all 'a' in 'e'. Second, it tries to abstract these occurrences of 'a' to create a function 'm := fun _a => ...', called the *motive*, with the property that 'm a' is definitionally equal to 'e'. Third, we observe that 'congrArg' implies that 'm a = m b', which can be used with lemmas such as 'Eq.mpr' to change the goal. However, if 'e' depends on specific properties of 'a', then the motive 'm' might not typecheck.
+
+Possible solutions: use rewrite's 'occs' configuration option to limit which occurrences are rewritten, or use 'simp' or 'conv' mode, which have strategies for certain kinds of dependencies (these tactics can handle proofs and 'Decidable' instances whose types depend on the rewritten term, and 'simp' can apply user-defined '@[congr]' theorems as well).
+
+case succ
+P : Type u
+inst✝ : LinearOrder P
+base : AltSeq P
+i n : ℕ
+ih :
+  ∀ (h : i + n < base.items.length),
+    base.items[i + n].dir = if n % 2 = 0 then base.items[i].dir else base.items[i].dir.flip
+h : i + (n + 1) < base.items.length
+hn : i + n < base.items.length
+hch : base.items[i + n].dir ≠ base.items[i + n + 1].dir
+he : base.items[i + n + 1].dir = base.items[i + n].dir.flip
+⊢ base.items[i + (n + 1)].dir = if (n + 1) % 2 = 0 then base.items[i].dir else base.items[i].dir.flip
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:695:38: error(lean.unknownIdentifier): Unknown identifier `hal`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:693:122: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+base : AltSeq P
+st up : Stage P
+marks localCuts : List ℕ
+hasc : st.ascend CoarseDirPolicy.firstSegment marks = some (localCuts, up)
+hst_len : st.raw.length = st.items.length + 1
+hst_pw : List.Pairwise (fun x1 x2 => x1 < x2) st.raw
+hst_bnd : ∀ r ∈ st.raw, r ≤ base.items.length
+right✝ :
+  ∀ (k : ℕ) (hk : k < st.items.length),
+    have r0 := st.raw[k];
+    have r1 := st.raw[k + 1];
+    ∃ (h0 : r0 < base.items.length) (h1 : r1 - 1 < base.items.length),
+      r0 < r1 ∧ st.items[k].entry = base.items[r0].entry ∧ st.items[k].exit = base.items[r1 - 1].exit
+hdir :
+  ∀ (k : ℕ) (hk : k < st.items.length),
+    ∃ (h0 : st.raw[k] < base.items.length), st.items[k].dir = base.items[st.raw[k]].dir
+⊢ ∀ (k : ℕ) (hk : k < up.items.length),
+    ∃ (h0 : up.raw[k] < base.items.length), up.items[k].dir = base.items[up.raw[k]].dir
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:787:12: error: Tactic `clear` failed: variable 'haln' depends on 'stn'
+
+P : Type u
+inst✝ : LinearOrder P
+base : AltSeq P
+st top : Stage P
+cuts : List (List ℕ)
+levels : List (Stage P × List ℕ)
+hal : StageEndpointsAligned base st
+hdir :
+  ∀ (k : ℕ) (hk : k < st.items.length),
+    ∃ (h0 : st.raw[k] < base.items.length), st.items[k].dir = base.items[st.raw[k]].dir
+hreal : realize CoarseDirPolicy.firstSegment st cuts = some (levels, top)
+n : ℕ
+hn : n < levels.length
+stn : Stage P := levels[n].1
+haln : StageEndpointsAligned base stn
+⊢ levels.length = cuts.length
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:824:12: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  realize CoarseDirPolicy.firstSegment up rows
+in the target expression
+  (match some (lc, up), fun __x =>
+      match realize CoarseDirPolicy.firstSegment __x.2 rows, fun __x_1 => some ((st, __x.1) :: __x_1.1, __x_1.2) with
+      | none, x => none
+      | some a, f => f a with
+    | none, x => none
+    | some a, f => f a) =
+    some (levels, top)
+
+case cons.some.some
+P : Type u
+inst✝ : LinearOrder P
+base : AltSeq P
+top : Stage P
+row : List ℕ
+rows : List (List ℕ)
+ih :
+  ∀ {st : Stage P} {levels : List (Stage P × List ℕ)} (hal : StageEndpointsAligned base st),
+    (∀ (k : ℕ) (hk : k < st.items.length),
+        ∃ (h0 : st.raw[k] < base.items.length), st.items[k].dir = base.items[st.raw[k]].dir) →
+      realize CoarseDirPolicy.firstSegment st rows = some (levels, top) →
+        (∀ (n : ℕ) (hn : n < levels.length),
+            let stn := levels[n].1;
+            ∃ (haln : StageEndpointsAligned base stn),
+              (∀ (k : ℕ) (hk : k < stn.items.length),
+                  ∃ (h0 : stn.raw[k] < base.items.length), stn.items[k].dir = base.items[stn.raw[k]].dir) ∧
+                (n > 0 → stn.raw = rows[n - 1])) ∧
+          ∃ (halt : StageEndpointsAligned base top),
+            (∀ (k : ℕ) (hk : k < top.items.length),
+                ∃ (h0 : top.raw[k] < base.items.length), top.items[k].dir = base.items[top.raw[k]].dir) ∧
+              ∀ (hpos : 0 < rows.length), top.raw = rows[rows.length - 1]
+st : Stage P
+levels : List (Stage P × List ℕ)
+hal : StageEndpointsAligned base st
+hdir :
+  ∀ (k : ℕ) (hk : k < st.items.length),
+    ∃ (h0 : st.raw[k] < base.items.length), st.items[k].dir = base.items[st.raw[k]].dir
+lc : List ℕ
+up : Stage P
+hreal :
+  (match some (lc, up), fun __x =>
+      match realize CoarseDirPolicy.firstSegment __x.2 rows, fun __x_1 => some ((st, __x.1) :: __x_1.1, __x_1.2) with
+      | none, x => none
+      | some a, f => f a with
+    | none, x => none
+    | some a, f => f a) =
+    some (levels, top)
+ha : st.ascend CoarseDirPolicy.firstSegment row = some (lc, up)
+more : List (Stage P × List ℕ)
+last : Stage P
+hr : realize CoarseDirPolicy.firstSegment up rows = some (more, last)
+⊢ (∀ (n : ℕ) (hn : n < levels.length),
+      let stn := levels[n].1;
+      ∃ (haln : StageEndpointsAligned base stn),
+        (∀ (k : ℕ) (hk : k < stn.items.length),
+            ∃ (h0 : stn.raw[k] < base.items.length), stn.items[k].dir = base.items[stn.raw[k]].dir) ∧
+          (n > 0 → stn.raw = (row :: rows)[n - 1])) ∧
+    ∃ (halt : StageEndpointsAligned base top),
+      (∀ (k : ℕ) (hk : k < top.items.length),
+          ∃ (h0 : top.raw[k] < base.items.length), top.items[k].dir = base.items[top.raw[k]].dir) ∧
+        ∀ (hpos : 0 < (row :: rows).length), top.raw = (row :: rows)[(row :: rows).length - 1]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:895:12: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:898:4: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:1085:77: error: Tactic `decide` proved that the proposition
+  List.IsChain (fun a b => a.dir ≠ b.dir) (segsOfPath [15, 20, 10, 14, 11, 13, 25])
+is false
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:1093:37: error: Expected type must not contain metavariables
+  odd5OppTower.stages?.isSome = true
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:1095:37: error: Expected type must not contain metavariables
+  odd5OppTower.stages?.isSome = true
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:1162:40: error: No goals to be solved
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:1162:11: error: unsolved goals
+case zero
+P : Type u
+inst✝ : LinearOrder P
+r : BlockRule
+base : AltSeq P
+t : LevelTower r CoarseDirPolicy.firstSegment base
+cert : (xs : List (Seg P)) → (marks : List ℕ) → Option (StageLedger r 1 xs marks)
+d : Decomposition P
+hext : Decomposition.ofTowerStage? t 1 cert = some d
+hmin3 : ∀ (row : List ℕ), t.cuts[0]? = some row → ∀ (k : ℕ) (hk : k + 1 < row.length), row[k] + 3 ≤ row[k + 1]
+cut : ℕ
+hge3 : 3 ≤ cut
+hcut : cut ≤ d.steps.length
+hne : readOpen d (cut - 1) ≠ readClose d (cut - 1)
+row : List ℕ
+hrow : t.cuts[0]? = some row
+hri : cut - 1 < row.length
+hri1 : cut - 1 + 1 < row.length
+w✝ : row[cut - 1] < base.items.length
+h1 : row[cut - 1 + 1] - 1 < base.items.length
+left✝² : row[cut - 1] < row[cut - 1 + 1]
+left✝¹ : readOpen d (cut - 1) = some base.items[row[cut - 1]].dir
+left✝ : readClose d (cut - 1) = some base.items[row[cut - 1 + 1] - 1].dir
+hiff : readOpen d (cut - 1) = readClose d (cut - 1) ↔ (row[cut - 1 + 1] - row[cut - 1]) % 2 = 1
+hnotodd : (row[cut - 1 + 1] - row[cut - 1]) % 2 ≠ 1
+hb0 : row[0] + 3 ≤ row[0 + 1]
+hb1 : row[1] + 3 ≤ row[1 + 1]
+hblast : row[cut - 1] + 3 ≤ row[cut - 1 + 1]
+a : ℕ
+ha : a < row.length
+hb : 0 < row.length
+hab : a ≤ 0
+this : a = 0
+⊢ row[a] ≤ row[0]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2555-dir/Research2555/Structure.lean:1170:2: error: omega could not prove the goal:
+a possible counterexample may satisfy the constraints
+  o ≥ 2
+  n ≥ 0
+  m ≥ 0
+  l ≥ 0
+  l - m ≥ 3
+  k ≥ 0
+  j ≥ 0
+  j - k ≥ 3
+  i ≥ 1
+  i - n - 2*o ≥ 0
+  i - 2*o ≥ 0
+  0 ≤ h ≤ 9
+  h - i ≥ 0
+  h - i + 2*o ≥ 1
+  g ≥ 2
+  f ≥ 0
+  f - g ≥ 2
+  e ≥ 0
+  e - g ≥ 1
+where
+ e := ↑d.steps.length
+ f := ↑row.length
+ g := ↑(cut - 1)
+ h := ↑base.items.length
+ i := ↑row[cut - 1 + 1]
+ j := ↑row[0 + 1]
+ k := ↑row[0]
+ l := ↑row[1 + 1]
+ m := ↑row[1]
+ n := ↑row[2]
+ o := ↑(row[cut - 1 + 1] - row[cut - 1]) / 2
+'Research2555.Structure.readOpen_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readClose_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readPrice_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readOpenClose_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readOpenPrice_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readClosePrice_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readAllThree_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.oscillationPointWith_mirror' depends on axioms: [propext, sorryAx, Quot.sound]
+'Research2555.Structure.firstPointWith_mirror' depends on axioms: [propext, sorryAx, Quot.sound]
+'Research2555.Structure.firstPointNoConnDir_mirror' depends on axioms: [propext, sorryAx, Quot.sound]
+'Research2555.Structure.readPriceBiasUp_not_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.depth0_close_eq_open' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.seg_priceDir?_eq_open_iff' depends on axioms: [propext, sorryAx]
+'Research2555.Structure.segment_toSeg_priceDir?' depends on axioms: [propext, sorryAx, Quot.sound]
+'Research2555.Structure.depth0_all_seven_agree_of_aligned' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.depth0_flat_price_ne_open' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.tower_open_close_iff_odd' depends on axioms: [propext, sorryAx, Quot.sound]
+'Research2555.Structure.tower_seam_alternates' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'Research2555.Structure.tower_all_seven_agree_on_odd_aligned' depends on axioms: [propext, sorryAx, Quot.sound]
+'Research2555.Structure.odd3_zigzag_flat_price_ne_open' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.odd5_zigzag_lead_price_opp_open' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Structure.shortest4_all_three_distinct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.shortest4_open_eq_price_ne_close' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.min_base_len_open_ne_close_block' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Structure.min_base_len_oscillation_open_ne_close' depends on axioms: [propext, sorryAx, Quot.sound]

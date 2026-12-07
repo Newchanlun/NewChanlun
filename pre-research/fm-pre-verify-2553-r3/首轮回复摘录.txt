@@ -1,0 +1,2 @@
+原文：`其本身为 Defs 层的命题定义，其中 CanonicalUniqueSpec 已在 Chan/Proofs/ 为多套具体规则证出实例`
+应改为：`LivenessHyp 是 Hypotheses 层的命名假设，另三项是 Defs 层的规格定义；CanonicalUniqueSpec 已在 Chan/Proofs/ 为多套具体规则证出实例`

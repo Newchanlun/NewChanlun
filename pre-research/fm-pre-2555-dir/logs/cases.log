@@ -1,0 +1,3 @@
+'Research2555.Cases.case054_d0_all_agree' depends on axioms: [propext, Quot.sound]
+'Research2555.Cases.case054_d1_all_agree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Cases.case033_d1_all_agree' depends on axioms: [propext, Classical.choice, Quot.sound]
