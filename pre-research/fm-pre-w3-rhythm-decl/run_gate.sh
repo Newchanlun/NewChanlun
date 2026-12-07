@@ -16,10 +16,12 @@ while pgrep -f '[v]erification/runner/run\.py|[f]m_audit' >/dev/null 2>&1; do
   sleep 5
 done
 
+chmod -R u+w "$WORKDIR" 2>/dev/null || true
 rm -rf "$WORKDIR"
 
 cleanup() {
   if [ "$KEEP_WORKDIR" != "1" ]; then
+    chmod -R u+w "$WORKDIR" 2>/dev/null || true
     rm -rf "$WORKDIR"
   fi
 }

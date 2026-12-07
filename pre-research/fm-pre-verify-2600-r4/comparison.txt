@@ -1,0 +1,42 @@
+git rev-list --parents -n 1 H: e49ce6e2661bc19826a86d0582d3fe601c009b1c 09315a3c1862ce5947233cebb954d99804fa5e6f 8773b265ef978d80e515e435d837102298d12fb2
+git merge-base B H: 8773b265ef978d80e515e435d837102298d12fb2
+git rev-parse --is-shallow-repository: false
+git diff --raw -z --no-renames --no-abbrev，两组输出（\0 表示 NUL），逐字节相同： True
+新、旧字节数： 720 720
+新 b':000000 100644 0000000000000000000000000000000000000000 7705bcb9566e9fd966b779268ad66bbbe2b9c649 A\x00formal_math/Chan/Proofs/CutChainBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 d86c0e2e5896840aab3156b062633bb81c4cdc13 A\x00formal_math/Chan/Proofs/HistoryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 16a0c69611c8234a5bbf247577993d215bee74c6 A\x00formal_math/Chan/Proofs/OrderIntervals.lean\x00:000000 100644 0000000000000000000000000000000000000000 cb29922a0e9be7ea9a851fc305899a9bb05b8e5a A\x00formal_math/Chan/Proofs/SymmetryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 3bab7a48223a0a9ced6d495d21369537dd6f8f6b A\x00formal_math/ChanTest/OrderIntervalsWitnesses.lean\x00'
+旧 b':000000 100644 0000000000000000000000000000000000000000 7705bcb9566e9fd966b779268ad66bbbe2b9c649 A\x00formal_math/Chan/Proofs/CutChainBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 d86c0e2e5896840aab3156b062633bb81c4cdc13 A\x00formal_math/Chan/Proofs/HistoryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 16a0c69611c8234a5bbf247577993d215bee74c6 A\x00formal_math/Chan/Proofs/OrderIntervals.lean\x00:000000 100644 0000000000000000000000000000000000000000 cb29922a0e9be7ea9a851fc305899a9bb05b8e5a A\x00formal_math/Chan/Proofs/SymmetryBasics.lean\x00:000000 100644 0000000000000000000000000000000000000000 3bab7a48223a0a9ced6d495d21369537dd6f8f6b A\x00formal_math/ChanTest/OrderIntervalsWitnesses.lean\x00'
+cmp old.raw new.raw：退出 0
+git diff B H | git patch-id --stable: 3a3d853a82e213ee043517163842a48082b2e613 0000000000000000000000000000000000000000
+git diff b h | git patch-id --stable: 3a3d853a82e213ee043517163842a48082b2e613 0000000000000000000000000000000000000000
+git rev-parse e49ce6e2661bc19826a86d0582d3fe601c009b1c:formal_math: 31018d4dbed59dc707102024d9937459c507774f
+git rev-parse 09315a3c1862ce5947233cebb954d99804fa5e6f:formal_math: 31018d4dbed59dc707102024d9937459c507774f
+git rev-parse 8773b265ef978d80e515e435d837102298d12fb2:formal_math: 28b71b6aea5694176c678945873d1f43eb78ec29
+git rev-parse cf482eae3b411769f6e7de4813453fdbf59e94ec:formal_math: 28b71b6aea5694176c678945873d1f43eb78ec29
+git diff --name-status B H:
+A	formal_math/Chan/Proofs/CutChainBasics.lean
+A	formal_math/Chan/Proofs/HistoryBasics.lean
+A	formal_math/Chan/Proofs/OrderIntervals.lean
+A	formal_math/Chan/Proofs/SymmetryBasics.lean
+A	formal_math/ChanTest/OrderIntervalsWitnesses.lean
+git diff --name-only b B:
+.github/scripts/s-native-delta-weights.tsv
+.github/scripts/s-session-test-weights.tsv
+.github/workflows/ci.yml
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/history.rs
+rust/src/s_content.rs
+git diff --stat b B:
+.github/scripts/s-native-delta-weights.tsv |   8 +-
+ .github/scripts/s-session-test-weights.tsv |   6 +-
+ .github/workflows/ci.yml                   |   8 +-
+ rust/src/bin/s_session_v2/content_store.rs |  23 ++--
+ rust/src/bin/s_session_v3/history.rs       |  38 ++++++-
+ rust/src/s_content.rs                      | 173 ++++++++++++++++++++++-------
+ 6 files changed, 185 insertions(+), 71 deletions(-)
+与本轮受信路径或 formal_math 的交集： 空
+基线提交的 shipping.md 排除 .github/ 规则：
+     - 追平引入改动（`verified_base` 到 `new_base`）与本 PR 改动路径零交集，且按 **ASCII 忽略大小写**匹配均不得命中以下任一排除路径：`^formal_math(/|$)`、`^\.github(/|$)`、`^scripts(/|$)`（覆盖 `scripts/fm_env.sh`、`scripts/devskim_*` 及 `precheck.py` 的 `MANAGED_CASE` 大小写变体）、`^\.agents/playbooks/shipping\.md$`、`^AGENTS\.md$`，以及任何不含 `/` 的根目录文件（如根清单与锁文件）。
+第三轮与本轮正文变化： [('insert', 49, 49, 49, 50)]
+新行 50:50 - `e49ce6e2661bc19826a86d0582d3fe601c009b1c`：把主干 `8773b265ef978d80e515e435d837102298d12fb2` 并入，父提交依次是 `09315a3c1862ce5947233cebb954d99804fa5e6f` 与 `8773b265ef978d80e515e435d837102298d12fb2`。主干从 `cf482eae3b411769f6e7de4813453fdbf59e94ec` 到 `8773b265ef978d80e515e435d837102298d12fb2` 的差分是 6 个文件：`.github/` 下 3 个，`rust/src/` 下 3 个。合并前后 `formal_math` 子树的树对象同为 `31018d4dbed59dc707102024d9937459c507774f`；`git diff 8773b265ef978d80e515e435d837102298d12fb2 e49ce6e2661bc19826a86d0582d3fe601c009b1c | git patch-id --stable` 为 `3a3d853a82e213ee043517163842a48082b2e613`，与 `git diff cf482eae3b411769f6e7de4813453fdbf59e94ec 09315a3c1862ce5947233cebb954d99804fa5e6f` 的结果相同；预检输出 `PRECHECK GREEN OK e49ce6e2661bc19826a86d0582d3fe601c009b1c role=proof`。这次追平引入的改动涉及 `.github/`，按 `.agents/playbooks/shipping.md` 不走机械重绑定豁免。
+删去该行，与上轮正文逐字节相同： True
+PR 头、分支、目标分支： e49ce6e2661bc19826a86d0582d3fe601c009b1c proof/fm-w3-foundation-batch1 main

@@ -1,0 +1,10 @@
+decl(formal_math): #2596 新增走势类型版底部与顶部构造、三阶段的五个声明
+
+Part of #2596。
+
+1. 新增 formal_math/Chan/Defs/Signal/Rhythm.lean（86 行，原样取自 pack/w3-stmts 提交 ba17b8449a677874ef511bc28338af17a7b13f02 的 pack/w3-stmts/draft/RhythmFused2.lean，SHA-256 375af84a0ecdcc0e62294e8e2f91cb08e6a7e39438ac1c1f01535bdd679d3c5c），引入五个公开声明 Chan.Defs.Signal.ConstructionOutcome、Chan.Defs.Signal.constructionOutcome?、Chan.Defs.Signal.inConstruction、Chan.Defs.Signal.Rhythm、Chan.Defs.Signal.rhythmAt?。
+2. 更新 formal_math/statement-lock.json：既有 3564 条键与值保持不变，按审计器算出的摘要新增 64 条锁条目（五个公开声明及其伴生声明），总计 3628 条。
+3. 刷新 .github/devskim-reviewed-1488.json：仅更新 formal_math/statement-lock.json 一项的 SHA-256（由 20b6a9b35e37a6682d9355c8f33116b5f5c092883f99bd533ebb784541ecff9b 更新为 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca）及 3628 条结果身份，其余 48 项原样保留。
+4. 更新 formal_math/HISTORY.md 与 formal_math/formalization.yaml 的 B-27 条目，登记上述五个声明及分型版 Chan.Defs.Base.LocalFractal.range 与 Chan.Defs.Base.fractalEdge，并在 B-27 的 target_modules 加入 Chan.Defs.Signal.Rhythm。
+
+作者模型：gemini-4-neon。
