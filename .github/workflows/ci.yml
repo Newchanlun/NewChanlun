@@ -2231,8 +2231,34 @@ jobs:
         run: npm run typecheck
       - name: node:test — Sandcastle + wayfinder
         # #1915：wayfinder_engine 的测试按通配纳入（含 split-publication、action-recheck 等交错测试），新增同类测试无需再改这里。
-        # #1875：显式 --test-concurrency=4 用满 4 核托管机，并将长尾文件提前，避免末尾单文件空等其余 3 核。
-        run: npx tsx --test --test-concurrency=4 scripts/wayfinder_engine*.test.mts .sandcastle/*.test.ts .sandcastle/*.test.mts
+        # #1875：Node 22 `node --test` 内部按字典序重排文件参数，会把 scripts/wayfinder_engine*.test.mts（含 38.5 s 长尾
+        #   split-publication）排在 .sandcastle/*.test.* 之后导致末尾 3 核空等；拆成两条并发通道同时起跑、各自落日志、
+        #   固定顺序回放并逐条核退出码，覆盖文件集合与 819 条用例逐项不变。
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          wf_files=(scripts/wayfinder_engine*.test.mts)
+          sc_files=(.sandcastle/*.test.ts .sandcastle/*.test.mts)
+          [ "${#wf_files[@]}" -gt 0 ] || { echo "::error::No wayfinder_engine test files matched" >&2; exit 1; }
+          [ "${#sc_files[@]}" -gt 0 ] || { echo "::error::No .sandcastle test files matched" >&2; exit 1; }
+          log_dir="$(mktemp -d)"
+          trap 'rm -rf "$log_dir"' EXIT
+          npx tsx --test --test-concurrency=4 "${wf_files[@]}" >"$log_dir/wayfinder.log" 2>&1 &
+          pid_wf=$!
+          npx tsx --test --test-concurrency=4 "${sc_files[@]}" >"$log_dir/sandcastle.log" 2>&1 &
+          pid_sc=$!
+          rc_wf=0
+          wait "$pid_wf" || rc_wf=$?
+          rc_sc=0
+          wait "$pid_sc" || rc_sc=$?
+          echo "::group::node:test — wayfinder_engine (${#wf_files[@]} files, rc=$rc_wf)"
+          cat "$log_dir/wayfinder.log"
+          echo "::endgroup::"
+          echo "::group::node:test — .sandcastle (${#sc_files[@]} files, rc=$rc_sc)"
+          cat "$log_dir/sandcastle.log"
+          echo "::endgroup::"
+          echo "sandcastle-ts lanes: wayfinder_rc=$rc_wf sandcastle_rc=$rc_sc"
+          [ "$rc_wf" -eq 0 ] && [ "$rc_sc" -eq 0 ]
 
   deepagents-pilot:
     # #1875：与较长的 sandcastle-ts（~135-141 s）互换槽位，排在 s-observer（~57 s）之后的 Wave-2；
