@@ -1027,6 +1027,10 @@ impl<'a> AdmissionAccounting<'a> {
         self.job.begin_first_read()
     }
 
+    pub(crate) fn begin_first_read_at(&mut self, now: Instant) -> Result<(), AccountingError> {
+        self.job.begin_first_read_at(Some(now))
+    }
+
     pub(crate) fn check_deadline(&self) -> Result<(), AccountingError> {
         self.job.check_deadline()
     }
@@ -1037,6 +1041,10 @@ impl<'a> AdmissionAccounting<'a> {
 
     pub(crate) fn pre_io_check(&mut self) -> Result<(), AccountingError> {
         self.job.pre_io_check()
+    }
+
+    pub(crate) fn pre_io_check_at(&mut self, now: Instant) -> Result<(), AccountingError> {
+        self.job.pre_io_check_at(now)
     }
 
     pub(crate) fn charge_wire_bytes(&mut self, actual_bytes: u64) -> Result<(), AccountingError> {

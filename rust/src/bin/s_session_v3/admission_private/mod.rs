@@ -324,8 +324,14 @@ impl Budget for SharedAccounting<'_, '_> {
     fn precheck(&self) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.pre_io_check())
     }
+    fn precheck_at(&self, now: std::time::Instant) -> Result<(), sc::CodecError> {
+        self.with_account(|account| account.pre_io_check_at(now))
+    }
     fn prepare_node(&self) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.begin_first_read())
+    }
+    fn prepare_node_at(&self, now: std::time::Instant) -> Result<(), sc::CodecError> {
+        self.with_account(|account| account.begin_first_read_at(now))
     }
     fn accept_prepared_frame(&self, frame: &CheckedFrame) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.accept_checked_usage(frame.usage()).map(|_| ()))
