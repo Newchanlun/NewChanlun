@@ -3249,10 +3249,96 @@ impl NodeSource for ReadOwner<'_> {
     }
 }
 
+#[inline(always)]
+fn overlay_fold_mul(a: u64, b: u64) -> u64 {
+    let prod = u128::from(a).wrapping_mul(u128::from(b));
+    (prod as u64) ^ ((prod >> 64) as u64)
+}
+
+/// 每表独立由 `RandomState::new()` 派生三把随机奇数密钥的 128 位折叠乘散列，
+/// 专用于 `OverlayOwner::Unmetered`（仅写入由 `NodeSink::put` 算出的 32 字节 SHA-256 摘要）。
+#[derive(Clone, Copy)]
+struct OverlayDigestBuildHasher {
+    k0: u64,
+    k1: u64,
+    k2: u64,
+}
+
+impl Default for OverlayDigestBuildHasher {
+    #[inline]
+    fn default() -> Self {
+        use std::hash::BuildHasher;
+        let state = std::collections::hash_map::RandomState::new();
+        Self {
+            k0: state.hash_one(0x243f_6a88_85a3_08d3_u64) | 1,
+            k1: state.hash_one(0x1319_8a2e_0370_7344_u64) | 1,
+            k2: state.hash_one(0xa409_3822_299f_31d0_u64) | 1,
+        }
+    }
+}
+
+struct OverlayDigestHasher {
+    acc: u64,
+    k1: u64,
+    k2: u64,
+}
+
+impl std::hash::BuildHasher for OverlayDigestBuildHasher {
+    type Hasher = OverlayDigestHasher;
+    #[inline(always)]
+    fn build_hasher(&self) -> Self::Hasher {
+        OverlayDigestHasher {
+            acc: self.k0,
+            k1: self.k1,
+            k2: self.k2,
+        }
+    }
+}
+
+impl std::hash::Hasher for OverlayDigestHasher {
+    #[inline(always)]
+    fn finish(&self) -> u64 {
+        overlay_fold_mul(self.acc, self.k1)
+    }
+    #[inline(always)]
+    fn write(&mut self, mut bytes: &[u8]) {
+        let k1 = self.k1;
+        if bytes.len() == 32 {
+            let mut acc = overlay_fold_mul(self.acc ^ 32u64, self.k2);
+            let c0 = u64::from_ne_bytes(bytes[0..8].try_into().unwrap());
+            let c1 = u64::from_ne_bytes(bytes[8..16].try_into().unwrap());
+            let c2 = u64::from_ne_bytes(bytes[16..24].try_into().unwrap());
+            let c3 = u64::from_ne_bytes(bytes[24..32].try_into().unwrap());
+            acc = overlay_fold_mul(acc ^ c0, k1);
+            acc = overlay_fold_mul(acc ^ c1, k1);
+            acc = overlay_fold_mul(acc ^ c2, k1);
+            acc = overlay_fold_mul(acc ^ c3, k1);
+            self.acc = acc;
+            return;
+        }
+        let mut acc = overlay_fold_mul(self.acc ^ (bytes.len() as u64), self.k2);
+        while bytes.len() >= 8 {
+            let chunk = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+            acc = overlay_fold_mul(acc ^ chunk, k1);
+            bytes = &bytes[8..];
+        }
+        if !bytes.is_empty() {
+            let mut tail = 0u64;
+            for &b in bytes {
+                tail = (tail << 8) | u64::from(b);
+            }
+            acc = overlay_fold_mul(acc ^ tail, self.k2);
+        }
+        self.acc = acc;
+    }
+}
+
 enum OverlayOwner {
     Dynamic(super::audit_store::NativeTree<NodeDigest, (u8, sc::CodecVec<u8>)>),
-    // 无 WorkScope 路径使用标准 RandomState HashMap（O(1) 查找），不改变有界/计费路径的 tree_slots 账本。
-    Unmetered(std::collections::HashMap<NodeDigest, (u8, sc::CodecVec<u8>)>),
+    // 无 WorkScope 路径使用按表随机种子的 128 位折叠乘 HashMap（O(1) 查找），不改变有界/计费路径的 tree_slots 账本。
+    Unmetered(
+        std::collections::HashMap<NodeDigest, (u8, sc::CodecVec<u8>), OverlayDigestBuildHasher>,
+    ),
     #[cfg(test)]
     Bounded(sc::capture_allocation::overlay::OverlaySlab),
 }
@@ -4146,7 +4232,7 @@ impl NodeSource for HashReader<'_> {
             }
             let frame = sc::job::CheckedFrame::checked(d, tag, body)?;
             if let Some(b) = self.budget {
-                b.accept_prepared_frame(&frame)?;
+                b.accept_prepared_frame_and_precheck(&frame)?;
             }
             (permit, Some(frame))
         } else {
@@ -4184,14 +4270,15 @@ impl NodeSource for HashReader<'_> {
                     "本次已核帧不属于请求摘要",
                 ));
             }
-            if let (Some(frame), Some(b)) = (&frame, self.budget) {
-                b.accept_prepared_frame(frame)?;
+            if let Some(b) = self.budget {
+                if let Some(frame) = &frame {
+                    b.accept_prepared_frame_and_precheck(frame)?;
+                } else {
+                    b.precheck()?;
+                }
             }
             (permit, frame)
         };
-        if let Some(b) = self.budget {
-            b.precheck()?;
-        }
         Ok(checked.map(|frame| sc::job::ScopedFrame::new(frame, permit)))
     }
 }
