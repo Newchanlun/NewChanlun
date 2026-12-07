@@ -1,0 +1,12 @@
+# 票 #2320 独立核验
+
+基线 55337a31d0c7a8e8c32a77a78b2c1ce4126cf8df；远端 main 在本次开始时为 f6012b17cb9b1f208b95c1fd444daa80a5776e47。
+
+1. 成立。原文件 SHA-256 为 4fc87cc9952105f9b34c59226862fa36307846786a79473d3e028caea12922b2；从指定提交导出 formal_math，逐依赖编译，用 Lean 4.36.0、-DautoImplicit=false -DwarningAsError=true 编译原文件，退出 0。F2、F3、F4、F7 的 #print axioms 分别均为 propext、Quot.sound。
+2. 部分成立。F2 两个构造使用相同规则、步骤、切点和同一账本项，区别是收笔函数，末字段是随之换类型的证明。定理正文显式比较深度、步骤、切点和一买结果，没显式比较规则与账本。F3、F7 在原始段数据上各只改第 3 号段的 dir；不是整个分解仅此一字段不同。F3 重建依赖 steps 的账本；F7 还在中枢 more 中存入改向后的触边段。两例固定有关位置的收笔与净价。F4 的 r 确为主干 carryNineRule CarryNineParams.default。见证注释中回抽 [25,30]、再延拓三段、后枢 [18,35] 应分别改为 [22,30]、两段、[18,30]；追加价格上界均为 30。定理证明给定输入的选优翻转，不是任意普通块均不可确认的反定理。
+3. 固定塔取出的分解不会发生 F2 式任填。Reachability.lean 的 fromTowerClosing 对 Int 价格、任意深度、任意认证回调证明，成功返回必有 d.closingDir? = t.closingDir? k。深度一读取 cuts[0][i+1] 所示底层边界左段。方向分歧在真实规范塔上可达：价格点 10,20,10,20,10,20,10,12,5,8,4，底层是共端 Zigzag，sameLevelSearchLeadRule 0 noCapRule，规范且合法的切点 [0,3,6,10]。由 ofTowerStage? 成功返回的深度一账本，第三个粗段为底层 [6,10)，起笔上、收笔下、净价下。cut=3 当前震荡买为假，保持其余条件而改读收笔或净价都为真。该例不含完成趋势，不能据此声称规范塔的一买翻转。编译退出 0。
+4. 成立，有条件。CarryNine.lean:181 至 186 的定义直接推出 rank=some 0 且 atCarryCap=false 时 confirmed=false；九段相对于首核，不是相对于输入总长。InterfaceLaws.lean:1481 的 carryNine_stable 证明已确认块在延拓后仍占优，不是这条否定命题。在 Chan/Proofs 中未定位单列该否定命题的定理。
+5. 成立。两棵提交树的同路径 17 文件，剥离嵌套块注释及行注释，按顶层命令边界、命名空间与声明标识符配对，比较除空白外的源码；不计自动生成字段投影、构造子、匿名实例。共 183，缺失 0，直接改 12。九份文件逐字不变。逐文件读数见随附比对表。
+6. 12 项归因成立。#2296 / #2451 / 525dc7f3eb：thirdAt 加五段门及最早形态，firstBreakOrExpand? 引用正式第三类事件并收紧扩展支，thirdGeometry 去掉四段放行，thirdPoint 去掉阶段旁路，expandsWith、classifyTrend 分别改用 Z 段外缘判扩展、趋势。#2486 / #2488 / e309b4600e：IsLocalCanonical 塔顶查起点 0。#2500 / #2518 / 69364358c2：Seg 存两价两证，dualSeg 对偶两价，Seg.mapEmb 换价，BlockRule.coarsen 保留首入末出，DirectedEndpoints 绑定并改按净价定向。构造助手先由 #2512 / 56f70b38e3 引入。联动抽核 thirdBuyAt、thirdSellAt、departureIndex? 直接到 thirdAt，destroyed 经 departureIndex?；isThirdBuy、isPseudoThirdSell 直接到 thirdPoint。调用分直接与传递。firstPoint、Stage.ascend、dualAltSeq 等同样存在传递依赖，19 不是全图计数。
+7. 原 17 文件新增八项：Seg.priceDir?、Seg.ofBounds、zSegs、zZone、thirdShapeAt、firstShapeIndex?、coarsen_ends_inside（公开定理）、DirectedEndpoints.fromSeg。报告散见这些名字。另两文件除两条规则外，CleanSplit 还有 cleanNineAt、isCleanNineUpgradeAt、CleanSplitState、stepCleanSplitState、walkCleanSplitState、evalCleanSplitState、cleanSplitClass、cleanSplitScore、cleanSplitConfirmed。不能将两个文件描述成仅增加两项声明。
+8. 30 条具名 theorem，编号前缀为 W1、4、5、7、8、9、10、11、14、17、18、19、20，共 13 个整组；整组缺 2、3、6、12、13、15、16，另缺 9a、20b、20c。27 条直接 by decide，另三条分别用消去、Subtype.ext、反证。主干无原文件及这些同名定理；这不是「主干既有等价性质为零」的证据。

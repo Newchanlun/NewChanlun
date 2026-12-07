@@ -1,0 +1,19 @@
+Alt/Basic.lean 10 缺 set() 改 ['Chan.Defs.Alt.Seg', 'Chan.Defs.Alt.Seg.mapEmb', 'Chan.Defs.Alt.dualSeg'] 增 ['Chan.Defs.Alt.Seg.priceDir?', 'Chan.Defs.Alt.Seg.ofBounds'] 文件一致 False
+Alt/CutChain.lean 5 缺 set() 改 [] 增 [] 文件一致 True
+Alt/Zigzag.lean 5 缺 set() 改 [] 增 [] 文件一致 True
+Center/Center.lean 19 缺 set() 改 ['Chan.Defs.Center.thirdAt'] 增 ['Chan.Defs.Center.zSegs', 'Chan.Defs.Center.thirdShapeAt', 'Chan.Defs.Center.zZone', 'Chan.Defs.Center.firstShapeIndex?'] 文件一致 False
+Level/Canonical.lean 11 缺 set() 改 ['Chan.Defs.Level.IsLocalCanonical'] 增 [] 文件一致 False
+Level/CarryNine.lean 20 缺 set() 改 ['Chan.Defs.Level.firstBreakOrExpand?', 'Chan.Defs.Level.expandsWith'] 增 [] 文件一致 False
+Level/NoCap.lean 2 缺 set() 改 [] 增 [] 文件一致 True
+Level/Rule.lean 18 缺 set() 改 ['Chan.Defs.Level.BlockRule.coarsen'] 增 ['Chan.Defs.Level.coarsen_ends_inside'] 文件一致 False
+Level/SameLevel.lean 1 缺 set() 改 [] 增 [] 文件一致 True
+Level/Tower.lean 10 缺 set() 改 [] 增 [] 文件一致 True
+Level/TrendType.lean 5 缺 set() 改 ['Chan.Defs.Level.classifyTrend'] 增 [] 文件一致 False
+Order/Bar.lean 8 缺 set() 改 [] 增 [] 文件一致 True
+Order/IntervalAlg.lean 13 缺 set() 改 [] 增 [] 文件一致 True
+Path/History.lean 15 缺 set() 改 [] 增 [] 文件一致 True
+Path/Symmetry.lean 7 缺 set() 改 [] 增 [] 文件一致 True
+Signal/Phase.lean 11 缺 set() 改 ['Chan.Defs.Signal.DirectedEndpoints'] 增 ['Chan.Defs.Signal.DirectedEndpoints.fromSeg'] 文件一致 False
+Signal/Points.lean 23 缺 set() 改 ['Chan.Defs.Signal.thirdPoint', 'Chan.Defs.Signal.thirdGeometry'] 增 [] 文件一致 False
+SameLevelSearchLead.lean ['Chan.Defs.Level.sameLevelSearchLeadRule']
+CleanSplit.lean ['Chan.Defs.Level.cleanNineAt', 'Chan.Defs.Level.isCleanNineUpgradeAt', 'Chan.Defs.Level.CleanSplitState', 'Chan.Defs.Level.stepCleanSplitState', 'Chan.Defs.Level.walkCleanSplitState', 'Chan.Defs.Level.evalCleanSplitState', 'Chan.Defs.Level.cleanSplitClass', 'Chan.Defs.Level.cleanSplitScore', 'Chan.Defs.Level.cleanSplitConfirmed', 'Chan.Defs.Level.cleanSplitRule']

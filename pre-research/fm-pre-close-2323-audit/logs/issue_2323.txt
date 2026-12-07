@@ -1,0 +1,133 @@
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+**引文规则变更（2026-11-26，#2316 结项条款，用户裁定）**
+
+#2316 按 BLOCK 定案关票，原「BLOCK 时不启动任何声明包」换成下面这条，本票开工时照此执行：
+
+- 硬证据只能引正文区准入表内的条目（790 条，由 #2317 入库）。
+- 答疑、课间、解盘区的引文一律标二级旁证，不得作硬证据；提升走 #2336。
+- 登记册主册与总计划手册是未过审的过程证据，不得作为权威引用；勘误表只是检索索引。
+
+本票其余阻塞边不变。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## FM-10f 忠实性独审 R1 记录（`VERDICT: BLOCK`）
+
+- **待审提交**：本地分支 `decl/fm10f-audit-literal` @ `8deecffaf4c2413e57944ad8cf8e55f5c463cdb9`（起草工位与审阅工位异模型家族独立隔离）
+- **独立审阅官**：OpenAI `gpt-6.2-astra`（`xhigh`，只读沙盒 session `01a21fa0-97d7-7502-87c3-8007316156b8`）
+- **初检与实跑核验**：
+  - 46 组齐全，全部一级引文逐字节命中 `#2317` 准入表（YAML 198/198，Lean 128/128），全部二级引文命中博文正本且零娇注泄漏（YAML 136/136，Lean 14/14）；
+  - 4 个 `Chan/Audit/Literal/*.lean` 文件通过 `lake build --wfail` 与 `#2312` 第 1 至 6 步（第 7 步仅 715 条预期 `LOCK_UNLISTED`）；
+- **R1 裁决**：**`VERDICT: BLOCK`**。审阅官经 10 组 Lean 4.36.0 `by decide` 实跑捕获多处真实忠实性缺陷：
+  1. 多处 `Literal/` 谓词改变了原典命题或漏写原前提（B-36、B-14/B-23、B-16/B-31、B-20/B-37、B-1/B-7/B-22、B-2/B-3/B-9/B-38、B-6 向下包含算法误取 `[4,8]`、B-8/B-10、B-25）；
+  2. YAML 二级引文缺显式 `[二级旁证]` 标签，部分条目仍间接沿用娇注结论或混写不同命题；
+  3. `audit_status` 混用交付进度与门禁 16 五态，并提前填写无见证的 `已分离`。
+
+已将完整 R1 阻断项原样发回起草工位定点返修，修完后派全新 R2 独立审阅官复核。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+## FM-10f 忠实性复审 R2 记录（`VERDICT: BLOCK`）
+
+- **待审提交**：本地分支 `decl/fm10f-audit-literal` @ `b43e0ff6201bbdef79d8a9173bd9d0c700f79e91`
+- **独立复审官 R2**：OpenAI `gpt-6.2-astra`（`xhigh`，全新只读 session `01a21fbe-6f0b-7732-a3c0-992d6138d540`，实跑 44 个 Lean 4.36.0 `by decide` 探针）
+- **R2 已通过项**：46 组全覆盖、全部引文字节精确核验（一级 YAML 208/208、Lean 162/162；二级 YAML 139/139、Lean 17/17，独立 `[二级旁证]` 标签齐备，零娇注重叠）、声明阶段四字段拆分合规、`HISTORY.md` 35/35 对齐、`#2312` 第 1 至 6 步全绿且第 7 步零非锁红项。
+- **R2 残余阻断（6 项）**：B-36 首次破底后未截断观察窗口；B-7 合并元素未绑原始极值下标与 B-6 未定向比较指定分界；B-2/B-3/B-9/B-38 缺连续下标首次回试与新枢形成前提；B-20/B-23/B-37 量化范围边界；B-25 漏排除 `sig = 1` 恒零柱；以及 4 处 YAML 归属细节（B-1、B-16/B-31、B-10、B-12/B-30/B-41）。
+
+已派起草工位定向执行 R3 收口返修，完成后派全新 R3 独立复审。
+
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+R3 独立只读审阅完成（OpenAI `gpt-6.2-astra` `xhigh`，全新独立会话，审阅对象 `decl/fm10f-audit-literal` @ `918623be492043a268a6343328f79b5ac96cede4`）：
+
+- **结论**：`VERDICT: BLOCK`
+- **已闭环回归**：R2 六项阻断中的第 1（B-36）、第 2（B-7/B-6）、第 4 的 B-20/B-37、第 5（B-25）与第 6（全部六处引文归属）均经实跑探针确认通过。64 个 Lean 4.36.0 独立探针通过（含 54 个 `by decide`）；YAML/Lean 逐字节引文 100% 命中且娇注/编者注重叠 0；46/46 组清单与 35/35 `HISTORY.md` 条目齐全；`#2312` 门禁第 1 至 6 步全 `GREEN`、第 7 步 1041 条预期 `LOCK_UNLISTED`、其他红项 0。
+- **仅余 4 项窄口忠实性阻断（外加 `formalization.yaml:2066` 1 处口径字面笔误）**：
+  1. **B-2、B-9**：同段归属与线段破坏未共用真实特征序列分型分界见证（`0→15→10→16→12→14→11` 在 `16` 处构成无缺口顶分型却因 `12 ≤ 10` 被拒，跨界与已破坏后追加段又有误收）。
+  2. **B-3**：完整三买误加 `retestSeg.hi ≤ leaveSeg.hi` 额外价格门，与 `020:60`（约束回试低点）及 `078:42`（允许向下线段起点非最高点）冲突。
+  3. **B-38**：后枢三段未绑定到旧枢破坏后的同一走势序列，且 `DD`/`GG` 对全部三段取值而非按 `020:52` 仅遍历同向 `Z` 段，导致分类翻转。
+  4. **B-23**：无限序列前提仅含 `t1` 与悬空 `[DD,GG]` 区间串，缺少中枢形成与相邻连接段 `b` 的见证，无法区分 `033:24` 合法中枢间缺口与悬空区间串。
+
+即将派发 R4 定点修复，完成后交全新独立 R4 复审。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+R4 独立只读审阅完成（OpenAI `gpt-6.2-astra` `xhigh`，全新独立会话，审阅对象 `decl/fm10f-audit-literal` @ `a75eeaa8ef12c117fe8b522bf69224e14e1dfb00`）：
+
+- **结论**：`VERDICT: BLOCK`
+- **已闭环项**：R3 第 4 项（B-23 三段成枢与连接段见证、无前提循环）与第 5 项（B-37 升级措辞统一）全部通过；60 个独立 Lean 4.36.0 `example` + 2 个辅助定理通过；YAML/Lean 逐字节引文 100% 命中（YAML 226/226 + 141/141，Lean 264/264 + 21/21，娇注/编者注重叠 0）；46/46 组与 35/35 `HISTORY.md` 精确对齐；`#2312` 门禁第 1 至 6 步全 `GREEN`、第 7 步 1156 条预期 `LOCK_UNLISTED`、其他红项 0。
+- **仅余 4 项极窄定点阻断（均在 `OrderAndCenter.lean`）**：
+  1. **B-2、B-9**：`segPairConfirmsDestructionBool` 误加 `e1.hi < e2.hi` 漏掉 `0→10→4→8→1→3→0→2` 在 `8` 处的破坏；B-9 缺口第二情况需要显式接受后续确认笔尾 `confirmTail`（如 `A/B` 需读 `C` 而不把 `C` 并入 `B`）。
+  2. **B-3**：`b3_thirdBuyAtLiteral` 在首次恰好触边（如 `15→30→20→31→24`）时对 `i=0` 与 `i=2` 同时为真，需按自身含等号判据排除先前已成立的字面三买卖。
+  3. **B-38 核心**：`ZD/ZG` 误仅取 `(s1, s3)` 导致接受中间段未到过的价位（如 `[10,23], [16,20], [12,22]` 接受 `[12,22]` 而拒 `[16,20]`），需保留 `020:52` 同向 `Z` 段算 `DD/GG` 同时按 `020:48` 用三段公共交算 `ZD/ZG`。
+  4. **B-38 同级别分解**：`bridgeSegs ≠ []` 误拒 `038:22` 六段直连两盘整，却放行把完整中间中枢塞进 `bridgeSegs` 的跳枢；应改为校验 `bridgeSegs` 不含三段重叠中枢。
+
+即将派发 R5 定点修复并交全新独立 R5 复审。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+R5 独立只读审阅完成（OpenAI `gpt-6.2-astra` `xhigh`，全新独立会话，审阅对象 `decl/fm10f-audit-literal` @ `2c621dd218e7d8f0933488a0d418b7f9c0b27e35`）：
+
+- **结论**：`VERDICT: BLOCK`
+- **已闭环项**：R4 的第 2 项（B-3 首次回试去重）、第 3 项（B-38 三段公共核心与同向 `Z` 段外缘，且严格边界命题经独立证明）及第 4 项的相邻性核心（六段直连与拒跳枢）均已通过；全部 227/227 + 141/141 YAML 引文、268/268 + 21/21 Lean 引文、46/46 组与 35/35 `HISTORY.md` 精确一致；`#2312` 门禁第 1 至 6 步全 `GREEN`、第 7 步 1166 条预期 `LOCK_UNLISTED`、其他红项 0。
+- **仅余 3 项极窄收口项（均在 `OrderAndCenter.lean`）**：
+  1. **B-2（`067:16` 与 `071:32` 的真实冲突显式登记）**：在 `067:28` + `071:30,32` 真实完好线段定义下，存在未破坏的向上线段（如 `0→10→4→12→1→3→2→15` 或 `0→10→4→8→1→3→2→9`，第一类笔破坏后第三笔落于第一笔内且先破起点延续原段），其相邻向上笔 `S2` 与 `S3` 确实不相交。因此 `067:16`“任何 `Si` 与 `Si+1` 必有重合区间”在 `071:32` 下字面本身可证伪，须正式单列为待证反例命题 `b2_lesson67SameUpSegAlwaysOverlapsLiteral`，并与附加不破前低条件后才成立的 `b2_upTripleNoBreakPriorLow` 明确分层，而非声称可由完好线段推出。
+  2. **B-9（含 `confirmTail` 的完整观察序列内部早破坏检查）**：在 `b9_adjacentDestroyedSegPairBool` 中检查 `st1` 与 `st2` 时须用完整观察序列 `st1 ++ st2 ++ confirmTail` 与 `st2 ++ confirmTail` 校验无更早分界，消除同一条笔链在 `8` 与 `12` 双切分。
+  3. **B-38（非空连接段零时间回归）**：仅当 `bridgeSegs.isEmpty` 时允许 `c1.endT ≤ c2.startT`，非空 `bridgeSegs` 恢复 `c1.endT < c2.startT`。
+
+即将派发 R6 定点收口并交全新独立 R6 复审。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+R6 独立只读审阅完成（OpenAI `gpt-6.2-astra` `xhigh`，全新独立会话，审阅对象 `decl/fm10f-audit-literal` @ `55d73c3859577f88b72d63e10c6f5e212d7cbec2`）：
+
+- **结论**：`VERDICT: BLOCK`
+- **已闭环项**：R5 的第 3 项（B-38 非空连接段严格时间）完全闭环；B-2 已正确登记 `067:16` 与 `071:32` 冲突并给出两组反例；YAML 228/228 + 141/141、Lean 270/270 + 21/21 逐字节引文与 46/46 组、35/35 `HISTORY.md` 全部通过；`#2312` 门禁第 1 至 6 步全 `GREEN`、第 7 步 1168 条预期 `LOCK_UNLISTED`、其他红项 0。
+- **仅余 2 处极小收口项**：
+  1. **B-9 有缺口第二情况（`067:38` + `078:52`）**：`segPairConfirmsDestructionBool` 的缺口分支未先校验候选转折点本身在第一特征序列中构成顶/底分型、也未按 `078:52` 在创新高/新低后截停，导致 `U=0→6→4→20→12→24, V=24→15→19→10, W=10→17→12→19` 中已失效的 `20` 被更晚的 `W` 重新激活。
+  2. **B-2 文档措辞**：`OrderAndCenter.lean:482` 与 `formalization.yaml:97` 将充分条件 `b2_upTripleNoBreakPriorLow` 误写为“仅当……才”，改为“若……则”（与 `HISTORY.md:6` 的“充分加强前提”统一）。
+
+即将派发 R7 收口并交全新独立 R7 复审。
+--
+author:	xy7365527-lang
+association:	member
+edited:	false
+status:	none
+--
+独立非作者 R8 忠实性终审通过（OpenAI `gpt-6.2-astra` `xhigh`，全新只读会话），分支已推送至远端：
+
+- **结论**：`VERDICT: PASS`（阻断项：无；非阻断建议：无）
+- **远端分支与提交**：`origin/decl/fm10f-audit-literal` @ `af2362c01ea618b004fc177a7395c225f821e844`
+- **核验读数**：
+  - 覆盖范围：`formal_math/formalization.yaml`（B-1 至 B-46 共 46 组，127 个 Lean 声明引用 100% 定位，四字段清晰拆分：实际状态 `null` 39 / `不可证伪` 5 / `判例记录` 2）、`formal_math/HISTORY.md`（35/35 条非空修订与 YAML 逐字一致）、`formal_math/Chan/Audit/Literal/{OrderAndCenter,PenAndSegment,SignalsAndLevels,DynamicsAndAudit}.lean`（4 个文件）。
+  - 逐字节引文核验：YAML 一级 229/229、二级 141/141；Lean 一级 273/273、二级 21/21；二级旁证标签齐备，娇注/编者注重叠 `0`。
+  - 独立 Lean 4.36.0 探针复核：R4 至 R8 共 88 个独立 `example`（含 `X/Y/Z` 正反向镜像、`U/V/W` 与 `U2/V/W` 失效候选不复活、`A/B/C` 与 `A/B/C'`、`A/B8/T8`、B-2 充分性一般证明与反例、B-3 首次回试去重、B-23 三段成枢无循环、B-38 三段公共核心与同向 Z 段外缘及严格边界定理）全部通过。
+  - OrbStack Ubuntu `#2312` 七步门禁：精确绑定 `head=af2362c01ea618b004fc177a7395c225f821e844`，第 1 至 6 步全 `GREEN`，第 7 步仅预期 1178 条 `LOCK_UNLISTED`（其他红项 `0`）。
+
+本交付已就绪等待 `#2296` 冻结阶段统一写入声明锁与合入主干。
+--

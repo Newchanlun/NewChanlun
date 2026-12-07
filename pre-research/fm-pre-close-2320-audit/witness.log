@@ -1,0 +1,9 @@
+'_private.inventory.witnesses.Closeout2320Witnesses.0.Closeout2320Witnesses.f2_depth1_free_closingDir_flips_firstBuy' depends on axioms: [propext,
+ Quot.sound]
+'_private.inventory.witnesses.Closeout2320Witnesses.0.Closeout2320Witnesses.f3_depth1_connector_dir_asymmetry' depends on axioms: [propext,
+ Quot.sound]
+'_private.inventory.witnesses.Closeout2320Witnesses.0.Closeout2320Witnesses.f4_ordinary_block_confirmed_false_and_overridden_by_pullback' depends on axioms: [propext,
+ Quot.sound]
+'_private.inventory.witnesses.Closeout2320Witnesses.0.Closeout2320Witnesses.f7_depth1_oscillationPoint_reads_opening_dir' depends on axioms: [propext,
+ Quot.sound]
+0
