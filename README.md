@@ -179,7 +179,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w3-sm3-blind-n` | 1046 | 689 | 6094845 |
 | `fm-pre-w3-sm3-review` | 1131 | 732 | 7110147 |
 | `fm-pre-w3-sm4-blind-n` | 1046 | 689 | 6097491 |
-| `fm-pre-w3-sm4-review` | 1169 | 740 | 7281324 |
+| `fm-pre-w3-sm4-review` | 1154 | 742 | 7258146 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
 | `fm33-pre-079-figread` | 1 | 0 | 7365 |
 | `fm33-pre-081-check` | 95 | 79 | 772509 |
@@ -208,4 +208,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **26987** | **16259** | **208367415** |
+| **TOTAL** | **26972** | **16261** | **208344237** |
