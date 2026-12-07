@@ -126,6 +126,238 @@ fn read_material(
 }
 /// 无 scope 节点读的缓存语句文本；#1890 只读快照的第 4 道门按它找同文语句。
 pub(crate) const READ_NODE_SQL: &str = "SELECT tag, body FROM s_content_nodes WHERE digest=?1";
+const READ_NODE_SQL_C: &std::ffi::CStr = c"SELECT tag, body FROM s_content_nodes WHERE digest=?1";
+
+/// 私有 RAII 预编译 `READ_NODE_SQL` 语句，仅存于借用 `&Transaction` 的
+/// `SnapshotFrames` 与 `TxStore` 内，确保析构必先于连接关闭。
+/// 1) `sqlite3_expired(raw)` 以 O(1) 替代逐条遍历 `sqlite3_next_stmt`（DDL/authorizer 会令本连接全部语句过期）；
+/// 2) 真实 SQL 读取直接复用已编译语句，省去 `rusqlite::StatementCache` 的 LRU 散列与出入表开销。
+struct OwnedReadStmt {
+    raw: std::ptr::NonNull<rusqlite::ffi::sqlite3_stmt>,
+    db_handle: usize,
+}
+
+impl Drop for OwnedReadStmt {
+    fn drop(&mut self) {
+        // SAFETY：OwnedReadStmt 仅存于借用 Transaction 的结构体中，析构时连接与句柄仍存活。
+        unsafe {
+            rusqlite::ffi::sqlite3_finalize(self.raw.as_ptr());
+        }
+    }
+}
+
+struct StmtResetGuard(*mut rusqlite::ffi::sqlite3_stmt);
+impl Drop for StmtResetGuard {
+    fn drop(&mut self) {
+        // SAFETY：无论正常返回、错误还是 panic，均立刻复位语句并清空绑定（含 SQLITE_STATIC 指针）。
+        unsafe {
+            rusqlite::ffi::sqlite3_reset(self.0);
+            rusqlite::ffi::sqlite3_clear_bindings(self.0);
+        }
+    }
+}
+
+fn sqlite_last_error(db: *mut rusqlite::ffi::sqlite3, rc: std::ffi::c_int) -> rusqlite::Error {
+    // SAFETY：仅只读获取当前连接最近错误码与错误文本。
+    let ext = unsafe { rusqlite::ffi::sqlite3_extended_errcode(db) };
+    let msg = unsafe {
+        let p = rusqlite::ffi::sqlite3_errmsg(db);
+        if p.is_null() {
+            None
+        } else {
+            Some(std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned())
+        }
+    };
+    let code = if ext != 0 { ext } else { rc };
+    rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), msg)
+}
+
+fn check_sqlite_nomem(db: *mut rusqlite::ffi::sqlite3) -> Result<(), CodecError> {
+    // SAFETY：仅查询当前连接的只读错误码以捕捉 SQLITE_NOMEM，不改连接状态。
+    let code = unsafe { rusqlite::ffi::sqlite3_errcode(db) };
+    if code & 255 == rusqlite::ffi::SQLITE_NOMEM {
+        return Err(storage_error(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(code),
+            None,
+        )));
+    }
+    Ok(())
+}
+
+fn sqlite_data_type(col_type: std::ffi::c_int) -> rusqlite::types::Type {
+    use rusqlite::ffi;
+    match col_type {
+        ffi::SQLITE_INTEGER => rusqlite::types::Type::Integer,
+        ffi::SQLITE_FLOAT => rusqlite::types::Type::Real,
+        ffi::SQLITE_TEXT => rusqlite::types::Type::Text,
+        ffi::SQLITE_BLOB => rusqlite::types::Type::Blob,
+        _ => rusqlite::types::Type::Null,
+    }
+}
+
+impl OwnedReadStmt {
+    fn prepare(conn: &Connection) -> Result<Self, CodecError> {
+        use rusqlite::ffi;
+        let db = unsafe { conn.handle() };
+        let mut raw: *mut ffi::sqlite3_stmt = std::ptr::null_mut();
+        let rc = unsafe {
+            ffi::sqlite3_prepare_v2(
+                db,
+                READ_NODE_SQL_C.as_ptr(),
+                READ_NODE_SQL_C.to_bytes_with_nul().len() as std::ffi::c_int,
+                &mut raw,
+                std::ptr::null_mut(),
+            )
+        };
+        if rc != ffi::SQLITE_OK {
+            if !raw.is_null() {
+                unsafe {
+                    ffi::sqlite3_finalize(raw);
+                }
+            }
+            return Err(storage_error(sqlite_last_error(db, rc)));
+        }
+        let raw = std::ptr::NonNull::new(raw)
+            .ok_or_else(|| storage_error("预编译 READ_NODE_SQL 返回空句柄"))?;
+        Ok(Self {
+            raw,
+            db_handle: db as usize,
+        })
+    }
+
+    #[inline]
+    fn is_expired(&self) -> bool {
+        // SAFETY：语句由 self 持有，尚未 finalize。
+        unsafe { rusqlite::ffi::sqlite3_expired(self.raw.as_ptr()) != 0 }
+    }
+
+    fn query_row_raw_uncounted<R>(
+        &mut self,
+        conn: &Connection,
+        digest: &NodeDigest,
+        on_row: impl FnOnce(i64, &[u8]) -> Result<R, CodecError>,
+    ) -> Result<Option<R>, CodecError> {
+        use rusqlite::ffi;
+        let db = unsafe { conn.handle() };
+        debug_assert_eq!(self.db_handle, db as usize);
+        let stmt = self.raw.as_ptr();
+        let _guard = StmtResetGuard(stmt);
+        let bind_rc = unsafe {
+            ffi::sqlite3_bind_blob(
+                stmt,
+                1,
+                digest.as_ptr().cast(),
+                digest.len() as std::ffi::c_int,
+                ffi::SQLITE_STATIC(),
+            )
+        };
+        if bind_rc != ffi::SQLITE_OK {
+            return Err(storage_error(sqlite_last_error(db, bind_rc)));
+        }
+        let step_rc = unsafe { ffi::sqlite3_step(stmt) };
+        if step_rc == ffi::SQLITE_DONE {
+            return Ok(None);
+        }
+        if step_rc != ffi::SQLITE_ROW {
+            return Err(storage_error(sqlite_last_error(db, step_rc)));
+        }
+        let tag_type = unsafe { ffi::sqlite3_column_type(stmt, 0) };
+        if tag_type != ffi::SQLITE_INTEGER {
+            check_sqlite_nomem(db)?;
+            return Err(storage_error(rusqlite::Error::InvalidColumnType(
+                0,
+                String::new(),
+                sqlite_data_type(tag_type),
+            )));
+        }
+        let tag_i64 = unsafe { ffi::sqlite3_column_int64(stmt, 0) };
+        let body_type = unsafe { ffi::sqlite3_column_type(stmt, 1) };
+        if body_type != ffi::SQLITE_BLOB {
+            check_sqlite_nomem(db)?;
+            return Err(storage_error(rusqlite::Error::InvalidColumnType(
+                1,
+                String::new(),
+                sqlite_data_type(body_type),
+            )));
+        }
+        let ptr = unsafe { ffi::sqlite3_column_blob(stmt, 1) };
+        let len = unsafe { ffi::sqlite3_column_bytes(stmt, 1) };
+        check_sqlite_nomem(db)?;
+        let bytes: &[u8] = if len == 0 {
+            &[]
+        } else if len > 0 && !ptr.is_null() {
+            // SAFETY：行仍停在 SQLITE_ROW，_guard 析构前不会 reset/finalize；len > 0 且非空。
+            unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), len as usize) }
+        } else {
+            return Err(storage_error("SQLite 返回非法 BLOB 长度或空指针"));
+        };
+        on_row(tag_i64, bytes).map(Some)
+    }
+
+    fn query_row_uncounted<R>(
+        &mut self,
+        conn: &Connection,
+        digest: &NodeDigest,
+        on_row: impl FnOnce(u8, &[u8]) -> Result<R, CodecError>,
+    ) -> Result<Option<R>, CodecError> {
+        self.query_row_raw_uncounted(conn, digest, |tag_i64, bytes| {
+            let tag = u8::try_from(tag_i64)
+                .map_err(|_| CodecError::new(code::NODE_DIGEST, "节点 tag 超过一个字节"))?;
+            #[cfg(all(test, feature = "s_incremental"))]
+            RUNTIME_READS.with(|reads| {
+                if let Some(reads) = reads.borrow_mut().as_mut() {
+                    reads.insert(*digest);
+                }
+            });
+            on_row(tag, bytes)
+        })
+    }
+
+    fn query_raw_or_reprepare<R>(
+        slot: &mut Option<Self>,
+        conn: &Connection,
+        digest: &NodeDigest,
+        on_row: impl FnOnce(i64, &[u8]) -> Result<R, CodecError>,
+    ) -> Result<Option<R>, CodecError> {
+        #[cfg(test)]
+        SQL_READS.with(|calls| calls.set(calls.get() + 1));
+        if slot.as_ref().is_some_and(Self::is_expired) {
+            *slot = None;
+        }
+        if slot.is_none() {
+            *slot = Some(Self::prepare(conn)?);
+        }
+        let res = slot
+            .as_mut()
+            .unwrap()
+            .query_row_raw_uncounted(conn, digest, on_row);
+        if let Err(ref e) = res {
+            if e.code() == code::SOURCE {
+                *slot = None;
+            }
+        }
+        res
+    }
+
+    fn query_or_reprepare<R>(
+        slot: &mut Option<Self>,
+        conn: &Connection,
+        digest: &NodeDigest,
+        on_row: impl FnOnce(u8, &[u8]) -> Result<R, CodecError>,
+    ) -> Result<Option<R>, CodecError> {
+        Self::query_raw_or_reprepare(slot, conn, digest, |tag_i64, bytes| {
+            let tag = u8::try_from(tag_i64)
+                .map_err(|_| CodecError::new(code::NODE_DIGEST, "节点 tag 超过一个字节"))?;
+            #[cfg(all(test, feature = "s_incremental"))]
+            RUNTIME_READS.with(|reads| {
+                if let Some(reads) = reads.borrow_mut().as_mut() {
+                    reads.insert(*digest);
+                }
+            });
+            on_row(tag, bytes)
+        })
+    }
+}
 fn read_material_reserved(
     conn: &Connection,
     digest: &NodeDigest,
@@ -283,42 +515,6 @@ fn read_checked_node(
         None => Ok(None),
         Some((tag, body)) => s_content::job::CheckedFrame::checked(digest, tag, body).map(Some),
     }
-}
-
-fn read_checked_node_shared(
-    conn: &Connection,
-    digest: &NodeDigest,
-) -> Result<
-    Option<Result<s_content::job::SharedCheckedFrame, s_content::job::CheckedFrame>>,
-    CodecError,
-> {
-    #[cfg(test)]
-    SQL_READS.with(|calls| calls.set(calls.get() + 1));
-    let mut stmt = conn.prepare_cached(READ_NODE_SQL).map_err(storage_error)?;
-    let mut rows = stmt.query(params![&digest[..]]).map_err(storage_error)?;
-    let Some(row) = rows.next().map_err(storage_error)? else {
-        return Ok(None);
-    };
-    let tag_i64: i64 = row.get(0).map_err(storage_error)?;
-    let bytes: &[u8] = match row.get_ref(1).map_err(storage_error)? {
-        rusqlite::types::ValueRef::Blob(b) => b,
-        other => {
-            return Err(storage_error(rusqlite::Error::InvalidColumnType(
-                1,
-                String::new(),
-                other.data_type(),
-            )));
-        }
-    };
-    let tag = u8::try_from(tag_i64)
-        .map_err(|_| CodecError::new(code::NODE_DIGEST, "节点 tag 超过一个字节"))?;
-    #[cfg(all(test, feature = "s_incremental"))]
-    RUNTIME_READS.with(|reads| {
-        if let Some(reads) = reads.borrow_mut().as_mut() {
-            reads.insert(*digest);
-        }
-    });
-    s_content::job::SharedCheckedFrame::try_checked_or_owned(digest, tag, bytes).map(Some)
 }
 
 // 仅限制优化资格；不是请求预算，也不是全部 heap/RSS 上界。
@@ -824,6 +1020,8 @@ impl NodeSink for NativeReadLease<'_, '_> {
         let result = TxStore {
             tx,
             work: self.work,
+            read_stmt: None,
+            use_owned_stmt: false,
             #[cfg(all(test, feature = "s_incremental"))]
             stage: None,
         }
@@ -891,6 +1089,8 @@ pub(super) fn publication_put(
     TxStore {
         tx,
         work,
+        read_stmt: None,
+        use_owned_stmt: false,
         #[cfg(all(test, feature = "s_incremental"))]
         stage,
     }
@@ -917,6 +1117,8 @@ pub(super) fn publication_put(
 pub(super) struct TxStore<'a, 'conn> {
     tx: &'a Transaction<'conn>,
     work: Option<&'a WorkScope>,
+    read_stmt: Option<OwnedReadStmt>,
+    use_owned_stmt: bool,
     #[cfg(all(test, feature = "s_incremental"))]
     stage: Option<&'a super::staged_nodes::StageOwner<'a>>,
 }
@@ -931,6 +1133,8 @@ impl<'a, 'conn> TxStore<'a, 'conn> {
         Ok(Self {
             tx,
             work: None,
+            read_stmt: None,
+            use_owned_stmt: true,
             #[cfg(all(test, feature = "s_incremental"))]
             stage: None,
         })
@@ -967,7 +1171,31 @@ impl NodeSource for TxStore<'_, '_> {
             if let Some(stage) = self.stage {
                 stage.check_transaction(self.tx)?;
             }
-            let current = read_checked_node_scoped(self.tx, d, self.work)?;
+            let work = self.work;
+            let current = OwnedReadStmt::query_raw_or_reprepare(
+                &mut self.read_stmt,
+                self.tx,
+                d,
+                |tag_i64, bytes| {
+                    // 保持与 read_material_reserved 一致的错误优先级与读取登记顺序：
+                    // 先完成预算预留与正文复制，再核 tag 范围、记 RUNTIME_READS、最后核 F。
+                    let (body, permit) = if work.is_some() {
+                        native_body_reserved(work, bytes)?
+                    } else {
+                        (bytes.to_vec(), None)
+                    };
+                    let tag = u8::try_from(tag_i64)
+                        .map_err(|_| CodecError::new(code::NODE_DIGEST, "节点 tag 超过一个字节"))?;
+                    #[cfg(all(test, feature = "s_incremental"))]
+                    RUNTIME_READS.with(|reads| {
+                        if let Some(reads) = reads.borrow_mut().as_mut() {
+                            reads.insert(*d);
+                        }
+                    });
+                    let frame = s_content::job::CheckedFrame::checked(d, tag, body)?;
+                    Ok(s_content::job::ScopedFrame::new(frame, permit))
+                },
+            )?;
             #[cfg(all(test, feature = "s_incremental"))]
             if let Some(stage) = self.stage {
                 if let Some(frame) = &current {
@@ -1052,7 +1280,25 @@ impl TxStore<'_, '_> {
                 true
             }
         };
-        let found_existing = if self.work.is_none() && stage_absent {
+        let found_existing = if self.work.is_none() && stage_absent && self.use_owned_stmt {
+            OwnedReadStmt::query_or_reprepare(
+                &mut self.read_stmt,
+                self.tx,
+                &digest,
+                |cur_tag, cur_bytes| {
+                    // 零拷贝校验既存行原件：仍严格执行第二次 F，仅省去临时 Vec<u8> 堆分配。
+                    check_digest(&digest, cur_tag, cur_bytes)?;
+                    if cur_tag != tag || cur_bytes != body {
+                        return Err(CodecError::new(
+                            code::NODE_DIGEST,
+                            "同摘要异原件：保留旧节点并拒绝写入",
+                        ));
+                    }
+                    Ok(())
+                },
+            )?
+            .is_some()
+        } else if self.work.is_none() && stage_absent {
             #[cfg(test)]
             SQL_READS.with(|calls| calls.set(calls.get() + 1));
             let check_nomem = || -> Result<(), CodecError> {
@@ -1331,6 +1577,8 @@ impl NodeSink for TxMaterialStore<'_, '_> {
         let result = TxStore {
             tx,
             work: None,
+            read_stmt: None,
+            use_owned_stmt: false,
             #[cfg(all(test, feature = "s_incremental"))]
             stage: None,
         }
@@ -1616,6 +1864,8 @@ impl NodeSink for TxPublicMemoStore<'_, '_> {
         let result = TxStore {
             tx,
             work: None,
+            read_stmt: None,
+            use_owned_stmt: false,
             #[cfg(all(test, feature = "s_incremental"))]
             stage: None,
         }
@@ -2022,7 +2272,7 @@ type DigestBuildHasher = std::hash::BuildHasherDefault<DigestPrefixHasher>;
 #[derive(Default)]
 struct SnapshotFrames {
     epoch: Option<SnapshotEpoch>,
-    read_stmt: usize,
+    read_stmt: Option<OwnedReadStmt>,
     frames: hashbrown::HashMap<NodeDigest, s_content::job::SharedCheckedFrame, DigestBuildHasher>,
     bytes: usize,
 }
@@ -2073,6 +2323,21 @@ impl SnapshotFrames {
         self.frames.insert(*digest, shared.clone());
         self.bytes += bytes;
     }
+
+    fn invalidate(&mut self) {
+        if self.epoch.is_some() || self.read_stmt.is_some() || !self.frames.is_empty() {
+            *self = Self::default();
+        }
+    }
+
+    fn install_cold(&mut self, epoch: SnapshotEpoch, stmt: OwnedReadStmt) {
+        // 冷态安装必须整表复位，杜绝任何旧帧或旧字节账挂接到新纪元。
+        *self = Self {
+            epoch: Some(epoch),
+            read_stmt: Some(stmt),
+            ..Self::default()
+        };
+    }
 }
 
 pub(super) struct ReadStore<'a> {
@@ -2103,16 +2368,35 @@ impl<'a> ReadStore<'a> {
         digest: &NodeDigest,
         prepare: &mut dyn FnMut() -> Result<(), CodecError>,
     ) -> Result<Option<(s_content::job::CheckedFrame, bool)>, CodecError> {
-        if self
-            .frames
-            .is_some_and(|cell| !cell.borrow().frames.is_empty())
-        {
-            if let Some(frame) = self.frames().as_ref().and_then(|f| f.get_shared(digest)) {
-                let (tag, body) = (frame.tag(), frame.body().to_vec());
-                prepare()?;
-                return s_content::job::CheckedFrame::checked(digest, tag, body)
-                    .map(|f| Some((f, true)));
+        if let Some(cell) = self.frames {
+            if !cell.borrow().frames.is_empty() {
+                if let Some(frame) = self.frames().as_ref().and_then(|f| f.get_shared(digest)) {
+                    let (tag, body) = (frame.tag(), frame.body().to_vec());
+                    prepare()?;
+                    return s_content::job::CheckedFrame::checked(digest, tag, body)
+                        .map(|f| Some((f, true)));
+                }
             }
+            let mut frames = cell.borrow_mut();
+            if frames.read_stmt.is_none() {
+                frames.invalidate();
+            }
+            let res = OwnedReadStmt::query_or_reprepare(
+                &mut frames.read_stmt,
+                self.conn,
+                digest,
+                |tag, bytes| Ok((tag, bytes.to_vec())),
+            );
+            if res.is_err() && frames.read_stmt.is_none() {
+                frames.invalidate();
+            }
+            drop(frames);
+            let Some((tag, body)) = res? else {
+                return Ok(None);
+            };
+            prepare()?;
+            let frame = s_content::job::CheckedFrame::checked(digest, tag, body)?;
+            return Ok(Some((frame, false)));
         }
         let Some((tag, body)) = read_material(self.conn, digest)? else {
             return Ok(None);
@@ -2142,24 +2426,22 @@ impl<'a> ReadStore<'a> {
     /// 变化即整表作废，读取与基线一样走 SQL。
     fn frames(&self) -> Option<std::cell::RefMut<'a, SnapshotFrames>> {
         let mut frames = self.frames?.borrow_mut();
-        let checked = self.snapshot_epoch_checked(frames.epoch, frames.read_stmt);
+        let Some(stmt) = frames.read_stmt.as_ref() else {
+            frames.invalidate();
+            return None;
+        };
+        let checked = self.snapshot_epoch_checked(frames.epoch, stmt);
         match checked {
-            Some((epoch, read_stmt)) => {
+            Some(epoch) => {
                 if frames.epoch != Some(epoch) {
-                    *frames = SnapshotFrames {
-                        epoch: Some(epoch),
-                        read_stmt,
-                        ..SnapshotFrames::default()
-                    };
-                } else {
-                    frames.read_stmt = read_stmt;
+                    frames.frames.clear();
+                    frames.bytes = 0;
+                    frames.epoch = Some(epoch);
                 }
                 Some(frames)
             }
             None => {
-                if frames.epoch.is_some() || !frames.frames.is_empty() {
-                    *frames = SnapshotFrames::default();
-                }
+                frames.invalidate();
                 None
             }
         }
@@ -2167,31 +2449,33 @@ impl<'a> ReadStore<'a> {
 
     #[cfg(test)]
     fn snapshot_epoch(&self) -> Option<SnapshotEpoch> {
-        self.snapshot_epoch_checked(None, 0).map(|(epoch, _)| epoch)
+        let frames = self.frames?.borrow();
+        let stmt = frames.read_stmt.as_ref()?;
+        self.snapshot_epoch_checked(None, stmt)
     }
 
-    /// 四道门全部成立时给出 `(纪元, 已核节点读语句指针)`，否则 None：
+    /// 四道门全部成立时给出纪元，否则 None：
     /// 1. 普通只读事务：main 为 `SQLITE_TXN_READ` 且全库不超过 READ；
     ///    刚开启且未写入的 `BEGIN IMMEDIATE`（`clean_immediate = Some(entry_changes)`）：
     ///    main 为 `SQLITE_TXN_WRITE`、temp 不超过 READ 且 `total_changes == entry_changes`；
-    /// 2. temp 里没有遮蔽不带库名 `s_content_nodes` 的同名表（首次建立纪元或语句变化时查，
-    ///    后续任何 temp schema 变更都会令全部语句过期并由门 4 立即挡住）；
-    /// 3. 节点读语句已在本连接预编译，且所有同文副本均未过期；
+    /// 2. temp 里没有遮蔽不带库名 `s_content_nodes` 的同名表（首次建立纪元或纪元变化时查，
+    ///    后续任何 temp schema 变更都会令本连接全部语句过期并由门 3 立即挡住）；
+    /// 3. 本快照私有的预编译 `READ_NODE_SQL` 语句未过期（O(1) `sqlite3_expired`）；
     /// 4. `SQLITE_FCNTL_DATA_VERSION` + `total_changes` 组成纪元防 ABA。
     ///
     /// 全部走 FFI，不执行 SQL，不调用授权器。
     fn snapshot_epoch_checked(
         &self,
         prev_epoch: Option<SnapshotEpoch>,
-        cached_stmt: usize,
-    ) -> Option<(SnapshotEpoch, usize)> {
+        stmt: &OwnedReadStmt,
+    ) -> Option<SnapshotEpoch> {
         use rusqlite::ffi;
         let db = unsafe { self.conn.handle() };
         let total_changes = self.conn.total_changes();
         match self.clean_immediate {
             None => {
-                if unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) } != ffi::SQLITE_TXN_READ
-                    || unsafe { ffi::sqlite3_txn_state(db, std::ptr::null()) }
+                if unsafe { ffi::sqlite3_txn_state(db, std::ptr::null()) } != ffi::SQLITE_TXN_READ
+                    || unsafe { ffi::sqlite3_txn_state(db, c"main".as_ptr()) }
                         != ffi::SQLITE_TXN_READ
                 {
                     return None;
@@ -2208,53 +2492,7 @@ impl<'a> ReadStore<'a> {
                 }
             }
         }
-        let mut live_stmt: usize = 0;
-        let mut stmt = unsafe { ffi::sqlite3_next_stmt(db, std::ptr::null_mut()) };
-        while !stmt.is_null() {
-            if unsafe { ffi::sqlite3_expired(stmt) } != 0 {
-                let sql = unsafe { ffi::sqlite3_sql(stmt) };
-                if !sql.is_null()
-                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
-                        == READ_NODE_SQL.as_bytes()
-                {
-                    return None;
-                }
-            } else if cached_stmt != 0 && stmt as usize == cached_stmt {
-                let sql = unsafe { ffi::sqlite3_sql(stmt) };
-                if !sql.is_null()
-                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
-                        == READ_NODE_SQL.as_bytes()
-                {
-                    live_stmt = cached_stmt;
-                }
-            } else if cached_stmt == 0 && live_stmt == 0 {
-                let sql = unsafe { ffi::sqlite3_sql(stmt) };
-                if !sql.is_null()
-                    && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
-                        == READ_NODE_SQL.as_bytes()
-                {
-                    live_stmt = stmt as usize;
-                }
-            }
-            stmt = unsafe { ffi::sqlite3_next_stmt(db, stmt) };
-        }
-        if live_stmt == 0 && cached_stmt != 0 {
-            let mut stmt = unsafe { ffi::sqlite3_next_stmt(db, std::ptr::null_mut()) };
-            while !stmt.is_null() {
-                if unsafe { ffi::sqlite3_expired(stmt) } == 0 {
-                    let sql = unsafe { ffi::sqlite3_sql(stmt) };
-                    if !sql.is_null()
-                        && unsafe { std::ffi::CStr::from_ptr(sql) }.to_bytes()
-                            == READ_NODE_SQL.as_bytes()
-                    {
-                        live_stmt = stmt as usize;
-                        break;
-                    }
-                }
-                stmt = unsafe { ffi::sqlite3_next_stmt(db, stmt) };
-            }
-        }
-        if live_stmt == 0 {
+        if stmt.is_expired() {
             return None;
         }
         let mut version: u32 = 0;
@@ -2270,9 +2508,7 @@ impl<'a> ReadStore<'a> {
             return None;
         }
         let epoch = [u64::from(version), total_changes];
-        let need_shadow_check =
-            prev_epoch != Some(epoch) || cached_stmt == 0 || live_stmt != cached_stmt;
-        if need_shadow_check {
+        if prev_epoch != Some(epoch) {
             let shadowed = unsafe {
                 ffi::sqlite3_table_column_metadata(
                     db,
@@ -2290,7 +2526,7 @@ impl<'a> ReadStore<'a> {
                 return None;
             }
         }
-        Some((epoch, live_stmt))
+        Some(epoch)
     }
 
     fn checked_read_sql(
@@ -2328,88 +2564,209 @@ impl NodeSource for ReadStore<'_> {
         &mut self,
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
-        let frames_active = if let Some(frames) = self.frames() {
-            if let Some(frame) = frames.get_shared(digest) {
-                return if self.same_material.is_some() {
-                    if frame.digest() == digest {
-                        Ok(frame.to_checked_frame())
+        if let Some(cell) = self.frames {
+            if let Some(mut frames) = self.frames() {
+                if let Some(frame) = frames.get_shared(digest) {
+                    return if self.same_material.is_some() {
+                        if frame.digest() == digest {
+                            Ok(frame.to_checked_frame())
+                        } else {
+                            frame.checked_same_material(digest, frame.tag(), frame.body().to_vec())
+                        }
                     } else {
-                        frame.checked_same_material(digest, frame.tag(), frame.body().to_vec())
+                        s_content::job::CheckedFrame::checked(
+                            digest,
+                            frame.tag(),
+                            frame.body().to_vec(),
+                        )
                     }
-                } else {
-                    s_content::job::CheckedFrame::checked(
-                        digest,
-                        frame.tag(),
-                        frame.body().to_vec(),
-                    )
+                    .map(Some);
                 }
-                .map(Some);
+                let has_room = frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
+                    && frames
+                        .bytes
+                        .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
+                        <= SNAPSHOT_FRAME_BYTES;
+                if has_room {
+                    let res = OwnedReadStmt::query_or_reprepare(
+                        &mut frames.read_stmt,
+                        self.conn,
+                        digest,
+                        |tag, bytes| {
+                            s_content::job::CheckedFrame::checked(digest, tag, bytes.to_vec())
+                        },
+                    );
+                    let frame = match res {
+                        Ok(frame) => frame,
+                        Err(e) => {
+                            if frames.read_stmt.is_none() {
+                                frames.invalidate();
+                            }
+                            return Err(e);
+                        }
+                    };
+                    if let Some(ref f) = frame {
+                        if frames
+                            .read_stmt
+                            .as_ref()
+                            .is_some_and(|s| self.snapshot_epoch_checked(frames.epoch, s).is_some())
+                        {
+                            frames.keep(digest, f);
+                        }
+                    }
+                    return Ok(frame);
+                }
+                drop(frames);
+                let frame = self.checked_read_sql(digest)?;
+                if let (Some(ref f), Some(mut frames)) = (&frame, self.frames()) {
+                    frames.keep(digest, f);
+                }
+                return Ok(frame);
             }
-            frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
-                && frames
-                    .bytes
-                    .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
-                    <= SNAPSHOT_FRAME_BYTES
-        } else {
-            false
-        };
-        let frame = if frames_active {
-            read_checked_node(self.conn, digest)?
-        } else {
-            self.checked_read_sql(digest)?
-        };
-        if let (Some(frame), Some(mut frames)) = (&frame, self.frames()) {
-            frames.keep(digest, frame);
+            // 冷态或刚失效：先编译并执行私有语句，再按四道门决定是否保留语句与入表。
+            #[cfg(test)]
+            SQL_READS.with(|calls| calls.set(calls.get() + 1));
+            let mut stmt = OwnedReadStmt::prepare(self.conn)?;
+            let frame = if let Some(material) = self.same_material.as_mut() {
+                match stmt.query_row_uncounted(self.conn, digest, |tag, bytes| {
+                    Ok((tag, bytes.to_vec()))
+                })? {
+                    None => None,
+                    Some((tag, body)) => Some(material.check(digest, tag, body)?),
+                }
+            } else {
+                stmt.query_row_uncounted(self.conn, digest, |tag, bytes| {
+                    s_content::job::CheckedFrame::checked(digest, tag, bytes.to_vec())
+                })?
+            };
+            if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+                let mut frames = cell.borrow_mut();
+                frames.install_cold(epoch, stmt);
+                if let Some(ref f) = frame {
+                    frames.keep(digest, f);
+                }
+            }
+            return Ok(frame);
         }
-        Ok(frame)
+        self.checked_read_sql(digest)
     }
 
     fn checked_read_scoped(
         &mut self,
         digest: &NodeDigest,
     ) -> Result<Option<s_content::job::ScopedFrame>, CodecError> {
-        if let Some(mut frames) = self.frames() {
-            if let Some(frame) = frames.get_shared(digest) {
-                return if self.same_material.is_some() {
-                    Ok(Some(s_content::job::ScopedFrame::from_shared(frame, None)))
-                } else {
-                    s_content::job::CheckedFrame::checked(
+        if let Some(cell) = self.frames {
+            if let Some(mut frames) = self.frames() {
+                if let Some(frame) = frames.get_shared(digest) {
+                    return if self.same_material.is_some() {
+                        Ok(Some(s_content::job::ScopedFrame::from_shared(frame, None)))
+                    } else {
+                        s_content::job::CheckedFrame::checked(
+                            digest,
+                            frame.tag(),
+                            frame.body().to_vec(),
+                        )
+                        .map(|f| Some(s_content::job::ScopedFrame::new(f, None)))
+                    };
+                }
+                if frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
+                    && frames
+                        .bytes
+                        .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
+                        <= SNAPSHOT_FRAME_BYTES
+                {
+                    let res = OwnedReadStmt::query_or_reprepare(
+                        &mut frames.read_stmt,
+                        self.conn,
                         digest,
-                        frame.tag(),
-                        frame.body().to_vec(),
-                    )
-                    .map(|f| Some(s_content::job::ScopedFrame::new(f, None)))
-                };
-            }
-            if frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
-                && frames
-                    .bytes
-                    .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
-                    <= SNAPSHOT_FRAME_BYTES
-            {
-                let Some(read) = read_checked_node_shared(self.conn, digest)? else {
+                        |tag, bytes| {
+                            s_content::job::SharedCheckedFrame::try_checked_or_owned(
+                                digest, tag, bytes,
+                            )
+                        },
+                    );
+                    let Some(read) = (match res {
+                        Ok(read) => read,
+                        Err(e) => {
+                            if frames.read_stmt.is_none() {
+                                frames.invalidate();
+                            }
+                            return Err(e);
+                        }
+                    }) else {
+                        return Ok(None);
+                    };
+                    return match read {
+                        Ok(shared) => {
+                            if frames.read_stmt.as_ref().is_some_and(|s| {
+                                self.snapshot_epoch_checked(frames.epoch, s).is_some()
+                            }) {
+                                frames.keep_shared(digest, &shared);
+                            }
+                            Ok(Some(s_content::job::ScopedFrame::from_shared(shared, None)))
+                        }
+                        Err(frame) => Ok(Some(s_content::job::ScopedFrame::new(frame, None))),
+                    };
+                }
+                drop(frames);
+                let Some(frame) = self.checked_read_sql(digest)? else {
                     return Ok(None);
                 };
-                return match read {
-                    Ok(shared) => {
-                        frames.keep_shared(digest, &shared);
-                        Ok(Some(s_content::job::ScopedFrame::from_shared(shared, None)))
-                    }
-                    Err(frame) => Ok(Some(s_content::job::ScopedFrame::new(frame, None))),
-                };
+                return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
             }
-            drop(frames);
-            let Some(frame) = self.checked_read_sql(digest)? else {
+            // 冷态或刚失效：单次编译执行私有语句；四道门成立即缓存语句与共享帧，免除二次门检与额外拷贝。
+            #[cfg(test)]
+            SQL_READS.with(|calls| calls.set(calls.get() + 1));
+            let mut stmt = OwnedReadStmt::prepare(self.conn)?;
+            if self.same_material.is_some() {
+                let material = self.same_material.as_mut().unwrap();
+                let Some((tag, body)) =
+                    stmt.query_row_uncounted(self.conn, digest, |tag, bytes| {
+                        Ok((tag, bytes.to_vec()))
+                    })?
+                else {
+                    if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+                        cell.borrow_mut().install_cold(epoch, stmt);
+                    }
+                    return Ok(None);
+                };
+                let frame = material.check(digest, tag, body)?;
+                if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+                    let mut frames = cell.borrow_mut();
+                    frames.install_cold(epoch, stmt);
+                    frames.keep(digest, &frame);
+                }
+                return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
+            }
+            let Some(read) = stmt.query_row_uncounted(self.conn, digest, |tag, bytes| {
+                s_content::job::SharedCheckedFrame::try_checked_or_owned(digest, tag, bytes)
+            })?
+            else {
+                if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+                    cell.borrow_mut().install_cold(epoch, stmt);
+                }
                 return Ok(None);
             };
-            return Ok(Some(s_content::job::ScopedFrame::new(frame, None)));
+            return match read {
+                Ok(shared) => {
+                    if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+                        let mut frames = cell.borrow_mut();
+                        frames.install_cold(epoch, stmt);
+                        frames.keep_shared(digest, &shared);
+                    }
+                    Ok(Some(s_content::job::ScopedFrame::from_shared(shared, None)))
+                }
+                Err(frame) => {
+                    if let Some(epoch) = self.snapshot_epoch_checked(None, &stmt) {
+                        cell.borrow_mut().install_cold(epoch, stmt);
+                    }
+                    Ok(Some(s_content::job::ScopedFrame::new(frame, None)))
+                }
+            };
         }
         let Some(frame) = self.checked_read_sql(digest)? else {
             return Ok(None);
         };
-        if let Some(mut frames) = self.frames() {
-            frames.keep(digest, &frame);
-        }
         Ok(Some(s_content::job::ScopedFrame::new(frame, None)))
     }
 }
@@ -3044,6 +3401,58 @@ mod tests {
         drop(external);
         drop(conn);
         std::fs::remove_file(path).unwrap();
+    }
+
+    /// 回归：热态未命中遭遇 SOURCE 错误（清空语句槽）后跨事务进入新纪元，
+    /// 先冷读其它摘要再读原摘要，绝不得将旧帧挂到新纪元，必须重读并报 NODE_DIGEST。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[test]
+    fn read_snapshot_frames_do_not_survive_read_error_across_epoch() {
+        for use_scoped in [false, true] {
+            let (path, mut conn, digest) = snapshot_fixture();
+            let external = Connection::open(&path).unwrap();
+            let other = s_content::frame(s_content::tag::BOOL_FALSE, &[]);
+            {
+                let tx = conn.transaction().unwrap();
+                let snap = ReadSnapshot::new(&tx);
+                let mut reader = snap.store().unwrap();
+                cached(&mut reader, &digest);
+                tx.progress_handler(1, Some(|| true)).unwrap();
+                let err = if use_scoped {
+                    reader.checked_read_scoped(&other).err().unwrap()
+                } else {
+                    reader.checked_read(&other).unwrap_err()
+                };
+                assert_eq!(err.code(), code::SOURCE, "use_scoped={use_scoped}");
+                tx.progress_handler(0, None::<fn() -> bool>).unwrap();
+                // SOURCE 错弃语句槽时必须同步清空旧帧
+                assert_eq!(snap.cached_frame_count(), 0);
+                tx.execute_batch("COMMIT").unwrap();
+                external
+                    .execute(
+                        "UPDATE s_content_nodes SET body=x'01' WHERE digest=?1",
+                        params![&digest[..]],
+                    )
+                    .unwrap();
+                tx.execute_batch("BEGIN").unwrap();
+                if use_scoped {
+                    assert!(reader.checked_read_scoped(&other).unwrap().is_none());
+                    assert_eq!(
+                        reader.checked_read_scoped(&digest).err().unwrap().code(),
+                        code::NODE_DIGEST
+                    );
+                } else {
+                    assert!(reader.checked_read(&other).unwrap().is_none());
+                    assert_eq!(
+                        reader.checked_read(&digest).unwrap_err().code(),
+                        code::NODE_DIGEST
+                    );
+                }
+            }
+            drop(external);
+            drop(conn);
+            std::fs::remove_file(path).unwrap();
+        }
     }
 
     /// 复审反例 D/E/F：TEMP 同名表或视图遮蔽不带库名的 `s_content_nodes`，事务内新建（temp
