@@ -5366,6 +5366,7 @@ mod closed_array_role_probe {
     use super::*;
     use sc::capture_allocation::{CaptureSlab, OwnedBudget};
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn source_field_uses_borrowed_entry_without_generic_retry() {
         let mut probe = super::super::state::borrowed_field_probe::Probe::new();
@@ -5381,6 +5382,7 @@ mod closed_array_role_probe {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_source_single_field_borrowed_navigation_roles_failure_and_layout_refusal() {
         let mut nodes = sc::MemoryNodes::new();
@@ -5587,6 +5589,7 @@ mod closed_array_role_probe {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_source_collections_clone_union_difference_and_numeric_order_release() {
         let (capture, budget, valid, _) = owned_coordinate_source();
@@ -5636,6 +5639,7 @@ mod closed_array_role_probe {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_source_collections_clone_and_map_growth_one_byte_short_keep_values() {
         let (capture, budget, valid, _) = owned_coordinate_source();
@@ -5700,6 +5704,7 @@ mod closed_array_role_probe {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_source_collections_false_reader_role_failure_restores_and_drops_partial_coords() {
         let (capture, budget, valid, invalid) = owned_coordinate_source();
@@ -5727,6 +5732,7 @@ mod closed_array_role_probe {
         assert_eq!(budget.snapshot().live_requested_layout_bytes, 0);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn closed_owned_second_hashreader_false_preserves_array_wrapper_true_role_and_restore() {
         let mut nodes = sc::MemoryNodes::new();

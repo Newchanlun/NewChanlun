@@ -3913,6 +3913,7 @@ mod tests {
     fn fixed_candidate_plain_wire_trigger_corrupts_generated_then_late_exact_refuses() {
         fixed_candidate_late_trigger(None);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn collect_candidates_public_memo_invalidates_when_insert_trigger_corrupts_shared_descendant() {
         use content_store::PublicMemoNodeStore;
@@ -5460,6 +5461,7 @@ mod tests {
     fn native_candidate_union_real_generations_match_plan_and_reduce_sql_reads() {
         real_generations(false, true, true);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn native_history_sweep_lifecycle_events_match_old_scans_and_bound_visits() {
         fn entry(i: usize, first: i64, death: Option<i64>) -> Entry {
@@ -5573,6 +5575,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_changes_keep_complete_shape_stable_order_and_live_return_owner() {
         fn entry(id: &str, slot: Slot, sup: Option<&str>) -> Entry {
@@ -6202,6 +6205,7 @@ mod tests {
         )
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn layout_object_index_sorted_public_rank_equals_order_key() {
         let (_, entries) = staggered_withdrawal_fixture();
@@ -6224,6 +6228,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn layout_object_index_bounded_revision_and_withdrawal_fall_to_tail() {
         let (mut nodes, entries) = staggered_withdrawal_fixture();
@@ -6241,6 +6246,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn layout_object_index_incremental_sweep_equals_full_rebuild_under_both_layouts() {
         let (mut nodes, entries) = staggered_withdrawal_fixture();
@@ -6260,6 +6266,7 @@ mod tests {
     /// #1491 独审 LOW-1 负控：撤回代在入集后被改写（4→3），bounded 撤回键随之改变而不在集内；
     /// 旧实现静默放行并留下陈旧成员，现须报错。layout/1 的 Shape 撤回键取首获知代、不随撤回代
     /// 变化，同一改写下照常出集（正控）。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn layout_object_index_remove_rank_missing_key_fails_closed() {
         let store = super::super::audit_store::NativeAdmission(None);
@@ -6283,6 +6290,7 @@ mod tests {
 
     /// #1491 独审 LOW-1 负控：撤回成员缺撤回代时公开主序键报错，不以 `i64::MAX` 吸收；
     /// 撤回事件已入游标、生命期却丢了撤回代时，入撤回集即拒。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn layout_object_index_withdrawn_without_generation_fails_closed() {
         let (_, mut entries) = staggered_withdrawal_fixture();
@@ -6466,6 +6474,7 @@ mod tests {
             "记录门必须在命中前拒绝"
         );
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_public_coverage_ordinary_bound_births_sorted_insert_withdraw_revision_matches_full_projection(
     ) {
@@ -6523,6 +6532,7 @@ mod tests {
         assert_eq!(stop.records.get(), 1);
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_public_coverage_ordinary_bound_births_keeps_life_first_error() {
         let (mut nodes, mut entries) = projection_fixture();
@@ -6624,6 +6634,7 @@ mod tests {
         v["superseded_by"] = json!(e.life.superseded_by);
         v
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_public_coverage_bound_births_entry_routes() {
         let mut fixture = crate::v3::prepared::tests::Fixture::new();
@@ -6659,10 +6670,12 @@ mod tests {
             .at_cut_bound_births(&ReadSnapshot::new(&writable), &mut reader, 0, None)
             .is_err());
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn history_public_coverage_complete_load_real_generations() {
         real_generations(false, false, true);
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn three_real_generations_match_shared_diff_and_preserve_historical_cut_and_prior() {
         real_generations(false, false, true);
@@ -7285,6 +7298,7 @@ mod tests {
                 .contains("出生公开元数据与独立记录不同"));
         }
     }
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn empty_plan_rolls_back_nodes_and_rejects_missing_independent_table() {
         let mut c = database();

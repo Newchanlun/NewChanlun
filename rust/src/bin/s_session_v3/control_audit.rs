@@ -568,6 +568,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_control_vertical_chain_matches_plain_commit_and_releases() {
         let domain = published_domain();
@@ -620,6 +621,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_control_vertical_chain_preserves_negative_gate_order() {
         let domain = published_domain();
@@ -646,6 +648,7 @@ mod tests {
     }
 
     #[cfg(feature = "s_allocation_json_testonly")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn owned_control_vertical_chain_zero_budget_refuses_without_plain_fallback() {
         let domain = published_domain();
@@ -662,6 +665,7 @@ mod tests {
         prepare_s3_control_history(&domain.fixture.conn).unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s3_audit_accepts_fresh_domain_with_no_generation() {
         let temp = Temp::new();
@@ -672,6 +676,7 @@ mod tests {
         history.finish().unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s3_audit_consumes_real_accept_begin_commit_history() {
         let domain = published_domain();
@@ -735,6 +740,7 @@ mod tests {
         history.finish().unwrap();
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s3_audit_rejects_tampered_clock_message_receipt() {
         let mut domain = published_domain();
@@ -772,6 +778,7 @@ mod tests {
         });
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s3_audit_rejects_tampered_delivery_epoch_profile_and_publications() {
         let mut domain = published_domain();
@@ -829,6 +836,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s3_audit_rejects_unknown_tables_and_mixed_domain_markers() {
         let mut domain = published_domain();
@@ -860,6 +868,7 @@ mod tests {
 
     /// 静态发现：`content_store::ensure_format` 只按 `singleton=1` 取值，而 CHECK 可被旁路；
     /// 模式比对与逐列类型扫描都不证明登记行数，所以第二行格式登记必须由 S3 入口自己拒掉。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn s3_audit_rejects_extra_content_format_registration() {
         let mut domain = published_domain();
@@ -880,6 +889,7 @@ mod tests {
 
     /// 共用核心的参数守卫：任何非 `s-session/2`/`s-session/3` 的协议版本都必须拒绝，
     /// 不允许「传什么都当 v2」的默认通道。
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn shared_core_rejects_any_other_protocol_revision() {
         let domain = published_domain();
