@@ -56,13 +56,24 @@ structure StageLedger (r : BlockRule.{u}) (depth : Nat) (xs : List (Seg P))
   originBounded : origin ≤ xs.length
 
 /-- 规则、当前层段表、同坐标切点和认证账本。
-收笔方向须显式提供；深度零的收笔方向与底层段方向一致。 -/
+收笔方向字段 `Chan.Defs.Signal.Decomposition.closingDir?` 须显式提供：仅在深度 0 时由
+`Chan.Defs.Signal.Decomposition.closingAtBase` 强制等于起笔方向
+`steps[i]?.map Chan.Defs.Alt.Seg.dir`，深度至少为 1 时直接构造可以任填（#2555 记作 `F2`）；
+经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 从塔取出的分解，其收笔由塔决定
+（见 `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq`）。
+声称塔上性质的定理须在前提中带上从塔取出分解的等式或所需衔接条件（注意衔接条件本身不约束没有后继的末段）；
+是否收紧 `Chan.Defs.Signal.Decomposition.closingDir?` 字段留给 #2296 冻结时定。 -/
 structure Decomposition (P : Type u) [LinearOrder P] where
   depth : Nat
   rule : BlockRule.{u}
   steps : List (Seg P)
   marks : List Nat
   ledger : StageLedger rule depth steps marks
+  /-- 收笔方向读取函数：深度 0 时由 `Chan.Defs.Signal.Decomposition.closingAtBase` 强制等于起笔方向
+  `steps[i]?.map Chan.Defs.Alt.Seg.dir`，深度至少为 1 时直接构造可以任填（#2555 `F2`）；
+  经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 从塔取出时，收笔由塔决定
+  （见 `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq`）。
+  声称塔上性质的定理须带从塔提取等式或衔接条件（衔接条件本身不约束没有后继的末段）；是否收紧本字段留给 #2296 冻结时定。 -/
   closingDir? : Nat → Option Dir
   closingAtBase : depth = 0 → ∀ i, closingDir? i = steps[i]?.map Seg.dir
 
