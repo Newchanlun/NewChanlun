@@ -48,7 +48,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-splitnine-audit` | 105 | 66 | 1158856 |
 | `fm-pre-tower-audit` | 121 | 104 | 1287953 |
 | `fm-pre-tower-empty` | 6 | 1 | 27240 |
-| `fm-pre-verify-2553` | 1457 | 628 | 14811771 |
+| `fm-pre-verify-2553` | 10 | 0 | 70693 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
 | `fm33-pre-079-figread` | 1 | 0 | 7365 |
 | `fm33-pre-081-check` | 95 | 79 | 772509 |
@@ -77,4 +77,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **12489** | **8082** | **118513037** |
+| **TOTAL** | **11042** | **7454** | **103771959** |
