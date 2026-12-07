@@ -1,0 +1,9 @@
+记录位置 3010
+S --setenv ELAN_HOME /home/workspace/.elan /usr/bin/time -v lake build --wfail > $S/build.log 2>&1; echo "exit $?" >> $S/build.log; grep -E "^exit|Buil
+记录位置 3027
+✔ [3711/3752] Built Chan.Proofs.DivergenceLimitsInternalBranch (7.2s)
+✔ [3724/3752] Built ChanTest.Fm2556InternalBranchWitnesses (9.2s)
+Build completed successfully (3752 jobs).
+exit 0
+ffa1f20a528b31c8e71a733b2d13e6b1436b5ecb
+99d131772b3d81f861954268bcaf5eaebfb780bd

@@ -1,0 +1,168 @@
+diff --git a/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean b/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean
+index 80e406e..5364855 100644
+--- a/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean
++++ b/formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean
+@@ -31,7 +31,8 @@ import Mathlib.Tactic.Ring
+    跨层常数界（T1，主干现行）、按层给界（T2）、指定层陈述（T3）三种规格并列，主干现行定义不改；
+    T1 是更强的统一时限规格，不是错误规格。
+ 2. 关系已证：T2 等价于逐层的 T3；T1 等价于各层取同一常数的 T3；T1 蕴含常函数版 T2；
+-   当 `pending` 限定在单一层深时三者等价；当 `pending` 限定在有限层深上界内时 T2 蕴含 T1
++   当 `pending` 仅在 `d₀` 层成立，且该层的层界等于统一界时，T1、T2 与该层取相同界的 T3 等价；
++   若活跃层深至多为 `K`，T2 推出以 `maxUpTo boundFn K` 为统一界的 T1
+    （充分条件，不是必要条件；双向读数器见证见 `ChanTest.Fm2556NestedAndLimitsWitnesses`）。
+ 3. 原命题「指定层有界活性加九段升级封顶推出有界终结」未证。
+    本模块所证版本（`t3_of_liveness_and_cap_bridge` 与 `t2_of_all_layer_liveness_and_cap_bridge`）
+diff --git a/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean b/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+index 73bb590..9354ecb 100644
+--- a/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
++++ b/formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+@@ -35,7 +35,7 @@ import Mathlib.Tactic.Linarith
+    （该条件是充分条件，无该条件时在抽象窗口上存在反例）。
+ 4. 出核关系：各正向定理均附具体前提（锚覆盖、首成核段观测与包含、或前段达到核沿），
+    由窗口极值出核推至收束端价出核 `Chan.Defs.Signal.firstExit` 另需收束端价取到该方向极值。
+-   对应分离见证与两个出核反例见 `ChanTest.Fm2556ExtremeRefWitnesses`。
++   对应的分离见证及两类出核反例见 `ChanTest.Fm2556ExtremeRefWitnesses`。
+ -/
+ 
+ @[expose] public section
+diff --git a/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean b/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean
+index 421c1bf..6127670 100644
+--- a/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean
++++ b/formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean
+@@ -2,6 +2,7 @@ module
+ 
+ public import Chan.Defs.Dynamics.Divergence
+ public import Chan.Proofs.RealEndpoints
++public import Chan.Proofs.DivergenceCloseout
+ 
+ /-!
+ # #2556 第 2 处：内部反转支入枢窗候选读法与一般性定理
+@@ -23,8 +24,9 @@ public import Chan.Proofs.RealEndpoints
+ 2. 已证事实：主干现行写法（以 `z.start` 调用盘整背驰，即 B1）的入枢窗恒为空，
+    与显式只调再离窗（B5）对所有输入逐点相等；把起点改为走势起点（B2）或前一枢起点（B3）的两种写法，
+    对任意输入均不再返回 `some .internalReversal`（不排除返回别的标签）；
+-   把起点改为前一枢结束点 `prev.stop`（B4）会在两枢之间存在连接段时打开入枢窗，
+-   并在 B1 返回 `some .internalReversal` 时亦返回 `some .internalReversal`。
++   把起点改为前一枢结束点 `prev.stop`（B4）时，有连接段则起点可满足 `prev.stop < z.start`，
++   只有其余取窗守卫也通过时才会得到入枢窗；
++   B1 返回 `some .internalReversal` 时 B4 亦返回 `some .internalReversal`。
+ 3. 在倒数两枢紧邻（`prev.stop = z.start`）或 B4 入枢窗不存在或不通过所给 `spec` 的 `passes` 时，
+    B1 与 B4 相等（两个充分一致域，未断言充要刻画）。
+ 4. B4 并非改法的单一选项：多段连接上取末段与取整段结果可相反，见 `ChanTest.Fm2556InternalBranchWitnesses`。
+@@ -147,33 +149,12 @@ private theorem sameScope_eq_filter_of_ge {d : Decomposition ℚ} {s₁ s₂ n :
+   · simp [h, le_trans hle h]
+   · simp [h]
+ 
+-/-- 若同一 `(d, s, n)` 上 `sameScope d s n` 的末项为 `z`，则从 `z.start` 重筛作用域恰为单元素 `[z]`。 -/
++/-- 若同一 `(d, s, n)` 上 `sameScope d s n` 的末项为 `z`，则从 `z.start` 重筛作用域恰为单元素 `[z]`。
++与主干 `Chan.Proofs.DivergenceCloseout.last_scope_is_singleton` 同题，证明直接引用该定理。 -/
+ theorem sameScope_zStart_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center ℚ)
+     (hz : (sameScope d s n).getLast? = some z) :
+-    sameScope d z.start n = [z] := by
+-  obtain ⟨pre, hpre⟩ := List.getLast?_eq_some_iff.mp hz
+-  have hne : sameScope d s n ≠ [] := by rw [hpre]; simp
+-  have hno := sameScope_no_marks_of_nonempty hne
+-  have hmem : z ∈ sameScope d s n := by rw [hpre]; exact List.mem_append_right _ List.mem_cons_self
+-  have hsz : s ≤ z.start := by
+-    unfold sameScope at hmem
+-    rw [hno] at hmem
+-    simp only [Bool.false_eq_true, ↓reduceIte, List.mem_filter, decide_eq_true_eq] at hmem
+-    exact hmem.2
+-  rw [sameScope_eq_filter_of_ge hsz hne, hpre, List.filter_append]
+-  have hord : (sameScope d s n).Pairwise (fun a b => a.stop ≤ b.start) := by
+-    unfold sameScope
+-    rw [hno]
+-    simp only [Bool.false_eq_true, ↓reduceIte]
+-    exact d.ledger.chronological.filter _
+-  rw [hpre, List.pairwise_append] at hord
+-  have hpre_nil : pre.filter (fun v => decide (z.start ≤ v.start)) = [] := by
+-    apply List.filter_eq_nil_iff.mpr
+-    intro a ha
+-    have hle := hord.2.2 a ha z List.mem_cons_self
+-    have hlt := lt_of_lt_of_le (center_start_lt_stop a) hle
+-    simp [not_le.mpr hlt]
+-  simp [hpre_nil]
++    sameScope d z.start n = [z] :=
++  Chan.Proofs.DivergenceCloseout.last_scope_is_singleton d s n z hz
+ 
+ /-- 在同一 `(d, s, n)` 上，若 `(sameScope d s n).reverse = z :: prev :: rest`，
+ 则从前一枢结束点 `prev.stop` 重筛作用域恰为单元素 `[z]`。 -/
+@@ -281,28 +262,12 @@ theorem consolWindowPair_departure_eq_of_same_singleton {r k h} (f : DivFrame r
+           split <;> rfl
+ 
+ /-- 当 `sameScope f.stage z.start h.length = [z]` 时，以 `z.start` 调用 `consolWindowPair`
+-的入枢窗分量恒为 `none`。 -/
++的入枢窗分量恒为 `none`。
++与主干 `Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none` 同题，证明直接引用该定理。 -/
+ theorem consolWindowPair_zStart_entry_none {r k h} (f : DivFrame r k h) (side : Dir) (z : Center ℚ)
+     (hscope : sameScope f.stage z.start h.length = [z]) :
+-    (consolWindowPair f z.start side).1 = none := by
+-  unfold consolWindowPair
+-  rw [hscope]
+-  cases hopen : f.opened with
+-  | none => rfl
+-  | some j =>
+-    cases hspan : span? j (h.length - 1) with
+-    | none => simp [Id.run, hspan, pure]
+-    | some c =>
+-      cases hbd : bounds? h c with
+-      | none => simp [Id.run, hspan, hbd, pure]
+-      | some pq =>
+-        cases hout : h.getLast? with
+-        | none => simp [Id.run, hspan, hbd, pure]
+-        | some out =>
+-          simp only [Id.run, hspan, hbd]
+-          split
+-          · simp [pure, guard, Option.bind]
+-          · simp [pure]
++    (consolWindowPair f z.start side).1 = none :=
++  Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none f side z hscope
+ 
+ /-- 把 `confirmedCaseWith` 在取得末枢 `z` 之后的公共后缀按 `internalDiv : Bool` 参数化。 -/
+ private def confirmedCaseSuffix
+diff --git a/formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean b/formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean
+index 3ab539c..807a02e 100644
+--- a/formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean
++++ b/formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean
+@@ -8,7 +8,7 @@ public import Chan.Proofs.DivergenceLimitsExtremeRef
+ 
+ 本模块收录票 #2556 第 1 处（创新极值的参照集，对应 #2322 K-3）与出核关系的具体见证，
+ 包含研究稿 `Part1ExtremeRef.lean` 的 9 条见证/数字化判例与独审补证 `AuditWindows.lean` 的
+-整列交替共端出核反例 `alternatingJoined`（真实趋势窗上的分离见证 `realTrendSeparation`
++整列交替共端出核反例 `ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined`（真实趋势窗上的分离见证 `ChanTest.Fm2556InternalBranchWitnesses.P25.realTrendSeparation`
+ 共用三段连接合法帧，置入 `ChanTest.Fm2556InternalBranchWitnesses`）。
+ 
+ ## 口径说明（以 #2556 结论为准）
+@@ -19,8 +19,8 @@ public import Chan.Proofs.DivergenceLimitsExtremeRef
+    `Chan.Defs.Dynamics.ForceWindow` 上，未由主干规范塔自动生成，亦未证明其样本数极小。
+ 4. 第 27 课与第 61 课数字化输入仅保留原文明说的大小次序，验证创新极值分量；未重建第 27 课的 MACD 面积，
+    亦未从第 61 课附图反推像素价格。
+-5. 两个出核反例分别否定不同蕴含：`wit_c1_not_implies_window_exit_even_polyline` 与
+-   `alternatingJoined` 否定 C1 创新高蕴含窗口极值越核沿（后者在整列交替共端折线上成立，连接段由多段合并）；
++5. 三个出核反例分别检验两条蕴含：`wit_c1_not_implies_window_exit_even_polyline` 与
++   `ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined` 否定 C1 创新高蕴含窗口极值越核沿（后者在整列交替共端折线上成立，连接段由多段合并）；
+    `wit_all_four_not_implies_firstExit_endpoint` 否定四档创新极值且窗口极值越核沿蕴含收束端价出核
+    `Chan.Defs.Signal.firstExit`。
+ -/
+@@ -184,7 +184,7 @@ def wPoly : ForceWindow :=
+ 
+ /-- 出核反例 1（否定窗口极值越核沿）：验证所列三处共端（`sB_poly` 与首成核段同向，
+ 末成核段止于索引 4，后窗始于 5）下，C1 为真而窗口极值 19 未越过核上沿 22（`windowExtremeExitsCore = false`、
+-`firstExit = false`），同时 C2、C3 为假。整列交替共端反例见 `alternatingJoined`。 -/
++`firstExit = false`），同时 C2、C3 为假。整列交替共端反例见 `ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined`。 -/
+ theorem wit_c1_not_implies_window_exit_even_polyline :
+     zPoly.core = ⟨18, 22, by decide⟩ ∧
+     sB_poly.exit = sA_poly.entry ∧ sA_poly.exit = sM_poly.entry ∧ sM_poly.exit = sN_poly.entry ∧
+diff --git a/formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean b/formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean
+index e32fd01..5dfdde2 100644
+--- a/formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean
++++ b/formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean
+@@ -85,7 +85,7 @@ def bS12 : Seg ℚ := mkSeg5 .up   9 11 9  11 16 17 (by decide) (by decide) (by
+ def bigZ1 : Center ℚ := ⟨0, bS0, bS1, bS2, [], by decide, by simp⟩
+ /-- 层 1 末枢 `bigZ2`，核 `[13, 14]`。 -/
+ def bigZ2 : Center ℚ := ⟨4, bS4, bS5, bS6, [], by decide, by simp⟩
+-/-- 层 1 后继盘整中枢 `bigZ3`，核 `[9, 10]`。 -/
++/-- 层 1 后继盘整中枢 `bigZ3`，核为 `[8, 10]`。 -/
+ def bigZ3 : Center ℚ := ⟨8, bS8, bS9, bS10, [bS11, bS12], by decide, by
+   intro s hs
+   simp only [List.mem_cons, List.not_mem_nil, or_false] at hs

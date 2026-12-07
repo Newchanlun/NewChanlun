@@ -1,0 +1,13 @@
+实施执行记录第 122 项的原始运行绑定：
+FM MODE baseline trusted=1a765c458489c366b772d5b1552de339d6bfac28 base=1a765c458489c366b772d5b1552de339d6bfac28 head=2101ad0683a5095df94f3eff415718cfce903b6f
+实施执行记录第 127 项，当时的 gate-7step-stderr.log 筛选结果：
+FM LOG build ✔ [3673/3724] Built Chan.Proofs.DivergenceLimitsSmallToBig (589ms)
+FM LOG build ✔ [3676/3724] Built Chan.Proofs.DivergenceLimitsNestedRightEnd (760ms)
+FM LOG build ✔ [3682/3724] Built Chan.Proofs.DivergenceLimitsInternalBranch (989ms)
+FM LOG build ✔ [3684/3724] Built Chan.Proofs.DivergenceLimitsExtremeRef (815ms)
+FM LOG build ✔ [3687/3724] Built Chan.Proofs.DivergenceLimitsBoundedTerm (757ms)
+FM LOG build ✔ [3688/3724] Built ChanTest.Fm2556SmallToBigWitnesses (1.5s)
+FM LOG build ✔ [3690/3724] Built ChanTest.Fm2556ExtremeRefWitnesses (702ms)
+FM LOG build ✔ [3693/3724] Built ChanTest.Fm2556InternalBranchWitnesses (2.2s)
+FM LOG build ✔ [3697/3724] Built ChanTest.Fm2556NestedAndLimitsWitnesses (1.4s)
+FM LOG build ✔ [3698/3724] Built ChanTest.Fm2556Replay2479Witnesses (1.6s)

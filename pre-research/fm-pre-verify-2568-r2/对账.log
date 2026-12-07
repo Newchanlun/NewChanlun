@@ -1,0 +1,24 @@
+ffa1f20a528b31c8e71a733b2d13e6b1436b5ecb 99d131772b3d81f861954268bcaf5eaebfb780bd fcf550bbcfec619424ec53126f819d4f3f9789d8
+7839cd90b09f9342f091d49d69c942c249323b8e 92bbdf8b5579e765a2d8ed9babf10deb2ab2ecba b5031a0abf0ba03a30c6efa6042579ac32c87bbe
+7839cd90b09f9342f091d49d69c942c249323b8e 8a767cdcbd1f34c9c83773a715fabed129618679 b5031a0abf0ba03a30c6efa6042579ac32c87bbe
+ffa1f20a528b31c8e71a733b2d13e6b1436b5ecb fdd0948895bb9553ca115791d0e28dbb05bb3919 b5031a0abf0ba03a30c6efa6042579ac32c87bbe
+343	0	formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean
+766	0	formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+616	0	formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean
+590	0	formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean
+159	0	formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean
+273	0	formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean
+910	0	formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean
+521	0	formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean
+507	0	formal_math/ChanTest/Fm2556Replay2479Witnesses.lean
+462	0	formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean
+
+相对第一轮: formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean
+
+127 行去向表逐行相同
+全限定名: 53 到 57 新增 ['Chan.Proofs.DivergenceCloseout.last_scope_is_singleton', 'Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none', 'ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined', 'ChanTest.Fm2556InternalBranchWitnesses.P25.realTrendSeparation'] 移除 []
+行数与逐文件声明计数吻合，声明锁差分为空。
