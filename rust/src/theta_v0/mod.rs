@@ -111,7 +111,8 @@ pub mod stream;
 /// #951 D1 出口：`theta_v0` 的 PyO3 出口（`ThetaStream`）。无条件编译（默认 cdylib 构建可达）。
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "s_economic_slim_lib_testonly"
+    feature = "s_economic_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
 )))]
 pub mod ffi;
 
@@ -156,7 +157,8 @@ pub mod closed_loop;
 /// 事件→微事件均为遗忘投影（见 [`complete`] 模块头）。全模块 L0（纯结构 schema）。
 #[cfg(not(any(
     feature = "s_bin_slim_lib_testonly",
-    feature = "s_economic_slim_lib_testonly"
+    feature = "s_economic_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
 )))]
 pub mod complete;
 

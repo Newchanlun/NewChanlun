@@ -194,6 +194,7 @@ impl CampaignBook {
     }
 }
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::super::campaign_ledger::{CoverAssignment, DeathWriteOff};

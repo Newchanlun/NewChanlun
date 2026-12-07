@@ -705,6 +705,7 @@ pub fn overlay_net_delta(legs: &[LegTarget]) -> f64 {
 //        （spec §13 line 1172 活动集 + §14 line 1243 头寸，七链 **环6** rust 兑现）
 // ════════════════════════════════════════════════════════════════════════════
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 #[path = "leg_tests.rs"]
 mod tests;
