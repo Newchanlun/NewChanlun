@@ -150,7 +150,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-verify-2610-r2` | 35 | 0 | 230872 |
 | `fm-pre-verify-2610-r3` | 2 | 0 | 41653 |
 | `fm-pre-verify-2617-r1` | 71 | 15 | 484889 |
-| `fm-pre-verify-2617-r2` | 14 | 0 | 85433 |
+| `fm-pre-verify-2617-r2` | 17 | 0 | 97784 |
 | `fm-pre-w3-cex-fm12` | 103 | 14 | 362305 |
 | `fm-pre-w3-cex-fm13` | 24 | 6 | 242292 |
 | `fm-pre-w3-cex-fm14` | 30 | 11 | 1233215 |
@@ -176,6 +176,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w3-sm2-collide` | 1073 | 699 | 6165670 |
 | `fm-pre-w3-sm2-seal` | 1129 | 730 | 6984734 |
 | `fm-pre-w3-sm3-blind-n` | 1046 | 689 | 6094845 |
+| `fm-pre-w3-sm3-review` | 1131 | 732 | 7110147 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
 | `fm33-pre-079-figread` | 1 | 0 | 7365 |
 | `fm33-pre-081-check` | 95 | 79 | 772509 |
@@ -204,4 +205,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **22552** | **13398** | **181008241** |
+| **TOTAL** | **23686** | **14130** | **188130739** |

@@ -1,0 +1,9 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm3-review/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm3-review/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+SealFixtures.lean:40:76: warning: Unused tactic linter: `<;>` can be replaced with `;`.
+
+Note: This linter can be disabled with `set_option linter.unusedTactic false`
+SealFixtures.lean:40:76: warning: Used `tac1 <;> tac2` where `(tac1; tac2)` would suffice
+
+Note: This linter can be disabled with `set_option linter.unnecessarySeqFocus false`

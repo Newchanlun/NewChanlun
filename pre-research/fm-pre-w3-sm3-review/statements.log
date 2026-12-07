@@ -1,0 +1,38 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm3-review/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm3-review/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Stmts.lean:49:8: warning: declaration uses `sorry`
+Stmts.lean:53:8: warning: declaration uses `sorry`
+Stmts.lean:60:8: warning: declaration uses `sorry`
+Stmts.lean:64:8: warning: declaration uses `sorry`
+Stmts.lean:69:8: warning: declaration uses `sorry`
+Stmts.lean:74:8: warning: declaration uses `sorry`
+Stmts.lean:78:8: warning: declaration uses `sorry`
+Stmts.lean:82:8: warning: declaration uses `sorry`
+Stmts.lean:88:8: warning: declaration uses `sorry`
+Stmts.lean:95:8: warning: declaration uses `sorry`
+Stmts.lean:106:8: warning: declaration uses `sorry`
+Stmts.lean:116:8: warning: declaration uses `sorry`
+Stmts.lean:121:8: warning: declaration uses `sorry`
+Stmts.lean:129:8: warning: declaration uses `sorry`
+Stmts.lean:134:8: warning: declaration uses `sorry`
+Stmts.lean:139:8: warning: declaration uses `sorry`
+Stmts.lean:146:8: warning: declaration uses `sorry`
+Stmts.lean:151:8: warning: declaration uses `sorry`
+Stmts.lean:157:8: warning: declaration uses `sorry`
+Stmts.lean:163:8: warning: declaration uses `sorry`
+Stmts.lean:169:8: warning: declaration uses `sorry`
+Stmts.lean:174:8: warning: declaration uses `sorry`
+Stmts.lean:179:8: warning: declaration uses `sorry`
+Stmts.lean:187:8: warning: declaration uses `sorry`
+Stmts.lean:194:8: warning: declaration uses `sorry`
+Stmts.lean:202:8: warning: declaration uses `sorry`
+Stmts.lean:211:8: warning: declaration uses `sorry`
+Stmts.lean:216:8: warning: declaration uses `sorry`
+Stmts.lean:221:8: warning: declaration uses `sorry`
+Stmts.lean:228:8: warning: declaration uses `sorry`
+Stmts.lean:232:8: warning: declaration uses `sorry`
+Stmts.lean:239:8: warning: declaration uses `sorry`
+Stmts.lean:245:8: warning: declaration uses `sorry`
+Stmts.lean:250:8: warning: declaration uses `sorry`
+Stmts.lean:255:8: warning: declaration uses `sorry`
