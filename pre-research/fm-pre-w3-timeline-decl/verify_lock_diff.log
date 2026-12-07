@@ -1,0 +1,43 @@
+base_keys=3628
+head_keys=3664
+removed=0
+changed=0
+added=36
+format_ok=True
++ Chan.Defs.Signal.Decomposition.reorigin?: dd2e62394dcc64be7cd354079adb52455c9cfa0d9faea46891f394263f8e59ef
++ Chan.Defs.Signal.Decomposition.reorigin?._proof_1: 97420f6dbe93933228bc02352aa15f1e9c1d39974592397e15c6e459b74b44ae
++ Chan.Defs.Signal.Decomposition.reorigin?._proof_2: 24b824969e000851f704d82e90ae0830bf1a39810a98dee529e635222b4b755f
++ Chan.Defs.Signal.Decomposition.reorigin?._proof_3: 9719091d3fc8c37d6d55c4db76e503bf4b7ccb44b38929c56438359b018363b3
++ Chan.Defs.Signal.Decomposition.reorigin?._proof_4: cda3338be89b490daa45b4902cf0f28780cab761b0b5b15f3c7c1df658b5b263
++ Chan.Defs.Signal.Decomposition.reorigin?._proof_5: 35ebb4182b2fd75b87de6088b1bd1e499e7630bb0254e588571b47bc86dc549e
++ Chan.Defs.Signal.Decomposition.reorigin?._proof_6: d5a1713f477a6c937186684c817b18ebea1384838f1c8406e181a624d770144b
++ Chan.Defs.Signal.Decomposition.reorigin?._proof_7: 553d4daa112e0d7b20dba92cb28320faeb281938787cc13fef907c8d24294e4b
++ Chan.Defs.Signal.RhythmPolicy: 592bcf8220ed89f6ededa44da9e843c78865045127cf62886f81edd6e4ec2cd3
++ Chan.Defs.Signal.RhythmPolicy._sizeOf_1: 18c05cf3eabb2064f85be5a96de5451284be96ff466948bfb2deba3758c697df
++ Chan.Defs.Signal.RhythmPolicy._sizeOf_inst: c1a62154816524221f66f30a3baae35d47ec527eb376c02f845d8cbfeb14c128
++ Chan.Defs.Signal.RhythmPolicy.active: c504be896b968e84e6e4ad990d043dfc0bbc4bef17d52f2a69f1ac0f86690148
++ Chan.Defs.Signal.RhythmPolicy.active.elim: 32b69ecd034e564ec303896c5dd2d733aec700843de50503a33e590c7ee019a0
++ Chan.Defs.Signal.RhythmPolicy.active.inj: 97f68772fc5ec9819d9647d112cb1860b898f2835c247f2096e59d0eebbb5e20
++ Chan.Defs.Signal.RhythmPolicy.active.injEq: 833ec5c28d23d0b710755d4231f35a1b700e886ac89a478c484354f14d53d15d
++ Chan.Defs.Signal.RhythmPolicy.active.noConfusion: bbe507dfc97820c3f4efd26ddfe4f4e5d164d49fd7a440d474285860a5536dfc
++ Chan.Defs.Signal.RhythmPolicy.active.sizeOf_spec: 611158bf2b2cf057017c8518d2c5cdeb90c5dbbe16dca642013a1c6eeb9d51c4
++ Chan.Defs.Signal.RhythmPolicy.casesOn: 315c977c6ec4ed894dac7bc5bd2f37860ce76a7d5ba2be2844beb8e2fe7a2da4
++ Chan.Defs.Signal.RhythmPolicy.ctorElim: 8bf7a7fd05560cee39e01b22da68cfdb82a18ce645267b61285e2552664dd358
++ Chan.Defs.Signal.RhythmPolicy.ctorElimType: 8f09a637d655fe6c71ab930128daf3e86f01be97c430946217c822caa8fada1d
++ Chan.Defs.Signal.RhythmPolicy.ctorIdx: 969fe11d79ee8e1f513a2b8c02aa0fc2fa31b12e0de133992a06016532d774da
++ Chan.Defs.Signal.RhythmPolicy.ctorIdx._impl: 0b5c8226eceb851cbb8e56e26569b16532fdeef38fe5a7c2093d2f9b63c7f7a0
++ Chan.Defs.Signal.RhythmPolicy.latestActive: ae4121e0516c15f49cbcfc75518f60787f0fbd70d1638bc4408d698a459f977f
++ Chan.Defs.Signal.RhythmPolicy.latestPoint: 97561dba0923f0280459d713c237777f88734b2a17860a8a8a8e18e0b7fb2577
++ Chan.Defs.Signal.RhythmPolicy.latestPoint.elim: 26a140296cf0fcc7ec9055ee0fc15eeafd756f4554a35aaec0ab3c3f7f3f3a98
++ Chan.Defs.Signal.RhythmPolicy.latestPoint.sizeOf_spec: 193fd9192bf77ef0010f8209ff9fc7bc6d3cfb3a29acf64e7e1bf88529db0f6d
++ Chan.Defs.Signal.RhythmPolicy.noConfusion: 55d5ad6f804f6cb783f4a18acb2b052f41287eba5e32820492690b269ba2015b
++ Chan.Defs.Signal.RhythmPolicy.noConfusionType: d850154943e263616c26b4998cf3a2bcaaa91aa7c06471ff3820e14e96ee19a1
++ Chan.Defs.Signal.RhythmPolicy.rec: a240a6025e8be44e482cb91d8d2e8bc232d91ca2cb5c08e8ea374ec085ffb01e
++ Chan.Defs.Signal.RhythmPolicy.recOn: b6966d4c02f613b088d71b1f8bb22a28a4f4236f5de4a065d2d1508dbf289f69
++ Chan.Defs.Signal.firstPointAt: 7bc087443bce9177f66818396eef5df4f02d624d1718bc95d7af82b32473c92d
++ Chan.Defs.Signal.rhythmAnchor?: 856b6904ae653648b2f6593cfb214e2d7214a783d0fe34046f1aaa5f9408c860
++ Chan.Defs.Signal.rhythmAnchor?.match_1: b218f899c35e29995831b7152ecfe6540aa5dd4e90839f1c46dd34b92d55f0d4
++ Chan.Defs.Signal.rhythmAnchor?.match_3: 0bf1029b2cb4c780f4338c8bf82655ec98df621dd8f30225d3afbc6c76dd84c0
++ Chan.Defs.Signal.rhythmAnchor?.match_5: eb763c619ced3c1d09bb1c0b59de2909431720a3f5a94c9b6f75fdb464c90bd8
++ Chan.Defs.Signal.rhythmTimeline?: 62b4678c59b4d16b9c20bd18aea225f7dde39dea7a1d4da0de90f2b67889d5e5
+VERIFY_OK

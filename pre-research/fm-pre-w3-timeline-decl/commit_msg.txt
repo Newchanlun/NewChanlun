@@ -1,0 +1,10 @@
+decl(formal_math): #2596 新增整段走势阶段读取的六个声明并登记台账 B-7、B-27
+
+Part of #2596。
+
+1. 新增 formal_math/Chan/Defs/Signal/RhythmTimeline.lean（81 行，8635 字节，原样取自 pack/w3-stmts 提交 39632e5bae5ee962d951d7dff5b8f42ff52f5b77 的 pack/w3-stmts/RhythmTimelineFrozen.lean，SHA-256 90782c8fba040786d199a1fd5535a2885d735deadd301d1a008d7acedbbd2cf9），引入六个公开声明 Chan.Defs.Signal.RhythmPolicy、Chan.Defs.Signal.RhythmPolicy.latestActive、Chan.Defs.Signal.Decomposition.reorigin?、Chan.Defs.Signal.firstPointAt、Chan.Defs.Signal.rhythmAnchor?、Chan.Defs.Signal.rhythmTimeline?。
+2. 更新 formal_math/statement-lock.json：既有 3628 条键与值保持不变，按审计器算出的摘要新增 36 条锁条目（六个公开声明及其伴生声明），总计 3664 条。
+3. 刷新 .github/devskim-reviewed-1488.json：仅更新 formal_math/statement-lock.json 一项的 SHA-256（由 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca 更新为 87d6f9ed2069d5edc3bf4872542e80a036e5709cf425cf65c74c4067059703b4）及 3664 条结果身份，其余 49 项原样保留。
+4. 更新 formal_math/HISTORY.md 与 formal_math/formalization.yaml 的 B-27 与 B-7 条目：B-27 补登记整段走势上的阶段读取六个声明并在 target_modules 加入 Chan.Defs.Signal.RhythmTimeline；B-7 依 #2596 与 PR #2617 补登记主干 Chan.Defs.Base.penOnlineState 状态转移定理与反例见证。
+
+作者模型：gemini-4-neon。

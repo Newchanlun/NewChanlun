@@ -1,0 +1,224 @@
+FM MODE baseline trusted=dd7932dbf7db4ed7eda2ef49ecd91b632c0df1c7 base=dd7932dbf7db4ed7eda2ef49ecd91b632c0df1c7 head=dca9803cb14e017309fd6bb5db3f20d3a657a06b 受信代码取自基线
+FM RUNNER blob=ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0 from=dd7932dbf7db4ed7eda2ef49ecd91b632c0df1c7:formal_math/verification/runner/run.py
+FM STEP 1 precheck GREEN 0.6s role=decl
+FM STEP 2 fetch GREEN 1.4s 受信 840 个文件，内容 151 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+FM LOG auditor ✔ [2/14] Built Auditor.EnvGates (571ms)
+FM LOG auditor ✔ [4/14] Built Auditor.Headers (377ms)
+FM LOG auditor ✔ [6/14] Built Auditor.EnvGates:c.o (625ms)
+FM LOG auditor ✔ [7/14] Built Auditor.Headers:c.o (251ms)
+FM LOG auditor ✔ [8/14] Built Auditor.Shape (1.5s)
+FM LOG auditor ✔ [10/14] Built Main (521ms)
+FM LOG auditor ✔ [12/14] Built Main:c.o (862ms)
+FM LOG auditor ✔ [13/14] Built Auditor.Shape:c.o (1.5s)
+FM LOG auditor ✔ [14/14] Built fm_audit:exe (464ms)
+FM LOG auditor Build completed successfully (14 jobs).
+FM STEP 3 auditor GREEN 4.6s binary=/tmp/w3-timeline-decl-draft/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369
+FM STEP 4 headers GREEN 0.1s 151 个文件头
+FM LOG shape-closure 3428 个模块（含工具链），1764 个包缓存目标
+FM STEP 5 shape GREEN 155.0s 151 个文件分 38 组库导入，6320 条命令，134 个派生目标类节点；传递闭包 3428 个模块（含工具链）；1764 个外部模块通过 Lake 只读缓存核验
+FM LOG build step6: 内核已拒绝 unshare：CLONE_NEWUSER=28 CLONE_NEWNS=1
+FM LOG build step6: seccomp 已拒绝 memfd_create/shmget（EPERM）
+FM LOG build step6: tmpfs/prlimit 已核对；Lean/Lake 4.36.0；UID/GID 65534；辅助器不可调试
+FM LOG build step6: 内核 inode 硬限 /tmp=4096 .lake=20000
+FM LOG build ✔ [3524/3730] Built Chan.Proxy.MaArea (389ms)
+FM LOG build ✔ [3525/3730] Built Chan.Defs.Order.Bar (352ms)
+FM LOG build ✔ [3527/3730] Built Chan.Defs.Alt.CutChain (381ms)
+FM LOG build ✔ [3530/3730] Built Chan.Proxy.Ema (522ms)
+FM LOG build ✔ [3532/3730] Built Chan.Defs.Path.History (381ms)
+FM LOG build ✔ [3533/3730] Built Chan.Defs.Path.Symmetry (439ms)
+FM LOG build ✔ [3534/3730] Built Chan.Defs.Order.IntervalAlg (379ms)
+FM LOG build ✔ [3537/3730] Built Chan.Audit.Literal.PenAndSegment (273ms)
+FM LOG build ✔ [3545/3730] Built Chan.Audit.Literal.OrderAndCenter (533ms)
+FM LOG build ✔ [3548/3730] Built Chan.Audit.Literal.SignalsAndLevels (309ms)
+FM LOG build ✔ [3549/3730] Built Chan.Audit.Literal.DynamicsAndAudit (310ms)
+FM LOG build ✔ [3550/3730] Built Chan.Proxy.Macd (456ms)
+FM LOG build ✔ [3555/3730] Built Chan.Proofs.HistoryBasics (486ms)
+FM LOG build ✔ [3557/3730] Built Chan.Proofs.CutChainBasics (562ms)
+FM LOG build ✔ [3561/3806] Built Chan.Proofs.OrderIntervals (599ms)
+FM LOG build ✔ [3563/3810] Built Chan.Audit.Math.LiteralRefutations (233ms)
+FM LOG build ✔ [3565/3810] Built ChanTest.Probe (101ms)
+FM LOG build ✔ [3571/3816] Built Chan.Defs.Alt.Basic (476ms)
+FM LOG build ℹ [3573/3816] Built Chan.Smoke (524ms)
+FM LOG build info: Chan/Smoke.lean:23:0: NonemptyInterval : (α : Type u_1) → [LE α] → Type u_1
+FM LOG build info: Chan/Smoke.lean:24:0: OrderDual : Type u_1 → Type u_1
+FM LOG build info: Chan/Smoke.lean:25:0: @List.IsPrefix : {α : Type u_1} → List α → List α → Prop
+FM LOG build info: Chan/Smoke.lean:26:0: @PiNat.cylinder : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ℕ → Set ((n : ℕ) → E n)
+FM LOG build info: Chan/Smoke.lean:27:0: @PiNat.firstDiff : {E : ℕ → Type u_1} → ((n : ℕ) → E n) → ((n : ℕ) → E n) → ℕ
+FM LOG build info: Chan/Smoke.lean:28:0: @Filter.atTop : {α : Type u_1} → [Preorder α] → Filter α
+FM LOG build info: Chan/Smoke.lean:29:0: @Filter.EventuallyConst : {α : Type u_1} → {β : Type u_2} → (α → β) → Filter α → Prop
+FM LOG build info: Chan/Smoke.lean:30:0: @Finset.sum : {ι : Type u_1} → {M : Type u_2} → [AddCommMonoid M] → Finset ι → (ι → M) → M
+FM LOG build info: Chan/Smoke.lean:31:0: IsStrictOrderedRing : (R : Type u_1) → [Semiring R] → [PartialOrder R] → Prop
+FM LOG build info: Chan/Smoke.lean:32:0: LocallyFiniteOrder : (α : Type u_1) → [Preorder α] → Type u_1
+FM LOG build info: Chan/Smoke.lean:33:0: @WellFounded : {α : Sort u_1} → (α → α → Prop) → Prop
+FM LOG build ✔ [3574/3816] Built ChanTest.OrderIntervalsWitnesses (383ms)
+FM LOG build ✔ [3575/3816] Built ChanDyn.Agents (413ms)
+FM LOG build ✔ [3577/3837] Built Chan (88ms)
+FM LOG build ✔ [3579/3837] Built Chan.Defs.Alt.Zigzag (314ms)
+FM LOG build ✔ [3587/3837] Built Chan.Defs.Base.Kline (428ms)
+FM LOG build ✔ [3588/3837] Built Chan.Defs.Center.Center (516ms)
+FM LOG build ✔ [3591/3837] Built ChanDyn.Well (400ms)
+FM LOG build ✔ [3595/3837] Built ChanDyn.BuildAnchor (98ms)
+FM LOG build ✔ [3598/3850] Built ChanDyn.Field (397ms)
+FM LOG build ✔ [3599/3850] Built ChanChallenge.BuildAnchor (98ms)
+FM LOG build ✔ [3602/3850] Built Chan.Defs.Base.Fractal (453ms)
+FM LOG build ✔ [3603/3850] Built ChanDyn.Thrust (396ms)
+FM LOG build ✔ [3608/3850] Built ChanExplore.BuildAnchor (96ms)
+FM LOG build ✔ [3610/3850] Built Chan.Defs.Level.Rule (465ms)
+FM LOG build ✔ [3612/3850] Built ChanExplore.Search (170ms)
+FM LOG build ✔ [3613/3850] Built Chan.Audit.Separation.CenterChoice (784ms)
+FM LOG build ✔ [3614/3850] Built Chan.Defs.Level.SameLevel (362ms)
+FM LOG build ✔ [3618/3850] Built Chan.Defs.Level.Tower (403ms)
+FM LOG build ✔ [3620/3850] Built Chan.Defs.Base.Pen (692ms)
+FM LOG build ✔ [3621/3850] Built Chan.Defs.Level.CarryNine (605ms)
+FM LOG build ✔ [3622/3850] Built Chan.Defs.Level.Canonical (429ms)
+FM LOG build ✔ [3625/3850] Built Chan.Defs.Level.TrendType (457ms)
+FM LOG build ✔ [3626/3850] Built ChanTest.PenStateMachineWitnesses (436ms)
+FM LOG build ✔ [3627/3850] Built Chan.Audit.Literal.MainlinePen (502ms)
+FM LOG build ✔ [3628/3850] Built ChanTest.PenTransitionCounterexamples (767ms)
+FM LOG build ✔ [3631/3850] Built Chan.Proofs.PenInvariantsOldDecomp (1.1s)
+FM LOG build ✔ [3636/3850] Built Chan.Proofs.PenInvariantsBase (977ms)
+FM LOG build ✔ [3637/3850] Built Chan.Defs.Base.Segment (1.2s)
+FM LOG build ✔ [3638/3850] Built Chan.Defs.Level.CleanSplit (669ms)
+FM LOG build ✔ [3639/3850] Built Chan.Defs.Level.SameLevelSearchLead (543ms)
+FM LOG build ✔ [3640/3850] Built Chan.Defs.Level.NoCap (598ms)
+FM LOG build ✔ [3641/3850] Built Chan.Defs.Signal.Phase (666ms)
+FM LOG build ✔ [3647/3850] Built Chan.Proofs.Fm10bExpandBranch (2.0s)
+FM LOG build ✔ [3650/3850] Built Chan.Proofs.PenInvariantsBudget (854ms)
+FM LOG build ✔ [3651/3850] Built Chan.Proofs.PenInvariantsDual (2.4s)
+FM LOG build ✔ [3652/3850] Built Chan.Defs.Base.Instance (448ms)
+FM LOG build ✔ [3653/3850] Built Chan.Proofs.PenInvariantsPolarity (1.6s)
+FM LOG build ✔ [3654/3850] Built Chan.Proofs.TowerCloseout (380ms)
+FM LOG build ✔ [3655/3850] Built Chan.Proofs.PenBridge (641ms)
+FM LOG build ✔ [3656/3850] Built Chan.Defs.Limits.Liveness (410ms)
+FM LOG build ✔ [3657/3850] Built Chan.Defs.Signal.Points (466ms)
+FM LOG build ✔ [3662/3850] Built Chan.Defs.Dynamics.Potential (412ms)
+FM LOG build ✔ [3668/3850] Built Chan.Proofs.ScanLoopTight (731ms)
+FM LOG build ✔ [3669/3850] Built Chan.Audit.Math.MainlinePenRefutations (5.4s)
+FM LOG build ✔ [3670/3850] Built ChanExplore.Examples (11s)
+FM LOG build ✔ [3671/3850] Built ChanTest.PenBridge (1.0s)
+FM LOG build ✔ [3672/3850] Built Chan.Proofs.PenSublist (722ms)
+FM LOG build ✔ [3673/3850] Built ChanTest.Closeout2321Regressions (5.7s)
+FM LOG build ✔ [3674/3850] Built Chan.Hypotheses.Dynamics (477ms)
+FM LOG build ✔ [3675/3850] Built Chan.Proofs.CanonicalTowerBase (1.5s)
+FM LOG build ✔ [3676/3850] Built Chan.Proofs.SegLandModel (5.1s)
+FM LOG build ✔ [3677/3850] Built ChanTest.Fm10bChoiceSignal (984ms)
+FM LOG build ✔ [3678/3850] Built ChanTest.Closeout2320Regressions (1.9s)
+FM LOG build ✔ [3679/3850] Built Chan.Defs.Signal.Rhythm (490ms)
+FM LOG build ✔ [3689/3850] Built ChanTest.Fm10dBaseRegressions (13s)
+FM LOG build ✔ [3694/3850] Built Chan.Defs.Dynamics.ForceSpec (651ms)
+FM LOG build ✔ [3695/3850] Built ChanExplore (90ms)
+FM LOG build ✔ [3696/3850] Built ChanExplore.Bench (320ms)
+FM LOG build ✔ [3697/3850] Built Chan.Proofs.PenInvariantsState (593ms)
+FM LOG build ✔ [3698/3850] Built ChanTest.Closeout2320Witnesses (7.3s)
+FM LOG build ✔ [3699/3850] Built Chan.Proofs.DynamicsCrossing (699ms)
+FM LOG build ✔ [3700/3850] Built Chan.Proofs.PenInvariantsDecomp (2.4s)
+FM LOG build ✔ [3701/3850] Built Chan.Proofs.DirectionReadersDefs (3.1s)
+FM LOG build ✔ [3702/3850] Built Chan.Proofs.InterfaceLaws (2.6s)
+FM LOG build ✔ [3703/3850] Built ChanTest.Fm10bChoiceCases (695ms)
+FM LOG build ✔ [3704/3850] Built Chan.Defs.Signal.RhythmTimeline (542ms)
+FM LOG build ✔ [3712/3850] Built ChanTest.RhythmWitnesses (1.0s)
+FM LOG build ✔ [3718/3850] Built Chan.Defs.Dynamics.StructImpulse (476ms)
+FM LOG build ✔ [3719/3850] Built Chan.Defs.Dynamics.Divergence (785ms)
+FM LOG build ✔ [3720/3850] Built Chan.Proofs.SegLandBase (6.0s)
+FM LOG build ✔ [3721/3850] Built ChanTest.Fm10dBaseRegressionsB (8.7s)
+FM LOG build ✔ [3722/3850] Built Chan.Proofs.CanonicalTowerExistence (1.5s)
+FM LOG build ✔ [3723/3850] Built Chan.Proofs.SymmetryBasics (848ms)
+FM LOG build ✔ [3724/3850] Built ChanTest.Fm10bParity (723ms)
+FM LOG build ✔ [3731/3850] Built ChanTest.Fm10bPerfect (606ms)
+FM LOG build ✔ [3734/3850] Built Chan.Proofs.PenStateMachine (11s)
+FM LOG build ✔ [3735/3850] Built Chan.Proofs.SecondPointCandidatesDefs (1.1s)
+FM LOG build ✔ [3736/3850] Built Chan.Proofs.PenInvariantsUniqueness (12s)
+FM LOG build ✔ [3737/3850] Built Chan.Proofs.RealEndpoints (3.2s)
+FM LOG build ✔ [3738/3850] Built Chan.Proofs.CleanSplitBase (1.8s)
+FM LOG build ✔ [3744/3850] Built ChanExplore.PenBudgetExhaustive (37s)
+FM LOG build ✔ [3747/3850] Built Chan.Proofs.SmallModelSegs (653ms)
+FM LOG build ✔ [3748/3850] Built Chan.Proofs.SecondPointCandidatesAgreement (771ms)
+FM LOG build ✔ [3749/3850] Built Chan.Proofs.AltBasics (632ms)
+FM LOG build ✔ [3750/3850] Built Chan.Proofs.DivergenceLimitsSmallToBig (499ms)
+FM LOG build ✔ [3751/3850] Built ChanTest.PenInvariantsWitnesses (1.5s)
+FM LOG build ✔ [3752/3850] Built Chan.Proofs.DivergenceLimitsNestedRightEnd (702ms)
+FM LOG build ✔ [3753/3850] Built Chan.Proofs.DivergenceLimitsExtremeRef (737ms)
+FM LOG build ✔ [3754/3850] Built Chan.Proofs.CanonicalTowerHistory (3.7s)
+FM LOG build ✔ [3755/3850] Built Chan.Proofs.DivergenceCloseout (650ms)
+FM LOG build ✔ [3756/3850] Built Chan.Proofs.SegLandStability (7.9s)
+FM LOG build ✔ [3757/3850] Built Chan.Proofs.DivergenceLimitsBoundedTerm (574ms)
+FM LOG build ✔ [3758/3850] Built ChanTest.DynamicsCrossingWitnesses (2.1s)
+FM LOG build ✔ [3763/3850] Built Chan.Proofs.DirectionReadersStructure (1.8s)
+FM LOG build ✔ [3773/3850] Built ChanTest.Fm2556SmallToBigWitnesses (1.2s)
+FM LOG build ✔ [3774/3850] Built Chan.Proofs.CleanSplitLaws (2.6s)
+FM LOG build ✔ [3775/3850] Built Chan.Proofs.SecondPointCandidatesCausality (1.3s)
+FM LOG build ✔ [3776/3850] Built ChanTest.Fm2556ExtremeRefWitnesses (582ms)
+FM LOG build ✔ [3777/3850] Built ChanTest.Closeout2322Regressions (4.6s)
+FM LOG build ✔ [3778/3850] Built Chan.Proofs.DivergenceLimitsInternalBranch (883ms)
+FM LOG build ✔ [3779/3850] Built Chan.Proofs.SecondPointCandidatesMirror (687ms)
+FM LOG build ✔ [3780/3850] Built ChanTest.Fm2556NestedAndLimitsWitnesses (1.3s)
+FM LOG build ✔ [3781/3850] Built Chan.Proofs.SegLandMain (1.5s)
+FM LOG build ✔ [3791/3850] Built ChanTest.Fm2555StructureWitnesses (1.0s)
+FM LOG build ✔ [3792/3850] Built ChanTest.Fm2597SmallToBigWitnesses (1.7s)
+FM LOG build ✔ [3793/3850] Built Chan.Proofs.DirectionReadersCoupling (2.0s)
+FM LOG build ✔ [3794/3850] Built ChanTest.Closeout2322Witnesses (1.6s)
+FM LOG build ✔ [3795/3850] Built Chan.Proofs.SegLandPipeline (461ms)
+FM LOG build ✔ [3801/3850] Built ChanTest.Fm2556InternalBranchWitnesses (2.2s)
+FM LOG build ✔ [3802/3850] Built ChanTest.Fm2555CasesWitnesses (1.4s)
+FM LOG build ✔ [3803/3850] Built Chan.Proofs.RhythmBlindDraft (639ms)
+FM LOG build ✔ [3804/3850] Built Chan.Proofs.RhythmBasics (628ms)
+FM LOG build ✔ [3808/3850] Built ChanTest.Fm2555OscReachabilityWitnesses (3.3s)
+FM LOG build ✔ [3811/3850] Built Chan.Proofs.CleanSplitRelations (7.4s)
+FM LOG build ✔ [3812/3850] Built ChanTest.Fm2556Replay2479Witnesses (1.5s)
+FM LOG build ✔ [3813/3850] Built ChanTest.Fm2500RealEndpoints (21s)
+FM LOG build ✔ [3816/3850] Built ChanTest.Fm2555JoinedFrameWitnesses (11s)
+FM LOG build ✔ [3819/3850] Built ChanTest.Fm2555CouplingWitnesses (11s)
+FM LOG build ✔ [3820/3850] Built Chan.Proofs.SameLevelSearchLead (1.2s)
+FM LOG build ✔ [3823/3850] Built Chan.Proofs.DirectionReadersReachability (1.5s)
+FM LOG build ✔ [3825/3850] Built Chan.Proofs.CleanSplitUpper (2.5s)
+FM LOG build ✔ [3827/3850] Built ChanTest.SegLandCases (16s)
+FM LOG build ✔ [3829/3850] Built Chan.Proofs.SecondPointCandidatesRules (1.4s)
+FM LOG build ✔ [3832/3850] Built ChanTest.CleanSplitWitnesses (1.3s)
+FM LOG build ✔ [3834/3850] Built ChanTest.SameLevelSearchLeadWitnesses (507ms)
+FM LOG build ✔ [3836/3850] Built ChanTest.Fm2597CasesAndReachWitnesses (1.0s)
+FM LOG build ✔ [3838/3850] Built ChanTest.Fm2597AuditPhaseAndCompatWitnesses (557ms)
+FM LOG build ✔ [3840/3850] Built ChanTest.Fm2597AuditCandidatesWitnesses (995ms)
+FM LOG build ✔ [3842/3850] Built ChanTest.SegLandWitnesses (3.1s)
+FM LOG build ✔ [3844/3850] Built ChanTest.Fm2555TrendReachabilityWitnesses (17s)
+FM LOG build ✔ [3846/3850] Built ChanTest.Fm2555MatrixAndExtraWitnesses (1.7s)
+FM LOG build ✔ [3848/3850] Built ChanTest.Fm2555BridgeFramesWitnesses (6.9s)
+FM LOG build Build completed successfully (3850 jobs).
+FM STEP 6 build GREEN 101.0s 151 个模块都有产物，.lake 全部目录项合乎形状表
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.Decomposition.reorigin? 现算 dd2e62394dcc64be7cd354079adb52455c9cfa0d9faea46891f394263f8e59ef
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.Decomposition.reorigin?._proof_1 现算 97420f6dbe93933228bc02352aa15f1e9c1d39974592397e15c6e459b74b44ae
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.Decomposition.reorigin?._proof_2 现算 24b824969e000851f704d82e90ae0830bf1a39810a98dee529e635222b4b755f
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.Decomposition.reorigin?._proof_3 现算 9719091d3fc8c37d6d55c4db76e503bf4b7ccb44b38929c56438359b018363b3
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.Decomposition.reorigin?._proof_4 现算 cda3338be89b490daa45b4902cf0f28780cab761b0b5b15f3c7c1df658b5b263
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.Decomposition.reorigin?._proof_5 现算 35ebb4182b2fd75b87de6088b1bd1e499e7630bb0254e588571b47bc86dc549e
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.Decomposition.reorigin?._proof_6 现算 d5a1713f477a6c937186684c817b18ebea1384838f1c8406e181a624d770144b
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.Decomposition.reorigin?._proof_7 现算 553d4daa112e0d7b20dba92cb28320faeb281938787cc13fef907c8d24294e4b
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy 现算 592bcf8220ed89f6ededa44da9e843c78865045127cf62886f81edd6e4ec2cd3
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy._sizeOf_1 现算 18c05cf3eabb2064f85be5a96de5451284be96ff466948bfb2deba3758c697df
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy._sizeOf_inst 现算 c1a62154816524221f66f30a3baae35d47ec527eb376c02f845d8cbfeb14c128
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.active 现算 c504be896b968e84e6e4ad990d043dfc0bbc4bef17d52f2a69f1ac0f86690148
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.active.elim 现算 32b69ecd034e564ec303896c5dd2d733aec700843de50503a33e590c7ee019a0
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.active.inj 现算 97f68772fc5ec9819d9647d112cb1860b898f2835c247f2096e59d0eebbb5e20
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.active.injEq 现算 833ec5c28d23d0b710755d4231f35a1b700e886ac89a478c484354f14d53d15d
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.active.noConfusion 现算 bbe507dfc97820c3f4efd26ddfe4f4e5d164d49fd7a440d474285860a5536dfc
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.active.sizeOf_spec 现算 611158bf2b2cf057017c8518d2c5cdeb90c5dbbe16dca642013a1c6eeb9d51c4
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.casesOn 现算 315c977c6ec4ed894dac7bc5bd2f37860ce76a7d5ba2be2844beb8e2fe7a2da4
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.ctorElim 现算 8bf7a7fd05560cee39e01b22da68cfdb82a18ce645267b61285e2552664dd358
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.ctorElimType 现算 8f09a637d655fe6c71ab930128daf3e86f01be97c430946217c822caa8fada1d
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.ctorIdx 现算 969fe11d79ee8e1f513a2b8c02aa0fc2fa31b12e0de133992a06016532d774da
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.ctorIdx._impl 现算 0b5c8226eceb851cbb8e56e26569b16532fdeef38fe5a7c2093d2f9b63c7f7a0
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.latestActive 现算 ae4121e0516c15f49cbcfc75518f60787f0fbd70d1638bc4408d698a459f977f
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.latestPoint 现算 97561dba0923f0280459d713c237777f88734b2a17860a8a8a8e18e0b7fb2577
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.latestPoint.elim 现算 26a140296cf0fcc7ec9055ee0fc15eeafd756f4554a35aaec0ab3c3f7f3f3a98
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.latestPoint.sizeOf_spec 现算 193fd9192bf77ef0010f8209ff9fc7bc6d3cfb3a29acf64e7e1bf88529db0f6d
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.noConfusion 现算 55d5ad6f804f6cb783f4a18acb2b052f41287eba5e32820492690b269ba2015b
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.noConfusionType 现算 d850154943e263616c26b4998cf3a2bcaaa91aa7c06471ff3820e14e96ee19a1
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.rec 现算 a240a6025e8be44e482cb91d8d2e8bc232d91ca2cb5c08e8ea374ec085ffb01e
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.RhythmPolicy.recOn 现算 b6966d4c02f613b088d71b1f8bb22a28a4f4236f5de4a065d2d1508dbf289f69
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.firstPointAt 现算 7bc087443bce9177f66818396eef5df4f02d624d1718bc95d7af82b32473c92d
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.rhythmAnchor? 现算 856b6904ae653648b2f6593cfb214e2d7214a783d0fe34046f1aaa5f9408c860
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.rhythmAnchor?.match_1 现算 b218f899c35e29995831b7152ecfe6540aa5dd4e90839f1c46dd34b92d55f0d4
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.rhythmAnchor?.match_3 现算 0bf1029b2cb4c780f4338c8bf82655ec98df621dd8f30225d3afbc6c76dd84c0
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.rhythmAnchor?.match_5 现算 eb763c619ced3c1d09bb1c0b59de2909431720a3f5a94c9b6f75fdb464c90bd8
+FM RED env LOCK_UNLISTED formal_math/Chan/Defs/Signal/RhythmTimeline.lean:Chan.Defs.Signal.rhythmTimeline? 现算 62b4678c59b4d16b9c20bd18aea225f7dde39dea7a1d4da0de90f2b67889d5e5
+FM STEP 7 env RED 6.0s 151 个模块，3664 条锁行
+FM RESULT RED 第 7 步 env 判红，后面的步骤没有跑

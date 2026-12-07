@@ -1,0 +1,20 @@
+proof(formal_math): #2596 整段走势阶段读取的 43 条定理与判例
+
+本分支依赖尚未合入的 `formal_math/Chan/Defs/Signal/RhythmTimeline.lean`（SHA-256 `90782c8fba040786d199a1fd5535a2885d735deadd301d1a008d7acedbbd2cf9`），单独检出本分支不能构建；入锁 PR 合入后由主控追平再开 PR。
+
+入库文件：
+1. `formal_math/Chan/Proofs/RhythmTimelineBasics.lean`：4 个公开辅助定义与 43 条公开定理（与 `pack/w3-stmts` 提交 `39632e5bae5ee962d951d7dff5b8f42ff52f5b77` 的冻结文件 `Fm2596TimelineFrozen.lean` 逐条一致）。
+2. `formal_math/ChanTest/RhythmTimelineWitnesses.lean`：与冻结文件 `Fm2596TimelineWitnesses.lean` 逐字节一致（SHA-256 `f1b2d0b36f69fb6181a0be2c4510299a763d99e4d1f828a45460534ed6ec5b4c`）。
+
+证明来源与原作者：
+43 条定理证明移植自 `gpt-6.2-astra` 独审工位在 `wip/fm-pre-research-mirror` 上的草稿：
+1. 提交 `894f38f8e4068461947aa7d81d44d27a53542eb9` 的 `pre-research/fm-pre-w3-sm4-review/formal_math/`（`Verified.lean`、`Extra.lean` 及所依赖的 `SealProperties.lean`、`SealCausal.lean`、`CoreProof.lean`、`DomainProof.lean`、`Active.lean`、`ReadLaws.lean`、`Causal.lean`、`ExactReview.lean`、`NewCore.lean`、`More.lean`、`NewRead.lean`、`Repr.lean`）。
+2. 提交 `7a1f2a262f7cc8a5834060a235c81ed34803286a` 的 `pre-research/fm-pre-w3-sm4-seal2/formal_math/SealTwo.lean`。
+
+辅助引理改动说明：
+文件内 36 个 `private` 辅助声明全部移植自上述草稿，无新写引理。其中 25 个直接移植（含清理 `findLast` 与 `fixed_geometry` 的告警），11 个（`latestPoint_eq_some_iff_aux`、`latestPoint_eq_none_iff_aux`、`latestPoint_self_aux`、`active_form`、`latestActive_formula`、`latestActive_eq_some_iff_aux`、`active_choiceCases`、`anchor_spec_aux`、`anchor_eq_none_iff_latestPoint`、`liveIsLatest`、`policy_anchor_eq_of_noOverlap_aux`）为消除草稿中的历史别名 `OldPolicy`、`oldAnchor?`、`old3Anchor?` 而改写合并。
+
+验证：
+挂上只读依赖与未提交定义文件后，全包 `lake build --wfail` 退出码 0（3854 个任务），43 条定理 `#print axioms` 仅含 `propext`、`Classical.choice`、`Quot.sound`。
+
+作者模型：gemini-4-neon。

@@ -1,0 +1,7 @@
+files_total=50
+changed_paths=['formal_math/statement-lock.json']
+old_lock_sha256=7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca
+new_lock_sha256=87d6f9ed2069d5edc3bf4872542e80a036e5709cf425cf65c74c4067059703b4
+old_results=3628
+new_results=3664
+DEVSKIM_ALLOWLIST_DIFF_OK
