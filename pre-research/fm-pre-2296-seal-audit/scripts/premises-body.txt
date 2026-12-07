@@ -1,0 +1,23 @@
+open Lean Meta Elab Command
+private partial def splitParts (x : Expr) (path : String) (fuel : Nat) : List (String × Expr) :=
+  (path,x) :: (if fuel > 0 && x.isAppOfArity ``And 2 then
+    splitParts x.getAppArgs[0]! (path ++ ".1") (fuel-1) ++ splitParts x.getAppArgs[1]! (path ++ ".2") (fuel-1)
+    else [])
+set_option maxHeartbeats 500000000 in
+run_cmd liftTermElabM do
+  let env ← getEnv
+  let mut count := 0
+  for (n, ci) in env.constants.toList do
+    let some idx := env.getModuleIdxFor? n | continue
+    let m := env.header.moduleNames[idx]!
+    if !(["Chan", "ChanChallenge", "ChanTest", "ChanDyn", "ChanExplore"].contains m.getRoot.toString) || !ci.isTheorem then continue
+    count := count + 1
+    forallTelescope ci.type fun xs goal => do
+      for x in xs do
+        let ty ← inferType x
+        if !(← isProp ty) then continue
+        for (path, q) in splitParts ty "" 6 do
+          if q.getAppFn == goal.getAppFn || q.consumeMData == goal.consumeMData then
+            if ← withReducible (isDefEq q goal) then
+              IO.println s!"HIT\t{m}\t{n}\t{path}"
+  IO.println s!"THEOREMS\t{count}"

@@ -1,0 +1,127 @@
+Chan/Audit/Literal/DynamicsAndAudit.lean	
+Chan/Audit/Literal/MainlinePen.lean	Chan.Defs.Base.Pen
+Chan/Audit/Literal/OrderAndCenter.lean	
+Chan/Audit/Literal/PenAndSegment.lean	
+Chan/Audit/Literal/SignalsAndLevels.lean	
+Chan/Audit/Math/LiteralRefutations.lean	Chan.Audit.Literal.OrderAndCenter, Chan.Audit.Literal.PenAndSegment, Chan.Audit.Literal.SignalsAndLevels
+Chan/Audit/Math/MainlinePenRefutations.lean	Chan.Audit.Literal.MainlinePen
+Chan/Audit/Separation/CenterChoice.lean	Chan.Defs.Center.Center, Chan.Defs.Alt.Zigzag
+Chan/Defs/Alt/Basic.lean	Chan.Defs.Path.Symmetry, Mathlib.Data.List.Chain
+Chan/Defs/Alt/CutChain.lean	Mathlib.Data.List.Chain
+Chan/Defs/Alt/Zigzag.lean	Chan.Defs.Alt.Basic
+Chan/Defs/Base/Fractal.lean	Chan.Defs.Base.Kline
+Chan/Defs/Base/Instance.lean	Chan.Defs.Base.Segment
+Chan/Defs/Base/Kline.lean	Chan.Defs.Alt.Basic, Chan.Defs.Order.IntervalAlg
+Chan/Defs/Base/Pen.lean	Chan.Defs.Base.Fractal
+Chan/Defs/Base/Segment.lean	Chan.Defs.Base.Pen
+Chan/Defs/Center/Center.lean	Chan.Defs.Alt.Basic, Chan.Defs.Order.IntervalAlg
+Chan/Defs/Dynamics/Divergence.lean	Chan.Defs.Dynamics.ForceSpec, Chan.Defs.Signal.Points
+Chan/Defs/Dynamics/ForceSpec.lean	Chan.Defs.Dynamics.Potential
+Chan/Defs/Dynamics/Potential.lean	Chan.Defs.Signal.Phase, Mathlib.Algebra.Order.Ring.Rat
+Chan/Defs/Dynamics/StructImpulse.lean	Chan.Defs.Dynamics.ForceSpec
+Chan/Defs/Level/Canonical.lean	Chan.Defs.Level.Tower
+Chan/Defs/Level/CarryNine.lean	Chan.Defs.Level.Rule
+Chan/Defs/Level/CleanSplit.lean	Chan.Defs.Level.CarryNine
+Chan/Defs/Level/NoCap.lean	Chan.Defs.Level.CarryNine
+Chan/Defs/Level/Rule.lean	Chan.Defs.Center.Center, Chan.Defs.Alt.CutChain
+Chan/Defs/Level/SameLevel.lean	Chan.Defs.Level.Rule
+Chan/Defs/Level/SameLevelSearchLead.lean	Chan.Defs.Level.CarryNine
+Chan/Defs/Level/Tower.lean	Chan.Defs.Level.Rule
+Chan/Defs/Level/TrendType.lean	Chan.Defs.Level.Tower
+Chan/Defs/Limits/Liveness.lean	Chan.Defs.Level.Canonical, Chan.Defs.Path.History, Chan.Defs.Signal.Phase, Mathlib.Order.Filter.AtTopBot.Basic, Mathlib.Order.Filter.EventuallyConst
+Chan/Defs/Order/Bar.lean	Mathlib.Order.Interval.Basic
+Chan/Defs/Order/IntervalAlg.lean	Chan.Defs.Order.Bar
+Chan/Defs/Path/History.lean	Mathlib.Data.List.Dedup
+Chan/Defs/Path/Symmetry.lean	Chan.Defs.Order.Bar, Mathlib.Order.OrderDual, Mathlib.Data.List.Dedup, Mathlib.Order.Fin.Basic, Mathlib.Order.Monotone.Basic
+Chan/Defs/Signal/Phase.lean	Chan.Defs.Level.TrendType
+Chan/Defs/Signal/Points.lean	Chan.Defs.Signal.Phase
+Chan/Hypotheses/Dynamics.lean	Chan.Defs.Limits.Liveness, Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Algebra.Order.Field.Rat
+Chan/Proofs/CanonicalTowerBase.lean	Chan.Defs.Limits.Liveness, Chan.Defs.Level.CarryNine, Chan.Defs.Level.NoCap, Chan.Defs.Level.SameLevel
+Chan/Proofs/CanonicalTowerExistence.lean	Chan.Proofs.CanonicalTowerBase, Chan.Proofs.InterfaceLaws
+Chan/Proofs/CanonicalTowerHistory.lean	Chan.Proofs.CanonicalTowerExistence, Chan.Defs.Alt.Zigzag
+Chan/Proofs/CleanSplitBase.lean	Chan.Defs.Level.CleanSplit, Chan.Proofs.CanonicalTowerExistence
+Chan/Proofs/CleanSplitLaws.lean	Chan.Proofs.CleanSplitBase
+Chan/Proofs/CleanSplitRelations.lean	Chan.Proofs.CleanSplitLaws
+Chan/Proofs/CleanSplitUpper.lean	Chan.Defs.Alt.Zigzag, Chan.Proofs.CleanSplitRelations, Chan.Proofs.SegLandModel
+Chan/Proofs/DirectionReadersCoupling.lean	Chan.Proofs.DirectionReadersStructure
+Chan/Proofs/DirectionReadersDefs.lean	Chan.Defs.Signal.Points, Chan.Hypotheses.Dynamics
+Chan/Proofs/DirectionReadersReachability.lean	Chan.Defs.Level.SameLevel, Chan.Defs.Level.SameLevelSearchLead, Chan.Defs.Level.NoCap, Chan.Defs.Level.Canonical, Chan.Defs.Alt.Zigzag, Chan.Proofs.CanonicalTowerBase, Chan.Proofs.InterfaceLaws, Chan.Proofs.SameLevelSearchLead, Chan.Proofs.DirectionReadersStructure
+Chan/Proofs/DirectionReadersStructure.lean	Chan.Defs.Base.Segment, Chan.Proofs.RealEndpoints, Chan.Proofs.InterfaceLaws, Chan.Proofs.TowerCloseout, Chan.Proofs.DirectionReadersDefs
+Chan/Proofs/DivergenceCloseout.lean	Chan.Proxy.Ema, Chan.Proxy.MaArea, Chan.Defs.Dynamics.Divergence, Chan.Defs.Limits.Liveness, Chan.Proofs.RealEndpoints, Mathlib.Algebra.Order.BigOperators.Group.Finset, Mathlib.Tactic.Abel, Mathlib.Tactic.FieldSimp, Mathlib.Tactic.Linarith, Mathlib.Tactic.Ring
+Chan/Proofs/DivergenceLimitsBoundedTerm.lean	Chan.Defs.Limits.Liveness, Chan.Hypotheses.Dynamics, Chan.Defs.Level.CarryNine, Chan.Proofs.RealEndpoints, Mathlib.Tactic.Linarith, Mathlib.Tactic.Ring
+Chan/Proofs/DivergenceLimitsExtremeRef.lean	Chan.Defs.Dynamics.Divergence, Chan.Proofs.RealEndpoints, Mathlib.Tactic.Linarith
+Chan/Proofs/DivergenceLimitsInternalBranch.lean	Chan.Defs.Dynamics.Divergence, Chan.Proofs.RealEndpoints, Chan.Proofs.DivergenceCloseout
+Chan/Proofs/DivergenceLimitsNestedRightEnd.lean	Chan.Defs.Dynamics.Divergence, Chan.Proofs.RealEndpoints
+Chan/Proofs/DivergenceLimitsSmallToBig.lean	Chan.Defs.Dynamics.Divergence, Chan.Proofs.RealEndpoints
+Chan/Proofs/DynamicsCrossing.lean	Chan.Hypotheses.Dynamics, Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Algebra.Order.Archimedean.Basic, Mathlib.Algebra.Order.BigOperators.Group.Finset, Mathlib.Tactic.Linarith
+Chan/Proofs/Fm10bExpandBranch.lean	Chan.Defs.Center.Center, Chan.Defs.Level.CarryNine, Chan.Defs.Alt.Zigzag
+Chan/Proofs/InterfaceLaws.lean	Chan.Proofs.CanonicalTowerBase
+Chan/Proofs/PenBridge.lean	Chan.Defs.Base.Segment
+Chan/Proofs/PenInvariantsBase.lean	Chan.Defs.Base.Pen
+Chan/Proofs/PenInvariantsBudget.lean	Chan.Proofs.PenInvariantsBase
+Chan/Proofs/PenInvariantsDecomp.lean	Chan.Proofs.PenBridge, Chan.Proofs.PenSublist, Chan.Proofs.PenInvariantsOldDecomp, Chan.Proofs.PenInvariantsBudget, Chan.Proofs.PenInvariantsPolarity
+Chan/Proofs/PenInvariantsDual.lean	Chan.Defs.Path.Symmetry, Chan.Defs.Base.Pen, Chan.Proofs.PenInvariantsOldDecomp
+Chan/Proofs/PenInvariantsOldDecomp.lean	Chan.Defs.Base.Pen
+Chan/Proofs/PenInvariantsPolarity.lean	Chan.Proofs.PenInvariantsBase
+Chan/Proofs/PenInvariantsState.lean	Chan.Proofs.PenSublist, Chan.Proofs.PenInvariantsPolarity
+Chan/Proofs/PenInvariantsUniqueness.lean	Chan.Proofs.PenInvariantsBase, Chan.Proofs.PenInvariantsOldDecomp, Chan.Proofs.PenInvariantsDecomp, Chan.Proofs.PenInvariantsDual
+Chan/Proofs/PenSublist.lean	Chan.Proofs.PenBridge
+Chan/Proofs/RealEndpoints.lean	Chan.Defs.Base.Segment, Chan.Defs.Dynamics.Divergence, Chan.Proofs.CanonicalTowerExistence
+Chan/Proofs/SameLevelSearchLead.lean	Chan.Defs.Level.SameLevelSearchLead, Chan.Defs.Level.SameLevel, Chan.Defs.Alt.Zigzag, Chan.Proofs.CanonicalTowerExistence, Chan.Proofs.CleanSplitRelations
+Chan/Proofs/ScanLoopTight.lean	Chan.Defs.Level.CarryNine, Chan.Defs.Level.NoCap, Chan.Defs.Level.SameLevel, Chan.Proofs.Fm10bExpandBranch
+Chan/Proofs/SegLandBase.lean	Chan.Proofs.SegLandModel
+Chan/Proofs/SegLandMain.lean	Chan.Proofs.SegLandStability, Chan.Proofs.RealEndpoints
+Chan/Proofs/SegLandModel.lean	Chan.Proofs.PenBridge, Mathlib.Data.List.Infix
+Chan/Proofs/SegLandPipeline.lean	Chan.Defs.Base.Instance, Chan.Proofs.SegLandMain
+Chan/Proofs/SegLandStability.lean	Chan.Proofs.SegLandBase
+Chan/Proofs/TowerCloseout.lean	Chan.Defs.Level.CarryNine, Chan.Defs.Signal.Phase
+Chan/Proxy/Ema.lean	Mathlib.Data.Rat.Cast.Order, Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Tactic.NormNum
+Chan/Proxy/MaArea.lean	Mathlib.Data.Rat.Cast.Order, Mathlib.Algebra.BigOperators.Group.Finset.Basic
+Chan/Proxy/Macd.lean	Chan.Proxy.Ema, Mathlib.Algebra.BigOperators.Group.Finset.Basic
+Chan/Smoke.lean	Mathlib.Algebra.BigOperators.Group.Finset.Defs, Mathlib.Algebra.Order.Ring.Defs, Mathlib.Order.Filter.AtTopBot.Defs, Mathlib.Order.Filter.EventuallyConst, Mathlib.Order.Interval.Basic, Mathlib.Order.Interval.Finset.Defs, Mathlib.Order.OrderDual, Mathlib.Topology.MetricSpace.PiNat
+Chan.lean	Chan.Smoke
+ChanChallenge/BuildAnchor.lean	
+ChanDyn/Agents.lean	Mathlib.Algebra.Order.Field.Rat, Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Data.Fintype.Fin
+ChanDyn/BuildAnchor.lean	
+ChanDyn/Field.lean	Chan.Defs.Order.Bar, Mathlib.Algebra.Order.Field.Rat, Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Data.Fintype.Fin
+ChanDyn/Thrust.lean	ChanDyn.Well, Mathlib.Algebra.BigOperators.Group.Finset.Basic
+ChanDyn/Well.lean	Chan.Defs.Order.Bar, Mathlib.Algebra.Order.Field.Rat
+ChanExplore/Bench.lean	ChanExplore.Examples
+ChanExplore/BuildAnchor.lean	
+ChanExplore/Examples.lean	ChanExplore.Search
+ChanExplore/PenBudgetExhaustive.lean	Chan.Defs.Base.Instance
+ChanExplore/Search.lean	Init.Data.Random
+ChanExplore.lean	ChanExplore.Search, ChanExplore.Examples, ChanExplore, ChanExplore
+ChanTest/CleanSplitWitnesses.lean	Chan.Proofs.CleanSplitUpper
+ChanTest/Closeout2320Regressions.lean	Chan.Defs.Signal.Points, Chan.Defs.Level.CarryNine, Chan.Defs.Level.Canonical, Chan.Defs.Level.SameLevel, Chan.Defs.Level.NoCap, Chan.Defs.Alt.Zigzag, Chan.Defs.Path.History
+ChanTest/Closeout2320Witnesses.lean	Chan.Defs.Level.SameLevelSearchLead, Chan.Defs.Level.Canonical, Chan.Defs.Level.NoCap, Chan.Defs.Alt.Zigzag, Chan.Defs.Signal.Points
+ChanTest/Closeout2321Regressions.lean	Chan.Defs.Base.Instance
+ChanTest/Closeout2322Regressions.lean	Chan.Proofs.CleanSplitBase, Chan.Proxy.Macd, Chan.Proxy.MaArea, Chan.Defs.Dynamics.StructImpulse, Chan.Defs.Dynamics.Divergence, Chan.Hypotheses.Dynamics, Chan.Proofs.RealEndpoints, ChanDyn.Agents, ChanDyn.Thrust, Mathlib.Algebra.BigOperators.Fin, Mathlib.Algebra.BigOperators.Group.Finset.Basic, Mathlib.Algebra.Order.Archimedean.Basic, Mathlib.Algebra.Order.Field.Basic, Mathlib.Algebra.Order.Field.Rat, Mathlib.Algebra.Order.Ring.Rat, Mathlib.Data.Fintype.Fin, Mathlib.Data.Rat.Cast.Order, Mathlib.Order.Filter.AtTopBot.Basic, Mathlib.Order.Filter.EventuallyConst, Mathlib.Tactic.FinCases, Mathlib.Tactic.IntervalCases, Mathlib.Tactic.Linarith, Mathlib.Tactic.NormNum, Mathlib.Tactic.Positivity, Mathlib.Tactic.Ring
+ChanTest/Closeout2322Witnesses.lean	Chan.Defs.Dynamics.Divergence, Chan.Defs.Limits.Liveness, Chan.Hypotheses.Dynamics, Chan.Proofs.RealEndpoints, ChanDyn.Thrust, ChanTest.Closeout2322Regressions, Mathlib.Tactic.FinCases, Mathlib.Tactic.IntervalCases, Mathlib.Tactic.Linarith, Mathlib.Tactic.NormNum
+ChanTest/DynamicsCrossingWitnesses.lean	Chan.Proofs.DynamicsCrossing, Chan.Proofs.RealEndpoints, Chan.Defs.Dynamics.Divergence, Chan.Defs.Level.SameLevel, Chan.Defs.Level.NoCap, Mathlib.Algebra.Order.Archimedean.Basic, Mathlib.Algebra.BigOperators.Group.Finset.Piecewise, Mathlib.Algebra.Order.BigOperators.Group.Finset, Mathlib.Tactic.FinCases, Mathlib.Tactic.IntervalCases, Mathlib.Tactic.Linarith, Mathlib.Tactic.NormNum, Mathlib.Tactic.Ring
+ChanTest/Fm10bChoiceCases.lean	ChanTest.Fm10bChoiceSignal, Chan.Defs.Level.NoCap, Mathlib.Data.List.Chain
+ChanTest/Fm10bChoiceSignal.lean	Chan.Audit.Separation.CenterChoice, Chan.Defs.Signal.Points
+ChanTest/Fm10bParity.lean	ChanTest.Fm10bChoiceCases
+ChanTest/Fm10bPerfect.lean	ChanTest.Fm10bChoiceCases
+ChanTest/Fm10dBaseRegressions.lean	Chan.Defs.Base.Instance
+ChanTest/Fm10dBaseRegressionsB.lean	ChanTest.Fm10dBaseRegressions
+ChanTest/Fm2500RealEndpoints.lean	Chan.Proofs.RealEndpoints, Chan.Proofs.CanonicalTowerExistence
+ChanTest/Fm2555BridgeFramesWitnesses.lean	Chan.Defs.Dynamics.Divergence, Chan.Defs.Level.CarryNine, Chan.Defs.Level.Canonical, Chan.Defs.Alt.Zigzag, ChanTest.Fm2555TrendReachabilityWitnesses, ChanTest.Fm2555CouplingWitnesses
+ChanTest/Fm2555CasesWitnesses.lean	Chan.Defs.Level.SameLevel, Chan.Defs.Level.CarryNine, Chan.Defs.Level.Canonical, Chan.Defs.Alt.Zigzag, ChanTest.Fm2555StructureWitnesses
+ChanTest/Fm2555CouplingWitnesses.lean	Chan.Defs.Level.CarryNine, Chan.Defs.Level.Canonical, Chan.Defs.Dynamics.Divergence, ChanTest.Fm2555OscReachabilityWitnesses
+ChanTest/Fm2555JoinedFrameWitnesses.lean	Chan.Defs.Dynamics.Divergence, Chan.Defs.Level.CarryNine, Chan.Defs.Level.Canonical, Chan.Defs.Alt.Zigzag, ChanTest.Fm2555OscReachabilityWitnesses
+ChanTest/Fm2555MatrixAndExtraWitnesses.lean	ChanTest.Fm2555CasesWitnesses, ChanTest.Fm2555TrendReachabilityWitnesses, ChanTest.Fm2555CouplingWitnesses
+ChanTest/Fm2555OscReachabilityWitnesses.lean	Chan.Defs.Level.SameLevel, Chan.Defs.Level.SameLevelSearchLead, Chan.Defs.Level.CarryNine, Chan.Defs.Level.NoCap, Chan.Defs.Level.CleanSplit, Chan.Defs.Level.Canonical, Chan.Defs.Alt.Zigzag, ChanTest.Fm2555StructureWitnesses
+ChanTest/Fm2555StructureWitnesses.lean	Chan.Defs.Level.SameLevel, Chan.Defs.Level.CarryNine, Chan.Defs.Level.NoCap, Chan.Defs.Level.Canonical, Chan.Defs.Alt.Zigzag, Chan.Proofs.CanonicalTowerBase, Chan.Proofs.DirectionReadersStructure
+ChanTest/Fm2555TrendReachabilityWitnesses.lean	Chan.Defs.Level.CarryNine, Chan.Defs.Level.CleanSplit, Chan.Defs.Level.Canonical, Chan.Defs.Alt.Zigzag, ChanTest.Fm2555OscReachabilityWitnesses
+ChanTest/Fm2556ExtremeRefWitnesses.lean	Chan.Defs.Dynamics.Divergence, Chan.Proofs.DivergenceLimitsExtremeRef
+ChanTest/Fm2556InternalBranchWitnesses.lean	Chan.Defs.Dynamics.Divergence, Chan.Proofs.RealEndpoints, Chan.Proofs.DivergenceLimitsExtremeRef, Chan.Proofs.DivergenceLimitsInternalBranch, Mathlib.Tactic.FinCases, Mathlib.Tactic.IntervalCases
+ChanTest/Fm2556NestedAndLimitsWitnesses.lean	Chan.Defs.Dynamics.Divergence, Chan.Defs.Limits.Liveness, Chan.Hypotheses.Dynamics, Chan.Defs.Level.CarryNine, Chan.Proofs.RealEndpoints, Chan.Proofs.DivergenceLimitsNestedRightEnd, Chan.Proofs.DivergenceLimitsBoundedTerm, Mathlib.Tactic.FinCases, Mathlib.Tactic.Linarith
+ChanTest/Fm2556Replay2479Witnesses.lean	Chan.Defs.Dynamics.Divergence, Chan.Proofs.RealEndpoints, Chan.Proofs.DivergenceLimitsInternalBranch, ChanTest.Fm2556InternalBranchWitnesses
+ChanTest/Fm2556SmallToBigWitnesses.lean	Chan.Defs.Dynamics.Divergence, Chan.Proofs.RealEndpoints, Chan.Proofs.DivergenceLimitsSmallToBig, Mathlib.Tactic.FinCases, Mathlib.Tactic.IntervalCases
+ChanTest/PenBridge.lean	Chan.Proofs.PenBridge
+ChanTest/PenInvariantsWitnesses.lean	Chan.Proofs.PenInvariantsBudget, Chan.Proofs.PenInvariantsDual, Chan.Proofs.PenInvariantsUniqueness
+ChanTest/Probe.lean	
+ChanTest/SameLevelSearchLeadWitnesses.lean	Chan.Proofs.SameLevelSearchLead, Chan.Defs.Level.NoCap, ChanTest.CleanSplitWitnesses
+ChanTest/SegLandCases.lean	Chan.Proofs.SegLandPipeline, Mathlib.Algebra.Order.Ring.Rat
+ChanTest/SegLandWitnesses.lean	ChanTest.SegLandCases

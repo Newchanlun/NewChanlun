@@ -1,0 +1,436 @@
+HIT	ChanTest.Fm2500RealEndpoints	ChanTest.Fm2500RealEndpoints.mkQuadSeg._proof_7	.2.2.2	结论 { lo := lo, hi := hi, ordered := ⋯ }.lo ≤ ex ∧ ex ≤ { lo := lo, hi := hi, ordered := ⋯ }.hi	前提 lo ≤ hi ∧ lo ≤ en ∧ en ≤ hi ∧ lo ≤ ex ∧ ex ≤ hi
+HIT	Chan.Defs.Base.Segment	Chan.Defs.Base.segmentOfPens._proof_1	.1	结论 Chan.Defs.Order.overlapsList a.range [b.range, c.range]	前提 Chan.Defs.Order.overlapsList a.range [b.range, c.range] ∧
+  more.length % 2 = 0 ∧
+    List.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) (a :: b :: c :: more) ∧
+      Chan.Defs.Base.advances a.dir a.start.pivot.extreme ((c :: more).getLast ⋯).stop.pivot.extreme = true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecomp9._proof_20	.1.2	结论 9 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	Chan.Defs.Signal.Phase	Chan.Defs.Signal.Decomposition.prices?._proof_1		结论 ↑⟨i, h⟩ < d.steps.length	前提 i < d.steps.length
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Int._proof_17	.2.2.1	结论 List.Pairwise (fun a b => a.stop ≤ b.start)
+  [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+    (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯]	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555StructureWitnesses	ChanTest.Fm2555StructureWitnesses.mkOscDecompCompleted._proof_18	.1	结论 ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).start = 0	前提 ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).start = 0 ∧
+  ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).stop = 3 ∧
+    (t.stages?.get hs).1[1].1.items.extract 0 3 =
+        ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).cover ∧
+      3 ≤ (t.stages?.get hs).1[1].1.items.length
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P33.mkFPDecomp._proof_15	.1	结论 0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecompReq._proof_17	.2.2.1	结论 List.Pairwise (fun a b => a.stop ≤ b.start)
+  [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+    (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯]	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555JoinedFrameWitnesses	ChanTest.Fm2555JoinedFrameWitnesses.mkFPDecomp._proof_14	.2	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecomp9._proof_14	.2	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Q._proof_11	.1	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true
+HIT	Chan.Defs.Base.Segment	Chan.Defs.Base.segmentOfPens._proof_3	.2.2.1	结论 List.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) (a :: b :: c :: more)	前提 Chan.Defs.Order.overlapsList a.range [b.range, c.range] ∧
+  more.length % 2 = 0 ∧
+    List.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) (a :: b :: c :: more) ∧
+      Chan.Defs.Base.advances a.dir a.start.pivot.extreme ((c :: more).getLast ⋯).stop.pivot.extreme = true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Q._proof_18	.1.2	结论 10 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555JoinedFrameWitnesses	ChanTest.Fm2555JoinedFrameWitnesses.mkFPDecomp._proof_13	.1	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Int._proof_15	.1	结论 0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P33.mkFPDecomp._proof_20	.1.2	结论 9 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecompReq._proof_15	.1	结论 0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P49.mkFPDecomp._proof_13	.1	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true
+HIT	Chan.Defs.Order.IntervalAlg	Chan.Defs.Order.instDecidableOverlapsList?._proof_1		结论 Chan.Defs.Order.overlapsList? []	前提 Chan.Defs.Order.overlapsList? []
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P49.mkFPDecomp._proof_20	.1.2	结论 10 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Int._proof_13	.1	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P49.mkFPDecomp._proof_17	.2.2.1	结论 List.Pairwise (fun a b => a.stop ≤ b.start)
+  [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+    (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯]	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Q._proof_15	.2.2.1	结论 List.Pairwise (fun a b => a.stop ≤ b.start)
+  [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+    (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯]	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Q._proof_13	.1	结论 0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Q._proof_12	.2	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecomp9._proof_13	.1	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecompReq._proof_20	.1.2	结论 10 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555JoinedFrameWitnesses	ChanTest.Fm2555JoinedFrameWitnesses.mkFPDecomp._proof_17	.2.2.1	结论 List.Pairwise (fun a b => a.stop ≤ b.start)
+  [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+    (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯]	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecomp9._proof_17	.2.2.1	结论 List.Pairwise (fun a b => a.stop ≤ b.start)
+  [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+    (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯]	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2500RealEndpoints	ChanTest.Fm2500RealEndpoints.mkQuadSeg._proof_5	.1	结论 lo ≤ hi	前提 lo ≤ hi ∧ lo ≤ en ∧ en ≤ hi ∧ lo ≤ ex ∧ ex ≤ hi
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P49.mkFPDecomp._proof_15	.1	结论 0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P33.mkFPDecomp._proof_14	.2	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true
+HIT	ChanTest.Fm2555JoinedFrameWitnesses	ChanTest.Fm2555JoinedFrameWitnesses.mkFPDecomp._proof_20	.1.2	结论 9 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555StructureWitnesses	ChanTest.Fm2555StructureWitnesses.mkOscDecompCompleted._proof_23	.2.1	结论 ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).stop = 3	前提 ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).start = 0 ∧
+  ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).stop = 3 ∧
+    (t.stages?.get hs).1[1].1.items.extract 0 3 =
+        ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).cover ∧
+      3 ≤ (t.stages?.get hs).1[1].1.items.length
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P33.mkFPDecomp._proof_17	.2.2.1	结论 List.Pairwise (fun a b => a.stop ≤ b.start)
+  [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+    (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯]	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecompReq._proof_13	.1	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecompReq._proof_14	.2	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 1 4).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Int._proof_14	.2	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true
+HIT	Chan.Defs.Base.Segment	Chan.Defs.Base.segmentOfPens._proof_2	.2.1	结论 more.length % 2 = 0	前提 Chan.Defs.Order.overlapsList a.range [b.range, c.range] ∧
+  more.length % 2 = 0 ∧
+    List.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) (a :: b :: c :: more) ∧
+      Chan.Defs.Base.advances a.dir a.start.pivot.extreme ((c :: more).getLast ⋯).stop.pivot.extreme = true
+HIT	Chan.Defs.Base.Segment	Chan.Defs.Base.segmentOfPens._proof_4	.2.2.2	结论 Chan.Defs.Base.advances a.dir a.start.pivot.extreme ((c :: more).getLast ⋯).stop.pivot.extreme = true	前提 Chan.Defs.Order.overlapsList a.range [b.range, c.range] ∧
+  more.length % 2 = 0 ∧
+    List.IsChain (fun x y => x.dir ≠ y.dir ∧ x.stop.pivot = y.start.pivot) (a :: b :: c :: more) ∧
+      Chan.Defs.Base.advances a.dir a.start.pivot.extreme ((c :: more).getLast ⋯).stop.pivot.extreme = true
+HIT	ChanTest.Fm2555CouplingWitnesses	ChanTest.Fm2555CouplingWitnesses.mkFP10Int._proof_20	.1.2	结论 10 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 10 ∧ 10 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 10 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯] ∧
+      ∀ i ∈ List.range 10,
+        0 ≤ i →
+          i + 3 ≤ 10 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555TrendReachabilityWitnesses	ChanTest.Fm2555TrendReachabilityWitnesses.mkFPDecomp9._proof_15	.1	结论 0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555JoinedFrameWitnesses	ChanTest.Fm2555JoinedFrameWitnesses.mkFPDecomp._proof_15	.1	结论 0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length	前提 (0 < 9 ∧ 9 ≤ (t.stages?.get hs).1[1].1.items.length) ∧
+  (∀
+      z ∈
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯],
+      0 ≤ z.start ∧ z.stop ≤ 9 ∧ (t.stages?.get hs).1[1].1.items.extract z.start z.stop = z.cover) ∧
+    List.Pairwise (fun a b => a.stop ≤ b.start)
+        [(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+          (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯] ∧
+      ∀ i ∈ List.range 9,
+        0 ≤ i →
+          i + 3 ≤ 9 →
+            Chan.Defs.Center.CanSeedCenter (t.stages?.get hs).1[1].1.items i = true →
+              ([(Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get ⋯,
+                      (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).get ⋯].any
+                  fun z => decide (i < z.stop ∧ z.start < i + 3)) =
+                true
+HIT	ChanTest.Fm2555StructureWitnesses	ChanTest.Fm2555StructureWitnesses.mkOscDecompCompleted._proof_24	.2.2.2	结论 3 ≤ (t.stages?.get hs).1[1].1.items.length	前提 ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).start = 0 ∧
+  ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).stop = 3 ∧
+    (t.stages?.get hs).1[1].1.items.extract 0 3 =
+        ((Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).get hz).cover ∧
+      3 ≤ (t.stages?.get hs).1[1].1.items.length
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P49.mkFPDecomp._proof_14	.2	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 4).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 6 9).isSome = true
+HIT	ChanTest.Fm2555BridgeFramesWitnesses	ChanTest.Fm2555BridgeFramesWitnesses.P33.mkFPDecomp._proof_13	.1	结论 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true	前提 (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 0 3).isSome = true ∧
+  (Chan.Defs.Center.window? (t.stages?.get hs).1[1].1.items 5 8).isSome = true
+THEOREMS	9344
+退出码 0

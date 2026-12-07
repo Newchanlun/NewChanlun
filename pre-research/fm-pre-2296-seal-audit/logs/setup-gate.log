@@ -1,0 +1,2 @@
+原 tar 输出按逐字相同行计数，退出状态另见 gate-exit.txt。
+154052	tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'

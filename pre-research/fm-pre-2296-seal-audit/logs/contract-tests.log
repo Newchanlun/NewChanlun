@@ -1,0 +1,11 @@
+@secondStrength? : {P : Type} →
+  [inst : LinearOrder.{0} P] → Decomposition.{0} P → StrengthJudge.{0} P → Dir → ℕ → Option.{0} SecondStrength
+@firstPoint.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Decomposition.{u_1} P → StrengthJudge.{u_1} P → Dir → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P]
+  (d : Decomposition.{u_1} P) (judge : StrengthJudge.{u_1} P) (side : Dir) (cut : ℕ),
+  Eq.{1}
+    (Chan.Proofs.DirectionReadersDefs.firstPointWith.{u_1} Chan.Proofs.DirectionReadersDefs.readClose.{u_1}
+      Chan.Proofs.DirectionReadersDefs.readOpen.{u_1} d judge side cut)
+    (firstPoint.{u_1} d judge side cut)
+0

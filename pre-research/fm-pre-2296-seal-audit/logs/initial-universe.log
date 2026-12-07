@@ -1,0 +1,9 @@
+scripts/contract-tests.lean:8:22: error: Application type mismatch: The argument
+  j
+has type
+  StrengthJudge.{u} P
+of sort `Type (u + 1)` but is expected to have type
+  StrengthJudge.{0} ?m.12
+of sort `Type 1` in the application
+  secondStrength? ?m.14 j
+1

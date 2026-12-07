@@ -1,0 +1,218 @@
+Chan/Audit/Literal/DynamicsAndAudit.lean	21	Chan.Audit.Literal.DivergenceObs	exAnteSignal : Bool
+Chan/Audit/Literal/DynamicsAndAudit.lean	23	Chan.Audit.Literal.DivergenceObs	notDestroyedLater : Bool
+Chan/Audit/Literal/DynamicsAndAudit.lean	25	Chan.Audit.Literal.DivergenceObs	exPostTurned : Bool
+Chan/Audit/Literal/DynamicsAndAudit.lean	51	Chan.Audit.Literal.NestLevelRecord	level : Nat
+Chan/Audit/Literal/DynamicsAndAudit.lean	53	Chan.Audit.Literal.NestLevelRecord	startT : Nat
+Chan/Audit/Literal/DynamicsAndAudit.lean	55	Chan.Audit.Literal.NestLevelRecord	endT : Nat
+Chan/Audit/Literal/DynamicsAndAudit.lean	57	Chan.Audit.Literal.NestLevelRecord	hasSameLevelDiv : Bool
+Chan/Audit/Literal/DynamicsAndAudit.lean	59	Chan.Audit.Literal.NestLevelRecord	turnedBySmallToLarge : Bool
+Chan/Audit/Literal/DynamicsAndAudit.lean	145	Chan.Audit.Literal.B31PairwiseLeaveCase	downLeaveForce : Int
+Chan/Audit/Literal/DynamicsAndAudit.lean	147	Chan.Audit.Literal.B31PairwiseLeaveCase	upLeaveForce : Int
+Chan/Audit/Literal/DynamicsAndAudit.lean	149	Chan.Audit.Literal.B31PairwiseLeaveCase	downPulledBack : Bool
+Chan/Audit/Literal/DynamicsAndAudit.lean	151	Chan.Audit.Literal.B31PairwiseLeaveCase	upPulledBack : Bool
+Chan/Audit/Literal/DynamicsAndAudit.lean	169	Chan.Audit.Literal.M19bD0StrengthenedPullbackModel	pulledBack : Nat → LeaveDir → Int → Prop
+Chan/Audit/Literal/DynamicsAndAudit.lean	171	Chan.Audit.Literal.M19bD0StrengthenedPullbackModel	monotone : ∀ (t : Nat) (d : LeaveDir) (f1 f2 : Int),
+Chan/Audit/Literal/DynamicsAndAudit.lean	174	Chan.Audit.Literal.M19bD0StrengthenedPullbackModel	symmetric : ∀ (t : Nat) (f : Int),
+Chan/Audit/Literal/DynamicsAndAudit.lean	177	Chan.Audit.Literal.M19bD0StrengthenedPullbackModel	timeInvariant : ∀ (t1 t2 : Nat) (d : LeaveDir) (f : Int),
+Chan/Audit/Literal/DynamicsAndAudit.lean	193	Chan.Audit.Literal.ExactRat	num : Int
+Chan/Audit/Literal/DynamicsAndAudit.lean	195	Chan.Audit.Literal.ExactRat	denPred : Nat
+Chan/Audit/Literal/DynamicsAndAudit.lean	344	Chan.Audit.Literal.SubOscillation	lo : Int
+Chan/Audit/Literal/DynamicsAndAudit.lean	346	Chan.Audit.Literal.SubOscillation	hi : Int
+Chan/Audit/Literal/OrderAndCenter.lean	18	Chan.Audit.Literal.RangeBounds	lo : Int
+Chan/Audit/Literal/OrderAndCenter.lean	20	Chan.Audit.Literal.RangeBounds	hi : Int
+Chan/Audit/Literal/OrderAndCenter.lean	63	Chan.Audit.Literal.DirectedSeg	startPrice : Int
+Chan/Audit/Literal/OrderAndCenter.lean	65	Chan.Audit.Literal.DirectedSeg	endPrice : Int
+Chan/Audit/Literal/OrderAndCenter.lean	67	Chan.Audit.Literal.DirectedSeg	lo : Int
+Chan/Audit/Literal/OrderAndCenter.lean	69	Chan.Audit.Literal.DirectedSeg	hi : Int
+Chan/Audit/Literal/OrderAndCenter.lean	111	Chan.Audit.Literal.PenStroke	startPrice : Int
+Chan/Audit/Literal/OrderAndCenter.lean	113	Chan.Audit.Literal.PenStroke	endPrice : Int
+Chan/Audit/Literal/OrderAndCenter.lean	532	Chan.Audit.Literal.CenterCore	zd : Int
+Chan/Audit/Literal/OrderAndCenter.lean	534	Chan.Audit.Literal.CenterCore	zg : Int
+Chan/Audit/Literal/OrderAndCenter.lean	878	Chan.Audit.Literal.CenterMetrics	level : Nat
+Chan/Audit/Literal/OrderAndCenter.lean	880	Chan.Audit.Literal.CenterMetrics	startT : Nat
+Chan/Audit/Literal/OrderAndCenter.lean	882	Chan.Audit.Literal.CenterMetrics	endT : Nat
+Chan/Audit/Literal/OrderAndCenter.lean	884	Chan.Audit.Literal.CenterMetrics	dd : Int
+Chan/Audit/Literal/OrderAndCenter.lean	886	Chan.Audit.Literal.CenterMetrics	zd : Int
+Chan/Audit/Literal/OrderAndCenter.lean	888	Chan.Audit.Literal.CenterMetrics	zg : Int
+Chan/Audit/Literal/OrderAndCenter.lean	890	Chan.Audit.Literal.CenterMetrics	gg : Int
+Chan/Audit/Literal/PenAndSegment.lean	18	Chan.Audit.Literal.KBar	lo : Int
+Chan/Audit/Literal/PenAndSegment.lean	20	Chan.Audit.Literal.KBar	hi : Int
+Chan/Audit/Literal/PenAndSegment.lean	27	Chan.Audit.Literal.TrackedKBar	lo : Int
+Chan/Audit/Literal/PenAndSegment.lean	29	Chan.Audit.Literal.TrackedKBar	hi : Int
+Chan/Audit/Literal/PenAndSegment.lean	31	Chan.Audit.Literal.TrackedKBar	loRawIdx : Nat
+Chan/Audit/Literal/PenAndSegment.lean	33	Chan.Audit.Literal.TrackedKBar	hiRawIdx : Nat
+Chan/Audit/Literal/PenAndSegment.lean	35	Chan.Audit.Literal.TrackedKBar	rawStart : Nat
+Chan/Audit/Literal/PenAndSegment.lean	37	Chan.Audit.Literal.TrackedKBar	rawEnd : Nat
+Chan/Audit/Literal/SignalsAndLevels.lean	93	Chan.Audit.Literal.SecondBuyCandidate	firstBuyLow : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	95	Chan.Audit.Literal.SecondBuyCandidate	firstBounceHigh : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	97	Chan.Audit.Literal.SecondBuyCandidate	retestLow : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	99	Chan.Audit.Literal.SecondBuyCandidate	isFemaleFirstKiss : Bool
+Chan/Audit/Literal/SignalsAndLevels.lean	101	Chan.Audit.Literal.SecondBuyCandidate	completedSubPair : Bool
+Chan/Audit/Literal/SignalsAndLevels.lean	172	Chan.Audit.Literal.BottomThirdSellScenario	lastCenterZd : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	174	Chan.Audit.Literal.BottomThirdSellScenario	lastCenterZg : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	176	Chan.Audit.Literal.BottomThirdSellScenario	firstBuyLow : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	178	Chan.Audit.Literal.BottomThirdSellScenario	hasBottomDivergence : Bool
+Chan/Audit/Literal/SignalsAndLevels.lean	180	Chan.Audit.Literal.BottomThirdSellScenario	firstBounceHigh : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	182	Chan.Audit.Literal.BottomThirdSellScenario	nextDownLegLow : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	243	Chan.Audit.Literal.UpTrendCandidate	isCompleted : Bool
+Chan/Audit/Literal/SignalsAndLevels.lean	245	Chan.Audit.Literal.UpTrendCandidate	disjointUpCenters : Nat
+Chan/Audit/Literal/SignalsAndLevels.lean	247	Chan.Audit.Literal.UpTrendCandidate	hasThirdBuyAfterFirst : Bool
+Chan/Audit/Literal/SignalsAndLevels.lean	249	Chan.Audit.Literal.UpTrendCandidate	nonDivergentUpward : Bool
+Chan/Audit/Literal/SignalsAndLevels.lean	294	Chan.Audit.Literal.CompletedWave	isUp : Bool
+Chan/Audit/Literal/SignalsAndLevels.lean	296	Chan.Audit.Literal.CompletedWave	lo : Int
+Chan/Audit/Literal/SignalsAndLevels.lean	298	Chan.Audit.Literal.CompletedWave	hi : Int
+Chan/Defs/Alt/Basic.lean	27	Chan.Defs.Alt.Span	first : Nat
+Chan/Defs/Alt/Basic.lean	28	Chan.Defs.Alt.Span	last : Nat
+Chan/Defs/Alt/Basic.lean	46	Chan.Defs.Alt.Seg	range : Bar P
+Chan/Defs/Alt/Basic.lean	48	Chan.Defs.Alt.Seg	entry : P
+Chan/Defs/Alt/Basic.lean	49	Chan.Defs.Alt.Seg	exit : P
+Chan/Defs/Alt/Basic.lean	80	Chan.Defs.Alt.AltSeq	items : List (Seg P)
+Chan/Defs/Alt/CutChain.lean	12	Chan.Defs.Alt.CutChain	marks : List Nat
+Chan/Defs/Base/Fractal.lean	36	Chan.Defs.Base.LocalFractal	first : Nat
+Chan/Defs/Base/Fractal.lean	37	Chan.Defs.Base.LocalFractal	left : MergedBar P
+Chan/Defs/Base/Fractal.lean	38	Chan.Defs.Base.LocalFractal	middle : MergedBar P
+Chan/Defs/Base/Fractal.lean	39	Chan.Defs.Base.LocalFractal	right : MergedBar P
+Chan/Defs/Base/Fractal.lean	87	Chan.Defs.Base.RetainedFractal	pivot : LocalFractal P
+Chan/Defs/Base/Fractal.lean	88	Chan.Defs.Base.RetainedFractal	previous : Option (LocalFractal P)
+Chan/Defs/Base/Instance.lean	22	Chan.Defs.Base.BaseLevel	depth : Nat
+Chan/Defs/Base/Instance.lean	33	Chan.Defs.Base.Tick	time : Nat
+Chan/Defs/Base/Instance.lean	34	Chan.Defs.Base.Tick	price : P
+Chan/Defs/Base/Instance.lean	40	Chan.Defs.Base.BaseOutput	seq : AltSeq P
+Chan/Defs/Base/Instance.lean	48	Chan.Defs.Base.BaseInterface	build : Input → BaseOutput tag P
+Chan/Defs/Base/Kline.lean	23	Chan.Defs.Base.MergedBar	range : Bar P
+Chan/Defs/Base/Kline.lean	25	Chan.Defs.Base.MergedBar	lowAt : Nat
+Chan/Defs/Base/Kline.lean	26	Chan.Defs.Base.MergedBar	highAt : Nat
+Chan/Defs/Base/Pen.lean	15	Chan.Defs.Base.PenRule	minMergedSpan : Nat
+Chan/Defs/Base/Pen.lean	16	Chan.Defs.Base.PenRule	minRawSpan : Nat
+Chan/Defs/Base/Pen.lean	17	Chan.Defs.Base.PenRule	requireDisjointFractal : Bool
+Chan/Defs/Base/Pen.lean	103	Chan.Defs.Base.Pen	start : RetainedFractal P
+Chan/Defs/Base/Pen.lean	104	Chan.Defs.Base.Pen	stop : RetainedFractal P
+Chan/Defs/Base/Pen.lean	138	Chan.Defs.Base.PenPivotCluster	first : LocalFractal P × List (LocalFractal P)
+Chan/Defs/Base/Pen.lean	139	Chan.Defs.Base.PenPivotCluster	laterRev : List (LocalFractal P × List (LocalFractal P))
+Chan/Defs/Base/Segment.lean	57	Chan.Defs.Base.FeatureElem	range : Bar P
+Chan/Defs/Base/Segment.lean	210	Chan.Defs.Base.Segment	firstPen : Nat
+Chan/Defs/Base/Segment.lean	211	Chan.Defs.Base.Segment	a : Pen P
+Chan/Defs/Base/Segment.lean	212	Chan.Defs.Base.Segment	b : Pen P
+Chan/Defs/Base/Segment.lean	213	Chan.Defs.Base.Segment	c : Pen P
+Chan/Defs/Base/Segment.lean	214	Chan.Defs.Base.Segment	more : List (Pen P)
+Chan/Defs/Center/Center.lean	30	Chan.Defs.Center	start : Nat
+Chan/Defs/Center/Center.lean	31	Chan.Defs.Center	a : Seg P
+Chan/Defs/Center/Center.lean	32	Chan.Defs.Center	b : Seg P
+Chan/Defs/Center/Center.lean	33	Chan.Defs.Center	c : Seg P
+Chan/Defs/Center/Center.lean	34	Chan.Defs.Center	more : List (Seg P)
+Chan/Defs/Dynamics/Divergence.lean	48	Chan.Defs.Dynamics.DivFrame	stage : Decomposition ℚ
+Chan/Defs/Dynamics/Divergence.lean	56	Chan.Defs.Dynamics.DivFrame	opened : Option Nat
+Chan/Defs/Dynamics/Potential.lean	17	Chan.Defs.Dynamics.ForceWindow	anchor : Option (Span × Bar ℚ)
+Chan/Defs/Dynamics/Potential.lean	39	Chan.Defs.Dynamics.CausalPotential	sample : List ℚ → ℚ → ℚ
+Chan/Defs/Dynamics/StructImpulse.lean	19	Chan.Defs.Dynamics.ImpulseLeg	seg : Seg ℚ
+Chan/Defs/Dynamics/StructImpulse.lean	60	Chan.Defs.Dynamics.RestImpulseReadings	terminalSpeed : ℚ
+Chan/Defs/Dynamics/StructImpulse.lean	61	Chan.Defs.Dynamics.RestImpulseReadings	positiveVariation : ℚ
+Chan/Defs/Level/Canonical.lean	67	Chan.Defs.Level.GlobalPrefLaws	irrefl : ∀ {A : Type u} [LinearOrder A] (s : AltSeq A) (a : List (List Nat)), ¬ onBase s a a
+Chan/Defs/Level/Canonical.lean	68	Chan.Defs.Level.GlobalPrefLaws	trans : ∀ {A : Type u} [LinearOrder A] (s : AltSeq A) (a b c : List (List Nat)),
+Chan/Defs/Level/CarryNine.lean	35	Chan.Defs.Level.CarryNineParams	searchLead : Bool
+Chan/Defs/Level/Rule.lean	14	Chan.Defs.Level	depth : Nat
+Chan/Defs/Level/Rule.lean	37	Chan.Defs.Level.BlockRule	rank : {P : Type u} → [LinearOrder P] →
+Chan/Defs/Level/Rule.lean	39	Chan.Defs.Level.BlockRule	confirmed : {P : Type u} → [LinearOrder P] →
+Chan/Defs/Level/Tower.lean	15	Chan.Defs.Level.Stage	items : List (Seg P)
+Chan/Defs/Level/Tower.lean	16	Chan.Defs.Level.Stage	raw : List Nat
+Chan/Defs/Level/TrendType.lean	30	Chan.Defs.Level.Finished	first : Nat
+Chan/Defs/Level/TrendType.lean	31	Chan.Defs.Level.Finished	stop : Nat
+Chan/Defs/Level/TrendType.lean	33	Chan.Defs.Level.Finished	centers : List (Center P)
+Chan/Defs/Order/Bar.lean	13	Chan.Defs.Order.Bar	lo : P
+Chan/Defs/Order/Bar.lean	14	Chan.Defs.Order.Bar	hi : P
+Chan/Defs/Order/Bar.lean	32	Chan.Defs.Order.Quantizer	apply : P → Q
+Chan/Defs/Order/IntervalAlg.lean	51	Chan.Defs.Order.CoreHull	core : Bar P
+Chan/Defs/Order/IntervalAlg.lean	52	Chan.Defs.Order.CoreHull	hull : Bar P
+Chan/Defs/Path/History.lean	92	Chan.Defs.Path.RevisionCount	rewritten : Nat
+Chan/Defs/Path/History.lean	93	Chan.Defs.Path.RevisionCount	deepest : Option Nat
+Chan/Defs/Path/Symmetry.lean	23	Chan.Defs.Path.OrderEmb	apply : P → Q
+Chan/Defs/Signal/Phase.lean	23	Chan.Defs.Signal.DirectedEndpoints	entry : P
+Chan/Defs/Signal/Phase.lean	24	Chan.Defs.Signal.DirectedEndpoints	exit : P
+Chan/Defs/Signal/Phase.lean	49	Chan.Defs.Signal.StageLedger	centers : List (Center P)
+Chan/Defs/Signal/Phase.lean	55	Chan.Defs.Signal.StageLedger	origin : Nat
+Chan/Defs/Signal/Phase.lean	67	Chan.Defs.Signal.Decomposition	depth : Nat
+Chan/Defs/Signal/Phase.lean	69	Chan.Defs.Signal.Decomposition	steps : List (Seg P)
+Chan/Defs/Signal/Phase.lean	70	Chan.Defs.Signal.Decomposition	marks : List Nat
+Chan/Defs/Signal/Phase.lean	77	Chan.Defs.Signal.Decomposition	closingDir? : Nat → Option Dir
+Chan/Hypotheses/Dynamics.lean	70	Chan.Hypotheses.DynamicsInputs	readStage : StageReader Rat rule
+Chan/Hypotheses/Dynamics.lean	71	Chan.Hypotheses.DynamicsInputs	depth : Nat
+Chan/Hypotheses/Dynamics.lean	72	Chan.Hypotheses.DynamicsInputs	price : InfPath Rat
+Chan/Hypotheses/Dynamics.lean	73	Chan.Hypotheses.DynamicsInputs	onset : Nat
+Chan/Hypotheses/Dynamics.lean	75	Chan.Hypotheses.DynamicsInputs	anchor : Bar Rat
+Chan/Hypotheses/Dynamics.lean	76	Chan.Hypotheses.DynamicsInputs	restore : Rat → Rat
+Chan/Hypotheses/Dynamics.lean	77	Chan.Hypotheses.DynamicsInputs	accelerationCap : Rat
+Chan/Hypotheses/Dynamics.lean	78	Chan.Hypotheses.DynamicsInputs	thrustBudget : Rat
+Chan/Hypotheses/Dynamics.lean	79	Chan.Hypotheses.DynamicsInputs	minRestoringForce : Rat
+Chan/Hypotheses/Dynamics.lean	80	Chan.Hypotheses.DynamicsInputs	livenessBound : Nat
+Chan/Hypotheses/Dynamics.lean	114	Chan.Hypotheses.MarketParticipant	id : Nat
+Chan/Hypotheses/Dynamics.lean	122	Chan.Hypotheses.OrderEvent	price : Rat
+Chan/Hypotheses/Dynamics.lean	123	Chan.Hypotheses.OrderEvent	qty : ℚ
+Chan/Hypotheses/Dynamics.lean	131	Chan.Hypotheses.TaggedMarket	tape : Nat → List OrderEvent
+Chan/Hypotheses/Dynamics.lean	133	Chan.Hypotheses.TaggedMarket	openingPrice : Rat
+Chan/Proofs/Fm10bExpandBranch.lean	89	Chan.Proofs.Fm10bExpandBranch.ScanHit	z : Center P
+Chan/Proofs/Fm10bExpandBranch.lean	90	Chan.Proofs.Fm10bExpandBranch.ScanHit	k : Nat
+Chan/Proofs/Fm10bExpandBranch.lean	92	Chan.Proofs.Fm10bExpandBranch.ScanHit	cutEnd : Nat
+Chan/Proofs/Fm10bExpandBranch.lean	93	Chan.Proofs.Fm10bExpandBranch.ScanHit	hasExp : Bool
+Chan/Proofs/SegLandModel.lean	51	Chan.Proofs.SegLand.WorkCut	head : Pen P
+Chan/Proofs/SegLandModel.lean	52	Chan.Proofs.SegLand.WorkCut	extra : Nat
+Chan/Proofs/SegLandModel.lean	61	Chan.Proofs.SegLand.WorkRow	seg : Segment P
+Chan/Proofs/SegLandModel.lean	62	Chan.Proofs.SegLand.WorkRow	endVertex : Nat
+Chan/Proofs/SegLandModel.lean	63	Chan.Proofs.SegLand.WorkRow	confirmIdx : Option Nat
+Chan/Proofs/SegLandModel.lean	68	Chan.Proofs.SegLand.WorkWin	row : WorkRow P
+Chan/Proofs/SegLandModel.lean	69	Chan.Proofs.SegLand.WorkWin	size : Nat
+Chan/Proofs/SegLandModel.lean	70	Chan.Proofs.SegLand.WorkWin	cut : WorkCut P
+Chan/Proxy/Ema.lean	23	Chan.Proxy.EmaParams	alpha : ℚ
+Chan/Proxy/Ema.lean	69	Chan.Proxy.ZeroAxisBoundData	price : ℕ → ℚ
+Chan/Proxy/Ema.lean	70	Chan.Proxy.ZeroAxisBoundData	oldCount : ℕ
+Chan/Proxy/Ema.lean	71	Chan.Proxy.ZeroAxisBoundData	n : ℕ
+Chan/Proxy/Ema.lean	73	Chan.Proxy.ZeroAxisBoundData	lower : ℚ
+Chan/Proxy/Ema.lean	74	Chan.Proxy.ZeroAxisBoundData	R : ℚ
+Chan/Proxy/Macd.lean	13	Chan.Proxy.MacdParams	fast : ℕ+
+Chan/Proxy/Macd.lean	14	Chan.Proxy.MacdParams	slow : ℕ+
+Chan/Proxy/Macd.lean	15	Chan.Proxy.MacdParams	signal : ℕ+
+Chan/Proxy/Macd.lean	30	Chan.Proxy.MacdPoint	dif : ℚ
+Chan/Proxy/Macd.lean	31	Chan.Proxy.MacdPoint	dea : ℚ
+Chan/Proxy/Macd.lean	32	Chan.Proxy.MacdPoint	hist : ℚ
+ChanDyn/Agents.lean	17	ChanDyn.AsyncAgentSystem	active : ℕ → Fin groups → Bool
+ChanDyn/Agents.lean	18	ChanDyn.AsyncAgentSystem	seen : ℕ → Fin groups → ℕ
+ChanDyn/Agents.lean	20	ChanDyn.AsyncAgentSystem	contribute : Fin groups → (Fin dim → ℚ) → Fin dim → ℚ
+ChanDyn/Agents.lean	21	ChanDyn.AsyncAgentSystem	respond : Fin groups → (Fin dim → ℚ) → (Fin dim → ℚ) → Fin dim → ℚ
+ChanDyn/Agents.lean	22	ChanDyn.AsyncAgentSystem	orbit : (Fin groups → Fin dim → ℚ) → ℕ → Fin groups → Fin dim → ℚ
+ChanDyn/Field.lean	16	ChanDyn.MultiCenterField	level : Fin n → ℕ
+ChanDyn/Field.lean	17	ChanDyn.MultiCenterField	center : Fin n → Chan.Defs.Order.Bar ℚ
+ChanDyn/Field.lean	18	ChanDyn.MultiCenterField	restoring : Fin n → ℚ → ℚ
+ChanDyn/Thrust.lean	14	ChanDyn.ThrustModel	center : Chan.Defs.Order.Bar ℚ
+ChanDyn/Thrust.lean	15	ChanDyn.ThrustModel	position : ℕ → ℚ
+ChanDyn/Thrust.lean	16	ChanDyn.ThrustModel	velocity : ℕ → ℚ
+ChanDyn/Thrust.lean	17	ChanDyn.ThrustModel	restoring : ℚ → ℚ
+ChanDyn/Thrust.lean	18	ChanDyn.ThrustModel	thrust : ℕ → ℚ
+ChanDyn/Thrust.lean	19	ChanDyn.ThrustModel	rho : ℚ
+ChanDyn/Well.lean	14	ChanDyn.WellModel	center : Chan.Defs.Order.Bar ℚ
+ChanDyn/Well.lean	15	ChanDyn.WellModel	position : ℕ → ℚ
+ChanDyn/Well.lean	16	ChanDyn.WellModel	velocity : ℕ → ℚ
+ChanDyn/Well.lean	17	ChanDyn.WellModel	restoring : ℕ → ℚ → ℚ
+ChanDyn/Well.lean	18	ChanDyn.WellModel	externalForce : ℕ → ℚ
+ChanDyn/Well.lean	19	ChanDyn.WellModel	rho : ℚ
+ChanExplore/PenBudgetExhaustive.lean	75	ChanExplore.PenBudgetExhaustive.BudgetStats	runs : Nat
+ChanExplore/PenBudgetExhaustive.lean	76	ChanExplore.PenBudgetExhaustive.BudgetStats	fails : Nat
+ChanExplore/PenBudgetExhaustive.lean	77	ChanExplore.PenBudgetExhaustive.BudgetStats	maxSteps : Nat
+ChanExplore/PenBudgetExhaustive.lean	78	ChanExplore.PenBudgetExhaustive.BudgetStats	changed : Nat
+ChanExplore/Search.lean	32	ChanExplore.SearchResult	checked : Nat
+ChanTest/Closeout2322Regressions.lean	925	ChanTest.Closeout2322Regressions.Paper.Leg	firstPrice : ℚ
+ChanTest/Closeout2322Regressions.lean	926	ChanTest.Closeout2322Regressions.Paper.Leg	lastPrice : ℚ
+ChanTest/Fm10bParity.lean	26	ChanTest.Fm10bParity.CutRow	cut : Nat → Nat
+ChanTest/Fm10bParity.lean	30	ChanTest.Fm10bParity.CutRow	upper : Fin m → Seg P
+ChanTest/Fm10bPerfect.lean	20	ChanTest.Fm10bPerfect.Path	prices : Array Nat
+ChanTest/Fm10bPerfect.lean	21	ChanTest.Fm10bPerfect.Path	steps : List (Seg Nat)
+ChanTest/Fm10bPerfect.lean	22	ChanTest.Fm10bPerfect.Path	seeds : Array Bool
+ChanTest/Fm10bPerfect.lean	57	ChanTest.Fm10bPerfect.Edges	strict : Array (List Nat)
+ChanTest/Fm10bPerfect.lean	58	ChanTest.Fm10bPerfect.Edges	loose : Array (List Nat)
+ChanTest/Fm10bPerfect.lean	59	ChanTest.Fm10bPerfect.Edges	strictRight : Nat
+ChanTest/Fm10bPerfect.lean	60	ChanTest.Fm10bPerfect.Edges	looseRight : Nat
+ChanTest/Fm10bPerfect.lean	106	ChanTest.Fm10bPerfect.Cover	stop : Nat
+ChanTest/Fm10bPerfect.lean	107	ChanTest.Fm10bPerfect.Cover	cuts : List (List Nat)
+ChanTest/Fm10dBaseRegressions.lean	37	ChanTest.Fm10dBaseRegressions.BarKey	lo : Int
+ChanTest/Fm10dBaseRegressions.lean	38	ChanTest.Fm10dBaseRegressions.BarKey	hi : Int
+ChanTest/Fm10dBaseRegressions.lean	39	ChanTest.Fm10dBaseRegressions.BarKey	source : Nat × Nat
+ChanTest/Fm10dBaseRegressions.lean	40	ChanTest.Fm10dBaseRegressions.BarKey	count : Nat
+ChanTest/Fm10dBaseRegressions.lean	41	ChanTest.Fm10dBaseRegressions.BarKey	extrema : Nat × Nat

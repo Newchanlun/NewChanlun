@@ -1,0 +1,57 @@
+fea83978cf46c0364202d99d46848ee9030222fd perf(#1875): reuse audited active/birth wires in plan and fast scalar reads in source_audit (#2582)
+
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/business_json.rs
+rust/src/bin/s_session_v3/object_index.rs
+rust/src/bin/s_session_v3/prepared.rs
+rust/src/bin/s_session_v3/source_audit.rs
+f1ee9e0b369613bb536437097e749a7495892722 ci(#1875): swap rust-prod-artifact-hooks-1640 into Wave-1 with sandcastle-ts behind s-observer (#2585)
+
+.github/workflows/ci.yml
+330dedf43c65c66fe0b3c8c2723b97190752761d perf(#1875): reuse Verifier scratch stacks, spill-only SnapshotFrames, and non-incremental audited birth reuse (#2586)
+
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/object_index.rs
+rust/src/bin/s_session_v3/ordinary_materials.rs
+rust/src/bin/s_session_v3/ordinary_materials_tests.rs
+rust/src/bin/s_session_v3/prepared.rs
+rust/src/s_content.rs
+fc9960a1dc2db099154eb236980f5880104caae6 ci(#1875): head-start heavy shard tests, refresh post-#2586 weights, and restore PR cargo deps cache in test job (#2587)
+
+.github/scripts/s-native-delta-weights.tsv
+.github/scripts/s-session-test-weights.tsv
+.github/scripts/test-feature-delta.sh
+.github/scripts/test-shard.py
+.github/scripts/test_native_prebuilt_bin.py
+.github/scripts/test_test_shard.py
+.github/workflows/ci.yml
+6db7c20bb2e4a12eecc3647c56b21fe7fd049013 ci(#1875): refresh exact s-economic weights and promote rust-build-s-native-list ahead of s-fields-native-1488-lib (#2588)
+
+.github/scripts/s-economic-test-weights.tsv
+.github/workflows/ci.yml
+18d3ea5f1e51ff2dad2e384b23a4dbaca6694fd3 infra(formal_math): #2579 补齐依赖缓存快照三分支诊断日志与 Mac 并发副本操作指引 (#2584)
+
+formal_math/verification/runner/README.md
+formal_math/verification/runner/run.py
+formal_math/verification/runner/selftest.py
+7ae97e021cf23b30a169bc8c278e773c7314b98e decl(formal_math): #2337 入库 FM-09d 正文区准入表增补批次（79 条缺录、56 条非空作者片段） (#2583)
+
+.github/devskim-reviewed-1488.json
+formal_math/sources/admit-supplement/CORPUS_FINGERPRINT
+formal_math/sources/admit-supplement/DISCOVERY.md
+formal_math/sources/admit-supplement/SHA256SUMS
+formal_math/sources/admit-supplement/candidate/README.md
+formal_math/sources/admit-supplement/candidate/adjudications.json
+formal_math/sources/admit-supplement/candidate/merge.py
+formal_math/sources/admit-supplement/candidate/supplement_candidate.jsonl
+formal_math/sources/admit-supplement/find_missing_maintext.py
+formal_math/sources/admit-supplement/missing_lines.jsonl
+formal_math/sources/admit-supplement/pass-a/README.md
+formal_math/sources/admit-supplement/pass-a/annotations.jsonl
+formal_math/sources/admit-supplement/pass-a/check_pass.py
+formal_math/sources/admit-supplement/pass-b/README.md
+formal_math/sources/admit-supplement/pass-b/annotations.jsonl
+formal_math/sources/admit-supplement/pass-b/check_pass.py
+e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4 ci(#1875): run 3 hosted shards for rust-test-s-economic while keeping 2 on Boat (#2589)
+
+.github/workflows/ci.yml

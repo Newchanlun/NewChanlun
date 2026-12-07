@@ -1,0 +1,35 @@
+open Lean Meta Elab Command
+set_option maxHeartbeats 150000000 in
+run_cmd liftTermElabM do
+  let env ← getEnv
+  let mut tcount := 0
+  for (n, ci) in env.constants.toList do
+    let some idx := env.getModuleIdxFor? n | continue
+    let m := env.header.moduleNames[idx]!
+    if !(["Chan", "ChanChallenge", "ChanTest", "ChanDyn", "ChanExplore"].contains m.getRoot.toString) then continue
+    let tn := ci.type.foldConsts (#[] : Array Name) fun k a => a.push k
+    let mut kn := tn
+    if let .defnInfo i := ci then kn := i.value.foldConsts kn fun k a => a.push k
+    if let .opaqueInfo i := ci then kn := i.value.foldConsts kn fun k a => a.push k
+    if let .inductInfo i := ci then kn := kn ++ i.ctors.toArray
+    for root in [`Chan.Defs.Alt.Seg,`Chan.Defs.Signal.Decomposition] do
+      if root.isPrefixOf n || kn.any (root.isPrefixOf ·) then
+        IO.println s!"REF\t{root}\t{n}\t{m}\t{tn.any (root.isPrefixOf ·)}"
+    if !ci.isTheorem then continue
+    for k in tn do
+      if [`Chan.Defs.Signal.firstPoint, `Chan.Defs.Signal.firstExit, `Chan.Defs.Signal.thirdGeometry,
+          `Chan.Defs.Signal.secondStrength?, `Chan.Defs.Signal.isSecondBuy, `Chan.Defs.Signal.isSecondSell,
+          `Chan.Defs.Dynamics.DivJudgeMirrorEquiv, `Chan.Defs.Dynamics.DivJudgeIndepOfIndex,
+          `Chan.Defs.Dynamics.DivJudgeCausal, `Chan.Defs.Dynamics.NestedDivChain,
+          `Chan.Defs.Dynamics.DivGeometry.confirmedCase?, `Chan.Defs.Limits.BoundedTerminationSpec,
+          `Chan.Defs.Dynamics.MakesNewExtreme, `Chan.Defs.Level.IsLocalCanonical,
+          `Chan.Defs.Signal.oscillationPoint, `Chan.Defs.Level.earlyTimingPullback].contains k then
+        IO.println s!"USE\t{k}\t{n}\t{m}"
+
+    tcount := tcount + 1
+    forallTelescope ci.type fun xs goal => do
+      for x in xs do
+        let xt ← inferType x
+        if xt.consumeMData == goal.consumeMData then IO.println s!"SAME\t{m}\t{n}"
+      if goal.isAppOfArity ``ExistsUnique 2 then IO.println s!"EXUN\t{m}\t{n}"
+  IO.println s!"定理环境条目\t{tcount}"
