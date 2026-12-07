@@ -1341,7 +1341,14 @@ def log_package_search_dir(path, first, reread, *, observed=None, unavailable=Fa
     diff = []
     if reread[0] is not None and first[0] != reread[0]:
         diff.append("current")
-    if first[1] != dict(reread[1]):
+    first_links, reread_links = first[1], reread[1]
+    if isinstance(reread_links, dict):
+        links_changed = first_links != reread_links
+    else:
+        # 解析中断时，未读取的后缀不是链接消失的证据。
+        links_changed = (len(reread_links) > len(first_links)
+                         or any(old != new for old, new in zip(first_links.items(), reread_links)))
+    if links_changed:
         diff.append("links")
     diff.extend(["availability"] if unavailable else directory_stamp_diff(first[2], reread[2], ("dev", "ino")))
     if observed is not None:
@@ -1503,7 +1510,11 @@ def resolve_package_links(path, boundary, visible=None, *, read_links=None):
             candidate = os.path.join(current, part)
             if visible is not None and not visible(candidate):
                 return None, links
-            if os.path.islink(candidate):
+            try:
+                st = os.lstat(candidate)
+            except FileNotFoundError:
+                st = None  # 保留 Lake 尚未物化的路径；权限等其他故障不能当成非链接。
+            if st is not None and stat.S_ISLNK(st.st_mode):
                 target = os.readlink(candidate)
                 if read_links is not None:
                     read_links.append((candidate, target))
@@ -1542,7 +1553,7 @@ def cache_directory_snapshot(path, boundary, remaining, *, previous=None):
         return current, links, None if st is None else (st.st_dev, st.st_ino)
     except OSError as e:
         if previous is not None:
-            log_package_search_dir(path, previous, (current, links, None), unavailable=True)
+            log_package_search_dir(path, previous, (None, links, None), unavailable=True)
         raise Fault("PACKAGES", path, "无法复核 Lake 缓存目录的链接链：%s" % type(e).__name__) from e
 
 

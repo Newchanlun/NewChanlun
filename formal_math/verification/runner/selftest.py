@@ -1011,8 +1011,29 @@ if mode.startswith("snapshot-directory:"):
             path = os.path.join(ctx.packages, "nested", "fixture")
         if scenario.startswith("search"):
             run.open_package_snapshot(ctx, [])
-            ctx.package_search_dirs[path] = (ctx.packages,
-                run.cache_directory_snapshot(path, ctx.packages, lambda: None))
+            first = run.cache_directory_snapshot(path, ctx.packages, lambda: None)
+            ctx.package_search_dirs[path] = (ctx.packages, first)
+            if scenario == "search-permission":
+                private = os.path.join(ctx.packages, "private")
+                leaf = os.path.join(private, "leaf")
+                old_mode = os.stat(private).st_mode & 0o777
+                original_lstat = os.lstat
+
+                def deny_leaf(candidate, *args, **kwargs):
+                    if candidate == leaf:
+                        raise PermissionError(13, "测试：root 不受目录遍历权限限制", leaf)
+                    return original_lstat(candidate, *args, **kwargs)
+
+                os.chmod(private, old_mode & ~0o111)
+                try:
+                    if os.geteuid() == 0:
+                        os.lstat = deny_leaf
+                    run.check_package_snapshot(ctx)
+                finally:
+                    os.lstat = original_lstat
+                    os.chmod(private, old_mode)
+                    assert run.cache_directory_snapshot(path, ctx.packages, lambda: None) == first
+                return [], "未发现测试目录的变化"
             if scenario == "search-inode":
                 os.rename(path, path + ".old")
                 os.mkdir(path)
@@ -6133,6 +6154,7 @@ else:
             ("search-links", "links"), ("search-retarget", "current,links,ino"),
             ("search-type", "ino,kind"),
             ("search-unavailable", "availability"),
+            ("search-permission", "availability"),
             ("search-absolute", "links,availability"), ("search-boundary", "links,availability"),
             ("fixed-inode", "mode,ino"), ("fixed-type", "mode,is_dir,ino"), ("fixed-missing", "presence"),
             ("fixed-long", "mode,is_dir,ino"),
@@ -6152,6 +6174,12 @@ else:
                 (packages / "leaf").mkdir()
                 (packages / "target").symlink_to("leaf")
                 path.symlink_to("target")
+            elif scenario == "search-permission":
+                private = packages / "private"
+                private.mkdir()
+                (packages / "original-directory").mkdir()
+                (private / "leaf").symlink_to("../original-directory")
+                path.symlink_to("private/leaf")
             elif scenario == "search-retarget":
                 nested = Path(*(["long" * 37] * 3), "target")
                 (packages / nested).mkdir(parents=True)
@@ -6165,7 +6193,7 @@ else:
                 if not path.is_symlink():
                     return []
                 rows = [(str(path), os.readlink(path))]
-                if scenario in ("search-links", "search-absolute"):
+                if scenario in ("search-links", "search-absolute", "search-permission"):
                     hop = packages / rows[0][1]
                     rows.append((str(hop), os.readlink(hop)))
                 return rows
@@ -6178,7 +6206,8 @@ else:
             prefix = "FM LOG " + ("package-search-snapshot " if is_search else "package-dir-snapshot ")
             lines = [row[len(prefix):] for row in r["err"].splitlines() if row.startswith(prefix)]
             rejected_link = scenario in ("search-absolute", "search-boundary")
-            after = "unavailable" if rejected_link or scenario == "search-unavailable" else metadata(path)
+            unreadable = scenario in ("search-unavailable", "search-permission")
+            after = "unavailable" if rejected_link or unreadable else metadata(path)
             fault_object = packages / "hop" if scenario == "search-absolute" else path
             good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and r["steps"][-1] == ("2", "fetch", "FAULT")
                     and "FM RESULT FAULT fetch PACKAGES\n" in r["out"]
@@ -6191,8 +6220,13 @@ else:
                 good = (good and "first.kind=directory mode=unavailable" in lines
                         and f"reread.kind=regular mode={path.stat().st_mode:#o}" in lines)
             if is_search:
-                reread_real = "unavailable" if rejected_link else str(path.resolve())
-                for label, real, chain in (("first", before_real, before_links), ("reread", reread_real, links())):
+                reread_real = "unavailable" if rejected_link or unreadable else str(path.resolve())
+                reread_links = links()
+                if scenario == "search-permission":
+                    good = (good and "PermissionError" in r["err"] and reread_links == before_links
+                            and metadata(path) == before and str(path.resolve()) == before_real)
+                    reread_links = reread_links[:1]
+                for label, real, chain in (("first", before_real, before_links), ("reread", reread_real, reread_links)):
                     good = (good and text_matches(lines, label + ".current", real)
                             and f"{label}.links={len(chain)}" in lines)
                     for i, (link, target) in enumerate(chain, 1):
