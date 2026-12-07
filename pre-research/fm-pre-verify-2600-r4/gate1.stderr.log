@@ -1,0 +1,11 @@
+FM LOG auditor ✔ [2/14] Built Auditor.EnvGates (539ms)
+FM LOG auditor ✔ [4/14] Built Auditor.Headers (388ms)
+FM LOG auditor ✔ [6/14] Built Auditor.EnvGates:c.o (639ms)
+FM LOG auditor ✔ [7/14] Built Auditor.Headers:c.o (253ms)
+FM LOG auditor ✔ [8/14] Built Auditor.Shape (1.5s)
+FM LOG auditor ✔ [10/14] Built Main (529ms)
+FM LOG auditor ✔ [12/14] Built Main:c.o (930ms)
+FM LOG auditor ✔ [13/14] Built Auditor.Shape:c.o (1.6s)
+FM LOG auditor ✔ [14/14] Built fm_audit:exe (550ms)
+FM LOG auditor Build completed successfully (14 jobs).
+FM LOG shape-closure 3428 个模块（含工具链），1764 个包缓存目标
