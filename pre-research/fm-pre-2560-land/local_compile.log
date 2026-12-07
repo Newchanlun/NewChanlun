@@ -1,0 +1,133 @@
+OK  Chan.Defs.Order.Bar  (0.65s)
+OK  Chan.Defs.Order.IntervalAlg  (0.71s)
+OK  Chan.Defs.Path.Symmetry  (0.76s)
+OK  Chan.Defs.Alt.Basic  (0.81s)
+OK  Chan.Defs.Base.Kline  (0.76s)
+OK  Chan.Defs.Base.Fractal  (1.03s)
+OK  Chan.Defs.Base.Pen  (1.00s)
+OK  Chan.Defs.Base.Segment  (1.14s)
+OK  Chan.Proofs.PenBridge  (1.04s)
+OK  Chan.Proofs.PenSublist  (1.03s)
+OK  Chan.Proofs.PenInvariantsBase  (0.97s)
+OK  Chan.Proofs.PenInvariantsOldDecomp  (1.09s)
+OK  Chan.Proofs.PenInvariantsBudget  (1.19s)
+OK  Chan.Proofs.PenInvariantsPolarity  (1.77s)
+OK  Chan.Proofs.PenInvariantsDecomp  (2.11s)
+OK  Chan.Proofs.PenInvariantsState  (0.76s)
+OK  Chan.Proofs.PenInvariantsDual  (2.41s)
+OK  Chan.Proofs.PenInvariantsUniqueness  (8.47s)
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:55:14: error(lean.unknownIdentifier): Unknown identifier `penEdge`
+
+Note: A private declaration `penEdge` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:56:14: error(lean.unknownIdentifier): Unknown identifier `anchorChain`
+
+Note: A private declaration `anchorChain` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:104:2: error: Tactic `decide` failed to reduce
+  @decide (repairStepsToFixpoint oldPenRule exSaw7 PenTiePolicy.preferLater = (5, 51, some 2, true))
+    (instDecidableEqProd (repairStepsToFixpoint oldPenRule exSaw7 PenTiePolicy.preferLater) (5, 51, some 2, true))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqNat`, `instDecidableEqProd`, `isFalse`, `isTrue`, `Int.decLt`, `Int.decNonneg`, `LinearOrder.toDecidableLT`, `Nat.decEq`, and `Option.instDecidableEq`, reduction got stuck at
+  match
+    repairStepsToFixpoint.go PenTiePolicy.preferLater (scanLocalFractals exSaw7) sorry
+      (2 * (scanLocalFractals exSaw7).length ^ 2 + 1) sorry with
+  | none =>
+    match some 2 with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some 2 with
+    | none => isFalse ⋯
+    | some b =>
+      match instDecidableEqNat a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:115:2: error: Tactic `decide` failed to reduce
+  @decide (repairStepsToFixpoint disjointFractalPenRule exSaw13 PenTiePolicy.preferLater = (11, 243, some 5, true))
+    (instDecidableEqProd (repairStepsToFixpoint disjointFractalPenRule exSaw13 PenTiePolicy.preferLater)
+      (11, 243, some 5, true))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqNat`, `instDecidableEqProd`, `isFalse`, `isTrue`, `Int.decLt`, `Int.decNonneg`, `LinearOrder.toDecidableLT`, `Nat.decEq`, and `Option.instDecidableEq`, reduction got stuck at
+  match
+    repairStepsToFixpoint.go PenTiePolicy.preferLater (scanLocalFractals exSaw13) sorry
+      (2 * (scanLocalFractals exSaw13).length ^ 2 + 1) sorry with
+  | none =>
+    match some 5 with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some 5 with
+    | none => isFalse ⋯
+    | some b =>
+      match instDecidableEqNat a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:126:2: error: Tactic `decide` failed to reduce
+  @decide (repairStepsToFixpoint oldPenRule exClimb14 PenTiePolicy.preferLater = (11, 243, some 6, true))
+    (instDecidableEqProd (repairStepsToFixpoint oldPenRule exClimb14 PenTiePolicy.preferLater) (11, 243, some 6, true))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqNat`, `instDecidableEqProd`, `isFalse`, `isTrue`, `Int.decLt`, `Int.decNonneg`, `LinearOrder.toDecidableLT`, `Nat.decEq`, and `Option.instDecidableEq`, reduction got stuck at
+  match
+    repairStepsToFixpoint.go PenTiePolicy.preferLater (scanLocalFractals exClimb14) sorry
+      (2 * (scanLocalFractals exClimb14).length ^ 2 + 1) sorry with
+  | none =>
+    match some 6 with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some 6 with
+    | none => isFalse ⋯
+    | some b =>
+      match instDecidableEqNat a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:138:2: error: Tactic `decide` failed to reduce
+  @decide (repairStepsToFixpoint sixBarPenRule exClimb24 PenTiePolicy.preferLater = (21, 883, some 14, true))
+    (instDecidableEqProd (repairStepsToFixpoint sixBarPenRule exClimb24 PenTiePolicy.preferLater)
+      (21, 883, some 14, true))
+to `true` or `false`.
+
+After unfolding the instances `instDecidableAnd`, `instDecidableEqNat`, `instDecidableEqProd`, `isFalse`, `isTrue`, `Int.decLt`, `Int.decNonneg`, `LinearOrder.toDecidableLT`, `Nat.decEq`, and `Option.instDecidableEq`, reduction got stuck at
+  match
+    repairStepsToFixpoint.go PenTiePolicy.preferLater (scanLocalFractals exClimb24) sorry
+      (2 * (scanLocalFractals exClimb24).length ^ 2 + 1) sorry with
+  | none =>
+    match some 14 with
+    | none => isTrue ⋯
+    | some val => isFalse ⋯
+  | some a =>
+    match some 14 with
+    | none => isFalse ⋯
+    | some b =>
+      match instDecidableEqNat a b with
+      | { decide := true, reflects_decide := h } => isTrue ⋯
+      | { decide := false, reflects_decide := n } => isFalse ⋯
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:147:4: error(lean.unknownIdentifier): Unknown identifier `prependRankStep`
+
+Note: A private declaration `prependRankStep` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:156:4: error(lean.unknownIdentifier): Unknown identifier `prependRankStep`
+
+Note: A private declaration `prependRankStep` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:167:4: error(lean.unknownIdentifier): Unknown identifier `prependRankStep`
+
+Note: A private declaration `prependRankStep` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:180:16: error(lean.unknownIdentifier): Unknown identifier `anchorChain`
+
+Note: A private declaration `anchorChain` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:182:39: error(lean.unknownIdentifier): Unknown identifier `penEdge`
+
+Note: A private declaration `penEdge` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:213:4: error(lean.unknownIdentifier): Unknown identifier `r10CheckRow`
+
+Note: A private declaration `r10CheckRow` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:214:4: error(lean.unknownIdentifier): Unknown identifier `r10CheckRow`
+
+Note: A private declaration `r10CheckRow` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:215:4: error(lean.unknownIdentifier): Unknown identifier `r10CheckRow`
+
+Note: A private declaration `r10CheckRow` (from the current module) exists but would need to be public to access here.
+/Volumes/AgentStorage/fm/work/fm-pre-2560-land/checkout/formal_math/ChanTest/PenInvariantsWitnesses.lean:216:4: error(lean.unknownIdentifier): Unknown identifier `r10CheckRow`
+
+Note: A private declaration `r10CheckRow` (from the current module) exists but would need to be public to access here.

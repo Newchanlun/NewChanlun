@@ -1,0 +1,194 @@
+@Chan.Defs.Base.IsInclusionFree : {P : Type u_1} → [inst : LinearOrder P] → List (Chan.Defs.Base.MergedBar P) → Prop
+@Chan.Defs.Base.LocalFractal.center : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Base.LocalFractal P → ℕ
+@Chan.Defs.Base.LocalFractal.extreme : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Base.LocalFractal P → P
+@Chan.Defs.Base.LocalFractal.first : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Base.LocalFractal P → ℕ
+Chan.Defs.Base.PenPivotCluster : (P : Type u_1) → [LinearOrder P] → Type u_1
+Chan.Defs.Base.PenRule.requireDisjointFractal : Chan.Defs.Base.PenRule → Bool
+Chan.Defs.Base.PenTiePolicy.preferEarlier : Chan.Defs.Base.PenTiePolicy
+Chan.Defs.Base.PenTiePolicy.preferLater : Chan.Defs.Base.PenTiePolicy
+@Chan.Defs.Base.ValidPenDecomp : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule → List (Chan.Defs.Base.MergedBar P) → List (Chan.Defs.Base.LocalFractal P) → Prop
+@Chan.Defs.Base.ValidPenPair : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) → Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Prop
+@Chan.Defs.Base.classifyTriple : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Order.Bar P → Chan.Defs.Order.Bar P → Chan.Defs.Order.Bar P → Option Chan.Defs.Base.TripleKind
+@Chan.Defs.Base.disjointFractalPenRule : optParam Chan.Defs.Base.PenRule Chan.Defs.Base.newPenRule →
+  Chan.Defs.Base.PenRule
+@Chan.Defs.Base.klineNormalize : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → List (Chan.Defs.Order.Bar P) → List (Chan.Defs.Base.MergedBar P)
+Chan.Defs.Base.newPenRule : Chan.Defs.Base.PenRule
+Chan.Defs.Base.oldPenRule : Chan.Defs.Base.PenRule
+@Chan.Defs.Base.parsePens : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier → List (Chan.Defs.Base.Pen P)
+@Chan.Defs.Base.penChainUndominated : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        List (Chan.Defs.Base.LocalFractal P) → List (Chan.Defs.Base.LocalFractal P) → Bool
+@Chan.Defs.Base.penChoicesSaturated : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        List (Chan.Defs.Base.LocalFractal P) →
+          Option (Chan.Defs.Base.LocalFractal P) → List (Chan.Defs.Base.LocalFractal P) → Bool
+@Chan.Defs.Base.penOnlineState : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier →
+          Option Chan.Defs.Base.PenOnlineState
+@Chan.Defs.Base.penPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier →
+          List (Chan.Defs.Base.LocalFractal P)
+@Chan.Defs.Base.penPivots.betterExtreme : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool
+@Chan.Defs.Base.penPivots.equalExtreme : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool
+@Chan.Defs.Base.penPivots.linkPivot : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool) →
+      Option (Chan.Defs.Base.PenPivotCluster P) →
+        Chan.Defs.Base.LocalFractal P → Option (Chan.Defs.Base.LocalFractal P × List (Chan.Defs.Base.LocalFractal P))
+@Chan.Defs.Base.penPivots.penRepair : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenTiePolicy →
+      (Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool) →
+        List (Chan.Defs.Base.LocalFractal P) →
+          Option (Chan.Defs.Base.LocalFractal P) →
+            List (Chan.Defs.Base.LocalFractal P) → Option (List (Chan.Defs.Base.LocalFractal P))
+@Chan.Defs.Base.penPivots.preferPivot : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenTiePolicy → Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool
+@Chan.Defs.Base.penPivots.rewindPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool) →
+      Chan.Defs.Base.LocalFractal P →
+        List (Chan.Defs.Base.PenPivotCluster P) → Option (List (Chan.Defs.Base.PenPivotCluster P))
+@Chan.Defs.Base.penPivots.saturatePivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenTiePolicy →
+      (Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool) →
+        List (Chan.Defs.Base.LocalFractal P) →
+          ℕ → List (Chan.Defs.Base.LocalFractal P) → List (Chan.Defs.Base.LocalFractal P)
+@Chan.Defs.Base.penPivots.stepPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool) →
+      List (Chan.Defs.Base.PenPivotCluster P) → Chan.Defs.Base.LocalFractal P → List (Chan.Defs.Base.PenPivotCluster P)
+@Chan.Defs.Base.scanFractalsFrom : {P : Type u_1} →
+  [inst : LinearOrder P] → ℕ → List (Chan.Defs.Base.MergedBar P) → List (Chan.Defs.Base.LocalFractal P)
+@Chan.Defs.Base.scanLocalFractals : {P : Type u_1} →
+  [inst : LinearOrder P] → List (Chan.Defs.Base.MergedBar P) → List (Chan.Defs.Base.LocalFractal P)
+Chan.Defs.Base.sixBarPenRule : Chan.Defs.Base.PenRule
+@Chan.Defs.Path.dualBar : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Order.Bar P → Chan.Defs.Order.Bar Pᵒᵈ
+@Chan.Proofs.PenBridge.penPivots_isChain_validPenPair : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  List.IsChain (Chan.Defs.Base.ValidPenPair r bars) (Chan.Defs.Base.penPivots r bars tie)
+@Chan.Proofs.PenInvariantsBudget.chainPotential : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenTiePolicy → List (Chan.Defs.Base.LocalFractal P) → List (Chan.Defs.Base.LocalFractal P) → ℕ
+@Chan.Proofs.PenInvariantsBudget.pivotRank : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenTiePolicy → List (Chan.Defs.Base.LocalFractal P) → Chan.Defs.Base.LocalFractal P → ℕ
+@Chan.Proofs.PenInvariantsDual.dualLocalFractal : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal Pᵒᵈ
+@Chan.Proofs.PenInvariantsOldDecomp.ValidPenDecompOld : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule → List (Chan.Defs.Base.MergedBar P) → List (Chan.Defs.Base.LocalFractal P) → Prop
+@Chan.Proofs.PenSublist.penPivots_sublist : ∀ {P : Type u_1} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bs : List (Chan.Defs.Base.MergedBar P)) (tie : Chan.Defs.Base.PenTiePolicy),
+  (Chan.Defs.Base.penPivots r bs tie).Sublist (Chan.Defs.Base.scanLocalFractals bs)
+'Chan.Proofs.PenInvariantsBase.scanFractalsFrom_spec' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.scanLocalFractals_pairwise_first' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.scanLocalFractals_bars_getElem?' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.sublist_of_pairwise_lt_subset' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.linkPivot_preserves_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.rewindPivots_preserves_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.stepPivots_preserves_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.foldl_stepPivots_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.penRepair_preserves_all' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBase.saturatePivots_preserves_all' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsOldDecomp.penChoicesSaturatedOld_of_new' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsOldDecomp.validPenDecompOld_of_validPenDecomp' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.preferPivot_irrefl' depends on axioms: [propext]
+'Chan.Proofs.PenInvariantsBudget.preferPivot_trans' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.pivotRank_pos' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.pivotRank_le_length' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.pivotRank_lt_of_prefer' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.chainPotential_le_two_mul_sq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.penRepair_potential_lt' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.saturatePivots_fixpoint_of_budget' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.r5_penPivots_budget_sufficient' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.r5_saturatePivots_reaches_fixpoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.penChoicesSaturated_of_penRepair_none' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsBudget.penPivots_choicesSaturated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsPolarity.betterExtreme_eq_true_iff' depends on axioms: [propext]
+'Chan.Proofs.PenInvariantsPolarity.inv_p1_stack_bottom_kind' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsPolarity.inv_p2_stack_bottom_monotone_replace' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsPolarity.inv_p3_penPivots_has_global_best' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsPolarity.inv_p3_penPivots_has_global_extreme' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDecomp.inv1_nonempty_of_scan_nonempty' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDecomp.inv1_chainUndominated' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDecomp.inv1_choicesSaturated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsDecomp.inv1_validPenDecomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsDecomp.inv1_validPenDecompOld' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenInvariantsState.penPivots_eq_nil_iff_scanLocalFractals_eq_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.PenInvariantsState.penOnlineState_eq_none_iff_penPivots_eq_nil' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsState.item7_penOnlineState_none_equiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.PenInvariantsDual.isInclusionFree_dualMergedBar_iff' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.classifyTriple_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.dualLocalFractal_extreme' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.scanLocalFractals_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.validPenPair_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.inv2_penPivots_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.inv2_parsePens_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.inv2_penOnlineState_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.validPenDecompOld_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.inv2_validPenDecomp_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.klineNormalize_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsDual.inv2_parsePens_klineNormalize_dual' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenInvariantsUniqueness.tu12_r10_unique_decomp_any_rule' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.PenInvariantsUniqueness.item5_tu12_unique_decomp' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.PenInvariantsUniqueness.item6_r10_unique_decomp_disjoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_saw7_steps' depends on axioms: [propext, Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_saw13_steps' depends on axioms: [propext, Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_climb14_steps' depends on axioms: [propext, Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_climb24_steps' depends on axioms: [propext, Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_climb14_preferLater_rank_increase' depends on axioms: [propext, Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_climb24_preferLater_rank_increase' depends on axioms: [propext, Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_climb14_preferEarlier_rank_drop' depends on axioms: [propext, Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_choicesSaturated_not_fixpoint' depends on axioms: [propext, Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_r10_disjoint_switch_separation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.PenInvariantsWitnesses.witness_dual_top_to_bottom' depends on axioms: [propext, Quot.sound]
+
