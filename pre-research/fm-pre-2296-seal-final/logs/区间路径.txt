@@ -1,0 +1,35 @@
+提交 cf482eae3b411769f6e7de4813453fdbf59e94ec ci: drop unused Node pin and linker probe from rust-job-setup, refresh post-#2594 shard weights (#2599)
+
+.github/actions/rust-job-setup/action.yml
+.github/scripts/s-native-delta-weights.tsv
+.github/scripts/s-session-test-weights.tsv
+提交 5a6ab76810cb223acaecc37c12d44b7bb241a74c perf(s_session): use HashMap for unmetered Legacy/Overlay captures and remove O(N^2) scan in capture_originals_admitted (#2602)
+
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/history.rs
+rust/src/s_content.rs
+提交 8773b265ef978d80e515e435d837102298d12fb2 ci: move s-fields-native-1488-lib back to Wave-1 and rebalance s-session/s-native shard weights (#2603)
+
+.github/scripts/s-native-delta-weights.tsv
+.github/scripts/s-session-test-weights.tsv
+.github/workflows/ci.yml
+提交 a4984f9c1204ea7bc6bc12c4c78be0175323e3f0 decl(formal_math): #2296 parseSegments 引文归属订正与待选口径登记 (#2601)
+
+formal_math/Chan/Defs/Base/Segment.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+提交 cbad303db76b8496c8764e51ff1494ce2008c9f9 ci: keep Wave-1 at 16 jobs by promoting sandcastle-ts and placing s-fields-native-1488-lib + deepagents-pilot behind s-observer (#2605)
+
+.github/workflows/ci.yml
+提交 703d9e2c18c6b604016e41f6fcc149f0f4abe38e proof(formal_math): #2590 #2591 #2592 #2593 公共底座 M0 至 M4 的基础定理（133 条） (#2600)
+
+formal_math/Chan/Proofs/CutChainBasics.lean
+formal_math/Chan/Proofs/HistoryBasics.lean
+formal_math/Chan/Proofs/OrderIntervals.lean
+formal_math/Chan/Proofs/SymmetryBasics.lean
+formal_math/ChanTest/OrderIntervalsWitnesses.lean
+提交 dacdab9ead1f96e4abd55bf39a8cc9207fd17d37 decl(formal_math): #2296 现行二类点入口的覆盖域限定 (#2606)
+
+formal_math/Chan/Defs/Signal/Points.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml

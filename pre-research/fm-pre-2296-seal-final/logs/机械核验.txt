@@ -1,0 +1,46 @@
+甲：旧条数 3564 新条数 3564 新增 0 删除 0 同键变值 0 原始字节相等 True
+冻结锁 SHA-256 20b6a9b35e37a6682d9355c8f33116b5f5c092883f99bd533ebb784541ecff9b
+冻结锁 Git 对象 95bfabf4686d0c46b8262f212c5f289159602741
+旧差集 197 冻结头仍现存 194 旧裁定 {'带备注可以': 16, '适合': 177, '不适合原样封闸': 1}
+旧阻塞键 ['Chan.Defs.Base.parseSegments']
+带备注声明锁值与旧表相同 16 / 16
+formal_math/Chan/Audit/Literal/DynamicsAndAudit.lean　原字节 34345/34345　剥后 9339/9339　相同 True
+formal_math/Chan/Audit/Literal/MainlinePen.lean　原字节 2840/2840　剥后 756/756　相同 True
+formal_math/Chan/Audit/Literal/OrderAndCenter.lean　原字节 95453/95453　剥后 31440/31440　相同 True
+formal_math/Chan/Audit/Literal/PenAndSegment.lean　原字节 43312/43312　剥后 12617/12617　相同 True
+formal_math/Chan/Audit/Literal/SignalsAndLevels.lean　原字节 39939/39939　剥后 10140/10140　相同 True
+formal_math/Chan/Defs/Alt/Basic.lean　原字节 5462/5462　剥后 2491/2491　相同 True
+formal_math/Chan/Defs/Alt/CutChain.lean　原字节 2220/2220　剥后 987/987　相同 True
+formal_math/Chan/Defs/Alt/Zigzag.lean　原字节 2194/2194　剥后 650/650　相同 True
+formal_math/Chan/Defs/Base/Fractal.lean　原字节 7763/7763　剥后 2312/2312　相同 True
+formal_math/Chan/Defs/Base/Instance.lean　原字节 12892/12892　剥后 3598/3598　相同 True
+formal_math/Chan/Defs/Base/Kline.lean　原字节 7080/7080　剥后 2130/2130　相同 True
+formal_math/Chan/Defs/Base/Pen.lean　原字节 30279/30279　剥后 10108/10108　相同 True
+formal_math/Chan/Defs/Base/Segment.lean　原字节 42158/42117　剥后 16279/16279　相同 True
+formal_math/Chan/Defs/Center/Center.lean　原字节 12280/12280　剥后 4636/4636　相同 True
+formal_math/Chan/Defs/Dynamics/Divergence.lean　原字节 45928/45928　剥后 16709/16709　相同 True
+formal_math/Chan/Defs/Dynamics/ForceSpec.lean　原字节 10676/10676　剥后 2926/2926　相同 True
+formal_math/Chan/Defs/Dynamics/Potential.lean　原字节 4269/4269　剥后 1272/1272　相同 True
+formal_math/Chan/Defs/Dynamics/StructImpulse.lean　原字节 6285/6285　剥后 1733/1733　相同 True
+formal_math/Chan/Defs/Level/Canonical.lean　原字节 7062/7062　剥后 2878/2878　相同 True
+formal_math/Chan/Defs/Level/CarryNine.lean　原字节 10319/10319　剥后 5572/5572　相同 True
+formal_math/Chan/Defs/Level/CleanSplit.lean　原字节 10792/10792　剥后 3498/3498　相同 True
+formal_math/Chan/Defs/Level/NoCap.lean　原字节 2285/2285　剥后 534/534　相同 True
+formal_math/Chan/Defs/Level/Rule.lean　原字节 12031/12031　剥后 6950/6950　相同 True
+formal_math/Chan/Defs/Level/SameLevel.lean　原字节 1398/1398　剥后 534/534　相同 True
+formal_math/Chan/Defs/Level/SameLevelSearchLead.lean　原字节 2256/2256　剥后 680/680　相同 True
+formal_math/Chan/Defs/Level/Tower.lean　原字节 4876/4876　剥后 2069/2069　相同 True
+formal_math/Chan/Defs/Level/TrendType.lean　原字节 5241/5241　剥后 2092/2092　相同 True
+formal_math/Chan/Defs/Limits/Liveness.lean　原字节 8115/8115　剥后 3104/3104　相同 True
+formal_math/Chan/Defs/Order/Bar.lean　原字节 2058/2058　剥后 977/977　相同 True
+formal_math/Chan/Defs/Order/IntervalAlg.lean　原字节 6974/6974　剥后 2128/2128　相同 True
+formal_math/Chan/Defs/Path/History.lean　原字节 11200/11200　剥后 4000/4000　相同 True
+formal_math/Chan/Defs/Path/Symmetry.lean　原字节 3133/3133　剥后 1925/1925　相同 True
+formal_math/Chan/Defs/Signal/Phase.lean　原字节 9815/9815　剥后 4916/4916　相同 True
+formal_math/Chan/Defs/Signal/Points.lean　原字节 23631/24740　剥后 5745/5745　相同 True
+formal_math/Chan/Hypotheses/Dynamics.lean　原字节 13138/13138　剥后 4284/4284　相同 True
+乙：逐文件 {'formal_math/Chan/Audit/Literal': 5, 'formal_math/Chan/Defs': 29, 'formal_math/Chan/Hypotheses': 1} 集合 35 35 原始差异 ['formal_math/Chan/Defs/Base/Segment.lean', 'formal_math/Chan/Defs/Signal/Points.lean'] 剥后差异 []
+丙：078:64 ---------↑正文--------- ; 078:198 缠中说禅： ; 078:202 [匿名] 天眼
+078:206 问句：请问老大,上图分几段,怎样分?答句：如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。
+Segment.lean:494 [二级旁证 078:206] 如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。 -/
+引文等于答句 True 字符 42 UTF-8 字节 126 含问句 False

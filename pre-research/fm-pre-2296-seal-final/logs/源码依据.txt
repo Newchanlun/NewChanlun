@@ -1,0 +1,929 @@
+formal_math/Chan/Defs/Level/CarryNine.lean:115 至 124
+115: def earlyTimingPullback (xs : List (Seg P)) (seed j : Nat) : Bool :=
+116:   let xs := xs.take j
+117:   (List.range 7).any fun extra =>
+118:     match Center.window? xs seed (seed + 3 + extra) with
+119:     | none => false
+120:     | some z =>
+121:       ((z.departureIndex? .up xs <|> z.departureIndex? .down xs).bind
+122:         (fun k => firstSeedFrom xs (k + 1))).any fun n =>
+123:         (Center.window? xs n j).any fun next =>
+124:           decide (next.cover.length ≤ 9) && expandsWith z next
+
+formal_math/Chan/Defs/Level/CarryNine.lean:144 至 154
+144: def carryClass (p : CarryNineParams) (xs : List (Seg P)) (_past : List Nat)
+145:     (i j : Nat) : Option Nat := do
+146:   let seed ← carrySeed? p xs (carryStart p i)
+147:   if j > xs.length || j < seed + 3 then none else
+148:     let cap := seed + 9
+149:     if cap ≤ j && (Center.window? xs seed cap).isSome then
+150:       if j != cap then none
+151:       else if nineEnd? p xs seed == some j then some 1
+152:       else if p.timing == .seeded then none else some 0
+153:     else if earlyTimingPullback xs seed j && blockExtWithin p.carryBound (xs.extract i j) then some 1
+154:     else if cap ≤ j then none
+
+formal_math/Chan/Defs/Level/CarryNine.lean:181 至 186
+181: def carryNineRule (p : CarryNineParams) : BlockRule where
+182:   rank _ xs past i j := carryScore p xs past i j
+183:   confirmed _ xs past i j :=
+184:     carryScore p xs past i j == some 2 ||
+185:       (p.timing == .coreBroken && atCarryCap p xs i j &&
+186:         !(List.range j).any (fun t => carryClass p xs past i t == some 1))
+
+formal_math/Chan/Defs/Level/Rule.lean:81 至 99
+81: def BlockRule.coarsen (xs : List (Seg P)) (i j : Nat)
+82:     (dir : CoarseDirPolicy) : Option (Seg P) :=
+83:   if i < j ∧ j ≤ xs.length then
+84:     match xs.extract i j with
+85:     | [] => none
+86:     | a :: tail =>
+87:       some ⟨dir.dirOf a, hullInterval a.range (tail.map Seg.range),
+88:         tail.foldl (fun source s => source.join s.source) a.source,
+89:         a.entry, ((a :: tail).getLast (List.cons_ne_nil a tail)).exit,
+90:         (coarsen_ends_inside a tail).1, (coarsen_ends_inside a tail).2⟩
+91:   else none
+92: 
+93: /-- 给定局部上下文，穷举边界内合法的块尾与规则优先级。
+94: [099:26] 如果后面包括d+e+f延伸出9段，然后又直接上去了，划分中，必须首先保证5分钟中枢的成立。 -/
+95: def BlockRule.ends (r : BlockRule) (k : Nat) (xs : List (Seg P)) (past : List Nat) (i : Nat) :=
+96:   (List.range (xs.length + 1)).filterMap fun j =>
+97:     if i < j then (r.rank k xs past i j).map (fun score => (j, score)) else none
+98: 
+99: /-- 端点按规则给定的优先级占优；不额外规定长块或短块必胜。
+
+formal_math/Chan/Defs/Level/Rule.lean:162 至 168
+162: def blockExtWithin (bound : Nat) (block : List (Seg P)) : Bool :=
+163:   (List.range block.length).all (fun start => decide (extRun block start ≤ bound))
+164: 
+165: /-- 约束每个合法块内的最长单核连续延伸，不约束块的总长度。
+166: 九段规则默认封顶为 9；独立进入段若触核，界为 10。
+167: 
+168: [057:42] 显然，这10个线段，已经组成了一个更高级别的5分钟中枢，结合方式如下：（12+23+34）+（45+56+67）+（78+89+910），该中枢的区间是[4015，4122]。这一点其实由6这个第三类卖点的存在以及后面的背驰，就可以知道，这中枢级别的扩展，是必然的。
+
+formal_math/Chan/Defs/Level/CleanSplit.lean:22 至 31
+22: def cleanNineAt (xs : List (Seg P)) (seed : Nat) : Bool :=
+23:   nineAt xs seed &&
+24:     Center.CanSeedCenter xs seed &&
+25:     Center.CanSeedCenter xs (seed + 3) &&
+26:     Center.CanSeedCenter xs (seed + 6)
+27: 
+28: /-- 检验从块首 `i` 找到的首核 `s = firstSeedFrom xs i` 是否满足 `cleanNineAt xs s`；
+29: 若不存在首核则返回 `false`。 -/
+30: def isCleanNineUpgradeAt (xs : List (Seg P)) (i : Nat) : Bool :=
+31:   (firstSeedFrom xs i).any (cleanNineAt xs)
+
+formal_math/Chan/Defs/Level/CleanSplit.lean:93 至 115
+93: def cleanSplitClass (xs : List (Seg P)) (past : List Nat) (i j : Nat) : Option Nat :=
+94:   if j > xs.length || j ≤ i then none
+95:   else match evalCleanSplitState xs past i with
+96:   | .invalid => none
+97:   | .mid e2 _ => if j == e2 then some 1 else none
+98:   | .last e3 => if j == e3 then some 1 else none
+99:   | .fresh =>
+100:     match firstSeedFrom xs i with
+101:     | none => none
+102:     | some seed =>
+103:       if j < seed + 3 then none
+104:       else
+105:         let cap := seed + 9
+106:         if cleanNineAt xs seed then
+107:           if j == seed + 3 then some 1 else none
+108:         else if cap ≤ j && (Center.window? xs seed cap).isSome then
+109:           if j != cap then none
+110:           else if nineAt xs seed then some 1 else some 0
+111:         else if earlyTimingPullback xs seed j && blockExtWithin 9 (xs.extract i j) then some 1
+112:         else if cap ≤ j then none
+113:         else
+114:           match Center.window? xs seed j, xs[j]? with
+115:           | some z, some leave => if decide (¬ z.extendsWith leave) then some 0 else none
+
+formal_math/Chan/Defs/Level/CleanSplit.lean:158 至 160
+158: def cleanSplitRule : BlockRule.{u} where
+159:   rank _ xs past i j := cleanSplitScore xs past i j
+160:   confirmed _ xs past i j := cleanSplitConfirmed xs past i j
+
+formal_math/Chan/Proofs/CleanSplitRelations.lean:174 至 185
+174: theorem cleanSplit_eq_carry_of_not_cleanNine (k : Nat) (xs : List (Seg P)) (past : List Nat)
+175:     (i j : Nat)
+176:     (hst : evalCleanSplitState xs past i = .fresh)
+177:     (hnot : isCleanNineUpgradeAt xs i = false) :
+178:     cleanSplitRule.rank k xs past i j = (carryNineRule CarryNineParams.default).rank k xs past i j ∧
+179:     cleanSplitRule.confirmed k xs past i j = (carryNineRule CarryNineParams.default).confirmed k xs past i j := by
+180:   have hcls_all : ∀ t, cleanSplitClass xs past i t = carryClass CarryNineParams.default xs past i t := by
+181:     intro t
+182:     have he : (EntryPolicy.mayIncludeFirst == EntryPolicy.requireEntry) = false := rfl
+183:     have ht : (TimingPolicy.coreBroken == TimingPolicy.seeded) = false := rfl
+184:     unfold cleanSplitClass carryClass carrySeed? carryStart CarryNineParams.default CarryNineParams.carryBound nineEnd?
+185:     simp only [Option.bind_eq_bind, he, ht, Bool.false_eq_true, ↓reduceIte, hst]
+
+formal_math/Chan/Proofs/CleanSplitRelations.lean:963 至 978
+963: theorem cleanSplit_eq_carry_tower_iff (dir : CoarseDirPolicy) (base : AltSeq P)
+964:     (tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) dir base)
+965:     (tClean : LocalCanonicalDecomp cleanSplitRule dir base)
+966:     {levels : List (Stage P × List Nat)} {top : Stage P}
+967:     (hstages : tCarry.val.stages? = some (levels, top)) :
+968:     tClean.val.cuts = tCarry.val.cuts ↔
+969:       ∀ entry ∈ levels, ∀ i ∈ entry.2.dropLast, isCleanNineUpgradeAt entry.1.items i = false := by
+970:   have rCarry := run_of_localCanonical tCarry.val tCarry.property.2
+971:   have rClean := run_of_localCanonical tClean.val tClean.property.2
+972:   have hgen : ∀ (k : Nat) (s : Stage P) (rowsCarry rowsClean : List (List Nat))
+973:       (lv : List (Stage P × List Nat)) (tp : Stage P),
+974:       realize dir s rowsCarry = some (lv, tp) →
+975:       Run (carryNineRule CarryNineParams.default) dir k s rowsCarry →
+976:       Run cleanSplitRule dir k s rowsClean →
+977:       (rowsClean = rowsCarry ↔
+978:         ∀ entry ∈ lv, ∀ i ∈ entry.2.dropLast, isCleanNineUpgradeAt entry.1.items i = false) := by
+
+formal_math/ChanTest/CleanSplitWitnesses.lean:162 至 170
+162: theorem witness_shortest_l0_diff9 :
+163:     wShortestL0Diff9.val.items.length = 9 ∧
+164:     cleanNineAt wShortestL0Diff9.val.items 0 = true ∧
+165:     cleanSplitRule.rank 0 wShortestL0Diff9.val.items [] 0 3 = some 2 ∧
+166:     cleanSplitRule.confirmed 0 wShortestL0Diff9.val.items [] 0 3 = true ∧
+167:     (∃ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wShortestL0Diff9.val,
+168:       tCarry.val.cuts = [[0, 9]]) ∧
+169:     (∀ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wShortestL0Diff9.val,
+170:       tCarry.val.cuts = [[0, 9]]) ∧
+
+formal_math/ChanTest/CleanSplitWitnesses.lean:199 至 210
+199: theorem witness_shortest_l1_diff13 :
+200:     wShortestL1Diff13.val.items.length = 13 ∧
+201:     (∃ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wShortestL1Diff13.val,
+202:       tCarry.val.cuts = [[0, 9, 12]] ∧ tCarry.val.cuts[1]? = none) ∧
+203:     (∀ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wShortestL1Diff13.val,
+204:       tCarry.val.cuts = [[0, 9, 12]] ∧ tCarry.val.cuts[1]? = none) ∧
+205:     (∃ tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wShortestL1Diff13.val,
+206:       tClean.val.cuts = [[0, 3, 6, 9, 12], [0, 9]] ∧ tClean.val.cuts[1]? = some [0, 9]) ∧
+207:     (∀ tClean : LocalCanonicalDecomp cleanSplitRule .firstSegment wShortestL1Diff13.val,
+208:       tClean.val.cuts = [[0, 3, 6, 9, 12], [0, 9]] ∧ tClean.val.cuts[1]? = some [0, 9]) := by
+209:   have hCarry := exists_and_unique_cuts_of_witness (carryNineRule CarryNineParams.default)
+210:     .firstSegment wShortestL1Diff13.val [[0, 9, 12]] rfl rfl rfl rfl rfl
+
+formal_math/ChanTest/CleanSplitWitnesses.lean:234 至 242
+234: theorem witness_nonclean_last_fail9 :
+235:     wNonCleanLastFail9.val.items.length = 9 ∧
+236:     nineAt wNonCleanLastFail9.val.items 0 = true ∧
+237:     Center.CanSeedCenter wNonCleanLastFail9.val.items 0 = true ∧
+238:     Center.CanSeedCenter wNonCleanLastFail9.val.items 3 = true ∧
+239:     Center.CanSeedCenter wNonCleanLastFail9.val.items 6 = false ∧
+240:     cleanNineAt wNonCleanLastFail9.val.items 0 = false ∧
+241:     (∃ tCarry : LocalCanonicalDecomp (carryNineRule CarryNineParams.default) .firstSegment wNonCleanLastFail9.val,
+242:       tCarry.val.cuts = [[0, 9]]) ∧
+
+formal_math/ChanTest/CleanSplitWitnesses.lean:374 至 382
+374: theorem witness_over_nine_restart :
+375:     wOverNine12.val.items.length = 12 ∧
+376:     (∃ t12 : LocalCanonicalDecomp cleanSplitRule .firstSegment wOverNine12.val,
+377:       t12.val.cuts = [[0, 3, 6, 9]]) ∧
+378:     (∀ t12 : LocalCanonicalDecomp cleanSplitRule .firstSegment wOverNine12.val,
+379:       t12.val.cuts = [[0, 3, 6, 9]]) ∧
+380:     wOverNine15.val.items.length = 15 ∧
+381:     (∃ t15 : LocalCanonicalDecomp cleanSplitRule .firstSegment wOverNine15.val,
+382:       t15.val.cuts = [[0, 3, 6, 9]]) ∧
+
+formal_math/Chan/Proofs/TowerCloseout.lean:34 至 44
+34: theorem ofTowerStage_closingDir_eq {P : Type u} [LinearOrder P]
+35:     {r : BlockRule.{u}} {base : AltSeq P} {dir : CoarseDirPolicy}
+36:     (t : LevelTower r dir base) (k : Nat)
+37:     (cert : (xs : List (Seg P)) → (marks : List Nat) → Option (StageLedger r k xs marks))
+38:     (d : Decomposition P)
+39:     (h : Decomposition.ofTowerStage? t k cert = some d) :
+40:     d.closingDir? = t.closingDir? k := by
+41:   unfold Decomposition.ofTowerStage? at h
+42:   split at h <;> try contradiction
+43:   split at h <;> try contradiction
+44:   split at h <;> try contradiction
+
+formal_math/Chan/Proofs/TowerCloseout.lean:52 至 72
+52: theorem carryNine_ordinary_unconfirmed {P : Type u} [LinearOrder P]
+53:     {p : CarryNineParams} {xs : List (Seg P)} {past : List Nat} {k i j : Nat}
+54:     (hr : (carryNineRule p).rank k xs past i j = some 0)
+55:     (hc : atCarryCap p xs i j = false) :
+56:     (carryNineRule p).confirmed k xs past i j = false := by
+57:   change carryScore p xs past i j = some 0 at hr
+58:   simp [carryNineRule, hr, hc]
+59: 
+60: /-- 来源票 #2320（独审原名 `Audit2320.beforeCapUnconfirmed`，已由 `Int` 推广至 `{P : Type u} [LinearOrder P]`）。
+61: 对任意九段规则参数 `p`、段列 `xs`、历史切点 `past`、层深 `k` 及下标 `i`、`j`、`seed`，
+62: 若 `(carryNineRule p).rank k xs past i j = some 0`、`carrySeed? p xs (carryStart p i) = some seed` 且 `j < seed + 9`，
+63: 则 `(carryNineRule p).confirmed k xs past i j = false`。
+64: 九段上限相对于首核 `seed` 计算；首核后早于九段的途径二升级得分不为 `some 0`，不在本定理前提范围内。 -/
+65: theorem carryNine_beforeCap_unconfirmed {P : Type u} [LinearOrder P]
+66:     {p : CarryNineParams} {xs : List (Seg P)} {past : List Nat} {k i j seed : Nat}
+67:     (hr : (carryNineRule p).rank k xs past i j = some 0)
+68:     (hs : carrySeed? p xs (carryStart p i) = some seed)
+69:     (hj : j < seed + 9) :
+70:     (carryNineRule p).confirmed k xs past i j = false := by
+71:   apply carryNine_ordinary_unconfirmed hr
+72:   simp [atCarryCap, hs, Nat.ne_of_lt hj]
+
+formal_math/ChanTest/Closeout2320Regressions.lean:254 至 265
+254:   decide
+255: 
+256: /-- 来源票 #2320，历史见证 W11c（原历史定理 `w11c_core_break_without_retest`，独审原名 `w11c`）。
+257: 在单段脱核无回试输入 `w11cSteps` 上，默认档 `carryRule` 对 `[0, 3)` 给 `some 0`。 -/
+258: theorem w11c_core_break_without_retest : carryRule.rank 0 w11cSteps [] 0 3 = some 0 := by
+259:   decide
+260: 
+261: /-- 来源票 #2320，历史见证 W11d（原历史定理 `w11d_gap_pullback_upgrades`，独审原名 `w11d`）。
+262: 在跳空回拉输入 `w11dSteps` 上，默认档 `carryRule` 对 `[0, 7)` 给升级首选 `some 2`。 -/
+263: theorem w11d_gap_pullback_upgrades : carryRule.rank 0 w11dSteps [] 0 7 = some 2 := by
+264:   decide
+265: 
+
+formal_math/ChanTest/Closeout2320Regressions.lean:730 至 740
+730: theorem w16_breakout_retest_switches :
+731:     ([false, true].all fun gap => [false, true].all fun act => !(breakoutTest gap act twoGapSteps (22, 30))) = true ∧
+732:     breakoutTest true true twoWickSteps (15, 18) = false ∧
+733:     breakoutTest true false twoWickSteps (15, 18) = true := by
+734:   decide
+735: 
+736: def reversedEndSeg : Seg Int := ⟨.up, ⟨0, 10, by decide⟩, ⟨0, 0, le_rfl⟩, 9, 1, by decide, by decide⟩
+737: def reversedSingleZig : Zigzag Int := ⟨⟨[reversedEndSeg], by decide⟩, by decide⟩
+738: 
+739: /-- 来源票 #2320，历史见证 W5b 反向对照（原历史定理 `w5b_opus_two_lifts` 依赖旧稿私有表示，
+740: 独审原名 `w5bData`）。主干无旧稿遗忘映射，用原 `(9, 1)` 与 `(0, 10)` 构造的两条 `Zigzag`
+
+formal_math/Chan/Defs/Signal/Phase.lean:66 至 84
+66: structure Decomposition (P : Type u) [LinearOrder P] where
+67:   depth : Nat
+68:   rule : BlockRule.{u}
+69:   steps : List (Seg P)
+70:   marks : List Nat
+71:   ledger : StageLedger rule depth steps marks
+72:   /-- 收笔方向读取函数：深度 0 时由 `Chan.Defs.Signal.Decomposition.closingAtBase` 强制等于起笔方向
+73:   `steps[i]?.map Chan.Defs.Alt.Seg.dir`，深度至少为 1 时直接构造可以任填（#2555 `F2`）；
+74:   经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 从塔取出时，收笔由塔决定
+75:   （见 `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq`）。
+76:   声称塔上性质的定理须带从塔提取等式或衔接条件（衔接条件本身不约束没有后继的末段）；是否收紧本字段留给 #2296 冻结时定。 -/
+77:   closingDir? : Nat → Option Dir
+78:   closingAtBase : depth = 0 → ∀ i, closingDir? i = steps[i]?.map Seg.dir
+79: 
+80: abbrev Decomposition.origin (d : Decomposition P) := d.ledger.origin
+81: 
+82: private theorem realizeZeroStage {dir : CoarseDirPolicy} {s top stage : Stage P}
+83:     {cuts : List (List Nat)} {levels : List (Stage P × List Nat)} {marks : List Nat}
+84:     (hs : realize dir s cuts = some (levels, top))
+
+formal_math/Chan/Defs/Signal/Phase.lean:108 至 128
+108: def Decomposition.ofTowerStage? {r : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+109:     (t : LevelTower r dir base) (depth : Nat)
+110:     (certify : (xs : List (Seg P)) → (marks : List Nat) → Option (StageLedger r depth xs marks)) :
+111:     Option (Decomposition P) :=
+112:   match hs : t.stages? with
+113:   | none => none
+114:   | some (levels, top) =>
+115:     match hstage : (if depth == levels.length then some (top, [0]) else levels[depth]?) with
+116:     | none => none
+117:     | some (stage, marks) =>
+118:       match certify stage.items marks with
+119:       | none => none
+120:       | some ledger => some ⟨depth, r, stage.items, marks, ledger, t.closingDir? depth, by
+121:           intro h i
+122:           subst depth
+123:           have hbase := realizeZeroStage hs hstage
+124:           rw [hbase]
+125:           rfl⟩
+126: 
+127: /-- 用段序号取实际端点，越界无观测。
+128: [070:48] 没有人规定分段的结束位置一定是最高、最低的，关键要有至少三笔，因为从37开始到最高的位置，没有三笔，所以不能认为线段已经完成。 -/
+
+formal_math/Chan/Defs/Alt/Basic.lean:44 至 66
+44: structure Seg (P : Type _) [LinearOrder P] where
+45:   dir : Dir
+46:   range : Bar P
+47:   source : Span
+48:   entry : P
+49:   exit : P
+50:   entryInside : range.lo ≤ entry ∧ entry ≤ range.hi
+51:   exitInside : range.lo ≤ exit ∧ exit ≤ range.hi
+52:   deriving DecidableEq
+53: 
+54: /-- 由入口价与出口价派生的净价格方向：严格升取 `some .up`，严格降取 `some .down`，平端（`entry = exit`）取 `none`。
+55: 该方向完全由端价决定，不回退读取起笔方向 `Seg.dir`；平端取 `none` 是价格窗口的显式行为选择。 -/
+56: def Seg.priceDir? (s : Seg P) : Option Dir :=
+57:   if s.entry < s.exit then some .up
+58:   else if s.exit < s.entry then some .down
+59:   else none
+60: 
+61: /-- 反序改变方向、价格区间与端价，不改变来源。 -/
+62: def dualSeg (s : Seg P) : Seg (OrderDual P) :=
+63:   ⟨s.dir.flip, dualBar s.range, s.source,
+64:     OrderDual.toDual s.entry, OrderDual.toDual s.exit,
+65:     ⟨OrderDual.toDual_le_toDual.mpr s.entryInside.2,
+66:      OrderDual.toDual_le_toDual.mpr s.entryInside.1⟩,
+
+formal_math/Chan/Defs/Level/Tower.lean:24 至 32
+24: def Stage.ascend (s : Stage P) (dir : CoarseDirPolicy) (raw : List Nat) : Option (List Nat × Stage P) := do
+25:   if raw.length < 2 || !(raw.all (fun j => s.raw.contains j)) then none else
+26:     let localCuts := raw.map (fun j => s.raw.idxOf j)
+27:     let blocks ← (localCuts.zip localCuts.tail).mapM fun p =>
+28:       BlockRule.coarsen s.items p.1 p.2 dir
+29:     some (localCuts, ⟨blocks, raw⟩)
+30: 
+31: /-- 逐层还原，保留供块语言检查的本层切点；空表表示没有更高的完成层。
+32: [101:52] 所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。 -/
+
+formal_math/Chan/Defs/Level/Tower.lean:66 至 80
+66: def closingDirBefore? (base : AltSeq P) (stop : Nat) : Option Dir :=
+67:   match stop with
+68:   | 0 => none
+69:   | n + 1 => base.items[n]?.map Seg.dir
+70: 
+71: /-- 取指定层、指定段的收笔方向。深度 0 直接读底层段，其余深度读该层原始切点行。
+72: 待证：`seam_alternates`（前块收笔与后块起笔相反）；
+73: `strict_alternates_iff_odd_blocks`（严格交替等价于每个非末块含奇数个底层段）。 -/
+74: def LevelTower.closingDir? (t : LevelTower r dir base) (depth i : Nat) : Option Dir := do
+75:   match depth with
+76:   | 0 => base.items[i]?.map Seg.dir
+77:   | n + 1 =>
+78:     let row ← t.cuts[n]?
+79:     let stop ← row[i+1]?
+80:     closingDirBefore? base stop
+
+formal_math/Chan/Defs/Level/Canonical.lean:33 至 54
+33: def IsLocalCanonical (t : LevelTower r dir base) : Bool :=
+34:   match t.stages? with
+35:   | none => false
+36:   | some (levels, top) =>
+37:     levels.zipIdx.all (fun entry =>
+38:       DeterministicBlocks r entry.2 entry.1.1.items entry.1.2) &&
+39:       (r.ends levels.length top.items [] 0).isEmpty
+40: 
+41: /-- 固定基底、规则和方向策略时，局部规范性也只由各层切点决定。 -/
+42: theorem isLocalCanonical_eq_of_sameCuts (a b : LevelTower r dir base)
+43:     (h : a.sameCuts b) : IsLocalCanonical a = IsLocalCanonical b := by
+44:   unfold LevelTower.sameCuts at h
+45:   unfold IsLocalCanonical LevelTower.stages?
+46:   rw [h]
+47: 
+48: /-- #2320 裁定二：规范分解固定采用逐层局部占优；在线确认只对此层定义。
+49: 其含义随 `IsLocalCanonical` 而定，塔顶尾部可以含有从非零起点能成块的段。
+50: 
+51: [038:18] 显然，一个好的分解，其分解规则下，必须保证分解的唯一性，否则这种分解就绝对不可能是好的分解。
+52: [099:22] 另外，根据结合律，连接中枢的走势，并不一定是完全的趋势类型，也就是说，一个线段类上涨后，可能第二类类中枢就消融在中阴状态的那个中枢里了。也就是说，a+b+c+d+e+f= a+b+c+（d+e+f），a+b+c+d+e是一个线段类上涨，c+d+e的重合部分构成最后的一个类中枢，f是类背驰后的回调，这时候，就可以马上构成一个1分钟的中枢，然后后面直接继续上涨，构成1分钟的上涨是完全合理的。因为，最终的划分，就必须把a+b+c+d+e给拆开了。
+53: -/
+54: abbrev IsCanonical (t : LevelTower r dir base) : Bool := IsLocalCanonical t
+
+formal_math/Chan/Defs/Level/Canonical.lean:57 至 104
+57: abbrev GlobalPref := List (List Nat) → List (List Nat) → Prop
+58: 
+59: /-- 跨输入的偏好族须保序、镜像等变，且在每个输入上是严格偏序。不要求全序。 -/
+60: structure GlobalPrefLaws
+61:     (onBase : {A : Type u} → [LinearOrder A] → AltSeq A → GlobalPref) : Prop where
+62:   orderInvariant : ∀ {A B : Type u} [LinearOrder A] [LinearOrder B]
+63:     (f : OrderEmb A B) (s : AltSeq A) (a b : List (List Nat)),
+64:     onBase (s.mapEmb f) a b ↔ onBase s a b
+65:   mirrorEquivariant : ∀ {A : Type u} [LinearOrder A]
+66:     (s : AltSeq A) (a b : List (List Nat)), onBase (dualAltSeq s) a b ↔ onBase s a b
+67:   irrefl : ∀ {A : Type u} [LinearOrder A] (s : AltSeq A) (a : List (List Nat)), ¬ onBase s a a
+68:   trans : ∀ {A : Type u} [LinearOrder A] (s : AltSeq A) (a b c : List (List Nat)),
+69:     onBase s a b → onBase s b c → onBase s a c
+70: 
+71: /-- 本谓词要求塔合法，且不存在被 `pref` 判为比它更优的合法塔。它接收本输入上的二元关系，不要求提供偏好族或法则证明；
+72: 传入恒真关系时，对任意塔都不成立。需要由类型要求偏好族 `onBase` 随附 `Chan.Defs.Level.GlobalPrefLaws onBase` 的证明时，使用 `Chan.Defs.Level.IsGlobalCanonicalBy`。
+73: 所得塔只作跨级结合律重组视图，不产生确认，也不修订已经确认的局部切点。
+74: 
+75: [099:26] 如果后面包括d+e+f延伸出9段，然后又直接上去了，划分中，必须首先保证5分钟中枢的成立。换言之，划分的原则很明确，就是必须保证中枢的确立，在这前提下，可以根据结合律，使得连接中枢的走势保持最完美的形态。
+76: -/
+77: def IsGlobalCanonical (pref : GlobalPref)
+78:     (t : LevelTower r dir base) : Prop :=
+79:   ValidDecomp t = true ∧
+80:     ∀ other : LevelTower r dir base, ValidDecomp other = true → ¬ pref other.cuts t.cuts
+81: 
+82: /-- #2320 裁定二 §2.4–§2.5：全局重组偏好只比较原始切点表，不读取证书。
+83: 偏好族须随附保序不变、镜像等变和严格偏序（反自反、传递）的证明。
+84: 所得规范分解不产生在线确认，也不要求唯一。
+85: 
+86: [099:26] 如果后面包括d+e+f延伸出9段，然后又直接上去了，划分中，必须首先保证5分钟中枢的成立。换言之，划分的原则很明确，就是必须保证中枢的确立，在这前提下，可以根据结合律，使得连接中枢的走势保持最完美的形态。
+87: -/
+88: def IsGlobalCanonicalBy
+89:     (onBase : {A : Type u} → [LinearOrder A] → AltSeq A → GlobalPref)
+90:     (_laws : GlobalPrefLaws onBase) (t : LevelTower r dir base) : Prop :=
+91:   IsGlobalCanonical (onBase base) t
+92: 
+93: /-- 合法且满足调用方所选声明式规范的塔。
+94: [038:18] 显然，一个好的分解，其分解规则下，必须保证分解的唯一性，否则这种分解就绝对不可能是好的分解。
+95: [101:52] 所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。 -/
+96: abbrev CanonicalDecomp (r : BlockRule) (dir : CoarseDirPolicy) (base : AltSeq P)
+97:     (canon : LevelTower r dir base → Prop) :=
+98:   { t : LevelTower r dir base // ValidDecomp t = true ∧ canon t }
+99: 
+100: /-- 以逐层局部占优与尾部穷尽（非顶层检查从末切点起不再成块，塔顶只检查从起点 0 起不再成块）为规范的合法分解。
+101: 其含义随 `IsLocalCanonical` 而定，塔顶尾部可以含有从非零起点能成块的段。 -/
+102: abbrev LocalCanonicalDecomp (r : BlockRule) (dir : CoarseDirPolicy) (base : AltSeq P) :=
+103:   CanonicalDecomp r dir base (fun t => IsCanonical t = true)
+104: 
+
+formal_math/Chan/Defs/Limits/Liveness.lean:52 至 64
+52: def CanonicalUniqueSpec (rule : BlockRule.{u}) (dir : CoarseDirPolicy)
+53:     (extractBase : History P → AltSeq P) : Prop :=
+54:   InterfaceLaws rule → ∀ h, ∃ a : LocalCanonicalDecomp rule dir (extractBase h),
+55:     ∀ b : LocalCanonicalDecomp rule dir (extractBase h), a.val.sameCuts b.val
+56: 
+57: /-- 从已到达的历史取指定层的分解。账本自身记录的规则和层深必须与查询一致。
+58: [101:52] 「所谓走势必完美，就是本ID所给出的分型、笔、线段、不同级别走势类型所对应的递归函数，能将行情的任何走势唯一地分解。」 -/
+59: abbrev StageReader (P : Type u) [LinearOrder P] (rule : BlockRule.{u}) :=
+60:   (depth : Nat) → History P → {d : Decomposition P // d.rule = rule ∧ d.depth = depth}
+61: 
+62: /-- B-24（有界终结）：在指定活性条件下，当前未完成的同一对象须在给定期限内完成或升级。
+63: `id` 是跨前缀、跨级别不变的对象标识；升级要在严格更高级别的账本上认出该对象。
+64: [017:60] 「因为某种类型的走势完成以后就会转化为其他类型的走势，对于下跌的走势来说，一旦完成，只能转化为上涨与盘整，因此，一旦能把握下跌走势转化的关节点买入，就在市场中占据了一个最有利的位置，而这个买点，就是前面反复强调的“第一类买点”；」 -/
+
+formal_math/Chan/Proofs/CanonicalTowerBase.lean:412 至 432
+412: theorem run_of_localCanonical (t : LevelTower r dir base) (hc : IsLocalCanonical t = true) :
+413:     Run r dir 0 (Stage.bottom base) t.cuts := by
+414:   unfold IsLocalCanonical LevelTower.stages? at hc
+415:   split at hc
+416:   · contradiction
+417:   · rename_i lv top he
+418:     exact run_of_realize_zero he (Bool.and_eq_true_iff.mp hc).1
+419:       (by simpa using (Bool.and_eq_true_iff.mp hc).2)
+420: 
+421: /-- Z2（主干版）：同一底层、规则和粗化方向策略下，任意两座满足主干 `IsLocalCanonical` 的塔切点相同；
+422: 不需要规则级确定性或合法性前提。 -/
+423: theorem sameCuts_of_localCanonical (a b : LevelTower r dir base)
+424:     (ha : IsLocalCanonical a = true) (hb : IsLocalCanonical b = true) :
+425:     a.sameCuts b :=
+426:   run_unique r (run_of_localCanonical a ha) (run_of_localCanonical b hb)
+427: 
+428: /-- 同一底层、规则和粗化方向策略下，任意两座主干 `LocalCanonicalDecomp` 塔切点相同。 -/
+429: theorem sameCuts_of_localCanonicalDecomp (a b : LocalCanonicalDecomp r dir base) :
+430:     a.val.sameCuts b.val :=
+431:   sameCuts_of_localCanonical a.val b.val a.property.2 b.property.2
+432: 
+
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:974 至 984
+974: theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
+975:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+976:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+977:     {i : Nat} (hi : i < d.steps.length) :
+978:     ∃ (row : List Nat) (_hrow : t.cuts[n]? = some row)
+979:       (hri : i < row.length) (hri1 : i + 1 < row.length)
+980:       (h0 : row[i]'hri < base.items.length)
+981:       (h1 : row[i + 1]'hri1 - 1 < base.items.length),
+982:       row[i]'hri < row[i + 1]'hri1 ∧
+983:       readOpen d i = some (base.items[row[i]'hri]'h0).dir ∧
+984:       readClose d i = some (base.items[row[i + 1]'hri1 - 1]'h1).dir ∧
+
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1086 至 1098
+1086: theorem tower_seam_alternates {r : BlockRule.{u}} {base : AltSeq P}
+1087:     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+1088:     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+1089:     {i : Nat} (hi1 : i + 1 < d.steps.length) :
+1090:     readClose d i = (readOpen d (i + 1)).map Dir.flip := by
+1091:   obtain ⟨row, hrow, hri, hri1, h0, h1, hlt, _, hcl, _⟩ :=
+1092:     tower_open_close_iff_odd t n cert d hext (by omega : i < d.steps.length)
+1093:   obtain ⟨row', hrow', hri1', hri2', h0', _, _, hop', _, _⟩ :=
+1094:     tower_open_close_iff_odd t n cert d hext hi1
+1095:   rw [hrow] at hrow'
+1096:   cases hrow'
+1097:   rw [hcl, hop']
+1098:   simp only [Option.map_some, Option.some.injEq]
+
+formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean:141 至 153
+141: theorem extra_f2Deep :
+142:     tCN_sd_may_t.closingDir? 2 0 = some .down ∧
+143:     readOpen dCN_sd_may_t 2 = some .up ∧ readClose dCN_sd_may_t 2 = some .down ∧
+144:     readOpenPrice dOscBlock 2 = some .down := by decide +kernel
+145: 
+146: /-- 来源独审补证 `Extra.lean`（`Audit2555.Extra.independentHistory`）。
+147: 核验 56 段极性见证中 `dLeavePolQ` 首段端价（500）与 `hPol[0]`（100）不属于同一历史，
+148: 以及 `hPol.take 55` 上窗口 `[14, 30]` 与 `[51, 54]` 创新高而不创新低。 -/
+149: theorem extra_independentHistory :
+150:     dLeavePolQ.steps[0]?.map (fun s => (s.source.first, s.entry)) = some (0, 500) ∧
+151:     hPol[0]? = some 100 ∧
+152:     Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .up ⟨14, 30, by decide⟩ ⟨51, 54, by decide⟩ = true ∧
+153:     Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .down ⟨14, 30, by decide⟩ ⟨51, 54, by decide⟩ = false := by
+
+formal_math/Chan/Defs/Signal/Points.lean:35 至 53
+35: def BreakoutRetest (side : Dir) (zone : Bar P) (xs : List (Seg P)) (cut : Nat)
+36:     (prices : Nat → Option (P × P)) (allowGapLeave useExitEndpoint : Bool) : Bool :=
+37:   if cut < 2 then false else
+38:     let i := cut-2
+39:     match xs[i]?, xs[i+1]? with
+40:     | some leave, some test =>
+41:       let endpoints := if useExitEndpoint then prices i
+42:         else some (edge side.flip leave.range, edge side leave.range)
+43:       match endpoints with
+44:       | none => false
+45:       | some (entry, exit) =>
+46:         let limit := edge side zone
+47:         let startsInside := decide (zone.lo ≤ entry ∧ entry ≤ zone.hi)
+48:         let firstGap := allowGapLeave && decide (0 < i) &&
+49:           ahead side (edge side.flip leave.range) limit &&
+50:           (xs[i-1]?.any fun prior => decide (overlaps zone prior.range))
+51:         decide (leave.dir = side ∧ test.dir = side.flip) && (startsInside || firstGap) &&
+52:           ahead side exit limit && ahead side (edge side.flip test.range) limit
+53:     | _, _ => false
+
+formal_math/Chan/Defs/Signal/Points.lean:56 至 57
+56: def firstExit (z : Center P) (departure : Dir) (lastPrice : P) : Bool :=
+57:   ahead departure lastPrice (edge departure z.core)
+
+formal_math/Chan/Defs/Signal/Points.lean:73 至 86
+73: def firstPoint (d : Decomposition P) (judge : StrengthJudge P)
+74:     (side : Dir) (cut : Nat) : Bool :=
+75:   let trend := match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend
+76:   decide (cut = d.origin ∧ phaseAt d cut = some .transition) &&
+77:     d.ledger.completed.any fun b => decide (b.stop = cut ∧ classifyTrend b = some trend) &&
+78:       match b.centers.reverse, d.closingDir? (cut-1), d.prices? (cut-1) with
+79:       | z :: prev :: _, some closing, some (_,lastPrice) =>
+80:         decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) &&
+81:           firstExit z side.flip lastPrice &&
+82:           (List.range (z.start - prev.stop)).any fun n =>
+83:             let i := prev.stop+n
+84:             (d.steps[i]?).any fun connector =>
+85:               decide (connector.dir = closing) && judge d z i (cut-1)
+86:       | _, _, _ => false
+
+formal_math/Chan/Defs/Signal/Points.lean:106 至 108
+106: inductive SecondStrength where
+107:   | strongest | intermediate | weak
+108:   deriving DecidableEq
+
+formal_math/Chan/Defs/Signal/Points.lean:116 至 128
+116: def thirdGeometry (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+117:   if cut < 2 then false else
+118:     let i := cut-2
+119:     match d.recent d.origin cut, d.prices? i with
+120:     | some z, some (entry,_) =>
+121:       z.thirdAt side d.steps i &&
+122:         if i == z.stop then true
+123:         else match d.steps.extract z.start i with
+124:           | [] => false
+125:           | a :: prior =>
+126:             let hull := hullInterval a.range (prior.map Seg.range)
+127:             decide (hull.lo ≤ entry ∧ entry ≤ hull.hi)
+128:     | _, _ => false
+
+formal_math/Chan/Defs/Signal/Points.lean:130 至 167
+130: /-- 版本四：一类点后的两段依次反弹、回试。强弱取实际终点；二三合一要求回试全段严格越过原中枢边界，单点相触不计。
+131: 一类点切点 `cut-2 = origin` 处的中阴门由 `firstPoint` 的 `Finished` 认证约束；
+132: 本函数另查二类点的切点 `cut` 是否仍在中阴。
+133: 现行 `Chan.Defs.Signal.secondStrength?` 及其买卖布尔投影只表达版本四在已有本级一类点之后的回试：给定分解和力度判定，锚点是二类切点前两段处的本级一类点；在仍属中阴、反弹与回试方向相合且所需价格与原末枢可读时，按回试与原末枢、锚点的价格关系分级。本级一类点为假时，该入口返回空。此空值不表示该级别没有二类买卖机会。第 53 课明确小转大可以没有本级一类点而仍有二类点。无本级一类点时采用何种锚、何时确认以及在何种级别和观察起点上分级，本次不作为唯一完整定义冻结。
+134: [101:22] 其实，所谓第二类买点，就是第一类买点的次级别回抽结束后再次探底或回试的那个次级别走势的结束点。这个定义在前面说得很清楚。
+135: [057:40] 如果那7当成是第一类买点，那么9就是第二类买点了，这符合次级别上，次级别下，不创新低或盘整背驰的定义，对比一下2点和9点，一卖一买，都是第二类的。
+136: [101:28] 第二类买点刚好构成原来下跌的最后一个中枢开始的震荡走势的第三类买点，也就是第二、三类买点合一了，这是最强的走势，这情况，一般都对应V型反转的快速回升，是最有力度的。
+137: [101:32] 第二类买点跌破第一类买点，也就是第二类买点比第一类买点低，这是完全可以的，这里一般都构成盘整背驰
+138: [101:38] 这种情况下，第一、二、三买点，是依次向上，一个比一个高。 -/
+139: def secondStrength? (d : Decomposition P) (judge : StrengthJudge P)
+140:     (side : Dir) (cut : Nat) : Option SecondStrength := do
+141:   if cut < 3 || !(firstPoint d judge side (cut-2)) ||
+142:       phaseAt d cut != some .transition then none else
+143:     let rebound ← d.steps[cut-2]?
+144:     let test ← d.steps[cut-1]?
+145:     let (_,firstPrice) ← d.prices? (cut-3)
+146:     let (_,secondPrice) ← d.prices? (cut-1)
+147:     let z ← d.recent 0 (cut-2)
+148:     if rebound.dir != side || test.dir != side.flip then none
+149:     else if ahead side (edge side.flip test.range) (edge side z.core)
+150:       then some .strongest
+151:     else if ahead side secondPrice firstPrice then some .intermediate
+152:     else some .weak
+153: 
+154: /-- 中阴阶段，一买后次级别上、次级别下的结束点。
+155: 本函数是 `Chan.Defs.Signal.secondStrength?` 在买侧（`Chan.Defs.Alt.Dir.up`）的布尔投影，覆盖域同 `Chan.Defs.Signal.secondStrength?` 文档串所述，为假不表示该级别没有二类买卖机会。
+156: [101:22] 其实，所谓第二类买点，就是第一类买点的次级别回抽结束后再次探底或回试的那个次级别走势的结束点。这个定义在前面说得很清楚。 -/
+157: def isSecondBuy (d : Decomposition P) (judge : StrengthJudge P)
+158:     (cut : Nat) :=
+159:   (secondStrength? d judge .up cut).isSome
+160: 
+161: /-- 二卖使用完全相同的次级别时序，价格比较反序。
+162: 本函数是 `Chan.Defs.Signal.secondStrength?` 在卖侧（`Chan.Defs.Alt.Dir.down`）的布尔投影，覆盖域同 `Chan.Defs.Signal.secondStrength?` 文档串所述，为假不表示该级别没有二类买卖机会。
+163: [017:66] “缠中说禅买卖点定律一”：任何级别的第二类买卖点都由次级别相应走势的第一类买点构成。
+164: [101:22] 其实，所谓第二类买点，就是第一类买点的次级别回抽结束后再次探底或回试的那个次级别走势的结束点。这个定义在前面说得很清楚。 -/
+165: def isSecondSell (d : Decomposition P) (judge : StrengthJudge P)
+166:     (cut : Nat) :=
+167:   (secondStrength? d judge .down cut).isSome
+
+formal_math/Chan/Defs/Center/Center.lean:122 至 143
+122: def thirdShapeAt (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) : Bool :=
+123:   decide (xs.extract z.start z.stop = z.cover) &&
+124:     match xs[k]?, xs[k+1]? with
+125:     | some leave, some back =>
+126:       match d with
+127:       | .up => (k + 1 == z.stop || (k == z.stop && decide (z.leavesUp leave))) &&
+128:           decide (z.thirdBuyEvent leave back)
+129:       | .down => (k + 1 == z.stop || (k == z.stop && decide (z.leavesDown leave))) &&
+130:           decide (z.thirdSellEvent leave back)
+131:     | _, _ => false
+132: 
+133: /-- 两个候选位置中最早成立的纯几何定位。 -/
+134: def firstShapeIndex? (z : Center P) (d : Dir) (xs : List (Seg P)) : Option Nat :=
+135:   [z.stop - 1, z.stop].find? (z.thirdShapeAt d xs)
+136: 
+137: /-- 正式第三类事件，也是中枢破坏的判据：离开段至少是成核后的第四段。 -/
+138: def thirdAt (z : Center P) (d : Dir) (xs : List (Seg P)) (k : Nat) : Bool :=
+139:   decide (z.start + 3 ≤ k) && (z.firstShapeIndex? d xs == some k)
+140: 
+141: /-- 向上第三类事件的序列定位：回试必须紧接离开段。
+142: 
+143: [020:62] 注意，第三类买卖点比第一、二类要后知后觉，但如果抓得好，往往不用浪费盘整的时间，比较适合短线技术较好的资金，但一定要注意，并不是任何回调回抽都是第三类买卖点，必须是第一次。
+
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean:750 至 764
+750: theorem window_exit_implies_firstExit_of_extreme_at_end
+751:     (h : List ℚ) (z : Center ℚ) (side : Dir) (c : Span) (lastPrice : ℚ)
+752:     (_hlast : h[c.last]? = some lastPrice)
+753:     (hext : ∀ lo hi, bounds? h c = some (lo, hi) → extremum side (lo, hi) = lastPrice)
+754:     (hwin : windowExtremeExitsCore h z side c = true) :
+755:     firstExit z side lastPrice = true := by
+756:   unfold windowExtremeExitsCore at hwin
+757:   cases hc : bounds? h c with
+758:   | none => simp [hc] at hwin
+759:   | some pair =>
+760:     simp only [hc] at hwin
+761:     have heq := hext pair.1 pair.2 hc
+762:     unfold firstExit
+763:     rw [← heq]
+764:     exact hwin
+
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:218 至 230
+218: theorem wit_all_four_not_implies_firstExit_endpoint :
+219:     zOB.core = ⟨18, 20, by decide⟩ ∧
+220:     makesNewExtremeWith .earlierOnly     0 hOvershootBack .up wOB = true ∧
+221:     makesNewExtremeWith .betweenSegments 0 hOvershootBack .up wOB = true ∧
+222:     makesNewExtremeWith .earlierAndCover 0 hOvershootBack .up wOB = true ∧
+223:     makesNewExtremeWith .sinceTrendStart 0 hOvershootBack .up wOB = true ∧
+224:     windowExtremeExitsCore hOvershootBack zOB .up wOB.later = true ∧
+225:     hOvershootBack[wOB.later.last]? = some 19 ∧
+226:     firstExit zOB .up 19 = false := by
+227:   decide +kernel
+228: 
+229: /-! ### 独审补证：整列交替共端折线上的窗口极值未越核沿反例 -/
+230: 
+
+formal_math/Chan/Defs/Dynamics/Divergence.lean:156 至 184
+156: def DivGeometry.consolWindowPair {r k h} (f : DivFrame r k h) (since : Nat) (side : Dir) :
+157:     Option ForceWindow × Option ForceWindow := Id.run do
+158:   let [z] := sameScope f.stage since h.length | return (none, none)
+159:   let some j := f.opened | return (none, none)
+160:   let some c := span? j (h.length-1) | return (none, none)
+161:   let some (p,q) := bounds? h c | return (none, none)
+162:   let some out := h.getLast? | return (none, none)
+163:   let xs := f.stage.steps
+164:   unless progresses h c side && ahead side out (edge side z.core) &&
+165:       (decide (p ≤ z.core.hi ∧ z.core.lo ≤ q) ||
+166:        xs.getLast?.any fun prev => decide (overlaps z.core prev.range)) do return (none, none)
+167:   let entry := do
+168:     guard (since < z.start)
+169:     let a ← xs[z.start-1]?
+170:     let lastZ ← z.cover.getLast?
+171:     guard (a.priceDir? == some side && progresses h a.source side && lastZ.source.last ≤ c.first)
+172:     window? a.source c z
+173:   let departure := do
+174:     let i ← ((List.range xs.length).filter fun i =>
+175:       z.start ≤ i && leaveAt f.stage z side i).getLast?
+176:     guard ((xs.drop (i+1)).any (fun s => s.priceDir? == some side.flip && decide (overlaps s.range z.core)))
+177:     let a ← xs[i]?
+178:     window? a.source c z
+179:   return (entry, departure)
+180: 
+181: /-- #2322 U-2：列出独立形成的入枢窗与再离窗。真值相对调用方按 `spec.window` 指名的窗，
+182: 两窗不互为退路（#799）。
+183: [027:20] 「注意，这里是把第一、三段看成两个走势类型之间的比较，这和趋势背驰里的情况有点不同，这两个走势类型是否一定是趋势，都问题不大，两个盘整在盘整背驰中也是可以比较力度的。」
+184: -/
+
+formal_math/Chan/Defs/Dynamics/Divergence.lean:284 至 306
+284: def ConsolDiv (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
+285:     (mode : ForceCompareMode) : Bool :=
+286:   (analyse depth h).any fun f => (consolWindows f since side).any (passes mode spec h side)
+287: 
+288: /-- 单枢盘背的入枢窗：用 `spec.window` 指名紧邻中枢的同向进入段与成枢后离开段。
+289: [027:20] 「注意，这里是把第一、三段看成两个走势类型之间的比较，这和趋势背驰里的情况有点不同，这两个走势类型是否一定是趋势，都问题不大，两个盘整在盘整背驰中也是可以比较力度的。」
+290: -/
+291: def ConsolDivEntry (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
+292:     (mode : ForceCompareMode) : Bool :=
+293:   (analyse depth h).any fun f => (consolWindowPair f since side).1.any (passes mode spec h side)
+294: 
+295: /-- 单枢盘背的再离窗：用 `spec.window` 指名经反向触核分隔的相邻同侧离开段。
+296: [027:16] 「如果在第一个中枢就出现背驰，那不会是真正意义上的背驰，只能算是盘整背驰，其真正的技术含义，其实就是一个企图脱离中枢的运动，由于力度有限，被阻止而出现回到中枢里。」
+297: -/
+298: def ConsolDivRepeat (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
+299:     (mode : ForceCompareMode) : Bool :=
+300:   (analyse depth h).any fun f => (consolWindowPair f since side).2.any (passes mode spec h side)
+301: 
+302: /-- 只用当前前缀检验趋势或盘整的候选背驰，不预扣下一根价格或下一段回拉。
+303: [043:40] 「这种小级别背驰最终转化成大级别转折的情况，最值得注意的，是出现在趋势走势的冲顶或赶底之中，这种情况一般都会引发大级别的转折，这种例子前面都说过，例如20070104的工行，20061207的北辰实业、20070122的水井坊等。」
+304: [079:52] 「有人可能会提这样无聊的问题，在背驰的地方让他不背驰继续上涨难道不可以吗？这是一句废话，没有任何地方是该背驰的，背驰是一个合力的结果，如果合力最终的结果把可能的背驰给破坏了，就证明这地方没出现背驰，这也是合力的结果。」
+305: -/
+306: def DivOnline (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
+
+formal_math/Chan/Defs/Dynamics/Divergence.lean:377 至 417
+377: def DivGeometry.confirmedCase? (depth since : Nat) (h tail : List ℚ) (side : Dir)
+378:     (spec : ForceSpec) (mode : ForceCompareMode) : Option TrendEndCase := do
+379:   let some f := analyse depth h | none
+380:   let some g := analyse depth (h ++ tail) | none
+381:   let zs := sameScope f.stage since h.length
+382:   guard (trendSide side zs && !tail.isEmpty)
+383:   let z ← zs.getLast?
+384:   -- 延拓中允许原枢延伸，但须仍是同一组三段成核。
+385:   let z' ← g.stage.ledger.centers.find? fun v =>
+386:     decide (v.start = z.start ∧ v.a = z.a ∧ v.b = z.b ∧ v.c = z.c)
+387:   let kind := match side with | .up => TrendKind.uptrend | .down => TrendKind.downtrend
+388:   let finished ← g.stage.ledger.completed.find? fun b =>
+389:     decide (b.first = since ∧ classifyTrend b = some kind ∧ b.centers.getLast? = some z')
+390:   let endZ ← lastRaw? z'
+391:   let w := spec.window.later
+392:   if endZ ≤ w.first && g.stage.steps[finished.stop-1]?.any (fun s => s.source.last == w.last) &&
+393:       TrendDiv rule analyse depth since h side spec mode &&
+394:       DivConfirmed rule analyse depth since h tail side spec mode then return .divergentExit
+395:   let opposite := side.flip
+396:   if w.last ≤ endZ && ConsolDiv rule analyse depth z.start h side spec mode &&
+397:       [z'.stop - 1, z'.stop].any (fun i =>
+398:         g.stage.steps[i]?.any fun s => h.length ≤ s.source.last &&
+399:           leaveAt g.stage z' opposite i) then return .internalReversal
+400:   let i ← z'.departureIndex? opposite g.stage.steps
+401:   let retest ← g.stage.steps[i+1]?
+402:   guard (h.length ≤ retest.source.last)
+403:   return .reverseThird
+404: 
+405: /-- 对已见的终结事件只给一个标签：独立 c 趋势背驰、末枢内部盘背后反向离开、直接反向三类点。
+406: 按延拓中已确认的末枢边界区分内部与独立 c；最后一类也必须实际出现三类事件。
+407: [033:24] 「在最极端的情况下，在a+A+b+B+c的走势系列类型里，a和c并不是必然存在的，而b完全可以是一个跳空缺口，这样，整个走势就可以简化为两个孤零零的中枢。」
+408: [027:16] 「如果在第一个中枢就出现背驰，那不会是真正意义上的背驰，只能算是盘整背驰，其真正的技术含义，其实就是一个企图脱离中枢的运动，由于力度有限，被阻止而出现回到中枢里。」
+409: [044:26] 「小级别底背驰引发大级别向上的必要条件提是该级别走势的最后一个次级别中枢出现第三类买点。」
+410: -/
+411: def trendEndClassify (depth since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec)
+412:     (mode : ForceCompareMode) (label : TrendEndCase) : Bool :=
+413:   decide (confirmedCase? rule analyse depth since h tail side spec mode = some label)
+414: 
+415: /-- 把在线趋势背驰或盘整背驰定位到该层后一个比较段的原始跨度。
+416: [027:22] 「这里，先补充一个定义：就是在某级别的某类型走势，如果构成背驰或盘整背驰，就把这段走势类型称为某级别的背驰段。」
+417: -/
+
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:40 至 102
+40: open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+41: 
+42: /-- #2556 研究的内部反转支盘整背驰起点候选读法枚举，未落地为主干定义。
+43: 主干现行的是 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?`（对应 `.zStart`，
+44: 逐定义相等见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`）。 -/
+45: inductive InternalScopeMode where
+46:   /-- B1：主干现行，以末枢起点 `z.start` 调用 `Chan.Defs.Dynamics.ConsolDiv`。 -/
+47:   | zStart
+48:   /-- B2：以走势起点 `since` 调用 `Chan.Defs.Dynamics.ConsolDiv`。 -/
+49:   | trendSince
+50:   /-- B3：以倒数第二枢起点 `prev.start` 调用 `Chan.Defs.Dynamics.ConsolDiv`。 -/
+51:   | prevStart
+52:   /-- B4：以倒数第二枢结束点 `prev.stop` 调用 `Chan.Defs.Dynamics.ConsolDiv`。 -/
+53:   | prevStop
+54:   /-- B5：显式只以 `z.start` 调用再离窗 `Chan.Defs.Dynamics.ConsolDivRepeat`。 -/
+55:   | repeatOnly
+56:   deriving DecidableEq
+57: 
+58: /-- #2556 研究的参数化趋势终结分类候选读法，未落地为主干定义。
+59: 主干现行的是 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?`；其与 `.zStart` 分支逐定义相等，
+60: 见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`。
+61: 分类器同时读取前缀 `h` 与延拓 `h ++ tail`，在延拓观察末时求值。 -/
+62: def confirmedCaseWith (scopeMode : InternalScopeMode)
+63:     (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+64:     (depth since : Nat) (h tail : List ℚ) (side : Dir)
+65:     (spec : ForceSpec) (mode : ForceCompareMode) : Option TrendEndCase := do
+66:   let some f := analyse depth h | none
+67:   let some g := analyse depth (h ++ tail) | none
+68:   let zs := sameScope f.stage since h.length
+69:   guard (trendSide side zs && !tail.isEmpty)
+70:   let z ← zs.getLast?
+71:   let z' ← g.stage.ledger.centers.find? fun v =>
+72:     decide (v.start = z.start ∧ v.a = z.a ∧ v.b = z.b ∧ v.c = z.c)
+73:   let kind := match side with | .up => TrendKind.uptrend | .down => TrendKind.downtrend
+74:   let finished ← g.stage.ledger.completed.find? fun b =>
+75:     decide (b.first = since ∧ classifyTrend b = some kind ∧ b.centers.getLast? = some z')
+76:   let endZ ← lastRaw? z'
+77:   let w := spec.window.later
+78:   if endZ ≤ w.first && g.stage.steps[finished.stop-1]?.any (fun s => s.source.last == w.last) &&
+79:       TrendDiv rule analyse depth since h side spec mode &&
+80:       DivConfirmed rule analyse depth since h tail side spec mode then return .divergentExit
+81:   let opposite := side.flip
+82:   let internalDiv : Bool := match scopeMode with
+83:     | .zStart => ConsolDiv rule analyse depth z.start h side spec mode
+84:     | .trendSince => ConsolDiv rule analyse depth since h side spec mode
+85:     | .prevStart =>
+86:       match zs.reverse with
+87:       | _ :: prev :: _ => ConsolDiv rule analyse depth prev.start h side spec mode
+88:       | _ => false
+89:     | .prevStop =>
+90:       match zs.reverse with
+91:       | _ :: prev :: _ => ConsolDiv rule analyse depth prev.stop h side spec mode
+92:       | _ => false
+93:     | .repeatOnly => ConsolDivRepeat rule analyse depth z.start h side spec mode
+94:   if w.last ≤ endZ && internalDiv &&
+95:       [z'.stop - 1, z'.stop].any (fun i =>
+96:         g.stage.steps[i]?.any fun s => h.length ≤ s.source.last &&
+97:           leaveAt g.stage z' opposite i) then return .internalReversal
+98:   let i ← z'.departureIndex? opposite g.stage.steps
+99:   let retest ← g.stage.steps[i+1]?
+100:   guard (h.length ≤ retest.source.last)
+101:   return .reverseThird
+102: 
+
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:267 至 271
+267: theorem consolWindowPair_zStart_entry_none {r k h} (f : DivFrame r k h) (side : Dir) (z : Center ℚ)
+268:     (hscope : sameScope f.stage z.start h.length = [z]) :
+269:     (consolWindowPair f z.start side).1 = none :=
+270:   Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none f side z hscope
+271: 
+
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:350 至 358
+350: theorem confirmedCaseWith_zStart_eq_repeatOnly (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+351:     (depth since : Nat) (h tail : List ℚ) (side : Dir)
+352:     (spec : ForceSpec) (mode : ForceCompareMode) :
+353:     confirmedCaseWith .zStart rule analyse depth since h tail side spec mode =
+354:     confirmedCaseWith .repeatOnly rule analyse depth since h tail side spec mode := by
+355:   unfold confirmedCaseWith
+356:   cases hf : analyse depth h with
+357:   | none => rfl
+358:   | some f =>
+
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:304 至 316
+304: theorem wit_b4_internal_vs_b1235_reverseThird :
+305:     confirmedCaseWith .prevStop   ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .internalReversal ∧
+306:     confirmedCaseWith .zStart     ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird ∧
+307:     confirmedCaseWith .trendSince ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird ∧
+308:     confirmedCaseWith .prevStart  ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird ∧
+309:     confirmedCaseWith .repeatOnly ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird := by
+310:   decide +kernel
+311: 
+312: /-- 再离窗正例前缀。 -/
+313: def hRepPre : List ℚ := [0, 3, 0, 3, 16, 20, 14, 24, 16, 25]
+314: /-- 再离窗正例延拓。 -/
+315: def hRepExt : List ℚ := [0, 3, 0, 3, 16, 20, 14, 24, 16, 25, 12]
+316: 
+
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:490 至 513
+490: def confirmedWholeEntry
+491:     (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+492:     (depth since : Nat) (h tail : List ℚ) (side : Dir)
+493:     (spec : ForceSpec) (mode : ForceCompareMode) : Option TrendEndCase := do
+494:   let some f := analyse depth h | none
+495:   let some g := analyse depth (h ++ tail) | none
+496:   let zs := sameScope f.stage since h.length
+497:   guard (trendSide side zs && !tail.isEmpty)
+498:   let z ← zs.getLast?
+499:   let z' ← g.stage.ledger.centers.find? fun v =>
+500:     decide (v.start = z.start ∧ v.a = z.a ∧ v.b = z.b ∧ v.c = z.c)
+501:   let kind := match side with | .up => TrendKind.uptrend | .down => TrendKind.downtrend
+502:   let finished ← g.stage.ledger.completed.find? fun b =>
+503:     decide (b.first = since ∧ classifyTrend b = some kind ∧ b.centers.getLast? = some z')
+504:   let endZ ← lastRaw? z'
+505:   let w := spec.window.later
+506:   if endZ ≤ w.first && g.stage.steps[finished.stop-1]?.any (fun s => s.source.last == w.last) &&
+507:       TrendDiv rule analyse depth since h side spec mode &&
+508:       DivConfirmed rule analyse depth since h tail side spec mode then return .divergentExit
+509:   let opposite := side.flip
+510:   let internalDiv := match zs.reverse with
+511:     | _ :: prev :: _ =>
+512:       let (entry, depart) := consolWindowPair f prev.stop side
+513:       let merged := entry.bind fun ew => trendWindowOfDecomp? f.stage prev z ew.later
+
+docs/chanlun/text/blog/053-第53课.md:28 至 30
+28: 第一类买卖点，就是该级别的背驰点，这足以应付最大多数的情况，但有一种情况是不可以的，就是前面反复强调的小级别转大级别的情况。为什么？因为当小级别背驰时，并未触及该级别的第一类买卖点，所以就无须操作。对这种情况，就需要第二类买卖点来补充。该买卖点，不是专门针对这小转大情况的，一般说，高点一次级别向下后一次级别向上，如果不创新高或盘整背驰，都构成第二类卖点，而买点的情况反过来就是了。所以，在有第一类买卖点的情况下，第一类买卖点是最佳的，第二类只是一个补充；但在小级别转大级别的情况下，第二类买卖点就是最佳的，因为在这种情况下，没有该级别的第一类买卖点。
+29: 
+30: 第二类买卖点，站在中枢形成的角度，其意义就是必然要形成更大级别的中枢，因为后面至少还有一段次级别且必然与前两段有重叠。
+
+docs/chanlun/text/blog/053-第53课.md:36 至 36
+36: ---------↑正文---------
+
+docs/chanlun/text/blog/072-第72课.md:42 至 42
+42: 其实，光用形态学，就足以形成一套有效的操作体系。只是在形态学中，由于没有背驰的概念，所以第一买卖点是抓不住了，但第二买卖点是肯定没问题的。单纯用形态学去操作，就是任何对最后一个中枢的回拉后第一个与回拉反向的不创新高或新低的中枢同级别离开，就是买卖段。
+
+docs/chanlun/text/blog/072-第72课.md:78 至 78
+78: ---------↑正文---------
+
+docs/chanlun/text/blog/078-第78课.md:64 至 64
+64: ---------↑正文---------
+
+docs/chanlun/text/blog/078-第78课.md:198 至 206
+198: 缠中说禅：
+199: 
+200: 2007-09-10 16:23:39  [举报]
+201: 
+202: [匿名] 天眼2007-09-10  16:16:44......................4....................../\...................8...................../..\.................../\..................../....\...........6...../..\.\0......2........./......\........./\..../....\.\....../\......../........\......./...\../......\..\..../..\....../..........\..../......\/........\.....10...\../....\..../............\../.....7.............\..../\...1\/......\../..............\/......................\../..\.............\/................5........................\/....\.............3...........................................9.....\..................................................................\...................................................................\11
+203: 
+204: ![缠论第78课：继续说线段的划分-图片11](https://www.fengmr.com/wp-content/uploads/2022/05/img_6271483498e06.png)
+205: 
+206: 请问老大,上图分几段,怎样分?==如果前面还有走势，那这根本分不了，要看前面的走势。如果前面没有任何走势，那就是三段。
+
+docs/chanlun/text/blog/101-第101课.md:20 至 22
+20: 第一类买卖点就是背驰点，第三类买卖点就是中枢破坏点，这都是很清楚的。而这第二类买卖点，好象还是有很多不明白。
+21: 
+22: 其实，所谓第二类买点，就是第一类买点的次级别回抽结束后再次探底或回试的那个次级别走势的结束点。这个定义在前面说得很清楚。例如，一个5分钟底背驰后，第一类买点上去的1分钟走势结束后，回头肯定有一个1分钟的向下走势，这走势的结束点，就是第二类买点。
+
+docs/chanlun/text/blog/101-第101课.md:28 至 32
+28: 第二类买点刚好构成原来下跌的最后一个中枢开始的震荡走势的第三类买点，也就是第二、三类买点合一了，这是最强的走势，这情况，一般都对应V型反转的快速回升，是最有力度的。
+29: 
+30: (二)、最弱的情况
+31: 
+32: 第二类买点跌破第一类买点，也就是第二类买点比第一类买点低，这是完全可以的，这里一般都构成盘整背驰，后面对应这从顺势平台到扩张平台等不同的走势（娇：扩张ABC 或者顺势ABC），这在后面的课程里会说到。
+
+docs/chanlun/text/blog/101-第101课.md:38 至 42
+38: 也就是前面两者之间的走势。这种情况下，第一、二、三买点，是依次向上，一个比一个高。
+39: 
+40: 站在原来下跌最后一个中枢的角度，第一、二、三类买点都可以看成是中枢震荡的结果，因此，在第二类与第三类之间，可能会存在着更多的中枢震荡走势，不一定如第一、二之间是紧接的。那第二类与第三类买点之间的震荡买点，一般就不给特别的名称了，当然，也可以看成是第二类买点，这样，并没有多大的影响。
+41: 
+42: 注意，只有在这回升的中阴状态下才有第一、二类买点，中阴状态结束后，所有的中枢震荡只存在第三类买卖点以及中枢震荡的买卖点，就不存在第一、二类买卖点了。
+
+docs/chanlun/text/blog/101-第101课.md:68 至 68
+68: ---------↑正文---------
+

@@ -1,0 +1,31 @@
+浅克隆 false
+M	.github/devskim-reviewed-1488.json
+A	formal_math/Chan/Defs/Signal/Rhythm.lean
+M	formal_math/HISTORY.md
+M	formal_math/formalization.yaml
+M	formal_math/statement-lock.json
+1	1	.github/devskim-reviewed-1488.json
+86	0	formal_math/Chan/Defs/Signal/Rhythm.lean
+1	1	formal_math/HISTORY.md
+2	1	formal_math/formalization.yaml
+64	0	formal_math/statement-lock.json
+722ee0684ff4287a739336b57ce707f454eb204e 0000000000000000000000000000000000000000
+合并基点 dacdab9ead1f96e4abd55bf39a8cc9207fd17d37
+755fbafe43e82031caa164f4163eb4f317a0e4e2 81e835f726e3c5c5eb571c25a2ce2e1727ae9173 dacdab9ead1f96e4abd55bf39a8cc9207fd17d37 08938c54b01b34bf626c5c45cd9ac6f4b6aaf959
+81e835f726e3c5c5eb571c25a2ce2e1727ae9173 31444e8cde4f5d4ffff422545ee134df4a89469e c9939157c35f505e8595f5fb041468c1a64b8d95
+自动合并树 08938c54b01b34bf626c5c45cd9ac6f4b6aaf959
+封闸稿、候选 SHA-256 375af84a0ecdcc0e62294e8e2f91cb08e6a7e39438ac1c1f01535bdd679d3c5c 375af84a0ecdcc0e62294e8e2f91cb08e6a7e39438ac1c1f01535bdd679d3c5c 字节相同 True
+源码行数 86 导入 ['public import Chan.Defs.Signal.Points']
+禁用构造命中 []
+声明锁 3564 3628 旧删 0 旧改 0 新增 64
+分组 [('ConstructionOutcome', 23), ('Rhythm', 23), ('constructionOutcome?', 6), ('inConstruction', 1), ('instDecidableEqConstructionOutcome', 3), ('instDecidableEqRhythm', 3), ('rhythmAt?', 5)] 超界 0
+基线、候选按键排序且规范编码 True True
+锁原件与登记摘要 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca 登记结果数 3628
+除此项其余清单有无变动 False 其他文件项数 48
+YAML 有差的条目 ['B-27']
+B-27 有差的字段 ['target_modules', 'history_revision']
+模块列表 ['Chan.Defs.Glossary', '#2323'] ['Chan.Defs.Glossary', 'Chan.Defs.Signal.Rhythm', '#2323']
+B-26 基线 去反引号相等 True
+B-27 基线 去反引号相等 True
+B-26 候选 去反引号相等 True
+B-27 候选 去反引号相等 True

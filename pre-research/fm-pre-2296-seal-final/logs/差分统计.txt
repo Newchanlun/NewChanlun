@@ -1,0 +1,4 @@
+1	1	formal_math/Chan/Defs/Base/Segment.lean
+3	0	formal_math/Chan/Defs/Signal/Points.lean
+6	6	formal_math/HISTORY.md
+6	6	formal_math/formalization.yaml
