@@ -160,7 +160,7 @@ cargo_out=$(
   CN1394_WORK_DIR="$WORK_DIR" \
   CN1394_ORIG_WRAPPER="${RUSTC_WRAPPER:-}" \
   RUSTC_WRAPPER="$WRAPPER" \
-  cargo rustc --profile test --locked --features s_session --bin s_structure_session -- --cfg hc_compile_negatives_1394_probe 2>&1
+  cargo rustc --profile test --locked --no-default-features --features s_session --bin s_structure_session -- --cfg hc_compile_negatives_1394_probe 2>&1
 )
 cargo_rc=$?
 

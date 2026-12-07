@@ -1701,6 +1701,7 @@ pub fn segment_force_l(strokes: &[Stroke], seg_start: usize, seg_end: usize) -> 
     Some(stroke_velocity(&strokes[last]) - stroke_velocity(&strokes[first]))
 }
 
+#[cfg(not(feature = "s_1488_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::*;

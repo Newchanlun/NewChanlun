@@ -99,6 +99,10 @@ s_economic_slim_lib_testonly = []
 #   session_protocol / session_transport / sqlite_checked / structure_source，跳过 PyO3、
 #   theta_v0、trading、economic_session 等未引用子树。
 s_content_slim_lib_testonly = []
+# CI #1488 窄库开关（无依赖、生产构型不启用）：复用 s_bin_slim_lib_testonly 并保留
+#   theta_v0::classifier::{bsp, divergence} 与 --lib 测试入口，供 s-fields-native-1488-lib 与
+#   s-sequence-1488 跳过 PyO3/trading/backtest/strategy/economic_session 等未引用子树。
+s_1488_slim_lib_testonly = ["s_bin_slim_lib_testonly"]
 # CI rust-build-s-native-bin 增量测试窄集开关（无依赖、生产构型不启用）：只跳过不含任何
 #   s_capture_native_testonly/s_incremental 新增测试的纯基线测试模块，由 rust-build-s-native-list（-O0 全集）
 #   + rust-test-s-native-coverage 机械断言「基线无删除且增量集合逐条等于全集增量」。
@@ -387,3 +391,221 @@ required-features = ["s_session"]
 name = "s_content_wire"
 path = "tests/s_content_wire.rs"
 required-features = ["s_session"]
+
+# #1875：显式声明默认特性探针二进制的 required-features = ["default"]，默认构建与
+#   rust-test-default-bins 覆盖逐项不变；--no-default-features 的 s_session / production_session
+#   集成测试不再顺带编译这 43 个无关探针二进制。
+[[bin]]
+name = "cp_capability_smoke"
+path = "src/bin/cp_capability_smoke.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "diagnostic_fill"
+path = "src/bin/diagnostic_fill.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "issue550_event_battery"
+path = "src/bin/issue550_event_battery.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p102_b_long_zero_probe"
+path = "src/bin/p102_b_long_zero_probe.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p104_trend_div_funnel"
+path = "src/bin/p104_trend_div_funnel.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p106_cert_forward_pnl"
+path = "src/bin/p106_cert_forward_pnl.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p107_level_funnel_audit"
+path = "src/bin/p107_level_funnel_audit.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p108_dparent_caliber_counterfactual"
+path = "src/bin/p108_dparent_caliber_counterfactual.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p109_chain157_gate_attrition"
+path = "src/bin/p109_chain157_gate_attrition.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p111_parent_divergence_validity"
+path = "src/bin/p111_parent_divergence_validity.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p112_trend_predicate_caseaudit"
+path = "src/bin/p112_trend_predicate_caseaudit.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p113_pan_caseaudit"
+path = "src/bin/p113_pan_caseaudit.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p116_turnpoint_anchor_existence"
+path = "src/bin/p116_turnpoint_anchor_existence.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p117_h4_attribution"
+path = "src/bin/p117_h4_attribution.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p117_s1a_level_recheck"
+path = "src/bin/p117_s1a_level_recheck.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p119_l5_decompose"
+path = "src/bin/p119_l5_decompose.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p122_replay_profile"
+path = "src/bin/p122_replay_profile.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p123_fast_replay"
+path = "src/bin/p123_fast_replay.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p124_merge"
+path = "src/bin/p124_merge.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p124_shard_replay"
+path = "src/bin/p124_shard_replay.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p125_endorsement_audit"
+path = "src/bin/p125_endorsement_audit.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p126_d3_descending_clock"
+path = "src/bin/p126_d3_descending_clock.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p127_skip_impact"
+path = "src/bin/p127_skip_impact.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p129_44ke_strict_skip"
+path = "src/bin/p129_44ke_strict_skip.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p409_pan_live_probe"
+path = "src/bin/p409_pan_live_probe.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p76_case2_replay"
+path = "src/bin/p76_case2_replay.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p83_yield_remeasure"
+path = "src/bin/p83_yield_remeasure.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p84_failclosed_audit"
+path = "src/bin/p84_failclosed_audit.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p86_anchor_hypothesis"
+path = "src/bin/p86_anchor_hypothesis.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p89_dual_core_audit"
+path = "src/bin/p89_dual_core_audit.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p92_nest_replay_postruling"
+path = "src/bin/p92_nest_replay_postruling.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p93_invalidseed_probe"
+path = "src/bin/p93_invalidseed_probe.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p940_struct_input_abc"
+path = "src/bin/p940_struct_input_abc.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p944_bsp_layer_mismatch"
+path = "src/bin/p944_bsp_layer_mismatch.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p946_seg_structure_alignment"
+path = "src/bin/p946_seg_structure_alignment.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p95_carriedonly_ab"
+path = "src/bin/p95_carriedonly_ab.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p985_s8_consume_baseline"
+path = "src/bin/p985_s8_consume_baseline.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p_issue668_bsp_bridge_battery"
+path = "src/bin/p_issue668_bsp_bridge_battery.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "p_issue668_bsp_key_truth"
+path = "src/bin/p_issue668_bsp_key_truth.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "replay_compare"
+path = "src/bin/replay_compare.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "s2_lean_mirror_extract"
+path = "src/bin/s2_lean_mirror_extract.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "strict_nest_check"
+path = "src/bin/strict_nest_check.rs"
+required-features = ["default"]
+
+[[bin]]
+name = "tangency_probe"
+path = "src/bin/tangency_probe.rs"
+required-features = ["default"]

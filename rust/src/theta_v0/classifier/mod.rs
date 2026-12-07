@@ -60,7 +60,10 @@ pub(crate) use divergence::MacdState;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use std::rc::Rc;
 
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(any(
+    not(feature = "s_bin_slim_lib_testonly"),
+    feature = "s_1488_slim_lib_testonly"
+))]
 pub mod bsp;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod center;
@@ -72,7 +75,10 @@ pub mod center_lifecycle;
 pub mod decompose;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod descend;
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(any(
+    not(feature = "s_bin_slim_lib_testonly"),
+    feature = "s_1488_slim_lib_testonly"
+))]
 pub mod divergence;
 // force_conformance 已退役（#991 I-3，G2 #978 裁定二）：样板留档 .chanlun/review-results/force-conformance-retired-sample-20260816.md
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]

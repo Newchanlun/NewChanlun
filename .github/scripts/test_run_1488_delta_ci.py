@@ -52,6 +52,20 @@ class FeatureClosureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "features 不符"):
             MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=False)
 
+    def test_slim_lib_closure_enforces_exact_1488_slim_features(self):
+        slim_extra = ["s_1488_slim_lib_testonly", "s_bin_slim_lib_testonly"]
+        MODULE.check_feature_closure("Native", sorted(NATIVE + slim_extra), slim_lib=True)
+        MODULE.check_feature_closure("Plain", sorted(["default", "s_session"] + slim_extra), slim_lib=True)
+        MODULE.check_feature_closure(
+            "Owned", sorted(["default", "s_allocation_json_testonly", "s_session"] + slim_extra), slim_lib=True
+        )
+        with self.assertRaisesRegex(ValueError, "features 不符"):
+            MODULE.check_feature_closure("Native", NATIVE, slim_lib=True)
+        with self.assertRaisesRegex(ValueError, "features 不符"):
+            MODULE.check_feature_closure("Native", sorted(NATIVE + slim_extra), slim_lib=False)
+        with self.assertRaisesRegex(ValueError, "不得同时启用"):
+            MODULE.check_feature_closure("Native", PREBUILT_NATIVE, prebuilt_bin=True, slim_lib=True)
+
     def test_closures_cover_requested_features(self):
         self.assertEqual(set(MODULE.FEATURE_CLOSURES), set(MODULE.FEATURES))
         for mode, requested in MODULE.FEATURES.items():
