@@ -2343,10 +2343,10 @@ impl std::io::Write for SmallJsonBuf {
         Ok(())
     }
 }
-pub(crate) fn read_i64(
+pub(crate) fn read_i64_or(
     s: &mut (impl super::audit_store::CodecRead + ?Sized),
     r: sc::RefView<'_>,
-    field: &str,
+    not_i64: impl FnOnce() -> String,
 ) -> Result<i64, String> {
     if s.allocation_budget().is_none() && s.codec_work().is_none() && r.kind() == sc::Kind::Number {
         let mut out = SmallJsonBuf::new();
@@ -2362,12 +2362,16 @@ pub(crate) fn read_i64(
             .parse_rendered_plain(out.as_slice())?
             .as_ref()
             .as_i64()
-            .ok_or_else(|| format!("StorageUnavailable：{field}不是i64"));
+            .ok_or_else(not_i64);
     }
-    render_json(s, r)?
-        .view()
-        .as_i64()
-        .ok_or_else(|| format!("StorageUnavailable：{field}不是i64"))
+    render_json(s, r)?.view().as_i64().ok_or_else(not_i64)
+}
+pub(crate) fn read_i64(
+    s: &mut (impl super::audit_store::CodecRead + ?Sized),
+    r: sc::RefView<'_>,
+    field: &str,
+) -> Result<i64, String> {
+    read_i64_or(s, r, || format!("StorageUnavailable：{field}不是i64"))
 }
 pub(crate) fn read_text(
     s: &mut (impl super::audit_store::CodecRead + ?Sized),

@@ -210,6 +210,9 @@ impl<'capture> NativeFieldMemo<'capture> {
 }
 // Local adapter only; ordinary/Owned use the original scalar decoder.
 trait SourceFieldStore: CodecStore {
+    fn has_scalar_memo(&self) -> bool {
+        false
+    }
     fn decoded_scalar(&mut self, r: sc::RefView<'_>) -> Result<bj::JsonOwner, String> {
         scalar_value(self, r)
     }
@@ -264,16 +267,33 @@ impl<'names> SourceFields<'names> {
         s: &mut (impl SourceFieldStore + ?Sized),
         k: &str,
     ) -> Result<bj::TextValue, String> {
+        if s.codec_work().is_none() && s.allocation_budget().is_none() && !s.has_scalar_memo() {
+            let r = self.0.get(k).ok_or_else(|| err(format!("原件缺字段{k}")))?;
+            if r.kind() == Kind::String {
+                return bj::read_text(s, r);
+            }
+        }
         let value = self.scalar(s, k)?;
         let view = value.view();
         let text = view.as_str().ok_or_else(|| err(format!("{k}不是文本")))?;
         s.native_text(text)
     }
+    fn integer_or(
+        &self,
+        s: &mut (impl SourceFieldStore + ?Sized),
+        k: &str,
+        not_i64: impl FnOnce() -> String,
+    ) -> Result<i64, String> {
+        if s.codec_work().is_none() && s.allocation_budget().is_none() && !s.has_scalar_memo() {
+            let r = self.0.get(k).ok_or_else(|| err(format!("原件缺字段{k}")))?;
+            if r.kind() == Kind::Number {
+                return bj::read_i64_or(s, r, not_i64);
+            }
+        }
+        self.scalar(s, k)?.view().as_i64().ok_or_else(not_i64)
+    }
     fn integer(&self, s: &mut (impl SourceFieldStore + ?Sized), k: &str) -> Result<i64, String> {
-        self.scalar(s, k)?
-            .view()
-            .as_i64()
-            .ok_or_else(|| err(format!("{k}不是i64")))
+        self.integer_or(s, k, || err(format!("{k}不是i64")))
     }
 }
 
@@ -346,6 +366,16 @@ fn number<'a>(
     r: impl Into<sc::RefView<'a>>,
     k: &str,
 ) -> Result<i64, String> {
+    if s.codec_work().is_none() && s.allocation_budget().is_none() {
+        let f = field(s, r, k)?;
+        if f.kind() == Kind::Number {
+            return bj::read_i64_or(s, f.view(), || err(format!("{k}不是整数")));
+        }
+        return scalar_value(s, f.view())?
+            .view()
+            .as_i64()
+            .ok_or_else(|| err(format!("{k}不是整数")));
+    }
     scalar(s, r, k)?
         .view()
         .as_i64()
@@ -530,6 +560,9 @@ impl<'a, 'borrow, 'source, 'capture> ArrayAuditSource<'a, 'borrow, 'source, 'cap
     }
 }
 impl SourceFieldStore for ArrayAuditSource<'_, '_, '_, '_> {
+    fn has_scalar_memo(&self) -> bool {
+        self.fields.is_some()
+    }
     fn decoded_scalar(&mut self, r: sc::RefView<'_>) -> Result<bj::JsonOwner, String> {
         let eligible = self.full_arrays
             && !self.source.owned_codec_active()
@@ -2119,17 +2152,64 @@ fn audit_object_record_with_slots_preloaded(
         if tb02b::KINDS.contains(&kind.as_str()) {
             let contract = tb02b::contract_for_rule(producer.rule_revision())
                 .ok_or_else(|| err("新笔来源审计规则修订未声明"))?;
-            for (k, want) in [
-                ("schema_revision", contract.schema),
-                ("semantic_version", contract.semantic),
-                ("policy_version", contract.policy),
-                ("view_role", "main"),
-            ] {
-                if text(s, &payload, k)? != want {
-                    return Err(err("新笔载荷语义头不同"));
+            let fast_tb02b = if no_work && s.ordinary_unmetered_fast_qualified() {
+                const TB02B_PAYLOAD_FIELDS: [&str; 5] = [
+                    "policy_version",
+                    "schema_revision",
+                    "semantic_version",
+                    "slot",
+                    "view_role",
+                ];
+                let str_digest = |text: &str| -> NodeDigest {
+                    let b = text.as_bytes();
+                    let root = sc::bytes_root(b);
+                    let mut body = [0u8; 40];
+                    body[..8].copy_from_slice(&(b.len() as u64).to_be_bytes());
+                    body[8..].copy_from_slice(&root);
+                    sc::frame(sc::tag::STRING, &body)
+                };
+                if let Ok(pf) = s.lookup_subset_ref(payload.view(), &TB02B_PAYLOAD_FIELDS) {
+                    let ok = [
+                        ("schema_revision", contract.schema),
+                        ("semantic_version", contract.semantic),
+                        ("policy_version", contract.policy),
+                        ("view_role", "main"),
+                    ]
+                    .into_iter()
+                    .all(|(k, want)| {
+                        pf.get(k).is_some_and(|v| {
+                            v.kind() == Kind::String
+                                && v.extent() == Some(want.len() as u64)
+                                && v.digest().ok() == Some(str_digest(want))
+                        })
+                    });
+                    if ok {
+                        pf.get("slot").and_then(|v| v.digest().ok())
+                    } else {
+                        None
+                    }
+                } else {
+                    None
                 }
-            }
-            if digest(&field(s, &payload, "slot")?)?
+            } else {
+                None
+            };
+            let slot_digest = if let Some(d) = fast_tb02b {
+                d
+            } else {
+                for (k, want) in [
+                    ("schema_revision", contract.schema),
+                    ("semantic_version", contract.semantic),
+                    ("policy_version", contract.policy),
+                    ("view_role", "main"),
+                ] {
+                    if text(s, &payload, k)? != want {
+                        return Err(err("新笔载荷语义头不同"));
+                    }
+                }
+                digest(&field(s, &payload, "slot")?)?
+            };
+            if slot_digest
                 != super::history::hash_json_in_store(
                     s,
                     parsed
@@ -2234,11 +2314,7 @@ fn audit_shape_record(
         exact(&part, Kind::Object, 3)?;
         let part_fields = local_fields(s, &part, &["merged_index", "raw_refs", "dependency_refs"])?;
         let index = if let Some(fields) = &part_fields {
-            fields
-                .scalar(s, "merged_index")?
-                .view()
-                .as_i64()
-                .ok_or_else(|| err("merged_index不是整数"))?
+            fields.integer_or(s, "merged_index", || err("merged_index不是整数"))?
         } else {
             number(s, &part, "merged_index")?
         };
@@ -5350,6 +5426,49 @@ mod tests {
             error,
             "SourceAuditInvalid：见证raw_bars不是同cut真实原始成员"
         );
+    }
+
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[test]
+    fn fast_scalar_integer_and_number_preserve_source_audit_error_prefix() {
+        let mut nodes = sc::MemoryNodes::new();
+        let make_obj = |nodes: &mut sc::MemoryNodes, value: V| -> sc::ContentRef {
+            sc::write_value(nodes, &V::Object(vec![("merged_index".into(), value)]))
+                .unwrap()
+                .content_ref()
+        };
+        let k = "merged_index";
+        let ok_ref = make_obj(&mut nodes, V::Number(sc::NumberToken::parse("42").unwrap()));
+        let ok_fields = SourceFields::read_subset(&mut nodes, (&ok_ref).into(), &[k]).unwrap();
+        assert_eq!(ok_fields.integer(&mut nodes, k).unwrap(), 42);
+        assert_eq!(
+            ok_fields
+                .integer_or(&mut nodes, k, || err(format!("{k}不是整数")))
+                .unwrap(),
+            42
+        );
+        assert_eq!(number(&mut nodes, &ok_ref, k).unwrap(), 42);
+
+        for bad_val in [
+            V::Number(sc::NumberToken::parse("1.5").unwrap()),
+            V::Number(sc::NumberToken::parse("99999999999999999999999").unwrap()),
+            V::String("bad".into()),
+        ] {
+            let bad_ref = make_obj(&mut nodes, bad_val);
+            let bad_fields =
+                SourceFields::read_subset(&mut nodes, (&bad_ref).into(), &[k]).unwrap();
+            let int_err = bad_fields.integer(&mut nodes, k).unwrap_err();
+            assert!(int_err.starts_with("SourceAuditInvalid"));
+            assert_eq!(int_err, err(format!("{k}不是i64")));
+            let merged_err = bad_fields
+                .integer_or(&mut nodes, k, || err(format!("{k}不是整数")))
+                .unwrap_err();
+            assert!(merged_err.starts_with("SourceAuditInvalid"));
+            assert_eq!(merged_err, err(format!("{k}不是整数")));
+            let num_err = number(&mut nodes, &bad_ref, k).unwrap_err();
+            assert!(num_err.starts_with("SourceAuditInvalid"));
+            assert_eq!(num_err, err(format!("{k}不是整数")));
+        }
     }
 }
 

@@ -1379,7 +1379,7 @@ impl Runtime {
             store.inner.set_bypass_read_cache(false);
             let candidates = candidates?;
             store.inner.recheck_format().map_err(err)?;
-            let objects = object_index::plan_from_candidates(
+            let objects = object_index::plan_from_audited_candidates(
                 &mut store,
                 layout,
                 candidates,
