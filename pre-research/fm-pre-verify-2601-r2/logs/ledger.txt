@@ -1,0 +1,23 @@
+formalization.yaml 1 1 1
+formalization.yaml 2 1 1
+formalization.yaml 3 1 1
+formalization.yaml 4 1 1
+formalization.yaml 5 1 1
+formalization.yaml 6 1 1
+formalization.yaml 7 1 1
+formalization.yaml 8 1 1
+formalization.yaml 9 1 1
+formalization.yaml 10 5 5
+HISTORY.md 1 1 1
+HISTORY.md 2 1 1
+HISTORY.md 3 1 1
+HISTORY.md 4 1 1
+HISTORY.md 5 1 1
+HISTORY.md 6 1 1
+HISTORY.md 7 1 1
+HISTORY.md 8 1 1
+HISTORY.md 9 1 1
+HISTORY.md 10 5 5
+6b19dd4d8bb432b02abfa7053a1b18d7db622b29 [('B-1', 'history_revision'), ('B-4', 'history_revision'), ('B-11', 'history_revision'), ('B-18', 'history_revision')]
+5a6ab76810cb223acaecc37c12d44b7bb241a74c [('B-1', 'history_revision'), ('B-4', 'history_revision'), ('B-11', 'history_revision'), ('B-18', 'history_revision')]
+新补记全限定名 60

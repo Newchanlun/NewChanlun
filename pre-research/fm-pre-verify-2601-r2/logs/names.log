@@ -1,0 +1,437 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Chan.Defs.Alt.Seg : (P : Type u_1) → [LinearOrder P] → Type u_1
+@Chan.Defs.Alt.Seg.mapEmb : {P : Type u_1} →
+  {Q : Type u_2} →
+    [inst : LinearOrder P] →
+      [inst_1 : LinearOrder Q] → Chan.Defs.Path.OrderEmb P Q → Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Seg Q
+@Chan.Defs.Alt.Seg.mk : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Alt.Dir →
+      (range : Chan.Defs.Order.Bar P) →
+        Chan.Defs.Alt.Span →
+          (entry exit : P) →
+            range.lo ≤ entry ∧ entry ≤ range.hi → range.lo ≤ exit ∧ exit ≤ range.hi → Chan.Defs.Alt.Seg P
+@Chan.Defs.Alt.Seg.ofBounds : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Alt.Dir →
+      (r : Chan.Defs.Order.Bar P) →
+        Chan.Defs.Alt.Span → (_en _ex : P) → r.lo ≤ _en ∧ _en ≤ r.hi → r.lo ≤ _ex ∧ _ex ≤ r.hi → Chan.Defs.Alt.Seg P
+@Chan.Defs.Alt.dualSeg : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Seg Pᵒᵈ
+@Chan.Defs.Base.Segment.toSeg : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Base.Segment P → Chan.Defs.Alt.Seg P
+@Chan.Defs.Base.alternateRanges : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (d : Chan.Defs.Alt.Dir) →
+      List (Chan.Defs.Order.Bar P × Chan.Defs.Alt.Span) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }
+@Chan.Defs.Base.parseSegments : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.SegRuleConfig → List (Chan.Defs.Base.Pen P) → ℕ → Chan.Defs.Alt.AltSeq P
+@Chan.Defs.Center.firstShapeIndex? : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Center P → Chan.Defs.Alt.Dir → List (Chan.Defs.Alt.Seg P) → Option ℕ
+@Chan.Defs.Center.thirdAt : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Center P → Chan.Defs.Alt.Dir → List (Chan.Defs.Alt.Seg P) → ℕ → Bool
+@Chan.Defs.Center.thirdShapeAt : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Center P → Chan.Defs.Alt.Dir → List (Chan.Defs.Alt.Seg P) → ℕ → Bool
+Chan.Defs.Dynamics.ConsolDiv : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ → ℕ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.DivGeometry.confirmedCase? : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          List ℚ →
+            Chan.Defs.Alt.Dir →
+              Chan.Defs.Dynamics.ForceSpec →
+                Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+Chan.Defs.Dynamics.TrendEndCase.internalReversal : Chan.Defs.Dynamics.TrendEndCase
+Chan.Defs.Dynamics.trendEndClassify : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          List ℚ →
+            Chan.Defs.Alt.Dir →
+              Chan.Defs.Dynamics.ForceSpec →
+                Chan.Defs.Dynamics.ForceCompareMode → Chan.Defs.Dynamics.TrendEndCase → Bool
+@Chan.Defs.Level.BlockRule.coarsen : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    List (Chan.Defs.Alt.Seg P) → ℕ → ℕ → Chan.Defs.Level.CoarseDirPolicy → Option (Chan.Defs.Alt.Seg P)
+Chan.Defs.Level.GlobalPref : Type
+Chan.Defs.Level.GlobalPrefLaws : ({A : Type u_1} →
+    [inst : LinearOrder A] → Chan.Defs.Alt.AltSeq A → Chan.Defs.Level.GlobalPref) →
+  Prop
+@Chan.Defs.Level.IsCanonical : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.LevelTower r dir base → Bool
+@Chan.Defs.Level.IsGlobalCanonical : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.GlobalPref → Chan.Defs.Level.LevelTower r dir base → Prop
+@Chan.Defs.Level.IsGlobalCanonicalBy : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} →
+          (onBase : {A : Type u_1} → [inst : LinearOrder A] → Chan.Defs.Alt.AltSeq A → Chan.Defs.Level.GlobalPref) →
+            (Chan.Defs.Level.GlobalPrefLaws fun {A} [LinearOrder A] => onBase) →
+              Chan.Defs.Level.LevelTower r dir base → Prop
+@Chan.Defs.Level.IsLocalCanonical : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.LevelTower r dir base → Bool
+@Chan.Defs.Level.LevelTower.closingDir? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.LevelTower r dir base → ℕ → ℕ → Option Chan.Defs.Alt.Dir
+@Chan.Defs.Level.LocalCanonicalDecomp : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Level.BlockRule → Chan.Defs.Level.CoarseDirPolicy → Chan.Defs.Alt.AltSeq P → Type
+@Chan.Defs.Level.Stage.ascend : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Level.Stage P → Chan.Defs.Level.CoarseDirPolicy → List ℕ → Option (List ℕ × Chan.Defs.Level.Stage P)
+@Chan.Defs.Level.blockExtWithin : {P : Type u_1} → [inst : LinearOrder P] → ℕ → List (Chan.Defs.Alt.Seg P) → Bool
+Chan.Defs.Level.carryNineRule : Chan.Defs.Level.CarryNineParams → Chan.Defs.Level.BlockRule
+@Chan.Defs.Level.cleanNineAt : {P : Type u_1} → [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → ℕ → Bool
+Chan.Defs.Level.cleanSplitRule : Chan.Defs.Level.BlockRule
+@Chan.Defs.Level.earlyTimingPullback : {P : Type u_1} →
+  [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → ℕ → ℕ → Bool
+@Chan.Defs.Limits.CanonicalUniqueSpec : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Level.BlockRule →
+      Chan.Defs.Level.CoarseDirPolicy → (Chan.Defs.Path.History P → Chan.Defs.Alt.AltSeq P) → Prop
+@Chan.Defs.Signal.BreakoutRetest : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Alt.Dir →
+      Chan.Defs.Order.Bar P → List (Chan.Defs.Alt.Seg P) → ℕ → (ℕ → Option (P × P)) → Bool → Bool → Bool
+Chan.Defs.Signal.Decomposition : (P : Type u_1) → [LinearOrder P] → Type (u_1 + 1)
+@Chan.Defs.Signal.Decomposition.closingDir? : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Option Chan.Defs.Alt.Dir
+@Chan.Defs.Signal.Decomposition.ofTowerStage? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} →
+          Chan.Defs.Level.LevelTower r dir base →
+            (depth : ℕ) →
+              ((xs : List (Chan.Defs.Alt.Seg P)) →
+                  (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r depth xs marks)) →
+                Option (Chan.Defs.Signal.Decomposition P)
+@Chan.Defs.Signal.firstExit : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Center P → Chan.Defs.Alt.Dir → P → Bool
+@Chan.Defs.Signal.firstPoint : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Defs.Signal.thirdGeometry : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Proofs.CanonicalTower.run_of_localCanonical : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Defs.Level.IsLocalCanonical t = true →
+    Chan.Proofs.CanonicalTower.Run r dir 0 (Chan.Defs.Level.Stage.bottom base) t.cuts
+@Chan.Proofs.CanonicalTower.sameCuts_of_localCanonical : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P}
+  (a b : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Defs.Level.IsLocalCanonical a = true → Chan.Defs.Level.IsLocalCanonical b = true → a.sameCuts b
+@Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine : ∀ {P : Type u_1} [inst : LinearOrder P] (k : ℕ)
+  (xs : List (Chan.Defs.Alt.Seg P)) (past : List ℕ) (i j : ℕ),
+  Chan.Defs.Level.evalCleanSplitState xs past i = Chan.Defs.Level.CleanSplitState.fresh →
+    Chan.Defs.Level.isCleanNineUpgradeAt xs i = false →
+      Chan.Defs.Level.cleanSplitRule.rank k xs past i j =
+          (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default).rank k xs past i j ∧
+        Chan.Defs.Level.cleanSplitRule.confirmed k xs past i j =
+          (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default).confirmed k xs past i j
+@Chan.Proofs.CleanSplit.cleanSplit_eq_carry_tower_iff : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (dir : Chan.Defs.Level.CoarseDirPolicy) (base : Chan.Defs.Alt.AltSeq P)
+  (tCarry :
+    Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default) dir
+      base)
+  (tClean : Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule dir base)
+  {levels : List (Chan.Defs.Level.Stage P × List ℕ)} {top : Chan.Defs.Level.Stage P},
+  (↑tCarry).stages? = some (levels, top) →
+    ((↑tClean).cuts = (↑tCarry).cuts ↔
+      ∀ entry ∈ levels, ∀ i ∈ entry.2.dropLast, Chan.Defs.Level.isCleanNineUpgradeAt entry.1.items i = false)
+@Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ},
+      i < d.steps.length →
+        ∃ row,
+          ∃ (_ : t.cuts[n]? = some row) (hri : i < row.length) (hri1 : i + 1 < row.length) (h0 :
+            row[i] < base.items.length) (h1 : row[i + 1] - 1 < base.items.length),
+            row[i] < row[i + 1] ∧
+              Chan.Proofs.DirectionReadersDefs.readOpen d i = some base.items[row[i]].dir ∧
+                Chan.Proofs.DirectionReadersDefs.readClose d i = some base.items[row[i + 1] - 1].dir ∧
+                  (Chan.Proofs.DirectionReadersDefs.readOpen d i = Chan.Proofs.DirectionReadersDefs.readClose d i ↔
+                    (row[i + 1] - row[i]) % 2 = 1)
+@Chan.Proofs.DirectionReadersStructure.tower_seam_alternates : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ},
+      i + 1 < d.steps.length →
+        Chan.Proofs.DirectionReadersDefs.readClose d i =
+          Option.map Chan.Defs.Alt.Dir.flip (Chan.Proofs.DirectionReadersDefs.readOpen d (i + 1))
+Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end : ∀ (h : List ℚ)
+  (z : Chan.Defs.Center ℚ) (side : Chan.Defs.Alt.Dir) (c : Chan.Defs.Alt.Span) (lastPrice : ℚ),
+  h[c.last]? = some lastPrice →
+    (∀ (lo hi : ℚ),
+        Chan.Defs.Dynamics.DivGeometry.bounds? h c = some (lo, hi) →
+          Chan.Defs.Dynamics.DivGeometry.extremum side (lo, hi) = lastPrice) →
+      Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore h z side c = true →
+        Chan.Defs.Signal.firstExit z side lastPrice = true
+Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode : Type
+Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop : Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode
+Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith : Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode →
+  (rule : Chan.Defs.Level.BlockRule) →
+    Chan.Defs.Dynamics.DivAnalysis rule →
+      ℕ →
+        ℕ →
+          List ℚ →
+            List ℚ →
+              Chan.Defs.Alt.Dir →
+                Chan.Defs.Dynamics.ForceSpec →
+                  Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+@Chan.Proofs.TowerCloseout.carryNine_beforeCap_unconfirmed : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {p : Chan.Defs.Level.CarryNineParams} {xs : List (Chan.Defs.Alt.Seg P)} {past : List ℕ} {k i j seed : ℕ},
+  (Chan.Defs.Level.carryNineRule p).rank k xs past i j = some 0 →
+    Chan.Defs.Level.carrySeed? p xs (Chan.Defs.Level.carryStart p i) = some seed →
+      j < seed + 9 → (Chan.Defs.Level.carryNineRule p).confirmed k xs past i j = false
+@Chan.Proofs.TowerCloseout.carryNine_ordinary_unconfirmed : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {p : Chan.Defs.Level.CarryNineParams} {xs : List (Chan.Defs.Alt.Seg P)} {past : List ℕ} {k i j : ℕ},
+  (Chan.Defs.Level.carryNineRule p).rank k xs past i j = some 0 →
+    Chan.Defs.Level.atCarryCap p xs i j = false → (Chan.Defs.Level.carryNineRule p).confirmed k xs past i j = false
+@Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P} {dir : Chan.Defs.Level.CoarseDirPolicy}
+  (t : Chan.Defs.Level.LevelTower r dir base) (k : ℕ)
+  (cert : (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r k xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t k cert = some d → d.closingDir? = t.closingDir? k
+ChanTest.CleanSplitWitnesses.witness_nonclean_last_fail9 : (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items.length =
+    9 ∧
+  Chan.Defs.Level.nineAt (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 0 = true ∧
+    Chan.Defs.Center.CanSeedCenter (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 0 = true ∧
+      Chan.Defs.Center.CanSeedCenter (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 3 = true ∧
+        Chan.Defs.Center.CanSeedCenter (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 6 = false ∧
+          Chan.Defs.Level.cleanNineAt (↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9).items 0 = false ∧
+            (∃ tCarry, (↑tCarry).cuts = [[0, 9]]) ∧
+              (∀
+                  (tCarry :
+                    Chan.Defs.Level.LocalCanonicalDecomp
+                      (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+                      Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9),
+                  (↑tCarry).cuts = [[0, 9]]) ∧
+                (∃ tClean, (↑tClean).cuts = [[0, 9]]) ∧
+                  ∀
+                    (tClean :
+                      Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule
+                        Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wNonCleanLastFail9),
+                    (↑tClean).cuts = [[0, 9]]
+ChanTest.CleanSplitWitnesses.witness_over_nine_restart : (↑ChanTest.CleanSplitWitnesses.wOverNine12).items.length = 12 ∧
+  (∃ t12, (↑t12).cuts = [[0, 3, 6, 9]]) ∧
+    (∀
+        (t12 :
+          Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule
+            Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wOverNine12),
+        (↑t12).cuts = [[0, 3, 6, 9]]) ∧
+      (↑ChanTest.CleanSplitWitnesses.wOverNine15).items.length = 15 ∧
+        (∃ t15, (↑t15).cuts = [[0, 3, 6, 9]]) ∧
+          (∀
+              (t15 :
+                Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule
+                  Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wOverNine15),
+              (↑t15).cuts = [[0, 3, 6, 9]]) ∧
+            (↑ChanTest.CleanSplitWitnesses.wOverNine18).items.length = 18 ∧
+              (∃ t18, (↑t18).cuts = [[0, 3, 6, 9, 12, 15, 18]]) ∧
+                ∀
+                  (t18 :
+                    Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule
+                      Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wOverNine18),
+                  (↑t18).cuts = [[0, 3, 6, 9, 12, 15, 18]]
+ChanTest.CleanSplitWitnesses.witness_shortest_l0_diff9 : (↑ChanTest.CleanSplitWitnesses.wShortestL0Diff9).items.length =
+    9 ∧
+  Chan.Defs.Level.cleanNineAt (↑ChanTest.CleanSplitWitnesses.wShortestL0Diff9).items 0 = true ∧
+    Chan.Defs.Level.cleanSplitRule.rank 0 (↑ChanTest.CleanSplitWitnesses.wShortestL0Diff9).items [] 0 3 = some 2 ∧
+      Chan.Defs.Level.cleanSplitRule.confirmed 0 (↑ChanTest.CleanSplitWitnesses.wShortestL0Diff9).items [] 0 3 = true ∧
+        (∃ tCarry, (↑tCarry).cuts = [[0, 9]]) ∧
+          (∀
+              (tCarry :
+                Chan.Defs.Level.LocalCanonicalDecomp
+                  (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+                  Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wShortestL0Diff9),
+              (↑tCarry).cuts = [[0, 9]]) ∧
+            (∃ tClean, (↑tClean).cuts = [[0, 3, 6, 9]]) ∧
+              ∀
+                (tClean :
+                  Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule
+                    Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wShortestL0Diff9),
+                (↑tClean).cuts = [[0, 3, 6, 9]]
+ChanTest.CleanSplitWitnesses.witness_shortest_l1_diff13 : (↑ChanTest.CleanSplitWitnesses.wShortestL1Diff13).items.length =
+    13 ∧
+  (∃ tCarry, (↑tCarry).cuts = [[0, 9, 12]] ∧ (↑tCarry).cuts[1]? = none) ∧
+    (∀
+        (tCarry :
+          Chan.Defs.Level.LocalCanonicalDecomp (Chan.Defs.Level.carryNineRule Chan.Defs.Level.CarryNineParams.default)
+            Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wShortestL1Diff13),
+        (↑tCarry).cuts = [[0, 9, 12]] ∧ (↑tCarry).cuts[1]? = none) ∧
+      (∃ tClean, (↑tClean).cuts = [[0, 3, 6, 9, 12], [0, 9]] ∧ (↑tClean).cuts[1]? = some [0, 9]) ∧
+        ∀
+          (tClean :
+            Chan.Defs.Level.LocalCanonicalDecomp Chan.Defs.Level.cleanSplitRule
+              Chan.Defs.Level.CoarseDirPolicy.firstSegment ↑ChanTest.CleanSplitWitnesses.wShortestL1Diff13),
+          (↑tClean).cuts = [[0, 3, 6, 9, 12], [0, 9]] ∧ (↑tClean).cuts[1]? = some [0, 9]
+ChanTest.Closeout2320Regressions.w11d_gap_pullback_upgrades : ChanTest.Closeout2320Regressions.carryRule.rank 0
+    ChanTest.Closeout2320Regressions.w11dSteps [] 0 7 =
+  some 2
+ChanTest.Closeout2320Regressions.w16_breakout_retest_switches : ([false, true].all fun gap =>
+      [false, true].all fun act =>
+        !ChanTest.Closeout2320Regressions.breakoutTest gap act ChanTest.Closeout2320Regressions.twoGapSteps (22, 30)) =
+    true ∧
+  ChanTest.Closeout2320Regressions.breakoutTest true true ChanTest.Closeout2320Regressions.twoWickSteps (15, 18) =
+      false ∧
+    ChanTest.Closeout2320Regressions.breakoutTest true false ChanTest.Closeout2320Regressions.twoWickSteps (15, 18) =
+      true
+ChanTest.Fm2556ExtremeRefWitnesses.wit_all_four_not_implies_firstExit_endpoint : ChanTest.Fm2556ExtremeRefWitnesses.zOB.core =
+    { lo := 18, hi := 20, ordered := ChanTest.Fm2556ExtremeRefWitnesses.wK3._proof_3 } ∧
+  Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+        Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0
+        ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wOB =
+      true ∧
+    Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+          Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0
+          ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack Chan.Defs.Alt.Dir.up
+          ChanTest.Fm2556ExtremeRefWitnesses.wOB =
+        true ∧
+      Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+            Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierAndCover 0
+            ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556ExtremeRefWitnesses.wOB =
+          true ∧
+        Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+              Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.sinceTrendStart 0
+              ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack Chan.Defs.Alt.Dir.up
+              ChanTest.Fm2556ExtremeRefWitnesses.wOB =
+            true ∧
+          Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore
+                ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack ChanTest.Fm2556ExtremeRefWitnesses.zOB
+                Chan.Defs.Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.wOB.later =
+              true ∧
+            ChanTest.Fm2556ExtremeRefWitnesses.hOvershootBack[ChanTest.Fm2556ExtremeRefWitnesses.wOB.later.last]? =
+                some 19 ∧
+              Chan.Defs.Signal.firstExit ChanTest.Fm2556ExtremeRefWitnesses.zOB Chan.Defs.Alt.Dir.up 19 = false
+ChanTest.Fm2556InternalBranchWitnesses.confirmedWholeEntry : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          List ℚ →
+            Chan.Defs.Alt.Dir →
+              Chan.Defs.Dynamics.ForceSpec →
+                Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+ChanTest.Fm2556InternalBranchWitnesses.wit_b4_internal_vs_b1235_reverseThird : Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop ChanTest.Fm2556InternalBranchWitnesses.ruleW
+      ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0 ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10, 14]
+      Chan.Defs.Alt.Dir.up ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+    some Chan.Defs.Dynamics.TrendEndCase.internalReversal ∧
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.zStart ChanTest.Fm2556InternalBranchWitnesses.ruleW
+        ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0 ChanTest.Fm2556InternalBranchWitnesses.hEntryPre
+        [10, 14] Chan.Defs.Alt.Dir.up ChanTest.Fm2556InternalBranchWitnesses.entrySpec
+        Chan.Defs.Dynamics.ForceCompareMode.strict =
+      some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+    Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+          Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.trendSince
+          ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+          ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10, 14] Chan.Defs.Alt.Dir.up
+          ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+        some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+      Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+            Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStart
+            ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+            ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10, 14] Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+          some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+        Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+            Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.repeatOnly
+            ChanTest.Fm2556InternalBranchWitnesses.ruleW ChanTest.Fm2556InternalBranchWitnesses.analyseEntry 0 0
+            ChanTest.Fm2556InternalBranchWitnesses.hEntryPre [10, 14] Chan.Defs.Alt.Dir.up
+            ChanTest.Fm2556InternalBranchWitnesses.entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+          some Chan.Defs.Dynamics.TrendEndCase.reverseThird
+@Seg.mk : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Dir →
+      (range : Chan.Defs.Order.Bar P) →
+        Span → (entry exit : P) → range.lo ≤ entry ∧ entry ≤ range.hi → range.lo ≤ exit ∧ exit ≤ range.hi → Seg P
+@Chan.Defs.Base.parseSegments : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Base.SegRuleConfig → List (Chan.Defs.Base.Pen P) → ℕ → AltSeq P
+fun d => d.closingDir? : Decomposition ℤ → ℕ → Option Dir
+fun side zone xs cut prices =>
+  BreakoutRetest side zone xs cut prices true
+    false : Dir → Chan.Defs.Order.Bar ℤ → List (Seg ℤ) → ℕ → (ℕ → Option (ℤ × ℤ)) → Bool
+InternalScopeMode.prevStop : InternalScopeMode
+@firstShapeIndex? : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Center P → Dir → List (Seg P) → Option ℕ
+@thirdAt : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Center P → Dir → List (Seg P) → ℕ → Bool
+@thirdShapeAt : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Center P → Dir → List (Seg P) → ℕ → Bool
+confirmedCase? : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          List ℚ →
+            Dir →
+              Chan.Defs.Dynamics.ForceSpec →
+                Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+@run_of_localCanonical : ∀ {P : Type u_1} [inst : LinearOrder P] {r : Chan.Defs.Level.BlockRule}
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base : AltSeq P} (t : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Defs.Level.IsLocalCanonical t = true → Run r dir 0 (Chan.Defs.Level.Stage.bottom base) t.cuts
+@sameCuts_of_localCanonical : ∀ {P : Type u_1} [inst : LinearOrder P] {r : Chan.Defs.Level.BlockRule}
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base : AltSeq P} (a b : Chan.Defs.Level.LevelTower r dir base),
+  Chan.Defs.Level.IsLocalCanonical a = true → Chan.Defs.Level.IsLocalCanonical b = true → a.sameCuts b
+confirmedCaseWith : InternalScopeMode →
+  (rule : Chan.Defs.Level.BlockRule) →
+    Chan.Defs.Dynamics.DivAnalysis rule →
+      ℕ →
+        ℕ →
+          List ℚ →
+            List ℚ →
+              Dir →
+                Chan.Defs.Dynamics.ForceSpec →
+                  Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+fun z => z.start : Chan.Defs.Center ℤ → ℕ
+@parseSegments : {P : Type u_1} → [inst : LinearOrder P] → SegRuleConfig → List (Pen P) → ℕ → AltSeq P
+@alternateRanges : {P : Type u_1} →
+  [inst : LinearOrder P] → (d : Dir) → List (Chan.Defs.Order.Bar P × Span) → { seq // ∀ s ∈ seq.items.head?, s.dir = d }
+@Segment.toSeg : {P : Type u_1} → [inst : LinearOrder P] → Segment P → Seg P
+ConsolDiv : (rule : Chan.Defs.Level.BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → List ℚ → Dir → ForceSpec → ForceCompareMode → Bool
+trendEndClassify : (rule : Chan.Defs.Level.BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → TrendEndCase → Bool
+wit_b4_internal_vs_b1235_reverseThird : Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+      Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop ruleW analyseEntry 0 0 hEntryPre [10, 14]
+      Dir.up entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+    some Chan.Defs.Dynamics.TrendEndCase.internalReversal ∧
+  Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+        Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.zStart ruleW analyseEntry 0 0 hEntryPre [10, 14]
+        Dir.up entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+      some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+    Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+          Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.trendSince ruleW analyseEntry 0 0 hEntryPre
+          [10, 14] Dir.up entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+        some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+      Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+            Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStart ruleW analyseEntry 0 0 hEntryPre
+            [10, 14] Dir.up entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+          some Chan.Defs.Dynamics.TrendEndCase.reverseThird ∧
+        Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+            Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.repeatOnly ruleW analyseEntry 0 0 hEntryPre
+            [10, 14] Dir.up entrySpec Chan.Defs.Dynamics.ForceCompareMode.strict =
+          some Chan.Defs.Dynamics.TrendEndCase.reverseThird
