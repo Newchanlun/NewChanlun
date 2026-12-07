@@ -204,17 +204,17 @@ Refs #2565
 
 ## 七步闸门实测结果（独立检出）
 
-- 基线主干提交：`1a765c458489c366b772d5b1552de339d6bfac28`
-- 头提交 SHA：`2101ad0683a5095df94f3eff415718cfce903b6f`
+- 基线主干提交：`7839cd90b09f9342f091d49d69c942c249323b8e`
+- 头提交 SHA：`92bbdf8b5579e765a2d8ed9babf10deb2ab2ecba`
 - `git patch-id --stable`：`b5031a0abf0ba03a30c6efa6042579ac32c87bbe`
 - 退出码：`0`（`FM RESULT GREEN 七步全绿`）
 - 第 1 步 `precheck`：`GREEN`（`0.6s`，`role=proof`）
-- 第 2 步 `fetch`：`GREEN`（`3.5s`，受信 840 个文件，内容 93 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树）
-- 第 3 步 `auditor`：`GREEN`（`5.1s`，`sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369`）
+- 第 2 步 `fetch`：`GREEN`（`4.9s`，受信 840 个文件，内容 93 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树）
+- 第 3 步 `auditor`：`GREEN`（`4.7s`，`sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369`）
 - 第 4 步 `headers`：`GREEN`（`0.1s`，93 个文件头）
-- 第 5 步 `shape`：`GREEN`（`129.6s`，93 个文件分 27 组库导入，3373 条命令，119 个派生目标类节点；传递闭包 3423 个模块；1759 个外部模块通过 Lake 只读缓存核验）
-- 第 6 步 `build`：`GREEN`（`49.5s`，`lake build --wfail`，93 个模块均有产物，`.lake` 全部目录项合乎形状表）
-- 第 7 步 `env`：`GREEN`（`6.4s`，93 个模块，3562 条锁行，与基线 `statement-lock.json` 零差分）
+- 第 5 步 `shape`：`GREEN`（`128.2s`，93 个文件分 27 组库导入，3373 条命令，119 个派生目标类节点；传递闭包 3423 个模块；1759 个外部模块通过 Lake 只读缓存核验）
+- 第 6 步 `build`：`GREEN`（`49.1s`，`lake build --wfail`，93 个模块均有产物，`.lake` 全部目录项合乎形状表）
+- 第 7 步 `env`：`GREEN`（`6.5s`，93 个模块，3562 条锁行，与基线 `statement-lock.json` 零差分）
 
 ## 公理汇总与文档串引用核验
 
