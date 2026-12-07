@@ -1391,12 +1391,12 @@ jobs:
 
   # #1640 §2.3 第 3 层（产物机检）：不 strip 的生产增量 release 构建，nm 子串与禁串（固定＋自动抽取清单）零命中。
   #   Cargo.toml 的 release profile 不设 strip，符号表保留。
-  # #1875：原附于 rust-test-production-session 末尾串行执行（~110 s）；拆为独立作业后，因 rust-test-s-session 4 片
-  #   改为复用 rust-build-s-session-bin 释放 3 个 Wave-1 槽位，直接排入首批并发，保持 Cargo.toml 默认 release
-  #   opt-level=3 产物，只读复用 rust-test-s-session-extra-groups 在 main 预热的 release 第三方依赖缓存，同入 ci-ok / rust-green。
+  # #1875：保持 Cargo.toml 默认 release opt-level=3 产物，只读复用 rust-test-s-session-extra-groups 在 main 预热的
+  #   release 第三方依赖缓存，同入 ci-ok / rust-green；本作业 ~111 s 且无下游依赖，错峰排在 s-observer（~47–59 s）之后，
+  #   将 Wave-1 并发由 17 降至 16，避免 release-locks（~220 s）在 Wave-1 槽位竞争中排队；即使 s-observer 失败仍照常执行。
   rust-prod-artifact-hooks-1640:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    needs: [changes, s-observer]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
