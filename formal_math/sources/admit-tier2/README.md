@@ -4,7 +4,7 @@
 
 - 独立复核记录：R2 实物审基线 `9a903ba701`；R19b 终审 `origin/evidence/2336-fm09c-spec-r19b` @ `a5858b890939eb9858b0376e9a89c6ce8b7e1c92`（patch-id `eea04390a0ae2773f4b44b2c0eda50e1820f7d8f`）取得 `SPEC_VERDICT: PASS` 与 `BATCH1_VERDICT: PASS`（自测 `269/269`，规格第 86 行列为仓内自测的课行均有对应断言；R18 扫描全语料，未发现新的机械误收或误拒，49/49 个历史探针回放相符）。
 - 发布一致性：`batch-0001.jsonl` 与 R2（`9a903ba701`）及 R19b 过审的 `tier2_batch1.jsonl` 逐字节相同（SHA-256 `59bcf3041c5d94c92898759da793ae26e742c75944eea7131ab4ea1ea777610a`）；[DEFERRED.md](DEFERRED.md) 保留 R2/R19b 的全部四条退回记录，仅按三级目录调整博文相对路径；`check_tier2.py` 与 `selftest_tier2.py` 完整保留 R19b 全部规则与 269 项断言，仅将目录常量指向 `formal_math/sources/admit-tier2/`；全部文件摘要记于 [SHA256SUMS](SHA256SUMS)。
-- 受信边界：本次 `decl/` 入库不触碰 `formal_math/sources/admit/` 与 `formal_math/verification/`；Gate 11 新增独立钉选 `formal_math/verification/gate11/tier2_admit_identity.pin` 与读盘接线另走后续 `infra/` 受信步骤，接线前相关引用仍按二级使用。
+- 受信边界：本次 `decl/` 入库不触碰 `formal_math/sources/admit/` 与 `formal_math/verification/`；Gate 11 拟新增的独立钉选 `tier2_admit_identity.pin` 与读盘接线另走后续 `infra/` 受信步骤，接线前相关引用仍按二级使用。
 
 声明包与 Literal 取自主干 `9e658f8ed2a578e534bd7bb80ae3526a41069411`；判例取自 `origin/evidence/2324-kernel-cases` 的 `1febae9ef11e25d4c0df7372192ca77e6fc63589`。后者只读 `fm60a-kernel/kernel-cases.jsonl` 的 9 例、72 条陈述、80 处引文，不取隔离的建模稿或遗留格式。引用位置、作者片段和完整上下文锚点见 [首批增补表](batch-0001.jsonl)。
 

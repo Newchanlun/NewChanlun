@@ -91,7 +91,7 @@ python3 -I formal_math/sources/admit-tier2/selftest_tier2.py
 | --- | --- |
 | `fm09c-tier2/tier2_batch1.jsonl` | 历史 `evidence/` 送审草稿（与 R2 过审七条逐字节一致），永远不作准入来源。 |
 | `formal_math/sources/admit-tier2/batch-0001.jsonl` | R2/R19b 独立独审 PASS 后发布的第一批增补表（与 R2 `9a903ba701` 逐字节一致，SHA-256 `59bcf3041c5d94c92898759da793ae26e742c75944eea7131ab4ea1ea777610a`）。后续每批独立文件，保留相同 schema。不写入 `formal_math/sources/admit/`。 |
-| `formal_math/verification/gate11/tier2_admit_identity.pin` | 拟新增的独立钉选。只列已实物审 PASS 的发布文件，按规范路径记录普通文件模式和内容摘要；审查记录绑定具体发布行及审查报告。 |
+| `tier2_admit_identity.pin`（拟置于 Gate 11 目录） | 拟新增的独立钉选。只列已实物审 PASS 的发布文件，按规范路径记录普通文件模式和内容摘要；审查记录绑定具体发布行及审查报告。 |
 | `formal_math/sources/admit/`、`gate11/admit_identity.pin` | 原 790 条、该目录其余文件及现行身份钉选逐字不动。现行身份检查只认原目录和原语料，不把增补表塞进它，也不扩写原 pin。 |
 | `gate11/pinned_admit.sha256` | 原辅助工具的清单，逐字不动。不借它给 tier2 背书，不启用未过审的 `check_admit_table.py` 或 `report_citations.py`。 |
 
