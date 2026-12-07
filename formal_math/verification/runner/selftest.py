@@ -12,6 +12,7 @@
 须先 `source scripts/fm_env.sh`，并整体包在 `flock <lean.lock> guard.sh` 里跑。"""
 import errno
 import fcntl
+import hashlib
 import json
 import os
 import signal
@@ -936,6 +937,84 @@ if mode == "late-signal":
         return ok
     run.finish = finish
 steps = list(run.STEP_FUNCS)
+if mode.startswith("snapshot-diagnostic:"):
+    scenario = mode.split(":")[1]
+
+    def snapshot_diagnostic(ctx):
+        path = os.path.join(ctx.packages, "fixture")
+        optional = scenario in ("optional-missing", "optional-added")
+        run.open_package_snapshot(ctx, [])
+        if scenario.startswith("read-race"):
+            checks = iter((False, False, True))
+            changed = False
+
+            def remaining():
+                nonlocal changed
+                if changed and scenario == "read-race-deadline":
+                    raise run.Fault("AUDITOR", path, "测试：已到步骤截止时间")
+                # 首个数据块已读；换名不影响已经打开的 fd。
+                if next(checks, False):
+                    if scenario == "read-race-missing":
+                        os.unlink(path)
+                    else:
+                        os.replace(path + ".next", path)
+                    changed = True
+            run.pin_package_file(ctx, path, ctx.packages, remaining=remaining)
+        else:
+            run.pin_package_file(ctx, path, ctx.packages, optional=optional)
+            if scenario == "mtime":
+                st = os.stat(path)
+                os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
+            elif scenario in ("inode", "repin"):
+                os.replace(path + ".next", path)
+            elif scenario in ("size", "digest", "optional-added"):
+                st = os.stat(path) if scenario != "optional-added" else None
+                with open(path, "wb") as stream:
+                    stream.write(b"new contents" if scenario == "size" else b"abcd")
+                if st is not None:
+                    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+            elif scenario == "real":
+                os.unlink(path)
+                os.symlink("other", path)
+            else:
+                os.unlink(path)
+            if scenario == "repin":
+                run.pin_package_file(ctx, path, ctx.packages)
+            else:
+                run.check_package_snapshot(ctx)
+        return [], "未发现测试夹具的变化"
+
+    steps[1] = snapshot_diagnostic
+if mode.startswith("snapshot-directory:"):
+    scenario = mode.split(":")[1]
+
+    def snapshot_directory(ctx):
+        path = os.path.join(ctx.packages, "fixture")
+        if scenario.startswith("search"):
+            run.open_package_snapshot(ctx, [])
+            ctx.package_search_dirs[path] = (ctx.packages,
+                run.cache_directory_snapshot(path, ctx.packages, lambda: None))
+            if scenario == "search-inode":
+                os.rename(path, path + ".old")
+                os.mkdir(path)
+            elif scenario == "search-missing":
+                os.rmdir(path)
+            elif scenario == "search-present":
+                os.mkdir(path)
+            else:
+                os.unlink(path)
+                os.symlink("./target" if scenario == "search-links" else "other", path)
+        else:
+            run.open_package_snapshot(ctx, ["fixture"])
+            os.rename(path, path + ".old")
+            if scenario == "fixed-inode":
+                os.mkdir(path, mode=0o700)
+            elif scenario == "fixed-type":
+                open(path, "wb").close()
+        run.check_package_snapshot(ctx)
+        return [], "未发现测试目录的变化"
+
+    steps[1] = snapshot_directory
 if mode.startswith("snapshot-deadline:"):
     phase, target, expiry = mode.split(":")
     index = {"hash": 4, "shape": 4, "build": 5, "env": 6}[target]
@@ -3082,13 +3161,18 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
         # 用真实配置，不让 template().lakefile() 随新增的模块自动改 glob。
         paths = ("Chan.lean", "Chan/Smoke.lean", "ChanTest/Probe.lean", "ChanDyn/BuildAnchor.lean",
                  "ChanChallenge/BuildAnchor.lean", "ChanExplore/BuildAnchor.lean", "ChanExplore.lean")
-        real = {**trusted_files(), **{"formal_math/" + rel: read(os.path.join(FM, rel)) for rel in
-                                    (*CONFIG_NAMES, *paths, "statement-lock.json")}}
-        base = s.repo.commit(real)
         root = "formal_math/ChanExplore.lean"
+        # 只测真实配置的 glob；最小源码树不随主线探索库、声明锁一起增长。
+        real = {**trusted_files(), **{"formal_math/" + rel: read(os.path.join(FM, rel)) for rel in
+                                    (*CONFIG_NAMES, *paths)},
+                root: b"module\n\npublic import ChanExplore.BuildAnchor\n",
+                "formal_math/statement-lock.json": b"{}\n"}
+        base = s.repo.commit(real)
         head = s.repo.commit({**real, root: real[root] + b"\n-- Standalone proof-root change.\n"}, base)
         r = s.run("S74-real-lake-explore-root", head, base=base, keep=True)
         try:
+            if r["rc"] != 0:
+                return check("S74 真实 Lake 配置：7 个 .olean，七步全绿", False, r)
             lake = os.path.join(r["work"], "audited", ".lake", "build", "lib", "lean")
             mods = Path(r["work"], "step6", "mods.txt")
             dirs = mods.with_name("dirs.txt")
@@ -3532,8 +3616,9 @@ os.execv({real_git!r}, [{real_git!r}, *argv])
             with open(olean, "wb") as f:
                 f.write(data[:offset] + bytes([data[offset] ^ 1]) + data[offset + 1:])
             r = r19_shape("S82c-header", packages, pin, module)
-            ok = check("S82c .olean " + label + "改坏：不启动 Lake query 或形状审计",
-                       shape_cache_fault(r, "预编译 .olean 魔数、Lean 版本或 githash", lake=False), r) and ok
+            ok = check("S82c .olean " + label + "改坏：只读闭包先拒绝，不启动 Lake query 或形状审计",
+                       shape_cache_fault(r, "FM FAULT shape PACKAGES shape-closure "
+                                         "预编译产物魔数、Lean 版本或 githash", lake=False), r) and ok
         with open(olean, "wb") as f:
             f.write(data)
         r = r19_shape("S82c-post-closure", packages, pin, module, mode="cache-post-header",
@@ -5877,6 +5962,150 @@ else:
         return ok
 
     cases.append(("U25", u25))
+
+    def u26():
+        def observation(path):
+            if not path.exists():
+                return {"presence": "missing"}
+            st = path.stat()
+            return dict(presence="present", real=str(path.resolve()), dev=st.st_dev, ino=st.st_ino,
+                        size=st.st_size, mtime_ns=st.st_mtime_ns, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+
+        def matches(lines, label, expected):
+            if expected["presence"] == "missing":
+                return [row for row in lines if row.startswith(label)] == [label + " missing"]
+            meta = " ".join(f"{key}={expected[key]}" for key in ("dev", "ino", "size", "mtime_ns", "sha256"))
+            real = expected["real"].replace("\\", r"\x5c").replace("\n", r"\x0a")
+            chunks = [re.fullmatch(re.escape(label) + r"\.real\[(\d+)/(\d+)\]=(.*)", row)
+                      for row in lines if row.startswith(label + ".real")]
+            return (label + " present " + meta in lines and bool(chunks)
+                    and all(m and (int(m[1]), int(m[2])) == (i, len(chunks)) for i, m in enumerate(chunks, 1))
+                    and "".join(m[3] for m in chunks) == real)
+
+        ok = True
+        for scenario, diff in (
+            ("mtime", "mtime_ns"), ("inode", "ino"), ("size", "size,sha256"), ("digest", "sha256"),
+            ("required-missing", "presence"), ("optional-missing", "presence"), ("optional-added", "presence"),
+            ("real", "real"), ("repin", "ino"), ("read-race", "ino,mtime_ns,sha256"),
+            ("read-race-missing", "presence"), ("read-race-deadline", "ino,mtime_ns"),
+        ):
+            packages = Path(s.workdir("U26-" + scenario))
+            packages.mkdir()
+            path = packages / "fixture"
+            stamp = 1_700_000_002_000_000_000
+            if scenario == "real":
+                # 真实路径跨过 LIMIT，且含可打断行协议的字符；改向同 inode 的另一个名称。
+                other = packages / "other"
+                other.write_bytes(b"old!")
+                nested = packages.joinpath(*(["long" * 34] * 3), "line\n\\end")
+                nested.parent.mkdir(parents=True)
+                os.link(other, nested)
+                path.symlink_to(nested.relative_to(packages))
+            elif scenario != "optional-added":
+                path.write_bytes(b"old!")
+                os.utime(path, ns=(stamp, stamp))
+            if scenario in ("inode", "repin", "read-race", "read-race-deadline"):
+                other = packages / "fixture.next"
+                race = scenario.startswith("read-race")
+                other.write_bytes(b"abcd" if race else b"old!")
+                later = stamp + 2_000_000_000 if race else stamp
+                os.utime(other, ns=(later, later))
+            before = observation(path)
+            r = s.run("U26", s.lite_base, lite=True, packages=str(packages), mode="snapshot-diagnostic:" + scenario)
+            after = observation(path)
+            if scenario == "read-race-deadline":
+                after["sha256"] = "unavailable"
+            fields = list(before) if before["presence"] == after["presence"] else ["presence"]
+            actual = ",".join(k for k in fields if before[k] != after[k] and after[k] != "unavailable")
+            assert actual == diff, (scenario, actual)
+            prefix = "FM LOG package-snapshot "
+            lines = [row[len(prefix):] for row in r["err"].splitlines() if row.startswith(prefix)]
+            good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and last_step(r) == "fetch"
+                    and "FM RESULT FAULT fetch PACKAGES\n" in r["out"]
+                    and f"FM FAULT fetch PACKAGES {s.runner['safe'](path)} " in r["err"]
+                    and [row for row in lines if row.startswith("diff=")] == [f"diff=[{diff}]"]
+                    and matches(lines, "first", before) and matches(lines, "reread", after)
+                    and not any("…[截断," in row for row in lines))
+            ok = check(f"U26 {scenario}：完整快照和精确差异，PACKAGES 退 2", good, r) and ok
+        return ok
+
+    cases.append(("U26", u26))
+
+    def u27():
+        def directory(path):
+            if not path.exists():
+                return "missing"
+            st = path.lstat()
+            return f"present mode={st.st_mode:#o} is_dir={str(stat.S_ISDIR(st.st_mode)).lower()} dev={st.st_dev} ino={st.st_ino}"
+
+        def search(path):
+            if not path.exists():
+                return "missing"
+            st = path.stat()
+            return f"present dev={st.st_dev} ino={st.st_ino}"
+
+        def text_matches(lines, key, value):
+            pattern = re.escape(key) + r"\[(\d+)/(\d+)\]=(.*)"
+            chunks = [re.fullmatch(pattern, row) for row in lines if row.startswith(key + "[")]
+            return (bool(chunks)
+                    and all(m and (int(m[1]), int(m[2])) == (i, len(chunks)) for i, m in enumerate(chunks, 1))
+                    and "".join(m[3] for m in chunks) == value)
+
+        ok = True
+        for scenario, diff in (
+            ("search-inode", "ino"), ("search-missing", "presence"), ("search-present", "presence"),
+            ("search-links", "links"), ("search-retarget", "current,links,ino"),
+            ("fixed-inode", "mode,ino"), ("fixed-type", "mode,is_dir,ino"), ("fixed-missing", "presence"),
+        ):
+            packages = Path(s.workdir("U27-" + scenario))
+            packages.mkdir()
+            path = packages / "fixture"
+            is_search = scenario.startswith("search")
+            if scenario == "search-links":
+                (packages / "leaf").mkdir()
+                (packages / "target").symlink_to("leaf")
+                path.symlink_to("target")
+            elif scenario == "search-retarget":
+                nested = Path(*(["long" * 37] * 3), "target")
+                (packages / nested).mkdir(parents=True)
+                (packages / "other").mkdir()
+                path.symlink_to(nested)
+            elif scenario != "search-present":
+                path.mkdir()
+                path.chmod(0o755)
+            metadata = search if is_search else directory
+            def links():
+                if not path.is_symlink():
+                    return []
+                rows = [(str(path), os.readlink(path))]
+                if scenario == "search-links":
+                    rows.append((str(packages / "target"), os.readlink(packages / "target")))
+                return rows
+
+            before, before_real = metadata(path), str(path.resolve())
+            before_links = links()
+            if scenario == "search-retarget":
+                assert len(before_real) > 400 and len(before_links[0][1]) > 400
+            r = s.run("U27", s.lite_base, lite=True, packages=str(packages), mode="snapshot-directory:" + scenario)
+            prefix = "FM LOG " + ("package-search-snapshot " if is_search else "package-dir-snapshot ")
+            lines = [row[len(prefix):] for row in r["err"].splitlines() if row.startswith(prefix)]
+            good = (r["rc"] == 2 and r["faults"] == ["PACKAGES"] and r["steps"][-1] == ("2", "fetch", "FAULT")
+                    and "FM RESULT FAULT fetch PACKAGES\n" in r["out"]
+                    and f"FM FAULT fetch PACKAGES {s.runner['safe'](path)} " in r["err"]
+                    and [row for row in lines if row.startswith("diff=")] == [f"diff=[{diff}]"]
+                    and f"first {before}" in lines and f"reread {metadata(path)}" in lines
+                    and not any("…[截断," in row for row in lines))
+            if is_search:
+                for label, real, chain in (("first", before_real, before_links), ("reread", str(path.resolve()), links())):
+                    good = (good and text_matches(lines, label + ".current", real)
+                            and f"{label}.links={len(chain)}" in lines)
+                    for i, (link, target) in enumerate(chain, 1):
+                        good = (good and text_matches(lines, f"{label}.links.{i}.path", link)
+                                and text_matches(lines, f"{label}.links.{i}.target", target))
+            ok = check(f"U27 {scenario}：目录快照完整且 PACKAGES 退 2", good, r) and ok
+        return ok
+
+    cases.append(("U27", u27))
     return cases
 
 

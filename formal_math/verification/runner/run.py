@@ -1217,14 +1217,14 @@ def open_package_snapshot(ctx, packages):
         root = os.open(path, flags)
         ctx.package_fds.append(root)
         fcntl.flock(root, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        ctx.package_dirs[path] = root
+        ctx.package_dirs[path] = root, os.fstat(root)
         for name in packages:
             path = os.path.join(ctx.packages, name)
             if not os.path.isdir(path) or os.path.islink(path):
                 raise Fault("PACKAGES", path, "依赖包必须是真实目录")
             fd = os.open(name, flags, dir_fd=root)
             ctx.package_fds.append(fd)
-            ctx.package_dirs[path] = fd
+            ctx.package_dirs[path] = fd, os.fstat(fd)
     except BlockingIOError as e:
         raise Fault("PACKAGES", path, "依赖缓存正被独占，无法取得共享锁") from e
     except OSError as e:
@@ -1235,16 +1235,89 @@ def file_stamp(st):
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns
 
 
-def cache_fingerprint(path, boundary, *, optional=False, remaining=None):
+def snapshot_line(tag, line):
+    err = emit(2, "LOG", tag, line)
+    if err is not None and STATE["output"] is None:
+        STATE["output"] = (2, err)
+
+
+def snapshot_text(tag, key, value):
+    """长路径分段走 safe()，留出字段名和段号的空间。"""
+    width = LIMIT // 2
+    total = (len(value) + width - 1) // width
+    for index in range(total):
+        snapshot_line(tag, f"{key}[{index + 1}/{total}]={value[index * width:(index + 1) * width]}")
+
+
+def log_package_file(first, reread, extra_diff=()):
+    """记录完整指纹。"""
+    tag = "package-snapshot"
+
+    def fields(fingerprint):
+        real, stamp, digest = fingerprint
+        return dict(zip(("real", "dev", "ino", "size", "mtime_ns", "sha256"),
+                        (real, *stamp, digest.hex() if digest is not None else None)))
+
+    prior = fields(first) if first is not None else None
+    current = fields(reread) if reread is not None else None
+    if prior is None or current is None:
+        diff = ["presence"] if prior != current else []
+    else:
+        diff = [key for key in prior if current[key] is not None and prior[key] != current[key]]
+    snapshot_line(tag, "diff=[%s]" % ",".join((*diff, *extra_diff)))
+    for label, values in (("first", prior), ("reread", current)):
+        if values is None:
+            snapshot_line(tag, label + " missing")
+            continue
+        meta = " ".join(f"{key}={value if value is not None else 'unavailable'}"
+                        for key, value in values.items() if key != "real")
+        snapshot_line(tag, f"{label} present {meta}")
+        snapshot_text(tag, label + ".real", values["real"] if values["real"] is not None else "unavailable")
+
+
+def directory_stamp_diff(first, reread, names):
+    if first is None or reread is None:
+        return ["presence"] if first != reread else []
+    return [key for key, old, new in zip(names, first, reread) if old != new]
+
+
+def log_package_dir(first, reread):
+    def stamp(st):
+        return None if st is None else (st.st_mode, stat.S_ISDIR(st.st_mode), st.st_dev, st.st_ino)
+
+    tag = "package-dir-snapshot"
+    first, reread = stamp(first), stamp(reread)
+    diff = directory_stamp_diff(first, reread, ("mode", "is_dir", "dev", "ino"))
+    snapshot_line(tag, "diff=[%s]" % ",".join(diff))
+    for label, state in (("first", first), ("reread", reread)):
+        if state is None:
+            snapshot_line(tag, label + " missing")
+        else:
+            mode, is_dir, dev, ino = state
+            snapshot_line(tag, f"{label} present mode={mode:#o} is_dir={str(is_dir).lower()} dev={dev} ino={ino}")
+
+
+def log_package_search_dir(first, reread):
+    tag = "package-search-snapshot"
+    diff = [key for key, old, new in zip(("current", "links"), first, reread) if old != new]
+    diff.extend(directory_stamp_diff(first[2], reread[2], ("dev", "ino")))
+    snapshot_line(tag, "diff=[%s]" % ",".join(diff))
+    for label, (current, links, stamp) in (("first", first), ("reread", reread)):
+        state = "missing" if stamp is None else f"present dev={stamp[0]} ino={stamp[1]}"
+        snapshot_line(tag, f"{label} {state}")
+        snapshot_text(tag, label + ".current", current)
+        snapshot_line(tag, f"{label}.links={len(links)}")
+        for i, (path, target) in enumerate(links.items(), 1):
+            snapshot_text(tag, f"{label}.links.{i}.path", path)
+            snapshot_text(tag, f"{label}.links.{i}.target", target)
+
+
+def cache_fingerprint(path, boundary, *, optional=False, remaining=None, previous=None):
     if remaining is not None:
         remaining()
-    try:
-        try:
-            real = os.path.realpath(path, strict=True)
-        except FileNotFoundError:
-            if optional and not os.path.lexists(path):
-                return None
-            raise
+
+    @contextmanager
+    def read_file(real):
         if not inside(real, boundary):
             raise Fault("PACKAGES", path, "缓存文件解析到包外")
         with os.fdopen(os.open(real, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
@@ -1260,17 +1333,55 @@ def cache_fingerprint(path, boundary, *, optional=False, remaining=None):
                     break
                 hasher.update(chunk)
             digest = hasher.digest()
-            if file_stamp(st) != file_stamp(os.stat(path)):
+            yield real, file_stamp(st), digest
+
+    def checked_read(real):
+        with read_file(real) as first:
+            try:
+                stamp = file_stamp(os.stat(path))
+            except FileNotFoundError as e:
+                log_package_file(first, None)
+                raise Fault("PACKAGES", path, "无法读取缓存文件指纹：%s" % type(e).__name__) from e
+            if first[1] != stamp:
+                # 漂移已确定。仅当一次诊断补读仍与复读印记一致，才给它配摘要。
+                real, digest = None, None
+                try:
+                    resolved = os.path.realpath(path, strict=True)
+                    if file_stamp(os.stat(resolved)) == stamp:
+                        real = resolved
+                        with read_file(real) as (_, observed, hashed):
+                            if (observed == stamp == file_stamp(os.stat(path))
+                                    and real == os.path.realpath(path, strict=True)):
+                                digest = hashed
+                except (Fault, OSError):
+                    pass  # 元数据已观察到；摘要若不可得，不覆盖原有 PACKAGES 故障。
+                log_package_file(first, (real, stamp, digest))
                 raise Fault("PACKAGES", path, "读取时缓存文件发生变化")
-        return real, file_stamp(st), digest
+            return first
+
+    try:
+        try:
+            real = os.path.realpath(path, strict=True)
+        except FileNotFoundError:
+            if optional and not os.path.lexists(path):
+                return None
+            raise
+        return checked_read(real)
     except OSError as e:
+        if isinstance(e, FileNotFoundError) and previous is not None:
+            log_package_file(previous, None)
         raise Fault("PACKAGES", path, "无法读取缓存文件指纹：%s" % type(e).__name__) from e
 
 
 def pin_package_file(ctx, path, boundary, *, optional=False, remaining=None):
-    fingerprint = cache_fingerprint(path, boundary, optional=optional, remaining=remaining)
+    previous = ctx.package_files.get(path)
+    fingerprint = cache_fingerprint(path, boundary, optional=optional, remaining=remaining,
+                                    previous=previous[2] if previous is not None else None)
     entry = boundary, optional, fingerprint
-    if ctx.package_files.setdefault(path, entry) != entry:
+    recorded = ctx.package_files.setdefault(path, entry)
+    if recorded != entry:
+        extra_diff = tuple(key for key, old, new in zip(("boundary", "optional"), recorded, entry) if old != new)
+        log_package_file(recorded[2], fingerprint, extra_diff)
         raise Fault("PACKAGES", path, "依赖缓存文件在审阅期间发生变化")
     return fingerprint
 
@@ -1328,19 +1439,26 @@ def check_package_snapshot(ctx, remaining=None):
         remaining = lambda: None
     remaining()
     check_mount_snapshot(ctx)
-    for path, fd in ctx.package_dirs.items():
+    for path, (fd, first) in ctx.package_dirs.items():
         remaining()
         try:
             current, pinned = os.lstat(path), os.fstat(fd)
         except OSError as e:
+            if isinstance(e, FileNotFoundError):
+                log_package_dir(first, None)
             raise Fault("PACKAGES", path, "依赖缓存目录已不可达") from e
         if not stat.S_ISDIR(current.st_mode) or (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino):
+            log_package_dir(first, current)
             raise Fault("PACKAGES", path, "依赖缓存目录在审阅期间被替换")
     for path, (boundary, expected) in ctx.package_search_dirs.items():
-        if cache_directory_snapshot(path, boundary, remaining) != expected:
+        current = cache_directory_snapshot(path, boundary, remaining)
+        if current != expected:
+            log_package_search_dir(expected, current)
             raise Fault("PACKAGES", path, "Lake 缓存目录在审阅期间改向或被替换")
     for path, (boundary, optional, expected) in ctx.package_files.items():
-        if cache_fingerprint(path, boundary, optional=optional, remaining=remaining) != expected:
+        current = cache_fingerprint(path, boundary, optional=optional, remaining=remaining, previous=expected)
+        if current != expected:
+            log_package_file(expected, current)
             raise Fault("PACKAGES", path, "依赖缓存文件在审阅期间发生变化")
 
 
