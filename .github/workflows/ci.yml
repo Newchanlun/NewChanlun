@@ -820,10 +820,10 @@ jobs:
 
   # #1875：完整 s_capture_native_testonly --bin（不含 s_native_delta_subset_testonly）以 -O0 编译并打包实二进制，
   #   供下方 rust-test-s-native-coverage 现场解包并实时 --list 三方二进制，机械断言「base <= full（未删任何基线测试）」
-  #   且「full - base == subset - base（增量集合 100% 逐条覆盖，无遗漏）」。错峰排在 rust-build-s-economic-bin 之后，
-  #   避免与 rust-check-s-incremental 争抢 s-observer 后的 Wave-2 槽位，且于 ~+165s 收尾、仍早于 rust-test-s-native-coverage。
+  #   且「full - base == subset - base（增量集合 100% 逐条覆盖，无遗漏）」。与无下游的 s-fields-native-1488-lib 互换 Wave-2 触发，
+  #   排在 s-observer（~49 s）之后提前完成，消除 rust-test-s-native-coverage 末尾等待（PR #2587 曾拖至 +236s）。
   rust-build-s-native-list:
-    needs: [changes, rust-build-s-economic-bin]
+    needs: [changes, s-observer]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: rust-build-s-native-list
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
@@ -1886,9 +1886,9 @@ jobs:
   #   （debug-assertions/overflow-checks 与第三方 -O2 保持不变，全部 23 条 lib 锁运行 < 1s），
   #   在 push main 写入 1488-native-deps-v1 并在 PR 只读恢复；两作业并集（80 bin + 23 lib）逐条等于原单作业全部 103 锁。
   s-fields-native-1488-lib:
-    # #1875：错峰排在 s-observer（~48 s）之后，释放 Wave-1 槽位给 rust-build-s-session-bin / s-sequence-1488；
-    #   本作业 ~79 s，错峰后于 ~+135 s 收尾、不入关键路径；即使 s-observer 失败仍照常执行。
-    needs: [changes, s-observer]
+    # #1875：与带下游覆盖门的 rust-build-s-native-list 互换 Wave-2 触发，错峰排在 rust-build-s-economic-bin（~75 s）之后；
+    #   本作业无下游（仅汇入 ci-ok/rust-green），约 67 s 收尾不入关键路径；即使上游失败仍照常执行。
+    needs: [changes, rust-build-s-economic-bin]
     if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.rust == 'true'
     name: "#1488 固定字段共享核 (Native lib)"
     runs-on: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && 'boat-large/from=hc-ci-slim' || 'ubuntu-latest' }}
