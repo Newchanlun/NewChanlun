@@ -32,16 +32,18 @@ BODY_BOUNDARY = {
 }
 STAMP = r"[0-9]{4}-[0-9]{2}-[0-9]{2}\s+[0-9]{2}:[0-9]{2}:[0-9]{2}"
 PAREN_STAMP = rf"[（(]{STAMP}[）)]"
-POST_STAMP_LINE = rf"(?:{PAREN_STAMP}|{STAMP}[）)])"
+POST_META = r"(?:缠中说禅|标签\s*[:：]|分类\s*[:：]|本帖最后由)"
+POST_STAMP_LINE = rf"(?:{PAREN_STAMP}(?:\s*{POST_META}.*)?|{STAMP}[）)])"
 ANSWER_MARK = re.compile(r"[=＝]{2,}")
 AUTHOR_HEAD = re.compile(
     rf"(?:-{{3,}}\s*)?缠中说禅(?:\s*[:：]\s*{STAMP}|\s*[:：]\s*$|\s*{STAMP}|\s*{PAREN_STAMP})"
 )
-DATED_HEAD = re.compile(rf".+?{PAREN_STAMP}(?:\s*(?:缠中说禅|分类\s*[:：]).*)?$")
+DATED_HEAD = re.compile(rf".+?{PAREN_STAMP}(?:\s*{POST_META}.*)?$")
 COMMENTARY_HEAD = re.compile(rf"每日解盘\s*{PAREN_STAMP}")
 READER_HEAD = re.compile(
-    rf"(?:{STAMP}\s*)?(?:\[?匿名\]|(?!{STAMP})[^\s（(]{{1,24}}\s*{STAMP})"
+    rf"(?:{STAMP}\s*)?(?:\[*匿名\]|(?!{STAMP}|缠中说禅\s*[:：]?\s*{STAMP})[^\s（(]{{1,24}}\s*{STAMP})"
 )
+MERGED_BOUNDARY = re.compile(rf"{PAREN_STAMP}\s*[-－*＊=＝+＋]{{4,}}")
 RULE_PREFIX = re.compile(r"^[-－=＝+＋*＊]{3,}")
 DASH_TURN = re.compile(r"^[-－]{3,}\s*\S")
 SECTION_HEAD = re.compile(r"(?:#{1,6}\s+\S.*|(?:-{3,}\s*)?(?:附录|提问\s*回复|回复)[：:]?\s*-*)$")
@@ -179,10 +181,23 @@ def inline_reader(text):
     return tail if tail and READER_HEAD.match(tail) else ""
 
 
+def merged_reader_tail(text):
+    matched = MERGED_BOUNDARY.search(text)
+    if not matched:
+        return ""
+    tail = text[matched.end():].lstrip()
+    if tail and (READER_HEAD.match(tail) or re.match(STAMP, tail)):
+        return tail
+    return ""
+
+
 def reader_anchor_tail(text):
     tail = inline_reader(text)
     if tail:
         return tail
+    merged = merged_reader_tail(text)
+    if merged:
+        return merged
     stamp = re.match(rf"{STAMP}\s*", text)
     if stamp:
         rest = text[stamp.end():].lstrip()
@@ -216,6 +231,40 @@ def answer_marks(text):
     return list(ANSWER_MARK.finditer(text))
 
 
+def turn_answer_start(text):
+    marks = answer_marks(text)
+    if not marks:
+        return False
+    prefix = text[:marks[0].start()]
+    if not prefix.strip():
+        return True
+    # 问句内转引前文旧问旧答（如 044:229 在首时间戳后嵌套另一时间戳或匿名署名+等号），不视为本轮作者答语开始。
+    after_open_stamp = re.sub(rf"^\s*{STAMP}\s*", "", prefix)
+    if re.search(STAMP, after_open_stamp) or "[匿名]" in after_open_stamp:
+        return False
+    return True
+
+
+def commentary_line_intrusion(source, line, first, stamp_digits):
+    text = source[line - 1].strip()
+    if not text:
+        return False
+    if (reader_head(source, line) or inline_reader(text) or dash_turn_text(text)
+            or answer_marks(text) or MERGED_BOUNDARY.search(text) or "[匿名]" in text):
+        return True
+    if line > first and RULE_PREFIX.match(text):
+        return True
+    leading = re.match(STAMP, text) if line > first else None
+    if leading:
+        prev = next(
+            (source[j - 1].strip() for j in range(line - 1, max(0, line - 3), -1) if source[j - 1].strip()),
+            "",
+        )
+        if not (AUTHOR_HEAD.match(prev) or prev == "缠中说禅" or (line <= first + 2 and leading.group() == stamp_digits)):
+            return True
+    return False
+
+
 def next_boundary(source, target):
     for line in range(target + 1, len(source) + 1):
         text = source[line - 1].strip()
@@ -227,6 +276,8 @@ def next_boundary(source, target):
         switches = answer_marks(text)
         if switches:
             return line, switches[0].group()
+        if MERGED_BOUNDARY.search(text):
+            return line, text
     return len(source) + 1, "EOF"
 
 
@@ -289,6 +340,8 @@ def check_context(context, source, target, zone, after_body, body_boundary):
     require(not switches or (zone == "qa" and len(switches) == 1
                              and not target_text[:switches[0].start()].strip()),
             "问答同行或不明确的分隔不得进入作者区间")
+    require(not MERGED_BOUNDARY.search(target_text),
+            "含合并换帖或换轮边界的原行不得直接进入作者区间")
     if zone == "qa":
         questions, separators = roles.get("questioner", []), roles.get("answer_separator", [])
         require(len(questions) == len(separators) == 1, "答疑须锚定一个问者和一个问答分隔符")
@@ -313,14 +366,18 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         readers, in_answer = [], False
         for i in range(enclosing_start, target + 1):
             line_text = source[i - 1]
-            if reader_head(source, i) or inline_reader(line_text.strip()):
+            stripped = line_text.strip()
+            if reader_head(source, i) or inline_reader(stripped):
                 readers.append(i)
                 in_answer = False
             elif in_answer and dash_turn_text(line_text):
                 readers.append(i)
                 in_answer = False
-            if answer_marks(line_text):
+            if turn_answer_start(line_text):
                 in_answer = True
+            if merged_reader_tail(stripped):
+                readers.append(i)
+                in_answer = False
         require((not readers or readers[-1] == question)
                 and (readers or first == enclosing_start)
                 and not any(answer_marks(line) or dash_turn_text(line) for line in source[separator:target]),
@@ -349,14 +406,16 @@ def check_context(context, source, target, zone, after_body, body_boundary):
                 and source[first - 1].lstrip().startswith(title),
                 "section_anchor 须锚定本帖的可见帖头")
         inline_date = stamp_line == first and re.fullmatch(PAREN_STAMP, stamp)
-        separate_date = first < stamp_line <= first + 2 and re.fullmatch(POST_STAMP_LINE, stamp) and (
-            stamp == following_text(source, first) == source[stamp_line - 1].strip()
+        date_line = source[stamp_line - 1].strip()
+        separate_date = first < stamp_line <= first + 2 and re.fullmatch(POST_STAMP_LINE, date_line) and (
+            date_line == following_text(source, first)
+            and re.fullmatch(POST_STAMP_LINE, stamp)
+            and date_line.startswith(stamp)
         )
         require(inline_date or separate_date, "独立帖日期须来自帖头同行或紧随其后的独立日期行")
-        require(not any(reader_head(source, i) or inline_reader(source[i - 1].strip())
-                        or dash_turn_text(source[i - 1]) or answer_marks(source[i - 1])
-                        for i in range(first, target + 1)),
-                "section_anchor 到摘句之间不得跨入可见问答轮")
+        stamp_digits = re.search(STAMP, stamp).group()
+        require(not any(commentary_line_intrusion(source, i, first, stamp_digits) for i in range(first, target + 1)),
+                "section_anchor 到摘句之间不得跨入可见问答轮或合并边界")
         require(stamp_line <= target, "帖头与日期须在摘句之前")
         if first == target:
             heading = COMMENTARY_HEAD.match(target_text.lstrip())
