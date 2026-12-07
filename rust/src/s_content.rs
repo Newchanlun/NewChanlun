@@ -5415,6 +5415,33 @@ impl TemplateTaint {
     }
 }
 
+enum ByteStep {
+    Enter {
+        digest: NodeDigest,
+        utf8: Utf8State,
+        num: NumState,
+    },
+    Right {
+        digest: NodeDigest,
+    },
+    Combine {
+        digest: NodeDigest,
+        n: u64,
+        utf8: Utf8State,
+        num: NumState,
+    },
+}
+
+enum ElemStep {
+    Enter(NodeDigest),
+    Combine { digest: NodeDigest, n: u64 },
+}
+
+enum FieldStep {
+    Enter(NodeDigest),
+    Combine { digest: NodeDigest, n: u64 },
+}
+
 struct Verifier<'a, 'capture> {
     source: CodecContext<'a, 'capture>,
     #[cfg(feature = "s_incremental")]
@@ -5439,6 +5466,13 @@ struct Verifier<'a, 'capture> {
     key_cmp: WorkMap<(NodeDigest, NodeDigest), std::cmp::Ordering, WorkBuildHasher>,
     verified_strings: hashbrown::HashSet<NodeDigest, WorkBuildHasher>,
     native_seen_permit: Option<capture_allocation::scratch::NativeReservation>,
+    /// 仅无工作预算路径复用的内部遍历栈，避免每个字符串/数组/对象重复分配与释放。
+    byte_steps: WorkVec<ByteStep>,
+    byte_aggs: WorkVec<ByteAgg>,
+    elem_steps: WorkVec<ElemStep>,
+    elem_counts: WorkVec<u64>,
+    field_steps: WorkVec<FieldStep>,
+    field_aggs: WorkVec<FieldAgg>,
 }
 
 impl<'a, 'capture> Verifier<'a, 'capture> {
@@ -5483,6 +5517,12 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
             key_cmp: memo.key_cmp,
             verified_strings: memo.verified_strings,
             native_seen_permit: memo.native_seen_permit,
+            byte_steps: WorkVec::default(),
+            byte_aggs: WorkVec::default(),
+            elem_steps: WorkVec::default(),
+            elem_counts: WorkVec::default(),
+            field_steps: WorkVec::default(),
+            field_aggs: WorkVec::default(),
         }
     }
     fn into_memo(self) -> AuditMemo {
@@ -5582,33 +5622,27 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 return Ok(*agg);
             }
         }
-        enum Step {
-            Enter {
-                digest: NodeDigest,
-                utf8: Utf8State,
-                num: NumState,
-            },
-            Right {
-                digest: NodeDigest,
-            },
-            Combine {
-                digest: NodeDigest,
-                n: u64,
-                utf8: Utf8State,
-                num: NumState,
-            },
-        }
-        let budget = self.work.clone();
-        let mut steps = WorkVec::with_work_capacity(1, budget.as_ref())?;
-        steps.push(Step::Enter {
+        let (mut steps, mut aggs) = if self.work.is_none() {
+            let mut steps = std::mem::take(&mut self.byte_steps);
+            steps.clear();
+            let mut aggs = std::mem::take(&mut self.byte_aggs);
+            aggs.clear();
+            (steps, aggs)
+        } else {
+            let budget = self.work.clone();
+            (
+                WorkVec::with_work_capacity(1, budget.as_ref())?,
+                WorkVec::new_work(budget.as_ref()),
+            )
+        };
+        steps.push(ByteStep::Enter {
             digest: *root,
             utf8: Utf8State::Empty,
             num: NumState::Start,
         })?;
-        let mut aggs: WorkVec<ByteAgg> = WorkVec::new_work(budget.as_ref());
         while let Some(step) = steps.pop() {
             match step {
-                Step::Enter { digest, utf8, num } => {
+                ByteStep::Enter { digest, utf8, num } => {
                     #[cfg(feature = "s_incremental")]
                     if let Some(agg) = self
                         .owner_codec
@@ -5695,14 +5729,14 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                             }
                             let left = digest_at(&body, 8);
                             let right = digest_at(&body, 40);
-                            steps.push(Step::Combine {
+                            steps.push(ByteStep::Combine {
                                 digest,
                                 n,
                                 utf8,
                                 num,
                             })?;
-                            steps.push(Step::Right { digest: right })?;
-                            steps.push(Step::Enter {
+                            steps.push(ByteStep::Right { digest: right })?;
+                            steps.push(ByteStep::Enter {
                                 digest: left,
                                 utf8,
                                 num,
@@ -5715,17 +5749,17 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         }
                     }
                 }
-                Step::Right { digest } => {
+                ByteStep::Right { digest } => {
                     let left = *aggs
                         .last()
                         .ok_or_else(|| sequence_shape_error("字节序列计数栈缺左子"))?;
-                    steps.push(Step::Enter {
+                    steps.push(ByteStep::Enter {
                         digest,
                         utf8: left.utf8,
                         num: left.num,
                     })?;
                 }
-                Step::Combine {
+                ByteStep::Combine {
                     digest,
                     n,
                     utf8,
@@ -5762,8 +5796,16 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 }
             }
         }
-        aggs.pop()
-            .ok_or_else(|| sequence_shape_error("字节序列计数栈为空"))
+        let out = aggs
+            .pop()
+            .ok_or_else(|| sequence_shape_error("字节序列计数栈为空"));
+        if self.work.is_none() {
+            steps.clear();
+            aggs.clear();
+            self.byte_steps = steps;
+            self.byte_aggs = aggs;
+        }
+        out
     }
 
     /// 数组元素序列：逻辑叶数折叠；叶必须是值节点，值根按 (摘要, 上下文) 入待核集合。
@@ -5783,17 +5825,23 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 return Ok(*count);
             }
         }
-        enum Step {
-            Enter(NodeDigest),
-            Combine { digest: NodeDigest, n: u64 },
-        }
-        let budget = self.work.clone();
-        let mut steps = WorkVec::with_work_capacity(1, budget.as_ref())?;
-        steps.push(Step::Enter(*root))?;
-        let mut counts: WorkVec<u64> = WorkVec::new_work(budget.as_ref());
+        let (mut steps, mut counts) = if self.work.is_none() {
+            let mut steps = std::mem::take(&mut self.elem_steps);
+            steps.clear();
+            let mut counts = std::mem::take(&mut self.elem_counts);
+            counts.clear();
+            (steps, counts)
+        } else {
+            let budget = self.work.clone();
+            (
+                WorkVec::with_work_capacity(1, budget.as_ref())?,
+                WorkVec::new_work(budget.as_ref()),
+            )
+        };
+        steps.push(ElemStep::Enter(*root))?;
         while let Some(step) = steps.pop() {
             match step {
-                Step::Enter(digest) => {
+                ElemStep::Enter(digest) => {
                     #[cfg(feature = "s_incremental")]
                     if let Some(count) = self
                         .owner_codec
@@ -5880,9 +5928,9 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     taint.edge(right, digest);
                                 }
                             }
-                            steps.push(Step::Combine { digest, n })?;
-                            steps.push(Step::Enter(right))?;
-                            steps.push(Step::Enter(left))?;
+                            steps.push(ElemStep::Combine { digest, n })?;
+                            steps.push(ElemStep::Enter(right))?;
+                            steps.push(ElemStep::Enter(left))?;
                         }
                         other => {
                             return Err(sequence_shape_error(format!(
@@ -5891,7 +5939,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         }
                     }
                 }
-                Step::Combine { digest, n } => {
+                ElemStep::Combine { digest, n } => {
                     let right = counts
                         .pop()
                         .ok_or_else(|| sequence_shape_error("元素序列计数栈缺右子"))?;
@@ -5910,9 +5958,16 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 }
             }
         }
-        counts
+        let out = counts
             .pop()
-            .ok_or_else(|| sequence_shape_error("元素序列计数栈为空"))
+            .ok_or_else(|| sequence_shape_error("元素序列计数栈为空"));
+        if self.work.is_none() {
+            steps.clear();
+            counts.clear();
+            self.elem_steps = steps;
+            self.elem_counts = counts;
+        }
+        out
     }
 
     /// 对象字段序列：折叠 (计数, 首键, 末键)，组合处判「严格升序 + 唯一」；
@@ -5936,17 +5991,23 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 return Ok(*agg);
             }
         }
-        enum Step {
-            Enter(NodeDigest),
-            Combine { digest: NodeDigest, n: u64 },
-        }
-        let budget = self.work.clone();
-        let mut steps = WorkVec::with_work_capacity(1, budget.as_ref())?;
-        steps.push(Step::Enter(*root))?;
-        let mut aggs: WorkVec<FieldAgg> = WorkVec::new_work(budget.as_ref());
+        let (mut steps, mut aggs) = if self.work.is_none() {
+            let mut steps = std::mem::take(&mut self.field_steps);
+            steps.clear();
+            let mut aggs = std::mem::take(&mut self.field_aggs);
+            aggs.clear();
+            (steps, aggs)
+        } else {
+            let budget = self.work.clone();
+            (
+                WorkVec::with_work_capacity(1, budget.as_ref())?,
+                WorkVec::new_work(budget.as_ref()),
+            )
+        };
+        steps.push(FieldStep::Enter(*root))?;
         while let Some(step) = steps.pop() {
             match step {
-                Step::Enter(digest) => {
+                FieldStep::Enter(digest) => {
                     #[cfg(feature = "s_incremental")]
                     if let Some(agg) = self
                         .owner_codec
@@ -6046,9 +6107,9 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                                     taint.edge(right, digest);
                                 }
                             }
-                            steps.push(Step::Combine { digest, n })?;
-                            steps.push(Step::Enter(right))?;
-                            steps.push(Step::Enter(left))?;
+                            steps.push(FieldStep::Combine { digest, n })?;
+                            steps.push(FieldStep::Enter(right))?;
+                            steps.push(FieldStep::Enter(left))?;
                         }
                         other => {
                             return Err(sequence_shape_error(format!(
@@ -6057,7 +6118,7 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                         }
                     }
                 }
-                Step::Combine { digest, n } => {
+                FieldStep::Combine { digest, n } => {
                     let right = aggs
                         .pop()
                         .ok_or_else(|| sequence_shape_error("字段序列计数栈缺右子"))?;
@@ -6106,8 +6167,16 @@ impl<'a, 'capture> Verifier<'a, 'capture> {
                 }
             }
         }
-        aggs.pop()
-            .ok_or_else(|| sequence_shape_error("字段序列计数栈为空"))
+        let out = aggs
+            .pop()
+            .ok_or_else(|| sequence_shape_error("字段序列计数栈为空"));
+        if self.work.is_none() {
+            steps.clear();
+            aggs.clear();
+            self.field_steps = steps;
+            self.field_aggs = aggs;
+        }
+        out
     }
 
     /// 核字符串节点自身（不收集内容、不因声明长度预分配）。

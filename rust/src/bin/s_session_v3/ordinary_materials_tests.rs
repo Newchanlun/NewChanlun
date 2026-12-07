@@ -473,3 +473,71 @@ fn ordinary_material_pool_actual_heap_released_after_readonly_scope() {
     assert_eq!(observed["live_before"], observed["live_after"]);
     eprintln!("ORDINARY_MATERIAL_HEAP retained={retained} {observed}");
 }
+
+#[cfg(not(feature = "s_native_delta_subset_testonly"))]
+#[test]
+fn observed_spills_to_snapshot_frames_only_after_pool_overflow() {
+    let mut f = commit::tests::fixture();
+    let (d1, d2) = {
+        let tx = f.conn.transaction().unwrap();
+        let d1 = put(&tx, sc::tag::BYTES_CHUNK, b"first");
+        let d2 = put(&tx, sc::tag::BYTES_CHUNK, b"second");
+        tx.commit().unwrap();
+        (d1, d2)
+    };
+    let mut conn = rusqlite::Connection::open_with_flags(
+        f.conn.path().unwrap(),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .unwrap();
+    let tx = conn.transaction().unwrap();
+    let snap = ReadSnapshot::new(&tx);
+    let mut p = pool(1, 64);
+    let mut prepares = 0usize;
+    {
+        let mut src = p.source(snap.store().unwrap());
+        let f1 = src
+            .checked_read_observed(&d1, &mut || {
+                prepares += 1;
+                Ok(())
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(f1.body(), b"first");
+        assert_eq!(snap.cached_frame_count(), 0);
+        let sql_before = content_store::sql_reads_on_thread();
+        let f1_hit = src
+            .checked_read_observed(&d1, &mut || {
+                prepares += 1;
+                Ok(())
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(f1_hit.body(), b"first");
+        assert_eq!(content_store::sql_reads_on_thread(), sql_before);
+        assert_eq!(snap.cached_frame_count(), 0);
+
+        let f2 = src
+            .checked_read_observed(&d2, &mut || {
+                prepares += 1;
+                Ok(())
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(f2.body(), b"second");
+        assert_eq!(snap.cached_frame_count(), 1);
+        let sql_before_spill_hit = content_store::sql_reads_on_thread();
+        let f2_hit = src
+            .checked_read_observed(&d2, &mut || {
+                prepares += 1;
+                Ok(())
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(f2_hit.body(), b"second");
+        assert_eq!(content_store::sql_reads_on_thread(), sql_before_spill_hit);
+    }
+    assert_eq!(prepares, 4);
+    assert_eq!(p.stats.saved_entries, 1);
+    assert_eq!(p.stats.save_rejected_entries, 1);
+}
