@@ -26,6 +26,7 @@
   T20 R21 清单包 Git 取料自检：忽略规则、原始追踪字节、索引标记、隔离 Git 配置和只读绑定计划
   T21 R21 取料与门 5：五个内容根与两个顶层模块、配置来源、原样空锚与缺配置红
   T22 R21 调用协议：自举与放行、私有工作目录、唯一绿行、退出码优先
+  T23 #2551 回归：run_lake_check.sh --log 实时流式落盘输出、保留真实退出码与写日志 fail-loud
 
 用法：
   python3 -I formal_math/verification/ci/selftest_ci.py [--repo <仓库根目录>] [--static-only]
@@ -1215,6 +1216,220 @@ end Chan.Thm
     print("PASS T19_C1_COMPARATOR_CLOSED_SCHEMA_AND_GUARDS")
 
 
+def test_t23_lake_check_streaming(repo, tmp):
+    """#2551 回归：run_lake_check.sh --log 须边运行边流式落盘与输出，且保留 run_cmd 真实退出码。"""
+    import select
+    import signal
+    import time
+
+    script = os.path.join(repo, "formal_math/verification/ci/run_lake_check.sh")
+    stub_repo = os.path.join(tmp, "repo")
+    pkg_dir = os.path.join(tmp, "pkgs")
+    bin_dir = os.path.join(tmp, "bin")
+    os.makedirs(stub_repo)
+    os.makedirs(pkg_dir)
+    os.makedirs(bin_dir)
+
+    git(stub_repo, "init", "-b", "main")
+    write_text(os.path.join(stub_repo, "formal_math/lean-toolchain"), "leanprover/lean4:v4.36.0\n")
+    write_text(os.path.join(stub_repo, "formal_math/lakefile.toml"), 'name = "stub"\n')
+    write_text(os.path.join(stub_repo, "formal_math/lake-manifest.json"), '{"packages":[]}\n')
+    write_text(os.path.join(stub_repo, "formal_math/Chan.lean"), "module\n")
+    git(stub_repo, "add", ".")
+    git(stub_repo, "commit", "-m", "stub base")
+    base = git(stub_repo, "rev-parse", "HEAD")
+
+    # 桩工具：验证 run_lake_check.sh 自身流式管道，不依赖真实 Lean / Linux /usr/bin/time -v。
+    write_text(os.path.join(bin_dir, "lean"), "#!/usr/bin/env bash\necho 'Lean (version 4.36.0, stub)'\n")
+    write_text(os.path.join(bin_dir, "bwrap"), "#!/usr/bin/env bash\nexit 0\n")
+    write_text(
+        os.path.join(bin_dir, "timeout"),
+        "#!/usr/bin/env bash\n"
+        "while [ \"$#\" -gt 0 ]; do\n"
+        "  case \"$1\" in\n"
+        "    --signal=*|--kill-after=*) shift ;;\n"
+        "    --signal|--kill-after) shift 2 ;;\n"
+        "    *) break ;;\n"
+        "  esac\n"
+        "done\n"
+        "shift\n"
+        "if [ \"${1:-}\" = /usr/bin/time ] && [ \"${2:-}\" = -v ]; then shift 2; fi\n"
+        "exec \"$@\"\n",
+    )
+    write_text(
+        os.path.join(bin_dir, "lake"),
+        "#!/usr/bin/env bash\n"
+        "if [ -n \"${STUB_BULK_BYTES:-}\" ]; then\n"
+        "  python3 -I -c 'import sys; n = int(sys.argv[1]); line = (\"x\" * 1023 + \"\\n\")\n"
+        "q, r = divmod(n, 1024)\n"
+        "for _ in range(q): sys.stdout.write(line)\n"
+        "if r: sys.stdout.write(\"y\" * r)\n"
+        "sys.stdout.flush()' \"$STUB_BULK_BYTES\"\n"
+        "  exit \"${STUB_EXIT:-0}\"\n"
+        "fi\n"
+        "printf '  step1\\\\raw %%s 100%%  \\n'\n"
+        "if [ -n \"${STUB_PID_FILE:-}\" ]; then\n"
+        "  printf '%s\\n' \"$$\" > \"${STUB_PID_FILE}.tmp\"\n"
+        "  mv \"${STUB_PID_FILE}.tmp\" \"$STUB_PID_FILE\"\n"
+        "fi\n"
+        "if [ -n \"${STUB_GATE_FILE:-}\" ]; then\n"
+        "  i=0\n"
+        "  while [ ! -e \"$STUB_GATE_FILE\" ] && [ \"$i\" -lt 200 ]; do\n"
+        "    sleep 0.05\n"
+        "    i=$((i + 1))\n"
+        "  done\n"
+        "fi\n"
+        "if [ -n \"${STUB_TAIL:-}\" ]; then printf '%s' \"$STUB_TAIL\"; fi\n"
+        "exit \"${STUB_EXIT:-0}\"\n",
+    )
+    for name in ("lean", "bwrap", "timeout", "lake"):
+        os.chmod(os.path.join(bin_dir, name), 0o755)
+
+    def make_env(extra):
+        env = dict(os.environ)
+        env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "/usr/bin:/bin")
+        env.update(extra)
+        return env
+
+    def read_line_with_timeout(stream, deadline_sec=8.0):
+        buf = bytearray()
+        end = time.monotonic() + deadline_sec
+        while time.monotonic() < end:
+            ready, _, _ = select.select([stream], [], [], max(0.05, end - time.monotonic()))
+            if not ready:
+                continue
+            ch = os.read(stream.fileno(), 1)
+            if not ch:
+                break
+            buf.extend(ch)
+            if ch == b"\n":
+                break
+        return buf.decode("utf-8", errors="replace")
+
+    # 子例 1：子进程仍在阻塞时，首行已实时到达 stdout 并落盘，且保留前导/尾随空白、反斜杠、% 与末尾无换行行。
+    log1 = os.path.join(tmp, "stream-ok.log")
+    gate1 = os.path.join(tmp, "gate1.go")
+    p1 = subprocess.Popen(
+        ["bash", script, "--repo", stub_repo, "--base", base, "--head", base,
+         "--packages", pkg_dir, "--log", log1],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env=make_env({"STUB_GATE_FILE": gate1, "STUB_TAIL": "tail-no-nl", "STUB_EXIT": "0"}),
+    )
+    try:
+        first = read_line_with_timeout(p1.stdout)
+        assert first == "[lake check]   step1\\raw %s 100%  \n", f"T23 首行未实时流式输出或被转义: {first!r}"
+        end_log = time.monotonic() + 5.0
+        log_ready = False
+        while time.monotonic() < end_log:
+            if os.path.isfile(log1) and "  step1\\raw %s 100%  \n" in open(log1, encoding="utf-8").read():
+                log_ready = True
+                break
+            time.sleep(0.02)
+        assert p1.poll() is None, "T23 断言实时性失效：双端收到首行前进程已退出"
+        assert log_ready, "T23 首行未在阻塞期内实时落盘到 --log"
+        write_text(gate1, "go\n")
+        rest_out, err1 = p1.communicate(timeout=10)
+    finally:
+        if p1.poll() is None:
+            p1.kill()
+            p1.wait()
+    assert p1.returncode == 0, f"T23 正常流式退出码错误: rc={p1.returncode} err={err1!r}"
+    assert rest_out.decode("utf-8") == "[lake check] tail-no-nl\n", f"T23 尾行输出不符: {rest_out!r}"
+    assert open(log1, encoding="utf-8").read() == "  step1\\raw %s 100%  \ntail-no-nl", "T23 日志文件内容不符"
+
+    # 子例 2：run_cmd 非零退出码（42）必须原样保留，不能被 tee / while 吞成 0。
+    log2 = os.path.join(tmp, "stream-rc42.log")
+    p2 = run(
+        ["bash", script, "--repo", stub_repo, "--base", base, "--head", base,
+         "--packages", pkg_dir, "--log", log2],
+        env=make_env({"STUB_TAIL": "fail-line\n", "STUB_EXIT": "42"}),
+    )
+    assert p2.returncode == 42, f"T23 未保留非零退出码 42: rc={p2.returncode}\n{p2.stdout}\n{p2.stderr}"
+    assert "[lake check] fail-line\n" in p2.stdout and "fail-line\n" in open(log2, encoding="utf-8").read()
+
+    # 子例 3：子进程运行中被 SIGKILL 强杀，前置行已流式落盘且退出码非零（137）。
+    log3 = os.path.join(tmp, "stream-kill.log")
+    gate3 = os.path.join(tmp, "gate3.go")
+    pid3 = os.path.join(tmp, "stub3.pid")
+    p3 = subprocess.Popen(
+        ["bash", script, "--repo", stub_repo, "--base", base, "--head", base,
+         "--packages", pkg_dir, "--log", log3],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env=make_env({"STUB_GATE_FILE": gate3, "STUB_PID_FILE": pid3}),
+    )
+    try:
+        first3 = read_line_with_timeout(p3.stdout)
+        assert first3 == "[lake check]   step1\\raw %s 100%  \n", f"T23 SIGKILL 用例未实时收到首行: {first3!r}"
+        end_wait = time.monotonic() + 5.0
+        while not os.path.isfile(pid3) and time.monotonic() < end_wait:
+            time.sleep(0.02)
+        assert os.path.isfile(pid3), "T23 未生成 stub pid 文件"
+        os.kill(int(open(pid3, encoding="utf-8").read().strip()), signal.SIGKILL)
+        _, err3 = p3.communicate(timeout=10)
+    finally:
+        if p3.poll() is None:
+            p3.kill()
+            p3.wait()
+    assert p3.returncode == 137, f"T23 SIGKILL 退出码期望 137，实际 {p3.returncode} err={err3!r}"
+    assert "  step1\\raw %s 100%  \n" in open(log3, encoding="utf-8").read(), "T23 强杀后前置日志丢失"
+
+    # 子例 4：--log 指向目录（无法写入文件）时须 fail-loud 退非零。
+    bad_log_dir = os.path.join(tmp, "log-is-a-dir")
+    os.mkdir(bad_log_dir)
+    p4 = run(
+        ["bash", script, "--repo", stub_repo, "--base", base, "--head", base,
+         "--packages", pkg_dir, "--log", bad_log_dir],
+        env=make_env({"STUB_EXIT": "0"}),
+    )
+    assert p4.returncode != 0, f"T23 --log 为目录时应 fail-loud 退非零，实际 {p4.returncode}"
+
+    # 子例 5：run_cmd 返回 0 但 tee 写日志失败时，须通过 PIPESTATUS[1] fail-loud 退非零。
+    fail_tee_bin = os.path.join(tmp, "bin-fail-tee")
+    os.mkdir(fail_tee_bin)
+    write_text(os.path.join(fail_tee_bin, "tee"), "#!/usr/bin/env bash\ncat >/dev/null\nexit 17\n")
+    os.chmod(os.path.join(fail_tee_bin, "tee"), 0o755)
+    log5 = os.path.join(tmp, "stream-tee-fail.log")
+    env5 = make_env({"STUB_EXIT": "0"})
+    env5["PATH"] = fail_tee_bin + os.pathsep + env5["PATH"]
+    p5 = run(
+        ["bash", script, "--repo", stub_repo, "--base", base, "--head", base,
+         "--packages", pkg_dir, "--log", log5],
+        env=env5,
+    )
+    assert p5.returncode == 17, f"T23 tee 失败时应透传退出码 17，实际 {p5.returncode}\n{p5.stdout}\n{p5.stderr}"
+
+    # 子例 6：不传 --log 时直接透传 stdout 与原退出码。
+    p6 = run(
+        ["bash", script, "--repo", stub_repo, "--base", base, "--head", base, "--packages", pkg_dir],
+        env=make_env({"STUB_TAIL": "plain-line\n", "STUB_EXIT": "7"}),
+    )
+    assert p6.returncode == 7 and "plain-line\n" in p6.stdout, f"T23 无 --log 路径异常: rc={p6.returncode}\n{p6.stdout}"
+
+    # 子例 7：stdout 读端提前关闭且输出 2 MiB，不得反向 SIGPIPE 截断 --log 或改写上游非零退出码。
+    for label, stub_exit, expect_exact in (("rc42", "42", 42), ("rc0", "0", None)):
+        log7 = os.path.join(tmp, f"stream-closed-stdout-{label}.log")
+        r_fd, w_fd = os.pipe()
+        os.close(r_fd)
+        try:
+            p7 = subprocess.run(
+                ["bash", script, "--repo", stub_repo, "--base", base, "--head", base,
+                 "--packages", pkg_dir, "--log", log7],
+                stdout=w_fd, stderr=subprocess.PIPE,
+                env=make_env({"STUB_BULK_BYTES": "2048000", "STUB_EXIT": stub_exit}),
+                timeout=30,
+            )
+        finally:
+            os.close(w_fd)
+        got_size = os.path.getsize(log7) if os.path.isfile(log7) else -1
+        assert got_size == 2_048_000, f"T23({label}) stdout 关闭后日志被截断: {got_size}/2048000"
+        if expect_exact is not None:
+            assert p7.returncode == expect_exact, (
+                f"T23({label}) stdout 关闭后未保留原退出码 {expect_exact}，实际 {p7.returncode}"
+            )
+        else:
+            assert p7.returncode != 0, f"T23({label}) run_cmd=0 且 stdout 关闭时应 fail-loud 退非零"
+
+
 def main(argv):
     repo = DEFAULT_REPO
     static_only = "--static-only" in argv
@@ -1232,15 +1447,18 @@ def main(argv):
 
     with tempfile.TemporaryDirectory(prefix="fm-ci-selftest-") as tmp:
         tmp = os.path.realpath(tmp)
-        pkg_tmp, run_tmp = (os.path.join(tmp, name) for name in ("packages-test", "runner-test"))
+        pkg_tmp, run_tmp, stream_tmp = (os.path.join(tmp, name) for name in ("packages-test", "runner-test", "stream-test"))
         os.mkdir(pkg_tmp)
         os.mkdir(run_tmp)
+        os.mkdir(stream_tmp)
         test_t20_packages(repo, pkg_tmp)
         print("PASS T20_PACKAGE_PINS_AND_BINDS")
         test_t21_material_inputs(repo, tmp)
         print("PASS T21_R21_MATERIAL_AND_CHALLENGE_ANCHOR")
         test_t22_runner_protocol(repo, run_tmp)
         print("PASS T22_R21_RUNNER_PROTOCOL")
+        test_t23_lake_check_streaming(repo, stream_tmp)
+        print("PASS T23_LAKE_CHECK_STREAMING")
         if static_only:
             print("CI_SELFTEST_STATIC_PASS")
             return 0
