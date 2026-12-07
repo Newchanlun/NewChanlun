@@ -1015,9 +1015,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1]
+        # #1875：与 rust-test-s-session 同一判断式；托管 4 核分 3 片压低经济分片长尾（LPT 246.29/246.28/246.28s），Boat 保持 2 片。
+        shard: ${{ fromJSON((vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '[0, 1]' || '[0, 1, 2]') }}
     env:
-      S_ECONOMIC_SHARDS: "2"
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
       RUST_TEST_THREADS: "4"
     defaults:
       run:
@@ -1085,8 +1086,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     timeout-minutes: 10
     env:
-      # 与 rust-test-s-economic 同一片数：Boat 与托管机均为 2 片。
-      S_ECONOMIC_SHARDS: "2"
+      # 与 rust-test-s-economic 同一判断式：Boat 为 2 片，托管机为 3 片。
+      S_ECONOMIC_SHARDS: ${{ (vars.CI_BOAT_RUNNERS != 'off' && github.actor == 'xy7365527-lang' && github.triggering_actor == 'xy7365527-lang' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'xy7365527-lang')) && '2' || '3' }}
     steps:
       - uses: actions/checkout@v4
         with:
