@@ -60,3 +60,47 @@ sameLevel0_firstPoint_false 与 sameLevelSearchLead0_firstPoint_false 量化任�
 | carryNine 第 8 组 | 14 段卖侧真假真 | 独审 37 段买侧真假假 |
 
 三位均按起、收、净排序；趋势列固定离开读收。组 1/2 是 coreBroken、mayIncludeFirst；3/4 是 coreBroken、requireEntry；5/6 是 seeded、requireEntry；7/8 是 seeded、mayIncludeFirst；组内 searchLead 依次真、假，restart 都为 afterNine。上表的正例均核过 ValidDecomp、IsCanonical 及实际 ofTowerStage? 提取。表中存在一个 sub 不是每个能出偶块的 sub 均有信号；原表没有穷尽任意 atDepth 与任意子规则的组合。4 段前导定理还要求真实端点等于 zigStart/zigEnd，底层段严格非退化且前三段不能成核；不可只写 Zigzag。
+
+## 11. 发现 A 是固定确认条件的后果
+在第 5 项的任意提取塔上，0 < cut < d.steps.length，本块起收不同，在线用起笔为真，则 readOpen(cut-1)=some side.flip。偶块收与起相反，前收与后起相反，故后起等于本起，主干后继门为假。定理直接给后继方向检验为假，由确认定义的合取才推出确认假。不是命题自身矛盾，也没证明重划分或改读后继后的结果。#2320 对撞 U-4（COLLISION-REPORT:480）分出触边末在线与延迟一段确认，不要求两端价相等；RULINGS:50,86 明定起笔字段含义及起点角色（反弹、回试）读起。没有找到正文或该裁定按名指定高层触边必须读起，F7 还登记为未决。后继读起有反弹角色的一般裁定支持；该字段在确认函数的具体实现可查 Points:213 至 218，也不是 101:42 对粗块端点的逐字要求。
+
+下表为买侧，格内按在线、确认顺序，1 真 0 假；后继读法三个值相同才合并。10 段 searchLead 0 和 11 段默认 carryNine 的 cut=3 均处于三粗段账本尾端，因此卖侧在线和确认也都假。18 甲乙是带第四粗段的两座规范塔，分别为 tOscBlock、tOscConfirm。把在线改收时，确认版本内部也必须调用新的在线版。
+    
+| 触边 / 确认所读后继 | 10 段 | 11 段 | 18 甲 | 18 乙 |
+|:--|:--|:--|:--|:--|
+| 起 / 起，或保留现状登记偶块限制 | 00 | 00 | 10 | 00 |
+| 收 / 起 | 10 | 10 | 00 | 11 |
+| 起 / 收 | 00 | 00 | 10 | 00 |
+| 起 / 净 | 00 | 00 | 10 | 00 |
+| 净 / 净 | 10 | 10 | 10 | 11 |
+
+Probe.grids 同时覆盖起、收、净的 3×3 配置。18 甲的后继起、收、净均下，18 乙均上。故改后继读法可以解除原普遍推导的某个前提，并不保证修复具体见证；两处同读净同样可能在线真、确认假。收 / 起在有后继且收笔在线真时由接缝自动通过，代价是确认不再提供独立的方向筛选；18 甲的原在线信号是被取消，而非变成获确认。
+
+## 12. 发现 B 的有效边界
+firstPoint_leave_open_blocks_rebound_on_even 与 firstPoint_leave_close_guarantees_rebound 在上述提取、正切点与确有后继条件下，分别使后继起笔等于 side 的门失败、通过。前者另需本块起收不同，二者均以对应一类信号为真为前提；后者不保证整套 secondStrength? 成立。#2320 RULINGS:86,328 把离开角色定在收笔，#2322 K-6 用该方向选极值极性。56 段有理价规范塔，cut=10，离开起下收上，在独立传入的 hPol 上真 divJudge 判顶侧，通过启用起笔的一买，现行读收的一买为假。Extra.independentHistory 核到 hPol 第 0 项 100、同源下标的粗段入口 500；b 窗 [14,30] 与 c 窗 [51,54] 在该价表上创新高而不创新低。不能称为同一历史绑定的 DivFrame 行情反例。改变后继门或 divJudge 的极性可以分别改变这些表现，但要重开既裁契约；此次没有这种必要。
+
+## 13. 两个门的各自依据
+Points:68 至 75 取完成块末两枢，List.range 后 any 遍历 [prev.stop,z.start)，不指定紧邻末枢，judge 与方向在同一 i 上过门。Divergence:111 至 118 的趋势前窗用 steps[prev.stop].source.first 至 steps[z.start-1].source.last；divJudge:213 至 224 取全账本中末枢前一枢，不用来参 i。#2320 RULINGS:330,332 的 S4 要求 b 与 c 同向、S6 传 b 的下标；#2322 K-4 明知两层一处逐段一处合窗。保留二门、给整窗设方向门、去方向门、或把力度改回逐段各自是不同契约。C8 会拿掉 S4 的同向筛选；C9 保留同向但改变对象；改力度窗则要重开 K-4。033:26 的力度比较与 018:52 的连接类型均不足以在这些做法中定锚。#2556 的 6 对 17 力度窗复核记录也是同类问题，并非 #2555 的判例。More.netMirror 已证 C9 新增的净向量在 IsDualDecomp 下取 flip。
+
+## 14. 组合表
+Extra.table 按原报告 §5.3 六行顺序，固定后继起笔、离开收笔。列为 33 一买、49 一买、18 甲在线/确认、18 乙在线/确认、9 段平端在线买/卖，真假以 1/0 记：
+    
+| 连接 / 触边 | 33 | 49 | 18 甲 | 18 乙 | 平端买/卖 |
+|:--|:--|:--|:--|:--|:--|
+| 起 / 起 | 0 | 1 | 10 | 00 | 10 |
+| 收 / 收 | 1 | 0 | 00 | 11 | 10 |
+| 净 / 净 | 1 | 1 | 10 | 11 | 00 |
+| C8 / 收 | 1 | 1 | 00 | 11 | 10 |
+| C8 / 净 | 1 | 1 | 10 | 11 | 00 |
+| 收价一致 / 收价一致 | 1 | 0 | 00 | 11 | 00 |
+
+这些是不同账本上的可重复布尔值，不能拼成同一切点并发冲突。若允许改确认，须增加后继读取维。firstPoint 与 oscillationPoint 同切点的相位互斥，各自买卖亦互斥。这里没有发现互为否定的交易指令。
+
+## 15. F2
+在当前 formal_math 全树对字面字段、名称、Decomposition.mk、返回类型、位置构造器及调用点交查。塔端 Tower:66,74,80 有 closingDirBefore?、LevelTower.closingDir?；分解端 Phase:60 至 67 的字段及 depth=0 约束，Phase:97 至 114 的塔入口在 109 赋 t.closingDir? depth。直接赋起笔的五个构造位置是 RealEndpoints:493、DynamicsCrossingWitnesses:95,170,527、Fm10bChoiceCases:90。信号、动力学、镜像契约分别是 Points:68、Divergence:216、235。另有读 StageReader 的接口，并非另一处字段赋值。statement-lock.json 字段名前缀 Chan.Defs.Signal.Decomposition 的键是 31 个；不是本次必改签名数。
+
+RealEndpoints.frame_iff:467 对任意 d 证明指定段表可绑定到历史上的某个 DivFrame 的充要条件，是来源顺序及各段价界、端价与历史匹配；反向证明用空完成块、空中枢并把收笔填起笔。divFrame_exists_of_historyBoundContig:861 及 tower_allStages_divFrame_exists:871 未限深度 0，但结论分别只是存在同段表的帧、各塔层存在同段表的帧，不保证同收笔或同账本。三条都不能因此判错，也不能拿来认证信号的收笔。
+
+DynamicsCrossingWitnesses.plainDecomp:88 任意 k；stageC:137、stageT:501 明写 depth:=0。readerC/T 另有任意 k 的 fallback。四条公开见证 wit_consol_refutes_divReturnsToCenterHyp、wit_active_agreement、wit_crossed_without_budget、wit_trend_refutes_divReturnsToCenterHyp 在各自给定的深度 0 市场输入上断言背驰、动力学或其反例，不是高层收笔结论。Fm10bChoiceCases.stage:73、one:93 接任意 depth；missingStart、missingSeam、missingRecent、missingEvent、seam_not_necessary、gapExemption、S4_actual_A1_F1_counter 的具体分解是深度 1，missingDepth 的是 0。检验第三类门、价接缝、最近枢、层深等，不读收笔定一类点。正深度直接填起不是对每一座塔都错，奇块可相符；缺的是塔来源或相应不变量。
+
+F2-A 可存塔或足够的原始切点证书，影响结构、构造器和相依证明；并不能由 31 个前缀键推出 31 个签名都必须改，更不用断言 StageReader 类型别名或每处调用一定要改。F2-B 若把字段移到 Seg，coarsen 要传末子段的 closingDir，不是 lastSeg.dir；需约束基底并更新段构造、映射、对偶、粗化、与原塔收笔一致的证明及相应锁。Extra.f2Deep 在规范塔第二层给出底层真收下、末子段起上，把后者填进去确实算错。仅新增可任填字段只是转移自由度。F2-C 最可取：关于塔方向的新命题用实际提取等式，或使用恰足的接缝前提，不改既有存在性定理。接缝谓词本身不约束没有后继的末段，也非 FromTower 的等价替身。若改变实际声明或锁，须由落地票处理。

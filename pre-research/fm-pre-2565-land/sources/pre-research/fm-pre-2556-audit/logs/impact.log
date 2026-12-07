@@ -1,0 +1,44 @@
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:344:inductive TrendEndCase where
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:345:  | divergentExit | internalReversal | reverseThird
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:356:def DivGeometry.confirmedCase? (depth since : Nat) (h tail : List ℚ) (side : Dir)
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:357:    (spec : ForceSpec) (mode : ForceCompareMode) : Option TrendEndCase := do
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:378:          leaveAt g.stage z' opposite i) then return .internalReversal
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:382:  return .reverseThird
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:390:def trendEndClassify (depth since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec)
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:391:    (mode : ForceCompareMode) (label : TrendEndCase) : Bool :=
+74f4d38f:formal_math/Chan/Defs/Dynamics/Divergence.lean:392:  decide (confirmedCase? rule analyse depth since h tail side spec mode = some label)
+74f4d38f:formal_math/HISTORY.md:22:- **B-18**（#2323，#2296 修订）：区分存在 c 段时的趋势背驰（044:18 条件下第一类买卖点）与无 c 段时直接由最后中枢 B 内盘整背驰或反向第三类事件引发转折（099:162、106:186）等多种趋势终结路径（不作无据的互斥三分宣称）。主线 Chan/Defs/Dynamics/Divergence.lean 中，DivGeometry.confirmedCase? 按优先顺序生成可选单标签 Option TrendEndCase（.divergentExit、.internalReversal、.reverseThird，未终结时返回 none），trendEndClassify 接收指定标签 label : TrendEndCase 并核对 confirmedCase? = some label 返回 Bool；其中 .reverseThird 支经反侧 departureIndex? 调用正式 Chan.Defs.Center.thirdAt，按 #2296 语义裁定第 2 项继承至少五段下界与首次几何候选口径，且不以审计层对照读法 F1 兜底。
+74f4d38f:formal_math/HISTORY.md:25:- **B-21**（#2323，#2296 修订）：原草拟名 SmallToLarge 在主线 Chan/Defs/Dynamics/Divergence.lean 实落为 SmallDivTriggersBigTurn（043:34、044:24 小级别背驰引发大级别转折且大趋势最后次级中枢具反向三类点），原草拟名 TrendEndByThirdBuy 未以该名交付，主线由最后中枢反向第三类事件终结的路径另由 trendEndClassify 的 .reverseThird 表达（不将其直接等同于 105:452 第二中枢语境的旧谓词名），#2479 在抽象分析器上得到二者相交且互不蕴含。关于 #2493 与 #2500 在背驰帧及 DivGeometry.leaveAt、DivGeometry.consolWindowPair 中对净价格方向 Seg.priceDir? 的定义调整与构帧限定，见 B-15；该组定义修订不改变本条现有独立归类线，亦不确立小转大或 trendEndClassify 的新逻辑关系。块极值不在两端与小转大不直接配成判据，依据及限定见 #2479 的关票结论。
+74f4d38f:formal_math/formalization.yaml:1252:  history_revision: "区分存在 c 段时的趋势背驰（044:18 条件下第一类买卖点）与无 c 段时直接由最后中枢 B 内盘整背驰或反向第三类事件引发转折（099:162、106:186）等多种趋势终结路径（不作无据的互斥三分宣称）。主线 Chan/Defs/Dynamics/Divergence.lean 中，DivGeometry.confirmedCase? 按优先顺序生成可选单标签 Option TrendEndCase（.divergentExit、.internalReversal、.reverseThird，未终结时返回 none），trendEndClassify 接收指定标签 label : TrendEndCase 并核对 confirmedCase? = some label 返回 Bool；其中 .reverseThird 支经反侧 departureIndex? 调用正式 Chan.Defs.Center.thirdAt，按 #2296 语义裁定第 2 项继承至少五段下界与首次几何候选口径，且不以审计层对照读法 F1 兜底。"
+74f4d38f:formal_math/formalization.yaml:1351:  exact_proposition: "一级正文 043:34 与 044:24 将“小级别转大级别”界定为小级别背驰引发大级别转折（必要条件为该级别最后次级别中枢出现反向第三类买卖点）；而二级旁证 105:452 将同一词用于下跌第二中枢不破位直接出现第三类买点反转的结构情形。主线以 SmallDivTriggersBigTurn 表达小级别背驰引发大级别转折；另以 trendEndClassify 的 .reverseThird 表达本级末枢的反向第三类事件，不把这一路径直接等同于 105:452 的第二中枢情形。#2479 在抽象分析器上已证得二者相交且互不蕴含（同一行情经现行规则生成两层规范塔的情形尚待核实）。"
+74f4d38f:formal_math/formalization.yaml:1369:  history_revision: "原草拟名 SmallToLarge 在主线 Chan/Defs/Dynamics/Divergence.lean 实落为 SmallDivTriggersBigTurn（043:34、044:24 小级别背驰引发大级别转折且大趋势最后次级中枢具反向三类点），原草拟名 TrendEndByThirdBuy 未以该名交付，主线由最后中枢反向第三类事件终结的路径另由 trendEndClassify 的 .reverseThird 表达（不将其直接等同于 105:452 第二中枢语境的旧谓词名），#2479 在抽象分析器上得到二者相交且互不蕴含。关于 #2493 与 #2500 在背驰帧及 DivGeometry.leaveAt、DivGeometry.consolWindowPair 中对净价格方向 Seg.priceDir? 的定义调整与构帧限定，见 B-15；该组定义修订不改变本条现有独立归类线，亦不确立小转大或 trendEndClassify 的新逻辑关系。块极值不在两端与小转大不直接配成判据，依据及限定见 #2479 的关票结论。"
+74f4d38f:formal_math/statement-lock.json:2243:  "Chan.Defs.Dynamics.DivGeometry.confirmedCase?": "8ab3bbf84c3bd5c22c24e81a8ab85e510816256feed6ca7f75d1077b8d53a1e7",
+74f4d38f:formal_math/statement-lock.json:2244:  "Chan.Defs.Dynamics.DivGeometry.confirmedCase?.match_1": "30990cd981e7699c2d514526d8b4cd6acc7331e25c0c55c589d88e361bde9df9",
+74f4d38f:formal_math/statement-lock.json:2245:  "Chan.Defs.Dynamics.DivGeometry.confirmedCase?.match_3": "f4ee31efa85c903de2522bcd0678f1d325bb90d41be460474c9cd920746c093b",
+74f4d38f:formal_math/statement-lock.json:2498:  "Chan.Defs.Dynamics.TrendEndCase": "d6fef7abd3444fcbb48daeb35fcd8d59e3f669be34f2696ca48ef060f4abb017",
+74f4d38f:formal_math/statement-lock.json:2499:  "Chan.Defs.Dynamics.TrendEndCase._sizeOf_1": "29a26bf54a6dbfbbe3a8d7db76439bba21ba51b2a26459cde8521b6dfd915983",
+74f4d38f:formal_math/statement-lock.json:2500:  "Chan.Defs.Dynamics.TrendEndCase._sizeOf_inst": "719a49a7586bdd9d80a1eef02fa50340937990076712d2aa9acdcaa07021e921",
+74f4d38f:formal_math/statement-lock.json:2501:  "Chan.Defs.Dynamics.TrendEndCase.casesOn": "fec01631ef56145794b77b1c9d2800c4755da864f564deec4bfdd2abb1aed24c",
+74f4d38f:formal_math/statement-lock.json:2502:  "Chan.Defs.Dynamics.TrendEndCase.ctorElim": "28e19eec39680496bfa07e0a4badeb1f887b3065f5c0360d8d5bbb3db11a0ee9",
+74f4d38f:formal_math/statement-lock.json:2503:  "Chan.Defs.Dynamics.TrendEndCase.ctorElimType": "2222d4782e33befa97c7131617534d7a66704fb84f8e3d6796906b12b83492aa",
+74f4d38f:formal_math/statement-lock.json:2504:  "Chan.Defs.Dynamics.TrendEndCase.ctorIdx": "1f846ab0d9d11b738c41124336069212ed861302fcbdbb07c74afb847503d5e5",
+74f4d38f:formal_math/statement-lock.json:2505:  "Chan.Defs.Dynamics.TrendEndCase.ctorIdx._impl": "6a08051d739e0e89f8107ad0b9cac6e579ad05fc987fd57062ea662391e8be4c",
+74f4d38f:formal_math/statement-lock.json:2506:  "Chan.Defs.Dynamics.TrendEndCase.divergentExit": "83ee7f1cce5493553d3a1ecc4bddeacbd05348f8f915e49671d2e12e6b44e65d",
+74f4d38f:formal_math/statement-lock.json:2507:  "Chan.Defs.Dynamics.TrendEndCase.divergentExit.elim": "97e3d51e5bf01d87c023b736d5c0dd110c7f105bd1d54c49226e66d686bf08e8",
+74f4d38f:formal_math/statement-lock.json:2508:  "Chan.Defs.Dynamics.TrendEndCase.divergentExit.sizeOf_spec": "58349c369c3a4fa5d119d2273206dcd6a0118198aea3020a1298baef36634c6a",
+74f4d38f:formal_math/statement-lock.json:2509:  "Chan.Defs.Dynamics.TrendEndCase.internalReversal": "5c12b9494127434d0ab37a8bc757ae1e6750eab4143c15653e7015179bf6e2fd",
+74f4d38f:formal_math/statement-lock.json:2510:  "Chan.Defs.Dynamics.TrendEndCase.internalReversal.elim": "c9b29cffc46ee296ed893b9b9ccc61feebc548a8581dafe2f79121d4708d28b6",
+74f4d38f:formal_math/statement-lock.json:2511:  "Chan.Defs.Dynamics.TrendEndCase.internalReversal.sizeOf_spec": "9dbaf01efdb606458e172d52cf4a0a2ab764e7ac2ed973bc2e32a7fd494eb068",
+74f4d38f:formal_math/statement-lock.json:2512:  "Chan.Defs.Dynamics.TrendEndCase.noConfusion": "1da534b485f341c104d4e12b8ae0dad9775df9c6c283b3644b78de52725756c0",
+74f4d38f:formal_math/statement-lock.json:2513:  "Chan.Defs.Dynamics.TrendEndCase.noConfusionType": "219a590b6bc323b346063e713d99c022a86480c648f0bb816f29a1ca11c3220e",
+74f4d38f:formal_math/statement-lock.json:2514:  "Chan.Defs.Dynamics.TrendEndCase.ofNat": "54f55bdf11a7214619bbe8079ed6e34b014ee3c93989a061934ac1281e4b6abc",
+74f4d38f:formal_math/statement-lock.json:2515:  "Chan.Defs.Dynamics.TrendEndCase.ofNat_ctorIdx": "160002c3c81b09390f99379adeba71bcd1d2dbb68a0935b46c37eb7087a422ef",
+74f4d38f:formal_math/statement-lock.json:2516:  "Chan.Defs.Dynamics.TrendEndCase.rec": "12f72747af8efd17afb068ac23750a0223386932fcbc2693b33e3a8f872b7faf",
+74f4d38f:formal_math/statement-lock.json:2517:  "Chan.Defs.Dynamics.TrendEndCase.recOn": "0e3ea8302bca7c920b898d3b6f3530fcc599e4cb167bfbfdf571f6c91146b29b",
+74f4d38f:formal_math/statement-lock.json:2518:  "Chan.Defs.Dynamics.TrendEndCase.reverseThird": "53bfb960de88707d3265bc3de026af209d2e9fc14e0be1132a94b0399aeca163",
+74f4d38f:formal_math/statement-lock.json:2519:  "Chan.Defs.Dynamics.TrendEndCase.reverseThird.elim": "ac14f28184b561bbf774042239e3ea2defb994d2074c800c588312c3acb6202f",
+74f4d38f:formal_math/statement-lock.json:2520:  "Chan.Defs.Dynamics.TrendEndCase.reverseThird.sizeOf_spec": "3b06a471bcf11c408aca571a5f106796431dd8810560e67454796f9b3719d9c2",
+74f4d38f:formal_math/statement-lock.json:2566:  "Chan.Defs.Dynamics.instDecidableEqTrendEndCase": "04785e59f8c7d8bd7a50f1fc50315ccaa8e4c91fe1fbf6dbca951b30adb5fabd",
+74f4d38f:formal_math/statement-lock.json:2567:  "Chan.Defs.Dynamics.instDecidableEqTrendEndCase._proof_1": "c3b6ddf9f19b08dea8a352831e9113df597bacbd22f346e47946e2911952e020",
+74f4d38f:formal_math/statement-lock.json:2568:  "Chan.Defs.Dynamics.instDecidableEqTrendEndCase._proof_2": "16213ee4f08a48c7ede8760e4793746a91a7792dde808f1b2eda8ff75d9ddc40",
+74f4d38f:formal_math/statement-lock.json:2574:  "Chan.Defs.Dynamics.trendEndClassify": "509d63fc96e0506de038bb168983da24dddf4e0e32a3ead739e993c30bef5a99",

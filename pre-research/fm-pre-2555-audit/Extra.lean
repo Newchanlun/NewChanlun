@@ -36,4 +36,10 @@ theorem f2Deep : tCN_sd_may_t.closingDir? 2 0 = some .down ∧
 #eval six
 #print axioms negativeCases
 #print axioms sellAbsent
+theorem independentHistory :
+ dLeavePolQ.steps[0]?.map (fun s => (s.source.first,s.entry)) = some (0,500) ∧
+ hPol[0]? = some 100 ∧
+ Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .up ⟨14,30,by decide⟩ ⟨51,54,by decide⟩ = true ∧
+ Chan.Defs.Dynamics.MakesNewExtreme (hPol.take 55) .down ⟨14,30,by decide⟩ ⟨51,54,by decide⟩ = false := by decide +kernel
+#print axioms independentHistory
 end Audit2555.Extra

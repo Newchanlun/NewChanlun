@@ -1,0 +1,8 @@
+'Research2556.Part5.firstPointWith_unwired_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part5.s1_implies_s2a' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part5.s1_implies_s2b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part5.smallDivTriggersBigTurn_empty_tail_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part5.s1_eq_s2a_on_empty_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part5.s1_eq_s2_when_no_smallToBig' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part5.s1_with_divJudge_causal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part5.wit_s1_vs_s2_and_noncausal' depends on axioms: [propext, Classical.choice, Quot.sound]

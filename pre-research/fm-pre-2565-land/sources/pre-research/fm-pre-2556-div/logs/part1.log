@@ -1,0 +1,40 @@
+'Research2556.Part1.makesNewExtremeWith_earlierOnly_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.passesWith_earlierOnly_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.makesNewExtreme_mono_ref' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c3_imp_c1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c2_imp_c1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c4_imp_c2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c2_imp_c3_of_cover_within' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c4_imp_c3_of_cover_within' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c1_eq_c3_of_no_anchor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c2_eq_c4_of_trendStart_ge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c2_boundary_irrelevant_of_progresses' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c2_eq_c3_of_cover_fills' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.all_four_agree_of_earlier_dominates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.makesNewExtremeWith_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.makesNewExtremeWith_causal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.makesNewExtremeWith_append_stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.wit_c3_noncausal_future_cover' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.wit_sep_c1_vs_c2_c3_c4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.wit_sep_c2_true_c3_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.wit_sep_c3_true_c2_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.wit_sep_c123_true_c4_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.case_027_32_vanke_all_true' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.case_061_28_at69_all_false_at70_all_true' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.makesNewExtreme_implies_window_exit_of_seed_within' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2556.Part1.c3_implies_window_exit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c2_implies_window_exit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part1.c1_implies_window_exit_of_earlier_reaches_edge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2556.Part1.window_exit_implies_firstExit_of_extreme_at_end' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2556.Part1.wit_c1_not_implies_window_exit_even_polyline' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2556.Part1.wit_all_four_not_implies_firstExit_endpoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

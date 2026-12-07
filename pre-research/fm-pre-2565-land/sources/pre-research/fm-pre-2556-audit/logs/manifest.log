@@ -1,0 +1,5 @@
+Part1ExtremeRef.lean dd967998686a7a985276b0b0c0692dc7954c6c6ba594d2813f7697600227aca9 30 propext, Classical.choice, Quot.sound
+Part2InternalBranch.lean fdb916f3965d82c3150acc92b0ebe3a70ff40fee651a28388ea6a9cbf185a0aa 16 propext, Classical.choice, Quot.sound
+Part3NestedRightEnd.lean 59e2c4eac83aef5311c12a1e3d78a9e1d7de33271845a71778443588e38becc6 12 propext, Classical.choice, Quot.sound
+Part4BoundedTerm.lean 476d24f0806ea1ef3bdcec972281ada0303af2942298178c47152603064082c2 14 propext, Quot.sound
+Part5SmallToBig.lean ee40017ea68b59def3983cce07a4364a538a7673315cc4cd2bd4becc4a215ba6 8 propext, Classical.choice, Quot.sound
