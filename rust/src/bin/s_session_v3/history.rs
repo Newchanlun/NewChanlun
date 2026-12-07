@@ -1107,6 +1107,7 @@ fn read_indexed_history_inner(
     store.audit_full_arrays =
         audit_same_material && (policy == SourcePolicy::NativeMeasured || budget.is_none());
     if materials_sealed && store.ordinary_unmetered_fast_qualified() {
+        snap.preload_unmetered_raw_nodes();
         store.audit_public_memo = Some(sc::AuditPublicMemo::new());
     }
     let mut records = records.take().filter(|memo| {

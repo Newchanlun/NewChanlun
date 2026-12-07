@@ -652,6 +652,283 @@ pub(crate) fn resolve_native_dual_templates_pending_view(
     Ok(PendingRefTemplates { snapshot, delta })
 }
 
+fn resolve_objects_cached(
+    store: &mut (impl CodecStore + ?Sized),
+    root: &mut RefValue,
+    name: &str,
+    cache: &CachedBirthsSnapshot,
+    m: &MetadataView<'_>,
+    batch: &str,
+    family: ObjectFamily,
+    p: &mut PublicationProjection<'_, '_>,
+    replaced_records: &mut std::collections::HashMap<PublicationKey, NodeDigest>,
+) -> Result<(), String> {
+    #[cfg(test)]
+    RECORD_RESOLVERS.with(|v| {
+        let mut n = v.get();
+        n[0] += 1;
+        v.set(n);
+    });
+    let is_member = |b: &CachedObjectBirth| -> bool {
+        if b.first > m.generation {
+            return false;
+        }
+        let withdrawn_here = b.withdrawn.is_some_and(|g| g <= m.generation);
+        match family {
+            ObjectFamily::Active => !withdrawn_here,
+            ObjectFamily::Withdrawn => withdrawn_here,
+            ObjectFamily::Born => b.first == m.generation,
+        }
+    };
+    let expected_len = cache.objects.iter().filter(|b| is_member(b)).count() as u64;
+    let array = store.lookup_field_ref(root.view(), name).map_err(err)?;
+    let n = array_reference_len(&array, name)?;
+    if n != expected_len {
+        return Err(err(format!("{name} 与独立索引成员数不符")));
+    }
+    let Some(mut cursor) = store.array_cursor(array.view()).map_err(err)? else {
+        return Err(err("数组游标不可用"));
+    };
+    let batch_step = [PathStep::Field("batch_id".into())];
+    let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
+    let mut any_replaced = false;
+    let mut seen_fast =
+        hashbrown::HashSet::<NodeDigest, PubDigestBuildHasher>::with_capacity_and_hasher(
+            n as usize,
+            PubDigestBuildHasher::default(),
+        );
+    for _ in 0..n {
+        let elem_digest = cursor
+            .next_leaf_digest(store.generic_source())
+            .map_err(err)?
+            .ok_or_else(|| err("数组游标提前结束"))?;
+        let fields = p.read_verified_object_fields(store, elem_digest)?;
+        let id = fields.digests[0].ok_or_else(|| err("缺object_id"))?;
+        let Some(&idx) = cache.objects_by_id.get(&id) else {
+            return Err(err(format!("{name} 存在越界/重复身份")));
+        };
+        let b = &cache.objects[idx];
+        if !is_member(b) || !seen_fast.insert(id) {
+            return Err(err(format!("{name} 存在越界/重复身份")));
+        }
+        let withdrawn_here = b.withdrawn.is_some_and(|g| g <= m.generation);
+        let expected_digests = if withdrawn_here {
+            &b.withdrawn_digests
+        } else {
+            &b.active_digests
+        };
+        for (offset, &expected_digest) in expected_digests.iter().enumerate() {
+            let k = PUBLICATION_FIELD_NAMES[offset + 1];
+            let actual_digest = fields.digests[offset + 1].ok_or_else(|| err(format!("缺{k}")))?;
+            if actual_digest != expected_digest {
+                return Err(err(format!("{k} 与独立记录不同")));
+            }
+        }
+        let (batch_kind, batch_digest) = match fields.batch {
+            Some(pair) => pair,
+            None => {
+                let rec = RefValue::from(ContentRef {
+                    format: sc::CONTENT_FORMAT.into(),
+                    root: sc::root_string(&elem_digest),
+                    kind: Kind::Object,
+                    extent: fields.record_extent,
+                });
+                let v = store
+                    .lookup_field_ref(rec.view(), "batch_id")
+                    .map_err(err)?;
+                (v.kind(), v.digest().map_err(err)?)
+            }
+        };
+        if b.first == m.generation {
+            if b.batch.as_str() != batch || batch_kind != Kind::TemplateBatch {
+                return Err(err("本批出生索引/占位不符"));
+            }
+            let key =
+                PublicationKey::Canonical(elem_digest, Kind::Object.name(), fields.record_extent);
+            let resolved = if let Some(&resolved) = replaced_records.get(&key) {
+                resolved
+            } else {
+                let rec = RefValue::from(ContentRef {
+                    format: sc::CONTENT_FORMAT.into(),
+                    root: sc::root_string(&elem_digest),
+                    kind: Kind::Object,
+                    extent: fields.record_extent,
+                });
+                let updated = store
+                    .replace_ref(rec.view(), &batch_step, batch)
+                    .map_err(err)?;
+                let resolved = updated.digest().map_err(err)?;
+                replaced_records.insert(key, resolved);
+                resolved
+            };
+            updated_elems.push(VV::Edge(resolved));
+            any_replaced = true;
+        } else {
+            if b.batch.as_str() == batch {
+                return Err(err("旧出生记录不得换成本批身份"));
+            }
+            if batch_digest != b.batch_digest {
+                return Err(err("batch_id 与独立记录不同"));
+            }
+            updated_elems.push(VV::Edge(elem_digest));
+        }
+    }
+    if any_replaced {
+        let built = store
+            .write_template_view(VV::Array(&updated_elems))
+            .map_err(err)?;
+        *root = store
+            .replace_field_edge_ref(root.view(), name, &built)
+            .map_err(err)?;
+    }
+    Ok(())
+}
+
+fn resolve_observations_cached(
+    store: &mut (impl CodecStore + ?Sized),
+    root: &mut RefValue,
+    cache: &CachedBirthsSnapshot,
+    m: &MetadataView<'_>,
+    batch: &str,
+    delta: bool,
+    p: &mut PublicationProjection<'_, '_>,
+    replaced_records: &mut std::collections::HashMap<PublicationKey, NodeDigest>,
+) -> Result<(), String> {
+    #[cfg(test)]
+    RECORD_RESOLVERS.with(|v| {
+        let mut n = v.get();
+        n[1] += 1;
+        v.set(n);
+    });
+    let is_member = |b: &CachedObservationBirth| -> bool {
+        b.first <= m.generation && (!delta || b.first == m.generation)
+    };
+    let expected_len = cache.observations.iter().filter(|b| is_member(b)).count() as u64;
+    let array = store
+        .lookup_field_ref(root.view(), "observations")
+        .map_err(err)?;
+    let n = array_reference_len(&array, "observations")?;
+    if n != expected_len {
+        return Err(err("观察与独立索引成员数不符"));
+    }
+    let Some(mut cursor) = store.array_cursor(array.view()).map_err(err)? else {
+        return Err(err("数组游标不可用"));
+    };
+    let batch_step = [PathStep::Field("batch_id".into())];
+    let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
+    let mut any_replaced = false;
+    let mut seen_fast =
+        hashbrown::HashSet::<NodeDigest, PubDigestBuildHasher>::with_capacity_and_hasher(
+            n as usize,
+            PubDigestBuildHasher::default(),
+        );
+    fn get_rec<'a>(
+        store: &mut (impl CodecStore + ?Sized),
+        slot: &'a mut Option<RefValue>,
+        elem_digest: NodeDigest,
+        ext: Option<u64>,
+    ) -> Result<sc::RefView<'a>, String> {
+        if slot.is_none() {
+            let cref = if ext.is_some() {
+                ContentRef {
+                    format: sc::CONTENT_FORMAT.into(),
+                    root: sc::root_string(&elem_digest),
+                    kind: Kind::Object,
+                    extent: ext,
+                }
+            } else {
+                sc::path::verified_member_ref_from_digest(store.generic_source(), elem_digest)
+                    .map_err(err)?
+            };
+            *slot = Some(RefValue::from(cref));
+        }
+        Ok(slot.as_ref().unwrap().view())
+    }
+    for _ in 0..n {
+        let elem_digest = cursor
+            .next_leaf_digest(store.generic_source())
+            .map_err(err)?
+            .ok_or_else(|| err("数组游标提前结束"))?;
+        let obs_fields = p.read_verified_obs_fields(store, elem_digest)?;
+        let mut fallback_rec: Option<RefValue> = None;
+        let rec_extent = obs_fields.as_ref().and_then(|f| f.record_extent);
+        let id = match obs_fields.as_ref().and_then(|f| f.observation_id) {
+            Some(d) => d,
+            None => {
+                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                store
+                    .lookup_field_ref(rv, "observation_id")
+                    .map_err(err)?
+                    .digest()
+                    .map_err(err)?
+            }
+        };
+        let Some(&idx) = cache.observations_by_id.get(&id) else {
+            return Err(err("观察有越界/重复身份"));
+        };
+        let b = &cache.observations[idx];
+        if !is_member(b) || !seen_fast.insert(id) {
+            return Err(err("观察有越界/重复身份"));
+        }
+        let actual_kind = match obs_fields.as_ref().and_then(|f| f.kind) {
+            Some(d) => d,
+            None => {
+                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                store
+                    .lookup_field_ref(rv, "kind")
+                    .map_err(err)?
+                    .digest()
+                    .map_err(err)?
+            }
+        };
+        if actual_kind != b.kind_digest {
+            return Err(err("kind 与独立记录不同"));
+        }
+        let (batch_kind, batch_digest) = match obs_fields.as_ref().and_then(|f| f.batch) {
+            Some(pair) => pair,
+            None => {
+                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                let v = store.lookup_field_ref(rv, "batch_id").map_err(err)?;
+                (v.kind(), v.digest().map_err(err)?)
+            }
+        };
+        if b.first == m.generation {
+            if b.batch.as_str() != batch || batch_kind != Kind::TemplateBatch {
+                return Err(err("观察本批出生索引/占位不符"));
+            }
+            let key = PublicationKey::Canonical(elem_digest, Kind::Object.name(), rec_extent);
+            let resolved = if let Some(&resolved) = replaced_records.get(&key) {
+                resolved
+            } else {
+                let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                let updated = store.replace_ref(rv, &batch_step, batch).map_err(err)?;
+                let resolved = updated.digest().map_err(err)?;
+                replaced_records.insert(key, resolved);
+                resolved
+            };
+            updated_elems.push(VV::Edge(resolved));
+            any_replaced = true;
+        } else {
+            if b.batch.as_str() == batch {
+                return Err(err("旧观察记录不得换成本批身份"));
+            }
+            if batch_digest != b.batch_digest {
+                return Err(err("batch_id 与独立记录不同"));
+            }
+            updated_elems.push(VV::Edge(elem_digest));
+        }
+    }
+    if any_replaced {
+        let built = store
+            .write_template_view(VV::Array(&updated_elems))
+            .map_err(err)?;
+        *root = store
+            .replace_field_edge_ref(root.view(), "observations", &built)
+            .map_err(err)?;
+    }
+    Ok(())
+}
+
 fn resolve_indexed_templates_pending_core(
     tx: &Transaction<'_>,
     store: &mut (impl CodecStore + ?Sized),
@@ -662,6 +939,138 @@ fn resolve_indexed_templates_pending_core(
     memo: Option<&mut NativePublicationMemo<'_>>,
     mut projection: Option<&mut PublicationProjection<'_, '_>>,
 ) -> Result<PendingRefTemplates, String> {
+    if memo.is_none()
+        && store.ordinary_unmetered_fast_qualified()
+        && store.codec_work().is_none()
+        && store.audit_full_array_scan()
+        && projection.as_deref().is_some_and(|p| p.verified_templates)
+    {
+        let p = projection.as_deref_mut().unwrap();
+        #[cfg(test)]
+        crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_births_objects");
+        let births_res = p.ensure_cached_births(tx, store, metadata.generation);
+        #[cfg(test)]
+        crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_births_objects", &births_res);
+        births_res?;
+        #[cfg(test)]
+        {
+            crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_births_observations");
+            crate::v3::diagnostic_s4_read_trace::end(
+                tx,
+                "ord_pub_births_observations",
+                &Ok::<(), ()>(()),
+            );
+        }
+        let cache = p.cached_births.take().unwrap();
+        let mut snapshot = ref_value(store, roots.publication_template)?;
+        let mut delta = ref_value(store, roots.delta_template)?;
+        let res = (|| -> Result<PendingRefTemplates, String> {
+            check_resolution_header(store, &snapshot, &delta, metadata, previous_frontier)?;
+            let mut replaced_records =
+                std::collections::HashMap::<PublicationKey, NodeDigest>::new();
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_active");
+            let step = resolve_objects_cached(
+                store,
+                &mut snapshot,
+                "objects",
+                &cache,
+                &metadata,
+                batch_id,
+                ObjectFamily::Active,
+                p,
+                &mut replaced_records,
+            );
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_active", &step);
+            step?;
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_withdrawn");
+            let step = resolve_objects_cached(
+                store,
+                &mut snapshot,
+                "withdrawn_objects",
+                &cache,
+                &metadata,
+                batch_id,
+                ObjectFamily::Withdrawn,
+                p,
+                &mut replaced_records,
+            );
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_withdrawn", &step);
+            step?;
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_born");
+            let step = resolve_objects_cached(
+                store,
+                &mut delta,
+                "upserts",
+                &cache,
+                &metadata,
+                batch_id,
+                ObjectFamily::Born,
+                p,
+                &mut replaced_records,
+            );
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_born", &step);
+            step?;
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_snapshot");
+            let step = resolve_observations_cached(
+                store,
+                &mut snapshot,
+                &cache,
+                &metadata,
+                batch_id,
+                false,
+                p,
+                &mut replaced_records,
+            );
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_snapshot", &step);
+            step?;
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_resolve_obs_delta");
+            let step = resolve_observations_cached(
+                store,
+                &mut delta,
+                &cache,
+                &metadata,
+                batch_id,
+                true,
+                p,
+                &mut replaced_records,
+            );
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_resolve_obs_delta", &step);
+            step?;
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_replace");
+            for root in [&mut snapshot, &mut delta] {
+                let frontier =
+                    PublicationPath::new(store, [sc::path::PathStepView::Field("index_frontier")])?;
+                let evidence = PublicationPath::new(
+                    store,
+                    [
+                        sc::path::PathStepView::Field("catalog_evidence"),
+                        sc::path::PathStepView::Field("batch_id"),
+                    ],
+                )?;
+                for path in [&frontier.steps[..], &evidence.steps[..]] {
+                    *root = store
+                        .replace_ref(root.view(), path, batch_id)
+                        .map_err(err)?;
+                }
+            }
+            #[cfg(test)]
+            crate::v3::diagnostic_s4_read_trace::end(tx, "ord_pub_replace", &Ok::<(), ()>(()));
+            Ok(PendingRefTemplates { snapshot, delta })
+        })();
+        p.cached_births = Some(cache);
+        return res;
+    }
     #[cfg(test)]
     crate::v3::diagnostic_s4_read_trace::begin(tx, "ord_pub_births_objects");
     let objects = object_births(tx, &metadata, store, projection.as_deref_mut());
@@ -3964,6 +4373,52 @@ struct OrdinaryObsFields {
     record_extent: Option<u64>,
 }
 
+#[derive(Default)]
+struct PubDigestHasher(u64);
+impl std::hash::Hasher for PubDigestHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        if bytes.len() >= 8 {
+            self.0 = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+        } else {
+            let mut buf = [0u8; 8];
+            buf[..bytes.len()].copy_from_slice(bytes);
+            self.0 = u64::from_ne_bytes(buf);
+        }
+    }
+}
+type PubDigestBuildHasher = std::hash::BuildHasherDefault<PubDigestHasher>;
+
+struct CachedObjectBirth {
+    batch: String,
+    batch_digest: NodeDigest,
+    first: i64,
+    published: i64,
+    withdrawn: Option<i64>,
+    active_digests: [NodeDigest; 9],
+    withdrawn_digests: [NodeDigest; 9],
+}
+
+struct CachedObservationBirth {
+    kind_digest: NodeDigest,
+    batch: String,
+    batch_digest: NodeDigest,
+    first: i64,
+}
+
+struct CachedBirthsSnapshot {
+    total_changes: u64,
+    db_generation: i64,
+    objects: Vec<CachedObjectBirth>,
+    objects_by_id: hashbrown::HashMap<NodeDigest, usize, PubDigestBuildHasher>,
+    observations: Vec<CachedObservationBirth>,
+    observations_by_id: hashbrown::HashMap<NodeDigest, usize, PubDigestBuildHasher>,
+}
+
 /// #1640 普通只读历史的字段投影，不保存任何逐 cut 业务结论。
 pub(crate) struct PublicationProjection<'scope, 'tx> {
     transaction: &'scope Transaction<'tx>,
@@ -3982,20 +4437,12 @@ pub(crate) struct PublicationProjection<'scope, 'tx> {
     batch_digests: std::collections::HashMap<String, NodeDigest>,
     small_int_digests: Vec<Option<NodeDigest>>,
     cut_digests: Vec<Option<NodeDigest>>,
-    peak_bytes: usize,
+    cached_births: Option<CachedBirthsSnapshot>,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum PublicationKey {
     Canonical(NodeDigest, &'static str, Option<u64>),
     Raw(String, String, &'static str, Option<u64>),
-}
-impl PublicationKey {
-    fn heap_bytes(&self) -> usize {
-        match self {
-            Self::Canonical(..) => 0,
-            Self::Raw(f, r, ..) => f.capacity() + r.capacity(),
-        }
-    }
 }
 fn publication_key(record: sc::RefView<'_>) -> PublicationKey {
     if record.format() == sc::CONTENT_FORMAT {
@@ -4037,7 +4484,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             batch_digests: Default::default(),
             small_int_digests: Default::default(),
             cut_digests: Default::default(),
-            peak_bytes: 0,
+            cached_births: None,
         })
     }
     pub(crate) fn new_for_snapshot(
@@ -4064,8 +4511,169 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             batch_digests: Default::default(),
             small_int_digests: Default::default(),
             cut_digests: Default::default(),
-            peak_bytes: 0,
+            cached_births: None,
         })
+    }
+    fn ensure_cached_births(
+        &mut self,
+        tx: &Transaction<'_>,
+        store: &(impl CodecStore + ?Sized),
+        cut_generation: i64,
+    ) -> Result<(), String> {
+        let total_changes = tx.total_changes();
+        let need_load = self
+            .cached_births
+            .as_ref()
+            .is_none_or(|c| c.total_changes != total_changes);
+        if need_load {
+            let db_generation = generation_admitted(tx, store)?;
+            let latest = db_generation.max(cut_generation);
+            let mut stmt =
+                CheckedStatement::prepare(tx, content_store::SnapshotQuery::OBJECT_BIRTHS.sql())
+                    .map_err(err)?;
+            let mut objects = Vec::new();
+            let mut objects_by_id =
+                hashbrown::HashMap::<NodeDigest, usize, PubDigestBuildHasher>::default();
+            while let Some(mut r) = stmt.next().map_err(err)? {
+                let id = row_text_admitted(&mut r, 0, store).map_err(err)?;
+                let revision = r.integer(1).map_err(err)?;
+                let kind = row_text_admitted(&mut r, 2, store).map_err(err)?;
+                let batch = row_text_admitted(&mut r, 3, store).map_err(err)?;
+                let first = r.integer(4).map_err(err)?;
+                let cut = row_text_admitted(&mut r, 5, store).map_err(err)?;
+                let published = r.integer(6).map_err(err)?;
+                let withdrawn = r.optional_integer(7).map_err(err)?;
+                let reason = row_optional_text_admitted(&mut r, 8, store).map_err(err)?;
+                let superseded = row_optional_text_admitted(&mut r, 9, store).map_err(err)?;
+                if first < 1
+                    || first > latest
+                    || published < first
+                    || published > latest
+                    || cut
+                        != store
+                            .native_format(format_args!("cut-{first}"))
+                            .map_err(err)?
+                    || withdrawn.is_some_and(|g| g <= first || g > latest)
+                {
+                    return Err(err("独立对象出生/生命周期代号非法"));
+                }
+                if first <= cut_generation && published > cut_generation {
+                    return Err(err("对象出生后发布代号被改写"));
+                }
+                let id_digest = self.string_digest(store, &id)?;
+                let kind_digest = self.string_digest(store, &kind)?;
+                let rev_digest = self.int_digest(store, revision)?;
+                let first_digest = self.int_digest(store, first)?;
+                let cut_digest = self.cut_digest(store, first, &cut)?;
+                let pub_digest = self.int_digest(store, published)?;
+                let batch_digest = self.string_digest(store, &batch)?;
+                let active_digests = [
+                    kind_digest,
+                    rev_digest,
+                    first_digest,
+                    cut_digest,
+                    pub_digest,
+                    static_null_digest(),
+                    static_null_digest(),
+                    static_null_digest(),
+                    static_active_digest(),
+                ];
+                let withdrawn_digests = match withdrawn {
+                    Some(g) => [
+                        kind_digest,
+                        rev_digest,
+                        first_digest,
+                        cut_digest,
+                        pub_digest,
+                        self.int_digest(store, g)?,
+                        match reason.as_deref() {
+                            Some(s) => self.string_digest(store, s)?,
+                            None => static_null_digest(),
+                        },
+                        match superseded.as_deref() {
+                            Some(s) => self.string_digest(store, s)?,
+                            None => static_null_digest(),
+                        },
+                        static_withdrawn_digest(),
+                    ],
+                    None => active_digests,
+                };
+                let idx = objects.len();
+                if objects_by_id.insert(id_digest, idx).is_some() {
+                    return Err(err("对象身份同时存在两个独立表"));
+                }
+                objects.push(CachedObjectBirth {
+                    batch: batch.as_str().to_owned(),
+                    batch_digest,
+                    first,
+                    published,
+                    withdrawn,
+                    active_digests,
+                    withdrawn_digests,
+                });
+            }
+            stmt.finalize().map_err(err)?;
+
+            let mut stmt = CheckedStatement::prepare(
+                tx,
+                content_store::SnapshotQuery::OBSERVATION_BIRTHS.sql(),
+            )
+            .map_err(err)?;
+            let mut observations = Vec::new();
+            let mut observations_by_id =
+                hashbrown::HashMap::<NodeDigest, usize, PubDigestBuildHasher>::default();
+            while let Some(mut r) = stmt.next().map_err(err)? {
+                let id = row_text_admitted(&mut r, 0, store).map_err(err)?;
+                let kind = row_text_admitted(&mut r, 1, store).map_err(err)?;
+                let batch = row_text_admitted(&mut r, 2, store).map_err(err)?;
+                let first = r.integer(3).map_err(err)?;
+                if first < 1 || first > latest {
+                    return Err(err("独立观察首次发布代号非法"));
+                }
+                let id_digest = self.string_digest(store, &id)?;
+                let kind_digest = self.string_digest(store, &kind)?;
+                let batch_digest = self.string_digest(store, &batch)?;
+                let idx = observations.len();
+                observations_by_id.insert(id_digest, idx);
+                observations.push(CachedObservationBirth {
+                    kind_digest,
+                    batch: batch.as_str().to_owned(),
+                    batch_digest,
+                    first,
+                });
+            }
+            stmt.finalize().map_err(err)?;
+            self.cached_births = Some(CachedBirthsSnapshot {
+                total_changes,
+                db_generation,
+                objects,
+                objects_by_id,
+                observations,
+                observations_by_id,
+            });
+            return Ok(());
+        }
+        let cache = self.cached_births.as_ref().unwrap();
+        let latest = cache.db_generation.max(cut_generation);
+        for b in &cache.objects {
+            if b.first < 1
+                || b.first > latest
+                || b.published < b.first
+                || b.published > latest
+                || b.withdrawn.is_some_and(|g| g <= b.first || g > latest)
+            {
+                return Err(err("独立对象出生/生命周期代号非法"));
+            }
+            if b.first <= cut_generation && b.published > cut_generation {
+                return Err(err("对象出生后发布代号被改写"));
+            }
+        }
+        for b in &cache.observations {
+            if b.first < 1 || b.first > latest {
+                return Err(err("独立观察首次发布代号非法"));
+            }
+        }
+        Ok(())
     }
     fn check(&self, tx: &Transaction<'_>, store: &HashReader<'_>) -> Result<(), String> {
         if !std::ptr::eq(tx, self.transaction)
@@ -4307,7 +4915,6 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         self.string_digest(store, stored_batch)
     }
     pub(crate) fn commit_cut(&mut self) {
-        self.measure();
         self.previous = std::mem::take(&mut self.current);
         self.verified_previous = std::mem::take(&mut self.verified_current);
         self.batch_previous = std::mem::take(&mut self.batch_current);
@@ -4326,71 +4933,12 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
             self.cut_digests.clear();
             self.cut_digests.shrink_to_fit();
         }
-        self.measure();
-    }
-    fn measure(&mut self) {
-        let mut pointers = std::collections::HashSet::new();
-        let mut bytes = 0usize;
-        for map in [
-            &self.previous,
-            &self.current,
-            &self.obs_previous,
-            &self.obs_current,
-        ] {
-            bytes += map.capacity()
-                * (std::mem::size_of::<(PublicationKey, std::rc::Rc<RefFields<'static>>)>() + 1);
-            for (k, fields) in map {
-                bytes += k.heap_bytes();
-                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
-                    if let RefFields::Plain(fields) = &**fields {
-                        bytes += fields
-                            .plain_retained_bytes()
-                            .expect("ordinary retained fields")
-                            + std::mem::size_of::<RefFields<'static>>()
-                            + 2 * std::mem::size_of::<usize>();
-                    }
-                }
-            }
-        }
-        for map in [&self.verified_previous, &self.verified_current] {
-            bytes += map.capacity()
-                * (std::mem::size_of::<(NodeDigest, std::rc::Rc<OrdinaryObjectFields>)>() + 1);
-            for fields in map.values() {
-                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
-                    bytes += std::mem::size_of::<OrdinaryObjectFields>()
-                        + 2 * std::mem::size_of::<usize>();
-                }
-            }
-        }
-        for map in [&self.verified_obs_previous, &self.verified_obs_current] {
-            bytes += map.capacity()
-                * (std::mem::size_of::<(NodeDigest, std::rc::Rc<OrdinaryObsFields>)>() + 1);
-            for fields in map.values() {
-                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
-                    bytes +=
-                        std::mem::size_of::<OrdinaryObsFields>() + 2 * std::mem::size_of::<usize>();
-                }
-            }
-        }
-        for map in [&self.batch_previous, &self.batch_current] {
-            bytes += map.capacity() * (std::mem::size_of::<(PublicationKey, ContentRef)>() + 1);
-            bytes += map
-                .iter()
-                .map(|(k, r)| k.heap_bytes() + r.format.capacity() + r.root.capacity())
-                .sum::<usize>();
-        }
-        bytes += (self.small_int_digests.capacity() + self.cut_digests.capacity())
-            * std::mem::size_of::<Option<NodeDigest>>();
-        self.peak_bytes = self.peak_bytes.max(bytes);
-        #[cfg(test)]
-        ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((bytes, self.peak_bytes)));
     }
 }
 impl Drop for PublicationProjection<'_, '_> {
     fn drop(&mut self) {
-        self.measure();
         #[cfg(test)]
-        ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((0, self.peak_bytes)));
+        ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((0, 0)));
     }
 }
 #[cfg(test)]
