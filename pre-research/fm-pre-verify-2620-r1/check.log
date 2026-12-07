@@ -1,0 +1,144 @@
+ro,relatime
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+编译 Chan.Defs.Order.Bar
+编译 Chan.Defs.Path.Symmetry
+编译 Chan.Defs.Alt.Basic
+编译 Chan.Defs.Order.IntervalAlg
+编译 Chan.Defs.Center.Center
+编译 Chan.Defs.Alt.CutChain
+编译 Chan.Defs.Level.Rule
+编译 Chan.Defs.Level.Tower
+编译 Chan.Defs.Level.TrendType
+编译 Chan.Defs.Signal.Phase
+编译 Chan.Defs.Signal.Points
+编译 Chan.Defs.Signal.Rhythm
+编译 Chan.Defs.Signal.RhythmTimeline
+编译 Chan.Defs.Base.Kline
+编译 Chan.Defs.Base.Fractal
+编译 Chan.Defs.Base.Pen
+编译 Chan.Proofs.PenInvariantsBase
+编译 Chan.Defs.Base.Segment
+编译 Chan.Proofs.PenBridge
+编译 Chan.Proofs.PenSublist
+编译 Chan.Proofs.PenInvariantsPolarity
+编译 Chan.Proofs.PenInvariantsState
+编译 Chan.Proofs.PenInvariantsBudget
+编译 Chan.Proofs.PenStateMachine
+编译 ChanTest.PenStateMachineWitnesses
+编译 ChanTest.PenTransitionCounterexamples
+Chan.Defs.Signal.RhythmPolicy : (P : Type u_1) → [LinearOrder P] → Type (u_1 + 1)
+@Chan.Defs.Signal.RhythmPolicy.latestActive : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Signal.RhythmPolicy P
+@Chan.Defs.Signal.Decomposition.reorigin? : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Option (Chan.Defs.Signal.Decomposition P)
+@Chan.Defs.Signal.firstPointAt : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Defs.Signal.rhythmAnchor? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.RhythmPolicy P → Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option ℕ
+@Chan.Defs.Signal.rhythmTimeline? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.RhythmPolicy P →
+      Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option Chan.Defs.Signal.Rhythm
+@Chan.Defs.Signal.rhythmAt? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → ℕ → Option Chan.Defs.Signal.Rhythm
+@Chan.Defs.Base.penOnlineState : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier →
+          Option Chan.Defs.Base.PenOnlineState
+ChanTest.PenStateMachineWitnesses.up_extending_to_down_extending : ChanTest.PenStateMachineWitnesses.jump [2, 1, 2] 0
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } =
+  true
+ChanTest.PenStateMachineWitnesses.down_extending_to_up_extending : ChanTest.PenStateMachineWitnesses.jump [0, 1, 0] 2
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } =
+  true
+ChanTest.PenStateMachineWitnesses.up_extending_to_down_extending_without_break : ChanTest.PenStateMachineWitnesses.jump
+    [1, 0, 1, 2, 3, 4] 3 { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } =
+  true
+@Chan.Proofs.PenStateMachine.oneEvent091 : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      Chan.Defs.Base.PenTiePolicy →
+        List (Chan.Defs.Base.MergedBar P) → Chan.Defs.Base.MergedBar P → Chan.Defs.Base.PenOnlineState → Bool
+@Chan.Proofs.PenStateMachine.transition_allowed091 : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P))
+  (b : Chan.Defs.Base.MergedBar P),
+  Chan.Defs.Base.IsInclusionFree (bars ++ [b]) →
+    ∀ {s t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie = some s →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          Chan.Proofs.PenStateMachine.oneEvent091 r tie bars b s = true →
+            Chan.Proofs.PenStateMachine.allowed091 s t = true
+Chan.Proofs.PenStateMachine.transition_realized : ∀ (s t : Chan.Defs.Base.PenOnlineState),
+  Chan.Proofs.PenStateMachine.allowed091 s t = true →
+    ∃ bars b,
+      Chan.Defs.Base.IsInclusionFree (bars ++ [b]) ∧
+        Chan.Defs.Base.penOnlineState Chan.Defs.Base.oldPenRule bars = some s ∧
+          Chan.Defs.Base.penOnlineState Chan.Defs.Base.oldPenRule (bars ++ [b]) = some t
+ChanTest.PenTransitionCounterexamples.disproof_transition_from_up_forming : ¬ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.disproof_transition_from_down_forming : ¬ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.disproof_transition_from_up_extending_not_down_forming : ¬ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.disproof_transition_from_down_extending_not_up_forming : ¬ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs
+    { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending }
+    { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+@Chan.Defs.Base.klineNormalize : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.InitIncludePolicy → List (Chan.Defs.Order.Bar P) → List (Chan.Defs.Base.MergedBar P)
+@Chan.Proofs.PenStateMachine.transition_from_up_forming_normalized : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P))
+  (b : Chan.Defs.Base.MergedBar P),
+  (∃ policy raw, Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          t ≠ { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+@Chan.Proofs.PenStateMachine.transition_from_down_forming_normalized : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy) (bars : List (Chan.Defs.Base.MergedBar P))
+  (b : Chan.Defs.Base.MergedBar P),
+  (∃ policy raw, Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          t ≠ { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+@Chan.Proofs.PenStateMachine.transition_from_up_extending_not_down_forming_normalized : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy)
+  (bars : List (Chan.Defs.Base.MergedBar P)) (b : Chan.Defs.Base.MergedBar P),
+  (∃ policy raw, Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          t ≠ { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+@Chan.Proofs.PenStateMachine.transition_from_down_extending_not_up_forming_normalized : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule) (tie : Chan.Defs.Base.PenTiePolicy)
+  (bars : List (Chan.Defs.Base.MergedBar P)) (b : Chan.Defs.Base.MergedBar P),
+  (∃ policy raw, Chan.Defs.Base.klineNormalize policy raw = bars ++ [b]) →
+    ∀ {t : Chan.Defs.Base.PenOnlineState},
+      Chan.Defs.Base.penOnlineState r bars tie =
+          some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } →
+        Chan.Defs.Base.penOnlineState r (bars ++ [b]) tie = some t →
+          t ≠ { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.tick_up_extending_cex : ChanTest.PenTransitionCounterexamples.obs false
+      ChanTest.PenTransitionCounterexamples.word =
+    some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending } ∧
+  ChanTest.PenTransitionCounterexamples.obs false (ChanTest.PenTransitionCounterexamples.word ++ [(1, 6)]) =
+    some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.forming }
+ChanTest.PenTransitionCounterexamples.tick_down_extending_cex : ChanTest.PenTransitionCounterexamples.obs true
+      ChanTest.PenTransitionCounterexamples.word =
+    some { dir := Chan.Defs.Alt.Dir.down, phase := Chan.Defs.Base.PenPhase.extending } ∧
+  ChanTest.PenTransitionCounterexamples.obs true (ChanTest.PenTransitionCounterexamples.word ++ [(1, 6)]) =
+    some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.forming }

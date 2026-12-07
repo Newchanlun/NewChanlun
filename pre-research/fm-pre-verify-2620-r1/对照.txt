@@ -1,0 +1,54 @@
+M	.github/devskim-reviewed-1488.json
+A	formal_math/Chan/Defs/Signal/RhythmTimeline.lean
+M	formal_math/HISTORY.md
+M	formal_math/formalization.yaml
+M	formal_math/statement-lock.json
+1	1	.github/devskim-reviewed-1488.json
+81	0	formal_math/Chan/Defs/Signal/RhythmTimeline.lean
+2	2	formal_math/HISTORY.md
+3	2	formal_math/formalization.yaml
+36	0	formal_math/statement-lock.json
+
+定义 8635 81 90782c8fba040786d199a1fd5535a2885d735deadd301d1a008d7acedbbd2cf9
+声明锁 基线 头 新增 删除 改值 3628 3664 36 0 0
+Chan.Defs.Signal.Decomposition.reorigin?
+Chan.Defs.Signal.Decomposition.reorigin?._proof_1
+Chan.Defs.Signal.Decomposition.reorigin?._proof_2
+Chan.Defs.Signal.Decomposition.reorigin?._proof_3
+Chan.Defs.Signal.Decomposition.reorigin?._proof_4
+Chan.Defs.Signal.Decomposition.reorigin?._proof_5
+Chan.Defs.Signal.Decomposition.reorigin?._proof_6
+Chan.Defs.Signal.Decomposition.reorigin?._proof_7
+Chan.Defs.Signal.RhythmPolicy
+Chan.Defs.Signal.RhythmPolicy._sizeOf_1
+Chan.Defs.Signal.RhythmPolicy._sizeOf_inst
+Chan.Defs.Signal.RhythmPolicy.active
+Chan.Defs.Signal.RhythmPolicy.active.elim
+Chan.Defs.Signal.RhythmPolicy.active.inj
+Chan.Defs.Signal.RhythmPolicy.active.injEq
+Chan.Defs.Signal.RhythmPolicy.active.noConfusion
+Chan.Defs.Signal.RhythmPolicy.active.sizeOf_spec
+Chan.Defs.Signal.RhythmPolicy.casesOn
+Chan.Defs.Signal.RhythmPolicy.ctorElim
+Chan.Defs.Signal.RhythmPolicy.ctorElimType
+Chan.Defs.Signal.RhythmPolicy.ctorIdx
+Chan.Defs.Signal.RhythmPolicy.ctorIdx._impl
+Chan.Defs.Signal.RhythmPolicy.latestActive
+Chan.Defs.Signal.RhythmPolicy.latestPoint
+Chan.Defs.Signal.RhythmPolicy.latestPoint.elim
+Chan.Defs.Signal.RhythmPolicy.latestPoint.sizeOf_spec
+Chan.Defs.Signal.RhythmPolicy.noConfusion
+Chan.Defs.Signal.RhythmPolicy.noConfusionType
+Chan.Defs.Signal.RhythmPolicy.rec
+Chan.Defs.Signal.RhythmPolicy.recOn
+Chan.Defs.Signal.firstPointAt
+Chan.Defs.Signal.rhythmAnchor?
+Chan.Defs.Signal.rhythmAnchor?.match_1
+Chan.Defs.Signal.rhythmAnchor?.match_3
+Chan.Defs.Signal.rhythmAnchor?.match_5
+Chan.Defs.Signal.rhythmTimeline?
+扫描清单 45 formal_math/statement-lock.json 3628 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca
+扫描清单 45 formal_math/statement-lock.json 3664 87d6f9ed2069d5edc3bf4872542e80a036e5709cf425cf65c74c4067059703b4
+B-7 引用声明数 18 新旧台账对应
+B-27 引用声明数 7 新旧台账对应
+受信执行器 ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0
