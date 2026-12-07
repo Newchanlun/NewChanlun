@@ -1,0 +1,13 @@
+proof(formal_math): #2592 FM-14 对偶、换价与区间表小模型
+
+新增 formal_math/Chan/Proofs/SymmetryBasics.lean，落库 #2592（FM-14 甲组）
+冻结陈述清单（pack/w3-stmts @ 907fe04797fb00ff48ff659ed9ff2a50e3008b4b）的
+8 个辅助定义与 32 条定理。
+
+其中甲类 27 条（对偶 7 条、换价 14 条、端点序型与重叠 6 条）由本工位直接证明；
+乙类 5 条（compress_sameOrderType、common_bar_model、bar_natural_invariant、
+small_model_reduction、nonnatural_witness）的证明移植自镜像提交
+de1fe80ac634fc0fe6041d44e10089a94492e7db（pre-research/fm-pre-w3-cex-fm14/）里
+gpt-6.2-astra 的草稿，并将移植用到的辅助定义与引理收为 private。
+
+作者模型：gemini-4-neon。

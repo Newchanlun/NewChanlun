@@ -1,0 +1,10 @@
+人工四例 { towers := 0,
+  stages := 4,
+  rejected := 0,
+  origins := 58,
+  positive := 4,
+  buy := 2,
+  sell := 2,
+  falseJudge := 0,
+  reads := 1800,
+  diff := 0 }
