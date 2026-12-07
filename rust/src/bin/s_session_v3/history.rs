@@ -4043,7 +4043,7 @@ impl<'a> HashReader<'a> {
 }
 #[cfg(test)]
 impl HashReader<'_> {
-    pub(super) fn enable_full_arrays_for_test(&mut self) {
+    pub(crate) fn enable_full_arrays_for_test(&mut self) {
         self.audit_full_arrays = true;
     }
     #[cfg(feature = "s_incremental")]
