@@ -1,0 +1,46 @@
+TMPDIR=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm4-seal2/tmp
+.lake=/Volumes/AgentStorage/fm/tmp/fm-pre-w3-sm4-seal2/formal_math/.lake
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Fm2596TimelineStmts4.lean:49:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:53:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:60:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:64:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:69:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:74:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:78:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:82:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:88:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:95:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:106:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:116:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:121:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:129:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:139:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:146:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:154:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:159:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:164:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:171:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:176:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:182:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:188:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:194:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:199:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:204:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:212:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:220:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:229:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:237:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:246:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:251:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:256:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:264:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:269:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:278:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:284:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:293:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:305:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:317:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:323:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:329:8: warning: declaration uses `sorry`
+Fm2596TimelineStmts4.lean:335:8: warning: declaration uses `sorry`
