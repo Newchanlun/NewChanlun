@@ -837,7 +837,7 @@ impl ConsumedAdmission {
                         self.prelude.error(job_error_kind(&error), Stage::E7)
                     }
                 })?,
-            None => Job::new_started(self.limits, measured, Box::new(Instant::now), first)
+            None => Job::new_started_monotonic(self.limits, measured, first)
                 .map_err(|e| self.prelude.error(job_error_kind(&e), Stage::E7))?,
         };
         let job = Rc::new(RefCell::new(core));

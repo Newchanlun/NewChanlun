@@ -325,7 +325,6 @@ impl Budget for SharedAccounting<'_, '_> {
         self.with_account(|account| account.pre_io_check())
     }
     fn prepare_node(&self) -> Result<(), sc::CodecError> {
-        self.precheck()?;
         self.with_account(|account| account.begin_first_read())
     }
     fn accept_prepared_frame(&self, frame: &CheckedFrame) -> Result<(), sc::CodecError> {
