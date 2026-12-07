@@ -5,6 +5,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 
 | Directory | Files | Lean Files | Bytes |
 |---|---:|---:|---:|
+| `fm-pre-2296-register` | 26 | 1 | 345692 |
 | `fm-pre-2296-seal-audit` | 74 | 4 | 3544298 |
 | `fm-pre-2296-seal-review` | 83 | 4 | 1698036 |
 | `fm-pre-2296-wording` | 22 | 2 | 101549 |
@@ -120,13 +121,13 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-verify-2595-r1` | 49 | 4 | 127800 |
 | `fm-pre-verify-2595-r2` | 32 | 1 | 183857 |
 | `fm-pre-verify-2595-r3` | 4 | 0 | 33780 |
-| `fm-pre-verify-2600-r1` | 40 | 15 | 387343 |
+| `fm-pre-verify-2600-r1` | 40 | 15 | 387554 |
 | `fm-pre-w3-cex-fm12` | 103 | 14 | 362305 |
 | `fm-pre-w3-cex-fm13` | 24 | 6 | 242292 |
 | `fm-pre-w3-cex-fm14` | 30 | 11 | 1233215 |
 | `fm-pre-w3-cex-fm15a` | 63 | 10 | 260931 |
 | `fm-pre-w3-cex-penstate` | 45 | 13 | 846550 |
-| `fm-pre-w3-cex-penstate-r2` | 28 | 5 | 64314 |
+| `fm-pre-w3-cex-penstate-r2` | 34 | 7 | 69834 |
 | `fm-pre-w3-l0-fm12` | 13 | 4 | 35884 |
 | `fm-pre-w3-l0-fm13` | 11 | 3 | 44914 |
 | `fm-pre-w3-l0-fm14` | 19 | 9 | 73304 |
@@ -163,4 +164,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **16203** | **9787** | **144132799** |
+| **TOTAL** | **16235** | **9790** | **144484222** |

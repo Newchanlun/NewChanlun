@@ -1,0 +1,75 @@
+BASE=cf482eae3b411769f6e7de4813453fdbf59e94ec
+HEAD=6b19dd4d8bb432b02abfa7053a1b18d7db622b29
+[PASS] 0. Changed files exact match (3 files): ['formal_math/Chan/Defs/Base/Segment.lean', 'formal_math/HISTORY.md', 'formal_math/formalization.yaml']
+[CHECK] 1. formal_math/Chan/Defs/Base/Segment.lean: raw_strip base=16279 head=16279 eq=True; norm_nonempty base=16198 head=16198 eq=True
+[PASS] 1a. formal_math/Chan/Defs/Base/Segment.lean diff exactly 1 line replaced (+1/-1).
+[PASS] 1b. formal_math/statement-lock.json zero diff.
+[PASS] 2a. Segment.lean:494 078:206 4-step check passed (boundary=L64, ==@idx 15, contiguous answer substring len=42).
+[PASS] 2b. Segment.lean:494 exact match with B-6 078:206 citation.
+[PASS] 2c. All 380 YAML citation quotes match docs/chanlun/text/blog/ canonical lines.
+[PASS] 3. formalization.yaml 46 entries; only history_revision changed on ['B-1', 'B-4', 'B-11', 'B-18']; 4 status fields & remaining 42 entries untouched; raw diff 8 lines.
+[PASS] 4. BASE 35/35 history_revision vs HISTORY.md exact match after stripping backticks and bold.
+[PASS] 4. HEAD 35/35 history_revision vs HISTORY.md exact match after stripping backticks and bold.
+[PASS] 4b. HISTORY.md raw diff exactly 8 lines (B-1, B-4, B-11, B-18 only).
+[PASS] 5. Zero dashes, zero '淘汰', zero emojis in all added/modified spans.
+[PASS] 6. Extracted 60 distinct fully qualified declarations (+ 0 module-only refs, + 4 short/param checks) -> /Volumes/AgentStorage/fm/work/fm-pre-2296-register/scripts/check_refs.lean
+  DECL: Chan.Defs.Alt.Seg
+  DECL: Chan.Defs.Alt.Seg.mapEmb
+  DECL: Chan.Defs.Alt.Seg.mk
+  DECL: Chan.Defs.Alt.Seg.ofBounds
+  DECL: Chan.Defs.Alt.dualSeg
+  DECL: Chan.Defs.Base.Segment.toSeg
+  DECL: Chan.Defs.Base.alternateRanges
+  DECL: Chan.Defs.Base.parseSegments
+  DECL: Chan.Defs.Center.thirdAt
+  DECL: Chan.Defs.Center.thirdShapeAt
+  DECL: Chan.Defs.Dynamics.ConsolDiv
+  DECL: Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+  DECL: Chan.Defs.Dynamics.DivGeometry.consolWindowPair
+  DECL: Chan.Defs.Dynamics.TrendEndCase.internalReversal
+  DECL: Chan.Defs.Dynamics.trendEndClassify
+  DECL: Chan.Defs.Level.BlockRule.coarsen
+  DECL: Chan.Defs.Level.GlobalPref
+  DECL: Chan.Defs.Level.GlobalPrefLaws
+  DECL: Chan.Defs.Level.IsCanonical
+  DECL: Chan.Defs.Level.IsGlobalCanonical
+  DECL: Chan.Defs.Level.IsGlobalCanonicalBy
+  DECL: Chan.Defs.Level.IsLocalCanonical
+  DECL: Chan.Defs.Level.LevelTower.closingDir?
+  DECL: Chan.Defs.Level.LocalCanonicalDecomp
+  DECL: Chan.Defs.Level.Stage.ascend
+  DECL: Chan.Defs.Level.blockExtWithin
+  DECL: Chan.Defs.Level.carryNineRule
+  DECL: Chan.Defs.Level.cleanNineAt
+  DECL: Chan.Defs.Level.cleanSplitRule
+  DECL: Chan.Defs.Level.earlyTimingPullback
+  DECL: Chan.Defs.Limits.CanonicalUniqueSpec
+  DECL: Chan.Defs.Signal.BreakoutRetest
+  DECL: Chan.Defs.Signal.Decomposition
+  DECL: Chan.Defs.Signal.Decomposition.closingDir?
+  DECL: Chan.Defs.Signal.Decomposition.ofTowerStage?
+  DECL: Chan.Defs.Signal.firstExit
+  DECL: Chan.Defs.Signal.firstPoint
+  DECL: Chan.Defs.Signal.thirdGeometry
+  DECL: Chan.Proofs.CanonicalTower.run_of_localCanonical
+  DECL: Chan.Proofs.CanonicalTower.sameCuts_of_localCanonical
+  DECL: Chan.Proofs.CleanSplit.cleanSplit_eq_carry_of_not_cleanNine
+  DECL: Chan.Proofs.CleanSplit.cleanSplit_eq_carry_tower_iff
+  DECL: Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd
+  DECL: Chan.Proofs.DirectionReadersStructure.tower_seam_alternates
+  DECL: Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end
+  DECL: Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode
+  DECL: Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode.prevStop
+  DECL: Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+  DECL: Chan.Proofs.TowerCloseout.carryNine_beforeCap_unconfirmed
+  DECL: Chan.Proofs.TowerCloseout.carryNine_ordinary_unconfirmed
+  DECL: Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq
+  DECL: ChanTest.CleanSplitWitnesses.witness_nonclean_last_fail9
+  DECL: ChanTest.CleanSplitWitnesses.witness_over_nine_restart
+  DECL: ChanTest.CleanSplitWitnesses.witness_shortest_l0_diff9
+  DECL: ChanTest.CleanSplitWitnesses.witness_shortest_l1_diff13
+  DECL: ChanTest.Closeout2320Regressions.w11d_gap_pullback_upgrades
+  DECL: ChanTest.Closeout2320Regressions.w16_breakout_retest_switches
+  DECL: ChanTest.Fm2556ExtremeRefWitnesses.wit_all_four_not_implies_firstExit_endpoint
+  DECL: ChanTest.Fm2556InternalBranchWitnesses.confirmedWholeEntry
+  DECL: ChanTest.Fm2556InternalBranchWitnesses.wit_b4_internal_vs_b1235_reverseThird
