@@ -67,3 +67,28 @@
 | `mapBar_overlapsList` | 无反例；k=1…4，双序，表长 0…3，全单调自映射；235,304 | 都不行 | 可冻结 | 第 5 项列表推广：01 加 [12,11] 有公共价 1，恒等与常值量化器都能取。 |
 | `mapBar_hullInterval` | 无反例；k=1…4，双序，表长 0…3，全单调自映射；809,508 | 都不行 | 可冻结 | 第 5 项辅助：a=12、bs=[01,23]，恒等和合并价格的映射均可与取包络交换。 |
 | `mapBar_gap_reflect` | 无反例；k=1…4，双序，全单调自映射；610 | 都不行 | 可冻结 | 第 5 项辅助：恒等映射下 00、22 有像缺口，故前提可满足；只反射向上缺口，不能充当正向不保持的反例。 |
+
+## 3. 须改与须删
+
+可冻结 51 条，须改 0 条，须删 0 条，无替换签名。六种探针各对 51 个陈述独立运行，共 306 次；11 条至少被一种战术一步证完。两个区间转换的往返等式及 `overlapsList_singleton` 可用 `rfl`，前两条检验表示互转，后一条检验单元素折叠退化为二元重叠。其余一步成功的性质用到了序、端点不等式或定义。各条都有有效输入，未见不可满足前提或量词把待证结论预设为真。按陈述累计检查 3,231,344 个有效输入，界内反例为 0。
+
+## 4. 遗漏
+
+**第 5 项缺两个缺口不保持的反例。** `mapBar_overlaps` 覆盖了保持重叠。`mapBar_gap_reflect` 说的是「像有向上缺口，则原来有向上缺口」，这个方向正确。清单另要证明「原来有缺口」不能保证「像有缺口」。取常值映射 q(p)=0，原区间 [0,0] 到 [2,2] 有向上缺口，交换两者有向下缺口；两种顺序的像都变为 [0,0] 与 [0,0]。
+
+**第 7 项缺具名或封闭的具体见证。** 折线 2 → 3 → 0 → 1 给出上、下、上三段 [2,3]、[0,3]、[0,1]，两处首尾相接，但第一与第三段不交。对于相触，[0,1] 与 [1,2] 的唯一公共价为 1；若要同样使用三段，将折线终点从 1 改为 2，三段的唯一公共价为 2。`overlaps_of_touch` 已覆盖相触算重叠的通则，不是这样的封闭见证。
+
+[Witnesses.lean](Witnesses.lean) 的五个封闭 `example` 直接使用 M0/M1 定义，均以 `by decide` 独立通过 Lean 4.36.0 检查。它们是给主控补清单用的本地见证，不改原 51 条。主干已有另一种载体 `DirectedSeg` 的否定证书：
+
+* `Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral`
+* `Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral`
+
+其余票面项均有覆盖：第 1、2、6 项分别是二元、列表及交区间的成员刻画；第 3 项由覆盖首项、覆盖余表成员、最小性合成；第 4 项由 `relPos_holds` 给出存在性，`relPos_eq_of_holds` 使任何两个满足条件的标签都等于返回值，故互斥。无需另列十个标签对。折线特例「三段之交等于首末两段之交」按票面归 FM-15。
+
+## 5. 观察
+
+1. **包络已有可复用的证明。** `hullInterval_contains_head`、`hullInterval_contains_mem` 分别与主干私有的 `Chan.Proofs.CleanSplit.hullInterval_contains_init`、`Chan.Proofs.CleanSplit.hullInterval_contains_mem` 同题。测试模块公开的 `ChanTest.Fm10bChoiceSignal.hull_mem_bounds` 同时覆盖首项和余表。生产侧宜直接引用公开的 `Chan.Proofs.SegLand.hullInterval_extrema`：它还给出 `hullInterval_lo_attained`、`hullInterval_hi_attained` 所需的见证，只需对称端点等式。`hullInterval_least` 的两条分量分别有私有的 `Chan.Proofs.CleanSplit.hullInterval_ge_lo_of_all`、`Chan.Proofs.CleanSplit.hullInterval_hi_le_of_all`。这些共用结果不构成删签名的理由，不必重新归纳列表。
+2. **区间包含的四分与核壳位置的五分不同。** `contains_or_strict` 在拆开是否互相包含后，与私有的 `Chan.Proofs.PenInvariantsUniqueness.strictUp_or_strictDown_of_not_hasInclusion` 为等价表述；其四支在 a=b 时可同时满足两个包含分支，陈述只要求析取。第 4 项的五个 `RelPos.Holds` 才要求互斥。通常序 `Fin 4` 的 35 个合法核壳构成 1,225 对，向上分离 45、向下分离 45、向上扩张 220、向下扩张 220、核重叠 695，各标签都能实际出现。见 `Labels.lean`、`logs/labels.log`。
+3. **不要把已有嵌入特例当成一般单调映射。** `Chan.Proofs.InterfaceLaws.relPos_mapEmb` 的输入是两个 `Center` 的 `zZone`，草稿接收任意合法 `CoreHull`。`Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps`、`Chan.Proofs.InterfaceLaws.mapBarEmb_overlapsList`、`Chan.Proofs.InterfaceLaws.mapBarEmb_hullInterval` 接收反射序的嵌入，不包含可压平价格的量化器。前两条原有双向结论不能照搬给量化器，草稿所写的正向结论正确。
+
+上述主干名字均在 [Baseline.lean](Baseline.lean) 中做了 `#check`，完整类型见 [logs/baseline-check.log](logs/baseline-check.log)；私有名仅在核验文件中通过 `import all` 读取。枚举器的标签交换函数与原草稿逐构造子的定义相等，由 [SwapLink.lean](SwapLink.lean) 的 `rfl` 单独核对。
