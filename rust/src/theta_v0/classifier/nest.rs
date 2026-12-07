@@ -1372,6 +1372,7 @@ where
     out
 }
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::super::super::types::Center;

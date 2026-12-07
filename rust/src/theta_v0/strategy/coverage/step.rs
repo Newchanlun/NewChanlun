@@ -848,6 +848,7 @@ pub(crate) fn coverage_step_prebuilt(
 //  π_Θ(x) = Schedule_Θ[ LexArgmin_{p∈𝒦_Θ(x)} J_x(p) − p_t ]   （spec line 756 方框）
 // ════════════════════════════════════════════════════════════════════════════
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 #[path = "step_tests.rs"]
 mod tests;

@@ -47,10 +47,16 @@
 
 // ★子模块共享 prelude（#648 T2 坐实）：约 30 个子文件以 `use super::*` 消费这些绑定——
 // pub(crate) 保 re-export 计为使用（零 unused 警告），crate 外不可见，公共接口面不变。
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_bin_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 pub(crate) use super::config::ThetaConfig;
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_bin_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 pub(crate) use super::types::Segment;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
@@ -217,7 +223,10 @@ pub mod streaming;
 /// 保原 `classifier::cp_replay_diagnostics` 等路径全仓零变化。
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub mod diag;
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_bin_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 pub(crate) use diag::cand_delta::cache_series_ok;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
@@ -236,11 +245,17 @@ pub use diag::{
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub use tower_cache::TowerCache;
 // 测试子树消费（classifier/tests 经 glob 取用；pub(super) 件不可 pub(crate) 再导出，留私有 use）。
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_bin_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 use tower_cache::{compute_macd_hist_incremental, update_closes_cache};
 
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_bin_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 pub(crate) use super::types::Side;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
@@ -249,7 +264,10 @@ pub(crate) use bsp::BspPoint;
 pub(crate) use center::UnitRange;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub(crate) use decompose::decompose;
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_bin_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 pub(crate) use recursive_tower::{compose_level, project_to_units, ElementId};
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
@@ -263,6 +281,9 @@ mod pipeline;
 #[cfg(not(feature = "s_bin_slim_lib_testonly"))]
 pub use pipeline::*;
 
-#[cfg(not(feature = "s_bin_slim_lib_testonly"))]
+#[cfg(not(any(
+    feature = "s_bin_slim_lib_testonly",
+    feature = "backtest_nautilus_slim_lib_testonly"
+)))]
 #[cfg(test)]
 mod tests;

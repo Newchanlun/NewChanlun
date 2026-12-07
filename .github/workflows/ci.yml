@@ -516,8 +516,9 @@ jobs:
             "$tel" cargo test --config 'profile.dev.package."*".opt-level=2' "${args[@]}"
             exit 0
           fi
-          # #1875：窄通道只执行 nautilus 具名锁（依赖编译用 Opt0）；完整回退显式保留第三方依赖 Opt2。
-          scoped=(--config 'profile.dev.package."*".opt-level=0' test "${args[@]}")
+          # #1875：窄通道只执行 nautilus 具名锁（依赖编译用 Opt0 + backtest_nautilus_slim_lib_testonly 窄库跳过无关模块与测试）；
+          #   完整回退显式保留第三方依赖 Opt2 与全量库测试。
+          scoped=(--config 'profile.dev.package."*".opt-level=0' test --locked --lib --features backtest_bin,backtest_nautilus_slim_lib_testonly --jobs "${CI_CARGO_JOBS:-1}")
           "$tel" cargo "${scoped[@]}" --no-run
           cargo "${scoped[@]}" -- --list theta_v0::nautilus:: > "$RUNNER_TEMP/backtest-list"
           n=$(grep -c ': test$' "$RUNNER_TEMP/backtest-list" || true)

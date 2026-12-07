@@ -163,6 +163,7 @@ pub use window::{
 // 测试夹具经 `use super::*` 消费桥判据；私有再导入（父模块可见性内）维持原可见性。
 use key::{bridge_by_center_upgrade, bridge_identity};
 
+#[cfg(not(feature = "backtest_nautilus_slim_lib_testonly"))]
 #[cfg(test)]
 mod tests {
     use super::super::super::types::Tick;
