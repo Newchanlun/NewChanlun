@@ -347,6 +347,199 @@ theorem hullInterval_perm {a c : Bar P} {bs ds : List (Bar P)}
       (hmem (h.mem_iff.1 List.mem_cons_self))
       (fun b hb => hmem (h.mem_iff.1 (List.mem_cons_of_mem a hb)))
 
+/-! ## M1：相对位置 -/
+
+private theorem core_gapUp_of_hull_gapUp {a b : CoreHull P} (h : gapUp a.hull b.hull) :
+    gapUp a.core b.core :=
+  lt_of_le_of_lt a.inside.2 (lt_of_lt_of_le h b.inside.1)
+
+private theorem core_gapDown_of_hull_gapDown {a b : CoreHull P} (h : gapDown a.hull b.hull) :
+    gapDown a.core b.core :=
+  core_gapUp_of_hull_gapUp h
+
+/-- 对任意两个带核包络对象 `a`、`b`，`relPos a b` 满足对应的几何条件 `RelPos.Holds a b`。 -/
+theorem relPos_holds (a b : CoreHull P) : (relPos a b).Holds a b := by
+  unfold relPos
+  split_ifs with h1 h2 h3 h4
+  · exact h1
+  · exact h2
+  · exact ⟨h3, h1⟩
+  · exact ⟨h4, h2⟩
+  · exact (overlaps_iff_not_gap a.core b.core).2 ⟨h3, h4⟩
+
+/-- 若标签 `k` 满足 `k.Holds a b`，则 `relPos a b = k`。 -/
+theorem relPos_eq_of_holds {a b : CoreHull P} {k : RelPos} (h : k.Holds a b) :
+    relPos a b = k := by
+  cases k <;> unfold RelPos.Holds at h <;> unfold relPos
+  · simp [h]
+  · have hnu : ¬ gapUp a.hull b.hull := fun hu => gapUp_not_gapDown hu h
+    simp [hnu, h]
+  · have hnd : ¬ gapDown a.hull b.hull := fun hd =>
+      gapUp_not_gapDown h.1 (core_gapDown_of_hull_gapDown hd)
+    simp [h.1, h.2, hnd]
+  · have hnu : ¬ gapUp a.hull b.hull := fun hu =>
+      gapUp_not_gapDown (core_gapUp_of_hull_gapUp hu) h.1
+    have hncu : ¬ gapUp a.core b.core := fun hcu => gapUp_not_gapDown hcu h.1
+    simp [h.1, h.2, hnu, hncu]
+  · obtain ⟨hncu, hncd⟩ := (overlaps_iff_not_gap a.core b.core).1 h
+    have hnu : ¬ gapUp a.hull b.hull := fun hu => hncu (core_gapUp_of_hull_gapUp hu)
+    have hnd : ¬ gapDown a.hull b.hull := fun hd => hncd (core_gapDown_of_hull_gapDown hd)
+    simp [hnu, hnd, hncu, hncd]
+
+/-- `k.Holds a b` 等价于 `relPos a b = k`。 -/
+theorem relPos_holds_iff (a b : CoreHull P) (k : RelPos) :
+    k.Holds a b ↔ relPos a b = k :=
+  ⟨relPos_eq_of_holds, fun h => h ▸ relPos_holds a b⟩
+
+end
+
+@[expose] public section
+
+/-- 交换两个对象后的标签：上下互换，核重叠不变。 -/
+def relPosSwap : RelPos → RelPos
+  | .separatedUp => .separatedDown
+  | .separatedDown => .separatedUp
+  | .expansionUp => .expansionDown
+  | .expansionDown => .expansionUp
+  | .coresOverlap => .coresOverlap
+
+end
+
+public section
+
+/-- 交换参数次序后，`relPos b a` 等于 `relPosSwap (relPos a b)`。 -/
+theorem relPos_swap (a b : CoreHull P) : relPos b a = relPosSwap (relPos a b) := by
+  apply relPos_eq_of_holds
+  have hh := relPos_holds a b
+  cases hk : relPos a b <;> rw [hk] at hh
+  · exact hh
+  · exact hh
+  · exact hh
+  · exact hh
+  · exact (overlaps_comm a.core b.core).1 hh
+
+/-- 任意对象 `a` 与自身的相对位置为 `.coresOverlap`。 -/
+theorem relPos_self (a : CoreHull P) : relPos a a = .coresOverlap :=
+  relPos_eq_of_holds (overlaps_refl a.core)
+
+/-- `relPos a b = .separatedUp` 等价于 `a.hull.hi < b.hull.lo`。 -/
+theorem relPos_separatedUp_iff (a b : CoreHull P) :
+    relPos a b = .separatedUp ↔ a.hull.hi < b.hull.lo :=
+  (relPos_holds_iff a b .separatedUp).symm
+
+/-- `relPos a b = .expansionUp` 等价于 `a.core.hi < b.core.lo` 且 `b.hull.lo ≤ a.hull.hi`。 -/
+theorem relPos_expansionUp_iff (a b : CoreHull P) :
+    relPos a b = .expansionUp ↔ a.core.hi < b.core.lo ∧ b.hull.lo ≤ a.hull.hi := by
+  rw [← relPos_holds_iff]
+  simp only [RelPos.Holds, gapUp, not_lt]
+
+/-- `relPos a b = .coresOverlap` 等价于 `overlaps a.core b.core`。 -/
+theorem relPos_coresOverlap_iff (a b : CoreHull P) :
+    relPos a b = .coresOverlap ↔ overlaps a.core b.core :=
+  (relPos_holds_iff a b .coresOverlap).symm
+
+/-- 若 `relPos a b` 为 `.expansionUp` 或 `.expansionDown`，则 `a.hull` 与 `b.hull` 重叠。 -/
+theorem relPos_expansion_imp_hulls_overlap {a b : CoreHull P}
+    (h : relPos a b = .expansionUp ∨ relPos a b = .expansionDown) :
+    overlaps a.hull b.hull := by
+  rw [overlaps_iff_not_gap]
+  rcases h with h1 | h2
+  · obtain ⟨hc, hnu⟩ := (relPos_holds_iff a b .expansionUp).2 h1
+    exact ⟨hnu, fun hd => gapUp_not_gapDown hc (core_gapDown_of_hull_gapDown hd)⟩
+  · obtain ⟨hc, hnd⟩ := (relPos_holds_iff a b .expansionDown).2 h2
+    exact ⟨fun hu => gapUp_not_gapDown (core_gapUp_of_hull_gapUp hu) hc, hnd⟩
+
+/-- 若 `a'`、`b'` 的核与包络分别由保序嵌入 `f` 映射 `a`、`b` 的核与包络得到，则 `relPos a' b' = relPos a b`。 -/
+theorem relPos_of_mapBarEmb (f : OrderEmb P Q) {a b : CoreHull P} {a' b' : CoreHull Q}
+    (hac : a'.core = mapBarEmb f a.core) (hah : a'.hull = mapBarEmb f a.hull)
+    (hbc : b'.core = mapBarEmb f b.core) (hbh : b'.hull = mapBarEmb f b.hull) :
+    relPos a' b' = relPos a b := by
+  have hlt : ∀ x y : P, f.apply x < f.apply y ↔ x < y := fun x y => by
+    simp only [lt_iff_le_not_ge, f.le_iff]
+  unfold relPos
+  rw [hac, hah, hbc, hbh]
+  simp only [gapUp, gapDown, mapBarEmb, hlt]
+
+/-- 若 `a'`、`b'` 的核与包络分别由反序映射 `dualBar` 作用于 `a`、`b` 的核与包络得到，则 `relPos a' b' = relPosSwap (relPos a b)`。 -/
+theorem relPos_of_dualBar {a b : CoreHull P} {a' b' : CoreHull (OrderDual P)}
+    (hac : a'.core = dualBar a.core) (hah : a'.hull = dualBar a.hull)
+    (hbc : b'.core = dualBar b.core) (hbh : b'.hull = dualBar b.hull) :
+    relPos a' b' = relPosSwap (relPos a b) := by
+  have hgu : ∀ x y : Bar P, gapUp (dualBar x) (dualBar y) ↔ gapDown x y := fun _ _ =>
+    OrderDual.toDual_lt_toDual
+  have hgd : ∀ x y : Bar P, gapDown (dualBar x) (dualBar y) ↔ gapUp x y := fun _ _ =>
+    OrderDual.toDual_lt_toDual
+  have hov : ∀ x y : Bar P, overlaps (dualBar x) (dualBar y) ↔ overlaps x y := by
+    intro x y
+    simp only [overlaps_iff_lo_le_hi, dualBar, OrderDual.toDual_le_toDual, and_comm]
+  apply relPos_eq_of_holds
+  have hh := relPos_holds a b
+  cases hk : relPos a b <;> rw [hk] at hh
+  · simpa [RelPos.Holds, relPosSwap, hah, hbh, hgd] using hh
+  · simpa [RelPos.Holds, relPosSwap, hah, hbh, hgu] using hh
+  · simpa [RelPos.Holds, relPosSwap, hac, hah, hbc, hbh, hgd] using hh
+  · simpa [RelPos.Holds, relPosSwap, hac, hah, hbc, hbh, hgu] using hh
+  · simpa [RelPos.Holds, relPosSwap, hac, hbc, hov] using hh
+
+/-! ## M0：单调预处理映射 -/
+
+/-- 若 `a` 包含 `b`，则经单调预处理映射 `q` 映射后 `q.mapBar a` 包含 `q.mapBar b`。 -/
+theorem mapBar_contains (q : Quantizer P Q) {a b : Bar P} (h : a.contains b) :
+    (q.mapBar a).contains (q.mapBar b) :=
+  ⟨q.monotone h.1, q.monotone h.2⟩
+
+/-- 若 `a` 与 `b` 重叠，则经单调预处理映射 `q` 映射后 `q.mapBar a` 与 `q.mapBar b` 重叠。 -/
+theorem mapBar_overlaps (q : Quantizer P Q) {a b : Bar P} (h : overlaps a b) :
+    overlaps (q.mapBar a) (q.mapBar b) := by
+  obtain ⟨h1, h2⟩ := (overlaps_iff_lo_le_hi a b).1 h
+  exact (overlaps_iff_lo_le_hi _ _).2 ⟨q.monotone h1, q.monotone h2⟩
+
+/-- 若 `overlapsList a bs` 成立，则经 `q.mapBar` 映射后 `overlapsList (q.mapBar a) (bs.map q.mapBar)` 成立。 -/
+theorem mapBar_overlapsList (q : Quantizer P Q) {a : Bar P} {bs : List (Bar P)}
+    (h : overlapsList a bs) : overlapsList (q.mapBar a) (bs.map q.mapBar) := by
+  obtain ⟨p, ⟨ha1, ha2⟩, hbs⟩ := (overlapsList_iff_exists_common a bs).1 h
+  refine (overlapsList_iff_exists_common _ _).2 ⟨q.apply p, ⟨q.monotone ha1, q.monotone ha2⟩, ?_⟩
+  intro b hb
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hb
+  exact ⟨q.monotone (hbs x hx).1, q.monotone (hbs x hx).2⟩
+
+/-- 对任意区间 `a` 与区间表 `bs`，先取包络再经 `q.mapBar` 映射的结果等于先逐项映射再取包络的结果。 -/
+theorem mapBar_hullInterval (q : Quantizer P Q) (a : Bar P) (bs : List (Bar P)) :
+    q.mapBar (hullInterval a bs) = hullInterval (q.mapBar a) (bs.map q.mapBar) := by
+  have hmin : ∀ x y : P, q.apply (min x y) = min (q.apply x) (q.apply y) := by
+    intro x y
+    rcases le_total x y with h | h
+    · rw [min_eq_left h, min_eq_left (q.monotone h)]
+    · rw [min_eq_right h, min_eq_right (q.monotone h)]
+  have hmax : ∀ x y : P, q.apply (max x y) = max (q.apply x) (q.apply y) := by
+    intro x y
+    rcases le_total x y with h | h
+    · rw [max_eq_right h, max_eq_right (q.monotone h)]
+    · rw [max_eq_left h, max_eq_left (q.monotone h)]
+  induction bs generalizing a with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [hullInterval, List.map_cons, List.foldl_cons] at ih ⊢
+    let nextA : Bar P := ⟨min a.lo b.lo, max a.hi b.hi,
+      le_trans (min_le_left _ _) (le_trans a.ordered (le_max_left _ _))⟩
+    have hstep :
+        (⟨min (q.mapBar a).lo (q.mapBar b).lo, max (q.mapBar a).hi (q.mapBar b).hi,
+          le_trans (min_le_left _ _) (le_trans (q.mapBar a).ordered (le_max_left _ _))⟩ : Bar Q) =
+        q.mapBar nextA := by
+      unfold Quantizer.mapBar nextA
+      congr 1
+      · exact (hmin a.lo b.lo).symm
+      · exact (hmax a.hi b.hi).symm
+    rw [hstep]
+    exact ih nextA
+
+/-- 若经 `q.mapBar` 映射后成立 `gapUp (q.mapBar a) (q.mapBar b)`，则原区间成立 `gapUp a b`。 -/
+theorem mapBar_gap_reflect (q : Quantizer P Q) {a b : Bar P}
+    (h : gapUp (q.mapBar a) (q.mapBar b)) : gapUp a b := by
+  by_contra hle
+  rw [gapUp, not_lt] at hle
+  exact not_lt_of_ge (q.monotone hle) h
+
 end
 
 end Chan.Proofs.OrderIntervals
