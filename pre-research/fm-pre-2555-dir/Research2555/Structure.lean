@@ -404,11 +404,8 @@ theorem firstPointWith_mirror
     | none => cases side <;> simp [Dir.flip]
     | some v => cases v <;> cases side <;> simp [TrendKind.dual, Dir.flip]
   have hstop_iff : b'.stop = cut ↔ b.stop = cut := by rw [hstop]
-  have hhead : decide (b'.stop = cut ∧ classifyTrend b' = some (match side.flip with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) =
-      decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) := by
-    cases side <;> exact decide_eq_of_iff (and_congr hstop_iff (by simpa [Dir.flip] using htr))
-  rw [hhead]
   congr 1
+  · cases side <;> exact decide_eq_of_iff (and_congr hstop_iff (by simpa [Dir.flip] using htr))
   rw [hcs, ← List.map_reverse, hrL d d' h (cut - 1), dualDecomp_prices? h (cut - 1)]
   cases b.centers.reverse with
   | nil => rfl
@@ -476,11 +473,8 @@ theorem firstPointNoConnDir_mirror
     | none => cases side <;> simp [Dir.flip]
     | some v => cases v <;> cases side <;> simp [TrendKind.dual, Dir.flip]
   have hstop_iff : b'.stop = cut ↔ b.stop = cut := by rw [hstop]
-  have hhead : decide (b'.stop = cut ∧ classifyTrend b' = some (match side.flip with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) =
-      decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) := by
-    cases side <;> exact decide_eq_of_iff (and_congr hstop_iff (by simpa [Dir.flip] using htr))
-  rw [hhead]
   congr 1
+  · cases side <;> exact decide_eq_of_iff (and_congr hstop_iff (by simpa [Dir.flip] using htr))
   rw [hcs, ← List.map_reverse, hrL d d' h (cut - 1), dualDecomp_prices? h (cut - 1)]
   cases b.centers.reverse with
   | nil => rfl
@@ -871,7 +865,7 @@ theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
     {i : Nat} (hi : i < d.steps.length) :
-    ∃ (row : List Nat) (hrow : t.cuts[n]? = some row)
+    ∃ (row : List Nat) (_hrow : t.cuts[n]? = some row)
       (hri : i < row.length) (hri1 : i + 1 < row.length)
       (h0 : row[i]'hri < base.items.length)
       (h1 : row[i + 1]'hri1 - 1 < base.items.length),
@@ -934,7 +928,7 @@ theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
           rw [List.getElem?_eq_getElem hi]
           simp only [Option.map_some, Option.some.injEq]
           rw [hdir_i]
-          exact congrArg (fun idx => (base.items[idx]'(by omega)).dir) (by simpa [hraw_eq])
+          simp only [hraw_eq]
         have hclose : readClose ⟨n + 1, r, stage.items, marks, led, t.closingDir? (n + 1), fun h => nomatch h⟩ i =
             some (base.items[(t.cuts[n]'hn_lt)[i + 1]'hri1 - 1]'h1).dir := by
           unfold readClose LevelTower.closingDir?
@@ -942,19 +936,22 @@ theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
           rw [List.getElem?_eq_getElem hn_lt]
           simp only [bind, Option.bind]
           rw [List.getElem?_eq_getElem hri1]
-          simp only [bind, Option.bind]
+          dsimp only
           unfold closingDirBefore?
-          cases hval : (t.cuts[n]'hn_lt)[i + 1]'hri1 with
-          | zero => omega
-          | succ m =>
-            rw [List.getElem?_eq_getElem (by omega : m < base.items.length)]
-            simp only [Option.map_some, Option.some.injEq]
-            exact congrArg (fun idx => (base.items[idx]'(by omega)).dir) (by omega)
+          obtain ⟨m, hm⟩ : ∃ m, (t.cuts[n]'hn_lt)[i + 1]'hri1 = m + 1 :=
+            ⟨(t.cuts[n]'hn_lt)[i + 1]'hri1 - 1, by omega⟩
+          have hm1 : (t.cuts[n]'hn_lt)[i + 1]'hri1 - 1 = m := by omega
+          have hm_lt : m < base.items.length := hm1 ▸ h1
+          conv_lhs => rw [hm]
+          dsimp only
+          rw [List.getElem?_eq_getElem hm_lt]
+          simp only [Option.map_some, hm1]
         refine ⟨t.cuts[n]'hn_lt, List.getElem?_eq_getElem hn_lt, hri, hri1, h0, h1, hlt, hopen, hclose, ?_⟩
         rw [hopen, hclose]
         simp only [Option.some.injEq]
         set r0 := (t.cuts[n]'hn_lt)[i]'hri
         set r1 := (t.cuts[n]'hn_lt)[i + 1]'hri1
+        change (base.items[r0]'h0).dir = (base.items[r1 - 1]'h1).dir ↔ (r1 - r0) % 2 = 1
         have hsum : r0 + (r1 - r0 - 1) = r1 - 1 := by omega
         have hper := altSeq_dir_period base r0 (r1 - r0 - 1) (by omega)
         have hper' : (base.items[r1 - 1]'h1).dir =

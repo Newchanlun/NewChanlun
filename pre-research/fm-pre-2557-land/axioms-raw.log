@@ -1,0 +1,292 @@
+'Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.TowerCloseout.carryNine_ordinary_unconfirmed' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.TowerCloseout.carryNine_beforeCap_unconfirmed' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.PenSublist.penPivots_subset_scanLocalFractals' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.PenSublist.penPivots_sublist' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceCloseout.maAvgForce_eq_abs_signed_of_sameSide' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceCloseout.maSignedArea_eq_endpointDiff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceCloseout.divTouchedCore_imp_crossedCore' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceCloseout.nestedDivChain_of_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceCloseout.nestedDivChain_erase' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceCloseout.weakSafety_imp_unbounded' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.DivergenceCloseout.weakSafety_exit_in_third_leg' depends on axioms: [propext]
+'Chan.Proofs.DivergenceCloseout.third_leg_of_observed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceCloseout.last_scope_is_singleton' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2320Regressions.w1_revision_count' does not depend on any axioms
+'ChanTest.Closeout2320Regressions.w4_empty_direction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2320Regressions.w4_empty_unique' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w5a_non_extremal_joint' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w5b_unique_lift' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w7_empty_and_reversed_blocks' does not depend on any axioms
+'ChanTest.Closeout2320Regressions.w8a_continuous_buy' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w8b_continuous_sell' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w9b_seeded_prefix_stability' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w9c_extension_count_not_block_length' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w9d_deterministic_blocks' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w9d_tail_nonmonotonic' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w10a_even_block_before_another' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w10b_legal_nonpreferred_seed_split' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w11a_nine_with_disjoint_hulls' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w11b_non_seed_lead' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w11c_core_break_without_retest' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w11d_gap_pullback_upgrades' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w14a_continuous_leave' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w14b_gap_leave_requires_progress' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w17a_core_vs_hull_buy' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w17a_core_vs_hull_sell' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w18_touch_zg_is_not_merged' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w17b_fabricated_prev_and_underflow' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w17b_prior_before_first_center' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w19a_third_segment_is_leave_current' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w19b_third_segment_leaves_up_current' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w19c_depth_zero_routes_to_pseudo' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w20a_oscillation_waits_for_reversal' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w20b_gap_reversal_confirmed' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w20c_sell_touch_unconfirmed' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w2_sample_candidates' does not depend on any axioms
+'ChanTest.Closeout2320Regressions.w2_exact_image_contains_two' does not depend on any axioms
+'ChanTest.Closeout2320Regressions.w3_small_model_compress' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2320Regressions.w6_non_zero_anchored_nested' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w6_cutchain_nonempty' does not depend on any axioms
+'ChanTest.Closeout2320Regressions.w9a_coarsen_out_of_bounds' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w12_same_level_depth_dispatch' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w13_nocap_continuous_vs_unretested' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w15_phase_at_boundaries' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Regressions.w16_breakout_retest_switches' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w5b_opus_two_lifts_reverse_contrast' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w8_seed_only_not_destroyed' depends on axioms: [propext]
+'ChanTest.Closeout2320Regressions.w10a_nocap_rule_ranks' depends on axioms: [propext]
+'ChanTest.Closeout2320Witnesses.oscillationTower_canonical_valid' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Witnesses.trendTower_canonical_valid' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w1_klineNormalize_lengths' depends on axioms: [propext]
+'ChanTest.Closeout2321Regressions.w2_classifyTriple_domain_and_dual' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w3_shared_bar_not_separated' depends on axioms: [propext]
+'ChanTest.Closeout2321Regressions.w3_retainedFractal_empty' depends on axioms: [propext]
+'ChanTest.Closeout2321Regressions.w4_disjointFractalPenRule_default' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w5_validPenPair_envelope_and_dual' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w6_validPenDecomp_empty_and_skip' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2321Regressions.w7a_parsePens_tie_break' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w7b_parsePens_contradiction_backtrack' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w7c_parsePens_nonunique_saturated' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2321Regressions.w8_penOnlineState_empty_and_sticky' depends on axioms: [propext]
+'ChanTest.Closeout2321Regressions.w10_stdFeatureSeq_cascade_inclusion' depends on axioms: [propext]
+'ChanTest.Closeout2321Regressions.w9_11_12_segment_forward_and_parse' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w13_segmentBase_end_to_end' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w14_15_fractalDirect_and_klineOverlap' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.w16_tickBase_flat_span' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2321Regressions.r9_internal_stack_tracking' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w1_klineNormalize_barKeys' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w1_klineNormalize_inclusionFree' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w1_klineNormalize_equal_cascade' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w1_klineNormalize_mirror_ok' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w2_classifyTriple_none_cases' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w2_classifyTriple_rising_falling_dual' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w3_scanLocalFractals_and_mirror' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w3_parsePens_zero_rule_empty' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w3_retainedFractal_shared_bar_false' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w4_disjointFractalPenRule_counts' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w5a_rejects_midway_break' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w5b_empty_envelope_rejects_both_sides' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w6a_rejects_empty_decomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w6b_rejects_skipped_interior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w7a_parsePens_tie_break' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w7b_parsePens_backtrack' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w7c_parsePens_default_output' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w7c_alternate_chain_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w3_to_w7c_dualPenOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w8a_w8b_w8Pending_onlineState' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w8_onlineState_code_values' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w9_parseSegments_strict_vs_relaxed' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w9Pivot_parseSegments_configs' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w10_stdFeatureSeq_dual_and_boundary' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w11_segmentOfPens_rejects_three_pens' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w12_parseSegments_main_cases' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w12a_standardizeSegment' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w9_to_w12c_segDualOK' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.multiRewind_pen_backtrack' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w7c_w5a_time_reversal_edges' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w13_segmentBase_w9_end_to_end' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w13_segmentBase_w12a_end_to_end' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.baseLevel_atMost_segments' does not depend on any axioms
+'ChanTest.Fm10dBaseRegressions.w14_fractalDirectBase_policies_and_dual' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w15_klineOverlapBase_empty_and_w14_dual' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w16_tickBase_spans_and_dual' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewind_pens_all_runs' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewindWithB0_pens_all_runs' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewind_segmentBase_all_rules' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewind_take15_dualPenOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewind_full_dualPenOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewindWithB0_take20_dualPenOK' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewindWithB0_full_dualPenOK' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.tieDrop_earlier_and_later_pens' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.tieDropEarlier_dualPenOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.tieDropLater_dualPenOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.tieDropEarlierOscillates_prefix_stability' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.tieDropEarlierOscillates_dualPenOK' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.interiorTie_valid_edges' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.interiorTie_oldPen_tie_break' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.interiorTie_dualPenOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.loneAnchor_pens_and_dual' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.saturatePivots_repairs_tieDropEarlier' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.saturatePivots_repairs_tieDropLater' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewind_segmentBase_eq_take15' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewind_onlineMirrored' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.tieDrop_family_onlineMirrored' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w4_to_w8Pending_all_runs_dualPenOK' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w7b_multiRewind_all_runs_dualPenOK' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w8a_mirror_onlineState_none' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.interiorTie_newPen_tie_break' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.equalRewindDestroy_pens_all_runs' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewindEq_pens_and_segments' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.badRewindEqWithB0_pens_and_segments' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.equalPassThroughWithB4_pens_segments_and_trace' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.equalPassThroughWithB4_take27_onlineMirrored' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.equalPassThroughWithB4_take29_full_onlineMirrored' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.fable_tieDropEarlier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.fable_tieDropLater' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.fable_tieDrop_all_runs_and_dual' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.fable_F2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.fable_F2_saturated_but_dominated_and_history' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.fable_W8c' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w8d_take11_online' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w8d_take12_online' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.fable_W8d_13' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.fable_W8d_14' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.fable_W8d_15' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w8Equal_online' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w8_extended_family_onlineMirrored' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.f4_tie_changes_pen_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.f7_take7_tie_agrees' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.f7_full_tie_diverges' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.f7_dualPenOK' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.explicitDecomps_valid_and_invalid_with_dual' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.fable_rangeStep' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.rangeStep_all_orientations' depends on axioms: [propext]
+'ChanTest.Fm10dBaseRegressions.w15_w15x_klineOverlapBase_empty_all' depends on axioms: [propext, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.f1_f3_f5_f9_f10_boundary_locks' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.fable_rewindStrictDominance' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm10dBaseRegressions.allowedRewinds_equal_endpoints_valid' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm10dBaseRegressions.w8Touch_equal_touch_not_flip' depends on axioms: [propext]
+'ChanTest.Closeout2322Regressions.w1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w5' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w6' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w8' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w9' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w10' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w11' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w13' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w14' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w15' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w16' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w19' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2322Regressions.w25' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w27' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w28b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w29w32' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w34w35' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w17a_rejects_unobserved_lower_span' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w17b_rejects_top_without_divergence' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w18a_requires_sublevel_third_sell' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w23_formation_deadline_separates' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w23_unbounded_on_path' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w24_prefix_values' depends on axioms: [propext, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w24_no_uniform_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.PullbackRegression.w26_incomparable_pullbacks' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.clock_read' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.per_layer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.no_uniform' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w22' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w33' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w31' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w30' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w28a' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w12' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w18b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w17a_literal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w17b_literal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w18a_literal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Paper.w23_global_unbounded_fails' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Regressions.Ties.laws' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Ties.w20' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.Ties.w21' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.w13_combined' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Witnesses.internal_reversal_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Witnesses.wit_k3_reference_set_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Closeout2322Witnesses.wit_checkedChain_early_right_end' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Witnesses.thm_returnUnderBudget_refuted_all_deadlines' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Closeout2322Witnesses.thm_overshoot_satisfies_crossing' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanExplore.PenBudgetExhaustive.budget_all_words_len_0_to_3' depends on axioms: [propext]
+'ChanExplore.PenBudgetExhaustive.budget_inclusionFree_len_0_to_6' depends on axioms: [propext]

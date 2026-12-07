@@ -1,0 +1,279 @@
+{
+ "symbol": "BRN",
+ "instrument_id": "BRN.IFEU",
+ "n_bars": 2418058,
+ "bh_pct": 87.4,
+ "bh_mdd_pct": -78.8,
+ "max_bars": null,
+ "unn_stream": {
+  "strat_pct": 51.0,
+  "mdd_pct": -62.8,
+  "n_trades": 91,
+  "exit_reasons": {
+   "flip_short": 6,
+   "flip_long": 6,
+   "recover": 73,
+   "cascade": 5,
+   "eod": 1
+  },
+  "yearly": null,
+  "by_ladder": {
+   "segment/long": {
+    "n": 14,
+    "pnl_cash": 68.0,
+    "wins": 7,
+    "avg_held_bars": 105.0
+   },
+   "segment/short": {
+    "n": 5,
+    "pnl_cash": -330.0,
+    "wins": 2,
+    "avg_held_bars": 305.0
+   },
+   "move(L1)/long": {
+    "n": 8,
+    "pnl_cash": 6327.0,
+    "wins": 5,
+    "avg_held_bars": 14639.0
+   },
+   "move(L1)/short": {
+    "n": 57,
+    "pnl_cash": 7938.0,
+    "wins": 26,
+    "avg_held_bars": 3041.0
+   },
+   "recL2/short": {
+    "n": 6,
+    "pnl_cash": -12006.0,
+    "wins": 2,
+    "avg_held_bars": 30316.0
+   },
+   "recL3/long": {
+    "n": 1,
+    "pnl_cash": 44924.0,
+    "wins": 1,
+    "avg_held_bars": 2145330.0
+   }
+  },
+  "nrf_counters": {
+   "root_entries": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "spawns": [
+    0,
+    0,
+    19,
+    53,
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "negates": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cascades": [
+    0,
+    0,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cost_rejects": [
+    0,
+    0,
+    164,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "noref_rejects": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "floor_stops": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "flips": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "phys_long_bars": 2261242,
+   "depth_bars": [
+    25966,
+    2215470,
+    125818,
+    49630,
+    1174,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "nest_arms": [
+    0,
+    0,
+    0,
+    3784,
+    182,
+    15,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "nest_fire_sell": [
+    0,
+    0,
+    0,
+    1671,
+    55,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "nest_fire_buy": [
+    0,
+    0,
+    0,
+    1640,
+    80,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "nest_breaks": [
+    0,
+    0,
+    0,
+    138,
+    47,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "liquidations": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "short_net_cash": [
+    0.0,
+    0.0,
+    -330.0,
+    7938.0,
+    -12006.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "short_held_bars": [
+    0,
+    0,
+    1525,
+    173358,
+    181896,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "nrf_max_children": 3,
+  "_n_pushed_trades": 90
+ },
+ "P1_ge_bh": false,
+ "bit_exact_vs_batch": {
+  "status": "PASS",
+  "n_keys": 8,
+  "mismatches": {}
+ },
+ "architecture": "NautilusTrader BacktestEngine 逐bar回放 → on_bar(StreamingSignalReader.process_bar → UnnStream.push_bar) → on_stop(finish); 信号层+引擎层两侧流式; bit-exact vs 批量"
+}

@@ -1,0 +1,5 @@
+pr_url=https://github.com/Newchanlun/NewChanlun/pull/2561
+branch=audit/2558-literal-refutations
+base_sha=74f4d38f7e3ded7075ea71effb9f2c0ef46e5e47
+head_sha=9a751ee77ed0c32deed87ce4ae31a03659e2ed72
+patch_id_stable=dfc3e06044352488cee675f1ab63944f1e4792a6

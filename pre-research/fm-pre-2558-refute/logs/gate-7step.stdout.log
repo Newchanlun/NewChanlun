@@ -1,0 +1,10 @@
+FM MODE baseline trusted=74f4d38f7e3ded7075ea71effb9f2c0ef46e5e47 base=74f4d38f7e3ded7075ea71effb9f2c0ef46e5e47 head=9a751ee77ed0c32deed87ce4ae31a03659e2ed72 受信代码取自基线
+FM RUNNER blob=d369ce6938e0c117e27c57f63c84d4e900feab97 from=74f4d38f7e3ded7075ea71effb9f2c0ef46e5e47:formal_math/verification/runner/run.py
+FM STEP 1 precheck GREEN 0.5s role=audit
+FM STEP 2 fetch GREEN 7.1s 受信 840 个文件，内容 83 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+FM STEP 3 auditor GREEN 5.0s binary=/tmp/fm2558-gate-run/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369
+FM STEP 4 headers GREEN 0.1s 83 个文件头
+FM STEP 5 shape GREEN 113.1s 83 个文件分 23 组库导入，2842 条命令，115 个派生目标类节点；传递闭包 3423 个模块（含工具链）；1759 个外部模块通过 Lake 只读缓存核验
+FM STEP 6 build GREEN 51.0s 83 个模块都有产物，.lake 全部目录项合乎形状表
+FM STEP 7 env GREEN 6.8s 83 个模块，3562 条锁行
+FM RESULT GREEN 七步全绿

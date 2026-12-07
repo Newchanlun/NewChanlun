@@ -90,3 +90,55 @@ SHA-256：`44bd07b1c9a298c767ac919df3448753454072df73a0d66694856b54fc0bf83b`
 | 判例 2 | `054:54-58` | 深度 1 规范塔（`sameLevelRule 0`，12 段折线切点 `[0,3,6,9,12]`），三块 3 段 1 分钟块成核 `[150, 165]`，第 4 块 3 段触核下沿 `148 ≤ 150` | `oscillationPoint` C1 至 C7 买侧全 `true`、卖侧全 `false`，与原文深度 1 震荡一致 | `case054_d1_all_agree`；`[propext, Classical.choice, Quot.sound]` |
 | 判例 3 | `033:24-26` | 深度 1 合法塔（`carryNineRule CarryNineParams.default`，28 段折线切出 9 个长度均为 3 的奇数块，`[0,9)` 经途径二成块，含分离双枢 `A=[0,3)`、`B=[5,8)` 与连接段 `3,4`、离开段 `8`） | `firstPoint` C1 至 C8 买侧全 `true`、卖侧全 `false`，与原文下跌趋势一买一致 | `case033_d1_all_agree`；`[propext, Classical.choice, Quot.sound]` |
 
+
+---
+
+## 三、结构性质：镜像等变、深度 0 关系、一致域与最短分歧见证（验收项 3）
+
+文件：`Research2555/Structure.lean`
+SHA-256：`4ef5a133af41b9e5aeaad62a7239bf7ce4ff9a99cc519fe4f201c71f23971a05`
+编译命令：`python3 runlean.py --olean Research2555/Structure.lean`（退出码 `0`，日志 `logs/structure.log`）
+
+### 3.1 镜像等变性（`OrderDual P` 对偶）
+
+- **全候选通过定理**：在 `IsDualDecomp d d'`（段列、中枢、完成块均取序对偶，且 `d'.closingDir? i = (d.closingDir? i).map Dir.flip`）下，证明了七个自然读取器全部满足 `ReaderMirrorEquiv`：
+  `readOpen_mirror`、`readClose_mirror`、`readPrice_mirror`、`readOpenClose_mirror`、`readOpenPrice_mirror`、`readClosePrice_mirror`、`readAllThree_mirror`（`#print axioms` 均为 `[propext, Quot.sound]`）。
+- **信号层提升定理**：
+  - `oscillationPointWith_mirror`：任意满足 `ReaderMirrorEquiv` 的读取器，其 `oscillationPointWith` 严格镜像等变（`[propext, Quot.sound]`）。
+  - `firstPointWith_mirror` 与 `firstPointNoConnDir_mirror`：任意满足 `ReaderMirrorEquiv` 的读取器配镜像等变 `judge`，其 `firstPointWith` 与 C8（`firstPointNoConnDir`）均严格镜像等变（`[propext, Classical.choice, Quot.sound]`）。
+- **淘汰反例**：任何在平端（`entry = exit`）偏向一侧的非对称读法（如 `readPriceBiasUp` 将 `entry ≤ exit` 判为 `.up`）均不满足镜像等变，由 `readPriceBiasUp_not_mirror` 给出单段反例（`flatSeg`，`entry = exit = 10`，原序与对偶序均返回 `.up`）直接淘汰。
+
+### 3.2 深度 0 上与主干现行读法的关系
+
+| 候选 | 深度 0 一般 `Decomposition` | 深度 0 且满足 `s.priceDir? = some s.dir`（含所有 `Segment.toSeg`） | 证明定理 |
+|---|---|---|---|
+| C1（`readOpen`） | 主干现行 | 与主干逐点相等 | `firstPointWith_main_eq` / `oscillationPointWith_main_eq` |
+| C2（`readClose`） | 恒等于 C1 | 恒等于 C1 | `depth0_close_eq_open`（由 `closingAtBase`） |
+| C4（`readOpenClose`） | 恒等于 C1 | 恒等于 C1 | `depth0_openClose_eq_open` |
+| C3（`readPrice`） | 可与 C1 分歧（平端或反端价段） | 恒等于 C1 | 充要条件 `seg_priceDir?_eq_open_iff`；线段自动满足 `segment_toSeg_priceDir?`；深度 0 平端反例 `depth0_flat_price_ne_open` |
+| C5 / C6 / C7 | 可与 C1 分歧（随 C3） | 全部恒等于 C1 | `depth0_all_seven_agree_of_aligned` |
+
+### 3.3 塔上两两一致域定理与重要纠偏
+
+对任意块规则 `r`、任意线序载体 `P`、任意交替基底 `base : AltSeq P` 构成的几何塔 `t : LevelTower r .firstSegment base`，在任意正深度 `depth = n + 1` 由 `Decomposition.ofTowerStage?` 提取的分解 `d` 上：
+
+1. **起笔与收笔的精确充要条件（`tower_open_close_iff_odd`）**：对任意有效段下标 `i < d.steps.length`，设该段对应的底层块边界为 `[r0, r1)`，则 `readOpen d i = readClose d i ↔ (r1 - r0) % 2 = 1`。因此 C1、C2、C4 在奇数底层块上精确一致，在偶数底层块上必然相反。
+2. **塔上衔接交替律（`tower_seam_alternates`）**：对任意相邻两段 `i, i + 1 < d.steps.length`，恒有 `readClose d i = (readOpen d (i + 1)).map Dir.flip`，不依赖块长奇偶。
+3. **七候选一致域充分定理（`tower_all_seven_agree_on_odd_aligned`）**：当块长 `(r1 - r0) % 2 = 1` 且粗化段满足 `(d.steps[i]).priceDir? = some (d.steps[i]).dir` 时，C1 至 C7 在该位置全部相等。
+4. **对票面口语表述的数学纠偏（奇数长块不足以保证净价方向一致）**：票面「已知的事实」第四条曾以 `O1`/`O2` 推断「三个量在奇数长的块上一致，分歧出在偶数长的块」。经内核取证，该陈述仅对「起笔 vs 收笔」成立，对「净价方向 `priceDir?`」**不成立**，存在两类奇数长块反例：
+   - **反例 A（平端 3 段奇数块，`odd3_zigzag_flat_price_ne_open`）**：在 `sameLevelRule 0` 规范塔上，3 段共端折线 `[10, 20, 5, 10]`（奇数长 3）产生粗块起笔 = 收笔 = `.up`，但 `entry = exit = 10`，故 `priceDir? = none`。
+   - **反例 B（逆向 5 段奇数块，`odd5_zigzag_lead_price_opp_open`）**：在默认九段规则 `carryNineRule CarryNineParams.default` 规范塔上，6 段折线 `[20, 25, 10, 14, 11, 18, 16]` 切出 5 段奇数块 `[0, 5)`（1 段前导 + 3 段核 `[11,14]` + 1 段延伸，第 6 段 `[16,18]` 脱核），其起笔 = 收笔 = `.up`，但入口 20、出口 18，故 `priceDir? = some .down`（与起收笔严格相反）。
+
+### 3.4 最短分歧见证（按底层段数计及精确下界）
+
+以下「最短」均针对满足三段下界 `MinThree`（每合法块至少 3 段）的块规则在深度 1 塔上的情形，由精确算术下界定理与构造见证配对确立（非启发式猜测）：
+
+| 分歧目标 | 理论下界（适用范围：`MinThree` 规则深度 1 塔） | 实达底层段数 | 见证定理与规则 |
+|---|---|---|---|
+| 单块 `open = close` vs `price`（`price = none`） | ≥ 3 段（任何合法块至少 3 段） | **3 段（精确最短）** | `odd3_zigzag_flat_price_ne_open`（`sameLevelRule 0`，折线 `[10,20,5,10]`） |
+| 单块 `open` vs `close` | ≥ 4 段（`min_base_len_open_ne_close_block`：3 段为奇数必同向） | **4 段（精确最短）** | `shortest4_all_three_distinct` 与 `shortest4_open_eq_price_ne_close`（`carryNineRule {default with timing := .seeded, entry := .requireEntry}`） |
+| 单块三者两两不同（`open=.up, close=.down, price=none`） | ≥ 4 段（同上） | **4 段（精确最短）** | `shortest4_all_three_distinct`（折线 `[5,20,12,18,5]`） |
+| 单块 `open = price` vs `close`（`open=price=.up, close=.down`） | ≥ 4 段（同上） | **4 段（精确最短）** | `shortest4_open_eq_price_ne_close`（折线 `[4,20,12,18,5]`） |
+| `oscillationPoint` 深度 1 `open = close` vs `price` | ≥ 9 段（成枢 3 块，每块 ≥ 3 段） | **9 段（精确最短）** | 第 4 节 `sameLevel0_osc_flat_9segs`（`sameLevelRule 0`） |
+| `oscillationPoint` 深度 1 `open` vs `close` | ≥ 10 段（`min_base_len_oscillation_open_ne_close`：`3 + 3 + 4`） | **10 段（精确最短）** | 基线 `Audit2320.reachableOscillation`（`sameLevelSearchLeadRule 0 noCapRule`，折线 `[10,20,10,20,10,20,10,12,5,8,4]`） |
+

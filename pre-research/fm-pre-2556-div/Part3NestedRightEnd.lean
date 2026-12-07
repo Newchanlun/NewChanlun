@@ -79,8 +79,8 @@ private theorem span?_eq_some_last {a b : Nat} {s : Span} (h : span? a b = some 
   · cases h
 
 private theorem window?_eq_some_later {a c : Span} {z : Center ℚ} {w : ForceWindow}
-    (h : window? a c z = some w) : w.later = c := by
-  unfold window? at h
+    (h : DivGeometry.window? a c z = some w) : w.later = c := by
+  unfold DivGeometry.window? at h
   split at h
   · cases h; rfl
   · cases h
@@ -138,7 +138,7 @@ private theorem trendWindow?_last_eq_now {r k h} {f : DivFrame r k h} {since : N
               | some now =>
                 rw [hlast] at hw; dsimp only at hw
                 by_cases hg2 : (progresses h w'.earlier side && progresses h c side && ahead side now (edge side z.core)) = true
-                · simp only [hg2, guard, ↓reduceIte, pure, Option.some.injEq] at hw
+                · simp only [hg2, ↓reduceIte, Option.some.injEq] at hw
                   subst hw
                   have hpos : 0 < h.length := by
                     cases h with
@@ -148,7 +148,7 @@ private theorem trendWindow?_last_eq_now {r k h} {f : DivFrame r k h} {since : N
                   have hclast : c.last = h.length - 1 := span?_eq_some_last hc
                   rw [hlat, hclast]
                   exact ⟨hpos, by omega⟩
-                · simp [hg2, guard] at hw
+                · simp [hg2] at hw
   · simp [hg, guard] at hw
 
 private theorem consolWindows_last_eq_now {r k h} {f : DivFrame r k h} {since : Nat} {side : Dir}
@@ -161,23 +161,23 @@ private theorem consolWindows_last_eq_now {r k h} {f : DivFrame r k h} {since : 
     cases rest with
     | cons _ _ => simp [hs, Id.run, pure] at hw
     | nil =>
-      rw [hs] at hw
+      rw [hs] at hw; dsimp only at hw
       cases hop : f.opened with
       | none => simp [hop, Id.run, pure] at hw
       | some j =>
-        rw [hop] at hw
+        rw [hop] at hw; dsimp only at hw
         cases hc : span? j (h.length - 1) with
         | none => simp [hc, Id.run, pure] at hw
         | some c =>
-          rw [hc] at hw
+          rw [hc] at hw; dsimp only at hw
           cases hbd : bounds? h c with
           | none => simp [hbd, Id.run, pure] at hw
           | some pq =>
-            rw [hbd] at hw
+            rw [hbd] at hw; dsimp only at hw
             cases hout : h.getLast? with
             | none => simp [hout, Id.run, pure] at hw
             | some out =>
-              rw [hout] at hw
+              rw [hout] at hw; dsimp only at hw
               have hpos : 0 < h.length := by
                 cases h with
                 | nil => simp at hout
@@ -189,6 +189,7 @@ private theorem consolWindows_last_eq_now {r k h} {f : DivFrame r k h} {since : 
                 rcases hw with he | hd
                 · simp only [bind, Option.bind, guard, pure] at he
                   split at he
+                  · cases he
                   · cases h1 : f.stage.steps[z.start - 1]? with
                     | none => rw [h1] at he; cases he
                     | some a =>
@@ -198,10 +199,9 @@ private theorem consolWindows_last_eq_now {r k h} {f : DivFrame r k h} {since : 
                       | some lz =>
                         rw [h2] at he; dsimp only at he
                         split at he
+                        · cases he
                         · have hlat := window?_eq_some_later he
                           rw [hlat, hclast]; exact ⟨hpos, by omega⟩
-                        · cases he
-                  · cases he
                 · simp only [bind, Option.bind, guard, pure] at hd
                   cases h1 : ((List.range f.stage.steps.length).filter fun i =>
                       decide (z.start ≤ i) && leaveAt f.stage z side i).getLast? with
@@ -209,13 +209,13 @@ private theorem consolWindows_last_eq_now {r k h} {f : DivFrame r k h} {since : 
                   | some i =>
                     rw [h1] at hd; dsimp only at hd
                     split at hd
+                    · cases hd
                     · cases h2 : f.stage.steps[i]? with
                       | none => rw [h2] at hd; cases hd
                       | some a =>
                         rw [h2] at hd; dsimp only at hd
                         have hlat := window?_eq_some_later hd
                         rw [hlat, hclast]; exact ⟨hpos, by omega⟩
-                    · cases hd
               · simp at hw
 
 /-- 核心全称引理：只要 `DivSegment` 在历史 `h` 上为真，则 `h` 非空且跨度右端点精确等于当下 `h.length - 1`。 -/
@@ -309,7 +309,7 @@ private theorem chain_all_last_eq_of_head_and_pairwise {chain : List (Nat × Spa
       have hhead2 : (hd2 :: tl2).head?.any (fun (_, s) => s.last + 1 == target) = true := by
         simp [← hpair.1, hhead]
       have hrec := ih hhead2 hpair.2
-      simp only [List.all_cons, Bool.and_eq_true, beq_iff_eq]
+      simp only [List.all_cons, Bool.and_eq_true, beq_iff_eq] at hrec ⊢
       exact ⟨hhead, hrec⟩
 
 private theorem chain_pairwise_of_all_eq {chain : List (Nat × Span)} {target : Nat}
