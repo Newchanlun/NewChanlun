@@ -333,7 +333,7 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
         self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
         let Some((frame, from_snapshot_frames)) = self
             .reader
-            .checked_read_observed_with_frames(digest, prepare)?
+            .checked_read_observed_with_frames(digest, &mut || prepare(false))?
         else {
             return Ok(None);
         };

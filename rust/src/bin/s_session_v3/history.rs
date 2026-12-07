@@ -4106,11 +4106,10 @@ impl NodeSource for HashReader<'_> {
                 b.prepare_node()?;
             }
             let frame = sc::job::CheckedFrame::checked(d, tag, body)?;
-            let mut post_checked = false;
             if let Some(b) = self.budget {
-                post_checked = b.accept_prepared_frame_checked(&frame)?;
+                b.accept_prepared_frame(&frame)?;
             }
-            (Some(frame), post_checked)
+            Some(frame)
         } else {
             #[cfg(test)]
             super::state::trace_read(false);
@@ -4140,17 +4139,13 @@ impl NodeSource for HashReader<'_> {
                     "本次已核帧不属于请求摘要",
                 ));
             }
-            let mut post_checked = false;
             if let (Some(frame), Some(b)) = (&frame, self.budget) {
-                post_checked = b.accept_prepared_frame_checked(frame)?;
+                b.accept_prepared_frame(frame)?;
             }
-            (frame, post_checked)
+            frame
         };
-        let (checked, post_checked) = checked;
-        if !post_checked {
-            if let Some(b) = self.budget {
-                b.precheck()?;
-            }
+        if let Some(b) = self.budget {
+            b.precheck()?;
         }
         Ok(checked.map(|frame| sc::job::ScopedFrame::new(frame, permit)))
     }

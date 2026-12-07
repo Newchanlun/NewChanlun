@@ -336,12 +336,6 @@ impl Budget for SharedAccounting<'_, '_> {
     fn accept_prepared_frame(&self, frame: &CheckedFrame) -> Result<(), sc::CodecError> {
         self.with_account(|account| account.accept_checked_usage(frame.usage()).map(|_| ()))
     }
-    fn accept_prepared_frame_checked(&self, frame: &CheckedFrame) -> Result<bool, sc::CodecError> {
-        self.with_account(|account| {
-            account.accept_checked_usage(frame.usage())?;
-            Ok(account.is_monotonic_clock())
-        })
-    }
     fn node(&self, digest: &NodeDigest, tag: u8, body: &[u8]) -> Result<(), sc::CodecError> {
         self.prepare_node()?;
         let usage = self.observed(sc::job::CheckedNodeUsage::checked(digest, tag, body))?;

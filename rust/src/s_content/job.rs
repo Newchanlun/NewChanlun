@@ -1187,10 +1187,7 @@ impl Job {
     ) -> Result<(), CodecError> {
         self.gate_at(monotonic_now)?;
         if self.started.is_none() {
-            let now = match (&self.clock, monotonic_now) {
-                (JobClock::Monotonic, Some(now)) => now,
-                _ => self.clock.now(),
-            };
+            let now = self.clock.now();
             self.started = Some(now);
             self.deadline = now.checked_add(Duration::from_millis(self.limits.max_elapsed_ms));
         }
@@ -1245,12 +1242,6 @@ impl Job {
     #[inline]
     pub fn pre_io_check_at(&mut self, monotonic_now: Instant) -> Result<(), CodecError> {
         self.gate_at(Some(monotonic_now))
-    }
-
-    #[doc(hidden)]
-    #[inline]
-    pub fn is_monotonic_clock(&self) -> bool {
-        matches!(self.clock, JobClock::Monotonic)
     }
 
     /// 实际 wire 字节的入账口（#1394 C §5.6.1）：**先照实记录，再核上限与绝对期限**。

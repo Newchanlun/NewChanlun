@@ -1047,10 +1047,6 @@ impl<'a> AdmissionAccounting<'a> {
         self.job.pre_io_check_at(now)
     }
 
-    pub(crate) fn is_monotonic_clock(&self) -> bool {
-        self.job.is_monotonic_clock()
-    }
-
     pub(crate) fn charge_wire_bytes(&mut self, actual_bytes: u64) -> Result<(), AccountingError> {
         self.job.charge_wire_bytes(actual_bytes)
     }

@@ -2101,7 +2101,7 @@ impl<'a> ReadStore<'a> {
     pub(crate) fn checked_read_observed_with_frames(
         &mut self,
         digest: &NodeDigest,
-        prepare: &mut dyn FnMut(bool) -> Result<(), CodecError>,
+        prepare: &mut dyn FnMut() -> Result<(), CodecError>,
     ) -> Result<Option<(s_content::job::CheckedFrame, bool)>, CodecError> {
         if self
             .frames
@@ -2109,7 +2109,7 @@ impl<'a> ReadStore<'a> {
         {
             if let Some(frame) = self.frames().as_ref().and_then(|f| f.get_shared(digest)) {
                 let (tag, body) = (frame.tag(), frame.body().to_vec());
-                prepare(true)?;
+                prepare()?;
                 return s_content::job::CheckedFrame::checked(digest, tag, body)
                     .map(|f| Some((f, true)));
             }
@@ -2117,7 +2117,7 @@ impl<'a> ReadStore<'a> {
         let Some((tag, body)) = read_material(self.conn, digest)? else {
             return Ok(None);
         };
-        prepare(false)?;
+        prepare()?;
         let frame = s_content::job::CheckedFrame::checked(digest, tag, body)?;
         Ok(Some((frame, false)))
     }
