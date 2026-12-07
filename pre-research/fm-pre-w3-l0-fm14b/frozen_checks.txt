@@ -1,0 +1,26 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-l0-fm14b/FrozenCheck.lean:43:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-l0-fm14b/FrozenCheck.lean:49:8: warning: declaration uses `sorry`
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-l0-fm14b/FrozenCheck.lean:55:8: warning: declaration uses `sorry`
+@Chan.Proofs.SmallModelSegs.segShape : {P : Type u_1} →
+  [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → List (Chan.Defs.Alt.Dir × Chan.Defs.Alt.Span)
+@Chan.Proofs.SmallModelSegs.segPrice : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → Fin 4 → P
+@Chan.Proofs.SmallModelSegs.SameSegOrderType : {P : Type u_1} →
+  {Q : Type u_2} →
+    [inst : LinearOrder P] → [inst_1 : LinearOrder Q] → List (Chan.Defs.Alt.Seg P) → List (Chan.Defs.Alt.Seg Q) → Prop
+@Chan.Proofs.SmallModelSegs.SegImage : {P : Type u_1} →
+  [inst : LinearOrder P] → {m : ℕ} → List (Chan.Defs.Alt.Seg (Fin m)) → List (Chan.Defs.Alt.Seg P) → Prop
+@Chan.Proofs.SmallModelSegs.common_seg_model : ∀ {P : Type u_1} {Q : Type u_2} [inst : LinearOrder P]
+  [inst_1 : LinearOrder Q] {xs : List (Chan.Defs.Alt.Seg P)} {ys : List (Chan.Defs.Alt.Seg Q)},
+  Chan.Proofs.SmallModelSegs.SameSegOrderType xs ys ↔
+    ∃ m ≤ 4 * xs.length, ∃ cs, Chan.Proofs.SmallModelSegs.SegImage cs xs ∧ Chan.Proofs.SmallModelSegs.SegImage cs ys
+@Chan.Proofs.SmallModelSegs.seg_model_exists : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (xs : List (Chan.Defs.Alt.Seg P)), ∃ ys, Chan.Proofs.SmallModelSegs.SameSegOrderType xs ys
+@Chan.Proofs.SmallModelSegs.seg_model_reduction : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (shape : List (Chan.Defs.Alt.Dir × Chan.Defs.Alt.Span)) (Φ : List (Chan.Defs.Alt.Seg P) → Prop)
+  (φ : List (Chan.Defs.Alt.Seg (Fin (4 * shape.length))) → Prop),
+  (∀ (xs : List (Chan.Defs.Alt.Seg P)) (ys : List (Chan.Defs.Alt.Seg (Fin (4 * shape.length)))),
+      Chan.Proofs.SmallModelSegs.segShape xs = shape →
+        Chan.Proofs.SmallModelSegs.SameSegOrderType xs ys → (Φ xs ↔ φ ys)) →
+    (∀ (ys : List (Chan.Defs.Alt.Seg (Fin (4 * shape.length)))),
+        Chan.Proofs.SmallModelSegs.segShape ys = shape → φ ys) →
+      ∀ (xs : List (Chan.Defs.Alt.Seg P)), Chan.Proofs.SmallModelSegs.segShape xs = shape → Φ xs

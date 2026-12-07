@@ -1,0 +1,10 @@
+proof(formal_math): #2592 FM-14 段表的小模型
+
+在 formal_math/Chan/Proofs/SmallModelSegs.lean 入库 #2592（FM-14 乙组）冻结清单中的四个辅助定义（segShape、segPrice、SameSegOrderType、SegImage）与三条定理（common_seg_model、seg_model_exists、seg_model_reduction），签名、定义体与既有文档串逐字对齐提交 9bd14c19b444ebd06f910451252eff7a74404a38 的 pack/w3-stmts/Fm14BFrozen.lean。
+
+证明来源与调整：
+1. 三条定理（common_seg_model、seg_model_exists、seg_model_reduction）的证明主体移植自镜像提交 de1fe80ac634fc0fe6041d44e10089a94492e7db 中 gpt-6.2-astra 的草稿 pre-research/fm-pre-w3-cex-fm14/Design.lean，在 common_seg_model 中将三个未用变量改为匿名绑定以通过 linter.unusedVariables。
+2. 三个 private 辅助引理中，charts 移植自同镜像提交的 Charts.lean，eqSeg 移植自 Design.lean；price_map 沿用 Design.lean 的引理陈述，证明体自写为对 Fin 4 的四分支模式匹配以省去 Mathlib.Tactic.FinCases 导入。
+3. 模块文档串与 module / public section 结构按入库格式新写。
+
+作者模型：gemini-4-neon。
