@@ -68,7 +68,8 @@ structure GlobalPrefLaws
   trans : ∀ {A : Type u} [LinearOrder A] (s : AltSeq A) (a b c : List (List Nat)),
     onBase s a b → onBase s b c → onBase s a c
 
-/-- 在合法分解中没有严格更优的切点表。调用方按 `GlobalPrefLaws` 提供偏好。
+/-- 本谓词要求塔合法，且不存在被 `pref` 判为比它更优的合法塔。它接收本输入上的二元关系，不要求提供偏好族或法则证明；
+传入恒真关系时，对任意塔都不成立。需要由类型要求偏好族 `onBase` 随附 `Chan.Defs.Level.GlobalPrefLaws onBase` 的证明时，使用 `Chan.Defs.Level.IsGlobalCanonicalBy`。
 所得塔只作跨级结合律重组视图，不产生确认，也不修订已经确认的局部切点。
 
 [099:26] 如果后面包括d+e+f延伸出9段，然后又直接上去了，划分中，必须首先保证5分钟中枢的成立。换言之，划分的原则很明确，就是必须保证中枢的确立，在这前提下，可以根据结合律，使得连接中枢的走势保持最完美的形态。
