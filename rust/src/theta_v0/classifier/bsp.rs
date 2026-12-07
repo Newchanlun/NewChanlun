@@ -780,8 +780,10 @@ mod tests {
             // （2026-08-23 #1191 D01：strategy/mod.rs 增 campaign_book/campaign_ledger 模块块
             // 7 行 ⟹ 558→565 / 780→787，逐条重核内容不变（同为 `gamma_x` 时刻分组过滤），
             // 同条目重登记。）
-            "theta_v0/strategy/mod.rs:566",
-            "theta_v0/strategy/mod.rs:788",
+            // （2026-12-07 #1875：strategy/mod.rs 为 shadow 增 backtest_nautilus_slim_lib_testonly
+            // 门控 +1 行 ⟹ 566→567 / 788→789，逐条重核内容不变，同条目重登记。）
+            "theta_v0/strategy/mod.rs:567",
+            "theta_v0/strategy/mod.rs:789",
         ];
 
         let src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
