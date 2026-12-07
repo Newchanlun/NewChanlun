@@ -1,0 +1,42 @@
+1	1	formal_math/Chan/Defs/Base/Segment.lean
+4	4	formal_math/HISTORY.md
+4	4	formal_math/formalization.yaml
+cf482eae3b411769f6e7de4813453fdbf59e94ec
+
+声明锁 True
+剥注释 16279 16279 True
+规范化 16198 16198 True
+formal_math/Chan/Defs/Base/Segment.lean 1 摘前 1 摘后 1
+原字节依摘录替换能否完全重建 True
+formal_math/formalization.yaml 1 摘前 1 摘后 1
+formal_math/formalization.yaml 2 摘前 1 摘后 1
+formal_math/formalization.yaml 3 摘前 1 摘后 1
+formal_math/formalization.yaml 4 摘前 1 摘后 1
+formal_math/formalization.yaml 5 摘前 1 摘后 1
+formal_math/formalization.yaml 6 摘前 1 摘后 1
+原字节依摘录替换能否完全重建 True
+formal_math/HISTORY.md 1 摘前 1 摘后 1
+formal_math/HISTORY.md 2 摘前 1 摘后 1
+formal_math/HISTORY.md 3 摘前 1 摘后 1
+formal_math/HISTORY.md 4 摘前 1 摘后 1
+formal_math/HISTORY.md 5 摘前 1 摘后 1
+formal_math/HISTORY.md 6 摘前 1 摘后 1
+原字节依摘录替换能否完全重建 True
+cf482eae3b411769f6e7de4813453fdbf59e94ec 台账 46 历史 35
+6b19dd4d8bb432b02abfa7053a1b18d7db622b29 台账 46 历史 35
+字段差 [('B-1', 'history_revision'), ('B-4', 'history_revision'), ('B-11', 'history_revision'), ('B-18', 'history_revision')]
+逐行逐字匹配引文 380
+问答界 15 回答字符 42 正文界 64
+Chan 81
+ChanTest 33
+ChanDyn 5
+ChanExplore 5
+ChanChallenge 1
+补记全名 60
+入锁 Chan.Defs.Dynamics.ConsolDiv True
+入锁 Chan.Defs.Dynamics.DivGeometry.consolWindowPair True
+入锁 Chan.Defs.Dynamics.DivGeometry.confirmedCase? True
+入锁 Chan.Defs.Dynamics.trendEndClassify True
+入锁 Chan.Defs.Level.carryNineRule True
+入锁 Chan.Defs.Level.cleanSplitRule True
+探针 Names.lean

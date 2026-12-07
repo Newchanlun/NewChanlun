@@ -1,6 +1,7 @@
+from min_times import min_times
 from pathlib import Path
 import re
-s=Path('shorten.log').read_text().splitlines()
+s=Path('shortest.log').read_text().splitlines()
 out=[]
 for mode in (0,1):
     row=[x for x in s if x.startswith('短证 '+str(mode)+' ')][-1]
@@ -10,7 +11,7 @@ for mode in (0,1):
     for i,(v,l,h) in enumerate(xs):
         at=0 if not 0<i<len(xs)-1 else h if v>max(xs[i-1][0],xs[i+1][0]) else l if v<min(xs[i-1][0],xs[i+1][0]) else 0
         ds.append((ranks.index(v), at))
-    out.append(ds)
+    out.append(min_times(ds))
 data=['def fs : List (Nat × Nat) :=','  '+str(out[0]),'def es : List (Nat × Nat) :=','  '+str(out[1])]
 header='''import Chan.Defs.Base.Pen
 namespace ChanTest.PenTransitionCounterexamples

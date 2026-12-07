@@ -1,0 +1,17 @@
+#define main hunt_main
+#include "hunt.c"
+#undef main
+static B letters[]={{0,0},{1,2},{2,2},{3,3}},path[12];
+static long tests,ticks[4],born[4],tested[2],miss[2][8][4];
+static void walk4(int n){
+ if(n){tests++;for(int p=0;p<2;p++){B a[M],b[M];int u=norm(path,n-1,p,a),v=norm(path,n,p,b);
+ int fresh=(v==u+1);tested[fresh]++;
+ for(int r=0;r<8;r++)for(int t=0;t<2;t++){
+ int f=pivot(a,u,rules[r],t),g=pivot(b,v,rules[r],t);
+ int s=state(a,u,f),z=state(b,v,g);
+ if(s<4 && z==1-(s%2)){ticks[s]++;born[s]+=fresh;miss[fresh][r][s]++;}}
+ }}
+ if(n==10)return;for(int j=0;j<4;j++){path[n]=letters[j];walk4(n+1);}
+}
+int main(void){walk4(0);printf("原始列 %ld，改末根 %ld，增一根 %ld\n",tests,tested[0],tested[1]);
+ for(int f=0;f<2;f++)for(int r=0;r<8;r++)printf("时钟 %d 规则 %d 禁格 %ld %ld %ld %ld\n",f,r,miss[f][r][0],miss[f][r][1],miss[f][r][2],miss[f][r][3]);return 0;}

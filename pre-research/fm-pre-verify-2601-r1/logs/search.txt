@@ -1,0 +1,531 @@
+formal_math/Chan/Defs/Dynamics/Divergence.lean:48:  stage : Decomposition ℚ
+formal_math/Chan/Defs/Dynamics/Divergence.lean:94:def DivGeometry.sameScope (d : Decomposition ℚ) (since n : Nat) :=
+formal_math/Chan/Defs/Dynamics/Divergence.lean:110:def DivGeometry.trendWindowOfDecomp? (d : Decomposition ℚ) (prev z : Center ℚ)
+formal_math/Chan/Defs/Dynamics/Divergence.lean:143:def DivGeometry.leaveAt (d : Decomposition ℚ) (z : Center ℚ) (side : Dir) (i : Nat) : Bool :=
+formal_math/Chan/Defs/Dynamics/Divergence.lean:212:方向读取现状（#2555、#2570）：本函数按 #2320 裁定四取离开段收笔方向 `Chan.Defs.Signal.Decomposition.closingDir?`
+formal_math/Chan/Defs/Dynamics/Divergence.lean:242:    ∀ (h : List ℚ) (d d' : Decomposition ℚ) (z z' : Center ℚ) (i j : Nat),
+formal_math/Chan/Defs/Dynamics/Divergence.lean:256:  ∀ (h₁ h₂ : List ℚ) (d : Decomposition ℚ) (z : Center ℚ) (i j : Nat) (c : Seg ℚ),
+formal_math/Chan/Defs/Dynamics/Divergence.lean:265:  ∀ (h : List ℚ) (d : Decomposition ℚ) (z : Center ℚ) (i₁ i₂ j : Nat),
+formal_math/Chan/Defs/Dynamics/Divergence.lean:369:（见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`、
+formal_math/Chan/Defs/Dynamics/Divergence.lean:370:`Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq_repeatOnly`），
+formal_math/Chan/Defs/Dynamics/Divergence.lean:497:def DivGeometry.oldTrend? (d : Decomposition ℚ) (side : Dir) (turn : Nat) : Option Span := do
+formal_math/Chan/Defs/Dynamics/Divergence.lean:509:def DivGeometry.subBreak (d : Decomposition ℚ) (span : Span) (earliest : Nat)
+formal_math/Chan/Defs/Dynamics/Potential.lean:23:def ForceWindow.ofDecomp? (d : Decomposition ℚ) (i j : Nat) (center? : Option Nat) :
+formal_math/Chan/Defs/Level/Canonical.lean:57:abbrev GlobalPref := List (List Nat) → List (List Nat) → Prop
+formal_math/Chan/Defs/Level/Canonical.lean:60:structure GlobalPrefLaws
+formal_math/Chan/Defs/Level/Canonical.lean:61:    (onBase : {A : Type u} → [LinearOrder A] → AltSeq A → GlobalPref) : Prop where
+formal_math/Chan/Defs/Level/Canonical.lean:72:传入恒真关系时，对任意塔都不成立。需要由类型要求偏好族 `onBase` 随附 `Chan.Defs.Level.GlobalPrefLaws onBase` 的证明时，使用 `Chan.Defs.Level.IsGlobalCanonicalBy`。
+formal_math/Chan/Defs/Level/Canonical.lean:77:def IsGlobalCanonical (pref : GlobalPref)
+formal_math/Chan/Defs/Level/Canonical.lean:89:    (onBase : {A : Type u} → [LinearOrder A] → AltSeq A → GlobalPref)
+formal_math/Chan/Defs/Level/Canonical.lean:90:    (_laws : GlobalPrefLaws onBase) (t : LevelTower r dir base) : Prop :=
+formal_math/Chan/Defs/Level/CarryNine.lean:115:def earlyTimingPullback (xs : List (Seg P)) (seed j : Nat) : Bool :=
+formal_math/Chan/Defs/Level/CarryNine.lean:153:    else if earlyTimingPullback xs seed j && blockExtWithin p.carryBound (xs.extract i j) then some 1
+formal_math/Chan/Defs/Level/CleanSplit.lean:92:  - 否则按现行默认档 `CarryNineParams.default` 的相同分支次序判定九段封顶与 `nineAt`、未满九段途径二（`earlyTimingPullback` 与 `blockExtWithin 9`）、以及单段脱核（`¬ z.extendsWith leave`）。 -/
+formal_math/Chan/Defs/Level/CleanSplit.lean:111:        else if earlyTimingPullback xs seed j && blockExtWithin 9 (xs.extract i j) then some 1
+formal_math/Chan/Defs/Level/Rule.lean:162:def blockExtWithin (bound : Nat) (block : List (Seg P)) : Bool :=
+formal_math/Chan/Defs/Level/Rule.lean:174:      blockExtWithin bound (xs.extract i p.1)
+formal_math/Chan/Defs/Limits/Liveness.lean:60:  (depth : Nat) → History P → {d : Decomposition P // d.rule = rule ∧ d.depth = depth}
+formal_math/Chan/Defs/Limits/Liveness.lean:67:    (pending complete promoted : Id → Decomposition P → Prop) : Prop :=
+formal_math/Chan/Defs/Limits/Liveness.lean:78:    (buyNow : Decomposition P → Prop) : Prop :=
+formal_math/Chan/Defs/Limits/Liveness.lean:89:    (buyNow : Decomposition P → Prop) : Prop :=
+formal_math/Chan/Defs/Signal/Phase.lean:59:收笔方向字段 `Chan.Defs.Signal.Decomposition.closingDir?` 须显式提供：仅在深度 0 时由
+formal_math/Chan/Defs/Signal/Phase.lean:60:`Chan.Defs.Signal.Decomposition.closingAtBase` 强制等于起笔方向
+formal_math/Chan/Defs/Signal/Phase.lean:62:经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 从塔取出的分解，其收笔由塔决定
+formal_math/Chan/Defs/Signal/Phase.lean:65:是否收紧 `Chan.Defs.Signal.Decomposition.closingDir?` 字段留给 #2296 冻结时定。 -/
+formal_math/Chan/Defs/Signal/Phase.lean:66:structure Decomposition (P : Type u) [LinearOrder P] where
+formal_math/Chan/Defs/Signal/Phase.lean:72:  /-- 收笔方向读取函数：深度 0 时由 `Chan.Defs.Signal.Decomposition.closingAtBase` 强制等于起笔方向
+formal_math/Chan/Defs/Signal/Phase.lean:74:  经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 从塔取出时，收笔由塔决定
+formal_math/Chan/Defs/Signal/Phase.lean:78:  closingAtBase : depth = 0 → ∀ i, closingDir? i = steps[i]?.map Seg.dir
+formal_math/Chan/Defs/Signal/Phase.lean:80:abbrev Decomposition.origin (d : Decomposition P) := d.ledger.origin
+formal_math/Chan/Defs/Signal/Phase.lean:108:def Decomposition.ofTowerStage? {r : BlockRule.{u}} {dir : CoarseDirPolicy} {base : AltSeq P}
+formal_math/Chan/Defs/Signal/Phase.lean:111:    Option (Decomposition P) :=
+formal_math/Chan/Defs/Signal/Phase.lean:129:def Decomposition.prices? (d : Decomposition P) (i : Nat) : Option (P × P) :=
+formal_math/Chan/Defs/Signal/Phase.lean:138:def Decomposition.recent (d : Decomposition P) (since cut : Nat) : Option (Center P) :=
+formal_math/Chan/Defs/Signal/Phase.lean:144:def phaseAt (d : Decomposition P) (cut : Nat) : Option Phase :=
+formal_math/Chan/Defs/Signal/Points.lean:16:  Decomposition P → Center P → Nat → Nat → Bool
+formal_math/Chan/Defs/Signal/Points.lean:28:模板用调用方给定的 `zone` 同时约束起点和突破边界。`thirdGeometry` 则区分前序波动凸包与核边界；
+formal_math/Chan/Defs/Signal/Points.lean:35:def BreakoutRetest (side : Dir) (zone : Bar P) (xs : List (Seg P)) (cut : Nat)
+formal_math/Chan/Defs/Signal/Points.lean:36:    (prices : Nat → Option (P × P)) (allowGapLeave useExitEndpoint : Bool) : Bool :=
+formal_math/Chan/Defs/Signal/Points.lean:41:      let endpoints := if useExitEndpoint then prices i
+formal_math/Chan/Defs/Signal/Points.lean:48:        let firstGap := allowGapLeave && decide (0 < i) &&
+formal_math/Chan/Defs/Signal/Points.lean:56:def firstExit (z : Center P) (departure : Dir) (lastPrice : P) : Bool :=
+formal_math/Chan/Defs/Signal/Points.lean:62:`Chan.Defs.Signal.Decomposition.closingDir?`（#2555 未重开此项既有裁定）；
+formal_math/Chan/Defs/Signal/Points.lean:73:def firstPoint (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Defs/Signal/Points.lean:81:          firstExit z side.flip lastPrice &&
+formal_math/Chan/Defs/Signal/Points.lean:91:def isFirstBuy (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Defs/Signal/Points.lean:98:def isFirstSell (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Defs/Signal/Points.lean:111:与 `BreakoutRetest` 的固定区间模板不同，此处以先前波动校验起价，以中枢核校验离开和回试。
+formal_math/Chan/Defs/Signal/Points.lean:116:def thirdGeometry (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+formal_math/Chan/Defs/Signal/Points.lean:138:def secondStrength? (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Defs/Signal/Points.lean:155:def isSecondBuy (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Defs/Signal/Points.lean:162:def isSecondSell (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Defs/Signal/Points.lean:170:def thirdPoint (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+formal_math/Chan/Defs/Signal/Points.lean:171:  thirdGeometry d side cut && decide (phaseAt d cut = some .departure) &&
+formal_math/Chan/Defs/Signal/Points.lean:178:def isThirdBuy (d : Decomposition P) (cut : Nat) :=
+formal_math/Chan/Defs/Signal/Points.lean:184:def isThirdSell (d : Decomposition P) (cut : Nat) :=
+formal_math/Chan/Defs/Signal/Points.lean:190:def isPseudoThirdBuy (d : Decomposition P) (cut : Nat) :=
+formal_math/Chan/Defs/Signal/Points.lean:196:def isPseudoThirdSell (d : Decomposition P) (cut : Nat) :=
+formal_math/Chan/Defs/Signal/Points.lean:203:在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+formal_math/Chan/Defs/Signal/Points.lean:220:def oscillationPoint (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+formal_math/Chan/Defs/Signal/Points.lean:231:def isOscillationBuy (d : Decomposition P) (cut : Nat) := oscillationPoint d .up cut
+formal_math/Chan/Defs/Signal/Points.lean:237:def isOscillationSell (d : Decomposition P) (cut : Nat) := oscillationPoint d .down cut
+formal_math/Chan/Defs/Signal/Points.lean:244:在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+formal_math/Chan/Defs/Signal/Points.lean:253:def isConfirmedOscillationBuy (d : Decomposition P) (cut : Nat) : Bool :=
+formal_math/Chan/Defs/Signal/Points.lean:261:在正深度经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 由采用 `Chan.Defs.Level.CoarseDirPolicy.firstSegment` 的
+formal_math/Chan/Defs/Signal/Points.lean:270:def isConfirmedOscillationSell (d : Decomposition P) (cut : Nat) : Bool :=
+formal_math/Chan/Hypotheses/Dynamics.lean:101:    (divNow : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop) : Prop :=
+formal_math/Chan/Proofs/CleanSplitBase.lean:558:          earlyTimingPullback_mapEmb, extract_map, blockExtWithin_mapEmb]
+formal_math/Chan/Proofs/CleanSplitBase.lean:620:          earlyTimingPullback_dual, extract_map, blockExtWithin_dual]
+formal_math/Chan/Proofs/CleanSplitLaws.lean:31:/-- 当 `xs` 在 `seed` 处无九段同核窗口且 `earlyTimingPullback xs seed j = true` 时，
+formal_math/Chan/Proofs/CleanSplitLaws.lean:33:theorem window9_none_of_earlyTimingPullback {xs ys : List (Seg P)} (hpre : xs <+: ys)
+formal_math/Chan/Proofs/CleanSplitLaws.lean:36:    (hpb : earlyTimingPullback xs seed j = true) :
+formal_math/Chan/Proofs/CleanSplitLaws.lean:41:  unfold earlyTimingPullback at hpb
+formal_math/Chan/Proofs/CleanSplitLaws.lean:165:              earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+formal_math/Chan/Proofs/CleanSplitLaws.lean:166:            by_cases hpb : (earlyTimingPullback xs seed t && blockExtWithin 9 (xs.extract i t)) = true
+formal_math/Chan/Proofs/CleanSplitLaws.lean:196:          earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+formal_math/Chan/Proofs/CleanSplitLaws.lean:197:        by_cases hpb : (earlyTimingPullback xs seed t && blockExtWithin 9 (xs.extract i t)) = true
+formal_math/Chan/Proofs/CleanSplitLaws.lean:344:          have hpb : earlyTimingPullback xs seed j = true := by
+formal_math/Chan/Proofs/CleanSplitLaws.lean:369:          exact window9_none_of_earlyTimingPullback hpre hw9x hpb
+formal_math/Chan/Proofs/CleanSplitLaws.lean:610:      unfold blockExtWithin
+formal_math/Chan/Proofs/CleanSplitLaws.lean:624:      unfold blockExtWithin
+formal_math/Chan/Proofs/CleanSplitLaws.lean:686:            unfold blockExtWithin
+formal_math/Chan/Proofs/CleanSplitLaws.lean:700:              unfold blockExtWithin
+formal_math/Chan/Proofs/CleanSplitLaws.lean:714:                unfold blockExtWithin
+formal_math/Chan/Proofs/CleanSplitRelations.lean:303:/-- 若 `seed` 处存在九段同核窗口，则在严格早于 `seed + 9` 的位置 `t` 上 `earlyTimingPullback` 为 `false`。 -/
+formal_math/Chan/Proofs/CleanSplitRelations.lean:304:theorem earlyTimingPullback_false_of_window9 {xs : List (Seg P)} {seed t : Nat}
+formal_math/Chan/Proofs/CleanSplitRelations.lean:307:    earlyTimingPullback xs seed t = false := by
+formal_math/Chan/Proofs/CleanSplitRelations.lean:311:  unfold earlyTimingPullback at hpb
+formal_math/Chan/Proofs/CleanSplitRelations.lean:390:            ↓reduceIte, earlyTimingPullback_false_of_window9 hw9 hlt9]
+formal_math/Chan/Proofs/CleanSplitRelations.lean:494:      unfold earlyTimingPullback at hpb
+formal_math/Chan/Proofs/CleanSplitUpper.lean:443:private theorem earlyTimingPullback_false_of_le3 (xs : List (Seg P)) (i : Nat) :
+formal_math/Chan/Proofs/CleanSplitUpper.lean:444:    earlyTimingPullback xs i (i + 3) = false := by
+formal_math/Chan/Proofs/CleanSplitUpper.lean:446:  unfold earlyTimingPullback at hpb; dsimp only at hpb
+formal_math/Chan/Proofs/CleanSplitUpper.lean:494:        show ¬ (i + 9 ≤ i + 3) by omega, Bool.false_and, earlyTimingPullback_false_of_le3 xs i,
+formal_math/Chan/Proofs/CleanSplitUpper.lean:570:    have hnopb : earlyTimingPullback xs 0 e.1 = false := by
+formal_math/Chan/Proofs/CleanSplitUpper.lean:572:      unfold earlyTimingPullback at hpb; dsimp only at hpb
+formal_math/Chan/Proofs/CleanSplitUpper.lean:860:                  ↓reduceIte, earlyTimingPullback_false_of_le3 z.val.items 0,
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:17:2. **塔接缝耦合**（均以正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 成功提取分解为前提；
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:53:    (rL rC rT : DirReader P) (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:66:    (rT : DirReader P) (d : Decomposition P) (cut : Nat)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:88:    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:131:    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:132:    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:155:    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:156:    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:190:    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:191:    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:226:    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:227:    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:266:    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersCoupling.lean:267:    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:66:abbrev DirReader (P : Type u) [LinearOrder P] := Decomposition P → Nat → Option Dir
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:73:/-- #2555 未落地候选 C2（收笔方向）：读取分解的 `Chan.Defs.Signal.Decomposition.closingDir?`
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:125:    (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:133:          firstExit z side.flip lastPrice &&
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:144:    (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:152:          firstExit z side.flip lastPrice &&
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:160:abbrev firstPoint_noConnDir (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:166:theorem firstPointWith_main_eq (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:200:    (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:211:theorem oscillationPointWith_main_eq (d : Decomposition P) (side : Dir) (cut : Nat) :
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:227:abbrev oscillationPoint_open (d : Decomposition P) (s : Dir) (c : Nat) :=
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:232:abbrev oscillationPoint_close (d : Decomposition P) (s : Dir) (c : Nat) :=
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:239:    (d : Decomposition P) (cut : Nat) : Bool :=
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:246:    (d : Decomposition P) (cut : Nat) : Bool :=
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:252:theorem confirmedOscBuyWith_main_eq (d : Decomposition P) (cut : Nat) :
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:265:theorem confirmedOscSellWith_main_eq (d : Decomposition P) (cut : Nat) :
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:330:def net (d : Decomposition P) (start stop : Nat) : Option Dir := do
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:343:def c9 (d : Decomposition P) (judge : StrengthJudge P)
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:351:          firstExit z side.flip p && decide (net d prev.stop z.start = some closing) &&
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:360:theorem c9_implies_c8 (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat)
+formal_math/Chan/Proofs/DirectionReadersDefs.lean:374:theorem c9_eq_c8 (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat)
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:20:   即得主干 `Chan.Defs.Signal.firstPoint` 恒为 `false`；四条均对任意持证 `Decomposition` 成立，
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:35:   `Chan.Defs.Signal.Decomposition.ofTowerStage?` 提取的分解，任意有效段 `i` 必有
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:61:    {rL rC : DirReader P} {d : Decomposition P} {judge : StrengthJudge P} {side : Dir} {cut : Nat}
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:70:    {rL rC : DirReader P} {d : Decomposition P} {judge : StrengthJudge P} {side : Dir} {cut : Nat}
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:97:    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:110:    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:123:    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:134:            firstExit z side.flip lastPrice &&
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:145:              firstExit z side.flip lastPrice &&
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:155:              firstExit z side.flip lastPrice &&
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:230:`Chan.Defs.Signal.Decomposition.ofTowerStage?` 在深度 1 提取的分解中，每个底层块长恰为 3，
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:234:    (hvalid : ValidDecomp t = true) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:235:    (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:528:    (rL rC : DirReader P) (d : Decomposition P) (judge : StrengthJudge P) (side : Dir) (cut : Nat)
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:539:            firstExit z side.flip lastPrice &&
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:550:              firstExit z side.flip lastPrice &&
+formal_math/Chan/Proofs/DirectionReadersReachability.lean:560:              firstExit z side.flip lastPrice &&
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:37:   `LevelTower r .firstSegment base`，只要在正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?`
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:73:structure IsDualDecomp (d : Decomposition P) (d' : Decomposition (OrderDual P)) : Prop where
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:86:  ∀ (d : Decomposition P) (d' : Decomposition (OrderDual P)),
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:207:private theorem dualDecomp_prices? {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:210:  unfold Decomposition.prices?
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:224:private theorem dualDecomp_recent {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:227:  unfold Decomposition.recent
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:234:private theorem dualDecomp_phaseAt {d : Decomposition P} {d' : Decomposition (OrderDual P)}
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:264:    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:386:    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:427:          have hexit : firstExit z.dual side.flip.flip (OrderDual.toDual ex) = firstExit z side.flip ex := by
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:428:            unfold firstExit
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:434:              firstExit z.dual side.flip.flip (OrderDual.toDual ex) &&
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:457:    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:498:          have hexit : firstExit z.dual side.flip.flip (OrderDual.toDual ex) = firstExit z side.flip ex := by
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:499:            unfold firstExit
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:505:              firstExit z.dual side.flip.flip (OrderDual.toDual ex) &&
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:526:theorem net_mirror {d : Decomposition P} {dd : Decomposition (OrderDual P)}
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:548:    {d : Decomposition P} {d' : Decomposition (OrderDual P)} (h : IsDualDecomp d d')
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:589:          have hexit : firstExit z.dual side.flip.flip (OrderDual.toDual ex) = firstExit z side.flip ex := by
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:590:            unfold firstExit
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:596:              firstExit z.dual side.flip.flip (OrderDual.toDual ex) &&
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:622:深度 0 上，收笔方向恒等于起笔方向（直接来自 `Chan.Defs.Signal.Decomposition.closingAtBase`）。 -/
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:623:theorem depth0_close_eq_open (d : Decomposition P) (h0 : d.depth = 0) (i : Nat) :
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:625:  d.closingAtBase h0 i
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:629:theorem depth0_openClose_eq_open (d : Decomposition P) (h0 : d.depth = 0) (i : Nat) :
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:687:theorem depth0_all_seven_agree_of_aligned (d : Decomposition P) (h0 : d.depth = 0)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:719:def readerVector (d : Decomposition P) (i : Nat) : List (Option Dir) :=
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:742:theorem agreement_exactRow (d : Decomposition P) (i : Nat) (a b : Dir)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:969:`Chan.Defs.Signal.Decomposition.ofTowerStage?` 成功提取分解 `d`（不要求规范塔或价格共端），
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:975:    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:976:    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:987:  unfold Decomposition.ofTowerStage? at hext
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1083:塔上衔接交替律：在任意正深度 `n + 1` 经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 成功提取的分解上，
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1087:    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1088:    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1112:    (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1113:    (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1148:    (t : LevelTower r .firstSegment b) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1149:    (h : Decomposition.ofTowerStage? t 1 cert = some d) (hm : RowMin t)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1160:    (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1161:    (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1176:theorem oscillationPointWith_cut_bounds (reader : DirReader P) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1191:    unfold Decomposition.recent at hr
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1202:    (t : LevelTower r .firstSegment b) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1203:    (h : Decomposition.ofTowerStage? t 1 cert = some d) (hm : RowMin t)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1221:    (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
+formal_math/Chan/Proofs/DirectionReadersStructure.lean:1222:    (hext : Decomposition.ofTowerStage? t 1 cert = some d)
+formal_math/Chan/Proofs/DivergenceCloseout.lean:188:    (r : BlockRule.{u}) (rs : StageReader P r) (b : Decomposition P → Prop) :
+formal_math/Chan/Proofs/DivergenceCloseout.lean:243:theorem last_scope_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center ℚ)
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:61:    (pending complete promoted : Id → Decomposition P → Prop) : Prop :=
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:71:    (pending complete promoted : Id → Decomposition P → Prop) : Prop :=
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:84:    (pending complete promoted : Id → Decomposition P → Prop) : Prop :=
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:95:    (pending complete promoted : Id → Decomposition P → Prop) :
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:106:    (pending complete promoted : Id → Decomposition P → Prop) :
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:115:    (pending complete promoted : Id → Decomposition P → Prop) :
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:129:    (pending complete promoted : Id → Decomposition P → Prop) :
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:145:    (pending complete promoted : Id → Decomposition P → Prop)
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:199:    (pending complete promoted : Id → Decomposition P → Prop)
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:277:    (d₀ K : Nat) (pending complete promoted : Id → Decomposition ℚ → Prop) : Prop :=
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:293:    (pending complete promoted : Id → Decomposition ℚ → Prop)
+formal_math/Chan/Proofs/DivergenceLimitsBoundedTerm.lean:314:    (pending complete promoted : Id → Decomposition ℚ → Prop)
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean:37:   由窗口极值出核推至收束端价出核 `Chan.Defs.Signal.firstExit` 另需收束端价取到该方向极值。
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean:662:`Chan.Defs.Signal.firstExit` 的条件桥接见
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean:663:`Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end`。 -/
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean:749:`Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore` 蕴含 `Chan.Defs.Signal.firstExit`。 -/
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean:750:theorem window_exit_implies_firstExit_of_extreme_at_end
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean:755:    firstExit z side lastPrice = true := by
+formal_math/Chan/Proofs/DivergenceLimitsExtremeRef.lean:762:    unfold firstExit
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:17:（`Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode` 与
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:18:`Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith`）放置在本证明命名空间内，
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:44:逐定义相等见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`）。 -/
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:45:inductive InternalScopeMode where
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:60:见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`。
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:62:def confirmedCaseWith (scopeMode : InternalScopeMode)
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:104:theorem confirmedCaseWith_zStart_eq (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:107:    confirmedCaseWith .zStart rule analyse depth since h tail side spec mode =
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:116:private theorem sameScope_no_marks_of_nonempty {d : Decomposition ℚ} {s n : Nat}
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:124:private theorem sameScope_no_marks_mono {d : Decomposition ℚ} {s₁ s₂ n : Nat}
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:137:private theorem sameScope_eq_filter_of_ge {d : Decomposition ℚ} {s₁ s₂ n : Nat}
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:154:theorem sameScope_zStart_is_singleton (d : Decomposition ℚ) (s n : Nat) (z : Center ℚ)
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:161:theorem sameScope_prevStop_is_singleton (d : Decomposition ℚ) (s n : Nat)
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:200:theorem sameScope_prevStart_length_ge_two (d : Decomposition ℚ) (s n : Nat)
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:272:/-- 把 `confirmedCaseWith` 在取得末枢 `z` 之后的公共后缀按 `internalDiv : Bool` 参数化。 -/
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:350:theorem confirmedCaseWith_zStart_eq_repeatOnly (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:353:    confirmedCaseWith .zStart rule analyse depth since h tail side spec mode =
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:354:    confirmedCaseWith .repeatOnly rule analyse depth since h tail side spec mode := by
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:355:  unfold confirmedCaseWith
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:388:theorem confirmedCaseWith_trendSince_never_internal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:391:    confirmedCaseWith .trendSince rule analyse depth since h tail side spec mode ≠
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:394:  unfold confirmedCaseWith at heq
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:426:theorem confirmedCaseWith_prevStart_never_internal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:429:    confirmedCaseWith .prevStart rule analyse depth since h tail side spec mode ≠
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:432:  unfold confirmedCaseWith at heq
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:474:    (hb1 : confirmedCaseWith .zStart rule analyse depth since h tail side spec mode = some .internalReversal) :
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:475:    confirmedCaseWith .prevStop rule analyse depth since h tail side spec mode = some .internalReversal := by
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:476:  unfold confirmedCaseWith at hb1 ⊢
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:526:    confirmedCaseWith .zStart rule analyse depth since h tail side spec mode =
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:527:    confirmedCaseWith .prevStop rule analyse depth since h tail side spec mode := by
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:528:  unfold confirmedCaseWith
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:567:    confirmedCaseWith .zStart rule analyse depth since h tail side spec mode =
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:568:    confirmedCaseWith .prevStop rule analyse depth since h tail side spec mode := by
+formal_math/Chan/Proofs/DivergenceLimitsInternalBranch.lean:569:  unfold confirmedCaseWith
+formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:136:private theorem trendWindowOfDecomp?_later {d : Decomposition ℚ} {prev z : Center ℚ} {c : Span}
+formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean:60:    (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean:76:    (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean:87:    (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean:98:    (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean:117:    (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean:127:    (d : Decomposition ℚ) (judge : StrengthJudge ℚ)
+formal_math/Chan/Proofs/DivergenceLimitsSmallToBig.lean:144:    (d : Decomposition ℚ) (side : Dir) (cut small big since turn : Nat)
+formal_math/Chan/Proofs/DynamicsCrossing.lean:155:`q : Chan.Defs.Path.History Rat → Chan.Defs.Signal.Decomposition Rat → Chan.Defs.Alt.Dir → Prop`，
+formal_math/Chan/Proofs/DynamicsCrossing.lean:162:    (q : Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop)
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean:190:`hit.z.departureIndex? .up xs <|> hit.z.departureIndex? .down xs`（与 `earlyTimingPullback` 所用表达式一致）。 -/
+formal_math/Chan/Proofs/InterfaceLaws.lean:293:theorem earlyTimingPullback_prefix {xs ys : List (Seg P)} (h : xs <+: ys) {seed j : Nat}
+formal_math/Chan/Proofs/InterfaceLaws.lean:294:    (hj : j ≤ xs.length) : earlyTimingPullback ys seed j = earlyTimingPullback xs seed j := by
+formal_math/Chan/Proofs/InterfaceLaws.lean:295:  unfold earlyTimingPullback
+formal_math/Chan/Proofs/InterfaceLaws.lean:517:theorem blockExtWithin_mapEmb (bound : Nat) (xs : List (Seg A)) :
+formal_math/Chan/Proofs/InterfaceLaws.lean:518:    blockExtWithin bound (xs.map (Seg.mapEmb f)) = blockExtWithin bound xs := by
+formal_math/Chan/Proofs/InterfaceLaws.lean:519:  unfold blockExtWithin
+formal_math/Chan/Proofs/InterfaceLaws.lean:723:theorem earlyTimingPullback_mapEmb (xs : List (Seg A)) (seed j : Nat) :
+formal_math/Chan/Proofs/InterfaceLaws.lean:724:    earlyTimingPullback (xs.map (Seg.mapEmb f)) seed j = earlyTimingPullback xs seed j := by
+formal_math/Chan/Proofs/InterfaceLaws.lean:725:  unfold earlyTimingPullback
+formal_math/Chan/Proofs/InterfaceLaws.lean:763:      earlyTimingPullback_mapEmb, extract_map, blockExtWithin_mapEmb]
+formal_math/Chan/Proofs/InterfaceLaws.lean:980:theorem blockExtWithin_dual (bound : Nat) (xs : List (Seg A)) :
+formal_math/Chan/Proofs/InterfaceLaws.lean:981:    blockExtWithin bound (xs.map dualSeg) = blockExtWithin bound xs := by
+formal_math/Chan/Proofs/InterfaceLaws.lean:982:  unfold blockExtWithin
+formal_math/Chan/Proofs/InterfaceLaws.lean:1264:theorem earlyTimingPullback_dual (xs : List (Seg A)) (seed j : Nat) :
+formal_math/Chan/Proofs/InterfaceLaws.lean:1265:    earlyTimingPullback (xs.map dualSeg) seed j = earlyTimingPullback xs seed j := by
+formal_math/Chan/Proofs/InterfaceLaws.lean:1266:  unfold earlyTimingPullback
+formal_math/Chan/Proofs/InterfaceLaws.lean:1305:      earlyTimingPullback_dual, extract_map, blockExtWithin_dual]
+formal_math/Chan/Proofs/InterfaceLaws.lean:1455:        rw [earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+formal_math/Chan/Proofs/InterfaceLaws.lean:1457:      rw [earlyTimingPullback_prefix hpre ht, extract_prefix hpre ht]
+formal_math/Chan/Proofs/InterfaceLaws.lean:1458:      by_cases he : (earlyTimingPullback xs seed t && blockExtWithin p.carryBound (xs.extract i t)) = true
+formal_math/Chan/Proofs/RealEndpoints.lean:493:    let de : Decomposition ℚ := ⟨d, r, xs, [0], l, fun i => xs[i]?.map Seg.dir, by simp⟩
+formal_math/Chan/Proofs/RealEndpoints.lean:1332:private theorem blockExtWithin_eq_of_sameDirRange {xs ys : List (Seg P)} (h : SameDirRange xs ys) (b : Nat) :
+formal_math/Chan/Proofs/RealEndpoints.lean:1333:    blockExtWithin b xs = blockExtWithin b ys := by
+formal_math/Chan/Proofs/RealEndpoints.lean:1334:  unfold blockExtWithin
+formal_math/Chan/Proofs/RealEndpoints.lean:1421:private theorem earlyTimingPullback_eq_of_sameDirRange {xs ys : List (Seg P)}
+formal_math/Chan/Proofs/RealEndpoints.lean:1423:    earlyTimingPullback xs seed j = earlyTimingPullback ys seed j := by
+formal_math/Chan/Proofs/RealEndpoints.lean:1424:  unfold earlyTimingPullback
+formal_math/Chan/Proofs/RealEndpoints.lean:1614:        · rw [earlyTimingPullback_eq_of_sameDirRange h s t,
+formal_math/Chan/Proofs/RealEndpoints.lean:1615:              blockExtWithin_eq_of_sameDirRange (sameDirRange_extract h i t) p.carryBound]
+formal_math/Chan/Proofs/SameLevelSearchLead.lean:481:        unfold blockExtWithin
+formal_math/Chan/Proofs/TowerCloseout.lean:12:1. `ofTowerStage_closingDir_eq`：由 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 从固定级别塔成功提取的
+formal_math/Chan/Proofs/TowerCloseout.lean:31:若 `Chan.Defs.Signal.Decomposition.ofTowerStage? t k cert = some d`，则 `d.closingDir? = t.closingDir? k`。
+formal_math/Chan/Proofs/TowerCloseout.lean:32:说明固定级别塔提取出的分解不会出现直接构造 `Decomposition` 时任意填写 `closingDir?` 的自由度；
+formal_math/Chan/Proofs/TowerCloseout.lean:38:    (d : Decomposition P)
+formal_math/Chan/Proofs/TowerCloseout.lean:39:    (h : Decomposition.ofTowerStage? t k cert = some d) :
+formal_math/Chan/Proofs/TowerCloseout.lean:41:  unfold Decomposition.ofTowerStage? at h
+formal_math/ChanTest/Closeout2320Regressions.lean:203:块内单核延伸不超过 9（`blockExtWithin 9 = true`），而块总长不超过 9 为假（`BlockLengthBounded = false`）。 -/
+formal_math/ChanTest/Closeout2320Regressions.lean:206:    blockExtWithin 9 w9cSteps = true ∧
+formal_math/ChanTest/Closeout2320Regressions.lean:296:def w17aDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:323:def w17sellDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:349:def w18Decomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:376:def singDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:402:def priorDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:427:def w19a0 : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:444:def w19a1 : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:470:def w19b0 : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:487:def w19b1 : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:513:def w19c3 : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:530:def w19c4 : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:557:def touchDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:574:def reversalDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:591:def gapRevDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:608:def touchSellDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:707:def phaseDecomp : Decomposition Int :=
+formal_math/ChanTest/Closeout2320Regressions.lean:721:  BreakoutRetest .up refZone xs 2 (fun _ => some p) gap actual
+formal_math/ChanTest/Closeout2320Regressions.lean:728:无触界前段的两段跳空例 `twoGapSteps` 在 `BreakoutRetest` 四种开关组合下均为假；
+formal_math/ChanTest/Closeout2320Regressions.lean:729:带长影线 `(15, 18)` 收束、极高 `30` 的刺破例 `twoWickSteps` 在固定 `allowGapLeave = true` 下，`useExitEndpoint = true` 时为假，改为 `false` 时为真。 -/
+formal_math/ChanTest/Closeout2320Witnesses.lean:15:   在 10 段共端交替折线与 `sameLevelSearchLeadRule 0 noCapRule` 的规范塔上，经 `Decomposition.ofTowerStage?`
+formal_math/ChanTest/Closeout2320Witnesses.lean:20:   经 `Decomposition.ofTowerStage?` 提取深度 1 分解，连接段 3 起笔向上、收笔向下、净价向下；固定同一账本与恒真力度判定
+formal_math/ChanTest/Closeout2320Witnesses.lean:88:def oscExtracted : Option (Decomposition Int) := Decomposition.ofTowerStage? oscTower 1 oscCert
+formal_math/ChanTest/Closeout2320Witnesses.lean:90:def oscDecomp : Decomposition Int := oscExtracted.get (by decide)
+formal_math/ChanTest/Closeout2320Witnesses.lean:93:def oscillationWithDir (read : Nat → Option Dir) (d : Decomposition Int) (side : Dir) (cut : Nat) : Bool :=
+formal_math/ChanTest/Closeout2320Witnesses.lean:168:def trendExtracted : Option (Decomposition Int) := Decomposition.ofTowerStage? trendTower 1 trendCert
+formal_math/ChanTest/Closeout2320Witnesses.lean:170:def trendDecomp : Decomposition Int := trendExtracted.get (by decide)
+formal_math/ChanTest/Closeout2320Witnesses.lean:173:def firstPointWithConnectorDir (read : Nat → Option Dir) (d : Decomposition Int)
+formal_math/ChanTest/Closeout2320Witnesses.lean:181:          firstExit z side.flip lastPrice &&
+formal_math/ChanTest/Closeout2322Regressions.lean:151:def w13aAStage : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Regressions.lean:156:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Regressions.lean:224:def w13bAStage : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Regressions.lean:229:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Regressions.lean:307:def w14AStage : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Regressions.lean:312:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Regressions.lean:383:def w15Stage : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Regressions.lean:388:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Regressions.lean:466:def w16PStage : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Regressions.lean:471:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Regressions.lean:567:def w16EStage : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Regressions.lean:572:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Regressions.lean:1375:def w23Formed (depth : Nat) : Decomposition ℚ := ⟨depth, rule, w23Steps, [0], {
+formal_math/ChanTest/Closeout2322Regressions.lean:1389:def w23Before (depth : Nat) : Decomposition ℚ := ⟨depth, rule, [], [0], {
+formal_math/ChanTest/Closeout2322Regressions.lean:1406:def w23Buy (d : Decomposition ℚ) : Prop := d.steps.isEmpty = true
+formal_math/ChanTest/Closeout2322Regressions.lean:1542:def completeClock (_ : Unit) (d : Decomposition ℚ) : Prop := d.steps ≠ []
+formal_math/ChanTest/Closeout2322Witnesses.lean:74:def irPStage : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Witnesses.lean:79:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Witnesses.lean:164:def irEStage : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Witnesses.lean:169:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Witnesses.lean:269:def decompChain1 : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Witnesses.lean:296:  closingAtBase := fun h => by cases h
+formal_math/ChanTest/Closeout2322Witnesses.lean:313:def decompChain0 : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Witnesses.lean:333:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Closeout2322Witnesses.lean:423:def fpDecomp (conn : Seg ℚ) : Decomposition ℚ where
+formal_math/ChanTest/Closeout2322Witnesses.lean:459:  closingAtBase := fun h => by cases h
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean:60:abbrev DivPred := Chan.Defs.Path.History Rat → Decomposition Rat → Dir → Prop
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean:88:def plainDecomp (k : ℕ) (xs : List (Seg ℚ)) : Decomposition ℚ where
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean:96:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean:137:def stageC (tail : List (Seg ℚ)) : Decomposition ℚ where
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean:171:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean:501:def stageT (tail : List (Seg ℚ)) : Decomposition ℚ where
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean:528:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm10bChoiceCases.lean:72:/-- 构造使用 `noCapRule`、切点 `[0]`、给定深度与中枢表的 `Decomposition Nat`。 -/
+formal_math/ChanTest/Fm10bChoiceCases.lean:76:    Decomposition Nat :=
+formal_math/ChanTest/Fm10bChoiceCases.lean:92:/-- 构造仅登记单个中枢 `z` 的 `Decomposition Nat`。 -/
+formal_math/ChanTest/Fm10bChoiceCases.lean:95:    Decomposition Nat :=
+formal_math/ChanTest/Fm10bChoiceSignal.lean:28:def geometryWith (event : Event P) (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+formal_math/ChanTest/Fm10bChoiceSignal.lean:43:def pointWith (event : Event P) (d : Decomposition P) (side : Dir) (cut : Nat) : Bool :=
+formal_math/ChanTest/Fm10bChoiceSignal.lean:48:theorem actual_point (d : Decomposition P) (side : Dir) (cut : Nat) :
+formal_math/ChanTest/Fm10bChoiceSignal.lean:52:def Seam (d : Decomposition P) (cut : Nat) : Prop :=
+formal_math/ChanTest/Fm10bChoiceSignal.lean:56:def StartOK (d : Decomposition P) (z : Center P) (cut : Nat) : Prop :=
+formal_math/ChanTest/Fm10bChoiceSignal.lean:60:def EntryOK (d : Decomposition P) (z : Center P) (cut : Nat) : Prop :=
+formal_math/ChanTest/Fm10bChoiceSignal.lean:68:theorem A1With (event : Event P) (d : Decomposition P) (side : Dir) (cut : Nat)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:87:theorem A1 (d : Decomposition P) (side : Dir) (cut : Nat)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:93:theorem recentFacts {d : Decomposition P} {z : Center P} {cut : Nat}
+formal_math/ChanTest/Fm10bChoiceSignal.lean:95:  unfold Decomposition.recent at h
+formal_math/ChanTest/Fm10bChoiceSignal.lean:103:theorem recentAtEarlier {d : Decomposition P} {z : Center P} {i cut : Nat}
+formal_math/ChanTest/Fm10bChoiceSignal.lean:107:  unfold Decomposition.recent at h ⊢
+formal_math/ChanTest/Fm10bChoiceSignal.lean:128:theorem price_exit_in {d : Decomposition P} {i : Nat} {a x : P}
+formal_math/ChanTest/Fm10bChoiceSignal.lean:131:  unfold Decomposition.prices? at h
+formal_math/ChanTest/Fm10bChoiceSignal.lean:141:theorem prices_some (d : Decomposition P) (i : Nat) (hi : i < d.steps.length) :
+formal_math/ChanTest/Fm10bChoiceSignal.lean:144:    by rw [Decomposition.prices?, dite_eq_left hi]⟩
+formal_math/ChanTest/Fm10bChoiceSignal.lean:166:theorem seam_entryWith (d : Decomposition P) (z : Center P) (cut : Nat)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:189:theorem start_entryOK (d : Decomposition P) (z : Center P) (cut : Nat)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:194:theorem A2With (event : Event P) (d : Decomposition P) (side : Dir) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:234:theorem A2Minimal (d : Decomposition P) (side : Dir) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:242:theorem A2Hull (d : Decomposition P) (side : Dir) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:250:theorem entry_necessary (d : Decomposition P) (side : Dir) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:273:theorem exact_entry (d : Decomposition P) (side : Dir) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:279:theorem A2 (d : Decomposition P) (side : Dir) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:287:theorem A3 (d : Decomposition P) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:305:theorem S4_A1_F1 (d : Decomposition P) (side : Dir) (cut : Nat)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:311:theorem S4_A2_F1 (d : Decomposition P) (side : Dir) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm10bChoiceSignal.lean:319:theorem S4_actual_A2_F1 (d : Decomposition P) (side : Dir) (cut : Nat) (z : Center P)
+formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean:15:经 `Chan.Defs.Signal.Decomposition.ofTowerStage?` 取出深度 1 规范合法分解并构造
+formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean:75:    Option (Decomposition ℚ) :=
+formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean:117:      Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean:178:    Option (Decomposition ℚ) :=
+formal_math/ChanTest/Fm2555BridgeFramesWitnesses.lean:220:      Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2555CasesWitnesses.lean:68:def decomp054_d0 : Decomposition Int :=
+formal_math/ChanTest/Fm2555CasesWitnesses.lean:117:def decomp054_d1 : Decomposition Int :=
+formal_math/ChanTest/Fm2555CasesWitnesses.lean:118:  (Decomposition.ofTowerStage? tower054_d1 1 cert054_d1).get (by decide)
+formal_math/ChanTest/Fm2555CasesWitnesses.lean:183:def decomp033_cn : Decomposition Int :=
+formal_math/ChanTest/Fm2555CasesWitnesses.lean:184:  (Decomposition.ofTowerStage? tower033_cn 1 cert033_cn).get (by decide)
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean:60:def dOscBlock : Decomposition Int :=
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean:75:def dOscConfirm : Decomposition Int :=
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean:108:def dOscNext23 : Decomposition Int :=
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean:153:    Option (Decomposition Int) :=
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean:195:      Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean:254:    Option (Decomposition ℚ) :=
+formal_math/ChanTest/Fm2555CouplingWitnesses.lean:296:      Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2555JoinedFrameWitnesses.lean:15:（`searchLead = false`）的两座规范塔上，均经 `Chan.Defs.Signal.Decomposition.ofTowerStage?`
+formal_math/ChanTest/Fm2555JoinedFrameWitnesses.lean:73:    Option (Decomposition ℚ) :=
+formal_math/ChanTest/Fm2555JoinedFrameWitnesses.lean:115:      Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean:49:def acell (d : Decomposition Int) (r s : DirReader Int) : Bool × Bool :=
+formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean:52:def agrid (d : Decomposition Int) :=
+formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean:56:def connNine (d : Decomposition Int) (cut : Nat) :=
+formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean:89:def rOsc (d : Decomposition Int) (side : Dir) (cut : Nat) :=
+formal_math/ChanTest/Fm2555MatrixAndExtraWitnesses.lean:92:def rConn (d : Decomposition Int) (side : Dir) (cut : Nat) :=
+formal_math/ChanTest/Fm2555OscReachabilityWitnesses.lean:59:def decompSL0Flat : Decomposition Int :=
+formal_math/ChanTest/Fm2555OscReachabilityWitnesses.lean:82:def decompNoCap : Decomposition Int :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:75:abbrev firstPoint_open (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:79:abbrev firstPoint_close (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:83:abbrev firstPoint_price (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:87:abbrev firstPoint_openClose (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:91:abbrev firstPoint_openPrice (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:95:abbrev firstPoint_closePrice (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:99:abbrev firstPoint_allThree (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:103:abbrev oscillationPoint_price (d : Decomposition P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:107:abbrev oscillationPoint_openClose (d : Decomposition P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:111:abbrev oscillationPoint_openPrice (d : Decomposition P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:115:abbrev oscillationPoint_closePrice (d : Decomposition P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:119:abbrev oscillationPoint_allThree (d : Decomposition P) (s : Dir) (c : Nat) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:172:    Option (Decomposition Int) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:222:  Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:233:    Option (Decomposition Int) :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:305:  Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:325:def smallDecomp (P : Type) [LinearOrder P] (s : Seg P) : Decomposition P :=
+formal_math/ChanTest/Fm2555StructureWitnesses.lean:383:def d0FlatDecomp : Decomposition Int :=
+formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean:80:    Option (Decomposition Int) :=
+formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean:122:      Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean:189:    Option (Decomposition Int) :=
+formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean:231:      Decomposition.ofTowerStage? t 1 fun ys ms =>
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:24:   `wit_all_four_not_implies_firstExit_endpoint` 否定四档创新极值且窗口极值越核沿蕴含收束端价出核
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:25:   `Chan.Defs.Signal.firstExit`。
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:187:`firstExit = false`），同时 C2、C3 为假。整列交替共端反例见 `ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined`。 -/
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:195:    firstExit zPoly .up 19 = false := by
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:215:/-- 出核反例 2（否定收束端价出核 `Chan.Defs.Signal.firstExit`）：
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:217:但离开段收束端价为 19 仍在核 `[18, 20]` 内，故 `firstExit zOB .up 19 = false`。 -/
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:218:theorem wit_all_four_not_implies_firstExit_endpoint :
+formal_math/ChanTest/Fm2556ExtremeRefWitnesses.lean:226:    firstExit zOB .up 19 = false := by
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:14:中的实验定义 `confirmedWholeEntry`（B6）与 4 条合法帧见证：
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:18:- `P25.wholeEntryInternal`（第 2 处：实验定义 `confirmedWholeEntry` 取整段连接返回内部反转）；
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:27:   B4 与实验定义 `confirmedWholeEntry` 均为未落地的候选/实验写法，现有证据不构成修改主干现行定义的依据，亦未选定单一改法。
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:104:def ePreStage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:110:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:166:def eExt1Stage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:172:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:228:def eExt2Stage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:234:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:294:    confirmedCaseWith .prevStop   ruleW analyseEntry 0 0 hEntryPre [10] .up entrySpec .strict = some .internalReversal ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:295:    confirmedCaseWith .zStart     ruleW analyseEntry 0 0 hEntryPre [10] .up entrySpec .strict = none ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:296:    confirmedCaseWith .trendSince ruleW analyseEntry 0 0 hEntryPre [10] .up entrySpec .strict = none ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:297:    confirmedCaseWith .prevStart  ruleW analyseEntry 0 0 hEntryPre [10] .up entrySpec .strict = none ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:298:    confirmedCaseWith .repeatOnly ruleW analyseEntry 0 0 hEntryPre [10] .up entrySpec .strict = none := by
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:303:其余四档（B1/B2/B3/B5）返回 `some .reverseThird`。原文未规定该重叠情形的标签优先次序。 -/
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:305:    confirmedCaseWith .prevStop   ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .internalReversal ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:306:    confirmedCaseWith .zStart     ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:307:    confirmedCaseWith .trendSince ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:308:    confirmedCaseWith .prevStart  ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:309:    confirmedCaseWith .repeatOnly ruleW analyseEntry 0 0 hEntryPre [10, 14] .up entrySpec .strict = some .reverseThird := by
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:354:def rPreStage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:360:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:416:def rExtStage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:422:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:476:    confirmedCaseWith .zStart     ruleW analyseRep 0 0 hRepPre [12] .up repSpec .strict = some .internalReversal ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:477:    confirmedCaseWith .prevStop   ruleW analyseRep 0 0 hRepPre [12] .up repSpec .strict = some .internalReversal ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:478:    confirmedCaseWith .repeatOnly ruleW analyseRep 0 0 hRepPre [12] .up repSpec .strict = some .internalReversal ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:479:    confirmedCaseWith .trendSince ruleW analyseRep 0 0 hRepPre [12] .up repSpec .strict = none ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:480:    confirmedCaseWith .prevStart  ruleW analyseRep 0 0 hRepPre [12] .up repSpec .strict = none := by
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:483:/-! ### 独审补证：实验定义 `confirmedWholeEntry`（B6）、真实趋势窗分离与多段连接/参照集耦合 -/
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:487:主干现行的是 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?`（与 `confirmedCaseWith .zStart`
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:488:逐定义相等，见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`）。
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:490:def confirmedWholeEntry
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:572:def ePreStage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:578:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:634:def eExt1Stage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:640:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:714:    confirmedCaseWith .prevStop ruleW ana 0 0 hEntryPre [10] .up single .strict = none ∧
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:715:    confirmedCaseWith .prevStop ruleW ana 0 0 hEntryPre [10] .up entire .strict = none := by
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:719:保持其余分类守卫不变，在已取到的入枢窗上将进入段替换为整段连接的实验定义 `confirmedWholeEntry`
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:722:    confirmedWholeEntry ruleW ana 0 0 hEntryPre [10] .up entire .strict = some .internalReversal := by
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:773:def ePreStage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:779:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:835:def eExt1Stage : Decomposition ℚ where
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:841:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556InternalBranchWitnesses.lean:899:    confirmedCaseWith .prevStop ruleW ana 0 0 hEntryPre [10] .up single .strict = some .internalReversal ∧
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:77:def nDecomp1 : Decomposition ℚ where
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:83:  closingAtBase := fun h => by cases h
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:123:def nDecomp0 : Decomposition ℚ where
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:129:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:214:def emptyDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = depth} :=
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:221:    closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:239:def oneSegDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = depth} :=
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:246:    closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:268:def completeNonEmpty (_ : Unit) (d : Decomposition ℚ) : Prop := d.steps ≠ []
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:332:def altStage0 (h : List ℚ) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = 0} :=
+formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:339:    closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556Replay2479Witnesses.lean:15:并验证在候选读法 B4（`Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith .prevStop`）下
+formal_math/ChanTest/Fm2556Replay2479Witnesses.lean:502:    (confirmedCaseWith .prevStop anySeededRule analyseW1 1 0 hW1 tailW1 .up specW1 .strict != some .reverseThird) = true ∧
+formal_math/ChanTest/Fm2556Replay2479Witnesses.lean:503:    confirmedCaseWith .prevStop anySeededRule analyseW3 1 0 hW3 tailW3 .up specW1 .strict = some .reverseThird ∧
+formal_math/ChanTest/Fm2556Replay2479Witnesses.lean:504:    confirmedCaseWith .prevStop anySeededRule analyseW2 1 0 hW3 tailW3 .up specW1 .strict = some .reverseThird := by
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:115:def bigDecompNow : Decomposition ℚ where
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:121:  closingAtBase := fun h => by cases h
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:150:def bigStageOnline : Decomposition ℚ where
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:156:  closingAtBase := fun h => by cases h
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:233:def bigStageExt : Decomposition ℚ where
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:239:  closingAtBase := fun h => by cases h
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:304:def subStageNow : Decomposition ℚ where
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:310:  closingAtBase := fun _ _ => rfl
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:353:def subStageExt : Decomposition ℚ where
+formal_math/ChanTest/Fm2556SmallToBigWitnesses.lean:359:  closingAtBase := fun _ _ => rfl
