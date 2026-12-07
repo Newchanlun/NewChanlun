@@ -6,7 +6,7 @@ public import Chan.Proofs.DivergenceLimitsExtremeRef
 /-!
 # #2556 第 1 处：创新极值参照集与出核关系的见证与数字化判例
 
-本模块收录票 #2556 第 1 处（创新极值的参照集，对应 #2322 K-3）与出核关系的全部具体见证，
+本模块收录票 #2556 第 1 处（创新极值的参照集，对应 #2322 K-3）与出核关系的具体见证，
 包含研究稿 `Part1ExtremeRef.lean` 的 9 条见证/数字化判例与独审补证 `AuditWindows.lean` 的
 整列交替共端出核反例 `alternatingJoined`（真实趋势窗上的分离见证 `realTrendSeparation`
 共用三段连接合法帧，置入 `ChanTest.Fm2556InternalBranchWitnesses`）。
@@ -16,7 +16,7 @@ public import Chan.Proofs.DivergenceLimitsExtremeRef
 1. 四种参照集读法（C1 至 C4）并列，原文未定，主干现行 `Chan.Defs.Dynamics.MakesNewExtreme` 不改。
 2. 数字化输入 `[15, 20, 15, 25, 18, 23]` 说明的是读法不同结果不同，原文未给该输入指定答案。
 3. 四组两两分离见证（真值向量 `1000`、`1100`、`1010`、`1110`）与 C3 越界覆盖非因果反例均建在抽象
-   `Chan.Defs.Dynamics.ForceWindow` 上，未由主干规范塔自动生成，亦未证明按样本数最短。
+   `Chan.Defs.Dynamics.ForceWindow` 上，未由主干规范塔自动生成，亦未证明其样本数极小。
 4. 第 27 课与第 61 课数字化输入仅保留原文明说的大小次序，验证创新极值分量；未重建第 27 课的 MACD 面积，
    亦未从第 61 课附图反推像素价格。
 5. 两个出核反例分别否定不同蕴含：`wit_c1_not_implies_window_exit_even_polyline` 与
@@ -57,7 +57,7 @@ def wK3 : ForceWindow :=
 
 /-- 见证 1（分离 C1 与 C2、C3、C4，真值向量 `1000`）：
 输入 `[15, 20, 15, 25, 18, 23]` 上 C1 为真而 C2、C3、C4 均为假。
-本例说明四种参照集读法产生不同结果；原文 `037:20` 未给该输入指定结果，不构成对 C1 的淘汰。 -/
+本例说明四种参照集读法产生不同结果；原文 `037:20` 未给该输入指定结果，四种读法并列登记。 -/
 theorem wit_sep_c1_vs_c2_c3_c4 :
     makesNewExtremeWith .earlierOnly     0 hK3 .up wK3 = true  ∧
     makesNewExtremeWith .betweenSegments 0 hK3 .up wK3 = false ∧

@@ -24,7 +24,7 @@ import Mathlib.Tactic.IntervalCases
    是显式构造的合法分解模型，未由主干规范塔自动生成，不是博文行情复现。
 2. 主干现行 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?` 保持不变，第 2 处登记为未决。
    `confirmedCase?` 同时读取前缀 `h` 与延拓 `h ++ tail`，按分支先后次序返回标签；
-   B4 与实验定义 `confirmedWholeEntry` 均为未落地的候选/实验写法，不写主干「取错」或某改法「唯一幸存」「误标」。
+   B4 与实验定义 `confirmedWholeEntry` 均为未落地的候选/实验写法，现有证据不构成修改主干现行定义的依据，亦未选定单一改法。
 -/
 
 @[expose] public section

@@ -8,7 +8,7 @@ public import ChanTest.Fm2556InternalBranchWitnesses
 /-!
 # #2556 独审补证：#2479 三个见证在现行端价接口与 B4 下的重跑
 
-本模块收录独审补证 `Replay2479.lean` 的全部 4 条定理：
+本模块收录独审补证 `Replay2479.lean` 的 4 条定理：
 将 #2479 的三个仓外见证（W1、W3、W2）按现行 `Chan.Defs.Alt.Seg` 显式装回原账本端价，
 分别验证 `(SmallDivTriggersBigTurn, trendEndClassify ... .reverseThird)` 在现行主干接口下
 依次取值为 `(true, false)`、`(true, true)`、`(false, true)`（W2 对任意 `small`、`turn` 均否定小转大），
