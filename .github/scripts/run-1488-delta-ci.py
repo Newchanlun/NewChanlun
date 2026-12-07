@@ -1620,9 +1620,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--slim-lib", action="store_true", help="附加 s_1488_slim_lib_testonly 窄库特征（仅用于跳过无关库子树，严格核验闭包）")
     args = parser.parse_args(argv)
     targets = ("lib", "bin") if args.target == "all" else (args.target,)
+    prebuilt_flags = (
+        args.prebuilt_bin,
+        args.prebuilt_artifact,
+        args.expected_binary_sha256,
+        args.expected_metadata_sha256,
+    )
+    using_prebuilt = any(flag is not None for flag in prebuilt_flags)
+    if using_prebuilt and args.slim_lib:
+        parser.error("--prebuilt-bin与--slim-lib不得同时使用")
     plan = {
         "mode": args.mode,
-        "features": FEATURES[args.mode],
+        "features": f"{FEATURES[args.mode]},s_1488_slim_lib_testonly" if args.slim_lib else FEATURES[args.mode],
         "locks": [lock for lock in LOCKS if args.mode in lock["modes"] and lock["target"] in targets],
     }
     if args.target != "all":
@@ -1636,16 +1645,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--output必须是runner上的绝对路径")
     if os.environ.get("FEATURES") != FEATURES[args.mode]:
         parser.error("FEATURES与所选模式不一致")
-    prebuilt_flags = (
-        args.prebuilt_bin,
-        args.prebuilt_artifact,
-        args.expected_binary_sha256,
-        args.expected_metadata_sha256,
-    )
-    using_prebuilt = any(flag is not None for flag in prebuilt_flags)
     if using_prebuilt:
-        if args.slim_lib:
-            parser.error("--prebuilt-bin与--slim-lib不得同时使用")
         if any(flag is None for flag in prebuilt_flags):
             parser.error("--prebuilt-bin、--prebuilt-artifact、--expected-binary-sha256与--expected-metadata-sha256必须同时提供")
         if not args.prebuilt_bin.is_absolute() or not args.prebuilt_artifact.is_absolute():
