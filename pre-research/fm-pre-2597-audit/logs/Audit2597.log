@@ -1,0 +1,18 @@
+@secondStrength? : {P : Type} →
+  [inst : LinearOrder.{0} P] → Decomposition.{0} P → StrengthJudge.{0} P → Dir → ℕ → Option.{0} SecondStrength
+@isSecondBuy : {P : Type} → [inst : LinearOrder.{0} P] → Decomposition.{0} P → StrengthJudge.{0} P → ℕ → Bool
+@isSecondSell : {P : Type} → [inst : LinearOrder.{0} P] → Decomposition.{0} P → StrengthJudge.{0} P → ℕ → Bool
+@firstPoint.{u_1} : {P : Type u_1} →
+  [inst : LinearOrder.{u_1} P] → Decomposition.{u_1} P → StrengthJudge.{u_1} P → Dir → ℕ → Bool
+@thirdPoint.{u_1} : {P : Type u_1} → [inst : LinearOrder.{u_1} P] → Decomposition.{u_1} P → Dir → ℕ → Bool
+@oscillationPoint.{u_1} : {P : Type u_1} → [inst : LinearOrder.{u_1} P] → Decomposition.{u_1} P → Dir → ℕ → Bool
+'Audit2597.cannotExtract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.badSeams' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.startTwo' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.allWith_needPrior' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.independentAnchors' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.gapAnchorChoice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.hdynMatters' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.firstTrueWeak' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.originIsNotEnough' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.localNotAtOrigin' depends on axioms: [propext, Classical.choice, Quot.sound]

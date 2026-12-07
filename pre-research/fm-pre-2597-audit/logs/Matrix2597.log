@@ -1,0 +1,5 @@
+'Audit2597.contextsAreIndependent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.allRows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.smallerAtEnd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.noneEvenAfterFirst' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.t1aPriceAndT4Phases' depends on axioms: [propext, Classical.choice, Quot.sound]

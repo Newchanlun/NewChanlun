@@ -1,0 +1,3 @@
+研究稿公开定理、清单、编译输出同集，共 56 条。源码去注释检查通过。
+41 条： propext, Classical.choice, Quot.sound
+15 条： propext, Quot.sound

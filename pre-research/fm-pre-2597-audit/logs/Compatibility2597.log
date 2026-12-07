@@ -1,0 +1,3 @@
+'Audit2597.combinedPartition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.combinedOnFirst' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2597.existingInputs' depends on axioms: [propext, Quot.sound]
