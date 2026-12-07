@@ -125,4 +125,109 @@ theorem sampleCandidatesOn_nodup [DecidableEq B] (legal : History A → Bool)
     (sampleCandidatesOn legal f h samples).Nodup := by
   exact List.nodup_dedup _
 
+/-! ## 修订量 -/
+
+/-- `RevisionCount.measure h tail addresses distinct level readAt` 的 `rewritten` 为 `0`，等价于对 `addresses` 中每个在 `h` 下有值的键 `k`，有 `readAt (h ++ tail) k = readAt h k`。 -/
+theorem revision_rewritten_eq_zero_iff {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) :
+    (RevisionCount.measure h tail addresses distinct level readAt).rewritten = 0 ↔
+      ∀ k ∈ addresses, (readAt h k).isSome → readAt (h ++ tail) k = readAt h k := by
+  unfold RevisionCount.measure
+  simp only [List.length_eq_zero_iff, List.filter_eq_nil_iff, Bool.and_eq_true,
+    decide_eq_true_eq, not_and, not_not]
+  constructor
+  · intro hall k hk hsome
+    exact (hall k hk hsome).symm
+  · intro hall k hk hsome
+    exact (hall k hk hsome).symm
+
+/-- `RevisionCount.measure h tail addresses distinct level readAt` 的 `deepest` 为 `none`，等价于同一输出的 `rewritten` 为 `0`。 -/
+theorem revision_deepest_eq_none_iff {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) :
+    (RevisionCount.measure h tail addresses distinct level readAt).deepest = none ↔
+      (RevisionCount.measure h tail addresses distinct level readAt).rewritten = 0 := by
+  unfold RevisionCount.measure
+  simp only [List.max?_eq_none_iff, List.map_eq_nil_iff, List.length_eq_zero_iff]
+
+/-- 若 `addresses` 中每个键 `k` 对应的读数函数在 `h` 上已确认，则 `RevisionCount.measure h tail addresses distinct level readAt` 等于 `⟨0, none⟩`。 -/
+theorem revision_zero_of_confirmed {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B)
+    (hc : ∀ k ∈ addresses, Confirmed (fun x => readAt x k) h) :
+    RevisionCount.measure h tail addresses distinct level readAt = ⟨0, none⟩ := by
+  have hrew : (RevisionCount.measure h tail addresses distinct level readAt).rewritten = 0 :=
+    (revision_rewritten_eq_zero_iff h tail addresses distinct level readAt).mpr
+      (fun k hk _ => hc k hk tail)
+  have hdep : (RevisionCount.measure h tail addresses distinct level readAt).deepest = none :=
+    (revision_deepest_eq_none_iff h tail addresses distinct level readAt).mpr hrew
+  rcases hm : RevisionCount.measure h tail addresses distinct level readAt with ⟨r, d⟩
+  simp_all
+
+/-- 延拓为空列表时，`RevisionCount.measure h [] addresses distinct level readAt` 等于 `⟨0, none⟩`。 -/
+theorem revision_nil_tail {Key : Type*} [DecidableEq B] (h : History A)
+    (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) :
+    RevisionCount.measure h [] addresses distinct level readAt = ⟨0, none⟩ := by
+  have hrew : (RevisionCount.measure h [] addresses distinct level readAt).rewritten = 0 :=
+    (revision_rewritten_eq_zero_iff h [] addresses distinct level readAt).mpr
+      (fun k _ _ => by simp)
+  have hdep : (RevisionCount.measure h [] addresses distinct level readAt).deepest = none :=
+    (revision_deepest_eq_none_iff h [] addresses distinct level readAt).mpr hrew
+  rcases hm : RevisionCount.measure h [] addresses distinct level readAt with ⟨r, d⟩
+  simp_all
+
+/-- `RevisionCount.measure h tail addresses distinct level readAt` 的 `rewritten` 不超过 `addresses.length`。 -/
+theorem revision_rewritten_le {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) :
+    (RevisionCount.measure h tail addresses distinct level readAt).rewritten ≤
+      addresses.length := by
+  unfold RevisionCount.measure
+  exact List.length_filter_le _ _
+
+/-- 若 `RevisionCount.measure h tail addresses distinct level readAt` 的 `deepest` 为 `some d`，则存在 `addresses` 中层深为 `d` 且在延拓后发生改写的旧键，并且 `addresses` 中每个被改写的旧键层深都不超过 `d`。 -/
+theorem revision_deepest_spec {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) {d : Nat}
+    (hd : (RevisionCount.measure h tail addresses distinct level readAt).deepest = some d) :
+    (∃ k ∈ addresses, level k = d ∧ (readAt h k).isSome ∧ readAt h k ≠ readAt (h ++ tail) k) ∧
+      ∀ k ∈ addresses, (readAt h k).isSome → readAt h k ≠ readAt (h ++ tail) k →
+        level k ≤ d := by
+  unfold RevisionCount.measure at hd
+  dsimp only at hd
+  rw [List.max?_eq_some_iff] at hd
+  rcases hd with ⟨hmem, hle⟩
+  rw [List.mem_map] at hmem
+  rcases hmem with ⟨k, hk, hlk⟩
+  rw [List.mem_filter, Bool.and_eq_true, decide_eq_true_eq] at hk
+  refine ⟨⟨k, hk.1, hlk, hk.2.1, hk.2.2⟩, ?_⟩
+  intro k' hk' hsome hne
+  apply hle (level k')
+  rw [List.mem_map]
+  refine ⟨k', ?_, rfl⟩
+  rw [List.mem_filter, Bool.and_eq_true, decide_eq_true_eq]
+  exact ⟨hk', hsome, hne⟩
+
+/-- 修订量随延拓无界的例子：每个地址读出当前历史长度，追加一项就改写所有旧地址。 -/
+theorem revision_unbounded (n : Nat) :
+    ∃ (h : History Unit) (addresses : List Nat) (distinct : addresses.Nodup),
+      (RevisionCount.measure h [()] addresses distinct (fun k => k)
+        (fun x k => if k < x.length then some x.length else none)).rewritten = n := by
+  refine ⟨List.replicate n (), List.range n, List.nodup_range, ?_⟩
+  unfold RevisionCount.measure
+  dsimp only
+  have hfilt : (List.range n).filter (fun k =>
+      (if k < (List.replicate n ()).length then some (List.replicate n ()).length else none).isSome &&
+      decide ((if k < (List.replicate n ()).length then some (List.replicate n ()).length else none) ≠
+        (if k < (List.replicate n () ++ [()]).length then some (List.replicate n () ++ [()]).length else none))) =
+      List.range n := by
+    rw [List.filter_eq_self]
+    intro k hk
+    rw [List.mem_range] at hk
+    have hk1 : k < n + 1 := Nat.lt_succ_of_lt hk
+    simp [hk, hk1]
+  rw [hfilt, List.length_range]
+
 end Chan.Proofs.HistoryBasics
