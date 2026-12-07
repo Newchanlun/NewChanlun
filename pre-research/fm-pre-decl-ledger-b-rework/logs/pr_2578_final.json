@@ -1,0 +1,348 @@
+{
+  "headRefOid": "d6470042e88f28a383bda67949bc1ccf9c01e28d",
+  "reviewDecision": "",
+  "state": "OPEN",
+  "statusCheckRollup": [
+    {
+      "__typename": "CheckRun",
+      "completedAt": "0001-01-01T00:00:00Z",
+      "conclusion": "",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778077312/job/146490055434",
+      "name": "formal-math-pr",
+      "startedAt": "2026-12-07T08:11:27Z",
+      "status": "IN_PROGRESS",
+      "workflowName": "formal-math"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490063368",
+      "name": "changes",
+      "startedAt": "2026-12-07T08:11:28Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:12:21Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080058/job/146490062044",
+      "name": "DevSkim",
+      "startedAt": "2026-12-07T08:11:28Z",
+      "status": "COMPLETED",
+      "workflowName": "DevSkim"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:26Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490066709",
+      "name": "macos-session",
+      "startedAt": "2026-12-07T08:11:26Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:24Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778077312/job/146490131647",
+      "name": "formal-math-trusted-release",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "formal-math"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:24Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778077312/job/146490098670",
+      "name": "formal-math-main",
+      "startedAt": "2026-12-07T08:11:30Z",
+      "status": "COMPLETED",
+      "workflowName": "formal-math"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:24Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778077312/job/146490054684",
+      "name": "formal-math-paranoid",
+      "startedAt": "2026-12-07T08:11:25Z",
+      "status": "COMPLETED",
+      "workflowName": "formal-math"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:55Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490122272",
+      "name": "test",
+      "startedAt": "2026-12-07T08:11:35Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490124663",
+      "name": "rust-check",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125783",
+      "name": "rust-test-default",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125234",
+      "name": "rust-build-s-session-bin",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125585",
+      "name": "rust-build-s-native-bin",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125516",
+      "name": "rust-build-s-economic-bin",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125145",
+      "name": "rust-test-s-session-extras (${{ matrix.group }})",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125467",
+      "name": "rust-test-production-session",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125010",
+      "name": "#1488 序列与真实 memo (${{ matrix.mode }})",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490126006",
+      "name": "s-observer",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490124529",
+      "name": "sandcastle-ts",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125737",
+      "name": "deepagents-pilot",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125922",
+      "name": "rust-test-s-session (shard ${{ matrix.shard }})",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490126020",
+      "name": "rust-test-s-native (${{ matrix.part }})",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125337",
+      "name": "#1488 固定字段共享核 (Native)",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490126433",
+      "name": "rust-test-default-bins",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490127155",
+      "name": "rust-build-s-native-list",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490127139",
+      "name": "rust-test-s-economic (shard ${{ matrix.shard }})",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490127227",
+      "name": "rust-check-s-incremental",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490126964",
+      "name": "rust-prod-artifact-hooks-1640",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490126146",
+      "name": "#1488 固定字段共享核 (Native lib)",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:33Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490125811",
+      "name": "fixture-drift",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:34Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490127116",
+      "name": "rust-test-s-session-coverage",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:34Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490126951",
+      "name": "rust-test-s-native-coverage",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:34Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490127197",
+      "name": "rust-test-s-economic-coverage",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:12:00Z",
+      "conclusion": "SUCCESS",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490305712",
+      "name": "ci-ok",
+      "startedAt": "2026-12-07T08:11:57Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    },
+    {
+      "__typename": "CheckRun",
+      "completedAt": "2026-12-07T08:11:34Z",
+      "conclusion": "SKIPPED",
+      "detailsUrl": "https://github.com/Newchanlun/NewChanlun/actions/runs/47778080170/job/146490128272",
+      "name": "rust-green ${{ (needs.changes.outputs.rust_key || 'nokey') }}",
+      "startedAt": "2026-12-07T08:11:34Z",
+      "status": "COMPLETED",
+      "workflowName": "CI"
+    }
+  ],
+  "url": "https://github.com/Newchanlun/NewChanlun/pull/2578"
+}

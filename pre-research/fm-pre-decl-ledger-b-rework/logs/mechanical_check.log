@@ -1,0 +1,18 @@
+BASE=9e658f8ed2a578e534bd7bb80ae3526a41069411
+HEAD=d6470042e88f28a383bda67949bc1ccf9c01e28d
+[PASS] 0. Changed files exact match (5 files): ['formal_math/Chan/Defs/Dynamics/Divergence.lean', 'formal_math/Chan/Defs/Signal/Phase.lean', 'formal_math/Chan/Defs/Signal/Points.lean', 'formal_math/HISTORY.md', 'formal_math/formalization.yaml']
+[CHECK] 1. formal_math/Chan/Defs/Signal/Phase.lean: raw_strip base=4913 head=4916 eq=False; norm_nonempty base=4886 head=4886 eq=True
+  raw_strip diff (whitespace/newline only): --- base-raw-strip\n+++ head-raw-strip\n@@ -57,2 +57,3 @@\n   ledger : StageLedger rule depth steps marks\n+  \n   closingDir? : Nat → Option Dir\n
+  existing [NNN:LL] quote lines preserved: 10
+[CHECK] 1. formal_math/Chan/Defs/Signal/Points.lean: raw_strip base=5745 head=5745 eq=True; norm_nonempty base=5694 head=5694 eq=True
+  existing [NNN:LL] quote lines preserved: 40
+[CHECK] 1. formal_math/Chan/Defs/Dynamics/Divergence.lean: raw_strip base=16709 head=16709 eq=True; norm_nonempty base=16601 head=16601 eq=True
+  existing [NNN:LL] quote lines preserved: 62
+[PASS] 1b. formal_math/statement-lock.json zero diff.
+[PASS] 2. formalization.yaml 46 entries; only history_revision changed on ['B-1', 'B-4', 'B-7', 'B-13', 'B-19']; raw diff 10 lines; 4 status fields & remaining 41 entries untouched.
+[PASS] 3. BASE 35/35 history_revision vs HISTORY.md exact match after stripping backticks and bold.
+[PASS] 3. HEAD 35/35 history_revision vs HISTORY.md exact match after stripping backticks and bold.
+[PASS] 4. Zero dashes and zero forbidden overclaim tokens in all added/modified texts.
+[PASS] 5. All 380 YAML citation quotes match docs/chanlun/text/blog/ canonical lines.
+[PASS] 6. Extracted 141 distinct fully qualified declarations (+ 4 module-only refs, + 13 short/projection checks) -> /Volumes/AgentStorage/fm/work/fm-pre-decl-ledger-b-rework/scripts/check_refs.lean
+  Module-only refs: ['Chan.Audit.Math.MainlinePenRefutations', 'Chan.Proofs.DirectionReadersDefs', 'Chan.Proofs.DirectionReadersReachability', 'Chan.Proofs.DirectionReadersStructure']
