@@ -1468,14 +1468,25 @@ fn audit_one_published_cut<'capture>(
             projection,
         )?
     } else if let Some(projection) = ordinary_publication.as_deref_mut() {
-        snap.resolve_ordinary_indexed_templates_pending_view(
-            store,
-            m.view(),
-            roots.view(),
-            batch_id.as_str(),
-            previous,
-            projection,
-        )?
+        if verified_templates.is_some() {
+            snap.resolve_ordinary_indexed_templates_pending_view_verified(
+                store,
+                m.view(),
+                roots.view(),
+                batch_id.as_str(),
+                previous,
+                projection,
+            )?
+        } else {
+            snap.resolve_ordinary_indexed_templates_pending_view(
+                store,
+                m.view(),
+                roots.view(),
+                batch_id.as_str(),
+                previous,
+                projection,
+            )?
+        }
     } else {
         snap.resolve_indexed_templates_pending_view(
             store,

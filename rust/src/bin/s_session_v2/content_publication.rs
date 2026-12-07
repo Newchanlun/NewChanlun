@@ -1599,25 +1599,148 @@ fn resolve_objects(
         n[0] += 1;
         v.set(n);
     });
+    let batch_replace_mode =
+        projection.is_some() && memo.is_none() && store.ordinary_unmetered_fast_qualified();
+    let verified_fast_mode = batch_replace_mode
+        && store.codec_work().is_none()
+        && projection.as_deref().is_some_and(|p| p.verified_templates);
     let mut expected = NativeSet::default();
-    for (id, _) in births.iter().filter(|(_, b)| member(b, m, family)) {
-        expected.insert_admitted(*id, store).map_err(err)?;
-    }
+    let expected_len = if verified_fast_mode {
+        births.values().filter(|b| member(b, m, family)).count() as u64
+    } else {
+        for (id, _) in births.iter().filter(|(_, b)| member(b, m, family)) {
+            expected.insert_admitted(*id, store).map_err(err)?;
+        }
+        expected.len() as u64
+    };
     // 本轮只修改其它成员的batch标量；未处理成员仍来自同一不可变模板数组。
     let array = store.lookup_field_ref(root.view(), name).map_err(err)?;
     let n = array_reference_len(&array, name)?;
-    if n != expected.len() as u64 {
+    if n != expected_len {
         return Err(err(format!("{name} 与独立索引成员数不符")));
     }
     let mut seen = NativeSet::default();
     let mut cursor = store.array_cursor(array.view()).map_err(err)?;
+    if verified_fast_mode {
+        if let (Some(p), Some(cursor)) = (projection.as_deref_mut(), cursor.as_mut()) {
+            let batch_step = [PathStep::Field("batch_id".into())];
+            let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
+            let mut any_replaced = false;
+            let mut seen_fast = std::collections::HashSet::<NodeDigest>::with_capacity(n as usize);
+            for _ in 0..n {
+                let elem_digest = cursor
+                    .next_leaf_digest(store.generic_source())
+                    .map_err(err)?
+                    .ok_or_else(|| err("数组游标提前结束"))?;
+                let fields = p.read_verified_object_fields(store, elem_digest)?;
+                let id = fields.digests[0].ok_or_else(|| err("缺object_id"))?;
+                let Some(b) = births.get(&id).filter(|b| member(b, m, family)) else {
+                    return Err(err(format!("{name} 存在越界/重复身份")));
+                };
+                if !seen_fast.insert(id) {
+                    return Err(err(format!("{name} 存在越界/重复身份")));
+                }
+                let expected_digests: [NodeDigest; 9] = [
+                    p.string_digest(store, &b.kind)?,
+                    p.int_digest(store, b.revision)?,
+                    p.int_digest(store, b.first)?,
+                    p.cut_digest(store, b.first, &b.cut)?,
+                    p.int_digest(store, b.published)?,
+                    match b.withdrawn {
+                        Some(g) => p.int_digest(store, g)?,
+                        None => static_null_digest(),
+                    },
+                    match b.reason.as_deref() {
+                        Some(s) => p.string_digest(store, s)?,
+                        None => static_null_digest(),
+                    },
+                    match b.superseded.as_deref() {
+                        Some(s) => p.string_digest(store, s)?,
+                        None => static_null_digest(),
+                    },
+                    if b.withdrawn.is_some() {
+                        static_withdrawn_digest()
+                    } else {
+                        static_active_digest()
+                    },
+                ];
+                for (offset, expected_digest) in expected_digests.into_iter().enumerate() {
+                    let k = PUBLICATION_FIELD_NAMES[offset + 1];
+                    let actual_digest =
+                        fields.digests[offset + 1].ok_or_else(|| err(format!("缺{k}")))?;
+                    if actual_digest != expected_digest {
+                        return Err(err(format!("{k} 与独立记录不同")));
+                    }
+                }
+                let (batch_kind, batch_digest) = match fields.batch {
+                    Some(pair) => pair,
+                    None => {
+                        let rec = RefValue::from(ContentRef {
+                            format: sc::CONTENT_FORMAT.into(),
+                            root: sc::root_string(&elem_digest),
+                            kind: Kind::Object,
+                            extent: fields.record_extent,
+                        });
+                        let v = store
+                            .lookup_field_ref(rec.view(), "batch_id")
+                            .map_err(err)?;
+                        (v.kind(), v.digest().map_err(err)?)
+                    }
+                };
+                if b.first == m.generation {
+                    if b.batch.as_str() != batch || batch_kind != Kind::TemplateBatch {
+                        return Err(err("本批出生索引/占位不符"));
+                    }
+                    let key = PublicationKey::Canonical(
+                        elem_digest,
+                        Kind::Object.name(),
+                        fields.record_extent,
+                    );
+                    let resolved = if let Some(&resolved) = replaced_records.get(&key) {
+                        resolved
+                    } else {
+                        let rec = RefValue::from(ContentRef {
+                            format: sc::CONTENT_FORMAT.into(),
+                            root: sc::root_string(&elem_digest),
+                            kind: Kind::Object,
+                            extent: fields.record_extent,
+                        });
+                        let updated = store
+                            .replace_ref(rec.view(), &batch_step, batch)
+                            .map_err(err)?;
+                        let resolved = updated.digest().map_err(err)?;
+                        replaced_records.insert(key, resolved);
+                        resolved
+                    };
+                    updated_elems.push(VV::Edge(resolved));
+                    any_replaced = true;
+                } else {
+                    if b.batch.as_str() == batch {
+                        return Err(err("旧出生记录不得换成本批身份"));
+                    }
+                    let expected_digest = p.batch_digest(store, &b.batch)?;
+                    if batch_digest != expected_digest {
+                        return Err(err("batch_id 与独立记录不同"));
+                    }
+                    updated_elems.push(VV::Edge(elem_digest));
+                }
+            }
+            if any_replaced {
+                let built = store
+                    .write_template_view(VV::Array(&updated_elems))
+                    .map_err(err)?;
+                *root = store
+                    .replace_field_edge_ref(root.view(), name, &built)
+                    .map_err(err)?;
+            }
+            return Ok(());
+        }
+    }
     let items = if cursor.is_none() && store.audit_full_array_scan() {
         Some(store.lookup_array_ref(array.view()).map_err(err)?)
     } else {
         None
     };
-    let batch_replace_mode =
-        projection.is_some() && memo.is_none() && store.ordinary_unmetered_fast_qualified();
     let batch_step = batch_replace_mode.then(|| [PathStep::Field("batch_id".into())]);
     let mut updated_elems = if batch_replace_mode {
         Vec::<VV<'_>>::with_capacity(n as usize)
@@ -1824,23 +1947,154 @@ fn resolve_observations(
         n[1] += 1;
         v.set(n);
     });
+    let batch_replace_mode = projection.is_some() && store.ordinary_unmetered_fast_qualified();
+    let verified_fast_mode = batch_replace_mode
+        && store.codec_work().is_none()
+        && projection.as_deref().is_some_and(|p| p.verified_templates);
     let mut expected = NativeSet::default();
-    for (id, _) in births
-        .iter()
-        .filter(|(_, b)| !delta || b.first == m.generation)
-    {
-        expected.insert_admitted(*id, store).map_err(err)?;
-    }
+    let expected_len = if verified_fast_mode {
+        births
+            .values()
+            .filter(|b| !delta || b.first == m.generation)
+            .count() as u64
+    } else {
+        for (id, _) in births
+            .iter()
+            .filter(|(_, b)| !delta || b.first == m.generation)
+        {
+            expected.insert_admitted(*id, store).map_err(err)?;
+        }
+        expected.len() as u64
+    };
     let array = store
         .lookup_field_ref(root.view(), "observations")
         .map_err(err)?;
     let n = array_reference_len(&array, "observations")?;
-    if n != expected.len() as u64 {
+    if n != expected_len {
         return Err(err("观察与独立索引成员数不符"));
     }
     let mut seen = NativeSet::default();
-    let batch_replace_mode = projection.is_some() && store.ordinary_unmetered_fast_qualified();
     let mut cursor = store.array_cursor(array.view()).map_err(err)?;
+    if verified_fast_mode {
+        if let (Some(p), Some(cursor)) = (projection.as_deref_mut(), cursor.as_mut()) {
+            let batch_step = [PathStep::Field("batch_id".into())];
+            let mut updated_elems = Vec::<VV<'_>>::with_capacity(n as usize);
+            let mut any_replaced = false;
+            let mut seen_fast = std::collections::HashSet::<NodeDigest>::with_capacity(n as usize);
+            fn get_rec<'a>(
+                store: &mut (impl CodecStore + ?Sized),
+                slot: &'a mut Option<RefValue>,
+                elem_digest: NodeDigest,
+                ext: Option<u64>,
+            ) -> Result<sc::RefView<'a>, String> {
+                if slot.is_none() {
+                    let cref = if ext.is_some() {
+                        ContentRef {
+                            format: sc::CONTENT_FORMAT.into(),
+                            root: sc::root_string(&elem_digest),
+                            kind: Kind::Object,
+                            extent: ext,
+                        }
+                    } else {
+                        sc::path::verified_member_ref_from_digest(
+                            store.generic_source(),
+                            elem_digest,
+                        )
+                        .map_err(err)?
+                    };
+                    *slot = Some(RefValue::from(cref));
+                }
+                Ok(slot.as_ref().unwrap().view())
+            }
+            for _ in 0..n {
+                let elem_digest = cursor
+                    .next_leaf_digest(store.generic_source())
+                    .map_err(err)?
+                    .ok_or_else(|| err("数组游标提前结束"))?;
+                let obs_fields = p.read_verified_obs_fields(store, elem_digest)?;
+                let mut fallback_rec: Option<RefValue> = None;
+                let rec_extent = obs_fields.as_ref().and_then(|f| f.record_extent);
+                let id = match obs_fields.as_ref().and_then(|f| f.observation_id) {
+                    Some(d) => d,
+                    None => {
+                        let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                        store
+                            .lookup_field_ref(rv, "observation_id")
+                            .map_err(err)?
+                            .digest()
+                            .map_err(err)?
+                    }
+                };
+                let Some(b) = births
+                    .get(&id)
+                    .filter(|b| !delta || b.first == m.generation)
+                else {
+                    return Err(err("观察有越界/重复身份"));
+                };
+                if !seen_fast.insert(id) {
+                    return Err(err("观察有越界/重复身份"));
+                }
+                let actual_kind = match obs_fields.as_ref().and_then(|f| f.kind) {
+                    Some(d) => d,
+                    None => {
+                        let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                        store
+                            .lookup_field_ref(rv, "kind")
+                            .map_err(err)?
+                            .digest()
+                            .map_err(err)?
+                    }
+                };
+                if actual_kind != p.string_digest(store, &b.kind)? {
+                    return Err(err("kind 与独立记录不同"));
+                }
+                let (batch_kind, batch_digest) = match obs_fields.as_ref().and_then(|f| f.batch) {
+                    Some(pair) => pair,
+                    None => {
+                        let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                        let v = store.lookup_field_ref(rv, "batch_id").map_err(err)?;
+                        (v.kind(), v.digest().map_err(err)?)
+                    }
+                };
+                if b.first == m.generation {
+                    if b.batch.as_str() != batch || batch_kind != Kind::TemplateBatch {
+                        return Err(err("本批出生索引/占位不符"));
+                    }
+                    let key =
+                        PublicationKey::Canonical(elem_digest, Kind::Object.name(), rec_extent);
+                    let resolved = if let Some(&resolved) = replaced_records.get(&key) {
+                        resolved
+                    } else {
+                        let rv = get_rec(store, &mut fallback_rec, elem_digest, rec_extent)?;
+                        let updated = store.replace_ref(rv, &batch_step, batch).map_err(err)?;
+                        let resolved = updated.digest().map_err(err)?;
+                        replaced_records.insert(key, resolved);
+                        resolved
+                    };
+                    updated_elems.push(VV::Edge(resolved));
+                    any_replaced = true;
+                } else {
+                    if b.batch.as_str() == batch {
+                        return Err(err("旧出生记录不得换成本批身份"));
+                    }
+                    let expected_digest = p.batch_digest(store, &b.batch)?;
+                    if batch_digest != expected_digest {
+                        return Err(err("batch_id 与独立记录不同"));
+                    }
+                    updated_elems.push(VV::Edge(elem_digest));
+                }
+            }
+            if any_replaced {
+                let built = store
+                    .write_template_view(VV::Array(&updated_elems))
+                    .map_err(err)?;
+                *root = store
+                    .replace_field_edge_ref(root.view(), "observations", &built)
+                    .map_err(err)?;
+            }
+            return Ok(());
+        }
+    }
     let items = if batch_replace_mode && cursor.is_none() && store.audit_full_array_scan() {
         Some(store.lookup_array_ref(array.view()).map_err(err)?)
     } else {
@@ -2662,6 +2916,105 @@ mod tests {
                 )
                 .err()
                 .unwrap();
+                assert_eq!(actual, expected);
+                reader.clear_overlay();
+            }
+        }
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[test]
+    fn ordinary_proof_publication_verified_fast_matches_oracle_and_rejection_matrix() {
+        use crate::v3::audit_store::HashReader;
+        // 1. 正常双轮（含 observations + commit_cut 跨代复用）：输出与普通原件解析逐位一致，drop 后归零。
+        {
+            let mut fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+            let tx = fixture.db.transaction().unwrap();
+            let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+            let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            let expected = resolve_indexed_templates_pending_view(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+            )
+            .unwrap();
+            reader.clear_overlay();
+            let mut projection = PublicationProjection::new(&tx, &reader).unwrap();
+            for _ in 0..2 {
+                let actual = resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .unwrap();
+                assert!(!projection.verified_templates);
+                assert_eq!(actual.snapshot, expected.snapshot);
+                assert_eq!(actual.delta, expected.delta);
+                projection.commit_cut();
+                assert!(!projection.verified_previous.is_empty());
+                assert!(!projection.verified_obs_previous.is_empty());
+                reader.clear_overlay();
+            }
+            drop(projection);
+            assert_eq!(ORDINARY_PUBLICATION_BYTES.with(|s| s.get().0), 0);
+        }
+        // 2. 全拒绝矩阵：每条失败文本与原件解析逐字一致，失败后 verified_templates 立即复位。
+        let mut cases = vec![
+            (FixtureChange::OldPlaceholder, None),
+            (FixtureChange::CurrentBatchString, None),
+            (FixtureChange::Duplicate, None),
+            (FixtureChange::OldObservationPlaceholder, None),
+            (FixtureChange::LegacyFullDelta, None),
+            (FixtureChange::LifeMismatch, None),
+            (FixtureChange::ForeignIdentity, None),
+        ];
+        for sql in [
+            "UPDATE s_content_objects SET kind='other' WHERE object_id='obj3-old'",
+            "UPDATE s_content_objects SET withdrawn_generation=2,withdrawal_reason='reason' WHERE object_id='obj3-old'",
+            "DELETE FROM s_content_objects WHERE object_id='obj3-old'",
+            "UPDATE s_content_objects SET batch_id='other' WHERE object_id='obj3-old'",
+            "UPDATE s_content_objects SET first_known_generation=1,first_known_cut='cut-1' WHERE object_id='obj3-new'",
+            "UPDATE s_content_observations SET published_generation=1 WHERE observation_id='ob-new'",
+        ] {
+            cases.push((FixtureChange::Observations, Some(sql)));
+        }
+        for (change, mutation) in cases {
+            let mut fixture = OrdinaryFixture::new(change, mutation);
+            let tx = fixture.db.transaction().unwrap();
+            let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+            let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            let expected = resolve_indexed_templates_pending_view(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+            )
+            .err()
+            .unwrap();
+            reader.clear_overlay();
+            let mut projection = PublicationProjection::new(&tx, &reader).unwrap();
+            for _ in 0..2 {
+                let actual = resolve_ordinary_indexed_templates_pending_view_verified(
+                    &tx,
+                    &mut reader,
+                    fixture.metadata.view(),
+                    fixture.roots.view(),
+                    &fixture.manifest.batch_id,
+                    0,
+                    &mut projection,
+                )
+                .err()
+                .unwrap();
+                assert!(!projection.verified_templates);
                 assert_eq!(actual, expected);
                 reader.clear_overlay();
             }
@@ -3525,17 +3878,110 @@ mod tests {
     }
 }
 
+fn static_null_digest() -> NodeDigest {
+    static NULL_DIGEST: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
+    *NULL_DIGEST.get_or_init(|| sc::frame(sc::tag::NULL, &[]))
+}
+fn static_active_digest() -> NodeDigest {
+    static ACTIVE: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
+    *ACTIVE.get_or_init(|| {
+        sc::write_value_view(&mut HashOnly, VV::String("active"))
+            .expect("static active digest")
+            .digest
+    })
+}
+fn static_withdrawn_digest() -> NodeDigest {
+    static WITHDRAWN: std::sync::OnceLock<NodeDigest> = std::sync::OnceLock::new();
+    *WITHDRAWN.get_or_init(|| {
+        sc::write_value_view(&mut HashOnly, VV::String("withdrawn"))
+            .expect("static withdrawn digest")
+            .digest
+    })
+}
+fn typed_wire_sorted_keys() -> &'static [(&'static str, NodeDigest); 15] {
+    static SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 15]> =
+        std::sync::OnceLock::new();
+    SORTED.get_or_init(|| {
+        const KEYS: [&str; 15] = [
+            "object_id",
+            "object_revision",
+            "kind",
+            "batch_id",
+            "fact_key",
+            "payload",
+            "input_refs",
+            "source_coords",
+            "first_known_generation",
+            "first_known_cut",
+            "published_generation",
+            "withdrawn_generation",
+            "withdrawal_reason",
+            "superseded_by",
+            "lifecycle",
+        ];
+        sc::path::sorted_verified_field_keys(&KEYS)
+    })
+}
+fn shape_wire_sorted_keys() -> &'static [(&'static str, NodeDigest); 20] {
+    static SORTED: std::sync::OnceLock<[(&'static str, NodeDigest); 20]> =
+        std::sync::OnceLock::new();
+    SORTED.get_or_init(|| {
+        const KEYS: [&str; 20] = [
+            "object_id",
+            "object_revision",
+            "kind",
+            "batch_id",
+            "branch",
+            "dir_ab",
+            "dir_bc",
+            "window_start",
+            "window_mid",
+            "window_end",
+            "comparisons",
+            "input_refs",
+            "source_coords",
+            "first_known_generation",
+            "first_known_cut",
+            "published_generation",
+            "withdrawn_generation",
+            "withdrawal_reason",
+            "superseded_by",
+            "lifecycle",
+        ];
+        sc::path::sorted_verified_field_keys(&KEYS)
+    })
+}
+
+struct OrdinaryObjectFields {
+    digests: [Option<NodeDigest>; 10],
+    batch: Option<(Kind, NodeDigest)>,
+    record_extent: Option<u64>,
+}
+struct OrdinaryObsFields {
+    observation_id: Option<NodeDigest>,
+    kind: Option<NodeDigest>,
+    batch: Option<(Kind, NodeDigest)>,
+    record_extent: Option<u64>,
+}
+
 /// #1640 普通只读历史的字段投影，不保存任何逐 cut 业务结论。
 pub(crate) struct PublicationProjection<'scope, 'tx> {
     transaction: &'scope Transaction<'tx>,
     reader: *const (),
+    verified_templates: bool,
     previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
+    verified_previous: std::collections::HashMap<NodeDigest, std::rc::Rc<OrdinaryObjectFields>>,
+    verified_current: std::collections::HashMap<NodeDigest, std::rc::Rc<OrdinaryObjectFields>>,
     batch_previous: std::collections::HashMap<PublicationKey, ContentRef>,
     batch_current: std::collections::HashMap<PublicationKey, ContentRef>,
     obs_previous: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
     obs_current: std::collections::HashMap<PublicationKey, std::rc::Rc<RefFields<'static>>>,
+    verified_obs_previous: std::collections::HashMap<NodeDigest, std::rc::Rc<OrdinaryObsFields>>,
+    verified_obs_current: std::collections::HashMap<NodeDigest, std::rc::Rc<OrdinaryObsFields>>,
     batch_digests: std::collections::HashMap<String, NodeDigest>,
+    small_int_digests: Vec<Option<NodeDigest>>,
+    cut_digests: Vec<Option<NodeDigest>>,
     peak_bytes: usize,
 }
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -3577,13 +4023,20 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         Ok(Self {
             transaction: tx,
             reader: store as *const _ as *const (),
+            verified_templates: false,
             previous: Default::default(),
             current: Default::default(),
+            verified_previous: Default::default(),
+            verified_current: Default::default(),
             batch_previous: Default::default(),
             batch_current: Default::default(),
             obs_previous: Default::default(),
             obs_current: Default::default(),
+            verified_obs_previous: Default::default(),
+            verified_obs_current: Default::default(),
             batch_digests: Default::default(),
+            small_int_digests: Default::default(),
+            cut_digests: Default::default(),
             peak_bytes: 0,
         })
     }
@@ -3597,13 +4050,20 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         Ok(Self {
             transaction: tx,
             reader: store as *const _ as *const (),
+            verified_templates: false,
             previous: Default::default(),
             current: Default::default(),
+            verified_previous: Default::default(),
+            verified_current: Default::default(),
             batch_previous: Default::default(),
             batch_current: Default::default(),
             obs_previous: Default::default(),
             obs_current: Default::default(),
+            verified_obs_previous: Default::default(),
+            verified_obs_current: Default::default(),
             batch_digests: Default::default(),
+            small_int_digests: Default::default(),
+            cut_digests: Default::default(),
             peak_bytes: 0,
         })
     }
@@ -3685,6 +4145,148 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
         self.obs_current.insert(k, std::rc::Rc::clone(&fields));
         Some(PublicationFields::Ordinary(fields))
     }
+    fn read_verified_object_fields(
+        &mut self,
+        store: &mut (impl CodecStore + ?Sized),
+        digest: NodeDigest,
+    ) -> Result<std::rc::Rc<OrdinaryObjectFields>, String> {
+        if let Some(fields) = self.verified_current.get(&digest) {
+            return Ok(std::rc::Rc::clone(fields));
+        }
+        let fields = match self.verified_previous.get(&digest) {
+            Some(fields) => std::rc::Rc::clone(fields),
+            None => {
+                let cref =
+                    sc::path::verified_member_ref_from_digest(store.generic_source(), digest)
+                        .map_err(err)?;
+                let record_extent = cref.extent;
+                let record = RefValue::from(cref);
+                let exact_sorted: Option<&[(&'static str, NodeDigest)]> = match record_extent {
+                    Some(20) => Some(shape_wire_sorted_keys()),
+                    Some(15) => Some(typed_wire_sorted_keys()),
+                    _ => None,
+                };
+                let fast_found = exact_sorted
+                    .and_then(|sorted| store.lookup_fields_verified_ref(record.view(), sorted).ok())
+                    .or_else(|| {
+                        store
+                            .lookup_subset_ref(record.view(), ORDINARY_OBJECT_FIELD_NAMES)
+                            .ok()
+                    });
+                let found = match fast_found {
+                    Some(found) => {
+                        #[cfg(test)]
+                        NATIVE_PUBLICATION_FIELDS_LOOKUPS.with(|v| v.set(v.get() + 1));
+                        found
+                    }
+                    None => read_publication_fields(store, record.view())?,
+                };
+                let mut digests = [None; 10];
+                for (slot, name) in PUBLICATION_FIELD_NAMES.iter().enumerate() {
+                    digests[slot] = found
+                        .get(name)
+                        .map(|v| v.digest().map_err(err))
+                        .transpose()?;
+                }
+                let batch = found
+                    .get("batch_id")
+                    .map(|v| Ok::<_, String>((v.kind(), v.digest().map_err(err)?)))
+                    .transpose()?;
+                std::rc::Rc::new(OrdinaryObjectFields {
+                    digests,
+                    batch,
+                    record_extent,
+                })
+            }
+        };
+        self.verified_current
+            .insert(digest, std::rc::Rc::clone(&fields));
+        Ok(fields)
+    }
+    fn read_verified_obs_fields(
+        &mut self,
+        store: &mut (impl CodecStore + ?Sized),
+        digest: NodeDigest,
+    ) -> Result<Option<std::rc::Rc<OrdinaryObsFields>>, String> {
+        if let Some(fields) = self.verified_obs_current.get(&digest) {
+            return Ok(Some(std::rc::Rc::clone(fields)));
+        }
+        if let Some(fields) = self.verified_obs_previous.get(&digest) {
+            let cloned = std::rc::Rc::clone(fields);
+            self.verified_obs_current
+                .insert(digest, std::rc::Rc::clone(&cloned));
+            return Ok(Some(cloned));
+        }
+        let cref = sc::path::verified_member_ref_from_digest(store.generic_source(), digest)
+            .map_err(err)?;
+        let record_extent = cref.extent;
+        let record = RefValue::from(cref);
+        let Ok(found) = store.lookup_subset_ref(record.view(), ORDINARY_OBS_FIELD_NAMES) else {
+            return Ok(None);
+        };
+        let observation_id = found
+            .get("observation_id")
+            .map(|v| v.digest().map_err(err))
+            .transpose()?;
+        let kind = found
+            .get("kind")
+            .map(|v| v.digest().map_err(err))
+            .transpose()?;
+        let batch = found
+            .get("batch_id")
+            .map(|v| Ok::<_, String>((v.kind(), v.digest().map_err(err)?)))
+            .transpose()?;
+        let entry = std::rc::Rc::new(OrdinaryObsFields {
+            observation_id,
+            kind,
+            batch,
+            record_extent,
+        });
+        self.verified_obs_current
+            .insert(digest, std::rc::Rc::clone(&entry));
+        Ok(Some(entry))
+    }
+    fn int_digest(
+        &mut self,
+        store: &(impl CodecStore + ?Sized),
+        value: i64,
+    ) -> Result<NodeDigest, String> {
+        if (0..=256).contains(&value) {
+            let idx = value as usize;
+            if idx >= self.small_int_digests.len() {
+                self.small_int_digests.resize(idx + 1, None);
+            }
+            if let Some(d) = self.small_int_digests[idx] {
+                return Ok(d);
+            }
+            let text = Decimal::new(value);
+            let d = hash_view(store, VV::String(text.as_str()))?;
+            self.small_int_digests[idx] = Some(d);
+            return Ok(d);
+        }
+        let text = Decimal::new(value);
+        self.string_digest(store, text.as_str())
+    }
+    fn cut_digest(
+        &mut self,
+        store: &(impl CodecStore + ?Sized),
+        generation: i64,
+        cut: &str,
+    ) -> Result<NodeDigest, String> {
+        if (0..=256).contains(&generation) {
+            let idx = generation as usize;
+            if idx >= self.cut_digests.len() {
+                self.cut_digests.resize(idx + 1, None);
+            }
+            if let Some(d) = self.cut_digests[idx] {
+                return Ok(d);
+            }
+            let d = hash_view(store, VV::String(cut))?;
+            self.cut_digests[idx] = Some(d);
+            return Ok(d);
+        }
+        self.string_digest(store, cut)
+    }
     fn string_digest(
         &mut self,
         store: &(impl CodecStore + ?Sized),
@@ -3707,13 +4309,22 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
     pub(crate) fn commit_cut(&mut self) {
         self.measure();
         self.previous = std::mem::take(&mut self.current);
+        self.verified_previous = std::mem::take(&mut self.verified_current);
         self.batch_previous = std::mem::take(&mut self.batch_current);
         self.obs_previous = std::mem::take(&mut self.obs_current);
+        self.verified_obs_previous = std::mem::take(&mut self.verified_obs_current);
         if self.previous.is_empty()
+            && self.verified_previous.is_empty()
             && self.batch_previous.is_empty()
             && self.obs_previous.is_empty()
+            && self.verified_obs_previous.is_empty()
         {
             self.batch_digests.clear();
+            self.batch_digests.shrink_to_fit();
+            self.small_int_digests.clear();
+            self.small_int_digests.shrink_to_fit();
+            self.cut_digests.clear();
+            self.cut_digests.shrink_to_fit();
         }
         self.measure();
     }
@@ -3730,7 +4341,7 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                 * (std::mem::size_of::<(PublicationKey, std::rc::Rc<RefFields<'static>>)>() + 1);
             for (k, fields) in map {
                 bytes += k.heap_bytes();
-                if pointers.insert(std::rc::Rc::as_ptr(fields)) {
+                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
                     if let RefFields::Plain(fields) = &**fields {
                         bytes += fields
                             .plain_retained_bytes()
@@ -3741,6 +4352,26 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                 }
             }
         }
+        for map in [&self.verified_previous, &self.verified_current] {
+            bytes += map.capacity()
+                * (std::mem::size_of::<(NodeDigest, std::rc::Rc<OrdinaryObjectFields>)>() + 1);
+            for fields in map.values() {
+                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
+                    bytes += std::mem::size_of::<OrdinaryObjectFields>()
+                        + 2 * std::mem::size_of::<usize>();
+                }
+            }
+        }
+        for map in [&self.verified_obs_previous, &self.verified_obs_current] {
+            bytes += map.capacity()
+                * (std::mem::size_of::<(NodeDigest, std::rc::Rc<OrdinaryObsFields>)>() + 1);
+            for fields in map.values() {
+                if pointers.insert(std::rc::Rc::as_ptr(fields) as usize) {
+                    bytes +=
+                        std::mem::size_of::<OrdinaryObsFields>() + 2 * std::mem::size_of::<usize>();
+                }
+            }
+        }
         for map in [&self.batch_previous, &self.batch_current] {
             bytes += map.capacity() * (std::mem::size_of::<(PublicationKey, ContentRef)>() + 1);
             bytes += map
@@ -3748,6 +4379,8 @@ impl<'scope, 'tx> PublicationProjection<'scope, 'tx> {
                 .map(|(k, r)| k.heap_bytes() + r.format.capacity() + r.root.capacity())
                 .sum::<usize>();
         }
+        bytes += (self.small_int_digests.capacity() + self.cut_digests.capacity())
+            * std::mem::size_of::<Option<NodeDigest>>();
         self.peak_bytes = self.peak_bytes.max(bytes);
         #[cfg(test)]
         ORDINARY_PUBLICATION_BYTES.with(|stats| stats.set((bytes, self.peak_bytes)));
@@ -3773,6 +4406,7 @@ pub(crate) fn resolve_ordinary_indexed_templates_pending_view(
     projection: &mut PublicationProjection<'_, '_>,
 ) -> Result<PendingRefTemplates, String> {
     projection.check(tx, store)?;
+    projection.verified_templates = false;
     resolve_indexed_templates_pending_core(
         tx,
         store,
@@ -3783,4 +4417,30 @@ pub(crate) fn resolve_ordinary_indexed_templates_pending_view(
         None,
         Some(projection),
     )
+}
+
+/// 仅由已在同一 ReadSnapshot 中完成当前 manifest Template 闭包核验的历史审计调用。
+pub(crate) fn resolve_ordinary_indexed_templates_pending_view_verified(
+    tx: &Transaction<'_>,
+    store: &mut HashReader<'_>,
+    metadata: MetadataView<'_>,
+    roots: RootsView<'_>,
+    batch_id: &str,
+    previous_frontier: i64,
+    projection: &mut PublicationProjection<'_, '_>,
+) -> Result<PendingRefTemplates, String> {
+    projection.check(tx, store)?;
+    projection.verified_templates = true;
+    let res = resolve_indexed_templates_pending_core(
+        tx,
+        store,
+        metadata,
+        roots,
+        batch_id,
+        previous_frontier,
+        None,
+        Some(projection),
+    );
+    projection.verified_templates = false;
+    res
 }

@@ -1879,6 +1879,27 @@ impl<'s> ReadSnapshot<'s> {
             )
         })
     }
+    pub(super) fn resolve_ordinary_indexed_templates_pending_view_verified(
+        &self,
+        store: &mut crate::v3::audit_store::HashReader<'_>,
+        metadata: crate::content_manifest::MetadataView<'_>,
+        roots: crate::content_manifest::RootsView<'_>,
+        batch_id: &str,
+        previous_frontier: i64,
+        projection: &mut crate::content_publication::PublicationProjection<'_, '_>,
+    ) -> Result<crate::content_publication::PendingRefTemplates, String> {
+        self.forward(|tx| {
+            crate::content_publication::resolve_ordinary_indexed_templates_pending_view_verified(
+                tx,
+                store,
+                metadata,
+                roots,
+                batch_id,
+                previous_frontier,
+                projection,
+            )
+        })
+    }
     pub(super) fn resolve_ordinary_indexed_templates_pending_view(
         &self,
         store: &mut crate::v3::audit_store::HashReader<'_>,
