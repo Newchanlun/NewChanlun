@@ -58,4 +58,16 @@ theorem reachableOscillation :
     d.closingDir? 2 = some .down ∧ (d.steps[2]?.bind Seg.priceDir?) = some .down ∧
     oscillationPoint d .up 3 = false ∧ withDir d.closingDir? d .up 3 = true ∧
     withDir (fun i => d.steps[i]?.bind Seg.priceDir?) d .up 3 = true := by decide
+theorem ordinaryUnconfirmed {p : CarryNineParams} {xs : List (Seg Int)} {past : List Nat} {k i j : Nat}
+    (hr : (carryNineRule p).rank k xs past i j = some 0)
+    (hc : atCarryCap p xs i j = false) :
+    (carryNineRule p).confirmed k xs past i j = false := by
+  change carryScore p xs past i j = some 0 at hr
+  simp [carryNineRule, hr, hc]
+theorem beforeCapUnconfirmed {p : CarryNineParams} {xs : List (Seg Int)} {past : List Nat} {k i j seed : Nat}
+    (hr : (carryNineRule p).rank k xs past i j = some 0)
+    (hs : carrySeed? p xs (carryStart p i) = some seed) (hj : j < seed+9) :
+    (carryNineRule p).confirmed k xs past i j = false := by
+  apply ordinaryUnconfirmed hr
+  simp [atCarryCap, hs, Nat.ne_of_lt hj]
 end Audit2320

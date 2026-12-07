@@ -1,0 +1,6 @@
+Total replacement items: 51
+Validation PASSED! yaml_fails=0, lean_fails=0, hist_norm_mismatch=0
+Lean compile patched DynamicsAndAudit.lean: exit=0
+Lean compile patched OrderAndCenter.lean: exit=0
+Lean compile patched PenAndSegment.lean: exit=0
+Lean compile patched SignalsAndLevels.lean: exit=0

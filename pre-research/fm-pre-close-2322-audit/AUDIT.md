@@ -1,0 +1,5 @@
+# 票 #2322 收口报告独立复核
+基线 55337a31d0c7a8e8c32a77a78b2c1ce4126cf8df。业务源码由该提交的 formal_math 子树导出，Lean 4.36.0 直接编译依赖，Mathlib 以只读搜索路径导入。以下行号分别相对基线、裁定或对撞报告。
+ 
+1. 成立。原见证 SHA256 为 5f80c72aa6ef3ee5cadfbf82cc27b71c1ce3edf13a3ac65b78db386a80344a67。两个指定严格开关下退出 0。六条定理分别打印 propext、Classical.choice、Quot.sound，详见 logs/原见证.log。原文件使用 module，未公开导出这六个名字。
+2. 有条件成立。L1 在同一真实 MakesNewExtreme 上把前窗从 [0,1] 换为 [0,4]，两次结果为真、假；没有构造 Center 或计算其 cover，25 是扩窗所含价格。L2 的单元素前提是：按 z.start 重选作用范围时尚未跨过令范围作废的切点，筛后账本为 [z]。外层先取 since 后的有序中枢末项 z；内层从 z.start 重筛，切点的作废条件变弱，原来靠前的中枢因 chronological 和非空覆盖严格早于 z.start。入枢窗要求 z.start < z.start，不能成立。这不排除再离窗，也不排除 internalReversal。Internal.lean 的内部反转实例：前缀 [0,3,0,3,16,20,14,24,16,25]，延拓 [12]，层 0，向上，比较 [6,7]、[8,9]，力度 10 和 9，末枢从段 4 开始；单元素前提成立，第一窗 none，第二窗有值，完整 confirmedCase? 返回 some .internalReversal。L3 的人工分析器在 7 个价格点上令两种链 [(1,[4,6]),(0,[4,5])] 均真。L6 的两份输入经同一 fpDecomp 构造，连接段只改 dir，实价与收笔不改；账本、完成块和 closingDir? 均为手工给证，未调用 ofTowerStage?，不能据此宣称规范塔实际生成相应偶数块。L11 用主干 ThrustModel，rho=0 满足闭界，kick、drift 均逐时刻给证；起价、初速、外推力、预算、临界值均为 0，核 [1,2]，内向、预算及带外前件均成立。轨道 0,3,0,3 对任意自然数期限反驳主干 ReturnUnderBudgetStmt，正期限第一步越沿。

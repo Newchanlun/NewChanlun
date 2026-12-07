@@ -1,0 +1,2 @@
+'Audit2320Trend.canon' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2320Trend.flipReachable' depends on axioms: [propext, Classical.choice, Quot.sound]

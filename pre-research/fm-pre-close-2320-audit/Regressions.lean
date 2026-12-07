@@ -356,4 +356,12 @@ def twoGap := [mk .up 22 30 0,mk .down 25 30 1]
 def wick : Seg Int := ⟨.up,⟨15,30,by decide⟩,⟨0,0,le_rfl⟩,15,18,by decide,by decide⟩
 def twoWick := [wick,mk .down 25 30 1]
 theorem w16 : ([false,true].all fun gap => [false,true].all fun act => !(test16 gap act twoGap (22,30))) = true ∧ test16 true true twoWick (15,18) = false ∧ test16 true false twoWick (15,18) = true := by decide
+def otherSeg : Seg Int := ⟨.up,⟨0,10,by decide⟩,⟨0,0,le_rfl⟩,9,1,by decide,by decide⟩
+def reversed : Zigzag Int := ⟨⟨[otherSeg],by decide⟩,by decide⟩
+theorem w5bData : reversed.toAltSeq ≠ single.toAltSeq := by decide
+theorem w8seedOnly :
+    ((Center.window? w8aSteps 0 3).any fun z => z.destroyed w8aSteps) = false ∧
+    ((Center.window? w8bSteps 0 3).any fun z => z.destroyed w8bSteps) = false := by decide
+theorem w10aRule : noCapRule.rank 0 w10aSteps [] 0 4 = some 0 ∧
+    noCapRule.rank 0 w10aSteps [0] 4 7 = none := by decide
 end AuditRegression
