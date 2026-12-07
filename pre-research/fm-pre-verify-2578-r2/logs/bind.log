@@ -1,0 +1,18 @@
+From https://github.com/Newchanlun/NewChanlun
+ * branch                  fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 -> FETCH_HEAD
+ * branch                  e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 -> FETCH_HEAD
+d8dc19d1bf66eaf5ec42d33f07099f79a75ee734 0000000000000000000000000000000000000000
+formal_math/Chan/Defs/Dynamics/Divergence.lean
+formal_math/Chan/Defs/Signal/Phase.lean
+formal_math/Chan/Defs/Signal/Points.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 d6470042e88f28a383bda67949bc1ccf9c01e28d e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 2935c6619de78bdfa8d4b6a15f073985dbd7fe7f
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/admission_anchor.rs
+rust/src/bin/s_session_v3/admission_private/mod.rs
+rust/src/bin/s_session_v3/ordinary_materials.rs
+rust/src/s_content/job.rs
+2935c6619de78bdfa8d4b6a15f073985dbd7fe7f
+705d17743a6440a2112d01bd68c4f2846771771e
+705d17743a6440a2112d01bd68c4f2846771771e

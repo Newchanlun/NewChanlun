@@ -1,0 +1,10 @@
+12	2	formal_math/Chan/Defs/Dynamics/Divergence.lean
+12	1	formal_math/Chan/Defs/Signal/Phase.lean
+55	2	formal_math/Chan/Defs/Signal/Points.lean
+5	5	formal_math/HISTORY.md
+5	5	formal_math/formalization.yaml
+ 5 files changed, 89 insertions(+), 15 deletions(-)
+e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123
+e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 9e658f8ed2a578e534bd7bb80ae3526a41069411
+d6470042e88f28a383bda67949bc1ccf9c01e28d 405150ee0945d1abb09605c6a32bf6f02a71e9d1
+405150ee0945d1abb09605c6a32bf6f02a71e9d1 9e658f8ed2a578e534bd7bb80ae3526a41069411

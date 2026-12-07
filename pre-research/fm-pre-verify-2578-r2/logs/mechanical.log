@@ -1,0 +1,20 @@
+formal_math/Chan/Defs/Dynamics/Divergence.lean 逐字节 16709 16709 True 非空代码行 16601 True
+原有引文行 62
+formal_math/Chan/Defs/Signal/Phase.lean 逐字节 4913 4916 False 非空代码行 4886 True
+--- 
++++ 
+@@ -57,2 +57,3 @@
+   ledger : StageLedger rule depth steps marks
++  
+   closingDir? : Nat → Option Dir
+
+原有引文行 10
+formal_math/Chan/Defs/Signal/Points.lean 逐字节 5745 5745 True 非空代码行 5694 True
+原有引文行 40
+HEAD^2 同句 35
+HEAD 同句 35
+状态字段 ['disposition', 'delivery_state', 'audit_status', 'target_audit_status']
+已否证的实际模块 [('B-2', ['Chan.Defs.Center', 'Chan.Audit.Literal.OrderAndCenter', '#2323']), ('B-3', ['Chan.Defs.Order', 'Chan.Defs.Center', 'Chan.Audit.Literal.OrderAndCenter', '#2323']), ('B-9', ['Chan.Defs.Alt.Basic', 'Chan.Defs.Base.Segment', 'Chan.Defs.Base.Instance', 'Chan.Defs.Level.Rule', 'Chan.Audit.Literal.OrderAndCenter']), ('B-23', ['Chan.Defs.Level', 'Chan.Audit.Literal.SignalsAndLevels', '#2323']), ('B-36', ['Chan.Defs.Pen', 'Chan.Audit.Literal.PenAndSegment', '#2323']), ('B-38', ['Chan.Defs.Center.Center', 'Chan.Defs.Order.IntervalAlg', 'Chan.Defs.Level.CarryNine', 'Chan.Defs.Level.TrendType', 'Chan.Defs.Dynamics.Divergence', 'Chan.Audit.Literal.OrderAndCenter']), ('B-42', ['Chan.Defs.Pen', 'Chan.Audit.Literal.PenAndSegment', '#2323'])]
+名称 141 ['Chan.Audit.Math.MainlinePenRefutations', 'Chan.Proofs.DirectionReadersDefs', 'Chan.Proofs.DirectionReadersReachability', 'Chan.Proofs.DirectionReadersStructure']
+作者名称与自主采集之差 ['Bool.false', 'Bool.true', 'Option.none', 'Option.some'] []
+正文10个代码块及五条台账摘录通过

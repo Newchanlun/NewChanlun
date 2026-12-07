@@ -1,0 +1,9 @@
+BASE=9e658f8ed2a578e534bd7bb80ae3526a41069411
+HEAD=d6470042e88f28a383bda67949bc1ccf9c01e28d
+PATCH_ID=d8dc19d1bf66eaf5ec42d33f07099f79a75ee734
+BRANCH=decl/ledger-closeout-b
+ROLE=decl
+PACKAGES_SOURCE=/Volumes/AgentStorage/fm/work/fm-pre-decl-ledger-b-rework/packages-cow
+PACKAGES_RUNTIME=/var/tmp/fm-pre-decl-ledger-b-rework-pkgs
+STARTED_UTC=2026-12-07T07:52:35Z
+FINISHED_UTC=2026-12-07T08:04:43Z

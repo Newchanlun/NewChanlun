@@ -1,0 +1,20 @@
+FM MODE baseline trusted=e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 base=e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 head=fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 受信代码取自基线
+FM RUNNER blob=d369ce6938e0c117e27c57f63c84d4e900feab97 from=e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123:formal_math/verification/runner/run.py
+FM STEP 1 precheck GREEN 0.6s role=decl
+FM STEP 2 fetch GREEN 13.5s 受信 840 个文件，内容 127 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+FM LOG auditor ✔ [2/14] Built Auditor.EnvGates (660ms)
+FM LOG auditor ✔ [4/14] Built Auditor.Headers (438ms)
+FM LOG auditor ✔ [6/14] Built Auditor.EnvGates:c.o (681ms)
+FM LOG auditor ✔ [7/14] Built Auditor.Headers:c.o (273ms)
+FM LOG auditor ✔ [8/14] Built Auditor.Shape (1.8s)
+FM LOG auditor ✔ [10/14] Built Main (585ms)
+FM LOG auditor ✔ [12/14] Built Main:c.o (972ms)
+FM LOG auditor ✔ [13/14] Built Auditor.Shape:c.o (1.7s)
+FM LOG auditor ✔ [14/14] Built fm_audit:exe (549ms)
+FM LOG auditor Build completed successfully (14 jobs).
+FM STEP 3 auditor GREEN 5.4s binary=/tmp/fm-pre-verify-2578-r2/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369
+FM STEP 4 headers GREEN 0.1s 127 个文件头
+FM LOG shape-closure 3426 个模块（含工具链），1762 个包缓存目标
+FM FAULT shape PACKAGES /Volumes/AgentStorage/fm/work/fm-pre-verify-2578-r2/packages/mathlib/.lake/build/lib/lean/Mathlib/Algebra/BigOperators/Fin.olean 依赖缓存文件在审阅期间发生变化
+FM STEP 5 shape FAULT 229.1s
+FM RESULT FAULT shape PACKAGES

@@ -1,0 +1,1278 @@
+Chan.Audit.Literal.b7_penDecompUniqueLiteral : Prop
+Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral : Prop
+Chan.Audit.Math.MainlinePenRefutations.exW8c_penOnlineState_some : Chan.Defs.Base.IsInclusionFree
+    Chan.Audit.Math.MainlinePenRefutations.exW8c ∧
+  Chan.Audit.Math.MainlinePenRefutations.exW8c ≠ [] ∧
+    Chan.Defs.Base.penOnlineState Chan.Defs.Base.oldPenRule Chan.Audit.Math.MainlinePenRefutations.exW8c =
+      some { dir := Chan.Defs.Alt.Dir.up, phase := Chan.Defs.Base.PenPhase.extending }
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral : ¬Chan.Audit.Literal.b7_penDecompUniqueLiteral
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penDecompUniqueLiteral_by_f6 : ¬Chan.Audit.Literal.b7_penDecompUniqueLiteral
+Chan.Audit.Math.MainlinePenRefutations.refute_b7_penOnlineStateAlwaysSomeLiteral : ¬Chan.Audit.Literal.b7_penOnlineStateAlwaysSomeLiteral
+Chan.Defs.Alt.Dir.down : Chan.Defs.Alt.Dir
+Chan.Defs.Alt.Dir.up : Chan.Defs.Alt.Dir
+@Chan.Defs.Alt.Seg.dir : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Dir
+@Chan.Defs.Alt.Seg.priceDir? : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → Option Chan.Defs.Alt.Dir
+Chan.Defs.Alt.Zigzag : (P : Type u_1) → [LinearOrder P] → Type u_1
+@Chan.Defs.Base.ValidPenDecomp : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule → List (Chan.Defs.Base.MergedBar P) → List (Chan.Defs.Base.LocalFractal P) → Prop
+@Chan.Defs.Base.penOnlineState : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier →
+          Option Chan.Defs.Base.PenOnlineState
+@Chan.Defs.Center.CanSeedCenter : {P : Type u_1} → [inst : LinearOrder P] → List (Chan.Defs.Alt.Seg P) → ℕ → Bool
+@Chan.Defs.Center.zZone : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Center P → Chan.Defs.Order.CoreHull P
+Chan.Defs.Dynamics.DivFrame : Chan.Defs.Level.BlockRule → ℕ → List ℚ → Type 1
+Chan.Defs.Dynamics.DivJudgeIndepOfIndex : Chan.Defs.Dynamics.ForceRecipe → Chan.Defs.Dynamics.ForceCompareMode → Prop
+Chan.Defs.Dynamics.divJudge : Chan.Defs.Dynamics.ForceRecipe →
+  Chan.Defs.Dynamics.ForceCompareMode → List ℚ → Chan.Defs.Signal.StrengthJudge ℚ
+@Chan.Defs.Level.BlockRule.coarsen : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    List (Chan.Defs.Alt.Seg P) → ℕ → ℕ → Chan.Defs.Level.CoarseDirPolicy → Option (Chan.Defs.Alt.Seg P)
+Chan.Defs.Level.CarryNineParams.default : Chan.Defs.Level.CarryNineParams
+Chan.Defs.Level.CoarseDirPolicy.firstSegment : Chan.Defs.Level.CoarseDirPolicy
+@Chan.Defs.Level.LevelTower : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Level.BlockRule → Chan.Defs.Level.CoarseDirPolicy → Chan.Defs.Alt.AltSeq P → Type
+Chan.Defs.Level.TrendKind.consolidation : Chan.Defs.Level.TrendKind
+@Chan.Defs.Level.ValidDecomp : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.LevelTower r dir base → Bool
+Chan.Defs.Level.carryNineRule : Chan.Defs.Level.CarryNineParams → Chan.Defs.Level.BlockRule
+@Chan.Defs.Level.classifyTrend : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {xs : List (Chan.Defs.Alt.Seg P)} → Chan.Defs.Level.Finished xs → Option Chan.Defs.Level.TrendKind
+Chan.Defs.Level.cleanSplitRule : Chan.Defs.Level.BlockRule
+Chan.Defs.Level.noCapRule : Chan.Defs.Level.BlockRule
+@Chan.Defs.Level.sameLevelRule : optParam ℕ 0 → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule
+@Chan.Defs.Level.sameLevelSearchLeadRule : optParam ℕ 0 → Chan.Defs.Level.BlockRule → Chan.Defs.Level.BlockRule
+Chan.Defs.Signal.Decomposition : (P : Type u_1) → [LinearOrder P] → Type (u_1 + 1)
+@Chan.Defs.Signal.Decomposition.closingAtBase : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (self : Chan.Defs.Signal.Decomposition P),
+  self.depth = 0 → ∀ (i : ℕ), self.closingDir? i = Option.map Chan.Defs.Alt.Seg.dir self.steps[i]?
+@Chan.Defs.Signal.Decomposition.closingDir? : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Option Chan.Defs.Alt.Dir
+@Chan.Defs.Signal.Decomposition.ofTowerStage? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} →
+          Chan.Defs.Level.LevelTower r dir base →
+            (depth : ℕ) →
+              ((xs : List (Chan.Defs.Alt.Seg P)) →
+                  (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r depth xs marks)) →
+                Option (Chan.Defs.Signal.Decomposition P)
+@Chan.Defs.Signal.firstPoint : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Defs.Signal.isConfirmedOscillationBuy : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Defs.Signal.isConfirmedOscillationSell : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Defs.Signal.isOscillationBuy : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Defs.Signal.isOscillationSell : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Defs.Signal.oscillationPoint : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Defs.Signal.secondStrength? : {P : Type} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P →
+      Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Option Chan.Defs.Signal.SecondStrength
+@Chan.Proofs.DirectionReadersCoupling.firstPoint_buy_sell_disjoint : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ),
+  Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge Chan.Defs.Alt.Dir.up cut = true →
+    Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge Chan.Defs.Alt.Dir.down cut = false
+@Chan.Proofs.DirectionReadersCoupling.firstPoint_leave_close_guarantees_rebound : ∀ {P : Type u_1}
+  [inst : LinearOrder P] {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ (rC : Chan.Proofs.DirectionReadersDefs.DirReader P) (judge : Chan.Defs.Signal.StrengthJudge P)
+      {side : Chan.Defs.Alt.Dir} {cut : ℕ},
+      0 < cut →
+        cut < d.steps.length →
+          Chan.Proofs.DirectionReadersDefs.firstPointWith Chan.Proofs.DirectionReadersDefs.readClose rC d judge side
+                cut =
+              true →
+            Option.any (fun s => s.dir == side) d.steps[cut]? = true
+@Chan.Proofs.DirectionReadersCoupling.firstPoint_leave_open_blocks_rebound_on_even : ∀ {P : Type u_1}
+  [inst : LinearOrder P] {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ (rC : Chan.Proofs.DirectionReadersDefs.DirReader P) (judge : Chan.Defs.Signal.StrengthJudge P)
+      {side : Chan.Defs.Alt.Dir} {cut : ℕ},
+      0 < cut →
+        cut < d.steps.length →
+          Chan.Proofs.DirectionReadersDefs.readOpen d (cut - 1) ≠
+              Chan.Proofs.DirectionReadersDefs.readClose d (cut - 1) →
+            Chan.Proofs.DirectionReadersDefs.firstPointWith Chan.Proofs.DirectionReadersDefs.readOpen rC d judge side
+                  cut =
+                true →
+              Option.any (fun s => s.dir == side) d.steps[cut]? = false
+@Chan.Proofs.DirectionReadersCoupling.firstPoint_oscillation_disjoint : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (rL rC rT : Chan.Proofs.DirectionReadersDefs.DirReader P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (s1 s2 : Chan.Defs.Alt.Dir) (cut : ℕ),
+  Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge s1 cut = true →
+    Chan.Proofs.DirectionReadersDefs.oscillationPointWith rT d s2 cut = false
+@Chan.Proofs.DirectionReadersCoupling.oscillation_buy_sell_disjoint : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (rT : Chan.Proofs.DirectionReadersDefs.DirReader P) (d : Chan.Defs.Signal.Decomposition P) (cut : ℕ),
+  Chan.Proofs.DirectionReadersDefs.oscillationPointWith rT d Chan.Defs.Alt.Dir.up cut = true →
+    Chan.Proofs.DirectionReadersDefs.oscillationPointWith rT d Chan.Defs.Alt.Dir.down cut = false
+@Chan.Proofs.DirectionReadersCoupling.oscillation_close_guarantees_confirmation : ∀ {P : Type u_1}
+  [inst : LinearOrder P] {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {side : Chan.Defs.Alt.Dir} {cut : ℕ},
+      0 < cut →
+        cut < d.steps.length →
+          Chan.Proofs.DirectionReadersDefs.oscillationPoint_close d side cut = true →
+            Option.any (fun s => s.dir == side) d.steps[cut]? = true
+@Chan.Proofs.DirectionReadersCoupling.oscillation_open_blocks_confirmation_on_even : ∀ {P : Type u_1}
+  [inst : LinearOrder P] {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {side : Chan.Defs.Alt.Dir} {cut : ℕ},
+      0 < cut →
+        cut < d.steps.length →
+          Chan.Proofs.DirectionReadersDefs.readOpen d (cut - 1) ≠
+              Chan.Proofs.DirectionReadersDefs.readClose d (cut - 1) →
+            Chan.Proofs.DirectionReadersDefs.oscillationPoint_open d side cut = true →
+              Option.any (fun s => s.dir == side) d.steps[cut]? = false
+@Chan.Proofs.DirectionReadersCoupling.tower_even_next_open_eq : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ},
+      i + 1 < d.steps.length →
+        Chan.Proofs.DirectionReadersDefs.readOpen d i ≠ Chan.Proofs.DirectionReadersDefs.readClose d i →
+          Chan.Proofs.DirectionReadersDefs.readOpen d (i + 1) = Chan.Proofs.DirectionReadersDefs.readOpen d i
+@Chan.Proofs.DirectionReadersDefs.c9 : {P : Type} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.c9_eq_c8 : ∀ {P : Type} [inst : LinearOrder P] (d : Chan.Defs.Signal.Decomposition P)
+  (j : Chan.Defs.Signal.StrengthJudge P) (s : Chan.Defs.Alt.Dir) (c : ℕ),
+  (∀ b ∈ d.ledger.completed,
+      ∀ (z p : Chan.Defs.Center P) (rest : List (Chan.Defs.Center P)) (cl : Chan.Defs.Alt.Dir),
+        b.centers.reverse = z :: p :: rest →
+          Chan.Proofs.DirectionReadersDefs.readClose d (c - 1) = some cl →
+            Chan.Proofs.DirectionReadersDefs.net d p.stop z.start = some cl) →
+    Chan.Proofs.DirectionReadersDefs.c9 d j s c = Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir d j s c
+@Chan.Proofs.DirectionReadersDefs.c9_implies_c8 : ∀ {P : Type} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (j : Chan.Defs.Signal.StrengthJudge P) (s : Chan.Defs.Alt.Dir) (c : ℕ),
+  Chan.Proofs.DirectionReadersDefs.c9 d j s c = true →
+    Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir d j s c = true
+@Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Proofs.DirectionReadersDefs.DirReader P →
+      Chan.Proofs.DirectionReadersDefs.DirReader P → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith_main_eq : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (cut : ℕ),
+  Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith Chan.Proofs.DirectionReadersDefs.readOpen
+      Chan.Proofs.DirectionReadersDefs.readOpen d cut =
+    Chan.Defs.Signal.isConfirmedOscillationBuy d cut
+@Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Proofs.DirectionReadersDefs.DirReader P →
+      Chan.Proofs.DirectionReadersDefs.DirReader P → Chan.Defs.Signal.Decomposition P → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith_main_eq : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (cut : ℕ),
+  Chan.Proofs.DirectionReadersDefs.confirmedOscSellWith Chan.Proofs.DirectionReadersDefs.readOpen
+      Chan.Proofs.DirectionReadersDefs.readOpen d cut =
+    Chan.Defs.Signal.isConfirmedOscillationSell d cut
+@Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Proofs.DirectionReadersDefs.DirReader P →
+      Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.firstPointWith : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Proofs.DirectionReadersDefs.DirReader P →
+      Chan.Proofs.DirectionReadersDefs.DirReader P →
+        Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  Chan.Proofs.DirectionReadersDefs.firstPointWith Chan.Proofs.DirectionReadersDefs.readClose
+      Chan.Proofs.DirectionReadersDefs.readOpen d judge side cut =
+    Chan.Defs.Signal.firstPoint d judge side cut
+@Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.StrengthJudge P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.net : {P : Type} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → ℕ → ℕ → Option Chan.Defs.Alt.Dir
+@Chan.Proofs.DirectionReadersDefs.oscillationPointWith : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Proofs.DirectionReadersDefs.DirReader P → Chan.Defs.Signal.Decomposition P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.oscillationPointWith_main_eq : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (side : Chan.Defs.Alt.Dir) (cut : ℕ),
+  Chan.Proofs.DirectionReadersDefs.oscillationPointWith Chan.Proofs.DirectionReadersDefs.readOpen d side cut =
+    Chan.Defs.Signal.oscillationPoint d side cut
+@Chan.Proofs.DirectionReadersDefs.oscillationPoint_close : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → Chan.Defs.Alt.Dir → ℕ → Bool
+@Chan.Proofs.DirectionReadersDefs.readAllThree : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Proofs.DirectionReadersDefs.DirReader P
+@Chan.Proofs.DirectionReadersDefs.readClose : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Proofs.DirectionReadersDefs.DirReader P
+@Chan.Proofs.DirectionReadersDefs.readClosePrice : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Proofs.DirectionReadersDefs.DirReader P
+@Chan.Proofs.DirectionReadersDefs.readOpen : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Proofs.DirectionReadersDefs.DirReader P
+@Chan.Proofs.DirectionReadersDefs.readOpenClose : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Proofs.DirectionReadersDefs.DirReader P
+@Chan.Proofs.DirectionReadersDefs.readOpenPrice : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Proofs.DirectionReadersDefs.DirReader P
+@Chan.Proofs.DirectionReadersDefs.readPrice : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Proofs.DirectionReadersDefs.DirReader P
+@Chan.Proofs.DirectionReadersReachability.noCap_firstPoint_false : ∀ {P : Type} [inst : LinearOrder P]
+  (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir) (cut : ℕ),
+  d.rule = Chan.Defs.Level.noCapRule → Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge side cut = false
+@Chan.Proofs.DirectionReadersReachability.sameLevel0_firstPoint_false : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (sub : Chan.Defs.Level.BlockRule) (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  d.rule = Chan.Defs.Level.sameLevelRule 0 sub →
+    d.depth = 1 → Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge side cut = false
+@Chan.Proofs.DirectionReadersReachability.sameLevel0_open_eq_close : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (sub : Chan.Defs.Level.BlockRule) {base : Chan.Defs.Alt.AltSeq P}
+  (t :
+    Chan.Defs.Level.LevelTower (Chan.Defs.Level.sameLevelRule 0 sub) Chan.Defs.Level.CoarseDirPolicy.firstSegment base),
+  Chan.Defs.Level.ValidDecomp t = true →
+    ∀
+      (cert :
+        (xs : List (Chan.Defs.Alt.Seg P)) →
+          (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger (Chan.Defs.Level.sameLevelRule 0 sub) 1 xs marks))
+      (d : Chan.Defs.Signal.Decomposition P),
+      Chan.Defs.Signal.Decomposition.ofTowerStage? t 1 cert = some d →
+        ∀ {i : ℕ},
+          i < d.steps.length →
+            Chan.Proofs.DirectionReadersDefs.readOpen d i = Chan.Proofs.DirectionReadersDefs.readClose d i
+@Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead0_firstPoint_false : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (sub : Chan.Defs.Level.BlockRule) (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  d.rule = Chan.Defs.Level.sameLevelSearchLeadRule 0 sub →
+    d.depth = 1 → Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge side cut = false
+@Chan.Proofs.DirectionReadersReachability.sameLevelSearchLead1_firstPoint_false : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (sub : Chan.Defs.Level.BlockRule) (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P)
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ),
+  d.rule = Chan.Defs.Level.sameLevelSearchLeadRule 1 sub →
+    d.depth = 1 → Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge side cut = false
+@Chan.Proofs.DirectionReadersReachability.searchLead_zigzag_len4_price_eq_close : ∀ {P : Type u_1}
+  [inst : LinearOrder P] (z : Chan.Defs.Alt.Zigzag P) {i : ℕ} (hi4 : i + 4 ≤ (↑z).items.length),
+  Chan.Defs.Center.CanSeedCenter (↑z).items i = false →
+    (∀ s ∈ (↑z).items, s.entry = s.zigStart ∧ s.exit = s.zigEnd) →
+      (∀ s ∈ (↑z).items, s.range.lo < s.range.hi) →
+        ∀ {u : Chan.Defs.Alt.Seg P},
+          Chan.Defs.Level.BlockRule.coarsen (↑z).items i (i + 4) Chan.Defs.Level.CoarseDirPolicy.firstSegment = some u →
+            u.priceDir? = some (↑z).items[i + 3].dir ∧ u.priceDir? = some u.dir.flip
+@Chan.Proofs.DirectionReadersStructure.IsDualDecomp : {P : Type u_1} →
+  [inst : LinearOrder P] → Chan.Defs.Signal.Decomposition P → Chan.Defs.Signal.Decomposition Pᵒᵈ → Prop
+@Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Proofs.DirectionReadersDefs.DirReader P → Chan.Proofs.DirectionReadersDefs.DirReader Pᵒᵈ → Prop
+@Chan.Proofs.DirectionReadersStructure.RowMin : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {b : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment b → Prop
+@Chan.Proofs.DirectionReadersStructure.agreement_exactRow : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (i : ℕ) (a b : Chan.Defs.Alt.Dir),
+  Chan.Proofs.DirectionReadersDefs.readOpen d i = some a →
+    Chan.Proofs.DirectionReadersDefs.readClose d i = some b →
+      Chan.Proofs.DirectionReadersStructure.readerVector d i =
+        Chan.Proofs.DirectionReadersStructure.agreementRow a b (Chan.Proofs.DirectionReadersDefs.readPrice d i)
+@Chan.Proofs.DirectionReadersStructure.c9_mirror : ∀ {P : Type} [inst : LinearOrder P]
+  {d : Chan.Defs.Signal.Decomposition P} {d' : Chan.Defs.Signal.Decomposition Pᵒᵈ},
+  Chan.Proofs.DirectionReadersStructure.IsDualDecomp d d' →
+    ∀ {jP : Chan.Defs.Signal.StrengthJudge P} {jD : Chan.Defs.Signal.StrengthJudge Pᵒᵈ},
+      (∀ (z : Chan.Defs.Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k) →
+        ∀ (side : Chan.Defs.Alt.Dir) (cut : ℕ),
+          Chan.Proofs.DirectionReadersDefs.c9 d' jD side.flip cut = Chan.Proofs.DirectionReadersDefs.c9 d jP side cut
+@Chan.Proofs.DirectionReadersStructure.depth0_all_seven_agree_of_aligned : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P),
+  d.depth = 0 →
+    (∀ s ∈ d.steps, s.priceDir? = some s.dir) →
+      ∀ (i : ℕ),
+        Chan.Proofs.DirectionReadersDefs.readClose d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+          Chan.Proofs.DirectionReadersDefs.readPrice d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+            Chan.Proofs.DirectionReadersDefs.readOpenClose d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+              Chan.Proofs.DirectionReadersDefs.readOpenPrice d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+                Chan.Proofs.DirectionReadersDefs.readClosePrice d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+                  Chan.Proofs.DirectionReadersDefs.readAllThree d i = Chan.Proofs.DirectionReadersDefs.readOpen d i
+@Chan.Proofs.DirectionReadersStructure.depth0_close_eq_open : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P),
+  d.depth = 0 →
+    ∀ (i : ℕ), Chan.Proofs.DirectionReadersDefs.readClose d i = Chan.Proofs.DirectionReadersDefs.readOpen d i
+@Chan.Proofs.DirectionReadersStructure.depth0_openClose_eq_open : ∀ {P : Type u_1} [inst : LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P),
+  d.depth = 0 →
+    ∀ (i : ℕ), Chan.Proofs.DirectionReadersDefs.readOpenClose d i = Chan.Proofs.DirectionReadersDefs.readOpen d i
+@Chan.Proofs.DirectionReadersStructure.firstPointNoConnDir_mirror : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {rLP : Chan.Proofs.DirectionReadersDefs.DirReader P} {rLD : Chan.Proofs.DirectionReadersDefs.DirReader Pᵒᵈ},
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv rLP rLD →
+    ∀ {d : Chan.Defs.Signal.Decomposition P} {d' : Chan.Defs.Signal.Decomposition Pᵒᵈ},
+      Chan.Proofs.DirectionReadersStructure.IsDualDecomp d d' →
+        ∀ {jP : Chan.Defs.Signal.StrengthJudge P} {jD : Chan.Defs.Signal.StrengthJudge Pᵒᵈ},
+          (∀ (z : Chan.Defs.Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k) →
+            ∀ (side : Chan.Defs.Alt.Dir) (cut : ℕ),
+              Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir rLD d' jD side.flip cut =
+                Chan.Proofs.DirectionReadersDefs.firstPointNoConnDir rLP d jP side cut
+@Chan.Proofs.DirectionReadersStructure.firstPointWith_mirror : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {rLP rCP : Chan.Proofs.DirectionReadersDefs.DirReader P} {rLD rCD : Chan.Proofs.DirectionReadersDefs.DirReader Pᵒᵈ},
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv rLP rLD →
+    Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv rCP rCD →
+      ∀ {d : Chan.Defs.Signal.Decomposition P} {d' : Chan.Defs.Signal.Decomposition Pᵒᵈ},
+        Chan.Proofs.DirectionReadersStructure.IsDualDecomp d d' →
+          ∀ {jP : Chan.Defs.Signal.StrengthJudge P} {jD : Chan.Defs.Signal.StrengthJudge Pᵒᵈ},
+            (∀ (z : Chan.Defs.Center P) (i k : ℕ), jD d' z.dual i k = jP d z i k) →
+              ∀ (side : Chan.Defs.Alt.Dir) (cut : ℕ),
+                Chan.Proofs.DirectionReadersDefs.firstPointWith rLD rCD d' jD side.flip cut =
+                  Chan.Proofs.DirectionReadersDefs.firstPointWith rLP rCP d jP side cut
+@Chan.Proofs.DirectionReadersStructure.min_base_len_block_three : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {b : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment b)
+  (cert : (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r 1 xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t 1 cert = some d →
+    Chan.Proofs.DirectionReadersStructure.RowMin t → ∀ {i : ℕ}, i < d.steps.length → 3 ≤ b.items.length
+@Chan.Proofs.DirectionReadersStructure.min_base_len_open_ne_close_block : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base)
+  (cert : (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r 1 xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t 1 cert = some d →
+    (∀ (row : List ℕ), t.cuts[0]? = some row → ∀ (k : ℕ) (hk : k + 1 < row.length), row[k] + 3 ≤ row[k + 1]) →
+      ∀ {i : ℕ},
+        i < d.steps.length →
+          Chan.Proofs.DirectionReadersDefs.readOpen d i ≠ Chan.Proofs.DirectionReadersDefs.readClose d i →
+            4 ≤ base.items.length
+@Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_nine : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {b : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment b)
+  (cert : (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r 1 xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t 1 cert = some d →
+    Chan.Proofs.DirectionReadersStructure.RowMin t →
+      ∀ (reader : Chan.Proofs.DirectionReadersDefs.DirReader P) (side : Chan.Defs.Alt.Dir) (cut : ℕ),
+        Chan.Proofs.DirectionReadersDefs.oscillationPointWith reader d side cut = true → 9 ≤ b.items.length
+@Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_open_ne_close : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base)
+  (cert : (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r 1 xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t 1 cert = some d →
+    (∀ (row : List ℕ), t.cuts[0]? = some row → ∀ (k : ℕ) (hk : k + 1 < row.length), row[k] + 3 ≤ row[k + 1]) →
+      ∀ {cut : ℕ},
+        3 ≤ cut →
+          cut ≤ d.steps.length →
+            Chan.Proofs.DirectionReadersDefs.readOpen d (cut - 1) ≠
+                Chan.Proofs.DirectionReadersDefs.readClose d (cut - 1) →
+              10 ≤ base.items.length
+@Chan.Proofs.DirectionReadersStructure.oscillationPointWith_mirror : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {rP : Chan.Proofs.DirectionReadersDefs.DirReader P} {rD : Chan.Proofs.DirectionReadersDefs.DirReader Pᵒᵈ},
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv rP rD →
+    ∀ {d : Chan.Defs.Signal.Decomposition P} {d' : Chan.Defs.Signal.Decomposition Pᵒᵈ},
+      Chan.Proofs.DirectionReadersStructure.IsDualDecomp d d' →
+        ∀ (side : Chan.Defs.Alt.Dir) (cut : ℕ),
+          Chan.Proofs.DirectionReadersDefs.oscillationPointWith rD d' side.flip cut =
+            Chan.Proofs.DirectionReadersDefs.oscillationPointWith rP d side cut
+@Chan.Proofs.DirectionReadersStructure.readAllThree_mirror : ∀ {P : Type u_1} [inst : LinearOrder P],
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv Chan.Proofs.DirectionReadersDefs.readAllThree
+    Chan.Proofs.DirectionReadersDefs.readAllThree
+@Chan.Proofs.DirectionReadersStructure.readClosePrice_mirror : ∀ {P : Type u_1} [inst : LinearOrder P],
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv Chan.Proofs.DirectionReadersDefs.readClosePrice
+    Chan.Proofs.DirectionReadersDefs.readClosePrice
+@Chan.Proofs.DirectionReadersStructure.readClose_mirror : ∀ {P : Type u_1} [inst : LinearOrder P],
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv Chan.Proofs.DirectionReadersDefs.readClose
+    Chan.Proofs.DirectionReadersDefs.readClose
+@Chan.Proofs.DirectionReadersStructure.readOpenClose_mirror : ∀ {P : Type u_1} [inst : LinearOrder P],
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv Chan.Proofs.DirectionReadersDefs.readOpenClose
+    Chan.Proofs.DirectionReadersDefs.readOpenClose
+@Chan.Proofs.DirectionReadersStructure.readOpenPrice_mirror : ∀ {P : Type u_1} [inst : LinearOrder P],
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv Chan.Proofs.DirectionReadersDefs.readOpenPrice
+    Chan.Proofs.DirectionReadersDefs.readOpenPrice
+@Chan.Proofs.DirectionReadersStructure.readOpen_mirror : ∀ {P : Type u_1} [inst : LinearOrder P],
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv Chan.Proofs.DirectionReadersDefs.readOpen
+    Chan.Proofs.DirectionReadersDefs.readOpen
+@Chan.Proofs.DirectionReadersStructure.readPrice_mirror : ∀ {P : Type u_1} [inst : LinearOrder P],
+  Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv Chan.Proofs.DirectionReadersDefs.readPrice
+    Chan.Proofs.DirectionReadersDefs.readPrice
+@Chan.Proofs.DirectionReadersStructure.tower_all_seven_agree_on_odd_aligned : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ} (hi : i < d.steps.length),
+      (∀ (row : List ℕ),
+          t.cuts[n]? = some row → ∀ (hri : i < row.length) (hri1 : i + 1 < row.length), (row[i + 1] - row[i]) % 2 = 1) →
+        d.steps[i].priceDir? = some d.steps[i].dir →
+          Chan.Proofs.DirectionReadersDefs.readClose d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+            Chan.Proofs.DirectionReadersDefs.readPrice d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+              Chan.Proofs.DirectionReadersDefs.readOpenClose d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+                Chan.Proofs.DirectionReadersDefs.readOpenPrice d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+                  Chan.Proofs.DirectionReadersDefs.readClosePrice d i = Chan.Proofs.DirectionReadersDefs.readOpen d i ∧
+                    Chan.Proofs.DirectionReadersDefs.readAllThree d i = Chan.Proofs.DirectionReadersDefs.readOpen d i
+@Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ},
+      i < d.steps.length →
+        ∃ row,
+          ∃ (_ : t.cuts[n]? = some row) (hri : i < row.length) (hri1 : i + 1 < row.length) (h0 :
+            row[i] < base.items.length) (h1 : row[i + 1] - 1 < base.items.length),
+            row[i] < row[i + 1] ∧
+              Chan.Proofs.DirectionReadersDefs.readOpen d i = some base.items[row[i]].dir ∧
+                Chan.Proofs.DirectionReadersDefs.readClose d i = some base.items[row[i + 1] - 1].dir ∧
+                  (Chan.Proofs.DirectionReadersDefs.readOpen d i = Chan.Proofs.DirectionReadersDefs.readClose d i ↔
+                    (row[i + 1] - row[i]) % 2 = 1)
+@Chan.Proofs.DirectionReadersStructure.tower_seam_alternates : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment base) (n : ℕ)
+  (cert :
+    (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r (n + 1) xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t (n + 1) cert = some d →
+    ∀ {i : ℕ},
+      i + 1 < d.steps.length →
+        Chan.Proofs.DirectionReadersDefs.readClose d i =
+          Option.map Chan.Defs.Alt.Dir.flip (Chan.Proofs.DirectionReadersDefs.readOpen d (i + 1))
+Chan.Proofs.RealEndpoints.frame_iff : ∀ (r : Chan.Defs.Level.BlockRule) (d : ℕ) (h : List ℚ)
+  (xs : List (Chan.Defs.Alt.Seg ℚ)),
+  (∃ f, f.stage.steps = xs) ↔
+    List.Pairwise (fun a b => a.source.last ≤ b.source.first) xs ∧
+      ∀ (i : Fin xs.length),
+        have s := xs[↑i];
+        ∃ p,
+          s.source.last < h.length ∧
+            Chan.Defs.Dynamics.DivGeometry.bounds? h s.source = some (s.range.lo, s.range.hi) ∧
+              h[s.source.first]? = some p.entry ∧ h[s.source.last]? = some p.exit
+@Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq : ∀ {P : Type u_1} [inst : LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {base : Chan.Defs.Alt.AltSeq P} {dir : Chan.Defs.Level.CoarseDirPolicy}
+  (t : Chan.Defs.Level.LevelTower r dir base) (k : ℕ)
+  (cert : (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r k xs marks))
+  (d : Chan.Defs.Signal.Decomposition P),
+  Chan.Defs.Signal.Decomposition.ofTowerStage? t k cert = some d → d.closingDir? = t.closingDir? k
+@ChanTest.Fm10bParity.O1 : ∀ {P : Type u_1} [inst : LinearOrder P] {xs : List (Chan.Defs.Alt.Seg P)} {m : ℕ}
+  (r : ChanTest.Fm10bParity.CutRow xs m),
+  Chan.Audit.Separation.CenterChoice.Alternating xs →
+    (Chan.Audit.Separation.CenterChoice.Alternating r.items ↔ ChanTest.Fm10bParity.OddNonfinal r)
+ChanTest.Fm2555BridgeFramesWitnesses.P33.verified_t : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555BridgeFramesWitnesses.P33.towert =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555BridgeFramesWitnesses.P33.towert = true ∧
+    Chan.Defs.Signal.firstPoint ChanTest.Fm2555BridgeFramesWitnesses.P33.dec_t
+          ChanTest.Fm2555BridgeFramesWitnesses.P33.judge Chan.Defs.Alt.Dir.up 9 =
+        false ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555BridgeFramesWitnesses.P33.dec_t
+            ChanTest.Fm2555BridgeFramesWitnesses.P33.judge Chan.Defs.Alt.Dir.up 9 =
+          true ∧
+        ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555BridgeFramesWitnesses.P33.dec_t
+              ChanTest.Fm2555BridgeFramesWitnesses.P33.judge Chan.Defs.Alt.Dir.up 9 =
+            true ∧
+          Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555BridgeFramesWitnesses.P33.dec_t
+                ChanTest.Fm2555BridgeFramesWitnesses.P33.judge Chan.Defs.Alt.Dir.up 9 =
+              true ∧
+            Chan.Proofs.DirectionReadersDefs.c9 ChanTest.Fm2555BridgeFramesWitnesses.P33.dec_t
+                ChanTest.Fm2555BridgeFramesWitnesses.P33.judge Chan.Defs.Alt.Dir.up 9 =
+              true
+ChanTest.Fm2555BridgeFramesWitnesses.P49.verified_t : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555BridgeFramesWitnesses.P49.towert =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555BridgeFramesWitnesses.P49.towert = true ∧
+    Chan.Defs.Signal.firstPoint ChanTest.Fm2555BridgeFramesWitnesses.P49.dec_t
+          ChanTest.Fm2555BridgeFramesWitnesses.P49.judge Chan.Defs.Alt.Dir.up 10 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555BridgeFramesWitnesses.P49.dec_t
+            ChanTest.Fm2555BridgeFramesWitnesses.P49.judge Chan.Defs.Alt.Dir.up 10 =
+          false ∧
+        ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555BridgeFramesWitnesses.P49.dec_t
+              ChanTest.Fm2555BridgeFramesWitnesses.P49.judge Chan.Defs.Alt.Dir.up 10 =
+            true ∧
+          Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555BridgeFramesWitnesses.P49.dec_t
+                ChanTest.Fm2555BridgeFramesWitnesses.P49.judge Chan.Defs.Alt.Dir.up 10 =
+              true ∧
+            Chan.Proofs.DirectionReadersDefs.c9 ChanTest.Fm2555BridgeFramesWitnesses.P49.dec_t
+                ChanTest.Fm2555BridgeFramesWitnesses.P49.judge Chan.Defs.Alt.Dir.up 10 =
+              true
+ChanTest.Fm2555CasesWitnesses.case033_d1_all_agree : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555CasesWitnesses.tower033_cn =
+    true ∧
+  ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555CasesWitnesses.decomp033_cn
+        ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+      true ∧
+    ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555CasesWitnesses.decomp033_cn
+          ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555CasesWitnesses.decomp033_cn
+            ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+          true ∧
+        ChanTest.Fm2555StructureWitnesses.firstPoint_openClose ChanTest.Fm2555CasesWitnesses.decomp033_cn
+              ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+            true ∧
+          ChanTest.Fm2555StructureWitnesses.firstPoint_openPrice ChanTest.Fm2555CasesWitnesses.decomp033_cn
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+              true ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_closePrice ChanTest.Fm2555CasesWitnesses.decomp033_cn
+                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                true ∧
+              ChanTest.Fm2555StructureWitnesses.firstPoint_allThree ChanTest.Fm2555CasesWitnesses.decomp033_cn
+                    ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                  true ∧
+                Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555CasesWitnesses.decomp033_cn
+                      ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                    true ∧
+                  ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555CasesWitnesses.decomp033_cn
+                        ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.down 9 =
+                      false ∧
+                    ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555CasesWitnesses.decomp033_cn
+                          ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.down 9 =
+                        false ∧
+                      ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555CasesWitnesses.decomp033_cn
+                          ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.down 9 =
+                        false
+ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree : ChanTest.Fm2555CasesWitnesses.z054_d0.core =
+    { lo := 160, hi := 160, ordered := ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree._proof_1 } ∧
+  Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555CasesWitnesses.decomp054_d0
+        Chan.Defs.Alt.Dir.down 4 =
+      true ∧
+    Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555CasesWitnesses.decomp054_d0
+          Chan.Defs.Alt.Dir.down 4 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.oscillationPoint_price ChanTest.Fm2555CasesWitnesses.decomp054_d0
+            Chan.Defs.Alt.Dir.down 4 =
+          true ∧
+        ChanTest.Fm2555StructureWitnesses.oscillationPoint_openClose ChanTest.Fm2555CasesWitnesses.decomp054_d0
+              Chan.Defs.Alt.Dir.down 4 =
+            true ∧
+          ChanTest.Fm2555StructureWitnesses.oscillationPoint_openPrice ChanTest.Fm2555CasesWitnesses.decomp054_d0
+                Chan.Defs.Alt.Dir.down 4 =
+              true ∧
+            ChanTest.Fm2555StructureWitnesses.oscillationPoint_closePrice ChanTest.Fm2555CasesWitnesses.decomp054_d0
+                  Chan.Defs.Alt.Dir.down 4 =
+                true ∧
+              ChanTest.Fm2555StructureWitnesses.oscillationPoint_allThree ChanTest.Fm2555CasesWitnesses.decomp054_d0
+                    Chan.Defs.Alt.Dir.down 4 =
+                  true ∧
+                Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555CasesWitnesses.decomp054_d0
+                      Chan.Defs.Alt.Dir.up 4 =
+                    false ∧
+                  Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555CasesWitnesses.decomp054_d0
+                        Chan.Defs.Alt.Dir.up 4 =
+                      false ∧
+                    ChanTest.Fm2555StructureWitnesses.oscillationPoint_price ChanTest.Fm2555CasesWitnesses.decomp054_d0
+                        Chan.Defs.Alt.Dir.up 4 =
+                      false
+ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555CasesWitnesses.tower054_d1 =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555CasesWitnesses.tower054_d1 = true ∧
+    ChanTest.Fm2555CasesWitnesses.z054_d1.core =
+        { lo := 150, hi := 165, ordered := ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree._proof_1 } ∧
+      Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555CasesWitnesses.decomp054_d1
+            Chan.Defs.Alt.Dir.up 4 =
+          true ∧
+        Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555CasesWitnesses.decomp054_d1
+              Chan.Defs.Alt.Dir.up 4 =
+            true ∧
+          ChanTest.Fm2555StructureWitnesses.oscillationPoint_price ChanTest.Fm2555CasesWitnesses.decomp054_d1
+                Chan.Defs.Alt.Dir.up 4 =
+              true ∧
+            ChanTest.Fm2555StructureWitnesses.oscillationPoint_openClose ChanTest.Fm2555CasesWitnesses.decomp054_d1
+                  Chan.Defs.Alt.Dir.up 4 =
+                true ∧
+              ChanTest.Fm2555StructureWitnesses.oscillationPoint_openPrice ChanTest.Fm2555CasesWitnesses.decomp054_d1
+                    Chan.Defs.Alt.Dir.up 4 =
+                  true ∧
+                ChanTest.Fm2555StructureWitnesses.oscillationPoint_closePrice ChanTest.Fm2555CasesWitnesses.decomp054_d1
+                      Chan.Defs.Alt.Dir.up 4 =
+                    true ∧
+                  ChanTest.Fm2555StructureWitnesses.oscillationPoint_allThree ChanTest.Fm2555CasesWitnesses.decomp054_d1
+                        Chan.Defs.Alt.Dir.up 4 =
+                      true ∧
+                    Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555CasesWitnesses.decomp054_d1
+                          Chan.Defs.Alt.Dir.down 4 =
+                        false ∧
+                      Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555CasesWitnesses.decomp054_d1
+                            Chan.Defs.Alt.Dir.down 4 =
+                          false ∧
+                        ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                            ChanTest.Fm2555CasesWitnesses.decomp054_d1 Chan.Defs.Alt.Dir.down 4 =
+                          false
+ChanTest.Fm2555CasesWitnesses.tower033_cn : Chan.Defs.Level.LevelTower ChanTest.Fm2555CasesWitnesses.ruleCNDefCases
+  Chan.Defs.Level.CoarseDirPolicy.firstSegment ChanTest.Fm2555CasesWitnesses.base033_d1
+ChanTest.Fm2555CouplingWitnesses.conn_open_price_vs_close_witness : ChanTest.Fm2555CouplingWitnesses.baseConnOpenOnly.items.length =
+    49 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555CouplingWitnesses.tConnOpenOnly = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555CouplingWitnesses.tConnOpenOnly = true ∧
+      Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly 4 =
+          some Chan.Defs.Alt.Dir.up ∧
+        Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly 4 =
+            some Chan.Defs.Alt.Dir.up ∧
+          Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly 4 =
+              some Chan.Defs.Alt.Dir.up ∧
+            Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly 5 =
+                some Chan.Defs.Alt.Dir.down ∧
+              Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly 5 =
+                  some Chan.Defs.Alt.Dir.up ∧
+                Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly 5 =
+                    some Chan.Defs.Alt.Dir.down ∧
+                  ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly
+                        ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                      true ∧
+                    ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly
+                          ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                        false ∧
+                      ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly
+                            ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                          true ∧
+                        ChanTest.Fm2555StructureWitnesses.firstPoint_openClose
+                              ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly ChanTest.Fm2555StructureWitnesses.trueJudge
+                              Chan.Defs.Alt.Dir.up 10 =
+                            false ∧
+                          ChanTest.Fm2555StructureWitnesses.firstPoint_openPrice
+                                ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly
+                                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                              true ∧
+                            ChanTest.Fm2555StructureWitnesses.firstPoint_closePrice
+                                  ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly
+                                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                                false ∧
+                              ChanTest.Fm2555StructureWitnesses.firstPoint_allThree
+                                    ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly
+                                    ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                                  false ∧
+                                Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir
+                                    ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly
+                                    ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                                  true
+ChanTest.Fm2555CouplingWitnesses.leave_open_vs_divJudge_polarity_witness : ChanTest.Fm2555CouplingWitnesses.baseLeavePolQ.items.length =
+    56 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555CouplingWitnesses.tLeavePolQ = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555CouplingWitnesses.tLeavePolQ = true ∧
+      Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dLeavePolQ 9 =
+          some Chan.Defs.Alt.Dir.down ∧
+        ChanTest.Fm2555CouplingWitnesses.dLeavePolQ.closingDir? 9 = some Chan.Defs.Alt.Dir.up ∧
+          Chan.Proofs.DirectionReadersDefs.firstPointWith Chan.Proofs.DirectionReadersDefs.readOpen
+                Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dLeavePolQ
+                (Chan.Defs.Dynamics.divJudge ChanTest.Fm2555CouplingWitnesses.dispRecipe
+                  Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Fm2555CouplingWitnesses.hPol)
+                Chan.Defs.Alt.Dir.up 10 =
+              true ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555CouplingWitnesses.dLeavePolQ
+                (Chan.Defs.Dynamics.divJudge ChanTest.Fm2555CouplingWitnesses.dispRecipe
+                  Chan.Defs.Dynamics.ForceCompareMode.strict ChanTest.Fm2555CouplingWitnesses.hPol)
+                Chan.Defs.Alt.Dir.up 10 =
+              false
+ChanTest.Fm2555CouplingWitnesses.osc_next_restore_23segs : ChanTest.Fm2555CouplingWitnesses.baseOscNext23.items.length =
+    23 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555CouplingWitnesses.tOscNext23 = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555CouplingWitnesses.tOscNext23 = true ∧
+      Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dOscNext23 2 =
+          some Chan.Defs.Alt.Dir.down ∧
+        Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555CouplingWitnesses.dOscNext23 2 =
+            some Chan.Defs.Alt.Dir.up ∧
+          Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555CouplingWitnesses.dOscNext23 2 =
+              some Chan.Defs.Alt.Dir.down ∧
+            Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dOscNext23 3 =
+                some Chan.Defs.Alt.Dir.down ∧
+              Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555CouplingWitnesses.dOscNext23 3 =
+                  some Chan.Defs.Alt.Dir.up ∧
+                Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555CouplingWitnesses.dOscNext23 3 =
+                    some Chan.Defs.Alt.Dir.up ∧
+                  Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555CouplingWitnesses.dOscNext23
+                        Chan.Defs.Alt.Dir.up 3 =
+                      true ∧
+                    Chan.Defs.Signal.isConfirmedOscillationBuy ChanTest.Fm2555CouplingWitnesses.dOscNext23 3 = false ∧
+                      Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith Chan.Proofs.DirectionReadersDefs.readOpen
+                            Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555CouplingWitnesses.dOscNext23 3 =
+                          true ∧
+                        Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith Chan.Proofs.DirectionReadersDefs.readOpen
+                              Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555CouplingWitnesses.dOscNext23 3 =
+                            true ∧
+                          Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith
+                              Chan.Proofs.DirectionReadersDefs.readPrice Chan.Proofs.DirectionReadersDefs.readPrice
+                              ChanTest.Fm2555CouplingWitnesses.dOscNext23 3 =
+                            true
+ChanTest.Fm2555CouplingWitnesses.osc_open_blocks_confirmed_witness : (ChanTest.Fm2555CouplingWitnesses.baseOscBlock.items.length =
+      18 ∧
+    Chan.Defs.Level.ValidDecomp ChanTest.Fm2555CouplingWitnesses.tOscBlock = true ∧
+      Chan.Defs.Level.IsCanonical ChanTest.Fm2555CouplingWitnesses.tOscBlock = true ∧
+        Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dOscBlock 2 =
+            some Chan.Defs.Alt.Dir.down ∧
+          Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555CouplingWitnesses.dOscBlock 2 =
+              some Chan.Defs.Alt.Dir.up ∧
+            Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555CouplingWitnesses.dOscBlock 2 =
+                some Chan.Defs.Alt.Dir.down ∧
+              Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dOscBlock 3 =
+                  some Chan.Defs.Alt.Dir.down ∧
+                Chan.Defs.Signal.isOscillationBuy ChanTest.Fm2555CouplingWitnesses.dOscBlock 3 = true ∧
+                  ChanTest.Fm2555CouplingWitnesses.dOscBlock.steps[3]?.isSome = true ∧
+                    Chan.Defs.Signal.isConfirmedOscillationBuy ChanTest.Fm2555CouplingWitnesses.dOscBlock 3 = false ∧
+                      Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555CouplingWitnesses.dOscBlock
+                          Chan.Defs.Alt.Dir.up 3 =
+                        false) ∧
+  ChanTest.Fm2555CouplingWitnesses.baseOscConfirm.items.length = 18 ∧
+    Chan.Defs.Level.ValidDecomp ChanTest.Fm2555CouplingWitnesses.tOscConfirm = true ∧
+      Chan.Defs.Level.IsCanonical ChanTest.Fm2555CouplingWitnesses.tOscConfirm = true ∧
+        Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dOscConfirm 2 =
+            some Chan.Defs.Alt.Dir.up ∧
+          Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555CouplingWitnesses.dOscConfirm 2 =
+              some Chan.Defs.Alt.Dir.down ∧
+            Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555CouplingWitnesses.dOscConfirm 2 =
+                some Chan.Defs.Alt.Dir.down ∧
+              Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dOscConfirm 3 =
+                  some Chan.Defs.Alt.Dir.up ∧
+                Chan.Defs.Signal.isOscillationBuy ChanTest.Fm2555CouplingWitnesses.dOscConfirm 3 = false ∧
+                  Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555CouplingWitnesses.dOscConfirm
+                        Chan.Defs.Alt.Dir.up 3 =
+                      true ∧
+                    Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith Chan.Proofs.DirectionReadersDefs.readClose
+                          Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dOscConfirm 3 =
+                        true ∧
+                      Chan.Proofs.DirectionReadersDefs.confirmedOscBuyWith Chan.Proofs.DirectionReadersDefs.readPrice
+                          Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555CouplingWitnesses.dOscConfirm 3 =
+                        true
+ChanTest.Fm2555JoinedFrameWitnesses.verified_f : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555JoinedFrameWitnesses.towerf =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555JoinedFrameWitnesses.towerf = true ∧
+    Chan.Defs.Signal.firstPoint ChanTest.Fm2555JoinedFrameWitnesses.dec_f ChanTest.Fm2555JoinedFrameWitnesses.judge
+          Chan.Defs.Alt.Dir.up 9 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555JoinedFrameWitnesses.dec_f
+            ChanTest.Fm2555JoinedFrameWitnesses.judge Chan.Defs.Alt.Dir.up 9 =
+          false ∧
+        ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555JoinedFrameWitnesses.dec_f
+              ChanTest.Fm2555JoinedFrameWitnesses.judge Chan.Defs.Alt.Dir.up 9 =
+            true ∧
+          Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555JoinedFrameWitnesses.dec_f
+                ChanTest.Fm2555JoinedFrameWitnesses.judge Chan.Defs.Alt.Dir.up 9 =
+              true ∧
+            Chan.Proofs.DirectionReadersDefs.c9 ChanTest.Fm2555JoinedFrameWitnesses.dec_f
+                ChanTest.Fm2555JoinedFrameWitnesses.judge Chan.Defs.Alt.Dir.up 9 =
+              true
+ChanTest.Fm2555JoinedFrameWitnesses.verified_t : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555JoinedFrameWitnesses.towert =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555JoinedFrameWitnesses.towert = true ∧
+    Chan.Defs.Signal.firstPoint ChanTest.Fm2555JoinedFrameWitnesses.dec_t ChanTest.Fm2555JoinedFrameWitnesses.judge
+          Chan.Defs.Alt.Dir.up 9 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555JoinedFrameWitnesses.dec_t
+            ChanTest.Fm2555JoinedFrameWitnesses.judge Chan.Defs.Alt.Dir.up 9 =
+          false ∧
+        ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555JoinedFrameWitnesses.dec_t
+              ChanTest.Fm2555JoinedFrameWitnesses.judge Chan.Defs.Alt.Dir.up 9 =
+            true ∧
+          Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555JoinedFrameWitnesses.dec_t
+                ChanTest.Fm2555JoinedFrameWitnesses.judge Chan.Defs.Alt.Dir.up 9 =
+              true ∧
+            Chan.Proofs.DirectionReadersDefs.c9 ChanTest.Fm2555JoinedFrameWitnesses.dec_t
+                ChanTest.Fm2555JoinedFrameWitnesses.judge Chan.Defs.Alt.Dir.up 9 =
+              true
+ChanTest.Fm2555MatrixAndExtraWitnesses.extra_f2Deep : ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_t.closingDir? 2
+      0 =
+    some Chan.Defs.Alt.Dir.down ∧
+  Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_t 2 =
+      some Chan.Defs.Alt.Dir.up ∧
+    Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_t 2 =
+        some Chan.Defs.Alt.Dir.down ∧
+      Chan.Proofs.DirectionReadersDefs.readOpenPrice ChanTest.Fm2555CouplingWitnesses.dOscBlock 2 =
+        some Chan.Defs.Alt.Dir.down
+ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory : Option.map (fun s => (s.source.first, s.entry))
+      ChanTest.Fm2555CouplingWitnesses.dLeavePolQ.steps[0]? =
+    some (0, 500) ∧
+  ChanTest.Fm2555CouplingWitnesses.hPol[0]? = some 100 ∧
+    Chan.Defs.Dynamics.MakesNewExtreme (List.take 55 ChanTest.Fm2555CouplingWitnesses.hPol) Chan.Defs.Alt.Dir.up
+          { first := 14, last := 30,
+            ordered := ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory._proof_1 }
+          { first := 51, last := 54,
+            ordered := ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory._proof_2 } =
+        true ∧
+      Chan.Defs.Dynamics.MakesNewExtreme (List.take 55 ChanTest.Fm2555CouplingWitnesses.hPol) Chan.Defs.Alt.Dir.down
+          { first := 14, last := 30,
+            ordered := ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory._proof_1 }
+          { first := 51, last := 54,
+            ordered := ChanTest.Fm2555MatrixAndExtraWitnesses.extra_independentHistory._proof_2 } =
+        false
+ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases : ChanTest.Fm2555MatrixAndExtraWitnesses.rOsc
+      ChanTest.Fm2555CasesWitnesses.decomp054_d0 Chan.Defs.Alt.Dir.up 4 =
+    List.replicate 7 false ∧
+  ChanTest.Fm2555MatrixAndExtraWitnesses.rOsc ChanTest.Fm2555CasesWitnesses.decomp054_d1 Chan.Defs.Alt.Dir.down 4 =
+      List.replicate 7 false ∧
+    ChanTest.Fm2555MatrixAndExtraWitnesses.rConn ChanTest.Fm2555CasesWitnesses.decomp033_cn Chan.Defs.Alt.Dir.down 9 =
+        List.replicate 8 false ∧
+      Chan.Defs.Level.IsCanonical ChanTest.Fm2555CasesWitnesses.tower033_cn = false
+ChanTest.Fm2555MatrixAndExtraWitnesses.probe_conn_twoWindows : ChanTest.Fm2555MatrixAndExtraWitnesses.connNine
+      ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def 9 =
+    [false, true, true, false, false, true, false, true, true] ∧
+  ChanTest.Fm2555MatrixAndExtraWitnesses.connNine ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly 10 =
+      [true, false, true, false, true, false, false, true, true] ∧
+    List.map (fun z => (z.start, z.stop)) ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def.ledger.centers =
+        [(0, 3), (5, 8)] ∧
+      List.map (fun z => (z.start, z.stop)) ChanTest.Fm2555CouplingWitnesses.dConnOpenOnly.ledger.centers =
+        [(0, 4), (6, 9)]
+ChanTest.Fm2555MatrixAndExtraWitnesses.probe_osc_grids : ChanTest.Fm2555MatrixAndExtraWitnesses.agrid
+      ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0 =
+    [[(false, false), (false, false), (false, false)], [(true, false), (true, false), (true, false)],
+      [(true, false), (true, false), (true, false)]] ∧
+  ChanTest.Fm2555MatrixAndExtraWitnesses.agrid ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_t =
+      ChanTest.Fm2555MatrixAndExtraWitnesses.agrid ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0 ∧
+    ChanTest.Fm2555MatrixAndExtraWitnesses.agrid ChanTest.Fm2555CouplingWitnesses.dOscBlock =
+        [[(true, false), (true, false), (true, false)], [(false, false), (false, false), (false, false)],
+          [(true, false), (true, false), (true, false)]] ∧
+      ChanTest.Fm2555MatrixAndExtraWitnesses.agrid ChanTest.Fm2555CouplingWitnesses.dOscConfirm =
+        [[(false, false), (false, false), (false, false)], [(true, true), (true, true), (true, true)],
+          [(true, true), (true, true), (true, true)]]
+ChanTest.Fm2555OscReachabilityWitnesses.carryNine_all8_and_cleanSplit_osc_reachable : (Chan.Defs.Level.ValidDecomp
+        ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_may_t =
+      true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_may_t = true ∧
+      Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_t
+            Chan.Defs.Alt.Dir.up 3 =
+          false ∧
+        Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_t
+              Chan.Defs.Alt.Dir.up 3 =
+            true ∧
+          ChanTest.Fm2555StructureWitnesses.oscillationPoint_price ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_t
+              Chan.Defs.Alt.Dir.up 3 =
+            true) ∧
+  (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_may_f = true ∧
+      Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_may_f = true ∧
+        Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_f
+              Chan.Defs.Alt.Dir.up 3 =
+            false ∧
+          Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_f
+                Chan.Defs.Alt.Dir.up 3 =
+              true ∧
+            ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_may_f Chan.Defs.Alt.Dir.up 3 =
+              true) ∧
+    (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_req_t = true ∧
+        Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_req_t = true ∧
+          Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_req_t
+                Chan.Defs.Alt.Dir.up 3 =
+              false ∧
+            Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_req_t
+                  Chan.Defs.Alt.Dir.up 3 =
+                true ∧
+              ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                  ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_req_t Chan.Defs.Alt.Dir.up 3 =
+                true) ∧
+      (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_req_f = true ∧
+          Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tCN_cb_req_f = true ∧
+            Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_req_f
+                  Chan.Defs.Alt.Dir.up 3 =
+                false ∧
+              Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+                    ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_req_f Chan.Defs.Alt.Dir.up 3 =
+                  true ∧
+                ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                    ChanTest.Fm2555OscReachabilityWitnesses.dCN_cb_req_f Chan.Defs.Alt.Dir.up 3 =
+                  true) ∧
+        (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_req_t = true ∧
+            Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_req_t = true ∧
+              Chan.Proofs.DirectionReadersDefs.oscillationPoint_open
+                    ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_req_t Chan.Defs.Alt.Dir.up 3 =
+                  false ∧
+                Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+                      ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_req_t Chan.Defs.Alt.Dir.up 3 =
+                    true ∧
+                  ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                      ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_req_t Chan.Defs.Alt.Dir.up 3 =
+                    true) ∧
+          (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_req_f = true ∧
+              Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_req_f = true ∧
+                Chan.Proofs.DirectionReadersDefs.oscillationPoint_open
+                      ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_req_f Chan.Defs.Alt.Dir.up 3 =
+                    false ∧
+                  Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+                        ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_req_f Chan.Defs.Alt.Dir.up 3 =
+                      true ∧
+                    ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                        ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_req_f Chan.Defs.Alt.Dir.up 3 =
+                      true) ∧
+            (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_t = true ∧
+                Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_t = true ∧
+                  Chan.Proofs.DirectionReadersDefs.oscillationPoint_open
+                        ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_t Chan.Defs.Alt.Dir.up 3 =
+                      false ∧
+                    Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+                          ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_t Chan.Defs.Alt.Dir.up 3 =
+                        true ∧
+                      ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                          ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_t Chan.Defs.Alt.Dir.up 3 =
+                        true) ∧
+              (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_f = true ∧
+                  Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_f = true ∧
+                    Chan.Proofs.DirectionReadersDefs.oscillationPoint_open
+                          ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_f Chan.Defs.Alt.Dir.down 3 =
+                        true ∧
+                      Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+                            ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_f Chan.Defs.Alt.Dir.down 3 =
+                          false ∧
+                        ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                            ChanTest.Fm2555OscReachabilityWitnesses.dCN_sd_may_f Chan.Defs.Alt.Dir.down 3 =
+                          true) ∧
+                Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tClean_osc = true ∧
+                  Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tClean_osc = true ∧
+                    Chan.Proofs.DirectionReadersDefs.oscillationPoint_open
+                          ChanTest.Fm2555OscReachabilityWitnesses.dClean_osc Chan.Defs.Alt.Dir.up 3 =
+                        false ∧
+                      Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+                            ChanTest.Fm2555OscReachabilityWitnesses.dClean_osc Chan.Defs.Alt.Dir.up 3 =
+                          true ∧
+                        ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                            ChanTest.Fm2555OscReachabilityWitnesses.dClean_osc Chan.Defs.Alt.Dir.up 3 =
+                          true
+ChanTest.Fm2555OscReachabilityWitnesses.noCap_osc_13segs : ChanTest.Fm2555OscReachabilityWitnesses.baseNoCap.items.length =
+    13 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.towerNoCap = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.towerNoCap = true ∧
+      Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555OscReachabilityWitnesses.decompNoCap 2 =
+          some Chan.Defs.Alt.Dir.up ∧
+        Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555OscReachabilityWitnesses.decompNoCap 2 =
+            some Chan.Defs.Alt.Dir.down ∧
+          Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555OscReachabilityWitnesses.decompNoCap 2 =
+              some Chan.Defs.Alt.Dir.down ∧
+            Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555OscReachabilityWitnesses.decompNoCap
+                  Chan.Defs.Alt.Dir.up 3 =
+                false ∧
+              Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+                    ChanTest.Fm2555OscReachabilityWitnesses.decompNoCap Chan.Defs.Alt.Dir.up 3 =
+                  true ∧
+                ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                    ChanTest.Fm2555OscReachabilityWitnesses.decompNoCap Chan.Defs.Alt.Dir.up 3 =
+                  true
+ChanTest.Fm2555OscReachabilityWitnesses.sameLevel0_osc_flat_9segs : ChanTest.Fm2555OscReachabilityWitnesses.baseSL0Flat.items.length =
+    9 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.towerSL0Flat = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.towerSL0Flat = true ∧
+      Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555OscReachabilityWitnesses.decompSL0Flat 2 =
+          some Chan.Defs.Alt.Dir.down ∧
+        Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555OscReachabilityWitnesses.decompSL0Flat 2 =
+            some Chan.Defs.Alt.Dir.down ∧
+          Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555OscReachabilityWitnesses.decompSL0Flat 2 = none ∧
+            Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555OscReachabilityWitnesses.decompSL0Flat
+                  Chan.Defs.Alt.Dir.up 3 =
+                true ∧
+              Chan.Proofs.DirectionReadersDefs.oscillationPoint_close
+                    ChanTest.Fm2555OscReachabilityWitnesses.decompSL0Flat Chan.Defs.Alt.Dir.up 3 =
+                  true ∧
+                ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                    ChanTest.Fm2555OscReachabilityWitnesses.decompSL0Flat Chan.Defs.Alt.Dir.up 3 =
+                  false
+ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead0_osc_10segs : ChanTest.Fm2555OscReachabilityWitnesses.baseSdMayT.items.length =
+    10 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555OscReachabilityWitnesses.tSLSearch0 = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tSLSearch0 = true ∧
+      Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0 2 =
+          some Chan.Defs.Alt.Dir.up ∧
+        Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0 2 =
+            some Chan.Defs.Alt.Dir.down ∧
+          Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0 2 =
+              some Chan.Defs.Alt.Dir.down ∧
+            Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0
+                  Chan.Defs.Alt.Dir.up 3 =
+                false ∧
+              Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0
+                    Chan.Defs.Alt.Dir.up 3 =
+                  true ∧
+                ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+                    ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch0 Chan.Defs.Alt.Dir.up 3 =
+                  true
+ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead1_delegate_osc_11segs : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555OscReachabilityWitnesses.tSLSearch1Delegate =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555OscReachabilityWitnesses.tSLSearch1Delegate = true ∧
+    Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch1Delegate
+          Chan.Defs.Alt.Dir.up 3 =
+        false ∧
+      Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch1Delegate
+            Chan.Defs.Alt.Dir.up 3 =
+          true ∧
+        ChanTest.Fm2555StructureWitnesses.oscillationPoint_price
+            ChanTest.Fm2555OscReachabilityWitnesses.dSLSearch1Delegate Chan.Defs.Alt.Dir.up 3 =
+          true
+ChanTest.Fm2555OscReachabilityWitnesses.tCN_sd_may_t : Chan.Defs.Level.LevelTower
+  ChanTest.Fm2555OscReachabilityWitnesses.rCN_sd_may_t Chan.Defs.Level.CoarseDirPolicy.firstSegment
+  ChanTest.Fm2555OscReachabilityWitnesses.baseSdMayT
+ChanTest.Fm2555StructureWitnesses.depth0_flat_price_ne_open : ChanTest.Fm2555StructureWitnesses.d0FlatDecomp.depth = 0 ∧
+  Chan.Proofs.DirectionReadersDefs.readOpen ChanTest.Fm2555StructureWitnesses.d0FlatDecomp 2 =
+      some Chan.Defs.Alt.Dir.down ∧
+    Chan.Proofs.DirectionReadersDefs.readClose ChanTest.Fm2555StructureWitnesses.d0FlatDecomp 2 =
+        some Chan.Defs.Alt.Dir.down ∧
+      Chan.Proofs.DirectionReadersDefs.readPrice ChanTest.Fm2555StructureWitnesses.d0FlatDecomp 2 = none ∧
+        Chan.Proofs.DirectionReadersDefs.oscillationPoint_open ChanTest.Fm2555StructureWitnesses.d0FlatDecomp
+              Chan.Defs.Alt.Dir.up 3 =
+            true ∧
+          Chan.Proofs.DirectionReadersDefs.oscillationPoint_close ChanTest.Fm2555StructureWitnesses.d0FlatDecomp
+                Chan.Defs.Alt.Dir.up 3 =
+              true ∧
+            ChanTest.Fm2555StructureWitnesses.oscillationPoint_price ChanTest.Fm2555StructureWitnesses.d0FlatDecomp
+                Chan.Defs.Alt.Dir.up 3 =
+              false
+ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open : ChanTest.Fm2555StructureWitnesses.odd3FlatBase.items.length =
+    3 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555StructureWitnesses.odd3FlatTower = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555StructureWitnesses.odd3FlatTower = true ∧
+      Option.map Chan.Defs.Alt.Seg.dir
+            (ChanTest.Fm2555StructureWitnesses.odd3FlatTower.stages?.get
+                    ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open._proof_1).2.items[0]? =
+          some Chan.Defs.Alt.Dir.up ∧
+        ChanTest.Fm2555StructureWitnesses.odd3FlatTower.closingDir? 1 0 = some Chan.Defs.Alt.Dir.up ∧
+          (ChanTest.Fm2555StructureWitnesses.odd3FlatTower.stages?.get
+                        ChanTest.Fm2555StructureWitnesses.odd3_zigzag_flat_price_ne_open._proof_1).2.items[0]?.bind
+              Chan.Defs.Alt.Seg.priceDir? =
+            none
+ChanTest.Fm2555StructureWitnesses.odd5_zigzag_lead_price_opp_open : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555StructureWitnesses.odd5OppTower =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555StructureWitnesses.odd5OppTower = true ∧
+    Option.map Chan.Defs.Alt.Seg.dir ChanTest.Fm2555StructureWitnesses.odd5OppStage.2.items[0]? =
+        some Chan.Defs.Alt.Dir.up ∧
+      ChanTest.Fm2555StructureWitnesses.odd5OppTower.closingDir? 1 0 = some Chan.Defs.Alt.Dir.up ∧
+        ChanTest.Fm2555StructureWitnesses.odd5OppStage.2.items[0]?.bind Chan.Defs.Alt.Seg.priceDir? =
+          some Chan.Defs.Alt.Dir.down
+ChanTest.Fm2555StructureWitnesses.readPriceBiasUp_not_mirrorEquiv : ¬Chan.Proofs.DirectionReadersStructure.ReaderMirrorEquiv
+    ChanTest.Fm2555StructureWitnesses.readPriceBiasUp ChanTest.Fm2555StructureWitnesses.readPriceBiasUp
+ChanTest.Fm2555StructureWitnesses.shortest4_all_three_distinct : ChanTest.Fm2555StructureWitnesses.even4All3Base.items.length =
+    4 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555StructureWitnesses.even4All3Tower = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555StructureWitnesses.even4All3Tower = true ∧
+      Option.map Chan.Defs.Alt.Seg.dir
+            (ChanTest.Fm2555StructureWitnesses.even4All3Tower.stages?.get
+                    ChanTest.Fm2555StructureWitnesses.shortest4_all_three_distinct._proof_1).2.items[0]? =
+          some Chan.Defs.Alt.Dir.up ∧
+        ChanTest.Fm2555StructureWitnesses.even4All3Tower.closingDir? 1 0 = some Chan.Defs.Alt.Dir.down ∧
+          (ChanTest.Fm2555StructureWitnesses.even4All3Tower.stages?.get
+                        ChanTest.Fm2555StructureWitnesses.shortest4_all_three_distinct._proof_1).2.items[0]?.bind
+              Chan.Defs.Alt.Seg.priceDir? =
+            none
+ChanTest.Fm2555StructureWitnesses.shortest4_open_eq_price_ne_close : ChanTest.Fm2555StructureWitnesses.even4OpenPriceBase.items.length =
+    4 ∧
+  Chan.Defs.Level.ValidDecomp ChanTest.Fm2555StructureWitnesses.even4OpenPriceTower = true ∧
+    Chan.Defs.Level.IsCanonical ChanTest.Fm2555StructureWitnesses.even4OpenPriceTower = true ∧
+      Option.map Chan.Defs.Alt.Seg.dir
+            (ChanTest.Fm2555StructureWitnesses.even4OpenPriceTower.stages?.get
+                    ChanTest.Fm2555StructureWitnesses.shortest4_open_eq_price_ne_close._proof_1).2.items[0]? =
+          some Chan.Defs.Alt.Dir.up ∧
+        ChanTest.Fm2555StructureWitnesses.even4OpenPriceTower.closingDir? 1 0 = some Chan.Defs.Alt.Dir.down ∧
+          (ChanTest.Fm2555StructureWitnesses.even4OpenPriceTower.stages?.get
+                        ChanTest.Fm2555StructureWitnesses.shortest4_open_eq_price_ne_close._proof_1).2.items[0]?.bind
+              Chan.Defs.Alt.Seg.priceDir? =
+            some Chan.Defs.Alt.Dir.up
+ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_default_and_cleanSplit_firstPoint_33segs : ChanTest.Fm2555TrendReachabilityWitnesses.baseFP33.items.length =
+    33 ∧
+  (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_def = true ∧
+      Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_def = true ∧
+        ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def
+              ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+            false ∧
+          ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+              true ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def
+                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                true ∧
+              ChanTest.Fm2555StructureWitnesses.firstPoint_openClose ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def
+                    ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                  false ∧
+                ChanTest.Fm2555StructureWitnesses.firstPoint_closePrice
+                      ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def ChanTest.Fm2555StructureWitnesses.trueJudge
+                      Chan.Defs.Alt.Dir.up 9 =
+                    true ∧
+                  Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir
+                      ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_def ChanTest.Fm2555StructureWitnesses.trueJudge
+                      Chan.Defs.Alt.Dir.up 9 =
+                    true) ∧
+    (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_nolead = true ∧
+        Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_nolead = true ∧
+          ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_nolead
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+              false ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_nolead
+                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                true ∧
+              ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_nolead
+                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                true) ∧
+      Chan.Defs.Level.ValidDecomp ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_clean = true ∧
+        Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.tFP33_clean = true ∧
+          ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_clean
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+              false ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_clean
+                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                true ∧
+              ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_clean
+                    ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+                  true ∧
+                Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir
+                    ChanTest.Fm2555TrendReachabilityWitnesses.dFP33_clean ChanTest.Fm2555StructureWitnesses.trueJudge
+                    Chan.Defs.Alt.Dir.up 9 =
+                  true
+ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_requireEntry_all4_firstPoint_41segs : ChanTest.Fm2555TrendReachabilityWitnesses.baseFPReq41.items.length =
+    41 ∧
+  (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_cb_req_t = true ∧
+      Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_cb_req_t = true ∧
+        ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_cb_req_t
+              ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+            false ∧
+          ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_cb_req_t
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+              true ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_price ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_cb_req_t
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+              true) ∧
+    (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_cb_req_f = true ∧
+        Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_cb_req_f = true ∧
+          ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_cb_req_f
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+              false ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_cb_req_f
+                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                true ∧
+              ChanTest.Fm2555StructureWitnesses.firstPoint_price
+                  ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_cb_req_f ChanTest.Fm2555StructureWitnesses.trueJudge
+                  Chan.Defs.Alt.Dir.up 10 =
+                true) ∧
+      (Chan.Defs.Level.ValidDecomp ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_sd_req_t = true ∧
+          Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_sd_req_t = true ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_sd_req_t
+                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                false ∧
+              ChanTest.Fm2555StructureWitnesses.firstPoint_close
+                    ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_sd_req_t ChanTest.Fm2555StructureWitnesses.trueJudge
+                    Chan.Defs.Alt.Dir.up 10 =
+                  true ∧
+                ChanTest.Fm2555StructureWitnesses.firstPoint_price
+                    ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_sd_req_t ChanTest.Fm2555StructureWitnesses.trueJudge
+                    Chan.Defs.Alt.Dir.up 10 =
+                  true) ∧
+        Chan.Defs.Level.ValidDecomp ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_sd_req_f = true ∧
+          Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.tFP41_sd_req_f = true ∧
+            ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_sd_req_f
+                  ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 10 =
+                false ∧
+              ChanTest.Fm2555StructureWitnesses.firstPoint_close
+                    ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_sd_req_f ChanTest.Fm2555StructureWitnesses.trueJudge
+                    Chan.Defs.Alt.Dir.up 10 =
+                  true ∧
+                ChanTest.Fm2555StructureWitnesses.firstPoint_price
+                    ChanTest.Fm2555TrendReachabilityWitnesses.dFP41_sd_req_f ChanTest.Fm2555StructureWitnesses.trueJudge
+                    Chan.Defs.Alt.Dir.up 10 =
+                  true
+ChanTest.Fm2555TrendReachabilityWitnesses.seeded_joined_79segs_history : ChanTest.Fm2555TrendReachabilityWitnesses.joined79Base.items.length =
+    79 ∧
+  ((ChanTest.Fm2555TrendReachabilityWitnesses.joined79Base.items.zip
+            ChanTest.Fm2555TrendReachabilityWitnesses.joined79Base.items.tail).all
+        fun p => decide (p.1.exit = p.2.entry ∧ p.1.source.last = p.2.source.first)) =
+      true ∧
+    (ChanTest.Fm2555TrendReachabilityWitnesses.joined79Base.items.all fun s =>
+        decide (s.range.lo < s.range.hi ∧ s.entry = s.zigStart ∧ s.exit = s.zigEnd)) =
+      true
+ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_f_firstPoint_37segs : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555TrendReachabilityWitnesses.seeded37TowerF =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.seeded37TowerF = true ∧
+    ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecF
+          ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecF
+            ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+          false ∧
+        Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecF
+              ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+            true ∧
+          Chan.Proofs.DirectionReadersDefs.c9 ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecF
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+              false ∧
+            Chan.Proofs.DirectionReadersDefs.net ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecF 3 5 =
+              some Chan.Defs.Alt.Dir.up
+ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_f_joined_79segs : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555TrendReachabilityWitnesses.joined79TowerF =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.joined79TowerF = true ∧
+    ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.joined79DecF
+          ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.joined79DecF
+            ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+          false ∧
+        Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555TrendReachabilityWitnesses.joined79DecF
+            ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+          true
+ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_t_firstPoint_37segs : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555TrendReachabilityWitnesses.seeded37TowerT =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.seeded37TowerT = true ∧
+    ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecT
+          ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecT
+            ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+          false ∧
+        Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecT
+              ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+            true ∧
+          Chan.Proofs.DirectionReadersDefs.c9 ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecT
+                ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+              false ∧
+            Chan.Proofs.DirectionReadersDefs.net ChanTest.Fm2555TrendReachabilityWitnesses.seeded37DecT 3 5 =
+              some Chan.Defs.Alt.Dir.up
+ChanTest.Fm2555TrendReachabilityWitnesses.seeded_mayIncludeFirst_t_joined_79segs : Chan.Defs.Level.ValidDecomp
+      ChanTest.Fm2555TrendReachabilityWitnesses.joined79TowerT =
+    true ∧
+  Chan.Defs.Level.IsCanonical ChanTest.Fm2555TrendReachabilityWitnesses.joined79TowerT = true ∧
+    ChanTest.Fm2555StructureWitnesses.firstPoint_open ChanTest.Fm2555TrendReachabilityWitnesses.joined79DecT
+          ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+        true ∧
+      ChanTest.Fm2555StructureWitnesses.firstPoint_close ChanTest.Fm2555TrendReachabilityWitnesses.joined79DecT
+            ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+          false ∧
+        Chan.Proofs.DirectionReadersDefs.firstPoint_noConnDir ChanTest.Fm2555TrendReachabilityWitnesses.joined79DecT
+            ChanTest.Fm2555StructureWitnesses.trueJudge Chan.Defs.Alt.Dir.up 9 =
+          true
+@none : {α : Type u_1} → Option α
+@some : {α : Type u_1} → α → Option α
+Bool.true : Bool
+Bool.false : Bool
+fun {P} [LinearOrder P] d => d.steps : {P : Type} → [inst : LinearOrder P] → Decomposition P → List (Seg P)
+fun {P} [LinearOrder P] d => d.steps.length : {P : Type} → [inst : LinearOrder P] → Decomposition P → ℕ
+fun {P} [LinearOrder P] d i =>
+  Option.map Seg.dir d.steps[i]? : {P : Type} → [inst : LinearOrder P] → Decomposition P → ℕ → Option Dir
+fun r => r.rank : (r : BlockRule) → ℕ → List (Seg (?m.3 r)) → List ℕ → ℕ → ℕ → Option ℕ
+@List.length : {α : Type u_1} → List α → ℕ
+@List.map : {α : Type u_1} → {β : Type u_2} → (α → β) → List α → List β
+@Option.map : {α : Type u_1} → {β : Type u_2} → (α → β) → Option α → Option β
+fun {P} [LinearOrder P] z => z.zZone.hull : {P : Type} → [inst : LinearOrder P] → Center P → Bar P
+fun {P} [LinearOrder P] z => z.dual : {P : Type} → [inst : LinearOrder P] → Center P → Center Pᵒᵈ
+fun {P} [LinearOrder P] u => u.dir.flip : {P : Type} → [inst : LinearOrder P] → Seg P → Dir
+fun {P} [LinearOrder P] u => u.priceDir? : {P : Type} → [inst : LinearOrder P] → Seg P → Option Dir
+fun {P} [LinearOrder P] z => (↑z).items.length : {P : Type} → [inst : LinearOrder P] → Zigzag P → ℕ
