@@ -189,6 +189,175 @@ theorem altSeq_dir_eq_iff_parity (s : AltSeq P) {i j : Nat} {a b : Seg P}
     rcases Nat.mod_two_eq_zero_or_one j with h' | h' <;>
     simp [h, h', dir_flip_ne, (dir_flip_ne _).symm]
 
+/-! ## 来源跨度不影响形态 -/
+
+/-- 对任意段 `s` 与来源跨度 `sp`，`(Seg.withSource s sp).dir` 等于 `s.dir`。 -/
+theorem withSource_dir (s : Seg P) (sp : Span) : (Seg.withSource s sp).dir = s.dir := rfl
+
+/-- 对任意段 `s` 与来源跨度 `sp`，`(Seg.withSource s sp).range` 等于 `s.range`。 -/
+theorem withSource_range (s : Seg P) (sp : Span) :
+    (Seg.withSource s sp).range = s.range := rfl
+
+/-- 对任意段 `s` 与来源跨度 `sp`，`(Seg.withSource s sp).priceDir?` 等于 `s.priceDir?`。 -/
+theorem withSource_priceDir? (s : Seg P) (sp : Span) :
+    (Seg.withSource s sp).priceDir? = s.priceDir? := rfl
+
+/-- 对任意段 `s` 与来源跨度 `sp`，`Seg.withSource s sp` 的 `zigStart` 与 `zigEnd`
+分别等于 `s.zigStart` 与 `s.zigEnd`。 -/
+theorem withSource_zig (s : Seg P) (sp : Span) :
+    (Seg.withSource s sp).zigStart = s.zigStart ∧ (Seg.withSource s sp).zigEnd = s.zigEnd :=
+  ⟨rfl, rfl⟩
+
+/-- 逐段改写来源跨度之后，相邻反向关系不变。 -/
+theorem withSource_alternating (xs : List (Seg P)) (f : Seg P → Span)
+    (h : xs.IsChain (fun a b => a.dir ≠ b.dir)) :
+    (xs.map fun s => Seg.withSource s (f s)).IsChain (fun a b => a.dir ≠ b.dir) :=
+  List.isChain_map_of_isChain (fun s => Seg.withSource s (f s)) (fun _ _ hab => hab) h
+
+/-- 逐段改写来源跨度之后，相邻两段的共端关系不变。 -/
+theorem withSource_joined (xs : List (Seg P)) (f : Seg P → Span)
+    (h : ∀ p ∈ xs.zip xs.tail, p.1.zigEnd = p.2.zigStart) :
+    ∀ p ∈ (xs.map fun s => Seg.withSource s (f s)).zip
+        (xs.map fun s => Seg.withSource s (f s)).tail, p.1.zigEnd = p.2.zigStart := by
+  intro p hp
+  rw [← List.map_tail, List.zip_map] at hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  exact h q hq
+
+/-! ## 折线 -/
+
+/-- 对任意段 `s`，`s.zigStart` 落入闭区间 `[s.range.lo, s.range.hi]` 内。 -/
+theorem zigStart_mem_range (s : Seg P) :
+    s.range.lo ≤ s.zigStart ∧ s.zigStart ≤ s.range.hi := by
+  cases h : s.dir <;> simp [Seg.zigStart, h, s.range.ordered]
+
+/-- 对任意段 `s`，`s.zigEnd` 落入闭区间 `[s.range.lo, s.range.hi]` 内。 -/
+theorem zigEnd_mem_range (s : Seg P) :
+    s.range.lo ≤ s.zigEnd ∧ s.zigEnd ≤ s.range.hi := by
+  cases h : s.dir <;> simp [Seg.zigEnd, h, s.range.ordered]
+
+private theorem zigzag_adjacent_eq (z : Zigzag P) {i : Nat} {a b : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b) :
+    a.zigEnd = b.zigStart := by
+  obtain ⟨hi, ha'⟩ := List.getElem?_eq_some_iff.mp ha
+  obtain ⟨hi1, hb'⟩ := List.getElem?_eq_some_iff.mp hb
+  have hlen : i < (z.val.items.zip z.val.items.tail).length := by
+    simp [List.length_zip, List.length_tail]
+    omega
+  have hmem : (z.val.items.zip z.val.items.tail)[i]'hlen ∈ z.val.items.zip z.val.items.tail :=
+    List.getElem_mem hlen
+  have heq := z.property _ hmem
+  simpa [List.getElem_zip, List.getElem_tail, ha', hb'] using heq
+
+/-- 折线上相邻两段的值域重叠。 -/
+theorem zigzag_adjacent_overlaps (z : Zigzag P) {i : Nat} {a b : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b) :
+    overlaps a.range b.range := by
+  have heq := zigzag_adjacent_eq z ha hb
+  have hae := zigEnd_mem_range a
+  have hbs := zigStart_mem_range b
+  rw [← heq] at hbs
+  exact max_le hae.1 hbs.1 |>.trans (le_min hae.2 hbs.2)
+
+/-- 折线上连续三段的公共交的两端，等于首末两段之交的两端。 -/
+theorem zigzag_triple_bounds (z : Zigzag P) {i : Nat} {a b c : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+    (hc : z.val.items[i + 2]? = some c) :
+    max (max a.range.lo b.range.lo) c.range.lo = max a.range.lo c.range.lo ∧
+      min (min a.range.hi b.range.hi) c.range.hi = min a.range.hi c.range.hi := by
+  have hab_dir := altSeq_adjacent_dir z.val ha hb
+  have hbc_dir := altSeq_adjacent_dir z.val hb hc
+  have hab_eq := zigzag_adjacent_eq z ha hb
+  have hbc_eq := zigzag_adjacent_eq z hb hc
+  cases hdir : a.dir
+  · have hb_dir : b.dir = .down := by simp [hdir, Dir.flip] at hab_dir; exact hab_dir
+    have hc_dir : c.dir = .up := by simp [hb_dir, Dir.flip] at hbc_dir; exact hbc_dir
+    have hhi : a.range.hi = b.range.hi := by
+      simpa [Seg.zigEnd, Seg.zigStart, hdir, hb_dir] using hab_eq
+    have hlo : b.range.lo = c.range.lo := by
+      simpa [Seg.zigEnd, Seg.zigStart, hb_dir, hc_dir] using hbc_eq
+    rw [hlo, ← hhi]
+    exact ⟨by rw [max_assoc, max_self], by rw [min_self]⟩
+  · have hb_dir : b.dir = .up := by simp [hdir, Dir.flip] at hab_dir; exact hab_dir
+    have hc_dir : c.dir = .down := by simp [hb_dir, Dir.flip] at hbc_dir; exact hbc_dir
+    have hlo : a.range.lo = b.range.lo := by
+      simpa [Seg.zigEnd, Seg.zigStart, hdir, hb_dir] using hab_eq
+    have hhi : b.range.hi = c.range.hi := by
+      simpa [Seg.zigEnd, Seg.zigStart, hb_dir, hc_dir] using hbc_eq
+    rw [← hlo, hhi]
+    exact ⟨by rw [max_self], by rw [min_assoc, min_self]⟩
+
+/-- 折线上连续三段有公共交，当且仅当首末两段重叠。 -/
+theorem zigzag_triple_overlaps_iff (z : Zigzag P) {i : Nat} {a b c : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+    (hc : z.val.items[i + 2]? = some c) :
+    overlapsList a.range [b.range, c.range] ↔ overlaps a.range c.range := by
+  obtain ⟨hlo, hhi⟩ := zigzag_triple_bounds z ha hb hc
+  change max (max a.range.lo b.range.lo) c.range.lo ≤ min (min a.range.hi b.range.hi) c.range.hi ↔ _
+  rw [hlo, hhi]
+
+/-- 折线上以向上段起头的连续三段有公共交，当且仅当第三段的高点不低于第一段的低点。 -/
+theorem zigzag_triple_overlaps_iff_up (z : Zigzag P) {i : Nat} {a b c : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+    (hc : z.val.items[i + 2]? = some c) (hup : a.dir = .up) :
+    overlapsList a.range [b.range, c.range] ↔ a.range.lo ≤ c.range.hi := by
+  rw [zigzag_triple_overlaps_iff z ha hb hc]
+  have hab_dir := altSeq_adjacent_dir z.val ha hb
+  have hbc_dir := altSeq_adjacent_dir z.val hb hc
+  have hb_dir : b.dir = .down := by simp [hup, Dir.flip] at hab_dir; exact hab_dir
+  have hc_dir : c.dir = .up := by simp [hb_dir, Dir.flip] at hbc_dir; exact hbc_dir
+  have hhi : a.range.hi = b.range.hi := by
+    simpa [Seg.zigEnd, Seg.zigStart, hup, hb_dir] using zigzag_adjacent_eq z ha hb
+  have hlo : b.range.lo = c.range.lo := by
+    simpa [Seg.zigEnd, Seg.zigStart, hb_dir, hc_dir] using zigzag_adjacent_eq z hb hc
+  have hca : c.range.lo ≤ a.range.hi := by
+    rw [← hlo, hhi]
+    exact b.range.ordered
+  simp only [overlaps, max_le_iff, le_min_iff, a.range.ordered, c.range.ordered, hca,
+    true_and, and_true]
+
+/-- 折线上以向下段起头的连续三段有公共交，当且仅当第三段的低点不高于第一段的高点。 -/
+theorem zigzag_triple_overlaps_iff_down (z : Zigzag P) {i : Nat} {a b c : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+    (hc : z.val.items[i + 2]? = some c) (hdown : a.dir = .down) :
+    overlapsList a.range [b.range, c.range] ↔ c.range.lo ≤ a.range.hi := by
+  rw [zigzag_triple_overlaps_iff z ha hb hc]
+  have hab_dir := altSeq_adjacent_dir z.val ha hb
+  have hbc_dir := altSeq_adjacent_dir z.val hb hc
+  have hb_dir : b.dir = .up := by simp [hdown, Dir.flip] at hab_dir; exact hab_dir
+  have hc_dir : c.dir = .down := by simp [hb_dir, Dir.flip] at hbc_dir; exact hbc_dir
+  have hlo : a.range.lo = b.range.lo := by
+    simpa [Seg.zigEnd, Seg.zigStart, hdown, hb_dir] using zigzag_adjacent_eq z ha hb
+  have hhi : b.range.hi = c.range.hi := by
+    simpa [Seg.zigEnd, Seg.zigStart, hb_dir, hc_dir] using zigzag_adjacent_eq z hb hc
+  have hac : a.range.lo ≤ c.range.hi := by
+    rw [hlo, ← hhi]
+    exact b.range.ordered
+  simp only [overlaps, max_le_iff, le_min_iff, a.range.ordered, c.range.ordered, hac,
+    true_and, and_true]
+
+/-- 造一个自然数价格的段：方向 `d`，值域 `[l, h]`，入口价 `x`，出口价 `y`，来源跨度 `[0, 0]`。 -/
+private def step (d : Dir) (l h x y : Nat)
+    (hx : l ≤ x ∧ x ≤ h := by decide)
+    (hy : l ≤ y ∧ y ≤ h := by decide) : Seg Nat :=
+  ⟨d, ⟨l, h, hx.1.trans hx.2⟩, ⟨0, 0, by decide⟩, x, y, hx, hy⟩
+
+/-- 端价不是值域极值的方向交替序列上，按端价读的判据会漏报：存在以向上段起头的三段，
+入口价与出口价首尾相接，第一段的入口价严格落在它的值域内部，按 `zigStart`、`zigEnd` 读的两个接缝至少有一个不相接，
+三段有公共交，而第三段的出口价低于第一段的入口价。 -/
+theorem nonzigzag_endpoint_criterion_fails :
+    ∃ (s : AltSeq Nat) (a b c : Seg Nat),
+      s.items = [a,b,c] ∧ a.dir = .up ∧
+      a.exit = b.entry ∧ b.exit = c.entry ∧
+      a.entry < a.exit ∧ b.exit < b.entry ∧ c.entry < c.exit ∧
+      a.range.lo < a.entry ∧ a.entry < a.range.hi ∧
+      (a.zigEnd ≠ b.zigStart ∨ b.zigEnd ≠ c.zigStart) ∧
+      overlapsList a.range [b.range,c.range] ∧ c.exit < a.entry := by
+  let a := step .up 1 3 2 3
+  let b := step .down 0 4 3 0
+  let c := step .up 0 1 0 1
+  exact ⟨⟨[a,b,c], by decide⟩, a, b, c, by decide⟩
+
 end
 
 end Chan.Proofs.AltBasics
