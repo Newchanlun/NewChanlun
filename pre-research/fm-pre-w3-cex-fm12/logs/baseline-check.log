@@ -1,3 +1,12 @@
+ChanTest.Fm10bChoiceSignal.hull_mem_bounds.{u_1} {P : Type u_1} [LinearOrder P] (a b : Chan.Defs.Order.Bar P)
+  (bs : List (Chan.Defs.Order.Bar P)) (hm : b ∈ a :: bs) :
+  (Chan.Defs.Order.hullInterval a bs).lo ≤ b.lo ∧ b.hi ≤ (Chan.Defs.Order.hullInterval a bs).hi
+Chan.Proofs.CleanSplit.hullInterval_hi_le_of_all.{u} {P : Type u} [LinearOrder P] {a : Chan.Defs.Order.Bar P}
+  {bs : List (Chan.Defs.Order.Bar P)} {p : P} (ha : a.hi ≤ p) (hbs : ∀ b ∈ bs, b.hi ≤ p) :
+  (Chan.Defs.Order.hullInterval a bs).hi ≤ p
+Chan.Proofs.CleanSplit.hullInterval_ge_lo_of_all.{u} {P : Type u} [LinearOrder P] {a : Chan.Defs.Order.Bar P}
+  {bs : List (Chan.Defs.Order.Bar P)} {p : P} (ha : p ≤ a.lo) (hbs : ∀ b ∈ bs, p ≤ b.lo) :
+  p ≤ (Chan.Defs.Order.hullInterval a bs).lo
 Chan.Proofs.CleanSplit.hullInterval_contains_init.{u} {P : Type u} [LinearOrder P] (a : Chan.Defs.Order.Bar P)
   (bs : List (Chan.Defs.Order.Bar P)) : (Chan.Defs.Order.hullInterval a bs).contains a
 Chan.Proofs.CleanSplit.hullInterval_contains_mem.{u} {P : Type u} [LinearOrder P] (a : Chan.Defs.Order.Bar P)

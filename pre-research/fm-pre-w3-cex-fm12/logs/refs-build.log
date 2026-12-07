@@ -38,3 +38,6 @@ Chan.Audit.Literal.OrderAndCenter
 Chan.Audit.Literal.PenAndSegment
 Chan.Audit.Literal.SignalsAndLevels
 Chan.Audit.Math.LiteralRefutations
+Chan.Audit.Separation.CenterChoice
+Chan.Defs.Signal.Points
+ChanTest.Fm10bChoiceSignal

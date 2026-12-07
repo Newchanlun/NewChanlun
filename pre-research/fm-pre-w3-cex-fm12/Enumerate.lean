@@ -1,7 +1,13 @@
 module
 import MapModels
+meta import MapModels
+meta import Mathlib.Logic.Equiv.Defs
+meta import Mathlib.Order.OrderDual
 open FM12 Chan.Defs.Order Chan.Defs.Path
 set_option linter.unusedVariables false
+local instance {n : Nat} (s : OrderDual (Fin n) → Prop) [hs : DecidablePred s] : Decidable (∃ p, s p) := by
+  letI hd : DecidablePred (fun p : Fin n => s (OrderDual.toDual p)) := fun p => hs (OrderDual.toDual p)
+  exact inferInstanceAs (Decidable (∃ p : Fin n, s (OrderDual.toDual p)))
 def test1 (n : Nat) : Nat × Nat := Id.run do
   let ps := List.finRange n
   let bs0 := bars ps

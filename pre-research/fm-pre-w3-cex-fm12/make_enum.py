@@ -21,7 +21,8 @@ prem={
 35:['h:(a :: bs).Perm (c :: ds)'],37:['h:k.Holds a b'],
 44:['h:relPos a b = .expansionUp ∨ relPos a b = .expansionDown'],
 47:['h:a.contains b'],48:['h:overlaps a b'],49:['h:overlapsList a bs'],51:['h:gapUp (q.mapBar a) (q.mapBar b)']}
-out=['module','import MapModels','open FM12 Chan.Defs.Order Chan.Defs.Path','set_option linter.unusedVariables false']
+out=['module','import MapModels','meta import MapModels','meta import Mathlib.Logic.Equiv.Defs','meta import Mathlib.Order.OrderDual','open FM12 Chan.Defs.Order Chan.Defs.Path','set_option linter.unusedVariables false']
+out.append('local instance {n : Nat} (s : OrderDual (Fin n) → Prop) [hs : DecidablePred s] : Decidable (∃ p, s p) := by\n  letI hd : DecidablePred (fun p : Fin n => s (OrderDual.toDual p)) := fun p => hs (OrderDual.toDual p)\n  exact inferInstanceAs (Decidable (∃ p : Fin n, s (OrderDual.toDual p)))')
 for i,(m,domain) in enumerate(zip(thms,domains),1):
     args,concl=m[2].rsplit(') :',1) if ') :' in m[2] else (None,None)
     assert args and concl,(i,m[2])

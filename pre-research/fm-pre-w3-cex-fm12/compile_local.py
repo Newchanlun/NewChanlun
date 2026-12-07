@@ -5,10 +5,10 @@ seen=set()
 def visit(mod):
     if mod in seen: return
     seen.add(mod)
-    assert mod.startswith('Chan.')
+    assert mod.startswith(('Chan.','ChanTest.'))
     p=Path(mod.replace('.','/')+'.lean')
     dst=(out/p).with_suffix('.olean')
-    for dep in re.findall(r'(?m)^(?:(?:public|meta|private) )*import (Chan\.[\w.]+)',p.read_text()):
+    for dep in re.findall(r'(?m)^(?:(?:public|meta|private) )*import ((?:Chan|ChanTest)\.[\w.]+)',p.read_text()):
         visit(dep)
     if dst.exists(): return
     dst.parent.mkdir(parents=True, exist_ok=True)

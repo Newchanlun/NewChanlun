@@ -1,0 +1,6 @@
+import Chan.Proofs.PenInvariantsState
+import Chan.Proofs.PenInvariantsDual
+#check Chan.Proofs.PenInvariantsState.item7_penOnlineState_none_equiv
+#check Chan.Proofs.PenInvariantsState.penOnlineState_eq_none_iff_penPivots_eq_nil
+#check Chan.Proofs.PenInvariantsState.penPivots_eq_nil_iff_scanLocalFractals_eq_nil
+#check Chan.Proofs.PenInvariantsDual.inv2_penOnlineState_dual

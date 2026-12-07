@@ -4,6 +4,10 @@ import all Chan.Proofs.PenInvariantsUniqueness
 import Chan.Audit.Math.LiteralRefutations
 import Chan.Proofs.InterfaceLaws
 import Chan.Proofs.SegLandModel
+import ChanTest.Fm10bChoiceSignal
+#check ChanTest.Fm10bChoiceSignal.hull_mem_bounds
+#check Chan.Proofs.CleanSplit.hullInterval_hi_le_of_all
+#check Chan.Proofs.CleanSplit.hullInterval_ge_lo_of_all
 #check Chan.Proofs.CleanSplit.hullInterval_contains_init
 #check Chan.Proofs.CleanSplit.hullInterval_contains_mem
 #check Chan.Proofs.PenInvariantsUniqueness.strictUp_or_strictDown_of_not_hasInclusion

@@ -1,0 +1,19 @@
+Chan.Proofs.PenInvariantsState.item7_penOnlineState_none_equiv.{u} {P : Type u} [LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : Chan.Defs.Base.PenTiePolicy := Chan.Defs.Base.PenTiePolicy.preferEarlier) :
+  (Chan.Defs.Base.penOnlineState r bars tie = none ↔ Chan.Defs.Base.penPivots r bars tie = []) ∧
+    (Chan.Defs.Base.penPivots r bars tie = [] ↔ Chan.Defs.Base.scanLocalFractals bars = []) ∧
+      (Chan.Defs.Base.penOnlineState r bars tie = none ↔ Chan.Defs.Base.scanLocalFractals bars = [])
+Chan.Proofs.PenInvariantsState.penOnlineState_eq_none_iff_penPivots_eq_nil.{u} {P : Type u} [LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : Chan.Defs.Base.PenTiePolicy := Chan.Defs.Base.PenTiePolicy.preferEarlier) :
+  Chan.Defs.Base.penOnlineState r bars tie = none ↔ Chan.Defs.Base.penPivots r bars tie = []
+Chan.Proofs.PenInvariantsState.penPivots_eq_nil_iff_scanLocalFractals_eq_nil.{u} {P : Type u} [LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : Chan.Defs.Base.PenTiePolicy := Chan.Defs.Base.PenTiePolicy.preferEarlier) :
+  Chan.Defs.Base.penPivots r bars tie = [] ↔ Chan.Defs.Base.scanLocalFractals bars = []
+Chan.Proofs.PenInvariantsDual.inv2_penOnlineState_dual.{u} {P : Type u} [LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : Chan.Defs.Base.PenTiePolicy := Chan.Defs.Base.PenTiePolicy.preferEarlier) :
+  Chan.Defs.Base.penOnlineState r (List.map Chan.Proofs.PenInvariantsDual.dualMergedBar bars) tie =
+    Option.map Chan.Proofs.PenInvariantsDual.dualOnlineState (Chan.Defs.Base.penOnlineState r bars tie)

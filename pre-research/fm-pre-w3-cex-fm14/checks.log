@@ -1,0 +1,54 @@
+Chan.Defs.Path.OrderEmb.{u_1, u_2} (P : Type u_1) (Q : Type u_2) [LinearOrder.{u_1} P] [LinearOrder.{u_2} Q] :
+  Type (max u_1 u_2)
+Chan.Defs.Path.mapBarEmb.{u_1, u_2} {P : Type u_1} {Q : Type u_2} [LinearOrder.{u_1} P] [LinearOrder.{u_2} Q]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q) (b : Chan.Defs.Order.Bar.{u_1} P) : Chan.Defs.Order.Bar.{u_2} Q
+Chan.Defs.Alt.Seg.mapEmb.{u_1, u_2} {P : Type u_1} {Q : Type u_2} [LinearOrder.{u_1} P] [LinearOrder.{u_2} Q]
+  (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} P Q) (s : Chan.Defs.Alt.Seg.{u_1} P) : Chan.Defs.Alt.Seg.{u_2} Q
+Chan.Proofs.InterfaceLaws.emb_lt_iff.{u_1, u_2} {A : Type u_2} {B : Type u_1} [LinearOrder.{u_2} A]
+  [LinearOrder.{u_1} B] (f : Chan.Defs.Path.OrderEmb.{u_2, u_1} A B) (a b : A) :
+  LT.lt.{u_1} (Chan.Defs.Path.OrderEmb.apply.{u_2, u_1} f a) (Chan.Defs.Path.OrderEmb.apply.{u_2, u_1} f b) ↔
+    LT.lt.{u_2} a b
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlaps.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder.{u_1} A]
+  [LinearOrder.{u_2} B] (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} A B) (a b : Chan.Defs.Order.Bar.{u_1} A) :
+  Chan.Defs.Order.overlaps.{u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f a) (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f b) ↔
+    Chan.Defs.Order.overlaps.{u_1} a b
+Chan.Proofs.InterfaceLaws.mapBarEmb_overlapsList.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder.{u_1} A]
+  [LinearOrder.{u_2} B] (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} A B) (a : Chan.Defs.Order.Bar.{u_1} A)
+  (bs : List.{u_1} (Chan.Defs.Order.Bar.{u_1} A)) :
+  Chan.Defs.Order.overlapsList.{u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f a)
+      (List.map.{u_1, u_2} (Chan.Defs.Path.mapBarEmb.{u_1, u_2} f) bs) ↔
+    Chan.Defs.Order.overlapsList.{u_1} a bs
+Chan.Proofs.InterfaceLaws.seg_mapEmb_inj.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder.{u_1} A]
+  [LinearOrder.{u_2} B] (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} A B) :
+  Function.Injective.{u_1 + 1, u_2 + 1} (Chan.Defs.Alt.Seg.mapEmb.{u_1, u_2} f)
+Chan.Proofs.InterfaceLaws.dualSeg_inj.{u_1} {A : Type u_1} [LinearOrder.{u_1} A] :
+  Function.Injective.{u_1 + 1, u_1 + 1} Chan.Defs.Alt.dualSeg.{u_1}
+Chan.Proofs.InterfaceLaws.relPos_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder.{u_1} A]
+  [LinearOrder.{u_2} B] (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} A B) (z1 z2 : Chan.Defs.Center.{u_1} A) :
+  Eq.{1}
+    (Chan.Defs.Order.relPos.{u_2}
+      (Chan.Defs.Center.zZone.{u_2} (Chan.Proofs.InterfaceLaws.centerMapEmb.{u_1, u_2} f z1))
+      (Chan.Defs.Center.zZone.{u_2} (Chan.Proofs.InterfaceLaws.centerMapEmb.{u_1, u_2} f z2)))
+    (Chan.Defs.Order.relPos.{u_1} (Chan.Defs.Center.zZone.{u_1} z1) (Chan.Defs.Center.zZone.{u_1} z2))
+Chan.Proofs.InterfaceLaws.window?_mapEmb.{u_1, u_2} {A : Type u_1} {B : Type u_2} [LinearOrder.{u_1} A]
+  [LinearOrder.{u_2} B] (f : Chan.Defs.Path.OrderEmb.{u_1, u_2} A B) (xs : List.{u_1} (Chan.Defs.Alt.Seg.{u_1} A))
+  (i j : ℕ) :
+  Eq.{u_2 + 1} (Chan.Defs.Center.window?.{u_2} (List.map.{u_1, u_2} (Chan.Defs.Alt.Seg.mapEmb.{u_1, u_2} f) xs) i j)
+    (Option.map.{u_1, u_2} (Chan.Proofs.InterfaceLaws.centerMapEmb.{u_1, u_2} f)
+      (Chan.Defs.Center.window?.{u_1} xs i j))
+Chan.Proofs.PenInvariantsDual.dualBar_strictUp_iff.{u} {P : Type u} [LinearOrder.{u} P]
+  (a b : Chan.Defs.Order.Bar.{u} P) :
+  Chan.Defs.Order.Bar.strictUp.{u} (Chan.Defs.Path.dualBar.{u} a) (Chan.Defs.Path.dualBar.{u} b) ↔
+    Chan.Defs.Order.Bar.strictUp.{u} b a
+Chan.Proofs.PenInvariantsDual.dualBar_contains_iff.{u} {P : Type u} [LinearOrder.{u} P]
+  (a b : Chan.Defs.Order.Bar.{u} P) :
+  Chan.Defs.Order.Bar.contains.{u} (Chan.Defs.Path.dualBar.{u} a) (Chan.Defs.Path.dualBar.{u} b) ↔
+    Chan.Defs.Order.Bar.contains.{u} a b
+Chan.Proofs.DirectionReadersStructure.gapUp_dualBar.{u} {P : Type u} [LinearOrder.{u} P]
+  (a b : Chan.Defs.Order.Bar.{u} P) :
+  Chan.Defs.Order.gapUp.{u} (Chan.Defs.Path.dualBar.{u} a) (Chan.Defs.Path.dualBar.{u} b) ↔
+    Chan.Defs.Order.gapDown.{u} a b
+Chan.Proofs.DirectionReadersStructure.gapDown_dualBar.{u} {P : Type u} [LinearOrder.{u} P]
+  (a b : Chan.Defs.Order.Bar.{u} P) :
+  Chan.Defs.Order.gapDown.{u} (Chan.Defs.Path.dualBar.{u} a) (Chan.Defs.Path.dualBar.{u} b) ↔
+    Chan.Defs.Order.gapUp.{u} a b

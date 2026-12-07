@@ -3,3 +3,14 @@ Chan.Defs.Base.Fractal
 Chan.Defs.Base.Pen
 Chan.Proofs.PenInvariantsOldDecomp
 Chan.Proofs.PenInvariantsDual
+Chan.Defs.Base.Segment
+Chan.Defs.Dynamics.Potential
+Chan.Defs.Dynamics.ForceSpec
+Chan.Defs.Signal.Points
+Chan.Defs.Dynamics.Divergence
+Chan.Proofs.CanonicalTowerExistence
+Chan.Proofs.RealEndpoints
+Chan.Proofs.TowerCloseout
+Chan.Hypotheses.Dynamics
+Chan.Proofs.DirectionReadersDefs
+Chan.Proofs.DirectionReadersStructure

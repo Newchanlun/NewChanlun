@@ -37,6 +37,15 @@ def sample (tag n : Nat) (rows : List (CutChain n)) (z : Counts) : IO Counts := 
   if tag ≥ 16 && !three? c then return z
   unless checkTower tag n c do
     throw (IO.userError s!"反例：编号 {tag}，n={n}，切点 {rows.map CutChain.marks}")
+  if tag ≥ 17 && (rows.take 1).all (fun first =>
+      (blocksOf first).all (fun b => decide (b.1 + 3 ≤ b.2))) then
+    for (row, r) in rows.zipIdx do
+      if tag == 17 then
+        unless (blocksOf row).length ≤ n / 3^(r+1) do
+          throw (IO.userError s!"替换计数界反例：{n} {rows.map CutChain.marks} {r}")
+      else if !(blocksOf row).isEmpty then
+        unless 3^(r+1) ≤ n do
+          throw (IO.userError s!"替换深度界反例：{n} {rows.map CutChain.marks} {r}")
   let live := match tag with
     | 16 => decide (2 ≤ rows.length)
     | 17 => !rows.isEmpty

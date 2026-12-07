@@ -1,0 +1,937 @@
+../../Probes.lean:29:2: error: Tactic `rfl` failed: The left-hand side
+  ℤ × ℕ
+is not definitionally equal to the right-hand side
+  PenOnlineState.code
+
+⊢ Function.Injective PenOnlineState.code
+../../Probes.lean:34:2: error: failed to synthesize
+  Decidable (Function.Injective PenOnlineState.code)
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+../../Probes.lean:39:2: error: `simp` made no progress
+../../Probes.lean:44:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:49:2: error: `grind` failed
+case grind
+h : ¬Function.Injective PenOnlineState.code
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬Function.Injective PenOnlineState.code
+  [eqc] False propositions
+    [prop] Function.Injective PenOnlineState.code
+../../Probes.lean:54:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  ⊢ Function.Injective PenOnlineState.code
+../../Probes.lean:60:2: error: Tactic `rfl` failed: The left-hand side
+  [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+is not definitionally equal to the right-hand side
+  s.code
+
+s : PenOnlineState
+⊢ s.code ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+../../Probes.lean:66:2: error: Expected type must not contain free variables
+  s.code ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:73:2: error: unsolved goals
+s : PenOnlineState
+⊢ s.code = (1, 0) ∨ s.code = (1, 1) ∨ s.code = (-1, 0) ∨ s.code = (-1, 1)
+../../Probes.lean:78:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:84:2: error: `grind` failed
+case grind
+s : PenOnlineState
+h : s.code ∉ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] s.code ∉ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+    [prop] (s.code ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]) = (s.code = (1, 0) ∨ s.code ∈ [(1, 1), (-1, 0), (-1, 1)])
+    [prop] (s.code ∈ [(1, 1), (-1, 0), (-1, 1)]) = (s.code = (1, 1) ∨ s.code ∈ [(-1, 0), (-1, 1)])
+    [prop] s.code ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)] → s.code = (1, 0) ∨ s.code ∈ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] (s.code ∈ [(-1, 0), (-1, 1)]) = (s.code = (-1, 0) ∨ s.code ∈ [(-1, 1)])
+    [prop] s.code ∈ [(1, 1), (-1, 0), (-1, 1)] → s.code = (1, 1) ∨ s.code ∈ [(-1, 0), (-1, 1)]
+    [prop] (s.code ∈ [(-1, 1)]) = (s.code = (-1, 1) ∨ s.code ∈ [])
+    [prop] s.code ∈ [(-1, 0), (-1, 1)] → s.code = (-1, 0) ∨ s.code ∈ [(-1, 1)]
+    [prop] s.code ∈ [(-1, 1)] → s.code = (-1, 1) ∨ s.code ∈ []
+    [prop] s.code ∉ []
+  [eqc] True propositions
+    [prop] (s.code ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]) = (s.code = (1, 0) ∨ s.code ∈ [(1, 1), (-1, 0), (-1, 1)])
+    [prop] (s.code ∈ [(1, 1), (-1, 0), (-1, 1)]) = (s.code = (1, 1) ∨ s.code ∈ [(-1, 0), (-1, 1)])
+    [prop] s.code ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)] → s.code = (1, 0) ∨ s.code ∈ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] (s.code ∈ [(-1, 0), (-1, 1)]) = (s.code = (-1, 0) ∨ s.code ∈ [(-1, 1)])
+    [prop] s.code ∈ [(1, 1), (-1, 0), (-1, 1)] → s.code = (1, 1) ∨ s.code ∈ [(-1, 0), (-1, 1)]
+    [prop] (s.code ∈ [(-1, 1)]) = (s.code = (-1, 1) ∨ s.code ∈ [])
+    [prop] s.code ∈ [(-1, 0), (-1, 1)] → s.code = (-1, 0) ∨ s.code ∈ [(-1, 1)]
+    [prop] s.code ∈ [(-1, 1)] → s.code = (-1, 1) ∨ s.code ∈ []
+  [eqc] False propositions
+    [prop] s.code ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+    [prop] s.code = (1, 0) ∨ s.code ∈ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] s.code = (1, 0)
+    [prop] s.code ∈ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] s.code = (1, 1) ∨ s.code ∈ [(-1, 0), (-1, 1)]
+    [prop] s.code = (1, 1)
+    [prop] s.code ∈ [(-1, 0), (-1, 1)]
+    [prop] s.code = (-1, 0) ∨ s.code ∈ [(-1, 1)]
+    [prop] s.code = (-1, 0)
+    [prop] s.code ∈ [(-1, 1)]
+    [prop] s.code = (-1, 1) ∨ s.code ∈ []
+    [prop] s.code = (-1, 1)
+    [prop] s.code ∈ []
+  [eqc] Equivalence classes
+    [eqc] {s.code, (s.code.1, s.code.2)}
+    [eqc] others
+      [eqc] {s.code.1, (s.code.1, s.code.2).1}
+      [eqc] {s.code.2, (s.code.1, s.code.2).2}
+  [ematch] E-matching patterns
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+    [thm] List.not_mem_nil: [@Membership.mem #1 (List _) _ (@List.nil _) #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] s.code.1 := 2
+    [assign] (s.code.1, s.code.2).1 := 2
+    [assign] s.code.2 := 3
+    [assign] (s.code.1, s.code.2).2 := 3
+  [limits] Thresholds reached
+    [limit] maximum number of E-matching rounds has been reached, threshold: `(ematch := 5)`
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.eq_or_mem_of_mem_cons ↦ 4
+      [thm] List.mem_cons ↦ 4
+      [thm] List.not_mem_nil ↦ 1
+../../Probes.lean:90:2: warning: aesop: failed to prove the goal after exhaustive search.
+../../Probes.lean:91:2: error: unsolved goals
+s : PenOnlineState
+⊢ s.code = (1, 0) ∨ s.code = (1, 1) ∨ s.code = (-1, 0) ∨ s.code = (-1, 1)
+../../Probes.lean:97:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+⊢ ∀ c ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)], ∃ s, s.code = c
+../../Probes.lean:104:2: error: failed to synthesize
+  Decidable (∀ c ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)], ∃ s, s.code = c)
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+../../Probes.lean:112:2: error: unsolved goals
+⊢ (∃ s, s.code = (1, 0)) ∧ (∃ s, s.code = (1, 1)) ∧ (∃ s, s.code = (-1, 0)) ∧ ∃ s, s.code = (-1, 1)
+../../Probes.lean:118:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:125:2: error: `grind` failed
+case grind.1.2
+fst : ℤ
+snd : ℕ
+h : (fst, snd) ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+h_1 : ∀ (a : PenOnlineState), ¬a.code = (fst, snd)
+fst_eq : fst = 1
+snd_eq : snd = 0
+left : (fst, snd) ∉ [(1, 1), (-1, 0), (-1, 1)]
+left_1 : ¬(fst, snd) = (1, 1)
+right_1 : (fst, snd) ∉ [(-1, 0), (-1, 1)]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (fst, snd) ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+    [prop] ∀ (a : PenOnlineState), ¬a.code = (fst, snd)
+    [prop] ((fst, snd) ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]) =
+          ((fst, snd) = (1, 0) ∨ (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)])
+    [prop] ((fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)]) = ((fst, snd) = (1, 1) ∨ (fst, snd) ∈ [(-1, 0), (-1, 1)])
+    [prop] (fst, snd) ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)] →
+          (fst, snd) = (1, 0) ∨ (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] ((fst, snd) ∈ [(-1, 0), (-1, 1)]) = ((fst, snd) = (-1, 0) ∨ (fst, snd) ∈ [(-1, 1)])
+    [prop] (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)] → (fst, snd) = (1, 1) ∨ (fst, snd) ∈ [(-1, 0), (-1, 1)]
+    [prop] ((fst, snd) ∈ [(-1, 1)]) = ((fst, snd) = (-1, 1) ∨ (fst, snd) ∈ [])
+    [prop] (fst, snd) ∈ [(-1, 0), (-1, 1)] → (fst, snd) = (-1, 0) ∨ (fst, snd) ∈ [(-1, 1)]
+    [prop] (fst, snd) ∈ [(-1, 1)] → (fst, snd) = (-1, 1) ∨ (fst, snd) ∈ []
+    [prop] (fst, snd) ∉ []
+    [prop] fst = 1
+    [prop] snd = 0
+    [prop] (fst, snd) ∉ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] ¬(fst, snd) = (1, 1)
+    [prop] (fst, snd) ∉ [(-1, 0), (-1, 1)]
+  [eqc] True propositions
+    [prop] (fst, snd) ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]
+    [prop] ∀ (a : PenOnlineState), ¬a.code = (fst, snd)
+    [prop] (fst, snd) = (1, 0) ∨ (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] ((fst, snd) ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)]) =
+          ((fst, snd) = (1, 0) ∨ (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)])
+    [prop] (fst, snd) = (1, 0)
+    [prop] ((fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)]) = ((fst, snd) = (1, 1) ∨ (fst, snd) ∈ [(-1, 0), (-1, 1)])
+    [prop] (fst, snd) ∈ [(1, 0), (1, 1), (-1, 0), (-1, 1)] →
+          (fst, snd) = (1, 0) ∨ (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] ((fst, snd) ∈ [(-1, 0), (-1, 1)]) = ((fst, snd) = (-1, 0) ∨ (fst, snd) ∈ [(-1, 1)])
+    [prop] (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)] → (fst, snd) = (1, 1) ∨ (fst, snd) ∈ [(-1, 0), (-1, 1)]
+    [prop] ((fst, snd) ∈ [(-1, 1)]) = ((fst, snd) = (-1, 1) ∨ (fst, snd) ∈ [])
+    [prop] (fst, snd) ∈ [(-1, 0), (-1, 1)] → (fst, snd) = (-1, 0) ∨ (fst, snd) ∈ [(-1, 1)]
+    [prop] (fst, snd) ∈ [(-1, 1)] → (fst, snd) = (-1, 1) ∨ (fst, snd) ∈ []
+  [eqc] False propositions
+    [prop] (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)]
+    [prop] (fst, snd) = (1, 1) ∨ (fst, snd) ∈ [(-1, 0), (-1, 1)]
+    [prop] (fst, snd) = (1, 1)
+    [prop] (fst, snd) ∈ [(-1, 0), (-1, 1)]
+    [prop] (fst, snd) = (-1, 0) ∨ (fst, snd) ∈ [(-1, 1)]
+    [prop] (fst, snd) = (-1, 0)
+    [prop] (fst, snd) ∈ [(-1, 1)]
+    [prop] (fst, snd) = (-1, 1) ∨ (fst, snd) ∈ []
+    [prop] (fst, snd) = (-1, 1)
+    [prop] (fst, snd) ∈ []
+  [eqc] Equivalence classes
+    [eqc] {fst, 1}
+    [eqc] {snd, 0}
+    [eqc] {(fst, snd), (1, 0)}
+  [cases] Case analyses
+    [cases] [1/2]: (fst, snd) = (1, 0) ∨ (fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)]
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [2/2]: ((fst, snd) ∈ [(1, 1), (-1, 0), (-1, 1)]) = ((fst, snd) = (1, 1) ∨ (fst, snd) ∈ [(-1, 0), (-1, 1)])
+      [cases] source: E-matching `List.mem_cons`
+  [ematch] E-matching patterns
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+    [thm] List.not_mem_nil: [@Membership.mem #1 (List _) _ (@List.nil _) #0]
+    [thm] h_1: [PenOnlineState.code #0]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] fst := 1
+    [assign] snd := 0
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.eq_or_mem_of_mem_cons ↦ 4
+      [thm] List.mem_cons ↦ 4
+      [thm] List.not_mem_nil ↦ 1
+  [cases] Cases instances
+    [cases] Prod ↦ 1
+../../Probes.lean:132:2: warning: aesop: failed to prove the goal after exhaustive search.
+../../Probes.lean:133:2: error: unsolved goals
+case inl
+⊢ ∃ s, s.code = (1, 0)
+
+case inr.inl
+⊢ ∃ s, s.code = (1, 1)
+
+case inr.inr.inl
+⊢ ∃ s, s.code = (-1, 0)
+
+case inr.inr.inr
+⊢ ∃ s, s.code = (-1, 1)
+../../Probes.lean:139:2: error: Tactic `rfl` failed: The left-hand side
+  s = { dir := Dir.up, phase := PenPhase.forming }
+is not definitionally equal to the right-hand side
+  s = { dir := Dir.up, phase := PenPhase.extending } ∨
+    s = { dir := Dir.down, phase := PenPhase.forming } ∨ s = { dir := Dir.down, phase := PenPhase.extending }
+
+s : PenOnlineState
+⊢ s = { dir := Dir.up, phase := PenPhase.forming } ∨
+    s = { dir := Dir.up, phase := PenPhase.extending } ∨
+      s = { dir := Dir.down, phase := PenPhase.forming } ∨ s = { dir := Dir.down, phase := PenPhase.extending }
+../../Probes.lean:146:2: error: Expected type must not contain free variables
+  s = { dir := Dir.up, phase := PenPhase.forming } ∨
+    s = { dir := Dir.up, phase := PenPhase.extending } ∨
+      s = { dir := Dir.down, phase := PenPhase.forming } ∨ s = { dir := Dir.down, phase := PenPhase.extending }
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:153:2: error: `simp` made no progress
+../../Probes.lean:160:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:167:2: error: `grind` failed
+case grind
+s : PenOnlineState
+left : ¬s = { dir := Dir.up, phase := PenPhase.forming }
+left_1 : ¬s = { dir := Dir.up, phase := PenPhase.extending }
+left_2 : ¬s = { dir := Dir.down, phase := PenPhase.forming }
+right_2 : ¬s = { dir := Dir.down, phase := PenPhase.extending }
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬s = { dir := Dir.up, phase := PenPhase.forming }
+    [prop] ¬s = { dir := Dir.up, phase := PenPhase.extending }
+    [prop] ¬s = { dir := Dir.down, phase := PenPhase.forming }
+    [prop] ¬s = { dir := Dir.down, phase := PenPhase.extending }
+  [eqc] False propositions
+    [prop] s = { dir := Dir.down, phase := PenPhase.extending }
+    [prop] s = { dir := Dir.down, phase := PenPhase.forming }
+    [prop] s = { dir := Dir.up, phase := PenPhase.extending }
+    [prop] s = { dir := Dir.up, phase := PenPhase.forming }
+../../Probes.lean:174:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  s : PenOnlineState
+  ⊢ s = { dir := Dir.up, phase := PenPhase.forming } ∨
+      s = { dir := Dir.up, phase := PenPhase.extending } ∨
+        s = { dir := Dir.down, phase := PenPhase.forming } ∨ s = { dir := Dir.down, phase := PenPhase.extending }
+../../Probes.lean:181:2: error: Tactic `rfl` failed: The left-hand side
+  List (MergedBar ℕ)
+is not definitionally equal to the right-hand side
+  fun bars => IsInclusionFree bars ∧ penOnlineState oldPenRule bars = some s
+
+s : PenOnlineState
+⊢ ∃ bars, IsInclusionFree bars ∧ penOnlineState oldPenRule bars = some s
+../../Probes.lean:188:2: error: Expected type must not contain free variables
+  ∃ bars, IsInclusionFree bars ∧ penOnlineState oldPenRule bars = some s
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:195:2: error: `simp` made no progress
+../../Probes.lean:202:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:209:2: error: `grind` failed
+case grind
+s : PenOnlineState
+h :
+  ∀ (a : List (MergedBar ℕ)),
+    List.IsChain
+        (fun a b =>
+          (b.range.lo + 1 ≤ a.range.lo ∨ a.range.hi + 1 ≤ b.range.hi) ∧
+            (a.range.lo + 1 ≤ b.range.lo ∨ b.range.hi + 1 ≤ a.range.hi))
+        a →
+      ¬penOnlineState oldPenRule a = some s
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∀ (a : List (MergedBar ℕ)),
+          List.IsChain
+              (fun a b =>
+                (b.range.lo + 1 ≤ a.range.lo ∨ a.range.hi + 1 ≤ b.range.hi) ∧
+                  (a.range.lo + 1 ≤ b.range.lo ∨ b.range.hi + 1 ≤ a.range.hi))
+              a →
+            ¬penOnlineState oldPenRule a = some s
+  [eqc] True propositions
+    [prop] ∀ (a : List (MergedBar ℕ)),
+          List.IsChain
+              (fun a b =>
+                (b.range.lo + 1 ≤ a.range.lo ∨ a.range.hi + 1 ≤ b.range.hi) ∧
+                  (a.range.lo + 1 ≤ b.range.lo ∨ b.range.hi + 1 ≤ a.range.hi))
+              a →
+            ¬penOnlineState oldPenRule a = some s
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] h: [@List.IsChain `[MergedBar
+           ℕ] `[fun a b =>
+           (b.range.lo + 1 ≤ a.range.lo ∨ a.range.hi + 1 ≤ b.range.hi) ∧
+             (a.range.lo + 1 ≤ b.range.lo ∨ b.range.hi + 1 ≤ a.range.hi)] #1]
+    [thm] h: [@penOnlineState `[ℕ] `[Nat.instLinearOrder] `[oldPenRule] #1 `[PenTiePolicy.preferEarlier]]
+../../Probes.lean:216:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  s : PenOnlineState
+  ⊢ ∃ bars, IsInclusionFree bars ∧ penOnlineState oldPenRule bars = some s
+../../Probes.lean:224:2: error: Tactic `rfl` failed: The left-hand side
+  (penOnlineState r (bars ++ [b]) tie).isSome
+is not definitionally equal to the right-hand side
+  true
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+h : (penOnlineState r bars tie).isSome = true
+⊢ (penOnlineState r (bars ++ [b]) tie).isSome = true
+../../Probes.lean:232:2: error: Expected type must not contain free variables
+  (penOnlineState r (bars ++ [b]) tie).isSome = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:240:2: error: `simp` made no progress
+../../Probes.lean:248:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:256:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+h : (penOnlineState r bars tie).isSome = true
+h_1 : (penOnlineState r (bars ++ [b]) tie).isSome = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+    [prop] (penOnlineState r bars tie).isSome = true
+    [prop] (penOnlineState r (bars ++ [b]) tie).isSome = false
+  [eqc] True propositions
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+  [eqc] Equivalence classes
+    [eqc] {false, (penOnlineState r (bars ++ [b]) tie).isSome}
+    [eqc] {true, (penOnlineState r bars tie).isSome}
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+../../Probes.lean:264:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  r : PenRule
+  tie : PenTiePolicy
+  bars : List (MergedBar P)
+  b : MergedBar P
+  hfree : IsInclusionFree (bars ++ [b])
+  h : (penOnlineState r bars tie).isSome = true
+  ⊢ (penOnlineState r (bars ++ [b]) tie).isSome = true
+../../Probes.lean:272:2: error: Tactic `rfl` failed: The left-hand side
+  allowed091 s t
+is not definitionally equal to the right-hand side
+  true
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+s t : PenOnlineState
+hs : penOnlineState r bars tie = some s
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ allowed091 s t = true
+../../Probes.lean:280:2: error: Expected type must not contain free variables
+  allowed091 s t = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:288:2: error: `simp` made no progress
+../../Probes.lean:296:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:304:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+s t : PenOnlineState
+hs : penOnlineState r bars tie = some s
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : allowed091 s t = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+    [prop] penOnlineState r bars tie = some s
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] allowed091 s t = false
+  [eqc] True propositions
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+  [eqc] Equivalence classes
+    [eqc] {false, allowed091 s t}
+    [eqc] {some s, penOnlineState r bars tie}
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+../../Probes.lean:312:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  r : PenRule
+  tie : PenTiePolicy
+  bars : List (MergedBar P)
+  b : MergedBar P
+  hfree : IsInclusionFree (bars ++ [b])
+  s t : PenOnlineState
+  hs : penOnlineState r bars tie = some s
+  ht : penOnlineState r (bars ++ [b]) tie = some t
+  ⊢ allowed091 s t = true
+../../Probes.lean:320:2: error: Tactic `rfl` failed: The left-hand side
+  t.dir
+is not definitionally equal to the right-hand side
+  Dir.up
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ t.dir = Dir.up
+../../Probes.lean:328:2: error: Expected type must not contain free variables
+  t.dir = Dir.up
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:336:2: error: `simp` made no progress
+../../Probes.lean:344:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:352:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : ¬t.dir = Dir.up
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+    [prop] penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] ¬t.dir = Dir.up
+  [eqc] True propositions
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+  [eqc] False propositions
+    [prop] t.dir = Dir.up
+  [eqc] Equivalence classes
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+    [eqc] {some { dir := Dir.up, phase := PenPhase.extending }, penOnlineState r bars tie}
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+../../Probes.lean:360:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  r : PenRule
+  tie : PenTiePolicy
+  bars : List (MergedBar P)
+  b : MergedBar P
+  hfree : IsInclusionFree (bars ++ [b])
+  t : PenOnlineState
+  hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+  ht : penOnlineState r (bars ++ [b]) tie = some t
+  ⊢ t.dir = Dir.up
+../../Probes.lean:368:2: error: Tactic `rfl` failed: The left-hand side
+  t.dir
+is not definitionally equal to the right-hand side
+  Dir.down
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ t.dir = Dir.down
+../../Probes.lean:376:2: error: Expected type must not contain free variables
+  t.dir = Dir.down
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:384:2: error: `simp` made no progress
+../../Probes.lean:392:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:400:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : ¬t.dir = Dir.down
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+    [prop] penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] ¬t.dir = Dir.down
+  [eqc] True propositions
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+  [eqc] False propositions
+    [prop] t.dir = Dir.down
+  [eqc] Equivalence classes
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+    [eqc] {some { dir := Dir.down, phase := PenPhase.extending }, penOnlineState r bars tie}
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+../../Probes.lean:408:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  inst✝ : LinearOrder P
+  r : PenRule
+  tie : PenTiePolicy
+  bars : List (MergedBar P)
+  b : MergedBar P
+  hfree : IsInclusionFree (bars ++ [b])
+  t : PenOnlineState
+  hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+  ht : penOnlineState r (bars ++ [b]) tie = some t
+  ⊢ t.dir = Dir.down
+../../Probes.lean:416:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ t ≠ { dir := Dir.down, phase := PenPhase.forming }
+../../Probes.lean:424:2: error: Expected type must not contain free variables
+  t ≠ { dir := Dir.down, phase := PenPhase.forming }
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:433:2: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ ¬t = { dir := Dir.down, phase := PenPhase.forming }
+../../Probes.lean:440:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:448:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : t = { dir := Dir.down, phase := PenPhase.forming }
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+    [prop] penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] t = { dir := Dir.down, phase := PenPhase.forming }
+  [eqc] True propositions
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+  [eqc] Equivalence classes
+    [eqc] {t, { dir := Dir.down, phase := PenPhase.forming }}
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+    [eqc] {some { dir := Dir.up, phase := PenPhase.forming }, penOnlineState r bars tie}
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+../../Probes.lean:456:2: warning: aesop: failed to prove the goal after exhaustive search.
+../../Probes.lean:457:2: error: unsolved goals
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some { dir := Dir.down, phase := PenPhase.forming }
+⊢ False
+../../Probes.lean:464:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ t ≠ { dir := Dir.up, phase := PenPhase.forming }
+../../Probes.lean:472:2: error: Expected type must not contain free variables
+  t ≠ { dir := Dir.up, phase := PenPhase.forming }
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:481:2: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ ¬t = { dir := Dir.up, phase := PenPhase.forming }
+../../Probes.lean:488:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:496:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : t = { dir := Dir.up, phase := PenPhase.forming }
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+    [prop] penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] t = { dir := Dir.up, phase := PenPhase.forming }
+  [eqc] True propositions
+    [prop] List.IsChain
+          (fun a b =>
+            (¬a.range.lo ≤ b.range.lo ∨ ¬b.range.hi ≤ a.range.hi) ∧
+              (¬b.range.lo ≤ a.range.lo ∨ ¬a.range.hi ≤ b.range.hi))
+          (bars ++ [b])
+  [eqc] Equivalence classes
+    [eqc] {t, { dir := Dir.up, phase := PenPhase.forming }}
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+    [eqc] {some { dir := Dir.down, phase := PenPhase.forming }, penOnlineState r bars tie}
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.IsChain.imp ↦ 1
+../../Probes.lean:504:2: warning: aesop: failed to prove the goal after exhaustive search.
+../../Probes.lean:505:2: error: unsolved goals
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hfree : IsInclusionFree (bars ++ [b])
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some { dir := Dir.up, phase := PenPhase.forming }
+⊢ False
+../../Probes.lean:512:2: error: Tactic `rfl` failed: The left-hand side
+  List (MergedBar ℕ)
+is not definitionally equal to the right-hand side
+  fun bars =>
+    ∃ b,
+      IsInclusionFree (bars ++ [b]) ∧
+        penOnlineState oldPenRule bars = some s ∧ penOnlineState oldPenRule (bars ++ [b]) = some t
+
+s t : PenOnlineState
+hst : allowed091 s t = true
+⊢ ∃ bars b,
+    IsInclusionFree (bars ++ [b]) ∧
+      penOnlineState oldPenRule bars = some s ∧ penOnlineState oldPenRule (bars ++ [b]) = some t
+../../Probes.lean:520:2: error: Expected type must not contain free variables
+  ∃ bars b,
+    IsInclusionFree (bars ++ [b]) ∧
+      penOnlineState oldPenRule bars = some s ∧ penOnlineState oldPenRule (bars ++ [b]) = some t
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:528:2: error: `simp` made no progress
+../../Probes.lean:536:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:544:2: error: `grind` failed
+case grind
+s t : PenOnlineState
+hst : allowed091 s t = true
+h :
+  ∀ (a : List (MergedBar ℕ)) (a_1 : MergedBar ℕ),
+    List.IsChain
+        (fun a b =>
+          (b.range.lo + 1 ≤ a.range.lo ∨ a.range.hi + 1 ≤ b.range.hi) ∧
+            (a.range.lo + 1 ≤ b.range.lo ∨ b.range.hi + 1 ≤ a.range.hi))
+        (a ++ [a_1]) →
+      penOnlineState oldPenRule a = some s → ¬penOnlineState oldPenRule (a ++ [a_1]) = some t
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] allowed091 s t = true
+    [prop] ∀ (a : List (MergedBar ℕ)) (a_1 : MergedBar ℕ),
+          List.IsChain
+              (fun a b =>
+                (b.range.lo + 1 ≤ a.range.lo ∨ a.range.hi + 1 ≤ b.range.hi) ∧
+                  (a.range.lo + 1 ≤ b.range.lo ∨ b.range.hi + 1 ≤ a.range.hi))
+              (a ++ [a_1]) →
+            penOnlineState oldPenRule a = some s → ¬penOnlineState oldPenRule (a ++ [a_1]) = some t
+  [eqc] True propositions
+    [prop] ∀ (a : List (MergedBar ℕ)) (a_1 : MergedBar ℕ),
+          List.IsChain
+              (fun a b =>
+                (b.range.lo + 1 ≤ a.range.lo ∨ a.range.hi + 1 ≤ b.range.hi) ∧
+                  (a.range.lo + 1 ≤ b.range.lo ∨ b.range.hi + 1 ≤ a.range.hi))
+              (a ++ [a_1]) →
+            penOnlineState oldPenRule a = some s → ¬penOnlineState oldPenRule (a ++ [a_1]) = some t
+  [eqc] Equivalence classes
+    [eqc] {true, allowed091 s t}
+  [ematch] E-matching patterns
+    [thm] List.IsChain.pairwise: [@List.IsChain #4 #3 #2]
+    [thm] List.IsChain.imp: [@List.IsChain #5 #4 #2, @List.IsChain _ #3 #2]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.isChain_cons_cons: [@List.IsChain #4 #3 (@List.cons _ #2 (@List.cons _ #1 #0))]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.IsChain.singleton: [@List.IsChain #2 #1 (@List.cons _ #0 (@List.nil _))]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.IsChain.nil: [@List.IsChain #1 #0 (@List.nil _)]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+    [thm] h: [@List.IsChain `[MergedBar
+           ℕ] `[fun a b =>
+           (b.range.lo + 1 ≤ a.range.lo ∨ a.range.hi + 1 ≤ b.range.hi) ∧
+             (a.range.lo + 1 ≤ b.range.lo ∨
+               b.range.hi + 1 ≤
+                 a.range.hi)] (@HAppend.hAppend `[List
+            (MergedBar
+              ℕ)] `[List
+            (MergedBar ℕ)] `[List (MergedBar ℕ)] `[instHAppendOfAppend] #3 (@List.cons `[MergedBar ℕ] #2 `[[]]))]
+    [thm] h: [@HAppend.hAppend `[List
+           (MergedBar
+             ℕ)] `[List
+           (MergedBar ℕ)] `[List (MergedBar ℕ)] `[instHAppendOfAppend] #3 (@List.cons `[MergedBar ℕ] #2 `[[]])]
+    [thm] h: [@penOnlineState `[ℕ] `[Nat.instLinearOrder] `[oldPenRule] (@HAppend.hAppend `[List
+            (MergedBar
+              ℕ)] `[List
+            (MergedBar
+              ℕ)] `[List
+            (MergedBar
+              ℕ)] `[instHAppendOfAppend] #3 (@List.cons `[MergedBar ℕ] #2 `[[]])) `[PenTiePolicy.preferEarlier]]
+../../Probes.lean:552:2: error: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached
+
+Note: Use `set_option maxHeartbeats <num>` to set the limit.
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.

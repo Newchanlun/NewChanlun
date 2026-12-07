@@ -1,0 +1,17 @@
+Chan.Defs.Alt.CutChain.increasing {n : ℕ} (self : CutChain n) : List.IsChain (fun x1 x2 => x1 < x2) self.marks
+Chan.Defs.Alt.CutChain.bounded {n : ℕ} (self : CutChain n) (i : ℕ) : i ∈ self.marks → i ≤ n
+Chan.Defs.Alt.NestedCuts.nested {n : ℕ} (self : NestedCuts n) (p : CutChain n × CutChain n) :
+  p ∈ self.rows.zip self.rows.tail → ∀ (j : ℕ), j ∈ p.snd.marks → j ∈ p.fst.marks
+Chan.Defs.Alt.Laminar (blocks : List (ℕ × ℕ)) : Prop
+Chan.Defs.Alt.MultiAddress {n : ℕ} (cuts : NestedCuts n) (i : Fin n) : List (Option ℕ)
+List.length_zip.{u_1, u_2} {α : Type u_1} {β : Type u_2} {l₁ : List α} {l₂ : List β} :
+  (l₁.zip l₂).length = min l₁.length l₂.length
+List.length_tail.{u_1} {α : Type u_1} {l : List α} : l.tail.length = l.length - 1
+List.length_map.{u_1, u_2} {α : Type u_1} {β : Type u_2} {as : List α} (f : α → β) : (List.map f as).length = as.length
+List.getElem?_map.{u_1, u_2} {α : Type u_1} {β : Type u_2} {f : α → β} {l : List α} {i : ℕ} :
+  (List.map f l)[i]? = Option.map f l[i]?
+List.findIdx?_eq_none_iff.{u_1} {α : Type u_1} {xs : List α} {p : α → Bool} :
+  List.findIdx? p xs = none ↔ ∀ (x : α), x ∈ xs → p x = false
+List.findIdx?_eq_some_iff_getElem.{u_1} {α : Type u_1} {xs : List α} {p : α → Bool} {i : ℕ} :
+  List.findIdx? p xs = some i ↔ ∃ h, p xs[i] = true ∧ ∀ (j : ℕ) (hji : j < i), ¬p xs[j] = true
+Nat.le_div_iff_mul_le {k x y : ℕ} (k0 : 0 < k) : x ≤ y / k ↔ x * k ≤ y
