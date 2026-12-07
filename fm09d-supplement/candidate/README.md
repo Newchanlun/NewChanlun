@@ -1,6 +1,10 @@
-# #2337 正文区准入表增补候选批次（R3，待非作者实物审复核）
+# #2337 正文区准入表增补候选批次（R4，待非作者实物审复核）
 
 基于 `origin/main`（`9e658f8ed2a578e534bd7bb80ae3526a41069411`）与冻结语料指纹 `b6a35574ed6db3625da6d18f4e11c8976874ba66b0e888362e1769483f0c0a0d`。规格沿用 `formal_math/sources/admit/SPEC.md`，现行 790 条准入表与两份钉选逐字节零改动。
+
+## R4 变更说明（回应 Astra R3 解析器阻断）
+
+- 统一 `find_missing_maintext.py` 的单行水平空白处理（`[^\S\r\n]`，覆盖全角空格 `U+3000`、制表符等且绝不跨行），并在 `FULL_CONTINUATION` 第二端显式允许正本博文路径前缀 `(?:(?:\./)?docs/chanlun/text/blog/)?`（仅配 `-第N课.md` 文件名，不放行非正本副本路径）；`--selftest` 扩至 17 组用例覆盖全角空格、正本路径前缀及对应跨课/跨行负例。重建后 `missing_lines.jsonl` 与 `supplement_candidate.jsonl` 仍与 R2/R3 逐字节完全一致。
 
 ## R3 变更说明（回应 Astra R2 两项阻断）
 

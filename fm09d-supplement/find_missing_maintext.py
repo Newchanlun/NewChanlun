@@ -37,20 +37,24 @@ PACK_C_DOC = "pack/fm10c/citations.jsonl"
 REQUIRED = {("018", 26): (REGISTER, PLAN), ("018", 36): (PACKS["pack/fm10c"], PACK_C_DOC)}
 # 接受既有课行简写、博文文件名和带课号的中文引用格式。续行号须有明确的同课分隔符；
 # 若分隔符后的数字本身又带冒号，那是下一条完整的课行引用。
+HWS = r"[^\S\r\n]"
+HWS_TICK = r"(?:[^\S\r\n]|`)"
+BLOG_DIR = r"(?:(?:\./)?docs/chanlun/text/blog/)"
 CITE = re.compile(
-    r"(?<![0-9A-Za-z_])(?:"
-    r"(?P<lesson>[01][0-9]{2})(?P<filename>-第[0-9]+课\.md)?\s*[:：]\s*"
-    r"|(?:第\s*)?(?P<chinese>[0-9]{1,3})\s*课[ `]*[:：]\s*)"
+    rf"(?<![0-9A-Za-z_])(?:"
+    rf"(?P<lesson>[01][0-9]{{2}})(?P<filename>-第[0-9]+课\.md)?{HWS}*[:：]{HWS}*"
+    rf"|(?:第{HWS}*)?(?P<chinese>[0-9]{{1,3}}){HWS}*课{HWS_TICK}*[:：]{HWS}*)"
     r"(?P<line>[0-9]{1,4})(?![0-9])"
 )
 CONTINUATION = re.compile(
-    r"[` ]*(?P<sep>[/／、–—~～至－-])[ `]*(?:[:：][ ]*)?"
-    r"(?P<line>[0-9]{1,4})(?![0-9]|\s*[:：.]|\s*[-－]\s*第|\s*课)"
+    rf"{HWS_TICK}*(?P<sep>[/／、–—~～至－-]){HWS_TICK}*(?:[:：]{HWS}*)?"
+    rf"(?P<line>[0-9]{{1,4}})(?![0-9]|{HWS}*[:：.]|{HWS}*[-－]{HWS}*第|{HWS}*课)"
 )
 FULL_CONTINUATION = re.compile(
-    r"[` ]*(?P<sep>[/／、–—~～至－-])[ `]*(?:"
-    r"(?P<lesson>[01][0-9]{2})(?P<filename>-第[0-9]+课\.md)?\s*[:：]\s*"
-    r"|(?:第\s*)?(?P<chinese>[0-9]{1,3})\s*课[ `]*[:：]\s*)"
+    rf"{HWS_TICK}*(?P<sep>[/／、–—~～至－-]){HWS_TICK}*(?:"
+    rf"(?:{BLOG_DIR})?(?P<lesson>[01][0-9]{{2}})(?P<filename>-第[0-9]+课\.md){HWS}*[:：]{HWS}*"
+    rf"|(?P<bare_lesson>[01][0-9]{{2}}){HWS}*[:：]{HWS}*"
+    rf"|(?:第{HWS}*)?(?P<chinese>[0-9]{{1,3}}){HWS}*课{HWS_TICK}*[:：]{HWS}*)"
     r"(?P<line>[0-9]{1,4})(?![0-9])"
 )
 RANGE_SEPARATORS = frozenset("–—~～至－-")
@@ -141,7 +145,7 @@ def references(text, corpus):
         while True:
             fmore = FULL_CONTINUATION.match(text, end)
             if fmore:
-                flesson = fmore["lesson"] or fmore["chinese"].zfill(3)
+                flesson = fmore["lesson"] or fmore["bare_lesson"] or fmore["chinese"].zfill(3)
                 if flesson == lesson and (not fmore["filename"] or corpus[lesson][0].endswith(lesson + fmore["filename"])):
                     last = int(fmore["line"])
                     if fmore["sep"] in RANGE_SEPARATORS and first <= last:
@@ -217,8 +221,16 @@ def selftest_references(corpus):
         ("033:24/054:56", {("033", 24), ("054", 56)}),
         ("033:24/54课", {("033", 24)}),
         ("033:24 至 033:30", {("033", n) for n in range(24, 31)}),
+        ("033:24\u3000至\u3000033:30", {("033", n) for n in range(24, 31)}),
+        ("033:24\u3000至\u3000054:58", {("033", 24), ("054", 58)}),
+        ("033:24\t至\t30", {("033", n) for n in range(24, 31)}),
         ("033:24 至 30", {("033", n) for n in range(24, 31)}),
         ("054-第54课.md:54 至 054-第54课.md:58", {("054", n) for n in range(54, 59)}),
+        ("docs/chanlun/text/blog/033-第33课.md:24 至 docs/chanlun/text/blog/033-第33课.md:30", {("033", n) for n in range(24, 31)}),
+        ("`docs/chanlun/text/blog/033-第33课.md:24`\u3000至\u3000`docs/chanlun/text/blog/033-第33课.md:30`", {("033", n) for n in range(24, 31)}),
+        ("docs/chanlun/text/blog/033-第33课.md:24 至 docs/chanlun/text/blog/054-第54课.md:58", {("033", 24), ("054", 58)}),
+        ("033:24/docs/chanlun/text/blog/054-第54课.md:56", {("033", 24), ("054", 56)}),
+        ("033:24\n- 033:30", {("033", 24), ("033", 30)}),
         ("033:24/033:26 至 033:30/32", {("033", n) for n in (24, 26, 27, 28, 29, 30, 32)}),
     ]
     for sample, expected in cases:
@@ -238,7 +250,7 @@ def main():
         corpus = load_corpus()
         selftest_references(corpus)
         if args.selftest:
-            print("解析器回归自检通过（9 组用例，含中文全限定范围与跨课不串行反例）")
+            print("解析器回归自检通过（17 组用例，含全角空格、正本路径前缀、中文课号范围与跨课/跨行负例）")
             return 0
         rows, stats = discover(corpus)
         actual = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8")

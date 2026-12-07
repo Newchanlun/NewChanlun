@@ -34,7 +34,7 @@ python3 -I fm09d-supplement/find_missing_maintext.py --selftest
 python3 -I fm09d-supplement/find_missing_maintext.py --check
 ```
 
-`--selftest` 验证范围与续行解析器的 9 组回归用例（含中文课号全限定范围 `第54课:54 至 54课:58` 与异课分隔 `033:24/54课:56`）。`--check` 只读，先跑同套解析器自检再逐字节比对重建结果；需要重写清单时改用 `--write`。本次 `--check` **退出 0**，报告 190 个引用文件、79 个缺录课行、247 处文件行，两个已知案例均由指定来源检出。现算语料指纹与 `CORPUS_FINGERPRINT` 相符：
+`--selftest` 验证范围与续行解析器的 17 组回归用例（含中文课号全限定范围 `第54课:54 至 54课:58`、全角空格 `033:24　至　033:30`、正本路径前缀 `docs/chanlun/text/blog/033-第33课.md:24 至 docs/chanlun/text/blog/033-第33课.md:30` 与跨课/跨行负例）。`--check` 只读，先跑同套解析器自检再逐字节比对重建结果；需要重写清单时改用 `--write`。本次 `--check` **退出 0**，报告 190 个引用文件、79 个缺录课行、247 处文件行，两个已知案例均由指定来源检出。现算语料指纹与 `CORPUS_FINGERPRINT` 相符：
 
 ```text
 b6a35574ed6db3625da6d18f4e11c8976874ba66b0e888362e1769483f0c0a0d
