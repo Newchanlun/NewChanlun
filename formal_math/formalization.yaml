@@ -1783,7 +1783,7 @@
       admit_id: null
       quote: "把次级别当线段，只能看成是比喻，严格的说法，线段只存在最低级别之下。"
   literal_lean_defs: []
-  history_revision: "主线建立一词一义术语表，对“扩展/扩张”、“次级别”、“Zn”（Z 走势段 / 震荡中轴 / 周线记号）、“底部”（走势类型版 / 分型版）与“线段”全部消歧并改名隔离。依 #2596，“底部”的走势类型版（108:14）落为 Chan.Defs.Signal.ConstructionOutcome、Chan.Defs.Signal.constructionOutcome? 与 Chan.Defs.Signal.inConstruction，三阶段（108:36）落为 Chan.Defs.Signal.Rhythm 与 Chan.Defs.Signal.rhythmAt?；这五个声明读的是以分解的观察起点为第一类买卖点的那一次构造。分型版（108:18）的区间与边沿在 Chan.Defs.Base.LocalFractal.range 与 Chan.Defs.Base.fractalEdge。"
+  history_revision: "主线建立一词一义术语表，对“扩展/扩张”、“次级别”、“Zn”（Z 走势段 / 震荡中轴 / 周线记号）、“底部”（走势类型版 / 分型版）与“线段”全部消歧并改名隔离。依 #2596，“底部”的走势类型版（108:14）落为 Chan.Defs.Signal.ConstructionOutcome、Chan.Defs.Signal.constructionOutcome? 与 Chan.Defs.Signal.inConstruction，三阶段（108:36）落为 Chan.Defs.Signal.Rhythm 与 Chan.Defs.Signal.rhythmAt?；两个枚举分别列出构造结局和走势阶段，三个函数只读取以分解的观察起点为第一类买卖点的那一次构造。分型版（108:18）的区间与边沿在 Chan.Defs.Base.LocalFractal.range 与 Chan.Defs.Base.fractalEdge。"
 
 - id: "B-28"
   title: "自称“完全数量化、毫无含糊”与“中阴测不准、不能唯一划定”并存"
