@@ -1259,6 +1259,14 @@ def test_t23_lake_check_streaming(repo, tmp):
     write_text(
         os.path.join(bin_dir, "lake"),
         "#!/usr/bin/env bash\n"
+        "if [ -n \"${STUB_BULK_BYTES:-}\" ]; then\n"
+        "  python3 -I -c 'import sys; n = int(sys.argv[1]); line = (\"x\" * 1023 + \"\\n\")\n"
+        "q, r = divmod(n, 1024)\n"
+        "for _ in range(q): sys.stdout.write(line)\n"
+        "if r: sys.stdout.write(\"y\" * r)\n"
+        "sys.stdout.flush()' \"$STUB_BULK_BYTES\"\n"
+        "  exit \"${STUB_EXIT:-0}\"\n"
+        "fi\n"
         "printf '  step1\\\\raw %%s 100%%  \\n'\n"
         "if [ -n \"${STUB_PID_FILE:-}\" ]; then\n"
         "  printf '%s\\n' \"$$\" > \"${STUB_PID_FILE}.tmp\"\n"
@@ -1310,10 +1318,15 @@ def test_t23_lake_check_streaming(repo, tmp):
     try:
         first = read_line_with_timeout(p1.stdout)
         assert first == "[lake check]   step1\\raw %s 100%  \n", f"T23 首行未实时流式输出或被转义: {first!r}"
-        assert p1.poll() is None, "T23 断言实时性失效：读到首行前进程已退出"
-        assert os.path.isfile(log1) and "  step1\\raw %s 100%  \n" in open(log1, encoding="utf-8").read(), (
-            "T23 首行未实时落盘到 --log"
-        )
+        end_log = time.monotonic() + 5.0
+        log_ready = False
+        while time.monotonic() < end_log:
+            if os.path.isfile(log1) and "  step1\\raw %s 100%  \n" in open(log1, encoding="utf-8").read():
+                log_ready = True
+                break
+            time.sleep(0.02)
+        assert p1.poll() is None, "T23 断言实时性失效：双端收到首行前进程已退出"
+        assert log_ready, "T23 首行未在阻塞期内实时落盘到 --log"
         write_text(gate1, "go\n")
         rest_out, err1 = p1.communicate(timeout=10)
     finally:
@@ -1391,6 +1404,30 @@ def test_t23_lake_check_streaming(repo, tmp):
         env=make_env({"STUB_TAIL": "plain-line\n", "STUB_EXIT": "7"}),
     )
     assert p6.returncode == 7 and "plain-line\n" in p6.stdout, f"T23 无 --log 路径异常: rc={p6.returncode}\n{p6.stdout}"
+
+    # 子例 7：stdout 读端提前关闭且输出 2 MiB，不得反向 SIGPIPE 截断 --log 或改写上游非零退出码。
+    for label, stub_exit, expect_exact in (("rc42", "42", 42), ("rc0", "0", None)):
+        log7 = os.path.join(tmp, f"stream-closed-stdout-{label}.log")
+        r_fd, w_fd = os.pipe()
+        os.close(r_fd)
+        try:
+            p7 = subprocess.run(
+                ["bash", script, "--repo", stub_repo, "--base", base, "--head", base,
+                 "--packages", pkg_dir, "--log", log7],
+                stdout=w_fd, stderr=subprocess.PIPE,
+                env=make_env({"STUB_BULK_BYTES": "2048000", "STUB_EXIT": stub_exit}),
+                timeout=30,
+            )
+        finally:
+            os.close(w_fd)
+        got_size = os.path.getsize(log7) if os.path.isfile(log7) else -1
+        assert got_size == 2_048_000, f"T23({label}) stdout 关闭后日志被截断: {got_size}/2048000"
+        if expect_exact is not None:
+            assert p7.returncode == expect_exact, (
+                f"T23({label}) stdout 关闭后未保留原退出码 {expect_exact}，实际 {p7.returncode}"
+            )
+        else:
+            assert p7.returncode != 0, f"T23({label}) run_cmd=0 且 stdout 关闭时应 fail-loud 退非零"
 
 
 def main(argv):
