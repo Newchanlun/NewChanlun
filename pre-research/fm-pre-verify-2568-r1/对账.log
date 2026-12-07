@@ -1,0 +1,169 @@
+去向表 127 Counter({('fm-pre-2556-div', '公开'): 80, ('fm-pre-2556-div', '私有'): 36, ('fm-pre-2556-audit', '公开'): 11})
+差异 Research2556.Part1.c2_eq_c4_of_trendStart_ge Chan.Proofs.DivergenceLimitsExtremeRef.c2_eq_c4_of_trendStart_ge 陈述一致 --- 
+ +++ 
+ @@ -31,23 +31,12 @@
+  trendStart  h  side  w  :=  by -have -hmin -: -min -trendStart -w.earlier.first -= -w.earlier.first -:= -Nat.min_eq_right -hge  apply  Bool.eq_iff_iff.mpr  refine  ⟨c4_imp_c2  trendStart  h
+差异 Research2556.Part2.confirmedCaseWith_prevStart_never_internal Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_prevStart_never_internal 陈述一致 --- 
+ +++ 
+ @@ -115,69 +115,109 @@
+  guard]  at  heq  |  true  => -have -hcd_false -: -(match +simp +only +[hgd, +guard, +↓reduceIte, +pure] +at +heq +cases +hz +:  (sameScope  f.stage  since +h.length).getLast? +with +| +none +=> +rw +[hz] +at +heq; +cases +heq +| +some +z +=> +rw +[hz] +at +heq; +dsimp +only +at +heq +cases +hrev +: +(sameScope +f.stage +since  h.length).reverse  with  | -_ -:: -prev -:: -_ -=> -ConsolDiv -rule -analyse -depth -prev.start -h -side -spec -mode -| -_ -=> -false) -= -false -:= -by -cases -hrev -: -(sameScope -f.stage -since -h.length).reverse -with -|  nil  => -rfl +simp +only +[hrev] +at +heq +exact +confirmedCaseSuffix_false_ne_internal +rule +analyse +depth +since +h +tail +side +spec +mode +g +z +heq  |  cons  z1  rest1  =>  cases  rest1  with  |  nil  => -rfl +simp +only +[hrev] +at +heq +exact +confirmedCaseSuffix_false_ne_internal +rule +analyse +depth +since +h +tail +side +spec +mode +g +z +heq  |  cons  prev  rest2  =>  have @@ -196,12 +236,28 @@
+  :=  consolWindowPair_of_length_ge_two  f  prev.start  side  hlen +have +hcd +: +ConsolDiv +rule +analyse +depth +prev.start +h +side +spec +mode += +false +:= +by  unfold  ConsolDiv  consolWindows  rw  [hf]  simp @@ -209,49 +265,14 @@
+  [Option.any_some]  rw  [hpair]  rfl  simp  only -[hgd, -guard, -↓reduceIte, -pure] -at -heq -cases -hz -: -(sameScope -f.stage -since -h.length).getLast? -with -| -none -=> -rw -[hz] -at -heq; -cases -heq -| -some -z -=> -rw -[hz] -at -heq; -dsimp -only -at -heq -rw -[hcd_false] +[hrev, +hcd]  at  heq  exact  confirmedCaseSuffix_false_ne_internal  rule  analyse
+差异 Research2556.Part4.wit_gap_ladder_never_seeds ChanTest.Fm2556NestedAndLimitsWitnesses.wit_gap_ladder_never_seeds 陈述一致 --- 
+ +++ 
+ @@ -250,13 +250,13 @@
+  +  1)  *  10  :=  by -ring +linarith  _  ≤  _  :=  le_max_right  _
+差异 Audit2556.Poly.alternatingJoined ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined 查差异 --- 
+ +++ 
+ @@ -1,13 +1,14 @@
+  theorem  alternatingJoined  :  (steps.zip  steps.tail).all  (fun -(a,b) +(a, +b)  =>  a.dir  !=  b.dir  &&  a.exit @@ -19,13 +20,15 @@
+  b.source.first)  =  true  ∧  z.core  = -⟨18,22,by +⟨18, +22, +by  decide⟩  ∧  progresses  h  w.earlier  .up
+差异 Audit2556.unboundedDepthUniform ChanTest.Fm2556NestedAndLimitsWitnesses.unboundedDepthUniform 陈述一致 --- 
+ +++ 
+ @@ -37,44 +37,45 @@
+  constructor  ·  intro  k  simp  [clockOne, -geometricClock] -rfl +geometricClock, +emptyDecomp]  ·  intro  x  _  n  k  id  _  refine -⟨n+1, +⟨n ++ +1,  Nat.lt_succ_self  _,  le_rfl,  Or.inl  ?_⟩  have  he  :  (prefixOf  x -(n+1)).isEmpty +(n ++ +1)).isEmpty  =  false  :=  by  simp  [prefixOf]  simp  [completeNonEmpty,  clockOne,  he, -geometricClock] -intro -hab; -cases -hab +geometricClock, +oneSegDecomp]
+其余定理（含证明体）在命名空间和空白归一后相同： 122
+源/目的辅助声明数 296 296
+辅助差异 Audit2556.clockOne
+ChanTest.Fm2556NestedAndLimitsWitnesses.clockOne --- 
+ +++ 
+ @@ -17,5 +17,7 @@
+  then  0  else -3^k) +3 +^ +k)  0)
+辅助差异 Audit2556.P25.spec
+ChanTest.Fm2556InternalBranchWitnesses.P25.spec --- 
+ +++ 
+ @@ -12,7 +12,9 @@
+  ForceSpec  :=  ⟨⟨a, -⟨10,11,by +⟨10, +11, +by  decide⟩,  none,  ha⟩,
+ChanTest.Fm2556InternalBranchWitnesses.P21.spec --- 
+ +++ 
+ @@ -12,7 +12,9 @@
+  ForceSpec  :=  ⟨⟨a, -⟨10,11,by +⟨10, +11, +by  decide⟩,  none,  ha⟩,
+辅助差异 Audit2556.P25.entire
+ChanTest.Fm2556InternalBranchWitnesses.P25.entire --- 
+ +++ 
+ @@ -1,8 +1,12 @@
+  def  entire +: +ForceSpec  :=  spec -⟨3,7,by +⟨3, +7, +by  decide⟩  (by  decide)
+ChanTest.Fm2556InternalBranchWitnesses.P21.entire --- 
+ +++ 
+ @@ -1,8 +1,12 @@
+  def  entire +: +ForceSpec  :=  spec -⟨3,7,by +⟨3, +7, +by  decide⟩  (by  decide)
+辅助差异 Audit2556.P25.single
+ChanTest.Fm2556InternalBranchWitnesses.P25.single --- 
+ +++ 
+ @@ -1,8 +1,12 @@
+  def  single +: +ForceSpec  :=  spec -⟨6,7,by +⟨6, +7, +by  decide⟩  (by  decide)
+ChanTest.Fm2556InternalBranchWitnesses.P21.single --- 
+ +++ 
+ @@ -1,8 +1,12 @@
+  def  single +: +ForceSpec  :=  spec -⟨6,7,by +⟨6, +7, +by  decide⟩  (by  decide)
+辅助差异 Audit2556.P21.spec
+ChanTest.Fm2556InternalBranchWitnesses.P25.spec --- 
+ +++ 
+ @@ -12,7 +12,9 @@
+  ForceSpec  :=  ⟨⟨a, -⟨10,11,by +⟨10, +11, +by  decide⟩,  none,  ha⟩,
+ChanTest.Fm2556InternalBranchWitnesses.P21.spec --- 
+ +++ 
+ @@ -12,7 +12,9 @@
+  ForceSpec  :=  ⟨⟨a, -⟨10,11,by +⟨10, +11, +by  decide⟩,  none,  ha⟩,
+辅助差异 Audit2556.P21.entire
+ChanTest.Fm2556InternalBranchWitnesses.P25.entire --- 
+ +++ 
+ @@ -1,8 +1,12 @@
+  def  entire +: +ForceSpec  :=  spec -⟨3,7,by +⟨3, +7, +by  decide⟩  (by  decide)
+ChanTest.Fm2556InternalBranchWitnesses.P21.entire --- 
+ +++ 
+ @@ -1,8 +1,12 @@
+  def  entire +: +ForceSpec  :=  spec -⟨3,7,by +⟨3, +7, +by  decide⟩  (by  decide)
+辅助差异 Audit2556.P21.single
+ChanTest.Fm2556InternalBranchWitnesses.P25.single --- 
+ +++ 
+ @@ -1,8 +1,12 @@
+  def  single +: +ForceSpec  :=  spec -⟨6,7,by +⟨6, +7, +by  decide⟩  (by  decide)
+ChanTest.Fm2556InternalBranchWitnesses.P21.single --- 
+ +++ 
+ @@ -1,8 +1,12 @@
+  def  single +: +ForceSpec  :=  spec -⟨6,7,by +⟨6, +7, +by  decide⟩  (by  decide)
+辅助差异 Audit2556.Poly.h
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.h --- 
+ +++ 
+ @@ -4,4 +4,11 @@
+  List  ℚ  := -[0,10,8,25,18,22,18,19] +[0, +10, +8, +25, +18, +22, +18, +19]
+辅助差异 Audit2556.Poly.t0
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.t0 --- 
+ +++ 
+ @@ -4,7 +4,7 @@
+  Seg  ℚ  := -mkSeg2 +mkSegP  .up  0  10
+辅助差异 Audit2556.Poly.t1
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.t1 --- 
+ +++ 
+ @@ -4,7 +4,7 @@
+  Seg  ℚ  := -mkSeg2 +mkSegP  .down  8  10
+辅助差异 Audit2556.Poly.t2
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.t2 --- 
+ +++ 
+ @@ -4,7 +4,7 @@
+  Seg  ℚ  := -mkSeg2 +mkSegP  .up  8  25
+辅助差异 Audit2556.Poly.t3
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.t3 --- 
+ +++ 
+ @@ -4,7 +4,7 @@
+  Seg  ℚ  := -mkSeg2 +mkSegP  .down  18  25
+辅助差异 Audit2556.Poly.t4
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.t4 --- 
+ +++ 
+ @@ -4,7 +4,7 @@
+  Seg  ℚ  := -mkSeg2 +mkSegP  .up  18  22
+辅助差异 Audit2556.Poly.t5
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.t5 --- 
+ +++ 
+ @@ -4,7 +4,7 @@
+  Seg  ℚ  := -mkSeg2 +mkSegP  .down  18  22
+辅助差异 Audit2556.Poly.t6
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.t6 --- 
+ +++ 
+ @@ -4,7 +4,7 @@
+  Seg  ℚ  := -mkSeg2 +mkSegP  .up  18  19
+辅助差异 Audit2556.Poly.steps
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.steps --- 
+ +++ 
+ @@ -1,4 +1,14 @@
+  def  steps +: +List +(Seg +ℚ)  := -[t0,t1,t2,t3,t4,t5,t6] +[t0, +t1, +t2, +t3, +t4, +t5, +t6]
+辅助差异 Audit2556.Poly.z
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.z --- 
+ +++ 
+ @@ -4,8 +4,14 @@
+  Center  ℚ  := -⟨2,t2,t3,t4,[t5],by -decide,by +⟨2, +t2, +t3, +t4, +[t5], +by +decide, +by  intro  s  hs;
+辅助差异 Audit2556.Poly.w
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.w --- 
+ +++ 
+ @@ -3,8 +3,16 @@
+  :  ForceWindow  := -⟨⟨0,2,by -decide⟩,t6.source,some -(⟨2,6,by -decide⟩,z.core),by +⟨⟨0, +2, +by +decide⟩, +t6.source, +some +(⟨2, +6, +by +decide⟩, +z.core), +by  decide⟩
+辅助差异 Audit2556.Replay2479.finA_W1
+ChanTest.Fm2556Replay2479Witnesses.finA_W1 --- 
+ +++ 
+ @@ -45,9 +45,9 @@
+  intro  i  hi -hge -hle -hseed +_hge +_hle +_hseed  have  :  i
+辅助差异 Audit2556.Replay2479.finB_W1
+ChanTest.Fm2556Replay2479Witnesses.finB_W1 --- 
+ +++ 
+ @@ -39,9 +39,9 @@
+  intro  i  hi -hge -hle -hseed +_hge +_hle +_hseed  have  :  i
+辅助差异 Audit2556.Replay2479.finA_W3
+ChanTest.Fm2556Replay2479Witnesses.finA_W3 --- 
+ +++ 
+ @@ -45,9 +45,9 @@
+  intro  i  hi -hge -hle -hseed +_hge +_hle +_hseed  have  :  i
+辅助差异 Audit2556.Replay2479.finB_W3
+ChanTest.Fm2556Replay2479Witnesses.finB_W3 --- 
+ +++ 
+ @@ -39,9 +39,9 @@
+  intro  i  hi -hge -hle -hseed +_hge +_hle +_hseed  have  :  i
+辅助可见性 Research2556.Part2.confirmedCaseSuffix [('Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseSuffix', '私有')]
+辅助可见性 Research2556.Part4.mkTrivialSeg [('ChanTest.Fm2556NestedAndLimitsWitnesses.mkTrivialSeg', '公开')]
+辅助可见性 Research2556.Part4.emptyDecomp [('ChanTest.Fm2556NestedAndLimitsWitnesses.emptyDecomp', '公开')]
+辅助可见性 Research2556.Part4.oneSegDecomp [('ChanTest.Fm2556NestedAndLimitsWitnesses.oneSegDecomp', '公开')]
+辅助可见性 Research2556.Part4.altSegAt [('ChanTest.Fm2556NestedAndLimitsWitnesses.altSegAt', '公开')]
+辅助可见性 Research2556.Part4.altSteps [('ChanTest.Fm2556NestedAndLimitsWitnesses.altSteps', '公开')]
+辅助可见性 Research2556.Part4.altStage0 [('ChanTest.Fm2556NestedAndLimitsWitnesses.altStage0', '公开')]
+与源码正文一致的辅助声明 274
+全限定名 52 ['Chan.Defs.Alt.Seg', 'Chan.Defs.Center.CanSeedCenter', 'Chan.Defs.Dynamics.ConsolDiv', 'Chan.Defs.Dynamics.ConsolDivRepeat', 'Chan.Defs.Dynamics.DivGeometry.confirmedCase?', 'Chan.Defs.Dynamics.DivGeometry.passes', 'Chan.Defs.Dynamics.DivGeometry.trendWindow?', 'Chan.Defs.Dynamics.DivSegment', 'Chan.Defs.Dynamics.ForceWindow', 'Chan.Defs.Dynamics.MakesNewExtreme', 'Chan.Defs.Dynamics.NestedDivChain', 'Chan.Defs.Dynamics.SmallDivTriggersBigTurn', 'Chan.Defs.Dynamics.SpanWithin', 'Chan.Defs.Dynamics.StrictNestedDivChain', 'Chan.Defs.Dynamics.TurnWithoutSameLevelDiv', 'Chan.Defs.Dynamics.divJudge', 'Chan.Defs.Level.carryNineRule', 'Chan.Defs.Limits.BoundedTerminationSpec', 'Chan.Defs.Signal.firstExit', 'Chan.Defs.Signal.firstPoint', 'Chan.Hypotheses.LivenessHyp', 'Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth', 'Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer', 'Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform', 'Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge', 'Chan.Proofs.DivergenceLimitsBoundedTerm.HasDisjointStepsFrom', 'Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone', 'Chan.Proofs.DivergenceLimitsBoundedTerm.maxUpTo', 'Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main', 'Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind', 'Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith', 'Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_earlierOnly_eq', 'Chan.Proofs.DivergenceLimitsExtremeRef.passesWith', 'Chan.Proofs.DivergenceLimitsExtremeRef.passesWith_earlierOnly_eq', 'Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore', 'Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end', 'Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode', 'Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith', 'Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq', 'Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain', 'Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy', 'Chan.Proofs.DivergenceLimitsNestedRightEnd.StrictPinnedNestedDivChain', 'Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith', 'Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq', 'Chan.Proofs.DivergenceLimitsNestedRightEnd.rightEndCheck', 'Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith', 'Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith_unconstrained_eq', 'Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire', 'Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith', 'Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith_unwired_eq', 'ChanTest.Fm2556ExtremeRefWitnesses.wit_c3_noncausal_future_cover', 'ChanTest.Fm2556NestedAndLimitsWitnesses.unboundedDepthUniform']

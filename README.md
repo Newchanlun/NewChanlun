@@ -41,7 +41,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-2557-land` | 5 | 0 | 76956 |
 | `fm-pre-2557-rework` | 12 | 1 | 114947 |
 | `fm-pre-2557-rework2` | 16 | 1 | 220569 |
-| `fm-pre-2558-decl` | 20 | 3 | 58532 |
+| `fm-pre-2558-decl` | 20 | 3 | 58793 |
 | `fm-pre-2558-refute` | 5 | 0 | 21083 |
 | `fm-pre-2559-ledger` | 12 | 0 | 193872 |
 | `fm-pre-2560-audit` | 45 | 15 | 380322 |
@@ -77,6 +77,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-verify-2563` | 18 | 4 | 198366 |
 | `fm-pre-verify-2563-r2` | 17 | 3 | 149963 |
 | `fm-pre-verify-2563-r3` | 24 | 2 | 357874 |
+| `fm-pre-verify-2568-r1` | 39 | 4 | 449786 |
 | `fm33-pre-079-check` | 58 | 48 | 583856 |
 | `fm33-pre-079-figread` | 1 | 0 | 7365 |
 | `fm33-pre-081-check` | 95 | 79 | 772509 |
@@ -105,4 +106,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **11456** | **7538** | **107757740** |
+| **TOTAL** | **11495** | **7542** | **108207787** |

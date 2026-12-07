@@ -1,0 +1,826 @@
+DivergenceLimitsBoundedTerm.lean:10 formal_math/verification/runner/run.py
+DivergenceLimitsBoundedTerm.lean:10 Chan.Proofs.*
+DivergenceLimitsBoundedTerm.lean:10 ChanTest.*
+DivergenceLimitsBoundedTerm.lean:10 Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform
+DivergenceLimitsBoundedTerm.lean:10 Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer
+DivergenceLimitsBoundedTerm.lean:10 Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth
+DivergenceLimitsBoundedTerm.lean:10 Chan.Proofs.DivergenceLimitsBoundedTerm.maxUpTo
+DivergenceLimitsBoundedTerm.lean:10 Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone
+DivergenceLimitsBoundedTerm.lean:10 Chan.Proofs.DivergenceLimitsBoundedTerm.HasDisjointStepsFrom
+DivergenceLimitsBoundedTerm.lean:10 Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge
+DivergenceLimitsBoundedTerm.lean:10 Chan/Defs/
+DivergenceLimitsBoundedTerm.lean:10 Chan.Defs.Limits.BoundedTerminationSpec
+DivergenceLimitsBoundedTerm.lean:10 pending
+DivergenceLimitsBoundedTerm.lean:10 pending
+DivergenceLimitsBoundedTerm.lean:10 ChanTest.Fm2556NestedAndLimitsWitnesses
+DivergenceLimitsBoundedTerm.lean:10 t3_of_liveness_and_cap_bridge
+DivergenceLimitsBoundedTerm.lean:10 t2_of_all_layer_liveness_and_cap_bridge
+DivergenceLimitsBoundedTerm.lean:10 StepsMonotone
+DivergenceLimitsBoundedTerm.lean:10 CarryCapBridge
+DivergenceLimitsBoundedTerm.lean:10 CarryCapBridge
+DivergenceLimitsBoundedTerm.lean:10 Chan.Defs.Level.carryNineRule
+DivergenceLimitsBoundedTerm.lean:10 joined_alt_four_must_seed
+DivergenceLimitsBoundedTerm.lean:10 firstSeedFrom
+DivergenceLimitsBoundedTerm.lean:10 CarryCapBridge
+DivergenceLimitsBoundedTerm.lean:54 Chan.Defs.Limits.BoundedTerminationSpec
+DivergenceLimitsBoundedTerm.lean:54 Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main
+DivergenceLimitsBoundedTerm.lean:63 boundFn : Nat → Nat
+DivergenceLimitsBoundedTerm.lean:63 Chan.Defs.Limits.BoundedTerminationSpec
+DivergenceLimitsBoundedTerm.lean:63 Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform
+DivergenceLimitsBoundedTerm.lean:63 Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main
+DivergenceLimitsBoundedTerm.lean:76 depth
+DivergenceLimitsBoundedTerm.lean:76 Chan.Defs.Limits.BoundedTerminationSpec
+DivergenceLimitsBoundedTerm.lean:76 Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform
+DivergenceLimitsBoundedTerm.lean:76 Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main
+DivergenceLimitsBoundedTerm.lean:89 Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform
+DivergenceLimitsBoundedTerm.lean:89 Chan.Defs.Limits.BoundedTerminationSpec
+DivergenceLimitsBoundedTerm.lean:101 fun _ => bound
+DivergenceLimitsBoundedTerm.lean:110 depth
+DivergenceLimitsBoundedTerm.lean:110 BoundedTerminationAtDepth ... depth ... (boundFn depth)
+DivergenceLimitsBoundedTerm.lean:124 depth
+DivergenceLimitsBoundedTerm.lean:124 bound
+DivergenceLimitsBoundedTerm.lean:138 pending
+DivergenceLimitsBoundedTerm.lean:138 d₀
+DivergenceLimitsBoundedTerm.lean:138 d.depth = d₀
+DivergenceLimitsBoundedTerm.lean:138 boundFn d₀ = bound
+DivergenceLimitsBoundedTerm.lean:138 d₀
+DivergenceLimitsBoundedTerm.lean:174 f : Nat → Nat
+DivergenceLimitsBoundedTerm.lean:174 [0, k]
+DivergenceLimitsBoundedTerm.lean:192 pending
+DivergenceLimitsBoundedTerm.lean:192 d.depth ≤ K
+DivergenceLimitsBoundedTerm.lean:192 boundFn
+DivergenceLimitsBoundedTerm.lean:192 maxUpTo boundFn K
+DivergenceLimitsBoundedTerm.lean:192 ChanTest.Fm2556NestedAndLimitsWitnesses.unboundedDepthUniform
+DivergenceLimitsBoundedTerm.lean:212 d₀
+DivergenceLimitsBoundedTerm.lean:212 steps
+DivergenceLimitsBoundedTerm.lean:212 steps
+DivergenceLimitsBoundedTerm.lean:212 Chan.Defs.Limits.BoundedTerminationSpec
+DivergenceLimitsBoundedTerm.lean:212 Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main
+DivergenceLimitsBoundedTerm.lean:220 xs
+DivergenceLimitsBoundedTerm.lean:220 k
+DivergenceLimitsBoundedTerm.lean:220 s.source.last + 1 ≤ next.source.first
+DivergenceLimitsBoundedTerm.lean:220 n
+DivergenceLimitsBoundedTerm.lean:235 d₀
+DivergenceLimitsBoundedTerm.lean:235 Chan.Hypotheses.LivenessHyp
+DivergenceLimitsBoundedTerm.lean:235 L
+DivergenceLimitsBoundedTerm.lean:235 Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone
+DivergenceLimitsBoundedTerm.lean:235 K
+DivergenceLimitsBoundedTerm.lean:235 n
+DivergenceLimitsBoundedTerm.lean:235 m ∈ [n, n + K * (L + 1)]
+DivergenceLimitsBoundedTerm.lean:235 m
+DivergenceLimitsBoundedTerm.lean:235 K
+DivergenceLimitsBoundedTerm.lean:235 n
+DivergenceLimitsBoundedTerm.lean:269 x
+DivergenceLimitsBoundedTerm.lean:269 n < m
+DivergenceLimitsBoundedTerm.lean:269 id
+DivergenceLimitsBoundedTerm.lean:269 n
+DivergenceLimitsBoundedTerm.lean:269 id
+DivergenceLimitsBoundedTerm.lean:269 m
+DivergenceLimitsBoundedTerm.lean:269 d₀
+DivergenceLimitsBoundedTerm.lean:269 K
+DivergenceLimitsBoundedTerm.lean:269 id
+DivergenceLimitsBoundedTerm.lean:269 m
+DivergenceLimitsBoundedTerm.lean:269 Chan.Defs.Level.carryNineRule
+DivergenceLimitsBoundedTerm.lean:269 Chan.Defs.Limits.BoundedTerminationSpec
+DivergenceLimitsBoundedTerm.lean:269 Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main
+DivergenceLimitsBoundedTerm.lean:283 1 ≤ K
+DivergenceLimitsBoundedTerm.lean:283 d₀
+DivergenceLimitsBoundedTerm.lean:283 Chan.Hypotheses.LivenessHyp
+DivergenceLimitsBoundedTerm.lean:283 Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone
+DivergenceLimitsBoundedTerm.lean:283 Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge
+DivergenceLimitsBoundedTerm.lean:283 d₀
+DivergenceLimitsBoundedTerm.lean:283 K * (L + 1)
+DivergenceLimitsBoundedTerm.lean:283 CarryCapBridge
+DivergenceLimitsBoundedTerm.lean:307 d
+DivergenceLimitsBoundedTerm.lean:307 1 ≤ K d
+DivergenceLimitsBoundedTerm.lean:307 StepsMonotone
+DivergenceLimitsBoundedTerm.lean:307 CarryCapBridge
+DivergenceLimitsBoundedTerm.lean:307 fun d => K d * (L d + 1)
+DivergenceLimitsBoundedTerm.lean:307 CarryCapBridge
+DivergenceLimitsBoundedTerm.lean:325 p₀ < p₁ ∧ p₂ < p₁ ∧ p₂ < p₃ ∧ p₄ < p₃
+DivergenceLimitsBoundedTerm.lean:325 max (max p₀ p₂) p₂ ≤ min (min p₁ p₁) p₃
+DivergenceLimitsBoundedTerm.lean:325 max (max p₂ p₂) p₄ ≤ min (min p₁ p₃) p₃
+DivergenceLimitsBoundedTerm.lean:325 firstSeedFrom
+DivergenceLimitsBoundedTerm.lean:325 CarryCapBridge
+DivergenceLimitsExtremeRef.lean:7 formal_math/verification/runner/run.py
+DivergenceLimitsExtremeRef.lean:7 Chan.Proofs.*
+DivergenceLimitsExtremeRef.lean:7 ChanTest.*
+DivergenceLimitsExtremeRef.lean:7 Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind
+DivergenceLimitsExtremeRef.lean:7 Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith
+DivergenceLimitsExtremeRef.lean:7 Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+DivergenceLimitsExtremeRef.lean:7 Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore
+DivergenceLimitsExtremeRef.lean:7 Chan/Defs/
+DivergenceLimitsExtremeRef.lean:7 Chan.Defs.Dynamics.MakesNewExtreme
+DivergenceLimitsExtremeRef.lean:7 037:20
+DivergenceLimitsExtremeRef.lean:7 C3 → C1
+DivergenceLimitsExtremeRef.lean:7 C2 → C1
+DivergenceLimitsExtremeRef.lean:7 C4 → C2
+DivergenceLimitsExtremeRef.lean:7 C2 → C3
+DivergenceLimitsExtremeRef.lean:7 C4 → C3
+DivergenceLimitsExtremeRef.lean:7 C1 = C3
+DivergenceLimitsExtremeRef.lean:7 C2 = C4
+DivergenceLimitsExtremeRef.lean:7 C2 = C3
+DivergenceLimitsExtremeRef.lean:7 Chan.Defs.Signal.firstExit
+DivergenceLimitsExtremeRef.lean:7 ChanTest.Fm2556ExtremeRefWitnesses
+DivergenceLimitsExtremeRef.lean:48 Chan.Defs.Dynamics.MakesNewExtreme
+DivergenceLimitsExtremeRef.lean:48 .earlierOnly
+DivergenceLimitsExtremeRef.lean:48 Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_earlierOnly_eq
+DivergenceLimitsExtremeRef.lean:53 w.earlier
+DivergenceLimitsExtremeRef.lean:53 Chan.Defs.Dynamics.MakesNewExtreme
+DivergenceLimitsExtremeRef.lean:55 [w.earlier.first, w.later.first]
+DivergenceLimitsExtremeRef.lean:57 w.earlier
+DivergenceLimitsExtremeRef.lean:57 anchor.1
+DivergenceLimitsExtremeRef.lean:59 [min trendStart w.earlier.first, w.later.first]
+DivergenceLimitsExtremeRef.lean:63 Chan.Defs.Dynamics.MakesNewExtreme
+DivergenceLimitsExtremeRef.lean:63 .earlierOnly
+DivergenceLimitsExtremeRef.lean:63 Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_earlierOnly_eq
+DivergenceLimitsExtremeRef.lean:63 trendStart
+DivergenceLimitsExtremeRef.lean:63 .sinceTrendStart
+DivergenceLimitsExtremeRef.lean:85 Chan.Defs.Dynamics.DivGeometry.passes
+DivergenceLimitsExtremeRef.lean:85 .earlierOnly
+DivergenceLimitsExtremeRef.lean:85 Chan.Proofs.DivergenceLimitsExtremeRef.passesWith_earlierOnly_eq
+DivergenceLimitsExtremeRef.lean:94 .earlierOnly
+DivergenceLimitsExtremeRef.lean:94 Chan.Defs.Dynamics.MakesNewExtreme
+DivergenceLimitsExtremeRef.lean:99 .earlierOnly
+DivergenceLimitsExtremeRef.lean:99 Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+DivergenceLimitsExtremeRef.lean:99 Chan.Defs.Dynamics.DivGeometry.passes
+DivergenceLimitsExtremeRef.lean:106 samples
+DivergenceLimitsExtremeRef.lean:106 bounds?
+DivergenceLimitsExtremeRef.lean:106 MakesNewExtreme
+DivergenceLimitsExtremeRef.lean:292 Chan.Defs.Dynamics.SpanWithin a₁ a₂
+DivergenceLimitsExtremeRef.lean:292 a₂
+DivergenceLimitsExtremeRef.lean:292 Chan.Defs.Dynamics.MakesNewExtreme
+DivergenceLimitsExtremeRef.lean:292 a₁
+DivergenceLimitsExtremeRef.lean:309 .earlierAndCover
+DivergenceLimitsExtremeRef.lean:309 .earlierOnly
+DivergenceLimitsExtremeRef.lean:317 .betweenSegments
+DivergenceLimitsExtremeRef.lean:317 .earlierOnly
+DivergenceLimitsExtremeRef.lean:326 .sinceTrendStart
+DivergenceLimitsExtremeRef.lean:326 .betweenSegments
+DivergenceLimitsExtremeRef.lean:337 [w.earlier.first, w.later.first]
+DivergenceLimitsExtremeRef.lean:354 [min trendStart w.earlier.first, w.later.first]
+DivergenceLimitsExtremeRef.lean:376 w.anchor = none
+DivergenceLimitsExtremeRef.lean:383 w.earlier.first ≤ trendStart
+DivergenceLimitsExtremeRef.lean:396 w.earlier.first < w.later.first
+DivergenceLimitsExtremeRef.lean:396 Chan.Defs.Dynamics.DivGeometry.progresses h w.later side = true
+DivergenceLimitsExtremeRef.lean:396 [w.earlier.first, w.later.first]
+DivergenceLimitsExtremeRef.lean:396 w.later.first - 1
+DivergenceLimitsExtremeRef.lean:459 cov
+DivergenceLimitsExtremeRef.lean:459 [w.earlier.first, w.later.first]
+DivergenceLimitsExtremeRef.lean:459 w.earlier
+DivergenceLimitsExtremeRef.lean:459 cov
+DivergenceLimitsExtremeRef.lean:504 [min trendStart w.earlier.first, w.later.first]
+DivergenceLimitsExtremeRef.lean:504 w.earlier
+DivergenceLimitsExtremeRef.lean:621 h.take (w.later.last + 1)
+DivergenceLimitsExtremeRef.lean:621 w.later.last
+DivergenceLimitsExtremeRef.lean:621 ChanTest.Fm2556ExtremeRefWitnesses.wit_c3_noncausal_future_cover
+DivergenceLimitsExtremeRef.lean:647 w.later.last < h.length
+DivergenceLimitsExtremeRef.lean:647 cov.last ≤ w.later.last
+DivergenceLimitsExtremeRef.lean:647 h
+DivergenceLimitsExtremeRef.lean:647 tail
+DivergenceLimitsExtremeRef.lean:660 c
+DivergenceLimitsExtremeRef.lean:660 z
+DivergenceLimitsExtremeRef.lean:660 Chan.Defs.Signal.firstExit
+DivergenceLimitsExtremeRef.lean:660 Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end
+DivergenceLimitsExtremeRef.lean:669 z.a
+DivergenceLimitsExtremeRef.lean:669 h
+DivergenceLimitsExtremeRef.lean:669 z.a.source
+DivergenceLimitsExtremeRef.lean:669 ref
+DivergenceLimitsExtremeRef.lean:669 Chan.Defs.Dynamics.MakesNewExtreme h side ref c = true
+DivergenceLimitsExtremeRef.lean:669 Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore h z side c = true
+DivergenceLimitsExtremeRef.lean:701 w.anchor = some (cov, z.core)
+DivergenceLimitsExtremeRef.lean:701 z.a
+DivergenceLimitsExtremeRef.lean:701 h
+DivergenceLimitsExtremeRef.lean:701 z.a.source
+DivergenceLimitsExtremeRef.lean:701 cov
+DivergenceLimitsExtremeRef.lean:713 z.a
+DivergenceLimitsExtremeRef.lean:713 h
+DivergenceLimitsExtremeRef.lean:713 z.a.source
+DivergenceLimitsExtremeRef.lean:713 [w.earlier.first, w.later.first]
+DivergenceLimitsExtremeRef.lean:713 c4_imp_c2
+DivergenceLimitsExtremeRef.lean:723 w.earlier
+DivergenceLimitsExtremeRef.lean:723 edge side z.core
+DivergenceLimitsExtremeRef.lean:748 c
+DivergenceLimitsExtremeRef.lean:748 lastPrice
+DivergenceLimitsExtremeRef.lean:748 Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore
+DivergenceLimitsExtremeRef.lean:748 Chan.Defs.Signal.firstExit
+DivergenceLimitsInternalBranch.lean:6 Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+DivergenceLimitsInternalBranch.lean:6 formal_math/verification/runner/run.py
+DivergenceLimitsInternalBranch.lean:6 Chan.Proofs.*
+DivergenceLimitsInternalBranch.lean:6 ChanTest.*
+DivergenceLimitsInternalBranch.lean:6 Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode
+DivergenceLimitsInternalBranch.lean:6 Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith
+DivergenceLimitsInternalBranch.lean:6 Chan/Defs/
+DivergenceLimitsInternalBranch.lean:6 Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+DivergenceLimitsInternalBranch.lean:6 z.start
+DivergenceLimitsInternalBranch.lean:6 some .internalReversal
+DivergenceLimitsInternalBranch.lean:6 prev.stop
+DivergenceLimitsInternalBranch.lean:6 some .internalReversal
+DivergenceLimitsInternalBranch.lean:6 some .internalReversal
+DivergenceLimitsInternalBranch.lean:6 prev.stop = z.start
+DivergenceLimitsInternalBranch.lean:6 spec
+DivergenceLimitsInternalBranch.lean:6 passes
+DivergenceLimitsInternalBranch.lean:6 ChanTest.Fm2556InternalBranchWitnesses
+DivergenceLimitsInternalBranch.lean:40 Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+DivergenceLimitsInternalBranch.lean:40 .zStart
+DivergenceLimitsInternalBranch.lean:40 Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq
+DivergenceLimitsInternalBranch.lean:44 z.start
+DivergenceLimitsInternalBranch.lean:44 Chan.Defs.Dynamics.ConsolDiv
+DivergenceLimitsInternalBranch.lean:46 since
+DivergenceLimitsInternalBranch.lean:46 Chan.Defs.Dynamics.ConsolDiv
+DivergenceLimitsInternalBranch.lean:48 prev.start
+DivergenceLimitsInternalBranch.lean:48 Chan.Defs.Dynamics.ConsolDiv
+DivergenceLimitsInternalBranch.lean:50 prev.stop
+DivergenceLimitsInternalBranch.lean:50 Chan.Defs.Dynamics.ConsolDiv
+DivergenceLimitsInternalBranch.lean:52 z.start
+DivergenceLimitsInternalBranch.lean:52 Chan.Defs.Dynamics.ConsolDivRepeat
+DivergenceLimitsInternalBranch.lean:56 Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+DivergenceLimitsInternalBranch.lean:56 .zStart
+DivergenceLimitsInternalBranch.lean:56 Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq
+DivergenceLimitsInternalBranch.lean:56 h
+DivergenceLimitsInternalBranch.lean:56 h ++ tail
+DivergenceLimitsInternalBranch.lean:101 .zStart
+DivergenceLimitsInternalBranch.lean:101 Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+DivergenceLimitsInternalBranch.lean:150 (d, s, n)
+DivergenceLimitsInternalBranch.lean:150 sameScope d s n
+DivergenceLimitsInternalBranch.lean:150 z
+DivergenceLimitsInternalBranch.lean:150 z.start
+DivergenceLimitsInternalBranch.lean:150 [z]
+DivergenceLimitsInternalBranch.lean:178 (d, s, n)
+DivergenceLimitsInternalBranch.lean:178 (sameScope d s n).reverse = z :: prev :: rest
+DivergenceLimitsInternalBranch.lean:178 prev.stop
+DivergenceLimitsInternalBranch.lean:178 [z]
+DivergenceLimitsInternalBranch.lean:217 (d, s, n)
+DivergenceLimitsInternalBranch.lean:217 (sameScope d s n).reverse = z :: prev :: rest
+DivergenceLimitsInternalBranch.lean:217 prev.start
+DivergenceLimitsInternalBranch.lean:217 prev
+DivergenceLimitsInternalBranch.lean:217 z
+DivergenceLimitsInternalBranch.lean:247 sameScope f.stage s h.length
+DivergenceLimitsInternalBranch.lean:247 consolWindowPair
+DivergenceLimitsInternalBranch.lean:247 (none, none)
+DivergenceLimitsInternalBranch.lean:259 s₁
+DivergenceLimitsInternalBranch.lean:259 s₂
+DivergenceLimitsInternalBranch.lean:259 [z]
+DivergenceLimitsInternalBranch.lean:259 consolWindowPair
+DivergenceLimitsInternalBranch.lean:283 sameScope f.stage z.start h.length = [z]
+DivergenceLimitsInternalBranch.lean:283 z.start
+DivergenceLimitsInternalBranch.lean:283 consolWindowPair
+DivergenceLimitsInternalBranch.lean:283 none
+DivergenceLimitsInternalBranch.lean:307 confirmedCaseWith
+DivergenceLimitsInternalBranch.lean:307 z
+DivergenceLimitsInternalBranch.lean:307 internalDiv : Bool
+DivergenceLimitsInternalBranch.lean:383 .zStart
+DivergenceLimitsInternalBranch.lean:383 .repeatOnly
+DivergenceLimitsInternalBranch.lean:421 .trendSince
+DivergenceLimitsInternalBranch.lean:421 some .internalReversal
+DivergenceLimitsInternalBranch.lean:421 some .divergentExit
+DivergenceLimitsInternalBranch.lean:421 some .reverseThird
+DivergenceLimitsInternalBranch.lean:421 none
+DivergenceLimitsInternalBranch.lean:459 .prevStart
+DivergenceLimitsInternalBranch.lean:459 some .internalReversal
+DivergenceLimitsInternalBranch.lean:459 none
+DivergenceLimitsInternalBranch.lean:504 .zStart
+DivergenceLimitsInternalBranch.lean:504 some .internalReversal
+DivergenceLimitsInternalBranch.lean:504 .prevStop
+DivergenceLimitsInternalBranch.lean:504 some .internalReversal
+DivergenceLimitsInternalBranch.lean:554 prev.stop = z.start
+DivergenceLimitsInternalBranch.lean:594 prev.stop
+DivergenceLimitsInternalBranch.lean:594 spec
+DivergenceLimitsInternalBranch.lean:594 passes
+DivergenceLimitsNestedRightEnd.lean:6 formal_math/verification/runner/run.py
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Proofs.*
+DivergenceLimitsNestedRightEnd.lean:6 ChanTest.*
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Proofs.DivergenceLimitsNestedRightEnd.rightEndCheck
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Proofs.DivergenceLimitsNestedRightEnd.StrictPinnedNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:6 Chan/Defs/
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Defs.Dynamics.StrictNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:6 Chan/Defs/
+DivergenceLimitsNestedRightEnd.lean:6 Chan.Defs.Dynamics.DivSegment
+DivergenceLimitsNestedRightEnd.lean:6 h
+DivergenceLimitsNestedRightEnd.lean:6 h.length - 1
+DivergenceLimitsNestedRightEnd.lean:6 ChanTest.Fm2556NestedAndLimitsWitnesses
+DivergenceLimitsNestedRightEnd.lean:41 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:41 Chan.Defs.Dynamics.StrictNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:41 .unconstrained
+DivergenceLimitsNestedRightEnd.lean:41 Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq
+DivergenceLimitsNestedRightEnd.lean:41 Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith_unconstrained_eq
+DivergenceLimitsNestedRightEnd.lean:49 h.length - 1
+DivergenceLimitsNestedRightEnd.lean:51 h.length - 1
+DivergenceLimitsNestedRightEnd.lean:53 u.last = v.last
+DivergenceLimitsNestedRightEnd.lean:57 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:57 Chan.Defs.Dynamics.StrictNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:57 .unconstrained
+DivergenceLimitsNestedRightEnd.lean:57 true
+DivergenceLimitsNestedRightEnd.lean:57 Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq
+DivergenceLimitsNestedRightEnd.lean:68 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:68 .unconstrained
+DivergenceLimitsNestedRightEnd.lean:68 Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq
+DivergenceLimitsNestedRightEnd.lean:77 Chan.Defs.Dynamics.StrictNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:77 .unconstrained
+DivergenceLimitsNestedRightEnd.lean:77 Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith_unconstrained_eq
+DivergenceLimitsNestedRightEnd.lean:86 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:86 .unconstrained
+DivergenceLimitsNestedRightEnd.lean:86 Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq
+DivergenceLimitsNestedRightEnd.lean:94 Chan.Defs.Dynamics.StrictNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:94 .unconstrained
+DivergenceLimitsNestedRightEnd.lean:94 Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith_unconstrained_eq
+DivergenceLimitsNestedRightEnd.lean:102 .unconstrained
+DivergenceLimitsNestedRightEnd.lean:102 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:111 .unconstrained
+DivergenceLimitsNestedRightEnd.lean:111 Chan.Defs.Dynamics.StrictNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:120 DivSegment
+DivergenceLimitsNestedRightEnd.lean:269 Chan.Defs.Dynamics.DivSegment
+DivergenceLimitsNestedRightEnd.lean:269 h
+DivergenceLimitsNestedRightEnd.lean:269 h
+DivergenceLimitsNestedRightEnd.lean:269 s.last + 1 = h.length
+DivergenceLimitsNestedRightEnd.lean:445 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:445 .lastAtNow
+DivergenceLimitsNestedRightEnd.lean:445 .allAtNow
+DivergenceLimitsNestedRightEnd.lean:445 .pairwiseAligned
+DivergenceLimitsNestedRightEnd.lean:445 chain
+DivergenceLimitsNestedRightEnd.lean:463 Chan.Defs.Dynamics.StrictNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:463 .lastAtNow
+DivergenceLimitsNestedRightEnd.lean:463 .allAtNow
+DivergenceLimitsNestedRightEnd.lean:463 .pairwiseAligned
+DivergenceLimitsNestedRightEnd.lean:463 chain
+DivergenceLimitsNestedRightEnd.lean:492 Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:492 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:503 [(k, s)]
+DivergenceLimitsNestedRightEnd.lean:503 Chan.Defs.Dynamics.NestedDivChain
+DivergenceLimitsNestedRightEnd.lean:503 Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:518 Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:518 h
+DivergenceLimitsNestedRightEnd.lean:518 h.length - 1
+DivergenceLimitsNestedRightEnd.lean:541 Chan.Proofs.DivergenceLimitsNestedRightEnd.StrictPinnedNestedDivChain
+DivergenceLimitsNestedRightEnd.lean:569 hd :: tl
+DivergenceLimitsNestedRightEnd.lean:569 sub
+DivergenceLimitsNestedRightEnd.lean:569 tl
+DivergenceLimitsNestedRightEnd.lean:569 hd :: sub
+DivergenceLimitsNestedRightEnd.lean:569 Chan.Defs.Dynamics.SpanWithin
+DivergenceLimitsNestedRightEnd.lean:569 hd :: sub
+DivergenceLimitsNestedRightEnd.lean:569 Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain
+DivergenceLimitsSmallToBig.lean:6 formal_math/verification/runner/run.py
+DivergenceLimitsSmallToBig.lean:6 Chan.Proofs.*
+DivergenceLimitsSmallToBig.lean:6 ChanTest.*
+DivergenceLimitsSmallToBig.lean:6 Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire
+DivergenceLimitsSmallToBig.lean:6 Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith
+DivergenceLimitsSmallToBig.lean:6 Chan/Defs/
+DivergenceLimitsSmallToBig.lean:6 Chan.Defs.Signal.firstPoint
+DivergenceLimitsSmallToBig.lean:6 Chan.Defs.Dynamics.SmallDivTriggersBigTurn
+DivergenceLimitsSmallToBig.lean:6 Chan.Defs.Dynamics.TurnWithoutSameLevelDiv
+DivergenceLimitsSmallToBig.lean:6 053:28
+DivergenceLimitsSmallToBig.lean:6 firstPoint
+DivergenceLimitsSmallToBig.lean:6 SmallDivTriggersBigTurn
+DivergenceLimitsSmallToBig.lean:6 false
+DivergenceLimitsSmallToBig.lean:6 false
+DivergenceLimitsSmallToBig.lean:6 d
+DivergenceLimitsSmallToBig.lean:6 Chan.Defs.Dynamics.divJudge
+DivergenceLimitsSmallToBig.lean:6 d.steps[cut - 1]? = some cSeg
+DivergenceLimitsSmallToBig.lean:6 cSeg.source.last
+DivergenceLimitsSmallToBig.lean:6 ChanTest.Fm2556SmallToBigWitnesses
+DivergenceLimitsSmallToBig.lean:41 Chan.Defs.Signal.firstPoint
+DivergenceLimitsSmallToBig.lean:41 .unwired
+DivergenceLimitsSmallToBig.lean:41 Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith_unwired_eq
+DivergenceLimitsSmallToBig.lean:41 .wireSmallDiv
+DivergenceLimitsSmallToBig.lean:41 .wireTurnNoSameDiv
+DivergenceLimitsSmallToBig.lean:41 053:28
+DivergenceLimitsSmallToBig.lean:41 .unwired
+DivergenceLimitsSmallToBig.lean:47 Chan.Defs.Signal.firstPoint
+DivergenceLimitsSmallToBig.lean:49 Chan.Defs.Dynamics.SmallDivTriggersBigTurn
+DivergenceLimitsSmallToBig.lean:51 Chan.Defs.Dynamics.TurnWithoutSameLevelDiv
+DivergenceLimitsSmallToBig.lean:55 Chan.Defs.Signal.firstPoint
+DivergenceLimitsSmallToBig.lean:55 .unwired
+DivergenceLimitsSmallToBig.lean:55 Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith_unwired_eq
+DivergenceLimitsSmallToBig.lean:74 .unwired
+DivergenceLimitsSmallToBig.lean:74 Chan.Defs.Signal.firstPoint
+DivergenceLimitsSmallToBig.lean:85 .unwired
+DivergenceLimitsSmallToBig.lean:85 .wireSmallDiv
+DivergenceLimitsSmallToBig.lean:96 .unwired
+DivergenceLimitsSmallToBig.lean:96 .wireTurnNoSameDiv
+DivergenceLimitsSmallToBig.lean:107 tail = []
+DivergenceLimitsSmallToBig.lean:107 Chan.Defs.Dynamics.SmallDivTriggersBigTurn
+DivergenceLimitsSmallToBig.lean:107 false
+DivergenceLimitsSmallToBig.lean:115 tail = []
+DivergenceLimitsSmallToBig.lean:115 .wireSmallDiv
+DivergenceLimitsSmallToBig.lean:115 .unwired
+DivergenceLimitsSmallToBig.lean:124 SmallDivTriggersBigTurn
+DivergenceLimitsSmallToBig.lean:124 TurnWithoutSameLevelDiv
+DivergenceLimitsSmallToBig.lean:124 false
+DivergenceLimitsSmallToBig.lean:138 d
+DivergenceLimitsSmallToBig.lean:138 Chan.Defs.Dynamics.divJudge
+DivergenceLimitsSmallToBig.lean:138 d.steps[cut - 1]? = some cSeg
+DivergenceLimitsSmallToBig.lean:138 h₁
+DivergenceLimitsSmallToBig.lean:138 h₂
+DivergenceLimitsSmallToBig.lean:138 cSeg.source.last
+DivergenceLimitsSmallToBig.lean:138 .unwired
+DivergenceLimitsSmallToBig.lean:138 tail₁
+DivergenceLimitsSmallToBig.lean:138 tail₂
+DivergenceLimitsSmallToBig.lean:138 judge
+DivergenceLimitsSmallToBig.lean:138 d
+Fm2556ExtremeRefWitnesses.lean:6 Part1ExtremeRef.lean
+Fm2556ExtremeRefWitnesses.lean:6 AuditWindows.lean
+Fm2556ExtremeRefWitnesses.lean:6 alternatingJoined
+Fm2556ExtremeRefWitnesses.lean:6 realTrendSeparation
+Fm2556ExtremeRefWitnesses.lean:6 ChanTest.Fm2556InternalBranchWitnesses
+Fm2556ExtremeRefWitnesses.lean:6 Chan.Defs.Dynamics.MakesNewExtreme
+Fm2556ExtremeRefWitnesses.lean:6 [15, 20, 15, 25, 18, 23]
+Fm2556ExtremeRefWitnesses.lean:6 1000
+Fm2556ExtremeRefWitnesses.lean:6 1100
+Fm2556ExtremeRefWitnesses.lean:6 1010
+Fm2556ExtremeRefWitnesses.lean:6 1110
+Fm2556ExtremeRefWitnesses.lean:6 Chan.Defs.Dynamics.ForceWindow
+Fm2556ExtremeRefWitnesses.lean:6 wit_c1_not_implies_window_exit_even_polyline
+Fm2556ExtremeRefWitnesses.lean:6 alternatingJoined
+Fm2556ExtremeRefWitnesses.lean:6 wit_all_four_not_implies_firstExit_endpoint
+Fm2556ExtremeRefWitnesses.lean:6 Chan.Defs.Signal.firstExit
+Fm2556ExtremeRefWitnesses.lean:36 [4, 4]
+Fm2556ExtremeRefWitnesses.lean:36 [2, 3]
+Fm2556ExtremeRefWitnesses.lean:36 3
+Fm2556ExtremeRefWitnesses.lean:40 cov.last > w.later.last
+Fm2556ExtremeRefWitnesses.lean:40 .earlierAndCover
+Fm2556ExtremeRefWitnesses.lean:40 w.later
+Fm2556ExtremeRefWitnesses.lean:40 cov.last ≤ w.later.last
+Fm2556ExtremeRefWitnesses.lean:51 b = [0, 1]
+Fm2556ExtremeRefWitnesses.lean:51 [1, 4]
+Fm2556ExtremeRefWitnesses.lean:51 c = [4, 5]
+Fm2556ExtremeRefWitnesses.lean:58 1000
+Fm2556ExtremeRefWitnesses.lean:58 [15, 20, 15, 25, 18, 23]
+Fm2556ExtremeRefWitnesses.lean:58 037:20
+Fm2556ExtremeRefWitnesses.lean:68 [0, 3]
+Fm2556ExtremeRefWitnesses.lean:68 [2, 3]
+Fm2556ExtremeRefWitnesses.lean:68 [4, 5]
+Fm2556ExtremeRefWitnesses.lean:75 1100
+Fm2556ExtremeRefWitnesses.lean:75 wRepeat
+Fm2556ExtremeRefWitnesses.lean:84 [0, 1]
+Fm2556ExtremeRefWitnesses.lean:84 [3, 5]
+Fm2556ExtremeRefWitnesses.lean:84 [5, 6]
+Fm2556ExtremeRefWitnesses.lean:91 1010
+Fm2556ExtremeRefWitnesses.lean:91 wGap
+Fm2556ExtremeRefWitnesses.lean:91 ForceWindow
+Fm2556ExtremeRefWitnesses.lean:101 trendStart = 0
+Fm2556ExtremeRefWitnesses.lean:101 [2, 3]
+Fm2556ExtremeRefWitnesses.lean:101 [3, 5]
+Fm2556ExtremeRefWitnesses.lean:101 [5, 6]
+Fm2556ExtremeRefWitnesses.lean:108 1110
+Fm2556ExtremeRefWitnesses.lean:108 wEarlyTrend
+Fm2556ExtremeRefWitnesses.lean:108 0
+Fm2556ExtremeRefWitnesses.lean:117 027:32
+Fm2556ExtremeRefWitnesses.lean:117 [35, 45]
+Fm2556ExtremeRefWitnesses.lean:121 hVanke027
+Fm2556ExtremeRefWitnesses.lean:121 [0, 1]
+Fm2556ExtremeRefWitnesses.lean:121 [1, 4]
+Fm2556ExtremeRefWitnesses.lean:121 [35, 45]
+Fm2556ExtremeRefWitnesses.lean:121 [4, 5]
+Fm2556ExtremeRefWitnesses.lean:125 hVanke027
+Fm2556ExtremeRefWitnesses.lean:134 061:28
+Fm2556ExtremeRefWitnesses.lean:138 hLesson061
+Fm2556ExtremeRefWitnesses.lean:138 [4, 5]
+Fm2556ExtremeRefWitnesses.lean:142 hLesson061
+Fm2556ExtremeRefWitnesses.lean:142 [4, 6]
+Fm2556ExtremeRefWitnesses.lean:146 hLesson061
+Fm2556ExtremeRefWitnesses.lean:146 w061At69
+Fm2556ExtremeRefWitnesses.lean:146 w061At70
+Fm2556ExtremeRefWitnesses.lean:161 Chan.Defs.Alt.Seg ℚ
+Fm2556ExtremeRefWitnesses.lean:166 [18, 22]
+Fm2556ExtremeRefWitnesses.lean:169 hPoly
+Fm2556ExtremeRefWitnesses.lean:169 b
+Fm2556ExtremeRefWitnesses.lean:169 0 -> 10
+Fm2556ExtremeRefWitnesses.lean:171 hPoly
+Fm2556ExtremeRefWitnesses.lean:171 z.a
+Fm2556ExtremeRefWitnesses.lean:171 10 -> 25
+Fm2556ExtremeRefWitnesses.lean:173 hPoly
+Fm2556ExtremeRefWitnesses.lean:173 z.b
+Fm2556ExtremeRefWitnesses.lean:173 25 -> 18
+Fm2556ExtremeRefWitnesses.lean:175 hPoly
+Fm2556ExtremeRefWitnesses.lean:175 z.c
+Fm2556ExtremeRefWitnesses.lean:175 18 -> 22
+Fm2556ExtremeRefWitnesses.lean:178 hPoly
+Fm2556ExtremeRefWitnesses.lean:178 [18, 22]
+Fm2556ExtremeRefWitnesses.lean:181 hPoly
+Fm2556ExtremeRefWitnesses.lean:181 [0, 1]
+Fm2556ExtremeRefWitnesses.lean:181 [5, 6]
+Fm2556ExtremeRefWitnesses.lean:185 sB_poly
+Fm2556ExtremeRefWitnesses.lean:185 windowExtremeExitsCore = false
+Fm2556ExtremeRefWitnesses.lean:185 firstExit = false
+Fm2556ExtremeRefWitnesses.lean:185 alternatingJoined
+Fm2556ExtremeRefWitnesses.lean:198 [4, 6]
+Fm2556ExtremeRefWitnesses.lean:198 [18, 20]
+Fm2556ExtremeRefWitnesses.lean:201 hOvershootBack
+Fm2556ExtremeRefWitnesses.lean:201 20 -> 15
+Fm2556ExtremeRefWitnesses.lean:203 hOvershootBack
+Fm2556ExtremeRefWitnesses.lean:203 15 -> 25
+Fm2556ExtremeRefWitnesses.lean:205 hOvershootBack
+Fm2556ExtremeRefWitnesses.lean:205 25 -> 18
+Fm2556ExtremeRefWitnesses.lean:208 hOvershootBack
+Fm2556ExtremeRefWitnesses.lean:208 [18, 20]
+Fm2556ExtremeRefWitnesses.lean:211 hOvershootBack
+Fm2556ExtremeRefWitnesses.lean:215 Chan.Defs.Signal.firstExit
+Fm2556ExtremeRefWitnesses.lean:215 windowExtremeExitsCore = true
+Fm2556ExtremeRefWitnesses.lean:215 [18, 20]
+Fm2556ExtremeRefWitnesses.lean:215 firstExit zOB .up 19 = false
+Fm2556ExtremeRefWitnesses.lean:233 AuditWindows.lean
+Fm2556ExtremeRefWitnesses.lean:233 b
+Fm2556ExtremeRefWitnesses.lean:233 0 -> 10 -> 8
+Fm2556ExtremeRefWitnesses.lean:233 [18, 22]
+Fm2556ExtremeRefWitnesses.lean:233 18 -> 19
+Fm2556ExtremeRefWitnesses.lean:237 0 -> 10
+Fm2556ExtremeRefWitnesses.lean:239 10 -> 8
+Fm2556ExtremeRefWitnesses.lean:241 8 -> 25
+Fm2556ExtremeRefWitnesses.lean:243 25 -> 18
+Fm2556ExtremeRefWitnesses.lean:245 18 -> 22
+Fm2556ExtremeRefWitnesses.lean:247 22 -> 18
+Fm2556ExtremeRefWitnesses.lean:249 18 -> 19
+Fm2556ExtremeRefWitnesses.lean:255 [18, 22]
+Fm2556ExtremeRefWitnesses.lean:255 t5
+Fm2556ExtremeRefWitnesses.lean:258 t0
+Fm2556ExtremeRefWitnesses.lean:258 t1
+Fm2556ExtremeRefWitnesses.lean:258 [0, 2]
+Fm2556ExtremeRefWitnesses.lean:258 t6
+Fm2556ExtremeRefWitnesses.lean:258 [6, 7]
+Fm2556ExtremeRefWitnesses.lean:261 AuditWindows.lean
+Fm2556ExtremeRefWitnesses.lean:261 progresses
+Fm2556ExtremeRefWitnesses.lean:261 [0, 2]
+Fm2556ExtremeRefWitnesses.lean:261 MakesNewExtreme
+Fm2556ExtremeRefWitnesses.lean:261 windowExtremeExitsCore = false
+Fm2556InternalBranchWitnesses.lean:10 Part2InternalBranch.lean
+Fm2556InternalBranchWitnesses.lean:10 AuditWindows.lean
+Fm2556InternalBranchWitnesses.lean:10 confirmedWholeEntry
+Fm2556InternalBranchWitnesses.lean:10 P25.realTrendSeparation
+Fm2556InternalBranchWitnesses.lean:10 Chan.Defs.Dynamics.DivGeometry.trendWindow?
+Fm2556InternalBranchWitnesses.lean:10 P25.multiConnection
+Fm2556InternalBranchWitnesses.lean:10 P25.wholeEntryInternal
+Fm2556InternalBranchWitnesses.lean:10 confirmedWholeEntry
+Fm2556InternalBranchWitnesses.lean:10 P21.entryRefChanges
+Fm2556InternalBranchWitnesses.lean:10 DivFrame
+Fm2556InternalBranchWitnesses.lean:10 StageLedger
+Fm2556InternalBranchWitnesses.lean:10 ruleW
+Fm2556InternalBranchWitnesses.lean:10 rank
+Fm2556InternalBranchWitnesses.lean:10 some 0
+Fm2556InternalBranchWitnesses.lean:10 Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+Fm2556InternalBranchWitnesses.lean:10 confirmedCase?
+Fm2556InternalBranchWitnesses.lean:10 h
+Fm2556InternalBranchWitnesses.lean:10 h ++ tail
+Fm2556InternalBranchWitnesses.lean:10 confirmedWholeEntry
+Fm2556InternalBranchWitnesses.lean:43 rank
+Fm2556InternalBranchWitnesses.lean:43 some 0
+Fm2556InternalBranchWitnesses.lean:43 confirmed
+Fm2556InternalBranchWitnesses.lean:43 true
+Fm2556InternalBranchWitnesses.lean:48 Chan.Defs.Alt.Seg ℚ
+Fm2556InternalBranchWitnesses.lean:55 [0, 3]
+Fm2556InternalBranchWitnesses.lean:55 3 -> 20
+Fm2556InternalBranchWitnesses.lean:55 [16, 19]
+Fm2556InternalBranchWitnesses.lean:55 16 -> 25
+Fm2556InternalBranchWitnesses.lean:59 [10]
+Fm2556InternalBranchWitnesses.lean:59 [16, 19]
+Fm2556InternalBranchWitnesses.lean:62 [10, 14]
+Fm2556InternalBranchWitnesses.lean:62 10 -> 14
+Fm2556InternalBranchWitnesses.lean:65 0 -> 3
+Fm2556InternalBranchWitnesses.lean:67 3 -> 0
+Fm2556InternalBranchWitnesses.lean:69 0 -> 3
+Fm2556InternalBranchWitnesses.lean:71 3 -> 20
+Fm2556InternalBranchWitnesses.lean:73 20 -> 15
+Fm2556InternalBranchWitnesses.lean:75 15 -> 19
+Fm2556InternalBranchWitnesses.lean:77 19 -> 16
+Fm2556InternalBranchWitnesses.lean:79 16 -> 25
+Fm2556InternalBranchWitnesses.lean:81 25 -> 10
+Fm2556InternalBranchWitnesses.lean:83 10 -> 14
+Fm2556InternalBranchWitnesses.lean:86 [0, 3]
+Fm2556InternalBranchWitnesses.lean:88 [16, 19]
+Fm2556InternalBranchWitnesses.lean:281 [3, 4]
+Fm2556InternalBranchWitnesses.lean:281 [7, 8]
+Fm2556InternalBranchWitnesses.lean:286 [10]
+Fm2556InternalBranchWitnesses.lean:286 .prevStop
+Fm2556InternalBranchWitnesses.lean:286 some .internalReversal
+Fm2556InternalBranchWitnesses.lean:286 none
+Fm2556InternalBranchWitnesses.lean:301 [10, 14]
+Fm2556InternalBranchWitnesses.lean:301 some .internalReversal
+Fm2556InternalBranchWitnesses.lean:301 some .reverseThird
+Fm2556InternalBranchWitnesses.lean:468 [6, 7]
+Fm2556InternalBranchWitnesses.lean:468 [8, 9]
+Fm2556InternalBranchWitnesses.lean:473 some .internalReversal
+Fm2556InternalBranchWitnesses.lean:473 none
+Fm2556InternalBranchWitnesses.lean:483 confirmedWholeEntry
+Fm2556InternalBranchWitnesses.lean:485 AuditWindows.lean
+Fm2556InternalBranchWitnesses.lean:485 Chan.Defs.Dynamics.DivGeometry.confirmedCase?
+Fm2556InternalBranchWitnesses.lean:485 confirmedCaseWith .zStart
+Fm2556InternalBranchWitnesses.lean:485 Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq
+Fm2556InternalBranchWitnesses.lean:485 trendWindowOfDecomp?
+Fm2556InternalBranchWitnesses.lean:527 3 -> 8
+Fm2556InternalBranchWitnesses.lean:527 15 -> 14
+Fm2556InternalBranchWitnesses.lean:527 14 -> 20
+Fm2556InternalBranchWitnesses.lean:527 16 -> 25
+Fm2556InternalBranchWitnesses.lean:530 [10]
+Fm2556InternalBranchWitnesses.lean:533 0 -> 3
+Fm2556InternalBranchWitnesses.lean:535 3 -> 0
+Fm2556InternalBranchWitnesses.lean:537 0 -> 3
+Fm2556InternalBranchWitnesses.lean:539 3 -> 8
+Fm2556InternalBranchWitnesses.lean:541 15 -> 14
+Fm2556InternalBranchWitnesses.lean:543 14 -> 20
+Fm2556InternalBranchWitnesses.lean:545 20 -> 15
+Fm2556InternalBranchWitnesses.lean:547 15 -> 28
+Fm2556InternalBranchWitnesses.lean:549 28 -> 16
+Fm2556InternalBranchWitnesses.lean:551 16 -> 25
+Fm2556InternalBranchWitnesses.lean:553 25 -> 10
+Fm2556InternalBranchWitnesses.lean:556 ePrev
+Fm2556InternalBranchWitnesses.lean:558 eZ
+Fm2556InternalBranchWitnesses.lean:560 eZE
+Fm2556InternalBranchWitnesses.lean:689 [3, 7]
+Fm2556InternalBranchWitnesses.lean:691 [6, 7]
+Fm2556InternalBranchWitnesses.lean:694 AuditWindows.lean
+Fm2556InternalBranchWitnesses.lean:694 DivFrame
+Fm2556InternalBranchWitnesses.lean:694 Chan.Defs.Dynamics.DivGeometry.trendWindow?
+Fm2556InternalBranchWitnesses.lean:694 [3, 7]
+Fm2556InternalBranchWitnesses.lean:694 [10, 11]
+Fm2556InternalBranchWitnesses.lean:694 passesWith
+Fm2556InternalBranchWitnesses.lean:705 AuditWindows.lean
+Fm2556InternalBranchWitnesses.lean:705 14 -> 20
+Fm2556InternalBranchWitnesses.lean:705 passes
+Fm2556InternalBranchWitnesses.lean:705 single
+Fm2556InternalBranchWitnesses.lean:705 entire
+Fm2556InternalBranchWitnesses.lean:705 none
+Fm2556InternalBranchWitnesses.lean:705 trendWindowOfDecomp?
+Fm2556InternalBranchWitnesses.lean:705 3 -> 20
+Fm2556InternalBranchWitnesses.lean:705 passes
+Fm2556InternalBranchWitnesses.lean:718 AuditWindows.lean
+Fm2556InternalBranchWitnesses.lean:718 confirmedWholeEntry
+Fm2556InternalBranchWitnesses.lean:718 some .internalReversal
+Fm2556InternalBranchWitnesses.lean:718 multiConnection
+Fm2556InternalBranchWitnesses.lean:718 none
+Fm2556InternalBranchWitnesses.lean:731 [10]
+Fm2556InternalBranchWitnesses.lean:752 16 -> 21
+Fm2556InternalBranchWitnesses.lean:752 14 -> 20
+Fm2556InternalBranchWitnesses.lean:754 21 -> 10
+Fm2556InternalBranchWitnesses.lean:757 ePrev
+Fm2556InternalBranchWitnesses.lean:759 eZ
+Fm2556InternalBranchWitnesses.lean:761 eZE
+Fm2556InternalBranchWitnesses.lean:895 AuditWindows.lean
+Fm2556InternalBranchWitnesses.lean:895 .prevStop
+Fm2556InternalBranchWitnesses.lean:895 some .internalReversal
+Fm2556InternalBranchWitnesses.lean:895 passesWith
+Fm2556InternalBranchWitnesses.lean:895 single
+Fm2556NestedAndLimitsWitnesses.lean:13 Part3NestedRightEnd.lean
+Fm2556NestedAndLimitsWitnesses.lean:13 Part4BoundedTerm.lean
+Fm2556NestedAndLimitsWitnesses.lean:13 AuditContracts.lean
+Fm2556NestedAndLimitsWitnesses.lean:13 unboundedDepthUniform
+Fm2556NestedAndLimitsWitnesses.lean:13 Chan.Defs.Dynamics.NestedDivChain
+Fm2556NestedAndLimitsWitnesses.lean:13 Chan.Defs.Dynamics.StrictNestedDivChain
+Fm2556NestedAndLimitsWitnesses.lean:13 wit_n1_true_n23_false_early_end
+Fm2556NestedAndLimitsWitnesses.lean:13 case_061_32_pinned_chain_all_true
+Fm2556NestedAndLimitsWitnesses.lean:13 [(1, [4, 6]), (0, [5, 6])]
+Fm2556NestedAndLimitsWitnesses.lean:13 Chan.Defs.Limits.BoundedTerminationSpec
+Fm2556NestedAndLimitsWitnesses.lean:13 wit_geometric_t2_true_t1_false
+Fm2556NestedAndLimitsWitnesses.lean:13 3^k
+Fm2556NestedAndLimitsWitnesses.lean:13 unboundedDepthUniform
+Fm2556NestedAndLimitsWitnesses.lean:13 wit_gap_ladder_never_seeds
+Fm2556NestedAndLimitsWitnesses.lean:13 CanSeedCenter = false
+Fm2556NestedAndLimitsWitnesses.lean:54 Chan.Defs.Alt.Seg ℚ
+Fm2556NestedAndLimitsWitnesses.lean:62 0 -> 10
+Fm2556NestedAndLimitsWitnesses.lean:64 10 -> 6
+Fm2556NestedAndLimitsWitnesses.lean:66 6 -> 9
+Fm2556NestedAndLimitsWitnesses.lean:68 9 -> 7
+Fm2556NestedAndLimitsWitnesses.lean:70 7 -> 10
+Fm2556NestedAndLimitsWitnesses.lean:106 [4, 6]
+Fm2556NestedAndLimitsWitnesses.lean:122 [4, 5]
+Fm2556NestedAndLimitsWitnesses.lean:145 [5, 6]
+Fm2556NestedAndLimitsWitnesses.lean:167 [0, 1]
+Fm2556NestedAndLimitsWitnesses.lean:167 [4, 6]
+Fm2556NestedAndLimitsWitnesses.lean:172 [(1, [4, 6]), (0, [4, 5])]
+Fm2556NestedAndLimitsWitnesses.lean:175 [(1, [4, 6]), (0, [5, 6])]
+Fm2556NestedAndLimitsWitnesses.lean:178 [(1, [4, 6]), (0, [4, 5])]
+Fm2556NestedAndLimitsWitnesses.lean:178 .unconstrained
+Fm2556NestedAndLimitsWitnesses.lean:190 [(1, [4, 6]), (0, [5, 6])]
+Fm2556NestedAndLimitsWitnesses.lean:263 k
+Fm2556NestedAndLimitsWitnesses.lean:263 3^k
+Fm2556NestedAndLimitsWitnesses.lean:286 B
+Fm2556NestedAndLimitsWitnesses.lean:286 geometricClock
+Fm2556NestedAndLimitsWitnesses.lean:286 fun k => 3 ^ k
+Fm2556NestedAndLimitsWitnesses.lean:286 B
+Fm2556NestedAndLimitsWitnesses.lean:317 0, 1, 0, 1, ...
+Fm2556NestedAndLimitsWitnesses.lean:320 i
+Fm2556NestedAndLimitsWitnesses.lean:327 len
+Fm2556NestedAndLimitsWitnesses.lean:356 ≥ 1
+Fm2556NestedAndLimitsWitnesses.lean:362 altPath
+Fm2556NestedAndLimitsWitnesses.lean:362 layer0OnlyReader
+Fm2556NestedAndLimitsWitnesses.lean:362 Chan.Hypotheses.LivenessHyp
+Fm2556NestedAndLimitsWitnesses.lean:415 layer0OnlyReader
+Fm2556NestedAndLimitsWitnesses.lean:415 LivenessHyp ruleL layer0OnlyReader 0 2
+Fm2556NestedAndLimitsWitnesses.lean:415 boundFn : Nat → Nat
+Fm2556NestedAndLimitsWitnesses.lean:436 AuditContracts.lean
+Fm2556NestedAndLimitsWitnesses.lean:441 AuditContracts.lean
+Fm2556NestedAndLimitsWitnesses.lean:441 clockOne
+Fm2556NestedAndLimitsWitnesses.lean:441 k
+Fm2556NestedAndLimitsWitnesses.lean:441 1
+Fm2556NestedAndLimitsWitnesses.lean:441 Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform
+Fm2556NestedAndLimitsWitnesses.lean:441 wit_geometric_t2_true_t1_false
+Fm2556NestedAndLimitsWitnesses.lean:457 [10 * (i / 2), 10 * (i / 2) + 2]
+Fm2556NestedAndLimitsWitnesses.lean:457 [10 * (i / 2) + 1, 10 * (i / 2) + 2]
+Fm2556NestedAndLimitsWitnesses.lean:468 N
+Fm2556NestedAndLimitsWitnesses.lean:468 i
+Fm2556NestedAndLimitsWitnesses.lean:468 Chan.Defs.Center.CanSeedCenter
+Fm2556Replay2479Witnesses.lean:8 Replay2479.lean
+Fm2556Replay2479Witnesses.lean:8 Chan.Defs.Alt.Seg
+Fm2556Replay2479Witnesses.lean:8 (SmallDivTriggersBigTurn, trendEndClassify ... .reverseThird)
+Fm2556Replay2479Witnesses.lean:8 (true, false)
+Fm2556Replay2479Witnesses.lean:8 (true, true)
+Fm2556Replay2479Witnesses.lean:8 (false, true)
+Fm2556Replay2479Witnesses.lean:8 small
+Fm2556Replay2479Witnesses.lean:8 turn
+Fm2556Replay2479Witnesses.lean:8 Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith .prevStop
+Fm2556Replay2479Witnesses.lean:8 .reverseThird
+Fm2556Replay2479Witnesses.lean:8 [7, 8]
+Fm2556Replay2479Witnesses.lean:8 [11, 12]
+Fm2556Replay2479Witnesses.lean:35 some 0
+Fm2556Replay2479Witnesses.lean:52 [7, 8]
+Fm2556Replay2479Witnesses.lean:52 [11, 12]
+Fm2556Replay2479Witnesses.lean:295 SmallDivTriggersBigTurn
+Fm2556Replay2479Witnesses.lean:295 trendEndClassify ... .reverseThird
+Fm2556Replay2479Witnesses.lean:303 hW1
+Fm2556Replay2479Witnesses.lean:358 [7, 13]
+Fm2556Replay2479Witnesses.lean:358 [2, 10]
+Fm2556Replay2479Witnesses.lean:358 4 -> 2
+Fm2556Replay2479Witnesses.lean:457 SmallDivTriggersBigTurn
+Fm2556Replay2479Witnesses.lean:457 trendEndClassify ... .reverseThird
+Fm2556Replay2479Witnesses.lean:481 trendEndClassify ... .reverseThird
+Fm2556Replay2479Witnesses.lean:481 small
+Fm2556Replay2479Witnesses.lean:481 turn
+Fm2556Replay2479Witnesses.lean:481 SmallDivTriggersBigTurn
+Fm2556Replay2479Witnesses.lean:499 .prevStop
+Fm2556Replay2479Witnesses.lean:499 some .reverseThird
+Fm2556Replay2479Witnesses.lean:499 some .reverseThird
+Fm2556Replay2479Witnesses.lean:499 specW1
+Fm2556SmallToBigWitnesses.lean:9 Part5SmallToBig.lean
+Fm2556SmallToBigWitnesses.lean:9 wit_s1_vs_s2_and_noncausal
+Fm2556SmallToBigWitnesses.lean:9 AuditContracts.lean
+Fm2556SmallToBigWitnesses.lean:9 sameFrameRetrospective
+Fm2556SmallToBigWitnesses.lean:9 Chan.Defs.Dynamics.SmallDivTriggersBigTurn
+Fm2556SmallToBigWitnesses.lean:9 Chan.Defs.Dynamics.TurnWithoutSameLevelDiv
+Fm2556SmallToBigWitnesses.lean:9 hS
+Fm2556SmallToBigWitnesses.lean:9 tail
+Fm2556SmallToBigWitnesses.lean:9 false
+Fm2556SmallToBigWitnesses.lean:9 true
+Fm2556SmallToBigWitnesses.lean:9 053:28
+Fm2556SmallToBigWitnesses.lean:9 Chan.Defs.Signal.firstPoint
+Fm2556SmallToBigWitnesses.lean:9 SmallDivTriggersBigTurn
+Fm2556SmallToBigWitnesses.lean:9 TurnWithoutSameLevelDiv
+Fm2556SmallToBigWitnesses.lean:9 secondStrength?
+Fm2556SmallToBigWitnesses.lean:37 rank
+Fm2556SmallToBigWitnesses.lean:37 some 0
+Fm2556SmallToBigWitnesses.lean:37 confirmed
+Fm2556SmallToBigWitnesses.lean:37 true
+Fm2556SmallToBigWitnesses.lean:42 Chan.Defs.Alt.Seg ℚ
+Fm2556SmallToBigWitnesses.lean:47 0..12
+Fm2556SmallToBigWitnesses.lean:47 [7, 8]
+Fm2556SmallToBigWitnesses.lean:47 [11, 12]
+Fm2556SmallToBigWitnesses.lean:51 13..17
+Fm2556SmallToBigWitnesses.lean:63 b
+Fm2556SmallToBigWitnesses.lean:71 c
+Fm2556SmallToBigWitnesses.lean:84 bigZ1
+Fm2556SmallToBigWitnesses.lean:84 [20, 21]
+Fm2556SmallToBigWitnesses.lean:86 bigZ2
+Fm2556SmallToBigWitnesses.lean:86 [13, 14]
+Fm2556SmallToBigWitnesses.lean:88 bigZ3
+Fm2556SmallToBigWitnesses.lean:88 [9, 10]
+Fm2556SmallToBigWitnesses.lean:114 hS
+Fm2556SmallToBigWitnesses.lean:114 firstPoint
+Fm2556SmallToBigWitnesses.lean:146 hS
+Fm2556SmallToBigWitnesses.lean:149 hS
+Fm2556SmallToBigWitnesses.lean:178 hS
+Fm2556SmallToBigWitnesses.lean:194 hSExt
+Fm2556SmallToBigWitnesses.lean:197 [0, 8]
+Fm2556SmallToBigWitnesses.lean:214 [8, 13]
+Fm2556SmallToBigWitnesses.lean:395 hS
+Fm2556SmallToBigWitnesses.lean:395 bigFrameNow
+Fm2556SmallToBigWitnesses.lean:410 [7, 8]
+Fm2556SmallToBigWitnesses.lean:410 [11, 12]
+Fm2556SmallToBigWitnesses.lean:415 hS
+Fm2556SmallToBigWitnesses.lean:415 bigDecompNow
+Fm2556SmallToBigWitnesses.lean:415 divJudge = false
+Fm2556SmallToBigWitnesses.lean:415 .unwired
+Fm2556SmallToBigWitnesses.lean:415 tailS
+Fm2556SmallToBigWitnesses.lean:415 false
+Fm2556SmallToBigWitnesses.lean:415 .wireSmallDiv
+Fm2556SmallToBigWitnesses.lean:415 .wireTurnNoSameDiv
+Fm2556SmallToBigWitnesses.lean:415 false
+Fm2556SmallToBigWitnesses.lean:415 tailS
+Fm2556SmallToBigWitnesses.lean:415 true
+Fm2556SmallToBigWitnesses.lean:415 053:28
+Fm2556SmallToBigWitnesses.lean:433 bigDecompNow
+Fm2556SmallToBigWitnesses.lean:433 hS
+Fm2556SmallToBigWitnesses.lean:433 DivFrame
+Fm2556SmallToBigWitnesses.lean:433 AuditContracts.lean
+Fm2556SmallToBigWitnesses.lean:443 hS
+Fm2556SmallToBigWitnesses.lean:443 alignedBig
+Fm2556SmallToBigWitnesses.lean:443 firstPoint
+Fm2556SmallToBigWitnesses.lean:449 AuditContracts.lean
+Fm2556SmallToBigWitnesses.lean:449 (alignedAnalysis 1 hS).map DivFrame.stage = some bigDecompNow
+Fm2556SmallToBigWitnesses.lean:449 hS
+Fm2556SmallToBigWitnesses.lean:449 tailS
+Fm2556SmallToBigWitnesses.lean:449 false
+Fm2556SmallToBigWitnesses.lean:449 false
+Fm2556SmallToBigWitnesses.lean:449 tailS
+Fm2556SmallToBigWitnesses.lean:449 true

@@ -1,0 +1,235 @@
+'Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.t1_implies_t2' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.t2_iff_forall_t3' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.t1_iff_forall_t3_const' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.t1_t2_t3_equiv_on_single_depth' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.t2_implies_t1_of_bounded_depth' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.liveness_accumulates_K_disjoint_steps' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.t3_of_liveness_and_cap_bridge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.t2_of_all_layer_liveness_and_cap_bridge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsBoundedTerm.joined_alt_four_must_seed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_earlierOnly_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.passesWith_earlierOnly_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtreme_mono_ref' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c3_imp_c1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c2_imp_c1' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c4_imp_c2' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c2_imp_c3_of_cover_within' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c4_imp_c3_of_cover_within' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c1_eq_c3_of_no_anchor' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c2_eq_c4_of_trendStart_ge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c2_boundary_irrelevant_of_progresses' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c2_eq_c3_of_cover_fills' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.all_four_agree_of_earlier_dominates' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_mirror' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_causal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_append_stable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtreme_implies_window_exit_of_seed_within' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c3_implies_window_exit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c2_implies_window_exit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.c1_implies_window_exit_of_earlier_reaches_edge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.sameScope_zStart_is_singleton' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.sameScope_prevStop_is_singleton' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.sameScope_prevStart_length_ge_two' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_of_length_ge_two' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_departure_eq_of_same_singleton' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_zStart_entry_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq_repeatOnly' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_trendSince_never_internal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_prevStart_never_internal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.b1_internal_implies_b4_internal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.b1_eq_b4_when_adjacent_centers' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsInternalBranch.b1_eq_b4_when_entry_window_fails' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith_unconstrained_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.divSegment_last_eq_now' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.nested_n2_n3a_n3b_equiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.strict_nested_n2_n3a_n3b_equiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.pinned_implies_unconstrained' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.n1_eq_pinned_of_singleton' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.pinned_contains_now' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.strictPinned_left_strictly_increases' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsNestedRightEnd.pinned_subchain_of_all_mem' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith_unwired_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsSmallToBig.s1_implies_s2a' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceLimitsSmallToBig.s1_implies_s2b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.DivergenceLimitsSmallToBig.smallDivTriggersBigTurn_empty_tail_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsSmallToBig.s1_eq_s2a_on_empty_tail' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsSmallToBig.s1_eq_s2_when_no_smallToBig' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.DivergenceLimitsSmallToBig.s1_with_divJudge_causal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.wit_c3_noncausal_future_cover' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c1_vs_c2_c3_c4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c2_true_c3_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c3_true_c2_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.wit_sep_c123_true_c4_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.case_027_32_vanke_all_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.case_061_28_at69_all_false_at70_all_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.wit_c1_not_implies_window_exit_even_polyline' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.wit_all_four_not_implies_firstExit_endpoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm2556InternalBranchWitnesses.wit_b4_entry_internal_b1235_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556InternalBranchWitnesses.wit_b4_internal_vs_b1235_reverseThird' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556InternalBranchWitnesses.wit_repeat_b145_internal_b23_none' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556InternalBranchWitnesses.P25.realTrendSeparation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556InternalBranchWitnesses.P25.multiConnection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm2556InternalBranchWitnesses.P25.wholeEntryInternal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556InternalBranchWitnesses.P21.entryRefChanges' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm2556NestedAndLimitsWitnesses.wit_n1_true_n23_false_early_end' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556NestedAndLimitsWitnesses.case_061_32_pinned_chain_all_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556NestedAndLimitsWitnesses.wit_geometric_t2_true_t1_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556NestedAndLimitsWitnesses.altPath_live_at_layer0' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556NestedAndLimitsWitnesses.wit_single_layer_liveness_t3_true_t2_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556NestedAndLimitsWitnesses.unboundedDepthUniform' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556NestedAndLimitsWitnesses.wit_gap_ladder_never_seeds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556Replay2479Witnesses.wit_C3_smallDiv_not_implies_reverseThird' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556Replay2479Witnesses.wit_C3_smallDiv_and_reverseThird_both_true' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556Replay2479Witnesses.wit_C3_reverseThird_not_implies_smallDiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556Replay2479Witnesses.replayB4' depends on axioms: [propext, Classical.choice, Quot.sound]
+'ChanTest.Fm2556SmallToBigWitnesses.wit_s1_vs_s2_and_noncausal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.Fm2556SmallToBigWitnesses.sameFrameRetrospective' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,360 @@
+Part1ExtremeRef.lean:1:import Chan.Defs.Dynamics.Divergence
+Part1ExtremeRef.lean:2:import Chan.Proofs.RealEndpoints
+Part1ExtremeRef.lean:3:import Mathlib.Tactic
+Part1ExtremeRef.lean:5:namespace Research2556.Part1
+Part1ExtremeRef.lean:7:open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+Part1ExtremeRef.lean:8:open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+Part1ExtremeRef.lean:13:inductive ExtremeRefKind where
+Part1ExtremeRef.lean:22:def makesNewExtremeWith (kind : ExtremeRefKind) (trendStart : Nat)
+Part1ExtremeRef.lean:41:def passesWith (kind : ExtremeRefKind) (trendStart : Nat)
+Part1ExtremeRef.lean:609:def wFutureCover : ForceWindow :=
+Part1ExtremeRef.lean:623:def hK3 : List ℚ := [15, 20, 15, 25, 18, 23]
+Part1ExtremeRef.lean:624:def wK3 : ForceWindow :=
+Part1ExtremeRef.lean:637:def hRepeat : List ℚ := [18, 25, 18, 22, 19, 24]
+Part1ExtremeRef.lean:638:def wRepeat : ForceWindow :=
+Part1ExtremeRef.lean:650:def hGap : List ℚ := [15, 20, 25, 18, 21, 19, 23]
+Part1ExtremeRef.lean:651:def wGap : ForceWindow :=
+Part1ExtremeRef.lean:665:def hEarlyTrend : List ℚ := [30, 10, 15, 20, 18, 21, 24]
+Part1ExtremeRef.lean:666:def wEarlyTrend : ForceWindow :=
+Part1ExtremeRef.lean:680:def hVanke027 : List ℚ := [60, 32, 50, 35, 45, 30]
+Part1ExtremeRef.lean:681:def wVanke027 : ForceWindow :=
+Part1ExtremeRef.lean:692:def hLesson061 : List ℚ := [10, 20, 16, 19, 17, 18, 22]
+Part1ExtremeRef.lean:693:def w061At69 : ForceWindow :=
+Part1ExtremeRef.lean:695:def w061At70 : ForceWindow :=
+Part1ExtremeRef.lean:712:def windowExtremeExitsCore (h : List ℚ) (z : Center ℚ) (side : Dir) (c : Span) : Bool :=
+Part1ExtremeRef.lean:812:def hPoly : List ℚ := [0, 10, 25, 18, 22, 18, 19]
+Part1ExtremeRef.lean:813:def mkSegP (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
+Part1ExtremeRef.lean:817:def sB_poly : Seg ℚ := mkSegP .up   0  10 0  10 0 1 (by decide) (by decide) (by decide) (by decide)
+Part1ExtremeRef.lean:818:def sA_poly : Seg ℚ := mkSegP .up   10 25 10 25 1 2 (by decide) (by decide) (by decide) (by decide)
+Part1ExtremeRef.lean:819:def sM_poly : Seg ℚ := mkSegP .down 18 25 25 18 2 3 (by decide) (by decide) (by decide) (by decide)
+Part1ExtremeRef.lean:820:def sN_poly : Seg ℚ := mkSegP .up   18 22 18 22 3 4 (by decide) (by decide) (by decide) (by decide)
+Part1ExtremeRef.lean:821:def zPoly : Center ℚ := ⟨1, sA_poly, sM_poly, sN_poly, [], by decide, by simp⟩
+Part1ExtremeRef.lean:822:def wPoly : ForceWindow :=
+Part1ExtremeRef.lean:838:def hOvershootBack : List ℚ := [0, 20, 15, 25, 18, 30, 19]
+Part1ExtremeRef.lean:839:def sZA_ob : Seg ℚ := mkSegP .down 15 20 20 15 1 2 (by decide) (by decide) (by decide) (by decide)
+Part1ExtremeRef.lean:840:def sZB_ob : Seg ℚ := mkSegP .up   15 25 15 25 2 3 (by decide) (by decide) (by decide) (by decide)
+Part1ExtremeRef.lean:841:def sZC_ob : Seg ℚ := mkSegP .down 18 25 25 18 3 4 (by decide) (by decide) (by decide) (by decide)
+Part1ExtremeRef.lean:842:def zOB : Center ℚ := ⟨1, sZA_ob, sZB_ob, sZC_ob, [], by decide, by simp⟩
+Part1ExtremeRef.lean:843:def wOB : ForceWindow :=
+Part1ExtremeRef.lean:890:end Research2556.Part1
+Part2InternalBranch.lean:1:import Chan.Defs.Dynamics.Divergence
+Part2InternalBranch.lean:2:import Chan.Proofs.RealEndpoints
+Part2InternalBranch.lean:3:import Mathlib.Tactic
+Part2InternalBranch.lean:5:namespace Research2556.Part2
+Part2InternalBranch.lean:7:open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+Part2InternalBranch.lean:8:open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+Part2InternalBranch.lean:9:open Chan.Proofs.RealEndpoints
+Part2InternalBranch.lean:14:inductive InternalScopeMode where
+Part2InternalBranch.lean:23:def confirmedCaseWith (scopeMode : InternalScopeMode)
+Part2InternalBranch.lean:268:private def confirmedCaseSuffix
+Part2InternalBranch.lean:606:def ruleW : BlockRule.{0} where
+Part2InternalBranch.lean:610:def mkSeg2 (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
+Part2InternalBranch.lean:619:def hEntryPre : List ℚ := [0, 3, 0, 3, 20, 15, 19, 16, 25]
+Part2InternalBranch.lean:620:def hEntryExt1 : List ℚ := [0, 3, 0, 3, 20, 15, 19, 16, 25, 10]
+Part2InternalBranch.lean:621:def hEntryExt2 : List ℚ := [0, 3, 0, 3, 20, 15, 19, 16, 25, 10, 14]
+Part2InternalBranch.lean:623:def eS0 : Seg ℚ := mkSeg2 .up   0  3  0  3  0 1 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:624:def eS1 : Seg ℚ := mkSeg2 .down 0  3  3  0  1 2 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:625:def eS2 : Seg ℚ := mkSeg2 .up   0  3  0  3  2 3 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:626:def eS3 : Seg ℚ := mkSeg2 .up   3  20 3  20 3 4 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:627:def eS4 : Seg ℚ := mkSeg2 .down 15 20 20 15 4 5 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:628:def eS5 : Seg ℚ := mkSeg2 .up   15 19 15 19 5 6 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:629:def eS6 : Seg ℚ := mkSeg2 .down 16 19 19 16 6 7 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:630:def eS7 : Seg ℚ := mkSeg2 .up   16 25 16 25 7 8 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:631:def eS8 : Seg ℚ := mkSeg2 .down 10 25 25 10 8 9 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:632:def eS9 : Seg ℚ := mkSeg2 .up   10 14 10 14 9 10 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:634:def ePrev : Center ℚ := ⟨0, eS0, eS1, eS2, [], by decide, by simp⟩
+Part2InternalBranch.lean:635:def eZ    : Center ℚ := ⟨4, eS4, eS5, eS6, [], by decide, by simp⟩
+Part2InternalBranch.lean:636:def eZE   : Center ℚ := ⟨4, eS4, eS5, eS6, [eS7, eS8], by decide, by
+Part2InternalBranch.lean:641:def ePreSteps : List (Seg ℚ) := [eS0, eS1, eS2, eS3, eS4, eS5, eS6]
+Part2InternalBranch.lean:642:def eExt1Steps : List (Seg ℚ) := [eS0, eS1, eS2, eS3, eS4, eS5, eS6, eS7, eS8]
+Part2InternalBranch.lean:643:def eExt2Steps : List (Seg ℚ) := [eS0, eS1, eS2, eS3, eS4, eS5, eS6, eS7, eS8, eS9]
+Part2InternalBranch.lean:645:def ePreStage : Decomposition ℚ where
+Part2InternalBranch.lean:673:def ePreFrame : DivFrame ruleW 0 hEntryPre where
+Part2InternalBranch.lean:688:def eFin1 : Finished eExt1Steps where
+Part2InternalBranch.lean:704:def eExt1Stage : Decomposition ℚ where
+Part2InternalBranch.lean:735:def eExt1Frame : DivFrame ruleW 0 hEntryExt1 where
+Part2InternalBranch.lean:747:def eFin2 : Finished eExt2Steps where
+Part2InternalBranch.lean:763:def eExt2Stage : Decomposition ℚ where
+Part2InternalBranch.lean:794:def eExt2Frame : DivFrame ruleW 0 hEntryExt2 where
+Part2InternalBranch.lean:806:def analyseEntry : DivAnalysis ruleW := fun k h =>
+Part2InternalBranch.lean:815:def entrySpec : ForceSpec :=
+Part2InternalBranch.lean:846:def hRepPre : List ℚ := [0, 3, 0, 3, 16, 20, 14, 24, 16, 25]
+Part2InternalBranch.lean:847:def hRepExt : List ℚ := [0, 3, 0, 3, 16, 20, 14, 24, 16, 25, 12]
+Part2InternalBranch.lean:849:def rS0 : Seg ℚ := mkSeg2 .up   0  3  0  3  0 1 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:850:def rS1 : Seg ℚ := mkSeg2 .down 0  3  3  0  1 2 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:851:def rS2 : Seg ℚ := mkSeg2 .up   0  3  0  3  2 3 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:852:def rS3 : Seg ℚ := mkSeg2 .up   3  16 3  16 3 4 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:853:def rS4 : Seg ℚ := mkSeg2 .up   16 20 16 20 4 5 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:854:def rS5 : Seg ℚ := mkSeg2 .down 14 20 20 14 5 6 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:855:def rS6 : Seg ℚ := mkSeg2 .up   14 24 14 24 6 7 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:856:def rS7 : Seg ℚ := mkSeg2 .down 16 24 24 16 7 8 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:857:def rS8 : Seg ℚ := mkSeg2 .up   16 25 16 25 8 9 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:858:def rS9 : Seg ℚ := mkSeg2 .down 12 25 25 12 9 10 (by decide) (by decide) (by decide) (by decide)
+Part2InternalBranch.lean:860:def rPrev : Center ℚ := ⟨0, rS0, rS1, rS2, [], by decide, by simp⟩
+Part2InternalBranch.lean:861:def rZ    : Center ℚ := ⟨4, rS4, rS5, rS6, [], by decide, by simp⟩
+Part2InternalBranch.lean:862:def rZE   : Center ℚ := ⟨4, rS4, rS5, rS6, [rS7, rS8, rS9], by decide, by
+Part2InternalBranch.lean:867:def rPreSteps : List (Seg ℚ) := [rS0, rS1, rS2, rS3, rS4, rS5, rS6, rS7]
+Part2InternalBranch.lean:868:def rExtSteps : List (Seg ℚ) := [rS0, rS1, rS2, rS3, rS4, rS5, rS6, rS7, rS8, rS9]
+Part2InternalBranch.lean:870:def rPreStage : Decomposition ℚ where
+Part2InternalBranch.lean:898:def rPreFrame : DivFrame ruleW 0 hRepPre where
+Part2InternalBranch.lean:913:def rFin : Finished rExtSteps where
+Part2InternalBranch.lean:929:def rExtStage : Decomposition ℚ where
+Part2InternalBranch.lean:960:def rExtFrame : DivFrame ruleW 0 hRepExt where
+Part2InternalBranch.lean:972:def analyseRep : DivAnalysis ruleW := fun k h =>
+Part2InternalBranch.lean:979:def repSpec : ForceSpec :=
+Part2InternalBranch.lean:1009:end Research2556.Part2
+Part3NestedRightEnd.lean:1:import Chan.Defs.Dynamics.Divergence
+Part3NestedRightEnd.lean:2:import Chan.Proofs.RealEndpoints
+Part3NestedRightEnd.lean:3:import Mathlib.Tactic
+Part3NestedRightEnd.lean:5:namespace Research2556.Part3
+Part3NestedRightEnd.lean:7:open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+Part3NestedRightEnd.lean:8:open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+Part3NestedRightEnd.lean:13:inductive RightEndPolicy where
+Part3NestedRightEnd.lean:21:def rightEndCheck (policy : RightEndPolicy) (h : List ℚ) (chain : List (Nat × Span)) : Bool :=
+Part3NestedRightEnd.lean:29:def nestedDivChainWith (policy : RightEndPolicy)
+Part3NestedRightEnd.lean:36:def strictNestedDivChainWith (policy : RightEndPolicy)
+Part3NestedRightEnd.lean:43:def PinnedNestedDivChain (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+Part3NestedRightEnd.lean:49:def StrictPinnedNestedDivChain (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+Part3NestedRightEnd.lean:541:def ruleN : BlockRule.{0} where
+Part3NestedRightEnd.lean:545:def mkSeg3 (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
+Part3NestedRightEnd.lean:554:def hNest : List ℚ := [0, 10, 6, 9, 7, 10, 11]
+Part3NestedRightEnd.lean:556:def nS0 : Seg ℚ := mkSeg3 .up   0  10 0  10 0 1 (by decide) (by decide) (by decide) (by decide)
+Part3NestedRightEnd.lean:557:def nS1 : Seg ℚ := mkSeg3 .down 6  10 10 6  1 2 (by decide) (by decide) (by decide) (by decide)
+Part3NestedRightEnd.lean:558:def nS2 : Seg ℚ := mkSeg3 .up   6  9  6  9  2 3 (by decide) (by decide) (by decide) (by decide)
+Part3NestedRightEnd.lean:559:def nS3 : Seg ℚ := mkSeg3 .down 7  9  9  7  3 4 (by decide) (by decide) (by decide) (by decide)
+Part3NestedRightEnd.lean:560:def nS4 : Seg ℚ := mkSeg3 .up   7  10 7  10 4 5 (by decide) (by decide) (by decide) (by decide)
+Part3NestedRightEnd.lean:562:def nZ1 : Center ℚ := ⟨1, nS1, nS2, nS3, [], by decide, by simp⟩
+Part3NestedRightEnd.lean:564:def nDecomp1 : Decomposition ℚ where
+Part3NestedRightEnd.lean:593:def nFrame1 : DivFrame ruleN 1 hNest where
+Part3NestedRightEnd.lean:608:def nDecomp0 : Decomposition ℚ where
+Part3NestedRightEnd.lean:630:def nFrame0 : DivFrame ruleN 0 hNest where
+Part3NestedRightEnd.lean:645:def analyseNest : DivAnalysis ruleN := fun k h =>
+Part3NestedRightEnd.lean:650:def specNest : ForceSpec :=
+Part3NestedRightEnd.lean:654:def chainEarlyEnd : List (Nat × Span) := [(1, ⟨4, 6, by decide⟩), (0, ⟨4, 5, by decide⟩)]
+Part3NestedRightEnd.lean:655:def chainPinnedNow : List (Nat × Span) := [(1, ⟨4, 6, by decide⟩), (0, ⟨5, 6, by decide⟩)]
+Part3NestedRightEnd.lean:693:end Research2556.Part3
+Part4BoundedTerm.lean:1:import Chan.Defs.Limits.Liveness
+Part4BoundedTerm.lean:2:import Chan.Hypotheses.Dynamics
+Part4BoundedTerm.lean:3:import Chan.Defs.Level.CarryNine
+Part4BoundedTerm.lean:4:import Chan.Proofs.RealEndpoints
+Part4BoundedTerm.lean:5:import Mathlib.Tactic
+Part4BoundedTerm.lean:7:namespace Research2556.Part4
+Part4BoundedTerm.lean:9:open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+Part4BoundedTerm.lean:10:open Chan.Defs.Signal Chan.Defs.Limits Chan.Hypotheses
+Part4BoundedTerm.lean:17:def BoundedTerminationUniform {P : Type u} [LinearOrder P] {Id : Type*}
+Part4BoundedTerm.lean:24:def BoundedTerminationPerLayer {P : Type u} [LinearOrder P] {Id : Type*}
+Part4BoundedTerm.lean:34:def BoundedTerminationAtDepth {P : Type u} [LinearOrder P] {Id : Type*}
+Part4BoundedTerm.lean:128:def maxUpTo (f : Nat → Nat) : Nat → Nat
+Part4BoundedTerm.lean:162:def ruleL : BlockRule.{0} where
+Part4BoundedTerm.lean:166:private def mkTrivialSeg (k : Nat) : Seg ℚ :=
+Part4BoundedTerm.lean:169:private def emptyDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = depth} :=
+Part4BoundedTerm.lean:193:private def oneSegDecomp (depth : Nat) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = depth} :=
+Part4BoundedTerm.lean:218:def geometricClock : StageReader ℚ ruleL := fun k h =>
+Part4BoundedTerm.lean:221:def completeNonEmpty (_ : Unit) (d : Decomposition ℚ) : Prop := d.steps ≠ []
+Part4BoundedTerm.lean:271:def altPath : InfPath ℚ := fun t => if t % 2 = 0 then 0 else 1
+Part4BoundedTerm.lean:273:private def altSegAt (i : Nat) : Seg ℚ :=
+Part4BoundedTerm.lean:279:private def altSteps (len : Nat) : List (Seg ℚ) :=
+Part4BoundedTerm.lean:282:private def altStage0 (h : List ℚ) : {d : Decomposition ℚ // d.rule = ruleL ∧ d.depth = 0} :=
+Part4BoundedTerm.lean:307:def layer0OnlyReader : StageReader ℚ ruleL := fun k h =>
+Part4BoundedTerm.lean:387:def StepsMonotone (rule : BlockRule.{0}) (readStage : StageReader ℚ rule) (d₀ : Nat) (x : InfPath ℚ) : Prop :=
+Part4BoundedTerm.lean:392:def HasDisjointStepsFrom (xs : List (Seg ℚ)) (n : Nat) : Nat → Prop
+Part4BoundedTerm.lean:441:def CarryCapBridge {Id : Type*} (rule : BlockRule.{0}) (readStage : StageReader ℚ rule)
+Part4BoundedTerm.lean:490:def gapSeg (i : Nat) : Seg ℚ :=
+Part4BoundedTerm.lean:581:end Research2556.Part4
+Part5SmallToBig.lean:1:import Chan.Defs.Dynamics.Divergence
+Part5SmallToBig.lean:2:import Chan.Proofs.RealEndpoints
+Part5SmallToBig.lean:3:import Mathlib.Tactic
+Part5SmallToBig.lean:5:namespace Research2556.Part5
+Part5SmallToBig.lean:7:open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+Part5SmallToBig.lean:8:open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+Part5SmallToBig.lean:13:inductive SmallToBigWire where
+Part5SmallToBig.lean:21:def firstPointWith (wire : SmallToBigWire)
+Part5SmallToBig.lean:123:def ruleS : BlockRule.{0} where
+Part5SmallToBig.lean:127:def mkSeg5 (d : Dir) (lo hi en ex : ℚ) (f l : Nat)
+Part5SmallToBig.lean:137:def hS : List ℚ := [22, 20, 21, 20, 15, 13, 14, 13, 6, 8, 5, 7, 4]
+Part5SmallToBig.lean:142:def tailS : List ℚ := [10, 8, 12, 9, 11]
+Part5SmallToBig.lean:143:def hSExt : List ℚ := hS ++ tailS
+Part5SmallToBig.lean:146:def bS0 : Seg ℚ := mkSeg5 .down 20 22 22 20 0 1 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:147:def bS1 : Seg ℚ := mkSeg5 .up   20 21 20 21 1 2 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:148:def bS2 : Seg ℚ := mkSeg5 .down 20 21 21 20 2 3 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:149:def bS3 : Seg ℚ := mkSeg5 .down 15 20 20 15 3 4 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:150:def bS4 : Seg ℚ := mkSeg5 .down 13 15 15 13 4 5 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:151:def bS5 : Seg ℚ := mkSeg5 .up   13 14 13 14 5 6 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:152:def bS6 : Seg ℚ := mkSeg5 .down 13 14 14 13 6 7 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:153:def bS7 : Seg ℚ := mkSeg5 .down 4  13 13 4  7 12 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:155:def bS8 : Seg ℚ := mkSeg5 .up   4  10 4  10 12 13 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:156:def bS9 : Seg ℚ := mkSeg5 .down 8  10 10 8  13 14 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:157:def bS10 : Seg ℚ := mkSeg5 .up  8  12 8  12 14 15 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:158:def bS11 : Seg ℚ := mkSeg5 .down 9 12 12 9  15 16 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:159:def bS12 : Seg ℚ := mkSeg5 .up   9 11 9  11 16 17 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:161:def bigZ1 : Center ℚ := ⟨0, bS0, bS1, bS2, [], by decide, by simp⟩
+Part5SmallToBig.lean:162:def bigZ2 : Center ℚ := ⟨4, bS4, bS5, bS6, [], by decide, by simp⟩
+Part5SmallToBig.lean:163:def bigZ3 : Center ℚ := ⟨8, bS8, bS9, bS10, [bS11, bS12], by decide, by
+Part5SmallToBig.lean:169:def bigStepsNow : List (Seg ℚ) := [bS0, bS1, bS2, bS3, bS4, bS5, bS6, bS7]
+Part5SmallToBig.lean:170:def bigFin1Now : Finished bigStepsNow where
+Part5SmallToBig.lean:186:def bigDecompNow : Decomposition ℚ where
+Part5SmallToBig.lean:218:def bigStepsOnline : List (Seg ℚ) := [bS0, bS1, bS2, bS3, bS4, bS5, bS6]
+Part5SmallToBig.lean:219:def bigStageOnline : Decomposition ℚ where
+Part5SmallToBig.lean:247:def bigFrameNow : DivFrame ruleS 1 hS where
+Part5SmallToBig.lean:263:def bigStepsExt : List (Seg ℚ) := [bS0, bS1, bS2, bS3, bS4, bS5, bS6, bS7, bS8, bS9, bS10, bS11, bS12]
+Part5SmallToBig.lean:264:def bigFin1Ext : Finished bigStepsExt where
+Part5SmallToBig.lean:280:def bigFin2Ext : Finished bigStepsExt where
+Part5SmallToBig.lean:297:def bigStageExt : Decomposition ℚ where
+Part5SmallToBig.lean:328:def bigFrameExt : DivFrame ruleS 1 hSExt where
+Part5SmallToBig.lean:341:def lS0 : Seg ℚ := mkSeg5 .down 6  13 13 6  7 8 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:342:def lS1 : Seg ℚ := mkSeg5 .up   6  8  6  8  8 9 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:343:def lS2 : Seg ℚ := mkSeg5 .down 5  8  8  5  9 10 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:344:def lS3 : Seg ℚ := mkSeg5 .up   5  7  5  7  10 11 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:345:def lS4 : Seg ℚ := mkSeg5 .down 4  7  7  4  11 12 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:346:def lS5 : Seg ℚ := mkSeg5 .up   4  10 4  10 12 13 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:347:def lS6 : Seg ℚ := mkSeg5 .down 8  10 10 8  13 14 (by decide) (by decide) (by decide) (by decide)
+Part5SmallToBig.lean:349:def subZNow : Center ℚ := ⟨1, lS1, lS2, lS3, [], by decide, by simp⟩
+Part5SmallToBig.lean:350:def subZExt : Center ℚ := ⟨1, lS1, lS2, lS3, [lS4, lS5], by decide, by
+Part5SmallToBig.lean:355:def subStepsNow : List (Seg ℚ) := [lS0, lS1, lS2, lS3]
+Part5SmallToBig.lean:356:def subStageNow : Decomposition ℚ where
+Part5SmallToBig.lean:385:def subFrameNow : DivFrame ruleS 0 hS where
+Part5SmallToBig.lean:400:def subStepsExt : List (Seg ℚ) := [lS0, lS1, lS2, lS3, lS4, lS5, lS6]
+Part5SmallToBig.lean:401:def subStageExt : Decomposition ℚ where
+Part5SmallToBig.lean:430:def subFrameExt : DivFrame ruleS 0 hSExt where
+Part5SmallToBig.lean:442:def analyseS : DivAnalysis ruleS := fun k h =>
+Part5SmallToBig.lean:453:def recipeS : ForceRecipe := ⟨⟨fun _ x => x⟩, .endpointDiff, .interiorOnly⟩
+Part5SmallToBig.lean:455:def smallSpecS : ForceSpec :=
+Part5SmallToBig.lean:488:end Research2556.Part5
+AuditContracts.lean:1:import Part4BoundedTerm
+AuditContracts.lean:2:import Part5SmallToBig
+AuditContracts.lean:4:namespace Audit2556
+AuditContracts.lean:5:open Chan.Defs Chan.Defs.Order Chan.Defs.Level Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Limits
+AuditContracts.lean:6:open Chan.Proofs.RealEndpoints Research2556.Part4 Research2556.Part5
+AuditContracts.lean:7:open Chan.Defs.Path
+AuditContracts.lean:9:def clockOne : StageReader ℚ ruleL := fun k h =>
+AuditContracts.lean:25:def alignedBig : DivFrame ruleS 1 hS where
+AuditContracts.lean:33:def alignedAnalysis : DivAnalysis ruleS := fun k h =>
+AuditContracts.lean:49:end Audit2556
+AuditWindows.lean:1:import Part1ExtremeRef
+AuditWindows.lean:2:import Part2InternalBranch
+AuditWindows.lean:3:namespace Audit2556
+AuditWindows.lean:4:open Chan.Defs Chan.Defs.Alt Chan.Defs.Order Chan.Defs.Center Chan.Defs.Level
+AuditWindows.lean:5:open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Defs.Dynamics.DivGeometry
+AuditWindows.lean:6:open Chan.Proofs.RealEndpoints Research2556.Part1
+AuditWindows.lean:7:open Research2556.Part2 (ruleW mkSeg2)
+AuditWindows.lean:10:def confirmedWholeEntry
+AuditWindows.lean:45:namespace P25
+AuditWindows.lean:46:def hEntryPre : List ℚ := [0, 3, 0, 3, 8, 15, 14, 20, 15, 28, 16, 25]
+AuditWindows.lean:47:def hEntryExt1 : List ℚ := [0, 3, 0, 3, 8, 15, 14, 20, 15, 28, 16, 25, 10]
+AuditWindows.lean:48:def s0 : Seg ℚ := mkSeg2 .up 0 3 0 3 0 1 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:49:def s1 : Seg ℚ := mkSeg2 .down 0 3 3 0 1 2 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:50:def s2 : Seg ℚ := mkSeg2 .up 0 3 0 3 2 3 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:51:def s3 : Seg ℚ := mkSeg2 .up 3 8 3 8 3 4 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:52:def s4 : Seg ℚ := mkSeg2 .down 14 15 15 14 5 6 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:53:def s5 : Seg ℚ := mkSeg2 .up 14 20 14 20 6 7 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:54:def s6 : Seg ℚ := mkSeg2 .down 15 20 20 15 7 8 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:55:def s7 : Seg ℚ := mkSeg2 .up 15 28 15 28 8 9 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:56:def s8 : Seg ℚ := mkSeg2 .down 16 28 28 16 9 10 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:57:def s9 : Seg ℚ := mkSeg2 .up 16 25 16 25 10 11 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:58:def s10 : Seg ℚ := mkSeg2 .down 10 25 25 10 11 12 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:59:def ePrev : Center ℚ := ⟨0, s0, s1, s2, [], by decide, by simp⟩
+AuditWindows.lean:60:def eZ    : Center ℚ := ⟨6, s6, s7, s8, [], by decide, by simp⟩
+AuditWindows.lean:61:def eZE   : Center ℚ := ⟨6, s6, s7, s8, [s9, s10], by decide, by
+AuditWindows.lean:66:def ePreSteps : List (Seg ℚ) := [s0, s1, s2, s3, s4, s5, s6, s7, s8]
+AuditWindows.lean:67:def eExt1Steps : List (Seg ℚ) := [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10]
+AuditWindows.lean:68:def ePreStage : Decomposition ℚ where
+AuditWindows.lean:96:def ePreFrame : DivFrame ruleW 0 hEntryPre where
+AuditWindows.lean:111:def eFin1 : Finished eExt1Steps where
+AuditWindows.lean:127:def eExt1Stage : Decomposition ℚ where
+AuditWindows.lean:158:def eExt1Frame : DivFrame ruleW 0 hEntryExt1 where
+AuditWindows.lean:170:def ana : DivAnalysis ruleW := fun k h =>
+AuditWindows.lean:175:def spec (a : Span) (ha : a.last ≤ 10) : ForceSpec :=
+AuditWindows.lean:177:def entire := spec ⟨3,7,by decide⟩ (by decide)
+AuditWindows.lean:178:def single := spec ⟨6,7,by decide⟩ (by decide)
+AuditWindows.lean:193:end P25
+AuditWindows.lean:194:namespace P21
+AuditWindows.lean:195:def hEntryPre : List ℚ := [0, 3, 0, 3, 8, 15, 14, 20, 15, 28, 16, 21]
+AuditWindows.lean:196:def hEntryExt1 : List ℚ := [0, 3, 0, 3, 8, 15, 14, 20, 15, 28, 16, 21, 10]
+AuditWindows.lean:197:def s0 : Seg ℚ := mkSeg2 .up 0 3 0 3 0 1 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:198:def s1 : Seg ℚ := mkSeg2 .down 0 3 3 0 1 2 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:199:def s2 : Seg ℚ := mkSeg2 .up 0 3 0 3 2 3 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:200:def s3 : Seg ℚ := mkSeg2 .up 3 8 3 8 3 4 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:201:def s4 : Seg ℚ := mkSeg2 .down 14 15 15 14 5 6 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:202:def s5 : Seg ℚ := mkSeg2 .up 14 20 14 20 6 7 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:203:def s6 : Seg ℚ := mkSeg2 .down 15 20 20 15 7 8 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:204:def s7 : Seg ℚ := mkSeg2 .up 15 28 15 28 8 9 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:205:def s8 : Seg ℚ := mkSeg2 .down 16 28 28 16 9 10 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:206:def s9 : Seg ℚ := mkSeg2 .up 16 21 16 21 10 11 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:207:def s10 : Seg ℚ := mkSeg2 .down 10 21 21 10 11 12 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:208:def ePrev : Center ℚ := ⟨0, s0, s1, s2, [], by decide, by simp⟩
+AuditWindows.lean:209:def eZ    : Center ℚ := ⟨6, s6, s7, s8, [], by decide, by simp⟩
+AuditWindows.lean:210:def eZE   : Center ℚ := ⟨6, s6, s7, s8, [s9, s10], by decide, by
+AuditWindows.lean:215:def ePreSteps : List (Seg ℚ) := [s0, s1, s2, s3, s4, s5, s6, s7, s8]
+AuditWindows.lean:216:def eExt1Steps : List (Seg ℚ) := [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10]
+AuditWindows.lean:217:def ePreStage : Decomposition ℚ where
+AuditWindows.lean:245:def ePreFrame : DivFrame ruleW 0 hEntryPre where
+AuditWindows.lean:260:def eFin1 : Finished eExt1Steps where
+AuditWindows.lean:276:def eExt1Stage : Decomposition ℚ where
+AuditWindows.lean:307:def eExt1Frame : DivFrame ruleW 0 hEntryExt1 where
+AuditWindows.lean:319:def ana : DivAnalysis ruleW := fun k h =>
+AuditWindows.lean:324:def spec (a : Span) (ha : a.last ≤ 10) : ForceSpec :=
+AuditWindows.lean:326:def entire := spec ⟨3,7,by decide⟩ (by decide)
+AuditWindows.lean:327:def single := spec ⟨6,7,by decide⟩ (by decide)
+AuditWindows.lean:336:end P21
+AuditWindows.lean:337:namespace Poly
+AuditWindows.lean:338:def h : List ℚ := [0,10,8,25,18,22,18,19]
+AuditWindows.lean:339:def t0 : Seg ℚ := mkSeg2 .up 0 10 0 10 0 1 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:340:def t1 : Seg ℚ := mkSeg2 .down 8 10 10 8 1 2 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:341:def t2 : Seg ℚ := mkSeg2 .up 8 25 8 25 2 3 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:342:def t3 : Seg ℚ := mkSeg2 .down 18 25 25 18 3 4 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:343:def t4 : Seg ℚ := mkSeg2 .up 18 22 18 22 4 5 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:344:def t5 : Seg ℚ := mkSeg2 .down 18 22 22 18 5 6 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:345:def t6 : Seg ℚ := mkSeg2 .up 18 19 18 19 6 7 (by decide) (by decide) (by decide) (by decide)
+AuditWindows.lean:346:def steps := [t0,t1,t2,t3,t4,t5,t6]
+AuditWindows.lean:347:def z : Center ℚ := ⟨2,t2,t3,t4,[t5],by decide,by intro s hs; simp at hs; subst s; decide⟩
+AuditWindows.lean:348:def w : ForceWindow := ⟨⟨0,2,by decide⟩,t6.source,some (⟨2,6,by decide⟩,z.core),by decide⟩
+AuditWindows.lean:354:end Poly
+AuditWindows.lean:359:end Audit2556
+Replay2479.lean:1:import Part2InternalBranch
+Replay2479.lean:2:namespace Audit2556.Replay2479
+Replay2479.lean:3:open Chan.Defs Chan.Defs.Order Chan.Defs.Alt Chan.Defs.Center Chan.Defs.Level
+Replay2479.lean:4:open Chan.Defs.Signal Chan.Defs.Dynamics Chan.Proofs.RealEndpoints
+Replay2479.lean:7:def anySeededRule : BlockRule.{0} where
+Replay2479.lean:13:def idPotential : CausalPotential := ⟨fun _ x => x⟩
+Replay2479.lean:18:def hW1 : List ℚ := [0, 1, 0, 1, 5, 4, 5, 4, 9, 7, 9, 7, 10]
+Replay2479.lean:19:def tailW1 : List ℚ := [5, 6, 5, 6]
+Replay2479.lean:20:def fullW1 : List ℚ := hW1 ++ tailW1
+Replay2479.lean:23:def specW1 : ForceSpec :=
+Replay2479.lean:28:def steps0_hW1 : List (Seg ℚ) :=
+Replay2479.lean:34:def z0_W1 : Center ℚ :=
+Replay2479.lean:38:def ledger0_hW1 : StageLedger anySeededRule 0 steps0_hW1 [0] where
+Replay2479.lean:52:def frame0_hW1 : DivFrame anySeededRule 0 hW1 where
+Replay2479.lean:68:def steps0_fullW1 : List (Seg ℚ) :=
+Replay2479.lean:74:def z0_ext_W1 : Center ℚ :=
+Replay2479.lean:80:def ledger0_fullW1 : StageLedger anySeededRule 0 steps0_fullW1 [0] where
+Replay2479.lean:94:def frame0_fullW1 : DivFrame anySeededRule 0 fullW1 where
+Replay2479.lean:113:def steps1_hW1 : List (Seg ℚ) :=
+Replay2479.lean:122:def zA_W1 : Center ℚ :=
+Replay2479.lean:126:def zB_W1 : Center ℚ :=
+Replay2479.lean:130:def ledger1_hW1 : StageLedger anySeededRule 1 steps1_hW1 [0] where
+Replay2479.lean:144:def frame1_hW1 : DivFrame anySeededRule 1 hW1 where
+Replay2479.lean:164:def steps1_fullW1 : List (Seg ℚ) :=
+Replay2479.lean:171:def zC_W1 : Center ℚ :=
+Replay2479.lean:175:def finA_W1 : Finished steps1_fullW1 where
+Replay2479.lean:187:def finB_W1 : Finished steps1_fullW1 where
+Replay2479.lean:199:def ledger1_fullW1 : StageLedger anySeededRule 1 steps1_fullW1 [0, 8, 11] where
+Replay2479.lean:220:def frame1_fullW1 : DivFrame anySeededRule 1 fullW1 where
+Replay2479.lean:242:def analyseW1 : DivAnalysis anySeededRule := fun depth h =>
+Replay2479.lean:260:def hW3 : List ℚ := hW1
+Replay2479.lean:261:def tailW3 : List ℚ := [2, 3, 2, 3]
+Replay2479.lean:262:def fullW3 : List ℚ := hW3 ++ tailW3
+Replay2479.lean:264:def steps0_fullW3 : List (Seg ℚ) :=
+Replay2479.lean:270:def z0_ext_W3 : Center ℚ :=
+Replay2479.lean:276:def ledger0_fullW3 : StageLedger anySeededRule 0 steps0_fullW3 [0] where
+Replay2479.lean:290:def frame0_fullW3 : DivFrame anySeededRule 0 fullW3 where
+Replay2479.lean:309:def steps1_fullW3 : List (Seg ℚ) :=
+Replay2479.lean:316:def zB_ext_W3 : Center ℚ :=
+Replay2479.lean:322:def zC_W3 : Center ℚ :=
+Replay2479.lean:326:def finA_W3 : Finished steps1_fullW3 where
+Replay2479.lean:338:def finB_W3 : Finished steps1_fullW3 where
+Replay2479.lean:350:def ledger1_fullW3 : StageLedger anySeededRule 1 steps1_fullW3 [0, 8, 11] where
+Replay2479.lean:371:def frame1_fullW3 : DivFrame anySeededRule 1 fullW3 where
+Replay2479.lean:393:def analyseW3 : DivAnalysis anySeededRule := fun depth h =>
+Replay2479.lean:407:def frame0_hW2_noDiv : DivFrame anySeededRule 0 hW3 where
+Replay2479.lean:416:def analyseW2 : DivAnalysis anySeededRule := fun depth h =>
+Replay2479.lean:446:end Audit2556.Replay2479

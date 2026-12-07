@@ -1,0 +1,33 @@
+clockOne : StageReader ℚ ruleL
+ChanTest.Fm2556ExtremeRefWitnesses.Poly.alternatingJoined :
+  ((ChanTest.Fm2556ExtremeRefWitnesses.Poly.steps.zip ChanTest.Fm2556ExtremeRefWitnesses.Poly.steps.tail).all fun x =>
+        match x with
+        | (a, b) => a.dir != b.dir && a.exit == b.entry && a.source.last == b.source.first) =
+      true ∧
+    ChanTest.Fm2556ExtremeRefWitnesses.Poly.z.core =
+        { lo := 18, hi := 22,
+          ordered := ChanTest.Fm2556ExtremeRefWitnesses.wit_c1_not_implies_window_exit_even_polyline._proof_1 } ∧
+      progresses ChanTest.Fm2556ExtremeRefWitnesses.Poly.h ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.earlier
+            Alt.Dir.up =
+          true ∧
+        progresses ChanTest.Fm2556ExtremeRefWitnesses.Poly.h ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.later
+              Alt.Dir.up =
+            true ∧
+          MakesNewExtreme ChanTest.Fm2556ExtremeRefWitnesses.Poly.h Alt.Dir.up
+                ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.earlier ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.later =
+              true ∧
+            Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore ChanTest.Fm2556ExtremeRefWitnesses.Poly.h
+                ChanTest.Fm2556ExtremeRefWitnesses.Poly.z Alt.Dir.up ChanTest.Fm2556ExtremeRefWitnesses.Poly.w.later =
+              false
+ChanTest.Fm2556InternalBranchWitnesses.P25.realTrendSeparation :
+  Option.any
+      (fun w =>
+        w.earlier == entire.window.earlier && w.later == entire.window.later &&
+            Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+              Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.earlierOnly 0 ForceCompareMode.strict entire
+              hEntryPre Alt.Dir.up w &&
+          !Chan.Proofs.DivergenceLimitsExtremeRef.passesWith
+              Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind.betweenSegments 0 ForceCompareMode.strict entire
+              hEntryPre Alt.Dir.up w)
+      (trendWindow? ePreFrame 0 Alt.Dir.up) =
+    true

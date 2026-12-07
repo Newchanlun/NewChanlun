@@ -1,0 +1,331 @@
+简称引用.lean:14:8: error(lean.unknownIdentifier): Unknown identifier `pending`
+@t3_of_liveness_and_cap_bridge : ∀ {Id : Type u_1} (rule : BlockRule) (readStage : StageReader ℚ rule) (d₀ L K : ℕ),
+  1 ≤ K →
+    ∀ (pending complete promoted : Id → Decomposition ℚ → Prop),
+      CarryCapBridge rule readStage d₀ K pending complete promoted →
+        BoundedTerminationAtDepth rule readStage d₀
+          (fun x => LivenessHyp rule readStage d₀ L x ∧ StepsMonotone rule readStage d₀ x) (K * (L + 1)) pending
+          complete promoted
+@t2_of_all_layer_liveness_and_cap_bridge : ∀ {Id : Type u_1} (rule : BlockRule) (readStage : StageReader ℚ rule)
+  (L K : ℕ → ℕ),
+  (∀ (d : ℕ), 1 ≤ K d) →
+    ∀ (pending complete promoted : Id → Decomposition ℚ → Prop),
+      (∀ (d : ℕ), CarryCapBridge rule readStage d (K d) pending complete promoted) →
+        BoundedTerminationPerLayer rule readStage
+          (fun x => ∀ (d : ℕ), LivenessHyp rule readStage d (L d) x ∧ StepsMonotone rule readStage d x)
+          (fun d => K d * (L d + 1)) pending complete promoted
+StepsMonotone : (rule : BlockRule) → StageReader ℚ rule → ℕ → InfPath ℚ → Prop
+@CarryCapBridge : {Id : Type u_1} →
+  (rule : BlockRule) →
+    StageReader ℚ rule →
+      ℕ → ℕ → (Id → Decomposition ℚ → Prop) → (Id → Decomposition ℚ → Prop) → (Id → Decomposition ℚ → Prop) → Prop
+joined_alt_four_must_seed : ∀ (p₀ p₁ p₂ p₃ p₄ : ℚ),
+  p₀ < p₁ →
+    p₂ < p₁ → p₂ < p₃ → p₄ < p₃ → max (max p₀ p₂) p₂ ≤ min (min p₁ p₁) p₃ ∨ max (max p₂ p₂) p₄ ≤ min (min p₁ p₃) p₃
+@firstSeedFrom : {P : Type u_1} → [inst : LinearOrder P] → List (Seg P) → ℕ → Option ℕ
+@depth : {Tag : Type u_1} → {base : Tag} → Level base → ℕ
+简称引用.lean:54:8: error(lean.unknownIdentifier): Unknown identifier `bound`
+简称引用.lean:59:8: error(lean.unknownIdentifier): Unknown identifier `d₀`
+简称引用.lean:64:8: error(lean.unknownIdentifier): Unknown identifier `boundFn`
+简称引用.lean:69:8: error(lean.unknownIdentifier): Unknown identifier `steps`
+简称引用.lean:74:8: error(lean.unknownIdentifier): Unknown identifier `xs`
+简称引用.lean:79:8: error(lean.unknownIdentifier): Unknown identifier `k`
+简称引用.lean:84:8: error(lean.unknownIdentifier): Unknown identifier `n`
+简称引用.lean:89:8: error(lean.unknownIdentifier): Unknown identifier `L`
+简称引用.lean:94:8: error(lean.unknownIdentifier): Unknown identifier `K`
+简称引用.lean:99:8: error(lean.unknownIdentifier): Unknown identifier `m`
+简称引用.lean:104:8: error(lean.unknownIdentifier): Unknown identifier `x`
+@id : {α : Sort u_1} → α → α
+简称引用.lean:114:8: error(lean.unknownIdentifier): Unknown identifier `d`
+简称引用.lean:119:8: error(lean.unknownIdentifier): Unknown identifier `w.earlier`
+简称引用.lean:124:8: error(lean.unknownIdentifier): Unknown identifier `anchor`
+简称引用.lean:129:8: error(lean.unknownIdentifier): Unknown identifier `trendStart`
+samples : List ℚ → Span → List ℚ
+bounds? : List ℚ → Span → Option (ℚ × ℚ)
+MakesNewExtreme : List ℚ → Dir → Span → Span → Bool
+简称引用.lean:149:8: error(lean.unknownIdentifier): Unknown identifier `a₂`
+简称引用.lean:154:8: error(lean.unknownIdentifier): Unknown identifier `a₁`
+简称引用.lean:159:8: error(lean.unknownIdentifier): Unknown identifier `cov`
+简称引用.lean:164:8: error(lean.unknownIdentifier): Unknown identifier `w.later.last`
+简称引用.lean:169:8: error(lean.unknownIdentifier): Unknown identifier `h`
+简称引用.lean:174:8: error(lean.unknownIdentifier): Unknown identifier `tail`
+@c : {P : Type u_1} → [inst : LinearOrder P] → Center P → Seg P
+简称引用.lean:184:8: error(lean.unknownIdentifier): Unknown identifier `z`
+简称引用.lean:189:8: error(lean.unknownIdentifier): Unknown identifier `z.a`
+简称引用.lean:194:8: error(lean.unknownIdentifier): Unknown identifier `z.a.source`
+简称引用.lean:199:8: error(lean.unknownIdentifier): Unknown identifier `ref`
+c4_imp_c2 : ∀ (trendStart : ℕ) (h : List ℚ) (side : Dir) (w : ForceWindow),
+  makesNewExtremeWith ExtremeRefKind.sinceTrendStart trendStart h side w = true →
+    makesNewExtremeWith ExtremeRefKind.betweenSegments trendStart h side w = true
+简称引用.lean:209:8: error(lean.unknownIdentifier): Unknown identifier `lastPrice`
+简称引用.lean:214:8: error(lean.unknownIdentifier): Unknown identifier `z.start`
+简称引用.lean:219:8: error(lean.unknownIdentifier): Unknown identifier `prev.stop`
+简称引用.lean:224:8: error(lean.unknownIdentifier): Unknown identifier `spec`
+passes : ForceCompareMode → ForceSpec → List ℚ → Dir → ForceWindow → Bool
+简称引用.lean:234:8: error(lean.unknownIdentifier): Unknown identifier `since`
+简称引用.lean:239:8: error(lean.unknownIdentifier): Unknown identifier `prev.start`
+简称引用.lean:244:8: error(lean.unknownIdentifier): Unknown identifier `h`
+简称引用.lean:249:8: error(lean.unknownIdentifier): Unknown identifier `z`
+简称引用.lean:254:8: error(lean.unknownIdentifier): Unknown identifier `prev`
+@consolWindowPair : {r : BlockRule} →
+  {k : ℕ} → {h : List ℚ} → DivFrame r k h → ℕ → Dir → Option ForceWindow × Option ForceWindow
+简称引用.lean:264:8: error(lean.unknownIdentifier): Unknown identifier `s₁`
+简称引用.lean:269:8: error(lean.unknownIdentifier): Unknown identifier `s₂`
+@none : {α : Type u_1} → Option α
+confirmedCaseWith : InternalScopeMode →
+  (rule : BlockRule) →
+    DivAnalysis rule → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Option TrendEndCase
+简称引用.lean:284:8: error(lean.unknownIdentifier): Unknown identifier `h`
+true : Bool
+DivSegment : (rule : BlockRule) → DivAnalysis rule → ℕ → ℕ → List ℚ → Dir → ForceSpec → ForceCompareMode → Span → Bool
+简称引用.lean:299:8: error(lean.unknownIdentifier): Unknown identifier `chain`
+简称引用.lean:304:8: error(lean.unknownIdentifier): Unknown identifier `sub`
+简称引用.lean:309:8: error(lean.unknownIdentifier): Unknown identifier `tl`
+@firstPoint : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+SmallDivTriggersBigTurn : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Bool
+false : Bool
+简称引用.lean:329:8: error(lean.unknownIdentifier): Unknown identifier `d`
+简称引用.lean:334:8: error(lean.unknownIdentifier): Unknown identifier `cSeg.source.last`
+TurnWithoutSameLevelDiv : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Bool
+简称引用.lean:344:8: error(lean.unknownIdentifier): Unknown identifier `h₁`
+简称引用.lean:349:8: error(lean.unknownIdentifier): Unknown identifier `h₂`
+简称引用.lean:354:8: error(lean.unknownIdentifier): Unknown identifier `tail₁`
+简称引用.lean:359:8: error(lean.unknownIdentifier): Unknown identifier `tail₂`
+简称引用.lean:364:8: error(lean.unknownIdentifier): Unknown identifier `judge`
+简称引用.lean:370:8: error(lean.unknownIdentifier): Unknown identifier `alternatingJoined`
+简称引用.lean:376:8: error(lean.unknownIdentifier): Unknown identifier `realTrendSeparation`
+wit_c1_not_implies_window_exit_even_polyline : zPoly.core =
+    { lo := 18, hi := 22, ordered := wit_c1_not_implies_window_exit_even_polyline._proof_1 } ∧
+  sB_poly.exit = sA_poly.entry ∧
+    sA_poly.exit = sM_poly.entry ∧
+      sM_poly.exit = sN_poly.entry ∧
+        makesNewExtremeWith ExtremeRefKind.earlierOnly 0 hPoly Dir.up wPoly = true ∧
+          makesNewExtremeWith ExtremeRefKind.betweenSegments 0 hPoly Dir.up wPoly = false ∧
+            makesNewExtremeWith ExtremeRefKind.earlierAndCover 0 hPoly Dir.up wPoly = false ∧
+              windowExtremeExitsCore hPoly zPoly Dir.up wPoly.later = false ∧ firstExit zPoly Dir.up 19 = false
+wit_all_four_not_implies_firstExit_endpoint : zOB.core = { lo := 18, hi := 20, ordered := wK3._proof_3 } ∧
+  makesNewExtremeWith ExtremeRefKind.earlierOnly 0 hOvershootBack Dir.up wOB = true ∧
+    makesNewExtremeWith ExtremeRefKind.betweenSegments 0 hOvershootBack Dir.up wOB = true ∧
+      makesNewExtremeWith ExtremeRefKind.earlierAndCover 0 hOvershootBack Dir.up wOB = true ∧
+        makesNewExtremeWith ExtremeRefKind.sinceTrendStart 0 hOvershootBack Dir.up wOB = true ∧
+          windowExtremeExitsCore hOvershootBack zOB Dir.up wOB.later = true ∧
+            hOvershootBack[wOB.later.last]? = some 19 ∧ firstExit zOB Dir.up 19 = false
+简称引用.lean:394:8: error(lean.unknownIdentifier): Unknown identifier `w.later`
+wRepeat : ForceWindow
+wGap : ForceWindow
+ForceWindow : Type
+wEarlyTrend : ForceWindow
+hVanke027 : List ℚ
+hLesson061 : List ℚ
+w061At69 : ForceWindow
+w061At70 : ForceWindow
+hPoly : List ℚ
+@b : {P : Type u_1} → [inst : LinearOrder P] → Center P → Seg P
+简称引用.lean:460:8: error(lean.unknownIdentifier): Unknown identifier `z.a`
+简称引用.lean:466:8: error(lean.unknownIdentifier): Unknown identifier `z.b`
+简称引用.lean:472:8: error(lean.unknownIdentifier): Unknown identifier `z.c`
+sB_poly : Seg ℚ
+hOvershootBack : List ℚ
+@b : {P : Type u_1} → [inst : LinearOrder P] → Center P → Seg P
+t5 : Seg ℚ
+t0 : Seg ℚ
+t1 : Seg ℚ
+t6 : Seg ℚ
+progresses : List ℚ → Span → Dir → Bool
+MakesNewExtreme : List ℚ → Dir → Span → Span → Bool
+confirmedWholeEntry : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Option TrendEndCase
+P25.realTrendSeparation : Option.any
+    (fun w =>
+      w.earlier == P25.entire.window.earlier && w.later == P25.entire.window.later &&
+          passesWith ExtremeRefKind.earlierOnly 0 ForceCompareMode.strict P25.entire P25.hEntryPre Dir.up w &&
+        !passesWith ExtremeRefKind.betweenSegments 0 ForceCompareMode.strict P25.entire P25.hEntryPre Dir.up w)
+    (trendWindow? P25.ePreFrame 0 Dir.up) =
+  true
+P25.multiConnection : Option.any
+      (fun w =>
+        w.earlier == P25.single.window.earlier && !passes ForceCompareMode.strict P25.single P25.hEntryPre Dir.up w &&
+          Option.any (fun whole => passes ForceCompareMode.strict P25.entire P25.hEntryPre Dir.up whole)
+            (trendWindowOfDecomp? P25.ePreStage P25.ePrev P25.eZ w.later))
+      (consolWindowPair P25.ePreFrame P25.ePrev.stop Dir.up).1 =
+    true ∧
+  confirmedCaseWith InternalScopeMode.prevStop ruleW P25.ana 0 0 P25.hEntryPre [10] Dir.up P25.single
+        ForceCompareMode.strict =
+      none ∧
+    confirmedCaseWith InternalScopeMode.prevStop ruleW P25.ana 0 0 P25.hEntryPre [10] Dir.up P25.entire
+        ForceCompareMode.strict =
+      none
+P25.wholeEntryInternal : confirmedWholeEntry ruleW P25.ana 0 0 P25.hEntryPre [10] Dir.up P25.entire
+    ForceCompareMode.strict =
+  some TrendEndCase.internalReversal
+P21.entryRefChanges : confirmedCaseWith InternalScopeMode.prevStop ruleW P21.ana 0 0 P21.hEntryPre [10] Dir.up
+      P21.single ForceCompareMode.strict =
+    some TrendEndCase.internalReversal ∧
+  Option.any
+        (fun w =>
+          passesWith ExtremeRefKind.earlierOnly 0 ForceCompareMode.strict P21.single P21.hEntryPre Dir.up w &&
+                !passesWith ExtremeRefKind.betweenSegments 0 ForceCompareMode.strict P21.single P21.hEntryPre Dir.up
+                    w &&
+              !passesWith ExtremeRefKind.earlierAndCover 0 ForceCompareMode.strict P21.single P21.hEntryPre Dir.up w &&
+            !passesWith ExtremeRefKind.sinceTrendStart 0 ForceCompareMode.strict P21.single P21.hEntryPre Dir.up w)
+        (consolWindowPair P21.ePreFrame P21.ePrev.stop Dir.up).1 =
+      true ∧
+    Option.any (passes ForceCompareMode.strict P21.single P21.hEntryPre Dir.up)
+        (consolWindowPair P21.ePreFrame P21.ePrev.stop Dir.up).2 =
+      false
+DivFrame : BlockRule → ℕ → List ℚ → Type 1
+@StageLedger : {P : Type u_1} → [inst : LinearOrder P] → BlockRule → ℕ → List (Seg P) → List ℕ → Type u_1
+ruleW : BlockRule
+简称引用.lean:598:8: error(lean.unknownIdentifier): Unknown identifier `rank`
+confirmedCase? : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Option TrendEndCase
+简称引用.lean:614:8: error(lean.unknownIdentifier): Unknown identifier `h`
+简称引用.lean:622:8: error(lean.unknownIdentifier): Unknown identifier `confirmed`
+true : Bool
+@none : {α : Type u_1} → Option α
+trendWindowOfDecomp? : Decomposition ℚ → Center ℚ → Center ℚ → Span → Option ForceWindow
+ePrev : Center ℚ
+eZ : Center ℚ
+eZE : Center ℚ
+DivFrame : BlockRule → ℕ → List ℚ → Type 1
+passesWith : ExtremeRefKind → ℕ → ForceCompareMode → ForceSpec → List ℚ → Dir → ForceWindow → Bool
+passes : ForceCompareMode → ForceSpec → List ℚ → Dir → ForceWindow → Bool
+single : ForceSpec
+entire : ForceSpec
+@none : {α : Type u_1} → Option α
+trendWindowOfDecomp? : Decomposition ℚ → Center ℚ → Center ℚ → Span → Option ForceWindow
+confirmedWholeEntry : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Option TrendEndCase
+multiConnection : Option.any
+      (fun w =>
+        w.earlier == single.window.earlier && !passes ForceCompareMode.strict single hEntryPre Dir.up w &&
+          Option.any (fun whole => passes ForceCompareMode.strict entire hEntryPre Dir.up whole)
+            (trendWindowOfDecomp? ePreStage ePrev eZ w.later))
+      (consolWindowPair ePreFrame ePrev.stop Dir.up).1 =
+    true ∧
+  confirmedCaseWith InternalScopeMode.prevStop ruleW ana 0 0 hEntryPre [10] Dir.up single ForceCompareMode.strict =
+      none ∧
+    confirmedCaseWith InternalScopeMode.prevStop ruleW ana 0 0 hEntryPre [10] Dir.up entire ForceCompareMode.strict =
+      none
+ePrev : Center ℚ
+eZ : Center ℚ
+eZE : Center ℚ
+passesWith : ExtremeRefKind → ℕ → ForceCompareMode → ForceSpec → List ℚ → Dir → ForceWindow → Bool
+single : ForceSpec
+unboundedDepthUniform : (∀ (k : ℕ), (↑(clockOne k [])).steps = []) ∧
+  BoundedTerminationUniform ruleL clockOne (fun x => True) 1 (fun x d => d.steps = []) completeNonEmpty fun x x_1 =>
+    False
+wit_n1_true_n23_false_early_end : nestedDivChainWith RightEndPolicy.unconstrained ruleN analyseNest 0 hNest Dir.up
+      specNest ForceCompareMode.strict chainEarlyEnd =
+    true ∧
+  nestedDivChainWith RightEndPolicy.lastAtNow ruleN analyseNest 0 hNest Dir.up specNest ForceCompareMode.strict
+        chainEarlyEnd =
+      false ∧
+    nestedDivChainWith RightEndPolicy.allAtNow ruleN analyseNest 0 hNest Dir.up specNest ForceCompareMode.strict
+          chainEarlyEnd =
+        false ∧
+      nestedDivChainWith RightEndPolicy.pairwiseAligned ruleN analyseNest 0 hNest Dir.up specNest
+            ForceCompareMode.strict chainEarlyEnd =
+          false ∧
+        strictNestedDivChainWith RightEndPolicy.unconstrained ruleN analyseNest 0 hNest Dir.up specNest
+              ForceCompareMode.strict chainEarlyEnd =
+            true ∧
+          strictNestedDivChainWith RightEndPolicy.allAtNow ruleN analyseNest 0 hNest Dir.up specNest
+              ForceCompareMode.strict chainEarlyEnd =
+            false
+case_061_32_pinned_chain_all_true : nestedDivChainWith RightEndPolicy.unconstrained ruleN analyseNest 0 hNest Dir.up
+      specNest ForceCompareMode.strict chainPinnedNow =
+    true ∧
+  nestedDivChainWith RightEndPolicy.lastAtNow ruleN analyseNest 0 hNest Dir.up specNest ForceCompareMode.strict
+        chainPinnedNow =
+      true ∧
+    nestedDivChainWith RightEndPolicy.allAtNow ruleN analyseNest 0 hNest Dir.up specNest ForceCompareMode.strict
+          chainPinnedNow =
+        true ∧
+      nestedDivChainWith RightEndPolicy.pairwiseAligned ruleN analyseNest 0 hNest Dir.up specNest
+            ForceCompareMode.strict chainPinnedNow =
+          true ∧
+        strictNestedDivChainWith RightEndPolicy.unconstrained ruleN analyseNest 0 hNest Dir.up specNest
+              ForceCompareMode.strict chainPinnedNow =
+            true ∧
+          strictNestedDivChainWith RightEndPolicy.allAtNow ruleN analyseNest 0 hNest Dir.up specNest
+              ForceCompareMode.strict chainPinnedNow =
+            true
+wit_geometric_t2_true_t1_false : (BoundedTerminationPerLayer ruleL geometricClock (fun x => True) (fun k => 3 ^ k)
+    (fun x x_1 => True) completeNonEmpty fun x x_1 => False) ∧
+  (∀ (k : ℕ),
+      BoundedTerminationAtDepth ruleL geometricClock k (fun x => True) (3 ^ k) (fun x x_1 => True) completeNonEmpty
+        fun x x_1 => False) ∧
+    ∀ (B : ℕ),
+      ¬BoundedTerminationUniform ruleL geometricClock (fun x => True) B (fun x x_1 => True) completeNonEmpty
+          fun x x_1 => False
+wit_gap_ladder_never_seeds : ∀ (N i : ℕ), CanSeedCenter (List.map gapSeg (List.range N)) i = false
+简称引用.lean:836:8: error(lean.unknownIdentifier): Unknown identifier `k`
+简称引用.lean:845:8: error(lean.unknownIdentifier): Unknown identifier `B`
+geometricClock : StageReader ℚ ruleL
+简称引用.lean:863:8: error(lean.unknownIdentifier): Unknown identifier `i`
+简称引用.lean:872:8: error(lean.unknownIdentifier): Unknown identifier `len`
+altPath : InfPath ℚ
+layer0OnlyReader : StageReader ℚ ruleL
+clockOne : StageReader ℚ ruleL
+简称引用.lean:908:8: error(lean.unknownIdentifier): Unknown identifier `N`
+简称引用.lean:915:8: error(lean.unknownIdentifier): Unknown identifier `small`
+简称引用.lean:922:8: error(lean.unknownIdentifier): Unknown identifier `turn`
+SmallDivTriggersBigTurn : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Bool
+hW1 : List ℚ
+specW1 : ForceSpec
+wit_s1_vs_s2_and_noncausal : have j := divJudge recipeS ForceCompareMode.strict hS;
+j bigDecompNow bigZ2 3 7 = false ∧
+  firstPointWith SmallToBigWire.unwired ruleS analyseS bigDecompNow j Dir.up 8 0 1 0 12 hS [] smallSpecS
+        ForceCompareMode.strict =
+      false ∧
+    firstPointWith SmallToBigWire.unwired ruleS analyseS bigDecompNow j Dir.up 8 0 1 0 12 hS tailS smallSpecS
+          ForceCompareMode.strict =
+        false ∧
+      firstPointWith SmallToBigWire.wireSmallDiv ruleS analyseS bigDecompNow j Dir.up 8 0 1 0 12 hS [] smallSpecS
+            ForceCompareMode.strict =
+          false ∧
+        firstPointWith SmallToBigWire.wireTurnNoSameDiv ruleS analyseS bigDecompNow j Dir.up 8 0 1 0 12 hS [] smallSpecS
+              ForceCompareMode.strict =
+            false ∧
+          firstPointWith SmallToBigWire.wireSmallDiv ruleS analyseS bigDecompNow j Dir.up 8 0 1 0 12 hS tailS smallSpecS
+                ForceCompareMode.strict =
+              true ∧
+            firstPointWith SmallToBigWire.wireTurnNoSameDiv ruleS analyseS bigDecompNow j Dir.up 8 0 1 0 12 hS tailS
+                smallSpecS ForceCompareMode.strict =
+              true
+sameFrameRetrospective : Option.map DivFrame.stage (alignedAnalysis 1 hS) = some bigDecompNow ∧
+  have F := fun wire tail =>
+    firstPointWith wire ruleS alignedAnalysis bigDecompNow (divJudge recipeS ForceCompareMode.strict hS) Dir.up 8 0 1 0
+      12 hS tail smallSpecS ForceCompareMode.strict;
+  F SmallToBigWire.unwired tailS = false ∧
+    F SmallToBigWire.wireSmallDiv [] = false ∧
+      F SmallToBigWire.wireSmallDiv tailS = true ∧
+        F SmallToBigWire.wireTurnNoSameDiv [] = false ∧ F SmallToBigWire.wireTurnNoSameDiv tailS = true
+hS : List ℚ
+简称引用.lean:971:8: error(lean.unknownIdentifier): Unknown identifier `tail`
+false : Bool
+true : Bool
+SmallDivTriggersBigTurn : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Bool
+TurnWithoutSameLevelDiv : (rule : BlockRule) →
+  DivAnalysis rule → ℕ → ℕ → List ℚ → List ℚ → Dir → ForceSpec → ForceCompareMode → Bool
+@secondStrength? : {P : Type} →
+  [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Option SecondStrength
+简称引用.lean:1013:8: error(lean.unknownIdentifier): Unknown identifier `rank`
+简称引用.lean:1020:8: error(lean.unknownIdentifier): Unknown identifier `confirmed`
+@b : {P : Type u_1} → [inst : LinearOrder P] → Center P → Seg P
+@c : {P : Type u_1} → [inst : LinearOrder P] → Center P → Seg P
+bigZ1 : Center ℚ
+bigZ2 : Center ℚ
+bigZ3 : Center ℚ
+@firstPoint : {P : Type u_1} → [inst : LinearOrder P] → Decomposition P → StrengthJudge P → Dir → ℕ → Bool
+hSExt : List ℚ
+bigFrameNow : DivFrame ruleS 1 hS
+bigDecompNow : Decomposition ℚ
+tailS : List ℚ
+DivFrame : BlockRule → ℕ → List ℚ → Type 1
+alignedBig : DivFrame ruleS 1 hS

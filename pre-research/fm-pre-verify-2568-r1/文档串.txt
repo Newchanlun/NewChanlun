@@ -1,0 +1,838 @@
+
+### DivergenceLimitsBoundedTerm.lean
+10 # #2556 第 4 处：有界终结三种规格的关系与补前提版有界终结定理
+
+本模块承载票 #2556 第 4 处（有界终结的跨层界）的候选规格定义与一般性定理。
+
+## 候选定义的放置说明
+
+按 `formal_math/verification/runner/run.py` 的导入道规则，`Chan.Proofs.*` 不得导入 `ChanTest.*`。
+因此，被一般性定理陈述直接引用的三种有界终结规格记号及桥接前提
+（`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform`、
+`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationPerLayer`、
+`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationAtDepth`、
+`Chan.Proofs.DivergenceLimitsBoundedTerm.maxUpTo`、
+`Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone`、
+`Chan.Proofs.DivergenceLimitsBoundedTerm.HasDisjointStepsFrom`、
+`Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge`）放置在本证明命名空间内，
+不放进 `Chan/Defs/`，不属于主干受锁声明。
+
+## 教义口径（以 #2556 结论为准）
+
+1. `Chan.Defs.Limits.BoundedTerminationSpec` 的界量的是同一条输入价格路径新增的底层样本数。
+   跨层常数界（T1，主干现行）、按层给界（T2）、指定层陈述（T3）三种规格并列，主干现行定义不改；
+   T1 是更强的统一时限规格，不是错误规格。
+2. 关系已证：T2 等价于逐层的 T3；T1 等价于各层取同一常数的 T3；T1 蕴含常函数版 T2；
+   当 `pending` 限定在单一层深时三者等价；当 `pending` 限定在有限层深上界内时 T2 蕴含 T1
+   （充分条件，不是必要条件；双向读数器见证见 `ChanTest.Fm2556NestedAndLimitsWitnesses`）。
+3. 原命题「指定层有界活性加九段升级封顶推出有界终结」未证。
+   本模块所证版本（`t3_of_liveness_and_cap_bridge` 与 `t2_of_all_layer_liveness_and_cap_bridge`）
+   显式引入两个桥接前提：`StepsMonotone`（段表随前缀保留）与 `CarryCapBridge`
+   （段数足够就产生同一对象的完成或升级）。其中第二个前提 `CarryCapBridge` 已经把
+   「段数足够就产生同一对象的完成或升级」放进了假设，不能算从 `Chan.Defs.Level.carryNineRule` 证出。
+4. 几何引理 `joined_alt_four_must_seed` 仅陈述五个有理数满足该不等式链时两组三重闭区间交条件至少一组非空，
+   不涉及 `firstSeedFrom`、`CarryCapBridge` 或十段内触顶。
+54 #2556 研究的 T1（跨层常数界）候选规格记号，未落地为独立主干定义。
+主干现行的是 `Chan.Defs.Limits.BoundedTerminationSpec`，两者逐定义相等，
+见 `Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main`。
+63 #2556 研究的 T2（按层给界 `boundFn : Nat → Nat`）候选规格，未落地为主干定义。
+主干现行的是跨层常数界 `Chan.Defs.Limits.BoundedTerminationSpec`（对应
+`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform`，相等见
+`Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main`）。三种规格在 #2556 结论中并列登记。
+76 #2556 研究的 T3（指定层 `depth` 陈述）候选规格，未落地为主干定义。
+主干现行的是跨层常数界 `Chan.Defs.Limits.BoundedTerminationSpec`（对应
+`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform`，相等见
+`Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main`）。三种规格在 #2556 结论中并列登记。
+89 T1 记号 `Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform` 与主干现行
+`Chan.Defs.Limits.BoundedTerminationSpec` 逐定义相等。
+99 ### T1、T2、T3 之间的蕴含与一致域定理
+101 T1 无条件蕴含常函数界 `fun _ => bound` 的 T2。
+110 T2 等价于对每个层深 `depth` 成立 `BoundedTerminationAtDepth ... depth ... (boundFn depth)`。
+124 T1 等价于对每个层深 `depth` 成立同一常数界 `bound` 的 T3。
+138 单层一致域：若 `pending` 将对象限定在单一层深 `d₀`（`d.depth = d₀`）且 `boundFn d₀ = bound`，
+则 T1、T2 与指定层 `d₀` 的 T3 三者等价。
+174 取函数 `f : Nat → Nat` 在 `[0, k]` 上的最大值，用于有限活跃层深时的统一界构造。
+192 有限活跃层深充分条件：若 `pending` 仅在 `d.depth ≤ K` 成立，则 T2（任意 `boundFn`）推出
+界为 `maxUpTo boundFn K` 的 T1。此为充分条件而非必要条件（无界活跃层深亦可满足 T1，
+见 `ChanTest.Fm2556NestedAndLimitsWitnesses.unboundedDepthUniform`）。
+210 ### 补前提版有界终结定理（原命题未证，两项桥接前提显式记入陈述）
+212 #2556 研究的桥接前提 1（段表随前缀成员保留），未落地为主干定义。
+要求同一路径、同一层深 `d₀` 在前缀增长时，先前已出现在 `steps` 中的已完成段仍保留在后续前缀的 `steps` 中
+（不要求顺序不变）。主干现行 `Chan.Defs.Limits.BoundedTerminationSpec` 不内置此前提
+（见 `Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main`）。
+220 #2556 研究的辅助谓词，未落地为主干定义：在段表 `xs` 中存在至少 `k` 个两两来源跨度严格不交
+（`s.source.last + 1 ≤ next.source.first`）且起点不早于 `n` 的段。
+235 在指定层 `d₀` 的有界活性 `Chan.Hypotheses.LivenessHyp`（界 `L`）与段表成员保留
+`Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone` 之下，对任意 `K` 与起始时刻 `n`，
+存在 `m ∈ [n, n + K * (L + 1)]` 使前缀 `m` 的段表累积至少 `K` 个起点不早于 `n` 且来源严格不交的段。
+269 #2556 研究的桥接前提 2，未落地为主干定义。
+本前提直接假设：对任意路径 `x`、时刻 `n < m` 与待决对象 `id`，若在 `n` 时 `id` 待决且在 `m` 时
+已在 `d₀` 层新累积至少 `K` 个来源严格不交的段，则同一对象 `id` 在 `m` 时已完成或已升层。
+注意：该前提已经把「段数足够就产生同一对象的完成或升级」放进了假设，并非从
+`Chan.Defs.Level.carryNineRule` 证出；主干现行 `Chan.Defs.Limits.BoundedTerminationSpec`
+不内置此前提（见 `Chan.Proofs.DivergenceLimitsBoundedTerm.t1_eq_main`）。
+283 补前提版有界终结定理（T3 规格）：在 `1 ≤ K`、指定层 `d₀` 的 `Chan.Hypotheses.LivenessHyp`、
+前缀保段 `Chan.Proofs.DivergenceLimitsBoundedTerm.StepsMonotone` 与桥接前提
+`Chan.Proofs.DivergenceLimitsBoundedTerm.CarryCapBridge` 之下，推出指定层 `d₀` 的 T3，
+步数界为 `K * (L + 1)`。
+注意：第二个桥接前提 `CarryCapBridge` 已把「段数足够就产生同一对象的完成或升级」放进假设，
+原命题「指定层有界活性加九段升级封顶推出有界终结」未证。
+307 补前提版有界终结定理（T2 规格）：若对每一层 `d` 均具备 `1 ≤ K d`、逐层活性、
+逐层 `StepsMonotone` 与逐层 `CarryCapBridge`，则推出按层界 `fun d => K d * (L d + 1)` 的 T2。
+其中 `CarryCapBridge` 已将「段数足够就产生同一对象的完成或升级」放进假设，原命题未证。
+323 ### 四段交替价格的闭区间三重交引理
+325 四段几何不等式引理：当五个有理数满足 `p₀ < p₁ ∧ p₂ < p₁ ∧ p₂ < p₃ ∧ p₄ < p₃` 时，
+两组三重闭区间交条件 `max (max p₀ p₂) p₂ ≤ min (min p₁ p₁) p₃` 与
+`max (max p₂ p₂) p₄ ≤ min (min p₁ p₃) p₃` 至少一组成立。
+本引理仅陈述这五个价格上的闭区间交析取，不调用 `firstSeedFrom` 或 `CarryCapBridge`，
+亦不声称十段内触顶。
+
+### DivergenceLimitsExtremeRef.lean
+7 # #2556 第 1 处：创新极值的参照集候选读法与出核关系定理
+
+本模块承载票 #2556 第 1 处（创新极值的参照集，对应 #2322 K-3）与出核关系的一般性定理，
+以及这些定理陈述所引用的带参数候选定义。
+
+## 候选定义的放置说明
+
+按 `formal_math/verification/runner/run.py` 的导入道规则，`Chan.Proofs.*` 只能导入基础层与证明层，
+不得导入 `ChanTest.*`。因此，被一般性定理陈述直接引用的四种参照集候选定义
+（`Chan.Proofs.DivergenceLimitsExtremeRef.ExtremeRefKind`、
+`Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith`、
+`Chan.Proofs.DivergenceLimitsExtremeRef.passesWith`）与窗口极值出核辅助谓词
+（`Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore`）放置在本证明命名空间内，
+不放进 `Chan/Defs/`，不属于主干受锁声明。
+
+## 教义口径（以 #2556 结论为准）
+
+1. 四种参照集读法并列：仅前一比较段（C1，主干现行 `Chan.Defs.Dynamics.MakesNewExtreme`）、
+   两比较段之间的闭跨度（C2）、前一比较段加中枢覆盖范围（C3）、自本走势起点起（C4）。
+   正文 `037:20` 未选定其中一种，四种读法并列登记，主干现行定义不改。
+2. 蕴含与充分一致域：无条件成立 `C3 → C1`、`C2 → C1`、`C4 → C2`；
+   当中枢覆盖落在相应参照跨度内时，`C2 → C3` 与 `C4 → C3` 成立；
+   无锚时 `C1 = C3`，走势起点不早于前比较段起点时 `C2 = C4`，
+   前段与锚覆盖逐点填满闭跨度且锚覆盖在内时 `C2 = C3`，
+   前段沿比较方向支配整个参照跨度且锚覆盖在内时四档一致。上述一致定理均为充分条件。
+3. 镜像与因果：四档均满足价格取负与方向翻转的镜像等变性；
+   C1、C2、C4 无条件满足前缀因果性；C3 在锚覆盖右端不越过后段右端时满足前缀因果性
+   （该条件是充分条件，无该条件时在抽象窗口上存在反例）。
+4. 出核关系：各正向定理均附具体前提（锚覆盖、首成核段观测与包含、或前段达到核沿），
+   由窗口极值出核推至收束端价出核 `Chan.Defs.Signal.firstExit` 另需收束端价取到该方向极值。
+   对应分离见证与两个出核反例见 `ChanTest.Fm2556ExtremeRefWitnesses`。
+48 #2556 研究的创新极值参照集四种候选读法枚举，未落地为主干定义。
+主干现行的是 `Chan.Defs.Dynamics.MakesNewExtreme`（对应 `.earlierOnly`，
+与主干逐定义相等见 `Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_earlierOnly_eq`）。
+四种读法在 #2556 结论中并列登记，正文未选定其一。
+53 C1：仅比较前一比较段 `w.earlier`（对应主干现行 `Chan.Defs.Dynamics.MakesNewExtreme`）。
+55 C2：比较两比较段之间的闭跨度 `[w.earlier.first, w.later.first]`。
+57 C3：同时比较前一比较段 `w.earlier` 与中枢覆盖范围 `anchor.1`（若有锚）。
+59 C4：比较自本走势起点至后段起点的闭跨度 `[min trendStart w.earlier.first, w.later.first]`。
+63 #2556 研究的创新极值参照集参数化候选读法，未落地为主干定义。
+主干现行的是 `Chan.Defs.Dynamics.MakesNewExtreme`；其与 `.earlierOnly` 分支逐定义相等，
+见 `Chan.Proofs.DivergenceLimitsExtremeRef.makesNewExtremeWith_earlierOnly_eq`。
+参数 `trendStart` 为本走势在原始价格坐标中的起点（仅 `.sinceTrendStart` 分支使用）。
+85 #2556 研究的比较窗通过谓词参数化候选读法，未落地为主干定义。
+主干现行的是 `Chan.Defs.Dynamics.DivGeometry.passes`；其与 `.earlierOnly` 分支逐定义相等，
+见 `Chan.Proofs.DivergenceLimitsExtremeRef.passesWith_earlierOnly_eq`。
+94 C1（`.earlierOnly`）与主干现行 `Chan.Defs.Dynamics.MakesNewExtreme` 逐定义相等。
+99 C1（`.earlierOnly`）下 `Chan.Proofs.DivergenceLimitsExtremeRef.passesWith` 与主干现行
+`Chan.Defs.Dynamics.DivGeometry.passes` 逐定义相等。
+106 ### 基础引理：`samples`、`bounds?` 与 `MakesNewExtreme` 的刻画
+292 参照跨度单调性：若 `Chan.Defs.Dynamics.SpanWithin a₁ a₂`，则对 `a₂` 满足
+`Chan.Defs.Dynamics.MakesNewExtreme` 蕴含对 `a₁` 亦满足。
+307 ### 单调蕴含链定理
+309 C3（`.earlierAndCover`）无条件蕴含 C1（`.earlierOnly`）。
+317 C2（`.betweenSegments`）无条件蕴含 C1（`.earlierOnly`）。
+326 C4（`.sinceTrendStart`）无条件蕴含 C2（`.betweenSegments`）。
+337 当锚覆盖落在 `[w.earlier.first, w.later.first]` 之内（或无锚）时，C2 蕴含 C3。
+354 当锚覆盖落在 `[min trendStart w.earlier.first, w.later.first]` 之内（或无锚）时，C4 蕴含 C3。
+无该覆盖包含前提时，抽象窗口上 C4 不蕴含 C3。
+374 ### 充分一致域定理
+376 充分一致域：无锚窗口（`w.anchor = none`）上 C3 与 C1 相等。
+383 充分一致域：当 `w.earlier.first ≤ trendStart` 时，C4 与 C2 相等。
+396 闭右端去重充分条件：当 `w.earlier.first < w.later.first` 且后段推进
+`Chan.Defs.Dynamics.DivGeometry.progresses h w.later side = true` 时，
+参照集取闭跨度 `[w.earlier.first, w.later.first]` 与截到 `w.later.first - 1` 的结果相等。
+459 充分一致域：当锚覆盖 `cov` 落在 `[w.earlier.first, w.later.first]` 之内，且 `w.earlier` 与 `cov`
+逐点填满该闭跨度时，C2 与 C3 相等。
+504 四档充分一致域：当锚覆盖（若有）落在 `[min trendStart w.earlier.first, w.later.first]` 之内，
+且该闭跨度内每个观测样本都由 `w.earlier` 中某个样本沿比较方向支配时，四种读法两两相等。
+552 ### 结构性质：镜像等变、前缀因果与右延拓稳定
+574 镜像等变性：四种参照集候选读法在价格取负与方向翻转下保持不变。
+621 前缀因果性：C1、C2、C4 无附加覆盖条件即只依赖 `h.take (w.later.last + 1)`；
+C3 在中枢覆盖右端不越过 `w.later.last` 的充分条件下同样只依赖该前缀
+（无该条件时，抽象窗口上存在反例，见 `ChanTest.Fm2556ExtremeRefWitnesses.wit_c3_noncausal_future_cover`）。
+647 右延拓稳定性：当后段完整可见（`w.later.last < h.length`）且 C3 满足覆盖上界
+`cov.last ≤ w.later.last` 时，在 `h` 右端追加任意 `tail` 不改变判定结果。
+658 ### 创新极值与出核的正向条件定理
+660 #2556 研究的窗口极值出核辅助谓词，未落地为主干定义。
+判别跨度 `c` 的方向极值是否严格越过中枢 `z` 的核沿；与主干收束端价出核谓词
+`Chan.Defs.Signal.firstExit` 的条件桥接见
+`Chan.Proofs.DivergenceLimitsExtremeRef.window_exit_implies_firstExit_of_extreme_at_end`。
+669 带前提的正向出核引理：若首成核段 `z.a` 的包络与 `h` 观测一致，且 `z.a.source` 含于参照跨度 `ref`，
+则 `Chan.Defs.Dynamics.MakesNewExtreme h side ref c = true` 蕴含窗口极值出核
+`Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore h z side c = true`。
+701 C3 正向出核定理：当 `w.anchor = some (cov, z.core)`、首成核段 `z.a` 的包络与 `h` 观测一致，
+且 `z.a.source` 含于 `cov` 时，C3 蕴含窗口极值出核。
+713 C2 正向出核定理：当首成核段 `z.a` 的包络与 `h` 观测一致且 `z.a.source` 含于
+`[w.earlier.first, w.later.first]` 时，C2 蕴含窗口极值出核（C4 可经 `c4_imp_c2` 推得）。
+723 C1 正向出核定理：当 `w.earlier` 中存在至少一个样本达到或越过 `edge side z.core` 时，
+C1 蕴含窗口极值出核。
+748 窗口极值出核推至收束端价出核的充分条件：当离开段 `c` 的方向极值恰在收束端价 `lastPrice` 处取到时，
+`Chan.Proofs.DivergenceLimitsExtremeRef.windowExtremeExitsCore` 蕴含 `Chan.Defs.Signal.firstExit`。
+
+### DivergenceLimitsInternalBranch.lean
+6 # #2556 第 2 处：内部反转支入枢窗候选读法与一般性定理
+
+本模块承载票 #2556 第 2 处（`Chan.Defs.Dynamics.DivGeometry.confirmedCase?` 内部反转支的入枢窗）
+的带参数候选定义与一般性定理。
+
+## 候选定义的放置说明
+
+按 `formal_math/verification/runner/run.py` 的导入道规则，`Chan.Proofs.*` 不得导入 `ChanTest.*`。
+因此，被一般性定理陈述直接引用的候选读法定义
+（`Chan.Proofs.DivergenceLimitsInternalBranch.InternalScopeMode` 与
+`Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith`）放置在本证明命名空间内，
+不放进 `Chan/Defs/`，不属于主干受锁声明。
+
+## 教义口径（以 #2556 结论为准）
+
+1. 第 2 处结论登记为未决，主干现行 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?` 不改。
+2. 已证事实：主干现行写法（以 `z.start` 调用盘整背驰，即 B1）的入枢窗恒为空，
+   与显式只调再离窗（B5）对所有输入逐点相等；把起点改为走势起点（B2）或前一枢起点（B3）的两种写法，
+   对任意输入均不再返回 `some .internalReversal`（不排除返回别的标签）；
+   把起点改为前一枢结束点 `prev.stop`（B4）会在两枢之间存在连接段时打开入枢窗，
+   并在 B1 返回 `some .internalReversal` 时亦返回 `some .internalReversal`。
+3. 在倒数两枢紧邻（`prev.stop = z.start`）或 B4 入枢窗不存在或不通过所给 `spec` 的 `passes` 时，
+   B1 与 B4 相等（两个充分一致域，未断言充要刻画）。
+4. B4 并非改法的单一选项：多段连接上取末段与取整段结果可相反，见 `ChanTest.Fm2556InternalBranchWitnesses`。
+40 #2556 研究的内部反转支盘整背驰起点候选读法枚举，未落地为主干定义。
+主干现行的是 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?`（对应 `.zStart`，
+逐定义相等见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`）。
+44 B1：主干现行，以末枢起点 `z.start` 调用 `Chan.Defs.Dynamics.ConsolDiv`。
+46 B2：以走势起点 `since` 调用 `Chan.Defs.Dynamics.ConsolDiv`。
+48 B3：以倒数第二枢起点 `prev.start` 调用 `Chan.Defs.Dynamics.ConsolDiv`。
+50 B4：以倒数第二枢结束点 `prev.stop` 调用 `Chan.Defs.Dynamics.ConsolDiv`。
+52 B5：显式只以 `z.start` 调用再离窗 `Chan.Defs.Dynamics.ConsolDivRepeat`。
+56 #2556 研究的参数化趋势终结分类候选读法，未落地为主干定义。
+主干现行的是 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?`；其与 `.zStart` 分支逐定义相等，
+见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`。
+分类器同时读取前缀 `h` 与延拓 `h ++ tail`，在延拓观察末时求值。
+101 B1（`.zStart`）与主干现行 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?` 逐定义相等。
+109 ### 核心作用域引理与一般性定理
+150 若同一 `(d, s, n)` 上 `sameScope d s n` 的末项为 `z`，则从 `z.start` 重筛作用域恰为单元素 `[z]`。
+178 在同一 `(d, s, n)` 上，若 `(sameScope d s n).reverse = z :: prev :: rest`，
+则从前一枢结束点 `prev.stop` 重筛作用域恰为单元素 `[z]`。
+217 在同一 `(d, s, n)` 上，若 `(sameScope d s n).reverse = z :: prev :: rest`，
+则从前一枢起点 `prev.start` 重筛作用域的长度至少为 2（包含 `prev` 与 `z`）。
+247 当 `sameScope f.stage s h.length` 长度至少为 2 时，`consolWindowPair` 返回 `(none, none)`。
+259 当两个起点 `s₁`、`s₂` 对应的作用域均恰为同一单元素 `[z]` 时，
+`consolWindowPair` 的第二分量（再离窗）相等。
+283 当 `sameScope f.stage z.start h.length = [z]` 时，以 `z.start` 调用 `consolWindowPair`
+的入枢窗分量恒为 `none`。
+307 把 `confirmedCaseWith` 在取得末枢 `z` 之后的公共后缀按 `internalDiv : Bool` 参数化。
+383 逐点相等定理：主干现行写法（B1，`.zStart`）与显式只调再离窗（B5，`.repeatOnly`）
+对任意输入返回结果逐点相等。
+421 B2（`.trendSince`）对任意规则、分析器、深度、起点、行情、后缀、方向、规格与力度档均不返回
+`some .internalReversal`（不排除返回 `some .divergentExit`、`some .reverseThird` 或 `none`）。
+459 B3（`.prevStart`）对任意规则、分析器、深度、起点、行情、后缀、方向、规格与力度档均不返回
+`some .internalReversal`（不排除返回其他标签或 `none`）。
+504 单调保留定理：当主干现行写法 B1（`.zStart`）返回 `some .internalReversal` 时，
+B4（`.prevStop`）亦返回 `some .internalReversal`。
+554 充分一致域：当倒数两枢紧邻（`prev.stop = z.start`）时，B1 与 B4 逐点相等（充分条件）。
+594 充分一致域：当 `prev.stop` 下的入枢窗不存在或不通过所给 `spec` 的 `passes` 时，
+B1 与 B4 逐点相等（充分条件）。
+
+### DivergenceLimitsNestedRightEnd.lean
+6 # #2556 第 3 处：区间套右端点候选读法与三等价定理
+
+本模块承载票 #2556 第 3 处（区间套下层右端点）的带参数候选定义与一般性定理。
+
+## 候选定义的放置说明
+
+按 `formal_math/verification/runner/run.py` 的导入道规则，`Chan.Proofs.*` 不得导入 `ChanTest.*`。
+因此，被一般性定理陈述直接引用的右端点策略与钉在当下候选谓词
+（`Chan.Proofs.DivergenceLimitsNestedRightEnd.RightEndPolicy`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.rightEndCheck`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.StrictPinnedNestedDivChain`）
+放置在本证明命名空间内，不放进 `Chan/Defs/`，不属于主干受锁声明。
+
+## 教义口径（以 #2556 结论为准）
+
+1. 主干现行 `Chan.Defs.Dynamics.NestedDivChain` 与 `Chan.Defs.Dynamics.StrictNestedDivChain` 不改；
+   是否将钉在当下的派生谓词新增至 `Chan/Defs/` 留给 #2296 冻结时定。
+2. 顶层 `Chan.Defs.Dynamics.DivSegment` 成立时，`h` 非空且其右端点等于当下 `h.length - 1`。
+3. 在主干链谓词成立的前提下，「末项右端等于当下」（N2）、「各项右端都等于当下」（N3a）、
+   「相邻右端对齐」（N3b）三种写法逐点等价（空链上主干链谓词为假，合取后三者均为假）。
+4. 钉在当下蕴含现行，反向不成立（见证见 `ChanTest.Fm2556NestedAndLimitsWitnesses`）；
+   单层链上两者一致。
+41 #2556 研究的区间套右端点策略候选读法枚举，未落地为主干定义。
+主干现行的是 `Chan.Defs.Dynamics.NestedDivChain` 与 `Chan.Defs.Dynamics.StrictNestedDivChain`
+（对应 `.unconstrained`，相等定理见
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq` 与
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith_unconstrained_eq`）。
+47 N1：不附加下层右端点要求（对应主干现行）。
+49 N2：要求末项右端点等于当下 `h.length - 1`。
+51 N3a：要求每一项右端点均等于当下 `h.length - 1`。
+53 N3b：要求相邻两项右端点对齐（`u.last = v.last`）。
+57 #2556 研究的区间套右端点附加检验函数，未落地为主干定义。
+主干现行 `Chan.Defs.Dynamics.NestedDivChain` 与 `Chan.Defs.Dynamics.StrictNestedDivChain`
+不附加右端点检验（对应 `.unconstrained` 返回 `true`，相等见
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq`）。
+68 #2556 研究的参数化普通区间套候选谓词，未落地为主干定义。
+主干现行的是 `Chan.Defs.Dynamics.NestedDivChain`；其与 `.unconstrained` 分支相等，
+见 `Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq`。
+77 #2556 研究的参数化严格区间套候选谓词，未落地为主干定义。
+主干现行的是 `Chan.Defs.Dynamics.StrictNestedDivChain`；其与 `.unconstrained` 分支相等，
+见 `Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith_unconstrained_eq`。
+86 #2556 研究提出的钉在当下版普通区间套候选派生谓词，未落地为主干定义。
+主干现行的是不约束下层右端点的 `Chan.Defs.Dynamics.NestedDivChain`（对应 `.unconstrained`，
+见 `Chan.Proofs.DivergenceLimitsNestedRightEnd.nestedDivChainWith_unconstrained_eq`）。
+94 #2556 研究提出的钉在当下版严格区间套候选派生谓词，未落地为主干定义。
+主干现行的是不约束下层右端点的 `Chan.Defs.Dynamics.StrictNestedDivChain`（对应 `.unconstrained`，
+见 `Chan.Proofs.DivergenceLimitsNestedRightEnd.strictNestedDivChainWith_unconstrained_eq`）。
+102 N1（`.unconstrained`）与主干现行 `Chan.Defs.Dynamics.NestedDivChain` 相等。
+111 N1（`.unconstrained`）与主干现行 `Chan.Defs.Dynamics.StrictNestedDivChain` 相等。
+120 ### 顶层 `DivSegment` 右端点引理
+269 当 `Chan.Defs.Dynamics.DivSegment` 在历史 `h` 上为真时，`h` 非空且跨度右端点满足 `s.last + 1 = h.length`。
+300 ### 链右端点单调性与 N2、N3a、N3b 逐点等价定理
+445 普通区间套上的三等价定理：与主干 `Chan.Defs.Dynamics.NestedDivChain` 合取后，
+N2（`.lastAtNow`）、N3a（`.allAtNow`）与 N3b（`.pairwiseAligned`）对任意 `chain` 逐点相等。
+463 严格区间套上的三等价定理：与主干 `Chan.Defs.Dynamics.StrictNestedDivChain` 合取后，
+N2（`.lastAtNow`）、N3a（`.allAtNow`）与 N3b（`.pairwiseAligned`）对任意 `chain` 逐点相等。
+490 ### 蕴含、单层一致域与定位相关性质
+492 钉在当下版 `Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain` 无条件蕴含主干现行
+`Chan.Defs.Dynamics.NestedDivChain`。
+503 单层一致域：在单元素链 `[(k, s)]` 上，现行 `Chan.Defs.Dynamics.NestedDivChain` 与
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain` 相等。
+518 当 `Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain` 成立时，`h` 非空，
+且链中每一项的跨度均包含当下 `h.length - 1` 并以其为右端点。
+541 必要坐标性质：当 `Chan.Proofs.DivergenceLimitsNestedRightEnd.StrictPinnedNestedDivChain` 成立时，
+相邻两项满足左端严格递增且右端齐平。该坐标性质是必要结论，单凭坐标性质本身不构成合格链的充分条件。
+569 保留首项的子链封闭性：对于普通钉在当下链 `hd :: tl`，若 `sub` 的成员均来自 `tl`
+且 `hd :: sub` 满足相邻层深递减与 `Chan.Defs.Dynamics.SpanWithin`，则 `hd :: sub` 仍满足
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.PinnedNestedDivChain`（未推广至严格档任意删中间一级）。
+
+### DivergenceLimitsSmallToBig.lean
+6 # #2556 第 5 处：小转大接线候选读法与一般性定理
+
+本模块承载票 #2556 第 5 处（一类买卖点是否接入小转大路径，对应 #2322 K-7）
+的带参数候选定义与一般性定理。
+
+## 候选定义的放置说明
+
+按 `formal_math/verification/runner/run.py` 的导入道规则，`Chan.Proofs.*` 不得导入 `ChanTest.*`。
+因此，被一般性定理陈述直接引用的接线候选定义
+（`Chan.Proofs.DivergenceLimitsSmallToBig.SmallToBigWire` 与
+`Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith`）放置在本证明命名空间内，
+不放进 `Chan/Defs/`，不属于主干受锁声明。
+
+## 教义口径（以 #2556 结论为准）
+
+1. 在所比较的三种方案（S1 不接主干现行 `Chan.Defs.Signal.firstPoint`、
+   S2a 以布尔或接 `Chan.Defs.Dynamics.SmallDivTriggersBigTurn`、
+   S2b 以布尔或接 `Chan.Defs.Dynamics.TurnWithoutSameLevelDiv`）里，
+   后两种在同一当下前缀上随后缀翻转且在无本级背驰的小转大上判真，
+   与博文 `053:28` 正文（「没有该级别的第一类买卖点」）不合；不接（S1）与之相合，维持现行 `firstPoint`。
+2. 一般性性质：S1 无条件蕴含 S2a 与 S2b；空尾时 `SmallDivTriggersBigTurn` 恒为 `false`，
+   故空尾上 S2a 与 S1 相等；当两个小转大谓词均为 `false` 时，三种方案一致；
+   在固定分解 `d`、采用主干 `Chan.Defs.Dynamics.divJudge` 且末段 `d.steps[cut - 1]? = some cSeg`
+   存在的前提下，S1 只依赖截至 `cSeg.source.last` 的价格前缀，与未来后缀无关。
+3. 对应两层分歧与非因果见证见 `ChanTest.Fm2556SmallToBigWitnesses`。
+41 #2556 研究的一类买卖点接线方案候选读法枚举，未落地为主干定义。
+主干现行的是 `Chan.Defs.Signal.firstPoint`（对应 `.unwired`，逐定义相等见
+`Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith_unwired_eq`）。
+在所比较的三种方案里，`.wireSmallDiv` 与 `.wireTurnNoSameDiv` 与博文 `053:28` 正文
+（「没有该级别的第一类买卖点」）不合，`.unwired` 与之相合。
+47 S1：不接小转大（对应主干现行 `Chan.Defs.Signal.firstPoint`）。
+49 S2a：以布尔或接入 `Chan.Defs.Dynamics.SmallDivTriggersBigTurn`。
+51 S2b：以布尔或接入 `Chan.Defs.Dynamics.TurnWithoutSameLevelDiv`。
+55 #2556 研究的参数化一类买卖点候选读法，未落地为主干定义。
+主干现行的是 `Chan.Defs.Signal.firstPoint`；其与 `.unwired` 分支逐定义相等，
+见 `Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith_unwired_eq`。
+74 S1（`.unwired`）与主干现行 `Chan.Defs.Signal.firstPoint` 逐定义相等。
+83 ### 蕴含、空尾退化、充分一致域与前缀因果定理
+85 S1（`.unwired`）无条件蕴含 S2a（`.wireSmallDiv`）。
+96 S1（`.unwired`）无条件蕴含 S2b（`.wireTurnNoSameDiv`）。
+107 当延拓后缀为空（`tail = []`）时，`Chan.Defs.Dynamics.SmallDivTriggersBigTurn` 恒为 `false`。
+115 空尾一致域：当 `tail = []` 时，S2a（`.wireSmallDiv`）与 S1（`.unwired`）逐点相等。
+124 充分一致域：当 `SmallDivTriggersBigTurn` 与 `TurnWithoutSameLevelDiv` 均为 `false` 时，
+S2a、S2b 均与 S1 相等。
+138 前缀因果性（带前提）：固定分解 `d`、采用主干 `Chan.Defs.Dynamics.divJudge` 且末段索引
+`d.steps[cut - 1]? = some cSeg` 存在时，若 `h₁` 与 `h₂` 截至 `cSeg.source.last` 的价格前缀相等，
+则 S1（`.unwired`）对任意 `tail₁`、`tail₂` 返回结果相同。
+本定理不推广至任意注入的 `judge` 或随历史重分解的 `d`。
+
+### Fm2556ExtremeRefWitnesses.lean
+6 # #2556 第 1 处：创新极值参照集与出核关系的见证与数字化判例
+
+本模块收录票 #2556 第 1 处（创新极值的参照集，对应 #2322 K-3）与出核关系的具体见证，
+包含研究稿 `Part1ExtremeRef.lean` 的 9 条见证/数字化判例与独审补证 `AuditWindows.lean` 的
+整列交替共端出核反例 `alternatingJoined`（真实趋势窗上的分离见证 `realTrendSeparation`
+共用三段连接合法帧，置入 `ChanTest.Fm2556InternalBranchWitnesses`）。
+
+## 口径说明（以 #2556 结论为准）
+
+1. 四种参照集读法（C1 至 C4）并列，原文未定，主干现行 `Chan.Defs.Dynamics.MakesNewExtreme` 不改。
+2. 数字化输入 `[15, 20, 15, 25, 18, 23]` 说明的是读法不同结果不同，原文未给该输入指定答案。
+3. 四组两两分离见证（真值向量 `1000`、`1100`、`1010`、`1110`）与 C3 越界覆盖非因果反例均建在抽象
+   `Chan.Defs.Dynamics.ForceWindow` 上，未由主干规范塔自动生成，亦未证明其样本数极小。
+4. 第 27 课与第 61 课数字化输入仅保留原文明说的大小次序，验证创新极值分量；未重建第 27 课的 MACD 面积，
+   亦未从第 61 课附图反推像素价格。
+5. 两个出核反例分别否定不同蕴含：`wit_c1_not_implies_window_exit_even_polyline` 与
+   `alternatingJoined` 否定 C1 创新高蕴含窗口极值越核沿（后者在整列交替共端折线上成立，连接段由多段合并）；
+   `wit_all_four_not_implies_firstExit_endpoint` 否定四档创新极值且窗口极值越核沿蕴含收束端价出核
+   `Chan.Defs.Signal.firstExit`。
+36 抽象窗口：锚覆盖 `[4, 4]` 右端越过后段 `[2, 3]` 的右端 `3`。
+40 反例：当抽象窗口的锚覆盖右端越过后段右端（`cov.last > w.later.last`）时，
+C3（`.earlierAndCover`）读到 `w.later` 之后的价格并改变结果。
+该反例说明 `cov.last ≤ w.later.last` 不可省，不声称每个越界窗都会改变结果。
+51 分歧见证 1 价格序列：`b = [0, 1]` 高点 20，锚覆盖 `[1, 4]` 内高点 25，`c = [4, 5]` 到达 23。
+54 分歧见证 1 抽象比较窗。
+58 见证 1（分离 C1 与 C2、C3、C4，真值向量 `1000`）：
+输入 `[15, 20, 15, 25, 18, 23]` 上 C1 为真而 C2、C3、C4 均为假。
+本例说明四种参照集读法产生不同结果；原文 `037:20` 未给该输入指定结果，四种读法并列登记。
+68 分歧见证 2 价格序列：锚覆盖 `[0, 3]` 含高点 25，前比较段 `[2, 3]` 高点 22，后比较段 `[4, 5]` 高点 24。
+71 分歧见证 2 抽象比较窗（锚覆盖起点早于前比较段）。
+75 见证 2（分离 C2 与 C3，真值向量 `1100`）：
+在抽象窗口 `wRepeat` 上 C1、C2 为真而 C3、C4 为假。
+84 分歧见证 3 价格序列：前比较段 `[0, 1]` 高点 20，未覆盖过渡位置 2 含高点 25，锚覆盖 `[3, 5]` 高点 21，后比较段 `[5, 6]` 高点 23。
+87 分歧见证 3 抽象比较窗（前比较段与锚覆盖之间存在未覆盖过渡位置）。
+91 见证 3（分离 C3 与 C2，方向与见证 2 相反，真值向量 `1010`）：
+在抽象窗口 `wGap` 上 C1、C3 为真而 C2、C4 为假。结合见证 2 说明抽象 `ForceWindow` 上 C2 与 C3 互不蕴含
+（未证明两个方向均经真实再离窗产生）。
+101 分歧见证 4 价格序列：`trendStart = 0` 处含高点 30，前比较段 `[2, 3]` 高点 20，锚覆盖 `[3, 5]` 高点 21，后比较段 `[5, 6]` 高点 24。
+104 分歧见证 4 抽象比较窗。
+108 见证 4（分离 C1、C2、C3 与 C4，真值向量 `1110`）：
+在抽象窗口 `wEarlyTrend` 上，走势起点 `0` 处的高点 30 使 C1、C2、C3 为真而 C4 为假。
+117 人工价格序列（对应 `027:32`「第三段跌破第一段」的大小次序，单位 0.1 元，锚核 `[35, 45]`）。
+仅保留极值次序，非第 27 课原价逐点转录，未复算 MACD 面积。
+121 对应 `hVanke027` 的抽象比较窗（前段 `[0, 1]`、锚覆盖 `[1, 4]`、锚核 `[35, 45]`、后段 `[4, 5]`）。
+125 数字化求值（`hVanke027`）：在此人工价格与闭区间上，四种读法的创新新低分量均为真
+（未复算第 27 课的其余背驰条件或 MACD 面积）。
+134 人工七点价格序列（对应 `061:28` 未创新高与创新高对比的抽象窗口求值）。
+未按第 61 课附图反推价格次序，两处窗口通过跨度截取求值。
+138 `hLesson061` 上未创新高的后段截取窗 `[4, 5]`。
+142 `hLesson061` 上创新高的后段截取窗 `[4, 6]`。
+146 数字化求值（`hLesson061`）：在此人工价格序列的窗口截取上，四档在 `w061At69` 全为假、
+在 `w061At70` 全为真（仅验证创新高分量，不代表已确认背驰，亦非第 61 课图示价格复刻）。
+159 ### 创新极值与出核的反例见证
+161 构造有理数段 `Chan.Defs.Alt.Seg ℚ` 的局部辅助函数。
+166 窗口极值未越核沿反例 1 价格序列（核 `[18, 22]`，前段高 10，后段高 19）。
+169 `hPoly` 的前段 `b`（`0 -> 10`，与首成核段同向）。
+171 `hPoly` 的首成核段 `z.a`（`10 -> 25`）。
+173 `hPoly` 的次成核段 `z.b`（`25 -> 18`）。
+175 `hPoly` 的末成核段 `z.c`（`18 -> 22`，止于索引 4）。
+178 `hPoly` 对应的中枢，核为 `[18, 22]`。
+181 `hPoly` 对应的抽象比较窗（前段 `[0, 1]`，后段 `[5, 6]`）。
+185 出核反例 1（否定窗口极值越核沿）：验证所列三处共端（`sB_poly` 与首成核段同向，
+末成核段止于索引 4，后窗始于 5）下，C1 为真而窗口极值 19 未越过核上沿 22（`windowExtremeExitsCore = false`、
+`firstExit = false`），同时 C2、C3 为假。整列交替共端反例见 `alternatingJoined`。
+198 出核反例 2 价格序列：离开段 `[4, 6]` 经高点 30 后收束回核 `[18, 20]` 内的 19。
+201 `hOvershootBack` 的首成核段 `20 -> 15`。
+203 `hOvershootBack` 的次成核段 `15 -> 25`。
+205 `hOvershootBack` 的末成核段 `25 -> 18`。
+208 `hOvershootBack` 对应的中枢，核为 `[18, 20]`。
+211 `hOvershootBack` 对应的抽象比较窗。
+215 出核反例 2（否定收束端价出核 `Chan.Defs.Signal.firstExit`）：
+四档参照集（C1 至 C4）均为真，且窗口极值 30 越过核上沿 20（`windowExtremeExitsCore = true`），
+但离开段收束端价为 19 仍在核 `[18, 20]` 内，故 `firstExit zOB .up 19 = false`。
+229 ### 独审补证：整列交替共端折线上的窗口极值未越核沿反例
+233 整列交替共端反例价格序列（来源：`AuditWindows.lean`）：`b` 合并前两段 `0 -> 10 -> 8`，
+中枢核 `[18, 22]` 延伸至 18，后段 `18 -> 19`。
+237 段 0：`0 -> 10`（升）。
+239 段 1：`10 -> 8`（降）。
+241 段 2：`8 -> 25`（升）。
+243 段 3：`25 -> 18`（降）。
+245 段 4：`18 -> 22`（升）。
+247 段 5：`22 -> 18`（降，延伸入核）。
+249 段 6：`18 -> 19`（升）。
+252 整列交替共端段表。
+255 核为 `[18, 22]`、含延伸段 `t5` 的中枢。
+258 前段合并 `t0`、`t1`（跨度 `[0, 2]`），后段取 `t6`（跨度 `[6, 7]`）的比较窗。
+261 独审补证（整列交替共端反例，来源 `AuditWindows.lean`）：
+全段表方向交替、逐对端价与原始坐标相接，且前后窗均满足 `progresses`；
+当连接段由多段合并（`[0, 2]`，高点 10）时，`MakesNewExtreme`（C1）为真而窗口高点 19
+未越过核上沿 22（`windowExtremeExitsCore = false`）。
+
+### Fm2556InternalBranchWitnesses.lean
+10 # #2556 第 2 处（及第 1 处真实趋势窗与耦合）见证模块
+
+本模块收录研究稿 `Part2InternalBranch.lean` 的 3 条分歧见证，以及独审补证 `AuditWindows.lean`
+中的实验定义 `confirmedWholeEntry`（B6）与 4 条合法帧见证：
+- `P25.realTrendSeparation`（第 1 处：经主干 `Chan.Defs.Dynamics.DivGeometry.trendWindow?`
+  取出的真实趋势窗上的 C1 与 C2 分离）；
+- `P25.multiConnection`（第 2 处：两枢之间存在三段连接时，取末段与取整段的窗口与力度分歧）；
+- `P25.wholeEntryInternal`（第 2 处：实验定义 `confirmedWholeEntry` 取整段连接返回内部反转）；
+- `P21.entryRefChanges`（第 1、2 处耦合：固定 B4 后同一入枢窗在 C1 下通过而在 C2、C3、C4 下不通过）。
+
+## 口径说明（以 #2556 结论为准）
+
+1. 所有 `DivFrame` 与 `StageLedger` 均通过类型检查（所用 `ruleW` 的 `rank` 常给 `some 0`），
+   是显式构造的合法分解模型，未由主干规范塔自动生成，不是博文行情复现。
+2. 主干现行 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?` 保持不变，第 2 处登记为未决。
+   `confirmedCase?` 同时读取前缀 `h` 与延拓 `h ++ tail`，按分支先后次序返回标签；
+   B4 与实验定义 `confirmedWholeEntry` 均为未落地的候选/实验写法，现有证据不构成修改主干现行定义的依据，亦未选定单一改法。
+43 见证构造用块规则（`rank` 常返回 `some 0`，`confirmed` 常返回 `true`）。
+48 构造有理数段 `Chan.Defs.Alt.Seg ℚ` 的局部辅助函数。
+53 ### 研究稿第 2 处分歧见证（B1/B2/B3/B4/B5）
+55 单段连接场景前缀（长度 9）：前枢核 `[0, 3]`，连接段 `3 -> 20`（幅 17），
+末枢核 `[16, 19]`，当下待定离开段 `16 -> 25`（幅 9）。
+59 延拓 1（追加 `[10]`）：末枢内部反向离开核 `[16, 19]`。
+62 延拓 2（追加 `[10, 14]`）：反向离开后接不触核回试 `10 -> 14`。
+65 单段连接场景段 0：`0 -> 3`。
+67 单段连接场景段 1：`3 -> 0`。
+69 单段连接场景段 2：`0 -> 3`。
+71 单段连接场景段 3（连接段）：`3 -> 20`。
+73 单段连接场景段 4：`20 -> 15`。
+75 单段连接场景段 5：`15 -> 19`。
+77 单段连接场景段 6：`19 -> 16`。
+79 单段连接场景段 7：`16 -> 25`。
+81 单段连接场景段 8：`25 -> 10`。
+83 单段连接场景段 9：`10 -> 14`。
+86 单段连接场景前枢，核 `[0, 3]`。
+88 单段连接场景末枢（前缀状态），核 `[16, 19]`。
+90 单段连接场景末枢（延拓延伸状态）。
+96 单段连接场景前缀段表。
+98 单段连接场景延拓 1 段表。
+100 单段连接场景延拓 2 段表。
+103 单段连接场景前缀分解。
+132 单段连接场景前缀合法帧。
+148 单段连接场景延拓 1 完成块证书。
+165 单段连接场景延拓 1 分解。
+197 单段连接场景延拓 1 合法帧。
+210 单段连接场景延拓 2 完成块证书。
+227 单段连接场景延拓 2 分解。
+259 单段连接场景延拓 2 合法帧。
+272 单段连接场景分析器。
+281 入枢窗指定力度规格（前段 `[3, 4]` 幅 17，后段 `[7, 8]` 幅 9）。
+286 分歧见证 1（延拓 `[10]`，无反向三卖回试）：
+在单段连接合法帧上，B4（`.prevStop`）打开入枢窗并返回 `some .internalReversal`，
+其余四档（B1/B2/B3/B5）均返回 `none`。
+301 分歧见证 2（延拓 `[10, 14]`，同时存在反向三卖回试）：
+同一延拓上存在反向第三类事件；按不同第二支写法与固定分支次序，B4 返回 `some .internalReversal`，
+其余四档（B1/B2/B3/B5）返回 `some .reverseThird`。原文未规定该重叠情形的标签优先次序。
+312 再离窗正例前缀。
+314 再离窗正例延拓。
+317 再离窗正例段 0。
+319 再离窗正例段 1。
+321 再离窗正例段 2。
+323 再离窗正例段 3。
+325 再离窗正例段 4。
+327 再离窗正例段 5。
+329 再离窗正例段 6。
+331 再离窗正例段 7。
+333 再离窗正例段 8。
+335 再离窗正例段 9。
+338 再离窗正例前枢。
+340 再离窗正例末枢（前缀）。
+342 再离窗正例末枢（延拓延伸）。
+348 再离窗正例前缀段表。
+350 再离窗正例延拓段表。
+353 再离窗正例前缀分解。
+382 再离窗正例前缀合法帧。
+398 再离窗正例完成块证书。
+415 再离窗正例延拓分解。
+447 再离窗正例延拓合法帧。
+460 再离窗正例分析器。
+468 再离窗指定力度规格（前段 `[6, 7]`，后段 `[8, 9]`）。
+473 分歧见证 3（再离窗正例）：B1、B4、B5 均经再离窗返回 `some .internalReversal`，
+而 B2、B3 返回 `none`。
+483 ### 独审补证：实验定义 `confirmedWholeEntry`（B6）、真实趋势窗分离与多段连接/参照集耦合
+485 #2556 独审用于区分「多段连接取末段 vs 取整段」含义的实验定义（B6，来源 `AuditWindows.lean`），
+未落地为主干定义，亦非推荐替换。
+主干现行的是 `Chan.Defs.Dynamics.DivGeometry.confirmedCase?`（与 `confirmedCaseWith .zStart`
+逐定义相等，见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`）。
+本实验定义保留入枢几何守卫，在取得 B4 入枢窗后把进入段替换为 `trendWindowOfDecomp?` 合并的整段连接。
+527 三段连接合法帧前缀（末价 25）：两枢之间三段连接 `3 -> 8`、`15 -> 14`、`14 -> 20`（中间含跳空），
+末枢内高 28，待定段 `16 -> 25`（幅 9）。
+530 三段连接合法帧延拓（追加 `[10]`）。
+533 段 0：`0 -> 3`。
+535 段 1：`3 -> 0`。
+537 段 2：`0 -> 3`。
+539 段 3（连接首段）：`3 -> 8`。
+541 段 4（连接中段，跳空后回落）：`15 -> 14`。
+543 段 5（连接末段）：`14 -> 20`。
+545 段 6：`20 -> 15`。
+547 段 7：`15 -> 28`。
+549 段 8：`28 -> 16`。
+551 段 9：`16 -> 25`。
+553 段 10：`25 -> 10`。
+556 前枢 `ePrev`。
+558 末枢 `eZ`（前缀）。
+560 末枢 `eZE`（延拓延伸）。
+566 前缀段表。
+568 延拓段表。
+571 前缀分解。
+600 前缀合法帧。
+616 延拓完成块证书。
+633 延拓分解。
+665 延拓合法帧。
+678 三段连接场景分析器。
+685 按指定前段跨度构造严格端点差力度规格。
+689 整段连接规格（`[3, 7]`，幅 17）。
+691 末段连接规格（`[6, 7]`，幅 6）。
+694 独审补证（第 1 处真实趋势窗分离，来源 `AuditWindows.lean`）：
+在合法 `DivFrame` 上经主干 `Chan.Defs.Dynamics.DivGeometry.trendWindow?` 取出的趋势窗
+（未由规范塔自动生成）上，三段连接全跨度 `[3, 7]` 高 20、末枢内高 28、后段 `[10, 11]` 收 25，
+同一通过结构与力度门的窗上 C1 的 `passesWith` 为真而 C2 为假。
+705 独审补证（第 2 处三段连接窗分离，来源 `AuditWindows.lean`）：
+两枢之间存在三段连接时，B4 入枢窗取紧邻末枢的末段 `14 -> 20`（幅 6 小于后段幅 9），
+`passes` 为假且无论传 `single` 还是 `entire` 规格 B4 均返回 `none`；
+而经 `trendWindowOfDecomp?` 合并整段连接 `3 -> 20`（幅 17 大于 9）时 `passes` 为真。
+718 独审补证（第 2 处整段连接返回内部反转，来源 `AuditWindows.lean`）：
+保持其余分类守卫不变，在已取到的入枢窗上将进入段替换为整段连接的实验定义 `confirmedWholeEntry`
+在三段连接例上返回 `some .internalReversal`，与 `multiConnection` 中 B4 返回 `none` 相反。
+729 三段连接耦合场景前缀（末价改为 21，末枢内仍高 28）。
+731 三段连接耦合场景延拓（追加 `[10]`）。
+734 段 0。
+736 段 1。
+738 段 2。
+740 段 3。
+742 段 4。
+744 段 5。
+746 段 6。
+748 段 7。
+750 段 8。
+752 段 9：`16 -> 21`（幅 5 小于末段连接 `14 -> 20` 的幅 6）。
+754 段 10：`21 -> 10`。
+757 前枢 `ePrev`。
+759 末枢 `eZ`。
+761 延拓延伸末枢 `eZE`。
+767 前缀段表。
+769 延拓段表。
+772 前缀分解。
+801 前缀合法帧。
+817 延拓完成块证书。
+834 延拓分解。
+866 延拓合法帧。
+879 耦合场景分析器。
+886 按指定前段跨度构造严格端点差力度规格。
+890 整段连接规格。
+892 末段连接规格。
+895 独审补证（第 1、2 处耦合见证，来源 `AuditWindows.lean`）：
+固定 B4（`.prevStop`）后，同一入枢窗在 C1 下通过并返回 `some .internalReversal`，
+但在 C2、C3、C4 下均不通过 `passesWith`（且再离窗对 `single` 亦不通过）。
+
+### Fm2556NestedAndLimitsWitnesses.lean
+13 # #2556 第 3 处与第 4 处：区间套右端点与有界终结规格见证模块
+
+本模块收录研究稿 `Part3NestedRightEnd.lean` 的 2 条区间套见证、
+`Part4BoundedTerm.lean` 的 4 条有界终结与跳空阶梯见证/引理，
+以及独审补证 `AuditContracts.lean` 中的无界活跃层深统一界见证 `unboundedDepthUniform`。
+
+## 口径说明（以 #2556 结论为准）
+
+1. 第 3 处（区间套右端点）：主干现行 `Chan.Defs.Dynamics.NestedDivChain` 与
+   `Chan.Defs.Dynamics.StrictNestedDivChain` 不改；`wit_n1_true_n23_false_early_end`
+   见证两者不蕴含钉在当下；`case_061_32_pinned_chain_all_true` 是两层同尾收缩示意
+   `[(1, [4, 6]), (0, [5, 6])]`，没有逐一映射第 61 课 65、69、71、71 内部四重背驰段与 72 点，
+   未证明下层自身背驰，不称为该课实例的复算。
+2. 第 4 处（有界终结跨层界）：三种规格（T1、T2、T3）并列，主干现行
+   `Chan.Defs.Limits.BoundedTerminationSpec` 不改。`wit_geometric_t2_true_t1_false`
+   给出满足按层界 `3^k` 而不满足任何跨层常数界 T1 的规格读数器；`unboundedDepthUniform`
+   给出相反方向的规格读数器（每个自然数层深均有待决对象，而统一常数界 1 的 T1 成立）。
+   两者均为规格见证，不是实盘行情或由九段规则导出的层级下界。
+3. `wit_gap_ladder_never_seeds` 仅证任意有限跳空阶梯的每个位置不能成核（`CanSeedCenter = false`），
+   未在该定理中构造满足真实路径端价的活性读数器，亦不写九段封顶永不触发。
+47 ### 第 3 处：区间套右端点分歧见证与两层同尾收缩示意
+49 区间套见证用块规则（无切点规则）。
+54 构造有理数段 `Chan.Defs.Alt.Seg ℚ` 的局部辅助函数。
+59 7 点显式历史（当下坐标为 6）。
+62 段 0：`0 -> 10`。
+64 段 1：`10 -> 6`。
+66 段 2：`6 -> 9`。
+68 段 3：`9 -> 7`。
+70 段 4：`7 -> 10`。
+73 层 1 中枢。
+76 层 1 分解。
+106 层 1 合法帧（待定跨度起于 4，覆盖 `[4, 6]`）。
+122 层 0 分解（含已完成段 `[4, 5]`）。
+145 层 0 合法帧（待定跨度起于 5，覆盖 `[5, 6]`）。
+161 双层区间套分析器。
+167 顶层背驰比较窗规格（前段 `[0, 1]`，后段 `[4, 6]`）。
+172 下层右端早于当下 6 的链 `[(1, [4, 6]), (0, [4, 5])]`。
+175 两层右端同为当下 6 且左端严格递增的链 `[(1, [4, 6]), (0, [5, 6])]`。
+178 分歧见证（N1 与 N2/N3a/N3b 分离）：
+在链 `[(1, [4, 6]), (0, [4, 5])]` 上，下层末坐标 5 早于当下 6；
+主干现行两谓词（N1，`.unconstrained`）均为真，而钉在当下的三种等价写法（N2/N3a/N3b）均为假。
+190 两层同尾收缩示意见证：`[(1, [4, 6]), (0, [5, 6])]` 在普通与严格两档下对四种策略均为真。
+说明：本例为两层同尾收缩示意，未映射第 61 课 65、69、71、71 内部四重背驰段与 72 点，
+亦未证明下层自身背驰，不作为该课实例的复算。
+202 ### 第 4 处：有界终结三种规格的双向读数器见证与跳空阶梯反例
+204 有界终结见证用无切点块规则。
+209 构造单步占位段（供规格模型读数器使用）。
+213 空段表分解（供规格模型读数器使用）。
+238 单段分解（供规格模型读数器使用）。
+263 规格模型读数器：第 `k` 层在前缀长度达到 `3^k` 时返回非空段表，否则返回空段表。
+267 完成谓词：段表非空。
+286 规格分离见证 1（T2 与逐层 T3 成立，T1 对任意常数界 `B` 不成立）：
+在读数器 `geometricClock` 上，按层界 `fun k => 3 ^ k` 的 T2 与逐层 T3 成立，
+而任何跨层常数界 `B` 的 T1 均不成立。此为抽象读数器规格见证，并非由九段规则导出，不构成对 T1 的否定。
+317 交替折线路径 `0, 1, 0, 1, ...`。
+320 交替折线第 `i` 步对应的单步段。
+327 长度为 `len` 的前缀在层 0 产出的交替段表。
+331 层 0 交替段分解。
+356 仅层 0 产段、层 `≥ 1` 恒返回空段表的读取器。
+362 辅助引理：`altPath` 在 `layer0OnlyReader` 的第 0 层满足界为 2 的 `Chan.Hypotheses.LivenessHyp`。
+415 规格分离见证 2（分离 T3 与 T2）：在 `layer0OnlyReader` 上，单层活性
+`LivenessHyp ruleL layer0OnlyReader 0 2` 使层 0 的 T3（界 2）成立，
+但对任意 `boundFn : Nat → Nat`，T2 均不成立（层 1 恒为空段表）。
+436 独审补证用读数器（来源 `AuditContracts.lean`）：空前缀时各层段表均为空（均有待决对象），
+任一非空前缀时各层均返回非空段表。
+441 独审补证（无界活跃层深而统一界成立，来源 `AuditContracts.lean`）：
+在 `clockOne` 上，每个自然数层深 `k` 在空前缀都有待决对象，而统一常数界 `1` 的 T1
+（`Chan.Proofs.DivergenceLimitsBoundedTerm.BoundedTerminationUniform`）成立。
+与 `wit_geometric_t2_true_t1_false` 构成双向规格见证，说明有限活跃层深不是 T1 的必要条件。
+457 跳空阶梯段构造：偶段 `[10 * (i / 2), 10 * (i / 2) + 2]`（升），
+奇段 `[10 * (i / 2) + 1, 10 * (i / 2) + 2]`（降）。
+468 跳空阶梯不成核见证：对任意有限长度 `N` 与任意位置 `i`，跳空阶梯段列在该位置不满足
+`Chan.Defs.Center.CanSeedCenter`。
+注意：本定理仅证有限阶梯各位置不能成核，未在定理中构造满足真实路径端价的活性读数器，
+亦不断言九段封顶永不触发。
+
+### Fm2556Replay2479Witnesses.lean
+8 # #2556 独审补证：#2479 三个见证在现行端价接口与 B4 下的重跑
+
+本模块收录独审补证 `Replay2479.lean` 的 4 条定理：
+将 #2479 的三个仓外见证（W1、W3、W2）按现行 `Chan.Defs.Alt.Seg` 显式装回原账本端价，
+分别验证 `(SmallDivTriggersBigTurn, trendEndClassify ... .reverseThird)` 在现行主干接口下
+依次取值为 `(true, false)`、`(true, true)`、`(false, true)`（W2 对任意 `small`、`turn` 均否定小转大），
+并验证在候选读法 B4（`Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith .prevStop`）下
+三者的 `.reverseThird` 判定保持一致。
+
+说明：此处三例指定的是小级窗口 `[7, 8]` 与 `[11, 12]`，不是大级 B4 入枢窗；
+这说明 #2479 关于两者相交且互不蕴含的结论在现行与 B4 下均不受影响，
+但不意味着所有反向三类标签在 B4 下都不变。
+35 只要区间内存在可成核三段即返回 `some 0` 的块规则。
+42 恒等因果势。
+45 W1 共享前缀价格序列。
+47 W1 延拓后缀。
+49 W1 完整价格序列。
+52 小级别比较窗规格（前段 `[7, 8]`，后段 `[11, 12]`）。
+57 W1 层 0 前缀段表。
+64 W1 层 0 中枢。
+69 W1 层 0 前缀账本。
+84 W1 层 0 前缀合法帧。
+100 W1 层 0 延拓段表。
+107 W1 层 0 延拓中枢。
+114 W1 层 0 延拓账本。
+129 W1 层 0 延拓合法帧。
+148 W1 层 1 前缀段表。
+158 W1 层 1 中枢 A。
+163 W1 层 1 中枢 B。
+168 W1 层 1 前缀账本。
+183 W1 层 1 前缀合法帧。
+203 W1 层 1 延拓段表。
+211 W1 层 1 后继中枢 C。
+216 W1 层 1 完成块 A。
+229 W1 层 1 完成块 B。
+242 W1 层 1 延拓账本。
+264 W1 层 1 延拓合法帧。
+287 W1 双层分析器。
+295 #2479 W1 重跑见证：`SmallDivTriggersBigTurn` 为真而 `trendEndClassify ... .reverseThird` 为假。
+303 W3 前缀（复用 `hW1`）。
+305 W3 延拓后缀。
+307 W3 完整价格序列。
+310 W3 层 0 延拓段表。
+317 W3 层 0 延拓中枢。
+324 W3 层 0 延拓账本。
+339 W3 层 0 延拓合法帧。
+358 W3 层 1 延拓段表（大级 `[7, 13]` 包络 `[2, 10]`、实际端价 `4 -> 2`）。
+366 W3 层 1 延伸末枢 B。
+373 W3 层 1 后继中枢 C。
+378 W3 层 1 完成块 A。
+391 W3 层 1 完成块 B。
+404 W3 层 1 延拓账本。
+426 W3 层 1 延拓合法帧。
+449 W3 双层分析器。
+457 #2479 W3 重跑见证：`SmallDivTriggersBigTurn` 与 `trendEndClassify ... .reverseThird` 同时为真。
+463 W2 层 0 前缀无待定段帧。
+473 W2 双层分析器。
+481 #2479 W2 重跑见证：`trendEndClassify ... .reverseThird` 为真，
+而对任意 `small`、`turn`，`SmallDivTriggersBigTurn` 均为假。
+499 #2479 三个见证在 B4（`.prevStop`）下的重跑：W1 不返回 `some .reverseThird`，
+W3 与 W2 仍返回 `some .reverseThird`（所用 `specW1` 为小级窗，不意味着所有反向三类标签在 B4 下均不变）。
+
+### Fm2556SmallToBigWitnesses.lean
+9 # #2556 第 5 处：小转大接线分歧与非因果见证模块
+
+本模块收录研究稿 `Part5SmallToBig.lean` 的两层分歧见证 `wit_s1_vs_s2_and_noncausal`，
+以及独审补证 `AuditContracts.lean` 中把分析器当下帧对齐为同一八段分解后的重验见证
+`sameFrameRetrospective`。
+
+## 口径说明（以 #2556 结论为准）
+
+1. 在所比较的三种方案（S1 不接、S2a 接 `Chan.Defs.Dynamics.SmallDivTriggersBigTurn`、
+   S2b 接 `Chan.Defs.Dynamics.TurnWithoutSameLevelDiv`）里，后两种在同一当下前缀 `hS` 上
+   随未来后缀 `tail` 从 `false` 翻为 `true` 并在无本级背驰的小转大上判真，
+   与博文 `053:28` 正文（「没有该级别的第一类买卖点」）不合；不接（S1）与之相合，维持主干现行
+   `Chan.Defs.Signal.firstPoint`。
+2. `SmallDivTriggersBigTurn` 与 `TurnWithoutSameLevelDiv` 读取延拓是其作为事后描述的本义，
+   问题在于将其经布尔或接成原切点的在线一类点。
+3. 本模块未举出 `secondStrength?` 实际改变返回值的见证；无本级一类点时二类点的入口设计留给 #2296。
+37 见证构造用块规则（`rank` 常给 `some 0`，`confirmed` 常给 `true`）。
+42 构造有理数段 `Chan.Defs.Alt.Seg ℚ` 的局部辅助函数。
+47 共享原始行情前缀（长度 13，索引 `0..12`）：大级下跌连接段幅 5、离开段幅 9（无本级背驰）；
+次级（层 0）在 `[7, 8]`（幅 7）与 `[11, 12]`（幅 3）上构成盘整底背驰。
+51 未来后缀（长度 5，索引 `13..17`）：确认小级底背驰与向上第三类买点，并在大级形成后继盘整块。
+54 延拓后完整价格序列。
+57 层 1 段 0。
+59 层 1 段 1。
+61 层 1 段 2。
+63 层 1 段 3（连接段 `b`，幅 5）。
+65 层 1 段 4。
+67 层 1 段 5。
+69 层 1 段 6。
+71 层 1 段 7（离开段 `c`，幅 9）。
+73 层 1 段 8（延拓反抽）。
+75 层 1 段 9。
+77 层 1 段 10。
+79 层 1 段 11。
+81 层 1 段 12。
+84 层 1 前枢 `bigZ1`，核 `[20, 21]`。
+86 层 1 末枢 `bigZ2`，核 `[13, 14]`。
+88 层 1 后继盘整中枢 `bigZ3`，核 `[9, 10]`。
+94 层 1 已切出八段的当下段表。
+97 层 1 当下完成块证书。
+114 层 1 在当下 `hS` 已切出八段的分解（供 `firstPoint` 求值）。
+146 层 1 在 `hS` 的七段待开段表。
+149 层 1 在 `hS` 的七段待开分解。
+178 层 1 在 `hS` 的七段待开合法帧。
+194 层 1 在 `hSExt` 的完整延拓段表。
+197 层 1 延拓完成块 1（下跌趋势 `[0, 8]`）。
+214 层 1 延拓完成块 2（盘整 `[8, 13]`）。
+232 层 1 延拓分解。
+264 层 1 延拓合法帧。
+277 层 0 段 0。
+279 层 0 段 1。
+281 层 0 段 2。
+283 层 0 段 3。
+285 层 0 段 4。
+287 层 0 段 5。
+289 层 0 段 6。
+292 层 0 前缀中枢。
+294 层 0 延拓中枢。
+300 层 0 前缀段表。
+303 层 0 前缀分解。
+333 层 0 前缀合法帧。
+349 层 0 延拓段表。
+352 层 0 延拓分解。
+382 层 0 延拓合法帧。
+395 双层分析器（层 1 在 `hS` 返回七段待开帧 `bigFrameNow`）。
+407 严格端点差力度配方。
+410 小级盘整底背驰比较窗规格（`[7, 8]` 幅 7 对比 `[11, 12]` 幅 3）。
+415 第 5 处两层分歧与非因果见证：
+在同一当下前缀 `hS` 与八段分解 `bigDecompNow` 上，本级无背驰（`divJudge = false`），
+S1（`.unwired`）对空尾与 `tailS` 均为 `false`；
+而 S2a（`.wireSmallDiv`）与 S2b（`.wireTurnNoSameDiv`）空尾为 `false`、追加 `tailS` 后翻为 `true`，
+与博文 `053:28` 正文（「没有该级别的第一类买卖点」）不合。
+431 ### 独审补证：对齐同一当下帧后的小转大接线翻转验证
+433 将 `bigDecompNow` 包装为 `hS` 上的层 1 合法 `DivFrame`（来源 `AuditContracts.lean`）。
+443 将分析器层 1 在 `hS` 的帧对齐为 `alignedBig`（与 `firstPoint` 共享同一八段分解）。
+449 独审补证（对齐同一当下帧后小转大接线仍随后缀翻转，来源 `AuditContracts.lean`）：
+确认 `(alignedAnalysis 1 hS).map DivFrame.stage = some bigDecompNow` 后，
+在同一当下前缀 `hS` 上，S1 对 `tailS` 仍为 `false`，而 S2a、S2b 从空尾 `false` 随 `tailS` 翻为 `true`。
