@@ -351,6 +351,17 @@ inductive TrendEndCase where
 def DivGeometry.lastRaw? (z : Center ℚ) := z.cover.getLast?.map (·.source.last)
 
 /-- 沿实际延拓寻找终结证据；尚未终结时不发出标签。
+内部反转一支现行以 `z.start` 调用 `Chan.Defs.Dynamics.ConsolDiv`：此时入枢窗恒为空
+（见 `Chan.Proofs.DivergenceCloseout.last_scope_is_singleton`、
+`Chan.Proofs.DivergenceCloseout.second_branch_entry_always_none`、
+`Chan.Proofs.DivergenceLimitsInternalBranch.consolWindowPair_zStart_entry_none`），
+该支与显式只调再离窗的写法对所有输入逐点相等
+（见 `Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq`、
+`Chan.Proofs.DivergenceLimitsInternalBranch.confirmedCaseWith_zStart_eq_repeatOnly`），
+只经再离窗返回 `Chan.Defs.Dynamics.TrendEndCase.internalReversal`（正例见 `ChanTest.Closeout2322Witnesses.internal_reversal_reachable` 与
+`ChanTest.Fm2556InternalBranchWitnesses.wit_repeat_b145_internal_b23_none`）。
+以下三个未定点在 #2556 登记为未决，留给 #2296 冻结时定：首次进入的比较是否归入此支、
+多段连接取整段还是末段、与反向第三类事件重叠时标签归谁。
 [079:52] 「有人可能会提这样无聊的问题，在背驰的地方让他不背驰继续上涨难道不可以吗？这是一句废话，没有任何地方是该背驰的，背驰是一个合力的结果，如果合力最终的结果把可能的背驰给破坏了，就证明这地方没出现背驰，这也是合力的结果。」
 -/
 def DivGeometry.confirmedCase? (depth since : Nat) (h tail : List ℚ) (side : Dir)
@@ -428,8 +439,17 @@ def DivGeometry.checkedChain (since : Nat) (h : List ℚ) (side : Dir) (spec : F
       ((analyse k h).any (fun f => observedSpan f s) ||
         (analyse k (h.take (s.last+1))).any (fun f => observedSpan f s)))
 
-/-- #2322 U-4 主口径：层深严格下降，可跳层；原始闭跨度按非严格 `SpanWithin` 嵌套，允许相等。
+/-- #2322 U-4 主口径：层深严格下降，可跳层；原始闭跨度按非严格 `Chan.Defs.Dynamics.SpanWithin` 嵌套，允许相等。
 顶层须为背驰段，内层只须在实际分解中可观测。
+本谓词不要求各层右端点等于当下（`h.length - 1`），不单独担保当下定位
+（下层右端早于当下的见证见 `ChanTest.Closeout2322Witnesses.wit_checkedChain_early_right_end` 与
+`ChanTest.Fm2556NestedAndLimitsWitnesses.wit_n1_true_n23_false_early_end`）；
+在与本谓词合取的前提下，末项右端等于当下、各项右端等于当下、相邻右端对齐三种钉在当下的写法已证逐点等价
+（见 `Chan.Proofs.DivergenceLimitsNestedRightEnd.divSegment_last_eq_now`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.nested_n2_n3a_n3b_equiv`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.pinned_implies_unconstrained`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.n1_eq_pinned_of_singleton`），
+是否新增钉在当下的派生谓词留给 #2296 冻结时定。
 [027:38] 「以万科为例子，季度图上的第三段，在月线上，可以找到针对月线最后中枢的背驰段，而这背驰段，一定在季度线的背驰段里，而且区间比之小，把这个过程从月线延伸到周线、日线、30分钟、5分钟、1分钟，甚至是每笔成交，这区间不断缩小，在理论上，甚至可以达到这样一种情况，就是明确指出，就这一笔是万科历史底部的最后一笔成交，这成交完成意味着万科一个历史性底部的形成与时代的开始。」
 [056:66] 「这个例子说明，一个大的盘整背驰段的内部结构，完全可以不必有该级别的背驰，完全可以小级别转大级别，昨天的图上就有这样一个标准的例子。」
 -/
@@ -439,6 +459,13 @@ def NestedDivChain (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
     (chain.zip chain.tail).all fun ((k,u),(j,v)) => decide (j < k ∧ SpanWithin v u)
 
 /-- #2322 U-4 字面理想档：相邻逐层且跨度真包含；顶层背驰与下层来源验证与主口径一致。
+本谓词不要求各层右端点等于当下（`h.length - 1`），不单独担保当下定位
+（下层右端早于当下的见证见 `ChanTest.Closeout2322Witnesses.wit_checkedChain_early_right_end` 与
+`ChanTest.Fm2556NestedAndLimitsWitnesses.wit_n1_true_n23_false_early_end`）；
+在与本谓词合取的前提下，末项右端等于当下、各项右端等于当下、相邻右端对齐三种钉在当下的写法已证逐点等价
+（见 `Chan.Proofs.DivergenceLimitsNestedRightEnd.divSegment_last_eq_now`、
+`Chan.Proofs.DivergenceLimitsNestedRightEnd.strict_nested_n2_n3a_n3b_equiv`），
+是否新增钉在当下的派生谓词留给 #2296 冻结时定。
 [027:38] 「以万科为例子，季度图上的第三段，在月线上，可以找到针对月线最后中枢的背驰段，而这背驰段，一定在季度线的背驰段里，而且区间比之小，把这个过程从月线延伸到周线、日线、30分钟、5分钟、1分钟，甚至是每笔成交，这区间不断缩小，在理论上，甚至可以达到这样一种情况，就是明确指出，就这一笔是万科历史底部的最后一笔成交，这成交完成意味着万科一个历史性底部的形成与时代的开始。」
 -/
 def StrictNestedDivChain (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec)
