@@ -358,6 +358,115 @@ theorem nonzigzag_endpoint_criterion_fails :
   let c := step .up 0 1 0 1
   exact ⟨⟨[a,b,c], by decide⟩, a, b, c, by decide⟩
 
+/-! ## 折线上的成核与局部第三类事件 -/
+
+/-- 折线上第 `i` 段起的三段可以成核，当且仅当第 `i` 段与第 `i + 2` 段存在，
+且向上起头时第一段的起点不高于第三段的终点，向下起头时第三段的终点不高于第一段的起点。 -/
+theorem zigzag_canSeed_iff (z : Zigzag P) (i : Nat) :
+    Chan.Defs.Center.CanSeedCenter z.toAltSeq.items i = true ↔
+      ∃ a c : Seg P, z.val.items[i]? = some a ∧ z.val.items[i+2]? = some c ∧
+        (if a.dir = .up then a.zigStart ≤ c.zigEnd
+         else c.zigEnd ≤ a.zigStart) := by
+  unfold Chan.Defs.Center.CanSeedCenter Zigzag.toAltSeq
+  constructor
+  · intro h
+    cases ha : z.val.items[i]? with
+    | none => simp [ha] at h
+    | some a =>
+      cases hb : z.val.items[i + 1]? with
+      | none => simp [ha, hb] at h
+      | some b =>
+        cases hc : z.val.items[i + 2]? with
+        | none => simp [ha, hb, hc] at h
+        | some c =>
+          simp only [ha, hb, hc, decide_eq_true_eq] at h
+          have hov : overlapsList a.range [b.range, c.range] := h
+          have hab_dir := altSeq_adjacent_dir z.val ha hb
+          have hbc_dir := altSeq_adjacent_dir z.val hb hc
+          refine ⟨a, c, rfl, rfl, ?_⟩
+          cases hdir : a.dir
+          · have hb_dir : b.dir = .down := by simp [hdir, Dir.flip] at hab_dir; exact hab_dir
+            have hc_dir : c.dir = .up := by simp [hb_dir, Dir.flip] at hbc_dir; exact hbc_dir
+            simpa [Seg.zigStart, Seg.zigEnd, hdir, hc_dir] using
+              (zigzag_triple_overlaps_iff_up z ha hb hc hdir).mp hov
+          · have hb_dir : b.dir = .up := by simp [hdir, Dir.flip] at hab_dir; exact hab_dir
+            have hc_dir : c.dir = .down := by simp [hb_dir, Dir.flip] at hbc_dir; exact hbc_dir
+            simpa [Seg.zigStart, Seg.zigEnd, hdir, hc_dir] using
+              (zigzag_triple_overlaps_iff_down z ha hb hc hdir).mp hov
+  · rintro ⟨a, c, ha, hc, hcond⟩
+    have hi2 : i + 2 < z.val.items.length := (List.getElem?_eq_some_iff.mp hc).1
+    have hi1 : i + 1 < z.val.items.length := by omega
+    let b := z.val.items[i + 1]'hi1
+    have hb : z.val.items[i + 1]? = some b := List.getElem?_eq_getElem hi1
+    have hab_dir := altSeq_adjacent_dir z.val ha hb
+    have hbc_dir := altSeq_adjacent_dir z.val hb hc
+    simp only [ha, hb, hc, decide_eq_true_eq]
+    change overlapsList a.range [b.range, c.range]
+    cases hdir : a.dir
+    · have hb_dir : b.dir = .down := by simp [hdir, Dir.flip] at hab_dir; exact hab_dir
+      have hc_dir : c.dir = .up := by simp [hb_dir, Dir.flip] at hbc_dir; exact hbc_dir
+      exact (zigzag_triple_overlaps_iff_up z ha hb hc hdir).mpr (by
+        simpa [Seg.zigStart, Seg.zigEnd, hdir, hc_dir] using hcond)
+    · have hb_dir : b.dir = .up := by simp [hdir, Dir.flip] at hab_dir; exact hab_dir
+      have hc_dir : c.dir = .down := by simp [hb_dir, Dir.flip] at hbc_dir; exact hbc_dir
+      exact (zigzag_triple_overlaps_iff_down z ha hb hc hdir).mpr (by
+        simpa [Seg.zigStart, Seg.zigEnd, hdir, hc_dir] using hcond)
+
+/-- 折线上相邻两段 `a`、`b` 相对中枢 `w` 的局部第三类事件：
+买侧当且仅当 `b` 向下且 `b` 的终点严格高于核的上沿；卖侧当且仅当 `b` 向上且 `b` 的终点严格低于核的下沿。 -/
+theorem zigzag_thirdEvent_iff (z : Zigzag P) (w : Chan.Defs.Center P)
+    {i : Nat} {a b : Seg P}
+    (ha : z.toAltSeq.items[i]? = some a)
+    (hb : z.toAltSeq.items[i+1]? = some b) :
+    (w.thirdBuyEvent a b ↔ b.dir = .down ∧ w.core.hi < b.zigEnd) ∧
+    (w.thirdSellEvent a b ↔ b.dir = .up ∧ b.zigEnd < w.core.lo) := by
+  have ha' : z.val.items[i]? = some a := ha
+  have hb' : z.val.items[i + 1]? = some b := hb
+  have hab_dir := altSeq_adjacent_dir z.val ha' hb'
+  have hab_eq := zigzag_adjacent_eq z ha' hb'
+  constructor
+  · constructor
+    · rintro ⟨_, hbd, hup⟩
+      refine ⟨hbd, ?_⟩
+      simpa [Seg.zigEnd, hbd] using hup
+    · rintro ⟨hbd, hlt⟩
+      have had : a.dir = .up := by
+        cases h : a.dir <;> simp [h, Dir.flip] at hab_dir <;> simp_all
+      have hhi : a.range.hi = b.range.hi := by
+        simpa [Seg.zigEnd, Seg.zigStart, had, hbd] using hab_eq
+      have hlo : w.core.hi < b.range.lo := by
+        simpa [Seg.zigEnd, hbd] using hlt
+      exact ⟨lt_of_lt_of_le hlo (hhi ▸ b.range.ordered), hbd, hlo⟩
+  · constructor
+    · rintro ⟨_, hbu, hdn⟩
+      refine ⟨hbu, ?_⟩
+      simpa [Seg.zigEnd, hbu] using hdn
+    · rintro ⟨hbu, hlt⟩
+      have had : a.dir = .down := by
+        cases h : a.dir <;> simp [h, Dir.flip] at hab_dir <;> simp_all
+      have hlo : a.range.lo = b.range.lo := by
+        simpa [Seg.zigEnd, Seg.zigStart, had, hbu] using hab_eq
+      have hhi : b.range.hi < w.core.lo := by
+        simpa [Seg.zigEnd, hbu] using hlt
+      exact ⟨lt_of_le_of_lt (hlo ▸ b.range.ordered) hhi, hbu, hhi⟩
+
+/-! ## 来源下标的保序重标 -/
+
+/-- 用同一个严格保序映射重标各段来源跨度的两端：来源的先后关系不变，
+且重标后的段表与原段表满足 `Chan.Proofs.RealEndpoints.SameDirRange`。 -/
+theorem reindex_source_chronology_and_shape
+    (xs : List (Seg P)) (ρ : Nat ↪o Nat) :
+    let ys := xs.map (fun s => Seg.withSource s
+      ⟨ρ s.source.first, ρ s.source.last, ρ.monotone s.source.ordered⟩)
+    (ys.Pairwise (fun a b => a.source.last ≤ b.source.first) ↔
+     xs.Pairwise (fun a b => a.source.last ≤ b.source.first)) ∧
+    Chan.Proofs.RealEndpoints.SameDirRange ys xs := by
+  dsimp only
+  constructor
+  · rw [List.pairwise_map]
+    simp [Seg.withSource, ρ.le_iff_le]
+  · simp [Chan.Proofs.RealEndpoints.SameDirRange, List.map_map, Function.comp_def, Seg.withSource]
+
 end
 
 end Chan.Proofs.AltBasics
