@@ -1,0 +1,204 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:17:2: error: Expected type must not contain free variables
+  a.contains a
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:21:2: error: Expected type must not contain free variables
+  a.contains c
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:25:2: error: Expected type must not contain free variables
+  a = b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:28:2: error: Expected type must not contain free variables
+  ¬a.strictUp a
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:32:2: error: Expected type must not contain free variables
+  a.strictUp c
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:36:2: error: Expected type must not contain free variables
+  a.contains b ∨ b.contains a ∨ a.strictUp b ∨ a.strictDown b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:40:2: error: Expected type must not contain free variables
+  ¬a.contains b ∧ ¬b.contains a ∧ ¬a.strictDown b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:44:2: error: Expected type must not contain free variables
+  Bar.ofNonemptyInterval b.toNonemptyInterval = b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:48:2: error: Expected type must not contain free variables
+  (Bar.ofNonemptyInterval b).toNonemptyInterval = b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:54:2: error: Expected type must not contain free variables
+  overlaps a b ↔ ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ b.lo ≤ p ∧ p ≤ b.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:58:2: error: Expected type must not contain free variables
+  overlaps a b ↔ a.lo ≤ b.hi ∧ b.lo ≤ a.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:61:2: error: Expected type must not contain free variables
+  overlaps a a
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:64:2: error: Expected type must not contain free variables
+  overlaps a b ↔ overlaps b a
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:67:2: error: Expected type must not contain free variables
+  overlaps a b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:70:2: error: Expected type must not contain free variables
+  overlaps a b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:74:2: error: Expected type must not contain free variables
+  overlaps a b ↔ ¬gapUp a b ∧ ¬gapDown a b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:77:2: error: Expected type must not contain free variables
+  ¬gapDown a b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:80:2: error: Expected type must not contain free variables
+  a.strictUp b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:85:2: error: Expected type must not contain free variables
+  (interInterval a b h).lo ≤ p ∧ p ≤ (interInterval a b h).hi ↔ (a.lo ≤ p ∧ p ≤ a.hi) ∧ b.lo ≤ p ∧ p ≤ b.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:89:2: error: Expected type must not contain free variables
+  a.contains (interInterval a b h) ∧ b.contains (interInterval a b h)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:93:2: error: Expected type must not contain free variables
+  (interInterval a b h).contains c
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:100:2: error: Expected type must not contain free variables
+  overlapsList a bs ↔ ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:104:2: error: Expected type must not contain free variables
+  overlapsList a bs ↔ ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, x.lo ≤ y.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:108:2: error: Expected type must not contain free variables
+  overlapsList a bs ↔ ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, overlaps x y
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:111:2: error: Expected type must not contain free variables
+  overlapsList a []
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:114:2: error: Expected type must not contain free variables
+  overlapsList a [b] ↔ overlaps a b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:118:2: error: Expected type must not contain free variables
+  overlapsList a bs ↔ overlapsList c ds
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:122:2: error: Expected type must not contain free variables
+  overlapsList c ds
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:126:2: error: Expected type must not contain free variables
+  overlapsList? bs ↔ bs ≠ [] ∧ ∃ p, ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:130:2: error: Expected type must not contain free variables
+  (hullInterval a bs).contains a
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:134:2: error: Expected type must not contain free variables
+  (hullInterval a bs).contains b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:139:2: error: Expected type must not contain free variables
+  c.contains (hullInterval a bs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:143:2: error: Expected type must not contain free variables
+  ∃ x ∈ a :: bs, (hullInterval a bs).lo = x.lo
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:147:2: error: Expected type must not contain free variables
+  ∃ x ∈ a :: bs, (hullInterval a bs).hi = x.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:151:2: error: Expected type must not contain free variables
+  hullInterval a bs = hullInterval c ds
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:156:2: error: Expected type must not contain free variables
+  RelPos.Holds a b (relPos a b)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:160:2: error: Expected type must not contain free variables
+  relPos a b = k
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:164:2: error: Expected type must not contain free variables
+  RelPos.Holds a b k ↔ relPos a b = k
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:175:2: error: Expected type must not contain free variables
+  relPos b a = relPosSwap (relPos a b)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:178:2: error: Expected type must not contain free variables
+  relPos a a = RelPos.coresOverlap
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:182:2: error: Expected type must not contain free variables
+  relPos a b = RelPos.separatedUp ↔ a.hull.hi < b.hull.lo
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:186:2: error: Expected type must not contain free variables
+  relPos a b = RelPos.expansionUp ↔ a.core.hi < b.core.lo ∧ b.hull.lo ≤ a.hull.hi
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:190:2: error: Expected type must not contain free variables
+  relPos a b = RelPos.coresOverlap ↔ overlaps a.core b.core
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:195:2: error: Expected type must not contain free variables
+  overlaps a.hull b.hull
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:201:2: error: Expected type must not contain free variables
+  relPos a' b' = relPos a b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:207:2: error: Expected type must not contain free variables
+  relPos a' b' = relPosSwap (relPos a b)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:213:2: error: Expected type must not contain free variables
+  (q.mapBar a).contains (q.mapBar b)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:217:2: error: Expected type must not contain free variables
+  overlaps (q.mapBar a) (q.mapBar b)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:221:2: error: Expected type must not contain free variables
+  overlapsList (q.mapBar a) (List.map q.mapBar bs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:225:2: error: Expected type must not contain free variables
+  q.mapBar (hullInterval a bs) = hullInterval (q.mapBar a) (List.map q.mapBar bs)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_decide.lean:229:2: error: Expected type must not contain free variables
+  gapUp a b
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables

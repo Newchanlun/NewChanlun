@@ -1,0 +1,38 @@
+build/formal_math/ChanTest/Closeout2320Regressions.lean:263:theorem w11d_gap_pullback_upgrades : carryRule.rank 0 w11dSteps [] 0 7 = some 2 := by
+build/formal_math/ChanTest/Closeout2320Regressions.lean:275:theorem w14b_gap_leave_requires_progress :
+build/formal_math/ChanTest/Closeout2320Regressions.lean:622:theorem w20b_gap_reversal_confirmed :
+build/formal_math/ChanTest/Closeout2320Regressions.lean:643:theorem w2_exact_image_contains_two
+build/formal_math/ChanTest/Fm2556NestedAndLimitsWitnesses.lean:472:theorem wit_gap_ladder_never_seeds (N i : Nat) :
+build/formal_math/ChanTest/Closeout2322Witnesses.lean:241:theorem wit_k3_reference_set_gap :
+build/formal_math/ChanTest/Fm10bChoiceCases.lean:199:theorem gapExemption :
+build/formal_math/Chan/Proofs/SegLandStability.lean:141:private theorem no_gap_of_same_far_u (d : Dir) (tip : P) (l m : FeatureElem P)
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:320:theorem mapBarEmb_overlaps (a b : Bar A) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:324:theorem mapBarEmb_hullInterval (a : Bar A) (bs : List (Bar A)) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:340:theorem mapBarEmb_overlapsList (a : Bar A) (bs : List (Bar A)) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:610:theorem relPos_mapEmb (z1 z2 : Center A) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:811:theorem dualBar_overlaps (a b : Bar A) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:823:theorem dualBar_hullInterval (a : Bar A) (bs : List (Bar A)) :
+build/formal_math/Chan/Proofs/InterfaceLaws.lean:839:theorem dualBar_overlapsList (a : Bar A) (bs : List (Bar A)) :
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:38:private theorem hullInterval_contains_init (a : Bar P) (bs : List (Bar P)) :
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:43:private theorem hullInterval_contains_mem (a : Bar P) (bs : List (Bar P)) {b : Bar P}
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:48:private theorem hullInterval_hi_le_of_all {a : Bar P} {bs : List (Bar P)} {p : P}
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:56:private theorem hullInterval_ge_lo_of_all {a : Bar P} {bs : List (Bar P)} {p : P}
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:79:private theorem coarsen_contains_mem {xs : List (Seg P)} {i j : Nat} {dir : CoarseDirPolicy} {g : Seg P}
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:97:private theorem coarsen_contains_sub {xs : List (Seg P)} {i s j : Nat} {dir1 dir2 : CoarseDirPolicy}
+build/formal_math/Chan/Proofs/CleanSplitUpper.lean:287:private theorem clamp_mem_of_overlaps {core r : Bar P} {x : P}
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:301:private theorem gapUp_dualBar (a b : Bar P) :
+build/formal_math/Chan/Proofs/DirectionReadersStructure.lean:305:private theorem gapDown_dualBar (a b : Bar P) :
+build/formal_math/Chan/Proofs/SegLandModel.lean:324:private theorem splice_fits (d : Dir) {a b g : Pen P} (inc : a.range.contains b.range)
+build/formal_math/Chan/Proofs/SegLandModel.lean:496:theorem hullInterval_extrema (a : Bar P) (bs : List (Bar P)) :
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:39:private theorem strictUp_or_strictDown_of_not_hasInclusion {a b : Bar P}
+build/formal_math/Chan/Proofs/PenInvariantsUniqueness.lean:57:private theorem strictUp_of_not_hasInclusion_hi_lt {a b : Bar P}
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:505:private theorem center_cover_last_overlaps {z : Center P} {xs : List (Seg P)} {s : Seg P}
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:539:private theorem not_leavesUp_of_overlaps {z : Center P} {s : Seg P} (ho : overlaps z.core s.range) :
+build/formal_math/Chan/Proofs/Fm10bExpandBranch.lean:547:private theorem not_leavesDown_of_overlaps {z : Center P} {s : Seg P} (ho : overlaps z.core s.range) :
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:381:private theorem zZone_contains_zSeg (z : Center P) {s : Seg P} (hs : s ∈ z.zSegs) :
+build/formal_math/Chan/Proofs/DirectionReadersReachability.lean:417:private theorem zZone_contains_a (z : Center P) :
+build/formal_math/Chan/Proofs/PenBridge.lean:536:theorem advances_of_kind_ne_middle_strictUp (p : Pen P)
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:48:private theorem dualBar_strictUp_iff (a b : Bar P) :
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:53:private theorem dualBar_contains_iff (a b : Bar P) :
+build/formal_math/Chan/Proofs/PenInvariantsDual.lean:152:private theorem hullInterval_dual (a : Bar P) (bs : List (Bar P)) :
+build/formal_math/Chan/Proofs/DivergenceLimitsNestedRightEnd.lean:520:theorem pinned_contains_now (rule : BlockRule.{0}) (analyse : DivAnalysis rule)

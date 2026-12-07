@@ -1,0 +1,219 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:17:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:21:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:25:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:32:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:36:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:39:58: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : a.strictUp b
+⊢ (a.lo ≤ b.lo → a.hi < b.hi) ∧ (b.lo ≤ a.lo → b.hi < a.hi) ∧ (b.lo < a.lo → a.hi ≤ b.hi)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:44:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:48:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:53:73: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ (a.lo ≤ a.hi ∧ b.lo ≤ a.hi) ∧ a.lo ≤ b.hi ∧ b.lo ≤ b.hi ↔ ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ b.lo ≤ p ∧ p ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:57:48: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ (a.lo ≤ a.hi ∧ b.lo ≤ a.hi) ∧ a.lo ≤ b.hi ∧ b.lo ≤ b.hi ↔ a.lo ≤ b.hi ∧ b.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:60:38: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+⊢ a.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:63:55: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ (a.lo ≤ a.hi ∧ b.lo ≤ a.hi) ∧ a.lo ≤ b.hi ∧ b.lo ≤ b.hi ↔ (b.lo ≤ b.hi ∧ a.lo ≤ b.hi) ∧ b.lo ≤ a.hi ∧ a.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:66:59: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : a.contains b
+⊢ (a.lo ≤ a.hi ∧ b.lo ≤ a.hi) ∧ a.lo ≤ b.hi ∧ b.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:69:58: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : a.hi = b.lo
+⊢ (a.lo ≤ a.hi ∧ b.lo ≤ a.hi) ∧ a.lo ≤ b.hi ∧ b.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:73:50: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ (a.lo ≤ a.hi ∧ b.lo ≤ a.hi) ∧ a.lo ≤ b.hi ∧ b.lo ≤ b.hi ↔ b.lo ≤ a.hi ∧ a.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:76:57: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : gapUp a b
+⊢ a.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:80:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:85:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:89:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:93:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:99:68: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs ↔
+    ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:103:69: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs ↔
+    (a.lo ≤ a.hi ∧ ∀ a_1 ∈ bs, a.lo ≤ a_1.hi) ∧ ∀ a_1 ∈ bs, a_1.lo ≤ a.hi ∧ ∀ a ∈ bs, a_1.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:107:70: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs ↔
+    (a.lo ≤ a.hi ∧ ∀ a_1 ∈ bs, (a.lo ≤ a.hi ∧ a_1.lo ≤ a.hi) ∧ a.lo ≤ a_1.hi ∧ a_1.lo ≤ a_1.hi) ∧
+      ∀ a_1 ∈ bs,
+        ((a_1.lo ≤ a_1.hi ∧ a.lo ≤ a_1.hi) ∧ a_1.lo ≤ a.hi ∧ a.lo ≤ a.hi) ∧
+          ∀ a ∈ bs, (a_1.lo ≤ a_1.hi ∧ a.lo ≤ a_1.hi) ∧ a_1.lo ≤ a.hi ∧ a.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:110:43: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+⊢ a.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:117:78: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : (a :: bs).Perm (c :: ds)
+⊢ List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs ↔
+    List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:121:86: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : ∀ x ∈ c :: ds, x ∈ a :: bs
+hab : overlapsList a bs
+⊢ List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:125:71: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+bs : List (Bar P)
+⊢ overlapsList? bs ↔ ¬bs = [] ∧ ∃ p, ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:130:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:134:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:139:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:142:52: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ (hullInterval a bs).lo = a.lo ∨ ∃ a_1 ∈ bs, (hullInterval a bs).lo = a_1.lo
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:146:52: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ (hullInterval a bs).hi = a.hi ∨ ∃ a_1 ∈ bs, (hullInterval a bs).hi = a_1.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:151:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:156:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:160:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:164:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:175:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:178:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:182:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:186:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:189:59: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+⊢ relPos a b = RelPos.coresOverlap ↔
+    (a.core.lo ≤ a.core.hi ∧ b.core.lo ≤ a.core.hi) ∧ a.core.lo ≤ b.core.hi ∧ b.core.lo ≤ b.core.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:194:30: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+h : relPos a b = RelPos.expansionUp ∨ relPos a b = RelPos.expansionDown
+⊢ (a.hull.lo ≤ a.hull.hi ∧ b.hull.lo ≤ a.hull.hi) ∧ a.hull.lo ≤ b.hull.hi ∧ b.hull.lo ≤ b.hull.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:201:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:207:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:213:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:216:42: error: unsolved goals
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : overlaps a b
+⊢ ((q.mapBar a).lo ≤ (q.mapBar a).hi ∧ (q.mapBar b).lo ≤ (q.mapBar a).hi) ∧
+    (q.mapBar a).lo ≤ (q.mapBar b).hi ∧ (q.mapBar b).lo ≤ (q.mapBar b).hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:220:77: error: unsolved goals
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+q : Quantizer P Q
+a : Bar P
+bs : List (Bar P)
+h : overlapsList a bs
+⊢ List.foldl (fun x b => max x b.lo) (q.mapBar a).lo (List.map q.mapBar bs) ≤
+    List.foldl (fun x b => min x b.hi) (q.mapBar a).hi (List.map q.mapBar bs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:225:2: error: `simp` made no progress
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_simp.lean:228:57: error: unsolved goals
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : gapUp (q.mapBar a) (q.mapBar b)
+⊢ a.hi < b.lo

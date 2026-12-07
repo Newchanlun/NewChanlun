@@ -1,0 +1,588 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:17:2: error: Tactic `rfl` failed: The left-hand side
+  a.lo ≤ a.lo
+is not definitionally equal to the right-hand side
+  a.hi ≤ a.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+⊢ a.contains a
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:21:2: error: Tactic `rfl` failed: The left-hand side
+  a.lo ≤ c.lo
+is not definitionally equal to the right-hand side
+  c.hi ≤ a.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b c : Bar P
+hab : a.contains b
+hbc : b.contains c
+⊢ a.contains c
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:25:2: error: Tactic `rfl` failed: The left-hand side
+  a
+is not definitionally equal to the right-hand side
+  b
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+hab : a.contains b
+hba : b.contains a
+⊢ a = b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:28:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+⊢ ¬a.strictUp a
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:32:2: error: Tactic `rfl` failed: The left-hand side
+  a.lo < c.lo
+is not definitionally equal to the right-hand side
+  a.hi < c.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b c : Bar P
+hab : a.strictUp b
+hbc : b.strictUp c
+⊢ a.strictUp c
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:36:2: error: Tactic `rfl` failed: The left-hand side
+  a.contains b
+is not definitionally equal to the right-hand side
+  b.contains a ∨ a.strictUp b ∨ a.strictDown b
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ a.contains b ∨ b.contains a ∨ a.strictUp b ∨ a.strictDown b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:40:2: error: Tactic `rfl` failed: The left-hand side
+  ¬a.contains b
+is not definitionally equal to the right-hand side
+  ¬b.contains a ∧ ¬a.strictDown b
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : a.strictUp b
+⊢ ¬a.contains b ∧ ¬b.contains a ∧ ¬a.strictDown b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:54:2: error: Tactic `rfl` failed: The left-hand side
+  overlaps a b
+is not definitionally equal to the right-hand side
+  ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ b.lo ≤ p ∧ p ≤ b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ overlaps a b ↔ ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ b.lo ≤ p ∧ p ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:58:2: error: Tactic `rfl` failed: The left-hand side
+  overlaps a b
+is not definitionally equal to the right-hand side
+  a.lo ≤ b.hi ∧ b.lo ≤ a.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ overlaps a b ↔ a.lo ≤ b.hi ∧ b.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:61:2: error: Tactic `rfl` failed: The left-hand side
+  max a.lo a.lo
+is not definitionally equal to the right-hand side
+  min a.hi a.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+⊢ overlaps a a
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:64:2: error: Tactic `rfl` failed: The left-hand side
+  overlaps a b
+is not definitionally equal to the right-hand side
+  overlaps b a
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ overlaps a b ↔ overlaps b a
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:67:2: error: Tactic `rfl` failed: The left-hand side
+  max a.lo b.lo
+is not definitionally equal to the right-hand side
+  min a.hi b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : a.contains b
+⊢ overlaps a b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:70:2: error: Tactic `rfl` failed: The left-hand side
+  max a.lo b.lo
+is not definitionally equal to the right-hand side
+  min a.hi b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : a.hi = b.lo
+⊢ overlaps a b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:74:2: error: Tactic `rfl` failed: The left-hand side
+  overlaps a b
+is not definitionally equal to the right-hand side
+  ¬gapUp a b ∧ ¬gapDown a b
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+⊢ overlaps a b ↔ ¬gapUp a b ∧ ¬gapDown a b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:77:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : gapUp a b
+⊢ ¬gapDown a b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:80:2: error: Tactic `rfl` failed: The left-hand side
+  a.lo < b.lo
+is not definitionally equal to the right-hand side
+  a.hi < b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : gapUp a b
+⊢ a.strictUp b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:85:2: error: Tactic `rfl` failed: The left-hand side
+  (interInterval a b h).lo ≤ p ∧ p ≤ (interInterval a b h).hi
+is not definitionally equal to the right-hand side
+  (a.lo ≤ p ∧ p ≤ a.hi) ∧ b.lo ≤ p ∧ p ≤ b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+p : P
+⊢ (interInterval a b h).lo ≤ p ∧ p ≤ (interInterval a b h).hi ↔ (a.lo ≤ p ∧ p ≤ a.hi) ∧ b.lo ≤ p ∧ p ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:89:2: error: Tactic `rfl` failed: The left-hand side
+  a.contains (interInterval a b h)
+is not definitionally equal to the right-hand side
+  b.contains (interInterval a b h)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+⊢ a.contains (interInterval a b h) ∧ b.contains (interInterval a b h)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:93:2: error: Tactic `rfl` failed: The left-hand side
+  (interInterval a b h).lo ≤ c.lo
+is not definitionally equal to the right-hand side
+  c.hi ≤ (interInterval a b h).hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b c : Bar P
+h : overlaps a b
+hac : a.contains c
+hbc : b.contains c
+⊢ (interInterval a b h).contains c
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:100:2: error: Tactic `rfl` failed: The left-hand side
+  overlapsList a bs
+is not definitionally equal to the right-hand side
+  ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ overlapsList a bs ↔ ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:104:2: error: Tactic `rfl` failed: The left-hand side
+  overlapsList a bs
+is not definitionally equal to the right-hand side
+  ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, x.lo ≤ y.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ overlapsList a bs ↔ ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, x.lo ≤ y.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:108:2: error: Tactic `rfl` failed: The left-hand side
+  overlapsList a bs
+is not definitionally equal to the right-hand side
+  ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, overlaps x y
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ overlapsList a bs ↔ ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, overlaps x y
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:111:2: error: Tactic `rfl` failed: The left-hand side
+  List.foldl (fun x b => max x b.lo) a.lo []
+is not definitionally equal to the right-hand side
+  List.foldl (fun x b => min x b.hi) a.hi []
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+⊢ overlapsList a []
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:118:2: error: Tactic `rfl` failed: The left-hand side
+  overlapsList a bs
+is not definitionally equal to the right-hand side
+  overlapsList c ds
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : (a :: bs).Perm (c :: ds)
+⊢ overlapsList a bs ↔ overlapsList c ds
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:122:2: error: Tactic `rfl` failed: The left-hand side
+  List.foldl (fun x b => max x b.lo) c.lo ds
+is not definitionally equal to the right-hand side
+  List.foldl (fun x b => min x b.hi) c.hi ds
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : ∀ x ∈ c :: ds, x ∈ a :: bs
+hab : overlapsList a bs
+⊢ overlapsList c ds
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:126:2: error: Tactic `rfl` failed: The left-hand side
+  overlapsList? bs
+is not definitionally equal to the right-hand side
+  bs ≠ [] ∧ ∃ p, ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+bs : List (Bar P)
+⊢ overlapsList? bs ↔ bs ≠ [] ∧ ∃ p, ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:130:2: error: Tactic `rfl` failed: The left-hand side
+  (hullInterval a bs).lo ≤ a.lo
+is not definitionally equal to the right-hand side
+  a.hi ≤ (hullInterval a bs).hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ (hullInterval a bs).contains a
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:134:2: error: Tactic `rfl` failed: The left-hand side
+  (hullInterval a bs).lo ≤ b.lo
+is not definitionally equal to the right-hand side
+  b.hi ≤ (hullInterval a bs).hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+b : Bar P
+hb : b ∈ bs
+⊢ (hullInterval a bs).contains b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:139:2: error: Tactic `rfl` failed: The left-hand side
+  c.lo ≤ (hullInterval a bs).lo
+is not definitionally equal to the right-hand side
+  (hullInterval a bs).hi ≤ c.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a c : Bar P
+bs : List (Bar P)
+hca : c.contains a
+hcb : ∀ b ∈ bs, c.contains b
+⊢ c.contains (hullInterval a bs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:143:2: error: Tactic `rfl` failed: The left-hand side
+  Bar P
+is not definitionally equal to the right-hand side
+  fun x => x ∈ a :: bs ∧ (hullInterval a bs).lo = x.lo
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ ∃ x ∈ a :: bs, (hullInterval a bs).lo = x.lo
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:147:2: error: Tactic `rfl` failed: The left-hand side
+  Bar P
+is not definitionally equal to the right-hand side
+  fun x => x ∈ a :: bs ∧ (hullInterval a bs).hi = x.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ ∃ x ∈ a :: bs, (hullInterval a bs).hi = x.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:151:2: error: Tactic `rfl` failed: The left-hand side
+  hullInterval a bs
+is not definitionally equal to the right-hand side
+  hullInterval c ds
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : (a :: bs).Perm (c :: ds)
+⊢ hullInterval a bs = hullInterval c ds
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:156:2: error: Tactic `rfl` failed: The left-hand side
+  b
+is not definitionally equal to the right-hand side
+  relPos a b
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+⊢ RelPos.Holds a b (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:160:2: error: Tactic `rfl` failed: The left-hand side
+  relPos a b
+is not definitionally equal to the right-hand side
+  k
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+k : RelPos
+h : RelPos.Holds a b k
+⊢ relPos a b = k
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:164:2: error: Tactic `rfl` failed: The left-hand side
+  RelPos.Holds a b k
+is not definitionally equal to the right-hand side
+  relPos a b = k
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+k : RelPos
+⊢ RelPos.Holds a b k ↔ relPos a b = k
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:175:2: error: Tactic `rfl` failed: The left-hand side
+  relPos b a
+is not definitionally equal to the right-hand side
+  relPosSwap (relPos a b)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+⊢ relPos b a = relPosSwap (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:178:2: error: Tactic `rfl` failed: The left-hand side
+  relPos a a
+is not definitionally equal to the right-hand side
+  RelPos.coresOverlap
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a : CoreHull P
+⊢ relPos a a = RelPos.coresOverlap
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:182:2: error: Tactic `rfl` failed: The left-hand side
+  relPos a b = RelPos.separatedUp
+is not definitionally equal to the right-hand side
+  a.hull.hi < b.hull.lo
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+⊢ relPos a b = RelPos.separatedUp ↔ a.hull.hi < b.hull.lo
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:186:2: error: Tactic `rfl` failed: The left-hand side
+  relPos a b = RelPos.expansionUp
+is not definitionally equal to the right-hand side
+  a.core.hi < b.core.lo ∧ b.hull.lo ≤ a.hull.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+⊢ relPos a b = RelPos.expansionUp ↔ a.core.hi < b.core.lo ∧ b.hull.lo ≤ a.hull.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:190:2: error: Tactic `rfl` failed: The left-hand side
+  relPos a b = RelPos.coresOverlap
+is not definitionally equal to the right-hand side
+  overlaps a.core b.core
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+⊢ relPos a b = RelPos.coresOverlap ↔ overlaps a.core b.core
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:195:2: error: Tactic `rfl` failed: The left-hand side
+  max a.hull.lo b.hull.lo
+is not definitionally equal to the right-hand side
+  min a.hull.hi b.hull.hi
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+h : relPos a b = RelPos.expansionUp ∨ relPos a b = RelPos.expansionDown
+⊢ overlaps a.hull b.hull
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:201:2: error: Tactic `rfl` failed: The left-hand side
+  relPos.{u_2} a' b'
+is not definitionally equal to the right-hand side
+  relPos.{u_1} a b
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+f : OrderEmb P Q
+a b : CoreHull P
+a' b' : CoreHull Q
+hac : a'.core = mapBarEmb f a.core
+hah : a'.hull = mapBarEmb f a.hull
+hbc : b'.core = mapBarEmb f b.core
+hbh : b'.hull = mapBarEmb f b.hull
+⊢ relPos a' b' = relPos a b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:207:2: error: Tactic `rfl` failed: The left-hand side
+  relPos a' b'
+is not definitionally equal to the right-hand side
+  relPosSwap (relPos a b)
+
+P : Type u_1
+Q : Type ?u.4
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+a b : CoreHull P
+a' b' : CoreHull Pᵒᵈ
+hac : a'.core = dualBar a.core
+hah : a'.hull = dualBar a.hull
+hbc : b'.core = dualBar b.core
+hbh : b'.hull = dualBar b.hull
+⊢ relPos a' b' = relPosSwap (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:213:2: error: Tactic `rfl` failed: The left-hand side
+  (q.mapBar a).lo ≤ (q.mapBar b).lo
+is not definitionally equal to the right-hand side
+  (q.mapBar b).hi ≤ (q.mapBar a).hi
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : a.contains b
+⊢ (q.mapBar a).contains (q.mapBar b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:217:2: error: Tactic `rfl` failed: The left-hand side
+  max (q.mapBar a).lo (q.mapBar b).lo
+is not definitionally equal to the right-hand side
+  min (q.mapBar a).hi (q.mapBar b).hi
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : overlaps a b
+⊢ overlaps (q.mapBar a) (q.mapBar b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:221:2: error: Tactic `rfl` failed: The left-hand side
+  List.foldl (fun x b => max x b.lo) (q.mapBar a).lo (List.map q.mapBar bs)
+is not definitionally equal to the right-hand side
+  List.foldl (fun x b => min x b.hi) (q.mapBar a).hi (List.map q.mapBar bs)
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+q : Quantizer P Q
+a : Bar P
+bs : List (Bar P)
+h : overlapsList a bs
+⊢ overlapsList (q.mapBar a) (List.map q.mapBar bs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:225:2: error: Tactic `rfl` failed: The left-hand side
+  q.mapBar (hullInterval a bs)
+is not definitionally equal to the right-hand side
+  hullInterval (q.mapBar a) (List.map q.mapBar bs)
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+q : Quantizer P Q
+a : Bar P
+bs : List (Bar P)
+⊢ q.mapBar (hullInterval a bs) = hullInterval (q.mapBar a) (List.map q.mapBar bs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_rfl.lean:229:2: error: Tactic `rfl` failed: The left-hand side
+  a.hi
+is not definitionally equal to the right-hand side
+  b.lo
+
+P : Type u_1
+Q : Type u_2
+inst✝¹ : LinearOrder P
+inst✝ : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : gapUp (q.mapBar a) (q.mapBar b)
+⊢ gapUp a b

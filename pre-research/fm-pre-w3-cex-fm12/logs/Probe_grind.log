@@ -1,0 +1,2031 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:25:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+hab : a.contains b
+hba : b.contains a
+h : ¬a = b
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] a.lo ≤ b.lo ∧ b.hi ≤ a.hi
+    [prop] b.lo ≤ a.lo ∧ a.hi ≤ b.hi
+    [prop] ¬a = b
+  [eqc] True propositions
+    [prop] a.lo ≤ b.lo ∧ b.hi ≤ a.hi
+    [prop] b.lo ≤ a.lo ∧ a.hi ≤ b.hi
+    [prop] a.hi ≤ b.hi
+    [prop] b.hi ≤ a.hi
+    [prop] a.lo ≤ b.lo
+    [prop] b.lo ≤ a.lo
+  [eqc] False propositions
+    [prop] a = b
+  [eqc] Equivalence classes
+    [eqc] {a.hi, b.hi}
+    [eqc] {a.lo, b.lo}
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:44:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+b : Bar P
+h : ¬Bar.ofNonemptyInterval b.toNonemptyInterval = b
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬Bar.ofNonemptyInterval b.toNonemptyInterval = b
+  [eqc] False propositions
+    [prop] Bar.ofNonemptyInterval b.toNonemptyInterval = b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:48:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+b : NonemptyInterval P
+h : ¬(Bar.ofNonemptyInterval b).toNonemptyInterval = b
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(Bar.ofNonemptyInterval b).toNonemptyInterval = b
+  [eqc] False propositions
+    [prop] (Bar.ofNonemptyInterval b).toNonemptyInterval = b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:58:2: error: `grind` failed
+case grind.2.1.2
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : (max a.lo b.lo ≤ min a.hi b.hi) = (¬a.lo ≤ b.hi ∨ ¬b.lo ≤ a.hi)
+left : ¬max a.lo b.lo ≤ min a.hi b.hi
+left_1 : a.lo ≤ b.hi
+right_1 : b.lo ≤ a.hi
+h_2 : a.lo ≤ b.lo
+h_3 : ¬a.hi ≤ b.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (max a.lo b.lo ≤ min a.hi b.hi) = (¬a.lo ≤ b.hi ∨ ¬b.lo ≤ a.hi)
+    [prop] max a.lo b.lo = if a.lo ≤ b.lo then b.lo else a.lo
+    [prop] min a.hi b.hi = if a.hi ≤ b.hi then a.hi else b.hi
+    [prop] ¬max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.lo ≤ b.hi
+    [prop] b.lo ≤ a.hi
+    [prop] a.lo ≤ b.lo
+    [prop] ¬a.hi ≤ b.hi
+  [eqc] True propositions
+    [prop] (max a.lo b.lo ≤ min a.hi b.hi) = (¬a.lo ≤ b.hi ∨ ¬b.lo ≤ a.hi)
+    [prop] a.lo ≤ b.hi
+    [prop] b.lo ≤ a.hi
+    [prop] a.lo ≤ b.lo
+  [eqc] False propositions
+    [prop] ¬a.lo ≤ b.hi
+    [prop] ¬b.lo ≤ a.hi
+    [prop] ¬a.lo ≤ b.hi ∨ ¬b.lo ≤ a.hi
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.hi ≤ b.hi
+  [eqc] Equivalence classes
+    [eqc] {b.hi, min a.hi b.hi}
+      [eqc] {if a.hi ≤ b.hi then a.hi else b.hi}
+    [eqc] {b.lo, max a.lo b.lo}
+      [eqc] {if a.lo ≤ b.lo then b.lo else a.lo}
+  [cases] Case analyses
+    [cases] [2/2]: (max a.lo b.lo ≤ min a.hi b.hi) = (¬a.lo ≤ b.hi ∨ ¬b.lo ≤ a.hi)
+      [cases] source: Initial goal
+    [cases] [1/2]: if a.lo ≤ b.lo then b.lo else a.lo
+      [cases] source: E-matching `max_def`
+    [cases] [2/2]: if a.hi ≤ b.hi then a.hi else b.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.lo b.lo = b.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min a.hi b.hi = b.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:61:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+h : ¬max a.lo a.lo ≤ min a.hi a.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬max a.lo a.lo ≤ min a.hi a.hi
+    [prop] max a.lo a.lo = if a.lo ≤ a.lo then a.lo else a.lo
+    [prop] min a.hi a.hi = if a.hi ≤ a.hi then a.hi else a.hi
+  [eqc] True propositions
+    [prop] a.hi ≤ a.hi
+    [prop] a.lo ≤ a.lo
+  [eqc] False propositions
+    [prop] max a.lo a.lo ≤ min a.hi a.hi
+  [eqc] Equivalence classes
+    [eqc] {a.hi, min a.hi a.hi}
+      [eqc] {if a.hi ≤ a.hi then a.hi else a.hi}
+    [eqc] {a.lo, max a.lo a.lo}
+      [eqc] {if a.lo ≤ a.lo then a.lo else a.lo}
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:67:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : a.contains b
+h_1 : ¬max a.lo b.lo ≤ min a.hi b.hi
+h_2 : a.hi ≤ b.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] a.lo ≤ b.lo ∧ b.hi ≤ a.hi
+    [prop] ¬max a.lo b.lo ≤ min a.hi b.hi
+    [prop] max a.lo b.lo = if a.lo ≤ b.lo then b.lo else a.lo
+    [prop] min a.hi b.hi = if a.hi ≤ b.hi then a.hi else b.hi
+    [prop] a.hi ≤ b.hi
+  [eqc] True propositions
+    [prop] a.lo ≤ b.lo ∧ b.hi ≤ a.hi
+    [prop] b.hi ≤ a.hi
+    [prop] a.lo ≤ b.lo
+    [prop] a.hi ≤ b.hi
+  [eqc] False propositions
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+  [eqc] Equivalence classes
+    [eqc] {a.hi, b.hi, min a.hi b.hi}
+      [eqc] {if a.hi ≤ b.hi then a.hi else b.hi}
+    [eqc] {b.lo, max a.lo b.lo}
+      [eqc] {if a.lo ≤ b.lo then b.lo else a.lo}
+  [cases] Case analyses
+    [cases] [1/2]: if a.hi ≤ b.hi then a.hi else b.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.lo b.lo = b.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] b.hi = a.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:70:2: error: `grind` failed
+case grind.1.2
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : a.hi = b.lo
+h_1 : ¬max a.lo b.lo ≤ min a.hi b.hi
+h_2 : a.hi ≤ b.hi
+h_3 : ¬a.lo ≤ b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] a.hi = b.lo
+    [prop] ¬max a.lo b.lo ≤ min a.hi b.hi
+    [prop] max a.lo b.lo = if a.lo ≤ b.lo then b.lo else a.lo
+    [prop] min a.hi b.hi = if a.hi ≤ b.hi then a.hi else b.hi
+    [prop] a.hi ≤ b.hi
+    [prop] ¬a.lo ≤ b.lo
+  [eqc] True propositions
+    [prop] a.hi ≤ b.hi
+  [eqc] False propositions
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.lo ≤ b.lo
+  [eqc] Equivalence classes
+    [eqc] {a.hi, b.lo, min a.hi b.hi}
+      [eqc] {if a.hi ≤ b.hi then a.hi else b.hi}
+    [eqc] {a.lo, max a.lo b.lo}
+      [eqc] {if a.lo ≤ b.lo then b.lo else a.lo}
+  [cases] Case analyses
+    [cases] [1/2]: if a.hi ≤ b.hi then a.hi else b.hi
+      [cases] source: E-matching `min_def`
+    [cases] [2/2]: if a.lo ≤ b.lo then b.lo else a.lo
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operator `max`
+    [basis] Basis
+      [_] max a.lo b.lo = a.lo
+    [properties] Properties
+      [_] commutative
+      [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:74:2: error: `grind` failed
+case grind.2.1.2
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : (max a.lo b.lo ≤ min a.hi b.hi) = (a.hi < b.lo ∨ b.hi < a.lo)
+left : ¬max a.lo b.lo ≤ min a.hi b.hi
+left_1 : ¬a.hi < b.lo
+right_1 : ¬b.hi < a.lo
+h_2 : a.lo ≤ b.lo
+h_3 : ¬a.hi ≤ b.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (max a.lo b.lo ≤ min a.hi b.hi) = (a.hi < b.lo ∨ b.hi < a.lo)
+    [prop] max a.lo b.lo = if a.lo ≤ b.lo then b.lo else a.lo
+    [prop] min a.hi b.hi = if a.hi ≤ b.hi then a.hi else b.hi
+    [prop] ¬max a.lo b.lo ≤ min a.hi b.hi
+    [prop] ¬a.hi < b.lo
+    [prop] ¬b.hi < a.lo
+    [prop] a.lo ≤ b.lo
+    [prop] ¬a.hi ≤ b.hi
+  [eqc] True propositions
+    [prop] (max a.lo b.lo ≤ min a.hi b.hi) = (a.hi < b.lo ∨ b.hi < a.lo)
+    [prop] a.lo ≤ b.lo
+  [eqc] False propositions
+    [prop] a.hi < b.lo ∨ b.hi < a.lo
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.hi < b.lo
+    [prop] b.hi < a.lo
+    [prop] a.hi ≤ b.hi
+  [eqc] Equivalence classes
+    [eqc] {b.hi, min a.hi b.hi}
+      [eqc] {if a.hi ≤ b.hi then a.hi else b.hi}
+    [eqc] {b.lo, max a.lo b.lo}
+      [eqc] {if a.lo ≤ b.lo then b.lo else a.lo}
+  [cases] Case analyses
+    [cases] [2/2]: (max a.lo b.lo ≤ min a.hi b.hi) = (a.hi < b.lo ∨ b.hi < a.lo)
+      [cases] source: Initial goal
+    [cases] [1/2]: if a.lo ≤ b.lo then b.lo else a.lo
+      [cases] source: E-matching `max_def`
+    [cases] [2/2]: if a.hi ≤ b.hi then a.hi else b.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.lo b.lo = b.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min a.hi b.hi = b.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:77:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : gapUp a b
+h_1 : b.hi < a.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] a.hi < b.lo
+    [prop] b.hi < a.lo
+  [eqc] True propositions
+    [prop] a.hi < b.lo
+    [prop] b.hi < a.lo
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:80:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : gapUp a b
+h_2 : ¬a.lo < b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] a.hi < b.lo
+    [prop] ¬a.lo < b.lo ∨ ¬a.hi < b.hi
+    [prop] ¬a.lo < b.lo
+  [eqc] True propositions
+    [prop] ¬a.lo < b.lo
+    [prop] ¬a.lo < b.lo ∨ ¬a.hi < b.hi
+    [prop] a.hi < b.lo
+  [eqc] False propositions
+    [prop] a.lo < b.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬a.lo < b.lo ∨ ¬a.hi < b.hi
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:85:2: error: `grind` failed
+case grind.1.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+p : P
+h_1 : ((interInterval a b ⋯).lo ≤ p ∧ p ≤ (interInterval a b ⋯).hi) = (¬a.lo ≤ p ∨ ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi)
+left : (interInterval a b ⋯).lo ≤ p
+left_1 : p ≤ (interInterval a b ⋯).hi
+right_1 : ¬a.lo ≤ p ∨ ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi
+h_3 : ¬a.lo ≤ p
+h_4 : a.lo ≤ b.lo
+h_5 : a.hi ≤ b.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] ((interInterval a b ⋯).lo ≤ p ∧ p ≤ (interInterval a b ⋯).hi) =
+          (¬a.lo ≤ p ∨ ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi)
+    [prop] max a.lo b.lo = if a.lo ≤ b.lo then b.lo else a.lo
+    [prop] min a.hi b.hi = if a.hi ≤ b.hi then a.hi else b.hi
+    [prop] (interInterval a b ⋯).lo ≤ p
+    [prop] p ≤ (interInterval a b ⋯).hi
+    [prop] ¬a.lo ≤ p ∨ ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi
+    [prop] ¬a.lo ≤ p
+    [prop] a.lo ≤ b.lo
+    [prop] a.hi ≤ b.hi
+  [eqc] True propositions
+    [prop] ¬a.lo ≤ p
+    [prop] ¬b.lo ≤ p
+    [prop] (interInterval a b ⋯).lo ≤ p ∧ p ≤ (interInterval a b ⋯).hi
+    [prop] ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi
+    [prop] ¬a.lo ≤ p ∨ ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi
+    [prop] ¬b.lo ≤ p ∨ ¬p ≤ b.hi
+    [prop] ((interInterval a b ⋯).lo ≤ p ∧ p ≤ (interInterval a b ⋯).hi) =
+          (¬a.lo ≤ p ∨ ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi)
+    [prop] p ≤ a.hi
+    [prop] p ≤ b.hi
+    [prop] p ≤ (interInterval a b ⋯).hi
+    [prop] (interInterval a b ⋯).lo ≤ p
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.hi ≤ b.hi
+    [prop] a.lo ≤ b.lo
+  [eqc] False propositions
+    [prop] ¬p ≤ a.hi
+    [prop] ¬p ≤ b.hi
+    [prop] a.lo ≤ p
+    [prop] b.lo ≤ p
+  [eqc] Equivalence classes
+    [eqc] {a.hi, min a.hi b.hi}
+      [eqc] {if a.hi ≤ b.hi then a.hi else b.hi}
+    [eqc] {b.lo, max a.lo b.lo}
+      [eqc] {if a.lo ≤ b.lo then b.lo else a.lo}
+  [cases] Case analyses
+    [cases] [1/2]: ((interInterval a b ⋯).lo ≤ p ∧ p ≤ (interInterval a b ⋯).hi) =
+          (¬a.lo ≤ p ∨ ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬a.lo ≤ p ∨ ¬p ≤ a.hi ∨ ¬b.lo ≤ p ∨ ¬p ≤ b.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: if a.lo ≤ b.lo then b.lo else a.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if a.hi ≤ b.hi then a.hi else b.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.lo b.lo = b.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min a.hi b.hi = a.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:89:2: error: `grind` failed
+case grind.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+h_2 : ¬a.lo ≤ (interInterval a b ⋯).lo
+h_3 : a.lo ≤ b.lo
+h_4 : a.hi ≤ b.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] ¬a.lo ≤ (interInterval a b ⋯).lo ∨
+          ¬(interInterval a b ⋯).hi ≤ a.hi ∨ ¬b.lo ≤ (interInterval a b ⋯).lo ∨ ¬(interInterval a b ⋯).hi ≤ b.hi
+    [prop] max a.lo b.lo = if a.lo ≤ b.lo then b.lo else a.lo
+    [prop] min a.hi b.hi = if a.hi ≤ b.hi then a.hi else b.hi
+    [prop] ¬a.lo ≤ (interInterval a b ⋯).lo
+    [prop] a.lo ≤ b.lo
+    [prop] a.hi ≤ b.hi
+  [eqc] True propositions
+    [prop] ¬a.lo ≤ (interInterval a b ⋯).lo
+    [prop] ¬b.lo ≤ (interInterval a b ⋯).lo
+    [prop] ¬(interInterval a b ⋯).hi ≤ a.hi ∨ ¬b.lo ≤ (interInterval a b ⋯).lo ∨ ¬(interInterval a b ⋯).hi ≤ b.hi
+    [prop] ¬a.lo ≤ (interInterval a b ⋯).lo ∨
+          ¬(interInterval a b ⋯).hi ≤ a.hi ∨ ¬b.lo ≤ (interInterval a b ⋯).lo ∨ ¬(interInterval a b ⋯).hi ≤ b.hi
+    [prop] ¬b.lo ≤ (interInterval a b ⋯).lo ∨ ¬(interInterval a b ⋯).hi ≤ b.hi
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.hi ≤ b.hi
+    [prop] a.lo ≤ b.lo
+  [eqc] False propositions
+    [prop] a.lo ≤ (interInterval a b ⋯).lo
+    [prop] b.lo ≤ (interInterval a b ⋯).lo
+  [eqc] Equivalence classes
+    [eqc] {a.hi, min a.hi b.hi}
+      [eqc] {if a.hi ≤ b.hi then a.hi else b.hi}
+    [eqc] {b.lo, max a.lo b.lo}
+      [eqc] {if a.lo ≤ b.lo then b.lo else a.lo}
+  [cases] Case analyses
+    [cases] [1/2]: ¬a.lo ≤ (interInterval a b ⋯).lo ∨
+          ¬(interInterval a b ⋯).hi ≤ a.hi ∨ ¬b.lo ≤ (interInterval a b ⋯).lo ∨ ¬(interInterval a b ⋯).hi ≤ b.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: if a.lo ≤ b.lo then b.lo else a.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if a.hi ≤ b.hi then a.hi else b.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.lo b.lo = b.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min a.hi b.hi = a.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:93:2: error: `grind` failed
+case grind.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b c : Bar P
+h : overlaps a b
+hac : a.contains c
+hbc : b.contains c
+h_2 : ¬(interInterval a b ⋯).lo ≤ c.lo
+h_3 : a.lo ≤ b.lo
+h_4 : a.hi ≤ b.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.lo ≤ c.lo ∧ c.hi ≤ a.hi
+    [prop] b.lo ≤ c.lo ∧ c.hi ≤ b.hi
+    [prop] ¬(interInterval a b ⋯).lo ≤ c.lo ∨ ¬c.hi ≤ (interInterval a b ⋯).hi
+    [prop] max a.lo b.lo = if a.lo ≤ b.lo then b.lo else a.lo
+    [prop] min a.hi b.hi = if a.hi ≤ b.hi then a.hi else b.hi
+    [prop] ¬(interInterval a b ⋯).lo ≤ c.lo
+    [prop] a.lo ≤ b.lo
+    [prop] a.hi ≤ b.hi
+  [eqc] True propositions
+    [prop] ¬(interInterval a b ⋯).lo ≤ c.lo
+    [prop] a.lo ≤ c.lo ∧ c.hi ≤ a.hi
+    [prop] b.lo ≤ c.lo ∧ c.hi ≤ b.hi
+    [prop] ¬(interInterval a b ⋯).lo ≤ c.lo ∨ ¬c.hi ≤ (interInterval a b ⋯).hi
+    [prop] c.hi ≤ a.hi
+    [prop] c.hi ≤ b.hi
+    [prop] a.lo ≤ c.lo
+    [prop] b.lo ≤ c.lo
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.hi ≤ b.hi
+    [prop] a.lo ≤ b.lo
+  [eqc] False propositions
+    [prop] (interInterval a b ⋯).lo ≤ c.lo
+  [eqc] Equivalence classes
+    [eqc] {a.hi, min a.hi b.hi}
+      [eqc] {if a.hi ≤ b.hi then a.hi else b.hi}
+    [eqc] {b.lo, max a.lo b.lo}
+      [eqc] {if a.lo ≤ b.lo then b.lo else a.lo}
+  [cases] Case analyses
+    [cases] [1/2]: ¬(interInterval a b ⋯).lo ≤ c.lo ∨ ¬c.hi ≤ (interInterval a b ⋯).hi
+      [cases] source: Initial goal
+    [cases] [1/2]: if a.lo ≤ b.lo then b.lo else a.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if a.hi ≤ b.hi then a.hi else b.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.lo b.lo = b.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min a.hi b.hi = a.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:100:2: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+h :
+  (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+    ∀ (a_1 : P), a.lo ≤ a_1 → a_1 ≤ a.hi → (∃ b ∈ bs, ¬b.lo ≤ a_1) ∨ ∃ b ∈ bs, ¬a_1 ≤ b.hi
+left : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+right : ∀ (a_1 : P), a.lo ≤ a_1 → a_1 ≤ a.hi → (∃ b ∈ bs, ¬b.lo ≤ a_1) ∨ ∃ b ∈ bs, ¬a_1 ≤ b.hi
+h_2 : (fun x b => min x b.hi) = fun x b => max x b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∀ (a_1 : P), a.lo ≤ a_1 → a_1 ≤ a.hi → (∃ b ∈ bs, ¬b.lo ≤ a_1) ∨ ∃ b ∈ bs, ¬a_1 ≤ b.hi
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] ∀ (a_1 : P), a.lo ≤ a_1 → a_1 ≤ a.hi → (∃ b ∈ bs, ¬b.lo ≤ a_1) ∨ ∃ b ∈ bs, ¬a_1 ≤ b.hi
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] True propositions
+    [prop] (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∀ (a_1 : P), a.lo ≤ a_1 → a_1 ≤ a.hi → (∃ b ∈ bs, ¬b.lo ≤ a_1) ∨ ∃ b ∈ bs, ¬a_1 ≤ b.hi
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] ∀ (a_1 : P), a.lo ≤ a_1 → a_1 ≤ a.hi → (∃ b ∈ bs, ¬b.lo ≤ a_1) ∨ ∃ b ∈ bs, ¬a_1 ≤ b.hi
+  [eqc] Equivalence classes
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+  [cases] Case analyses
+    [cases] [1/2]: (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∀ (a_1 : P), a.lo ≤ a_1 → a_1 ≤ a.hi → (∃ b ∈ bs, ¬b.lo ≤ a_1) ∨ ∃ b ∈ bs, ¬a_1 ≤ b.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+    [thm] local_0: [@LE.le `[P] `[instDistribLatticeOfLinearOrder.toSemilatticeInf.toLE] `[a.lo] #2]
+    [thm] local_0: [@LE.le `[P] `[instDistribLatticeOfLinearOrder.toSemilatticeInf.toLE] #2 `[a.hi]]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:104:2: error: `grind` failed
+case grind.1.1.1.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+h :
+  (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+    ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬x.lo ≤ y.hi
+left : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+w : Bar P
+left_1 : w ∈ a :: bs
+w_1 : Bar P
+left_2 : w_1 ∈ a :: bs
+right_2 : ¬w.lo ≤ w_1.hi
+w_2 : Bar P
+left_3 : w_2 ∈ a :: bs
+w_3 : Bar P
+left_4 : w_3 ∈ a :: bs
+right_4 : ¬w_2.lo ≤ w_3.hi
+h_6 : w_2 = a
+h_7 : w_3 = a
+h_8 : w_1 = a
+h_9 : w = a
+h_10 : (fun x b => min x b.hi) = fun x b => max x b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬x.lo ≤ y.hi
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] w ∈ a :: bs
+    [prop] w_1 ∈ a :: bs
+    [prop] ¬w.lo ≤ w_1.hi
+    [prop] (w_1 ∈ a :: bs) = (w_1 = a ∨ w_1 ∈ bs)
+    [prop] (w ∈ a :: bs) = (w = a ∨ w ∈ bs)
+    [prop] w ∈ a :: bs → w = a ∨ w ∈ bs
+    [prop] w_1 ∈ a :: bs → w_1 = a ∨ w_1 ∈ bs
+    [prop] w_2 ∈ a :: bs
+    [prop] w_3 ∈ a :: bs
+    [prop] ¬w_2.lo ≤ w_3.hi
+    [prop] (w_3 ∈ a :: bs) = (w_3 = a ∨ w_3 ∈ bs)
+    [prop] (w_2 ∈ a :: bs) = (w_2 = a ∨ w_2 ∈ bs)
+    [prop] w_2 ∈ a :: bs → w_2 = a ∨ w_2 ∈ bs
+    [prop] w_3 ∈ a :: bs → w_3 = a ∨ w_3 ∈ bs
+    [prop] w_2 = a
+    [prop] w_3 = a
+    [prop] w_1 = a
+    [prop] w = a
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] True propositions
+    [prop] ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬x.lo ≤ y.hi
+    [prop] (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬x.lo ≤ y.hi
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] w_2 ∈ a :: bs
+    [prop] w_3 ∈ a :: bs
+    [prop] w ∈ a :: bs
+    [prop] w_1 ∈ a :: bs
+    [prop] w = a ∨ w ∈ bs
+    [prop] w_1 = a ∨ w_1 ∈ bs
+    [prop] w_2 = a ∨ w_2 ∈ bs
+    [prop] w_3 = a ∨ w_3 ∈ bs
+    [prop] (w ∈ a :: bs) = (w = a ∨ w ∈ bs)
+    [prop] (w_1 ∈ a :: bs) = (w_1 = a ∨ w_1 ∈ bs)
+    [prop] (w_2 ∈ a :: bs) = (w_2 = a ∨ w_2 ∈ bs)
+    [prop] (w_3 ∈ a :: bs) = (w_3 = a ∨ w_3 ∈ bs)
+    [prop] w = a
+    [prop] w_1 = a
+    [prop] w_2 = a
+    [prop] w_3 = a
+    [prop] w ∈ a :: bs → w = a ∨ w ∈ bs
+    [prop] w_1 ∈ a :: bs → w_1 = a ∨ w_1 ∈ bs
+    [prop] w_2 ∈ a :: bs → w_2 = a ∨ w_2 ∈ bs
+    [prop] w_3 ∈ a :: bs → w_3 = a ∨ w_3 ∈ bs
+  [eqc] False propositions
+    [prop] w_2.lo ≤ w_3.hi
+    [prop] w.lo ≤ w_1.hi
+  [eqc] Equivalence classes
+    [eqc] {a, w_2, w_3, w, w_1}
+    [eqc] {a.hi, w_3.hi, w_1.hi}
+    [eqc] {a.lo, w_2.lo, w.lo}
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+    [eqc] {w ∈ bs, w_1 ∈ bs, w_2 ∈ bs, w_3 ∈ bs}
+  [cases] Case analyses
+    [cases] [1/2]: (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬x.lo ≤ y.hi
+      [cases] source: Initial goal
+    [cases] [1/1]: ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬x.lo ≤ y.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: w_2 = a ∨ w_2 ∈ bs
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [1/2]: w_3 = a ∨ w_3 ∈ bs
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [1/2]: w_1 = a ∨ w_1 ∈ bs
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [1/2]: w = a ∨ w ∈ bs
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.foldl_cons: [@List.foldl #4 #5 #1 #0 (@List.cons _ #3 #2)]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.eq_or_mem_of_mem_cons ↦ 4
+      [thm] List.mem_cons ↦ 4
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:108:2: error: `grind` failed
+case grind.1.1.1.1.1.1.1.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+h :
+  (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+    ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬max x.lo y.lo ≤ min x.hi y.hi
+left : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+w : Bar P
+left_1 : w ∈ a :: bs
+w_1 : Bar P
+left_2 : w_1 ∈ a :: bs
+right_2 : ¬max w.lo w_1.lo ≤ min w.hi w_1.hi
+w_2 : Bar P
+left_3 : w_2 ∈ a :: bs
+w_3 : Bar P
+left_4 : w_3 ∈ a :: bs
+right_4 : ¬max w_2.lo w_3.lo ≤ min w_2.hi w_3.hi
+h_6 : w_2.hi ≤ w_3.hi
+h_7 : w_2.lo ≤ w_3.lo
+h_8 : w_2 = a
+h_9 : w_3 = a
+h_10 : w_1 = a
+h_11 : w.hi ≤ w_1.hi
+h_12 : w.lo ≤ w_1.lo
+h_13 : w = a
+h_14 : (fun x b => min x b.hi) = fun x b => max x b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬max x.lo y.lo ≤ min x.hi y.hi
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] w ∈ a :: bs
+    [prop] w_1 ∈ a :: bs
+    [prop] ¬max w.lo w_1.lo ≤ min w.hi w_1.hi
+    [prop] max w.lo w_1.lo = if w.lo ≤ w_1.lo then w_1.lo else w.lo
+    [prop] min w.hi w_1.hi = if w.hi ≤ w_1.hi then w.hi else w_1.hi
+    [prop] (w_1 ∈ a :: bs) = (w_1 = a ∨ w_1 ∈ bs)
+    [prop] (w ∈ a :: bs) = (w = a ∨ w ∈ bs)
+    [prop] w ∈ a :: bs → w = a ∨ w ∈ bs
+    [prop] w_1 ∈ a :: bs → w_1 = a ∨ w_1 ∈ bs
+    [prop] w_2 ∈ a :: bs
+    [prop] w_3 ∈ a :: bs
+    [prop] ¬max w_2.lo w_3.lo ≤ min w_2.hi w_3.hi
+    [prop] max w_2.lo w_3.lo = if w_2.lo ≤ w_3.lo then w_3.lo else w_2.lo
+    [prop] min w_2.hi w_3.hi = if w_2.hi ≤ w_3.hi then w_2.hi else w_3.hi
+    [prop] (w_3 ∈ a :: bs) = (w_3 = a ∨ w_3 ∈ bs)
+    [prop] (w_2 ∈ a :: bs) = (w_2 = a ∨ w_2 ∈ bs)
+    [prop] w_2 ∈ a :: bs → w_2 = a ∨ w_2 ∈ bs
+    [prop] w_3 ∈ a :: bs → w_3 = a ∨ w_3 ∈ bs
+    [prop] w_2.hi ≤ w_3.hi
+    [prop] w_2.lo ≤ w_3.lo
+    [prop] w_2 = a
+    [prop] w_3 = a
+    [prop] w_1 = a
+    [prop] w.hi ≤ w_1.hi
+    [prop] w.lo ≤ w_1.lo
+    [prop] w = a
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] True propositions
+    [prop] ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬max x.lo y.lo ≤ min x.hi y.hi
+    [prop] (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬max x.lo y.lo ≤ min x.hi y.hi
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] w_2 ∈ a :: bs
+    [prop] w_3 ∈ a :: bs
+    [prop] w_2.hi ≤ w_3.hi
+    [prop] w_2.lo ≤ w_3.lo
+    [prop] w ∈ a :: bs
+    [prop] w_1 ∈ a :: bs
+    [prop] w = a ∨ w ∈ bs
+    [prop] w_1 = a ∨ w_1 ∈ bs
+    [prop] w_2 = a ∨ w_2 ∈ bs
+    [prop] w_3 = a ∨ w_3 ∈ bs
+    [prop] (w ∈ a :: bs) = (w = a ∨ w ∈ bs)
+    [prop] (w_1 ∈ a :: bs) = (w_1 = a ∨ w_1 ∈ bs)
+    [prop] (w_2 ∈ a :: bs) = (w_2 = a ∨ w_2 ∈ bs)
+    [prop] (w_3 ∈ a :: bs) = (w_3 = a ∨ w_3 ∈ bs)
+    [prop] w = a
+    [prop] w_1 = a
+    [prop] w_2 = a
+    [prop] w_3 = a
+    [prop] w.hi ≤ w_1.hi
+    [prop] w.lo ≤ w_1.lo
+    [prop] w ∈ a :: bs → w = a ∨ w ∈ bs
+    [prop] w_1 ∈ a :: bs → w_1 = a ∨ w_1 ∈ bs
+    [prop] w_2 ∈ a :: bs → w_2 = a ∨ w_2 ∈ bs
+    [prop] w_3 ∈ a :: bs → w_3 = a ∨ w_3 ∈ bs
+  [eqc] False propositions
+    [prop] max w_2.lo w_3.lo ≤ min w_2.hi w_3.hi
+    [prop] max w.lo w_1.lo ≤ min w.hi w_1.hi
+  [eqc] Equivalence classes
+    [eqc] {a, w_2, w_3, w, w_1}
+    [eqc] {a.hi, w_2.hi, w_3.hi, min w_2.hi w_3.hi, w.hi, w_1.hi, min w.hi w_1.hi}
+      [eqc] {if w_2.hi ≤ w_3.hi then w_2.hi else w_3.hi, if w.hi ≤ w_1.hi then w.hi else w_1.hi}
+    [eqc] {a.lo, w_2.lo, w_3.lo, max w_2.lo w_3.lo, w.lo, w_1.lo, max w.lo w_1.lo}
+      [eqc] {if w_2.lo ≤ w_3.lo then w_3.lo else w_2.lo, if w.lo ≤ w_1.lo then w_1.lo else w.lo}
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+    [eqc] {w ∈ bs, w_1 ∈ bs, w_2 ∈ bs, w_3 ∈ bs}
+  [cases] Case analyses
+    [cases] [1/2]: (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬max x.lo y.lo ≤ min x.hi y.hi
+      [cases] source: Initial goal
+    [cases] [1/1]: ∃ x ∈ a :: bs, ∃ y ∈ a :: bs, ¬max x.lo y.lo ≤ min x.hi y.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: if w_2.hi ≤ w_3.hi then w_2.hi else w_3.hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if w_2.lo ≤ w_3.lo then w_3.lo else w_2.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: w_2 = a ∨ w_2 ∈ bs
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [1/2]: w_3 = a ∨ w_3 ∈ bs
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [1/2]: w_1 = a ∨ w_1 ∈ bs
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [1/2]: if w.hi ≤ w_1.hi then w.hi else w_1.hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if w.lo ≤ w_1.lo then w_1.lo else w.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: w = a ∨ w ∈ bs
+      [cases] source: E-matching `List.mem_cons`
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.foldl_cons: [@List.foldl #4 #5 #1 #0 (@List.cons _ #3 #2)]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] w_2.lo = w.lo
+        [_] w_3.lo = w.lo
+        [_] w_1.lo = w.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] w_2.hi = w.hi
+        [_] w_3.hi = w.hi
+        [_] w_1.hi = w.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.eq_or_mem_of_mem_cons ↦ 4
+      [thm] List.mem_cons ↦ 4
+      [thm] max_def ↦ 2
+      [thm] min_def ↦ 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:111:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+h : ¬List.foldl (fun x b => max x b.lo) a.lo [] ≤ List.foldl (fun x b => min x b.hi) a.hi []
+h_1 : (fun x b => min x b.hi) = fun x b => max x b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬List.foldl (fun x b => max x b.lo) a.lo [] ≤ List.foldl (fun x b => min x b.hi) a.hi []
+    [prop] List.foldl (fun x b => min x b.hi) a.hi [] = a.hi
+    [prop] List.foldl (fun x b => max x b.lo) a.lo [] = a.lo
+    [prop] List.foldl (fun x b => min x b.hi) a.hi ([] ++ []) =
+          List.foldl (fun x b => min x b.hi) (List.foldl (fun x b => min x b.hi) a.hi []) []
+    [prop] List.foldl (fun x b => max x b.lo) a.lo ([] ++ []) =
+          List.foldl (fun x b => max x b.lo) (List.foldl (fun x b => max x b.lo) a.lo []) []
+    [prop] [] ++ [] = []
+    [prop] [] ++ [] = []
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] True propositions
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] False propositions
+    [prop] List.foldl (fun x b => max x b.lo) a.lo [] ≤ List.foldl (fun x b => min x b.hi) a.hi []
+  [eqc] Equivalence classes
+    [eqc] {[], [] ++ []}
+    [eqc] {a.hi,
+        List.foldl (fun x b => min x b.hi) a.hi [],
+        List.foldl (fun x b => min x b.hi) a.hi ([] ++ []),
+        List.foldl (fun x b => min x b.hi) (List.foldl (fun x b => min x b.hi) a.hi []) []}
+    [eqc] {a.lo,
+        List.foldl (fun x b => max x b.lo) a.lo [],
+        List.foldl (fun x b => max x b.lo) a.lo ([] ++ []),
+        List.foldl (fun x b => max x b.lo) (List.foldl (fun x b => max x b.lo) a.lo []) []}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {List.foldl (fun x b => max x b.lo) a.lo,
+        List.foldl (fun x b => max x b.lo) (List.foldl (fun x b => max x b.lo) a.lo [])}
+    [eqc] {List.foldl (fun x b => min x b.hi) a.hi,
+        List.foldl (fun x b => min x b.hi) (List.foldl (fun x b => min x b.hi) a.hi [])}
+  [cases] Case analyses
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] List.foldl_nil: [@List.foldl #3 #2 #1 #0 (@List.nil _)]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.foldl_append ↦ 2
+      [thm] List.foldl_nil ↦ 2
+      [thm] List.append_nil ↦ 1
+      [thm] List.nil_append ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:118:2: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : (a :: bs).Perm (c :: ds)
+h_1 :
+  (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+    ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+left : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+right : ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+h_3 : (fun x b => min x b.hi) = fun x b => max x b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (a :: bs).Perm (c :: ds)
+    [prop] (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+    [prop] (a :: bs).Perm (c :: ds) = ∀ (a_1 : Bar P), List.count a_1 (a :: bs) = List.count a_1 (c :: ds)
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] True propositions
+    [prop] ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+    [prop] (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] (a :: bs).Perm (c :: ds)
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] (a :: bs).Perm (c :: ds) = ∀ (a_1 : Bar P), List.count a_1 (a :: bs) = List.count a_1 (c :: ds)
+    [prop] ∀ (a_1 : Bar P), List.count a_1 (a :: bs) = List.count a_1 (c :: ds)
+  [eqc] False propositions
+    [prop] List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+  [eqc] Equivalence classes
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+    [eqc] {LinearOrder.toDecidableEq, fun a b => LinearOrder.toDecidableEq a b}
+    [eqc] {instDecidableEqBar, fun a b => instDecidableEqBar a b}
+  [cases] Case analyses
+    [cases] [1/2]: (List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+      [cases] source: Initial goal
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.perm_iff_count: [@List.Perm #4 #1 #0]
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] List.foldl_cons: [@List.foldl #4 #5 #1 #0 (@List.cons _ #3 #2)]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+    [thm] List.Perm.count: [@List.Perm #6 #3 #2, @List.count _ #5 #0 #3]
+    [thm] List.Perm.count: [@List.Perm #6 #3 #2, @List.count _ #5 #0 #2]
+    [thm] List.count_cons: [@List.count #4 #3 #2 (@List.cons _ #1 #0)]
+    [thm] local_0: [@List.count `[Bar P] `[instBEqOfDecidableEq] #0 `[a :: bs]]
+    [thm] local_0: [@List.count `[Bar P] `[instBEqOfDecidableEq] #0 `[c :: ds]]
+    [thm] local_0: [@List.count `[Bar P] `[instBEqOfDecidableEq] #0 `[a :: bs]]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.perm_iff_count ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:122:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : ∀ x ∈ c :: ds, x ∈ a :: bs
+hab : overlapsList a bs
+h_1 : ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+h_2 : (fun x b => min x b.hi) = fun x b => max x b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∀ x ∈ c :: ds, x ∈ a :: bs
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] ¬List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] True propositions
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] ∀ x ∈ c :: ds, x ∈ a :: bs
+  [eqc] False propositions
+    [prop] List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+  [eqc] Equivalence classes
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+  [cases] Case analyses
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+    [thm] h: [@Membership.mem `[Bar P] `[List (Bar P)] `[List.instMembership] `[c :: ds] #1]
+    [thm] h: [@Membership.mem `[Bar P] `[List (Bar P)] `[List.instMembership] `[a :: bs] #1]
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] List.foldl_cons: [@List.foldl #4 #5 #1 #0 (@List.cons _ #3 #2)]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:126:2: error: `grind` failed
+case grind.2.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+bs : List (Bar P)
+h :
+  (match bs with
+    | [] => False
+    | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+    (bs = [] ∨ ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi)
+a : Bar P
+bs_1 : List (Bar P)
+h_1 : bs = a :: bs_1
+left :
+  match bs with
+  | [] => False
+  | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+right : bs = [] ∨ ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi
+h_3 : (fun x b => min x b.hi) = fun x b => max x b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (match bs with
+          | [] => False
+          | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          (bs = [] ∨ ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi)
+    [prop] bs = a :: bs_1
+    [prop] (match bs with
+          | [] => False
+          | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          (List.foldl (fun x b => max x b.lo) a.lo bs_1 ≤ List.foldl (fun x b => min x b.hi) a.hi bs_1)
+    [prop] match bs with
+        | [] => False
+        | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] bs = [] ∨ ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] True propositions
+    [prop] bs = [] ∨ ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi
+    [prop] (match bs with
+          | [] => False
+          | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          (bs = [] ∨ ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi)
+    [prop] match bs with
+        | [] => False
+        | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi
+    [prop] (match bs with
+          | [] => False
+          | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          (List.foldl (fun x b => max x b.lo) a.lo bs_1 ≤ List.foldl (fun x b => min x b.hi) a.hi bs_1)
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs_1 ≤ List.foldl (fun x b => min x b.hi) a.hi bs_1
+  [eqc] False propositions
+    [prop] bs = []
+  [eqc] Equivalence classes
+    [eqc] {bs, a :: bs_1}
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+  [cases] Case analyses
+    [cases] [2/2]: match bs with
+        | [] => False
+        | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+      [cases] source: Initial goal
+    [cases] [1/2]: (match bs with
+          | [] => False
+          | a :: bs => List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs) =
+          (bs = [] ∨ ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi)
+      [cases] source: Initial goal
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: E-matching `overlapsList?.match_1.congr_eq_2`
+  [ematch] E-matching patterns
+    [thm] overlapsList?.match_1.congr_eq_1: [@overlapsList?.match_1 #6 #5 #4 (@Lean.Grind.genPattern (List (Bar _ _)) #0 #3 (@List.nil (Bar _ _))) #2 #1]
+    [thm] overlapsList?.match_1.congr_eq_2: [@overlapsList?.match_1 #8 #7 #6 (@Lean.Grind.genPattern (List (Bar _ _)) #0 #5 (@List.cons (Bar _ _) #2 #1)) #4 #3]
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+    [thm] List.foldl_nil: [@List.foldl #3 #2 #1 #0 (@List.nil _)]
+    [thm] List.not_mem_nil: [@Membership.mem #1 (List _) _ (@List.nil _) #0]
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.foldl_cons: [@List.foldl #4 #5 #1 #0 (@List.cons _ #3 #2)]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+[grind] Issues
+  [issue] failed to create E-match local theorem for
+        ∀ (a : P), (∃ b ∈ bs, ¬b.lo ≤ a) ∨ ∃ b ∈ bs, ¬a ≤ b.hi
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] overlapsList?.match_1.congr_eq_1 ↦ 1
+      [thm] overlapsList?.match_1.congr_eq_2 ↦ 1
+  [cases] Cases instances
+    [cases] PUnit ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:130:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+h_1 : ¬(hullInterval a bs).lo ≤ a.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬(hullInterval a bs).lo ≤ a.lo ∨ ¬a.hi ≤ (hullInterval a bs).hi
+    [prop] ¬(hullInterval a bs).lo ≤ a.lo
+  [eqc] True propositions
+    [prop] ¬(hullInterval a bs).lo ≤ a.lo
+    [prop] ¬(hullInterval a bs).lo ≤ a.lo ∨ ¬a.hi ≤ (hullInterval a bs).hi
+  [eqc] False propositions
+    [prop] (hullInterval a bs).lo ≤ a.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬(hullInterval a bs).lo ≤ a.lo ∨ ¬a.hi ≤ (hullInterval a bs).hi
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:134:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+b : Bar P
+hb : b ∈ bs
+h_1 : ¬(hullInterval a bs).lo ≤ b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] b ∈ bs
+    [prop] ¬(hullInterval a bs).lo ≤ b.lo ∨ ¬b.hi ≤ (hullInterval a bs).hi
+    [prop] ¬(hullInterval a bs).lo ≤ b.lo
+  [eqc] True propositions
+    [prop] ¬(hullInterval a bs).lo ≤ b.lo
+    [prop] ¬(hullInterval a bs).lo ≤ b.lo ∨ ¬b.hi ≤ (hullInterval a bs).hi
+    [prop] b ∈ bs
+  [eqc] False propositions
+    [prop] (hullInterval a bs).lo ≤ b.lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬(hullInterval a bs).lo ≤ b.lo ∨ ¬b.hi ≤ (hullInterval a bs).hi
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:139:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs : List (Bar P)
+hca : c.contains a
+hcb : ∀ b ∈ bs, c.contains b
+h_1 : ¬c.lo ≤ (hullInterval a bs).lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] c.lo ≤ a.lo ∧ a.hi ≤ c.hi
+    [prop] (∀ b ∈ bs, c.lo ≤ b.lo) ∧ ∀ b ∈ bs, b.hi ≤ c.hi
+    [prop] ¬c.lo ≤ (hullInterval a bs).lo ∨ ¬(hullInterval a bs).hi ≤ c.hi
+    [prop] hullInterval a bs ∈ bs → (hullInterval a bs).hi ≤ c.hi
+    [prop] a ∈ bs → a.hi ≤ c.hi
+    [prop] c ∈ bs → c.hi ≤ c.hi
+    [prop] hullInterval a bs ∈ bs → c.lo ≤ (hullInterval a bs).lo
+    [prop] a ∈ bs → c.lo ≤ a.lo
+    [prop] c ∈ bs → c.lo ≤ c.lo
+    [prop] ¬c.lo ≤ (hullInterval a bs).lo
+  [eqc] True propositions
+    [prop] ¬c.lo ≤ (hullInterval a bs).lo
+    [prop] c.lo ≤ a.lo ∧ a.hi ≤ c.hi
+    [prop] (∀ b ∈ bs, c.lo ≤ b.lo) ∧ ∀ b ∈ bs, b.hi ≤ c.hi
+    [prop] ¬c.lo ≤ (hullInterval a bs).lo ∨ ¬(hullInterval a bs).hi ≤ c.hi
+    [prop] a.hi ≤ c.hi
+    [prop] c.lo ≤ a.lo
+    [prop] ∀ b ∈ bs, b.hi ≤ c.hi
+    [prop] ∀ b ∈ bs, c.lo ≤ b.lo
+    [prop] c.hi ≤ c.hi
+    [prop] c.lo ≤ c.lo
+    [prop] a ∈ bs → a.hi ≤ c.hi
+    [prop] a ∈ bs → c.lo ≤ a.lo
+    [prop] c ∈ bs → c.hi ≤ c.hi
+    [prop] c ∈ bs → c.lo ≤ c.lo
+    [prop] hullInterval a bs ∈ bs → (hullInterval a bs).hi ≤ c.hi
+    [prop] hullInterval a bs ∈ bs → c.lo ≤ (hullInterval a bs).lo
+  [eqc] False propositions
+    [prop] c.lo ≤ (hullInterval a bs).lo
+    [prop] hullInterval a bs ∈ bs
+  [cases] Case analyses
+    [cases] [1/2]: ¬c.lo ≤ (hullInterval a bs).lo ∨ ¬(hullInterval a bs).hi ≤ c.hi
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] local_0: [@Membership.mem `[Bar P] `[List (Bar P)] `[List.instMembership] `[bs] #1]
+    [thm] local_0: [@LE.le `[P] `[instDistribLatticeOfLinearOrder.toSemilatticeInf.toLE] (@Bar.hi `[P] `[inst] #1) `[c.hi]]
+    [thm] local_0: [@Bar.hi `[P] `[inst] #1]
+    [thm] local_1: [@Membership.mem `[Bar P] `[List (Bar P)] `[List.instMembership] `[bs] #1]
+    [thm] local_1: [@LE.le `[P] `[instDistribLatticeOfLinearOrder.toSemilatticeInf.toLE] `[c.lo] (@Bar.lo `[P] `[inst] #1)]
+    [thm] local_1: [@Bar.lo `[P] `[inst] #1]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] local_0 ↦ 3
+      [thm] local_1 ↦ 3
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:143:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+h : ∀ a_1 ∈ a :: bs, ¬(hullInterval a bs).lo = a_1.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∀ a_1 ∈ a :: bs, ¬(hullInterval a bs).lo = a_1.lo
+    [prop] hullInterval a bs ∉ a :: bs
+    [prop] (hullInterval a bs ∈ a :: bs) = (hullInterval a bs = a ∨ hullInterval a bs ∈ bs)
+    [prop] hullInterval a bs ∉ a :: bs
+    [prop] hullInterval a bs ∈ a :: bs → hullInterval a bs = a ∨ hullInterval a bs ∈ bs
+  [eqc] True propositions
+    [prop] ∀ a_1 ∈ a :: bs, ¬(hullInterval a bs).lo = a_1.lo
+    [prop] (hullInterval a bs ∈ a :: bs) = (hullInterval a bs = a ∨ hullInterval a bs ∈ bs)
+    [prop] hullInterval a bs ∈ a :: bs → hullInterval a bs = a ∨ hullInterval a bs ∈ bs
+  [eqc] False propositions
+    [prop] hullInterval a bs ∈ a :: bs
+    [prop] hullInterval a bs = a ∨ hullInterval a bs ∈ bs
+    [prop] hullInterval a bs = a
+    [prop] hullInterval a bs ∈ bs
+  [ematch] E-matching patterns
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+    [thm] h: [@Membership.mem `[Bar P] `[List (Bar P)] `[List.instMembership] `[a :: bs] #1]
+    [thm] h: [@Bar.lo `[P] `[inst] #1]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] h ↦ 1
+      [thm] List.eq_or_mem_of_mem_cons ↦ 1
+      [thm] List.mem_cons ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:147:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+h : ∀ a_1 ∈ a :: bs, ¬(hullInterval a bs).hi = a_1.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∀ a_1 ∈ a :: bs, ¬(hullInterval a bs).hi = a_1.hi
+    [prop] hullInterval a bs ∉ a :: bs
+    [prop] (hullInterval a bs ∈ a :: bs) = (hullInterval a bs = a ∨ hullInterval a bs ∈ bs)
+    [prop] hullInterval a bs ∉ a :: bs
+    [prop] hullInterval a bs ∈ a :: bs → hullInterval a bs = a ∨ hullInterval a bs ∈ bs
+  [eqc] True propositions
+    [prop] ∀ a_1 ∈ a :: bs, ¬(hullInterval a bs).hi = a_1.hi
+    [prop] (hullInterval a bs ∈ a :: bs) = (hullInterval a bs = a ∨ hullInterval a bs ∈ bs)
+    [prop] hullInterval a bs ∈ a :: bs → hullInterval a bs = a ∨ hullInterval a bs ∈ bs
+  [eqc] False propositions
+    [prop] hullInterval a bs ∈ a :: bs
+    [prop] hullInterval a bs = a ∨ hullInterval a bs ∈ bs
+    [prop] hullInterval a bs = a
+    [prop] hullInterval a bs ∈ bs
+  [ematch] E-matching patterns
+    [thm] List.mem_cons: [@Membership.mem #3 (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.eq_or_mem_of_mem_cons: [@List.cons #4 #2 #1, @Membership.mem _ (List _) _ #1 #3]
+    [thm] h: [@Membership.mem `[Bar P] `[List (Bar P)] `[List.instMembership] `[a :: bs] #1]
+    [thm] h: [@Bar.hi `[P] `[inst] #1]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] h ↦ 1
+      [thm] List.eq_or_mem_of_mem_cons ↦ 1
+      [thm] List.mem_cons ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:151:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : (a :: bs).Perm (c :: ds)
+h_1 : ¬hullInterval a bs = hullInterval c ds
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (a :: bs).Perm (c :: ds)
+    [prop] ¬hullInterval a bs = hullInterval c ds
+    [prop] (a :: bs).Perm (c :: ds) = ∀ (a_1 : Bar P), List.count a_1 (a :: bs) = List.count a_1 (c :: ds)
+  [eqc] True propositions
+    [prop] (a :: bs).Perm (c :: ds)
+    [prop] (a :: bs).Perm (c :: ds) = ∀ (a_1 : Bar P), List.count a_1 (a :: bs) = List.count a_1 (c :: ds)
+    [prop] ∀ (a_1 : Bar P), List.count a_1 (a :: bs) = List.count a_1 (c :: ds)
+  [eqc] False propositions
+    [prop] hullInterval a bs = hullInterval c ds
+  [eqc] Equivalence classes
+    [eqc] {LinearOrder.toDecidableEq, fun a b => LinearOrder.toDecidableEq a b}
+    [eqc] {instDecidableEqBar, fun a b => instDecidableEqBar a b}
+  [ematch] E-matching patterns
+    [thm] List.perm_iff_count: [@List.Perm #4 #1 #0]
+    [thm] List.Perm.count: [@List.Perm #6 #3 #2, @List.count _ #5 #0 #3]
+    [thm] List.Perm.count: [@List.Perm #6 #3 #2, @List.count _ #5 #0 #2]
+    [thm] List.count_cons: [@List.count #4 #3 #2 (@List.cons _ #1 #0)]
+    [thm] local_0: [@List.count `[Bar P] `[instBEqOfDecidableEq] #0 `[a :: bs]]
+    [thm] local_0: [@List.count `[Bar P] `[instBEqOfDecidableEq] #0 `[c :: ds]]
+    [thm] local_0: [@List.count `[Bar P] `[instBEqOfDecidableEq] #0 `[a :: bs]]
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] List.perm_iff_count ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:156:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h : ¬RelPos.Holds a b (relPos a b)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬RelPos.Holds a b (relPos a b)
+  [eqc] False propositions
+    [prop] RelPos.Holds a b (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:160:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+k : RelPos
+h : RelPos.Holds a b k
+h_1 : ¬relPos a b = k
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] RelPos.Holds a b k
+    [prop] ¬relPos a b = k
+  [eqc] True propositions
+    [prop] RelPos.Holds a b k
+  [eqc] False propositions
+    [prop] relPos a b = k
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:164:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+k : RelPos
+h : RelPos.Holds a b k = ¬relPos a b = k
+left : RelPos.Holds a b k
+right : ¬relPos a b = k
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] RelPos.Holds a b k = ¬relPos a b = k
+    [prop] RelPos.Holds a b k
+    [prop] ¬relPos a b = k
+  [eqc] True propositions
+    [prop] ¬relPos a b = k
+    [prop] RelPos.Holds a b k = ¬relPos a b = k
+    [prop] RelPos.Holds a b k
+  [eqc] False propositions
+    [prop] relPos a b = k
+  [cases] Case analyses
+    [cases] [1/2]: RelPos.Holds a b k = ¬relPos a b = k
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:175:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h : ¬relPos b a = relPosSwap (relPos a b)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬relPos b a = relPosSwap (relPos a b)
+  [eqc] False propositions
+    [prop] relPos b a = relPosSwap (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:178:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : CoreHull P
+h : ¬relPos a a = RelPos.coresOverlap
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬relPos a a = RelPos.coresOverlap
+  [eqc] False propositions
+    [prop] relPos a a = RelPos.coresOverlap
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:182:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h : (relPos a b = RelPos.separatedUp) = ¬a.hull.hi < b.hull.lo
+left : relPos a b = RelPos.separatedUp
+right : ¬a.hull.hi < b.hull.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (relPos a b = RelPos.separatedUp) = ¬a.hull.hi < b.hull.lo
+    [prop] relPos a b = RelPos.separatedUp
+    [prop] ¬a.hull.hi < b.hull.lo
+  [eqc] True propositions
+    [prop] ¬a.hull.hi < b.hull.lo
+    [prop] (relPos a b = RelPos.separatedUp) = ¬a.hull.hi < b.hull.lo
+    [prop] relPos a b = RelPos.separatedUp
+  [eqc] False propositions
+    [prop] a.hull.hi < b.hull.lo
+  [eqc] Equivalence classes
+    [eqc] {RelPos.separatedUp, relPos a b}
+  [cases] Case analyses
+    [cases] [1/2]: (relPos a b = RelPos.separatedUp) = ¬a.hull.hi < b.hull.lo
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:186:2: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h : (relPos a b = RelPos.expansionUp) = (¬a.core.hi < b.core.lo ∨ ¬b.hull.lo ≤ a.hull.hi)
+left : relPos a b = RelPos.expansionUp
+right : ¬a.core.hi < b.core.lo ∨ ¬b.hull.lo ≤ a.hull.hi
+h_2 : ¬a.core.hi < b.core.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (relPos a b = RelPos.expansionUp) = (¬a.core.hi < b.core.lo ∨ ¬b.hull.lo ≤ a.hull.hi)
+    [prop] relPos a b = RelPos.expansionUp
+    [prop] ¬a.core.hi < b.core.lo ∨ ¬b.hull.lo ≤ a.hull.hi
+    [prop] ¬a.core.hi < b.core.lo
+  [eqc] True propositions
+    [prop] ¬a.core.hi < b.core.lo
+    [prop] ¬a.core.hi < b.core.lo ∨ ¬b.hull.lo ≤ a.hull.hi
+    [prop] (relPos a b = RelPos.expansionUp) = (¬a.core.hi < b.core.lo ∨ ¬b.hull.lo ≤ a.hull.hi)
+    [prop] relPos a b = RelPos.expansionUp
+  [eqc] False propositions
+    [prop] a.core.hi < b.core.lo
+  [eqc] Equivalence classes
+    [eqc] {RelPos.expansionUp, relPos a b}
+  [cases] Case analyses
+    [cases] [1/2]: (relPos a b = RelPos.expansionUp) = (¬a.core.hi < b.core.lo ∨ ¬b.hull.lo ≤ a.hull.hi)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬a.core.hi < b.core.lo ∨ ¬b.hull.lo ≤ a.hull.hi
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:190:2: error: `grind` failed
+case grind.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h : (relPos a b = RelPos.coresOverlap) = ¬max a.core.lo b.core.lo ≤ min a.core.hi b.core.hi
+left : relPos a b = RelPos.coresOverlap
+right : ¬max a.core.lo b.core.lo ≤ min a.core.hi b.core.hi
+h_2 : a.core.lo ≤ b.core.lo
+h_3 : a.core.hi ≤ b.core.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (relPos a b = RelPos.coresOverlap) = ¬max a.core.lo b.core.lo ≤ min a.core.hi b.core.hi
+    [prop] max a.core.lo b.core.lo = if a.core.lo ≤ b.core.lo then b.core.lo else a.core.lo
+    [prop] min a.core.hi b.core.hi = if a.core.hi ≤ b.core.hi then a.core.hi else b.core.hi
+    [prop] relPos a b = RelPos.coresOverlap
+    [prop] ¬max a.core.lo b.core.lo ≤ min a.core.hi b.core.hi
+    [prop] a.core.lo ≤ b.core.lo
+    [prop] a.core.hi ≤ b.core.hi
+  [eqc] True propositions
+    [prop] ¬max a.core.lo b.core.lo ≤ min a.core.hi b.core.hi
+    [prop] (relPos a b = RelPos.coresOverlap) = ¬max a.core.lo b.core.lo ≤ min a.core.hi b.core.hi
+    [prop] relPos a b = RelPos.coresOverlap
+    [prop] a.core.hi ≤ b.core.hi
+    [prop] a.core.lo ≤ b.core.lo
+  [eqc] False propositions
+    [prop] max a.core.lo b.core.lo ≤ min a.core.hi b.core.hi
+  [eqc] Equivalence classes
+    [eqc] {RelPos.coresOverlap, relPos a b}
+    [eqc] {a.core.hi, min a.core.hi b.core.hi}
+      [eqc] {if a.core.hi ≤ b.core.hi then a.core.hi else b.core.hi}
+    [eqc] {b.core.lo, max a.core.lo b.core.lo}
+      [eqc] {if a.core.lo ≤ b.core.lo then b.core.lo else a.core.lo}
+  [cases] Case analyses
+    [cases] [1/2]: (relPos a b = RelPos.coresOverlap) = ¬max a.core.lo b.core.lo ≤ min a.core.hi b.core.hi
+      [cases] source: Initial goal
+    [cases] [1/2]: if a.core.lo ≤ b.core.lo then b.core.lo else a.core.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if a.core.hi ≤ b.core.hi then a.core.hi else b.core.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.core.lo b.core.lo = b.core.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min a.core.hi b.core.hi = a.core.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:195:2: error: `grind` failed
+case grind.1.1.1
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_1 : ¬max a.hull.lo b.hull.lo ≤ min a.hull.hi b.hull.hi
+h_2 : relPos a b = RelPos.expansionUp
+h_3 : a.hull.lo ≤ b.hull.lo
+h_4 : a.hull.hi ≤ b.hull.hi
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] relPos a b = RelPos.expansionUp ∨ relPos a b = RelPos.expansionDown
+    [prop] ¬max a.hull.lo b.hull.lo ≤ min a.hull.hi b.hull.hi
+    [prop] max a.hull.lo b.hull.lo = if a.hull.lo ≤ b.hull.lo then b.hull.lo else a.hull.lo
+    [prop] min a.hull.hi b.hull.hi = if a.hull.hi ≤ b.hull.hi then a.hull.hi else b.hull.hi
+    [prop] relPos a b = RelPos.expansionUp
+    [prop] a.hull.lo ≤ b.hull.lo
+    [prop] a.hull.hi ≤ b.hull.hi
+  [eqc] True propositions
+    [prop] relPos a b = RelPos.expansionUp ∨ relPos a b = RelPos.expansionDown
+    [prop] relPos a b = RelPos.expansionUp
+    [prop] a.hull.hi ≤ b.hull.hi
+    [prop] a.hull.lo ≤ b.hull.lo
+  [eqc] False propositions
+    [prop] relPos a b = RelPos.expansionDown
+    [prop] max a.hull.lo b.hull.lo ≤ min a.hull.hi b.hull.hi
+  [eqc] Equivalence classes
+    [eqc] {RelPos.expansionUp, relPos a b}
+    [eqc] {a.hull.hi, min a.hull.hi b.hull.hi}
+      [eqc] {if a.hull.hi ≤ b.hull.hi then a.hull.hi else b.hull.hi}
+    [eqc] {b.hull.lo, max a.hull.lo b.hull.lo}
+      [eqc] {if a.hull.lo ≤ b.hull.lo then b.hull.lo else a.hull.lo}
+  [cases] Case analyses
+    [cases] [1/2]: relPos a b = RelPos.expansionUp ∨ relPos a b = RelPos.expansionDown
+      [cases] source: Initial goal
+    [cases] [1/2]: if a.hull.lo ≤ b.hull.lo then b.hull.lo else a.hull.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if a.hull.hi ≤ b.hull.hi then a.hull.hi else b.hull.hi
+      [cases] source: E-matching `min_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.hull.lo b.hull.lo = b.hull.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min a.hull.hi b.hull.hi = a.hull.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 1
+      [thm] min_def ↦ 1
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:201:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+f : OrderEmb P Q
+a b : CoreHull P
+a' b' : CoreHull Q
+hac : a'.core = mapBarEmb f a.core
+hah : a'.hull = mapBarEmb f a.hull
+hbc : b'.core = mapBarEmb f b.core
+hbh : b'.hull = mapBarEmb f b.hull
+h : ¬relPos a' b' = relPos a b
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] a'.core = mapBarEmb f a.core
+    [prop] a'.hull = mapBarEmb f a.hull
+    [prop] b'.core = mapBarEmb f b.core
+    [prop] b'.hull = mapBarEmb f b.hull
+    [prop] ¬relPos a' b' = relPos a b
+  [eqc] False propositions
+    [prop] relPos a' b' = relPos a b
+  [eqc] Equivalence classes
+    [eqc] {a'.core, mapBarEmb f a.core}
+    [eqc] {b'.core, mapBarEmb f b.core}
+    [eqc] {a'.hull, mapBarEmb f a.hull}
+    [eqc] {b'.hull, mapBarEmb f b.hull}
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:207:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a' b' : CoreHull Pᵒᵈ
+hac : a'.core = dualBar a.core
+hah : a'.hull = dualBar a.hull
+hbc : b'.core = dualBar b.core
+hbh : b'.hull = dualBar b.hull
+h : ¬relPos a' b' = relPosSwap (relPos a b)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] a'.core = dualBar a.core
+    [prop] a'.hull = dualBar a.hull
+    [prop] b'.core = dualBar b.core
+    [prop] b'.hull = dualBar b.hull
+    [prop] ¬relPos a' b' = relPosSwap (relPos a b)
+  [eqc] False propositions
+    [prop] relPos a' b' = relPosSwap (relPos a b)
+  [eqc] Equivalence classes
+    [eqc] {a'.core, dualBar a.core}
+    [eqc] {b'.core, dualBar b.core}
+    [eqc] {a'.hull, dualBar a.hull}
+    [eqc] {b'.hull, dualBar b.hull}
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:213:2: error: `grind` failed
+case grind.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : a.contains b
+h_2 : ¬(q.mapBar a).lo ≤ (q.mapBar b).lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] a.lo ≤ b.lo ∧ b.hi ≤ a.hi
+    [prop] ¬(q.mapBar a).lo ≤ (q.mapBar b).lo ∨ ¬(q.mapBar b).hi ≤ (q.mapBar a).hi
+    [prop] ¬(q.mapBar a).lo ≤ (q.mapBar b).lo
+  [eqc] True propositions
+    [prop] ¬(q.mapBar a).lo ≤ (q.mapBar b).lo
+    [prop] a.lo ≤ b.lo ∧ b.hi ≤ a.hi
+    [prop] ¬(q.mapBar a).lo ≤ (q.mapBar b).lo ∨ ¬(q.mapBar b).hi ≤ (q.mapBar a).hi
+    [prop] b.hi ≤ a.hi
+    [prop] a.lo ≤ b.lo
+  [eqc] False propositions
+    [prop] (q.mapBar a).lo ≤ (q.mapBar b).lo
+  [cases] Case analyses
+    [cases] [1/2]: ¬(q.mapBar a).lo ≤ (q.mapBar b).lo ∨ ¬(q.mapBar b).hi ≤ (q.mapBar a).hi
+      [cases] source: Initial goal
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:217:2: error: `grind` failed
+case grind.1.1.1.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : overlaps a b
+h_1 : ¬max (q.mapBar a).lo (q.mapBar b).lo ≤ min (q.mapBar a).hi (q.mapBar b).hi
+h_2 : a.hi ≤ b.hi
+h_3 : (q.mapBar a).hi ≤ (q.mapBar b).hi
+h_4 : a.lo ≤ b.lo
+h_5 : (q.mapBar a).lo ≤ (q.mapBar b).lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] ¬max (q.mapBar a).lo (q.mapBar b).lo ≤ min (q.mapBar a).hi (q.mapBar b).hi
+    [prop] max (q.mapBar a).lo (q.mapBar b).lo =
+          if (q.mapBar a).lo ≤ (q.mapBar b).lo then (q.mapBar b).lo else (q.mapBar a).lo
+    [prop] max a.lo b.lo = if a.lo ≤ b.lo then b.lo else a.lo
+    [prop] min (q.mapBar a).hi (q.mapBar b).hi =
+          if (q.mapBar a).hi ≤ (q.mapBar b).hi then (q.mapBar a).hi else (q.mapBar b).hi
+    [prop] min a.hi b.hi = if a.hi ≤ b.hi then a.hi else b.hi
+    [prop] a.hi ≤ b.hi
+    [prop] (q.mapBar a).hi ≤ (q.mapBar b).hi
+    [prop] a.lo ≤ b.lo
+    [prop] (q.mapBar a).lo ≤ (q.mapBar b).lo
+  [eqc] True propositions
+    [prop] max a.lo b.lo ≤ min a.hi b.hi
+    [prop] a.hi ≤ b.hi
+    [prop] a.lo ≤ b.lo
+    [prop] (q.mapBar a).hi ≤ (q.mapBar b).hi
+    [prop] (q.mapBar a).lo ≤ (q.mapBar b).lo
+  [eqc] False propositions
+    [prop] max (q.mapBar a).lo (q.mapBar b).lo ≤ min (q.mapBar a).hi (q.mapBar b).hi
+  [eqc] Equivalence classes
+    [eqc] {a.hi, min a.hi b.hi}
+      [eqc] {if a.hi ≤ b.hi then a.hi else b.hi}
+    [eqc] {(q.mapBar a).hi, min (q.mapBar a).hi (q.mapBar b).hi}
+      [eqc] {if (q.mapBar a).hi ≤ (q.mapBar b).hi then (q.mapBar a).hi else (q.mapBar b).hi}
+    [eqc] {b.lo, max a.lo b.lo}
+      [eqc] {if a.lo ≤ b.lo then b.lo else a.lo}
+    [eqc] {(q.mapBar b).lo, max (q.mapBar a).lo (q.mapBar b).lo}
+      [eqc] {if (q.mapBar a).lo ≤ (q.mapBar b).lo then (q.mapBar b).lo else (q.mapBar a).lo}
+  [cases] Case analyses
+    [cases] [1/2]: if a.hi ≤ b.hi then a.hi else b.hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if (q.mapBar a).hi ≤ (q.mapBar b).hi then (q.mapBar a).hi else (q.mapBar b).hi
+      [cases] source: E-matching `min_def`
+    [cases] [1/2]: if a.lo ≤ b.lo then b.lo else a.lo
+      [cases] source: E-matching `max_def`
+    [cases] [1/2]: if (q.mapBar a).lo ≤ (q.mapBar b).lo then (q.mapBar b).lo else (q.mapBar a).lo
+      [cases] source: E-matching `max_def`
+  [ematch] E-matching patterns
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+  [assoc] Operators
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max a.lo b.lo = b.lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min a.hi b.hi = a.hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `max`
+      [basis] Basis
+        [_] max (q.mapBar a).lo (q.mapBar b).lo = (q.mapBar b).lo
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+    [assoc] Operator `min`
+      [basis] Basis
+        [_] min (q.mapBar a).hi (q.mapBar b).hi = (q.mapBar a).hi
+      [properties] Properties
+        [_] commutative
+        [_] idempotent
+[grind] Diagnostics
+  [ematch] E-matching Diagnostics
+    [thm] Theorem Instance Count
+      [thm] max_def ↦ 2
+      [thm] min_def ↦ 2
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:221:2: error: `grind` failed
+case grind.1.1
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a : Bar P
+bs : List (Bar P)
+h : overlapsList a bs
+h_1 :
+  ¬List.foldl (fun x b => max x b.lo) (q.mapBar a).lo (List.map q.mapBar bs) ≤
+      List.foldl (fun x b => min x b.hi) (q.mapBar a).hi (List.map q.mapBar bs)
+h_2 : (fun x b => min x b.hi) = fun x b => max x b.lo
+h_3 : (fun x b => min x b.hi) = fun x b => max x b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+    [prop] ¬List.foldl (fun x b => max x b.lo) (q.mapBar a).lo (List.map q.mapBar bs) ≤
+            List.foldl (fun x b => min x b.hi) (q.mapBar a).hi (List.map q.mapBar bs)
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+  [eqc] True propositions
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] (fun x b => min x b.hi) = fun x b => max x b.lo
+    [prop] List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+  [eqc] False propositions
+    [prop] List.foldl (fun x b => max x b.lo) (q.mapBar a).lo (List.map q.mapBar bs) ≤
+          List.foldl (fun x b => min x b.hi) (q.mapBar a).hi (List.map q.mapBar bs)
+  [eqc] Equivalence classes
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {List.foldl fun x b => max x b.lo, List.foldl fun x b => min x b.hi}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+    [eqc] {fun x b => max x b.lo, fun x b => min x b.hi}
+  [cases] Case analyses
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: Initial goal
+    [cases] [1/2]: (fun x b => min x b.hi) = fun x b => max x b.lo
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.foldl_append: [@List.foldl #4 #5 #3 (@List.foldl _ _ #3 #2 #1) #0]
+    [thm] max_def: [@max #3 _ #1 #0]
+    [thm] Rat.max_def: [@max `[Rat] `[Rat.instMax] #1 #0]
+    [thm] Int.max_def: [@max `[ℤ] `[Int.instMax] #1 #0]
+    [thm] Nat.max_def: [@max `[ℕ] `[Nat.instMax] #1 #0]
+    [thm] min_def: [@min #3 _ #1 #0]
+    [thm] Rat.min_def: [@min `[Rat] `[Rat.instMin] #1 #0]
+    [thm] Int.min_def: [@min `[ℤ] `[Int.instMin] #1 #0]
+    [thm] Nat.min_def: [@min `[ℕ] `[instMinNat] #1 #0]
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:225:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a : Bar P
+bs : List (Bar P)
+h : ¬q.mapBar (hullInterval a bs) = hullInterval (q.mapBar a) (List.map q.mapBar bs)
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ¬q.mapBar (hullInterval a bs) = hullInterval (q.mapBar a) (List.map q.mapBar bs)
+  [eqc] False propositions
+    [prop] q.mapBar (hullInterval a bs) = hullInterval (q.mapBar a) (List.map q.mapBar bs)
+  [ematch] E-matching patterns
+    [thm] List.map_map: [@List.map #5 #4 #2 (@List.map #3 _ #1 #0)]
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_grind.lean:229:2: error: `grind` failed
+case grind
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : gapUp (q.mapBar a) (q.mapBar b)
+h_1 : ¬a.hi < b.lo
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (q.mapBar a).hi < (q.mapBar b).lo
+    [prop] ¬a.hi < b.lo
+  [eqc] True propositions
+    [prop] (q.mapBar a).hi < (q.mapBar b).lo
+  [eqc] False propositions
+    [prop] a.hi < b.lo

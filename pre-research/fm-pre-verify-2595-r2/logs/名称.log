@@ -1,0 +1,71 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Chan.Audit.Literal.b20_everyValidNestChainHasAllSameLevelDivProposal : Prop
+Chan.Audit.Literal.b20_existsAllDivNestChainForTurn : ℕ → List (List Chan.Audit.Literal.NestLevelRecord) → Prop
+Chan.Audit.Literal.b20_validMultiLevelNestChain : ℕ → List Chan.Audit.Literal.NestLevelRecord → Prop
+Chan.Defs.Dynamics.DivGeometry.checkedChain : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      List ℚ →
+        Chan.Defs.Alt.Dir →
+          Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → List (ℕ × Chan.Defs.Alt.Span) → Bool
+@Chan.Defs.Dynamics.DivGeometry.observedSpan : {r : Chan.Defs.Level.BlockRule} →
+  {k : ℕ} → {h : List ℚ} → Chan.Defs.Dynamics.DivFrame r k h → Chan.Defs.Alt.Span → Bool
+@Chan.Defs.Dynamics.DivGeometry.trendWindow? : {r : Chan.Defs.Level.BlockRule} →
+  {k : ℕ} →
+    {h : List ℚ} → Chan.Defs.Dynamics.DivFrame r k h → ℕ → Chan.Defs.Alt.Dir → Option Chan.Defs.Dynamics.ForceWindow
+Chan.Defs.Dynamics.DivGeometry.trendWindowOfDecomp? : Chan.Defs.Signal.Decomposition ℚ →
+  Chan.Defs.Center ℚ → Chan.Defs.Center ℚ → Chan.Defs.Alt.Span → Option Chan.Defs.Dynamics.ForceWindow
+Chan.Defs.Dynamics.DivSegment : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          Chan.Defs.Alt.Dir →
+            Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Chan.Defs.Alt.Span → Bool
+Chan.Defs.Dynamics.ForceCompareMode : Type
+Chan.Defs.Dynamics.ForceCompareMode.nonStrict : Chan.Defs.Dynamics.ForceCompareMode
+Chan.Defs.Dynamics.ForceCompareMode.strict : Chan.Defs.Dynamics.ForceCompareMode
+Chan.Defs.Dynamics.ForceWindow.ofDecomp? : Chan.Defs.Signal.Decomposition ℚ →
+  ℕ → ℕ → Option ℕ → Option Chan.Defs.Dynamics.ForceWindow
+Chan.Defs.Dynamics.NestedDivChain : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      List ℚ →
+        Chan.Defs.Alt.Dir →
+          Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → List (ℕ × Chan.Defs.Alt.Span) → Bool
+Chan.Defs.Dynamics.SpanWithin : Chan.Defs.Alt.Span → Chan.Defs.Alt.Span → Prop
+Chan.Defs.Dynamics.StrictNestedDivChain : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      List ℚ →
+        Chan.Defs.Alt.Dir →
+          Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → List (ℕ × Chan.Defs.Alt.Span) → Bool
+Chan.Defs.Dynamics.TrendDiv : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ → ℕ → List ℚ → Chan.Defs.Alt.Dir → Chan.Defs.Dynamics.ForceSpec → Chan.Defs.Dynamics.ForceCompareMode → Bool
+Chan.Defs.Dynamics.divJudge : Chan.Defs.Dynamics.ForceRecipe →
+  Chan.Defs.Dynamics.ForceCompareMode → List ℚ → Chan.Defs.Signal.StrengthJudge ℚ
+Chan.Defs.Dynamics.forceWeaker : Chan.Defs.Dynamics.ForceCompareMode →
+  Chan.Defs.Dynamics.ForceSpec → List ℚ → Chan.Defs.Alt.Dir → Bool
+Chan.Defs.Level.GlobalPrefLaws : ({A : Type u_1} →
+    [inst : LinearOrder A] → Chan.Defs.Alt.AltSeq A → Chan.Defs.Level.GlobalPref) →
+  Prop
+@Chan.Defs.Level.IsGlobalCanonicalBy : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} →
+          (onBase : {A : Type u_1} → [inst : LinearOrder A] → Chan.Defs.Alt.AltSeq A → Chan.Defs.Level.GlobalPref) →
+            (Chan.Defs.Level.GlobalPrefLaws fun {A} [LinearOrder A] => onBase) →
+              Chan.Defs.Level.LevelTower r dir base → Prop
+@Chan.Defs.Path.RevisionCount.measure : {A : Type u_1} →
+  {B : Type u_2} →
+    {Key : Type u_3} →
+      [DecidableEq B] →
+        Chan.Defs.Path.History A →
+          List A →
+            (addresses : List Key) →
+              addresses.Nodup → (Key → ℕ) → (Chan.Defs.Path.History A → Key → Option B) → Chan.Defs.Path.RevisionCount
+Chan.Proxy.negSum : (ℕ → ℚ) → ℕ → ℕ → ℚ
+Chan.Proxy.posSum : (ℕ → ℚ) → ℕ → ℕ → ℚ
+GlobalPrefLaws fun {A} [LinearOrder A] => onBase : Prop

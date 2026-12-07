@@ -1,0 +1,22 @@
+f12173c5a9f0aa27ffb5ec7b0b103cffc6950402 1769b75b1d042ac740fbb2719f171053a1a0b338 ee083f94e12b6bcba2e8b906810f1495d1c0f33d 0179438aed43863f1ccfe37211599f84d0be3d21
+0179438aed43863f1ccfe37211599f84d0be3d21
+28b71b6aea5694176c678945873d1f43eb78ec29
+28b71b6aea5694176c678945873d1f43eb78ec29
+1
+rust/src/bin/s_session_v2/content_store.rs
+rust/src/bin/s_session_v3/admission_anchor.rs
+rust/src/bin/s_session_v3/admission_private/mod.rs
+rust/src/bin/s_session_v3/audit_budget.rs
+rust/src/bin/s_session_v3/history.rs
+rust/src/bin/s_session_v3/ordinary_materials.rs
+rust/src/s_content.rs
+rust/src/s_content/job.rs
+2	2	formal_math/Chan/Defs/Level/Canonical.lean
+1	1	formal_math/Chan/Defs/Path/History.lean
+3	3	formal_math/HISTORY.md
+3	3	formal_math/formalization.yaml
+2	1	formal_math/Chan/Defs/Level/Canonical.lean
+1	1	formal_math/Chan/Defs/Path/History.lean
+3	3	formal_math/HISTORY.md
+3	3	formal_math/formalization.yaml
+df389325198f1dd1f6f6d68b0c251cd6a352038e 0000000000000000000000000000000000000000

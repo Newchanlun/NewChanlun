@@ -1,0 +1,1192 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:21:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:20:20: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b c : Bar P
+left : a.lo ≤ b.lo
+right : b.hi ≤ a.hi
+left_1 : b.lo ≤ c.lo
+right_1 : c.hi ≤ b.hi
+⊢ a.lo ≤ c.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b c : Bar P
+left : a.lo ≤ b.lo
+right : b.hi ≤ a.hi
+left_1 : b.lo ≤ c.lo
+right_1 : c.hi ≤ b.hi
+⊢ c.hi ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:25:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:24:13: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+left : a.lo ≤ b.lo
+right : b.hi ≤ a.hi
+left_1 : b.lo ≤ a.lo
+right_1 : a.hi ≤ b.hi
+⊢ a = b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:32:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:31:20: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b c : Bar P
+left : a.lo < b.lo
+right : a.hi < b.hi
+left_1 : b.lo < c.lo
+right_1 : b.hi < c.hi
+⊢ a.lo < c.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b c : Bar P
+left : a.lo < b.lo
+right : a.hi < b.hi
+left_1 : b.lo < c.lo
+right_1 : b.hi < c.hi
+⊢ a.hi < c.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:36:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  a b : Bar P
+  ⊢ a.contains b ∨ b.contains a ∨ a.strictUp b ∨ a.strictDown b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:40:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:39:58: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+a_1 : b.lo < a.lo
+left : a.lo < b.lo
+right : a.hi < b.hi
+⊢ a.hi ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:54:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:53:73: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+left : a.lo ≤ a.hi
+right_1 : b.lo ≤ a.hi
+left_1 : a.lo ≤ b.hi
+right : b.lo ≤ b.hi
+⊢ ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ b.lo ≤ p ∧ p ≤ b.hi
+
+case mpr.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+w : P
+left : a.lo ≤ w
+right_1 : w ≤ a.hi
+left_1 : b.lo ≤ w
+right : w ≤ b.hi
+⊢ a.lo ≤ a.hi
+
+case mpr.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+w : P
+left : a.lo ≤ w
+right_1 : w ≤ a.hi
+left_1 : b.lo ≤ w
+right : w ≤ b.hi
+⊢ b.lo ≤ a.hi
+
+case mpr.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+w : P
+left : a.lo ≤ w
+right_1 : w ≤ a.hi
+left_1 : b.lo ≤ w
+right : w ≤ b.hi
+⊢ a.lo ≤ b.hi
+
+case mpr.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+w : P
+left : a.lo ≤ w
+right_1 : w ≤ a.hi
+left_1 : b.lo ≤ w
+right : w ≤ b.hi
+⊢ b.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:58:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:57:48: error: unsolved goals
+case mpr.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+left : a.lo ≤ b.hi
+right : b.lo ≤ a.hi
+⊢ a.lo ≤ a.hi
+
+case mpr.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+left : a.lo ≤ b.hi
+right : b.lo ≤ a.hi
+⊢ b.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:61:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:60:38: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+⊢ a.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:67:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:66:59: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+left : a.lo ≤ b.lo
+right : b.hi ≤ a.hi
+⊢ b.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:70:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:69:58: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : a.hi = b.lo
+⊢ a.lo ≤ b.lo
+
+case right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : a.hi = b.lo
+⊢ a.lo ≤ b.hi
+
+case right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : a.hi = b.lo
+⊢ b.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:74:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:73:50: error: unsolved goals
+case mpr.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+left : b.lo ≤ a.hi
+right : a.lo ≤ b.hi
+⊢ a.lo ≤ a.hi
+
+case mpr.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+left : b.lo ≤ a.hi
+right : a.lo ≤ b.hi
+⊢ b.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:77:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:76:57: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : a.hi < b.lo
+⊢ a.lo ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:80:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:79:56: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : a.hi < b.lo
+⊢ a.lo < b.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : a.hi < b.lo
+⊢ a.hi < b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:85:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:84:55: error: unsolved goals
+case mp.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+p : P
+left : (interInterval a b h).lo ≤ p
+right : p ≤ (interInterval a b h).hi
+⊢ a.lo ≤ p
+
+case mp.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+p : P
+left : (interInterval a b h).lo ≤ p
+right : p ≤ (interInterval a b h).hi
+⊢ p ≤ a.hi
+
+case mp.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+p : P
+left : (interInterval a b h).lo ≤ p
+right : p ≤ (interInterval a b h).hi
+⊢ b.lo ≤ p
+
+case mp.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+p : P
+left : (interInterval a b h).lo ≤ p
+right : p ≤ (interInterval a b h).hi
+⊢ p ≤ b.hi
+
+case mpr.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+p : P
+left : a.lo ≤ p
+right_1 : p ≤ a.hi
+left_1 : b.lo ≤ p
+right : p ≤ b.hi
+⊢ (interInterval a b h).lo ≤ p
+
+case mpr.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+p : P
+left : a.lo ≤ p
+right_1 : p ≤ a.hi
+left_1 : b.lo ≤ p
+right : p ≤ b.hi
+⊢ p ≤ (interInterval a b h).hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:89:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:88:75: error: unsolved goals
+case left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+⊢ a.lo ≤ (interInterval a b h).lo
+
+case left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+⊢ (interInterval a b h).hi ≤ a.hi
+
+case right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+⊢ b.lo ≤ (interInterval a b h).lo
+
+case right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : Bar P
+h : overlaps a b
+⊢ (interInterval a b h).hi ≤ b.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:93:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:92:84: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b c : Bar P
+h : overlaps a b
+left : a.lo ≤ c.lo
+right : c.hi ≤ a.hi
+left_1 : b.lo ≤ c.lo
+right_1 : c.hi ≤ b.hi
+⊢ (interInterval a b h).lo ≤ c.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b c : Bar P
+h : overlaps a b
+left : a.lo ≤ c.lo
+right : c.hi ≤ a.hi
+left_1 : b.lo ≤ c.lo
+right_1 : c.hi ≤ b.hi
+⊢ c.hi ≤ (interInterval a b h).hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:100:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:99:68: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+⊢ ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+w : P
+right : ∀ b ∈ bs, b.lo ≤ w ∧ w ≤ b.hi
+left : a.lo ≤ w
+right_1 : w ≤ a.hi
+⊢ List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:104:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:103:69: error: unsolved goals
+case mp.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+⊢ a.lo ≤ a.hi
+
+case mp.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a.lo ≤ a_2.hi
+
+case mp.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a_2.lo ≤ a.hi
+
+case mp.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+a_4 : Bar P
+a_5 : a_4 ∈ bs
+⊢ a_2.lo ≤ a_4.hi
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+right : ∀ a_1 ∈ bs, a_1.lo ≤ a.hi ∧ ∀ a ∈ bs, a_1.lo ≤ a.hi
+left : a.lo ≤ a.hi
+right_1 : ∀ a_1 ∈ bs, a.lo ≤ a_1.hi
+⊢ List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:108:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:107:70: error: unsolved goals
+case mp.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+⊢ a.lo ≤ a.hi
+
+case mp.left.right.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a.lo ≤ a.hi
+
+case mp.left.right.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a_2.lo ≤ a.hi
+
+case mp.left.right.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a.lo ≤ a_2.hi
+
+case mp.left.right.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a_2.lo ≤ a_2.hi
+
+case mp.right.left.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a_2.lo ≤ a_2.hi
+
+case mp.right.left.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a.lo ≤ a_2.hi
+
+case mp.right.left.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a_2.lo ≤ a.hi
+
+case mp.right.left.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+⊢ a.lo ≤ a.hi
+
+case mp.right.right.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+a_4 : Bar P
+a_5 : a_4 ∈ bs
+⊢ a_2.lo ≤ a_2.hi
+
+case mp.right.right.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+a_4 : Bar P
+a_5 : a_4 ∈ bs
+⊢ a_4.lo ≤ a_2.hi
+
+case mp.right.right.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+a_4 : Bar P
+a_5 : a_4 ∈ bs
+⊢ a_2.lo ≤ a_4.hi
+
+case mp.right.right.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+a_2 : Bar P
+a_3 : a_2 ∈ bs
+a_4 : Bar P
+a_5 : a_4 ∈ bs
+⊢ a_4.lo ≤ a_4.hi
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+right : ∀ a ∈ bs, ∀ a_2 ∈ bs, a_2.lo ≤ a.hi ∧ a.lo ≤ a_2.hi
+left : a.lo ≤ a.hi
+right_1 : ∀ a_1 ∈ bs, a_1.lo ≤ a.hi ∧ a.lo ≤ a_1.hi
+⊢ List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:111:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:110:43: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+⊢ a.lo ≤ a.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:118:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:117:78: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : (a :: bs).Perm (c :: ds)
+a_1 : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+⊢ List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+h : (a :: bs).Perm (c :: ds)
+a_1 : List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+⊢ List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:122:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:121:86: error: unsolved goals
+case inl
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+c : Bar P
+bs ds : List (Bar P)
+hab : List.foldl (fun x b => max x b.lo) c.lo bs ≤ List.foldl (fun x b => min x b.hi) c.hi bs
+right : ∀ a ∈ ds, a = c ∨ a ∈ bs
+⊢ List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+
+case inr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs ds : List (Bar P)
+hab : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+right : ∀ a_1 ∈ ds, a_1 = a ∨ a_1 ∈ bs
+h_1 : c ∈ bs
+⊢ List.foldl (fun x b => max x b.lo) c.lo ds ≤ List.foldl (fun x b => min x b.hi) c.hi ds
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:126:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:125:71: error: unsolved goals
+case mp.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+bs : List (Bar P)
+a : overlapsList? bs
+⊢ ∃ p, ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+bs : List (Bar P)
+left : ¬bs = []
+w : P
+h : ∀ b ∈ bs, b.lo ≤ w ∧ w ≤ b.hi
+⊢ overlapsList? bs
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:130:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:129:38: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ (hullInterval a bs).lo ≤ a.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ a.hi ≤ (hullInterval a bs).hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:134:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:133:38: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+b : Bar P
+hb : b ∈ bs
+⊢ (hullInterval a bs).lo ≤ b.lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+b : Bar P
+hb : b ∈ bs
+⊢ b.hi ≤ (hullInterval a bs).hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:139:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:138:38: error: unsolved goals
+case left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs : List (Bar P)
+hcb : ∀ b ∈ bs, c.contains b
+left : c.lo ≤ a.lo
+right : a.hi ≤ c.hi
+⊢ c.lo ≤ (hullInterval a bs).lo
+
+case right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a c : Bar P
+bs : List (Bar P)
+hcb : ∀ b ∈ bs, c.contains b
+left : c.lo ≤ a.lo
+right : a.hi ≤ c.hi
+⊢ (hullInterval a bs).hi ≤ c.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:143:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:142:52: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ (hullInterval a bs).lo = a.lo ∨ ∃ a_1 ∈ bs, (hullInterval a bs).lo = a_1.lo
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:147:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:146:52: error: unsolved goals
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a : Bar P
+bs : List (Bar P)
+⊢ (hullInterval a bs).hi = a.hi ∨ ∃ a_1 ∈ bs, (hullInterval a bs).hi = a_1.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:151:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  a c : Bar P
+  bs ds : List (Bar P)
+  h : (a :: bs).Perm (c :: ds)
+  ⊢ hullInterval a bs = hullInterval c ds
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:156:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  a b : CoreHull P
+  ⊢ RelPos.Holds a b (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:160:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  a b : CoreHull P
+  k : RelPos
+  h : RelPos.Holds a b k
+  ⊢ relPos a b = k
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:164:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:163:36: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+k : RelPos
+a_1 : RelPos.Holds a b k
+⊢ relPos a b = k
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+⊢ RelPos.Holds a b (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:175:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  a b : CoreHull P
+  ⊢ relPos b a = relPosSwap (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:178:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  a : CoreHull P
+  ⊢ relPos a a = RelPos.coresOverlap
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:182:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:181:57: error: unsolved goals
+case mp
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a_1 : relPos a b = RelPos.separatedUp
+⊢ a.hull.hi < b.hull.lo
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a_1 : a.hull.hi < b.hull.lo
+⊢ relPos a b = RelPos.separatedUp
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:186:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:185:81: error: unsolved goals
+case mp.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a_1 : relPos a b = RelPos.expansionUp
+⊢ a.core.hi < b.core.lo
+
+case mp.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a_1 : relPos a b = RelPos.expansionUp
+⊢ b.hull.lo ≤ a.hull.hi
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+left : a.core.hi < b.core.lo
+right : b.hull.lo ≤ a.hull.hi
+⊢ relPos a b = RelPos.expansionUp
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:190:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:189:59: error: unsolved goals
+case mp.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a_1 : relPos a b = RelPos.coresOverlap
+⊢ a.core.lo ≤ a.core.hi
+
+case mp.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a_1 : relPos a b = RelPos.coresOverlap
+⊢ b.core.lo ≤ a.core.hi
+
+case mp.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a_1 : relPos a b = RelPos.coresOverlap
+⊢ a.core.lo ≤ b.core.hi
+
+case mp.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+a_1 : relPos a b = RelPos.coresOverlap
+⊢ b.core.lo ≤ b.core.hi
+
+case mpr
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+left : a.core.lo ≤ a.core.hi
+right_1 : b.core.lo ≤ a.core.hi
+left_1 : a.core.lo ≤ b.core.hi
+right : b.core.lo ≤ b.core.hi
+⊢ relPos a b = RelPos.coresOverlap
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:195:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:194:30: error: unsolved goals
+case inl.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_1 : relPos a b = RelPos.expansionUp
+⊢ a.hull.lo ≤ a.hull.hi
+
+case inl.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_1 : relPos a b = RelPos.expansionUp
+⊢ b.hull.lo ≤ a.hull.hi
+
+case inl.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_1 : relPos a b = RelPos.expansionUp
+⊢ a.hull.lo ≤ b.hull.hi
+
+case inl.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_1 : relPos a b = RelPos.expansionUp
+⊢ b.hull.lo ≤ b.hull.hi
+
+case inr.left.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_2 : relPos a b = RelPos.expansionDown
+⊢ a.hull.lo ≤ a.hull.hi
+
+case inr.left.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_2 : relPos a b = RelPos.expansionDown
+⊢ b.hull.lo ≤ a.hull.hi
+
+case inr.right.left
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_2 : relPos a b = RelPos.expansionDown
+⊢ a.hull.lo ≤ b.hull.hi
+
+case inr.right.right
+P : Type u_1
+Q : Type ?u.4
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+a b : CoreHull P
+h_2 : relPos a b = RelPos.expansionDown
+⊢ b.hull.lo ≤ b.hull.hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:201:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type u_2
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  f : OrderEmb P Q
+  a b : CoreHull P
+  a' b' : CoreHull Q
+  hac : a'.core = mapBarEmb f a.core
+  hah : a'.hull = mapBarEmb f a.hull
+  hbc : b'.core = mapBarEmb f b.core
+  hbh : b'.hull = mapBarEmb f b.hull
+  ⊢ relPos a' b' = relPos a b
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:207:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type ?u.4
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  a b : CoreHull P
+  a' b' : CoreHull Pᵒᵈ
+  hac : a'.core = dualBar a.core
+  hah : a'.hull = dualBar a.hull
+  hbc : b'.core = dualBar b.core
+  hbh : b'.hull = dualBar b.hull
+  ⊢ relPos a' b' = relPosSwap (relPos a b)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:213:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:212:42: error: unsolved goals
+case left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+left : a.lo ≤ b.lo
+right : b.hi ≤ a.hi
+⊢ (q.mapBar a).lo ≤ (q.mapBar b).lo
+
+case right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+left : a.lo ≤ b.lo
+right : b.hi ≤ a.hi
+⊢ (q.mapBar b).hi ≤ (q.mapBar a).hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:217:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:216:42: error: unsolved goals
+case left.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+left : a.lo ≤ a.hi
+right_1 : b.lo ≤ a.hi
+left_1 : a.lo ≤ b.hi
+right : b.lo ≤ b.hi
+⊢ (q.mapBar a).lo ≤ (q.mapBar a).hi
+
+case left.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+left : a.lo ≤ a.hi
+right_1 : b.lo ≤ a.hi
+left_1 : a.lo ≤ b.hi
+right : b.lo ≤ b.hi
+⊢ (q.mapBar b).lo ≤ (q.mapBar a).hi
+
+case right.left
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+left : a.lo ≤ a.hi
+right_1 : b.lo ≤ a.hi
+left_1 : a.lo ≤ b.hi
+right : b.lo ≤ b.hi
+⊢ (q.mapBar a).lo ≤ (q.mapBar b).hi
+
+case right.right
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+left : a.lo ≤ a.hi
+right_1 : b.lo ≤ a.hi
+left_1 : a.lo ≤ b.hi
+right : b.lo ≤ b.hi
+⊢ (q.mapBar b).lo ≤ (q.mapBar b).hi
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:221:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:220:77: error: unsolved goals
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a : Bar P
+bs : List (Bar P)
+h : List.foldl (fun x b => max x b.lo) a.lo bs ≤ List.foldl (fun x b => min x b.hi) a.hi bs
+⊢ List.foldl (fun x b => max x b.lo) (q.mapBar a).lo (List.map q.mapBar bs) ≤
+    List.foldl (fun x b => min x b.hi) (q.mapBar a).hi (List.map q.mapBar bs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:225:2: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u_1
+  Q : Type u_2
+  inst✝¹ : LinearOrder P
+  inst✝ : LinearOrder Q
+  q : Quantizer P Q
+  a : Bar P
+  bs : List (Bar P)
+  ⊢ q.mapBar (hullInterval a bs) = hullInterval (q.mapBar a) (List.map q.mapBar bs)
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:229:2: warning: aesop: failed to prove the goal after exhaustive search.
+/Volumes/AgentStorage/fm/tmp/fm-pre-w3-cex-fm12/Probe_aesop.lean:228:57: error: unsolved goals
+P : Type u_1
+Q : Type u_2
+inst : LinearOrder P
+inst_1 : LinearOrder Q
+q : Quantizer P Q
+a b : Bar P
+h : (q.mapBar a).hi < (q.mapBar b).lo
+⊢ a.hi < b.lo
