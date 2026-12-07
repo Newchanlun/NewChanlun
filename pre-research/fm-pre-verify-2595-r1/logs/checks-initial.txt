@@ -1,0 +1,34 @@
+ci-ok	146650411056	15368	completed	success
+rust-green ${{ (needs.changes.outputs.rust_key || 'nokey') }}	146650169869	15368	completed	skipped
+rust-test-s-session-coverage	146650168420	15368	completed	skipped
+rust-test-s-native-coverage	146650167715	15368	completed	skipped
+rust-test-s-economic-coverage	146650167062	15368	completed	skipped
+fixture-drift	146650167023	15368	completed	skipped
+rust-build-s-native-list	146650166798	15368	completed	skipped
+rust-check-s-incremental	146650166748	15368	completed	skipped
+sandcastle-ts	146650166576	15368	completed	skipped
+rust-test-default-bins	146650166466	15368	completed	skipped
+rust-build-s-native-bin	146650166419	15368	completed	skipped
+rust-test-s-economic (shard ${{ matrix.shard }})	146650166411	15368	completed	skipped
+#1488 固定字段共享核 (Native lib)	146650166114	15368	completed	skipped
+rust-test-s-session (shard ${{ matrix.shard }})	146650165814	15368	completed	skipped
+#1488 固定字段共享核 (Native)	146650165754	15368	completed	skipped
+rust-test-s-native (${{ matrix.part }})	146650165305	15368	completed	skipped
+deepagents-pilot	146650164727	15368	completed	skipped
+rust-prod-artifact-hooks-1640	146650164713	15368	completed	skipped
+#1488 序列与真实 memo (${{ matrix.mode }})	146650164141	15368	completed	skipped
+rust-build-s-economic-bin	146650164043	15368	completed	skipped
+rust-check	146650163826	15368	completed	skipped
+rust-test-default	146650163531	15368	completed	skipped
+rust-test-production-session	146650163406	15368	completed	skipped
+rust-build-s-session-bin	146650163400	15368	completed	skipped
+rust-test-s-session-extras (${{ matrix.group }})	146650163369	15368	completed	skipped
+s-observer	146650163344	15368	completed	skipped
+test	146650161192	15368	completed	success
+formal-math-trusted-release	146649605098	15368	completed	skipped
+formal-math-paranoid	146649604571	15368	completed	skipped
+macos-session	146649604421	15368	completed	skipped
+formal-math-main	146649604264	15368	completed	skipped
+formal-math-pr	146649602741	15368	in_progress	
+changes	146649602328	15368	completed	success
+DevSkim	146649600516	15368	completed	success

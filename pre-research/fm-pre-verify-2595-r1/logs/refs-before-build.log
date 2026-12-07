@@ -1,0 +1,13 @@
+/Volumes/AgentStorage/fm/work/fm-pre-verify-2595-r1/scripts/check_refs.lean:1:0: error: unknown module prefix 'Chan'
+
+No directory 'Chan' or file 'Chan.olean' in the search path entries:
+/var/tmp/fm-pre-verify-2595-r1-volume/gate/audited/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/proofwidgets/.lake/build/lib/lean
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean

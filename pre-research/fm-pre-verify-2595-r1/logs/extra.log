@@ -1,0 +1,24 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Type mismatch
+  p
+has type
+  GlobalPref
+but is expected to have type
+  AltSeq A✝ → GlobalPref
+the following variables have been introduced by the implicit lambda feature
+  A✝ : Type ?u.2
+  inst✝ : LinearOrder A✝
+you can disable implicit lambdas using `@` or writing a lambda expression with `{}` or `[]` binder annotations.
+@IsGlobalCanonical : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} → {dir : CoarseDirPolicy} → {base : AltSeq P} → GlobalPref → LevelTower r dir base → Prop
+RevisionCount : Type
+@IsGlobalCanonicalBy : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : BlockRule} →
+      {dir : CoarseDirPolicy} →
+        {base : AltSeq P} →
+          (onBase : {A : Type u_1} → [inst : LinearOrder A] → AltSeq A → GlobalPref) →
+            (GlobalPrefLaws fun {A} [LinearOrder A] => onBase) → LevelTower r dir base → Prop
+DivGeometry.span? : ℕ → ℕ → Option Span
+Span.last : Span → ℕ

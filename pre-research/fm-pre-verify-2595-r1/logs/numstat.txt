@@ -1,0 +1,4 @@
+2	1	formal_math/Chan/Defs/Level/Canonical.lean
+1	1	formal_math/Chan/Defs/Path/History.lean
+3	3	formal_math/HISTORY.md
+3	3	formal_math/formalization.yaml

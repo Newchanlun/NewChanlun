@@ -1,0 +1,46 @@
+Chan/Defs/Path/History.lean 89 90 正文 20 21 相等
+Chan/Defs/Path/History.lean 89 90 正文 26 27 相等
+Chan/Defs/Level/Canonical.lean 71 75 正文 42 46 相等
+Chan/Defs/Level/Canonical.lean 71 76 正文 51 56 相等
+台账 207 7 正文 74 84 相等
+台账 207 7 正文 79 89 相等
+台账 1304 23 正文 107 117 相等
+台账 1304 23 正文 112 122 相等
+台账 1348 24 正文 139 149 相等
+台账 1348 24 正文 144 154 相等
+正文反例摘录 32 34 相等
+正文反例摘录 61 66 相等
+正文反例摘录 94 99 相等
+正文反例摘录 127 131 相等
+正文反例摘录 159 163 相等
+正文反例摘录 165 167 相等
+200 DivGeometry.passes def DivGeometry.passes (mode : ForceCompareMode) (spec : ForceSpec) (h : List ℚ) (side : Dir) (w : ForceWindow) : Bool
+223 divJudge def divJudge (recipe : ForceRecipe) (mode : ForceCompareMode) (h : List ℚ) : StrengthJudge ℚ
+240 DivJudgeMirrorEquiv def DivJudgeMirrorEquiv (recipe : ForceRecipe) (mode : ForceCompareMode) : Prop
+255 DivJudgeCausal def DivJudgeCausal (recipe : ForceRecipe) (mode : ForceCompareMode) : Prop
+264 DivJudgeIndepOfIndex def DivJudgeIndepOfIndex (recipe : ForceRecipe) (mode : ForceCompareMode) : Prop
+275 TrendDiv def TrendDiv (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+284 ConsolDiv def ConsolDiv (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+291 ConsolDivEntry def ConsolDivEntry (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+298 ConsolDivRepeat def ConsolDivRepeat (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+306 DivOnline def DivOnline (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+315 DivGeometry.confirmedBy def DivGeometry.confirmedBy (returned : Center ℚ → ℚ → Bool) (depth since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+328 DivCrossedCore def DivCrossedCore (depth since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+336 DivTouchedCore def DivTouchedCore (depth since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+345 DivConfirmed def DivConfirmed (depth since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+377 DivGeometry.confirmedCase? def DivGeometry.confirmedCase? (depth since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Option TrendEndCase
+411 trendEndClassify def trendEndClassify (depth since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) (label : TrendEndCase) : Bool
+418 DivSegment def DivSegment (depth since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) (source : Span) : Bool
+445 DivGeometry.checkedChain def DivGeometry.checkedChain (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) (chain : List (Nat × Span)) : Bool
+466 NestedDivChain def NestedDivChain (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) (chain : List (Nat × Span)) : Bool
+481 StrictNestedDivChain def StrictNestedDivChain (since : Nat) (h : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) (chain : List (Nat × Span)) : Bool
+527 SmallDivTriggersBigTurn def SmallDivTriggersBigTurn (small big since turn : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+543 TurnWithoutSameLevelDiv def TurnWithoutSameLevelDiv (big since : Nat) (h tail : List ℚ) (side : Dir) (spec : ForceSpec) (mode : ForceCompareMode) : Bool
+e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4 引文 380
+479b57481a69ea784588d961b18328f45a7d0bcf 引文 380
+HISTORY.md 7 首句后逐字节相等
+HISTORY.md 23 首句后逐字节相等
+HISTORY.md 24 首句后逐字节相等
+formalization.yaml 207 首句后逐字节相等
+formalization.yaml 1304 首句后逐字节相等
+formalization.yaml 1348 首句后逐字节相等

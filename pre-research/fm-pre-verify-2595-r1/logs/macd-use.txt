@@ -1,0 +1,4 @@
+HEAD:formal_math/Chan/Proxy/Macd.lean:38:def macdSeq (p : MacdParams) (price : ℕ → ℚ) (t : ℕ) : MacdPoint :=
+HEAD:formal_math/Chan/Proxy/Macd.lean:61:def posSum (bars : ℕ → ℚ) (s e : ℕ) : ℚ :=
+HEAD:formal_math/Chan/Proxy/Macd.lean:66:def negSum (bars : ℕ → ℚ) (s e : ℕ) : ℚ :=
+HEAD:formal_math/ChanTest/Closeout2322Regressions.lean:71:theorem w3 : let f := fun seed t => macdSeq ⟨1,3,3,by decide +kernel,seed,seed,seed⟩ (price [10,14]) t; f .firstValue 0 = ⟨0,0,0⟩ ∧ f .firstValue 1 = ⟨2,1,2⟩ ∧ f (.priorState 0) 0 = ⟨5,5/2,5⟩ := by

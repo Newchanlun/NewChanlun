@@ -1,0 +1,10 @@
+FM MODE baseline trusted=e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4 base=e9407b8b70974cb5e9b40e0d1be002ce0ba07cb4 head=479b57481a69ea784588d961b18328f45a7d0bcf 受信代码取自基线
+FM STEP 1 precheck GREEN 0.6s role=decl
+FM STEP 2 fetch GREEN 1.4s 受信 840 个文件，内容 127 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+FM STEP 3 auditor GREEN 4.9s binary=/var/tmp/fm-pre-2296-wording-volume/gate/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369
+FM STEP 4 headers GREEN 0.1s 127 个文件头
+FM STEP 5 shape GREEN 129.6s 127 个文件分 33 组库导入，5195 条命令，122 个派生目标类节点；传递闭包 3426 个模块（含工具链）；1762 个外部模块通过 Lake 只读缓存核验
+FM LOG build Build completed successfully (3798 jobs).
+FM STEP 6 build GREEN 91.1s 127 个模块都有产物，.lake 全部目录项合乎形状表
+FM STEP 7 env GREEN 6.2s 127 个模块，3564 条锁行
+FM RESULT GREEN 七步全绿

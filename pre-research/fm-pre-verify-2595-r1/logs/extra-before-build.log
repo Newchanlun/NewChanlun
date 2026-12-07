@@ -1,0 +1,14 @@
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/var/tmp/fm-pre-verify-2595-r1-volume/Review.lean:1:0: error: unknown module prefix 'Chan'
+
+No directory 'Chan' or file 'Chan.olean' in the search path entries:
+/var/tmp/fm-pre-verify-2595-r1-volume/gate/audited/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/LeanSearchClient/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/Qq/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/aesop/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/batteries/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/importGraph/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/mathlib/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/plausible/.lake/build/lib/lean
+/var/tmp/fm-pre-verify-2595-r1-volume/packages/proofwidgets/.lake/build/lib/lean
+/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
