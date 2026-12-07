@@ -6,6 +6,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | Directory | Files | Lean Files | Bytes |
 |---|---:|---:|---:|
 | `fm-pre-2296-seal-audit` | 74 | 4 | 3544298 |
+| `fm-pre-2296-wording` | 22 | 2 | 101549 |
 | `fm-pre-2475-audit` | 111 | 67 | 1819540 |
 | `fm-pre-2475-tower` | 91 | 62 | 1589440 |
 | `fm-pre-2476-audit` | 114 | 69 | 2379768 |
@@ -142,4 +143,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **12462** | **7627** | **121328935** |
+| **TOTAL** | **12484** | **7629** | **121430484** |
