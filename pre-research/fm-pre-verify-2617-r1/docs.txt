@@ -1,0 +1,762 @@
+AltBasics.lean
+8
+/-!
+# 段、方向交替序列与折线的基础定理
+
+本模块定义来源跨度改写函数 `Chan.Proofs.AltBasics.Seg.withSource`，并给出方向翻转、
+来源跨度合并、段的序对偶与严格保序换价、方向交替序列、来源跨度改写、共端折线、
+折线上的成核与局部第三类事件以及来源下标保序重标的基础性质。
+-/
+
+25
+/-! ## 辅助定义 -/
+
+27
+/-- 只改来源跨度，其余字段不动。 -/
+def Seg.withSource (s : Seg P) (sp : Span) : Seg P 
+35
+/-! ## 方向与来源跨度 -/
+
+41
+/-- 对任意方向 `d`，`d.flip` 不等于 `d`。 -/
+theorem dir_flip_ne (d : Dir) : d.flip ≠ d 
+45
+/-- 对任意两个方向 `a` 与 `b`，`a ≠ b` 等价于 `a = b.flip`。 -/
+theorem dir_ne_iff_eq_flip (a b : Dir) : a ≠ b ↔ a = b.flip 
+49
+/-- 对任意两个来源跨度 `a` 与 `b`，`a.join b` 等于 `b.join a`。 -/
+theorem span_join_comm (a b : Span) : a.join b = b.join a 
+55
+/-- 对任意来源跨度 `a`，`a.join a` 等于 `a`。 -/
+theorem span_join_self (a : Span) : a.join a = a 
+60
+/-- 对任意两个来源跨度 `a` 与 `b`，`a.join b` 的 `first` 不大于 `a.first` 与 `b.first`，
+其 `last` 不小于 `a.last` 与 `b.last`。 -/
+theorem span_join_covers (a b : Span) :
+    (a.join b).first ≤ a.first ∧ a.last ≤ (a.join b).last ∧
+      (a.join b).first ≤ b.first ∧ b.last ≤ (a.join b).last 
+67
+/-! ## 段的对偶与换价 -/
+
+69
+/-- 对任意段 `s`，连续两次取 `dualSeg` 再经 `embUndual` 换价后等于 `s`。 -/
+theorem dualSeg_dualSeg (s : Seg P) : Seg.mapEmb embUndual (dualSeg (dualSeg s)) = s 
+76
+/-- 对任意段 `s`，`(dualSeg s).priceDir?` 等于 `s.priceDir?.map Dir.flip`。 -/
+theorem dualSeg_priceDir? (s : Seg P) :
+    (dualSeg s).priceDir? = s.priceDir?.map Dir.flip 
+81
+/-- 对任意严格保序嵌入 `f` 与段 `s`，`(Seg.mapEmb f s).priceDir?` 等于 `s.priceDir?`。 -/
+theorem seg_mapEmb_priceDir? (f : OrderEmb P Q) (s : Seg P) :
+    (Seg.mapEmb f s).priceDir? = s.priceDir? 
+89
+/-- 对任意段 `s`，经恒等嵌入 `embId` 换价后等于 `s`。 -/
+theorem seg_mapEmb_id (s : Seg P) : Seg.mapEmb embId s = s 
+96
+/-- 对任意两个严格保序嵌入 `g`、`f` 与段 `s`，经复合嵌入 `embComp g f` 换价等于先经 `f` 再经 `g` 换价。 -/
+theorem seg_mapEmb_comp (g : OrderEmb Q R) (f : OrderEmb P Q) (s : Seg P) :
+    Seg.mapEmb (embComp g f) s = Seg.mapEmb g (Seg.mapEmb f s) 
+100
+/-- 对任意严格保序嵌入 `f` 与段 `s`，先经 `f` 换价再取 `dualSeg`，等于先取 `dualSeg` 再经 `embDual f` 换价。 -/
+theorem seg_mapEmb_dualSeg (f : OrderEmb P Q) (s : Seg P) :
+    dualSeg (Seg.mapEmb f s) = Seg.mapEmb (embDual f) (dualSeg s) 
+104
+/-- 对任意段 `s`，`(dualSeg s).zigStart` 等于 `OrderDual.toDual s.zigStart`。 -/
+theorem dualSeg_zigStart (s : Seg P) :
+    (dualSeg s).zigStart = OrderDual.toDual s.zigStart 
+109
+/-- 对任意段 `s`，`(dualSeg s).zigEnd` 等于 `OrderDual.toDual s.zigEnd`。 -/
+theorem dualSeg_zigEnd (s : Seg P) :
+    (dualSeg s).zigEnd = OrderDual.toDual s.zigEnd 
+114
+/-- 对任意严格保序嵌入 `f` 与段 `s`，`(Seg.mapEmb f s).zigStart` 等于 `f.apply s.zigStart`。 -/
+theorem seg_mapEmb_zigStart (f : OrderEmb P Q) (s : Seg P) :
+    (Seg.mapEmb f s).zigStart = f.apply s.zigStart 
+119
+/-- 对任意严格保序嵌入 `f` 与段 `s`，`(Seg.mapEmb f s).zigEnd` 等于 `f.apply s.zigEnd`。 -/
+theorem seg_mapEmb_zigEnd (f : OrderEmb P Q) (s : Seg P) :
+    (Seg.mapEmb f s).zigEnd = f.apply s.zigEnd 
+124
+/-! ## 方向交替区间序列 -/
+
+126
+/-- 若两条方向交替序列 `a` 与 `b` 的 `items` 相等，则 `a = b`。 -/
+theorem altSeq_ext {a b : AltSeq P} (h : a.items = b.items) : a = b 
+133
+/-- 对任意方向交替序列 `s`，`(dualAltSeq s).items.length` 等于 `s.items.length`。 -/
+theorem dualAltSeq_length (s : AltSeq P) :
+    (dualAltSeq s).items.length = s.items.length 
+138
+/-- 对任意严格保序嵌入 `f` 与方向交替序列 `s`，`(AltSeq.mapEmb f s).items.length` 等于 `s.items.length`。 -/
+theorem altSeq_mapEmb_length (f : OrderEmb P Q) (s : AltSeq P) :
+    (AltSeq.mapEmb f s).items.length = s.items.length 
+143
+/-- 对任意方向交替序列 `s`，连续两次取 `dualAltSeq` 再经 `embUndual` 换价后等于 `s`。 -/
+theorem dualAltSeq_dualAltSeq (s : AltSeq P) :
+    AltSeq.mapEmb embUndual (dualAltSeq (dualAltSeq s)) = s 
+149
+/-- 对任意严格保序嵌入 `f` 与方向交替序列 `s`，先经 `f` 换价再取 `dualAltSeq`，
+等于先取 `dualAltSeq` 再经 `embDual f` 换价。 -/
+theorem altSeq_mapEmb_dualAltSeq (f : OrderEmb P Q) (s : AltSeq P) :
+    dualAltSeq (AltSeq.mapEmb f s) = AltSeq.mapEmb (embDual f) (dualAltSeq s) 
+156
+/-- 相邻两段方向相反。 -/
+theorem altSeq_adjacent_dir (s : AltSeq P) {i : Nat} {a b : Seg P}
+    (ha : s.items[i]? = some a) (hb : s.items[i + 1]? = some b) : b.dir = a.dir.flip 
+181
+/-- 两个位置上的段同向，当且仅当两个下标的奇偶相同。 -/
+theorem altSeq_dir_eq_iff_parity (s : AltSeq P) {i j : Nat} {a b : Seg P}
+    (ha : s.items[i]? = some a) (hb : s.items[j]? = some b) :
+    a.dir = b.dir ↔ i % 2 = j % 2 
+192
+/-! ## 来源跨度不影响形态 -/
+
+194
+/-- 对任意段 `s` 与来源跨度 `sp`，`(Seg.withSource s sp).dir` 等于 `s.dir`。 -/
+theorem withSource_dir (s : Seg P) (sp : Span) : (Seg.withSource s sp).dir = s.dir 
+197
+/-- 对任意段 `s` 与来源跨度 `sp`，`(Seg.withSource s sp).range` 等于 `s.range`。 -/
+theorem withSource_range (s : Seg P) (sp : Span) :
+    (Seg.withSource s sp).range = s.range 
+201
+/-- 对任意段 `s` 与来源跨度 `sp`，`(Seg.withSource s sp).priceDir?` 等于 `s.priceDir?`。 -/
+theorem withSource_priceDir? (s : Seg P) (sp : Span) :
+    (Seg.withSource s sp).priceDir? = s.priceDir? 
+205
+/-- 对任意段 `s` 与来源跨度 `sp`，`Seg.withSource s sp` 的 `zigStart` 与 `zigEnd`
+分别等于 `s.zigStart` 与 `s.zigEnd`。 -/
+theorem withSource_zig (s : Seg P) (sp : Span) :
+    (Seg.withSource s sp).zigStart = s.zigStart ∧ (Seg.withSource s sp).zigEnd = s.zigEnd 
+211
+/-- 逐段改写来源跨度之后，相邻反向关系不变。 -/
+theorem withSource_alternating (xs : List (Seg P)) (f : Seg P → Span)
+    (h : xs.IsChain (fun a b => a.dir ≠ b.dir)) :
+    (xs.map fun s => Seg.withSource s (f s)).IsChain (fun a b => a.dir ≠ b.dir) 
+217
+/-- 逐段改写来源跨度之后，相邻两段的共端关系不变。 -/
+theorem withSource_joined (xs : List (Seg P)) (f : Seg P → Span)
+    (h : ∀ p ∈ xs.zip xs.tail, p.1.zigEnd = p.2.zigStart) :
+    ∀ p ∈ (xs.map fun s => Seg.withSource s (f s)).zip
+        (xs.map fun s => Seg.withSource s (f s)).tail, p.1.zigEnd = p.2.zigStart 
+227
+/-! ## 折线 -/
+
+229
+/-- 对任意段 `s`，`s.zigStart` 落入闭区间 `[s.range.lo, s.range.hi]` 内。 -/
+theorem zigStart_mem_range (s : Seg P) :
+    s.range.lo ≤ s.zigStart ∧ s.zigStart ≤ s.range.hi 
+234
+/-- 对任意段 `s`，`s.zigEnd` 落入闭区间 `[s.range.lo, s.range.hi]` 内。 -/
+theorem zigEnd_mem_range (s : Seg P) :
+    s.range.lo ≤ s.zigEnd ∧ s.zigEnd ≤ s.range.hi 
+252
+/-- 折线上相邻两段的值域重叠。 -/
+theorem zigzag_adjacent_overlaps (z : Zigzag P) {i : Nat} {a b : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b) :
+    overlaps a.range b.range 
+262
+/-- 折线上连续三段的公共交的两端，等于首末两段之交的两端。 -/
+theorem zigzag_triple_bounds (z : Zigzag P) {i : Nat} {a b c : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+    (hc : z.val.items[i + 2]? = some c) :
+    max (max a.range.lo b.range.lo) c.range.lo = max a.range.lo c.range.lo ∧
+      min (min a.range.hi b.range.hi) c.range.hi = min a.range.hi c.range.hi 
+290
+/-- 折线上连续三段有公共交，当且仅当首末两段重叠。 -/
+theorem zigzag_triple_overlaps_iff (z : Zigzag P) {i : Nat} {a b c : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+    (hc : z.val.items[i + 2]? = some c) :
+    overlapsList a.range [b.range, c.range] ↔ overlaps a.range c.range 
+299
+/-- 折线上以向上段起头的连续三段有公共交，当且仅当第三段的高点不低于第一段的低点。 -/
+theorem zigzag_triple_overlaps_iff_up (z : Zigzag P) {i : Nat} {a b c : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+    (hc : z.val.items[i + 2]? = some c) (hup : a.dir = .up) :
+    overlapsList a.range [b.range, c.range] ↔ a.range.lo ≤ c.range.hi 
+319
+/-- 折线上以向下段起头的连续三段有公共交，当且仅当第三段的低点不高于第一段的高点。 -/
+theorem zigzag_triple_overlaps_iff_down (z : Zigzag P) {i : Nat} {a b c : Seg P}
+    (ha : z.val.items[i]? = some a) (hb : z.val.items[i + 1]? = some b)
+    (hc : z.val.items[i + 2]? = some c) (hdown : a.dir = .down) :
+    overlapsList a.range [b.range, c.range] ↔ c.range.lo ≤ a.range.hi 
+345
+/-- 端价不是值域极值的方向交替序列上，按端价读的判据会漏报：存在以向上段起头的三段，
+入口价与出口价首尾相接，第一段的入口价严格落在它的值域内部，按 `zigStart`、`zigEnd` 读的两个接缝至少有一个不相接，
+三段有公共交，而第三段的出口价低于第一段的入口价。 -/
+theorem nonzigzag_endpoint_criterion_fails :
+    ∃ (s : AltSeq Nat) (a b c : Seg Nat),
+      s.items = [a,b,c] ∧ a.dir = .up ∧
+      a.exit = b.entry ∧ b.exit = c.entry ∧
+      a.entry < a.exit ∧ b.exit < b.entry ∧ c.entry < c.exit ∧
+      a.range.lo < a.entry ∧ a.entry < a.range.hi ∧
+      (a.zigEnd ≠ b.zigStart ∨ b.zigEnd ≠ c.zigStart) ∧
+      overlapsList a.range [b.range,c.range] ∧ c.exit < a.entry 
+361
+/-! ## 折线上的成核与局部第三类事件 -/
+
+363
+/-- 折线上第 `i` 段起的三段可以成核，当且仅当第 `i` 段与第 `i + 2` 段存在，
+且向上起头时第一段的起点不高于第三段的终点，向下起头时第三段的终点不高于第一段的起点。 -/
+theorem zigzag_canSeed_iff (z : Zigzag P) (i : Nat) :
+    Chan.Defs.Center.CanSeedCenter z.toAltSeq.items i = true ↔
+      ∃ a c : Seg P, z.val.items[i]? = some a ∧ z.val.items[i+2]? = some c ∧
+        (if a.dir = .up then a.zigStart ≤ c.zigEnd
+         else c.zigEnd ≤ a.zigStart) 
+415
+/-- 折线上相邻两段 `a`、`b` 相对中枢 `w` 的局部第三类事件：
+买侧当且仅当 `b` 向下且 `b` 的终点严格高于核的上沿；卖侧当且仅当 `b` 向上且 `b` 的终点严格低于核的下沿。 -/
+theorem zigzag_thirdEvent_iff (z : Zigzag P) (w : Chan.Defs.Center P)
+    {i : Nat} {a b : Seg P}
+    (ha : z.toAltSeq.items[i]? = some a)
+    (hb : z.toAltSeq.items[i+1]? = some b) :
+    (w.thirdBuyEvent a b ↔ b.dir = .down ∧ w.core.hi < b.zigEnd) ∧
+    (w.thirdSellEvent a b ↔ b.dir = .up ∧ b.zigEnd < w.core.lo) 
+453
+/-! ## 来源下标的保序重标 -/
+
+455
+/-- 用同一个严格保序映射重标各段来源跨度的两端：来源的先后关系不变，
+且重标后的段表与原段表满足 `Chan.Proofs.RealEndpoints.SameDirRange`。 -/
+theorem reindex_source_chronology_and_shape
+    (xs : List (Seg P)) (ρ : Nat ↪o Nat) :
+    let ys 
+PenStateMachine.lean
+11
+/-!
+# 笔的四种在线状态与单步转移（#2596）
+
+本模块给出 `Chan.Defs.Base.PenOnlineState` 的编码性质、状态可达性，以及在
+`Chan.Defs.Base.penOnlineState` 上追加一根无包含合并 K 线时的状态保持与带
+`oneEvent091` 前提的转移定理。
+-/
+
+27
+/-! ## 辅助定义 -/
+
+29
+/-- `091:34` 的连接表，另加「状态不变」：`(1,1)` 只接 `(1,0)`；`(-1,1)` 只接 `(-1,0)`；
+`(1,0)` 接 `(1,1)` 或 `(-1,1)`；`(-1,0)` 接 `(-1,1)` 或 `(1,1)`。 -/
+def allowed091 : PenOnlineState → PenOnlineState → Bool
+  | ⟨.up, .extending⟩, ⟨.up, _⟩ => true
+  | ⟨.down, .extending⟩, ⟨.down, _⟩ => true
+  | ⟨.up, .forming⟩, ⟨.up, _⟩ => true
+  | ⟨.up, .forming⟩, ⟨.down, .extending⟩ => true
+  | ⟨.down, .forming⟩, ⟨.down, _⟩ => true
+  | ⟨.down, .forming⟩, ⟨.up, .extending⟩ => true
+  | _, _ => false
+
+/-- 追加一根合并 K 线只走连接表一步的结构条件，读追加前后的保留分型与新根的价格，不读追加后的状态。
+延伸阶段：尾端分型的中心不变；若方向仍沿旧底向上或沿旧顶向下，新根不得严格突破该底或顶。
+构造阶段：尾端分型的中心不变，或者新尾端分型的中心恰是追加前的末根。 -/
+def oneEvent091 (r : PenRule) (tie : PenTiePolicy)
+    (bars : List (MergedBar P)) (b : MergedBar P) (s : PenOnlineState) : Bool 
+40
+/-- 追加一根合并 K 线只走连接表一步的结构条件，读追加前后的保留分型与新根的价格，不读追加后的状态。
+延伸阶段：尾端分型的中心不变；若方向仍沿旧底向上或沿旧顶向下，新根不得严格突破该底或顶。
+构造阶段：尾端分型的中心不变，或者新尾端分型的中心恰是追加前的末根。 -/
+def oneEvent091 (r : PenRule) (tie : PenTiePolicy)
+    (bars : List (MergedBar P)) (b : MergedBar P) (s : PenOnlineState) : Bool 
+233
+/-! ## 四种状态与编码 -/
+
+235
+/-- `PenOnlineState.code` 是单射。 -/
+theorem code_injective : Function.Injective PenOnlineState.code 
+240
+/-- 任意 `PenOnlineState` 的编码落在 `[(1, 0), (1, 1), (-1, 0), (-1, 1)]` 中。 -/
+theorem code_mem (s : PenOnlineState) :
+    s.code ∈ [((1 : Int), (0 : Nat)), (1, 1), (-1, 0), (-1, 1)] 
+246
+/-- 列表 `[(1, 0), (1, 1), (-1, 0), (-1, 1)]` 中的每个元素都有对应的 `PenOnlineState`。 -/
+theorem code_surjective_on :
+    ∀ c ∈ [((1 : Int), (0 : Nat)), (1, 1), (-1, 0), (-1, 1)],
+      ∃ s : PenOnlineState, s.code = c 
+258
+/-- 任意 `PenOnlineState` 必等于四种方向与阶段组合之一。 -/
+theorem state_cases (s : PenOnlineState) :
+    s = ⟨.up, .forming⟩ ∨ s = ⟨.up, .extending⟩ ∨
+      s = ⟨.down, .forming⟩ ∨ s = ⟨.down, .extending⟩ 
+265
+/-- 四种状态都可达：各有一条无包含的合并 K 线列在老笔规则下落在该状态。 -/
+theorem state_reachable (s : PenOnlineState) :
+    ∃ bars : List (MergedBar Nat), IsInclusionFree bars ∧
+      penOnlineState oldPenRule bars = some s 
+276
+/-! ## 追加一根合并 K 线时的转移 -/
+
+278
+/-- 有状态之后再追加一根，状态不会消失。 -/
+theorem state_persists (r : PenRule) (tie : PenTiePolicy) (bars : List (MergedBar P))
+    (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+    (h : (penOnlineState r bars tie).isSome) :
+    (penOnlineState r (bars ++ [b]) tie).isSome 
+298
+/-- 带 `oneEvent091` 前提的连接表：追加一根无包含的合并 K 线且满足该前提时，前后状态落在连接表内。 -/
+theorem transition_allowed091 (r : PenRule) (tie : PenTiePolicy) (bars : List (MergedBar P))
+    (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b])) {s t : PenOnlineState}
+    (hs : penOnlineState r bars tie = some s)
+    (ht : penOnlineState r (bars ++ [b]) tie = some t)
+    (hstep : oneEvent091 r tie bars b s = true) : allowed091 s t = true 
+419
+/-- 带 `oneEvent091` 前提时，`(1,1)` 之后方向仍向上。 -/
+theorem transition_from_up_extending (r : PenRule) (tie : PenTiePolicy)
+    (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+    {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.up, .extending⟩)
+    (ht : penOnlineState r (bars ++ [b]) tie = some t)
+    (hstep : oneEvent091 r tie bars b ⟨.up, .extending⟩ = true) : t.dir = .up 
+429
+/-- 带 `oneEvent091` 前提时，`(-1,1)` 之后方向仍向下。 -/
+theorem transition_from_down_extending (r : PenRule) (tie : PenTiePolicy)
+    (bars : List (MergedBar P)) (b : MergedBar P) (hfree : IsInclusionFree (bars ++ [b]))
+    {t : PenOnlineState} (hs : penOnlineState r bars tie = some ⟨.down, .extending⟩)
+    (ht : penOnlineState r (bars ++ [b]) tie = some t)
+    (hstep : oneEvent091 r tie bars b ⟨.down, .extending⟩ = true) : t.dir = .down 
+439
+/-- 连接表里的每一种连接（含保持）都有实例：老笔规则、自然数价格上各给一条见证。 -/
+theorem transition_realized (s t : PenOnlineState) (hst : allowed091 s t = true) :
+    ∃ (bars : List (MergedBar Nat)) (b : MergedBar Nat), IsInclusionFree (bars ++ [b]) ∧
+      penOnlineState oldPenRule bars = some s ∧
+      penOnlineState oldPenRule (bars ++ [b]) = some t 
+458
+/-! ## 第二轮规范化输入辅助引理（私有） -/
+
+1277
+/-! ## 第二层：在线折栈顶峰守恒与末分型锚链分析（私有） -/
+
+2236
+/-! ## 第三层：栈最优极值、栈底等值完备性与末分型锚链分情况（私有） -/
+
+2638
+/-! ## 第四层：右交叉蕴含、末分型锚链二分与修补一步保尾（私有） -/
+
+3027
+/-! ## 第五层：收尾修补在追加末分型时的分叉与保尾引理（私有） -/
+
+3706
+/-! ## 第六层：左桥接引理、栈簇完备性与左影不变量（私有） -/
+
+4503
+/-! ## 第六层下：左拉回引理与 `preferLater` 顶簇闭环（私有） -/
+
+5498
+/-! ## 第七层：前缀锁定、带下界左影与 `preferEarlier` 顶簇闭环（私有） -/
+
+7386
+/-! ## 第八层：顶簇保持合流与规范化尾部局部性（私有） -/
+
+8282
+/-! ## 输入来自包含规范化时的四条转移（第二轮草稿）
+
+第一轮冻结的四条不带额外前提的转移陈述，在任意 `MergedBar` 输入上为假：反例用的合并 K 线，
+其 `lowAt`、`highAt` 与来源跨度不是任何原始 K 线列规范化的结果。这里加上「整列是某条原始 K 线列的
+规范化输出」这一前提。 -/
+
+RhythmBasics.lean
+15
+/-! ## 辅助定义 -/
+
+17
+/-- 固定分解与力度判定、观察切点前进一格时允许的阶段变化：
+底可以保持或转入中间，顶可以保持或转入中间，中间只能保持。 -/
+def rhythmStep : Rhythm → Rhythm → Bool
+  | .bottom, .bottom => true
+  | .bottom, .middle => true
+  | .top, .top => true
+  | .top, .middle => true
+  | .middle, .middle => true
+  | _, _ => false
+
+/-- 该侧的第三类买卖点判定：上侧读第三类买点或类第三类买点，下侧读第三类卖点或类第三类卖点。 -/
+def thirdOn (d : Decomposition P) (side : Dir) (k : Nat) : Bool 
+27
+/-- 该侧的第三类买卖点判定：上侧读第三类买点或类第三类买点，下侧读第三类卖点或类第三类卖点。 -/
+def thirdOn (d : Decomposition P) (side : Dir) (k : Nat) : Bool 
+121
+/-! ## 构造的结局 -/
+
+123
+/-- 构造结局为 `none` 等价于观察切点早于起点、超出段表长度或起点不是该侧第一类买卖点。 -/
+theorem constructionOutcome?_eq_none_iff (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat) :
+    constructionOutcome? d judge side cut = none ↔
+      cut < d.origin ∨ d.steps.length < cut ∨ firstPoint d judge side d.origin = false 
+155
+/-- 若起点是该侧第一类买卖点，则观察起点处的构造结局为 `some .forming`。 -/
+theorem constructionOutcome?_origin (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (h : firstPoint d judge side d.origin = true) :
+    constructionOutcome? d judge side d.origin = some .forming 
+172
+/-- 结局一旦不是「在构造中」，观察切点再往后（不超出段表）结局不变。 -/
+theorem constructionOutcome?_settled (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) {c c' : Nat} (hcc : c ≤ c') (hc' : c' ≤ d.steps.length)
+    {o : ConstructionOutcome} (ho : o ≠ .forming)
+    (h : constructionOutcome? d judge side c = some o) :
+    constructionOutcome? d judge side c' = some o 
+219
+/-- `inConstruction d judge side cut = true` 等价于 `constructionOutcome? d judge side cut = some .forming`。 -/
+theorem inConstruction_iff (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat) :
+    inConstruction d judge side cut = true ↔
+      constructionOutcome? d judge side cut = some .forming 
+226
+/-- 观察切点在构造过程之内时，起点与它之间的每个切点也在构造过程之内。 -/
+theorem inConstruction_of_le (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) {c c' : Nat} (hoc : d.origin ≤ c) (hcc : c ≤ c')
+    (h : inConstruction d judge side c' = true) :
+    inConstruction d judge side c = true 
+269
+/-- 结局为完成时，起点与观察切点之间有一个切点是同侧的第三类买卖点。 -/
+theorem completed_imp_third (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat)
+    (h : constructionOutcome? d judge side cut = some .completed) :
+    ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side k = true 
+316
+/-- 结局为失败时，起点与观察切点之间有一个切点是反侧的第三类买卖点。 -/
+theorem failed_imp_third (d : Decomposition P) (judge : StrengthJudge P)
+    (side : Dir) (cut : Nat)
+    (h : constructionOutcome? d judge side cut = some .failed) :
+    ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side.flip k = true 
+363
+/-- 同一分解、同一力度判定、同一观察切点上，底部构造与顶部构造不同时有值。 -/
+theorem constructionOutcome?_sides_exclusive (d : Decomposition P) (judge : StrengthJudge P)
+    (cut : Nat) :
+    ¬ ((constructionOutcome? d judge .up cut).isSome ∧
+        (constructionOutcome? d judge .down cut).isSome) 
+380
+/-! ## 三阶段 -/
+
+382
+/-- `rhythmAt? d judge cut = some .bottom` 等价于 `inConstruction d judge .up cut = true`。 -/
+theorem rhythmAt?_eq_bottom_iff (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) :
+    rhythmAt? d judge cut = some .bottom ↔ inConstruction d judge .up cut = true 
+396
+/-- `rhythmAt? d judge cut = some .top` 等价于 `inConstruction d judge .down cut = true`。 -/
+theorem rhythmAt?_eq_top_iff (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) :
+    rhythmAt? d judge cut = some .top ↔ inConstruction d judge .down cut = true 
+410
+/-- `rhythmAt? d judge cut = some .middle` 等价于存在某一侧的构造结局为非 `forming` 的有值结果。 -/
+theorem rhythmAt?_eq_middle_iff (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) :
+    rhythmAt? d judge cut = some .middle ↔
+      ∃ (side : Dir) (o : ConstructionOutcome),
+        constructionOutcome? d judge side cut = some o ∧ o ≠ .forming 
+464
+/-- `rhythmAt? d judge cut = none` 等价于买侧与卖侧构造结局同为 `none`。 -/
+theorem rhythmAt?_eq_none_iff (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) :
+    rhythmAt? d judge cut = none ↔
+      constructionOutcome? d judge .up cut = none ∧
+        constructionOutcome? d judge .down cut = none 
+479
+/-- 观察起点处的阶段为 `some .bottom` 等价于起点是第一类买点。 -/
+theorem rhythmAt?_origin_bottom_iff (d : Decomposition P) (judge : StrengthJudge P) :
+    rhythmAt? d judge d.origin = some .bottom ↔ firstPoint d judge .up d.origin = true 
+493
+/-- 观察起点处的阶段为 `some .top` 等价于起点是第一类卖点。 -/
+theorem rhythmAt?_origin_top_iff (d : Decomposition P) (judge : StrengthJudge P) :
+    rhythmAt? d judge d.origin = some .top ↔ firstPoint d judge .down d.origin = true 
+507
+/-- 观察切点处有阶段时，往后直到段表末尾的每个切点也有阶段。 -/
+theorem rhythmAt?_isSome_of_le (d : Decomposition P) (judge : StrengthJudge P)
+    {c c' : Nat} (hcc : c ≤ c') (hc' : c' ≤ d.steps.length)
+    (h : (rhythmAt? d judge c).isSome) : (rhythmAt? d judge c').isSome 
+530
+/-- 三阶段的状态机：固定分解与力度判定，观察切点前进一格，阶段变化落在 `rhythmStep` 内。 -/
+theorem rhythm_step (d : Decomposition P) (judge : StrengthJudge P) {c : Nat}
+    {a b : Rhythm} (ha : rhythmAt? d judge c = some a)
+    (hb : rhythmAt? d judge (c + 1) = some b) : rhythmStep a b = true 
+597
+/-- 进入中间之后，往后直到段表末尾的每个切点都是中间。 -/
+theorem rhythm_middle_absorbing (d : Decomposition P) (judge : StrengthJudge P)
+    {c c' : Nat} (hcc : c ≤ c') (hc' : c' ≤ d.steps.length)
+    (h : rhythmAt? d judge c = some .middle) : rhythmAt? d judge c' = some .middle 
+RhythmBlindDraft.lean
+17
+/-! ## 甲方稿定义 -/
+
+19
+/-- 盲写对撞的甲方稿：一次底部或顶部构造在观察时刻的结局（`constructing`、`failed`、`completed`）。
+与主干声明 `Chan.Defs.Signal.ConstructionOutcome` 经 `outF`、`outN` 互逆对应（见下文 `outLeft`、`outRight`），主干采用 `Chan.Defs.Signal.ConstructionOutcome`。 -/
+inductive ConstructionOutcome where
+  | constructing | failed | completed
+  deriving DecidableEq
+
+/-- 盲写对撞的甲方稿：观察起点以来按时间次序确立的首个同级中枢。
+作为甲方稿内部辅助，主干采用 `Chan.Defs.Signal.constructionOutcome?` 中的同类筛选，两者经 `outcomeEq` 等价。 -/
+def Decomposition.inducedCenter? (d : Decomposition P) : Option (Center P) 
+25
+/-- 盲写对撞的甲方稿：观察起点以来按时间次序确立的首个同级中枢。
+作为甲方稿内部辅助，主干采用 `Chan.Defs.Signal.constructionOutcome?` 中的同类筛选，两者经 `outcomeEq` 等价。 -/
+def Decomposition.inducedCenter? (d : Decomposition P) : Option (Center P) 
+30
+/-- 盲写对撞的甲方稿：所引发的中枢在给定切点走出指定侧的第三类买卖点。
+作为甲方稿内部辅助，主干采用 `Chan.Defs.Signal.constructionOutcome?` 中的按深度分派读法，两者经 `outcomeEq` 等价。 -/
+def inducedThird (d : Decomposition P) (side : Dir) (cut : Nat) : Bool 
+38
+/-- 盲写对撞的甲方稿：以分解观察起点为该侧第一类买卖点时，在给定观察切点读出的构造结局。
+经 `outF` 映射后与主干声明 `Chan.Defs.Signal.constructionOutcome?` 相等（见下文 `outcomeEq`），主干采用 `Chan.Defs.Signal.constructionOutcome?`。 -/
+def constructionOutcome? (d : Decomposition P) (judge : StrengthJudge P) (side : Dir)
+    (cut : Nat) : Option ConstructionOutcome 
+50
+/-- 盲写对撞的甲方稿：判断观察切点处甲方稿构造结局是否为 `some .constructing`。
+与主干声明 `Chan.Defs.Signal.inConstruction` 逐点相等（见下文 `insideEq`），主干采用 `Chan.Defs.Signal.inConstruction`。 -/
+def inConstruction (d : Decomposition P) (judge : StrengthJudge P) (side : Dir)
+    (cut : Nat) : Bool 
+56
+/-- 盲写对撞的甲方稿：三阶段节奏枚举（`bottom`、`middle`、`top`）。
+与主干声明 `Chan.Defs.Signal.Rhythm` 经 `rhF`、`rhN` 互逆对应（见下文 `rhLeft`、`rhRight`），主干采用 `Chan.Defs.Signal.Rhythm`。 -/
+inductive Rhythm where
+  | bottom | middle | top
+  deriving DecidableEq
+
+/-- 盲写对撞的甲方稿：在给定观察切点读出三阶段节奏。
+经 `rhF` 映射后与主干声明 `Chan.Defs.Signal.rhythmAt?` 相等（见下文 `rhythmEq`），主干采用 `Chan.Defs.Signal.rhythmAt?`。 -/
+def rhythmAt? (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) : Option Rhythm 
+62
+/-- 盲写对撞的甲方稿：在给定观察切点读出三阶段节奏。
+经 `rhF` 映射后与主干声明 `Chan.Defs.Signal.rhythmAt?` 相等（见下文 `rhythmEq`），主干采用 `Chan.Defs.Signal.rhythmAt?`。 -/
+def rhythmAt? (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) : Option Rhythm 
+72
+/-! ## 对应映射 -/
+
+74
+/-- 将甲方稿 `ConstructionOutcome` 映到主干 `Chan.Defs.Signal.ConstructionOutcome`。 -/
+def outF : ConstructionOutcome → Chan.Defs.Signal.ConstructionOutcome
+  | .constructing => .forming | .failed => .failed | .completed => .completed
+
+/-- 将主干 `Chan.Defs.Signal.ConstructionOutcome` 映到甲方稿 `ConstructionOutcome`。 -/
+def outN : Chan.Defs.Signal.ConstructionOutcome → ConstructionOutcome
+  | .forming => .constructing | .failed => .failed | .completed => .completed
+
+/-- 将甲方稿 `Rhythm` 映到主干 `Chan.Defs.Signal.Rhythm`。 -/
+def rhF : Rhythm → Chan.Defs.Signal.Rhythm
+  | .bottom => .bottom | .middle => .middle | .top => .top
+
+/-- 将主干 `Chan.Defs.Signal.Rhythm` 映到甲方稿 `Rhythm`。 -/
+def rhN : Chan.Defs.Signal.Rhythm → Rhythm
+  | .bottom => .bottom | .middle => .middle | .top => .top
+
+end
+
+private theorem shapeOf {z : Center P} {xs : List (Seg P)} {s : Dir} {i : Nat}
+    (h : z.thirdAt s xs i = true) : z.thirdShapeAt s xs i = true 
+78
+/-- 将主干 `Chan.Defs.Signal.ConstructionOutcome` 映到甲方稿 `ConstructionOutcome`。 -/
+def outN : Chan.Defs.Signal.ConstructionOutcome → ConstructionOutcome
+  | .forming => .constructing | .failed => .failed | .completed => .completed
+
+/-- 将甲方稿 `Rhythm` 映到主干 `Chan.Defs.Signal.Rhythm`。 -/
+def rhF : Rhythm → Chan.Defs.Signal.Rhythm
+  | .bottom => .bottom | .middle => .middle | .top => .top
+
+/-- 将主干 `Chan.Defs.Signal.Rhythm` 映到甲方稿 `Rhythm`。 -/
+def rhN : Chan.Defs.Signal.Rhythm → Rhythm
+  | .bottom => .bottom | .middle => .middle | .top => .top
+
+end
+
+private theorem shapeOf {z : Center P} {xs : List (Seg P)} {s : Dir} {i : Nat}
+    (h : z.thirdAt s xs i = true) : z.thirdShapeAt s xs i = true 
+82
+/-- 将甲方稿 `Rhythm` 映到主干 `Chan.Defs.Signal.Rhythm`。 -/
+def rhF : Rhythm → Chan.Defs.Signal.Rhythm
+  | .bottom => .bottom | .middle => .middle | .top => .top
+
+/-- 将主干 `Chan.Defs.Signal.Rhythm` 映到甲方稿 `Rhythm`。 -/
+def rhN : Chan.Defs.Signal.Rhythm → Rhythm
+  | .bottom => .bottom | .middle => .middle | .top => .top
+
+end
+
+private theorem shapeOf {z : Center P} {xs : List (Seg P)} {s : Dir} {i : Nat}
+    (h : z.thirdAt s xs i = true) : z.thirdShapeAt s xs i = true 
+86
+/-- 将主干 `Chan.Defs.Signal.Rhythm` 映到甲方稿 `Rhythm`。 -/
+def rhN : Chan.Defs.Signal.Rhythm → Rhythm
+  | .bottom => .bottom | .middle => .middle | .top => .top
+
+end
+
+private theorem shapeOf {z : Center P} {xs : List (Seg P)} {s : Dir} {i : Nat}
+    (h : z.thirdAt s xs i = true) : z.thirdShapeAt s xs i = true 
+202
+/-! ## 等价定理 -/
+
+204
+/-- `outN` 是 `outF` 的左逆。 -/
+theorem outLeft (x) : outN (outF x) = x 
+207
+/-- `outF` 是 `outN` 的左逆。 -/
+theorem outRight (x) : outF (outN x) = x 
+210
+/-- `rhN` 是 `rhF` 的左逆。 -/
+theorem rhLeft (x) : rhN (rhF x) = x 
+213
+/-- `rhF` 是 `rhN` 的左逆。 -/
+theorem rhRight (x) : rhF (rhN x) = x 
+216
+/-- 对任意分解、力度判定、侧与观察切点，甲方稿构造结局经 `outF` 映射后等于主干 `Chan.Defs.Signal.constructionOutcome?`。 -/
+theorem outcomeEq (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (k : Nat) :
+    (constructionOutcome? d j s k).map outF = Chan.Defs.Signal.constructionOutcome? d j s k 
+243
+/-- 对任意分解、力度判定、侧与观察切点，甲方稿 `inConstruction` 等于主干 `Chan.Defs.Signal.inConstruction`。 -/
+theorem insideEq (d : Decomposition P) (j : StrengthJudge P) (s : Dir) (k : Nat) :
+    inConstruction d j s k = Chan.Defs.Signal.inConstruction d j s k 
+252
+/-- 对任意分解、力度判定与观察切点，甲方稿三阶段经 `rhF` 映射后等于主干 `Chan.Defs.Signal.rhythmAt?`。 -/
+theorem rhythmEq (d : Decomposition P) (j : StrengthJudge P) (k : Nat) :
+    (rhythmAt? d j k).map rhF = Chan.Defs.Signal.rhythmAt? d j k 
+SmallModelSegs.lean
+9
+/-!
+# 段表的小模型
+
+本模块定义段表骨架 `segShape`、段价格读取 `segPrice`、段表端点序型关系 `SameSegOrderType`
+与小段表像谓词 `SegImage`。模块内给出共同小段表刻画 `common_seg_model`、
+`Fin (4 * xs.length)` 代表存在性 `seg_model_exists` 与固定骨架归约 `seg_model_reduction`
+三条定理的证明。
+-/
+
+27
+/-! ## 辅助定义 -/
+
+29
+/-- 段表的方向与来源骨架：逐段取（方向，来源跨度）。 -/
+def segShape (xs : List (Seg P)) 
+32
+/-- 一段的四个价格，依次是值域低点、值域高点、入口价、出口价。 -/
+def segPrice (s : Seg P) : Fin 4 → P
+  | 0 => s.range.lo
+  | 1 => s.range.hi
+  | 2 => s.entry
+  | 3 => s.exit
+
+/-- 两张段表端点序型相同：方向与来源骨架相同，且任取两个下标与两个价格位置，比较的结果相同。 -/
+def SameSegOrderType (xs : List (Seg P)) (ys : List (Seg Q)) : Prop 
+39
+/-- 两张段表端点序型相同：方向与来源骨架相同，且任取两个下标与两个价格位置，比较的结果相同。 -/
+def SameSegOrderType (xs : List (Seg P)) (ys : List (Seg Q)) : Prop 
+47
+/-- 小段表经一个严格保序嵌入逐项取像得到原段表。 -/
+def SegImage {m : Nat} (cs : List (Seg (Fin m))) (xs : List (Seg P)) : Prop 
+96
+/-! ## 段表的小模型 -/
+
+98
+/-- 两张段表端点序型相同，当且仅当它们是同一张 `Fin m` 小段表在两个严格保序嵌入下的像，
+其中 `m` 不超过表长的四倍。 -/
+theorem common_seg_model {xs : List (Seg P)} {ys : List (Seg Q)} :
+    SameSegOrderType xs ys ↔
+      ∃ m ≤ 4 * xs.length, ∃ cs : List (Seg (Fin m)),
+        SegImage cs xs ∧ SegImage cs ys 
+156
+/-- 每张段表都有一张 `Fin (4 * xs.length)` 上端点序型相同的段表。 -/
+theorem seg_model_exists (xs : List (Seg P)) :
+    ∃ ys : List (Seg (Fin (4 * xs.length))), SameSegOrderType xs ys 
+173
+/-- 固定方向与来源骨架 `shape`。若对原域中每张骨架为 `shape` 的段表 `xs` 和小格上每张同端点序型的段表 `ys`，
+都有 `Φ xs ↔ φ ys`，且 `φ` 对 `Fin (4 * shape.length)` 上每张骨架为 `shape` 的段表都成立，
+则 `Φ` 对原域中每张骨架为 `shape` 的段表都成立。 -/
+theorem seg_model_reduction (shape : List (Dir × Span))
+    (Φ : List (Seg P) → Prop) (φ : List (Seg (Fin (4 * shape.length))) → Prop)
+    (hΦ : ∀ xs ys, segShape xs = shape → SameSegOrderType xs ys → (Φ xs ↔ φ ys))
+    (hsmall : ∀ ys, segShape ys = shape → φ ys) :
+    ∀ xs, segShape xs = shape → Φ xs 
+PenStateMachineWitnesses.lean
+5
+/-!
+# 笔在线状态转移见证（#2596）
+
+本模块给出 `Chan.Defs.Base.penOnlineState` 在老笔规则与取早破平下的三条具体点价序列见证。
+-/
+
+17
+/-- 点价合并 K 线列 `ps` 追加点价 `p`：整列无包含，老笔规则、取早破平下追加前状态为 `s`、追加后状态为 `t`。 -/
+def jump (ps : List Nat) (p : Nat) (s t : PenOnlineState) : Bool 
+27
+/-- `(1,1)` 追加一根后直接到 `(-1,1)`：点价 `[2,1,2]` 追加 `0`。 -/
+theorem up_extending_to_down_extending :
+    jump [2, 1, 2] 0 ⟨.up, .extending⟩ ⟨.down, .extending⟩ = true 
+32
+/-- `(-1,1)` 追加一根后直接到 `(1,1)`：点价 `[0,1,0]` 追加 `2`。 -/
+theorem down_extending_to_up_extending :
+    jump [0, 1, 0] 2 ⟨.down, .extending⟩ ⟨.up, .extending⟩ = true 
+37
+/-- 新根没有跌破旧底 `0`，状态仍由 `(1,1)` 直接到 `(-1,1)`：点价 `[1,0,1,2,3,4]` 追加 `3`。 -/
+theorem up_extending_to_down_extending_without_break :
+    jump [1, 0, 1, 2, 3, 4] 3 ⟨.up, .extending⟩ ⟨.down, .extending⟩ = true 
+PenTransitionCounterexamples.lean
+11
+/-- 每对为点价与极值下标，列表含追加的末根。 -/
+def formingData : List (Nat × Nat) 
+16
+/-- 每对为点价与极值下标，列表含追加的末根。 -/
+def extendingData : List (Nat × Nat) 
+22
+/-- 来源跨度都取 `[0,0]`，极值下标取数据里给的数；这样的合并 K 线不是任何原始 K 线列规范化的输出。
+`dual` 为真时把价格 `v` 换成 `8 - v`，下标不变。 -/
+def mkBars (dual : Bool) (xs : List (Nat × Nat)) : List (MergedBar Nat) 
+29
+/-- 对任意无包含的合并 K 线列全称的转移禁格：前状态为 `s` 时，追加一根之后的状态不是 `t`。 -/
+def ExcludedOnFreeInputs (s t : PenOnlineState) : Prop 
+63
+/-! ## 以原始 K 线为时钟的反例 -/
+
+65
+/-- 七根原始 K 线的（低，高）。 -/
+def word : List (Nat × Nat) 
+69
+/-- 由（低，高）造原始 K 线；`dual` 为真时把价格 `v` 换成 `6 - v`。 -/
+def rawBar (dual : Bool) (q : Nat × Nat) : Bar Nat 
+74
+/-- 原始 K 线列的规范化输出；初始包含方向在 `dual` 为真时取向上，否则取向下。 -/
+def norm (dual : Bool) (xs : List (Nat × Nat)) 
+78
+/-- 在分型区间不重合的新笔规则、取早破平下读规范化输出的笔状态。 -/
+def obs (dual : Bool) (xs : List (Nat × Nat)) 
+82
+/-- 追加一根原始 K 线 `(1,6)`，状态由 `(1,1)` 变为 `(-1,0)`。 -/
+theorem tick_up_extending_cex :
+    obs false word = some ⟨.up,.extending⟩ ∧
+    obs false (word ++ [(1,6)]) = some ⟨.down,.forming⟩ 
+87
+/-- 上一条的价格对偶：追加一根原始 K 线后，状态由 `(-1,1)` 变为 `(1,0)`。 -/
+theorem tick_down_extending_cex :
+    obs true word = some ⟨.down,.extending⟩ ∧
+    obs true (word ++ [(1,6)]) = some ⟨.up,.forming⟩ 
+RhythmWitnesses.lean
+71
+/-- 在具体分解 `buyFail`、`buyDone`（深度 0）与 `sellFail`、`sellDone`（深度 1）上，核验观察起点 8 处的一类买卖点、切点 13 或 14 处的第三类或类第三类买卖点，以及切点 12、13、14 处的构造结局、`inConstruction` 与三阶段读数。 -/
+theorem handBoundaries :
+    firstPoint buyFail j .up 8 = true ∧ isPseudoThirdSell buyFail 13 = true ∧
+    rhythmAt? buyFail j 12 = some .bottom ∧
+    inConstruction buyFail j .up 13 = false ∧
+    constructionOutcome? buyFail j .up 13 = some .failed ∧
+    firstPoint buyDone j .up 8 = true ∧ isPseudoThirdBuy buyDone 14 = true ∧
+    rhythmAt? buyDone j 13 = some .bottom ∧
+    constructionOutcome? buyDone j .up 14 = some .completed ∧
+    rhythmAt? buyDone j 14 = some .middle ∧
+    firstPoint sellFail j .down 8 = true ∧ isThirdBuy sellFail 13 = true ∧
+    rhythmAt? sellFail j 12 = some .top ∧
+    constructionOutcome? sellFail j .down 13 = some .failed ∧
+    firstPoint sellDone j .down 8 = true ∧ isThirdSell sellDone 14 = true ∧
+    constructionOutcome? sellDone j .down 14 = some .completed 
+89
+/-- 在价格列 `[12, 14, 12, 14, 6, 8, 6, 8, 1, 3, 2, 4, 2, 5, 4]` 的深度 0 分解上，观察起点取 0（`fromZero`）时切点 8 处 `rhythmAt?` 为 `none`，观察起点取 8（`buyDone`）时切点 8 处 `rhythmAt?` 为 `some .bottom`。 -/
+theorem fixedOrigin :
+    rhythmAt? fromZero j 8 = none ∧
+    rhythmAt? buyDone j 8 = some .bottom 
+94
+/-- 在具体分解 `buyDone` 与 `fromZero` 上，核验切点 7 和 15 无构造结局与阶段、`buyDone` 卖侧切点 8 无结局且 `inConstruction` 为 `false`、`fromZero` 起点 0 买侧非一类点且 `inConstruction` 为 `false`，以及 `buyDone` 切点 11 尚无新枢仍为 `forming`、切点 12 已有新枢且切点 14 不在构造过程中。 -/
+theorem guards :
+    constructionOutcome? buyDone j .up 7 = none ∧
+    constructionOutcome? buyDone j .up 15 = none ∧
+    constructionOutcome? buyDone j .down 8 = none ∧
+    rhythmAt? buyDone j 7 = none ∧ rhythmAt? buyDone j 15 = none ∧
+    inConstruction buyDone j .down 8 = false ∧
+    firstPoint fromZero j .up 0 = false ∧ inConstruction fromZero j .up 0 = false ∧
+    buyDone.recent 8 11 = none ∧ constructionOutcome? buyDone j .up 11 = some .forming ∧
+    (buyDone.recent 8 12).isSome ∧ inConstruction buyDone j .up 14 = false 
+108
+/-- 在价格列 `[12, 14, 12, 14, 6, 8, 6, 8, 1, 3, 2, 4, 2, 5, 3]` 的深度 0 分解 `touchDec` 上，切点 14 处 `phaseAt` 为 `some .oscillation`、`isPseudoThirdBuy` 为 `false` 且买侧 `constructionOutcome?` 为 `some .forming`。 -/
+theorem strictTouch :
+    phaseAt touchDec 14 = some .oscillation ∧ isPseudoThirdBuy touchDec 14 = false ∧
+    constructionOutcome? touchDec j .up 14 = some .forming 

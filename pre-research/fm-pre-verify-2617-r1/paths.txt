@@ -1,0 +1,8 @@
+A	formal_math/Chan/Proofs/AltBasics.lean
+A	formal_math/Chan/Proofs/PenStateMachine.lean
+A	formal_math/Chan/Proofs/RhythmBasics.lean
+A	formal_math/Chan/Proofs/RhythmBlindDraft.lean
+A	formal_math/Chan/Proofs/SmallModelSegs.lean
+A	formal_math/ChanTest/PenStateMachineWitnesses.lean
+A	formal_math/ChanTest/PenTransitionCounterexamples.lean
+A	formal_math/ChanTest/RhythmWitnesses.lean

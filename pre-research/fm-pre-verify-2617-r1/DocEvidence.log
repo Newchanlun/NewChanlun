@@ -1,0 +1,10 @@
+Chan.Proofs.RhythmBlindDraft.inducedThird.{u} {P : Type u} [LinearOrder P] (d : Decomposition P) (side : Dir)
+  (cut : ℕ) : Bool
+Chan.Proofs.RhythmBlindDraft.outcomeEq.{u} {P : Type u} [LinearOrder P] (d : Decomposition P) (j : StrengthJudge P)
+  (s : Dir) (k : ℕ) :
+  Option.map Chan.Proofs.RhythmBlindDraft.outF (Chan.Proofs.RhythmBlindDraft.constructionOutcome? d j s k) =
+    constructionOutcome? d j s k
+Chan.Proofs.RhythmBlindDraft.insideEq.{u} {P : Type u} [LinearOrder P] (d : Decomposition P) (j : StrengthJudge P)
+  (s : Dir) (k : ℕ) : Chan.Proofs.RhythmBlindDraft.inConstruction d j s k = inConstruction d j s k
+Chan.Proofs.RhythmBlindDraft.rhythmEq.{u} {P : Type u} [LinearOrder P] (d : Decomposition P) (j : StrengthJudge P)
+  (k : ℕ) : Option.map Chan.Proofs.RhythmBlindDraft.rhF (Chan.Proofs.RhythmBlindDraft.rhythmAt? d j k) = rhythmAt? d j k

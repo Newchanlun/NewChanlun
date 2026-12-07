@@ -1,0 +1,11 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Universe.lean:7:8: warning: declaration uses `sorry`
+@audit_frozen.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P] (xs : List.{u_1} (Seg.{u_1} P))
+  (f : Seg.{u_1} P → Span),
+  List.IsChain.{u_1} (fun a b => Ne.{1} (Seg.dir.{u_1} a) (Seg.dir.{u_1} b)) xs →
+    List.IsChain.{u_1} (fun a b => Ne.{1} (Seg.dir.{u_1} a) (Seg.dir.{u_1} b))
+      (List.map.{u_1, u_1} (fun s => Seg.withSource.{u_1} s (f s)) xs)
+@withSource_alternating.{u_1} : ∀ {P : Type u_1} [inst : LinearOrder.{u_1} P] (xs : List.{u_1} (Seg.{u_1} P))
+  (f : Seg.{u_1} P → Span),
+  List.IsChain.{u_1} (fun a b => Ne.{1} (Seg.dir.{u_1} a) (Seg.dir.{u_1} b)) xs →
+    List.IsChain.{u_1} (fun a b => Ne.{1} (Seg.dir.{u_1} a) (Seg.dir.{u_1} b))
+      (List.map.{u_1, u_1} (fun s => Seg.withSource.{u_1} s (f s)) xs)

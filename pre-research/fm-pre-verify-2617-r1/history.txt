@@ -1,0 +1,12 @@
+08ad0bd9a5d5b9f4715118aea6b5d70f91cb2170 fac504ae43bd7b9a6fbcc3626af408057060800e A	formal_math/Chan/Proofs/RhythmBasics.lean; A	formal_math/Chan/Proofs/RhythmBlindDraft.lean; A	formal_math/ChanTest/RhythmWitnesses.lean
+61da22a39a8492340627b3bb25252313ef024dc5 1fa5d67b0600deba03d70e10d06611177896d3ac A	formal_math/Chan/Proofs/PenStateMachine.lean; A	formal_math/ChanTest/PenStateMachineWitnesses.lean; A	formal_math/ChanTest/PenTransitionCounterexamples.lean
+bd8606aef5cdddbf4a59b7ff8ee536c75dc7cb25 ff8774d7ee4968f1f6c398a8f7497015e61a666e A	formal_math/Chan/Proofs/SmallModelSegs.lean
+34296f54473ccb56404039c1e7aad19c35cfb857 cb0ec6e42f9bed5ec8bceda162e27bd080325c53 A	formal_math/Chan/Proofs/AltBasics.lean
+1	1	formal_math/Chan/Proofs/AltBasics.lean
+diff --git a/formal_math/Chan/Proofs/AltBasics.lean b/formal_math/Chan/Proofs/AltBasics.lean
+index 0315a7a..a7ef7e4 100644
+--- a/formal_math/Chan/Proofs/AltBasics.lean
++++ b/formal_math/Chan/Proofs/AltBasics.lean
+@@ -38 +38 @@ public section
+-theorem dir_flip_flip (d : Dir) : d.flip.flip = d := by
++private theorem dir_flip_flip (d : Dir) : d.flip.flip = d := by

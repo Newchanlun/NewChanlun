@@ -1,0 +1,182 @@
+相同 Chan.Proofs.AltBasics.Seg.withSource true
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:44:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.dir_flip_ne false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:48:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.dir_ne_iff_eq_flip false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:52:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.span_join_comm false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:56:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.span_join_self false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:60:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.span_join_covers false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:66:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.dualSeg_dualSeg false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:70:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.dualSeg_priceDir? false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:75:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.seg_mapEmb_priceDir? false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:80:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.seg_mapEmb_id false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:84:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.seg_mapEmb_comp false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:89:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.seg_mapEmb_dualSeg false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:94:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.dualSeg_zigStart false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:99:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.dualSeg_zigEnd false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:104:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.seg_mapEmb_zigStart false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:109:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.seg_mapEmb_zigEnd false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:114:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.altSeq_ext false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:118:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.dualAltSeq_length false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:123:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.altSeq_mapEmb_length false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:128:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.dualAltSeq_dualAltSeq false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:133:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.altSeq_mapEmb_dualAltSeq false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:138:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.altSeq_adjacent_dir false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:143:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.altSeq_dir_eq_iff_parity false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:149:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.withSource_dir false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:153:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.withSource_range false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:158:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.withSource_priceDir? false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:163:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.withSource_zig false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:168:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.withSource_alternating false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:174:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.withSource_joined false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:181:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigStart_mem_range false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:186:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigEnd_mem_range false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:191:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigzag_adjacent_overlaps false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:197:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigzag_triple_bounds false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:205:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:212:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff_up false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:219:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigzag_triple_overlaps_iff_down false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:226:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.nonzigzag_endpoint_criterion_fails false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:237:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigzag_canSeed_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:245:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.zigzag_thirdEvent_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:254:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.AltBasics.reindex_source_chronology_and_shape false
+相同 Chan.Proofs.PenStateMachine.allowed091 true
+相同 Chan.Proofs.PenStateMachine.oneEvent091 true
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:297:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.code_injective false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:301:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.code_mem false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:306:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.code_surjective_on false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:312:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.state_cases false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:318:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.state_reachable false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:324:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.state_persists false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:331:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.transition_allowed091 false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:339:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.transition_from_up_extending false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:347:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.transition_from_down_extending false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:355:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.transition_realized false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:370:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.transition_from_up_forming_normalized false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:379:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.transition_from_down_forming_normalized false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:388:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.transition_from_up_extending_not_down_forming_normalized false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:397:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.PenStateMachine.transition_from_down_extending_not_up_forming_normalized false
+相同 Chan.Proofs.RhythmBasics.rhythmStep true
+相同 Chan.Proofs.RhythmBasics.thirdOn true
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:433:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.constructionOutcome?_eq_none_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:440:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.constructionOutcome?_origin false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:446:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.constructionOutcome?_settled false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:454:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.inConstruction_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:461:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.inConstruction_of_le false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:468:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.completed_imp_third false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:475:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.failed_imp_third false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:482:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.constructionOutcome?_sides_exclusive false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:489:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythmAt?_eq_bottom_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:494:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythmAt?_eq_top_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:499:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythmAt?_eq_middle_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:506:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythmAt?_eq_none_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:513:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythmAt?_origin_bottom_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:518:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythmAt?_origin_top_iff false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:523:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythmAt?_isSome_of_le false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:529:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythm_step false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:535:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.RhythmBasics.rhythm_middle_absorbing false
+相同 Chan.Proofs.SmallModelSegs.segShape true
+相同 Chan.Proofs.SmallModelSegs.segPrice true
+相同 Chan.Proofs.SmallModelSegs.SameSegOrderType true
+相同 Chan.Proofs.SmallModelSegs.SegImage true
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:577:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.SmallModelSegs.common_seg_model false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:584:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.SmallModelSegs.seg_model_exists false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:589:8: warning: declaration uses `sorry`
+相同 Chan.Proofs.SmallModelSegs.seg_model_reduction false
+相同 ChanTest.PenStateMachineWitnesses.jump true
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:614:8: warning: declaration uses `sorry`
+相同 ChanTest.PenStateMachineWitnesses.up_extending_to_down_extending false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:619:8: warning: declaration uses `sorry`
+相同 ChanTest.PenStateMachineWitnesses.down_extending_to_up_extending false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:624:8: warning: declaration uses `sorry`
+相同 ChanTest.PenStateMachineWitnesses.up_extending_to_down_extending_without_break false
+相同 ChanTest.PenTransitionCounterexamples.formingData true
+相同 ChanTest.PenTransitionCounterexamples.extendingData true
+相同 ChanTest.PenTransitionCounterexamples.mkBars true
+相同 ChanTest.PenTransitionCounterexamples.ExcludedOnFreeInputs true
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:663:8: warning: declaration uses `sorry`
+相同 ChanTest.PenTransitionCounterexamples.disproof_transition_from_up_forming false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:668:8: warning: declaration uses `sorry`
+相同 ChanTest.PenTransitionCounterexamples.disproof_transition_from_down_forming false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:673:8: warning: declaration uses `sorry`
+相同 ChanTest.PenTransitionCounterexamples.disproof_transition_from_up_extending_not_down_forming false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:678:8: warning: declaration uses `sorry`
+相同 ChanTest.PenTransitionCounterexamples.disproof_transition_from_down_extending_not_up_forming false
+相同 ChanTest.PenTransitionCounterexamples.word true
+相同 ChanTest.PenTransitionCounterexamples.rawBar true
+相同 ChanTest.PenTransitionCounterexamples.norm true
+相同 ChanTest.PenTransitionCounterexamples.obs true
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:704:8: warning: declaration uses `sorry`
+相同 ChanTest.PenTransitionCounterexamples.tick_up_extending_cex false
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2617-r1/Types.lean:710:8: warning: declaration uses `sorry`
+相同 ChanTest.PenTransitionCounterexamples.tick_down_extending_cex false

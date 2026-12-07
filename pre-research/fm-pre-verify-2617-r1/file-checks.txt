@@ -1,0 +1,15 @@
+Hands Counter({'def': 13, 'theorem': 4})
+Collide Counter({'def': 9, 'theorem': 7, 'inductive': 2})
+Fm15BFrozen.lean 30b6217014c9e82e969e0062aac2a3c647a2b2f2432fe1261ef29f548edc27f0
+Fm14BFrozen.lean 5d579f4cd29df8efead4337718aa668cbe0845dccce13a6a826ad26cd7534820
+Fm2596PenFrozen.lean 09fd1176fefd6410dc880140078fe4c7c8160ef44c4585a4736b2b2e9574dec6
+Fm2596PenWitnesses.lean 1ac728715908f01505fe4cb20beca393a5afd3082320fc609bd745547c940962
+Fm2596PenR2Frozen.lean 29b3a7cec613dff7cc9d1c0fcbf60db293d488b532b5a30903149c77dcf71630
+Fm2596PenR2Witnesses.lean 394c8704773dba46391c16ae16005267c0b955815e21c3a30ce0f28df4389ec9
+Fm2596RhythmFrozen.lean 91aaaf80718d126a0284add7d72f5789d079a927e61caf3d39ae652e2ab6cd43
+RhythmWitnesses.lean 11 set_option maxRecDepth 16384
+RhythmWitnesses.lean 85 constructionOutcome? sellDone j .down 14 = some .completed := by decide +kernel
+RhythmWitnesses.lean 103 (buyDone.recent 8 12).isSome ∧ inConstruction buyDone j .up 14 = false := by decide +kernel
+RhythmWitnesses.lean 111 constructionOutcome? touchDec j .up 14 = some .forming := by decide +kernel
+公理 93 {'propext', 'Classical.choice', 'Quot.sound'}
+无依赖 6
