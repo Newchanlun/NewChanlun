@@ -29,7 +29,7 @@ theorem chosenSpec (p : Pol) (d : Decomposition P) (j : StrengthJudge P) (c : Na
     | none => simp [hl] at h
     | some last =>
       refine ⟨by omega,last,rfl,?_⟩
-      rw [hl] at h
+      simp only [hl] at h
       cases p
       · change some ((es.filter (active d j c)).head?.getD last) = some q at h
         cases hh : (es.filter (active d j c)).head? with

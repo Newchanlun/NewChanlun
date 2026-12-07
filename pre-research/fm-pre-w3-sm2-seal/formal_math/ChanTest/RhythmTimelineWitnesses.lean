@@ -8,14 +8,20 @@ open ChanTest.RhythmWitnesses
 set_option maxRecDepth 65536
 set_option maxHeartbeats 10000000
 
+/-- 24 段的价格路径，末五段接在第二个完成块后面。 -/
 def xs := segs [32,34,32,34,26,28,26,28,21,24,22,24,22,28,24,32,30,32,30,36,
   33,35,33,37,36]
+/-- 中枢覆盖窗的起止下标。 -/
 def windows := [(0,3),(4,7),(9,13),(15,18),(19,23)]
+/-- 从价格段和覆盖窗构造中枢表。 -/
 def zs := windows.filterMap fun (i,k) => Center.window? xs i k
+/-- 止于 8 的第一块，含头两个中枢。 -/
 def f : Finished xs :=
   ⟨0,8,by decide,zs.take 2,by decide,by decide,by decide⟩
+/-- 止于 19 的第二块，含第三、第四个中枢。 -/
 def g : Finished xs :=
   ⟨8,19,by decide,(zs.drop 2).take 2,by decide,by decide,by decide⟩
+/-- 仅为这两个完成块提供秩零证书的规则。 -/
 def rr : BlockRule.{0} where
   rank _ _ _ i k := if (i,k) == (0,8) || (i,k) == (8,19) then some 0 else none
   confirmed _ _ _ _ _ := false
@@ -48,11 +54,12 @@ theorem settledOverOlder :
   decide +kernel
 
 /-- 在此有限分解上，8 的首枢起于 9，切点 18 时已被起于 15 的枢替换。
-从 8 到末尾的每个有效切点，旧构造均没有结局。 -/
+从 18 到末尾首枢没有再成为最近枢；从 8 到末尾旧构造均没有结局。 -/
 theorem stranded :
     extended.steps.length = 24 ∧
     ((extended.recent 8 12).map (·.start)) = some 9 ∧
     ((extended.recent 8 18).map (·.start)) = some 15 ∧
+    (List.range 7).all (fun n => ((extended.recent 8 (18+n)).map (·.start)) != some 9) = true ∧
     (List.range 17).all (fun n => outcome 8 .up (8+n) == some .forming) = true := by
   decide +kernel
 
