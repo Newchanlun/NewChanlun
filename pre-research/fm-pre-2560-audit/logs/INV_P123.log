@@ -1,0 +1,4 @@
+'Fm2560.inv_p1_stack_bottom_kind' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv_p2_stack_bottom_monotone_replace' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv_p3_penPivots_has_global_best' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv_p3_penPivots_has_global_extreme' depends on axioms: [propext, Quot.sound]

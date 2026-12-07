@@ -1,0 +1,7 @@
+'Fm2560.inv2_penPivots_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv2_parsePens_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv2_penOnlineState_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.validPenDecompOld_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv2_validPenDecomp_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.klineNormalize_dual' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv2_parsePens_klineNormalize_dual' depends on axioms: [propext, Quot.sound]

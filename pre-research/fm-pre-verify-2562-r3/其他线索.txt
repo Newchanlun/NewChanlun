@@ -1,0 +1,30 @@
+formal_math/Chan/Audit/Math/LiteralRefutations.lean	25	本反例只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件。
+formal_math/Chan/Audit/Math/LiteralRefutations.lean	292	本反例只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件。
+formal_math/Chan/Defs/Base/Pen.lean	126	等值候选先保留（077:54）；只有严格更优才反证已有端点（077:42），因此默认取早。
+formal_math/Chan/Defs/Base/Segment.lean	149	有缺口同笔先判分型的设计参考第 81 课中读者所写的图例判断（`081:20`）及作者认可回应（`081:22`、`081:24`），该图例不等于全部算法的原句；起价并列回查 `base` 与完整研究及独审见 #2474。
+formal_math/Chan/Defs/Base/Segment.lean	315	`079:60` 仅证 34 与 56 的具体并入动作；游标定位、冻结传递与起价并列回查 `base` 为本实现选择（研究与独审见 #2474）。
+formal_math/Chan/Defs/Base/Segment.lean	330	`079:64` 仅证 9-10 并入 7-8 的具体动作，不是端点等号或并入次数的公理；闭包含取法依据正文对区间包含关系本身的规定（`062:28`、`065:18`、`065:26`），从特征元素的包含推及改笔表时端点相等亦并入是一步推论与实现选择（研究与独审见 #2474）。
+formal_math/Chan/Defs/Level/SameLevelSearchLead.lean	15	`sameLevelRule` 在目标层只验 `[i, i + 3)` 是否成核。首三段不成核时前导段归谁，所核原文没有规定（#2487），两条规则并列保留。`033:24` 把 a 看成围绕 A 的波动，是与本实例相容的一种说法，不是对它的规定。
+formal_math/Chan/Defs/Signal/Points.lean	165	第 20 课本条字面与 #2295 分叉 4 相反，主线按下列第 54 课第 24 行的严格不等号。
+formal_math/Chan/Proofs/CanonicalTowerExistence.lean	583	规格边界见证一用规则：1 段即合法，故意违背接口律的 `seeded` 三段成核条款。
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	162	命题 1（严版）。`docs/chanlun/text/blog/020-第20课.md:44` 关于连续同级别中枢的论述是提出此判据的背景。
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	180	命题 2（离开下标上界）。`docs/chanlun/text/blog/020-第20课.md:62` 讨论的是第三类买卖点的首次回调或回抽。
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	213	命题 6（离开下标下界）。`docs/chanlun/text/blog/061-第61课.md:44` 的五段要求针对第三类买卖点。
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	219	命题 7（同侧扩展）。`docs/chanlun/text/blog/020-第20课.md:56` 的正文讨论延伸，
+formal_math/Chan/Proofs/Fm10bExpandBranch.lean	220	`docs/chanlun/text/blog/020-第20课.md:58` 的正文讨论前后中枢的关系。
+formal_math/ChanExplore.lean	47	| 外包线吞掉最高价 | `n=3, k=8`：10,371 / 46,656，16.23 ms | `n=3, k=3`：111 / 216，0.18 ms |
+formal_math/ChanExplore.lean	48	| 外包线吞掉最高价，且仍有顶分型 | `n=4, k=8`：10,371 / 1,679,616，12.01 ms | `n=4, k=3`：111 / 1,296，0.15 ms |
+formal_math/ChanExplore.lean	49	| 三段首尾相接而公共部分为空 | `n=3, k=8`：1,421 / 46,656，0.87 ms | `n=3, k=4`：139 / 1,000，0.10 ms |
+formal_math/ChanExplore.lean	98	for n in [:4] do
+formal_math/ChanExplore.lean	100	for n in [:5] do
+formal_math/ChanExplore.lean	102	for k in [:4] do
+formal_math/ChanExplore.lean	106	for n in [:4] do
+formal_math/ChanExplore.lean	108	for k in [:8] do
+formal_math/ChanTest/CleanSplitWitnesses.lean	10	1. `ChanTest.CleanSplitWitnesses.witness_shortest_l0_diff9`：9 段共端交替底层分歧见证
+formal_math/ChanTest/CleanSplitWitnesses.lean	14	2. `ChanTest.CleanSplitWitnesses.witness_shortest_l1_diff13`：13 段共端交替底层分歧见证
+formal_math/ChanTest/CleanSplitWitnesses.lean	20	4. `ChanTest.CleanSplitWitnesses.witness_upper_window9_not_nineAt`：9 段非共端一般段列上九段同核
+formal_math/ChanTest/CleanSplitWitnesses.lean	27	6. `ChanTest.CleanSplitWitnesses.witness_over_nine_restart`：12 段、15 段、18 段连续 0 与 1 震荡
+formal_math/ChanTest/CleanSplitWitnesses.lean	371	并从位置 9 重新起算：12 段与 15 段规范塔切点表均为 `[[0, 3, 6, 9]]`（不在 12、15 处续切），
+formal_math/ChanTest/SegLandCases.lean	55	第 79 课五格（实画两图：79_upper、79_lower；正文讨论改图：79_lower_mod；派生两格：79_upper_nt1、79_upper_nt2）
+formal_math/ChanTest/SegLandCases.lean	62	第 81 课图一九格（实画：81_1a；正文讨论改图：81_1d、81_1g；派生六格：b、c、e、f、h、i）
+formal_math/ChanTest/SegLandCases.lean	73	第 81 课图二九格（实画：81_2a；正文讨论改图：81_2d、81_2g；派生六格：b、c、e、f、h、i）

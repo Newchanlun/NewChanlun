@@ -1,0 +1,8 @@
+'Fm2560.inv1_sublist' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_isChain_validPenPair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_nonempty_of_scan_nonempty' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv1_chainUndominated' depends on axioms: [propext, Quot.sound]
+'Fm2560.inv1_choicesSaturated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_validPenDecomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_validPenDecompOld' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.inv1_parsePens_length_eq' depends on axioms: [propext, Classical.choice, Quot.sound]

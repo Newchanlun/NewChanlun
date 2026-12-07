@@ -1,0 +1,3 @@
+'Fm2560.tu12_r10_unique_decomp_any_rule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.item5_tu12_unique_decomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.item6_r10_unique_decomp_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]

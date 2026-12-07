@@ -1,0 +1,247 @@
+theorem Fm2560.r5_penPivots_budget_sufficient.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  have allPivots := Chan.Defs.Base.scanLocalFractals bars;
+  have edge := fun a b => Decidable.decide (Chan.Defs.Base.ValidPenPair r bars a b);
+  Chan.Defs.Base.penPivots.penRepair tie edge allPivots Option.none (Chan.Defs.Base.penPivots r bars tie) =
+    Option.none :=
+⋯
+'Fm2560.r5_penPivots_budget_sufficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.r5_saturatePivots_reaches_fixpoint.{u} : ∀ {P : Type u} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  have allPivots := Chan.Defs.Base.scanLocalFractals bars;
+  have edge := fun a b => Decidable.decide (Chan.Defs.Base.ValidPenPair r bars a b);
+  have init :=
+    (Option.map (fun c => (c.first.1 :: c.first.2).reverse)
+          (List.foldl (Chan.Defs.Base.penPivots.stepPivots edge) [] allPivots).head?).getD
+      [];
+  have out := Chan.Defs.Base.penPivots.saturatePivots tie edge allPivots (2 * allPivots.length ^ 2 + 1) init;
+  Chan.Defs.Base.penPivots.penRepair tie edge allPivots Option.none out = Option.none :=
+⋯
+'Fm2560.r5_saturatePivots_reaches_fixpoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.penPivots_choicesSaturated.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.penChoicesSaturated r bars (Chan.Defs.Base.scanLocalFractals bars) Option.none
+      (Chan.Defs.Base.penPivots r bars tie) =
+    Bool.true :=
+⋯
+'Fm2560.penPivots_choicesSaturated' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.inv1_sublist.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  (Chan.Defs.Base.penPivots r bars tie).Sublist (Chan.Defs.Base.scanLocalFractals bars) :=
+⋯
+'Fm2560.inv1_sublist' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.inv1_isChain_validPenPair.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  List.IsChain (Chan.Defs.Base.ValidPenPair r bars) (Chan.Defs.Base.penPivots r bars tie) :=
+⋯
+'Fm2560.inv1_isChain_validPenPair' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.inv1_nonempty_of_scan_nonempty.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  (Chan.Defs.Base.penPivots r bars tie).isEmpty = Bool.true →
+    (Chan.Defs.Base.scanLocalFractals bars).isEmpty = Bool.true :=
+⋯
+'Fm2560.inv1_nonempty_of_scan_nonempty' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv1_chainUndominated.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.penChainUndominated r bars (Chan.Defs.Base.scanLocalFractals bars)
+      (Chan.Defs.Base.penPivots r bars tie) =
+    Bool.true :=
+⋯
+'Fm2560.inv1_chainUndominated' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv1_choicesSaturated.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.penChoicesSaturated r bars (Chan.Defs.Base.scanLocalFractals bars) Option.none
+      (Chan.Defs.Base.penPivots r bars tie) =
+    Bool.true :=
+⋯
+'Fm2560.inv1_choicesSaturated' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.inv1_validPenDecomp.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.ValidPenDecomp r bars (Chan.Defs.Base.penPivots r bars tie) :=
+⋯
+'Fm2560.inv1_validPenDecomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.inv1_validPenDecompOld.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Fm2560.ValidPenDecompOld r bars (Chan.Defs.Base.penPivots r bars tie) :=
+⋯
+'Fm2560.inv1_validPenDecompOld' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.inv1_parsePens_length_eq.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  (Chan.Defs.Base.parsePens r bars tie).length = (Chan.Defs.Base.penPivots r bars tie).length - 1 :=
+⋯
+'Fm2560.inv1_parsePens_length_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.inv2_penPivots_dual.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.penPivots r (List.map Fm2560.dualMergedBar bars) tie =
+    List.map Fm2560.dualLocalFractal (Chan.Defs.Base.penPivots r bars tie) :=
+⋯
+'Fm2560.inv2_penPivots_dual' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv2_parsePens_dual.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.parsePens r (List.map Fm2560.dualMergedBar bars) tie =
+    List.map Fm2560.dualPen (Chan.Defs.Base.parsePens r bars tie) :=
+⋯
+'Fm2560.inv2_parsePens_dual' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv2_penOnlineState_dual.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.penOnlineState r (List.map Fm2560.dualMergedBar bars) tie =
+    Option.map Fm2560.dualOnlineState (Chan.Defs.Base.penOnlineState r bars tie) :=
+⋯
+'Fm2560.inv2_penOnlineState_dual' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.validPenDecompOld_dual.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P)) (xs : List (Chan.Defs.Base.LocalFractal P)),
+  Fm2560.ValidPenDecompOld r (List.map Fm2560.dualMergedBar bars) (List.map Fm2560.dualLocalFractal xs) ↔
+    Fm2560.ValidPenDecompOld r bars xs :=
+⋯
+'Fm2560.validPenDecompOld_dual' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv2_validPenDecomp_dual.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P)) (xs : List (Chan.Defs.Base.LocalFractal P)),
+  Chan.Defs.Base.ValidPenDecomp r (List.map Fm2560.dualMergedBar bars) (List.map Fm2560.dualLocalFractal xs) ↔
+    Chan.Defs.Base.ValidPenDecomp r bars xs :=
+⋯
+'Fm2560.inv2_validPenDecomp_dual' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.klineNormalize_dual.{u} : ∀ {P : Type u} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (xs : List (Chan.Defs.Order.Bar P)),
+  Chan.Defs.Base.klineNormalize { initial := policy.initial.flip } (List.map Chan.Defs.Path.dualBar xs) =
+    List.map Fm2560.dualMergedBar (Chan.Defs.Base.klineNormalize policy xs) :=
+⋯
+'Fm2560.klineNormalize_dual' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv2_parsePens_klineNormalize_dual.{u} : ∀ {P : Type u} [inst : LinearOrder P]
+  (policy : Chan.Defs.Base.InitIncludePolicy) (r : Chan.Defs.Base.PenRule) (xs : List (Chan.Defs.Order.Bar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.parsePens r
+      (Chan.Defs.Base.klineNormalize { initial := policy.initial.flip } (List.map Chan.Defs.Path.dualBar xs)) tie =
+    List.map Fm2560.dualPen (Chan.Defs.Base.parsePens r (Chan.Defs.Base.klineNormalize policy xs) tie) :=
+⋯
+'Fm2560.inv2_parsePens_klineNormalize_dual' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv_p1_stack_bottom_kind.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P)) {f0 : Chan.Defs.Base.LocalFractal P}
+  {fs : List (Chan.Defs.Base.LocalFractal P)},
+  Chan.Defs.Base.scanLocalFractals bars = f0 :: fs →
+    have edge := fun a b => Decidable.decide (Chan.Defs.Base.ValidPenPair r bars a b);
+    have st := List.foldl (Chan.Defs.Base.penPivots.stepPivots edge) [] (Chan.Defs.Base.scanLocalFractals bars);
+    ∃ (hne : st ≠ []), (st.getLast hne).first.1.kind = f0.kind :=
+⋯
+'Fm2560.inv_p1_stack_bottom_kind' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv_p2_stack_bottom_monotone_replace.{u} : ∀ {P : Type u} [inst : LinearOrder P]
+  (edge : Chan.Defs.Base.LocalFractal P → Chan.Defs.Base.LocalFractal P → Bool) (k0 : Chan.Defs.Base.FractalKind)
+  (st : List (Chan.Defs.Base.PenPivotCluster P)) (x : Chan.Defs.Base.LocalFractal P) (hst : Fm2560.StackPolInv k0 st),
+  have st' := Chan.Defs.Base.penPivots.stepPivots edge st x;
+  ∃ (hst' : Fm2560.StackPolInv k0 st'),
+    (st'.getLast ⋯).first.1 = (st.getLast ⋯).first.1 ∨
+      (st'.getLast ⋯).first.1 = x ∧
+        x.kind = k0 ∧ Chan.Defs.Base.penPivots.betterExtreme x (st.getLast ⋯).first.1 = Bool.true :=
+⋯
+'Fm2560.inv_p2_stack_bottom_monotone_replace' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv_p3_penPivots_has_global_best.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier)
+  {f0 : Chan.Defs.Base.LocalFractal P} {fs : List (Chan.Defs.Base.LocalFractal P)},
+  Chan.Defs.Base.scanLocalFractals bars = f0 :: fs →
+    ∃ c ∈ Chan.Defs.Base.penPivots r bars tie,
+      c.kind = f0.kind ∧
+        ∀ y ∈ Chan.Defs.Base.scanLocalFractals bars,
+          y.kind = f0.kind → Chan.Defs.Base.penPivots.betterExtreme y c = Bool.false :=
+⋯
+'Fm2560.inv_p3_penPivots_has_global_best' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.inv_p3_penPivots_has_global_extreme.{u} : ∀ {P : Type u} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier)
+  {f0 : Chan.Defs.Base.LocalFractal P} {fs : List (Chan.Defs.Base.LocalFractal P)},
+  Chan.Defs.Base.scanLocalFractals bars = f0 :: fs →
+    ∃ c ∈ Chan.Defs.Base.penPivots r bars tie,
+      c.kind = f0.kind ∧
+        ∀ y ∈ Chan.Defs.Base.scanLocalFractals bars,
+          y.kind = f0.kind →
+            if f0.kind = Chan.Defs.Base.FractalKind.top then y.extreme ≤ c.extreme else c.extreme ≤ y.extreme :=
+⋯
+'Fm2560.inv_p3_penPivots_has_global_extreme' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.tu12_r10_unique_decomp_any_rule.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P)),
+  Chan.Defs.Base.IsInclusionFree bars →
+    List.IsChain (Chan.Defs.Base.ValidPenPair r bars) (Chan.Defs.Base.scanLocalFractals bars) →
+      (∀ (xs : List (Chan.Defs.Base.LocalFractal P)),
+          Fm2560.ValidPenDecompOld r bars xs ↔ xs = Chan.Defs.Base.scanLocalFractals bars) ∧
+        (∀ (xs : List (Chan.Defs.Base.LocalFractal P)),
+            Chan.Defs.Base.ValidPenDecomp r bars xs ↔ xs = Chan.Defs.Base.scanLocalFractals bars) ∧
+          Chan.Defs.Base.ValidPenDecomp r bars (Chan.Defs.Base.scanLocalFractals bars) ∧
+            ∀ (tie : Chan.Defs.Base.PenTiePolicy),
+              Chan.Defs.Base.penPivots r bars tie = Chan.Defs.Base.scanLocalFractals bars :=
+⋯
+'Fm2560.tu12_r10_unique_decomp_any_rule' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.item5_tu12_unique_decomp.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P)),
+  r.requireDisjointFractal = Bool.false →
+    Chan.Defs.Base.IsInclusionFree bars →
+      List.IsChain (Chan.Defs.Base.ValidPenPair r bars) (Chan.Defs.Base.scanLocalFractals bars) →
+        (∀ (xs : List (Chan.Defs.Base.LocalFractal P)),
+            Fm2560.ValidPenDecompOld r bars xs ↔ xs = Chan.Defs.Base.scanLocalFractals bars) ∧
+          Chan.Defs.Base.ValidPenDecomp r bars (Chan.Defs.Base.scanLocalFractals bars) :=
+⋯
+'Fm2560.item5_tu12_unique_decomp' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.item6_r10_unique_decomp_disjoint.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P)),
+  r.requireDisjointFractal = Bool.true →
+    Chan.Defs.Base.IsInclusionFree bars →
+      List.IsChain (Chan.Defs.Base.ValidPenPair r bars) (Chan.Defs.Base.scanLocalFractals bars) →
+        (∀ (xs : List (Chan.Defs.Base.LocalFractal P)),
+            Fm2560.ValidPenDecompOld r bars xs ↔ xs = Chan.Defs.Base.scanLocalFractals bars) ∧
+          (∀ (xs : List (Chan.Defs.Base.LocalFractal P)),
+              Chan.Defs.Base.ValidPenDecomp r bars xs ↔ xs = Chan.Defs.Base.scanLocalFractals bars) ∧
+            Chan.Defs.Base.ValidPenDecomp r bars (Chan.Defs.Base.scanLocalFractals bars) :=
+⋯
+'Fm2560.item6_r10_unique_decomp_disjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.penPivots_eq_nil_iff_scanLocalFractals_eq_nil.{u} : ∀ {P : Type u} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.penPivots r bars tie = [] ↔ Chan.Defs.Base.scanLocalFractals bars = [] :=
+⋯
+'Fm2560.penPivots_eq_nil_iff_scanLocalFractals_eq_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560.penOnlineState_eq_none_iff_penPivots_eq_nil.{u} : ∀ {P : Type u} [inst : LinearOrder P]
+  (r : Chan.Defs.Base.PenRule) (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  Chan.Defs.Base.penOnlineState r bars tie = Option.none ↔ Chan.Defs.Base.penPivots r bars tie = [] :=
+⋯
+'Fm2560.penOnlineState_eq_none_iff_penPivots_eq_nil' depends on axioms: [propext, Quot.sound]
+theorem Fm2560.item7_penOnlineState_none_equiv.{u} : ∀ {P : Type u} [inst : LinearOrder P] (r : Chan.Defs.Base.PenRule)
+  (bars : List (Chan.Defs.Base.MergedBar P))
+  (tie : optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier),
+  (Chan.Defs.Base.penOnlineState r bars tie = Option.none ↔ Chan.Defs.Base.penPivots r bars tie = []) ∧
+    (Chan.Defs.Base.penPivots r bars tie = [] ↔ Chan.Defs.Base.scanLocalFractals bars = []) ∧
+      (Chan.Defs.Base.penOnlineState r bars tie = Option.none ↔ Chan.Defs.Base.scanLocalFractals bars = []) :=
+⋯
+'Fm2560.item7_penOnlineState_none_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem Fm2560Witness.witness_saw7_steps : Fm2560Witness.repairStepsToFixpoint Chan.Defs.Base.oldPenRule
+    Fm2560Witness.exSaw7 Chan.Defs.Base.PenTiePolicy.preferLater =
+  (5, 51, Option.some 2, Bool.true) :=
+⋯
+'Fm2560Witness.witness_saw7_steps' depends on axioms: [propext, Quot.sound]
+theorem Fm2560Witness.witness_saw13_steps : Fm2560Witness.repairStepsToFixpoint Chan.Defs.Base.disjointFractalPenRule
+    Fm2560Witness.exSaw13 Chan.Defs.Base.PenTiePolicy.preferLater =
+  (11, 243, Option.some 5, Bool.true) :=
+⋯
+'Fm2560Witness.witness_saw13_steps' depends on axioms: [propext, Quot.sound]
+theorem Fm2560Witness.witness_climb14_steps : Fm2560Witness.repairStepsToFixpoint Chan.Defs.Base.oldPenRule
+    Fm2560Witness.exClimb14 Chan.Defs.Base.PenTiePolicy.preferLater =
+  (11, 243, Option.some 6, Bool.true) :=
+⋯
+'Fm2560Witness.witness_climb14_steps' depends on axioms: [propext, Quot.sound]
+theorem Fm2560Witness.witness_climb24_steps : Fm2560Witness.repairStepsToFixpoint Chan.Defs.Base.sixBarPenRule
+    Fm2560Witness.exClimb24 Chan.Defs.Base.PenTiePolicy.preferLater =
+  (21, 883, Option.some 14, Bool.true) :=
+⋯
+'Fm2560Witness.witness_climb24_steps' depends on axioms: [propext, Quot.sound]

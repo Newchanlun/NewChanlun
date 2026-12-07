@@ -1,0 +1,88 @@
+'Research2555.firstPointWith_main_eq' depends on axioms: [propext, Quot.sound]
+'Research2555.oscillationPointWith_main_eq' depends on axioms: [propext, Quot.sound]
+'Research2555.confirmedOscBuyWith_main_eq' depends on axioms: [propext, Quot.sound]
+'Research2555.confirmedOscSellWith_main_eq' depends on axioms: [propext, Quot.sound]
+'Research2555.livenessHypWith_main_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Cases.case054_d0_all_agree' depends on axioms: [propext, Quot.sound]
+'Research2555.Cases.case054_d1_all_agree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Cases.case033_d1_all_agree' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.dir_flip_flip' does not depend on any axioms
+'Research2555.Structure.dir_flip_inj' depends on axioms: [propext]
+'Research2555.Structure.readOpen_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readClose_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readPrice_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readOpenClose_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readOpenPrice_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readClosePrice_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.readAllThree_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.oscillationPointWith_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.firstPointWith_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.firstPointNoConnDir_mirror' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.readPriceBiasUp_not_mirror' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.depth0_close_eq_open' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.depth0_openClose_eq_open' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.seg_priceDir?_eq_open_iff' depends on axioms: [propext]
+'Research2555.Structure.segment_toSeg_priceDir?' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.depth0_all_seven_agree_of_aligned' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.depth0_flat_price_ne_open' depends on axioms: [propext, Quot.sound]
+'Research2555.Structure.tower_open_close_iff_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.tower_seam_alternates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.tower_all_seven_agree_on_odd_aligned' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.odd3_zigzag_flat_price_ne_open' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.odd5_zigzag_lead_price_opp_open' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.shortest4_all_three_distinct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.shortest4_open_eq_price_ne_close' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.min_base_len_open_ne_close_block' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Structure.min_base_len_oscillation_open_ne_close' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.sameLevel0_firstPoint_false' depends on axioms: [propext, Quot.sound]
+'Research2555.Reachability.sameLevelSearchLead0_firstPoint_false' depends on axioms: [propext, Quot.sound]
+'Research2555.Reachability.sameLevelSearchLead1_firstPoint_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.sameLevel0_open_eq_close' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.noCap_firstPoint_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.searchLead_zigzag_len4_price_eq_close' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.sameLevel0_osc_flat_9segs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.noCap_osc_13segs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.sameLevelSearchLead0_osc_10segs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Reachability.carryNine_all8_and_cleanSplit_osc_reachable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.carryNine_default_and_cleanSplit_firstPoint_33segs' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Reachability.carryNine_requireEntry_all4_firstPoint_41segs' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.firstPoint_oscillation_disjoint' depends on axioms: [propext, Quot.sound]
+'Research2555.Consistency.oscillation_buy_sell_disjoint' depends on axioms: [propext, Quot.sound]
+'Research2555.Consistency.firstPoint_buy_sell_disjoint' depends on axioms: [propext, Quot.sound]
+'Research2555.Consistency.tower_even_next_open_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Consistency.oscillation_open_blocks_confirmation_on_even' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.oscillation_close_guarantees_confirmation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.firstPoint_leave_open_blocks_rebound_on_even' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.firstPoint_leave_close_guarantees_rebound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2555.Consistency.osc_open_blocks_confirmed_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Consistency.conn_open_price_vs_close_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2555.Consistency.leave_open_vs_divJudge_polarity_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Audit2320.fromTowerClosing' depends on axioms: [propext, Quot.sound]
+'Audit2320.reachableOscillation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2320.ordinaryUnconfirmed' depends on axioms: [propext, Quot.sound]
+'Audit2320.beforeCapUnconfirmed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2320Trend.fromTowerClosing' depends on axioms: [propext, Quot.sound]
+'Audit2320Trend.flipReachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Audit2320Trend.canon' depends on axioms: [propext, Classical.choice, Quot.sound]

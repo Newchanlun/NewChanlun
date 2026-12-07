@@ -1,0 +1,3 @@
+'Fm2560.r5_penPivots_budget_sufficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.r5_saturatePivots_reaches_fixpoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.penPivots_choicesSaturated' depends on axioms: [propext, Classical.choice, Quot.sound]

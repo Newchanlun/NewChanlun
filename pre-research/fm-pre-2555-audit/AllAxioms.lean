@@ -1,0 +1,80 @@
+import Research2555.Defs
+import Research2555.Cases
+import Research2555.Structure
+import Research2555.Reachability
+import Research2555.Consistency
+import build.BaselineReachability
+import build.BaselineReachableTrend
+#print axioms Research2555.firstPointWith_main_eq
+#print axioms Research2555.oscillationPointWith_main_eq
+#print axioms Research2555.confirmedOscBuyWith_main_eq
+#print axioms Research2555.confirmedOscSellWith_main_eq
+#print axioms Research2555.livenessHypWith_main_iff
+#print axioms Research2555.Cases.case054_d0_all_agree
+#print axioms Research2555.Cases.case054_d1_all_agree
+#print axioms Research2555.Cases.case033_d1_all_agree
+#print axioms Research2555.Structure.dir_flip_flip
+#print axioms Research2555.Structure.dir_flip_inj
+#print axioms Research2555.Structure.readOpen_mirror
+#print axioms Research2555.Structure.readClose_mirror
+#print axioms Research2555.Structure.readPrice_mirror
+#print axioms Research2555.Structure.readOpenClose_mirror
+#print axioms Research2555.Structure.readOpenPrice_mirror
+#print axioms Research2555.Structure.readClosePrice_mirror
+#print axioms Research2555.Structure.readAllThree_mirror
+#print axioms Research2555.Structure.oscillationPointWith_mirror
+#print axioms Research2555.Structure.firstPointWith_mirror
+
+#print axioms Research2555.Structure.firstPointNoConnDir_mirror
+
+#print axioms Research2555.Structure.readPriceBiasUp_not_mirror
+#print axioms Research2555.Structure.depth0_close_eq_open
+#print axioms Research2555.Structure.depth0_openClose_eq_open
+#print axioms Research2555.Structure.seg_priceDir?_eq_open_iff
+#print axioms Research2555.Structure.segment_toSeg_priceDir?
+#print axioms Research2555.Structure.depth0_all_seven_agree_of_aligned
+#print axioms Research2555.Structure.depth0_flat_price_ne_open
+#print axioms Research2555.Structure.tower_open_close_iff_odd
+#print axioms Research2555.Structure.tower_seam_alternates
+#print axioms Research2555.Structure.tower_all_seven_agree_on_odd_aligned
+#print axioms Research2555.Structure.odd3_zigzag_flat_price_ne_open
+#print axioms Research2555.Structure.odd5_zigzag_lead_price_opp_open
+#print axioms Research2555.Structure.shortest4_all_three_distinct
+#print axioms Research2555.Structure.shortest4_open_eq_price_ne_close
+#print axioms Research2555.Structure.min_base_len_open_ne_close_block
+#print axioms Research2555.Structure.min_base_len_oscillation_open_ne_close
+#print axioms Research2555.Reachability.sameLevel0_firstPoint_false
+#print axioms Research2555.Reachability.sameLevelSearchLead0_firstPoint_false
+#print axioms Research2555.Reachability.sameLevelSearchLead1_firstPoint_false
+#print axioms Research2555.Reachability.sameLevel0_open_eq_close
+#print axioms Research2555.Reachability.noCap_firstPoint_false
+
+#print axioms Research2555.Reachability.searchLead_zigzag_len4_price_eq_close
+
+#print axioms Research2555.Reachability.sameLevel0_osc_flat_9segs
+#print axioms Research2555.Reachability.noCap_osc_13segs
+#print axioms Research2555.Reachability.sameLevelSearchLead0_osc_10segs
+#print axioms Research2555.Reachability.carryNine_all8_and_cleanSplit_osc_reachable
+#print axioms Research2555.Reachability.carryNine_default_and_cleanSplit_firstPoint_33segs
+#print axioms Research2555.Reachability.carryNine_requireEntry_all4_firstPoint_41segs
+#print axioms Research2555.Consistency.firstPoint_oscillation_disjoint
+
+#print axioms Research2555.Consistency.oscillation_buy_sell_disjoint
+
+#print axioms Research2555.Consistency.firstPoint_buy_sell_disjoint
+
+#print axioms Research2555.Consistency.tower_even_next_open_eq
+#print axioms Research2555.Consistency.oscillation_open_blocks_confirmation_on_even
+#print axioms Research2555.Consistency.oscillation_close_guarantees_confirmation
+#print axioms Research2555.Consistency.firstPoint_leave_open_blocks_rebound_on_even
+#print axioms Research2555.Consistency.firstPoint_leave_close_guarantees_rebound
+#print axioms Research2555.Consistency.osc_open_blocks_confirmed_witness
+#print axioms Research2555.Consistency.conn_open_price_vs_close_witness
+#print axioms Research2555.Consistency.leave_open_vs_divJudge_polarity_witness
+#print axioms Audit2320.fromTowerClosing
+#print axioms Audit2320.reachableOscillation
+#print axioms Audit2320.ordinaryUnconfirmed
+#print axioms Audit2320.beforeCapUnconfirmed
+#print axioms Audit2320Trend.fromTowerClosing
+#print axioms Audit2320Trend.flipReachable
+#print axioms Audit2320Trend.canon

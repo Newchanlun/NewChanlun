@@ -1,0 +1,12 @@
+build/BaselineReachableTrend.lean:8:set_option maxRecDepth 32768
+build/BaselineReachableTrend.lean:9:set_option maxHeartbeats 3000000
+build/BaselineReachability.lean:8:set_option maxRecDepth 32768
+build/BaselineReachability.lean:9:set_option maxHeartbeats 3000000
+inventory/Research2555/Consistency.lean:14:set_option maxRecDepth 32768
+inventory/Research2555/Consistency.lean:15:set_option maxHeartbeats 4000000
+inventory/Research2555/Reachability.lean:20:set_option maxRecDepth 32768
+inventory/Research2555/Reachability.lean:21:set_option maxHeartbeats 4000000
+inventory/Research2555/Cases.lean:12:set_option maxRecDepth 32768
+inventory/Research2555/Cases.lean:13:set_option maxHeartbeats 3000000
+inventory/Research2555/Structure.lean:17:set_option maxRecDepth 32768
+inventory/Research2555/Structure.lean:18:set_option maxHeartbeats 3000000

@@ -1,0 +1,23 @@
+[(5, some 2), (11, some 5), (11, some 6), (21, some 14)]
+some ([4], [2, 6], 2, 3)
+some ([6, 13, 18], [3, 8, 13, 18], 3, 4)
+[(20, 5, [some 0, some 0, some 0, some 0, some 0, some 0, some 0, some 0]),
+  (21, 11, [some 1, some 1, some 1, some 1, some 0, some 0, some 0, some 0]),
+  (22, 9, [some 1, some 1, some 1, some 1, some 1, some 1, some 0, some 3]),
+  (23, 12, [some 0, some 2, some 0, some 2, some 0, some 2, some 0, some 0]),
+  (24, 11, [some 0, some 0, some 0, some 0, some 1, some 5, some 1, some 3]),
+  (25, 13, [some 0, some 1, some 0, some 1, some 0, some 1, some 0, some 1]),
+  (26, 9, [some 0, some 0, some 0, some 0, some 0, some 0, some 1, some 1]),
+  (27, 16, [some 0, some 1, some 0, some 1, some 0, some 0, some 1, some 0]),
+  (28, 9, [some 0, some 0, some 0, some 0, some 0, some 0, some 0, some 0]),
+  (29, 10, [some 1, some 2, some 1, some 2, some 1, some 2, some 1, some 2]),
+  (31, 16, [some 0, some 1, some 0, some 1, some 0, some 3, some 0, some 2]),
+  (32, 17, [some 0, some 1, some 0, some 1, some 0, some 1, some 0, some 4]),
+  (33, 18, [some 0, some 1, some 0, some 1, some 0, some 1, some 2, some 3]),
+  (34, 11, [some 0, some 4, some 0, some 4, some 1, some 3, some 0, some 2]),
+  (35, 13, [some 1, some 1, some 1, some 1, some 1, some 1, some 0, some 0]),
+  (36, 18, [some 0, some 6, some 0, some 6, some 0, some 2, some 0, some 6]),
+  (37, 16, [some 0, some 1, some 0, some 1, some 0, some 1, some 0, some 3]),
+  (38, 19, [some 0, some 2, some 0, some 2, some 0, some 6, some 0, some 1]),
+  (39, 19, [some 1, some 2, some 1, some 2, some 1, some 2, some 1, some 2]),
+  (40, 17, [some 0, some 6, some 0, some 6, some 0, some 6, some 0, some 1])]

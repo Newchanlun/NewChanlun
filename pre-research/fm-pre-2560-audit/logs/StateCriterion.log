@@ -1,0 +1,3 @@
+'Fm2560.penPivots_eq_nil_iff_scanLocalFractals_eq_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Fm2560.penOnlineState_eq_none_iff_penPivots_eq_nil' depends on axioms: [propext, Quot.sound]
+'Fm2560.item7_penOnlineState_none_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]

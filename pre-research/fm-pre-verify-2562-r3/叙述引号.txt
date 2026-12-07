@@ -1,0 +1,26 @@
+formal_math/Chan/Audit/Math/LiteralRefutations.lean	25	本反例只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件。
+formal_math/Chan/Audit/Math/LiteralRefutations.lean	292	本反例只针对项目的确认条件；第 108 课正文第 18 行的「有效站住分型区间上边沿」没有规定这一确认条件。
+formal_math/Chan/Audit/Math/LiteralRefutations.lean	318	不依赖「确认后立刻破底、余下根数不足三根」这一情形。
+formal_math/Chan/Audit/Math/LiteralRefutations.lean	319	适用范围同上：只针对项目的确认条件，不涉及原文「有效站住」的其他读法。
+formal_math/Chan/Audit/Math/LiteralRefutations.lean	414	`refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral` 的结论不依赖「两枢价格指标相同、空桥直连」
+formal_math/Chan/Defs/Base/Pen.lean	251	带燃料的递归本身会终止，尚缺的是「实际锚链在该预算内到达不动点」的一般证明；燃料耗尽时函数直接返回当前链。
+formal_math/Chan/Defs/Base/Segment.lean	14	未撤回时遇反向笔且满足「同侧标准列转折已锁存，或本笔起价与假设转折点并列且严格突破原始首笔终点 `base`」即确认（研究与独审见 #2474）；
+formal_math/Chan/Defs/Base/Segment.lean	146	无缺口时先查原方向新极值撤回；未撤回则更新两栈，遇反向笔且满足「同侧标准列转折已锁存，
+formal_math/Chan/Defs/Base/Segment.lean	147	或本笔起价与假设转折点 `tip` 并列且严格突破原始首笔终点 `base`」即确认。
+formal_math/Chan/Proofs/SegLandPipeline.lean	23	显式带「旧笔表仍是新笔表的前缀」这一充分前提，不陈述无条件的 K 线级稳定）；
+formal_math/Chan/Proofs/SegLandPipeline.lean	189	当追加 `ys` 后重新取笔仍满足「旧笔表是新笔表的前缀」（`hpref`）时，主干 `segmentTrace .main` 输出的
+formal_math/ChanExplore.lean	9	把待检断言写成可判定谓词。例如，搜索「两根 K 线都是单点」的首个反例。将下列程序保存为
+formal_math/ChanExplore.lean	94	IO.println s!"{label} n={n} k={k} 判定={result.checked} 耗时={elapsed} ns"
+formal_math/ChanExplore.lean	99	measure "外包线" outerSearch n 8
+formal_math/ChanExplore.lean	101	measure "外包线且仍有顶" outerWithTopSearch n 8
+formal_math/ChanExplore.lean	103	measure "外包线" outerSearch 3 k
+formal_math/ChanExplore.lean	104	measure "外包线且仍有顶" outerWithTopSearch 4 k
+formal_math/ChanExplore.lean	105	measure "向上对照" upwardSearch 4 8
+formal_math/ChanExplore.lean	107	measure "三段" touchingSearch n 8
+formal_math/ChanExplore.lean	109	measure "三段" touchingSearch 3 k
+formal_math/ChanExplore.lean	118	小模型定理证出之前，「界内无反例」只算启发式证据。将有界穷举的完备性推广到其他价格域，
+formal_math/ChanExplore/Examples.lean	103	搜索拒绝「不会吞掉最高价」这一断言。
+formal_math/ChanExplore/Examples.lean	115	搜索拒绝「没有首尾相接却无公共部分的三段」这一断言。
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean	48	所构造的两个反模型反驳的是「主干接口上的普遍蕴含」，不是行情上的失败率。
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean	343	该反模型反驳的是「主干接口上的普遍蕴含」，不是行情上的失败率。
+formal_math/ChanTest/DynamicsCrossingWitnesses.lean	588	该反模型反驳的是「主干接口上的普遍蕴含」，不是行情上的失败率。

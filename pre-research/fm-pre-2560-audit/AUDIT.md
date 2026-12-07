@@ -1,0 +1,78 @@
+# #2560 仓外独立核验
+
+裁决：七项数学命题均成立。第 1 项可以作为下游饱和性依据。作者把两个爬山见证的端点秩变化写反了，需要更正文档与见证注释，不需要改预算证明。以下结论针对研究稿，不是入库 PR 的七步验收。
+
+审核人：gpt-6.2-astra，非作者。工作目录：`/Volumes/AgentStorage/fm/tmp/fm-pre-2560-audit/`。开工时远端 `git ls-remote origin refs/heads/main` 与本地 `origin/main` 同为 `c2b2586c5504c5f022fa0bc1ef8d35e4e87c0ca6`。作者基线为 `74f4d38f7e3ded7075ea71effb9f2c0ef46e5e47`；两者间仅 #2561 合入，数学包仅新增 `Chan/Audit/Math/LiteralRefutations.lean`。所审基础定义与 `PenBridge` 无差异。
+
+本机原报告及八文件与镜像 `35a2e991b4efd4e6aa33032aa53d1e37ac346b91` 同路径对象逐字节相同。依据为票 #2560、裁定 `cafc9adeed14b7e9a11adc1fb861b322f60cf2df` 第 2、3、4、6.3 节，以及盘点镜像 `a04d281f7fdb58560ea898604c252f7964b91477` 中独审第 9 项与 `inventory/CLOSEOUT.md` 第 4.2 节。
+
+## 通用核验
+
+用 Lean 4.36.0，单线程，将基线从 Git 对象取副本。先重编 9 个主干依赖模块至 PenBridge，再按依赖顺序编译研究稿。统一 `-DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true`；未使用作者的编译产物。八份 SHA-256 均与原报告第 4.1 节一致。
+
+| 文件 | 退出码 | 秒 | SHA-256 |
+|:---|---:|---:|:---|
+| PenCommon.lean | 0 | 2.416 | `2030e92aeb200e254ebcc8225736aaf51cde7f81f8f2a9bfa19acd646d2e7e12` |
+| R5_Budget.lean | 0 | 1.798 | `aad0fe707e1af8234d93fb12a46c38f009b690fcc7b348454d136354b4aff4db` |
+| INV_P123.lean | 0 | 3.570 | `24da15173ec92bf9d7158d1a79eb475f1df40169b3c8cc0ead0dbf321edc5eeb` |
+| INV1_Decomp.lean | 0 | 2.792 | `e33f58b2dad49c98f5f15309965d966abe3a2f293922f780d98ec2c8c9aaa37a` |
+| StateCriterion.lean | 0 | 0.965 | `126bac79e9a10c1795ab957bb3c50d6d15b91e178391c5a5e70143af3c1bde3d` |
+| INV2_Dual.lean | 0 | 4.942 | `0210d480f6e2fca448a36c51ab6ca3bf8d1cf7b77937411bd84d27820db35bc3` |
+| TU12_R10_Uniqueness.lean | 0 | 14.085 | `d9221584212bdb78793df5c7aee2c194855e46d79fb0f0063c20e5d648393a1a` |
+| R5_StepWitnesses.lean | 0 | 1.758 | `8c2a9921effadf6cc52d773fe922aad3d746a1c8684425c7a9942faa9ff5f699` |
+
+对八份全文逐词扫描，`sorry`、`admit`、`native_decide`、`axiom`、`unsafe`、`implemented_by`、`partial`、`opaque` 各零处。全部 `set_option`：无，包括关闭检查和调整深度、心跳的选项。审阅文件中用于打印全名和隐藏长证明项的选项不属于被审八文件。
+
+原报告第 4.2 节 32 个名字逐一 `#print`、`#print axioms`，没有漏项。14 条为 `[propext, Classical.choice, Quot.sound]`，18 条为 `[propext, Quot.sound]`，每条均与原表相符。完整陈述及逐条公理在 `logs/Names.log`，证明项依赖在 `logs/Dependencies.log`。
+
+打印结果中用到的目标常量均为 `Chan.Defs.Base` 下的 `penPivots`、`penPivots.penRepair`、`penPivots.saturatePivots`、`penChoicesSaturated`、`penChainUndominated`、`ValidPenDecomp`、`ValidPenPair`、`scanLocalFractals`、`parsePens`、`penOnlineState`、`klineNormalize`。见证的表面陈述调用自己的计数器，展开该计数器后才涉及主干；另用独立计数器交叉核验。没有本地同名重定义、`local notation` 或 `open … hiding`。五个自定义 `abbrev` 是 `Fm2560.EdgeRel`、`MemberInv`、`ClusterInv`、`StackInv` 和明确标旧的 `ValidPenDecompOld`。前四个描述布尔边及栈成员不变量，最后一个未冒充主干强化谓词。
+
+## 1. R-5 预算充分：成立
+
+**可写入主干的注释：** 对任意线性序价格类型、笔规则、合并 K 线列和破平策略，设扫描所得局部分型数为 n。从解析器实际折栈锚链出发，成功修补至多 2n² 次；以 2n²+1 为燃料返回的链再从链首调用 `penRepair` 必得 `none`，因而满足 `penChoicesSaturated`。无额外输入前提。
+
+精确匹配：`r5_penPivots_budget_sufficient` 写最终的 `penPivots r bars tie`；`r5_saturatePivots_reaches_fixpoint` 写展开式。`BudgetExact.lean` 按盘点 4.2 的四个 let 抄目标，两条定理分别一次 `exact` 通过。量词为任意宇宙的 `P`、`[LinearOrder P]`、`r`、`bars`、`tie`。两条研究稿定理中取早只是可省略实参的默认值。无非空、无包含、归一化来源、规则字段或破平限制。
+
+```lean
+let allPivots := scanLocalFractals bars
+let edge := fun a b => decide (ValidPenPair r bars a b)
+let init := ((allPivots.foldl (penPivots.stepPivots edge) []).head?.map
+  (fun c => (c.first.1 :: c.first.2).reverse)).getD []
+let out := penPivots.saturatePivots tie edge allPivots
+  (2 * allPivots.length ^ 2 + 1) init
+penPivots.penRepair tie edge allPivots none out = none
+```
+
+`Pen.lean:146至152、216至247、254至260`：外层给 `saturatePivots` 的第四参是燃料；后者每轮给 `penRepair` 的第四参才是 `prior := none`，表示从链首开始，没有已固定的前驱。递归查尾部才传 `some a`。等式右边的 `none` 是没有可执行的修补，与左边这个无前驱实参不是一回事。
+
+证明的三处承重引理（文件 `R5_Budget.lean`）：
+
+1. `penRepair_potential_lt:158`。令 V 为全体候选，n 为其长度。秩为 `1 + (V.filter (preferPivot tie x ·)).length`，链势为所有端点的 `n + rank(x)` 之和。在 V 中，自身不能严格优于自身，所以秩至多 n；传递性和旧端点自身给出严格替换时的秩差。对任意布尔边和前驱，只要 xs 的成员均在 V，每次返回 `some ys` 都严格增势。逐分支：前扩替换首点并多一个点，净增至少 2；后扩时当前后缀必是单点，从一变二，净增至少 2；择优替换至少增 1；内部细分插两点至少增 2(n+1)；只有尾部发生修补时保持头部，递归取得严格增量。空链不可能成功修补。无分支被绕过。
+2. `chainPotential_le_two_mul_sq:136`。成员包含不是长度界。扫描从逐根移动的窗口得到 V 按 first 严格递增；`ValidPenPair` 强制 `a.first + 3 ≤ b.first`，故合法链也按 first 严格递增，不会重复。同一排序下，成员包含给出保序子列，故链长至多 n，每项至多 2n。起始成员包含与合法边由 `foldl_stepPivots_inv` 得到；`penRepair_preserves_all` 保持两者。没有假定输入本身无包含。
+3. `saturatePivots_fixpoint_of_budget:258`。对 fuel 作普通归纳：正燃料时成功一步至少增势 1；燃料为零时，若还可修补，则合法后继势会超过 2n²，矛盾。一般引理要求边沿 first 前进、V 有序、xs 是 V 内合法链，且 `2*n^2 ≤ Φ(xs)+fuel`。这些条件对实际锚链已证。可取 fuel 为 2n²；主干多给一次检查额度。这里的步数是成功改链次数，不是扫描次数或执行时间。
+
+桥接是单向的：`penChoicesSaturated_of_penRepair_none:345` 对任意 V、xs、prior，以 `decide (ValidPenPair r bars · ·)` 作边，由 `penRepair tie edge V prior xs = none` 推出 `penChoicesSaturated r bars V prior xs = true`。它逐项排除等值替身延伸、严格更优替换与细分，并递归检查剩余链。反向不成立：`StepAudit.saturatedNeedNotBeFixed` 的实际名字为 `AuditSteps.saturatedNeedNotBeFixed`，7 根锯齿老笔的实际锚链已声明式饱和，取晚仍可做等值替换。强化分解另需不被两端同时压过，不能把该项算进这个桥。
+
+独立计数器直接调用主干修补，记录链到首次 `none`，并要求终链等于实际 `penPivots`。20 条定宽五价档伪随机输入，种子 2560，根数 20 至 40、分型数 5 至 19；每条都跑老笔、新笔、六根笔、开启分型区间开关的新笔，各配取早和取晚。160 次的成功修补介于 0 至 6，全部不超过各自 2n²。四个命名例的 (n, 步数) 分别为锯齿 7 (5,2)、锯齿 13 (11,5)、爬山 14 (11,6)、爬山 24 (21,14)，独立计数及与实际终链相等也由 `decide` 核实。两份爬山例的总步数正确，替身秩的解释相反，详见勘误。
+
+## 2. INV-1：成立
+
+裁定 210 行的四层要求均有对应。合法链是保序子列和合法相邻边（`inv1_sublist`、`inv1_isChain_validPenPair`）；旧 S 与强化 S⁺ 分别有 `inv1_validPenDecompOld`、`inv1_validPenDecomp`；非空见 `inv1_nonempty_of_scan_nonempty`；连接不截断见 `inv1_parsePens_length_eq`，即笔数恰为保留分型数减一（自然数截断减法）。最后一项不是分解谓词的合取项。非空引理写作「输出为空 ⇒ 扫描为空」，即所需方向的逆否表述，非空扫描时由 INV-P3 给出实际成员。
+
+旧 S 是四项：保序子列、每条相邻边合法、非空扫描不许空解、旧的选择饱和。第四项只检查实际首尾能否直接延伸，另拒绝接通两邻的严格更优同性替换及在相邻端点间插入两个点形成三条边，并逐点递归。`ValidPenDecompOld` 忠实保留这四项。主干 `ValidPenDecomp` 将延伸扩大到仍接得上另一侧邻点的同极性等值替身，并增加不得被一支合法笔两端同时严格压过的第五项，吻合裁定 265 至 311 行。S⁺ 推 S 时，可用端点自己作替身。旧 S 没有被悄悄换成 S⁺。
+
+`inv1_chainUndominated` 的反证：任何合法笔有一顶一底，必有一端与首极性相同。若两端各压过链内全部同性端点，该端就严格胜过 INV-P3 已保留的全历史最优点，矛盾；扫描为空时连候选笔也不存在。`inv1_choicesSaturated` 用预算的单向桥；两条完整分解依赖它。子列、合法边、非空、不被压过、连接长度的证明均不用预算文件中的声明。
+
+## 3. INV-2：成立
+
+价格类型换为 `OrderDual P`。主干 `Chan.Defs.Path.dualBar` 把原 hi 放到对偶 lo、原 lo 放到对偶 hi；`dualMergedBar` 保留 source 并交换 lowAt、highAt。`dualLocalFractal` 保留 first，依原顺序映射左、中、右三根，翻转顶底；center 与极值原始下标不变。`dualRetainedFractal` 同时映射 pivot、previous；`dualPen` 映射起点和终点而不交换两者；`dualOnlineState` 翻方向、保阶段。`Cases.lean` 直接对点价序列 [2,9,3] 扫描得中心 1 的顶，映射后确为中心 1 的底，底的对偶价格还原为 9。不是恒等映射。
+
+`inv2_penPivots_dual`、`inv2_parsePens_dual`、`inv2_penOnlineState_dual` 都用同一 tie；两种策略只看时间先后，符合裁定 95、211 行「取早对偶后仍是取早」。旧 S 和 S⁺ 对偶均是双向等价。`klineNormalize_dual` 左侧用 `⟨policy.initial.flip⟩` 及 `xs.map dualBar`，右侧为原策略归一化结果逐根 `map dualMergedBar`，端到端取笔也已证。全程未倒转时间序列，无额外无包含或规则前提。
+
+## 4. INV-P1 至 INV-P3：成立
+
+P1：扫描非空时，实际折栈非空，末帧首代表的性质是第一个分型的性质。首分型建单帧栈；单步保持 `StackPolInv`，故任意处理前缀也成立。P2：从满足该结构不变量的栈作一步，所得栈仍满足它；栈底首代表要么是原代表，要么恰为本次新分型，且同性质、`betterExtreme = true`。这允许等值者加入帧，不把帧成员变动误称为栈底代表被替换。
+
+P3：扫描为 f₀ :: fs 时，存在输出成员 c，性质等于 f₀.kind；对每个扫描到的同性 y，若首极性为顶则 y.extreme ≤ c.extreme，否则 c.extreme ≤ y.extreme。只保证至少一个达到该价格的位置，不保证第一个、唯一一个或全部并列位置。证明先在在线栈中保持最优帧，说明实际锚链含该帧的等值成员，再证明任意燃料下的修补不会丢失这个性质；不要求达到不动点。
+
+给 #2562 的独立补证 `Audit2560.isolatedExtrema`：设扫描非空，达到首极性全局极值的**每个**分型 c，对扫描中的**每个** y 均无合法边 c 到 y 或 y 到 c，则 `(penPivots r bars tie).length = 1 ∧ parsePens r bars tie = []`。由 P3 取 c，由子列性知它在扫描内。若输出至少两点，合法链上每个点都与某个相邻点有入边或出边；该邻点也在扫描内，与前提矛盾。空链由 c 的存在排除。只排除出边或只要求某个并列位置孤立，都不是此推论。

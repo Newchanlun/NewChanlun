@@ -1,0 +1,25 @@
+build/formal_math/ChanTest/SegLandWitnesses.lean:93:    (parseSegments .main counterPens 0).items.map Seg.dir = [.down, .up] ∧
+build/formal_math/ChanTest/SegLandWitnesses.lean:99:  have hd := congrArg (List.map Seg.dir) he
+build/formal_math/ChanTest/SegLandWitnesses.lean:100:  have h1 : (parseSegments .main counterPens 0).items.map Seg.dir = [.down, .up] := by decide +kernel
+build/formal_math/ChanTest/SegLandWitnesses.lean:101:  have h2 : ((segmentTrace .main counterPens 0).map Segment.toSeg).map Seg.dir = [.down, .down] := by decide +kernel
+build/formal_math/ChanTest/SameLevelSearchLeadWitnesses.lean:209:      up.items.map Seg.dir = [.down, .down] ∧
+build/formal_math/ChanTest/SameLevelSearchLeadWitnesses.lean:223:        fun q => q.2.items.map Seg.dir) = some [.down, .down] := by decide
+build/formal_math/ChanTest/SameLevelSearchLeadWitnesses.lean:225:    have hm : p.2.items.map Seg.dir = [.down, .down] := Option.some.inj hdirs
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:95:  closingDir? := fun i => xs[i]?.map Seg.dir
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:96:  closingAtBase := fun _ _ => rfl
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:170:  closingDir? := fun i => (bookC tail)[i]?.map Seg.dir
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:171:  closingAtBase := fun _ _ => rfl
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:527:  closingDir? := fun i => (bookT tail)[i]?.map Seg.dir
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:528:  closingAtBase := fun _ _ => rfl
+build/formal_math/ChanTest/Fm10bChoiceCases.lean:90:  ⟨depth,noCapRule,xs,[0],l,fun i => xs[i]?.map Seg.dir,by intro _ _; rfl⟩
+build/formal_math/Chan/Defs/Signal/Phase.lean:66:  closingDir? : Nat → Option Dir
+build/formal_math/Chan/Defs/Signal/Phase.lean:67:  closingAtBase : depth = 0 → ∀ i, closingDir? i = steps[i]?.map Seg.dir
+build/formal_math/Chan/Defs/Signal/Phase.lean:109:      | some ledger => some ⟨depth, r, stage.items, marks, ledger, t.closingDir? depth, by
+build/formal_math/Chan/Defs/Signal/Points.lean:68:      match b.centers.reverse, d.closingDir? (cut-1), d.prices? (cut-1) with
+build/formal_math/Chan/Defs/Dynamics/Divergence.lean:206:取离开段收笔方向 `d.closingDir? j`：深度 0 恒等于 `Seg.dir`，深度 ≥ 1 时偶数块的
+build/formal_math/Chan/Defs/Dynamics/Divergence.lean:216:    let some side := d.closingDir? j | return false
+build/formal_math/Chan/Defs/Dynamics/Divergence.lean:235:      (∀ k, d'.closingDir? k = (d.closingDir? k).map Dir.flip) →
+build/formal_math/Chan/Defs/Level/Tower.lean:69:  | n + 1 => base.items[n]?.map Seg.dir
+build/formal_math/Chan/Defs/Level/Tower.lean:74:def LevelTower.closingDir? (t : LevelTower r dir base) (depth i : Nat) : Option Dir := do
+build/formal_math/Chan/Defs/Level/Tower.lean:76:  | 0 => base.items[i]?.map Seg.dir
+build/formal_math/Chan/Proofs/RealEndpoints.lean:493:    let de : Decomposition ℚ := ⟨d, r, xs, [0], l, fun i => xs[i]?.map Seg.dir, by simp⟩

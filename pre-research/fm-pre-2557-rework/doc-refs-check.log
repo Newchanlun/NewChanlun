@@ -1,0 +1,168 @@
+✔ [2228/2333] Built Chan.Defs.Order.Bar (400ms)
+✔ [2230/2333] Built Chan.Defs.Alt.CutChain (436ms)
+✔ [2232/2333] Built Chan.Proxy.MaArea (484ms)
+✔ [2234/2333] Built Chan.Defs.Path.History (466ms)
+✔ [2236/2333] Built ChanDyn.Agents (486ms)
+✔ [2238/2333] Built Chan.Defs.Order.IntervalAlg (439ms)
+✔ [2240/2333] Built Chan.Proxy.Ema (606ms)
+✔ [2242/2333] Built ChanDyn.Well (436ms)
+✔ [2244/2333] Built Chan.Defs.Path.Symmetry (505ms)
+✔ [2246/2333] Built Chan.Proxy.Macd (468ms)
+✔ [2248/2333] Built ChanDyn.Thrust (409ms)
+✔ [2250/2333] Built Chan.Defs.Alt.Basic (462ms)
+✔ [2252/2333] Built Chan.Defs.Alt.Zigzag (373ms)
+✔ [2254/2333] Built Chan.Defs.Center.Center (539ms)
+✔ [2256/2333] Built Chan.Defs.Base.Kline (452ms)
+✔ [2258/2333] Built Chan.Defs.Base.Fractal (469ms)
+✔ [2260/2333] Built Chan.Defs.Level.Rule (464ms)
+✔ [2262/2333] Built Chan.Defs.Level.Tower (438ms)
+✔ [2264/2333] Built Chan.Defs.Level.SameLevel (405ms)
+✔ [2266/2333] Built Chan.Defs.Level.CarryNine (633ms)
+✔ [2268/2333] Built Chan.Defs.Base.Pen (713ms)
+✔ [2270/2333] Built Chan.Defs.Level.Canonical (425ms)
+✔ [2272/2333] Built Chan.Defs.Level.TrendType (485ms)
+✔ [2274/2333] Built Chan.Defs.Level.NoCap (460ms)
+✔ [2276/2333] Built Chan.Defs.Level.SameLevelSearchLead (426ms)
+✔ [2278/2333] Built Chan.Defs.Level.CleanSplit (545ms)
+✔ [2280/2333] Built Chan.Defs.Signal.Phase (546ms)
+✔ [2282/2333] Built Chan.Defs.Base.Segment (851ms)
+✔ [2284/2333] Built Chan.Proofs.TowerCloseout (504ms)
+✔ [2286/2333] Built Chan.Defs.Dynamics.Potential (507ms)
+✔ [2288/2333] Built Chan.Defs.Signal.Points (614ms)
+✔ [2290/2333] Built Chan.Defs.Limits.Liveness (534ms)
+✔ [2292/2333] Built Chan.Defs.Base.Instance (584ms)
+✔ [2294/2333] Built Chan.Proofs.PenBridge (802ms)
+✔ [2296/2333] Built Chan.Defs.Dynamics.ForceSpec (489ms)
+✔ [2298/2333] Built Chan.Hypotheses.Dynamics (568ms)
+✔ [2300/2333] Built Chan.Defs.Dynamics.StructImpulse (492ms)
+✔ [2302/2333] Built Chan.Proofs.PenSublist (864ms)
+✔ [2304/2333] Built Chan.Defs.Dynamics.Divergence (805ms)
+✔ [2306/2333] Built Chan.Proofs.CanonicalTowerBase (1.7s)
+✔ [2308/2333] Built ChanTest.Closeout2320Regressions (1.9s)
+✔ [2310/2333] Built Chan.Proofs.InterfaceLaws (1.9s)
+✔ [2312/2333] Built Chan.Proofs.CanonicalTowerExistence (1.2s)
+✔ [2314/2333] Built ChanTest.Closeout2320Witnesses (5.6s)
+✔ [2316/2333] Built ChanTest.Closeout2321Regressions (6.1s)
+✔ [2318/2333] Built Chan.Proofs.CleanSplitBase (1.7s)
+✔ [2320/2333] Built Chan.Proofs.RealEndpoints (2.8s)
+✔ [2322/2333] Built Chan.Proofs.DivergenceCloseout (717ms)
+✔ [2324/2333] Built ChanTest.Fm10dBaseRegressions (11s)
+✔ [2326/2333] Built ChanTest.Closeout2322Regressions (4.7s)
+✔ [2328/2333] Built ChanTest.Closeout2322Witnesses (1.4s)
+✔ [2330/2333] Built ChanTest.Fm10dBaseRegressionsB (6.3s)
+✔ [2332/2333] Built ChanExplore.PenBudgetExhaustive (27s)
+Build completed successfully (2333 jobs).
+=== LEAN DOC REFS #CHECK ===
+@Chan.Defs.Base.penPivots : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    Chan.Defs.Base.PenRule →
+      List (Chan.Defs.Base.MergedBar P) →
+        optParam Chan.Defs.Base.PenTiePolicy Chan.Defs.Base.PenTiePolicy.preferEarlier →
+          List (Chan.Defs.Base.LocalFractal P)
+@Chan.Defs.Base.scanLocalFractals : {P : Type u_1} →
+  [inst : LinearOrder P] → List (Chan.Defs.Base.MergedBar P) → List (Chan.Defs.Base.LocalFractal P)
+Chan.Defs.Level.carryNineRule : Chan.Defs.Level.CarryNineParams → Chan.Defs.Level.BlockRule
+@Chan.Defs.Signal.Decomposition.ofTowerStage? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} →
+          Chan.Defs.Level.LevelTower r dir base →
+            (depth : ℕ) →
+              ((xs : List (Chan.Defs.Alt.Seg P)) →
+                  (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r depth xs marks)) →
+                Option (Chan.Defs.Signal.Decomposition P)
+@Chan.Proofs.RealEndpoints.bounds_eq_some_iff : ∀ {h : List ℚ} {w : Chan.Defs.Alt.Span} {lo hi : ℚ},
+  w.last < h.length →
+    (Chan.Defs.Dynamics.DivGeometry.bounds? h w = some (lo, hi) ↔
+      (lo ∈ Chan.Defs.Dynamics.DivGeometry.samples h w ∧ ∀ x ∈ Chan.Defs.Dynamics.DivGeometry.samples h w, lo ≤ x) ∧
+        hi ∈ Chan.Defs.Dynamics.DivGeometry.samples h w ∧ ∀ x ∈ Chan.Defs.Dynamics.DivGeometry.samples h w, x ≤ hi)
+ChanDyn.AsyncAgentSystem : ℕ → ℕ → Type
+ChanDyn.BoundedCrossingReturn : ChanDyn.ThrustModel → ℕ → ℕ → Prop
+ChanDyn.ReturnUnderBudgetStmt : ChanDyn.ThrustModel → ℕ → ℕ → ℚ → ℚ → Prop
+ChanDyn.ThrustModel : Type
+ChanDyn.WellModel : Type
+ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample : have x := fun t => if t = 0 then 0 else 2;
+have f :=
+  Chan.Proxy.emaSeq
+    { alpha := 1, alpha_pos := ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample._proof_1,
+      alpha_le_one := ChanTest.Closeout2322Regressions.reversed_interval_endpoint_counterexample._proof_2,
+      seed := Chan.Proxy.EmaSeed.firstValue }
+    x;
+have g :=
+  Chan.Proxy.emaSeq
+    { alpha := 1 / 2, alpha_pos := ChanTest.Closeout2322Regressions.w1._proof_2,
+      alpha_le_one := ChanTest.Closeout2322Regressions.w1._proof_4, seed := Chan.Proxy.EmaSeed.firstValue }
+    x;
+Chan.Proxy.maSignedArea f g 3 0 = 0 ∧ g 0 - g (3 - 1) = -(3 / 2)
+ChanTest.Closeout2322Regressions.w15 : Chan.Defs.Dynamics.DivConfirmed ChanTest.Closeout2322Regressions.witnessRule
+      (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w15H
+        ChanTest.Closeout2322Regressions.w15Frame)
+      0 0 ChanTest.Closeout2322Regressions.w15H [8] Chan.Defs.Alt.Dir.up
+      (ChanTest.Closeout2322Regressions.std 4 5 6 7 ChanTest.Closeout2322Regressions.w13._proof_2
+        ChanTest.Closeout2322Regressions.w15._proof_2 ChanTest.Closeout2322Regressions.w15._proof_4)
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    true ∧
+  Chan.Defs.Dynamics.DivTouchedCore ChanTest.Closeout2322Regressions.witnessRule
+      (ChanTest.Closeout2322Regressions.oneFrame ChanTest.Closeout2322Regressions.w15H
+        ChanTest.Closeout2322Regressions.w15Frame)
+      0 0 ChanTest.Closeout2322Regressions.w15H [8] Chan.Defs.Alt.Dir.up
+      (ChanTest.Closeout2322Regressions.std 4 5 6 7 ChanTest.Closeout2322Regressions.w13._proof_2
+        ChanTest.Closeout2322Regressions.w15._proof_2 ChanTest.Closeout2322Regressions.w15._proof_4)
+      Chan.Defs.Dynamics.ForceCompareMode.strict =
+    false
+ChanTest.Closeout2322Witnesses.internal_reversal_reachable : Chan.Defs.Dynamics.DivGeometry.sameScope
+      ChanTest.Closeout2322Witnesses.irPStage ChanTest.Closeout2322Witnesses.irZ.start
+      ChanTest.Closeout2322Witnesses.irPH.length =
+    [ChanTest.Closeout2322Witnesses.irZ] ∧
+  (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Closeout2322Witnesses.irPFrame
+          ChanTest.Closeout2322Witnesses.irZ.start Chan.Defs.Alt.Dir.up).1 =
+      none ∧
+    (Chan.Defs.Dynamics.DivGeometry.consolWindowPair ChanTest.Closeout2322Witnesses.irPFrame
+              ChanTest.Closeout2322Witnesses.irZ.start Chan.Defs.Alt.Dir.up).2.isSome =
+        true ∧
+      Chan.Defs.Dynamics.DivGeometry.confirmedCase? ChanTest.Closeout2322Regressions.witnessRule
+          (ChanTest.Closeout2322Regressions.twoFrames ChanTest.Closeout2322Witnesses.irPH
+            ChanTest.Closeout2322Witnesses.irEH ChanTest.Closeout2322Witnesses.irPFrame
+            ChanTest.Closeout2322Witnesses.irEFrame)
+          0 0 ChanTest.Closeout2322Witnesses.irPH [12] Chan.Defs.Alt.Dir.up ChanTest.Closeout2322Witnesses.irSpec
+          Chan.Defs.Dynamics.ForceCompareMode.strict =
+        some Chan.Defs.Dynamics.TrendEndCase.internalReversal
+Chan.Defs.Level.CarryNineParams.default : Chan.Defs.Level.CarryNineParams
+@Chan.Defs.Level.LevelTower.closingDir? : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    {r : Chan.Defs.Level.BlockRule} →
+      {dir : Chan.Defs.Level.CoarseDirPolicy} →
+        {base : Chan.Defs.Alt.AltSeq P} → Chan.Defs.Level.LevelTower r dir base → ℕ → ℕ → Option Chan.Defs.Alt.Dir
+Chan.Defs.Dynamics.DivGeometry.confirmedCase? : (rule : Chan.Defs.Level.BlockRule) →
+  Chan.Defs.Dynamics.DivAnalysis rule →
+    ℕ →
+      ℕ →
+        List ℚ →
+          List ℚ →
+            Chan.Defs.Alt.Dir →
+              Chan.Defs.Dynamics.ForceSpec →
+                Chan.Defs.Dynamics.ForceCompareMode → Option Chan.Defs.Dynamics.TrendEndCase
+Chan.Defs.Dynamics.DivGeometry.sameScope : Chan.Defs.Signal.Decomposition ℚ → ℕ → ℕ → List (Chan.Defs.Center ℚ)
+@Chan.Defs.Path.RevisionCount.measure : {A : Type u_1} →
+  {B : Type u_2} →
+    {Key : Type u_3} →
+      [DecidableEq B] →
+        Chan.Defs.Path.History A →
+          List A →
+            (addresses : List Key) →
+              addresses.Nodup → (Key → ℕ) → (Chan.Defs.Path.History A → Key → Option B) → Chan.Defs.Path.RevisionCount
+@Chan.Defs.Path.SmallModel.compress : {P : Type u_1} →
+  [inst : LinearOrder P] →
+    (bars : List (Chan.Defs.Order.Bar P)) → Chan.Defs.Path.SmallModel bars.length (2 * bars.length + 1)
+@Chan.Defs.Alt.Seg.dir : {P : Type u_1} → [inst : LinearOrder P] → Chan.Defs.Alt.Seg P → Chan.Defs.Alt.Dir
+@Chan.Defs.Alt.Zigzag.toAltSeq_injective : ∀ {P : Type u_1} [inst : LinearOrder P],
+  Function.Injective Chan.Defs.Alt.Zigzag.toAltSeq
+@List.Sublist : {α : Type u_1} → List α → List α → Prop
+ChanTest.Closeout2322Regressions.Ties.r : Chan.Defs.Level.BlockRule
+@ChanTest.Closeout2322Regressions.Ties.laws : Chan.Defs.Level.InterfaceLaws ChanTest.Closeout2322Regressions.Ties.r
+ChanTest.Closeout2322Regressions.Ties.w20 : Chan.Defs.Limits.DecompExistsSpec ChanTest.Closeout2322Regressions.Ties.r
+  Chan.Defs.Level.CoarseDirPolicy.firstSegment fun x => ChanTest.Closeout2322Regressions.Ties.base
+ChanTest.Closeout2322Regressions.Ties.w21 : ¬Chan.Defs.Limits.CanonicalUniqueSpec
+    ChanTest.Closeout2322Regressions.Ties.r Chan.Defs.Level.CoarseDirPolicy.firstSegment fun x =>
+    ChanTest.Closeout2322Regressions.Ties.base

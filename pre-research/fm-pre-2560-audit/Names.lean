@@ -1,0 +1,68 @@
+import R5_StepWitnesses
+import StateCriterion
+set_option pp.fullNames true
+set_option pp.proofs false
+#print Fm2560.r5_penPivots_budget_sufficient
+#print axioms Fm2560.r5_penPivots_budget_sufficient
+#print Fm2560.r5_saturatePivots_reaches_fixpoint
+#print axioms Fm2560.r5_saturatePivots_reaches_fixpoint
+#print Fm2560.penPivots_choicesSaturated
+#print axioms Fm2560.penPivots_choicesSaturated
+#print Fm2560.inv1_sublist
+#print axioms Fm2560.inv1_sublist
+#print Fm2560.inv1_isChain_validPenPair
+#print axioms Fm2560.inv1_isChain_validPenPair
+#print Fm2560.inv1_nonempty_of_scan_nonempty
+#print axioms Fm2560.inv1_nonempty_of_scan_nonempty
+#print Fm2560.inv1_chainUndominated
+#print axioms Fm2560.inv1_chainUndominated
+#print Fm2560.inv1_choicesSaturated
+#print axioms Fm2560.inv1_choicesSaturated
+#print Fm2560.inv1_validPenDecomp
+#print axioms Fm2560.inv1_validPenDecomp
+#print Fm2560.inv1_validPenDecompOld
+#print axioms Fm2560.inv1_validPenDecompOld
+#print Fm2560.inv1_parsePens_length_eq
+#print axioms Fm2560.inv1_parsePens_length_eq
+#print Fm2560.inv2_penPivots_dual
+#print axioms Fm2560.inv2_penPivots_dual
+#print Fm2560.inv2_parsePens_dual
+#print axioms Fm2560.inv2_parsePens_dual
+#print Fm2560.inv2_penOnlineState_dual
+#print axioms Fm2560.inv2_penOnlineState_dual
+#print Fm2560.validPenDecompOld_dual
+#print axioms Fm2560.validPenDecompOld_dual
+#print Fm2560.inv2_validPenDecomp_dual
+#print axioms Fm2560.inv2_validPenDecomp_dual
+#print Fm2560.klineNormalize_dual
+#print axioms Fm2560.klineNormalize_dual
+#print Fm2560.inv2_parsePens_klineNormalize_dual
+#print axioms Fm2560.inv2_parsePens_klineNormalize_dual
+#print Fm2560.inv_p1_stack_bottom_kind
+#print axioms Fm2560.inv_p1_stack_bottom_kind
+#print Fm2560.inv_p2_stack_bottom_monotone_replace
+#print axioms Fm2560.inv_p2_stack_bottom_monotone_replace
+#print Fm2560.inv_p3_penPivots_has_global_best
+#print axioms Fm2560.inv_p3_penPivots_has_global_best
+#print Fm2560.inv_p3_penPivots_has_global_extreme
+#print axioms Fm2560.inv_p3_penPivots_has_global_extreme
+#print Fm2560.tu12_r10_unique_decomp_any_rule
+#print axioms Fm2560.tu12_r10_unique_decomp_any_rule
+#print Fm2560.item5_tu12_unique_decomp
+#print axioms Fm2560.item5_tu12_unique_decomp
+#print Fm2560.item6_r10_unique_decomp_disjoint
+#print axioms Fm2560.item6_r10_unique_decomp_disjoint
+#print Fm2560.penPivots_eq_nil_iff_scanLocalFractals_eq_nil
+#print axioms Fm2560.penPivots_eq_nil_iff_scanLocalFractals_eq_nil
+#print Fm2560.penOnlineState_eq_none_iff_penPivots_eq_nil
+#print axioms Fm2560.penOnlineState_eq_none_iff_penPivots_eq_nil
+#print Fm2560.item7_penOnlineState_none_equiv
+#print axioms Fm2560.item7_penOnlineState_none_equiv
+#print Fm2560Witness.witness_saw7_steps
+#print axioms Fm2560Witness.witness_saw7_steps
+#print Fm2560Witness.witness_saw13_steps
+#print axioms Fm2560Witness.witness_saw13_steps
+#print Fm2560Witness.witness_climb14_steps
+#print axioms Fm2560Witness.witness_climb14_steps
+#print Fm2560Witness.witness_climb24_steps
+#print axioms Fm2560Witness.witness_climb24_steps
