@@ -6,3 +6,6 @@ FM STEP 2 fetch GREEN 10.3s 受信 840 个文件，内容 133 个模块，配置
 FM STEP 3 auditor GREEN 4.6s binary=/tmp/fm-pre-verify-2607-r1/gate-1/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369
 FM STEP 4 headers GREEN 0.1s 133 个文件头
 FM STEP 5 shape GREEN 183.5s 133 个文件分 35 组库导入，5452 条命令，124 个派生目标类节点；传递闭包 3428 个模块（含工具链）；1764 个外部模块通过 Lake 只读缓存核验
+FM STEP 6 build GREEN 131.6s 133 个模块都有产物，.lake 全部目录项合乎形状表
+FM STEP 7 env GREEN 7.9s 133 个模块，3628 条锁行
+FM RESULT GREEN 七步全绿

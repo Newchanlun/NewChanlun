@@ -1,0 +1,12 @@
+Chan.Defs.Signal.ConstructionOutcome : Type
+Chan.Defs.Signal.constructionOutcome?.{u} {P : Type u} [LinearOrder P] (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir) (cut : ℕ) :
+  Option Chan.Defs.Signal.ConstructionOutcome
+Chan.Defs.Signal.inConstruction.{u} {P : Type u} [LinearOrder P] (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir) (cut : ℕ) : Bool
+Chan.Defs.Signal.Rhythm : Type
+Chan.Defs.Signal.rhythmAt?.{u} {P : Type u} [LinearOrder P] (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ) : Option Chan.Defs.Signal.Rhythm
+Chan.Defs.Base.LocalFractal.range.{u_1} {P : Type u_1} [LinearOrder P] (f : Chan.Defs.Base.LocalFractal P) :
+  Chan.Defs.Order.Bar P
+Chan.Defs.Base.fractalEdge.{u_1} {P : Type u_1} [LinearOrder P] (f : Chan.Defs.Base.LocalFractal P) : P
