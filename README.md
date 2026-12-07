@@ -164,7 +164,7 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm-pre-w3-l0-fm15b` | 5 | 2 | 24427 |
 | `fm-pre-w3-l0-penstate` | 6 | 4 | 30659 |
 | `fm-pre-w3-l0-penstate-r2` | 11 | 5 | 44479 |
-| `fm-pre-w3-l0-rhythm` | 5 | 3 | 47572 |
+| `fm-pre-w3-l0-rhythm` | 10 | 4 | 64569 |
 | `fm-pre-w3-rhythm-decl` | 17 | 2 | 69307 |
 | `fm-pre-w3-sm-blind-n` | 1029 | 675 | 5504288 |
 | `fm-pre-w3-sm-collide` | 1054 | 686 | 5627020 |
@@ -198,4 +198,4 @@ This orphan branch has no `.github/` workflows and never merges into `main`.
 | `fm33-pre-parsepens` | 64 | 56 | 611593 |
 | `fm33-pre-read079-r2` | 3 | 0 | 78171 |
 | `fm33-pre-stability` | 80 | 63 | 720783 |
-| **TOTAL** | **18160** | **10574** | **155077935** |
+| **TOTAL** | **18165** | **10575** | **155094932** |
