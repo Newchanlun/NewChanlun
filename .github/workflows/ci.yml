@@ -239,8 +239,8 @@ jobs:
       #   main push 仅缓存第三方依赖编译产物；本仓 newchan_rust crate 在 PR 与 main 上均始终从当前源码重建。
       #   前提：GitHub 托管 ubuntu runner 镜像自带 Rust 工具链（cargo/rustc stable），
       #   本步不另装；若某天镜像去掉 Rust，这里需补 rust-toolchain 安装步。
-      - name: Compute cargo deps cache key (main only)
-        if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Compute cargo deps cache key
+        if: needs.changes.outputs.formal_math_only != 'true'
         id: cargo-deps-key
         run: |
           echo "rustc_fp=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
@@ -248,6 +248,18 @@ jobs:
       - name: Cache cargo (registry + third-party deps target, main only)
         if: needs.changes.outputs.formal_math_only != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/newchan-rust-target
+          key: cargo-release-deps-main-v4-${{ runner.os }}-${{ steps.cargo-deps-key.outputs.rustc_fp }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-release-deps-main-v4-${{ runner.os }}-${{ steps.cargo-deps-key.outputs.rustc_fp }}-
+
+      - name: Restore cargo deps cache (read-only from main on PRs)
+        if: needs.changes.outputs.formal_math_only != 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry

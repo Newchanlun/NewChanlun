@@ -615,6 +615,147 @@ class RunAndVerifyTests(unittest.TestCase):
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn("Invalid filter", bad.stderr)
 
+    def test_prebuilt_head_start_splits_threads_and_preserves_coverage_and_errors(self) -> None:
+        stub_bin = self.root / "s_head_start_bin"
+        stub_bin.write_text(
+            textwrap.dedent(
+                """\
+                #!/usr/bin/env python3
+                import os, sys
+                from pathlib import Path
+                names = os.environ["STUB_NAMES"].split(",")
+                rest = sys.argv[1:]
+                if "--list" in rest:
+                    for n in names:
+                        print(f"{n}: test")
+                    sys.exit(0)
+                assert rest[0] == "--exact", rest
+                log_path = os.environ.get("STUB_INVOCATION_LOG")
+                if log_path:
+                    with open(log_path, "a", encoding="utf-8") as f:
+                        f.write(f"threads={os.environ.get('RUST_TEST_THREADS', '')} tests={','.join(rest[1:])}\\n")
+                status = 0
+                for n in rest[1:]:
+                    if n == os.environ.get("STUB_DROP"):
+                        continue
+                    if n == os.environ.get("STUB_FAIL"):
+                        print(f"test {n} ... FAILED")
+                        status = 101
+                    else:
+                        print(f"test {n} ... ok")
+                sys.exit(status)
+                """
+            ),
+            encoding="utf-8",
+        )
+        stub_bin.chmod(0o755)
+        bin_sha = shard.sha256_file(stub_bin)
+        weights = self.root / "head-weights.tsv"
+        weights.write_text(
+            "26.0\ttests::slow_a\n"
+            "25.0\ttests::slow_b\n"
+            "1.0\tmod0::tests::case_00\n"
+            "1.0\tmod1::tests::case_01\n"
+            "1.0\tmod2::tests::case_02\n",
+            encoding="utf-8",
+        )
+        log_file = self.root / "invocations.log"
+        env = dict(
+            self.env,
+            STUB_NAMES=",".join(["mod0::tests::case_00", "mod1::tests::case_01", "mod2::tests::case_02", "tests::slow_a", "tests::slow_b"]),
+            RUST_TEST_THREADS="4",
+            STUB_INVOCATION_LOG=str(log_file),
+        )
+        dirs: list[str] = []
+        for idx in range(2):
+            out_dir = self.root / f"head-shard-{idx}"
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "run",
+                    "--index",
+                    str(idx),
+                    "--count",
+                    "2",
+                    "--weights",
+                    str(weights),
+                    "--out",
+                    str(out_dir),
+                    "--prebuilt-bin",
+                    str(stub_bin),
+                    "--expected-binary-sha256",
+                    bin_sha,
+                ],
+                cwd=self.root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("shard_head_start", done.stdout)
+            dirs.append(str(out_dir))
+        verified = self.verify(2, dirs)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("shard_union total=5 ok=5 ignored=0 failed=0", verified.stdout)
+        lines = log_file.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(sum(1 for ln in lines if ln.startswith("threads=1 ")), 2)
+        self.assertEqual(sum(1 for ln in lines if ln.startswith("threads=3 ")), 2)
+
+        # Failure in head test propagates non-zero exit code
+        fail_head = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "2",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "head-fail"),
+                "--prebuilt-bin",
+                str(stub_bin),
+                "--expected-binary-sha256",
+                bin_sha,
+            ],
+            cwd=self.root,
+            env=dict(env, STUB_FAIL="tests::slow_a"),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(fail_head.returncode, 101)
+
+        # Dropped test in rest process fails closed
+        shard0_rest = [n for n in (self.root / "head-shard-0" / "assigned.txt").read_text().splitlines() if n != "tests::slow_a"][0]
+        drop_rest = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "run",
+                "--index",
+                "0",
+                "--count",
+                "2",
+                "--weights",
+                str(weights),
+                "--out",
+                str(self.root / "rest-drop"),
+                "--prebuilt-bin",
+                str(stub_bin),
+                "--expected-binary-sha256",
+                bin_sha,
+            ],
+            cwd=self.root,
+            env=dict(env, STUB_DROP=shard0_rest),
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(drop_rest.returncode, 0)
+        self.assertIn("Shard executed != assigned", drop_rest.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

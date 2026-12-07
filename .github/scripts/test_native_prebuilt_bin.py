@@ -937,6 +937,44 @@ class NativePrebuiltBinTest(unittest.TestCase):
             heavy_shards = [i for i, shard_ran in enumerate(executed_by_shard) for t in shard_ran if "heavy_" in t]
             self.assertEqual(len(set(heavy_shards)), 2)
 
+            # With RUST_TEST_THREADS=4 and heavy test >= 10s, prebuilt mode head-starts the heaviest test
+            head_ran: list[str] = []
+            head_starts = 0
+            for i in range(2):
+                ran_file = root / f"head-ran-{i}.txt"
+                env_hs = dict(os.environ)
+                env_hs.update(
+                    {
+                        "CI_DELTA_TARGETS": "bin",
+                        "CI_DELTA_PREBUILT_BIN": str(unpacked),
+                        "CI_DELTA_BASE_LIST": str(out_base_list),
+                        "CI_DELTA_FEATURE_LIST": str(out_feature_list),
+                        "CI_DELTA_WEIGHTS_FILE": str(weights),
+                        "CI_TEST_PART": f"{i}/2",
+                        "RUST_TEST_THREADS": "4",
+                        "RECORD_RAN_FILE": str(ran_file),
+                    }
+                )
+                proc_hs = subprocess.run(
+                    [str(SCRIPTS_DIR / "test-feature-delta.sh"), "s_capture_native_testonly"],
+                    cwd=rust,
+                    env=env_hs,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc_hs.returncode, 0, proc_hs.stderr)
+                if "feature_delta head_start" in proc_hs.stdout:
+                    self.assertIn("threads=1+3", proc_hs.stdout)
+                    head_starts += 1
+                head_ran.extend(
+                    line for line in ran_file.read_text(encoding="utf-8").splitlines() if line
+                )
+            self.assertGreaterEqual(head_starts, 1)
+            self.assertEqual(sorted(head_ran), sorted(delta_tests))
+            self.assertEqual(len(head_ran), len(set(head_ran)))
+
             # Unreadable weights file must fail closed
             env_bad = dict(os.environ)
             env_bad.update(
