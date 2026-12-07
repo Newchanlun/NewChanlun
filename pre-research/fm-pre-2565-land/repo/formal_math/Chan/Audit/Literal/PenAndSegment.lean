@@ -1,13 +1,10 @@
 module
 
-public import Chan.Defs.Base.Pen
-
 /-!
 # 缠论原典字面版定义：分型、笔与线段（B-6 / B-7 / B-36 / B-42）
 
-本模块收载原典字面表述的形式化定义与可判定实例，供后续 `Chan/Audit/Math`
-进行反例构造与逻辑核验，不包含定理证明；其中 B-7 针对主干笔分解与在线笔状态的字面命题
-导入 `Chan.Defs.Base.Pen`。
+本模块仅收载原典字面表述的形式化定义与可判定实例，供后续 `Chan/Audit/Math`
+进行反例构造与逻辑核验；完全独立自包含，不导入任何主线模块或外部数学库，亦不包含定理证明。
 -/
 
 @[expose] public section
@@ -376,37 +373,6 @@ def b7_oldNewPenRuleSeparated : Prop :=
   ∃ raw : List KBar,
     b7_newPenFromBars raw ∧ ¬ b7_oldPenFromBars raw
 
-/-- B-7 笔划分全称唯一性字面命题（来自 #2321 裁定 R-7，`077:40`）：
-对给定笔规则 `r` 与无包含合并 K 线列 `bars`，满足主干声明式合法笔分解谓词
-`Chan.Defs.Base.ValidPenDecomp r bars` 的分解至多一个（即任意两条均相等）。
-所刻画确切命题：`077:40` 原文未附加相邻局部分型两两成笔的充分前提；
-在无该前提的一般无包含序列上，#2321 的见证 `W7c`（首端不同）与 `F6`（同首端）在主干老笔规则
-`Chan.Defs.Base.oldPenRule` 上各自给出两条不同的 `ValidPenDecomp` 分解。
-引文：[077:40]「因此，在确定笔的过程中，必须要满足上面的条件，这样可以唯一确定出笔的划分。」 -/
-def b7_penDecompUniqueLiteral : Prop :=
-  ∀ (r : Chan.Defs.Base.PenRule)
-    (bars : List (Chan.Defs.Base.MergedBar Int))
-    (xs ys : List (Chan.Defs.Base.LocalFractal Int)),
-    Chan.Defs.Base.IsInclusionFree bars →
-    Chan.Defs.Base.ValidPenDecomp r bars xs →
-    Chan.Defs.Base.ValidPenDecomp r bars ys →
-    xs = ys
-
-/-- B-7 笔定理「任何的当下」字面命题（来自 #2321 裁定 R-7，`091:28`）：
-对给定笔规则 `r`、破平策略 `tie` 与非空无包含合并 K 线列 `bars`，
-主干在线笔状态 `Chan.Defs.Base.penOnlineState r bars tie` 存在确定的方向与阶段（不为 `none`）。
-所刻画确切命题：`091:28` 原文未排除首个局部分型出现之前的初始阶段；
-#2321 的见证 `W8a`（两根上升合并 K 线）非空且无包含，但尚未出现局部分型，
-`penOnlineState` 返回 `none`（主干以 `Option PenOnlineState` 显式保留该无状态情形）。
-引文：[091:28]「缠中说禅笔定理：任何的当下，在任何时间周期的K线图中，走势必然落在一确定的具有明确方向的笔当中（向上笔或向下笔），而在笔当中的位置，必然只有两种情况：一、在分型构造中。二、分型构造确认后延伸为笔的过程中。」 -/
-def b7_penOnlineStateAlwaysSomeLiteral : Prop :=
-  ∀ (r : Chan.Defs.Base.PenRule)
-    (bars : List (Chan.Defs.Base.MergedBar Int))
-    (tie : Chan.Defs.Base.PenTiePolicy),
-    Chan.Defs.Base.IsInclusionFree bars →
-    bars ≠ [] →
-    ∃ s, Chan.Defs.Base.penOnlineState r bars tie = some s
-
 /-- B-42 笔唯一性证明第一情形局部转写（`077:42`，独立于 B-7 新老笔分离）：前面的底高于后面的底（`d1 > d2`）。
 引文：[077:42]「如果前面的底高于后面的底，那么前面的划分显然是错误的，因为按这种划分，该笔是没有完成的，一个底不经过一个顶后就有一个更低的底，这是最典型的笔没完成的情况。」 -/
 def b42_penProofCase1Literal (d1 d2 : Int) : Prop :=
@@ -474,7 +440,7 @@ def b36_hasBarStandingAboveEdge (upperEdge : Int) : List KBar → Bool
 1. 从非包含底分型 `(k1, k2, k3)` 出发，经非空确认段 `confirmBars`（满足项目选定的因果站稳确认标准：全段 `lo ≥ upperEdge` 且至少一根 `lo > upperEdge`）；
 2. `followUp` 中存在跌破底分型最低点 `k2.lo` 的底部失败事件，并经 `b36_takeThroughFirstBreak k2.lo followUp` 严格截断到首次破底 K 线作为观察终点 `obsSeq`（其后追加的任何 K 线绝不参与计算）；
 3. 仅对 `obsSeq` 做方向正确包含合并，且原底分型 `[k1, k2, k3]` 保持完整。
-所刻画确切命题：`108:18` 原句未给出“有效站住”的形式化定义；本结构显式区分项目选定的因果站稳确认标准与 `108:18` 原句，并保证首次破底之后追加任意 K 线均不改变闭合判定。说明：本确认标准没有规定最少持续根数，这是项目的选择。
+所刻画确切命题：`108:18` 原句未给出“有效站住”的形式化定义；本结构显式区分项目选定的因果站稳确认标准与 `108:18` 原句，并保证首次破底之后追加任意 K 线均不改变闭合判定。
 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」 -/
 def b36_closedPostStandFailureTrace
     (k1 k2 k3 : KBar) (confirmBars followUp : List KBar) : Prop :=
@@ -511,7 +477,7 @@ def b36_closedPostStandFailureTraceBool
   b36_breaksBelowLo k2.lo followUp
 
 /-- B-36 `108:18` 在项目选定因果站稳标准下的闭合检验命题：凡在底分型后满足站稳上边沿确认、且后续跌破 `k2.lo` 闭合的走势，截断至**首次跌破 `k2.lo`** 为止的观察窗口 `obsSeq` 经包含合并后，必然已形成与原底分型不共用的顶分型（即满足展开向上一笔的必要条件）。
-所刻画确切命题：明确区分项目选定的站稳确认标准与 `108:18` 原句（原句未定义“有效站住”）；将首次跌破 `k2.lo` 锁定为观察终点后，既杜绝截短上涨前缀的假反例，又保证破底后追加任何 K 线均不改变结论。说明：该站稳确认标准没有最少持续根数，这是项目的选择。注：`080:30` 后句明列两种选择（大意为 1、形成笔；2、不形成笔），故不为其建价格上界反驳；亦不将“站稳上边沿”错写为老笔成笔的必要条件。
+所刻画确切命题：明确区分项目选定的站稳确认标准与 `108:18` 原句（原句未定义“有效站住”）；将首次跌破 `k2.lo` 锁定为观察终点后，既杜绝截短上涨前缀的假反例，又保证破底后追加任何 K 线均不改变结论。注：`080:30` 后句明列两种选择（大意为 1、形成笔；2、不形成笔），故不为其建价格上界反驳；亦不将“站稳上边沿”错写为老笔成笔的必要条件。
 引文：[108:18]「站在分型的角度，底部就是构成底分型的那个区间，而跌破分型最低点意味着底部构成失败，反之，有效站住分型区间上边沿，就意味着底部构造成功并至少展开一笔一上行情。其实，这都不是什么新鲜内容，但这里统一说出来，还是有好处的。同样，顶部反过来就是。」
 引文：[二级旁证] [104:282]「今天低开后，在60分钟刚好跌破顶分型的下边，早上那标准的回抽，极端显然地上不了3613点，因此确认这对顶分型下边的跌破是有效的，因此后面的下跌就顺理成章了，为什么？因为向下要形成笔。」 -/
 def b36_standAboveEdgeEnsuresPenBeforeFailureLiteral : Prop :=

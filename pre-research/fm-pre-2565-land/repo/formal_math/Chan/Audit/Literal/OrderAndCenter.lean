@@ -458,7 +458,7 @@ def b2_reply019ConnectedThreeAlwaysOverlapLiteral : Prop :=
     b2_tripleCommonOverlap a.toRange b.toRange c.toRange
 
 /-- B-2 答疑字面断言二（单列自答疑 `019:1058`）：任意首尾相连且方向交替的 N 字三段不可能仅在边界单点重叠。
-所刻画确切命题：答疑 `019:1058` 宣称“根本没有可能有什么光边界重叠的情况”。说明：下方公式要求的是每一组相连交替三段都有正宽公共交（`b2_tripleStrictOverlap`），这比命题名字面的不能仅触边更强（公式同时排除无交集与单点触边）。
+所刻画确切命题：答疑 `019:1058` 宣称“根本没有可能有什么光边界重叠的情况”。
 引文：[二级旁证] [019:1058]「你说这话证明你连三段怎么找都没搞清楚，三段是互相连着的，三段必然有重叠，根本没有可能有什么光边界重叠的情况。」 -/
 def b2_reply019NoBoundaryOnlyOverlapLiteral : Prop :=
   ∀ a b c : DirectedSeg,
@@ -1074,7 +1074,6 @@ def b38_validSameLevelDecompChainBool (tr : B38SequentialCentersTrace) : Bool :=
   b38_baseChainValidBool tr && b38_hasNoTripleOverlapBool tr.bridgeSegs
 
 /-- B-38 前提三（`038:26` 同级别分解相邻两同级中枢链，`Prop` 版）。
-说明：本前提允许空桥（`bridgeSegs = []`）与两枢价格区间重叠，不要求先以第三类点破坏前枢，与字面破坏链（`b38_validLiteralDestructionChain`）及严格无缺口破坏链（`b38_validStrictDestructionChain`）是不同的前提。
 引文：[038:26]「因此，完全合理、不违反任何理论原则的，可以制定出这样的同级别分解规则：在某级别中，不定义中枢延伸，允许该级别上的盘整+盘整连接；与此同时，规定该级别以下的所有级别，都允许中枢延伸，不允许盘整+盘整连接；至于该级别以上级别，根本不考虑，因为所有走势都按该级别给分解了。」 -/
 def b38_validSameLevelDecompChain (tr : B38SequentialCentersTrace) : Prop :=
   b38_validSameLevelDecompChainBool tr = true
