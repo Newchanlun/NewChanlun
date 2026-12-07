@@ -643,6 +643,60 @@ pub(crate) fn owner_node_insert_gate(tx: &Transaction<'_>) -> Result<bool, Codec
     native_insert_can_preserve(tx)
 }
 
+/// 核验 `required` 全部是 `main` 真实普通表（非 view / virtual）且未被任何 `temp` 同名表或视图遮蔽；
+/// 沿用 `native_pragma_rows` 列名与 `sqlite_temp_schema` 见证，authorizer 忽略 PRAGMA 时自动拒装。
+pub(crate) fn main_tables_unshadowed(conn: &Connection, required: &[&str]) -> bool {
+    fn table_list(
+        conn: &Connection,
+        schema: &str,
+    ) -> Result<Vec<(String, String, String, i64, i64, i64)>, CodecError> {
+        native_pragma_rows(
+            conn,
+            &format!("PRAGMA {schema}.table_list"),
+            &["schema", "name", "type", "ncol", "wr", "strict"],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )
+    }
+    let Ok(main) = table_list(conn, "main") else {
+        return false;
+    };
+    let Ok(temp) = table_list(conn, "temp") else {
+        return false;
+    };
+    if !temp.iter().any(|r| {
+        r.0 == "temp"
+            && r.1 == "sqlite_temp_schema"
+            && r.2 == "table"
+            && r.3 == 5
+            && r.4 == 0
+            && r.5 == 0
+    }) {
+        return false;
+    }
+    if temp
+        .iter()
+        .any(|r| required.iter().any(|name| r.1.eq_ignore_ascii_case(name)))
+    {
+        return false;
+    }
+    required.iter().all(|name| {
+        let mut found = main.iter().filter(|r| r.1.eq_ignore_ascii_case(name));
+        matches!(
+            (found.next(), found.next()),
+            (Some(r), None) if r.0 == "main" && r.2 == "table"
+        )
+    })
+}
+
 fn native_insert_can_preserve(conn: &Connection) -> Result<bool, CodecError> {
     fn tables(
         conn: &Connection,
@@ -2087,6 +2141,11 @@ impl<'s> ReadSnapshot<'s> {
         let Ok(read_stmt) = OwnedReadStmt::prepare(self.tx) else {
             return;
         };
+        // 严格确认 main.s_content_nodes 为唯一主键 WITHOUT ROWID 真表、无任何二级/覆盖索引且无 temp 表/视图遮蔽，
+        // 避免无主键坏库或覆盖索引改变扫描与点查的首行顺序。
+        if !native_insert_can_preserve(self.tx).unwrap_or(false) {
+            return;
+        }
         if let Some(entry_changes) = self.clean_immediate {
             if self.tx.total_changes() != entry_changes {
                 return;
@@ -2442,7 +2501,7 @@ struct SnapshotFrames {
     read_stmt: Option<OwnedReadStmt>,
     frames: hashbrown::HashMap<NodeDigest, s_content::job::SharedCheckedFrame, DigestBuildHasher>,
     raw_staging: RawNodeStaging,
-    bytes: usize,
+    frames_payload_bytes: usize,
 }
 
 fn snapshot_epoch_checked_raw(
@@ -2512,8 +2571,44 @@ fn snapshot_epoch_checked_raw(
 type SnapshotEpoch = [u64; 2];
 const SNAPSHOT_FRAME_BYTES: usize = 128 << 20;
 const SNAPSHOT_FRAME_ENTRIES: usize = 1 << 20;
-const SNAPSHOT_FRAME_OVERHEAD: usize = 96;
+
+#[inline]
+fn shared_frame_heap_bytes(body_len: usize) -> usize {
+    let header = 2 * std::mem::size_of::<usize>();
+    let align = std::mem::align_of::<usize>();
+    header
+        .saturating_add(body_len)
+        .checked_next_multiple_of(align)
+        .unwrap_or(usize::MAX)
+}
+
 impl SnapshotFrames {
+    #[cfg(test)]
+    #[inline]
+    fn allocated_bytes(&self) -> usize {
+        self.frames_payload_bytes
+            .saturating_add(self.frames.allocation_size())
+            .saturating_add(self.raw_staging.allocated_bytes())
+    }
+
+    #[inline]
+    fn projected_peak_bytes_for_insert(&self, body_len: usize) -> usize {
+        let payload = shared_frame_heap_bytes(body_len);
+        let table_peak = if self.frames.len() < self.frames.capacity() {
+            self.frames.allocation_size()
+        } else {
+            let entry = std::mem::size_of::<(NodeDigest, s_content::job::SharedCheckedFrame)>() + 1;
+            let cur = self.frames.allocation_size();
+            let next = cur.saturating_mul(2).max(16 * entry);
+            // 扩容瞬间旧表与新表同时驻留，一并计入 128 MiB 上限。
+            cur.saturating_add(next)
+        };
+        self.frames_payload_bytes
+            .saturating_add(payload)
+            .saturating_add(table_peak)
+            .saturating_add(self.raw_staging.allocated_bytes())
+    }
+
     #[inline]
     fn get_shared(&self, digest: &NodeDigest) -> Option<s_content::job::SharedCheckedFrame> {
         self.frames.get(digest).cloned()
@@ -2521,14 +2616,8 @@ impl SnapshotFrames {
 
     fn keep(&mut self, digest: &NodeDigest, frame: &s_content::job::CheckedFrame) -> bool {
         let body_len = frame.body().len();
-        let bytes = body_len + SNAPSHOT_FRAME_OVERHEAD;
         if self.frames.len() >= SNAPSHOT_FRAME_ENTRIES
-            || self
-                .bytes
-                .saturating_add(self.raw_staging.allocated_bytes())
-                .saturating_add(bytes)
-                .saturating_add(body_len)
-                > SNAPSHOT_FRAME_BYTES
+            || self.projected_peak_bytes_for_insert(body_len) > SNAPSHOT_FRAME_BYTES
             || self.frames.contains_key(digest)
             || frame.digest() != digest
         {
@@ -2542,7 +2631,9 @@ impl SnapshotFrames {
             return false;
         };
         self.frames.insert(*digest, shared);
-        self.bytes += bytes;
+        self.frames_payload_bytes = self
+            .frames_payload_bytes
+            .saturating_add(shared_frame_heap_bytes(body_len));
         true
     }
 
@@ -2552,14 +2643,8 @@ impl SnapshotFrames {
         shared: &s_content::job::SharedCheckedFrame,
     ) -> bool {
         let body_len = shared.body().len();
-        let bytes = body_len + SNAPSHOT_FRAME_OVERHEAD;
         if self.frames.len() >= SNAPSHOT_FRAME_ENTRIES
-            || self
-                .bytes
-                .saturating_add(self.raw_staging.allocated_bytes())
-                .saturating_add(bytes)
-                .saturating_add(body_len)
-                > SNAPSHOT_FRAME_BYTES
+            || self.projected_peak_bytes_for_insert(body_len) > SNAPSHOT_FRAME_BYTES
             || self.frames.contains_key(digest)
             || shared.digest() != digest
             || self.frames.try_reserve(1).is_err()
@@ -2567,7 +2652,9 @@ impl SnapshotFrames {
             return false;
         }
         self.frames.insert(*digest, shared.clone());
-        self.bytes += bytes;
+        self.frames_payload_bytes = self
+            .frames_payload_bytes
+            .saturating_add(shared_frame_heap_bytes(body_len));
         true
     }
 
@@ -2685,9 +2772,9 @@ impl<'a> ReadStore<'a> {
         match checked {
             Some(epoch) => {
                 if frames.epoch != Some(epoch) {
-                    frames.frames.clear();
+                    frames.frames = hashbrown::HashMap::default();
                     frames.raw_staging = RawNodeStaging::default();
-                    frames.bytes = 0;
+                    frames.frames_payload_bytes = 0;
                     frames.epoch = Some(epoch);
                 }
                 Some(frames)
@@ -2800,10 +2887,7 @@ impl NodeSource for ReadStore<'_> {
                     return Ok(Some(frame));
                 }
                 let has_room = frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
-                    && frames
-                        .bytes
-                        .saturating_add(frames.raw_staging.allocated_bytes())
-                        .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
+                    && frames.projected_peak_bytes_for_insert(SAME_MATERIAL_BYTES)
                         <= SNAPSHOT_FRAME_BYTES;
                 if has_room {
                     let res = OwnedReadStmt::query_or_reprepare(
@@ -2905,10 +2989,7 @@ impl NodeSource for ReadStore<'_> {
                     };
                 }
                 if frames.frames.len() < SNAPSHOT_FRAME_ENTRIES
-                    && frames
-                        .bytes
-                        .saturating_add(frames.raw_staging.allocated_bytes())
-                        .saturating_add(SNAPSHOT_FRAME_OVERHEAD + SAME_MATERIAL_BYTES)
+                    && frames.projected_peak_bytes_for_insert(SAME_MATERIAL_BYTES)
                         <= SNAPSHOT_FRAME_BYTES
                 {
                     let res = OwnedReadStmt::query_or_reprepare(
@@ -3882,30 +3963,89 @@ mod tests {
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[test]
     fn read_snapshot_preload_raw_staging_handles_interrupt_pkless_duplicates_and_slab_release() {
-        // 1. 扫描中途被 progress_handler 中断时绝不安装半截前缀；随后点查仍报 SOURCE 中断错误。
+        // 1. 扫描已读出非空有效前缀后被 progress_handler 中断：绝不安装半截前缀，随后点查仍报 SOURCE。
         {
             let (path, mut conn, valid) = snapshot_fixture();
-            let extra = s_content::frame(s_content::tag::BYTES_CHUNK, b"extra");
-            conn.execute(
-                "INSERT INTO s_content_nodes(digest, tag, body) VALUES(?1, ?2, ?3)",
-                params![
-                    &extra[..],
-                    i64::from(s_content::tag::BYTES_CHUNK),
-                    &b"extra"[..]
-                ],
-            )
-            .unwrap();
+            for i in 0u8..64 {
+                let body = [i; 16];
+                let d = s_content::frame(s_content::tag::BYTES_CHUNK, &body);
+                conn.execute(
+                    "INSERT INTO s_content_nodes(digest, tag, body) VALUES(?1, ?2, ?3)",
+                    params![&d[..], i64::from(s_content::tag::BYTES_CHUNK), &body[..]],
+                )
+                .unwrap();
+            }
             {
                 let tx = conn.transaction().unwrap();
                 let snap = ReadSnapshot::new(&tx);
                 let mut reader = snap.store().unwrap();
-                let ticks = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-                let seen = ticks.clone();
+
+                // 先标定：native_insert_can_preserve + 读出至少 1 行但未读完全部 65 行的精确 VM 进度阈值。
+                let counter = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+                let c1 = counter.clone();
                 tx.progress_handler(
                     1,
-                    Some(move || seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 2),
+                    Some(move || {
+                        c1.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        false
+                    }),
                 )
                 .unwrap();
+                assert!(native_insert_can_preserve(&tx).unwrap());
+                let ticks_after_gate = counter.load(std::sync::atomic::Ordering::SeqCst);
+                let mut row1_ticks = 0usize;
+                let mut total_rows = 0usize;
+                {
+                    let mut st = tx
+                        .prepare("SELECT digest, tag, body FROM s_content_nodes")
+                        .unwrap();
+                    let mut rows = st.query([]).unwrap();
+                    while rows.next().unwrap().is_some() {
+                        total_rows += 1;
+                        if total_rows == 1 {
+                            row1_ticks = counter.load(std::sync::atomic::Ordering::SeqCst);
+                        }
+                    }
+                }
+                let ticks_all = counter.load(std::sync::atomic::Ordering::SeqCst);
+                assert_eq!(total_rows, 65);
+                assert!(row1_ticks > ticks_after_gate && ticks_all > row1_ticks);
+                let cutoff = row1_ticks + (ticks_all - row1_ticks) / 2;
+
+                // 实证该阈值确在产出非空前缀后触发 SQLITE_INTERRUPT。
+                counter.store(0, std::sync::atomic::Ordering::SeqCst);
+                let c2 = counter.clone();
+                tx.progress_handler(
+                    1,
+                    Some(move || c2.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= cutoff),
+                )
+                .unwrap();
+                assert!(native_insert_can_preserve(&tx).unwrap());
+                let mut prefix_rows = 0usize;
+                let mut saw_interrupt = false;
+                {
+                    let mut st = tx
+                        .prepare("SELECT digest, tag, body FROM s_content_nodes")
+                        .unwrap();
+                    let mut rows = st.query([]).unwrap();
+                    loop {
+                        match rows.next() {
+                            Ok(Some(_)) => prefix_rows += 1,
+                            Ok(None) => break,
+                            Err(_) => {
+                                saw_interrupt = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                assert!(
+                    saw_interrupt && prefix_rows >= 1 && prefix_rows < 65,
+                    "cutoff={cutoff} 必须在非空前缀后中断（prefix_rows={prefix_rows}）"
+                );
+
+                // 用同一精确阈值运行 preload_unmetered_raw_nodes：必须丢弃半截前缀。
+                counter.store(0, std::sync::atomic::Ordering::SeqCst);
                 snap.preload_unmetered_raw_nodes();
                 assert!(
                     snap.frames.borrow().raw_staging.index.is_empty(),
@@ -3922,7 +4062,8 @@ mod tests {
             std::fs::remove_file(path).unwrap();
         }
 
-        // 2. 无主键坏库同摘要重复行：首行合法/次行坏、首行坏/次行合法、首行非法 tag/次行合法，全部与点查一致。
+        // 2. 无主键坏库 + 覆盖索引（扫描首行与点查首行相反）与预先存在的 TEMP VIEW：
+        //    预加载必须拒装，确保扫描计划差异或 temp 视图绝不改变读取语义。
         {
             let mut conn = Connection::open_in_memory().unwrap();
             conn.execute_batch(super::super::v2::SCHEMA_V2).unwrap();
@@ -3938,107 +4079,73 @@ mod tests {
             }
             conn.execute_batch(
                 "DROP TABLE s_content_nodes;
-                 CREATE TABLE s_content_nodes(digest BLOB, tag INTEGER, body BLOB);",
+                 CREATE TABLE s_content_nodes(digest BLOB, tag INTEGER, body BLOB);
+                 CREATE INDEX idx_nodes_cov ON s_content_nodes(digest, tag, body);",
             )
             .unwrap();
-            let d_ok_first = s_content::frame(s_content::tag::BYTES_CHUNK, b"ok-first");
-            let d_bad_first = s_content::frame(s_content::tag::BYTES_CHUNK, b"bad-first");
-            let d_bad_tag_first = s_content::frame(s_content::tag::BYTES_CHUNK, b"tag-first");
-            conn.execute(
-                "INSERT INTO s_content_nodes VALUES(?1,?2,?3)",
-                params![
-                    &d_ok_first[..],
-                    i64::from(s_content::tag::BYTES_CHUNK),
-                    &b"ok-first"[..]
-                ],
-            )
-            .unwrap();
-            conn.execute(
-                "INSERT INTO s_content_nodes VALUES(?1,?2,?3)",
-                params![
-                    &d_ok_first[..],
-                    i64::from(s_content::tag::BYTES_CHUNK),
-                    &b"corrupt"[..]
-                ],
-            )
-            .unwrap();
-            conn.execute(
-                "INSERT INTO s_content_nodes VALUES(?1,?2,?3)",
-                params![
-                    &d_bad_first[..],
-                    i64::from(s_content::tag::BYTES_CHUNK),
-                    &b"corrupt"[..]
-                ],
-            )
-            .unwrap();
-            conn.execute(
-                "INSERT INTO s_content_nodes VALUES(?1,?2,?3)",
-                params![
-                    &d_bad_first[..],
-                    i64::from(s_content::tag::BYTES_CHUNK),
-                    &b"bad-first"[..]
-                ],
-            )
-            .unwrap();
-            conn.execute(
-                "INSERT INTO s_content_nodes VALUES(?1,?2,?3)",
-                params![&d_bad_tag_first[..], 256_i64, &b"tag-first"[..]],
-            )
-            .unwrap();
-            conn.execute(
-                "INSERT INTO s_content_nodes VALUES(?1,?2,?3)",
-                params![
-                    &d_bad_tag_first[..],
-                    i64::from(s_content::tag::BYTES_CHUNK),
-                    &b"tag-first"[..]
-                ],
-            )
-            .unwrap();
+            let d_aa = s_content::frame(1, b"aa");
+            let d_bb = s_content::frame(2, b"bb");
+            // 覆盖索引按 (digest, tag, body) 排序时 (1, "aa") 在前；表顺序 (2, "bb") 在前。
+            for d in [d_aa, d_bb] {
+                conn.execute(
+                    "INSERT INTO s_content_nodes VALUES(?1, 2, ?2)",
+                    params![&d[..], &b"bb"[..]],
+                )
+                .unwrap();
+                conn.execute(
+                    "INSERT INTO s_content_nodes VALUES(?1, 1, ?2)",
+                    params![&d[..], &b"aa"[..]],
+                )
+                .unwrap();
+            }
 
             let tx = conn.transaction().unwrap();
             let snap = ReadSnapshot::new(&tx);
             snap.preload_unmetered_raw_nodes();
+            assert!(
+                snap.frames.borrow().raw_staging.index.is_empty(),
+                "无主键或带二级覆盖索引的节点表必须拒绝预加载"
+            );
             let mut preloaded = snap.store().unwrap();
             let mut baseline = ReadStore::new(&tx).unwrap();
             assert_eq!(
                 preloaded
-                    .checked_read_scoped(&d_ok_first)
+                    .checked_read_scoped(&d_aa)
                     .unwrap()
                     .unwrap()
                     .body(),
-                baseline
-                    .checked_read_scoped(&d_ok_first)
-                    .unwrap()
-                    .unwrap()
-                    .body()
+                baseline.checked_read_scoped(&d_aa).unwrap().unwrap().body()
             );
             assert_eq!(
-                preloaded
-                    .checked_read_scoped(&d_bad_first)
-                    .err()
-                    .unwrap()
-                    .code(),
-                baseline
-                    .checked_read_scoped(&d_bad_first)
-                    .err()
-                    .unwrap()
-                    .code()
-            );
-            assert_eq!(
-                preloaded
-                    .checked_read_scoped(&d_bad_tag_first)
-                    .err()
-                    .unwrap()
-                    .code(),
-                baseline
-                    .checked_read_scoped(&d_bad_tag_first)
-                    .err()
-                    .unwrap()
-                    .code()
+                preloaded.checked_read_scoped(&d_bb).err().unwrap().code(),
+                baseline.checked_read_scoped(&d_bb).err().unwrap().code()
             );
         }
 
-        // 3. 最后一个有效 staging 条目晋升后，slab 立即释放（allocated_bytes 归零）。
+        // 2b. 预先存在的 TEMP VIEW s_content_nodes：预加载与 SnapshotFrames 均不得安装缓存。
+        {
+            let (path, mut conn, valid) = snapshot_fixture();
+            conn.execute_batch(
+                "CREATE TEMP VIEW s_content_nodes AS SELECT digest, tag, body FROM main.s_content_nodes WHERE 0",
+            )
+            .unwrap();
+            {
+                let tx = conn.transaction().unwrap();
+                let snap = ReadSnapshot::new(&tx);
+                snap.preload_unmetered_raw_nodes();
+                assert!(
+                    snap.frames.borrow().raw_staging.index.is_empty(),
+                    "预先存在 TEMP VIEW s_content_nodes 时不得安装 raw_staging"
+                );
+                let mut reader = snap.store().unwrap();
+                assert!(reader.checked_read_scoped(&valid).unwrap().is_none());
+                assert!(snap.frames.borrow().frames.is_empty());
+            }
+            drop(conn);
+            std::fs::remove_file(path).unwrap();
+        }
+
+        // 3. 最后一个有效 staging 条目晋升后 slab 立即释放，且 SnapshotFrames 实占严格不超过 128 MiB。
         {
             let (path, mut conn, valid) = snapshot_fixture();
             {
@@ -4053,7 +4160,25 @@ mod tests {
                     0,
                     "全部有效节点晋升后 raw_staging slab 必须立即释放"
                 );
+                assert!(
+                    snap.frames.borrow().allocated_bytes() <= SNAPSHOT_FRAME_BYTES,
+                    "SnapshotFrames 实际分配必须不超过 128 MiB"
+                );
             }
+            // 校验 projected_peak_bytes_for_insert 计入哈希表扩容峰值 + 已有载荷 + raw_staging。
+            let mut f = SnapshotFrames::default();
+            f.raw_staging.slab = Vec::with_capacity(48 << 20);
+            f.frames_payload_bytes = (80 << 20) - 64;
+            let small = s_content::job::CheckedFrame::checked(
+                &s_content::frame(s_content::tag::BYTES_CHUNK, b"x"),
+                s_content::tag::BYTES_CHUNK,
+                b"x".to_vec(),
+            )
+            .unwrap();
+            assert!(
+                !f.keep(small.digest(), &small),
+                "哈希表扩容峰值加已有载荷与 raw_staging 超过 128 MiB 时必须拒收"
+            );
             drop(conn);
             std::fs::remove_file(path).unwrap();
         }

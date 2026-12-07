@@ -208,6 +208,7 @@ SchemaUnsupported：仅unsupported/1
 SchemaUnsupported：缺非空字符串 payload_hash
 SchemaUnsupported：缺非空字符串 session_id
 SchemaUnsupported：缺非空字符串 source_namespace
+SnapshotFrames 实际分配必须不超过 128 MiB
 Some 保持旧SQL源F和HashReader F
 Some 的真实 SQL 读取保持原 15取10
 Some/期限不创建捕获
@@ -757,16 +758,18 @@ writer/recover闭合后无SHM
 后续代重建并保留候选
 后续根摘要损坏必须拒绝
 后续根缺子节点必须拒绝
-含重复 ID 的无主键坏库必须退回原路径
+含重复对象 ID 的无主键坏库必须退回原路径
+含重复观察 ID 的无主键坏库必须退回原路径
 命中不重算见证身份
 命中临时 key 和验证工作均归还，不重复持费
 命中仍重新执行 F
 命中副本各自拥有非空 ref 文本，不能共享或偷走 memo 的原件
+哈希表扩容峰值加已有载荷与 raw_staging 超过 128 MiB 时必须拒收
 四代每个完整record恰好承接kind与core两个source字段定位
 四字段对象不得被当成引用再求值摘要
 四投影进入同一 Job 节点核
 四条收据逐条可还原
-回滚后 total_changes 已偏离入口，不得误用缓存
+回滚后事务已进入写态或偏离入口计数，不得误用缓存
 回退后独立扫描收费，坐标及来源命中不虚收
 回退时钟必须拒绝
 回退时钟拒绝后不得留下 msg-2 的接纳行
@@ -1056,6 +1059,7 @@ writer/recover闭合后无SHM
 无scope兼容入口
 无scope测试游标
 无scope的Native投影构造
+无主键或带二级覆盖索引的节点表必须拒绝预加载
 无占位的旧对象可直接公开核验
 无新输入的 advance 也必须读取原 generation，而不是当前配置
 无资格caller仍完整核验
@@ -1443,6 +1447,7 @@ writer/recover闭合后无SHM
 索引只初始化一次
 索引许可=槽数×现槽宽
 累计 11 超过上限 10
+纯 DDL 后 sentinel 必须过期
 纯F复用不放行当前Public判据
 纯统计callback读取真实owner overlay峰值
 组对象必须带请求
@@ -1659,6 +1664,8 @@ writer/recover闭合后无SHM
 须有跨代后续 bar 增加而分型不换版本
 须正额度换域
 须至少一例含第二种候选
+预先存在 TEMP VIEW s_content_nodes 时不得安装 raw_staging
+预先存在 TEMP VIEW s_content_objects 时不得安装 cached_births
 预加载命中不发单条 SQL
 预算 0 无调度检查点
 预算 1 须出现耗尽

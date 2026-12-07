@@ -3522,6 +3522,18 @@ mod tests {
             .unwrap();
             assert!(projection.cached_births.is_some());
             reader.clear_overlay();
+            // 纯 DDL（不改表数据、不推 total_changes）必须使旧 sentinel 过期并失效缓存。
+            tx.execute_batch("CREATE TEMP TABLE unrelated_ddl_1875(x INTEGER);")
+                .unwrap();
+            assert!(
+                projection
+                    .cached_births
+                    .as_ref()
+                    .unwrap()
+                    .sentinels
+                    .any_expired(),
+                "纯 DDL 后 sentinel 必须过期"
+            );
             tx.execute_batch(
                 "CREATE TEMP TABLE s_content_objects AS SELECT * FROM main.s_content_objects;
                  UPDATE temp.s_content_objects SET kind='shadowed' WHERE object_id='obj3-old';",
@@ -3541,19 +3553,53 @@ mod tests {
             assert!(err_shadow.contains("kind 与独立记录不同"), "{err_shadow}");
         }
 
-        // 2. SAVEPOINT 写后加载缓存再 ROLLBACK TO：写入已推进 total_changes/txn_state，绝不缓存脏视图。
+        // 1b. 只读连接事务外预先伏设 TEMP VIEW s_content_objects：即使首次查询返回合法行，
+        //     也不得安装 cached_births，避免非确定视图或动态视图被缓存冻结。
         {
+            let mut fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+            fixture
+                .db
+                .execute_batch(
+                    "CREATE TEMP VIEW s_content_objects AS SELECT * FROM main.s_content_objects;",
+                )
+                .unwrap();
+            let tx = fixture.db.transaction().unwrap();
+            let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+            let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            reader.enable_full_arrays_for_test();
+            let mut projection = PublicationProjection::new(&tx, &reader).unwrap();
+            resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            )
+            .unwrap();
+            assert!(
+                projection.cached_births.is_none(),
+                "预先存在 TEMP VIEW s_content_objects 时不得安装 cached_births"
+            );
+        }
+
+        // 2. SAVEPOINT 写后加载缓存再 ROLLBACK TO：clean_immediate 与 BEGIN DEFERRED 均绝不缓存脏视图。
+        for immediate in [true, false] {
             let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
             let mut rw = Connection::open(&fixture.path).unwrap();
-            let tx = rw
-                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-                .unwrap();
-            let entry_changes = tx.total_changes();
+            let tx = if immediate {
+                rw.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                    .unwrap()
+            } else {
+                rw.transaction().unwrap()
+            };
+            let clean_immediate = immediate.then(|| tx.total_changes());
             let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
             let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
             reader.enable_full_arrays_for_test();
             let mut projection =
-                PublicationProjection::new_for_snapshot(&tx, &reader, Some(entry_changes)).unwrap();
+                PublicationProjection::new_for_snapshot(&tx, &reader, clean_immediate).unwrap();
             tx.execute_batch(
                 "SAVEPOINT sp;
                  UPDATE s_content_objects SET kind='dirty' WHERE object_id='obj3-old';",
@@ -3589,11 +3635,11 @@ mod tests {
             .unwrap();
             assert!(
                 projection.cached_births.is_none(),
-                "回滚后 total_changes 已偏离入口，不得误用缓存"
+                "回滚后事务已进入写态或偏离入口计数，不得误用缓存"
             );
         }
 
-        // 3. 无主键坏库：未来重复 object_id 与重复 observation_id 自动放弃缓存、退回原路径，保持逐字等价。
+        // 3a. 独立无主键坏库（仅对象未来重复 ID，无观察重复）：自动退回原路径并保持逐字等价。
         {
             let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
             let mut rw = Connection::open(&fixture.path).unwrap();
@@ -3601,10 +3647,6 @@ mod tests {
                 "CREATE TABLE s_content_objects_dup AS SELECT * FROM s_content_objects;
                  DROP TABLE s_content_objects;
                  ALTER TABLE s_content_objects_dup RENAME TO s_content_objects;
-                 CREATE TABLE s_content_observations_dup AS SELECT * FROM s_content_observations;
-                 DROP TABLE s_content_observations;
-                 ALTER TABLE s_content_observations_dup RENAME TO s_content_observations;
-                 INSERT INTO s_content_observations SELECT * FROM s_content_observations WHERE observation_id='ob-old';
                  UPDATE meta SET value='3' WHERE key='generation';
                  INSERT INTO s_content_objects
                    SELECT object_id,object_revision,kind,fact_key,window_start,window_mid,window_end,
@@ -3639,7 +3681,74 @@ mod tests {
             );
             assert!(
                 projection.cached_births.is_none(),
-                "含重复 ID 的无主键坏库必须退回原路径"
+                "含重复对象 ID 的无主键坏库必须退回原路径"
+            );
+            assert_eq!(actual.is_ok(), expected.is_ok());
+            match (actual, expected) {
+                (Ok(a), Ok(e)) => {
+                    assert_eq!(a.snapshot, e.snapshot);
+                    assert_eq!(a.delta, e.delta);
+                }
+                (Err(a), Err(e)) => assert_eq!(a, e),
+                _ => unreachable!(),
+            }
+        }
+
+        // 3b. 独立无主键坏库（仅观察重复 ID，无对象重复）：覆盖同 cut 覆写、跨 cut 未来行在后与未来行在前。
+        for obs_sql in [
+            // 同 cut 重复
+            "CREATE TABLE s_content_observations_dup AS SELECT * FROM s_content_observations;
+             DROP TABLE s_content_observations;
+             ALTER TABLE s_content_observations_dup RENAME TO s_content_observations;
+             INSERT INTO s_content_observations SELECT * FROM s_content_observations WHERE observation_id='ob-old';",
+            // 跨 cut：旧行在前、未来行在后
+            "CREATE TABLE s_content_observations_dup AS SELECT * FROM s_content_observations;
+             DROP TABLE s_content_observations;
+             ALTER TABLE s_content_observations_dup RENAME TO s_content_observations;
+             UPDATE meta SET value='3' WHERE key='generation';
+             INSERT INTO s_content_observations
+               SELECT observation_id,kind,window_start,batch_id,generated_root,birth_wire_root,3
+               FROM s_content_observations WHERE observation_id='ob-old';",
+            // 跨 cut：未来行在前、旧行在后
+            "CREATE TABLE s_content_observations_dup AS
+               SELECT observation_id,kind,window_start,batch_id,generated_root,birth_wire_root,3 AS published_generation
+               FROM s_content_observations WHERE observation_id='ob-old'
+               UNION ALL
+               SELECT * FROM s_content_observations;
+             DROP TABLE s_content_observations;
+             ALTER TABLE s_content_observations_dup RENAME TO s_content_observations;
+             UPDATE meta SET value='3' WHERE key='generation';",
+        ] {
+            let fixture = OrdinaryFixture::new(FixtureChange::Observations, None);
+            let mut rw = Connection::open(&fixture.path).unwrap();
+            rw.execute_batch(obs_sql).unwrap();
+            let tx = rw.transaction().unwrap();
+            let mut source = crate::content_store::ReadStore::new(&tx).unwrap();
+            let mut reader = HashReader::ordinary_publication_reader_for_test(&mut source);
+            reader.enable_full_arrays_for_test();
+            let expected = resolve_indexed_templates_pending_view(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+            );
+            reader.clear_overlay();
+            let mut projection =
+                PublicationProjection::new_for_snapshot(&tx, &reader, None).unwrap();
+            let actual = resolve_ordinary_indexed_templates_pending_view_verified(
+                &tx,
+                &mut reader,
+                fixture.metadata.view(),
+                fixture.roots.view(),
+                &fixture.manifest.batch_id,
+                0,
+                &mut projection,
+            );
+            assert!(
+                projection.cached_births.is_none(),
+                "含重复观察 ID 的无主键坏库必须退回原路径"
             );
             assert_eq!(actual.is_ok(), expected.is_ok());
             match (actual, expected) {
@@ -4729,25 +4838,13 @@ fn births_epoch_checked(
         return None;
     }
     let epoch = [u64::from(version), total_changes];
-    if prev_epoch != Some(epoch) {
-        for table in [c"s_content_objects", c"s_content_observations", c"meta"] {
-            let shadowed = unsafe {
-                ffi::sqlite3_table_column_metadata(
-                    db,
-                    c"temp".as_ptr(),
-                    table.as_ptr(),
-                    std::ptr::null(),
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                )
-            } == ffi::SQLITE_OK;
-            if shadowed {
-                return None;
-            }
-        }
+    if prev_epoch != Some(epoch)
+        && !content_store::main_tables_unshadowed(
+            tx,
+            &["s_content_objects", "s_content_observations", "meta"],
+        )
+    {
+        return None;
     }
     Some(epoch)
 }
