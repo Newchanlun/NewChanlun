@@ -1,0 +1,67 @@
+=== /Volumes/AgentStorage/fm/work/w3-fm12-proof/formal_math/Chan/Proofs/OrderIntervals.lean ===
+Frozen decls: 52, Actual public decls: 52
+  OK contains_refl: lines 25-26, proof_lines=1
+  OK contains_trans: lines 29-31, proof_lines=1
+  OK contains_antisymm: lines 34-40, proof_lines=5
+  OK strictUp_irrefl: lines 43-44, proof_lines=1
+  OK strictUp_trans: lines 47-49, proof_lines=1
+  OK contains_or_strict: lines 52-62, proof_lines=9
+  OK strictUp_not_contains: lines 65-69, proof_lines=3
+  OK ofNonemptyInterval_toNonemptyInterval: lines 72-75, proof_lines=2
+  OK toNonemptyInterval_ofNonemptyInterval: lines 78-83, proof_lines=4
+  OK overlaps_iff_exists_common: lines 88-95, proof_lines=6
+  OK overlaps_iff_lo_le_hi: lines 98-105, proof_lines=6
+  OK overlaps_refl: lines 108-109, proof_lines=1
+  OK overlaps_comm: lines 112-113, proof_lines=1
+  OK overlaps_of_contains: lines 116-117, proof_lines=1
+  OK overlaps_of_touch: lines 120-121, proof_lines=1
+  OK overlaps_iff_not_gap: lines 124-126, proof_lines=1
+  OK gapUp_not_gapDown: lines 129-130, proof_lines=1
+  OK gapUp_imp_strictUp: lines 133-134, proof_lines=1
+  OK interInterval_mem_iff: lines 137-145, proof_lines=6
+  OK interInterval_contained: lines 148-150, proof_lines=1
+  OK interInterval_greatest: lines 153-155, proof_lines=1
+  OK overlapsList_iff_exists_common: lines 218-229, proof_lines=9
+  OK overlapsList_iff_forall_lo_le_hi: lines 232-251, proof_lines=18
+  OK overlapsList_iff_pairwise_overlaps: lines 254-261, proof_lines=6
+  OK overlapsList_nil: lines 264-265, proof_lines=1
+  OK overlapsList_singleton: lines 268-269, proof_lines=1
+  OK overlapsList_perm: lines 272-279, proof_lines=6
+  OK overlapsList_of_superset: lines 282-286, proof_lines=3
+  OK overlapsList?_iff_exists_common: lines 289-294, proof_lines=4
+  OK hullInterval_contains_head: lines 297-302, proof_lines=4
+  OK hullInterval_contains_mem: lines 305-310, proof_lines=4
+  OK hullInterval_least: lines 313-319, proof_lines=4
+  OK hullInterval_lo_attained: lines 322-325, proof_lines=2
+  OK hullInterval_hi_attained: lines 328-331, proof_lines=2
+  OK hullInterval_perm: lines 334-348, proof_lines=13
+  OK relPos_holds: lines 361-368, proof_lines=7
+  OK relPos_eq_of_holds: lines 371-387, proof_lines=15
+  OK relPos_holds_iff: lines 390-392, proof_lines=1
+  OK [def] relPosSwap: lines 399-404
+  OK relPos_swap: lines 411-419, proof_lines=8
+  OK relPos_self: lines 422-423, proof_lines=1
+  OK relPos_separatedUp_iff: lines 426-428, proof_lines=1
+  OK relPos_expansionUp_iff: lines 431-434, proof_lines=2
+  OK relPos_coresOverlap_iff: lines 437-439, proof_lines=1
+  OK relPos_expansion_imp_hulls_overlap: lines 442-450, proof_lines=6
+  OK relPos_of_mapBarEmb: lines 453-461, proof_lines=5
+  OK relPos_of_dualBar: lines 464-482, proof_lines=15
+  OK mapBar_contains: lines 487-489, proof_lines=1
+  OK mapBar_overlaps: lines 492-495, proof_lines=2
+  OK mapBar_overlapsList: lines 498-504, proof_lines=5
+  OK mapBar_hullInterval: lines 507-534, proof_lines=26
+  OK mapBar_gap_reflect: lines 537-541, proof_lines=3
+  All signature, banned-code, and banned-doc checks PASSED!
+=== /Volumes/AgentStorage/fm/work/w3-fm12-proof/formal_math/ChanTest/OrderIntervalsWitnesses.lean ===
+Frozen decls: 9, Actual public decls: 9
+  OK [abbrev] Price: lines 20-20
+  OK [def] point: lines 23-23
+  OK [def] flat: lines 26-26
+  OK [def] seg: lines 29-30
+  OK flat_loses_gapUp: lines 33-35, proof_lines=1
+  OK flat_loses_gapDown: lines 38-40, proof_lines=1
+  OK joined_three_no_common: lines 43-47, proof_lines=1
+  OK touch_single_price: lines 50-53, proof_lines=1
+  OK joined_three_single_price: lines 56-58, proof_lines=1
+  All signature, banned-code, and banned-doc checks PASSED!

@@ -1,0 +1,73 @@
+commit aee45941fcd0d9950a6c854ab4ae8a2b40512735
+Author: 逢亮 <221749430+xy7365527-lang@users.noreply.github.com>
+Date:   Mon Dec 7 05:45:07 2026 -0800
+
+    proof(formal_math): #2590 FM-12 区间重叠与单调预处理映射的有限见证（第四批）
+    
+    作者模型：gemini-4-neon。
+
+ formal_math/ChanTest/OrderIntervalsWitnesses.lean | 60 +++++++++++++++++++++++
+ 1 file changed, 60 insertions(+)
+
+commit 7746726dc755d6c46a7cb37ec28639791276a232
+Author: 逢亮 <221749430+xy7365527-lang@users.noreply.github.com>
+Date:   Mon Dec 7 05:43:08 2026 -0800
+
+    proof(formal_math): #2590 FM-12 相对位置与单调预处理映射定理（第三批）
+    
+    作者模型：gemini-4-neon。
+
+ formal_math/Chan/Proofs/OrderIntervals.lean | 193 ++++++++++++++++++++++++++++
+ 1 file changed, 193 insertions(+)
+
+commit e1c0b0bc3bf7300ce93498b5fafc6924b15e9896
+Author: 逢亮 <221749430+xy7365527-lang@users.noreply.github.com>
+Date:   Mon Dec 7 05:42:02 2026 -0800
+
+    proof(formal_math): #2590 FM-12 多区间公共交与包络定理（第二批）
+    
+    作者模型：gemini-4-neon。
+
+ formal_math/Chan/Proofs/OrderIntervals.lean | 193 ++++++++++++++++++++++++++++
+ 1 file changed, 193 insertions(+)
+
+commit 7182499feaec7e49eb186e7b4c13552bd61f1f8c
+Author: 逢亮 <221749430+xy7365527-lang@users.noreply.github.com>
+Date:   Mon Dec 7 05:40:37 2026 -0800
+
+    proof(formal_math): #2590 FM-12 包含、严格升降与两区间重叠缺口定理（第一批）
+    
+    作者模型：gemini-4-neon。
+
+ formal_math/Chan/Proofs/OrderIntervals.lean | 159 ++++++++++++++++++++++++++++
+ 1 file changed, 159 insertions(+)
+
+commit 4f151271be6c716cac7cea797d02f02b5a54b4cd
+Author: 逢亮 <hanjunyu2003@proton.me>
+Date:   Mon Dec 7 05:26:04 2026 -0800
+
+    decl(formal_math): #2296 订正两处文档串与三条台账首句 (#2595)
+    
+    * decl(formal_math): #2296 订正两处文档串与三条台账首句
+    
+    * fix(formal_math): #2296 按第一轮核验订正五处文字
+    
+    - RevisionCount 文档串：地址稳定性是调用方的责任，measure 只按键逐个比较。
+    - IsGlobalCanonical 文档串：GlobalPrefLaws 约束的是偏好族，不是本输入上的二元关系。
+    - B-19：trendWindowOfDecomp? 的确定性是对全部输入（分解、两个中枢、离开跨度）而言，不是对分解；MACD 柱面积的计算指向 Chan.Proxy。
+    - B-3：不在台账里写接收比较模式的声明个数。
+    - B-20：两处措辞按备注写准。
+    两份台账同句，只改文档串与台账文字。
+    
+    Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+    
+    ---------
+    
+    Co-authored-by: 逢亮 <221749430+xy7365527-lang@users.noreply.github.com>
+    Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+
+ formal_math/Chan/Defs/Level/Canonical.lean | 3 ++-
+ formal_math/Chan/Defs/Path/History.lean    | 2 +-
+ formal_math/HISTORY.md                     | 6 +++---
+ formal_math/formalization.yaml             | 6 +++---
+ 4 files changed, 9 insertions(+), 8 deletions(-)
