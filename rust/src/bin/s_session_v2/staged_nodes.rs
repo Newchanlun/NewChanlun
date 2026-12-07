@@ -559,6 +559,7 @@ fn heap_sample() -> usize {
     0
 }
 
+#[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
 fn staged_nodes_capacity_counts_unique_owned_vecs_without_per_put_heap_sampling() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -593,6 +594,7 @@ fn staged_nodes_capacity_counts_unique_owned_vecs_without_per_put_heap_sampling(
     assert_eq!(report["whole_Job_or_max_store_qualified"], json!(false));
 }
 
+#[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
 fn staged_nodes_flush_counts_rows_and_traverses_old_parent_to_new_child() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -645,6 +647,7 @@ fn staged_nodes_flush_counts_rows_and_traverses_old_parent_to_new_child() {
     assert_eq!(owner.report()["new_physical_inserts"], json!(0));
 }
 
+#[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
 fn staged_nodes_preserve_frame_and_current_sql_error_gates() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -681,6 +684,7 @@ fn staged_nodes_preserve_frame_and_current_sql_error_gates() {
 }
 
 // 只锁S存储层费用，不冒充PublicationScope/owner资格测试。
+#[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
 fn staged_scoped_copies_hold_distinct_permits_until_payload_drop() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -716,6 +720,7 @@ fn staged_scoped_copies_hold_distinct_permits_until_payload_drop() {
         .unwrap();
 }
 
+#[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
 fn staged_selective_cut_follows_sql_parent_and_keeps_unselected_payload_charged() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -766,6 +771,7 @@ fn staged_selective_cut_follows_sql_parent_and_keeps_unselected_payload_charged(
         .unwrap();
 }
 
+#[cfg(not(feature = "s_lock_subset_testonly"))]
 #[test]
 fn staged_native_lease_uses_overlay_without_sql_material_cache_and_poison_cannot_retry() {
     let mut conn = rusqlite::Connection::open_in_memory().unwrap();

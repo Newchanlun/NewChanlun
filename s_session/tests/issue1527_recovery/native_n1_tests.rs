@@ -109,6 +109,7 @@ fn fd_refers_to(fd: c_int, original: Option<DevIno>) -> bool {
 
 /// 阴性对照：FD 号被复用时，旧写法（只看号）误判为「未关」，新写法判对。dup2 原子地把 fa 号换成 B，
 /// 只动本测试自己的 FD，不会碰到并行测试的描述符。
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_fd_closed_check_survives_fd_number_reuse() {
     let a = Temp::new("reuse-a");
@@ -175,6 +176,7 @@ fn identity_bound() -> Option<AllocationBound> {
 
 // ------------------------------------------------------------ G1 非 owner FD 与登记
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l1a_deferred_close_keeps_owner_posix_lock_while_plain_close_drops_it() {
     let file = Temp::new("lock");
@@ -209,6 +211,7 @@ fn native_n1_l1a_deferred_close_keeps_owner_posix_lock_while_plain_close_drops_i
     unsafe { libc::close(owner_fd) };
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l1a_peer_thread_open_of_pin_is_refused_before_any_fd_exists() {
     let file = Temp::new("prestat");
@@ -229,6 +232,7 @@ fn native_n1_l1a_peer_thread_open_of_pin_is_refused_before_any_fd_exists() {
     assert_eq!(reg.inflight_open, 0);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l1a_owner_thread_open_outside_main_scope_is_not_a_receipt() {
     let file = Temp::new("scope");
@@ -239,6 +243,7 @@ fn native_n1_l1a_owner_thread_open_outside_main_scope_is_not_a_receipt() {
     assert!(h.lock().active_for(token).unwrap().receipts.is_empty());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l1b_begin_covers_inflight_and_closing_not_only_fds() {
     let h = hooks();
@@ -272,6 +277,7 @@ fn native_n1_l1b_begin_covers_inflight_and_closing_not_only_fds() {
     assert!(h.begin_for_test([(9, 9), (0, 1), (0, 2)]).is_ok());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l1b_recheck_requires_own_precheck_receipts_closed() {
     let mut reg = FdRegistry::default();
@@ -290,6 +296,7 @@ fn native_n1_l1b_recheck_requires_own_precheck_receipts_closed() {
     assert_eq!(reg.recheck(token), Ok(()));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l1c_no_owner_open_close_keep_original_result_and_errno() {
     let h = hooks();
@@ -316,6 +323,7 @@ fn native_n1_l1c_no_owner_open_close_keep_original_result_and_errno() {
     assert!(h.lock().tracking_lost, "close 结果失败：后续 N1 不可 begin");
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l1c_poisoned_registry_while_active_still_defers_pin_close() {
     let file = Temp::new("poison");
@@ -341,6 +349,7 @@ fn native_n1_l1c_poisoned_registry_while_active_still_defers_pin_close() {
     unsafe { libc::close(peer) };
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l1e_non_pin_close_during_active_passes_through() {
     let file = Temp::new("nonpin");
@@ -356,6 +365,7 @@ fn native_n1_l1e_non_pin_close_during_active_passes_through() {
 
 // ------------------------------------------------------------ G2 SHM 预算与写门
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2a_cover_reserves_before_any_writable_effect_regardless_of_bextend() {
     let (gate, j, _) = gate_with(60_000, 1 << 20);
@@ -376,6 +386,7 @@ fn native_n1_l2a_cover_reserves_before_any_writable_effect_regardless_of_bextend
     assert_eq!(snap.open_reservations, 0);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2b_existing_b0_only_charges_growth_beyond_floor() {
     let (gate, j, _) = gate_with(60_000, 1 << 20);
@@ -384,6 +395,7 @@ fn native_n1_l2b_existing_b0_only_charges_growth_beyond_floor() {
     assert_eq!(j.borrow().snapshot().store.pending, 32_768 - 8_192);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2_missing_allocation_bound_refuses_before_registration() {
     assert_eq!(
@@ -400,6 +412,7 @@ fn native_n1_l2_missing_allocation_bound_refuses_before_registration() {
     assert!(h.lock().active.is_none(), "缺 A(len) 先于登记拒绝");
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2c_second_page_write_after_deadline_is_refused_first_page_charged() {
     let (gate, j, now) = gate_with(1_000, 1 << 20);
@@ -437,6 +450,7 @@ fn native_n1_l2c_second_page_write_after_deadline_is_refused_first_page_charged(
     ));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2_main_and_wal_writes_before_seal_are_refused_reads_counted() {
     let (gate, _, _) = gate_with(60_000, 1 << 20);
@@ -461,6 +475,7 @@ fn native_n1_l2_main_and_wal_writes_before_seal_are_refused_reads_counted() {
     );
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2_writer_phase_uncounted_but_cannot_widen_shm_mapping() {
     let (gate, j, _) = gate_with(60_000, 1 << 20);
@@ -492,6 +507,7 @@ fn native_n1_l2_writer_phase_uncounted_but_cannot_widen_shm_mapping() {
     );
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2e_measure_failure_is_first_error_and_still_settles_conservatively() {
     let (gate, j, _) = gate_with(60_000, 1 << 20);
@@ -506,6 +522,7 @@ fn native_n1_l2e_measure_failure_is_first_error_and_still_settles_conservatively
     assert_eq!((snap.store.committed, snap.open_reservations), (32_768, 0));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2f_undelegated_grant_is_released_delegated_is_charged() {
     let (gate, j, _) = gate_with(60_000, 1 << 20);
@@ -522,6 +539,7 @@ fn native_n1_l2f_undelegated_grant_is_released_delegated_is_charged() {
     assert_eq!(snap.open_reservations, 0);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2_bound_violation_charges_actual_then_stops_job() {
     let (gate, j, _) = gate_with(60_000, 1 << 20);
@@ -537,6 +555,7 @@ fn native_n1_l2_bound_violation_charges_actual_then_stops_job() {
     assert_eq!(snap.stopped, Some(job::RECONCILE));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l2_reserve_over_store_limit_refuses_before_delegate() {
     let (gate, _, _) = gate_with(60_000, 4_096);
@@ -557,6 +576,7 @@ fn native_n1_l2_reserve_over_store_limit_refuses_before_delegate() {
 
 // ------------------------------------------------------------ G3/同 Job 门面与收尾
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_gate_short_borrow_conflict_is_named_error_not_panic() {
     let (gate, j, _) = gate_with(60_000, 1 << 20);
@@ -571,6 +591,7 @@ fn native_n1_gate_short_borrow_conflict_is_named_error_not_panic() {
     assert_eq!(j.borrow().snapshot().wire_bytes, 7, "门面记在同一本 Job");
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l3b_first_error_survives_seal_and_cleanup_errors() {
     let mut errors = NativeErrors::default();
@@ -586,6 +607,7 @@ fn native_n1_l3b_first_error_survives_seal_and_cleanup_errors() {
     }
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_owner_rejects_second_owner_on_same_thread() {
     let h = hooks();
@@ -642,6 +664,7 @@ fn logical_rows(conn: &rusqlite::Connection) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_accept_in_matches_original_output_and_all_persisted_rows() {
     let old = crate::test_input_helpers::TestFiles::new();
@@ -672,6 +695,7 @@ fn native_n1_accept_in_matches_original_output_and_all_persisted_rows() {
     );
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_accept_in_caller_rollback_discards_all_business_effects() {
     let files = crate::test_input_helpers::TestFiles::new();
@@ -692,6 +716,7 @@ fn native_n1_accept_in_caller_rollback_discards_all_business_effects() {
     assert_eq!(logical_rows(&connection), before);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_accept_in_preserves_parse_profile_and_uninitialized_error_order() {
     let files = crate::test_input_helpers::TestFiles::new();
@@ -719,6 +744,7 @@ fn native_n1_accept_in_preserves_parse_profile_and_uninitialized_error_order() {
     }
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_migrate_in_uses_caller_transaction_and_is_idempotent() {
     let mut connection = rusqlite::Connection::open_in_memory().unwrap();
@@ -738,6 +764,7 @@ fn native_n1_migrate_in_uses_caller_transaction_and_is_idempotent() {
     assert!(!crate::policy_records_missing(&connection).unwrap());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_s2_audit_keeps_original_missing_budget_adapter_rejection() {
     let files = crate::test_input_helpers::TestFiles::new();
@@ -848,6 +875,7 @@ fn native_n1_s3_real_audit_charges_original_job_and_keeps_s2_accept_version_gate
     n1_finish(&mut finished, &destroyed).unwrap();
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_active_tracking_loss_never_delegates_real_io() {
     let h = hooks();
@@ -872,6 +900,7 @@ fn native_n1_active_tracking_loss_never_delegates_real_io() {
     let _ = owner.destroy(&mut NativeErrors::default());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_writer_first_error_prevents_later_write_without_restarting_deadline() {
     let (gate, _, now) = gate_with(1, 1 << 20);
@@ -896,6 +925,7 @@ fn native_n1_writer_first_error_prevents_later_write_without_restarting_deadline
     ));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_actual_short_read_counts_returned_n_in_same_job() {
     let file = Temp::new("actual-read");
@@ -917,6 +947,7 @@ fn native_n1_actual_short_read_counts_returned_n_in_same_job() {
     let _ = owner.destroy(&mut NativeErrors::default());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_peer_thread_cannot_use_or_close_owner_receipt_fd() {
     let file = Temp::new("peer-fd");
@@ -953,6 +984,7 @@ fn native_n1_peer_thread_cannot_use_or_close_owner_receipt_fd() {
     let _ = owner.destroy(&mut NativeErrors::default());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_open_scope_panic_cannot_leave_main_receipt_window_open() {
     let file = Temp::new("scope-panic");
@@ -966,6 +998,7 @@ fn native_n1_open_scope_panic_cannot_leave_main_receipt_window_open() {
     let _ = owner.destroy(&mut NativeErrors::default());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_shm_settle_borrow_failure_retains_unsettled_grants() {
     let (gate, account, _) = gate_with(60_000, 1 << 20);
@@ -986,6 +1019,7 @@ fn native_n1_shm_settle_borrow_failure_retains_unsettled_grants() {
     assert_eq!(account.borrow().snapshot().open_reservations, 0);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_active_poison_never_delegates_open_or_unlink() {
     let file = Temp::new("poison-unlink");
@@ -1004,6 +1038,7 @@ fn native_n1_active_poison_never_delegates_open_or_unlink() {
     let _ = owner.destroy(&mut NativeErrors::default());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_seal_qualification_error_does_not_replace_earlier_owner_error() {
     let files = native_s3_fixture();
@@ -1145,6 +1180,7 @@ fn assert_live_callbacks(session: &NativeSession, progress: &AtomicU64, authoriz
     );
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_l3a_close_busy_keeps_callback_context_then_destroys() {
     let (mut session, file, h, account) = close_fixture("statement-close");
@@ -1210,6 +1246,7 @@ fn native_n1_l3a_close_busy_keeps_callback_context_then_destroys() {
     assert!(with_owner(|_| ()).is_none() && !h.active_any.load(Ordering::SeqCst));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_close_blob_busy_keeps_real_callbacks() {
     let (mut session, file, h, _) = close_fixture("blob-close");
@@ -1267,6 +1304,7 @@ fn native_n1_close_blob_busy_keeps_real_callbacks() {
     assert!(!fd_refers_to(peer, peer_orig) && other_process_can_lock(&file.0));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_alive_drop_retains_callbacks_lock_grant_and_deferred_fd() {
     const CHILD: &str = "NEWCHAN_31Y_ALIVE_DROP_CHILD";
@@ -1334,6 +1372,7 @@ fn native_n1_alive_drop_retains_callbacks_lock_grant_and_deferred_fd() {
     // 这个单独测试进程在此退出；泄漏不污染其他测试的TLS/FD。
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_open_failure_keeps_owner_until_explicit_close() {
     let (gate, _, _) = gate_with(60_000, 1 << 20);
@@ -1392,6 +1431,7 @@ fn pending_backup(
     (destination, backup)
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_close_backup_busy_preserves_callbacks_where_31v_loses_them() {
     // 31V的实际close序列负控：cache flush、next_stmt为空、rusqlite owned close。
@@ -1543,6 +1583,7 @@ fn wal_fixture(tag: &str) -> (Temp, [DevIno; 3], std::fs::File, u64) {
     (file, pins, pin, metadata.blocks() * 512)
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32d_real_sqlite_io_and_automatic_cleanup() {
     if !native_child("native_n1_vfs32d_real_sqlite_io_and_automatic_cleanup") {
@@ -1612,6 +1653,7 @@ fn native_n1_vfs32d_real_sqlite_io_and_automatic_cleanup() {
     );
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_failed_commit_rolls_back_with_callbacks_still_installed() {
     if !native_child("native_n1_vfs32f_failed_commit_rolls_back_with_callbacks_still_installed") {
@@ -1805,6 +1847,7 @@ fn shm_fd32f(h: &NativeHooks) -> c_int {
         .unwrap()
         .0
 }
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_sparse_bextend0_reserves_before_real_mmap_once() {
     if !native_child("native_n1_vfs32f_sparse_bextend0_reserves_before_real_mmap_once") {
@@ -1854,6 +1897,7 @@ fn native_n1_vfs32f_sparse_bextend0_reserves_before_real_mmap_once() {
     assert_sidecars32f(&file.0);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_pin_measure_failure_after_real_growth_settles_conservatively() {
     use std::os::fd::AsRawFd;
@@ -1900,6 +1944,7 @@ fn native_n1_vfs32f_pin_measure_failure_after_real_growth_settles_conservatively
     assert!(other_process_can_lock(&file.0));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32l_observed_excess_survives_later_pin_failure() {
     use std::os::fd::AsRawFd;
@@ -1963,6 +2008,7 @@ fn native_n1_vfs32l_observed_excess_survives_later_pin_failure() {
     assert!(other_process_can_lock(&file.0));
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_internal_page_write_expiry_stops_later_writes_and_cleans_up() {
     if !native_child("native_n1_vfs32f_internal_page_write_expiry_stops_later_writes_and_cleans_up")
@@ -2014,6 +2060,7 @@ fn native_n1_vfs32f_internal_page_write_expiry_stops_later_writes_and_cleans_up(
     assert_sidecars32f(&file.0);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_owned_syscall_short_write_counts_returned_n() {
     if !native_child("native_n1_vfs32f_owned_syscall_short_write_counts_returned_n") {
@@ -2083,15 +2130,18 @@ fn metadata_deadline32f(name: &str, chmod: bool) {
     ));
     assert_sidecars32f(&file.0);
 }
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_fchmod_deadline_before_delegate() {
     metadata_deadline32f("native_n1_vfs32f_fchmod_deadline_before_delegate", true);
 }
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_fchown_deadline_before_delegate() {
     metadata_deadline32f("native_n1_vfs32f_fchown_deadline_before_delegate", false);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_sleep_expiry_next_lock_is_not_busy_but_unlock_works() {
     if !native_child("native_n1_vfs32f_sleep_expiry_next_lock_is_not_busy_but_unlock_works") {
@@ -2273,6 +2323,7 @@ fn native_n1_vfs32f_real_s3_audit_seal_destroy_finish_stays_same_job() {
     assert_sidecars32f(&files.db());
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_close_borrowed_job_keeps_mapping_grant_and_callbacks() {
     if !native_child("native_n1_vfs32f_close_borrowed_job_keeps_mapping_grant_and_callbacks") {
@@ -2311,6 +2362,7 @@ fn native_n1_vfs32f_close_borrowed_job_keeps_mapping_grant_and_callbacks() {
     assert_sidecars32f(&file.0);
 }
 
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_failed_first_seal_cleanup_keep_priority_on_real_connection() {
     use std::os::fd::AsRawFd;
@@ -2404,6 +2456,7 @@ impl Drop for DmsHolder32f {
         assert!(self.0.wait().unwrap().success());
     }
 }
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_first_bextend0_map_holds_budget_before_writable_mapping() {
     if !native_child("native_n1_vfs32f_first_bextend0_map_holds_budget_before_writable_mapping") {
@@ -2452,6 +2505,7 @@ fn wal_writer_locked32f(path: &Path) -> bool {
         other => panic!("WAL锁探针 {other:?}"),
     }
 }
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_rejected_peer_and_deferred_close_keep_real_wal_writer_lock() {
     if !native_child("native_n1_vfs32f_rejected_peer_and_deferred_close_keep_real_wal_writer_lock")
@@ -2493,6 +2547,7 @@ fn native_n1_vfs32f_rejected_peer_and_deferred_close_keep_real_wal_writer_lock()
     assert!(!wal_writer_locked32f(&file.0));
     assert_sidecars32f(&file.0);
 }
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_active_poison_close_cannot_drop_real_owner_lock() {
     if !native_child("native_n1_vfs32f_active_poison_close_cannot_drop_real_owner_lock") {
@@ -2542,6 +2597,7 @@ unsafe extern "C" fn fail_fourth_set32f(
         SET_SYSCALL32F.get().unwrap()(vfs, name, syscall)
     }
 }
+#[cfg(not(feature = "s_h1_lock_subset_testonly"))]
 #[test]
 fn native_n1_vfs32f_partial_install_restores_syscalls_and_old_sqlite_works() {
     if !native_child("native_n1_vfs32f_partial_install_restores_syscalls_and_old_sqlite_works") {
