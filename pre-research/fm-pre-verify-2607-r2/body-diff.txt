@@ -1,0 +1,40 @@
+--- 第一轮
++++ 本轮
+@@ -2,7 +2,7 @@
+ 
+ ## 内容
+ 
+-相对主干 `703d9e2c18c6b604016e41f6fcc149f0f4abe38e`，`git diff --numstat` 是五个文件：
++`git diff --numstat dacdab9ead1f96e4abd55bf39a8cc9207fd17d37 755fbafe43e82031caa164f4163eb4f317a0e4e2` 是五个文件：
+ 
+ | 文件 | 增 | 删 |
+ |---|---:|---:|
+@@ -30,6 +30,8 @@
+ 
+ - `077bc075046cd6fdb54267dd9ef9cded3b31e7ea`：入锁工位的提交（请求的模型是 `gemini-4-neon`，提供方回报实际运行的是 `gemini-4-neon-high`），基线 `5a6ab76810cb223acaecc37c12d44b7bb241a74c`。声明锁的新条目由七步闸门第 7 步算出；台账 B-27 的文字由主控给出。
+ - `31444e8cde4f5d4ffff422545ee134df4a89469e`：主控把主干 `703d9e2c18c6b604016e41f6fcc149f0f4abe38e` 并入，父提交依次是 `077bc075046cd6fdb54267dd9ef9cded3b31e7ea` 与 `703d9e2c18c6b604016e41f6fcc149f0f4abe38e`。`HISTORY.md` 与 `formalization.yaml` 由 Git 自动合并，没有手工冲突消解。
++- `81e835f726e3c5c5eb571c25a2ce2e1727ae9173`（父提交 `31444e8cde4f5d4ffff422545ee134df4a89469e`）：主控按第一轮独立核验记录（https://github.com/Newchanlun/NewChanlun/pull/2607#issuecomment-7487900894 ，结论 `BLOCK`，绑定 `31444e8cde4f5d4ffff422545ee134df4a89469e`）给的逐句替换清单，订正 `HISTORY.md` 的 B-27 一行与 `formalization.yaml` 里 B-27 的 `history_revision` 各一句（原句把五个声明都写成读取一次构造；替换句写明两个枚举列出构造结局和走势阶段，三个函数读取那一次构造）。`git diff --numstat 31444e8cde4f5d4ffff422545ee134df4a89469e 81e835f726e3c5c5eb571c25a2ce2e1727ae9173` 是这两个文件各 1 增 1 删。
++- `755fbafe43e82031caa164f4163eb4f317a0e4e2`：主控把主干 `dacdab9ead1f96e4abd55bf39a8cc9207fd17d37` 并入，父提交依次是 `81e835f726e3c5c5eb571c25a2ce2e1727ae9173` 与 `dacdab9ead1f96e4abd55bf39a8cc9207fd17d37`。主干从 `703d9e2c18c6b604016e41f6fcc149f0f4abe38e` 到 `dacdab9ead1f96e4abd55bf39a8cc9207fd17d37` 的差分是 3 个文件：`formal_math/Chan/Defs/Signal/Points.lean`、`formal_math/HISTORY.md`、`formal_math/formalization.yaml`。`HISTORY.md` 与 `formalization.yaml` 由 Git 自动合并，没有手工冲突消解。
+ 
+ ## 主控在 SafeCode 本机核对过的事项
+ 
+@@ -41,10 +43,19 @@
+ - 断网 `bwrap`、只读包缓存下 `lake build --wfail Chan.Defs.Signal.Rhythm` 退出 0。
+ - `git diff 703d9e2c18c6b604016e41f6fcc149f0f4abe38e 31444e8cde4f5d4ffff422545ee134df4a89469e | git patch-id --stable` 为 `cadf70d365f7339aad2796791cb2207204f58e2f`。
+ 
++在 `755fbafe43e82031caa164f4163eb4f317a0e4e2` 上：
++
++- `formal_math/Chan/Defs/Signal/Rhythm.lean` 的 SHA-256 仍是 `375af84a0ecdcc0e62294e8e2f91cb08e6a7e39438ac1c1f01535bdd679d3c5c`。
++- 用同一个脚本比较 `dacdab9ead1f96e4abd55bf39a8cc9207fd17d37` 与该提交的 `formal_math/statement-lock.json`：3564 条变为 3628 条，旧条目删除 0、改值 0，新增 64。
++- `HISTORY.md` 的 B-27 一行冒号之后的正文去掉反引号后，与 `formalization.yaml` 里 B-27 的 `history_revision` 相等。
++- 预检输出 `PRECHECK GREEN OK 755fbafe43e82031caa164f4163eb4f317a0e4e2 role=decl`。
++- 断网 `bwrap`、只读包缓存下 `lake build --wfail Chan.Defs.Signal.Rhythm` 退出 0。
++- `git diff dacdab9ead1f96e4abd55bf39a8cc9207fd17d37 755fbafe43e82031caa164f4163eb4f317a0e4e2 | git patch-id --stable` 为 `722ee0684ff4287a739336b57ce707f454eb204e`。
++
+ 本机没有跑七步闸门。入锁工位回报在 `077bc075046cd6fdb54267dd9ef9cded3b31e7ea` 上七步闸门七步全绿、DevSkim 扫描门复跑新增 0（见 https://github.com/Newchanlun/NewChanlun/issues/2596#issuecomment-7486422239 ）；追平之后的闸门与非作者独立核验在 Mac 上做，结论以绑定具体提交的核验记录为准。
+ 
+ ## 已知的边界
+ 
+ `rhythmAt?` 只读以分解的观察起点开启的那一次构造，不在段表里寻找别的第一类买卖点。独审在观察里指出：要表达 `108:36` 说的整段走势的节奏，需要另一个沿切点重设起点的读取器，那是新的定义，不在本 PR。
+ 
+-🤖 Generated with [Claude Code](https://claude.com/claude-code)+🤖 Generated with [Claude Code](https://claude.com/claude-code)

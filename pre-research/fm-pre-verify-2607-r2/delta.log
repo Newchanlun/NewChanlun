@@ -1,0 +1,17 @@
+返修差分
+1	1	formal_math/HISTORY.md
+1	1	formal_math/formalization.yaml
+formal_math/HISTORY.md 原件照指定替换后全文件字节相等；合并后新句恰有一处
+formal_math/formalization.yaml 原件照指定替换后全文件字节相等；合并后新句恰有一处
+主干变动
+formal_math/Chan/Defs/Signal/Points.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
+3	0	formal_math/Chan/Defs/Signal/Points.lean
+2	2	formal_math/HISTORY.md
+2	2	formal_math/formalization.yaml
+声明锁与受信路径差分 []
+Points 去掉三处文档串后字节相等 True
+两个提交的身份元数据
+755fbafe43e82031caa164f4163eb4f317a0e4e2 逢亮 merge: 追平 main（dacdab9ead1f96e4abd55bf39a8cc9207fd17d37）
+81e835f726e3c5c5eb571c25a2ce2e1727ae9173 逢亮 docs(formal_math): #2596 按 PR #2607 第一轮核验订正台账 B-27 的一句
