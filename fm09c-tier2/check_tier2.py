@@ -39,7 +39,10 @@ AUTHOR_HEAD = re.compile(
 )
 DATED_HEAD = re.compile(rf".+?{PAREN_STAMP}(?:\s*(?:缠中说禅|分类\s*[:：]).*)?$")
 COMMENTARY_HEAD = re.compile(rf"每日解盘\s*{PAREN_STAMP}")
-READER_HEAD = re.compile(rf"\[匿名\]|(?!{STAMP})[^\s（(][^\s]{{0,23}}\s*{STAMP}")
+READER_HEAD = re.compile(
+    rf"(?:{STAMP}\s*)?(?:\[?匿名\]|(?!{STAMP})[^\s（(][^\s]{{0,23}}\s*{STAMP})"
+)
+RULE_PREFIX = re.compile(r"^(?:[-－=＝+＋*＊]{3,}|!\[)")
 SECTION_HEAD = re.compile(r"(?:#{1,6}\s+\S.*|(?:-{3,}\s*)?(?:附录|提问\s*回复|回复)[：:]?\s*-*)$")
 MARKERS = {
     "post_header", "date", "author_byline", "questioner", "answer_separator",
@@ -146,10 +149,18 @@ def post_head(source, line):
         return True
     if SECTION_HEAD.fullmatch(text):
         return True
-    # 标题与括号时间分行时，日期紧随标题（可隔一空行）。
-    if not text or text.startswith(("![", ">")) or re.fullmatch(POST_STAMP_LINE, text):
+    # 标题与括号时间分行时，日期紧随标题（可隔一空行）；答语末尾紧跟的答复时间后接横隔、读者帖头或 EOF，不作新帖标题。
+    if not text or text.startswith(("![", ">")) or RULE_PREFIX.match(text) or re.fullmatch(POST_STAMP_LINE, text):
         return False
-    return bool(re.fullmatch(POST_STAMP_LINE, following_text(source, line)))
+    if len(text) > 45 or "。" in text[:-1] or ". " in text:
+        return False
+    ts_line = next((j for j in range(line + 1, min(len(source) + 1, line + 3)) if source[j - 1].strip()), None)
+    if not ts_line or not re.fullmatch(POST_STAMP_LINE, source[ts_line - 1].strip()):
+        return False
+    after = next((source[j - 1].strip() for j in range(ts_line + 1, min(len(source) + 1, ts_line + 4)) if source[j - 1].strip()), "")
+    if not after or RULE_PREFIX.match(after) or READER_HEAD.match(after):
+        return False
+    return True
 
 
 def inline_reader(text):
@@ -160,12 +171,24 @@ def inline_reader(text):
     return tail if tail and READER_HEAD.match(tail) else ""
 
 
+def reader_anchor_tail(text):
+    tail = inline_reader(text)
+    if tail:
+        return tail
+    stamp = re.match(rf"{STAMP}\s*", text)
+    if stamp:
+        rest = text[stamp.end():].lstrip()
+        if rest and READER_HEAD.match(rest):
+            return rest
+    return ""
+
+
 def reader_head(source, line):
     text = source[line - 1].strip()
     if not text or post_head(source, line):
         return False
     return bool(READER_HEAD.match(text) or (
-        re.fullmatch(r"[^\W_]{1,24}", text) and re.match(STAMP, following_text(source, line))
+        re.fullmatch(r"[^\W_]{1,24}[：:]?", text) and re.match(STAMP, following_text(source, line))
     ))
 
 
@@ -257,7 +280,11 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         require(post_head(source, first) or first == question,
                 "答疑上下文须从本轮所属帖头或问者起始")
         q_line = source[question - 1].lstrip()
-        q_anchor = inline_reader(q_line) or q_line
+        require(not (post_head(source, question) and not inline_reader(q_line)),
+                "questioner 不能使用作者帖头或区段标题")
+        require(not re.fullmatch(rf"(?:{STAMP}|{POST_STAMP_LINE})", q_line.strip()),
+                "questioner 不能使用单独的时间戳行")
+        q_anchor = reader_anchor_tail(q_line) or q_line
         require(q_anchor.startswith(question_text),
                 "questioner 须锚定问者起始，不能使用发言中的词")
         require(question < separator <= target, "问答锚点须按问者、分隔符、答语排列")
@@ -277,14 +304,15 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             prev_sep = next((i for i in range(question - 1, enclosing_start, -1) if answer_marks(source[i - 1])), None)
             scan_from = (prev_sep + 1) if prev_sep is not None else (enclosing_start + 1)
             first_body = next(
-                (i for i in range(scan_from, question + 1)
+                (i for i in range(scan_from, separator)
                  if source[i - 1].strip() and not (
                      prev_sep is None and i <= enclosing_start + 2
                      and re.fullmatch(rf"(?:{STAMP}|{POST_STAMP_LINE})", source[i - 1].strip())
                  )),
-                question,
+                None,
             )
-            require(question == first_body, "无显式读者帖头时，questioner 须锚定本轮首个非空问句行")
+            require(first_body is not None and question == first_body,
+                    "无显式读者帖头时，questioner 须锚定本轮首个非空问句行")
         if separator == target:
             exclusions.append((0, marks[0].end()))
     else:

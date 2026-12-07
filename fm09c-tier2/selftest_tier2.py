@@ -130,6 +130,84 @@ def run_suite(root):
     run("R2：031:744 合法接受 738 同行署名与读者头并止于 746", [good_744])
     run("R2：031:744 不得以 738 行首作者署名冒充同行问者",
         [update_marker(good_744, "questioner", text="缠中说禅")], 1, "questioner")
+
+    # R3：三类原语料边界反例与正例（039 带冒号读者署名、034/044/046 署名与时间戳冒充问者、022 答后时间不误切标题）。
+    def blog_line(lesson, num):
+        p, = (ROOT / BLOG).glob(f"{lesson}-*.md")
+        return p.read_bytes().split(b"\n")[num - 1].decode("utf-8")
+
+    r39_169 = excerpt(qa, "039", 169, "qa", 159, 169,
+                      [marker("author_byline", 159, "缠中说禅："),
+                       marker("questioner", 163, "[匿名]"),
+                       marker("answer_separator", 167, "=="),
+                       marker("next_boundary", 171, "新浪网友：")],
+                      dict(qa["demands"][0], quote="先下，再见。"))
+    run("R3：039:169 应在带冒号读者署名 171 闭合", [r39_169])
+    r39_overrun = update_marker(r39_169, "next_boundary", line=195, text=blog_line("039", 195))
+    r39_overrun["context"]["end_line"] = 193
+    run("R3：039:169 不得越过 171 延至 195", [r39_overrun], 1, "首个边界（第 171 行）")
+    r39_175 = excerpt(qa, "039", 175, "qa", 159, 189,
+                      [marker("author_byline", 159, "缠中说禅："),
+                       marker("questioner", 163, "[匿名]"),
+                       marker("answer_separator", 167, "=="),
+                       marker("next_boundary", 191, "大盘：")],
+                      dict(qa["demands"][0], quote="找到一个旧帖"))
+    run("R3：039:175 即使把下界改为 191 仍不得跨越 171 把读者话归入上一轮答语", [r39_175], 1, "当前问答轮")
+    r39_175_skip = update_marker(r39_175, "next_boundary", line=195, text=blog_line("039", 195))
+    r39_175_skip["context"]["end_line"] = 193
+    run("R3：039:175 跨过 191 大盘：指到 195 也必须拒收", [r39_175_skip], 1, "首个边界（第 191 行）")
+
+    r34_68 = excerpt(qa, "034", 68, "qa", 60, 68,
+                     [marker("author_byline", 60, "缠中说禅："),
+                      marker("date", 62, blog_line("034", 62)),
+                      marker("questioner", 60, "缠中说禅"),
+                      marker("answer_separator", 68, "=="),
+                      marker("next_boundary", 70, blog_line("034", 70).split("\xa0")[0])],
+                     dict(qa["demands"][0], quote="对不起，有一个笔误，是2858"))
+    run("R3：034:68 不得以作者帖头 60 冒充问者", [r34_68], 1, "作者帖头")
+    run("R3：034:68 不得以单独时间戳 62 冒充问者",
+        [update_marker(r34_68, "questioner", line=62, text=blog_line("034", 62))], 1, "时间戳")
+
+    r44_278 = excerpt(qa, "044", 278, "qa", 266, 278,
+                      [marker("author_byline", 266, "缠中说禅："),
+                       marker("questioner", 268, blog_line("044", 268)),
+                       marker("answer_separator", 278, "=="),
+                       marker("next_boundary", 280, "缠中说禅：")],
+                      dict(qa["demands"][0], quote="对不起，问题太多，没看到。"))
+    run("R3：044:278 合法接受 268 缺左括号的匿名读者起点", [r44_278])
+    run("R3：044:278 不得以续文 276 冒充问者",
+        [update_marker(r44_278, "questioner", line=276, text="妹妹别不理我")], 1, "当前问答轮")
+    run("R3：044:278 不得以作者署名 266 冒充问者",
+        [update_marker(r44_278, "questioner", line=266, text="缠中说禅")], 1, "作者帖头")
+
+    r46_130 = excerpt(qa, "046", 130, "qa", 124, 132,
+                      [marker("body_boundary", 36, "每日解盘(2007-04-18 15:38:33)"),
+                       marker("author_byline", 124, "缠中说禅："),
+                       marker("questioner", 126, "[匿名] 新浪网友"),
+                       marker("answer_separator", 130, "=="),
+                       marker("next_boundary", 134, "==")],
+                      dict(qa["demands"][0], quote="这翻倍了，第一批都是元旦前说的"))
+    run("R3：046:130 不得以 126 行首时间戳冒充问者",
+        [update_marker(r46_130, "questioner", line=126, text="2007-04-18 16:01:15")], 1, "questioner")
+    run("R3：046:130 不得以 124 作者署名冒充问者",
+        [update_marker(r46_130, "questioner", line=124, text="缠中说禅")], 1, "作者帖头")
+
+    r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
+    r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,
+                          [marker("corroboration", r22_corr, "缠中说禅"),
+                           marker("questioner", 676, blog_line("022", 676)),
+                           marker("answer_separator", 682, "====="),
+                           marker("next_boundary", 686, blog_line("022", 686))],
+                          dict(qa["demands"][0], quote="日线向上不等于日线级别的上涨"))
+    run("R3：022:684 不得把续答 686 误作下一帖而截短", [r22_684_bad], 1, "首个边界（第 692 行）")
+    r22_686_ok = excerpt(qa, "022", 686, "qa", 676, 690,
+                         [marker("corroboration", r22_corr, "缠中说禅"),
+                          marker("date", 688, blog_line("022", 688)),
+                          marker("questioner", 676, blog_line("022", 676)),
+                          marker("answer_separator", 682, "====="),
+                          marker("next_boundary", 692, blog_line("022", 692))],
+                         dict(qa["demands"][0], quote="还有，走势必完美和什么两个中枢毫无关系"))
+    run("R3：022:686 答后紧跟括号时间仍属本轮续答、不判为新标题", [r22_686_ok])
     run("025:284 下一帖不能跳过 286 指到 300",
         [update_marker(qa, "next_boundary", line=300)], 1, "首个")
     run("025:284 next_boundary 文本必须匹配实际帖头",
