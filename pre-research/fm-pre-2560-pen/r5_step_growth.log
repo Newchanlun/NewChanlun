@@ -52,3 +52,7 @@ HillClimb L=36: max_steps=21, n=29, rule=sixBarPenRule, tie=preferLater, kinds=[
    seq=[2, 1, 0, 3, 2, 0, 3, 2, 0, 1, 3, 0, 3, 0, 3, 0, 3, 0, 3, 0, 3, 0, 3, 0, 2, 3, 0, 3, 0, 3, 0, 2, 0, 2, 0, 2]
 HillClimb L=48: max_steps=28, n=40, rule=oldPenRule, tie=preferLater, kinds=['replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'prepend_swap', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace']
    seq=[1, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 1, 0, 2, 0, 1, 2, 0, 2, 0, 2, 1, 0, 1, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 1, 0, 1, 2, 1, 0, 2, 0, 2, 0, 1, 0, 2]
+HillClimb L=64: max_steps=37, n=53, rule=oldPenRule, tie=preferLater, kinds=['replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace', 'replace']
+   seq=[2, 1, 0, 1, 0, 1, 0, 2, 0, 2, 0, 2, 1, 0, 2, 0, 2, 1, 0, 1, 0, 1, 0, 1, 2, 0, 2, 0, 2, 0, 2, 0, 2, 1, 0, 2, 0, 2, 0, 1, 2, 1, 0, 2, 0, 2, 1, 2, 0, 2, 0, 1, 2, 0, 2, 0, 2, 1, 0, 1, 0, 1, 0, 2]
+
+Elapsed: 100.84s

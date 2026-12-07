@@ -167,7 +167,6 @@ theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
         cases rest with
         | nil =>
           simp [classifyTrend, hcs, target]
-          cases side <;> simp
         | cons c2 rest2 =>
           exfalso
           have hc1_in := b.inside c1 (by simp [hcs])
@@ -179,7 +178,7 @@ theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
             have hw : (Center.window? d.steps c1.start (c1.start + 3)).isSome = true := by
               have hlen3 : c1.start + 3 ≤ d.steps.length := by
                 have hcb := b.bounded.2
-                have hc1len : c1.start + 3 ≤ c1.stop := by simp [Center.stop, Center.cover]; omega
+                have hc1len : c1.start + 3 ≤ c1.stop := by simp [Center.stop, Center.cover]
                 omega
               have hex3 : d.steps.extract c1.start (c1.start + 3) = [c1.a, c1.b, c1.c] := by
                 have hex := hc1_in.2.2
@@ -187,7 +186,7 @@ theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
                   congrArg (List.take 3) hex
                 have htake_ex : (d.steps.extract c1.start c1.stop).take 3 = d.steps.extract c1.start (c1.start + 3) := by
                   simp only [List.extract, List.take_take]
-                  have hc1len : c1.start + 3 ≤ c1.stop := by simp [Center.stop, Center.cover]; omega
+                  have hc1len : c1.start + 3 ≤ c1.stop := by simp [Center.stop, Center.cover]
                   congr 1; omega
                 rw [htake_ex] at ht
                 simpa [Center.cover] using ht
@@ -200,8 +199,8 @@ theorem sameLevelSearchLead1_firstPoint_false (sub : BlockRule.{u})
               rw [dite_eq_left hem]
               rfl
             rw [hw] at hno; contradiction
-          have hc1_stop : c1.start + 3 ≤ c1.stop := by simp [Center.stop, Center.cover]; omega
-          have hc2_stop : c2.start + 3 ≤ c2.stop := by simp [Center.stop, Center.cover]; omega
+          have hc1_stop : c1.start + 3 ≤ c1.stop := by simp [Center.stop, Center.cover]
+          have hc2_stop : c2.start + 3 ≤ c2.stop := by simp [Center.stop, Center.cover]
           omega
     · simp at hleg
 
@@ -225,6 +224,7 @@ theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
     simp only [hs] at hvalid
     have h0lt : 0 < levels.length := by
       have hlen_cuts : levels.length = t.cuts.length := by
+        clear hvalid
         unfold LevelTower.stages? at hs
         generalize Stage.bottom base = s0 at hs
         generalize t.cuts = cs at hs
@@ -241,7 +241,7 @@ theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
             | some qq =>
               obtain ⟨q1, q2⟩ := qq
               simp only [hr, Option.some.injEq, Prod.mk.injEq] at hs
-              obtain ⟨rfl, rfl⟩ := hs; simp [ih hr]
+              obtain ⟨rfl, rfl⟩ := hs; simp [ih q1 pp.2 hr]
       have h0c : 0 < t.cuts.length := (List.getElem?_eq_some_iff.mp hrow).1
       omega
     -- levels[0] 的 stage 为 Stage.bottom base，其局部切点 localCuts 恰等于 row
@@ -325,6 +325,35 @@ theorem sameLevel0_open_eq_close (sub : BlockRule.{u}) {base : AltSeq P}
 
 end ImpossibilityTheorems
 
+private theorem win_start_stop {P : Type u} [LinearOrder P] {xs : List (Seg P)} {s j : Nat} {z : Center P}
+    (h : Center.window? xs s j = some z) :
+    z.start = s ∧ z.stop = j ∧ xs.extract s j = z.cover ∧ j ≤ xs.length := by
+  have hwf := win_fields h
+  have hstart : z.start = s := by
+    unfold Center.window? at h
+    split at h
+    · contradiction
+    · cases hex : xs.extract s j with
+      | nil => simp [hex] at h
+      | cons a l1 =>
+        cases l1 with
+        | nil => simp [hex] at h
+        | cons b l2 =>
+          cases l2 with
+          | nil => simp [hex] at h
+          | cons c tail =>
+            simp only [hex] at h
+            split at h
+            · split at h
+              · simp at h; subst h; rfl
+              · contradiction
+            · contradiction
+  have hstop : z.stop = j := by
+    have hlen := congrArg List.length hwf.1
+    simp only [List.extract, List.length_take, List.length_drop, Center.stop, hstart] at hlen ⊢
+    omega
+  exact ⟨hstart, hstop, hwf.1, hwf.2.2⟩
+
 /-! ### 2. `noCapRule` 上 `firstPoint` 不可达定理（全深度、全读取器） -/
 
 section NoCapImpossibility
@@ -384,23 +413,24 @@ private theorem firstBreakOrExpand?_stop_le {xs : List (Seg P)} {seed stop : Nat
     cases hnxt : xs[z0.stop]? with
     | none => simp [hnxt] at h
     | some nxt =>
-      simp only [hnxt, bind, Option.bind] at h
+      simp only [hnxt] at h
       split at h
       · simp at h
       · rename_i hnotext
         simp only [decide_eq_true_eq] at hnotext
-        obtain ⟨k, _, hk⟩ := List.findSome?_eq_some_iff.mp h
+        obtain ⟨_, k, _, _, hk, _⟩ := List.findSome?_eq_some_iff.mp h
         cases hlv : xs[k]? with
         | none => simp [hlv] at hk
         | some leave =>
-          simp only [hlv, bind, Option.bind] at hk
+          simp only [hlv] at hk
           cases hbk : xs[k + 1]? with
           | none => simp [hbk] at hk
           | some back =>
-            simp only [hbk, bind, Option.bind] at hk
+            simp only [hbk] at hk
             refine ⟨z0, rfl, ?_⟩
-            by_cases hth : z0.thirdAt back.dir.flip xs k = true
-            · simp only [hth, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hk
+            cases hth : z0.thirdAt back.dir.flip xs k with
+            | true =>
+              simp only [hth, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hk
               -- 从 thirdAt 提取 thirdShapeAt，推得 k + 1 = z0.stop 或 (k = z0.stop ∧ gap = true)
               unfold Center.thirdAt at hth
               simp only [Bool.and_eq_true, beq_iff_eq] at hth
@@ -419,41 +449,55 @@ private theorem firstBreakOrExpand?_stop_le {xs : List (Seg P)} {seed stop : Nat
                 rcases hsh.2.1 with h1 | ⟨h2, hgap⟩
                 · rw [← hk.1]; split <;> omega
                 · rw [← hk.1]; simp [hgap, h2]
-            · simp only [hth, Bool.false_eq_true, ↓reduceIte] at hk
-              split at hk
-              · rename_i hexp
-                simp only [Option.some.injEq, Prod.mk.injEq] at hk
-                simp only [Bool.and_eq_true, decide_eq_true_eq] at hexp
-                have hkle : k ≤ z0.stop := hexp.1.1.1.2
-                by_cases hkeq : k = z0.stop
-                · -- k = z0.stop 时 leave = nxt，由 hnotext 与 crosses 推出 gap = true
-                  subst hkeq
-                  rw [hnxt] at hlv
-                  cases hlv
-                  have hnotov : ¬ overlaps z0.core leave.range := hnotext
-                  unfold overlaps at hnotov
-                  have hcr := hexp.1.2
-                  cases hdir : back.dir.flip with
-                  | up =>
-                    simp only [hdir, decide_eq_true_eq] at hcr hk
-                    have hgap : z0.leavesUp leave := by
+            | false =>
+              simp only [hth, Bool.false_eq_true, ↓reduceIte] at hk
+              cases hdir : back.dir.flip with
+              | up =>
+                simp only [hdir] at hk
+                split at hk
+                · rename_i hexp
+                  simp only [Option.some.injEq, Prod.mk.injEq] at hk
+                  simp only [Bool.and_eq_true, decide_eq_true_eq] at hexp
+                  have hkle : k ≤ z0.stop := hexp.1.1.1.2
+                  by_cases hkeq : k = z0.stop
+                  · subst hkeq
+                    rw [hnxt] at hlv
+                    cases hlv
+                    have hnotov : ¬ overlaps z0.core nxt.range := hnotext
+                    unfold overlaps at hnotov
+                    have hcr : z0.core.hi < nxt.range.hi := hexp.1.2
+                    have hgap : z0.leavesUp nxt := by
                       unfold Center.leavesUp strictAbove
                       by_contra hle
-                      have h1 : leave.range.lo ≤ z0.core.hi := not_lt.mp hle
-                      have h2 : z0.core.lo ≤ leave.range.hi := le_trans z0.core.ordered (le_of_lt hcr)
-                      exact hnotov (max_le (le_min z0.core.ordered h2) (le_min h1 leave.range.ordered))
+                      have h1 : nxt.range.lo ≤ z0.core.hi := not_lt.mp hle
+                      have h2 : z0.core.lo ≤ nxt.range.hi := le_trans z0.core.ordered (le_of_lt hcr)
+                      exact hnotov (max_le (le_min z0.core.ordered h2) (le_min h1 nxt.range.ordered))
                     rw [← hk.1]; simp [hgap]
-                  | down =>
-                    simp only [hdir, decide_eq_true_eq] at hcr hk
-                    have hgap : z0.leavesDown leave := by
+                  · rw [← hk.1]; split <;> omega
+                · contradiction
+              | down =>
+                simp only [hdir] at hk
+                split at hk
+                · rename_i hexp
+                  simp only [Option.some.injEq, Prod.mk.injEq] at hk
+                  simp only [Bool.and_eq_true, decide_eq_true_eq] at hexp
+                  have hkle : k ≤ z0.stop := hexp.1.1.1.2
+                  by_cases hkeq : k = z0.stop
+                  · subst hkeq
+                    rw [hnxt] at hlv
+                    cases hlv
+                    have hnotov : ¬ overlaps z0.core nxt.range := hnotext
+                    unfold overlaps at hnotov
+                    have hcr : nxt.range.lo < z0.core.lo := hexp.1.2
+                    have hgap : z0.leavesDown nxt := by
                       unfold Center.leavesDown strictBelow
                       by_contra hle
-                      have h1 : z0.core.lo ≤ leave.range.hi := not_lt.mp hle
-                      have h2 : leave.range.lo ≤ z0.core.hi := le_trans (le_of_lt hcr) z0.core.ordered
-                      exact hnotov (max_le (le_min z0.core.ordered h1) (le_min h2 leave.range.ordered))
+                      have h1 : z0.core.lo ≤ nxt.range.hi := not_lt.mp hle
+                      have h2 : nxt.range.lo ≤ z0.core.hi := le_trans (le_of_lt hcr) z0.core.ordered
+                      exact hnotov (max_le (le_min z0.core.ordered h1) (le_min h2 nxt.range.ordered))
                     rw [← hk.1]; simp [hgap]
-                · rw [← hk.1]; split <;> omega
-              · simp at hk
+                  · rw [← hk.1]; split <;> omega
+                · contradiction
 
 /-- 不可达定理 5（`noCapRule` 全深度不可达定理）：对任意价格载体 `P`、任意深度、任意读取器 `rL, rC`、
 任意 `judge, side, cut`，在 `noCapRule` 规则的任意合法分解 `d` 上，`firstPointWith rL rC d judge side cut = false`。
@@ -526,20 +570,23 @@ theorem noCap_firstPoint_false
     | some res =>
       simp only [hon, Option.map_some, beq_iff_eq] at hcomp
       unfold firstOnlineBreakOrExpand? at hon
-      obtain ⟨t, _, hft⟩ := List.findSome?_eq_some_iff.mp hon
-      obtain ⟨z0, hz0, hstople⟩ := firstBreakOrExpand?_stop_le (hcomp ▸ hft)
+      obtain ⟨_, t, _, _, hft, _⟩ := List.findSome?_eq_some_iff.mp hon
+      have hft' : firstBreakOrExpand? (d.steps.take t) seed false = some (b.stop, res.2) := by
+        cases res with
+        | mk r1 r2 =>
+          simp only [Option.some.injEq] at hcomp
+          subst hcomp
+          exact hft
+      obtain ⟨z0, hz0, hstople⟩ := firstBreakOrExpand?_stop_le hft'
       have hinfo := firstSeedFrom_info hf
-      have hz0_wf := win_fields hz0
-      have hz0_stop : z0.stop = seed + extRun (d.steps.take t) seed := by
-        have hlen := congrArg List.length hz0_wf.1
-        simp only [List.extract, List.length_take, List.length_drop, Center.stop] at hlen ⊢
-        omega
+      have hz0_ss := win_start_stop hz0
+      have hz0_stop : z0.stop = seed + extRun (d.steps.take t) seed := hz0_ss.2.1
       -- 若 b.centers 有至少两个中枢 c0, c1，证明它们的 zZone.hull 必相交
       cases hcs : b.centers with
       | nil => simp [classifyTrend, hcs]
       | cons c0 rest =>
         cases rest with
-        | nil => simp [classifyTrend, hcs, target]; cases side <;> simp
+        | nil => simp [classifyTrend, hcs, target]
         | cons c1 rest2 =>
           -- c0 与 c1 均在 b 内
           have hc0_in := b.inside c0 (by simp [hcs])
@@ -552,7 +599,7 @@ theorem noCap_firstPoint_false
             have hc_in := b.inside c hc
             have hno := hinfo.2.2 c.start hc_in.1 (by omega)
             have hw : (Center.window? d.steps c.start (c.start + 3)).isSome = true := by
-              have hclen : c.start + 3 ≤ c.stop := by simp [Center.stop, Center.cover]; omega
+              have hclen : c.start + 3 ≤ c.stop := by simp [Center.stop, Center.cover]
               have hlen3 : c.start + 3 ≤ d.steps.length := by have := b.bounded.2; omega
               have hex3 : d.steps.extract c.start (c.start + 3) = [c.a, c.b, c.c] := by
                 have ht := congrArg (List.take 3) hc_in.2.2
@@ -569,7 +616,7 @@ theorem noCap_firstPoint_false
           have hc0_ge : seed ≤ c0.start := hge_seed c0 (by simp [hcs])
           -- 由 b.accounted 在 seed 处必有某中枢覆盖与 [seed, seed+3) 相交，因有序故 c0.start < seed + 3
           have hseed_lt_stop : seed + 3 ≤ b.stop := by
-            have hc0_len : c0.start + 3 ≤ c0.stop := by simp [Center.stop, Center.cover]; omega
+            have hc0_len : c0.start + 3 ≤ c0.stop := by simp [Center.stop, Center.cover]
             omega
           have hcan_seed : CanSeedCenter d.steps seed = true := canSeedCenter_of_window3 hinfo.2.1
           have hacc := b.accounted seed (List.mem_range.mpr (by omega)) hinfo.1 hseed_lt_stop hcan_seed
@@ -580,57 +627,60 @@ theorem noCap_firstPoint_false
             rcases List.mem_cons.mp hcm_mem with rfl | hcm_rest
             · exact hcm_ov.2
             · have hle := (List.pairwise_cons.mp (hcs ▸ b.ordered)).1 cm hcm_rest
-              have hc0_len : c0.start + 3 ≤ c0.stop := by simp [Center.stop, Center.cover]; omega
+              have hc0_len : c0.start + 3 ≤ c0.stop := by simp [Center.stop, Center.cover]
               omega
           -- c0.a 是 z0 的前三个成核段之一，因此 z0.core ⊆ c0.a.range ⊆ c0.zZone.hull
-          have hz0_ex : (d.steps.take t).extract seed z0.stop = z0.cover := hz0_stop ▸ hz0_wf.1
-          have hz0_len : z0.stop ≤ (d.steps.take t).length := hz0_stop ▸ hz0_wf.2.2
-          have ht_ge_stop : z0.stop ≤ t := by
-            have := List.length_take_le t d.steps; omega
-          have hget_z0 : ∀ idx, seed ≤ idx → idx < z0.stop →
-              d.steps[idx]'(by have := List.length_take_le' t d.steps; omega) ∈ z0.cover := by
+          have hz0_ex : (d.steps.take t).extract seed z0.stop = z0.cover := hz0_stop ▸ hz0_ss.2.2.1
+          have hz0_len : z0.stop ≤ (d.steps.take t).length := hz0_stop ▸ hz0_ss.2.2.2
+          have hz0_le_t : z0.stop ≤ t := by simp only [List.length_take] at hz0_len; omega
+          have hz0_le_steps : z0.stop ≤ d.steps.length := by simp only [List.length_take] at hz0_len; omega
+          have hz0_ge3 : seed + 3 ≤ z0.stop := by
+            have h1 := hz0_ss.1
+            have h2 : z0.start + 3 ≤ z0.stop := by simp [Center.stop, Center.cover]
+            omega
+          have hget_z0 : ∀ idx (_ : seed ≤ idx) (hi2 : idx < z0.stop),
+              d.steps[idx]'(by omega) ∈ z0.cover := by
             intro idx hi1 hi2
             rw [← hz0_ex]
             have hidx_len : idx - seed < ((d.steps.take t).extract seed z0.stop).length := by
               simp only [List.extract, List.length_take, List.length_drop]; omega
             have hget_eq : ((d.steps.take t).extract seed z0.stop)[idx - seed]'hidx_len =
-                d.steps[idx]'(by have := List.length_take_le' t d.steps; omega) := by
+                d.steps[idx]'(by omega) := by
               simp only [List.extract, List.getElem_take, List.getElem_drop]
               congr 1; omega
             rw [← hget_eq]
             exact List.getElem_mem hidx_len
-          have hget_c : ∀ (c : Center P), c ∈ b.centers →
+          have hget_c : ∀ (c : Center P) (hc : c ∈ b.centers),
               c.a = d.steps[c.start]'(by
-                have hci := b.inside c ‹_›
-                have hcl : c.start + 3 ≤ c.stop := by simp [Center.stop, Center.cover]; omega
+                have hci := b.inside c hc
+                have hcl : c.start + 3 ≤ c.stop := by simp [Center.stop, Center.cover]
                 have := b.bounded.2; omega) := by
             intro c hc
             have hci := b.inside c hc
-            have h0 := congrArg List.head? hci.2.2
-            have hcl : c.start + 3 ≤ c.stop := by simp [Center.stop, Center.cover]; omega
+            have h0 := congrArg (fun l => l[0]?) hci.2.2
+            have hcl : c.start + 3 ≤ c.stop := by simp [Center.stop, Center.cover]
             have hlen_ex : 0 < (d.steps.extract c.start c.stop).length := by
               simp [List.extract]; have := b.bounded.2; omega
-            rw [List.head?_eq_some_getElem hlen_ex] at h0
-            simp only [Center.cover, List.head?_cons, Option.some.injEq] at h0
-            simpa [List.extract] using h0.symm
+            rw [List.getElem?_eq_getElem hlen_ex] at h0
+            simpa [Center.cover, List.extract] using h0.symm
           have hc0_a_eq := hget_c c0 (by simp [hcs])
           have hc1_a_eq := hget_c c1 (by simp [hcs])
           -- c0.a.range 包含 z0.core
           have hz0_in_c0a : c0.a.range.lo ≤ z0.core.lo ∧ z0.core.hi ≤ c0.a.range.hi := by
-            have hsub3 : ∀ j, j < 3 →
+            have hsub3 : ∀ j (hj : j < 3),
                 ((d.steps.take t).extract seed z0.stop)[j]'(by
                   simp only [List.extract, List.length_take, List.length_drop]; omega) =
-                d.steps[seed + j]'(by have := List.length_take_le' t d.steps; omega) := by
+                d.steps[seed + j]'(by omega) := by
               intro j hj; simp [List.extract]
-            have ha0 : z0.a = d.steps[seed]'(by have := List.length_take_le' t d.steps; omega) := by
+            have ha0 : z0.a = d.steps[seed]'(by omega) := by
               have h0 := hsub3 0 (by omega)
               simp only [hz0_ex, Center.cover, List.getElem_cons_zero, Nat.add_zero] at h0
               exact h0
-            have hb0 : z0.b = d.steps[seed + 1]'(by have := List.length_take_le' t d.steps; omega) := by
+            have hb0 : z0.b = d.steps[seed + 1]'(by omega) := by
               have h1 := hsub3 1 (by omega)
               simp only [hz0_ex, Center.cover, List.getElem_cons_succ, List.getElem_cons_zero] at h1
               exact h1
-            have hc0_s : z0.c = d.steps[seed + 2]'(by have := List.length_take_le' t d.steps; omega) := by
+            have hc0_s : z0.c = d.steps[seed + 2]'(by omega) := by
               have h2 := hsub3 2 (by omega)
               simp only [hz0_ex, Center.cover, List.getElem_cons_succ, List.getElem_cons_zero] at h2
               exact h2
@@ -646,7 +696,7 @@ theorem noCap_firstPoint_false
               exact ⟨le_max_right _ _, min_le_right _ _⟩
           -- c1.a ∈ z0.cover，因此 c1.a.range 与 z0.core 重叠
           have hc1_start_lt : c1.start < z0.stop := by
-            have hc1_len : c1.start + 3 ≤ c1.stop := by simp [Center.stop, Center.cover]; omega
+            have hc1_len : c1.start + 3 ≤ c1.stop := by simp [Center.stop, Center.cover]
             omega
           have hc1_ge : seed ≤ c1.start := hge_seed c1 (by simp [hcs])
           have hc1_in_z0 : c1.a ∈ z0.cover := by
@@ -654,14 +704,14 @@ theorem noCap_firstPoint_false
           have hc1_ov_z0 : overlaps z0.core c1.a.range := by
             unfold Center.cover at hc1_in_z0
             simp only [List.mem_cons] at hc1_in_z0
-            rcases hc1_in_z0 with rfl | rfl | rfl | hmore
-            · unfold overlaps Center.core Center.seedBounds
+            rcases hc1_in_z0 with h | h | h | hmore
+            · rw [h]; unfold overlaps Center.core Center.seedBounds
               exact max_le (le_min z0.seed (le_trans z0.seed (le_trans (min_le_left _ _) (min_le_left _ _))))
                 (le_min (le_trans (le_trans (le_max_left _ _) (le_max_left _ _)) z0.seed) z0.a.range.ordered)
-            · unfold overlaps Center.core Center.seedBounds
+            · rw [h]; unfold overlaps Center.core Center.seedBounds
               exact max_le (le_min z0.seed (le_trans z0.seed (le_trans (min_le_left _ _) (min_le_right _ _))))
                 (le_min (le_trans (le_trans (le_max_right _ _) (le_max_left _ _)) z0.seed) z0.b.range.ordered)
-            · unfold overlaps Center.core Center.seedBounds
+            · rw [h]; unfold overlaps Center.core Center.seedBounds
               exact max_le (le_min z0.seed (le_trans z0.seed (min_le_right _ _)))
                 (le_min (le_trans (le_max_right _ _) z0.seed) z0.c.range.ordered)
             · exact z0.extension c1.a hmore
@@ -679,15 +729,7 @@ theorem noCap_firstPoint_false
           have hnoUp : ¬ gapUp c0.zZone.hull c1.zZone.hull := not_lt_of_ge hov1
           have hnoDn : ¬ gapDown c0.zZone.hull c1.zZone.hull := not_lt_of_ge hov2
           have hct_none : classifyTrend b = none := by
-            unfold classifyTrend
-            rw [hcs]
-            have h1 : (((c0 :: c1 :: rest2).zip (c1 :: rest2)).all
-                (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull))) = false := by
-              rw [List.all_eq_false]; exact ⟨(c0, c1), by simp, by simp [hnoUp]⟩
-            have h2 : (((c0 :: c1 :: rest2).zip (c1 :: rest2)).all
-                (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull))) = false := by
-              rw [List.all_eq_false]; exact ⟨(c0, c1), by simp, by simp [hnoDn]⟩
-            simp [h1, h2]
+            simp [classifyTrend, hcs, hnoUp, hnoDn]
           cases side <;> simp [hct_none]
 
 end NoCapImpossibility
@@ -816,6 +858,7 @@ private def mkOscDecomp (r : BlockRule.{0}) (base : AltSeq Int)
     Option (Decomposition Int) :=
   let xs := ((t.stages?).get hs).2.items
   let z := (Center.window? xs 0 3).get hz
+  have hw := win_start_stop (Option.get_mem hz)
   let led : StageLedger r 1 xs [0] := {
     validMarks := by simp
     price := fun i => DirectedEndpoints.fromSeg xs[i.val]
@@ -827,12 +870,7 @@ private def mkOscDecomp (r : BlockRule.{0}) (base : AltSeq Int)
     actual := by
       intro c hc
       simp only [List.mem_singleton] at hc; subst hc
-      have hwf := win_fields (Option.get_mem hz)
-      have hzstop : z.stop = 3 := by
-        have hl := congrArg List.length hwf.1
-        simp only [List.extract, List.length_take, List.length_drop, Center.stop] at hl ⊢
-        omega
-      exact ⟨hzstop ▸ hwf.2.2, hzstop ▸ hwf.1⟩
+      exact ⟨hw.2.1.symm ▸ hw.2.2.2, hw.1.symm ▸ hw.2.1.symm ▸ hw.2.2.1⟩
     respectsCuts := by
       intro c hc j hj
       simp only [List.mem_singleton] at hc hj; subst hc; subst hj
@@ -967,31 +1005,18 @@ private def mkOscDecompCompleted (r : BlockRule.{0}) (base : AltSeq Int)
     Option (Decomposition Int) :=
   let xs := (((t.stages?).get hs).1[1]'hl).1.items
   let z := (Center.window? xs 0 3).get hz
-  have hwf := win_fields (Option.get_mem hz)
-  have hzstart : z.start = 0 := by
-    have hmem := Option.get_mem hz
-    unfold Center.window? at hmem
-    split at hmem
-    · contradiction
-    · split at hmem
-      · split at hmem
-        · split at hmem
-          · simp at hmem; subst hmem; rfl
-          · contradiction
-        · contradiction
-      · contradiction
-  have hzstop : z.stop = 3 := by
-    have hl' := congrArg List.length hwf.1
-    simp only [List.extract, List.length_take, List.length_drop, Center.stop, hzstart] at hl' ⊢
-    omega
+  have hw := win_start_stop (Option.get_mem hz)
+  have hzs : z.start = 0 := hw.1
+  have hzst : z.stop = 3 := hw.2.1
+  have hxs3 : 3 ≤ xs.length := hw.2.2.2
   let f : Finished xs := {
     first := 0
     stop := 3
-    bounded := ⟨by omega, hwf.2.2⟩
+    bounded := ⟨by omega, hxs3⟩
     centers := [z]
     inside := by
       intro c hc; simp at hc; subst hc
-      exact ⟨by omega, by omega, hzstart ▸ hzstop ▸ hwf.1⟩
+      exact ⟨by omega, by omega, hzs.symm ▸ hzst.symm ▸ hw.2.2.1⟩
     ordered := by simp
     accounted := by
       intro i _ _ hi3 _
@@ -1011,7 +1036,7 @@ private def mkOscDecompCompleted (r : BlockRule.{0}) (base : AltSeq Int)
     chronological := by simp
     actual := by
       intro c hc; simp at hc; subst hc
-      exact ⟨hzstop ▸ hwf.2.2, hzstart ▸ hzstop ▸ hwf.1⟩
+      exact ⟨hzst.symm ▸ hxs3, hzs.symm ▸ hzst.symm ▸ hw.2.2.1⟩
     respectsCuts := by
       intro c hc j hj; simp at hc hj; subst hc
       rcases hj with rfl | rfl
@@ -1019,7 +1044,7 @@ private def mkOscDecompCompleted (r : BlockRule.{0}) (base : AltSeq Int)
       · exact Or.inr (by omega)
     accounts := by
       intro b hb; simp at hb; subst hb
-      simp [f, hzstart, hzstop]
+      simp [f, hzst]
     origin := 0
     originBounded := Nat.zero_le _
   }

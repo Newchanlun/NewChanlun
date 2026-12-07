@@ -1,0 +1,16 @@
+'Research2556.Part4.t1_eq_main' depends on axioms: [propext, Quot.sound]
+'Research2556.Part4.t1_implies_t2' depends on axioms: [propext, Quot.sound]
+'Research2556.Part4.t2_iff_forall_t3' depends on axioms: [propext, Quot.sound]
+'Research2556.Part4.t1_iff_forall_t3_const' depends on axioms: [propext, Quot.sound]
+'Research2556.Part4.t1_t2_t3_equiv_on_single_depth' depends on axioms: [propext, Quot.sound]
+'Research2556.Part4.t2_implies_t1_of_bounded_depth' depends on axioms: [propext, Quot.sound]
+'Research2556.Part4.wit_geometric_t2_true_t1_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part4.altPath_live_at_layer0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part4.wit_single_layer_liveness_t3_true_t2_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2556.Part4.liveness_accumulates_K_disjoint_steps' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part4.t3_of_liveness_and_cap_bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part4.t2_of_all_layer_liveness_and_cap_bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part4.wit_gap_ladder_never_seeds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part4.joined_alt_four_must_seed' depends on axioms: [propext, Classical.choice, Quot.sound]

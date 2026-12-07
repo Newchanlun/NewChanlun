@@ -1,0 +1,13 @@
+'Chan.Audit.Math.LiteralRefutations.refute_b2_reply019ConnectedThreeAlwaysOverlapLiteral' does not depend on any axioms
+'Chan.Audit.Math.LiteralRefutations.refute_b2_reply019NoBoundaryOnlyOverlapLiteral' does not depend on any axioms
+'Chan.Audit.Math.LiteralRefutations.refute_b2_lesson67SameUpSegAlwaysOverlapsLiteral' depends on axioms: [propext]
+'Chan.Audit.Math.LiteralRefutations.refute_b3_literalThirdDisjointFromOscillation' depends on axioms: [propext]
+'Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedStrokeSegsAlwaysConnectedLiteral' depends on axioms: [propext]
+'Chan.Audit.Math.LiteralRefutations.refute_b9_standardizedAlwaysConnectedLiteral' does not depend on any axioms
+'Chan.Audit.Math.LiteralRefutations.refute_b23_unconditionalHigherCenterWithoutLivenessLiteral' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Audit.Math.LiteralRefutations.refute_b36_standAboveEdgeEnsuresPenBeforeFailureLiteral' depends on axioms: [propext]
+'Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveLiteral' depends on axioms: [propext]
+'Chan.Audit.Math.LiteralRefutations.refute_b38_centerTheorem2ExhaustiveSameLevelDecompLiteral' depends on axioms: [propext]
+'Chan.Audit.Math.LiteralRefutations.refute_b42_penProofCasesPartitionLiteral' does not depend on any axioms
