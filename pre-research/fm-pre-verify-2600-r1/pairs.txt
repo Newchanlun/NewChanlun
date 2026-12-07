@@ -1,0 +1,580 @@
+CutChainBasics.lean 669
+5: /-!
+# 切点链的块分解、层状族、多级地址与块数界
+
+本模块基于 `Chan.Defs.Alt.CutChain` 定义单行块列表 `blocksOf`、跨行块列表 `allBlocks`
+与相邻行三倍覆盖谓词 `ThreeFold`，并给出切点行块长度与端点界、跨行层状性、
+`MultiAddress` 索引刻画与单调性，以及三倍覆盖下的块数界与深度界证明。
+-/
+19: /-! ## 辅助定义 -/
+21: /-- 一行切点的相邻两点构成的左闭右开块。 -/
+def blocksOf {n : Nat} (row : CutChain n) : List (Nat × Nat) :=
+25: /-- 各行的块依行序拼接。 -/
+def allBlocks {n : Nat} (cuts : NestedCuts n) : List (Nat × Nat) :=
+29: /-- 相邻两行里，上一行的每个块至少覆盖下一行的三个块。 -/
+def ThreeFold {n : Nat} (cuts : NestedCuts n) : Prop :=
+36: /-! ## 私有辅助引理 -/
+private theorem zip_tail_length {α : Type*} (l : List α) :
+    (l.zip l.tail).length = l.length - 1 := by
+386: /-! ## 单行 -/
+388: /-- 对任意切点行 `row`，其块列表 `blocksOf row` 的长度等于 `row.marks.length - 1`。 -/
+theorem blocksOf_length {n : Nat} (row : CutChain n) :
+    (blocksOf row).length = row.marks.length - 1 := by
+393: /-- 对任意切点行 `row`，其块列表 `blocksOf row` 中每个块 `b` 满足 `b.1 < b.2`。 -/
+theorem blocksOf_lt {n : Nat} (row : CutChain n) : ∀ b ∈ blocksOf row, b.1 < b.2 := by
+397: /-- 对任意切点行 `row`，其块列表 `blocksOf row` 中每个块 `b` 的右端点满足 `b.2 ≤ n`。 -/
+theorem blocksOf_bounded {n : Nat} (row : CutChain n) : ∀ b ∈ blocksOf row, b.2 ≤ n := by
+402: /-- 对任意切点行 `row`，块列表 `blocksOf row` 满足前后块 `a.2 ≤ b.1` 的成对关系。 -/
+theorem blocksOf_pairwise_disjoint {n : Nat} (row : CutChain n) :
+    (blocksOf row).Pairwise (fun a b => a.2 ≤ b.1) := by
+415: /-- 对任意切点行 `row`，其块列表 `blocksOf row` 的长度不超过 `n`。 -/
+theorem blocksOf_length_le {n : Nat} (row : CutChain n) : (blocksOf row).length ≤ n := by
+426: /-- 对切点行 `row` 与坐标 `i`，若索引 `k` 与 `k'` 处的块都满足 `b.1 ≤ i ∧ i < b.2`，则 `k = k'`。 -/
+theorem blocksOf_unique_cover {n : Nat} (row : CutChain n) (i : Nat) {k k' : Nat}
+    {b b' : Nat × Nat} (hk : (blocksOf row)[k]? = some b) (hk' : (blocksOf row)[k']? = some b')
+    (hb : b.1 ≤ i ∧ i < b.2) (hb' : b'.1 ≤ i ∧ i < b'.2) : k = k' := by
+451: /-- 对切点行 `row` 与坐标 `i`，存在块 `b ∈ blocksOf row` 覆盖 `i`（即 `b.1 ≤ i ∧ i < b.2`），
+等价于首切点不大于 `i` 且末切点严格大于 `i`。 -/
+theorem blocksOf_cover_iff {n : Nat} (row : CutChain n) (i : Nat) :
+    (∃ b ∈ blocksOf row, b.1 ≤ i ∧ i < b.2) ↔
+      (∃ lo ∈ row.marks.head?, lo ≤ i) ∧ (∃ hi ∈ row.marks.getLast?, i < hi) := by
+471: /-! ## 层状族 -/
+473: /-- 在嵌套切点族 `cuts` 中，当 `r ≤ s` 且第 `r`、`s` 行分别为 `lower`、`upper` 时，
+`upper.marks` 中的每个切点都属于 `lower.marks`。 -/
+theorem nested_trans {n : Nat} (cuts : NestedCuts n) {r s : Nat} {lower upper : CutChain n}
+    (hrs : r ≤ s) (hr : cuts.rows[r]? = some lower) (hs : cuts.rows[s]? = some upper) :
+    ∀ j ∈ upper.marks, j ∈ lower.marks := by
+482: /-- 对任意嵌套切点族 `cuts`，其跨行拼接得到的块列表 `allBlocks cuts` 满足层状性 `Laminar`。 -/
+theorem nestedCuts_laminar {n : Nat} (cuts : NestedCuts n) : Laminar (allBlocks cuts) := by
+502: /-- 在嵌套切点族 `cuts` 中，当 `r ≤ s` 且第 `r`、`s` 行分别为 `lower`、`upper` 时，
+对任意下级块 `c ∈ blocksOf lower` 与上级块 `b ∈ blocksOf upper`，必满足 `c.2 ≤ b.1`、`b.2 ≤ c.1` 或 `b.1 ≤ c.1 ∧ c.2 ≤ b.2`。 -/
+theorem upper_block_union_of_lower {n : Nat} (cuts : NestedCuts n) {r s : Nat}
+    {lower upper : CutChain n} (hrs : r ≤ s) (hr : cuts.rows[r]? = some lower)
+    (hs : cuts.rows[s]? = some upper) :
+    ∀ c ∈ blocksOf lower, ∀ b ∈ blocksOf upper,
+      c.2 ≤ b.1 ∨ b.2 ≤ c.1 ∨ (b.1 ≤ c.1 ∧ c.2 ≤ b.2) := by
+511: /-! ## 多级地址 -/
+513: /-- 对任意嵌套切点族 `cuts` 与底层位置 `i : Fin n`，多级地址 `MultiAddress cuts i` 的长度等于 `cuts.rows.length`。 -/
+theorem multiAddress_length {n : Nat} (cuts : NestedCuts n) (i : Fin n) :
+    (MultiAddress cuts i).length = cuts.rows.length := by
+518: /-- 对嵌套切点族 `cuts`、底层位置 `i : Fin n`、层号 `r` 与块号 `k`，
+多级地址在第 `r` 层取值 `some (some k)`，等价于存在第 `r` 行 `row` 与其第 `k` 个块 `b` 满足 `b.1 ≤ i.val ∧ i.val < b.2`。 -/
+theorem multiAddress_some_iff {n : Nat} (cuts : NestedCuts n) (i : Fin n) (r k : Nat) :
+    (MultiAddress cuts i)[r]? = some (some k) ↔
+      ∃ row b, cuts.rows[r]? = some row ∧ (blocksOf row)[k]? = some b ∧
+        b.1 ≤ i.val ∧ i.val < b.2 := by
+552: /-- 对嵌套切点族 `cuts`、底层位置 `i : Fin n` 与层号 `r`，
+多级地址在第 `r` 层取值 `some none`，等价于存在第 `r` 行 `row` 且 `blocksOf row` 中不存在覆盖 `i.val` 的块。 -/
+theorem multiAddress_none_iff {n : Nat} (cuts : NestedCuts n) (i : Fin n) (r : Nat) :
+    (MultiAddress cuts i)[r]? = some none ↔
+      ∃ row, cuts.rows[r]? = some row ∧ ∀ b ∈ blocksOf row, ¬ (b.1 ≤ i.val ∧ i.val < b.2) := by
+577: /-- 对嵌套切点族 `cuts` 与满足 `i ≤ j` 的底层位置 `i j : Fin n`，
+若同一层 `r` 的多级地址分别给出 `some (some k)` 与 `some (some k')`，则 `k ≤ k'`。 -/
+theorem multiAddress_mono {n : Nat} (cuts : NestedCuts n) {i j : Fin n} (hij : i ≤ j)
+    {r k k' : Nat} (hi : (MultiAddress cuts i)[r]? = some (some k))
+    (hj : (MultiAddress cuts j)[r]? = some (some k')) : k ≤ k' := by
+602: /-- 对嵌套切点族 `cuts` 与底层位置 `i : Fin n`，当 `r ≤ s` 且第 `s` 层多级地址为 `some (some k)` 时，
+存在 `k'` 使得第 `r` 层多级地址为 `some (some k')`。 -/
+theorem multiAddress_upper_some_imp_lower {n : Nat} (cuts : NestedCuts n) (i : Fin n)
+    {r s k : Nat} (hrs : r ≤ s) (hs : (MultiAddress cuts i)[s]? = some (some k)) :
+    ∃ k', (MultiAddress cuts i)[r]? = some (some k') := by
+635: /-! ## 块数界 -/
+637: /-- 在满足三倍覆盖条件 `ThreeFold cuts` 的嵌套切点族 `cuts` 中，
+若第 `r` 行为 `lower` 且第 `r + 1` 行为 `upper`，则 `3 * (blocksOf upper).length ≤ (blocksOf lower).length`。 -/
+theorem threeFold_blocks_mul_le {n : Nat} (cuts : NestedCuts n) (h3 : ThreeFold cuts)
+    {r : Nat} {lower upper : CutChain n} (hr : cuts.rows[r]? = some lower)
+    (hs : cuts.rows[r + 1]? = some upper) :
+    3 * (blocksOf upper).length ≤ (blocksOf lower).length := by
+645: /-- 在满足 `ThreeFold cuts` 且首行每个块至少跨三段（`b.1 + 3 ≤ b.2`）的嵌套切点族 `cuts` 中，
+第 `r` 行切点 `row` 生成的是深度 `r + 1` 的块，其块数满足 `(blocksOf row).length ≤ n / 3 ^ (r + 1)`，界里的指数是 `r + 1`。 -/
+theorem threeFold_blocks_pow_le {n : Nat} (cuts : NestedCuts n)
+    (h3 : ThreeFold cuts)
+    (h0 : ∀ first ∈ cuts.rows.take 1, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2)
+    {r : Nat} {row : CutChain n} (hr : cuts.rows[r]? = some row) :
+    (blocksOf row).length ≤ n / 3 ^ (r + 1) := by
+656: /-- 在满足 `ThreeFold cuts` 且首行每个块至少跨三段（`b.1 + 3 ≤ b.2`）的嵌套切点族 `cuts` 中，
+第 `r` 行切点 `row` 生成的是深度 `r + 1` 的块，若该行块列表非空（`blocksOf row ≠ []`），则 `3 ^ (r + 1) ≤ n`，界里的指数是 `r + 1`。 -/
+theorem threeFold_depth_bound {n : Nat} (cuts : NestedCuts n)
+    (h3 : ThreeFold cuts)
+    (h0 : ∀ first ∈ cuts.rows.take 1, ∀ b ∈ blocksOf first, b.1 + 3 ≤ b.2)
+    {r : Nat} {row : CutChain n} (hr : cuts.rows[r]? = some row)
+    (hne : blocksOf row ≠ []) : 3 ^ (r + 1) ≤ n := by
+HistoryBasics.lean 364
+5: /-!
+# 历史确认、候选集合、修订量、延迟因果与极限稳定的基础定理（#2591）
+
+本模块围绕 `Chan.Defs.Path` 中的 `Confirmed`、`ConfirmedOn`、`PendingCandidates`、`FiniteImage`、
+`sampleCandidatesOn`、`RevisionCount.measure`、`DelayedCausal`、`DelayedCausalOn`、
+`LimitStableTo`、`StableBetween` 与 `TailSpectrum` 建立基础性质。
+-/
+34: /-! ## 已确认 -/
+36: /-- 若 `f` 在历史 `h` 上已确认，则对任意后续 `t`，`f` 在 `h ++ t` 上也已确认。 -/
+theorem confirmed_append {f : History A → B} {h : History A} (hc : Confirmed f h)
+    (t : History A) : Confirmed f (h ++ t) := by
+42: /-- 若 `f` 在历史 `h` 上已确认且 `h` 是 `t` 的前缀，则 `f` 在 `t` 上已确认且 `f t = f h`。 -/
+theorem confirmed_of_isPrefix {f : History A → B} {h t : History A} (hc : Confirmed f h)
+    (hp : IsPrefix h t) : Confirmed f t ∧ f t = f h := by
+48: /-- `f` 在 `h` 上已确认，等价于对任意以 `h` 为前缀的历史 `t` 都有 `f t = f h`。 -/
+theorem confirmed_iff_forall_extension (f : History A → B) (h : History A) :
+    Confirmed f h ↔ ∀ t, IsPrefix h t → f t = f h := by
+57: /-- 若 `f` 在 `h` 上已确认，则对任意有限样本列表 `samples` 满足 `ConfirmedOn samples f h`。 -/
+theorem confirmedOn_of_confirmed {f : History A → B} {h : History A} (hc : Confirmed f h)
+    (samples : List (History A)) : ConfirmedOn samples f h := by
+63: /-- `f` 在 `h` 上已确认，等价于对任意有限样本列表 `samples` 都满足 `ConfirmedOn samples f h`。 -/
+theorem confirmed_iff_forall_confirmedOn (f : History A → B) (h : History A) :
+    Confirmed f h ↔ ∀ samples : List (History A), ConfirmedOn samples f h := by
+72: /-! ## 候选集合 -/
+74: /-- 在给定 `PendingCandidates f h legal` 实例下，若 `legal (h ++ tail)` 成立，则 `f (h ++ tail)` 属于 `inst.values`。 -/
+theorem pendingCandidates_mem {f : History A → B} {h : History A} {legal : History A → Prop}
+    [inst : PendingCandidates f h legal] (tail : History A) (hl : legal (h ++ tail)) :
+    f (h ++ tail) ∈ inst.values := by
+80: /-- 在给定 `PendingCandidates f h legal` 实例下，若 `b ∈ inst.values`，则存在延拓 `tail` 满足 `legal (h ++ tail)` 且 `f (h ++ tail) = b`。 -/
+theorem pendingCandidates_witness {f : History A → B} {h : History A} {legal : History A → Prop}
+    [inst : PendingCandidates f h legal] {b : B} (hb : b ∈ inst.values) :
+    ∃ tail, legal (h ++ tail) ∧ f (h ++ tail) = b := by
+86: /-- 同一谓词 `possible` 的任意两个 `FiniteImage possible` 实例，其 `values` 互为排列。 -/
+theorem finiteImage_values_perm {possible : B → Prop} (i j : FiniteImage possible) :
+    i.values.Perm j.values := by
+93: /-- 在给定无约束延拓的 `PendingCandidates f h (fun _ => True)` 实例下，`Confirmed f h` 等价于 `inst.values = [f h]`。 -/
+theorem confirmed_iff_values_eq_singleton (f : History A → B) (h : History A)
+    [inst : PendingCandidates f h (fun _ => True)] :
+    Confirmed f h ↔ inst.values = [f h] := by
+110: /-- 在给定 `PendingCandidates f h (fun x => legal x = true)` 实例下，`sampleCandidatesOn legal f h samples` 中的每个元素都属于 `inst.values`。 -/
+theorem sampleCandidatesOn_subset [DecidableEq B] (legal : History A → Bool)
+    (f : History A → B) (h : History A) (samples : List (History A))
+    [inst : PendingCandidates f h (fun x => legal x = true)] :
+    ∀ b ∈ sampleCandidatesOn legal f h samples, b ∈ inst.values := by
+122: /-- 对任意 `legal`、`f`、`h` 与 `samples`，`sampleCandidatesOn legal f h samples` 无重复元素。 -/
+theorem sampleCandidatesOn_nodup [DecidableEq B] (legal : History A → Bool)
+    (f : History A → B) (h : History A) (samples : List (History A)) :
+    (sampleCandidatesOn legal f h samples).Nodup := by
+128: /-! ## 修订量 -/
+130: /-- `RevisionCount.measure h tail addresses distinct level readAt` 的 `rewritten` 为 `0`，等价于对 `addresses` 中每个在 `h` 下有值的键 `k`，有 `readAt (h ++ tail) k = readAt h k`。 -/
+theorem revision_rewritten_eq_zero_iff {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) :
+    (RevisionCount.measure h tail addresses distinct level readAt).rewritten = 0 ↔
+      ∀ k ∈ addresses, (readAt h k).isSome → readAt (h ++ tail) k = readAt h k := by
+145: /-- `RevisionCount.measure h tail addresses distinct level readAt` 的 `deepest` 为 `none`，等价于同一输出的 `rewritten` 为 `0`。 -/
+theorem revision_deepest_eq_none_iff {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) :
+    (RevisionCount.measure h tail addresses distinct level readAt).deepest = none ↔
+      (RevisionCount.measure h tail addresses distinct level readAt).rewritten = 0 := by
+154: /-- 若 `addresses` 中每个键 `k` 对应的读数函数在 `h` 上已确认，则 `RevisionCount.measure h tail addresses distinct level readAt` 等于 `⟨0, none⟩`。 -/
+theorem revision_zero_of_confirmed {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B)
+    (hc : ∀ k ∈ addresses, Confirmed (fun x => readAt x k) h) :
+    RevisionCount.measure h tail addresses distinct level readAt = ⟨0, none⟩ := by
+168: /-- 延拓为空列表时，`RevisionCount.measure h [] addresses distinct level readAt` 等于 `⟨0, none⟩`。 -/
+theorem revision_nil_tail {Key : Type*} [DecidableEq B] (h : History A)
+    (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) :
+    RevisionCount.measure h [] addresses distinct level readAt = ⟨0, none⟩ := by
+181: /-- `RevisionCount.measure h tail addresses distinct level readAt` 的 `rewritten` 不超过 `addresses.length`。 -/
+theorem revision_rewritten_le {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) :
+    (RevisionCount.measure h tail addresses distinct level readAt).rewritten ≤
+      addresses.length := by
+190: /-- 若 `RevisionCount.measure h tail addresses distinct level readAt` 的 `deepest` 为 `some d`，则存在 `addresses` 中层深为 `d` 且在延拓后发生改写的旧键，并且 `addresses` 中每个被改写的旧键层深都不超过 `d`。 -/
+theorem revision_deepest_spec {Key : Type*} [DecidableEq B] (h : History A)
+    (tail : List A) (addresses : List Key) (distinct : addresses.Nodup) (level : Key → Nat)
+    (readAt : History A → Key → Option B) {d : Nat}
+    (hd : (RevisionCount.measure h tail addresses distinct level readAt).deepest = some d) :
+    (∃ k ∈ addresses, level k = d ∧ (readAt h k).isSome ∧ readAt h k ≠ readAt (h ++ tail) k) ∧
+      ∀ k ∈ addresses, (readAt h k).isSome → readAt h k ≠ readAt (h ++ tail) k →
+        level k ≤ d := by
+213: /-- 修订量随延拓无界的例子：每个地址读出当前历史长度，追加一项就改写所有旧地址。 -/
+theorem revision_unbounded (n : Nat) :
+    ∃ (h : History Unit) (addresses : List Nat) (distinct : addresses.Nodup),
+      (RevisionCount.measure h [()] addresses distinct (fun k => k)
+        (fun x k => if k < x.length then some x.length else none)).rewritten = n := by
+233: /-! ## 延迟因果 -/
+235: /-- 若 `f` 满足延迟为 `k` 的 `DelayedCausal`，则 `f` 也满足延迟为 `k + 1` 的 `DelayedCausal`。 -/
+theorem delayedCausal_succ {f : History A → Nat → B} {k : Nat} (hk : DelayedCausal f k) :
+    DelayedCausal f (k + 1) := by
+250: /-- 若 `f` 满足延迟为 `k` 的 `DelayedCausal` 且 `k ≤ k'`，则 `f` 也满足延迟为 `k'` 的 `DelayedCausal`。 -/
+theorem delayedCausal_of_le {f : History A → Nat → B} {k k' : Nat} (hk : DelayedCausal f k)
+    (hle : k ≤ k') : DelayedCausal f k' := by
+257: /-- `DelayedCausal f k` 等价于：对任意历史 `h` 与满足 `i + k < h.length` 的下标 `i`，函数 `fun x => f x i` 在 `h` 上已确认。 -/
+theorem delayedCausal_iff_confirmed (f : History A → Nat → B) (k : Nat) :
+    DelayedCausal f k ↔
+      ∀ (h : History A) (i : Nat), i + k < h.length → Confirmed (fun x => f x i) h := by
+279: /-- 若 `DelayedCausal f k` 成立，则对任意有限样本列表 `samples` 满足 `DelayedCausalOn samples f k`。 -/
+theorem delayedCausalOn_of_delayedCausal {f : History A → Nat → B} {k : Nat}
+    (hk : DelayedCausal f k) (samples : List (History A)) :
+    DelayedCausalOn samples f k := by
+287: /-- 非因果分析函数的反例：读数取整条历史的长度，对任何延迟都不满足延迟因果。 -/
+theorem not_delayedCausal_length (k : Nat) :
+    ¬ DelayedCausal (fun (h : History Unit) (_ : Nat) => h.length) k := by
+294: /-! ## 极限稳定 -/
+296: /-- 若 `f` 沿 `stream` 同时极限稳定于 `v` 与 `w`，则 `v = w`。 -/
+theorem limitStableTo_unique {f : History A → B} {stream : Nat → A} {v w : B}
+    (hv : LimitStableTo f stream v) (hw : LimitStableTo f stream w) : v = w := by
+304: /-- 若 `f` 在 `stream` 的前 `n` 项构成的前缀上已确认，则 `f` 沿 `stream` 极限稳定于该前缀上的值。 -/
+theorem limitStableTo_of_confirmed_prefix {f : History A → B} {stream : Nat → A} {n : Nat}
+    (hc : Confirmed f (List.ofFn (fun i : Fin n => stream i.val))) :
+    LimitStableTo f stream (f (List.ofFn (fun i : Fin n => stream i.val))) := by
+328: /-- `LimitStableTo f stream v` 等价于存在 `n` 使第 `n` 个前缀取值为 `v` 且对任意 `m` 满足 `StableBetween f stream n m`。 -/
+theorem limitStableTo_iff_stableBetween (f : History A → B) (stream : Nat → A) (v : B) :
+    LimitStableTo f stream v ↔
+      ∃ n, f (List.ofFn (fun i : Fin n => stream i.val)) = v ∧
+        ∀ m, StableBetween f stream n m := by
+342: /-- 在给定 `TailSpectrum` 实例下，`LimitStableTo f stream v` 等价于 `s.recurrent.values = [v]`。 -/
+theorem limitStableTo_iff_spectrum_singleton (f : History A → B) (stream : Nat → A) (v : B)
+    [s : TailSpectrum (fun n => f (List.ofFn (fun i : Fin n => stream i.val)))] :
+    LimitStableTo f stream v ↔ s.recurrent.values = [v] := by
+OrderIntervals.lean 545
+6: /-!
+# 区间、重叠、包络与相对位置的基础定理
+
+本模块在线性序价格载体上证明 `Bar` 的包含与严格升降、`NonemptyInterval` 互转、两区间与多区间的重叠和缺口、
+交区间 `interInterval`、包络区间 `hullInterval`、相对位置 `relPos` 与 `RelPos.Holds` 以及单调预处理映射
+`Quantizer.mapBar` 的性质，并定义相对位置标签交换函数 `relPosSwap`。
+-/
+22: /-! ## M0：包含与同向升降 -/
+24: /-- 任意区间 `a` 包含自身。 -/
+theorem contains_refl (a : Bar P) : a.contains a :=
+28: /-- 若 `a` 包含 `b` 且 `b` 包含 `c`，则 `a` 包含 `c`。 -/
+theorem contains_trans {a b c : Bar P} (hab : a.contains b) (hbc : b.contains c) :
+    a.contains c :=
+33: /-- 若 `a` 包含 `b` 且 `b` 包含 `a`，则 `a = b`。 -/
+theorem contains_antisymm {a b : Bar P} (hab : a.contains b) (hba : b.contains a) :
+    a = b := by
+42: /-- 任意区间 `a` 不严格上升于自身。 -/
+theorem strictUp_irrefl (a : Bar P) : ¬ a.strictUp a :=
+46: /-- 若 `a` 严格上升到 `b` 且 `b` 严格上升到 `c`，则 `a` 严格上升到 `c`。 -/
+theorem strictUp_trans {a b c : Bar P} (hab : a.strictUp b) (hbc : b.strictUp c) :
+    a.strictUp c :=
+51: /-- 对任意两个区间 `a`、`b`，四者至少成立其一：`a` 包含 `b`、`b` 包含 `a`、`a` 严格上升到 `b` 或 `a` 严格下降到 `b`。 -/
+theorem contains_or_strict (a b : Bar P) :
+    a.contains b ∨ b.contains a ∨ a.strictUp b ∨ a.strictDown b := by
+64: /-- 若 `a` 严格上升到 `b`，则 `a` 不包含 `b`、`b` 不包含 `a` 且 `a` 不严格下降到 `b`。 -/
+theorem strictUp_not_contains {a b : Bar P} (h : a.strictUp b) :
+    ¬ a.contains b ∧ ¬ b.contains a ∧ ¬ a.strictDown b :=
+71: /-- 将区间 `b` 转为 `NonemptyInterval` 再转回 `Bar`，结果等于 `b`。 -/
+theorem ofNonemptyInterval_toNonemptyInterval (b : Bar P) :
+    Bar.ofNonemptyInterval b.toNonemptyInterval = b := by
+77: /-- 将非空闭区间 `b` 转为 `Bar` 再转回 `NonemptyInterval`，结果等于 `b`。 -/
+theorem toNonemptyInterval_ofNonemptyInterval (b : NonemptyInterval P) :
+    (Bar.ofNonemptyInterval b).toNonemptyInterval = b := by
+85: /-! ## M1：两区间的重叠与缺口 -/
+87: /-- `overlaps a b` 等价于存在价位 `p` 同时落在 `a` 与 `b` 内。 -/
+theorem overlaps_iff_exists_common (a b : Bar P) :
+    overlaps a b ↔ ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ (b.lo ≤ p ∧ p ≤ b.hi) := by
+97: /-- `overlaps a b` 等价于 `a.lo ≤ b.hi` 且 `b.lo ≤ a.hi`。 -/
+theorem overlaps_iff_lo_le_hi (a b : Bar P) :
+    overlaps a b ↔ a.lo ≤ b.hi ∧ b.lo ≤ a.hi := by
+107: /-- 任意区间 `a` 与自身重叠。 -/
+theorem overlaps_refl (a : Bar P) : overlaps a a :=
+111: /-- `overlaps a b` 等价于 `overlaps b a`。 -/
+theorem overlaps_comm (a b : Bar P) : overlaps a b ↔ overlaps b a := by
+115: /-- 若 `a` 包含 `b`，则 `a` 与 `b` 重叠。 -/
+theorem overlaps_of_contains {a b : Bar P} (h : a.contains b) : overlaps a b :=
+119: /-- 若 `a.hi = b.lo`，则 `a` 与 `b` 重叠。 -/
+theorem overlaps_of_touch {a b : Bar P} (h : a.hi = b.lo) : overlaps a b :=
+123: /-- `overlaps a b` 等价于既不成立 `gapUp a b` 也不成立 `gapDown a b`。 -/
+theorem overlaps_iff_not_gap (a b : Bar P) :
+    overlaps a b ↔ ¬ gapUp a b ∧ ¬ gapDown a b := by
+128: /-- 若成立 `gapUp a b`，则不成立 `gapDown a b`。 -/
+theorem gapUp_not_gapDown {a b : Bar P} (h : gapUp a b) : ¬ gapDown a b :=
+132: /-- 若成立 `gapUp a b`，则 `a` 严格上升到 `b`。 -/
+theorem gapUp_imp_strictUp {a b : Bar P} (h : gapUp a b) : a.strictUp b :=
+136: /-- 在 `overlaps a b` 条件下，价位 `p` 落在 `interInterval a b h` 内等价于 `p` 同时落在 `a` 与 `b` 内。 -/
+theorem interInterval_mem_iff (a b : Bar P) (h : overlaps a b) (p : P) :
+    ((interInterval a b h).lo ≤ p ∧ p ≤ (interInterval a b h).hi) ↔
+      (a.lo ≤ p ∧ p ≤ a.hi) ∧ (b.lo ≤ p ∧ p ≤ b.hi) := by
+147: /-- 在 `overlaps a b` 条件下，`a` 与 `b` 各自包含 `interInterval a b h`。 -/
+theorem interInterval_contained (a b : Bar P) (h : overlaps a b) :
+    a.contains (interInterval a b h) ∧ b.contains (interInterval a b h) :=
+152: /-- 在 `overlaps a b` 条件下，若 `a` 包含 `c` 且 `b` 包含 `c`，则 `interInterval a b h` 包含 `c`。 -/
+theorem interInterval_greatest (a b c : Bar P) (h : overlaps a b)
+    (hac : a.contains c) (hbc : b.contains c) : (interInterval a b h).contains c :=
+157: /-! ## M1：多区间的公共交与包络 -/
+private theorem foldl_max_le_iff (f : Bar P → P) (x : P) (bs : List (Bar P)) (p : P) :
+    bs.foldl (fun acc b => max acc (f b)) x ≤ p ↔ x ≤ p ∧ ∀ b ∈ bs, f b ≤ p := by
+217: /-- `overlapsList a bs` 等价于存在价位 `p` 落在 `a` 内且落在 `bs` 的每一项内。 -/
+theorem overlapsList_iff_exists_common (a : Bar P) (bs : List (Bar P)) :
+    overlapsList a bs ↔
+      ∃ p, (a.lo ≤ p ∧ p ≤ a.hi) ∧ ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi := by
+231: /-- `overlapsList a bs` 等价于对 `a :: bs` 中任意两项 `x`、`y`，都有 `x.lo ≤ y.hi`。 -/
+theorem overlapsList_iff_forall_lo_le_hi (a : Bar P) (bs : List (Bar P)) :
+    overlapsList a bs ↔ ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, x.lo ≤ y.hi := by
+253: /-- `overlapsList a bs` 等价于 `a :: bs` 中任意两项 `x`、`y` 满足 `overlaps x y`。 -/
+theorem overlapsList_iff_pairwise_overlaps (a : Bar P) (bs : List (Bar P)) :
+    overlapsList a bs ↔ ∀ x ∈ a :: bs, ∀ y ∈ a :: bs, overlaps x y := by
+263: /-- 对任意区间 `a`，`overlapsList a []` 成立。 -/
+theorem overlapsList_nil (a : Bar P) : overlapsList a [] :=
+267: /-- `overlapsList a [b]` 等价于 `overlaps a b`。 -/
+theorem overlapsList_singleton (a b : Bar P) : overlapsList a [b] ↔ overlaps a b :=
+271: /-- 若 `a :: bs` 与 `c :: ds` 互为置换，则 `overlapsList a bs` 等价于 `overlapsList c ds`。 -/
+theorem overlapsList_perm {a c : Bar P} {bs ds : List (Bar P)}
+    (h : (a :: bs).Perm (c :: ds)) : overlapsList a bs ↔ overlapsList c ds := by
+281: /-- 若 `c :: ds` 的每一项都在 `a :: bs` 中且 `overlapsList a bs` 成立，则 `overlapsList c ds` 成立。 -/
+theorem overlapsList_of_superset {a c : Bar P} {bs ds : List (Bar P)}
+    (h : ∀ x ∈ c :: ds, x ∈ a :: bs) (hab : overlapsList a bs) : overlapsList c ds := by
+288: /-- `overlapsList? bs` 等价于 `bs` 非空且存在价位 `p` 落在 `bs` 的每一项内。 -/
+theorem overlapsList?_iff_exists_common (bs : List (Bar P)) :
+    overlapsList? bs ↔ bs ≠ [] ∧ ∃ p, ∀ b ∈ bs, b.lo ≤ p ∧ p ≤ b.hi := by
+296: /-- `hullInterval a bs` 包含首项 `a`。 -/
+theorem hullInterval_contains_head (a : Bar P) (bs : List (Bar P)) :
+    (hullInterval a bs).contains a :=
+304: /-- 若 `b` 属于 `bs`，则 `hullInterval a bs` 包含 `b`。 -/
+theorem hullInterval_contains_mem (a : Bar P) (bs : List (Bar P)) {b : Bar P} (hb : b ∈ bs) :
+    (hullInterval a bs).contains b :=
+312: /-- 若区间 `c` 包含 `a` 且包含 `bs` 的每一项，则 `c` 包含 `hullInterval a bs`。 -/
+theorem hullInterval_least (a c : Bar P) (bs : List (Bar P))
+    (hca : c.contains a) (hcb : ∀ b ∈ bs, c.contains b) :
+    c.contains (hullInterval a bs) :=
+321: /-- 存在 `a :: bs` 中的某一项 `x`，使得 `(hullInterval a bs).lo = x.lo`。 -/
+theorem hullInterval_lo_attained (a : Bar P) (bs : List (Bar P)) :
+    ∃ x ∈ a :: bs, (hullInterval a bs).lo = x.lo := by
+327: /-- 存在 `a :: bs` 中的某一项 `x`，使得 `(hullInterval a bs).hi = x.hi`。 -/
+theorem hullInterval_hi_attained (a : Bar P) (bs : List (Bar P)) :
+    ∃ x ∈ a :: bs, (hullInterval a bs).hi = x.hi := by
+333: /-- 若 `a :: bs` 与 `c :: ds` 互为置换，则 `hullInterval a bs = hullInterval c ds`。 -/
+theorem hullInterval_perm {a c : Bar P} {bs ds : List (Bar P)}
+    (h : (a :: bs).Perm (c :: ds)) : hullInterval a bs = hullInterval c ds := by
+350: /-! ## M1：相对位置 -/
+private theorem core_gapUp_of_hull_gapUp {a b : CoreHull P} (h : gapUp a.hull b.hull) :
+    gapUp a.core b.core :=
+360: /-- 对任意两个带核包络对象 `a`、`b`，`relPos a b` 满足对应的几何条件 `RelPos.Holds a b`。 -/
+theorem relPos_holds (a b : CoreHull P) : (relPos a b).Holds a b := by
+370: /-- 若标签 `k` 满足 `k.Holds a b`，则 `relPos a b = k`。 -/
+theorem relPos_eq_of_holds {a b : CoreHull P} {k : RelPos} (h : k.Holds a b) :
+    relPos a b = k := by
+389: /-- `k.Holds a b` 等价于 `relPos a b = k`。 -/
+theorem relPos_holds_iff (a b : CoreHull P) (k : RelPos) :
+    k.Holds a b ↔ relPos a b = k :=
+398: /-- 交换两个对象后的标签：上下互换，核重叠不变。 -/
+def relPosSwap : RelPos → RelPos
+  | .separatedUp => .separatedDown
+  | .separatedDown => .separatedUp
+  | .expansionUp => .expansionDown
+  | .expansionDown => .expansionUp
+  | .coresOverlap => .coresOverlap
+
+end
+
+public section
+
+/-- 交换参数次序后，`relPos b a` 等于 `relPosSwap (relPos a b)`。 -/
+theorem relPos_swap (a b : CoreHull P) : relPos b a = relPosSwap (relPos a b) := by
+410: /-- 交换参数次序后，`relPos b a` 等于 `relPosSwap (relPos a b)`。 -/
+theorem relPos_swap (a b : CoreHull P) : relPos b a = relPosSwap (relPos a b) := by
+421: /-- 任意对象 `a` 与自身的相对位置为 `.coresOverlap`。 -/
+theorem relPos_self (a : CoreHull P) : relPos a a = .coresOverlap :=
+425: /-- `relPos a b = .separatedUp` 等价于 `a.hull.hi < b.hull.lo`。 -/
+theorem relPos_separatedUp_iff (a b : CoreHull P) :
+    relPos a b = .separatedUp ↔ a.hull.hi < b.hull.lo :=
+430: /-- `relPos a b = .expansionUp` 等价于 `a.core.hi < b.core.lo` 且 `b.hull.lo ≤ a.hull.hi`。 -/
+theorem relPos_expansionUp_iff (a b : CoreHull P) :
+    relPos a b = .expansionUp ↔ a.core.hi < b.core.lo ∧ b.hull.lo ≤ a.hull.hi := by
+436: /-- `relPos a b = .coresOverlap` 等价于 `overlaps a.core b.core`。 -/
+theorem relPos_coresOverlap_iff (a b : CoreHull P) :
+    relPos a b = .coresOverlap ↔ overlaps a.core b.core :=
+441: /-- 若 `relPos a b` 为 `.expansionUp` 或 `.expansionDown`，则 `a.hull` 与 `b.hull` 重叠。 -/
+theorem relPos_expansion_imp_hulls_overlap {a b : CoreHull P}
+    (h : relPos a b = .expansionUp ∨ relPos a b = .expansionDown) :
+    overlaps a.hull b.hull := by
+452: /-- 若 `a'`、`b'` 的核与包络分别由保序嵌入 `f` 映射 `a`、`b` 的核与包络得到，则 `relPos a' b' = relPos a b`。 -/
+theorem relPos_of_mapBarEmb (f : OrderEmb P Q) {a b : CoreHull P} {a' b' : CoreHull Q}
+    (hac : a'.core = mapBarEmb f a.core) (hah : a'.hull = mapBarEmb f a.hull)
+    (hbc : b'.core = mapBarEmb f b.core) (hbh : b'.hull = mapBarEmb f b.hull) :
+    relPos a' b' = relPos a b := by
+463: /-- 若 `a'`、`b'` 的核与包络分别由反序映射 `dualBar` 作用于 `a`、`b` 的核与包络得到，则 `relPos a' b' = relPosSwap (relPos a b)`。 -/
+theorem relPos_of_dualBar {a b : CoreHull P} {a' b' : CoreHull (OrderDual P)}
+    (hac : a'.core = dualBar a.core) (hah : a'.hull = dualBar a.hull)
+    (hbc : b'.core = dualBar b.core) (hbh : b'.hull = dualBar b.hull) :
+    relPos a' b' = relPosSwap (relPos a b) := by
+484: /-! ## M0：单调预处理映射 -/
+486: /-- 若 `a` 包含 `b`，则经单调预处理映射 `q` 映射后 `q.mapBar a` 包含 `q.mapBar b`。 -/
+theorem mapBar_contains (q : Quantizer P Q) {a b : Bar P} (h : a.contains b) :
+    (q.mapBar a).contains (q.mapBar b) :=
+491: /-- 若 `a` 与 `b` 重叠，则经单调预处理映射 `q` 映射后 `q.mapBar a` 与 `q.mapBar b` 重叠。 -/
+theorem mapBar_overlaps (q : Quantizer P Q) {a b : Bar P} (h : overlaps a b) :
+    overlaps (q.mapBar a) (q.mapBar b) := by
+497: /-- 若 `overlapsList a bs` 成立，则经 `q.mapBar` 映射后 `overlapsList (q.mapBar a) (bs.map q.mapBar)` 成立。 -/
+theorem mapBar_overlapsList (q : Quantizer P Q) {a : Bar P} {bs : List (Bar P)}
+    (h : overlapsList a bs) : overlapsList (q.mapBar a) (bs.map q.mapBar) := by
+506: /-- 对任意区间 `a` 与区间表 `bs`，先取包络再经 `q.mapBar` 映射的结果等于先逐项映射再取包络的结果。 -/
+theorem mapBar_hullInterval (q : Quantizer P Q) (a : Bar P) (bs : List (Bar P)) :
+    q.mapBar (hullInterval a bs) = hullInterval (q.mapBar a) (bs.map q.mapBar) := by
+536: /-- 若经 `q.mapBar` 映射后成立 `gapUp (q.mapBar a) (q.mapBar b)`，则原区间成立 `gapUp a b`。 -/
+theorem mapBar_gap_reflect (q : Quantizer P Q) {a b : Bar P}
+    (h : gapUp (q.mapBar a) (q.mapBar b)) : gapUp a b := by
+SymmetryBasics.lean 466
+9: /-!
+# 对偶、换价与区间表小模型
+
+本模块给出 `Chan.Defs.Path.dualBar`、`Chan.Defs.Path.OrderEmb`、`Chan.Defs.Path.mapBarEmb`
+与 `Chan.Defs.Path.SmallModel.compress` 的基本性质，定义恒等换价、换价复合、对偶换价、
+二次对偶嵌入、嵌入诱导的单调预处理器、区间表端点序型等价 `SameOrderType`、
+小表像谓词 `BarImage` 与存在更低价格谓词 `HasBelow`，并证明对应的对偶定理、换价定理、
+端点序型性质、压缩保序型定理、公共小表模型定理、自然性不变定理、小模型归约定理
+与不自然性质见证。
+-/
+30: /-! ## 辅助定义 -/
+32: /-- 恒等换价。 -/
+def embId : OrderEmb P P := ⟨fun x => x, fun _ _ => Iff.rfl⟩
+35: /-- 换价的复合。 -/
+def embComp (g : OrderEmb Q R) (f : OrderEmb P Q) : OrderEmb P R :=
+39: /-- 换价在两侧同时取对偶。 -/
+def embDual (f : OrderEmb P Q) : OrderEmb (OrderDual P) (OrderDual Q) :=
+44: /-- 两次对偶回到原序。 -/
+def embUndual : OrderEmb (OrderDual (OrderDual P)) P :=
+48: /-- 严格保序嵌入是一个单调预处理映射。 -/
+def embQuantizer (f : OrderEmb P Q) : Quantizer P Q :=
+52: /-- 两张区间表的端点序型相同：等长，且任取两个下标，四种端点比较的结果逐一相同。
+两张表的价格类型可以在不同的宇宙层。 -/
+def SameOrderType {S : Type v} {T : Type w} [LinearOrder S] [LinearOrder T]
+    (xs : List (Bar S)) (ys : List (Bar T)) : Prop :=
+62: /-- 小表经一个严格保序嵌入逐项取像得到原表。 -/
+def BarImage {m : Nat} (cs : List (Bar (Fin m))) (xs : List (Bar P)) : Prop :=
+66: /-- 域中存在一个价格严格低于表中每个低点。它对严格保序嵌入不自然。 -/
+abbrev HasBelow (xs : List (Bar P)) : Prop :=
+74: /-! ## 对偶 -/
+76: /-- `dualBar` 是单射。 -/
+theorem dualBar_injective : Function.Injective (dualBar (P := P)) := by
+83: /-- 对任意区间 `b`，两次取 `dualBar` 再经 `embUndual` 换价后等于 `b`。 -/
+theorem dualBar_dualBar (b : Bar P) : mapBarEmb embUndual (dualBar (dualBar b)) = b := by
+88: /-- `dualBar a` 包含 `dualBar b` 等价于 `a` 包含 `b`。 -/
+theorem dualBar_contains (a b : Bar P) :
+    (dualBar a).contains (dualBar b) ↔ a.contains b := by
+94: /-- `dualBar a` 与 `dualBar b` 满足 `gapUp` 等价于 `a` 与 `b` 满足 `gapDown`。 -/
+theorem dualBar_gapUp (a b : Bar P) : gapUp (dualBar a) (dualBar b) ↔ gapDown a b :=
+98: /-- `dualBar a` 与 `dualBar b` 满足 `gapDown` 等价于 `a` 与 `b` 满足 `gapUp`。 -/
+theorem dualBar_gapDown (a b : Bar P) : gapDown (dualBar a) (dualBar b) ↔ gapUp a b :=
+102: /-- `dualBar a` 与 `dualBar b` 满足 `strictUp` 等价于 `a` 与 `b` 满足 `strictDown`。 -/
+theorem dualBar_strictUp (a b : Bar P) :
+    (dualBar a).strictUp (dualBar b) ↔ a.strictDown b := by
+108: /-- `dualBar a` 与 `dualBar b` 满足 `strictDown` 等价于 `a` 与 `b` 满足 `strictUp`。 -/
+theorem dualBar_strictDown (a b : Bar P) :
+    (dualBar a).strictDown (dualBar b) ↔ a.strictUp b := by
+114: /-! ## 换价 -/
+116: /-- 对任意严格保序嵌入 `f`，底层映射 `f.apply` 是单射。 -/
+theorem emb_injective (f : OrderEmb P Q) : Function.Injective f.apply := by
+121: /-- 对任意严格保序嵌入 `f`，底层映射 `f.apply` 严格单调递增。 -/
+theorem emb_strictMono (f : OrderEmb P Q) : StrictMono f.apply := by
+126: /-- 对任意严格保序嵌入 `f`，区间映射 `mapBarEmb f` 是单射。 -/
+theorem mapBarEmb_injective (f : OrderEmb P Q) : Function.Injective (mapBarEmb f) := by
+133: /-- 对任意区间 `b`，经恒等换价 `embId` 映射后等于 `b`。 -/
+theorem mapBarEmb_id (b : Bar P) : mapBarEmb embId b = b := by
+138: /-- 对任意区间 `b`，经复合换价 `embComp g f` 映射等于先经 `f` 再经 `g` 映射。 -/
+theorem mapBarEmb_comp (g : OrderEmb Q R) (f : OrderEmb P Q) (b : Bar P) :
+    mapBarEmb (embComp g f) b = mapBarEmb g (mapBarEmb f b) := rfl
+142: /-- 对任意严格保序嵌入 `f` 与区间 `b`，先 `mapBarEmb f` 再 `dualBar` 等于先 `dualBar` 再 `mapBarEmb (embDual f)`。 -/
+theorem mapBarEmb_dualBar (f : OrderEmb P Q) (b : Bar P) :
+    dualBar (mapBarEmb f b) = mapBarEmb (embDual f) (dualBar b) := rfl
+146: /-- 对任意严格保序嵌入 `f` 与区间 `b`，`mapBarEmb f b` 等于 `(embQuantizer f).mapBar b`。 -/
+theorem mapBarEmb_eq_mapBar (f : OrderEmb P Q) (b : Bar P) :
+    mapBarEmb f b = (embQuantizer f).mapBar b := rfl
+150: /-- `mapBarEmb f a` 包含 `mapBarEmb f b` 等价于 `a` 包含 `b`。 -/
+theorem mapBarEmb_contains (f : OrderEmb P Q) (a b : Bar P) :
+    (mapBarEmb f a).contains (mapBarEmb f b) ↔ a.contains b := by
+155: /-- `mapBarEmb f a` 与 `mapBarEmb f b` 满足 `gapUp` 等价于 `a` 与 `b` 满足 `gapUp`。 -/
+theorem mapBarEmb_gapUp (f : OrderEmb P Q) (a b : Bar P) :
+    gapUp (mapBarEmb f a) (mapBarEmb f b) ↔ gapUp a b :=
+160: /-- `mapBarEmb f a` 与 `mapBarEmb f b` 满足 `gapDown` 等价于 `a` 与 `b` 满足 `gapDown`。 -/
+theorem mapBarEmb_gapDown (f : OrderEmb P Q) (a b : Bar P) :
+    gapDown (mapBarEmb f a) (mapBarEmb f b) ↔ gapDown a b :=
+165: /-- `mapBarEmb f a` 与 `mapBarEmb f b` 满足 `strictUp` 等价于 `a` 与 `b` 满足 `strictUp`。 -/
+theorem mapBarEmb_strictUp (f : OrderEmb P Q) (a b : Bar P) :
+    (mapBarEmb f a).strictUp (mapBarEmb f b) ↔ a.strictUp b := by
+170: /-- `mapBarEmb f a` 与 `mapBarEmb f b` 满足 `strictDown` 等价于 `a` 与 `b` 满足 `strictDown`。 -/
+theorem mapBarEmb_strictDown (f : OrderEmb P Q) (a b : Bar P) :
+    (mapBarEmb f a).strictDown (mapBarEmb f b) ↔ a.strictDown b := by
+175: /-- `mapBarEmb f a` 与 `f.apply p` 满足 `strictAbove` 等价于 `a` 与 `p` 满足 `strictAbove`。 -/
+theorem mapBarEmb_strictAbove (f : OrderEmb P Q) (a : Bar P) (p : P) :
+    strictAbove (mapBarEmb f a) (f.apply p) ↔ strictAbove a p :=
+180: /-- `mapBarEmb f a` 与 `f.apply p` 满足 `strictBelow` 等价于 `a` 与 `p` 满足 `strictBelow`。 -/
+theorem mapBarEmb_strictBelow (f : OrderEmb P Q) (a : Bar P) (p : P) :
+    strictBelow (mapBarEmb f a) (f.apply p) ↔ strictBelow a p :=
+185: /-! ## 端点序型与压缩 -/
+187: /-- 任意区间表 `xs` 与自身满足 `SameOrderType`。 -/
+theorem sameOrderType_refl {S : Type v} [LinearOrder S] (xs : List (Bar S)) :
+    SameOrderType xs xs := by
+198: /-- 若 `SameOrderType xs ys`，则 `SameOrderType ys xs`。 -/
+theorem sameOrderType_symm {S : Type v} {T : Type w} [LinearOrder S] [LinearOrder T]
+    {xs : List (Bar S)} {ys : List (Bar T)} (h : SameOrderType xs ys) :
+    SameOrderType ys xs := by
+207: /-- 若 `SameOrderType xs ys` 且 `SameOrderType ys zs`，则 `SameOrderType xs zs`。 -/
+theorem sameOrderType_trans {S : Type u} {T : Type v} {U : Type w}
+    [LinearOrder S] [LinearOrder T] [LinearOrder U]
+    {xs : List (Bar S)} {ys : List (Bar T)} {zs : List (Bar U)}
+    (h1 : SameOrderType xs ys) (h2 : SameOrderType ys zs) : SameOrderType xs zs := by
+222: /-- 任意区间表 `xs` 与 `xs.map (mapBarEmb f)` 满足 `SameOrderType`。 -/
+theorem sameOrderType_map_emb (f : OrderEmb P Q) (xs : List (Bar P)) :
+    SameOrderType xs (xs.map (mapBarEmb f)) := by
+258: /-- 任意区间表 `bars` 与 `(SmallModel.compress bars).cells` 满足 `SameOrderType`。 -/
+theorem compress_sameOrderType (bars : List (Bar P)) :
+    SameOrderType bars (SmallModel.compress bars).cells := by
+276: /-- 若 `SameOrderType [a, b] [c, d]`，则 `overlaps a b` 等价于 `overlaps c d`。 -/
+theorem sameOrderType_overlaps {S : Type v} {T : Type w} [LinearOrder S] [LinearOrder T]
+    {a b : Bar S} {c d : Bar T} (h : SameOrderType [a, b] [c, d]) :
+    overlaps a b ↔ overlaps c d := by
+323: /-- 若 `SameOrderType xs ys`，则 `overlapsList? xs` 等价于 `overlapsList? ys`。 -/
+theorem sameOrderType_overlapsList? {S : Type v} {T : Type w} [LinearOrder S] [LinearOrder T]
+    {xs : List (Bar S)} {ys : List (Bar T)} (h : SameOrderType xs ys) :
+    overlapsList? xs ↔ overlapsList? ys := by
+379: /-- 两张表端点序型相同，当且仅当它们是同一张 `Fin m` 小表在两个严格保序嵌入下的像，
+其中 `m` 不超过表长的两倍。 -/
+theorem common_bar_model {xs : List (Bar P)} {ys : List (Bar Q)} :
+    SameOrderType xs ys ↔
+      ∃ m ≤ 2 * xs.length, ∃ cs : List (Bar (Fin m)),
+        BarImage cs xs ∧ BarImage cs ys := by
+434: /-- 两个判定在 `Fin m` 小表的像上都等于同一个小表判定 `test` 时，
+它们在端点序型相同的两张表上真假相同。 -/
+theorem bar_natural_invariant (Φ : List (Bar P) → Prop) (Ψ : List (Bar Q) → Prop)
+    (test : ∀ m, List (Bar (Fin m)) → Prop)
+    (hP : ∀ m (cs : List (Bar (Fin m))) (f : OrderEmb (Fin m) P),
+      Φ (cs.map (mapBarEmb f)) ↔ test m cs)
+    (hQ : ∀ m (cs : List (Bar (Fin m))) (g : OrderEmb (Fin m) Q),
+      Ψ (cs.map (mapBarEmb g)) ↔ test m cs)
+    {xs : List (Bar P)} {ys : List (Bar Q)} (h : SameOrderType xs ys) :
+    Φ xs ↔ Ψ ys := by
+447: /-- 小模型归约：原域判定 `Φ` 与 `Fin (2 * n + 1)` 上的判定 `φ` 在端点序型相同的表上真假相同，
+且 `φ` 对长度为 `n` 的小表都成立时，`Φ` 对原域上长度为 `n` 的表都成立。 -/
+theorem small_model_reduction {n : Nat}
+    (Φ : List (Bar P) → Prop) (φ : List (Bar (Fin (2 * n + 1))) → Prop)
+    (hΦ : ∀ xs ys, xs.length = n → SameOrderType xs ys → (Φ xs ↔ φ ys))
+    (hsmall : ∀ ys, ys.length = n → φ ys) :
+    ∀ xs, xs.length = n → Φ xs := by
+459: /-- 适用边界的见证：`Fin 4` 上的单点区间表 `[[2,2]]` 满足 `HasBelow`，它的压缩表不满足。 -/
+theorem nonnatural_witness :
+    let xs : List (Bar (Fin 4)) := [⟨2, 2, by decide⟩]
+OrderIntervalsWitnesses.lean 60
+6: /-!
+# 区间重叠与单调预处理映射的有限见证
+
+本模块在 `Fin 4` 上给出五个具体见证：`flat` 映平后丧失向上缺口与向下缺口、三段首尾相接但无公共价位、
+两段在单个价位 1 相触且公共价位唯一为 1，以及三段首尾相接且公共价位唯一为 2。
+-/
+19: /-- 价格取 `Fin 4`。 -/
+abbrev Price := Fin 4
+22: /-- 单价区间。 -/
+def point (p : Price) : Bar Price := ⟨p, p, le_rfl⟩
+25: /-- 把每个价格都映到 0 的预处理映射。 -/
+def flat : Quantizer Price Price := ⟨fun _ => 0, fun _ => le_rfl⟩
+28: /-- 以两个端价为端点的闭区间。 -/
+def seg (x y : Price) : Bar Price :=
+32: /-- `point 0` 到 `point 2` 满足 `gapUp`，经 `flat.mapBar` 映射后不再满足 `gapUp`。 -/
+theorem flat_loses_gapUp : gapUp (point 0) (point 2) ∧
+    ¬ gapUp (flat.mapBar (point 0)) (flat.mapBar (point 2)) := by
+37: /-- `point 2` 到 `point 0` 满足 `gapDown`，经 `flat.mapBar` 映射后不再满足 `gapDown`。 -/
+theorem flat_loses_gapDown : gapDown (point 2) (point 0) ∧
+    ¬ gapDown (flat.mapBar (point 2)) (flat.mapBar (point 0)) := by
+42: /-- 区间 `seg 2 3`、`seg 3 0` 与 `seg 0 1` 首尾相接且相邻两对满足 `overlaps`，但 `overlapsList (seg 2 3) [seg 3 0, seg 0 1]` 不成立。 -/
+theorem joined_three_no_common : (2 : Price) < 3 ∧ (0 : Price) < 3 ∧ (0 : Price) < 1 ∧
+    (seg 2 3).hi = (seg 3 0).hi ∧ (seg 3 0).lo = (seg 0 1).lo ∧
+    overlaps (seg 2 3) (seg 3 0) ∧ overlaps (seg 3 0) (seg 0 1) ∧
+    ¬ overlapsList (seg 2 3) [seg 3 0, seg 0 1] := by
+49: /-- `seg 0 1` 与 `seg 1 2` 在价位 `1` 相触且满足 `overlaps`，价位 `p : Price` 同时落在两区间内等价于 `p = 1`。 -/
+theorem touch_single_price : (seg 0 1).hi = (seg 1 2).lo ∧ overlaps (seg 0 1) (seg 1 2) ∧
+    (∀ p : Price, ((seg 0 1).lo ≤ p ∧ p ≤ (seg 0 1).hi ∧
+      (seg 1 2).lo ≤ p ∧ p ≤ (seg 1 2).hi) ↔ p = 1) := by
+55: /-- `overlapsList (seg 2 3) [seg 3 0, seg 0 2]` 成立，价位 `p : Price` 同时落在这三段内等价于 `p = 2`。 -/
+theorem joined_three_single_price : overlapsList (seg 2 3) [seg 3 0, seg 0 2] ∧
+    (∀ p : Price, (∀ b ∈ [seg 2 3, seg 3 0, seg 0 2], b.lo ≤ p ∧ p ≤ b.hi) ↔ p = 2) := by

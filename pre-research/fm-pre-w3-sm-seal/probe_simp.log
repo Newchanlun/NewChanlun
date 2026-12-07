@@ -1,0 +1,30 @@
+Probe_simp.lean:37:93: error: `simp` made no progress
+Probe_simp.lean:41:69: error: `simp` made no progress
+Probe_simp.lean:48:56: error: `simp` made no progress
+Probe_simp.lean:53:66: error: `simp` made no progress
+Probe_simp.lean:59:47: error: `simp` made no progress
+Probe_simp.lean:65:64: error: `simp` made no progress
+Probe_simp.lean:71:69: error: `simp` made no progress
+Probe_simp.lean:77:60: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+⊢ (constructionOutcome? d judge Dir.up cut).isSome = true → constructionOutcome? d judge Dir.down cut = none
+Probe_simp.lean:82:87: error: `simp` made no progress
+Probe_simp.lean:85:86: error: `simp` made no progress
+Probe_simp.lean:90:73: error: unsolved goals
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+⊢ rhythmAt? d judge cut = some Rhythm.middle ↔
+    ∃ side o, constructionOutcome? d judge side cut = some o ∧ ¬o = ConstructionOutcome.forming
+Probe_simp.lean:95:60: error: `simp` made no progress
+Probe_simp.lean:98:93: error: `simp` made no progress
+Probe_simp.lean:101:92: error: `simp` made no progress
+Probe_simp.lean:106:77: error: `simp` made no progress
+Probe_simp.lean:111:76: error: `simp` made no progress
+Probe_simp.lean:116:89: error: `simp` made no progress

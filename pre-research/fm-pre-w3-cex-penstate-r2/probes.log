@@ -1,0 +1,348 @@
+../../Probes.lean:21:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hnorm : ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ t ≠ { dir := Dir.down, phase := PenPhase.forming }
+../../Probes.lean:31:2: error: Expected type must not contain free variables
+  t ≠ { dir := Dir.down, phase := PenPhase.forming }
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:42:2: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hnorm : ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ ¬t = { dir := Dir.down, phase := PenPhase.forming }
+../../Probes.lean:51:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:61:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : t = { dir := Dir.down, phase := PenPhase.forming }
+w : InitIncludePolicy
+w_1 : List (Bar P)
+h_2 : klineNormalize w w_1 = bars ++ [b]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+    [prop] penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] t = { dir := Dir.down, phase := PenPhase.forming }
+    [prop] klineNormalize w w_1 = bars ++ [b]
+  [eqc] True propositions
+    [prop] ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+  [eqc] Equivalence classes
+    [eqc] {t, { dir := Dir.down, phase := PenPhase.forming }}
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+    [eqc] {some { dir := Dir.up, phase := PenPhase.forming }, penOnlineState r bars tie}
+    [eqc] {klineNormalize w w_1, bars ++ [b]}
+  [cases] Case analyses
+    [cases] [1/1]: ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+../../Probes.lean:71:2: warning: aesop: failed to prove the goal after exhaustive search.
+../../Probes.lean:72:2: error: unsolved goals
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.forming }
+w : InitIncludePolicy
+w_1 : List (Bar P)
+h : klineNormalize w w_1 = bars ++ [b]
+ht : penOnlineState r (bars ++ [b]) tie = some { dir := Dir.down, phase := PenPhase.forming }
+⊢ False
+../../Probes.lean:81:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hnorm : ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ t ≠ { dir := Dir.up, phase := PenPhase.forming }
+../../Probes.lean:91:2: error: Expected type must not contain free variables
+  t ≠ { dir := Dir.up, phase := PenPhase.forming }
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:102:2: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hnorm : ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ ¬t = { dir := Dir.up, phase := PenPhase.forming }
+../../Probes.lean:111:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:121:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : t = { dir := Dir.up, phase := PenPhase.forming }
+w : InitIncludePolicy
+w_1 : List (Bar P)
+h_2 : klineNormalize w w_1 = bars ++ [b]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+    [prop] penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] t = { dir := Dir.up, phase := PenPhase.forming }
+    [prop] klineNormalize w w_1 = bars ++ [b]
+  [eqc] True propositions
+    [prop] ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+  [eqc] Equivalence classes
+    [eqc] {t, { dir := Dir.up, phase := PenPhase.forming }}
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+    [eqc] {some { dir := Dir.down, phase := PenPhase.forming }, penOnlineState r bars tie}
+    [eqc] {klineNormalize w w_1, bars ++ [b]}
+  [cases] Case analyses
+    [cases] [1/1]: ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+../../Probes.lean:131:2: warning: aesop: failed to prove the goal after exhaustive search.
+../../Probes.lean:132:2: error: unsolved goals
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.forming }
+w : InitIncludePolicy
+w_1 : List (Bar P)
+h : klineNormalize w w_1 = bars ++ [b]
+ht : penOnlineState r (bars ++ [b]) tie = some { dir := Dir.up, phase := PenPhase.forming }
+⊢ False
+../../Probes.lean:141:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hnorm : ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ t ≠ { dir := Dir.down, phase := PenPhase.forming }
+../../Probes.lean:151:2: error: Expected type must not contain free variables
+  t ≠ { dir := Dir.down, phase := PenPhase.forming }
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:162:2: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hnorm : ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ ¬t = { dir := Dir.down, phase := PenPhase.forming }
+../../Probes.lean:171:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:181:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : t = { dir := Dir.down, phase := PenPhase.forming }
+w : InitIncludePolicy
+w_1 : List (Bar P)
+h_2 : klineNormalize w w_1 = bars ++ [b]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+    [prop] penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] t = { dir := Dir.down, phase := PenPhase.forming }
+    [prop] klineNormalize w w_1 = bars ++ [b]
+  [eqc] True propositions
+    [prop] ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+  [eqc] Equivalence classes
+    [eqc] {t, { dir := Dir.down, phase := PenPhase.forming }}
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+    [eqc] {some { dir := Dir.up, phase := PenPhase.extending }, penOnlineState r bars tie}
+    [eqc] {klineNormalize w w_1, bars ++ [b]}
+  [cases] Case analyses
+    [cases] [1/1]: ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+../../Probes.lean:191:2: warning: aesop: failed to prove the goal after exhaustive search.
+../../Probes.lean:192:2: error: unsolved goals
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hs : penOnlineState r bars tie = some { dir := Dir.up, phase := PenPhase.extending }
+w : InitIncludePolicy
+w_1 : List (Bar P)
+h : klineNormalize w w_1 = bars ++ [b]
+ht : penOnlineState r (bars ++ [b]) tie = some { dir := Dir.down, phase := PenPhase.forming }
+⊢ False
+../../Probes.lean:201:2: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hnorm : ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ t ≠ { dir := Dir.up, phase := PenPhase.forming }
+../../Probes.lean:211:2: error: Expected type must not contain free variables
+  t ≠ { dir := Dir.up, phase := PenPhase.forming }
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+../../Probes.lean:222:2: error: unsolved goals
+P : Type u_1
+inst✝ : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hnorm : ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+⊢ ¬t = { dir := Dir.up, phase := PenPhase.forming }
+../../Probes.lean:231:2: error: omega could not prove the goal:
+No usable constraints found. You may need to unfold definitions so `omega` can see linear arithmetic facts about `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.
+../../Probes.lean:241:2: error: `grind` failed
+case grind
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+t : PenOnlineState
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+ht : penOnlineState r (bars ++ [b]) tie = some t
+h : t = { dir := Dir.up, phase := PenPhase.forming }
+w : InitIncludePolicy
+w_1 : List (Bar P)
+h_2 : klineNormalize w w_1 = bars ++ [b]
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+    [prop] penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+    [prop] penOnlineState r (bars ++ [b]) tie = some t
+    [prop] t = { dir := Dir.up, phase := PenPhase.forming }
+    [prop] klineNormalize w w_1 = bars ++ [b]
+  [eqc] True propositions
+    [prop] ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+  [eqc] Equivalence classes
+    [eqc] {t, { dir := Dir.up, phase := PenPhase.forming }}
+    [eqc] {some t, penOnlineState r (bars ++ [b]) tie}
+    [eqc] {some { dir := Dir.down, phase := PenPhase.extending }, penOnlineState r bars tie}
+    [eqc] {klineNormalize w w_1, bars ++ [b]}
+  [cases] Case analyses
+    [cases] [1/1]: ∃ policy raw, klineNormalize policy raw = bars ++ [b]
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.append_assoc: [@HAppend.hAppend (List #3) (List _) (List _) _ (@HAppend.hAppend (List _) (List _) (List _) _ #2 #1) #0]
+    [thm] List.cons_append: [@HAppend.hAppend (List #3) (List _) (List _) _ (@List.cons _ #2 #1) #0]
+    [thm] List.cons_append: [@List.cons #3 #2 (@HAppend.hAppend (List _) (List _) (List _) _ #1 #0)]
+    [thm] List.nil_append: [@HAppend.hAppend (List #1) (List _) (List _) _ (@List.nil _) #0]
+    [thm] List.append_nil: [@HAppend.hAppend (List #1) (List _) (List _) _ #0 (@List.nil _)]
+../../Probes.lean:251:2: warning: aesop: failed to prove the goal after exhaustive search.
+../../Probes.lean:252:2: error: unsolved goals
+P : Type u_1
+inst : LinearOrder P
+r : PenRule
+tie : PenTiePolicy
+bars : List (MergedBar P)
+b : MergedBar P
+hs : penOnlineState r bars tie = some { dir := Dir.down, phase := PenPhase.extending }
+w : InitIncludePolicy
+w_1 : List (Bar P)
+h : klineNormalize w w_1 = bars ++ [b]
+ht : penOnlineState r (bars ++ [b]) tie = some { dir := Dir.up, phase := PenPhase.forming }
+⊢ False

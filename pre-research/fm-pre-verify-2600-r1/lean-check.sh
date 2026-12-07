@@ -1,0 +1,17 @@
+#!/bin/bash
+set -eu
+root=/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2600-r1
+p=/Volumes/AgentStorage/fm/tmp/verify-2600-r1-packages
+tc=/home/silencehan/.elan/toolchains/leanprover--lean4---v4.36.0
+lp=/objects
+for folder in "$p"/*/.lake/build/lib/lean; do
+  lp+=:${folder/"$p"/\/packages}
+done
+exec bwrap --unshare-all --die-with-parent --new-session \
+  --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/bin /bin \
+  --dev /dev --proc /proc --tmpfs /tmp --dir /home \
+  --ro-bind "$tc" /lean --ro-bind "$p" /packages \
+  --ro-bind /var/tmp/verify-2600-r1-objects /objects --ro-bind "$root" /review \
+  --clearenv --setenv HOME /tmp --setenv PATH /lean/bin:/usr/bin:/bin \
+  --setenv LEAN_PATH "$lp" --setenv LEAN_NUM_THREADS 2 --chdir /review /lean/bin/lean "$1"
+

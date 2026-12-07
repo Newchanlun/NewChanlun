@@ -1,0 +1,542 @@
+Probe_grind.lean:37:93: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h :
+  (constructionOutcome? d judge side cut = none) =
+    (d.ledger.origin ≤ cut ∧ cut ≤ d.steps.length ∧ firstPoint d judge side d.ledger.origin = true)
+left : constructionOutcome? d judge side cut = none
+left_1 : d.ledger.origin ≤ cut
+left_2 : cut ≤ d.steps.length
+right_2 : firstPoint d judge side d.ledger.origin = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (constructionOutcome? d judge side cut = none) =
+          (d.ledger.origin ≤ cut ∧ cut ≤ d.steps.length ∧ firstPoint d judge side d.ledger.origin = true)
+    [prop] constructionOutcome? d judge side cut = none
+    [prop] d.ledger.origin ≤ cut
+    [prop] cut ≤ d.steps.length
+    [prop] firstPoint d judge side d.ledger.origin = true
+  [eqc] True propositions
+    [prop] cut ≤ d.steps.length ∧ firstPoint d judge side d.ledger.origin = true
+    [prop] d.ledger.origin ≤ cut ∧ cut ≤ d.steps.length ∧ firstPoint d judge side d.ledger.origin = true
+    [prop] (constructionOutcome? d judge side cut = none) =
+          (d.ledger.origin ≤ cut ∧ cut ≤ d.steps.length ∧ firstPoint d judge side d.ledger.origin = true)
+    [prop] firstPoint d judge side d.ledger.origin = true
+    [prop] constructionOutcome? d judge side cut = none
+    [prop] cut ≤ d.steps.length
+    [prop] d.ledger.origin ≤ cut
+  [eqc] Equivalence classes
+    [eqc] {true, firstPoint d judge side d.ledger.origin}
+    [eqc] {none, constructionOutcome? d judge side cut}
+  [cases] Case analyses
+    [cases] [1/2]: (constructionOutcome? d judge side cut = none) =
+          (d.ledger.origin ≤ cut ∧ cut ≤ d.steps.length ∧ firstPoint d judge side d.ledger.origin = true)
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] Option.none_le: [@LE.le (Option #2) _ (@none _) #0]
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] cut := 0
+    [assign] d.steps.length := 0
+    [assign] d.depth := 1
+    [assign] d.ledger.origin := 0
+Probe_grind.lean:41:69: error: `grind` failed
+case grind
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+h : firstPoint d judge side d.origin = true
+h_1 : ¬constructionOutcome? d judge side d.ledger.origin = some ConstructionOutcome.forming
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] firstPoint d judge side d.ledger.origin = true
+    [prop] ¬constructionOutcome? d judge side d.ledger.origin = some ConstructionOutcome.forming
+  [eqc] False propositions
+    [prop] constructionOutcome? d judge side d.ledger.origin = some ConstructionOutcome.forming
+  [eqc] Equivalence classes
+    [eqc] {true, firstPoint d judge side d.ledger.origin}
+Probe_grind.lean:48:56: error: `grind` failed
+case grind.2
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+c c' : ℕ
+hcc : c ≤ c'
+hc' : c' ≤ d.steps.length
+o : ConstructionOutcome
+ho : o ≠ ConstructionOutcome.forming
+h : constructionOutcome? d judge side c = some o
+h_1 : ¬constructionOutcome? d judge side c' = some o
+h_2 : ¬c = c'
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] c ≤ c'
+    [prop] c' ≤ d.steps.length
+    [prop] ¬o = ConstructionOutcome.forming
+    [prop] constructionOutcome? d judge side c = some o
+    [prop] ¬constructionOutcome? d judge side c' = some o
+    [prop] ¬c = c'
+  [eqc] True propositions
+    [prop] c ≤ c'
+    [prop] c' ≤ d.steps.length
+  [eqc] False propositions
+    [prop] o = ConstructionOutcome.forming
+    [prop] c = c'
+    [prop] constructionOutcome? d judge side c' = some o
+  [eqc] Equivalence classes
+    [eqc] {some o, constructionOutcome? d judge side c}
+  [cases] Case analyses
+    [cases] [2/2]: c = c'
+      [cases] source: Model-based theory combination at argument #5 of
+            constructionOutcome? d judge side c'
+          and
+            constructionOutcome? d judge side c
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] c := 0
+    [assign] c' := 1
+    [assign] d.steps.length := 1
+Probe_grind.lean:53:66: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h : (inConstruction d judge side cut = true) = ¬constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+left : inConstruction d judge side cut = true
+right : ¬constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (inConstruction d judge side cut = true) =
+          ¬constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+    [prop] inConstruction d judge side cut = true
+    [prop] ¬constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+  [eqc] True propositions
+    [prop] ¬constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+    [prop] (inConstruction d judge side cut = true) =
+          ¬constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+    [prop] inConstruction d judge side cut = true
+  [eqc] False propositions
+    [prop] constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+  [eqc] Equivalence classes
+    [eqc] {true, inConstruction d judge side cut}
+  [cases] Case analyses
+    [cases] [1/2]: (inConstruction d judge side cut = true) =
+          ¬constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+      [cases] source: Initial goal
+Probe_grind.lean:59:47: error: `grind` failed
+case grind.2
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+c c' : ℕ
+hoc : d.origin ≤ c
+hcc : c ≤ c'
+h : inConstruction d judge side c' = true
+h_1 : inConstruction d judge side c = false
+h_2 : ¬c = c'
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] d.ledger.origin ≤ c
+    [prop] c ≤ c'
+    [prop] inConstruction d judge side c' = true
+    [prop] inConstruction d judge side c = false
+    [prop] ¬c = c'
+  [eqc] True propositions
+    [prop] c ≤ c'
+    [prop] d.ledger.origin ≤ c
+  [eqc] False propositions
+    [prop] c = c'
+  [eqc] Equivalence classes
+    [eqc] {false, inConstruction d judge side c}
+    [eqc] {true, inConstruction d judge side c'}
+  [cases] Case analyses
+    [cases] [2/2]: c = c'
+      [cases] source: Model-based theory combination at argument #5 of
+            inConstruction d judge side c
+          and
+            inConstruction d judge side c'
+  [cutsat] Assignment satisfying linear constraints
+    [assign] c := 0
+    [assign] c' := 1
+    [assign] d.depth := 2
+    [assign] d.ledger.origin := 0
+Probe_grind.lean:65:64: error: `grind` failed
+case grind
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h : constructionOutcome? d judge side cut = some ConstructionOutcome.completed
+h_1 : ∀ (a : ℕ), a + 1 ≤ d.ledger.origin ∨ cut + 1 ≤ a ∨ thirdOn d side a = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] constructionOutcome? d judge side cut = some ConstructionOutcome.completed
+    [prop] ∀ (a : ℕ), a + 1 ≤ d.ledger.origin ∨ cut + 1 ≤ a ∨ thirdOn d side a = false
+  [eqc] True propositions
+    [prop] ∀ (a : ℕ), a + 1 ≤ d.ledger.origin ∨ cut + 1 ≤ a ∨ thirdOn d side a = false
+  [eqc] Equivalence classes
+    [eqc] {some ConstructionOutcome.completed, constructionOutcome? d judge side cut}
+  [ematch] E-matching patterns
+    [thm] h_1: [@LE.le `[ℕ] `[instLENat] (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #0 `[1]) `[d.ledger.origin]]
+    [thm] h_1: [@LE.le `[ℕ] `[instLENat] `[cut + 1] #0]
+    [thm] h_1: [@thirdOn `[P] `[inst] `[d] `[side] #0]
+    [thm] h_1: [@LE.le `[ℕ] `[instLENat] (#0 + 1) `[d.ledger.origin]]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] cut := 0
+    [assign] d.depth := 3
+    [assign] d.ledger.origin := 2
+Probe_grind.lean:71:69: error: `grind` failed
+case grind
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h : constructionOutcome? d judge side cut = some ConstructionOutcome.failed
+h_1 : ∀ (a : ℕ), a + 1 ≤ d.ledger.origin ∨ cut + 1 ≤ a ∨ thirdOn d side.flip a = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] constructionOutcome? d judge side cut = some ConstructionOutcome.failed
+    [prop] ∀ (a : ℕ), a + 1 ≤ d.ledger.origin ∨ cut + 1 ≤ a ∨ thirdOn d side.flip a = false
+  [eqc] True propositions
+    [prop] ∀ (a : ℕ), a + 1 ≤ d.ledger.origin ∨ cut + 1 ≤ a ∨ thirdOn d side.flip a = false
+  [eqc] Equivalence classes
+    [eqc] {some ConstructionOutcome.failed, constructionOutcome? d judge side cut}
+  [ematch] E-matching patterns
+    [thm] h_1: [@LE.le `[ℕ] `[instLENat] (@HAdd.hAdd `[ℕ] `[ℕ] `[ℕ] `[instHAdd] #0 `[1]) `[d.ledger.origin]]
+    [thm] h_1: [@LE.le `[ℕ] `[instLENat] `[cut + 1] #0]
+    [thm] h_1: [@thirdOn `[P] `[inst] `[d] `[side.flip] #0]
+    [thm] h_1: [@LE.le `[ℕ] `[instLENat] (#0 + 1) `[d.ledger.origin]]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] cut := 0
+    [assign] d.depth := 3
+    [assign] d.ledger.origin := 2
+Probe_grind.lean:77:63: error: `grind` failed
+case grind
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+left : (constructionOutcome? d judge Dir.up cut).isSome = true
+right : (constructionOutcome? d judge Dir.down cut).isSome = true
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (constructionOutcome? d judge Dir.up cut).isSome = true
+    [prop] (constructionOutcome? d judge Dir.down cut).isSome = true
+  [eqc] Equivalence classes
+    [eqc] {true, (constructionOutcome? d judge Dir.down cut).isSome, (constructionOutcome? d judge Dir.up cut).isSome}
+Probe_grind.lean:82:87: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+h : (rhythmAt? d judge cut = some Rhythm.bottom) = (inConstruction d judge Dir.up cut = false)
+left : rhythmAt? d judge cut = some Rhythm.bottom
+right : inConstruction d judge Dir.up cut = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (rhythmAt? d judge cut = some Rhythm.bottom) = (inConstruction d judge Dir.up cut = false)
+    [prop] rhythmAt? d judge cut = some Rhythm.bottom
+    [prop] inConstruction d judge Dir.up cut = false
+  [eqc] True propositions
+    [prop] (rhythmAt? d judge cut = some Rhythm.bottom) = (inConstruction d judge Dir.up cut = false)
+    [prop] inConstruction d judge Dir.up cut = false
+    [prop] rhythmAt? d judge cut = some Rhythm.bottom
+  [eqc] Equivalence classes
+    [eqc] {false, inConstruction d judge Dir.up cut}
+    [eqc] {some Rhythm.bottom, rhythmAt? d judge cut}
+  [cases] Case analyses
+    [cases] [1/2]: (rhythmAt? d judge cut = some Rhythm.bottom) = (inConstruction d judge Dir.up cut = false)
+      [cases] source: Initial goal
+Probe_grind.lean:85:86: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+h : (rhythmAt? d judge cut = some Rhythm.top) = (inConstruction d judge Dir.down cut = false)
+left : rhythmAt? d judge cut = some Rhythm.top
+right : inConstruction d judge Dir.down cut = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (rhythmAt? d judge cut = some Rhythm.top) = (inConstruction d judge Dir.down cut = false)
+    [prop] rhythmAt? d judge cut = some Rhythm.top
+    [prop] inConstruction d judge Dir.down cut = false
+  [eqc] True propositions
+    [prop] (rhythmAt? d judge cut = some Rhythm.top) = (inConstruction d judge Dir.down cut = false)
+    [prop] inConstruction d judge Dir.down cut = false
+    [prop] rhythmAt? d judge cut = some Rhythm.top
+  [eqc] Equivalence classes
+    [eqc] {false, inConstruction d judge Dir.down cut}
+    [eqc] {some Rhythm.top, rhythmAt? d judge cut}
+  [cases] Case analyses
+    [cases] [1/2]: (rhythmAt? d judge cut = some Rhythm.top) = (inConstruction d judge Dir.down cut = false)
+      [cases] source: Initial goal
+Probe_grind.lean:90:76: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+h :
+  (rhythmAt? d judge cut = some Rhythm.middle) =
+    ∀ (a : Dir) (a_1 : ConstructionOutcome),
+      constructionOutcome? d judge a cut = some a_1 → a_1 = ConstructionOutcome.forming
+left : rhythmAt? d judge cut = some Rhythm.middle
+right :
+  ∀ (a : Dir) (a_1 : ConstructionOutcome),
+    constructionOutcome? d judge a cut = some a_1 → a_1 = ConstructionOutcome.forming
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (rhythmAt? d judge cut = some Rhythm.middle) =
+          ∀ (a : Dir) (a_1 : ConstructionOutcome),
+            constructionOutcome? d judge a cut = some a_1 → a_1 = ConstructionOutcome.forming
+    [prop] rhythmAt? d judge cut = some Rhythm.middle
+    [prop] ∀ (a : Dir) (a_1 : ConstructionOutcome),
+          constructionOutcome? d judge a cut = some a_1 → a_1 = ConstructionOutcome.forming
+  [eqc] True propositions
+    [prop] (rhythmAt? d judge cut = some Rhythm.middle) =
+          ∀ (a : Dir) (a_1 : ConstructionOutcome),
+            constructionOutcome? d judge a cut = some a_1 → a_1 = ConstructionOutcome.forming
+    [prop] rhythmAt? d judge cut = some Rhythm.middle
+    [prop] ∀ (a : Dir) (a_1 : ConstructionOutcome),
+          constructionOutcome? d judge a cut = some a_1 → a_1 = ConstructionOutcome.forming
+  [eqc] Equivalence classes
+    [eqc] {some Rhythm.middle, rhythmAt? d judge cut}
+  [cases] Case analyses
+    [cases] [1/2]: (rhythmAt? d judge cut = some Rhythm.middle) =
+          ∀ (a : Dir) (a_1 : ConstructionOutcome),
+            constructionOutcome? d judge a cut = some a_1 → a_1 = ConstructionOutcome.forming
+      [cases] source: Initial goal
+  [ematch] E-matching patterns
+    [thm] local_0: [@constructionOutcome? `[P] `[inst] `[d] `[judge] #2 `[cut], @some `[ConstructionOutcome] #1]
+Probe_grind.lean:95:60: error: `grind` failed
+case grind.1.1
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+h :
+  (rhythmAt? d judge cut = none) =
+    (¬constructionOutcome? d judge Dir.up cut = none ∨ ¬constructionOutcome? d judge Dir.down cut = none)
+left : rhythmAt? d judge cut = none
+right : ¬constructionOutcome? d judge Dir.up cut = none ∨ ¬constructionOutcome? d judge Dir.down cut = none
+h_2 : ¬constructionOutcome? d judge Dir.up cut = none
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (rhythmAt? d judge cut = none) =
+          (¬constructionOutcome? d judge Dir.up cut = none ∨ ¬constructionOutcome? d judge Dir.down cut = none)
+    [prop] rhythmAt? d judge cut = none
+    [prop] ¬constructionOutcome? d judge Dir.up cut = none ∨ ¬constructionOutcome? d judge Dir.down cut = none
+    [prop] ¬constructionOutcome? d judge Dir.up cut = none
+  [eqc] True propositions
+    [prop] ¬constructionOutcome? d judge Dir.up cut = none
+    [prop] ¬constructionOutcome? d judge Dir.up cut = none ∨ ¬constructionOutcome? d judge Dir.down cut = none
+    [prop] (rhythmAt? d judge cut = none) =
+          (¬constructionOutcome? d judge Dir.up cut = none ∨ ¬constructionOutcome? d judge Dir.down cut = none)
+    [prop] rhythmAt? d judge cut = none
+  [eqc] False propositions
+    [prop] constructionOutcome? d judge Dir.up cut = none
+  [eqc] Equivalence classes
+    [eqc] {none, rhythmAt? d judge cut}
+  [cases] Case analyses
+    [cases] [1/2]: (rhythmAt? d judge cut = none) =
+          (¬constructionOutcome? d judge Dir.up cut = none ∨ ¬constructionOutcome? d judge Dir.down cut = none)
+      [cases] source: Initial goal
+    [cases] [1/2]: ¬constructionOutcome? d judge Dir.up cut = none ∨ ¬constructionOutcome? d judge Dir.down cut = none
+      [cases] source: Initial goal
+Probe_grind.lean:98:93: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+h : (rhythmAt? d judge d.ledger.origin = some Rhythm.bottom) = (firstPoint d judge Dir.up d.ledger.origin = false)
+left : rhythmAt? d judge d.ledger.origin = some Rhythm.bottom
+right : firstPoint d judge Dir.up d.ledger.origin = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (rhythmAt? d judge d.ledger.origin = some Rhythm.bottom) =
+          (firstPoint d judge Dir.up d.ledger.origin = false)
+    [prop] rhythmAt? d judge d.ledger.origin = some Rhythm.bottom
+    [prop] firstPoint d judge Dir.up d.ledger.origin = false
+  [eqc] True propositions
+    [prop] (rhythmAt? d judge d.ledger.origin = some Rhythm.bottom) =
+          (firstPoint d judge Dir.up d.ledger.origin = false)
+    [prop] firstPoint d judge Dir.up d.ledger.origin = false
+    [prop] rhythmAt? d judge d.ledger.origin = some Rhythm.bottom
+  [eqc] Equivalence classes
+    [eqc] {false, firstPoint d judge Dir.up d.ledger.origin}
+    [eqc] {some Rhythm.bottom, rhythmAt? d judge d.ledger.origin}
+  [cases] Case analyses
+    [cases] [1/2]: (rhythmAt? d judge d.ledger.origin = some Rhythm.bottom) =
+          (firstPoint d judge Dir.up d.ledger.origin = false)
+      [cases] source: Initial goal
+Probe_grind.lean:101:92: error: `grind` failed
+case grind.1
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+h : (rhythmAt? d judge d.ledger.origin = some Rhythm.top) = (firstPoint d judge Dir.down d.ledger.origin = false)
+left : rhythmAt? d judge d.ledger.origin = some Rhythm.top
+right : firstPoint d judge Dir.down d.ledger.origin = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] (rhythmAt? d judge d.ledger.origin = some Rhythm.top) = (firstPoint d judge Dir.down d.ledger.origin = false)
+    [prop] rhythmAt? d judge d.ledger.origin = some Rhythm.top
+    [prop] firstPoint d judge Dir.down d.ledger.origin = false
+  [eqc] True propositions
+    [prop] (rhythmAt? d judge d.ledger.origin = some Rhythm.top) = (firstPoint d judge Dir.down d.ledger.origin = false)
+    [prop] firstPoint d judge Dir.down d.ledger.origin = false
+    [prop] rhythmAt? d judge d.ledger.origin = some Rhythm.top
+  [eqc] Equivalence classes
+    [eqc] {false, firstPoint d judge Dir.down d.ledger.origin}
+    [eqc] {some Rhythm.top, rhythmAt? d judge d.ledger.origin}
+  [cases] Case analyses
+    [cases] [1/2]: (rhythmAt? d judge d.ledger.origin = some Rhythm.top) =
+          (firstPoint d judge Dir.down d.ledger.origin = false)
+      [cases] source: Initial goal
+Probe_grind.lean:106:77: error: `grind` failed
+case grind.2
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+c c' : ℕ
+hcc : c ≤ c'
+hc' : c' ≤ d.steps.length
+h : (rhythmAt? d judge c).isSome = true
+h_1 : (rhythmAt? d judge c').isSome = false
+h_2 : ¬c = c'
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] c ≤ c'
+    [prop] c' ≤ d.steps.length
+    [prop] (rhythmAt? d judge c).isSome = true
+    [prop] (rhythmAt? d judge c').isSome = false
+    [prop] ¬c = c'
+  [eqc] True propositions
+    [prop] c ≤ c'
+    [prop] c' ≤ d.steps.length
+  [eqc] False propositions
+    [prop] c = c'
+  [eqc] Equivalence classes
+    [eqc] {false, (rhythmAt? d judge c').isSome}
+    [eqc] {true, (rhythmAt? d judge c).isSome}
+  [cases] Case analyses
+    [cases] [2/2]: c = c'
+      [cases] source: Model-based theory combination at argument #4 of
+            rhythmAt? d judge c'
+          and
+            rhythmAt? d judge c
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] c := 0
+    [assign] c' := 1
+    [assign] d.steps.length := 1
+Probe_grind.lean:111:76: error: `grind` failed
+case grind
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+c : ℕ
+a b : Rhythm
+ha : rhythmAt? d judge c = some a
+hb : rhythmAt? d judge (c + 1) = some b
+h : rhythmStep a b = false
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] rhythmAt? d judge c = some a
+    [prop] rhythmAt? d judge (c + 1) = some b
+    [prop] rhythmStep a b = false
+  [eqc] Equivalence classes
+    [eqc] {false, rhythmStep a b}
+    [eqc] {some a, rhythmAt? d judge c}
+    [eqc] {some b, rhythmAt? d judge (c + 1)}
+  [cutsat] Assignment satisfying linear constraints
+    [assign] c := 0
+Probe_grind.lean:116:89: error: `grind` failed
+case grind.2
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+c c' : ℕ
+hcc : c ≤ c'
+hc' : c' ≤ d.steps.length
+h : rhythmAt? d judge c = some Rhythm.middle
+h_1 : ¬rhythmAt? d judge c' = some Rhythm.middle
+h_2 : ¬c = c'
+⊢ False
+[grind] Goal diagnostics
+  [facts] Asserted facts
+    [prop] c ≤ c'
+    [prop] c' ≤ d.steps.length
+    [prop] rhythmAt? d judge c = some Rhythm.middle
+    [prop] ¬rhythmAt? d judge c' = some Rhythm.middle
+    [prop] ¬c = c'
+  [eqc] True propositions
+    [prop] c ≤ c'
+    [prop] c' ≤ d.steps.length
+  [eqc] False propositions
+    [prop] c = c'
+    [prop] rhythmAt? d judge c' = some Rhythm.middle
+  [eqc] Equivalence classes
+    [eqc] {some Rhythm.middle, rhythmAt? d judge c}
+  [cases] Case analyses
+    [cases] [2/2]: c = c'
+      [cases] source: Model-based theory combination at argument #4 of
+            rhythmAt? d judge c'
+          and
+            rhythmAt? d judge c
+  [ematch] E-matching patterns
+    [thm] List.eq_nil_of_length_eq_zero: [@List.length #2 #1]
+    [thm] Option.some_le_some: [@LE.le (Option #3) _ (@some _ #1) (@some _ #0)]
+  [cutsat] Assignment satisfying linear constraints
+    [assign] c := 0
+    [assign] c' := 1
+    [assign] d.steps.length := 1

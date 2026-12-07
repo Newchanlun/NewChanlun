@@ -1,0 +1,3 @@
+=== Compiling Research2597.Defs ===
+CMD: lean -DautoImplicit=false -DrelaxedAutoImplicit=false -Dlinter.unusedVariables=true -o /var/tmp/fm-pre-2597-second-vol/research-build/Research2597/Defs.olean -R lean lean/Research2597/Defs.lean
+EXIT_CODE=0

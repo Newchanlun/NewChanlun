@@ -1,0 +1,19 @@
+Chan.Proofs.DirectionReadersCoupling.firstPoint_buy_sell_disjoint.{u} {P : Type u} [LinearOrder P]
+  (rL rC : Chan.Proofs.DirectionReadersDefs.DirReader P) (d : Chan.Defs.Signal.Decomposition P)
+  (judge : Chan.Defs.Signal.StrengthJudge P) (cut : ℕ)
+  (hbuy : Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge Chan.Defs.Alt.Dir.up cut = true) :
+  Chan.Proofs.DirectionReadersDefs.firstPointWith rL rC d judge Chan.Defs.Alt.Dir.down cut = false
+Chan.Proofs.DirectionReadersDefs.firstPointWith_main_eq.{u} {P : Type u} [LinearOrder P]
+  (d : Chan.Defs.Signal.Decomposition P) (judge : Chan.Defs.Signal.StrengthJudge P) (side : Chan.Defs.Alt.Dir)
+  (cut : ℕ) :
+  Chan.Proofs.DirectionReadersDefs.firstPointWith Chan.Proofs.DirectionReadersDefs.readClose
+      Chan.Proofs.DirectionReadersDefs.readOpen d judge side cut =
+    Chan.Defs.Signal.firstPoint d judge side cut
+instDecidableEqConstructionOutcome
+instDecidableEqRhythm
+Chan.Defs.Signal.constructionOutcome?.{u} {P : Type u} [LinearOrder P] (d : Decomposition P) (judge : StrengthJudge P)
+  (side : Dir) (cut : ℕ) : Option ConstructionOutcome
+Chan.Defs.Signal.inConstruction.{u} {P : Type u} [LinearOrder P] (d : Decomposition P) (judge : StrengthJudge P)
+  (side : Dir) (cut : ℕ) : Bool
+Chan.Defs.Signal.rhythmAt?.{u} {P : Type u} [LinearOrder P] (d : Decomposition P) (judge : StrengthJudge P) (cut : ℕ) :
+  Option Rhythm

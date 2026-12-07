@@ -1,0 +1,3 @@
+=== Compiling Research2597.CasesAndWitnesses ===
+CMD: lean -DautoImplicit=false -DrelaxedAutoImplicit=false -Dlinter.unusedVariables=true -o /var/tmp/fm-pre-2597-second-vol/research-build/Research2597/CasesAndWitnesses.olean -R lean lean/Research2597/CasesAndWitnesses.lean
+EXIT_CODE=0

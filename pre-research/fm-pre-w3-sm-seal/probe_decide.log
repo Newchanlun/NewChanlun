@@ -1,0 +1,71 @@
+Probe_decide.lean:37:93: error: Expected type must not contain free variables
+  constructionOutcome? d judge side cut = none ↔
+    cut < d.origin ∨ d.steps.length < cut ∨ firstPoint d judge side d.origin = false
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:41:69: error: Expected type must not contain free variables
+  constructionOutcome? d judge side d.origin = some ConstructionOutcome.forming
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:48:56: error: Expected type must not contain free variables
+  constructionOutcome? d judge side c' = some o
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:53:66: error: Expected type must not contain free variables
+  inConstruction d judge side cut = true ↔ constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:59:47: error: Expected type must not contain free variables
+  inConstruction d judge side c = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:65:64: error: Expected type must not contain free variables
+  ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side k = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:71:69: error: Expected type must not contain free variables
+  ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side.flip k = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:77:63: error: Expected type must not contain free variables
+  ¬((constructionOutcome? d judge Dir.up cut).isSome = true ∧ (constructionOutcome? d judge Dir.down cut).isSome = true)
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:82:87: error: Expected type must not contain free variables
+  rhythmAt? d judge cut = some Rhythm.bottom ↔ inConstruction d judge Dir.up cut = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:85:86: error: Expected type must not contain free variables
+  rhythmAt? d judge cut = some Rhythm.top ↔ inConstruction d judge Dir.down cut = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:90:76: error: Expected type must not contain free variables
+  rhythmAt? d judge cut = some Rhythm.middle ↔
+    ∃ side o, constructionOutcome? d judge side cut = some o ∧ o ≠ ConstructionOutcome.forming
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:95:60: error: Expected type must not contain free variables
+  rhythmAt? d judge cut = none ↔
+    constructionOutcome? d judge Dir.up cut = none ∧ constructionOutcome? d judge Dir.down cut = none
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:98:93: error: Expected type must not contain free variables
+  rhythmAt? d judge d.origin = some Rhythm.bottom ↔ firstPoint d judge Dir.up d.origin = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:101:92: error: Expected type must not contain free variables
+  rhythmAt? d judge d.origin = some Rhythm.top ↔ firstPoint d judge Dir.down d.origin = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:106:77: error: Expected type must not contain free variables
+  (rhythmAt? d judge c').isSome = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:111:76: error: Expected type must not contain free variables
+  rhythmStep a b = true
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables
+Probe_decide.lean:116:89: error: Expected type must not contain free variables
+  rhythmAt? d judge c' = some Rhythm.middle
+
+Hint: Use the `+revert` option to automatically clean up and revert free variables

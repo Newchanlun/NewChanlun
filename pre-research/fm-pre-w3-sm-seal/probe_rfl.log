@@ -1,0 +1,213 @@
+Probe_rfl.lean:37:93: error: Tactic `rfl` failed: The left-hand side
+  constructionOutcome? d judge side cut = none
+is not definitionally equal to the right-hand side
+  cut < d.origin ∨ d.steps.length < cut ∨ firstPoint d judge side d.origin = false
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+⊢ constructionOutcome? d judge side cut = none ↔
+    cut < d.origin ∨ d.steps.length < cut ∨ firstPoint d judge side d.origin = false
+Probe_rfl.lean:41:69: error: Tactic `rfl` failed: The left-hand side
+  constructionOutcome? d judge side d.origin
+is not definitionally equal to the right-hand side
+  some ConstructionOutcome.forming
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+h : firstPoint d judge side d.origin = true
+⊢ constructionOutcome? d judge side d.origin = some ConstructionOutcome.forming
+Probe_rfl.lean:48:56: error: Tactic `rfl` failed: The left-hand side
+  constructionOutcome? d judge side c'
+is not definitionally equal to the right-hand side
+  some o
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+c c' : ℕ
+hcc : c ≤ c'
+hc' : c' ≤ d.steps.length
+o : ConstructionOutcome
+ho : o ≠ ConstructionOutcome.forming
+h : constructionOutcome? d judge side c = some o
+⊢ constructionOutcome? d judge side c' = some o
+Probe_rfl.lean:53:66: error: Tactic `rfl` failed: The left-hand side
+  inConstruction d judge side cut = true
+is not definitionally equal to the right-hand side
+  constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+⊢ inConstruction d judge side cut = true ↔ constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+Probe_rfl.lean:59:47: error: Tactic `rfl` failed: The left-hand side
+  inConstruction d judge side c
+is not definitionally equal to the right-hand side
+  true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+c c' : ℕ
+hoc : d.origin ≤ c
+hcc : c ≤ c'
+h : inConstruction d judge side c' = true
+⊢ inConstruction d judge side c = true
+Probe_rfl.lean:65:64: error: Tactic `rfl` failed: The left-hand side
+  ℕ
+is not definitionally equal to the right-hand side
+  fun k => d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side k = true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h : constructionOutcome? d judge side cut = some ConstructionOutcome.completed
+⊢ ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side k = true
+Probe_rfl.lean:71:69: error: Tactic `rfl` failed: The left-hand side
+  ℕ
+is not definitionally equal to the right-hand side
+  fun k => d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side.flip k = true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h : constructionOutcome? d judge side cut = some ConstructionOutcome.failed
+⊢ ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side.flip k = true
+Probe_rfl.lean:77:63: error: Tactic `rfl` failed: Expected the goal to be a binary relation
+
+Hint: Reflexivity tactics can only be used on goals of the form `x ~ x` or `R x x`
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+⊢ ¬((constructionOutcome? d judge Dir.up cut).isSome = true ∧ (constructionOutcome? d judge Dir.down cut).isSome = true)
+Probe_rfl.lean:82:87: error: Tactic `rfl` failed: The left-hand side
+  rhythmAt? d judge cut = some Rhythm.bottom
+is not definitionally equal to the right-hand side
+  inConstruction d judge Dir.up cut = true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+⊢ rhythmAt? d judge cut = some Rhythm.bottom ↔ inConstruction d judge Dir.up cut = true
+Probe_rfl.lean:85:86: error: Tactic `rfl` failed: The left-hand side
+  rhythmAt? d judge cut = some Rhythm.top
+is not definitionally equal to the right-hand side
+  inConstruction d judge Dir.down cut = true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+⊢ rhythmAt? d judge cut = some Rhythm.top ↔ inConstruction d judge Dir.down cut = true
+Probe_rfl.lean:90:76: error: Tactic `rfl` failed: The left-hand side
+  rhythmAt? d judge cut = some Rhythm.middle
+is not definitionally equal to the right-hand side
+  ∃ side o, constructionOutcome? d judge side cut = some o ∧ o ≠ ConstructionOutcome.forming
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+⊢ rhythmAt? d judge cut = some Rhythm.middle ↔
+    ∃ side o, constructionOutcome? d judge side cut = some o ∧ o ≠ ConstructionOutcome.forming
+Probe_rfl.lean:95:60: error: Tactic `rfl` failed: The left-hand side
+  rhythmAt? d judge cut = none
+is not definitionally equal to the right-hand side
+  constructionOutcome? d judge Dir.up cut = none ∧ constructionOutcome? d judge Dir.down cut = none
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+⊢ rhythmAt? d judge cut = none ↔
+    constructionOutcome? d judge Dir.up cut = none ∧ constructionOutcome? d judge Dir.down cut = none
+Probe_rfl.lean:98:93: error: Tactic `rfl` failed: The left-hand side
+  rhythmAt? d judge d.origin = some Rhythm.bottom
+is not definitionally equal to the right-hand side
+  firstPoint d judge Dir.up d.origin = true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+⊢ rhythmAt? d judge d.origin = some Rhythm.bottom ↔ firstPoint d judge Dir.up d.origin = true
+Probe_rfl.lean:101:92: error: Tactic `rfl` failed: The left-hand side
+  rhythmAt? d judge d.origin = some Rhythm.top
+is not definitionally equal to the right-hand side
+  firstPoint d judge Dir.down d.origin = true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+⊢ rhythmAt? d judge d.origin = some Rhythm.top ↔ firstPoint d judge Dir.down d.origin = true
+Probe_rfl.lean:106:77: error: Tactic `rfl` failed: The left-hand side
+  (rhythmAt? d judge c').isSome
+is not definitionally equal to the right-hand side
+  true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+c c' : ℕ
+hcc : c ≤ c'
+hc' : c' ≤ d.steps.length
+h : (rhythmAt? d judge c).isSome = true
+⊢ (rhythmAt? d judge c').isSome = true
+Probe_rfl.lean:111:76: error: Tactic `rfl` failed: The left-hand side
+  rhythmStep a b
+is not definitionally equal to the right-hand side
+  true
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+c : ℕ
+a b : Rhythm
+ha : rhythmAt? d judge c = some a
+hb : rhythmAt? d judge (c + 1) = some b
+⊢ rhythmStep a b = true
+Probe_rfl.lean:116:89: error: Tactic `rfl` failed: The left-hand side
+  rhythmAt? d judge c'
+is not definitionally equal to the right-hand side
+  some Rhythm.middle
+
+P : Type u
+inst✝ : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+c c' : ℕ
+hcc : c ≤ c'
+hc' : c' ≤ d.steps.length
+h : rhythmAt? d judge c = some Rhythm.middle
+⊢ rhythmAt? d judge c' = some Rhythm.middle

@@ -1,0 +1,3 @@
+=== Compiling Research2597.Structure ===
+CMD: lean -DautoImplicit=false -DrelaxedAutoImplicit=false -Dlinter.unusedVariables=true -o /var/tmp/fm-pre-2597-second-vol/research-build/Research2597/Structure.olean -R lean lean/Research2597/Structure.lean
+EXIT_CODE=0

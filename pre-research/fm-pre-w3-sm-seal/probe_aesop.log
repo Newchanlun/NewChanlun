@@ -1,0 +1,282 @@
+Probe_aesop.lean:37:93: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:37:90: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+a : constructionOutcome? d judge side cut = none
+⊢ cut < d.origin ∨ d.steps.length < cut ∨ firstPoint d judge side d.origin = false
+
+case mpr.inl
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h : cut < d.origin
+⊢ constructionOutcome? d judge side cut = none
+
+case mpr.inr.inl
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h : d.steps.length < cut
+⊢ constructionOutcome? d judge side cut = none
+
+case mpr.inr.inr
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+h_2 : firstPoint d judge side d.origin = false
+⊢ constructionOutcome? d judge side cut = none
+Probe_aesop.lean:41:69: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u
+  inst✝ : LinearOrder P
+  d : Decomposition P
+  judge : StrengthJudge P
+  side : Dir
+  h : firstPoint d judge side d.origin = true
+  ⊢ constructionOutcome? d judge side d.origin = some ConstructionOutcome.forming
+Probe_aesop.lean:48:56: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:48:53: error: unsolved goals
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+c c' : ℕ
+hcc : c ≤ c'
+hc' : c' ≤ d.steps.length
+o : ConstructionOutcome
+ho : ¬o = ConstructionOutcome.forming
+h : constructionOutcome? d judge side c = some o
+⊢ constructionOutcome? d judge side c' = some o
+Probe_aesop.lean:53:66: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:53:63: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+a : inConstruction d judge side cut = true
+⊢ constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+
+case mpr
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+side : Dir
+cut : ℕ
+a : constructionOutcome? d judge side cut = some ConstructionOutcome.forming
+⊢ inConstruction d judge side cut = true
+Probe_aesop.lean:59:47: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u
+  inst✝ : LinearOrder P
+  d : Decomposition P
+  judge : StrengthJudge P
+  side : Dir
+  c c' : ℕ
+  hoc : d.origin ≤ c
+  hcc : c ≤ c'
+  h : inConstruction d judge side c' = true
+  ⊢ inConstruction d judge side c = true
+Probe_aesop.lean:65:64: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u
+  inst✝ : LinearOrder P
+  d : Decomposition P
+  judge : StrengthJudge P
+  side : Dir
+  cut : ℕ
+  h : constructionOutcome? d judge side cut = some ConstructionOutcome.completed
+  ⊢ ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side k = true
+Probe_aesop.lean:71:69: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u
+  inst✝ : LinearOrder P
+  d : Decomposition P
+  judge : StrengthJudge P
+  side : Dir
+  cut : ℕ
+  h : constructionOutcome? d judge side cut = some ConstructionOutcome.failed
+  ⊢ ∃ k, d.origin ≤ k ∧ k ≤ cut ∧ thirdOn d side.flip k = true
+Probe_aesop.lean:77:63: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:77:60: error: unsolved goals
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+a : (constructionOutcome? d judge Dir.up cut).isSome = true
+⊢ constructionOutcome? d judge Dir.down cut = none
+Probe_aesop.lean:82:87: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:82:84: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+a : rhythmAt? d judge cut = some Rhythm.bottom
+⊢ inConstruction d judge Dir.up cut = true
+
+case mpr
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+a : inConstruction d judge Dir.up cut = true
+⊢ rhythmAt? d judge cut = some Rhythm.bottom
+Probe_aesop.lean:85:86: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:85:83: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+a : rhythmAt? d judge cut = some Rhythm.top
+⊢ inConstruction d judge Dir.down cut = true
+
+case mpr
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+a : inConstruction d judge Dir.down cut = true
+⊢ rhythmAt? d judge cut = some Rhythm.top
+Probe_aesop.lean:90:76: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:90:73: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+a : rhythmAt? d judge cut = some Rhythm.middle
+⊢ ∃ side o, constructionOutcome? d judge side cut = some o ∧ ¬o = ConstructionOutcome.forming
+
+case mpr
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+w : Dir
+w_1 : ConstructionOutcome
+left : constructionOutcome? d judge w cut = some w_1
+right : ¬w_1 = ConstructionOutcome.forming
+⊢ rhythmAt? d judge cut = some Rhythm.middle
+Probe_aesop.lean:95:60: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:95:57: error: unsolved goals
+case mp.left
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+a : rhythmAt? d judge cut = none
+⊢ constructionOutcome? d judge Dir.up cut = none
+
+case mp.right
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+a : rhythmAt? d judge cut = none
+⊢ constructionOutcome? d judge Dir.down cut = none
+
+case mpr
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+cut : ℕ
+left : constructionOutcome? d judge Dir.up cut = none
+right : constructionOutcome? d judge Dir.down cut = none
+⊢ rhythmAt? d judge cut = none
+Probe_aesop.lean:98:93: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:98:90: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+a : rhythmAt? d judge d.origin = some Rhythm.bottom
+⊢ firstPoint d judge Dir.up d.origin = true
+
+case mpr
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+a : firstPoint d judge Dir.up d.origin = true
+⊢ rhythmAt? d judge d.origin = some Rhythm.bottom
+Probe_aesop.lean:101:92: warning: aesop: failed to prove the goal after exhaustive search.
+Probe_aesop.lean:101:89: error: unsolved goals
+case mp
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+a : rhythmAt? d judge d.origin = some Rhythm.top
+⊢ firstPoint d judge Dir.down d.origin = true
+
+case mpr
+P : Type u
+inst : LinearOrder P
+d : Decomposition P
+judge : StrengthJudge P
+a : firstPoint d judge Dir.down d.origin = true
+⊢ rhythmAt? d judge d.origin = some Rhythm.top
+Probe_aesop.lean:106:77: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u
+  inst✝ : LinearOrder P
+  d : Decomposition P
+  judge : StrengthJudge P
+  c c' : ℕ
+  hcc : c ≤ c'
+  hc' : c' ≤ d.steps.length
+  h : (rhythmAt? d judge c).isSome = true
+  ⊢ (rhythmAt? d judge c').isSome = true
+Probe_aesop.lean:111:76: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u
+  inst✝ : LinearOrder P
+  d : Decomposition P
+  judge : StrengthJudge P
+  c : ℕ
+  a b : Rhythm
+  ha : rhythmAt? d judge c = some a
+  hb : rhythmAt? d judge (c + 1) = some b
+  ⊢ rhythmStep a b = true
+Probe_aesop.lean:116:89: error: Tactic `aesop` failed, made no progress
+Initial goal:
+  P : Type u
+  inst✝ : LinearOrder P
+  d : Decomposition P
+  judge : StrengthJudge P
+  c c' : ℕ
+  hcc : c ≤ c'
+  hc' : c' ≤ d.steps.length
+  h : rhythmAt? d judge c = some Rhythm.middle
+  ⊢ rhythmAt? d judge c' = some Rhythm.middle
