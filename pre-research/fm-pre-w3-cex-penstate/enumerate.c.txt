@@ -1,0 +1,99 @@
+/* 任务目录中的有限域扫描器。由 Lean 对每个签名求实际保留尾端和状态。 */
+#include <stdint.h>
+#include <stddef.h>
+/* Lean 自带的精简 C 头文件集不含 stdio.h，运行时链接 Linux libc。 */
+typedef struct _IO_FILE FILE;
+extern FILE *fopen(const char *,const char *);
+extern int fclose(FILE *), fprintf(FILE *,const char *,...), fscanf(FILE *,const char *,...), printf(const char *,...);
+extern void abort(void);
+#define PRIu64 "lu"
+#define SCNu64 "lu"
+_Static_assert(sizeof(uint64_t)==sizeof(unsigned long),"Linux aarch64");
+#define CAP (1u<<19)
+typedef struct { uint64_t key; int used,ord,st[4],tail[4]; } Slot;
+static Slot tab[CAP];
+static int total, stage,lo[9],hi[9],num[9];
+static uint64_t lengths[9],m[4][5][5], gm[4][5][5];
+static int best[4][5][5]; static char witness[4][5][5][20];
+static FILE *reps;
+static uint64_t signature(int n) {
+  int ex[8]={0},kind[8]={0};
+  uint64_t key=(uint64_t)n<<40;
+  for(int i=1;i+1<n;i++) {
+    int up=hi[i-1]<hi[i], next=hi[i]<hi[i+1];
+    if(up==next)continue;
+    kind[i]=up?2:1; ex[i]=up?hi[i]:lo[i];
+    int back=0;
+    for(int j=i+1;j<n;j++)back|=up?hi[j]>ex[i]:lo[j]<ex[i];
+    int d=up^back; /* 1 为向下 */
+    int extend=1;
+    for(int j=i+1;j<n-1;j++)extend &= d ? lo[n-1]<lo[j] : hi[n-1]>hi[j];
+    int code=1+4*(up*5+ex[i])+2*d+extend;
+    key|=(uint64_t)code<<(6*(i-1));
+  }
+  for(int a=1;a+4<=n-2;a++) for(int b=a+4;b<=n-2;b++){
+    if(!kind[a] || !kind[b] || kind[a]==kind[b])continue;
+    int bottom=kind[a]==1?a:b, top=a+b-bottom;
+    int ok=lo[bottom]<lo[top] && hi[bottom]<hi[top];
+    for(int j=a;j<=b;j++)ok &= lo[bottom]<=lo[j] && hi[j]<=hi[top];
+    int bit=a==2?2:b-5;
+    if(ok)key|=UINT64_C(1)<<(36+bit);
+  }
+  return key;
+}
+static Slot *get(uint64_t key){
+  unsigned j=(unsigned)((key*UINT64_C(11400714819323198485))>>(64-19));
+  while(tab[j].used && tab[j].key!=key)j=(j+1)&(CAP-1);
+  return &tab[j];
+}
+static void word(int n,char *s){
+  for(int j=0;j<n;j++){s[2*j]='0'+lo[j];s[2*j+1]='0'+hi[j];}
+  s[2*n]=0;
+}
+static void walk(int n,Slot *prev){
+  ++lengths[n]; uint64_t k=signature(n); Slot*z=get(k);
+  if(!z->used){
+    if(stage || total>=CAP/2)abort();
+    z->used=1;z->key=k;z->ord=total++;
+    char w[20];word(n,w);
+    fprintf(reps,"%" PRIu64 " %s\n",k,n?w:"x");
+  }
+  if(stage && n>0)for(int r=0;r<4;r++){
+    int s=prev->st[r],t=z->st[r]; m[r][s][t]++;
+    if(!best[r][s][t] || n<best[r][s][t]){
+      best[r][s][t]=n; word(n,witness[r][s][t]);
+    }
+    if(s!=4 && t!=4){
+      int f=prev->tail[r],g=z->tail[r];
+      int top=hi[f]>hi[f-1];
+      int broken=top ? hi[n-1]>hi[f] : lo[n-1]<lo[f];
+      /* 从仅追加前的尾端、末根和新根判定；已突破过的尾端不再是首次突破。 */
+      int newBreak=(s/2==top && broken);
+      int guard=(f==g && (!(s%2) || !newBreak)) || (!(s%2) && g==n-2);
+      if(guard)gm[r][s][t]++;
+    }
+  }
+  if(n==8)return;
+  for(int l=0;l<5;l++)for(int h=l;h<5;h++){
+    if(n && (l-lo[n-1])*(h-hi[n-1])<=0)continue;
+    lo[n]=l;hi[n]=h; walk(n+1,z);
+  }
+}
+int main(int argc,char**argv){
+  stage=argc>1;
+  if(stage){
+    FILE*f=fopen("oracle.out","r"); if(!f)return 3;
+    uint64_t k;while(fscanf(f,"%" SCNu64,&k)==1){
+      Slot*z=get(k); if(z->used)abort(); z->key=k;z->used=1;
+      for(int r=0;r<4;r++)if(fscanf(f,"%d%d",&z->st[r],&z->tail[r])!=2)abort();
+      total++;
+    }
+    fclose(f);
+  }else reps=fopen("build/reps.txt","w");
+  walk(0,NULL);
+  if(!stage)fclose(reps);
+  printf("classes %d\n",total);
+  for(int n=0;n<=8;n++)printf("length %d %" PRIu64 "\n",n,lengths[n]);
+  if(stage)for(int r=0;r<4;r++)for(int s=0;s<5;s++)for(int t=0;t<5;t++)
+    printf("cell %d %d %d %" PRIu64 " %" PRIu64 " %s\n",r,s,t,m[r][s][t],gm[r][s][t],witness[r][s][t]);
+}

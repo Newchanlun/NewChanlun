@@ -1,0 +1,24 @@
+Chan.Proofs.CanonicalTower.cutChain_eq_of_marks {n : ℕ} {a b : Chan.Defs.Alt.CutChain n} (h : a.marks = b.marks) : a = b
+Chan.Proofs.CanonicalTower.nestedCuts_eq_of_map_marks {n : ℕ} {a b : Chan.Defs.Alt.NestedCuts n}
+  (h : List.map Chan.Defs.Alt.CutChain.marks a.rows = List.map Chan.Defs.Alt.CutChain.marks b.rows) : a = b
+Chan.Proofs.CanonicalTower.Fit.nest {n : ℕ} {raw : List ℕ} {rows : List (Chan.Defs.Alt.CutChain n)}
+  (f : Chan.Proofs.CanonicalTower.Fit raw rows) (p : Chan.Defs.Alt.CutChain n × Chan.Defs.Alt.CutChain n) :
+  p ∈ rows.zip rows.tail → ∀ j ∈ p.2.marks, j ∈ p.1.marks
+ChanTest.Closeout2320Regressions.w7_empty_and_reversed_blocks :
+  ¬Chan.Defs.Alt.Laminar [(3, 3)] ∧ ¬Chan.Defs.Alt.Laminar [(1, 4), (3, 2)]
+ChanTest.Closeout2320Regressions.w6_non_zero_anchored_nested :
+  ¬ChanTest.Closeout2320Regressions.w6Row.anchoredZero ∧ ChanTest.Closeout2320Regressions.w6Nested.rows.length = 2
+Chan.Proofs.DirectionReadersStructure.RowMin.{u} {P : Type u} [LinearOrder P] {r : Chan.Defs.Level.BlockRule}
+  {b : Chan.Defs.Alt.AltSeq P} (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment b) : Prop
+Chan.Proofs.DirectionReadersStructure.min_base_len_block_three.{u} {P : Type u} [LinearOrder P]
+  {r : Chan.Defs.Level.BlockRule} {b : Chan.Defs.Alt.AltSeq P}
+  (t : Chan.Defs.Level.LevelTower r Chan.Defs.Level.CoarseDirPolicy.firstSegment b)
+  (cert : (xs : List (Chan.Defs.Alt.Seg P)) → (marks : List ℕ) → Option (Chan.Defs.Signal.StageLedger r 1 xs marks))
+  (d : Chan.Defs.Signal.Decomposition P) (h : Chan.Defs.Signal.Decomposition.ofTowerStage? t 1 cert = some d)
+  (hm : Chan.Proofs.DirectionReadersStructure.RowMin t) {i : ℕ} (hi : i < d.steps.length) : 3 ≤ b.items.length
+Chan.Defs.Level.Stage.bottom.{u_1} {P : Type u_1} [LinearOrder P] (s : Chan.Defs.Alt.AltSeq P) : Chan.Defs.Level.Stage P
+Chan.Defs.Level.Stage.ascend.{u_1} {P : Type u_1} [LinearOrder P] (s : Chan.Defs.Level.Stage P)
+  (dir : Chan.Defs.Level.CoarseDirPolicy) (raw : List ℕ) : Option (List ℕ × Chan.Defs.Level.Stage P)
+Chan.Defs.Level.LevelTower.closingDir?.{u_1, u_2} {P : Type u_1} [LinearOrder P] {r : Chan.Defs.Level.BlockRule}
+  {dir : Chan.Defs.Level.CoarseDirPolicy} {base : Chan.Defs.Alt.AltSeq P} (t : Chan.Defs.Level.LevelTower r dir base)
+  (depth i : ℕ) : Option Chan.Defs.Alt.Dir
