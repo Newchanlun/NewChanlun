@@ -2385,6 +2385,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_manifest_roots_keep_three_permits_after_scope_until_owner_drop() {
         use super::super::audit_store::NativeAdmission;
@@ -2614,6 +2618,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_source_partitions_real_owner_matches_originals_and_withdrawals() {
         run_scoped_8m(vec![false, true], 2, source_partitions_real_owner);
@@ -2871,6 +2879,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_source_partitions_fees_release_after_refusal_commit_and_binding_failure() {
         #[derive(Clone, Copy, PartialEq, Eq)]
@@ -3015,6 +3027,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_raw_partition_real_owner_keeps_revisions_without_full_certificate() {
         let mut f = Fixture::new();
@@ -3123,12 +3139,20 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_raw_partition_sidecar_commit_failure_keeps_content_and_stales() {
         partial_sidecar_failure(false);
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_source_partitions_sidecar_commit_failure_keeps_content_and_stales() {
         partial_sidecar_failure(true);
@@ -3200,6 +3224,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_queued_units_real_owner_commits_only_verified_complete_keys() {
         let baseline_calls = {
@@ -3399,6 +3427,10 @@ pub(crate) mod tests {
     /// 36M 完整台账的真实 owner 多代对拍：修订赢家 seq≠coord、替换/撤回、cover 分区与
     /// 内容库逐代一致，Complete 水位逐代推进；丢弃重建后 raw/cover 与首轮逐行相同。
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_complete_ledger_real_owner_cover_tracks_revisions_and_rebuild() {
         let events = [
@@ -3489,6 +3521,10 @@ pub(crate) mod tests {
 
     /// 36M pending：首根包含第二根且方向未定时，第二根只能是已发布未定原件，不得伪造组身份。
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_complete_ledger_real_owner_records_pending_without_group() {
         let mut f = Fixture::new();
@@ -3539,6 +3575,10 @@ pub(crate) mod tests {
 
     /// 36M：source-partitions 台账与完整台账来自同一份收据导出；分区台账不写 cover/node/cert。
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_complete_ledger_rejects_partial_and_wrong_rule_without_commit() {
         let mut f = Fixture::new();
@@ -3576,6 +3616,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_queued_units_prepare_failure_discards_facts_and_stales() {
         let mut f = Fixture::new();
@@ -3621,6 +3665,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_queued_units_ledger_commit_failure_keeps_content_and_never_retries() {
         let mut f = Fixture::new();
@@ -3666,6 +3714,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_production_manifest_source_receipt_consumed_without_third_assembly() {
         source_audit::source_receipt::take_publication_consumed_for_test();
@@ -3680,6 +3732,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_production_manifest_source_receipt_rejects_request_substitution() {
         for changed in 0..11 {
@@ -3747,6 +3803,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_real_prepare_raw_receipt_keeps_old_revision_and_binds_request() {
         use content_manifest::ManifestRootSource;
@@ -3828,6 +3888,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_real_prepare_closure_probe_stages_and_rolls_back_without_certification() {
         use content_manifest::ManifestRootSource;
@@ -3929,6 +3993,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     #[ignore]
     fn staged_new_nodes_complete_commit_observation() {
@@ -4041,6 +4109,10 @@ pub(crate) mod tests {
             .unwrap()
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     #[ignore]
     fn runtime_roots_append_revision_error_observation() {
@@ -4253,6 +4325,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn real_nonempty_commits_bind_history_and_revision_to_true_control_and_sources() {
         let mut f = Fixture::new();
@@ -4411,6 +4487,10 @@ pub(crate) mod tests {
         }
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn fixed_fields_plain_four_real_commits_match_legacy_all_rows_nodes_receipts_and_roots() {
         fixed_fields_four_real_commits(s_allocation::Mode::Ordinary);
@@ -4451,6 +4531,10 @@ pub(crate) mod tests {
         assert_eq!(meta_i64(&f.conn, "generation").unwrap(), 2);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn fixed_fields_plain_real_second_commit_fk_failure_rolls_back_every_persistent_row() {
         fixed_fields_commit_rollback(s_allocation::Mode::Ordinary);
@@ -4468,6 +4552,10 @@ pub(crate) mod tests {
         assert!(!budget.ledger_health().invariant_broken);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn generic_business_store_keeps_legacy_owned_layout() {
         #[allow(
@@ -4488,6 +4576,10 @@ pub(crate) mod tests {
         );
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_candidate_union_four_real_commits_match_ordinary_roots_rows_and_revision() {
         let ordinary = ordinary_four_commit_baseline();
@@ -4584,6 +4676,10 @@ pub(crate) mod tests {
     /// 单次组装读量是与 g 无关的常数；全闭包核验本身随状态增长、请求审计逐 cut 重组随历史增长，
     /// 按 D6 归段 B（报告实测）。
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn assemble_manifest_reads_beyond_closure_verify_stay_constant() {
         let mut f = Fixture::new();
@@ -4623,11 +4719,19 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_manifest_workspace_four_normal_commits_match_cold_and_ordinary_full_rows() {
         manifest_workspace_normal_commits(false);
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn r10_native_manifest_workspace_shared_scope_normal_commits_match_full_rows() {
         manifest_workspace_normal_commits(true);
@@ -4858,6 +4962,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn p6_native_read_lease_boundary_cold_publish_fault_matrix_discards_runtime() {
         for fault in 0..3 {
@@ -4895,6 +5003,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_local_material_memo_cannot_publish_trigger_damaged_deep_key() {
         for delete in [true, false] {
@@ -4985,6 +5097,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn late_failure_rolls_back_real_nodes_indices_and_catalog_then_same_runtime_retries() {
         let mut f = Fixture::new();
@@ -5013,6 +5129,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn damaged_current_catalog_is_rejected_before_generating_or_advancing() {
         let mut f = Fixture::new();
@@ -5033,6 +5153,7 @@ pub(crate) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn sqlite_commit_failure_cannot_return_a_receipt_or_keep_real_prepared_state() {
         check_sqlite_commit_failure(None);
@@ -5059,6 +5180,7 @@ pub(crate) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn native_capture_sqlite_commit_failure_retries_with_new_current_capture() {
         s_allocation::probe::start(None);
@@ -5218,6 +5340,10 @@ pub(crate) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn initial_catalog_corruption_and_wrong_begin_are_rejected_without_content_writes() {
         let mut f = Fixture::new();

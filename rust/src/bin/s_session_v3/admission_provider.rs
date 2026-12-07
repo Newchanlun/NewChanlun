@@ -483,6 +483,7 @@ impl MeasuredDomain {
 }
 
 #[cfg(all(test, not(feature = "s_s4_lock_subset_testonly")))]
+#[cfg(not(feature = "s_owned_lock_subset_testonly"))]
 mod control_lock_tests {
     // #1527 H-01：仅普通文件/真实 loader 的源码测试；本轮 NOT_RUN。
     use super::*;
@@ -572,16 +573,19 @@ mod control_lock_tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn held_controller_lock_is_pinned_and_physically_counted_without_relocking() {
         control_lock_is_measured(true);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn closed_controller_fd_with_retained_path_is_pinned_and_physically_counted() {
         control_lock_is_measured(false);
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn known_control_lock_does_not_allow_unknown_sidecars() {
         let f = Fixture::new();
@@ -769,6 +773,7 @@ mod control_lock_tests {
         }
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn control_lock_substitutes_are_rejected() {
         for kind in ["symlink", "hardlink", "directory"] {
@@ -783,6 +788,7 @@ mod control_lock_tests {
         }
     }
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn same_bytes_replacement_cannot_replace_the_pinned_control_lock() {
         let f = Fixture::new();

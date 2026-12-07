@@ -4676,6 +4676,10 @@ pub(super) mod tests {
     use super::*;
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn prefix_array_all_prefixes_and_jump_cuts_match_strict_array_hash() {
         // 固定种子的伪随机摘要覆盖非规范值叶；叶本身沿用已有 digest。
@@ -4725,6 +4729,7 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn h1_owner_retained_prefix_normal_append_and_revision_matches_oracle() {
         use crate::v3::audit_retention::{Retained, RetainedDelta};
@@ -4759,6 +4764,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_history_prefix_effective_topology_keeps_last_coord_overwrite() {
         let capture = sc::AuditCapture::new(sc::MemoryNodes::new());
@@ -4801,6 +4810,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_full_audit_duplicate_put_keeps_current_source_vec_and_first_f() {
         let body = vec![0x5a; 4096];
@@ -4866,6 +4879,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_full_audit_duplicate_put_keeps_conflict_bad_f_missing_and_existing_overlay() {
         let body = b"source";
@@ -4926,6 +4943,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_measured_reader_retains_source_role_and_actual_frame_observation() {
         #[derive(Default)]
@@ -4981,6 +5002,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_full_audit_duplicate_put_excludes_non_native_owned_bounded_and_gates() {
         use sc::capture_allocation::{CaptureSlab, OwnedBudget};
@@ -5084,6 +5109,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_cut_projection_gate_excludes_reader_dynamic_owned_and_deadline_native_publication_fields(
     ) {
@@ -5166,6 +5195,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn allocation_owned_history_borrowed_root_and_path_workset_limits() {
         use sc::capture_allocation::{CaptureSlab, OwnedBudget};
@@ -5537,6 +5570,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn closed_codec_return_owners_keep_ledger_through_iterator_consumption() {
         use sc::capture_allocation::{CaptureSlab, OwnedBudget};
@@ -5616,6 +5653,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn overlay_bounded_limits_replace_clear_and_shared_live() {
         use sc::capture_allocation::{overlay::OverlaySlab, OwnedBudget, LIMIT};
@@ -5687,6 +5728,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn overlay_bounded_capture_conflict_empty_error_and_cancel() {
         use sc::capture_allocation::{overlay::OverlaySlab, OwnedBudget};
@@ -5727,6 +5772,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     #[ignore]
     fn overlay_legacy_zero_budget_red() {
@@ -5749,6 +5798,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn full_array_sql_reads_are_linear_and_never_reuse_previous_bodies() {
         let mut fixture = commit::tests::fixture();
@@ -5799,6 +5852,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn full_array_some_keeps_old_sql_reads_double_f_and_budget_gate_order() {
         #[derive(Default)]
@@ -5902,6 +5959,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn metered_sqlite_and_memory_bad_frames_keep_the_original_prepare_order() {
         #[derive(Default)]
@@ -5988,6 +6049,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn same_read_frame_keeps_template_public_and_json_inner_rules() {
         let mut fixture = commit::tests::fixture();
@@ -6038,6 +6103,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn unbudgeted_sqlite_hash_reader_passes_the_same_read_frame_once() {
         let mut fixture = commit::tests::fixture();
@@ -6067,6 +6136,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn unbudgeted_hash_reader_does_not_reuse_a_previous_success_on_source_error() {
         struct Source {
@@ -6101,6 +6174,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn unbudgeted_hash_reader_rejects_a_valid_frame_for_another_requested_digest() {
         struct Source;
@@ -6129,6 +6206,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn unbudgeted_hash_reader_enforces_deadline_before_and_after_the_real_read() {
         struct Source {
@@ -6172,6 +6253,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn same_material_warm_source_keeps_budget_double_f_and_gate_order() {
         #[derive(Default)]
@@ -6283,6 +6368,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn same_material_warm_sql_reader_keeps_deadline_before_and_after_read() {
         struct Delayed<'a> {
@@ -6367,6 +6456,10 @@ pub(super) mod tests {
     /// #1890：只读快照作用域内能执行的 SQL 只有白名单这些固定文本；每条都在真实发布过的库上
     /// 编译成单条只读 SELECT（白名单混入写语句、多语句或拼错表名都会在这里失败）。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn read_snapshot_queries_are_single_readonly_selects() {
         let mut f = published();
@@ -6383,6 +6476,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn history_public_coverage_binds_readonly_transaction_cut_and_mode() {
         let f = published();
@@ -6486,6 +6583,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn ordinary_material_whole_readonly_audit_heap_releases() {
         let mut f = super::prepared::tests::Fixture::with_rule(crate::V3_RULE_REVISION);
@@ -6517,6 +6618,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn ordinary_proof_owner_commits_only_after_whole_cut_and_reopen_starts_empty() {
         let mut f = super::prepared::tests::Fixture::with_rule(crate::V3_RULE_REVISION);
@@ -6737,6 +6842,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn committed_history_binds_manifest_source_public_roots_without_writes() {
         let mut f = published();
@@ -6752,6 +6861,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn manifest_template_coverage_failure_precedes_real_history_decode() {
         let mut f = published();
@@ -6930,6 +7043,7 @@ pub(super) mod tests {
     /// 按另一布局重建则在某个 cut 不等，两库发布值确有区分。bounded 库的见证/关系/观察即写者
     /// `Runtime::plan(Bounded1)` 的产物，与 `cut_members(Bounded1)` 对拍。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn history_layout_multicut_publish_equals_audit_rebuild() {
         use super::layout::Layout;
@@ -7000,6 +7114,7 @@ pub(super) mod tests {
     /// 库按出生序），库 meta 与各代 manifest 仍一致带原规则串。历史审计按库布局重建后拒收，
     /// 错误指向数组次序（`<数组>与独立依据不同`），不是 manifest 冻结域。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn history_layout_multicut_wrong_array_order_rejects() {
         use super::layout::Layout;
@@ -7024,6 +7139,7 @@ pub(super) mod tests {
     /// `b2_native_owner_restore_bounded_multicut_matches_writer_and_rebuild`（正向）与
     /// `b2_native_owner_restore_wrong_library_layout_rejects_in_append_owner_cut`（负控）覆盖。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn history_layout_multicut_native_projection_equals_plain_audit() {
         let bounded_rule = format!("{}+bounded-layout/1", crate::V3_RULE_REVISION);
@@ -7053,6 +7169,7 @@ pub(super) mod tests {
         }
     }
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn r9a_new_cut_manifest_consumes_scoped_sql_source_and_publication() {
         let mut fixture = published();
@@ -7113,6 +7230,7 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn h1_native_history_prefix_real_multicut_roots_and_linear_leaf_visits() {
         let bars = [(6, 12, 3, 7), (8, 16, 6, 12), (8, 13, 4, 7), (8, 17, 6, 12)];
@@ -7211,6 +7329,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_history_prefix_bad_cut_and_unpublished_future_material_still_reject() {
         let mut fixture = super::prepared::tests::Fixture::new();
@@ -7358,6 +7480,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_cut_projection_full_history_matches_ordinary_and_rejects_fresh_damage() {
         let mut f = published();
@@ -7416,6 +7542,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_dual_real_multicut_roots_and_scoped_projection() {
         let mut fixture = super::prepared::tests::Fixture::new();
@@ -7588,6 +7718,10 @@ pub(super) mod tests {
     }
 
     #[cfg(feature = "s_incremental")]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn native_dual_actual_template_negative_matrix() {
         // Component-level valid-Merkle negatives, not service/e2e acceptance.
@@ -7982,6 +8116,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn accepted_unpublished_input_does_not_create_history() {
         let mut f = commit::tests::fixture();
@@ -7989,6 +8127,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn valid_but_substituted_snapshot_is_rejected_against_manifest() {
         let mut f = published();
@@ -8022,6 +8164,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn independent_delta_descriptor_must_point_to_the_actual_delta() {
         let mut f = published();
@@ -8038,6 +8184,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn nonempty_but_wrong_root_batch_cannot_be_repaired_by_the_next_write() {
         let mut f = published();
@@ -8049,6 +8199,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn generated_raw_prefix_is_bound_to_the_independently_read_ledger() {
         let mut f = published();
@@ -8063,6 +8217,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn manifest_source_attempt_must_be_a_real_commit_attempt() {
         let mut f = published();
@@ -8079,6 +8237,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn self_consistent_publication_cannot_invent_an_observation_birth() {
         let mut fixture = commit::tests::fixture();
@@ -8150,6 +8312,10 @@ pub(super) mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn self_consistent_publication_with_wrong_wire_history_is_rejected() {
         for changed_field in ["raw_history", "raw_history_added"] {
@@ -9936,7 +10102,8 @@ impl EffectiveSequenceFacts {
 #[cfg(all(
     test,
     feature = "s_incremental",
-    not(feature = "s_s4_lock_subset_testonly")
+    not(feature = "s_s4_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
 ))]
 mod effective_sequence_tests {
     use super::super::audit_retention::Retained;
@@ -10140,7 +10307,8 @@ std::thread_local! {
 #[cfg(all(
     test,
     feature = "s_incremental",
-    not(feature = "s_s4_lock_subset_testonly")
+    not(feature = "s_s4_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
 ))]
 mod request_closure_tests {
     use super::super::audit_owner::native::Budget;

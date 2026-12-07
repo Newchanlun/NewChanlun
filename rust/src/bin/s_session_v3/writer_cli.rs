@@ -1016,6 +1016,7 @@ mod tests {
 
     /// #1481：一次性入口与 serve 共用显式第八门，缺资源文件不得悄用默认预算。
     #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn h1_admission_one_shot_requires_explicit_retention_resource_file() {
         let existing = std::env::current_exe().unwrap();
@@ -1070,6 +1071,10 @@ mod tests {
     /// #1769：生产构建（不含 production_session_testonly）遇 TestOnly 诊断 theta 开关即拒绝；
     /// 未设开关走正式路径；只认取值 1。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn theta_diagnostic_switch_is_refused_outside_testonly_build() {
         assert_eq!(parse_theta_diagnostic(None, false), Ok(false));
@@ -1138,6 +1143,10 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn private_control_digest_binds_loaded_canonical_resources_and_rejects_invalid_declarations() {
         let limits: serde_json::Map<String, Value> = GATE_FIELDS
@@ -1169,6 +1178,10 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn ready_nonce_is_in_hashed_s3_payload_and_preserves_full_reply_identity() {
         let payload = json!({"op":"ready"});
@@ -1221,6 +1234,7 @@ mod tests {
     /// testonly；默认 s_session 构建不发 build_profile，旧 Ready 回复与 launcher/3 用法不变。
     /// 本测试在所有构建都编译（feature-delta 不得出现 removed），按 cfg 分支断言。
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(not(feature = "s_h1_lock_subset_testonly"))]
     #[test]
     fn ready_reply_reports_build_profile_in_hashed_payload() {
         #[cfg(feature = "s_incremental")]
@@ -1278,6 +1292,10 @@ mod tests {
     }
 
     #[cfg(not(feature = "s_native_delta_subset_testonly"))]
+    #[cfg(all(
+        not(feature = "s_h1_lock_subset_testonly"),
+        not(feature = "s_owned_lock_subset_testonly")
+    ))]
     #[test]
     fn fifo_resource_config_is_rejected_before_opening_it() {
         let nonce = SystemTime::now()

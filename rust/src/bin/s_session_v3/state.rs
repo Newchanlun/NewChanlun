@@ -4289,7 +4289,8 @@ impl ImmutableHistoricalAudit {
 #[cfg(all(
     test,
     feature = "s_incremental",
-    not(feature = "s_s4_lock_subset_testonly")
+    not(feature = "s_s4_lock_subset_testonly"),
+    not(feature = "s_owned_lock_subset_testonly")
 ))]
 mod h1_certificate_tests {
     use super::*;
