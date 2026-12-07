@@ -1,0 +1,8 @@
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:88:def plainDecomp (k : ℕ) (xs : List (Seg ℚ)) : Decomposition ℚ where
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:137:def stageC (tail : List (Seg ℚ)) : Decomposition ℚ where
+build/formal_math/ChanTest/DynamicsCrossingWitnesses.lean:501:def stageT (tail : List (Seg ℚ)) : Decomposition ℚ where
+build/formal_math/ChanTest/Fm10bChoiceCases.lean:76:    Decomposition Nat :=
+build/formal_math/ChanTest/Fm10bChoiceCases.lean:95:    Decomposition Nat :=
+build/formal_math/Chan/Defs/Level/Tower.lean:66:def closingDirBefore? (base : AltSeq P) (stop : Nat) : Option Dir :=
+build/formal_math/Chan/Defs/Level/Tower.lean:80:    closingDirBefore? base stop
+build/formal_math/Chan/Proofs/RealEndpoints.lean:493:    let de : Decomposition ℚ := ⟨d, r, xs, [0], l, fun i => xs[i]?.map Seg.dir, by simp⟩

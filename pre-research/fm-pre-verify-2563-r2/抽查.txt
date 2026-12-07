@@ -1,0 +1,90 @@
+2320/Reachability.lean:10 Audit2320.fromTowerClosing → Chan/Proofs/TowerCloseout.lean:34 Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq 正文 [44]
+theorem fromTowerClosing {r : BlockRule} {base : AltSeq Int} {dir : CoarseDirPolicy}
+theorem ofTowerStage_closingDir_eq {P : Type u} [LinearOrder P]
+2320/Reachability.lean:30 Audit2320.匿名1 → ChanTest/Closeout2320Witnesses.lean:63 ChanTest.Closeout2320Witnesses.oscillationTower_canonical_valid 正文 [47]
+example : IsCanonical tower = true ∧ ValidDecomp tower = true := by decide
+theorem oscillationTower_canonical_valid :
+2320/ReachableTrend.lean:66 Audit2320Trend.flipReachable → ChanTest/Closeout2320Witnesses.lean:199 ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable 正文 [51]
+theorem flipReachable : extracted.isSome = true ∧ d.steps[3]?.map Seg.dir = some .up ∧
+theorem trendFirstBuy_flip_reachable :
+2320/Regressions.lean:59 AuditRegression.w4unique → ChanTest/Closeout2320Regressions.lean:150 ChanTest.Closeout2320Regressions.w4_empty_unique 正文 [59]
+theorem w4unique (x : AltSeq Int) (h : x.items = []) : x = empty := by cases x; cases h; rfl
+theorem w4_empty_unique (x : AltSeq Int) (h : x.items = []) : x = emptySeq := by
+2320/Regressions.lean:67 AuditRegression.w9c → ChanTest/Closeout2320Regressions.lean:204 ChanTest.Closeout2320Regressions.w9c_extension_count_not_block_length 正文 [68]
+theorem w9c : (carryNineRule {par with entry := .requireEntry}).rank 0 w9cSteps [] 0 10 = some 2 ∧ blockExtWithin 9 w9cSteps = true ∧ BlockLengthBounded (carryNineRule {par with entry := .requireEntry}) 9 0 w9cSteps [] 0 = false := by decide
+theorem w9c_extension_count_not_block_length :
+2320/Regressions.lean:149 AuditRegression.w17bFake → ChanTest/Closeout2320Regressions.lean:381 ChanTest.Closeout2320Regressions.w17b_fabricated_prev_and_underflow 正文 [83]
+theorem w17bFake : classifyTrend singF = some .consolidation ∧ isFirstBuy sing yes 4 = false := by decide
+theorem w17b_fabricated_prev_and_underflow :
+2320/Regressions.lean:330 AuditRegression.w6empty → ChanTest/Closeout2320Regressions.lean:665 ChanTest.Closeout2320Regressions.w6_cutchain_nonempty 正文 [95]
+theorem w6empty (c : CutChain 6) : c.marks ≠ [] := c.nonempty
+theorem w6_cutchain_nonempty (c : CutChain 6) : c.marks ≠ [] := c.nonempty
+2320/Regressions.lean:365 AuditRegression.w10aRule → ChanTest/Closeout2320Regressions.lean:755 ChanTest.Closeout2320Regressions.w10a_nocap_rule_ranks 正文 [72]
+theorem w10aRule : noCapRule.rank 0 w10aSteps [] 0 4 = some 0 ∧
+theorem w10a_nocap_rule_ranks :
+2321/Fm10dRegression.lean:39 Fm10dRegression.匿名1 → ChanTest/Fm10dBaseRegressions.lean:56 ChanTest.Fm10dBaseRegressions.w1_klineNormalize_barKeys 正文 [149]
+example : barKeys id (klineNormalize up w1) = [⟨12,20,(0,1),2,(1,0)⟩,⟨11,19,(2,2),1,(2,2)⟩] ∧
+theorem w1_klineNormalize_barKeys : barKeys id (klineNormalize up w1) = [⟨12,20,(0,1),2,(1,0)⟩,⟨11,19,(2,2),1,(2,2)⟩] ∧
+2321/Fm10dRegression.lean:147 Fm10dRegression.匿名19 → ChanTest/Fm10dBaseRegressions.lean:182 ChanTest.Fm10dBaseRegressions.w3_to_w7c_dualPenOK 正文 [167]
+example : [w3,w6a,w6b,w7a,w7b,w7c].all (dualPenOK oldPenRule .preferEarlier) = true ∧
+theorem w3_to_w7c_dualPenOK : [w3,w6a,w6b,w7a,w7b,w7c].all (dualPenOK oldPenRule .preferEarlier) = true ∧
+2321/Fm10dRegression.lean:343 Fm10dRegression.匿名49 → ChanTest/Fm10dBaseRegressionsB.lean:34 ChanTest.Fm10dBaseRegressionsB.interiorTie_valid_edges 正文 [197]
+example : acceptsEdge interiorTie 1 5 = true ∧ acceptsEdge interiorTie 1 9 = true ∧
+theorem interiorTie_valid_edges : acceptsEdge interiorTie 1 5 = true ∧ acceptsEdge interiorTie 1 9 = true ∧
+2321/Fm10dRegression.lean:536 Fm10dRegression.匿名77 → ChanTest/Fm10dBaseRegressionsB.lean:262 ChanTest.Fm10dBaseRegressionsB.f7_dualPenOK 正文 [232]
+example : dualPenOK oldPenRule .preferEarlier f7 = true ∧
+theorem f7_dualPenOK : dualPenOK oldPenRule .preferEarlier f7 = true ∧
+2321/Fm10dRegression.lean:596 Fm10dRegression.匿名83 → ChanTest/Fm10dBaseRegressionsB.lean:330 ChanTest.Fm10dBaseRegressionsB.w8Touch_equal_touch_not_flip 正文 [240]
+example : penRuns.all (fun (r, tie) => onlineMirrored r tie w8Touch .down .forming) = true := by
+theorem w8Touch_equal_touch_not_flip : penRuns.all (fun (r, tie) => onlineMirrored r tie w8Touch .down .forming) = true := by
+2321/R9Tracking.lean:12 R9Tracking.rejected → ChanTest/Closeout2321Regressions.lean:260 ChanTest.Closeout2321Regressions.r9_internal_stack_tracking 正文 [118]
+theorem rejected : fs[12].center = 17 ∧ st 13 = st 12 ∧
+theorem r9_internal_stack_tracking :
+2321/Regression.lean:91 Regression.w5_ok → ChanTest/Closeout2321Regressions.lean:157 ChanTest.Closeout2321Regressions.w5_validPenPair_envelope_and_dual 正文 [130]
+theorem w5_ok : ¬ ValidPenPair oldPenRule (abars w5a) w5aa[0] w5aa[3] ∧
+theorem w5_validPenPair_envelope_and_dual :
+2321/Regression.lean:117 Regression.w16_ok → ChanTest/Closeout2321Regressions.lean:236 ChanTest.Closeout2321Regressions.w16_tickBase_flat_span 正文 [140]
+theorem w16_ok : ((tickBase (P := Int)).build ⟨w16aa,by decide⟩).seq.items.map view = [(.up,10,15,0,2)] ∧
+theorem w16_tickBase_flat_span :
+2321/Sublist.lean:11 AuditSublist.link → Chan/Proofs/PenSublist.lean:31 Chan.Proofs.PenSublist.linkPivot_mem 正文 [110]
+private theorem link {S : List (F P)} (e : E P) (pr : Option (PenPivotCluster P)) (x : F P)
+private theorem linkPivot_mem {P : Type u} [LinearOrder P]
+2321/Sublist.lean:63 AuditSublist.repair → Chan/Proofs/PenSublist.lean:97 Chan.Proofs.PenSublist.penRepair_subset 正文 [114]
+private theorem repair (tie : PenTiePolicy) (edge : E P) (allPivots : List (F P))
+private theorem penRepair_subset {P : Type u} [LinearOrder P]
+2321/Sublist.lean:232 AuditSublist.penPivots_sublist → Chan/Proofs/PenSublist.lean:276 Chan.Proofs.PenSublist.penPivots_sublist 正文 [109]
+theorem penPivots_sublist (r : PenRule) (bs : List (MergedBar P)) (tie : PenTiePolicy) :
+theorem penPivots_sublist {P : Type u} [LinearOrder P]
+2322/Internal.lean:189 Audit2322.internal_reachable → ChanTest/Closeout2322Witnesses.lean:220 ChanTest.Closeout2322Witnesses.internal_reversal_reachable 正文 [263]
+theorem internal_reachable :
+theorem internal_reversal_reachable :
+2322/Lemmas.lean:65 Audit2322.Lemmas.divTouchedCore_imp_crossedCore → Chan/Proofs/DivergenceCloseout.lean:113 Chan.Proofs.DivergenceCloseout.divTouchedCore_imp_crossedCore 正文 [252]
+theorem divTouchedCore_imp_crossedCore (r : BlockRule.{0}) (a : DivAnalysis r) (k n : Nat) (h t : List ℚ)
+theorem divTouchedCore_imp_crossedCore (r : BlockRule.{0}) (a : DivAnalysis r) (k n : Nat)
+2322/Lemmas.lean:110 Audit2322.Lemmas.nestedDivChain_erase → Chan/Proofs/DivergenceCloseout.lean:171 Chan.Proofs.DivergenceCloseout.nestedDivChain_erase 正文 [256]
+theorem nestedDivChain_erase (r : BlockRule.{0}) (a : DivAnalysis r) (n : Nat) (h : List ℚ) (d : Dir) (s : ForceSpec) (m : ForceCompareMode) (x : Nat × Span) (ys zs : List (Nat × Span)) (sub : zs.Sublist ys) :
+theorem nestedDivChain_erase (r : BlockRule.{0}) (a : DivAnalysis r) (n : Nat) (h : List ℚ)
+2322/Regression.lean:44 Audit2322.w2 → ChanTest/Closeout2322Regressions.lean:68 ChanTest.Closeout2322Regressions.w2 正文 [275]
+theorem w2 : let a := (25/27 : ℚ)^9-(11/13 : ℚ)^9; band.delta = 0 ∧ band.dif .firstValue = 0 ∧ band.dif (.priorState 100) = a ∧ 0 < a ∧ band.bound 1 = a ∧ band.SeedWithinDelta (.priorState 100) 1 := by
+theorem w2 : let a := (25/27 : ℚ)^9-(11/13 : ℚ)^9; band.delta = 0 ∧ band.dif .firstValue = 0 ∧ band.dif (.priorState 100) = a ∧ 0 < a ∧ band.bound 1 = a ∧ band.SeedWithinDelta (.priorState 100) 1 := by
+2322/Regression.lean:56 Audit2322.w8 → ChanTest/Closeout2322Regressions.lean:86 ChanTest.Closeout2322Regressions.w8 正文 [275]
+theorem w8 : let w := singleton (leg 0 1 (by decide +kernel) 0 5); impulseZero .endpointDiff .up 2 w = 3 ∧ impulseZero .posVar .up 2 w = 3 := by
+theorem w8 : let w := singleton (leg 0 1 (by decide +kernel) 0 5); impulseZero .endpointDiff .up 2 w = 3 ∧ impulseZero .posVar .up 2 w = 3 := by
+2322/Regression.lean:832 Audit2322.modelB_alternating → ChanTest/Closeout2322Regressions.lean:874 ChanTest.Closeout2322Regressions.modelB_alternating 正文 [284]
+private theorem modelB_alternating (t : ℕ) (j : Fin 2) :
+private theorem modelB_alternating (t : ℕ) (j : Fin 2) :
+2322/Regression.lean:1498 Audit2322.Paper.per_layer → ChanTest/Closeout2322Regressions.lean:1551 ChanTest.Closeout2322Regressions.Paper.per_layer 正文 [281]
+theorem per_layer (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val := by
+theorem per_layer (x : InfPath ℚ) (n k : Nat) : ∃ m, n < m ∧ m ≤ n+(k+1) ∧ completeClock () (stageClock k (prefixOf x m)).val := by
+2322/Regression.lean:1829 Audit2322.Ties.laws → ChanTest/Closeout2322Regressions.lean:1895 ChanTest.Closeout2322Regressions.Ties.laws 正文 [283]
+theorem laws : InterfaceLaws r := by
+theorem laws : InterfaceLaws r := by
+2322/Scope.lean:5 Audit2322.start_lt_stop → Chan/Proofs/DivergenceCloseout.lean:235 Chan.Proofs.DivergenceCloseout.center_start_lt_stop 正文 [261]
+private theorem start_lt_stop (z : Center ℚ) : z.start < z.stop := by
+private theorem center_start_lt_stop (z : Center ℚ) : z.start < z.stop := by
+2322/inventory/CloseoutWitnesses.lean:171 Closeout2322.wit_checkedChain_early_right_end → ChanTest/Closeout2322Witnesses.lean:365 ChanTest.Closeout2322Witnesses.wit_checkedChain_early_right_end 正文 [266]
+theorem wit_checkedChain_early_right_end :
+theorem wit_checkedChain_early_right_end :
+2322/inventory/CloseoutWitnesses.lean:336 Closeout2322.thm_overshoot_satisfies_crossing → ChanTest/Closeout2322Witnesses.lean:542 ChanTest.Closeout2322Witnesses.thm_overshoot_satisfies_crossing 正文 [269]
+theorem thm_overshoot_satisfies_crossing (deadline : ℕ) (hd : 0 < deadline) :
+theorem thm_overshoot_satisfies_crossing (deadline : ℕ) (hd : 0 < deadline) :

@@ -1,0 +1,43 @@
+470ba4ebee839f102f4d1174c5747e282d905d3e 33c5c793516c7a9385dc676299e1676e0d8e017f e2c930163327be640e7062ac6d1388614d3c9312
+75fe242a00cb321a0fbc90047e471be981738842
+75fe242a00cb321a0fbc90047e471be981738842
+bc3613b1b25a7be25a7acbf9c04563d55e73bcb4
+bc3613b1b25a7be25a7acbf9c04563d55e73bcb4
+b2c7c59dee85d100cbbb8f65d17423e9e96404f8
+b2c7c59dee85d100cbbb8f65d17423e9e96404f8
+1	1	formal_math/Chan/Defs/Base/Instance.lean
+9	5	formal_math/Chan/Defs/Base/Pen.lean
+1	1	formal_math/Chan/Defs/Level/Rule.lean
+2	2	formal_math/Chan/Defs/Signal/Points.lean
+1	1	formal_math/HISTORY.md
+1	1	formal_math/formalization.yaml
+ 6 files changed, 15 insertions(+), 11 deletions(-)
+2b9905c76df3718a1fb3dff5ac459d2014b3264d 0000000000000000000000000000000000000000
+100644 blob 5076ee58c4d48c7c71256adb472b1024365b7d7e	formal_math/statement-lock.json
+100644 blob 4c7e8902a7f795490ce64a46c1d9ac39ae0e3318	formal_math/verification/must_green/g6a/alpha-rename/formal_math/statement-lock.json
+100644 blob 3dd8ee323c53eb4267c17e0745198fdd57d4a0cb	formal_math/verification/must_green/g6a/def-to-abbrev/formal_math/statement-lock.json
+100644 blob 4a2846bbd4c092c6b0b4b613f4fab840923a4593	formal_math/verification/must_green/g6a/opaque-type/formal_math/statement-lock.json
+100644 blob 4c7e8902a7f795490ce64a46c1d9ac39ae0e3318	formal_math/verification/must_green/g6a/original/formal_math/statement-lock.json
+100644 blob b48e097bf4be7c07fe7eb529e6b7de8f81fa4d93	formal_math/verification/must_green/g6a/r4-p9a-let-vs-have/formal_math/statement-lock.json
+100644 blob 8bc53764315517522aab2055781b479b43921593	formal_math/verification/must_green/g6a/theorem-to-axiom/formal_math/statement-lock.json
+100644 blob 9c2885daa8c054108f733d73b7ff794652a6b1e0	formal_math/verification/must_red/g6a/autoparam-tactic-edit/formal_math/statement-lock.json
+100644 blob 4c7e8902a7f795490ce64a46c1d9ac39ae0e3318	formal_math/verification/must_red/g6a/changed-constant/formal_math/statement-lock.json
+100644 blob 3dd8ee323c53eb4267c17e0745198fdd57d4a0cb	formal_math/verification/must_red/g6a/def-to-abbrev/formal_math/statement-lock.json
+100644 blob 4a2846bbd4c092c6b0b4b613f4fab840923a4593	formal_math/verification/must_red/g6a/opaque-type/formal_math/statement-lock.json
+100644 blob 4c7e8902a7f795490ce64a46c1d9ac39ae0e3318	formal_math/verification/must_red/g6a/removed/formal_math/statement-lock.json
+100644 blob 8bc53764315517522aab2055781b479b43921593	formal_math/verification/must_red/g6a/theorem-to-axiom/formal_math/statement-lock.json
+100644 blob 0967ef424bce6791893e9a57bb952f80fd536e93	formal_math/verification/must_red/g6a/unlisted/formal_math/statement-lock.json
+100644 blob 5076ee58c4d48c7c71256adb472b1024365b7d7e	formal_math/statement-lock.json
+100644 blob 4c7e8902a7f795490ce64a46c1d9ac39ae0e3318	formal_math/verification/must_green/g6a/alpha-rename/formal_math/statement-lock.json
+100644 blob 3dd8ee323c53eb4267c17e0745198fdd57d4a0cb	formal_math/verification/must_green/g6a/def-to-abbrev/formal_math/statement-lock.json
+100644 blob 4a2846bbd4c092c6b0b4b613f4fab840923a4593	formal_math/verification/must_green/g6a/opaque-type/formal_math/statement-lock.json
+100644 blob 4c7e8902a7f795490ce64a46c1d9ac39ae0e3318	formal_math/verification/must_green/g6a/original/formal_math/statement-lock.json
+100644 blob b48e097bf4be7c07fe7eb529e6b7de8f81fa4d93	formal_math/verification/must_green/g6a/r4-p9a-let-vs-have/formal_math/statement-lock.json
+100644 blob 8bc53764315517522aab2055781b479b43921593	formal_math/verification/must_green/g6a/theorem-to-axiom/formal_math/statement-lock.json
+100644 blob 9c2885daa8c054108f733d73b7ff794652a6b1e0	formal_math/verification/must_red/g6a/autoparam-tactic-edit/formal_math/statement-lock.json
+100644 blob 4c7e8902a7f795490ce64a46c1d9ac39ae0e3318	formal_math/verification/must_red/g6a/changed-constant/formal_math/statement-lock.json
+100644 blob 3dd8ee323c53eb4267c17e0745198fdd57d4a0cb	formal_math/verification/must_red/g6a/def-to-abbrev/formal_math/statement-lock.json
+100644 blob 4a2846bbd4c092c6b0b4b613f4fab840923a4593	formal_math/verification/must_red/g6a/opaque-type/formal_math/statement-lock.json
+100644 blob 4c7e8902a7f795490ce64a46c1d9ac39ae0e3318	formal_math/verification/must_red/g6a/removed/formal_math/statement-lock.json
+100644 blob 8bc53764315517522aab2055781b479b43921593	formal_math/verification/must_red/g6a/theorem-to-axiom/formal_math/statement-lock.json
+100644 blob 0967ef424bce6791893e9a57bb952f80fd536e93	formal_math/verification/must_red/g6a/unlisted/formal_math/statement-lock.json
