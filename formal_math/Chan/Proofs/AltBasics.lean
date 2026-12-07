@@ -35,7 +35,7 @@ public section
 /-! ## 方向与来源跨度 -/
 
 /-- 对任意方向 `d`，连续两次取 `Dir.flip` 等于 `d`。 -/
-theorem dir_flip_flip (d : Dir) : d.flip.flip = d := by
+private theorem dir_flip_flip (d : Dir) : d.flip.flip = d := by
   cases d <;> rfl
 
 /-- 对任意方向 `d`，`d.flip` 不等于 `d`。 -/
