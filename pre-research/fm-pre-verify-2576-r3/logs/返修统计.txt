@@ -1,0 +1,5 @@
+ formal_math/Chan/Proofs/DirectionReadersStructure.lean     | 12 ++++++------
+ formal_math/ChanTest/Fm2555JoinedFrameWitnesses.lean       |  4 ++--
+ formal_math/ChanTest/Fm2555OscReachabilityWitnesses.lean   |  8 ++++----
+ formal_math/ChanTest/Fm2555TrendReachabilityWitnesses.lean |  4 ++--
+ 4 files changed, 14 insertions(+), 14 deletions(-)

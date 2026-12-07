@@ -1,0 +1,109 @@
+--- ../fm-pre-verify-2576-r2/PR.md	2026-12-06 21:56:12
++++ PR.md	2026-12-06 22:12:04
+@@ -9,8 +9,8 @@
+ ## 文件清单、声明数与构建性能读数
+ 
+ 下表按平台与提交分别标注：
+-- OrbStack Linux 沙箱 `lake build` 耗时取自最终头 `027f207bdb0f78ee78cba0904287a7d8a34bcb46`（基线 `92813154b5a82427a9604cb2ee24a1e4dbe33925`）完整七步日志 `gate.log`（最高 16s；该 Linux 日志不含单模块 RSS；第一轮头 `e456bf6dbaeb4e95e6dfeaccd9ac5b151faf9bb2` 上单模块最高为 17s）。
+-- macOS 本机独立 `lean` 耗时与 MaxRSS 取自返修提交 `67f766b0ade570bd85369203908e75318a83a669`（12 个新增文件与最终头逐字节一致）的本机 Lean 4.36.0 严格编译日志 `local_compile.log`（最高耗时 14.30s 与最高内存 1938.9 MiB 出现在不同模块；本机 macOS 内存读数不作为 Linux 峰值内存保证）。
++- OrbStack Linux 沙箱 `lake build` 耗时取自头 `027f207bdb0f78ee78cba0904287a7d8a34bcb46`（基线 `92813154b5a82427a9604cb2ee24a1e4dbe33925`）的完整七步日志 `gate.log`。Linux 表内 12 个新增模块最高耗时在该头为 16 秒，首轮头 `e456bf6dbaeb4e95e6dfeaccd9ac5b151faf9bb2` 为 17 秒。两次完整构建日志中的最高单模块耗时分别为 27 秒和 28 秒，均为 `ChanExplore.PenBudgetExhaustive`。Linux 日志不含单模块 RSS。
++- macOS 在返修工作区编译（提交前，本机日志不记录运行头），耗时最高 14.30 秒，MaxRSS 最高 1938.9 MiB，来自不同模块；macOS 内存读数不作为 Linux 峰值内存保证。
+ 
+ | 主干路径 | 命名空间 | 行数（最终头） | 公开定理与见证 | 私有引理 | Linux 沙箱 `lake build` 耗时 | macOS 独立 `lean` 耗时 | macOS 独立 `lean` MaxRSS |
+ |---|---|---:|---:|---:|---:|---:|---:|
+@@ -44,7 +44,7 @@
+    - `firstPointConn`、`firstPoint_open`、`firstPoint_close`、`firstPoint_price`、`firstPoint_openClose`、`firstPoint_openPrice`、`firstPoint_closePrice`、`firstPoint_allThree`
+    - `oscillationPoint_price`、`oscillationPoint_openClose`、`oscillationPoint_openPrice`、`oscillationPoint_closePrice`、`oscillationPoint_allThree`
+    - `LivenessHyp_open`、`LivenessHyp_close`、`LivenessHyp_price`、`LivenessHyp_allThree`
+-3. 候选注明未落地，主干对应与相等定理集中列在模块头，并非每一条都有独立指针（第一轮返修同时在 `DirectionReadersDefs` 的 C3 至 C7 独立候选文档串追加了指向模块头五条主干组合定理的说明）。名称检查读数如下：第一轮头 `e456bf6dbaeb4e95e6dfeaccd9ac5b151faf9bb2` 上 125 项全限定名通过，作者简称驱动 120 项中 116 项通过，`exit`、`completed`、`u.dir` 需补类型或作用域，`dir_flip_inj` 在并开的命名空间中有歧义；返修后（`67f766b0ade570bd85369203908e75318a83a669` 及最终头 `027f207bdb0f78ee78cba0904287a7d8a34bcb46`）四处已分别改为 `Seg.exit`、`StageLedger.completed`、`Seg.dir`、`Chan.Proofs.DirectionReadersStructure.dir_flip_inj`，全限定名 126 项全部通过（退出码 0），简称驱动 126 项全部通过（0 失败，退出码 0）。
++3. 候选注明未落地，主干对应与相等定理集中列在模块头，并非每一条都有独立指针（第一轮返修同时在 `DirectionReadersDefs` 的 C3 至 C7 独立候选文档串追加了指向模块头五条主干组合定理的说明）。名称检查读数如下：第一轮头 `e456bf6dbaeb4e95e6dfeaccd9ac5b151faf9bb2` 上 125 项全限定名通过，作者简称驱动 120 项中 116 项通过，`exit`、`completed`、`u.dir` 需补类型或作用域，`dir_flip_inj` 在并开的命名空间中有歧义；返修后四处已分别改为 `Seg.exit`、`StageLedger.completed`、`Seg.dir`、`Chan.Proofs.DirectionReadersStructure.dir_flip_inj`，作者在提交前的返修工作区完成 126 项全名与 126 项简称检查，均通过（本机日志不记录运行头，12 个返修文件随后以相同内容提交并合并）；第二轮独审在头 `027f207bdb0f78ee78cba0904287a7d8a34bcb46` 上另行实跑这两组检查，均退出 0。
+ 
+ ## 逐条去向表
+ 
+@@ -212,10 +212,10 @@
+ | `Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd` | `Chan.Proofs.TowerCloseout.ofTowerStage_closingDir_eq` | 不同题但局部复用：`tower_open_close_iff_odd` 证明体显式调用 `ofTowerStage_closingDir_eq` 将 `d.closingDir?` 改写为 `t.closingDir? (n + 1)` |
+ | `Chan.Proofs.DirectionReadersStructure.tower_open_close_iff_odd`、`tower_seam_alternates`、私有 `altSeq_dir_period` 与公开 `dir_flip_flip` | `ChanTest.Fm10bParity.O1`、`O2` 及私有 `dir_period`、`flip_flip` | 不同题：`O1` 刻画单个 `CutRow` 非末块奇偶与上层起笔交替的等价，`O2` 为底层奇长切片首末同向单向蕴含；本组定理将底层两端绑定到经塔提取的正深度 `Decomposition` 与 `closingDir?` 并覆盖末块及跨块收起接缝。`altSeq_dir_period` 为私有，`dir_flip_flip` 为公开，与测试道私有 `dir_period`、`flip_flip` 同题异名（证明道不导入测试道，保留） |
+ | `Chan.Proofs.DirectionReadersStructure.mapM_coarsen_len_get`（私有，`:793`，原 r1 `:791`）及 `stage_ascend_dir_aligned`（`:821,:853`，原 r1 `:819,:851`） | `Chan.Proofs.RealEndpoints` 私有粗化引理（`:247`）及层对齐与首端点定理 | 私有粗化引理同题；`stage_ascend_dir_aligned` 直接复用 `RealEndpoints` 的层对齐与首端点定理 |
+-| `Chan.Proofs.DirectionReadersReachability.win_start_stop`（私有，`:349`，原 r1 `:348`） | `Chan.Proofs.Fm10bExpandBranch` 私有窗口结果（`:471`）及 `Chan.Proofs.CanonicalTower.win_fields` | 与 `Fm10bExpandBranch:471` 的私有窗口结果重叠，其中覆盖与上界两项也见 `Chan.Proofs.CanonicalTower.win_fields` |
++| `Chan.Proofs.DirectionReadersReachability.win_start_stop`（私有，现行及首轮均从第 348 行开始） | `Chan.Proofs.Fm10bExpandBranch` 私有窗口结果（`:471`）及 `Chan.Proofs.CanonicalTower.win_fields` | 与 `Fm10bExpandBranch:471` 的私有窗口结果重叠，其中覆盖与上界两项也见 `Chan.Proofs.CanonicalTower.win_fields` |
+ | `ChanTest.Fm2555StructureWitnesses.mkSegInt`（`:140`）、`segsOfPathInt`（`:148`） | `ChanTest.Closeout2320Witnesses.mkStepSeg` 及主干造路径夹具 | `mkSegInt` 与 `Closeout2320Witnesses.mkStepSeg` 定义相同，`segsOfPathInt` 与主干造路径夹具同构 |
+ | `Chan.Proofs.DirectionReadersDefs.oscillationPointWith`、`firstPointWith` | `ChanTest.Closeout2320Witnesses.oscillationWithDir`、`firstPointWithConnectorDir` | 主干测试道的 `oscillationWithDir` 与 `firstPointWithConnectorDir` 分别是新接口固定整数价格、读取器，后者再固定离开收笔的特例 |
+-| `ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead0_osc_10segs` | `ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable`、`oscillationTower_canonical_valid` | 同源 10 段路径与规则、陈述不同：主干以局部 `oscillationWithDir` 陈述，新增条对接 #2555 参数化读取器接口并显式断言 `length = 10`（配对 10 段下界）且供矩阵见证 `probe_osc_grids`、`extra_sellAbsent` 使用，保留并在文档串注明重叠 |
++| `ChanTest.Fm2555OscReachabilityWitnesses.sameLevelSearchLead0_osc_10segs` | `ChanTest.Closeout2320Witnesses.oscillationBuy_flip_reachable`、`oscillationTower_canonical_valid` | 同源 10 段路径与规则、陈述不同：主干以局部 `oscillationWithDir` 陈述，新增条对接 #2555 参数化读取器接口并显式断言 `length = 10`（配对 10 段下界）；`probe_osc_grids` 与 `extra_sellAbsent` 共用本例分解 `dSLSearch0`，分别独立计算矩阵及卖侧结果，不调用本定理；保留并在文档串注明重叠 |
+ | `ChanTest.Fm2555TrendReachabilityWitnesses.carryNine_requireEntry_all4_firstPoint_41segs` | `ChanTest.Closeout2320Witnesses.trendFirstBuy_flip_reachable` | 有交集不同题：主干 86 段覆盖 `carryNineRule` 组 5，本见证以 41 段同时覆盖 `requireEntry` 全部四组（组 3 至 6） |
+ | `ChanTest.Fm2555TrendReachabilityWitnesses` 与 `Fm2555BridgeFramesWitnesses` 的一买翻转见证 | `ChanTest.Closeout2322Witnesses.wit_firstPoint_connector_dir_asymmetry` | 不同题：主干为手构深度 1 分解（未调用 `ofTowerStage?`）修改单段起笔方向，新增各条均为真实规范塔经 `ofTowerStage?` 提取（含同一历史绑定 `DivFrame` 接主干真实 `divJudge`） |
+ | `Chan.Proofs.DirectionReadersDefs.firstPointWith` | `Chan.Proofs.DivergenceLimitsSmallToBig.firstPointWith` | 同名异义且分属不同命名空间：前者参数化离开段与连接段方向读取器（#2555），后者参数化小转大接线（#2556） |
+@@ -258,10 +258,10 @@
+ | 6 build | GREEN，96.6s | `lake build --wfail` 完成 3798 个任务；127 个模块都有产物，`.lake` 全部目录项合乎形状表 |
+ | 7 env | GREEN，7.0s | 127 个模块，3564 条锁行，声明锁零差分 |
+ 
+-逐条公理检查（仓外驱动 `check_axioms.lean`，覆盖全部 89 条新增公开定理与见证及 4 个 `DivFrame` 见证定义，共 93 项，退出码 0；返修后在 `67f766b0ade570bd85369203908e75318a83a669` 复跑结果相同）：
++逐条公理检查（仓外驱动 `check_axioms.lean`，覆盖全部 89 条新增公开定理与见证及 4 个 `DivFrame` 见证定义，共 93 项，退出码 0；返修后作者在提交前的返修工作区复跑，结果相同；12 个返修文件随后以相同内容提交并合并）：
+ 
+ - 89 条新增公开定理与见证：零依赖 2 条（`dir_flip_flip`、`dir_flip_inj`）；仅 `[propext]` 1 条（`depth0_close_eq_open`）；`[propext, Quot.sound]` 54 条；`[propext, Classical.choice, Quot.sound]` 32 条。
+-- 4 个 `DivFrame` 见证定义（`P33.frame_t`、`P49.frame_t`、`JoinedFrame.frame_t`、`JoinedFrame.frame_f`）：均为 `[propext, Classical.choice, Quot.sound]`。
++- 4 个 `DivFrame` 见证定义（`P33.frame_t`、`P49.frame_t`、`ChanTest.Fm2555JoinedFrameWitnesses.frame_t`、`ChanTest.Fm2555JoinedFrameWitnesses.frame_f`）：均为 `[propext, Classical.choice, Quot.sound]`。
+ - 零 `sorry`、零 `native_decide`、零自定义公理、零禁用词；返修后 126 项全限定声明名与 126 项简称检查均退出 0（0 失败）。
+ 
+ ## 未做与未核实事项
+@@ -271,19 +271,19 @@
+ 
+ ## 第一轮核验与返修
+ 
+-第一轮非作者核验在头 `e456bf6dbaeb4e95e6dfeaccd9ac5b151faf9bb2`（原基线 `acd29594bf85431ada5fe198b5e261c01bff5556`）上裁定 `BLOCK`：89 条公开定理与见证及 4 个 `DivFrame` 定义陈述保真、七步全绿，阻塞来自十处文档串与 PR 正文表述及三条备注，无需改动任何定理陈述或证明。
++第一轮非作者核验在头 `e456bf6dbaeb4e95e6dfeaccd9ac5b151faf9bb2`（原基线 `acd29594bf85431ada5fe198b5e261c01bff5556`）上裁定 `BLOCK`：89 条公开定理与见证及 4 个 `DivFrame` 定义陈述保真、七步全绿，阻塞来自源码文档串与 PR 正文的十项问题；另有三条非阻塞备注。无需改动定理陈述或证明。
+ 
+ ### 十项阻塞项与三条备注修订记录
+ 
+ 下列行号括注「原 r1 -> 现行」，均只改文档串、模块头或 PR 正文：
+ 
+ 1. **阻塞项 1（充分条件误写为必要条件）**：`DirectionReadersDefs.lean` 原 r1 `:26,:35,:39,:47,:116,:191,:230,:237,:275`（现行 `:26-27,:35-36,:40-41,:48,:122-123,:197,:236-237,:243-244,:281-282`），去除全部「仅当」「仅在」，改为说明取所列读取器组合时与主干逐点相等（活性假设为逻辑等价），五条定理给出充分条件、不主张唯一性，并保留各处原有参数与定理链接。
+-2. **阻塞项 2（接口与镜像前提写宽）**：`DirectionReadersDefs.lean` 原 r1 `:64`（现行 `:65`）改为说明接口返回 `Option Dir`，具体读取器决定何时返回 `none`，类型本身不约束界外读数；原 r1 `:134-136`（现行 `:140-142`）改为说明 C8 保留选定的离开读取器、不要求连接段方向、只要求窗内有实段通过力度判定，离开取收笔时相对主干只去掉连接方向门。`DirectionReadersStructure.lean` 原 r1 `:18-21`（现行 `:18-22`）改为分项写明震荡点、参数化一类点、C8、C9 的读取器等变条件、`P : Type` 限定及三类一类点判定对两侧力度在对应分解、对偶中枢和相同下标上相等的要求。
++2. **阻塞项 2（接口与镜像前提写宽）**：`DirectionReadersDefs.lean` 原 r1 `:64`（现行 `:65`）改为说明接口返回 `Option Dir`，具体读取器决定何时返回 `none`，类型本身不约束界外读数；原 r1 `:134-136`（现行 `:140-142`）改为说明 C8 保留选定的离开读取器、不要求连接段方向、只要求窗内有实段通过力度判定，离开取收笔时相对主干只去掉连接方向门。`DirectionReadersStructure.lean` 原 r1 `:18-21`（现行 `:18-22`）改为分项写明各定理采用的充分假设：震荡点、参数化一类点、C8、C9 各自涉及的读取器等变假设、`P : Type` 限定及三条一类点镜像定理对两侧力度在对应分解、对偶中枢和相同下标上相等的假设（措辞在第二轮返修中再次订正，见下节）。
+ 3. **阻塞项 3（平端见证写成普遍触发条件）**：`Fm2555StructureWitnesses.lean` 原 r1 `:31-32`（现行 `:31-32`）改为仅在具体深度 0 分解 `d0FlatDecomp` 上陈述买侧切点 3 的真假结果。
+ 4. **阻塞项 4（反侧回归缺票面限定）**：`Fm2555MatrixAndExtraWitnesses.lean` 原 r1 `:17-19,:96-97`（现行 `:18-19,:97-98`）补明三组价格、侧别与切点是构造选择，不是原文实例复算，仅作回归，反侧分别 7、7、8 项全假，033 的塔合法但非规范；PR 正文概述同步校准。
+ 5. **阻塞项 5（成核位置与分类结果分情形）**：`DirectionReadersReachability.lean` 原 r1 `:28-32,:523-525`（现行 `:28-32,:523-526`）改为写明若最早种子始于 `s` 则完成块终止于 `s + 3`，并对 `noCapRule` 区分零枢 `none`、单枢 `some .consolidation`、至少两枢时首对外缘不严格分离且分类为 `none`，三种情况都不是目标趋势。
+ 6. **阻塞项 6（信号真值与读取器分开、不把定理外计算归给定理）**：`Fm2555CouplingWitnesses.lean` 原 r1 `:201-204`（现行 `:203-204`）改为按一买判定表述真假；`Fm2555TrendReachabilityWitnesses.lean` 原 r1 `:15-18`（现行 `:16-18`）改为写明第 1、2 组及 `cleanSplitRule` 的起笔、收笔、净价一买真假，另列第 1 组及 `cleanSplitRule` 的 C8 真，并写明 `P33.verified_t` 针对默认第 1 组。
+-7. **阻塞项 7（PR 名称检查、文档串与 `AllAxioms` 表述）**：已在 PR 正文订正 `IsDualDecomp` / `ReaderMirrorEquiv` / `readerVector` / `agreementRow` / `RowMin` 分类、候选指针范围、首轮与返修名称检查读数及 `AllAxioms.lean` 内容；并在 `DirectionReadersDefs.lean` 现行 `:78-108`（C3 至 C7 独立候选文档串）追加指向模块头五条主干组合定理的说明。四个简称失败处（`DirectionReadersDefs.lean` 原 `:322` -> 现 `:328` `exit`、`DirectionReadersReachability.lean:68` `completed`、`DirectionReadersReachability.lean` 原 `:755` -> 现 `:756` `u.dir`、`DirectionReadersStructure.lean` 原 `:92` -> 现 `:93` 歧义 `dir_flip_inj`）分别改为 `Seg.exit`（并同步改 `Seg.entry`）、`StageLedger.completed`、`Seg.dir`、`Chan.Proofs.DirectionReadersStructure.dir_flip_inj`，重跑全限定名 126 项与简称 126 项检查均为 0 失败（退出码 0）。
++7. **阻塞项 7（PR 名称检查、文档串与 `AllAxioms` 表述）**：已在 PR 正文订正 `IsDualDecomp` / `ReaderMirrorEquiv` / `readerVector` / `agreementRow` / `RowMin` 分类、候选指针范围、首轮与返修名称检查读数及 `AllAxioms.lean` 内容；并在 `DirectionReadersDefs.lean` 现行 `:78-108`（C3 至 C7 独立候选文档串）追加指向模块头五条主干组合定理的说明。四个简称失败处（`DirectionReadersDefs.lean` 原 `:322` -> 现 `:328` `exit`、`DirectionReadersReachability.lean:68` `completed`、`DirectionReadersReachability.lean` 原 `:755` -> 现 `:756` `u.dir`、`DirectionReadersStructure.lean` 的歧义 `dir_flip_inj`：原名见现行第 93 行，入库全名及主干等价式见第 94 行）分别改为 `Seg.exit`（并同步改 `Seg.entry`）、`StageLedger.completed`、`Seg.dir`、`Chan.Proofs.DirectionReadersStructure.dir_flip_inj`，重跑全限定名 126 项与简称 126 项检查均为 0 失败（退出码 0）。
+ 8. **阻塞项 8（主干重叠对照）**：`DirectionReadersStructure.lean` 原 r1 `:88-94`（现行 `:90-95`）改为写明公开 `dir_flip_flip` 与测试道私有 `flip_flip` 同题异名，`dir_flip_inj` 取主干等价式的 `.mp`；PR 正文重叠对照表补全 `extendsWith` / `zZone_hull`、私有与公开区分、`RealEndpoints` 粗化引理与层对齐复用、`Fm10bExpandBranch` 与 `CanonicalTower.win_fields` 窗口重叠、`Closeout2320Witnesses.mkStepSeg` / 造路径夹具及 `oscillationWithDir` / `firstPointWithConnectorDir` 特例关系。
+ 9. **阻塞项 9（适配改动清单与来源纠偏）**：已在 PR 正文「全部适配改动清单」补全 `Probe.lean:30` `tj`、`mkFPDecomp9` 推广与归并、各类夹具与诊断辅助改名/归并/移出、节变量与资源选项适配及 `min_base_len_oscillation_nine` 仅改所调下界引理名，并明列保留的 25 条私有引理。
+ 10. **阻塞项 10（未核实边界）**：已在 PR 正文「未做与未核实事项」按核验口径改写。
+@@ -296,8 +296,8 @@
+ 
+ 在 12 个新增文件的全部模块头与文档串中逐一排查限定词及定理外数字/真值声称，另改以下行（现行行号）：
+ 
+-- `DirectionReadersDefs.lean:42,358`：`c9_implies_c8` 说明补充 `P : Type` 限定，将「合法分解」收紧为「分解」以避免与 `ValidDecomp` 混淆。
+-- `DirectionReadersStructure.lean:39,381-382,452-453,524,545-546,741`：模块头「相邻两段」收紧为「相邻两有效段」；`firstPointWith_mirror`、`firstPointNoConnDir_mirror`、`c9_mirror` 文档串补齐「两侧力度在对应分解、对偶中枢和相同下标上相等」前提；`net_mirror` 与 `c9_mirror` 补齐 `P : Type` 限定；`agreement_exactRow` 区分定理自身 `a ≠ b` 条件与经塔提取偶数块背景。
++- `DirectionReadersDefs.lean:42,358`：`c9_implies_c8` 说明补充 `P : Type` 限定，明确量化任意 `Decomposition`，不另加 `ValidDecomp` 前提。
++- `DirectionReadersStructure.lean:39,381-382,452-453,524,545-546,741`：模块头「相邻两段」收紧为「相邻两有效段」；`firstPointWith_mirror`、`firstPointNoConnDir_mirror`、`c9_mirror` 文档串补齐「两侧力度在对应分解、对偶中枢和相同下标上相等」前提；`net_mirror` 与 `c9_mirror` 补齐 `P : Type` 限定；`agreement_exactRow` 只假设起笔和收笔均有值，同时覆盖 `a = b` 与 `a ≠ b`；第 741 行只在 `a ≠ b` 的子情形解释 C4、C5、C6，经塔提取的有效偶数块是该子情形的一例。
+ - `DirectionReadersReachability.lean:120-121`：`sameLevelSearchLead1_firstPoint_false` 同步按「若最早种子始于 `s`，该完成块终止于 `s + 3`」写法补全。
+ - `DirectionReadersCoupling.lean:16,86`：`firstPoint_buy_sell_disjoint` 将「单一离开读取器下」收紧为与签名一致的「同一组离开与连接读取器及力度判定下」。
+ - `Fm2555StructureWitnesses.lean:388-389,429-430`：`depth0_flat_price_ne_open` 与 `odd5_zigzag_lead_price_opp_open` 区分构造输入参数与定理合取项实际核验内容。
+@@ -311,7 +311,7 @@
+ 
+ - 剥除全部 Lean 行注释与嵌套块注释/文档串后，最终头 `027f207bdb0f78ee78cba0904287a7d8a34bcb46` 的 12 个新增文件与第一轮头 `e456bf6dbaeb4e95e6dfeaccd9ac5b151faf9bb2` 逐字相同（12/12 SHA-256 匹配），且相对新基线 `92813154b5a82427a9604cb2ee24a1e4dbe33925` 仅包含此 12 个文件。
+ - 返修提交：`67f766b0ade570bd85369203908e75318a83a669`
+-- 追平主干基线：`92813154b5a82427a9604cb2ee24a1e4dbe33925`（合并提交，未变基）
++- 追平主干基线：`92813154b5a82427a9604cb2ee24a1e4dbe33925`（以合并提交 `027f207b` 追平单亲主干提交 `92813154`，未变基）
+ - 最终头：`027f207bdb0f78ee78cba0904287a7d8a34bcb46`
+ - 相对最终基线的稳定补丁号（`git diff 92813154b5a82427a9604cb2ee24a1e4dbe33925 027f207bdb0f78ee78cba0904287a7d8a34bcb46 | git patch-id --stable`）：`b8eb48d0c265c89959438a9f98d2283dcf1feeda`
+ - 七步闸门运行环境：OrbStack Linux，基线受信 `run.py`（blob `d369ce6938e0c117e27c57f63c84d4e900feab97`），依赖缓存独占写时复制副本，总退出码 `0`（`FM RESULT GREEN 七步全绿`），以下七步读数均出自最终头 `027f207bdb0f78ee78cba0904287a7d8a34bcb46` 同一次运行 `gate.log`：
+@@ -326,5 +326,16 @@
+ | 6 build | GREEN，90.9s | `lake build --wfail` 完成 3798 个任务；127 个模块都有产物，`.lake` 全部目录项合乎形状表 |
+ | 7 env | GREEN，6.8s | 127 个模块，3564 条锁行，声明锁零差分 |
+ 
+-作者模型：gemini-4-neon。
++## 第二轮核验与返修（主控 Claude Fable 5.2 补记）
+ 
++- 上一节里的「最终头」指作者返修后的头 `027f207bdb0f78ee78cba0904287a7d8a34bcb46`。
++- 第二轮非作者核验（`gpt-6.2-astra`）在该头（基线 `92813154b5a82427a9604cb2ee24a1e4dbe33925`）上给出 `BLOCK`：89 条公开定理与见证、4 个帧定义保真；独立脚本确认 12 个文件剥除行注释、块注释与文档串后与首轮头逐字节相等；独立重做合并所得树与该头相同；七步闸门在独占依赖副本上全绿（127 个模块，3798 个任务，3564 条锁行，零差分）；独审另在该头实跑 126 项全名与 126 项简称检查，均退出 0。阻塞项八处，三处在源码文档串，五处在本正文。记录在分支 `wip/fm-pre-research-mirror` 提交 `d9195ed543609df88c5899e1baed0113b75e423b` 的 `pre-research/fm-pre-verify-2576-r2/`。
++- 源码三处（主控，提交 `3c5aaef0a1008aedd2d4b403cdf5f78387840d69`，只改文档串与模块头）：
++  1. `DirectionReadersStructure.lean` 模块头：读取器等变是各镜像定理采用的充分假设，原写「需要」「只需」不实。核验者给了 Lean 反例：读取器在界外不等变，震荡信号仍对所有镜像分解、侧别与切点等变。
++  2. `dir_flip_inj` 文档串：来源改写为研究稿原名 `Research2555.Structure.dir_flip_inj`，不再把入库名当作原稿名。
++  3. `Fm2555JoinedFrameWitnesses`、`Fm2555TrendReachabilityWitnesses`、`Fm2555OscReachabilityWitnesses`：塔的总深度与所取分解的深度分开说，「深度 1 规范塔」改为「规范塔的深度 1 分解」（两座 79 段塔的切行数是 2，所取分解的深度是 1）。
++- 本正文五处与两条备注：性能读数的统计范围与运行头（Linux 表内最高值与整次构建最高值分开；macOS 与名称检查是提交前在返修工作区的运行，日志不记录运行头）；`win_start_stop` 的行号；`probe_osc_grids` 与 `extra_sellAbsent` 不调用 10 段定理；公理汇总里两个帧的入库名；首轮备注不计入阻塞原因；`agreement_exactRow` 的前提。均已按核验给的文字订正。
++- 现头 `3c5aaef0a1008aedd2d4b403cdf5f78387840d69`（在 `027f207bdb0f78ee78cba0904287a7d8a34bcb46` 之上追加一个只改文档串的提交），基线仍为 `92813154b5a82427a9604cb2ee24a1e4dbe33925`，相对基线仍是同 12 个文件，`git patch-id --stable` 为 `35d7c79b57050de3cdf0e598118c0d1c8dd08083`。现头的七步闸门由第三轮非作者核验重跑。
++
++作者模型：gemini-4-neon（第二轮返修提交与本节由主控 Claude Fable 5.2 所作）。
++
