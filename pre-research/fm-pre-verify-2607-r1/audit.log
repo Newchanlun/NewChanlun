@@ -1,0 +1,37 @@
+浅克隆 false
+M	.github/devskim-reviewed-1488.json
+A	formal_math/Chan/Defs/Signal/Rhythm.lean
+M	formal_math/HISTORY.md
+M	formal_math/formalization.yaml
+M	formal_math/statement-lock.json
+1	1	.github/devskim-reviewed-1488.json
+86	0	formal_math/Chan/Defs/Signal/Rhythm.lean
+1	1	formal_math/HISTORY.md
+2	1	formal_math/formalization.yaml
+64	0	formal_math/statement-lock.json
+cadf70d365f7339aad2796791cb2207204f58e2f 0000000000000000000000000000000000000000
+合并基点 703d9e2c18c6b604016e41f6fcc149f0f4abe38e
+31444e8cde4f5d4ffff422545ee134df4a89469e 077bc075046cd6fdb54267dd9ef9cded3b31e7ea 703d9e2c18c6b604016e41f6fcc149f0f4abe38e 47cf49c84d81ff8fc1a7a5d9a0a9df5dc5999701
+077bc075046cd6fdb54267dd9ef9cded3b31e7ea 5a6ab76810cb223acaecc37c12d44b7bb241a74c 2e768cfac2089cc7e28e66a83fcd1513416839de
+自动合并树 47cf49c84d81ff8fc1a7a5d9a0a9df5dc5999701
+引文包根提交 33beaa8cff286eb555e4b0421f9ed602b04b5098
+引文包 100644 blob 8cdc14fcf5783386d38b76e0b3dc73ad30d7608c	pack/w3-sm/PACK.md
+孤立分支 w3-sm 33beaa8cff286eb555e4b0421f9ed602b04b5098
+与基线有公共祖先 False
+孤立分支 w3-stmts 777e7bb5ec5787b9c56178b63f0b127e2d551997
+与基线有公共祖先 False
+封闸稿、候选 SHA-256 375af84a0ecdcc0e62294e8e2f91cb08e6a7e39438ac1c1f01535bdd679d3c5c 375af84a0ecdcc0e62294e8e2f91cb08e6a7e39438ac1c1f01535bdd679d3c5c 字节相同 True
+源码行数 86 导入 ['public import Chan.Defs.Signal.Points']
+禁用构造命中 []
+声明锁 3564 3628 旧删 0 旧改 0 新增 64
+分组 [('ConstructionOutcome', 23), ('Rhythm', 23), ('constructionOutcome?', 6), ('inConstruction', 1), ('instDecidableEqConstructionOutcome', 3), ('instDecidableEqRhythm', 3), ('rhythmAt?', 5)] 超界 0
+基线、候选按键排序且规范编码 True True
+锁原件与登记摘要 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca 7e6ca09dcfe3bf4fa0dac83926b66b4f4cddcd28e782237681a22ea22461f9ca 登记结果数 3628
+除此项其余清单有无变动 False 其他文件项数 48
+YAML 有差的条目 ['B-27']
+B-27 有差的字段 ['history_revision', 'target_modules']
+模块列表 ['Chan.Defs.Glossary', '#2323'] ['Chan.Defs.Glossary', 'Chan.Defs.Signal.Rhythm', '#2323']
+B-26 基线 去反引号相等 True
+B-27 基线 去反引号相等 True
+B-26 候选 去反引号相等 True
+B-27 候选 去反引号相等 True

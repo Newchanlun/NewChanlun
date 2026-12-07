@@ -1,0 +1,14 @@
+703d9e2c18c6b604016e41f6fcc149f0f4abe38e proof(formal_math): #2590 #2591 #2592 #2593 公共底座 M0 至 M4 的基础定理（133 条） (#2600)
+
+A	formal_math/Chan/Proofs/CutChainBasics.lean
+A	formal_math/Chan/Proofs/HistoryBasics.lean
+A	formal_math/Chan/Proofs/OrderIntervals.lean
+A	formal_math/Chan/Proofs/SymmetryBasics.lean
+A	formal_math/ChanTest/OrderIntervalsWitnesses.lean
+7ae963dcd9ab9646f3bdb72b281fa17430d88ab5 c53ec011704d22115c90d7bd335afb774d189eae
+2	2	formal_math/HISTORY.md
+2	2	formal_math/formalization.yaml
+3	0	formal_math/Chan/Defs/Signal/Points.lean
+2	2	formal_math/HISTORY.md
+2	2	formal_math/formalization.yaml
+1d77cedf1acf9342c5138cb3cf14e097ec3450a5 0000000000000000000000000000000000000000
