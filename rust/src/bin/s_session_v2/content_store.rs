@@ -1131,7 +1131,7 @@ pub(super) struct TxMaterialStore<'a, 'conn> {
     tx: &'a mut Transaction<'conn>,
     gate: WritePreservationGate,
     bypass_read_cache: bool,
-    frames: std::collections::HashMap<NodeDigest, (u8, Vec<u8>)>,
+    frames: hashbrown::HashMap<NodeDigest, (u8, Vec<u8>), DigestBuildHasher>,
     bytes: usize,
 }
 
@@ -1144,7 +1144,7 @@ impl<'a, 'conn> TxMaterialStore<'a, 'conn> {
             tx,
             gate,
             bypass_read_cache: false,
-            frames: std::collections::HashMap::new(),
+            frames: hashbrown::HashMap::with_hasher(DigestBuildHasher::default()),
             bytes: 0,
         })
     }

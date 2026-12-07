@@ -1470,6 +1470,60 @@ fn at_cut_projected_bound_with_cache(
     Ok((collect(active)?, collect(dead)?, collect(births)?))
 }
 
+#[cfg(feature = "s_incremental")]
+fn at_cut_plan_reuse_births(
+    s: &mut (impl CodecStore + ?Sized),
+    layout: Layout,
+    index: &[Entry],
+    g: i64,
+) -> Result<(Built, Built, Built), String> {
+    let mut active = bj::new_work(None);
+    let mut dead = bj::new_work(None);
+    for (ordinal, e) in index.iter().enumerate().filter(|(_, e)| {
+        e.life.first_known_generation <= g && e.life.withdrawn_generation.is_none_or(|d| d > g)
+    }) {
+        active.try_push((ordinal, e)).map_err(err)?;
+    }
+    for (ordinal, e) in index
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.life.withdrawn_generation.is_some_and(|d| d <= g))
+    {
+        dead.try_push((ordinal, e)).map_err(err)?;
+    }
+    check_public_ranks(layout, dead.iter().map(|m| m.1), true)?;
+    active.sort_unstable_by(|a, b| public_ordering(layout, a.1, b.1, false).then(a.0.cmp(&b.0)));
+    dead.sort_unstable_by(|a, b| public_ordering(layout, a.1, b.1, true).then(a.0.cmp(&b.0)));
+    let mut births = bj::new_work(None);
+    for (ordinal, e) in index
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.life.first_known_generation == g)
+    {
+        births.try_push((ordinal, e)).map_err(err)?;
+    }
+    let mut collect = |items: sc::CodecVec<(usize, &Entry)>| -> Result<Built, String> {
+        let mut refs = bj::new_work(None);
+        for (_ordinal, e) in items {
+            let life = effective_life(e, g)?;
+            object_records::validate_life_view(life, g, e.id.as_str()).map_err(err)?;
+            let wire = if life.withdrawn_generation.is_none()
+                && ((e.life.first_known_generation < g
+                    && matches!(e.life.view().batch, BatchView::Existing(_)))
+                    || (e.life.first_known_generation == g
+                        && matches!(e.life.view().batch, BatchView::CurrentBatch)))
+            {
+                s.native_ref_clone(&e.birth_wire).map_err(err)?
+            } else {
+                wire_at(s, e, g)?
+            };
+            refs.try_push(wire).map_err(err)?;
+        }
+        array(s, &refs)
+    };
+    Ok((collect(active)?, collect(dead)?, collect(births)?))
+}
+
 /// 测试入口：布局取当前写者规则串，与 fixture 库 init 写入的 meta 同源。
 #[cfg(test)]
 pub(super) fn plan(
@@ -1559,6 +1613,31 @@ pub(super) fn plan_from_candidates(
     new: sc::CodecVec<Entry>,
     old: &[Entry],
     g: i64,
+) -> Result<Plan, String> {
+    plan_from_candidates_inner(s, layout, new, old, g, false)
+}
+
+#[cfg(feature = "s_incremental")]
+pub(super) fn plan_from_audited_candidates(
+    s: &mut (impl CodecStore + ?Sized),
+    layout: Layout,
+    new: sc::CodecVec<Entry>,
+    old: &[Entry],
+    g: i64,
+) -> Result<Plan, String> {
+    let reuse_births = s.allow_verified_read_dedupe()
+        && s.allocation_budget().is_none()
+        && s.codec_work().is_none();
+    plan_from_candidates_inner(s, layout, new, old, g, reuse_births)
+}
+
+fn plan_from_candidates_inner(
+    s: &mut (impl CodecStore + ?Sized),
+    layout: Layout,
+    new: sc::CodecVec<Entry>,
+    old: &[Entry],
+    g: i64,
+    reuse_births: bool,
 ) -> Result<Plan, String> {
     let mut ids = NativeTree::default();
     for e in &new {
@@ -1670,7 +1749,17 @@ pub(super) fn plan_from_candidates(
     }
     let withdrawals = withdrawals.finish();
     let replaces = replaces.finish();
-    let (active, withdrawn, upserts) = at_cut(s, layout, &index, g)?;
+    #[cfg(feature = "s_incremental")]
+    let (active, withdrawn, upserts) = if reuse_births && s.allow_verified_read_dedupe() {
+        at_cut_plan_reuse_births(s, layout, &index, g)?
+    } else {
+        at_cut(s, layout, &index, g)?
+    };
+    #[cfg(not(feature = "s_incremental"))]
+    let (active, withdrawn, upserts) = {
+        let _ = reuse_births;
+        at_cut(s, layout, &index, g)?
+    };
     Ok(Plan {
         generation: g,
         index,
@@ -6569,6 +6658,164 @@ mod tests {
         let new = at_cut_projected_bound(&mut nodes, Layout::Sorted, &entries, 1, None, None, true)
             .unwrap_err();
         assert_eq!(new, old);
+    }
+
+    #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
+    #[test]
+    fn plan_from_audited_candidates_matches_full_plan_and_respects_dedupe_gate() {
+        struct DedupeToggleStore {
+            inner: sc::MemoryNodes,
+            allow_dedupe: bool,
+        }
+        impl sc::NodeSource for DedupeToggleStore {
+            fn allow_verified_read_dedupe(&self) -> bool {
+                self.allow_dedupe
+            }
+            fn read(&mut self, digest: &NodeDigest) -> Result<sc::NodeRead, sc::CodecError> {
+                self.inner.read(digest)
+            }
+            fn checked_read(
+                &mut self,
+                digest: &NodeDigest,
+            ) -> Result<Option<sc::job::CheckedFrame>, sc::CodecError> {
+                self.inner.checked_read(digest)
+            }
+        }
+        impl sc::NodeSink for DedupeToggleStore {
+            fn put(
+                &mut self,
+                digest: NodeDigest,
+                tag: u8,
+                body: &[u8],
+            ) -> Result<(), sc::CodecError> {
+                self.inner.put(digest, tag, body)
+            }
+        }
+        let (nodes, entries) = projection_fixture();
+        let old: Vec<Entry> = entries
+            .iter()
+            .map(|e| e.try_clone_admitted(&nodes).unwrap())
+            .collect();
+        let mut base_store = DedupeToggleStore {
+            inner: nodes.clone(),
+            allow_dedupe: true,
+        };
+        let mut candidates = bj::new_work(None);
+        {
+            let store: &mut dyn sc::NodeStore = &mut base_store;
+            // Carry over 4 of the 5 active gen<=3 entries unchanged; omit "typed-a" so it is withdrawn at g=4.
+            for e in entries
+                .iter()
+                .filter(|e| e.life.withdrawn_generation.is_none() && e.id.as_str() != "typed-a")
+            {
+                candidates
+                    .try_push(e.try_clone_admitted(store).unwrap())
+                    .unwrap();
+            }
+            // Add one new gen-4 birth with BatchOwner::CurrentBatch.
+            let mut born = entries
+                .iter()
+                .find(|e| e.id.as_str() == "typed-a")
+                .unwrap()
+                .try_clone_admitted(store)
+                .unwrap();
+            born.id = "typed-gen4".into();
+            born.slot = Slot::Typed {
+                kind: "typed".into(),
+                fact_key: "typed-gen4".into(),
+            };
+            born.life = LifeOwner {
+                first_known_generation: 4,
+                first_known_cut: "cut-4".into(),
+                published_generation: 4,
+                withdrawn_generation: None,
+                withdrawal_reason: None,
+                superseded_by: None,
+                batch: BatchOwner::CurrentBatch,
+            };
+            let wire_val = json!({
+                "object_id":"typed-gen4","object_revision":"1","kind":"typed",
+                "batch_id":"batch3-placeholder","input_refs":[],"source_coords":[],
+                "first_known_generation":"4","first_known_cut":"cut-4",
+                "published_generation":"4","withdrawn_generation":null,
+                "withdrawal_reason":null,"superseded_by":null,"lifecycle":"active",
+                "fact_key":"typed-gen4","payload":{}
+            });
+            let wire = sc::write_json_view(store, aj::JsonView::Plain(&wire_val))
+                .unwrap()
+                .content_ref();
+            let built = object_records::reproject_stored_wire_view(
+                store,
+                (&wire).into(),
+                born.life.view(),
+                4,
+            )
+            .unwrap();
+            born.birth_wire = built_ref(store, &built).unwrap();
+            candidates.try_push(born).unwrap();
+        }
+        let clone_candidates = |src: &sc::CodecVec<Entry>, s: &sc::MemoryNodes| {
+            let mut out = bj::new_work(None);
+            for e in src {
+                out.try_push(e.try_clone_admitted(s).unwrap()).unwrap();
+            }
+            out
+        };
+        let mut expected_store = DedupeToggleStore {
+            inner: base_store.inner.clone(),
+            allow_dedupe: true,
+        };
+        WIRE_PROJECTIONS.with(|v| v.set(0));
+        let expected = plan_from_candidates(
+            &mut expected_store as &mut dyn sc::NodeStore,
+            Layout::Sorted,
+            clone_candidates(&candidates, &base_store.inner),
+            &old,
+            4,
+        )
+        .unwrap();
+        let expected_wires = WIRE_PROJECTIONS.with(|v| v.get());
+
+        let mut fast_store = DedupeToggleStore {
+            inner: base_store.inner.clone(),
+            allow_dedupe: true,
+        };
+        WIRE_PROJECTIONS.with(|v| v.set(0));
+        let fast = plan_from_audited_candidates(
+            &mut fast_store as &mut dyn sc::NodeStore,
+            Layout::Sorted,
+            clone_candidates(&candidates, &base_store.inner),
+            &old,
+            4,
+        )
+        .unwrap();
+        let fast_wires = WIRE_PROJECTIONS.with(|v| v.get());
+        assert_eq!(fast.active, expected.active);
+        assert_eq!(fast.withdrawn, expected.withdrawn);
+        assert_eq!(fast.upserts, expected.upserts);
+        // Audited reuse skips wire_at for every active and birth entry, projecting only withdrawn entries.
+        assert_eq!(expected_wires, 9);
+        assert_eq!(fast_wires as u64, fast.withdrawn.extent.unwrap());
+        assert!(fast_wires < expected_wires);
+
+        let mut fallback_store = DedupeToggleStore {
+            inner: base_store.inner,
+            allow_dedupe: false,
+        };
+        WIRE_PROJECTIONS.with(|v| v.set(0));
+        let fallback = plan_from_audited_candidates(
+            &mut fallback_store as &mut dyn sc::NodeStore,
+            Layout::Sorted,
+            candidates,
+            &old,
+            4,
+        )
+        .unwrap();
+        assert_eq!(fallback.active, expected.active);
+        assert_eq!(fallback.withdrawn, expected.withdrawn);
+        assert_eq!(fallback.upserts, expected.upserts);
+        assert_eq!(WIRE_PROJECTIONS.with(|v| v.get()), expected_wires);
     }
 
     #[cfg(feature = "s_incremental")]
