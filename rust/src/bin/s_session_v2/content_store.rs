@@ -1787,6 +1787,10 @@ impl<'s> ReadSnapshot<'s> {
     pub(super) fn reads(&self, tx: &Transaction<'_>) -> bool {
         std::ptr::eq(self.tx, tx)
     }
+    #[cfg(test)]
+    pub(crate) fn cached_frame_count(&self) -> usize {
+        self.frames.borrow().frames.len()
+    }
     /// 本作用域的节点读者，共用本快照的已核原件表。
     pub(super) fn store(&self) -> Result<ReadStore<'_>, CodecError> {
         ensure_format(self.tx)?;
@@ -2112,27 +2116,42 @@ impl<'a> ReadStore<'a> {
         })
     }
 
-    /// 仅由同事务 AuditMaterialSource 的 observed 路径调用：先取原件（含 SnapshotFrames 命中），
-    /// 再按顺序执行 prepare + 单次 F；冷读通过后仍回填 SnapshotFrames，避免超 65536 节点时退回 SQL。
+    /// 仅由同事务 AuditMaterialSource 的 observed 路径调用：SnapshotFrames 非空时先查溢出表，
+    /// 再按顺序执行 prepare + 单次 F；返回 `(frame, from_snapshot_frames)`。
+    /// 仅 SQL 冷读且主池存不下时由调用方经 `keep_snapshot_frame` 溢出登记，避免双写与重复回填。
     pub(crate) fn checked_read_observed_with_frames(
         &mut self,
         digest: &NodeDigest,
         prepare: &mut dyn FnMut() -> Result<(), CodecError>,
-    ) -> Result<Option<s_content::job::CheckedFrame>, CodecError> {
-        if let Some(frame) = self.frames().as_mut().and_then(|f| f.get_shared(digest)) {
-            let (tag, body) = (frame.tag(), frame.body().to_vec());
-            prepare()?;
-            return s_content::job::CheckedFrame::checked(digest, tag, body).map(Some);
+    ) -> Result<Option<(s_content::job::CheckedFrame, bool)>, CodecError> {
+        if self
+            .frames
+            .is_some_and(|cell| !cell.borrow().frames.is_empty())
+        {
+            if let Some(frame) = self.frames().as_mut().and_then(|f| f.get_shared(digest)) {
+                let (tag, body) = (frame.tag(), frame.body().to_vec());
+                prepare()?;
+                return s_content::job::CheckedFrame::checked(digest, tag, body)
+                    .map(|f| Some((f, true)));
+            }
         }
         let Some((tag, body)) = read_material(self.conn, digest)? else {
             return Ok(None);
         };
         prepare()?;
         let frame = s_content::job::CheckedFrame::checked(digest, tag, body)?;
+        Ok(Some((frame, false)))
+    }
+
+    /// 仅由 AuditMaterialSource 在主原件池溢出时调用，按同快照纪元门溢出回填 SnapshotFrames。
+    pub(crate) fn keep_snapshot_frame(
+        &mut self,
+        digest: &NodeDigest,
+        frame: &s_content::job::CheckedFrame,
+    ) {
         if let Some(mut frames) = self.frames() {
-            frames.keep(digest, &frame);
+            frames.keep(digest, frame);
         }
-        Ok(Some(frame))
     }
 
     /// 仅完整 audit 的无计费分支显式启用；局部素材随 reader 销毁。

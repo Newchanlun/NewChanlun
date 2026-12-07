@@ -1627,22 +1627,28 @@ impl Runtime {
                 generation,
             )?
         } else {
-            object_index::plan_for_layout(
+            let candidates =
+                object_index::collect_candidates_for_layout(store, &generated.objects, generation)?;
+            object_index::plan_from_audited_candidates(
                 store,
                 layout,
-                &generated.objects,
+                candidates,
                 &audited.objects,
                 generation,
             )?
         };
         #[cfg(not(feature = "s_incremental"))]
-        let objects = object_index::plan_for_layout(
-            store,
-            layout,
-            &generated.objects,
-            &audited.objects,
-            generation,
-        )?;
+        let objects = {
+            let candidates =
+                object_index::collect_candidates_for_layout(store, &generated.objects, generation)?;
+            object_index::plan_from_audited_candidates(
+                store,
+                layout,
+                candidates,
+                &audited.objects,
+                generation,
+            )?
+        };
         Ok((generated, objects))
     }
     fn finish_generated_products<'raw, S: content_store::PublicMemoNodeStore>(

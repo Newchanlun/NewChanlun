@@ -1470,7 +1470,6 @@ fn at_cut_projected_bound_with_cache(
     Ok((collect(active)?, collect(dead)?, collect(births)?))
 }
 
-#[cfg(feature = "s_incremental")]
 fn at_cut_plan_reuse_births(
     s: &mut (impl CodecStore + ?Sized),
     layout: Layout,
@@ -1567,6 +1566,7 @@ pub(super) fn collect_candidates_for_layout(
     Ok(new)
 }
 /// `layout` 由调用方取自库内 meta `rule_revision`（[`Layout::of_rule`]），只定公开数组次序。
+#[cfg(test)]
 pub(super) fn plan_for_layout(
     s: &mut (impl CodecStore + ?Sized),
     layout: Layout,
@@ -1607,6 +1607,7 @@ pub(super) fn plan_native_union(
     }
     plan_from_candidates(s, layout, new, old, g)
 }
+#[cfg(any(test, feature = "s_incremental"))]
 pub(super) fn plan_from_candidates(
     s: &mut (impl CodecStore + ?Sized),
     layout: Layout,
@@ -1617,7 +1618,6 @@ pub(super) fn plan_from_candidates(
     plan_from_candidates_inner(s, layout, new, old, g, false)
 }
 
-#[cfg(feature = "s_incremental")]
 pub(super) fn plan_from_audited_candidates(
     s: &mut (impl CodecStore + ?Sized),
     layout: Layout,
@@ -1749,15 +1749,9 @@ fn plan_from_candidates_inner(
     }
     let withdrawals = withdrawals.finish();
     let replaces = replaces.finish();
-    #[cfg(feature = "s_incremental")]
     let (active, withdrawn, upserts) = if reuse_births && s.allow_verified_read_dedupe() {
         at_cut_plan_reuse_births(s, layout, &index, g)?
     } else {
-        at_cut(s, layout, &index, g)?
-    };
-    #[cfg(not(feature = "s_incremental"))]
-    let (active, withdrawn, upserts) = {
-        let _ = reuse_births;
         at_cut(s, layout, &index, g)?
     };
     Ok(Plan {
@@ -6660,7 +6654,7 @@ mod tests {
         assert_eq!(new, old);
     }
 
-    #[cfg(feature = "s_incremental")]
+    #[cfg(not(feature = "s_native_delta_subset_testonly"))]
     #[cfg(not(feature = "s_owned_lock_subset_testonly"))]
     #[test]
     fn plan_from_audited_candidates_matches_full_plan_and_respects_dedupe_gate() {

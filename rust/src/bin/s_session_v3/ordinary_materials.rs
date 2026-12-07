@@ -221,17 +221,17 @@ impl OrdinaryAuditMaterials {
         // 原件命中不意味着F/role/closure成功：每次重新执行唯一F。
         CheckedFrame::checked(digest, tag, body).map(Some)
     }
-    fn save(&mut self, digest: &NodeDigest, frame: &CheckedFrame) {
+    fn save(&mut self, digest: &NodeDigest, frame: &CheckedFrame) -> bool {
         if self.slab.is_empty() {
-            return;
+            return false;
         }
         let slot = match self.slot(digest) {
-            Ok(_) => return,
+            Ok(_) => return true,
             Err(slot) => slot,
         };
         if slot == usize::MAX || self.stats.saved_entries == self.layout.entries {
             self.stats.save_rejected_entries = self.stats.save_rejected_entries.saturating_add(1);
-            return;
+            return false;
         }
         let Some(offset) = self
             .layout
@@ -239,14 +239,14 @@ impl OrdinaryAuditMaterials {
             .checked_add(self.stats.saved_body_bytes)
         else {
             self.stats.save_rejected_bytes = self.stats.save_rejected_bytes.saturating_add(1);
-            return;
+            return false;
         };
         let Some(end) = offset
             .checked_add(frame.body().len())
             .filter(|n| *n <= self.slab.len())
         else {
             self.stats.save_rejected_bytes = self.stats.save_rejected_bytes.saturating_add(1);
-            return;
+            return false;
         };
         // 全部容量和偏移检查在写入之前；桶最后登记，不会暴露半条原件。
         let at = self.stats.saved_entries * ENTRY_BYTES;
@@ -266,6 +266,7 @@ impl OrdinaryAuditMaterials {
             .stats
             .copied_for_save
             .saturating_add(frame.body().len() as u64);
+        true
     }
 }
 impl NodeSource for AuditMaterialSource<'_, '_> {
@@ -304,13 +305,16 @@ impl NodeSource for AuditMaterialSource<'_, '_> {
             return CheckedFrame::checked(digest, tag, body).map(Some);
         }
         self.pool.stats.sql_material_reads = self.pool.stats.sql_material_reads.saturating_add(1);
-        let frame = self
+        let Some((frame, from_snapshot_frames)) = self
             .reader
-            .checked_read_observed_with_frames(digest, prepare)?;
-        if let Some(frame) = frame.as_ref() {
-            self.pool.save(digest, frame);
+            .checked_read_observed_with_frames(digest, prepare)?
+        else {
+            return Ok(None);
+        };
+        if !from_snapshot_frames && !self.pool.save(digest, &frame) {
+            self.reader.keep_snapshot_frame(digest, &frame);
         }
-        Ok(frame)
+        Ok(Some(frame))
     }
     fn checked_read_scoped(
         &mut self,
