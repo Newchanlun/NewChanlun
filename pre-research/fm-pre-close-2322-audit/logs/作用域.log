@@ -1,0 +1,1 @@
+'Audit2322.last_scope_is_singleton' depends on axioms: [propext, Classical.choice, Quot.sound]

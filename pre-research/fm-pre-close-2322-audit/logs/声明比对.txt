@@ -1,0 +1,13 @@
+158 158 148
+旧名缺失 {'Chan.Hypotheses.DivReturnsToCenterStmt'} 新名 {'Chan.Hypotheses.DivReturnsToCenterHyp'}
+同名改写 ['Chan.Defs.Dynamics.DivGeometry.leaveAt', 'Chan.Defs.Limits.CanonicalUniqueSpec', 'Chan.Defs.Limits.DecompExistsSpec', 'Chan.Defs.Dynamics.DivGeometry.trendSide', 'Chan.Defs.Dynamics.DivGeometry.consolWindowPair']
+对撞 81 Counter({'SEPARATED': 43, 'EQUIV': 31, 'UNDECIDED': 7}) 盘点 81 set()
+Chan.Proxy 0
+ChanDyn 0
+Chan.Defs.Dynamics 383
+Chan.Defs.Limits 10
+Chan.Hypotheses 122
+3c1fd5e022a34bfd9683e28a86569ad81f0b6cfa 1795825506 1795825506 docs(pack): #2322 FM-10e 零泄题盲写引文包（M16-M19a 与 M19b 模型类签名，72 条准入表硬证据 + 8 条二级旁证）
+b2bfc504fcb2a6a29c664f46c8e3f89abce65c06 1795836564 1795836564 补齐 fm10e 力度、背驰、活性与回拉模型定义草稿 (#2322)
+d722b1703fecbdcd23458f671b6831f470049904 1795837229 1795837229 fm10e blind opus: M16-M19a + M19b ChanDyn signatures (#2322)
+669f65cdb3d61e53528b421d6375777b6e68db5a 1795838331 1795838331 evidence(#2322): archive FM-10e 3rd-family collision report (gemini-4-neon-xhigh)

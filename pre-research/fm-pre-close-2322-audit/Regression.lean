@@ -1,3 +1,4 @@
+import Chan.Proofs.CleanSplitBase
 import Chan.Proxy.Macd
 import Chan.Proxy.MaArea
 import Chan.Defs.Dynamics.StructImpulse
@@ -1542,7 +1543,7 @@ theorem w30 : WellSymmetric (staticWell ⟨0,2,by decide +kernel⟩ 0 symF) := b
   by_cases h : r = 0
   · subst r; decide +kernel
   · have pos := lt_of_le_of_ne hr (Ne.symm h)
-    simp only [symF,if_neg (show ¬ 2 < 0-r by linarith),if_pos (show 0-r < 0 by linarith),if_pos (show 2 < 2+r by linarith)]
+    simp only [symF,ite_eq_right (show ¬ 2 < 0-r by linarith),ite_eq_left (show 0-r < 0 by linarith),ite_eq_left (show 2 < 2+r by linarith)]
     ring
 def tape28 : TaggedMarket := ⟨{⟨0⟩,⟨1⟩},fun t => if t=0 then [⟨⟨0⟩,.up,10,1⟩,⟨⟨1⟩,.up,11,1⟩] else [],by
   intro t e he; split at he
@@ -1789,6 +1790,76 @@ theorem w18b : let sp := {afterBridge with potential := ⟨fun _ _ => 0⟩}
                subBZ1.departureIndex? .down subBsteps = some 8 ∧
                TurnWithoutSameLevelDiv rule analyB 1 0 preBH [8,9,8] .up sp .strict = true := by decide +kernel
 
+open Chan.Defs.Dynamics.DivGeometry
+theorem w17a_literal (a : DivAnalysis rule) (h : List ℚ) (n : Nat) (d : Dir) (s : ForceSpec) (m : ForceCompareMode)
+    (ho : (a 0 h).any (fun f => observedSpan f ⟨4,7,by decide⟩) = false)
+    (hp : (a 0 (h.take 8)).any (fun f => observedSpan f ⟨4,7,by decide⟩) = false) :
+    NestedDivChain rule a n h d s m [(2,⟨4,7,by decide⟩),(0,⟨4,7,by decide⟩)] = false := by
+  simp [NestedDivChain,checkedChain,ho,hp]
+theorem w17b_literal (a : DivAnalysis rule) (h : List ℚ) (n : Nat) (d : Dir) (s : ForceSpec) (m : ForceCompareMode)
+    (ht : DivSegment rule a 1 n h d s m ⟨0,6,by decide⟩ = false) :
+    NestedDivChain rule a n h d s m [(1,⟨0,6,by decide⟩),(0,⟨4,6,by decide⟩)] = false := by
+  simp [NestedDivChain,checkedChain,ht]
+theorem w18a_literal (a : DivAnalysis rule) (h tail : List ℚ) (n : Nat) (d : Dir) (s : ForceSpec) (m : ForceCompareMode)
+    (g : DivFrame rule 1 (h++tail)) (hg : a 1 (h++tail) = some g) (ho : oldTrend? g.stage d 4 = none) :
+    SmallDivTriggersBigTurn rule a 0 1 n 4 h tail d s m = false := by
+  cases hs : a 0 (h++tail) <;> simp [SmallDivTriggersBigTurn,hg,hs,ho]
+theorem w23_global_unbounded_fails : ¬UnboundedWeakSafetySpec rule w23Read w23Buy := by
+  intro safe
+  let x : Nat → ℚ := fun t => ([10,6,8,5,7] : List ℚ).getD t 0
+  have hb : w23Buy (w23Read 0 (prefixOf x 1)).val := by rfl
+  have hz : w23Z ∈ (w23Read 0 (prefixOf x 5)).val.ledger.centers := by decide +kernel
+  obtain ⟨t,ht,hx⟩ := safe x 0 0 4 (by decide) hb ⟨w23Z,hz,by decide +kernel,by decide +kernel⟩
+  by_cases hs : t < 5
+  · have small : ∀ j : Fin 5, 0 < j.val → x j.val < x 0 := by decide +kernel
+    exact (not_le_of_gt (small ⟨t,hs⟩ ht)) hx
+  · have hl : ([10,6,8,5,7] : List ℚ)[t]? = none := List.getElem?_eq_none_iff.mpr (by change 5 ≤ t; omega)
+    change (10 : ℚ) ≤ ([10,6,8,5,7] : List ℚ).getD t 0 at hx
+    simp [List.getD_eq_getElem?_getD,hl] at hx
+    norm_num at hx
 end Paper
 
+namespace Ties
+open Chan.Proofs.CanonicalTower Chan.Proofs.CleanSplit
+def rankFn {P : Type} [LinearOrder P] (xs : List (Seg P)) (i j : Nat) : Option Nat :=
+  if i = 0 ∧ (j = 3 ∨ j = 4) ∧ j ≤ xs.length ∧ CanSeedCenter xs 0 then some 1 else none
+def r : BlockRule.{0} where
+  rank := fun _ xs _ i j => rankFn xs i j
+  confirmed := fun _ _ _ _ _ => false
+theorem laws : InterfaceLaws r := by
+  intro A B _ _ k xs ys f past i j
+  unfold checkStageInterfaceLaws
+  simp only [r,rankFn,List.length_map,canSeedCenter_mapEmb,canSeedCenter_dual]
+  by_cases hh : i = 0 ∧ (j = 3 ∨ j = 4) ∧ j ≤ xs.length ∧ CanSeedCenter xs 0
+  · obtain ⟨rfl,hj,hb,hc⟩ := hh
+    rcases hj with rfl|rfl <;> simp [hb,hc,List.range_succ]
+  · simp [hh]
+def base : AltSeq ℚ := ⟨w13aASteps,by decide +kernel⟩
+def t : LevelTower r .firstSegment base :=
+  ⟨⟨[⟨[0,3],by decide,by decide,by decide +kernel⟩],by decide +kernel⟩,by decide +kernel,by decide +kernel⟩
+theorem w20 : DecompExistsSpec r .firstSegment (fun _ => base) := by
+  intro _
+  refine ⟨t,?_,fun _ => ⟨3,[],rfl,?_⟩⟩
+  · change ValidDecomp t = true; decide +kernel
+  · change (r.rank 0 base.items [] 0 3).isSome = true; decide +kernel
+theorem w21 : ¬ CanonicalUniqueSpec r .firstSegment (fun _ => base) := by
+  intro spec
+  obtain ⟨a,_⟩ := spec laws []
+  have run := run_of_localCanonical a.val a.property.2
+  generalize heq : a.val.cuts = rows at run
+  cases run with
+  | top h => exact (by decide +kernel : r.ends 0 base.items [] 0 ≠ []) h
+  | next _ det _ =>
+    obtain ⟨_,_,walk⟩ := blocks_walk r 0 base.items det
+    cases walk with
+    | stop h => exact (by decide +kernel : r.ends 0 base.items [] 0 ≠ []) h
+    | step he _ =>
+      have h : winners r 0 base.items [] 0 = [3,4] := by decide +kernel
+      rw [h] at he
+      simp at he
+end Ties
+
+theorem w13_combined :
+    ConsolDiv witnessRule (oneFrame w13aH w13aAFrame) 0 0 w13aH .up (std 0 1 4 5 (by decide) (by decide) (by decide)) .strict = true ∧
+    ConsolDiv witnessRule (oneFrame w13bH w13bAFrame) 0 0 w13bH .up (std 2 3 4 5 (by decide) (by decide) (by decide)) .strict = true := by decide +kernel
 end Audit2322

@@ -1,0 +1,10 @@
+"MakesNewExtreme": 871 [task] 形式化实装：判定函数的 soundness 契约（buildCert 正确性已拆出为 #896）
+"checkedChain": 
+"ReturnUnderBudgetStmt": 
+"DivReachedHull": 
+"小转大" "FM": 2479 [research] FM-块极值与小转大归类; 2293 缠论纯数学核心重构（Lean 4 + Mathlib，独立包 formal_math）
+"BoundedTerminationSpec": 
+"firstPoint" "连接段": 
+"divJudge" "镜像": 
+"默认内蕴力度": 
+"FM-42": 

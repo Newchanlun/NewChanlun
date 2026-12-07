@@ -1,0 +1,36 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:935:77: error: Function expected at
+  CoarseDirPolicy
+but this term has type
+  Type
+
+Note: Expected a function because this term is being applied to the argument
+  P
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:944:11: error: Function expected at
+  CoarseDirPolicy
+but this term has type
+  Type
+
+Note: Expected a function because this term is being applied to the argument
+  P
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:2187:51: error: Function expected at
+  CoarseDirPolicy
+but this term has type
+  Type
+
+Note: Expected a function because this term is being applied to the argument
+  P
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:2194:54: error: Function expected at
+  CoarseDirPolicy
+but this term has type
+  Type
+
+Note: Expected a function because this term is being applied to the argument
+  P
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:2634:34: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Alt.Seg.mk` has 7 explicit field, but only 3 were provided
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:2642:47: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Signal.DirectedEndpoints.mk` has 6 explicit field, but only 5 were provided
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:2642:91: error: 'change' tactic failed, pattern
+  2 ≤ 6
+is not definitionally equal to target
+  2 = slopeSeg.entry ∧ 6 = slopeSeg.exit
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:2640:8: error: (kernel) declaration has metavariables 'Chan.Audit.Separation.Fm10e.sep_seg_slope_endpoints'
+/Volumes/AgentStorage/fm/tmp/fm-pre-close-2322-audit/build/Separation.lean:2649:6: error: Insufficient number of fields for `⟨...⟩` constructor: Constructor `Chan.Defs.Signal.DirectedEndpoints.mk` has 6 explicit field, but only 5 were provided

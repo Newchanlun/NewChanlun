@@ -1,0 +1,6 @@
+FM MODE baseline trusted=f6012b17cb9b1f208b95c1fd444daa80a5776e47 base=f6012b17cb9b1f208b95c1fd444daa80a5776e47 head=95f4a96454a04a70dfd2098263536bb14dac1d21 受信代码取自基线
+FM RUNNER blob=d369ce6938e0c117e27c57f63c84d4e900feab97 from=f6012b17cb9b1f208b95c1fd444daa80a5776e47:formal_math/verification/runner/run.py
+FM STEP 1 precheck GREEN 0.5s role=decl
+FM STEP 2 fetch GREEN 7.4s 受信 840 个文件，内容 82 个模块，配置取自基线，9 个依赖缓存 HEAD 匹配清单且工作树干净，核验 1519 棵 Git 树
+FM STEP 3 auditor GREEN 4.8s binary=/tmp/fm2553.wTHrDi/trusted/verification/auditor/.lake/build/bin/fm_audit sha256=f77bbec2275b612ee38f98d91f4c0e1a9cfc9f928c9cad94a716202badb11369
+FM STEP 4 headers GREEN 0.1s 82 个文件头

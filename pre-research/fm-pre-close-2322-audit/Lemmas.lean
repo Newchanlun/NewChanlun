@@ -141,9 +141,17 @@ theorem third_leg_of_observed (x : ℕ → ℚ) (z : Center ℚ) (buy N : ℕ)
   obtain ⟨j,hj,hval⟩ := List.mem_iff_getElem.mp mem
   let w := z.c.source
   change j < ((prefixOf x N).extract w.first (w.last+1)).length at hj
-  have hj' : j < w.last+1-w.first := by simpa [List.extract,len,Nat.min_eq_left (show w.last+1 ≤ N by omega)] using hj
+  have hj' : j < w.last+1-w.first := by
+    simp [List.extract,len] at hj
+    exact hj.1
+  change ∃ t, w.first ≤ t ∧ t ≤ w.last ∧ _
   refine ⟨w.first+j,by omega,by omega,?_⟩
   change ((prefixOf x N).extract w.first (w.last+1))[j] = _ at hval
   simpa [List.extract, prefixOf] using hval
 
+theorem reversed_interval_endpoint_counterexample :
+    let x : Nat → ℚ := fun t => if t = 0 then 0 else 2
+    let f := emaSeq ⟨1,by decide,by decide,.firstValue⟩ x
+    let g := emaSeq ⟨1/2,by norm_num,by norm_num,.firstValue⟩ x
+    maSignedArea f g 3 0 = 0 ∧ g 0 - g (3-1) = -(3/2 : ℚ) := by decide +kernel
 end Audit2322.Lemmas
