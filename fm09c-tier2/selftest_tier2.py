@@ -180,17 +180,54 @@ def run_suite(root):
     run("R3：044:278 不得以作者署名 266 冒充问者",
         [update_marker(r44_278, "questioner", line=266, text="缠中说禅")], 1, "作者帖头")
 
-    r46_130 = excerpt(qa, "046", 130, "qa", 124, 132,
+    r46_130 = excerpt(qa, "046", 130, "qa", 124, 130,
                       [marker("body_boundary", 36, "每日解盘(2007-04-18 15:38:33)"),
                        marker("author_byline", 124, "缠中说禅："),
                        marker("questioner", 126, "[匿名] 新浪网友"),
                        marker("answer_separator", 130, "=="),
-                       marker("next_boundary", 134, "==")],
+                       marker("next_boundary", 132, blog_line("046", 132))],
                       dict(qa["demands"][0], quote="这翻倍了，第一批都是元旦前说的"))
+    run("R4：046:130 应在新提问 132 处收尾", [r46_130])
+    r46_130_overrun = update_marker(r46_130, "next_boundary", line=134, text="==")
+    r46_130_overrun["context"]["end_line"] = 132
+    run("R4：046:130 不得把新提问 132 并入旧答语窗口", [r46_130_overrun], 1, "首个边界（第 132 行）")
+    r46_132_bad = excerpt(qa, "046", 132, "qa", 124, 132,
+                          [marker("body_boundary", 36, "每日解盘(2007-04-18 15:38:33)"),
+                           marker("author_byline", 124, "缠中说禅："),
+                           marker("questioner", 126, "[匿名] 新浪网友"),
+                           marker("answer_separator", 130, "=="),
+                           marker("next_boundary", 134, "==")],
+                          dict(qa["demands"][0], quote="缠主，现在还可以买000778吗？"))
+    run("R4：046:132 不得把读者新提问摘作旧轮作者答语", [r46_132_bad], 1, "当前问答轮")
+    r46_134_ok = excerpt(qa, "046", 134, "qa", 124, 134,
+                         [marker("body_boundary", 36, "每日解盘(2007-04-18 15:38:33)"),
+                          marker("author_byline", 124, "缠中说禅："),
+                          marker("questioner", 132, blog_line("046", 132)),
+                          marker("answer_separator", 134, "=="),
+                          marker("next_boundary", 136, blog_line("046", 136).split("[匿名]")[0].rstrip())],
+                         dict(qa["demands"][0], quote="本ID只建议在买点买股票。"))
+    run("R4：046:134 合法以 132 为新一轮问者并止于 136", [r46_134_ok])
+    run("R4：046:134 不得沿用前轮 126 读者冒充本轮问者",
+        [update_marker(r46_134_ok, "questioner", line=126, text="[匿名] 新浪网友")], 1, "当前问答轮")
     run("R3：046:130 不得以 126 行首时间戳冒充问者",
         [update_marker(r46_130, "questioner", line=126, text="2007-04-18 16:01:15")], 1, "questioner")
     run("R3：046:130 不得以 124 作者署名冒充问者",
         [update_marker(r46_130, "questioner", line=124, text="缠中说禅")], 1, "作者帖头")
+
+    # R4：087:164 日期后先放配图的独立帖标题，上下午两帖必须分开。
+    def post87(target, header, end, nb):
+        quote = blog_line("087", target).split("。")[0] + "。"
+        nb_text = "EOF" if nb > 194 else blog_line("087", nb).strip()
+        return excerpt(qa, "087", target, "commentary", header, end,
+                       [marker("post_header", header, blog_line("087", header)),
+                        marker("date", header + 2, blog_line("087", header + 2)),
+                        marker("corroboration", 174, "本ID"),
+                        marker("next_boundary", nb, nb_text)],
+                       dict(qa["demands"][0], quote=quote))
+    run("R4：087:160 上午帖应在下午带图帖 164 前收尾", [post87(160, 138, 162, 164)])
+    run("R4：087:160 不得跨过 164 延至 EOF", [post87(160, 138, 194, 195)], 1, "首个边界（第 164 行）")
+    run("R4：087:170 下午帖合法锚定 164 标题与 166 日期", [post87(170, 164, 194, 195)])
+    run("R4：087:170 不得改绑上午帖 138 标题", [post87(170, 138, 194, 195)], 1, "较近的帖头")
 
     r22_corr = next(j for j in range(675, 1, -1) if "缠中说禅" in blog_line("022", j))
     r22_684_bad = excerpt(qa, "022", 684, "qa", 676, 684,

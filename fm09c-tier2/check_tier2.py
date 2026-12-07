@@ -42,7 +42,8 @@ COMMENTARY_HEAD = re.compile(rf"每日解盘\s*{PAREN_STAMP}")
 READER_HEAD = re.compile(
     rf"(?:{STAMP}\s*)?(?:\[?匿名\]|(?!{STAMP})[^\s（(][^\s]{{0,23}}\s*{STAMP})"
 )
-RULE_PREFIX = re.compile(r"^(?:[-－=＝+＋*＊]{3,}|!\[)")
+RULE_PREFIX = re.compile(r"^[-－=＝+＋*＊]{3,}")
+DASH_TURN = re.compile(r"^[-－]{3,}\s*\S")
 SECTION_HEAD = re.compile(r"(?:#{1,6}\s+\S.*|(?:-{3,}\s*)?(?:附录|提问\s*回复|回复)[：:]?\s*-*)$")
 MARKERS = {
     "post_header", "date", "author_byline", "questioner", "answer_separator",
@@ -183,6 +184,15 @@ def reader_anchor_tail(text):
     return ""
 
 
+def dash_turn_text(text):
+    stripped = text.strip()
+    if not DASH_TURN.match(stripped) or re.fullmatch(r"[-－]+", stripped):
+        return False
+    if AUTHOR_HEAD.match(stripped) or SECTION_HEAD.fullmatch(stripped):
+        return False
+    return True
+
+
 def reader_head(source, line):
     text = source[line - 1].strip()
     if not text or post_head(source, line):
@@ -205,7 +215,7 @@ def next_boundary(source, target):
         head = AUTHOR_HEAD.match(text) or COMMENTARY_HEAD.match(text)
         if head:
             return line, head.group().lstrip("-").lstrip()
-        if post_head(source, line) or reader_head(source, line):
+        if post_head(source, line) or reader_head(source, line) or dash_turn_text(text):
             return line, text
         switches = answer_marks(text)
         if switches:
@@ -285,7 +295,8 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         require(not re.fullmatch(rf"(?:{STAMP}|{POST_STAMP_LINE})", q_line.strip()),
                 "questioner 不能使用单独的时间戳行")
         q_anchor = reader_anchor_tail(q_line) or q_line
-        require(q_anchor.startswith(question_text),
+        q_dash = re.sub(r"^[-－]{3,}\s*", "", q_line) if dash_turn_text(q_line) else ""
+        require(q_anchor.startswith(question_text) or (q_dash and q_dash.startswith(question_text)),
                 "questioner 须锚定问者起始，不能使用发言中的词")
         require(question < separator <= target, "问答锚点须按问者、分隔符、答语排列")
         marked_line = source[separator - 1]
@@ -295,10 +306,11 @@ def check_context(context, source, target, zone, after_body, body_boundary):
         readers = [
             i for i in range(enclosing_start, target + 1)
             if reader_head(source, i) or inline_reader(source[i - 1].strip())
+            or (dash_turn_text(source[i - 1]) and any(answer_marks(source[j - 1]) for j in range(enclosing_start, i)))
         ]
         require((not readers or readers[-1] == question)
                 and (readers or first == enclosing_start)
-                and not any(answer_marks(line) for line in source[separator:target]),
+                and not any(answer_marks(line) or dash_turn_text(line) for line in source[separator:target]),
                 "section_anchor 须绑定当前问答轮，不能沿用较早的问者或分隔符")
         if not readers:
             prev_sep = next((i for i in range(question - 1, enclosing_start, -1) if answer_marks(source[i - 1])), None)
@@ -328,7 +340,8 @@ def check_context(context, source, target, zone, after_body, body_boundary):
             stamp == following_text(source, first) == source[stamp_line - 1].strip()
         )
         require(inline_date or separate_date, "独立帖日期须来自帖头同行或紧随其后的独立日期行")
-        require(not any(reader_head(source, i) or inline_reader(source[i - 1].strip()) or answer_marks(source[i - 1])
+        require(not any(reader_head(source, i) or inline_reader(source[i - 1].strip())
+                        or dash_turn_text(source[i - 1]) or answer_marks(source[i - 1])
                         for i in range(first, target + 1)),
                 "section_anchor 到摘句之间不得跨入可见问答轮")
         require(stamp_line <= target, "帖头与日期须在摘句之前")
