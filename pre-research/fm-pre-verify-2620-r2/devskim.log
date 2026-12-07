@@ -1,0 +1,2 @@
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5789503Z - **SARIF findings:** `33092`
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5789846Z - **Reviewed false-positive results:** `3800` (exact identity and immutable file binding)

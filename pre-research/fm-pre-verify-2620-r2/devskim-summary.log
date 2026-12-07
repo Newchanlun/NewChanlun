@@ -1,0 +1,10 @@
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5786377Z - **GitHub Security tab:** unavailable under the current repository entitlement. The file below is an ordinary Actions artifact, **not** GitHub Code scanning.
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5787848Z - **Artifact:** `devskim-sarif` (upload outcome: `success`; retention: 14 days)
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5788360Z - **Scanner outcome:** `success`
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5788730Z - **DevSkim tool name:** `devskim` (expected: `devskim`)
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5789179Z - **DevSkim tool version:** `1.0.90+fb2d676ce4` (expected: `1.0.90+fb2d676ce4`)
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5789503Z - **SARIF findings:** `33092`
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5789846Z - **Reviewed false-positive results:** `3800` (exact identity and immutable file binding)
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5790220Z - **Baseline:** `.github/devskim-baseline.json`
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5790500Z - **Fixed since baseline: 29106 finding(s).**
+DevSkim	Enforce zero-findings gate and write summary	2026-12-07T22:46:57.5791304Z - **Gate conclusion:** PASS — scanner and artifact upload succeeded, SARIF/tool contract matched, and no findings beyond the baseline.

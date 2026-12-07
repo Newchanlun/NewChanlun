@@ -1,0 +1,11 @@
+基线、首轮、返修的父子链成立；稳定补丁号 55e80cc74ee21d2eb74adeff8a031ef6431d3086
+formal_math/HISTORY.md 原句唯一，按首轮替换句替换后整份文件与返修逐字节一致。
+formal_math/formalization.yaml 原句唯一，按首轮替换句替换后整份文件与返修逐字节一致。
+B-7 YAML 解析后与 HISTORY 正文去反引号完全相同。
+B-27 YAML 解析后与 HISTORY 正文去反引号完全相同。
+formal_math/Chan/Defs/Signal/RhythmTimeline.lean 两头同一对象 7e12a9ef4516a9c26f74222850615d75f8813722
+formal_math/statement-lock.json 两头同一对象 c8590e65bdf82c7dc735a3b60d389c1e6d612489
+.github/devskim-reviewed-1488.json 两头同一对象 b07dcd8bd59cf413a772ddd677c08279eb8a1051
+新头 numstat 与正文五行逐一相等；首轮正文的两种策略引导句已逐字替换。
+PRECHECK GREEN OK bfa12e3552f26941a7edb8b4edc5ffc0a3a0ac27 role=decl
+托管事件、基线、头、受信对象、七步、锁行数及三个检查状态均匹配。
