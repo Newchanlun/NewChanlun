@@ -1336,18 +1336,17 @@ def log_package_dir(path, first, reread, *, unavailable=False):
             snapshot_line(tag, f"{label} present mode={mode:#o} is_dir={str(is_dir).lower()} dev={dev} ino={ino}")
 
 
-def log_package_search_dir(path, first, reread, *, observed=None, unavailable=False):
+def log_package_search_dir(path, first, reread, *, observed=None, unavailable=False, partial_links=False):
     tag = "package-search-snapshot"
     diff = []
     if reread[0] is not None and first[0] != reread[0]:
         diff.append("current")
     first_links, reread_links = first[1], reread[1]
-    if isinstance(reread_links, dict):
-        links_changed = first_links != reread_links
-    else:
+    if partial_links:
         # 解析中断时，未读取的后缀不是链接消失的证据。
-        links_changed = (len(reread_links) > len(first_links)
-                         or any(old != new for old, new in zip(first_links.items(), reread_links)))
+        links_changed = first_links[:len(reread_links)] != reread_links
+    else:
+        links_changed = first_links != reread_links
     if links_changed:
         diff.append("links")
     diff.extend(["availability"] if unavailable else directory_stamp_diff(first[2], reread[2], ("dev", "ino")))
@@ -1363,7 +1362,7 @@ def log_package_search_dir(path, first, reread, *, observed=None, unavailable=Fa
         snapshot_line(tag, f"{label} {state}")
         snapshot_text(tag, label + ".current", current if current is not None else "unavailable")
         snapshot_line(tag, f"{label}.links={len(links)}")
-        for i, (link, target) in enumerate(links.items() if isinstance(links, dict) else links, 1):
+        for i, (link, target) in enumerate(links, 1):
             snapshot_text(tag, f"{label}.links.{i}.path", link)
             snapshot_text(tag, f"{label}.links.{i}.target", target)
     if observed is not None:
@@ -1493,10 +1492,10 @@ def pin_package_file(ctx, path, boundary, *, optional=False, remaining=None):
 
 
 def resolve_package_links(path, boundary, visible=None, *, read_links=None):
-    """逐段解析相对链接；给定沙箱视图时，每一跳都须可见。"""
-    links, current = {}, boundary
+    """逐段解析相对链接，按实际顺序记录每一跳；给定沙箱视图时，每一跳都须可见。"""
+    links = [] if read_links is None else read_links
+    current = boundary
     pending = deque(os.path.relpath(path, boundary).split(os.sep))
-    follow = 0
     try:
         while pending:
             part = pending.popleft()
@@ -1516,12 +1515,9 @@ def resolve_package_links(path, boundary, visible=None, *, read_links=None):
                 st = None  # 保留 Lake 尚未物化的路径；权限等其他故障不能当成非链接。
             if st is not None and stat.S_ISLNK(st.st_mode):
                 target = os.readlink(candidate)
-                if read_links is not None:
-                    read_links.append((candidate, target))
-                follow += 1
-                if os.path.isabs(target) or follow > 40:
+                links.append((candidate, target))
+                if os.path.isabs(target) or len(links) > 40:
                     raise Fault("PACKAGES", candidate, "Lake 缓存目录存在绝对链接或链接环")
-                links[candidate] = target
                 pending.extendleft(reversed(target.split(os.sep)))
             else:
                 current = candidate
@@ -1533,13 +1529,13 @@ def resolve_package_links(path, boundary, visible=None, *, read_links=None):
 def cache_directory_snapshot(path, boundary, remaining, *, previous=None):
     """记录原始路径实际经过的每一条链接，包括相对目标中的下一跳。"""
     remaining()
-    read_links = [] if previous is not None else None
+    links = []
     try:
-        current, links = resolve_package_links(path, boundary, read_links=read_links)
+        current, _ = resolve_package_links(path, boundary, read_links=links)
     except Fault:
         if previous is not None:
             # 解析失败时不复探目标；保留此前读到的每一跳，包括导致失败的目标。
-            log_package_search_dir(path, previous, (None, read_links, None), unavailable=True)
+            log_package_search_dir(path, previous, (None, links, None), unavailable=True, partial_links=True)
         raise
     try:
         try:
@@ -2231,7 +2227,7 @@ def package_source_layout(ctx, path, boundary, config_file, tracked):
         return tracked.get(rel, (None,))[0] if b".lake" not in rel.split(b"/") else None
 
     if (resolved != config or tracked_mode(raw) not in (*regular, b"120000") or
-            tracked_mode(config) not in regular or any(tracked_mode(link) != b"120000" for link in links)):
+            tracked_mode(config) not in regular or any(tracked_mode(link) != b"120000" for link, _ in links)):
         raise Fault("PACKAGES", raw, "依赖包 configFile 及链接目标必须是清单 rev 中的跟踪配置，且不在 .lake")
     if pin_package_file(ctx, raw, boundary)[0] != config:
         raise Fault("PACKAGES", raw, "依赖包 configFile 在核验期间改向")
