@@ -37,6 +37,36 @@ env -i HOME="$HOME" ELAN_HOME="$trusted_elan_home" PATH=/usr/bin:/bin \
 - 宿主 Git 命令（含预检、版本探针和取料流）均设置 `core.packedGitLimit=256m`、`pack.windowMemory=128m`、`core.deltaBaseCacheLimit=64m`。Linux 用 `/usr/bin/prlimit` 将地址空间硬限额封顶到 4 GiB，软限额取调用方已有软限额与新硬限额中的较小值；缺少工具或施加限额失败报 `GIT` 退 2，不继续无上限运行。macOS 保留 Git 内存配置与对象大小检查。解析到基线、被审或自举提交后，须先用 `cat-file --batch-check` 验明类型和大小；超过 1 MiB 即在准备阶段报 `COMMIT_LIMIT` 退 2。预检在遍历历史和读取提交正文前也核对该上限。
 - 第 3–7 步（含第 6 步探针）由运行脚本强制启用 `/usr/bin/prlimit --as/--nproc/--fsize` 和宿主 `/proc` 进程树巡检；第 6 步另设 `--nofile`。限额无法施加或核对时以 `SANDBOX` 退 2。共享宿主必须先施加覆盖整次审阅及其子进程的内存硬限额，例如示例中由 `guard.sh` 设置的 cgroup v2 `memory.max`，或使用有独立整任务内存硬限额的 VM／容器。单进程 `RLIMIT_AS` 和每 0.2 秒采样不能防止采样之间的瞬时宿主 OOM。第 3–7 步须使用支持 `--add-seccomp-fd` 与 `--disable-userns` 的 bubblewrap，以及 Linux x86_64 或 aarch64；第 6 步还须能通过 util-linux `unshare -U -r -m` 创建私有挂载命名空间并挂载 tmpfs。
 
+### Mac 并行闸门：依赖副本放在 Orb 原生文件系统（#2579）
+
+金源缓存必须保持只读（例如 `/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0`）。每个任务都从金源派生自己的 `packages`；不得共享可写缓存、跨任务复用同一挂载副本，或用符号链接回指金源。
+
+#2579 的 Mac + Orb 并发实测中，经 virtiofs 共用只读金源的三路闸门全部在第 5 步报 `PACKAGES`，命中 batteries 的搜索目录快照检查。各用独占 APFS `cp -cpR` 克隆、仍经 virtiofs 挂入 Orb 时，至少两路也在第 5 步报 `PACKAGES`，这次命中 `Mathlib/Algebra/BigOperators/Fin.olean` 的文件快照检查。两份文件在故障后从 macOS 与金源做 `cmp` 都退出 0；宿主上读到相同字节，仍不足以保证跨挂载的并发快照复核通过。
+
+- **并行七步闸门**：每路在 Orb 原生文件系统（如 Btrfs 上的 `/var/tmp`）单独准备副本，把它的真实目录传给 `--packages`，并与检出、闸门工作目录分开。跨文件系统从金源用 `cp -a`；已有同一 Btrfs 上的只读种子时，可用 `cp -a --reflink=always` 各派生一份。闸门退出并保存日志后，及时清理本任务的副本。
+- **只能用宿主机挂载目录**：即使已做 APFS 独占克隆，也要串行运行 `run.py`。不要并行跑多个闸门，也不要同时用普通构建更新闸门的副本。
+- **普通构建**：让本任务的 `formal_math/.lake/packages` 解析到独占副本。`scripts/fm_env.sh` 可以把 `.lake` 链接到任务专属的外置目录；仍须核对它没有经 `packages` 或 `mathlib` 再链回共享金源。若旧路径指向共享源或缓存来路不明，换一个干净检出和独占目录。
+
+下面从 Orb 内为一次闸门准备副本。普通构建改在实际构建环境中核对入口 `"$checkout/formal_math/.lake/packages"`，并将 `packages` 设为预先分配的独占副本路径。
+
+```sh
+gold=/Volumes/AgentStorage/fm/cache-2579/golden-packages-v4.36.0
+task_dir=$(mktemp -d /var/tmp/fm-packages.XXXXXX) || exit 1
+packages="$task_dir/packages"
+cp -a "$gold" "$packages" || exit 1
+
+# 闸门传 --packages "$packages"；普通构建从 formal_math/ 检查实际入口。
+entry="$packages"                    # 七步闸门
+# entry="$checkout/formal_math/.lake/packages"  # 普通构建，checkout 是本任务检出
+test -d "$entry/mathlib" || exit 1
+test "$(realpath "$entry")" = "$packages" || exit 1
+test "$(realpath "$entry/mathlib")" = "$packages/mathlib" || exit 1
+```
+
+在实际运行环境中执行这两条 `realpath`（用 Orb 跑闸门就在 Orb 内核对）。两处都必须落在任务自己的目录；副本内部也不得保留指回共享源的链接。若核对失败，停止并重新准备副本，不改共享源的权限或内容。
+
+普通构建若要更新依赖，而复制保留了金源的只读权限，核对通过后仅给副本的目录和普通文件恢复属主写权限：`find "$packages" \( -type d -o -type f \) -exec chmod u+w {} +`。这条命令不跟随符号链接。
+
 ### 受信代码从哪个提交来
 
 - 默认取自**基线提交**：运行脚本、预检、审计程序包都要在基线的 `formal_math/verification/` 里。
@@ -201,6 +231,10 @@ Linux 用 `/proc/self/mountinfo` 记录依赖目录、工作目录和所选工�
 - **一条转义规则，一个函数**（`safe()`）。写进标准输出或标准错误的每一个字段都先经它，不分来源：可见 ASCII（反斜杠除外）与 Unicode 字母、数字、标点、符号原样保留；空格只在最后一栏（说明、日志行）保留；其余一律写成可见形式——ASCII 控制字符、非 UTF-8 字节写 `\xNN`，换行以外的其它码点（行与段分隔符、方向控制符、零宽字符、组合符、孤立代理项、未分配码点）写 `\uNNNN`，大于 U+FFFF 的写 `\UNNNNNNNN`；每个字段最多保留 400 个字符，超出时用无空格的 `…[截断,余N字符]` 标记。`emit()` 是唯一写两路输出的函数，它不抛异常。
 - **启动期间收到 SIGINT／SIGTERM**：普通调用和流式取料沿用独立进程组，不修改子进程的信号掩码；创建和登记之间只记录取消，登记后立即杀掉进程组并按 `SIGNAL` 退 2。
 - **子进程的输出不透传**。运行脚本一边分块读 stdout、stderr，一边向需要输入的进程写 stdin。非合并模式分别限制 stdout、stderr 为 64 MiB；任一路越限立即杀掉进程组，报 `OUTPUT_LIMIT` 退 2。两次 `lake build` 合并两路输出，仍以 64 MiB 为总限额并沿用 `BUILD_OUTPUT_LIMIT`。诊断边读边经 `FM LOG <来源> <行>` 写到标准错误，长行只保留前缀，所有原始字节都计费。读写管道和等待进程退出共用同一单调时钟期限。预检红行的对象栏先还原原字节，再经 `safe()` 转义。
+- **缓存文件指纹不一致**：看标准错误里的 `FM LOG package-snapshot`。先读 `diff=[…]` 看哪些字段不同，再比对 `first`（首次观测）和 `reread`（复读）；状态为 `present`、`missing`、`dangling` 或 `unavailable`。存在时，`real` 按分段序号拼接，另外五项同一行，含完整的 SHA-256。若读取中又遇到漂移，诊断补读只在仍能对应复读印记时才附上摘要；未取得的值标作 `unavailable`，不计为已确认的差异。原 `FM FAULT <步骤> PACKAGES …` 与退出码 2 不变。
+- **缓存目录快照不一致**：`FM LOG package-search-snapshot` 记录 Lake 搜索目录的解析结果 `current`、逐跳链接 `links`、`dev` 和 `ino`。即使目录还未物化，也记录解析路径和已经过的链接。`FM LOG package-dir-snapshot` 记录固定 fd 的包目录初值与复读值：八进制 `mode`、`is_dir`、`dev` 和 `ino`。
+- **还原故障对象**：三类快照日志都按段号输出完整对象 `path`。文件或搜索目录被不同类型替换时，记录新类型、八进制模式及已取得的元数据；无法读取的项记为 `unavailable`，与确认不存在的 `missing` 区分。重复钉选改变 `optional` 或 `boundary` 时，日志给出变化参数的两侧取值；长边界、真实路径和链接目标也可按段号拼接。所有故障保留原拒绝检查和退出码 2。
+- **链接导致复核失败**：可选文件出现悬空链接时，复读记为 `dangling`，并记录链接目录项的元数据和取得的链接目标。搜索目录两次观测均按实际遍历顺序记录每一跳，同一链接被重复访问时不去重。解析中断时保留已读链接（包括触发拒绝的绝对链接或越界相对链接），未取得的最终路径和目标元数据标为 `unavailable`；不访问被拒目标。若已读前缀与首次记录相同，未读后缀不算差异，只报 `diff=[availability]`。
 - **进入输出的外来片段**（逐个有自测）：模块路径（E11）；导入名（E1）；声明名与公理名（E2）；锁文件的键与值（E3–E7）；分支名（E8、E9）；提交名参数（E9）；预检转出的红行（E8、E11a、S2）；`lake` 构建输出（E10、S17）；审计程序的标准错误（S17）；异常消息与调用方路径参数（E13）；审计程序发现行里的说明文字（E1、E2，其中含被审名字）。
 - **JSON 一律严格解析**（`strict_json()`）：字节须是合法 UTF-8；拒收重复键、非有限数（含 `NaN`/`Infinity` 和 `1e309` 这类溢出值）、任何字符串（含键）里的孤立代理项。代理项检查用显式栈遍历已解析的数组与对象，解码器自身的深度错误仍按输入错误处理。锁文件与构建清单不合格退 2（`INPUT`），审计程序输出不合格退 2（`AUDITOR_OUTPUT`）。审计程序用 Lean 的 `Json.compress` 输出，字符串里的换行与控制字符本来就转义成 `\n`、`\u00XX`，名字里的换行打不破它的逐行格式；运行脚本在有界缓冲区中逐行定位、解析，不复制整批原始输出，任何一行不合格整次退 2。
 - 全部按 UTF-8 字节 `os.write`，不用 `print`（原因同第一片）。
@@ -597,6 +631,8 @@ flock /home/workspace/fm/lean.lock /home/workspace/fm/guard.sh \
 | S109 | 实测 tmpfs 字节或 inode 耗尽、退出前立即释放并恢复余量，仍报 `BUILD_DISK_LIMIT`；只有 inode 接近阈值、随后清理且没有错误诊断时也退 2 |
 | U23、U24 | 合成挂载表核对系统绑定源及递归子挂载来源白名单与只读内核模块遮罩；工作目录别名或内部保留目的地在 `--until 1` 准备阶段退 2，零写入 |
 | U25 | 拒绝 HOME 整根与指向未挂载子树的链接；家目录下的合成安装在第 2 步及后续挂载的真实沙箱里只见选定子树，凭据哨兵为 `ENOENT` |
+| U26 | 实测缓存文件的时间、身份、大小、内容、长路径改向、重复钉选、读取期漂移、不可达和悬空链接；核对前后可观测字段、精确差异与 `PACKAGES` 退 2 |
+| U27 | 实测搜索目录变化和失效（包括长绝对链接及越界相对链接），以及固定 fd 目录替换、变成文件和消失；核对前后快照、精确差异与 `PACKAGES` 退 2 |
 | U21 | 临时夹具验证可写工作区与回退，不依赖宿主 `/home/workspace`；Linux root 运行时以非特权 UID 执行权限断言；用独立用户与挂载命名空间验证真实跨卷子挂载拒绝，macOS Bash/Zsh 则使用异卷设备号夹具。两平台均拒绝同卷目录和 FIFO 链接，只放行同卷普通文件链接 |
 
 `--cases` 只认骨架与单元用例编号；只要有未知编号或空段，先列出所有问题编号，再退 2，不运行任何用例。
