@@ -1,0 +1,6 @@
+formal_math/Chan/Proofs/RhythmTimelineBasics.lean Counter({'theorem': 43, 'private theorem': 31, 'def': 4, 'private abbrev': 4, 'private def': 1})
+命中 []
+formal_math/ChanTest/RhythmTimelineWitnesses.lean Counter({'def': 24, 'theorem': 10})
+命中 [(8, 'set_option maxRecDepth 65536'), (9, 'set_option maxHeartbeats 10000000')]
+冻结定理名与签名匹配 43 冻结辅助定义名与文本匹配 4 见证字节相同
+新增声明以外的列首命令 ['@[expose]', '`o`', 'end', 'module', 'namespace', 'open', 'public', 'universe', 'variable', '且', '只要到观察切点为止两侧的第一类买卖点相同（力度判定可以不同），最近点策略的整段读数就相同。', '在第一类卖点上读顶，且两侧都有构造在进行时读底或读顶，那么它就是某个选择函数下活动策略的读数。', '底可以保持或转入中间，顶可以保持或转入中间，中间只能保持。', '或者不晚于观察切点没有任何切点开启的构造仍在进行，而最近点策略给出', '按构造过程的划分，在第一类买点上读底、在第一类卖点上读顶，且两侧都有构造在进行时读底或读顶。', '越界时', '选出的起点与最近活动策略选出的相同。', '选出的起点就是选择函数给出的切点。']

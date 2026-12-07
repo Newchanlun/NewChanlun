@@ -1,0 +1,166 @@
+894f38f8e4068461947aa7d81d44d27a53542eb9:pre-research/fm-pre-w3-sm4-review/formal_math/CoreProof.lean
+theorem ri (d : Decomposition P) (o : Nat) : (d.reorigin? o).isSome = true ↔ o ≤ d.steps.length := by
+  by_cases h : o ≤ d.steps.length <;> simp [Decomposition.reorigin?, h]
+theorem fields (d : Decomposition P) (o : Nat) {e : Decomposition P} (h : d.reorigin? o = some e) :
+    e.origin = o ∧ e.steps = d.steps ∧ e.depth = d.depth ∧ e.rule = d.rule ∧ e.marks = d.marks ∧
+      e.closingDir? = d.closingDir? ∧ e.ledger.centers = d.ledger.centers := by
+  unfold Decomposition.reorigin? at h
+  split at h <;> cases h
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+theorem absorb (d : Decomposition P) (o k : Nat) {e : Decomposition P} (h : d.reorigin? o = some e) :
+    e.reorigin? k = d.reorigin? k := by
+  unfold Decomposition.reorigin? at h
+  split at h <;> cases h
+  rfl
+theorem selfRestore (d : Decomposition P) : d.reorigin? d.origin = some d := by
+  simp [Decomposition.reorigin?, d.ledger.originBounded]
+theorem firstReset (d : Decomposition P) (j : StrengthJudge P) (o : Nat)
+    {e : Decomposition P} (h : d.reorigin? o = some e) (s : Dir) (k : Nat) :
+    firstPointAt e j s k = firstPointAt d j s k := by simp only [firstPointAt, absorb d o k h]
+theorem atOrigin (d : Decomposition P) (j : StrengthJudge P) (s : Dir) :
+    firstPointAt d j s d.origin = firstPoint d j s d.origin := by simp [firstPointAt,selfRestore]
+894f38f8e4068461947aa7d81d44d27a53542eb9:pre-research/fm-pre-w3-sm4-review/formal_math/Extra.lean
+     1	module
+     2	public import Verified
+     3	@[expose] public section
+     4	namespace Extra
+     5	open Chan.Defs.Signal Chan.Defs.Alt Chan.Proofs.RhythmTimelineBasics
+     6	variable {P : Type _} [LinearOrder P]
+     7	theorem fallback (d : Decomposition P) (j : StrengthJudge P) (c : Nat) (f : T.Fn P)
+     8	    (bad : ∀ o, f (T.zero d) j c = some o → c < o ∨ originActive d j o c = false) :
+     9	    rhythmAnchor? (.active f) d j c = rhythmAnchor? .latestActive d j c := by
+    10	  by_cases hc : c ≤ d.steps.length
+    11	  · by_cases h : R.hit d j c
+    12	    · rcases h with h | h
+    13	      all_goals exact (T.self d j _ _ _ h).trans (T.self d j _ _ _ h).symm
+    14	    · change rhythmAnchor? (.active f) d j c = rhythmAnchor? (.active _) d j c
+    15	      rw [T.form _ _ _ _ hc h,T.form _ _ _ _ hc h]
+    16	      cases R.live d j c with
+    17	      | none => rfl
+    18	      | some a =>
+    19	        cases v : f (T.zero d) j c with
+    20	        | none => rfl
+    21	        | some k =>
+    22	          have hk := bad k v
+    23	          rcases hk with h | h
+    24	          · simp [Nat.not_le.mpr h]
+    25	          · simp [h]
+    26	  · simp [rhythmAnchor?,show d.steps.length < c by omega]
+    27	theorem range_iff (d : Decomposition P) (j : StrengthJudge P) (r : Nat → Option Rhythm) :
+    28	    (∃ f : T.Fn P, ∀ c, rhythmTimeline? (.active f) d j c = r c) ↔
+    29	      (∀ c, FaithfulAt d j c (r c)) ∧
+    30	      (∀ c, firstPointAt d j .up c = true → r c = some .bottom) ∧
+    31	      (∀ c, firstPointAt d j .down c = true → r c = some .top) ∧
+    32	      (∀ c, constructionActive d j .up c = true → constructionActive d j .down c = true →
+    33	        r c = some .bottom ∨ r c = some .top) := by
+    34	  constructor
+    35	  · rintro ⟨f,h⟩
+    36	    exact ⟨fun c => h c ▸ faithful_active f d j c,
+    37	      fun c hc => h c ▸ rhythmTimeline?_at_firstBuy (.active f) d j c hc,
+    38	      fun c hc => h c ▸ rhythmTimeline?_at_firstSell (.active f) d j c hc,
+    39	      fun c hu hd => h c ▸ active_bottom_or_top_of_both_active f d j c hu hd⟩
+    40	  · rintro ⟨hf,hb,ht,hd⟩; exact active_representation d j r hf hb ht hd
+    41	end Extra
+7a1f2a262f7cc8a5834060a235c81ed34803286a:pre-research/fm-pre-w3-sm4-seal2/formal_math/SealTwo.lean
+     1	module
+     2	public import Extra
+     3	public section
+     4	namespace Chan.Proofs.RhythmTimelineBasics
+     5	open Chan.Defs.Alt Chan.Defs.Signal Chan.Proofs.RhythmBasics
+     6	universe u
+     7	variable {P : Type u} [LinearOrder P]
+     8	
+     9	theorem rhythmAnchor?_active_fallback (choose : Decomposition P → StrengthJudge P → Nat → Option Nat)
+    10	    (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) {e : Decomposition P}
+    11	    (he : d.reorigin? 0 = some e)
+    12	    (bad : ∀ o, choose e judge cut = some o → cut < o ∨ originActive d judge o cut = false) :
+    13	    rhythmAnchor? (.active choose) d judge cut = rhythmAnchor? .latestActive d judge cut := by
+    14	  have h0 : d.reorigin? 0 = some (T.zero d) := by
+    15	    simp [Decomposition.reorigin?, T.zero, Collide.reset]
+    16	  have eq : T.zero d = e := Option.some.inj (h0.symm.trans he)
+    17	  exact Extra.fallback d judge cut choose (eq ▸ bad)
+    18	
+    19	theorem active_representation_iff (d : Decomposition P) (judge : StrengthJudge P)
+    20	    (r : Nat → Option Rhythm) :
+    21	    (∃ choose : Decomposition P → StrengthJudge P → Nat → Option Nat,
+    22	        ∀ cut, rhythmTimeline? (.active choose) d judge cut = r cut) ↔
+    23	      (∀ cut, FaithfulAt d judge cut (r cut)) ∧
+    24	      (∀ k, firstPointAt d judge .up k = true → r k = some .bottom) ∧
+    25	      (∀ k, firstPointAt d judge .down k = true → r k = some .top) ∧
+    26	      (∀ cut, constructionActive d judge .up cut = true →
+    27	        constructionActive d judge .down cut = true →
+    28	        r cut = some .bottom ∨ r cut = some .top) := by
+    29	  exact Extra.range_iff d judge r
+    30	
+    31	#print axioms rhythmAnchor?_active_fallback
+    32	#print axioms active_representation_iff
+    33	
+    34	end Chan.Proofs.RhythmTimelineBasics
+入库对应片段
+theorem reorigin?_isSome_iff (d : Decomposition P) (o : Nat) :
+    (d.reorigin? o).isSome = true ↔ o ≤ d.steps.length := by
+  by_cases h : o ≤ d.steps.length <;> simp [Decomposition.reorigin?, h]
+
+/-- 换起点之后观察起点就是所给切点，段表、深度、规则、切点表、收笔方向读取与中枢表不变。 -/
+theorem reorigin?_fields (d : Decomposition P) (o : Nat) {e : Decomposition P}
+    (h : d.reorigin? o = some e) :
+    e.origin = o ∧ e.steps = d.steps ∧ e.depth = d.depth ∧ e.rule = d.rule ∧
+      e.marks = d.marks ∧ e.closingDir? = d.closingDir? ∧
+      e.ledger.centers = d.ledger.centers := by
+  exact reorigin?_fields_aux d o h
+
+/-- 先换到 `o` 再换到 `k`，与直接换到 `k` 相同。 -/
+theorem reorigin?_reorigin? (d : Decomposition P) (o k : Nat) {e : Decomposition P}
+    (h : d.reorigin? o = some e) : e.reorigin? k = d.reorigin? k := by
+  unfold Decomposition.reorigin? at h
+  split at h <;> cases h
+  rfl
+
+/-- 换到分解自己的观察起点，得到分解本身。 -/
+theorem reorigin?_origin (d : Decomposition P) : d.reorigin? d.origin = some d := by
+  simp [Decomposition.reorigin?, d.ledger.originBounded]
+theorem rhythmAnchor?_active_fallback (choose : Decomposition P → StrengthJudge P → Nat → Option Nat)
+    (d : Decomposition P) (judge : StrengthJudge P) (cut : Nat) {e : Decomposition P}
+    (he : d.reorigin? 0 = some e)
+    (bad : ∀ o, choose e judge cut = some o → cut < o ∨ originActive d judge o cut = false) :
+    rhythmAnchor? (.active choose) d judge cut = rhythmAnchor? .latestActive d judge cut := by
+  have h0 : d.reorigin? 0 = some (zeroOrigin d) := by
+    simp [Decomposition.reorigin?, zeroOrigin, reset]
+  have eq : zeroOrigin d = e := Option.some.inj (h0.symm.trans he)
+  have bad' : ∀ o, choose (zeroOrigin d) judge cut = some o →
+      cut < o ∨ originActive d judge o cut = false := eq ▸ bad
+  by_cases hc : cut ≤ d.steps.length
+  · by_cases h : hasFirstPoint d judge cut
+    · rcases h with h | h
+      all_goals exact (anchor_self_aux _ d judge _ _ h).trans (anchor_self_aux _ d judge _ _ h).symm
+    · change rhythmAnchor? (.active choose) d judge cut =
+        rhythmAnchor? (.active fun _ _ _ => none) d judge cut
+      rw [active_form choose d judge cut hc h, active_form _ d judge cut hc h]
+      cases liveAnchor d judge cut with
+      | none => rfl
+      | some a =>
+        cases v : choose (zeroOrigin d) judge cut with
+        | none => rfl
+        | some k =>
+          rcases bad' k v with hlt | hact
+          · simp [Nat.not_le.mpr hlt]
+          · simp [hact]
+  · simp [rhythmAnchor?, show d.steps.length < cut by omega]
+theorem active_representation_iff (d : Decomposition P) (judge : StrengthJudge P)
+    (r : Nat → Option Rhythm) :
+    (∃ choose : Decomposition P → StrengthJudge P → Nat → Option Nat,
+        ∀ cut, rhythmTimeline? (.active choose) d judge cut = r cut) ↔
+      (∀ cut, FaithfulAt d judge cut (r cut)) ∧
+      (∀ k, firstPointAt d judge .up k = true → r k = some .bottom) ∧
+      (∀ k, firstPointAt d judge .down k = true → r k = some .top) ∧
+      (∀ cut, constructionActive d judge .up cut = true →
+        constructionActive d judge .down cut = true →
+        r cut = some .bottom ∨ r cut = some .top) := by
+  constructor
+  · rintro ⟨choose, h⟩
+    exact ⟨fun cut => h cut ▸ faithful_active choose d judge cut,
+      fun k hk => h k ▸ rhythmTimeline?_at_firstBuy (.active choose) d judge k hk,
+      fun k hk => h k ▸ rhythmTimeline?_at_firstSell (.active choose) d judge k hk,
+      fun cut hu hd => h cut ▸ active_bottom_or_top_of_both_active choose d judge cut hu hd⟩
+  · rintro ⟨hf, hb, ht, hboth⟩
+    exact active_representation d judge r hf hb ht hboth

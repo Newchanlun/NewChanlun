@@ -1,0 +1,62 @@
+父提交 64cfbd838e656b3df01886c9613bad6c35794cb5 a6d35343b5f2b951467e40bd0edb765ee8e93712
+自动合并树与头树 e9c8ddda138b68d639cc638dffcbfb0691b2f31c
+稳定 patch-id a8494917bc4d42211fbc05b716d3a73165d90434
+1121	0	formal_math/Chan/Proofs/RhythmTimelineBasics.lean
+186	0	formal_math/ChanTest/RhythmTimelineWitnesses.lean
+公理 22 propext, Quot.sound
+公理 31 propext, Classical.choice, Quot.sound
+基线唯一命中的 Lean 源文件 formal_math/Chan/Defs/Signal/RhythmTimeline.lean 无定理
+签名符号 reorigin?_isSome_iff reorigin?
+签名符号 reorigin?_fields reorigin?
+签名符号 reorigin?_reorigin? reorigin?
+签名符号 reorigin?_origin reorigin?
+签名符号 firstPointAt_reorigin reorigin?
+签名符号 firstPointAt_origin firstPointAt
+签名符号 firstPointAt_sides_exclusive firstPointAt
+签名符号 firstPointAt_le_length firstPointAt
+签名符号 rhythmAnchor?_spec RhythmPolicy
+签名符号 rhythmAnchor?_latestPoint_eq_some_iff rhythmAnchor?
+签名符号 rhythmAnchor?_latestActive_eq_some_iff rhythmAnchor?
+签名符号 originActive_imp_firstPointAt originActive
+签名符号 rhythmAnchor?_active_originActive rhythmAnchor?
+签名符号 rhythmAnchor?_active_of_choose firstPointAt
+签名符号 rhythmAnchor?_active_fallback reorigin?
+签名符号 rhythmAnchor?_eq_none_iff RhythmPolicy
+签名符号 rhythmAnchor?_self RhythmPolicy
+签名符号 rhythmAnchor?_latestPoint_mono rhythmAnchor?
+签名符号 rhythmAnchor?_reorigin RhythmPolicy
+签名符号 rhythmTimeline?_reorigin RhythmPolicy
+签名符号 rhythmTimeline?_eq_rhythmAt? RhythmPolicy
+签名符号 rhythmTimeline?_isSome_iff RhythmPolicy
+签名符号 rhythmTimeline?_isSome_of_le RhythmPolicy
+签名符号 rhythmTimeline?_at_firstBuy RhythmPolicy
+签名符号 rhythmTimeline?_at_firstSell RhythmPolicy
+签名符号 rhythmTimeline?_single RhythmPolicy
+签名符号 rhythmTimeline?_latestPoint_congr_prefix firstPointAt
+签名符号 rhythmTimeline?_latestActive_congr_prefix firstPointAt
+签名符号 rhythmTimeline_step_of_anchor_eq RhythmPolicy
+签名符号 rhythmTimeline_latestPoint_step firstPointAt
+签名符号 bottom_imp_active RhythmPolicy
+签名符号 top_imp_active RhythmPolicy
+签名符号 active_eq_middle_iff rhythmTimeline?
+签名符号 faithful_active FaithfulAt
+签名符号 active_bottom_or_top_of_both_active constructionActive
+签名符号 faithfulAt_of_both_active constructionActive
+签名符号 faithful_unique_of_not_both_active constructionActive
+签名符号 active_representation FaithfulAt
+签名符号 active_representation_iff rhythmTimeline?
+签名符号 not_both_active_of_noOverlap NoOverlap
+签名符号 rhythmAnchor?_policy_eq_of_noOverlap NoOverlap
+签名符号 rhythmTimeline?_policy_eq_of_noOverlap NoOverlap
+签名符号 faithful_latestPoint_of_noOverlap NoOverlap
+签名符号 overlap firstPointAt
+签名符号 directSwitch rhythmTimeline?
+签名符号 settledOverOlder rhythmAnchor?
+签名符号 stranded extended
+签名符号 split24 rhythmAnchor?
+签名符号 points firstPointAt
+签名符号 split35 path
+签名符号 custom rhythmTimeline?
+签名符号 union17 rhythmAnchor?
+签名符号 union29 rhythmAnchor?
+基线运行器 ced3df896f9f8d1eb2ba15fb7e6f5d3de9aab1c0

@@ -1,0 +1,15 @@
+ro,relatime
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Chan.Proofs.RhythmBasics.rhythm_step.{u} {P : Type u} [LinearOrder P] (d : Decomposition P) (judge : StrengthJudge P)
+  {c : ℕ} {a b : Rhythm} (ha : rhythmAt? d judge c = some a) (hb : rhythmAt? d judge (c + 1) = some b) :
+  Chan.Proofs.RhythmBasics.rhythmStep a b = true
+Chan.Proofs.RhythmBasics.rhythmAt?_isSome_of_le.{u} {P : Type u} [LinearOrder P] (d : Decomposition P)
+  (judge : StrengthJudge P) {c c' : ℕ} (hcc : c ≤ c') (hc' : c' ≤ d.steps.length)
+  (h : (rhythmAt? d judge c).isSome = true) : (rhythmAt? d judge c').isSome = true
+Chan.Proofs.RhythmBasics.rhythmAt?_origin_bottom_iff.{u} {P : Type u} [LinearOrder P] (d : Decomposition P)
+  (judge : StrengthJudge P) :
+  rhythmAt? d judge d.origin = some Rhythm.bottom ↔ firstPoint d judge Dir.up d.origin = true
+Chan.Proofs.RhythmBasics.rhythmAt?_eq_middle_iff.{u} {P : Type u} [LinearOrder P] (d : Decomposition P)
+  (judge : StrengthJudge P) (cut : ℕ) :
+  rhythmAt? d judge cut = some Rhythm.middle ↔
+    ∃ side o, constructionOutcome? d judge side cut = some o ∧ o ≠ ConstructionOutcome.forming

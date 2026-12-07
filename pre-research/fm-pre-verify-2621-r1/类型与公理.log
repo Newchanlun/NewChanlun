@@ -1,0 +1,501 @@
+ro,relatime
+Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:55:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:61:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:68:27: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:78:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:82:19: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:104:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:109:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:110:5: warning: Variable name `hk` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hk
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:110:20: warning: Variable name `hact` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hact
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:115:5: warning: Variable name `hcut` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hcut
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:116:5: warning: Variable name `hnew` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hnew
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:117:5: warning: Variable name `he` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _he
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:117:35: warning: Variable name `hc` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hc
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:118:5: warning: Variable name `ho` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ho
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:118:20: warning: Variable name `hact` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hact
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:123:5: warning: Variable name `he` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _he
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:124:5: warning: Variable name `bad` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _bad
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:135:28: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:139:23: warning: Variable name `hc` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hc
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:139:37: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:140:5: warning: Variable name `h'` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h'
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:144:63: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:149:63: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:155:5: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:155:54: warning: Variable name `he` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _he
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:165:5: warning: Variable name `hk` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hk
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:165:47: warning: Variable name `hkc` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hkc
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:165:63: warning: Variable name `hc` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hc
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:169:41: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:173:41: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:177:63: warning: Variable name `he` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _he
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:178:5: warning: Variable name `hit` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hit
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:179:5: warning: Variable name `uniq` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _uniq
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:184:38: warning: Variable name `hs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:185:5: warning: Variable name `hz` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hz
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:185:48: warning: Variable name `hn` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hn
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:186:5: warning: Variable name `hp` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hp
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:187:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:191:38: warning: Variable name `hs` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hs
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:192:5: warning: Variable name `hz` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hz
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:192:48: warning: Variable name `hn` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hn
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:193:5: warning: Variable name `hp` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hp
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:194:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:198:43: warning: Variable name `hc` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hc
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:199:5: warning: Variable name `h0` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h0
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:200:5: warning: Variable name `h1` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h1
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:201:20: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:202:5: warning: Variable name `hb` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hb
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:206:5: warning: Variable name `hc` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hc
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:207:5: warning: Variable name `hnew` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hnew
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:208:20: warning: Variable name `ha` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ha
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:209:5: warning: Variable name `hb` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hb
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:213:17: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:217:17: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:233:5: warning: Variable name `hu` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hu
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:234:5: warning: Variable name `hd` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hd
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:239:5: warning: Variable name `hu` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hu
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:240:5: warning: Variable name `hd` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hd
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:245:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:246:25: warning: Variable name `hr` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hr
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:251:5: warning: Variable name `hf` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hf
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:252:5: warning: Variable name `hbuy` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hbuy
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:253:5: warning: Variable name `hsell` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hsell
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:254:5: warning: Variable name `hboth` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _hboth
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:271:5: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:275:65: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:279:65: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-verify-2621-r1/类型与公理.lean:283:17: warning: Variable name `h` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _h
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+'Chan.Proofs.RhythmTimelineBasics.reorigin?_isSome_iff' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.reorigin?_fields' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.reorigin?_reorigin?' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.reorigin?_origin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.firstPointAt_reorigin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.firstPointAt_origin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.firstPointAt_sides_exclusive' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.firstPointAt_le_length' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestPoint_eq_some_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestActive_eq_some_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.originActive_imp_firstPointAt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_active_originActive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_active_of_choose' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_active_fallback' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_eq_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_self' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_latestPoint_mono' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_reorigin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_reorigin' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_eq_rhythmAt?' depends on axioms: [propext, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_isSome_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_isSome_of_le' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_at_firstBuy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_at_firstSell' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_single' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_latestPoint_congr_prefix' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_latestActive_congr_prefix' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline_step_of_anchor_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline_latestPoint_step' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.bottom_imp_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.top_imp_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.active_eq_middle_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.faithful_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.active_bottom_or_top_of_both_active' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.faithfulAt_of_both_active' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.faithful_unique_of_not_both_active' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.active_representation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.active_representation_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.not_both_active_of_noOverlap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmAnchor?_policy_eq_of_noOverlap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.rhythmTimeline?_policy_eq_of_noOverlap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Chan.Proofs.RhythmTimelineBasics.faithful_latestPoint_of_noOverlap' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.overlap' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.directSwitch' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.settledOverOlder' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.stranded' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.split24' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.Four.points' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.Four.split35' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.custom' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.union17' depends on axioms: [propext, Quot.sound]
+'ChanTest.RhythmTimelineWitnesses.union29' depends on axioms: [propext, Quot.sound]
