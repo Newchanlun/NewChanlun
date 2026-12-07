@@ -1,0 +1,56 @@
+--- ../fm-pre-verify-2578-r2/PR.md	2026-12-07 00:25:10
++++ PR.md	2026-12-07 00:52:03
+@@ -1,7 +1,7 @@
+ Refs #2570
+ Refs #2558
+ 
+-本 PR（角色 `decl`，基线提交 `9e658f8ed2a578e534bd7bb80ae3526a41069411`，头提交 `d6470042e88f28a383bda67949bc1ccf9c01e28d`，相对基线 `9e658f8ed2a578e534bd7bb80ae3526a41069411` 的稳定补丁哈希 `d8dc19d1bf66eaf5ec42d33f07099f79a75ee734`）完成两张票中仅修改文档串与台账的收尾：甲、#2570 第二部分（方向读取现状、耦合与未定点的文档串及台账登记）；乙、#2558 的 B-7 修订句收尾。本次不修改任何受锁声明的陈述或定义体，不修改 `formal_math/statement-lock.json`。
++本 PR（角色 `decl`；作者返修后的头 `d6470042e88f28a383bda67949bc1ccf9c01e28d` 相对其基线 `9e658f8ed2a578e534bd7bb80ae3526a41069411` 的稳定补丁标识为 `d8dc19d1bf66eaf5ec42d33f07099f79a75ee734`；其后各次追平主干的基线与头逐次记录在第七节第 5 小节）完成两张票中仅修改文档串与台账的收尾：甲、#2570 第二部分（方向读取现状、耦合与未定点的文档串及台账登记）；乙、#2558 的 B-7 修订句收尾。本次不修改任何受锁声明的陈述或定义体，不修改 `formal_math/statement-lock.json`。
+ 
+ ## 一、改动文件清单
+ 
+@@ -323,7 +323,7 @@
+ ### 4. 七步闸门实测读数
+ 
+ - 运行对象：头提交 `d6470042e88f28a383bda67949bc1ccf9c01e28d`，基线提交 `9e658f8ed2a578e534bd7bb80ae3526a41069411`，分支 `decl/ledger-closeout-b`，角色 `decl`，脚本 `scripts/run_gates.sh`（日志 `logs/gates.log`，元数据 `logs/gates_meta.txt`，退出码文件 `logs/gates_exit.txt`）。
+-- 依赖副本说明：首次在经 Orb 共享卷映射的独占 `packages-cow` 上跑至第 6 步完成 3798 个构建作业后，于构建后缓存复核遇到共享卷视图的 `Fin.olean` 文件身份变更故障（退出码 `2`，原日志保留为 `logs/gates_attempt1_virtiofs_fault.log`）；随后从独占 `packages-cow` 复制到 Orb 原生文件系统 `/var/tmp/fm-pre-decl-ledger-b-rework-pkgs` 从第 1 步重跑，全程七步通过，运行结束后已删除该临时目录。
++- 依赖副本说明：首次在经 Orb 共享卷映射的独占 `packages-cow` 上跑至第 6 步完成 3798 个构建作业后，于构建后缓存复核遇到 `Fin.olean` 的缓存指纹不一致（退出码 `2`，原日志保留为 `logs/gates_attempt1_virtiofs_fault.log`）；随后从独占 `packages-cow` 复制到 Orb 原生文件系统 `/var/tmp/fm-pre-decl-ledger-b-rework-pkgs` 从第 1 步重跑，全程七步通过，运行结束后已删除该临时目录。
+ - `git diff 9e658f8ed2a578e534bd7bb80ae3526a41069411 d6470042e88f28a383bda67949bc1ccf9c01e28d | git patch-id --stable`：`d8dc19d1bf66eaf5ec42d33f07099f79a75ee734`。
+ - 总退出码：`0`（`FM RESULT GREEN 七步全绿`），声明锁零差分：
+   - 第 1 步 `precheck`：`GREEN`（`0.7s`，`role=decl`）
+@@ -354,7 +354,7 @@
+ ### 1. 第一轮绑定与裁定
+ 
+ - 第一轮核验对象：头提交 `405150ee0945d1abb09605c6a32bf6f02a71e9d1`，基线 `9e658f8ed2a578e534bd7bb80ae3526a41069411`，裁定为 `BLOCK`（记录见镜像分支 `wip/fm-pre-research-mirror` 提交 `8c417f9c45430021af67774565c8114961009b11` 的 `pre-research/fm-pre-verify-2578-r1/`）。
+-- 第一轮作者读数归属订正（回应第 9 项）：在提交 `405150ee0945d1abb09605c6a32bf6f02a71e9d1` 上，机械检查、名称检查和 DevSkim 的作者读数来自提交前的工作树。名称驱动输出 1267 行；独审在绑定头 `405150ee0945d1abb09605c6a32bf6f02a71e9d1` 复算得到相同输出，DevSkim 仍零发现。55 个模块是本地导入闭包；109.4 秒是作者正文所报，所附名称日志未保存该计时。七步读数另取自明确绑定头 `405150ee0945d1abb09605c6a32bf6f02a71e9d1`、基 `9e658f8ed2a578e534bd7bb80ae3526a41069411` 的 `gates.log`。本轮返修在提交 `d6470042e88f28a383bda67949bc1ccf9c01e28d` 建成后重跑了机械检查、名称检查、七步闸门与 DevSkim 四组读数，结果已列于第五节。
++- 第一轮作者读数归属订正（回应第 9 项）：针对首轮候选 `405150ee0945d1abb09605c6a32bf6f02a71e9d1`，作者的机械检查、名称检查和 DevSkim 三组读数来自提交前工作树。名称驱动输出 1267 行；独审在绑定头 `405150ee0945d1abb09605c6a32bf6f02a71e9d1` 复算得到相同输出，DevSkim 仍零发现。55 个模块是本地导入闭包；109.4 秒是作者正文所报，所附名称日志未保存该计时。七步读数另取自明确绑定头 `405150ee0945d1abb09605c6a32bf6f02a71e9d1`、基 `9e658f8ed2a578e534bd7bb80ae3526a41069411` 的 `gates.log`。本轮返修在提交 `d6470042e88f28a383bda67949bc1ccf9c01e28d` 建成后重跑了机械检查、名称检查、七步闸门与 DevSkim 四组读数，结果已列于第五节。
+ 
+ ### 2. 九个阻塞项与两条备注逐项处理
+ 
+@@ -392,8 +392,8 @@
+    - 第 3 款改后：`以及四个底层段数下界：从首段方向策略（Chan.Defs.Level.CoarseDirPolicy.firstSegment）塔经 Chan.Defs.Signal.Decomposition.ofTowerStage? 在深度 1 成功提取，且首行相邻切点间距至少为 3（Chan.Proofs.DirectionReadersStructure.RowMin）时，有有效粗段则底层至少 3 段（Chan.Proofs.DirectionReadersStructure.min_base_len_block_three）；有效粗段起收不同则至少 4 段（Chan.Proofs.DirectionReadersStructure.min_base_len_open_ne_close_block）；任一读取器在指定侧与切点判出在线震荡点则至少 9 段（Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_nine）；若 3 ≤ cut ≤ d.steps.length 且第 cut - 1 段起收不同，则至少 10 段（Chan.Proofs.DirectionReadersStructure.min_base_len_oscillation_open_ne_close）；两座具体规范塔第一层的 4 段块见证见 ChanTest.Fm2555StructureWitnesses.shortest4_all_three_distinct 与 ChanTest.Fm2555StructureWitnesses.shortest4_open_eq_price_ne_close。`
+ 6. **阻塞项 6（回归、组合表与真实帧一买真值分写）**：
+    - `formal_math/formalization.yaml` 第 1020 行与 `formal_math/HISTORY.md` 第 17 行（B-13 第 3 款）：
+-     - 改前：`（3）主干五族块规则在规范塔深度 1 分解上的逐规则翻转见证与回归：...、3x3 布尔矩阵 ChanTest.Fm2555MatrixAndExtraWitnesses.probe_osc_grids，以及数字化回归 ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree 与 ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree（数字是构造选择，不是原文实例的复算，反侧全假核验见 ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases）；`
+-     - 改后：`（3）五族规则的翻转见证取具体规范塔的深度 1 分解：...，以及 3×3 读法组合表，每格依次记录在线买点与确认买点两个布尔值（ChanTest.Fm2555MatrixAndExtraWitnesses.probe_osc_grids）。另列两项数字化回归：ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree 用手构深度 0 分解，ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree 用规范塔的深度 1 分解（数字是构造选择，不是原文实例的复算，反侧七项全假核验见 ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases）；`
++     - 改前（节录，中间省略）：`（3）主干五族块规则在规范塔深度 1 分解上的逐规则翻转见证与回归：...、3x3 布尔矩阵 ChanTest.Fm2555MatrixAndExtraWitnesses.probe_osc_grids，以及数字化回归 ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree 与 ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree（数字是构造选择，不是原文实例的复算，反侧全假核验见 ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases）；`
++     - 改后（节录，中间省略）：`（3）五族规则的翻转见证取具体规范塔的深度 1 分解：...，以及 3×3 读法组合表，每格依次记录在线买点与确认买点两个布尔值（ChanTest.Fm2555MatrixAndExtraWitnesses.probe_osc_grids）。另列两项数字化回归：ChanTest.Fm2555CasesWitnesses.case054_d0_all_agree 用手构深度 0 分解，ChanTest.Fm2555CasesWitnesses.case054_d1_all_agree 用规范塔的深度 1 分解（数字是构造选择，不是原文实例的复算，反侧七项全假核验见 ChanTest.Fm2555MatrixAndExtraWitnesses.extra_negativeCases）；`
+    - `formal_math/formalization.yaml` 第 1304 行与 `formal_math/HISTORY.md` 第 23 行（B-19 第 3 款）：
+      - 改前：`同一历史绑定 Chan.Defs.Dynamics.DivFrame 并接主干真实 Chan.Defs.Dynamics.divJudge 的见证见 ChanTest.Fm2555BridgeFramesWitnesses.P33.verified_t（33 段默认档：起笔为假，收笔、净价、C8 与 C9 为真）、ChanTest.Fm2555BridgeFramesWitnesses.P49.verified_t（49 段默认档：起笔、净价、C8 与 C9 为真，收笔为假）以及 ChanTest.Fm2555JoinedFrameWitnesses.verified_t 与 ChanTest.Fm2555JoinedFrameWitnesses.verified_f（79 段第 7、8 组：起笔、净价、C8 与 C9 为真，收笔为假）；`
+      - 改后：`在下列绑定 Chan.Defs.Dynamics.DivFrame 并接主干真实 Chan.Defs.Dynamics.divJudge 的同源真实帧上，依次用 C1、C2、C3、C8、C9 判定一买：33 段默认档切点 9 为（假、真、真、真、真）（ChanTest.Fm2555BridgeFramesWitnesses.P33.verified_t）；49 段默认档切点 10 为（真、假、真、真、真）（ChanTest.Fm2555BridgeFramesWitnesses.P49.verified_t）；79 段第 7、8 组各自切点 9 同为（真、假、真、真、真）（ChanTest.Fm2555JoinedFrameWitnesses.verified_t 与 ChanTest.Fm2555JoinedFrameWitnesses.verified_f）；`
+@@ -416,7 +416,7 @@
+ 3. `formal_math/formalization.yaml` 第 87 行与 `formal_math/HISTORY.md` 第 5 行（B-1 第 3、4 款）：第 3 款 `sameLevel0_open_eq_close` 补写「任意交替基底」与「成功提取」；第 4 款 `searchLead_zigzag_len4_price_eq_close` 补写 `i + 4 ≤ z.val.items.length`，并用 `some` 区分 `Seg.priceDir?` 返回的 `Option Dir` 与 `Seg.dir` 的 `Dir`。
+ 4. `formal_math/formalization.yaml` 第 279 行与 `formal_math/HISTORY.md` 第 8 行（B-4 第 1、2、3 款）：第 1 款 `ofTowerStage?` 补写「成功提取」；第 2 款 `tower_all_seven_agree_on_odd_aligned` 补明「在该有效段为奇数块且净价与起笔同向前提下，七个单段读取器在该段相等」，`tower_seam_alternates` 补明 `i + 1 < d.steps.length`；第 3 款补明 `depth0_openClose_eq_open` 无额外段前提、`depth0_all_seven_agree_of_aligned` 须 `d.steps` 中每段净价方向等于起笔方向、`agreement_exactRow` 须该位置起笔与收笔均有值，并把 `shortest4_all_three_distinct` 与 `shortest4_open_eq_price_ne_close` 明确为「两座具体规范塔第一层的 4 段块见证」。
+ 5. `formal_math/formalization.yaml` 第 1020 行与 `formal_math/HISTORY.md` 第 17 行（B-13 第 1、2、3 款）：第 1 款补明 `firstPoint_oscillation_disjoint` 为同一分解与同一切点上的相位互斥、`oscillation_buy_sell_disjoint` 为同一分解、同一触边读取器与同一切点上的买卖侧互斥；第 2 款补明「成功提取」「`0 < cut < d.steps.length`」「触边段 `cut - 1`」及「同侧」对应关系并去「必」；第 3 款把 `carryNineRule` 的「全部八组参数」改为「八组参数」、把 `extra_negativeCases` 的「反侧全假核验」写明为「反侧七项全假核验」。
+-6. `formal_math/formalization.yaml` 第 1304 行与 `formal_math/HISTORY.md` 第 23 行（B-19 第 2、3 款）：第 2 款补明 `c9_implies_c8` 与 `c9_eq_c8` 针对同一分解、力度判定、侧别和切点，且 `c9_eq_c8` 要求各完成块存在末两枢且离开收笔有值；补明 `firstPoint_buy_sell_disjoint` 针对同一分解、同一组读取器、同一力度判定与同一切点；第 3 款将 `carryNineRule` 的「全部八组参数」改为「八组参数」，并写明 `extra_negativeCases` 为「反侧八项全假及非规范核验」。
++6. `formal_math/formalization.yaml` 第 1304 行与 `formal_math/HISTORY.md` 第 23 行（B-19 第 2、3 款）：第 2 款补明 `c9_implies_c8` 与 `c9_eq_c8` 针对同一分解、力度判定、侧别和切点，并写明 `c9_eq_c8` 的对齐条件：对每个完成块，若该块有末两枢且离开收笔为 `some cl`，则要求整窗净方向也为 `some cl`；这一对齐条件足以由 `c9_eq_c8` 推出 C9 与固定离开收笔的 C8 同真值；补明 `firstPoint_buy_sell_disjoint` 针对同一分解、同一组读取器、同一力度判定与同一切点；第 3 款将 `carryNineRule` 的「全部八组参数」改为「八组参数」，并写明 `extra_negativeCases` 为「反侧八项全假及非规范核验」。
+ 
+ ### 4. 作者返修时的主干状态、头与绑定
+ 
+@@ -433,5 +433,6 @@
+ - `git diff e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 | git patch-id --stable`：`d8dc19d1bf66eaf5ec42d33f07099f79a75ee734`（与上一小节的值相同）；该差分是 5 个文件，89 行增、15 行删。
+ - `git rev-parse fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19:formal_math` 与 `git rev-parse d6470042e88f28a383bda67949bc1ccf9c01e28d:formal_math` 同为 `705d17743a6440a2112d01bd68c4f2846771771e`。
+ - 关于阻塞项 7 的处理方式：没有采用核验建议的把文档串结尾与字段名写在同一行的排版，源码排版保持常规写法；两套字节读数分列在第五节第 1 小节。
++- 第二次追平（2026-12-07）：主干再前进一个提交到 `516dffdba7730b720781d47d93cebe271424a9f7`（#2581），改 30 个路径：`.github/devskim-reviewed-1488.json` 1 个，`formal_math/sources/cases/fm60a/` 下 29 个。主控以合并提交 `643d65307da642edea17d4fb29d635f9876b98fa`（父提交 `fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19` 与 `516dffdba7730b720781d47d93cebe271424a9f7`）追平，无冲突。`git diff 516dffdba7730b720781d47d93cebe271424a9f7 643d65307da642edea17d4fb29d635f9876b98fa | git patch-id --stable`：`d8dc19d1bf66eaf5ec42d33f07099f79a75ee734`；该差分是 5 个文件，89 行增、15 行删。`git rev-parse 643d65307da642edea17d4fb29d635f9876b98fa:formal_math` 为 `3d1af67a3c7c6c5c584cef0a6f9f69ec4ac3cdba`，与上一次追平后的 `705d17743a6440a2112d01bd68c4f2846771771e` 不同，差别来自 #2581 新增的 `formal_math/sources/cases/fm60a/` 目录。
+ 
+ 作者模型：gemini-4-neon。

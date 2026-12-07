@@ -1,0 +1,16 @@
++ h=643d65307da642edea17d4fb29d635f9876b98fa
++ b=516dffdba7730b720781d47d93cebe271424a9f7
++ git init -q checkout
++ git -C checkout remote add origin https://github.com/Newchanlun/NewChanlun.git
++ git -C /Users/silencehan/Projects/NewChanlun rev-parse --path-format=absolute --git-path objects
++ cd checkout
++ git ls-remote origin refs/heads/main refs/pull/2578/head
+516dffdba7730b720781d47d93cebe271424a9f7	refs/heads/main
+643d65307da642edea17d4fb29d635f9876b98fa	refs/pull/2578/head
++ git fetch --depth=8 --filter=blob:none origin main refs/pull/2578/head
+From https://github.com/Newchanlun/NewChanlun
+ * branch                  main       -> FETCH_HEAD
+ * branch                  refs/pull/2578/head -> FETCH_HEAD
+ * [new branch]            main       -> origin/main
++ git sparse-checkout set --no-cone /formal_math/ '/scripts/*devskim*' '/.github/devskim*.json'
++ git checkout -q --detach 643d65307da642edea17d4fb29d635f9876b98fa

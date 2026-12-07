@@ -1,0 +1,104 @@
++ cd checkout
++ H=643d65307da642edea17d4fb29d635f9876b98fa
++ B=516dffdba7730b720781d47d93cebe271424a9f7
++ V=fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19
++ O=e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123
++ git rev-parse origin/main HEAD
+516dffdba7730b720781d47d93cebe271424a9f7
+643d65307da642edea17d4fb29d635f9876b98fa
++ git merge-base --is-ancestor e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 516dffdba7730b720781d47d93cebe271424a9f7
++ git rev-list --parents -n 1 643d65307da642edea17d4fb29d635f9876b98fa
+643d65307da642edea17d4fb29d635f9876b98fa fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 516dffdba7730b720781d47d93cebe271424a9f7
+++ git rev-list --parents -n 1 643d65307da642edea17d4fb29d635f9876b98fa
++ test '643d65307da642edea17d4fb29d635f9876b98fa fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 516dffdba7730b720781d47d93cebe271424a9f7' = '643d65307da642edea17d4fb29d635f9876b98fa fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 516dffdba7730b720781d47d93cebe271424a9f7'
++ git merge-base 516dffdba7730b720781d47d93cebe271424a9f7 643d65307da642edea17d4fb29d635f9876b98fa
+516dffdba7730b720781d47d93cebe271424a9f7
++ git diff --raw -z --no-renames --no-abbrev 516dffdba7730b720781d47d93cebe271424a9f7 643d65307da642edea17d4fb29d635f9876b98fa
++ git diff --raw -z --no-renames --no-abbrev e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19
++ cmp ../new.raw ../old.raw
++ wc -c ../new.raw
+     677 ../new.raw
++ git diff 516dffdba7730b720781d47d93cebe271424a9f7 643d65307da642edea17d4fb29d635f9876b98fa
++ git patch-id --stable
+d8dc19d1bf66eaf5ec42d33f07099f79a75ee734 0000000000000000000000000000000000000000
++ git diff 9e658f8ed2a578e534bd7bb80ae3526a41069411 d6470042e88f28a383bda67949bc1ccf9c01e28d
++ git patch-id --stable
+d8dc19d1bf66eaf5ec42d33f07099f79a75ee734 0000000000000000000000000000000000000000
+++ git merge-tree --write-tree fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 516dffdba7730b720781d47d93cebe271424a9f7
+++ git rev-parse '643d65307da642edea17d4fb29d635f9876b98fa^{tree}'
++ test 06e3f62077741b73104b4af0e9da696781cacad6 = 06e3f62077741b73104b4af0e9da696781cacad6
++ git rev-parse fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19:formal_math 643d65307da642edea17d4fb29d635f9876b98fa:formal_math
+705d17743a6440a2112d01bd68c4f2846771771e
+3d1af67a3c7c6c5c584cef0a6f9f69ec4ac3cdba
++ git diff --shortstat 516dffdba7730b720781d47d93cebe271424a9f7 643d65307da642edea17d4fb29d635f9876b98fa
+ 5 files changed, 89 insertions(+), 15 deletions(-)
++ git log --oneline e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123..516dffdba7730b720781d47d93cebe271424a9f7
+516dffdba7 decl(formal_math): #2324 收录已过审甲批 12 例实盘数据与 9 例 72 条作者陈述 (#2581)
++ git diff --name-status e83bb2d4b2a9ea36cf0fecad9e558d964f0f6123 516dffdba7730b720781d47d93cebe271424a9f7
++ tee ../logs/main-paths.txt
+M	.github/devskim-reviewed-1488.json
+A	formal_math/sources/cases/fm60a/README.md
+A	formal_math/sources/cases/fm60a/author-statements/SCHEMA.md
+A	formal_math/sources/cases/fm60a/author-statements/check.py
+A	formal_math/sources/cases/fm60a/author-statements/kernel-cases.jsonl
+A	formal_math/sources/cases/fm60a/inventory/cases.jsonl
+A	formal_math/sources/cases/fm60a/inventory/check.py
+A	formal_math/sources/cases/fm60a/inventory/classification.jsonl
+A	formal_math/sources/cases/fm60a/market/cases-digitized.jsonl
+A	formal_math/sources/cases/fm60a/market/check.py
+A	formal_math/sources/cases/fm60a/market/raw-manifest.json
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-001.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-001.qfq.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-002.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-002.qfq.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-003.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-003.qfq.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-004.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-004.qfq.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-005.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-005.qfq.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-006.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-006.qfq.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-029.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-038.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-049.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-055.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-056.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-056.daily.csv
+A	formal_math/sources/cases/fm60a/market/windows/FM60A-059.csv
++ git diff --name-only 516dffdba7730b720781d47d93cebe271424a9f7 643d65307da642edea17d4fb29d635f9876b98fa
++ tee ../logs/pr-paths.txt
+formal_math/Chan/Defs/Dynamics/Divergence.lean
+formal_math/Chan/Defs/Signal/Phase.lean
+formal_math/Chan/Defs/Signal/Points.lean
+formal_math/HISTORY.md
+formal_math/formalization.yaml
++ IFS=
++ read -r p
+++ git show fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19:formal_math/Chan/Defs/Dynamics/Divergence.lean
++ cmp /dev/fd/63 /dev/fd/62
+++ git show 643d65307da642edea17d4fb29d635f9876b98fa:formal_math/Chan/Defs/Dynamics/Divergence.lean
++ IFS=
++ read -r p
+++ git show fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19:formal_math/Chan/Defs/Signal/Phase.lean
++ cmp /dev/fd/63 /dev/fd/62
+++ git show 643d65307da642edea17d4fb29d635f9876b98fa:formal_math/Chan/Defs/Signal/Phase.lean
++ IFS=
++ read -r p
+++ git show fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19:formal_math/Chan/Defs/Signal/Points.lean
++ cmp /dev/fd/63 /dev/fd/62
+++ git show 643d65307da642edea17d4fb29d635f9876b98fa:formal_math/Chan/Defs/Signal/Points.lean
++ IFS=
++ read -r p
+++ git show fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19:formal_math/HISTORY.md
++ cmp /dev/fd/63 /dev/fd/62
+++ git show 643d65307da642edea17d4fb29d635f9876b98fa:formal_math/HISTORY.md
++ IFS=
++ read -r p
+++ git show fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19:formal_math/formalization.yaml
++ cmp /dev/fd/63 /dev/fd/62
+++ git show 643d65307da642edea17d4fb29d635f9876b98fa:formal_math/formalization.yaml
++ IFS=
++ read -r p
++ git diff --exit-code fb3120ff13bf4cef49e8eca9ff371fcecb9d5c19 643d65307da642edea17d4fb29d635f9876b98fa -- formal_math ':(exclude)formal_math/sources/cases/fm60a'
++ git diff --exit-code 516dffdba7730b720781d47d93cebe271424a9f7 643d65307da642edea17d4fb29d635f9876b98fa -- formal_math/statement-lock.json
