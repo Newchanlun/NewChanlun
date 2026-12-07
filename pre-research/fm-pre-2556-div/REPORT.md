@@ -95,3 +95,73 @@ Lean 文件：`Part1ExtremeRef.lean`（sha256: `dd967998686a7a985276b0b0c0692dc7
   - 个人倾向（非结论）：工程与公理化默认档倾向 **C2（`betweenSegments`）**，理由是它不依赖 `anchor` 是否非空、无条件满足前缀因果与右延拓稳定、自动覆盖过渡段并在趋势窗与入枢窗上无条件保证窗口极值出核。
 
 ---
+
+## 二、第 2 处：内部反转支的入枢窗
+
+### 2.1 独审两结论复核与五候选定义
+
+Lean 文件：`Part2InternalBranch.lean`（sha256: `fdb916f3965d82c3150acc92b0ebe3a70ff40fee651a28388ea6a9cbf185a0aa`，编译退出码 `0`，日志见 `logs/part2.log`）。
+
+1. **独审两结论复核（全部成立）**：
+   - `sameScope_zStart_is_singleton` 与 `consolWindowPair_zStart_entry_none` 复核并重证：外层 `sameScope f.stage since h.length` 末项为 `z` 时，`sameScope f.stage z.start h.length = [z]`，且入枢窗守卫 `z.start < z.start` 恒假，故入枢窗恒为 `none`。
+   - 进一步证得全称等价定理 `confirmedCaseWith_zStart_eq_repeatOnly`：主干现行定义（B1）在所有输入上与「显式只调用 `ConsolDivRepeat`」（B5）逐点相等。
+   - `wit_repeat_b145_internal_b23_none` 复核：经由再离窗，主干现行版本仍可返回 `some .internalReversal`。
+
+2. **五种候选定义**（把 `Chan/Defs/Dynamics/Divergence.lean:375` 第二支的盘背调用抽成 `InternalScopeMode`）：
+
+| 代号 | 构造子 | 第二支盘背调用 | 与主干关系 |
+|---|---|---|---|
+| B1 | `zStart` | `ConsolDiv rule analyse depth z.start h side spec mode` | `confirmedCaseWith_zStart_eq`（`rfl`）与主干逐定义相等 |
+| B2 | `trendSince` | `ConsolDiv rule analyse depth since h side spec mode`（走势起点） | 参数替换版 |
+| B3 | `prevStart` | `ConsolDiv rule analyse depth prev.start h side spec mode`（倒数第二枢起点） | 参数替换版 |
+| B4 | `prevStop` | `ConsolDiv rule analyse depth prev.stop h side spec mode`（倒数第二枢结束点） | 参数替换版 |
+| B5 | `repeatOnly` | `ConsolDivRepeat rule analyse depth z.start h side spec mode` | 参数替换版，由 `confirmedCaseWith_zStart_eq_repeatOnly` 证与 B1 全称等价 |
+
+**关键结构发现（淘汰 B2 与 B3）**：外层 `confirmedCase?`（`:361`）已通过 `guard (trendSide side zs)` 强制 `zs.length ≥ 2`，而 `consolWindowPair`（`:158`）第一行要求单枢模式匹配 `let [z] := sameScope f.stage arg h.length`。因此：
+- B2（`arg = since`）使作用域长度恒 `≥ 2`，`confirmedCaseWith_trendSince_never_internal` 证明 B2 永不返回 `some .internalReversal`（连再离窗也被一并杀死）。
+- B3（`arg = prev.start`）由 `sameScope_prevStart_length_ge_two` 使作用域至少含 `[prev, z]`，长度恒 `≥ 2`，`confirmedCaseWith_prevStart_never_internal` 证明 B3 同样永不返回 `some .internalReversal`。
+- B4（`arg = prev.stop`）由 `sameScope_prevStop_is_singleton` 证明在任意合法分解上，只要外层 `zs.reverse = z :: prev :: rest`，从 `prev.stop` 重筛精确等于 `[z]`；当两枢间存在连接段（`prev.stop < z.start`）时，入枢窗守卫 `prev.stop < z.start` 成立，且 `xs[z.start - 1]` 严格位于 `prev` 之外；当两枢紧邻无连接段（`prev.stop = z.start`）时，自动关闭入枢窗（不误抓 `prev` 内部末段），再离窗保持完整可用。
+
+### 2.2 正文判例与规定对照
+
+检索范围：全部 109 课正文，关键词 `盘整背驰|趋势.*内部|中枢.*内部|第一个中枢|第二个中枢|最后一.*中枢.*背驰|围绕.*中枢.*比较|c段.*中枢|没有c|a和c`，共 99 条命中，精读 `024, 027, 032, 033, 037, 049, 053, 057, 061` 课。
+
+| 课行号与层级 | 逐字原文（已核界前且无注） | 与第二支语义的对照 | B1/B5 | B2/B3 | B4 |
+|---|---|---|---|---|---|
+| `[033:24]` 正文（界 `:56`） | 「在最极端的情况下，在a+A+b+B+c的走势系列类型里，a和c并不是必然存在的，而b完全可以是一个跳空缺口，这样，整个走势就可以简化为两个孤零零的中枢。」 | 确认趋势可无独立 `c` 段，在末枢 `B` 内部完成转折 | 支持再离窗 | 恒不可达（淘汰） | 支持入枢窗与再离窗 |
+| `[037:16]` 正文（界 `:40`） | 「当然，对于最后一个中枢B，背驰与盘整背驰有很多类似的地方，用多义性，可以把b、c当成B的次级波动。」 | 明确允许把连接段 `b` 与围绕末枢 `B` 的出核段 `c` 看成围绕 `B` 的盘整背驰比较（即入枢窗） | 封死入枢窗（漏判） | 恒不可达（淘汰） | 激活入枢窗（符合） |
+| `[037:18]` 正文（界 `:40`） | 「其次，c必然是次级别的，也就是说，c至少包含对B的一个第三类买卖点，否则，就可以看成是B中枢的小级别波动，完全可以用盘整背驰来处理。」 | 直接对应 `confirmedCase?` 第二支 `w.last ≤ endZ`（无独立 `c`、留在 `B` 内）；用完整盘整背驰处理 | 仅认再离窗，漏掉首次出核对 `b` 盘背 | 恒不可达（淘汰） | 两窗均认（符合） |
+| `[053:24]` 正文（界 `:36`） | 「注意，a+B+c中，a和c的盘整背驰，其实都可以看成是B的中枢震荡，虽然a存在时，B还没出现，但也不妨这样看。」 | 确认进入段对离开段（入枢窗）属于中枢震荡盘整背驰 | 封死入枢窗（不合） | 恒不可达（淘汰） | 激活入枢窗（符合） |
+| `[061:26]` 正文（界 `:56`） | 「只要是围绕一中枢的两段走势都可以比较力度。显然，对于60-65这个1分钟中枢，55-60与65开始的一段之间就可以比较。」 | 通则两窗俱收，示例直接用入枢窗 | 封死入枢窗（不合） | 恒不可达（淘汰） | 两窗均认（符合） |
+
+数字化内核求值对照：
+- 情景 1（无独立 `c`，末枢 `B` 内部首次向上出核段 7 幅度 9 弱于连接段 `b` 段 3 幅度 17，创新高 25 > 20，随即反向离开段 8 跌破核 `[16,19]` 至 10，`wit_b4_entry_internal_b1235_none`）：B4 返回 `some .internalReversal`，B1/B2/B3/B5 全部返回 `none`。
+- 情景 2（同一前缀接反向第三类卖点回试 `tail = [10, 14]`，`wit_b4_internal_vs_b1235_reverseThird`）：B4 识别为 `some .internalReversal`（末枢内部盘背后反转），B1/B2/B3/B5 因入枢窗失灵全部落入第三支 `some .reverseThird`（被误标为无盘背的直接反向三卖）。
+- 情景 3（再离窗正例 `hRepPre = [0,3,0,3,16,20,14,24,16,25]`、`tail = [12]`，`wit_repeat_b145_internal_b23_none`）：B1、B4、B5 均返回 `some .internalReversal`，B2、B3 返回 `none`。
+
+### 2.3 两两关系、一致域与结构性质
+
+- **全称等价与单调保留**：
+  - `confirmedCaseWith_zStart_eq_repeatOnly`：B1 与 B5 在所有输入上逐点相等。
+  - `b1_internal_implies_b4_internal`：B1 返回 `some .internalReversal` 必蕴含 B4 返回 `some .internalReversal`（核心原因：`consolWindowPair_departure_eq_of_same_singleton` 证明在单枢作用域下再离窗分量不依赖起点参数）。
+- **B1 与 B4 的精确一致域**：
+  - `b1_eq_b4_when_adjacent_centers`：当倒数两枢紧邻无连接段（`prev.stop = z.start`）时，B1 = B4。
+  - `b1_eq_b4_when_entry_window_fails`：当在 `prev.stop` 下入枢窗不存在或调用方 `spec` 未命中入枢窗（例如指名再离窗）时，B1 = B4。
+- **结构性质**：
+  - 因果性：B4 与 B1 同样只读 `analyse depth h` 与 `analyse depth (h ++ tail)`，不读任何未来样本。
+  - 镜像对称：`prev.stop` 与 `z.start` 均为段表下标，价格取负与方向翻转下保持不变。
+  - 边界注记：若两枢间存在多段连接段（`prev.stop + 1 < z.start`），`consolWindowPair` 的入枢窗只取紧邻末枢的末连接段 `xs[z.start - 1]`，而非 `trendWindowOfDecomp?` 合并后的整段 `prev.stop .. z.start - 1`；在单段连接段（`prev.stop + 1 = z.start`）时二者重合。
+
+### 2.4 结论归类与受影响主干清单
+
+- **结论类别：唯一幸存（B4：`prev.stop`；主干现行 B1 的 `z.start` 属起点取错）**。
+  理由：B2（`since`）与 B3（`prev.start`）由全称定理证为恒不可达而淘汰；B1（`z.start`）等价于 B5（只认再离窗），违背 `[037:16]`、`[037:18]`、`[053:24]`、`[061:26]` 与 `#2322` U-2 对盘整背驰应容许入枢窗（进入段 `b` 与末枢内离开段比较）的要求，并在无前次出核的末枢内部反转场景上产生漏判或误入 `reverseThird`；B4 是同时满足单枢作用域不变式（`sameScope_prevStop_is_singleton`）、完整保留再离窗（`b1_internal_implies_b4_internal`）并正确激活入枢窗（且紧邻无连接段时不越界）的唯一幸存候选。
+
+- **改为主干 `prev.stop` 后对现有全部主干定理与见证的影响清单（全量扫描 `origin/main` @ `6657f4e17aa4f9849019fa9c1c6524e2a06dc0f4`）**：
+  1. **定义本体（1 处必改）**：`Chan/Defs/Dynamics/Divergence.lean:356-383` 的 `DivGeometry.confirmedCase?`（由 `let z ← zs.getLast?` 改为匹配 `let z :: prev :: _ := zs.reverse | none`，并将 `:375` 的 `ConsolDiv rule analyse depth z.start ...` 改为 `ConsolDiv rule analyse depth prev.stop ...`）。因 `guard (trendSide side zs)` 已保证 `zs.length ≥ 2`，改写不收窄定义域。
+  2. **直接派生定义（0 处签名变化，行为同步更新）**：`Chan/Defs/Dynamics/Divergence.lean:390-392` 的 `trendEndClassify` 直接封装 `confirmedCase?`，签名与函数体不需改动。
+  3. **主干证明与见证（`Chan/Proofs/`、`ChanTest/`、`ChanExplore/`、`ChanDyn/`）**：全量 `grep` 核实，现有主干中**零条定理、零条见证**引用 `confirmedCase?`、`trendEndClassify` 或 `TrendEndCase`（`ChanTest/DynamicsCrossingWitnesses.lean` 仅直接调用 `ConsolDivEntry` 与 `DivOnline`，不经过 `confirmedCase?`）。因此主干现有证明与见证的陈述与证明**均不受破坏（影响数 = 0）**。
+  4. **声明锁与台账（2 处需同步）**：`formal_math/statement-lock.json` 中 `DivGeometry.confirmedCase?` 对应哈希需在落地票中按冻结/解冻规程更新；`formal_math/formalization.yaml`（约 `:1252`）对 `confirmedCase?` 第二支说明可补充标注「以 `prev.stop` 为单枢作用域起点，同时启用入枢窗与再离窗」。
+  5. **历史独审档案参考（非主干代码）**：`fm-pre-close-2322-audit/Internal.lean` 的再离窗正例 `internal_reachable` 由 `b1_internal_implies_b4_internal` 保证在改后仍然成立；`CloseoutWitnesses.lean` 的 `thm_second_branch_entry_always_none` 是针对旧参数 `z.start` 的历史性质，不再适用于 `prev.stop`。
+
+---

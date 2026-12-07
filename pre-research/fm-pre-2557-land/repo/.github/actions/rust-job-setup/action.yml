@@ -1,0 +1,277 @@
+name: Rust job setup (#1141 / #1588)
+description: >-
+  #1588 把 rust-check 拆成多个并行 job 后，各 Rust job 共用的前置：记录 runner/工具链/链接器与初始资源、
+  只缓存 cargo registry + git（#1141：不恢复 target）、记录缓存结果，并建好 rust/target 供遥测包装器
+  的边界快照使用。须在 actions/checkout 之后调用。
+
+inputs:
+  cache-release:
+    description: "是否在 main push 的托管 runner 上缓存已编译的第三方 release 依赖（仅实际执行 --release 构建的作业/分组开启）"
+    required: false
+    default: "false"
+  cache-release-key-job:
+    description: "可选：复用另一作业在 main 作用域预热的 release 第三方依赖缓存（只读恢复，不覆盖原作业写入的缓存）"
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # #1323：newchan_rust 依赖 pyo3 0.23（pyo3-ffi 0.23.5 最高支持 CPython 3.13）。ubuntu runner 镜像的
+    #   默认 python3 已升到 3.14，pyo3-ffi build script 在编译前直接拒绝（run 40696853620）。
+    #   钉 3.13（与 ci.yml test / s-sequence-1488 / s-fields-native-1488 同版本），并以 PYO3_PYTHON
+    #   显式指向该解释器；不用 PYO3_USE_ABI3_FORWARD_COMPATIBILITY 绕过检查。升 pyo3 另议。
+    - name: Set up Python 3.13 for pyo3 (#1323)
+      id: setup-python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+
+    - name: Point PYO3_PYTHON at the pinned interpreter (#1323)
+      shell: bash
+      run: |
+        echo "PYO3_PYTHON=${{ steps.setup-python.outputs.python-path }}" >> "$GITHUB_ENV"
+        "${{ steps.setup-python.outputs.python-path }}" -V
+
+    # #1875 TB02C：Rust 测试会以 PATH 上的 `node` 跑校验脚本（tb02c_verify.py 等）。Boat 上的 node 来自平台系统根
+    #   ~/.nvm，由平台在 VM 运行或分配时改写（默认版本 2026-11-05T19:46 被换、分配时刻重写 npm/npx），版本也与托管
+    #   镜像不同（v24.22.1 对 v24.22.2）；main 上该 node 子进程两次以 glibc free() 中止。固定到托管镜像同版本，
+    #   装在作业自己的 toolcache 里，作业期间不再依赖平台可变的 node。
+    - name: Pin Node.js for tests that spawn node (#1875)
+      uses: actions/setup-node@v4
+      with:
+        node-version: "24.22.2"
+
+    - name: Record the node that tests will spawn (#1875)
+      shell: bash
+      run: |
+        n=$(command -v node); echo "node=$n -> $(readlink -f "$n") $(node --version) sha=$(sha256sum "$(readlink -f "$n")" | cut -c1-16)"
+
+    # #1875：Boat 快照里的 rustup stable 停在快照保存那天，GitHub 托管镜像则随时升级；#1608 约定工具链随
+    #   stable（新 lint 由 -D warnings 暴露），所以两种 runner 都先对齐到当前 stable，版本记录在下一步。
+    - name: Align Rust toolchain with current stable (#1875)
+      shell: bash
+      run: flock "${RUSTUP_HOME:-$HOME/.rustup}/.stable-install.lock" sh -c 'rustup toolchain install stable --profile minimal --no-self-update && rustup default stable'
+
+    # #1875 R4：本仓 crate 测试构建 opt-level 1（断言与溢出检查显式保持开启）；libtest 线程数与 GitHub
+    #   托管 runner 的 4 核一致（Boat large 为 8 核，8 线程会放大测试里按 fd 号/计时判断的竞态，FL1/R4b）。
+    - name: Optimize own crate in test builds and pin test threads (#1875 R4)
+      shell: bash
+      run: |
+        # 只对测试执行时间远大于编译时间的作业开（s_session 分片，tb02w 28→14 分钟）；多 feature 反复编译的作业
+        #   （extras native/owned/content）opt-level 1 的编译更慢，反而拖长（R4c：native 17→29 分钟）。
+        #   用作业级环境变量而非写 $CARGO_HOME/config.toml，不会泄漏到共用 CARGO_HOME 的其他作业。
+        if [ "${CI_OWN_OPT_LEVEL1:-}" = 1 ]; then
+          { echo "CARGO_PROFILE_DEV_OPT_LEVEL=1"; echo "CARGO_PROFILE_DEV_DEBUG_ASSERTIONS=true"; echo "CARGO_PROFILE_DEV_OVERFLOW_CHECKS=true"; } >> "$GITHUB_ENV"
+          echo "own_crate_opt_level=1"
+        fi
+        echo "RUST_TEST_THREADS=4" >> "$GITHUB_ENV"
+        # #1875：CI dev/test 作业不运行 gdb/lldb，panic 位置由编译期 Location 给出，无需完整 DWARF；
+        #   debug=0 保留 debug-assertions/overflow-checks 与全部测试覆盖，同时压降编译耗时 ~32%、target 体积 4x。
+        echo "CARGO_PROFILE_DEV_DEBUG=0" >> "$GITHUB_ENV"
+        # #1875 R7/R13：`--jobs 1` 是 #1141 的磁盘预算处置（当时托管 runner 约 14 GB 空闲，并发链接写满磁盘）。
+        #   现在按工作区实际空闲决定：≥ 40 GB 按核数并行编译，否则退回 1（release 档退回原来的 4）。
+        #   实测托管 runner 根分区 154 GB、作业内最低空闲 83 GB（run 42028458748），Boat large 约 112 GB。
+        #   构建并行度不改变产物与测试结论；遥测包装器的 2 GB 下限照旧兜底。
+        avail_kb=$(df -Pk "${GITHUB_WORKSPACE:-.}" | awk 'NR==2 {print $4}') || avail_kb=0
+        if [ "${avail_kb:-0}" -ge 39062500 ]; then
+          echo "CI_CARGO_JOBS=$(nproc)"; echo "CI_CARGO_JOBS_RELEASE=$(nproc)"
+        else
+          echo "CI_CARGO_JOBS=1"; echo "CI_CARGO_JOBS_RELEASE=4"
+        fi >> "$GITHUB_ENV"
+        echo "cargo_jobs_disk_avail_kb=${avail_kb:-unknown}"
+
+    - name: Record runner, toolchain, linker, and initial resources (#1141)
+      shell: bash
+      working-directory: rust
+      run: |
+        set -x
+        echo "github_sha=$GITHUB_SHA"
+        echo "runner_os=$RUNNER_OS runner_arch=$RUNNER_ARCH"
+        echo "image_os=${ImageOS:-unset} image_version=${ImageVersion:-unset} image_release=${ImageRelease:-unset}"
+        cat /etc/os-release
+        uname -a
+        rustc -vV
+        cargo -V
+        rustup show active-toolchain
+        command -v cc
+        readlink -f "$(command -v cc)"
+        cc --version
+        rust_sysroot="$(rustc --print sysroot)"
+        rust_host="$(rustc -vV | awk '/^host:/ {print $2}')"
+        rust_lld="$rust_sysroot/lib/rustlib/$rust_host/bin/rust-lld"
+        if test -x "$rust_lld"; then
+          "$rust_lld" -flavor gnu --version
+        else
+          echo "bundled_rust_lld=not-found path=$rust_lld"
+        fi
+        if command -v ld.bfd; then
+          ld.bfd --version
+        fi
+        printf 'fn main() {}\n' > "$RUNNER_TEMP/rust-linker-probe.rs"
+        rustc --print link-args "$RUNNER_TEMP/rust-linker-probe.rs" -o "$RUNNER_TEMP/rust-linker-probe"
+        nproc
+        lscpu
+        free -b
+        df -B1 -T .
+        du -sx -B1 target 2>/dev/null || true
+
+    # #1141：三轮都在 default-target test 链接阶段失败，且受害 bin 每轮漂移；
+    # run 32315548218 在 rust-lld signal 7 后明确报 ENOSPC。根因是磁盘耗尽，
+    # 不是已证实的固定对象损坏或 rust-lld regression。处置只压低磁盘峰值：
+    # 不恢复 target、不生成 incremental、测试串行编译；runner/toolchain/linker 不钉死。
+    # #1588：拆 job 后各 job 在独立 runner 上编译，磁盘峰值低于拆前单 job。#2018 起 production-session 作业依次编
+    #   production_session 与 backtest_bin 两档（Boat 实测 target 约 2.4 GB，作业内空闲 14 GB 以上）。
+    # #1875 R10：Boat 快照（hc-ci-slim）已预装 cargo registry；Boat 到 GitHub cache 上传约 0.3 MB/s，
+    #   新分支首轮保存 100 MB 要在作业尾部多耗 5 分多钟（run 42004333964），故自托管 runner 不用此缓存。
+    - name: Cache cargo registry + git only (#1141)
+      id: cargo-cache
+      if: runner.environment != 'self-hosted'
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+        key: ${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-${{ hashFiles('rust/Cargo.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-
+
+    # #1875：只在 CI 里给第三方依赖开优化（本仓 crate 仍为 debug，debug-assertions/溢出检查不变；
+    #   release 档本就 opt-level 3，不受影响）。debug 测试的长单测（tb02w 单线程约 40–75 分钟）大量时间
+    #   耗在 -O0 的 bundled SQLite（C）、sha2、serde_json 上；同一提交实测 tb02w 75→46 分钟，全部指纹不变
+    #   （run 41829351939 对 41784385074）。写在 $CARGO_HOME，不改仓内 Cargo.toml；幂等且加锁，同一台机器
+    #   上多个作业共用 CARGO_HOME 时不会重复追加（重复的表会让 cargo 解析失败）。
+    - name: Optimize third-party dependencies in test builds (#1875)
+      shell: bash
+      run: |
+        if [ "${CI_SKIP_DEP_OPT2:-}" = 1 ]; then
+          # 保持原 CARGO_HOME 与 .package-cache 锁在同一目录（不符号链接拆分 registry/git）；
+          # rust-check 作业在 cargo check 命令中显式传 --config 'profile.dev.package."*".opt-level=0' 覆盖。
+          echo "dep_opt_level=0 (CI_SKIP_DEP_OPT2=1, keeping shared CARGO_HOME=${CARGO_HOME:-$HOME/.cargo})"
+          exit 0
+        fi
+        cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+        mkdir -p "$(dirname "$cfg")"
+        flock "$cfg.lock" bash -c 'grep -qF "[profile.dev.package.\"*\"]" "$1" 2>/dev/null || printf "[profile.dev.package.\"*\"]\nopt-level = 2\n" >> "$1"' _ "$cfg"
+        cat "$cfg" 2>/dev/null || echo "(no $cfg yet)"
+
+    # #1875：缓存已编译的第三方依赖产物（严格排除本仓 newchan_rust 与 incremental），仅托管 runner 启用
+    #   （自托管 Boat 沿用 R10 跳过上传）。键含 rustc -vV、PYO3_PYTHON、dev debug 与 config.toml 哈希及
+    #   Cargo.lock；拆 job 后单作业磁盘空闲 ≥ 83 GB，不再受 #1141 单作业 14 GB 磁盘峰值限制。
+    - name: Compute compiled third-party dependency cache key (#1875)
+      id: deps-cache-key
+      if: runner.environment != 'self-hosted'
+      shell: bash
+      run: |
+        cfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+        fp=$(
+          {
+            rustc -vV
+            "$PYO3_PYTHON" -V 2>&1
+            printf 'dev_debug=%s\n' "${CARGO_PROFILE_DEV_DEBUG:-default}"
+            if [ "${CI_SKIP_DEP_OPT2:-}" = 1 ]; then
+              printf 'dep_opt_level=0\n'
+              printf 'rust_check_backtest_lib_rlib=1\n'
+            else
+              printf 'dep_opt_level=2\n'
+              cat "$cfg" 2>/dev/null || true
+            fi
+          } | sha256sum | cut -c1-16
+        )
+        echo "fp=$fp" >> "$GITHUB_OUTPUT"
+        echo "deps_cache_fp=$fp"
+
+    # main push 通过 actions/cache@v4 读写第三方依赖缓存；PR 与其他分支只用 actions/cache/restore@v4 按精确 key 只读恢复
+    #   main 作用域已预热的编译产物，永不写入 PR 缓存作用域，既避免同 PR 历史提交污染，又消除 PR 重复冷编第三方 crate。
+    #   rust-test-default / rust-test-default-bins 仅在只读恢复侧启用（不写 s-session-v1，避免以不含 rusqlite 的子集覆盖主缓存）；
+    #   Belay 实测恢复 s-session-v1 后默认特性测试仅需重编 hashbrown，pyo3/syn/serde/serde_json/sha2/tempfile 全命中。
+    - name: Cache compiled third-party Cargo dependencies (dev, main only) (#1875)
+      id: cargo-deps-dev-cache
+      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && github.job != 'rust-test-default' && github.job != 'rust-test-default-bins' && github.job != 'rust-check-s-incremental' && github.job != 'rust-build-s-native-list' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache@v4
+      with:
+        path: |
+          rust/target/debug/deps/lib*
+          rust/target/debug/build
+          rust/target/debug/.fingerprint/*
+          !rust/target/debug/deps/libnewchan_rust*
+          !rust/target/debug/.fingerprint/newchan_rust-*
+          !rust/target/debug/.fingerprint/newchan_rust-*/**
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-s-session-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+
+    - name: Restore compiled third-party Cargo dependencies (dev, read-only from main) (#1875)
+      id: cargo-deps-dev-restore
+      if: runner.environment != 'self-hosted' && inputs.cache-release != 'true' && github.job != 'rust-test-production-session' && (github.job == 'rust-test-default' || github.job == 'rust-test-default-bins' || github.job == 'rust-check-s-incremental' || github.job == 'rust-build-s-native-list' || !(github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          rust/target/debug/deps/lib*
+          rust/target/debug/build
+          rust/target/debug/.fingerprint/*
+          !rust/target/debug/deps/libnewchan_rust*
+          !rust/target/debug/.fingerprint/newchan_rust-*
+          !rust/target/debug/.fingerprint/newchan_rust-*/**
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-dev-s-session-v1-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+
+    - name: Cache compiled third-party Cargo dependencies (release, main only) (#1875)
+      id: cargo-deps-release-cache
+      if: runner.environment != 'self-hosted' && inputs.cache-release == 'true' && inputs.cache-release-key-job == '' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache@v4
+      with:
+        path: |
+          rust/target/release/deps/lib*
+          rust/target/release/build
+          rust/target/release/.fingerprint/*
+          !rust/target/release/deps/libnewchan_rust*
+          !rust/target/release/.fingerprint/newchan_rust-*
+          !rust/target/release/.fingerprint/newchan_rust-*/**
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v1-${{ github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+
+    - name: Restore compiled third-party Cargo dependencies (release, read-only from main) (#1875)
+      id: cargo-deps-release-restore
+      if: runner.environment != 'self-hosted' && inputs.cache-release == 'true' && (inputs.cache-release-key-job != '' || !(github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          rust/target/release/deps/lib*
+          rust/target/release/build
+          rust/target/release/.fingerprint/*
+          !rust/target/release/deps/libnewchan_rust*
+          !rust/target/release/.fingerprint/newchan_rust-*
+          !rust/target/release/.fingerprint/newchan_rust-*/**
+        key: ${{ runner.os }}-${{ runner.arch }}-cargo-deps-rel-v1-${{ inputs.cache-release-key-job || github.job }}-${{ steps.deps-cache-key.outputs.fp }}-${{ hashFiles('rust/Cargo.lock') }}
+
+    # 遥测包装器的边界快照对 `du target` 失败即判红；拆 job 后首个 cargo 步可能就是被包装的那一步，
+    # 此时 target 尚不存在，故预先建空目录（不影响构建产物）。
+    - name: Record cache result and post-cache resources (#1141)
+      shell: bash
+      working-directory: rust
+      env:
+        DEV_CACHE_OUTCOME: ${{ steps.cargo-deps-dev-cache.outcome }}
+        DEV_CACHE_HIT: ${{ steps.cargo-deps-dev-cache.outputs.cache-hit }}
+        DEV_RESTORE_OUTCOME: ${{ steps.cargo-deps-dev-restore.outcome }}
+        DEV_RESTORE_HIT: ${{ steps.cargo-deps-dev-restore.outputs.cache-hit }}
+        REL_CACHE_OUTCOME: ${{ steps.cargo-deps-release-cache.outcome }}
+        REL_CACHE_HIT: ${{ steps.cargo-deps-release-cache.outputs.cache-hit }}
+        REL_RESTORE_OUTCOME: ${{ steps.cargo-deps-release-restore.outcome }}
+        REL_RESTORE_HIT: ${{ steps.cargo-deps-release-restore.outputs.cache-hit }}
+      run: |
+        cache_state() {
+          local cache_outcome="$1" cache_hit="$2" restore_outcome="$3" restore_hit="$4"
+          if [ "$cache_outcome" != "skipped" ] && [ -n "$cache_outcome" ]; then
+            [ "$cache_hit" = "true" ] && echo "true" || echo "false"
+          elif [ "$restore_outcome" != "skipped" ] && [ -n "$restore_outcome" ]; then
+            [ "$restore_hit" = "true" ] && echo "true" || echo "false"
+          else
+            echo "skipped"
+          fi
+        }
+        deps_dev_hit=$(cache_state "$DEV_CACHE_OUTCOME" "$DEV_CACHE_HIT" "$DEV_RESTORE_OUTCOME" "$DEV_RESTORE_HIT")
+        deps_rel_hit=$(cache_state "$REL_CACHE_OUTCOME" "$REL_CACHE_HIT" "$REL_RESTORE_OUTCOME" "$REL_RESTORE_HIT")
+        echo "cache_primary_key=${{ runner.os }}-${{ runner.environment }}-cargo-registry-v1-${{ hashFiles('rust/Cargo.lock') }}"
+        echo "cache_hit=${{ steps.cargo-cache.outputs.cache-hit }}"
+        echo "deps_dev_hit=$deps_dev_hit deps_rel_hit=$deps_rel_hit"
+        mkdir -p target
+        free -b
+        df -B1 -T .
+        du -sx -B1 target 2>/dev/null || true

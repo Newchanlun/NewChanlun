@@ -1,0 +1,1055 @@
+# .chanlun/roadmap.yaml
+# 业务目标队列（结构化业务目标载体）
+#
+# 设计原则（081号谱系）：
+#   - 原为 ceremony_scan.py 的最高优先级任务来源（该脚本已随 #1952 删除；本文件现为人读的历史业务队列，行号被代码引用，勿增删行）
+#   - 系统从这里读取待执行的业务目标，无需从叙述性文本猜测
+#   - roadmap 为空时，且所有其他 scan_sources 也为空，才触发"干净终止"
+#
+# 状态值：
+#   - active: 当前激活，下次 ceremony 应产生工位
+#   - in_progress: 正在执行中
+#   - blocked: 有外部阻塞项（填写 blocked_by）
+#   - completed: 已完成
+#   - deferred: 明确搁置
+#
+# 来源：078号 D 策略 + Gemini decide + 人类编排者确认
+
+version: "1.5"
+genealogy_ref: "081-swarm-continuity-strategy-d"
+
+# 里程碑：定义偏序链全节点实现完毕（2026-02-21）
+# baohan→fenxing→bi→xianduan→zhongshu→zoushi→beichi→maimai 全部 ✅
+# level_recursion ✅ | 小转大 ✅ | 跨标的(dengjia→bijia→liuzhuan) ✅
+# 1435 测试通过 | 92 谱系已结算 | 14 定义已结算
+
+tasks:
+  - id: level_recursion
+    title: "级别递归概念设计 + 业务验证"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-21"
+    completion_note: |
+      P1-P9 全部完成，定义 v1.0 已结算。
+      RecursiveLevelEngine + RecursiveStack + RecursiveOrchestrator 全部实现。
+      106 测试全 GREEN。
+    source: "078号D策略（第三步）：元编排v2阶段完成，转向 level_recursion"
+    description: |
+      设计"级别 = 递归层级（level_id）"的概念形式化。
+      从 1分钟K线为底座无限向上递归构造走势类型/中枢。
+      禁止用"日线/30分/5分"等时间周期替代级别定义。
+    added_by: "078号Gemini decide D策略 + 081号谱系"
+    added_date: "2026-02-21"
+
+  - id: real_data_validation
+    title: "真实数据端到端验证"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-21"
+    completion_note: |
+      test_real_data_recursive_e2e.py: 11 passed, 1 skipped。
+      RecursiveOrchestrator 在 AAPL 1分钟真实数据上全链路运行无崩溃。
+      递归层级、中枢价格区间、事件单调性全部验证通过。
+    source: "level_recursion 完成后的自然下游——算法需要在真实市场数据上验证"
+    description: |
+      用真实 1 分钟 K 线数据端到端验证递归引擎：
+      1. 选取代表性品种（如 ES/NQ 期货或 A 股标的）
+      2. 全链路运行：K线 → 包含 → 分型 → 笔 → 线段 → 中枢 → 走势 → 递归
+      3. 验证递归层级是否合理（预期 4-5 层）
+      4. 检查买卖点信号质量
+      5. 可视化输出（b_chart / b_plot）
+    constraints:
+      - "使用口径 A（纯递归），不使用 TF 口径"
+      - "数据来源：databento 或本地缓存"
+    added_by: "v19-swarm lead（level_recursion完成后自动派生）"
+    added_date: "2026-02-21"
+
+  - id: buysellpoint_module
+    title: "三类买卖点模块实现"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-21"
+    completion_note: |
+      a_buysellpoint_v1.py 已实现（336行），79个测试全GREEN。
+      三类买卖点全部覆盖。maimai.md 中"0%覆盖"是过期信息，已修正。
+    source: "定义偏序自然派生：maimai.md 定义已结算但代码 0% 覆盖"
+    description: |
+      实现缠论三类买卖点识别模块（maimai.md 的代码化）：
+      1. 第一类买卖点：趋势背驰 → 走势终结点（复用 Divergence(kind="trend")）
+      2. 第二类买卖点：第一类后首个次级别回调/反弹结束点
+      3. 第三类买卖点：中枢离开段 + 回试段 + ZG/ZD比较
+      前置依赖全部就绪：背驰(beichi)、走势类型(zoushi)、中枢(zhongshu)、级别递归(level_recursion)
+    constraints:
+      - "严格遵循 maimai.md 定义（已结算）"
+      - "买卖点判定基于递归级别（口径A），不使用时间周期"
+      - "第一类买卖点 = 趋势背驰确认点（不含盘整背驰）"
+      - "第三类买卖点仅限第一次离开-回试"
+    definition_ref: ".chanlun/definitions/maimai.md"
+    genealogy_refs:
+      - "定义偏序: maimai depends_on [beichi]"
+    added_by: "v19-swarm lead（real_data_validation完成后自动派生）"
+    added_date: "2026-02-21"
+
+  - id: xiaozhuan_da
+    title: "小转大机制实现（跨级别联动）"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-21"
+    completion_note: |
+      a_xiaozhuan_da.py 已实现，11个测试全GREEN。
+      beichi.md 小转大标记从 ❌ → ✅。
+    source: "定义偏序派生：beichi.md 中'小转大❌未实现'，RecursiveStack就绪后可实现"
+    description: |
+      实现缠论"小转大"机制：
+      - 小级别趋势背驰未触及大级别买卖点时，次级别回调/反弹终结走势
+      - 需要 RecursiveStack 提供多级别同时在线的中枢和走势数据
+      - 与第二类买卖点紧密相关（小转大 = 2B 的一种来源）
+      前置依赖：RecursiveStack(✅) + BuySellPoint(✅) + Divergence(✅)
+    constraints:
+      - "跨级别联动必须通过 RecursiveStack，不可硬编码级别映射"
+      - "小转大是走势完成的充分非必要条件（beichi #3 已结算）"
+    definition_ref: ".chanlun/definitions/beichi.md"
+    added_by: "v20-swarm lead（定义偏序扫描自动派生）"
+    added_date: "2026-02-21"
+
+  - id: definition_status_sync
+    title: "定义文件实现状态同步"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-21"
+    completion_note: |
+      def-sync 工位完成：beichi/maimai/zoushi 过期标记全部修正。
+    source: "多处定义文件中的'尚未实现'标记已过期，需批量更新"
+    description: |
+      批量更新定义文件中过期的实现状态标记：
+      - maimai.md 行373: "买卖点模块（尚未实现）" → 已实现
+      - beichi.md 行458/460: "买卖点/区间套（尚未创建）" → 已创建
+      - zoushi.md 行347/348: "级别/区间套（尚未创建）" → 已创建
+    added_by: "v20-swarm lead（定义文件扫描发现）"
+    added_date: "2026-02-21"
+
+  # ─── 第二阶段任务（Gemini decide，083号谱系，2026-02-21）─────────────────
+  # 来源：系统达到里程碑后，Gemini 编排者代理基于"对象矛盾驱动"原则派生
+  # 选择理由：不是阈值驱动（拒绝覆盖率/代码行数），而是已存在的概念矛盾和状态跃迁
+
+  - id: bi_mode_new_default
+    title: "笔引擎 mode='new' 切换为默认值"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-21"
+    completion_note: |
+      a_stroke.py + bi_engine.py 默认 mode 从 "wide" → "new"。
+      bi.md #4 状态更新。全量测试 1435 passed, 0 failed。
+    source: "bi.md #4：mode='new' 已可用但尚未设为默认（前置条件 real_data_validation 已满足）"
+    description: |
+      bi.md 第158行记录：mode="new" 已可用但尚未设为默认。
+      前置条件（真实数据端到端验证）已满足（real_data_validation: completed）。
+
+      执行步骤：
+      1. 确认 BiEngine mode="new" 在 AAPL 真实数据上的表现（引用 real_data_validation 结果）
+      2. 将 BiEngine 的 default mode 从 "legacy" 改为 "new"
+      3. 运行全量测试（1435个），确认无回归
+      4. 如有测试失败，分析是否揭示核心定义缺陷（not workaround）
+      5. 更新 bi.md 状态标记
+    constraints:
+      - "如测试出现大面积失败且无法在不修改定义的前提下修复，停下来走矛盾上浮"
+      - "不降低测试覆盖率来回避定义冲突"
+    definition_ref: ".chanlun/definitions/bi.md"
+    genealogy_refs:
+      - "001-degenerate-segment（新旧笔对退化段的影响）"
+    added_by: "083号Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-21"
+
+  # ─── 第三阶段任务（v55-swarm Gemini×Codex 交叉诊断，2026-02-26）──────────
+  # 来源：编排者指令"沿总纲领一步步前进" + Gemini/Codex 异质否定共识
+  # 诊断：A系统已完整闭环，B系统停留在笔级别，形式化→可用产品桥梁断裂
+  # 方向：打通 A→B 桥梁，让买卖点可见、可回放、可交互
+
+  - id: bsp_bridge_connect
+    title: "买卖点桥接——打通 A→B 管线"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      Codex 诊断有误——build_overlay_newchan() 第229行已调用 _run_bsp_via_orchestrator()，
+      第241行返回 bsp 字段。BSP 桥接早已实现。
+    source: "v55-swarm Codex 诊断：BSP 断链（ab_bridge_newchan.py 未调用 BuySellPointEngine）"
+    added_by: "v55-swarm（Gemini×Codex 交叉诊断）"
+    added_date: "2026-02-26"
+
+  - id: replay_engine_upgrade
+    title: "回放引擎升级——从笔级到全链路"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      单TF路径：replay.py + gateway.py 从 BiEngine 升级到 RecursiveOrchestrator。
+      多TF路径：TFOrchestrator 已使用 RecursiveOrchestrator（v56-swarm 完成）。
+      1955 测试全通过。
+    added_by: "v55-swarm（Gemini×Codex 交叉诊断）"
+    added_date: "2026-02-26"
+
+  - id: nested_divergence_endpoint
+    title: "嵌套背驰端点——暴露 A 系统能力"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      三个并行工位（parallel_group）完成：
+      - /api/nested_divergence 端点（server.py +88行）
+      - ab_bridge_newchan 可选集成（+57行）
+      - 20 个测试全通过。1975 passed, 8 skipped。
+    source: "v55-swarm Codex 诊断：嵌套背驰孤岛（run_nested_search 完整但无端点）"
+    description: |
+      run_nested_search() 完整实现，但 server.py 无端点，build_overlay_newchan() 无调用。
+      修复：新增独立 /api/nested_divergence 端点（避免 overlay 每次请求全量重算）。
+    constraints:
+      - "大数据窗口可能超时——需要缓存或增量策略"
+    validation_cmd: "python -c \"import sys; sys.path.insert(0,'src'); from newchan.server import app; routes=[r.rule for r in app.routes]; assert any('nested_divergence' in r for r in routes), f'no nested_divergence route in {routes}'\""
+    relevant_files:
+      - "src/newchan/server.py"
+      - "src/newchan/a_nested_divergence.py"
+      - "src/newchan/ab_bridge_newchan.py"
+    subtasks:
+      - id: api_endpoint
+        title: "新增 /api/nested_divergence 端点"
+        description: "在 server.py 中新增端点，调用 run_nested_search()"
+        relevant_files:
+          - "src/newchan/server.py"
+          - "src/newchan/a_nested_divergence.py"
+      - id: bridge_integration
+        title: "ab_bridge_newchan 集成嵌套背驰"
+        description: "在 build_overlay_newchan() 中可选调用嵌套背驰"
+        relevant_files:
+          - "src/newchan/ab_bridge_newchan.py"
+      - id: endpoint_tests
+        title: "端点测试"
+        description: "新增 tests/test_nested_divergence_endpoint.py"
+        relevant_files:
+          - "tests/"
+    decomposition: parallel
+    added_by: "v55-swarm（Gemini×Codex 交叉诊断）"
+    added_date: "2026-02-26"
+
+  - id: resolve_panzheng_beichi
+    title: "结算盘整背驰与买卖点映射"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      Gemini 诊断有误——TBD-4 已标记 ✅ 已结算（a_buysellpoint_v1.py:19）。
+      maimai #4 已结算：盘整背驰不触发第一类买卖点；可间接导致第三类买点，由 Type3 机制独立识别。
+    source: "v55-swarm Gemini 提案：a_buysellpoint_v1.py 中 TBD-4 未决"
+    added_by: "v55-swarm（Gemini 提案）"
+    added_date: "2026-02-26"
+
+  - id: recursion_termination_consistency
+    priority: P1
+    status: completed
+    completed_date: "2026-02-21"
+    completion_note: |
+      recursion-term 工位完成。两种表述指不同层面（元编排递归 vs 代码递归），已澄清。
+    source: "069号谱系 unresolved 项4：dispatch-dag 混用'区间套收敛'（第377行）和'背驰+分型'（第197-198行）"
+    description: |
+      dispatch-dag.yaml 中存在同一概念的两种表述：
+      - 第197-198行（task_template）：递归终止使用"020号背驰+分型"
+      - 第377行（swarm_topology）：递归终止使用"区间套收敛信号"
+
+      这两种表述是否等价？还是指不同的终止机制？
+
+      执行步骤：
+      1. 读取 020号谱系，确认"背驰+分型"的精确定义
+      2. 读取 069号谱系，确认"区间套收敛"的精确定义
+      3. 判断：等价（统一表述）还是矛盾（走矛盾上浮）
+      4. 如等价：选择更准确的表述，统一 dispatch-dag.yaml
+      5. 如矛盾：生成谱系，上浮给编排者
+      6. 更新 069号谱系 unresolved 项4 状态
+    constraints:
+      - "不绕过矛盾——如两种表述不可调和，必须走矛盾上浮"
+      - "修改 dispatch-dag.yaml 是行动类（不携带信息差的操作），但分析表述等价性是概念类（需要质询）"
+    genealogy_refs:
+      - "069-recursive-topology-async-self-referential-swarm（unresolved #4）"
+    added_by: "083号Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-21"
+
+  # ─── 第四阶段任务（v56-swarm Gemini decide，2026-02-26）──────────────────────
+  # 来源：编排者指令"沿总纲领一步步前进" + Gemini decide 异质决策
+  # 诊断：A系统高维产出（BSP/递归/T6T7）与B系统低维展示的矛盾 + 概念定义遗留债务
+  # 方向：打通 A→B 可视化桥梁 + 清偿概念债务 + 扩大验证规模
+
+  - id: bsp_visualization
+    title: "买卖点(BSP) B系统可视化"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      4 个并行工位完成：b_plot.py BSP 渲染(+92行)、b_chart.py BSP 渲染(+37行)、
+      overlay nested_divergence 透传(+2行)、test_bsp_visualization.py 23 passed/7 skipped。
+      2000 passed, 15 skipped。
+    source: "v56-swarm Gemini decide（第四阶段派生）"
+    description: |
+      解决断点1：A系统已通过 ab_bridge_newchan.py 产出 bsp 数据（第296行），
+      但 b_plot.py 和 b_chart.py 完全无 BSP 渲染代码。
+      需实现买卖点的可视化标注，打通 A->B 的实战反馈闭环。
+      一、二、三类买卖点需差异化视觉呈现（颜色/形状/标签）。
+    constraints:
+      - "必须支持一、二、三类买卖点的差异化视觉呈现"
+      - "不得修改 A 系统产出的数据结构，仅在 B 系统做适配"
+      - "BSP 坐标基于 merged 索引，需通过 merged_to_raw 映射到时间轴"
+    validation_cmd: "python -c \"import sys; sys.path.insert(0,'src'); from newchan import b_plot; src=open('src/newchan/b_plot.py').read(); assert 'bsp' in src.lower(), 'b_plot.py has no BSP rendering'\" && python -m pytest tests/ -k bsp -x -q"
+    relevant_files:
+      - "src/newchan/b_plot.py"
+      - "src/newchan/b_chart.py"
+      - "src/newchan/ab_bridge_newchan.py"
+    subtasks:
+      - id: bsp_plot_render
+        title: "b_plot.py 买卖点渲染"
+        description: "在 b_plot.py 中实现 BSP 标注层，支持三类买卖点差异化显示"
+        relevant_files:
+          - "src/newchan/b_plot.py"
+          - "src/newchan/ab_bridge_newchan.py"
+      - id: bsp_chart_render
+        title: "b_chart.py 买卖点渲染"
+        description: "在 b_chart.py 中实现 BSP 标注层（与 b_plot 并行）"
+        relevant_files:
+          - "src/newchan/b_chart.py"
+          - "src/newchan/ab_bridge_newchan.py"
+      - id: bsp_render_tests
+        title: "BSP 渲染测试"
+        description: "新增 tests/test_bsp_visualization.py，验证三类买卖点渲染输出"
+        relevant_files:
+          - "tests/"
+      - id: overlay_nested_divergence_passthrough
+        title: "overlay 端点 nested_divergence 参数透传"
+        description: |
+          Codex GAP-1：server.py:439 调用 build_overlay_newchan() 时未传 include_nested_divergence，
+          导致 overlay 响应中 nested_divergence 永远是 []。
+          修复：从 query string 读取 include_nested_divergence 参数并透传。
+        relevant_files:
+          - "src/newchan/server.py"
+          - "src/newchan/ab_bridge_newchan.py"
+    decomposition: parallel
+    added_by: "v56-swarm Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: zhongshu_expansion_validation
+    title: "中枢扩展充要条件验证闭环"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      2 个并行工位完成：test_zhongshu_expansion.py 23 测试全绿、
+      zhongshu.md 4 处 stale 标记更新。充要条件验证通过。
+    source: "v56-swarm Gemini decide（第四阶段派生）"
+    description: |
+      解决定义文件遗留债务：zhongshu.md 第434行"中枢扩展充要条件待验证"、
+      第480行"问题#2暂搁待走势类型模块"。
+      zoushi.md v1.6 已结算，依赖已满足。
+      需编写针对性测试验证充要条件，并更新 zhongshu.md 状态。
+      充要条件：离开段[dn,gn]与中枢[ZD,ZG]不重叠 ↔ 中枢扩展/趋势延续。
+    constraints:
+      - "必须基于已结算的 zoushi 模块（a_trendtype_v0.py + a_move_v1.py）进行验证"
+      - "验证结果必须反写回 zhongshu.md，更新 #2 状态"
+      - "如发现充要条件不成立，走矛盾上浮（/escalate），不绕过"
+    validation_cmd: "python -m pytest tests/test_zhongshu_expansion.py -x -q"
+    relevant_files:
+      - "src/newchan/a_zhongshu_v1.py"
+      - "src/newchan/a_move_v1.py"
+      - "src/newchan/a_trendtype_v0.py"
+      - ".chanlun/definitions/zhongshu.md"
+    subtasks:
+      - id: expansion_condition_test
+        title: "充要条件测试用例编写"
+        description: "构造满足/不满足扩展条件的合成数据，验证 a_zhongshu_v1.py 行为"
+        relevant_files:
+          - "src/newchan/a_zhongshu_v1.py"
+          - "src/newchan/synthetic.py"
+      - id: zhongshu_def_update
+        title: "zhongshu.md 状态更新"
+        description: "根据验证结果更新 zhongshu.md #2 状态（已结算/矛盾上浮）"
+        relevant_files:
+          - ".chanlun/definitions/zhongshu.md"
+    decomposition: parallel
+    added_by: "v56-swarm Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: t6t7_contribution_analysis
+    title: "T6/T7 真实数据贡献率分析"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      scripts/t6t7_contribution_analysis.py 完成并在 AAPL 1min×5天数据上运行。
+      结果：T6 触发 0 次（递归深度不足），T7 产生 1 个三类卖点。
+      229号谱系已写入完整统计和分析。
+    source: "v56-swarm Gemini decide（第四阶段派生）"
+    description: |
+      解决断点4：T6/T7 已集成到 a_divergence_v1.py OR 逻辑，
+      但 215号 T8 通过率 65.4% 中 T6/T7 贡献未单独统计。
+      需在 20 只美股标的（AV 1min 数据）上统计：
+      1. T6 单独触发率（DIF峰值比较）
+      2. T7 单独触发率（HIST峰值比较）
+      3. T2/T6/T7 各自贡献的背驰判定数量
+      4. 仅 T6 或 T7 触发（T2 未触发）的比例——衡量 T6/T7 的增量价值
+    constraints:
+      - "使用 AV 1min 数据（215号已验证的 20 只标的）"
+      - "统计结果写入谱系（229号，217号已被 meta-observation 占用）"
+      - "不修改 a_divergence_v1.py 逻辑，仅添加统计层"
+    validation_cmd: "python scripts/t6t7_contribution_stats.py --output tmp/t6t7-stats.json && python -c \"import json; d=json.load(open('tmp/t6t7-stats.json')); assert 't6_only_rate' in d\""
+    relevant_files:
+      - "src/newchan/a_divergence_v1.py"
+      - "src/newchan/data_av.py"
+      - "scripts/t6t7_contribution_stats.py"
+    subtasks:
+      - id: stats_script
+        title: "T6/T7 统计脚本"
+        description: "新建 scripts/t6t7_contribution_stats.py，遍历 20 只标的统计三维度触发率"
+        relevant_files:
+          - "src/newchan/a_divergence_v1.py"
+          - "src/newchan/data_av.py"
+      - id: t6t7_genealogy
+        title: "写入 217号谱系"
+        description: "将统计结果写入 .chanlun/genealogy/settled/217-t6t7-contribution-analysis.md"
+        relevant_files:
+          - ".chanlun/genealogy/settled/"
+    decomposition: parallel
+    added_by: "v56-swarm Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: multi_tf_gateway_upgrade
+    title: "多TF gateway 路径升级至 RecursiveOrchestrator"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      4 个并行工位完成：TFOrchestrator 重构（每 TF 独立 RecursiveOrchestrator）、
+      WsSnapshot 全链路字段扩展、test_gateway_multi_tf.py 21 测试全绿、
+      test_two_tf_determinism/test_stream_determinism/test_real_data_e2e 适配。
+      2044 passed, 15 skipped。
+      注：TFOrchestrator 保留为多TF协调器（内部已用 RecursiveOrchestrator），
+      不删除——它是多TF时间戳对齐的必要抽象层。
+    source: "v56-swarm Gemini decide（第四阶段派生）"
+    description: |
+      解决断点2（修正版）：replay.py 已升级完毕（单TF路径）。
+      多TF路径在 gateway.py 中使用 TFOrchestrator（第52/73/261行）。
+      需将 gateway.py 的多TF逻辑迁移至 RecursiveOrchestrator，
+      实现单TF/多TF架构收敛。
+      关键函数：_step_multi_tf（第289行）、_play_multi_tf（第452行）。
+    constraints:
+      - "升级后多TF回放结果必须与旧版一致或更优（全量测试无回归）"
+      - "彻底移除 TFOrchestrator 引用（gateway.py 第52/73/261行）"
+      - "如发现 TFOrchestrator 与 RecursiveOrchestrator 存在不可调和的语义差异，走矛盾上浮"
+    validation_cmd: "python -m pytest tests/ -x -q && python -c \"import sys; sys.path.insert(0,'src'); src=open('src/newchan/gateway.py').read(); assert 'TFOrchestrator' not in src, 'TFOrchestrator still present'\""
+    relevant_files:
+      - "src/newchan/gateway.py"
+      - "src/newchan/b_timeframe.py"
+      - "src/newchan/orchestrator/recursive.py"
+    subtasks:
+      - id: gateway_multi_tf_migrate
+        title: "gateway.py 多TF逻辑迁移"
+        description: "将 _step_multi_tf / _play_multi_tf 改用 RecursiveOrchestrator"
+        relevant_files:
+          - "src/newchan/gateway.py"
+          - "src/newchan/orchestrator/recursive.py"
+      - id: tf_orchestrator_removal
+        title: "TFOrchestrator 清除"
+        description: "确认 TFOrchestrator 无其他引用后删除或标记废弃"
+        relevant_files:
+          - "src/newchan/gateway.py"
+      - id: multi_tf_regression_tests
+        title: "多TF回归测试"
+        description: "新增/更新 tests/test_gateway_multi_tf.py 验证升级后行为"
+        relevant_files:
+          - "tests/"
+      - id: ws_snapshot_full_chain
+        title: "WsSnapshot 全链路字段扩展"
+        description: |
+          Codex GAP-3：WsSnapshot（ws_messages.py:49）只有 strokes 字段，
+          _snapshot_to_ws（gateway.py:179）丢弃了 segments/centers/bsp/lstar/recursive_snapshots。
+          扩展 WsSnapshot 包含全链路输出，WS 回放客户端可获取完整状态。
+        relevant_files:
+          - "src/newchan/contracts/ws_messages.py"
+          - "src/newchan/gateway.py"
+    decomposition: parallel
+    added_by: "v56-swarm Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  # ─── 第五阶段任务（v57-swarm Gemini decide，2026-02-26）──────────────────────
+  # 来源：编排者指令"派生第五阶段目标" + Gemini decide 异质决策
+  # 诊断：A系统全链路闭环，下一步是概念严格化闭环 + 实战验证基础设施双轨并行
+  # 方向：递归组件完成判定严格化 + 背驰逻辑结算 + 回测框架 + 实时数据流
+
+  - id: concept_strict_closure
+    title: "概念层严格化与未决项结算"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      3 个并行工位完成：a_zhongshu_v1.py 递归组件严格化(+3行)、
+      level_recursion.md 状态更新、beichi T6/T7 原文溯源、
+      test_flow_relation.py 流转关系测试(+246行)。
+    source: "维度4（概念层缺口）+ Gemini decide 第五阶段派生"
+    description: |
+      解决当前系统中遗留的核心概念矛盾，确保引擎逻辑与缠论严格定义对齐。
+      特别是递归层级的严格性（次级别走势类型完成判定）和背驰逻辑的确定性（T6/T7 OR/AND）。
+      Gemini 判定：这是 P1——不修复此问题，后续回测和实战信号建立在不严格的沙盒之上。
+    constraints:
+      - "必须遵循'级别=递归层级'原则，禁止用时间周期妥协"
+      - "任何结算必须更新对应的 .md 规范文件"
+      - "如严格验证导致 90%+ 行情无法识别中枢，走矛盾上浮（/escalate），不降级"
+    subtasks:
+      - id: strict_recursive_component
+        title: "递归组件完成判定严格化"
+        description: |
+          修复 level_recursion.md 缺口：在 RecursiveOrchestrator 中，
+          强制验证构成中枢的 Segment 必须是完整的次级别走势类型，
+          消除暂态中枢带来的逻辑不确定性。
+        relevant_files:
+          - "src/newchan/orchestrator/recursive.py"
+          - ".chanlun/definitions/level_recursion.md"
+      - id: beichi_logic_settlement
+        title: "背驰 T6/T7 逻辑结算"
+        description: |
+          结算 beichi.md 中 T6（黄白线 DIF 峰值）与 T7（红绿柱 HIST 峰值）的 OR/AND 关系。
+          通过原文溯源或实证回测确定组合逻辑，更新 a_divergence_v1.py。
+        relevant_files:
+          - "src/newchan/a_divergence_v1.py"
+          - ".chanlun/definitions/beichi.md"
+          - "docs/chanlun/text/blog/INDEX.md"
+      - id: liuzhuan_implementation
+        title: "流转关系完整实现"
+        description: |
+          建立 flow_relation_v1.md 规范，补全 flow_relation.py，
+          实现 等价→比价→流转 的完整逻辑链条。
+        relevant_files:
+          - "src/newchan/flow_relation.py"
+          - ".chanlun/definitions/liuzhuan.md"
+    decomposition: parallel
+    added_by: "v57-swarm Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: backtest_evaluation_framework
+    title: "信号回测与质量评估框架"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      2 个并行工位完成：backtest.py 回测引擎(255行)、
+      signal_quality_report.py 信号统计脚本(263行)、
+      test_backtest.py(414行) + test_signal_quality.py(201行)。
+    source: "维度1（A系统→实战应用的缺口）+ Gemini decide 第五阶段派生"
+    description: |
+      构建基于 A 系统买卖点信号的回测引擎，评估当前形态学信号在历史数据中的
+      真实胜率和盈亏比，为策略实战提供数据支撑。
+      Gemini 风险声明：回测可能暴露震荡市中极低胜率，这是系统需要面对的真实反馈。
+    constraints:
+      - "回测框架必须与 RecursiveOrchestrator 解耦，仅消费其输出的信号"
+      - "必须包含严格的防未来函数机制（信号确认时间点不可使用未来数据）"
+      - "不修改 A 系统逻辑，仅在其输出上构建统计层"
+    subtasks:
+      - id: build_backtest_engine
+        title: "构建基础回测引擎"
+        description: |
+          实现简单的入场、出场逻辑，支持基于第一/二/三类买卖点生成交易记录。
+          入场：买卖点确认时；出场：反向买卖点或止损。
+        relevant_files:
+          - "src/newchan/a_buysellpoint_v1.py"
+          - "src/newchan/orchestrator/recursive.py"
+      - id: signal_quality_metrics
+        title: "信号质量统计指标"
+        description: |
+          计算并输出胜率、盈亏比、最大回撤等核心指标，
+          支持按买卖点类型（1B/2B/3B/1S/2S/3S）分类统计。
+        relevant_files:
+          - "src/newchan/a_buysellpoint_v1.py"
+          - "src/newchan/data_av.py"
+    decomposition: parallel
+    added_by: "v57-swarm Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: live_data_integration
+    title: "实时数据流与实盘集成"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      2 个并行工位完成：live_engine.py Databento Live 集成(119行)、
+      gateway.py 实时 WS 推送 /ws/live/{symbol}(+147行)、
+      data_databento_live.py 适配(+21行)、
+      test_live_engine.py(187行) + test_gateway_live.py(175行)。
+    source: "维度1（A系统→实战应用的缺口）& 维度2（B系统→用户体验的缺口）+ Gemini decide 第五阶段派生"
+    description: |
+      将系统从静态/回放模式升级为真正的实时增量计算模式，
+      打通实时数据源（data_databento_live.py）与核心引擎（RecursiveOrchestrator）。
+    constraints:
+      - "必须处理增量 K 线的包含关系和分型动态重绘问题"
+      - "实时推送与回放推送共用 WsSnapshot 结构，不引入新的消息格式"
+    subtasks:
+      - id: databento_live_orchestrator
+        title: "Databento Live 集成"
+        description: |
+          将 data_databento_live.py 与 RecursiveOrchestrator 彻底打通，
+          实现实时 tick/bar 驱动的增量计算。
+        relevant_files:
+          - "src/newchan/data_databento_live.py"
+          - "src/newchan/orchestrator/recursive.py"
+          - "src/newchan/gateway.py"
+      - id: real_time_ws_push
+        title: "实时 WebSocket 推送"
+        description: |
+          扩展现有的 WsSnapshot 机制，支持非回放模式下的实时计算结果推送至前端。
+          区分 replay 模式和 live 模式的消息路由。
+        relevant_files:
+          - "src/newchan/contracts/ws_messages.py"
+          - "src/newchan/gateway.py"
+          - "src/newchan/server.py"
+    decomposition: parallel
+    added_by: "v57-swarm Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: engineering_robustness
+    title: "工程健壮性与性能监控"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      P2 完成：API 错误处理强化（server.py/gateway.py 统一错误中间件）+
+      性能基准测试（performance_benchmark.py）。2138 passed, 15 skipped。
+    source: "维度3（工程质量缺口）+ Gemini decide 第五阶段派生"
+    description: |
+      提升系统的工业级可用性，确保在大规模数据和长时间运行下的稳定性和可观测性。
+    constraints:
+      - "监控指标不应显著拖慢核心引擎的计算速度"
+      - "错误处理不得吞掉概念层异常（no-workaround 规则）"
+    subtasks:
+      - id: performance_profiling
+        title: "递归引擎性能基准测试"
+        description: |
+          在 10年+ 级别的大数据集上测试 RecursiveOrchestrator 的性能，
+          定位并优化计算瓶颈（目标：单标的 1min 10年数据 < 30s）。
+        relevant_files:
+          - "src/newchan/orchestrator/recursive.py"
+          - "src/newchan/data_av.py"
+      - id: api_error_handling
+        title: "API 端点错误处理强化"
+        description: |
+          完善 server.py 中各端点的异常捕获与标准化错误响应，
+          防止引擎崩溃导致服务不可用。区分 4xx（参数错误）和 5xx（引擎错误）。
+        relevant_files:
+          - "src/newchan/server.py"
+    decomposition: parallel
+    added_by: "v57-swarm Gemini decide（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  # ─── 第六阶段任务（v59-swarm Gemini derive，2026-02-26）──────────────────────
+  # 来源：第五阶段全部完成后，基于四维度缺口分析派生
+  # 诊断：回测框架已有但缺乏实战必要的风控/成本模型；实时系统缺乏生产级健壮性；
+  #       前端交互停留在静态；数据源局限于美股
+  # 方向：风控+成本模型（P1）→ 实时生产加固（P1）→ 前端交互（P2）→ 数据源扩展（P2）
+
+  - id: risk_management_module
+    title: "风控与仓位管理模块（缠论体系）"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      v63-swarm 3个子任务全部完成：
+      - fengkong.md: 缠论风控定义（退出条件/短差程序/成本归零），11课原文溯源
+      - backtest.py: 重写——删除 stop_loss_pct，实现结构性退出条件（Type1/2/3）+
+        短差程序模拟 + 仓位阶段追踪（降成本→归零→挣股票）
+      - tests/test_backtest.py: 18 tests passed
+    source: "维度1（回测→实战缺口）：无风控模块，实战存在无限风险敞口"
+    description: |
+      【回退说明】原设计使用通用金融工程语言（ATR止损、Kelly公式、最大回撤控制），
+      违反缠论体系的语言封闭性——缠论-新缠论的运动不允许外部语言介入。
+      已删除 src/newchan/risk/ 全部代码。
+
+      重新设计必须基于缠师原文：
+      1. 止损 = 买卖点失败判定（非固定点数/ATR）
+         - "跌破前面长期均线上位的最低位，就意味着买入程序出现问题"
+         - 第一类买点失败 = 走势类型未按预期完成
+      2. 仓位管理 = 短差程序（非 Kelly 公式）
+         - "大级别买点介入的，在次级别第一类卖点出现时，可以先减仓"
+         - "卖点时变少，买点时回复原来数量，绝对不加仓"
+      3. 风控 = 成本归零策略
+         - "只有成本为0的，才是安全的"
+      4. 退出 = 操作级别卖点出现
+         - "在你的操作级别上，你是不参与任何调整或下跌走势类型的"
+
+      前置条件：溯源缠师原文，建立缠论风控谱系（新谱系），定义严格后再编码。
+    constraints:
+      - "所有风控概念必须基于缠师原文，不允许外部金融工程语言介入"
+      - "止损 = 买卖点失败判定，不是固定点数/ATR"
+      - "仓位管理 = 短差程序（买卖点驱动），不是 Kelly/固定比例"
+      - "与 backtest.py 集成时不修改现有回测引擎接口"
+      - "前置：溯源缠师原文建立谱系 → 定义结算 → 编码"
+    subtasks:
+      - id: chanlun_risk_source_tracing
+        title: "缠师原文风控溯源"
+        description: |
+          从缠师108课博文中系统溯源风控相关论述：
+          - 买卖点失败判定（止损的缠论表达）
+          - 短差程序（仓位管理的缠论表达）
+          - 成本归零策略（风控的缠论表达）
+          - 操作级别退出规则
+          建立缠论风控谱系（新谱系），定义结算后方可编码。
+      - id: chanlun_risk_definition
+        title: "缠论风控定义文件"
+        description: |
+          基于溯源结果，新建 .chanlun/definitions/fengkong.md，
+          严格定义缠论体系内的风控概念，不引入外部语言。
+      - id: chanlun_risk_implementation
+        title: "缠论风控模块实现"
+        description: |
+          基于已结算的缠论风控定义编码实现。
+          依赖 chanlun_risk_definition 完成。
+    decomposition: parallel
+    added_by: "v59-swarm Gemini derive（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: slippage_cost_model
+    title: "滑点与手续费模型"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      v62-swarm slippage-cost 工位完成：
+      src/newchan/cost/slippage.py（FixedSlippage, PercentSlippage）+
+      src/newchan/cost/__init__.py + tests/test_cost_model.py（238行）。
+    source: "维度1（回测→实战缺口）：无成本模型，回测结果与实战存在系统性偏差"
+    description: |
+      当前 backtest.py 假设零滑点零手续费，导致回测结果过于乐观。
+      实战必须具备：
+      1. 滑点模型：固定点数滑点、百分比滑点、市场冲击模型（大单影响价格）
+      2. 手续费模型：固定费率（如 0.03%）、阶梯费率（按交易量分档）
+      3. 回测引擎集成：每笔交易扣除成本后计算净盈亏
+      4. 成本敏感性分析：在不同成本假设下输出净值曲线对比
+    constraints:
+      - "成本参数必须可配置，支持不同市场（美股/期货/A股）的默认预设"
+      - "市场冲击模型仅在仓位超过日均成交量 N% 时激活（避免过度复杂化）"
+      - "与 risk_management_module 并行开发，最终统一集成到 backtest.py"
+    subtasks:
+      - id: slippage_models
+        title: "滑点模型实现"
+        description: |
+          实现三种滑点：
+          - FixedSlippage：每笔固定点数
+          - PercentSlippage：成交价 * slippage_pct
+          - MarketImpactSlippage：基于成交量占比的冲击模型
+          新建 src/newchan/cost/slippage.py
+      - id: commission_models
+        title: "手续费模型实现"
+        description: |
+          实现两种手续费：
+          - FixedRateCommission：成交金额 * rate
+          - TieredCommission：按月交易量分档费率
+          新建 src/newchan/cost/commission.py
+      - id: cost_backtest_integration
+        title: "成本模型与回测引擎集成"
+        description: |
+          扩展 backtest.py，支持传入 CostConfig（滑点 + 手续费）。
+          输出增加：总成本统计、成本占盈利比例、成本敏感性对比图。
+          新增 tests/test_cost_model.py
+    decomposition: parallel
+    added_by: "v59-swarm Gemini derive（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: live_production_hardening
+    title: "实时系统生产加固"
+    priority: P1
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      v62-swarm live-hardening 工位完成：
+      gateway.py 背压队列 + /api/live/status 端点 + ws_messages.py 扩展。
+      test_gateway_live.py 全通过。
+    source: "维度2（实时系统→生产缺口）：断线重连/多标的并发缺失，生产环境不可用"
+    description: |
+      当前 live_engine.py 在网络中断时无法自动恢复，多标的场景无并发管理。
+      生产环境必须具备：
+      1. 断线重连：指数退避策略（1s→2s→4s→...→60s），重连后状态恢复
+      2. 数据缺失补偿：重连后检测 gap，从历史数据 API 补充缺失 K 线
+      3. 多标的并发管理：asyncio task pool，每个标的独立 live_engine 实例
+      4. 背压控制：WebSocket 推送队列满时丢弃旧帧（不阻塞引擎计算）
+      5. 连接状态监控：/api/live/status 端点，返回各标的连接状态
+    constraints:
+      - "重连逻辑必须保证状态连续性——重连后 RecursiveOrchestrator 状态不重置"
+      - "多标的并发不超过系统资源上限（默认 max_symbols=10，可配置）"
+      - "背压控制不得丢弃买卖点信号帧（仅丢弃中间状态帧）"
+      - "不引入新的消息格式，复用现有 WsSnapshot 结构"
+    subtasks:
+      - id: reconnect_with_backoff
+        title: "断线重连（指数退避）"
+        description: |
+          在 live_engine.py 中实现断线检测和指数退避重连。
+          重连后调用 data_databento_live.py 的历史补充接口填充 gap。
+          修改 src/newchan/live_engine.py
+      - id: multi_symbol_concurrency
+        title: "多标的并发管理"
+        description: |
+          在 gateway.py 中实现 asyncio task pool，支持同时订阅多个标的的实时数据。
+          每个标的独立 LiveEngine 实例，共享 WebSocket 广播通道。
+          修改 src/newchan/gateway.py，新增 src/newchan/live_pool.py
+      - id: backpressure_control
+        title: "背压控制"
+        description: |
+          在 WebSocket 推送路径中实现有界队列（maxsize=100）。
+          队列满时：丢弃非关键帧（中间状态），保留买卖点信号帧。
+          修改 src/newchan/gateway.py
+      - id: live_status_endpoint
+        title: "实时状态监控端点"
+        description: |
+          新增 GET /api/live/status 端点，返回各标的连接状态、最后更新时间、重连次数。
+          修改 src/newchan/server.py
+    decomposition: parallel
+    added_by: "v59-swarm Gemini derive（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: frontend_realtime_interaction
+    title: "前端实时交互升级"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      v62-swarm frontend 工位完成：
+      LevelSelector.tsx + SymbolSelector.tsx + useLiveWebSocket.ts +
+      App.tsx/Toolbar.tsx 集成 + useEventFeed.ts/useReplay.ts/appStore.ts 更新。
+    source: "维度3（前端交互缺口）：当前前端无实时更新能力，交互式回放缺失"
+    description: |
+      当前 server.py 提供静态文件服务，前端无法实时更新图表或控制回放进度。
+      需要实现：
+      1. 实时图表更新：WebSocket 驱动的 K 线/买卖点增量渲染（基于现有 WsSnapshot）
+      2. 交互式回放控制：进度条拖拽、速度调节（0.5x/1x/2x/5x）、暂停/继续
+      3. 多标的切换：下拉菜单切换标的，保持当前回放进度
+      4. 级别切换：切换显示的递归级别（Level 0/1/2/...）
+      技术选型：轻量级（原生 JS + Canvas 或 lightweight-charts），不引入重型框架。
+    constraints:
+      - "前端代码放入 src/newchan/static/，不引入 Node.js 构建流程"
+      - "实时更新基于现有 WsSnapshot 结构，不修改后端消息格式"
+      - "交互式回放复用现有 gateway.py 的 replay 逻辑，不重写后端"
+      - "多标的切换不重新加载页面（SPA 模式）"
+    subtasks:
+      - id: realtime_chart_update
+        title: "实时图表 WebSocket 驱动"
+        description: |
+          在前端实现 WebSocket 客户端，订阅 /ws/live/{symbol}，
+          增量更新 K 线图（新增 K 线、更新最后一根 K 线）和买卖点标注。
+          修改 src/newchan/static/index.html 及相关 JS
+      - id: replay_interactive_control
+        title: "交互式回放控制"
+        description: |
+          实现回放控制 UI：进度条（基于 K 线索引）、速度选择器、暂停/继续按钮。
+          后端新增 POST /api/replay/control 端点（暂停/继续/跳转）。
+          修改 src/newchan/server.py + src/newchan/static/
+      - id: multi_symbol_switch
+        title: "多标的切换 UI"
+        description: |
+          实现标的选择下拉菜单，切换时重新订阅对应 WebSocket 频道。
+          后端新增 GET /api/symbols 端点，返回可用标的列表。
+      - id: level_switch_ui
+        title: "递归级别切换 UI"
+        description: |
+          实现级别选择器（Level 0/1/2/...），切换时过滤 WsSnapshot 中对应级别的数据渲染。
+          纯前端过滤，不需要后端改动。
+    decomposition: parallel
+    added_by: "v59-swarm Gemini derive（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: data_source_expansion
+    title: "数据源扩展（A股 + 加密货币）"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      v62-swarm data-expansion 工位完成：
+      data_astock.py（akshare）+ data_crypto.py（ccxt）+
+      tests/test_data_astock.py + tests/test_data_crypto.py。
+      pyproject.toml 添加 akshare + ccxt 依赖。
+    source: "维度4（数据源扩展）：当前仅美股/期货，A股和加密货币市场无法接入"
+    description: |
+      当前数据源：AlphaVantage（美股历史）+ Databento（期货实时）。
+      扩展目标：
+      1. A股数据源：akshare（免费，支持日线/分钟线）或 tushare（需 token）
+         - 历史数据：data_astock.py（复用 DataProvider 接口）
+         - 实时数据：A股无 tick 级实时，使用分钟级轮询（60s 间隔）
+      2. 加密货币数据源：ccxt（统一接口，支持 Binance/OKX 等）
+         - 历史数据：data_crypto.py（OHLCV 接口）
+         - 实时数据：WebSocket 订阅（Binance WS API）
+      接口约束：新数据源必须实现 DataProvider 协议（与现有 data_av.py 同接口）。
+    constraints:
+      - "新数据源必须实现 DataProvider 协议（get_bars/get_live_bars），不修改 A 系统"
+      - "A股数据需处理停牌/除权复权问题（前复权为默认）"
+      - "加密货币数据需处理 24/7 无休市场的特殊性（无开盘/收盘概念）"
+      - "数据源切换通过配置（symbol 前缀或 exchange 参数），不修改引擎代码"
+    subtasks:
+      - id: astock_data_provider
+        title: "A股数据源实现"
+        description: |
+          新建 src/newchan/data_astock.py，实现 DataProvider 协议。
+          使用 akshare 获取 A 股历史分钟线数据（前复权）。
+          处理停牌日（跳过）和除权（使用复权价格）。
+          新增 tests/test_data_astock.py（使用 mock 数据，不依赖网络）
+      - id: crypto_data_provider
+        title: "加密货币数据源实现"
+        description: |
+          新建 src/newchan/data_crypto.py，使用 ccxt 实现 DataProvider 协议。
+          支持 Binance OHLCV 历史数据和 WebSocket 实时订阅。
+          新增 tests/test_data_crypto.py（使用 mock 数据）
+      - id: data_source_e2e_validation
+        title: "新数据源端到端验证"
+        description: |
+          在 A 股标的（如 000001.SZ）和加密货币标的（如 BTC/USDT）上运行
+          RecursiveOrchestrator 全链路，验证缠论引擎对不同市场数据的适应性。
+          输出验证报告（谱系记录）。
+    decomposition: parallel
+    added_by: "v59-swarm Gemini derive（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  - id: backtest_advanced_analytics
+    title: "回测高级分析（缠论体系）"
+    priority: P2
+    status: completed
+    completed_date: "2026-02-26"
+    completion_note: |
+      v62-swarm backtest-analytics 工位完成：
+      scripts/batch_backtest.py + signal_timeliness.py + bsp_level_stats.py +
+      对应测试文件。
+    source: "维度1（回测→实战缺口）：多标的横向对比和信号质量分析缺失"
+    description: |
+      当前 signal_quality_report.py 仅支持单标的统计。
+      扩展目标（缠论语言）：
+      1. 多标的横向对比：在 N 个标的上批量运行回测，输出对比表格（各类买卖点胜率/盈亏比）
+      2. 信号时效性分析：买卖点信号确认后的走势类型完成度分析
+      3. 买卖点级别分布：统计各级别买卖点的触发频率和有效性
+      这些分析工具为策略优化提供数据支撑，不修改 A 系统逻辑。
+    constraints:
+      - "批量回测必须支持并行执行（multiprocessing），避免串行过慢"
+      - "所有分析结果输出为结构化数据（JSON/CSV），支持外部工具消费"
+      - "分析维度必须基于缠论概念（买卖点类型、走势类型、中枢级别），不引入外部统计方法"
+    subtasks:
+      - id: multi_symbol_backtest
+        title: "多标的批量回测"
+        description: |
+          新建 scripts/batch_backtest.py，支持传入标的列表，
+          并行运行 backtest.py，输出横向对比报告（CSV + 可视化）。
+      - id: signal_timeliness_analysis
+        title: "信号时效性分析"
+        description: |
+          分析买卖点信号确认后的走势类型完成度：
+          - 第一类买卖点后走势类型是否按预期完成
+          - 第二类买卖点的次级别回调/反弹幅度分布
+          - 第三类买卖点后中枢离开段的力度分布
+          新建 scripts/signal_timeliness.py
+      - id: bsp_level_distribution
+        title: "买卖点级别分布分析"
+        description: |
+          统计各递归级别上买卖点的触发频率和有效性，
+          分析不同级别买卖点的实战价值差异。
+          新建 scripts/bsp_level_stats.py
+    decomposition: parallel
+    added_by: "v59-swarm Gemini derive（异质质询代理执行）"
+    added_date: "2026-02-26"
+
+  # ───────────────────────────────────────────────────────────
+  # 里程碑 M-recursive_t：递归引擎操盘线（2026-06）
+  # 来源：编排者 2026-06-22 /ceremony 显式列出的 5 条方向。
+  # 转写依据：no-unnecessary-escalation.md 行动类——编排者已明示方向，
+  #   转写进 roadmap 不携带信息差，恢复 ceremony_scan 对业务线的可见性
+  #   （此前 roadmap 停在 2026-02，scan 落入 079号 no_work_fallback）。
+  # 状态依据：git log + 代码核实（截至 f38cd25f4c）+ 2026-06-22 取向Y裁决。
+  # ───────────────────────────────────────────────────────────
+
+  - id: signal_resolution_1s_bi_a0
+    title: "信号层分辨率升级（1秒数据 + 笔级别a0）—— 主线【已L2否证】"
+    priority: P1
+    status: falsified
+    falsified_date: "2026-06-23"
+    decision: "编排者 2026-06-22：根本问题在信号层递归深度不足，非操作层。路径=1秒数据+笔级别a0。"
+    hypothesis_level: "L0→L2 已否证：1秒笔a0→8-10级→中间级别滤波器展开→完整周期总和趋近Σ|涨跌幅|→完整周期>BH。这是假设非定理，已升级为 L2 检验并产生否定性结果。"
+    falsification: |
+      L2 否证（filter-spec-71-20260623.md / e1-a0stroke-result-20260623.md，commit b01029b42a；编排者 2026-06-30 裁定 status→falsified）：
+      因果链第一环（细化 a0/bar → 涌现中间级别）被实测否证，三路证据：
+        (1) E1 受控 A/B（唯一变量=a0 来源）：BTC a0=段→笔 8.2× 底座单元但 r* 5→5（深度+0），strat +68.3%→−100.0% 三模式全塌；CL 9.0× 单元 r* 5→6(+1)，+120.4%→−99.9%。
+        (2) filter_bank_l2：BTC 31.5M bar/年，每 8M chunk r*=5，未达承诺的 8-10 级。
+        (3) 1s 谱系第四次确认尺度不变性（pcf_source_collapse / cl_1s_verdict / 1min_irreducible）。
+      核心反直觉结论：递归深度 r* 由"窗口内行情反复次数"决定，是尺度不变量，**不由 a0 单元数或 bar 密度决定**（222/223/230 有效域≠定义域）。types.rs:64「a0=笔是级别数5-6→8-10主因」实测否证。
+      codex 异质审窄化（codex-e1-audit-20260630-1456.md，判定B）：E1 的 −100% 否证有效域 = "单腿单调减仓无回补"操作层（long-only apply_bsp），混入"引擎对信号密度敏感性"第二变量，不能外推为"a0=笔无 alpha"。
+    reopen_condition: |
+      非永久死亡，re-open 条件 = 操作层协进化为多空双开（做空腿回补，deadlock_dual_open_target，B先A后），且用带级别/方向门控引擎（rec_engine LongEntry::CrossLevel）而非 long-only apply_bsp 重测。
+      但即使 re-open，须先反驳"r* 尺度不变"这一更深层否证（深度不随 a0/bar 细化增加）——否则因果链第一环仍断。
+    orthogonality_note: |
+      barspec-impl 的 1s-bar 数据粒度参数化（data.rs bar_seconds/bars_per_year，commit 5a94a72f3e/e7cf6a679b）与 a0 轴正交（531号）：E1 只否证 a0=Stroke 这一格，不否证 1s-bar 参数化基础设施本身。该基础设施作为引擎能力保留（任何 re-open 实验都需要），不随本条 falsified 撤销。
+    source: "编排者 2026-06-22 /ceremony 方向 #1 + 滤波器理论重新框定；2026-06-23 L2 否证；2026-06-30 编排者裁定 falsified"
+    description: |
+      【已否证存档，描述保留供溯源】理论框定（编排者）：每级别=带通滤波器，捕获自身尺度|涨跌幅|；足够递归深度→总和趋近Σ|涨跌幅|。
+      原假设：当前 1分钟+线段a0 仅 5-6 级，中间级别缺失 → 升级 1秒+笔 a0 展开滤波器。
+      否证：a0/bar 细化不产生中间级别（r* 尺度不变），见上方 falsification。
+    added_by: "编排者 /ceremony 指令"
+    added_date: "2026-06-22"
+
+  - id: operation_layer_stable
+    title: "操作层稳定（flat复现 + prove守卫 + sink同资本sizing）"
+    priority: P1
+    status: completed
+    completed_date: "2026-06-22"
+    completion_note: |
+      flat 逻辑递归化 8标的×3模式 bit-exact 复现（953d8dfdb3）；
+      prove 守卫族移植 rec+flat 对称 bit-exact（f38cd25f4c）；sink 同资本 sizing（542号）。
+      注：操作层路线（含取向Y弃bit-exact）已被编排者否定——操作层无需改动。
+      rec≡flat / 现有1m回归 bit-exact 仍是有效回归判据，信号层升级必须保持它（barspec-impl 守此）。
+    source: "编排者 2026-06-22 /ceremony 方向 #2"
+    added_by: "编排者 /ceremony 指令"
+    added_date: "2026-06-22"
+
+  - id: no_reentry_attribution_2019
+    title: "引擎 2019 后不入场归因（三阶段退本金锁死资金）"
+    priority: P1
+    status: completed
+    completed_date: "2026-06-22"
+    completion_note: |
+      根因=僵尸核心死锁：核心 units 衰减至 ~1e-6 ≫ EPS=1e-12 →
+      highest_active() 永不为 None → enter 永不触发 →
+      67% withdrawn 永久锁定 + 32% free 闲置 → 规模冻结、踏空 2019-2024。
+      诊断 btc_bull_bear_segments / btc_no_reentry_trace（rec_stream.rs，#[ignore] 观测）。
+    source: "编排者 2026-06-22 /ceremony 方向 #3"
+    added_by: "编排者 /ceremony 指令"
+    added_date: "2026-06-22"
+
+  - id: prove_guard_port
+    title: "旧 prove 守卫移植"
+    priority: P1
+    status: completed
+    completed_date: "2026-06-22"
+    completion_note: |
+      6 守卫族移植，rec+flat 对称，bit-exact（commit f38cd25f4c）。
+    source: "编排者 2026-06-22 /ceremony 方向 #4"
+    added_by: "编排者 /ceremony 指令"
+    added_date: "2026-06-22"
+
+  - id: all_8_symbol_validation
+    title: "全 8 标的验证"
+    priority: P2
+    status: deferred
+    source: "编排者 2026-06-22 /ceremony 方向 #5"
+    description: |
+      把 BTC-only 引擎诊断/回测扩展到全 8 标的，验证修复后结论普适性。
+      eight-symbol-scope 已勘查标的清单/数据齐备/harness 参数化。
+      暂 deferred：依赖僵尸核心修复落定后再做（修复改变引擎行为，先修后全标的验证）。
+    added_by: "编排者 /ceremony 指令"
+    added_date: "2026-06-22"
+
+  - id: zombie_core_operation_layer_route
+    title: "僵尸核心操作层修复路线 —— 已否定作废"
+    priority: P1
+    status: rejected
+    decision: "编排者 2026-06-22 否定整条操作层修复路线（取向Y/改enter/改退本金/改第31课定义全部作废）。根本问题不在操作层：CL/Or +39.1%超BH 证明操作层在级别充分时能工作；BTC牛市减仓踏空是结构性的非bug。真方向=信号层分辨率升级（见 signal_resolution_1s_bi_a0）。"
+    source: "no_reentry_attribution_2019 的下游——zombie-core-verify 核验确认操作层无解（三Option全是操作层补丁）"
+    description: |
+      保留的唯一开放问题（交给信号层升级的验证回答，不在操作层补丁）：
+      僵尸核心 enter 死锁（units衰减1e-11>EPS1e-12→highest_active恒Some→enter不触发，
+      rec_engine.rs:45/182-184/403-405/746-747）是否与递归底座/级别数耦合——
+      即 a0=笔、级别数增加、1秒bar 改变衰减节奏后，死锁是否自然消失，还是与分辨率正交独立存在。
+      这决定引擎能否在 2022 熊段(-78%)在场、从而靠熊段做空赚回牛段踏空税（开放张力，no-workaround 不绕过）。
+    genealogy_ref: "538/539/542/545（操作层路线的发生史，待 genealogist 记录否定）"
+    added_by: "编排者 /ceremony 指令 + 2026-06-22 操作层路线否定"
+    added_date: "2026-06-22"

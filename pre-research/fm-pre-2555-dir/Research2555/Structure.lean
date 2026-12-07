@@ -127,6 +127,10 @@ theorem readAllThree_mirror :
       | none => simp
       | some c => cases a <;> cases b <;> cases c <;> rfl
 
+private theorem bar_eq {A : Type u} [LinearOrder A] {x y : Bar A}
+    (h1 : x.lo = y.lo) (h2 : x.hi = y.hi) : x = y := by
+  cases x; cases y; simp only at h1 h2; subst h1; subst h2; rfl
+
 private theorem ahead_dual (side : Dir) (x y : P) :
     ahead side.flip (OrderDual.toDual x) (OrderDual.toDual y) = ahead side x y := by
   cases side <;> simp [ahead, Dir.flip, OrderDual.toDual_lt_toDual]
@@ -137,10 +141,9 @@ private theorem edge_dual (side : Dir) (b : Bar P) :
 
 private theorem dualCenter_core (z : Center P) :
     z.dual.core = dualBar z.core := by
-  unfold Center.dual Center.core Center.seedBounds dualBar dualSeg
-  ext <;> simp [← toDual_min, ← toDual_max]
-
-private theorem dualCenter_start (z : Center P) : z.dual.start = z.start := rfl
+  apply bar_eq
+  · simp only [Center.dual, Center.core, Center.seedBounds, dualBar, dualSeg, ← toDual_min, ← toDual_max]
+  · simp only [Center.dual, Center.core, Center.seedBounds, dualBar, dualSeg, ← toDual_min, ← toDual_max]
 
 private theorem dualCenter_stop (z : Center P) : z.dual.stop = z.stop := by
   simp [Center.stop, Center.cover, Center.dual]
@@ -149,7 +152,13 @@ private theorem dualCenter_extendsWith (z : Center P) (s : Seg P) :
     z.dual.extendsWith (dualSeg s) ↔ z.extendsWith s := by
   unfold Center.extendsWith overlaps
   rw [dualCenter_core]
-  simp [dualBar, dualSeg, OrderDual.toDual_le_toDual, and_comm]
+  simp only [dualBar, dualSeg, ← toDual_min, ← toDual_max, OrderDual.toDual_le_toDual]
+
+private theorem decide_eq_of_iff {p q : Prop} [Decidable p] [Decidable q] (h : p ↔ q) :
+    decide p = decide q := by
+  by_cases hp : p
+  · simp [hp, h.mp hp]
+  · simp [hp, mt h.mpr hp]
 
 private theorem dualDecomp_prices? {d : Decomposition P} {d' : Decomposition (OrderDual P)}
     (h : IsDualDecomp d d') (i : Nat) :
@@ -236,7 +245,7 @@ theorem oscillationPointWith_mirror {rP : DirReader P} {rD : DirReader (OrderDua
           rw [hedge, ahead_dual]
         rw [hahead]
         congr 1
-        exact propext (and_congr hdir hext)
+        exact decide_eq_of_iff (and_congr hdir hext)
 
 private theorem dualCenter_zSegs (z : Center P) :
     z.dual.zSegs = z.zSegs.map dualSeg := by
@@ -244,44 +253,50 @@ private theorem dualCenter_zSegs (z : Center P) :
   rw [show (dualSeg z.a :: dualSeg z.b :: dualSeg z.c :: z.more.map dualSeg) =
       (z.a :: z.b :: z.c :: z.more).map dualSeg by rfl]
   rw [List.filter_map]
-  congr 1
-  funext s
-  simp only [Function.comp_apply, dualSeg]
-  cases ha : z.a.dir <;> cases hs : s.dir <;> rfl
+  have hf : ((fun s : Seg (OrderDual P) => decide (s.dir = (dualSeg z.a).dir)) ∘ dualSeg) =
+      (fun s : Seg P => decide (s.dir = z.a.dir)) := by
+    funext s
+    simp only [Function.comp_apply, dualSeg]
+    exact decide_eq_of_iff ⟨dir_flip_inj, congrArg Dir.flip⟩
+  exact congrArg (fun f => List.map dualSeg (List.filter f (z.a :: z.b :: z.c :: z.more))) hf
+
+private def dualCoreHull (c : CoreHull P) : CoreHull (OrderDual P) :=
+  ⟨dualBar c.core, dualBar c.hull,
+   OrderDual.toDual_le_toDual.mpr c.inside.2, OrderDual.toDual_le_toDual.mpr c.inside.1⟩
+
+private def hullStep {A : Type u} [LinearOrder A] (x : CoreHull A) (s : Seg A) : CoreHull A :=
+  ⟨x.core, ⟨min x.hull.lo s.range.lo, max x.hull.hi s.range.hi,
+    le_trans (min_le_left _ _) (le_trans x.hull.ordered (le_max_left _ _))⟩,
+    le_trans (min_le_left _ _) x.inside.1, le_trans x.inside.2 (le_max_left _ _)⟩
+
+private theorem coreHull_eq {A : Type u} [LinearOrder A] {x y : CoreHull A}
+    (hc : x.core = y.core) (hh : x.hull = y.hull) : x = y := by
+  cases x; cases y; simp only at hc hh; subst hc; subst hh; rfl
+
+private theorem hullStep_dual (acc : CoreHull P) (s : Seg P) :
+    hullStep (dualCoreHull acc) (dualSeg s) = dualCoreHull (hullStep acc s) := by
+  apply coreHull_eq rfl
+  apply bar_eq
+  · simp only [hullStep, dualCoreHull, dualBar, dualSeg, ← toDual_min, ← toDual_max]
+  · simp only [hullStep, dualCoreHull, dualBar, dualSeg, ← toDual_min, ← toDual_max]
 
 private theorem foldl_dualBar (acc : CoreHull P) (xs : List (Seg P)) :
-    let stepP := fun (x : CoreHull P) (s : Seg P) =>
-      (⟨x.core, ⟨min x.hull.lo s.range.lo, max x.hull.hi s.range.hi,
-        le_trans (min_le_left _ _) (le_trans x.hull.ordered (le_max_left _ _))⟩,
-        le_trans (min_le_left _ _) x.inside.1, le_trans x.inside.2 (le_max_left _ _)⟩ : CoreHull P)
-    let stepD := fun (x : CoreHull (OrderDual P)) (s : Seg (OrderDual P)) =>
-      (⟨x.core, ⟨min x.hull.lo s.range.lo, max x.hull.hi s.range.hi,
-        le_trans (min_le_left _ _) (le_trans x.hull.ordered (le_max_left _ _))⟩,
-        le_trans (min_le_left _ _) x.inside.1, le_trans x.inside.2 (le_max_left _ _)⟩ : CoreHull (OrderDual P))
-    let dualCH : CoreHull P → CoreHull (OrderDual P) := fun c =>
-      ⟨dualBar c.core, dualBar c.hull,
-       OrderDual.toDual_le_toDual.mpr c.inside.2, OrderDual.toDual_le_toDual.mpr c.inside.1⟩
-    ((xs.map dualSeg).foldl stepD (dualCH acc)).hull = dualBar (xs.foldl stepP acc).hull := by
+    ((xs.map dualSeg).foldl hullStep (dualCoreHull acc)).hull = dualBar (xs.foldl hullStep acc).hull := by
   induction xs generalizing acc with
   | nil => rfl
   | cons s ss ih =>
-    simp only [List.map_cons, List.foldl_cons]
-    have hstep : (⟨dualBar acc.core,
-        ⟨min (dualBar acc.hull).lo (dualSeg s).range.lo, max (dualBar acc.hull).hi (dualSeg s).range.hi, _⟩,
-        _, _⟩ : CoreHull (OrderDual P)) =
-      ⟨dualBar acc.core, dualBar ⟨min acc.hull.lo s.range.lo, max acc.hull.hi s.range.hi,
-        le_trans (min_le_left _ _) (le_trans acc.hull.ordered (le_max_left _ _))⟩,
-        OrderDual.toDual_le_toDual.mpr (le_trans acc.inside.2 (le_max_left _ _)),
-        OrderDual.toDual_le_toDual.mpr (le_trans (min_le_left _ _) acc.inside.1)⟩ := by
-      congr 1
-      unfold dualBar dualSeg
-      ext <;> simp [← toDual_min, ← toDual_max]
-    simpa only [hstep] using ih _
+    simp only [List.map_cons, List.foldl_cons, hullStep_dual]
+    exact ih (hullStep acc s)
 
 private theorem dualCenter_zZone_hull (z : Center P) :
     z.dual.zZone.hull = dualBar z.zZone.hull := by
-  unfold Center.zZone
-  rw [dualCenter_zSegs, dualCenter_core]
+  change (z.dual.zSegs.foldl hullStep ⟨z.dual.core, z.dual.core, le_refl _, le_refl _⟩).hull =
+    dualBar (z.zSegs.foldl hullStep ⟨z.core, z.core, le_refl _, le_refl _⟩).hull
+  rw [dualCenter_zSegs]
+  have hinit : (⟨z.dual.core, z.dual.core, le_refl _, le_refl _⟩ : CoreHull (OrderDual P)) =
+      dualCoreHull ⟨z.core, z.core, le_refl _, le_refl _⟩ :=
+    coreHull_eq (dualCenter_core z) (dualCenter_core z)
+  rw [hinit]
   exact foldl_dualBar ⟨z.core, z.core, le_refl _, le_refl _⟩ z.zSegs
 
 private theorem gapUp_dualBar (a b : Bar P) :
@@ -304,62 +319,47 @@ private theorem classifyTrend_dual {xs : List (Seg P)} {xs' : List (Seg (OrderDu
     cases rest with
     | nil => rfl
     | cons c2 rest2 =>
-      simp only [List.map_cons, List.tail_cons]
-      have hzip : ((c1.dual :: c2.dual :: rest2.map Center.dual).zip (c2.dual :: rest2.map Center.dual)) =
-          ((c1 :: c2 :: rest2).zip (c2 :: rest2)).map (fun p => (p.1.dual, p.2.dual)) := by
-        rw [← List.map_cons (f := Center.dual) c2 rest2,
-            ← List.map_cons (f := Center.dual) c1 (c2 :: rest2), List.zip_map]
-      rw [hzip, List.all_map, List.all_map]
-      have hup : (fun x : Center P × Center P => decide (gapUp x.1.dual.zZone.hull x.2.dual.zZone.hull)) =
-          (fun x : Center P × Center P => decide (gapDown x.1.zZone.hull x.2.zZone.hull)) := by
-        funext p
-        rw [dualCenter_zZone_hull, dualCenter_zZone_hull]
-        exact propext (gapUp_dualBar _ _) |> congrArg decide |> fun h => by
-          simpa using congrArg (fun q => @decide q _) (propext (gapUp_dualBar p.1.zZone.hull p.2.zZone.hull))
-      have hdn : (fun x : Center P × Center P => decide (gapDown x.1.dual.zZone.hull x.2.dual.zZone.hull)) =
-          (fun x : Center P × Center P => decide (gapUp x.1.zZone.hull x.2.zZone.hull)) := by
-        funext p
-        rw [dualCenter_zZone_hull, dualCenter_zZone_hull]
-        by_cases hg : gapUp p.1.zZone.hull p.2.zZone.hull
-        · have hg' : gapDown (dualBar p.1.zZone.hull) (dualBar p.2.zZone.hull) :=
-            (gapDown_dualBar _ _).mpr hg
-          simp [hg, hg']
-        · have hg' : ¬ gapDown (dualBar p.1.zZone.hull) (dualBar p.2.zZone.hull) :=
-            fun hc => hg ((gapDown_dualBar _ _).mp hc)
-          simp [hg, hg']
-      have hup' : (fun x : Center P × Center P => decide (gapUp x.1.dual.zZone.hull x.2.dual.zZone.hull)) =
-          (fun x : Center P × Center P => decide (gapDown x.1.zZone.hull x.2.zZone.hull)) := by
-        funext p
-        rw [dualCenter_zZone_hull, dualCenter_zZone_hull]
-        by_cases hg : gapDown p.1.zZone.hull p.2.zZone.hull
-        · have hg' : gapUp (dualBar p.1.zZone.hull) (dualBar p.2.zZone.hull) :=
-            (gapUp_dualBar _ _).mpr hg
-          simp [hg, hg']
-        · have hg' : ¬ gapUp (dualBar p.1.zZone.hull) (dualBar p.2.zZone.hull) :=
-            fun hc => hg ((gapUp_dualBar _ _).mp hc)
-          simp [hg, hg']
-      change (if (((c1 :: c2 :: rest2).zip (c2 :: rest2)).all
-          (fun x => decide (gapUp x.1.dual.zZone.hull x.2.dual.zZone.hull))) then some .uptrend
-        else if (((c1 :: c2 :: rest2).zip (c2 :: rest2)).all
-          (fun x => decide (gapDown x.1.dual.zZone.hull x.2.dual.zZone.hull))) then some .downtrend
-        else none) = _
-      rw [hup', hdn]
-      by_cases hu : ((c1 :: c2 :: rest2).zip (c2 :: rest2)).all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) = true
-      · have hnotd : ((c1 :: c2 :: rest2).zip (c2 :: rest2)).all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) = false := by
-          have hmem := List.all_eq_true.mp hu (c1, c2) (by simp)
+      let pairs := (c1 :: c2 :: rest2).zip (c2 :: rest2)
+      let pairs' := (c1.dual :: c2.dual :: rest2.map Center.dual).zip (c2.dual :: rest2.map Center.dual)
+      have hzip : pairs' = pairs.map (fun p => (p.1.dual, p.2.dual)) := by
+        show (List.map Center.dual (c1 :: c2 :: rest2)).zip (List.map Center.dual (c2 :: rest2)) = _
+        exact List.zip_map
+      have hallUp : pairs'.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) =
+          pairs.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) := by
+        rw [hzip, List.all_map]
+        congr 1; funext p
+        simp only [Function.comp_apply, dualCenter_zZone_hull]
+        exact decide_eq_of_iff (gapUp_dualBar p.1.zZone.hull p.2.zZone.hull)
+      have hallDn : pairs'.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) =
+          pairs.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) := by
+        rw [hzip, List.all_map]
+        congr 1; funext p
+        simp only [Function.comp_apply, dualCenter_zZone_hull]
+        exact decide_eq_of_iff (gapDown_dualBar p.1.zZone.hull p.2.zZone.hull)
+      change (if pairs'.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) then some .uptrend
+        else if pairs'.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) then some .downtrend
+        else none) =
+        Option.map TrendKind.dual
+          (if pairs.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) then some .uptrend
+           else if pairs.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) then some .downtrend
+           else none)
+      rw [hallUp, hallDn]
+      by_cases hu : pairs.all (fun p => decide (gapUp p.1.zZone.hull p.2.zZone.hull)) = true
+      · have hnotd : pairs.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) = false := by
+          have hmem := List.all_eq_true.mp hu (c1, c2) (by simp [pairs])
           simp only [decide_eq_true_eq] at hmem
           have hnd : ¬ gapDown c1.zZone.hull c2.zZone.hull := by
             unfold gapUp at hmem; unfold gapDown
             have h1 := c1.zZone.hull.ordered; have h2 := c2.zZone.hull.ordered
             exact not_lt_of_ge (le_trans (le_trans h1 (le_of_lt hmem)) h2)
           rw [List.all_eq_false]
-          exact ⟨(c1, c2), by simp, by simp [hnd]⟩
-        simp [hu, hnotd, TrendKind.dual]
+          exact ⟨(c1, c2), by simp [pairs], by simp [hnd]⟩
+        rw [hu, hnotd]; rfl
       · simp only [Bool.not_eq_true] at hu
-        by_cases hd : ((c1 :: c2 :: rest2).zip (c2 :: rest2)).all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) = true
-        · simp [hu, hd, TrendKind.dual]
+        by_cases hd : pairs.all (fun p => decide (gapDown p.1.zZone.hull p.2.zZone.hull)) = true
+        · rw [hu, hd]; rfl
         · simp only [Bool.not_eq_true] at hd
-          simp [hu, hd]
+          rw [hu, hd]; rfl
 
 private theorem any_eq_of_map_eq {α β γ : Type _} (xs : List α) (ys : List β)
     (f : α → γ) (g : β → γ) (p : α → Bool) (q : β → Bool)
@@ -397,16 +397,16 @@ theorem firstPointWith_mirror
   intro b' b hbb
   simp only [Prod.mk.injEq] at hbb
   obtain ⟨_, hstop, hcs⟩ := hbb
-  have htr : (classifyTrend b' = some (match side.flip with | .up => .downtrend | .down => .uptrend)) ↔
-      (classifyTrend b = some (match side with | .up => .downtrend | .down => .uptrend)) := by
+  have htr : (classifyTrend b' = some (match side.flip with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) ↔
+      (classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) := by
     rw [classifyTrend_dual b b' hcs]
-    cases hct : classifyTrend b <;> cases side <;> simp [TrendKind.dual, Dir.flip]
-  have hhead : decide (b'.stop = cut ∧ classifyTrend b' = some (match side.flip with | .up => .downtrend | .down => .uptrend)) =
-      decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => .downtrend | .down => .uptrend)) := by
-    rw [hstop]; exact propext (and_congr Iff.rfl htr) |> fun hp => by
-      by_cases h1 : b.stop = cut ∧ classifyTrend b = some (match side with | .up => .downtrend | .down => .uptrend)
-      · simp [h1, hp.mpr h1]
-      · simp [h1, mt hp.mp h1]
+    cases hct : classifyTrend b with
+    | none => cases side <;> simp [Dir.flip]
+    | some v => cases v <;> cases side <;> simp [TrendKind.dual, Dir.flip]
+  have hstop_iff : b'.stop = cut ↔ b.stop = cut := by rw [hstop]
+  have hhead : decide (b'.stop = cut ∧ classifyTrend b' = some (match side.flip with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) =
+      decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) := by
+    cases side <;> exact decide_eq_of_iff (and_congr hstop_iff (by simpa [Dir.flip] using htr))
   rw [hhead]
   congr 1
   rw [hcs, ← List.map_reverse, hrL d d' h (cut - 1), dualDecomp_prices? h (cut - 1)]
@@ -423,19 +423,20 @@ theorem firstPointWith_mirror
         | none => rfl
         | some pr =>
           rcases pr with ⟨en, ex⟩
-          simp only [List.map_cons, Option.map_some, dualCenter_start, dualCenter_stop]
+          simp only [List.map_cons, Option.map_some, dualCenter_stop]
           have hcl : (closing.flip = side.flip.flip) ↔ (closing = side.flip) :=
             ⟨dir_flip_inj, congrArg Dir.flip⟩
           have hexit : firstExit z.dual side.flip.flip (OrderDual.toDual ex) = firstExit z side.flip ex := by
             unfold firstExit
             rw [dualCenter_core, edge_dual, ahead_dual]
-          have hcond : decide (z.stop < cut ∧ prev.stop < z.start ∧ closing.flip = side.flip.flip) =
-              decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) := by
-            by_cases hc : z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip
-            · simp [hc, hcl.mpr hc.2.2]
-            · have hc' : ¬ (z.stop < cut ∧ prev.stop < z.start ∧ closing.flip = side.flip.flip) :=
-                fun h1 => hc ⟨h1.1, h1.2.1, hcl.mp h1.2.2⟩
-              simp [hc, hc']
+          have hcond : decide (z.stop < cut ∧ prev.stop < z.dual.start ∧ closing.flip = side.flip.flip) =
+              decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) :=
+            decide_eq_of_iff (and_congr Iff.rfl (and_congr Iff.rfl hcl))
+          change (decide (z.stop < cut ∧ prev.stop < z.dual.start ∧ closing.flip = side.flip.flip) &&
+              firstExit z.dual side.flip.flip (OrderDual.toDual ex) &&
+              (List.range (z.dual.start - prev.stop)).any fun n =>
+                Option.any (fun _ => decide (rCD d' (prev.stop + n) = some closing.flip) && jD d' z.dual (prev.stop + n) (cut - 1))
+                  d'.steps[prev.stop + n]?) = _
           rw [hcond, hexit]
           congr 1
           apply congrArg (List.any (List.range (z.start - prev.stop)))
@@ -447,10 +448,7 @@ theorem firstPointWith_mirror
             simp only [Option.map_some, Option.any_some]
             rw [hrC d d' h (prev.stop + n), hj z (prev.stop + n) (cut - 1)]
             congr 1
-            have hrc := option_map_eq_some_iff_flip (rCP d (prev.stop + n)) closing
-            by_cases hr1 : rCP d (prev.stop + n) = some closing
-            · simp [hr1, hrc.mpr hr1]
-            · simp [hr1, mt hrc.mp hr1]
+            exact decide_eq_of_iff (option_map_eq_some_iff_flip (rCP d (prev.stop + n)) closing)
 
 /-- 候选 C8（连接段不筛方向）在任意镜像等变 `readLeave` 与 `judge` 下同样严格镜像等变。 -/
 theorem firstPointNoConnDir_mirror
@@ -471,18 +469,16 @@ theorem firstPointNoConnDir_mirror
   intro b' b hbb
   simp only [Prod.mk.injEq] at hbb
   obtain ⟨_, hstop, hcs⟩ := hbb
-  have htr : (classifyTrend b' = some (match side.flip with | .up => .downtrend | .down => .uptrend)) ↔
-      (classifyTrend b = some (match side with | .up => .downtrend | .down => .uptrend)) := by
+  have htr : (classifyTrend b' = some (match side.flip with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) ↔
+      (classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) := by
     rw [classifyTrend_dual b b' hcs]
-    cases hct : classifyTrend b <;> cases side <;> simp [TrendKind.dual, Dir.flip]
-  have hhead : decide (b'.stop = cut ∧ classifyTrend b' = some (match side.flip with | .up => .downtrend | .down => .uptrend)) =
-      decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => .downtrend | .down => .uptrend)) := by
-    rw [hstop]
-    by_cases h1 : b.stop = cut ∧ classifyTrend b = some (match side with | .up => .downtrend | .down => .uptrend)
-    · simp [h1, htr.mpr h1.2]
-    · have h2 : ¬ (b.stop = cut ∧ classifyTrend b' = some (match side.flip with | .up => .downtrend | .down => .uptrend)) :=
-        fun hx => h1 ⟨hx.1, htr.mp hx.2⟩
-      simp [h1, h2]
+    cases hct : classifyTrend b with
+    | none => cases side <;> simp [Dir.flip]
+    | some v => cases v <;> cases side <;> simp [TrendKind.dual, Dir.flip]
+  have hstop_iff : b'.stop = cut ↔ b.stop = cut := by rw [hstop]
+  have hhead : decide (b'.stop = cut ∧ classifyTrend b' = some (match side.flip with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) =
+      decide (b.stop = cut ∧ classifyTrend b = some (match side with | .up => TrendKind.downtrend | .down => TrendKind.uptrend)) := by
+    cases side <;> exact decide_eq_of_iff (and_congr hstop_iff (by simpa [Dir.flip] using htr))
   rw [hhead]
   congr 1
   rw [hcs, ← List.map_reverse, hrL d d' h (cut - 1), dualDecomp_prices? h (cut - 1)]
@@ -499,19 +495,19 @@ theorem firstPointNoConnDir_mirror
         | none => rfl
         | some pr =>
           rcases pr with ⟨en, ex⟩
-          simp only [List.map_cons, Option.map_some, dualCenter_start, dualCenter_stop]
+          simp only [List.map_cons, Option.map_some, dualCenter_stop]
           have hcl : (closing.flip = side.flip.flip) ↔ (closing = side.flip) :=
             ⟨dir_flip_inj, congrArg Dir.flip⟩
           have hexit : firstExit z.dual side.flip.flip (OrderDual.toDual ex) = firstExit z side.flip ex := by
             unfold firstExit
             rw [dualCenter_core, edge_dual, ahead_dual]
-          have hcond : decide (z.stop < cut ∧ prev.stop < z.start ∧ closing.flip = side.flip.flip) =
-              decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) := by
-            by_cases hc : z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip
-            · simp [hc, hcl.mpr hc.2.2]
-            · have hc' : ¬ (z.stop < cut ∧ prev.stop < z.start ∧ closing.flip = side.flip.flip) :=
-                fun h1 => hc ⟨h1.1, h1.2.1, hcl.mp h1.2.2⟩
-              simp [hc, hc']
+          have hcond : decide (z.stop < cut ∧ prev.stop < z.dual.start ∧ closing.flip = side.flip.flip) =
+              decide (z.stop < cut ∧ prev.stop < z.start ∧ closing = side.flip) :=
+            decide_eq_of_iff (and_congr Iff.rfl (and_congr Iff.rfl hcl))
+          change (decide (z.stop < cut ∧ prev.stop < z.dual.start ∧ closing.flip = side.flip.flip) &&
+              firstExit z.dual side.flip.flip (OrderDual.toDual ex) &&
+              (List.range (z.dual.start - prev.stop)).any fun n =>
+                Option.any (fun _ => jD d' z.dual (prev.stop + n) (cut - 1)) d'.steps[prev.stop + n]?) = _
           rw [hcond, hexit]
           congr 1
           apply congrArg (List.any (List.range (z.start - prev.stop)))
@@ -560,19 +556,17 @@ theorem seg_priceDir?_eq_open_iff (s : Seg P) :
   | up =>
     constructor
     · intro h
-      refine ⟨fun _ => ?_, fun hc => by cases hc⟩
+      refine ⟨fun _ => ?_, fun hc => nomatch hc⟩
       by_cases h1 : s.entry < s.exit
       · exact h1
-      · by_cases h2 : s.exit < s.entry
-        · simp [h1, h2] at h
-        · simp [h1, h2] at h
+      · by_cases h2 : s.exit < s.entry <;> simp [h1, h2] at h
     · intro h
       have h1 : s.entry < s.exit := h.1 rfl
       simp [h1]
   | down =>
     constructor
     · intro h
-      refine ⟨fun hc => by cases hc, fun _ => ?_⟩
+      refine ⟨(fun hc => nomatch hc), fun _ => ?_⟩
       by_cases h1 : s.entry < s.exit
       · simp [h1] at h
       · by_cases h2 : s.exit < s.entry
@@ -588,15 +582,16 @@ theorem segment_toSeg_priceDir? (s : Segment P) :
     s.toSeg.priceDir? = some s.toSeg.dir := by
   apply (seg_priceDir?_eq_open_iff s.toSeg).mpr
   have hf := s.forward
-  unfold Segment.toSeg advances at hf ⊢
+  unfold advances at hf
+  unfold Segment.toSeg
   dsimp only
   cases hd : s.a.dir with
   | up =>
     simp [hd] at hf
-    exact ⟨fun _ => hf, fun hc => by cases hc⟩
+    exact ⟨fun _ => hf, (fun hc => nomatch hc)⟩
   | down =>
     simp [hd] at hf
-    exact ⟨fun hc => by cases hc, fun _ => hf⟩
+    exact ⟨(fun hc => nomatch hc), fun _ => hf⟩
 
 /-- 深度 0 上，若所有段满足净价格方向与起笔方向一致，则 C1 至 C7 全部读取器逐点相等。 -/
 theorem depth0_all_seven_agree_of_aligned (d : Decomposition P) (h0 : d.depth = 0)
@@ -672,27 +667,59 @@ private theorem altSeq_dir_period (base : AltSeq P) (i n : Nat) (h : i + n < bas
   | succ n ih =>
     have hn : i + n < base.items.length := by omega
     have hch := List.isChain_iff_getElem.mp base.alternating (i + n) h
-    have he : (base.items[i + n + 1]'h).dir = (base.items[i + n]'hn).dir.flip := by
-      cases ha : (base.items[i + n]'hn).dir <;> cases hb : (base.items[i + n + 1]'h).dir <;>
-        simp_all [Dir.flip]
-    rw [show i + (n + 1) = i + n + 1 by omega, he, ih hn]
+    have hch' : (base.items[i + n]'hn).dir ≠ (base.items[i + (n + 1)]'h).dir := by
+      simpa only [Nat.add_assoc] using hch
+    have he : (base.items[i + (n + 1)]'h).dir = (base.items[i + n]'hn).dir.flip := by
+      cases ha : (base.items[i + n]'hn).dir <;> cases hb : (base.items[i + (n + 1)]'h).dir
+      · rw [ha, hb] at hch'; exact absurd rfl hch'
+      · rfl
+      · rfl
+      · rw [ha, hb] at hch'; exact absurd rfl hch'
+    rw [he, ih hn]
     by_cases hp : n % 2 = 0
     · have hs : (n + 1) % 2 ≠ 0 := by omega
       simp [hp, hs]
     · have hs : (n + 1) % 2 = 0 := by omega
       simp [hp, hs, dir_flip_flip]
 
-private theorem stage_ascend_dir_aligned {base : AltSeq P} {st up : Stage P} {marks localCuts : List Nat}
-    (hal : StageEndpointsAligned base st)
-    (hdir : ∀ (k : Nat) (hk : k < st.items.length),
+/-- 某层段表与底层切点及起笔方向完全对齐的辅助谓词。 -/
+private def StageDirAligned (base : AltSeq P) (st : Stage P) : Prop :=
+  ∃ hal : StageEndpointsAligned base st,
+    ∀ (k : Nat) (hk : k < st.items.length),
       ∃ (h0 : st.raw[k]'(by obtain ⟨hlen, _⟩ := hal; omega) < base.items.length),
-        st.items[k].dir = (base.items[st.raw[k]'(by obtain ⟨hlen, _⟩ := hal; omega)]'h0).dir)
+        st.items[k].dir = (base.items[st.raw[k]'(by obtain ⟨hlen, _⟩ := hal; omega)]'h0).dir
+
+private theorem mapM_coarsen_len_get {xs ys : List (Seg P)} {pairs : List (Nat × Nat)}
+    (hm : pairs.mapM (fun p => BlockRule.coarsen xs p.1 p.2 .firstSegment) = some ys) :
+    ∃ hlen : ys.length = pairs.length,
+      ∀ (k : Nat) (hk : k < pairs.length),
+        BlockRule.coarsen xs pairs[k].1 pairs[k].2 .firstSegment = some (ys[k]'(by omega)) := by
+  induction pairs generalizing ys with
+  | nil => simp at hm; subst ys; exact ⟨rfl, fun k hk => by simp at hk⟩
+  | cons p ps ih =>
+    simp only [List.mapM_cons, bind, Option.bind] at hm
+    cases hc : BlockRule.coarsen xs p.1 p.2 .firstSegment with
+    | none => simp [hc] at hm
+    | some u =>
+      rw [hc] at hm
+      cases hr : ps.mapM (fun q => BlockRule.coarsen xs q.1 q.2 .firstSegment) with
+      | none => simp [hr] at hm
+      | some us =>
+        rw [hr] at hm; simp only [pure, Option.some.injEq] at hm; subst ys
+        obtain ⟨hl, hg⟩ := ih hr
+        refine ⟨by simp [hl], fun k hk => ?_⟩
+        cases k with
+        | zero => exact hc
+        | succ k' => exact hg k' (by simp at hk; omega)
+
+private theorem stage_ascend_dir_aligned {base : AltSeq P} {st up : Stage P} {marks localCuts : List Nat}
+    (hda : StageDirAligned base st)
     (hasc : st.ascend .firstSegment marks = some (localCuts, up)) :
-    ∀ (k : Nat) (hk : k < up.items.length),
-      ∃ (h0 : up.raw[k]'(by obtain ⟨hlen, _⟩ := stage_ascend_aligned hal hasc; omega) < base.items.length),
-        up.items[k].dir = (base.items[up.raw[k]'(by obtain ⟨hlen, _⟩ := stage_ascend_aligned hal hasc; omega)]'h0).dir := by
-  obtain ⟨hst_len, hst_pw, hst_bnd, _⟩ := hal
+    StageDirAligned base up := by
+  obtain ⟨hal, hdir⟩ := hda
   have hup_al := stage_ascend_aligned hal hasc
+  refine ⟨hup_al, ?_⟩
+  obtain ⟨hst_len, hst_pw, hst_bnd, _⟩ := hal
   unfold Stage.ascend at hasc
   split at hasc
   · contradiction
@@ -710,42 +737,9 @@ private theorem stage_ascend_dir_aligned {base : AltSeq P} {st up : Stage P} {ma
       simp only [Option.some.injEq, Prod.mk.injEq] at hasc
       obtain ⟨_, hup⟩ := hasc
       subst up
-      have hylen : ys.length = (lc.zip lc.tail).length := by
-        clear hasc hup_al
-        induction (lc.zip lc.tail) generalizing ys with
-        | nil => simp at hm; subst ys; rfl
-        | cons p ps ih =>
-          simp only [List.mapM_cons, bind, Option.bind] at hm
-          cases hc : BlockRule.coarsen st.items p.1 p.2 .firstSegment with
-          | none => simp [hc] at hm
-          | some u =>
-            rw [hc] at hm
-            cases hr : ps.mapM (fun q => BlockRule.coarsen st.items q.1 q.2 .firstSegment) with
-            | none => simp [hr] at hm
-            | some us =>
-              rw [hr] at hm; simp only [pure, Option.some.injEq] at hm; subst ys
-              simp [ih hr]
-      have hget_coarsen : ∀ (k : Nat) (hk : k < (lc.zip lc.tail).length),
-          BlockRule.coarsen st.items (lc.zip lc.tail)[k].1 (lc.zip lc.tail)[k].2 .firstSegment =
-            some (ys[k]'(by omega)) := by
-        clear hasc hup_al hylen
-        induction (lc.zip lc.tail) generalizing ys with
-        | nil => intro k hk; simp at hk
-        | cons p ps ih =>
-          simp only [List.mapM_cons, bind, Option.bind] at hm
-          cases hc : BlockRule.coarsen st.items p.1 p.2 .firstSegment with
-          | none => simp [hc] at hm
-          | some u =>
-            rw [hc] at hm
-            cases hr : ps.mapM (fun q => BlockRule.coarsen st.items q.1 q.2 .firstSegment) with
-            | none => simp [hr] at hm
-            | some us =>
-              rw [hr] at hm; simp only [pure, Option.some.injEq] at hm; subst ys
-              intro k hk
-              cases k with
-              | zero => exact hc
-              | succ k' => exact ih hr k' (by simp at hk; omega)
+      obtain ⟨hylen, hget_coarsen⟩ := mapM_coarsen_len_get hm
       intro k hk
+      change k < ys.length at hk
       have hkp : k < (lc.zip lc.tail).length := by omega
       have hck := hget_coarsen k hkp
       have hlc_len : lc.length = marks.length := List.length_map _
@@ -757,127 +751,122 @@ private theorem stage_ascend_dir_aligned {base : AltSeq P} {st up : Stage P} {ma
       rw [hpair_k] at hck
       obtain ⟨hi_st, _, _, _, _, _, hd_u⟩ := coarsen_first_endpoints hck
       set i0 := lc[k]'(by omega)
-      have hraw_i0 : st.raw[i0]'(by omega) = marks[k]'(by omega) := by
+      have hk_marks : k < marks.length := by
+        have : marks.length = ys.length + 1 := hup_al.1
+        omega
+      have hraw_i0 : st.raw[i0]'(by omega) = marks[k]'hk_marks := by
         simp only [i0, lc, List.getElem_map]
-        exact List.getElem_idxOf (List.idxOf_lt_length_of_mem (hsub _ (List.getElem_mem (by omega))))
+        exact List.getElem_idxOf (List.idxOf_lt_length_of_mem (hsub _ (List.getElem_mem hk_marks)))
       obtain ⟨hb0, hst_d⟩ := hdir i0 hi_st
       refine ⟨hraw_i0 ▸ hb0, ?_⟩
       change ys[k].dir = _
       rw [hd_u]
       change (st.items[i0]'hi_st).dir = _
       rw [hst_d]
-      congr 1
-      simp [hraw_i0]
+      simp only [hraw_i0]
+
+private theorem realize_len_eq {st top : Stage P} {cuts : List (List Nat)}
+    {levels : List (Stage P × List Nat)}
+    (hreal : realize .firstSegment st cuts = some (levels, top)) :
+    levels.length = cuts.length := by
+  induction cuts generalizing st levels with
+  | nil => simp [realize] at hreal; obtain ⟨rfl, _⟩ := hreal; rfl
+  | cons row rows ih =>
+    unfold realize at hreal
+    cases ha : st.ascend .firstSegment row with
+    | none => simp [ha] at hreal
+    | some p =>
+      simp only [ha, bind, Option.bind] at hreal
+      cases hr : realize .firstSegment p.2 rows with
+      | none => simp [hr] at hreal
+      | some q =>
+        obtain ⟨q1, q2⟩ := q
+        simp only [hr, Option.some.injEq, Prod.mk.injEq] at hreal
+        obtain ⟨rfl, rfl⟩ := hreal
+        simp [ih hr]
+
+private theorem ascend_raw_eq {st up : Stage P} {row localCuts : List Nat}
+    (ha : st.ascend .firstSegment row = some (localCuts, up)) :
+    up.raw = row := by
+  unfold Stage.ascend at ha
+  split at ha
+  · contradiction
+  · set lc := row.map (fun j => st.raw.idxOf j)
+    cases hm : (lc.zip lc.tail).mapM (fun p => BlockRule.coarsen st.items p.1 p.2 .firstSegment) with
+    | none => simp [lc, hm] at ha
+    | some ys =>
+      simp only [lc, hm, bind, Option.bind, Option.some.injEq, Prod.mk.injEq] at ha
+      exact (congrArg Stage.raw ha.2).symm
 
 private theorem realize_dir_aligned {base : AltSeq P} {st top : Stage P} {cuts : List (List Nat)}
     {levels : List (Stage P × List Nat)}
-    (hal : StageEndpointsAligned base st)
-    (hdir : ∀ (k : Nat) (hk : k < st.items.length),
-      ∃ (h0 : st.raw[k]'(by obtain ⟨hlen, _⟩ := hal; omega) < base.items.length),
-        st.items[k].dir = (base.items[st.raw[k]'(by obtain ⟨hlen, _⟩ := hal; omega)]'h0).dir)
+    (hda : StageDirAligned base st)
     (hreal : realize .firstSegment st cuts = some (levels, top)) :
     (∀ (n : Nat) (hn : n < levels.length),
-      let stn := levels[n].1
-      ∃ (haln : StageEndpointsAligned base stn),
-        (∀ (k : Nat) (hk : k < stn.items.length),
-          ∃ (h0 : stn.raw[k]'(by obtain ⟨hlen, _⟩ := haln; omega) < base.items.length),
-            stn.items[k].dir = (base.items[stn.raw[k]'(by obtain ⟨hlen, _⟩ := haln; omega)]'h0).dir) ∧
-        (n > 0 → stn.raw = cuts[n - 1]'(by
-          have : levels.length = cuts.length := by
-            clear hn stn
-            induction cuts generalizing st levels with
-            | nil => simp [realize] at hreal; obtain ⟨rfl, _⟩ := hreal; rfl
-            | cons r rs ih =>
-              simp only [realize, bind, Option.bind] at hreal
-              cases ha : st.ascend .firstSegment r with
-              | none => simp [ha] at hreal
-              | some p =>
-                rw [ha] at hreal
-                cases hr : realize .firstSegment p.2 rs with
-                | none => simp [hr] at hreal
-                | some q =>
-                  rw [hr] at hreal; simp only [Option.some.injEq, Prod.mk.injEq] at hreal
-                  obtain ⟨rfl, _⟩ := hreal
-                  simp [ih (stage_ascend_aligned hal ha) (stage_ascend_dir_aligned hal hdir ha) hr]
-          omega))) ∧
-    (∃ (halt : StageEndpointsAligned base top),
-      (∀ (k : Nat) (hk : k < top.items.length),
-        ∃ (h0 : top.raw[k]'(by obtain ⟨hlen, _⟩ := halt; omega) < base.items.length),
-          top.items[k].dir = (base.items[top.raw[k]'(by obtain ⟨hlen, _⟩ := halt; omega)]'h0).dir) ∧
-      (∀ (hpos : 0 < cuts.length), top.raw = cuts[cuts.length - 1]'(by omega))) := by
+      StageDirAligned base levels[n].1 ∧
+      (∀ (hpos : 0 < n), levels[n].1.raw = cuts[n - 1]'(by have := realize_len_eq hreal; omega))) ∧
+    StageDirAligned base top ∧
+    (∀ (hpos : 0 < cuts.length), top.raw = cuts[cuts.length - 1]'(by omega)) := by
   induction cuts generalizing st levels with
   | nil =>
     simp [realize] at hreal
     obtain ⟨rfl, rfl⟩ := hreal
-    exact ⟨fun n hn => by simp at hn, ⟨hal, hdir, fun h => by simp at h⟩⟩
+    exact ⟨fun n hn => by simp at hn, hda, fun h => by simp at h⟩
   | cons row rows ih =>
-    simp only [realize, bind, Option.bind] at hreal
+    unfold realize at hreal
     cases ha : st.ascend .firstSegment row with
     | none => simp [ha] at hreal
     | some p =>
       obtain ⟨lc, up⟩ := p
-      rw [ha] at hreal
+      simp only [ha, bind, Option.bind] at hreal
       cases hr : realize .firstSegment up rows with
       | none => simp [hr] at hreal
       | some q =>
         obtain ⟨more, last⟩ := q
-        rw [hr] at hreal
-        simp only [Option.some.injEq, Prod.mk.injEq] at hreal
+        simp only [hr, Option.some.injEq, Prod.mk.injEq] at hreal
         obtain ⟨rfl, rfl⟩ := hreal
-        have hup_raw : up.raw = row := by
-          unfold Stage.ascend at ha
-          split at ha
-          · contradiction
-          · simp only [bind, Option.bind] at ha
-            cases hm : _ with
-            | none => simp [hm] at ha
-            | some ys =>
-              rw [hm] at ha; simp only [Option.some.injEq, Prod.mk.injEq] at ha
-              exact (congrArg Stage.raw ha.2).symm
-        have hup_al := stage_ascend_aligned hal ha
-        have hup_dir := stage_ascend_dir_aligned hal hdir ha
-        obtain ⟨hmore, htop_al, htop_dir, htop_raw⟩ := ih hup_al hup_dir hr
-        refine ⟨?_, ⟨htop_al, htop_dir, ?_⟩⟩
+        have hup_raw : up.raw = row := ascend_raw_eq ha
+        obtain ⟨hmore, htop_da, htop_raw⟩ := ih (stage_ascend_dir_aligned hda ha) hr
+        refine ⟨?_, htop_da, ?_⟩
         · intro n hn
           cases n with
-          | zero => exact ⟨hal, hdir, fun h => by omega⟩
+          | zero => exact ⟨hda, fun h => by omega⟩
           | succ m =>
             have hm : m < more.length := by simp at hn; omega
-            obtain ⟨halm, hdirm, hrawm⟩ := hmore m hm
-            refine ⟨halm, hdirm, ?_⟩
+            obtain ⟨hdam, hrawm⟩ := hmore m hm
+            refine ⟨hdam, ?_⟩
             intro _
             cases m with
             | zero =>
               cases rows with
               | nil => simp [realize] at hr; obtain ⟨rfl, _⟩ := hr; simp at hm
               | cons r2 rs2 =>
-                simp only [realize, bind, Option.bind] at hr
+                unfold realize at hr
                 cases ha2 : up.ascend .firstSegment r2 with
                 | none => simp [ha2] at hr
                 | some p2 =>
-                  rw [ha2] at hr
+                  simp only [ha2, bind, Option.bind] at hr
                   cases hr2 : realize .firstSegment p2.2 rs2 with
                   | none => simp [hr2] at hr
                   | some q2 =>
-                    rw [hr2] at hr; simp only [Option.some.injEq, Prod.mk.injEq] at hr
+                    simp only [hr2, Option.some.injEq, Prod.mk.injEq] at hr
                     obtain ⟨rfl, _⟩ := hr
-                    simpa using hup_raw
+                    exact hup_raw
             | succ m' =>
-              simpa using hrawm (by omega)
+              exact hrawm (by omega)
         · intro _
           cases rows with
           | nil =>
             simp [realize] at hr
             obtain ⟨_, rfl⟩ := hr
-            simpa using hup_raw
+            exact hup_raw
           | cons r2 rs2 =>
-            simpa using htop_raw (by simp)
+            exact htop_raw (by simp)
 
 /-- 塔上任意正深度 `depth = n + 1` 的分解，给出第 `i` 段的起笔方向、收笔方向与底层块起止边界 `[r0, r1)` 的精确刻画：
 1. 起笔方向等于底层块首段方向；
 2. 收笔方向等于底层块末段方向；
-3. **起笔与收笔一致当且仅当该块所含底层段数 `r1 - r0` 为奇数**；
-4. 若还有下一段 `i + 1`，则前块收笔方向恒与后块起笔方向相反（衔接交替律）。 -/
+3. **起笔与收笔一致当且仅当该块所含底层段数 `r1 - r0` 为奇数**。 -/
 theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
     (t : LevelTower r .firstSegment base) (n : Nat) (cert) (d : Decomposition P)
     (hext : Decomposition.ofTowerStage? t (n + 1) cert = some d)
@@ -891,87 +880,62 @@ theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
       readClose d i = some (base.items[row[i + 1]'hri1 - 1]'h1).dir ∧
       (readOpen d i = readClose d i ↔ (row[i + 1]'hri1 - row[i]'hri) % 2 = 1) := by
   unfold Decomposition.ofTowerStage? at hext
-  cases hs : t.stages? with
-  | none => simp [hs] at hext
-  | some p =>
-    obtain ⟨levels, top⟩ := p
-    simp only [hs] at hext
-    cases hst : (if n + 1 == levels.length then some (top, [0]) else levels[n + 1]?) with
-    | none => simp [hst] at hext
-    | some q =>
-      obtain ⟨stage, marks⟩ := q
-      simp only [hst] at hext
-      cases hcert : cert stage.items marks with
-      | none => simp [hcert] at hext
-      | some led =>
-        simp only [hcert, Option.some.injEq] at hext
-        subst d
-        have hbot_al : StageEndpointsAligned base (Stage.bottom base) := by
-          refine ⟨by simp [Stage.bottom], by simp [Stage.bottom, List.pairwise_lt_range],
+  split at hext
+  · contradiction
+  · rename_i levels top hs
+    split at hext
+    · contradiction
+    · rename_i stage marks hst
+      split at hext
+      · contradiction
+      · rename_i led hcert
+        cases hext
+        have hbot_da : StageDirAligned base (Stage.bottom base) := by
+          refine ⟨⟨by simp [Stage.bottom], by simp [Stage.bottom, List.pairwise_lt_range],
             fun r hr => by simp [Stage.bottom] at hr; omega,
             fun k hk => ⟨by simp [Stage.bottom]; exact hk, by simp [Stage.bottom]; exact hk,
-              by simp [Stage.bottom], by simp [Stage.bottom], by simp [Stage.bottom]⟩⟩
-        have hbot_dir : ∀ (k : Nat) (hk : k < (Stage.bottom base).items.length),
-            ∃ (h0 : (Stage.bottom base).raw[k]'(by simp [Stage.bottom]; omega) < base.items.length),
-              (Stage.bottom base).items[k].dir =
-                (base.items[(Stage.bottom base).raw[k]'(by simp [Stage.bottom]; omega)]'h0).dir :=
-          fun k hk => ⟨by simp [Stage.bottom]; exact hk, by simp [Stage.bottom]⟩
-        obtain ⟨hlev, htop_al, htop_dir, htop_raw⟩ := realize_dir_aligned hbot_al hbot_dir hs
-        have hlen_cuts : levels.length = t.cuts.length := by
-          clear hst hcert hlev htop_al htop_dir htop_raw
-          unfold LevelTower.stages? at hs
-          generalize hst0 : Stage.bottom base = s0 at hs
-          induction t.cuts generalizing s0 levels with
-          | nil => simp [realize] at hs; obtain ⟨rfl, _⟩ := hs; rfl
-          | cons r rs ih =>
-            simp only [realize, bind, Option.bind] at hs
-            cases ha : s0.ascend .firstSegment r with
-            | none => simp [ha] at hs
-            | some pp =>
-              rw [ha] at hs
-              cases hr : realize .firstSegment pp.2 rs with
-              | none => simp [hr] at hs
-              | some qq =>
-                rw [hr] at hs; simp only [Option.some.injEq, Prod.mk.injEq] at hs
-                obtain ⟨rfl, _⟩ := hs; simp [ih hr]
-        have hstage_info : ∃ (hal_s : StageEndpointsAligned base stage),
-            (∀ (k : Nat) (hk : k < stage.items.length),
-              ∃ (h0 : stage.raw[k]'(by obtain ⟨hlen, _⟩ := hal_s; omega) < base.items.length),
-                stage.items[k].dir = (base.items[stage.raw[k]'(by obtain ⟨hlen, _⟩ := hal_s; omega)]'h0).dir) ∧
+              by simp [Stage.bottom], by simp [Stage.bottom], by simp [Stage.bottom]⟩⟩,
+            fun k hk => ⟨by simp [Stage.bottom]; exact hk, by simp [Stage.bottom]⟩⟩
+        obtain ⟨hlev, htop_da, htop_raw⟩ := realize_dir_aligned hbot_da hs
+        have hlen_cuts : levels.length = t.cuts.length := realize_len_eq hs
+        have hstage_info : StageDirAligned base stage ∧
             ∃ (hn_lt : n < t.cuts.length), stage.raw = t.cuts[n]'hn_lt := by
           by_cases htop_eq : n + 1 = levels.length
           · simp only [htop_eq, beq_self_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hst
             obtain ⟨rfl, rfl⟩ := hst
             have hpos : 0 < t.cuts.length := by omega
-            refine ⟨htop_al, htop_dir, by omega, ?_⟩
-            simpa [show t.cuts.length - 1 = n by omega] using htop_raw hpos
+            refine ⟨htop_da, by omega, ?_⟩
+            have hidx : t.cuts.length - 1 = n := by omega
+            simpa only [hidx] using htop_raw hpos
           · have hneq : (n + 1 == levels.length) = false := beq_false_of_ne htop_eq
-            simp only [hneq, ↓reduceIte] at hst
+            simp only [hneq] at hst
             have hn1 : n + 1 < levels.length := (List.getElem?_eq_some_iff.mp hst).1
             have hget := (List.getElem?_eq_some_iff.mp hst).2
-            obtain ⟨haln, hdirn, hrawn⟩ := hlev (n + 1) hn1
+            obtain ⟨hdn, hrawn⟩ := hlev (n + 1) hn1
             have hst_eq : stage = levels[n + 1].1 := (congrArg Prod.fst hget).symm
             subst hst_eq
-            exact ⟨haln, hdirn, by omega, hrawn (by omega)⟩
-        obtain ⟨hal_s, hdir_s, hn_lt, hraw_eq⟩ := hstage_info
+            exact ⟨hdn, by omega, hrawn (by omega)⟩
+        obtain ⟨⟨hal_s, hdir_s⟩, hn_lt, hraw_eq⟩ := hstage_info
         obtain ⟨hlen_s, hpw_s, hbnd_s, hal_k⟩ := hal_s
-        have hri : i < (t.cuts[n]'hn_lt).length := by rw [← hraw_eq]; omega
-        have hri1 : i + 1 < (t.cuts[n]'hn_lt).length := by rw [← hraw_eq]; omega
+        change i < stage.items.length at hi
+        have hlen_row : (t.cuts[n]'hn_lt).length = stage.items.length + 1 := by
+          rw [← hraw_eq]; exact hlen_s
+        have hri : i < (t.cuts[n]'hn_lt).length := by omega
+        have hri1 : i + 1 < (t.cuts[n]'hn_lt).length := by omega
         obtain ⟨h0_s, h1_s, hlt_s, _, _⟩ := hal_k i hi
         obtain ⟨h0_d, hdir_i⟩ := hdir_s i hi
         have h0 : (t.cuts[n]'hn_lt)[i]'hri < base.items.length := by simpa [hraw_eq] using h0_s
         have h1 : (t.cuts[n]'hn_lt)[i + 1]'hri1 - 1 < base.items.length := by simpa [hraw_eq] using h1_s
         have hlt : (t.cuts[n]'hn_lt)[i]'hri < (t.cuts[n]'hn_lt)[i + 1]'hri1 := by simpa [hraw_eq] using hlt_s
-        have hopen : readOpen ⟨n + 1, r, stage.items, marks, led, t.closingDir? (n + 1), _⟩ i =
+        have hopen : readOpen ⟨n + 1, r, stage.items, marks, led, t.closingDir? (n + 1), fun h => nomatch h⟩ i =
             some (base.items[(t.cuts[n]'hn_lt)[i]'hri]'h0).dir := by
           unfold readOpen
           dsimp only
           rw [List.getElem?_eq_getElem hi]
           simp only [Option.map_some, Option.some.injEq]
           rw [hdir_i]
-          congr 1
-          simp [hraw_eq]
-        have hclose : readClose ⟨n + 1, r, stage.items, marks, led, t.closingDir? (n + 1), _⟩ i =
+          exact congrArg (fun idx => (base.items[idx]'(by omega)).dir) (by simpa [hraw_eq])
+        have hclose : readClose ⟨n + 1, r, stage.items, marks, led, t.closingDir? (n + 1), fun h => nomatch h⟩ i =
             some (base.items[(t.cuts[n]'hn_lt)[i + 1]'hri1 - 1]'h1).dir := by
           unfold readClose LevelTower.closingDir?
           dsimp only
@@ -983,10 +947,9 @@ theorem tower_open_close_iff_odd {r : BlockRule.{u}} {base : AltSeq P}
           cases hval : (t.cuts[n]'hn_lt)[i + 1]'hri1 with
           | zero => omega
           | succ m =>
-            have hm_eq : m = (t.cuts[n]'hn_lt)[i + 1]'hri1 - 1 := by omega
             rw [List.getElem?_eq_getElem (by omega : m < base.items.length)]
             simp only [Option.map_some, Option.some.injEq]
-            congr 1
+            exact congrArg (fun idx => (base.items[idx]'(by omega)).dir) (by omega)
         refine ⟨t.cuts[n]'hn_lt, List.getElem?_eq_getElem hn_lt, hri, hri1, h0, h1, hlt, hopen, hclose, ?_⟩
         rw [hopen, hclose]
         simp only [Option.some.injEq]
@@ -1081,18 +1044,21 @@ theorem odd3_zigzag_flat_price_ne_open :
 
 /-- 奇数块并非三者一致的充分条件（反例 2，5 段带前导折线）：
 在默认九段规则 `carryNineRule CarryNineParams.default` 规范塔上，5 段块 `[0, 5)`（含 1 个前导段 + 3 段核 + 1 段延伸，共 5 段奇数！）
-有起笔 = 收笔 = `.up`，但净价由 15 降到 13，`priceDir? = some .down`（与起收笔严格相反！）。 -/
-def odd5OppBase : AltSeq Int := ⟨segsOfPath [15, 20, 10, 14, 11, 13, 25], by decide⟩
+有起笔 = 收笔 = `.up`，但净价由 20 降到 18，`priceDir? = some .down`（与起收笔严格相反）。 -/
+def odd5OppBase : AltSeq Int := ⟨segsOfPath [20, 25, 10, 14, 11, 18, 16], by decide⟩
 def odd5OppZig : Zigzag Int := ⟨odd5OppBase, by decide⟩
 def odd5OppRow : CutChain odd5OppBase.items.length := ⟨[0, 5], by decide, by decide, by decide⟩
-def odd5OppTower : LevelTower (carryNineRule CarryNineParams.default) .firstSegment odd5OppBase :=
+def ruleCNDef0 : BlockRule.{0} := carryNineRule CarryNineParams.default
+def odd5OppTower : LevelTower ruleCNDef0 .firstSegment odd5OppBase :=
   ⟨⟨[odd5OppRow], by decide⟩, by decide, by decide⟩
+
+def odd5OppStage := (odd5OppTower.stages?).get (by decide)
 
 theorem odd5_zigzag_lead_price_opp_open :
     ValidDecomp odd5OppTower = true ∧ IsCanonical odd5OppTower = true ∧
-    (((odd5OppTower.stages?).get (by decide)).2.items[0]?.map Seg.dir) = some .up ∧
+    (odd5OppStage.2.items[0]?.map Seg.dir) = some .up ∧
     odd5OppTower.closingDir? 1 0 = some .up ∧
-    (((odd5OppTower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = some .down := by decide
+    (odd5OppStage.2.items[0]?.bind Seg.priceDir?) = some .down := by decide
 
 /-- 最短四段见证：在 `carryNineRule {default with timing := .seeded, entry := .requireEntry}` 规范塔上，
 仅需 4 条底层折线段即可同时构造：(a) 三者两两不同（起笔 `.up`、收笔 `.down`、净价 `none`）；(b) 起笔与净价同为 `.up`、收笔为 `.down`。 -/
@@ -1125,8 +1091,7 @@ theorem shortest4_open_eq_price_ne_close :
     even4OpenPriceTower.closingDir? 1 0 = some .down ∧
     (((even4OpenPriceTower.stages?).get (by decide)).2.items[0]?.bind Seg.priceDir?) = some .up := by decide
 
-/-- 精确下界定理：对任意满足三段下界（每个合法块长 ≥ 3）的规则，单块起笔与收笔分歧至少需要 4 条底层段（因为 3 段为奇数长，必同向）；
-在 `oscillationPoint` 深度 1 处，成枢需 3 个粗块，故 (a) 任意分歧至少需 9 条底层段；(b) 起笔与收笔分歧至少需 10 条底层段。 -/
+/-- 精确下界定理：对任意满足三段下界（每个合法块长 ≥ 3）的规则，单块起笔与收笔分歧至少需要 4 条底层段（因为 3 段为奇数长，必同向）。 -/
 theorem min_base_len_open_ne_close_block {r : BlockRule.{u}} {base : AltSeq P}
     (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
     (hext : Decomposition.ofTowerStage? t 1 cert = some d)
@@ -1141,6 +1106,7 @@ theorem min_base_len_open_ne_close_block {r : BlockRule.{u}} {base : AltSeq P}
   have hnotodd : (row[i + 1]'hri1 - row[i]'hri) % 2 ≠ 1 := fun ho => hne (hiff.mpr ho)
   omega
 
+/-- 精确下界定理：在 `oscillationPoint` 深度 1 处（`cut ≥ 3`），任意满足三段下界的规则若产生起笔与收笔分歧，至少需要 10 条底层段（`3 + 3 + 4`）。 -/
 theorem min_base_len_oscillation_open_ne_close {r : BlockRule.{u}} {base : AltSeq P}
     (t : LevelTower r .firstSegment base) (cert) (d : Decomposition P)
     (hext : Decomposition.ofTowerStage? t 1 cert = some d)
@@ -1152,21 +1118,26 @@ theorem min_base_len_oscillation_open_ne_close {r : BlockRule.{u}} {base : AltSe
   obtain ⟨row, hrow, hri, hri1, _, h1, _, _, _, hiff⟩ :=
     tower_open_close_iff_odd t 0 cert d hext (by omega : cut - 1 < d.steps.length)
   have hnotodd : (row[cut - 1 + 1]'hri1 - row[cut - 1]'hri) % 2 ≠ 1 := fun ho => hne (hiff.mpr ho)
-  have hb0 := hmin3 row hrow 0 (by omega)
-  have hb1 := hmin3 row hrow 1 (by omega)
-  have hblast := hmin3 row hrow (cut - 1) hri1
-  -- row 单调递增：row[2] ≤ row[cut - 1]
-  have hmono : ∀ a b (ha : a < row.length) (hb : b < row.length), a ≤ b → row[a]'ha ≤ row[b]'hb := by
-    intro a b ha hb hab
+  have hb0 : row[0]'(by omega) + 3 ≤ row[1]'(by omega) := hmin3 row hrow 0 (by omega)
+  have hb1 : row[1]'(by omega) + 3 ≤ row[2]'(by omega) := hmin3 row hrow 1 (by omega)
+  have hblast : row[cut - 1]'hri + 3 ≤ row[cut - 1 + 1]'hri1 := hmin3 row hrow (cut - 1) hri1
+  have hmono : ∀ (b a : Nat) (ha : a < row.length) (hb : b < row.length), a ≤ b → row[a]'ha ≤ row[b]'hb := by
+    intro b
     induction b with
-    | zero => have : a = 0 := by omega; subst this; exact le_rfl
+    | zero =>
+      intro a ha hb hab
+      have h0 : a = 0 := by omega
+      subst h0
+      exact le_rfl
     | succ b ih =>
+      intro a ha hb hab
       by_cases he : a = b + 1
       · subst he; exact le_rfl
       · have hstep := hmin3 row hrow b hb
-        have hprev := ih (by omega) (by omega)
+        have hprev := ih a ha (by omega) (by omega)
         omega
-  have h2le : row[2]'(by omega) ≤ row[cut - 1]'hri := hmono 2 (cut - 1) (by omega) hri (by omega)
+  have h2le : row[2]'(by omega) ≤ row[cut - 1]'hri := hmono (cut - 1) 2 (by omega) hri (by omega)
+  have hge4 : row[cut - 1]'hri + 4 ≤ row[cut - 1 + 1]'hri1 := by omega
   omega
 
 end TowerAgreement

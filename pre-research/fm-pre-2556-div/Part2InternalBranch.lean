@@ -230,15 +230,15 @@ theorem consolWindowPair_departure_eq_of_same_singleton {r k h} (f : DivFrame r 
   | none => rfl
   | some j =>
     cases hspan : span? j (h.length - 1) with
-    | none => rfl
+    | none => simp [Id.run, pure, hspan]
     | some c =>
       cases hbd : bounds? h c with
-      | none => rfl
+      | none => simp [Id.run, pure, hspan, hbd]
       | some pq =>
         cases hout : h.getLast? with
-        | none => rfl
+        | none => simp [Id.run, pure, hspan, hbd]
         | some out =>
-          simp only [Id.run, pure]
+          simp only [Id.run, pure, hspan, hbd]
           split <;> rfl
 
 /-- 在 `z.start` 处入枢窗恒为 `none`。 -/
@@ -264,6 +264,82 @@ theorem consolWindowPair_zStart_entry_none {r k h} (f : DivFrame r k h) (side : 
           · simp [pure, guard, Option.bind]
           · simp [pure]
 
+/-- 把 `confirmedCaseWith` 在 `hz : zs.getLast? = some z` 之后的公共后缀按 `internalDiv : Bool` 参数化。 -/
+private def confirmedCaseSuffix
+    (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (g : DivFrame rule depth (h ++ tail)) (z : Center ℚ) (internalDiv : Bool) :
+    Option TrendEndCase := do
+  let z' ← g.stage.ledger.centers.find? fun v =>
+    decide (v.start = z.start ∧ v.a = z.a ∧ v.b = z.b ∧ v.c = z.c)
+  let kind := match side with | .up => TrendKind.uptrend | .down => TrendKind.downtrend
+  let finished ← g.stage.ledger.completed.find? fun b =>
+    decide (b.first = since ∧ classifyTrend b = some kind ∧ b.centers.getLast? = some z')
+  let endZ ← lastRaw? z'
+  let w := spec.window.later
+  if endZ ≤ w.first && g.stage.steps[finished.stop-1]?.any (fun s => s.source.last == w.last) &&
+      TrendDiv rule analyse depth since h side spec mode &&
+      DivConfirmed rule analyse depth since h tail side spec mode then return .divergentExit
+  let opposite := side.flip
+  if w.last ≤ endZ && internalDiv &&
+      [z'.stop - 1, z'.stop].any (fun i =>
+        g.stage.steps[i]?.any fun s => h.length ≤ s.source.last &&
+          leaveAt g.stage z' opposite i) then return .internalReversal
+  let i ← z'.departureIndex? opposite g.stage.steps
+  let retest ← g.stage.steps[i+1]?
+  guard (h.length ≤ retest.source.last)
+  return .reverseThird
+
+private theorem confirmedCaseSuffix_false_ne_internal
+    (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (g : DivFrame rule depth (h ++ tail)) (z : Center ℚ) :
+    confirmedCaseSuffix rule analyse depth since h tail side spec mode g z false ≠
+      some .internalReversal := by
+  intro heq
+  unfold confirmedCaseSuffix at heq
+  simp only [bind, Option.bind] at heq
+  cases hz' : g.stage.ledger.centers.find? (fun v => decide (v.start = z.start ∧ v.a = z.a ∧ v.b = z.b ∧ v.c = z.c)) with
+  | none => rw [hz'] at heq; cases heq
+  | some z' =>
+    rw [hz'] at heq; dsimp only at heq
+    cases hfin : g.stage.ledger.completed.find? (fun b => decide (b.first = since ∧ classifyTrend b = some (match side with | .up => TrendKind.uptrend | .down => TrendKind.downtrend) ∧ b.centers.getLast? = some z')) with
+    | none => rw [hfin] at heq; cases heq
+    | some fin =>
+      rw [hfin] at heq; dsimp only at heq
+      cases hend : lastRaw? z' with
+      | none => rw [hend] at heq; cases heq
+      | some endZ =>
+        rw [hend] at heq; dsimp only at heq
+        split at heq
+        · simp [pure] at heq
+        · simp only [Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at heq
+          cases hi : z'.departureIndex? side.flip g.stage.steps with
+          | none => rw [hi] at heq; cases heq
+          | some i =>
+            rw [hi] at heq; dsimp only at heq
+            cases hr : g.stage.steps[i + 1]? with
+            | none => rw [hr] at heq; cases heq
+            | some rt =>
+              rw [hr] at heq; dsimp only at heq
+              by_cases hrt : h.length ≤ rt.source.last <;> simp [guard, hrt, pure] at heq
+
+private theorem confirmedCaseSuffix_mono_internal
+    (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
+    (depth since : Nat) (h tail : List ℚ) (side : Dir)
+    (spec : ForceSpec) (mode : ForceCompareMode)
+    (g : DivFrame rule depth (h ++ tail)) (z : Center ℚ) (b₁ b₂ : Bool)
+    (himp : b₁ = true → b₂ = true)
+    (h1 : confirmedCaseSuffix rule analyse depth since h tail side spec mode g z b₁ = some .internalReversal) :
+    confirmedCaseSuffix rule analyse depth since h tail side spec mode g z b₂ = some .internalReversal := by
+  cases b₁ with
+  | false => exact absurd h1 (confirmedCaseSuffix_false_ne_internal rule analyse depth since h tail side spec mode g z)
+  | true =>
+    rw [himp rfl]
+    exact h1
+
 /-- 全称等价定理：B1（主干 `z.start`）与 B5（显式只调 `ConsolDivRepeat`）在所有输入上逐点相等。 -/
 theorem confirmedCaseWith_zStart_eq_repeatOnly (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
     (depth since : Nat) (h tail : List ℚ) (side : Dir)
@@ -281,7 +357,7 @@ theorem confirmedCaseWith_zStart_eq_repeatOnly (rule : BlockRule.{0}) (analyse :
       cases hgd : (trendSide side (sameScope f.stage since h.length) && !tail.isEmpty) with
       | false => rfl
       | true =>
-        simp only [guard, ↓reduceIte, pure, Option.bind_some]
+        simp only [guard, ↓reduceIte, pure]
         cases hz : (sameScope f.stage since h.length).getLast? with
         | none => rfl
         | some z =>
@@ -307,16 +383,17 @@ theorem confirmedCaseWith_trendSince_never_internal (rule : BlockRule.{0}) (anal
     (spec : ForceSpec) (mode : ForceCompareMode) :
     confirmedCaseWith .trendSince rule analyse depth since h tail side spec mode ≠
       some .internalReversal := by
-  unfold confirmedCaseWith
+  intro heq
+  unfold confirmedCaseWith at heq
   cases hf : analyse depth h with
-  | none => simp
+  | none => simp [hf] at heq
   | some f =>
     cases hg : analyse depth (h ++ tail) with
-    | none => simp
+    | none => simp [hf, hg] at heq
     | some g =>
-      simp only [bind, Option.bind]
+      simp only [hf, hg, bind, Option.bind] at heq
       cases hgd : (trendSide side (sameScope f.stage since h.length) && !tail.isEmpty) with
-      | false => simp [guard]
+      | false => simp [hgd, guard] at heq
       | true =>
         have hlen : 2 ≤ (sameScope f.stage since h.length).length := by
           simp only [Bool.and_eq_true, trendSide, decide_eq_true_eq] at hgd
@@ -325,32 +402,17 @@ theorem confirmedCaseWith_trendSince_never_internal (rule : BlockRule.{0}) (anal
           consolWindowPair_of_length_ge_two f since side hlen
         have hcd : ConsolDiv rule analyse depth since h side spec mode = false := by
           unfold ConsolDiv consolWindows
-          rw [hf, hpair]
-          simp
-        simp only [guard, ↓reduceIte, pure, Option.bind_some, hcd, Bool.and_false, Bool.false_and,
-          Bool.false_eq_true, ↓reduceIte]
-        cases (sameScope f.stage since h.length).getLast? with
-        | none => simp
+          rw [hf]
+          simp only [Option.any_some]
+          rw [hpair]
+          rfl
+        simp only [hgd, guard, ↓reduceIte, pure] at heq
+        cases hz : (sameScope f.stage since h.length).getLast? with
+        | none => rw [hz] at heq; cases heq
         | some z =>
-          cases g.stage.ledger.centers.find? _ with
-          | none => simp
-          | some z' =>
-            cases g.stage.ledger.completed.find? _ with
-            | none => simp
-            | some fin =>
-              cases lastRaw? z' with
-              | none => simp
-              | some endZ =>
-                dsimp only
-                split
-                · simp
-                · cases z'.departureIndex? side.flip g.stage.steps with
-                  | none => simp
-                  | some i =>
-                    cases g.stage.steps[i + 1]? with
-                    | none => simp
-                    | some rt =>
-                      by_cases hrt : h.length ≤ rt.source.last <;> simp [guard, hrt]
+          rw [hz] at heq; dsimp only at heq
+          rw [hcd] at heq
+          exact confirmedCaseSuffix_false_ne_internal rule analyse depth since h tail side spec mode g z heq
 
 /-- 全称淘汰定理（B3）：取前一枢起点 `prev.start` 时，内部反转支恒不可达，永不返回 `some .internalReversal`。 -/
 theorem confirmedCaseWith_prevStart_never_internal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
@@ -358,18 +420,18 @@ theorem confirmedCaseWith_prevStart_never_internal (rule : BlockRule.{0}) (analy
     (spec : ForceSpec) (mode : ForceCompareMode) :
     confirmedCaseWith .prevStart rule analyse depth since h tail side spec mode ≠
       some .internalReversal := by
-  unfold confirmedCaseWith
+  intro heq
+  unfold confirmedCaseWith at heq
   cases hf : analyse depth h with
-  | none => simp
+  | none => simp [hf] at heq
   | some f =>
     cases hg : analyse depth (h ++ tail) with
-    | none => simp
+    | none => simp [hf, hg] at heq
     | some g =>
-      simp only [bind, Option.bind]
+      simp only [hf, hg, bind, Option.bind] at heq
       cases hgd : (trendSide side (sameScope f.stage since h.length) && !tail.isEmpty) with
-      | false => simp [guard]
+      | false => simp [hgd, guard] at heq
       | true =>
-        simp only [guard, ↓reduceIte, pure, Option.bind_some]
         have hcd_false : (match (sameScope f.stage since h.length).reverse with
             | _ :: prev :: _ => ConsolDiv rule analyse depth prev.start h side spec mode
             | _ => false) = false := by
@@ -382,31 +444,17 @@ theorem confirmedCaseWith_prevStart_never_internal (rule : BlockRule.{0}) (analy
               have hlen := sameScope_prevStart_length_ge_two f.stage since h.length z1 prev rest2 hrev
               have hpair := consolWindowPair_of_length_ge_two f prev.start side hlen
               unfold ConsolDiv consolWindows
-              rw [hf, hpair]
-              simp
-        simp only [hcd_false, Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
-        cases (sameScope f.stage since h.length).getLast? with
-        | none => simp
+              rw [hf]
+              simp only [Option.any_some]
+              rw [hpair]
+              rfl
+        simp only [hgd, guard, ↓reduceIte, pure] at heq
+        cases hz : (sameScope f.stage since h.length).getLast? with
+        | none => rw [hz] at heq; cases heq
         | some z =>
-          cases g.stage.ledger.centers.find? _ with
-          | none => simp
-          | some z' =>
-            cases g.stage.ledger.completed.find? _ with
-            | none => simp
-            | some fin =>
-              cases lastRaw? z' with
-              | none => simp
-              | some endZ =>
-                dsimp only
-                split
-                · simp
-                · cases z'.departureIndex? side.flip g.stage.steps with
-                  | none => simp
-                  | some i =>
-                    cases g.stage.steps[i + 1]? with
-                    | none => simp
-                    | some rt =>
-                      by_cases hrt : h.length ≤ rt.source.last <;> simp [guard, hrt]
+          rw [hz] at heq; dsimp only at heq
+          rw [hcd_false] at heq
+          exact confirmedCaseSuffix_false_ne_internal rule analyse depth since h tail side spec mode g z heq
 
 /-- 单调保留定理（B1 ⇒ B4）：主干现行版本返回 `some .internalReversal` 时，B4（`prev.stop`）也必返回 `some .internalReversal`。 -/
 theorem b1_internal_implies_b4_internal (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
@@ -425,7 +473,7 @@ theorem b1_internal_implies_b4_internal (rule : BlockRule.{0}) (analyse : DivAna
       cases hgd : (trendSide side (sameScope f.stage since h.length) && !tail.isEmpty) with
       | false => simp [hgd, guard] at hb1
       | true =>
-        simp only [hgd, guard, ↓reduceIte, pure, Option.bind_some] at hb1 ⊢
+        simp only [hgd, guard, ↓reduceIte, pure] at hb1 ⊢
         have hlen : 2 ≤ (sameScope f.stage since h.length).length := by
           simp only [Bool.and_eq_true, trendSide, decide_eq_true_eq] at hgd
           exact hgd.1.1
@@ -441,8 +489,7 @@ theorem b1_internal_implies_b4_internal (rule : BlockRule.{0}) (analyse : DivAna
           | cons prev rest2 =>
             have hgetLast : (sameScope f.stage since h.length).getLast? = some z1 := by
               rw [← List.head?_reverse, hrev]; rfl
-            rw [hgetLast] at hb1 ⊢
-            simp only [Option.bind_some] at hb1 ⊢
+            rw [hgetLast] at hb1 ⊢; dsimp only at hb1 ⊢
             have hsing1 := sameScope_zStart_is_singleton f.stage since h.length z1 hgetLast
             have hsing4 := sameScope_prevStop_is_singleton f.stage since h.length z1 prev rest2 hrev
             have hdep := consolWindowPair_departure_eq_of_same_singleton f z1.start prev.stop side z1 hsing1 hsing4
@@ -456,38 +503,7 @@ theorem b1_internal_implies_b4_internal (rule : BlockRule.{0}) (analyse : DivAna
               rcases hcd1 with h1 | h2
               · rw [hentry1] at h1; simp at h1
               · right; rw [← hdep]; exact h2
-            cases hz' : g.stage.ledger.centers.find? _ with
-            | none => simp [hz'] at hb1
-            | some z' =>
-              cases hfin : g.stage.ledger.completed.find? _ with
-              | none => simp [hz', hfin] at hb1
-              | some fin =>
-                cases hend : lastRaw? z' with
-                | none => simp [hz', hfin, hend] at hb1
-                | some endZ =>
-                  simp only [hz', hfin, hend, Option.bind_some] at hb1 ⊢
-                  split at hb1
-                  · simp at hb1
-                  · rename_i hnot1
-                    simp only [hnot1, ↓reduceIte]
-                    split at hb1
-                    · rename_i hcond1
-                      simp only [Bool.and_eq_true] at hcond1
-                      have hcond4 : (decide (spec.window.later.last ≤ endZ) &&
-                          ConsolDiv rule analyse depth prev.stop h side spec mode &&
-                          [z'.stop - 1, z'.stop].any (fun i =>
-                            g.stage.steps[i]?.any fun s => decide (h.length ≤ s.source.last) &&
-                              leaveAt g.stage z' side.flip i)) = true := by
-                        simp only [Bool.and_eq_true]
-                        exact ⟨⟨hcond1.1.1, himp hcond1.1.2⟩, hcond1.2⟩
-                      simp [hcond4]
-                    · cases hd : z'.departureIndex? side.flip g.stage.steps with
-                      | none => simp [hd] at hb1
-                      | some i =>
-                        cases hr : g.stage.steps[i + 1]? with
-                        | none => simp [hd, hr] at hb1
-                        | some rt =>
-                          by_cases hrt : h.length ≤ rt.source.last <;> simp [hd, hr, hrt, guard] at hb1
+            exact confirmedCaseSuffix_mono_internal rule analyse depth since h tail side spec mode g z1 _ _ himp hb1
 
 /-- 一致域定理：当倒数两枢紧邻无连接段（`prev.stop = z.start`）时，B1 与 B4 逐点相等。 -/
 theorem b1_eq_b4_when_adjacent_centers (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
@@ -509,7 +525,7 @@ theorem b1_eq_b4_when_adjacent_centers (rule : BlockRule.{0}) (analyse : DivAnal
       cases hgd : (trendSide side (sameScope f.stage since h.length) && !tail.isEmpty) with
       | false => rfl
       | true =>
-        simp only [guard, ↓reduceIte, pure, Option.bind_some]
+        simp only [guard, ↓reduceIte, pure]
         have hlen : 2 ≤ (sameScope f.stage since h.length).length := by
           simp only [Bool.and_eq_true, trendSide, decide_eq_true_eq] at hgd
           exact hgd.1.1
@@ -526,7 +542,8 @@ theorem b1_eq_b4_when_adjacent_centers (rule : BlockRule.{0}) (analyse : DivAnal
             have hgetLast : (sameScope f.stage since h.length).getLast? = some z1 := by
               rw [← List.head?_reverse, hrev]; rfl
             have heq := hadj f hf z1 prev rest2 hrev
-            rw [hgetLast, heq]
+            rw [hgetLast]
+            simp only [heq]
 
 /-- 一致域定理：当在 `prev.stop` 下入枢窗不存在或不通过 `passes` 时，B1 与 B4 逐点相等。 -/
 theorem b1_eq_b4_when_entry_window_fails (rule : BlockRule.{0}) (analyse : DivAnalysis rule)
@@ -548,7 +565,7 @@ theorem b1_eq_b4_when_entry_window_fails (rule : BlockRule.{0}) (analyse : DivAn
       cases hgd : (trendSide side (sameScope f.stage since h.length) && !tail.isEmpty) with
       | false => rfl
       | true =>
-        simp only [guard, ↓reduceIte, pure, Option.bind_some]
+        simp only [guard, ↓reduceIte, pure]
         have hlen : 2 ≤ (sameScope f.stage since h.length).length := by
           simp only [Bool.and_eq_true, trendSide, decide_eq_true_eq] at hgd
           exact hgd.1.1

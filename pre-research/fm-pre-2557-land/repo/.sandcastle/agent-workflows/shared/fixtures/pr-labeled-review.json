@@ -1,0 +1,16 @@
+{
+  "action": "labeled",
+  "label": { "name": "agent:review" },
+  "pull_request": {
+    "number": 999,
+    "state": "open",
+    "title": "Fix #1128: review 无模型标签 fixture（#1617 退役默认）",
+    "labels": [
+      { "name": "agent:review" }
+    ]
+  },
+  "repository": {
+    "full_name": "xy7365527-lang/NewChanlun"
+  },
+  "sender": { "login": "xy7365527-lang" }
+}

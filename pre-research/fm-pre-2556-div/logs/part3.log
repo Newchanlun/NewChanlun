@@ -1,0 +1,157 @@
+/Volumes/AgentStorage/fm/tmp/fm-pre-2556-div/Part3NestedRightEnd.lean:83:9: error: ambiguous term, use fully qualified name, possible interpretations [DivGeometry.window?, @Center.window?]
+/Volumes/AgentStorage/fm/tmp/fm-pre-2556-div/Part3NestedRightEnd.lean:141:34: warning: This simp argument is unused:
+  guard
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [hg2, ↓reduceIte, pure, Option.some.injEq] at hw
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2556-div/Part3NestedRightEnd.lean:141:53: warning: This simp argument is unused:
+  pure
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [hg2, guard, ↓reduceIte, Option.some.injEq] at hw
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2556-div/Part3NestedRightEnd.lean:151:29: warning: This simp argument is unused:
+  guard
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [hg2] at hw
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+/Volumes/AgentStorage/fm/tmp/fm-pre-2556-div/Part3NestedRightEnd.lean:172:14: error: Tactic `rewrite` failed: Did not find an occurrence of the pattern
+  span? j (h.length - 1)
+in the target expression
+  w ∈
+    match
+      (match [z] with
+        | [z] =>
+          match some j with
+          | some j =>
+            match span? j (h.length - 1) with
+            | some c =>
+              match bounds? h c with
+              | some (p, q) =>
+                match h.getLast? with
+                | some out =>
+                  have xs := f.stage.steps;
+                  if
+                      (progresses h c side && ahead side out (edge side z.core) &&
+                          (decide (p ≤ z.core.hi ∧ z.core.lo ≤ q) ||
+                            Option.any (fun prev => decide (overlaps z.core prev.range)) xs.getLast?)) =
+                        true then
+                    have entry := do
+                      guard (since < z.start)
+                      let a ← xs[z.start - 1]?
+                      let lastZ ← z.cover.getLast?
+                      guard
+                          ((a.priceDir? == some side && progresses h a.source side &&
+                              decide (lastZ.source.last ≤ c.first)) =
+                            true)
+                      DivGeometry.window? a.source c z;
+                    have departure := do
+                      let i ←
+                        (List.filter (fun i => decide (z.start ≤ i) && leaveAt f.stage z side i)
+                              (List.range xs.length)).getLast?
+                      guard
+                          (((List.drop (i + 1) xs).any fun s =>
+                              s.priceDir? == some side.flip && decide (overlaps s.range z.core)) =
+                            true)
+                      let a ← xs[i]?
+                      DivGeometry.window? a.source c z;
+                    pure (entry, departure)
+                  else pure (none, none)
+                | x => pure (none, none)
+              | x => pure (none, none)
+            | x => pure (none, none)
+          | x => pure (none, none)
+        | x => pure (none, none)).run with
+    | (entry, departure) => entry.toList ++ departure.toList
+
+case cons.nil.some.some
+r : BlockRule
+k : ℕ
+h : List ℚ
+f : DivFrame r k h
+since : ℕ
+side : Dir
+w : ForceWindow
+z : Center ℚ
+hs : sameScope f.stage since h.length = [z]
+j : ℕ
+hw :
+  w ∈
+    match
+      (match [z] with
+        | [z] =>
+          match some j with
+          | some j =>
+            match span? j (h.length - 1) with
+            | some c =>
+              match bounds? h c with
+              | some (p, q) =>
+                match h.getLast? with
+                | some out =>
+                  have xs := f.stage.steps;
+                  if
+                      (progresses h c side && ahead side out (edge side z.core) &&
+                          (decide (p ≤ z.core.hi ∧ z.core.lo ≤ q) ||
+                            Option.any (fun prev => decide (overlaps z.core prev.range)) xs.getLast?)) =
+                        true then
+                    have entry := do
+                      guard (since < z.start)
+                      let a ← xs[z.start - 1]?
+                      let lastZ ← z.cover.getLast?
+                      guard
+                          ((a.priceDir? == some side && progresses h a.source side &&
+                              decide (lastZ.source.last ≤ c.first)) =
+                            true)
+                      DivGeometry.window? a.source c z;
+                    have departure := do
+                      let i ←
+                        (List.filter (fun i => decide (z.start ≤ i) && leaveAt f.stage z side i)
+                              (List.range xs.length)).getLast?
+                      guard
+                          (((List.drop (i + 1) xs).any fun s =>
+                              s.priceDir? == some side.flip && decide (overlaps s.range z.core)) =
+                            true)
+                      let a ← xs[i]?
+                      DivGeometry.window? a.source c z;
+                    pure (entry, departure)
+                  else pure (none, none)
+                | x => pure (none, none)
+              | x => pure (none, none)
+            | x => pure (none, none)
+          | x => pure (none, none)
+        | x => pure (none, none)).run with
+    | (entry, departure) => entry.toList ++ departure.toList
+hop : f.opened = some j
+c : Span
+hc : span? j (h.length - 1) = some c
+⊢ 0 < h.length ∧ w.later.last + 1 = h.length
+/Volumes/AgentStorage/fm/tmp/fm-pre-2556-div/Part3NestedRightEnd.lean:313:20: error: Application type mismatch: The argument
+  hrec
+has type
+  ((hd2 :: tl2).all fun x =>
+      match x with
+      | (fst, s) => s.last + 1 == target) =
+    true
+but is expected to have type
+  hd2.2.last + 1 = target ∧ (tl2.all fun x => x.2.last + 1 == target) = true
+in the application
+  ⟨hhead, hrec⟩
+'Research2556.Part3.nestedDivChainWith_unconstrained_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part3.strictNestedDivChainWith_unconstrained_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Research2556.Part3.divSegment_last_eq_now' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'Research2556.Part3.nested_n2_n3a_n3b_equiv' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'Research2556.Part3.strict_nested_n2_n3a_n3b_equiv' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'Research2556.Part3.pinned_implies_unconstrained' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part3.n1_eq_pinned_of_singleton' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'Research2556.Part3.pinned_contains_now' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
+'Research2556.Part3.strictPinned_left_strictly_increases' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part3.pinned_subchain_of_all_mem' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part3.wit_n1_true_n23_false_early_end' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Research2556.Part3.case_061_32_pinned_chain_all_true' depends on axioms: [propext, Classical.choice, Quot.sound]
